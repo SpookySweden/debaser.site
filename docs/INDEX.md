@@ -161,7 +161,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 9161 |
-| `docs/STATE.md` | State of the site (the one current picture) | 69011 |
+| `docs/STATE.md` | State of the site (the one current picture) | 69230 |
 | `docs/commands.md` | Commands | 5835 |
 | `docs/decisions.md` | Luke's standing decisions | 9772 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
@@ -183,7 +183,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 9220 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 6037 |
 | `SPEC-listen-offline.md` | SPEC-listen-offline.md: keep songs and videos to play with no connection (card R1205-23) | 7582 |
-| `SPEC-new-projects.md` | NEW PROJECTS (members make their own projects) | 884 |
+| `SPEC-new-projects.md` | NEW PROJECTS (members make their own projects) | 860 |
 | `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 8852 |
 | `SPEC-player-bars.md` | movable player bars, two bars, drag-to-bar, the personal video window (Luke, 2026-12-16 and 2026-12-17, Lane 2) | 3137 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
@@ -196,8 +196,9 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-starfield-terrain.md` | STARFIELD TERRAIN (R1206-09): real planets, orbit to surface, in Luke's LOD stages | 14443 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
+| `docs/cosmology.md` | The cosmology behind CYCLICAL OMEGA, for builders | 1761 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1522 |
-| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 3828 |
+| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 4008 |
 | `docs/phone.md` | The phone layout (`/m`) | 25486 |
 | `docs/theming.md` | Theming: how the look is changed | 3585 |
 

@@ -97,7 +97,7 @@ export const LAST_SWALLOW = 0.845;
 const EVEN_FROM = 0.62;
 const EVEN_TO = 0.84;
 /** The burn time friction is measured against (a share of the cycle). */
-const TAU_REF = 0.05;
+export const TAU_REF = 0.05;
 
 /** How the black holes are born and how long they last. */
 export const HOLES = { born: 5, bornSpread: 6, longest: 8, lifePace: 2.6 };
@@ -226,6 +226,8 @@ export type Species = {
   ex: Float32Array;
   ey: Float32Array;
   slide: Float32Array;
+  /** THE BLOCK (`block-cut.ts`): the seeds of the galaxies on a turned cut that are not the map's, by dot; 0, or no list: its patch's (`galaxies.ts`). */
+  seeds?: Float64Array;
 };
 
 export type Cycle = {
@@ -1100,6 +1102,8 @@ export function patchAt(qx: number, qy: number): number {
 
 const PATCH_RAILS = new WeakMap<Float64Array, PatchRails>();
 const EVEN_RAILS = new WeakMap<Float64Array, PatchRails>();
+/** The lives of a cycle that is one cut of THE BLOCK (`block-cut.ts`), by its ripples: what `patchRailsOf` says of it. */
+export const keepPatchRails = (ripples: Float64Array, lives: PatchRails): void => void PATCH_RAILS.set(ripples, lives);
 
 /**
  * HOME's patches (the few whose middle lies in LOW's middle patch: `galaxies.ts` isHomePatch, by the same rule) hold one galaxy, so they
