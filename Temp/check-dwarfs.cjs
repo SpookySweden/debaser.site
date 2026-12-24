@@ -109,7 +109,7 @@ function skyOf(lib) {
       return seen;
     };
     const tell = (sandbox) => S.cyclicalEngine.action(state, lib.B.sandboxAction(sandbox), values, own);
-    return { state, frame, draw, number, dotAt, tableInk, tell, on, off, env: own, values };
+    return { state, frame, draw, number, dotAt, tableInk, tell, on, off, ids, env: own, values };
   };
   const kindOf = (cycle) => {
     const places = P.placesOf(cycle);
@@ -377,6 +377,7 @@ function run(lib) {
     for (const f of [0.3, 0.36, 0.42, 0.5, 0.6, 0.7]) {
       one.frame(sky.at(f));
       let outside = 0;
+      let mixed = 0;
       let changed = 0;
       let was = 0;
       let is2 = 0;
@@ -387,9 +388,14 @@ function run(lib) {
         }
         if (one.on[c] === one.off[c]) continue;
         changed += 1;
-        if (one.dotAt(c) < 0) outside += 1;
+        if (one.dotAt(c) >= 0) continue;
+        // (A cell where a dwarf's light is mixed with another's, as where things are drawn in toward a great hole, since THE ENDING of 2026-12-23: no number can be read there. But
+        // painting the dwarfs their numbers changes it, and that moves nothing else: a cell with no dwarf in it is the same in both.)
+        if (one.ids[c] === one.on[c]) outside += 1;
+        else mixed += 1;
       }
       must('others', changed > 20 && outside === 0, `every cell that changes is a dwarf's (${outside} of ${changed} at ${f} are not)`);
+      if (mixed > 0) facts.push(`at ${f}: ${mixed} of the ${changed} cells that change hold a dwarf's light mixed with another's`);
       parts.push(`${f}: ${(is2 / was).toFixed(2)}`);
       must('field', is2 >= was * 0.92, `the dwarfs together give the light they did (${(is2 / was).toFixed(2)} of it at ${f})`);
     }

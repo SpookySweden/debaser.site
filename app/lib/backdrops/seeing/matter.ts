@@ -21,13 +21,15 @@ export type Stuff = {
   glow: number;
   /** How hard that light is: 0 it barely strips (sulphur, at a cloud's skin), about 0.4 plain hydrogen, 0.75 a star-birth cloud's heart (Orion: oxygen a little over hydrogen), 1 a dying sun's ember or a fast shock (oxygen several times over). */
   hard: number;
+  /** How rich that gas is in what a dying sun made and breathed out (nitrogen and helium: 0 a birth cloud's, 1 an old sun's own wind). It glows gold where the light is middling hard. */
+  rich: number;
   /** Everything that weighs, seen or not, against an even spread (0: as thick as if spread flat; 1: twice that; -1: nothing at all). */
   weight: number;
   /** Gas so hot it gives X-rays, in millions of kelvin (0: none). No layer reads it yet: fill it in where you know it (a feeding hole, a fast shell, a cluster's middle). */
   hot: number;
 };
 
-export const nothing = (): Stuff => ({ shine: 0, kelvin: 0, lit: 0, by: 0, dust: 0, glow: 0, hard: 0, weight: 0, hot: 0 });
+export const nothing = (): Stuff => ({ shine: 0, kelvin: 0, lit: 0, by: 0, dust: 0, glow: 0, hard: 0, rich: 0, weight: 0, hot: 0 });
 
 /**
  * The empty sky's own light, alike everywhere and from nothing in particular (NIGHT SKY fills it by the universe's hour): how much, and

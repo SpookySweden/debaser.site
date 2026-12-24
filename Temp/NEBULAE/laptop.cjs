@@ -13,7 +13,7 @@ if (argv[0] === '--here') {
   let child = null;
   process.stdin.on('end', () => { try { child?.kill(); } catch { /* gone */ } process.exit(4); }).resume();
   (async () => {
-    const SPEED = /speed|laying|beside|where/.test(run[0]);
+    const SPEED = /speed|laying|beside|where|cost/.test(run[0]);
     const rules = path.join(home, 'worker-slots.cjs');
     let taken, slots;
     for (let n = 0; n < 150; n += 1) { delete require.cache[require.resolve(rules)]; slots = require(rules); taken = slots.takeSlot({ kind: SPEED ? 'speed' : 'check', group: 'NEBULAE', alone: SPEED, resources: ['here:nebulae'], needGB: 1 }, { id: path.basename(dir) }); if (taken.slot) break; console.log(`waiting for the machine (${taken.why})`); await new Promise((r) => setTimeout(r, 30_000)); }
@@ -29,7 +29,7 @@ if (argv[0] === '--here') {
   const run = argv.slice(argv.indexOf('--') + 1);
   const id = `nebulae-${Date.now().toString(36)}`, dir = `${HOME}\\neb\\${id}`, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'neb-'));
   const tar = path.join(tmp, 'new.tar');
-  execFileSync('C:\\Windows\\System32\\tar.exe', ['-cf', tar, 'app/lib', 'Temp/NEBULAE', 'Temp/SPLIT-OMEGA', 'Temp/NIGHT-SKY', 'Temp/omega-sim.cjs', 'Temp/check-omega-nebulae.cjs', 'Temp/check-omega-nebula-live.cjs', 'Temp/check-omega-never-darker.cjs'], { cwd: root });
+  execFileSync('C:\\Windows\\System32\\tar.exe', ['-cf', tar, 'app/lib', 'Temp/NEBULAE', 'Temp/NEBULA-LOOK', 'Temp/SPLIT-OMEGA', 'Temp/NIGHT-SKY', 'Temp/omega-sim.cjs', 'Temp/check-omega-nebulae.cjs', 'Temp/check-omega-nebula-live.cjs', 'Temp/check-omega-never-darker.cjs'], { cwd: root });
   if (old) execFileSync('git', ['-C', root, 'archive', '-o', path.join(tmp, 'old.tar'), old, 'app/lib']);
   const ssh = (cmd) => spawnSync('ssh', ['-o', 'BatchMode=yes', host, cmd], { encoding: 'utf8', windowsHide: true, timeout: 90000 });
   if (ssh(`mkdir "${dir}\\old"`).status !== 0) { console.log(`NOT MEASURED: ${host} does not answer`); process.exit(3); }
