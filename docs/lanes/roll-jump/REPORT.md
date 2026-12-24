@@ -60,6 +60,6 @@ Claim 13 of `check-omega-mark-live` holds all of it to 140 pictures; without the
 - `check-omega-rolls`: roads 27, 35, 36 and 63 are now in every plain run, and galaxy 65 is walked by two more dice. A new rule 18 holds the pick, the drag and the flick. On `main`'s code: red on rules 1, 3, 15 (79.6 degrees) and 18. Now: 15 of 15. A plain run takes about a minute and a half longer.
 - `check-omega-mark-live`: a twelfth claim, a star let go and a world flown to, in eight places nobody chose: 2015 at three moments, five galaxies drawn by fixed seeds. On `main`'s code red (110 and 113 degrees), now green. Its plant, "a flight that outruns the view", is seen red.
 - The old check never drew while it flew, so it could not have told: a system opens only as it is drawn. The new claim asks where the flight has the world, and where the picture draws it.
-- `same-sky`: (being run on the merged code)
+- `same-sky` against `main` (the gentle map on): the four long flights to a world differ, on purpose; the other 23 of 27 are cell for cell the same.
 - 120 random walks with stars marked (five galaxies, 24 dice): none broke a rule.
-- Verify in a fresh clone: (being run on the merged code)
+- On GitHub's clean computers, by name: types, lint, tokens and the build; `check-omega-rolls`; `check-omega-mark-live` 13 of 13 and every plant of it seen red; the five checks of the last list; the laws' 38 steady cells (22 hold, 16 red and known). Not run by this lane: the whole suite, and a browser on the live page.
