@@ -15,7 +15,7 @@
  *     esc: turned, ESC is B; on the map it is the sky's own, and brings you out of a galaxy, with motion on and off;
  *     helper: waited for while it can't be started yet, ended when it fails, and when another sky takes over;
  *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
- *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, leak, esc
+ *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, clock, leak, esc
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -24,7 +24,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -35,6 +35,8 @@ const PLANTS = {
   edge: ['block-room.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
   home: ['block.ts', 'if (to >= 1) land(b);', 'if (to >= 1) Object.assign(b, { way: null, angle: 1 });'],
+  // (`clock`: steps counted, not time.)
+  clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
   leak: ['block.ts', 'if (b === undefined) return OURS.has(name) ?', "if (b === undefined) return OURS.has(name) || name === 'wheel-in' ?"],
 };
@@ -365,6 +367,23 @@ part('turn', () => {
   run.b.places = { ...run.b.places };
   const kept = Array.from({ length: 16 }, () => off(stood, run.draw()));
   ok(kept.some((n) => n > 0), `at rest it is drawn again, and shows what has moved, within ${kept.findIndex((n) => n > 0) + 1} pictures`);
+});
+
+part('clock', () => {
+  // Five seconds held: at sixty pictures a second, and on a machine that manages ten, three steps at a time.
+  const after = (pictures, steps) => {
+    const run = turned();
+    run.act(BLOCK.turn);
+    for (let k = 0; k < pictures * 5; k += 1) {
+      e.clock.now += 1000 / pictures;
+      run.step(steps, 0);
+    }
+    return run.b.angle;
+  };
+  const [quick, slow] = [after(60, 1), after(10, 3)];
+  ok(quick > 80 && Math.abs(slow - quick) < 6, `held five seconds it turns as far on a slow machine (${slow.toFixed(1)} degrees) as on a quick one (${quick.toFixed(1)})`);
+  const twice = after(30, 2);
+  ok(Math.abs(twice - quick) < 3, `and at thirty pictures a second, two steps each (${twice.toFixed(1)})`);
 });
 
 /* ---------------------------------------------------------------- 5. letting more in */

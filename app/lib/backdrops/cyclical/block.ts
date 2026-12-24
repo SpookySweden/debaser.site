@@ -83,6 +83,8 @@ export type Block = {
   /** One cut as last heard, and the one in the universe's place. */
   sliced: Sliced | null;
   cut: Taken | null;
+  /** The time it has turned up to (real ms): a machine that draws few pictures turns farther in each. */
+  clock: number;
   /** Steps at rest; how much the room's light has come up with its moving (0 to 1); where the hand went down. */
   rested: number;
   moving: number;
@@ -119,7 +121,7 @@ const onMap = (b: Block): boolean => b.angle === 0 && b.cuts <= 1 && Math.abs(b.
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: 0, turn: 0, more: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, rested: 0, moving: 0, pressed: null, room: newRoom(), roomFor: '', roomAge: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, moving: 0, pressed: null, room: newRoom(), roomFor: '', roomAge: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -260,10 +262,24 @@ function land(b: Block): void {
   b.middle = { ...b.middle, z: 0 };
 }
 
+/** How long this step is, in seconds: a sixtieth, and what the machine is behind the clock (a tenth more at most; after a stop, or a jump, nothing). */
+function stepOf(b: Block): number {
+  const now = CYCLICAL_CLOCK.now();
+  const even = 1 / 60;
+  const behind = (now - b.clock) / 1000 - even;
+  if (!(Math.abs(behind) < 0.5)) {
+    b.clock = now;
+    return even;
+  }
+  const dt = even + (behind > 0.02 ? Math.min(0.1, behind) : 0);
+  b.clock += dt * 1000;
+  return dt;
+}
+
 /** One step along a way. */
-function along(b: Block, way: Way): void {
+function along(b: Block, way: Way, dt = 1 / 60): void {
   const from = ease(way.at / way.steps);
-  way.at += 1;
+  way.at = Math.min(way.steps, way.at + dt * 60);
   const to = ease(way.at / way.steps);
   const angle = way.angle[0] + (way.angle[1] - way.angle[0]) * to;
   b.cuts = way.cuts[0] * (way.cuts[1] / way.cuts[0]) ** to;
@@ -286,7 +302,7 @@ function steer(b: Block, env: EngineEnv, dt: number, cells: number): void {
   if (b.turn === 0 && Math.abs(b.spin) < 0.05) b.spin = 0;
   b.growing += (b.more * TURN.grow - b.growing) * TURN.soft;
   if (b.more === 0 && Math.abs(b.growing) < 0.004) b.growing = 0;
-  if (b.way !== null) along(b, b.way);
+  if (b.way !== null) along(b, b.way, dt);
   else {
     if (b.spin !== 0) turnBy(b, b.spin * dt);
     if (Math.abs(b.angle) >= 360) b.angle -= 360 * Math.sign(b.angle);
@@ -421,8 +437,9 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     land(b);
     b.off = 0;
   } else if (!onMap(b) && b.way === null && (!turnable(f) || !ready)) goHome(b);
-  if (turnable(f) && ready) steer(b, env, 1 / 60, chartOf(env).cells);
-  else if (b.way !== null) along(b, b.way);
+  const dt = stepOf(b);
+  if (turnable(f) && ready) steer(b, env, dt, chartOf(env).cells);
+  else if (b.way !== null) along(b, b.way, dt);
   const away = !onMap(b);
   const going = moved(b);
   b.moving = Math.min(1, Math.max(0, b.moving + (going ? TURN.moves : -TURN.moves)));
