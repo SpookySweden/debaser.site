@@ -14,7 +14,8 @@ const YOUNG = P.hex('light-blue'), WHITE = P.hex('vellum'), GOLD = P.hex('tanger
 for (let k = 1; k <= 8; k += 1) {
   const file = `${from}/fall-${k}.map.gz`;
   if (!fs.existsSync(file)) continue;
-  const m = P.read(file), c = P.cellsOf(m, Number(cells), Math.round((Number(cells) * m.h) / m.w)), seen = dealt.spans.find((s) => s.still === k), glow = !seen ? 1 : seen.span > 0.01 ? 0.75 : seen.span > 0.002 ? 0.42 : 0.2;
+  const m = P.read(file); if (look === 'woven') { m.gas = P.skirts(m, k > 1).gas; m.about = P.soft(m.mass, m.w, m.h, Math.round(m.w * 0.0045), k > 1); }
+  const c = P.cellsOf(m, Number(cells), Math.round((Number(cells) * m.h) / m.w)), seen = dealt.spans.find((s) => s.still === k), glow = !seen ? 1 : seen.span > 0.01 ? 0.75 : seen.span > 0.002 ? 0.42 : 0.2;
   const px = P.paint(c, look, P.GROUNDS.signal, { smooth: how === 'smooth', glow });
   if (seen) for (const [x, y, luck, left, light, turn] of seen.list) {
     // Few are great, most are small: each one's light by its own number; its colour by how much it has left to burn.
