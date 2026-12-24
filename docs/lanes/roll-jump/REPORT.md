@@ -1,4 +1,6 @@
-# Three rare faults of the way in and out: report (branch `claude/roll-jump`, 2026-12-24)
+# Three rare faults of the way in and out: report (branch `claude/roll-jump-2`, 2026-12-24)
+
+(The lane itself fell silent at 18:40Z with its work done; another session took its branch over for the last list in FEEDBACK.md. The code in `app/` is the lane's, unchanged since.)
 
 ## What isn't right, or isn't as the brief had it
 - **The third fault was not rare.** On `main` *every* long flight to a world ends with that world off the middle: 100 to 127 degrees off as you arrive, then about 50 pictures (most of a second) of turning back to it. So this mend is seen on ordinary flights, not only in galaxy 2015.
@@ -24,6 +26,21 @@
 **Found beside them, and mended:**
 - Rolled toward a star while still flying back to the open sky, then another star clicked: the view leapt 10 degrees and a sun came 6.7 times nearer. The flight back had gone on unseen (galaxy 65 again, the dice of 10).
 - Flown to a world almost straight across its sun, the way round could flip over, by up to 19 degrees in a picture.
+
+## The last list: five checks and a plant that asked nothing
+**One cause for three of the four that fly to a world:** they had looked at a view that was still turning. Of 24 flights (`node Temp/ROLL-JUMP/arrives.cjs <folder>`), 20 pictures after arrival the world is 62 to 97 degrees off the middle on `main`, and 1 degree now. The fourth has to do with it only in where he stood.
+
+| check | what it met | what was done |
+|---|---|---|
+| `starfieldplus-omega`, nothing to point at | he comes to a world's day side, so his sun is behind him; before, other bodies were in the picture only because the view was not there yet | he looks round first |
+| the same, 5.02 and 5.40 s | the flight goes on round the world, no faster than the view can turn | up to 1.35 s more is allowed, and a new claim: the world is in the middle as he arrives (under 3 degrees) |
+| `starfieldplus-beacons` | from the day side the same three moons share two cells, twice: 4 where 5 were wanted | a third roll-out is looked at too |
+| `omega-true-moons` | cell for cell against `main`, but each sky at its own arrival: two moments of the worlds' clock | both are looked at 900 pictures after setting off; its five plants are seen red |
+| `omega-seeing`, the horizon in HEAT and in WEIGHT | **no fault in the picture:** drawn from twelve sides it is in one place in both. The check took HEAT's steepest step of light, which is a coast or a cloud from ten sides of the twelve, on `main`'s flights as well; it had stood on a good one | HEAT's horizon is the first rows that are ground right across; and he stands over noon |
+
+**The plant "no cap on a world that sweeps by" never ran:** the runner took its claim's name, `3w`, for the part to run. Run at last it was still not seen, for in none of the nine ways does a world sweep by. Of 96 more ways two were added that have one (1.87 and 1.66 times nearer in a frame without the cap, 1.22 and 1.17 with it; 1.25 is allowed), and the check now fails if no world sweeps by at all.
+
+**Seen on the way, not mended (it is so on `main` too):** at TIME 3 a world that comes at him by itself, as he sets off from another, may come up to 2.08 times nearer in a frame. The code lets such a one pass on purpose; the check does not stand there.
 
 ## Can anything wait for ever?
 **The flight could, and I had not seen it:** at TIME 3, in galaxy 2015, four worlds of short years were not come to after 3,000 pictures (50 seconds); without the limit claim 13 still finds them. What waits now, and why it ends:

@@ -72,7 +72,8 @@ if (process.argv.includes('--plants')) {
     if (name === undefined) return Promise.resolve();
     return new Promise((done) => {
       let said = '';
-      const child = spawn(process.execPath, [__filename], { env: { ...process.env, OMEGA_MARK_PLANT: name, OMEGA_MARK_KIND: PLANTS[name][0] >= 12 ? OTHERS[0] : 'spiral', OMEGA_MARK_WIDE: '480', OMEGA_MARK_ONLY: PLANTS[name].find((x) => typeof x === 'string') ?? PARTS[PLANTS[name][0]] } });
+      // (The first of a plant is its claim, and that may be a word too, '3w': taken for the part, nothing at all was run.)
+      const child = spawn(process.execPath, [__filename], { env: { ...process.env, OMEGA_MARK_PLANT: name, OMEGA_MARK_KIND: PLANTS[name][0] >= 12 ? OTHERS[0] : 'spiral', OMEGA_MARK_WIDE: '480', OMEGA_MARK_ONLY: PLANTS[name].slice(1).find((x) => typeof x === 'string') ?? PARTS[PLANTS[name][0]] } });
       child.stdout.on('data', (d) => (said += d));
       child.stderr.on('data', (d) => (said += d));
       child.on('close', (code) => {
@@ -121,7 +122,7 @@ if (process.env.OMEGA_MARK_ONLY === undefined) {
     });
   };
   Promise.all(Array.from({ length: Math.max(1, Math.min(4, availableParallelism())) }, next)).then(() => {
-    const thin = all.ways < 7 || all.frames < 500 || all.handed < 10 || all.rounds < 2 || all.words < 60 || all.arrows < 12 || all.lights < 60 || all.walked < 3000 || all.held < 14 || all.cards < 3 || all.sinking > 5 || !(all.flown >= 24) || !(all.short >= 8) || !(all.waited >= 8);
+    const thin = all.ways < 7 || all.frames < 500 || all.handed < 10 || all.rounds < 2 || all.words < 60 || all.arrows < 12 || all.lights < 60 || all.walked < 3000 || all.held < 14 || all.cards < 3 || all.sinking > 5 || !(all.flown >= 24) || !(all.short >= 8) || !(all.waited >= 8) || !(all.swept >= 3);
     if (thin) red.push('FAIL 0. too little of it was tried to say anything');
     console.log(red.length === 0 ? `13/13 checks passed: ${all.walked} clicks walked, ${all.ways} ways there and back` : `${red.length} kinds of fault`);
     for (const line of lines) console.log(line);
@@ -181,7 +182,7 @@ ML.drawMark = (state, pixels, ...rest) => {
 };
 
 const problems = new Map();
-const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0, held: 0, starless: 0, cards: 0, worlds: 0, sinking: 0, flown: 0, short: 0, waited: 0, longest: 0 };
+const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0, held: 0, starless: 0, cards: 0, worlds: 0, sinking: 0, flown: 0, short: 0, waited: 0, longest: 0, swept: 0 };
 const bad = (what, said) => {
   const first = `${hereName}: ${said}`;
   const f = problems.get(what) ?? { n: 0, first };
@@ -358,7 +359,7 @@ const ride = (go, how, gap, until, name, look = false) => {
     }
     // (A world goes round its sun, and the view he set off from with it: each frame against where the world is in it. One that swept by of itself, farther in the frame than it is off, a hair more.)
     const stand = places();
-    stand.forEach((at, p) => { const swept = off(stood[p], at) > off(now, at); if (Math.min(off(was, stood[p]), off(was, at)) > off(now, at) * (swept ? 1.25 : 1.21)) bad(swept ? '3w. a world sweeping by came nearer too fast' : '3. a world came nearer too fast', `${name}: ${(off(was, stood[p]) / off(now, at)).toFixed(2)} times in frame ${n}`); });
+    stand.forEach((at, p) => { const swept = off(stood[p], at) > off(now, at); if (swept) told.swept += 1; if (Math.min(off(was, stood[p]), off(was, at)) > off(now, at) * (swept ? 1.25 : 1.21)) bad(swept ? '3w. a world sweeping by came nearer too fast' : '3. a world came nearer too fast', `${name}: ${(off(was, stood[p]) / off(now, at)).toFixed(2)} times in frame ${n}`); });
     stood = stand;
     const [read1, scale1] = [ruler(go), O.scaleOf(go.state)];
     // (From the drift, the heart or the galaxy's middle it is counted from the star once he is half way: a number, not the picture.)
@@ -596,10 +597,14 @@ part('still', inFour(() => {
 /* ---- 2, 3, 4: there and back */
 const lengths = [];
 part('ways', () => {
-  for (const [kind, place, which, gap] of [['spiral', 'a system', 'near', 5], ['spiral', 'a system', 'far', 1], ['giant', 'a system', 'far', 5], ['dwarf', 'a system', 'near', 3], ['spiral', 'the gulf', 'far', 5], ['spiral', 'the far end', 'far', 5], ['spiral', 'the drift', 'near', 5], ['spiral', 'a world', 'far', 5], ['spiral', 'the heart', 'near', 5]]) {
-    const go = to(journey(kind), place);
+  for (const [kind, place, which, gap] of [['spiral', 'a system', 'near', 5], ['spiral', 'a system', 'far', 1], ['giant', 'a system', 'far', 5], ['dwarf', 'a system', 'near', 3], ['spiral', 'the gulf', 'far', 5], ['spiral', 'the far end', 'far', 5], ['spiral', 'the drift', 'near', 5], ['spiral', 'a world', 'far', 5], ['spiral', 'the heart', 'near', 5],
+    // (Two from a world that others sweep by as he sets off, 1.87 and 1.66 times nearer in a frame with nothing to hold him, 1.22 and 1.17 as it is (2026-12-24): to the star
+    // whose worlds go round the quickest. In the nine above no world ever does, so 3w asked nothing.)
+    ['another spiral', 'a world', 'quick', 5], ['dwarf', 'a world', 'quick', 5]]) {
+    const go = to(journey(...(kind === 'another spiral' ? FOUR[kind] : [kind])), place);
     const all = stars(go);
-    const star = which === 'near' ? all[0] : all[all.length - 1];
+    const quickest = (k) => Math.max(0, ...go.state.galaxy.systems[k].planets.map((p) => Math.abs(p.n)));
+    const star = which === 'near' ? all[0] : which === 'quick' ? [...all].sort((a, b) => quickest(b.k) - quickest(a.k))[0] : all[all.length - 1];
     const name = `${kind}, from ${place}, to a ${which} star, a roll each ${gap} frames`;
     if (star === undefined) { bad('2. no star to go to', name); continue; }
     go.click(star.x, star.y);
