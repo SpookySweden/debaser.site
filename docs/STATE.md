@@ -201,6 +201,10 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- NEW PROJECTS (SPEC-new-projects.md; database change A, `20261224063129_member_projects`, pushed 2026-12-24 on Luke's OK; on since
+  the switch in `.env.production`): a signed-in member makes a project (PRIVATE / MEMBERS / EVERYONE) with CONCEPTS, NOTES,
+  LINKS, GALLERY and PEOPLE. Not built yet: BOARD, TIMELINE, MUSIC, LORE, DOCS, CHAT, ANIMATE. The live check with the test
+  accounts is still to do. Change A's rules on a throwaway database: `Temp/db/project-rules.sh` (fleet only).
 - BODY EDITOR B6 (LIVE 2026-12-22, 67042401): on the EDIT card one of MASS, SIZE and DENSITY is held and the other two move together, a sun's size and heat follow its mass, GRAVITY and ESCAPE show, a gas world lights at 0.08 suns, a star under it goes dark, anything at 1,000 G/CM3 is a black hole. An edited world keeps its ground, air, moons it can hold and visit even off its rails, and swells where it stands; an edited sun stays in the middle; AS MADE works from any order of steps; the card names a world's ground (OCEAN WORLD, ICE WORLD...) and counts the moons the label counts. `docs/lanes/body-editor-b6/NOTES.md`.
 - VISITOR / OPERATOR (SPEC-visitor-operator.md; live 2026-12-22): a newcomer (a browser holding nothing, signed out; an account made
   from 12:00Z that day) gets COMIC, BOARD, ROOMS, YOU and FULL DESKTOP, then a one-time offer; everyone else is unchanged
