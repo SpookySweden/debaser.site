@@ -26,9 +26,10 @@ const MARKED = [
   [N, '  const began = c.now();', `  ${AT('snipping patches')} = 0;\n  const began = c.now();`],
 ];
 function open(way) {
+  // (The helper threads are kept: while a world's list is made they had nothing to do and ended, and to start one here is to compile TypeScript beside the picture that is being timed, which no browser does.)
   // (D: the ground as it was, from a checkout of b54dd7c8 beside this one: D_TREE.)
   const at = WAYS[way].tree, own = at ? { ...require(`${at}/Temp/terrain-readable/lib.cjs`), Shim: require(`${at}/Temp/terrain-bake2/shim.cjs`).makeShim() } : { load, Shim };
-  const L = own.load({ bare: true, plants: [...(way === 'net' && PARTS ? MARKED : []), ...(WAYS[way].plant ? require('./plants.cjs')[WAYS[way].plant] : []), ...(way === 'net' ? [...(require('./plants.cjs')[opt('plant', '')] ?? []), ...JSON.parse(process.env.PLANT ?? '[]')] : [])] });
+  const L = own.load({ bare: true, plants: [['bake-thread.ts', 'const IDLE_MS = 2500;', 'const IDLE_MS = 600000;'], ...(way === 'net' && PARTS ? MARKED : []), ...(WAYS[way].plant ? require('./plants.cjs')[WAYS[way].plant] : []), ...(way === 'net' ? [...(require('./plants.cjs')[opt('plant', '')] ?? []), ...JSON.parse(process.env.PLANT ?? '[]')] : [])] });
   L.FIN.READ.on = true;
   L.PAPER.on = WAYS[way].paper === true;
   if (WAYS[way].ground) L.GROUND.on = true;
