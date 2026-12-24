@@ -2164,6 +2164,11 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
     weighLight(pixels, w, palette, state.ground, 1 - ease(share));
   }
   weighWeb(pixels, w, h, low, seen, cycle, rails, palette, state.ground, ease(share), still, (put) => {
+    // (NO BARS: near the edge of sight a hole draws in to nothing, whole.)
+    const heavy = (x: number, y: number, r: number): void => {
+      const left = main ? (state.root.sight?.(x, y, r) ?? 1) : 1;
+      if (left > 0) put(x, y, r * left, true);
+    };
     const traits = traitsOf(cycle);
     const deep = liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k);
     if (openAt(deep.height) > 0) {
@@ -2186,14 +2191,14 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
       if (!stands(cycle, rails, k)) continue;
       const r = holeDisc(cycle, rails, k, s / low.k, h);
       if (!(r > 0)) continue; // (Just born, it comes from nothing here as everywhere.)
-      for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) put(x, y, r, true);
+      for (const x of copiesOf(rails.holeX[k] * s - ox, ws, w, r, free)) for (const y of copiesOf(rails.holeY[k] * s - oy, hs, h, r, free)) heavy(x, y, r);
     }
     // Your own, as they grow and go (POINTER's BLACK HOLE).
     if (main && !dropsHidden) for (const poke of state.root.pokes) {
       const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
       if (!(mass > 0)) continue;
       const r = discOf(mass, s / low.k, h);
-      for (const x of copiesOf(poke.x * s - ox, ws, w, r, true)) for (const y of copiesOf(poke.y * s - oy, hs, h, r, true)) put(x, y, r, true);
+      for (const x of copiesOf(poke.x * s - ox, ws, w, r, true)) for (const y of copiesOf(poke.y * s - oy, hs, h, r, true)) heavy(x, y, r);
     }
   });
 }

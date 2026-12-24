@@ -10,7 +10,7 @@ const { engine, png, random } = require(path.join(path.resolve(opt('root', path.
 const e = engine();
 const { V, clock } = e;
 const T = e.lib('theme.ts');
-const values = e.values({ minutes: Number(opt('minutes', 60)), detail: opt('detail', 'high'), ...(opt('layer', '') ? { layer: opt('layer') } : {}) });
+const values = { ...e.values({ minutes: Number(opt('minutes', 60)), detail: opt('detail', 'high') }), ...(opt('layer', '') ? { layer: opt('layer') } : {}) };
 const CELL = Number(opt('cell', 4));
 for (const size of opt('size', '1920x1080').split(',')) for (const theme of opt('theme', 'signal').split(',')) for (const f of opt('at', '0.5').split(',').map(Number)) {
   const [w, h] = size.split('x').map((v) => Math.ceil(Number(v) / CELL));

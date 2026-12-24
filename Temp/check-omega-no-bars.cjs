@@ -2,11 +2,12 @@
  * NO BARS (docs/lanes/no-bars/BRIEF.md): WHOLE shows the universe once, and its edge is the edge of sight. OMEGA's own engine in plain node.
  *   line   where a tenth of the light is gone or more, no run of equal cells along a side longer than 12, and nothing at all past the chart, at every window shape
  *   twice  one marked black hole taken over the seam, side and top: never on two sides, gone at the seam, never more of it than there is
+ *   weight the same hole in WEIGHT, a white disc
  *   even   the light falls evenly outward (on an even field), and the bright part comes to a twentieth from the near sides
  *   roll   the edge comes with the last roll, evenly: no picture changes far more than the others; both ways
  *   hand   in the dark nothing is named, clicked or marked, and a drag still goes through it; what is seen is named
  *   rest   the resting view, closer, and the crunch in WHOLE: main's (BEFORE), cell for cell
- *   --only <part>   --plant <name>: a fault put in on purpose (each is caught): line, twice, even, roll, hand, rest
+ *   --only <part>   --plant <name>: a fault put in on purpose (each is caught): line, twice, weight, even, roll, hand, rest
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -20,6 +21,7 @@ const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process
 const PLANTS = {
   line: ['survey.ts', '  closeIn(pixels, env, f, closed, floor, palette, glow);', '  closeIn(pixels, env, f, closed, floor, palette, glow);\n  for (let x = 0; x < w; x += 1) pixels[Math.max(0, y0 - 1) * w + x] = dye(palette, "moon-ink");'],
   twice: ['survey.ts', 'survey.own.sight = (x, y, r) => standing({ x0: 0, y0: 0, bw, bh }, x, y, r, closed);', 'survey.own.sight = undefined;'],
+  weight: ['sim.ts', 'const left = main ? (state.root.sight?.(x, y, r) ?? 1) : 1;', 'const left = 1;'],
   even: ['sight.ts', 'sum >= 1 ? 0 : clamp01((1 - sum ** (1 / p)) / Math.max(1e-6, 1 - from))', 'sum >= 1 ? 0 : 0.5'],
   roll: ['survey.ts', 'drawChart(state, survey, values, chart, palette, env, closed);', 'drawChart(state, survey, values, chart, palette, env, closed < 0.6 ? 0.001 : closed);'],
   hand: ['survey.ts', 'lightAt(boxOf(env), x, y) < SIGHT.dark', 'false'],
@@ -116,6 +118,30 @@ part('twice', () => {
     ok(seen.filter(([s]) => Math.abs(s - 1) < 0.015).every(([, one]) => one.all === 0), `on the ${name} seam it is gone`);
     ok(seen.some(([, one]) => one.all > 0 && one.all < all * 0.9), `over the ${name}: it goes little by little`);
   }
+});
+
+part('weight', () => {
+  // WEIGHT draws a hole as a white disc: over the seam it is never on two sides either.
+  const run = skyOf(e, 0.78, 480, 270);
+  run.values.layer = 'weight';
+  run.whole();
+  const { rails, root } = run.state.cosmos;
+  const k = Array.from(rails.holeMass).reduce((best, m, i, all) => (m > all[best] ? i : best), 0);
+  const { x0, bw } = V.fitBox(480, 270);
+  const white = (s) => {
+    Object.assign(root.cam, { x: (rails.holeX[k] - 0.5 * s + 1) % 1, y: rails.holeY[k] });
+    root.camTo = { ...root.cam };
+    const px = run.draw();
+    let [near, far] = [0, 0];
+    for (let y = 120; y < 150; y += 1) for (let d = 0; d < 14; d += 1) {
+      const lit = (x) => Math.min(px[y * 480 + x] & 255, (px[y * 480 + x] >>> 8) & 255, (px[y * 480 + x] >>> 16) & 255) > 60; // (Its white, though the edge dims it.)
+      if (lit(x0 + d)) near += 1;
+      if (lit(x0 + bw - 1 - d)) far += 1;
+    }
+    return [near, far];
+  };
+  const seam = white(1);
+  ok(seam[0] < 5 && seam[1] < 5, `on the seam WEIGHT's disc is gone (${seam.join(' and ')} cells)`);
 });
 
 part('even', () => {
