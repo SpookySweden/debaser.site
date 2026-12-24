@@ -120,11 +120,14 @@ export const MADE = { count: 0, ahead: 0 };
 
 /** The galaxy being made ahead (`makeAhead`), a piece at a time; one at a time, the last asked for. */
 let ahead: { seed: number; steps: Building } | null = null;
+/** NO HITCH: those begun and set aside for it, oldest first, as far as they had got: two galaxies asked for by turns would else both begin again each time. */
+let aside: { seed: number; steps: Building }[] = [];
+const ASIDE = 3;
 
 /** Galaxy `seed` made (whatever of it was made ahead, finished) and kept (not pinned). */
 function make(seed: number): Galaxy {
   // Its systems are `makeUniverse(seed)`'s placed as lone islands (`layout.ts`); its holes are the layout's, the heart first.
-  const steps = ahead?.seed === seed ? ahead.steps : buildSteps(seed, specOf(seed));
+  const steps = (ahead?.seed === seed ? ahead : aside.find((each) => each.seed === seed))?.steps ?? buildSteps(seed, specOf(seed));
   return kept(seed, finishBuild(steps));
 }
 
@@ -134,6 +137,7 @@ export const modelGalaxy = (): Galaxy | Built | null => (HOME.on ? null : model)
 
 function kept(seed: number, built: Built): Galaxy {
   if (ahead?.seed === seed) ahead = null;
+  aside = aside.filter((each) => each.seed !== seed);
   const made: Galaxy = { seed, systems: built.systems, holes: built.holes, span: built.span, structure: built.structure, portrait: built.portrait };
   model = made;
   put(GALAXIES, seed, made);
@@ -162,8 +166,12 @@ export const galaxyMade = (seed: number): boolean => (seed === HOME_SEED ? homeA
  */
 export function makeAhead(seed: number): boolean {
   if (seed === HOME_SEED || seed === ahead?.seed || has(GALAXIES, seed)) return false;
+  const begun = aside.find((each) => each.seed === seed) ?? null;
+  aside = aside.filter((each) => each !== begun);
+  if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);
+  ahead = begun ?? { seed, steps: buildSteps(seed, specOf(seed)) };
+  if (begun !== null) return false;
   MADE.ahead += 1;
-  ahead = { seed, steps: buildSteps(seed, specOf(seed)) };
   return true;
 }
 

@@ -187,7 +187,8 @@ export type OmegaState = {
   /** Down on a world (`onWorld`), as it was last asked. */
   down?: boolean;
   /** Rolled in past the web's deepest zoom: into a galaxy as soon as the picture is there (`aimed`: at the pointer). */
-  due?: { aimed: boolean } | null;
+  /** (`dot`: this one it is, and near enough; it is only waited for till it is made: `madeFor`.) */
+  due?: { aimed: boolean; dot?: number } | null;
   /** Rolled in as far as the web goes with no galaxy in reach: the nearest one, shown the way to for a second (`HINT`). */
   hint?: { dot: number; x: number; y: number; at: number } | null;
   stand?: Stand | null;
@@ -1373,14 +1374,12 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
   if (due !== null) {
     if (!drawnIn(state)) return;
     state.due = null;
-    const dot = dotFor(state, due.aimed, env);
-    if (dot >= 0 && !madeFor(state.cosmos, dot)) {
-      state.due = due;
-      return;
-    }
+    const dot = due.dot ?? dotFor(state, due.aimed, env);
     if (dot >= 0) {
       // (One farther off than the rest is gone to first.)
-      if (aimDot(state.cosmos, dot, env, aimCell(due.aimed, env))) dive(state, dot, values, env);
+      if (due.dot === undefined && !aimDot(state.cosmos, dot, env, aimCell(due.aimed, env))) return;
+      if (madeFor(state.cosmos, dot)) dive(state, dot, values, env);
+      else state.due = { aimed: due.aimed, dot };
       return;
     }
     pointOn(state, due.aimed, env);
@@ -1919,6 +1918,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
       return;
     }
     if (INWARD.has(action) && state.cosmos.root.camTo.z >= ZOOM.most * 0.999) {
+      if (state.due?.dot !== undefined) return;
       const aimed = action === 'wheel-in';
       // (Motion off, the rolls of one flick come with no step between: what is under the pointer is read where they have got to.)
       if (env.still === true) state.cosmos.root.cam = { ...state.cosmos.root.camTo };
@@ -1927,7 +1927,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
       const near = dot >= 0 && aimDot(state.cosmos, dot, env, aimCell(aimed, env));
       const past = env.still !== true && !drawnIn(state);
       if (near ? env.still !== true : dot >= 0 || past) zoomPast(state.cosmos, env, aimed);
-      if (near && env.still !== true && !madeFor(state.cosmos, dot)) state.due = { aimed };
+      if (near && env.still !== true && !madeFor(state.cosmos, dot)) state.due = { aimed, dot };
       else if (near) dive(state, dot, values, env);
       else if (dot < 0 && past) state.due = { aimed };
       else if (dot < 0) pointOn(state, aimed, env);
