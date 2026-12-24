@@ -7,3 +7,11 @@
 3. **The dust round the holes on the resting map** is a blue patch with a hard, square outline (left edge and middle at 32:00). It must thin out unevenly.
 4. **Cost in the ending** (three and a half to four times at 46:00): fewer dots for each galaxy where hundreds go in, as you began; above all, sums kept from one picture to the next. Say what it is in the three windows: 384 x 216, 480 x 258, 600 x 323 with a cycle of 10 minutes.
 5. The step from the web's drawing of a near galaxy to its own stars (your point 6): over half a second, star by star.
+
+## 23:07Z: heat is there, the whole circles are gone. Good
+Both new films were gone through picture by picture and are with the owner. The hole on the map now reads at once: hot matter round a black heart, brighter where it comes towards us. What is left, in this order:
+1. **The cost in the ending,** three times and more at 46:00, is what keeps it from landing. Two ideas that change no look: hand the bending and the ring's dots to a small kernel (claude/heart-swift shows how: exactly the same cells, a quarter to a third less time); and give a ring its dots by the cells it truly covers in the picture, so that many small rings side by side cost no more than one big one.
+2. **In the ending the many rings are alike:** the same pale gold, about the same width. By your own law of heat they should differ far more: one that has just taken a galaxy nearly white and wide, a hungry one dull red and thin, most in between. Let the hour of the last meal and the hole's weight show.
+3. **The starved holes:** dark discs are true, but one should find them by what they do: threads and dots behind them bent and doubled.
+4. **The square corner in the dust at 32:00:** the web's own straight edge; thin it out unevenly there.
+Then the READY commit.
