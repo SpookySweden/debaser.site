@@ -21,7 +21,7 @@ const PLANTS = {
   'no-ease': ['stretch.ts', 'const e = Math.min(GEAR_EASE, rolls / 2);', 'const e = 1e-6;', /GEAR: THE LAW/],
   'never-full': ['stretch.ts', 'return full <= 1 ? 1 : full ** (1 - gearAlong(n, rolls));', 'return full <= 1 ? 1 : (full * 0.8) ** (1 - gearAlong(n, rolls));', /GEAR: THE LAW/],
   'size-by-gear': ['stretch.ts', 'return length / (k.FRAME === true ? k.STARS : k.STARS * k.SUN);', 'return length / (k.FRAME === true ? k.STARS : k.STARS * (k.SUNGEAR ?? k.SUN));', /GEAR: A BODY'S SIZE/],
-  'half-height': ['sim.ts', 'gearOf(Math.log((away * arrivalHalf(system, sunTrue, state.drawnSize, gearRoom)) / (system.reach * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);', 'gearOf(Math.log((away * (Math.min(w, h) / 2 / 1.1)) / (system.reach * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);', /GEAR: AT THE ARRIVAL FRAMING/],
+  'half-height': ['sim.ts', 'gearOf(Math.log((away * arrivalHalf(out === 1 ? system : { ...system, reach: system.reach * out }, sunTrue, state.drawnSize, gearRoom)) / (system.reach * out * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);', 'gearOf(Math.log((away * (Math.min(w, h) / 2 / 1.1)) / (system.reach * out * sunTrue * focal)) / LOG_ROLL, sunTrue, SUN_ROLLS);', /GEAR: AT THE ARRIVAL FRAMING/],
   'one-gear': ['sim.ts', '      state.gear[k] = gearHere;', '      state.gear.fill(gearHere);', /GEAR: EVERY SYSTEM/],
   'marks-at-full': ['sim.ts', 'gearOfSystem(state, k, sun));\n    return inFrameOf(state, sx + dx * s', 'sun);\n    return inFrameOf(state, sx + dx * s', /GEAR: THE SEAM/],
   'surface-ramp': ['stretch.ts', 'if (!(r > sunRadius)) return 1;', 'if (!(r > sunRadius)) return sun;', /GEAR: A BODY'S SIZE/],
