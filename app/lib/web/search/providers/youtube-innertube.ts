@@ -26,6 +26,7 @@ import { isShortsAddress, taggedShort } from '../../shorts';
 import type { WebItem } from '../../types';
 import type { SearchPage } from '../types';
 import { YT_VIDEO_ID, youtubeItem } from './youtube';
+import { noteFacts, youtubeFacts } from './facts';
 
 const HOST = 'www.youtube.com';
 export const INNERTUBE_HOSTS = [HOST] as const;
@@ -142,8 +143,8 @@ export function clockSeconds(value: string | undefined): number | null {
  * not plain `videoRenderer`s and are passed over. A thrown error when neither shape is there.
  */
 export function parseInnertube(body: unknown, fetchedAt: string, keepLive = false): SearchPage {
-  const { items, next } = parseInnertubeAged(body, fetchedAt, keepLive);
-  return { items, next };
+  const { units: _, ...page } = parseInnertubeAged(body, fetchedAt, keepLive);
+  return page;
 }
 
 /** `parseInnertube`, with each video's age width (`relativeAge`) by id, for the date windows (youtube-dates.ts). */
@@ -155,6 +156,7 @@ export function parseInnertubeAged(body: unknown, fetchedAt: string, keepLive = 
   const sections = Array.isArray(first) ? first : more;
 
   const items: WebItem[] = [];
+  const extra: Pick<SearchPage, 'facts' | 'icons'> = {};
   const units = new Map<string, number>();
   let next: string | null = null;
   let videos = 0;
@@ -169,6 +171,7 @@ export function parseInnertubeAged(body: unknown, fetchedAt: string, keepLive = 
       const item = toWebItem(renderer, fetchedAt, keepLive);
       if (item && !items.some((seen) => seen.id === item.id)) {
         items.push(item);
+        noteFacts(extra, item.id, youtubeFacts(renderer));
         units.set(item.externalId, relativeAge(text(record(renderer)?.publishedTimeText), fetchedAt)?.unitMs ?? UNIT_MS.year);
       }
     }
@@ -178,17 +181,17 @@ export function parseInnertubeAged(body: unknown, fetchedAt: string, keepLive = 
   // Videos none of which could be read (YouTube changed its wording, say), or neither videos nor the notice:
   // a failure, so youtube.ts falls back to the Data API instead of showing YouTube with nothing found. A next page
   // with no videos and no further page is simply the end (live-checked 2026-11-02: the last page of a short search).
-  if (!Array.isArray(first) && videos === 0 && next === null) return { items, next, units };
+  if (!Array.isArray(first) && videos === 0 && next === null) return { items, next, units, ...extra };
   if ((videos > 0 && items.length === 0) || (videos === 0 && !noResults && next === null)) throw new Error('unreadable answer');
-  return { items, next, units };
+  return { items, next, units, ...extra };
 }
 
 type FetchImpl = Parameters<typeof safeFetchJson>[1]['fetchImpl'];
 
 /** One page of InnerTube results. Throws (any error) when YouTube does not answer in the known shape. */
 export async function innertubeSearch(words: string, continuation: string | null, fetchImpl: FetchImpl, fetchedAt: string, params?: string): Promise<SearchPage> {
-  const { items, next } = await innertubeSearchAged(words, continuation, fetchImpl, fetchedAt, params);
-  return { items, next };
+  const { units: _, ...page } = await innertubeSearchAged(words, continuation, fetchImpl, fetchedAt, params);
+  return page;
 }
 
 /** `innertubeSearch` with each video's age width (`parseInnertubeAged`). */

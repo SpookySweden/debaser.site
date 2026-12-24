@@ -159,6 +159,31 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   say(errors.length === 0, `no page errors${errors.length > 0 ? `: ${errors[0]}` : ''}`);
   await context.close();
 
+  // In a narrow window (Luke's, 2026-12-24) every word and key is whole, and the strip is no taller with the longest words than without: the chart stays put.
+  const slim = await open(browser, '/forum?block=1', { viewport: { width: 920, height: 890 } });
+  await slim.page.waitForSelector('[data-block-words]', { timeout: 60000 });
+  await until(slim.page, /YOUR MAP NOT TURNED/);
+  const laid = () => slim.page.evaluate(() => {
+    const out = [...document.querySelectorAll('[data-block-words] span, [data-omega-block] button')].filter((el) => {
+      const box = el.getBoundingClientRect();
+      return box.left < 0 || box.right > window.innerWidth || box.bottom > window.innerHeight;
+    });
+    return { out: out.map((el) => el.textContent.trim()), tall: Math.round(document.querySelector('[data-omega-block]').getBoundingClientRect().height), size: getComputedStyle(document.querySelector('[data-block-words]')).fontSize };
+  });
+  const bare = await laid();
+  await slim.page.keyboard.down('m');
+  await sleep(3000);
+  await slim.page.keyboard.up('m');
+  await slim.page.keyboard.down('t');
+  await sleep(1500);
+  await slim.page.keyboard.up('t');
+  await sleep(900);
+  const full = await laid();
+  const long = await words(slim.page);
+  await shot(slim.page, 'narrow');
+  say(/DRAWS SLOWER/.test(long) && bare.out.length === 0 && full.out.length === 0 && full.tall === bare.tall && parseFloat(full.size) >= 26, `in a window 920 wide nothing is cut off: ${long} (${full.size}, strip ${bare.tall} and ${full.tall} high${full.out.length > 0 ? `, CUT: ${full.out.join(' ; ')}` : ''})`);
+  await slim.context.close();
+
   const calm = await open(browser, '/forum?block=1', { reducedMotion: 'reduce' });
   await calm.page.waitForSelector('[data-block-words]', { timeout: 60000 });
   const ready = await until(calm.page, /YOUR MAP NOT TURNED/);

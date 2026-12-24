@@ -21,6 +21,7 @@ import { MAX_TEXT_LENGTH, plausibleIsoDate, sanitiseText } from '../../sanitise'
 import { buildUrl } from '../../urls';
 import type { WebItem } from '../../types';
 import { peertubeHosts } from '../peertube-index';
+import { noteFacts, peertubeFacts } from './facts';
 import type { ProviderPage, SearchDeps, SearchOrder, SearchPage, SearchProvider } from '../types';
 import { normaliseLanguage } from '../../language';
 import { firstDay, lastDay, type Attributes, type DurPick } from '../../attribute-filters';
@@ -195,13 +196,17 @@ export function parseSepia(body: unknown, start: number, allowed: ReadonlySet<st
   const data = record(body)?.data;
   if (!Array.isArray(data)) throw new Error('unexpected response shape');
   const items: WebItem[] = [];
+  const extra: Pick<SearchPage, 'facts' | 'icons'> = {};
   for (const doc of data) {
     const item = toWebItem(doc, allowed, fetchedAt);
-    if (item && !items.some((seen) => seen.id === item.id)) items.push(item);
+    if (item && !items.some((seen) => seen.id === item.id)) {
+      items.push(item);
+      noteFacts(extra, item.id, peertubeFacts(doc));
+    }
   }
   const total = record(body)?.total;
   const nextStart = start + PT_SEARCH_COUNT;
-  return { items, next: typeof total === 'number' && total > nextStart && nextStart < MAX_START ? nextStart : null };
+  return { items, next: typeof total === 'number' && total > nextStart && nextStart < MAX_START ? nextStart : null, ...extra };
 }
 
 function startOf(page: ProviderPage | null): number {
