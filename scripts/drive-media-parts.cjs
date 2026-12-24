@@ -5,8 +5,9 @@
  *   1. the keys ALL, MOVIES, SHOWS, YOUTUBE, NEWS, PAPERS, BOOKS under the search line; ALL is on and the page opens as before;
  *   2. YOUTUBE, NEWS, PAPERS, BOOKS each show only their kind, with the address; the key again goes back, and ALL has the
  *      same cards in the same order as before;
- *   3. MOVIES and SHOWS: TMDB, JELLYFIN, INTERNET ARCHIVE and YOUTUBE each under its own heading with its own rows; a
- *      poster opens the title's row with its WATCH key; MORE shows more of that source only;
+ *   3. MOVIES and SHOWS: TMDB, JELLYFIN, INTERNET ARCHIVE and YOUTUBE each under its own heading on a shelf of its own,
+ *      every picture one height (posters where the film is known); a poster opens the title's row with its WATCH key, a
+ *      video its card with PLAY; MORE shows more of that source only;
  *   4. the search box searches within the part (no other search is asked), Back and Forward, and a linked address;
  *   5. one source failing leaves the others, says so in one line, and RETRY brings it back;
  *   6. the keyboard: Tab along the keys, Enter and Space, and a poster opened with Enter;
@@ -71,8 +72,10 @@ function filmsAnswer(part, source, words, page) {
     if (words === '') return { items: [], next: null, problem: null, searchOnly: ['LUKE’S SERVER'] };
     return { items: [title('luke_server', TYPE[part], 500, `PARTS SERVER ${WORD[part]}${tail}`, [{ server: 'luke_server', ...(part === 'shows' ? { series: true, episodes: [[1, 1], [1, 2]] } : {}) }])], next: null, problem: null };
   }
-  if (source === 'archive') return { items: Array.from({ length: 5 }, (_, i) => ia(`${part}-${i + 1}`, `PARTS ARCHIVE ${WORD[part]} ${i + 1}${tail}`)), next: null, problem: null };
-  return { items: Array.from({ length: 6 }, (_, i) => yt((part === 'movies' ? 100 : 200) + i, `PARTS YOUTUBE ${WORD[part]} ${i + 1}${tail}`)), next: null, problem: null };
+  // Some are known as films and wear a poster, some are not and stay wide.
+  const postered = (items, count) => ({ items, next: null, problem: null, posters: Object.fromEntries(items.slice(0, count).map((item) => [item.id, `https://image.tmdb.org/t/p/w342/parts${part}.jpg`])) });
+  if (source === 'archive') return postered(Array.from({ length: 5 }, (_, i) => ia(`${part}-${i + 1}`, `PARTS ARCHIVE ${WORD[part]} ${i + 1}${tail}`)), 2);
+  return postered(Array.from({ length: 6 }, (_, i) => yt((part === 'movies' ? 100 : 200) + i, `PARTS YOUTUBE ${WORD[part]} ${i + 1}${tail}`)), 6);
 }
 /** A search's answer, by the source asked. */
 function searchAnswer(provider) {
@@ -147,7 +150,8 @@ const sections = (page, scope = 'body') =>
     source: block.dataset.filmSource,
     heading: block.querySelector('h2')?.textContent.trim(),
     tiles: [...block.querySelectorAll('[data-film-tile]')].map((tile) => tile.textContent.trim()),
-    cards: [...block.querySelectorAll('[data-card-title], [data-media-card-title]')].map((node) => node.textContent.trim()),
+    shapes: [...block.querySelectorAll('[data-film-tile]')].map((tile) => tile.dataset.filmPicture),
+    heights: [...block.querySelectorAll('[data-film-tile] button > span:first-child')].map((picture) => Math.round(picture.getBoundingClientRect().height)),
     text: block.textContent,
     loading: block.hasAttribute('data-film-loading'),
   })), scope);
@@ -219,17 +223,23 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
     // The mock site holds saved titles of list-file servers: those are listed; a server with no list says it can only be searched.
     check(/CAN ONLY BE SEARCHED/.test(jellyfin.text) && jellyfin.tiles.length > 0 && jellyfin.tiles.every((words) => words.includes('MOCK') || words.includes('Mock')), 'JELLYFIN: the saved server titles, and one line for the server it can only search', `${jellyfin.tiles.length}`);
     check(jellyfin.tiles.every((words) => /MOCK SHOW/.test(words) === (part === 'shows')), 'its films under MOVIES, its shows under SHOWS', jellyfin.tiles.join(' / ').slice(0, 160));
-    check(archive.cards.length === 4 && archive.cards.every((words) => words.includes(`PARTS ARCHIVE ${WHAT}`)), 'INTERNET ARCHIVE: its own cards, four to begin with', `${archive.cards.length}`);
-    check(youtube.cards.length === 4 && youtube.cards.every((words) => words.includes(`PARTS YOUTUBE ${WHAT}`)), 'YOUTUBE: its own cards', `${youtube.cards.length}`);
+    check(archive.tiles.length === 5 && archive.tiles.every((words) => words.includes(`PARTS ARCHIVE ${WHAT}`)), 'INTERNET ARCHIVE: its own shelf', `${archive.tiles.length}`);
+    check(youtube.tiles.length === 6 && youtube.tiles.every((words) => words.includes(`PARTS YOUTUBE ${WHAT}`)), 'YOUTUBE: its own shelf', `${youtube.tiles.length}`);
+    check(archive.shapes.join() === 'poster,poster,wide,wide,wide' && youtube.shapes.every((shape) => shape === 'poster') && tmdb.shapes.every((shape) => shape === 'poster'), 'a poster where the film is known, the wide picture where it is not', archive.shapes.join());
+    check(new Set(blocks.flatMap((block) => block.heights)).size === 1, 'every picture on the four shelves is one height', [...new Set(blocks.flatMap((block) => block.heights))].join(' '));
     check(asked.filter((ask) => ask.route === 'films').every((ask) => ask.part === part) && new Set(asked.filter((ask) => ask.route === 'films').map((ask) => ask.source)).size === 4, 'each source asked on its own, for this part');
     check(!asked.some((ask) => ask.route === 'search'), 'and no other search is asked');
     if (part === 'movies') {
       await page.click('[data-film-source="tmdb"] [data-film-more]');
       const more = await settle(() => sections(page), (now) => now[0].tiles.length > 8);
-      check(more[0].tiles.length === 13 && more[2].cards.length === 4, 'MORE shows more of that source alone', `${more[0].tiles.length}, ${more[2].cards.length}`);
+      check(more[0].tiles.length === 13 && more[2].tiles.length === 5, 'MORE shows more of that source alone', `${more[0].tiles.length}, ${more[2].tiles.length}`);
       await page.click('[data-film-source="tmdb"] [data-film-tile] button');
       check((await page.waitForSelector('[data-film-source="tmdb"] [data-film-opened] li', { timeout: 20000 }).catch(() => null)) !== null, 'a poster opens its row');
-      check((await settle(() => page.$$eval('[data-film-opened] button', (keys) => keys.map((k) => k.textContent.trim())), (now) => now.some((words) => words.includes('WATCH')), 30)).some((words) => words.includes('WATCH')), 'with its WATCH key');
+      check((await settle(() => page.$eval('[data-film-opened] button', (keys) => keys.map((k) => k.textContent.trim())), (now) => now.some((words) => words.includes('WATCH')), 30)).some((words) => words.includes('WATCH')), 'with its WATCH key');
+      await page.click('[data-film-source="youtube"] [data-film-tile] button');
+      const card = await page.waitForSelector('[data-film-source="youtube"] [data-film-opened] [data-card-title]', { timeout: 20000 }).catch(() => null);
+      check(card !== null && /PARTS YOUTUBE FILM 1/.test(await card.textContent()), 'a YouTube video opens its own card under its shelf');
+      check((await page.$('[data-film-source="youtube"] [data-film-opened] [data-thumb-play], [data-film-source="youtube"] [data-film-opened] button[aria-label^="Play"]')) !== null, 'with its PLAY key');
     }
     await key(page, 'all');
     check((await settle(() => cards(page), (now) => now.join() === all.join())).join() === all.join(), `ALL after ${part.toUpperCase()}: the same cards`);
@@ -248,7 +258,7 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   check((await address(page)) === '/media?part=movies&q=gremlins', 'and are in the address', await address(page));
   check(asked.every((ask) => ask.route === 'films' && ask.q === 'gremlins'), 'only the film sources are asked', JSON.stringify(asked.filter((ask) => ask.route !== 'films').slice(0, 2)));
   await page.goBack();
-  const wordless = (now) => answered(now) && now.every((block) => block.tiles.concat(block.cards).every((words) => !words.includes('gremlins')));
+  const wordless = (now) => answered(now) && now.every((block) => block.tiles.every((words) => !words.includes('gremlins')));
   const back = await settle(() => sections(page), wordless);
   check((await address(page)) === '/media?part=movies' && (await page.inputValue('#web-search')) === '' && wordless(back), 'Back: MOVIES without the words', await address(page));
   await page.goBack();
@@ -279,11 +289,11 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   archiveDown = true;
   await openPage(page, '/media?part=movies');
   const broken = await settle(() => sections(page), answered);
-  check(/INTERNET ARCHIVE: NO ANSWER/.test(broken[2].text) && broken[2].cards.length === 0, 'the Archive says it gave no answer, in its own block');
-  check(broken[0].tiles.length === 8 && broken[3].cards.length === 4, 'the others have their rows');
+  check(/INTERNET ARCHIVE: NO ANSWER/.test(broken[2].text) && broken[2].tiles.length === 0, 'the Archive says it gave no answer, in its own block');
+  check(broken[0].tiles.length === 8 && broken[3].tiles.length === 6, 'the others have their rows');
   archiveDown = false;
   await page.click('[data-film-source="archive"] button[aria-label="Retry INTERNET ARCHIVE"]');
-  check((await settle(() => sections(page), (now) => answered(now) && now[2].cards.length === 4))[2].cards.length === 4, 'RETRY brings it back');
+  check((await settle(() => sections(page), (now) => answered(now) && now[2].tiles.length === 5))[2].tiles.length === 5, 'RETRY brings it back');
 
   console.log('6. the keyboard');
   await openPage(page);
@@ -312,7 +322,7 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   check((await spread(win, WIN)) <= 4, 'on one line at the size it opens at', `${await spread(win, WIN)}px`);
   await key(win, 'movies', WIN);
   const inWindow = await settle(() => sections(win, WIN), answered);
-  check(inWindow.map((block) => block.heading).join(' | ') === HEADINGS.join(' | ') && inWindow[0].tiles.length === 8 && inWindow[2].cards.length === 4, 'MOVIES in the window: the same four blocks');
+  check(inWindow.map((block) => block.heading).join(' | ') === HEADINGS.join(' | ') && inWindow[0].tiles.length === 8 && inWindow[2].tiles.length === 5, 'MOVIES in the window: the same four blocks');
   check((await win.$eval(`${WIN} [data-media-window-list]`, (node) => node.hidden)) === true, 'in the grid’s place');
   await win.click(`${WIN} [data-film-source="tmdb"] [data-film-tile] button`);
   check((await win.waitForSelector(`${WIN} [data-media-window-title]`, { timeout: 30000 }).catch(() => null)) !== null, 'a poster opens the window’s TITLE view');
@@ -386,10 +396,21 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   await inDock.goto(`${BASE}/forum?mediawin=1`, { waitUntil: 'load', timeout: 180000 });
   await inDock.waitForSelector(`${WIN} [data-media-parts]`, { timeout: 120000 });
   await noInvented(inDock);
+  const frame = await inDock.$eval(WIN, (node) => { const box = node.getBoundingClientRect(); return { left: box.left, top: box.top, width: box.width, height: box.height }; });
+  await inDock.mouse.move(frame.left - 1, frame.top + frame.height / 2);
+  await inDock.mouse.down();
+  await inDock.mouse.move(frame.left - 1 - (910 - frame.width), frame.top + frame.height / 2, { steps: 8 });
+  await inDock.mouse.up();
+  await sleep(500);
+  console.log(`  (the window is ${await inDock.$eval(WIN, (node) => Math.round(node.getBoundingClientRect().width))} wide)`);
+  await inDock.mouse.move(2, 500);
+  await sleep(real ? 4000 : 1000);
+  await shot(inDock, '8-window-all');
   await key(inDock, 'movies', WIN);
   await settle(() => sections(inDock, WIN), answered);
+  await inDock.mouse.move(2, 500);
   await sleep(real ? 6000 : 1500);
-  await shot(inDock, '8-window-movies');
+  await shot(inDock, '9-window-movies');
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));
   console.log(`\n${passed} passed, ${failed} failed (pictures: ${real ? 'real answers from the sources' : 'invented answers'})`);

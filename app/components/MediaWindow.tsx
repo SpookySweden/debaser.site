@@ -492,8 +492,8 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           YOURS
         </button>
       </div>
-      {/* FILTERS and YOURS take the window's spare height, and have their own choices: the parts stand down while one is open. */}
-      {filtersOpen || yoursOpen ? null : <MediaParts on={partNow} onPart={choosePart} compact />}
+      {/* The parts choose what the grid holds. FILTERS, YOURS, WATCHING, a TITLE and STREAM ART take its place or its height, so they stand down then. */}
+      {filtersOpen || yoursOpen || watched !== null || titled !== null || art ? null : <MediaParts on={partNow} onPart={choosePart} compact />}
       <MediaWindowFilters search={boxSearch} open={filtersOpen} onPick={onPick} onSort={onSort} art={art} onArt={openArt} />
 
       {yoursOpen ? (
@@ -531,12 +531,12 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           <FilmSections
             part={films}
             words={filmWords}
-            cardListClass={`grid gap-x-3 gap-y-4 ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}
-            tileGridClass={`grid gap-3 ${columns === 4 ? 'grid-cols-6' : columns === 3 ? 'grid-cols-4' : 'grid-cols-3'}`}
-            renderCard={(item, index) => (
-              <MediaGridCard key={item.id} item={{ ...item, alsoOn: [] } as WebStreamItem} index={index} columns={columns} extraHosts={feed.extraHosts} found canGrow={canGrow} canPreview={canPreview} onWatch={watch} onTitle={openTitle} />
-            )}
-            onTitle={(item) => openTitle({ ...item, alsoOn: [] } as WebStreamItem)}
+            // As a press on a card here: a title's TITLE view, anything else plays in your room.
+            onPick={(item) => {
+              const row = { ...item, alsoOn: [] } as WebStreamItem;
+              if (row.media !== undefined) openTitle(row);
+              else watch(row);
+            }}
           />
         )}
         {/* The feed and the search stay as they were under MOVIES and SHOWS. */}

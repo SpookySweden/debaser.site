@@ -1,15 +1,16 @@
 'use client';
 
 /*
- * MOVIES and SHOWS (films.ts): each source under its own heading with its own rows, asked on its own, so one that has
- * nothing or does not answer says so in one line and the others stand. TMDB and friends' servers are posters that open
- * to the title's full row (its WATCH list, seasons and servers); the Archive's and YouTube's are MEDIA's own cards.
- * The page draws it in the list's place; the dock's MEDIA window in the grid's.
+ * MOVIES and SHOWS (films.ts): each source on a shelf of its own under its own heading, asked on its own, so one that has
+ * nothing or does not answer says so in one line and the others stand. Every shelf is one height of picture: a film's
+ * poster where the film is known, the wide picture where it is not. A press on the page opens the title under its shelf:
+ * TMDB's and friends' servers' full row (WATCH, seasons, servers), an Archive or YouTube title's own media card. The
+ * dock's MEDIA window hands the press to the window instead (its TITLE view, or its player).
  */
 import { useState, type ReactNode } from 'react';
 import { KEY_FOCUS, PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
-import { FILM_SOURCES, type FilmSourceId } from '../lib/web/films';
+import { FILM_SOURCES, lengthWords, type FilmSourceId } from '../lib/web/films';
 import { seasonsLine } from '../lib/web/kino';
 import type { FilmPart } from '../lib/web/media-parts';
 import { rowAddresses } from '../lib/web/row-addresses';
@@ -21,19 +22,11 @@ type FilmSectionsProps = {
   part: FilmPart;
   /** The words searched within the part; '' for none. */
   words: string;
-  /** The list the cards stand in (the page's VIEW). */
-  cardListClass: string;
-  /** The posters' columns: the page's width or the window's. */
-  tileGridClass?: string;
-  /** `index`: its place under its own heading. */
-  renderCard: (item: WebItem, index: number) => ReactNode;
-  /** The title's full row, drawn under the posters once one is pressed (the page). */
-  renderTitle?: (item: WebItem) => ReactNode;
-  /** Or: what a press on a poster does (the window's TITLE view). */
-  onTitle?: (item: WebItem) => void;
+  /** What stands under a shelf for the title pressed (the page). */
+  renderOpened?: (item: WebItem) => ReactNode;
+  /** Or: what a press does (the window). */
+  onPick?: (item: WebItem) => void;
 };
-
-const PAGE_TILES = 'grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8';
 
 export default function FilmSections(props: FilmSectionsProps) {
   const { part, words } = props;
@@ -44,29 +37,17 @@ export default function FilmSections(props: FilmSectionsProps) {
         {words === '' ? `${what} FROM EACH SOURCE. TYPE A TITLE AND PRESS SEARCH.` : `${what} MATCHING "${words.toUpperCase()}", FROM EACH SOURCE.`}
       </p>
       {FILM_SOURCES.map((source) => (
-        <FilmSection key={`${part}:${source.id}`} {...props} source={source.id} label={source.label} heading={source.heading} draws={source.draws} />
+        <FilmSection key={`${part}:${source.id}`} {...props} source={source.id} label={source.label} heading={source.heading} />
       ))}
     </div>
   );
 }
 
-function FilmSection({
-  part,
-  words,
-  source,
-  label,
-  heading,
-  draws,
-  cardListClass,
-  tileGridClass = PAGE_TILES,
-  renderCard,
-  renderTitle,
-  onTitle,
-}: FilmSectionsProps & { source: FilmSourceId; label: string; heading: string; draws: 'tile' | 'card' }) {
-  const list = useFilms(source, part, words, draws);
+function FilmSection({ part, words, source, label, heading, renderOpened, onPick }: FilmSectionsProps & { source: FilmSourceId; label: string; heading: string }) {
+  const list = useFilms(source, part, words);
   const [openId, setOpenId] = useState<string | null>(null);
   const rows = list.items.slice(0, list.drawn);
-  const opened = renderTitle === undefined ? undefined : rows.find((item) => item.id === openId);
+  const opened = renderOpened === undefined ? undefined : rows.find((item) => item.id === openId);
   const headingId = `film-source-${source}`;
   const searchOnly = list.searchOnly.length > 0 ? `${list.searchOnly.join(' AND ')} CAN ONLY BE SEARCHED, NOT LISTED: TYPE A TITLE AND PRESS SEARCH.` : null;
   const nothing = words === '' ? `NOTHING ON ${label} TO LIST.` : `NOTHING ON ${label} FOR "${words.toUpperCase()}".`;
@@ -108,19 +89,16 @@ function FilmSection({
           {searchOnly}
         </p>
       ) : null}
-      {rows.length === 0 ? null : draws === 'card' ? (
-        <ul className={cardListClass} aria-label={`${label} results`}>
-          {rows.map((item, index) => renderCard(item, index))}
-        </ul>
-      ) : (
-        <ul className={tileGridClass} aria-label={`${label} results`}>
+      {rows.length === 0 ? null : (
+        <ul className="flex flex-wrap items-start gap-3" aria-label={`${label} results`}>
           {rows.map((item) => (
             <FilmTile
               key={item.id}
               item={item}
-              open={renderTitle === undefined ? undefined : item.id === openId}
+              poster={list.posters[item.id]}
+              open={renderOpened === undefined ? undefined : item.id === openId}
               onPress={() => {
-                if (onTitle !== undefined) onTitle(item);
+                if (onPick !== undefined) onPick(item);
                 else setOpenId((current) => (current === item.id ? null : item.id));
               }}
             />
@@ -128,9 +106,9 @@ function FilmSection({
         </ul>
       )}
       {opened === undefined ? null : (
-        <ul aria-label={`${opened.title}, every way to watch it`} data-film-opened>
-          {renderTitle?.(opened)}
-        </ul>
+        <div role="group" aria-label={`${opened.title}, open`} data-film-opened>
+          {renderOpened?.(opened)}
+        </div>
       )}
       {list.more && !list.loading ? (
         <div className="mt-1">
@@ -143,24 +121,29 @@ function FilmSection({
   );
 }
 
-/** A film or show as a poster: a press opens its full row. */
-function FilmTile({ item, open, onPress }: { item: WebItem; open: boolean | undefined; onPress: () => void }) {
-  const year = item.media?.details?.date?.slice(0, 4);
-  const facts = [year, item.media?.type === 'tv' ? seasonsLine(item.media.details) : null].filter(Boolean).join(' · ');
+/**
+ * One title on a shelf. Every picture is the same height: a poster (two to three) for a title known as a film or show,
+ * else its wide picture. The words under it keep to the picture's width.
+ */
+function FilmTile({ item, poster, open, onPress }: { item: WebItem; poster: string | undefined; open: boolean | undefined; onPress: () => void }) {
+  const title = item.media;
+  const upright = poster !== undefined || title !== undefined;
+  const year = title?.details?.date?.slice(0, 4) ?? (poster !== undefined ? item.publishedAt.slice(0, 4) : undefined);
+  const facts = (title !== undefined ? [year, title.type === 'tv' ? seasonsLine(title.details) : null] : [item.durationSeconds ? lengthWords(item.durationSeconds) : null, item.creator]).filter(Boolean).join(' · ');
   return (
-    <li data-film-tile={item.id} className="min-w-0">
+    <li data-film-tile={item.id} data-film-picture={upright ? 'poster' : 'wide'}>
       <button
         type="button"
         onClick={onPress}
         aria-expanded={open}
-        className={`flex w-full cursor-pointer flex-col items-start gap-1 text-left ${KEY_FOCUS}`}
-        {...explain(`Opens ${item.title}: what it is and every way to watch it.`, 'Friends\' servers, free copies and free services are under its WATCH key.')}
+        className={`flex cursor-pointer flex-col items-start gap-1 text-left ${KEY_FOCUS}`}
+        {...explain(`Opens ${item.title}: what it is and how to watch it.`, 'A film or show lists every way to watch it under its WATCH key; an Archive or YouTube video has its PLAY key.')}
       >
-        <span className={`block aspect-2/3 w-full overflow-hidden border bg-paper ${open ? 'border-ink outline outline-2 outline-ink' : 'border-ink-plate'}`}>
-          <MediaThumb src={rowAddresses(item).thumb} kind={item.media?.type === 'tv' ? 'video' : 'film'} size="card" />
+        <span className={`block h-48 overflow-hidden border bg-paper ${upright ? 'aspect-2/3' : 'aspect-video'} ${open ? 'border-ink outline outline-2 outline-ink' : 'border-ink-plate'}`}>
+          <MediaThumb src={poster ?? rowAddresses(item).thumb} kind={title === undefined ? 'video' : title.type === 'tv' ? 'video' : 'film'} size="card" />
         </span>
-        <span className="line-clamp-2 text-title font-strong text-ink wrap-anywhere">{item.title}</span>
-        {facts === '' ? null : <span className="text-label text-ink-quiet">{facts}</span>}
+        <span className="line-clamp-2 w-0 min-w-full text-title font-strong text-ink wrap-anywhere">{item.title}</span>
+        {facts === '' ? null : <span className="line-clamp-2 w-0 min-w-full text-label text-ink-quiet wrap-anywhere">{facts}</span>}
       </button>
     </li>
   );

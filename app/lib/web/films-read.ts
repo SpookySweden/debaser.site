@@ -2,22 +2,25 @@
  * MOVIES and SHOWS, one source at a time (films.ts has the rules). SERVER ONLY: `/api/web/films` calls `readFilms`.
  *
  * Nothing here is new: TMDB is asked as KINO asks it, friends' servers as a search asks them (wildcard-search.ts), the
- * Archive through its own search, and YouTube through InnerTube (no quota) with one `videos.list` a page (1 unit, kept a
- * day) to hold what is offered to SPEC-kino-sources.md's rule: public, embeddable, not age-locked, not blocked here.
+ * Archive through its own search. YouTube with words is InnerTube (no quota); with none it is a shelf, not a search: the
+ * films Wikidata links to a video, best known first (most Wikipedia editions; SPEC-kino-sources.md's source). Either way
+ * one `videos.list` a page (1 unit, kept a day) holds what is offered to that spec's rule: whole, public, embeddable,
+ * not age-locked, not blocked here. Archive and YouTube titles Wikidata knows as a film wear its TMDB poster.
  * Every call is one page of one source, so a slow or broken one holds nothing else up.
  */
 import { IA_FIELDS, toWebItem as archiveItem } from './adapters/internet-archive';
 import { archiveSeconds, notWhole, wholeOnYouTube, youtubeFilmQuery, YOUTUBE_LENGTHS, type FilmProblem, type FilmSourceId, type FilmsAnswer } from './films';
 import { kinoItem } from './kino';
-import { youtubeStatusUrl, youtubeVerdict } from './kino-sources';
+import { WIKIDATA_QUERY_HOST, youtubeStatusUrl, youtubeVerdict, isoSeconds } from './kino-sources';
+import { posterUrl, type MediaDetails } from './media-titles';
 import { isWildcardServer, MEDIA_SERVERS, type MediaServer } from './media-servers';
 import type { FilmPart } from './media-parts';
 import { safeFetchJson, type FetchLike } from './safe-fetch';
 import { INNERTUBE_TOKEN, innertubeSearch } from './search/providers/youtube-innertube';
-import { youtubeKey } from './search/providers/youtube';
+import { youtubeItem, youtubeKey, YT_VIDEO_ID } from './search/providers/youtube';
 import { detailsWithKeywordsUrl, tmdbJson, popularUrl, toDetails, toHits, totalPages, typedSearchUrl, withTmdbToken, type TmdbHit } from './tmdb';
 import type { WebItem } from './types';
-import { buildUrl } from './urls';
+import { buildUrl, isSafeIdentifier } from './urls';
 import { askServer, hitToItem, wildcardServers } from './wildcard-search';
 
 export type FilmsAsk = { source: FilmSourceId; part: FilmPart; words: string; page: string | null };
@@ -45,6 +48,72 @@ export const YOUTUBE_LONG = 'EgQQARgC';
 const INNERTUBE_PAGE = 'it_';
 
 const nothing = (problem: FilmProblem | null = null): FilmsAnswer => ({ items: [], next: null, problem });
+
+/* ---------------------------------------------------------------- Wikidata: which video is which film */
+
+/** Wikidata's properties: a film's and a show's TMDB number. */
+const TMDB_PROPERTY: Readonly<Record<FilmPart, string>> = { movies: 'P4947', shows: 'P4983' };
+/** A shelf holds works known in at least this many Wikipedias (more films than shows are). */
+const KNOWN_IN: Readonly<Record<FilmPart, number>> = { movies: 20, shows: 5 };
+const SHELF_ROWS = 40;
+const SHELF_PAGES = 25;
+const WIKIDATA_TIMEOUT_MS = 20_000;
+
+/** The films (or shows) Wikidata links to a YouTube video, best known first. A trailer or clip is a role on the link. */
+export function wikidataShelfQuery(part: FilmPart, page: number): string {
+  return `SELECT ?tmdb ?value ?links WHERE {
+?item wdt:${TMDB_PROPERTY[part]} ?tmdb ; wikibase:sitelinks ?links . FILTER(?links > ${KNOWN_IN[part]})
+?item p:P1651 ?st . ?st ps:P1651 ?value ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank)
+FILTER NOT EXISTS { ?st pq:P3831 ?role . FILTER(?role != wd:Q11424) }
+} ORDER BY DESC(?links) ?tmdb ?value LIMIT ${SHELF_ROWS} OFFSET ${(page - 1) * SHELF_ROWS}`;
+}
+
+/** Which TMDB number each of these Archive or YouTube ids is. Only ids that could be ids go into the query. */
+export function wikidataNumbersQuery(part: FilmPart, property: 'P724' | 'P1651', ids: readonly string[]): string {
+  const safe = ids.filter((id) => (property === 'P1651' ? YT_VIDEO_ID.test(id) : isSafeIdentifier(id)));
+  return `SELECT ?value ?tmdb WHERE { VALUES ?value { ${safe.map((id) => `"${id}"`).join(' ')} } ?item wdt:${property} ?value ; wdt:${TMDB_PROPERTY[part]} ?tmdb . }`;
+}
+
+async function wikidata(query: string, fetchImpl: FetchLike): Promise<{ value: string; tmdbId: number }[]> {
+  const body = (await safeFetchJson(buildUrl(WIKIDATA_QUERY_HOST, ['sparql'], [['query', query], ['format', 'json']]), {
+    allowedHosts: [WIKIDATA_QUERY_HOST],
+    fetchImpl,
+    userAgent: 'DebaserSiteKino/1.0 (+https://github.com/SpookySweden/debaser.site)',
+    timeoutMs: WIKIDATA_TIMEOUT_MS,
+    accept: 'application/sparql-results+json',
+  })) as { results?: { bindings?: Record<string, { value?: unknown } | undefined>[] } } | null;
+  return (body?.results?.bindings ?? []).flatMap((row) => {
+    const value = row.value?.value;
+    const tmdbId = Number(row.tmdb?.value);
+    return typeof value === 'string' && Number.isInteger(tmdbId) && tmdbId > 0 && tmdbId < 1_000_000_000 ? [{ value, tmdbId }] : [];
+  });
+}
+
+/** TMDB's details for numbers, each once; one it cannot give is left out. */
+async function detailsFor(part: FilmPart, ids: readonly number[], fetchImpl: FetchLike): Promise<Map<number, MediaDetails>> {
+  const type = tmdbType(part);
+  const read = await Promise.all([...new Set(ids)].map(async (id) => [id, await tmdbJson(detailsWithKeywordsUrl(type, id), fetchImpl).then((body) => toDetails(body, type), () => null)] as const));
+  return new Map(read.flatMap(([id, details]) => (details === null ? [] : [[id, details]])));
+}
+
+/** A poster for each item Wikidata knows as a film or show, by item id. Never fails a source: without it the wide picture stands. */
+async function postersFor(part: FilmPart, property: 'P724' | 'P1651', items: readonly WebItem[], deps: FilmsDeps): Promise<Record<string, string>> {
+  const token = (deps.env.TMDB_READ_TOKEN ?? '').trim();
+  if (token === '' || items.length === 0) return {};
+  try {
+    const numbers = await wikidata(wikidataNumbersQuery(part, property, items.map((item) => item.externalId)), deps.fetch);
+    const details = await detailsFor(part, numbers.map((row) => row.tmdbId), withTmdbToken(token, deps.fetch));
+    const found: Record<string, string> = {};
+    for (const item of items) {
+      const number = numbers.find((row) => row.value === item.externalId)?.tmdbId;
+      const poster = number === undefined ? null : posterUrl(details.get(number)?.posterPath);
+      if (poster) found[item.id] = poster;
+    }
+    return found;
+  } catch {
+    return {};
+  }
+}
 
 function pageNumber(page: string | null, last: number): number {
   const at = Number(page ?? 1);
@@ -136,24 +205,74 @@ async function fromArchive(ask: FilmsAsk, deps: FilmsDeps): Promise<FilmsAnswer>
     items.push(seconds === null ? item : { ...item, durationSeconds: seconds });
   }
   const found = typeof body?.response?.numFound === 'number' ? body.response.numFound : 0;
-  return { items, next: found > at * ARCHIVE_ROWS && at < 50 ? String(at + 1) : null, problem: null };
+  return { items, next: found > at * ARCHIVE_ROWS && at < 50 ? String(at + 1) : null, problem: null, posters: await postersFor(ask.part, 'P724', items, deps) };
+}
+
+type VideoDoc = { id?: unknown; contentDetails?: { duration?: unknown }; snippet?: { channelTitle?: unknown } };
+
+/** `videos.list` for up to 50 ids (1 unit): what each is, for `youtubeVerdict`. */
+async function videoDocs(ids: readonly string[], key: string, fetchImpl: FetchLike): Promise<Map<string, VideoDoc>> {
+  if (ids.length === 0) return new Map();
+  const body = (await safeFetchJson(youtubeStatusUrl(ids.slice(0, 50), key), { allowedHosts: ['www.googleapis.com'], fetchImpl })) as { items?: unknown } | null;
+  const listed = Array.isArray(body?.items) ? (body.items as VideoDoc[]) : [];
+  return new Map(listed.flatMap((doc) => (typeof doc.id === 'string' ? [[doc.id, doc]] : [])));
+}
+
+/** Plays here, and is not one of YouTube's own films for rent or sale. */
+function playsFree(doc: VideoDoc | undefined, runtimeMinutes: number | undefined, country: string): doc is VideoDoc {
+  if (doc === undefined || /^YouTube Movies/i.test(String(doc.snippet?.channelTitle ?? ''))) return false;
+  return youtubeVerdict(doc, { publicDomain: false, copyrighted: false }, runtimeMinutes, country) !== null;
+}
+
+/**
+ * YOUTUBE with nothing typed: a shelf, not a search. Wikidata's best-known films with a video, each shown once, by the
+ * first of its videos that is the whole thing and plays here, under the film's own name and poster.
+ */
+async function youtubeShelf(ask: FilmsAsk, key: string, deps: FilmsDeps): Promise<FilmsAnswer> {
+  const token = (deps.env.TMDB_READ_TOKEN ?? '').trim();
+  if (token === '') return nothing('NOT SET UP');
+  const at = pageNumber(ask.page, SHELF_PAGES);
+  const rows = await wikidata(wikidataShelfQuery(ask.part, at), deps.fetch);
+  const next = rows.length === SHELF_ROWS && at < SHELF_PAGES ? String(at + 1) : null;
+  const usable = rows.filter((row) => YT_VIDEO_ID.test(row.value));
+  const [docs, details] = await Promise.all([
+    videoDocs([...new Set(usable.map((row) => row.value))], key, deps.fetch),
+    detailsFor(ask.part, usable.map((row) => row.tmdbId), withTmdbToken(token, deps.fetch)),
+  ]);
+  const fetchedAt = (deps.now?.() ?? new Date()).toISOString();
+  const items: WebItem[] = [];
+  const posters: Record<string, string> = {};
+  const shown = new Set<number>();
+  for (const { value, tmdbId } of usable) {
+    const film = details.get(tmdbId);
+    const doc = docs.get(value);
+    if (film === undefined || shown.has(tmdbId) || !playsFree(doc, film.runtimeMinutes, deps.country)) continue;
+    const seconds = isoSeconds(doc.contentDetails?.duration) ?? undefined;
+    if (!wholeOnYouTube(ask.part, { title: film.title, durationSeconds: seconds }, '')) continue;
+    shown.add(tmdbId);
+    const released = film.date ? new Date(`${film.date.length === 4 ? `${film.date}-01-01` : film.date}T00:00:00.000Z`).toISOString() : fetchedAt;
+    const item: WebItem = { ...youtubeItem(value, { title: film.title, creator: typeof doc.snippet?.channelTitle === 'string' ? doc.snippet.channelTitle : undefined, description: film.overview }, released, fetchedAt), durationSeconds: seconds };
+    items.push(item);
+    const poster = posterUrl(film.posterPath);
+    if (poster) posters[item.id] = poster;
+  }
+  return { items, next, problem: null, posters };
 }
 
 async function fromYouTube(ask: FilmsAsk, deps: FilmsDeps): Promise<FilmsAnswer> {
   // Without the key nothing can be checked, and an unchecked upload is never offered (SPEC-kino-sources.md).
   const key = youtubeKey(deps);
   if (key === null) return nothing('NOT SET UP');
+  if (ask.words === '') return youtubeShelf(ask, key, deps);
   const continuation = ask.page !== null && ask.page.startsWith(INNERTUBE_PAGE) ? ask.page.slice(INNERTUBE_PAGE.length) : null;
   if (ask.page !== null && (continuation === null || !INNERTUBE_TOKEN.test(continuation))) return nothing();
   const fetchedAt = (deps.now?.() ?? new Date()).toISOString();
   const found = await innertubeSearch(youtubeFilmQuery(ask.part, ask.words), continuation, deps.fetch, fetchedAt, YOUTUBE_LONG);
   const whole = found.items.filter((item) => wholeOnYouTube(ask.part, item, ask.words)).slice(0, 50);
   const next = found.next === null ? null : `${INNERTUBE_PAGE}${found.next}`;
-  if (whole.length === 0) return { items: [], next, problem: null };
-  const body = (await safeFetchJson(youtubeStatusUrl(whole.map((item) => item.externalId), key), { allowedHosts: ['www.googleapis.com'], fetchImpl: deps.fetch })) as { items?: unknown } | null;
-  const listed = Array.isArray(body?.items) ? (body.items as { id?: unknown }[]) : [];
-  const plays = new Set(listed.filter((doc) => youtubeVerdict(doc, { publicDomain: false, copyrighted: false }, undefined, deps.country) !== null).map((doc) => doc.id));
-  return { items: whole.filter((item) => plays.has(item.externalId)), next, problem: null };
+  const docs = await videoDocs(whole.map((item) => item.externalId), key, deps.fetch);
+  const items = whole.filter((item) => playsFree(docs.get(item.externalId), undefined, deps.country));
+  return { items, next, problem: null, posters: await postersFor(ask.part, 'P1651', items, deps) };
 }
 
 const READERS: Readonly<Record<FilmSourceId, (ask: FilmsAsk, deps: FilmsDeps) => Promise<FilmsAnswer>>> = {

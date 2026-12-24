@@ -1478,9 +1478,12 @@ export default function WebStream() {
         <FilmSections
           part={films}
           words={filmWords}
-          cardListClass={viewListClass(view)}
-          renderCard={(item) => <WebRow key={item.id} item={{ ...item, alsoOn: [] } as WebStreamItem} extraHosts={extraHosts} found onCreator={searchCreator} />}
-          renderTitle={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)}
+          // A title from TMDB or a friend's server opens its full row; an Archive or YouTube video, its own card.
+          renderOpened={(item) => (
+            <ul className={item.media === undefined ? viewListClass(view) : ''}>
+              {item.media === undefined ? <WebRow key={item.id} item={{ ...item, alsoOn: [] } as WebStreamItem} extraHosts={extraHosts} found onCreator={searchCreator} /> : renderRow({ ...item, alsoOn: [] } as WebStreamItem)}
+            </ul>
+          )}
         />
       ) : originWaiting ? (
         <p role="status" className="text-label font-bold text-ink" data-origin-waiting>

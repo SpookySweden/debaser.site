@@ -16,21 +16,33 @@ import type { FilmPart } from './media-parts';
 
 export type FilmSourceId = 'tmdb' | 'jellyfin' | 'archive' | 'youtube';
 
-/** The sources in the order they stand. `draws`: a poster tile that opens to the full row, or the usual media card. */
-export const FILM_SOURCES: readonly { id: FilmSourceId; label: string; heading: string; draws: 'tile' | 'card' }[] = [
-  { id: 'tmdb', label: 'TMDB', heading: 'TMDB', draws: 'tile' },
-  { id: 'jellyfin', label: 'JELLYFIN', heading: "JELLYFIN · FRIENDS' SERVERS", draws: 'tile' },
-  { id: 'archive', label: 'INTERNET ARCHIVE', heading: 'INTERNET ARCHIVE', draws: 'card' },
-  { id: 'youtube', label: 'YOUTUBE', heading: 'YOUTUBE', draws: 'card' },
+/** The sources in the order their shelves stand. */
+export const FILM_SOURCES: readonly { id: FilmSourceId; label: string; heading: string }[] = [
+  { id: 'tmdb', label: 'TMDB', heading: 'TMDB' },
+  { id: 'jellyfin', label: 'JELLYFIN', heading: "JELLYFIN · FRIENDS' SERVERS" },
+  { id: 'archive', label: 'INTERNET ARCHIVE', heading: 'INTERNET ARCHIVE' },
+  { id: 'youtube', label: 'YOUTUBE', heading: 'YOUTUBE' },
 ];
 
 export function isFilmSource(value: unknown): value is FilmSourceId {
   return FILM_SOURCES.some((source) => source.id === value);
 }
 
-/** How many a heading shows before MORE, and how many MORE adds: one line of posters, or one line of cards. */
-export const FILM_FIRST: Readonly<Record<'tile' | 'card', number>> = { tile: 8, card: 4 };
+/** How many a shelf shows before MORE, and how many MORE adds. */
+export const FILM_FIRST = 8;
 export const FILM_MORE = 8;
+
+/** A poster from TMDB's picture host: the only other picture an Archive or YouTube title is drawn with. */
+export function isPosterUrl(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith('https://image.tmdb.org/t/p/') && !value.includes('..') && !value.includes('?');
+}
+
+/** A length as it is read at a glance: `1H 40M`, or `45M`. */
+export function lengthWords(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours}H ${minutes % 60}M` : `${minutes}M`;
+}
 
 /** Why a source gave nothing, in fixed words; null when it answered (with rows or without). */
 export type FilmProblem = 'NO ANSWER' | 'NOT SET UP' | 'DAILY LIMIT REACHED' | 'KEY REFUSED' | 'COULD NOT READ';
@@ -44,6 +56,8 @@ export type FilmsAnswer = {
   silent?: string[];
   /** A friend's server here can only be searched by title, not listed. */
   searchOnly?: string[];
+  /** By item id: the film's poster, for an Archive or YouTube title Wikidata knows as a film or show. */
+  posters?: Record<string, string>;
 };
 
 const MINUTE = 60;
@@ -77,9 +91,8 @@ export function wholeOnYouTube(part: FilmPart, item: Pick<WebItem, 'title' | 'du
   return seconds !== undefined && seconds >= from && seconds <= to && !notWhole(part, item.title) && titleHolds(item.title, words);
 }
 
-/** What YouTube is asked: with no words, the public-domain classics, which hold far fewer fake uploads than "full movie" alone. */
+/** What YouTube is asked for the words typed. With none it is not searched: the shelf is Wikidata's (films-read.ts). */
 export function youtubeFilmQuery(part: FilmPart, words: string): string {
-  if (words === '') return part === 'movies' ? 'public domain full movie' : 'classic tv full episode';
   return `${words} ${part === 'movies' ? 'full movie' : 'full episode'}`;
 }
 

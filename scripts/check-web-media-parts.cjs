@@ -7,6 +7,8 @@
  * - a whole film or show: no trailer, clip or review, long enough, holding the words typed
  * - each source is read on its own: the Archive's own collections, YouTube checked before it is offered, friends'
  *   servers asked per title; one that fails says so and takes nothing else with it
+ * - YOUTUBE with nothing typed is a shelf of Wikidata's best-known films, not a search; each film once, under its own name
+ * - an Archive or YouTube title Wikidata knows wears its TMDB poster
  * The page itself (the keys, the headings, Back, the keyboard) is scripts/drive-media-parts.cjs.
  */
 const { join } = require('node:path');
@@ -15,7 +17,7 @@ const { makeAsserts } = require('./web-search-check-kit.cjs');
 const OUT = join(__dirname, '..', 'Temp', 'out-media-parts', 'lib', 'web');
 const parts = require(join(OUT, 'media-parts.js'));
 const films = require(join(OUT, 'films.js'));
-const { readFilms, archiveFilmsUrl } = require(join(OUT, 'films-read.js'));
+const { readFilms, archiveFilmsUrl, wikidataShelfQuery, wikidataNumbersQuery } = require(join(OUT, 'films-read.js'));
 const filters = require(join(OUT, 'web-filters.js'));
 const asserts = makeAsserts('MEDIA parts, MOVIES and SHOWS');
 const { ok, same } = asserts;
@@ -82,21 +84,29 @@ const innertube = { contents: { twoColumnSearchResultsRenderer: { primaryContent
   renderer('DDDDDDDDDDD', 'Nosferatu trailer', '2:00'),
 ] } }] } } } } };
 const videos = { items: [
-  { id: 'AAAAAAAAAAA', status: { privacyStatus: 'public', embeddable: true }, contentDetails: { duration: 'PT1H28M' }, snippet: {} },
+  { id: 'AAAAAAAAAAA', status: { privacyStatus: 'public', embeddable: true }, contentDetails: { duration: 'PT1H28M' }, snippet: { channelTitle: 'Old Films' } },
+  { id: 'EEEEEEEEEEE', status: { privacyStatus: 'public', embeddable: true }, contentDetails: { duration: 'PT1H40M' }, snippet: { channelTitle: 'YouTube Movies & TV' } },
+  { id: 'FFFFFFFFFFF', status: { privacyStatus: 'public', embeddable: true }, contentDetails: { duration: 'PT3M' }, snippet: { channelTitle: 'Trailers' } },
   { id: 'BBBBBBBBBBB', status: { privacyStatus: 'public', embeddable: false }, contentDetails: { duration: 'PT1H28M' }, snippet: {} },
   { id: 'CCCCCCCCCCC', status: { privacyStatus: 'public', embeddable: true }, contentDetails: { duration: 'PT1H28M', regionRestriction: { blocked: ['GB'] } }, snippet: {} },
 ] };
 const HITS = { total_pages: 1, results: [{ id: 653, title: 'Nosferatu', release_date: '1922-03-04' }, { id: 6404, title: 'Nosferatu the Vampyre', release_date: '1979-01-17' }] };
 
+const linked = (value, tmdb) => ({ value: { value }, tmdb: { value: String(tmdb) } });
+/** Wikidata, faked: the shelf in its own order, or the numbers of the ids asked about. */
+const wikidata = (query) => ({ results: { bindings: query.includes('VALUES')
+  ? [linked('AAAAAAAAAAA', 653), linked('nosferatu', 653)].filter((row) => query.includes(`"${row.value.value}"`))
+  : [linked('FFFFFFFFFFF', 6404), linked('BBBBBBBBBBB', 653), linked('AAAAAAAAAAA', 653), linked('CCCCCCCCCCC', 6404), linked('EEEEEEEEEEE', 1)] } });
 const asked = [];
 const fakeFetch = (fail = {}) => async (input) => {
   const url = new URL(String(input));
   asked.push(url);
   if (fail[url.hostname]) return reply({}, fail[url.hostname]);
   if (url.hostname === 'archive.org') return reply({ response: { numFound: 3, docs: [doc('nosferatu', 'Nosferatu', '1:34:00'), doc('nosferatu-clip', 'Nosferatu shadow', '2:10'), doc('nosferatu-trailer', 'Nosferatu trailer', '1:00:00'), doc('nosferatu-untimed', 'Nosferatu 1922')] } });
+  if (url.hostname === 'query.wikidata.org') return reply(wikidata(url.searchParams.get('query')));
   if (url.hostname === 'www.youtube.com') return reply(innertube);
   if (url.hostname === 'www.googleapis.com') return reply(videos);
-  if (url.hostname === 'api.themoviedb.org') return url.pathname.startsWith('/3/search') || url.pathname.startsWith('/3/discover') ? reply(HITS) : reply({ title: 'Nosferatu', genres: [], runtime: 94 });
+  if (url.hostname === 'api.themoviedb.org') return url.pathname.startsWith('/3/search') || url.pathname.startsWith('/3/discover') ? reply(HITS) : reply({ title: url.pathname.endsWith('/6404') ? 'Nosferatu the Vampyre' : 'Nosferatu', genres: [], runtime: 94, release_date: '1922-03-04', poster_path: '/abcdefgh1234.jpg' });
   return reply('', 404);
 };
 // A server's rows are built from the configured list, so the fake one borrows a real id (media-servers.ts).
@@ -108,11 +118,21 @@ const ask = (source, words = 'nosferatu', part = 'movies') => ({ source, part, w
   const archive = await readFilms(ask('archive'), deps());
   same(archive.items.map((row) => row.externalId), ['nosferatu', 'nosferatu-untimed'], 'the Archive: the clip and the trailer are left out');
   same([archive.items[0].durationSeconds, archive.problem], [5640, null], 'its length on the row');
+  same(archive.posters, { 'internet_archive:nosferatu': 'https://image.tmdb.org/t/p/w342/abcdefgh1234.jpg' }, 'the Archive title Wikidata knows wears its film’s poster; the other none');
 
   const youtube = await readFilms(ask('youtube'), deps());
   same(youtube.items.map((row) => row.externalId), ['AAAAAAAAAAA'], 'YouTube: only what plays here, and whole');
   ok(asked.some((url) => url.pathname === '/youtube/v3/videos'), 'checked against YouTube before it is offered');
+  same(Object.keys(youtube.posters), ['youtube:AAAAAAAAAAA'], 'and its poster');
   same((await readFilms(ask('youtube'), deps({ env: {} }))).problem, 'NOT SET UP', 'no key: nothing from YouTube is offered');
+  asked.length = 0;
+  const shelf = await readFilms(ask('youtube', ''), deps());
+  same(shelf.items.map((row) => [row.externalId, row.title, row.creator, row.publishedAt.slice(0, 4), row.durationSeconds]), [['AAAAAAAAAAA', 'Nosferatu', 'Old Films', '1922', 5280]], 'nothing typed: the film once, by the video that is whole and plays; no trailer, no blocked or paid copy');
+  ok(!asked.some((url) => url.hostname === 'www.youtube.com'), 'a shelf from Wikidata, not a word search');
+  ok(shelf.posters['youtube:AAAAAAAAAAA'].startsWith('https://image.tmdb.org/t/p/'), 'with its poster');
+  ok(/wikibase:sitelinks/.test(wikidataShelfQuery('movies', 1)) && /P4947/.test(wikidataShelfQuery('movies', 1)) && /P4983/.test(wikidataShelfQuery('shows', 2)) && /OFFSET 40/.test(wikidataShelfQuery('shows', 2)), 'best known first, films by their number and shows by theirs, a page at a time');
+  ok(!/"a b"|\\/.test(wikidataNumbersQuery('movies', 'P724', ['ok-id', 'a b', 'x"y'])), 'only what could be an id goes into a query');
+  same((await readFilms(ask('youtube', ''), deps({ fail: { 'query.wikidata.org': 500 } }))).problem, 'NO ANSWER', 'Wikidata busy says so');
 
   const tmdb = await readFilms(ask('tmdb'), deps());
   same([tmdb.items.map((row) => row.platform), tmdb.items.map((row) => row.media.type), tmdb.problem], [['kino', 'kino'], ['movie', 'movie'], null], 'TMDB: its films, as KINO rows');

@@ -6,7 +6,7 @@
  * reads the titles friends' list-file servers have saved (the repository, so the mock site has them too).
  */
 import { useCallback, useEffect, useState } from 'react';
-import { FILM_FIRST, FILM_MORE, titleHolds, type FilmProblem, type FilmSourceId, type FilmsAnswer } from './films';
+import { FILM_FIRST, FILM_MORE, isPosterUrl, titleHolds, type FilmProblem, type FilmSourceId, type FilmsAnswer } from './films';
 import type { FilmPart } from './media-parts';
 import { getWebRepository } from './repository';
 import type { WebItem } from './types';
@@ -16,6 +16,8 @@ const SAVED_MAX = 500;
 
 export type FilmList = {
   items: WebItem[];
+  /** By item id: an Archive or YouTube title's film poster, where Wikidata knows the film. */
+  posters: Readonly<Record<string, string>>;
   /** How many of them are drawn. */
   drawn: number;
   loading: boolean;
@@ -28,7 +30,11 @@ export type FilmList = {
   retry: () => void;
 };
 
-type State = { key: string; items: WebItem[]; next: string | null; drawn: number; loading: boolean; problem: FilmProblem | null; silent: string[]; searchOnly: string[] };
+type State = { key: string; items: WebItem[]; posters: Record<string, string>; next: string | null; drawn: number; loading: boolean; problem: FilmProblem | null; silent: string[]; searchOnly: string[] };
+
+const emptyState = (key: string): State => ({ key, items: [], posters: {}, next: null, drawn: FILM_FIRST, loading: true, problem: null, silent: [], searchOnly: [] });
+/** Only TMDB's own picture addresses are drawn. */
+const postersOf = (value: unknown): Record<string, string> => Object.fromEntries(Object.entries(typeof value === 'object' && value !== null ? value : {}).filter((entry): entry is [string, string] => isPosterUrl(entry[1])));
 
 const PROBLEMS: readonly FilmProblem[] = ['NO ANSWER', 'NOT SET UP', 'DAILY LIMIT REACHED', 'KEY REFUSED', 'COULD NOT READ'];
 const names = (value: unknown): string[] => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []);
@@ -46,6 +52,7 @@ async function ask(source: FilmSourceId, part: FilmPart, words: string, page: st
     problem: PROBLEMS.includes(body.problem as FilmProblem) ? (body.problem as FilmProblem) : null,
     silent: names(body.silent),
     searchOnly: names(body.searchOnly),
+    posters: postersOf(body.posters),
   };
 }
 
@@ -60,26 +67,24 @@ async function savedTitles(part: FilmPart, words: string): Promise<WebItem[]> {
 /** Each id once, the first kept. */
 const once = (items: readonly WebItem[]) => [...new Map(items.map((item) => [item.id, item])).values()];
 
-export function useFilms(source: FilmSourceId, part: FilmPart, words: string, draws: 'tile' | 'card'): FilmList {
+export function useFilms(source: FilmSourceId, part: FilmPart, words: string): FilmList {
   const [turn, setTurn] = useState(0);
   const key = `${part}|${turn}|${words}`;
-  const fresh: State = { key, items: [], next: null, drawn: FILM_FIRST[draws], loading: true, problem: null, silent: [], searchOnly: [] };
-  const [held, setHeld] = useState<State>(fresh);
+  const [held, setHeld] = useState<State>(() => emptyState(key));
   // A new part or new words draw as loading at once, never the last search's rows.
-  const state = held.key === key ? held : fresh;
+  const state = held.key === key ? held : emptyState(key);
   /** The page MORE has asked for and not yet had. */
   const [wanted, setWanted] = useState<{ key: string; page: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    const start: State = { key, items: [], next: null, drawn: FILM_FIRST[draws], loading: true, problem: null, silent: [], searchOnly: [] };
     const saved = source === 'jellyfin' ? savedTitles(part, words) : Promise.resolve([] as WebItem[]);
     void Promise.all([saved, ask(source, part, words, null, controller.signal).catch((): FilmsAnswer => ({ items: [], next: null, problem: 'NO ANSWER' }))]).then(([rows, answer]) => {
       if (controller.signal.aborted) return;
-      setHeld({ ...start, items: once([...rows, ...answer.items]), next: answer.next, loading: false, problem: answer.problem, silent: answer.silent ?? [], searchOnly: answer.searchOnly ?? [] });
+      setHeld({ ...emptyState(key), items: once([...rows, ...answer.items]), posters: answer.posters ?? {}, next: answer.next, loading: false, problem: answer.problem, silent: answer.silent ?? [], searchOnly: answer.searchOnly ?? [] });
     });
     return () => controller.abort();
-  }, [key, source, part, words, draws]);
+  }, [key, source, part, words]);
 
   useEffect(() => {
     if (wanted === null || wanted.key !== key) return;
@@ -89,7 +94,7 @@ export function useFilms(source: FilmSourceId, part: FilmPart, words: string, dr
       .then((answer) => {
         if (controller.signal.aborted) return;
         setWanted(null);
-        setHeld((current) => (current.key === key ? { ...current, items: once([...current.items, ...answer.items]), next: answer.next, loading: false, problem: answer.problem } : current));
+        setHeld((current) => (current.key === key ? { ...current, items: once([...current.items, ...answer.items]), posters: { ...current.posters, ...answer.posters }, next: answer.next, loading: false, problem: answer.problem } : current));
       });
     return () => controller.abort();
   }, [wanted, key, source, part, words]);
@@ -101,6 +106,7 @@ export function useFilms(source: FilmSourceId, part: FilmPart, words: string, dr
 
   return {
     items: state.items,
+    posters: state.posters,
     drawn: state.drawn,
     loading: state.loading,
     problem: state.problem,
