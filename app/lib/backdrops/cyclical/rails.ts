@@ -3,7 +3,7 @@ import { fft2 } from './fft';
 import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
 import { burnAt, leftAt } from './fate';
 import { HOME } from './home-switch';
-import { BY_HOLE, byEdgeOrHole, drawnFrom, drawnIn, type DrawnIn } from './drawing-in';
+import { BY_HOLE, byEdgeOrHole, drawnFrom, drawnIn, massFrom, type DrawnIn } from './drawing-in';
 
 /**
  * CYCLICAL OMEGA's universe "on rails" (SPEC-starfield-2.md, push 1; Luke, 2026-12-05: "treating it as a continuous but
@@ -1134,16 +1134,24 @@ export function webPlaceAt(cycle: Pick<Cycle, 'ripples' | 'constants'>, x: numbe
   return { x: wrapX(atX), y: wrapY(atY) };
 }
 
-export function patchRailsOf(cycle: Ripples): PatchRails {
-  const kept = PATCH_RAILS.get(cycle.ripples);
+const MEET_RAILS = new WeakMap<Float64Array, PatchRails>();
+export const patchRailsOf = (cycle: Ripples): PatchRails => railsBy(cycle, PATCH_RAILS, massFrom(cycle.n));
+/**
+ * The lives by which galaxies are chosen to meet (`great.ts`): THE DRAWING OUT leaves many of them longer outside, and a meeting that is on at
+ * the turn was chosen long before it. So who meets whom goes by the law without it: the same meetings, before the turn and after.
+ */
+export const meetRailsOf = (cycle: Ripples): PatchRails => (massFrom(cycle.n) ? railsBy(cycle, MEET_RAILS, false) : patchRailsOf(cycle));
+
+function railsBy(cycle: Ripples, keep: WeakMap<Float64Array, PatchRails>, mass: boolean): PatchRails {
+  const kept = keep.get(cycle.ripples);
   if (kept) return kept;
   let rails = evenRailsOf(cycle);
   if (drawnFrom(cycle.n) && cycle.holes.length > 0) {
-    const drawn = drawnIn(cycle);
+    const drawn = drawnIn(cycle, mass);
     rails = { ...rails, swallow: drawn.date.slice(), by: drawn.by.slice(), drawn };
     if (HOME.on) for (const i of HOME_LIFE) for (const life of [rails.swallow, rails.by]) life[i] = life[HOME_LIFE[0]];
   }
-  PATCH_RAILS.set(cycle.ripples, rails);
+  keep.set(cycle.ripples, rails);
   return rails;
 }
 

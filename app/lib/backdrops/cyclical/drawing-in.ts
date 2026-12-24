@@ -156,26 +156,31 @@ export const shownAt = (date: number, lead: number, f: number): number => Math.m
 export const BY_HOLE = 0;
 export const BY_EDGE = 1;
 /** Every galaxy's date (by patch, as `patchRailsOf` numbers them), which law gave it, and when each hole joins the heaviest (its own: Infinity). */
-export type DrawnIn = { heaviest: number; coast: Coast; date: Float32Array; by: Uint8Array; joins: Float32Array };
+export type DrawnIn = { heaviest: number; coast: Coast; date: Float32Array; by: Uint8Array; joins: Float32Array;
+  /** THE DRAWING OUT: the law without it, for what falls right after the turn (`byEdgeOrHole`). */
+  before?: DrawnIn;
+};
 
 /** The first of a thing's two dates, and which it is. `distance` from its hole `h`, at its end place (`x`, `y`), and its own `share` of the way from `start`. */
-export function byEdgeOrHole({ coast, joins }: Pick<DrawnIn, 'coast' | 'joins'>, h: number, x: number, y: number, distance: number, start: number, share: number): [date: number, by: number] {
+export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | 'joins' | 'before'>, h: number, x: number, y: number, distance: number, start: number, share: number): [date: number, by: number] {
   const edge = edgeDateAt(coast, x, y);
   // Past a hole's reach it has no hold, and a hole that has joined takes no more.
-  const own = distance < coast.spacing ? byClock(start, share) : Infinity;
+  let own = distance < coast.spacing ? byClock(start, share) : Infinity;
+  // (THE DRAWING OUT: what a hole has now that the edge had before sets out for it at the turn, not in the moments before: until then every picture is as it was.)
+  if (before !== undefined && own > WIDTH.turn && own < WIDTH.turn + FALL_IN && byEdgeOrHole(before, h, x, y, distance, start, share)[1] === BY_EDGE) own = WIDTH.turn + FALL_IN;
   return own > edge || own > joins[h] ? [edge, BY_EDGE] : [own, BY_HOLE];
 }
 
 /** Kept by the cycle's ripples, for the `FALL.power` and `REACH_OUT.share` it was worked out with. */
-const KEPT = new WeakMap<Float64Array, { power: number; share: number; mass: boolean; drawn: DrawnIn }>();
+const KEPT = [false, true].map(() => new WeakMap<Float64Array, { power: number; share: number; drawn: DrawnIn }>());
 
-export function drawnIn(cycle: Ripples): DrawnIn {
-  const kept = KEPT.get(cycle.ripples);
-  if (kept !== undefined && kept.power === FALL.power && kept.share === REACH_OUT.share && kept.mass === massFrom(cycle.n)) return kept.drawn;
+/** `mass`: by THE DRAWING OUT's law, or as it is without it. */
+export function drawnIn(cycle: Ripples, mass = massFrom(cycle.n)): DrawnIn {
+  const kept = KEPT[mass ? 1 : 0].get(cycle.ripples);
+  if (kept !== undefined && kept.power === FALL.power && kept.share === REACH_OUT.share) return kept.drawn;
   const rails = evenRailsOf(cycle);
   const { holes } = cycle;
   // (THE DRAWING OUT: no hole is the edge's own; all of them go into it.)
-  const mass = massFrom(cycle.n);
   const heaviest = mass ? -1 : heaviestOf(cycle);
   // Where everything would end with nothing taken: the places the rails pick a galaxy's hole by.
   const end = patchesAt(cycle, { ...rails, swallow: new Float32Array(rails.n).fill(Infinity) }, STILL_FROM);
@@ -183,7 +188,8 @@ export function drawnIn(cycle: Ripples): DrawnIn {
   const coast: Coast = { x: end.holeX, y: end.holeY, heaviest, spacing: reach, ...(mass ? { side: massSide(cycle) } : {}) };
   const joins = Float32Array.from(holes, (_, h) => (h === heaviest ? Infinity : edgeDateAt(coast, end.holeX[h], end.holeY[h])));
   const out: DrawnIn = { heaviest, coast, date: new Float32Array(rails.n).fill(Infinity), by: new Uint8Array(rails.n), joins };
-  KEPT.set(cycle.ripples, { power: FALL.power, share: REACH_OUT.share, mass, drawn: out });
+  if (mass) out.before = drawnIn(cycle, false);
+  KEPT[mass ? 1 : 0].set(cycle.ripples, { power: FALL.power, share: REACH_OUT.share, drawn: out });
   if (heaviest < 0 && !mass) return out;
   for (let i = 0; i < rails.n; i += 1) {
     const h = rails.owner[i];

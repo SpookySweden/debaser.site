@@ -21,6 +21,8 @@ export const BAND_OUT = {
   own: 0.11,
   /** Where each step begins: drawn long, reddened, its light gone, its form gone, what it was gone. */
   long: 0.04, red: 0.2, light: 0.42, form: 0.6, was: 0.8,
+  /** The last flare: how strong (0: none, for the check). */
+  flare: 1,
 };
 /** The holes: a great dark's half width in widths of the map (`least` + `size` by the root of its mass), when it is that wide; and at the edge: how long it takes to go in, how long its thread is there, how long that is for the last born and the first. In minutes of an hour and widths of the map. */
 export const GREAT_DARK = { least: 0.004, size: 0.005, grown: 8, join: 0.14, ride: 0.46, short: 0.03, long: 0.17 };
@@ -215,7 +217,7 @@ function intoBand(x: number, y: number, s: number, flare: number, i: number): vo
 }
 /** Where in the band the flare is, and how much of it there is where so much comes together. */
 const flareAt = (q: number): number => soft((q + 0.2) / 0.2) * (1 - soft((q - 0.13) / 0.11));
-export const flareOf = (together: number): number => soft((together - 0.12) / 0.95);
+export const flareOf = (together: number): number => BAND_OUT.flare * soft((together - 0.12) / 1.1);
 
 let near = new Float32Array(0);
 let nearTmp = new Float32Array(0);
@@ -381,10 +383,10 @@ function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState
     const hot = bandF[n] * flareOf(together);
     const burn = Math.min(1, Math.sqrt(rails.friction[i] * 6));
     const fresh = ask.ink(i);
-    const heated = hot > 0 ? mix(fresh, inks.heat[Math.round(64 * (0.5 + 0.45 * hot * (0.5 + 0.5 * luck(i, 8))))], Math.min(1, 1.5 * hot)) : fresh;
+    const heated = hot > 0 ? mix(fresh, inks.heat[Math.round(64 * (0.4 + 0.6 * hot * (0.85 + 0.15 * luck(i, 8))))], Math.min(1, 2 * hot)) : fresh;
     const ink = mix(mix(heated, inks.red, 0.94 * red), inks.dull, dull);
     // (Its own light until it is changed; from then on as bright as what is round it makes it.)
-    const changed = Math.max(Math.min(1, 1.5 * hot), red);
+    const changed = Math.max(Math.min(1, 2 * hot), red);
     const light = Math.min(1, (0.5 + 0.5 * Math.min(1, 0.55 * together + 0.45 * burn)) * (1 + 1.2 * hot)) * (1 - 0.12 * dull);
     const a0 = 1 + (light - 1) * changed;
     const length = Math.round((zoom > 1 ? 1.4 : 1) * (big ? 1.5 : 1) * (1 + 7 * long) * (long > 0 ? 0.7 + 0.6 * luck(i, 3) : 1));
@@ -407,8 +409,8 @@ function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState
 
 /** A hole on the picture: its middle and half width in cells, which, how near the edge it feels it (0 to 1), how far in it is, and how much it has just taken. */
 type Dark = { x: number; y: number; r: number; k: number; near: number; u: number; meal: number };
-/** A thread: where on the edge, its hole's half width and number, how far through its time, half its length and how many strands and how thick, all in cells; and which of three lanes beside the edge is its own, so that two at once can be told apart. */
-type Thread = { y: number; r: number; k: number; gone: number; v: number; half: number; strands: number; thick: number; lane: number };
+/** A thread: where on the edge, its hole's half width and number, how far through its time, half its length and how many strands and how thick, all in cells. */
+type Thread = { y: number; r: number; k: number; gone: number; v: number; half: number; strands: number; thick: number };
 
 /** What the holes come to on this picture: those still round, and the threads of those that have joined. (For the check too.) */
 export function darksOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, holeX: Float32Array, holeY: Float32Array, ask: Pick<MassAsk, 'disc'>, zoom: number): { darks: Dark[]; threads: Thread[] } {
@@ -419,7 +421,9 @@ export function darksOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: numbe
   const born = cycle.holes.map((hole) => hole.born);
   const [first, last] = [Math.min(...born), Math.max(...born)];
   const masses = cycle.holes.map((_, k) => fed(cycle, k, f));
-  const heaviest = Math.max(1, ...masses);
+  // (A thread is as thick as its hole was heavy with everything that fell into it, all its time through.)
+  const whole = cycle.holes.map((hole, k) => hole.mass0 + cycle.feeds[k].length * cycle.unit);
+  const heaviest = Math.max(1, ...whole);
   const rows = rowsOf(now, h) + 1;
   // (What is still on the edge at POINT B would be cut off there: the last threads are hurried.)
   const end = STILL_FROM - WIDTH.turn - 0.02 * minute;
@@ -450,7 +454,7 @@ export function darksOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: numbe
         const gone = since * hurry - GREAT_DARK.join * 0.75;
         if (gone > 0 && gone < GREAT_DARK.ride) {
           const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);
-          threads.push({ y, r, k, gone, v: gone / GREAT_DARK.ride, half: (GREAT_DARK.short + (GREAT_DARK.long - GREAT_DARK.short) * early ** 1.5) * s, strands: Math.max(1, Math.round(3 * Math.sqrt(mass / heaviest))), thick: Math.max(zoom > 1 ? 2 : 1, Math.round((zoom > 1 ? 4 : 2) * Math.sqrt(mass / heaviest))), lane: Math.floor(3 * luck(k, row, 91)) });
+          threads.push({ y, r, k, gone, v: gone / GREAT_DARK.ride, half: (GREAT_DARK.short + (GREAT_DARK.long - GREAT_DARK.short) * early ** 1.5) * s, strands: Math.max(1, Math.round(3 * Math.sqrt(whole[k] / heaviest))), thick: Math.max(zoom > 1 ? 2 : 1, Math.round((zoom > 1 ? 4 : 2) * Math.sqrt(whole[k] / heaviest))) });
         }
       }
     }
@@ -586,7 +590,7 @@ function drawRim(w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rail
   for (const d of threads) {
     const grown = d.half * (0.12 + 0.88 * soft(d.v / 0.5));
     const fray = soft((d.v - 0.42) / 0.58);
-    const fade = 1 - soft((d.v - 0.45) / 0.55);
+    const fade = 1 - soft((d.v - 0.25) / 0.75);
     const spread = soft(d.v / 0.3);
     for (let j = 0; j < d.strands; j += 1) for (const up of [-1, 1]) {
       const end = grown * (j === 0 ? 1 : 0.35 + 0.5 * luck(j, d.k, up + 11));
@@ -598,7 +602,7 @@ function drawRim(w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rail
         if (luck(q >> (px - 1), j * 7 + up, d.k) > (j === 0 ? 1.3 : 1.02) - 0.25 * u - fray * (0.35 + 0.8 * u)) continue;
         const wander = j === 0 ? 0.9 * px * Math.sin(u * 5 + d.k) * u : px * (2.6 * Math.sin(u * (4 + 3 * luck(j, d.k)) + j * 2.4) + 2.2 * bow * u);
         const open = fray * u * u * d.r * (0.2 + 0.4 * j) * (0.5 + luck(j, d.k, up + 5));
-        const x = Math.round(line[y] + 3 + spread * 3 * px * d.lane + spread * Math.abs(j * 1.4 * px + wander) + open);
+        const x = Math.round(line[y] + 3 + spread * Math.abs(j * 1.4 * px + wander) + open);
         const fat = j === 0 ? Math.max(px, Math.round(d.thick * (1 - 0.7 * u))) : px;
         for (let e = 0; e < px; e += 1) for (let o = 0; o < fat; o += 1) {
           if (y + e >= h || x + o >= w || x + o < 0 || black[(y + e) * w + x + o] === 1) continue;

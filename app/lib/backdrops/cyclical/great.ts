@@ -1,7 +1,7 @@
 import { widthAt } from './cosmology';
 import { placesOf, PLACE_IDS, type PlaceId } from './places';
 import { SURROUND } from './surroundings';
-import { H, W, hash, patchesAt, patchRailsOf, type Cycle, type HolePlaces } from './rails';
+import { H, W, hash, patchesAt, meetRailsOf, type Cycle, type HolePlaces } from './rails';
 
 /**
  * GL2b THE GREAT MEETINGS (GALAXY-LIFE.md sections 12 and 18; the finder is held to `Temp/cyclical/gl2/count2.cjs`, GL2a2).
@@ -13,7 +13,7 @@ import { H, W, hash, patchesAt, patchRailsOf, type Cycle, type HolePlaces } from
  * THE RULES (the same as the count's, and held to its numbers):
  *   reach    in TRUE distance (section 6.4): the comoving gap times `widthAt(f)`, OUT AND BACK, so a pair 3 patches apart in the
  *            map is 1 apart at the universe's widest if it is a third as far.
- *   patches  HIGH's, by `patchRailsOf`/`patchesAt`: the same answer at LOW, MEDIUM and HIGH (no dot is read).
+ *   patches  HIGH's, by `meetRailsOf`/`patchesAt`: the same answer at LOW, MEDIUM and HIGH (no dot is read).
  *   comes    a pair counts when it is within reach now and was not at the step before (a pair already within reach at the first
  *            step is the web's own closeness, not a meeting).
  *   one      a galaxy is in one meeting at a time (a merger takes one partner at a time: a knot of 31 is not 465 collisions);
@@ -145,7 +145,7 @@ export function meetingsOf(cycle: Cycle & HolePlaces, reach: number = GREAT.reac
 }
 
 function* searching(cycle: Cycle & HolePlaces, reach: number): Generator<void, Meetings, void> {
-  const rails = patchRailsOf(cycle);
+  const rails = meetRailsOf(cycle);
   const places = placesOf(cycle);
   const n = rails.n;
   const spacing = Math.sqrt((W * H) / n);

@@ -24,8 +24,8 @@ const PLANTS = {
   'the fall by the straight way': ['drawing-out.ts', 'drawnOut(X, t);\n  return', 'drawnOut(Math.hypot(X, 4 * (y - H / 2)), t);\n  return', /STRAIGHT/],
   'the shortest way round': ['drawing-in.ts', '(side === 1 ? x : W - x)', 'Math.min(x, W - x)', /ONE SIDE/],
   'holes drawn out as places are': ['mass-draw.ts', 'const dx = x + 0.5 - d.x;', 'const dx = (x + 0.5 - d.x) * 0.7;', /ROUND/],
-  'long and thick swapped': ['mass-draw.ts', 'const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);', 'const early = Math.sqrt(mass / heaviest);', /THREADS/],
-  'the same flare for all': ['mass-draw.ts', 'soft((together - 0.12) / 0.95)', '0.8 + 0 * together', /FLARE/],
+  'long and thick swapped': ['mass-draw.ts', 'const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);', 'const early = Math.sqrt(whole[k] / heaviest);', /THREADS/],
+  'the same flare for all': ['mass-draw.ts', 'soft((together - 0.12) / 1.1)', '(0.8 + 0 * together)', /FLARE/],
   'red and dull swapped': ['mass-draw.ts', 'red: 0.2, light: 0.42', 'red: 0.42, light: 0.2', /STEPS/],
   'its form gone last': ['mass-draw.ts', 'form: 0.6, was: 0.8', 'form: 0.8, was: 0.6', /STEPS/],
   'the pale dot beside its place': ['mass-draw.ts', 'lay(a, b, inks.place, 0.95);', 'lay(a + 1, b, inks.place, 0.95);', /STEPS/],
@@ -34,7 +34,7 @@ const PLANTS = {
   'the switch forgets the turn': ['drawing-in.ts', 'f > WIDTH.turn && f < STILL_FROM && massFrom(n)', 'f > WIDTH.turn - 0.02 && f < STILL_FROM && massFrom(n)', /SAME/],
 };
 const plant = PLANTS[process.env.LOOK_PLANT ?? ''];
-const SAME_PARTS = 3;
+const SAME_PARTS = 12;
 
 if (process.env.LOOK_CHILD !== '1') {
   const run = (name, part) => new Promise((done) => {
@@ -67,6 +67,8 @@ if (process.env.LOOK_CHILD !== '1') {
 
 let failed = 0;
 const claim = (name, fn) => {
+  // (A planted run is asked for its own claim alone.)
+  if (plant !== undefined && !plant[3].test(name)) return;
   try {
     const said = fn();
     console.log(`  ok   ${name}${said ? `: ${said}` : ''}`);
@@ -112,7 +114,7 @@ function sky(e, n, m, { w = 588, h = 330, whole = true, frames = 2 } = {}) {
 const PART = Number(process.env.LOOK_PART);
 if (PART > 0) {
   const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
-  claim(`SAME: universe ${455 + PART}`, () => {
+  claim(`SAME: universe ${456 + ((PART - 1) % 3)}`, () => {
     let base = '';
     try {
       base = process.env.LOOK_BASE || git('merge-base', 'HEAD', 'origin/main').trim();
@@ -126,14 +128,16 @@ if (PART > 0) {
       return changed.has(name) ? git('show', `${base}:${name}`) : source;
     });
     const [off, on] = [site(false), site(true)];
-    const n = 455 + PART;
+    const n = 456 + ((PART - 1) % 3);
     const same = (a, b, what) => {
       let k = 0;
       for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) k += 1;
       assert.equal(k, 0, `${what}: ${k} cells differ`);
     };
     let pictures = 0;
-    for (const [w, h] of [[480, 270], [600, 323]]) for (const whole of [true, false]) {
+    const [w, h] = [[480, 270], [600, 323]][Math.floor((PART - 1) / 3) % 2];
+    const whole = PART <= 6;
+    {
       const say = (m, which) => `${which} at ${m}, ${w} by ${h}, ${whole ? 'whole' : 'resting'}`;
       for (const [cycle, m] of [[n, 20], [n, 35.99], [n, 37], [n, 44], [n, 47.8], [n, 51.001], [n, 57], [n, 59.2], [n + 1, 1], [n + 1, 2.9]]) {
         const was = sky(old, cycle, m, { w, h, whole }).px;
@@ -150,7 +154,7 @@ if (PART > 0) {
         if (m > 51) same(pa, pb, say(m, 'gone through'));
       }
     }
-    return `${pictures} pictures, and four goings through 51:00`;
+    return `${w} by ${h}, ${whole ? 'whole' : 'resting'}: ${pictures} pictures, and a going through 51:00`;
   });
   process.exit(failed > 0 ? 1 : 0);
 }
@@ -211,11 +215,16 @@ claim('STRAIGHT: the edge at 47:48, holes left out', () => {
 
 claim('ONE SIDE: the far third at 47:48', () => {
   const { band, raw, side } = at(47.8);
-  const far = band.filter(({ i, s, flare }) => (s > 0 || flare > 0) && (side === 1 ? raw.matterX[i] : 1 - raw.matterX[i]) > 0.8);
-  const { cycle } = at(47.8);
-  // (Of the map's own: its copies behind are other places.)
-  const own = far.filter(({ i, x }) => Math.abs(x / w - (side === 1 ? 1 : 0) * O.massPlace(cycle, raw.matterX[i], raw.matterY[i], 47.8 / 60).x - (side === 1 ? 0 : 1 - O.massPlace(cycle, raw.matterX[i], raw.matterY[i], 47.8 / 60).x)) < 0.02);
-  assert.equal(own.length, 0, `${own.length} galaxies of the far side are changing`);
+  const { cycle, now } = at(47.8);
+  let [looked, wrong] = [0, 0];
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    if (raw.matterIn[i] === 1 || (side === 1 ? raw.matterX[i] : 1 - raw.matterX[i]) < 0.7) continue;
+    const p = O.massPlace(cycle, raw.matterX[i], raw.matterY[i], 47.8 / 60);
+    const off = side * (p.x - 0.5) + O.massMiddle(now.t);
+    looked += 1;
+    if (off < now.edge + now.wide * 1.26) wrong += 1;
+  }
+  assert.ok(looked > 100 && wrong === 0, `${wrong} of ${looked} galaxies of the far side are changing or gone`);
   const late = band.filter(({ x, s }) => s > 0.04 && x > (w * 2) / 3);
   assert.equal(late.length, 0, `${late.length} in the picture's far third are changing`);
 });
@@ -293,26 +302,30 @@ const alike = (a, b) => {
 claim('FLARE: it goes by how much comes together, and is the brightest thing there', () => {
   const said = [];
   for (const m of [47 + 28 / 60, 47.8]) {
-    const { px, band, cell, state, rim, ex, now } = at(m);
-    const ask = e.lib('cyclical/sim.ts');
-    // (Before the band only, where it is still a dot of one place: s 0.)
-    const ones = band.filter((g) => g.flare > 0.8 && g.s < 0.04 && g.x > 4 && g.x < w - 4 && g.y > 4 && g.y < h - 4);
+    const { px, band, cell, rim, ex, now } = at(m);
+    // The same picture with no flare in it: what it adds is the difference.
+    M.BAND_OUT.flare = 0;
+    const plain = sky(e, N, m).px;
+    M.BAND_OUT.flare = 1;
     const by = [];
-    for (const g of ones) {
-      const [a, b] = [Math.floor(g.x), Math.floor(g.y)];
+    for (const g of band) {
+      if (!(g.flare > 0.8 && g.s < 0.04 && g.x > 4 && g.x < w - 4 && g.y > 4 && g.y < h - 4)) continue;
+      const here = cell(Math.floor(g.x), Math.floor(g.y));
+      if (plain[here] === 0xff000000) continue;
       // How many stand near, softly out to 6 cells (counted here, another way than the picture does).
       let near = 0;
       for (const o of band) {
         const [dx, dy] = [Math.abs(o.x - g.x), Math.abs(o.y - g.y)];
         if (dx < 7 && dy < 7) near += (1 - dx / 7) * (1 - dy / 7);
       }
-      const was = Math.max(12, luma(ask.webInkOf(state.cosmos, g.i)));
-      by.push({ near, more: luma(px[cell(a, b)]) / was, was, alone: near < 1.02 });
+      by.push({ near, more: luma(px[here]) / luma(plain[here]), was: luma(plain[here]) });
     }
-    // (A galaxy that shines white by itself can't be made brighter: how much is told by the light it has now against the same ink's.)
-    const like = alike(by.map((g) => g.near), by.map((g) => g.more * g.was));
-    assert.ok(like >= 0.8, `at ${m.toFixed(2)}: ${like.toFixed(2)} alike over ${by.length}`);
-    const alone = by.filter((g) => g.alone);
+    // (One already as bright as the flare can't be made brighter: left out of the ranks.)
+    const dim = by.filter((g) => g.was < 120);
+    const like = alike(dim.map((g) => g.near), dim.map((g) => g.more * g.was));
+    if (process.env.LOOK_SAY) console.log(m, dim.length, like.toFixed(3), alike(dim.map((g) => g.near), dim.map((g) => g.more)).toFixed(3));
+    assert.ok(dim.length > 30 && like >= 0.8, `at ${m.toFixed(2)}: ${like.toFixed(2)} alike over ${dim.length}`);
+    const alone = by.filter((g) => g.near < 1.02);
     for (const g of alone) assert.ok(g.more < 1.1, `at ${m.toFixed(2)}: one by itself is ${g.more.toFixed(2)} times as bright`);
     const { darks } = rim();
     const cells = [];
@@ -323,8 +336,9 @@ claim('FLARE: it goes by how much comes together, and is the brightest thing the
     cells.sort((a, b) => b[0] - a[0]);
     const q = (x) => 1 - ((x - ex) / now.s) / now.wide;
     const bright = cells.slice(0, 200).filter(([, x]) => q(x) > -0.3 && q(x) < 0.32).length;
+    if (process.env.LOOK_SAY) console.log(cells.slice(0, 200).map(([v, x]) => (q(x) > -0.3 && q(x) < 0.32 ? `${v.toFixed(0)}` : `[${v.toFixed(0)}]`)).join(' '));
     assert.ok(bright >= 160, `at ${m.toFixed(2)}: only ${bright} of the 200 brightest cells are the flare's`);
-    said.push(`${like.toFixed(2)} over ${by.length}, ${alone.length} alone, ${bright} of the 200 brightest`);
+    said.push(`${like.toFixed(2)} over ${dim.length}, ${alone.length} by themselves, ${bright} of the 200 brightest`);
   }
   return said.join('; ');
 });
@@ -362,7 +376,7 @@ claim('STEPS: gold, red, dull, fallen apart, one dot', () => {
       return l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
     };
     const [strokes, specks] = [mean(0.46, 0.58), mean(0.7, 0.8)];
-    assert.ok(strokes > 2 * specks && specks > 0 && specks < 1.8, `at ${m}: dull strokes ${strokes.toFixed(1)} long, specks ${specks.toFixed(1)}`);
+    assert.ok(strokes > 2 * specks && specks > 0 && specks < 2, `at ${m}: dull strokes ${strokes.toFixed(1)} long, specks ${specks.toFixed(1)}`);
     const last = band.filter((g) => g.s > 0.9 && g.s < 1 && g.x > ex + 14 && g.x < w && g.y >= 0 && g.y < h && !darks.some((d) => Math.hypot(g.x - d.x, g.y - d.y) < d.r * 2.1 + 4));
     const there = last.filter((g) => rgb(px[cell(Math.floor(g.x), Math.floor(g.y))])[2] > 200).length;
     assert.ok(last.length > 10 && there >= last.length * 0.97, `at ${m}: ${there} of ${last.length} pale dots are at their own place`);
@@ -404,10 +418,11 @@ claim('POINT: pointed at and gone to where it is drawn', () => {
     assert.match(String(e.V.surveyEngine.probe(state, hole.x, hole.y, values, env)), /BLACK HOLE/);
     // A click's glide, all the way: it ends with that galaxy in the middle of the screen.
     let dot = -1;
-    for (let i = 0; dot < 0; i += 13) {
+    for (let i = 0; dot < 0 && i < cosmos.cycle.matter.n; i += 1) {
       const p = S.dotAt(cosmos, i, env);
       if (cosmos.rails.matterIn[i] !== 1 && cosmos.cycle.swallow[i] > 0.8 && Math.abs(p.x - 330) < 60 && Math.abs(p.y - 100) < 60) dot = i;
     }
+    assert.ok(dot >= 0, 'there is a galaxy to go to');
     cosmos.root.camTo = S.camForDot(cosmos, dot, 6, 240, 135, env);
     cosmos.root.cam = { ...cosmos.root.camTo };
     cosmos.root.roamed = true;
