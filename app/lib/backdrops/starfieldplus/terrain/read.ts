@@ -13,7 +13,7 @@ import { mix, shade, type Palette } from '../../engine';
 import { BELTS, BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
 import { GLOWS, TONES, hasFloors, isDried, mixBelts } from './palette';
-import { sample, type World } from './planet';
+import { sampleBare, type World } from './planet';
 
 /** What grows. */
 const GREEN = [BIOME.GRASS, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND];
@@ -45,7 +45,7 @@ export function kindsOn(w: World): Uint32Array {
       const out = Math.sqrt(1 - y * y);
       const x = Math.cos(n * 2.399963) * out;
       const z = Math.sin(n * 2.399963) * out;
-      const h = sample(w, x, y, z, 0.02, true);
+      const h = sampleBare(w, x, y, z, 0.02, true);
       count[biomeAt(w, x, y, z, h, slopeOfOut() * (w.eight ? 3 : 1))] += 1;
     }
     counts.set(w, count);

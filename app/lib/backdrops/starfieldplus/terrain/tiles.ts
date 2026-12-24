@@ -22,7 +22,7 @@ import { DRY, FALLEN, LIP, fallAt } from './grown/seas';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
-import { OUT, RELIEF, sample, type World } from './planet';
+import { OUT, RELIEF, sample, sampleBare, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
@@ -148,10 +148,10 @@ const RIVER_GREEN_LEAST = 0.0022;
 
 /** The world's own fine noise on the grown land, from its samples down: `UNDER`'s height and slope take it up. Whole at the water's edge (the coast is the world's own), and elsewhere by how steep the land is: rough mountains, quiet plains. */
 function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
-  const h = sample(w, x, y, z, fp, true);
+  const h = sampleBare(w, x, y, z, fp, true);
   const [gx, gy, gz] = [OUT[1], OUT[2], OUT[3]];
   const rock = BRUSH_ROCK[0];
-  const less = sample(w, x, y, z, GROWN_FINE, true);
+  const less = sampleBare(w, x, y, z, GROWN_FINE, true);
   const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
   const shore = near >= 0.02 ? 0 : 1 - near / 0.02;

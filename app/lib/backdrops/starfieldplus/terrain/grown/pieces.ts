@@ -12,6 +12,7 @@ import { DX, DY, calm, clamp, read, smooth } from './grid';
 import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { bankIn, bedsIn, heldIn } from './beds';
 import { coarseOf } from './coarse';
+import { mouthsIn } from './deltas-make';
 import { makeRim, openDoors } from './doors';
 import { LAKE, lakeAt, lakesIn, type Lakes } from './lakes';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
@@ -54,7 +55,7 @@ const SHORE_OVER = 0.2;
 const SHORE = 0.0015;
 
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
-export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array; /** THE SEAS THAT SHRINK: its lakes (null: none, or the switch is off). */ lakes: Lakes | null };
+export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array; /** THE SEAS THAT SHRINK: its lakes (null: none, or the switch is off). */ lakes: Lakes | null; /** DELTAS: its mouths, the strongest first (deltas-make.ts; null: none, or the switch is off). */ mouths: Float64Array | null };
 /** Warmth and rain change slowly: every eighth sample is asked. */
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
@@ -221,7 +222,13 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     up[c] = Math.max(0, h[c] - to[c]);
   }
   const s2 = SIZE[0] * SIZE[0];
-  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at, lakes: found === null ? null : found.lakes };
+  const water = Float32Array.from(area, (v) => v * s2);
+  let mouths: Float64Array | null = null;
+  if (w.deltas !== undefined) {
+    yield;
+    mouths = mouthsIn(own, h, water, rec, wet, heat, at, size, next, order, way.count);
+  }
+  return { h, own, crest, up, lift, heat, wet, area: water, rec: rec.slice(), at, lakes: found === null ? null : found.lakes, mouths };
 }
 
 /* ------------------------------------------------------------------ a piece */

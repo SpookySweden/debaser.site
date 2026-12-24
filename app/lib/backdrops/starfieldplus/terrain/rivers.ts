@@ -35,7 +35,7 @@
 import { CLIMATE, climateAt } from './biome';
 import { waterNet } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
-import { sample, type World } from './planet';
+import { sampleBare, type World } from './planet';
 import { FA, faceOf, facePoint } from './tiles';
 
 /** Cells along one side of a cube face. */
@@ -283,7 +283,7 @@ export function bakeRiversSome(net: RiverNet, ms: number): boolean {
       const x = P[c * 3];
       const y = P[c * 3 + 1];
       const z = P[c * 3 + 2];
-      const h = sample(w, x, y, z, net.fp[c], false);
+      const h = sampleBare(w, x, y, z, net.fp[c], false);
       net.height[c] = h;
       if (h >= 0) {
         climateAt(w, x, y, z, h);
