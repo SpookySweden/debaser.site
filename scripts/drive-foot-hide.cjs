@@ -62,19 +62,33 @@ const FOOT = '[data-dock], [data-bars-foot], [data-foot-strip]';
 /** How far above the bottom edge the drive presses: inside the box the bars stand in (about 94 px), well clear of the edge's strip. */
 const ABOVE = 60;
 
-/** A real press on the middle of `handle`: whether it landed on it. The press is noted and goes no further (nothing navigates). */
+/**
+ * A real press on the middle of `handle`: whether it landed on it. The pointer's going down is what is read (a greyed key
+ * reports no click at all); the click itself goes no further, so nothing plays or navigates. A miss says what was there.
+ */
 async function pressLands(page, handle) {
   const box = await handle.boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   await handle.evaluate((element) => {
     window.__landed = false;
+    window.addEventListener('pointerdown', (event) => {
+      window.__landed = element === event.target || element.contains(event.target);
+    }, { capture: true, once: true });
     window.addEventListener('click', (event) => {
-      window.__landed = element.contains(event.target);
       event.preventDefault();
       event.stopPropagation();
     }, { capture: true, once: true });
   });
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  return page.evaluate(() => window.__landed);
+  await page.mouse.click(x, y);
+  const landed = await page.evaluate(() => window.__landed);
+  if (!landed) {
+    const there = await page.evaluate(([px, py]) => {
+      const at = document.elementFromPoint(px, py);
+      return at === null ? 'nothing' : `${at.tagName} "${at.textContent.trim().slice(0, 30)}" ${[...at.attributes].map((a) => a.name).filter((n) => n.startsWith('data-')).join(' ')}${at.closest(':disabled') ? ' (greyed)' : ''}`;
+    }, [x, y]);
+    console.log(`      at ${Math.round(x)},${Math.round(y)}: ${there}`);
+  }
+  return landed;
 }
 
 /** Where along the line `ABOVE` the edge the foot, not the page, would take a press. */
