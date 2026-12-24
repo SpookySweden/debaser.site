@@ -389,12 +389,50 @@ S.AUTO.on = false;
   const DW = require(path.join(OUT, 'cyclical/dwarfs.js'));
   const MARK = E.pixel(255, 0, 254);
   const undwarfed = {};
+  // GALAXIES MEET (on since 2026-12-24, `MEET.on`, cyclical/pair-map.ts): the hour's great collisions are drawn where they happen, and the last blue ones light from the
+  // first picture. Each moment is drawn with them off too: `unmet` and `plain` (the dwarfs off as well) are the pictures as they were, held to the pins they had; and
+  // whatever the meetings change is at a galaxy that meets or has just met, nothing else. (check-omega-pair-map.cjs holds how they are drawn.)
+  const PM = require(path.join(OUT, 'cyclical/pair-map.js'));
+  const LB = require(path.join(OUT, 'cyclical/last-blue.js'));
+  const [unmet, plain] = [{}, {}];
+  const NEAR = { meets: 14, blue: 3 };
+  const byMeetings = (id) => {
+    const { state } = shots[id];
+    const env = { w, h, pointer: null, solids: [], random: Math.random, ground: 0 };
+    const [meets, blue] = [PM.pairsAt(state), LB.lastBlueOf(state.cycle)];
+    const spots = [];
+    for (let dot = 0; dot < state.cycle.matter.n; dot += 1) {
+      const reach = meets !== null && meets.flags[dot] !== 0 ? NEAR.meets : blue !== null && LB.blueAt(blue, dot, state.rails.f) > 0 ? NEAR.blue : 0;
+      if (reach === 0) continue;
+      spots.push({ ...S.dotAt(state, dot, env), reach });
+      PM.MEET.on = false;
+      spots.push({ ...S.dotAt(state, dot, env), reach });
+      PM.MEET.on = true;
+    }
+    const s = Math.max(w / R.W, h / R.H) * S.spreadOf(state);
+    const near = (d, span) => d - span * Math.round(d / span);
+    let [changed, astray] = [0, 0];
+    shots[id].pixels.forEach((p, i) => {
+      if (p === unmet[id].pixels[i]) return;
+      changed += 1;
+      const [x, y] = [(i % w) + 0.5, Math.floor(i / w) + 0.5];
+      if (!spots.some((at) => Math.hypot(near(x - at.x, R.W * s), near(y - at.y, R.H * s)) <= at.reach)) astray += 1;
+    });
+    return { changed, astray, spots: spots.length / 2 };
+  };
   for (const [id, f] of Object.entries(PHASE_MOMENTS)) {
     assert.equal(C.phaseAt(f).id, id, `${f} is in ${id}`);
     shots[id] = picture(f);
     DW.DWARFS.on = false;
     undwarfed[id] = picture(f);
+    PM.MEET.on = false;
+    plain[id] = picture(f);
     DW.DWARFS.on = true;
+    unmet[id] = picture(f);
+    PM.MEET.on = true;
+    const met = byMeetings(id);
+    if (process.env.CYCLICAL_SHOW) console.log(`  ${id} ${f}: the meetings change ${met.changed} cells, ${met.astray} of them far from every galaxy that meets (${met.spots})`);
+    assert.equal(met.astray, 0, `${id}: whatever the meetings change is at a galaxy that meets (${met.astray} of ${met.changed} cells are not)`);
     const { dwarfInk } = DW;
     DW.dwarfInk = () => MARK;
     const painted = picture(f);
@@ -491,11 +529,20 @@ S.AUTO.on = false;
   // untouched. Looked at the web at minutes 18, 26, 34 and 44, before beside after (Temp/red-glow/web.cjs): the same look, the same meters.
   // (Friction once more, the same day: HOME's several dots live one life.)
   const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '28353fba', horizon: '127d005a', pointb: '5da6a899' };
-  const plainNow = Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(undwarfed[id].pixels)]));
+  const plainNow = Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(plain[id].pixels)]));
   if (JSON.stringify(plainNow) !== JSON.stringify(UNDWARFED)) console.log('dwarfs off, now:', JSON.stringify(plainNow), 'with them:', JSON.stringify(Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(shots[id].pixels)]))));
-  for (const id of Object.keys(UNDWARFED)) assert.equal(fnv(undwarfed[id].pixels), UNDWARFED[id], `${id}: with the dwarfs off the picture is the red glow's own, no dwarf in it`);
+  for (const id of Object.keys(UNDWARFED)) assert.equal(fnv(plain[id].pixels), UNDWARFED[id], `${id}: with the dwarfs off the picture is the red glow's own, no dwarf in it`);
   // (Friction again, the same day: a dwarf that has just lit swells up, where it was there at a stroke. With the dwarfs off it is unmoved.)
-  const PINNED = { ...UNDWARFED, friction: '460b31e', horizon: '3f53b340' };
+  const UNMET = { ...UNDWARFED, friction: '460b31e', horizon: '3f53b340' };
+  for (const id of Object.keys(UNMET)) assert.equal(fnv(unmet[id].pixels), UNMET[id], `${id}: with the meetings off the picture is the one pinned before them`);
+  // GALAXIES MEET re-pinned friction (2026-12-24): two cells of the 29,184 at minute 20, side by side at a galaxy that meets (`byMeetings` above; looked at); the other five moments are untouched.
+  const PINNED = { ...UNMET, friction: '920b6f42' };
+  assert.ok(differ(shots.friction.pixels, unmet.friction.pixels) > 0, 'at minute 20 a meeting is there to see');
+  if (process.env.CYCLICAL_PNG) for (const id of Object.keys(PINNED)) for (const [name, shot] of [['off', unmet[id]], ['on', shots[id]]]) {
+    const raw = Buffer.alloc(cells * 3);
+    shot.pixels.forEach((p, i) => { raw[i * 3] = p & 255; raw[i * 3 + 1] = (p >>> 8) & 255; raw[i * 3 + 2] = (p >>> 16) & 255; });
+    require('sharp')(raw, { raw: { width: w, height: h, channels: 3 } }).resize(w * 5, h * 5, { kernel: 'nearest' }).png().toFile(path.join(process.env.CYCLICAL_PNG, `cyclical-${id}-${name}.png`));
+  }
   const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
   if (JSON.stringify(drawnNow) !== JSON.stringify(PINNED)) console.log('pinned now:', JSON.stringify(drawnNow));
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);

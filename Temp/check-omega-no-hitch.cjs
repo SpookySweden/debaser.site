@@ -8,6 +8,7 @@
  *   4 the warm-up goes on while he looks (no pointer), a stage at a time, never while the universe is paused or motion is off; a picture in pieces gives up when another sky is drawn
  *   5 the pieces of the warm-up are small
  *   6 a pair of galaxies is practised, small, before it is shown, and the practice changes no picture
+ * @serial (2 and 5 read a clock: beside other checks on a shared machine they were red three times, alone green, the longest piece 1.6 ms of 3)
  * Run: node Temp/check-omega-no-hitch.cjs [--only 1,3]    node Temp/check-omega-no-hitch.cjs --plants (each planted fault must be caught)
  */
 const assert = require('node:assert/strict');

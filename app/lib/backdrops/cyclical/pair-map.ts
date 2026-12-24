@@ -24,7 +24,7 @@ import type { Stamp } from './stamps';
  * great meetings (`great.ts`), each drawn on the map where it happens, true to size, as two galaxies become one (`pair-make.ts`,
  * `pair-draw.ts`); a quiet mark that draws the eye to it; and the ride, the view staying with the two to the end.
  *
- * Off (`MEET.on`), nothing here is asked and the map is the map it was, cell for cell.
+ * On since 2026-12-24 (Luke: "Yes to both"). Off (`MEET.on`), nothing here is asked and the map is the map it was, cell for cell.
  *
  * WHERE THE TWO ARE is a pure function of the moment and the camera (`planPair`: no grains needed), so the hover, a click, the dive and
  * the picture ask one place (`pairPlace`), it is the same for everybody, and it runs back when time does. The heavier, the host, keeps its
@@ -33,7 +33,7 @@ import type { Stamp } from './stamps';
  * At MEDIUM and LOW a galaxy with no dot has nothing to draw or click: its meeting is left out, and the others are where HIGH has them.
  */
 export const MEET = {
-  /** The one switch (on since 2026-12-24: Luke, "Yes to both"). */
+  /** The one switch. */
   on: true,
   /** Only meetings whose two stand this near each other as they begin, in the host's half lengths (at zoom `at`, on a screen `screen` cells big: the same for everybody). */
   within: 20,
