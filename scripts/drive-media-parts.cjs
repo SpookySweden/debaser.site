@@ -235,7 +235,7 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
       check(more[0].tiles.length === 13 && more[2].tiles.length === 5, 'MORE shows more of that source alone', `${more[0].tiles.length}, ${more[2].tiles.length}`);
       await page.click('[data-film-source="tmdb"] [data-film-tile] button');
       check((await page.waitForSelector('[data-film-source="tmdb"] [data-film-opened] li', { timeout: 20000 }).catch(() => null)) !== null, 'a poster opens its row');
-      check((await settle(() => page.$eval('[data-film-opened] button', (keys) => keys.map((k) => k.textContent.trim())), (now) => now.some((words) => words.includes('WATCH')), 30)).some((words) => words.includes('WATCH')), 'with its WATCH key');
+      check((await settle(() => page.$$eval('[data-film-opened] button', (keys) => keys.map((k) => k.textContent.trim())), (now) => now.some((words) => words.includes('WATCH')), 30)).some((words) => words.includes('WATCH')), 'with its WATCH key');
       await page.click('[data-film-source="youtube"] [data-film-tile] button');
       const card = await page.waitForSelector('[data-film-source="youtube"] [data-film-opened] [data-card-title]', { timeout: 20000 }).catch(() => null);
       check(card !== null && /PARTS YOUTUBE FILM 1/.test(await card.textContent()), 'a YouTube video opens its own card under its shelf');
