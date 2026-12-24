@@ -10,8 +10,8 @@ const eye = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 1
 function domeOf(depth, edits = []) {
 const L = load({ plants: edits.map(([from, to]) => [S, from, to]) });
 const g = un([0.3, 0.5, 0.81]), over = { g, t: un(cross(g, [0, 0, 1])) }, ups = Array.from({ length: 18 }, (_, k) => 25 - 2 * k);
-// The looks that cover it: six round at 24 degrees up, three at 74.
-const LOOKS = [...[0, 60, 120, 180, 240, 300].map((a) => [a, 24]), ...[0, 120, 240].map((a) => [a, 74])].map((q) => q.map((v) => (v * Math.PI) / 180));
+// The looks that cover it: six round at 24 degrees up, three at 74; and two over the land, toward the sun and with one's back to it.
+const LOOKS = [...[0, 60, 120, 180, 240, 300].map((a) => [a, 24]), ...[0, 120, 240].map((a) => [a, 74]), [0, -8], [180, -8]].map((q) => q.map((v) => (v * Math.PI) / 180));
 const [AZ, EL] = [72, 40], DIP = Math.acos(1 / 1.01), BANDS = [[0, 20], [20, 45], [45, 70], [70, 90], [90, 120], [120, 181]];
 // (The bench draws through this one: its own camera turned to the look in hand.)
 const drawn = L.T.terrainDraw, seen = {}; let hook = drawn; L.T = Object.create(L.T, { terrainDraw: { value: (...a) => hook(...a) } });
@@ -29,7 +29,7 @@ for (const on of [false, true]) for (const up of ups) {
     for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
       const [u, v] = [(x + 0.5 - W / 2) / (H / 2), (y + 0.5 - H / 2) / (H / 2)], way = un(F.map((q, i) => q + (r[i] * u + D[i] * v) * k)), high = dot(way, g);
       // (And the land and the sea under it: how golden, its red over its blue, looking toward the sun and with one's back to it.)
-      if (high < -Math.sin(DIP) - 0.03 && (look === 0 || look === 3)) { const c = f.px[y * W + x], on2 = look === 0 ? land.toward : land.back; on2[0] += (c & 255) - ((c >>> 16) & 255); on2[1] += 1; }
+      if (high < -Math.sin(DIP) - 0.03 && look >= 9) { const c = f.px[y * W + x], on2 = look === 9 ? land.toward : land.back; on2[0] += (c & 255) - ((c >>> 16) & 255); on2[1] += 1; }
       if (high < -Math.sin(DIP) + 0.03) continue;
       const b = Math.min(EL - 1, Math.floor(((high + Math.sin(DIP)) / (1 + Math.sin(DIP))) * EL)) * AZ + (Math.floor(((Math.atan2(dot(way, right), dot(way, ahead)) + Math.PI) / (2 * Math.PI)) * AZ) % AZ), c = f.px[y * W + x];
       sums[b][0] += eye(c); sums[b][1] += lin(c); sums[b][2] += 1;
