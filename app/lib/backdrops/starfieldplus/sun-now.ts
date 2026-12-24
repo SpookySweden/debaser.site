@@ -141,8 +141,9 @@ export const swellsFor = (life: number, great = false): number => (great ? SUN_N
 export const giantOf = (life: number, great = false): number => Math.min(great ? SUN_NOW.giants : SUN_NOW.giant, SUN_NOW.aStep ** swellsFor(life, great));
 
 const PUFFS = 5;
+/** (`beat` begins as a fraction, which it mostly is, or the first sun that beats throws away the quick code of all that reads a sun: `sunNow` sets it before it is read.) */
 export const newSunNow = (): SunNow => ({
-  state: 'unborn', end: END.outlives, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0, weight: 1, great: false, old: 0, light: 0, beat: 1, gathers: 0, clears: 0, dust: 0, shell: -1, fresh: 0,
+  state: 'unborn', end: END.outlives, age: 0, last: 0, size: 1, reached: 1, red: 0, bare: 0, weight: 1, great: false, old: 0, light: 0, beat: 0.5, gathers: 0, clears: 0, dust: 0, shell: -1, fresh: 0,
   puffs: 0, puff: Array.from({ length: PUFFS }, () => ({ run: 0, much: 0, lit: 0 })), flash: 0,
 });
 /** A shell let go of `since` steps ago, that is seen for `stands` of them. */
