@@ -17,7 +17,7 @@ const [AZ, EL] = [72, 40], DIP = Math.acos(1 / 1.01), BANDS = [[0, 20], [20, 45]
 const drawn = L.T.terrainDraw, seen = {}; let hook = drawn; L.T = Object.create(L.T, { terrainDraw: { value: (...a) => hook(...a) } });
 for (const on of [false, true]) for (const up of ups) {
   L.Air.EVENING.on = on; L.FIN.READ.on = false; L.T.SKYCOVER.depth = depth;
-  const e = (up * Math.PI) / 180, sums = Array.from({ length: AZ * EL }, () => [0, 0, 0]); let look = 0, cam = null, sun = null, fov = 0.5;
+  const e = (up * Math.PI) / 180, sums = Array.from({ length: AZ * EL }, () => [0, 0, 0]); let look = 0, cam = null, sun = null, fov = 0.5; const land = { toward: [0, 0], back: [0, 0] };
   hook = (ts, w, px, ww, hh, v) => {
     const c = v.camera, f = un([c.fx, c.fy, c.fz]), ahead = un(f.map((q, i) => q - g[i] * dot(f, g))), right = un([c.rx, c.ry, c.rz]), [a, p] = LOOKS[look % LOOKS.length];
     const flat = ahead.map((q, i) => q * Math.cos(a) + right[i] * Math.sin(a)), r = right.map((q, i) => q * Math.cos(a) - ahead[i] * Math.sin(a)), F = flat.map((q, i) => q * Math.cos(p) + g[i] * Math.sin(p)), D = flat.map((q, i) => q * Math.sin(p) - g[i] * Math.cos(p));
@@ -28,6 +28,8 @@ for (const on of [false, true]) for (const up of ups) {
     const k = Math.tan(fov), { F, D, r, ahead, right } = cam;
     for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
       const [u, v] = [(x + 0.5 - W / 2) / (H / 2), (y + 0.5 - H / 2) / (H / 2)], way = un(F.map((q, i) => q + (r[i] * u + D[i] * v) * k)), high = dot(way, g);
+      // (And the land and the sea under it: how golden, its red over its blue, looking toward the sun and with one's back to it.)
+      if (high < -Math.sin(DIP) - 0.03 && (look === 0 || look === 3)) { const c = f.px[y * W + x], on2 = look === 0 ? land.toward : land.back; on2[0] += (c & 255) - ((c >>> 16) & 255); on2[1] += 1; }
       if (high < -Math.sin(DIP) + 0.03) continue;
       const b = Math.min(EL - 1, Math.floor(((high + Math.sin(DIP)) / (1 + Math.sin(DIP))) * EL)) * AZ + (Math.floor(((Math.atan2(dot(way, right), dot(way, ahead)) + Math.PI) / (2 * Math.PI)) * AZ) % AZ), c = f.px[y * W + x];
       sums[b][0] += eye(c); sums[b][1] += lin(c); sums[b][2] += 1;
@@ -41,7 +43,7 @@ for (const on of [false, true]) for (const up of ups) {
     const high = ((j + 0.5) / EL) * (1 + Math.sin(DIP)) - Math.sin(DIP), a = ((i + 0.5) / AZ) * 2 * Math.PI - Math.PI, flat = Math.sqrt(Math.max(0, 1 - high * high)), from = (Math.acos(Math.max(-1, Math.min(1, high * Math.sin(e) + flat * Math.cos(a) * Math.cos(e)))) * 180) / Math.PI;
     all += s[0] / s[2]; light += s[1] / s[2]; n += 1; const b = bands[BANDS.findIndex(([lo, hi]) => from >= lo && from < hi)]; b[0] += s[0] / s[2]; b[1] += 1;
   }
-  seen[`${on}/${up}`] = { all: all / n, light: light / n, full: n / (AZ * EL), bands: bands.map(([s, m]) => (m > 0 ? s / m : NaN)) };
+  seen[`${on}/${up}`] = { all: all / n, light: light / n, full: n / (AZ * EL), bands: bands.map(([s, m]) => (m > 0 ? s / m : NaN)), land: { toward: land.toward[0] / Math.max(1, land.toward[1]), back: land.back[0] / Math.max(1, land.back[1]), cells: land.back[1] } };
 }
 return { ups, seen, BANDS };
 }
