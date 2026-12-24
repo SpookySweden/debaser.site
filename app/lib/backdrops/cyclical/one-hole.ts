@@ -60,7 +60,9 @@ export const cosTurn = (u: number): number => sinTurn(u + 0.25);
  * width in cells (3 cells: 1.8 times; 30: 1.08). And its dots are never dim: as bright at the least as `faintest`.
  */
 export const roomAt = (r: number): number => 1 + 2.4 / Math.max(1, r);
-const faintest = (r: number): number => 0.62 * (1 - soft((r - 5) / 14));
+const faintest = (r: number): number => 0.72 * (1 - soft((r - 6) / 40));
+/** And whiter, or they would be lost among the web's own galaxies. */
+const whiter = (r: number): number => 0.4 * (1 - soft((r - 4) / 26));
 
 /* ---------------------------------------------------------------- the bend */
 
@@ -122,9 +124,9 @@ export type Pull = (at: { x: number; y: number }) => number;
 export type Hole = { x: number; y: number; r: number; plane: Plane; pull?: Pull | null; shown?: number; hx?: number; hy?: number };
 /**
  * A galaxy going in: which; when it is taken, and how long it falls before (seconds); where it stood as its fall began (cells from the hole's middle); how
- * big it was then (cells) and how flat and leaning; its stars' inks (heart, disc, arms); how many are drawn, and how many of those stay in the ring (`stay`; the rest are gone in its first round). `beam`: the share of them thrown out again.
+ * big it was then (cells) and how flat and leaning; its stars' inks (heart, disc, arms); how many are drawn, and how many of those stay in the ring (`stay`; the rest are gone in its first round). `beam`: the share of them thrown out again. `own`: it comes along the ring's own plane out of nothing (a galaxy's gas), and not off the map's sheet.
  */
-export type Meal = { id: number; at: number; fall: number; dx: number; dy: number; size: number; flat: number; inks: readonly [number, number, number]; stars: number; stay?: number; beam: number };
+export type Meal = { id: number; at: number; fall: number; dx: number; dy: number; size: number; flat: number; inks: readonly [number, number, number]; stars: number; stay?: number; beam: number; own?: boolean };
 
 const STEPS = 32;
 const ANGLE = new Float64Array(STEPS + 1);
@@ -178,14 +180,14 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
   const u = (now - meal.at) / meal.fall + 1;
   if (u < 0 || !(r > 0)) return;
   if (u - 1 - RING.lag > ((RING.life + RING.longer) * cycle + (BEAM.every * 1.2 + BEAM.far / BEAM.speed)) / meal.fall) return;
-  const sheet = sheetOf(plane);
+  const sheet = meal.own === true ? plane : sheetOf(plane);
   const D = Math.max(0.3, Math.sqrt(meal.dx * meal.dx + meal.dy * meal.dy) / r);
-  const [c0, s0] = [meal.dx / r / D, (meal.dy / r / D) * sheet.by];
+  const [c0, s0] = [meal.dx / r / D, (meal.dy / r / D) * (meal.own === true ? 1 : sheet.by)];
   const falling = u - 1.3 * RING.lag < 1;
   const stretch = soft(u * 1.1);
   const shown = hole.shown ?? 1;
   const stay = meal.stay ?? meal.stars;
-  const [room, away] = [roomAt(r), Math.max(RING.away, faintest(r))];
+  const [room, away, pale] = [roomAt(r), Math.max(RING.away, faintest(r)), whiter(r)];
   // (Once those that don't stay are gone, only the others are asked.)
   const brief = 1.1 * RING.turn;
   const all = (u - 1 - 1.2 * RING.lag) * meal.fall > brief ? Math.min(meal.stars, Math.ceil(stay + 0.1)) : meal.stars;
@@ -228,6 +230,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       turns = ANGLE[k] + (ANGLE[k + 1] - ANGLE[k]) * (v * STEPS - k);
       on = soft(v * 1.25);
       heat = 0.12 * on;
+      if (meal.own === true) light = soft(v * 2.5);
     } else {
       const age = (own - 1) * meal.fall;
       const l = luck(meal.id, q, 6);
@@ -269,12 +272,13 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
     y *= 1 + (room - 1) * on;
     // The side that comes toward us is brighter.
     const toward = -(-s * (c0 * f.az + s0 * f.bz) + c * (c0 * f.bz - s0 * f.az));
+    light *= Math.min(1, meal.stars - q);
     light *= 1 + on * on * on * ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
     SPOT.x = hole.x + x * r;
     SPOT.y = hole.y + y * r;
     if (hole.pull != null) light *= hole.pull(SPOT);
     const ink = l1 < 0.22 ? meal.inks[0] : l3 < 0.55 ? meal.inks[1] : meal.inks[2];
-    putDot(SPOT.x, SPOT.y, z, mix(ink, WHITE, heat * (falling && own < 1 ? 1 : 0.55 + 0.45 * light)), Math.min(1, light), meal.id);
+    putDot(SPOT.x, SPOT.y, z, mix(ink, WHITE, Math.max(pale * on, heat) * (falling && own < 1 ? 1 : 0.55 + 0.45 * light)), Math.min(1, light), meal.id);
   }
 }
 
@@ -308,13 +312,14 @@ function thrown(hole: Hole, meal: Meal, q: number, from: number, now: number): v
 
 const BLACK = pixel(0, 0, 0);
 const luma = (p: number): number => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255);
-/** Lays the dots kept in `DOTS` that are behind their hole (`front` false) or before it; the brighter of two in one cell is seen. `size`: cells across a dot; `mx`, `my`: moved by so many cells. */
-export function layDots(pixels: Uint32Array, w: number, h: number, ground: number, front: boolean, size = 1, mx = 0, my = 0): void {
+/** Lays the dots kept in `DOTS` that are behind their hole (`front` false) or before it; the brighter of two in one cell is seen. `size`: cells across a dot; `mx`, `my`: moved by so many cells; `seen` gets every ink laid. */
+export function layDots(pixels: Uint32Array, w: number, h: number, ground: number, front: boolean, size = 1, mx = 0, my = 0, seen?: Set<number>): void {
   for (let n = 0; n < DOTS.n; n += 1) {
     if (DOTS.z[n] >= 0 !== front) continue;
     const [x0, y0] = [Math.floor(DOTS.x[n] + mx), Math.floor(DOTS.y[n] + my)];
     if (x0 <= -size || y0 <= -size || x0 >= w || y0 >= h) continue;
     const ink = mix(ground, DOTS.ink[n], DOTS.light[n]);
+    seen?.add(ink);
     for (let e = 0; e < size * size; e += 1) {
       const [x, y] = [x0 + (e % size), y0 + Math.floor(e / size)];
       if (x < 0 || y < 0 || x >= w || y >= h) continue;

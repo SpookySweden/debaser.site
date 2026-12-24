@@ -4,9 +4,10 @@ import { type Palette, dye, mix, pixel, wheel } from '../engine';
 import type { Values } from '../knobs';
 import { GAS_TONES, bodyCount, closeShare, drawBody, farHue, grainHue, grainWhite } from './body';
 import { type Far, drawGalaxy, farGalaxies, farSky } from './galaxy';
+import { drawOne, drawnHere, planeSeen } from './one-heart';
 import { drawJets } from './jets';
 import {
-  CARE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, outOfSight, passGrand, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf, twinWithin,
+  CARE, DISC_PLANE, arc, drawGrand, drawnOut, grand, grandRadius, grandReach, imageOf, outOfSight, passGrand, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf, twinWithin,
 } from './grand';
 import { FAR_DIM, GAS_DYE, GAS_GATHER, GRAIN_AGE, gasOnly, grainCount, litShare, settled } from './portrait';
 import { drawMoments } from './moments';
@@ -398,7 +399,11 @@ export function* drawBehind(f: OpenFrame) {
     // their places as it draws away, and are worked out once.)
     setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(own * (hole.giant === true ? heartGear(hole) : 1), 1));
     drawAround(pixels, w, h, look, true, ink);
-    drawGrand(pixels, w, h, look, ink);
+    // ONE BLACK HOLE: as everywhere, until one is so near that only its light's true ways will do (`one-heart.ts`).
+    const tangent = Math.tan(Math.min(1.5, grand.edge));
+    const here = drawnHere(tangent, grand.front);
+    if (here < 1) drawGrand(pixels, w, h, here > 0 ? { ...look, part: part * (1 - here) } : look, ink);
+    if (here > 0) drawOne(pixels, w, h, { x: grand.hx, y: grand.hy, r: gcam.focal * tangent, plane: planeSeen(gcam, DISC_PLANE.p, DISC_PLANE.q), id: Math.round(hole.x * 97 + hole.z * 31), clock: look.clock, colour, white, black: f.black, part: part * here }, ink);
     drawAround(pixels, w, h, look, false, ink);
     if (hole !== mainHole && mainHole !== null) {
       const { on } = grand;

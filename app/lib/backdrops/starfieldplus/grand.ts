@@ -572,6 +572,8 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => 
 const TIP = 0.16;
 const PX = Math.cos(0.7), PZ = Math.sin(0.7);
 const QX = -Math.sin(0.7) * Math.cos(TIP), QY = Math.sin(TIP), QZ = Math.cos(0.7) * Math.cos(TIP);
+/** The same two ways, for who else draws in that plane (`one-heart.ts`). */
+export const DISC_PLANE = { p: [PX, 0, PZ], q: [QX, QY, QZ] } as const;
 const NX = -PZ * QY, NY = PZ * QX - PX * QZ, NZ = PX * QY;
 export const GRAND_PLANE = { PX, PZ, QX, QY, QZ, NX, NY, NZ };
 

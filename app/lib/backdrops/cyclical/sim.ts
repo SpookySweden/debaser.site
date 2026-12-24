@@ -18,11 +18,11 @@ import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, WIDTH
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
-import { BY_EDGE } from './drawing-in';
-import { COMES, darkGrown, drawMass, greatDark } from './mass-draw';
+import { BY_EDGE, massFrom } from './drawing-in';
+import { COMES, darkGrown, drawMass, GREAT, greatDark } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
-import { addBehind, behindsOf, bendRound, bodyOf, drawBodies, fallingAt, isBehind, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
+import { addBehind, behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, isBehind, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
@@ -2468,6 +2468,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   // ONE BLACK HOLE: what falls into a hole is drawn star by star, and where a galaxy is a cell, what stands behind one is bent one by one: not by the web.
   const holes = ONE_HOLE.on && rails.f < STILL_FROM ? holesAsk(state, view, low, w, h) : null;
+  // (Who becomes one with whom is found out a little a picture, before it is asked: until the first suns for the map, and in the minutes before the turn for its ending.)
+  if (ONE_HOLE.on && main && env.still !== true) bodiesAhead(cycle, massFrom(cycle.n) && rails.f > WIDTH.turn - 0.06 ? GREAT : null, 2);
   const shown = holes === null ? [] : shownNow(cycle, holes);
   const bents = holes === null || view.z >= ZOOM.smudgeFrom ? null : behindsOf(holes, shown);
   if (holes !== null) {

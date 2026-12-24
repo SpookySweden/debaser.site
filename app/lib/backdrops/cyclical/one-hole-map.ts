@@ -124,13 +124,14 @@ function join(a: Body, b: Body, cycle: Cycle & HolePlaces, at: number, flat: boo
 }
 
 /** Everything that meets from `from` to `to`, a step at a time; `loose`: those there are to begin with. */
-function gather(cycle: Cycle & HolePlaces, out: Bodies, from: number, to: number, flat: boolean, great: Great | null): void {
+function* gather(cycle: Cycle & HolePlaces, out: Bodies, from: number, to: number, flat: boolean, great: Great | null): Generator<void, void> {
   const spread = spreadAt(WIDTH.turn - 1e-9);
   const list: { body: Body; x: number; y: number; r: number }[] = [];
   // (Every step is a whole number of them from the start, so the map drawn out begins from the same meetings.)
   const step = flat ? STEP * 1.5 : STEP;
   const steps = Math.round((to - from) / step);
   for (let q = 0; q < steps; q += 1) {
+    yield;
     const f = from + q * step;
     list.length = 0;
     for (const body of out.bodies) {
@@ -171,18 +172,40 @@ function gather(cycle: Cycle & HolePlaces, out: Bodies, from: number, to: number
   }
 }
 
-const KEPT = new WeakMap<Cycle, { live?: Bodies; flat?: Bodies; law?: string }>();
-/** The holes of a cycle, and who becomes one with whom: until the end by the rails as they are, or (`great`) from the turn on drawn out. Worked out once. */
-export function bodiesOf(cycle: Cycle & HolePlaces, great: Great | null = null): Bodies {
+type Making = Generator<void, Bodies>;
+const KEPT = new WeakMap<Cycle, { live?: Bodies; flat?: Bodies; law?: string; making?: { flat: boolean; law: string; steps: Making } }>();
+const lawNow = (): string => `${MASS.far} ${MASS.end} ${MASS.share}`;
+/** From when on holes can meet: before it each goes alone, and nothing has to be worked out. */
+const MEET_FROM = LIT_FROM - 0.05;
+const aloneOf = (cycle: Cycle): Bodies => ({ unions: [], bodies: cycle.holes.map((hole, k) => ({ id: k, holes: [k], sx: [0], sy: [0], lead: k, plane: planeOf(hole.id), from: 0, to: Infinity })) });
+function* liveSteps(cycle: Cycle & HolePlaces): Making {
+  const live = aloneOf(cycle);
+  yield* gather(cycle, live, MEET_FROM, LAST_SWALLOW, false, null);
+  return live;
+}
+/** Some of that work ahead of time, `steps` moments of it (`great`: for THE DRAWING OUT); true once there is nothing left to do. Whoever asks before it is done has the rest done at once: the same. */
+export function bodiesAhead(cycle: Cycle & HolePlaces, great: Great | null, steps: number): boolean {
   let kept = KEPT.get(cycle);
   if (kept === undefined) KEPT.set(cycle, (kept = {}));
-  const fresh = (): Bodies => ({ unions: [], bodies: cycle.holes.map((hole, k) => ({ id: k, holes: [k], sx: [0], sy: [0], lead: k, plane: planeOf(hole.id), from: 0, to: Infinity })) });
-  if (great === null) {
-    if (kept.live === undefined) gather(cycle, (kept.live = fresh()), LIT_FROM - 0.05, LAST_SWALLOW, false, null);
-    return kept.live;
+  const flat = great !== null && kept.live !== undefined;
+  const law = lawNow();
+  if (kept.live !== undefined && (great === null || (kept.flat !== undefined && kept.law === law))) return true;
+  if (kept.making === undefined || kept.making.flat !== flat || kept.making.law !== law) kept.making = { flat, law, steps: flat && great !== null ? flatSteps(cycle, great) : liveSteps(cycle) };
+  for (let n = 0; n < steps; n += 1) {
+    const next = kept.making.steps.next();
+    if (next.done !== true) continue;
+    Object.assign(kept, flat ? { flat: next.value, law } : { live: next.value }, { making: undefined });
+    break;
   }
-  const law = `${MASS.far} ${MASS.end} ${MASS.share}`;
-  if (kept.flat !== undefined && kept.law === law) return kept.flat;
+  return false;
+}
+/** The holes of a cycle, and who becomes one with whom: until the end by the rails as they are, or (`great`) from the turn on drawn out. Worked out once. */
+export function bodiesOf(cycle: Cycle & HolePlaces, great: Great | null = null): Bodies {
+  while (!bodiesAhead(cycle, great, Infinity));
+  const kept = KEPT.get(cycle);
+  return (great === null ? kept?.live : kept?.flat) as Bodies;
+}
+function* flatSteps(cycle: Cycle & HolePlaces, great: Great): Making {
   // As it is at the turn (by the same steps, so the same meetings), then every copy of it.
   const before = bodiesOf(cycle);
   const flat: Bodies = { bodies: [], unions: [] };
@@ -210,8 +233,7 @@ export function bodiesOf(cycle: Cycle & HolePlaces, great: Great | null = null):
     flat.unions.push({ a: { ...a, to: union.at }, b: { ...b, to: union.at }, whole, at: union.at, gx: side * union.gx, gy: union.gy });
   });
   for (let n = 0; n < flat.bodies.length; n += 1) flat.bodies[n].id = n;
-  gather(cycle, flat, WIDTH.turn, LAST_SWALLOW, true, great);
-  Object.assign(kept, { flat, law });
+  yield* gather(cycle, flat, WIDTH.turn, LAST_SWALLOW, true, great);
   return flat;
 }
 /** Where a body's first hole is at the turn, unfolded. */
@@ -285,7 +307,7 @@ export const LAST = { ask: null as HolesAsk | null, shown: [] as Shown[] };
 /** Every hole of the picture now. */
 export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
   const { f, flat } = ask;
-  const all = bodiesOf(cycle, flat);
+  const all = f < MEET_FROM ? aloneOf(cycle) : bodiesOf(cycle, flat);
   const out: Shown[] = [];
   const one = (body: Body): { hole: Hole; at: BodyAt; near: number } | null => {
     const at = bodyAt(cycle, body, f, flat !== null, ask.grown);
@@ -328,8 +350,8 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
   return out;
 }
 
-/** How many of a galaxy's stars go in to be seen (`least`, `most`); how many dots a full ring has (`ring`, and `more` by its half width in cells squared; `all` at most), and how many galaxies make it half full (`few`). */
-const STARS = { least: 6, most: 1000, ring: 24, more: 1.7, all: 2200, few: 25 };
+/** How many of a galaxy's stars go in to be seen (`least`, `most`; where more than `crowd` have gone into one hole not long ago, fewer each, down to `crowded`: together they are as much to see); how many dots a full ring has room for, counting those already gone (`ring`, and `more` by its half width in cells squared; `all` at most), and how many galaxies make it half full (`few`). */
+const STARS = { least: 6, crowded: 2.5, crowd: 200, most: 1000, ring: 88, more: 7.7, all: 5500, few: 36 };
 /** The dots of one ring into `DOTS`: every galaxy it has taken not long ago, and those falling. */
 export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }: { hole: Hole; body: Body }): void {
   const { f, s, flat } = ask;
@@ -346,9 +368,11 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
   const wide = hole.r * 4.5 * roomAt(hole.r);
   const off = away > wide;
   // As many dots as a ring of its size has room for once it feeds well, and by what it has taken: little, a few; nothing for long, none.
+  // (Counted over the longest a dot goes round: or, once it takes no more, each of the last ones would be given more and more dots.)
   let taken = 0;
-  for (const k of body.holes) taken += upTo(meals.at[k], f) - upTo(meals.at[k], f - (RING.life + RING.longer * 0.5));
+  for (const k of body.holes) taken += upTo(meals.at[k], f) - upTo(meals.at[k], f - (RING.life + RING.longer));
   const stay = Math.min(STARS.all, STARS.ring + STARS.more * hole.r * hole.r) / (taken + STARS.few);
+  const least = STARS.crowded + (STARS.least - STARS.crowded) * Math.min(1, STARS.crowd / Math.max(1, taken));
   for (let n = 0; n < body.holes.length; n += 1) {
     const k = body.holes[n];
     const [at, who, beam] = [meals.at[k], meals.who[k], meals.beam[k]];
@@ -368,8 +392,8 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       // (Nor what never comes nearer to the picture than where it began.)
       if (off && beam[q] <= 0 && away > (Math.abs(from.x * ux) + Math.abs(from.y * uy)) * 1.2 + size + wide) continue;
       const ink = ask.ink(i);
-      const stars = Math.max(stay + 1, Math.min(STARS.most, STARS.least + 3 * Math.max(0, size * size - 1)));
-      starsOf(own, { id: i + 1, at: t * seconds, fall: FALL * seconds, dx: from.x * ux, dy: from.y * uy, size, flat: 0.45, inks: [mix(ink, WHITE, 0.45), ink, mix(ink, WHITE, 0.15)], stars: Math.round(stars), stay, beam: beam[q] }, f * seconds, seconds);
+      const stars = Math.max(stay + 1, Math.min(STARS.most, least + 3 * Math.max(0, size * size - 1)));
+      starsOf(own, { id: i + 1, at: t * seconds, fall: FALL * seconds, dx: from.x * ux, dy: from.y * uy, size, flat: 0.45, inks: [mix(ink, WHITE, 0.45), ink, mix(ink, WHITE, 0.15)], stars, stay, beam: beam[q] }, f * seconds, seconds);
     }
   }
 }
@@ -471,7 +495,7 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
 
 /** Which body hole `k` is of now, and where that stands: for what is pointed at. */
 export function bodyOf(cycle: Cycle & HolePlaces, k: number, f: number): { x: number; y: number; mass: number; first: boolean } | null {
-  const { bodies, unions } = bodiesOf(cycle);
+  const { bodies, unions } = f < MEET_FROM ? aloneOf(cycle) : bodiesOf(cycle);
   for (const body of bodies) if (f >= body.from && f < body.to && body.holes.includes(k)) return { ...bodyAt(cycle, body, f, false), first: body.lead === k };
   for (const union of unions) if (f >= union.at && f < union.at + MEETS) for (const body of [union.a, union.b]) if (body.holes.includes(k)) return { ...bodyAt(cycle, body, f, false), first: body.lead === k };
   return null;

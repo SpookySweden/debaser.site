@@ -123,6 +123,19 @@ From the turn the whole map falls towards one side, and one straight edge of dar
 
 Proof: `Temp/check-omega-drawing-out.cjs` (the law) and `Temp/check-omega-drawing-out-look.cjs` (the pictures); stills and films: `Temp/drawing-out/`.
 
+## Black holes: one law (ONE BLACK HOLE, 2026-12-24, `ONE_HOLE.on` in `one-hole.ts`, **off**: films first; `docs/lanes/one-hole/REPORT.md`)
+
+What one sees of a hole is what falls into it and what stands behind it, everywhere: on the live map, in THE DRAWING OUT, in a galaxy. Off, every picture is as it was.
+
+| File | What it does |
+|---|---|
+| `cyclical/one-hole.ts` | the law of one hole: the one path every star of a galaxy goes, at its own time (`starsOf`: itself, a stream, the ring, gone or thrown out as a beam); the bend (`bent`, `behind`); two becoming one (`meet`); the discs. Its numbers: `RING`, `BEND`, `BEAM`, `MEET_HOLES` |
+| `cyclical/one-hole-map.ts` | on the map: who becomes one with whom and when (`bodiesOf`, made ahead by `bodiesAhead`), what each has taken (`mealsOf`), what there is now (`shownNow`), and its drawing (`bendRound`, `layBehinds`, `drawBodies`) |
+| `cyclical/mass-draw.ts` `onesOf` | the same in the ending: how a hole goes into the edge of the dark |
+| `starfieldplus/one-heart.ts` | the same in a galaxy, until one is so near that `grand.ts` takes over |
+
+Proof: `Temp/check-omega-one-hole.cjs`; films, stills and cost: `Temp/one-hole/`.
+
 ## The whole universe on the screen (WHOLE, the key W)
 
 `cyclical/survey.ts`: the way out and back, and the chart. `fitBox` is the ONE function that says where the whole universe lies on the window (`x0` or `y0` under 0

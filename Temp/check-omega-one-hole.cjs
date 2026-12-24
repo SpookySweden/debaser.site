@@ -191,8 +191,8 @@ if (PART >= 5) {
         const near = (a, list) => {
           let least = Infinity;
           for (const b of list) least = Math.min(least, Math.hypot(a.x - b.x, a.y - b.y) + 2 * Math.abs(a.r - b.r));
-          // (Wholly in the dark, or off the picture, it may be there or not.)
-          if (a.x + a.r < is.ex || a.x - a.r > W || a.y + a.r < 0 || a.y - a.r > H) return 0;
+          // (In the dark but for less than a cell, or off the picture, it may be there or not.)
+          if (a.x + a.r < is.ex + 1 || a.x - a.r > W || a.y + a.r < 0 || a.y - a.r > H) return 0;
           return least / Math.sqrt(a.r);
         };
         for (const a of was.discs) note('far', near(a, is.discs), m);
@@ -207,7 +207,7 @@ if (PART >= 5) {
           O.DOTS.n = 0;
           for (const ring of one.rings) M.ringOf(cycle, is.ones.ask, ring);
           let sum = 0;
-          for (let n = 0; n < O.DOTS.n; n += 1) sum += O.DOTS.light[n];
+          for (let n = 0; n < O.DOTS.n; n += 1) sum += O.DOTS.light[n] - 0.03; // (Under 0.03 nothing is drawn, `putDot`: what fades out ends there, not at 0.)
           next.set(one.id, sum);
           if (k % 10 === 1 && lights.has(one.id)) note('light', Math.abs(sum - lights.get(one.id)) / (40 + sum), m);
         }

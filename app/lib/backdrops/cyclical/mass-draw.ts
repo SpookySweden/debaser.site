@@ -481,7 +481,7 @@ export type Ones = { ask: HolesAsk; shown: Shown[]; bents: Behinds; darks: Dark[
 /** How far off, in its half widths, the edge begins to draw a hole's ring over to it. */
 const DRAWS = 5.5;
 /** The edge comes on so many half widths of a hole while that goes in by about two. */
-const SLOWER = 6;
+const SLOWER = 8;
 const inTo = (free: number): number => (free >= 1 ? free : 1 - (2.1 * (1 - free)) / (1 + SLOWER));
 export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, given: HolesAsk, zoom: number): Ones {
   const { s, t, edge, at, down, f, side } = now;
