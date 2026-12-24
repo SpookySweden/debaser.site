@@ -19,7 +19,10 @@ export const movesAt = (minute: number): number => GROW * GENTLE.share * (GENTLE
 
 /** THE CENTRE: nothing tells it before `from`; then a mass gathers there, a part of it by `seen`, all of it by `full` (minutes). `mass`, `soft`, `wide` in map widths. */
 export const CENTRE = { from: 20, seen: 27, part: 0.1, full: 36, mass: 0.0025, soft: 0.05, wide: 0.08, /** No nearer the block than this: it lies far outside all that can be seen. */ off: 0.38, /** And no farther from its middle: the block lies inside the shape, off its middle. */ within: 0.84 };
-export type Centre = { /** Where its mass begins in the cloth. */ from: readonly [number, number, number]; /** Where the knot stands. */ place: readonly [number, number, number]; /** How many threads lead to it. */ threads: number };
+export type Centre = { /** Where its mass begins in the cloth. */ from: readonly [number, number, number]; /** Where the knot stands. */ place: readonly [number, number, number]; /** How many threads lead to it. */ threads: number; /** The shape's middle: some way from here to the map's own block, so that both lie well within it, and the centre not dead in the middle, where it would give itself away. */ middle: readonly [number, number, number] };
+/** How far from the centre to the block's middle the shape's own middle lies. */
+const BETWEEN = 0.36;
+const middleOf = (place: readonly [number, number, number]): [number, number, number] => [0, 1, 2].map((q) => place[q] + BETWEEN * nearest(MIDDLE[q] - place[q])) as [number, number, number];
 export function strengthAt(minute: number): number {
   if (minute <= CENTRE.from) return 0;
   if (minute <= CENTRE.seen) return ((minute - CENTRE.from) / (CENTRE.seen - CENTRE.from)) * CENTRE.part;
@@ -276,7 +279,7 @@ export function chooseCentre(ripples: Ripples): Centre {
   // (A cycle without one that fits: the middle of the shape is then a place with no knot yet, and one gathers there.)
   if (asked.length === 0) {
     const bare = [MIDDLE[0], MIDDLE[1] - 1.1, MIDDLE[2]] as const;
-    return { place: bare, from: bare, threads: 0 };
+    return { place: bare, from: bare, threads: 0, middle: middleOf(bare) };
   }
   const best = Math.max(...asked.map((knot) => knot.score));
   const [knot] = asked.filter(({ score }) => score >= 0.95 * best).sort((p, q) => q.end - p.end);
@@ -293,5 +296,5 @@ export function chooseCentre(ripples: Ripples): Centre {
   }
   const place = [l.from[0] + knot.x * l.cell, l.from[1] + knot.y * l.cell, l.from[2] + knot.z * l.cell] as const;
   const began = [sx, sy, sz].map((v) => (v / Math.max(1, many)) * l.cell);
-  return { place, from: [place[0] + began[0], place[1] + began[1], place[2] + began[2]], threads: knot.threads };
+  return { place, from: [place[0] + began[0], place[1] + began[1], place[2] + began[2]], threads: knot.threads, middle: middleOf(place) };
 }

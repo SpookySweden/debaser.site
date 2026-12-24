@@ -84,7 +84,7 @@ const ofNow = (m: Moment | null, state: OmegaState): m is Moment => m !== null &
 function hold(web: Web): void {
   const { before, after } = web;
   web.caster ??= newCaster();
-  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1 | 2, falling: fallingOf(grains, m.centre.place, (m.n * 2.39996) % 6.28318), late }).map((s) => ({ ...s, late })));
+  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1 | 2, falling: fallingOf(grains, m.centre.middle, (m.n * 2.39996) % 6.28318), late }).map((s) => ({ ...s, late })));
   web.shown = [...of(before, false), ...of(after, true)];
   web.caster.hold(web.shown);
   web.of = '';
@@ -115,7 +115,7 @@ function hear(web: Web, reply: FromWebThread): void {
     web.after = m;
     web.turned = 0;
   }
-  web.stand ??= atShape(m.centre.place, 0.35, 0.21);
+  web.stand ??= atShape(m.centre.middle, 0.35, 0.21);
   hold(web);
 }
 
@@ -177,7 +177,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   if (web.to !== null && web.going !== 0) {
     const by = env.still === true || Math.abs(web.going) < 0.002 ? web.going : Math.sign(web.going) * Math.min(TURNS.most, Math.abs(web.going) * TURNS.soft);
     web.going -= by;
-    Object.assign(web, zoomed(stand, web.to, Math.exp(by), before.centre.place));
+    Object.assign(web, zoomed(stand, web.to, Math.exp(by), before.centre.middle));
     const now = web.stand as Stand;
     if ((by < 0 && inAtLast(now)) || (by > 0 && now.size >= SIZES.far)) web.going = 0;
   }
@@ -202,7 +202,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   // (At rest one picture in so many is made afresh, for what the web itself does.)
   if (of !== web.of || web.age >= TURNS.again) {
     if (web.picture.length !== w * h) web.picture = new Uint32Array(w * h);
-    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), lookOf(stand, web.cut, web.before.centre.place), web.before.scale, palette, BLACK, minuteOf(state));
+    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), lookOf(stand, web.cut, web.before.centre.middle), web.before.scale, palette, BLACK, minuteOf(state));
     web.of = of;
     web.age = 0;
   }
@@ -267,7 +267,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
       web.spin = { turn: what === 'left' ? 0.02 : what === 'right' ? -0.02 : 0, tip: what === 'up' ? -0.02 : what === 'down' ? 0.02 : 0, about };
     } else if (what === 'wide') {
       web.cut = null;
-      web.to = web.before?.centre.place ?? null;
+      web.to = web.before?.centre.middle ?? null;
       web.going = Math.log(SIZES.far / stand.size) + 0.01;
     }
   }
