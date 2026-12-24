@@ -5,7 +5,7 @@
  */
 const { spawnSync } = require('node:child_process');
 const arg = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : process.argv[i + 1]; };
-if (process.argv[2] === '--one') {
+if (process.argv[2] === '--one' && require.main === module) {
   const [, , , which, kind, secs, size, wait] = process.argv;
   const B = require('./lib.cjs');
   const [W, H] = size.split('x').map(Number);
