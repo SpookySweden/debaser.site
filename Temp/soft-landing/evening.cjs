@@ -22,7 +22,8 @@ async function day(kind, which) {
   const prints = [], glows = [];
   const keep = () => { prints.push(createHash('sha1').update(new Uint8Array(p.pixels.buffer)).digest('hex').slice(0, 12)); glows.push(Air.evenings() ? 1 : 0); };
   await B.fall(p, 1.5, { low: 0.02, each: keep });
-  for (let hour = 0; hour < 30; hour += 1) { p.pace.now += 60_000; await B.play(p, 13, undefined, keep); }
+  // (Down there a day is some ten seconds of the clock: three of them, thirteen pictures at each of forty hours.)
+  for (let hour = 0; hour < 40; hour += 1) { p.pace.now += 700; await B.play(p, 13, undefined, keep); }
   return { prints, glows, practised: globalThis.__practised, high: B.high(p) };
 }
 (async () => {
