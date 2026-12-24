@@ -7,7 +7,8 @@ import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { OPENING, shownScale } from './darkmatter';
-import { leftAt } from './rim-look';
+import { dotOf, faded, glowOf, lightAt, SIGHT, sightOn, standing } from './sight';
+import { SEEING } from '../seeing/layers';
 import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
@@ -22,24 +23,28 @@ import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, HOME_CAM, newRoot
  * with this laid over it (`surveyEngine`), so `dive.ts` knows nothing of it.
  *
  * - FITTED: the web's own furthest zoom FILLS the screen, so what doesn't fit is off its edges (a fourteenth of the width on a
- *   1.86 to 1 screen). Here the universe is drawn into the biggest box of its own shape (`fitBox`), every bit of it, and the
- *   strips left over show the map going round (it is periodic) in a dimmer light, a dotted line at the edge.
+ *   1.86 to 1 screen). Here the universe is drawn into the biggest box of its own shape (`fitBox`), once, and where it would go
+ *   round (it is periodic) is the edge of sight (NO BARS, 2026-12-24: `sight.ts`): it thins out, fainter and redder, into the page's
+ *   own ground. Nothing is drawn past it, and there is nothing there for the hand (`darkAt`).
  *   The page's own bars along the top and foot cover the sky, so the chart keeps clear of them.
  * - BACK: the web is looked at through a camera of its own (`Root`), and a galaxy you were in is left as it stands, so going
  *   back is putting back what was never touched: the same place, the same zoom, the same thing picked.
  * - IT STAYS: the chart never moves by itself, however the universe spreads. A drag or an arrow slides it. ESC goes back as W
  *   does; a roll in, or a click on a galaxy, leaves it for that place. Rolling out past the furthest zoom comes here too.
  * - THE CRUNCH AND THE OPENING are drawn as they always were: while the universe shrinks, the whole of it is on the screen
- *   without a box (`shrinkZoom`), and the edge's dimming and line are away until the flight out is over (`edgeAt`).
+ *   without a box (`shrinkZoom`), and the edge of sight goes as it begins (`edgeAt`). In the opening's flight the universe is drawn
+ *   once too, but its light fills the screen as ever, and thins out from the edge once the flight is over.
  * - Reduced motion: no way out or back, one still picture fading into the other (the page fades them: `CanvasBackdrop`).
  */
 
 export const SURVEY_ACTION = 'survey';
 
-/** `least` to `most` steps (sixtieths of a second) for the way out or back, `each` for a doubling; `there`: leaving for a place on the chart. */
-export const SURVEY = { least: 16, each: 7, most: 78, there: 8, dim: 0.36, line: 0.6, gone: 6 };
-/** What the strips beside the chart show: the map going round, dimmed (Luke, 2026-12-22: "A, it goes on round"), or nothing. */
-export const STRIPS_SHOW: { is: 'round' | 'bare' } = { is: 'round' };
+/**
+ * `least` to `most` steps (sixtieths of a second) for the way out or back, `each` for a doubling; `there`: leaving for a place on the chart.
+ * `last`: the last roll, from filling the screen to fitting it, is as long as this many doublings at least, whatever the window's shape: the
+ * edge of sight comes over all of it.
+ */
+export const SURVEY = { least: 16, each: 7, most: 78, there: 12, last: 1.5, gone: 6 };
 
 type Mode = 'out' | 'on' | 'back' | 'there';
 type Survey = {
@@ -105,7 +110,7 @@ function fitShare(env: EngineEnv): number {
 /** While the universe shrinks (`shownScale` under 1, tiled): the zoom that keeps it fitted until it has shrunk that far by itself, then 1, as ever. */
 export const shrinkZoom = (share: number, scale: number): number => Math.min(1, share / scale);
 
-/** How strongly the chart's edge shows (its strips dimmed, its line): not in the flight out of the open moment, nor in the crunch. */
+/** How far the dark round the chart has come: not in the flight out of the open moment (its light fills the screen), nor in the crunch. */
 export function edgeAt(f: number, share: number): number {
   if (f < OPENING.pour) return ease((f - OPENING.flight) / (OPENING.pour - OPENING.flight));
   if (f < RESCALE_FROM) return 1;
@@ -144,9 +149,12 @@ function nearEnd(state: OmegaState, { left, picked, ...then }: Pick<Survey, 'lef
   return camForDot(cosmos, state.dot, ZOOM.most, env.w / 2, env.h / 2, env);
 }
 
+/** The last roll's length, in doublings. */
+const lastOf = (env: EngineEnv): number => Math.max(SURVEY.last, -Math.log2(fitShare(env)));
+
 /** The steps the way takes: longer the farther in it starts. */
 function stepsFor(state: OmegaState, from: Cam, env: EngineEnv): number {
-  const doublings = Math.log2(Math.max(1, from.z * spreadNow(state.cosmos)) / fitShare(env));
+  const doublings = Math.log2(Math.max(1, from.z * spreadNow(state.cosmos))) + lastOf(env);
   return Math.round(Math.min(SURVEY.most, SURVEY.least + SURVEY.each * doublings));
 }
 
@@ -282,22 +290,25 @@ function goThere(state: OmegaState, survey: Survey, values: Values, env: EngineE
   for (const roll of rolls) omegaEngine.action?.(state, roll, values, env);
 }
 
-/** How large the universe is drawn on the way, against one that fills the screen, and the camera for it. */
-function wayAt(survey: Survey, cosmos: CyclicalState, env: EngineEnv): { size: number; cam: Cam } {
+/** How large the universe is drawn on the way, against one that fills the screen, the camera for it, and how much of the last roll is done (0 to 1): the edge of sight closes in with it. */
+function wayAt(survey: Survey, cosmos: CyclicalState, env: EngineEnv): { size: number; cam: Cam; closed: number } {
   const k = spreadNow(cosmos);
   const share = fitShare(env);
   const e = ease(survey.at / survey.steps);
   const out = survey.mode === 'back' ? 1 - e : e;
   const near = Math.max(1, survey.from.z * k);
   // (`there`: from the chart to the web's own furthest zoom, no nearer.)
-  const size = survey.mode === 'there' ? share ** (1 - e) : near * (share / near) ** out;
+  const [far, last] = [survey.mode === 'there' ? 0 : Math.log2(near), lastOf(env)];
+  const gone = survey.mode === 'there' ? (1 - e) * last : out * (far + last);
+  const closed = Math.min(1, Math.max(0, (gone - far) / last));
+  const size = gone < far ? 2 ** (far - gone) : share ** closed;
   const shown = Math.max(1, size);
   // The place it set off from slides straight to where it is on the chart.
   const way = near <= 1.001 ? 1 : (1 / shown - 1 / near) / (1 - 1 / near);
   const { from, to } = survey;
   const x = fold(from.x + nearOn(to.x - from.x, W) * way, W);
   const y = fold(from.y + nearOn(to.y - from.y, H) * way, H);
-  return { size, cam: size > 1 ? { x, y, z: shown / k, lift: from.lift } : { ...to, z: 1 / k } };
+  return { size, closed, cam: size > 1 ? { x, y, z: shown / k, lift: from.lift } : { ...to, z: 1 / k } };
 }
 
 /** On the way back to the web, near enough that the galaxy it is aimed at is drawn from its own sky (`Stand`, kept as it was left): OMEGA's own step and picture. Else the web alone. */
@@ -324,7 +335,10 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   if (survey.mode === 'on') {
     settle(survey, cosmos);
     const { cam } = own;
-    cyclicalEngine.step(cosmos, values, boxEnv(env));
+    const p = env.pointer;
+    // (In the dark there is nothing to burn or to point at; a drag goes on through it.)
+    if (p !== null && darkAt(state, env, p.x, p.y)) cyclicalEngine.step(cosmos, { ...values, pointer: 'ignore' }, { ...boxEnv(env), pointer: p.down && !own.sandbox.on ? boxEnv(env).pointer : null, trail: undefined });
+    else cyclicalEngine.step(cosmos, values, boxEnv(env));
     const go = goOf(own);
     if (go.gliding || go.inward) {
       // A galaxy clicked on the chart: there. (The step has set off already: from where the chart is, not a step on.)
@@ -362,17 +376,44 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
 let box: Uint32Array = new Uint32Array(0);
 let chart: Uint32Array = new Uint32Array(0);
 
-/** The whole universe on the screen: in its box, and round it the map going on. */
-function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv, shown = 1): void {
+/** Whether a cell of the chart is in the dark past the edge of sight: nothing to click, name or mark there. */
+export function darkAt(state: OmegaState, env: EngineEnv, x: number, y: number): boolean {
+  const { f } = state.cosmos.rails;
+  return shownScale(f) >= 1 && lightAt(boxOf(env), x, y) < SIGHT.dark;
+}
+
+/** What the edge of sight does to a picture of the chart. `closed`: how far it has closed in (`sight.ts`). */
+function closeIn(pixels: Uint32Array, env: EngineEnv, f: number, closed: number, floor: number, palette: Palette, glow: number): void {
+  const { w, h } = env;
+  const chart = boxOf(env);
+  const left = sightOn(w, h, chart, closed);
+  const edge = edgeAt(f, fitShare(env));
+  // (The other ways of seeing mean something by their colours: there it is only fainter.)
+  const red = SEEING.layer === 'off' ? dye(palette, 'deep-red') : null;
+  // The opening: the universe thins out into the light it stands in, and that light, as the flight ends, into the ground.
+  const opening = f < OPENING.pour;
+  const [light, stays] = [mix(floor, glow, 1 - edge), 1 - edge];
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1, i += 1) {
+      const here = left[i];
+      if (here >= 1) continue;
+      const dot = dotOf(x, y);
+      if (opening) pixels[i] = here > dot && pixels[i] !== 0 ? mix(light, pixels[i], here) : here + (1 - here) * stays > dot ? light : 0;
+      else pixels[i] = faded(pixels[i], 1 - edge * (1 - here), dot, floor, red);
+    }
+  }
+}
+
+/** The whole universe on the screen, once: in its box, going out toward the box's sides into the ground. `closed`: how much of the last roll is done. */
+function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv, closed = 1): void {
   const { cosmos } = state;
   const { w, h } = env;
   const { x0, y0, bw, bh } = boxOf(env);
   // (THE BLACK ENDING: its lights come up as the crunch is laid, so they are fitted as the crunch is.)
-  const { black, laid: f } = endingAt(cosmos, env);
+  const { laid: f } = endingAt(cosmos, env);
   const scale = shownScale(f);
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
-  // (`shown`: on the way it comes with the fitting, so that a picture that fills the screen has none of it.)
-  const edge = edgeAt(f, fitShare(env)) * shown;
+  let glow = floor;
   if (scale < 1) {
     // The crunch: as it always was, on the whole screen (coming to its middle from the chart's as it begins).
     const { cam } = survey.own;
@@ -383,36 +424,21 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     survey.own.cam = cam;
   } else {
     if (box.length !== bw * bh) box = new Uint32Array(bw * bh);
-    const inside: EngineEnv = { ...boxEnv(env), pointer: survey.mode === 'on' ? boxEnv(env).pointer : null };
-    cyclicalEngine.render(cosmos, values, box, palette, inside);
+    const inside: EngineEnv = { ...boxEnv(env), pointer: survey.mode === 'on' && env.pointer !== null && !darkAt(state, env, env.pointer.x, env.pointer.y) ? boxEnv(env).pointer : null };
+    survey.own.sight = (x, y, r) => standing({ x0: 0, y0: 0, bw, bh }, x, y, r, closed);
+    try {
+      cyclicalEngine.render(cosmos, values, box, palette, inside);
+    } finally {
+      survey.own.sight = undefined;
+    }
+    if (f < OPENING.pour) glow = glowOf(box, floor);
     drawMapMarks(cosmos, box, palette, inside, omegaEngine.cell(values));
     if (survey.mode === 'on') drawGoBracket(cosmos, box, palette, inside);
-    for (let y = 0; y < h; y += 1) {
-      const from = fold(y - y0, bh) * bw;
-      for (let x = 0, bx = fold(-x0, bw); x < w; x += 1) {
-        pixels[y * w + x] = box[from + bx];
-        bx = bx + 1 === bw ? 0 : bx + 1;
-      }
-    }
+    pixels.fill(0);
+    for (let y = 0; y < bh; y += 1) pixels.set(box.subarray(y * bw, (y + 1) * bw), (y + y0) * w + x0);
   }
-  if (edge <= 0) return;
-  const light = 1 - edge * (1 - (STRIPS_SHOW.is === 'round' ? SURVEY.dim : 0));
-  // (THE BLACK ENDING: its line goes with the last of what it is round.)
-  const left = black ? 0 : leftAt(cosmos.cycle, f);
-  const line = mix(floor, dye(palette, 'moon-ink'), SURVEY.line * edge * left);
-  for (let y = 0; y < h; y += 1) {
-    const off = y < y0 || y >= y0 + bh;
-    for (let x = 0; x < w; x += 1) {
-      if (!off && x >= x0 && x < x0 + bw) {
-        x = x0 + bw - 1;
-        continue;
-      }
-      const i = y * w + x;
-      const onLine = (off && (y === y0 - 1 || y === y0 + bh) && x % 2 === 0) || (!off && (x === x0 - 1 || x === x0 + bw) && y % 2 === 0);
-      if (onLine && left > 0) pixels[i] = line;
-      else if (pixels[i] !== 0) pixels[i] = mix(floor, pixels[i], light);
-    }
-  }
+  if (scale < 1 && edgeAt(f, fitShare(env)) <= 0) return;
+  closeIn(pixels, env, f, closed, floor, palette, glow);
 }
 
 /** A cell's own luck, 0 to 1: which cells of the picture left behind go first as it draws away. */
@@ -479,13 +505,13 @@ function shoot(state: OmegaState, survey: Survey, values: Values, palette: Palet
 function drawWay(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { cosmos } = state;
   const { w, h } = env;
-  const { size, cam } = wayAt(survey, cosmos, env);
+  const { size, cam, closed } = wayAt(survey, cosmos, env);
   if (size <= 1) {
     if (chart.length !== w * h) chart = new Uint32Array(w * h);
     // The last of the way, from filling the screen to fitting it.
     const share = fitShare(env);
-    const fitted = share >= 1 ? 1 : Math.min(1, Math.log(size) / Math.log(share));
-    drawChart(state, survey, values, chart, palette, env, fitted);
+    const fitted = closed;
+    drawChart(state, survey, values, chart, palette, env, closed);
     // (In the crunch it may fill the screen already, all of it: then there is nothing left to grow.)
     const { laid } = endingAt(cosmos, env);
     const scale = shownScale(laid);
@@ -533,7 +559,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
     return;
   }
   if (name === 'wheel-in' || name === 'zoom-in') {
-    if (survey.mode === 'on') leaveFor(survey, name === 'wheel-in' && env.pointer !== null && shownScale(state.cosmos.rails.f) >= 1 ? { x: env.pointer.x, y: env.pointer.y } : null);
+    if (survey.mode === 'on') leaveFor(survey, name === 'wheel-in' && env.pointer !== null && shownScale(state.cosmos.rails.f) >= 1 && !darkAt(state, env, env.pointer.x, env.pointer.y) ? { x: env.pointer.x, y: env.pointer.y } : null);
     if (survey.mode === 'there') survey.rolls.push(name);
     return;
   }
@@ -575,6 +601,8 @@ export const surveyEngine: Engine<OmegaState> = {
     const survey = SURVEYS.get(state);
     if (survey === undefined) omegaEngine.press?.(state, x, y, values, env, move);
     else if (survey.mode === 'on') {
+      // (Pressed in the dark, nothing is meant but a drag, and that needs no press: `dragCyclical`.)
+      if (darkAt(state, env, x, y)) return;
       const { x0, y0 } = boxOf(env);
       cyclicalEngine.press?.(state.cosmos, x - x0, y - y0, values, boxEnv(env), move);
     }
@@ -582,7 +610,7 @@ export const surveyEngine: Engine<OmegaState> = {
   probe: (state, x, y, values, env) => {
     const survey = SURVEYS.get(state);
     if (survey === undefined) return omegaEngine.probe?.(state, x, y, values, env) ?? null;
-    if (survey.mode !== 'on') return null;
+    if (survey.mode !== 'on' || darkAt(state, env, x, y)) return null;
     const { x0, y0 } = boxOf(env);
     return cyclicalEngine.probe?.(state.cosmos, x - x0, y - y0, values, boxEnv(env)) ?? null;
   },
@@ -600,6 +628,6 @@ export const surveyEngine: Engine<OmegaState> = {
     if (survey.mode !== 'on') return { mode: state.crashes ?? 'smart', now: 0, rate: 1, marks: [] };
     const { x0, y0 } = boxOf(env);
     const out = onWeb(state, () => omegaEngine.marks?.(state, values, boxEnv(env))) as { marks: { x: number; y: number }[] } | undefined;
-    return out === undefined ? undefined : { ...out, marks: out.marks.map((mark) => ({ ...mark, x: mark.x + x0, y: mark.y + y0 })) };
+    return out === undefined ? undefined : { ...out, marks: out.marks.map((mark) => ({ ...mark, x: mark.x + x0, y: mark.y + y0 })).filter((mark) => !darkAt(state, env, mark.x, mark.y)) };
   },
 };
