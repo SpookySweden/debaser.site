@@ -88,6 +88,7 @@ Sums from first leaf colours, not seen: measure again when `claude/leaf-colour` 
 In sheets of 0.1 of height. An edge is drawn standing when it is over a cell tall, and until then is only a border. (So nothing pops: it grows.)
 | Wood 0.4 | snow 0.16, field 0.1 | marsh 0.1, grass 0.08 | crust, moss 0.03, path 0.02 | sand, soil, rock, water 0 |
 |---|---|---|---|---|
+- **The rim of a wood is ONE piece, without posts.** Wherever the land climbs from other ground onto a wood, by a sheer step or by a ramp, it is the rim, in one tone: the wood's ink at 0.62 of its lightness, never under 0.022, no light or shade of its own. Whether a place is rim is asked of the MAP (wood and not-wood among its four samples, and climbing), never of how the picture happened to meet it. Counted as gaps of one or two cells in a rim with rim on both sides: 2.8 to 1.3 % of the rim in three stills coming down, 1.9 to 0.4 % in three standing ones; near the eye none is left that I can see, the rest lie far off and may be true gaps between two woods. (Rock's cliffs far off still have upright strokes: not mended.)
 - A standing edge has two tones and no more: its sheet's own ink, a quarter darker, and that in shade.
 - **How it ends says what it is:** broadleaf in broad lobes, needle wood in small teeth, marsh in slits of water, snow in tongues down the valleys. The only straight edges on a world are made by somebody.
 - Sand, ice and snow fields are folds: light only, a clean crest, no steps.
@@ -139,7 +140,7 @@ Drawn and counted on LAND BY RAIN 3's own rivers (4ec7cb3a), three worlds. `Temp
 3. **Water with banks** (its own piece of the land, cut into it) from 2.2 samples wide on a map; then no line over it.
 4. **Its bed** lies under its banks by 0.06 of its width, 0.03 of height at the most. Deeper, or with wood to the water's edge, a river seen from above is hidden by its own bank lower down.
 5. **Its place glides:** a map keeps, at each sample, the WAY to the nearest river (a step over the ground), not only how far. That goes evenly through nothing at the river's middle, so it can be read between samples and between two maps, and the line moves over evenly. Keep the distance beside it: halfway between two rivers the two ways cancel out and would draw a third.
-6. **Seen flat,** for (1) alone c counts up to 15 times more (1 / slant, to the power 0.9), or the far plain is full of dashes. The width stays as in (2), measured as it is seen: across the look by c, along it by c / slant.
+6. **Which rivers are drawn goes by nearness alone, never by an angle:** c is the ground a cell covers along its NARROW side, its distance and nothing else. (I had let the slant of the view choose; THINK GROUND's doubt was right. Turning the camera did nothing, but coming down flattens the far plain, and rivers went as one came nearer.) **Seen flat a river only grows fainter:** its ink goes evenly from whole at a slant of 0.16 to an eighth at 0.035, the rest is the ground's ink; its place and width stay. That alone keeps the far plain free of dashes. The width is measured as it is seen: across the look by c, along it by c / slant.
 7. **Size is smoothed along the river's own course** (seven samples), or near its spring it is drawn in scraps.
 8. Where snow lies all year it is ice, at every height.
 
@@ -153,5 +154,14 @@ Drawn and counted on LAND BY RAIN 3's own rivers (4ec7cb3a), three worlds. `Temp
 
 **Gate: STAYS 97 % at every height, THINS 3 % at every height, loose cells under 0.2 %.** Proposed from these figures, not tried on more worlds. The worst height is where the coarser pieces' rivers give way to the finer ones' (c about 0.0025).
 **Planted faults:** one fixed width per map: THINS 17.5 % at its height, seen. All rivers coming in at once: **not seen by these two counts.** It shows only in how much of the sheet is river: nothing, 1.9 %, then 6.0 %, 3.2 times as much at one height. So count that too, **from one height to the next at most 1.7 times as much** (the law's worst 1.6, on green 3; film 7's way 2.8).
+**By nearness, not by angle, counted** (`rivers-slant.cjs`, and `film.cjs --tilt 13`, `--down 13`, each with `--plant slant`):
+| | the law | planted: the angle chooses |
+|---|---|---|
+| the look turned 60 degrees at one place, twelve steps, at three heights (0.02, 0.05, 0.15): pieces of six cells or more that go | **none** | none |
+| that come | none, none at 0.15 and 0.02; **two of 8 and 9 cells at 0.05** | 24 at 0.15, up to 70 cells |
+| the eye sinking straight down from 0.3 to 0.0005, forty steps, by the rule alone, three places | **none lost** | 0.8 to 1.2 % lost at each step, 3.1 at worst |
+| the same in pictures, 0.05 to 0.0005, twelve steps | 0.7 % of river cells go, in scraps of 14 cells at most | 0.8 %, 18 at most |
+
+The last line hardly tells the two apart: down there banks and woods truly hide some water, and I can't say how much of the 0.7 % that is. Gate: the first three lines, none of six cells or more; the two scraps are my bench's to answer for (it draws by columns, and a turned look has other columns; not proved).
 **Still there:** the loose pieces that are left lie at springs, where a river is just large enough. The true cure is the land's: hand each river down as one with its number, and ask once whether it is drawn, for all of it at once.
 **Not known:** what it costs (a line asks three numbers more of each sample); how it moves, for no film has been drawn with it; lakes, which this land has none of its own of yet.
