@@ -10,10 +10,10 @@ typedef struct { u32 *at; u8 *much, *fold; float *box; u32 *first; float *held, 
 typedef struct {
   float eye[3], right[3], down[3], ahead[3], about[3], cut[4];
   float focal, lens, lensY, sideX, sideY, near, last, open, side, steps;
-  float full0, gone0, full1, gone1, inks, turned, gain, dot, hide, cap;
+  float full0, gone0, full1, gone1, inks, turned, gain, dot, hide, cap, all[3], budget, fewer;
   int w, h, readings, has_cut, tones, count;
   Reading r[8];
-  float *fade, *cool, *worth, *ink, *glow, *thick; u32 *keys, *order, *bins; float *part; float *net; float *roll; u32 *table; u32 *pixels;
+  float *fade, *cool, *there, *worth, *ink, *glow, *thick; u32 *keys, *order, *bins; float *part; float *net; float *roll; u32 *table; u32 *pixels;
 } All;
 #define OUT __attribute__((visibility("default")))
 static inline float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -21,11 +21,15 @@ static inline float nearest(float d, float side) { return d - side * __builtin_f
 static inline float maxf(float a, float b) { return a > b ? a : b; }
 /** Each box goes from the moment before to the one after at a time of its own. */
 static inline float dice(const float *o, float brick, float side) { const int n = (int)(side / brick + 0.5f), x = (int)__builtin_floorf(o[0] / brick + 0.5f) & (n - 1), y = (int)__builtin_floorf(o[1] / brick + 0.5f) & (n - 1), z = (int)__builtin_floorf(o[2] / brick + 0.5f) & (n - 1); return (float)(int)((((u32)(x * 73856093) ^ (u32)(y * 19349663) ^ (u32)(z * 83492791)) * 0x9e3779b1u) >> 20) / 4096.0f; }
+static inline float log2of(float v) { union { float f; u32 i; } a = { v }; int e = (int)(a.i >> 23) - 127; a.i = (a.i & 0x7fffff) | 0x3f800000; if (a.f > 1.41421356f) { a.f *= 0.5f; e++; } const float t = (a.f - 1) / (a.f + 1), t2 = t * t; return e + 2.88539008f * t * (1 + t2 * (0.33333333f + t2 * (0.2f + t2 * 0.142857143f))); }
+/** Two to the minus e, for e from 0 to 24. */
+static inline float half_of(float e) { const int n = (int)e; const float t = (e - n) * -0.69314718f; union { u32 i; float f; } a = { (u32)(127 - n) << 23 }; return a.f * (1 + t * (1 + t * (0.5f + t * (0.16666667f + t * 0.041666667f)))); }
+static inline float thin_at(const All *a, int level, float d) { return maxf(0, 2 * log2of(maxf(1e-6f, d) / a->all[level])); }
 OUT u32 size_of(void) { return sizeof(All); }
 
 /** The boxes in sight, sorted by depth (sixteen bits of it; those alike in the order they stand). */
 OUT int look(All *a) {
-  int n = 0;
+  int n = 0; double sum = 0;
   u32 *bins = a->bins; for (int i = 0; i < 65537; i++) bins[i] = 0;
   for (int k = 0; k < a->readings; k++) {
     Reading *g = &a->r[k]; const float half = g->brick / 2, round = half * 1.7320508f;
@@ -42,19 +46,20 @@ OUT int look(All *a) {
       const float part = g->level == 0 ? 1 - g->held[b] * f0 : g->level == 1 ? f0 * (1 - g->held[b] * f1) : f0 * f1;
       if (part <= 0.004f) continue;
       u32 q = (u32)((d + 1) * 4681.0f); if (q > 65535) q = 65535;
-      a->keys[n * 2] = q; a->keys[n * 2 + 1] = ((u32)k << 18) | b; a->part[n] = part; bins[q + 1]++; n++;
+      a->keys[n * 2] = q; a->keys[n * 2 + 1] = ((u32)k << 18) | b; a->part[n] = part; sum += (g->first[b * 7 + 7] - g->first[b * 7]) * half_of(thin_at(a, g->level, d)); bins[q + 1]++; n++;
     }
   }
   for (int i = 0; i < 65536; i++) bins[i + 1] += bins[i];
   for (int i = 0; i < n; i++) a->order[bins[a->keys[i * 2]]++] = i;
-  a->count = n;
+  a->count = n; a->fewer = sum > a->budget ? log2of((float)sum / a->budget) : 0;
   return n;
 }
 
 /** The points, each into one cell; from near to far, each by what still comes through there. */
 OUT int lay(All *a) {
-  int drawn = 0; const int w = a->w + 2; const float wu = a->w, wv = a->h, *worth = a->worth, *inks = a->ink, *glows = a->glow, *fade = a->fade, *cool = a->cool; float *net = a->net;
-  const v128_t most = wasm_f32x4_make(1e30f, 1e30f, 1, 1e30f), M = wasm_f32x4_make(a->w * 0.5f, a->h * 0.5f, 0, 0), one = wasm_f32x4_splat(1);
+  int drawn = 0; const int w = a->w + 2; const float wu = a->w, wv = a->h, *worth = a->worth, *inks = a->ink, *glows = a->glow, *fade = a->fade, *cool = a->cool, *there = a->there; float *net = a->net;
+  const v128_t MU = wasm_f32x4_splat(a->w * 0.5f), MV = wasm_f32x4_splat(a->h * 0.5f), WU = wasm_f32x4_splat(wu), WV = wasm_f32x4_splat(wv), none = wasm_f32x4_splat(0), one = wasm_f32x4_splat(1), least1 = wasm_f32x4_splat(0.02f), steps = wasm_f32x4_splat(a->steps), across = wasm_i32x4_splat(w);
+  const float hide = a->hide;
   __builtin_memset(net, 0, (unsigned long)w * (a->h + 2) * 16);
   for (int j = 0; j < a->count; j++) {
     const u32 at = a->order[j], key = a->keys[at * 2 + 1], k = key >> 18, b = key & 262143;
@@ -69,25 +74,33 @@ OUT int lay(All *a) {
       if (least > 0) continue;
       cuts = top > 0;
     }
-    // One step along each way of the box: right, down, ahead, and how much of the shape is drawn there.
-    const v128_t EX = wasm_f32x4_make(a->right[0] * dot, a->down[0] * dot, a->ahead[0] * dot, m1), EY = wasm_f32x4_make(a->right[1] * dot, a->down[1] * dot, a->ahead[1] * dot, m2), EZ = wasm_f32x4_make(a->right[2] * dot, a->down[2] * dot, a->ahead[2] * dot, m3);
-    v128_t O = wasm_f32x4_make(X * a->right[0] + Y * a->right[1] + Z * a->right[2], X * a->down[0] + Y * a->down[1] + Z * a->down[2], X * a->ahead[0] + Y * a->ahead[1] + Z * a->ahead[2], m0);
-    O = wasm_f32x4_add(O, wasm_f32x4_mul(wasm_f32x4_splat(0.5f), wasm_f32x4_add(EX, wasm_f32x4_add(EY, EZ))));
-    const u32 from = g->first[b], to = g->first[b + 1]; const u32 *places = g->at; const u8 *much = g->much, *folds = g->fold;
-    for (u32 i = from; i < to; i++) {
-      const u32 q = places[i]; const float x = (float)(int)(q & 1023), y = (float)(int)((q >> 10) & 1023), z = (float)(int)(q >> 20);
-      if (cuts && c0 + c1 * (x + 0.5f) + c2 * (y + 0.5f) + c3 * (z + 0.5f) > 0) continue;
-      const v128_t p = wasm_f32x4_add(wasm_f32x4_add(O, wasm_f32x4_mul(wasm_f32x4_splat(x), EX)), wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_splat(y), EY), wasm_f32x4_mul(wasm_f32x4_splat(z), EZ)));
-      const float z1 = wasm_f32x4_extract_lane(p, 2), m = wasm_f32x4_extract_lane(p, 3); if (z1 < 0.02f || m <= 0) continue;
-      const float iz = 1 / z1; const v128_t uv = wasm_f32x4_add(wasm_f32x4_mul(p, wasm_f32x4_splat(iz * a->focal)), M);
-      const float u = wasm_f32x4_extract_lane(uv, 0), v = wasm_f32x4_extract_lane(uv, 1); if (!(u >= 0 && v >= 0 && u < wu && v < wv)) continue;
-      const int s = (int)(z1 * a->steps); const u32 f = folds[i];
-      float li = worth[much[i]] * a->gain * iz * iz; if (li > a->dot) li = a->dot; li *= fade[s] * part; if (m < 1) li *= m;
-      float *t = net + (((int)v + 1) * w + (int)u + 1) * 4; const v128_t have = wasm_v128_load(t); const float wi = inks[f] * cool[s];
-      const v128_t own = wasm_f32x4_mul(wasm_f32x4_sub(one, wasm_i32x4_shuffle(have, have, 2, 2, 2, 2)), wasm_f32x4_mul(wasm_f32x4_splat(li), wasm_f32x4_make(1, wi, a->hide, 0)));
-      wasm_v128_store(t, wasm_f32x4_pmin(wasm_f32x4_add(have, own), most));
-      // A knot's point gives the four cells beside it a little.
-      if (glows[f] > 0) { const v128_t G = wasm_f32x4_mul(own, wasm_f32x4_make(glows[f], glows[f], 0, 0)); float *n[4] = { t - 4, t + 4, t - w * 4, t + w * 4 }; for (int e = 0; e < 4; e++) wasm_v128_store(n[e], wasm_f32x4_add(wasm_v128_load(n[e]), G)); }
+    // One step along each way of the box: right, down, ahead, and how much of the shape is drawn there; four points at a time.
+    #define STEP(v, k) const v128_t v##x = wasm_f32x4_splat(a->v[0] * dot * (k)), v##y = wasm_f32x4_splat(a->v[1] * dot * (k)), v##z = wasm_f32x4_splat(a->v[2] * dot * (k)), v##0 = wasm_f32x4_splat((X * a->v[0] + Y * a->v[1] + Z * a->v[2] + 0.5f * dot * (a->v[0] + a->v[1] + a->v[2])) * (k));
+    STEP(right, a->focal) STEP(down, a->focal) STEP(ahead, 1)
+    const v128_t M0 = wasm_f32x4_splat(m0 + 0.5f * (m1 + m2 + m3)), M1 = wasm_f32x4_splat(m1), M2 = wasm_f32x4_splat(m2), M3 = wasm_f32x4_splat(m3), C0 = wasm_f32x4_splat(c0 + 0.5f * (c1 + c2 + c3)), C1 = wasm_f32x4_splat(c1), C2 = wasm_f32x4_splat(c2), C3 = wasm_f32x4_splat(c3);
+    // From far the first few stand for all (`ranksAt`).
+    const float d = (X + half) * a->ahead[0] + (Y + half) * a->ahead[1] + (Z + half) * a->ahead[2]; float e = thin_at(a, g->level, d) + a->fewer, worthy = 1, next = 0; int whole = 7;
+    if (e > 0) { if (e > 6) e = 6; const int r = (int)e; next = 1 - (e - r); whole = 6 - r; worthy = (float)(2 << r) / (1 + next); }
+    const float gain = a->gain * worthy;
+    const u32 from = g->first[b * 7], own1 = g->first[b * 7 + whole], to = next > 0 ? g->first[b * 7 + whole + 1] : own1; const u32 *places = g->at; const u8 *much = g->much, *folds = g->fold;
+    for (u32 i4 = from; i4 < to; i4 += 4) {
+      const v128_t q = wasm_v128_load(places + i4), low = wasm_i32x4_splat(1023), x = wasm_f32x4_convert_i32x4(wasm_v128_and(q, low)), y = wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(q, 10), low)), z = wasm_f32x4_convert_i32x4(wasm_u32x4_shr(q, 20));
+      #define ALONG(o, p, q1, r) wasm_f32x4_add(wasm_f32x4_add(o, wasm_f32x4_mul(x, p)), wasm_f32x4_add(wasm_f32x4_mul(y, q1), wasm_f32x4_mul(z, r)))
+      const v128_t far = ALONG(ahead0, aheadx, aheady, aheadz), iz = wasm_f32x4_div(one, far), u = wasm_f32x4_add(wasm_f32x4_mul(ALONG(right0, rightx, righty, rightz), iz), MU), v = wasm_f32x4_add(wasm_f32x4_mul(ALONG(down0, downx, downy, downz), iz), MV), m = ALONG(M0, M1, M2, M3);
+      v128_t in = wasm_v128_and(wasm_v128_and(wasm_v128_and(wasm_f32x4_ge(u, none), wasm_f32x4_lt(u, WU)), wasm_v128_and(wasm_f32x4_ge(v, none), wasm_f32x4_lt(v, WV))), wasm_v128_and(wasm_f32x4_ge(far, least1), wasm_f32x4_gt(m, none)));
+      if (cuts) in = wasm_v128_and(in, wasm_f32x4_le(ALONG(C0, C1, C2, C3), none));
+      int left = wasm_i32x4_bitmask(in); if (to - i4 < 4) left &= (1 << (to - i4)) - 1; if (left == 0) continue;
+      int S[4], O[4]; float G[4], P[4];
+      wasm_v128_store(S, wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_mul(far, steps))); wasm_v128_store(O, wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_trunc_sat_f32x4(v), across), wasm_i32x4_trunc_sat_f32x4(u)));
+      wasm_v128_store(G, wasm_f32x4_mul(wasm_f32x4_mul(iz, iz), wasm_f32x4_splat(gain))); wasm_v128_store(P, wasm_f32x4_mul(wasm_f32x4_pmin(m, one), wasm_f32x4_splat(part)));
+      do {
+        const int e4 = __builtin_ctz(left); left &= left - 1; const u32 i = i4 + e4;
+        float *t = net + (O[e4] + w + 1) * 4; const float through = 1 - t[2]; if (through <= 0) continue;
+        const int s = S[e4]; const u32 f = folds[i]; float li = worth[much[i]] * G[e4]; if (li > a->dot) li = a->dot; li *= P[e4]; if (i >= own1) li *= next;
+        const float own = through * li * fade[s], warm = own * inks[f] * cool[s], glow = glows[f]; t[0] += own; t[1] += warm; t[2] += through * li * hide * there[s];
+        // A knot's point gives the four cells beside it a little.
+        if (glow > 0) { const float g0 = own * glow, g1 = warm * glow; t[-4] += g0; t[-3] += g1; t[4] += g0; t[5] += g1; t[-w * 4] += g0; t[1 - w * 4] += g1; t[w * 4] += g0; t[1 + w * 4] += g1; }
+      } while (left);
     }
     drawn += to - from;
   }

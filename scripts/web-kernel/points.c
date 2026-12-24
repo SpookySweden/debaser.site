@@ -38,13 +38,15 @@ static inline float log2of(float v) { union { float f; u32 i; } a = { v }; int e
 static inline u8 byte_of(float v) { const float t = __builtin_floorf((log2of(v) + 14) * 14 + 0.5f); return t < 1 ? 1 : t > 255 ? 255 : (u8)t; }
 static inline u32 dice(u32 i, u32 k) { u32 v = (i ^ (k * 0x9e3779b1u)) * 0x85ebca6bu; v ^= v >> 13; v *= 0xc2b2ae35u; return v ^ (v >> 16); }
 static inline float part(u32 i, u32 k) { return (float)(int)(dice(i, k) >> 8) * (1.0f / 16777216.0f); }
+/** Half of all seats have the last of seven ranks, a quarter the one before it, and so on. */
+static inline u32 rank(u32 i, u32 k) { const int z = __builtin_clz(dice(i, k) | 1); return z > 6 ? 0 : 6 - z; }
 /** Places in boxes. */
 static inline v128_t corner(const All *a, int x, int y, int z) {
   const int nx = a->nx, ny = a->ny, i = ((z < a->nz ? z : 0) * ny + (y < ny ? y : 0)) * nx + (x < nx ? x : 0);
   return wasm_f32x4_add(wasm_f32x4_make(a->ox + x * a->cell, a->oy + y * a->cell, a->oz + z * a->cell, 0), wasm_f32x4_mul(wasm_f32x4_convert_i32x4(wasm_i32x4_extend_low_i16x8(wasm_v128_load(a->off + i * 3))), wasm_f32x4_splat(a->turn)));
 }
 static inline v128_t mix(v128_t a, v128_t b, v128_t t) { return wasm_f32x4_add(a, wasm_f32x4_mul(wasm_f32x4_sub(b, a), t)); }
-/** `write` 0: how many there are in each box, into `next`; 1: each written where `next` says its box has come to. */
+/** `write` 0: how many there are in each box, into `next` (rank by rank); 1: each written where `next` says its box has come to. */
 OUT int points(All *a, int write) {
   const int nx = a->nx, ny = a->ny, nz = a->nz, whole = a->whole, less = whole ? 0 : 1, bx = a->bx, by = a->by, bz = a->bz; int all = 0;
   const v128_t round = wasm_f32x4_make(bx, by, bz, 1), under = wasm_f32x4_make(1.0f / bx, 1.0f / by, 1.0f / bz, 1);
@@ -63,7 +65,7 @@ OUT int points(All *a, int write) {
       v128_t p = mix(mix(mix(A, B, u), mix(C, D, u), v), mix(mix(E, F, u), mix(G, H, u), v), w); if (whole) p = wasm_f32x4_sub(p, wasm_f32x4_mul(round, wasm_f32x4_floor(wasm_f32x4_mul(p, under))));
       const v128_t c = wasm_f32x4_floor(p), in = wasm_i32x4_trunc_sat_f32x4(c); const int X = wasm_i32x4_extract_lane(in, 0), Y = wasm_i32x4_extract_lane(in, 1), Z = wasm_i32x4_extract_lane(in, 2);
       if (X < 0 || Y < 0 || Z < 0 || X >= bx || Y >= by || Z >= bz) continue;
-      const u32 o = a->next[(Z * by + Y) * bx + X]++; all++; if (!write) continue;
+      const u32 o = a->next[((Z * by + Y) * bx + X) * 7 + rank(i, 50 + k)]++; all++; if (!write) continue;
       const v128_t ten = wasm_i32x4_min(wasm_i32x4_splat(1023), wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_mul(wasm_f32x4_sub(p, c), wasm_f32x4_splat(1024))));
       a->at[o] = ((u32)wasm_i32x4_extract_lane(ten, 2) << 20) | ((u32)wasm_i32x4_extract_lane(ten, 1) << 10) | (u32)wasm_i32x4_extract_lane(ten, 0); a->much[o] = much; a->folds[o] = a->fold[i];
     }

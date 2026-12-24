@@ -1,6 +1,6 @@
 import type { Palette } from '../engine';
 import { KERNEL } from './web-kernel';
-import { COOL, FADE, FARTHEST, fadesOf, GLOW, ink, INK, INKS, inksAt, inkTables, lay, LOST, newCanvas, PAINT, rollOf, STEPS, THICK, thickTable, WORTH, type Canvas, type Eye, type Look, type Scale, type Shown } from './web-paint';
+import { COOL, FADE, FARTHEST, fadesOf, GLOW, ink, INK, INKS, inksAt, inkTables, lay, LOST, newCanvas, PAINT, rollOf, SHOWN, STEPS, THICK, thickTable, WORTH, type Canvas, type Eye, type Look, type Scale, type Shown } from './web-paint';
 import { SIDE } from './web-ripples';
 
 /**
@@ -60,6 +60,7 @@ export function newCaster(): Caster {
   const HEAD = room(its.size_of());
   const fade = room((STEPS + 2) * 4);
   const cool = room((STEPS + 2) * 4);
+  const there = room((STEPS + 2) * 4);
   const bins = room(65538 * 4);
   const roll = room(2048 * 4);
   const table = room(INKS * 64 * 4);
@@ -70,7 +71,7 @@ export function newCaster(): Caster {
   let sized = { w: 0, h: 0, net: 0, pixels: 0 };
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
   let shown: readonly Shown[] = [];
-  const bytesOf = ({ grains: g }: Shown): number => g.count * 6 + g.held.length * 40 + 256;
+  const bytesOf = ({ grains: g }: Shown): number => g.count * 6 + g.held.length * 64 + 256;
 
   function hold(next: readonly Shown[]): void {
     const wanted = new Set<object>(next.map(({ grains }) => grains));
@@ -116,6 +117,7 @@ export function newCaster(): Caster {
     const I = new Int32Array(memory.buffer);
     F.set(FADE, fade / 4);
     F.set(COOL, cool / 4);
+    F.set(SHOWN, there / 4);
     F.set(WORTH, worth / 4);
     F.set(INK, inked / 4);
     F.set(GLOW, glow / 4);
@@ -134,7 +136,7 @@ export function newCaster(): Caster {
     real(...eye.at, ...eye.right, ...eye.down, ...eye.ahead, ...look.about, ...(look.cut === null ? [0, 0, 0, 0] : [...look.cut.n, look.cut.d]));
     real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, STEPS / FARTHEST);
     const focal = w / 2 / eye.lens;
-    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, INKS, turned, (scale.light * PAINT.gain * focal * focal) / 65536, PAINT.dot, PAINT.hide, look.cap);
+    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, INKS, turned, (scale.light * PAINT.gain * focal * focal) / 65536, PAINT.dot, PAINT.hide, look.cap, ...PAINT.all, PAINT.budget, 0);
     whole(w, h, shown.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
     for (let k = 0; k < READINGS_MOST; k += 1) {
       if (k >= shown.length) {
@@ -151,7 +153,7 @@ export function newCaster(): Caster {
       real(g.brick);
       whole(level, late ? 1 : 0);
     }
-    whole(fade, cool, worth, inked, glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels);
+    whole(fade, cool, there, worth, inked, glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels);
     its.look(HEAD);
     const drawn = its.lay(HEAD);
     its.ink(HEAD);

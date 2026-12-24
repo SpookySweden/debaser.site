@@ -14,16 +14,20 @@ export type Reading = { of: 0 | 1 | 2; stroke: number; most: number; thin: numbe
 /** A point's place in its box is kept in ten bits each way. */
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, stroke: 1 / 170, most: 6, thin: 6, brick: 1 / 16 },
-  { of: 1, stroke: 1 / 340, most: 6, thin: 12, brick: 1 / 16 },
-  { of: 2, stroke: 1 / 680, most: 6, thin: 16, brick: 1 / 16 },
+  { of: 0, stroke: 1 / 110, most: 4, thin: 6, brick: 1 / 8 },
+  { of: 1, stroke: 1 / 170, most: 3, thin: 16, brick: 1 / 8 },
+  { of: 2, stroke: 1 / 340, most: 3, thin: 24, brick: 1 / 16 },
 ];
 
 /**
+ * IN EACH BOX THEY COME IN `RANKS`: the first few stand for all of it from far, and each rank after them doubles their number as one comes near. So a point never moves and never goes out as one nears: others join it.
  * `at`: a point's place in its box, three times ten bits. `much`: how much it stands for (`MUCH`: so many steps to a doubling, a piece of the coarsest cloth that has fallen in twice is 1), 0: none.
- * `fold`: how far its cloth has fallen in (`foldsOf`), 255: all three ways. Boxes: `box` their corner (three each), `first` where their points begin (one more than boxes). `held`: how much a finer reading says of the box.
+ * `fold`: how far its cloth has fallen in (`foldsOf`), 255: all three ways. Boxes: `box` their corner (three each), `first` where each rank of their points begins (`RANKS` to a box, and one more). `held`: how much a finer reading says of the box.
  */
 export type Grains = { brick: number; count: number; at: Uint32Array; much: Uint8Array; fold: Uint8Array; box: Float32Array; first: Uint32Array; held: Float32Array };
+export const RANKS = 7;
+/** A seat's rank: half of all have the last, a quarter the one before it, and so on. */
+export const rankOf = (dice: number): number => RANKS - 1 - Math.min(RANKS - 1, Math.clz32(dice | 1));
 export const MUCH = { from: -14, steps: 14 };
 /** A thing's byte: `log2` in steps. */
 export const byteOf = (v: number): number => Math.max(1, Math.min(255, Math.floor((Math.log2(v) - MUCH.from) * MUCH.steps + 0.5)));
@@ -71,7 +75,7 @@ export function foldsOf(off: Int16Array, [nx, ny, nz]: readonly [number, number,
 }
 
 /** Early on hardly anything has fallen in twice: there a sheet counts for this much, so that the thin cloth itself is seen, and the threads come out of it from 10:00 on. */
-export const YOUNG = { from: 5, to: 18, wall: 0.45 };
+export const YOUNG = { from: 5, to: 14, wall: 0.14 };
 export const wallAt = (minute: number): number => FOLD.wall + (YOUNG.wall - FOLD.wall) * (1 - ease((minute - YOUNG.from) / (YOUNG.to - YOUNG.from)));
 
 /** Which boxes a lattice's cloth lies in, each way: the first, and how many. */
@@ -116,7 +120,7 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
   const cell = l.cell / FINE;
   /** A piece of this cloth against one of the coarsest. */
   const share = (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell);
-  const boxes: { at: number[]; much: number[]; fold: number[] }[] = Array.from({ length: bx * by * bz }, () => ({ at: [], much: [], fold: [] }));
+  const boxes: { at: number[]; much: number[]; fold: number[] }[] = Array.from({ length: bx * by * bz * RANKS }, () => ({ at: [], much: [], fold: [] }));
   const P = new Float64Array(24);
   for (let z = 0; z < (whole ? nz : nz - 1); z += 1) for (let y = 0; y < (whole ? ny : ny - 1); y += 1) for (let x = 0; x < (whole ? nx : nx - 1); x += 1) {
     const i = (z * ny + y) * nx + x;
@@ -153,7 +157,7 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
       const at = p.map((v, d) => (whole ? v - [bx, by, bz][d] * Math.floor(v / [bx, by, bz][d]) : v));
       const [a, b, c] = at.map(Math.floor);
       if (a < 0 || b < 0 || c < 0 || a >= bx || b >= by || c >= bz) continue;
-      const box = boxes[(c * by + b) * bx + a];
+      const box = boxes[((c * by + b) * bx + a) * RANKS + rankOf(diceAt(i, 50 + k))];
       const in10 = (v: number, whole1: number): number => Math.min(PLACES - 1, Math.floor((v - whole1) * PLACES));
       box.at.push((in10(at[2], c) << 20) | (in10(at[1], b) << 10) | in10(at[0], a));
       box.much.push(much);
@@ -161,24 +165,28 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
     }
   }
   const count = boxes.reduce((sum, b) => sum + b.at.length, 0);
-  const some = boxes.map((b, i) => ({ ...b, i })).filter((b) => b.at.length > 0);
-  const out: Grains = { brick, count, at: new Uint32Array(count), much: new Uint8Array(count), fold: new Uint8Array(count), box: new Float32Array(some.length * 3), first: new Uint32Array(some.length + 1), held: new Float32Array(some.length) };
+  const some: number[] = [];
+  for (let i = 0; i < boxes.length; i += RANKS) if (boxes.slice(i, i + RANKS).some((b) => b.at.length > 0)) some.push(i / RANKS);
+  const out: Grains = { brick, count, at: new Uint32Array(count), much: new Uint8Array(count), fold: new Uint8Array(count), box: new Float32Array(some.length * 3), first: new Uint32Array(some.length * RANKS + 1), held: new Float32Array(some.length) };
   let to = 0;
-  some.forEach((b, j) => {
-    out.at.set(b.at, to);
-    out.much.set(b.much, to);
-    out.fold.set(b.fold, to);
-    to += b.at.length;
-    frameOf(out, j, b.i, to, from, [bx, by], of);
+  some.forEach((i, j) => {
+    for (let k = 0; k < RANKS; k += 1) {
+      const b = boxes[i * RANKS + k];
+      out.at.set(b.at, to);
+      out.much.set(b.much, to);
+      out.fold.set(b.fold, to);
+      to += b.at.length;
+      out.first[j * RANKS + k + 1] = to;
+    }
+    frameOf(out, j, i, from, [bx, by], of);
   });
   return out;
 }
-/** A box written down: its corner, where its points end, and how much a finer reading says of it. */
-export function frameOf(out: Grains, j: number, i: number, end: number, from: readonly number[], [bx, by]: readonly [number, number], of: 0 | 1 | 2): void {
+/** A box written down: its corner, and how much a finer reading says of it. */
+export function frameOf(out: Grains, j: number, i: number, from: readonly number[], [bx, by]: readonly [number, number], of: 0 | 1 | 2): void {
   const { brick } = out;
   const corner = [(from[0] + (i % bx)) * brick, (from[1] + (Math.floor(i / bx) % by)) * brick, (from[2] + Math.floor(i / (bx * by))) * brick];
   out.box.set(corner, j * 3);
-  out.first[j + 1] = end;
   out.held[j] = of === 2 ? 0 : heldOf(LATTICES[of + 1], corner[0] + brick / 2, corner[1] + brick / 2, corner[2] + brick / 2);
 }
 export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.fold, grains.box, grains.first, grains.held].map((list) => list.buffer as ArrayBuffer);

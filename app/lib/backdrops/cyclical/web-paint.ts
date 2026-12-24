@@ -1,6 +1,6 @@
 import { dye, type Palette } from '../engine';
 import { nearest } from './web-cloth';
-import { FOLD, FOLD_MOST, MUCH, PLACES, type Grains } from './web-points';
+import { FOLD, FOLD_MOST, MUCH, PLACES, RANKS, type Grains } from './web-points';
 import { ease, SIDE } from './web-ripples';
 
 /**
@@ -41,12 +41,12 @@ export type Falling = Float32Array;
 
 /** The looks of it. `gain`: a point's light for so much matter on so much of the screen, `dot`: the most one point has, `hide`: how much of what lies behind it hides for its light. `thread`, `knot`: its ink by how far its cloth has fallen in (gold is the knots' alone), `thick`: how much warmer where much light meets. `glow`: what a knot's point gives each of the four cells beside it. `full`, `gone`: distances (map widths) at which the finer reading has taken over, and at which it begins to. */
 export const PAINT = {
-  gain: 1, dot: 0.7, hide: 0.55, thread: 0.3, knot: 0.45, knots: 0.55, knotted: 0.9, thick: 0.3, thickFrom: 0.8, thickOver: 3, glow: 0.12, tones: 24, roll: 1.15, cap: 2.2, dawn: 0.7,
+  gain: 1, dot: 0.7, hide: 0.55, thread: 0.3, knot: 0.45, knots: 0.55, knotted: 0.9, thick: 0.3, thickFrom: 0.8, thickOver: 3, glow: 0.12, all: [3, 0.9, 0.35], budget: 340_000, tones: 24, roll: 1.15, cap: 2.2, dawn: 0.7,
   finer: [{ full: 1.2, gone: 2 }, { full: 0.8, gone: 1.3 }] as const,
 };
 export const STEPS = 1024;
 
-/** Four numbers a cell: its light, its light by its warmth, how much is hidden of what lies behind, and nothing. (One cell more on every side, for what glows over the edge.) */
+/** Four numbers a cell: its light, its light by its warmth, how much is hidden of what lies behind, and nothing. (What is far is dim however much of it there is: a point hides by its matter, and shines by that and its distance.) (One cell more on every side, for what glows over the edge.) */
 export type Canvas = { w: number; h: number; at: Float32Array; order: Float64Array };
 export const newCanvas = (w: number, h: number): Canvas => ({ w, h, at: new Float32Array((w + 2) * (h + 2) * 4), order: new Float64Array(0) });
 
@@ -64,6 +64,8 @@ export function inkTables(): void {
 }
 export const FADE = new Float32Array(STEPS + 1);
 export const COOL = new Float32Array(STEPS + 1);
+/** How much of what is there at a distance is drawn at all: right before the eye nothing is, and so it hides nothing. */
+export const SHOWN = new Float32Array(STEPS + 1);
 export const FARTHEST = 12;
 /** Light that has fallen to this share is none. */
 export const LOST = 0.05;
@@ -72,7 +74,8 @@ export const LOST = 0.05;
 export function fadesOf(look: Look): void {
   for (let i = 0; i <= STEPS; i += 1) {
     const d = (i / STEPS) * FARTHEST;
-    FADE[i] = ease((d - look.near) / Math.max(1e-6, look.clear - look.near)) * Math.max(0, (Math.exp(-Math.max(0, d - look.from) / look.haze) - LOST) / (1 - LOST));
+    SHOWN[i] = ease((d - look.near) / Math.max(1e-6, look.clear - look.near));
+    FADE[i] = SHOWN[i] * Math.max(0, (Math.exp(-Math.max(0, d - look.from) / look.haze) - LOST) / (1 - LOST));
     COOL[i] = 0.35 + 0.65 * Math.exp((-0.6 * Math.max(0, d - look.from)) / look.haze);
   }
 }
@@ -90,6 +93,15 @@ export function diceOf(x: number, y: number, z: number, brick: number): number {
 }
 export const partOf = (level: number, held: number, d: number): number => (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
 
+/** How many of a box's points are drawn at a distance: `whole` ranks of them, each standing for `worth` of its own; and of the next rank so much (`next`). All of them nearer than `PAINT.all`; a quarter at twice that; and all thinner by `fewer` (on the logarithm to two), where more are in sight than `PAINT.budget`: so every picture costs about as much, and none is patchy. */
+const thinAt = (level: number, d: number): number => 2 * Math.log2(Math.max(1e-6, d) / PAINT.all[level]);
+export function ranksAt(level: number, d: number, fewer: number): { whole: number; worth: number; next: number } {
+  const e = Math.min(RANKS - 1, Math.max(0, thinAt(level, d)) + fewer);
+  if (e <= 0) return { whole: RANKS, worth: 1, next: 0 };
+  const k = Math.floor(e);
+  const next = 1 - (e - k);
+  return { whole: RANKS - 1 - k, worth: 2 ** (k + 1) / (1 + next), next };
+}
 /** Lays the web into `canvas.at`. `turned`: how far from the moment before to the one after. (What the page runs is `web-cast.ts`: the same sums, quicker.) */
 export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye: Eye, look: Look, scale: Scale): number {
   const { w, h, at: L } = canvas;
@@ -110,6 +122,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
   if (canvas.order.length < boxes) canvas.order = new Float64Array(boxes);
   const { order } = canvas;
   let n = 0;
+  let sum = 0;
   shown.forEach(({ grains: g, level, falling: its, late }, k) => {
     const half = g.brick / 2;
     const round = half * Math.sqrt(3);
@@ -125,11 +138,13 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
       if (Math.abs(x * r0 + y * r1 + z * r2) - d * eye.lens > round * sideX) continue;
       if (Math.abs(x * d0 + y * d1 + z * d2) - d * lensY > round * sideY) continue;
       if (partOf(level, g.held[b], d) <= 0.004) continue;
+      sum += (g.first[(b + 1) * RANKS] - g.first[b * RANKS]) * 2 ** -Math.max(0, thinAt(level, d));
       // (The distance to a 65,536th of a width, then which box: sorted as one number.)
       order[n++] = Math.round((d + 1) * 65536) * 524288 + k * 65536 + b;
     }
   });
   const list = order.subarray(0, n).sort();
+  const fewer = Math.max(0, Math.log2(sum / PAINT.budget));
   let drawn = 0;
   for (let j = 0; j < n; j += 1) {
     const key = list[j] % 524288;
@@ -142,7 +157,12 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
     const X = nearest(g.box[b * 3] + half - look.about[0]) + look.about[0] - eye.at[0] - half;
     const Y = nearest(g.box[b * 3 + 1] + half - look.about[1]) + look.about[1] - eye.at[1] - half;
     const Z = nearest(g.box[b * 3 + 2] + half - look.about[2]) + look.about[2] - eye.at[2] - half;
-    const part = partOf(level, g.held[b], (X + half) * a0 + (Y + half) * a1 + (Z + half) * a2);
+    const d = (X + half) * a0 + (Y + half) * a1 + (Z + half) * a2;
+    const part = partOf(level, g.held[b], d);
+    const { whole, worth, next } = ranksAt(level, d, fewer);
+    const begin = g.first[b * RANKS];
+    const sure = g.first[b * RANKS + whole];
+    const end = next > 0 ? g.first[b * RANKS + whole + 1] : sure;
     // (The corner as the eye has it.)
     const U = X * r0 + Y * r1 + Z * r2;
     const V = X * d0 + Y * d1 + Z * d2;
@@ -163,9 +183,9 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
       c0 = cut.n[0] * (X + eye.at[0]) + cut.n[1] * (Y + eye.at[1]) + cut.n[2] * (Z + eye.at[2]) - cut.d;
       [cx, cy, cz] = cut.n.map((v) => v * dot);
     }
-    // A point's light is by how much of the screen its matter covers; but no point is brighter than `dot`.
-    const gain = scale.light * PAINT.gain * (focal * focal) * (1 / 65536);
-    for (let i = g.first[b]; i < g.first[b + 1]; i += 1) {
+    // A point's light is by how much of the screen its matter covers, and how many it stands for; but no point is brighter than `dot`.
+    const gain = scale.light * PAINT.gain * (focal * focal) * (1 / 65536) * worth;
+    for (let i = begin; i < end; i += 1) {
       const q = at[i];
       const x = (q & 1023) + 0.5;
       const y = ((q >>> 10) & 1023) + 0.5;
@@ -180,14 +200,15 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
       const m = m0 + mx * x + my * y + mz * z;
       if (m <= 0) continue;
       const s = (z1 * (STEPS / FARTHEST)) | 0;
-      const li = Math.min(PAINT.dot, WORTH[much[i]] * gain * iz * iz) * FADE[s] * part * Math.min(1, m);
+      const li = Math.min(PAINT.dot, WORTH[much[i]] * gain * iz * iz) * part * Math.min(1, m) * (i < sure ? 1 : next);
       const o = (((v | 0) + 1) * wide + (u | 0) + 1) * 4;
       const through = 1 - L[o + 2];
+      if (through <= 0) continue;
       const wi = INK[fold[i]] * COOL[s];
-      const own = through * li;
+      const own = through * li * FADE[s];
+      L[o + 2] += through * li * PAINT.hide * SHOWN[s];
       L[o] += own;
       L[o + 1] += own * wi;
-      L[o + 2] += own * PAINT.hide < through ? own * PAINT.hide : through;
       // (A knot's point gives the four cells beside it a little: a glow of a cell or two, no more.)
       const glow = GLOW[fold[i]] * own;
       if (glow > 0) for (const beside of [-4, 4, -wide * 4, wide * 4]) {
@@ -195,7 +216,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
         L[o + beside + 1] += glow * wi;
       }
     }
-    drawn += g.first[b + 1] - g.first[b];
+    drawn += end - begin;
   }
   return drawn;
 }
@@ -290,7 +311,10 @@ export function fallingOf(g: Grains, middle: readonly [number, number, number], 
     const gx = (v[1] + v[3] + v[5] + v[7] - v[0] - v[2] - v[4] - v[6]) / 4;
     const gy = (v[2] + v[3] + v[6] + v[7] - v[0] - v[1] - v[4] - v[5]) / 4;
     const gz = (v[4] + v[5] + v[6] + v[7] - v[0] - v[1] - v[2] - v[3]) / 4;
-    out.set([mean - (gx + gy + gz) / 2, gx, gy, gz], b * 4);
+    // (Where the shape has ended a straight line would still leave a little: that much less of all of it, so that nothing hangs loose outside.)
+    const low = mean - (gx + gy + gz) / 2;
+    const over = Math.max(0, ...v.map((there, q) => (there > 0 ? 0 : low + gx * (q & 1) + gy * ((q >> 1) & 1) + gz * (q >> 2))));
+    out.set([low - over, gx, gy, gz], b * 4);
   }
   return out;
 }
