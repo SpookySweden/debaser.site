@@ -113,6 +113,7 @@ async function main() {
   assert.equal(await keepableIcon(Buffer.from('<?xml version="1.0"?><svg width="64" height="64"></svg>')), null, 'nor SVG with a preamble');
   assert.equal(await keepableIcon(require('node:zlib').gzipSync(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"></svg>'))), null, 'nor SVG packed up');
   assert.equal(await keepableIcon(Buffer.from('<!doctype html><p>no</p>')), null, 'nor a page');
+  assert.equal(await keepableIcon(await sharp({ create: { width: 32, height: 32, channels: 3, background: { r: 9, g: 9, b: 9 } } }).tiff().toBuffer()), null, 'nor a kind the decoder could open but is not one of the five');
   assert.equal(await keepableIcon(Buffer.concat([good, Buffer.alloc(ICON_BYTES)])), null, 'nor a huge file');
   assert.equal(await keepableIcon(await sharp({ create: { width: 8, height: 32, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } } }).png().toBuffer()), null, 'nor a sliver');
   assert.equal(icoBounded(ico([{ side: 32, data: bmp(32, 600) }])), false, 'a bitmap claiming 600 across is refused before it is decoded');
