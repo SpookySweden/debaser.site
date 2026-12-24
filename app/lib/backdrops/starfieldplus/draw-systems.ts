@@ -158,7 +158,7 @@ export function drawSystems(f: DrawGas) {
     }
     if (left && sun !== null) {
       // (What it let go of is seen from any distance, one drawing of it: `draw-ends.ts` GLIDE.)
-      if (depth > NEAR_PLANE && (gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0))) endSeen(k, sun, depth, where.sx, where.sy, (gearOfSystem(state, k, sunIn(state)) * focal) / depth, 1 - wave, k === visiting, focal / gd, k === visiting || !clouded ? 1 : throughNebulae(state, w, h, where.sx, where.sy, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)));
+      if (depth > NEAR_PLANE && (gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0))) endSeen(k, sun, depth, where.sx, where.sy, (gearOfSystem(state, k, sunIn(state)) * focal) / depth, 1 - wave, k === visiting, k === visiting || !clouded ? 1 : throughNebulae(state, w, h, where.sx, where.sy, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)));
       if (gone(sb, k)) {
         state.lastX[k] = Number.NaN;
         continue;

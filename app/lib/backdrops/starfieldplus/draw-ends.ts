@@ -56,32 +56,30 @@ export function formsOf(system: StarSystem, book: Book, k: number): { readonly s
 }
 
 /**
- * ONE CLOUD AT EVERY DISTANCE (the coordinator, 2026-12-24): a dead sun's shells are the same drawing from their own worlds to the far side of the galaxy; only how large it is drawn glides.
- * Their true size, round their ember, is thousands of times too small to be found from out there. So as you go out they draw together only till they are `held` high (their rim when they have
- * run their course, in the picture's own height), and stay so, till they are no larger than that at the galaxy's scale; from there on they grow small with it. Coming in, the same way back.
- * `turns`: how sharply the one goes over into the other. `on` false: their true size and no other (a check's: there is a gap then, of thousands of times the distance).
+ * ONE CLOUD AT EVERY DISTANCE, AND AS LARGE AS IT IS (the coordinator, 2026-12-24: "nothing is swapped" also means that nothing refuses to shrink): a dead sun's shells are the same drawing from their own worlds to
+ * the far side of the galaxy, smaller by their true share with every roll, till there is a spark of two or three cells left in their own colours. That stays, faint: something is there and can be flown to.
+ * `spark`: how many cells to its rim it is never under; `turns`: how sharply the one goes over into the other; `faint`: how much of its light a spark has. `on` false: nothing left once it is too small (a check's).
  */
-export const GLIDE = { on: true as boolean, held: 0.3, turns: 6 };
-/** How many cells one unit of `runs` is: `near` by its true size, `far` by the galaxy's, on a picture `h` high. */
-export function glided(near: number, far: number, runs: number, h: number): number {
-  if (!GLIDE.on || runs <= 0) return near;
-  const { held, turns } = GLIDE;
-  const mid = ((held * h) / runs) / (1 + ((held * h) / runs / Math.max(1e-9, far)) ** turns) ** (1 / turns);
-  const [more, less] = near > mid ? [near, mid] : [mid, near];
+export const GLIDE = { on: true as boolean, spark: 1.6, turns: 6, faint: 0.62 };
+/** How many cells it is to the rim of what is truly `size` cells. */
+export function glided(size: number): number {
+  if (!GLIDE.on || size <= 0) return size;
+  const { spark, turns } = GLIDE;
+  const [more, less] = size > spark ? [size, spark] : [spark, size];
   return more * (1 + (less / more) ** turns) ** (1 / turns);
 }
 
 /* ------------------------------------------------------------------ the shells of a picture */
-type Seen = { k: number; depth: number; x: number; y: number; cells: number; far: number; veil: number; share: number; flash: number; near: boolean };
+type Seen = { k: number; depth: number; x: number; y: number; cells: number; veil: number; share: number; flash: number; near: boolean };
 const seen: Seen[] = [];
 /** Before a picture's suns. */
 export function noEnds(sky: StarState): void {
   seen.length = 0;
   shellsOf(sky);
 }
-/** A sun with something round it, or in its flash: where it is on the picture, how many cells one unit of its own ruler is there and one of the galaxy's (`far`), and how much of its light the clouds before it let through (`veil`). */
-export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean, far = 0, veil = 1): void {
-  if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, far, veil, share, flash: sun.flash, near });
+/** A sun with something round it, or in its flash: where it is on the picture, how many cells one unit of its own ruler is there, and how much of its light the clouds before it let through (`veil`). */
+export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean, veil = 1): void {
+  if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, veil, share, flash: sun.flash, near });
 }
 const own = newSunNow();
 const outs: Out[] = [];
@@ -107,7 +105,7 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
   const lived = livedBy(state);
   if (lived === null || seen.length === 0) return;
   shellsMayBeMade();
-  const large = (s: Seen): boolean => { const runs = RUNS[lived.book.end[s.k] as End]; return s.near || runs * glided(s.cells, s.far, runs, h) >= LARGE; };
+  const large = (s: Seen): boolean => { const runs = RUNS[lived.book.end[s.k] as End]; return s.near || runs * s.cells >= LARGE; };
   const many = seen.reduce((n, s) => n + (large(s) ? 1 : 0), 0);
   const few = seen.length - many;
   const mine = shellsOf(state);
@@ -125,21 +123,26 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
     const again = sun.state === 'gone' && !sun.great;
     const shell = again ? late : own1;
     const runs = again ? RUNS[END.blast] : RUNS[sun.end];
-    const unit = glided(s.cells, s.far, runs, h);
-    // (Each begins at its sun's skin, whose size does not glide.)
-    const begins = (Math.min(9, (system.radius * sun.reached) / 52) * s.cells) / unit;
+    // (Each begins at its sun's skin.)
+    const begins = Math.min(9, (system.radius * sun.reached) / 52);
     const lobes = sun.end === END.bare && sun.state !== 'gone';
     const before = sun.great && (sun.state === 'swelling' || sun.end === END.dark) && !lobes;
     shellShare(large(s) ? Math.max(0.25, 1 / many) : nth++ === mine.turn ? 0.5 : 0);
     outs.length = 0;
+    const wideOf = (n: number): number => begins + ((lobes ? LOBES : runs) - begins) * sun.puff[n].run;
+    let widest = 0;
+    for (let n = 0; n < sun.puffs; n += 1) if (sun.puff[n].much > 0.02) widest = Math.max(widest, wideOf(n));
+    // (All of it together is never smaller than a spark.)
+    const unit = widest > 0 ? glided(widest * s.cells) / widest : s.cells;
+    const dim = GLIDE.on ? 1 - (1 - GLIDE.faint) * smooth(6, 2, widest * unit) : 1;
     for (let n = 0; n < sun.puffs; n += 1) {
       const p = sun.puff[n];
-      const wide = begins + ((lobes ? LOBES : runs) - begins) * p.run;
+      const wide = wideOf(n);
       const cells = wide * unit;
-      if (cells < 1.5 || cells > 4 * Math.max(w, h)) continue;
+      if (cells < 1.4 || cells > 4 * Math.max(w, h)) continue;
       // (Once you are deep inside it there is only its far side, faint, all round.)
       const inside = 1 - 0.6 * smooth(1.2, 3.5, cells / Math.max(w, h));
-      const much = p.much * inside * (GLIDE.on ? s.veil : s.share);
+      const much = p.much * inside * dim * (GLIDE.on ? s.veil : s.share);
       if (much < 0.02) continue;
       outs.push({ wide, lit: p.lit, age: p.run, much });
       endsDrawn.shells += 1;

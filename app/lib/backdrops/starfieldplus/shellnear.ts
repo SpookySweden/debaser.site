@@ -67,16 +67,20 @@ function bodyOf(form: ShellForm): Body {
   return {
     fill: null,
     leaves: [
-      leaf(1, 1, 0.035, 1.25, 0, [150, 226, 255], [255, 214, 160], 0.2 + 0.16 * u, 1, 3.6, 0.46 + 0.08 * u),
-      leaf(2, 0.94, 0.05, 1, 0, [84, 150, 235], [255, 190, 120], 0.26 + 0.14 * u, 1, 5.5, 0.44 + 0.08 * u),
-      leaf(3, 0.86, 0.07, 1.05, 0, [236, 52, 66], [255, 140, 70], 0.34, 1, 4.2, 0.42 + 0.08 * u),
-      leaf(4, 0.66, 0.12, 0.4, 0, [150, 26, 58], [255, 110, 60], 0.5, 1, 4.6, 0.5),
+      leaf(1, 1, 0.03, 1.7, 0, [118, 214, 224], [255, 214, 160], 0.14 + 0.08 * u, 1, 3.1, 0.4),
+      leaf(2, 0.95, 0.04, 1.3, 0, [78, 150, 206], [255, 190, 120], 0.18 + 0.08 * u, 1, 4.4, 0.42),
+      leaf(3, 0.88, 0.06, 1.9, 0, [240, 58, 74], [255, 140, 70], 0.22, 1, 3.4, 0.36),
+      leaf(4, 0.76, 0.08, 0.9, 0, [176, 32, 62], [255, 110, 60], 0.34, 1, 4, 0.46),
     ],
   };
 }
 
-/** A blast is torn: `sides`, how much farther out or in whole sides of it are (the same for every skin, so they stay one inside another); `fingers`, how far it runs out in points; `missing`, how much more of it there is none of. (Till 2026-12-24 it was nearly a ball.) */
-const TORN = { sides: 0.45, fingers: 0.12, missing: 0.03 } as const;
+/**
+ * A blast is mostly holes (the coordinator, 2026-12-24): thin threads of gas in skins one inside another, a bright broken rim, and next to nothing before its middle.
+ * `sides`, how much farther out or in whole sides of it are; `fingers`, how far it runs out in long ones on the side it was thrown to; `missing`, over how much of it there is none (holes through all its skins
+ * at one place); `thread`, how thin its threads are; `face`, how much is seen of a skin looked straight through, against one looked along.
+ */
+export const TORN = { sides: 0.2, fingers: 0.42, missing: 0.5, thread: 8, face: 0.16 };
 
 /* ------------------------------------------------------------------ made a little a picture (Luke's laptop has 16 thousandths of a second for a picture, all of it) */
 /**
@@ -134,7 +138,7 @@ function skinRow(body: Body, skins: Skins): void {
   const ll = 1 / Math.hypot(lx, ly, lz);
   const torn = form.kind === 'torn';
   const from = (form.seed % 97) * 0.7;
-  const [none, whole] = torn ? [gaps + TORN.missing - 0.1, gaps + TORN.missing + 0.06] : [gaps - 0.17, gaps + 0.1];
+  const [none, whole] = [gaps - 0.17, gaps + 0.1];
   for (let i = 0; i < side; i += 1) {
     wayOf(i, j, side, way);
     const x = way[0];
@@ -147,8 +151,9 @@ function skinRow(body: Body, skins: Skins): void {
     const shape = form.kind === 'lobes' ? 0.1 + 0.9 * smooth(0.03, 0.78, c) ** 0.75 : 1 + w * (0.42 * c * c - 0.34 * (1 - c) ** 2);
     const big = noise(x * 1.7 + o, y * 1.7 + 3, z * 1.7 + 8) - 0.5;
     const rough = many(x * 4 + o, y * 4 + 11, z * 4, 3) - 0.5;
-    const tear = torn ? TORN.sides * (2 * many(x * 1.9 + from, y * 1.9 + 4, z * 1.9, 3) - 1) + TORN.fingers * (1 - Math.abs(2 * many(x * 2.7 + from + 9, y * 2.7, z * 2.7 + 2, 3) - 1)) ** 5 : 0;
-    const out = shape * (1 + ragged * (0.5 * big + 0.55 * rough) + tear + form.uneven * (torn ? 0.34 : 0.16) * lop);
+    // (Its fingers are round-headed and only on the side it was thrown to: points all over it made a cut stone of it.)
+    const tear = torn ? TORN.sides * (2 * many(x * 1.4 + from, y * 1.4 + 4, z * 1.4, 2) - 1) + TORN.fingers * smooth(0.05, 0.85, lop) * smooth(0.46, 0.68, many(x * 3.4 + from + 9, y * 3.4, z * 3.4 + 2, 2)) : 0;
+    const out = shape * (1 + ragged * (0.5 * big + 0.55 * rough) + tear + form.uneven * 0.16 * lop);
     far[j * side + i] = out;
     if (out * l.out + l.thick > skins.reach[skins.k]) skins.reach[skins.k] = out * l.out + l.thick;
     const bx = x + 0.24 * big;
@@ -156,9 +161,10 @@ function skinRow(body: Body, skins: Skins): void {
     const bz = z - 0.24 * big;
     const lumps = many(bx * fine + o, by * fine, bz * fine + 5, 4);
     const r1 = 1 - Math.abs(2 * many(bx * fine * 0.8 + 17 + o, by * fine * 0.8, bz * fine * 0.8, 3) - 1);
-    const thread = r1 ** 6;
+    const thread = torn ? r1 ** TORN.thread + 0.5 * (1 - Math.abs(2 * many(bx * fine * 2.1 + 3 + o, by * fine * 2.1 + 7, bz * fine * 2.1, 2) - 1)) ** TORN.thread : r1 ** 6;
     const body1 = ridges * thread * 1.5 + (1 - ridges) * smooth(0.3, 0.75, lumps) * 1.15;
-    const holes = gaps <= 0 ? 1 : smooth(none, whole, many(x * 1.25 + 31 + o, y * 1.25 + o, z * 1.25, 3) + form.uneven * 0.2 * lop);
+    const through = torn ? smooth(TORN.missing - 0.09, TORN.missing + 0.05, many(x * 1.7 + from + 23, y * 1.7 + from, z * 1.7 + 6, 3) + form.uneven * 0.08 * lop) : 1;
+    const holes = through * (gaps <= 0 ? 1 : smooth(none, whole, many(x * 1.25 + 31 + o, y * 1.25 + o, z * 1.25, 3) + form.uneven * 0.2 * lop));
     // (A ring's gas is thickest round its waist.)
     const belt = form.kind === 'ring' ? 0.55 + 0.75 * (1 - c * c) * (0.4 + w) : 1;
     gas[j * side + i] = (0.12 * (1 - ridges) + body1) * holes * belt * (form.kind === 'torn' ? Math.max(0.2, 1 + 1.1 * form.uneven * lop) : 1); // (Thrown harder one way, a blast is brighter that way.)
@@ -175,7 +181,7 @@ function viewRow(kept: Kept, view: View, row: number): void {
   const { out: wide } = PLATE;
   const { side, data, skins, of: ways } = view;
   const { leaves } = kept.body;
-  const [ring, lobes] = [kept.form.kind === 'ring', kept.form.kind === 'lobes'];
+  const [ring, lobes, torn] = [kept.form.kind === 'ring', kept.form.kind === 'lobes', kept.form.kind === 'torn'];
   const n = leaves.length;
   const v = ((row + 0.5) / side) * 2 * wide - wide;
   for (let i = 0; i < side; i += 1) {
@@ -200,7 +206,7 @@ function viewRow(kept: Kept, view: View, row: number): void {
         // (An outburst's lobes are thick with dust: lit all over, not only along their rims.)
         // (And the nearer lobe hides the farther one behind it.)
         const behind = lobes && k < 2 && way1 > 0 && sum > 0.02 ? 0.12 : 1;
-        sum += lobes && k < 2 ? behind * gas * (0.5 + 1.5 * along) : gas * along * (ring ? Math.min(4.6, 1.2 + 4.2 * along) : 3.1);
+        sum += lobes && k < 2 ? behind * gas * (0.5 + 1.5 * along) : gas * along * (ring ? Math.min(4.6, 1.2 + 4.2 * along) : torn ? 3.4 * (TORN.face + (1 - TORN.face) * Math.min(1, (along * along * 0.9) / l.thick)) : 3.1);
       }
       data[(row * side + i) * n + k] = sum;
     }
@@ -319,6 +325,8 @@ function drawClumps(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
 function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, form: ShellForm, moment: ShellMoment, much: number, ground: number, hot: number): void {
   const [core, rim] = form.kind === 'ring' ? [[70, 130, 214], [246, 160, 74]] : form.kind === 'lobes' ? [[226, 200, 220], [190, 80, 70]] : form.kind === 'late' ? [[236, 214, 150], [120, 180, 240]] : [[226, 60, 80], [120, 190, 250]];
   const lit = form.kind === 'ring' ? 0.25 + 0.75 * moment.lit : 1;
+  // (A spark sits on its cells whole, as a star does: between them it would shimmer as you go.)
+  if (r < 2.4) [cx, cy] = [Math.floor(cx) + 0.5, Math.floor(cy) + 0.5];
   for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y += 1) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x += 1) {
     const q = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r;
     if (q >= 1) continue;
@@ -547,7 +555,7 @@ const newest: Out[] = [];
 export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, cells: number, id: number, which: number, form: ShellForm, outs: readonly Out[], ways: Ways, ground: number, hot: number, still: boolean): void {
   newest.length = 0;
   let ref = 0;
-  for (const o of outs) if (o.much > 0 && o.wide * cells >= 1.5) {
+  for (const o of outs) if (o.much > 0 && o.wide * cells >= 1.4) {
     newest.push(o);
     ref = Math.max(ref, o.wide);
   }
