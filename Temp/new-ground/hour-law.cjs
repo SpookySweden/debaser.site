@@ -5,6 +5,8 @@
 // the moon's shadows are strong: lit against shadow at least twice the light; and in the picture they lie by where the MOON is.    Planted: its map taken from the sun.
 // nothing jumps: a sun going from 20 degrees over the horizon to 14 under it in 200 pictures, under its true sky: no ink of land moves more than 6 of 255 in one.   Planted: the land goes over at one height.
 // the river can be read: water at least 1.5 against open grass once the land is in the light that is left.       Planted: its floor left out.
+// two: under two suns one hill has two colours: the other sun gone to the other side, a tenth of the land at least is in another light.      Planted: the other sun without a map of its own.
+// sky: the day sky's hue goes by the sun: warm under a red one, blue under ours.      Planted: one day air for all.
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 const H = 'ground-hour.ts', N = 'ground-net.ts';
 const PLANTS = {
@@ -12,6 +14,8 @@ const PLANTS = {
   shadow: [[H, 'shadow: shadowBy(up), gone: duskLand(up)', 'shadow: 1 + 0 * shadowBy(up), gone: duskLand(up)']],
   moon: [[N, 'L = lamp === null ? V : { Px: lamp.x, Py: lamp.y, Pz: lamp.z };', 'L = V;'], [N, '  return lamp;\n}', '  return { x: V.Px, y: V.Py, z: V.Pz };\n}']],
   jumps: [[H, 'gone: duskLand(up)', 'gone: duskLand(up) > 0.5 ? 1 : 0']],
+  two: [[N, '  if (s === undefined || s.lit < OTHER_LEAST) return null;', '  if (s !== null) return null;']],
+  sky: [['atmosphere.ts', 'const blue = heat === undefined ?', 'const blue = heat !== null ?'], ['globe.ts', 'const paleBy = hours ?', 'const paleBy = hours === null ?']],
   river: [[H, '0.0722 * B >= least)', '0.0722 * B >= least - 9)']],
 };
 if (isMainThread) {
@@ -42,6 +46,16 @@ if (isMainThread) {
     const shot = (side) => { let px1 = null, what = null; L.G.NOTED.on = true; const { heat, ...l } = lights(L, `-20/30;30/${side}/1`); fly(L, { kind: 'temperate', nth: 0, away: 1.012, W: 384, H: 216, clouds: false, path: 'drag', frames: 1, skip: 40, turn: [0, { sunHeat: heat }], ...l }, (f) => { px1 = f.px.slice(); what = L.NET.LAID.what.slice(0, px1.length); }); return { px1, what }; };
     const a = shot(-90), b = shot(90); let land = 0, other = 0; for (let i = 0; i < a.px1.length; i += 1) if (a.what[i] < 100 && b.what[i] < 100) { land += 1; if (con(a.px1[i], b.px1[i]) > 1.1) other += 1; }
     const share = (100 * other) / land; parentPort.postMessage({ bad: least < 2 || share < 10, say: `facing it ${least.toFixed(2)} times the light of its shadow (at least 2); the moon on the other side: ${share.toFixed(0)}% of the land in another light (at least 10)` });
+  } else if (job === 'two' || job === 'sky') {
+    const shot = (hour) => { let px1 = null, what = null; L.G.NOTED.on = true; const { heat, ...l } = lights(L, hour); fly(L, { kind: 'temperate', nth: 0, away: 1.012, W: 384, H: 216, clouds: false, path: 'drag', frames: 1, skip: 40, turn: [0, { sunHeat: heat }], ...l }, (f) => { px1 = f.px.slice(); what = L.NET.LAID.what.slice(0, px1.length); }); return { px1, what }; };
+    if (job === 'two') {
+      const a = shot('25/60/1,25/-80/0.8/0.4'), b = shot('25/60/1,25/100/0.8/0.4'); let land = 0, other = 0;
+      for (let i = 0; i < a.px1.length; i += 1) if (a.what[i] < 100 && b.what[i] < 100) { land += 1; if (con(a.px1[i], b.px1[i]) > 1.08) other += 1; }
+      const share = (100 * other) / land; parentPort.postMessage({ bad: share < 10, say: `the other sun on the other side: ${share.toFixed(0)}% of the land in another light (at least 10)` });
+    } else {
+      const warm = (heat) => { const { px1 } = shot(`38/30@${heat}`); let r = 0, b = 0; for (let y = 30; y < 60; y += 1) for (let x = 0; x < 384; x += 1) { const c = of(px1[y * 384 + x]); r += c[0]; b += c[2]; } return r / b; }, red = warm(0.03), ours = warm(0.4);
+      parentPort.postMessage({ bad: red < 1.1 || ours > 0.9, say: `red against blue in the sky at noon: under a red sun ${red.toFixed(2)} (over 1.1), under ours ${ours.toFixed(2)} (under 0.9)` });
+    }
   } else {
     // The true sky, a picture at a time, small; the inks by the law in hand.
     const n = 200, hour = (k) => 20 - (34 * k) / (n - 1), from = {}; let least = 9, lowAt = '', dayLeast = 9, day = '';

@@ -9,7 +9,7 @@
  *
  * It is worked out a few tiles a picture, the coarsest first, and again when the sun has gone a little way. A tile without one yet has its parent's.
  */
-import { DISSOLVE, FA, TILE, faceOf, facePoint, footprintAt, type Tile, type WorldTiles } from './tiles';
+import { DISSOLVE, FA, TILE, faceOf, facePoint, footprintAt, type Casts, type Tile, type WorldTiles } from './tiles';
 import { PLACES, sheetOf } from './paper-sheet';
 import { RELIEF } from './planet';
 
@@ -69,7 +69,7 @@ const P = new Float64Array(3);
  * The tile whose shadows are being worked out, row by row, over as many pictures as it takes; its old ones are drawn until the new are whole. (One tile costs more than a picture's whole
  * share: done at a go, it was the slowest picture in twenty.)
  */
-type Work = { wt: WorldTiles; t: Tile; born: number; row: number; out: Float32Array; sx: number; sy: number; sz: number; rough: boolean; any: boolean };
+type Work = { wt: WorldTiles; t: Tile; on: Casts; born: number; row: number; out: Float32Array; sx: number; sy: number; sz: number; rough: boolean; any: boolean };
 let work: Work | null = null;
 /** One row of it more. */
 function castRow(w: Work, family: Uint8Array, frame: number, clock: number): void {
@@ -123,10 +123,10 @@ function castRow(w: Work, family: Uint8Array, frame: number, clock: number): voi
 /** The highest any ground stands (heights; the tallest peaks are near 1). */
 const HIGHEST = 1.6;
 
-const stale = (t: Tile, sx: number, sy: number, sz: number, clock: number): number => {
-  const s = t.castSun;
-  if (t.cast === null || s === null) return 2;
-  if (t.castRough && t.castTries < 4 && clock - t.castAt > 0.7) return 1;
+const stale = (t: Tile, c: Casts, sx: number, sy: number, sz: number, clock: number): number => {
+  const s = c.castSun;
+  if (c.cast === null || s === null) return 2;
+  if (c.castRough && c.castTries < 4 && clock - c.castAt > 0.7) return 1;
   const went = Math.abs(s[0] - sx) + Math.abs(s[1] - sy) + Math.abs(s[2] - sz);
   if (went <= SUN_WENT) return 0;
   // (How far that moved a shadow's end, against the places they are kept at: more for a low sun, and less told on a wide tile. Under a quarter of a place is under a cell.)
@@ -140,16 +140,16 @@ const WORTH = 5;
 
 const QUEUE: Tile[] = [];
 /** The tiles in view (and their parents) that want their shadows worked out, as many as `ms` allows: those with none first, the coarsest of them first. */
-export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: number, sz: number, clock: number, ms: number, now: () => number, family: Uint8Array, frame: number, /** Whose shadows a tile has, where that is not the sun's (THE NEW GROUND, piece E: by night a moon's). */ whose: ((t: Tile) => { x: number; y: number; z: number } | null) | null = null): void {
-  const old = (t: Tile): number => { const o = whose === null ? null : whose(t); return o === null ? stale(t, sx, sy, sz, clock) : stale(t, o.x, o.y, o.z, clock); };
+export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: number, sz: number, clock: number, ms: number, now: () => number, family: Uint8Array, frame: number, /** Whose shadows a tile has, where that is not the sun's (THE NEW GROUND, piece E: by night a moon's). */ whose: ((t: Tile) => { x: number; y: number; z: number } | null) | null = null, /** Which of a tile's shadows these are. */ of: (t: Tile) => Casts = (t) => t): void {
+  const old = (t: Tile): number => { const o = whose === null ? null : whose(t); return o === null ? stale(t, of(t), sx, sy, sz, clock) : stale(t, of(t), o.x, o.y, o.z, clock); };
   // (Begun on another world, or on ground baked again since: dropped.)
   if (work !== null && (work.wt !== wt || work.born !== work.t.born)) work = null;
   QUEUE.length = 0;
   for (const t of seen) if (old(t) > 0) QUEUE.push(t);
   if (QUEUE.length === 0 && work === null) return;
-  QUEUE.sort((p, q) => (p.cast === null ? 0 : 1) - (q.cast === null ? 0 : 1) || p.level - q.level || p.castAt - q.castAt);
+  QUEUE.sort((p, q) => (of(p).cast === null ? 0 : 1) - (of(q).cast === null ? 0 : 1) || p.level - q.level || of(p).castAt - of(q).castAt);
   // (Nothing without any: no hurry.)
-  const most = work !== null && work.t.cast === null || (QUEUE.length > 0 && QUEUE[0].cast === null) ? ms : Math.min(ms, AGAIN_MS);
+  const most = work !== null && work.on.cast === null || (QUEUE.length > 0 && of(QUEUE[0]).cast === null) ? ms : Math.min(ms, AGAIN_MS);
   const from = now();
   let next = 0;
   for (;;) {
@@ -159,12 +159,12 @@ export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: 
       const t = QUEUE[next];
       next += 1;
       const o = whose === null ? null : whose(t);
-      work = { wt, t, born: t.born, row: 0, out: spare ?? new Float32Array(CASTS * CASTS), sx: o?.x ?? sx, sy: o?.y ?? sy, sz: o?.z ?? sz, rough: false, any: false };
+      work = { wt, t, on: of(t), born: t.born, row: 0, out: spare ?? new Float32Array(CASTS * CASTS), sx: o?.x ?? sx, sy: o?.y ?? sy, sz: o?.z ?? sz, rough: false, any: false };
       spare = null;
     }
     castRow(work, family, frame, clock);
     if (work.row === CASTS) {
-      const { t, out, rough, any } = work;
+      const { on: t, out, rough, any } = work;
       const first = t.cast === null;
       spare = t.cast;
       t.cast = out;

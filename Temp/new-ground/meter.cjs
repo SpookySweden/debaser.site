@@ -79,9 +79,11 @@ function drawn({ px, P, W, H }) {
  * WALKING told from COMING IN, over half a second. An edge that walks over the land leaves its old place empty and stands at another: edges gone AND edges new. One that comes in where it belongs, as one comes
  * nearer, leaves all the old ones standing: new ones, none gone (going up: gone, none new). So what walked is the lesser of the two shares; the greater, less that, is detail coming or going as it should.
  */
+/** An edge is a step of so much between two cells. (EDGE=14 for a dim hour: there every border is fainter, and those that lie about 20 come and go by a breath of haze.) */
+const EDGE = Number(process.env.EDGE ?? 20);
 const edgesOf = ({ px, P, W, H }) => {
   const e = new Uint8Array(W * H);
-  for (let i = 0; i < W * (H - 1); i += 1) if (!Number.isNaN(P[i * 3]) && !Number.isNaN(P[i * 3 + 3]) && !Number.isNaN(P[(i + W) * 3]) && (far(px[i], px[i + 1]) >= 20 || far(px[i], px[i + W]) >= 20)) e[i] = 1;
+  for (let i = 0; i < W * (H - 1); i += 1) if (!Number.isNaN(P[i * 3]) && !Number.isNaN(P[i * 3 + 3]) && !Number.isNaN(P[(i + W) * 3]) && (far(px[i], px[i + 1]) >= EDGE || far(px[i], px[i + W]) >= EDGE)) e[i] = 1;
   return e;
 };
 const by = (e, W, H, r) => { const o = new Uint8Array(W * H); for (let y = r; y < H - r; y += 1) for (let x = r; x < W - r; x += 1) if (e[y * W + x]) for (let b = -r; b <= r; b += 1) for (let a = -r; a <= r; a += 1) o[(y + b) * W + x + a] = 1; return o; };

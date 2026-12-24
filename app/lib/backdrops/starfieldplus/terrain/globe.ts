@@ -45,6 +45,7 @@ import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownH
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { PAPER_TALL, PAPER_STRIDE, paperAhead, paperBlock, paperHeights, paperStand, type PaperView } from './paper';
 import { GROUND, landRise, papered } from './ground-on';
+import { inLight, whiteUnder } from './sun-hue';
 import { heatOfAll, type Rgb3 } from './ground-hour';
 import { HOLE, LAID, NET_BUDGET, netAhead, netDraw, netsAhead, placeOf, type NetView } from './ground-net';
 import { turnBody } from '../turns';
@@ -472,7 +473,8 @@ function detailRows(w: World, out: Float32Array, from: number, to: number): void
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}`;
+  const heat = w.read && GROUND.on && GROUND.net && GROUND.hour && v.inks === undefined ? w.sunHeat ?? 0.4 : undefined;
+  const made = `${heat === undefined ? '' : 'E'}${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${v.inks === undefined ? 0 : 1}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}:${w.spin}:${w.axis}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
   // (Seen through HEAT, `v.inks` is the whole ground's colours, near and far.)
@@ -500,7 +502,7 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
               ? nightPal[b]
               : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
   }
-  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
+  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind, heat);
   if (seen === undefined) {
     const ready = ts.made?.get(w.key);
     ts.made?.delete(w.key);
@@ -1774,8 +1776,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const rippleTime = ((now.airClock ?? now.clock) * RIPPLE_SLOW * 65536) | 0;
   const lightOn = mix(v.palette.flavine ?? white, white, 0.35);
   const lightDim = mix(lightOn, black, 0.45);
-  const cloudLit = mix(v.colour, white, 0.8);
-  const cloudShade = mix(v.colour, white, 0.5);
+  // (Piece E: its clouds in its own sun's light.)
+  const lit1 = read && GROUND.on && GROUND.net && GROUND.hour && v.inks === undefined;
+  const cloudLit = mix(v.colour, lit1 ? inLight(white, w.sunHeat ?? 0.4) : white, 0.8);
+  const cloudShade = mix(v.colour, lit1 ? inLight(white, w.sunHeat ?? 0.4) : white, 0.5);
   const cloudDusk = mix(mix(air.dusk, white, 0.35), black, 0.25);
   let cloudNight = mix(black, mix(air.night, white, 0.3), 0.2);
   const stormCol = mix(black, mix(v.colour, white, 0.45), 0.7);
@@ -1934,8 +1938,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   if (covered && deepNight > 0 && COVER.tint !== 0) skyTop = mix(skyTop, COVER.tint, Math.min(0.35, COVER.scatter * 4) * deepNight);
   // (And its low sky, which the far ground goes off into, is this world's own air's colour, as bright as it was: a cold world's teal, not a grey.)
   let airHue = air.sky[airBin(mu1)];
+  // (Piece E: the horizon is whitened with that sun's white, not with ours: with ours a red sun's sky stayed grey.)
+  const paleBy = hours ? whiteUnder(white, w.sunHeat ?? 0.4) : white;
   const lowOf = (mu: number, own: number): number => {
-    const plain = mix(mix(mix(airAt(air, mu), own, 0.6), white, 0.4), mix(air.night, air.sky[AIR_BINS - 1], 0.6), deepNight);
+    const plain = mix(mix(mix(airAt(air, mu), own, 0.6), paleBy, 0.4), mix(air.night, air.sky[AIR_BINS - 1], 0.6), deepNight);
     return mix(plain, asBright(own, plain), 0.4 * Math.min(1, Math.max(0, mu * 4)));
   };
   let skyLow = skyIn > 0 ? lowOf(mu1, airHue) : 0;
@@ -3474,7 +3480,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   /** SECOND SUNS: the second sun's share of the light at a sample: its slope's, or level where a cloud lies over it. */
   const sideAt = (s: number): number => (weather !== null && sCloud[s] > 0 ? sLevel[s] : sSide[s]);
   /** Pixel i, drawn as by one sun, in the light of both: `side` the second's share of it, `light` how bright. */
+  const twoLess = hours && covered ? 1 - skyS : 1;
   const twoCell = (i: number, side: number, light: number): void => {
+    if (twoLess < 1) { side *= twoLess; light = 1 + (light - 1) * twoLess; }
     const k = (((side * SIDES + 0.5) | 0) * (LIGHTS + 1) + ((light * LIGHTS + 0.5) | 0)) * 3;
     const c = pixels[i];
     const red = ((c & 255) * TWO_INK[k]) >>> 8;
@@ -5016,7 +5024,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       hour: !hours || !covered ? null : {
         in: skyS, mirror,
         of: {
-          suns: airSuns.map((s, n) => ({ heat: heats[n], lit: s.lit, x: M[0] * s.x + M[1] * s.y + M[2] * s.z, y: M[3] * s.x + M[4] * s.y + M[5] * s.z, z: M[6] * s.x + M[7] * s.y + M[8] * s.z })),
+          // (Two at the most have their sides: of three, the first and the brighter of the others.)
+          suns: airSuns.map((s, n) => ({ s, n })).filter(({ s, n }) => n === 0 || (s.lit === Math.max(...airSuns.slice(1).map((o) => o.lit)) && airSuns.findIndex((o, k) => k > 0 && o.lit === s.lit) === n)).map(({ s, n }) => ({ heat: heats[n], lit: s.lit, x: M[0] * s.x + M[1] * s.y + M[2] * s.z, y: M[3] * s.x + M[4] * s.y + M[5] * s.z, z: M[6] * s.x + M[7] * s.y + M[8] * s.z })),
           depth: depth + (w.kind === 'desert' ? 0.15 : 0), sky: skyLight, lamp: moon === null ? null : { ink: moon.ink, strength: moon.strength, x: moonX, y: moonY, z: moonZ, lead },
         },
       },
@@ -5038,7 +5047,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     for (let bj = 0; bj < GH - 1; bj += 1) {
       if (glints) glintRow(bj);
       if (cast !== null) cloudRow(bj);
-      if (two) twoRow(bj);
+      // (The hour has both suns in it already: the more of it there is, the less of this.)
+      if (two && !(hours && covered && skyS >= 0.98)) twoRow(bj);
     }
     if (!warming) sendMore(wt, now.clock, frame);
     return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest, near: nearBand };

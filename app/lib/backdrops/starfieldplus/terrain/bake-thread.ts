@@ -399,6 +399,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         p.t.rise = null;
         p.t.castSun = null;
         p.t.castTries = 0;
+        if (p.t.other !== undefined) Object.assign(p.t.other, { castSun: null, castTries: 0 });
         p.t.born = p.clock;
         p.t.given = undefined;
         p.t.asked = false;

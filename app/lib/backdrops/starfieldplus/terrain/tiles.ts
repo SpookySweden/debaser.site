@@ -46,6 +46,8 @@ export const FACES = [
   [0, 0, -1, -1, 0, 0, 0, 1, 0],
 ] as const;
 
+/** A tile's shadows by one light (paper-shadow.ts). */
+export type Casts = Pick<Tile, 'cast' | 'castAt' | 'castSun' | 'castRough' | 'castAny' | 'castTries' | 'castBorn'>;
 export type Tile = {
   face: number;
   level: number;
@@ -75,6 +77,8 @@ export type Tile = {
   castAny: boolean;
   castTries: number;
   castBorn: number;
+  /** ...and those of a second light on it (THE NEW GROUND, piece E: its world's other sun), kept as its first's are. */
+  other?: Casts;
   castAt: number;
   /** THE NEW GROUND: where great steps stand on it, on the tiles that say so (ground-great.ts), once that is asked. */
   great?: Great;
@@ -423,6 +427,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   t.rise = null;
   t.castSun = null;
   t.castTries = 0;
+  if (t.other !== undefined) Object.assign(t.other, { castSun: null, castTries: 0 });
   t.born = clock;
   t.given = undefined;
   t.asked = false;

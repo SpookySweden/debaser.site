@@ -13,6 +13,7 @@
  */
 import { mix, type Palette } from '../../engine';
 import type { WorldKind } from './planet';
+import { dayAir, inLight } from './sun-hue';
 
 /** Bins over the sun's height (the cosine of its angle from overhead), from AIR_LOW to 1. */
 export const AIR_BINS = 96;
@@ -58,14 +59,16 @@ export const KIND_AIR: Partial<Record<WorldKind, { day: [string, string, number]
 
 /**
  * A planet's air: `thick` 0 to 1 (World.thick), `height` its shell in radii (sim's airOf), from the palette's dyes, the
- * world's own colour and its sun's, and (T4b) the kind of world it is.
+ * world's own colour and its sun's, and (T4b) the kind of world it is. `heat`: its sun's (THE NEW GROUND, piece E; none: its day sky is the same under every sun, as it was).
  */
-export function makeAir(palette: Palette, world: number, sun: number, thick: number, height: number, kind?: WorldKind): Air {
+export function makeAir(palette: Palette, world: number, sun: number, thick: number, height: number, kind?: WorldKind, heat?: number): Air {
   const dye = (name: string) => palette[name] ?? 0;
   const own = kind === undefined ? undefined : KIND_AIR[kind];
   const day = own?.day ?? ['royal-blue', 'light-blue', 0.55];
   const low = own?.low ?? ['flavine', 'rose', 0.45];
-  const blue = mix(mix(dye(day[0]), dye(day[1]), day[2]), world, 0.2);
+  const plain = mix(dye(day[0]), dye(day[1]), day[2]);
+  // (A clear air scatters its sun's light, and its hue turns with it; an air of dust or ash is only lit by it.)
+  const blue = heat === undefined ? mix(plain, world, 0.2) : mix(kind === 'desert' || kind === 'volcanic' ? inLight(plain, heat) : dayAir(plain, heat), inLight(world, heat), 0.12);
   const warm = mix(mix(dye(low[0]), dye(low[1]), low[2]), sun, 0.2);
   const red = mix(dye('rose'), dye('deep-red'), 0.4);
   const night = mix(dye('nigrosine'), dye('royal-blue'), 0.25);
