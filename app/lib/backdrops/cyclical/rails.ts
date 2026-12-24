@@ -86,14 +86,17 @@ export const SCARS = { from: 192, keep: 0.5, ages: 8 };
 /**
  * THE MAP GATHERS GENTLY (docs/lanes/gentle-map/BRIEF.md): how far things are carried along their way. A place is worked out at `movesAt`,
  * not at the web's own growth: `share` of it, and `open` of that already there as the cycle opens, so the galaxies come to stand in their
- * threads and stay there. WHEN each lights is not touched: the folds are still read against `growthAt`. `from`: the first cycle that goes by
+ * threads and stay there. WHEN each lights is not touched: the folds are still read against `growthAt`. `nears`: see `nearsOf`. `from`: the first cycle that goes by
  * it (as `SCARS.from`), so nobody's universe changes under them. Set it to an hour not yet begun when it is switched on. Off: cell for cell as before.
  */
-export const GENTLE = { on: false, from: 504, share: 0.2, open: 0.4 };
+export const GENTLE = { on: false, from: 504, share: 0.2, open: 0.4, nears: 0.5 };
 /** Whether cycle `n` gathers gently. */
 export const gentleFrom = (n: number): boolean => GENTLE.on && n >= GENTLE.from;
 /** How far along its way everything of cycle `n` is at universe time `t` (1: the whole push). */
 export const movesAt = (n: number, t: number): number => (gentleFrom(n) ? GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(t)) : growthAt(t));
+
+/** How a hole's taking goes by how near a thing ends (the lower, the longer the near ones are left): gently, the holes stand on the knots, with far more beside them. */
+const nearsOf = (n: number): number => (gentleFrom(n) ? GENTLE.nears : 0.6);
 
 /** The bump each black hole puts in the next cycle's ripples: height (in the ripples' own spread) and width. */
 export const BUMP = { height: 2.4, width: 0.018 };
@@ -689,7 +692,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   };
   /** When a dot this far from its hole is taken: near ones first, the last just before POINT B. From when it may be, and how much of the way from there it has. */
   const startOf = (owner: number, from: number): number => Math.max(from, holes[owner].fall + FALL);
-  const shareOf = (distance: number, r: number): number => Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * r));
+  const shareOf = (distance: number, r: number): number => Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), nearsOf(n)) * (0.75 + 0.25 * r));
 
   // A dot lives the life of the galaxy it holds, its patch's: one life for one galaxy at every DETAIL, on the web, in the words and inside.
   PUSHES.set(ripples, push);
@@ -1231,7 +1234,7 @@ export function evenRailsOf(cycle: Ripples): PatchRails {
     }
     const start = Math.max(0, holes[best].fall + FALL);
     // (Near ones first, the last just before POINT B, as `makeCycle` has the goo.)
-    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), 0.6) * (0.75 + 0.25 * fates()));
+    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), nearsOf(cycle.n)) * (0.75 + 0.25 * fates()));
     s.owner[i] = best;
     s.swallow[i] = start + (LAST_SWALLOW - start) * share;
   }

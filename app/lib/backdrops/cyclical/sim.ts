@@ -24,7 +24,7 @@ import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } 
 import { distanceShare } from './width-words';
 import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
-import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
+import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
 import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, riseOf, shownScale as scaleAt, type Rise } from './darkmatter';
 import { drawBent } from './darkweb';
@@ -3174,7 +3174,7 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
   const have = GREAT_LISTS.get(cycle.ripples);
   if (have) return have;
   const made = (all: readonly Meeting[]): { all: readonly Meeting[]; kept: ReadonlySet<Meeting> } => {
-    const list = { all, kept: new Set(keptOf(all)) };
+    const list = { all, kept: new Set(keptOf(all, undefined, thinOf(cycle.n))) };
     GREAT_LISTS.set(cycle.ripples, list);
     makeLastBlue(cycle, all);
     return list;

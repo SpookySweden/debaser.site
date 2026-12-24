@@ -4,6 +4,8 @@
  * A THREAD is a crest of the goo's own density at that moment (256 by 128 squares, the grid the site lays its threads on): higher than
  * both its neighbours across it, and thicker than the average. NEAR: the share of the galaxies not yet taken within two squares of one;
  * CHANCE: the share of the map that is; LIFT: how much more often than by chance (1: no web at all).
+ * Those move with the galaxies, so a tangle has crests too. HOLD asks what the brief asks: the threads are today's own at 5:00, when they
+ * stand clear, the same ones for every strength, and the galaxies are counted by them all hour. (HOLD's own chance is said once.)
  */
 'use strict';
 const { engine } = require('../THE-VIEW/load.cjs');
@@ -48,6 +50,20 @@ function cycleOf(e, n, share) {
   if (R.GENTLE) Object.assign(R.GENTLE, { on: share > 0, from: 0, share: share || 0.2 });
   return R.makeCycle(0, n);
 }
+const FIXED = new Map();
+/** The threads of cycle `n` as today's map has them at 5:00. */
+function threadsOf(e, n) {
+  if (!FIXED.has(n)) {
+    const R = e.lib('cyclical/rails.ts');
+    const was = { ...(R.GENTLE ?? {}) };
+    if (R.GENTLE) R.GENTLE.on = false;
+    const c = R.makeCycle(0, n);
+    const s = R.stateAt(c, 5 / 60);
+    if (R.GENTLE) Object.assign(R.GENTLE, was);
+    FIXED.set(n, threads(R, s.gooX, s.gooY));
+  }
+  return FIXED.get(n);
+}
 /** NEAR and CHANCE of cycle `c` at a minute of the hour, by what is outside. */
 function clear(e, c, minute) {
   const R = e.lib('cyclical/rails.ts');
@@ -55,14 +71,17 @@ function clear(e, c, minute) {
   const [gx, gy] = [[], []];
   for (let i = 0; i < c.goo.n; i += 1) if (!s.gooIn[i]) { gx.push(s.gooX[i]); gy.push(s.gooY[i]); }
   const t = threads(R, gx, gy);
-  let [on, all] = [0, 0];
+  const held = threadsOf(e, c.n);
+  let [on, all, hold] = [0, 0, 0];
   for (let i = 0; i < c.matter.n; i += 1) if (!s.matterIn[i]) {
     all += 1;
-    on += t.near[Math.min(FH - 1, Math.floor((s.matterY[i] / R.H) * FH)) * FW + Math.min(FW - 1, Math.floor((s.matterX[i] / R.W) * FW))];
+    const k = Math.min(FH - 1, Math.floor((s.matterY[i] / R.H) * FH)) * FW + Math.min(FW - 1, Math.floor((s.matterX[i] / R.W) * FW));
+    on += t.near[k];
+    hold += held.near[k];
   }
-  return { near: on / all, chance: t.chance, lift: on / all / t.chance, outside: all / c.matter.n };
+  return { near: on / all, chance: t.chance, lift: on / all / t.chance, outside: all / c.matter.n, hold: hold / all, by: held.chance };
 }
-module.exports = { engine, cycleOf, clear, threads, MINUTES };
+module.exports = { engine, cycleOf, clear, threads, threadsOf, MINUTES };
 
 if (require.main === module) {
   const arg = (n, or) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : or);
@@ -73,7 +92,7 @@ if (require.main === module) {
   const R = e.lib('cyclical/rails.ts');
   const G = e.lib('cyclical/great.ts');
   for (const share of arg('--shares', '0,0.2,0.3,0.4').split(',').map(Number)) {
-    const sums = MINUTES.map(() => ({ near: 0, chance: 0, lift: 0, outside: 0 }));
+    const sums = MINUTES.map(() => ({ near: 0, chance: 0, lift: 0, outside: 0, hold: 0, by: 0 }));
     let moved = 0;
     let met = [];
     let kept = [];
@@ -89,7 +108,7 @@ if (require.main === module) {
       kept.push(G.keptOf(all).length);
     }
     console.log(share === 0 ? 'TODAY' : `SHARE ${share}`, `moves ${moved.toFixed(1)} cells (of 478) from 5:00 to 27:00; meetings ${met}, shown ${kept}`);
-    MINUTES.forEach((m, k) => console.log(`   ${m}:00  near ${(100 * sums[k].near).toFixed(0)}%  chance ${(100 * sums[k].chance).toFixed(0)}%  lift ${sums[k].lift.toFixed(2)}  outside ${(100 * sums[k].outside).toFixed(0)}%`));
+    MINUTES.forEach((m, k) => console.log(`   ${m}:00  near ${(100 * sums[k].near).toFixed(0)}%  chance ${(100 * sums[k].chance).toFixed(0)}%  lift ${sums[k].lift.toFixed(2)}  outside ${(100 * sums[k].outside).toFixed(0)}%   HOLD ${(100 * sums[k].hold).toFixed(0)}% (chance ${(100 * sums[k].by).toFixed(0)}%)`));
   }
   GENTLE.on = false;
 }
