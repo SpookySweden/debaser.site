@@ -49,7 +49,7 @@ const PLANTS = {
   halfway: ['block-room.ts', '{ list: next, next: sheet.list, part: 0, ready: true, seat: null }', '{ list: next, next: sheet.list, part: 0, seat: null }'],
   // DEPTH BY ITSELF: at its measure at once; as much as there is, whether it pays or not; a turn that asks for no more; more still coming in after a turn, when the picture is read anew.
   leaps: ['block.ts', 'b.cuts *= Math.exp(', 'b.cuts = aim * Math.exp(0 * '],
-  fog: ['block-room.ts', 'pays: 0.01 }', 'pays: -1 }'],
+  fog: ['block-room.ts', 'pays: 0.01,', 'pays: -1,'],
   asleep: ['block.ts', '(b.bears.turn - b.bears.rest) * ease(b.stirred)', '0'],
   climbs: ['block.ts', 'const sinks = b.stirred > 0 &&', 'const sinks = false &&'],
   // (`quick`: the turning room's quick way forgets the light behind the cut.)
@@ -478,7 +478,7 @@ part('let', () => {
     Object.assign(run.b, kept);
     const stop = (of) => {
       let k = 0;
-      while (k + 2 < all.length && all[k + 2][of] > all[k][of] * (1 + M.MEASURE.pays)) k += 1;
+      while ([1, 2, 3].some((j) => k + 2 * j < all.length && all[k + 2 * j][of] > all[k][of] * (1 + j * M.MEASURE.pays))) k += 1;
       return all[k].cuts;
     };
     return { rest: stop('black'), turn: stop('apart'), all };
@@ -531,7 +531,10 @@ part('let', () => {
     return cuts;
   };
   const [wide, narrow] = [[384, 216], [230, 223]].map(([w, h]) => hold(turned({ w, h }), `the map, ${w} by ${h}`));
-  ok(narrow < wide, `where it is more crowded less comes in (${narrow.toFixed(2)} cuts, not ${wide.toFixed(2)})`);
+  // (A window so small that over half of it is lit by the map alone.)
+  const tiny = turned({ w: 160, h: 120 });
+  go(tiny, 900);
+  ok(tiny.b.bears !== null && tiny.b.cuts < Math.min(narrow, wide) - 1, `where it is far more crowded less comes in (${tiny.b.cuts.toFixed(2)} cuts, not ${wide.toFixed(2)} or ${narrow.toFixed(2)})`);
   const run = turned();
   run.act(BLOCK.turn);
   run.step(160, 0);

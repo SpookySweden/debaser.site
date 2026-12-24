@@ -643,10 +643,10 @@ function dyeSheet({ is: { deep, ink, luck, much }, laid }: Sheet, thicker: numbe
  * Where it is crowded both come out lower by themselves. In thicknesses, as `laySheet` has them. `map`: the picture before anything is laid under it.
  */
 export type Bears = { rest: number; turn: number };
-export const MEASURE = { tile: 12, /** Thicknesses tried: so many to a cut. */ tries: 4, depths: 96, lucks: 16, /** Another cut must bring so much more (a share), or it is enough. */ pays: 0.01 };
+export const MEASURE = { tile: 12, /** Thicknesses tried: so many to a cut. */ tries: 4, depths: 96, lucks: 16, /** Another cut must bring so much more (a share), or it is enough; `ahead`: or two must bring twice that, or three: a small dip is no end. */ pays: 0.01, ahead: 3 };
 export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Array, env: EngineEnv, most: number): Bears {
   const { w, h } = env;
-  const { tile, tries, depths, lucks, pays } = MEASURE;
+  const { tile, tries, depths, lucks, pays, ahead } = MEASURE;
   const steps = Math.round(most / HALF_CUT) * tries + 1;
   const [cols, rows] = [Math.floor(w / tile), Math.floor(h / tile)];
   const floor = lightOf(env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground);
@@ -704,8 +704,12 @@ export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Arr
   });
   const top = (of: (one: (typeof curve)[number]) => number): number => {
     // (The first place where it no longer pays, not the best of all: late in the hour it creeps on upwards for ever, by next to nothing.)
+    const goesOn = (k: number): boolean => {
+      for (let j = 1; j <= ahead && k + j * tries < steps; j += 1) if (of(curve[k + j * tries]) > of(curve[k]) * (1 + j * pays)) return true;
+      return false;
+    };
     let k = 0;
-    while (k + tries < steps && of(curve[k + tries]) > of(curve[k]) * (1 + pays)) k += 1;
+    while (goesOn(k)) k += 1;
     return curve[k].thicker;
   };
   const turn = top((one) => one.apart);
