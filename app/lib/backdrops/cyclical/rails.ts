@@ -501,7 +501,7 @@ function makePush(field: Float64Array): { px: Float64Array; py: Float64Array; tx
 }
 
 /** Lays out one kind of dot on a jittered lattice and puts each on its rails. */
-function makeSpecies(cols: number, rows: number, seed: number, push: ReturnType<typeof makePush>, amp: number, threads: Float32Array | null): Species {
+function makeSpecies(cols: number, rows: number, seed: number, push: ReturnType<typeof makePush>, amp: number, threads: Float32Array | null, grain = false): Species {
   const count = cols * rows;
   const s: Species = {
     n: count,
@@ -524,7 +524,7 @@ function makeSpecies(cols: number, rows: number, seed: number, push: ReturnType<
       const x = ((c + 0.5 + 0.9 * (random() - 0.5)) / cols) * W;
       const y = ((r + 0.5 + 0.9 * (random() - 0.5)) / rows) * H;
       railInto(s, i, x, y, push, amp);
-      if (threads !== null) landInto(s, i, threads);
+      if (threads !== null) landInto(s, i, threads, grain);
     }
   }
   return s;
@@ -616,7 +616,7 @@ const LAND_STEPS = 20;
  * but for the `drift` along it: written into its rails as if it folded there, so finding where it is costs what it always did. (So its `d1` and
  * `d2` are then of its WAY: when it lights is read from its folds before this, `evenRailsOf`.)
  */
-function landInto(s: Species, i: number, threads: Float32Array): void {
+function landInto(s: Species, i: number, threads: Float32Array, grain = false): void {
   const from = GENTLE.share * GENTLE.open;
   const step = (GENTLE.far - from) / LAND_STEPS;
   const d1 = s.d1[i];
@@ -642,8 +642,9 @@ function landInto(s: Species, i: number, threads: Float32Array): void {
     const now = threads[((y | 0) & (TH - 1)) * TW + ((x | 0) & (TW - 1))];
     if (was > GENTLE.thick && now < was) {
       // Not all on one line, or the web is a net of wire: each stays a little short of it or a little past it, the farther the thicker it is
-      // there, so a knot is a crowd. (Its luck goes by where it started: the same wherever it is asked for.)
-      const roll = hash(Math.round(s.qx[i] * 16777216), Math.round(s.qy[i] * 16777216), 31);
+      // there, so a knot is a crowd. (A galaxy's luck is its patch's, so its dot stands as its patch does, at every DETAIL, and two that meet by
+      // their patches are drawn together; a grain's is its own.)
+      const roll = hash(grain ? i : patchAt(s.qx[i], s.qy[i]), grain ? 32 : 31);
       const luck = ((roll & 1023) + ((roll >>> 10) & 1023) + ((roll >>> 20) & 1023)) / 511.5 - 3;
       const off = Math.min(GENTLE.widest, GENTLE.loose + GENTLE.crowd * was) * (W / GW) * luck;
       const land = Math.max(from, from + (k - 1) * step + off / Math.max(1e-6, Math.hypot(s.px[i], s.py[i])));
@@ -745,7 +746,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   const lattice = latticeOf(detail, options.share ?? 1);
   PUSHES.set(ripples, push);
   const threads = threadsOf({ n, ripples, constants });
-  const goo = makeSpecies(lattice.goo[0], lattice.goo[1], hash(CYCLICAL_SEED, 8, u, n), push, amp, threads);
+  const goo = makeSpecies(lattice.goo[0], lattice.goo[1], hash(CYCLICAL_SEED, 8, u, n), push, amp, threads, true);
   const matter = makeSpecies(lattice.matter[0], lattice.matter[1], hash(CYCLICAL_SEED, 9, u, n), push, amp, threads);
 
   // Each hole's place in its ripples, as an unscaled push (the picture and the swallowing both read it).
