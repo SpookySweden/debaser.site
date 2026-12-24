@@ -1,19 +1,19 @@
 /*
  * THE WHOLE, truly round: the web on a space that closes on itself evenly (the skin of a ball one dimension up), so that the point farthest from the centre is one place,
  * and an even shell when the drawing is made round the centre. (A box that goes round has corners there: eight patches.)
- *   node Temp/WHOLE/round.cjs <out folder> --left 0.62 [--ways 0,0.2,0.38,0.55,0.75,1] [--way 0.35:-0.18:-0.92] [--w 384] [--N 256] [--chart 0.62] [--set round=1,...]
+ *   node Temp/WHOLE/round.cjs <out folder> [--left 0.62,... ] [--ways 0,0.2,0.38,0.55,0.75,1] [--way 0.35:-0.18:-0.92] [--w 384] [--N 256] [--chart 0.62] [--set round=1,...]
  * The web: ripples even in four directions, read on the skin (so they are even there and nothing repeats); gathered in one step (`hull3`'s way) on a chart that keeps angles (seen from
  * the far point; its scale changes slowly, so the push is only scaled with it).
  * The drawing: a true map of the whole ROUND A PLACE: every other place in its own direction and at its own distance. The place moves from the centre to the far point as one comes in.
  * The dark lies on every side of the last place, so also between it and anyone outside: the eye goes in through the shell first, while the shell is still all round, and then the rest closes behind it.
- * `--left`: how wide the last lit place still is (radius, as an angle; pi is all). `--way`: from which side one comes in. The web is one and the same in all pictures.
+ * `--left`: how wide the last lit place still is (radius, as an angle; pi is all), for each picture: it closes while one comes in. `--way`: from which side one comes in. The web is one and the same in all pictures.
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), { R } = B;
 void lib;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { round: 1, box: 2.4, tile: 0.6, grow: 1.05, hair: 1.6, keep: 0.14, pull: 1.6, reach: 0.17, veil: 0.72, bright: 5, steep: 2.1, lift: 1, most: 160, blur: 0.8, stand: 0.86 };
+const SET = { round: 1, box: 2.4, tile: 0.6, grow: 1.05, hair: 1.6, keep: 0.14, pull: 1.5, reach: 0.09, inside: 1.5, veil: 0.72, bright: 5, steep: 2.1, lift: 1, most: 160, blur: 0.8, stand: 0.86 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, Y = Number(opt('chart', 0.62)), cell = (2 * Y) / N, M = 64, M4 = M ** 4, cycle = R.makeCycle(0, Number(opt('n', 456))), t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`), clamp = (v) => Math.max(0, Math.min(1, v));
 fs.mkdirSync(out, { recursive: true });
@@ -50,17 +50,17 @@ const at = [new Float32Array(N3), new Float32Array(N3), new Float32Array(N3)], h
 { const up = least(new Float64Array(T)); for (let i = 0; i < N3; i += 1) up[i] = -up[i]; least(up); let far = 0; for (let z = 1; z < N - 1; z += 1) for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) { const i = (z * N + y) * N + x, off = T[i] + up[i], free = off < 0.02 ? 1 - off * 50 : 0, k = free + (1 - free) * SET.keep, own = [x, y, z]; [1, N, N * N].forEach((s, q) => { const a = 0.5 * (T[i + s] - T[i - s]), b = -0.5 * (up[i + s] - up[i - s]); at[q][i] = (own[q] + 0.5 + b + (a - b) * k) * cell - Y; hot[i] += (a - b) ** 2; far = Math.max(far, Math.abs(a)); }); } say(`gathered; the longest way ${far.toFixed(0)} squares of ${N}`); }
 
 /* ------------------------------------------------------------------ the drawing */
-const w = Number(opt('w', 384)), h = Math.round((w * 9) / 16), FINE = 2, W = w * FINE, H = h * FINE, SLABS = 40, LEFT = Number(opt('left', 0.62)), ground = P.GROUNDS.signal, hex = P.hex, mixed = (a, b, t) => a.map((v, q) => v + (b[q] - v) * t), DEEP = hex('royal-blue'), VIOLET = hex('orchid'), ROSE = hex('light-red'), GOLD = hex('daffodil'), AMBER = hex('tangerine'), PALE = hex('vellum'), RED = hex('deep-red');
+const w = Number(opt('w', 384)), h = Math.round((w * 9) / 16), FINE = 2, W = w * FINE, H = h * FINE, SLABS = 40, lefts = opt('left', '0.62,0.62,0.62,0.55,0.44,0.34').split(',').map(Number), ground = P.GROUNDS.signal, hex = P.hex, mixed = (a, b, t) => a.map((v, q) => v + (b[q] - v) * t), DEEP = hex('royal-blue'), VIOLET = hex('orchid'), ROSE = hex('light-red'), GOLD = hex('daffodil'), AMBER = hex('tangerine'), PALE = hex('vellum'), RED = hex('deep-red');
 const INKS = [mixed(DEEP, VIOLET, 0.35), mixed(DEEP, VIOLET, 0.7), mixed(VIOLET, ROSE, 0.35), mixed(ROSE, AMBER, 0.45), mixed(AMBER, GOLD, 0.7), mixed(GOLD, PALE, 0.4), PALE], inkOf = (t) => { const x = clamp(t) * (INKS.length - 1), i = Math.min(INKS.length - 2, Math.floor(x)); return mixed(INKS[i], INKS[i + 1], x - i); }, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16), ease = Far.ease;
 const way = opt('way', '0.35:-0.18:-0.92').split(':').map(Number), wl = Math.hypot(...way), E = way.map((v) => v / wl), side = [E[2], 0, -E[0]], sl = Math.hypot(...side), E2 = side.map((v) => v / sl), E3 = [E[1] * E2[2] - E[2] * E2[1], E[2] * E2[0] - E[0] * E2[2], E[0] * E2[1] - E[1] * E2[0]];
 /** A picture on the way in, `way` 0 (outside, all of it) to 1 (in the last lit place): the one number that says how near the eye is AND where the drawing's middle lies. */
-function picture(z) {
+function picture(z, LEFT) {
   const slide = ease((z - 0.36) / 0.6), th = slide * Math.PI, ct = Math.cos(th), st = Math.sin(th), far0 = 3.2 * Math.PI, d1 = SET.stand * LEFT, off = Math.exp(Math.log(far0) + (Math.log(d1) - Math.log(far0)) * ease(z / 0.42)), stands = (1 - slide) * Math.PI + off, focus = E.map((v) => v * stands), open = 0.5 + 0.8 * ease((z - 0.25) / 0.6), focal = W / 2 / open, first = Math.max(0.03, stands - Math.PI * 1.02), last = stands + Math.PI * 1.02, slabs = Array.from({ length: SLABS }, () => ({ mass: new Float32Array(W * H), hot: new Float32Array(W * H), rim: new Float32Array(W * H) })), depth = (k) => first * (last / first) ** (k / SLABS), slabOf = (d) => Math.floor((SLABS * Math.log(d / first)) / Math.log(last / first));
   // (The eye stands on the side one came from and looks through the last lit place, towards the drawing's middle: right, up, ahead.)
   const ahead = E.map((v) => -v), right = E2, up = E3, eye = 0;
   /** Where a place of the skin (four numbers, the last towards the centre) stands in the drawing. */
   const put = [0, 0, 0, 0], draw = (x, y, z, c) => { const e = x * E[0] + y * E[1] + z * E[2], a = x * E2[0] + y * E2[1] + z * E2[2], b = x * E3[0] + y * E3[1] + z * E3[2], along = c * ct + e * st, out1 = -c * st + e * ct, r = Math.sqrt(out1 * out1 + a * a + b * b) + 1e-12, far = Math.atan2(r, along), k = far / r; put[0] = k * a; put[1] = k * b; put[2] = stands - k * out1; put[3] = k; };
-  const rnd = random(11), J = [0, 1, N, N + 1, N * N, N * N + 1, N * N + N, N * N + N + 1], reach = SET.reach; let drawn = 0;
+  const rnd = random(11), J = [0, 1, N, N + 1, N * N, N * N + 1, N * N + N, N * N + N + 1], reach = SET.reach * Math.min(1, LEFT / 0.5); let drawn = 0;
   /** From the chart onto the skin, moved by the dark's pull: what is near its edge is drawn out towards it; what is past it is gone. Gives how near the edge, 0 at it. */
   const on = [0, 0, 0, 0], place = (a, b, c) => { const q = a * a + b * b + c * c, r = Math.sqrt(q) + 1e-12, g = 2 * Math.atan(r), to = g + SET.pull * reach * Math.exp(-(LEFT - g) / reach); if (to >= LEFT) return -1; const s = Math.sin(to) / r; on[0] = a * s; on[1] = b * s; on[2] = c * s; on[3] = -Math.cos(to); return LEFT - to; };
   for (let z = 2; z < N - 3; z += 1) for (let y = 2; y < N - 3; y += 1) for (let x = 2; x < N - 3; x += 1) {
@@ -71,13 +71,13 @@ function picture(z) {
   // From near to far. The dark is a body: where the line of sight comes into it nothing behind is seen. It has no light and no line.
   const col = new Float32Array(W * H * 3), left = new Float32Array(W * H).fill(1), cosEdge = Math.cos(Math.PI - LEFT);
   slabs.forEach((s, k) => {
-    const mid = (depth(k) + depth(k + 1)) / 2, thick = depth(k + 1) - depth(k), nearby = z < 0.3 ? 1 : ease((mid - 0.05) / (0.3 * LEFT)), even = (((mid / focal) ** 2) * thick) / cell ** 3, r = Math.max(1, Math.min(9, Math.round(((focal / mid) * cell * 2 * SET.blur) / 1.4))), m = P.soft(s.mass, W, H, r, true), q = P.soft(s.hot, W, H, r, true), rim = P.soft(s.rim, W, H, r, true);
+    const mid = (depth(k) + depth(k + 1)) / 2, thick = depth(k + 1) - depth(k), nearby = z < 0.3 ? 1 : ease((mid - 0.12 * LEFT) / (0.5 * LEFT)), even = (((mid / focal) ** 2) * thick) / cell ** 3, r = Math.max(1, Math.min(9, Math.round(((focal / mid) * cell * 2 * SET.blur) / 1.4))), m = P.soft(s.mass, W, H, r, true), q = P.soft(s.hot, W, H, r, true), rim = P.soft(s.rim, W, H, r, true);
     for (let i = 0; i < m.length; i += 1) {
       if (left[i] < 0.02) continue; const u = i % W, v = (i / W) | 0, X = ((u + 0.5 - W / 2) * mid) / focal, Yy = ((v + 0.5 - H / 2) * mid) / focal, Z = stands - mid, far = Math.hypot(X, Yy, Z);
       if (far < Math.PI) { const e = Z / (far + 1e-9), toCentre = Math.cos(far) * ct - Math.sin(far) * e * st; if (toCentre > cosEdge) { left[i] = 0; continue; } }
-      const V = m[i] / even; if (V < 0.08) continue; const t = clamp((Math.log2(V + 0.02) - 0.4 + SET.lift) / 6.2), part = clamp(SET.bright * t ** SET.steep) * nearby, warm = clamp(Math.log2(1 + q[i] / m[i]) / 9), gap = clamp(rim[i] / m[i]);
+      const V = m[i] / even; if (V < 0.08) continue; const t = clamp((Math.log2(V + 0.02) - 0.4 + SET.lift) / 6.2), part = clamp((SET.bright + (SET.inside - SET.bright) * ease((z - 0.22) / 0.2)) * t ** SET.steep) * nearby, warm = clamp(Math.log2(1 + q[i] / m[i]) / 9), gap = clamp(rim[i] / m[i]);
       // Calm and cool in the middle; towards the dark pressed together and gold, then red, then gone.
-      let ink = inkOf(0.12 * warm + 1.0 * t ** 1.3); const gold = ease((1 - gap) / 0.55), red = ease((0.42 - gap) / 0.3); ink = mixed(mixed(ink, mixed(AMBER, GOLD, clamp(0.2 + t)), 0.8 * gold), mixed(RED, ROSE, 0.4 * t), 0.9 * red); const e = part * left[i] * (0.35 + 0.65 * ease(gap / 0.12)) * (1 + 0.35 * gold);
+      let ink = inkOf(0.12 * warm + 1.0 * t ** 1.3); const gold = ease((1 - gap) / 0.55), red = ease((0.42 - gap) / 0.3); ink = mixed(mixed(ink, mixed(AMBER, GOLD, 0.75 * t), 0.72 * gold), mixed(RED, ROSE, 0.4 * t), 0.9 * red); const e = part * left[i] * (0.35 + 0.65 * ease(gap / 0.12)) * (1 + 0.35 * gold);
       for (let g = 0; g < 3; g += 1) col[i * 3 + g] += e * ink[g]; left[i] *= 1 - SET.veil * part;
     }
   });
@@ -86,4 +86,4 @@ function picture(z) {
   void focus; void ahead; void right; void up; say(`way ${z}: the middle ${(slide * 180).toFixed(0)} degrees from the centre, the eye ${off.toFixed(2)} from the far point; ${(drawn / 1e6).toFixed(1)} million places`);
   return px;
 }
-for (const s of opt('ways', '0,0.2,0.36,0.52,0.72,1').split(',').map(Number)) png(path.join(out, `way-${String(Math.round(s * 100)).padStart(3, '0')}.png`), picture(s), w, h, Number(opt('by', 4)));
+for (const [i, s] of opt('ways', '0,0.2,0.36,0.52,0.72,1').split(',').map(Number).entries()) png(path.join(out, `way-${String(Math.round(s * 100)).padStart(3, '0')}.png`), picture(s, lefts[Math.min(lefts.length - 1, i)]), w, h, Number(opt('by', 4)));
