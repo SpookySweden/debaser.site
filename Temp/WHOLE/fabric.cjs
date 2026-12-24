@@ -206,8 +206,10 @@ function carried(cycle, f, NX, NY) {
  * The sheet laid on `w` by `h` squares over a window of the universe (`span` wide, its middle at `cx`, `cy`): for each square its
  * thickness against even, its heat (how unlike the speeds in it are), and what `carried` says, by weight.
  */
-function lay(dots, what, w, h, { cx = W / 2, cy = H / 2, span = W, side = W, sideY = H, open = false } = {}) {
-  const { NX, NY, x, y, vx, vy } = dots, s = w / span, n = w * h, whole = span === W;
+function lay(dots, what, w, h, { cx = W / 2, cy = H / 2, span = W, side = W, sideY = H, open = false, flat = false } = {}) {
+  // (`flat`: places as they are, on a plane that does not go round.)
+  const nearest = flat ? (d) => d : near;
+  const { NX, NY, x, y, vx, vy } = dots, s = w / span, n = w * h, whole = span === W && !flat;
   const m = new Float32Array(n), mu = new Float64Array(n), mv = new Float64Array(n), mm = new Float64Array(n), li = new Float32Array(n), le = new Float32Array(n);
   const weight = (side / NX) * (sideY / NY) * s * s;
   // (`open`: a patch, which does not go round.)
@@ -215,8 +217,8 @@ function lay(dots, what, w, h, { cx = W / 2, cy = H / 2, span = W, side = W, sid
     const a = r * NX + c, b = r * NX + ((c + 1) % NX), d = ((r + 1) % NY) * NX + c, e = ((r + 1) % NY) * NX + ((c + 1) % NX);
     const there = what.there[a];
     if (there <= 0.004) continue;
-    const ax = near(x[a] - cx, W) * s + w / 2, ay = near(y[a] - cy, H) * s + h / 2;
-    const bx = near(x[b] - x[a], W) * s, by = near(y[b] - y[a], H) * s, dx = near(x[d] - x[a], W) * s, dy = near(y[d] - y[a], H) * s, ex = near(x[e] - x[a], W) * s, ey = near(y[e] - y[a], H) * s;
+    const ax = nearest(x[a] - cx, W) * s + w / 2, ay = nearest(y[a] - cy, H) * s + h / 2;
+    const bx = nearest(x[b] - x[a], W) * s, by = nearest(y[b] - y[a], H) * s, dx = nearest(x[d] - x[a], W) * s, dy = nearest(y[d] - y[a], H) * s, ex = nearest(x[e] - x[a], W) * s, ey = nearest(y[e] - y[a], H) * s;
     if (!whole && (ax + Math.max(0, bx, dx, ex) < 0 || ax + Math.min(0, bx, dx, ex) >= w || ay + Math.max(0, by, dy, ey) < 0 || ay + Math.min(0, by, dy, ey) >= h)) continue;
     const most = Math.max(Math.abs(bx), Math.abs(by), Math.abs(dx), Math.abs(dy), Math.abs(ex), Math.abs(ey));
     if (!whole && most > 60 && there > 0) { patchOver(m, mu, mv, mm, li, le, w, h, [ax, ay], [bx, by], [dx, dy], [ex, ey], weight * there, vx[a], vy[a], dots.hot ? dots.hot[a] : 0, what.light[a], what.left[a]); continue; }
