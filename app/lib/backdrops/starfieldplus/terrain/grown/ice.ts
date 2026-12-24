@@ -138,6 +138,7 @@ const DRIFTS_ON = 4;
 /* A FROZEN WORLD'S ICE lies in sheets, with a dome where they are broad, and runs out of them in tongues (`flow.ts`) where there are valleys. */
 /** Where a sheet ends it ends in lobes, round toward the bare ground and with clefts between: how much its book is moved by them, and their waves (radians). */
 const LOBES = [0.085, 0.045];
+const AT_LARGE_OVER = 5;
 const LOBE_WAVE = [0.13, 0.052];
 const CLEFT = 0.32;
 export function lobeAt(w: World, x: number, y: number, z: number): number {
@@ -156,9 +157,9 @@ const domeOf = (far: number): number => Math.sqrt(2 * DOME * Math.max(0, far));
 /** Near its edge a piece measures for itself how far that is: all of it to so many samples, none from so many on. */
 const OWN_FAR = [7, 13];
 /** A tongue is so thick in its middle, of what ice that bends under its own weight would be. */
-const TONGUE_THICK = 0.72;
+const TONGUE_THICK = 1.05;
 /** Its trough: so much of `deepOf`; the wall of rubble along each edge, how high (heights) and how wide (halves of its width). */
-const TROUGH = 0.62;
+const TROUGH = 0.95;
 const RIDGE = 0.016;
 const RIDGE_WIDE = 0.55;
 
@@ -175,11 +176,20 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
   const iceWas = new Float32Array(cells);
   const ice = new Float32Array(cells);
   const frozen = w.kind === 'ice';
+  // (A frozen world's ice goes by the land at large: a sheet runs over hill and hollow alike, and has no holes for them.)
+  const large = new Float32Array(frozen ? cells : 0);
+  if (frozen) {
+    for (let c = 0; c < cells; c += 1) {
+      const t = heat[c] - LAPSE * Math.max(0, h[c]);
+      large[c] = budget(t, h[c] > 0 ? wet[c] : snowAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]), sky);
+    }
+    calmer(large, next, AT_LARGE_OVER);
+  }
   for (let k = count - 1; k >= 0; k -= 1) {
     const c = order[k];
     if (h[c] <= 0) continue;
     const t = heat[c] - LAPSE * h[c];
-    bal[c] = budget(t, wet[c], sky) + (frozen ? lobeAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]) : 0);
+    bal[c] = frozen ? large[c] + lobeAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]) : budget(t, wet[c], sky);
     iceQ[c] = leftOf(iceQ[c], bal[c], size[c] * s * s, s, sky);
     iceWas[c] = leftOf(iceWas[c], budget(t - COLDER, wet[c], sky), size[c] * s * s, s, sky);
     if (rec[c] < 0) continue;
@@ -195,7 +205,7 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
       const t = domeOf(deep[c]);
       ice[c] = bal[c] > 0 ? Math.max(0, h[c] + (base[c] - h[c]) * (t / (t + DROWNS)) + t - h[c]) : 0;
     }
-    Object.assign(world, { sky, bal, iceQ, iceWas, ice, flow, deep, base });
+    Object.assign(world, { sky, bal, iceQ, iceWas, ice, flow, deep, base, large });
     return;
   }
   for (let k = 0; k < count; k += 1) {
@@ -205,6 +215,19 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
     ice[c] = thickOver(h[c], Math.max(0, h[j]) + ice[j], s) ;
   }
   Object.assign(world, { sky, bal, iceQ, iceWas, ice });
+}
+/** Each cell of the net toward the mean of the eight about it, so often. */
+function calmer(g: Float32Array, next: Int32Array, times: number): void {
+  const cells = g.length;
+  const old = new Float32Array(cells);
+  for (let r = 0; r < times; r += 1) {
+    old.set(g);
+    for (let c = 0; c < cells; c += 1) {
+      let sum = 0;
+      for (let d = 0; d < 8; d += 1) sum += old[next[c * 8 + d] < 0 ? c : next[c * 8 + d]];
+      g[c] = old[c] * 0.3 + (sum / 8) * 0.7;
+    }
+  }
 }
 /** How far each cell in a sheet is from that sheet's edge or the sea (radians), and the land at large under it. */
 function sheetOf(h: Float32Array, bal: Float32Array, next: Int32Array, far: Float32Array): { deep: Float32Array; base: Float32Array } {
@@ -227,22 +250,11 @@ function sheetOf(h: Float32Array, bal: Float32Array, next: Int32Array, far: Floa
       moved = true;
     }
   }
-  const old = new Float32Array(cells);
-  const calmer = (g: Float32Array, times: number): void => {
-    for (let r = 0; r < times; r += 1) {
-      old.set(g);
-      for (let c = 0; c < cells; c += 1) {
-        let sum = 0;
-        for (let d = 0; d < 8; d += 1) sum += old[Math.max(0, next[c * 8 + d])];
-        g[c] = old[c] * 0.3 + (sum / 8) * 0.7;
-      }
-    }
-  };
   // (The edge runs between two cells, not on one.)
   for (let c = 0; c < cells; c += 1) if (deep[c] > 0) deep[c] = Math.min(deep[c], 2) - s / 2;
-  calmer(deep, 2);
+  calmer(deep, next, 2);
   const base = Float32Array.from(h, (v) => Math.max(0, v));
-  calmer(base, 4);
+  calmer(base, next, 4);
   return { deep, base };
 }
 /** How thick ice lies on ground at `g`, `step` up its way from where its surface stands at `low`. */
@@ -388,13 +400,22 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
     for (let v = 0; v < half; v += 1) {
       for (let u = 0; u < half; u += 1) {
         facePoint(f, a0 + ((u * 2 - PAD) / CORE) * side, b0 + ((v * 2 - PAD) / CORE) * side, P);
-        lobes[v * half + u] = lobeAt(w, P[0], P[1], P[2]);
+        netAt(P[0], P[1], P[2]);
+        lobes[v * half + u] = onNet(world.large as Float32Array);
+      }
+    }
+    // (Read straight between the net's cells it has their corners.)
+    for (let n = 0; n < (l === 1 ? 2 : 3); n += 1) calm(lobes, lobes, new Float32Array(half * half), half);
+    for (let v = 0; v < half; v += 1) {
+      for (let u = 0; u < half; u += 1) {
+        facePoint(f, a0 + ((u * 2 - PAD) / CORE) * side, b0 + ((v * 2 - PAD) / CORE) * side, P);
+        lobes[v * half + u] += lobeAt(w, P[0], P[1], P[2]);
       }
     }
     yield;
   }
   const wet = new Float32Array(wide * wide);
-  for (let y = 0; y < wide; y += 1) {
+  for (let y = 0; y < wide && !frozen; y += 1) {
     for (let x = 0; x < wide; x += 1) {
       facePoint(f, a0 + ((x * every - PAD) / CORE) * side, b0 + ((y * every - PAD) / CORE) * side, P);
       wet[y * wide + x] = snowAt(w, P[0], P[1], P[2]);
@@ -409,6 +430,11 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
     if (h[i] <= 0) continue;
     const x = i % N;
     const y = (i - x) / N;
+    if (frozen) {
+      bal[i] = read(lobes, half, x / 2, y / 2);
+      if (bal[i] > 0) any = true;
+      continue;
+    }
     const a = a0 + ((x - PAD) / CORE) * side;
     const c = b0 + ((y - PAD) / CORE) * side;
     const m = 1 + a * a + c * c;
@@ -420,7 +446,7 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
       q[i] += two[0];
       was[i] += two[1];
     }
-    bal[i] = budget(t, snow, sky) + (frozen ? read(lobes, half, x / 2, y / 2) : 0);
+    bal[i] = budget(t, snow, sky);
     q[i] = leftOf(q[i], bal[i], cell, s, sky);
     was[i] = leftOf(was[i], budget(t - COLDER, snow, sky), cell, s, sky);
     if (was[i] > 0) any = true;
@@ -459,7 +485,7 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
     if (lakes) handed = true;
     yield;
   }
-  if (!any && !handed) {
+  if (!any && !handed && !frozen) {
     rooms.push(room);
     return;
   }
