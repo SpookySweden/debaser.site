@@ -80,8 +80,8 @@ const shadowGone = (level: number): number => 0.3 * smooth(Math.log2(cellOf(leve
 /** A sheet's own tone, whatever its height: no tone changes because a height was passed. */
 const PLAIN = 2;
 /** A great step begins to stand from so many cells tall, and stands whole from the second. */
-const GREAT_NONE = 2.5;
-const GREAT_WHOLE = 5;
+const GREAT_NONE = 8;
+const GREAT_WHOLE = 12;
 /** The sheets begin to stand where a cell covers less ground than this (radians), and stand whole from here: over it the land's shape is said by its light alone. */
 const STANDS_NONE = 0.00008;
 const STANDS_WHOLE = 0.000025;
@@ -145,7 +145,7 @@ export type Net = {
   lean: Float32Array;
   /** ...and the shore's own wall, which faces the water. */
   shoreLean: Float32Array;
-  greatBy: Great | null;
+  greatBy: (Great | null)[];
   /** THE FOLDS of a dune field on it (null: none): over nought on the steep side of a ridge, and on the upper half of its long one. */
   slip: Float32Array | null;
   rise: Float32Array | null;
@@ -289,7 +289,7 @@ function netOf(t: Tile): Net {
   let b = s.net;
   if (b !== undefined) {
     const o = t.parent;
-    if (b.greatBy === null || b.greatBy === mapOf(t)) {
+    if (sameMaps(t, b.greatBy)) {
       if (b.cast !== castOf(t, o)) shadeNet(b);
       return b;
     }
@@ -309,7 +309,7 @@ function netOf(t: Tile): Net {
   const oj = o === null ? 0 : (t.j & 1) * (N - 1);
   const on = o === null ? EVERY : 1;
   b = {
-    t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN), lie: NONE, steep: new Float32Array(NN), upSteep: new Float32Array(NN), says: null, upSays: null, great: new Uint8Array(N2), lean: NONE, shoreLean: NONE, greatBy: null, slip: null, rise: null, waves: null, dark: new Float32Array(NN), lit: new Float32Array(NN), upLit: new Float32Array(NN), thrown: new Float32Array(NN), upThrown: new Float32Array(NN),
+    t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN), lie: NONE, steep: new Float32Array(NN), upSteep: new Float32Array(NN), says: null, upSays: null, great: new Uint8Array(N2), lean: NONE, shoreLean: NONE, greatBy: [], slip: null, rise: null, waves: null, dark: new Float32Array(NN), lit: new Float32Array(NN), upLit: new Float32Array(NN), thrown: new Float32Array(NN), upThrown: new Float32Array(NN),
     pond: null, upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), peak: new Float32Array(N2), upPeak: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2), upLake: new Float32Array(N2),
     broad: new Float32Array(N2), upBroad: new Float32Array(N2), tone: new Float32Array(N2), upTone: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), gBend: new Float32Array(N2 / 4), bBend: new Float32Array(16), bLow: new Float32Array(16), bTop: new Float32Array(16), bOne: new Uint8Array(16),
     key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cu: 0, cv: 0, at0: -1, cast: NaN, used: V.frame,
@@ -427,7 +427,7 @@ function netOf(t: Tile): Net {
     broad[p] = Math.max(1e-6, inTile(R, 1, 0, q, am, cm));
     upBroad[p] = q2 === q ? broad[p] : Math.max(1e-6, inTile(R2, 1, 0, q2, am, cm));
   }
-  if (GROUND.great && GROUND.light && t.level >= GREAT_LEVEL) greatNet(b);
+  if (GROUND.great && GROUND.light && t.level >= GREAT_FROM) greatNet(b);
   if (GROUND.folds && GROUND.light && t.level >= FOLDS_FROM && t.biome.includes(BIOME.DUNES)) foldNet(b);
   for (let g = 0; g < N2 / 4; g += 1) gBend[g] = Math.max(bendOver(h, ((g / 8) | 0) * 4 * N + (g & 7) * 4, 1), bendOver(up, ((g / 8) | 0) * 4 * N + (g & 7) * 4, 1));
   for (let g = 0; g < 16; g += 1) bBend[g] = Math.max(bendOver(h, (g >> 2) * 8 * N + (g & 3) * 8, 2), bendOver(up, (g >> 2) * 8 * N + (g & 3) * 8, 2));
@@ -484,35 +484,54 @@ function steepOn(lie: Float32Array, out: Float32Array, every: number): void {
 /** SHADE HAS THREE STEPS near the ground (NEAR.md, 5): lit by the whole sky, level ground sees all of it, a slope less, a steep one least. From so steep a land on (heights a radian) it is a slope's, and a steep one's. */
 const SHADE_SLOPE = 4.5;
 const SHADE_STEEP = 9;
-/** The one map that says where great steps stand, for a tile as fine as it or finer. */
-function mapOf(t: Tile): Great {
-  let q = t;
-  while (q.parent !== null && q.level > GREAT_LEVEL) q = q.parent;
+/** Steps are carried by tiles one level broader than the map that says where they stand, and by all finer ones: a cliff is long and few cells tall from so far, and a fourth of the pieces draws it. */
+const GREAT_FROM = GREAT_LEVEL - 1;
+/** The one map that says where great steps stand, for quarter `n` of a tile (all of it, where the tile is as fine as that map or finer); null: not baked yet (it is asked for). */
+function mapOf(t: Tile, n: number): Great | null {
+  let q: Tile | null = t;
+  if (t.level < GREAT_LEVEL) {
+    q = t.children[n];
+    if (q === null) { finest(V.wt, t.face, t.a0 + ((n & 1) + 0.5) * t.side * 0.5, t.b0 + ((n >> 1) + 0.5) * t.side * 0.5, GREAT_LEVEL, V.frame); return null; }
+    if (q.asked) return null;
+    q.used = V.frame;
+  } else while (q.parent !== null && q.level > GREAT_LEVEL) q = q.parent;
   return greatOf(V.wt, q, FAMILY, V.frame, V.clock);
+}
+function sameMaps(t: Tile, was: (Great | null)[]): boolean {
+  for (let n = 0; n < was.length; n += 1) if (mapOf(t, n) !== was[n]) return false;
+  return true;
 }
 const SAID = new Float64Array(WIDE * N * SAYS);
 /** THE GREAT STEPS of a tile's net: the one map read at its places, by the smooth ground's own weights; and what each patch has of them. */
 function greatNet(b: Net): void {
   const { t, wet, upWet, top, how } = b;
-  const g = mapOf(t);
-  b.greatBy = g;
-  if (!g.any) return;
-  let q = t;
-  while (q.parent !== null && q.level > GREAT_LEVEL) q = q.parent;
-  const L = g.of, step = ((t.side / q.side) * (TILE - 1)) / (N - 1), reach = (WIDE - TILE) / 2;
-  const at = (from: number, n: number, i: number): number => { const u = from + n * step + reach - 1, k = Math.floor(u), f = u - k, e = 1 - f; WGT[0] = (e * e * e) / 6; WGT[1] = (3 * f * f * f - 6 * f * f + 4) / 6; WGT[2] = (3 * e * e * e - 6 * e * e + 4) / 6; WGT[3] = (f * f * f) / 6; return k + i; };
-  const i0 = ((t.a0 - q.a0) / q.side) * (TILE - 1), j0 = ((t.b0 - q.b0) / q.side) * (TILE - 1);
-  const from = Math.floor(j0 + reach - 1), to = Math.min(WIDE - 1, Math.floor(j0 + (N - 1) * step + reach - 1) + 3);
+  const own = new Float32Array(NN * SAYS), R = N * SAYS, reach = (WIDE - TILE) / 2;
+  const parts = t.level < GREAT_LEVEL ? 4 : 1, wide = parts === 4 ? (N - 1) / 2 : N - 1;
   let any = false;
-  for (let x = 0; x < N; x += 1) {
-    const k = at(i0, x, 0), w0 = WGT[0], w1 = WGT[1], w2 = WGT[2], w3 = WGT[3];
-    for (let j = from; j <= to; j += 1) for (let c = 0, m = (j * WIDE + k) * SAYS, o = (j * N + x) * SAYS; c < SAYS; c += 1, m += 1, o += 1) SAID[o] = L[m] * w0 + L[m + SAYS] * w1 + L[m + 2 * SAYS] * w2 + L[m + 3 * SAYS] * w3;
+  b.greatBy = [];
+  for (let n = 0; n < parts; n += 1) b.greatBy.push(mapOf(t, n));
+  for (let n = 0; n < parts; n += 1) {
+    const g = b.greatBy[n];
+    if (g === null || !g.any) continue;
+    any = true;
+    let q = t;
+    if (parts === 4) q = t.children[n] as Tile;
+    else while (q.parent !== null && q.level > GREAT_LEVEL) q = q.parent;
+    const L = g.of, step = ((t.side / q.side) * (TILE - 1)) / (N - 1), x0 = parts === 4 ? (n & 1) * wide : 0, y0 = parts === 4 ? (n >> 1) * wide : 0;
+    const at = (from: number, k: number): number => { const u = from + k * step + reach - 1, c = Math.floor(u + 1e-9), f = Math.max(0, u - c), e = 1 - f; WGT[0] = (e * e * e) / 6; WGT[1] = (3 * f * f * f - 6 * f * f + 4) / 6; WGT[2] = (3 * e * e * e - 6 * e * e + 4) / 6; WGT[3] = (f * f * f) / 6; return c; };
+    const i0 = ((t.a0 - q.a0) / q.side) * (TILE - 1), j0 = ((t.b0 - q.b0) / q.side) * (TILE - 1);
+    const from = Math.floor(j0 + y0 * step + reach - 1 + 1e-9), to = Math.min(WIDE - 1, Math.floor(j0 + (y0 + wide) * step + reach - 1 + 1e-9) + 3);
+    for (let x = x0; x <= x0 + wide; x += 1) {
+      const k = at(i0, x), w0 = WGT[0], w1 = WGT[1], w2 = WGT[2], w3 = WGT[3];
+      for (let j = from; j <= to; j += 1) for (let c = 0, m = (j * WIDE + k) * SAYS, o = (j * N + x) * SAYS; c < SAYS; c += 1, m += 1, o += 1) SAID[o] = L[m] * w0 + L[m + SAYS] * w1 + L[m + 2 * SAYS] * w2 + L[m + 3 * SAYS] * w3;
+    }
+    for (let y = y0; y <= y0 + wide; y += 1) {
+      const k = at(j0, y), w0 = WGT[0], w1 = WGT[1], w2 = WGT[2], w3 = WGT[3];
+      for (let c = x0 * SAYS, m = k * R + c, o = y * R + c, e = (x0 + wide + 1) * SAYS; c < e; c += 1, m += 1, o += 1) own[o] = SAID[m] * w0 + SAID[m + R] * w1 + SAID[m + 2 * R] * w2 + SAID[m + 3 * R] * w3;
+    }
   }
-  const own = new Float32Array(NN * SAYS), R = N * SAYS;
-  for (let y = 0; y < N; y += 1) {
-    const k = at(j0, y, 0), w0 = WGT[0], w1 = WGT[1], w2 = WGT[2], w3 = WGT[3];
-    for (let n = 0, m = k * R, o = y * R; n < R; n += 1, m += 1, o += 1) own[o] = SAID[m] * w0 + SAID[m + R] * w1 + SAID[m + 2 * R] * w2 + SAID[m + 3 * R] * w3;
-  }
+  if (!any) return;
+  any = false;
   // (A brook or a pond too small for that map: the land about it lies as it lies. By each map's own water, or two tiles of different maps came apart along the side they share.)
   const up = own.slice();
   for (const [A, W1] of [[own, wet], [up, upWet]] as const) for (let k = 0, o = 0; k < NN; k += 1, o += SAYS) {
@@ -551,8 +570,10 @@ function greatNet(b: Net): void {
   }
 }
 const WGT = new Float64Array(4);
-/** The ridges of a dune field are drawn from tiles this fine (their places 0.001 apart, a ridge 0.005 long): none on the map over it, so they grow in as a line and then a band. */
-const FOLDS_FROM = 6;
+/** The ridges of a dune field are drawn from tiles this fine (their places 0.0005 apart, a ridge 0.005 long): none on the map over it, so they grow in as a line and then a band. */
+const FOLDS_FROM = 7;
+/** On a world of sand that map is read as soon as a cell covers less ground than this (radians): a ridge is 30 cells long then. (The map over it is too broad to cut a ridge from: they came out as rows of crumbs.) */
+const FOLDS_AT = 0.00017;
 /**
  * DUNES ARE TOLD BY THEIR LIGHT ALONE (NEAR.md, 9; FITS.md, 3): the land has the ridges already (dunes.ts); the map the light near the ground is read off is too broad for them. So the light of each side is cut along
  * the crest itself. (GROWN.dunes, once it is on, has its own crests: its law goes in here, in the place of `ridgeAt`.)
@@ -900,7 +921,7 @@ function shadeNet(b: Net): void {
     const away = -east, weak = 0.06 * (1 - smooth(Math.abs(away) / 0.35));
     // (Straight over them there is no side to tell.)
     for (const [L1, D1, level, every] of [[lit, b.dark, t.level, 1], [upLit, UP_DARK, t.level - 1, 2]] as const) {
-      const thin = weak + (level < FOLDS_FROM ? 1.2 : level === FOLDS_FROM ? 0.03 : 0);
+      const thin = weak + (level < FOLDS_FROM ? 0.4 : 0);
       foldIn(away > 0 ? D1 : L1, b.slip, b.waves, thin, every);
       foldIn(away > 0 ? L1 : D1, b.rise, b.waves, thin + 0.05, every);
     }
@@ -1037,6 +1058,8 @@ let LOW = new Float64Array(0);
 /** By how far off (evenly by the root of it): the level wanted there, how much ground a cell covers along the way we look, how many cells a height stands tall, how much haze there is. */
 const TAB = 1024;
 const tL = new Float32Array(TAB + 2);
+/** ...and the level its samples' own size asks for, before what the great steps and the dunes ask. */
+const tOwn = new Float32Array(TAB + 2);
 const tLong = new Float32Array(TAB + 2);
 const tTall = new Float32Array(TAB + 2);
 const tPart = new Float32Array(TAB + 2);
@@ -1052,7 +1075,7 @@ const glide = (n: number, level: number): number => {
 };
 /** How far the sheets stand up as steps there (0: the land lies as it lies, and only its light says its shape; 1: whole). */
 const tStand = new Float32Array(TAB + 2);
-/** ...and how far the great steps do, by how tall one is in the picture: none at 2.5 cells, whole at 5. */
+/** ...and how far the great steps do, by how tall one is in the picture: GREAT_NONE and GREAT_WHOLE. */
 const tGreat = new Float32Array(TAB + 2);
 /** ...and the near ground's own ways of drawing, by which map is read there. */
 const tNear = new Float32Array(TAB + 2);
@@ -2115,7 +2138,8 @@ function visit(t: Tile): void {
   const a = t.a0 + t.side / 2, c = t.b0 + t.side / 2;
   t.used = V.frame;
   const want = tL[far(off)] - t.level;
-  if (want < SOONER - MOVE.ahead || t.level >= MOST_LEVEL - 1) {
+  // (Where only the steps or the dunes ask for this map, no finer one is on its way: asked for ahead all the same, the four under each filled the world's store and drove out what was in use.)
+  if (want < SOONER - MOVE.ahead || (want < 1 && tOwn[far(off)] - t.level < SOONER - MOVE.ahead) || t.level >= MOST_LEVEL - 1) {
     DRAWN.push(t);
     tile(netOf(t), -1);
     return;
@@ -2595,11 +2619,14 @@ export function netDraw(v: PaperView, c: NetView): void {
     tLong[n] = long;
     tStand[n] = !GROUND.light ? 1 : !GROUND.steps ? 0 : smooth(Math.log2(STANDS_NONE / wide) / Math.log2(STANDS_NONE / STANDS_WHOLE));
     tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));
-    // (They stand only where the map that says where they do is drawn, or a finer one; so there the ground is read no coarser on the move.)
-    const still = tL[n] + MOVE.by;
-    tGreat[n] = GROUND.great && GROUND.light ? smooth((GREAT * tTall[n] - GREAT_NONE) / (GREAT_WHOLE - GREAT_NONE)) * smooth((still - GREAT_LEVEL - 0.2) / 0.5) : 0;
-    tNear[n] = smooth(still - GREAT_LEVEL + 0.6);
-    if (tGreat[n] > 0) tL[n] = Math.max(tL[n], Math.min(still, GREAT_LEVEL + 0.85));
+    // THE GREAT STEPS go by nearness alone, never by an angle: how many cells tall one would be, seen squarely. (By how tall it is SEEN, or by a map that is read broader where the land lies flat to us, a cliff of thirty rows sank
+    // into the plain as one came down toward it.) So where they stand the map that says where is read, or a finer one, however flat the land lies and however fast it goes by.
+    const cells = (GREAT * lift) / wide;
+    tOwn[n] = tL[n];
+    tGreat[n] = GROUND.great && GROUND.light ? smooth((cells - GREAT_NONE) / (GREAT_WHOLE - GREAT_NONE)) : 0;
+    if (GROUND.great && GROUND.light) tL[n] = Math.max(tL[n], GREAT_FROM + 0.85 - 3 * Math.max(0, Math.log2(GREAT_NONE / cells)));
+    if (GROUND.folds && GROUND.light && v.wt.world.kind === 'desert') tL[n] = Math.max(tL[n], FOLDS_FROM + 0.85 - 3 * Math.max(0, Math.log2(wide / FOLDS_AT)));
+    tNear[n] = GROUND.great ? smooth((cells - GREAT_WHOLE) / GREAT_WHOLE) : 0;
     let part = 0;
     if (c.thick > 0) {
       const zz = c.hazeK / (facing + 0.06);
