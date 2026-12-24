@@ -95,7 +95,7 @@ function shellAhead(state: StarState, book: Book, k: number, sun: SunNow, ways: 
 /** How many shells the last picture drew, and how wide the widest of them was, in cells (read by the check). */
 export const endsDrawn = { shells: 0, flashes: 0, wide: 0 };
 
-/** From so many cells to its rim (when it has run its course) a sun's shells are made at every picture; smaller ones take turns, one a picture: there may be a dozen of them all over a galaxy, and they took the time from the one before you. */
+/** From so many cells to its rim (when it has run its course) a sun's shells have their full share of a picture's time; a smaller one a quarter of it. */
 const LARGE = 24;
 /** The shells and the flashes, the farthest first, under the bodies. */
 export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, still: boolean): void {
@@ -107,10 +107,7 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
   shellsMayBeMade();
   const large = (s: Seen): boolean => { const runs = RUNS[lived.book.end[s.k] as End]; return s.near || runs * s.cells >= LARGE; };
   const many = seen.reduce((n, s) => n + (large(s) ? 1 : 0), 0);
-  const few = seen.length - many;
-  const mine = shellsOf(state);
-  mine.turn = few > 0 ? (mine.turn + 1) % few : 0;
-  let nth = 0;
+  shellsOf(state);
   seen.sort((a, b) => b.depth - a.depth);
   for (const s of seen) {
     const system = state.systems[s.k];
@@ -127,7 +124,7 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
     const begins = Math.min(9, (system.radius * sun.reached) / 52);
     const lobes = sun.end === END.bare && sun.state !== 'gone';
     const before = sun.great && (sun.state === 'swelling' || sun.end === END.dark) && !lobes;
-    shellShare(large(s) ? Math.max(0.25, 1 / many) : nth++ === mine.turn ? 0.5 : 0);
+    shellShare(large(s) ? Math.max(0.25, 1 / many) : 0.25);
     outs.length = 0;
     const wideOf = (n: number): number => begins + ((lobes ? LOBES : runs) - begins) * sun.puff[n].run;
     let widest = 0;

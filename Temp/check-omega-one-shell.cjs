@@ -1,9 +1,11 @@
 /**
  * WHAT A DEAD SUN LETS GO OF IS ONE THING AT EVERY DISTANCE (app/lib/backdrops/starfieldplus/draw-ends.ts GLIDE, shellnear.ts `smaller`), as the coordinator set it, 2026-12-24:
- *   1. how large it is drawn: close by its true size; going out never larger again, never a jump, and never under the smaller of what it is held at and what it is at the galaxy's scale;
- *   2. over a roll of forty steps from its own worlds out to where its galaxy is seen, for a ring and for a blast, with time standing: it is in the picture at every step; its light, a cell of it, is never under 60 in
- *      100 of the brighter end's; its shape, brought to one size, lies on the step before's by more than 80 in 100, and on the very first's by more than 70; and its inks keep their order from the ember out. And the one before you is made whole in time, however many far ones there are;
- *   3. small: it is the large one seen smaller, neighbouring shells run together, cell by cell; its light is the same wherever it falls between the cells, and there is always as much of it, a cell, as when it is large; at the end a small disc, bluer in its middle than at its rim (a ring).
+ *   1. how large it is drawn: as large as it is, smaller by its true share with every roll, never a jump, till a spark of two or three cells is left, which stays;
+ *   2. over a roll of forty steps from its own worlds out to where its galaxy is seen, for a ring and for a blast, with time standing: it is in the picture at every step, at its true size or as a spark; while there is
+ *      room for a shape (nine cells to its rim) that lies on the step before's by more than 80 in 100, and a cell of it is as bright as close by; its inks keep their order from the ember out, to the last. And the one
+ *      before you is made whole in time, however many far ones there are;
+ *   3. small: it is the large one seen smaller, neighbouring shells run together, cell by cell; its light is the same wherever it falls between the cells; a ring's spark is blue in its heart and warm round it;
+ *   4. a blast is mostly holes: its middle is dark beside its rim, most of what is behind its middle is seen, and there is more of it on one side than on the other.
  * Plants (SHELL_PLANT=name, or --plants): each must fail at the claim named. `todays-gap`: its true size and no other, as it was.
  * Run: node Temp/check-omega-one-shell.cjs [--plants]
  */
@@ -14,13 +16,15 @@ const { load } = require('./SPARKLE/kit.cjs');
 const ENDS = 'starfieldplus/draw-ends.ts', SHELL = 'starfieldplus/shellnear.ts', SYSTEMS = 'starfieldplus/draw-systems.ts';
 const PLANTS = {
   'todays-gap': ['2', ENDS, 'GLIDE = { on: true as boolean', 'GLIDE = { on: false as boolean'],
-  'a-jump': ['1', ENDS, 'return more * (1 + (less / more) ** turns) ** (1 / turns);', 'return near * runs > 0.4 * h ? near : mid;'],
-  'grows-again': ['1', ENDS, 'const mid = ((held * h) / runs)', 'const mid = (1 + 0.5 / (1 + far)) * ((held * h) / runs)'],
-  'another-shape': ['2', ENDS, 'lobes ? burst : before ? breath : shell, outs', "lobes ? burst : before ? breath : unit > 1.5 * s.cells ? { ...shell, seed: shell.seed ^ 77, kind: shell.kind === 'ring' ? 'torn' : 'ring' } : shell, outs"],
-  'dims-on-the-way': ['2', ENDS, '(GLIDE.on ? s.veil : s.share)', '(unit > 1.5 * s.cells ? 0.4 : 1)'],
+  'a-jump': ['1', ENDS, 'return more * (1 + (less / more) ** turns) ** (1 / turns);', 'return size > 8 ? size : spark;'],
+  'refuses-to-shrink': ['1', ENDS, 'const { spark, turns } = GLIDE;', 'const { turns } = GLIDE, spark = 60;'],
+  'stays-large-far-off': ['2', ENDS, 'glided(widest * s.cells) / widest', 'glided(Math.max(30, widest * s.cells)) / widest'],
+  'another-shape': ['2', ENDS, 'lobes ? burst : before ? breath : shell, outs', "lobes ? burst : before ? breath : widest * unit < 60 ? { ...shell, seed: shell.seed ^ 77, kind: shell.kind === 'ring' ? 'torn' : 'ring' } : shell, outs"],
+  'dims-on-the-way': ['2', ENDS, '(GLIDE.on ? s.veil : s.share)', '(widest * unit < 40 ? 0.3 : 1)'],
   'out-of-sight-far-off': ['2', SYSTEMS, 'gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0)', 'gd <= farSys && gd < 100'],
   'other-inks': ['2', SHELL, 'to.data[o + c] = (from.data[a + c]', 'to.data[o + (n === 0 ? [2, 1, 0, 3][c] : c)] = (from.data[a + c]'],
-  'shared-with-all': ['2', ENDS, 'shellShare(large(s) ? Math.max(0.25, 1 / many) : nth++ === mine.turn ? 0.5 : 0);', 'shellShare(0.25);'],
+  'a-full-middle': ['4', SHELL, 'bright: 3.6, face: 0.1 }', 'bright: 3.6, face: 1 }'],
+  'a-closed-stone': ['4', SHELL, 'thread: 22, bright: 3.6, face: 0.1 }', 'thread: 1, bright: 1.4, face: 0.6 }'],
   'met-and-missed': ['3', SHELL, 'smaller(sum, Math.max(0, Math.min(4, Math.ceil(Math.log2(side / (2 * far) / 1.25)))))', 'smaller(sum, 0)'],
 };
 if (process.argv.includes('--plants')) {
@@ -50,19 +54,16 @@ const ok = (cond, what) => { assert.ok(cond, what); claims += 1; };
 const EN = K.at('starfieldplus/draw-ends'), SH = K.at('starfieldplus/shellnear');
 
 if (on('1')) {
-  const { held } = EN.GLIDE;
-  for (const [runs, name] of [[30, 'a ring'], [72, 'a blast']]) {
-    // (As the engine has them: a unit of its own ruler is 48 times as wide close by, and 11,000 of them are one of the galaxy's.)
-    let was = Infinity;
-    for (let far = 1e-1; far < 4000; far *= 1.02) {
-      const gal = 264 / far, gear = 1 + 47 / (1 + (far / 0.4) ** 3), near = (264 * gear) / (far * 11_000), size = runs * EN.glided(near, gal, runs, 270);
-      ok(size <= was * 1.0001 && size > 0, `1: ${name}, ${far.toFixed(2)} off: going out it never grows (${was.toFixed(1)} to ${size.toFixed(1)} cells)`);
-      ok(was === Infinity || size > was * 0.9, `1: ${name}, ${far.toFixed(2)} off: no jump (${was.toFixed(1)} to ${size.toFixed(1)} cells)`);
-      ok(size >= runs * near && size > 0.88 * Math.min(held * 270, runs * gal), `1: ${name}, ${far.toFixed(2)} off: never under its true size, what it is held at, or its size at the galaxy's scale (${size.toFixed(1)})`);
-      if (runs * near > 2 * held * 270) ok(size < runs * near * 1.01, `1: ${name}, ${far.toFixed(2)} off: close by it is as large as it is (${(runs * near).toFixed(1)}, ${size.toFixed(1)})`);
-      was = size;
-    }
+  const { spark } = EN.GLIDE;
+  let was = Infinity;
+  for (let size = 900; size > 1e-4; size *= 0.98) {
+    const drawn = EN.glided(size);
+    ok(drawn <= was * 1.0001 && (was === Infinity || drawn > was * 0.97), `1: ${size.toFixed(3)} cells in truth: going out it never grows, and never jumps (${was.toFixed(2)} to ${drawn.toFixed(2)})`);
+    ok(drawn >= Math.max(size, spark) && drawn < 1.13 * Math.max(size, spark), `1: ${size.toFixed(3)} cells in truth: as large as it is, or a spark (${drawn.toFixed(2)})`);
+    if (size > 2 * spark) ok(drawn < 1.01 * size, `1: ${size.toFixed(3)} cells in truth: no larger than it is (${drawn.toFixed(2)})`);
+    was = drawn;
   }
+  ok(spark >= 1.4 && spark <= 2, `1: a spark is two or three cells (${spark} to its rim)`);
 }
 /** A drawing of shells by itself: how much light it adds, cell by cell. */
 const lightOf = (px, w, h) => { const out = [new Float32Array(w * h), new Float32Array(w * h), new Float32Array(w * h)]; const g = K.ground; for (let i = 0; i < w * h; i += 1) if (px[i] !== 0 && px[i] !== g) for (let c = 0; c < 3; c += 1) out[c][i] = Math.max(0, ((px[i] >>> (8 * c)) & 255) - ((g >>> (8 * c)) & 255)); return out; };
@@ -92,8 +93,10 @@ if (on('2')) {
   S.CYCLICAL_CLOCK.now = () => moment;
   NOW.SUNS_LIVE.on = true;
   // What is drawn of the sun looked at, by itself on an empty picture too; and once left out, to see that it is in the picture.
-  const draw = SH.drawShells, met = { of: -1, px: new Uint32Array(w * h), at: null, out: false };
-  SH.drawShells = (px, ww, hh, cx, cy, cells, id, ...rest) => { if (id === met.of) { if (met.out) return; const [, , outs] = rest; met.px.fill(0); draw(met.px, ww, hh, cx, cy, cells, id, ...rest); met.at = { cx, cy, r: Math.max(...outs.map((o) => o.wide)) * cells }; } draw(px, ww, hh, cx, cy, cells, id, ...rest); };
+  const draw = SH.drawShells, saw = EN.endSeen, truth = { cells: 0 };
+  EN.endSeen = (k, sun, depth, x, y, cells, ...rest) => { if (k === met.of) truth.cells = cells; saw(k, sun, depth, x, y, cells, ...rest); };
+  const met = { of: -1, px: new Uint32Array(w * h), at: null, out: false };
+  SH.drawShells = (px, ww, hh, cx, cy, cells, id, ...rest) => { if (id === met.of) { if (met.out) return; const [, , outs] = rest; met.px.fill(0); draw(met.px, ww, hh, cx, cy, cells, id, ...rest); met.at = { cx, cy, r: Math.max(...outs.map((o) => o.wide)) * cells, true: Math.max(...outs.map((o) => o.wide)) * truth.cells }; } draw(px, ww, hh, cx, cy, cells, id, ...rest); };
   for (const [name, on_, from] of [['ring', 30, 1.25], ['blast', 14, 2.8]]) {
     const { dot, sun } = require(`./SUNS-LIVES/cast/cast-${name}.json`);
     const values = { ...K.at('cyclical/looks').OMEGA_DEFAULT, minutes: CYCLE, detail: 'high', cell: 4, pointer: 'ignore', moments: 0, spin: 0, drift: 0, flybys: 0 };
@@ -131,19 +134,21 @@ if (on('2')) {
       const eye = W.galaxyCameraOf(g), far = Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z), at = `2: a ${name}, step ${k} of 40 (${far.toFixed(1)} units off)`;
       ok(met.at !== null, `${at}: it is drawn`);
       const { cx, cy, r } = met.at;
+      ok(met.at.true > 4 ? Math.abs(r / met.at.true - 1) < 0.02 : r < 4.2 && r > 1.4, `${at}: as large as it is, or a spark (${met.at.true.toFixed(2)} cells in truth, ${r.toFixed(2)} drawn)`);
+      const out = Math.max(1.5, r * 0.9);
       let [other, all] = [0, 0];
-      for (let y = Math.max(0, Math.floor(cy - r * 0.9)); y < Math.min(h, cy + r * 0.9); y += 1) for (let x = Math.max(0, Math.floor(cx - r * 0.9)); x < Math.min(w, cx + r * 0.9); x += 1) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < r * 0.9) { all += 1; if (with_[y * w + x] !== without[y * w + x]) other += 1; }
-      ok(r > 4 && other > 0.5 * all, `${at}: and in the picture (${r.toFixed(1)} cells to its rim, ${other} of ${all} cells other than without it)`);
+      for (let y = Math.max(0, Math.floor(cy - out)); y < Math.min(h, cy + out); y += 1) for (let x = Math.max(0, Math.floor(cx - out)); x < Math.min(w, cx + out); x += 1) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < out) { all += 1; if (with_[y * w + x] !== without[y * w + x]) other += 1; }
+      ok(other >= (r < 4 ? 2 : 0.3 * all), `${at}: and in the picture (${r.toFixed(1)} cells to its rim, ${other} of ${all} cells other than without it)`);
       steps.push({ at, r, ...measured(met.px, w, h, cx, cy, r) });
     }
-    const [first, last] = [steps[0], steps[40]], bright = Math.max(first.light, last.light);
-    console.log(`2: ${name}: ${[0, 5, 10, 20, 30, 35, 40].map((k) => `${steps[k].r.toFixed(0)} cells, light ${(steps[k].light / bright).toFixed(2)}`).join('; ')}; least light ${Math.min(...steps.map((q) => q.light / bright)).toFixed(2)}, least on the step before ${Math.min(...steps.slice(1).map((q, k) => overlap(q.plate, steps[k].plate))).toFixed(2)}, on the first ${Math.min(...steps.map((q) => overlap(q.plate, first.plate))).toFixed(2)}; blue from the ember out, near ${first.blues.map((q) => q.toFixed(2)).join(' ')}, far ${last.blues.map((q) => q.toFixed(2)).join(' ')}`);
+    const first = steps[0], room = steps.filter((q) => q.r > 9);
+    console.log(`2: ${name}: ${steps.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells, light ${(q.light / first.light).toFixed(2)}`).join('; ')}; least on the step before, while over nine cells: ${Math.min(...room.slice(1).map((q, k) => overlap(q.plate, room[k].plate))).toFixed(2)}`);
+    ok(first.r > 60 && room.length >= 5 && steps[40].r < 2, `2: a ${name}: from ${first.r.toFixed(0)} cells to its rim down to a spark of ${steps[40].r.toFixed(1)}, ${room.length} steps with room for a shape`);
     steps.forEach((q, k) => {
-      ok(q.light >= 0.6 * bright, `${q.at}: its light is ${(q.light / bright).toFixed(2)} of the brighter end's`);
-      if (k > 0) ok(overlap(q.plate, steps[k - 1].plate) > 0.8, `${q.at}: its shape lies on the step before's by ${overlap(q.plate, steps[k - 1].plate).toFixed(2)}`);
-      ok(overlap(q.plate, first.plate) > 0.7, `${q.at}: its shape lies on the first's by ${overlap(q.plate, first.plate).toFixed(2)}`);
-      ok(q.blues.every((b, n) => Math.abs(b - first.blues[n]) < 0.1), `${q.at}: the same inks from the ember out (blue ${q.blues.map((b) => b.toFixed(2)).join(' ')}; near ${first.blues.map((b) => b.toFixed(2)).join(' ')})`);
-      if (name === 'ring') ok(q.blues.slice(1).every((b, n) => b < q.blues[n] + 0.03) && q.blues[0] > 0.6 && q.blues[4] < 0.45, `${q.at}: blue by the ember, warm at the rim (${q.blues.map((b) => b.toFixed(2)).join(' ')})`);
+      ok(q.light >= (q.r > 9 ? 0.6 : 0.2) * first.light, `${q.at}: its light is ${(q.light / first.light).toFixed(2)} of what it is close by (${q.r.toFixed(1)} cells to its rim)`);
+      if (k > 0 && q.r > 9) ok(overlap(q.plate, steps[k - 1].plate) > 0.8, `${q.at}: its shape lies on the step before's by ${overlap(q.plate, steps[k - 1].plate).toFixed(2)}`);
+      if (q.r > 9) ok(q.blues.every((b, n) => Math.abs(b - first.blues[n]) < 0.1), `${q.at}: the same inks from the ember out (blue ${q.blues.map((b) => b.toFixed(2)).join(' ')}; near ${first.blues.map((b) => b.toFixed(2)).join(' ')})`);
+      if (name === 'ring' && q.r > 9) ok(q.blues.slice(1).every((b, n) => b < q.blues[n] + 0.03) && q.blues[0] > 0.6 && q.blues[4] < 0.45, `${q.at}: blue by the ember, warm at the rim (${q.blues.map((b) => b.toFixed(2)).join(' ')})`);
     });
   }
 }
@@ -172,5 +177,34 @@ if (on('3')) {
     }
     console.log(`3: ${kind}, by its size: ${said.join('; ')}`);
   }
+}
+if (on('3')) {
+  const ways = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 }, px = new Uint32Array(400);
+  SH.shellsMayBeMade(1);
+  SH.drawShell(px, 20, 20, 10.3, 9.8, EN.GLIDE.spark, 41, 0, { seed: 11, kind: 'ring', axis: [0.3, 0.9, 0.3], waist: 0.2, uneven: 0.2 }, { lit: 1, age: 0.4 }, 1, ways, K.ground);
+  const of = (x, y) => [0, 8, 16].map((c) => ((px[y * 20 + x] || K.ground) >>> c) & 255), heart = of(10, 9), rim = [of(9, 9), of(11, 9), of(10, 8), of(10, 10)];
+  ok(heart[2] > heart[0] + 40 && rim.every((c) => c[0] > c[2] + 40) && px.filter((c) => c !== 0).length === 5, `3: a ring's spark: a blue heart (${heart}) and four warm cells round it (${rim[0]})`);
+}
+if (on('4')) {
+  const [w, h, r] = [240, 240, 84], f = { rx: 0.825, ry: 0, rz: -0.565, ux: 0.246, uy: 0.9, uz: 0.359, fx: 0.508, fy: -0.435, fz: 0.743 };
+  const said = [];
+  for (const seed of [11, 4711, 90210, 31337, 77, 1234]) {
+    const px = new Uint32Array(w * h);
+    SH.shellsMayBeMade(1);
+    SH.drawShell(px, w, h, 120, 120, r, 60 + (seed % 17), 0, { seed, kind: 'torn', axis: [0, 1, 0], waist: 0, uneven: 0.55 + (0.45 * ((seed >>> 5) % 97)) / 97 }, { lit: 1, age: 0.4 }, 1, f, K.ground, 0, true);
+    const [red, green, blue] = lightOf(px, w, h), quarters = new Float64Array(8);
+    let [mid, midN, rim, rimN, open] = [0, 0, 0, 0, 0];
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+      const [u, v] = [(x + 0.5 - 120) / r, (y + 0.5 - 120) / r], q = Math.hypot(u, v), l = red[y * w + x] + green[y * w + x] + blue[y * w + x];
+      if (q < 0.5) { mid += l; midN += 1; if (l < 40) open += 1; } else if (q > 0.8 && q < 1.15) { rim += l; rimN += 1; }
+      if (q > 0.7) quarters[Math.floor(((Math.atan2(v, u) + Math.PI) / (2 * Math.PI)) * 8) % 8] += l;
+    }
+    said.push({ seed, mid: mid / midN / (rim / rimN), open: open / midN, side: Math.min(...quarters) / Math.max(...quarters) });
+  }
+  console.log(`4: ${said.map((s) => `${s.seed}: middle ${s.mid.toFixed(2)} of the rim, ${(100 * s.open).toFixed(0)}% of it open, thinnest eighth ${s.side.toFixed(2)} of the brightest`).join('; ')}`);
+  const mean = (key) => said.reduce((n, s) => n + s[key], 0) / said.length;
+  ok(mean('mid') < 0.6, `4: a blast's middle is dark beside its rim (${mean('mid').toFixed(2)} of its light)`);
+  ok(mean('open') > 0.5, `4: and most of its middle lets through what is behind it (${(100 * mean('open')).toFixed(0)}%)`);
+  ok(mean('side') < 0.35, `4: more on one side than on the other (${mean('side').toFixed(2)})`);
 }
 console.log(`ok: ${claims} claims`);

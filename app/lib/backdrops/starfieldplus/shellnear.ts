@@ -111,7 +111,7 @@ const apart = (a: Ways, b: Ways): number => Math.abs(a.fx - b.fx) + Math.abs(a.f
 /** How many suns' new shells may be begun in one picture, and the share of a picture's rows each sun has. */
 const made = { left: 1, share: 1 };
 export const shellsMayBeMade = (suns = 1): void => void Object.assign(made, { left: 1, share: Math.max(0.25, 1 / Math.max(1, suns)) });
-/** The share of a picture's rows the next sun's shells have (0: none, they stay as they were made last, in the light and the size they have now). */
+/** The share of a picture's rows the next sun's shells have. */
 export const shellShare = (share: number): void => void (made.share = share);
 
 const newSkins = (body: Body, side: number): Skins => {
@@ -357,11 +357,11 @@ type Sum = { seen: Laid | null; was: Float32Array; is: Float32Array; next: Float
 type Half = { readonly side: number; readonly data: Float32Array; readonly lo: Int16Array; readonly hi: Int16Array };
 let SUMS = new Map<number, Sum>();
 /** What is kept made is each sky's own (`sky`: whose shells are drawn from now on): a new sky begins with none, or its first pictures were other ones when another sky had been there before it. */
-type Mine = { readonly kept: Map<number, Kept>; readonly sums: Map<number, Sum>; /** Which of its small ones is made next. */ turn: number };
+type Mine = { readonly kept: Map<number, Kept>; readonly sums: Map<number, Sum> };
 const SKIES = new WeakMap<object, Mine>();
 export function shellsOf(sky: object): Mine {
   let mine = SKIES.get(sky);
-  if (mine === undefined) SKIES.set(sky, (mine = { kept: new Map(), sums: new Map(), turn: 0 }));
+  if (mine === undefined) SKIES.set(sky, (mine = { kept: new Map(), sums: new Map() }));
   KEPT = mine.kept;
   SUMS = mine.sums;
   return mine;
