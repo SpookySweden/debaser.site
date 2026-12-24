@@ -8,11 +8,11 @@ const fs = require('node:fs'), path = require('node:path'), zlib = require('node
 const { loader, HOUR } = require('../no-hitch/kit.cjs');
 const ROOT = path.join(__dirname, '..', '..'), MINUTES = 10;
 
-function side(root, { hearth = false, plants = [], f = 0.3, hour = HOUR, w = 384, h = 216, detail = 'high', over = {}, before = () => {} } = {}) {
+function side(root, { hearth = null, plants = [], f = 0.3, hour = HOUR, w = 384, h = 216, detail = 'high', over = {}, before = () => {} } = {}) {
   const L = loader(root, plants), [E, S, O, C] = ['engine.ts', 'cyclical/sim.ts', 'cyclical/dive.ts', 'cyclical/cycle.ts'].map(L);
   S.AUTO.on = false;
   let H = null; try { H = L('starfieldplus/hearth.ts'); } catch (e) { if (hearth) throw e; }
-  if (H) H.HEARTH.on = hearth;
+  if (H && hearth !== null) H.HEARTH.on = hearth;
   // (Its helper by hand: the gas a galaxy asks for runs here, at once or when `late` pictures have gone by.)
   const gas = { late: 0, waits: [] };
   if (hearth) { const T = L('starfieldplus/hearth-helper.ts'), KEEP = path.join(require('node:os').tmpdir(), 'hearth-gas'); T.hearthThread.start = () => { const it = { onmessage: null, onerror: null, terminate() {}, postMessage({ seed }) { gas.waits.push({ left: gas.late, go: () => { const code = require('node:crypto').createHash('sha1').update(['cyclical/hearth-gas.ts', 'cyclical/hearth-map.ts', 'cyclical/hearth-kernel.ts', 'cyclical/hearth-sums.ts'].map((f) => fs.readFileSync(path.join(ROOT, 'app/lib/backdrops', f))).join('')).digest('hex').slice(0, 12), file = path.join(KEEP, `${code}-${seed}`); let map; if (plants.length === 0 && fs.existsSync(file)) { const b = fs.readFileSync(file); map = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } else { const w = L('cyclical/hearth-gas.ts').gasSteps(seed); let q; do q = w.next(); while (!q.done); map = q.value; if (plants.length === 0) { fs.mkdirSync(KEEP, { recursive: true }); fs.writeFileSync(file, Buffer.from(map.buffer)); } } it.onmessage?.({ data: { seed, map } }); } }); } }; return it; }; }
@@ -32,9 +32,9 @@ function side(root, { hearth = false, plants = [], f = 0.3, hour = HOUR, w = 384
   return me;
 }
 /** Lit galaxies of a kind, as the cycle has them now. */
-function dotOf(me, kind, nth = 0) {
+function dotOf(me, kind, nth = 0, stages = ['young', 'burning']) {
   const { cycle, rails } = me.state.cosmos, m = cycle.matter, G = me.L('cyclical/galaxies.ts'); let left = nth;
-  for (let i = Math.floor(m.n / 5); i < m.n; i += 1) { if (rails.matterIn[i] === 1) continue; const p = me.O.dotPlace(me.state.cosmos, i, me.v); if (p.stage !== 'young' && p.stage !== 'burning') continue; const seed = G.galaxySeed(me.state.cosmos.u, me.state.cosmos.n, m, i), spec = G.specOfDot(cycle, m, i, seed); if (spec.kind === kind && (left -= 1) < 0) return i; }
+  for (let i = Math.floor(m.n / 5); i < m.n; i += 1) { if (rails.matterIn[i] === 1) continue; const p = me.O.dotPlace(me.state.cosmos, i, me.v); if (!stages.includes(p.stage)) continue; const seed = G.galaxySeed(me.state.cosmos.u, me.state.cosmos.n, m, i), spec = G.specOfDot(cycle, m, i, seed); if (spec.kind === kind && (left -= 1) < 0) return i; }
   throw new Error(`no ${kind}`);
 }
 function into(me, dot, rest = 0) {

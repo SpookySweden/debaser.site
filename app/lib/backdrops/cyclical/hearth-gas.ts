@@ -4,7 +4,7 @@
  * bubbles are what comes out. Some seconds' work: for a helper thread (`starfieldplus/hearth-helper.ts`), in steps with pauses between.
  *
  * The same on every machine, to the last place, or two people would see two galaxies: what moves is `hearth-kernel.ts` (WebAssembly's sums are the same everywhere), and all it
- * begins with is worked out here by `hearth-sums.ts`. No `Math.exp`, `sin`, `tanh` or their like in this file. (What comes from the field is rounded first.)
+ * begins with is worked out here by `hearth-sums.ts`. No `Math.exp`, `sin`, `tanh` or their like in this file, nor `**`. (What comes from the field is rounded first.)
  * Lengths in the galaxy's radius, speeds in its turning speed.
  */
 import { BOX, MAPS, SIDE } from '../starfieldplus/hearth';
@@ -39,6 +39,8 @@ const ease = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+/** How many squares a square is from the middle. */
+const fromMiddle = (x: number, y: number): number => Math.sqrt((x + 0.5 - M / 2) * (x + 0.5 - M / 2) + (y + 0.5 - M / 2) * (y + 0.5 - M / 2));
 /** 1 2 1 both ways, so many times. */
 function soft(a: Float32Array, times: number): Float32Array {
   const b = new Float32Array(CELLS);
@@ -68,16 +70,26 @@ function lotOf(seed: number, x: number, z: number, t: number): number {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 
-/** What stays where it is, seen from the arms: their pull, the old suns, and how readily suns are born. */
-function beginnings(seed: number, lump: (arm: number, r: number) => number): { pot: Float32Array; old: Float32Array; rich: Float32Array } {
+type Line = { readonly k: number; readonly sin: number; readonly cos: number; readonly winds: number; readonly start: number; readonly wander: number; readonly bright: number; readonly reach: number; readonly from: number };
+/** Spiral `seed`'s arms as `layout.ts`'s `armAngle` has them, with what is the same everywhere worked out once; and where every arm is measured from. */
+function linesOf(seed: number): { arms: ReturnType<typeof armsOf>; from: number; lines: Line[] } {
   const arms = armsOf('spiral', seed);
-  const [pot, old, rich] = [new Float32Array(CELLS), new Float32Array(CELLS), new Float32Array(CELLS)];
-  // (`armAngle`, with what is the same everywhere worked out once.)
   const from = arms.bar > 0 ? arms.bar : 400 / RADIUS.spiral;
   const lines = arms.each.map((look, k) => {
     const pitch = (look.pitch / 360) * TAU;
-    return { k, sin: sinOf(pitch), winds: cosOf(pitch) / sinOf(pitch), start: arms.turn + (k * TAU) / arms.arms, wander: look.wander, bright: look.bright, reach: look.reach, from: Math.max(0.16, arms.bar) };
+    const [sin, cos] = [sinOf(pitch), cosOf(pitch)];
+    return { k, sin, cos, winds: cos / sin, start: arms.turn + (k * TAU) / arms.arms, wander: look.wander, bright: look.bright, reach: look.reach, from: Math.max(0.16, arms.bar) };
   });
+  return { arms, from, lines };
+}
+
+/** The gas goes through an arm and piles up past it, some five squares on: so the arms pull that much before the line the suns one can go to stand on (radii). */
+const BEFORE = 0.05;
+
+/** What stays where it is, seen from the arms: their pull, the old suns, and how readily suns are born. */
+function beginnings(seed: number, lump: (arm: number, r: number) => number): { pot: Float32Array; old: Float32Array; rich: Float32Array } {
+  const { arms, from, lines } = linesOf(seed);
+  const [pot, old, rich] = [new Float32Array(CELLS), new Float32Array(CELLS), new Float32Array(CELLS)];
   const [bc, bs] = [cosOf(arms.turn), sinOf(arms.turn)];
   for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
     const i = y * M + x;
@@ -94,11 +106,12 @@ function beginnings(seed: number, lump: (arm: number, r: number) => number): { p
       d -= TAU * Math.floor(d / TAU + 0.5);
       const side = r * l.sin * d;
       const w = 0.055 + 0.05 * r;
-      const b = alive * (0.45 + 0.55 * l.bright) * expOf(-(side * side) / (2 * w * w));
+      const [strong, before] = [alive * (0.45 + 0.55 * l.bright), side - BEFORE * ease(0.1, 0.4, r)];
+      const b = strong * expOf(-(side * side) / (2 * w * w));
       const c = expOf(-(side * side) / 0.03) * alive;
       wide += c;
       poor += c * lump(l.k, r);
-      pull = Math.max(pull, b * (0.5 + 0.5 * ease(0.1, 0.5, r)));
+      pull = Math.max(pull, strong * expOf(-(before * before) / (2 * w * w)) * (0.5 + 0.5 * ease(0.1, 0.5, r)));
       bump = Math.max(bump, b);
     }
     let bar = 0;
@@ -139,14 +152,14 @@ export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
   // (In the kernel's own order: px pz vx vz lies pull still limit luck re im tr ti kr ki tw smooth tmp sx sz svx svz born bub.)
   const [px, pz, vx, vz] = [0, 1, 2, 3].map((k) => floats(k, N));
   // The arms turn as one piece; out to `turnOver` the gas goes round faster than they do, so it runs into their inner edge.
-  const W = -1 / Math.sqrt(RUN.turnOver ** 2 + RUN.core ** 2);
+  const W = -1 / Math.sqrt(RUN.turnOver * RUN.turnOver + RUN.core * RUN.core);
   const speed = (r: number): number => r / Math.sqrt(r * r + RUN.core * RUN.core);
   const normal = (): number => Math.sqrt(-2 * logOf(1 - random())) * quickSin(random() * TAU);
   // The gas as it comes: a thin sheet, uneven as clouds are, none in the very middle.
   for (let i = 0; i < N;) {
     const [out, a] = [Math.sqrt(random()) * 1.16, random() * TAU];
     const [X, Z] = [out * quickSin(a + TAU / 4), out * quickSin(a)];
-    if (random() > expOf(-((out / 0.72) ** 2)) * ease(0.05, 0.2, out) + 0.1 * ease(0.1, 0.3, out) * (1 - ease(1, 1.16, out))) continue;
+    if (random() > expOf((-out * out) / (0.72 * 0.72)) * ease(0.05, 0.2, out) + 0.1 * ease(0.1, 0.3, out) * (1 - ease(1, 1.16, out))) continue;
     if (random() > 0.55 + 0.45 * tanhOf(1.6 * uneven(X, Z))) continue;
     const r = Math.sqrt(X * X + Z * Z) || 1e-6;
     const v = -speed(r) - W * r;
@@ -193,7 +206,7 @@ export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
   const [usual, many] = [new Float32Array(rings), new Float32Array(rings)];
   const ring = new Uint8Array(CELLS);
   for (let y = 0; y < M; y += 1) for (let u = 0; u < M; u += 1) {
-    const r = (ring[y * M + u] = Math.min(rings - 1, Math.floor((Math.sqrt((u + 0.5 - M / 2) ** 2 + (y + 0.5 - M / 2) ** 2) / (M / 2)) * rings)));
+    const r = (ring[y * M + u] = Math.min(rings - 1, Math.floor((fromMiddle(u, y) / (M / 2)) * rings)));
     usual[r] += smooth[y * M + u];
     many[r] += 1;
   }
@@ -220,8 +233,9 @@ export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
   for (let i = 0; i < born; i += 1) {
     const age = time - when[i];
     const lot = lotOf(seed, bx[i], bz[i], when[i]);
-    put(blue, X[i], Z[i], ease(RUN.hidden * 0.3, RUN.hidden, age) * expOf(-age / RUN.shine) * (0.4 + 2.6 * lot * lot * lot * Math.sqrt(Math.sqrt(lot))));
-    if (age < 0.05) put(spark, X[i], Z[i], (1 - age / 0.05) * (0.12 + 7 * lot ** 8));
+    const l3 = lot * lot * lot;
+    put(blue, X[i], Z[i], ease(RUN.hidden * 0.3, RUN.hidden, age) * expOf(-age / RUN.shine) * (0.4 + 2.6 * l3 * Math.sqrt(Math.sqrt(lot))));
+    if (age < 0.05) put(spark, X[i], Z[i], (1 - age / 0.05) * (0.06 + 8.5 * l3 * l3 * l3 * lot * lot));
     put(mid, X[i], Z[i], expOf(-age / 0.9));
   }
   soft(gas, 1);
@@ -238,7 +252,109 @@ export function* gasSteps(seed: number): Generator<void, Float32Array, void> {
     map[q + 3] = spark[i];
     map[q + 4] = gas[i] * strands[i];
   }
-  return evened(map, 'spiral');
+  yield;
+  return evened(onTheirArms(map, seed), 'spiral');
+}
+
+/** How far to either side of an arm its light is looked for (squares), how far from where most of the arm has it one place's may lie, and how far apart the places along it are (radii). */
+const ASIDE = 6;
+const APART = 2;
+const ALONG = 0.05;
+const PLACES = 22;
+/**
+ * How far past an arm the gas piles up is never quite the same (`BEFORE`). So each arm's bright ridge is measured, all along it,
+ * and everything but the old suns is laid back on the line: moved in or out along the radius, evenly between one arm and the next.
+ */
+function onTheirArms(map: Float32Array, seed: number): Float32Array {
+  const { from, lines } = linesOf(seed);
+  const angle = (l: Line, r: number): number => {
+    const long = logOf(r / from);
+    return l.start + long * l.winds + l.wander * quickSin(2.6 * long);
+  };
+  const at = (k: number, X: number, Z: number): number => {
+    const [u, v] = [Math.floor((X / BOX + 0.5) * M), Math.floor((Z / BOX + 0.5) * M)];
+    return u < 0 || v < 0 || u >= M || v >= M ? 0 : map[(v * M + u) * MAPS + k];
+  };
+  // (How bright the disc is as a whole, so that one great cloud doesn't speak for a whole arm.)
+  let [blue, gas] = [0, 0];
+  for (let q = 0; q < map.length; q += MAPS) {
+    blue += map[q + 2] / CELLS;
+    gas += map[q + 4] / CELLS;
+  }
+  const off = lines.map((l) => {
+    const many = 2 * ASIDE + 1;
+    const rows = Array.from({ length: PLACES }, (_, j) => {
+      const row = new Float64Array(many);
+      const mid = 0.15 + j * ALONG;
+      if (mid < l.from * 1.1 || mid > l.reach + 0.02) return row;
+      // (Not as far as the next arm.)
+      const most = Math.min(ASIDE, ((0.45 * TAU * mid * l.sin) / lines.length) / CELL);
+      for (let n = 0; n < 6; n += 1) {
+        const r = mid + ((n + 0.5) / 6 - 0.5) * ALONG;
+        const a = angle(l, r);
+        for (let s = -ASIDE; s <= ASIDE; s += 1) {
+          if (Math.abs(s) > most) continue;
+          const th = a + (s * CELL) / (r * l.sin);
+          const [X, Z] = [r * quickSin(th + TAU / 4), r * quickSin(th)];
+          row[s + ASIDE] += Math.min(8, at(2, X, Z) / blue) + 0.5 * Math.min(8, at(4, X, Z) / gas);
+        }
+      }
+      return row;
+    });
+    const peak = (row: ArrayLike<number>, lo: number, hi: number): number => {
+      let [best, where] = [-1, 0];
+      for (let s = Math.max(1, lo + ASIDE); s <= Math.min(many - 2, hi + ASIDE); s += 1) {
+        const v = row[s - 1] + 2 * row[s] + row[s + 1];
+        if (v > best) [best, where] = [v, s - ASIDE];
+      }
+      return where;
+    };
+    const whole = new Float64Array(many);
+    for (const row of rows) for (let s = 0; s < many; s += 1) whole[s] += row[s];
+    const mean = peak(whole, -ASIDE, ASIDE);
+    // Each place along it near that, by itself and its neighbours; then run smooth.
+    let each = rows.map((_, j) => {
+      const near = new Float64Array(many);
+      for (let i = -2; i <= 2; i += 1) for (let s = 0; s < many; s += 1) near[s] += (rows[j + i]?.[s] ?? 0) * (3 - Math.abs(i));
+      return near.some((v) => v > 0) ? peak(near, mean - APART, mean + APART) : mean;
+    });
+    for (let t = 0; t < 3; t += 1) each = each.map((v, j) => 0.5 * v + 0.25 * ((each[j - 1] ?? v) + (each[j + 1] ?? v)));
+    return each;
+  });
+  const moves = new Float32Array(CELLS);
+  for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
+    const X = (x + 0.5) * CELL - BOX / 2;
+    const Z = (y + 0.5) * CELL - BOX / 2;
+    const r = Math.sqrt(X * X + Z * Z);
+    if (r < 0.1) continue;
+    const th = atan2Of(Z, X);
+    const j = Math.max(0, Math.min(PLACES - 1.001, (r - 0.15) / ALONG));
+    const J = Math.floor(j);
+    // The arm before and the arm behind, and how near each is.
+    let [ahead, behind, one, two] = [TAU, TAU, 0, 0];
+    for (const l of lines) {
+      const d = th - angle(l, r);
+      const past = d - TAU * Math.floor(d / TAU);
+      const moved = (off[l.k][J] + (off[l.k][J + 1] - off[l.k][J]) * (j - J)) / l.cos;
+      if (past < behind) [behind, one] = [past, moved];
+      if (TAU - past < ahead) [ahead, two] = [TAU - past, moved];
+    }
+    const share = behind / (ahead + behind);
+    moves[y * M + x] = (one + (two - one) * share * share * (3 - 2 * share)) * ease(0.1, 0.3, r);
+  }
+  // (Run smooth: where two arms all but touch, what lies between them would be drawn out into bars.)
+  soft(moves, 60);
+  const out = Float32Array.from(map);
+  for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
+    const r = fromMiddle(x, y) || 1;
+    const by = moves[y * M + x];
+    const [u, v] = [x - ((x + 0.5 - M / 2) / r) * by, y - ((y + 0.5 - M / 2) / r) * by];
+    const [U, V] = [Math.floor(u), Math.floor(v)];
+    if (U < 0 || V < 0 || U >= M - 1 || V >= M - 1) continue;
+    const [p, q, A] = [u - U, v - V, (V * M + U) * MAPS];
+    for (let k = 1; k < MAPS; k += 1) out[(y * M + x) * MAPS + k] = (map[A + k] * (1 - p) + map[A + MAPS + k] * p) * (1 - q) + (map[A + M * MAPS + k] * (1 - p) + map[A + (M + 1) * MAPS + k] * p) * q;
+  }
+  return out;
 }
 
 /** The gas's own paths, seen from the arms: an even grain smeared along them, as how many times as thick the gas shows there (about 1); and `gas`, near the heart, drawn out along them (few dots lie there, and each clump of them stood as a black spot before the gold). */
@@ -281,7 +397,7 @@ function* hairOf(lies: Float32Array, gas: Float32Array, random: () => number): G
   mean /= CELLS;
   for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
     const i = y * M + x;
-    const inner = 1 - ease(0.22, 0.5, Math.sqrt((x + 0.5 - M / 2) ** 2 + (y + 0.5 - M / 2) ** 2) * CELL);
+    const inner = 1 - ease(0.22, 0.5, fromMiddle(x, y) * CELL);
     gas[i] += (drawn[i] - gas[i]) * inner;
   }
   for (let i = 0; i < CELLS; i += 1) out[i] = Math.max(0.35, Math.min(1.75, 1 + 0.9 * (out[i] / mean - 1)));

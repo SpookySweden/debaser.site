@@ -450,12 +450,14 @@ export function* drawBehind(f: OpenFrame) {
     // HEARTH: seen from outside in its own light, today's body is what is left of it.
     const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.layer === 'natural' ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare') }) : null;
     hearth = asked?.by ?? 0;
-    if (hearth < 1) drawBody(pixels, w, h, camera, portrait, {
+    asked?.under();
+    const body = asked?.body ?? 1;
+    if (body > 0) drawBody(pixels, w, h, camera, portrait, {
       count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,
       haze: 1 - NIGHT_BODY.haze * along,
       sun: state.outer.sun,
-      light: (1 - hearth) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
+      light: body * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
       bend: 1 - wave,
       outside: wave,

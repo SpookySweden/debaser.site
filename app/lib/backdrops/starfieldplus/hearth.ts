@@ -46,8 +46,8 @@ export function warmInks(d: (name: Dyes) => Ink): { apricot: Ink; amber: Ink; cr
   const amber = mixed(mixed(d('tangerine'), d('vellum'), 0.45), d('daffodil'), 0.22);
   return { apricot: mixed(d('tangerine'), d('daffodil'), 0.16), amber, cream: mixed(d('vellum'), d('tangerine'), 0.12), butter: mixed(amber, d('vellum'), 0.2) };
 }
-/** The inks at an age (0 its first suns, 1 burnt out): the old suns' goes from cream over apricot to light red. */
-export function inksAt(dye: (name: Dyes) => number, age: number): Inks {
+/** The inks at an age (0 its first suns, 1 burnt out): the old suns' goes from cream over apricot to light red. (`small`: a dwarf's, all its life bluer.) */
+export function inksAt(dye: (name: Dyes) => number, age: number, small = false): Inks {
   const d = (name: Dyes): Ink => inkOf(dye(name));
   const { apricot, amber, cream, butter } = warmInks(d);
   const a = clamp01(age);
@@ -55,7 +55,7 @@ export function inksAt(dye: (name: Dyes) => number, age: number): Inks {
   const [violet, deep] = [mixed(d('royal-blue'), d('orchid'), 0.62), mixed(d('royal-blue'), d('orchid'), 0.25)];
   const late = Math.max(0, a - 0.4);
   return {
-    old: mixed(old, d('light-red'), 0.35), rim: mixed(apricot, d('light-red'), 0.5 * late), amber: mixed(amber, apricot, 0.6 * late), pale: mixed(butter, d('vellum'), 0.6),
+    old: small ? mixed(mixed(d('light-blue'), cream, 0.45), old, 0.6 * a) : mixed(old, d('light-red'), 0.35), rim: mixed(apricot, d('light-red'), 0.5 * late), amber: mixed(amber, apricot, 0.6 * late), pale: mixed(butter, d('vellum'), 0.6),
     blue: mixed(d('royal-blue'), d('light-blue'), 0.8), white: d('vellum'), birth: mixed(d('rose'), d('light-red'), 0.55),
     cold: [violet[0] * 0.62 + deep[0] * 0.2, violet[1] * 0.62 + deep[1] * 0.2, violet[2] * 0.62 + deep[2] * 0.2],
   };
@@ -130,7 +130,7 @@ const HEARTS = 1024;
 /** A disc's heart, and a giant, which is nothing else: how far out each goes, how flat, and how bright it is so far from its middle. */
 const BALLS = {
   disc: { reach: 0.8, flat: 1.612, much: 1.55, light: (d: number): number => Math.exp(-d / 0.052) * 42 + Math.exp(-d / 0.13) * 5 + Math.exp(-d / 0.011) * 420 },
-  giant: { reach: 1.35, flat: 1, much: 1, light: (d: number): number => (26 / ((d / 0.07) ** 2.05 + 0.1)) * Math.exp(-((d / 0.95) ** 2.2)) },
+  giant: { reach: 1.35, flat: 1, much: 0.65, light: (d: number): number => (26 / ((d / 0.07) ** 2.05 + 0.1)) * Math.exp(-((d / 0.95) ** 2.2)) },
 } as const;
 /** How much of a heart a line of sight has, by how near it passes: once for the page. */
 const through: Partial<Record<keyof typeof BALLS, Float32Array>> = {};
@@ -158,11 +158,11 @@ export function heartTable(inks: Inks, kind: keyof typeof BALLS = 'disc', much =
   const a = new Float32Array(HEARTS * 3);
   for (let i = 0; i < HEARTS; i += 1) {
     const h = light[i] * much;
-    const ink = h < 2.5 ? mixed(inks.rim, inks.amber, h / 2.5) : mixed(inks.amber, inks.pale, clamp01((h - 2.5) / 9));
+    const ink = h < 2.5 ? mixed(inks.rim, inks.amber, (kind === 'giant' ? 0.6 : 1) * (h / 2.5)) : mixed(kind === 'giant' ? mixed(inks.rim, inks.amber, 0.6) : inks.amber, inks.pale, clamp01((h - 2.5) / 9));
     const v = 1.1 * h;
     const k = squeeze(v * (0.35 * ink[0] + 0.45 * ink[1] + 0.2 * ink[2]) + 1e-6);
     // (To nothing where it is cut off, or the cut would show as a rim.)
-    const rim = clamp01((1 - ((i + 0.5) / HEARTS) ** 2) / 0.35);
+    const rim = clamp01((1 - ((i + 0.5) / HEARTS) ** 2) / (kind === 'giant' ? 0.8 : 0.35));
     for (let q = 0; q < 3; q += 1) a[i * 3 + q] = Math.min(255, ink[q] * v * k * BYTE) * rim;
   }
   return { a, reach, flat };
