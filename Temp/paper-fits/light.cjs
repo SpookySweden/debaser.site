@@ -30,7 +30,7 @@ function skyUnder(base, heat, low = 0, thick = 0.5) { const t = skyTimes(heat, t
  * FOR THE SITE'S SKY: a world's own day air (0 to 255, as makeAir has it before the world's own colour goes in) under a sun of `heat`. Its hue goes over to the table's by how far the sun is from ours;
  * its lightness goes with the table's. (Multiplying it by the table's factors left a strong blue lavender under a red sun: tried.)
  */
-function dayAir(ink, heat) { const own = ink.map(lin), k = 1 - Math.exp(-(((heat - OURS) / 0.15) ** 2)), to = skyUnder(TODAY.top, heat, 0.45), was = skyUnder(TODAY.top, OURS, 0.45); const y = Y(own) * (Y(to) / Y(was)), hue = setY(to, y), kept = setY(own, y); return rgb(kept.map((v, i) => v + (hue[i] - v) * k)); }
+function dayAir(ink, heat) { const own = ink.map(lin), k = 1 - Math.exp(-(((heat - OURS) / 0.15) ** 2)), to = skyUnder(TODAY.top, heat, 0.8), was = skyUnder(TODAY.top, OURS, 0.8); const y = Y(own) * (Y(to) / Y(was)), hue = setY(to, y), kept = setY(own, y); return rgb(kept.map((v, i) => v + (hue[i] - v) * k)); }
 /** Today's day sky over a mild world, overhead and at the horizon, as the bench has it: what the table is worked out on. */
 const TODAY = { top: [88, 115, 175].map(lin), low: [135, 170, 235].map(lin) };
 /** The hue of water: the sky it mirrors and what its own depth sends back of the light (little red): one part in five of that under the reddest sun, where hardly any blue goes in, three in five from 0.16 to 0.45, and back to one in five by 0.7, where the sky itself is all blue and violet. */
