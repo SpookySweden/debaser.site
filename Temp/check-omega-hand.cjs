@@ -386,7 +386,7 @@ const CLAIMS = {
 const SAME_EVERYWHERE = '583ce730';
 module.exports = { CLAIMS, PLANTS };
 /** The longest are begun first. */
-const LONG = ['seen', 'away', 'still', 'arrive', 'alone', 'again', 'back', 'stands', 'sameMore', 'same', 'heights', 'noneMore', 'none'];
+const LONG = ['seen', 'away', 'still', 'arrive', 'alone', 'again', 'back', 'sameMore', 'heights', 'noneMore', 'none', 'same', 'stands'];
 
 if (args.includes('--one')) {
   Promise.resolve(CLAIMS[value('--one')]()).then(() => { process.exitCode = bad ? 1 : 0; }, (e) => { console.log(e.stack); process.exitCode = 1; });
