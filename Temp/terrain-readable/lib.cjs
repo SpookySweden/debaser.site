@@ -14,7 +14,7 @@ const BEFORE = '416c2726'.slice(0, 7);
 const text = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 /** What the bench needs told about a frame's samples: added to globe.ts in memory only. */
-const PROBE = '\nexport const probe = () => ({ sHit, sTile, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, sShade: typeof sShade === "undefined" ? undefined : sShade, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
+const PROBE = '\nexport const probe = () => ({ sHit, sTile, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, sShade: typeof sShade === "undefined" ? undefined : sShade, sBand: typeof sBand === "undefined" ? undefined : sBand, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
 const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 
 /**
@@ -66,7 +66,17 @@ function load({ rev, plants = [], more } = {}) {
   for (const f of Object.keys(over)) if (path.dirname(f).endsWith('grown') && !/(boot|worker)\.ts$/.test(f)) get(f);
   // (`more`: whoever wants another file of this same copy is handed what reads them.)
   more?.(get);
+  // (What air does to a sun, the same.)
+  if (over[path.join(TERRAIN, 'sunair.ts')] !== undefined) L.Air = get(path.join(TERRAIN, 'sunair.ts'));
+  // (The light that is left, the same.)
+  if (over[path.join(TERRAIN, 'nightlight.ts')] !== undefined) L.Night = get(path.join(TERRAIN, 'nightlight.ts'));
+  // (The sea at dusk, the same.)
+  if (over[path.join(TERRAIN, 'seaglass.ts')] !== undefined) L.Glass = get(path.join(TERRAIN, 'seaglass.ts'));
   fs.rmSync(dir, { recursive: true, force: true });
+  // (The readable ground is switched off for visitors since 2026-12-23: this bench is of it.)
+  if (L.FIN.READ !== undefined) L.FIN.READ.on = true;
+  // (And of the evening sky that goes with it, which waits for Luke: EVENING in sunair.ts.)
+  if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = true;
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
   return L;
@@ -132,7 +142,7 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, guide = null, steer = null }, each) {
+function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, guide = null, steer = null, runUp = 30, user = 0, sunInk = null, turned = null }, each) {
   const { w: made, system, planet, body } = worldOf(L, kind, nth, id);
   // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
   let w = made;
@@ -144,6 +154,8 @@ function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames =
   const top = 2.35;
   const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' ? top : away, 0.003);
   cam.idle = -1e9;
+  // (`user`: the view tilted up by so much, as a hand on it does.)
+  cam.user = cam.userAim = user;
   const right = cross(place.t, place.g);
   // The sun to the left and a little behind, `sunHigh` its sine over the place: slopes read by it.
   const flat = Math.sqrt(1 - sunHigh * sunHigh);
@@ -172,8 +184,8 @@ function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames =
     const both = suns === null ? null : suns(shown, { g: place.g, t: place.t, right, px, W, H });
     if (both !== null) [sun[0], sun[1], sun[2]] = both.first;
     return {
-      ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }),
-      cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: pick(L.dyes.SUN_HEAT, heat),
+      ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }), ...(both?.nights === undefined ? {} : { nightLights: both.nights }),
+      cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: turned === null ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : turned(shown), colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: sunInk ?? pick(L.dyes.SUN_HEAT, heat),
       airHeight: air ? body.air : 0, palette, clock, ...(airs === null ? {} : { airClock: airs(shown) }), manmade: lights, fovHalf: fov, camera: { ...basis }, bakeMs: 1e6, now: () => 0, crispStep: step,
       weather: grid === null ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt },
     };
@@ -189,7 +201,7 @@ function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames =
   for (let n = 0; n < frames + skip; n += 1) {
     if (n - skip >= upto) break;
     clock += (1 / 60) * speed;
-    // (`steer`: the way flown by the caller, picture by picture.)
+    // (`steer`: the way flown by the caller, picture by picture. `runUp`: so many pictures before the first wanted one are drawn whole.)
     if (steer !== null) steer(cam, n, L.T);
     else if (way === 'down') {
       const f = Math.min(1, n / (frames + skip - 1));
@@ -199,7 +211,7 @@ function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames =
     L.T.cameraStep(cam, 1 / 60, fov);
     cam.idle = -1e9;
     if (noon) keepSun();
-    if (n < skip) { if (n % 10 !== 0 && n < skip - 30) continue; }
+    if (n < skip) { if (n % 10 !== 0 && n < skip - runUp) continue; }
     if (n >= skip && (n - skip) % every !== 0) continue;
     px.fill(0);
     shown = n - skip;

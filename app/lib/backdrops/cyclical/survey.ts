@@ -161,6 +161,7 @@ function start(state: OmegaState, values: Values, env: EngineEnv): void {
   // Nothing in the hand, and nothing on its way anywhere: you come back to it at rest.
   Object.assign(left, { drag: null, glide: null });
   state.due = null;
+  state.stay = null;
   state.hint = null;
   state.workFrom = -1;
   const go = goOf(left);
@@ -525,7 +526,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
     if (survey.mode === 'there') return;
     leaveGone(state, survey, values, env);
     // (A touch: the view you go back to is left where it is.)
-    state.parked = null;
+    state.parked = state.stay = null;
     if (env.still === true) putBack(state, survey);
     else if (survey.mode !== 'back') turn(state, survey, 'back', env);
     else if (name === SURVEY_ACTION) turn(state, survey, 'out', env);

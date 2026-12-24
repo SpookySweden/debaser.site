@@ -1119,7 +1119,9 @@ const rolledOut = (state, values, env, most = 80) => {
       ok(state.rung === 'cosmos', `dot ${dot} at ${f}: taken, there is no way in`);
       continue;
     }
-    const inside = RD.galaxyLines(engine.meters(state, v, env)).galaxy.split(' · ')[1];
+    // (One not lit yet says when it lights, since 2026-12-23, `opening-inside.ts`: the pointer's UNLIT.)
+    const said = RD.galaxyLines(engine.meters(state, v, env)).galaxy;
+    const inside = /^NO GALAXY HERE YET · ONE LIGHTS AT [\d:]+$/.test(said) ? 'UNLIT' : said.split(' · ')[1];
     if (cosmos.rails.matterIn[dot] !== 1) ok(pointer.split(' · ').includes(inside), `dived into: the corner says ${inside}, as the pointer did (${pointer})`);
     const place = O.dotPlace(cosmos, dot, v);
     const want = lay(place.stage, place.age);
