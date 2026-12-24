@@ -518,7 +518,10 @@ ok(/onFloatPicture=\{\(\) => onCollapse\(true\)\}/.test(roomWindow), 'its [ PIP 
 ok(/onMinimize=\{readable \? \(\) => onCollapse\(false\) : undefined\}/.test(ownWindow) && /onClick=\{\(\) => onCollapse\(true\)\} data-own-room-pip/.test(ownWindow), "your room's [ _ ] folds it, and its [ PIP ] floats the video");
 ok(!/if \(collapsed && !videoOn\) onClose\(\);/.test(ownWindow), 'a folded room of yours keeps its key whatever happens to what is playing');
 ok(/data-room-picture-out=\{pip \? '' : undefined\}/.test(ownWindow), 'your room marks its picture as out only for [ PIP ]');
-ok(/const tucked = folded !== null && box\?\.closest\('\[data-room-picture-out\]'\) == null && !asked;/.test(layer) && /element\.style\.visibility = tucked \? 'hidden' : '';/.test(layer), "the site's player, its box folded away by [ _ ], plays on out of sight instead of floating");
+// Changed on purpose 2026-12-24: since THE FOOT HIDES (2ac74195) the picture in an unseen foot is tucked away with its bar too,
+// unless it was floated by hand; the fold's half of the line is as it was.
+ok(/const inHiddenFoot = [^\n]*hasAttribute\('data-foot-hide'\) && !html\.hasAttribute\('data-foot-up'\) && box\.closest\(FOOT_PARTS\) !== null && box\.closest\('\[data-bar-floating\]'\) === null;/.test(layer), 'a picture standing in the hidden foot goes with its bar; risen, or in a bar floated out, it shows');
+ok(/const tucked = \(inHiddenFoot && !asked\) \|\| \(folded !== null && box\?\.closest\('\[data-room-picture-out\]'\) == null && !asked\);/.test(layer) && /element\.style\.visibility = tucked \? 'hidden' : '';/.test(layer), "the site's player, its box folded away by [ _ ], plays on out of sight instead of floating");
 ok(/export function collapseWatch\(pip = false\)/.test(watchStore) && /expandWatch[\s\S]*?collapsed: false, pip: false/.test(watchStore), 'the store keeps the two folds apart, and unfolding ends PIP');
 ok(/if \(collapsed && !drawn\) expandWatch\(\);/.test(roomWindow), 'a folded room with nothing left playing comes back as its window');
 ok(!/Back to the room|\[ BACK \]|<button/.test(floatChrome), "a room's floating picture has no keys at all");
