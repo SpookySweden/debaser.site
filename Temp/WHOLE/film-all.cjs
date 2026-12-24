@@ -1,6 +1,6 @@
 /*
  * The whole film on one computer: its parts side by side, the site's own last stretch, large words under it, one mp4. (Needs ffmpeg: `sudo apt-get install -y ffmpeg fonts-dejavu-core`.)
- *   node Temp/WHOLE/film-all.cjs <out folder> [--parts 4] [--join (only put together what is there)]
+ *   node Temp/WHOLE/film-all.cjs <out folder> [--parts 4] [--join (only put together what is there)] [--ffmpeg <program>] [--preset veryfast] [--threads 2]
  */
 'use strict';
 const { spawn } = require('node:child_process');
@@ -17,7 +17,7 @@ const words = (ly) => { const [by, unit] = ly >= 1e9 ? [1e9, ' BILLION'] : ly >=
   if (!process.argv.includes('--join')) await Promise.all([...Array.from({ length: parts }, (_, k) => run([path.join(__dirname, 'film.cjs'), frames, '--part', String(k), '--parts', String(parts)])), ]).then(() => Promise.all([run([path.join(__dirname, 'film-map.cjs'), frames]), run([path.join(__dirname, 'film-out.cjs'), frames, '--part', '0', '--parts', '2']), run([path.join(__dirname, 'film-out.cjs'), frames, '--part', '1', '--parts', '2'])]));
   const sharp = require(require.resolve('sharp', { paths: [__dirname, process.cwd()] })), { w, h } = FILM, by = 4, W = w * by, H = h * by, foot = 156, T = H + foot;
   const raw = async (name) => sharp(path.join(frames, name)).removeAlpha().raw().toBuffer();
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${T}`, '-r', String(FILM.fps), '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', opt('crf', '17'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, 'the-fall.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ff = spawn(opt('ffmpeg', 'ffmpeg'), ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${T}`, '-r', String(FILM.fps), '-i', '-', '-c:v', 'libx264', '-preset', opt('preset', 'slow'), '-threads', opt('threads', '0'), '-crf', opt('crf', '17'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, 'the-fall.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
   const ended = new Promise((done) => ff.on('close', done)), strips = new Map();
   for (let k = 0; k < LAST; k += 1) {
     const n = String(k).padStart(4, '0'); let a;
@@ -30,6 +30,6 @@ const words = (ly) => { const [by, unit] = ly >= 1e9 ? [1e9, ' BILLION'] : ly >=
     if (!ff.stdin.write(page)) await new Promise((go) => ff.stdin.once('drain', go));
     if (k % 60 === 0) await sharp(page, { raw: { width: W, height: T, channels: 3 } }).resize(W / 2).png().toFile(path.join(out, `look-${n}.png`));
   }
-  ff.stdin.end(); const code = await ended; fs.rmSync(frames, { recursive: true, force: true });
+  ff.stdin.end(); const code = await ended; if (!process.argv.includes('--join')) fs.rmSync(frames, { recursive: true, force: true });
   console.log(`the film: ${(fs.statSync(path.join(out, 'the-fall.mp4')).size / 1e6).toFixed(1)} MB, ffmpeg ${code}`); process.exitCode = code;
 })();

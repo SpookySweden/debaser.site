@@ -14,7 +14,7 @@ module.exports = { spanOut };
 if (require.main !== module) return;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
 const out = process.argv[2], part = Number(opt('part', 0)), parts = Number(opt('parts', 1)), { w, h, minute } = FILM, cycle = B.R.makeCycle(0, 456), ground = P.GROUNDS.signal, only = opt('only', '');
-const wanted = only ? only.split(',').map(Number) : Array.from({ length: FILM.map }, (_, k) => k).filter((k) => k % parts === part && (k >= FILM.whole || k === 0 || true));
+const wanted = only ? only.split(',').map(Number) : Array.from({ length: FILM.map }, (_, k) => k).filter((k) => k % parts === part && k >= Number(opt('from', 0)) && k < Number(opt('to', FILM.map)));
 const o = Far.outward(cycle, minute), scale = Far.scales(o, w, h), first = Math.min(...wanted), chart = first < FILM.sight ? require(path.resolve(opt('chart', ''))).whole(cycle, minute) : null; // (`--chart`: a file of its own, not kept here)
 const chartAt = (span, cx, cy) => P.cellsOf(Far.dressed(B.lay(chart.dots, chart.what, w * 2, h * 2, { cx, cy, span, side: chart.side, sideY: chart.side / 2, open: true, flat: true })), w, h);
 const still = chart ? P.scaleOf(chartAt(CHART.span, 0, 0)) : null; let opening = null;
