@@ -26,7 +26,7 @@ import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patc
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
-import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, riseOf, shownScale as scaleAt, type Rise } from './darkmatter';
+import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, keepBare, riseOf, shownScale as scaleAt, type Rise, type Round, type Thing } from './darkmatter';
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
@@ -378,6 +378,8 @@ export type Root = {
   aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number; follow?: boolean } | null;
   /** Aimed at a galaxy of another height, the zoom reads otherwise though the picture is the same (`lift.ts`): what goes by the zoom alone (the haze, the light) takes this (a logarithm) off it, easing to nothing. */
   lag: number;
+  /** WHOLE's own (`survey.ts`), while it draws: its picture is laid again beside itself, to the window's edges. */
+  round?: Round;
 };
 
 /** `k`: the spread as it opens (`openCam`). (SURVEY, `survey.ts`, looks through a root of its own, so the one it came from is left as it is; it sets its own camera.) */
@@ -2148,6 +2150,18 @@ function driveSeen(state: CyclicalState, cam: Cam, sigma: number): void {
  */
 /** FOUR WAYS OF SEEING, WEIGHT: the opening's own picture, on the map's scale (`weighLight`), till here (a share of the cycle); then the map comes over it as it thins. */
 const WEIGHS = { from: 0.05, full: 0.08 };
+/** Every black hole of the whole universe as `renderPane` draws it, once each: its middle (cells), its disc, its ring of light, and as far as anything of it is drawn (its bending, its jets and bubbles). Yours too. */
+export function holesWhole(state: CyclicalState, env: EngineEnv): Thing[] {
+  const { rails, cycle } = state;
+  const { s, ox, oy, k: spread } = lowView(env.w, env.h, viewAt(env.w, env.h, state.root.cam, spreadOf(state)));
+  const out: Thing[] = [];
+  const add = (id: number, x: number, y: number, r: number, blows = false): void => {
+    if (r > 0) out.push({ id, x: x * s - ox, y: y * s - oy, r, ring: r + ringOf(r), reach: Math.max(r * RING, r + ringOf(r), blows ? r * (BUBBLE_LONGEST * 1.25 + 3) : 0, r + (r > BIGGEST_DISC * lensUnit ? lensReach(Infinity, lensUnit) : 0)) });
+  };
+  for (let k = 0; k < cycle.holes.length; k += 1) if (stands(cycle, rails, k)) add(k, rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (spread / lensOf(state)), env.h), holeLookOf(cycle, k, rails.t, rails.f).state !== 0 || bubbleOf(cycle, k, rails.t, rails.f) !== null);
+  if (!dropsHidden) for (const poke of state.root.pokes) if (poke.kind === 'hole') add(-poke.at, poke.x, poke.y, discOf(pokeMass(CYCLICAL_CLOCK.now() - poke.at), s / (spread / lensOf(state)), env.h));
+  return out;
+}
 /** The web by its weight, in place of its light (`../seeing/weigh-web.ts`): the hidden sheet, every galaxy where it is drawn, every hole. */
 function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w: number, h: number, view: View, low: View, seen: number, cycle: Cycle & HolePlaces, rails: RailState, calm: boolean, clock: number, main: boolean, still: boolean): void {
   // (A ride's lens draws the holes as much bigger as the rest: it is no spread of theirs.)
@@ -2180,6 +2194,7 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
       }
       for (const x of copiesOf(rails.matterX[i] * view.s - view.ox, view.ws, w, r * 2, view.free)) for (const y of copiesOf(rails.matterY[i] * view.s - view.oy, view.hs, h, r * 2, view.free)) put(x, y, r, false);
     }
+    if (main && state.root.round !== undefined && state.root.round.places.length === 0) keepBare(state.root.round, pixels);
     for (let k = 0; k < cycle.holes.length; k += 1) {
       if (!stands(cycle, rails, k)) continue;
       const r = holeDisc(cycle, rails, k, s / low.k, h);
@@ -2329,7 +2344,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
-  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high' }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
+  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
   // The far galaxies bent round the web (`darkweb.ts`), in the cells nothing has lit; DETAIL LOW leaves them out.
   if (state.detail !== 'low') drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, behindLight(cycle) * webShows(rails.f));
 
@@ -2355,6 +2370,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // A hole whose disc is past BIGGEST_DISC (a great hole, now drawn at its true size) bends through `RIM.bend`, biggest first, to
   // at most RIM.budget screens of cells a frame; the rest as they always were.
   let rimLeft = RIM.budget * w * h;
+  if (main && state.root.round !== undefined && state.root.round.places.length === 0) keepBare(state.root.round, pixels);
   for (const k of lensed) {
     const r = holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h);
     const great = r > BIGGEST_DISC * lensUnit;
@@ -2404,6 +2420,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   // (WEIGHT, before there is a web to weigh: the opening, on the map's scale.)
   if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
+  if (main && SEEING.layer === 'weight' && state.root.round?.kept === true) weighLight(state.root.round.bare, w, palette, state.ground);
 }
 
 /** The box is the observable universe: 93 billion light-years across (the DESIGN's `UNIVERSE_LY`). */
