@@ -175,12 +175,72 @@ function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, cloc
   [G, 'if ((k & 1) === 0) { const e = n * GREAT - s; return e > 0 ? e * up : e * down; }\n  const half = GREAT / 2 - HALF_WALL,', 'const half = GREAT / 2 - HALF_WALL;\n  if ((k & 1) === 0) { const e = n * GREAT - s; return e > 0 ? Math.max(0, e - half * (1 - up)) : Math.min(0, e + half * (1 - down)); }\n  const'],
   [N, 'A[o + 1] = smooth((A[o + 1] - 0.2) / 0.55);', 'A[o + 1] = A[o + 1] < 0 ? 0 : A[o + 1] > 1 ? 1 : A[o + 1];'],
   [N, 'A[o + 2] = smooth((A[o + 2] - 0.2) / 0.55);', 'A[o + 2] = A[o + 2] < 0 ? 0 : A[o + 2] > 1 ? 1 : A[o + 2];']];
+// 6b. The same without walking: how much is climbed on steep ground ROUND a place (0.048 radii, the near counting most), over its wall and under it, each for itself.
+const ROUNDS = [
+  [G, '    at[o + 1] = at[o + 2] = falls;', '    at[o + 1] = at[o + 2] = 1 - 0.9 * smooth(0.34, 0.56, h) * smooth(peak0, peak1, slope);'],
+  [G, '    if (falls > 0.01) any = true;', ''],
+  [G, '  // A LONE LOW TOP, or a pit', '  any = climbRound(wt, t, family, frame, clock, w.kind === "desert" ? [sand0, sand1] : [from0, from1], [sand0, sand1]);\n  // A LONE LOW TOP, or a pit'],
+  [G, '  const out = { of: at, any, baking, said:', '  if (any) for (let j = REACH - 2; j <= REACH + TILE + 1; j += 1) for (let i = REACH - 2; i <= REACH + TILE + 1; i += 1) { const o = (j * WIDE + i) * SAYS; at[o + 1] *= inG(HUP, i - REACH, j - REACH); at[o + 2] *= inG(HDOWN, i - REACH, j - REACH); }\n  const out = { of: at, any, baking, said:'],
+  [G, '/** Which piece of a stepped slope', `const G2 = 2, OFF = 28, GN = (TILE - 1 + 2 * OFF) / G2 + 1, FAR = 12;
+const HG = new Float32Array(GN * GN), HS = new Float32Array(GN * GN), HR = new Float32Array(GN * GN), HL = new Uint8Array(GN * GN), HUP = new Float32Array(GN * GN), HDOWN = new Float32Array(GN * GN);
+const DISCS: number[] = [], CONE: number[] = [];
+let CONES = 0;
+for (let j = -FAR; j <= FAR; j += 1) for (let i = -FAR; i <= FAR; i += 1) { const c = 1 - Math.hypot(i, j) / FAR; if (c > 0) { DISCS.push(j * GN + i); CONE.push(c); CONES += c; } }
+const over3 = (A: Float32Array): void => {
+  HR.set(A);
+  for (let j = 1; j < GN - 1; j += 1) for (let i = 1; i < GN - 1; i += 1) { const k = j * GN + i; A[k] = (4 * HR[k] + 2 * (HR[k - 1] + HR[k + 1] + HR[k - GN] + HR[k + GN]) + HR[k - GN - 1] + HR[k - GN + 1] + HR[k + GN - 1] + HR[k + GN + 1]) / 16; }
+};
+const inG = (A: Float32Array, x: number, y: number): number => {
+  const u = (x + OFF) / G2, v = (y + OFF) / G2, i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * GN + i;
+  return (A[k] * (1 - a) + A[k + 1] * a) * (1 - b) + (A[k + GN] * (1 - a) + A[k + GN + 1] * a) * b;
+};
+function climbRound(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number, soft: number[], loose: number[]): boolean {
+  const steps = TILE - 1;
+  for (let j = 0, k = 0; j < GN; j += 1) for (let i = 0; i < GN; i += 1, k += 1) {
+    const x = i * G2 - OFF, y = j * G2 - OFF;
+    let q: Tile = t, u = x, v = y;
+    const by = x >= -steps && y >= -steps && x <= 2 * steps && y <= 2 * steps ? besideAt(x, y) : null;
+    if (by !== null) { q = by; u = x - (x < 0 ? -1 : x > steps ? 1 : 0) * steps; v = y - (y < 0 ? -1 : y > steps ? 1 : 0) * steps; }
+    else if (x < 0 || y < 0 || x > steps || y > steps) {
+      facePoint(t.face, t.a0 + (x / steps) * t.side, t.b0 + (y / steps) * t.side, P);
+      faceOf(P[0], P[1], P[2]);
+      q = finest(wt, FA[0], FA[1], FA[2], t.level, frame);
+      u = Math.min(steps, Math.max(0, Math.round(((FA[1] - q.a0) / q.side) * steps)));
+      v = Math.min(steps, Math.max(0, Math.round(((FA[2] - q.b0) / q.side) * steps)));
+    }
+    const n = v * TILE + u, kind = family[kindsOf(wt, q, frame, clock)[n]];
+    HG[k] = Math.max(0, q.height[n]);
+    HS[k] = q.height[n] <= 0 || (WATER[kind] === 1 && kind % BIOMES !== BIOME.SEA_ICE) ? 0 : Math.hypot(q.slope[n * 3], q.slope[n * 3 + 1], q.slope[n * 3 + 2]);
+    HL[k] = LOOSE.has(kind % BIOMES) ? 1 : 0;
+  }
+  over3(HG); over3(HS);
+  for (let k = 0; k < GN * GN; k += 1) { const lim = HL[k] === 1 ? loose : soft; HS[k] *= smooth(lim[0], lim[1], HS[k]); }
+  HUP.fill(0); HDOWN.fill(0);
+  let any = false;
+  const a = (OFF - 2) / G2, b = (OFF + steps + 2) / G2, need = (CONES / 2) * Math.min(soft[1], (GREAT / 2) * 1.91 / (FAR * G2 * 0.002));
+  for (let j = a; j <= b; j += 1) for (let i = a; i <= b; i += 1) {
+    const k = j * GN + i, m = (Math.floor(HG[k] / GREAT) + 0.5) * GREAT;
+    let up = 0, down = 0;
+    for (let n = 0; n < DISCS.length; n += 1) {
+      const o = k + DISCS[n], s = HS[o];
+      if (s === 0) continue;
+      const h = HG[o] - m;
+      if (h >= 0) { if (h < GREAT) up += s * CONE[n]; } else if (h > -GREAT) down += s * CONE[n];
+    }
+    HUP[k] = Math.min(1, Math.max(0, up / need - 0.05) / 0.95);
+    HDOWN[k] = Math.min(1, Math.max(0, down / need - 0.05) / 0.95);
+    if (HUP[k] > 0 || HDOWN[k] > 0) any = true;
+  }
+  return any;
+}
+/** Which piece of a stepped slope`],
+  ...CLIMB.slice(-3)];
 // (On D's files the kinds are asked in another way.)
 const onD = (list) => list.map(([f, a, b]) => f !== S ? [f, a, b] : a.startsWith('        kinds[n] = family[t.biome') ? [f, '        kinds[n] = family[own[k]];', b.replace('family[t.biome[k]]', 'family[own[k]]')] : a.startsWith('kinds[n] = family[q.biome') ? [f, a.replace('q.biome[', 'kindsOf(wt, q, frame, clock)['), b.replace('q.biome[', 'kindsOf(wt, q, frame, clock)[')] : [f, a, b]);
 const BENT = FACE.filter(([, a]) => !a.startsWith('  const up = own.slice')), D_MENDS = [...onD(ROCKY), ...BENT, ...BEDS];
 // (Its strength at the wall not made sharp.)
 const SOFT = CLIMB.map(([f, a, b]) => [f, a, b.replace('smooth(0.2, 0.75, v)', 'Math.min(1, 1.5 * v)')]);
-const WAYS = { D: [], climb: CLIMB, soft: SOFT, mends: D_MENDS, both: [...SOFT, ...D_MENDS], less: [...SOFT, ...D_MENDS.map(([f, a, b]) => [f, a, b.replace('?? 10);', '?? 12.5);').replace('own === BIOME.DUNES) return kind;', 'own === BIOME.DUNES || own === BIOME.SAND || own === BIOME.SALT || own === BIOME.HOT_DESERT) return kind;')])],  tops: TOPS, best: [...ROCKY, ...FACE, ...BEDS, ...TOPS], rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], all: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
+const WAYS = { D: [], climb: CLIMB, soft: SOFT, mends: D_MENDS, round: ROUNDS, all: [...ROUNDS, ...D_MENDS], both: [...SOFT, ...D_MENDS], less: [...SOFT, ...D_MENDS.map(([f, a, b]) => [f, a, b.replace('?? 10);', '?? 12.5);').replace('own === BIOME.DUNES) return kind;', 'own === BIOME.DUNES || own === BIOME.SAND || own === BIOME.SALT || own === BIOME.HOT_DESERT) return kind;')])],  tops: TOPS, best: [...ROCKY, ...FACE, ...BEDS, ...TOPS], rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], allC: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
 const VIEWS = { green: ['temperate', 0, 1.006, 0.38], stand: ['temperate', 0, 1.0009, 0.95, 0.0125], sand: ['desert', 4, 1.006, 0.38], sandhigh: ['desert', 4, 1.02, 0.62], ice: ['ice', 2, 1.006, 0.38], high: ['temperate', 0, 1.02, 0.62], place: ['temperate', 0, 1.01, 0.62], down: ['temperate', 0, 1.006, 0.62] };
 const [name, asked = 'C,tops,rocky,best'] = process.argv.slice(2);
 const OUT = path.resolve('Temp/ground-styles/out');
