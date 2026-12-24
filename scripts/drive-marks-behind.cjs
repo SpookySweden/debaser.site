@@ -143,15 +143,25 @@ const inView = (page) => page.evaluate(() => {
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
   await sleep(3500);
-  // In over the bare desk, beside the window, until the web marks its crashes.
-  await page.mouse.move(240, 620);
-  for (let k = 0; k < 14 && (await page.locator(MARK).count()) === 0; k += 1) {
-    await page.mouse.wheel(0, -120);
-    await sleep(700);
+  // In over the bare desk, beside the window, until the web marks its crashes. (The wheel aims at the galaxy nearest the pointer as it turns, so the
+  // same roll can end in an empty stretch: then out again, ESC being OMEGA's own key to the whole view, and in at another spot. Enough of them
+  // that some are left to the end: they come and go within two minutes.)
+  const ENOUGH = 6;
+  let count = 0;
+  for (const [x, y] of [[240, 620], [80, 620], [1660, 340], [1660, 620], [80, 340], [240, 620]]) {
+    await page.mouse.move(x, y);
+    for (let k = 0; k < 14 && (await page.locator(MARK).count()) === 0; k += 1) {
+      await page.mouse.wheel(0, -120);
+      await sleep(700);
+    }
+    await sleep(1500);
+    count = await page.locator(MARK).count();
+    console.log(`  in at ${x}, ${y}: ${count} marks`);
+    if (count >= ENOUGH) break;
+    await page.keyboard.press('Escape');
+    await sleep(3000);
   }
-  await sleep(1500);
-  const count = await page.locator(MARK).count();
-  say(count > 0, `the web marks its crashes (${count})`);
+  say(count >= ENOUGH, `the web marks its crashes (${count})`);
 
   console.log("\n1. The page's own window over them");
   await standAt(page, { x: 800, y: 340, dx: 0, dy: 34 });
