@@ -9,6 +9,8 @@ function open(on = 'all', { plants = [], read = true } = {}) {
   process.env.SWITCH_ON = [...(has.includes('dry') ? ['NEW_KINDS.salt', 'GROWN.dry'] : []), ...(read ? ['READ.on'] : [])].join(',');
   const bench = require('../terrain-readable/lib.cjs');
   const L = bench.load({ plants });
+  // (The bench has the readable ground on, and the evening sky that goes with it: `read` false is what a visitor has today.)
+  L.FIN.READ.on = read; if (!read && L.Air?.EVENING !== undefined) L.Air.EVENING.on = false;
   const of = (n) => L.get(path.join(bench.TERRAIN, 'grown', `${n}.ts`));
   for (const n of ['switch', 'ball', 'grid', 'pieces', 'ask', 'ground', 'live', 'helper', 'dunes', 'thirst', 'life', 'water']) L[n] = of(n);
   try { L.banks = of('banks'); } catch { L.banks = null; }

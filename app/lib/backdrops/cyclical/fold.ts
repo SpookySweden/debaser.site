@@ -50,7 +50,9 @@ export const FOLD = {
   /** ... and in this share of its disc that is farthest there. */
   tenth: 0.1,
   /** The wanted sweeps, in turns (20.9 T2). */
-  turns: { least: 0.5, most: 1.5, stream: 1 },
+  turns: { least: 0.5, most: 0.7, stream: 0.5 },
+  /** The most of its turning (turns over the span) a grain carries far out; one swinging close by its heart at the hand-over turns faster, and loses the rest within a third of `spend` radians. */
+  whirl: { most: 2, spend: 1.5 },
   /** How near its own heart a grain may swing: this share of the lesser of its start and home distances (20.9 T1). */
   swingFloor: 0.5,
   /** A kept grain's height is this many times its dealt height; a grain dealt flat gets a height by seed within `flat` R. */
@@ -69,9 +71,11 @@ export const FOLD = {
     inner: 1.2,
     outer: 1.8,
     short: 1.5,
-    /** A cap is this many radians either side of its axis; its thickness, all of it inward: sharp outside, trailing off inside, as real shells do. */
-    half: Math.PI / 4,
-    thick: 0.35,
+    /** A cap is this many radians either side of its axis; its thickness, all of it inward: trailing off inside, as real shells do. */
+    half: 1.35,
+    thick: 0.85,
+    /** How much its grains crowd to its outside (3: a sharp line, which on the map read as a pair of brackets beside the galaxy; GALAXIES MEET ON THE MAP, 2026-12-23). */
+    sharp: 1.4,
     /** A cap thins toward its rim, to nothing (1: even to a hard rim, which from above is a straight cut across the sky). */
     fade: 2,
     /** Of the visitor's grains not on the stream: the share on the outer and the inner shell; a short event's one. */
@@ -271,7 +275,7 @@ function homeHost(rem: Remnant, disc: 0 | 1, kind: number, rank: number, dx: num
     const outer = kind === KIND.outer;
     const at = rem.short ? FOLD.shell.short : outer ? FOLD.shell.outer : FOLD.shell.inner;
     const inward = u01(seed, 0x62, rank, disc);
-    const rho = R * (at - inward * inward * inward * FOLD.shell.thick);
+    const rho = R * (at - Math.pow(inward, FOLD.shell.sharp) * FOLD.shell.thick);
     shellPoint(rem, rem.short || outer ? 1 : -1, rho, u01(seed, 0x61, rank, disc), u01(seed, 0x63, rank, disc), out);
     out[1] *= FOLD.shell.squash;
   }
@@ -444,7 +448,12 @@ function windInto(rem: Remnant, f: number, disc: 0 | 1, grain: number): void {
   let d0 = a1 - a0;
   d0 -= TAU * Math.round(d0 / TAU);
   const sweep = sweepOf(kind, d0, va, span, rem.discs[disc].turn);
-  const a = herm(a0, va * span, a0 + sweep, 0, s);
+  // Its turning falls as it goes out (it would else be whipped round at the rate it had beside the heart): what is over `whirl.most` is spent at once.
+  const m0 = va * span;
+  const over = m0 - Math.max(-FOLD.whirl.most * TAU, Math.min(FOLD.whirl.most * TAU, m0));
+  const spend = over === 0 ? 1 : Math.min(1, FOLD.whirl.spend / Math.abs(over));
+  const spent = (over * spend) / 3;
+  const a = herm(a0, m0 - over, a0 + sweep - spent, 0, s) + spent * (1 - Math.pow(1 - Math.min(1, s / spend), 3));
   const r = distanceAt(r0, r1, vr * span, tau, s);
   const y = herm(y0, vy * span, HOME[1], 0, s);
   if (!stream) LIGHT = light0 + (1 - light0) * Math.pow(ease(s), FOLD.lightLate);

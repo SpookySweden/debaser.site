@@ -46,6 +46,17 @@ const FRAMES = Math.round((FLIGHT * HOUR) / (1000 / 60)); // at real pace: 60 a 
 const LEADS = Array.from({ length: 21 }, (_, k) => k / 20);
 const PACES = [FRAMES, FRAMES * 4];
 
+// 0. Its momentum (`coastLeft`: how much of its way a knot has still to go): never backwards, never past its place, home by the soup.
+for (const lead of LEADS) {
+  let last = 1 + TINY;
+  for (let f = 0; f <= 0.052; f += FLIGHT / 400) {
+    const left = D.coastLeft(f, lead);
+    assert.ok(left >= 0 && left <= last + TINY, `a coasting knot went back or past its place: ${last} to ${left} (lead ${lead}, at ${f})`);
+    last = left;
+  }
+  assert.equal(D.coastLeft(D.OPENING.full, lead), 0, 'it is in its place as the soup begins');
+}
+
 // 1. Never backwards, and home.
 for (const n of PACES) {
   for (const lead of LEADS) {
@@ -262,8 +273,11 @@ if (!fs.existsSync(path.join(TODAY, 'cyclical', 'darkmatter.js'))) {
   const theirs = make(path.join(TODAY, 'backdrops'));
   const lumaOf = (px) => { let t = 0; for (let i = 0; i < px.length; i += 1) t += 54 * (px[i] & 255) + 183 * ((px[i] >>> 8) & 255) + 19 * ((px[i] >>> 16) & 255); return t / px.length / 256; };
 
-  // 8. After the flight, every frame is today's, to the pixel (the infant minute, the pour, the thinning).
+  // 8. After the flight, every frame is today's, to the pixel (the infant minute, the pour, the thinning): but for its momentum (`COAST`, 2026-12-23,
+  // Luke: "they should carry a little more momentum"), left out here and held by check-omega-opening-inside.cjs; all else here has it.
   {
+    const coasts = D.COAST.on;
+    D.COAST.on = false;
     const stops = [];
     for (let i = 1; i <= 12; i += 1) stops.push(FLIGHT + (D.OPENING.pour - FLIGHT) * (i / 12));
     for (let i = 1; i <= 24; i += 1) stops.push(D.OPENING.pour + (D.OPENING.gone - D.OPENING.pour) * (i / 24));
@@ -279,7 +293,8 @@ if (!fs.existsSync(path.join(TODAY, 'cyclical', 'darkmatter.js'))) {
       assert.equal(diff, 0, `after the flight, at ${(g / D.OPENING.gone).toFixed(3)} of the opening, ${diff} cells differ from today's`);
       same += 1;
     }
-    console.log(`8. the stages after the flight are today's, to the pixel: ${same} frames identical`);
+    D.COAST.on = coasts;
+    console.log(`8. the stages after the flight are today's, to the pixel, their momentum left out: ${same} frames identical`);
   }
 
   // 9. No frame-to-frame jump of brightness, over every frame of the flight at 60 a second and the first after it.
