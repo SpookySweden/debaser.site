@@ -46,7 +46,7 @@ births; nearer, today's body (`body.ts`) takes its place, dot by dot. NATURAL on
 | `cyclical/hearth-map.ts` | the five maps, 256 x 256: a spiral's smooth ones off `field.ts`, a dwarf's off its own grains, the light of the young suns one can visit |
 | `cyclical/hearth-gas.ts` | a spiral's gas, two seconds' work: it runs into the arms, piles up, bears suns; then laid on the arms' own lines (`onTheirArms`) |
 | `cyclical/hearth-kernel.ts`, `hearth-sums.ts` | its moving part (from `Temp/hearth/gas.c`, by `build-gas.sh`), and sines and exponentials that are the same in every browser: no built-in ones in the gas's files |
-| `starfieldplus/hearth-helper.ts`, `hearth.worker.ts`, `hearth-boot.ts` | the helper thread the gas runs on; with none, the smooth maps stay |
+| `starfieldplus/hearth-helper.ts`, `hearth-boot.ts`; `hearth-hand.ts`, `hearth.worker.ts` | the helper thread the gas runs on: the page's side, and the thread's own; with none, the smooth maps stay |
 
 Hooks: `draw-behind.ts` (beside `drawBody`; `f.hearth` says how much), `draw-gas.ts` (the great clouds go as it comes), `draw-last.ts` (no afterglow of it), `cyclical/galaxies.ts` (`buildAll`).
 Proof: `Temp/check-omega-hearth.cjs` (`--plants`), in a browser `Temp/hearth/browser.cjs`, times `Temp/hearth/laptop.cjs`, the film `Temp/hearth/film.cjs`.

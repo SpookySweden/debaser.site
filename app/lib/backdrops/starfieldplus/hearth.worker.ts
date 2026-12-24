@@ -1,6 +1,6 @@
-import { gasHand, type GasAsked, type GasMade } from './hearth-helper';
+import { gasHand, type GasAsked, type GasMade } from './hearth-hand';
 
-/** HEARTH's helper thread (see `./hearth-helper.ts`): takes what is asked at once, and goes on with the gas in between. */
+/** HEARTH's helper thread (see `./hearth-hand.ts`): takes what is asked at once, and goes on with the gas in between. */
 const scope = self as unknown as { onmessage: ((e: MessageEvent<GasAsked>) => void) | null; postMessage(msg: GasMade, transfer: Transferable[]): void };
 const hand = gasHand((made) => scope.postMessage(made, made.map === null ? [] : [made.map.buffer as ArrayBuffer]));
 let going = false;
