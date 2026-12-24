@@ -198,8 +198,8 @@ export default function PeopleShelf({ repository, projectId, viewerId, manages, 
             <ProfileLink author={{ id: crew.owner.id, displayName: crew.owner.name }} />
             <span className="border border-ink-plate px-1">OWNER</span>
           </li>
-          {crew.people.map((person) => (
-            <li key={person.personId ?? `${person.personName}-${person.credit}`} className="rule-pixel p-2 text-label font-bold" data-person="">
+          {crew.people.map((person, at) => (
+            <li key={person.personId ?? `hidden-${at}`} className="rule-pixel p-2 text-label font-bold" data-person="">
               {editing !== null && editing === person.personId ? (
                 <PersonForm
                   initial={{ role: person.role, credit: person.credit, shelves: person.shelves }}
