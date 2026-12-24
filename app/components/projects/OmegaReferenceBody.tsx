@@ -49,6 +49,10 @@ export default function OmegaReferenceBody() {
         {OMEGA_VIDEOS.map((video, at) => (
           <li key={video.id} className="rule-pixel p-3 text-label font-bold" data-omega-video={video.id}>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {/* First on the line: the room window opens over the right of the page, and the key must stay in reach. */}
+              <button type="button" onClick={() => play(video)} className={`${PLATE}`} {...explain(`Plays ${video.title} now in your own room.`, 'Your queue is left as it is.')}>
+                [ ▶ PLAY ]
+              </button>
               <span className="text-sm">
                 {at + 1}. {video.title}
               </span>
@@ -56,9 +60,6 @@ export default function OmegaReferenceBody() {
                 {video.maker}
                 {video.seconds === undefined ? '' : ` :: ${formatClock(video.seconds)}`}
               </span>
-              <button type="button" onClick={() => play(video)} className={`${PLATE} ml-auto`} {...explain(`Plays ${video.title} now in your own room.`, 'Your queue is left as it is.')}>
-                [ ▶ PLAY ]
-              </button>
             </div>
             <p className="mt-1 max-w-prose font-normal text-ink">{video.look}</p>
           </li>
