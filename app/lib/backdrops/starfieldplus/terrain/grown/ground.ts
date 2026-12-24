@@ -10,7 +10,7 @@ import { faceOf, facePoint, FA, GROWN_FINE, UNDER } from '../tiles';
 import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
 import { LAKE, lakeAt } from './lakes';
-import { ARM_FROM, FAN, fanAt, landed } from './deltas';
+import { ARM_FROM, BEFORE, FAN, NOWHERE, fanAt, landed } from './deltas';
 import { DRY, FALLEN, LIP, fallAt, floorShare } from './seas';
 import { smooth } from './grid';
 import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
@@ -238,6 +238,7 @@ function onDelta(w: World, x: number, y: number, z: number, wide: number): void 
   if (!fanAt(w, x, y, z, wide)) return;
   // (On land that was sea no other river runs: its line went on over the water.)
   if (FAN[0] > 0 && UNDER[0] <= 0) UNDER[5] = 0;
+  for (let m = 0; m < 4; m += 1) BEFORE[m] = UNDER[m];
   UNDER[0] = landed(UNDER[0], UNDER, 1, true);
   if (FAN[6] >= wide * ARM_FROM && (UNDER[5] <= 0 || FAN[5] - FAN[6] < UNDER[4] - UNDER[5])) {
     UNDER[4] = FAN[5];
@@ -248,6 +249,7 @@ function onDelta(w: World, x: number, y: number, z: number, wide: number): void 
 /** The grown land under a unit point, seen with samples `wide` radians apart, into `UNDER` (tiles.ts); false where this world has none yet. */
 export function groundAt(land: Land, x: number, y: number, z: number, wide: number): boolean {
   const { world, kept } = land;
+  if (land.w.deltas !== undefined) FAN[0] = NOWHERE;
   if (world === null) return false;
   const ready = readyOf(land, world);
   faceOf(x, y, z);

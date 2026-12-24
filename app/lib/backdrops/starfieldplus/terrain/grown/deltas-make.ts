@@ -152,13 +152,7 @@ export function fanNeeds(land: Land, k: number, end?: { is: End | null }): numbe
     q = sampleOf(name, i % KEEPS, Math.floor(i / KEEPS));
     if (l === FINEST && end !== undefined) end.is = { p, i, q };
   }
-  const round = new Set<number>();
-  const e = sideOf(q);
-  for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) {
-    const r = q.map((v, m) => v + BY * (a * e[0][m] + b * e[1][m]));
-    const n = whoAt(FINEST, r[0], r[1], r[2]);
-    for (let m = 0; m < n; m += 1) round.add(WHO.name[m]);
-  }
+  const round = namesBy(q);
   const lacks = new Set<number>();
   for (const name of [...round].sort((a, b) => a - b)) {
     if (kept.has(name)) continue;
@@ -193,9 +187,10 @@ const SOIL_MOST = 4200;
 const DEEP = 0.05;
 const LOW = 0.012;
 const OVER_LAND = 4;
-/** Arms at the most, and how far apart their ends lie (samples). */
+/** Arms at the most and at the least, and how far apart their ends lie (samples; nearer where so few would do). */
 const ARMS = 9;
-const ENDS_APART = 13;
+const ARMS_LEAST = 4;
+const ENDS_APART = [13, 11, 9.5];
 /** An arm's half width at the least (samples). */
 const THIN = 1.35;
 /** Crumbs of land and water under so many samples go. */
@@ -400,6 +395,34 @@ function riverUp(end: End): { line: { q: number[]; half: number }[]; below: numb
   });
   return { line: eased, below };
 }
+/** The places in the lines from `first` on. */
+function wetten(wet: Uint8Array, arms: ArrayLike<number>, first: number): void {
+  for (let m = first; m < arms.length; m += LINE) {
+    const r = Math.max(arms[m + 2], arms[m + 5]) + 1;
+    for (let y = Math.max(0, Math.floor(Math.min(arms[m + 1], arms[m + 4]) - r)); y <= Math.min(M - 1, Math.max(arms[m + 1], arms[m + 4]) + r); y += 1) for (let x = Math.max(0, Math.floor(Math.min(arms[m], arms[m + 3]) - r)); x <= Math.min(M - 1, Math.max(arms[m], arms[m + 3]) + r); x += 1) {
+      const [lx, ly] = [arms[m + 3] - arms[m], arms[m + 4] - arms[m + 1]];
+      const t = clamp(((x - arms[m]) * lx + (y - arms[m + 1]) * ly) / (lx * lx + ly * ly || 1e-9), 0, 1);
+      const [ex, ey] = [x - arms[m] - lx * t, y - arms[m + 1] - ly * t];
+      const wide = arms[m + 2] + (arms[m + 5] - arms[m + 2]) * t;
+      if (ex * ex + ey * ey < wide * wide) wet[y * M + x] = 1;
+    }
+  }
+}
+/** The finest pieces round a mouth (`fanNeeds` had them grown), the lower names first. */
+function byMouth(land: Land, q: readonly number[]): Piece[] {
+  return [...namesBy(q)].sort((a, b) => a - b).map((n) => land.kept.get(n)).filter((p) => p !== undefined);
+}
+function namesBy(q: readonly number[]): Set<number> {
+  const round = new Set<number>();
+  const e = sideOf(q);
+  for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) {
+    const r = q.map((v, m) => v + BY * (a * e[0][m] + b * e[1][m]));
+    const n = whoAt(FINEST, r[0], r[1], r[2]);
+    for (let m = 0; m < n; m += 1) round.add(WHO.name[m]);
+  }
+  return round;
+}
+
 /** Why the last mouth has no delta (for the bench). */
 export const TOLD = { why: '' };
 const none = (why: string): null => {
@@ -566,12 +589,16 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
     if (by) edge.push(c);
   }
   edge.sort((a, b) => near(b) - near(a) || a - b);
-  const ends: number[] = [];
-  for (const j of edge) {
-    if (ends.length >= ARMS) break;
-    if (ends.every((i) => ((j % M) - (i % M)) ** 2 + (Math.floor(j / M) - Math.floor(i / M)) ** 2 > ENDS_APART * ENDS_APART)) ends.push(j);
+  let ends: number[] = [];
+  for (const apart of ENDS_APART) {
+    ends = [];
+    for (const j of edge) {
+      if (ends.length >= ARMS) break;
+      if (ends.every((i) => ((j % M) - (i % M)) ** 2 + (Math.floor(j / M) - Math.floor(i / M)) ** 2 > apart * apart)) ends.push(j);
+    }
+    if (ends.length > ARMS_LEAST) break;
   }
-  if (ends.length < 3) return none(`${ends.length} ends of ${edge.length} places on its edge`);
+  if (ends.length < ARMS_LEAST) return none(`${ends.length} ends of ${edge.length} places on its edge`);
   const nodes: Node[] = [];
   // (The river's own bed above the mouth, from far up down to it.)
   const top = Math.min(river.line.length - 1, river.below + TRUNK);
@@ -647,6 +674,43 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
     const b = nodes[a.to];
     lines.push(b.x, b.y, b.wide, a.x, a.y, a.wide);
   }
+  const wet = new Uint8Array(M * M);
+  wetten(wet, lines, 0);
+  // Other rivers that ended where the new land lies now run on over it, to the nearest arm or to the sea.
+  const wetBy = awayFrom((i) => wet[i] === 1, 5);
+  const begin: { x: number; y: number; dx: number; dy: number; wide: number }[] = [];
+  for (const p of byMouth(land, end.q)) for (let j = 2; j < KEEPS - 2; j += 1) for (let i2 = 2; i2 < KEEPS - 2; i2 += 1) {
+    const c = j * KEEPS + i2;
+    const d = p.rec[c];
+    if (p.h[c] <= 0 || d > 7 || p.line[c] <= -LINES || p.broad[c] === 0 || p.h[c + DX[d] + DY[d] * KEEPS] > 0) continue;
+    const [x, y] = inIt(sampleOf(p.name, i2, j));
+    const o = Math.floor(y + 0.5) * M + Math.floor(x + 0.5);
+    if (x < 8 || y < 8 || x > M - 9 || y > M - 9 || near(o) < 5 || wetBy[o] < 4) continue;
+    const [u, v] = inIt(sampleOf(p.name, i2 + DX[d], j + DY[d]));
+    let covered = false;
+    for (let b2 = -1; b2 <= 1; b2 += 1) for (let a2 = -1; a2 <= 1; a2 += 1) if (is[Math.floor(v + b2 + 0.5) * M + Math.floor(u + a2 + 0.5)] === 1) covered = true;
+    if (!covered || begin.some((g) => (g.x - x) ** 2 + (g.y - y) ** 2 < 36)) continue;
+    begin.push({ x, y, dx: u - x, dy: v - y, wide: Math.max(0.8, (p.broad[c] / BROADS) * WIDE_AS * PER_RADIAN) });
+  }
+  if (begin.length > 0) {
+    const goal: number[] = [];
+    for (let i = 0; i < M * M; i += 1) if (wet[i] === 1 || (is[i] === 0 && h[i] <= 0)) goal.push(i);
+    const run = spread(goal, (j) => 1 + (is[j] === 2 ? 2 : 0) + 0.5 * clamp(soft[j], -1, 1), (j) => is[j] > 0, () => false);
+    for (const g of begin) {
+      const path: number[][] = [[g.x - g.dx * 2, g.y - g.dy * 2], [g.x, g.y]];
+      let i = Math.floor(g.y + g.dy + 0.5) * M + Math.floor(g.x + g.dx + 0.5);
+      // (One that comes in by the bank of an arm made before it has only the rest of the way to go.)
+      for (; i >= 0 && run.done[i] === 1; i = run.rec[i]) {
+        path.push([i % M, Math.floor(i / M)]);
+        if (wet[i] === 1) break;
+      }
+      if (path.length < 4) continue;
+      for (let pass = 0; pass < 5; pass += 1) for (let m = 1; m < path.length - 1; m += 1) for (let q = 0; q < 2; q += 1) path[m][q] = path[m][q] * 0.5 + (path[m - 1][q] + path[m + 1][q]) * 0.25;
+      const first = lines.length;
+      for (let m = 1; m < path.length; m += 1) lines.push(path[m - 1][0], path[m - 1][1], g.wide, path[m][0], path[m][1], g.wide);
+      wetten(wet, lines, first);
+    }
+  }
   const arms = Float32Array.from(lines);
   const by: number[][] = Array.from({ length: SQUARES * SQUARES }, () => []);
   for (let m = 0; m < arms.length / LINE; m += 1) {
@@ -662,26 +726,15 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   yield;
 
   /* 5. crumbs away; then how far inside each place is */
-  const wet = new Uint8Array(M * M);
-  for (let m = 0; m < arms.length; m += LINE) {
-    const r = Math.max(arms[m + 2], arms[m + 5]) + 1;
-    for (let y = Math.max(0, Math.floor(Math.min(arms[m + 1], arms[m + 4]) - r)); y <= Math.min(M - 1, Math.max(arms[m + 1], arms[m + 4]) + r); y += 1) for (let x = Math.max(0, Math.floor(Math.min(arms[m], arms[m + 3]) - r)); x <= Math.min(M - 1, Math.max(arms[m], arms[m + 3]) + r); x += 1) {
-      const [lx, ly] = [arms[m + 3] - arms[m], arms[m + 4] - arms[m + 1]];
-      const t = clamp(((x - arms[m]) * lx + (y - arms[m + 1]) * ly) / (lx * lx + ly * ly || 1e-9), 0, 1);
-      const [ex, ey] = [x - arms[m] - lx * t, y - arms[m + 1] - ly * t];
-      const wide = arms[m + 2] + (arms[m + 5] - arms[m + 2]) * t;
-      if (ex * ex + ey * ey < wide * wide) wet[y * M + x] = 1;
-    }
-  }
   for (let pass = 0; pass < 4; pass += 1) {
     let changed = 0;
-    const firm = partsOf((i) => (is[i] > 0 || h[i] > 0) && wet[i] === 0);
+    const by = awayFrom((i) => is[i] === 1, 3);    const firm = partsOf((i) => (is[i] > 0 || h[i] > 0) && wet[i] === 0);
     const sea = partsOf((i) => !((is[i] > 0 || h[i] > 0) && wet[i] === 0));
     for (let i = 0; i < M * M; i += 1) {
       if (firm.of[i] >= 0 && firm.many[firm.of[i]] < CRUMB && is[i] === 1) {
         is[i] = 0;
         changed += 1;
-      } else if (sea.of[i] >= 0 && sea.many[sea.of[i]] < CRUMB && wet[i] === 0 && near(i) < 80) {
+      } else if (sea.of[i] >= 0 && sea.many[sea.of[i]] < CRUMB && wet[i] === 0 && by[i] <= 2) {
         is[i] = 1;
         changed += 1;
       }

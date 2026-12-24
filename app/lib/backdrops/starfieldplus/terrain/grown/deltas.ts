@@ -50,6 +50,10 @@ export type Deltas = { fans: Fan[] };
 /** What the last `fanAt` found: how far inside the new land (0, samples; under 0 outside), its height there (1) and slope (2 to 4: x, y, z, heights a radian); how far off the middle of the nearest arm is and half its width (5, 6: radians); how far the sea before it is (7, samples). */
 export const FAN = new Float64Array(8);
 
+/** `FAN` 0 where there is no delta. */
+export const NOWHERE = -99;
+/** The grown land as it was before its delta (height and slope): its fine noise goes on that (tiles.ts). */
+export const BEFORE = new Float64Array(4);
 /** The land by the mouth stands so high, and at its outer edge so high; so many samples from the one to the other; its shore rises over so many. */
 const BY_MOUTH = 0.0075;
 const OUT_THERE = 0.0042;
@@ -134,6 +138,7 @@ export function inSquare(fan: Fan, x: number, y: number, z: number): boolean {
 /** A world's delta at a unit point, looked at with samples `fine` radians apart, into `FAN`; false where there is none. */
 export function fanAt(w: World, x: number, y: number, z: number, fine: number): boolean {
   const { deltas } = w;
+  FAN[0] = NOWHERE;
   if (deltas === undefined) return false;
   for (const fan of deltas.fans) {
     if (!inSquare(fan, x, y, z)) continue;
@@ -180,6 +185,18 @@ export function fanAt(w: World, x: number, y: number, z: number, fine: number): 
   }
   return false;
 }
+
+/** What lies on the new land, where the last `fanAt` was (`h` its height): sand along the sea, reed behind it and in patches, then wet grass, in dry country too: the river waters it. 0 none of ours, 1 sand, 2 reed, 3 grass. */
+export function liesOn(w: World, h: number, x: number, y: number, z: number): 0 | 1 | 2 | 3 {
+  if (FAN[0] <= 0 || h > BY_MOUTH * 1.2) return 0;
+  const n = snoise(w.warpNoise, x * 210 + 2.2, y * 210 - 9.4, z * 210 + 5.1);
+  if (FAN[7] < SAND_TO + 0.5 * n) return 1;
+  return FAN[7] < REED_TO + 6 * n || n > REED_PATCH ? 2 : 3;
+}
+/** (Samples from the sea.) */
+const SAND_TO = 1.9;
+const REED_TO = 6;
+const REED_PATCH = 0.45;
 
 /** A height `h` at a place where `fanAt` has just found a delta: with the new land on it and its arms in it. Its slope from `o` on in `S` goes with it. */
 export function landed(h: number, S: Float64Array, o: number, slope: boolean): number {

@@ -18,6 +18,7 @@ import { RELIEF_LAID } from './grown/dry';
 import { LEFT } from './grown/floor';
 import { combedAt, groundUnder } from './grown/dunes';
 import { tidy } from './grown/life';
+import { BEFORE, FAN, NOWHERE, landed, liesOn } from './grown/deltas';
 import { DRY, FALLEN, LIP, fallAt } from './grown/seas';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
@@ -387,9 +388,17 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       const k = sj * TILE + si;
       const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
       let h: number;
+      let lies = 0;
       if (grown) {
-        if (fp < GROWN_FINE && UNDER[7] <= 0 && !plainFloor(w)) fineOver(w, P[0], P[1], P[2], fp);
+        if (fp < GROWN_FINE && UNDER[7] <= 0 && !plainFloor(w)) {
+          // (DELTAS: the fine noise is the old ground's. What the river built lies over it.)
+          const built = w.deltas !== undefined && FAN[0] > NOWHERE;
+          if (built) for (let n = 0; n < 4; n += 1) UNDER[n] = BEFORE[n];
+          fineOver(w, P[0], P[1], P[2], fp);
+          if (built) UNDER[0] = landed(UNDER[0], UNDER, 1, true);
+        }
         h = UNDER[0];
+        if (w.deltas !== undefined) lies = liesOn(w, h, P[0], P[1], P[2]);
         for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
       } else h = sample(w, P[0], P[1], P[2], fp, true);
       if (fine) MOVES[k * 5 + 3] = 0;
@@ -422,6 +431,10 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6, null, fp);
         if (GREEN.has(biome) && GREEN.has(full)) biome = full;
       }
+      // (DELTAS: what lies on the land a river built.)
+      if (lies > 0 && !isSea(biome) && !frozenAt(w, biome, P[0], P[1], P[2], h)) {
+        biome = lies === 1 ? BIOME.SAND : lies === 2 ? BIOME.WETLAND : BIOME.GRASS;
+      } else lies = 0;
       // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
       // (THE SEAS THAT SHRINK: a dried floor has its own relief, its cracks and ridges, and stays over the water; no dune blows over it.)
       const floor = w.seas !== undefined && LEFT.floor;
@@ -432,7 +445,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
           if (w.eight) t.raw[k * 3 + n] += RELIEF_LAID[n + 1];
         }
       }
-      const sand = floor ? 0 : sandOf(w, h, bs);
+      const sand = floor || lies > 0 ? 0 : sandOf(w, h, bs);
       if (sand > 0) {
         if (w.dunes) {
           // (GROWN.dunes: combed by the world's own wind, and what lies there goes with it.)

@@ -12,7 +12,9 @@
 import { bakeHand, facePoint, footprintAt, landCame, landUnder, type Tile, type WorldTiles } from '../tiles';
 import type { World } from '../planet';
 import { ACROSS, FINEST, WHO, whereIs, whoAt } from './ball';
-import type { FromLand, ToLand } from './helper';
+import { HALF, type Fan } from './deltas';
+import { EACH, fanNeeds, fanSteps } from './deltas-make';
+import { FIRST_FAN, type FromLand, type ToLand } from './helper';
 import { levelFor } from './ask';
 import { groundAt } from './ground';
 import { PIECE_BYTES, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land } from './pieces';
@@ -27,6 +29,9 @@ const OUT_MOST = 1;
 /** How far round the coming place each fineness is wanted (radians), and from what height (radii over the ground) down: both of them while one still looks from orbit, so that a fall finds its land there. */
 export const ROUND = [0, 0.2, 0.1];
 export const HIGH = [0, 8, 8];
+/** DELTAS are worked out from this height down, all of a world's; in a fall only one he may come down by (radians, squared), and low down those in sight. */
+const FANS_HIGH = 6;
+const FANS_FALL = 0.3 * 0.3;
 /** Just come down, the picture is dearest: for so long (milliseconds) only what lies this near under him is grown. */
 const LANDED_MS = 1000;
 const UNDERFOOT = 0.03;
@@ -44,9 +49,9 @@ const AHEAD = 1.4;
 /** A place is wanted again only so often (milliseconds): the helpers' answers ask on by themselves. */
 const LOOK_MS = 60;
 
-type Helper = { post(msg: ToLand): void; /** What it holds: pieces, and the whole world's land. */ has: Set<number>; world: boolean; bound: World | null; out: number };
+type Helper = { post(msg: ToLand): void; /** What it holds: pieces, and the whole world's land. */ has: Set<number>; fans: Set<number>; world: boolean; bound: World | null; out: number };
 type Job = { id: number; name: number; helper: Helper; land: Kept };
-type Kept = { land: Land; w: World; /** Its tiles, told of what comes in. */ wt: WorldTiles | null; /** What the page grows itself, a slice a picture. */ own: { name: number; steps: Generator<undefined, unknown> } | null; /** When it last lost height fast. */ fell: number; failed: boolean; /** In a fall; and till when the helper that grows in it rests. */ falling: boolean; rest: number; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null };
+type Kept = { land: Land; w: World; /** Its tiles, told of what comes in. */ wt: WorldTiles | null; /** What the page grows itself, a slice a picture. */ own: { name: number; steps: Generator<undefined, unknown> } | null; /** When it last lost height fast. */ fell: number; failed: boolean; /** In a fall; and till when the helper that grows in it rests. */ falling: boolean; rest: number; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null; /** DELTAS: the mouths that are worked out (some to nothing); those wanted now, the nearest first; and the pieces the first of them is made from. */ fansDone: Set<number>; fans: number[]; fanPieces: Set<number> };
 
 export type LandHand = {
   /** Called for every picture of a world: where the camera is over it. */
@@ -56,7 +61,7 @@ export type LandHand = {
   /** A helper thread as the tiles' pool takes it, its land messages taken out on the way. */
   tap(worker: Worker): Worker;
   /** For the checks and the stopwatches: pieces out, wanted, dropped, grown, their milliseconds, bytes kept. */
-  told: { out: number; want: number; dropped: number; grown: number; ms: number; bytes: number; sent: number };
+  told: { out: number; want: number; dropped: number; grown: number; ms: number; bytes: number; sent: number; /** Deltas made. */ fans: number };
 };
 
 const P = new Float64Array(3);
@@ -86,6 +91,16 @@ export function touchedBy(name: number): (t: Tile) => boolean {
     facePoint(t.face, a, b, Q);
     const [x, y, z] = [Q[0] - m[0], Q[1] - m[1], Q[2] - m[2]];
     const far = r + t.side * 0.72;
+    return x * x + y * y + z * z < far * far;
+  };
+}
+
+/** ...and those a delta changes: from orbit down, every one it lies in. */
+export function touchedByFan(fan: Fan): (t: Tile) => boolean {
+  return (t) => {
+    facePoint(t.face, t.a0 + t.side / 2, t.b0 + t.side / 2, Q);
+    const [x, y, z] = [Q[0] - fan.at[0], Q[1] - fan.at[1], Q[2] - fan.at[2]];
+    const far = HALF * 1.45 + t.side * 0.72;
     return x * x + y * y + z * z < far * far;
   };
 }
@@ -130,7 +145,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   const lands = new Map<World, Kept>();
   const jobs = new Map<number, Job>();
   let nextId = 0;
-  const told = { out: 0, want: 0, dropped: 0, grown: 0, ms: 0, bytes: 0, sent: 0 };
+  const told = { out: 0, want: 0, dropped: 0, grown: 0, ms: 0, bytes: 0, sent: 0, fans: 0 };
 
   const letGo = (job: Job, tell: boolean): void => {
     jobs.delete(job.id);
@@ -148,7 +163,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     let over = all - Math.min(KEPT_MOST, Math.floor(KEPT_BYTES / PIECE_BYTES));
     for (const o of lands.values()) {
       if (over <= 0) break;
-      const wanted = new Set(o === k ? k.want : []);
+      const wanted = new Set(o === k ? [...k.want, ...k.fanPieces] : []);
       const far = [...o.land.kept.keys()].filter((n) => !wanted.has(n)).map((n) => [n, apart(n, k.at)]).sort((a, b) => b[1] - a[1]).slice(0, over).map(([n]) => n);
       over -= far.length;
       for (const n of far) o.land.kept.delete(n);
@@ -165,12 +180,24 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   const share = (h: Helper, k: Kept): void => {
     if (h.bound !== k.w || k.land.world === null) return;
     const lacks = [...k.land.kept.values()].filter((p) => !h.has.has(p.name));
-    if (h.world && lacks.length === 0) return;
-    h.post({ type: 'land-have', world: h.world ? null : k.land.world, pieces: lacks });
+    const fans = (k.w.deltas?.fans ?? []).filter((f) => !h.fans.has(f.k));
+    if (h.world && lacks.length === 0 && fans.length === 0) return;
+    h.post({ type: 'land-have', world: h.world ? null : k.land.world, pieces: lacks, ...(fans.length === 0 ? {} : { fans }) });
+    for (const f of fans) h.fans.add(f.k);
     h.world = true;
     for (const p of lacks) h.has.add(p.name);
   };
 
+  /** DELTAS: what the nearest one that is still to be made asks for next: a piece it is made from, or itself. */
+  const fanNext = (k: Kept): number | undefined => {
+    const m = k.fans.find((n) => !k.fansDone.has(n));
+    k.fanPieces.clear();
+    if (m === undefined) return undefined;
+    const needs = fanNeeds(k.land, m);
+    // (Those it has are not let go while it waits for the others.)
+    for (const n of needs) k.fanPieces.add(n);
+    return needs.length > 0 ? needs[0] : FIRST_FAN - m;
+  };
   /** The next wanted piece whose parents are in, if it is time for one: -1 the whole world's, undefined none. */
   const nextOf = (k: Kept): number | undefined => {
     if (k.land.world === null) return -1;
@@ -178,15 +205,25 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     if (t < k.rest) return undefined;
     // (The first second on the ground only what lies right under him.)
     const early = !k.falling && t >= k.fell && t - k.fell < LANDED_MS;
+    // (A coast that changes is seen from farther off than the finest land: a delta comes before that, and after REGION.)
+    let asked = early;
+    const fan = (): number | undefined => {
+      asked = true;
+      return fanNext(k);
+    };
     for (const name of k.want) {
+      if (!asked && whereIs(name).l === FINEST) {
+        const next = fan();
+        if (next !== undefined) return next;
+      }
       if (k.land.kept.has(name) || parentsOf(name).some((p) => !k.land.kept.has(p))) continue;
       if (early && apart(name, k.at) > (whereIs(name).side * 0.5 + UNDERFOOT) ** 2) continue;
       return name;
     }
-    return undefined;
+    return asked ? undefined : fan();
   };
   const count = (k: Kept): void => {
-    told.want = k.want.filter((n) => !k.land.kept.has(n)).length;
+    told.want = k.want.filter((n) => !k.land.kept.has(n)).length + k.fans.filter((m) => !k.fansDone.has(m)).length;
   };
 
   /** The last of the helpers (the first has the rivers to work out, and more of the tiles) is given the next piece. */
@@ -211,19 +248,33 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     for (const h of helpers) share(h, k);
     if (k.wt !== null) landCame(k.wt, name < 0 ? () => true : touchedBy(name));
   };
+  /** A delta that is made, or a mouth where none stands. */
+  const cameFan = (k: Kept, m: number, fan: Fan | null): void => {
+    k.fansDone.add(m);
+    k.fanPieces.clear();
+    if (fan === null || k.w.deltas === undefined) return;
+    if (!k.w.deltas.fans.some((f) => f.k === m)) k.w.deltas.fans.push(fan);
+    told.fans += 1;
+    for (const h of helpers) share(h, k);
+    if (k.wt !== null) landCame(k.wt, touchedByFan(fan));
+  };
   /** No helpers: a slice of it on this thread. The same steps, so the same land. */
   const growHere = (k: Kept, ms: number): void => {
     const from = now();
     do {
-      if (k.own === null || (k.own.name >= 0 && !k.want.includes(k.own.name))) {
+      if (k.own === null || (k.own.name >= 0 && !k.want.includes(k.own.name) && !k.fanPieces.has(k.own.name))) {
         const name = nextOf(k);
         if (name === undefined) return;
-        k.own = { name, steps: name < 0 ? worldSteps(k.w) : pieceSteps(k.land, name) };
+        k.own = { name, steps: name <= FIRST_FAN ? fanSteps(k.land, FIRST_FAN - name) : name < 0 ? worldSteps(k.w) : pieceSteps(k.land, name) };
       }
       const step = k.own.steps.next();
       if (step.done !== true) continue;
       const { name } = k.own;
       k.own = null;
+      if (name <= FIRST_FAN) {
+        cameFan(k, FIRST_FAN - name, step.value as Fan | null);
+        continue;
+      }
       if (name < 0) k.land.world = step.value as Land['world'];
       told.grown += name < 0 ? 0 : 1;
       came(k, name);
@@ -246,7 +297,10 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       return;
     }
     told.ms += msg.ms;
-    if (msg.type === 'land-world') {
+    if (msg.type === 'land-fan') {
+      if (msg.fan !== null) h.fans.add(msg.k);
+      cameFan(k, msg.k, msg.fan);
+    } else if (msg.type === 'land-world') {
       k.land.world = msg.world;
       h.world = true;
     } else {
@@ -254,7 +308,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       k.land.kept.set(msg.piece.name, msg.piece);
       h.has.add(msg.piece.name);
     }
-    came(k, msg.type === 'land-world' ? -1 : msg.piece.name);
+    if (msg.type !== 'land-fan') came(k, msg.type === 'land-world' ? -1 : msg.piece.name);
     limit(k);
     k.rest = now() + (!k.falling && (k.was?.high ?? 0) > FAR ? REST_FAR_MS : REST_MS);
     give(k);
@@ -263,7 +317,9 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   const landFor = (w: World): Kept => {
     let k = lands.get(w);
     if (k === undefined) {
-      k = { land: makeLand(w), w, wt: null, own: null, fell: -Infinity, failed: false, falling: false, rest: 0, want: [], at: [1, 0, 0], asked: -Infinity, was: null };
+      k = { land: makeLand(w), w, wt: null, own: null, fell: -Infinity, failed: false, falling: false, rest: 0, want: [], at: [1, 0, 0], asked: -Infinity, was: null, fansDone: new Set(), fans: [], fanPieces: new Set() };
+      // (An edited world is a copy of the one before, with its own rivers: its deltas are its own.)
+      if (w.deltas !== undefined) w.deltas = { fans: [] };
       if (lands.size >= WORLDS_MOST) lands.delete(lands.keys().next().value as World);
     } else lands.delete(w);
     // (The one looked at last is the last in the row.)
@@ -275,6 +331,21 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   landUnder.read = (w, x, y, z, wide) => {
     const k = lands.get(w);
     return k !== undefined && groundAt(k.land, x, y, z, wide);
+  };
+
+  /** The mouths wanted from so high over the coming place. */
+  const fansOf = (k: Kept, high: number): void => {
+    const mouths = k.land.world?.mouths ?? null;
+    k.fans = [];
+    if (mouths === null || mouths.length === 0 || high > FANS_HIGH) return;
+    const { at } = k.land.world as NonNullable<Land['world']>;
+    // (In sight: a place as far off as the horizon, and a delta's width more.)
+    const sight = high >= FAR ? 4 : 2 - 2 / (1 + high) + 0.05;
+    const far = Array.from({ length: mouths.length / EACH }, (_, m) => {
+      const c = mouths[m * EACH] * 3;
+      return { m, d: (at[c] - k.at[0]) ** 2 + (at[c + 1] - k.at[1]) ** 2 + (at[c + 2] - k.at[2]) ** 2 };
+    });
+    k.fans = far.filter((f) => f.d < (k.falling ? FANS_FALL : sight)).sort((a, b) => a.d - b.d || a.m - b.m).map((f) => f.m);
   };
 
   return {
@@ -289,6 +360,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
         // (A picture that stands alone: all that is seen in it, at once.)
         k.at = [at.x, at.y, at.z];
         k.want = wantedAt(k.at, at.high);
+        fansOf(k, at.high);
         k.rest = -Infinity;
         k.fell = -Infinity;
         growHere(k, Infinity);
@@ -336,10 +408,11 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       // (Then a little wider, when all that is in: a camera that turns aside at the last finds its land there.)
       const wider = wantedAt(k.at, high, WIDER).filter((n) => !known.has(n));
       k.want = k.falling ? first : [...first, ...wider];
+      fansOf(k, high);
       // (A piece begun is ended if it lies anywhere near: let go for a camera that moves a little, half its work was for nothing.)
-      const wanted = new Set([...first, ...wider]);
+      const wanted = new Set([...first, ...wider, ...k.fanPieces]);
       for (const j of [...jobs.values()]) if (j.land !== k || (j.name >= 0 && !wanted.has(j.name))) letGo(j, true);
-      const need = k.land.world === null || k.want.some((n) => !k.land.kept.has(n));
+      const need = k.land.world === null || k.want.some((n) => !k.land.kept.has(n)) || k.fans.some((m) => !k.fansDone.has(m));
       // (The tiles' pool is asked, as a tile would ask it: it starts the helpers, tells them the world, and does not stop them while land is wanted.)
       const pool = bakeHand.start?.(wt) ?? null;
       // (A world met before this was loaded holds the pool of before: its tiles go to these helpers from now on.)
@@ -348,7 +421,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       give(k);
     },
     tap(worker) {
-      const h: Helper = { post: (msg) => worker.postMessage(msg), has: new Set(), world: false, bound: null, out: 0 };
+      const h: Helper = { post: (msg) => worker.postMessage(msg), has: new Set(), fans: new Set(), world: false, bound: null, out: 0 };
       helpers.add(h);
       let heard: Worker['onmessage'] = null;
       worker.onmessage = (e: MessageEvent<{ type: string }>) => {
@@ -384,6 +457,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
           // A world for this helper (the same one again is a copy to it): what it held is gone, and what it was growing.
           h.bound = msg.world as World;
           h.has.clear();
+          h.fans.clear();
           h.world = false;
           for (const j of [...jobs.values()]) if (j.helper === h) letGo(j, false);
           // (The land that is here already, before the first tile is asked of it.)
