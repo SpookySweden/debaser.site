@@ -38,6 +38,8 @@ const CLAIMS = {
     return [many >= 2 && land === 0 && water === 0, `${many} deltas: ${land} of land, ${water} of water${said.length ? `; ${said.slice(0, 5).join('; ')}` : ''}`]; } },
   ROADS: { says: 'a delta is the same in any order, in a copy of the world, and by the helpers from orbit; and the rain never reads one', plants: [['grown/rough.ts', 'even(sampleBare(w', 'even(sample(w'], ['grown/live.ts', 'if (!k.w.deltas.fans.some((f) => f.k === m)) k.w.deltas.fans.push(fan);', 'fan.land[M_AT] += 1; k.w.deltas.fans.push(fan);']], alone: true, async run(L, names, plants) {
     const print = (f) => D.print(f.at, f.mouth, f.land, f.rim, f.arms, f.from, f.list); const [a] = [...deltas(L, ['temperate:6'])]; const right = new Map(a.fans.map((f) => [f.k, print(f)])); let n = 0, other = 0, tiles = 0; const same = (ok) => { n += 1; if (!ok) other += 1; };
+    // (Nothing a browser may round its own way.)
+    for (const n of ['deltas.ts', 'deltas-make.ts']) same(!/\w\)? \*\* \w|Math\.(?!floor|sqrt|min|max|ceil)\w+/.test(fs.readFileSync(path.join(D.GROWN, n), 'utf8')));
     { const w = structuredClone(D.worldOf(L, 'temperate', 6)); const land = L.pieces.makeLand(w); land.world = structuredClone(a.land.world); for (let k = a.many - 1; k >= 0; k -= 1) { const f = L.pieces.whole(L.M.fanSteps(land, k)); same((f === null ? undefined : print(f)) === right.get(k)); if (f !== null) w.deltas.fans.push(f); }
       // (A piece of coast grown when its delta stands there.)
       const f = w.deltas.fans.at(-1); const name = L.ball.pieceAt(2, ...D.spot(L, f, 88, 88)); land.kept.delete(name); a.w.deltas.fans = []; a.land.kept.delete(name); same(D.printPiece(D.grow(L, land, name)) === D.printPiece(D.grow(L, a.land, name))); }

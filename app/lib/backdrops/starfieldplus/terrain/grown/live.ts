@@ -29,7 +29,7 @@ const OUT_MOST = 1;
 /** How far round the coming place each fineness is wanted (radians), and from what height (radii over the ground) down: both of them while one still looks from orbit, so that a fall finds its land there. */
 export const ROUND = [0, 0.2, 0.1];
 export const HIGH = [0, 8, 8];
-/** DELTAS are worked out from this height down, all of a world's; in a fall only one he may come down by (radians, squared), and low down those in sight. */
+/** DELTAS are worked out from this height down, all of a world's, those he may come down by first (so near: radians, squared); in a fall only these, and low down those in sight. */
 const FANS_HIGH = 6;
 const FANS_FALL = 0.3 * 0.3;
 /** Just come down, the picture is dearest: for so long (milliseconds) only what lies this near under him is grown. */
@@ -51,7 +51,7 @@ const LOOK_MS = 60;
 
 type Helper = { post(msg: ToLand): void; /** What it holds: pieces, and the whole world's land. */ has: Set<number>; fans: Set<number>; world: boolean; bound: World | null; out: number };
 type Job = { id: number; name: number; helper: Helper; land: Kept };
-type Kept = { land: Land; w: World; /** Its tiles, told of what comes in. */ wt: WorldTiles | null; /** What the page grows itself, a slice a picture. */ own: { name: number; steps: Generator<undefined, unknown> } | null; /** When it last lost height fast. */ fell: number; failed: boolean; /** In a fall; and till when the helper that grows in it rests. */ falling: boolean; rest: number; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null; /** DELTAS: the mouths that are worked out (some to nothing); those wanted now, the nearest first; and the pieces the first of them is made from. */ fansDone: Set<number>; fans: number[]; fanPieces: Set<number> };
+type Kept = { land: Land; w: World; /** Its tiles, told of what comes in. */ wt: WorldTiles | null; /** What the page grows itself, a slice a picture. */ own: { name: number; steps: Generator<undefined, unknown> } | null; /** When it last lost height fast. */ fell: number; failed: boolean; /** In a fall; and till when the helper that grows in it rests. */ falling: boolean; rest: number; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null; /** DELTAS: the mouths that are worked out (some to nothing); those wanted now, the nearest first, and how many of them he may come down by; and the pieces the first of them is made from. */ fansDone: Set<number>; fans: number[]; fansNear: number; fanPieces: Set<number> };
 
 export type LandHand = {
   /** Called for every picture of a world: where the camera is over it. */
@@ -189,8 +189,8 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   };
 
   /** DELTAS: what the nearest one that is still to be made asks for next: a piece it is made from, or itself. */
-  const fanNext = (k: Kept): number | undefined => {
-    const m = k.fans.find((n) => !k.fansDone.has(n));
+  const fanNext = (k: Kept, among: number): number | undefined => {
+    const m = k.fans.slice(0, among).find((n) => !k.fansDone.has(n));
     k.fanPieces.clear();
     if (m === undefined) return undefined;
     const needs = fanNeeds(k.land, m);
@@ -205,22 +205,19 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     if (t < k.rest) return undefined;
     // (The first second on the ground only what lies right under him.)
     const early = !k.falling && t >= k.fell && t - k.fell < LANDED_MS;
-    // (A coast that changes is seen from farther off than the finest land: a delta comes before that, and after REGION.)
+    // (A coast that changes is seen from farther off than the finest land: a delta he may come down by comes before that, and after REGION; the others when all under him is in.)
     let asked = early;
-    const fan = (): number | undefined => {
-      asked = true;
-      return fanNext(k);
-    };
     for (const name of k.want) {
       if (!asked && whereIs(name).l === FINEST) {
-        const next = fan();
+        asked = true;
+        const next = fanNext(k, k.fansNear);
         if (next !== undefined) return next;
       }
       if (k.land.kept.has(name) || parentsOf(name).some((p) => !k.land.kept.has(p))) continue;
       if (early && apart(name, k.at) > (whereIs(name).side * 0.5 + UNDERFOOT) ** 2) continue;
       return name;
     }
-    return asked ? undefined : fan();
+    return early ? undefined : fanNext(k, k.fans.length);
   };
   const count = (k: Kept): void => {
     told.want = k.want.filter((n) => !k.land.kept.has(n)).length + k.fans.filter((m) => !k.fansDone.has(m)).length;
@@ -317,7 +314,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   const landFor = (w: World): Kept => {
     let k = lands.get(w);
     if (k === undefined) {
-      k = { land: makeLand(w), w, wt: null, own: null, fell: -Infinity, failed: false, falling: false, rest: 0, want: [], at: [1, 0, 0], asked: -Infinity, was: null, fansDone: new Set(), fans: [], fanPieces: new Set() };
+      k = { land: makeLand(w), w, wt: null, own: null, fell: -Infinity, failed: false, falling: false, rest: 0, want: [], at: [1, 0, 0], asked: -Infinity, was: null, fansDone: new Set(), fans: [], fansNear: 0, fanPieces: new Set() };
       // (An edited world is a copy of the one before, with its own rivers: its deltas are its own.)
       if (w.deltas !== undefined) w.deltas = { fans: [] };
       if (lands.size >= WORLDS_MOST) lands.delete(lands.keys().next().value as World);
@@ -337,6 +334,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
   const fansOf = (k: Kept, high: number): void => {
     const mouths = k.land.world?.mouths ?? null;
     k.fans = [];
+    k.fansNear = 0;
     if (mouths === null || mouths.length === 0 || high > FANS_HIGH) return;
     const { at } = k.land.world as NonNullable<Land['world']>;
     // (In sight: a place as far off as the horizon, and a delta's width more.)
@@ -346,6 +344,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       return { m, d: (at[c] - k.at[0]) ** 2 + (at[c + 1] - k.at[1]) ** 2 + (at[c + 2] - k.at[2]) ** 2 };
     });
     k.fans = far.filter((f) => f.d < (k.falling ? FANS_FALL : sight)).sort((a, b) => a.d - b.d || a.m - b.m).map((f) => f.m);
+    k.fansNear = far.filter((f) => f.d < FANS_FALL).length;
   };
 
   return {

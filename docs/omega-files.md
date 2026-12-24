@@ -118,7 +118,7 @@ Where a great river ends it builds land out into the shallows, four to nine arms
 |---|---|
 | `deltas.ts` | the switch; a delta as it is kept (`World.deltas`) and read (`fanAt`, `landed`, `liesOn`). `planet.ts` `sample` and `ground.ts` both lay it on their height; `sampleBare` is the height without it: whatever is worked out once and kept (rain, rivers, inks) asks that |
 | `deltas-make.ts` | which rivers have a mouth (`mouthsIn`, once a world), which pieces of land one needs (`fanNeeds`), and one worked out in short steps (`fanSteps`) |
-| `live.ts`, `helper.ts` | when: in orbit, after REGION and before COUNTRY, the nearest first; it eases in over 0.8 s as late land does |
+| `live.ts`, `helper.ts` | when: in orbit, after REGION; the one he may come down by before COUNTRY, the others after it; it eases in over 0.8 s as late land does |
 
 ## Galaxies meeting on the map (2026-12-23)
 

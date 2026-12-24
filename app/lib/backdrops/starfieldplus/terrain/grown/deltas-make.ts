@@ -16,6 +16,8 @@ import { ACROSS as M, FAN, HALF, INSIDE, KNOWN, LINE, OUTSIDE, PER_RADIAN, SQUAR
 import { DD, DX, DY, clamp, smooth } from './grid';
 import { BROADS, LINES, parentsOf, pieceSteps, type Land, type Piece } from './pieces';
 
+const sq = (v: number): number => v * v;
+
 /* ------------------------------------------------------------------ where */
 
 /** What is kept of each mouth: its last cell of land, the sea's cell it runs into, how far the river wins. */
@@ -88,7 +90,7 @@ export function mouthsIn(own: Float32Array, h: Float32Array, area: Float32Array,
   const kept: typeof found = [];
   for (const f of found) {
     if (kept.length >= MOST) break;
-    if (kept.every((o) => (at[o.c * 3] - at[f.c * 3]) ** 2 + (at[o.c * 3 + 1] - at[f.c * 3 + 1]) ** 2 + (at[o.c * 3 + 2] - at[f.c * 3 + 2]) ** 2 >= APART)) kept.push(f);
+    if (kept.every((o) => sq(at[o.c * 3] - at[f.c * 3]) + sq(at[o.c * 3 + 1] - at[f.c * 3 + 1]) + sq(at[o.c * 3 + 2] - at[f.c * 3 + 2]) >= APART)) kept.push(f);
   }
   return Float64Array.from(kept.flatMap((f) => [f.c, f.s, f.wins]));
 }
@@ -308,39 +310,47 @@ function awayFrom(is: (i: number) => boolean, most: number): Float32Array {
   }
   const out = new Float32Array(M * M);
   for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
-    let best = most * most;
-    for (let r = Math.max(-most, -y); r <= Math.min(most, M - 1 - y); r += 1) {
-      const v = row[(y + r) * M + x];
-      const e = v * v + r * r;
-      if (e < best) best = e;
+    const v0 = row[y * M + x];
+    let best = v0 * v0;
+    // (Outward from its own row, and no farther than what is found.)
+    for (let r = 1; r * r < best; r += 1) {
+      if (y >= r) best = Math.min(best, row[(y - r) * M + x] * row[(y - r) * M + x] + r * r);
+      if (y + r < M) best = Math.min(best, row[(y + r) * M + x] * row[(y + r) * M + x] + r * r);
     }
     out[y * M + x] = Math.sqrt(best);
   }
   return out;
 }
+const STACK = { is: new Int32Array(0) };
 /** The connected parts of what `is` (side by side, or `corners` too): which each sample is in (-1: none), and how many samples each has. */
 function partsOf(is: (i: number) => boolean, corners = false, side = M, first = 0, last = side * side): { of: Int32Array; many: number[] } {
+  // (-2: it is, and is in no part yet.)
   const of = new Int32Array(side * side).fill(-1);
+  for (let c = first; c < last; c += 1) if (is(c)) of[c] = -2;
   const many: number[] = [];
-  const list: number[] = [];
+  const steps = [1, side + 1, side, side - 1, -1, -side - 1, -side, 1 - side];
+  const by = corners ? 1 : 2;
+  if (STACK.is.length < side * side) STACK.is = new Int32Array(side * side);
+  const list = STACK.is;
   for (let c = first; c < last; c += 1) {
-    if (of[c] >= 0 || !is(c)) continue;
+    if (of[c] !== -2) continue;
     const n = many.length;
     let count = 0;
-    list.push(c);
+    let top = 1;
+    list[0] = c;
     of[c] = n;
-    while (list.length > 0) {
-      const i = list.pop() as number;
+    while (top > 0) {
+      top -= 1;
+      const i = list[top];
       count += 1;
       const x = i % side;
-      const y = (i - x) / side;
-      for (let d = 0; d < 8; d += corners ? 1 : 2) {
-        const [a, b] = [x + DX[d], y + DY[d]];
-        if (a < 0 || b < 0 || a >= side || b >= side) continue;
-        const j = b * side + a;
-        if (of[j] >= 0 || !is(j)) continue;
+      const rim = x === 0 || x === side - 1;
+      for (let d = 0; d < 8; d += by) {
+        const j = i + steps[d];
+        if (j < 0 || j >= side * side || of[j] !== -2 || (rim && (x + DX[d] < 0 || x + DX[d] >= side))) continue;
         of[j] = n;
-        list.push(j);
+        list[top] = j;
+        top += 1;
       }
     }
     many.push(count);
@@ -628,7 +638,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
     ends = [];
     for (const j of edge) {
       if (ends.length >= ARMS) break;
-      if (ends.every((i) => ((j % M) - (i % M)) ** 2 + (Math.floor(j / M) - Math.floor(i / M)) ** 2 > apart * apart)) ends.push(j);
+      if (ends.every((i) => sq((j % M) - (i % M)) + sq(Math.floor(j / M) - Math.floor(i / M)) > apart * apart)) ends.push(j);
     }
     if (ends.length > ARMS_LEAST) break;
   }
@@ -749,7 +759,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
     const [u, v] = inIt(sampleOf(p.name, i2 + DX[d], j + DY[d]));
     let covered = false;
     for (let b2 = -1; b2 <= 1; b2 += 1) for (let a2 = -1; a2 <= 1; a2 += 1) if (is[Math.floor(v + b2 + 0.5) * M + Math.floor(u + a2 + 0.5)] === 1) covered = true;
-    if (!covered || begin.some((g) => (g.x - x) ** 2 + (g.y - y) ** 2 < 36)) continue;
+    if (!covered || begin.some((g) => sq(g.x - x) + sq(g.y - y) < 36)) continue;
     begin.push({ x, y, dx: u - x, dy: v - y, wide: Math.max(0.8, (p.broad[c] / BROADS) * WIDE_AS * PER_RADIAN) });
   }
   yield;
@@ -836,10 +846,14 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   }
   low = Math.max(8, low * 2);
   high = Math.min(M * 2 - 8, high * 2);
+  const n2 = M * 2;
+  const what = new Uint8Array(n2 * n2);
+  /** Where something was changed: only there is it read anew. */
+  let again: number[][] = [[8, n2 - 8, low, high]];
   for (let pass = 0; pass < 4; pass += 1) {
-    const n2 = M * 2;
-    const what = new Uint8Array(n2 * n2);
-    for (let y = low; y < high; y += 1) for (let x = 8; x < n2 - 8; x += 1) {
+    const boxes = again;
+    again = [];
+    for (const [x0, x1, y0, y1] of boxes) for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) {
       if (x === 8 && (y & 31) === 0) yield;
       const i = (y >> 1) * M + (x >> 1);
       if (away[i] > 8) continue;
@@ -879,6 +893,8 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
         if (many >= CRUMB * 4 || near2[m] === 1) continue;
         const [x, y] = [at2[m][0] / many / 2, at2[m][1] / many / 2];
         const r = Math.sqrt(many / 4) * 0.8 + 0.7;
+        const [a0, b0, r0] = [Math.floor(x * 2), Math.floor(y * 2), Math.ceil(r * 2 + 10)];
+        again.push([Math.max(8, a0 - r0), Math.min(n2 - 8, a0 + r0), Math.max(low, b0 - r0), Math.min(high, b0 + r0)]);
         changed += 1;
         if (!corners) lines.push(x, y, r, x, y, r);
         else for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) {
