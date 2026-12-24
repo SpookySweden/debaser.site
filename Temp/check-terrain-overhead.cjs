@@ -3,9 +3,9 @@
  *   DAY     with the sun 25 degrees up or more not one cell is another
  *   LAW     the table is the working's own: every layer of the air over one's head by the sunlight that still reaches it (to 0.02 of the light, 0.03 of its colours, over 22 heights of the sun in thin, usual and deep air)
  *   BLUE    overhead stays blue from there till the sun is 5 degrees under: never less than 1.35 times as much blue as red
- *   LASTS   with the sun 1 degree up it has over half of the light it had at 25, 4 under a sixth to a half; 12 under it is the night there was
+ *   LASTS   with the sun 1 degree up it has over half of the light it had at 25, 4 under a sixth to a half; never darker than the old sky; and 12.5 under it is the night there was, cell for cell
  *   EVEN    it only ever grows darker, and by no more than 4 of 255 from one degree to the next, 25 degrees among them
- *   GRAIN   no wide arcs: its cells differ from those beside them by half as much as they did, and its grain comes in over degrees, not in one picture
+ *   GRAIN   no wide arcs: for the light there is its cells differ from those beside them by half as much as they did, and its grain comes in over degrees, not in one picture
  *   TWO     each sun lights the high air for itself: with a second one still up it is the lighter by that one, and under a low red one alone as dark as with it alone
  * Plants (--plants, or HIGH_PLANT=number): each red at its own claim.
  */
@@ -54,14 +54,14 @@ if (process.argv.includes('--plants')) {
     claim('LAW', light < 0.02 && ink < 0.03, `its light is ${light.toFixed(3)} from the working's at most (0.02; ${where}), its colours ${ink.toFixed(3)} (0.03)`);
   }
   if (wants('BLUE') || wants('LASTS') || wants('EVEN') || wants('GRAIN')) for (const depth of plant > 0 ? [0.7] : [0.4, 0.7, 1]) {
-    const run = []; for (let up = 28; up >= -12; up -= 1) run.push([up, look(now, up, { depth })]); const at = (up) => run.find(([u]) => u === up)[1];
+    const run = []; for (let up = 28; up >= -13; up -= 1) run.push([up, look(now, up, { depth })]); const at = (up) => run.find(([u]) => u === up)[1];
     const blue = run.filter(([up]) => up <= 25 && up >= -5).map(([up, l]) => [l.rgb[2] / l.rgb[0], up]).sort((a, b) => a[0] - b[0])[0];
     if (wants('BLUE')) claim('BLUE', blue[0] >= 1.35, `air ${depth}: ${blue[0].toFixed(2)} times as much blue as red at the least, the sun at ${blue[1]} degrees (1.35)`);
-    const night = look(was, -12, { depth }), [one, four, end] = [at(1).light / at(25).light, at(-4).light / at(25).light, Math.abs(at(-12).light - night.light)];
-    if (wants('LASTS')) claim('LASTS', one > 0.5 && four > 1 / 6 && four < 0.5 && end < 1, `air ${depth}: with the sun 1 degree up ${one.toFixed(2)} of the light at 25 (over 0.5), 4 under ${four.toFixed(2)} (0.17 to 0.5), 12 under ${end.toFixed(2)} of 255 from the night there was (1)`);
+    const [one, four, end] = [at(1).light / at(25).light, at(-4).light / at(25).light, other(at(-13), look(was, -13, { depth }))], darker = Math.max(...[10, 2, -4, -7, -9, -11].map((up) => look(was, up, { depth }).light - at(up).light));
+    if (wants('LASTS')) claim('LASTS', one > 0.5 && four > 1 / 6 && four < 0.5 && end === 0 && darker < 0.5, `air ${depth}: with the sun 1 degree up ${one.toFixed(2)} of the light at 25 (over 0.5), 4 under ${four.toFixed(2)} (0.17 to 0.5); darker than the old sky by ${darker.toFixed(2)} of 255 at most (0.5); 13 under ${end} cells are not the night's there was`);
     let [rise, step, where] = [0, 0, 0]; run.slice(1).forEach(([up, l], k) => { const d = run[k][1].light - l.light; rise = Math.max(rise, -d); if (d > step) [step, where] = [d, up]; });
     if (wants('EVEN')) claim('EVEN', rise < 0.3 && step < 4, `air ${depth}: from one degree to the next lighter by ${rise.toFixed(2)} of 255 at most (0.3), darker by ${step.toFixed(2)} (4), at ${where}`);
-    if (wants('GRAIN')) { const old = look(was, 15, { depth }), [a, b] = [at(15).rough, old.rough]; let jump = 0; for (let up = 25.4; up > 20; up -= 0.2) { const d = Math.abs(look(now, up, { depth }).rough - look(now, up - 0.2, { depth }).rough); jump = Math.max(jump, d); } claim('GRAIN', a < 0.5 * b && jump < 0.25 * b, `air ${depth}: a cell differs from the one beside it by ${a.toFixed(1)} of 255 of blue, it was ${b.toFixed(1)} (half); its grain changes by ${jump.toFixed(1)} at most from a fifth of a degree to the next (a quarter of that)`); }
+    if (wants('GRAIN')) { const old = look(was, 15, { depth }), [a, b] = [at(15).rough / at(15).light, old.rough / old.light]; let jump = 0; for (let up = 25.4; up > 20; up -= 0.2) { const d = Math.abs(((l, m) => l.rough / l.light - m.rough / m.light)(look(now, up, { depth }), look(now, up - 0.2, { depth }))); jump = Math.max(jump, d); } claim('GRAIN', a < 0.5 * b && jump < 0.25 * b, `air ${depth}: a cell differs from the one beside it by ${a.toFixed(2)} of its light, it was ${b.toFixed(2)} (half); its grain changes by ${jump.toFixed(2)} at most from a fifth of a degree to the next (a quarter of that)`); }
   }
   if (wants('TWO')) {
     const [alone, both, white] = [look(now, 2, { read: true, ink: RED }), look(now, 2, { read: true, ink: RED, other: 20 }), look(now, 20, { read: true, ink: RED })], gone = look(now, 2, { read: true, ink: RED, other: -20 });
