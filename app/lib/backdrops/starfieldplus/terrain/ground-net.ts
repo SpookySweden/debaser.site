@@ -497,6 +497,20 @@ function mapOf(t: Tile, n: number): Great | null {
   } else while (q.parent !== null && q.level > GREAT_LEVEL) q = q.parent;
   return greatOf(V.wt, q, FAMILY, V.frame, V.clock);
 }
+/** Whether a tile's net can be cut now: what the great steps ask of the one map is worked out first, a map at a time and within the picture's time for cutting, for it takes about as long as the net itself. */
+function mapsReady(t: Tile): boolean {
+  if (!GROUND.great || !GROUND.light || t.level < GREAT_FROM) return true;
+  for (let n = 0; n < (t.level < GREAT_LEVEL ? 4 : 1); n += 1) {
+    let q: Tile | null = t.level < GREAT_LEVEL ? t.children[n] : t;
+    while (q !== null && q.parent !== null && q.level > GREAT_LEVEL) q = q.parent;
+    if (q === null || q.asked || (q.sheet !== null && q.sheet.great !== undefined)) continue;
+    if (!timeLeft()) return false;
+    const from = C.now();
+    mapOf(t, n);
+    COUNT.bakeMs += C.now() - from;
+  }
+  return timeLeft();
+}
 function sameMaps(t: Tile, was: (Great | null)[]): boolean {
   for (let n = 0; n < was.length; n += 1) if (mapOf(t, n) !== was[n]) return false;
   return true;
@@ -2181,7 +2195,7 @@ function visit(t: Tile): void {
   for (let n = 0; n < 4; n += 1) {
     const q = ((n & 1) ^ e0) + (((n >> 1) ^ e1) << 1);
     const k = t.children[q];
-    if (k !== null && !k.asked && (has(k) || offOf(k) < 0 || timeLeft())) { visit(k); continue; }
+    if (k !== null && !k.asked && (has(k) || offOf(k) < 0 || (timeLeft() && mapsReady(k)))) { visit(k); continue; }
     COUNT.late += 1;
     if (!own) { own = true; DRAWN.push(t); }
     tile(netOf(t), q);
@@ -2695,7 +2709,7 @@ export function netDraw(v: PaperView, c: NetView): void {
   // (Only once the ground round it is there too: cut before, it had to be cut again.)
   for (const t of SOON) {
     if (!timeLeft()) break;
-    if (roundIn(v.wt, t, v.frame, null, v.clock)) netOf(t);
+    if (roundIn(v.wt, t, v.frame, null, v.clock) && mapsReady(t)) netOf(t);
   }
   askAhead();
   Object.assign(COUNT, { pieces: cPieces, behind: cBehind, flat: cFlat, snipped: cSnipped, cut: cCut, missed: cMissed });

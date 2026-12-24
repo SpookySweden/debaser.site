@@ -66,6 +66,33 @@ const WET_AT = new Uint8Array(SIDE * SIDE);
 const KIND_AT = new Uint8Array(WIDE * WIDE);
 const SPREAD = new Float32Array(WIDE * WIDE);
 const TOPS = new Float32Array(WIDE * WIDE);
+const ALL = new Float32Array(WIDE * WIDE);
+const ROWS = new Float32Array(WIDE * WIDE);
+const COUNTS = new Float32Array(WIDE * WIDE);
+const BOX = [1, 1, 1];
+const TENT = [3, 2, 1];
+const NEAR_BY = Float32Array.from({ length: 25 }, (_, n) => 1 - Math.hypot((n % 5) - 2, ((n / 5) | 0) - 2) / 3);
+/** `A` evened out over five samples each way (by how much each has a say: `say`; `by` the weights from the middle out), along the rows and then down: the middle of what has a say, or nought. */
+function evened(A: Float32Array, say: Float32Array, by: number[], out: Float32Array): void {
+  const [a, b, c] = by, W = WIDE;
+  for (let j = 0; j < W; j += 1) for (let i = 0, k = j * W; i < W; i += 1, k += 1) {
+    let s = A[k] * say[k] * a, n = say[k] * a;
+    if (i > 0) { s += A[k - 1] * say[k - 1] * b; n += say[k - 1] * b; }
+    if (i > 1) { s += A[k - 2] * say[k - 2] * c; n += say[k - 2] * c; }
+    if (i < W - 1) { s += A[k + 1] * say[k + 1] * b; n += say[k + 1] * b; }
+    if (i < W - 2) { s += A[k + 2] * say[k + 2] * c; n += say[k + 2] * c; }
+    ROWS[k] = s;
+    COUNTS[k] = n;
+  }
+  for (let j = 0, k = 0; j < W; j += 1) for (let i = 0; i < W; i += 1, k += 1) {
+    let s = ROWS[k] * a, n = COUNTS[k] * a;
+    if (j > 0) { s += ROWS[k - W] * b; n += COUNTS[k - W] * b; }
+    if (j > 1) { s += ROWS[k - 2 * W] * c; n += COUNTS[k - 2 * W] * c; }
+    if (j < W - 1) { s += ROWS[k + W] * b; n += COUNTS[k + W] * b; }
+    if (j < W - 2) { s += ROWS[k + 2 * W] * c; n += COUNTS[k + 2 * W] * c; }
+    out[k] = n > 0 ? s / n : 0;
+  }
+}
 const P = new Float64Array(3);
 
 /** What one map says of tile `t` (of level GREAT_LEVEL); kept with its smooth ground. */
@@ -75,6 +102,9 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
   const w = wt.world, steps = TILE - 1, at = new Float32Array(WIDE * WIDE * SAYS);
   let any = false;
   const middle = middleOf(w), cold = w.kind === 'ice';
+  const limit = (least: number, times: number): number => Math.max(least, times * middle);
+  const [ice0, ice1, sand0, sand1, hard0, hard1] = [limit(2.4, 0.9), limit(4, 1.5), limit(3.4, 1.9), limit(6.5, 3.7), limit(3.8, 1.1), limit(6.2, 1.7)];
+  const [from0, from1, peak0, peak1] = cold ? [limit(2.1, 0.8), limit(3.6, 1.3), limit(3.5, 1.3), limit(7, 2.6)] : [limit(2.1, 0.6), limit(3.6, 1), limit(3.5, 1), limit(7, 2)];
   // The land itself, and how steep: its own samples, and past its edges the next tiles'.
   for (let j = 0, o = 0, k = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, o += SAYS, k += 1) {
     const x = i - REACH, y = j - REACH;
@@ -88,29 +118,26 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     }
     const a = u >= steps ? steps - 1 : u | 0, b = v >= steps ? steps - 1 : v | 0, fx = u - a, fy = v - b, n = b * TILE + a;
     const H = q.height, S = q.slope;
-    const mix4 = (A: Float32Array, many: number, one: number): number => (A[n * many + one] * (1 - fx) + A[(n + 1) * many + one] * fx) * (1 - fy) + (A[(n + TILE) * many + one] * (1 - fx) + A[(n + TILE + 1) * many + one] * fx) * fy;
-    at[o] = mix4(H, 1, 0);
-    at[o + 4] = Math.hypot(mix4(S, 3, 0), mix4(S, 3, 1), mix4(S, 3, 2));
+    const w0 = (1 - fx) * (1 - fy), w1 = fx * (1 - fy), w2 = (1 - fx) * fy, w3 = fx * fy, d = n + TILE;
+    at[o] = H[n] * w0 + H[n + 1] * w1 + H[d] * w2 + H[d + 1] * w3;
+    const sx = S[n * 3] * w0 + S[n * 3 + 3] * w1 + S[d * 3] * w2 + S[d * 3 + 3] * w3, sy = S[n * 3 + 1] * w0 + S[n * 3 + 4] * w1 + S[d * 3 + 1] * w2 + S[d * 3 + 4] * w3, sz = S[n * 3 + 2] * w0 + S[n * 3 + 5] * w1 + S[d * 3 + 2] * w2 + S[d * 3 + 5] * w3;
+    TOPS[k] = at[o + 4] = Math.sqrt(sx * sx + sy * sy + sz * sz);
     KIND_AT[k] = family[q.biome[n + (fx > 0.5 ? 1 : 0) + (fy > 0.5 ? TILE : 0)]];
     if (WATER[KIND_AT[k]] === 1 && KIND_AT[k] % BIOMES !== BIOME.SEA_ICE) at[o + WATERY] = 1;
   }
   // HOW STEEP the land lies about each: the middle of the five by five samples round it (0.004 radii to every side). Sample by sample a wall was cut in short bits, one to every little rise.
-  for (let j = 0, k = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, k += 1) {
-    let sum = 0, many = 0;
-    for (let y = Math.max(0, j - 2); y <= Math.min(WIDE - 1, j + 2); y += 1) for (let x = Math.max(0, i - 2); x <= Math.min(WIDE - 1, i + 2); x += 1) { sum += at[(y * WIDE + x) * SAYS + 4]; many += 1; }
-    SPREAD[k] = sum / many;
-  }
+  ALL.fill(1);
+  evened(TOPS, ALL, BOX, SPREAD);
   for (let k = 0, o = 0; k < WIDE * WIDE; k += 1, o += SAYS) {
     at[o + 3] = -1;
     const kind = KIND_AT[k] % BIOMES, slope = SPREAD[k], h = at[o];
     if (h <= 0 || kind === BIOME.SNOW || WATER[kind] === 1) continue;
     const loose = LOOSE.has(kind), ice = COLD.has(kind);
-    const limit = (least: number, times: number): number => Math.max(least, times * middle);
-    const hard = ice ? smooth(limit(2.4, 0.9), limit(4, 1.5), slope) : loose || w.kind === 'desert' ? smooth(limit(3.4, 1.9), limit(6.5, 3.7), slope) : smooth(limit(3.8, 1.1), limit(6.2, 1.7), slope);
-    let falls = cold ? smooth(limit(2.1, 0.8), limit(3.6, 1.3), slope) : smooth(limit(2.1, 0.6), limit(3.6, 1), slope);
+    const hard = ice ? smooth(ice0, ice1, slope) : loose || w.kind === 'desert' ? smooth(sand0, sand1, slope) : smooth(hard0, hard1, slope);
+    let falls = smooth(from0, from1, slope);
     if (loose) falls *= hard;
     // (High AND steep land goes back to its own shape, or every summit is a drum standing on a drum.)
-    falls *= 1 - 0.9 * smooth(0.34, 0.56, h) * (cold ? smooth(limit(3.5, 1.3), limit(7, 2.6), slope) : smooth(limit(3.5, 1), limit(7, 2), slope));
+    falls *= 1 - 0.9 * smooth(0.34, 0.56, h) * smooth(peak0, peak1, slope);
     at[o + 1] = at[o + 2] = falls;
     at[o + 3] = hard;
     if (falls > 0.01) any = true;
@@ -119,25 +146,15 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
   if (any) for (let j = 0, o = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, o += SAYS) {
     if (at[o + 1] <= 0) continue;
     let sum = 0;
-    const get = (x: number, y: number): number => at[((y < 0 ? 0 : y >= WIDE ? WIDE - 1 : y) * WIDE + (x < 0 ? 0 : x >= WIDE ? WIDE - 1 : x)) * SAYS];
-    for (const [x, y] of ROUND) sum += get(i + x, j + y);
+    for (let n = 0; n < ROUND.length; n += 1) { const x = i + ROUND[n][0], y = j + ROUND[n][1]; sum += at[((y < 0 ? 0 : y >= WIDE ? WIDE - 1 : y) * WIDE + (x < 0 ? 0 : x >= WIDE ? WIDE - 1 : x)) * SAYS]; }
     const alone = 1 - smooth(0.1, 0.2, Math.abs(at[o] - sum / ROUND.length));
     TOPS[j * WIDE + i] = alone;
   }
   if (any) for (let k = 0; k < WIDE * WIDE; k += 1) if (at[k * SAYS + 1] > 0) { at[k * SAYS + 1] *= TOPS[k]; at[k * SAYS + 2] *= TOPS[k]; }
   // WHERE A WALL RUNS goes by the land read more broadly still (five samples across): by the samples themselves its line went in and out with every small rise, and along a lake it was a row of posts.
   if (any) {
-    for (let j = 0, k = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, k += 1) {
-      let sum = 0, all = 0;
-      for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) {
-        const u = i + x, v = j + y;
-        if (u < 0 || v < 0 || u >= WIDE || v >= WIDE) continue;
-        const m = (3 - Math.abs(x)) * (3 - Math.abs(y)), h = at[(v * WIDE + u) * SAYS];
-        sum += m * (h > 0 ? h : 0);
-        all += m;
-      }
-      SPREAD[k] = sum / all;
-    }
+    for (let k = 0; k < WIDE * WIDE; k += 1) TOPS[k] = at[k * SAYS] > 0 ? at[k * SAYS] : 0;
+    evened(TOPS, ALL, TENT, SPREAD);
     for (let k = 0; k < WIDE * WIDE; k += 1) at[k * SAYS] = SPREAD[k];
   }
   if (any) longOnly(at);
@@ -164,7 +181,7 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
       at[o + 1] *= back;
       // (Let down, it comes up gently toward the water.)
       let near = 0;
-      for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) if (WET_AT[(j - REACH + HALF + y) * SIDE + i - REACH + HALF + x] === 1) near = Math.max(near, 1 - Math.hypot(x, y) / 3);
+      for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) if (WET_AT[(j - REACH + HALF + y) * SIDE + i - REACH + HALF + x] === 1) near = Math.max(near, NEAR_BY[(y + 2) * 5 + x + 2]);
       at[o + 2] *= back * (1 - smooth(0.05, 0.6, near));
     }
     // (...and over the water beside it, as on its bank: the spline would lower it there.)
@@ -178,14 +195,11 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     }
   }
   // WHAT A WALL IS MADE OF is said once for a long stretch of it: how hard the ground is, evened out over some 0.006 radii. (Sample by sample, rock and soil took turns along one cliff.)
-  if (any) for (let turn = 0; turn < 1; turn += 1) {
-    for (let j = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1) {
-      let sum = 0, many = 0;
-      for (let y = Math.max(0, j - 2); y <= Math.min(WIDE - 1, j + 2); y += 1) for (let x = Math.max(0, i - 2); x <= Math.min(WIDE - 1, i + 2); x += 1) { const h = at[(y * WIDE + x) * SAYS + 3]; if (h >= 0) { sum += h; many += 1; } }
-      // (Water and snow have no say in it: only the land about.)
-      SPREAD[j * WIDE + i] = many > 0 ? sum / many : -1;
-    }
-    for (let k = 0; k < WIDE * WIDE; k += 1) at[k * SAYS + 3] = Math.max(0, SPREAD[k]);
+  if (any) {
+    // (Water and snow have no say in it: only the land about.)
+    for (let k = 0; k < WIDE * WIDE; k += 1) { const h = at[k * SAYS + 3]; ALL[k] = h >= 0 ? 1 : 0; TOPS[k] = h >= 0 ? h : 0; }
+    evened(TOPS, ALL, BOX, SPREAD);
+    for (let k = 0; k < WIDE * WIDE; k += 1) at[k * SAYS + 3] = SPREAD[k];
   }
   const out = { of: at, any };
   s.great = out;
@@ -234,7 +248,9 @@ function longOnly(at: Float32Array): void {
     if (at[o + 1] <= 0) continue;
     let short = 9, long = 9;
     for (let y = Math.max(0, j - 2); y <= Math.min(WIDE - 1, j + 2); y += 1) for (let x = Math.max(0, i - 2); x <= Math.min(WIDE - 1, i + 2); x += 1) {
-      const is = SPREAD[y * WIDE + x], d = Math.hypot(x - i, y - j);
+      const is = SPREAD[y * WIDE + x];
+      if (is === 0) continue;
+      const d = Math.sqrt((x - i) * (x - i) + (y - j) * (y - j));
       if (is === 1 && d < long) long = d;
       if (is === 2 && d < short) short = d;
     }
