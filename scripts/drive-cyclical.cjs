@@ -21,7 +21,7 @@
  *      and the frames hold 30 a second through the zoom. The readout it reads is app/components/backdrops/CyclicalReadout.tsx
  *      (rendered alone, with no browser, by Temp/check-cyclical-readout.cjs).
  *   7. (push 4) PARALLEL 4: the four panes' picture, the frames, and a line at each pane after the first;
- *   8. (push 4b) the corner label: two lines (three from SPEC-starfield-3 push 1, the time scale), on top of the board window, clicks through to it, clear of the music bar, the
+ *   8. (push 4b) the corner label: two lines (three from SPEC-starfield-3 push 1, the time scale), behind the board window, clear of the music bar, the
  *      dock row and FULLSCREEN, under the dock row (layer 99, mounted after it), gone with READOUT OFF; and at 390 wide not
  *      shown. `--plant under`, `--plant clickable` or `--plant over` shows step 8 red.
  *   9. (SPEC-starfield-3 push 1) SANDBOX from the settings window: the windows and the dock row away, the strip with every
@@ -814,17 +814,16 @@ async function browserDrive(base) {
       await context.close();
     }
     if (!clockOnly) {
-      // 8. The corner label (push 4b; Luke: "3b", a small label above the windows). Over the board window and on top of it,
-      // clicks through to the window under it, clear of the music bar, the dock row and FULLSCREEN, under the layer-99 things
-      // mounted after it (the dock row here; the floating video is the same layer, mounted after it too), gone with READOUT
+      // 8. The corner label, behind every window (Luke, 2026-12-24; `drive-corner-behind.cjs` holds it in full). Where the board window
+      // reaches it the window is on top and has the click; clear of the music bar, the dock row and FULLSCREEN, under the dock row; gone with READOUT
       // OFF. elementFromPoint skips a pointer-events:none element, so the label takes pointer events for each of those reads
       // only, and gives them back (coordinator-1206).
-      // --plant under|clickable|over plants a fault in the page first, to show this step red (the label under the windows,
+      // --plant above|clickable|over plants a fault in the page first, to show this step red (the label over the windows,
       // taking clicks, or lifted over the dock row).
       const planted = process.argv.indexOf('--plant');
       const plant = planted >= 0 ? (process.argv[planted + 1] ?? '') : '';
       const { context, page, errors } = await open(browser);
-      if (plant === 'under') await page.addStyleTag({ content: '[data-cyclical-readout] { z-index: -1 !important; }' });
+      if (plant === 'above') await page.addStyleTag({ content: '[data-cyclical-readout] { z-index: 99 !important; }' });
       if (plant === 'clickable') await page.addStyleTag({ content: '[data-cyclical-readout] { pointer-events: auto !important; }' });
       if (plant === 'over') await page.addStyleTag({ content: '[data-cyclical-readout] { z-index: 100 !important; }' });
       const place = await page.evaluate(() => {
@@ -864,7 +863,7 @@ async function browserDrive(base) {
       assert.match(place.lines[1], /^TIME (—|\d+:\d\d) · E [■·]{5} P [■·]{5} F [■·]{5}$/, `its second line: the clock and the five-cell strips (${place.lines[1]})`);
       assert.ok(place.label.left >= 0 && place.label.left < 40 && place.label.bottom <= 768, `in the bottom-left corner, on screen (${px(place.label)})`);
       assert.ok(place.underWindow, 'the board window is under it');
-      assert.ok(place.onTop, 'it is on top of the board window (elementFromPoint at its centre, with pointer events for that read)');
+      assert.ok(!place.onTop, 'the board window is over it (elementFromPoint at its centre, with pointer events for that read)');
       for (const [name, b] of [['the music bar', place.music], ['the dock row', place.dock], ['FULLSCREEN', place.fullscreen]]) {
         assert.ok(!overlap(place.label, b), `clear of ${name} (${b === null ? 'none' : px(b)})`);
       }
@@ -910,7 +909,7 @@ async function browserDrive(base) {
         if (!dock.contains(bare)) return `the unfolded key is not on top even alone (${bare?.tagName})`;
         return dock.contains(top) ? 'dock' : label.contains(top) ? 'label' : String(top?.tagName);
       });
-      assert.equal(underDock, 'dock', `moved over the dock row (layer 99, mounted after it), the dock row stays on top (${underDock})`);
+      assert.equal(underDock, 'dock', `moved over the dock row (layer 99), the dock row stays on top (${underDock})`);
       if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-label-page.png') });
       assert.deepEqual(errors, [], 'no page errors (the label)');
       await context.close();
@@ -919,7 +918,7 @@ async function browserDrive(base) {
       const none = await off.page.evaluate(() => document.querySelector('[data-cyclical-readout]') === null && document.querySelector('[data-cyclical-pane]') === null);
       assert.ok(none, 'READOUT OFF: no label and no pane lines');
       await off.context.close();
-      pass(`the corner label: three lines at ${px(place.label)}, on top of the board window, clicks through to it, clear of the music bar, the dock row and FULLSCREEN, under the dock row's layer; READOUT OFF hides it`);
+      pass(`the corner label: three lines at ${px(place.label)}, behind the board window, clear of the music bar, the dock row and FULLSCREEN, under the dock row's layer; READOUT OFF hides it`);
     }
     if (!clockOnly) {
       const { context, page } = await open(browser, { backdrop: 'tile' });

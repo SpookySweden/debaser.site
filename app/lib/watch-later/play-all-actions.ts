@@ -4,6 +4,7 @@ import { playInMainRoom } from '../watch/main-room-play';
 import { ownRoomState } from '../watch/own-room-client';
 import { addToMyQueue, NO_ROOM_YET, refuseIfOwnRoomIsShared } from '../watch/my-queue';
 import { soloRefusal } from '../watch/own-screen';
+import type { WatchLink } from '../watch/types';
 import type { LaterThing } from './later';
 import { allSaid, ASKED_FIRST, playables } from './play-all';
 
@@ -36,9 +37,17 @@ export async function queueAll(things: readonly LaterThing[], userId: string | n
   return allSaid('queued', added, left, refusal);
 }
 
-/** The first now in your own room, the rest next in your own queue (the way HISTORY's PLAY FROM HERE does it). */
+/** PLAY ALL on WATCH LATER: what of the list your own room can play, in the list's order. */
 export async function playAll(things: readonly LaterThing[]): Promise<string> {
   const { playable, left } = playables(things, soloRefusal);
+  return playInOrder(playable, left);
+}
+
+/**
+ * The first now in your own room, the rest next in your own queue, in this order (the way HISTORY's PLAY FROM HERE does
+ * it). `left` is how many of the list could not be played here. CYCLICAL OMEGA's reference shelf plays through this too.
+ */
+export async function playInOrder(playable: readonly { link: WatchLink; title: string }[], left = 0): Promise<string> {
   const [first, ...rest] = playable;
   if (first === undefined) return 'NOTHING ON THE LIST CAN BE PLAYED HERE.';
   try {

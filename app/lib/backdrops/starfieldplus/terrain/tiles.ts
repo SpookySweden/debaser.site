@@ -12,7 +12,7 @@
  * is drawn, and a finer one dissolves in from its middle when it arrives (`born`). Least-used tiles are let go past
  * MOST_TILES.
  */
-import { BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
+import { BIOME, BIOMES, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { tidy } from './grown/life';
 import { waterAt } from './grown/water';
@@ -84,7 +84,9 @@ export type WorldTiles = {
   rivers: RiverNet;
   stale: Tile[];
   /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
-  hand?: BakeHand | null;
+  hand: BakeHand | null | undefined;
+  /** SOFT LANDING: not a world's own tiles but the practice ground (`practiceTiles`): a tile asked for is there at once, made of these. */
+  practice: { sets: Pick<Tile, 'height' | 'slope' | 'raw' | 'biome' | 'biomeSlope'>[]; /** When every other of its tiles was "baked" (so some are dissolving in). */ born: number } | undefined;
 };
 
 /**
@@ -470,7 +472,7 @@ export function* tilesSteps(w: World, riversAtOnce = false, riversOff = false): 
     bakeTile(w, t, -Infinity, rivers);
     roots.push(t);
   }
-  return { world: w, roots, wanted: [], count: 6, rivers, stale: [] };
+  return { world: w, roots, wanted: [], count: 6, rivers, stale: [], hand: undefined, practice: undefined };
 }
 
 /**
@@ -486,6 +488,7 @@ export function finest(wt: WorldTiles, face: number, a: number, b: number, level
     const cj = b >= t.b0 + half ? 1 : 0;
     const c = ci + cj * 2;
     let child = t.children[c];
+    if (child === null && wt.practice !== undefined) child = t.children[c] = practised(wt.practice, t, ci, cj);
     if (child === null) {
       child = makeTile(t.face, t.level + 1, t.i * 2 + ci, t.j * 2 + cj, t, wt.world.eight);
       child.asked = true;
@@ -498,6 +501,46 @@ export function finest(wt: WorldTiles, face: number, a: number, b: number, level
     t = child;
     t.used = frame;
   }
+  return t;
+}
+
+/**
+ * SOFT LANDING: a ground nobody sees, for globe.ts `warmUp` to draw its small pictures of: in patches of a few samples every kind of land and
+ * water there is, level to upright, down to the deepest level, so that a dozen pictures run what a whole fall over a real world will. Four sets of
+ * samples made once and shared by all its tiles: no noise, nothing asked of the helpers.
+ */
+export function practiceTiles(w: World, born: number): WorldTiles {
+  const n = TILE * TILE;
+  const sets = [0, 1, 2, 3].map((set) => {
+    const s = { height: new Float32Array(n), slope: new Float32Array(n * 3), raw: w.eight ? new Float32Array(n * 3) : NO_RAW, biome: new Uint8Array(n), biomeSlope: new Float32Array(n) };
+    for (let k = 0; k < n; k += 1) {
+      // (Patches of three samples: one in six water, the others the kinds of land in turn, each time round on another slope.)
+      const patch = Math.floor((k % TILE) / 3) + Math.floor(k / TILE / 3) * 6 + set * 36;
+      const land = patch - Math.floor(patch / 6) - 1;
+      const kinds = BIOMES - 4;
+      const biome = patch % 6 === 0 ? (patch / 6) % 4 : 4 + (land % kinds);
+      const steep = biome < 4 ? 0 : PRACTICE_STEEP[(Math.floor(land / kinds) + biome) % PRACTICE_STEEP.length];
+      s.biome[k] = biome;
+      s.height[k] = biome < 4 ? -0.02 : 0.02 + 0.03 * ((patch * 5) % 7) + steep * 0.001;
+      s.biomeSlope[k] = steep * RELIEF;
+      for (let i = 0; i < 3; i += 1) {
+        s.slope[k * 3 + i] = steep * Math.sin(patch * 2.1 + i * 2.4);
+        if (w.eight) s.raw[k * 3 + i] = steep * Math.sin(patch * 1.7 + i * 2.1 + k);
+      }
+    }
+    return s;
+  });
+  const wt: WorldTiles = { world: w, roots: [], wanted: [], count: 0, rivers: { baked: true } as RiverNet, stale: [], hand: null, practice: { sets, born } };
+  for (let face = 0; face < 6; face += 1) wt.roots.push(Object.assign(makeTile(face, 0, 0, 0, null, w.eight), sets[face & 3]));
+  return wt;
+}
+/** (Heights a radian. Near the ground `RELIEF` x 5 of it: 107 is where stones begin on snow, 150 bare rock.) */
+const PRACTICE_STEEP = [0, 60, 8, 110, 25, 180];
+function practised(practice: NonNullable<WorldTiles['practice']>, parent: Tile, ci: number, cj: number): Tile {
+  const [i, j] = [parent.i * 2 + ci, parent.j * 2 + cj];
+  // (Of the very shape a true tile has, or the quick code made for these is thrown away at the first true one.)
+  const t = Object.assign(makeTile(parent.face, parent.level + 1, i, j, parent, false), practice.sets[(i + 2 * j + parent.level) & 3]);
+  if ((i + j) % 2 === 1) t.born = practice.born;
   return t;
 }
 
