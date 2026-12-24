@@ -22,8 +22,8 @@ async function day(kind, which) {
   const prints = [], glows = [];
   const keep = () => { prints.push(createHash('sha1').update(new Uint8Array(p.pixels.buffer)).digest('hex').slice(0, 12)); glows.push(Air.evenings() ? 1 : 0); };
   await B.fall(p, 1.5, { low: 0.02, each: keep });
-  // (Down there a day is some ten seconds of the clock: three of them, thirteen pictures at each of forty hours.)
-  for (let hour = 0; hour < 40; hour += 1) { p.pace.now += 700; await B.play(p, 13, undefined, keep); }
+  // (Down there a day is some four minutes of the clock: forty moments of it, thirteen pictures at each.)
+  for (let hour = 0; hour < 40; hour += 1) { p.pace.now += 8000; await B.play(p, 13, undefined, keep); }
   return { prints, glows, practised: globalThis.__practised, high: B.high(p) };
 }
 (async () => {
@@ -34,7 +34,7 @@ async function day(kind, which) {
     const glowing = was.glows.reduce((a, b) => a + b, 0);
     const good = others.length === 0 && now.practised > 60 && glowing > 30;
     if (!good) bad += 1;
-    console.log(`${good ? 'ok ' : 'RED'} ${kind}: ${was.prints.length} pictures, ${new Set(was.prints).size} different, ${glowing} of them with a low sun's glow, ${now.practised} practice pictures between them (${was.practised} in the other): ${others.length} are not the same${others.length ? `, the first ${others.slice(0, 6).join(', ')}` : ''}; ${was.high.toFixed(4)} high`);
+    console.log(`${good ? 'ok ' : 'RED'} ${kind}: ${was.prints.length} pictures, ${new Set(was.prints).size} different, ${glowing} of them with a low sun's glow, ${now.practised} practice pictures between them (${was.practised} in the other; glow at moments ${[...new Set(was.glows.map((g, i) => (g ? Math.floor((i - 150) / 13) : -1)).filter((x) => x >= 0))].join(" ")}): ${others.length} are not the same${others.length ? `, the first ${others.slice(0, 6).join(', ')}` : ''}; ${was.high.toFixed(4)} high`);
   }
   process.exit(bad === 0 ? 0 : 1);
 })().catch((e) => { console.log('RED', e.stack); process.exit(1); });
