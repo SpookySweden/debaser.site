@@ -81,6 +81,32 @@ export async function takeLater(person: string, address: string): Promise<boolea
   }
 }
 
+/** DONE: watched, or pressed by hand. The list in view moves the line to its DONE part at once. */
+export async function markDone(person: string, address: string, at: number = Date.now()): Promise<boolean> {
+  const repository = laterRepository();
+  if (repository === null) return false;
+  try {
+    await repository.done(person, address, at);
+    change(person, (things) => things.map((thing) => (thing.address === address && thing.doneAt === null ? { ...thing, doneAt: at } : thing)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Back on the list, to watch again. */
+export async function markNotDone(person: string, address: string): Promise<boolean> {
+  const repository = laterRepository();
+  if (repository === null) return false;
+  try {
+    await repository.notDone(person, address);
+    change(person, (things) => things.map((thing) => (thing.address === address ? { ...thing, doneAt: null } : thing)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /* --- the names of what was brought in ------------------------------------------------------------- */
 
 /** Videos asked about at once. */

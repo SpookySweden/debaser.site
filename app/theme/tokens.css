@@ -263,6 +263,11 @@
   --text-display: calc(20px * var(--scale-type));
   /* A lore page's first heading. */
   --text-headline: calc(24px * var(--scale-type));
+  /* SHOW VIEW, read from four metres (globals.css): the act's name, its line, the corner's facts and its small line, each no wider than the screen allows. */
+  --text-show-name: min(calc(96px * var(--scale-type)), 5vw);
+  --text-show-line: min(calc(48px * var(--scale-type)), 2.5vw);
+  --text-show-corner: min(calc(40px * var(--scale-type)), 2.1vw);
+  --text-show-card: min(calc(28px * var(--scale-type)), 1.45vw);
   /* The steps below carry their own line spacing (Tailwind's `text-sm` and friends): mostly the phone's
      size for a key, and the page headings. */
   --text-sm: calc(0.875rem * var(--scale-type));

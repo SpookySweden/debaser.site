@@ -1,7 +1,7 @@
 'use client';
 
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
-import { QUEUE_LOOKUP_SOURCE, QUEUE_MINE_SOURCE, QUEUE_SOURCES, QUEUE_TYPES, queueSearchPlan, withQueueFilter } from '../lib/watch/blank-screen';
+import { QUEUE_LATER_SOURCE, QUEUE_LOOKUP_SOURCE, QUEUE_MINE_SOURCE, QUEUE_SOURCES, QUEUE_TYPES, queueSearchPlan, withQueueFilter } from '../lib/watch/blank-screen';
 import { YOUTUBE_LINK_ON } from '../lib/web/youtube-link';
 import type { FilterKey } from '../lib/web/web-filters';
 import { SORT_OPTIONS, type SortChoice } from '../lib/web/web-sort';
@@ -31,6 +31,8 @@ export default function QueueSearchFilters({
   const lookingUp = plan.source === QUEUE_LOOKUP_SOURCE;
   // Their own YouTube: nothing here has a popularity to order by.
   const mine = plan.source === QUEUE_MINE_SOURCE;
+  // WATCH LATER keeps no counts either, and has its own order.
+  const later = plan.source === QUEUE_LATER_SOURCE;
 
   return (
     <div className="space-y-1" data-queue-filters>
@@ -62,8 +64,8 @@ export default function QueueSearchFilters({
             aria-pressed={plan.source === option.value}
             aria-label={`Source: ${option.label}`}
             {...explain(
-              option.value === 'all' ? 'Searches every source a room can play.' : option.value === QUEUE_MINE_SOURCE ? 'Lists your liked videos, new videos from channels you follow, and your playlists.' : `Searches only ${option.label}.`,
-              option.value === QUEUE_MINE_SOURCE ? 'Typing narrows the list. Only you see it; it needs your YouTube linked.' : 'It writes its filter into the search bar, so you can see and change it there.',
+              option.value === 'all' ? 'Searches every source a room can play.' : option.value === QUEUE_MINE_SOURCE ? 'Lists your liked videos, new videos from channels you follow, and your playlists.' : option.value === QUEUE_LATER_SOURCE ? 'Lists what you saved with WATCH LATER, the newest saved first.' : `Searches only ${option.label}.`,
+              option.value === QUEUE_MINE_SOURCE ? 'Typing narrows the list. Only you see it; it needs your YouTube linked.' : option.value === QUEUE_LATER_SOURCE ? 'Typing narrows the list. Only you see it; it needs your account.' : 'It writes its filter into the search bar, so you can see and change it there.',
             )}
             className={plan.source === option.value ? PLATE_PRESSED : PLATE}
           >
@@ -112,7 +114,7 @@ export default function QueueSearchFilters({
           <button
             key={option.value}
             type="button"
-            disabled={disabled || (mine && option.value === 'popular')}
+            disabled={disabled || ((mine || later) && option.value === 'popular')}
             onClick={() => pickSort({ sort: option.value, dir: option.value === 'date' ? sort.dir : 'desc' })}
             aria-pressed={sort.sort === option.value}
             aria-label={`Sort: ${option.label}`}
@@ -132,7 +134,7 @@ export default function QueueSearchFilters({
         >
           {sort.dir === 'asc' && sort.sort === 'date' ? '[ ↑ ]' : '[ ↓ ]'}
         </button>
-        <span className="text-label text-ink-quiet">{sort.sort === 'date' ? (sort.dir === 'asc' ? 'OLDEST FIRST' : 'NEWEST FIRST') : mine ? 'LIKED, NEW AND PLAYLISTS TAKE TURNS' : 'EACH SITE TAKES TURNS'}</span>
+        <span className="text-label text-ink-quiet">{sort.sort === 'date' ? (sort.dir === 'asc' ? 'OLDEST FIRST' : 'NEWEST FIRST') : later ? 'NEWEST SAVED FIRST' : mine ? 'LIKED, NEW AND PLAYLISTS TAKE TURNS' : 'EACH SITE TAKES TURNS'}</span>
       </div>
     </div>
   );

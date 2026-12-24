@@ -46,7 +46,8 @@ const CyclicalReadout = require(path.join(OUT, 'components/backdrops/CyclicalRea
 /** The corner without its key (FOUR WAYS OF SEEING), whose own words and place are kept in `SEEN`: the lines are held to the letter below. */
 const SEEN = { words: null, key: '', hidden: false };
 const withoutKey = (html) => {
-  const key = /<\/div>(<button type="button" class="seen-in"[^>]*>)([^<]*)<\/button>/.exec(html);
+  // (The corner's two keys, in one row: what it is seen in, then SHOW.)
+  const key = /<\/div><div class="corner-keys">(<button type="button" class="seen-in"[^>]*>)([^<]*)<\/button><button type="button" class="seen-in"[^>]*data-omega-show-key=""[^>]*>\[ SHOW \]<\/button><button type="button" class="seen-in"[^>]*data-omega-real-key=""[^>]*>\[ WHAT IS REAL \]<\/button><\/div>/.exec(html);
   if (key === null) return html;
   const opens = '<div aria-hidden="true"><div data-cyclical-title';
   Object.assign(SEEN, { words: key[2], key: key[1], hidden: html.includes(opens) });
@@ -105,7 +106,7 @@ assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the win
 // SPEC-starfield-3 push 1: under them, small and dim, the time scale. A cycle stands for 100 billion years: at x1 on a 60-minute
 // CYCLE one real second is 100e9 / 3600 = 27.8 million years.
 const SCALE = (words) => `<div class="time-scale" data-time-scale="">${words}</div>`;
-assert.equal(html, `${LABEL}<div data-cyclical-title="">${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div>${SCALE('1 S = 28 MILLION YEARS')}</div>`, 'two lines, the title, then the clock and the strips, and the time scale under them');
+assert.equal(html, `${LABEL}<div data-cyclical-title="">${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div><div data-cyclical-sky="">${esc(require(path.join(OUT, 'lib/backdrops/cyclical/sky-temperature.js')).skyLine(C.cycleAt(NOW, 60).f))}</div>${SCALE('1 S = 28 MILLION YEARS')}</div>`, 'two lines, the title, then the clock and the strips, and the time scale under them');
 assert.match(lines.age, /^AGE 8\.\d BILLION YEARS$/, `a third of the way round, the universe is 8 billion years old on the slow clock (${lines.age})`);
 assert.equal(lines.status, `${lines.clock} · ${lines.age} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, the age, then E, P and F as five-cell bars lit to their values (${lines.status})`);
 assert.ok(!/<(svg|img|canvas)/.test(html), 'type only: nothing drawn');
@@ -252,6 +253,11 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     [{ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 0, 'heart-stage': 0 }, 'SPIRAL · 100,000 LY ACROSS · NO HEART YET'],
     [{ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 12_000, 'heart-stage': 1 }, 'SPIRAL · 100,000 LY ACROSS · HEAVY SEED 12,000 SUNS'],
     [{ scale: 1, kind: 0, 'galaxy-ly': 32_000, 'heart-suns': 0, 'heart-stage': 0 }, 'DWARF · 32,000 LY ACROSS · NO HEART'],
+    // Not lit yet (stage 0): nothing of a galaxy, however near you stand; only the place. Lit (stage 1): all of it.
+    [{ scale: 1, 'galaxy-stage': 0, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 0, 'heart-stage': 0, 'here-place': 2, 'here-count': 22, 'near-galaxy-ly': 69e6, pull: 0.9, 'pull-from': 4 }, 'IN A KNOT OF 22'],
+    [{ scale: 2, 'galaxy-stage': 0, kind: 2, 'heart-ly': 26_000, 'next-ly': 6_900, 'here-place': 1, 'here-count': 12 }, 'ON A THREAD OF 12'],
+    [{ scale: 1, 'galaxy-stage': 0, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 0, 'heart-stage': 0 }, null],
+    [{ scale: 1, 'galaxy-stage': 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 0, 'heart-stage': 0, 'here-place': 2, 'here-count': 22, 'near-galaxy-ly': 69e6 }, 'GIANT · 140,000 LY ACROSS · NO HEART YET · IN A KNOT OF 22 · NEAREST GALAXY 69 MILLION LY'],
     [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900 }, '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY'],
     // SCALE-STRETCH M2 (§9 QUIET): crowded, quiet and between, by the visited sun's `lonely`.
     [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 900, lonely: 0.1, 'near3-ly': 4_000 }, '26,000 LY FROM THE HEART · NEAREST SUN 900 LY · 3 SUNS WITHIN 4,000 LY'],
@@ -368,7 +374,7 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     assert.equal(O.whereLine(m({ scale: 3, kind: 1, 'sun-au': 1.3, 'heart-ly': 26_000 }), 0.95), null, 'nor a distance (`— FROM ITS SUN`)');
     assert.match(O.whereLine(m({ ...near2, 'galaxy-stage': 5 }), 0.5), / · TAKEN BY ITS HOLE$/, 'swallowed: not still pulled toward it');
     const dark = { scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 3_300, lonely: 0.1, 'near3-ly': 3_300 };
-    assert.equal(O.whereLine(m({ ...dark, 'galaxy-stage': 0 }), 0.22), '26,000 LY FROM THE HEART', 'no suns counted before they light');
+    assert.equal(O.whereLine(m({ ...dark, 'galaxy-stage': 0 }), 0.22), null, 'before it lights there is no galaxy to be so far from the heart of, and no suns to count');
     assert.match(O.whereLine(m({ ...dark, 'galaxy-stage': 1 }), 0.3), /NEAREST SUN 3,300 LY · 3 SUNS WITHIN 3,300 LY$/, 'and counted after');
     // Distances between galaxies, measured at the moment.
     const near = { scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 4e6, 'here-place': 2, 'here-count': 31, 'near-galaxy-ly': 93e6 };
@@ -425,12 +431,12 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   for (const share of [0.98, 0.999]) assert.deepEqual(rows(share), ['TIME — · AGE — · NO SCALE', NONE, 'WIDTH —', '1 S = —', false], `NO SCALE at ${share}`);
   // The next cycle opens with every measurement back, racing with the flight out, all of it in view at each second.
   const race = Array.from({ length: 16 }, (_, s) => rows(1 + s / 3600));
-  assert.deepEqual(race[0].slice(0, 3), ['TIME 00:00 · AGE 0 SECONDS', near('0'), 'ALL 1 LIGHT-YEAR IN VIEW · THE SPREAD'], 'the turn: from nothing');
-  for (const row of race) assert.match(row[2], /^ALL .* IN VIEW · THE SPREAD$/, `the whole of it (${row[2]})`);
+  assert.deepEqual(race[0].slice(0, 3), ['TIME 00:00 · AGE 0 SECONDS', near('0'), 'ALL 1 LIGHT-YEAR IN VIEW · THE SPREAD · NOT TO SCALE'], 'the turn: from nothing');
+  for (const row of race) assert.match(row[2], /^ALL .* IN VIEW · THE SPREAD · NOT TO SCALE$/, `the whole of it (${row[2]})`);
   assert.equal(new Set(race.slice(0, 15).map((row) => row[2])).size, 15, `WIDTH says another figure every second of the flight (${race.map((row) => row[2]).join(' | ')})`);
   // (With the hot soup the first year is not out till 4:22 of the hour: a millionth of a second is still to come.)
   const { SOUP } = require(path.join(OUT, 'lib/backdrops/cyclical/soup.js'));
-  assert.deepEqual([race[15][0], race[15][2]], [`TIME 00:15 · AGE ${SOUP.on ? '&lt; 0.000001 SECONDS' : '1 YEAR'}`, 'ALL 2.0 BILLION LIGHT-YEARS IN VIEW · THE SPREAD'], 'and the flight over, the first year is out');
+  assert.deepEqual([race[15][0], race[15][2]], [`TIME 00:15 · AGE ${SOUP.on ? '&lt; 0.000001 SECONDS' : '1 YEAR'}`, 'ALL 2.0 BILLION LIGHT-YEARS IN VIEW · THE SPREAD · NOT TO SCALE'], 'and the flight over, the first year is out');
   assert.equal(rows(0.33)[3], '1 S = 28 MILLION YEARS', 'what a second is worth, from dawn on');
   world.meters = [...strips, ...m({ scale: 1, 'galaxy-ly': 9e4 }).map((x) => ({ ...x, history: [] }))];
   assert.ok(!shown(at(0.25)).includes('data-cyclical-width'), 'inside a galaxy: no width line');

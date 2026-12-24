@@ -33,6 +33,7 @@
  * One thread, no allocation per lookup (module scratch only); the world and the net's inputs are never written.
  */
 import { CLIMATE, climateAt } from './biome';
+import { waterNet } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { sample, type World } from './planet';
 import { FA, faceOf, facePoint } from './tiles';
@@ -108,6 +109,10 @@ export type RiverNet = {
   heapN: number;
   seq: Int32Array;
   seqN: number;
+  /** WHO LIVES WHERE (grown/water.ts; empty on a world not grown): how high a cell stands over the water it drains to, how many cells off the nearest water is, how well its rain fed it (0 to 1). */
+  over: Float32Array;
+  away: Uint8Array;
+  fed: Float32Array;
   /** The most flow any cell has, once baked. */
   maxFlow: number;
   /** Land cells and their wetness added up (the mean sets the world's rain). */
@@ -209,6 +214,9 @@ export function* riverSteps(w: World): Generator<undefined, RiverNet> {
     heapN: 0,
     seq: new Int32Array(cells),
     seqN: 0,
+    over: new Float32Array(w.grown ? cells : 0),
+    away: new Uint8Array(w.grown ? cells : 0),
+    fed: new Float32Array(w.grown ? cells : 0),
     maxFlow: 0,
     land: 0,
     wetSum: 0,
@@ -349,6 +357,7 @@ export function bakeRiversSome(net: RiverNet, ms: number): boolean {
     let most = 0;
     for (let c = 0; c < cells; c += 1) if (net.height[c] >= 0 && net.flow[c] > most) most = net.flow[c];
     net.maxFlow = most;
+    if (w.grown) waterNet(net);
     net.phase = 3;
     net.baked = true;
   }
@@ -407,7 +416,7 @@ export function meander(net: RiverNet, x: number, y: number, z: number, fp: numb
 }
 
 /** The cell a point is in (clamped to its face). */
-function cellAt(net: RiverNet, x: number, y: number, z: number): number {
+export function cellAt(net: RiverNet, x: number, y: number, z: number): number {
   faceOf(x, y, z);
   const n = net.n;
   const step = 2 / n;
@@ -570,7 +579,7 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
 }
 
 /** The neighbour of cell `c` in direction (dx, dy) (each -1, 0 or 1; not both 0): the table's index, -1 if none. */
-function nbrOf(net: RiverNet, c: number, dx: number, dy: number): number {
+export function nbrOf(net: RiverNet, c: number, dx: number, dy: number): number {
   for (let d = 0; d < 8; d += 1) if (DIRS[d * 2] === dx && DIRS[d * 2 + 1] === dy) return net.nbr[c * 8 + d];
   return -1;
 }
