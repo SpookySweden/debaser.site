@@ -8,7 +8,7 @@ const long = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); },
 const along = (keys, s) => { let n = 1; while (n < keys.length - 1 && s > keys[n][0]) n += 1; const [a, x] = keys[n - 1], [b, y] = keys[n]; return mix(x, y, ease((s - a) / (b - a))); };
 const RIVER = { g: [0.69562, 0.02244, 0.71806], t: [-0.46097, 0.81412, 0.35315] };
 const REELS = [
-  { from: 0, secs: 28, kind: 'temperate', nth: 0, heat: 0.4, over: RIVER, away: 1.0065, sun: [[0, 40], [9, 30], [15, 9], [19, 1], [23, -9], [28, -16]], side: 38, moon: [[0, -30], [17, -6], [28, 34]], moonSide: -34 },
+  { from: 0, secs: 28, kind: 'temperate', nth: 0, heat: 0.4, over: RIVER, away: 1.0065, sun: [[0, 40], [9, 30], [15, 9], [19, 1], [23, -9], [28, -16]], side: 38, moon: [[0, -30], [16, -8], [20, -1.5], [28, 7]], moonSide: -20 },
   { from: 28, secs: 12, kind: 'temperate', nth: 0, heat: 0.03, over: null, away: 1.011, sun: [[0, 38], [6, 26], [12, 4]], side: 34 },
 ];
 function draw(reel, wanted, each) {
