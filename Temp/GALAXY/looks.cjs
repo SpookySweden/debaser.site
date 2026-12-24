@@ -61,14 +61,14 @@ function strew(g, m, many, near) {
 const HEAT = [D.lightRed, D.tangerine, D.gold, D.vellum, D.lilacWhite, D.lightBlue];
 /** One picture: `s` from `see`, in look `key`. `built`: the galaxy's own suns and roads. Gives cells for `png`. */
 /** Near by one looks along the disc through all its suns: the eye closes, or the haze would drown the dark. */
-function closed(s, how = 1) { const t = { ...s }, by = (a, f) => a.map((v) => v * (1 + (f - 1) * how)); t.old = by(s.old, 0.2); t.oldRaw = by(s.oldRaw, 0.25); t.mid = by(s.mid, 0.3); t.midRaw = t.mid; t.blue = by(s.blue, 0.5); t.blueRaw = by(s.blueRaw, 0.4); t.spark = by(s.spark, 0.64); t.gas = by(s.gas, 0.4); t.bulge = by(s.bulge, 1.15); return t; }
-function paint(g, m, s0, key, built, { tones = 20, light = 1, near = false, eye = near ? 1 : 0, dots = 1, over = null, age = undefined } = {}) {
+function closed(s, how = 1) { const t = { ...s }, by = (a, f) => a.map((v) => v * (1 + (f - 1) * how)); t.old = by(s.old, 0.2); t.oldRaw = by(s.oldRaw, 0.25); t.mid = by(s.mid, 0.3); t.midRaw = t.mid; t.blue = by(s.blue, 0.72); t.blueRaw = by(s.blueRaw, 0.4); t.spark = by(s.spark, 0.64); t.gas = by(s.gas, 0.24); t.bulge = by(s.bulge, 1.15); return t; }
+function paint(g, m, s0, key, built, { tones = 20, light = 1, near = false, eye = near ? 1 : 0, dots = 1, over = null, age = undefined, after = null, look = null } = {}) {
   OLD.ink = g.kind === 'dwarf' ? mix(D.lightBlue, D.cream, 0.55) : g.kind === 'giant' ? mix(D.apricot, D.lightRed, 0.35) : D.apricot;
   if (age !== undefined) OLD.ink = along([mix(D.lightBlue, D.cream, 0.5), D.cream, D.apricot, D.tangerine, mix(D.tangerine, D.lightRed, 0.6)], age);
-  const s = eye > 0 && g.kind !== 'giant' && !LOOKS[key].flat ? closed(s0, eye) : s0;
-  const L = LOOKS[key], { w, h } = s, rgb = new Float32Array(w * h * 3), px = new Uint32Array(w * h);
+  const s = eye > 0 && g.kind !== 'giant' && !(look ?? LOOKS[key]).flat ? closed(s0, eye) : s0;
+  const L = look ?? LOOKS[key], { w, h } = s, rgb = new Float32Array(w * h * 3), px = new Uint32Array(w * h);
   for (let i = 0; i < w * h; i += 1) {
-    const q = BAYER[(((i / w) | 0) & 3) * 4 + ((i % w) & 3)]; let c = L.of(s, i, q);
+    const q = BAYER[(((i / w) | 0) & 3) * 4 + ((i % w) & 3)]; let c = L.of(s, i, q); if (eye > 0 && !L.flat) c = c.map((v) => v + (1.45 * v ** 1.5 - v) * eye);
     if (!L.flat) { c = c.map((v) => v * light); const p = Math.max(...c, 1e-6), over = Math.max(0, p - 1), ink = c.map((v) => v / p).map((v) => v + (1 - v) * clamp(over * 0.8)), part = Math.min(1, Math.floor(Math.min(1, p) * tones + q) / tones); c = mix(over ? [over[i] & 255, (over[i] >>> 8) & 255, (over[i] >>> 16) & 255].map((v) => (v / 255) * Math.exp(-0.7 * s.tau[i])) : GROUND, ink, part); }
     rgb.set(c, i * 3);
   }
@@ -86,8 +86,9 @@ function paint(g, m, s0, key, built, { tones = 20, light = 1, near = false, eye 
     const great = L.roads ? core.tier[n] <= 1 : v.mass > 1.6 || n % 9 === 0, c = along(HEAT, v.heat), near = clamp(0.5 / at.d), p = (great ? 1 : 0.55) * (0.35 + 0.65 * s.through(v.x / RU, v.y / RU, v.z / RU)) * Math.min(1, 0.6 * L.suns + 0.4 * near) * dots; put(at.x, at.y, mix(c, D.white, great ? 0.45 : 0), p);
     if (great && (L.suns >= 0.7 || near > 0.6) && dots > 0.3) { const R = L.roads ? (core.tier[n] === 0 ? 4 : 2) : near > 0.75 ? 2 : 1; for (let j = -R; j <= R; j += 1) for (let i = -R; i <= R; i += 1) { const d = Math.hypot(i, j); if (d > 0 && d <= R + 0.2) put(at.x + i, at.y + j, c, p * (L.roads ? 0.95 : 0.62) * Math.exp(-d * (L.roads ? 0.55 : 0.75))); } }
   });
+  if (after) after({ rgb, w, h, put, s, built, RU, g });
   for (let i = 0; i < w * h; i += 1) { const v = [0, 1, 2].map((k) => Math.round(255 * clamp(rgb[i * 3 + k]))); px[i] = ((255 << 24) | (v[2] << 16) | (v[1] << 8) | v[0]) >>> 0; }
   return px;
 }
 
-module.exports = { OLD, LOOKS, paint, dye, D, GROUND };
+module.exports = { mix, clamp, ease, along, sum, strand, BAYER, violet, deep, HEAT, OLD, LOOKS, paint, dye, D, GROUND };

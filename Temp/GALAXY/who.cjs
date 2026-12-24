@@ -9,7 +9,9 @@ function who(n, patch) {
   const seed = G.galaxySeed(0, n, m, dot), spec = G.specOfDot(c, m, dot, seed);
   return { n, patch, dot, seed, spec, kind: spec.kind, arms: L.armsOf(spec.kind, seed), fate: { ignite: c.ignite[dot], tau: c.tau[dot], swallow: c.swallow[dot] }, built: () => S.buildGalaxy(seed, spec) };
 }
-module.exports = { who, cycleOf };
+/** The same galaxy when its gas is gone and what it met has shaken it round: dealt as the site deals its round ones, from its own seed. */
+function whenOld(g) { const S = lib('cyclical/structure.ts'), spec = { kind: 'giant', heart: { ...(g.spec.heart ?? {}), r: 20 }, tilt: g.spec.tilt, size: g.spec.size }; return { ...g, kind: 'giant', spec, arms: lib('cyclical/layout.ts').armsOf('giant', g.seed), built: () => S.buildGalaxy(g.seed, spec) }; }
+module.exports = { whenOld, who, cycleOf };
 if (require.main === module) {
   const [, , n = '456', ...patches] = process.argv;
   if (patches[0] === 'giants') { const S = lib('cyclical/places.ts'), pl = S.placesOf(cycleOf(Number(n))); patches.length = 0; pl.kind.forEach((k, i) => { if (S.KIND_IDS[k] === 'giant' && patches.length < 12) patches.push(i); }); }
