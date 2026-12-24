@@ -9,7 +9,7 @@ const { lib, random } = require('../THE-VIEW/load.cjs');
 const G = require('../GALAXY/gas.cjs'), { who } = require('../GALAXY/who.cjs');
 const TAU = Math.PI * 2, { BOX, unitOf, blur } = G, now = () => performance.now();
 const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const RUN = { M: 256, dots: 40000, steps: 300, dt: 0.012, hidden: 0.07, shine: 0.32, gasy: 0.1, cold: 0.035, arm: 0.022, core: 0.12, turnOver: 0.98, thick: 1.9, births: 2.2, blow: 0.9, brake: 30, longest: 0.05 };
+const RUN = { M: 256, dots: 40000, steps: 300, dt: 0.012, hidden: 0.11, shine: 0.5, gasy: 0.03, cold: 0.045, arm: 0.03, core: 0.12, turnOver: 0.98, thick: 1.6, births: 0.9, blow: 0.18, brake: 12, longest: 0.05 };
 const wasm = () => new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(__dirname, 'gas.wasm')))).exports;
 
 /** What stays where it is (once a galaxy): the arms' pull, the old suns, how readily suns are born. As `make` has it, for a spiral. */
@@ -64,12 +64,17 @@ const opt = (k, or) => { const i = process.argv.indexOf(`--${k}`); return i === 
 for (const k of ['M', 'dots', 'steps', 'longest', 'dt']) if (opt(k, null) !== null) over[k] = Number(opt(k));
 const { png } = require('../THE-VIEW/load.cjs'), { packed, quick, S } = require('../GALAXY/fast.cjs'), { VIEWS, see } = require('../GALAXY/light.cjs'), { paint } = require('../GALAXY/looks.cjs');
 fs.mkdirSync(out, { recursive: true });
-const sides = process.argv.includes('--old') ? ['old', 'new'] : ['new'], all = { old: [], new: [] }, made = {}, parts = [];
-for (let k = 0; k < Number(opt('times', 3)); k += 1) for (const s of sides) { const t = now(), took = {}; made[s] = s === 'old' ? G.make(g, { ...RUN, ...over, hair: 0 }) : makeFast(g, over, took); all[s].push(now() - t); if (s === 'new') parts.push(took); }
+/* `same`: the old way again, its gas a millionth warmer: how far two runs of the OLD way lie apart by themselves. */
+const sides = opt('sides', process.argv.includes('--old') ? 'old,new' : 'new').split(','), all = { old: [], new: [], same: [] }, made = {}, parts = [];
+for (let k = 0; k < Number(opt('times', 3)); k += 1) for (const s of sides) { const t = now(), took = {}; made[s] = s !== 'new' ? G.make(g, { ...RUN, ...over, hair: 0, ...(s === 'same' ? { cold: RUN.cold * 1.000001 } : {}) }) : makeFast(g, over, took); all[s].push(now() - t); if (s === 'new') parts.push(took); }
 const mid = (a) => [...a].sort((p, q) => p - q)[a.length >> 1];
 for (const s of sides) console.log(`${s}: ${mid(all[s]).toFixed(0)} ms whole (${all[s].map((v) => v.toFixed(0)).join(' ')}), ${made[s].suns} suns born`);
 console.log(`   of it: ${Object.keys(parts[0]).map((k) => `${k} ${mid(parts.map((p) => p[k])).toFixed(0)}`).join(' · ')}`);
 console.log(`   the same run's mark: ${made.new.digest} (${process.platform} ${process.arch}, node ${process.version}, ${require('node:os').cpus()[0].model.trim()})`);
 if (process.argv.includes('--hash')) return;
+/* How alike two galaxies are: each map run together over some squares, turned by turned rings. */
+const soft = (a, M, n) => blur(Float32Array.from(a), M, n), like = (a, b) => { let x = 0, y = 0, xx = 0, yy = 0, xy = 0; const n = a.length; for (let i = 0; i < n; i += 1) { x += a[i]; y += b[i]; xx += a[i] * a[i]; yy += b[i] * b[i]; xy += a[i] * b[i]; } return (xy - (x * y) / n) / Math.sqrt((xx - (x * x) / n) * (yy - (y * y) / n)); };
+const sorted = (a) => { const q = Float32Array.from(a).sort(); return [0.5, 0.9, 0.99, 0.999].map((v) => q[Math.floor(v * q.length)].toPrecision(3)).join(' '); }, first = made[sides[0]];
+for (const s of sides) console.log(`${s}: gas like the first ${like(soft(first.gas, first.M, 24), soft(made[s].gas, first.M, 24)).toFixed(3)}, young light ${like(soft(first.blue, first.M, 24), soft(made[s].blue, first.M, 24)).toFixed(3)} (over some 10 squares); gas at 50, 90, 99, 99.9 of 100: ${sorted(made[s].gas)}`);
 const built = g.built(), w = 384, h = 216;
 for (const s of sides) { const m = { ...made[s], H: made[s].M, hair: new Float32Array(made[s].M ** 2).fill(0.0825) }, a = see(g, m, { w, h, fine: 1, one: true, view: VIEWS.whole({}), part: [-1, 1] }), map = packed(m, S), t = now(); quick(map, VIEWS.whole({}), w, h, a); const lit = now() - t; try { png(`${out}/gas-${s}.png`, paint(g, m, a, 'hearth', built), w, h, 3, 0); } catch (e) { console.log(`${s}: not painted: ${e.message}`); } console.log(`${s}: its light in ${lit.toFixed(1)} ms`); }
