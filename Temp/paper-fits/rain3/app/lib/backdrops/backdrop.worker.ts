@@ -1,0 +1,171 @@
+import { blockEngine } from './cyclical/block';
+import { fluidEngine } from './fluid/sim';
+import { loudness } from './starfieldplus/music';
+import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
+import { starfieldplusEngine } from './starfieldplus/sim';
+import { landFiles } from './starfieldplus/terrain/grown/switch';
+import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
+import type { Values } from './knobs';
+
+/**
+ * A background's world on a thread of its own (PERF 1b, 2026-11-17; Luke: "the most laggy thing i see so far is moving a
+ * window inside the fluid sim", then "B: do it now"). The page keeps everything about being a page - the clock, the pointer,
+ * where the windows are, the theme's colours - and sends them here with each step (`../../components/backdrops/CanvasBackdrop.tsx`);
+ * this moves the world on, colours it and draws it straight onto the page's canvas (handed over as an OffscreenCanvas), so a
+ * dragged window never waits for the water. The engine is the very same one the page runs where there are no workers.
+ *
+ * FLUID runs here: it is the one background heavy enough to need it (60% of the page's time on a 3440-wide screen).
+ * STARFIELDPLUS can too (STARFIELD DESCENT push 2, SPEC-starfield-descent.md; Luke, 2026-12-04: "Move all to a worker first"):
+ * the page sends what only a page can read (its sound graph's loudness for MUSIC, SHIFT with a press) and the engine is told
+ * the theme's ground as the page tells it (`Temp/check-starfieldplus-worker.cjs` holds every picture the page's, dot for dot).
+ */
+
+/** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
+export type ToBackdropThread =
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number }
+  | {
+      type: 'step';
+      steps: number;
+      values?: Values;
+      palette?: Palette;
+      ground?: number;
+      solids?: readonly Box[];
+      pointer: EngineEnv['pointer'];
+      trail?: readonly { x: number; y: number }[];
+      meters: boolean;
+      /** STARFIELDPLUS's MUSIC: the page's reading of the sound graph (a thread has no page to read it from); kept until the next. */
+      loud?: number | null;
+    }
+  /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
+  | { type: 'action'; name: string; shot?: Shot }
+  | { type: 'press'; x: number; y: number; move?: boolean }
+  /** The hover label's question (`Engine.probe`): what is under this cell. `id` comes back with the answer. */
+  | { type: 'probe'; x: number; y: number; id: number };
+
+/**
+ * What comes back: a step drawn (with the meters when they were asked for), that the thread could not go on, or a PHOTO's
+ * picture for the page to save (the app's own save lives on the page: `savePicture`).
+ */
+export type FromBackdropThread =
+  /** `card`: the EDIT card (`Engine.card`), only when there is something new to show. */
+  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown }
+  | { type: 'failed'; message: string }
+  | { type: 'picture'; blob: Blob }
+  | { type: 'probed'; id: number; text: string | null };
+
+// TERRAIN BAKE2: in a real worker, the terrain's bake helpers (two more threads) are registered; a Node check has no WorkerGlobalScope.
+if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot').catch(() => {}); // (a chunk that fails to load: the terrain bakes alone, as it always did)
+
+// The grown land's files, before the first world is looked at (nothing while its switch is off).
+if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void landFiles();
+
+// The block's helper thread, registered the same way (`./cyclical/block-boot.ts`): started only when its switch is on.
+if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./cyclical/block-boot').catch(() => {});
+
+const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
+  fluid: fluidEngine as Engine<unknown>,
+  starfieldplus: starfieldplusEngine as Engine<unknown>,
+  cyclical: blockEngine as Engine<unknown>,
+};
+
+let engine: Engine<unknown> | null = null;
+let context: OffscreenCanvasRenderingContext2D | null = null;
+let canvas: OffscreenCanvas | null = null;
+let state: unknown = null;
+let image: ImageData | null = null;
+let pixels = new Uint32Array(0);
+let env: EngineEnv = { w: 1, h: 1, pointer: null, solids: [], random: Math.random };
+let values: Values = {};
+let palette: Palette = {};
+let ground = 0;
+let loud: number | null = null;
+// MUSIC reads the song's loudness here from what the page last sent (`./starfieldplus/music.ts` reads the page's sound graph).
+loudness.current = () => loud;
+/** PHOTO's page half, while an action that brought one is being done. */
+let shot: Shot | null = null;
+
+const say = (message: FromBackdropThread) => self.postMessage(message);
+
+// PHOTO makes the picture here, from the canvas as last drawn (what is on the screen), and posts the file to the page.
+photographer.current = () => {
+  if (shot === null || canvas === null || !shutter()) return;
+  pictureOf(canvas, shot)?.then(
+    (blob) => say({ type: 'picture', blob }),
+    () => undefined,
+  );
+};
+
+/** The same picture the page paints: the engine's colours, and the empty background in the theme's ground. */
+function draw(): void {
+  if (engine === null || context === null || image === null || state === null) return;
+  // The ground the empty cells get, for a background whose faintest light must stand off it (STARFIELDPLUS's far stages), as
+  // the page tells its engine.
+  env.ground = ground;
+  engine.render(state, values, pixels, palette, env);
+  if (ground !== 0) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = ground;
+  context.putImageData(image, 0, 0);
+}
+
+self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
+  const message = event.data;
+  try {
+    if (message.type === 'init') {
+      if (message.canvas !== undefined) {
+        canvas = message.canvas;
+        context = canvas.getContext('2d');
+      }
+      const was = engine;
+      engine = ENGINES[message.engine] ?? null;
+      if (engine === null || canvas === null || context === null) throw new Error(`no background "${message.engine}" here`);
+      const kept = state !== null && engine === was && engine.keeps === true;
+      // The same world on a new grid: sizing the canvas empties it, so the last picture is put back, stretched, until the next step's.
+      const last = kept && typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(canvas.width, canvas.height) : null;
+      last?.getContext('2d')?.drawImage(canvas, 0, 0);
+      canvas.width = message.w;
+      canvas.height = message.h;
+      if (last !== null) {
+        context.imageSmoothingEnabled = false;
+        context.drawImage(last, 0, 0, message.w, message.h);
+      }
+      values = message.values;
+      palette = message.palette;
+      ground = message.ground;
+      env = { w: message.w, h: message.h, pointer: null, solids: message.solids, random: Math.random };
+      if (!kept) state = engine.init(env, values);
+      image = context.createImageData(message.w, message.h);
+      pixels = new Uint32Array(image.data.buffer);
+      return;
+    }
+    if (engine === null || state === null) {
+      // The hover label waits for its answer before it asks again: one asked before the thread has a picture is told "nothing".
+      if (message.type === 'probe') say({ type: 'probed', id: message.id, text: null });
+      return;
+    }
+    if (message.type === 'step') {
+      if (message.values !== undefined) values = message.values;
+      if (message.palette !== undefined) palette = message.palette;
+      if (message.ground !== undefined) ground = message.ground;
+      if (message.loud !== undefined) loud = message.loud;
+      if (message.solids !== undefined) env = { ...env, solids: message.solids };
+      env.pointer = message.pointer;
+      env.trail = message.trail;
+      for (let n = 0; n < message.steps; n += 1) {
+        engine.step(state, values, env);
+        // The way the pointer came is spent on the first step, as on the page.
+        env.trail = undefined;
+      }
+      draw();
+      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env) });
+    } else if (message.type === 'action') {
+      shot = message.shot ?? null;
+      try {
+        engine.action?.(state, message.name, values, env);
+      } finally {
+        shot = null;
+      }
+    } else if (message.type === 'press') engine.press?.(state, message.x, message.y, values, env, message.move === true);
+    else if (message.type === 'probe') say({ type: 'probed', id: message.id, text: engine.probe?.(state, message.x, message.y, values, env) ?? null });
+  } catch (failure) {
+    say({ type: 'failed', message: failure instanceof Error ? failure.message : String(failure) });
+  }
+};

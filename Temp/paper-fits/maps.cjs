@@ -5,7 +5,7 @@ const fs = require('node:fs'); const os = require('node:os'); const path = requi
 const { makeLoader, TERRAIN } = require('../terrain-bake2/loader.cjs'); const { smooth, clamp } = require('../living-ground/grid.cjs');
 const CORE = 64, M = 14, G = CORE + 2 * M;
 const K = { SOIL: 0, CRUST: 1, MOSS: 2, GRASS: 3, NEEDLE: 4, BROADLEAF: 5, MARSH: 6, SNOW: 7, ROCK: 8, WATER: 9, SEA: 10, DEEP: 11, SHALLOW: 12 };
-const isWet = (k) => k >= 9;
+const isWet = (k) => k >= 9; const LAW = require('./rivers.cjs');
 const THICK = [0, 0.003, 0.004, 0.008, 0.038, 0.044, 0.01, 0.016, 0, 0, 0, 0, 0];
 const TALL = 0.0012 * 5 * 1.6;
 /** A map's samples stand 2^-n apart on a cube's face (its side is 2); `cellOf` how wide that is on the ground, near enough. */
@@ -70,6 +70,7 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
   const kindAt = (q, fp) => {
     const wide = fp * 1.2, y = land.h(q, wide);
     if (y <= 0) return y > -0.014 ? K.SHALLOW : y > -0.24 ? K.SEA : K.DEEP;
+    if (land.rain) { const r = land.river(q, fp), wet = r.off < r.half && LAW.isBroad(r.half, fp); const m = land.kind(q, wide * 1.2); return wet && m !== K.SNOW ? K.WATER : m !== K.ROCK && m !== K.SNOW && land.slope(q, Math.max(wide * 2, 8e-4)) > 30 ? K.ROCK : m; }
     // (From high up a river is a line of the picture and not of its own width: the coarse pieces lay it down far too broad.)
     const river = fp > 0.0012 ? land.flow(q, fp) : fp > 0.0004 ? land.great(q, wide) - 2.6e-4 : land.line(q, wide);
     if (river > -(fp > 0.0024 ? 0.48 : fp > 0.0012 ? 0.38 : 1.05) * fp) return land.kind(q, wide * 1.2) === K.SNOW ? K.SNOW : K.WATER; // (Where snow lies all year a river is ice under it, at every height; and from high up it is a line, never wider than it is lower down.)
@@ -101,7 +102,10 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
       }
       const th = THICK[k]; bare[c] = z; plain[c] = body; top[c] = z + th; h[c] = v > 0 ? body : v;
     }
-    t = { n, f, i, j, top, bare, plain, h, kind, made, base, roof }; count.raw += 1;
+    // THE WAY TO THE NEAREST RIVER, kept as a step over the ground (it goes evenly through nothing at the river's middle, so it can be read between samples), with how far that is and how wide the river truly is.
+    let way = null; if (land.rain) { const off = new Float32Array(G * G), half = new Float32Array(G * G), at = new Float32Array(G * G * 3); way = { off, half, v: new Float32Array(G * G * 3) }; for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) { const c = y * G + x; own.facePoint(f, (i * CORE + x - M + 0.5) * s - 1, (j * CORE + y - M + 0.5) * s - 1, V); const r = land.river([V[0], V[1], V[2]], cell); off[c] = Math.min(1, r.off); half[c] = r.half; at.set(V, c * 3); }
+      for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) { const c = y * G + x; const xa = Math.max(0, x - 1), xb = Math.min(G - 1, x + 1), ya = Math.max(0, y - 1), yb = Math.min(G - 1, y + 1); const a1 = y * G + xa, a2 = y * G + xb, b1 = ya * G + x, b2 = yb * G + x; if (off[c] >= 0.9 || off[a1] >= 0.9 || off[a2] >= 0.9 || off[b1] >= 0.9 || off[b2] >= 0.9) { way.v[c * 3] = off[c]; continue; } const du = off[a2] - off[a1], dv = off[b2] - off[b1]; const g = [0, 1, 2].map((e) => { const uu = at[a2 * 3 + e] - at[a1 * 3 + e], vv = at[b2 * 3 + e] - at[b1 * 3 + e]; return [uu, vv]; }); const U2 = g[0][0] ** 2 + g[1][0] ** 2 + g[2][0] ** 2, V2 = g[0][1] ** 2 + g[1][1] ** 2 + g[2][1] ** 2, UV = g[0][0] * g[0][1] + g[1][0] * g[1][1] + g[2][0] * g[2][1], det = U2 * V2 - UV * UV || 1e-18; const p = (du * V2 - dv * UV) / det, w = (dv * U2 - du * UV) / det; const G3 = g.map(([uu, vv]) => uu * p + vv * w), l = Math.hypot(...G3); if (l > 1e-9) for (let e = 0; e < 3; e += 1) way.v[c * 3 + e] = (-off[c] * G3[e]) / l; } }
+    t = { way, n, f, i, j, top, bare, plain, h, kind, made, base, roof }; count.raw += 1;
     if (stand > 0) clean(made, null, 60, () => false);
     RAW.set(id, t); return t;
   }
@@ -211,6 +215,6 @@ function makeMaps(own, land, sun, { walls = 1, form: formOn = true, chart: chart
     // (No scraps: a line shorter than nine samples goes.)
     const none = new Uint8Array(G * G); clean(none, line, 40, () => false, 8);
   }
-  return { raw, done, topAt, count, CORE, M, G, K, isWet, TALL, THICK, cellOf };
+  return { raw, done, topAt, kindAt, count, CORE, M, G, K, isWet, TALL, THICK, cellOf };
 }
 module.exports = { makeMaps, nearAt, chartAt, LINE, K, isWet, TALL, THICK, cellOf, CORE, M, G };
