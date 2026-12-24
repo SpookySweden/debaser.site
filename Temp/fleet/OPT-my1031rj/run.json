@@ -1,0 +1,21 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51500474378",
+ "sha": "017ab08e4d131b0bd4758b3abde6acf407ed243a",
+ "jobs": [
+  {
+   "name": "npm run typecheck",
+   "conclusion": "success",
+   "seconds": 105
+  },
+  {
+   "name": "npm run build && node Temp/check-build-trace.cjs",
+   "conclusion": "success",
+   "seconds": 177
+  },
+  {
+   "name": "checks 1 of 1",
+   "conclusion": "success",
+   "seconds": 286
+  }
+ ]
+}

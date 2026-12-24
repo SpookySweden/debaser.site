@@ -62,6 +62,8 @@ const PL = of('cyclical', 'places.ts');
 const SR = of('cyclical', 'structure.ts');
 const STRETCH = of('starfieldplus', 'stretch.ts');
 const SEE = of('seeing', 'looking.ts');
+// (HEARTH, a galaxy seen from outside as one, is held by Temp/check-omega-hearth.cjs. What is held here is the body of grains it takes the place of, and hands back to.)
+of('starfieldplus', 'hearth.ts').HEARTH.on = false;
 
 // The site's own dyes on the default theme's ground.
 const themes = fs.readFileSync(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts'), 'utf8');

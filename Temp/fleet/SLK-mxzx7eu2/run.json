@@ -1,0 +1,26 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51296213872",
+ "sha": "8dba8c47375c57994db86e79e2f44d46fcedf50c",
+ "jobs": [
+  {
+   "name": "echo on2; node Temp/check-omega-laws.cjs --shard 1/4 --json /tmp/l.json; node -e \"const j=",
+   "conclusion": "success",
+   "seconds": 320
+  },
+  {
+   "name": "node Temp/check-omega-suns-live.cjs",
+   "conclusion": "success",
+   "seconds": 67
+  },
+  {
+   "name": "sed -i 's/SUNS_LIVE = { on: true/SUNS_LIVE = { on: false/' app/lib/backdrops/starfieldplus",
+   "conclusion": "success",
+   "seconds": 191
+  },
+  {
+   "name": "echo on1; node Temp/check-omega-laws.cjs --shard 1/4 --json /tmp/l.json; node -e \"const j=",
+   "conclusion": "success",
+   "seconds": 267
+  }
+ ]
+}
