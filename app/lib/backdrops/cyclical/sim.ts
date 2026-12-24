@@ -12,7 +12,7 @@ import { HOME } from './home-switch';
 import { secondLine, skeletonFor } from './words';
 import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
-import { drawStreams } from './stream-look';
+import { drawStreams, windingIn } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
@@ -2150,6 +2150,19 @@ function driveSeen(state: CyclicalState, cam: Cam, sigma: number): void {
  */
 /** FOUR WAYS OF SEEING, WEIGHT: the opening's own picture, on the map's scale (`weighLight`), till here (a share of the cycle); then the map comes over it as it thins. */
 const WEIGHS = { from: 0.05, full: 0.08 };
+/** The universe as a view shows it, for what is drawn round the holes (`web-bend.ts`, `stream-look.ts`) and for the words about it. */
+function universeFrame(state: CyclicalState, low: View): UniverseFrame {
+  const { cycle, rails } = state;
+  const { s, ox, oy, ws, hs, free } = low;
+  return { cycle, rails, s, ox, oy, ws, hs, free, discOf: (mass, at, hh) => discOf(mass, at / (low.k / lensOf(state)), hh), grown: (k) => grownOf(cycle, rails.f, k), copiesOf };
+}
+/** The galaxies that have become one with another: they have no stream of their own. */
+const joinedOf = (state: CyclicalState): ((i: number) => boolean) | undefined => (MEET.on ? (i) => oneWith(state, i) !== i : undefined);
+/** The hole's hover, a line of its own: `2 GALAXIES WINDING IN`, and from too far off to see them, that a roll in shows them. */
+function windingWords(state: CyclicalState, k: number, env: EngineEnv, low: View): string {
+  const { many, near } = windingIn(env.w, env.h, universeFrame(state, low), k, joinedOf(state));
+  return many === 0 ? '' : `\n${many} ${many === 1 ? 'GALAXY' : 'GALAXIES'} WINDING IN${near ? '' : ' · ROLL IN TO SEE'}`;
+}
 /** Every black hole of the whole universe as `renderPane` draws it, once each: its middle (cells), its disc, its ring of light, and as far as anything of it is drawn (its bending, its jets and bubbles). Yours too. */
 export function holesWhole(state: CyclicalState, env: EngineEnv): Thing[] {
   const { rails, cycle } = state;
@@ -2323,7 +2336,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (DARK.look === 'goo') pixels.set(state.gooLayer);
   // UV3b: the web's threads bend toward a hole that is taking something (web-bend.ts), on the goo alone, before anything else is laid.
   // (GL6b: a hole keeps its size while space spreads, its disc from the size zoom; the frame's callers hand it `s`.)
-  const unvFrame: UniverseFrame = { cycle, rails, s, ox, oy, ws, hs, free, discOf: (mass, at, hh) => discOf(mass, at / (low.k / lensOf(state)), hh), grown: (k) => grownOf(cycle, rails.f, k), copiesOf };
+  const unvFrame = universeFrame(state, low);
   if (DARK.look === 'goo') bendWebToHoles(pixels, w, h, unvFrame);
 
   // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
@@ -2385,7 +2398,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   // GL10: a galaxy in its last three minutes, HOME too, is a dotted stream of its own colour winding into its hole (stream-look.ts), under the holes' light.
-  drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), MEET.on ? (i) => oneWith(state, i) !== i : undefined);
+  drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), joinedOf(state));
   // Never from POINT B on: the universe holds truly still there (B3, B7).
   const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
   const bright = dye(palette, PULSE_DYE);
@@ -3343,7 +3356,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const hole = cycle.holes[best];
     const suns = shownSuns(rails.f, hole.born, hole.id, cycle.n, rails.holeMass[best] * SUNS_PER_MASS);
     const growing = doing === 'QUIET' && seedStage(rails.f, hole.born, hole.id, cycle.n) === 'growing';
-    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}${eating}${nextWords}${holdsWords(cycle, best)}`;
+    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}${eating}${nextWords}${holdsWords(cycle, best)}${windingWords(state, best, env, low)}`;
   }
   // C6: a well that has locked and is not yet a hole (the gas rushing in to its heavy seed), where the hole will be.
   for (let k = 0; k < cycle.holes.length; k += 1) {

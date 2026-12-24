@@ -191,9 +191,9 @@ type Candidate = { i: number; k: number; left: number };
  * Every galaxy inside its last three minutes, drawn as a stream into the hole that owns it (the pair's other dot, from `pair`, as a second
  * colour: one stream for the two). `colourOf(i)`: a galaxy's own colour at its brightness (the sim's, as the web's far galaxies read it);
  * `white`: the colour the ring heats to. `skip(i)`: a dot with no stream. Nothing from POINT B, nor before COSMIC DAWN.
- * Biggest hurry first, `MOST` at most. Returns the grains set.
+ * Biggest hurry first, `MOST` at most. `tell(k)`: said once for each stream that has set a grain, with its hole (the words count by it). Returns the grains set.
  */
-export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: UniverseFrame, colourOf: (i: number) => number, white: number, skip?: (i: number) => boolean, pair?: (i: number) => number): number {
+export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: UniverseFrame, colourOf: (i: number) => number, white: number, skip?: (i: number) => boolean, pair?: (i: number) => number, tell?: (k: number) => void): number {
   const { cycle, rails } = frame;
   if (!STREAMS.on || rails.f >= STILL_FROM || rails.f < LIT_FROM) return 0;
   const n = cycle.matter.n;
@@ -246,11 +246,38 @@ export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: Un
     const ddx = wrapX((rails.matterX[i] - rails.holeX[k]) * s);
     const ddy = wrapY((rails.matterY[i] - rails.holeY[k]) * s);
     const reach = Math.hypot(ddx, ddy) + 2;
+    const had = set;
     for (const cx of frame.copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) {
       for (const cy of frame.copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) {
         set += drawStream(pixels, w, h, { gx: cx + ddx, gy: cy + ddy, hx: cx, hy: cy, r, showing, phase: rails.f * FLOW, id, wind, colours, white });
       }
     }
+    if (set > had) tell?.(k);
   }
   return set;
+}
+
+/**
+ * With the map drawn this many screens wide a hole's streams are long enough to be told apart (at mid-hour about four rolls in from the resting view); from
+ * farther off the words say to roll in. (By the map and not by the hole's disc: a disc grows slower than the way the streams go.)
+ */
+export const SEEN_FROM = 7;
+let UNSEEN = new Uint32Array(0);
+/**
+ * How many galaxies are winding into hole `k`, for its hover, counted by the drawing itself on a sheet nobody sees, so that the words and the picture can't
+ * disagree (many more are due than are drawn: the soonest `MOST`, and none already at the ring). `near`: they can be told apart as the view is. If not, `many` is
+ * what one will see once that near, with the hole in the middle.
+ */
+export function windingIn(w: number, h: number, frame: UniverseFrame, k: number, skip?: (i: number) => boolean): { many: number; near: boolean } {
+  const { rails, s, ws, hs } = frame;
+  const wide = Math.min(ws / w, hs / h);
+  const near = wide >= SEEN_FROM;
+  const by = near ? 1 : SEEN_FROM / wide;
+  const seen = near ? frame : { ...frame, s: s * by, ox: rails.holeX[k] * s * by - w / 2, oy: rails.holeY[k] * s * by - h / 2, ws: ws * by, hs: hs * by, free: true };
+  if (UNSEEN.length !== w * h) UNSEEN = new Uint32Array(w * h);
+  let many = 0;
+  drawStreams(UNSEEN, w, h, seen, () => 0, 0, skip, undefined, (hole) => {
+    if (hole === k) many += 1;
+  });
+  return { many, near };
 }

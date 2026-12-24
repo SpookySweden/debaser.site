@@ -7,7 +7,9 @@
  * Held: 1. the look is the page's own, `unseen`, before and after; 2. near a feeding hole, in three cycles, the engine draws streams, and they are seen (cells of
  * the finished picture change); 3. at the resting size too, a few; 4. they gather at the hole they belong to (that none lies on its disc is
  * `check-stream-look`'s: here the hole is drawn over them); 5. none before the first suns and
- * none from POINT B on.
+ * none from POINT B on; 6. THE WORDS: a hole's hover says how many galaxies wind in, and it is what the picture has there, at ten holes and more; from too far off to
+ * tell them apart it says ROLL IN TO SEE, and the number is the one the picture has once one is there; one is A GALAXY; none, no line; the line is short
+ * (a blazing hole's own first line has over 60 letters, so the hover needs no more room than it had).
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -20,6 +22,9 @@ const PLANTS = {
   'the call is gone': ['sim.ts', '  drawStreams(pixels,', '  if (false) drawStreams(pixels,'],
   'the switch is off': ['stream-look.ts', 'export const STREAMS = { on: true };', 'export const STREAMS = { on: false };'],
   'drawn under everything, then wiped': ['stream-look.ts', 'pixels[y * w + x] = HEAT[', 'pixels[0] = HEAT['],
+  'the words count all that are due': ['stream-look.ts', '  return { many, near };', '  many = 0;\n  for (let i = 0; i < frame.cycle.matter.n; i += 1) if (frame.cycle.owner[i] === k && frame.cycle.swallow[i] > rails.t && frame.cycle.swallow[i] - rails.t < LEAD) many += 1;\n  return { many, near };'],
+  'it never says to roll in': ['stream-look.ts', 'const near = wide >= SEEN_FROM;', 'const near = true;'],
+  'one galaxies': ['sim.ts', "many === 1 ? 'GALAXY' : 'GALAXIES'", "many === 0 ? 'GALAXY' : 'GALAXIES'"],
   'winding round nothing, beside the hole': ['stream-look.ts', 'hx: cx, hy: cy, r, showing', 'hx: cx + 150, hy: cy, r, showing'],
 };
 if (process.argv.includes('--plant')) {
@@ -61,8 +66,14 @@ const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: 0 };
 const values = { minutes: 60, detail: 'high', cell: 4, parallel: 'off', spread: 'spread' };
 if (S.AUTO !== undefined) S.AUTO.on = false;
 let grains = 0;
+/** What the picture's own call drew: how many streams at each hole, and the frame it was given. */
+let drew = new Map();
+let frame;
 const draw = SL.drawStreams;
 SL.drawStreams = (...all) => {
+  drew = new Map();
+  frame = all[3];
+  all[8] = (hole) => drew.set(hole, (drew.get(hole) ?? 0) + 1);
   const set = draw(...all);
   grains += set;
   return set;
@@ -72,9 +83,10 @@ let state;
 function picture(n, f, k, z) {
   const at = C.CYCLE_EPOCH + Math.round((n + f) * 3_600_000);
   S.CYCLICAL_CLOCK.now = () => at;
+  const steps = state === undefined ? 3 : 1; // (a state that is there already needs no run-up)
   state ??= S.cyclicalEngine.init(env, values);
   const pixels = new Uint32Array(w * h);
-  for (let step = 0; step < 3; step += 1) {
+  for (let step = 0; step < steps; step += 1) {
     S.CYCLICAL_CLOCK.now = () => at + step * 33;
     S.cyclicalEngine.step(state, values, env);
     const cam = { x: state.rails.holeX[k], y: state.rails.holeY[k], z, lift: 0 };
@@ -155,6 +167,55 @@ for (const [n, f] of [[456, 0.56], [458, 0.65], [508, 0.56]]) {
 for (const [f, when] of [[HL.LIT_FROM - 0.01, 'before the first suns'], [C.STILL_FROM + 0.005, 'from POINT B on']]) {
   const none = both(457, f, 0, 3.2);
   assert.equal(none.grains + none.cells.length, 0, `5: a stream ${when}`);
+}
+// 6
+{
+  let [holes, far, ones, none] = [0, 0, 0, 0];
+  /** The hover's line about the streams at hole `k`, in the middle of the picture at zoom `z`: its number (0: no line), and whether it says to roll in. */
+  const said = (n, f, k, z) => {
+    picture(n, f, k, z);
+    const lines = S.cyclicalEngine.probe(state, w / 2, h / 2, values, env).split('\n');
+    assert.match(lines[0], /^BLACK HOLE · /, `6: cycle ${n}: hole ${k} is not what is pointed at`);
+    const words = /^(\d+) (GALAXY|GALAXIES) WINDING IN( · ROLL IN TO SEE)?$/.exec(lines[1] ?? '');
+    assert.equal(lines.length, words === null ? 1 : 2, `6: ${lines.join(' / ')}`);
+    if (words === null) return { many: 0, roll: false };
+    assert.equal(words[2], words[1] === '1' ? 'GALAXY' : 'GALAXIES', `6: ${lines[1]}`);
+    assert.ok(lines[1].length <= 44, `6: the line is too long: ${lines[1]}`);
+    if (words[1] === '1') ones += 1;
+    return { many: Number(words[1]), roll: words[3] !== undefined };
+  };
+  for (const [n, f] of [[456, 0.34], [456, 0.56], [458, 0.65], [508, 0.56]]) {
+    state = undefined;
+    let [zoom, found] = [1, false];
+    const cycle = R.makeCycle(0, n, { detail: 'high' });
+    const mass = R.stateAt(cycle, f).holeMass;
+    const standing = cycle.holes.map((_, k) => k).filter((k) => mass[k] > 0);
+    for (const k of standing.filter((_, at) => at % 5 === 0)) {
+      const there = said(n, f, k, 3.2);
+      const wide = Math.min(frame.ws / w, frame.hs / h);
+      if (wide >= SL.SEEN_FROM) assert.equal(there.many, drew.get(k) ?? 0, `6: cycle ${n}, hole ${k}: the words say ${there.many}, the picture has ${drew.get(k) ?? 0}`);
+      assert.equal(there.roll, there.many > 0 && wide < SL.SEEN_FROM, `6: cycle ${n}, hole ${k}, the map ${wide.toFixed(1)} screens wide: ROLL IN ${there.roll}`);
+      holes += 1;
+      if (there.many === 0) none += 1;
+      // From far off: the number is what the picture has once the map is SEEN_FROM screens wide, and there it no longer says to roll in.
+      const off = said(n, f, k, 1);
+      const narrow = Math.min(frame.ws / w, frame.hs / h);
+      assert.ok(narrow < SL.SEEN_FROM / 1.5, `6: the resting view is ${narrow.toFixed(1)} screens of the map: not far off`);
+      // (The holes lie lowest, so they come nearer a little slower than the zoom goes: the way there is found by steps, once for the moment.)
+      for (let step = 0, wide = narrow; !found && step < 30; step += 1) {
+        zoom *= (SL.SEEN_FROM / wide) * (1 + 1e-6);
+        picture(n, f, k, zoom);
+        wide = Math.min(frame.ws / w, frame.hs / h);
+        found = wide >= SL.SEEN_FROM;
+      }
+      const near = said(n, f, k, zoom);
+      assert.equal(off.many, drew.get(k) ?? 0, `6: cycle ${n}, hole ${k}: from far off the words say ${off.many}, and once there the picture has ${drew.get(k) ?? 0}`);
+      assert.deepEqual([off.roll, near.roll], [off.many > 0, false], `6: cycle ${n}, hole ${k}: ROLL IN far off ${off.roll}, once there ${near.roll}`);
+      far += 1;
+    }
+  }
+  assert.ok(holes >= 10 && far >= 10 && ones > 0 && none > 0, `6: ${holes} holes, ${far} from far off, ${ones} with one, ${none} with none`);
+  facts.push(`the hover's number is the picture's at ${holes} holes, and from far off at ${far}`);
 }
 assert.equal(D.DARK.look, 'unseen', '1: something set another look on the way');
 console.log(`the stream is on the live map: ${facts.join('; ')}; none before the first suns nor from POINT B on`);
