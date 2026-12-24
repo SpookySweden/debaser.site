@@ -1579,26 +1579,32 @@ function claims(L) {
           const skyAt = (el, clock, back = 1) => {
             pix.fill(0);
             const st = T.terrainDraw(s, temperate, pix, W, H, { ...view({ cx: W / 2, cy: H / 2, r: R, spin, tilt, airHeight: AIR, fovHalf: FOV, camera: g.cam(1.01), ...g.sunOf(el, back) }), clock });
-            let [sum, n] = [0, 0];
-            for (let i = 0; i < pix.length; i += 1) if (g.lifts[i] > 0.1) (sum += 0.3 * (pix[i] & 255) + 0.59 * ((pix[i] >>> 8) & 255) + 0.11 * ((pix[i] >>> 16) & 255)), (n += 1);
-            return { light: sum / n, still: st.wanted === 0 && st.baked === 0 };
+            let [sum, n, low, lows] = [0, 0, 0, 0];
+            for (let i = 0; i < pix.length; i += 1) if (g.lifts[i] > 0.02) {
+              const l = 0.3 * (pix[i] & 255) + 0.59 * ((pix[i] >>> 8) & 255) + 0.11 * ((pix[i] >>> 16) & 255);
+              if (g.lifts[i] > 0.1) (sum += l), (n += 1);
+              else (low += l), (lows += 1);
+            }
+            return { light: sum / n, whole: (sum + low) / (n + lows), strip: low / lows, still: st.wanted === 0 && st.baked === 0 };
           };
           for (let n = 0; n < 60 && !skyAt(0.35, 100 + n).still; n += 1);
           if (evening) {
             const FROM = (25 * Math.PI) / 180;
             for (const back of [1, -1]) {
               const first = skyAt(FROM, 400, back).light;
-              let [least, rise, step, was, most, at] = [first, 0, 0, first, first, FROM];
+              if (process.env.TERM_DEBUG) for (let up = 25; up >= -5; up -= 2) { const s1 = skyAt((up * Math.PI) / 180, 400, back); console.log(`PIECES ${back === 1 ? 'toward' : 'away'} air ${depth} ${String(up).padStart(3)} up: the claim's ${s1.light.toFixed(1)}, whole ${s1.whole.toFixed(1)}, strip ${s1.strip.toFixed(1)}`); }
+              let [least, rise, step, was, most, at, mostAt] = [first, 0, 0, first, first, FROM, FROM];
               for (let k = 1; k <= 100; k += 1) {
                 const el = FROM - k * 0.006;
                 const { light } = skyAt(el, 400, back);
                 // (Its brightest since it was darkest: the evening's own.)
                 if (light - least > rise) [rise, at] = [light - least, el];
+                if (light > most) mostAt = el;
                 [least, most, step, was] = [Math.min(least, light), Math.max(most, light), Math.max(step, light - was), light];
               }
               const high = (at * 180) / Math.PI;
               if (process.env.TERM_DEBUG) console.log('SUNSET on', back, depth, 'first', first.toFixed(1), 'most', most.toFixed(1), 'rise', rise.toFixed(1), 'at', high.toFixed(1), 'step', step.toFixed(2));
-              if (back === 1) claim('SUNSET', step < 3 && most <= 1.1 * first && (rise < 1 || high >= 0), `the new evening on, toward one sun setting under air ${depth} deep: the sky's light is ${first.toFixed(1)} of 255 with the sun 25 degrees up and ${most.toFixed(1)} at most after that (a tenth more at most: gold for blue, no second noon), brightest again at ${high.toFixed(1)} degrees (never after it has set), ${step.toFixed(1)} at most in a third of a degree (under 3: no flash)`);
+              if (back === 1) claim('SUNSET', step < 3 && most <= 1.1 * first && (rise < 1 || high >= 0), `the new evening on, toward one sun setting under air ${depth} deep: the sky's light is ${first.toFixed(1)} of 255 with the sun 25 degrees up and ${most.toFixed(1)} at most after that, at ${((mostAt * 180) / Math.PI).toFixed(1)} degrees: ${(most / first).toFixed(2)} of it (1.1 at most: gold for blue, no second noon), brightest again at ${high.toFixed(1)} degrees (never after it has set), ${step.toFixed(1)} at most in a third of a degree (under 3: no flash)`);
               else claim('AWAY', step < 3 && rise < 5, `the new evening on, one's back to the sun setting under air ${depth} deep: the sky rises by ${rise.toFixed(1)} of 255 at most above its darkest so far (under 5: there is no glow there), ${step.toFixed(1)} in a third of a degree (under 3)`);
             }
             continue;
@@ -3111,6 +3117,8 @@ const unaimed = MUTATIONS.map((m, n) => {
 if (unaimed.length > 0) green.failed.AIMED = `${unaimed.length} planted fault(s) no longer find their line, so test nothing: ${unaimed.join('; ')}`;
 else green.passed += 1;
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
+// (The runner shows the first line that names an error: the red claim itself, not Node's own words.)
+for (const [name, detail] of Object.entries(green.failed)) console.error(`AssertionError: ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
 console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn); T4 SKY (by day ${((skySeen[0]?.covered ?? 0) * 100).toFixed(1)}% of ${skySeen[0]?.open} open cells, the horizon ${skySeen[0]?.haze.toFixed(2)} times lighter, at night ${((skySeen[0]?.kept ?? 0) * 100).toFixed(1)}% of the stars kept, above SKY ${skySeen[0]?.highCovered} covered, worst step ${((skySeen[0]?.step ?? 0) * 100).toFixed(1)}% of the rise); T4b DUNES (${((dunesSeen[0]?.share ?? 0) * 100).toFixed(1)}% of desert land, ${dunesSeen[0]?.tallest.toFixed(3)} tall close in, worst step ${dunesSeen[0]?.step.toFixed(4)}, slope ${((dunesSeen[0]?.fd ?? 0) * 100).toFixed(1)}% exact) TRANSVERSE (east ${dunesSeen[0]?.ratio.toFixed(1)} times north, slip face ${dunesSeen[0]?.slip.toFixed(2)} times) KINDAIR; T5 RIVERS (${riversSeen[0]?.waterOnLand} land samples water, ${riversSeen[0]?.carved} carved, ${riversSeen[0]?.lakeSamples} on lakes all flat, ${riversSeen[0]?.iceFrozen} frozen on ice, ${riversSeen[0]?.greened} banks greened, sliced settled in ${riversSeen[0]?.frames} frames) COASTMATCH (sea flat ${((coastSeen[0]?.flat ?? 0) * 100).toFixed(1)}% of ${coastSeen[0]?.sea}, level ground where the sphere meets it ${((coastSeen[0]?.same ?? 0) * 100).toFixed(1)}% of ${coastSeen[0]?.level}, ${coastSeen[0]?.hidden} sea samples hidden by hills, ${((coastSeen[0]?.raised ?? 0) * 100).toFixed(1)}% raised) LODSEAM (worst step ${((lodseamSeen[0]?.ratio ?? 0) * 100).toFixed(0)}% of a level's difference, ${lodseamSeen[0]?.tried} points) FOG (${fogSeen[0]?.morning} of ${fogSeen[0]?.ground} ground cells at morning; ${fogSeen[0]?.noon} at noon, ${fogSeen[0]?.night} at night, ${fogSeen[0]?.dry} over a desert, ${fogSeen[0]?.orbit} from 1.4))`);
 
