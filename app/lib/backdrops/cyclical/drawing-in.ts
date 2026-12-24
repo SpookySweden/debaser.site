@@ -228,11 +228,12 @@ export const massFar = (side: 1 | -1, x: number): number => MASS.far - 0.5 + (si
 
 const FALL_STEPS = 4000;
 const SHELL_STEPS = 1600;
-type MassLaw = { of: string; falls: Float64Array; time: number; kappa: number; shells: Float64Array; to: number };
+type MassLaw = { of: number; falls: Float64Array; time: number; kappa: number; shells: Float64Array; to: number };
 let massLaw: MassLaw | null = null;
 /** The law's tables, made on the first question, the same for every cycle. */
 function massTables(): MassLaw {
-  const of = `${MASS.far} ${MASS.end} ${MASS.share} ${MASS.first}`;
+  // (Asked for thousands of times a picture: told by a sum of its numbers, no words made.)
+  const of = MASS.far * 1e6 + MASS.end * 1e4 + MASS.share * 100 + MASS.first;
   if (massLaw !== null && massLaw.of === of) return massLaw;
   const falls = new Float64Array(FALL_STEPS + 1);
   for (let k = 0; k <= FALL_STEPS; k += 1) {

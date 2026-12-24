@@ -5,6 +5,8 @@ import { ease, STILL_FROM } from './cycle';
 import { BY_HOLE, fallen, MASS, massDate, massEdge, massFar, massSide, shellAt } from './drawing-in';
 import { massMiddle } from './drawing-out';
 import { tiltOfHole } from './hole-look';
+import { ONE_HOLE, soft as softly, type Hole } from './one-hole';
+import { addBehind, behindsOf, bendRound, bodiesOf, bodyAt, drawBodies, fallingAt, farOf, isBehind, layBehinds, shownNow, type Behinds, type Body, type Great, type HolesAsk, type Shown } from './one-hole-map';
 import { H, LAST_SWALLOW, W, type Cycle, type HolePlaces, type RailState } from './rails';
 
 /**
@@ -85,7 +87,9 @@ function fed(cycle: Cycle, k: number, f: number): number {
 /** The window onto the map: cells a unit, and how many of them left of and above the picture's corner the map begins. */
 export type MassView = { s: number; ox: number; oy: number };
 /** What the map's own drawing says of its galaxies: the ink of each now, and where one in a meeting is drawn (cells off its own place), or null; `own`: the map's own galaxies out of the band are drawn by the web itself (a view near enough for their shapes). */
-export type MassAsk = { ink: (i: number) => number; off: (i: number) => { x: number; y: number } | null; one: (i: number) => boolean; disc: (k: number, mass: number) => number; meal: (k: number) => number; own: boolean };
+export type MassAsk = { ink: (i: number) => number; off: (i: number) => { x: number; y: number } | null; one: (i: number) => boolean; disc: (k: number, mass: number) => number; meal: (k: number) => number; own: boolean;
+  /** ONE BLACK HOLE (`one-hole-map.ts`), when it is on. */
+  holes?: HolesAsk | null };
 
 /** One moment of the law on one picture. */
 export type Now = { f: number; t: number; side: 1 | -1; shell: number; edge: number; wide: number; at: number; down: number; s: number };
@@ -281,6 +285,10 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
   else for (let y = 0; y < h; y += 1) for (let x = 0, i = y * w, j = i + w - 1; x < w; x += 1) pixels[j - x] = dust[i + x];
   before?.();
 
+  // ONE BLACK HOLE: the holes as they are now; what falls into them, and what stands behind them, is drawn with them.
+  const ones = ask.holes != null && ONE_HOLE.on ? onesOf(cycle, now, w, h, ask.holes, zoom) : null;
+  const falling = ones !== null ? fallingAt(cycle, f) : null;
+
   // The galaxies: those the band has not come near as the web has them, the rest kept for it.
   bandN = 0;
   const { matterX, matterY, matterIn } = rails;
@@ -291,7 +299,7 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
   if (near.length < nw * h) [near, nearTmp] = [new Float32Array(nw * h), new Float32Array(nw * h)];
   else near.fill(0, 0, nw * h);
   for (let i = 0; i < cycle.matter.n; i += 1) {
-    if ((matterIn[i] === 1 && cycle.by[i] === BY_HOLE) || ask.one(i)) continue;
+    if ((matterIn[i] === 1 && cycle.by[i] === BY_HOLE) || ask.one(i) || (falling !== null && falling[i] === 1)) continue;
     const far = massFar(side, matterX[i]);
     const off = ask.off(i);
     let ink = 0;
@@ -325,6 +333,10 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
         if (ask.own && home) continue;
         if (a < 0 || b < 0 || a >= w || b >= h) continue;
         if (ink === 0) ink = ask.ink(i);
+        if (ones !== null && isBehind(ones.bents, side === 1 ? a : w - 1 - a, b)) {
+          addBehind(ones.bents, side === 1 ? x : w - x, y, ink);
+          continue;
+        }
         pixels[cell(a, b)] = ink;
       }
     }
@@ -333,7 +345,7 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     if (nw > 0) blur(near, nearTmp, nw, h, Math.max(2, Math.round(3 * zoom)));
     drawBand(w, h, now, cycle, rails, ask, inks, zoom, lay, nx0, nw);
   }
-  drawHoles(pixels, w, h, now, cycle, rails, ask, inks, zoom, lay);
+  drawHoles(pixels, w, h, now, cycle, rails, ask, inks, zoom, lay, ones);
 
   // The end: the last of the dust goes, and at POINT B there is nothing.
   if (f > LAST_SWALLOW) {
@@ -462,10 +474,75 @@ function joined(a: number, b: number, k: number): number {
   return Math.min(a, b) - (q * q * k) / 4;
 }
 
+/** What `one-hole-map.ts` has to know of this map. */
+export const GREAT: Great = { size: (mass) => greatDark(mass), grown: (f) => darkGrown(f), from: COPIES.from, slide: (Y) => slide(Y), rows: COPIES.rows };
+/** The holes as one law has them: what is shown, and as `drawHoles` goes on to use them (`darks`, for the edge; `marks`, where one went in). */
+export type Ones = { ask: HolesAsk; shown: Shown[]; bents: Behinds; darks: Dark[]; marks: Mark[] };
+/** How far off, in its half widths, the edge begins to draw a hole's ring over to it. */
+const DRAWS = 5.5;
+export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, given: HolesAsk, zoom: number): Ones {
+  const { s, t, edge, at, down, f, side } = now;
+  const minute = 1 / 60;
+  const ex = edge * s + at;
+  const [darks, marks]: [Dark[], Mark[]] = [[], []];
+  const real = (x: number): number => (side === 1 ? x : w - x);
+  const held = (body: Body, place: { x: number; y: number }, r: number): ReturnType<NonNullable<HolesAsk['edge']>> => {
+    if (!(edge > 0.2)) return { ...place, r, near: 0, pull: undefined, shown: 1 };
+    const X = farOf(cycle, body, f);
+    const since = (t - massDate(X)) / minute;
+    const u = since > -GREAT_DARK.join / 2 ? c01(since / GREAT_DARK.join + 0.5) : 0;
+    if (u >= 1) return null;
+    const free = (real(place.x) - ex) / r;
+    const middle = u > 0 ? Math.min(X > now.shell ? free : 1, 1 - 2.1 * u) : free;
+    const x = u > 0 || free < 1 ? ex + middle * r : real(place.x);
+    // (Where it went in, it stays: it goes no farther along the edge.)
+    const y = since >= 0 ? bodyAt(cycle, body, WIDTH.turn + massDate(X), true).y * s + down : place.y;
+    const near = soft((2.6 - middle) / 1.6);
+    darks.push({ x, y, r, k: body.lead, near, u, meal: 0 });
+    const drawn = soft((DRAWS - middle) / (DRAWS - 1.4));
+    const gone = 1 - soft(u * 1.15);
+    // Its ring is drawn out towards the edge before it goes in, the side that is nearer first; it has no light left at the edge.
+    const pull: Hole['pull'] = drawn > 0 ? (dot) => {
+      const e = real(dot.x) - ex;
+      const g = drawn * softly((middle * r + 2.6 * r - e) / (5.2 * r));
+      const drew = e - g * Math.max(0, e) * 0.62;
+      dot.x = real(ex + drew);
+      dot.y += (y - dot.y) * 0.3 * g;
+      const row = Math.min(h - 1, Math.max(0, Math.floor(dot.y)));
+      const over = drew + ex - (line.length === h ? line[row] : ex);
+      return (1 - drawn + drawn * softly(over / (1.1 * r))) * gone * (over > 0 ? 1 : 0);
+    } : undefined;
+    return { x: real(x), y, r, near, pull, shown: 1 };
+  };
+  const ask: HolesAsk = { ...given, w, h, f, s, flat: GREAT, ws: 0, hs: 0, cell: (x, y) => ({ x: real(x * s + at), y: y * s + down }), edge: held };
+  const shown = shownNow(cycle, ask);
+  // What has gone in: the dust where it did lies thicker for a while.
+  const whole = cycle.holes.map((hole, k) => hole.mass0 + cycle.feeds[k].length * cycle.unit);
+  const heaviest = Math.max(1, ...whole);
+  const born = cycle.holes.map((hole) => hole.born);
+  const [first, last] = [Math.min(...born), Math.max(...born)];
+  const end = STILL_FROM - WIDTH.turn - 0.02 * minute;
+  if (edge > 0.2) for (const body of bodiesOf(cycle, GREAT).bodies) {
+    if (body.to <= f) continue;
+    const when = massDate(farOf(cycle, body, f));
+    const gone = (t - when) / minute - GREAT_DARK.join / 2;
+    if (!(gone > 0) || gone > GREAT_DARK.stays + GREAT_DARK.longer) continue;
+    const { y: across, mass, grown } = bodyAt(cycle, body, WIDTH.turn + when, true);
+    const y = across * s + down;
+    const r = ask.disc(mass, grown);
+    const heavy = Math.min(1, Math.sqrt(body.holes.reduce((sum, k) => sum + whole[k], 0) / heaviest));
+    const early = 1 - (born[body.lead] - first) / Math.max(1e-6, last - first);
+    const stays = Math.min(GREAT_DARK.stays + GREAT_DARK.longer * heavy, (end - when) / minute - GREAT_DARK.join / 2);
+    const half = (GREAT_DARK.short + (GREAT_DARK.long - GREAT_DARK.short) * early ** 1.5) * s;
+    if (gone < stays && y > -half * 2 && y < h + half * 2) marks.push({ y, r, k: body.id, gone, stays, half, grains: Math.round(GREAT_DARK.grains * heavy * heavy * (zoom > 1 ? 1.5 : 1)) + 4, swell: 0.403 * r * (1 - soft(gone / 0.3)) });
+  }
+  return { ask, shown, bents: behindsOf(ask, shown), darks, marks };
+}
+
 let line = new Float32Array(0);
 /** What the holes do to the light behind them, the holes, what they eat, and the dark: none of it has a line. */
-function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay): void {
-  const { darks, marks } = darksOf(cycle, now, w, h, rails.holeX, rails.holeY, ask, zoom);
+function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, ones: Ones | null = null): void {
+  const { darks, marks } = ones ?? darksOf(cycle, now, w, h, rails.holeX, rails.holeY, ask, zoom);
   const ex = now.edge * now.s + now.at;
   const there = now.edge > 0.02 && ex > -Math.max(8, ...darks.map((d) => d.r * 1.3));
   if (line.length !== h) line = new Float32Array(h);
@@ -485,13 +562,19 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
   // What stands AT a hole is hidden by it; only what stands behind is bent. So its place is emptied first, and no ray that comes close by its middle finds anything there.
   const across = (d: Dark): number => (now.side === 1 ? d.x : w - d.x);
   const bends = darks.filter((d) => d.u < 0.5 && d.r >= 1);
-  if (GREAT_DARK.bend > 0) {
+  if (ones !== null) {
+    for (const one of ones.shown) for (const d of one.discs) clear(d.x, d.y, d.r + 0.7, (i) => (pixels[i] = 0));
+    // (Going into the dark, it bends less and less that is its own.)
+    const bend = ones.shown.map((one) => (one.near > 0 ? { ...one, lenses: one.lenses.map((l) => ({ ...l, r: l.r * (1 - 0.8 * one.near) })) } : one));
+    bendRound(pixels, ones.ask, bend);
+    layBehinds(pixels, ones.ask, ones.bents);
+  } else if (GREAT_DARK.bend > 0) {
     for (const d of bends) round(d, d.r + 0.7, (i) => (pixels[i] = 0));
     bends.sort((a, b) => a.r - b.r);
     for (const d of bends) bendSky(pixels, w, h, across(d), d.y, d.r * GREAT_DARK.bend * (1 - 2 * d.u), Math.max(1, (d.r * GREAT_DARK.bend) / 64));
   }
   // The dark, the holes, and the neck between them: black, and nothing round it.
-  for (const d of darks) if (d.near === 0) round(d, d.r, (i) => (pixels[i] = BLACK));
+  if (ones === null) for (const d of darks) if (d.near === 0) round(d, d.r, (i) => (pixels[i] = BLACK));
   if (there) for (let y = 0; y < h; y += 1) {
     const row = darks.filter((d) => d.near > 0 && Math.abs(y + 0.5 - d.y) < d.r * 2.2 + 8);
     const to = Math.min(w, Math.ceil(Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1));
@@ -502,7 +585,8 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
       if (all <= 0) lay(x, y, BLACK);
     }
   }
-  if (GREAT_DARK.glow > 0) for (const d of darks) if (d.meal > 0) eats(d);
+  if (ones !== null) drawBodies(pixels, cycle, ones.ask, ones.shown);
+  else if (GREAT_DARK.glow > 0) for (const d of darks) if (d.meal > 0) eats(d);
 
   // The records: pale dust where a hole went in, fewer and fewer of its grains left.
   const px = zoom > 1 ? 2 : 1;
@@ -516,14 +600,18 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
     const x = Math.floor(line[y] + 1 + 0.1 * now.s * luck(q, m.k, 64) * luck(q, m.k, 65) * luck(q, m.k, 66));
     // (None on a hole that stands there, nor in the dark.)
     if (x < 0 || x >= w || pixels[y * w + (now.side === 1 ? x : w - 1 - x)] === BLACK) continue;
-    for (let e = 0; e < px * px; e += 1) lay(x + (e % px), y + Math.floor(e / px), inks.place, 0.95);
+    // (ONE BLACK HOLE: the faintest nearest to the edge, and none goes at once.)
+    const seen = ones === null ? 0.95 : (0.25 + 0.7 * soft((x - line[y]) / (0.05 * now.s))) * soft((1 - age) * 4) * soft(m.gone / 0.06);
+    for (let e = 0; e < px * px; e += 1) lay(x + (e % px), y + Math.floor(e / px), inks.place, seen);
   }
 
   /** `put` at every cell within `r` of a hole's middle. */
   function round(d: Dark, r: number, put: (i: number) => void): void {
-    const cx = across(d);
-    for (let y = Math.max(0, Math.floor(d.y - r)); y <= Math.min(h - 1, d.y + r); y += 1) {
-      const half = Math.sqrt(Math.max(0, r * r - (y + 0.5 - d.y) ** 2));
+    clear(across(d), d.y, r, put);
+  }
+  function clear(cx: number, cy: number, r: number, put: (i: number) => void): void {
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, cy + r); y += 1) {
+      const half = Math.sqrt(Math.max(0, r * r - (y + 0.5 - cy) ** 2));
       for (let x = Math.max(0, Math.ceil(cx - half - 0.5)); x + 0.5 <= cx + half && x < w; x += 1) put(y * w + x);
     }
   }

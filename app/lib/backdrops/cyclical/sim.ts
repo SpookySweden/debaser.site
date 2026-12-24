@@ -21,6 +21,8 @@ import { holdsWords } from './way-out';
 import { BY_EDGE } from './drawing-in';
 import { COMES, darkGrown, drawMass, greatDark } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
+import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
+import { addBehind, behindsOf, bendRound, bodyOf, drawBodies, fallingAt, isBehind, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
@@ -803,13 +805,39 @@ function bornBySize(cycle: Cycle & HolePlaces, rails: RailState): number[] {
   for (let k = 0; k < cycle.holes.length; k += 1) if (stands(cycle, rails, k)) born.push(k);
   return born.sort((a, b) => size[b] - size[a]);
 }
+/** ONE BLACK HOLE (`one-hole-map.ts`): the galaxies not drawn by the web in this picture, for they are drawn at a hole: 1. */
+let atHoles: Uint8Array | null = null;
+/** Hole `k` as it is seen: one with another, it stands where they stand together, and only the heaviest of them is asked for (null: not this one). */
+function seenHole(state: CyclicalState, k: number): { x: number; y: number; mass: number } | null {
+  const { cycle, rails } = state;
+  const body = ONE_HOLE.on && !SHEET.flat ? bodyOf(cycle, k, rails.f) : null;
+  if (body === null) return { x: rails.holeX[k], y: rails.holeY[k], mass: rails.holeMass[k] };
+  return body.first ? { x: fold(body.x, W), y: fold(body.y, H), mass: body.mass } : null;
+}
+/** What the map says of itself to its holes. */
+function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: number): HolesAsk {
+  const { cycle, rails } = state;
+  const size = low.s / (low.k / lensOf(state));
+  const traits = view.z >= ZOOM.smudgeFrom ? traitsOf(cycle) : NO_TRAITS;
+  const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
+  return {
+    w, h, f: rails.f, minutes: state.minutes, ground: state.ground === 0 ? pixel(0, 0, 0) : state.ground, s: low.s, flat: null,
+    cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
+    disc: (mass, grown) => discOf(mass, size, h) * grown, grown: (k) => grownOf(cycle, rails.f, k),
+    ink: (i) => inkOf(state, i, null, 0, dwarfs), size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6), one: (i) => MEET.on && oneWith(state, i) !== i,
+    ws: low.free ? low.ws : 0, hs: low.free ? low.hs : 0,
+  };
+}
 const holeDisc = (cycle: Cycle & HolePlaces, rails: SeenRails, k: number, s: number, h = 0): number => (rails.flat === true ? darkDisc(cycle, rails, k, rails.holeMass[k], s, h) : discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k));
 /** THE DRAWING OUT: a hole's disc grows evenly from what it was at the turn to a great dark's (`mass-draw.ts`), which goes by the map's width on the screen: `s` is the size zoom's cells, the places' are `MASS_K` times as many. */
 function darkDisc(cycle: Cycle & HolePlaces, rails: SeenRails, k: number, mass: number, s: number, h: number): number {
-  const was = discOf(mass, s, h) * heartShareAt(rails.f, cycle.holes[k].born, cycle.holes[k].id, cycle.n);
+  return greatDisc(rails.f, mass, heartShareAt(rails.f, cycle.holes[k].born, cycle.holes[k].id, cycle.n), s, h);
+}
+function greatDisc(f: number, mass: number, share: number, s: number, h: number): number {
+  const was = discOf(mass, s, h) * share;
   const great = greatDark(mass) * s * MASS_K.is;
   const most = h > 0 ? h * DISC.most : Infinity;
-  return was + (Math.min(most, great) - was) * darkGrown(rails.f);
+  return was + (Math.min(most, great) - was) * darkGrown(f);
 }
 /** How much further apart the places are drawn than at the size zoom, in the pane being drawn (one of PARALLEL's: 1). */
 const MASS_K = { is: 1 };
@@ -1469,6 +1497,11 @@ function copiesOf(c: number, span: number, size: number, reach: number, free: bo
  * `lit`: the realm's pulse, lightening the ring toward `bright`, most next to the disc (light only).
  */
 export function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number, rippling = false, come = 1): void {
+  // (ONE BLACK HOLE: nothing of a hole's own shines; its disc, and nothing round it.)
+  if (ONE_HOLE.on) {
+    layDiscs(pixels, w, h, [discAt(cx, cy, r)]);
+    return;
+  }
   if (rippling && wave.strength > 0) drawWave(pixels, w, h, cx, cy, r, bright, floor);
   const tones = GOO_TONES.length;
   // (`come`: a hole just born has its ring of light little by little, as its disc.)
@@ -1920,7 +1953,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const pairs = pairsAt(state);
   for (let i = 0; i < cycle.matter.n; i += 1) {
     // (What the edge has taken is there a moment longer, a dotted stroke.)
-    if ((rails.matterIn[i] === 1 && (band === null || rails.t >= band.until[i])) || i === skip) continue;
+    if ((rails.matterIn[i] === 1 && (band === null || rails.t >= band.until[i])) || i === skip || (atHoles !== null && atHoles[i] === 1)) continue;
     let fx = rails.matterX[i] * s - ox;
     let fy = rails.matterY[i] * s - oy;
     // GALAXIES MEET: where the pass has it; the lighter one, once the two are one, not at all.
@@ -2181,9 +2214,13 @@ export function holesWhole(state: CyclicalState, env: EngineEnv): Thing[] {
   const { s, ox, oy, k: spread } = lowView(env.w, env.h, viewAt(env.w, env.h, state.root.cam, spreadOf(state)));
   const out: Thing[] = [];
   const add = (id: number, x: number, y: number, r: number, blows = false): void => {
-    if (r > 0) out.push({ id, x: x * s - ox, y: y * s - oy, r, ring: r + ringOf(r), reach: Math.max(r * RING, r + ringOf(r), blows ? r * (BUBBLE_LONGEST * 1.25 + 3) : 0, r + (r > BIGGEST_DISC * lensUnit ? lensReach(Infinity, lensUnit) : 0)) });
+    if (r > 0) out.push({ id, x: x * s - ox, y: y * s - oy, r, ring: ONE_HOLE.on ? r * 3.6 : r + ringOf(r), reach: ONE_HOLE.on ? r * 9.5 : Math.max(r * RING, r + ringOf(r), blows ? r * (BUBBLE_LONGEST * 1.25 + 3) : 0, r + (r > BIGGEST_DISC * lensUnit ? lensReach(Infinity, lensUnit) : 0)) });
   };
-  for (let k = 0; k < cycle.holes.length; k += 1) if (stands(cycle, rails, k)) add(k, rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (spread / lensOf(state)), env.h), holeLookOf(cycle, k, rails.t, rails.f).state !== 0 || bubbleOf(cycle, k, rails.t, rails.f) !== null);
+  for (let k = 0; k < cycle.holes.length; k += 1) if (stands(cycle, rails, k)) {
+    const seen = seenHole(state, k);
+    if (seen !== null && ONE_HOLE.on && rails.flat !== true) add(k, seen.x, seen.y, discOf(seen.mass, s / (spread / lensOf(state)), env.h) * grownOf(cycle, rails.f, k));
+    else if (seen !== null) add(k, rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (spread / lensOf(state)), env.h), holeLookOf(cycle, k, rails.t, rails.f).state !== 0 || bubbleOf(cycle, k, rails.t, rails.f) !== null);
+  }
   if (!dropsHidden) for (const poke of state.root.pokes) if (poke.kind === 'hole') add(-poke.at, poke.x, poke.y, discOf(pokeMass(CYCLICAL_CLOCK.now() - poke.at), s / (spread / lensOf(state)), env.h));
   return out;
 }
@@ -2276,6 +2313,7 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     },
     disc: (k, mass) => darkDisc(cycle, rails, k, mass, low.s / MASS_K.is, h),
     meal: (k) => holeInksOf(state, holeLookOf(cycle, k, rails.t, rails.f), 0, 0).meal,
+    holes: ONE_HOLE.on ? { ...holesAsk(state, view, low, w, h), disc: (mass, grown) => greatDisc(rails.f, mass, grown, low.s / MASS_K.is, h), grown: null, ink: (i) => inkOf(state, i, heat, 0, dwarfs) } : null,
     own: shaped,
   }, palette, state.ground, env.still === true, own);
   // Your black holes (POINTER's BLACK HOLE), as ever.
@@ -2428,7 +2466,26 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom) * lensFor(state, i), (i) => dimmed(state, brightest(i), goingNow(state, i)), state.ground);
     }
   }
-  drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
+  // ONE BLACK HOLE: what falls into a hole is drawn star by star, and where a galaxy is a cell, what stands behind one is bent one by one: not by the web.
+  const holes = ONE_HOLE.on && rails.f < STILL_FROM ? holesAsk(state, view, low, w, h) : null;
+  const shown = holes === null ? [] : shownNow(cycle, holes);
+  const bents = holes === null || view.z >= ZOOM.smudgeFrom ? null : behindsOf(holes, shown);
+  if (holes !== null) {
+    atHoles = fallingAt(cycle, rails.f);
+    if (bents !== null) for (let i = 0; i < cycle.matter.n; i += 1) {
+      if (atHoles[i] === 1 || rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
+      let [x, y] = [rails.matterX[i] * view.s - view.ox, rails.matterY[i] * view.s - view.oy];
+      if (view.free) [x, y] = [fold(x, view.ws), fold(y, view.hs)];
+      if (!(x >= 0 && x < w && y >= 0 && y < h) || !isBehind(bents, x, y) || (pairsAt(state)?.flags[i] ?? 0) !== 0) continue;
+      atHoles[i] = 1;
+      addBehind(bents, x, y, holes.ink(i));
+    }
+  }
+  try {
+    drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
+  } finally {
+    atHoles = null;
+  }
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
   if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
   // The far galaxies bent round the web (`darkweb.ts`), in the cells nothing has lit; DETAIL LOW leaves them out.
@@ -2437,6 +2494,21 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // The black holes: the biggest few bend what is behind them, then every hole is a black disc with a faint glow of light
   // round it, so that at POINT B, with the goo and the matter all taken, the holes are what is left to see (Luke: "The holes
   // take it too": "at POINT B the sky is dark, with only the holes left"). Through a moved camera, at each copy that shows.
+  if (holes !== null) {
+    if (main && state.root.round !== undefined && state.root.round.places.length === 0) keepBare(state.root.round, pixels);
+    // Yours (POINTER's BLACK HOLE) are holes like any other, and have eaten nothing.
+    if (main && !dropsHidden) for (const poke of state.root.pokes) {
+      const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
+      if (!(mass > 0)) continue;
+      const hole = { ...holes.cell(poke.x, poke.y), r: holes.disc(mass, 1), plane: planeOf(poke.at) };
+      shown.push({ id: -1, mass, rings: [], discs: [discAt(hole.x, hole.y, hole.r)], neck: 0, lenses: [hole], near: 0 });
+    }
+    bendRound(pixels, holes, shown);
+    if (bents !== null) layBehinds(pixels, holes, bents);
+    drawBodies(pixels, cycle, holes, shown);
+    if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
+    return;
+  }
   const born = bornBySize(cycle, rails);
   const lensed = born.slice(0, Math.min(state.lenses, born.length));
   const also = state.lensAlso ?? -1;
@@ -3025,7 +3097,9 @@ function holeAt(state: CyclicalState, env: EngineEnv, px: number, py: number): b
   const at = cellToUniverse(low, px, py);
   for (let k = 0; k < state.cycle.holes.length; k += 1) {
     if (!stands(state.cycle, rails, k)) continue;
-    if (Math.hypot(nearOn(rails.holeX[k] - at.x, W), nearOn(rails.holeY[k] - at.y, H)) * low.s <= holeDisc(state.cycle, rails, k, low.s / (low.k / lensOf(state)), env.h)) return true;
+    const seen = seenHole(state, k);
+    if (seen === null) continue;
+    if (Math.hypot(nearOn(seen.x - at.x, W), nearOn(seen.y - at.y, H)) * low.s <= Math.max(holeDisc(state.cycle, rails, k, low.s / (low.k / lensOf(state)), env.h), ONE_HOLE.on && !SHEET.flat ? discOf(seen.mass, low.s / (low.k / lensOf(state)), env.h) * grownOf(state.cycle, rails.f, k) : 0)) return true;
   }
   return false;
 }
@@ -3209,8 +3283,10 @@ export function holesShown(state: CyclicalState, env: EngineEnv): { x: number; y
   for (let k = 0; k < cycle.holes.length; k += 1) {
     if (!stands(cycle, rails, k)) continue;
     const r = Math.max(holeDisc(cycle, rails, k, low.s / (low.k / lensOf(state)), env.h), 1);
-    const x = env.w / 2 + nearOn(rails.holeX[k] - at.x, W) * low.s;
-    const y = env.h / 2 + nearOn(rails.holeY[k] - at.y, H) * low.s;
+    const seen = seenHole(state, k);
+    if (seen === null) continue;
+    const x = env.w / 2 + nearOn(seen.x - at.x, W) * low.s;
+    const y = env.h / 2 + nearOn(seen.y - at.y, H) * low.s;
     if (x > -3 * r && x < env.w + 3 * r && y > -3 * r && y < env.h + 3 * r) out.push({ x, y, r });
   }
   return out;

@@ -874,6 +874,15 @@ export function newState(cycle: Cycle): RailState {
   };
 }
 
+/** Where galaxy `i` stands on the web as its fall into its hole begins, against that hole: the short way round (ONE BLACK HOLE, `one-hole-map.ts`). */
+export function fallFrom(cycle: Cycle & HolePlaces, i: number): { x: number; y: number } {
+  const t = cycle.swallow[i] - FALL;
+  const h = cycle.owner[i];
+  const g = growthAt(t);
+  webAt(cycle.matter, i, growthAt(Math.max(0, t - LAG)));
+  return { x: nearX(atX - cycle.hx[h * 2] - g * cycle.hx[h * 2 + 1]), y: nearY(atY - cycle.hy[h * 2] - g * cycle.hy[h * 2 + 1]) };
+}
+
 /** How many of a sorted list are at or before `t`. */
 function countUpTo(list: Float32Array, t: number): number {
   let lo = 0;
