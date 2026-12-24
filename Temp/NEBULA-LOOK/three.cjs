@@ -1,0 +1,11 @@
+/* The roundest star-birth clouds, before beside after, in the page's own paint on the brown page: from the side each is roundest from. node Temp/NEBULA-LOOK/three.cjs seeds=3735289315,2456422767,3958421112 before=look.left:1 off=2.6 size=300x220     (into Temp/shots/three/<seed>-before.png and -after.png) */
+const { spawnSync } = require('node:child_process'), path = require('node:path'), fs = require('node:fs'), opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split(/=(.*)/s)));
+const { rounds } = require('./round.cjs'), { deal } = require('../NEBULAE/straight.cjs'), march = 'starfieldplus/nebula/march.ts', out = path.join('Temp', 'shots', 'three'), off = Number(opt.off ?? 2.6);
+const L = require('../NEBULAE/loader.cjs').loader(path.join(__dirname, '..', '..')), LOOK = L.of(march).LOOK, now = LOOK.left; LOOK.left = 1; fs.mkdirSync(out, { recursive: true });
+const all = deal().filter((c) => c.kind === 'birth').map((c, nth) => ({ ...c, nth }));
+for (const seed of opt.seeds.split(',').map(Number)) {
+  const c = all.find((q) => q.seed === seed), keep = []; rounds(L, [c], { keep });
+  const [yaw, up] = [[0.5, 0.1], [2.1, -0.1], [3.9, 0.4]][keep.map((q, k) => [q.arc.hugs, k]).sort((a, b) => b[0] - a[0])[0][1]], from = [Math.cos(up) * Math.sin(yaw), Math.sin(up), Math.cos(up) * Math.cos(yaw)].map((q) => (q * off).toFixed(4)).join(',');
+  const args = ['kind=birth', `seed=${seed}`, `along=${c.along}`, `stretch=${c.long}`, `thick=${c.thick}`, `dusty=${c.dusty}`, `age=${0.2 + (c.nth % 4) * 0.2}`, `lamps=${c.suns.map((s) => s.join(',')).join(';')}`, `from=${from}`, 'at=0,0,0', 'lampmarks=0', 'stars=dots', 'ground=48,20,4', 'scattered=1', 'sky=0.184,0.087,-0.195,6500,0.99', `size=${opt.size ?? '300x220'}`, 'big=3'];
+  for (const [name, set] of [['before', opt.before], ['after', opt.after]]) { const p = spawnSync(process.execPath, [path.join(__dirname, 'still.cjs'), path.join(out, `${seed}-${name}.png`), ...args, ...(set ? [`set=${set}`] : [])], { encoding: 'utf8' }); console.log(`${seed} ${name}: hugs ${Math.max(...keep.map((q) => q.arc.hugs))} deg before (left ${now} now); ${p.stdout.trim().split('\n').pop()}${p.status === 0 ? '' : ' FAILED ' + p.stderr.slice(-300)}`); }
+}
