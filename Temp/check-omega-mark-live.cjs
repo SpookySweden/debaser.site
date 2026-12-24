@@ -155,6 +155,10 @@ const E = q('engine.js');
 const { TO_HEART } = q('cyclical/structure.js');
 const { CYCLICAL_DEF } = q('cyclical/def.js');
 S.AUTO.on = false;
+// THE MAP GATHERS GENTLY (2026-12-24): what is asked here is of the inside of a galaxy, and which four it stands in is the map's choice; it keeps the four it always had. On other galaxies some claims
+// are red on BOTH maps, and that is no fault of the map: a view with few stars in it (none to click or set loose), and a FAULT OF THE SITE nobody had seen, "off to a world from a view let go, it is
+// not in the middle there": galaxy 2015 of hour 144 has it on either map (docs/lanes/gentle-map/REPORT-2.md). Whoever mends that takes this line out.
+q('cyclical/rails.js').GENTLE.on = false;
 const engine = O.omegaEngine;
 
 /** The picture before the mark is drawn over it. */
@@ -175,23 +179,7 @@ const bad = (what, said) => {
   problems.set(what, f);
 };
 
-/**
- * A spiral or a dwarf with its suns lit: near half of a spiral's are born, a third of a dwarf's (so today's own are still the ones picked). On the map that gathers gently the first dwarf is one that
- * never lights, so there was no star to click and the claims zoomed out of it looking for one, and in the first spiral fewer are born than not.
- */
-const LIT = { spiral: 150, dwarf: 48 };
-const DIM = new Set();
-const journey = (kind, more = {}) => {
-  // (The ones before it first, so that `skip` counts lit ones.)
-  if ((more.skip ?? 0) > 0 && LIT[kind] !== undefined) journey(kind, { ...more, skip: more.skip - 1 });
-  for (;;) {
-    const go = journeyTo(kind, more);
-    const { galaxy, dot } = go.state;
-    if (LIT[kind] === undefined || galaxy.systems.filter((_, k) => q('starfieldplus/sun-now.js').sunHere(galaxy, k)?.state === 'shining').length >= LIT[kind]) return go;
-    DIM.add(`${kind}/${dot}`);
-  }
-};
-const journeyTo = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour = kind === 'spiral' ? 0.35 : 0.55 } = {}) => {
+const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour = kind === 'spiral' ? 0.35 : 0.55 } = {}) => {
   // (A moment when a galaxy of this kind has its suns lit, and one its great hole doesn't take meanwhile: nobody is left inside that, `way-out.ts`.)
   let t = C.CYCLE_EPOCH + (24 * 6 + hour) * 600_000;
   let seed = 5;
@@ -217,7 +205,7 @@ const journeyTo = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour
   let dot = -1;
   for (let i = 0; i < matter.n && dot < 0; i += 5) {
     const p = S.dotAt(cosmos, i, env);
-    if (DIM.has(`${kind}/${i}`) || cosmos.rails.matterIn[i] === 1 || p.x < w * 0.12 || p.x > w * 0.88 || p.y < h * 0.15 || p.y > h * 0.8) continue;
+    if (cosmos.rails.matterIn[i] === 1 || p.x < w * 0.12 || p.x > w * 0.88 || p.y < h * 0.15 || p.y > h * 0.8) continue;
     if ((kind !== 'spiral' || skip > 0) && FA.fateAt(cosmos.cycle, i, FA.newFate())[FA.SWALLOW_AT] < hour + 0.25) continue;
     if (G.specOfDot(cosmos.cycle, matter, i, G.galaxySeed(cosmos.u, cosmos.n, matter, i)).kind === kind && (skip -= 1) < 0) dot = i;
   }
