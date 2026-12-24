@@ -9,7 +9,7 @@
  * Every call is one page of one source, so a slow or broken one holds nothing else up.
  */
 import { IA_FIELDS, toWebItem as archiveItem } from './adapters/internet-archive';
-import { archiveSeconds, notWhole, wholeOnYouTube, youtubeFilmQuery, YOUTUBE_LENGTHS, type FilmProblem, type FilmSourceId, type FilmsAnswer } from './films';
+import { archiveSeconds, keptOffShelf, notWhole, wholeOnYouTube, youtubeFilmQuery, YOUTUBE_LENGTHS, type FilmProblem, type FilmSourceId, type FilmsAnswer } from './films';
 import { kinoItem } from './kino';
 import { WIKIDATA_QUERY_HOST, youtubeStatusUrl, youtubeVerdict, isoSeconds } from './kino-sources';
 import { posterUrl, type MediaDetails } from './media-titles';
@@ -142,7 +142,8 @@ async function fromTmdb(ask: FilmsAsk, deps: FilmsDeps): Promise<FilmsAnswer> {
   const at = pageNumber(ask.page, 10);
   const { hits, pages } = await tmdbHits(ask.part, ask.words, at, fetchImpl);
   const fetchedAt = (deps.now?.() ?? new Date()).toISOString();
-  const items = await Promise.all(hits.map(async (hit) => kinoItem(hit, await detailsOf(hit, fetchImpl), fetchedAt)));
+  const shelf = ask.words === '' ? hits.filter((hit) => !keptOffShelf(hit.title)) : hits;
+  const items = await Promise.all(shelf.map(async (hit) => kinoItem(hit, await detailsOf(hit, fetchImpl), fetchedAt)));
   return { items, next: at < pages ? String(at + 1) : null, problem: null };
 }
 
@@ -180,10 +181,12 @@ export function archiveFilmsUrl(part: FilmPart, words: string, page: number): st
     `collection:(${ARCHIVE_COLLECTIONS[part]})`,
     'mediatype:(movies)',
     'NOT access-restricted-item:true',
+    // The opening shelf: the Archive's own subjects and collections for adults are not asked for (`keptOffShelf`).
+    ...(words === '' ? ['NOT subject:(sex OR erotic OR erotica OR porn OR pornography OR nudity OR nudist OR xxx OR adult OR hentai OR burlesque OR sexploitation)', 'NOT collection:(no-preview)'] : []),
   ].join(' AND ');
   return buildUrl(ARCHIVE_HOST, ['advancedsearch.php'], [
     ['q', query],
-    ...[...IA_FIELDS, 'runtime'].map((field) => ['fl[]', field] as const),
+    ...[...IA_FIELDS, 'runtime', 'subject'].map((field) => ['fl[]', field] as const),
     // With no words, what most people there have saved (all-time downloads lead with its exploitation films): the count
     // decides the order and is never read.
     ...(words === '' ? [['sort[]', 'num_favorites desc'] as const] : []),
@@ -203,6 +206,9 @@ async function fromArchive(ask: FilmsAsk, deps: FilmsDeps): Promise<FilmsAnswer>
   for (const doc of docs) {
     const item = archiveItem(doc, fetchedAt);
     if (item === null || items.some((seen) => seen.id === item.id) || notWhole(ask.part, item.title)) continue;
+    const { subject, collection } = doc as { subject?: unknown; collection?: unknown };
+    const marks = [subject, collection].flat().filter((mark): mark is string => typeof mark === 'string');
+    if (ask.words === '' && keptOffShelf(item.title, marks)) continue;
     const seconds = archiveSeconds((doc as { runtime?: unknown }).runtime);
     // A length the Archive gives must be a film's; one it leaves out is its collection's word.
     if (seconds !== null && seconds < YOUTUBE_LENGTHS[ask.part].from) continue;
@@ -254,7 +260,7 @@ async function youtubeShelf(ask: FilmsAsk, key: string, deps: FilmsDeps): Promis
   for (const { value, tmdbId } of worth) {
     const film = details.get(tmdbId);
     const doc = docs.get(value);
-    if (film === undefined || shown.has(tmdbId) || !playsFree(doc, film.runtimeMinutes, deps.country)) continue;
+    if (film === undefined || shown.has(tmdbId) || keptOffShelf(film.title) || !playsFree(doc, film.runtimeMinutes, deps.country)) continue;
     const seconds = isoSeconds(doc.contentDetails?.duration) ?? undefined;
     if (!wholeOnYouTube(ask.part, { title: film.title, durationSeconds: seconds }, '')) continue;
     shown.add(tmdbId);

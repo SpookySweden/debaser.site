@@ -67,6 +67,19 @@ export const YOUTUBE_LENGTHS: Readonly<Record<FilmPart, { from: number; to: numb
   shows: { from: 18 * MINUTE, to: 12 * 60 * MINUTE },
 };
 
+/** Words that say a thing is for adults, in a title or in the source's own subjects and collections. */
+const FOR_ADULTS = /\b(sex|sexy|sexual|sexuality|erotic\w*|porn\w*|xxx|nude|nudes|nudity|nudist|hentai|burlesque|striptease|sexploitation|adults? only)\b/i;
+/** The Klan's own propaganda film: it shouldn't greet anybody (2026-12-24). */
+const NOT_A_GREETING = /\bbirth of a nation\b/i;
+
+/**
+ * What the shelves leave off as they OPEN, with nothing typed: nothing for adults, by the source's own marks and a short
+ * list of words, and that one film. A search still finds everything.
+ */
+export function keptOffShelf(title: string, marks: readonly string[] = []): boolean {
+  return FOR_ADULTS.test(title) || NOT_A_GREETING.test(title) || marks.some((mark) => FOR_ADULTS.test(mark) || mark === 'no-preview');
+}
+
 /** Words in a title that say a video is about a film or show, or is pieces of several, rather than being one. */
 const NOT_WHOLE = /\b(trailers?|teasers?|clips?|reviews?|reactions?|reacts?|recaps?|explained|explanation|analysis|breakdown|soundtrack|ost|behind the scenes|making of|deleted scenes?|best scenes?|funniest moments|top \d+|interview|podcast|commentary|walkthrough|gameplay|audio ?books?|promos?|bumpers?|commercials?|sponsor)\b/i;
 /** A film is one film: several in one video are not. */

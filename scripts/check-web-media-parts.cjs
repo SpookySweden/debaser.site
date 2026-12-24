@@ -155,5 +155,13 @@ const ask = (source, words = 'nosferatu', part = 'movies') => ({ source, part, w
   same((await readFilms(ask('tmdb'), deps(broken))).items.length, 2, 'and TMDB still answers');
   same((await readFilms(ask('youtube'), deps({ fail: { 'www.googleapis.com': 403 } }))).problem, 'DAILY LIMIT REACHED', 'YouTube out of quota says so');
 
+  // The shelves as they open: nothing for adults, by the source's marks and a few words; a search still finds it.
+  const shelfDoc = (id, title, extra = {}) => ({ ...doc(id, title, '1:30:00'), ...extra });
+  const shelfFetch = async () => reply({ response: { numFound: 5, docs: [shelfDoc('a', 'Real Sex'), shelfDoc('b', 'Night Life', { subject: ['erotica', 'city'] }), shelfDoc('c', 'Quiet Film', { collection: ['feature_films', 'no-preview'] }), shelfDoc('d', 'The Birth of a Nation'), shelfDoc('e', 'Essex Boys', { subject: 'crime' })] } });
+  same((await readFilms(ask('archive', ''), deps({ fetch: shelfFetch }))).items.map((row) => row.externalId), ['e'], 'the opening shelf: nothing for adults, and not that film');
+  same((await readFilms(ask('archive', 'sex'), deps({ fetch: shelfFetch }))).items.length, 5, 'a search still finds everything');
+  ok(query('movies', '').get('q').includes('NOT subject:(sex') && !query('movies', 'alien').get('q').includes('NOT subject'), 'the Archive is not asked for them as the shelf opens');
+  ok(films.keptOffShelf('The Birth of a Nation') && !films.keptOffShelf('The Birth of the Blues') && !films.keptOffShelf('Middlesex'), 'a word, never a piece of one');
+
   asserts.done();
 })().catch((error) => asserts.fail(error.stack));
