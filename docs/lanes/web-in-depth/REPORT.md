@@ -27,8 +27,8 @@ Three lattices kept, not two: the innermost is what makes the room crisp.
 The block's own lattice stood half a block out in depth (the claim "the block's own" caught it). `chooseCentre` would have failed in a cycle without a fitting knot.
 
 ## Proof
-`node Temp/check-omega-web-depth.cjs`: 48 claims, a minute; `--plants`: 17 faults, each seen red. On the built page by hand (`Temp/WEB-DEPTH/ride.cjs`): waiting, the shape, in, the room, turned, let go, cut, out again; no error; a step with its picture 4 to 8 ms.
-Off is `main`: `same-sky.cjs`, 1604 pictures in 27 scenes, all the same, STARFIELDPLUS among them. `npm run verify` in a clean copy of the commit: passed. THE BLOCK's three checks: green.
+`node Temp/check-omega-web-depth.cjs`: 48 claims, a minute; `--plants`: 17 faults, each seen red. On the built page by hand (`Temp/WEB-DEPTH/ride.cjs`; `stills/on-the-page.png`): waiting, the shape, in, the room, turned, let go, cut, out again; no error; a step with its picture 4 to 8 ms.
+Off is `main`: `same-sky.cjs`, 1604 pictures in 27 scenes, all the same, STARFIELDPLUS among them. `npm run verify` in a clean copy of the commit (`fa1b1fa`, only this report after it): passed. THE BLOCK's three checks: green.
 The 28 checks that read the shared files I touched: green (`check-omega-survey.cjs` named the old way in and now follows the new one through). **The whole suite was not run:** the runner says a full run is due (741 checks); that is the coordinator's to call.
 
 ## Touched outside `web-*`
