@@ -8,6 +8,7 @@
  *  piece: in the room one is always in the map's own piece;
  *  look: long threads and no crumbs, gold at the knots alone, dark hollows;  dawn: at 5:00 the thin cloth is seen, dim;  fits: nine tenths of the height, black all round, in every window;  crisp: a point is one cell, however near, and what comes near gets more points and loses none;
  *  coils: a thread runs along itself and doesn't stand in steps;
+ *  once: never two moments in one picture;
  *  stray: going in, no piece of the shape comes in again beside it;
  *  points: the helper's kernel does the written sums;  places: what is asked for by the door stands on the threads, and runs as `carry` does;  pace: with a slow helper and a quick hour the web still goes on;  still: motion off, one whole picture a step;
  *  blank: today's picture until the web is there, and where it can't be;  off: with the switch off, main's picture and not a file fetched;  scale: the scale of light is one for the cycle.
@@ -47,9 +48,12 @@ const PLANTS = {
   lost: ['places', 'web-places.ts', 'at[o] = q[i] + by[0];', 'at[o] = q[i];'],
   jerk: ['places', 'web-places.ts', '(b.at[i * 4 + k] - a.at[i * 4 + k]) * turned', '(b.at[i * 4 + k] - a.at[i * 4 + k]) * Math.round(turned)'],
   late: ['pace', 'web-journey.ts', 'web.took * web.pace * 1.15', '0'],
+  drift: ['still', 'web-journey.ts', 'const on = env.still !== true || web.asks;', 'const on = true;'],
+  glide: ['still', 'web-journey.ts', 'if (env.still === true) web.spin = null;', ''],
   creep: ['still', 'web-journey.ts', 'env.still === true || Math.abs(web.going) < 0.002', 'Math.abs(web.going) < 0.002'],
   stray: ['stray', 'web-eye.ts', '(1 - open))) as', '0)) as'],
   coils: ['coils', 'web-points.ts', 'of: 2, over: 3', 'of: 2, over: 1'],
+  both: ['once', 'web-cast.ts', 'INKS, turned, (scale', 'INKS, turned === 0 ? 1e-9 : turned * 0.9, (scale'],
   linger: ['blank', 'web-thread.ts', '        endMaker();\n        send(data', '        send(data'],
   twice2: ['words', 'web-words.ts', "SAID = [", "SAID = ['WEB DRAWN LARGER THAN LIFE', "],
 };
@@ -158,6 +162,7 @@ part('off', () => {
 });
 part('scale', () => { const M = lib('web-moment.ts').makeMoments(() => ripples()), a = M({ u: 0, n: N, spread: 0.5, minute: 6 }), b = M({ u: 0, n: N, spread: 0.5, minute: 26 }); ok(a.scale.light === b.scale.light, `one scale of light for the whole hour (${a.scale.light.toFixed(3)})`); });
 
+part('once', () => { const c = centre(), late = young().map((g, level) => ({ grains: g, level, falling: P.fallingOf(g, c.middle, 1.3), late: true })), s = at(c.middle, 0.3, 0.2, E.SIZES.far), k = C.newCaster(), draw = (list, turned) => { const px = new Uint32Array(w * h); k.hold(list); k.paint(px, w, h, turned, E.eyeOf(s), E.lookOf(s, null, c.middle), SCALE, e.palette, GROUND, 27); return px; }, both = [...shown(), ...late]; ok(apart(draw(both, 0), draw(shown(), 0)) === 0 && apart(draw(both, 1), draw(late.map((q) => ({ ...q, late: false })), 0)) === 0, 'when the next moment has come and not begun, only the one before is seen; at its end only the one after: never both at once'); });
 const bright = (px) => { const l = lum(px); return { l, lit: (i) => l[i] > 110, gold: (i) => ((px[i] >>> 8) & 255) > 1.25 * ((px[i] >>> 16) & 255) }; };
 part('look', () => {
   const said = [], all = { lit: 0, crumb: 0, gold: 0, dark: 0, disc: 0, long: 0 }; for (const turn of [0.17, 1.2, 2.6]) { const { l, lit, gold } = bright(paint(at(centre().middle, turn, 0.2, E.SIZES.far))), seen = new Uint8Array(l.length); let long = 0;
@@ -195,7 +200,7 @@ part('places', () => {
 });
 part('still', () => {
   const J = lib('web-journey.ts'), T = lib('web-thread.ts'), WEB = lib('web-words.ts').WEB, asks = []; let worker = null; T.registerWebThread(fakes((its, m) => { worker = its; asks.push(m); })); const s = sky(J.webEngine, true); s.act(WEB.on); s.act(WEB.look); worker.onmessage({ data: { type: 'moment', id: asks[0].id, moment: { u: 0, n: N, spread: s.state.cosmos.spread, minute: 27, grains: grains(), centre: centre(), scale: SCALE, places: null, ms: [0, 0, 0] } } }); s.act(WEB.look); const web = J.webOf(s.state), first = s.draw(); ok(web.come === 1 && s.says()?.view === 'shape', 'motion off: the web is there at once, whole');
-  s.act('zoom-in'); const size = web.stand.size, a = s.draw(); ok(Math.abs(size / E.SIZES.far - J.TURNS.roll) < 1e-6 && web.going === 0 && apart(a, first) > 500, 'a notch of the wheel is one step, all of it at once'); s.act(WEB.look); ok(web.stand.size === size && apart(s.draw(), a) === 0, 'and between the steps nothing moves'); s.act(`${WEB.hold} 0.5 0.5`); s.act(`${WEB.turn} 0.2 0`); s.act(WEB.let); const turn = web.stand.turn; s.act(WEB.look); ok(web.stand.turn === turn && web.spin === null, 'a turn stops where the hand lets go: no glide');
+  s.act('zoom-in'); const size = web.stand.size, a = s.draw(); ok(Math.abs(size / E.SIZES.far - J.TURNS.roll) < 1e-6 && web.going === 0 && apart(a, first) > 500, 'a notch of the wheel is one step, all of it at once'); s.act(WEB.look); ok(web.stand.size === size && apart(s.draw(), a) === 0, 'and between the steps nothing moves'); { const m = asks.at(-1); worker.onmessage({ data: { type: 'moment', id: m.id, moment: { u: 0, n: N, spread: s.state.cosmos.spread, minute: m.minute, grains: young(), centre: centre(), scale: SCALE, places: null, ms: [0, 0, 0] } } }); } e.clock.now += 20000; s.act(WEB.on); s.step(30); ok(apart(s.draw(), a) === 0, 'nor when the page draws its still again, twenty seconds on'); s.act(`${WEB.hold} 0.5 0.5`); s.act(`${WEB.turn} 0.2 0`); const turn = web.stand.turn, held = s.draw(); s.act(WEB.let); s.act(WEB.look); ok(web.stand.turn === turn && web.spin === null && apart(s.draw(), held) === 0, 'a turn stops where the hand lets go: no glide');
 });
 part('pace', () => {
   // The hour at six times its speed, and a helper that takes ten seconds for a moment (600 steps): the web shown must be of the minute it is.
@@ -211,7 +216,7 @@ part('same', () => {
 
 if (plant === null && only === null) {
   // (What all of them need is made once, then four parts side by side.)
-  grains(); const groups = [['own', 'walls', 'closes', 'carry', 'twice', 'points', 'words'], ['look', 'fits', 'crisp', 'seam', 'near', 'stray', 'coils', 'round', 'light', 'hand', 'piece', 'kernel', 'dawn'], ['centre', 'places', 'still', 'pace', 'blank', 'off'], ['scale', 'same']], missing = late.map(([name]) => name).filter((name) => !groups.flat().includes(name));
+  grains(); const groups = [['own', 'walls', 'closes', 'carry', 'twice', 'points', 'words'], ['look', 'fits', 'crisp', 'seam', 'near', 'stray', 'coils', 'once', 'round', 'light', 'hand', 'piece', 'kernel', 'dawn'], ['centre', 'places', 'still', 'pace', 'blank', 'off'], ['scale', 'same']], missing = late.map(([name]) => name).filter((name) => !groups.flat().includes(name));
   Promise.all(groups.map((names) => new Promise((done) => { let said = ''; const run = spawn(process.execPath, [__filename, '--only', names.join()]); run.stdout.on('data', (d) => { said += d; }); run.stderr.on('data', (d) => { said += d; }); run.on('close', (code) => { console.log(said.trimEnd()); done(code); }); }))).then((codes) => { if (missing.length) console.log(`  RED  in no part: ${missing}`); const bad = codes.some((v) => v !== 0) || missing.length > 0; console.log(bad ? 'NOT ALL CLAIMS HOLD' : 'all claims hold'); process.exitCode = bad ? 1 : 0; }); return;
 }
 for (const [name, run] of late) { const t = Date.now(); run(); console.log(`  (${name}: ${((Date.now() - t) / 1000).toFixed(1)} s)`); }

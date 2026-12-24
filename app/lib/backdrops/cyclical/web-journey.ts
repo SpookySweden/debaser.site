@@ -32,6 +32,10 @@ type Web = {
   took: number;
   minute: number;
   pace: number;
+  /** Motion off: whether a hand has asked for something since the last still. Else the web stands as it was shown, whatever the hour, though the page draws its still again. */
+  asks: boolean;
+  /** The minute it is shown at. */
+  at: number;
   /** Places to be told of with every moment (`web-places.ts`): none yet. */
   places: Asked | null;
   turned: number;
@@ -74,7 +78,7 @@ export function endWebHere(): void {
   helping.clear();
   said = null;
 }
-const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, next: null, asked: 0, took: 0, minute: NaN, pace: 0, places: null, turned: 0, shown: [], caster: null, stand: null, going: 0, to: null, held: null, spin: null, cut: null, come: 0, picture: new Uint32Array(0), of: '', age: 0, told: '', lens: lensFor(16, 9), marks: { mode: 'smart', now: 0, rate: 1, marks: [] } });
+const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, next: null, asked: 0, took: 0, minute: NaN, pace: 0, asks: true, at: NaN, places: null, turned: 0, shown: [], caster: null, stand: null, going: 0, to: null, held: null, spin: null, cut: null, come: 0, picture: new Uint32Array(0), of: '', age: 0, told: '', lens: lensFor(16, 9), marks: { mode: 'smart', now: 0, rate: 1, marks: [] } });
 
 const minuteOf = (state: OmegaState): number => state.cosmos.rails.f * 60;
 const inHour = (minute: number): boolean => minute >= HOUR.from && minute <= HOUR.to;
@@ -103,6 +107,7 @@ function hear(web: Web, reply: FromWebThread): void {
   const last = web.after ?? web.before;
   const same = last !== null && last.n === m.n && last.u === m.u && last.spread === m.spread && m.minute > last.minute && m.minute - last.minute <= TURNS.far;
   if (!same) {
+    web.asks = true;
     if (web.before === null || web.before.n !== m.n || web.before.u !== m.u) web.stand = null;
     web.before = m;
     web.after = null;
@@ -164,7 +169,10 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   web.minute = minute;
   const there = ofNow(web.before, state) && inHour(minute) && web.stand !== null;
   web.come = Math.max(0, Math.min(1, web.come + (there ? 1 : -1) / (env.still === true ? 1 : TURNS.come)));
-  if (web.before !== null && web.after !== null) {
+  const on = env.still !== true || web.asks;
+  web.asks = false;
+  if (on || !there) web.at = minute;
+  if (on && web.before !== null && web.after !== null) {
     const goal = Math.max(0, Math.min(1, (minute - web.before.minute) / (web.after.minute - web.before.minute)));
     web.turned = Math.min(goal, env.still === true ? 1 : web.turned + Math.max(1 / TURNS.over, (3 * web.pace) / (web.after.minute - web.before.minute)));
     if (web.turned >= 1) {
@@ -202,7 +210,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   // (At rest one picture in so many is made afresh, for what the web itself does.)
   if (of !== web.of || web.age >= TURNS.again) {
     if (web.picture.length !== w * h) web.picture = new Uint32Array(w * h);
-    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), lookOf(stand, web.cut, web.before.centre.middle), web.before.scale, palette, BLACK, minuteOf(state));
+    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), lookOf(stand, web.cut, web.before.centre.middle), web.before.scale, palette, BLACK, Number.isNaN(web.at) ? minuteOf(state) : web.at);
     web.of = of;
     web.age = 0;
   }
@@ -235,6 +243,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
     said = null;
     return;
   }
+  web.asks = true;
   const { stand } = web;
   const [what, a = 0, b = 0] = name.split(' ').map((v, i) => (i === 0 ? v : Number(v))) as [string, number?, number?];
   if (stand !== null) {
@@ -257,6 +266,8 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
       web.cut = gone ? null : { n, d };
     } else if (what === WEB.let) {
       web.held = null;
+      // (Motion off: no glide, not even one step of it.)
+      if (env.still === true) web.spin = null;
     } else if (what === 'wheel-in' || what === 'zoom-in' || what === 'wheel-out' || what === 'zoom-out') {
       const p = what.startsWith('wheel') ? env.pointer : null;
       if (web.going === 0 || web.to === null || p === null || env.trail !== undefined) web.to = pointed(web.shown, stand, p?.x ?? env.w / 2, p?.y ?? env.h / 2, env.w, env.h);

@@ -131,7 +131,8 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
     const round = half * Math.sqrt(3);
     const last = Math.min(FARTHEST, look.from - Math.log(LOST) * look.haze + round);
     for (let b = 0; b < g.held.length; b += 1) {
-      if (turned > 0 && turned < 1 && diceOf(g.box[b * 3], g.box[b * 3 + 1], g.box[b * 3 + 2], g.brick) < turned !== late) continue;
+      // (At 0 all of it is the moment before, at 1 all of it the one after: never both.)
+      if (diceOf(g.box[b * 3], g.box[b * 3 + 1], g.box[b * 3 + 2], g.brick) < turned !== late) continue;
       if (look.open <= 0 && its[b * 4] + Math.max(0, its[b * 4 + 1]) + Math.max(0, its[b * 4 + 2]) + Math.max(0, its[b * 4 + 3]) <= 0) continue;
       const x = nearest(g.box[b * 3] + half - look.about[0]) + look.about[0] - eye.at[0];
       const y = nearest(g.box[b * 3 + 1] + half - look.about[1]) + look.about[1] - eye.at[1];

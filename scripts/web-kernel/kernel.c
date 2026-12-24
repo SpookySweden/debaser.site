@@ -36,7 +36,7 @@ OUT int look(All *a) {
     for (u32 b = 0; b < g->boxes; b++) {
       if (g->fall && a->open <= 0) { float *f = g->fall + b * 4; if (f[0] + maxf(0, f[1]) + maxf(0, f[2]) + maxf(0, f[3]) <= 0) continue; }
       const float *o = g->box + b * 3;
-      if (a->turned > 0 && a->turned < 1 && (dice(o, g->brick, a->side) < a->turned) != g->late) continue;
+      if ((dice(o, g->brick, a->side) < a->turned) != g->late) continue;
       const float x = nearest(o[0] + half - a->about[0], a->side) + a->about[0] - a->eye[0], y = nearest(o[1] + half - a->about[1], a->side) + a->about[1] - a->eye[1], z = nearest(o[2] + half - a->about[2], a->side) + a->about[2] - a->eye[2];
       const float d = x * a->ahead[0] + y * a->ahead[1] + z * a->ahead[2];
       if (d < a->near - round || d > a->last + round) continue;
