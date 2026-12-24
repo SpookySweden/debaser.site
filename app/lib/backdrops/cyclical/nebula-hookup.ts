@@ -4,7 +4,7 @@
  * universe's clock: the same for everyone. (Dying suns' shells and blasts are not here yet: no sun goes out on the screen.)
  */
 import { standNebulae, type Stood } from '../starfieldplus/nebula/live';
-import type { Lamp } from '../starfieldplus/nebula/volume';
+import type { Lamp, SkyLight } from '../starfieldplus/nebula/volume';
 import { gone } from '../starfieldplus/loose';
 import { DWARF } from '../starfieldplus/powers';
 import type { StarState } from '../starfieldplus/state';
@@ -14,6 +14,7 @@ import type { Fate } from './fate';
 import { standInGas, type Gas } from './gas-there';
 import { BIRTH, standingAt, type Nebula, type Standing } from './nebula-deal';
 import { gasByBook } from './purse';
+import { kelvinOf } from './variety';
 import { standInLives, type Lives } from './sun-lives';
 import { SUNS_LIVE, livedBy } from '../starfieldplus/sun-now';
 
@@ -26,6 +27,24 @@ const ASK_AGAIN = 0.0004;
 
 /** A sun as a lamp in a cloud: where it stands in the cloud's block, and its light by its heat (a bigger block has it farther off). */
 export const lampOf = (s: { x: number; y: number; z: number; heat: number }, n: Pick<Nebula, 'kind' | 'x' | 'y' | 'z' | 'size'>): Lamp => ({ x: (s.x - n.x) / n.size, y: (s.y - n.y) / n.size, z: (s.z - n.z) / n.size, heat: s.heat, power: (0.04 + 1.1 * s.heat ** 3) * ((150 * (n.kind === 'birth' ? BIRTH.wide : 1)) / n.size) ** 1.2 });
+/** The galaxy's own light on a cloud: of all its suns, each by its light and how far off it is (one in the cloud no nearer than its thick of it). */
+export function skyLightOn(n: Pick<Nebula, 'x' | 'y' | 'z' | 'size'>, suns: readonly { x: number; y: number; z: number; heat: number }[], radius: number): SkyLight {
+  let [x, y, z, much, hot, light] = [0, 0, 0, 0, 0, 0];
+  for (const s of suns) {
+    const [dx, dy, dz] = [s.x - n.x, s.y - n.y, s.z - n.z];
+    const gives = 0.04 + 1.1 * s.heat ** 3;
+    const far = dx * dx + dy * dy + dz * dz + (0.6 * n.size) ** 2;
+    const falls = gives / far;
+    x += (dx * falls) / Math.sqrt(far);
+    y += (dy * falls) / Math.sqrt(far);
+    z += (dz * falls) / Math.sqrt(far);
+    much += falls;
+    hot += falls * kelvinOf(s.heat);
+    light += gives;
+  }
+  // (Against a place a third of the way out, with all of them about it.)
+  return much <= 0 ? [0, 0, 0, 4000, 0.7] : [x / much, y / much, z / much, hot / much, Math.max(0.7, Math.min(1.5, Math.sqrt((much * (0.35 * radius) ** 2) / light)))];
+}
 /** A cloud's age as its front goes: lit, it has begun; and the last of it is let be. */
 export const frontAt = (age: number): number => 0.03 + 0.92 * Math.max(0, Math.min(1, age));
 
@@ -90,7 +109,7 @@ export function joinNebulae(sky: StarState, hour: number, home: boolean, life: F
         const was = known.get(name);
         if (was !== undefined && was.made === made) return { ...was, n };
         const lasts = (all as Standing[]).find((s) => s.kind === n.kind && s.seed === n.seed)?.lasts ?? Infinity;
-        return { n, name, made, per: 1 / lasts, making: { kind: n.kind, seed: n.seed, along: n.along, long: n.long, thick: n.thick, dusty: Math.round(n.dusty * 8) / 8, lamps: n.suns.map((k) => lampOf(crowdAt(n, k) ? { ...systems[k], heat: 1 } : systems[k], n)) } };
+        return { n, name, made, per: 1 / lasts, making: { kind: n.kind, seed: n.seed, along: n.along, long: n.long, thick: n.thick, dusty: Math.round(n.dusty * 8) / 8, lamps: n.suns.map((k) => lampOf(crowdAt(n, k) ? { ...systems[k], heat: 1 } : systems[k], n)), ...(n.kind === 'dark' ? { sky: skyLightOn(n, systems, radius) } : {}) } };
       });
     }
     const { how } = sky.sb;

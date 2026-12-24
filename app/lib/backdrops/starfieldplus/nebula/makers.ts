@@ -7,7 +7,7 @@
  * - `remnant`: the thin, lumpy gas between the suns, which a dying sun's blast sweeps up.
  */
 import { seeded } from '../universe';
-import { carried, makeVolume, many, noise, type GasMaker, type Lamp, type NebulaKind, type Volume } from './volume';
+import { type SkyLight, carried, makeVolume, many, noise, type GasMaker, type Lamp, type NebulaKind, type Volume } from './volume';
 
 /** How hot a sun must be for its light to tear gas apart, so that it glows of itself (a real one: hotter than about B1); under it, dust only throws its light back. */
 export const HOT = 0.7;
@@ -180,7 +180,16 @@ export type Making = {
   waist?: number;
   axis?: readonly [number, number, number];
   side?: number;
+  /** What the galaxy's suns round it shine on it (a dark one). */
+  sky?: SkyLight;
 };
+
+/** The same block, and the galaxy's light with it. */
+function* under(sky: SkyLight | undefined, work: Generator<void, Volume, void>): Generator<void, Volume, void> {
+  const made = yield* work;
+  if (sky !== undefined) made.sky = sky;
+  return made;
+}
 
 /** One nebula's block, by its kind: which gas, and which of its suns eat it. */
 export function makeNebula(m: Making): Generator<void, Volume, void> {
@@ -191,5 +200,5 @@ export function makeNebula(m: Making): Generator<void, Volume, void> {
   const drawn = Math.max(0, Math.min(1, ((m.long ?? 1.5) - 1) / 1.5));
   const gas = Math.max(0, Math.min(1, m.thick ?? 0.5));
   const shape = { long: 0.95 + 0.5 * drawn, thick: 0.9 - 0.3 * drawn, threads: 2 + 2.5 * drawn, sharp: 14 + 5 * gas };
-  return makeVolume(m.kind, m.seed, coldCloud(m.seed, m.along, shape), m.lamps, m.lamps.filter((l) => l.heat >= HOT), DUST[m.kind] * (m.dusty ?? 1), m.side);
+  return under(m.kind === 'dark' ? m.sky : undefined, makeVolume(m.kind, m.seed, coldCloud(m.seed, m.along, shape), m.lamps, m.lamps.filter((l) => l.heat >= HOT), DUST[m.kind] * (m.dusty ?? 1), m.side));
 }

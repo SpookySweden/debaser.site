@@ -212,9 +212,9 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   // (Asked where its picture is still before you: past its middle it is behind you, and nothing is laid.)
   ok(p.Y.NEBULAE_SEEN.sky === false && before < 0.75 && amid > before * 1.1, `through a dark cloud to a star beyond it: the sky before you keeps ${(before * 100).toFixed(0)}% of its light just outside it, and no less than ${(amid * 100).toFixed(0)}% on the way to its middle`);
 }
-{ // A sun behind the dust is dimmed by it, one before it is not.
-  const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, z: -420, y: 0 }; p.settle();
-  let [behind, front, edge] = [1, 1, 1]; for (let y = 10; y < H - 10; y += 2) for (let x = 20; x < W - 20; x += 2) { behind = Math.min(behind, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 900)); front = Math.min(front, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 100)); edge = Math.min(edge, p.Y.throughNebulae(p.sky, W, H, 1, y + 0.5, 900)); }
+{ // A sun behind the dust is dimmed by it, one before it is not. (From six of its sizes off, 2.8 till 2026-12-24: a dark cloud you stand close to you see into, so it is paler there.)
+  const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, z: -900, y: 0 }; p.settle();
+  let [behind, front, edge] = [1, 1, 1]; for (let y = 10; y < H - 10; y += 2) for (let x = 20; x < W - 20; x += 2) { behind = Math.min(behind, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 1800)); front = Math.min(front, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 100)); edge = Math.min(edge, p.Y.throughNebulae(p.sky, W, H, 1, y + 0.5, 1800)); }
   ok(behind < 0.2 && front === 1 && edge === 1, `a sun behind a dark cloud keeps ${(behind * 100).toFixed(0)}% of its light at the least, one before it ${front * 100}%, one beside it ${edge * 100}%`);
   // From within, the one sky round you: asked of it is what is drawn from it.
   p.camera = { ...p.camera, z: -60 }; let [asked, drawn2, n] = [0, 0, 0]; const T = p.L.of('starfieldplus/nebula/kept.ts'), c = p.camera, frames = T.within(() => 60).map((f, k) => ({ ...f, near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(f.w * f.h).fill(((k * 4 + 7) << 24) | 1), under: new Int32Array(f.w * f.h) })), sheet = new Int32Array(W * H);

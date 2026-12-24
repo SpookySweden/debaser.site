@@ -32,8 +32,12 @@ export const FRONT_BY = 4 / 65535;
 /** How much gas lay at a place before any sun worked on it. */
 export type GasMaker = (x: number, y: number, z: number) => number;
 
+/** THE GALAXY'S LIGHT on a cloud with no great sun of its own: the way most of it comes from (a unit one, its own places), how hot the suns are it comes from (kelvin), and how much of it there is (1: a middling place). */
+export type SkyLight = readonly [x: number, y: number, z: number, kelvin: number, much: number];
 export type Volume = {
   readonly kind: NebulaKind;
+  /** (A dark one's only.) */
+  sky?: SkyLight;
   /** Samples along a side. */
   readonly n: number;
   /** Two numbers a sample, side by side, for they are always asked for together: how much gas (`GAS_BY` each), and when the front reaches it, 0 to 1 (2: never; `FRONT_BY` each). */
