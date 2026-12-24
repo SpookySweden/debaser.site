@@ -10,16 +10,18 @@ const flip = (n) => { const bits = Math.log2(n), a = new Int32Array(n); for (let
 function push(re, im, w, h, sx, sy) { const pr = new Float64Array(w * h), pi = new Float64Array(w * h); for (let y = 0; y < h; y += 1) { if (y === h / 2) continue; const ky = wave(y, h, sy); for (let x = 0; x < w; x += 1) { if (x === w / 2) continue; const kx = wave(x, w, sx), k2 = kx * kx + ky * ky, i = y * w + x; if (k2 === 0) continue; const a = re[i] / k2, b = im[i] / k2; pr[i] = -kx * b - ky * a; pi[i] = kx * a - ky * b; } } B.fft(pr, pi, w, h, true); return { x: pr, y: pi, w, h }; }
 /** A grid that goes round, asked on a lattice of `n` by `m`: added to `to`. */
 function add(a, u0, v0, d, e, n, m, to) { const { w, h } = a, X = new Int32Array(n * 2), F = new Float64Array(n); for (let i = 0; i < n; i += 1) { const u = u0 + i * d, k = Math.floor(u); X[2 * i] = ((k % w) + w) % w; X[2 * i + 1] = (X[2 * i] + 1) % w; F[i] = u - k; } for (let j = 0; j < m; j += 1) { const v = v0 + j * e, k = Math.floor(v), f = v - k, o = (((k % h) + h) % h) * w, q = ((((k + 1) % h) + h) % h) * w; for (let i = 0; i < n; i += 1) { const p = X[2 * i], r = X[2 * i + 1], g = F[i], t = j * n + i; to.x[t] += (a.x[o + p] * (1 - g) + a.x[o + r] * g) * (1 - f) + (a.x[q + p] * (1 - g) + a.x[q + r] * g) * f; to.y[t] += (a.y[o + p] * (1 - g) + a.y[o + r] * g) * (1 - f) + (a.y[q + p] * (1 - g) + a.y[q + r] * g) * f; } } }
-function gatherFast(cycle, { place, NX = 1024, M = 512, deep = 3, share = 8, wide = 1, steps = 70, first = 0.03, hairs = B.HAIRS, when, stick = 0, cool = 0.5 }, out) {
+function gatherFast(cycle, { place, NX = 1024, M = 512, deep = 3, share = 8, wide = 1, steps = 70, first = 0.03, hairs = B.HAIRS, when, stick = 0, cool = 0.5, /* `RM`: the grid the ripples are dealt on. A coarser run (`M` less) takes the finer run's own ripples and leaves out only what is too small for its dots: so its threads are the same ones. */ RM = M }, out) {
   let t = now(); const took = {}, mark = (k) => { took[k] = (took[k] ?? 0) + now() - t; t = now(); };
   const NY = NX / 2, amp = R.AMP.base * cycle.constants.gravity, L0 = B.finerRipples(cycle, NX, NY, hairs), pushes = [push(L0.re, L0.im, NX, NY, W, H)], smooth = R.SPECTRUM.smooth / R.GW, n0 = R.GW * R.GH, k1 = TAU * hairs.from; let sum = 0;
   for (let iy = 0; iy < R.GH; iy += 1) for (let ix = 0; ix < R.GW; ix += 1) { const kx = wave(ix, R.GW, W), ky = wave(iy, R.GH, H), k2 = kx * kx + ky * ky; if (k2 > 0) sum += R.power(Math.sqrt(k2)) * Math.exp(-k2 * smooth * smooth); }
+  const own = []; /* a lattice's own ripples, as much of them as its dots can hold */
   const levels = [{ NX, NY, side: W, sideY: H, qx0: 0, qy0: 0 }];
   for (let k = 1; k <= deep; k += 1) {
-    const side = W / share ** k / wide, over = k === 1 ? (Math.PI * NX) / W : (Math.PI * M) / (side * share), n = M * M, re = new Float64Array(n), im = new Float64Array(n), r = random(R.hash(R.CYCLICAL_SEED, 42, cycle.u, cycle.n, k, Math.floor(place.x * 4096), Math.floor(place.y * 4096))); for (let i = 0; i < n; i += 1) re[i] = gauss(r);
-    B.fft(re, im, M, M); const by = Math.sqrt((((n0 / sum) * n) / n0) * ((W * H) / (side * side)));
-    for (let iy = 0; iy < M; iy += 1) for (let ix = 0; ix < M; ix += 1) { const kx = wave(ix, M, side), ky = wave(iy, M, side), i = iy * M + ix; if (Math.abs(kx) < over && Math.abs(ky) < over) { re[i] = 0; im[i] = 0; continue; } const kk = Math.sqrt(kx * kx + ky * ky), g = by * Math.sqrt(R.power(kk) * (1 + (kk / k1) ** 2) ** (hairs.more / 2)); re[i] *= g; im[i] *= g; }
-    pushes.push(push(re, im, M, M, side, side)); levels.push({ NX: M, NY: M, side, sideY: side, qx0: place.x - side / 2, qy0: place.y - side / 2 });
+    const side = W / share ** k / wide, over = k === 1 ? (Math.PI * NX) / W : (Math.PI * RM) / (side * share), n = RM * RM, re = new Float64Array(n), im = new Float64Array(n), r = random(R.hash(R.CYCLICAL_SEED, 42, cycle.u, cycle.n, k, Math.floor(place.x * 4096), Math.floor(place.y * 4096))); for (let i = 0; i < n; i += 1) re[i] = gauss(r);
+    B.fft(re, im, RM, RM); const by = Math.sqrt((((n0 / sum) * n) / n0) * ((W * H) / (side * side)));
+    for (let iy = 0; iy < RM; iy += 1) for (let ix = 0; ix < RM; ix += 1) { const kx = wave(ix, RM, side), ky = wave(iy, RM, side), i = iy * RM + ix; if (Math.abs(kx) < over && Math.abs(ky) < over) { re[i] = 0; im[i] = 0; continue; } const kk = Math.sqrt(kx * kx + ky * ky), g = by * Math.sqrt(R.power(kk) * (1 + (kk / k1) ** 2) ** (hairs.more / 2)); re[i] *= g; im[i] *= g; }
+    if (RM > M) { const most = (Math.PI * M) / side, a = Float64Array.from(re), b = Float64Array.from(im); for (let iy = 0; iy < RM; iy += 1) for (let ix = 0; ix < RM; ix += 1) if (Math.abs(wave(ix, RM, side)) >= most || Math.abs(wave(iy, RM, side)) >= most) a[iy * RM + ix] = b[iy * RM + ix] = 0; own[k] = push(a, b, RM, RM, side, side); }
+    pushes.push(push(re, im, RM, RM, side, side)); levels.push({ NX: M, NY: M, side, sideY: side, qx0: place.x - side / 2, qy0: place.y - side / 2 });
   }
   mark('ripples');
   const x = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(__dirname, 'fall.wasm')))).exports, G = 2 * M, sizes = [[NX, NY], ...Array.from({ length: deep }, () => [G, G])];
@@ -27,7 +29,7 @@ function gatherFast(cycle, { place, NX = 1024, M = 512, deep = 3, share = 8, wid
   const F = (p, n) => new Float32Array(x.memory.buffer, p, n);
   levels.forEach((l, k) => {
     const n = l.NX * l.NY, to = { x: new Float64Array(n), y: new Float64Array(n) }, dx = l.side / l.NX, dy = l.sideY / l.NY, qx = l.qx0 + 0.5 * dx, qy = l.qy0 + 0.5 * dy, next = levels[k + 1], X = F(at[k][0], n), Y = F(at[k][1], n), VX = F(at[k][2], n), VY = F(at[k][3], n), skip = new Uint8Array(x.memory.buffer, at[k][5], n);
-    for (let j = 0; j <= k; j += 1) { const p = pushes[j], q = levels[j]; add(p, ((qx - q.qx0) / q.side) * p.w - 0.5, ((qy - q.qy0) / q.sideY) * p.h - 0.5, (dx / q.side) * p.w, (dy / q.sideY) * p.h, l.NX, l.NY, to); }
+    for (let j = 0; j <= k; j += 1) { const p = (j === k && own[k]) || pushes[j], q = levels[j]; add(p, ((qx - q.qx0) / q.side) * p.w - 0.5, ((qy - q.qy0) / q.sideY) * p.h - 0.5, (dx / q.side) * p.w, (dy / q.sideY) * p.h, l.NX, l.NY, to); }
     for (let i = 0; i < n; i += 1) { const u = B.near(qx + (i % l.NX) * dx - place.x, W), v = B.near(qy + ((i / l.NX) | 0) * dy - place.y, H); VX[i] = amp * to.x[i]; VY[i] = amp * to.y[i]; X[i] = B.near(u + first * VX[i], W); Y[i] = B.near(v + first * VY[i], H); skip[i] = next && Math.abs(u) < next.side / 2 && Math.abs(v) < next.side / 2 ? 1 : 0; }
   });
   const order = new Map(); sizes.forEach(([w, h], m) => { for (const [n, k] of [[w, 6], [h, 7]]) { if (!order.has(n)) order.set(n, flip(n)); const a = F(tabs[m][k], 2 * n); for (let i = 0; i < n; i += 1) { a[2 * i] = Math.cos((TAU * i) / n); a[2 * i + 1] = -Math.sin((TAU * i) / n); } } });
@@ -48,7 +50,7 @@ function gatherFast(cycle, { place, NX = 1024, M = 512, deep = 3, share = 8, wid
 }
 module.exports = { gatherFast };
 if (require.main !== module) return;
-const old = N.gatherAt; N.gatherAt = process.argv.includes('--long') ? (c, o, f) => { const t = now(); let once = true; old(c, o, (k, l) => { if (once) console.log(`GATHERED the old way in ${(now() - t).toFixed(0)} ms`); once = false; f(k, l); }); } : gatherFast;
+const RM = Number(process.argv[process.argv.indexOf('--RM') + 1]) || 0, quick = (c, o, f) => gatherFast(c, process.argv.includes('--RM') ? { ...o, RM } : o, f), old = N.gatherAt; N.gatherAt = process.argv.includes('--long') ? (c, o, f) => { const t = now(); let once = true; old(c, o, (k, l) => { if (once) console.log(`GATHERED the old way in ${(now() - t).toFixed(0)} ms`); once = false; f(k, l); }); } : quick;
 const out = process.argv[2]; require('../WHOLE/fall.cjs');
 // Painted without the galaxies that are dealt onto it, as the other falls here.
 fs.rmSync(path.join(out, 'dealt.json'), { force: true }); process.argv = [process.argv[0], 'stills', out, 'woven', out, '384', '2']; require('../WHOLE/stills.cjs'); for (const f of fs.readdirSync(out)) if (f.endsWith('.gz')) fs.rmSync(path.join(out, f));
