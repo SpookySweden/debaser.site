@@ -81,9 +81,9 @@ const RING_WIDE = 0.24;
 const TALLEST = 1.65;
 const CRAGS = 1.1;
 
-const FB = new Float64Array(4);
+export const FB = new Float64Array(4);
 /** Octaves of noise from frequency `f`, those the footprint can show (`ridged`: creased, 0 to about 1), with its slope, into FB. */
-function octaves(n: Noise, x: number, y: number, z: number, f: number, count: number, fall: number, fp: number, ridged: boolean, slope: boolean): void {
+export function octaves(n: Noise, x: number, y: number, z: number, f: number, count: number, fall: number, fp: number, ridged: boolean, slope: boolean): void {
   let sum = 0;
   let sx = 0;
   let sy = 0;
@@ -135,6 +135,13 @@ function greatOf(w: World): Float64Array {
   return out;
 }
 
+/** Whether the place last asked for lies on the reef of a ring, wide enough to be seen (0), and that ring's middle (1-3): for REEFS AND RINGS (grown/reefs.ts), whose rings grown old these are. */
+export const RIM = new Float64Array(4);
+/** How much of a ring's width is its reef, how deep it may lie, and from how many samples wide it is seen. */
+const REEF_WIDE = 0.62;
+const REEF_DEEP = -0.04;
+const REEF_SEEN = 2.4;
+
 /** The height so far, its slope's added parts, and what is left of the ground's own slope, as the islands are blended in. */
 const AT = new Float64Array(5);
 
@@ -169,6 +176,7 @@ function island(w: World, x: number, y: number, z: number, fp: number, slope: bo
   let to = SHOAL;
   let dq = 0;
   let dn = 0;
+  let reef = 0;
   if (ring) {
     const wide = RING_WIDE * (1 + 0.4 * (own - 0.5));
     const edge = smooth(1, 1 + wide, q);
@@ -180,6 +188,7 @@ function island(w: World, x: number, y: number, z: number, fp: number, slope: bo
       octaves(w.hillNoise, x, y, z, 2.2 / r, 9, 0.55, fp, false, slope);
       const top = CREST - LAGOON + CREST_MOVES * FB[0];
       to += bump * top;
+      if (t > -REEF_WIDE && t < REEF_WIDE && to > REEF_DEEP && 2 * REEF_WIDE * wide * r > REEF_SEEN * fp) reef = 1;
       dq += ((-4 * t * (1 - t * t)) / wide) * top;
       dn = bump * CREST_MOVES;
     }
@@ -195,6 +204,12 @@ function island(w: World, x: number, y: number, z: number, fp: number, slope: bo
     dn = (-p * tall * CRAGS * worn * worn) / 1.1;
   }
   const k1 = seen * (1 - smooth(SHOAL_FROM, SHOAL_TO, q));
+  if (k1 > 0.5) {
+    RIM[0] = reef;
+    RIM[1] = mx;
+    RIM[2] = my;
+    RIM[3] = mz;
+  }
   const h = AT[0];
   if (slope) {
     const dk = -seen * smoothSlope(SHOAL_FROM, SHOAL_TO, q) * (to - h) + k1 * dq;
@@ -224,6 +239,7 @@ export function drownedAt(w: World, lin: number, x: number, y: number, z: number
   h += lift * (BANK - h);
   keep *= 1 - lift;
 
+  RIM[0] = 0;
   const great = greatOf(w);
   AT[0] = h;
   AT[1] = gx;

@@ -13,7 +13,7 @@ import { mix, shade, type Palette } from '../../engine';
 import { BELTS, BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import { COOLS, TONGUE_BLUE, TONGUE_DARK, iceShade, isIced } from './grown/frost';
 import type { Hue } from './hue';
-import { GLOWS, TONES, hasFloors, isDried, keepLight, mixBelts } from './palette';
+import { GLOWS, TONES, hasFloors, isDried, keepLight, mixBelts, reefTones } from './palette';
 import { sample, type World } from './planet';
 
 /** What grows. */
@@ -136,6 +136,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     }
   }
   oldAndYoung(w, out, white);
+  reefTones(out);
   for (const half of [0, BIOMES]) mixBelts(out, half * TONES);
   return out;
 }

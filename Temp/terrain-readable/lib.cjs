@@ -61,6 +61,7 @@ function load({ rev, plants = [], more } = {}) {
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'grown/dry.ts')] !== undefined) L.DRY = get(path.join(TERRAIN, 'grown/dry.ts'));
+  if (over[path.join(TERRAIN, 'grown/reefs.ts')] !== undefined) L.REEFS = get(path.join(TERRAIN, 'grown/reefs.ts'));
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
   // (The grown land's laws, which nothing of the terrain loads by itself: before the copies go. Not the two that start threads.)
   for (const f of Object.keys(over)) if (path.dirname(f).endsWith('grown') && !/(boot|worker)\.ts$/.test(f)) get(f);

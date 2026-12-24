@@ -30,8 +30,9 @@ import { OLD, SHAPE, agedKind, drownedAt } from './drowned';
 import { hueAge } from './hue';
 import { SMOOTHED, askPans, isBareUpland, pansOf, saltAt } from './salt';
 import { GROWN as DRIED, drySteps } from './grown/dry';
-import { GROWN as SHRUNK, canShrink, movedBy, type Seas } from './grown/seas';
+import { GROWN as SHRUNK, canShrink, fallAt, movedBy, type Seas } from './grown/seas';
 import { bookSteps } from './grown/seas-book';
+import { GROWN as REEFS, LAID, reefSteps, reefsAt, type Reefs } from './grown/reefs';
 import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
@@ -97,6 +98,8 @@ export type World = {
   read: boolean;
   /** A SALT world made with the dried sea's switch on (grown/dry.ts): what each of its seas left. */
   dry?: Float64Array;
+  /** Made with REEFS AND RINGS' switch on (grown/reefs.ts), and with something of it: its strings of islands, and how warm its seas are. */
+  reefs?: Reefs;
   /** Made with WHO LIVES WHERE's switch on (grown/life.ts GROWN): its life settles by its own needs. */
   grown: boolean;
   /** Made with THE SEAS THAT SHRINK's switch on (grown/seas.ts): how far each of its seas has fallen, which `sample` moves every height by. */
@@ -319,6 +322,14 @@ export function* worldSteps(
   if (kind === 'salt' && DRIED.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
   if (SHRUNK.seas && canShrink(world)) world.worn = true;
   if (world.worn === true) world.seas = yield* bookSteps(world, (w, x, y, z, fp) => sampleBefore(w, x, y, z, fp, false));
+  if (REEFS.reefs) {
+    const reefs = yield* reefSteps(world, (x, y, z, fp) => {
+      const h = groundRaw(world, x, y, z, fp, false);
+      // (Its seas have settled before: in one that fell no hot place builds a string, it is as if land lay there.)
+      return world.seas !== undefined && h < 0 && fallAt(world.seas, x, y, z, false) ? 0 : h;
+    });
+    if (reefs !== undefined) world.reefs = reefs;
+  }
   return world;
 }
 
@@ -409,6 +420,7 @@ const smoothSlope = (edge0: number, edge1: number, x: number): number => {
  * height. Without `withSlope` the slope in OUT is left as it was (cheaper: the tiles work it out from their neighbours).
  */
 export function sample(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  if (w.reefs !== undefined) LAID[1] = 1;
   const h = sampleBefore(w, x, y, z, footprint, withSlope);
   return w.seas === undefined ? h : movedBy(w.seas, x, y, z, h, withSlope, OUT, RAW);
 }
@@ -420,6 +432,24 @@ export function sampleBefore(w: World, x: number, y: number, z: number, footprin
 
 /** The noise ground itself, under round eight's finish (finish.ts). */
 function sampleRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  // (REEFS AND RINGS, grown/reefs.ts: islands and reefs on it, or the ground as it is.)
+  if (w.reefs === undefined) return groundRaw(w, x, y, z, footprint, withSlope);
+  return reefsAt(w, w.reefs, x, y, z, footprint, withSlope, OUT, groundRaw, askAside);
+}
+
+const LAST = new Float64Array(7);
+/** The ground's own height, asked in the middle of a reading of another place: what that one has found so far is put back after it. */
+function askAside(w: World, x: number, y: number, z: number, footprint: number): number {
+  LAST.set(OUT);
+  const mode = REUSE[0];
+  REUSE[0] = 0;
+  const h = groundRaw(w, x, y, z, footprint, false);
+  REUSE[0] = mode;
+  OUT.set(LAST);
+  return h;
+}
+
+function groundRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope: boolean): number {
   if (w.dry !== undefined && !isBareUpland(w, x, y, z, footprint)) {
     // (THE DRIED SEA, grown/dry.ts: here the ground is a SALT world's own shape and nothing under it.)
     OUT[0] = saltAt(w, 0, x, y, z, footprint, true);

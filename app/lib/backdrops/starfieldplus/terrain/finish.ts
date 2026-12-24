@@ -9,6 +9,7 @@
  * kind. Ported line for line from the sheet Luke judged (the same numbers come out), so change its look only on his word.
  * A world keeps the switch as it was when the world was made (`World.eight`): tiles and frames never mix the two grounds.
  */
+import { onRim } from './grown/reefs';
 import { snoise } from './noise';
 import type { World } from './planet';
 
@@ -403,7 +404,7 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     const tS = smooth(STEEP_FROM, STEEP_FULL, steep);
     const tH = smooth(HIGH_FROM, HIGH_FULL, h);
     // (No flat planes on a DROWNED world: a stack narrower than a plane would be cut to a pyramid. Nor on a SHATTERED one: on walls as tall as theirs a plane's corners lie kilometres off the ground, and it jumped as you came down.)
-    const t = w.kind === 'drowned' || w.kind === 'shattered' ? 0 : tS > tH ? tS : tH;
+    const t = onRim(w) || w.kind === 'drowned' || w.kind === 'shattered' ? 0 : tS > tH ? tS : tH;
     if (t > 0) {
       fFacet(w, x, y, z, footprint, FACET_D);
       fDetail(w, x, y, z, h + (F_FACET[0] - h) * t, F_COARSE[1] + (F_FACET[1] - F_COARSE[1]) * t, F_COARSE[2] + (F_FACET[2] - F_COARSE[2]) * t, F_COARSE[3] + (F_FACET[3] - F_COARSE[3]) * t, t, footprint);

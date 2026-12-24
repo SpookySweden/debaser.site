@@ -18,11 +18,12 @@ import { GROWN as BEDS } from './grown/bedded';
 import { RELIEF_LAID } from './grown/dry';
 import { COVER, combedAt, groundUnder } from './grown/dunes';
 import { LEFT } from './grown/floor';
-import { smooth, tidy, type Water } from './grown/life';
+import { smooth, sweep, tidy, type Water } from './grown/life';
 import { DRY, FALLEN, LIP, fallAt } from './grown/seas';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
+import { LAID, nearIsle, onIsle } from './grown/reefs';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
@@ -179,7 +180,10 @@ function biomeSlopeOn(w: World, fp: number, own: number): number {
   if (fp >= GROWN_KINDS || landUnder.read === null || onFloor(w)) return BEDS.beds ? UNDER[17] * tall : own;
   const [, , , , off, half, , ice, bal, pool] = UNDER;
   const lake = UNDER[16];
+  // (The land read again may ask the world's own ground, which says anew whether a reef lies there.)
+  const laid = LAID[0];
   landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
+  LAID[0] = laid;
   const steep = BEDS.beds ? UNDER[17] : Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   UNDER[4] = off;
   UNDER[5] = half;
@@ -202,6 +206,8 @@ const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT,
 const MUDS: ReadonlySet<number> = new Set([BIOME.MUD, BIOME.SILT]);
 /** The kinds of ground grown/life.ts settles. */
 const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA, ...BELTS.map(([kind]) => kind)]);
+/** What a crumb of reef may be given to (grown/reefs.ts). */
+const REEFY: ReadonlySet<number> = new Set([BIOME.DEEP, BIOME.SEA, BIOME.SHELF, BIOME.SAND, BIOME.REEF]);
 /** (On a grown world only its dunes and pans, which life was never asked about: elsewhere grown/life.ts has said who lives by the water.) */
 const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT || biome >= BIOME.BARE);
 
@@ -393,7 +399,13 @@ const SLOPE_BESIDE = new Float64Array(1);
 function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number, gi: number, gj: number, net: RiverNet | null, fine: boolean): void {
   facePoint(t.face, a, b, P);
   const fp = footprintAt(t.level, a, b);
-  const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
+  let grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
+  if (grown && w.reefs !== undefined) {
+    // (REEFS AND RINGS, grown/reefs.ts: a string's island keeps its own shape, whose rim and lagoon are finer than the grown land's net; along a coast the reef lies on the grown floor.)
+    LAID[0] = 0;
+    if (nearIsle(w.reefs, P[0], P[1], P[2]) || (UNDER[0] < 0 && UNDER[0] > -0.2)) sample(w, P[0], P[1], P[2], fp, true);
+    if (onIsle(w)) grown = false;
+  }
   landUnder.on = grown;
   let h: number;
   // (CANYONS IN BEDS: where the beds have made the land steeper, how steep it is without them.)
@@ -480,7 +492,7 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
   // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
   if (grown) {
     if (!isSea(t.biome[k])) grownRiver(w, t, k, fp);
-  } else if (net !== null && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
+  } else if (net !== null && !onIsle(w) && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
     riverAt(net, P[0], P[1], P[2], fp, RO);
     if (fine) {
       // Kept for the small streams' pass (`streams`, below).
@@ -585,6 +597,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   if (fine) streams(t, wet);
   // (With small streams in it a tile is tidied by itself: what lies past its edge is asked without them.)
   if (w.grown) tidy(t.biome, TILE, LIVING, fine ? null : (i, j) => beside(w, t, i, j, wet));
+  if (w.reefs !== undefined) sweep(t.biome, TILE, REEFY, BIOME.REEF, 2);
   t.kinds = null;
   t.born = clock;
   t.asked = false;

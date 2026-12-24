@@ -98,6 +98,8 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.HALF_SAND]: ['sepia-ink', 'sepia-paper', 0.5],
   [BIOME.SALT_SAND]: ['sepia-paper', 'moon-ink', 0.3],
   [BIOME.LOOSE_SAND]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
+  // (Its tones are the shallows' own lightest: `reefTones`.)
+  [BIOME.REEF]: ['royal-blue', 'emerald', 0.45, 'moon-ink', 0.22],
 };
 
 /** THE DRIED SEA (grown/dry.ts) on a SALT world: its last pool, a brine, dark and greener than any sea; and its two rims where nothing lives in it: white, and a pale green. */
@@ -280,6 +282,11 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
   return out;
 }
 
+/** REEFS AND RINGS (grown/reefs.ts): a reef has no colour of its own but the lightest of the shallows it stands in, a tone lighter in shade too. In both halves of a table that has two. */
+export function reefTones(out: Uint32Array): void {
+  for (let half = 0; half < out.length; half += BIOMES * TONES) for (let n = 0; n < TONES; n += 1) out[half + BIOME.REEF * TONES + n] = out[half + BIOME.SHELF * TONES + Math.min(TONES - 1, n < 2 ? n + 1 : TONES - 1)];
+}
+
 /** Lightness (as the eye weighs red, green and blue). */
 const lumaOf = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 /**
@@ -367,5 +374,6 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);
+  reefTones(out);
   return out;
 }
