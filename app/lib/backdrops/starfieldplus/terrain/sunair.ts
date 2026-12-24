@@ -389,7 +389,7 @@ export type PlainSky = { is: Uint8Array; one: Int32Array; two: Int32Array; from:
  * A plain sky has some hundreds of inks, each in many cells, and nearly all of them in the next picture too: each gets a number, and a row of this table: what comes of it in each step of the glows (four bits a
  * sun, two suns at the most; 0: not known yet). (Told by its number a cell has its colour at one look; asked for by colour and steps it took three.)
  */
-const SHADE = new Uint32Array(1 << 18);
+const SHADE = new Int32Array(1 << 18);
 /** Its rows with one sun, and with two. */
 const MOST_SHADES = [0, 4096, 1024];
 const SHADE_INK = new Int32Array(4096);
@@ -415,7 +415,12 @@ function shadeless(): void {
   shades = 0;
   SHADE_AT.fill(0);
 }
-const shaded = (at: number, bits: number): number => (SHADE[at] = laid(SHADE_INK[at >> bits] >>> 0, at & ((1 << bits) - 1)));
+/** (Whole numbers with a sign, all of these: an ink over 2 ** 31 goes through floating point and back for every cell it is asked for.) */
+function shaded(at: number, bits: number): number {
+  const c = laid(SHADE_INK[at >> bits] >>> 0, at & ((1 << bits) - 1)) | 0;
+  SHADE[at] = c;
+  return c;
+}
 /** The dither's sixteen levels in whole numbers: `BAYER4[d] >= turns` is `LEVELS[d] >= turns * 16 - 0.5`. */
 const LEVELS = Int32Array.from(BAYER4, (bayer) => Math.round(bayer * 16 - 0.5));
 /**
@@ -482,8 +487,9 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
               const d = (q & 3) + row;
               const key = (a + offs[d]) | 0;
               const place = (levels[d] >= turns ? two : one) + (key > most ? most : key);
-              const c = known[place];
-              pixels[i] = c === 0 ? shaded(place, bits) : c;
+              let c = known[place];
+              if (c === 0) c = shaded(place, bits);
+              pixels[i] = c;
             }
           }
           continue;
@@ -514,8 +520,9 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
             const key = (a + off) | 0;
             const p = (b + off) | 0;
             const place = (levels[d] >= turns ? two : one) + (key > most ? most : key) + ((p > most ? most : p) << 4);
-            const c = known[place];
-            pixels[i] = c === 0 ? shaded(place, bits) : c;
+            let c = known[place];
+            if (c === 0) c = shaded(place, bits);
+            pixels[i] = c;
           }
         }
         continue;
@@ -590,12 +597,23 @@ export function nearRows(pixels: Uint32Array, width: number, ys: number, ye: num
     }
   }
   for (let y = ys, o = 0; y <= ye; y += 1) for (let x = xs, i = y * width + xs; x <= xe; x += 1, i += 1, o += 1) {
-    const c = later ? (BAYER4[(x & 3) + ((y & 3) << 2)] >= turns ? two : one) >>> 0 : pixels[i];
+    const c = later ? (BAYER4[(x & 3) + ((y & 3) << 2)] >= turns ? two : one) : pixels[i] | 0;
     const key = NEAR_KEY[o];
     pixels[i] = key === 0 ? c : laidOnce(c, key);
   }
 }
 const NEAR_KEY = new Int32Array(64);
+/** `litNear` where no sun's core reaches: a cell on the line between the ground and the sky. */
+export function litLine(c: number, d: number, k: Float64Array, t: number): number {
+  const off = OFFS[d];
+  const suns = GLOWS.length;
+  let key = 0;
+  for (let n = 0; n < suns; n += 1) {
+    const p = ((k[n] + (k[suns + n] - k[n]) * t) * STEPS + off) | 0;
+    key |= (p > STEPS ? STEPS : p) << (n * 4);
+  }
+  return key === 0 ? c : laidOnce(c | 0, key);
+}
 /** The way of the cell in hand, in the facing frame (`nearGlow`). */
 const CAM = new Float64Array(9);
 /** How far from a sun its glow is worked out for every cell (the square of it, in its core's widths). */
@@ -676,6 +694,11 @@ export function fireRows(pixels: Uint32Array, width: number, ys: number, ye: num
   const suns = GLOWS.length;
   const from = FIRE_FROM;
   const step = FIRE_STEP;
+  const fired = FIRED;
+  const comes = COMES;
+  const offs = OFFS;
+  const dither = BAYER4;
+  const most = TONES;
   for (let xs = x; xs <= xe; xs += size, up += 1, low += 1, bi += 1) {
     const d00 = deck[up];
     const d10 = deck[up + 1];
@@ -704,14 +727,15 @@ export function fireRows(pixels: Uint32Array, width: number, ys: number, ye: num
         const more = step[0];
         for (let j = 0; j < many; j += 1) {
           const d = ((xs + j) & 3) + row;
-          const t = left + by * j + BAYER4[d];
+          const bayer = dither[d];
+          const t = left + by * j + bayer;
           if (t < 1) continue;
-          const tone = t >= TONES ? TONES - 1 : (t | 0) - 1;
-          const id = tone * 4 + ((haze + BAYER4[d]) | 0);
-          const p = ((glow + more * j) * COMES[tone] + OFFS[d]) | 0;
+          const tone = t >= most ? most - 1 : (t | 0) - 1;
+          const id = tone * 4 + ((haze + bayer) | 0);
+          const p = ((glow + more * j) * comes[tone] + offs[d]) | 0;
           const key = id * 9 + (p > 8 ? 8 : p);
-          const c = inks[id];
-          pixels[i + j] = FIRED[key << 1] === (c | 0) ? FIRED[(key << 1) + 1] : fire(c, key);
+          const place = key << 1;
+          pixels[i + j] = fired[place] === (inks[id] | 0) ? fired[place + 1] : fire(inks[id], key);
         }
         continue;
       }
@@ -726,8 +750,8 @@ export function fireRows(pixels: Uint32Array, width: number, ys: number, ye: num
           const p = ((from[n] + step[n] * j) * COMES[n * TONES + tone] + OFFS[d]) | 0;
           key = (key * 9 + (p > 8 ? 8 : p)) | 0;
         }
-        const c = inks[id];
-        pixels[i + j] = FIRED[key << 1] === (c | 0) ? FIRED[(key << 1) + 1] : fire(c, key);
+        const place = key << 1;
+        pixels[i + j] = fired[place] === (inks[id] | 0) ? fired[place + 1] : fire(inks[id], key);
       }
     }
   }
@@ -765,7 +789,7 @@ function fire(c: number, key: number): number {
   }
   FIRED[key * 2] = c;
   FIRED[key * 2 + 1] = ink;
-  return ink;
+  return ink | 0;
 }
 /** A cloud before a sun itself (`k` its core: `coreAt`): thin, it hardly dims it; thick, a pale place shows where it is. */
 export function burning(c: number, k: number, n: number, thick: number, bayer: number): number {
