@@ -96,6 +96,9 @@ Its proof: `Temp/check-terrain-dunes.cjs`; its bench and film: `Temp/dunes/`.
 Five lands on one world, each with its own switch, all off: rain (above, `GROWN.rain`), who lives where (`GROWN.on`, `grown/life.ts`), dunes (above, `GROWN.dunes`), thirst (`GROWN.thirst`, `grown/thirst.ts`: bands of
 green where rain falls short), a SALT world's dried sea (`GROWN.dry`, `grown/dry.ts`), and fire (`GROWN_FIRE.on`, `grown/fire.ts`; nothing of it is drawn yet). Every kind of ground is in `biome.ts` `BIOME`, once; a new one
 goes at its end and `Temp/check-lands-together.cjs` says which list hasn't got it. Its bench, with every switch by name: `Temp/lands-together/lib.cjs`.
+Who asks whom: every life, dune and fire asks the land that is drawn through `terrain/under.ts` (`landUnder`, `lieOf`: height, water, slope; a file of its own so that nothing loads in a ring). `grown/banks.ts` says where a grown
+river's low banks and reeds lie, `grown/fire-grown.ts` lets the fire's helper thread grow the same land. One order in a sample (`tiles.ts` `bakeSample`): water, dried floor and salt, damp banks, loose sand, who lives there, bands.
+`grown/live.ts` grows the land early (from orbit, the middle of the picture first, kept for three worlds); no world is shown before its coarse land is in. Checks: `check-lands-together.cjs`; the laptop's: `Temp/lands-together/fall.cjs`, `laptop.cjs`.
 
 ## Galaxies meeting on the map (2026-12-23)
 

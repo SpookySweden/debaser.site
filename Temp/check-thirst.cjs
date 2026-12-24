@@ -98,7 +98,7 @@ if (process.argv.includes('--plants')) (async () => {
     claim('STILL', n > 1200 && miss[1] <= miss[0] + n * 0.01, `of ${n} samples in belts that tiles 9 and 11 deep share ${miss[1]} are another kind (${miss[0]} without the pattern)`);
   }
   if (wants('HEIGHTS')) {
-    const h = heights(L, [2, 4, 16, 28]); const [least, most] = [Math.min(...h.share), Math.max(...h.share)]; const jump = Math.max(...h.jump);
+    const h = heights(L, [2, 4, 16, 28, 3, 5, 7, 12]); const [least, most] = [Math.min(...h.share), Math.max(...h.share)]; const jump = Math.max(...h.jump);
     claim('HEIGHTS', h.n > 900 && most - least <= 0.06 && jump <= 0.12, `green in the belt, tiles 3 to 10 deep: ${h.share.map((v) => (100 * v).toFixed(0)).join(', ')}% of ${h.n} places; changing by more than half from one to the next at most ${(100 * jump).toFixed(1)}%`);
   }
   if (wants('GROWS')) {
