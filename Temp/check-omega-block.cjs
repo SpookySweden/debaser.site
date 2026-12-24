@@ -15,7 +15,7 @@
  *     esc: turned, ESC is B; on the map it is the sky's own, and brings you out of a galaxy, with motion on and off;
  *     helper: waited for while it can't be started yet, ended when it fails, and when another sky takes over;
  *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
- *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, leak, esc
+ *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, clock, leak, esc
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -24,18 +24,26 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
   slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
-  seam: ['block.ts', 'grid[(row + y0) * bw + col] += light;', 'grid[(row + y0) * bw + col] += row > bh / 3 ? light : light * 0.5;'],
-  copies: ['block.ts', 'if ((k & 1 && !down) || (k & 2 && !deeper)) continue;', 'if (k > 0) continue;'],
+  seam: ['block-room.ts', 'hitForce[n] = light;', 'hitForce[n] = fy > y0 + bh / 3 ? light : light * 0.5;'],
+  copies: ['block-room.ts', 'if (light <= LEAST) continue;', 'if (k > 0 || light <= LEAST) continue;'],
   face: ['block-life.ts', 'if (Math.abs(pz) < reach[i]) continue;', 'if (Math.abs(pz) < HALF_CUT) continue;'],
-  edge: ['block.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
+  edge: ['block-room.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
   home: ['block.ts', 'if (to >= 1) land(b);', 'if (to >= 1) Object.assign(b, { way: null, angle: 1 });'],
+  // (`clock`: steps counted, not time.)
+  clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
+  // The block named before the sky, so that the builder cuts the sky up for everybody.
+  order: ['block-far.ts', "export { surveyEngine } from './survey';\n", ''],
+  // The block fetched with the page, for everybody; fetched for any of its words; its engine never taken up.
+  heavy: ['block-door.ts', "import { surveyEngine } from './survey';", "import { surveyEngine } from './survey';\nimport { D } from './block-fields';\nexport const depth = D;"],
+  early: ['block-door.ts', 'if (name === BLOCK.on) fetchBlock();', 'fetchBlock();'],
+  deaf: ['block-door.ts', 'block?.blockEngine ?? surveyEngine', 'surveyEngine'],
   leak: ['block.ts', 'if (b === undefined) return OURS.has(name) ?', "if (b === undefined) return OURS.has(name) || name === 'wheel-in' ?"],
 };
 const opt = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : null);
@@ -51,17 +59,18 @@ if (process.argv.includes('--plants')) {
   process.exit(missed === 0 ? 0 : 1);
 }
 const [only, plant] = [opt('only'), opt('plant')];
-const e = block(
-  plant === null
-    ? null
-    : (file, source) => {
-        const [name, from, to] = PLANTS[plant];
-        if (path.basename(file) !== name) return source;
-        assert.equal(source.split(from).length, 2, `the plant "${plant}" still has its line`);
-        return source.replace(from, () => to);
-      },
-);
+const planted = (file, source) => {
+  if (plant === null || path.basename(file) !== PLANTS[plant][0]) return source;
+  const [, from, to] = PLANTS[plant];
+  assert.equal(source.split(from).length, 2, `the plant "${plant}" still has its line`);
+  return source.replace(from, () => to);
+};
+/** Each time the door fetches the block. */
+globalThis.fetchedBlock = [];
+const e = block((file, source) => (path.basename(file) === 'block-door.ts' ? planted(file, source).replace("[import('./block-far'), boot]", "[(globalThis.fetchedBlock.push('block-far.ts'), import('./block-far')), boot]") : planted(file, source)));
 const { B, F, L, R, C, S, V, BLOCK, blockLines } = e;
+const { PUT } = e.lib('cyclical/block-room.ts');
+PUT.all = true;
 const { W, H } = R;
 let claims = 0;
 const wrong = [];
@@ -236,7 +245,7 @@ part('first', () => {
         if (!there.has(i) && shown[i] !== 0) extra += 1;
       }
     }
-    ok(missing === 0 && extra === 0 && B.PUT.is === galaxies, `as points, the chart's middle at ${x.toFixed(3)}, ${y.toFixed(3)}: ${galaxies} galaxies in their own cells and no other (${missing} missing, ${extra} too many, ${B.PUT.is} drawn)`);
+    ok(missing === 0 && extra === 0 && PUT.is === galaxies, `as points, the chart's middle at ${x.toFixed(3)}, ${y.toFixed(3)}: ${galaxies} galaxies in their own cells and no other (${missing} missing, ${extra} too many, ${PUT.is} drawn)`);
     run.b.off = 0;
   }
 });
@@ -271,7 +280,7 @@ part('law', () => {
     const living = matterIn.reduce((n, gone) => n + (gone === 1 ? 0 : 1), 0);
     const at = (angle) => {
       Object.assign(run.b, { angle, cuts: 1, off: 1 });
-      return [run.draw(), B.PUT.is, B.PUT.light];
+      return [run.draw(), PUT.is, PUT.light];
     };
     const [nought, shown, light] = at(0);
     // (On a grid this shape the whole chart is on the screen to within a cell's width of its edge.)
@@ -296,9 +305,12 @@ part('turn', () => {
   run.step(60, 0);
   const rest = run.b.angle;
   const cut = run.draw();
+  run.step(200, 0);
+  const settled = run.draw();
+  ok(run.b.cut !== null && run.b.off === 0 && off(cut, settled) > 0, 'let go, the cut is drawn as a map of its own');
   run.step(120, 0);
-  run.b.shotFor = '';
-  ok(run.b.angle === rest && off(cut, run.draw()) === 0, `let go, it rests (${rest.toFixed(1)} degrees, and nothing moves)`);
+  run.b.room.of = run.b.behind.of = '';
+  ok(run.b.angle === rest && off(settled, run.draw()) === 0, `and it rests (${rest.toFixed(1)} degrees, and nothing moves)`);
   ok(off(before, cut) > 5000, 'the cut is another picture');
   ok(blockLines(run.says())[0] === `TURNED ${Math.round(rest)}°`, `it says so: ${blockLines(run.says()).join(' / ')}`);
   run.act(BLOCK.map);
@@ -361,6 +373,23 @@ part('turn', () => {
   ok(kept.some((n) => n > 0), `at rest it is drawn again, and shows what has moved, within ${kept.findIndex((n) => n > 0) + 1} pictures`);
 });
 
+part('clock', () => {
+  // Five seconds held: at sixty pictures a second, and on a machine that manages ten, three steps at a time.
+  const after = (pictures, steps) => {
+    const run = turned();
+    run.act(BLOCK.turn);
+    for (let k = 0; k < pictures * 5; k += 1) {
+      e.clock.now += 1000 / pictures;
+      run.step(steps, 0);
+    }
+    return run.b.angle;
+  };
+  const [quick, slow] = [after(60, 1), after(10, 3)];
+  ok(quick > 80 && Math.abs(slow - quick) < 6, `held five seconds it turns as far on a slow machine (${slow.toFixed(1)} degrees) as on a quick one (${quick.toFixed(1)})`);
+  const twice = after(30, 2);
+  ok(Math.abs(twice - quick) < 3, `and at thirty pictures a second, two steps each (${twice.toFixed(1)})`);
+});
+
 /* ---------------------------------------------------------------- 5. letting more in */
 part('more', () => {
   const run = turned();
@@ -370,24 +399,28 @@ part('more', () => {
     let all = run.b.places.places.count;
     const { matterIn } = run.state.cosmos.rails;
     for (let i = 0; i < matterIn.length; i += 1) if (matterIn[i] !== 1) all += 1;
-    ok(Math.abs(B.PUT.light / all - 1) < 0.04, `twelve cuts, turned ${angle}: as much light as all the block's galaxies (${B.PUT.light.toFixed(0)} of ${all})`);
-    // A seam: a row where the light steps. (Eight rows on each side of it, against the usual step.)
-    const { y0, bh } = V.fitBox(run.env.w, run.env.h);
-    const rows = Array.from({ length: bh }, (_, y) => shown.subarray((y0 + y) * run.env.w, (y0 + y + 1) * run.env.w).reduce((sum, p) => sum + ((p >>> 8) & 255), 0));
+    ok(Math.abs(PUT.light / all - 1) < 0.04, `twelve cuts, turned ${angle}: as much light as all the block's galaxies (${PUT.light.toFixed(0)} of ${all})`);
+    // A seam: a row where the light steps, and stays so.
+    // (NO BARS: of its middle, where none of its light is gone.)
+    const box = V.fitBox(run.env.w, run.env.h);
+    const [y0, bh, from, to] = [box.y0 + Math.ceil(box.bh * 0.1), Math.floor(box.bh * 0.8), box.x0 + (box.bw >> 2), box.x0 + ((box.bw * 3) >> 2)];
+    const rows = Array.from({ length: bh }, (_, y) => shown.subarray((y0 + y) * run.env.w + from, (y0 + y) * run.env.w + to).reduce((sum, p) => sum + ((p >>> 8) & 255), 0));
     const mid = rows.reduce((x, y) => x + y, 0) / bh;
+    // (Ten rows on each side; the web's own knots come and go within them.)
     let step = 0;
-    for (let y = 2; y < bh - 2; y += 1) step = Math.max(step, Math.abs(rows[y] + rows[y + 1] - rows[y - 1] - rows[y - 2]) / (2 * mid));
-    ok(step < 0.2, `and no seam across it (the largest step from row to row ${(100 * step).toFixed(0)}% of the usual row)`);
-    const most = shown.reduce((top, p) => Math.max(top, Math.min(p & 255, (p >>> 8) & 255, (p >>> 16) & 255)), 0);
+    const over = (from) => rows.slice(from, from + 10).reduce((x, y) => x + y, 0) / 10;
+    for (let y = 30; y < bh - 30; y += 1) step = Math.max(step, Math.abs(over(y) - over(y - 10)) / mid);
+    ok(step < 0.36, `and no seam across it (the largest step from row to row ${(100 * step).toFixed(0)}% of the usual row)`);
+    const most = shown.reduce((n, p) => n + (Math.min(p & 255, (p >>> 8) & 255, (p >>> 16) & 255) > 215 ? 1 : 0), 0) / shown.length;
     const mean = shown.reduce((sum, p) => sum + ((p >>> 8) & 255), 0) / shown.length;
-    ok(most < 215 && mean < 120, `and it is not white (the brightest cell ${most}, the mean ${mean.toFixed(0)} of 255)`);
+    ok(most < 0.06 && mean < 100, `and it is not white (${(100 * most).toFixed(1)} in 100 cells near it, the mean ${mean.toFixed(0)} of 255)`);
   }
-  const said = [1, 1.4, 1.6, 4.8, 11.8, 12].map((cuts) => blockLines({ ...run.says(), view: 'cut', cuts })[1].replace(' LET IN', ''));
-  ok(said.join() === '1 CUT OF 12,1 CUT OF 12,2 CUTS OF 12,5 CUTS OF 12,11 CUTS OF 12,ALL 12 CUTS', `the words count whole cuts (${said.join(', ')})`);
+  const said = [1, 1.4, 1.6, 4.8, 11.8, 12].map((cuts) => blockLines({ ...run.says(), view: 'cut', cuts })[1].replace(' LET IN', '').replace(' · DRAWS SLOWER', '*'));
+  ok(said.join() === '1 CUT OF 12,1 CUT OF 12,2 CUTS OF 12,5 CUTS OF 12*,11 CUTS OF 12*,ALL 12 CUTS*', `the words count whole cuts, and say with much let in that it draws slower (*: ${said.join(', ')})`);
   Object.assign(run.b, { angle: 0, cuts: 1, off: 0 });
   run.act(BLOCK.more);
   run.step(420, 0);
-  ok(run.b.cuts === 12 && blockLines(run.says())[1] === 'ALL 12 CUTS LET IN', `held, it lets in all there is (${blockLines(run.says()).join(' / ')})`);
+  ok(run.b.cuts === 12 && blockLines(run.says())[1] === 'ALL 12 CUTS LET IN · DRAWS SLOWER', `held, it lets in all there is (${blockLines(run.says()).join(' / ')})`);
   run.act(BLOCK.less);
   run.step(420, 0);
   run.act(BLOCK.moreStop);
@@ -513,21 +546,90 @@ part('calm', () => {
   ok(B.blockHere().view === 'map' && B.blockOf(run.state).off === 0, 'and home at once');
 });
 
-/* ---------------------------------------------------------------- 8. the page */
+/* ---------------------------------------------------------------- 8. the door: nothing of the block until it is asked for */
+part('door', () => {
+  // What the page and the thread load with themselves, followed from file to file (what is only a type is not loaded, and `import()` comes later).
+  const BASE = path.join(REPO, 'app', 'lib', 'backdrops');
+  const seen = new Set();
+  const follow = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const source = planted(file, fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const [, what, from] of source.matchAll(/^(?:import|export)\s+(type\s|[^'";]*?\bfrom\s+)?['"](\.[^'"]+)['"]/gm)) {
+      if (what !== undefined && what.startsWith('type')) continue;
+      const base = path.resolve(path.dirname(file), from);
+      const there = [`${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts')].find((one) => fs.existsSync(one));
+      if (there !== undefined) follow(there);
+    }
+  };
+  ['app/lib/backdrops/backdrop.worker.ts', 'app/components/backdrops/Backdrops.tsx', 'app/BackdropThreads.tsx'].forEach((file) => follow(path.join(REPO, file)));
+  const loaded = [...seen].filter((file) => path.dirname(file) === path.join(BASE, 'cyclical')).map((file) => path.basename(file));
+  const ours = loaded.filter((name) => /^block/.test(name)).sort();
+  ok(loaded.includes('survey.ts') && ours.join() === 'block-door.ts,block-words.ts', `of the block the page and the thread load only the door and its words (${ours.join(', ')}; ${seen.size} files followed)`);
+  const far = planted('block-far.ts', fs.readFileSync(path.join(BASE, 'cyclical', 'block-far.ts'), 'utf8').replace(/\r\n/g, '\n'));
+  const named = [...far.matchAll(/^(?:import|export)[^'";]*['"]([^'"]+)['"]/gm)].map(([, from]) => from);
+  ok(named.join() === './survey,./block', `what is fetched names the sky first, then the block (${named.join(', ')})`);
+});
+/** (Files are fetched, so this part waits: it runs after the others.) */
+async function door() {
+  const fetched = globalThis.fetchedBlock;
+  const { omegaDoor, blockHere } = e.lib('cyclical/block-door.ts');
+  const [run, plain] = [omegaDoor, V.surveyEngine].map((engine) => sky(e, { f: 0.45, w: 240, h: 135, engine }));
+  // (The same steps at the same moments: they have one clock between them.)
+  const both = (count) => {
+    const at = e.clock.now;
+    plain.step(count);
+    e.clock.now = at;
+    run.step(count);
+  };
+  const settle = () => new Promise((done) => setTimeout(done, 50));
+  both(3);
+  Object.values(BLOCK).filter((name) => name !== BLOCK.on).forEach((name) => run.act(name));
+  await settle();
+  const before = B.blockOf(run.state);
+  run.act(BLOCK.turn);
+  ok(fetched.length === 0 && before === undefined && blockHere() === null, `none of its words but the first fetches it (fetched ${fetched.length} times)`);
+  [plain, run].forEach((one) => one.act('survey'));
+  both(90);
+  ok(off(run.draw(), plain.draw()) === 0, 'and the sky is as without it, dot for dot');
+  run.act(BLOCK.on);
+  ok(B.blockOf(run.state) === undefined, 'asked for, it is fetched first, and the sky goes on');
+  both(5);
+  await settle();
+  both(5);
+  ok(fetched.length === 1 && off(run.draw(), plain.draw()) === 0, `its file is there (fetched ${fetched.length} time) and nothing of it shows until it is asked for again`);
+  run.act(BLOCK.on);
+  run.step(110);
+  const b = B.blockOf(run.state);
+  ok(b !== undefined && omegaDoor.marks(run.state, run.values, run.env)?.block?.view === 'map', 'asked again, as the page does, it is on and says so');
+  run.act(BLOCK.turn);
+  run.step(60, 4);
+  run.act(BLOCK.turnStop);
+  ok(b !== undefined && b.angle > 1, `and it turns (${b?.angle.toFixed(1)} degrees)`);
+}
+
+/* ---------------------------------------------------------------- 9. the page */
 part('page', () => {
   const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
   const words = e.lib('cyclical/block-words.ts');
   ok(words.blockAsked('?block=1') && words.blockAsked('?a=2&block=1') && !words.blockAsked('') && !words.blockAsked('?block=0') && !words.blockAsked('?block'), 'on only when the address ends in block=1');
   ok(/if \(!wanted \|\| left \|\| id === null\) return null;/.test(read('app/components/backdrops/OmegaBlock.tsx')), 'the strip is nothing at all without it');
-  ok(/import\('\.\/cyclical\/block-boot'\)/.test(read('app/lib/backdrops/backdrop.worker.ts')) && /cyclical\/block-boot/.test(read('app/BackdropThreads.tsx')), 'both threads know where the helper is');
+  ok(/import\('\.\/block-boot'\)/.test(read('app/lib/backdrops/cyclical/block-door.ts')), 'whoever fetches the block knows where its helper is');
   const code = ['block.ts', 'block-life.ts', 'block-fields.ts', 'block-thread.ts', 'block-words.ts'].map((name) => read(`app/lib/backdrops/cyclical/${name}`)).join('\n');
   ok(!/Math\.random|Date\.now/.test(code), 'nothing in it is by chance or by its own clock');
 });
 
-console.log(`${claims} claims, ${wrong.length} red`);
-if (plant !== null) {
-  // (A plant is caught by a claim that ran and went red, never by a crash.)
-  console.log(wrong.length > 0 ? `CAUGHT: ${plant}` : `NOT CAUGHT: ${plant}`);
-  process.exit(wrong.length > 0 ? 0 : 1);
+async function end() {
+  if (only === null || only.split(',').includes('door')) await door();
+  console.log(`${claims} claims, ${wrong.length} red`);
+  if (plant !== null) {
+    // (A plant is caught by a claim that ran and went red, never by a crash.)
+    console.log(wrong.length > 0 ? `CAUGHT: ${plant}` : `NOT CAUGHT: ${plant}`);
+    process.exit(wrong.length > 0 ? 0 : 1);
+  }
+  if (claims === 0 || wrong.length > 0) process.exit(1);
 }
-if (claims === 0 || wrong.length > 0) process.exit(1);
+end().catch((failure) => {
+  console.error(failure);
+  process.exit(2);
+});

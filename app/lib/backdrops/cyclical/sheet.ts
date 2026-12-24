@@ -5,6 +5,17 @@
  */
 export const SHEET = { flat: false };
 
+/** `ask`, of a map that goes round, whatever this moment's does (THE BLOCK's room). */
+export function goingRound<T>(ask: () => T): T {
+  const { flat } = SHEET;
+  SHEET.flat = false;
+  try {
+    return ask();
+  } finally {
+    SHEET.flat = flat;
+  }
+}
+
 /** `v` brought into the first `span` of a side that goes round; on a flat sheet, as it is. */
 export const foldOn = (v: number, span: number): number => (SHEET.flat ? v : v - span * Math.floor(v / span));
 /** The way from one place to another: the short way round, or on a flat sheet the only one. */

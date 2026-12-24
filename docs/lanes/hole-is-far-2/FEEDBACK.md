@@ -18,3 +18,6 @@ Measured again on 36 roads each: main has it too, 2 of 761 passages between a ga
 1. THE JUMP: one picture in about 400 passages, coming out of a galaxy, 11 to 19 pixels. Seeds: roads 27 and 36 of check-omega-rolls with 36 roads.
 2. THE TURN: on the way to a marked star one picture turned the view by 79.6 degrees. Seed: galaxy 65, the same clicks. A visitor notices this one more, so it comes first if you must choose.
 For each: the cause in one line, the mend, the check with the seed's road in it, red before and green after. Don't widen the 2.7. Its last commit: ROLL JUMP READY.
+
+## 12:59Z, 24 December: more about the two rare faults, for claude/roll-jump (after READY)
+Measured on 72 roads each: neither is new; the site of 23 December has them just as often (about once in 780 passages, up to 22 pixels). **All the jumps fall on roads the check rolls as a SLOW machine;** on the quick ones none is over 2.1 cells. So look for work cut short by the clock as the galaxy hands over to the map. One more of that kind: road 63, how far in one is jumps on the web, one picture. Seeds: roads 27, 36, 63; galaxy 65 for the turn of 79.6 degrees. The full 72 roads run on your READY commit.

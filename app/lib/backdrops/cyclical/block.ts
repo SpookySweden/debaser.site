@@ -1,28 +1,32 @@
-import { dye, mix, pixel, type Engine, type EngineEnv, type Palette } from '../engine';
+import type { Engine, EngineEnv, Palette } from '../engine';
 import type { Values } from '../knobs';
+import { fillCut, makeCut, metersOf, type CutMap } from './block-cut';
 import { D } from './block-fields';
-import { EDGE, HALF_CUT, SOFT, standOf } from './block-life';
+import { HALF_CUT } from './block-life';
+import { layHoles, layRoom, newRoom, openWith, paintRoom, type Look, type Room, type Things } from './block-room';
+import type { Turn } from './block-slice';
 import { blockStarter, startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
 import { BLOCK, CUTS, type BlockSays } from './block-words';
-import { spreadAt } from './cosmology';
-import { trueRails } from './drawing-out';
-import { SHEET } from './sheet';
+import { forgetGo, goOf } from './click-go';
 import { ease, RESCALE_FROM, SPREAD_TO, STILL_FROM } from './cycle';
 import type { OmegaState } from './dive';
-import { BY_HOLE } from './drawing-in';
-import { FALL, H, W, type Detail } from './rails';
-import { holeThere } from './rim-look';
-import { CYCLICAL_CLOCK, discOf, minutesOf, panesShown, viewAt, type CyclicalState } from './sim';
-import { charted, fitBox, SURVEY, SURVEY_ACTION, surveyEngine, surveying } from './survey';
+import { trueRails } from './drawing-out';
+import { advance, H, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { CYCLICAL_CLOCK, minutesOf, panesShown, type CyclicalState } from './sim';
+import { charted, fitBox, letGalaxyGo, SURVEY_ACTION, surveyEngine, surveying } from './survey';
 
 /**
- * THE BLOCK, a rough one to turn (off unless the address asks for it, `block-words.ts`): WHOLE's chart as one cut through a block of
+ * THE BLOCK, to turn (off unless the address asks for it, `block-words.ts`): WHOLE's chart as one cut through a block of
  * universe `W` by `H` by `D`. The cut turns about the long line across the screen, and can be made thicker until all of the block
- * is in it. Every galaxy is a plain point: the map's own from the map as it runs, the others from a helper thread
- * (`block-thread.ts`), asked again every few seconds.
+ * is in it. The map's own galaxies are the map's as it runs; the others come from a helper thread (`block-thread.ts`).
  *
- * It lies over `survey.ts`'s engine as that lies over `dive.ts`'s. With the switch off every call goes straight through. On the
- * first cut, at rest, the picture is WHOLE's own; as the cut leaves it the points take its place.
+ * It lies over `survey.ts`'s engine as that lies over `dive.ts`'s. With the switch off every call goes straight through.
+ *
+ * - ON THE FIRST CUT, at rest, the picture is WHOLE's own.
+ * - WHILE IT TURNS it is the room (`block-room.ts`): the cut, and the block going on behind it and before it.
+ * - AT REST ON ANOTHER CUT, what lies on that cut is made into a map of its own (`block-cut.ts`) and put in the universe's place
+ *   (`takeCut`): WHOLE draws it, names what is pointed at, goes into what is clicked. The room stays behind it, faint. Turned
+ *   again, or taken home, the universe is put back first (`giveBack`), so nothing of the first cut ever changes.
  *
  * A place on the cut: `x` across, `v` along the cut (down the screen), `w` off it. Turned by `a` about a middle (y, z):
  * v = dy cos a + dz sin a, w = dz cos a - dy sin a. The block goes round on every side. A galaxy shows while its w is within its own
@@ -33,22 +37,26 @@ import { charted, fitBox, SURVEY, SURVEY_ACTION, surveyEngine, surveying } from 
  * `turn`: degrees a second. `grow`: how fast more is let in (a second, on the logarithm). `soft`: the share of the way to its speed
  * each step. `leave`: steps from the map's own picture to the points. `back`: degrees a second on the way home.
  * `every`: how often places are asked for (ms), turned and on the map. `wait`: how long a helper is waited for before it is given up
- * (ms). `again`: at rest, one picture in so many is drawn afresh.
+ * (ms). `again`: at rest, one picture in so many is drawn afresh. `rest`: steps at rest before the cut is asked for. `fresh`: how much of the
+ * cycle goes by before it is asked for again. `moves`: how fast the room's light comes up and goes as it starts and stops.
  */
-export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, mapEvery: 8000, wait: 15_000, still: 15, again: 15 };
-/** How bright a square is: `first`, how many galaxies in it make it half as bright as it gets on one cut; `more`, how much that rises with each galaxy a square holds on the average; `top`, the brightest, toward the ink. */
-export const POINTS = { first: 0.35, more: 1.6, top: 0.92 };
+export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, mapEvery: 8000, wait: 15_000, still: 15, again: 15, rest: 8, fresh: 0.0006, moves: 0.05 };
 /** What motion off steps the thickness through. */
 const STILL_CUTS = [1, 2, 3, 4, 6, 8, CUTS];
 /** The shares of the block's galaxies each DETAIL shows. */
 const SHARE: Record<Detail, number> = { high: 1, medium: 0.5, low: 0.25 };
-/** How many galaxies the map and the whole block hold at HIGH, for how bright a square is. */
-const MAP_COUNT = 18_050;
 
 type Middle = { x: number; y: number; z: number };
 /** A turn that runs by itself: home, or back to where the cut was left. */
 type Way = { at: number; steps: number; angle: [number, number]; cuts: [number, number]; middle: [Middle, Middle] | null };
 type Places = Extract<FromBlockThread, { type: 'places' }>;
+type Sliced = Extract<FromBlockThread, { type: 'slice' }>;
+type Universe = { cycle: Cycle & HolePlaces; rails: RailState };
+/** A cut in the universe's place: the universe as it was (kept running), the cut as a map, whether somebody has gone in from it, whether it is on its way out. */
+type Taken = { first: Universe; map: CutMap; entered: boolean; leaving: boolean; fresh: number };
+
+/** A painted room, what it was painted for, and how many pictures ago. */
+type Painting = { room: Room; of: string; age: number };
 
 export type Block = {
   /** Degrees turned, and how fast (a second); cuts let in, and how fast (on the logarithm). */
@@ -76,10 +84,20 @@ export type Block = {
   since: number;
   places: Places | null;
   askedAt: number;
-  /** The points as last drawn, what they were drawn for, and how many pictures ago. */
-  shot: Uint32Array;
-  shotFor: string;
-  shotAge: number;
+  /** One cut as last heard, and the one in the universe's place. */
+  sliced: Sliced | null;
+  cut: Taken | null;
+  /** The time it has turned up to (real ms): a machine that draws few pictures turns farther in each. */
+  clock: number;
+  /** Steps at rest; how much the room's light has come up with its moving (0 to 1); where the hand went down. */
+  rested: number;
+  /** Steps since the map under the room was last moved on. */
+  unseen: number;
+  moving: number;
+  pressed: { x: number; y: number } | null;
+  /** The room as last painted, and what lies behind a cut that is a map. */
+  room: Painting;
+  behind: Painting;
   /** The words as last sent, and the marks they went with. */
   told: string;
   marks: object;
@@ -109,7 +127,7 @@ const onMap = (b: Block): boolean => b.angle === 0 && b.cuts <= 1 && Math.abs(b.
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: 0, turn: 0, more: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, shot: new Uint32Array(0), shotFor: '', shotAge: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: { room: newRoom(), of: '', age: 0 }, behind: { room: newRoom(), of: '', age: 0 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -126,40 +144,97 @@ function placesOf(b: Block, cosmos: CyclicalState): Places | null {
   return places !== null && places.n === cosmos.n && places.u === cosmos.u ? places : null;
 }
 
-/** Asks the helper where everything is now, if it is free and it is time. */
-function ask(b: Block, cosmos: CyclicalState, force = false): void {
-  if (b.failed) return;
+/** The helper, started if there is none; null while it can't be, or once it has failed. */
+function helperFor(b: Block): BlockHelper | null {
+  if (b.failed) return null;
   // (Ended for a sky that came after: started again, now that this one runs.)
   if (b.helper?.ended() === true) b.helper = null;
   if (b.helper === null && !blockStarter()) {
     const real = CYCLICAL_CLOCK.now();
     b.since = Math.min(b.since, real);
     b.failed = real - b.since > TURN.wait;
-    return;
+    return null;
   }
   if (b.helper === null) {
     b.helper = startBlockHelper((reply) => {
-      if (reply.type !== 'failed') b.places = reply;
+      if (reply.type === 'places') b.places = reply;
+      else if (reply.type === 'slice') b.sliced = reply;
       else {
         b.failed = true;
         endHelper(b);
       }
     });
     if (b.helper !== null) helping.add(b.helper);
+    else b.failed = true;
   }
-  if (b.helper === null) {
-    b.failed = true;
-    return;
-  }
-  if (b.helper.busy()) return;
+  return b.helper;
+}
+
+/** Asks the helper where everything is now, if it is free and it is time. */
+function ask(b: Block, cosmos: CyclicalState, force = false): void {
+  const helper = helperFor(b);
+  if (helper === null || helper.busy()) return;
   const real = CYCLICAL_CLOCK.now();
   const { f } = cosmos.rails;
   const share = SHARE[cosmos.detail];
   const have = placesOf(b, cosmos);
-  const due = have === null || have.share !== share || Math.abs(have.f - f) > 0.002 || Math.abs(real - b.askedAt) >= (onMap(b) ? TURN.mapEvery : TURN.every);
+  const due = have === null || have.share !== share || Math.abs(have.f - f) > 0.002 || Math.abs(real - b.askedAt) >= (onMap(b) || b.cut !== null ? TURN.mapEvery : TURN.every);
   if (!force && !due) return;
   b.askedAt = real;
-  b.helper.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, f, share });
+  helper.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, f, share });
+}
+
+const turnOf = (b: Block): Turn => ({ a: (b.angle * Math.PI) / 180, y: b.middle.y, z: b.middle.z });
+const sameTurn = (a: Turn, b: Turn): boolean => a.a === b.a && a.y === b.y && a.z === b.z;
+/** The cut as heard, if it is this one of this universe. */
+function slicedOf(b: Block, cosmos: CyclicalState): Sliced | null {
+  const { sliced } = b;
+  return sliced !== null && sliced.n === cosmos.n && sliced.u === cosmos.u && sliced.share === SHARE[cosmos.detail] && sameTurn(sliced.slice.turn, turnOf(b)) ? sliced : null;
+}
+/** Asks for all that lies on the cut as it is now. */
+function askSlice(b: Block, cosmos: CyclicalState): void {
+  const helper = helperFor(b);
+  if (helper === null || helper.busy()) return;
+  helper.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, f: cosmos.rails.f, share: SHARE[cosmos.detail], turn: turnOf(b) });
+}
+
+/** The cut put in the universe's place: from here on WHOLE, the web and a galaxy's sky are of what lies on it. */
+function takeCut(b: Block, cosmos: CyclicalState, sliced: Sliced): void {
+  // (THE DRAWING OUT: a cut is made from where things truly stand; WHOLE draws it out as it does the map.)
+  const first: Universe = { cycle: cosmos.cycle, rails: trueRails(cosmos.rails) };
+  const map = makeCut(first, sliced.slice);
+  b.cut = { first, map, entered: false, leaving: false, fresh: sliced.f };
+  Object.assign(cosmos, { cycle: map.cycle, rails: map.rails, gooCell: new Int32Array(map.cycle.goo.n) });
+  settleOn(b, cosmos);
+}
+/** The camera on the middle of the cut, and nothing of the old picture picked. */
+function settleOn(b: Block, cosmos: CyclicalState): void {
+  const { root } = cosmos;
+  root.cam = { ...root.cam, x: b.middle.x, y: b.cut === null ? b.middle.y : H / 2 };
+  root.camTo = { ...root.cam };
+  root.roamed = true;
+}
+/** The universe's own put back, moved on to now. */
+function giveBack(b: Block, state: OmegaState, values: Values, env: EngineEnv): void {
+  if (b.cut === null) return;
+  const { cosmos } = state;
+  const { first, map } = b.cut;
+  // (In a galaxy that is not the map's: out of it first, for on the map its number is another's.)
+  if (state.rung !== 'cosmos' && state.dot >= 0 && map.cells[state.dot] >= 0) letGalaxyGo(state, values, env);
+  b.cut = null;
+  if (cosmos.cycle !== map.cycle) return;
+  advance(first.cycle, first.rails, cosmos.rails.f);
+  Object.assign(cosmos, { cycle: first.cycle, rails: first.rails, gooCell: new Int32Array(first.cycle.goo.n) });
+  forgetGo(cosmos.root);
+  cosmos.root.aim = null;
+}
+
+/** From POINT B on the next cycle's block is made, in the dark, so it is there when the web has spread. */
+function askNext(b: Block, cosmos: CyclicalState): void {
+  if (b.places !== null && b.places.n === cosmos.n + 1 && b.places.u === cosmos.u) return;
+  const helper = helperFor(b);
+  if (helper === null || helper.busy()) return;
+  helper.ask({ u: cosmos.u, n: cosmos.n + 1, spread: cosmos.spread, f: SPREAD_TO, share: SHARE[cosmos.detail] });
 }
 
 /** Turned by `by` degrees: what stays where it is is the screen's middle, or the universe's. */
@@ -194,10 +269,24 @@ function land(b: Block): void {
   b.middle = { ...b.middle, z: 0 };
 }
 
+/** How long this step is, in seconds: a sixtieth, and what the machine is behind the clock (a tenth more at most; after a stop, or a jump, nothing). */
+function stepOf(b: Block): number {
+  const now = CYCLICAL_CLOCK.now();
+  const even = 1 / 60;
+  const behind = (now - b.clock) / 1000 - even;
+  if (!(Math.abs(behind) < 0.5)) {
+    b.clock = now;
+    return even;
+  }
+  const dt = even + (behind > 0.02 ? Math.min(0.1, behind) : 0);
+  b.clock += dt * 1000;
+  return dt;
+}
+
 /** One step along a way. */
-function along(b: Block, way: Way): void {
+function along(b: Block, way: Way, dt = 1 / 60): void {
   const from = ease(way.at / way.steps);
-  way.at += 1;
+  way.at = Math.min(way.steps, way.at + dt * 60);
   const to = ease(way.at / way.steps);
   const angle = way.angle[0] + (way.angle[1] - way.angle[0]) * to;
   b.cuts = way.cuts[0] * (way.cuts[1] / way.cuts[0]) ** to;
@@ -220,7 +309,7 @@ function steer(b: Block, env: EngineEnv, dt: number, cells: number): void {
   if (b.turn === 0 && Math.abs(b.spin) < 0.05) b.spin = 0;
   b.growing += (b.more * TURN.grow - b.growing) * TURN.soft;
   if (b.more === 0 && Math.abs(b.growing) < 0.004) b.growing = 0;
-  if (b.way !== null) along(b, b.way);
+  if (b.way !== null) along(b, b.way, dt);
   else {
     if (b.spin !== 0) turnBy(b, b.spin * dt);
     if (Math.abs(b.angle) >= 360) b.angle -= 360 * Math.sign(b.angle);
@@ -249,10 +338,86 @@ function steer(b: Block, env: EngineEnv, dt: number, cells: number): void {
   if (Math.hypot(b.glide.vx, b.glide.vy) < 0.05) b.glide = null;
 }
 
-/** Cells a unit of the universe on the chart. */
+/** Where the whole universe lies on the window (`fitBox` alone says), and how many cells a unit of it is. */
 function chartOf(env: EngineEnv): { x0: number; y0: number; bw: number; bh: number; cells: number } {
   const box = fitBox(env.w, env.h, env.solids);
   return { ...box, cells: Math.max(box.bw / W, box.bh / H) };
+}
+
+/**
+ * On a cut that is a map, a place beside the chart: above and below it is the block going on (`layRoom`), not the chart going round, so the
+ * chart's own hand would mean another galaxy. Nothing is clicked or named there, and a roll goes in at the middle.
+ */
+function beside(b: Block, state: OmegaState, env: EngineEnv, x: number, y: number): boolean {
+  if (b.cut === null || !charted(state)) return false;
+  const { x0, y0, bw, bh } = chartOf(env);
+  return x < x0 || x >= x0 + bw || y < y0 || y >= y0 + bh;
+}
+const inChart = (b: Block, state: OmegaState, env: EngineEnv): EngineEnv => (env.pointer !== null && beside(b, state, env, env.pointer.x, env.pointer.y) ? { ...env, pointer: null, trail: undefined } : env);
+
+/** Whether anything is moving it, or about to. */
+const moved = (b: Block): boolean => b.spin !== 0 || b.growing !== 0 || b.way !== null || b.drag !== null || b.glide !== null || b.turn !== 0 || b.more !== 0;
+
+/** A step with a cut in the universe's place, or nothing done (false). */
+function stepCut(state: OmegaState, b: Block, values: Values, env: EngineEnv, chart: boolean): boolean {
+  const { cosmos } = state;
+  if (b.cut === null) return false;
+  if (cosmos.cycle !== b.cut.map.cycle) {
+    // (Another cycle, or another DETAIL: the sky has made the universe anew.)
+    b.cut = null;
+    return false;
+  }
+  const { cut } = b;
+  const { f } = cosmos.rails;
+  const { first } = cut;
+  if (Math.abs(first.rails.f - f) > 2e-5 || first.rails.f < 0) advance(first.cycle, first.rails, f);
+  if (!chart) {
+    if (!surveying(state)) cut.entered = true;
+    if (!turnable(f) && state.rung === 'cosmos' && !surveying(state)) {
+      giveBack(b, state, values, env);
+      land(b);
+      b.was = false;
+      return false;
+    }
+    surveyEngine.step(state, values, env);
+    metersOf(cut.map, first);
+    return true;
+  }
+  if (!cut.leaving) {
+    // The hand: a click is the map's; pulled, the cut is slid along the block.
+    const p = env.pointer;
+    if (p === null || !p.down) b.pressed = null;
+    else b.pressed ??= { x: p.x, y: p.y };
+    const pulled = b.pressed !== null && p !== null && Math.hypot(p.x - b.pressed.x, p.y - b.pressed.y) > 2;
+    if (pulled) b.drag = { x: (b.pressed as { x: number }).x, y: (b.pressed as { y: number }).y, vx: 0, vy: 0 };
+    if (!turnable(f) && b.way === null) goHome(b);
+    if (moved(b)) {
+      cut.leaving = true;
+      cosmos.root.drag = null;
+      cosmos.root.glide = null;
+      forgetGo(cosmos.root);
+      settleOn(b, cosmos);
+    }
+  }
+  if (cut.leaving) return false;
+  b.off = Math.max(0, b.off - 1 / TURN.leave);
+  b.moving = Math.max(0, b.moving - TURN.moves);
+  if (b.off > 0) {
+    settleOn(b, cosmos);
+    surveyEngine.step(state, values, { ...env, pointer: null, trail: undefined });
+  } else {
+    const go = goOf(cosmos.root);
+    const heard = slicedOf(b, cosmos);
+    if (!go.gliding && !go.inward) {
+      if (heard !== null && heard.f !== cut.fresh) {
+        cut.fresh = heard.f;
+        fillCut(cut.map, first, heard.slice);
+      } else if (Math.abs(f - cut.fresh) > TURN.fresh) askSlice(b, cosmos);
+    }
+    surveyEngine.step(state, values, inChart(b, state, env));
+  }
+  metersOf(cut.map, first);
+  return true;
 }
 
 function step(state: OmegaState, values: Values, env: EngineEnv): void {
@@ -262,6 +427,8 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const chart = charted(state);
   const { f } = cosmos.rails;
   if (panesShown(cosmos) === 1 && turnable(f)) ask(b, cosmos);
+  else if (panesShown(cosmos) === 1 && f >= STILL_FROM) askNext(b, cosmos);
+  if (stepCut(state, b, values, env, chart)) return;
   if (!chart) {
     // Off WHOLE: where the cut was is kept, and its picture gives way to WHOLE's own.
     if (b.was && !onMap(b)) b.kept = { angle: b.angle, cuts: b.cuts, middle: b.middle };
@@ -284,239 +451,95 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   if (f < SPREAD_TO || f >= RESCALE_FROM) {
     // The universe is drawn small, or about to be: only the map's own picture.
+    giveBack(b, state, values, env);
     land(b);
     b.off = 0;
   } else if (!onMap(b) && b.way === null && (!turnable(f) || !ready)) goHome(b);
-  if (turnable(f) && ready) steer(b, env, 1 / 60, chartOf(env).cells);
-  else if (b.way !== null) along(b, b.way);
+  const dt = stepOf(b);
+  if (turnable(f) && ready) steer(b, env, dt, chartOf(env).cells);
+  else if (b.way !== null) along(b, b.way, dt);
   const away = !onMap(b);
-  b.off = Math.min(1, Math.max(0, b.off + (away ? 1 : -1) / TURN.leave));
+  const going = moved(b);
+  b.moving = Math.min(1, Math.max(0, b.moving + (going ? TURN.moves : -TURN.moves)));
+  b.rested = away && !going ? b.rested + 1 : 0;
+  b.off = Math.min(1, Math.max(0, b.off + (away || b.cut !== null ? 1 : -1) / TURN.leave));
+  // (The old picture has gone under the room: the universe is put back.)
+  if (b.cut !== null && b.off >= 1) giveBack(b, state, values, env);
   if (!away && b.off === 0) {
     surveyEngine.step(state, values, env);
     if (charted(state)) b.middle = { x: state.cosmos.root.cam.x, y: state.cosmos.root.cam.y, z: 0 };
     return;
   }
-  // (The map goes on under the points, at the same place, out of the hand's reach.)
-  root.cam = { ...root.cam, x: b.middle.x, y: b.middle.y };
-  root.camTo = { ...root.cam };
-  root.roamed = true;
+  // (The map goes on under the points, at the same place, out of the hand's reach. While it turns none of it is seen: every third step will do.)
+  settleOn(b, cosmos);
+  b.unseen = going && b.off >= 1 ? (b.unseen + 1) % 3 : 0;
+  if (b.unseen !== 0) return;
   surveyEngine.step(state, values, { ...env, pointer: null, trail: undefined });
-}
-
-/* ------------------------------------------------------------------ the points */
-
-/** Where galaxies stand off the first cut: their depth, their reach, and how far off a cut they are still at full light. */
-type Stand = { depth: Float32Array; reach: Float32Array; full: Float32Array };
-/** A cycle's own galaxies: each at full light at least as far off as it stands. */
-const STANDS = new WeakMap<object, Stand>();
-function standsOf(cosmos: CyclicalState): Stand {
-  const { cycle } = cosmos;
-  const had = STANDS.get(cycle);
-  if (had !== undefined) return had;
-  const { n } = cycle.matter;
-  const made: Stand = { depth: new Float32Array(n), reach: new Float32Array(n), full: new Float32Array(n) };
-  for (let i = 0; i < n; i += 1) {
-    const [depth, reach] = standOf(cycle.u, cycle.n, i);
-    made.depth[i] = depth;
-    made.reach[i] = reach;
-    made.full[i] = Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE));
+  if (b.cut === null && away && env.still !== true && b.cuts <= 1 && b.off >= 1 && turnable(f) && b.rested >= TURN.rest) {
+    const heard = slicedOf(b, cosmos);
+    if (heard !== null && Math.abs(heard.f - f) < TURN.fresh * 6) takeCut(b, cosmos, heard);
+    else askSlice(b, cosmos);
   }
-  STANDS.set(cycle, made);
-  return made;
 }
+
+/* ------------------------------------------------------------------ the picture */
 
 /** How thick so many cuts are, from their middle to their face: twelve are as deep as the block. */
 export const halfOf = (cuts: number): number => HALF_CUT * cuts;
 
-/** Everything that says which galaxies are on a cut and where, for one picture. */
-type Cut = { c: number; s: number; y: number; z: number; thicker: number; cells: number; ox: number; oy: number; ws: number; hs: number; bw: number; bh: number; y0: number; h: number };
-let grid = new Float32Array(0);
-/** The light of a galaxy so far off a cut: all of it up to `full`, none from `reach` on. */
-const lightAt = (off: number, full: number, reach: number): number => (off <= full ? 1 : (reach - off) / (reach - full));
-/** How many galaxies the last picture put on the chart, and their light together (the checks). */
-export const PUT = { is: 0, light: 0 };
-
-/** Galaxies counted into the grid's squares: every copy round the block that the cut meets, on the chart and wherever it goes on past it. */
-function gather(cut: Cut, count: number, xs: Float32Array, ys: Float32Array, zs: Float32Array, reaches: Float32Array, own: { full: Float32Array; gone: Uint8Array; part: Float32Array } | null): void {
-  const { c, s, y: my, z: mz, thicker, cells, ox, oy, ws, hs, bw, bh, y0, h } = cut;
-  const [halfH, halfD] = [H / 2, D / 2];
-  // How far the screen's rows go from the chart's middle.
-  const seen = Math.max(halfH, (h / 2 + Math.abs(y0 + bh / 2 - h / 2)) / cells);
-  // (Where the cut's own middle is on the chart, whole cells and all as WHOLE lays them.)
-  const middle = fold(my * cells - oy - bh / 2 + hs / 2, hs) - hs / 2 + bh / 2;
-  // Which copies the cut can meet on the screen at all: the next one down, the next one deeper.
-  const most = thicker + HALF_CUT * (1 + SOFT);
-  const down = seen * Math.abs(c) + most * Math.abs(s) > halfH;
-  const deeper = seen * Math.abs(s) + most * Math.abs(c) > halfD;
-  for (let i = 0; i < count; i += 1) {
-    if (own !== null && own.gone[i] === 1) continue;
-    const out = reaches[i] + thicker;
-    let dy = ys[i] - my;
-    if (dy >= halfH) dy -= H;
-    else if (dy < -halfH) dy += H;
-    let dz = (own === null ? zs[i] : zs[i] * own.part[i]) - mz;
-    if (dz >= halfD) dz -= D;
-    else if (dz < -halfD) dz += D;
-    for (let k = 0; k < 4; k += 1) {
-      if ((k & 1 && !down) || (k & 2 && !deeper)) continue;
-      const py = k & 1 ? (dy >= 0 ? dy - H : dy + H) : dy;
-      const pz = k & 2 ? (dz >= 0 ? dz - D : dz + D) : dz;
-      const w = pz * c - py * s;
-      const off = w < 0 ? -w : w;
-      if (off >= out) continue;
-      const v = py * c + pz * s;
-      if (v < -seen || v > seen) continue;
-      const on = v >= -halfH && v < halfH;
-      let fy = middle + v * cells;
-      if (on) fy = fy < 0 ? fy + hs : fy >= hs ? fy - hs : fy;
-      const row = Math.floor(fy);
-      // (The chart's rows hold the chart's own; the rows past it, the cut going on.)
-      if (on !== (row >= 0 && row < bh) || row + y0 < 0 || row + y0 >= h) continue;
-      let fx = xs[i] * cells - ox;
-      if (fx < 0) fx += ws;
-      const col = Math.floor(fx);
-      if (col >= bw) continue;
-      const light = lightAt(off, (own === null ? reaches[i] * (1 - EDGE) : own.full[i]) + thicker, out);
-      grid[(row + y0) * bw + col] += light;
-      if (!on) continue;
-      PUT.is += 1;
-      PUT.light += light;
-    }
-  }
+/** The room as it is to be painted now: `only` what is off the cut, or all of it. */
+function lookOf(b: Block, env: EngineEnv, only: boolean): Look {
+  const { a, y, z } = turnOf(b);
+  return { a, x: b.middle.x, y, z, thicker: halfOf(b.cuts) - HALF_CUT, open: openWith(b.angle, b.cuts, b.middle.z), moving: b.moving, rings: b.rings, only, pivot: b.spin === 0 || only ? -1 : pivotRow(b, env) };
 }
-
-const TONES = 48;
-const tones = new Uint32Array(TONES + 1);
-let onHole = new Float32Array(0);
-
-/** The points into `pixels`, `part` of the way from what is there to them. */
-function drawPoints(state: OmegaState, b: Block, pixels: Uint32Array, palette: Palette, env: EngineEnv, part: number): void {
-  const { cosmos } = state;
-  // (THE DRAWING OUT is WHOLE's and the web's: the block, a room and no sheet, shows the universe as it goes by its own rails.)
-  const rails = trueRails(cosmos.rails);
+/** What the room is of: the universe's own, even while a cut stands in its place. */
+function thingsOf(b: Block, cosmos: CyclicalState): Things {
   const places = placesOf(b, cosmos);
-  const { w, h } = env;
-  const { x0, y0, bw, bh, cells } = chartOf(env);
-  const k = spreadAt(rails.f);
-  const flat = SHEET.flat;
-  SHEET.flat = false;
-  const view = viewAt(bw, bh, { x: b.middle.x, y: b.middle.y, z: 1 / k }, k);
-  SHEET.flat = flat;
-  const a = (b.angle * Math.PI) / 180;
-  const cut: Cut = { c: Math.cos(a), s: Math.sin(a), y: b.middle.y, z: b.middle.z, thicker: halfOf(b.cuts) - HALF_CUT, cells, ox: view.ox, oy: view.oy, ws: view.ws, hs: view.hs, bw, bh, y0, h };
-  if (grid.length !== bw * h) grid = new Float32Array(bw * h);
-  else grid.fill(0);
-  PUT.is = PUT.light = 0;
-  // The map's own, from the map as it runs; one falling into its hole goes to its hole's depth.
-  const { cycle } = cosmos;
-  const { depth, reach, full } = standsOf(cosmos);
-  if (onHole.length !== depth.length) onHole = new Float32Array(depth.length);
-  for (let i = 0; i < depth.length; i += 1) onHole[i] = cycle.by[i] === BY_HOLE ? Math.min(1, Math.max(0, (cycle.swallow[i] - rails.t) / FALL)) : 1;
-  gather(cut, depth.length, rails.matterX, rails.matterY, depth, reach, { full, gone: rails.matterIn, part: onHole });
-  if (places !== null) gather(cut, places.places.count, places.places.x, places.places.y, places.places.z, places.places.reach, null);
-
-  const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
-  const ink = dye(palette, 'moon-ink');
-  for (let t = 0; t <= TONES; t += 1) tones[t] = t === 0 ? 0 : mix(floor, ink, POINTS.top * (t / TONES) ** 1.1);
-  const each = (MAP_COUNT * SHARE[cosmos.detail] * b.cuts) / (bw * bh);
-  const knee = POINTS.first + POINTS.more * Math.max(0, each - (MAP_COUNT * SHARE[cosmos.detail]) / (bw * bh));
-  const line = mix(floor, ink, SURVEY.line);
-  // A line of dots along what stays where it is, while it turns.
-  const turning = Math.min(1, Math.abs(b.spin) / 6);
-  const pivot = turning > 0 ? pivotRow(b, cut) : -1;
-  for (let y = 0; y < h; y += 1) {
-    const off = y < y0 || y >= y0 + bh;
-    const row = y * bw;
-    for (let x = 0; x < w; x += 1) {
-      const bx = bw === w ? x : fold(x - x0, bw);
-      const q = grid[row + bx];
-      const past = off || x < x0 || x >= x0 + bw;
-      let colour = q === 0 ? 0 : tones[Math.max(1, Math.round((TONES * q) / (q + knee)))];
-      if (past) {
-        const onLine = (off && (y === y0 - 1 || y === y0 + bh) && x % 2 === 0) || (!off && (x === x0 - 1 || x === x0 + bw) && y % 2 === 0);
-        colour = onLine ? line : colour === 0 ? 0 : mix(floor, colour, SURVEY.dim);
-      } else if (y === pivot && x % 6 < 2) colour = mix(colour === 0 ? floor : colour, ink, 0.6 * turning);
-      const i = y * w + x;
-      if (part >= 1) pixels[i] = colour;
-      else if (colour !== pixels[i]) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], colour === 0 ? floor : colour, part);
-    }
-  }
-  if (part >= 0.5) drawHoles(state, b, places, cut, x0, k, pixels, w, floor, ink);
+  return { cosmos: b.cut === null ? cosmos : { ...cosmos, ...b.cut.first }, places: places?.places ?? null, order: places?.order ?? null, dust: places?.dust ?? null, spacing: places?.spacing ?? 0 };
 }
 
 /** The row of the line it turns about. */
-function pivotRow(b: Block, cut: Cut): number {
-  const middle = cut.y0 + cut.bh / 2;
-  if (b.still === 'screen') return Math.floor(middle);
-  const v = near(H / 2 - b.middle.y, H) * cut.c + near(-b.middle.z, D) * cut.s;
-  return Math.abs(v) < H / 2 ? Math.floor(middle + v * cut.cells) : -1;
+function pivotRow(b: Block, env: EngineEnv): number {
+  const { bh, cells } = chartOf(env);
+  if (b.still === 'screen') return Math.floor(bh / 2);
+  const a = (b.angle * Math.PI) / 180;
+  const v = near(H / 2 - b.middle.y, H) * Math.cos(a) + near(-b.middle.z, D) * Math.sin(a);
+  return Math.abs(v) < H / 2 ? Math.floor(bh / 2 + v * cells) : -1;
 }
 
-/** The black holes: one on the cut is a black disc in a ring of dots; one near it, a fainter ring alone. Both go as more is let in. */
-function drawHoles(state: OmegaState, b: Block, places: Places | null, cut: Cut, x0: number, k: number, pixels: Uint32Array, w: number, floor: number, ink: number): void {
-  const rails = trueRails(state.cosmos.rails);
-  const clear = 1 - ease((b.cuts - 1) / 3);
-  if (clear <= 0) return;
-  const reach = (places?.spacing ?? 0) / 2;
-  const { c, s, cells, bh, bw, ox, y0, hs } = cut;
-  const half = HALF_CUT + cut.thicker;
-  const middle = fold(b.middle.y * cells - cut.oy - bh / 2 + hs / 2, hs) - hs / 2 + bh / 2;
-  // (`there`: a hole the edge of the dark has reached goes, as on the map, `rim-look.ts`.)
-  const hole = (x: number, y: number, z: number, mass: number, there = 1): void => {
-    if (!(mass > 0) || !(there > 0)) return;
-    const [dy, dz] = [near(y - b.middle.y, H), near(z - b.middle.z, D)];
-    let [v, off] = [0, Infinity];
-    for (const py of [dy, dy - Math.sign(dy) * H]) for (const pz of [dz, dz - Math.sign(dz) * D]) {
-      const [vv, ww] = [py * c + pz * s, Math.abs(pz * c - py * s)];
-      if (Math.abs(vv) <= H / 2 && ww < off) [v, off] = [vv, ww];
-    }
-    const on = off <= half;
-    if (!on && (!b.rings || off > half + reach)) return;
-    const r = Math.max(2.5, discOf(mass, cells / k) * there);
-    const strong = clear * there * (on ? 0.95 : 0.5 * (1 - (off - half) / reach) + 0.2);
-    const cy = y0 + middle + v * cells;
-    const cx = x0 + fold(x * cells - ox, cut.ws);
-    const outer = r + 2.2;
-    for (let py = Math.max(y0, Math.floor(cy - outer)); py <= Math.min(y0 + bh - 1, Math.ceil(cy + outer)); py += 1) {
-      for (let qx = Math.floor(cx - outer); qx <= Math.ceil(cx + outer); qx += 1) {
-        const d = Math.hypot(qx + 0.5 - cx, py + 0.5 - cy);
-        const px = x0 + fold(qx - x0, bw);
-        if (px < 0 || px >= w) continue;
-        const i = py * w + px;
-        if (on && d <= r) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], pixel(0, 0, 0), clear * there);
-        else if (Math.abs(d - r - 1.4) < 0.7 && (px + py) % 2 === 0) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], ink, strong);
-      }
-    }
-  };
-  for (let n = 0; n < rails.holeX.length; n += 1) hole(rails.holeX[n], rails.holeY[n], 0, rails.holeMass[n], holeThere(state.cosmos.cycle, rails.f, n));
-  const deep = places?.places.holes;
-  if (deep !== undefined) for (let n = 0; n < deep.length; n += 4) hole(deep[n], deep[n + 1], deep[n + 2], deep[n + 3]);
+/** The room painted, if what it is of has changed or it is time. */
+function painted(b: Block, into: Painting, things: Things, look: Look, palette: Palette, env: EngineEnv): Room {
+  const now = `${JSON.stringify(look)} ${b.places?.id} ${env.w} ${env.h} ${chartOf(env).bh} ${env.ground} ${things.cosmos.n} ${palette['moon-ink']}`;
+  into.age += 1;
+  if (now !== into.of || into.age >= TURN.again) {
+    Object.assign(into, { of: now, age: 0 });
+    paintRoom(into.room, things, look, chartOf(env), palette, env);
+  }
+  return into.room;
 }
 
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const b = BLOCKS.get(state);
-  if (b === undefined || b.off <= 0) return surveyEngine.render(state, values, pixels, palette, env);
+  if (b === undefined) return surveyEngine.render(state, values, pixels, palette, env);
   const part = ease(b.off);
   if (part < 1) surveyEngine.render(state, values, pixels, palette, env);
   // (DETAIL AUTO times WHOLE's own pictures: none was drawn.)
-  else {
-    state.cosmos.root.frameFrom = -1;
-    // At rest the same picture stands for a few frames.
-    const { x, y, z } = b.middle;
-    const now = `${b.angle} ${b.cuts} ${x} ${y} ${z} ${b.spin} ${b.rings} ${b.places?.id} ${env.w} ${env.h} ${env.solids.length} ${chartOf(env).bh} ${env.ground} ${state.cosmos.n} ${palette['moon-ink']}`;
-    b.shotAge += 1;
-    if (now === b.shotFor && b.shotAge < TURN.again && b.shot.length === pixels.length) {
-      pixels.set(b.shot);
-      return;
-    }
-    drawPoints(state, b, pixels, palette, env, part);
-    if (b.shot.length !== pixels.length) b.shot = new Uint32Array(pixels.length);
-    b.shot.set(pixels);
-    b.shotFor = now;
-    b.shotAge = 0;
-    return;
+  else state.cosmos.root.frameFrom = -1;
+  const chart = chartOf(env);
+  if (part < 1 && b.cut !== null && charted(state)) {
+    // A cut that is a map: the block goes on behind it, where its own picture leaves room, and beside it. The same while it comes and goes.
+    const { turn } = b.cut.map.slice;
+    const degrees = (turn.a * 180) / Math.PI;
+    const look: Look = { ...lookOf(b, env, true), a: turn.a, y: turn.y, z: turn.z, x: state.cosmos.root.cam.x, thicker: 0, open: openWith(degrees, 1, turn.z), moving: 0 };
+    const things = thingsOf(b, state.cosmos);
+    layRoom(painted(b, b.behind, things, look, palette, env), look, chart, pixels, palette, env, 1, true);
+    layHoles(things, look, chart, pixels, env);
   }
-  drawPoints(state, b, pixels, palette, env, part);
+  if (part <= 0) return;
+  const look = lookOf(b, env, false);
+  const things = thingsOf(b, state.cosmos);
+  layRoom(painted(b, b.room, things, look, palette, env), look, chart, pixels, palette, env, part);
+  if (part >= 0.5) layHoles(things, look, chart, pixels, env);
 }
 
 /* ------------------------------------------------------------------ the keys and the words */
@@ -542,6 +565,7 @@ function act(state: OmegaState, b: Block, name: string, values: Values, env: Eng
   else if (name === BLOCK.moreStop) b.more = 0;
   else if (name === BLOCK.map) {
     b.kept = null;
+    if (b.cut !== null) show();
     if (env.still === true) {
       land(b);
       b.off = 0;
@@ -581,6 +605,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   }
   if (b === undefined) return OURS.has(name) ? undefined : surveyEngine.action?.(state, name, values, env);
   if (name === BLOCK.off) {
+    giveBack(b, state, values, env);
     endHelper(b);
     BLOCKS.delete(state);
     said = null;
@@ -589,7 +614,8 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   }
   if (OURS.has(name)) return act(state, b, name, values, env);
   if (charted(state) && !onMap(b)) {
-    if (ROLLS.has(name)) return;
+    // (On a cut that is a map, a roll goes in as on any map.)
+    if (ROLLS.has(name)) return b.cut !== null && !b.cut.leaving && b.off <= 0 ? surveyEngine.action?.(state, name, values, inChart(b, state, env)) : undefined;
     if (name === 'wide') return act(state, b, BLOCK.map, values, env);
     const arrow = ARROWS[name];
     if (arrow !== undefined) {
@@ -597,6 +623,8 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
       return;
     }
   }
+  // (W, back to where you were before the whole universe came up: that is on the map.)
+  if (name === SURVEY_ACTION && b.cut !== null && !b.cut.entered && surveying(state)) giveBack(b, state, values, env);
   surveyEngine.action?.(state, name, values, env);
   if (env.still === true) {
     if (name === SURVEY_ACTION) b.off = charted(state) && !onMap(b) ? 1 : 0;
@@ -623,7 +651,7 @@ function saysOf(state: OmegaState, b: Block): BlockSays {
   };
 }
 
-/** OMEGA as the page runs it: WHOLE's engine, with the block over it. */
+/** WHOLE's engine, with the block over it. The page runs it once the block has been asked for (`block-door.ts`). */
 export const blockEngine: Engine<OmegaState> = {
   ...surveyEngine,
   step,
@@ -631,12 +659,12 @@ export const blockEngine: Engine<OmegaState> = {
   action,
   press: (state, x, y, values, env, move) => {
     const b = BLOCKS.get(state);
-    if (b !== undefined && charted(state) && b.off > 0) return;
+    if (b !== undefined && charted(state) && (b.off > 0 || beside(b, state, env, x, y))) return;
     surveyEngine.press?.(state, x, y, values, env, move);
   },
   probe: (state, x, y, values, env) => {
     const b = BLOCKS.get(state);
-    return b !== undefined && b.off > 0 ? null : (surveyEngine.probe?.(state, x, y, values, env) ?? null);
+    return b !== undefined && (b.off > 0 || beside(b, state, env, x, y)) ? null : (surveyEngine.probe?.(state, x, y, values, env) ?? null);
   },
   marks: (state, values, env) => {
     const b = BLOCKS.get(state);

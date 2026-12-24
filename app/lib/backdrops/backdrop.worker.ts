@@ -1,4 +1,4 @@
-import { blockEngine } from './cyclical/block';
+import { omegaDoor } from './cyclical/block-door';
 import { fluidEngine } from './fluid/sim';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -55,13 +55,10 @@ export type FromBackdropThread =
 // TERRAIN BAKE2: in a real worker, the terrain's bake helpers (two more threads) are registered; a Node check has no WorkerGlobalScope.
 if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot').catch(() => {}); // (a chunk that fails to load: the terrain bakes alone, as it always did)
 
-// The block's helper thread, registered the same way (`./cyclical/block-boot.ts`): started only when its switch is on.
-if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./cyclical/block-boot').catch(() => {});
-
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: blockEngine as Engine<unknown>,
+  cyclical: omegaDoor as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;
