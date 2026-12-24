@@ -71,6 +71,15 @@ export function readWeb(web: Web, key: string, dots: Dots, cast?: (x: number, y:
   } while (reading.busy && web.key === '');
 }
 
+/** NO HITCH: the first reading is whole, in the picture that comes near enough: 8 ms in a browser that has never run it. So it is run beforehand, a slice a picture, for nobody. */
+const practice = { web: { ...newWeb(), key: 'none' }, times: 0 };
+export function practiseWeb(dots: Dots): void {
+  if (practice.times >= 3) return;
+  const key = `practice ${practice.times}`;
+  readWeb(practice.web, key, dots);
+  if (practice.web.key === key) practice.times += 1;
+}
+
 function countDots(reading: Reading, dots: Dots): void {
   const { count, seen, red, green, blue, all } = reading;
   const end = Math.min(dots.n, reading.at + READ.galaxies);

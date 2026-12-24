@@ -40,7 +40,8 @@ export type ServerManifest = {
   files: Record<string, ServerFileInfo>;
 };
 
-export type ServerPart = { blob: Blob; type: string };
+/** A part as it is stored. `pack` makes it when it is really to be sent; null when it can't be made as listed any more (it changed since). */
+export type ServerPart = { type: string; pack(): Promise<Blob | null> };
 
 export type CopyReaders = {
   /** A plane's newest picture, by its key (`d_3.line`). */
@@ -99,56 +100,108 @@ function assetIds(project: Project, drawings: Drawing[]): string[] {
   return [...ids];
 }
 
+type Stored = { sha: string; type: string; bytes: number };
+
+/** A picture's file as it was when it was read: any change to it changes one of the two. Null when the browser can't say. */
+function stampOf(blob: Blob, now: number): string | null {
+  const changed = (blob as Partial<File>).lastModified;
+  // Changed only just now: it could change again within the same tick of the clock and look the same, so it isn't trusted yet.
+  return typeof changed !== 'number' || now - changed < 2000 ? null : `${blob.size} ${changed}`;
+}
+
+/**
+ * What earlier saves of one project already read, kept for as long as the project is open. A drawing is known by its own object (a changed
+ * drawing is always a new one), a plane's picture by its file's size and time, an imported file by its id (never reused). With no file time
+ * to go by, the picture is read every time: a wrong picture kept is worse than a slow save.
+ */
+export class CopyMemory {
+  readonly drawings = new WeakMap<Drawing, Stored>();
+  readonly planes = new Map<string, Stored & { stamp: string }>();
+  readonly assets = new Map<string, Stored>();
+  readonly manifests = new Map<string, ServerManifest>();
+}
+
 /**
  * A project as server parts: the manifest and every part it lists, by fingerprint. The drawings no cel uses are left behind, as in the
- * project file. A plane or asset whose picture can't be read is left out of the manifest (the browser copy still has it).
+ * project file. A plane or asset whose picture can't be read is left out of the manifest (the browser copy still has it). With a `memory`,
+ * only what changed since is read; a part is made (`pack`) only when the server turns out not to have it.
  */
-export async function buildServerCopy(project: Project, readers: CopyReaders, savedAt: number): Promise<{ manifest: ServerManifest; parts: Map<string, ServerPart> }> {
+export async function buildServerCopy(project: Project, readers: CopyReaders, savedAt: number, memory: CopyMemory = new CopyMemory()): Promise<{ manifest: ServerManifest; parts: Map<string, ServerPart> }> {
   const parts = new Map<string, ServerPart>();
   const files: Record<string, ServerFileInfo> = {};
   const encoder = new TextEncoder();
 
-  const addJson = async (value: unknown): Promise<string> => {
-    const bytes = encoder.encode(JSON.stringify(value));
-    const sha = await fingerprint(bytes);
-    if (!parts.has(sha)) {
-      const blob = await gzip(bytes);
-      parts.set(sha, { blob, type: 'application/gzip' });
-      files[sha] = { bytes: blob.size, type: 'application/gzip' };
+  /** Lists a part. `make` reads and packs it again for one that is known but has to be sent after all. */
+  const list = (stored: Stored, make: () => Promise<Blob | null>): string => {
+    if (!parts.has(stored.sha)) {
+      parts.set(stored.sha, { type: stored.type, pack: make });
+      files[stored.sha] = { bytes: stored.bytes, type: stored.type };
     }
-    return sha;
+    return stored.sha;
   };
-  const addBlob = async (blob: Blob, fallbackType: string): Promise<string> => {
+  const packJson = async (value: unknown): Promise<{ stored: Stored; blob: Blob }> => {
+    const bytes = encoder.encode(JSON.stringify(value));
+    const blob = await gzip(bytes);
+    return { stored: { sha: await fingerprint(bytes), type: 'application/gzip', bytes: blob.size }, blob };
+  };
+  const packBlob = async (blob: Blob, fallbackType: string): Promise<{ stored: Stored; blob: Blob }> => {
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    const sha = await fingerprint(bytes);
-    if (!parts.has(sha)) {
-      const type = sniffType(bytes.slice(0, 16), blob.type || fallbackType);
-      const stored = type === null ? await gzip(bytes) : new Blob([bytes as Uint8Array<ArrayBuffer>], { type });
-      const storedType = type ?? 'application/gzip';
-      parts.set(sha, { blob: stored, type: storedType });
-      files[sha] = { bytes: stored.size, type: storedType };
-    }
-    return sha;
+    const type = sniffType(bytes.slice(0, 16), blob.type || fallbackType);
+    const made = type === null ? await gzip(bytes) : new Blob([bytes as Uint8Array<ArrayBuffer>], { type });
+    return { stored: { sha: await fingerprint(bytes), type: type ?? 'application/gzip', bytes: made.size }, blob: made };
+  };
+  /** Made again from its file, and only if it still is what was listed. */
+  const again = (sha: string, read: () => Promise<Blob | null>, fallbackType: string) => async () => {
+    const blob = await read();
+    if (blob === null) return null;
+    const made = await packBlob(blob, fallbackType);
+    return made.stored.sha === sha ? made.blob : null;
   };
 
   const unused = new Set(unusedDrawings(project));
   const kept = Object.values(project.drawings).filter((drawing) => !unused.has(drawing.id));
-  const head = await addJson(projectHead(project));
+  const top = await packJson(projectHead(project));
+  const head = list(top.stored, async () => top.blob);
   const drawings: Record<string, string> = {};
   const planes: Record<string, string> = {};
   for (const drawing of kept) {
-    drawings[drawing.id] = await addJson(drawing);
+    const known = memory.drawings.get(drawing);
+    if (known !== undefined) drawings[drawing.id] = list(known, async () => (await packJson(drawing)).blob);
+    else {
+      const made = await packJson(drawing);
+      memory.drawings.set(drawing, made.stored);
+      drawings[drawing.id] = list(made.stored, async () => made.blob);
+    }
     for (const plane of ['line', 'colour'] as PlaneName[]) {
       if (drawing.planes[plane].length === 0) continue;
       const key = planeKey(drawing.id, plane);
+      // A file's size and time come with it; its bytes are only read when they are asked for.
       const blob = await readers.plane(key);
-      if (blob !== null) planes[key] = await addBlob(blob, 'image/png');
+      if (blob === null) continue;
+      const stamp = stampOf(blob, Date.now());
+      const before = memory.planes.get(key);
+      if (stamp !== null && before?.stamp === stamp) {
+        planes[key] = list(before, again(before.sha, () => readers.plane(key), 'image/png'));
+        continue;
+      }
+      const made = await packBlob(blob, 'image/png');
+      if (stamp === null) memory.planes.delete(key);
+      else memory.planes.set(key, { ...made.stored, stamp });
+      planes[key] = list(made.stored, async () => made.blob);
     }
   }
   const assets: Record<string, string> = {};
   for (const id of assetIds(project, kept)) {
+    const known = memory.assets.get(id);
+    if (known !== undefined) {
+      assets[id] = list(known, again(known.sha, () => readers.asset(id), ''));
+      continue;
+    }
     const blob = await readers.asset(id);
-    if (blob !== null) assets[id] = await addBlob(blob, '');
+    if (blob === null) continue;
+    const made = await packBlob(blob, '');
+    memory.assets.set(id, made.stored);
+    assets[id] = list(made.stored, async () => made.blob);
   }
   return { manifest: { format: 1, localId: project.id, name: project.name, savedAt, head, drawings, planes, assets, files }, parts };
 }
