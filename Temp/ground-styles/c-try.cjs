@@ -205,6 +205,7 @@ function climbRound(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, 
       facePoint(t.face, t.a0 + (x / steps) * t.side, t.b0 + (y / steps) * t.side, P);
       faceOf(P[0], P[1], P[2]);
       q = finest(wt, FA[0], FA[1], FA[2], t.level, frame);
+      if (q.level < t.level) ROUGH.is = true; // (Not there in full yet: read again later.)
       u = Math.min(steps, Math.max(0, Math.round(((FA[1] - q.a0) / q.side) * steps)));
       v = Math.min(steps, Math.max(0, Math.round(((FA[2] - q.b0) / q.side) * steps)));
     }
@@ -240,7 +241,9 @@ const onD = (list) => list.map(([f, a, b]) => f !== S ? [f, a, b] : a.startsWith
 const BENT = FACE.filter(([, a]) => !a.startsWith('  const up = own.slice')), D_MENDS = [...onD(ROCKY), ...BENT, ...BEDS];
 // (Its strength at the wall not made sharp.)
 const SOFT = CLIMB.map(([f, a, b]) => [f, a, b.replace('smooth(0.2, 0.75, v)', 'Math.min(1, 1.5 * v)')]);
-const WAYS = { D: [], climb: CLIMB, soft: SOFT, mends: D_MENDS, round: ROUNDS, all: [...ROUNDS, ...D_MENDS], both: [...SOFT, ...D_MENDS], less: [...SOFT, ...D_MENDS.map(([f, a, b]) => [f, a, b.replace('?? 10);', '?? 12.5);').replace('own === BIOME.DUNES) return kind;', 'own === BIOME.DUNES || own === BIOME.SAND || own === BIOME.SALT || own === BIOME.HOT_DESERT) return kind;')])],  tops: TOPS, best: [...ROCKY, ...FACE, ...BEDS, ...TOPS], rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], allC: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
+// (Bare rock over 12.5, and none on sand.)
+const LESS = D_MENDS.map(([f, a, b]) => [f, a, b.replace('?? 10);', '?? 12.5);').replace('own === BIOME.DUNES) return kind;', 'own === BIOME.DUNES || own === BIOME.SAND || own === BIOME.SALT || own === BIOME.HOT_DESERT) return kind;')]);
+const WAYS = { fit: [...ROUNDS, ...LESS], D: [], climb: CLIMB, soft: SOFT, mends: D_MENDS, round: ROUNDS, all: [...ROUNDS, ...D_MENDS], both: [...SOFT, ...D_MENDS], less: [...SOFT, ...LESS],  tops: TOPS, best: [...ROCKY, ...FACE, ...BEDS, ...TOPS], rocky: ROCKY, C: [], slow: SLOW, face: [...FACE], allC: [...SLOW, ...FACE, ...BEDS, ...ROCKY] };
 const VIEWS = { green: ['temperate', 0, 1.006, 0.38], stand: ['temperate', 0, 1.0009, 0.95, 0.0125], sand: ['desert', 4, 1.006, 0.38], sandhigh: ['desert', 4, 1.02, 0.62], ice: ['ice', 2, 1.006, 0.38], high: ['temperate', 0, 1.02, 0.62], place: ['temperate', 0, 1.01, 0.62], down: ['temperate', 0, 1.006, 0.62] };
 const [name, asked = 'C,tops,rocky,best'] = process.argv.slice(2);
 const OUT = path.resolve('Temp/ground-styles/out');
