@@ -194,14 +194,20 @@ part('inks', () => {
     run.draw();
     const { cosmos } = run.state;
     const { rails, cycle, matterLut } = cosmos;
-    let [other, all] = [0, 0];
+    // (Those the map lights blue about a meeting are its own affair: asked of it, not guessed at.)
+    const LB = e.lib('cyclical/last-blue.ts');
+    const blue = LB.lastBlueOf(cycle);
+    let [other, all, shining] = [0, 0, 0];
     for (let i = 0; i < cycle.matter.n; i += 1) {
       if (rails.matterIn[i] === 1) continue;
+      if (blue !== null && LB.blueAt(blue, i, rails.f) > 0) {
+        shining += 1;
+        continue;
+      }
       all += 1;
       if (matterLut[L.inkStep(rails.potential[i], rails.friction[i])] !== S.inkOf(cosmos, i, null)) other += 1;
     }
-    // (The map lights a few of them blue for their last moments: `last-blue.ts`.)
-    ok(all > 1000 && other / all < 0.02, `f ${f}: the step is the ink the map draws it in (${other} of ${all} in another)`);
+    ok(all > 1000 && other === 0, `f ${f}: the step is the ink the map draws it in (${other} of ${all} in another; ${shining} shine blue about a meeting)`);
   }
 });
 
