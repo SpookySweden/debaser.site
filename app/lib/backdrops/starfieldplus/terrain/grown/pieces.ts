@@ -463,10 +463,11 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     sea[c] = g[c] <= 0 && (read(cOwn, WIDE, x / EVERY, y / EVERY) <= 0 || (w.seas !== undefined && fallAt(w.seas, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], false) && FALLEN[1] > 0.5)) ? 1 : 0;
   }
   const doors = openDoors(rim, before, cell, inflow, out, sea);
-  // (Over a lake that lies across the rim its water would run out anywhere: it leaves where its river does, if that is here.)
+  // (Over a lake that lies across the rim its water would run out anywhere: it leaves where its river does; and where a river comes in over the rim upon a lake and doesn't leave it there, its way out lies in the piece.)
   if (surface > 0 && still !== null) {
     const ways = rim.left.filter((k) => out[k] === 1 && still[k] > -0.499);
-    if (ways.length > 0) for (let k = 0; k < N; k += 1) for (const c of [k, (N - 1) * N + k, k * N, k * N + N - 1]) if (still[c] > 0 && sea[c] === 0) out[c] = 0;
+    const comes = rim.doors.some((d) => d.river && still[d.at] > 0);
+    if (ways.length > 0 || comes) for (let k = 0; k < N; k += 1) for (const c of [k, (N - 1) * N + k, k * N, k * N + N - 1]) if (still[c] > 0 && sea[c] === 0) out[c] = 0;
     for (const k of ways) out[k] = 1;
   }
   yield;
