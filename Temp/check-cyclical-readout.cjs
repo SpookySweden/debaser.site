@@ -253,6 +253,11 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     [{ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 0, 'heart-stage': 0 }, 'SPIRAL · 100,000 LY ACROSS · NO HEART YET'],
     [{ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 12_000, 'heart-stage': 1 }, 'SPIRAL · 100,000 LY ACROSS · HEAVY SEED 12,000 SUNS'],
     [{ scale: 1, kind: 0, 'galaxy-ly': 32_000, 'heart-suns': 0, 'heart-stage': 0 }, 'DWARF · 32,000 LY ACROSS · NO HEART'],
+    // Not lit yet (stage 0): nothing of a galaxy, however near you stand; only the place. Lit (stage 1): all of it.
+    [{ scale: 1, 'galaxy-stage': 0, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 0, 'heart-stage': 0, 'here-place': 2, 'here-count': 22, 'near-galaxy-ly': 69e6, pull: 0.9, 'pull-from': 4 }, 'IN A KNOT OF 22'],
+    [{ scale: 2, 'galaxy-stage': 0, kind: 2, 'heart-ly': 26_000, 'next-ly': 6_900, 'here-place': 1, 'here-count': 12 }, 'ON A THREAD OF 12'],
+    [{ scale: 1, 'galaxy-stage': 0, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 0, 'heart-stage': 0 }, null],
+    [{ scale: 1, 'galaxy-stage': 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 0, 'heart-stage': 0, 'here-place': 2, 'here-count': 22, 'near-galaxy-ly': 69e6 }, 'GIANT · 140,000 LY ACROSS · NO HEART YET · IN A KNOT OF 22 · NEAREST GALAXY 69 MILLION LY'],
     [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900 }, '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY'],
     // SCALE-STRETCH M2 (§9 QUIET): crowded, quiet and between, by the visited sun's `lonely`.
     [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 900, lonely: 0.1, 'near3-ly': 4_000 }, '26,000 LY FROM THE HEART · NEAREST SUN 900 LY · 3 SUNS WITHIN 4,000 LY'],

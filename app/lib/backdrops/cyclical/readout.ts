@@ -452,6 +452,8 @@ function whereNow(meters: readonly { id: string; value: number; label?: string }
     else if (home !== null) parts.push(`HOME ${lyWords(home * share)}`);
     return parts.length === 0 ? null : parts.join(' · ');
   }
+  // (One not lit yet: there is no galaxy here (`galaxyLines`), so nothing of one is said, how wide, of what kind, or how far off the next. Only the place it will be in.)
+  if (scale >= 1 && STAGES[of('galaxy-stage') ?? -1] === 'unlit') return placeWords(of('here-place'), of('here-count'));
   if (scale === 1) {
     const across = of('galaxy-ly');
     const heart = of('heart-suns');

@@ -27,6 +27,7 @@ const PLACES = {
   galaxy: { scale: 1, kind: 1, 'galaxy-stage': 2, 'galaxy-ly': 1.1e5, 'heart-suns': 2.5e6, 'here-place': 1, 'here-count': 61 },
   system: { scale: 2, kind: 2, 'heart-ly': 26_000, 'next-ly': 4 },
   world: { scale: 3, kind: 0, 'sun-au': 1.4, 'heart-ly': 64_000 },
+  unlit: { scale: 1, kind: 2, 'galaxy-stage': 0 },
   ground: { scale: 3, kind: 1, 'sun-au': 1.4, ground: 0, 'ground-to': 1, 'ground-km': 400, 'ground-way': 0 },
 };
 
@@ -65,7 +66,7 @@ function run(source = WORDS, panel = PANEL, css = CSS) {
     }
   }
   const all = [...said].join('\n');
-  for (const words of ['A SPIRAL GALAXY', 'BURNING', 'A SYSTEM IN', 'A GIANT GALAXY', 'A WORLD', '1.4 AU FROM ITS SUN', 'IN A DWARF GALAXY', 'NOT TO SCALE']) assert.ok(all.includes(words), `1: never said: ${words}`);
+  for (const words of ['A SPIRAL GALAXY', 'BURNING', 'A SYSTEM IN', 'A GIANT GALAXY', 'A WORLD', '1.4 AU FROM ITS SUN', 'IN A DWARF GALAXY', 'NOT TO SCALE', 'NO GALAXY HERE YET']) assert.ok(all.includes(words), `1: never said: ${words}`);
 
   assert.match(panel, /\{showing \? \([\s\S]*?showCornerLines\(now, minutes, meters\)[\s\S]*?<LeaveLine \/>[\s\S]*?\) : \(/, '3: SHOW draws these lines in place of the corner');
   assert.match(panel, /const LEAVE_MS = 6_000;/, '3: six seconds');
@@ -84,6 +85,7 @@ if (process.argv.includes('--plants')) {
     'the width in one long line': () => run(sub(WORDS, 'widthParts(width)', '[width]')),
     'no NOT TO SCALE': () => run(sub(WORDS, "if (!rest.includes('NOT TO SCALE')) return parts;", 'return parts;')),
     'a galaxy unnamed': () => run(sub(WORDS, "if (scale === undefined || scale < 1) return [];", 'return [];')),
+    'a galaxy named before it lights': () => run(sub(WORDS, "return ['NO GALAXY HERE YET'];", "return ['A GIANT GALAXY'];")),
     'the whole corner still drawn': () => run(undefined, sub(PANEL, '{showing ? (', '{false ? (')),
     'the keys left in sight': () => run(undefined, undefined, sub(CSS, "html[data-omega-show] .corner-keys {\n  display: none;", 'html[data-omega-show] .corner-keys {\n  display: flex;')),
   };
