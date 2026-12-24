@@ -576,11 +576,12 @@ function dyeSheet({ is: { deep, ink, luck, much }, laid }: Sheet, thicker: numbe
  * not by a button, nor too much of it). The map alone says which places are threads, its brightest quarter, and which are hollows, its darkest. As more is let in
  * both gain light: first the threads far more, for behind a thread there is often more of it; then both alike, and the hollows only go grey. So
  *   `turn`: where threads and hollows stand farthest apart. While it turns, depth is what one looks at.
- *   `rest`: where they do and the hollows are black as well: that distance, times the share of the hollows' cells with nothing in them.
+ *   `rest`: where they do and the hollows are black as well: that distance, times how much darker than a thread a hollow still is. (By their light: many faint
+ *           specks are less than a few bright ones.)
  * Where it is crowded both come out lower by themselves. In thicknesses, as `laySheet` has them. `map`: the picture before anything is laid under it.
  */
 export type Bears = { rest: number; turn: number };
-const MEASURE = { tile: 12, /** Thicknesses tried, up to all of it. */ steps: 45, depths: 96, lucks: 16, /** As good as the best: the least that comes so near it. */ near: 0.995 };
+const MEASURE = { tile: 12, /** Thicknesses tried, up to all of it. */ steps: 45, depths: 96, lucks: 16, /** As good as the best: the least that comes so near it. */ near: 0.985 };
 export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Array, env: EngineEnv, most: number): Bears {
   const { w, h } = env;
   const { tile, steps, depths, lucks } = MEASURE;
@@ -610,19 +611,14 @@ export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Arr
   }
   // What each side has by the map, and what could be let in there, by its depth and its luck.
   const light = [0, 0];
-  let lit = 0;
-  const many = new Float64Array(2 * (2 * depths + 1) * lucks);
-  const bright = new Float64Array(many.length);
+  const bright = new Float64Array(2 * (2 * depths + 1) * lucks);
   for (let y = 0; y < rows * tile; y += 1) for (let x = 0; x < cols * tile; x += 1) {
     const s = side[Math.floor(y / tile) * cols + Math.floor(x / tile)];
     if (s < 0) continue;
     const i = y * w + x;
-    if (map[i] !== 0) {
-      light[s] += Math.max(0, lightOf(map[i]) - floor);
-      if (s === 0) lit += 1;
-    } else if (deep[i] !== Infinity && deep[i] !== 0) {
+    if (map[i] !== 0) light[s] += Math.max(0, lightOf(map[i]) - floor);
+    else if (deep[i] !== Infinity && deep[i] !== 0) {
       const at = (s * (2 * depths + 1) + Math.round((deep[i] / SHEET.depth) * depths) + depths) * lucks + ((luck[i] * lucks) >> 8);
-      many[at] += 1;
       bright[at] += Math.max(0, lightOf(ink[i]) - floor) * (much[i] / 255);
     }
   }
@@ -630,21 +626,18 @@ export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Arr
   const curve = Array.from({ length: steps }, (_, k) => {
     const thicker = (most * k) / (steps - 1);
     const sum = [light[0], light[1]];
-    let seen = lit;
     if (k > 0) for (let d = -depths; d <= depths; d += 1) {
       const shown = lightAt((d / depths) * SHEET.depth, thicker, 1);
       if (d === 0 || shown <= LEAST) continue;
       for (let q = 0; q < lucks; q += 1) {
         if (shown < 1 && (q + 0.5) * (256 / lucks) >= shown * (256 * SPARE)) break;
         for (let s = 0; s < 2; s += 1) {
-          const at = (s * (2 * depths + 1) + d + depths) * lucks + q;
-          sum[s] += bright[at] * shown;
-          if (s === 0) seen += many[at];
+          sum[s] += bright[(s * (2 * depths + 1) + d + depths) * lucks + q] * shown;
         }
       }
     }
     const apart = (sum[1] - sum[0]) / cells;
-    return { thicker, apart, black: apart * Math.max(0, 1 - seen / cells) };
+    return { thicker, apart, black: (apart * apart) / Math.max(1e-6, sum[1] / cells) };
   });
   const top = (of: (one: (typeof curve)[number]) => number): number => {
     const best = Math.max(...curve.map(of));

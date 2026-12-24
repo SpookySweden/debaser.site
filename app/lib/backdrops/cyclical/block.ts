@@ -315,7 +315,9 @@ function aimOf(b: Block, may: boolean): number {
 /** The depth a step nearer to its measure, slowly. */
 function grow(b: Block, dt: number, may: boolean): void {
   b.stirred = Math.min(1, Math.max(0, b.stirred + (Math.abs(b.spin) > 0.5 ? dt / DEPTH.up : -dt / DEPTH.down)));
-  const aim = aimOf(b, may);
+  // (The turn over, it only sinks to its rest, whatever is read of the picture meanwhile.)
+  const sinks = b.stirred > 0 && Math.abs(b.spin) <= 0.5;
+  const aim = sinks ? Math.min(b.cuts, aimOf(b, may)) : aimOf(b, may);
   const away = Math.log(aim / b.cuts);
   if (Math.abs(away) > DEPTH.off) b.growing = true;
   if (!b.growing) return;
