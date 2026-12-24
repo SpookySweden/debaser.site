@@ -18,7 +18,8 @@ const ROOT = path.join(__dirname, '..', '..');
 function loader(root) {
   const lib = path.join(root, 'app', 'lib');
   let t = 1000;
-  const performance = { now: () => (t += 0.001), mark() {}, measure() {} };
+  // (A check that plays with the hour, `__clockOfCheck`, tells it; left out: the clock that ticks the same every time.)
+  const performance = { now: () => globalThis.__clockOfCheck?.() ?? (t += 0.001), mark() {}, measure() {} };
   const RealDate = Date;
   const NOW = RealDate.UTC(2026, 11, 22, 8);
   class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(NOW + t); } static now() { return NOW + t; } }
