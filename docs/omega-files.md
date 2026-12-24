@@ -97,6 +97,18 @@ Five lands on one world, each with its own switch, all off: rain (above, `GROWN.
 green where rain falls short), a SALT world's dried sea (`GROWN.dry`, `grown/dry.ts`), and fire (`GROWN_FIRE.on`, `grown/fire.ts`; nothing of it is drawn yet). Every kind of ground is in `biome.ts` `BIOME`, once; a new one
 goes at its end and `Temp/check-lands-together.cjs` says which list hasn't got it. Its bench, with every switch by name: `Temp/lands-together/lib.cjs`.
 
+## The seas that shrink (`starfieldplus/terrain/grown/`, 2026-12-24; off: `GROWN.seas` in `seas.ts`)
+
+On sand worlds, and a little on green ones, a sea is as large as its rain can pay for; the rest of its floor lies dry. The height is moved, never the water: whoever asks "under 0?" is still right. Its check:
+`Temp/check-seas-that-shrink.cjs`; LAND BY RAIN's two with `SEAS=1`; the report: `docs/lanes/seas-that-shrink/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `seas.ts` | the switch; how far each sea fell, read at a place; the height moved. `planet.ts` `sample` asks it for every height; `sampleBefore` is the height without it (the climate's) |
+| `seas-book.ts` | which seas fall and how far, once a world, in slices (`World.seas`, so a helper's copy has it) |
+| `floor.ts` | what lies on a dry floor: `biome.ts` asks it, in the words of `dry.ts` |
+| `lakes.ts` | the few large lakes of grown land that are paid for: one shore and one level for every piece and tile (needs `GROWN.rain` too) |
+
 ## What moves
 
 | File | What it does | Whose next work is here |
