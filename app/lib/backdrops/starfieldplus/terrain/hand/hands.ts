@@ -108,6 +108,9 @@ export function act(L: Land, what: Hand, key: number, cx: number, cy: number, wi
           const m = ground[i] - bed0[i] < MOST ? (dose(20) * crag(tile.key, x, y, L.salt)) >> 8 : 0;
           ground[i] += m;
           put.earth += m;
+          // (Rock from below comes through: first the green on it goes, then its soil is rock. A dam is bare rock, seen from above.)
+          if (green[i] > 0) green[i] = Math.max(0, green[i] - m * 4);
+          if (soil[i] > 0) soil[i] = Math.max(0, soil[i] - m * 2);
         } else if (what === 'lower') {
           let m = ground[i] - bed0[i] > -MOST ? dose(20) : 0;
           const a = Math.min(m, sand[i]);

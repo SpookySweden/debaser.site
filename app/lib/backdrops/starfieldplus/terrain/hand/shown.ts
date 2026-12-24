@@ -9,6 +9,7 @@ import { BIOME, isSea } from '../biome';
 import { FACE_WAYS, TILE, type Tile, type WorldTiles } from '../tiles';
 import type { Look } from './look';
 import { BESIDE, LEVEL, beside, faceIn, iIn, jIn, keyOf } from './places';
+import { TINT, WHOLE, tintOf } from './tint';
 
 const STEPS = TILE - 1;
 /** 16 x 16 places of a tile of any level: how much higher (heights), what kind lies there now (nought: as before), and how much of the place has it. */
@@ -229,7 +230,9 @@ function dress(S: Shown, t: Tile): void {
         votes[0] = 0;
         let best = 0;
         for (const c of [KIND[o], KIND[o + 1], KIND[o + 18], KIND[o + 19]]) if (votes[c] > votes[best]) best = c;
-        if (votes[best] >= 0.499) kind = best - 1;
+        // (On the hand's own level and finer a place is whole or not at all; above it, grown in: tint.ts.)
+        if (votes[best] >= WHOLE) kind = best - 1;
+        else if (level < LEVEL && votes[best] >= TINT) kind = tintOf(was, best - 1);
         votes[KIND[o]] = 0;
         votes[KIND[o + 1]] = 0;
         votes[KIND[o + 18]] = 0;

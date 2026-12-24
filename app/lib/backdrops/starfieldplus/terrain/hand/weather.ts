@@ -162,11 +162,11 @@ function change(L: Land, s: number): void {
 
 /** How green a place gets, as it is now. What grew there before any hand grows there again; elsewhere it wants damp ground, and once it stands it holds on. */
 function suits(L: Land, i: number): number {
-  const { green, green0, water, water0, ice, ice0, lava, soil, sand, sand0, glass, damp, warm, ground, bed0, fresh } = L;
+  const { green, green0, water, water0, ice, ice0, lava, soil, soil0, sand, sand0, glass, damp, warm, ground, bed0, fresh } = L;
   const T = heatAt(L, i);
   const changed = warm[i] !== 0 || L.used[i] !== bed0[i];
   if (lava[i] > 0 || ice[i] > ice0[i] + 60 || water[i] > water0[i] + 60 || sand[i] > sand0[i] + 300 || glass[i] > 0 || (changed && (T < 0 || T > 720))) return 0;
-  if (soil[i] < 100 && ground[i] < bed0[i]) return 0;
+  if (soil[i] < 100 && (ground[i] < bed0[i] || soil0[i] >= 100)) return 0;
   if (fresh[i] > 0 && soil[i] < 200) return 0;
   const own = green0[i];
   if (T < 8 || soil[i] + sand[i] < 200) return own;

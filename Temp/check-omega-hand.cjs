@@ -12,6 +12,7 @@
  *   away     the helper, its picture gone in the middle of a pour: what it tells when that is back is how the land was left; and with all still it has no timer
  *   none     no stroke: no cell differs with the hand's look laid on, on six kinds of world at three heights
  *   seen     a lake 60 places wide is seen from 1.05 radii where it was poured
+ *   heights  a lake and a dam of his, from 1.16 radii down to the ground: there at every height below the first they are seen from, in their place, and first as a tint
  *   still    poured, then left: no more cells go to and fro in the still view than on the untouched ground; the work of a picture falls to nothing
  * --plants: every claim's planted fault, each of which must turn its claim red.
  * Run: node Temp/check-omega-hand.cjs        one: node Temp/check-omega-hand.cjs --one river [--plant dry-side]
@@ -35,6 +36,7 @@ const PLANTS = {
   'only-when-seen': ['away', ['hand/helper.ts', 'if (at === null || (!last && now() - seenAt < TELL_MS)) return;', 'if (at === null || !told || (!last && now() - seenAt < TELL_MS)) return;']],
   'one-unit': ['none'],
   'no-tree': ['seen'],
+  'no-tint': ['heights', ['hand/tint.ts', 'export const TINT = 0.1249;', 'export const TINT = 9;']],
   'restless': ['still', ['hand/look.ts', '      rises[n] = r;', '      rises[n] = r + ((L.t >> 3) & 1 ? 90 : 0);']],
   'slack': ['laws', ['hand/slides.ts', 'export const SAND_DRY = 110;', 'export const SAND_DRY = 900;']],
   'first-comer': ['order', ['hand/slides.ts', 'turned || L.key[a] < L.key[b] ? aslant : -aslant', 'turned ? aslant : aslant']],
@@ -186,12 +188,14 @@ const CLAIMS = {
     is(wrong === 0 && a.got.size > 5 && b.answers < a.answers, `the picture gone from 1.2 s on, and back when all had settled: ${wrong} of ${a.got.size} tiles are told another way than to a picture that never went`);
     is(a.timers === 0 && b.timers === 0, `and with all still the helper has no timer (${a.timers} and ${b.timers})`);
   },
-  none() {
+  none() { CLAIMS.untouched([['temperate', 10], ['ocean', 0], ['desert', 0]]); },
+  noneMore() { CLAIMS.untouched([['ice', 0], ['volcanic', 0], ['airless', 0]]); },
+  untouched(worlds) {
     // The ground as `main` draws it (no hand's files loaded at all) beside the same with a helper awake over it and nothing poured: every tile looked at and laid.
     const { open, bench } = require('./hand/scene.cjs');
     const plants = plant === 'one-unit' ? [['hand/look.ts', '+ deep - top0[i];', '+ deep - top0[i] + 1;']] : [];
     let differ = 0, tiles = 0, pictures = 0; const seen = [];
-    for (const [kind, nth] of [['temperate', 10], ['ocean', 0], ['desert', 0], ['ice', 0], ['volcanic', 0], ['airless', 0]]) {
+    for (const [kind, nth] of worlds) {
       const pair = [open({ kind, nth, W: 192, H: 108, plants }), open({ kind, nth, W: 192, H: 108, plants })];
       const { g, t } = bench.placeOf(pair[0].L, pair[0].w);
       const shots = pair.map((S, n) => {
@@ -203,7 +207,7 @@ const CLAIMS = {
       shots[0].forEach((px, a) => { pictures += 1; px.forEach((c, i) => { if (c !== shots[1][a][i]) differ += 1; }); });
       tiles += pair[1].land.awake.length; seen.push(kind);
     }
-    is(differ === 0 && tiles > 100, `no stroke: ${differ} cells differ in ${pictures} pictures of ${seen.join(', ')}, at three heights, over ${tiles} tiles awake`);
+    is(differ === 0 && tiles > 50, `no stroke: ${differ} cells differ in ${pictures} pictures of ${seen.join(', ')}, at three heights, over ${tiles} tiles awake`);
   },
   seen() {
     const { open, overCell } = require('./hand/scene.cjs');
@@ -213,11 +217,21 @@ const CLAIMS = {
     S.clock += 1; S.whole(); const own = S.px.map((c, i) => (c !== before[i] ? 1 : 0));
     // (A lake sixty places wide: poured into a bowl dug for it.)
     S.run(70, () => S.hand('lower', q, 34)); S.run(240, () => S.hand('rain', q, 28)); S.run(900);
-    let wide = 0; for (const [, l] of S.eye.last) wide += [...l.kind].filter((k) => k === 3).length;
+    let wide = 0; const own3 = [0, 0, 0], P3 = new Float64Array(3); for (const [key, l] of S.eye.last) l.kind.forEach((k, i) => { if (k !== 3) return; wide += 1; S.L.TL.facePoint(S.H.places.faceIn(key), -1 + ((S.H.places.iIn(key) * 16 + (i & 15) + 0.5) * 2) / 32768, -1 + ((S.H.places.jIn(key) * 16 + (i >> 4) + 0.5) * 2) / 32768, P3); own3.forEach((v, c) => { own3[c] = v + P3[c]; }); }); const lake = own3.map((v) => v / Math.hypot(...own3));
     S.clock += 1; S.whole(); const xs = [], ys = []; S.px.forEach((c, i) => { if (c !== before[i] && own[i] === 0) { xs.push(i % 384); ys.push(Math.floor(i / 384)); } }); const cells = xs.length, mid = (v) => v.sort((a, b) => a - b)[v.length >> 1];
-    const at = cells === 0 ? null : S.under(mid(xs), mid(ys)); const off = at === null ? 99 : Math.hypot(...at.at.map((v, i) => v - q.at[i])) / 4.6e-5;
+    const at = cells === 0 ? null : S.under(mid(xs), mid(ys)); const off = at === null ? 99 : Math.hypot(...at.at.map((v, i) => v - lake[i])) / 6.1e-5;
     let far = 0; for (const n of S.shown.levels[8].values()) n.kind.forEach((k, i) => { if (k === 3 && n.share[i] >= 0.5) far += 1; });
-    is(wide > 2000 && cells >= 8 && off < 60 && far > 20, `a lake of ${wide} places is seen from 1.05 radii: ${cells} cells differ there, ${off.toFixed(0)} places from where it was poured; ${far} of the far picture's own places are water`);
+    is(wide > 2000 && cells >= 8 && off < 40 && far > 20, `a lake of ${wide} places is seen from 1.05 radii: ${cells} cells differ there, ${off.toFixed(0)} places from the lake's own middle (a cell is 4); ${far} of the far picture's own places are water`);
+  },
+  heights() {
+    const { heights, lake, dam } = require('./hand/heights.cjs');
+    for (const [name, make, large] of [['a lake', lake, 3.9], ['a dam', dam, 2.9]]) {
+      const rows = heights({ make, plants: plant === 'no-tint' ? [PLANTS['no-tint'][1]] : [] }), first = rows.findIndex((r) => r.cells > 5), seen = rows.slice(Math.max(0, first)), low = rows[rows.length - 1];
+      const gone = seen.filter((r) => r.cells <= 5).length, off = Math.max(...seen.map((r) => r.off / (30 + 8 * r.cell)));
+      // It comes in faint, and from where a cell is `large` places. (A dam is seen by its shading too, which comes in whole tones: not asked of it.)
+      const faint = seen[0].sum / low.sum;
+      is(first >= 0 && gone === 0 && off < 1 && (make === dam || faint < 0.62) && seen[0].cell > large, `${name} of his, at 14 heights from 1.16 radii: first seen at ${seen[0].away.toFixed(3)} (a cell is ${seen[0].cell.toFixed(1)} places)${make === dam ? '' : ` as a tint, ${faint.toFixed(2)} of its full strength`}; from there down gone at ${gone} heights, never more than ${(Math.max(...seen.map((r) => r.off / r.cell))).toFixed(0)} cells from its place`);
+    }
   },
   still() {
     const { open, overCell } = require('./hand/scene.cjs');
@@ -236,12 +250,14 @@ const CLAIMS = {
   },
 };
 module.exports = { CLAIMS, PLANTS };
+/** The longest are begun first. */
+const LONG = ['seen', 'away', 'still', 'heights', 'noneMore', 'none'];
 
 if (args.includes('--one')) {
   CLAIMS[value('--one')]();
   process.exitCode = bad ? 1 : 0;
 } else {
-  const jobs = args.includes('--plants') ? Object.entries(PLANTS).map(([p, [c]]) => [c, p]) : Object.keys(CLAIMS).map((c) => [c, '']);
+  const jobs = args.includes('--plants') ? Object.entries(PLANTS).map(([p, [c]]) => [c, p]) : Object.keys(CLAIMS).filter((c) => c !== 'untouched').sort((a, b) => (LONG.indexOf(b) - LONG.indexOf(a))).map((c) => [c, '']);
   let red = 0;
   const go = ([c, p]) => new Promise((done) => {
     const from = Date.now(); let out = '';
