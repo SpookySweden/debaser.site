@@ -20,7 +20,7 @@ import { SEEING, looking } from '../seeing/looking';
 import { type Camera, MOST_SYSTEMS, NEAR_PLANE, type Projected, project } from './universe';
 import { gone } from './loose';
 import { DWARF } from './powers';
-import { awayBy, farNow, holeOff } from './faraway';
+import { farNow, holeOff, nightOf } from './faraway';
 import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
@@ -251,8 +251,6 @@ const awayFrom = (hole: { x: number; y: number; z: number; r?: number; born?: nu
   const by = holeOff(hole, camera);
   return by === 1 ? camera : { ...camera, x: hole.x + (camera.x - hole.x) * by, y: hole.y + (camera.y - hole.y) * by, z: hole.z + (camera.z - hole.z) * by };
 };
-/** ...and how many times farther off one of NEBULAE's clouds is drawn: by this root (the old ones, `nebulae.ts`, are not drawn off any more: they stay where they are). */
-const cloudOff = (off: number): number => awayBy(farNow.along, off) ** 0.42;
 
 /** The galaxy's gas, over its grains and under its systems. */
 /** (The pauses: as `drawBehind`'s.) */
@@ -278,7 +276,7 @@ export function* drawGas(f: OpenSystems) {
   glowOver.is = olden.length > 0 && !rush;
   // NEBULAE (`./nebula/live.ts`, one switch): clouds made and lit by the suns that are there, in place of the old coloured ones.
   const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
-  const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, away: farNow.along > 0 ? cloudOff : undefined });
+  const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { to: state.systems[visiting], eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along) });
   const shown = made ? NO_CLOUDS : olden;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || sunHere(state, k)?.light === 0 || sunHere(state, k)?.state === 'ember' || !sunOn(state, k, count) || gone(sb, k) || sb.how[k] === DWARF ? 0 : sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1));
@@ -309,9 +307,9 @@ export function* drawGas(f: OpenSystems) {
     novasHeld.blown.length = 0;
     // (WEIGHT: no gas is lit, so none is worked out; but a sun blown up in it, and the shell going out, went on all the same.)
     if (SEEING.layer === 'weight') return unlit();
-    // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`).
+    // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`; not beside NEBULAE's clouds: they are the old clouds' own make. HOME, whose suns live by no book, has none at all then).
     // (SUNS LIVE AND DIE: the shells of those the book has put out are drawn close by with them, `draw-ends.ts`, and far off by NEBULAE.)
-    const gassed = livedBy(state) !== null ? shown : state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;
+    const gassed = made || livedBy(state) !== null ? shown : state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;
 
     // (Motion off, a picture is the only one there will be: its gas is worked out whole for it, never kept from a view a little way off.)
     if (!f.shut) drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: looking() === null ? chosen : SEEING.layer, ground: farGround, clock: still ? 0 : gasTime(state), own: still ? 0 : ownTime(state), keep: !still, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples, soft: made });
@@ -353,7 +351,8 @@ export function* drawGas(f: OpenSystems) {
       yield;
       // LIVING SKY part 8: round the galaxy's heart the near wisps stream instead of drifting (an unlit galaxy has its own: below).
       const hush = state.features.omega === true && !starless ? drawHeartVeils(state, pixels, w, h, camera, wisps, { seed: field.seed, clock, gas, still, ground: farGround, white }) : null;
-      if (!f.shut) drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : gas, hush });
+      // (Not beside NEBULAE's clouds: with none of the old ones to light them they were flat dotted discs, and the new ones are the gas you fly through.)
+      if (!made && !f.shut) drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : gas, hush });
     }
   }
   // C8 part 2: the gas falling toward an unlit galaxy's heart (`unlitgas.ts`), over the far stars and under the bodies.

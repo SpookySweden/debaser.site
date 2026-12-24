@@ -1,0 +1,277 @@
+/* ------------------------------------------------------------------ laid as a body: every dot where its own gas is */
+
+/** Which of the 54 round you a way is in (the order `within` makes them in); a picture from outside is one tile. */
+function tileAt(tiles: readonly Tile[], x: number, y: number, z: number): number {
+  if (tiles[0].plane !== 0) return 0;
+  const ax = x < 0 ? -x : x;
+  const ay = y < 0 ? -y : y;
+  const az = z < 0 ? -z : z;
+  const face = az >= ax && az >= ay ? (z > 0 ? 0 : 9) : ax >= ay ? (x > 0 ? 18 : 27) : y > 0 ? 36 : 45;
+  const t = tiles[face];
+  const third = (x * t.nx + y * t.ny + z * t.nz) / 3;
+  const a = x * t.rx + y * t.ry + z * t.rz;
+  const b = x * t.ux + y * t.uy + z * t.uz;
+  return face + (b < -third ? 0 : b < third ? 3 : 6) + (a < -third ? 0 : a < third ? 1 : 2);
+}
+function nearAt(t: Tile, u: number, v: number): number {
+  const w = t.kw;
+  let x = (u / t.w) * (w - 1);
+  let y = (v / t.h) * (t.kh - 1);
+  x = x < 0 ? 0 : x > w - 1.001 ? w - 1.001 : x;
+  y = y < 0 ? 0 : y > t.kh - 1.001 ? t.kh - 1.001 : y;
+  const i = x | 0;
+  const j = y | 0;
+  const f = x - i;
+  const o = j * w + i;
+  const n = t.near;
+  const top = n[o] + (n[o + 1] - n[o]) * f;
+  return top + (n[o + w] + (n[o + w + 1] - n[o + w]) * f - top) * (y - j);
+}
+/** The place of a cell in the kept picture, as `placed` leaves it: which tile (-1: none), and how far across and up it, in dots. */
+let putK = -1;
+let putX = 0;
+let putY = 0;
+/** Gas you are now nearer to than this share of what it was off is gone by; and how unlike (a share) a line's place and the gas's own may be for them to meet. */
+const PASSED = 0.3;
+const MISSES = 0.3;
+/** The same two for a picture from outside, in the cloud's own size. */
+const BY = 0.08;
+const ASIDE = 0.6;
+const flight = { Dx: 0, Dy: 0, Dz: 0, focal: 0 };
+function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
+  const { Dx, Dy, Dz, focal } = flight;
+  const dx = c.fx * focal + c.rx * a + c.ux * b;
+  const dy = c.fy * focal + c.ry * a + c.uy * b;
+  const dz = c.fz * focal + c.rz * a + c.uz * b;
+  let x = dx;
+  let y = dy;
+  let z = dz;
+  putK = -1;
+  const flat = tiles[0].plane === 0;
+  // (Hardly moved since: every way is a good one.)
+  const still = Dx * Dx + Dy * Dy + Dz * Dz;
+  if (!flat) {
+    // (From outside: first as if all of it stood in the plane through its middle.)
+    const t = tiles[0];
+    const along = dx * t.nx + dy * t.ny + dz * t.nz;
+    const far = t.plane - (Dx * t.nx + Dy * t.ny + Dz * t.nz);
+    if (along <= 0 || far <= 0) return;
+    const s = far / along;
+    x = Dx + dx * s;
+    y = Dy + dy * s;
+    z = Dz + dz * s;
+  }
+  for (let turn = 0; ; turn += 1) {
+    const k = tileAt(tiles, x, y, z);
+    const t = tiles[k];
+    const ahead = x * t.nx + y * t.ny + z * t.nz;
+    if (ahead <= 0) return;
+    const u = (((x * t.rx + y * t.ry + z * t.rz) / ahead - t.left) / t.wide) * t.w;
+    const v = (((x * t.ux + y * t.uy + z * t.uz) / ahead - t.low) / t.high) * t.h;
+    const near = nearAt(t, u, v);
+    if (turn < 3) {
+      const along = dx * t.nx + dy * t.ny + dz * t.nz;
+      if (near > 0 && along > 0) {
+        const left = 1 / near - (Dx * t.nx + Dy * t.ny + Dz * t.nz);
+        if (flat ? left * near < PASSED : left < BY) {
+          // (You have gone by this gas. In the sky round you, what was behind it is not known: the way itself, as it was seen; of a picture from outside, nothing.)
+          if (!flat) return;
+          const k0 = tileAt(tiles, dx, dy, dz);
+          const t0 = tiles[k0];
+          const on = dx * t0.nx + dy * t0.ny + dz * t0.nz;
+          putK = k0;
+          putX = (((dx * t0.rx + dy * t0.ry + dz * t0.rz) / on - t0.left) / t0.wide) * t0.w;
+          putY = (((dx * t0.ux + dy * t0.uy + dz * t0.uz) / on - t0.low) / t0.high) * t0.h;
+          return;
+        }
+        const s = left / along;
+        x = Dx + dx * s;
+        y = Dy + dy * s;
+        z = Dz + dz * s;
+        continue;
+      }
+    }
+    // Is there gas THERE? This line comes by at `ahead`, the gas seen that way was 1 / `near` off: unlike, and the line misses the cloud.
+    if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE)) return;
+    putK = k;
+    putX = u;
+    putY = v;
+    return;
+  }
+}
+/** The places at every `RUN`th cell of two rows `BAND` apart; a row between them goes evenly from the one to the other. */
+const BAND = 8;
+let netK = new Int32Array(0);
+let netX = new Float64Array(0);
+let netY = new Float64Array(0);
+/**
+ * `lay`, but each part of the picture is where ITS OWN GAS is seen from here, by how far off that gas was (`near`): near folds pass before far
+ * ones as you go, and a picture from within and one from outside have every fold in the same place, so one can go over into the other unseen.
+ * The place is worked out at the ends of short runs along a row and goes evenly between them; where the two ends are in different tiles the run is halved.
+ */
+export function layDeep(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS): number {
+  if (most <= least || tiles.length === 0) return 0;
+  Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal });
+  const flat = tiles[0].plane === 0;
+  const { ground, big } = how;
+  const page = ground & 0xffffff;
+  const light = Math.round(how.light * 256);
+  const dust = Math.round(how.hides * 256);
+  const dims = light < 256 || dust < 256;
+  const [groundRB, groundG] = [(ground & 0xff00ff) * (256 - light), (ground & 0xff00) * (256 - light)];
+  const dimmed = (ink: number): number => (ink === 0 ? 0 : ((((ink & 0xff00ff) * light + groundRB) >>> 8) & 0xff00ff) | ((((ink & 0xff00) * light + groundG) >>> 8) & 0xff00));
+  const all = least <= 0 && most >= 256;
+  const across = Math.ceil(w / RUN) + 1;
+  // (One seen from outside covers a circle and no more: only that is gone over.)
+  let [n0, n1, j0, j1] = [0, across - 1, 0, h - 1];
+  if (!flat) {
+    const ahead = -(c.x * c.fx + c.y * c.fy + c.z * c.fz);
+    if (ahead < -1) return 0;
+    if (ahead > 1.05) {
+      const right = -(c.x * c.rx + c.y * c.ry + c.z * c.rz) / ahead;
+      const up = -(c.x * c.ux + c.y * c.uy + c.z * c.uz) / ahead;
+      const reach = (c.focal * Math.sqrt(1 + right * right + up * up)) / (ahead - 1) + 2;
+      const sx = w / 2 + right * c.focal;
+      const sy = h / 2 - up * c.focal;
+      if (sx + reach < 0 || sx - reach > w || sy + reach < 0 || sy - reach > h) return 0;
+      n0 = Math.max(0, Math.floor((sx - reach) / RUN));
+      n1 = Math.min(across - 1, Math.ceil((sx + reach) / RUN));
+      j0 = Math.max(0, Math.floor(sy - reach));
+      j1 = Math.min(h - 1, Math.ceil(sy + reach));
+    }
+  }
+  if (netK.length < across * 2) {
+    netK = new Int32Array(across * 2);
+    netX = new Float64Array(across * 2);
+    netY = new Float64Array(across * 2);
+  }
+  const net = (into: number, y: number): void => {
+    for (let n = n0; n <= n1; n += 1) {
+      placed(c, tiles, n * RUN + 0.5 - w / 2, h / 2 - y - 0.5);
+      netK[into + n] = putK;
+      netX[into + n] = putX;
+      netY[into + n] = putY;
+    }
+  };
+  let band = -1;
+  let looked = 0;
+  const run = (t: Tile, i0: number, i1: number, x0: number, y0: number, px: number, py: number, j: number): void => {
+    const { under, over, w: tw, h: th } = t;
+    const row = j * w;
+    const tones = ((j >> big) & 3) << 2;
+    const veils = (((j >> big) + 2) & 3) << 2;
+    const noise = ((j >> big) & (SPREAD - 1)) * SPREAD;
+    let x = (x0 * FINE) | 0;
+    let y = (y0 * FINE) | 0;
+    const dx = (px * FINE) | 0;
+    const dy = (py * FINE) | 0;
+    // (Its dots wider than the cells: each cell reads a little aside of its place, so they run into each other; and two cells side by side share one look.)
+    const step = Math.max(Math.abs(px), Math.abs(py), 0.05);
+    const blur = Math.round((Math.min(1, Math.max(0, 1 / step - 1.02) * 1.6) * FINE) / 256);
+    const many = blur > 100 ? 2 : 1;
+    for (let i = i0; i < i1; i += many, x = (x + dx * many) | 0, y = (y + dy * many) | 0) {
+      let tx = x;
+      let ty = y;
+      if (blur > 0) {
+        const q = noise + (i & (SPREAD - 1));
+        tx += ASIDE_X[q] * blur;
+        ty += ASIDE_Y[q] * blur;
+      }
+      tx >>= 16;
+      ty >>= 16;
+      if (tx >>> 0 >= tw) {
+        if (!flat) continue;
+        tx = tx < 0 ? 0 : tw - 1;
+      }
+      if (ty >>> 0 >= th) {
+        if (!flat) continue;
+        ty = ty < 0 ? 0 : th - 1;
+      }
+      const o = ty * tw + tx;
+      let second = over[o];
+      if (second === 0) continue;
+      let lower = under[o];
+      if (dims) {
+        second = dimmed(second & 0xffffff) | ((((second >>> 24) * dust) >> 8) << 24);
+        lower = dimmed(lower & 0xffffff) | (lower & 0xff000000);
+      }
+      const last = i + many < i1 ? i + many : i1;
+      for (let k = i; k < last; k += 1) {
+        if (!all) {
+          const mine = WHICH[noise + ((k >> big) & (SPREAD - 1))];
+          if (mine < least || mine >= most) continue;
+        }
+        const upper = (BAYER[((k >> big) & 3) + tones] - (lower >>> 24)) >> 31;
+        const ink = ((second & upper) | (lower & ~upper)) & 0xffffff;
+        const at = row + k;
+        const was = sheet[at];
+        const veil = (BAYER[(((k >> big) + 1) & 3) + veils] - (second >>> 24)) >> 31;
+        if ((was & 0xffffff) === 0) {
+          sheet[at] = ink | (was & VEIL) | (VEIL & veil);
+          continue;
+        }
+        const keeps = 256 - (second >>> 24);
+        const own = ink === 0 ? page : ink;
+        const red = ((((was & 255) - (page & 255)) * keeps) >> 8) + (own & 255);
+        const green = ((((was >>> 8) & 255) - ((page >>> 8) & 255)) * keeps >> 8) + ((own >>> 8) & 255);
+        const blue = ((((was >>> 16) & 255) - (page >>> 16)) * keeps >> 8) + (own >>> 16);
+        sheet[at] = (red > 255 ? 255 : red < 0 ? 0 : red) | ((green > 255 ? 255 : green < 0 ? 0 : green) << 8) | ((blue > 255 ? 255 : blue < 0 ? 0 : blue) << 16) | (was & VEIL) | (VEIL & veil);
+      }
+    }
+  };
+  for (let j = first; j <= j1; j += every) {
+    if (j < j0) continue;
+    const b = h / 2 - j - 0.5;
+    if ((j / BAND | 0) !== band) {
+      const next = (j / BAND) | 0;
+      if (next === band + 1 && band >= 0) {
+        netK.copyWithin(0, across, across * 2);
+        netX.copyWithin(0, across, across * 2);
+        netY.copyWithin(0, across, across * 2);
+      } else net(0, next * BAND);
+      net(across, (next + 1) * BAND);
+      band = next;
+    }
+    const down = (j - band * BAND) / BAND;
+    for (let n = n0; n < n1; n += 1) {
+      const start = n * RUN;
+      const stop = start + RUN < w ? start + RUN : w;
+      const k = netK[n];
+      const o = n + across;
+      if (k === netK[n + 1] && k === netK[o] && k === netK[o + 1]) {
+        if (k < 0) continue;
+        const x0 = netX[n] + (netX[o] - netX[n]) * down;
+        const y0 = netY[n] + (netY[o] - netY[n]) * down;
+        const x1 = netX[n + 1] + (netX[o + 1] - netX[n + 1]) * down;
+        const y1 = netY[n + 1] + (netY[o + 1] - netY[n + 1]) * down;
+        looked += stop - start;
+        run(tiles[k], start, stop, x0, y0, (x1 - x0) / RUN, (y1 - y0) / RUN, j);
+        continue;
+      }
+      // (Over the seam between two tiles: worked out where it is, the run cut in halves till each half is in one.)
+      let i = start;
+      placed(c, tiles, i + 0.5 - w / 2, b);
+      let k0 = putK;
+      let x0 = putX;
+      let y0 = putY;
+      while (i < stop) {
+        let long = stop - i;
+        placed(c, tiles, i + long + 0.5 - w / 2, b);
+        while (long > 1 && putK !== k0) {
+          long >>= 1;
+          placed(c, tiles, i + long + 0.5 - w / 2, b);
+        }
+        if (k0 >= 0) {
+          looked += long;
+          const same = putK === k0;
+          run(tiles[k0], i, i + long, x0, y0, same ? (putX - x0) / long : 0, same ? (putY - y0) / long : 0, j);
+        }
+        i += long;
+        k0 = putK;
+        x0 = putX;
+        y0 = putY;
+      }
+    }
+  }
+  return looked;
+}

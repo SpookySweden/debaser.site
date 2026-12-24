@@ -24,7 +24,8 @@ const PLANTS = [
   ['a streak begins darker than the page (its first cell is laid as it comes)', 'on-page.ts', 'under === 0 ? onPage(c) :', 'under === 0 ? c :'],
   ['a faint sun a black speck on a bright cloud', 'draw-bodies.ts', 'laidOn(pixels[y * w + x], s.colour[n])', 's.colour[n]'],
   ['the crowd of far stars black specks on a bright cloud', 'draw-bodies.ts', 'laidOn(dotSky[d], dotCol[d])', 'dotCol[d]'],
-  ['a dead sun\'s shell leaves black specks in a bright cloud', 'draw-gas.ts', 'soft: made', 'soft: false'],
+  ['a dead sun\'s shell leaves black specks in a bright cloud', 'shellnear.ts', 'const below = under1 === 0 ? ground : under1;', 'const below = ground;'],
+  ['the old shells laid over NEBULAE\'s clouds', 'draw-gas.ts', 'made || livedBy(state) !== null ? shown', 'livedBy(state) !== null ? shown'],
   ['STARFIELDPLUS lit by it', 'draw-open.ts', 'PAGE.on = PAGE.rule && state.features.omega;', 'PAGE.on = true;'],
 ];
 if (process.argv.includes('--plants')) {
@@ -165,38 +166,50 @@ claim('over a bright cloud (NEBULAE) nothing smaller than a cell is a dark speck
   assert.ok(dots > 40, `${dots} suns smaller than a cell were drawn over it`);
   assert.ok(most <= 2, `${most} dark specks on the bright cloud`);
 });
+// (Till 2026-12-23 this was asked of the older shells, `deadshells.ts`, laid over a bright cloud. Those are not drawn beside NEBULAE's clouds any more; what a dead sun lets go of there is `shellnear.ts`.)
 claim('a dead sun\'s shell before a bright cloud (NEBULAE) dims it evenly and never to the bare page: no black specks', () => {
-  const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts');
-  const [drawn, was, laid] = [Y.drawNebulae, Y.NEBULAE.on, N.drawClouds];
-  const cloud = E.pixel(230, 60, 110), light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
-  // (The older shells, `deadshells.ts`: a galaxy whose suns live by its book has its own, `shellnear.ts`, and none of these.)
-  const LIVES = L.of('starfieldplus/sun-now.ts').SUNS_LIVE, lived = LIVES.on;
-  LIVES.on = false;
-  const p = P.into({ kind: 'spiral', hour: 30 });
-  let [bare, shaded, shells] = [0, 0, 0];
-  N.drawClouds = (px, w, h, camera, near, look) => {
-    laid(px, w, h, camera, near, look);
-    shells = Math.max(shells, near.length);
-    for (const c of px) { if (light(c) <= light(p.env.ground)) bare += 1; else if (c !== cloud) shaded += 1; }
-  };
-  Y.NEBULAE.on = true;
-  Y.drawNebulae = (sky, pixels) => { pixels.fill(cloud); return true; };
+  const S = L.of('starfieldplus/shellnear.ts'), cloud = E.pixel(230, 60, 110), page = E.pixel(3, 7, 5), light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+  const ways = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
+  let [which, darkest] = [900, 1];
+  for (const kind of ['ring', 'torn', 'lobes', 'late']) for (const age of [0.1, 0.5, 0.9]) for (const [wide, much] of [[14, 1], [90, 1], [90, 0.3]]) {
+    const px = new Uint32Array(W * H).fill(cloud), form = { seed: 77, kind, axis: [0.3, 0.9, 0.3], waist: kind === 'lobes' ? 1 : 0.3, uneven: 0.6 };
+    which += 1;
+    for (let n = 0; n < 40; n += 1) { S.shellsMayBeMade(1); px.fill(cloud); S.drawShell(px, W, H, W / 2, H / 2, wide, which, 0, form, { lit: 1, age }, much, ways, page, 0, true); }
+    let touched = 0;
+    for (const c of px) if (c !== cloud) { touched += 1; darkest = Math.min(darkest, light(c) / light(cloud)); }
+    assert.ok(touched > (wide === 14 ? 60 : 1000), `a ${kind} ${wide} cells wide at ${age} of its age touches only ${touched} cells of the cloud`);
+  }
+  console.log(`      (36 shells: the darkest cell keeps ${(100 * darkest).toFixed(0)}% of the cloud's light)`);
+  assert.ok(darkest > 0.2, `a cell of the bright cloud keeps only ${(100 * darkest).toFixed(0)}% of its light`);
+});
+claim('the old shells of dead suns are not laid over NEBULAE\'s clouds, whether its suns live by a book or not', () => {
+  const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), LIVES = L.of('starfieldplus/sun-now.ts').SUNS_LIVE;
+  const [drawn, was, laid, lived] = [Y.drawNebulae, Y.NEBULAE.on, N.drawClouds, LIVES.on];
+  let [seen, most] = [0, 0];
+  N.drawClouds = (px, w, h, camera, near) => { most = Math.max(most, near.length); };
   try {
-    P.stand(p, P.near(p.sky, 0.5), { zoom: 0.05 });
-    draw(p);
-    // (The shells nearest to you, each looked at.)
-    const from = p.sky.systems[p.sky.visit.system], near = [...(L.of('starfieldplus/draw-gas.ts').deadSuns.out)].map((c) => [Math.hypot(c.x - from.x, c.y - from.y, c.z - from.z) / c.r, c]).filter(([d]) => d > 1).sort((a, b) => a[0] - b[0]).slice(0, 4);
-    [bare, shaded] = [0, 0];
-    for (const [, c] of near) { Object.assign(p.sky.visit, { yaw: Math.atan2(c.x - from.x, c.z - from.z), pitch: Math.atan2(c.y - from.y, Math.hypot(c.x - from.x, c.z - from.z)) }); for (let n = 0; n < 5; n += 1) { p.skip(1); draw(p); } }
+    for (const lives of [false, true]) {
+      LIVES.on = lives;
+      const p = P.into({ kind: 'spiral', hour: 30 });
+      P.stand(p, P.near(p.sky, 0.5), { zoom: 0.05 });
+      Y.NEBULAE.on = false;
+      Y.drawNebulae = drawn;
+      most = 0;
+      draw(p);
+      seen = Math.max(seen, most);
+      Y.NEBULAE.on = true;
+      Y.drawNebulae = (sky, pixels) => { pixels.fill(E.pixel(230, 60, 110)); return true; };
+      most = 0;
+      for (let n = 0; n < 5; n += 1) { p.skip(1); draw(p); }
+      assert.equal(most, 0, `${most} of the old clouds and shells are laid over the new`);
+    }
   } finally {
     Y.drawNebulae = drawn;
     N.drawClouds = laid;
     Y.NEBULAE.on = was;
     LIVES.on = lived;
   }
-  console.log(`      (${shells} shells, ${shaded} cells shaded or lit, ${bare} bare)`);
-  assert.ok(bare === 0, `${bare} bare cells in the bright cloud`);
-  assert.ok(shaded > 1000, `the shells touch only ${shaded} cells of the cloud`);
+  assert.ok(seen > 0, 'with NEBULAE off none of the old ones is there either: nothing was asked');
 });
 claim('STARFIELDPLUS hears nothing of it: its lights are what they were', () => {
   const ST = L.of('starfieldplus/sim.ts');
