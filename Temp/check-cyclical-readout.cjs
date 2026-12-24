@@ -374,7 +374,7 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     assert.equal(O.whereLine(m({ scale: 3, kind: 1, 'sun-au': 1.3, 'heart-ly': 26_000 }), 0.95), null, 'nor a distance (`— FROM ITS SUN`)');
     assert.match(O.whereLine(m({ ...near2, 'galaxy-stage': 5 }), 0.5), / · TAKEN BY ITS HOLE$/, 'swallowed: not still pulled toward it');
     const dark = { scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 3_300, lonely: 0.1, 'near3-ly': 3_300 };
-    assert.equal(O.whereLine(m({ ...dark, 'galaxy-stage': 0 }), 0.22), '26,000 LY FROM THE HEART', 'no suns counted before they light');
+    assert.equal(O.whereLine(m({ ...dark, 'galaxy-stage': 0 }), 0.22), null, 'before it lights there is no galaxy to be so far from the heart of, and no suns to count');
     assert.match(O.whereLine(m({ ...dark, 'galaxy-stage': 1 }), 0.3), /NEAREST SUN 3,300 LY · 3 SUNS WITHIN 3,300 LY$/, 'and counted after');
     // Distances between galaxies, measured at the moment.
     const near = { scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 4e6, 'here-place': 2, 'here-count': 31, 'near-galaxy-ly': 93e6 };
