@@ -41,7 +41,7 @@ export type Falling = Float32Array;
 
 /** The looks of it. `gain`: a point's light for so much matter on so much of the screen, `dot`: the most one point has, `hide`: how much of what lies behind it hides for its light. `thread`, `knot`: its ink by how far its cloth has fallen in (gold is the knots' alone), `thick`: how much warmer where much light meets. `glow`: what a knot's point gives each of the four cells beside it. `full`, `gone`: distances (map widths) at which the finer reading has taken over, and at which it begins to. */
 export const PAINT = {
-  gain: 2.6, dot: 0.9, hide: 0.4, thread: 0.3, knot: 0.45, knots: 0.55, knotted: 0.9, thick: 0.3, thickFrom: 0.8, thickOver: 3, glow: 0.12, all: [3, 0.9, 0.35], budget: 340_000, tones: 24, roll: 1.15, cap: 3, dawn: 0.7,
+  gain: 2.6, dot: 0.9, hide: 0.3, thread: 0.24, knot: 0.42, knots: 0.75, knotted: 0.7, thick: 0.36, thickFrom: 0.5, thickOver: 4.5, glow: 0.12, all: [3, 0.9, 0.35], budget: 340_000, tones: 24, roll: 1, cap: 3.5, dawn: 0.7,
   finer: [{ full: 1.2, gone: 2 }, { full: 0.8, gone: 1.3 }] as const,
 };
 export const STEPS = 1024;

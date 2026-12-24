@@ -1,6 +1,6 @@
 import type { Cloth } from './web-cloth';
 import { FINE } from './web-hull';
-import { boundsOf, FOLD, FOLD_MOST, frameOf, pointsPlain, RANKS, READINGS, wallAt, type Grains, type Reading } from './web-points';
+import { boundsOf, FOLD, FOLD_MOST, frameOf, LOOSE, pointsPlain, RANKS, READINGS, wallAt, type Grains, type Reading } from './web-points';
 import { POINTS_KERNEL } from './web-points-kernel';
 import { LATTICES, sizeOf } from './web-ripples';
 
@@ -8,7 +8,7 @@ import { LATTICES, sizeOf } from './web-ripples';
  * THE WEB IN DEPTH, its points as the helper makes them: `web-points.ts`'s own sums done by a kernel (`scripts/web-kernel/points.c`), many times quicker, and alike in every browser
  * to the last digit. Where there is no kernel to be had, the sums as written there.
  */
-type Kernel = { size_of: () => number; folds: (at: number, knot: number, wall: number, from: number, soft: number) => void; points: (at: number, write: number) => number; __heap_base: WebAssembly.Global };
+type Kernel = { size_of: () => number; folds: (at: number, knot: number, wall: number, from: number, soft: number, over: number) => void; points: (at: number, write: number) => number; __heap_base: WebAssembly.Global };
 const PAGE = 65536;
 let had: { its: Kernel; memory: WebAssembly.Memory } | null | undefined;
 function kernel(): { its: Kernel; memory: WebAssembly.Memory } | null {
@@ -42,19 +42,19 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
     return at;
   };
   const HEAD = place(its.size_of());
-  const [offs, folds, lits, next] = [place(n * 6 + 32), place(n), lit === undefined ? 0 : place(n), place(boxes * RANKS * 4)];
+  const [offs, folds, ways, lits, next] = [place(n * 6 + 32), place(n), place(n * 4), lit === undefined ? 0 : place(n), place(boxes * RANKS * 4)];
   new Int16Array(memory.buffer, offs, n * 3).set(off);
   if (lit !== undefined) new Uint8Array(memory.buffer, lits, n).set(lit);
   const coarse = l.cell / LATTICES[0].cell;
   const say = (at: number, much: number, fold: number): void => {
     let o = HEAD / 4;
     const ints = new Int32Array(memory.buffer);
-    for (const v of [offs, folds, lits, next, at, much, fold, ...l.dim, of === 0 ? 1 : 0, bx, by, bz, most, thin]) ints[o++] = v;
+    for (const v of [offs, folds, ways, lits, next, at, much, fold, ...l.dim, of === 0 ? 1 : 0, bx, by, bz, most, thin]) ints[o++] = v;
     const reals = new Float32Array(memory.buffer);
-    for (const v of [l.cell / brick, l.cell / FINE / brick, ...[0, 1, 2].map((q) => l.from[q] / brick - from[q]), stroke / brick, even * coarse * coarse * coarse, l.edge / l.cell, wallAt(cloth.minute), FOLD.thin, FOLD_MOST / 255]) reals[o++] = v;
+    for (const v of [l.cell / brick, l.cell / FINE / brick, ...[0, 1, 2].map((q) => l.from[q] / brick - from[q]), stroke / brick, even * coarse * coarse * coarse, l.edge / l.cell, wallAt(cloth.minute), FOLD.thin, FOLD_MOST / 255, LOOSE.along, LOOSE.about * reading.loose, LOOSE.knot * reading.loose, FOLD.bright]) reals[o++] = v;
   };
   say(0, 0, 0);
-  its.folds(HEAD, FOLD.knot, FOLD.wall, FOLD.from, FOLD.soft);
+  its.folds(HEAD, FOLD.knot, FOLD.wall, FOLD.from, FOLD.soft, reading.over);
   new Uint32Array(memory.buffer, next, boxes * RANKS).fill(0);
   const count = its.points(HEAD, 0);
   // Where each box's points begin; the boxes with none are left out.

@@ -10,13 +10,13 @@ import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
  */
 
 /** One reading of the web: of which lattice, how far apart along a thread its points are (map widths), at most how many to a piece of cloth, and one in how many of the thin pieces is seen. `brick`: how wide its boxes are: nearer ones hide farther ones box by box. */
-export type Reading = { of: 0 | 1 | 2; stroke: number; most: number; thin: number; brick: number; /** What its points are worth against the coarsest's: finer cloth folds in more places, and the web must not grow lighter as the finer takes over. */ even: number };
+export type Reading = { of: 0 | 1 | 2; /** Over how many dots each way its stretch is read (`foldsOf`): as many as a thread's steps are long, and no more than a thread is wide. */ over: number; stroke: number; most: number; thin: number; brick: number; /** What its points are worth against the coarsest's: finer cloth folds in more places, and the web must not grow lighter as the finer takes over. */ even: number; /** How loosely they stand about their thread and in their knot, a share of `LOOSE`: coarse cloth has wide squares. */ loose: number };
 /** A point's place in its box is kept in ten bits each way. */
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, stroke: 1 / 110, most: 4, thin: 6, brick: 1 / 8, even: 1 },
-  { of: 1, stroke: 1 / 170, most: 3, thin: 16, brick: 1 / 8, even: 0.66 },
-  { of: 2, stroke: 1 / 340, most: 3, thin: 24, brick: 1 / 16, even: 0.47 },
+  { of: 0, over: 1, stroke: 1 / 110, most: 4, thin: 14, brick: 1 / 8, even: 1, loose: 0.3 },
+  { of: 1, over: 2, stroke: 1 / 170, most: 3, thin: 30, brick: 1 / 8, even: 0.9, loose: 0.55 },
+  { of: 2, over: 3, stroke: 1 / 340, most: 3, thin: 48, brick: 1 / 16, even: 0.64, loose: 1 },
 ];
 
 /**
@@ -34,48 +34,59 @@ export const byteOf = (v: number): number => Math.max(1, Math.min(255, Math.floo
 
 /**
  * HOW MANY OF ITS THREE DIRECTIONS HAVE FALLEN IN, for every dot, 0 to 255: `FOLD.wall` where none or one has (a wall is hardly seen), 1 where two have (a thread), `FOLD.knot`
- * more where all three have (a knot). Out of the cloth's own stretch there: a direction that has fallen in is pressed to nearly nothing.
+ * more where all three have (a knot). Out of the cloth's own stretch there: a direction that has fallen in is pressed to nearly nothing. READ OVER `over` DOTS EACH WAY: where cloth has fallen in, its places
+ * snap to the planes of the gathering's own grid, so that along a thread it stands in steps; read from one dot to the next a step is a knot, and a thread shows as a pile of coils.
+ * `way`: the direction that has fallen in the least (three to a dot, 127 to one): along the thread, if it is one; and how far even that one has fallen in (127: a knot).
  */
-export const FOLD = { wall: 0.04, knot: 2, from: 0.12, soft: 0.4, /** Cloth fallen in less than this is thin: one piece in so many is seen. */ thin: 0.22 };
+export const FOLD = { wall: 0.012, knot: 2, from: 0.12, soft: 0.4, /** A knot is no brighter, point for point, than so many threads: it is a crowd, not a lamp. */ bright: 1.3, /** Cloth fallen in less than this is thin: one piece in so many is seen. */ thin: 0.22 };
 export const FOLD_MOST = FOLD.wall + 1 + FOLD.knot;
-export function foldsOf(off: Int16Array, [nx, ny, nz]: readonly [number, number, number]): Uint8Array {
-  const out = new Uint8Array(nx * ny * nz);
-  const by = 0.5 / FINE;
+/** Where a point stands between two planes of the grid, in squares of it: along its thread (1: from one plane to the next, so that no step is left), about it, and how loosely a knot's crowd stands. */
+export const LOOSE = { along: 1, about: 0.35, knot: 1.6 };
+export function foldsOf(off: Int16Array, [nx, ny, nz]: readonly [number, number, number], over: number): { fold: Uint8Array; way: Int8Array } {
+  const fold = new Uint8Array(nx * ny * nz);
+  const way = new Int8Array(nx * ny * nz * 4);
+  const s = over;
+  const by = 0.5 / FINE / s;
   const fell = (v: number): number => 1 - ease((v - FOLD.from) / FOLD.soft);
-  for (let z = 0, i = 0; z < nz; z += 1) {
-    const zu = (((z + 1) % nz) - z) * nx * ny * 3;
-    const zd = (((z + nz - 1) % nz) - z) * nx * ny * 3;
-    for (let y = 0; y < ny; y += 1) {
-      const yu = (((y + 1) % ny) - y) * nx * 3;
-      const yd = (((y + ny - 1) % ny) - y) * nx * 3;
-      for (let x = 0; x < nx; x += 1, i += 1) {
-        const o = i * 3;
-        const xu = o + (x < nx - 1 ? 3 : 3 - nx * 3);
-        const xd = o + (x > 0 ? -3 : nx * 3 - 3);
-        const a = 1 + by * (off[xu] - off[xd]);
-        const d = 1 + by * (off[o + yu + 1] - off[o + yd + 1]);
-        const f = 1 + by * (off[o + zu + 2] - off[o + zd + 2]);
-        const b = (by / 2) * (off[o + yu] - off[o + yd] + off[xu + 1] - off[xd + 1]);
-        const e = (by / 2) * (off[o + zu] - off[o + zd] + off[xu + 2] - off[xd + 2]);
-        const g = (by / 2) * (off[o + zu + 1] - off[o + zd + 1] + off[o + yu + 2] - off[o + yd + 2]);
-        // (The three stretches of an even pull: the usual sum for a square of three.)
-        const q = (a + d + f) / 3;
-        const off3 = b * b + e * e + g * g;
-        const p = Math.sqrt(((a - q) * (a - q) + (d - q) * (d - q) + (f - q) * (f - q) + 2 * off3) / 6) + 1e-9;
-        const [A, D, F, B, E, G] = [(a - q) / p, (d - q) / p, (f - q) / p, b / p, e / p, g / p];
-        const half = (A * (D * F - G * G) - B * (B * F - G * E) + E * (B * G - D * E)) / 2;
-        const t = Math.acos(Math.max(-1, Math.min(1, half))) / 3;
-        const most = q + 2 * p * Math.cos(t);
-        const least = q + 2 * p * Math.cos(t + (2 * Math.PI) / 3);
-        out[i] = Math.round((255 * (FOLD.wall + fell(3 * q - most - least) + FOLD.knot * fell(most))) / FOLD_MOST);
-      }
+  const round = (v: number, n: number): number => (v < 0 ? v + n : v >= n ? v - n : v);
+  for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 1) {
+    const [xu, xd] = [((z * ny + y) * nx + round(x + s, nx)) * 3, ((z * ny + y) * nx + round(x - s, nx)) * 3];
+    const [yu, yd] = [((z * ny + round(y + s, ny)) * nx + x) * 3, ((z * ny + round(y - s, ny)) * nx + x) * 3];
+    const [zu, zd] = [((round(z + s, nz) * ny + y) * nx + x) * 3, ((round(z - s, nz) * ny + y) * nx + x) * 3];
+    const a = 1 + by * (off[xu] - off[xd]);
+    const d = 1 + by * (off[yu + 1] - off[yd + 1]);
+    const f = 1 + by * (off[zu + 2] - off[zd + 2]);
+    const b = (by / 2) * (off[yu] - off[yd] + off[xu + 1] - off[xd + 1]);
+    const e = (by / 2) * (off[zu] - off[zd] + off[xu + 2] - off[xd + 2]);
+    const g = (by / 2) * (off[zu + 1] - off[zd + 1] + off[yu + 2] - off[yd + 2]);
+    // (The three stretches of an even pull: the usual sum for a square of three.)
+    const q = (a + d + f) / 3;
+    const p = Math.sqrt(((a - q) * (a - q) + (d - q) * (d - q) + (f - q) * (f - q) + 2 * (b * b + e * e + g * g)) / 6) + 1e-9;
+    const [A, D, F, B, E, G] = [(a - q) / p, (d - q) / p, (f - q) / p, b / p, e / p, g / p];
+    const half = (A * (D * F - G * G) - B * (B * F - G * E) + E * (B * G - D * E)) / 2;
+    const t = Math.acos(Math.max(-1, Math.min(1, half))) / 3;
+    const top = 2 * Math.cos(t);
+    const most = q + p * top;
+    const least = q + 2 * p * Math.cos(t + (2 * Math.PI) / 3);
+    fold[i] = Math.round((255 * (FOLD.wall + fell(3 * q - most - least) + FOLD.knot * fell(most))) / FOLD_MOST);
+    // The way that goes with `most`: at right angles to two rows of what is left when it is taken away; of the three pairs the clearest.
+    const rows = [[A - top, B, E], [B, D - top, G], [E, G, F - top]];
+    let best = [1, 0, 0];
+    let clear = 1e-12;
+    for (const [m, n] of [[0, 1], [0, 2], [1, 2]]) {
+      const [u, v] = [rows[m], rows[n]];
+      const c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const l = c[0] * c[0] + c[1] * c[1] + c[2] * c[2];
+      if (l > clear) [clear, best] = [l, c.map((k) => k / Math.sqrt(l))];
     }
+    for (let k = 0; k < 3; k += 1) way[i * 4 + k] = Math.round(best[k] * 127);
+    way[i * 4 + 3] = Math.round(fell(most) * 127);
   }
-  return out;
+  return { fold, way };
 }
 
 /** Early on hardly anything has fallen in twice: there a sheet counts for this much, so that the thin cloth itself is seen, and the threads come out of it from 10:00 on. */
-export const YOUNG = { from: 5, to: 14, wall: 0.1 };
+export const YOUNG = { from: 5, to: 14, wall: 0.08 };
 export const wallAt = (minute: number): number => FOLD.wall + (YOUNG.wall - FOLD.wall) * (1 - ease((minute - YOUNG.from) / (YOUNG.to - YOUNG.from)));
 
 /** Which boxes a lattice's cloth lies in, each way: the first, and how many. */
@@ -113,7 +124,7 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
   const l: Lattice = LATTICES[of];
   const { off, lit } = cloth.at[of];
   const [nx, ny, nz] = l.dim;
-  const folds = foldsOf(off, l.dim);
+  const { fold: folds, way: ways } = foldsOf(off, l.dim, reading.over);
   const [from, [bx, by, bz]] = boundsOf(cloth, reading);
   const whole = of === 0;
   const wall = wallAt(cloth.minute);
@@ -146,13 +157,21 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
       if (s > long) [long, way] = [s, q];
     }
     const n = few ? 1 : Math.max(1, Math.min(most, Math.ceil(long / stroke)));
-    const much = byteOf((f * share * face * light * (few ? thin : 1)) / n);
+    const much = byteOf((Math.min(FOLD.bright, f) * share * face * light * (few ? thin : 1)) / n);
     for (let k = 0; k < n; k += 1) {
       const t = [0, 1, 2].map((q) => (q === way ? (k + (diceAt(i, k * 3 + q) >>> 8) / 16777216) / n : (diceAt(i, k * 3 + q) >>> 8) / 16777216));
+      // Between the planes of the grid: along its thread, a little about it, and in a knot as a crowd stands, dense in the middle and loose at its edge.
+      const w = [0, 1, 2].map((q) => ways[i * 4 + q] / 127);
+      const knot = ways[i * 4 + 3] / 127;
+      const along = ((((diceAt(i, 20 + k) >>> 8) / 16777216 - 0.5) * LOOSE.along) / Math.max(0.5, Math.abs(w[0]), Math.abs(w[1]), Math.abs(w[2]))) * (l.cell / brick);
+      const loose = [0, 1, 2].map((q) => {
+        const v = 2 * ((diceAt(i, 30 + k * 3 + q) >>> 8) / 16777216) - 1;
+        return (w[q] * along + (LOOSE.about * v + LOOSE.knot * knot * v * v * v * (1 + 2 * v * v * v * v)) * reading.loose * (l.cell / brick));
+      });
       const p = [0, 1, 2].map((d) => {
         let v = 0;
         for (let q = 0; q < 8; q += 1) v += P[q * 3 + d] * (q & 1 ? t[0] : 1 - t[0]) * ((q >> 1) & 1 ? t[1] : 1 - t[1]) * (q >> 2 ? t[2] : 1 - t[2]);
-        return v / brick - from[d];
+        return v / brick - from[d] + loose[d];
       });
       const at = p.map((v, d) => (whole ? v - [bx, by, bz][d] * Math.floor(v / [bx, by, bz][d]) : v));
       const [a, b, c] = at.map(Math.floor);
