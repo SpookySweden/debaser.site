@@ -5,6 +5,7 @@ import { useEffect, useRef, type PointerEvent } from 'react';
 import { askToSee } from '../../lib/seeing/ask';
 import { KEY_FOCUS } from '../../lib/ui/controls';
 import type { RowLogo } from '../../lib/web/icons/hosts';
+import RowPicture from './RowPicture';
 import type { WebStreamItem } from '../../lib/web/dedupe';
 
 export type Row = {
@@ -39,7 +40,7 @@ const REST_MS = 150;
  * One result. The facts sit at the right edge, and go under the title when the window is too narrow for both: the title side
  * keeps its width first (`basis-96`) and a maker's name takes a quarter at most, so a title is never squeezed to two letters.
  */
-export default function SearchRow({ row, onLeave, pick }: { row: Row; onLeave: () => void; pick?: RowPick }) {
+export default function SearchRow({ row, onLeave, pick, pictures = false }: { row: Row; onLeave: () => void; pick?: RowPick; pictures?: boolean }) {
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(resting.current), []);
   const walk =
@@ -65,6 +66,7 @@ export default function SearchRow({ row, onLeave, pick }: { row: Row; onLeave: (
   const look = pick?.shown ? `${ROW} bg-pointed` : ROW;
   const words = (
     <>
+      {pictures ? <RowPicture item={row.about?.item} picture={row.about?.picture} /> : null}
       <span className="flex min-w-0 flex-1 basis-96 items-baseline gap-x-1 whitespace-nowrap">
         {row.logo ? (
           // Its room is held with or without the icon, so nothing moves when one arrives.

@@ -36,6 +36,7 @@ const MUTANTS = {
   held: [SECTIONS, "held > 0 ?", "held < 0 ?"],
   tabstop: ['components/search/SearchRow.js', 'pick.tabbable ? 0 : -1', '0'],
   queue: ['lib/search/row-actions.js', 'return picture === null ? null :', 'return null; picture === null ? null :'],
+  pictures: ['lib/search/pictures-setting.js', '() => false', '() => true'],
 };
 
 if (process.argv.includes('--prove')) {
@@ -144,6 +145,10 @@ const logoRow = (src) => renderToStaticMarkup(el(SearchRow, { row: { key: 'k', h
 assert.match(logoRow(undefined), /data-row-logo="www\.youtube\.com"[^>]*>YT</, 'letters until the logo is here');
 assert.match(logoRow('/api/web/icon/abc'), /<img src="\/api\/web\/icon\/abc"/, 'then the logo, our own copy');
 assert.match(logoRow(undefined), /class="sr-only">· (<!-- -->)?YOUTUBE/, 'and the source is still read out');
+const pictured = (on) => renderToStaticMarkup(el(SearchRow, { row: { key: 'k', href: '/x', text: 'T', about: { picture: '/assets/x.png' } }, onLeave: () => undefined, pictures: on }));
+assert.doesNotMatch(pictured(false), /<img/, 'PICTURES off: no picture');
+assert.match(pictured(true), /<img src="\/assets\/x\.png"/, 'PICTURES on: the row starts with it');
+assert.match(find('zebra'), /data-search-pictures="off"/, 'off until somebody switches it on');
 
 /* The tabs' rules ---------------------------------------------------------------------------------------- */
 const { countOf, countWords, isEmpty, moreWords } = require(path.join(OUT, SECTIONS));

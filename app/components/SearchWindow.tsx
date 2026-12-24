@@ -15,6 +15,7 @@ import { useCatalogue } from '../lib/media/catalogue';
 import { detailsLine, fileDetails, itemDetails } from '../lib/search/row-details';
 import { laterResult, queueResult, type Said } from '../lib/search/row-actions';
 import { useIcons } from '../lib/search/use-icons';
+import { setSearchPictures, useSearchPictures } from '../lib/search/pictures-setting';
 import { countOf, isEmpty, moreWords, TAB_PAGE, TABS, type Section, type Tab } from '../lib/search/sections';
 import { useOutside, type Outside } from '../lib/search/use-outside';
 import { ROWS, useSearchKeys } from '../lib/search/use-search-keys';
@@ -37,7 +38,7 @@ import {
   subscribeToSearchWindow,
   toggleSearch,
 } from '../lib/search/site-search';
-import { FIELD, PLATE } from '../lib/ui/controls';
+import { FIELD, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { MODULES, moduleIsOn } from '../lib/ui/modules';
 import { modulesState, serverModules, subscribeToModules } from '../lib/ui/modules-slot';
@@ -130,7 +131,7 @@ export default function SearchWindow() {
   );
 }
 
-function Group({ title, rows, onLeave, empty, note, after, pick }: { title: string; rows: Row[]; onLeave: () => void; empty?: ReactNode; note?: string; after?: ReactNode; pick: (row: Row) => RowPick }) {
+function Group({ title, rows, onLeave, empty, note, after, pick, pictures }: { title: string; rows: Row[]; onLeave: () => void; empty?: ReactNode; note?: string; after?: ReactNode; pick: (row: Row) => RowPick; pictures: boolean }) {
   if (rows.length === 0 && empty === undefined) return null;
   return (
     <section className="mb-2" data-search-group={title}>
@@ -140,7 +141,7 @@ function Group({ title, rows, onLeave, empty, note, after, pick }: { title: stri
       </h3>
       {rows.length === 0 ? <p className="py-0.5 text-label text-ink">{empty}</p> : null}
       {rows.map((row) => (
-        <SearchRow key={row.key} row={row} onLeave={onLeave} pick={pick(row)} />
+        <SearchRow key={row.key} row={row} onLeave={onLeave} pick={pick(row)} pictures={pictures} />
       ))}
       {after}
     </section>
@@ -202,6 +203,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   useEffect(() => box.current?.focus(), []);
   const root = useRef<HTMLDivElement>(null);
   const wide = useWide(root);
+  const pictures = useSearchPictures();
   /** The row the PREVIEW shows, and the one tab stop among the rows. */
   const [picked, setPicked] = useState<string | null>(null);
   /** What Q or L just did, until another row or tab is picked. */
@@ -462,6 +464,11 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
         <>
           <div ref={tabsTop}>
             <SearchTabs sections={sections} current={tab} onPick={pick} />
+            <div className="mb-1 flex justify-end">
+              <button type="button" aria-pressed={pictures} onClick={() => setSearchPictures(!pictures)} className={pictures ? PLATE_PRESSED : PLATE} data-search-pictures={pictures ? 'on' : 'off'} {...explain('Starts each result with a small picture, or takes them away.', 'Off at first, as pictures change how the list looks. This browser remembers your choice.')}>
+                [ PICTURES ]
+              </button>
+            </div>
           </div>
           {/* The key hint and what Q or L did share one place, so nothing under them moves. */}
           <div className="mb-1 grid text-label">
@@ -481,6 +488,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
                 key={section.title}
                 pick={(row) => ({ id: rowId(section, row), tabbable: at?.id === rowId(section, row), shown: wide && at?.id === rowId(section, row), onPick: pickRow })}
                 title={section.title}
+                pictures={pictures}
                 note={section.note}
                 rows={rows}
                 onLeave={onLeave}

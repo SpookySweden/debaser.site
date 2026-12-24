@@ -240,6 +240,17 @@ const sideways = (page) => page.evaluate(() => {
     await page.keyboard.press('Escape');
     check((await focused()) === 'site-search-box' && (await page.locator('#site-search-box').count()) === 1, 'Esc from a row goes back to the box, the window stays', await focused());
 
+    const pictureKey = page.locator('[data-search-pictures]');
+    check((await pictureKey.getAttribute('data-search-pictures')) === 'off' && (await page.locator('[data-site-search] [data-search-group] img.h-9').count()) === 0, 'PICTURES is off at first');
+    await pictureKey.click();
+    await sleep(800);
+    const starts = await page.locator('[data-search-group="MEDIA"] a').evaluateAll((rows) => rows.map((row) => row.firstElementChild?.className.includes('h-9')));
+    check(starts.length > 0 && starts.every(Boolean), 'on, every row starts with a picture box', String(starts.length));
+    check(!(await sideways(page)), 'no sideways scroll with pictures');
+    await page.screenshot({ path: join(OUT, 'pictures.png') });
+    await pictureKey.click();
+    check((await page.locator('[data-site-search] [data-search-group] img.h-9').count()) === 0, 'and off again');
+
     check((await page.locator('[data-search-preview]').count()) === 0, 'no PREVIEW at the window\'s own width');
 
     {
