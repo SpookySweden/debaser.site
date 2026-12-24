@@ -75,10 +75,10 @@ const SWEPT = { from: 0.29, grows: 5.6, tired: 0.58, out: 0.95 };
 const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math.min(SWEPT.tired, age) - SWEPT.from)) * (1 - smooth(SWEPT.tired, SWEPT.out, age));
 /**
  * A DARK CLOUD IS SOMETHING IN FRONT OF LIGHT, not a hole in it: the starlight of the whole galaxy falls on its dust from every side, faint (`much`, in the measure of `LOOK.light`), and creeps round its thin rim and through its veils, while
- * its heart keeps `heart` of it (by all the dust on a line: from `rim` magnitudes on, `thick`: how soon). More on the side most of it comes from (`side`), and reddened by what it came through, but for what blue suns near by give it
+ * its heart keeps `heart` of it (by all the dust on a line: from `rim` magnitudes on, `thick`: how soon), and its thick lumps less than what lies between them (`lumps`). More on the side most of it comes from (`side`), and reddened by what it came through, but for what blue suns near by give it
  * (`warm`, and `blue` from 7500 to 11500 kelvin).
  */
-export const SKYLIT = { much: 2000, heart: 0.28, rim: 0.7, thick: 0.8, side: 0.45, warm: 0.3, blue: 0.66 };
+export const SKYLIT = { much: 2000, heart: 0.28, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
@@ -384,7 +384,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light;
       if (sky !== undefined) {
         // (In a cloud where suns are born only on what is cold still, and as faint as in a dark one's heart: what they light and what glows has its own.)
-        const falls = stops * SKYLIT.much * sky[4] * (kind === 'dark' ? 1 : SKYLIT.heart * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]));
+        const falls = stops * SKYLIT.much * sky[4] * (kind === 'dark' ? 0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick) : SKYLIT.heart * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]));
         sLit += falls;
         sBy += falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * smooth(7500, 11500, sky[3]));
       }

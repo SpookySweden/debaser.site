@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -20,6 +20,8 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', '  const { ground, big } = how;\n  const page = ground & 0xffffff;', '  const { ground, big } = how;\n  const page = 0;'],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
+  stripes: [LIVE, 'const begun = held.row + 1 < held.turns;', 'const begun = false;'],
+  silent: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (silences >= STARTS) return fail(why);', 'return fail(why);'],
   blackout: [LIVE, 'if (c === undefined || c.off >= 1.6 || holdsGoal(c)) return 1;', 'return 1;'],
   again: [LIVE, '&& asMade(c, shot) &&', '&& faces(c, shot) &&'],
   wiped: [LIVE, 'if (!kept && (how.now - v.seenAt > FORGET ||', 'if ((how.now - v.seenAt > FORGET ||'],
@@ -204,6 +206,20 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 { // The making rests while it is told to, and goes on after.
   const p = on(), said = [], h = p.HP.makeHelper((m) => said.push(m.type), () => 0); h.take({ type: 'make', id: 1, block: { name: 'q', side: 16, making: p.stood[0].making } }); h.take({ type: 'hush', on: true }); const idle = !h.more(); for (let k = 0; k < 50; k += 1) h.goOn(); const none = said.length; h.take({ type: 'hush', on: false }); for (let k = 0; k < 400 && h.more(); k += 1) h.goOn();
   ok(idle && none === 0 && said.join() === 'made', `told to rest, the helper makes nothing (${none} made), and then goes on (${said.join()})`);
+}
+{ // Turning at a pace just between two of the paces its rows are gone over at, quicker and slower by turns: every row is still gone over (every sixth was not, and stood there as level stripes: SHIPPER, 2026-12-24).
+  const p = on(); p.camera = { ...p.camera, y: 0 }; p.settle(); let turn = 0; const face = () => { const [s, c] = [Math.sin(turn), Math.cos(turn)]; p.camera = { ...p.camera, fx: s, fz: c, rx: c, rz: -s }; };
+  for (let k = 0; k < 90; k += 1) { turn += (k % 2 === 0 ? 0.42 : 0.56) / p.camera.focal; face(); p.draw(); }
+  const seen = p.px; p.draw(0.2); const whole = p.px; let [worst, lit] = [0, 0];
+  for (let y = 0; y < H; y += 1) { let [apart, all] = [0, 0]; for (let x = 0; x < W; x += 1) { const [a, b] = [seen[y * W + x], whole[y * W + x]]; if (a === 0 && b === 0) continue; all += 1; apart += Number((a === 0) !== (b === 0)); } if (all > 8) { lit += 1; worst = Math.max(worst, apart / all); } }
+  ok(lit > 30 && worst < 0.35, `turning between two paces for a second and a half, no row is left behind: in the worst of ${lit} rows ${(worst * 100).toFixed(0)}% of the cloud's cells are lit where it is not any more, or not yet (35 allowed)`);
+}
+{ // A helper that says nothing for twenty seconds, once: another is started and asked the same; and one that never says a word is given up at the third.
+  const p = on(); let [t, starts, got, mute] = [0, 0, 0, 1]; const said = [];
+  const start = () => { starts += 1; const quiet = starts <= mute, it = { onmessage: null, onerror: null, onmessageerror: null, terminate() {}, postMessage: (m) => { if (!quiet && m.type === 'make') it.onmessage?.({ data: { type: 'made', id: m.id } }); } }; return it; };
+  const ask = () => { const h = p.HP.createHelper(start, { now: () => t, told: (why) => said.push(why) }); h.make({ name: 'a', side: 16, making: {} }, () => { got += 1; }); let alive = true; for (let k = 0; k < 900; k += 1) { t += 100; alive = h.alive(); } h.end(); return alive; };
+  const once = ask(), after = [starts, got]; [starts, got, mute] = [0, 0, 99]; const never = ask();
+  ok(once && after[0] === 2 && after[1] === 1 && !never && starts === 3 && got === 0, `a helper silent once is started again and answers (${after[0]} starts, ${after[1]} answer); one that never speaks is given up after ${starts} (${said.at(-1)})`);
 }
 { // Through a dark cloud on your way to a star far beyond it, with only its picture from outside: what is behind you hides nothing, and what is right before your eye next to nothing.
   const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.how.to = { x: 0, y: 0, z: 4000 }; p.camera = { ...p.camera, y: 0, z: -400 }; p.settle();

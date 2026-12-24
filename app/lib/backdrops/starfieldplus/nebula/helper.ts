@@ -38,7 +38,7 @@ export type ToHelper =
   | { type: 'drop' }
   /** (`patient`: made a piece at a time between other work, and dropped when asked: a fine sky round you is six seconds' work on a small machine.) */
   | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean };
-export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | /** Still at a look: one round you, among several clouds, is many seconds' work on a small machine. */ { type: 'busy' } | { type: 'failed' };
+export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | /** Still at a look: one round you, among several clouds, is many seconds' work on a small machine. */ { type: 'busy' } | { type: 'failed'; why?: string };
 
 /** The most bytes of blocks kept: the finest of the few clouds that matter most (some 15 million each), and the small ones of the rest. (With less, one was let go and made again on the spot in the middle of a roll: four seconds on a small machine.) */
 const KEEP = 100e6;
@@ -242,15 +242,19 @@ export type Helper = {
 
 /** A helper nobody has asked anything for this long is ended (its memory goes back): the galaxy was left, or its tab is hidden. */
 const IDLE_MS = 60_000;
-/** One that has had something out this long without a word is given up. */
+/** One that has had something out this long without a word is started again, with what it was asked; the third time it is given up, as is one that says it has failed. */
 const SILENT_MS = 20_000;
+const STARTS = 3;
 
-export function createHelper(start: () => Worker, options: { now?: () => number; idleMs?: number; silentMs?: number } = {}): Helper {
+export function createHelper(start: () => Worker, options: { now?: () => number; idleMs?: number; silentMs?: number; told?: (why: string) => void } = {}): Helper {
   const now = options.now ?? (() => performance.now());
   const idleMs = options.idleMs ?? IDLE_MS;
   const silentMs = options.silentMs ?? SILENT_MS;
   let worker: Worker | null = null;
   let failed = false;
+  let silences = 0;
+  /** What is out, as it was asked: a helper started again is asked it again. */
+  const out = new Map<number, ToHelper>();
   let next = 0;
   let heard = 0;
   /** (Judged from the last time the page itself was awake: a long sleep of the tab is no silence.) */
@@ -276,6 +280,7 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
     patient.clear();
     makes.clear();
     deals.clear();
+    out.clear();
   }
   /** Ends it when nobody has asked for a while; never with an answer still out (a machine that slept wakes with this first, and what was asked would be lost for good), but for a making it was told to let rest: the sky was left in a flight, and nobody will say go on. */
   function idle(): void {
@@ -287,9 +292,28 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
     timer = setTimeout(idle, idleMs);
     (timer as { unref?: () => void }).unref?.();
   }
-  function fail(): void {
+  function fail(why: string): void {
+    options.told?.(`given up: ${why}`);
     end();
     failed = true;
+  }
+  /** Not a word for so long: the machine may only be slow. Another one, asked the same, and never the old clouds for the rest of a visit because of one bad half minute. */
+  function again(): void {
+    silences += 1;
+    const why = `silent, with ${looks.size} looks, ${makes.size} makings, ${deals.size} deals out`;
+    if (silences >= STARTS) return fail(why);
+    options.told?.(`started again (${silences}): ${why}`);
+    const kept = [...out.values()];
+    if (worker !== null) {
+      worker.onmessage = null;
+      worker.onerror = (e: ErrorEvent) => e.preventDefault?.();
+      worker.onmessageerror = null;
+      worker.terminate();
+    }
+    worker = null;
+    heard = now();
+    for (const msg of kept) if (!send(msg)) return;
+    if (resting) send({ type: 'hush', on: true });
   }
   function send(msg: ToHelper): boolean {
     if (failed) return false;
@@ -299,7 +323,8 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
         worker.onmessage = (e: MessageEvent<FromHelper>) => {
           heard = now();
           const said = e.data;
-          if (said.type === 'failed') fail();
+          if (said.type === 'dealt' || said.type === 'made' || said.type === 'seen') out.delete(said.id);
+          if (said.type === 'failed') fail(`it says: ${said.why ?? 'failed'}`);
           else if (said.type === 'busy') return;
           else if (said.type === 'dealt') {
             const then = deals.get(said.id);
@@ -318,14 +343,14 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
         };
         worker.onerror = (e: ErrorEvent) => {
           e.preventDefault?.();
-          fail();
+          fail(`error: ${e.message || 'with no words'}`);
         };
-        worker.onmessageerror = () => fail();
+        worker.onmessageerror = () => fail('a message it could not read');
         heard = now();
       }
       worker.postMessage(msg);
-    } catch {
-      fail();
+    } catch (e) {
+      fail(`not started, or not asked: ${String(e)}`);
       return false;
     }
     if (looks.size + makes.size + deals.size === 0) heard = now();
@@ -339,33 +364,46 @@ export function createHelper(start: () => Worker, options: { now?: () => number;
       asked = at;
       // (Told to rest with only making left: its silence is no fault.)
       if (resting && looks.size + deals.size === 0) heard = at;
-      if (!failed && looks.size + makes.size + deals.size > 0 && at - heard > silentMs) fail();
+      if (!failed && looks.size + makes.size + deals.size > 0 && at - heard > silentMs) again();
       return !failed;
     },
     looks: () => looks.size,
     makes: () => makes.size,
     look(ask, then) {
       const id = (next += 1);
-      if (send({ type: 'look', id, ...ask })) {
+      const msg: ToHelper = { type: 'look', id, ...ask };
+      if (send(msg)) {
         looks.set(id, then);
+        out.set(id, msg);
         if (ask.patient === true) patient.add(id);
       }
     },
     drop() {
       if (patient.size === 0) return;
       const gone = [...patient].map((id) => looks.get(id));
-      for (const id of patient) looks.delete(id);
+      for (const id of patient) {
+        looks.delete(id);
+        out.delete(id);
+      }
       patient.clear();
       send({ type: 'drop' });
       for (const then of gone) then?.(null);
     },
     make(block, then) {
       const id = (next += 1);
-      if (send({ type: 'make', id, block })) makes.set(id, then);
+      const msg: ToHelper = { type: 'make', id, block };
+      if (send(msg)) {
+        makes.set(id, then);
+        out.set(id, msg);
+      }
     },
     deal(galaxy, then) {
       const id = (next += 1);
-      if (send({ type: 'deal', id, galaxy })) deals.set(id, then);
+      const msg: ToHelper = { type: 'deal', id, galaxy };
+      if (send(msg)) {
+        deals.set(id, then);
+        out.set(id, msg);
+      }
     },
     hush(on) {
       resting = on;
