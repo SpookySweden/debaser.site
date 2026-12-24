@@ -4,7 +4,7 @@
  * On main (44751860) it was 100 to 127 degrees off as each arrived; it must say 0.0 now. These are the four scenes same-sky shows as changed.
  */
 const { loader, omega, pick, rocky, giant, SIM } = require('../SPLIT-OMEGA/same-sky.cjs');
-const root = process.argv[2], which = process.argv[3];
+const root = require('node:path').resolve(process.argv[2]), which = process.argv[3];
 const L = loader(root); const WH = L.of('starfieldplus/whereabouts.ts');
 let p = which === 'giant' ? omega(L, { skysound: 60, spacesound: 60 }) : omega(L, {});
 if (which === 'pair') for (let nth = 0; nth < 8; nth += 1) { p = omega(L, {}, { nth }); if (p.sky().systems.slice(0, 200).some((s) => s.companions?.length > 0 && s.planets.length > 0)) break; }
