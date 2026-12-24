@@ -174,7 +174,8 @@ export function parseCommons(body: unknown, fetchedAt: string): SearchPage {
     const item = toWebItem(doc, fetchedAt);
     if (item && !items.some((seen) => seen.id === item.id)) {
       items.push(item);
-      const file = record(list(record(doc)?.imageinfo).at(-1));
+      const info = record(doc)?.imageinfo;
+      const file = record(Array.isArray(info) ? info.at(-1) : undefined);
       noteFacts(extra, item.id, fileFacts(file?.width, file?.height, file?.size));
     }
   }
