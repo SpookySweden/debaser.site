@@ -99,7 +99,9 @@ async function main() {
   assert.deepEqual(Object.keys(plain).sort(), ['items', 'nextCursor', 'statuses'], 'MEDIA asks, and gets what it always got');
   assert.ok(!/135610|1500000000/.test(JSON.stringify(plain)), 'no count and no size on any item');
   const detailed = await ask('&details=1');
-  assert.deepEqual(detailed.items, plain.items, 'the items are the same');
+  // (`fetchedAt` is the moment each ask read the answer.)
+  const still = (items) => items.map(({ fetchedAt: _, ...item }) => item);
+  assert.deepEqual(still(detailed.items), still(plain.items), 'the items are the same');
   assert.deepEqual(detailed.facts['internet_archive:night-film'], { count: { n: 135610, of: 'downloads' }, bytes: 1500000000 });
 
   console.log('search facts: read from answers already sent, never on items, only with details=1, channel pictures by code - all pass');
