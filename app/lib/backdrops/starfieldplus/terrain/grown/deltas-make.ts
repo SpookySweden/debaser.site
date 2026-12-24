@@ -256,7 +256,7 @@ function makeHeap(): { push(v: number, i: number): void; pop(): number; size(): 
   return heap;
 }
 /** From `from` over every place that may be: which came from which (-1), in what order. `stop` ends it. */
-function spread(from: readonly number[], cost: (to: number, by: number) => number, may: (i: number) => boolean, stop: (i: number) => boolean): { rec: Int32Array; order: number[]; done: Uint8Array } {
+function* spread(from: readonly number[], cost: (to: number, by: number) => number, may: (i: number) => boolean, stop: (i: number) => boolean): Generator<undefined, { rec: Int32Array; order: number[]; done: Uint8Array }> {
   const rec = new Int32Array(M * M).fill(-1);
   const done = new Uint8Array(M * M);
   const least = new Float64Array(M * M).fill(Infinity);
@@ -272,6 +272,7 @@ function spread(from: readonly number[], cost: (to: number, by: number) => numbe
     const v = heap.at;
     done[i] = 1;
     order.push(i);
+    if ((order.length & 1023) === 0) yield;
     if (stop(i)) break;
     const x = i % M;
     const y = (i - x) / M;
@@ -318,11 +319,11 @@ function awayFrom(is: (i: number) => boolean, most: number): Float32Array {
   return out;
 }
 /** The connected parts of what `is` (side by side, or `corners` too): which each sample is in (-1: none), and how many samples each has. */
-function partsOf(is: (i: number) => boolean, corners = false, side = M): { of: Int32Array; many: number[] } {
+function partsOf(is: (i: number) => boolean, corners = false, side = M, first = 0, last = side * side): { of: Int32Array; many: number[] } {
   const of = new Int32Array(side * side).fill(-1);
   const many: number[] = [];
   const list: number[] = [];
-  for (let c = 0; c < side * side; c += 1) {
+  for (let c = first; c < last; c += 1) {
     if (of[c] >= 0 || !is(c)) continue;
     const n = many.length;
     let count = 0;
@@ -498,11 +499,15 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
     for (let x = 0; x < N2; x += 1) {
       on(x * 2, y * 2);
       half[y * N2 + x] = sampleBare(w, P[0], P[1], P[2], 1 / PER_RADIAN, false);
+      if ((x & 1) === 1 || (y & 1) === 1) continue;
       const f = PER_RADIAN / 17;
       bend[y * N2 + x] = snoise(w.warpNoise, P[0] * f + 3.3, P[1] * f - 7.1, P[2] * f + 1.7) + 0.5 * snoise(w.warpNoise, P[0] * 2.2 * f - 5.3, P[1] * 2.2 * f + 2.9, P[2] * 2.2 * f);
     }
     if ((y & 7) === 7) yield;
   }
+  // (How the soil spreads and the arms wind goes by a slow noise: asked for at every fourth, and between them the mean of the nearest.)
+  for (let y = 0; y < N2; y += 2) for (let x = 1; x < N2; x += 2) bend[y * N2 + x] = (bend[y * N2 + x - 1] + bend[y * N2 + x + 1]) / 2;
+  for (let y = 1; y < N2; y += 2) for (let x = 0; x < N2; x += 1) bend[y * N2 + x] = (bend[(y - 1) * N2 + x] + bend[(y + 1) * N2 + x]) / 2;
   const h = new Float32Array(M * M);
   const soft = new Float32Array(M * M);
   for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
@@ -533,6 +538,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
     return Math.sqrt(x * x + y * y);
   };
   // The open sea: the greatest water about.
+  yield;
   const waters = partsOf((i) => h[i] <= 0);
   let ocean = -1;
   for (let m = 0; m < waters.many.length; m += 1) if (ocean < 0 || waters.many[m] > waters.many[ocean]) ocean = m;
@@ -545,7 +551,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   }
   const size = Math.floor(clamp(LEAST * Math.sqrt(wins / WINS), LEAST, SOIL_MOST));
   let laid = 0;
-  const soil = spread([from], (j) => {
+  const soil = yield* spread([from], (j) => {
     const d = near(j) + 1e-6;
     const ahead = (((j % M) - mx) * ax + (Math.floor(j / M) - my) * ay) / d;
     return (h[j] <= 0 ? 1 - h[j] / DEEP : OVER_LAND) * (1.75 - 0.95 * ahead) * (1 + 0.6 * clamp(soft[j], -1, 1));
@@ -598,7 +604,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   yield;
 
   /* 3. its arms */
-  const way = spread([from], (j) => (is[j] === 2 && bay[j] === 0 && near(j) > 6 ? 5 : 1) + 1.1 * (0.5 + 0.5 * clamp(soft[j], -1, 1)), (j) => is[j] > 0 || bay[j] === 1, () => false);
+  const way = yield* spread([from], (j) => (is[j] === 2 && bay[j] === 0 && near(j) > 6 ? 5 : 1) + 1.1 * (0.5 + 0.5 * clamp(soft[j], -1, 1)), (j) => is[j] > 0 || bay[j] === 1, () => false);
   yield;
   const edge: number[] = [];
   const firstSea = partsOf((i) => is[i] === 0 && h[i] <= 0);
@@ -750,7 +756,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   if (begin.length > 0) {
     const goal: number[] = [];
     for (let i = 0; i < M * M; i += 1) if (wet[i] === 1 || stillOpen(i)) goal.push(i);
-    const run = spread(goal, (j) => 1 + (is[j] === 2 ? 2 : 0) + 0.5 * clamp(soft[j], -1, 1), (j) => is[j] > 0, () => false);
+    const run = yield* spread(goal, (j) => 1 + (is[j] === 2 ? 2 : 0) + 0.5 * clamp(soft[j], -1, 1), (j) => is[j] > 0, () => false);
     for (const g of begin) {
       const path: number[][] = [[g.x - g.dx * 2, g.y - g.dy * 2], [g.x, g.y]];
       let i = Math.floor(g.y + g.dy + 0.5) * M + Math.floor(g.x + g.dx + 0.5);
@@ -815,21 +821,29 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   // The last crumbs, seen twice as finely and as it is read: a scrap between two arms goes under, a drop between banks is filled.
   yield;
   const wetNear = awayFrom((i) => wet[i] === 1, 6);
+  // (Only the rows it lies in.)
+  let [low, high] = [M, 0];
+  for (let i = 0; i < M * M; i += 1) if (away[i] <= 8) {
+    low = Math.min(low, Math.floor(i / M));
+    high = Math.max(high, Math.floor(i / M) + 1);
+  }
+  low = Math.max(8, low * 2);
+  high = Math.min(M * 2 - 8, high * 2);
   for (let pass = 0; pass < 4; pass += 1) {
     const n2 = M * 2;
     const what = new Uint8Array(n2 * n2);
-    for (let y = 8; y < n2 - 8; y += 1) for (let x = 8; x < n2 - 8; x += 1) {
+    for (let y = low; y < high; y += 1) for (let x = 8; x < n2 - 8; x += 1) {
       if (x === 8 && (y & 31) === 0) yield;
       const i = (y >> 1) * M + (x >> 1);
       if (away[i] > 8) continue;
       const [u, v] = [x / 2, y / 2];
       const old = (h[i] + h[i + (x & 1)] + h[i + (y & 1) * M] + h[i + (x & 1) + (y & 1) * M]) / 4;
       // (Far from an arm and from any edge there is nothing to ask.)
-      if (deep[i] > 5 && wetNear[i] > 4) {
+      if (deep[i] > 3 && wetNear[i] > 2.5) {
         what[y * n2 + x] = 2;
         continue;
       }
-      if (away[i] > 3 && wetNear[i] > 4) {
+      if (away[i] > 2 && wetNear[i] > 2.5) {
         what[y * n2 + x] = old > 0 ? 2 : 4;
         continue;
       }
@@ -844,10 +858,10 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
     let changed = 0;
     for (const [is2, corners] of [[(i: number) => what[i] === 2, false], [(i: number) => what[i] === 2 || what[i] === 5, false], [(i: number) => what[i] === 1 || what[i] === 4, true], [(i: number) => what[i] === 1 || what[i] === 4 || what[i] === 5, true]] as const) {
       yield;
-      const all = partsOf(is2, corners, n2);
+      const all = partsOf(is2, corners, n2, low * n2, high * n2);
       const at2 = all.many.map(() => [0, 0, 0]);
       const near2 = new Uint8Array(all.many.length);
-      for (let i = 0; i < n2 * n2; i += 1) {
+      for (let i = low * n2; i < high * n2; i += 1) {
         const m = all.of[i];
         if (m < 0 || all.many[m] >= CRUMB * 4) continue;
         at2[m][0] += i % n2;
