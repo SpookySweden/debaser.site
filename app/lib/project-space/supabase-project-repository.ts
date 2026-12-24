@@ -103,13 +103,16 @@ function client() {
   return found;
 }
 
-/** Deletes filed pictures. Storage answers with what it removed; nothing is said about one already gone. */
-async function dropFiles(paths: (string | null)[]): Promise<void> {
+/** Deletes filed pictures and answers how many went. One already gone, or one the rules keep, is not counted or an error. */
+async function dropFiles(paths: (string | null)[]): Promise<number> {
+  let gone = 0;
   const wanted = [...new Set(paths.filter((path): path is string => path !== null))];
   for (let at = 0; at < wanted.length; at += 100) {
-    const { error } = await client().storage.from(PROJECT_FILES_BUCKET).remove(wanted.slice(at, at + 100));
+    const { data, error } = await client().storage.from(PROJECT_FILES_BUCKET).remove(wanted.slice(at, at + 100));
     if (error !== null) throw new Error('THE PICTURES WERE NOT DELETED, SO NOTHING ELSE WAS.');
+    gone += (data ?? []).length;
   }
+  return gone;
 }
 
 export function createSupabaseProjectRepository(viewer: ProjectViewer | null): ProjectRepository {
@@ -213,8 +216,10 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
           const { data: held, error: listed } = await db.storage.from(PROJECT_FILES_BUCKET).list(`${id}/${folder}`, { limit: 100 });
           if (listed !== null) throw new Error('THE PICTURES WERE NOT DELETED, SO NOTHING ELSE WAS.');
           if (held.length === 0) break;
-          await dropFiles(held.map((file) => `${id}/${folder}/${file.name}`));
+          const gone = await dropFiles(held.map((file) => `${id}/${folder}/${file.name}`));
           if (held.length < 100) break;
+          // A full page of which nothing went would be listed again for ever.
+          if (gone === 0) throw new Error('THE PICTURES WERE NOT DELETED, SO NOTHING ELSE WAS.');
         }
       }
       const { data, error } = await db.from('projects').delete().eq('id', id).select('id');
