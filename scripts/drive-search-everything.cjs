@@ -58,7 +58,7 @@ function seed({ me, browserOn }) {
   window.localStorage.setItem('debaser.lost-account.never.v1', '1');
   window.localStorage.setItem('debaser.tour.v2', 'skipped');
   window.localStorage.setItem('debaser.desk.opened-day.v1', new Date().toLocaleDateString('en-CA'));
-  put('debaser.auth.mock.v1', { users: [{ id: me.id, email: 'search-me@debaser.site', displayName: me.name, createdAt: at, salt: '', secretHash: '', hidden: true }], sessionUserId: me.id, bannedIds: [] });
+  put('debaser.auth.mock.v1', { users: [{ id: me.id, email: `${me.id}@debaser.site`, displayName: me.name, createdAt: at, salt: '', secretHash: '', hidden: true }], sessionUserId: me.id, bannedIds: [] });
   put('debaser.profile.mock.v1', { version: 1, profiles: { [me.id]: { userId: me.id, displayName: me.name, bio: '', tags: [], comments: [], updatedAt: at, privacySeen: true } } });
   // The owner: the mock's moderator list.
   put('debaser.moderation.mock.v1', { moderators: [{ id: me.id, owner: true, addedAt: at }] });
