@@ -52,6 +52,13 @@ export const LOOK = {
   threads: 4.2,
   /** How much later than now (a share of the cloud's gas) the front must be due at a place for its dust to lie there whole: nearer its turn the gas is warmed through already and drifts off, so a wall's edge and a small lump are smoke. */
   smoke: 0.06,
+  /**
+   * COLD GAS THINS OUTWARD AND FRAYS, as every cloud's does: seen from outside its dust is whole up to `rim` (of the ball a cloud is worked out in), and from there on less and less, by `soft`; and how far out that begins goes to and fro with its great folds, by
+   * `frays` for a whole one. (Till 2026-12-24 it lay as thick at the ball's own rim as in the middle, and the ball showed: a brown disc behind the glow.) From within all of it stays: those are the walls round you.
+   */
+  rim: 0.52,
+  soft: 0.15,
+  frays: 0.6,
   sheet: 0.012,
   shell: 3,
   /** How a dying sun's puffs are folded, and a blast's sheet: how far its threads stand off it, and how much brighter they are. */
@@ -238,6 +245,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const blast = kind === 'remnant';
   const swept = blast ? LOOK.sheet * sweptAt(age) : 0;
   const ember = kind === 'planetary';
+  // (How far outside you are: 0 in it, 1 from here on.)
+  const outside = blast || ember ? 0 : smooth(0.98, 1.4, Math.sqrt(ox * ox + oy * oy + oz * oz));
   for (const s of out.slab) s.rich = ember ? 1 : 0;
   let before = -1;
   let deep = 0;
@@ -318,7 +327,11 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     }
     f += GRAIN * fine;
     const cold = coldOf(f, age);
-    const dusty = cold > 0 && !ember ? cold * (0.12 + 0.88 * smooth(0, LOOK.smoke, f - age)) : cold;
+    let dusty = cold > 0 && !ember ? cold * (0.12 + 0.88 * smooth(0, LOOK.smoke, f - age)) : cold;
+    if (outside > 0 && dusty > 0) {
+      const past = (Math.sqrt(x * x + y * y + z * z) - LOOK.rim - LOOK.frays * greatest[0]) / LOOK.soft;
+      if (past > 0) dusty *= 1 - outside + outside * Math.exp(-past * past);
+    }
     // (The smallest threads only on a wall right before you: what glows is seen through and through, and of so many so small nothing would be left but grain.)
     const beside = cold > 0.2 && s < LOOK.far && !ember ? threads * (1 - s / LOOK.far) : 0;
     const walled = beside > 0 ? grainAt(x, y, z, threads, beside) : fine;
