@@ -13,14 +13,15 @@ import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt
 import { bankIn, bedsIn, heldIn } from './beds';
 import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
+import { GROWN } from './ice';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
 import { SKY, STRONG, ownHeight, rangeOf, roughAt, skyAt } from './rough';
 import { downhill, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
-/** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
+/** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (eye, volcanic, metal, airless; and ice worlds while `GROWN.ice` is off) keep today's. */
 const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert']);
-export const isGrown = (w: World): boolean => KINDS.has(w.kind) && w.hasSea;
+export const isGrown = (w: World): boolean => (KINDS.has(w.kind) || (w.kind === 'ice' && GROWN.ice)) && w.hasSea;
 
 /** How often the rain is solved for at each fineness, and how many of its rounds one solve is worth. */
 const SOLVES = [8, 2, 2];
