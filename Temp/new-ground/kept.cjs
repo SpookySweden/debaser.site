@@ -15,7 +15,7 @@ const NAMES = Object.fromEntries(Object.entries(L.G_BIOME).map(([k, v]) => [v, k
 const say = (l) => (l === 100 ? 'water' : l === 200 ? 'wall' : NAMES[l] ?? 'kind ' + l);
 /** The same kind; from orbit (a cell over 0.002 radii of ground: GLOBE in BRIEF.md, part 2) the same family: woods, open land, bare, cold. */
 const FAMILY_OF = require('./families.cjs')(L.G_BIOME);
-const like = (a, b, high) => a === b || (high / (W * 0.55) > 0.00125 && a < 100 && b < 100 && FAMILY_OF[a] !== undefined && FAMILY_OF[a] === FAMILY_OF[b]);
+const like = (a, b, high) => a === b || (high / (W * 0.55) > 0.002 && a < 100 && b < 100 && FAMILY_OF[a] !== undefined && FAMILY_OF[a] === FAMILY_OF[b]);
 fs.mkdirSync(out, { recursive: true });
 /** The pieces of a picture: cells side by side with one label. */
 function pieces(lb) {

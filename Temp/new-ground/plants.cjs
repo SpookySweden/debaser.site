@@ -28,6 +28,12 @@ module.exports = {
   'maps alone': [['ground-great.ts', 'const x = i - REACH, y = j - REACH;', 'const x = Math.min(TILE - 1, Math.max(0, i - REACH)), y = Math.min(TILE - 1, Math.max(0, j - REACH));']],
   // C. A step wherever a height is passed, on level ground too.
   'steps everywhere': [['ground-great.ts', 'let falls = smooth(from0, from1, slope);', 'let falls = 1;'], ['ground-great.ts', '    if (loose) falls *= hard;\n', '']],
+  // D. Fresh water one blue for every world, whatever its leaves.
+  'one water for all': [['ground-inks.ts', 'fresh: at(FRESH, best)', 'fresh: FRESH']],
+  // D. Every world's leaves as under our own sun.
+  'one sun for all': [['ground-inks.ts', 'const h = Math.min(1, Math.max(SUNS[0].heat, heat));', 'const h = 0.4 + 0 * heat;']],
+  // D. Each map asks by itself where a lake is.
+  'lakes unsettled': [[N, 'SETTLE.on = GROUND.inks;', 'SETTLE.on = false;']],
   // The land's light read off the tile's own fine slope.
   'light read finely': [[N, 'const LIGHT_UP = 1;', 'const LIGHT_UP = -1;'], [N, 'const LIGHT_FINEST = 6;', 'const LIGHT_FINEST = 14;']],
   // The night by a switch.

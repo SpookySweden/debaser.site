@@ -348,7 +348,19 @@ function netOf(t: Tile): Net {
   else {
     for (let j = 0; j < PLACES; j += 1) for (let k = j * PLACES, e = k + PLACES; k < e; k += 1) bits[K[k]] = 1;
     for (let j = 0; j < N; j += 1) for (let i = 0; i < N; i += 1) bits[Q[(oj + j * on) * PLACES + oi + i * on]] = 1;
-    for (let k = 0; k < 256; k += 1) if (bits[k] === 1 && kinds.length < 8) kinds.push(k);
+    let many = 0;
+    for (let k = 0; k < 256; k += 1) many += bits[k];
+    // (Eight at the most. From orbit a tile has more: the commonest stay, and each other goes with one of its own family, else with any land, or water, as it is. Left out, a ninth was taken for the first of them all: the sea, on a mountain.)
+    if (many > 8) {
+      KINDS_THERE.fill(0);
+      for (const k of K) KINDS_THERE[k] += 1;
+      const by = Array.from({ length: 256 }, (_, k) => k).filter((k) => bits[k] === 1).sort((p, c) => KINDS_THERE[c] - KINDS_THERE[p] || p - c);
+      kinds.push(...by.slice(0, 8).sort((p, c) => p - c));
+      for (const k of by.slice(8)) {
+        const near = kinds.find((c) => familyOfKind(c) === familyOfKind(k)) ?? kinds.find((c) => WATER[c] === WATER[k]) ?? kinds[0];
+        bits[k] = 1 << kinds.indexOf(near);
+      }
+    } else for (let k = 0; k < 256; k += 1) if (bits[k] === 1) kinds.push(k);
     for (let n = 0; n < kinds.length; n += 1) bits[kinds[n]] = 1 << n;
     if (kinds.length > 1) {
       b.share = kinds.map((kind) => shareOf(s.about, kind, 0, 0, EVERY));
@@ -819,6 +831,12 @@ function bendOver(A: Float32Array, k: number, on: number): number {
 /** What the engine leaves where there is ground, before the net is laid over it. */
 export const HOLE = 0x00010203;
 const BITS = new Uint8Array(256);
+const KINDS_THERE = new Uint32Array(256);
+/** Kinds that are near relations: woods, open land, bare, cold, water. */
+const familyOfKind = (kind: number): number => {
+  const b = kind % BIOMES;
+  return WATER[b] === 1 && b !== BIOME.SEA_ICE ? 0 : b === BIOME.FOREST || b === BIOME.BOREAL || b === BIOME.JUNGLE ? 1 : b === BIOME.GRASS || b === BIOME.SAVANNA || b === BIOME.WETLAND || b === BIOME.TUNDRA ? 2 : b === BIOME.ICE || b === BIOME.SNOW || b === BIOME.SEA_ICE ? 4 : 3;
+};
 const LAKE_IN = new Float32Array(64);
 const LAKE_UP = new Float32Array(64);
 /** The share of water round a place from which it is water. */

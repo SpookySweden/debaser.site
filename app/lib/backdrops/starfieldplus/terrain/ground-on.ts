@@ -4,7 +4,7 @@
  * `water` (one piece of water, one ink: no single cells of the sun on it, and a world without an ocean has no depths),
  * `light` (B: no rings; the land in three lights), `steps` (A's even steps near the ground as well: off since B, for a line at every height is a ring),
  * `great` (C: the great steps, only where the land truly falls: ground-great.ts), `folds` (C: dunes in the sand, told by their light),
- * `inks` (D: an ink to each thing that lies on the ground, by the world's sun: ground-inks.ts; and what lies where settled once: ground-kinds.ts).
+ * `inks` (D: an ink to each thing that lies on the ground, by the world's sun: ground-inks.ts; and a lake is a lake at every height: ground-kinds.ts).
  */
 import { PAPER, paperRise } from './paper';
 

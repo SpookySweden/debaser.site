@@ -77,9 +77,8 @@ export type Tile = {
   castAt: number;
   /** THE NEW GROUND: where great steps stand on it, on the tiles that say so (ground-great.ts), once that is asked. */
   great?: Great;
-  /** ...and what lies on it as it is settled with the broader maps (ground-kinds.ts). */
+  /** ...and what lies on it once the broader map's lakes are in it (ground-kinds.ts). */
   settled?: Settled;
-  finely?: { baking: number; kind: Uint8Array };
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */
