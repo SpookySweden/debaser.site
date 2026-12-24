@@ -266,6 +266,11 @@ export function chooseCentre(ripples: Ripples): Centre {
       knot.threads = Math.max(knot.threads, many);
     }
   }
+  // (A cycle without one that fits: the middle of the shape is then a place with no knot yet, and one gathers there.)
+  if (asked.length === 0) {
+    const bare = [MIDDLE[0], MIDDLE[1] - 1.1, MIDDLE[2]] as const;
+    return { place: bare, from: bare, threads: 0 };
+  }
   const best = Math.max(...asked.map((knot) => knot.score));
   const [knot] = asked.filter(({ score }) => score >= 0.95 * best).sort((p, q) => q.end - p.end);
   // Where in the cloth what lies there began: there its mass is put.

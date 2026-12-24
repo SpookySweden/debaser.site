@@ -1,5 +1,4 @@
 import type { Palette } from '../engine';
-import { BRICK } from './web-grains';
 import { KERNEL } from './web-kernel';
 import { COOL, DEEP, FADE, FARTHEST, fadesOf, ink, INKS, inksAt, lay, LOST, NETS, newCanvas, PAINT, rollOf, STEPS, tablesOf, type Canvas, type Eye, type Look, type Scale, type Shown } from './web-paint';
 import { SIDE } from './web-ripples';
@@ -36,7 +35,7 @@ export function plainCaster(): Caster {
 const PAGE = 65536;
 /** Where the kernel's numbers begin: its own few and its stack lie before them. */
 const BASE = 65536;
-const READING = 17;
+const READING = 18;
 export function newCaster(): Caster {
   let its: Kernel;
   let memory: WebAssembly.Memory;
@@ -123,8 +122,7 @@ export function newCaster(): Caster {
     F.set(rollOf(), roll / 4);
     new Uint32Array(memory.buffer).set(inks, table / 4);
     const lensY = (eye.lens * h) / w;
-    const round = (BRICK / 2) * Math.sqrt(3);
-    const last = Math.min(FARTHEST - round * 2, look.from - Math.log(LOST) * look.haze + round);
+    const last = Math.min(FARTHEST - 0.5, look.from - Math.log(LOST) * look.haze);
     let at = HEAD / 4;
     const real = (...list: number[]): void => {
       for (const v of list) F[at++] = v;
@@ -133,7 +131,7 @@ export function newCaster(): Caster {
       for (const v of list) I[at++] = v;
     };
     real(...eye.at, ...eye.right, ...eye.down, ...eye.ahead, ...look.about, ...(look.cut === null ? [0, 0, 0, 0] : [...look.cut.n, look.cut.d]));
-    real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, BRICK, SIDE, PAINT.wide, STEPS / FARTHEST);
+    real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, PAINT.wide, STEPS / FARTHEST);
     real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone);
     const bounds = at;
     real(0, 0, 0, 0, INKS, turned);
@@ -159,7 +157,7 @@ export function newCaster(): Caster {
         }, slot.at / 4);
       }
       whole(slot.at, slot.at + 2048, slot.at + 4096, slot.at + 6144, g.dense.length);
-      real(g.cube, g.haze);
+      real(g.cube, g.haze, g.brick);
       whole(level, late ? 1 : 0);
     }
     whole(fade, cool, sorted.keys, sorted.order, bins, sorted.part, ...sized.nets, ...sized.nw, ...sized.nh);

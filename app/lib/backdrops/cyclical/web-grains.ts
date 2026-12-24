@@ -13,14 +13,13 @@ import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
  */
 
 /** One reading of the web: of which lattice, how fine, and how wide its boxes are. */
-export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** Boxes filled at a time, in depth. */ tall: number; /** How many cubes to the side of a haze's. */ wide: number; /** A cube with so many times the even share is a grain of its own; under it, haze. */ least: number };
-/** Boxes are this wide (map widths); a grain's place in its box is kept in ten bits each way. */
-export const BRICK = 1 / 8;
+export type Reading = { of: 0 | 1 | 2; per: number; cube: number; /** How wide its boxes are (map widths): what stands nearer hides what is farther box by box. */ brick: number; /** Boxes filled at a time, in depth. */ tall: number; /** How many cubes to the side of a haze's. */ wide: number; /** A cube with so many times the even share is a grain of its own; under it, haze. */ least: number };
+/** A grain's place in its box is kept in ten bits each way. */
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, per: 3, cube: 1 / 64, tall: 3, wide: 8, least: 2.6 },
-  { of: 1, per: 2, cube: 1 / 160, tall: 1, wide: 5, least: 4 },
-  { of: 2, per: 2, cube: 1 / 320, tall: 1, wide: 10, least: 7.5 },
+  { of: 0, per: 3, cube: 1 / 64, brick: 1 / 8, tall: 3, wide: 8, least: 2.6 },
+  { of: 1, per: 2, cube: 1 / 160, brick: 1 / 16, tall: 2, wide: 5, least: 4 },
+  { of: 2, per: 2, cube: 1 / 320, brick: 1 / 16, tall: 2, wide: 10, least: 7.5 },
 ];
 
 /** Haze this thin is not kept. */
@@ -30,7 +29,7 @@ const THIN = 0.25;
  * `at`: a grain's place in its box, three times ten bits. `much`: how thick it lies, sixteen steps to a doubling, from 2 to the -4 on. `warm`: what it gave up where it stopped, likewise from 2 to the -14 (map widths) on.
  * Boxes: `box` their corner (three each), `first` where their grains begin (one more than boxes), `dense` how many of them are grains of their own: these come first, then the haze. `held`: how much a finer reading says of the box.
  */
-export type Grains = { cube: number; /** A haze's cube. */ haze: number; count: number; at: Uint32Array; much: Uint8Array; warm: Uint8Array; box: Float32Array; first: Uint32Array; dense: Uint32Array; held: Float32Array };
+export type Grains = { cube: number; brick: number; /** A haze's cube. */ haze: number; count: number; at: Uint32Array; much: Uint8Array; warm: Uint8Array; box: Float32Array; first: Uint32Array; dense: Uint32Array; held: Float32Array };
 
 /** Cloth stretched over more than this many cubes to a sample is read closer. */
 const STRETCH = 2;
@@ -39,17 +38,17 @@ export const WARM = { from: -14, steps: 20 };
 const byteOf = (v: number, { from, steps }: { from: number; steps: number }): number => Math.max(1, Math.min(255, Math.round((Math.log2(v) - from) * steps)));
 
 /** The grains of one reading. The cubes are filled a slice of boxes at a time, so that the whole box never lies in memory at once. */
-export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Reading): Grains {
+export function grainsOf(cloth: Cloth, { of, per, cube, brick, tall, wide, least }: Reading): Grains {
   const l: Lattice = LATTICES[of];
   const { off, hot, lit } = cloth.at[of];
   const [nx, ny, nz] = l.dim;
-  const side = Math.round(BRICK / cube);
+  const side = Math.round(brick / cube);
   /** How far a dot can go (map widths): the slices read that much more. */
   const far = cloth.at[of].far * l.cell + l.cell;
-  const margin = l.round && of === 0 ? 0 : Math.ceil(far / BRICK);
+  const margin = l.round && of === 0 ? 0 : Math.ceil(far / brick);
   // The boxes this reading may fill.
-  const from = [0, 1, 2].map((q) => Math.floor(l.from[q] / BRICK + 1e-6) - margin);
-  const many = [0, 1, 2].map((q) => (of === 0 ? Math.round(SIDE / BRICK) : Math.ceil((l.from[q] + l.dim[q] * l.cell) / BRICK - 1e-6) + margin - from[q]));
+  const from = [0, 1, 2].map((q) => Math.floor(l.from[q] / brick + 1e-6) - margin);
+  const many = [0, 1, 2].map((q) => (of === 0 ? Math.round(SIDE / brick) : Math.ceil((l.from[q] + l.dim[q] * l.cell) / brick - 1e-6) + margin - from[q]));
   const [bx, by, bz] = many;
   const deep = side * tall;
   const [cx, cy, cz] = [bx * side, by * side, deep];
@@ -65,7 +64,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
   const held: number[] = [];
   const share = (l.cell / per / cube) * (l.cell / per / cube) * (l.cell / per / cube);
   const back = l.cell / FINE;
-  const origin = from.map((v) => v * BRICK);
+  const origin = from.map((v) => v * brick);
   const finer = of < 2 ? LATTICES[of + 1] : null;
   const w = wide;
   const hs = side / w;
@@ -119,15 +118,15 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
     py.fill(0);
     pz.fill(0);
     heat.fill(0);
-    const z0 = origin[2] + slice * BRICK;
+    const z0 = origin[2] + slice * brick;
     // The rows of dots that can reach this slice.
     const low = Math.floor((z0 - far - l.from[2]) / l.cell) - 1;
-    const high = Math.ceil((z0 + BRICK * tall + far - l.from[2]) / l.cell) + 1;
+    const high = Math.ceil((z0 + brick * tall + far - l.from[2]) / l.cell) + 1;
     for (let zz = low; zz <= high; zz += 1) {
       if (!whole && (zz < 0 || zz >= nz - 1)) continue;
       const z = ((zz % nz) + nz) % nz;
       const zu = (z + 1) % nz;
-      const baseZ = (l.from[2] + zz * l.cell - oz - slice * BRICK) / cube;
+      const baseZ = (l.from[2] + zz * l.cell - oz - slice * brick) / cube;
       for (let k = 0; k < per; k += 1) {
         const fz = (k + 0.5) / per;
         for (let y = 0; y < (whole ? ny : ny - 1); y += 1) {
@@ -204,7 +203,7 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
       const x = i % nx;
       const y = Math.floor(i / nx) % ny;
       const z = Math.floor(i / (nx * ny));
-      let baseZ = (l.from[2] + z * l.cell - oz - slice * BRICK) / cube;
+      let baseZ = (l.from[2] + z * l.cell - oz - slice * brick) / cube;
       if (whole) baseZ -= bz * side * Math.round((baseZ - deep / 2) / (bz * side));
       const Za = baseZ + off[i * 3 + 2] * turn;
       if (Za < -24 - each || Za > deep + 24) continue;
@@ -270,14 +269,14 @@ export function grainsOf(cloth: Cloth, { of, per, cube, tall, wide, least }: Rea
           warm.push(byteOf((hm[h * 5 + 4] / m) * back + 1e-9, WARM));
         }
         if (at.length === before) continue;
-        const corner = [origin[0] + a * BRICK, origin[1] + b * BRICK, z0 + e * BRICK];
+        const corner = [origin[0] + a * brick, origin[1] + b * brick, z0 + e * brick];
         box.push(...corner);
         dense.push(own);
         first.push(at.length);
-        held.push(finer === null ? 0 : heldOf(finer, corner[0] + BRICK / 2, corner[1] + BRICK / 2, corner[2] + BRICK / 2));
+        held.push(finer === null ? 0 : heldOf(finer, corner[0] + brick / 2, corner[1] + brick / 2, corner[2] + brick / 2));
       }
     }
   }
-  return { cube, haze: cube * wide, count: at.length, at: Uint32Array.from(at), much: Uint8Array.from(much), warm: Uint8Array.from(warm), box: Float32Array.from(box), first: Uint32Array.from(first), dense: Uint32Array.from(dense), held: Float32Array.from(held) };
+  return { cube, brick, haze: cube * wide, count: at.length, at: Uint32Array.from(at), much: Uint8Array.from(much), warm: Uint8Array.from(warm), box: Float32Array.from(box), first: Uint32Array.from(first), dense: Uint32Array.from(dense), held: Float32Array.from(held) };
 }
 export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.warm, grains.box, grains.first, grains.dense, grains.held].map((list) => list.buffer as ArrayBuffer);

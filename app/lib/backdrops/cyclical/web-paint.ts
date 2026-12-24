@@ -1,6 +1,6 @@
 import { dye, type Palette } from '../engine';
 import { nearest } from './web-cloth';
-import { BRICK, MUCH, PLACES, WARM, type Grains } from './web-grains';
+import { MUCH, PLACES, WARM, type Grains } from './web-grains';
 import { ease, SIDE } from './web-ripples';
 
 /**
@@ -104,14 +104,14 @@ export function fadesOf(look: Look): void {
 }
 
 /** How much of a finer reading is shown at a distance. */
-const finerAt = (k: number, d: number): number => 1 - ease((d - PAINT.finer[k].full) / (PAINT.finer[k].gone - PAINT.finer[k].full));
+export const finerAt = (k: number, d: number): number => 1 - ease((d - PAINT.finer[k].full) / (PAINT.finer[k].gone - PAINT.finer[k].full));
 
 /** One reading as it is to be shown: how fine it is (0, 1, 2), the shape's own falling off for it, and whether it is of the moment after. */
 export type Shown = { grains: Grains; level: 0 | 1 | 2; falling: Falling; late: boolean };
 /** Each box goes from the moment before to the one after at a time of its own (0 to 1): places move by less than a cell in that time, and no picture costs more. */
-export function diceOf(x: number, y: number, z: number): number {
-  const n = Math.round(SIDE / BRICK) - 1;
-  const [a, b, c] = [x, y, z].map((v) => Math.round(v / BRICK) & n);
+export function diceOf(x: number, y: number, z: number, brick: number): number {
+  const n = Math.round(SIDE / brick) - 1;
+  const [a, b, c] = [x, y, z].map((v) => Math.round(v / brick) & n);
   return (Math.imul(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791), 0x9e3779b1) >>> 20) / 4096;
 }
 const partOf = (level: number, held: number, d: number): number => (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
@@ -123,8 +123,6 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
   const [r0, r1, r2] = eye.right;
   const [d0, d1, d2] = eye.down;
   const [a0, a1, a2] = eye.ahead;
-  const half = BRICK / 2;
-  const round = half * Math.sqrt(3);
   const sideX = Math.sqrt(1 + eye.lens * eye.lens);
   const lensY = (eye.lens * h) / w;
   const sideY = Math.sqrt(1 + lensY * lensY);
@@ -136,12 +134,14 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
   if (canvas.order.length < boxes) canvas.order = new Float64Array(boxes);
   const { order } = canvas;
   let n = 0;
-  const last = Math.min(FARTHEST, look.from - Math.log(LOST) * look.haze + round);
   let nearestBox = Infinity;
   let farthestBox = 0;
   shown.forEach(({ grains: g, level, falling: its, late }, k) => {
+    const half = g.brick / 2;
+    const round = half * Math.sqrt(3);
+    const last = Math.min(FARTHEST, look.from - Math.log(LOST) * look.haze + round);
     for (let b = 0; b < g.dense.length; b += 1) {
-      if (turned > 0 && turned < 1 && diceOf(g.box[b * 3], g.box[b * 3 + 1], g.box[b * 3 + 2]) < turned !== late) continue;
+      if (turned > 0 && turned < 1 && diceOf(g.box[b * 3], g.box[b * 3 + 1], g.box[b * 3 + 2], g.brick) < turned !== late) continue;
       if (look.open <= 0 && its[b * 4] + Math.max(0, its[b * 4 + 1]) + Math.max(0, its[b * 4 + 2]) + Math.max(0, its[b * 4 + 3]) <= 0) continue;
       const x = nearest(g.box[b * 3] + half - look.about[0]) + look.about[0] - eye.at[0];
       const y = nearest(g.box[b * 3 + 1] + half - look.about[1]) + look.about[1] - eye.at[1];
@@ -165,12 +165,13 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
   const low = Math.log(Math.max(0.05, nearestBox));
   const parts = DEEP / Math.max(1e-6, Math.log(Math.max(0.06, farthestBox) * 1.0001) - low);
   let drawn = 0;
-  const dot = BRICK / PLACES;
   for (let j = 0; j < n; j += 1) {
     const key = list[j] % 262144;
     const k = Math.floor(key / 65536);
     const b = key % 65536;
     const { grains: g, level, falling: its } = shown[k];
+    const half = g.brick / 2;
+    const dot = g.brick / PLACES;
     const { at, much, warm } = g;
     const { light, hide, ink, heat } = tables[k];
     const X = nearest(g.box[b * 3] + half - look.about[0]) + look.about[0] - eye.at[0] - half;
@@ -201,7 +202,7 @@ export function lay(canvas: Canvas, shown: readonly Shown[], turned: number, eye
       cx = cut.n[0] * dot;
       cy = cut.n[1] * dot;
       cz = cut.n[2] * dot;
-      if (c0 > 0 && c0 + BRICK * Math.min(0, cut.n[0]) + BRICK * Math.min(0, cut.n[1]) + BRICK * Math.min(0, cut.n[2]) > 0) continue;
+      if (c0 > 0 && c0 + g.brick * Math.min(0, cut.n[0]) + g.brick * Math.min(0, cut.n[1]) + g.brick * Math.min(0, cut.n[2]) > 0) continue;
     }
     const begin = g.first[b];
     const own = begin + g.dense[b];
@@ -417,8 +418,8 @@ export function fallingAt(x: number, y: number, z: number, u: number): number {
 export function fallingOf(g: Grains, middle: readonly [number, number, number], u: number): Falling {
   const out = new Float32Array(g.dense.length * 4);
   for (let b = 0; b < g.dense.length; b += 1) {
-    const [x, y, z] = [0, 1, 2].map((q) => nearest(g.box[b * 3 + q] + BRICK / 2 - middle[q]) - BRICK / 2);
-    const at = (i: number, j: number, k: number): number => fallingAt(x + i * BRICK, y + j * BRICK, z + k * BRICK, u);
+    const [x, y, z] = [0, 1, 2].map((q) => nearest(g.box[b * 3 + q] + g.brick / 2 - middle[q]) - g.brick / 2);
+    const at = (i: number, j: number, k: number): number => fallingAt(x + i * g.brick, y + j * g.brick, z + k * g.brick, u);
     const v = [at(0, 0, 0), at(1, 0, 0), at(0, 1, 0), at(1, 1, 0), at(0, 0, 1), at(1, 0, 1), at(0, 1, 1), at(1, 1, 1)];
     const mean = v.reduce((s, q) => s + q, 0) / 8;
     const gx = (v[1] + v[3] + v[5] + v[7] - v[0] - v[2] - v[4] - v[6]) / 4;

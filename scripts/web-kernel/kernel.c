@@ -6,10 +6,10 @@
 #include <wasm_simd128.h>
 typedef unsigned int u32;
 typedef unsigned char u8;
-typedef struct { u32 *at; u8 *much, *warm; float *box; u32 *first, *dense; float *held, *fall; float *light, *hide, *ink, *heat; u32 boxes; float cube, haze; int level, late; } Reading;
+typedef struct { u32 *at; u8 *much, *warm; float *box; u32 *first, *dense; float *held, *fall; float *light, *hide, *ink, *heat; u32 boxes; float cube, haze, brick; int level, late; } Reading;
 typedef struct {
   float eye[3], right[3], down[3], ahead[3], about[3], cut[4];
-  float focal, lens, lensY, sideX, sideY, near, last, open, brick, side, wide, steps;
+  float focal, lens, lensY, sideX, sideY, near, last, open, side, wide, steps;
   float full0, gone0, full1, gone1, bound1, bound2, found_near, found_far, inks;
   float turned;
   int w, h, readings, has_cut, tones, count;
@@ -28,18 +28,17 @@ OUT u32 size_of(void) { return sizeof(All); }
 
 /** The boxes in sight, sorted by depth (sixteen bits of it; those alike in the order they stand). */
 OUT int look(All *a) {
-  const float half = a->brick / 2, round = half * 1.7320508f;
   int n = 0; float lo = 1e9f, hi = 0;
   u32 *bins = a->bins; for (int i = 0; i < 65537; i++) bins[i] = 0;
   for (int k = 0; k < a->readings; k++) {
-    Reading *g = &a->r[k];
+    Reading *g = &a->r[k]; const float half = g->brick / 2, round = half * 1.7320508f;
     for (u32 b = 0; b < g->boxes; b++) {
       if (g->fall && a->open <= 0) { float *f = g->fall + b * 4; if (f[0] + maxf(0, f[1]) + maxf(0, f[2]) + maxf(0, f[3]) <= 0) continue; }
       const float *o = g->box + b * 3;
-      if (a->turned > 0 && a->turned < 1 && (dice(o, a->brick, a->side) < a->turned) != g->late) continue;
+      if (a->turned > 0 && a->turned < 1 && (dice(o, g->brick, a->side) < a->turned) != g->late) continue;
       const float x = nearest(o[0] + half - a->about[0], a->side) + a->about[0] - a->eye[0], y = nearest(o[1] + half - a->about[1], a->side) + a->about[1] - a->eye[1], z = nearest(o[2] + half - a->about[2], a->side) + a->about[2] - a->eye[2];
       const float d = x * a->ahead[0] + y * a->ahead[1] + z * a->ahead[2];
-      if (d < a->near - round || d > a->last) continue;
+      if (d < a->near - round || d > a->last + round) continue;
       if (__builtin_fabsf(x * a->right[0] + y * a->right[1] + z * a->right[2]) - d * a->lens > round * a->sideX) continue;
       if (__builtin_fabsf(x * a->down[0] + y * a->down[1] + z * a->down[2]) - d * a->lensY > round * a->sideY) continue;
       const float f0 = 1 - ease((d - a->full0) / (a->gone0 - a->full0)), f1 = 1 - ease((d - a->full1) / (a->gone1 - a->full1));
@@ -58,13 +57,12 @@ OUT int look(All *a) {
 }
 
 OUT int lay(All *a) {
-  const float dot = a->brick / 1024.0f, half = a->brick / 2;
   int drawn = 0;
   const v128_t most = wasm_f32x4_make(1e30f, 1e30f, 1, 1e30f);
   for (int j = 0; j < a->count; j++) {
     const u32 at = a->order[j], key = a->keys[at * 2 + 1], k = key >> 18, b = key & 262143;
     const float part = a->part[at];
-    Reading *g = &a->r[k]; const float *o = g->box + b * 3;
+    Reading *g = &a->r[k]; const float dot = g->brick / 1024.0f, half = g->brick / 2, *o = g->box + b * 3;
     const float X = nearest(o[0] + half - a->about[0], a->side) + a->about[0] - a->eye[0] - half, Y = nearest(o[1] + half - a->about[1], a->side) + a->about[1] - a->eye[1] - half, Z = nearest(o[2] + half - a->about[2], a->side) + a->about[2] - a->eye[2] - half;
     const float d = (X + half) * a->ahead[0] + (Y + half) * a->ahead[1] + (Z + half) * a->ahead[2];
     const int deep = d < a->bound1 ? 0 : d < a->bound2 ? 1 : 2;

@@ -1,5 +1,5 @@
 import { nearest } from './web-cloth';
-import { BRICK, MUCH, PLACES } from './web-grains';
+import { MUCH, PLACES } from './web-grains';
 import { eyeAt, type Eye, type Look, type Shown } from './web-paint';
 import { ease } from './web-ripples';
 
@@ -86,9 +86,9 @@ export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number,
   const most = look.from + 2.5 * look.haze;
   const much = new Float64Array(steps);
   const spread = (5 / (w / 2)) * LENS;
-  const half = BRICK / 2;
   for (const { grains: g, level, late } of shown) {
     if (late || (level === 2 && s.size > 1.5) || (level === 0 && s.size < 1)) continue;
+    const half = g.brick / 2;
     for (let b = 0; b < g.dense.length; b += 1) {
       const c = [0, 1, 2].map((q) => nearest(g.box[b * 3 + q] + half - look.about[q]) + look.about[q] - s.at[q]);
       const d = c[0] * e.ahead[0] + c[1] * e.ahead[1] + c[2] * e.ahead[2];
@@ -97,7 +97,7 @@ export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number,
       if (off > half * 1.8 + spread * d) continue;
       for (let i = g.first[b]; i < g.first[b] + g.dense[b]; i += 1) {
         const at = g.at[i];
-        const p = [(at & 1023) / PLACES, ((at >>> 10) & 1023) / PLACES, (at >>> 20) / PLACES].map((t, q) => c[q] - half + t * BRICK);
+        const p = [(at & 1023) / PLACES, ((at >>> 10) & 1023) / PLACES, (at >>> 20) / PLACES].map((t, q) => c[q] - half + t * g.brick);
         const z = p[0] * e.ahead[0] + p[1] * e.ahead[1] + p[2] * e.ahead[2];
         if (z < least || z >= most) continue;
         const far = Math.hypot(p[0] - way[0] * z, p[1] - way[1] * z, p[2] - way[2] * z);

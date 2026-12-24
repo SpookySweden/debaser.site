@@ -16,7 +16,7 @@ export const SIDE = 4;
 /** The middle of the box: the block's own middle. */
 export const MIDDLE = [W / 2, H / 2, 0] as const;
 /** From the block's ripples to the free ones. */
-export const SEAM = 0.14;
+export const SEAM = 0.07;
 
 /** `cell`: map widths to a square. `from`: where its first square is. `reach`: the farthest a dot may go, in squares (`web-hull.ts`; the claims look that none comes near it). `edge`: how far inside its faces it hands over to the coarser one. */
 export type Lattice = { name: 'A' | 'B' | 'C'; dim: readonly [number, number, number]; cell: number; from: readonly [number, number, number]; round: boolean; reach: number; edge: number };
@@ -177,7 +177,7 @@ function blockWaves(cycle: Cycle & HolePlaces): { re: Float64Array; im: Float64A
  * have the block's values in it: to them is added the likeliest field of the same law that makes up the difference (Hoffman and Ribak), found in a
  * fixed number of steps (conjugate gradients). `gap`: what is missing at each square, NaN where the waves are free. Hands the waves to add.
  */
-const AGREE = { rounds: 16, noise: 2e-5 };
+const AGREE = { rounds: 40, noise: 1e-6 };
 function agree(gap: Float64Array, dim: readonly [number, number, number], size: readonly [number, number, number], law: (k2: number) => number): [Float64Array, Float64Array] {
   const n = gap.length;
   const [nx, ny, nz] = dim;
@@ -304,7 +304,10 @@ export function makeRipples(cycle: Cycle & HolePlaces, { free = false } = {}): R
   fft3(cr, ci, ...c3, true);
   fft3(hr, hi, ...block.dim, true);
   fft3(lr, li, ...block.dim, true);
-  const c = Float32Array.from(cr);
+  // (The block's grid begins at depth 0, the lattice at the block's back face, half the block before it.)
+  const c = new Float32Array(cr.length);
+  const back = cr.length / 2;
+  for (let i = 0; i < cr.length; i += 1) c[i] = cr[(i + back) % cr.length];
   const wrap = (v: number, m: number): number => ((v % m) + m) % m;
   /** The square of the block's grid at a place of the box. */
   const inBlock = (X: number, Y: number, Z: number): number => (wrap(Math.round(Z * B_IN), block.dim[2]) * block.dim[1] + wrap(Math.round(Y * B_IN), block.dim[1])) * block.dim[0] + wrap(Math.round(X * B_IN), block.dim[0]);

@@ -17,7 +17,7 @@ import { HOUR, WEB, type WebSays } from './web-words';
  * little glide; with SHIFT it moves a plane that cuts all before it away.
  */
 /** `step`: minutes of the hour from one moment of the web to the next. `roll`: how much nearer a notch goes. `come`: steps in which the web comes over the map. `over`: the fewest steps one moment takes to go over into the next. */
-export const TURNS = { step: 0.25, roll: 0.8, soft: 0.15, glide: 0.93, come: 45, over: 180, wait: 900, again: 12 };
+export const TURNS = { step: 0.25, roll: 0.8, soft: 0.09, glide: 0.93, come: 45, over: 180, wait: 900, again: 12 };
 type Web = {
   helper: WebHelper | null;
   waited: number;
