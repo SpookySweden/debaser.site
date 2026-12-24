@@ -1,6 +1,6 @@
 /*
  * SPEC-search-everything.md, push 4: views, watching, downloads, size, quality and channel pictures, in SEARCH only.
- *   npx tsc app/api/web/search/route.ts app/lib/search/row-details.ts app/lib/web/icons/helper.ts app/lib/web/search/providers/facts.ts --rootDir app --outDir Temp/out-search-facts --module commonjs --target es2022 --lib es2022,dom,dom.iterable --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/api/web/search/route.ts app/lib/search/row-details.ts app/lib/web/icons/helper.ts app/lib/web/search/providers/facts.ts node_modules/next/types/global.d.ts --rootDir app --outDir Temp/out-search-facts --module commonjs --target es2022 --lib es2022,dom,dom.iterable --moduleResolution node --skipLibCheck --esModuleInterop
  *   node Temp/check-search-facts.cjs
  *   node Temp/check-search-facts.cjs --prove   breaks the code one way at a time: each must go red
  *
