@@ -388,6 +388,13 @@ export const WARM = { most: 8, drawn: 0 };
  */
 function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Generator<void, void, void> {
   const small = smallOf(env);
+  // (NO HITCH: which galaxies are near the pointer, asked at every step from the zoom where they have their own depth: the first few times it took 10 ms.)
+  const { root } = cosmos;
+  for (let k = 0; k < 6; k += 1) {
+    const cam = { ...root.cam, z: 3 + k };
+    dotsNear({ ...cosmos, root: { ...root, cam, camTo: cam } }, env.w / 2, env.h / 2, env, AHEAD_REACH, new Int32Array(AHEAD_DOTS), new Float32Array(AHEAD_DOTS), new Float32Array(AHEAD_DOTS));
+    yield;
+  }
   yield* bandSteps();
   // (NO HITCH: what the first picture of any galaxy makes once, made before it, in pieces.)
   yield* matterSteps();
