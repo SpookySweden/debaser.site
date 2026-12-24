@@ -339,6 +339,17 @@ function chartOf(env: EngineEnv): { x0: number; y0: number; bw: number; bh: numb
   return { ...box, cells: Math.max(box.bw / W, box.bh / H) };
 }
 
+/**
+ * On a cut that is a map, a place beside the chart: what is seen there is the block going on (`layRoom`), not the chart going round, so the
+ * chart's own hand would mean another galaxy. Nothing is clicked or named there, and a roll goes in at the middle.
+ */
+function beside(b: Block, state: OmegaState, env: EngineEnv, x: number, y: number): boolean {
+  if (b.cut === null || !charted(state)) return false;
+  const { x0, y0, bw, bh } = chartOf(env);
+  return x < x0 || x >= x0 + bw || y < y0 || y >= y0 + bh;
+}
+const inChart = (b: Block, state: OmegaState, env: EngineEnv): EngineEnv => (env.pointer !== null && beside(b, state, env, env.pointer.x, env.pointer.y) ? { ...env, pointer: null, trail: undefined } : env);
+
 /** Whether anything is moving it, or about to. */
 const moved = (b: Block): boolean => b.spin !== 0 || b.growing !== 0 || b.way !== null || b.drag !== null || b.glide !== null || b.turn !== 0 || b.more !== 0;
 
@@ -398,7 +409,7 @@ function stepCut(state: OmegaState, b: Block, values: Values, env: EngineEnv, ch
         fillCut(cut.map, first, heard.slice);
       } else if (Math.abs(f - cut.fresh) > TURN.fresh) askSlice(b, cosmos);
     }
-    surveyEngine.step(state, values, env);
+    surveyEngine.step(state, values, inChart(b, state, env));
   }
   metersOf(cut.map, first);
   return true;
@@ -598,7 +609,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   if (OURS.has(name)) return act(state, b, name, values, env);
   if (charted(state) && !onMap(b)) {
     // (On a cut that is a map, a roll goes in as on any map.)
-    if (ROLLS.has(name)) return b.cut !== null && !b.cut.leaving && b.off <= 0 ? surveyEngine.action?.(state, name, values, env) : undefined;
+    if (ROLLS.has(name)) return b.cut !== null && !b.cut.leaving && b.off <= 0 ? surveyEngine.action?.(state, name, values, inChart(b, state, env)) : undefined;
     if (name === 'wide') return act(state, b, BLOCK.map, values, env);
     const arrow = ARROWS[name];
     if (arrow !== undefined) {
@@ -642,12 +653,12 @@ export const blockEngine: Engine<OmegaState> = {
   action,
   press: (state, x, y, values, env, move) => {
     const b = BLOCKS.get(state);
-    if (b !== undefined && charted(state) && b.off > 0) return;
+    if (b !== undefined && charted(state) && (b.off > 0 || beside(b, state, env, x, y))) return;
     surveyEngine.press?.(state, x, y, values, env, move);
   },
   probe: (state, x, y, values, env) => {
     const b = BLOCKS.get(state);
-    return b !== undefined && b.off > 0 ? null : (surveyEngine.probe?.(state, x, y, values, env) ?? null);
+    return b !== undefined && (b.off > 0 || beside(b, state, env, x, y)) ? null : (surveyEngine.probe?.(state, x, y, values, env) ?? null);
   },
   marks: (state, values, env) => {
     const b = BLOCKS.get(state);

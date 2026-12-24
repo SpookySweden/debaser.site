@@ -9,14 +9,14 @@
  *  4. hand: pulled, the cut slides along the block and stays as far turned; a click is no pull; turned again from inside a galaxy that is not
  *     the map's, one is out of it; W from a cut goes back to where one was before the whole came up;
  *  5. end: at POINT B a cut left standing gives the universe back, the black is black and the crunch the map's own; another DETAIL starts afresh.
- *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life, line, boxes, strip
+ *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life, line, boxes, strip, beside
  */
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { block, sky } = require('./BLOCK/run.cjs');
 
-const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', dust: 'look', wrong: 'hand', back: 'in', stays: 'end' };
+const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', dust: 'look', wrong: 'hand', beside: 'hand', back: 'in', stays: 'end' };
 const PLANTS = {
   // The cut's holes are the map's own; HOME's numbers given away; a newcomer's seed by its number; its life not its own; no heights; the cut's own meters; a galaxy that is not the map's stayed in; the universe not put back for the way home; no dust; a cut left standing at POINT B.
   holes: ['block-cut.ts', 'map.holes.map((hole) => ({ ...hole }))', '[...map.holes]'],
@@ -31,6 +31,8 @@ const PLANTS = {
   boxes: ['block-room.ts', 'const corner = Math.hypot(sizeY, sizeZ) / 2;', 'const corner = 0;'],
   meters: ['block-cut.ts', 'Object.assign(cut.rails, { entropy, potentialLeft, frictionNow });', ''],
   dust: ['block-cut.ts', 'const grains = Math.min(goo.n, dust.count);', 'const grains = 0;'],
+  // (`beside`: the chart's hand reaching into the strips.)
+  beside: ['block.ts', 'return x < x0 || x >= x0 + bw || y < y0 || y >= y0 + bh;', 'return x0 > 1e9;'],
   wrong: ['block.ts', "if (state.rung !== 'cosmos' && state.dot >= 0 && map.cells[state.dot] >= 0) letGalaxyGo(state, values, env);", ''],
   back: ['block.ts', "Object.assign(cosmos, { cycle: first.cycle, rails: first.rails, gooCell: new Int32Array(first.cycle.goo.n) });", ''],
   stays: ['block.ts', "if (!turnable(f) && state.rung === 'cosmos' && !surveying(state)) {", 'if (f > 2) {'],
@@ -435,6 +437,28 @@ part('hand', () => {
   const [dy, dz] = [near(run.b.middle.y - from.y, H), near(run.b.middle.z - from.z, F.D)];
   ok(run.b.angle === angle && Math.hypot(near(run.b.middle.x - from.x, W), dy, dz) > 0.03 && Math.abs(dz * Math.cos(a) - dy * Math.sin(a)) < 1e-9, `pulled, it slides along its own cut, as far turned (${run.b.angle.toFixed(1)} degrees)`);
   ok(run.b.cut !== null && run.b.off <= 0 && Math.abs(run.b.cut.map.slice.turn.y - run.b.middle.y) < 1e-12, 'and comes to rest as a map of the new place');
+
+  // Beside the chart the block goes on: the chart's own hand is not there.
+  {
+    const wide = onCut(45, { w: 384, h: 216 });
+    const at = V.fitBox(384, 216);
+    ok(at.y0 > 4, `the chart leaves ${at.y0} rows free above it`);
+    const { root } = wide.state.cosmos;
+    for (const [x, y, name] of [[190, 2, 'above it'], [190, 100, 'on it']]) {
+      const go = e.lib('cyclical/click-go.ts').goOf(root);
+      Object.assign(go, { pending: null, to: -1, gliding: false, inward: false });
+      root.drag = null;
+      wide.env.pointer = { x, y, down: false };
+      wide.step(1, 0);
+      B.blockEngine.press(wide.state, x, y, wide.values, wide.env, false);
+      const taken = root.drag !== null || go.pending !== null;
+      ok(taken === (name === 'on it'), `a press ${name} is ${taken ? 'taken' : 'not taken'} by the chart`);
+      Object.assign(go, { pending: null });
+      root.drag = null;
+    }
+    wide.env.pointer = { x: 190, y: 2, down: false };
+    ok(B.blockEngine.probe(wide.state, 190, 2, wide.values, wide.env) === null, 'and nothing is named there');
+  }
 
   // In a galaxy that is not the map's, the whole brought up and turned: out of it.
   const i = pick(run, false);
