@@ -9,7 +9,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), BF = lib('cyclical/block-fields.ts'), { R } = B;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35, off: 1.7, frame: 0.42, size: 0.41, soft2: 0.12, veil: 0.55, lift: 1.4, steep: 2.1, bright: 2.4, bloom: 0.5, gild: 1, mist: 0.05, seen: 0.36, calm: 0, wall: 0.02, knot: 3, layers: 18, fold: 0.4 };
+const SET = { side: 3, grow: 1, hair: 2, mass: 0.007, soft: 0.07, open: 0.5, wide: 0.5, gain: 1.7, thick: 0.8, fog: 1.2, eye: 0.76, look: 0.38, haze: 0.7, wedge: 42, top: 0.2, floor: 0.1, back: 1.1, tilt: 34, lens: 0.5, skin: 0.03, far: 1.35, off: 1.7, frame: 0.42, size: 0.41, soft2: 0.12, veil: 0.55, lift: 1.4, steep: 2.1, bright: 2.4, bloom: 0.5, gild: 1, mist: 0.05, seen: 0.36, calm: 0, wall: 0.02, knot: 3, layers: 18, fold: 0.4, strokes: 26000, stars: 1, open2: 4200, long: 5, cover: 0.5 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, L = SET.side, cell = L / N, cycle = R.makeCycle(0, Number(opt('n', 456))), amp = R.AMP.base * cycle.constants.gravity, t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 fs.mkdirSync(out, { recursive: true });
@@ -111,7 +111,7 @@ function walk(both, centre, m, put, often, flat = false) {
     const rnd = random(7 + copy);
     for (let z = 0; z < N; z += 1) for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
       const i = (z * N + y) * N + x; if (own[i] === 0) continue; const X = o[0][i], Y = o[1][i], Z = o[2][i], edge = x === N - 1 || y === N - 1 || z === N - 1, e = edge ? id(x + 1, y + 1, z + 1) : i + J[7], big = Math.abs(o[0][e] - X) + Math.abs(o[1][e] - Y) + Math.abs(o[2][e] - Z); if (own[e] === 0 || big > 0.5) continue;
-      const many = often(X, Y, Z, big); if (many === 0) continue;
+      const many = often(X, Y, Z, big, i); if (many === 0) continue;
       const js = edge ? [i, id(x + 1, y, z), id(x, y + 1, z), id(x + 1, y + 1, z), id(x, y, z + 1), id(x + 1, y, z + 1), id(x, y + 1, z + 1), e] : null; let whole = true; for (let q = 1; q < 7; q += 1) { const j = js ? js[q] : i + J[q]; if (own[j] === 0 || Math.abs(o[0][j] - X) > 0.4 || Math.abs(o[1][j] - Y) > 0.4 || Math.abs(o[2][j] - Z) > 0.4) { whole = false; break; } } if (!whole) continue;
       const heat = c.hot[i], much = own[i] / many;
       for (let n = 0; n < many; n += 1) { const u = rnd(), v = rnd(), k = rnd(); let a = 0, b = 0, d = 0; for (let q = 0; q < 8; q += 1) { const g = (q & 1 ? u : 1 - u) * ((q >> 1) & 1 ? v : 1 - v) * (q >> 2 ? k : 1 - k), j = js ? js[q] : i + J[q]; a += g * o[0][j]; b += g * o[1][j]; d += g * o[2][j]; } put(a, b, d, much, heat, red[i], i); }
@@ -171,11 +171,44 @@ function painted(slabs, hits, disc, gain, open = false, lines = []) {
   for (const [u, v] of lines) { const x = Math.floor(u), y = Math.floor(v); if (x < 0 || y < 0 || x >= w || y >= h || (x + y) % 3) continue; px[y * w + x] = ((255 << 24) | (150 << 16) | (170 << 8) | 175) >>> 0; }
   return px;
 }
+/* ------------------------------------------------------------------ THE MAP'S HAND: marks, not light. One mark is one cell wide, however near. A thread is short strokes lying along it, each of one ink out of a few; a galaxy is one cell; the rest is black. */
+const THREAD_INKS = ['royal-blue', 'royal-blue', 'light-blue', 'royal-blue', 'orchid', 'light-blue', 'orchid', 'mint', 'royal-blue', 'coral'].map(hex), STAR_INKS = ['daffodil', 'tangerine', 'daffodil', 'light-blue', 'vellum', 'coral', 'tangerine', 'light-blue', 'light-red', 'vellum'].map(hex), WARM_INKS = ['orchid', 'orchid', 'light-red', 'royal-blue', 'orchid', 'coral', 'light-red', 'royal-blue', 'tangerine', 'orchid'].map(hex);
+const luma3 = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], CAP = luma3(mixed([0, 0, 0], hex('light-blue'), 0.62)) - luma3(ground);
+/** A dye mixed up from the ground until it is so much lighter than it, in six steps, as the live map holds its threads under half a young galaxy's light. */
+const lifted = (c, much) => { const room = luma3(c) - luma3(ground), step = Math.max(1, Math.min(6, Math.round(much * 6))) / 6; return mixed(ground, c, Math.min(0.9, (CAP * step) / Math.max(8, room))); };
+function crisp(c, centre, m, turn, view, warm) {
+  if (!c.folds) c.folds = foldsOf(c.with); const { two, three } = c.folds, shape = view === 'shape', eye = (shape ? SET.off : SET.eye) * L, first = shape ? eye - 0.56 * L : 0.05 * L, last = eye + (shape ? 0.56 : 0.5) * L, focal = w / 2 / (shape ? SET.frame : SET.look), ca = Math.cos((turn * Math.PI) / 180), sa = Math.sin((turn * Math.PI) / 180), rnd = random(23), marks = [], base = focal / (1.7 * 2), vol = cell ** 3, d3 = c.with.d;
+  const seen = (x0, z0) => [x0 * ca + z0 * sa, -x0 * sa + z0 * ca];
+  /** How a thread lies at a dot: the way the cloth is pressed least, three numbers (a few turns of the usual trick for the longest of three axes). */
+  const along = (i) => { const x = i % N, y = ((i / N) | 0) % N, z = (i / N / N) | 0, e = [[id(x + 1, y, z), id(x - 1, y, z)], [id(x, y + 1, z), id(x, y - 1, z)], [id(x, y, z + 1), id(x, y, z - 1)]], J = [0, 1, 2].map((q) => [0, 1, 2].map((k) => 0.5 * (d3[q][e[k][0]] - d3[q][e[k][1]]) + (q === k ? 1 : 0))); let v = [0.61, 0.53, 0.59]; for (let t = 0; t < 9; t += 1) { const n = [0, 1, 2].map((q) => v.reduce((a, b, k) => a + ((J[q][k] + J[k][q]) / 2 + (q === k ? 0.3 : 0)) * b, 0)), l = Math.hypot(...n) + 1e-9; v = n.map((a) => a / l); } return v; };
+  const often = (x0, y, z0, big, i) => {
+    const [x, z] = seen(x0, z0), d = z + eye; if (i === undefined) return d > first * 0.5 && d < last + 0.2 ? 1 : 0; if (d <= first || d >= last) return 0; const t = focal / d; if (Math.abs(x * t) > w * 0.52 || Math.abs(y * t) > h * 0.52) return 0; const f = shape ? shown(x0, y, z0) : 1; if (f <= 0.01) return 0;
+    const near2 = (t / base) ** 2, line = SET.strokes * vol * near2 * (two[i] + 1.5 * three[i]) * f, star = SET.stars * (cell * 96) ** 3 * Math.min(1, (t / SET.open2) ** 2) * f, all = line + star; return Math.min(12, Math.floor(all) + (rnd() < all % 1 ? 1 : 0));
+  };
+  const dark = walk(c, centre, m, (x0, y, z0, much, heat, red, i) => {
+    const [x, z] = seen(x0, z0), d = z + eye; if (d <= first || d >= last) return; const t = focal / d, near2 = (t / base) ** 2, line = SET.strokes * vol * near2 * (two[i] + 1.5 * three[i]), star = SET.stars * (cell * 96) ** 3 * Math.min(1, (t / SET.open2) ** 2), isStar = rnd() * (line + star) < star; marks.push([d, x * t + w / 2, y * t + h / 2, i, isStar ? 1 : 0, x0, y, z0, rnd(), rnd(), three[i]]);
+  }, often);
+  marks.sort((a, b) => a[0] - b[0]);
+  // From near to far: what is near keeps its cells, and where much lies before it the far shows less and less.
+  const px = new Uint32Array(w * h), cover = new Float32Array(w * h), G = ((255 << 24) | (ground[2] << 16) | (ground[1] << 8) | ground[0]) >>> 0; px.fill(G); let drawn = [0, 0]; const deep0 = marks.length ? marks[0][0] : 0, span = Math.max(1e-6, last - deep0);
+  const setAt = (u, v, ink) => { if (u < 0 || v < 0 || u >= w || v >= h) return false; const q = v * w + u; if (px[q] !== G) return false; px[q] = ((255 << 24) | (Math.round(ink[2]) << 16) | (Math.round(ink[1]) << 8) | Math.round(ink[0])) >>> 0; return true; };
+  const lay = (u, v, much) => { for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) if (u + a >= 0 && v + b >= 0 && u + a < w && v + b < h) cover[(v + b) * w + u + a] += much; };
+  // The galaxies first of all (none of the threads comes on one, as on the map), then the strokes.
+  for (const pass of [1, 0]) for (const [d, U, V, i, star, , , , luck, ink, knot] of marks) {
+    if (star !== pass) continue; const u = Math.floor(U), v = Math.floor(V); if (u < 0 || v < 0 || u >= w || v >= h) continue; const far = clamp((d - deep0) / span), hid = Math.exp(-SET.cover * cover[v * w + u]); if (!star && luck > hid) continue;
+    if (star) { const c3 = STAR_INKS[Math.floor(ink * 10)], light = (0.45 + 0.55 * luck) * (1 - 0.6 * far) * (knot > 0.4 ? 1.25 : 1); if (setAt(u, v, mixed(ground, c3, clamp(light)))) drawn[1] += 1; continue; }
+    const way = along(i), [ax, az] = seen(way[0], way[2]), t = focal / d, sx = ax * t - ((U - w / 2) / d) * az, sy = way[1] * t - ((V - h / 2) / d) * az, l = Math.hypot(sx, sy) + 1e-9, flat = Math.min(1, l / t), long = Math.max(1, Math.round((1.5 + SET.long * luck) * flat)), dx = sx / l, dy = sy / l, set = warm ? WARM_INKS : THREAD_INKS, own = knot > 0.5 && warm ? mixed(hex('daffodil'), hex('vellum'), luck) : knot > 0.6 && ink > 0.6 ? hex('coral') : set[Math.floor(ink * 10)], c3 = lifted(mixed(own, hex('royal-blue'), 0.45 * far), (warm ? (knot > 0.5 ? 1.5 : 0.95) : 0.72) * (1 - 0.62 * far) * (0.6 + 0.55 * luck));
+    for (let k = 0; k < long; k += 1) { const q = k - (long - 1) / 2; if (setAt(Math.floor(U + dx * q), Math.floor(V + dy * q), c3)) drawn[0] += 1; } lay(u, v, 0.12 * long);
+  }
+  let lit = 0; for (const q of px) if (q !== G) lit += 1; say(`${view} in marks: ${marks.length} of them, ${drawn[0]} cells of thread and ${drawn[1]} galaxies; ${((100 * lit) / px.length).toFixed(1)} in 100 cells lit`); void dark;
+  return px;
+}
 module.exports = {};
 const centre = chooseCentre(); say(`the centre: ${centre.place.map((v) => v.toFixed(3)).join(' ')}, begun at ${centre.from.map((v) => v.toFixed(3)).join(' ')}`);
 for (const m of opt('minutes', '27').split(',').map(Number)) {
   const c = { with: clothAt(Math.min(m, 36), centre), without: clothAt(Math.min(m, 36), null) }; say(`${m}:00 gathered`); const views = opt('views', 'cut,room,open').split(','), name = (v, t) => path.join(out, `${v}-${String(m).replace('.', '_')}${t === undefined ? '' : `-${String(t).padStart(3, '0')}`}.png`);
   if (process.argv.includes('--folds')) { const w = c.without; say(`BENCH N ${N} side ${SET.side} grow ${SET.grow}: walls, threads, knots in 100: ${require('./folds.cjs').sharesOf((i, q) => w.d[q][i], [N, N, N]).join(' ')}`); continue; }
   if (views.includes('cut')) { png(name('cut'), cutOf(c, centre, m), w, h, by); say('cut'); }
+  for (const [v, view, warm] of [['shapeC', 'shape', false], ['roomC', 'room', false], ['shapeW', 'shape', true], ['roomW', 'room', true]]) if (views.includes(v)) for (const t of (opt('turn', '') || '0').split(',')) png(name(v, String(Math.round(Number(t) * 100) + 5000)), crisp(c, centre, m, Number(t), view, warm), w, h, by);
   for (const v of ['room', 'open', 'shape']) if (views.includes(v)) { const turns = opt('turn', ''); if (turns === '') png(name(v), roomOf(c, centre, m, v === 'open', 0, v === 'shape'), w, h, by); else turns.split(',').forEach((t) => png(name(v, String(Math.round(Number(t) * 100) + 5000)), roomOf(c, centre, m, v === 'open', Number(t), v === 'shape'), w, h, by)); say(v); }
 }
