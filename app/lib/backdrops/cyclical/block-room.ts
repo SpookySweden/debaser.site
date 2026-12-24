@@ -30,7 +30,7 @@ import { discOf, drawHole, grownOf, inkOf, viewAt, webColours, type CyclicalStat
 /** `eye`: how far before the cut one stands (widths). `behind`: how fast light falls off behind it. `before`: how far before it anything shows. `light`: the room's at rest, and more while it turns. `dust`: a thread's grain, against a galaxy. `let`, `thick`: with more let in, how much light what lies just off the middle cut has, and how fast that falls. */
 export const ROOM = { eye: 0.85, behind: 0.085, far: 0.3, before: 0.11, light: 0.24, moving: 0.16, dust: 0.85, let: 0.6, thick: 0.1, opens: 14 };
 /** The sheet. `parts`: made in so many pictures. `depth`: how far off the cut it goes, either way: half the block, so that nothing is there twice. `mist`: by how much let in a grain of dust must come before a galaxy to keep a cell from it. */
-export const SHEET = { parts: 12, depth: D / 2, mist: 0.05 };
+export const SHEET = { parts: 24, depth: D / 2, mist: 0.05 };
 
 /** What the room is painted for. `a`: radians. `open`, `moving`: 0 to 1. `only`: what lies off the cut alone (the cut itself is drawn as a map). */
 export type Look = { a: number; x: number; y: number; z: number; thicker: number; open: number; moving: number; rings: boolean; only: boolean; pivot: number };
@@ -358,9 +358,9 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
 /** For each cell: how far beyond the cut's face its one thing is (behind it above 0, before it under; Infinity: nothing), its luck, its ink, its strength (0 to 255), and by how much let in it can first be seen. */
 type Layer = { deep: Float32Array; first: Float32Array; ink: Uint32Array; luck: Uint8Array; much: Uint8Array };
 const newLayer = (n: number): Layer => ({ deep: new Float32Array(n).fill(Infinity), first: new Float32Array(n).fill(Infinity), ink: new Uint32Array(n), luck: new Uint8Array(n), much: new Uint8Array(n) });
-/** ONE SHEET FOR EVERY THICKNESS: what lies off the cut, for one place and angle. `is`: as last made; `stars`, `mist`: the next one, in the making; `part`: how far; `ready`: whether `is` is of the place and angle asked for now. */
-export type Sheet = { w: number; h: number; is: Layer; stars: Layer; mist: Layer; part: number; ready: boolean };
-export const newSheet = (): Sheet => ({ w: 0, h: 0, is: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false });
+/** ONE SHEET FOR EVERY THICKNESS: what lies off the cut, for one place and angle. `is`: as last made; `stars`, `mist`: the next one, in the making; `part`: how far; `ready`: whether `is` is of the place and angle asked for now. `laid`: its colours with so much let in, kept while that is the same (`laidOf`). */
+export type Sheet = { w: number; h: number; is: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string };
+export const newSheet = (): Sheet => ({ w: 0, h: 0, is: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '' });
 
 /** Everything found by the last sweep, each on its cell unless something is there that comes first. */
 function settle(n: number, { deep, first, ink, luck, much }: Layer, lucks: Uint8Array, inkOfOne: (i: number) => number, muchOfOne: (i: number) => number): void {
@@ -380,12 +380,12 @@ function settle(n: number, { deep, first, ink, luck, much }: Layer, lucks: Uint8
   }
 }
 
-/** Makes the next sheet a part further, or all of it (`whole`); it takes the last one's place once it is done. False: the block's places are not there yet. */
-export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart, palette: Palette, env: EngineEnv, whole: boolean): boolean {
+/** Makes the next sheet a part further, or all of it (`whole`); it takes the last one's place once it is done, and then it says so. `first`: of the first cut, off which none of the map's own stand. */
+export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart, palette: Palette, env: EngineEnv, whole: boolean, first: boolean): boolean {
   const { cosmos, places, order, dust } = things;
   if (places === null || order === null) return false;
   const size = env.w * env.h;
-  if (sheet.w !== env.w || sheet.h !== env.h) Object.assign(sheet, { w: env.w, h: env.h, is: newLayer(size), stars: newLayer(size), mist: newLayer(size), part: 0, ready: false });
+  if (sheet.w !== env.w || sheet.h !== env.h) Object.assign(sheet, { w: env.w, h: env.h, is: newLayer(size), stars: newLayer(size), mist: newLayer(size), part: 0, ready: false, laid: new Uint32Array(size), laidOf: '' });
   if (whole) sheet.part = 0;
   const lens = lensOf(cosmos, look, chart, env, true);
   reaches(ROOM.light);
@@ -400,8 +400,11 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
       layer.deep.fill(Infinity);
       layer.first.fill(Infinity);
     }
-    const [own, block] = [ownSwarm(cosmos), blockSwarm(places, order)];
-    settle(sweep(lens, own, false, sheet.part, SHEET.parts), sheet.stars, own.luck, (i) => inkOf(cosmos, i, null, 0, dwarfs), () => 255);
+    const block = blockSwarm(places, order);
+    if (!first) {
+      const own = ownSwarm(cosmos);
+      settle(sweep(lens, own, false, sheet.part, SHEET.parts), sheet.stars, own.luck, (i) => inkOf(cosmos, i, null, 0, dwarfs), () => 255);
+    }
     settle(sweep(lens, block, false, sheet.part, SHEET.parts), sheet.stars, block.luck, (i) => {
       const plain = (places.kind[i] === 0 ? dwarfLut : cosmos.matterLut)[places.ink[i]];
       return places.light[i] === 255 ? plain : mix(floor, plain, places.light[i] / 255);
@@ -409,7 +412,7 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
     if (dust !== null) settle(sweep(lens, dustSwarm(dust), false, sheet.part, SHEET.parts), sheet.mist, dust.order.luck, (i) => dyes[dust.tint[i] & 7], (i) => Math.round(255 * ROOM.dust * (0.45 + 0.55 * (dust.tint[i] / 255))));
     sheet.part += 1;
   } while (whole && sheet.part < SHEET.parts);
-  if (sheet.part < SHEET.parts) return true;
+  if (sheet.part < SHEET.parts) return false;
   // The two laid together: a cell is one thing's for good, whatever is let in.
   const { stars, mist } = sheet;
   for (let i = 0; i < size; i += 1) {
@@ -420,7 +423,7 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
     stars.luck[i] = mist.luck[i];
     stars.much[i] = mist.much[i];
   }
-  Object.assign(sheet, { is: stars, stars: sheet.is, part: 0, ready: true });
+  Object.assign(sheet, { is: stars, stars: sheet.is, part: 0, ready: true, laidOf: '' });
   return true;
 }
 
@@ -452,33 +455,36 @@ export function clearStrips({ x0, y0, bw, bh }: Chart, pixels: Uint32Array, { w,
   }
 }
 
-/** The sheet laid under the map, with so much let in: only where there is nothing. `strips`: past the chart's edges what lies on the cut itself is the sheet's as well. */
-export function laySheet(sheet: Sheet, thicker: number, open: number, chart: Chart, pixels: Uint32Array, env: EngineEnv, strips: boolean): void {
-  if (!sheet.ready || sheet.w !== env.w || sheet.h !== env.h) return;
-  const { deep, ink, luck, much } = sheet.is;
-  const { x0, y0, bw, bh } = chart;
-  const { w, h } = env;
-  const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
+/** The sheet's colours with so much let in. */
+function dyeSheet({ is: { deep, ink, luck, much }, laid }: Sheet, thicker: number, open: number, ground: number, strips: boolean): void {
+  const floor = ground === 0 ? pixel(0, 0, 0) : ground;
+  const [r, g, b] = [floor & 255, (floor >>> 8) & 255, (floor >>> 16) & 255];
   for (let k = -DEPTHS; k <= DEPTHS; k += 1) lights[k + DEPTHS] = lightAt((k / DEPTHS) * SHEET.depth, thicker, open);
   const by = DEPTHS / SHEET.depth;
-  for (let y = 0, i = 0; y < h; y += 1) {
-    const beside = strips && (y < y0 || y >= y0 + bh);
-    for (let x = 0; x < w; x += 1, i += 1) {
-      const strip = beside || (strips && (x < x0 || x >= x0 + bw));
-      if (pixels[i] !== 0) continue;
-      const d = deep[i];
-      let colour = 0;
-      // (On the cut itself: the map has it, but not in a strip.)
-      if (d !== Infinity && (strip || d !== 0)) {
-        const light = lights[Math.round(d * by) + DEPTHS];
-        if (light > LEAST && (light >= 1 || luck[i] < light * (256 * SPARE))) {
-          const part = much[i] === 255 ? light : light * open * (much[i] / 255);
-          colour = part >= 1 ? ink[i] : mix(floor, ink[i], part);
-        }
-      }
-      if (colour !== 0) pixels[i] = colour;
-    }
+  for (let i = 0; i < laid.length; i += 1) {
+    const d = deep[i];
+    laid[i] = 0;
+    // (On the cut itself: the map has it, but not in a strip.)
+    if (d === Infinity || (d === 0 && !strips)) continue;
+    const light = lights[(d * by + DEPTHS + 0.5) | 0];
+    if (light <= LEAST || (light < 1 && luck[i] >= light * (256 * SPARE))) continue;
+    const part = much[i] === 255 ? light : light * open * (much[i] / 255);
+    const v = ink[i];
+    laid[i] = (0xff000000 | ((b + (((v >>> 16) & 255) - b) * part + 0.5) << 16) | ((g + (((v >>> 8) & 255) - g) * part + 0.5) << 8) | (r + ((v & 255) - r) * part + 0.5)) >>> 0;
   }
+}
+
+/** The sheet laid under the map, with so much let in: only where there is nothing. `strips`: past the chart's edges what lies on the cut itself is the sheet's as well. */
+export function laySheet(sheet: Sheet, thicker: number, open: number, pixels: Uint32Array, env: EngineEnv, strips: boolean): void {
+  if (!sheet.ready || sheet.w !== env.w || sheet.h !== env.h) return;
+  const { laid } = sheet;
+  const ground = env.ground ?? 0;
+  const of = `${thicker} ${open} ${ground} ${strips}`;
+  if (of !== sheet.laidOf) {
+    sheet.laidOf = of;
+    dyeSheet(sheet, thicker, open, ground, strips);
+  }
+  for (let i = 0; i < laid.length; i += 1) if (pixels[i] === 0) pixels[i] = laid[i];
 }
 
 /**

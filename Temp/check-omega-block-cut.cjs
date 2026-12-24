@@ -27,9 +27,9 @@ const PLANTS = {
   line: ['block-cut.ts', 'seatOn(c, s, turn, y, standOf(map.u, map.n, i)[0]);', 'seatOn(c, s, turn, y, 0);'],
   flat: ['block-cut.ts', 'lift[i] = web[i] = -galaxies.w[j];', 'lift[i] = web[i] = 0;'],
   // (`blink`: the block behind a cut only once it has come to rest.)
-  blink: ['block.ts', 'if (part < 1 && b.cut !== null && charted(state)) {', 'if (part <= 0 && b.cut !== null && !b.cut.leaving && charted(state)) {'],
+  blink: ['block.ts', 'if (part < 1 && charted(state)) under(', 'if (part <= 0 && b.cut?.leaving !== true && charted(state)) under('],
   // (`strip`: what lies beside the chart left as it was. `boxes`: a box's far corner not thought of.)
-  strip: ['block-room.ts', 'if (under && pixels[i] !== 0 && !beside', 'if (under && pixels[i] !== 0'],
+  strip: ['block-room.ts', 'pixels.fill(0, y * w, (y + 1) * w);', ''],
   boxes: ['block-room.ts', 'const corner = Math.hypot(sizeY, sizeZ) / 2;', 'const corner = 0;'],
   meters: ['block-cut.ts', 'Object.assign(cut.rails, { entropy, potentialLeft, frictionNow });', ''],
   dust: ['block-cut.ts', 'const grains = Math.min(goo.n, dust.count);', 'const grains = 0;'],

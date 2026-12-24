@@ -376,7 +376,7 @@ part('turn', () => {
   e.clock.now += 20_000;
   run.step(1, 0);
   run.b.places = { ...run.b.places };
-  const kept = Array.from({ length: 16 }, () => off(stood, run.draw()));
+  const kept = Array.from({ length: 40 }, () => off(stood, run.draw()));
   ok(kept.some((n) => n > 0), `at rest it is drawn again, and shows what has moved, within ${kept.findIndex((n) => n > 0) + 1} pictures`);
 });
 
@@ -476,9 +476,11 @@ part('let', () => {
   run.draw();
   const { is } = run.b.sheet;
   const once = { ...is, deep: is.deep.slice(), ink: is.ink.slice() };
-  for (let k = 0; k < 30; k += 1) run.draw();
+  // (It is, when the helper has told anew where everything is.)
+  run.b.places = { ...run.b.places };
+  for (let k = 0; k < 40; k += 1) run.draw();
   const again = run.b.sheet.is;
-  ok(again.deep !== is.deep || again.ink !== once.ink, 'the sheet is made anew as the pictures go by');
+  ok(again.deep !== is.deep || again.ink !== once.ink, 'told anew where everything is, the sheet is made again as the pictures go by');
   ok(once.deep.every((d, i) => d === again.deep[i]) && once.ink.every((v, i) => v === again.ink[i] || once.deep[i] === Infinity), 'and in parts it is the same sheet');
   // The map with more let in is still the map in the hand: a click goes to a galaxy, and B lets it all out.
   const at = turned();

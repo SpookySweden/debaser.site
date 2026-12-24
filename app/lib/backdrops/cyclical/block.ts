@@ -100,6 +100,7 @@ export type Block = {
   room: Painting;
   sheet: Sheet;
   sheetOf: string;
+  sheetAt: Places | null;
   /** The words as last sent, and the marks they went with. */
   told: string;
   marks: object;
@@ -131,7 +132,7 @@ const flat = (b: Block): boolean => b.angle === 0 && Math.abs(b.middle.z) < 1e-9
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: 0, turn: 0, more: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: { room: newRoom(), of: '', age: 0 }, sheet: newSheet(), sheetOf: '', told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: { room: newRoom(), of: '', age: 0 }, sheet: newSheet(), sheetOf: '', sheetAt: null, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -530,7 +531,7 @@ function painted(b: Block, into: Painting, things: Things, look: Look, palette: 
 
 /**
  * What lies under the map, or under a cut that is one: the block off the cut, faint behind it and before it, and up to its light as more is let in.
- * The same while the points come and go. The sheet for it is made anew all the time, a part a picture; at once for another place or angle.
+ * The same while the points come and go. The sheet for it is made anew each time the helper has answered, a part a picture; at once for another place or angle.
  */
 function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { cosmos } = state;
@@ -549,14 +550,16 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
     // (Slid about on the map: it is begun once that is over.)
     if (!shows) return;
   }
-  growSheet(b.sheet, things, look, chart, palette, env, shows && !b.sheet.ready);
+  // (Made anew when the helper has told where everything is now: all else about it is the same as before.)
+  const { places } = b;
+  if (places !== null && (!b.sheet.ready || b.sheetAt !== places) && growSheet(b.sheet, things, look, chart, palette, env, shows && !b.sheet.ready, first)) b.sheetAt = places;
   if (!shows) return;
   // (The holes off a turned cut first, however much is let in, so that nothing coming up shines through them. On the map there are only its own.)
   if (!first) {
     clearStrips(chart, pixels, env);
     layHoles(things, { ...look, thicker: 0 }, chart, pixels, env);
   }
-  laySheet(b.sheet, thicker, look.open, chart, pixels, env, !first);
+  laySheet(b.sheet, thicker, look.open, pixels, env, !first);
 }
 
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
