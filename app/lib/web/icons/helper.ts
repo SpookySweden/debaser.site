@@ -101,19 +101,30 @@ export function createIconHelper(deps: IconDeps) {
       ));
 
   /** Never visited, or not reached and its day is up. `www.` or not, it is one site. */
-  /** A channel's picture, like a site's logo, is fetched once and kept. */
-  const channelDue = (ref: string): boolean => store !== null && channels.has(ref) && !store.notes.has(`c:${ref}`);
+  /** A channel's picture, like a site's logo, is fetched once and kept; one never reached is tried again a day later. */
+  const channelDue = (ref: string): boolean => {
+    const held = store?.notes.get(`c:${ref}`);
+    return store !== null && channels.has(ref) && (!held || (!held.key && typeof held.next === 'number' && held.next <= now()));
+  };
 
   /** One channel's picture: that one address, on its own host, nothing else. */
   async function lookChannel(ref: string): Promise<void> {
     const into = store as PictureStore;
     const address = channels.get(ref);
     if (address === undefined) return;
+    const host = new URL(address).hostname;
+    // A resting host is not asked, and nothing is noted: it is looked for another day.
+    if ((into.rests.get(host) ?? 0) > now()) return;
     // Written before anything is asked: the one visit.
     await into.write({ id: `c:${ref}`, method: 'icon', at: now(), next: null });
-    const answer = await visit(new URL(address).hostname, address, ICON_TYPES, ICON_BYTES, false);
-    const copy = answer !== null && answer.status === 200 ? await keepableIcon(answer.body) : null;
-    if (copy !== null) await into.write({ id: `c:${ref}`, method: 'icon', at: now(), key: await into.put(copy) });
+    try {
+      const answer = await visit(host, address, ICON_TYPES, ICON_BYTES, false);
+      const copy = answer !== null && answer.status === 200 ? await keepableIcon(answer.body) : null;
+      if (copy !== null) await into.write({ id: `c:${ref}`, method: 'icon', at: now(), key: await into.put(copy) });
+    } catch (error) {
+      if (error instanceof AnySiteRefusal && !UNREACHED.test(error.message)) return;
+      await into.write({ id: `c:${ref}`, method: 'icon', at: now(), next: now() + DAY });
+    }
   }
 
   const due = (host: string): boolean => {
@@ -193,7 +204,9 @@ export function createIconHelper(deps: IconDeps) {
         const channel = host.startsWith('c:') ? host.slice(2) : null;
         if (channel !== null ? !channelDue(channel) : !due(host)) continue;
         // The day's fetches are spent: nobody is visited, and nothing is noted, so it is looked for another day.
-        if ((store as PictureStore).asksToday('icon', now()) >= cap) continue;
+        const used = (store as PictureStore).asksToday('icon', now());
+        // Channel pictures stop at two thirds of the day, so web sites' logos always have their share.
+        if (used >= cap || (channel !== null && used >= Math.floor((cap * 2) / 3))) continue;
         await (channel !== null ? lookChannel(channel) : look(host)).catch(() => undefined);
         await sleep(BETWEEN_VISITS_MS);
       }
@@ -240,7 +253,7 @@ export function createIconHelper(deps: IconDeps) {
      * The copies held for these hosts, by name; the rest join the line. Never waits for a fetch. A web site's needs its pass;
      * `mayVisit` is asked before a site nobody has visited joins the line (one visitor's share of the day).
      */
-    async asked(hosts: readonly string[], passes: Readonly<Record<string, string>> = {}, mayVisit: () => boolean = () => true, refs: readonly string[] = []): Promise<Record<string, string>> {
+    async asked(hosts: readonly string[], passes: Readonly<Record<string, string>> = {}, mayVisit: () => boolean = () => true, refs: readonly string[] = [], mayPicture: () => boolean = () => true): Promise<Record<string, string>> {
       await open();
       const held: Record<string, string> = {};
       if (store === null) return held;
@@ -256,7 +269,7 @@ export function createIconHelper(deps: IconDeps) {
         if (!/^[0-9a-f]{32}$/.test(ref)) continue;
         const key = store.notes.get(`c:${ref}`)?.key;
         if (key !== undefined) held[ref] = key;
-        if (channelDue(ref) && !waiting.has(`c:${ref}`) && waiting.size < WAITING_MOST && mayVisit()) waiting.add(`c:${ref}`);
+        if (channelDue(ref) && !waiting.has(`c:${ref}`) && waiting.size < WAITING_MOST && mayPicture()) waiting.add(`c:${ref}`);
       }
       start();
       return held;

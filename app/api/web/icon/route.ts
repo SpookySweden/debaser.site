@@ -21,6 +21,8 @@ const HEADERS = { 'Cache-Control': 'no-store' };
 const perAddress = makeRateLimiter(60, 60_000);
 /** Sites visited for the first time on one visitor's account, a day: a share of the helper's own day. */
 const newPerAddress = makeRateLimiter(100, 24 * 3_600_000);
+/** Channel pictures a visitor sets off for the first time, a day: their own share, so sites' logos keep theirs. */
+const picturesPerAddress = makeRateLimiter(200, 24 * 3_600_000);
 
 export async function POST(request: Request): Promise<Response> {
   if (!perAddress.allow(clientAddress(request.headers))) return Response.json({ error: 'Too many requests. Wait a minute and try again.' }, { status: 429, headers: HEADERS });
@@ -40,6 +42,6 @@ export async function POST(request: Request): Promise<Response> {
   const given = Object.fromEntries(Object.entries(typeof passes === 'object' && passes !== null ? passes : {}).filter((each): each is [string, string] => typeof each[1] === 'string').slice(0, HOSTS_MOST));
   const visitor = clientAddress(request.headers);
   const codes = (Array.isArray(refs) ? refs : []).filter((ref): ref is string => typeof ref === 'string' && ref.length === 32).slice(0, HOSTS_MOST);
-  const held = await iconHelper().asked(asked, given, () => newPerAddress.allow(visitor), codes);
+  const held = await iconHelper().asked(asked, given, () => newPerAddress.allow(visitor), codes, () => picturesPerAddress.allow(visitor));
   return Response.json({ icons: Object.fromEntries(Object.entries(held).map(([host, key]) => [host, `/api/web/icon/${key}`])) }, { headers: HEADERS });
 }

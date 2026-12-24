@@ -21,7 +21,8 @@ const ROUTE = 'api/web/search/route.js';
 const MUTANTS = {
   always: [ROUTE, 'if (!details)', 'if (false)'],
   noicons: ['lib/web/icons/helper.js', 'CHANNEL_HOSTS.has(url.hostname) ||', 'true ||'],
-  again: ['lib/web/icons/helper.js', '!store.notes.has(`c:${ref}`)', 'true'],
+  again: ['lib/web/icons/helper.js', '!held || (!held.key', 'true || (!held.key'],
+  blank: ['lib/web/icons/helper.js', 'next: now() + DAY });\n                    }\n', 'next: null });\n                    }\n'],
   odd: ['lib/web/source-facts.js', "facts.badge === '4K' ||", 'true ||'],
   thousands: ['lib/search/row-details.js', '[1e3, \'K\']', "[1e3, 'k']"],
 };
@@ -100,12 +101,14 @@ async function main() {
     homeAddress: async () => '81.2.3.4',
     connect: async (url) => {
       calls.push(url.href);
+      if (url.pathname === '/asleep' && clock < Date.parse('2026-12-25T00:00:00Z')) throw new Error('no route');
       if (url.pathname === '/away') return new Response(null, { status: 302, headers: { location: 'https://evil.org/x.png' } });
       if (url.pathname === '/house') return new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/x.png' } });
       return new Response(new Uint8Array(dot), { headers: { 'content-type': 'image/png' } });
     },
   };
-  const fetcher = createIconHelper({ way, dir: path.join(dir, 'fetch'), sleep: async () => undefined });
+  let clock = Date.parse('2026-12-24T00:00:00Z');
+  const fetcher = createIconHelper({ way, dir: path.join(dir, 'fetch'), now: () => clock, sleep: async () => undefined });
   const codes = await fetcher.channelRefs(['one', 'away', 'house'].map((name) => ({ id: name, address: `https://yt3.ggpht.com/${name}`, itemHost: 'youtu.be' })));
   const all = Object.values(codes);
   await fetcher.asked([], {}, () => true, all);
@@ -117,6 +120,15 @@ async function main() {
   await fetcher.asked([], {}, () => true, all);
   await fetcher.idle();
   assert.equal(calls.length, 0, 'each was fetched once');
+
+  // Never reached: tried again a day later, not blanked for good.
+  const { asleep } = await fetcher.channelRefs([{ id: 'asleep', address: 'https://yt3.ggpht.com/asleep', itemHost: 'youtu.be' }]);
+  await fetcher.asked([], {}, () => true, [asleep]);
+  await fetcher.idle();
+  clock += 2 * 86_400_000;
+  await fetcher.asked([], {}, () => true, [asleep]);
+  await fetcher.idle();
+  assert.deepEqual(Object.keys(await fetcher.asked([], {}, () => true, [asleep])), [asleep], 'the next day it is fetched and kept');
 
   /* The route ---------------------------------------------------------------------------------------------- */
   const docs = [{ identifier: 'night-film', title: 'Night film', mediatype: 'movies', publicdate: '2010-05-04T00:00:00Z', downloads: 135610, item_size: 1500000000 }];
