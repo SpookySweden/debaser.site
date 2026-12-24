@@ -68,7 +68,7 @@ ok(!films.titleHolds('Scarface', 'car'), 'a whole word, not a piece of one');
 
 /* ---------------------------------------------------------------- the Archive's own collections */
 const query = (part, words) => new URL(archiveFilmsUrl(part, words, 1)).searchParams;
-ok(query('movies', '').get('q').includes('collection:(feature_films)') && query('movies', '').get('sort[]') === 'downloads desc', 'MOVIES: feature films, the Archive’s popular first');
+ok(query('movies', '').get('q').includes('collection:(feature_films)') && query('movies', '').get('sort[]') === 'num_favorites desc', 'MOVIES: feature films, the Archive’s popular first');
 ok(query('shows', 'twilight zone').get('q').startsWith('title:(twilight AND zone) AND collection:(classic_tv)') && query('shows', 'twilight zone').get('sort[]') === null, 'SHOWS with words: classic television, every word in the title, best match');
 
 /* ---------------------------------------------------------------- each source on its own, with a fake internet */

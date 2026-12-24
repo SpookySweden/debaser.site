@@ -111,8 +111,9 @@ export function archiveFilmsUrl(part: FilmPart, words: string, page: number): st
   return buildUrl(ARCHIVE_HOST, ['advancedsearch.php'], [
     ['q', query],
     ...[...IA_FIELDS, 'runtime'].map((field) => ['fl[]', field] as const),
-    // With no words, the Archive's own popularity order: the count decides the order and is never read.
-    ...(words === '' ? [['sort[]', 'downloads desc'] as const] : []),
+    // With no words, what most people there have saved (all-time downloads lead with its exploitation films): the count
+    // decides the order and is never read.
+    ...(words === '' ? [['sort[]', 'num_favorites desc'] as const] : []),
     ['rows', String(ARCHIVE_ROWS)],
     ['page', String(page)],
     ['output', 'json'],

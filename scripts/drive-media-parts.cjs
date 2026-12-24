@@ -210,7 +210,9 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
     const [tmdb, jellyfin, archive, youtube] = blocks;
     const WHAT = WORD[part];
     check(tmdb.tiles.length === 8 && tmdb.tiles.every((words) => words.includes(`PARTS TMDB ${WHAT}`)), 'TMDB: its own titles, eight to begin with', `${tmdb.tiles.length}`);
-    check(jellyfin.tiles.length === 0 && /CAN ONLY BE SEARCHED/.test(jellyfin.text), 'JELLYFIN with nothing typed says so in one line');
+    // The mock site holds saved titles of list-file servers: those are listed; a server with no list says it can only be searched.
+    check(/CAN ONLY BE SEARCHED/.test(jellyfin.text) && jellyfin.tiles.length > 0 && jellyfin.tiles.every((words) => words.includes('MOCK') || words.includes('Mock')), 'JELLYFIN: the saved server titles, and one line for the server it can only search', `${jellyfin.tiles.length}`);
+    check(jellyfin.tiles.every((words) => /FILM|VIDEO/i.test(words)) === (part === 'movies'), 'its films under MOVIES, its shows under SHOWS', jellyfin.tiles.join(' / ').slice(0, 120));
     check(archive.cards.length === 4 && archive.cards.every((words) => words.includes(`PARTS ARCHIVE ${WHAT}`)), 'INTERNET ARCHIVE: its own cards, four to begin with', `${archive.cards.length}`);
     check(youtube.cards.length === 4 && youtube.cards.every((words) => words.includes(`PARTS YOUTUBE ${WHAT}`)), 'YOUTUBE: its own cards', `${youtube.cards.length}`);
     check(asked.filter((ask) => ask.route === 'films').every((ask) => ask.part === part) && new Set(asked.filter((ask) => ask.route === 'films').map((ask) => ask.source)).size === 4, 'each source asked on its own, for this part');
@@ -235,13 +237,14 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   await sleep(700);
   check(!asked.some((ask) => ask.route === 'films'), 'typing asks nothing');
   await page.press('#web-search', 'Enter');
-  const found = await settle(() => sections(page), (now) => answered(now) && now[1].tiles.length === 1);
+  const found = await settle(() => sections(page), (now) => answered(now) && now[1].tiles.length === 1 && now[1].tiles[0].includes('gremlins'));
   check(found[1].tiles.length === 1 && found[0].tiles.every((words) => words.includes('gremlins')), 'the words are searched within MOVIES', found[1].tiles.join());
   check((await address(page)) === '/media?part=movies&q=gremlins', 'and are in the address', await address(page));
   check(asked.every((ask) => ask.route === 'films' && ask.q === 'gremlins'), 'only the film sources are asked', JSON.stringify(asked.filter((ask) => ask.route !== 'films').slice(0, 2)));
   await page.goBack();
-  const back = await settle(() => sections(page), (now) => answered(now) && now[1].tiles.length === 0);
-  check((await address(page)) === '/media?part=movies' && (await page.inputValue('#web-search')) === '' && back[1].tiles.length === 0, 'Back: MOVIES without the words', await address(page));
+  const wordless = (now) => answered(now) && now.every((block) => block.tiles.concat(block.cards).every((words) => !words.includes('gremlins')));
+  const back = await settle(() => sections(page), wordless);
+  check((await address(page)) === '/media?part=movies' && (await page.inputValue('#web-search')) === '' && wordless(back), 'Back: MOVIES without the words', await address(page));
   await page.goBack();
   const before = await settle(() => cards(page), (now) => now.join() === all.join());
   check((await address(page)) === '/media' && (await onKey(page)) === 'all' && before.join() === all.join(), 'Back again: ALL as it was', await address(page));
@@ -327,7 +330,10 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   console.log('pictures');
   const real = FIXTURES !== null;
   const camera = await newPage(browser, { real });
+  // With real answers, the mock site's invented saved titles are kept out of the frame: the real site has none saved.
+  const noInvented = (target) => (real ? target.addStyleTag({ content: '[data-film-words=""] [data-film-source="jellyfin"] ul { display: none }' }) : Promise.resolve());
   await openPage(camera);
+  await noInvented(camera);
   const pictures = async (name, ready) => {
     await ready();
     await sleep(real ? 6000 : 1500);
@@ -369,6 +375,7 @@ const HEADINGS = ['TMDB', "JELLYFIN · FRIENDS' SERVERS", 'INTERNET ARCHIVE', 'Y
   const inDock = await newPage(browser, { real });
   await inDock.goto(`${BASE}/forum?mediawin=1`, { waitUntil: 'load', timeout: 180000 });
   await inDock.waitForSelector(`${WIN} [data-media-parts]`, { timeout: 120000 });
+  await noInvented(inDock);
   await key(inDock, 'movies', WIN);
   await settle(() => sections(inDock, WIN), answered);
   await sleep(real ? 6000 : 1500);
