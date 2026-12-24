@@ -53,7 +53,7 @@ function load({ rev, plants = [] } = {}) {
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
-    T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
+    get, T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
     LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
@@ -61,6 +61,8 @@ function load({ rev, plants = [] } = {}) {
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
+  // (The grown land's laws, which nothing of the terrain loads by itself: before the copies go. Not the two that start threads.)
+  for (const f of Object.keys(over)) if (path.dirname(f).endsWith('grown') && !/(boot|worker)\.ts$/.test(f)) get(f);
   fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();

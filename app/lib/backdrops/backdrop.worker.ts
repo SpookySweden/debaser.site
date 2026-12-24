@@ -3,6 +3,7 @@ import { fluidEngine } from './fluid/sim';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
+import { landFiles } from './starfieldplus/terrain/grown/switch';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
 import type { Values } from './knobs';
 
@@ -54,6 +55,9 @@ export type FromBackdropThread =
 
 // TERRAIN BAKE2: in a real worker, the terrain's bake helpers (two more threads) are registered; a Node check has no WorkerGlobalScope.
 if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot').catch(() => {}); // (a chunk that fails to load: the terrain bakes alone, as it always did)
+
+// The grown land's files, before the first world is looked at (nothing while its switch is off).
+if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void landFiles();
 
 // The block's helper thread, registered the same way (`./cyclical/block-boot.ts`): started only when its switch is on.
 if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./cyclical/block-boot').catch(() => {});

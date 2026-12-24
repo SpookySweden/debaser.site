@@ -41,7 +41,8 @@ import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, 
 import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
-import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
+import { GROWN, growFor } from './grown/switch';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, landTurns, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
@@ -1648,7 +1649,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const stats = drawOnce(ts, w, pixels, width, height, { ...now, bakeMs: Infinity });
     const seen = ts.seen.get(w.key) as Seen;
     const { wanted, stale, rivers } = seen.tiles;
-    if (n >= WHOLE_MOST || (wanted.length === 0 && stale.length === 0 && (rivers.baked || ts.riversOff === true) && seen.detailed >= DETAIL_H)) return stats;
+    if (n >= WHOLE_MOST || (wanted.length === 0 && stale.length === 0 && !landTurns(seen.tiles) && (rivers.baked || ts.riversOff === true) && seen.detailed >= DETAIL_H)) return stats;
     pixels.set(behind);
   }
 }
@@ -1705,6 +1706,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // tied to the ground, M to the planet's turn.
   const cam = v.camera;
   const viaCam = cam !== undefined;
+  if (GROWN.rain && !warming) growFor(w, wt, cam, M, v.away, ts.whole === true);
   softenSnow(seen, (cam === undefined ? v.away : Math.hypot(cam.px, cam.py, cam.pz)) - 1);
   if (cam !== undefined) {
     toFacing(cam.px, cam.py, cam.pz, CE, 0);
@@ -2480,7 +2482,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       sQy[s] = qy;
       sQz[s] = qz;
       sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
-      if (read && graded && !plainInk && SEA_OF[biome] === 0) sHued[s] = shareAt(hue, sH[s], mu);
+      // (Grown land: a river's own sample too, for its bank's sake: with none there the cells beside the water took the kind's plain ink, a fringe of bright dots.)
+      if (read && graded && !plainInk && (SEA_OF[biome] === 0 || (GROWN.rain && sH[s] > 0))) sHued[s] = shareAt(hue, sH[s], mu);
       sBiome[s] = read ? (sHued[s] > 0.5 ? biome + BIOMES : biome) : graded && !plainInk && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > gb ? biome + BIOMES : biome;
       if (read && sHued[s] > 0.5) sUnder[s] = biomeUnder(sUnder[s]);
       if (crisp > 0 || read) sSteep[s] = steepAt;

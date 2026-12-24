@@ -67,7 +67,13 @@ export type Tile = {
   used: number;
   /** Asked for and not yet baked. */
   asked: boolean;
+  /** LAND GROWN BY RAIN: being baked again for land that came (its answer waits here till all of its batch are in); and its own old ground giving way to the new, which goes on meanwhile. */
+  again?: { got: Baked | null } | null;
+  turn?: Turn | null;
 };
+/** What a bake gives. */
+export type Baked = { height: Float32Array; slope: Float32Array; raw: Float32Array; biome: Uint8Array; biomeSlope: Float32Array };
+export type Turn = { next: Baked; from: Baked; since: number; /** How many of its samples have changed their kind. */ kinds: number };
 
 export type WorldTiles = {
   world: World;
@@ -85,6 +91,13 @@ export type WorldTiles = {
   stale: Tile[];
   /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
   hand?: BakeHand | null;
+  /** LAND GROWN BY RAIN: the grown land that came lately, one after another (`landCame`); the batch of tiles now being baked again for it; those easing over; and which of it is in a batch already. */
+  came?: { tick: number; touches: (t: Tile) => boolean }[];
+  tick?: number;
+  batch?: Tile[];
+  easing?: Tile[];
+  taken?: number;
+  late?: Set<Tile>;
 };
 
 /**
@@ -109,6 +122,54 @@ export type BakeHand = {
 };
 /** Set by `registerBakeThreads` (bake-thread.ts): how a world gets its helpers. Null: none, the page bakes alone. */
 export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } = { start: null };
+
+/**
+ * LAND GROWN BY RAIN (grown/): the ground under a tile's samples, where a world has land of its own making. This is the one place the two meet: whatever draws or stands on the tiles
+ * (either look of the ground, the camera, the lights, the weather) has the grown land by reading them, and nothing else asks for it. `read` answers for a place seen with samples so wide apart,
+ * into `UNDER`; false: today's ground there. Null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
+ */
+export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null } = { read: null };
+/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is). */
+export const UNDER = new Float64Array(7);
+/** The samples of the finest grown land (radians): what is finer is the world's own. */
+export const GROWN_FINE = 2 / 16 / 128;
+/** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
+export const RIVER_LEAST = 0.62;
+const RIVER_COARSE = 0.03;
+/** Its banks are green in dry country so many of its half widths off, and at the least so far (radians). */
+const RIVER_GREEN = 5;
+const RIVER_GREEN_LEAST = 0.0022;
+
+/** The world's own fine noise on the grown land, from its samples down: `UNDER`'s height and slope take it up. Whole at the water's edge (the coast is the world's own), and elsewhere by how steep the land is: rough mountains, quiet plains. */
+function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
+  const h = sample(w, x, y, z, fp, true);
+  const [gx, gy, gz] = [OUT[1], OUT[2], OUT[3]];
+  const rock = BRUSH_ROCK[0];
+  const less = sample(w, x, y, z, GROWN_FINE, true);
+  const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
+  const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
+  const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0);
+  UNDER[0] += (h - less) * much;
+  UNDER[1] += (gx - OUT[1]) * much;
+  UNDER[2] += (gy - OUT[2]) * much;
+  UNDER[3] += (gz - OUT[3]) * much;
+  BRUSH_ROCK[0] = rock;
+}
+
+/** Its ribs and gullies are finer than `BIOME_FOOTPRINT`: rock on the one and scree or snow in the other are told by the slope seen so finely (radians). */
+const GROWN_KINDS = 0.0014;
+
+/** The slope a kind of ground is told by, on grown land (`bakeTile`): the land's as `GROWN_KINDS` sees it. `UNDER`'s river is kept. */
+function biomeSlopeOn(w: World, fp: number, own: number): number {
+  if (fp >= GROWN_KINDS || landUnder.read === null) return own;
+  const [off, half] = [UNDER[4], UNDER[5]];
+  landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
+  const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+  UNDER[4] = off;
+  UNDER[5] = half;
+  return steep * RELIEF * (w.eight ? 3 : 1);
+}
 
 /** What the last riverAt found (bakeTile's scratch; a literal, not makeRiverOut: rivers.ts imports this file, so its exports are not there yet when this runs). */
 const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 };
@@ -278,18 +339,36 @@ function shoreAt(w: World, fp: number, jitter: number): number {
   return there < 0.02 * (jitter - 0.5) ? BIOME.MARE : BIOME.REGOLITH;
 }
 
+/** The grown land's river at a sample (`UNDER`, read just before): water as wide as it is, a sample at the least, lying flat; in dry country its banks are green. It runs on over bare rock (a river that stopped there would end in nothing) and begins under the snow. */
+function grownRiver(w: World, t: Tile, k: number, fp: number): void {
+  const [, , , , off, half] = UNDER;
+  if (half <= 0 || fp > RIVER_COARSE || frozenAt(w, t.biome[k], P[0], P[1], P[2], t.height[k])) return;
+  if (off < Math.max(half, fp * RIVER_LEAST)) {
+    t.biome[k] = BIOME.SHELF;
+    t.slope[k * 3] = t.slope[k * 3 + 1] = t.slope[k * 3 + 2] = 0;
+    if (w.eight) t.raw[k * 3] = t.raw[k * 3 + 1] = t.raw[k * 3 + 2] = 0;
+  } else if (off < Math.max(half * RIVER_GREEN, RIVER_GREEN_LEAST) && BANKS.has(t.biome[k])) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+}
+
 /** Bake one tile: every sample's height, slope and biome (with its rivers and lakes once `net` is baked). */
 export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null = null): void {
   const wet = net !== null && net.baked && net.active;
-  const fine = wet && t.level >= STREAM_LEVEL;
+  // (The small streams belong to today's rivers: none where the land is grown.)
+  const fine = wet && t.level >= STREAM_LEVEL && !(landUnder.read !== null && landUnder.read(w, 0, 1, 0, 1));
   for (let sj = 0; sj < TILE; sj += 1) {
     const b = t.b0 + (sj / STEPS) * t.side;
     for (let si = 0; si < TILE; si += 1) {
       const a = t.a0 + (si / STEPS) * t.side;
       facePoint(t.face, a, b, P);
       const fp = footprintAt(t.level, a, b);
-      const h = sample(w, P[0], P[1], P[2], fp, true);
       const k = sj * TILE + si;
+      const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
+      let h: number;
+      if (grown) {
+        if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
+        h = UNDER[0];
+        for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
+      } else h = sample(w, P[0], P[1], P[2], fp, true);
       if (fine) MOVES[k * 5 + 3] = 0;
       t.height[k] = h;
       t.slope[k * 3] = OUT[1];
@@ -304,7 +383,8 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       // was, all the way up), so a point is the same biome from orbit to the ground.
       // (Round eight reads the slope three times as steep, so its wider ridges still show their rock ribs.)
       const own = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF * (w.eight ? 3 : 1);
-      const bs = fp >= BIOME_FOOTPRINT || t.parent === null ? own : readTile(t.parent, t.parent.biomeSlope, a, b);
+      // (On grown land it is asked of the land itself: of no parent, which may still have the ground of before.)
+      const bs = grown ? biomeSlopeOn(w, fp, own) : fp >= BIOME_FOOTPRINT || t.parent === null ? own : readTile(t.parent, t.parent.biomeSlope, a, b);
       t.biomeSlope[k] = bs;
       // `sample` left the plate's edge in OUT for the volcanic worlds' lava: biomeAt reads it straight after.
       const gi = t.i * STEPS + si;
@@ -314,7 +394,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       // (TERRAIN READABLE: no dither at all. Tied to the ground as it was, it drew each edge as a net of single dots that came and went as the picture's
       // own cells passed over them; globe.ts `kindIn` runs the edge smoothly between the samples instead.)
       const jitter = w.read ? 0.5 : w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
-      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, waterAt(w, net, P[0], P[1], P[2], h, fp));
+      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, grown ? null : waterAt(w, net, P[0], P[1], P[2], h, fp)); // (`waterAt` knows today's rivers, which do not run on grown land: `grown/ask.ts` has that land's own.)
       if (w.eight && !w.read && !w.grown) {
         const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
         if (GREEN.has(biome) && GREEN.has(full)) biome = full;
@@ -337,7 +417,9 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
       // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
       // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
-      if (wet && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
+      if (grown) {
+        if (!isSea(t.biome[k])) grownRiver(w, t, k, fp);
+      } else if (wet && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
         riverAt(net, P[0], P[1], P[2], fp, RO);
         if (fine) {
           // Kept for the small streams' pass (`streams`, below).
@@ -506,6 +588,8 @@ export function finest(wt: WorldTiles, face: number, a: number, b: number, level
  * done (T5), and when the world's turning was edited and its climate made again (TURNS T5, globe.ts `retuned`).
  */
 export function bakeAgain(wt: WorldTiles): void {
+  // (Where the ground may be grown land it eases over, as when land comes: never at a stroke.)
+  if (landUnder.read !== null) return landCame(wt, () => true);
   const all: Tile[] = [];
   const walk = (t: Tile) => {
     if (!t.asked) all.push(t);
@@ -597,6 +681,8 @@ export function sendMore(wt: WorldTiles, clock: number, frame: number): void {
 export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => number, frame: number): number {
   // BAKE2: with helper threads ready, they bake the world's rivers (in one go), then the wanted tiles and the stale ones
   // (coarsest first), and the page's thread only puts the answers in. Tiles wait for the rivers rather than being baked dry.
+  // (Land that came is taken in first: the tiles it makes stale are the helpers' work, who are not asked where nothing is wanted.)
+  if (landUnder.read !== null) turnLand(wt, clock, frame);
   const hand = handOf(wt);
   const helped = hand !== null && hand.ready(wt);
   let baked = 0;
@@ -633,12 +719,155 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
     while (wt.stale.length > 0 && (baked === 0 || now() - start < ms)) {
       const t = wt.stale.shift() as Tile;
       if (t.parent !== null && t.parent.children.indexOf(t) < 0) continue;
-      bakeTile(wt.world, t, t.born, wt.rivers);
+      if (t.again != null) {
+        const again = makeTile(t.face, t.level, t.i, t.j, t.parent, wt.world.eight);
+        bakeTile(wt.world, again, t.born, wt.rivers);
+        putIn(wt, t, { height: again.height, slope: again.slope, raw: again.raw, biome: again.biome, biomeSlope: again.biomeSlope }, t.born, wt.tick ?? 0);
+      } else bakeTile(wt.world, t, t.born, wt.rivers);
       baked += 1;
     }
   }
   if (wt.count > MOST_TILES) letGo(wt);
   return baked;
+}
+
+/* ------------------------------------------------------------------ land that comes after its tiles were baked */
+
+/** How long a tile's old ground takes to give way to the new (seconds of the clock). */
+const TURNS = 0.8;
+/** Its kinds of ground change in so many steps, a share of its samples at each, so that their fine map (globe.ts `fineOf`) is not made anew for every picture. */
+const KIND_STEPS = 5;
+/** So many arrivals are remembered, for tiles that were out with a helper when they came. */
+const CAME_MOST = 80;
+
+/** Grown land came (or went): the tiles that `touches` says it changes are baked again, coarsest first, and ease over, all together. Called after every helper was told of it. */
+export function landCame(wt: WorldTiles, touches: (t: Tile) => boolean): void {
+  wt.tick = (wt.tick ?? 0) + 1;
+  (wt.came ??= []).push({ tick: wt.tick, touches });
+  if (wt.came.length > CAME_MOST) wt.came.shift();
+}
+/** A tile's answer: put in at once, or kept until its batch is whole; false where it is to be asked for again. `tick`: what land had come when it was sent. */
+export function putIn(wt: WorldTiles, t: Tile, got: Baked, clock: number, tick: number): boolean {
+  // (Land that came while it was out: a new tile is asked for once more, not shown with the ground of before; one there already is in the next batch.)
+  const old = wt.came?.some((c) => c.tick > tick && c.touches(t)) === true;
+  if (old && t.asked) return false;
+  if (t.again != null && !t.asked) t.again.got = got;
+  else {
+    Object.assign(t, got);
+    t.kinds = null;
+    t.born = clock;
+    t.asked = false;
+    t.turn = null;
+    t.again = null;
+  }
+  if (old) (wt.late ??= new Set()).add(t);
+  return true;
+}
+/** One picture's share of it: a new batch begun once the one before is in, a whole batch set easing, and what eases taken on. */
+function turnLand(wt: WorldTiles, clock: number, frame: number): void {
+  if (wt.batch !== undefined && wt.batch.length > 0) {
+    const batch = wt.batch.filter((t) => t.parent === null || t.parent.children.includes(t));
+    // (Those not looked at any more are not waited for.)
+    if (batch.every((t) => t.again?.got != null || (t.parent !== null && t.used < frame - STALE_FRAMES))) {
+      wt.easing ??= [];
+      for (const t of batch) {
+        const next = t.again?.got;
+        if (next == null) continue;
+        t.turn = { next, from: { height: t.height.slice(), slope: t.slope.slice(), raw: t.raw.slice(), biome: t.biome.slice(), biomeSlope: t.biomeSlope }, since: clock, kinds: 0 };
+        t.biomeSlope = next.biomeSlope;
+        if (!wt.easing.includes(t)) wt.easing.push(t);
+      }
+      // (What was not waited for goes: it is asked for anew when it is seen again.)
+      for (const t of batch) if (t.again?.got == null) drop(wt, t);
+      for (const t of batch) t.again = null;
+      wt.batch = [];
+    } else wt.batch = batch;
+  }
+  if ((wt.batch?.length ?? 0) === 0 && ((wt.tick ?? 0) > (wt.taken ?? 0) || (wt.late?.size ?? 0) > 0)) {
+    const news = (wt.came ?? []).filter((c) => c.tick > (wt.taken ?? 0));
+    wt.taken = wt.tick;
+    const batch: Tile[] = [];
+    const walk = (t: Tile): boolean => {
+      let kept = false;
+      for (const c of t.children) if (c !== null && walk(c)) kept = true;
+      if (t.asked) return true;
+      if (wt.late?.has(t) !== true && !news.some((c) => c.touches(t))) return true;
+      if (!kept && t.parent !== null && t.used < frame - STALE_FRAMES) {
+        drop(wt, t);
+        return false;
+      }
+      batch.push(t);
+      return true;
+    };
+    for (const r of wt.roots) walk(r);
+    wt.late?.clear();
+    batch.sort((p, q) => p.level - q.level);
+    for (const t of batch) {
+      t.again = { got: null };
+      if (!wt.stale.includes(t)) wt.stale.push(t);
+    }
+    wt.batch = batch;
+  }
+  if (wt.easing === undefined || wt.easing.length === 0) return;
+  wt.easing = wt.easing.filter((t) => ease(t, clock));
+}
+/** A tile and all under it let go. */
+function drop(wt: WorldTiles, t: Tile): void {
+  if (t.parent === null) return;
+  const at = t.parent.children.indexOf(t);
+  if (at < 0) return;
+  t.parent.children[at] = null;
+  const count = (q: Tile): void => {
+    wt.count -= 1;
+    for (const c of q.children) if (c !== null) count(c);
+  };
+  count(t);
+  wt.wanted = wt.wanted.filter((q) => {
+    for (let p: Tile | null = q; p !== null; p = p.parent) if (p === t) return false;
+    return true;
+  });
+}
+/** Whether land that came is not all in the tiles yet. */
+export const landTurns = (wt: WorldTiles): boolean => (wt.tick ?? 0) > (wt.taken ?? 0) || (wt.batch?.length ?? 0) > 0 || (wt.easing?.length ?? 0) > 0 || (wt.late?.size ?? 0) > 0;
+const between = (a: Float32Array, b: Float32Array, to: Float32Array, k: number): void => {
+  for (let i = 0; i < to.length; i += 1) to[i] = a[i] + (b[i] - a[i]) * k;
+};
+/** One tile's ground on its way at `clock`; false once it is there. Its samples on an edge go as its neighbour's do. */
+function ease(t: Tile, clock: number): boolean {
+  const turn = t.turn;
+  if (turn == null) return false;
+  const { from, next } = turn;
+  // (No time to speak of, as for a picture that stands alone: there at once.)
+  const done = !(clock - turn.since < TURNS && clock >= turn.since);
+  if (done) {
+    Object.assign(t, next);
+    t.kinds = null;
+    t.turn = null;
+    return false;
+  }
+  const s = (clock - turn.since) / TURNS;
+  const k = s * s * (3 - 2 * s);
+  between(from.height, next.height, t.height, k);
+  between(from.slope, next.slope, t.slope, k);
+  between(from.raw, next.raw, t.raw, k);
+  // (Not all tiles in the same picture.)
+  const step = Math.floor(s * KIND_STEPS + ((t.i * 5 + t.j * 3) & 7) / 8) + 1;
+  if (step === turn.kinds) return true;
+  turn.kinds = step;
+  let other = false;
+  for (let i = 0; i < from.biome.length; i += 1) {
+    if (from.biome[i] === next.biome[i]) continue;
+    // (Which goes when, by where it lies on the ground: a sample two tiles share goes in both.)
+    const x = t.i * STEPS + (i % TILE);
+    const y = t.j * STEPS + Math.floor(i / TILE);
+    const to = (hash32(x, y, t.level) >>> 0) / 4294967296 < step / (KIND_STEPS + 2) ? next.biome[i] : from.biome[i];
+    if (t.biome[i] !== to) {
+      t.biome[i] = to;
+      other = true;
+    }
+  }
+  if (other) t.kinds = null;
+  return true;
 }
 
 /** Let the least-used tiles with no children go, down to 3/4 of MOST_TILES. */
