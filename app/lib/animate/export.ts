@@ -9,7 +9,7 @@ import { runDurations, sheetJson, sheetLayout } from './pixel-export';
 import { loadFramePlanes } from './playback';
 import { playRange } from './project';
 import { safeFileName, saveBlobAs } from './project-file';
-import { ensureSound } from './sound';
+import { ensureSound, soundEnd } from './sound';
 import { useStudio } from './store';
 import type { Project } from './types';
 import { startWorker } from './workers';
@@ -27,9 +27,15 @@ export type ExportSettings = {
   onProgress?: (done: number, total: number) => void;
 };
 
-export function exportSpan(project: Project, rangeOnly: boolean): { start: number; end: number } {
-  if (rangeOnly) return playRange(project);
-  return { start: 0, end: Math.max(0, project.frames - 1) };
+/** The same frames PLAY runs over, so what comes out is what was seen: to the last drawing or the sound's end, or only the range. */
+export function exportSpan(project: Project, rangeOnly: boolean, afterSound = 0): { start: number; end: number } {
+  return playRange(rangeOnly ? project : { ...project, range: null }, afterSound);
+}
+
+/** The span, once the sound has been read and its length is known. */
+async function spanOf(project: Project, rangeOnly: boolean): Promise<{ start: number; end: number }> {
+  if (project.audio !== null) await ensureSound(project.id, project.audio);
+  return exportSpan(project, rangeOnly, soundEnd(project));
 }
 
 export function exportSize(project: Project, scale: number, even = false): { w: number; h: number } {
@@ -93,7 +99,7 @@ export function runsOf(project: Project, start: number, end: number): { frame: n
 export async function exportGif(settings: ExportSettings): Promise<Blob | null> {
   const engine = getEngine();
   const { project } = useStudio.getState();
-  const { start, end } = exportSpan(project, settings.rangeOnly);
+  const { start, end } = await spanOf(project, settings.rangeOnly);
   const runs = runsOf(project, start, end);
   const delays = gifDelays(runs.map((run) => run.count), project.fps);
   const worker = startWorker('export');
@@ -136,7 +142,7 @@ export async function exportGif(settings: ExportSettings): Promise<Blob | null> 
 export async function exportPngSequence(settings: ExportSettings): Promise<Blob | null> {
   const engine = getEngine();
   const { project } = useStudio.getState();
-  const { start, end } = exportSpan(project, settings.rangeOnly);
+  const { start, end } = await spanOf(project, settings.rangeOnly);
   const entries: ZipEntry[] = [];
   const total = end - start + 1;
   const base = safeFileName(project.name).replace(/\s+/g, '_');
@@ -174,7 +180,7 @@ export async function exportStill(settings: ExportSettings, frame: number): Prom
 export async function exportSheet(settings: ExportSettings): Promise<Blob | null> {
   const engine = getEngine();
   const { project } = useStudio.getState();
-  const { start, end } = exportSpan(project, settings.rangeOnly);
+  const { start, end } = await spanOf(project, settings.rangeOnly);
   const runs = runsOf(project, start, end);
   const { w, h } = exportSize(project, settings.scale);
   const layout = sheetLayout(runs.length, w, h);
@@ -201,7 +207,7 @@ export async function exportVideo(settings: ExportSettings, kind: 'mp4' | 'webm'
   const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec } = await import('mediabunny');
   const engine = getEngine();
   const { project } = useStudio.getState();
-  const { start, end } = exportSpan(project, settings.rangeOnly);
+  const { start, end } = await spanOf(project, settings.rangeOnly);
   const { w, h } = exportSize(project, settings.scale, true);
 
   const videoCodec = await getFirstEncodableVideoCodec(kind === 'mp4' ? ['avc', 'hevc', 'av1'] : ['vp9', 'av1', 'vp8'], { width: w, height: h });

@@ -13,6 +13,7 @@ import { makeShareLink, shareUrl, tokenFor, updateShareLink } from '../../lib/an
 import { useStudio } from '../../lib/animate/store';
 import { PLATE_MEDIUM, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
+import { NewerKeys } from './AnimateBars';
 import { AnimatePanelFrame } from './AnimatePanels';
 
 // A no-break space keeps the number with its unit; the line wraps at the dots instead.
@@ -50,7 +51,7 @@ function ShareSection({ localId, round, onChange }: { localId: string; round: nu
     try {
       // Not kept: the link would show an older drawing than the one on screen.
       if (!(await serverKeeper.keep(true))) {
-        setSaid(SERVER_WORDS.failed);
+        setSaid(useStudio.getState().serverState === 'newer' ? SERVER_WORDS.newer : SERVER_WORDS.failed);
         return;
       }
       const found = await serverKeeper.versionsOf(localId);
@@ -164,6 +165,7 @@ export default function AnimateServerPanel() {
   const [mine, setMine] = useState<{ project: ServerProject; versions: ServerVersion[] } | null>(null);
   const [others, setOthers] = useState<ServerProject[] | null>(null);
   const [round, setRound] = useState(0);
+  const [refused, setRefused] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -181,6 +183,7 @@ export default function AnimateServerPanel() {
         <p role="status" data-animate-server={serverState}>
           {serverWords(serverState, keptAt) || 'SERVER KEEPING IS NOT ON FOR THIS ACCOUNT YET: YOUR WORK IS SAVED IN THIS BROWSER.'}
         </p>
+        <NewerKeys />
         {on && (
           <>
             <p>EVERY MINUTE OR SO OF WORK BECOMES A VERSION. THE NEWEST 10 STAY, AND EVERY KEPT ONE.</p>
@@ -210,7 +213,12 @@ export default function AnimateServerPanel() {
                     <button
                       type="button"
                       className={PLATE_MEDIUM}
-                      onClick={() => void serverKeeper.door?.keepVersion(version.id, !version.kept).then(() => setRound((n) => n + 1))}
+                      onClick={() =>
+                        void serverKeeper.setKept(version, !version.kept).then((why) => {
+                          setRefused(why);
+                          setRound((n) => n + 1);
+                        })
+                      }
                       {...explain(version.kept ? 'Lets this version fall out again once there are 10 newer ones.' : 'Keeps this version for good: it never falls out.', 'Only the server copy changes.')}
                     >
                       {version.kept ? '[ UNKEEP ]' : '[ KEEP ]'}
@@ -226,6 +234,11 @@ export default function AnimateServerPanel() {
                   </li>
                 ))}
               </ul>
+            )}
+            {refused !== null && (
+              <p role="status" data-animate-server-refused>
+                {refused}
+              </p>
             )}
             <ShareSection localId={localId} round={round} onChange={() => setRound((n) => n + 1)} />
             <h3 className="text-title text-accent-ink">YOUR OTHER PROJECTS ON THE SERVER</h3>

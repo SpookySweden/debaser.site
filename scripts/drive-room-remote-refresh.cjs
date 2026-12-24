@@ -161,7 +161,9 @@ const windowBox = (page) =>
     await page.screenshot({ path: join(SHOTS, '1-remote-fullscreen.png') });
     pass("the remote view's fullscreen has no player bar, whatever the pointer and keys do, and the pointer stays");
 
-    // The way out: the remote's own SETTINGS > LEAVE FULLSCREEN.
+    // The way out: the remote's own SETTINGS > LEAVE FULLSCREEN. At rest the top keys are away (2026-12-23): a move brings them.
+    await page.mouse.move(600, 500);
+    await page.mouse.move(620, 520);
     await page.locator('[data-screen-settings-key]').click();
     await page.locator('[data-screen-fullscreen]').click();
     await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 10000 });
