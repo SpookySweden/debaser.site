@@ -283,7 +283,14 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44], 2
   for (let k = 0; k < 3; k += 1) S.cyclicalEngine.step(cosmos, two, env);
   ok(cosmos.panes.length === 1, `PARALLEL 2: two universes on the screen (${cosmos.panes.length + 1})`);
   const pane = cosmos.panes[0];
+  // (GALAXIES MEET, on since 2026-12-24: a universe's meetings are asked for as it is first drawn, and its bursts made then. So it is drawn once, and what was made is held to be
+  // the very bursts of its own meetings, before each is made afresh to be listened to.)
+  px.fill(0);
+  S.cyclicalEngine.render(cosmos, two, px, palette, env);
+  const drawnWith = [cosmos.cycle, pane.cycle].map((c) => BLUE.lastBlueOf(c));
   const lists = [cosmos.cycle, pane.cycle].map((c) => BLUE.makeLastBlue(c, G.meetingsOf(c)));
+  const same = (a, b) => a !== null && ['from', 'start', 'bright'].every((key) => Buffer.compare(Buffer.from(a[key].buffer), Buffer.from(b[key].buffer)) === 0);
+  ok(lists.every((list, k) => list.start.length > 100 && same(drawnWith[k], list)) && !same(lists[0], lists[1]), `as each is drawn its bursts are made, of its own meetings (${lists.map((list, k) => `${list.start.length} ${same(drawnWith[k], list) ? 'the same' : 'NOT the same'}`).join(', ')})`);
   // (What each galaxy drawn asks, heard at the door: whose bursts, and how many galaxies.)
   const real = BLUE.blueAt;
   const asked = new Map();

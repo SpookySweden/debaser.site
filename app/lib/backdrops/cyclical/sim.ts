@@ -1,4 +1,4 @@
-import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, readWeb, webOf } from './deepfield';
+import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, practiseWeb, readWeb, webOf } from './deepfield';
 import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
@@ -35,7 +35,7 @@ import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { webShows } from './soup';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
 import { burstInk, drawPairs, besideRide, inMeeting, lensFor, lensOf, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
-import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
+import { clickedTo, forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
  * CYCLICAL OMEGA's picture (SPEC-starfield-2.md, push 2): the rails (`./rails.ts`) moved on by the real clock and drawn. The
@@ -2312,9 +2312,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (DARK.look === 'goo') bendWebToHoles(pixels, w, h, unvFrame);
 
   // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
+  const brightest = (i: number) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1];
+  if (view.z <= DEEP.from && env.still !== true) practiseWeb({ n: cycle.matter.n, x: rails.matterX, y: rails.matterY, gone: rails.matterIn, colour: brightest });
   if (view.z > DEEP.from) {
     const web = webOf(cycle);
-    const brightest = (i: number) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1];
     readWeb(web, `${Math.floor(rails.f * 200)}/${state.matterLut[0]}`, { n: cycle.matter.n, x: rails.matterX, y: rails.matterY, gone: rails.matterIn, colour: brightest });
     // (Seen through a ride's lens there are as many of them as ever: the sky behind is not left bare.)
     drawDeepField(pixels, w, h, lensOf(state) === 1 ? view : { ...view, z: view.z * lensOf(state) }, web, state.ground, skyBehind(state));
@@ -3029,7 +3030,11 @@ function goHome(state: CyclicalState): void {
 export function pressCyclical(state: CyclicalState, x: number, y: number, values: Values, env: EngineEnv): void {
   const root = state.root;
   if (panesShown(state) !== 1) return;
-  const mark = MEET.on ? markUnder(state, x, y, env) : null;
+  // (CLICK IT AGAIN TO GO IN: on the pair your last click went to, a meeting's mark leaves the click to the galaxy. Else one went round: ride, galaxy, ride, never inside.)
+  const under = MEET.on ? markUnder(state, x, y, env) : null;
+  const to = clickedTo(root);
+  const again = under !== null && (to === under.host || to === under.visitor);
+  const mark = again ? null : under;
   const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
   const real = CYCLICAL_CLOCK.now();
   // The hand takes hold of the web (and a gliding one stops under it).
@@ -3041,7 +3046,8 @@ export function pressCyclical(state: CyclicalState, x: number, y: number, values
     goPress(root, real, x, y, mark.host);
     return;
   }
-  const dot = root.drag === null ? -1 : pressedDot(root, x, y, goDotAt(state, x, y, env));
+  const on = root.drag === null ? -1 : goDotAt(state, x, y, env);
+  const dot = root.drag === null ? -1 : again && on !== under.host && on !== under.visitor ? to : pressedDot(root, x, y, on);
   if (dot >= 0) {
     goPress(root, real, x, y, dot);
     return;
