@@ -114,13 +114,14 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   camera.x = from.x + (target.x - fx * distance - from.x) * k;
   camera.y = from.y + (target.y - fy * distance - from.y) * k;
   camera.z = from.z + (target.z - fz * distance - from.z) * k;
-  // (One held back on its way comes in by that same way to the last: put there as its time was up, it leapt the rest.)
-  const held = WAYS.get(visit);
-  const landing = k >= 1 && !there && held !== undefined && (held.slowed || held.onward);
-  if ((k < 1 || landing) && state.features.omega) {
+  if (k < 1 && state.features.omega) {
     if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
     else if (visit.planet >= 0) roundSun(state, visit, camera, target, fx, fy, fz, distance);
   }
+  // (One held back on its way comes in by that same way to the last: put there as its time was up, it leapt the rest.)
+  const held = WAYS.get(visit);
+  const landing = k >= 1 && !there && held !== undefined && (held.slowed || held.onward);
+  if (landing) roundSun(state, visit, camera, target, fx, fy, fz, distance);
   // Turning to face it early in the flight, then looking at it all the way (on arrival that is the orbit's own heading).
   const lx = target.x - camera.x;
   const ly = target.y - camera.y;
