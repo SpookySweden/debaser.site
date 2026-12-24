@@ -5,7 +5,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 if (process.env.FLEET !== '1') { console.log('only on GitHub: it changes the files it stands in'); process.exit(1); }
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
-const out = process.argv[2], ride = arg('--ride', 'wheel'), way = Number(arg('--way', 1)), off = process.argv.includes('--off'), cycle = Number(arg('--cycle', ride === 'black' ? 472 : 463)), PORT = 4581;
+const out = process.argv[2], ride = arg('--ride', 'wheel'), way = Number(arg('--way', 1)), off = process.argv.includes('--off'), cycle = Number(arg('--cycle', ride === 'black' || ride === 'giant' ? 472 : 463)), PORT = 4581;
 const change = (f, from, to) => { const text = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); if (text.split(from).length !== 2) throw new Error(`${f} has moved: ${from}`); fs.writeFileSync(f, text.replace(from, () => to)); };
 const LIB = 'app/lib/backdrops/starfieldplus/';
 if (off) change(`${LIB}hole-far.ts`, '  on: true,', '  on: false,');
@@ -170,12 +170,15 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
     await page.keyboard.press('Escape'); await sleep(6000); await shot('escape');
   } else {
     let found = false;
-    const there = ride === 'giant' ? (await giants()).map((g) => [Math.round(g.x * 4 + 2), Math.round(g.y * 4 + 2)]) : null;
-    if (there !== null) console.log(there.length, 'giants on the map:', JSON.stringify(there.slice(0, 12)));
+    // (In cycle 472 the galaxy at 750, 450 is a giant, its hole 172 million suns.)
+    const there = ride === 'giant' ? [[750, 450]] : null;
     for (const [x, y] of there ?? [[1050, 570], [750, 450], [1290, 630], [630, 690], [1140, 360], [900, 300], [1400, 300], [700, 250], [1500, 700], [1000, 800], [600, 500], [1250, 480], [860, 640], [1600, 450]]) {
       if (!(await goIn(x, y))) { await goOut(); continue; }
       await sleep(3500);
-      const kind = await page.evaluate(() => document.body.innerText.match(/\b(SPIRAL|GIANT|DWARF)\b/)?.[1] ?? null), p = await probe();
+      // (The corner says its kind only once it is far enough in: asked for some seconds.)
+      const says = () => page.evaluate(() => document.body.innerText.match(/\b(SPIRAL|GIANT|DWARF)\b/)?.[1] ?? null);
+      let kind = await says(); for (let n = 0; n < 10 && kind === null; n += 1) { await sleep(1000); kind = await says(); }
+      const p = await probe();
       console.log('gone into at', x, y, '|', kind, '|', p?.none ? 'no heart' : `r ${p?.r}`);
       if (p !== null && !p.none && (ride === 'giant' ? kind === 'GIANT' : kind !== 'DWARF')) { found = true; break; }
       await goOut();
