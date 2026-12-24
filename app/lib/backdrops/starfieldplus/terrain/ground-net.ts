@@ -16,10 +16,11 @@
  */
 import { BIOMES, BIOME } from './biome';
 import { FA, MOST_LEVEL, TILE, faceOf, finest, type Tile, type WorldTiles } from './tiles';
-import { BEDS_FROM, FAMILY, HUE, INK, LAKE, LIFT, LIKE, PARTS, STRATA, TINTS, cool, familiesOf, hueFor, inkOf, reliefOf, risesOf, type PaperView } from './paper';
+import { BEDS_FROM, FAMILY, HUE, INK, LAKE, LIFT, LIKE, PARTS, STRATA, TINTS, cool, familiesOf, hueFor, inkOf, poolsOnly, reliefOf, risesOf, type PaperView } from './paper';
 import { FINE, PLACES, STAMP, WATER, roundIn, sheetOf, type Sheet } from './paper-sheet';
 import { CAST_MS, castSome, shadeBy } from './paper-shadow';
 import { hueOf, shareAt } from './hue';
+import { GROUND } from './ground-on';
 
 /** Patches along a tile's side, and the places its numbers are kept at: two steps to a patch. */
 const S = 16;
@@ -461,7 +462,8 @@ function toWater(H: Float32Array, wet: Float32Array, lake: Float32Array): void {
     if (l <= 0) continue;
     for (let y = Math.max(0, j * 2 - 4), e = Math.min(N - 1, j * 2 + 6); y <= e; y += 1) for (let x = Math.max(0, i * 2 - 4), k = y * N + x, g = Math.min(N - 1, i * 2 + 6); x <= g; x += 1, k += 1) if (l > LEVEL[k]) LEVEL[k] = l;
   }
-  for (let k = 0; k < NN; k += 1) if (LEVEL[k] > H[k] && wet[k] > 0) H[k] += (LEVEL[k] - H[k]) * smooth(wet[k] / 100);
+  // (Only where a lake is: else the sea's bed came up to nought in every tile that holds a lake, and the sea lay in lighter squares.)
+  for (let k = 0; k < NN; k += 1) if (LEVEL[k] > 0 && LEVEL[k] > H[k] && wet[k] > 0) H[k] += (LEVEL[k] - H[k]) * smooth(wet[k] / 100);
 }
 
 /** A number kept at a tile's samples (`many` to each, this the `one`th), read between them. */
@@ -1180,8 +1182,11 @@ function sheets(A: Float64Array, count: number): void {
     if (n > 2) give(B, n, 0, s);
   }
 }
+/** Whether this world has no ocean: then its water has no depths (paper.ts `poolsOnly`). */
+let pools = false;
 /** Water by its depth: a sea's by how far down its bed lies, a lake's by how far out from its shore a place is. */
 function depths(A: Float64Array, count: number): void {
+  if (pools && !CUT.isLake) { give(A, count, 2, 0); return; }
   const field = CUT.isLake ? POND : HEIGHT;
   const cuts = CUT.isLake ? LAKE_AT : SEA_AT;
   let lo = 999, hi = -999;
@@ -1596,7 +1601,7 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     const s0 = low < 0 ? 0 : (low / thin) | 0;
     let tint = -1;
     if (how === 2) { if (s0 === (top < 0 ? 0 : (top / thin) | 0)) tint = tintAt(s0 * thin); }
-    else if (b.lake[p] === 0) { if (low >= SEA_AT[3]) tint = 0; else for (let c = 0; c < 4; c += 1) if (low >= (c === 3 ? -99 : SEA_AT[2 - c]) && top < SEA_AT[3 - c]) tint = c + 1; }
+    else if (b.lake[p] === 0) { if (pools || low >= SEA_AT[3]) tint = 0; else for (let c = 0; c < 4; c += 1) if (low >= (c === 3 ? -99 : SEA_AT[2 - c]) && top < SEA_AT[3 - c]) tint = c + 1; }
     if (tint >= 0) {
       cFlat += 1;
       const odd = !above && how === 2 && (s0 & 1) === 1;
@@ -1699,7 +1704,8 @@ const landAt = (b: Net, c: number, m: number): number => {
 export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
   V = v;
   C = c;
-  familiesOf(v.pal, v.world, v.told);
+  familiesOf(v.pal, v.world, v.told, GROUND.water);
+  pools = GROUND.water && poolsOnly(v.world);
   STAMP.is += 1;
   INK.fill(0);
   hueFor(v.world);
@@ -1899,3 +1905,5 @@ export function placeOf(i: number, out: Float64Array | number[]): boolean {
   out[2] = M[2] + z * d;
   return true;
 }
+/** Where the sun stood in the last picture (the world's own frame; for the checks). */
+export const sunNow = (): [number, number, number] => [V.Px, V.Py, V.Pz];

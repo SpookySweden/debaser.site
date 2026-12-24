@@ -297,9 +297,20 @@ export function inkOf(v: PaperView, at: number): number {
 export const LIKE = new Uint8Array(256);
 export const FAMILY = new Uint8Array(256);
 /** Whose they are: worked out again only for another world or other colours (the snow's own softening as you come down leaves them be). */
-const OF: { pal: Uint32Array | null; world: World | null } = { pal: null, world: null };
-export function familiesOf(pal: Uint32Array, w: World, told: boolean): void {
-  if (OF.pal === pal && OF.world === w) return;
+const OF: { pal: Uint32Array | null; world: World | null; pools: boolean } = { pal: null, world: null, pools: false };
+/** A world with less open water than this (of its places) has no ocean: only lakes and basins. */
+const OCEAN = 0.25;
+/** Whether all the water of a world is pools: one ink to each, whatever its depth (THE NEW GROUND: a basin of a few cells was cut into three blues). */
+export function poolsOnly(w: World): boolean {
+  const count = kindsOn(w);
+  let all = 0;
+  for (let b = 0; b < BIOMES; b += 1) all += count[b];
+  return count[BIOME.DEEP] + count[BIOME.SEA] + count[BIOME.SHELF] < all * OCEAN;
+}
+/** `pools`: where all the water is pools, its depths are one kind (`poolsOnly`). */
+export function familiesOf(pal: Uint32Array, w: World, told: boolean, pools = false): void {
+  if (OF.pal === pal && OF.world === w && OF.pools === pools) return;
+  OF.pools = pools;
   OF.pal = pal;
   OF.world = w;
   for (let b = 0; b < BIOMES * 2; b += 1) {
@@ -322,6 +333,7 @@ export function familiesOf(pal: Uint32Array, w: World, told: boolean): void {
   if (!told && all > count[BIOME.SAND]) FAMILY[BIOME.SAND] = green;
   // (Few colours, and strong: dry ground that is only a patch here and there is not a province of its own.)
   if (!told && dry * 5 < all) for (const b of dries) FAMILY[b] = green;
+  if (pools && !told && poolsOnly(w)) FAMILY[BIOME.DEEP] = FAMILY[BIOME.SEA] = BIOME.SHELF;
   // (And kinds drawn alike, in both of their world's hues, are one.)
   for (let b = 0; b < BIOMES; b += 1) for (let a = 0; a < FAMILY[b]; a += 1) if (LIKE[a] === LIKE[FAMILY[b]] && LIKE[a + BIOMES] === LIKE[FAMILY[b] + BIOMES]) { FAMILY[b] = a; break; }
   // (The smooth ground keeps the kinds it was laid with: laid again where these are others.)

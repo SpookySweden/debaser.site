@@ -4232,7 +4232,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (!viaCam) DISC_CE[2] = -net.D;
     netAhead(paper, net, warming ? 0 : (now.bakeMs ?? 1));
     let glints = false;
-    for (let s = 0; s < GW * GH && !glints; s += 1) glints = sGlint[s] > GLINT_LEAST;
+    // (Not on the net's water: from orbit a lake of a few cells came out as white and violet crumbs. The sun on the water comes back as a shape, not as cells, with the air and the hours: piece E.)
+    if (!GROUND.water) for (let s = 0; s < GW * GH && !glints; s += 1) glints = sGlint[s] > GLINT_LEAST;
     const lights = now.manmade && muLeast(sMu, sBiome, GW * GH) < 0;
     LAID.on = glints || lights || NOTED.on;
     for (let bj = 0; bj < GH - 1; bj += 1) blockRow(bj);

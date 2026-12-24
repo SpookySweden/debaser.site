@@ -11,6 +11,9 @@ const SF = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus');
 const REL = 'app/lib/backdrops/starfieldplus';
 /** Main as it was when this lane began: what "before" means. */
 const BEFORE = '416c2726'.slice(0, 7);
+/** GROUND STYLES' looks were put into the engine by a file that was never pushed: whoever asks for them is told so; nothing else needs it. */
+const HOOK = path.join(__dirname, '..', 'ground-styles', 'hook.cjs');
+const hook = () => { if (!fs.existsSync(HOOK)) throw new Error('styles: Temp/ground-styles/hook.cjs was never pushed; only ground-styles/ needs it'); return require(HOOK); };
 const text = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 /** What the bench needs told about a frame's samples: added to globe.ts in memory only. */
@@ -67,7 +70,7 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
       t += '\nconst EDGE = new Uint8Array(1 << 18);\nconst SHADED = new Uint8Array(1 << 18);\nexport const edgeCells = () => EDGE;\nexport const shadeCells = () => SHADED;\n/** The heights of the edges between two heights, for a step whose logarithm is l. */\nexport const cutsAt = (l: number, from: number, to: number) => { const w = Math.floor(l); const thin = POWER[w + 20]; const t = split(l - w); const out: number[] = []; for (let n = 0; n * 2 * thin < to; n += 1) { for (const h of t > 0 ? [n * 2 * thin, n * 2 * thin + t * thin] : [n * 2 * thin]) if (h >= from && h < to) out.push(+h.toFixed(6)); } return out; };\n';
     }
     if (f === 'globe.ts') {
-      if (styles) t = require('../ground-styles/hook.cjs').hooked(t);
+      if (styles) t = hook().hooked(t);
       if (!t.includes(PROBE_FROM)) throw new Error('globe.ts: nowhere for the probe');
       t = t.replace(PROBE_FROM, `  if (!warming) Object.assign(PROBE_AT, { GW, SN, k: camK, lift: rayLift, cx, cy, r });\n${PROBE_FROM}`) + PROBE;
       // (The site draws small pictures out of sight on a world's first frames, to warm its code up; they would be in the samples when the probe reads them.)
@@ -78,7 +81,7 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
     fs.writeFileSync(at, t);
     over[path.join(TERRAIN, f)] = at;
   }
-  if (styles) for (const [f, t] of require('../ground-styles/hook.cjs').files()) {
+  if (styles) for (const [f, t] of hook().files()) {
     fs.writeFileSync(path.join(dir, f), t);
     over[path.join(TERRAIN, f)] = path.join(dir, f);
   }
