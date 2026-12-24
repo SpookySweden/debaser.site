@@ -112,7 +112,7 @@ function Journey() {
   const words = atShape && line < SAID.length ? SAID[line] : says?.view === 'wait' ? 'GATHERING THE WEB' : says?.view === 'room' ? acrossWords(says.across) : '';
   if (words === '') return null;
   return (
-    <div className="pointer-events-none fixed bottom-4 left-4 z-sky-label font-strong text-4xl text-ink-bar" data-omega-journey={says?.view} aria-live="polite">
+    <div className="pointer-events-none fixed bottom-4 left-4 z-sky-label font-strong text-4xl text-ink-bar" data-omega-journey={says?.view} data-sandbox-keep="" aria-live="polite">
       {words}
     </div>
   );

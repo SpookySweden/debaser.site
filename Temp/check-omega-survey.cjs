@@ -543,9 +543,9 @@ part('calm', () => {
   ok(thereZ > chartZ * 1.2, `rolled in from the chart: a roll nearer at once, not part way (${chartZ.toFixed(3)} to ${thereZ.toFixed(3)})`);
 });
 const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
-// (By way of the block's engine, `check-omega-block.cjs`: with its switch off, WHOLE's own.)
-ok(/cyclical: omegaDoor/.test(read('app/lib/backdrops/backdrop.worker.ts')) && ['block', 'block-door'].every((name) => /\.\.\.surveyEngine,/.test(read(`app/lib/backdrops/cyclical/${name}.ts`))), 'the thread runs it');
-ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{omegaDoor\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
+// (By way of the web in depth's door, `check-omega-web-depth.cjs`, and the block's engine, `check-omega-block.cjs`: with their switches off, WHOLE's own.)
+ok(/cyclical: webDoor/.test(read('app/lib/backdrops/backdrop.worker.ts')) && ['web-door', 'web-journey'].every((name) => /\.\.\.omegaDoor,/.test(read(`app/lib/backdrops/cyclical/${name}.ts`))) && ['block', 'block-door'].every((name) => /\.\.\.surveyEngine,/.test(read(`app/lib/backdrops/cyclical/${name}.ts`))), 'the thread runs it');
+ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{webDoor\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
 ok(/w: 'survey', W: 'survey'/.test(read('app/components/backdrops/CanvasBackdrop.tsx')), 'W is its key');
 ok(e.lib('cyclical/def.ts').CYCLICAL_DEF.actions.some((a) => a.id === V.SURVEY_ACTION && a.label === 'WHOLE'), 'and it is in the settings window, by the name Luke gave it');
 
