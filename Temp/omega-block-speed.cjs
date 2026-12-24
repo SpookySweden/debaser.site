@@ -21,7 +21,7 @@ const mb = () => process.memoryUsage().arrayBuffers / 2 ** 20;
 const before = mb();
 let most = 0;
 const [making, placing] = [[], []];
-for (const n of [424, 425, 426, 427]) {
+for (const n of onlyPlain ? [424] : [424, 425, 426, 427]) {
   const handle = e.T.makeBlockHelper();
   const { reply } = handle({ id: 1, u: 0, n, spread: 0.5, f: 0.45, share: 1 });
   if (reply.type !== 'places') throw new Error(reply.message);
@@ -32,7 +32,10 @@ for (const n of [424, 425, 426, 427]) {
 console.log(`making the block, four cycles, the first cold: ${making.map((t) => (t / 1000).toFixed(2)).join(', ')} s (up to ${most.toFixed(0)} MB of arrays just after)`);
 console.log(`placing every galaxy (every two seconds, on the helper): ${share(placing, 0.5).toFixed(0)} ms, at most ${Math.max(...placing).toFixed(0)}`);
 
-const [w, h] = [Math.ceil(1920 / 5), Math.ceil(1080 / 5)];
+// (`--size 600x323`: his own window at 4 dots. `--plain`: one cut alone, nothing more let in.)
+const sized = process.argv.includes('--size') ? process.argv[process.argv.indexOf('--size') + 1].split('x').map(Number) : null;
+const onlyPlain = process.argv.includes('--plain');
+const [w, h] = sized ?? [Math.ceil(1920 / 5), Math.ceil(1080 / 5)];
 const solids = [{ x0: 0, y0: h - 21, x1: w, y1: h }];
 const run = sky(e, { w, h, solids });
 run.step(2);
@@ -76,20 +79,23 @@ time('turning', run, (k) => {
   b.turn = 1;
 });
 b.turn = 0;
-at(45, 12);
-time('all of it let in, at rest', run);
-time('all of it let in, every picture drawn afresh', run, afresh);
-time('all of it let in, turning', run, (k) => {
-  if (k === 0) at(20, 12);
-  b.turn = 1;
-});
+if (!onlyPlain) {
+  at(45, 12);
+  time('all of it let in, at rest', run);
+  time('all of it let in, every picture drawn afresh', run, afresh);
+  time('all of it let in, turning', run, (k) => {
+    if (k === 0) at(20, 12);
+    b.turn = 1;
+  });
+}
 
 // AT REST ON A CUT, drawn as a map of its own: a frame, and the few that take it, one by one (each is one the eye would catch).
 b.turn = 0;
 at(45, 1);
 e.made.quiet = false;
 const slow = [];
-for (let round = 0; round < 6; round += 1) {
+const rounds = onlyPlain ? 3 : 6;
+for (let round = 0; round < rounds; round += 1) {
   Object.assign(b, { angle: 30 + round * 11, off: 1, rested: 0, sliced: null });
   const took = [];
   for (let k = 0; k < 90 && !(b.cut !== null && b.off <= 0); k += 1) {
@@ -100,14 +106,14 @@ for (let round = 0; round < 6; round += 1) {
     took.push(ms() - from - e.made.placed.slice(asked).reduce((sum, one) => sum + one, 0));
   }
   slow.push([...took].sort((x, y) => y - x).slice(0, 3));
-  if (round < 5) {
+  if (round < rounds - 1) {
     b.turn = 1;
     run.step(3);
     b.turn = 0;
     for (let k = 0; k < 60 && b.cut !== null; k += 1) run.step(1);
   }
 }
-console.log(`\ntaking a cut, the three slowest frames of each of six: ${slow.map((three) => three.map((one) => one.toFixed(0)).join('/')).join('  ')} ms`);
+console.log(`\ntaking a cut, the three slowest frames of each time: ${slow.map((three) => three.map((one) => one.toFixed(0)).join('/')).join('  ')} ms`);
 console.log(`the helper's answers: ${share(e.made.placed, 0.5).toFixed(0)} ms, at most ${Math.max(...e.made.placed).toFixed(0)}`);
 console.log('| a frame | middle ms | slow ms (1 in 20) |\n|---|---|---|');
 e.made.quiet = true;
