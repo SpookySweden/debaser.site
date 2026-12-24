@@ -551,8 +551,8 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
     Object.assign(b.sheet, { part: 0, ready: false });
   }
   const seat = seatAt(cosmos, look.x, look.y, chart);
-  const slid = b.sheet.seat !== null && (b.sheet.seat.ox !== seat.ox || b.sheet.seat.middle !== seat.middle);
-  const at = `${seat.ox} ${seat.middle}`;
+  const slid = b.sheet.seat !== null && (Math.abs(b.sheet.seat.ox - seat.ox) > 0.01 || Math.abs(b.sheet.seat.oy - seat.oy) > 0.01);
+  const at = `${seat.ox.toFixed(2)} ${seat.oy.toFixed(2)}`;
   const slides = at !== b.seatAt;
   b.seatAt = at;
   // (With nothing let in it waits until the map lies still.)

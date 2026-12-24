@@ -269,12 +269,13 @@ function swarmOf(of: object, make: () => Swarm): Swarm {
   return had;
 }
 
-/** Where a cut lies on the chart, in cells: how far along it the chart begins, and where its own middle is, whole cells and all as WHOLE lays them. `ws`, `hs`: how wide and tall the universe is there. */
-type Seat = { ox: number; middle: number; ws: number; hs: number };
+/** Where a cut lies on the chart, in cells: how far along it the chart begins, across (`ox`) and down (`oy`), and where its own middle is, whole cells and all as WHOLE lays them. `ws`, `hs`: how wide and tall the universe is there. */
+type Seat = { ox: number; oy: number; middle: number; ws: number; hs: number };
 export function seatAt(cosmos: CyclicalState, x: number, y: number, { bw, bh, cells }: Chart): Seat {
   const k = spreadAt(cosmos.rails.f);
   const view = viewAt(bw, bh, { x, y, z: 1 / k }, k);
-  return { ox: view.ox, ws: view.ws, hs: view.hs, middle: fold(y * cells - view.oy - bh / 2 + view.hs / 2, view.hs) - view.hs / 2 + bh / 2 };
+  const middle = fold(y * cells - view.oy - bh / 2 + view.hs / 2, view.hs) - view.hs / 2 + bh / 2;
+  return { ox: view.ox, oy: y * cells - middle, ws: view.ws, hs: view.hs, middle };
 }
 /** The lens for a look at the universe, in this window. */
 function lensOf(cosmos: CyclicalState, look: Look, chart: Chart, { w, h }: EngineEnv, sheet = false): Lens {
@@ -433,7 +434,7 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
     stars.luck[i] = mist.luck[i];
     stars.much[i] = mist.much[i];
   }
-  Object.assign(sheet, { is: stars, stars: sheet.is, part: 0, ready: true, laidOf: '', seat: { ox: lens.ox, middle: lens.middle, ws: lens.ws, hs: H * chart.cells } });
+  Object.assign(sheet, { is: stars, stars: sheet.is, part: 0, ready: true, laidOf: '', seat: { ox: lens.ox, oy: lens.y * lens.cells - lens.middle, middle: lens.middle, ws: lens.ws, hs: H * lens.cells } });
   return true;
 }
 
@@ -521,9 +522,11 @@ export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number
     dyeSheet(sheet, thicker, open, ground, strips);
   }
   const from = sheet.seat ?? seat;
-  const [dx, dy] = [near(from.ox - seat.ox, seat.ws), near(seat.middle - from.middle, seat.hs)];
-  if (dx !== 0 || dy !== 0) slide(sheet, dx, dy);
-  const shown = dx !== 0 || dy !== 0 ? sheet.slid : laid;
+  const [dx, dy] = [near(from.ox - seat.ox, seat.ws), near(from.oy - seat.oy, seat.hs)];
+  // (Less than a hundredth of a cell is the sums' own rounding.)
+  const moved = Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01;
+  if (moved) slide(sheet, dx, dy);
+  const shown = moved ? sheet.slid : laid;
   for (let i = 0; i < shown.length; i += 1) if (pixels[i] === 0) pixels[i] = shown[i];
 }
 
