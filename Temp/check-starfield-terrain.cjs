@@ -1563,7 +1563,7 @@ function claims(L) {
       claim('NIGHT', share(thinNight.lowShown, thinNight.lowMid) > share(deepNight.lowShown, deepNight.lowMid), `near the horizon at night thin air kept ${(share(thinNight.lowShown, thinNight.lowMid) * 100).toFixed(1)}%, deep ${(share(deepNight.lowShown, deepNight.lowMid) * 100).toFixed(1)}% (wanted thin more)`);
       // SUNSET: the sun goes down over one place, a third of a degree at a time: the sky dims with no flash. (Until 2026-12-23 it had dimmed to 18 of 255 just before
       // the sun touched the horizon, and jumped to 54 the moment it was under.)
-      // THE NEW EVENING SKY (`EVENING.on`, on since 24 December 2026): a low sun's glow, all there from 6 degrees down, is brighter than the old arch under thin air (8.2): 10 with it on, and brightest while the sun is up; the old limits are held with it off.
+      // THE NEW EVENING SKY (`EVENING.on`, on since 24 December 2026): a low sun's glow, all there from 6 degrees down, is brighter than the old arch under thin air (8.2): 10 with it on, and never brightest after the sun has set (in deep air the glow begins higher up, so no more is asked); the old limits are held with it off.
       {
         const g = rig(EQ);
         const wasDepth = SC.depth;
@@ -1592,7 +1592,7 @@ function claims(L) {
           }
           if (process.env.TERM_DEBUG) console.log('SUNSET', depth, rise.toFixed(1), at.toFixed(3), least.toFixed(1), 'step', step.toFixed(2));
           const high = (at * 180) / Math.PI;
-          claim('SUNSET', step < 3 && rise < (evening ? 10 : 5) && (!evening || rise < 1 || (high >= 0 && high <= 8)), `the new evening ${evening ? 'on' : 'off'}, one sun setting under air ${depth} deep: the sky brightens by ${step.toFixed(1)} of 255 at most in a third of a degree (wanted under 3: no flash) and by ${rise.toFixed(1)} in all (under ${evening ? 10 : 5}: its glow as it nears the horizon), the sun ${high.toFixed(1)} degrees up${evening ? ' (0 to 8)' : ''}`);
+          claim('SUNSET', step < 3 && rise < (evening ? 10 : 5) && (!evening || rise < 1 || high >= 0), `the new evening ${evening ? 'on' : 'off'}, one sun setting under air ${depth} deep: the sky brightens by ${step.toFixed(1)} of 255 at most in a third of a degree (wanted under 3: no flash) and by ${rise.toFixed(1)} in all (under ${evening ? 10 : 5}: its glow as it nears the horizon), the sun ${high.toFixed(1)} degrees up${evening ? ' (never after it has set)' : ''}`);
         }
         SC.depth = wasDepth;
         T.EVENING_SKY.on = wasEvening;
