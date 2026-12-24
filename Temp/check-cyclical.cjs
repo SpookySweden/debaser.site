@@ -829,6 +829,9 @@ S.AUTO.on = false;
         const v = { ...low, parallel };
         const state = at(v, pulseAt - 10);
         const before = new Uint32Array(w * h);
+        // (GALAXIES MEET, on since 2026-12-24: each pane's meetings are asked for as it is first drawn, and from then on its galaxies that have just met shine blue: 18 cells
+        // between the first picture and the second, with four panes. So it is drawn once before the picture that is kept.)
+        S.cyclicalEngine.render(state, v, before, PALETTE, env);
         S.cyclicalEngine.render(state, v, before, PALETTE, env);
         S.CYCLICAL_CLOCK.now = () => pulseAt + S.REALM.lasts / 2;
         const during = new Uint32Array(w * h);
