@@ -13,7 +13,7 @@ const plants = [
   ['the sorts never called', 'spec.home !== true', 'false'],
   ['HOME sorted too', 'spec.home !== true', 'true'],
   ['a swap loses its from', '{ ...s, from: sorted.from[place] }', 's'],
-  ['the unsorted input laid out', 'layoutGalaxy)(spec.kind, seed, sortedInput', 'layoutGalaxy)(spec.kind, seed, input'],
+  ['the unsorted input laid out', 'layoutSteps)(spec.kind, seed, sortedInput', 'layoutSteps)(spec.kind, seed, input'],
 ];
 let missed = 0;
 const file = path.join(out, 'cyclical', 'structure.js');

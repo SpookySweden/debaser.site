@@ -4,7 +4,7 @@ import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, 
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type HolePlaces, type Species } from './rails';
 import { sizeStepOf, traitsOf } from './sim';
 import { HOME } from './home-switch';
-import { buildSteps, finishBuild, homeAhead, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
+import { buildSteps, finishBuild, homeAhead, homeBuilt, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
 
 /**
  * CYCLICAL OMEGA's galaxies (SPEC-starfield-3, push 2b; "A galaxy's seed from (cycle seed, cycle number, dot index)"): which
@@ -120,17 +120,26 @@ export const MADE = { count: 0, ahead: 0 };
 
 /** The galaxy being made ahead (`makeAhead`), a piece at a time; one at a time, the last asked for. */
 let ahead: { seed: number; steps: Building } | null = null;
+/** NO HITCH: those begun and set aside for it, oldest first, as far as they had got: two galaxies asked for by turns would else both begin again each time. */
+let aside: { seed: number; steps: Building }[] = [];
+const ASIDE = 3;
 
 /** Galaxy `seed` made (whatever of it was made ahead, finished) and kept (not pinned). */
 function make(seed: number): Galaxy {
   // Its systems are `makeUniverse(seed)`'s placed as lone islands (`layout.ts`); its holes are the layout's, the heart first.
-  const steps = ahead?.seed === seed ? ahead.steps : buildSteps(seed, specOf(seed));
+  const steps = (ahead?.seed === seed ? ahead : aside.find((each) => each.seed === seed))?.steps ?? buildSteps(seed, specOf(seed));
   return kept(seed, finishBuild(steps));
 }
 
+/** NO HITCH: what the warm-up practises on (`dive.ts`): while HOME is switched off, the last galaxy made, most likely the very one to be gone into; HOME else. */
+let model: Galaxy | null = null;
+export const modelGalaxy = (): Galaxy | Built | null => (HOME.on ? null : model) ?? homeBuilt(HOME_HEART);
+
 function kept(seed: number, built: Built): Galaxy {
   if (ahead?.seed === seed) ahead = null;
+  aside = aside.filter((each) => each.seed !== seed);
   const made: Galaxy = { seed, systems: built.systems, holes: built.holes, span: built.span, structure: built.structure, portrait: built.portrait };
+  model = made;
   put(GALAXIES, seed, made);
   return made;
 }
@@ -157,25 +166,31 @@ export const galaxyMade = (seed: number): boolean => (seed === HOME_SEED ? homeA
  */
 export function makeAhead(seed: number): boolean {
   if (seed === HOME_SEED || seed === ahead?.seed || has(GALAXIES, seed)) return false;
+  const begun = aside.find((each) => each.seed === seed) ?? null;
+  aside = aside.filter((each) => each !== begun);
+  if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);
+  ahead = begun ?? { seed, steps: buildSteps(seed, specOf(seed)) };
+  if (begun !== null) return false;
   MADE.ahead += 1;
-  ahead = { seed, steps: buildSteps(seed, specOf(seed)) };
   return true;
 }
 
 /**
- * The galaxy asked for ahead, then HOME (while HOME is switched off, only the model `dive.ts`'s `warming` practises on), made for up to `ms` (a piece is never cut short, so a little over). Returns whether
+ * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over; `least` of them whatever the clock says). Returns whether
  * there was nothing left to make (so a frame that made the last of it does nothing more).
  */
-export function workAhead(ms: number, now: () => number): boolean {
+export function workAhead(ms: number, now: () => number, least = 1): boolean {
   const until = now() + ms;
   let worked = false;
+  let pieces = 0;
   do {
     if (ahead !== null) {
       const step = ahead.steps.next();
       if (step.done === true) kept(ahead.seed, step.value);
-    } else if (homeAhead(HOME_HEART)) return !worked;
+    } else if ((!HOME.on && model !== null) || homeAhead(HOME_HEART)) return !worked;
     worked = true;
-  } while (now() < until);
+    pieces += 1;
+  } while (pieces < least || now() < until);
   return false;
 }
 

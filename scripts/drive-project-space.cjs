@@ -6,15 +6,19 @@
  *   1. a visitor gets DEBASER and no NEW PROJECT key;
  *   2. account A makes a private project (name, line, colour), adds a note and a link; a script address is refused;
  *   3. A turns LINKS off and on again in SETTINGS: hidden, then there again with its link;
+ *      then pictures: a cover in SETTINGS, a sheet on CONCEPTS, a picture in GALLERY opened large, and a wrong type and
+ *      an oversized file refused with nothing filed;
  *   4. account B, and a visitor, get nothing of it; as MEMBERS B reads it and can't write, a visitor still gets nothing; as
  *      EVERYONE a visitor reads it;
- *   5. A deletes it: the key asks, naming what goes;
+ *   5. A adds B as an editor ticked for LINKS only (and can't add C, who blocked A); B writes a link and no note, then
+ *      LEAVES and sees nothing of the private project; then A deletes it: the key asks, naming what goes;
  *   6. DEBASER's own page is as it was, and at 390 wide neither page scrolls sideways.
  *
  * Pictures of what it saw go to Temp/shots/project-space-*.png.
  */
 const assert = require('node:assert/strict');
 const { mkdirSync } = require('node:fs');
+const zlib = require('node:zlib');
 const { close, goto, open } = require('./browser.cjs');
 
 const args = process.argv.slice(2);
@@ -23,7 +27,42 @@ const SHOTS = 'Temp/shots';
 const pass = (what) => console.log(`  ok   ${what}`);
 
 const person = (id, name) => ({ id, email: `${id}@debaser.site`, displayName: name, createdAt: '2026-01-01T00:00:00.000Z', salt: '', secretHash: '' });
-const PEOPLE = [person('drive-a', 'DRIVE A'), person('drive-b', 'DRIVE B')];
+const PEOPLE = [person('drive-a', 'DRIVE A'), person('drive-b', 'DRIVE B'), person('drive-c', 'DRIVE C')];
+
+/** A real PNG made here: two colours in squares, `width` by `height`. */
+function png(width, height) {
+  const rows = [];
+  for (let y = 0; y < height; y += 1) {
+    const line = [0];
+    for (let x = 0; x < width; x += 1) line.push(...(((x >> 4) + (y >> 4)) % 2 === 0 ? [255, 0, 160] : [29, 60, 166]));
+    rows.push(Buffer.from(line));
+  }
+  const table = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    let c = 0xffffffff;
+    for (const byte of body) c = table[(c ^ byte) & 0xff] ^ (c >>> 8);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE((c ^ 0xffffffff) >>> 0);
+    return Buffer.concat([length, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]);
+}
+const PICTURE = { name: 'sheet.png', mimeType: 'image/png', buffer: png(900, 600) };
+/** Waits for the picture to load and be that wide: a small copy or the original. */
+const wide = (page, selector, width) => page.waitForFunction(([at, w]) => document.querySelector(at)?.naturalWidth === w, [selector, width], { timeout: 30000 });
+const filedCount = (page) => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('debaser.projects.mock.files.v1') ?? '{}')).length);
 
 const key = (page, name) => page.getByRole('button', { name });
 const row = (page) => page.locator('[data-member-projects] li').filter({ hasText: 'GLASS COMIC' });
@@ -88,12 +127,13 @@ async function settings(page, change) {
     await page.locator('[data-project-name]').waitFor({ timeout: 60000 });
     assert.equal(await page.locator('[data-project-name]').innerText(), 'Glass Comic');
     const tiles = page.locator('[data-project-shelves] a');
-    assert.equal(await tiles.count(), 2, 'NOTES and LINKS');
-    assert.match(await tiles.first().innerText(), /NOTES[\s\S]*0 NOTES/);
+    assert.equal(await tiles.count(), 5, 'CONCEPTS, NOTES, LINKS, GALLERY and PEOPLE');
+    assert.match(await tiles.nth(4).innerText(), /PEOPLE[\s\S]*1 PERSON/);
+    assert.match(await tiles.nth(1).innerText(), /NOTES[\s\S]*0 NOTES/);
     await shot(page, 'page-empty');
-    pass('A made a private project at /projects/glass-comic, with NOTES and LINKS');
+    pass('A made a private project at /projects/glass-comic, with its five shelves');
 
-    await tiles.first().click();
+    await tiles.nth(1).click();
     await page.waitForURL(/glass-comic\/notes$/, { timeout: 120000 });
     await key(page, '[ + ADD A NOTE ]').click({ timeout: 60000 });
     await page.locator('[data-note-form] input').fill('CHAPTER ONE');
@@ -126,12 +166,57 @@ async function settings(page, change) {
     assert.equal(await key(page, '[ + ADD A LINK ]').count(), 0, 'an off shelf takes nothing new');
     await at(page, '/projects/glass-comic');
     await page.locator('[data-project-shelves] a').first().waitFor({ timeout: 60000 });
-    assert.equal(await page.locator('[data-project-shelves] a').count(), 1, 'only NOTES is listed');
+    assert.equal(await page.locator('[data-project-shelves] a').count(), 4, 'LINKS is not listed');
     await settings(page, async (window) => window.getByRole('button', { name: /\[ LINKS \]/ }).click());
-    await page.locator('[data-project-shelves] a').nth(1).waitFor({ timeout: 30000 });
-    assert.match(await page.locator('[data-project-shelves] a').nth(1).innerText(), /LINKS[\s\S]*1 LINK/);
+    await page.locator('[data-project-shelves] a').nth(4).waitFor({ timeout: 30000 });
+    assert.match(await page.locator('[data-project-shelves] a').nth(2).innerText(), /LINKS[\s\S]*1 LINK/);
     await shot(page, 'page');
     pass('LINKS turned off was hidden; turned on again it still holds its link');
+
+    // Pictures: a cover, a sheet, a gallery picture, and two files that will not do.
+    await settings(page, async (window) => {
+      await window.locator('#project-cover').setInputFiles(PICTURE);
+      await window.locator('[data-cover-field] img[data-project-cover]').waitFor({ timeout: 30000 });
+    });
+    await page.locator('img[data-project-cover]').first().waitFor({ timeout: 30000 });
+    assert.equal(await filedCount(page), 1, 'the cover is one small file');
+    pass('a cover was added in SETTINGS');
+
+    await at(page, '/projects/glass-comic/concepts');
+    await key(page, '[ + ADD A SHEET ]').click({ timeout: 60000 });
+    const sheetForm = page.locator('[data-picture-form]');
+    await sheetForm.locator('input[type=file]').setInputFiles({ name: 'words.txt', mimeType: 'text/plain', buffer: Buffer.from('not a picture') });
+    await sheetForm.getByRole('alert').getByText('PNG, JPG, WEBP OR GIF ONLY.').waitFor();
+    await sheetForm.locator('input[type=file]').setInputFiles({ name: 'huge.png', mimeType: 'image/png', buffer: Buffer.concat([png(8, 8), Buffer.alloc(10 * 1024 * 1024)]) });
+    await sheetForm.getByRole('alert').getByText('A PICTURE IS 10 MB AT MOST.').waitFor();
+    await sheetForm.locator('input[type=file]').setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
+    await sheetForm.getByRole('alert').getByText('THAT FILE DID NOT OPEN AS A PICTURE.').waitFor();
+    assert.equal(await filedCount(page), 1, 'nothing refused was filed');
+    await sheetForm.locator('input[type=file]').setInputFiles(PICTURE);
+    await sheetForm.locator('[data-picture-preview]').waitFor({ timeout: 30000 });
+    await sheetForm.locator('input:not([type=file])').fill('THE CORRIDOR');
+    await key(page, '[ ADD SHEET ]').click();
+    const sheet = page.locator('[data-sheet]');
+    await sheet.getByText('THE CORRIDOR').waitFor({ timeout: 30000 });
+    await wide(page, '[data-sheet] img', 900); // the original, not the small copy
+    await shot(page, 'concepts');
+    pass('a wrong type, a huge file and a broken one were refused; a sheet went up with its caption');
+
+    await at(page, '/projects/glass-comic/gallery');
+    await key(page, '[ + ADD A PICTURE ]').click({ timeout: 60000 });
+    await page.locator('[data-picture-form] input[type=file]').setInputFiles(PICTURE);
+    await page.locator('[data-picture-preview]').waitFor({ timeout: 30000 });
+    await key(page, '[ ADD PICTURE ]').click();
+    const thumb = page.locator('[data-gallery] img');
+    await thumb.waitFor({ timeout: 30000 });
+    await wide(page, '[data-gallery] img', 480); // the grid shows the small copy
+    await shot(page, 'gallery');
+    await page.locator('[data-gallery] button').click();
+    await wide(page, '[data-picture-open] img', 900); // opened large, it is the original
+    await shot(page, 'gallery-open');
+    await page.keyboard.press('Escape');
+    assert.equal(await filedCount(page), 5, 'cover, and two files for each of the two pictures');
+    pass('a gallery picture went up, shows small, and opens at full size');
 
     // 4. Who else sees it.
     const sees = async (who, label) => {
@@ -169,15 +254,52 @@ async function settings(page, change) {
     assert.equal(await key(page, '[ SETTINGS ]').count(), 0, 'B has no SETTINGS key');
     pass('PRIVATE: nothing for B or a visitor; MEMBERS: B reads, the visitor not; EVERYONE: both read, neither writes');
 
-    // 5. Delete.
+    // 5. People.
+    await become(page, 'drive-a');
+    await page.evaluate(() => localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify({ blocks: { 'drive-c': ['drive-a'] } })));
+    await show('PRIVATE');
+    await at(page, '/projects/glass-comic/people');
+    await key(page, '[ + ADD SOMEONE ]').click({ timeout: 60000 });
+    const who = page.locator('[data-person-form]');
+    await who.locator('select option', { hasText: 'DRIVE B' }).waitFor({ state: 'attached', timeout: 30000 });
+    await who.locator('select').selectOption({ label: 'DRIVE C' });
+    await who.getByRole('button', { name: '[ ADD ]' }).click();
+    await who.getByRole('alert').getByText('YOU CAN\'T ADD THIS PERSON.').waitFor();
+    await who.locator('select').selectOption({ label: 'DRIVE B' });
+    for (const off of ['CONCEPTS', 'NOTES', 'GALLERY']) await who.getByRole('button', { name: `[ ✓ ${off} ]` }).click();
+    await who.locator('input').fill('INKS');
+    await who.getByRole('button', { name: '[ ADD ]' }).click();
+    const bee = page.locator('[data-person]').filter({ hasText: 'DRIVE B' });
+    await bee.waitFor({ timeout: 30000 });
+    assert.match(await bee.innerText(), /EDITOR[\s\S]*LINKS[\s\S]*INKS/);
+    await shot(page, 'people');
+    pass('A added B as an editor for LINKS; somebody who blocked A was refused');
+
+    await become(page, 'drive-b');
+    await at(page, '/projects/glass-comic/notes');
+    await page.locator('[data-note]').first().waitFor({ timeout: 60000 });
+    assert.equal(await key(page, '[ + ADD A NOTE ]').count(), 0, 'not ticked for NOTES');
+    await at(page, '/projects/glass-comic/links');
+    await key(page, '[ + ADD A LINK ]').click({ timeout: 60000 });
+    await page.locator('[data-link-form] input').first().fill('b.example.com');
+    await key(page, '[ ADD LINK ]').click();
+    await page.locator('[data-link]').nth(1).waitFor({ timeout: 30000 });
+    await key(page, '[ LEAVE ]').click();
+    await key(page, '[ LEAVE IT? ]').click();
+    await page.waitForURL(`${BASE}/projects`, { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    assert.equal(await row(page).count(), 0, 'gone from their list');
+    pass('B wrote a link and no note, then left and no longer sees it');
+
+    // 6. Delete.
     await become(page, 'drive-a');
     await at(page, '/projects');
     assert.equal(await row(page).count(), 1);
     await shot(page, 'index');
 
-    // 6. 390 wide, then DEBASER as it was.
+    // 7. 390 wide, then DEBASER as it was.
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const path of ['/projects', '/projects/glass-comic', '/projects/glass-comic/links']) {
+    for (const path of ['/projects', '/projects/glass-comic', '/projects/glass-comic/links', '/projects/glass-comic/concepts', '/projects/glass-comic/gallery', '/projects/glass-comic/people']) {
       await at(page, path);
       await page.locator(path === '/projects' ? '[data-member-projects]' : '[data-project-name]').waitFor({ timeout: 60000 });
       const over = await page.evaluate(() => {
@@ -194,10 +316,11 @@ async function settings(page, change) {
     await key(page, '[ SETTINGS ]').click({ timeout: 60000 });
     const last = page.getByRole('dialog', { name: 'PROJECT SETTINGS' });
     await last.getByRole('button', { name: '[ DELETE PROJECT ]' }).click();
-    await last.getByRole('button', { name: '[ DELETE THE PROJECT AND 1 NOTE, 1 LINK? ]' }).click();
+    await last.getByRole('button', { name: '[ DELETE THE PROJECT AND 1 SHEET, 1 NOTE, 2 LINKS, 1 PICTURE? ]' }).click();
     await page.waitForURL(`${BASE}/projects`, { timeout: 60000 });
     await page.waitForTimeout(1500);
     assert.equal(await row(page).count(), 0, 'gone from the list');
+    assert.equal(await filedCount(page), 0, 'and its files with it');
     pass('DELETE asked, named what goes, and removed it');
 
     await at(page, '/projects/debaser');

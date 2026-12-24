@@ -23,6 +23,7 @@ stub(require.resolve(path.join(OUT, 'components/ModerationProvider.js')), {
   useModeration: () => ({ role: { moderator: false, owner: false }, standing: { banned: false }, roleKnown: true }),
 });
 stub(require.resolve('next/navigation'), { useRouter: () => ({ push: () => {} }) });
+stub(require.resolve(path.join(OUT, 'components/CommsProvider.js')), { useComms: () => ({ accounts: [] }) });
 
 const MemberProjects = require('./project-space-render/components/project-space/MemberProjects.js').default;
 const ProjectBody = require('./project-space-render/components/project-space/ProjectBody.js').default;
@@ -32,6 +33,13 @@ const NotesShelf = require('./project-space-render/components/project-space/Note
 const LinksShelf = require('./project-space-render/components/project-space/LinksShelf.js').default;
 const ProjectShelfNav = require('./project-space-render/components/project-space/ProjectShelfNav.js').default;
 const ProjectName = require('./project-space-render/components/project-space/ProjectName.js').default;
+const { CoverSlot } = require('./project-space-render/components/project-space/ProjectName.js');
+const ConceptsShelf = require('./project-space-render/components/project-space/ConceptsShelf.js').default;
+const GalleryShelf = require('./project-space-render/components/project-space/GalleryShelf.js').default;
+const PictureForm = require('./project-space-render/components/project-space/PictureForm.js').default;
+const PictureKeys = require('./project-space-render/components/project-space/PictureKeys.js').default;
+const PeopleShelf = require('./project-space-render/components/project-space/PeopleShelf.js').default;
+const { shelfWords } = require('./project-space-render/components/project-space/PeopleShelf.js');
 const { NAME_COLOURS } = require('./project-space-render/lib/profile/name-colours.js');
 
 const draw = (type, props) => renderToStaticMarkup(React.createElement(type, props));
@@ -47,11 +55,15 @@ const form = draw(ProjectForm, { initial: EMPTY_PROJECT, submit: 'CREATE', submi
 assert.match(form, /aria-pressed="true"[^>]*>\[ (<!-- -->)?PRIVATE/, 'it starts PRIVATE');
 assert.match(form, /NOTES/);
 assert.match(form, /LINKS/);
-for (const unbuilt of ['CHAT', 'BOARD', 'TIMELINE', 'GALLERY', 'MUSIC', 'ANIMATE', 'DOCS', 'PEOPLE', 'LORE', 'CONCEPTS']) {
+assert.match(form, /CONCEPTS/);
+assert.match(form, /GALLERY/);
+assert.match(form, /PEOPLE/);
+assert.match(form, /Choose a cover picture/);
+for (const unbuilt of ['CHAT', 'BOARD', 'TIMELINE', 'MUSIC', 'ANIMATE', 'DOCS', 'LORE']) {
   assert.doesNotMatch(form, new RegExp(`\\b${unbuilt}\\b`), `${unbuilt} is not built, so it is not offered`);
 }
 
-for (const [shelf, key] of [[NotesShelf, 'ADD A NOTE'], [LinksShelf, 'ADD A LINK']]) {
+for (const [shelf, key] of [[NotesShelf, 'ADD A NOTE'], [LinksShelf, 'ADD A LINK'], [ConceptsShelf, 'ADD A SHEET'], [GalleryShelf, 'ADD A PICTURE']]) {
   assert.match(draw(shelf, { repository, projectId: 'p', canEdit: true, onChanged: none }), new RegExp(key));
   assert.doesNotMatch(draw(shelf, { repository, projectId: 'p', canEdit: false, onChanged: none }), new RegExp(key));
 }
@@ -67,4 +79,16 @@ const blue = NAME_COLOURS.find((colour) => colour.id === 'royal-blue');
 assert.match(draw(ProjectName, { name: 'N', colour: blue.hex }), /name-ink/);
 assert.match(draw(ProjectName, { name: 'N', colour: NAME_COLOURS.find((colour) => colour.id === 'flavine').hex }), /name-edge/, 'a colour the bright page swallows is outlined');
 
-console.log('ok check-project-space-render: the key, the form, the shelves, the strip and the ink');
+assert.match(draw(PictureForm, { repository, projectId: 'p', folder: 'gallery', submit: 'ADD PICTURE', onSubmit: async () => {}, onCancel: none }), /NO PICTURE CHOSEN\./);
+assert.match(draw(PictureKeys, { repository, item: { id: 'i', title: 't' }, onChanged: none }), /\[ REMOVE \]/);
+assert.match(draw(CoverSlot, { name: 'N', src: 'data:image/webp;base64,AA==' }), /data-project-cover/);
+assert.doesNotMatch(draw(CoverSlot, { name: 'N', src: null }), /data-project-cover/);
+
+const crew = { repository, projectId: 'p', viewerId: 'u', onChanged: none };
+assert.match(draw(PeopleShelf, { ...crew, manages: true }), /ADD SOMEONE/);
+assert.doesNotMatch(draw(PeopleShelf, { ...crew, manages: false }), /ADD SOMEONE/);
+assert.equal(shelfWords(null), 'ALL SHELVES');
+assert.equal(shelfWords([]), 'NO SHELF YET');
+assert.equal(shelfWords(['notes', 'links']), 'NOTES, LINKS');
+
+console.log('ok check-project-space-render: the key, the form, the shelves, the pictures, the people, the strip and the ink');
