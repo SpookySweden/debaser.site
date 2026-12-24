@@ -16,3 +16,7 @@ Branch `claude/web-hairs`. Look first: `stills/rope.png`.
 Memory: 308 MB at most in the kernel (WebAssembly, one thread, a slow machine), besides what a finer run keeps of the one before.
 
 **How:** every depth is a run of its own by real steps of gravity (20). It deals out anew only the dots that ended near the place looked at, so a hollow costs nearly nothing; it adds ripples the coarser run could not hold; and it carries in the coarser run's push at every step. One thing is not nature's: what lies very thick pulls by less than its weight (`tame` in `web-zoom.ts`). With its full weight a rope breaks up into round beads and the strands are gone; I saw both.
+
+## 2. The five depths, one place (`stills/five.png`)
+**What falls short:** at depths 1 and 2 the hollows are emptier than the target's: its fine net between the ropes is only hinted at, since a whole block in depth has fewer dots to a map's width than a flat sheet. Depth 1 has fewer bright knots. At depth 5 there is one bundle of hairs and few others about it, and its light burns out along the middle.
+**What is there:** rope, then strands, then hairs, in the same place, each depth gathered anew out of the one before. 1.9 to 3.3 million dots a depth, 7 to 9 s each here.

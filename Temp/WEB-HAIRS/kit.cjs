@@ -14,10 +14,12 @@ function thickest(run, place, ball, cell, mild = 1) {
   return [0, 1, 2].map((c) => place[c] + a[o + 1 + c] / a[o]);
 }
 /** A place on a rope, no knot: where what lies about it is long and thin and even along its way. `ball`: how far from `place` to look; `cell`: the squares it is looked at in. */
-function rope(run, place, ball, cell, which = 0) {
+function rope(run, place, ball, cell, which = 0, light = 0) {
   const reach = 4, n = 2 * (Math.ceil(ball / cell) + reach) + 1, h = (n - 1) / 2, a = new Float32Array(n ** 3), far = (h + 0.4) * cell;
   for (let i = 0; i < run.count; i += 1) { const v = wrapped(run, place, i); if (Math.max(Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2])) > far) continue; const k = v.map((x) => Math.round(x / cell) + h); a[(k[2] * n + k[1]) * n + k[0]] += 1; }
   const list = []; for (let i = 0; i < a.length; i += 1) { const x = i % n - h, y = (((i / n) | 0) % n) - h, z = ((i / n / n) | 0) - h; if (Math.hypot(x, y, z) * cell <= ball && a[i] > 0) list.push([a[i], x, y, z]); } list.sort((p, q) => q[0] - p[0]);
+  // (`light`: past the squares that hold so much of all: a strand beside the thick of it.)
+  if (light > 0) { let sum = 0, i = 0; const all = list.reduce((s, c) => s + c[0], 0); while (i < list.length && sum < light * all) sum += list[i++][0]; list.splice(0, i); }
   const found = [];
   for (const [m, x, y, z] of list.slice(0, Math.min(1500, list.length))) {
     let all = 0; const c = [0, 0, 0], t = [0, 0, 0, 0, 0, 0], cells = [];
@@ -26,7 +28,7 @@ function rope(run, place, ball, cell, which = 0) {
     // (The longest way and how much of the spread is along it.)
     let w = [1, 0.7, 0.4]; for (let s = 0; s < 30; s += 1) { const u = [t[0] * w[0] + t[3] * w[1] + t[4] * w[2], t[3] * w[0] + t[1] * w[1] + t[5] * w[2], t[4] * w[0] + t[5] * w[1] + t[2] * w[2]], l = Math.hypot(...u); w = u.map((v) => v / l); }
     const along = (w[0] ** 2 * t[0] + w[1] ** 2 * t[1] + w[2] ** 2 * t[2] + 2 * (w[0] * w[1] * t[3] + w[0] * w[2] * t[4] + w[1] * w[2] * t[5])) / (t[0] + t[1] + t[2]), off = Math.hypot(...c) / reach;
-    found.push({ at: [x, y, z], m, all, along, w, score: (along - 0.33) * (1 - Math.min(1, 1.6 * off)) * Math.min(1, (all / m) / 7) * Math.log2(1 + all / 60) * (1 - 0.5 * Math.abs(w[2])) });
+    found.push({ at: [x, y, z], m, all, along, w, score: (along - 0.33) * (1 - Math.min(1, 1.6 * off)) * Math.min(1, (all / m) / 7) * Math.log2(1 + all / 60) * Math.min(1, (3 * m) / low) * (1 - 0.5 * Math.abs(w[2])) });
   }
   found.sort((p, q) => q.score - p.score); const kept = []; for (const f of found) if (kept.every((k) => Math.hypot(...k.at.map((v, c) => v - f.at[c])) > 5)) { kept.push(f); if (kept.length > which) break; }
   const f = kept[Math.min(which, kept.length - 1)]; return { place: [0, 1, 2].map((c) => place[c] + f.at[c] * cell), way: f.w, along: f.along, all: f.all, m: f.m };
@@ -44,7 +46,11 @@ function paint(room, run, file, { wide, place = run.middle, turn = 0, tip = 0, w
   F().set([...eye.at, ...eye.right, ...eye.down, ...eye.ahead, focal, dist * 0.25, dist - ball * wide, 255 / (2 * ball * wide), ball * wide, ...[0, 1, 2].map((c) => place[c] - run.middle[c])], e / 4);
   // (What stands before and behind is dimmer.)
   F().set(Float32Array.from({ length: 256 }, (_, i) => { const t = (i / 255 - 0.5) * 2 / deep; return Math.exp(-(t > 0 ? 1.6 : 2.2) * t * t); }), fade / 4);
-  const drawn = room.run.cast(at, b, run.q.length / 3, run.r, many, (run.d ** 3) / (wide), e, w, h, lit, fade, bright, 1), a = F().slice(lit / 4, lit / 4 + w * h * 3), px = new Uint32Array(w * h); room.back(m);
+  let drawn = 0;
+  // (The whole block goes round: it is laid again beside itself wherever one looks past its end.)
+  const again = run.above === null ? [-1, 0, 1] : [0];
+  for (const X of again) for (const Y of again) for (const Q of again) { const s = [X, Y / 2, Q / 2]; F().set([0, 1, 2].map((c) => eye.at[c] - s[c]), e / 4); F().set([0, 1, 2].map((c) => place[c] - run.middle[c] - s[c]), e / 4 + 17); drawn += room.run.cast(at, b, run.q.length / 3, run.r, many, (run.d ** 3) / (wide), e, w, h, lit, fade, bright, 1); }
+  const a = F().slice(lit / 4, lit / 4 + w * h * 3), px = new Uint32Array(w * h); room.back(m);
   // (Matter in a cell, against what an even web of a picture's own width would have there: 1.)
   const mass = Float32Array.from({ length: w * h }, (_, i) => a[i * 3]), mean = soft(mass, w, h, 3), lo = Math.log2(low), hi = Math.log2(full); let on = 0; const sorted = Float32Array.from({ length: w * h }, (_, i) => a[i * 3]).sort();
   // (Its light by how much lies there and how far that stands out from what is about it; gold only where most lies. A galaxy is one cell: pale in a thread, bluer alone.)

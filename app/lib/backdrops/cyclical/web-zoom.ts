@@ -38,7 +38,7 @@ export function newRoom(pages = 2048): Room {
 }
 
 /** How it falls. `stick`: how strongly what meets is slowed to one speed; `steps`: from `first` (a share of the last growth) on. `soft`: where a finer run takes over the pull from a coarser one, in the coarser's squares. */
-export const FALL = { steps: 20, first: 0.06, stick: 4, cool: 0.5, from: 1.8, full: 5.8, soft: 1.25, tame: 0.5 };
+export const FALL = { steps: 20, first: 0.06, stick: 4, cool: 0.5, from: 1.8, full: 5.8, soft: 1.25, tame: 0.4, part: 0.1 };
 export const growths = (top: number): number[] => Array.from({ length: FALL.steps + 1 }, (_, s) => top * FALL.first ** (1 - s / FALL.steps));
 
 type Dim = readonly [number, number, number];
@@ -148,7 +148,7 @@ function boxOf(f: Float32Array, at: number, count: number): { low: number[]; hig
   return { low, high };
 }
 
-/** How thick the half of all matter lies at least (by weight), in the squares it is laid into. */
+/** How thick matter lies, all but the thinnest `FALL.part` of it (by weight), in the squares it is laid into. */
 function thickOf(f: Float32Array, at: number, cells: number): number {
   const steps = new Float64Array(256);
   let all = 0;
@@ -160,7 +160,7 @@ function thickOf(f: Float32Array, at: number, cells: number): number {
   }
   let sum = 0;
   let i = 0;
-  while (i < 255 && sum + steps[i] < all / 2) sum += steps[i++];
+  while (i < 255 && sum + steps[i] < all * FALL.part) sum += steps[i++];
   return 2 ** (i / 8 - 8);
 }
 /** One run through all growths. `above`: the coarser one, already run; null: the whole block. */
