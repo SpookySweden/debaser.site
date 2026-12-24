@@ -300,7 +300,7 @@ function layers(x: number, y: number, z: number, over: number): number {
  * toward the sun, less with every degree away from it, nothing at one's back (Henyey and Greenstein's curve, less what it throws straight back). What the low sun gives one side the rest of the sky has less of: the whole dome
  * together only loses light as it goes down (`check-terrain-evening-dome`). `FORWARD`: how much forward, 0 every way alike to 1. (Till then a third of it lay over all of the sky alike, and the dome grew lighter by 10 of 255.)
  */
-const FORWARD = 0.5;
+const FORWARD = 0.55;
 const STRAIGHT_BACK = ((1 - FORWARD) / (1 + FORWARD)) ** 3;
 function thrown(c: number): number {
   const q = (1 - FORWARD) ** 2 / (1 + FORWARD * FORWARD - 2 * FORWARD * c);
