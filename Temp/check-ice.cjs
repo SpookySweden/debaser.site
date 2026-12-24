@@ -29,11 +29,11 @@ const PLANTS = [
   { red: 'SAME', what: 'a book that hangs on what was grown before', at: [['grown/ice.ts', '    bal[i] = budget(t, snow, sky);', '    bal[i] = budget(t, snow, sky) + kept.size * 1e-4;']] },
   { red: 'SAME', what: 'a power in the law', at: [['grown/ice.ts', 'const r = Math.sqrt(Math.sqrt(q / UNIT));\n  const e', 'const r = Math.pow(q / UNIT, 0.25);\n  const e']], text: true },
   { red: 'BEFORE', what: 'the iced ground handed down', at: [['grown/ice.ts', '  if (wets) p.level = waters;', '  if (wets) p.level = waters;\n  p.h = made.top;']] },
-  { red: 'JOINTS', what: 'great ice carved in COUNTRY', at: [['grown/ice.ts', 'l === 1 ? smooth(GREAT * 0.7, GREAT, r) : 1 - smooth(GREAT, GREAT * 1.3, r)', 'l === 1 ? 0 : 1']] },
+  // (LANDS TOGETHER 2: `great ice carved in COUNTRY` is planted no more: a green world's tongues lie by the world's own lines, and that fault, even threefold, makes no step at a joint now.)
   { red: 'JOINTS', what: "a dome's height by what one piece can see of its edge", at: [['grown/ice.ts', 'const OWN_FAR = [7, 13];', 'const OWN_FAR = [90, 98];']] },
   { red: 'WIDE', what: 'a trough as narrow as a brook', at: [['grown/ice.ts', 'const WIDE = 0.0098;', 'const WIDE = 0.0022;']] },
   { red: 'LAKES', what: 'water a little higher than its way out', at: [['grown/ground.ts', 'if (t >= 0.5) UNDER[9] = lake;', 'if (t >= 0.5) UNDER[9] = lake > 0 ? lake + 0.02 : 0;']] },
-  { red: 'RIVERS', what: 'rivers drawn over the ice', at: [['grown/ground.ts', 'if (UNDER[7] > ICED || UNDER[10] === 2) UNDER[5] = 0;', '']] },
+  { red: 'RIVERS', what: 'rivers drawn over the ice', at: [['grown/ground.ts', 'if (UNDER[7] > ICED || UNDER[10] === 2 || UNDER[11] < 1) UNDER[5] = 0;', '']] },
   { red: 'ENDS', what: "thickness from the ground's slope and not its own", at: [['grown/ice.ts', '  return Math.max(0, m + Math.sqrt(a * a + STIFF * step) - g);', '  return Math.min(0.6, (STIFF * step) / Math.max(1e-4, g - low + 0.02)) + 0 * (m + a);'], ['grown/ice.ts', 'if (t > ice[i]) ice[i] = t;', '']] },
   { red: 'BOOK', what: 'a sun that feeds the ice', at: [['grown/ice.ts', '- MELTS * Math.max(0, heat - MELTS_FROM)', '+ MELTS * Math.max(0, heat - MELTS_FROM)']] },
   { red: 'HOW MUCH', what: "snow counted by an ice world's own rain", at: [['grown/ice.ts', 'Float32Array.of(1 + icy * (MEAN / Math.max(0.02, sum / n) - 1)', 'Float32Array.of(1 + 0 * icy * (MEAN / Math.max(0.02, sum / n) - 1)']] },

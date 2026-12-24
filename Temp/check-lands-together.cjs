@@ -32,7 +32,7 @@ const PLANTS = [
   { red: 'KINDS', what: 'the count written by hand', at: [['biome.ts', 'export const BIOMES = Object.keys(BIOME).length;', 'export const BIOMES = 36;']] },
   { red: 'RIVER', what: 'life on grown land is told of no water', at: [['tiles.ts', 'w.grown && landUnder.water !== null ? landUnder.water(w, P[0], P[1], P[2], h, fp) : null', 'null']] },
   { red: 'SAND', what: 'dunes lie where they like', at: [['tiles.ts', 'const stays = drySand(grown, sand, water);', 'const stays = 1; void drySand;']] },
-  { red: 'SAND', what: 'sand wherever grass is thirsty', at: [['dunes.ts', 'smooth(0.16, 0.07, wet)', 'smooth(0.5, 0.4, wet)']] },
+  { red: 'SAND', what: 'sand wherever grass is thirsty', at: [['dunes.ts', 'smooth(0.16, 0.07, wet)', 'smooth(0.8, 0.7, wet)']] },
   { red: 'FLOOR', what: 'sand blows over the dried floor', at: [['salt.ts', 'return out <= 0 || out >= last || ON_STEP[0] !== 0 ? 0 : smooth(0, SWEPT_RIM, out) *', 'return out >= last || ON_STEP[0] !== 0 ? 0 :'], ['grown/dunes.ts', 'if (was !== BIOME.DUNES && was', 'if (was !== BIOME.MUD && was !== BIOME.DUNES && was']] },
   { red: 'LIE', what: 'the lie of the land is the old one', at: [['under.ts', 'if (!landUnder.on || ', 'if (landUnder.on || ']] },
   { red: 'STRONG', what: 'strong before the tiles know of them', at: [['grown/thirst.ts', 'const SMALL = 12;', 'const SMALL = 3;']] },

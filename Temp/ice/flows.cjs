@@ -39,7 +39,7 @@ module.exports = {
   },
 };
 module.exports.PLANTS = [
-  { red: 'FLOWS', what: 'the net’s corners left in a tongue', at: [['grown/flow.ts', 'const BEND = 6;', 'const BEND = 0.4;'], ['grown/flow.ts', 'for (let r = 0; r < 60; r += 1) relax(q, n, null);', '']] },
+  { red: 'FLOWS', what: 'the net’s corners left in a tongue', at: [['grown/flow.ts', 'const BEND = 6;', 'const BEND = 0.4;'], ['grown/flow.ts', 'for (let r = 0; r < 60; r += 1) relax(q, n);', '']] },
   { red: 'FLOWS', what: 'one width all along', at: [['grown/flow.ts', 'const NARROWS = 0.4;', 'const NARROWS = 1;'], ['grown/flow.ts', 'const OPENS = 0.55;', 'const OPENS = 0;'], ['grown/flow.ts', 'const VARIES = 0.3;', 'const VARIES = 0;'], ['grown/flow.ts', 'const FOOT = 0.55;', 'const FOOT = 0;'], ['grown/flow.ts', 'const BEND = 6;', 'const BEND = 0.4;']] },
   { red: 'VALLEY', what: 'tongues over the plains', at: [['grown/flow.ts', 'const VALLEY = 0.045;', 'const VALLEY = -9;']] },
   { red: 'DOMES', what: 'ice as a blanket over every hill', at: [['grown/ice.ts', 'const DROWNS = 0.07;', 'const DROWNS = 50;']] },

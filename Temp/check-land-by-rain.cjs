@@ -258,7 +258,7 @@ const CLAIMS = {
     L.switch.GROWN.rain = true; draw(); L.switch.GROWN.rain = false; assert.equal(asked, 1, 'OFF: with the switch on it asks');
     const seen = new Set(); const go = (f) => { if (seen.has(f)) return; seen.add(f); for (const m of fs.readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s+(?!type\b)(?:[^'"]*?\sfrom\s+)?['"](\.[^'"]+)['"]/gm)) { const b = path.resolve(path.dirname(f), m[1]); const c = [`${b}.ts`, `${b}.tsx`, path.join(b, 'index.ts'), b].find((x) => fs.existsSync(x) && fs.statSync(x).isFile()); if (c) go(c); } };
     go(path.join(ROOT, 'app/layout.tsx')); go(path.join(ROOT, 'app/BackdropThreads.tsx')); go(path.join(ROOT, 'app/lib/backdrops/backdrop.worker.ts')); const held = [...seen].filter((f) => f.startsWith(GROWN + path.sep)).map((f) => path.basename(f)).filter((n) => !['life.ts', 'water.ts', 'thirst.ts', 'dunes.ts', 'dry.ts', 'reefs.ts', 'fire.ts', 'fire-thread.ts', 'fire-land.ts', 'fire-past.ts', 'seas.ts', 'seas-book.ts', 'floor.ts', 'bedded.ts', 'deltas.ts'].includes(n)); // (Those are the other lands', each with a switch of its own.)
-    assert.ok(seen.size > 100); assert.deepEqual(held, ['frost.ts', 'switch.ts'], `OFF: the pages' own code holds ${held}`); say('OFF', `off, nothing is asked for; of its files the pages' code (${seen.size} files) holds the switch alone`);
+    assert.ok(seen.size > 100); assert.deepEqual(held, ['by-rain.ts', 'frost.ts', 'switch.ts'], `OFF: the pages' own code holds ${held}`); say('OFF', `off, nothing is asked for; of its files the pages' code (${seen.size} files) holds the switch alone`);
   },
 };
 

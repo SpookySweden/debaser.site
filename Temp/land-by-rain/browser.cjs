@@ -5,7 +5,7 @@ const assert = require('node:assert/strict'); const { open, sleep } = require('.
 const OFF = process.argv.includes('--off'); const EPOCH = Date.UTC(2026, 11, 5);
 (async () => {
   let turned = 0;
-  const sky = await open({ at: 0.45, cycle: 2552, minutes: 10, more: (source) => { let out = source; if (/const landHand = \{/.test(out)) { out = out.replace(/const landHand = \{/, 'const landHand = globalThis.__landHand = {'); if (!OFF) out = out.replace(/rain: false/, 'rain: true'); turned += 1; } return more(out); } });
+  const sky = await open({ at: 0.45, cycle: 2552, minutes: 10, more: (source) => { let out = source; if (/const landHand = \{/.test(out)) { out = out.replace(/const landHand = \{/, 'const landHand = globalThis.__landHand = {'); turned += 1; } if (!OFF && /rain: false/.test(out)) out = out.replace(/rain: false/, 'rain: true'); return more(out); } });
   const loaded = []; const errors = []; sky.page.on('request', (r) => { if (/grown|land[._-]worker/.test(r.url())) loaded.push(r.url().split('/').pop()); }); sky.page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   try {
     await sky.ask(() => void (globalThis.__laws = { held: false })); for (let n = 0; n < 50 && !(await sky.ask(() => globalThis.__laws.fn !== undefined && globalThis.__laws.palette !== undefined)); n += 1) await sleep(100);
