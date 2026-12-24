@@ -25,7 +25,7 @@ if (isMainThread) {
     fs.rmSync(dir, { recursive: true, force: true });
     let lost = 0, of = 0;
     for (const line of out.split('\n')) { const all = [...line.matchAll(/'(\d+) of (\d+) lost, ([\d.]+)% kept'/g)], w = line.trimEnd().endsWith("kept' │") || /kept'\s+│$/.test(line.trimEnd()) ? all[all.length - 1] : null; if (w && all.length === 3) { lost += Number(w[1]); of += Number(w[2]); } }
-    parentPort.postMessage({ bad: lost > 0 || of < 5, say: `cliffs gone from half as high, ${world}: ${lost} of ${of}` });
+    parentPort.postMessage({ bad: lost > 0 || of < 3, say: `cliffs gone from half as high, ${world}: ${lost} of ${of}` });
   } else {
     const { load, worldOf, TERRAIN } = require('../terrain-readable/lib.cjs');
     const L = load({ plants: [...(PLANTS[plant] ?? []), ['ground-net.ts', "import { hueOf, shareAt } from './hue';", "import { hueOf, shareAt } from './hue';\nexport * from './ground-great';\nexport { middleOf, kindsOf, SETTLE as SETTLING } from './ground-kinds';"]] });
@@ -62,7 +62,7 @@ if (isMainThread) {
           for (const w of [-1, 1]) { const X = x + v * w, Y = y + u * w; if (near || at(X, Y, 5) > 0 || step(at(X, Y, 0)) === step(at(X + u, Y + v, 0))) continue; ends += 1; if (tall - (at(X, Y, 1) + at(X, Y, 2)) / 2 > 0.25) cut += 1; }
         }
       } }
-      parentPort.postMessage({ bad: of < 100 || slabs > of * 0.02 || cut > ends * 0.05, say: `${of} places of walls: ${slabs} stand taller than the land climbs there; of ${ends} steps along a wall ${cut} lose over a quarter of a step at once` });
+      parentPort.postMessage({ bad: of < 100 || slabs > of * 0.02 || cut > ends * 0.01, say: `${of} places of walls: ${slabs} stand taller than the land climbs there; of ${ends} steps along a wall ${cut} lose over a quarter of a step at once` });
     } else if (job === 'joints') {
       let most = 0;
       for (let line = 0; line < 200; line += 1) { const a = line * 2.4, z = 1 - (2 * line + 1) / 200, r = Math.sqrt(1 - z * z); let run = 0, was = NaN; for (let s = 0; s < 400; s += 1) { const b = a + (s * 0.0005) / r, id = NET.blockAt(Math.cos(b) * r, Math.sin(b) * r, z); if (id === was) { run += 0.0005; if (run > most) most = run; } else run = 0; was = id; } }

@@ -328,8 +328,8 @@ function climbs(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, cloc
     if (up + down > 0) at[o + 3] = desert ? 1 : hard / (up + down);
     else if (desert) at[o + 3] = 1;
     // (And no taller than the highest land near by, no deeper than the lowest: the count alone made slabs again of narrow strips.)
-    up = Math.min(1, (up * TO_HEIGHTS) / half, (0.9 * high) / half);
-    down = Math.min(1, (down * TO_HEIGHTS) / half, (-0.9 * low) / half);
+    up = Math.min(1, (up * TO_HEIGHTS) / half, (0.85 * high) / half);
+    down = Math.min(1, (down * TO_HEIGHTS) / half, (-0.85 * low) / half);
     // (A wall that would stand under a third of a step is none: lower ones ran over the plains as kerbs and ropes.)
     // (Nor on a lone low top or in a pit narrower than a step or two: there it stood in a meadow as a tower.)
     const least = smooth(0.3, 0.6, (up + down) / 2) * (1 - smooth(0.1, 0.2, Math.abs(HG[c] - round / all)));

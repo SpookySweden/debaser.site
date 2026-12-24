@@ -439,12 +439,12 @@ function netOf(t: Tile): Net {
     out[p] = most;
   }
   if (pond) {
-    // (How far out from its shore a lake's place lies: how much of the ground is water round it, read off a tile two up.)
+    // (How far out from its shore a lake's place lies: how much of the ground is water round it, read off a tile two up; near the ground off one map, or its tones came in dashes while one map glided into the next.)
     b.pond = new Float32Array(NN);
     b.upPond = new Float32Array(NN);
     for (const [A, own] of [[b.pond, t], [b.upPond, o ?? t]] as const) {
       let w = own;
-      for (let n = 0; n < 2 && w.parent !== null; n += 1) w = w.parent;
+      for (let n = 0; (n < 2 || w.level > POND_LEVEL) && w.parent !== null; n += 1) w = w.parent;
       const W1 = sheetOf(V.wt, w, FAMILY, V.frame, V.clock).pool;
       for (let j = 0, k = 0; j < N; j += 1) for (let i = 0; i < N; i += 1, k += 1) {
         const x = Math.min(PLACES - 1.001, ((t.a0 + (i / (N - 1)) * t.side - w.a0) / w.side) * (PLACES - 1));
@@ -839,6 +839,7 @@ const familyOfKind = (kind: number): number => {
   const b = kind % BIOMES;
   return WATER[b] === 1 && b !== BIOME.SEA_ICE ? 0 : b === BIOME.FOREST || b === BIOME.BOREAL || b === BIOME.JUNGLE ? 1 : b === BIOME.GRASS || b === BIOME.SAVANNA || b === BIOME.WETLAND || b === BIOME.TUNDRA ? 2 : b === BIOME.ICE || b === BIOME.SNOW || b === BIOME.SEA_ICE ? 4 : 3;
 };
+const POND_LEVEL = 5;
 const LAKE_IN = new Float32Array(64);
 const LAKE_UP = new Float32Array(64);
 /** The share of water round a place from which it is water. */
