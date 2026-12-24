@@ -79,7 +79,7 @@ module.exports = function land(L) {
     { const a = told(1.7), b = told(0.55); if (a > 0) z += rough * a * noise(x / 1.7, y / 1.7, seed + 218); if (b > 0) z += rough * b * 0.5 * noise(x / 0.55, y / 0.55, seed + 219); }
     o.cut = 0;
     const c = channel(x, y);
-    if (c.reach >= 0) { const b = bedAt(c), k = told(c.half * 1.5); if (b < z && k > 0) { o.cut = (z - b) * k; /* a small stream's banks are grown over down to the water */ const turf = c.half < 2.2 && b > c.ws + 0.07; z = z - o.cut +  0.02 * told(0.4) * noise(x / 0.4, y / 0.4, seed + 220); if (turf) o.cut = 0; } }
+    if (c.reach >= 0) { const b = bedAt(c), k = q === 0 ? 1 : c.half < 2.2 ? smooth((c.half * 1.5 / q - 4) / 3) : told(c.half * 1.5); if (b < z && k > 0) { o.cut = (z - b) * k; /* a small stream's banks are grown over down to the water */ const turf = c.half < 2.2 && b > c.ws + 0.07; z = z - o.cut +  0.02 * told(0.4) * noise(x / 0.4, y / 0.4, seed + 220); if (turf) o.cut = 0; } }
     o.z = z;
     return o;
   }
@@ -108,28 +108,32 @@ module.exports = function land(L) {
     return o;
   }
   /** What grows on open soil: by how deep it is, how wet, how much sun; uneven at its edges (`fine`: how small a thing the eye can still tell there, in metres). */
+  // (Between two kinds there is no border: where a place suits both, they stand mixed, tuft by tuft, each by its own number, the more of one the better it suits it. From far off one sees the mean of them: shaders.cjs, `meadow`.)
   function grows(o, x, y, fine) {
-    let e = 0.15 * noise(x / 6.1, y / 6.1, seed + 231);
-    if (fine < 1) e += 0.1 * noise(x / 1.6, y / 1.6, seed + 232);
+    const i = Math.floor(x / 0.31), j = Math.floor(y / 0.31), r1 = rnd(i, j, seed + 237) - 0.5, r2 = rnd(i, j, seed + 238) - 0.5;
+    let e = 0.06 * noise(x / 6.1, y / 6.1, seed + 231);
+    if (fine < 1) e += 0.06 * noise(x / 1.6, y / 1.6, seed + 232);
     if (fine < 0.25) e += 0.07 * noise(x / 0.43, y / 0.43, seed + 233);
-    const wt = o.wet + e;
+    const wt = o.wet + e + 0.3 * r1;
     if (o.soil < 0.035 + 0.1 * e) return ON.SOIL;
     if (wt > 0.93) return ON.REED;
     if (wt > 0.74) return ON.SEDGE;
-    if (o.soil + e * 0.9 + 0.2 * noise(x / 17, y / 17, seed + 234) < 0.17 && wt < 0.55) return ON.HEATH;
+    if (o.soil + e * 0.9 + 0.07 * noise(x / 17, y / 17, seed + 234) + 0.26 * r2 < 0.2 && wt < 0.55) return ON.HEATH;
     return wt > 0.36 ? ON.GRASS : ON.DRY;
   }
   /** What is on top there. `cut`: how far the ground has been cut in; `steep`: its slope. */
-  function top(o, x, y, cut, steep, fine) {
+  function top(o, x, y, cut, steep, fine, over = 9) {
     if (o.loose > 0.03) return ON.SOIL; // (Dug out, or slumped.)
+    if (over < 0.02 && o.worn && cut > 0.05) return noise(x / 2.9, y / 2.9, seed + 239) > 0.42 && steep < 0.35 ? ON.SAND : ON.GRAVEL; // (`over`: how high over the running water. Its bed is washed: what is fine is long gone, but for a little sand.)
+    const thin = 1 + 0.75 * noise(x / 2.7, y / 2.7, seed + 240) + 0.4 * noise(x / 0.8, y / 0.8, seed + 241);
     let e = fine < 0.5 ? 0.05 * noise(x / 0.9, y / 0.9, seed + 235) : 0;
     if (fine < 0.12) e += 0.035 * noise(x / 0.21, y / 0.21, seed + 236);
     if (o.snow > 0.3 + 2 * e && cut < 0.1) return ON.SNOW;
-    if (cut < 0.06 + e * 0.5) { if (o.soil > (o.worn ? 0.13 : 0.05) + e) return steep > 1.15 + 4 * e ? ON.SOIL : grows(o, x, y, fine); }
+    if (cut < 0.06 + e * 0.5) { if (o.soil * (o.worn ? 1 : thin) > (o.worn ? 0.13 : 0.06) + e) return steep > 1.15 + 4 * e ? ON.SOIL : grows(o, x, y, fine); }
     // (A film of silt between the stones is not soil yet.)
     const film = o.worn && o.soil < 0.13 && cut < 0.06 + e * 0.5;
     let c = cut + e;
-    if (!film && o.soil > 0.02 && c < o.soil) return ON.SOIL;
+    if (!film && o.soil > 0.02 && c < o.soil && (o.worn || o.soil * thin > 0.045)) return ON.SOIL;
     c -= cut < 0.06 + e * 0.5 ? cut : Math.max(0, o.soil); if (o.sand > 0.02 && c < o.sand - 0.05 + 2 * e) return ON.SAND;
     c -= Math.max(0, o.sand); if (c < o.gravel - 0.03) return o.worn ? ON.GRAVEL : steep > 0.92 + 2 * e ? ON.ROCK : ON.SCREE; // (Where it is steeper than broken stone can lie, the face itself shows.)
    

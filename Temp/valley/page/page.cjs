@@ -16,15 +16,15 @@ async function open(L, start, opt = {}) {
   const helpers = makeHelpers(opt.helpers ?? clamp((navigator.hardwareConcurrency || 4) - 1, 1, 6), start), S = { W: 600, H: 323, looks: 2, sun: toSun(238, 46), mode: 0, calm: false, wind: 1, fine: 1 }, T0 = performance.now(), log = [];
   const note = (what) => { log.push([what, Math.round(performance.now() - T0)]); }; await helpers.every({ kind: 'land', L }); note('helpers have the land');
   // ---- What is kept: squares of ground, stones and tufts, by name.
-  const kept = new Map(); let turn = 0, version = 0, wanted = [], lo = 1e9, hi = -1e9; for (const z of L.wide.Z) { if (z < lo) lo = z; if (z > hi) hi = z; }
+  const costs = {}; const kept = new Map(); let turn = 0, version = 0, wanted = [], lo = 1e9, hi = -1e9; for (const z of L.wide.Z) { if (z < lo) lo = z; if (z > hi) hi = z; }
   const get = (key, near, msg, make) => { let o = kept.get(key); if (o === undefined) { o = { o: null, asked: false, used: 0, old: null }; kept.set(key, o); } o.used = turn; if (o.o === null && !o.asked) wanted.push({ near, o, msg, make, key }); return o; };
-  const send = () => { if (!wanted.length) return; if (!wanted.sorted) { wanted.sort((a, b) => a.near - b.near); wanted.sorted = true; } let n = 0; for (; n < wanted.length; n += 1) { const w = wanted[n], h = helpers.free(S.ahead ?? 2); if (!h) break; w.o.asked = true; helpers.ask(h, w.msg).then((got) => { w.o.asked = false; if (kept.get(w.key) !== w.o) { send(); return; } if (w.o.stale) { w.o.stale = false; send(); return; } w.o.o = w.make(got); w.o.lo = got.lo; w.o.hi = got.hi; w.o.lots = got.lots; w.o.thick = got.thick; version += 1; if (w.o.old) { C.drop(w.o.old); w.o.old = null; } send(); }); } wanted.splice(0, n); };
+  const send = () => { if (!wanted.length) return; if (!wanted.sorted) { wanted.sort((a, b) => a.near - b.near); wanted.sorted = true; } let n = 0; for (; n < wanted.length; n += 1) { const w = wanted[n], h = helpers.free(S.ahead ?? 2); if (!h) break; w.o.asked = true; helpers.ask(h, w.msg).then((got) => { w.o.asked = false; const c = costs[w.msg.kind] ??= [0, 0]; c[0] += got.ms; c[1] += 1; if (kept.get(w.key) !== w.o) { send(); return; } if (w.o.stale) { w.o.stale = false; send(); return; } w.o.o = w.make(got); w.o.lo = got.lo; w.o.hi = got.hi; w.o.lots = got.lots; w.o.thick = got.thick; version += 1; if (w.o.old) { C.drop(w.o.old); w.o.old = null; } send(); }); } wanted.splice(0, n); };
   // (A helper that is done takes the next thing at once, whatever the picture is doing.)
   const forget = () => { if (C.bytes < 5e8 && kept.size < 9000) return; for (const [k, o] of kept) if (o.used < turn - 200 && !o.asked) { C.drop(o.o); kept.delete(k); } };
 
   // ---- The fields over all the land, and what the sun does to them.
   let sunFor = '', sky = null, water = null; const treesAsked = helpers.last({ kind: 'stand' }).then(async ({ S: all }) => { land.trees = all; await helpers.every({ kind: 'standing', S: all }); note('who stands where'); }); const waterAsked = helpers.one({ kind: 'water' }).then((w) => { water = C.water(w.buf, w.parts); note('the water'); });
-  const columns = helpers.one({ kind: 'columns' }).then((c) => { C.field('uCols', 'ten', FINE, FINE, c.cols); C.field('uSkin', 'eight', FINE, FINE, c.skin); C.field('uWide', 'eight', WIDE, WIDE, c.wide); C.field('uHigh', 'half', FINE, FINE, c.high); C.field('uWideZ', 'half', WIDE, WIDE, c.wideZ); note('the columns'); });
+  const columns = helpers.one({ kind: 'columns' }).then((c) => { C.field('uCols', 'ten', FINE, FINE, c.cols); C.field('uRiver', 'two', 128, 128, c.river); C.field('uSkin', 'eight', FINE, FINE, c.skin); C.field('uWide', 'eight', WIDE, WIDE, c.wide); C.field('uHigh', 'half', FINE, FINE, c.high); C.field('uWideZ', 'half', WIDE, WIDE, c.wideZ); note('the columns'); });
   const tones = helpers.one({ kind: 'tone' }).then((t) => { C.field('uToneN', 'eight', FINE / 4, FINE / 4, t.near); C.field('uToneW', 'eight', WIDE, WIDE, t.far); note('the tones'); });
   let sunWait = Promise.resolve();
   function sunTo(sun) {
@@ -33,7 +33,7 @@ async function open(L, start, opt = {}) {
     const h = Math.hypot(s[0], s[1]) || 1e-6, a = [s[0] / h, s[1] / h], k = makeSky(s, { right: [a[1], -a[0], 0], down: [0, 0, -1], ahead: [a[0], a[1], 0], half: 1 }), p = k.parts();
     const day = clamp(s[2] / 0.35), mid = [0, 8, 16].map((b) => lerp((k.top >>> b) & 255, (k.low >>> b) & 255, 0.5) / 255), top = Math.max(...mid);
     const ramp = new Float32Array(45); for (let n = 0; n < 15; n += 1) for (let c = 0; c < 3; c += 1) ramp[n * 3 + c] = p.ramp[n * 4 + c] / 255;
-    sky = { k: [p.strong, p.lit, p.pale, p.twilight], top: rgb(p.topInk), low: rgb(p.lowInk), dusk: rgb(p.dusk), ramp, peak: p.peak, by: p.by, sunK: 0.9 * k.sunK, skyK: lerp(0.44, 0.45, day), sunInk: k.sunInk, skyInk: mid.map((v) => lerp(1, v / top, 0.55)), far: lerp(6500, 9500, day), day };
+    sky = { k: [p.strong, p.lit, p.pale, p.twilight], top: rgb(p.topInk), low: rgb(p.lowInk), dusk: rgb(p.dusk), ramp, peak: p.peak, by: p.by, sunK: lerp(1.08, 0.9, day) * k.sunK, skyK: lerp(1.12, 0.47, day), sunInk: k.sunInk, skyInk: mid.map((v) => lerp(1, v / top, 0.55)), far: lerp(3800, 5600, day), day };
     const GW = 512, GH = 128, g = new Uint8Array(GW * GH * 4), hz = new Uint8Array(256 * 4); for (let y = 0; y < GH; y += 1) for (let x = 0; x < GW; x += 1) { const t = ((x + 0.5) / GW) * 2 * Math.PI, z = ((y + 0.5) / GH) ** 2, r = Math.sqrt(Math.max(0, 1 - z * z)); g[(y * GW + x) * 4] = 255 * p.glow(Math.cos(t) * r, Math.sin(t) * r, z); }
     for (let n = 0; n < 256; n += 1) { const t = ((n + 0.5) / 256) * 2 * Math.PI, c = k.at(Math.cos(t) * 0.9995, Math.sin(t) * 0.9995, 0.03, 0.5); hz[n * 4] = c & 255; hz[n * 4 + 1] = (c >>> 8) & 255; hz[n * 4 + 2] = (c >>> 16) & 255; hz[n * 4 + 3] = 255; }
     C.field('uGlowMap', 'eight', GW, GH, g, true); C.field('uHazeInk', 'eight', 256, 1, hz, true);
@@ -48,7 +48,7 @@ async function open(L, start, opt = {}) {
     // (The sun's squares stand still until one has gone a step of theirs (1 m the near one, 6 m the wide one), and are only then drawn again; so nothing in them swims, and most pictures cost no shadows at all; their middle is a little ahead of the feet, for behind one nothing is seen.)
     const squares = RS.map((r) => { const R = r * 1.25, texel = (2 * R) / C.SM, m = [cam.x + ahead[0] * r * 0.45, cam.y + ahead[1] * r * 0.45, cam.z - Math.min(over, 60)], step = texel * 64, snap = (v) => Math.floor(v / step) * step, a = snap(dot(m, su)), b = snap(dot(m, sv)), c = snap(dot(m, s)); names.push([a, b, c].join()); return [a - dot(at, su), b - dot(at, sv), c - dot(at, s), 1 / R]; }), v0 = 0; void v0;
     const u = dot(s, right), v = dot(s, down), w = dot(s, ahead), core = w > 0.05 ? [u / w, v / w, sky.peak, sky.by] : [0, 0, 0, 1];
-    return { names, at, right, down, ahead, half, sun: s, su, sv, squares, over, cell, near: clamp(over * 0.05, 0.08, 6), time: cam.t ?? 0, wind: S.calm ? 0 : S.wind, mode: S.mode, land: [HALF, L.ox, L.oy, WIDE * WD], sunInk: sky.sunInk, skyInk: sky.skyInk, sunK: sky.sunK, skyK: sky.skyK, far: sky.far, day: sky.day, sky: { ...sky, core }, full: [15 * S.fine, 260] };
+    return { names, at, right, down, ahead, half, sun: s, su, sv, squares, over, cell, near: clamp(over * 0.05, 0.08, 6), time: cam.t ?? 0, wind: S.calm ? 0 : S.wind, mode: S.mode, land: [HALF, L.ox, L.oy, WIDE * WD], sunInk: sky.sunInk, skyInk: sky.skyInk, sunK: sky.sunK, skyK: sky.skyK, far: sky.far, day: sky.day, sky: { ...sky, core }, full: [15 * S.fine * (S.pop === 1 ? 0.5 : 1), 260], plant: S.pop === 2 ? 1 : 0, mist: cam.mist ?? S.mist ?? 0 };
   }
   /** What is to be seen from there, out of what is kept; what is missing is asked for. */
   /** How much a thing there stands against the sky: 1 not at all, to 4 wholly (then its leaves and blades go two levels later). */
@@ -91,6 +91,7 @@ async function open(L, start, opt = {}) {
     }
     if (water) for (const p of water.parts) { const b = p.box; if (gap(b[0], b[1], 1) < 9000 && !outside(b[0], b[1], b[2] - 1, b[3], b[4], b[5] + 1)) out.water.push(p); }
     for (const p of plots) if (p.face) out.water.push(p.face);
+    const nearFirst = (a, b) => a.reach - b.reach || Math.abs(a.x - ex) + Math.abs(a.y - ey) - Math.abs(b.x - ex) - Math.abs(b.y - ey); out.ground.sort(nearFirst); // (What is near hides what is far, which is then not lit for nothing.)
     stats.wait = wanted.length; send(); forget(); return out;
   }
   // ---- Digging. The first dig makes a plot of 40 by 40 m round it; later ones in it go on in it. One helper works it, and what has become of it goes round to the others before any square is asked for anew.
@@ -110,6 +111,6 @@ async function open(L, start, opt = {}) {
   /** Drawn only when all of it is there: for stills, films and checks. */
   async function still(cam) { const e0 = performance.now(); let first = null; await Promise.all([columns, tones, treesAsked, waterAsked, sunWait]); while (C.hand(50)); for (;;) { const e = (C.size(S.W, S.H, S.looks), eye(cam)); look(e); if (first === null && stats.wait === 0 && helpers.waits() === 0) first = performance.now() - e0; if (stats.wait === 0 && helpers.waits() === 0) break; await new Promise((r) => setTimeout(r, 4)); } const t = performance.now(), px = draw(cam); if (!px) C.finish(); return { px, ms: performance.now() - t, waited: first }; }
   sunTo(S.sun); while (!C.ready()) await new Promise((r) => setTimeout(r, 10)); note('the card\'s programs');
-  return { plots, makePlot, onward, dig, meet, set digSpeed(v) { digSpeed = v; }, L, land, C, S, stats, draw, still, sunTo, helpers, kept, log, ready: Promise.all([columns, tones, treesAsked, waterAsked]).then(() => sunWait), clear: (test) => { for (const [k, o] of kept) if (test(k)) { C.drop(o.o); kept.delete(k); } } };
+  return { costs, plots, makePlot, onward, dig, meet, set digSpeed(v) { digSpeed = v; }, L, land, C, S, stats, draw, still, sunTo, helpers, kept, log, ready: Promise.all([columns, tones, treesAsked, waterAsked]).then(() => sunWait), clear: (test) => { for (const [k, o] of kept) if (test(k)) { C.drop(o.o); kept.delete(k); } } };
 }
-module.exports = { open, unpack, SCENES, DITCH, toSun, by, DEG, clamp, smooth };
+module.exports = { path: require('../scenes.cjs').path, open, unpack, SCENES, DITCH, toSun, by, DEG, clamp, smooth };

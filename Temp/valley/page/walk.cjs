@@ -7,7 +7,7 @@ module.exports = function walk(P, V, Q) {
   const fit = () => { const [W, H] = CELLS[size]; S.W = W; S.H = H; const k = Math.max(0.25, Math.min(innerWidth / W, innerHeight / H)), n = k >= 1 ? Math.floor(k * devicePixelRatio) / devicePixelRatio : k; canvas.style.width = `${W * n}px`; canvas.style.height = `${H * n}px`; };
   // (The sun over a day at such a latitude: low in the east at six, half way up at noon in the south, low in the west in the evening.)
   const sunAt = (h) => toSun(180 + (h - 12) * 14.2, Math.max(1.5, 52 * Math.cos(((h - 12) / 14.4) * Math.PI)));
-  P.sunTo(sunAt(hour)); addEventListener('resize', fit); fit();
+  const mistAt = (h) => clamp((8.6 - h) / 1.6, 0, 1); P.sunTo(sunAt(hour)); addEventListener('resize', fit); fit();
   canvas.addEventListener('click', () => { if (!held) canvas.requestPointerLock?.(); }); document.addEventListener('pointerlockchange', () => { held = document.pointerLockElement === canvas; if (!held) digging = 0; });
   addEventListener('mousemove', (e) => { if (!held) return; cam.yaw -= e.movementX * 0.0022; cam.pitch = clamp(cam.pitch - e.movementY * 0.0022, -1.5, 1.4); }); addEventListener('mousedown', () => { if (held) digging = performance.now(); }); addEventListener('mouseup', () => { digging = 0; });
   let sunLate = 0; addEventListener('wheel', (e) => { hour = clamp(hour + Math.sign(e.deltaY) * 0.25, 5.5, 18.5); clearTimeout(sunLate); sunLate = setTimeout(() => P.sunTo(sunAt(hour)), 180); }, { passive: true });
@@ -24,7 +24,7 @@ module.exports = function walk(P, V, Q) {
     // (Nothing halts the page: what the helpers have worked out is handed to the card a little at a time; and where the card is too slow, less grows far off, the same things first.)
     C.hand(Math.max(2.5, dt * 150)); const mid = runs.slice().sort((a, b) => a - b)[runs.length >> 1]; if (weak === false && (/swiftshader|llvmpipe|software|basic render/i.test(C.name) || (runs.length > 40 && mid > 110))) { weak = true; S.ahead = 24; S.looks = 1; S.fine = 0.5; S.sharp = 0.6; size = Math.min(size, 0); fit(); $('say').textContent = 'No graphics card here, or a very slow one: the valley is drawn with fewer looks, and less grows far off.'; }
     if (weak !== true && stats.card !== null) { slow += (stats.card - slow) * 0.05; if (slow > 9 && S.fine > 0.5) S.fine -= 0.004; else if (slow < 6 && S.fine < 1) S.fine += 0.002; }
-    P.draw(cam); if (!first && stats.wait === 0 && C.waits() === 0) { first = performance.now(); P.first = first - P.begun; }
+    cam.mist = mistAt(hour); P.draw(cam); if (!first && stats.wait === 0 && C.waits() === 0) { first = performance.now(); P.first = first - P.begun; }
     if (tell) { const m = runs.slice().sort((a, b) => a - b), at = (k) => m[Math.min(m.length - 1, Math.floor(m.length * k))].toFixed(1); $('tell').textContent = `${C.name}\ncard ${stats.card === null ? (C.clocked ? '...' : 'not told by this browser') : `${stats.card.toFixed(1)} ms`}   page ${stats.cpu.toFixed(1)} ms   from picture to picture ${at(0.5)} ms, one in twenty ${at(0.95)}, most ${at(1)}\n${(C.counts.tris / 1e6).toFixed(2)} million faces in ${C.counts.draws} lots   ${Math.round(C.bytes / 1e6)} MB   ${stats.wait} squares awaited\nmade in ${(P.made / 1000).toFixed(1)} s, whole picture after ${first ? ((first - P.begun) / 1000).toFixed(1) : '...'} s   hour ${hour.toFixed(2)}   ${cam.x.toFixed(0)}, ${cam.y.toFixed(0)}, ${(up ?? 0).toFixed(0)} m up`; } else if ($('tell').textContent) $('tell').textContent = '';
   }
   P.cam = cam; requestAnimationFrame(frame);

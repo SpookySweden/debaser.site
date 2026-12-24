@@ -14,8 +14,8 @@ function stand(land) {
     const a = land.high(x + 1.5, y) - land.high(x - 1.5, y), b = land.high(x, y + 1.5) - land.high(x, y - 1.5), steep = Math.sqrt(a * a + b * b) / 3; if (steep > 0.85) continue;
     // (Seeds come with the water and with each other: groves, and gaps between them. Beside running water every other one that can; in wet hollows of the slopes some; elsewhere one here and there.)
     const grove = noise(x / 47, y / 47, seed + 704) + 0.5 * noise(x / 17, y / 17, seed + 705), near = beside ? 1 : 0, wet = smooth((o.wet - 0.42) / 0.3) * (1 - 0.75 * smooth((o.wet - 0.86) / 0.1)), slope = smooth((steep - 0.14) / 0.2);
-    const come = 0.5 * (near * smooth((grove + 0.42) / 0.5) * 0.85 + slope * wet * smooth((grove - 0.05) / 0.4) * 0.8 + (1 - slope) * wet * smooth((grove - 0.62) / 0.3) * 0.5 + 0.006); if (r > come) continue;
-    const luck = rnd(i, j, seed + 706), years = 4 + Math.floor(15 * luck * (0.55 + 0.45 * rnd(i, j, seed + 707))), good = clamp(0.5 + 0.5 * wet + 0.25 * near) * clamp(0.45 + o.soil), high = (0.75 + years * 0.52) * good;
+    const come = 0.55 * (near * smooth((grove + 0.5) / 0.5) * 0.95 + slope * wet * smooth((grove - 0.05) / 0.4) * 0.8 + (1 - slope) * wet * smooth((grove - 0.62) / 0.3) * 0.5 + 0.006); if (r > come) continue;
+    const luck = rnd(i, j, seed + 706), years = 4 + Math.floor(15 * luck * (0.55 + 0.45 * rnd(i, j, seed + 707))), good = clamp(0.5 + 0.5 * wet + 0.25 * near) * clamp(0.45 + o.soil), high = (0.75 + years * 0.58) * good;
     const t = { x, y, z: land.ground(x, y).z, years, high, wide: high * 0.36 + 0.35, no: hash(i, j, seed + 708) & 0xffffff, dead: years > 13 && rnd(i, j, seed + 709) < 0.16 ? 1 : 0, wet: good, i, j }; at.set(j * n + i, t); all.push(t);
   }
   // (The bigger ones first: whoever stands under one of them is kept small, and right beneath it does not live.)

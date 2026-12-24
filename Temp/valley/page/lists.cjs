@@ -8,6 +8,8 @@ const { ON } = require('../land.cjs'), { grow, T } = require('../trees.cjs');
 const TL = 32, TN = TL + 1, FINEST = 1 / 16, TOPL = 10, TILE = 28; // (bytes a corner)
 const SIZES = [0.035, 0.065, 0.12, 0.23, 0.45, 0.85], SCH = 64, SNET = SIZES.map((s) => s * 1.55), STONE = 8, GROUPS = 4; // (numbers a stone)
 const TNET = 0.2, TSQ = 4, RANKS = 5, TUFT = 7;
+/** The most of each size that lies on ground wholly grown over. */
+const GREEN = [0, 0.04, 0.06, 0.06, 0.05, 0.012];
 const LIES = { [ON.GRAVEL]: [0.75, 0.75, 0.6, 0.28, 0.05, 0.004], [ON.SCREE]: [0.8, 0.85, 0.8, 0.62, 0.34, 0.1], [ON.ROCK]: [0.12, 0.15, 0.12, 0.08, 0.03, 0.01], [ON.SAND]: [0.05, 0.04, 0.015, 0.004, 0, 0], [ON.SOIL]: [0.12, 0.09, 0.05, 0.02, 0.004, 0], [ON.HEATH]: [0, 0.02, 0.03, 0.03, 0.025, 0.006], [ON.DRY]: [0, 0, 0.008, 0.008, 0.007, 0.002], [ON.GRASS]: [0, 0, 0.001, 0.001, 0.0015, 0.0006], [ON.SEDGE]: [0, 0, 0, 0.001, 0.002, 0], [ON.REED]: [0, 0, 0, 0, 0, 0], [ON.SNOW]: [0, 0, 0, 0.004, 0.01, 0.01], [ON.MOSS]: [0, 0, 0, 0, 0, 0] };
 /** What grows: how tall, how many of its places are taken. (Its blades, their width and how they lean: the card's, shaders.cjs, by the same number.) */
 const GROW = { [ON.GRASS]: { tall: 0.3, all: 1 }, [ON.DRY]: { tall: 0.38, all: 0.62 }, [ON.HEATH]: { tall: 0.34, all: 0.55 }, [ON.SEDGE]: { tall: 0.62, all: 0.75 }, [ON.REED]: { tall: 1.55, all: 0.7 } };
@@ -49,17 +51,17 @@ function lists(land) {
     const size = SIZES[c], net = SNET[c], a = list(), sq = net * SCH, x0 = i * sq, y0 = j * sq;
     if (c < 2 && sq < 12 && grownOver(x0, y0, sq)) return done(a);
     // (In sixteen lots of 16 x 16 places, so that only the near ones need be drawn as full shapes.)
-    const per = SCH / GROUPS, lots = [0]; for (let lot = 0; lot < GROUPS * GROUPS; lot += 1, lots.push(a.length / STONE)) for (let b = ((lot / GROUPS) | 0) * per, b1 = b + per; b < b1; b += 1) for (let d = (lot % GROUPS) * per, d1 = d + per; d < d1; d += 1) {
-      const I = i * SCH + d, J = j * SCH + b, r = rnd(I, J, seed + 300 + c); if (r > 0.86) continue;
+    const per = SCH / GROUPS, lots = [0]; for (let lot = 0; lot < GROUPS * GROUPS; lot += 1, lots.push(a.length / STONE)) { const most = grownOver(x0 + (lot % GROUPS) * per * net, y0 + ((lot / GROUPS) | 0) * per * net, per * net) ? GREEN[c] : 0.86; for (let b = ((lot / GROUPS) | 0) * per, b1 = b + per; b < b1; b += 1) for (let d = (lot % GROUPS) * per, d1 = d + per; d < d1; d += 1) {
+      const I = i * SCH + d, J = j * SCH + b, r = rnd(I, J, seed + 300 + c); if (r > most) continue;
       const x = (I + 0.15 + 0.7 * rnd(I, J, seed + 310 + c)) * net, y = (J + 0.15 + 0.7 * rnd(I, J, seed + 320 + c)) * net;
       const lumps = clamp(1 + 0.9 * noise(x / (size * 14), y / (size * 14), seed + 330 + c)); if (r > 0.85 * lumps) continue;
       land.ground(x, y, G); const z = G.z, cut = G.cut; land.matter(x, y, G); const { gx, gy } = steepAt(x, y, z), steep = Math.sqrt(gx * gx + gy * gy);
       if (steep > 1.3) continue;
-      const on = land.top(G, x, y, cut, steep, 0.05);
+      const on = land.top(G, x, y, cut, steep, 0.05, overOf(x, y, z));
       if (r > LIES[on][c] * lumps) continue;
       const n = 1 / Math.sqrt(1 + gx * gx + gy * gy), round = on === ON.GRAVEL || (cut > 0.05 && G.worn > 0) ? 1 : 0;
       lay(a, x0, y0, x, y, z, size * (0.62 + 0.75 * rnd(I, J, seed + 340 + c)), round, hash(I, J, seed + 350 + c), -gx * n, -gy * n);
-    }
+    } }
     return { ...done(a), lots };
   }
   const BK = [0, 0, 0, 0, 0], WALL = 0.1;
@@ -98,8 +100,10 @@ function lists(land) {
     for (let b = 0; b < n; b += 1) for (let d = 0; d < n; d += 1) {
       const I = i * n + d, J = j * n + b, rank = rnd(I, J, seed + 405); if (rank >= hi || rank < low) continue;
       const x = (I + rnd(I, J, seed + 401)) * TNET, y = (J + rnd(I, J, seed + 402)) * TNET, taken = rnd(I, J, seed + 403);
-      if (taken > clamp(1.05 + 0.5 * noise(x / 1.1, y / 1.1, seed + 404))) continue;
-      land.ground(x, y, G); const z = G.z, cut = G.cut; const down = M.dug === null ? 0 : M.dug.turf(x, y); if (cut > 0.3 && down < 0.4) continue; land.matter(x, y, G); if (down >= 0.4) { G.loose = 0; }
+      land.ground(x, y, G); const z = G.z, cut = G.cut, beside = land.channel(x, y), over = beside.reach === 0 ? z - beside.ws : 9;
+      // (WHERE THE LAST FLOOD STOOD it left what floated on it: sticks and stalks, lying in a line along its edge, thickest in the bays.)
+      if (over > 0.62 && over < 1.5 && taken < 0.62 * smooth(1 - Math.abs(over - 1.02 - 0.1 * noise(x / 7, y / 7, seed + 411)) / 0.17) * clamp(0.35 + 1.3 * noise(x / 5, y / 5, seed + 412)) && !(M.dug !== null && M.dug.has(x, y))) { if (z < a.lo) a.lo = z; if (z + 0.4 > a.hi) a.hi = z + 0.4; a.push(x - x0, y - y0, z + 0.03, 12, rank, 0.10 + 0.16 * rnd(I, J, seed + 406), hash(I, J, seed + 408) & 0xffffff); continue; }
+      const down = M.dug === null ? 0 : M.dug.turf(x, y); if (cut > 0.3 && down < 0.4) continue; land.matter(x, y, G); if (down >= 0.4) { G.loose = 0; }
       const { gx, gy } = steepAt(x, y, z), steep = Math.sqrt(gx * gx + gy * gy), on = down >= 0.4 ? (taken < 0.5 && steep < 1.1 ? ON.GRASS : -1) : land.top(G, x, y, cut, steep, 0.05), kind = GROW[on]; // (What came down with its bank goes on growing where it lies, bent over.)
       if (kind === undefined || taken > kind.all * clamp(1.05 + 0.5 * noise(x / 1.1, y / 1.1, seed + 404))) continue;
       const c = land.channel(x, y); if (c.reach >= 0 && c.ws > z + (on === ON.REED ? 0.5 : 0.03)) continue;
@@ -126,18 +130,18 @@ function lists(land) {
     return { wood: Float32Array.from(wood.flat()).buffer, leaves: Float32Array.from(leaves.flat()).buffer, thick, lo, hi };
   }
 
-  /** The running water's own face, every reach: 7 corners across at each step; x, y, z, how far along, how far across, its fall, how deep it is there. In stretches of 32 steps, each with its middle, so what is out of sight is left out. */
+  /** The running water's own face, every reach: 7 corners across at each step; x, y, z, how far along, how far across, its fall, how deep it is there, its mud, and how far from here its true edge lies (two). In stretches of 32 steps, each with its middle, so what is out of sight is left out. */
   function water() {
     const v = [], parts = [];
     L.reaches.forEach((r) => {
       const st = r.step ?? 1, P = r.P;
       for (let q0 = 0; q0 < P.length - 1; q0 += 32) {
-        const first = v.length / 8, q1 = Math.min(P.length - 1, q0 + 32); let [lx, ly, lz, hx, hy, hz] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+        const first = v.length / 10, q1 = Math.min(P.length - 1, q0 + 32); let [lx, ly, lz, hx, hy, hz] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
         for (let q = q0; q <= q1; q += 1) {
           const p = P[q], a = P[Math.max(0, q - 1)], b = P[Math.min(P.length - 1, q + 1)], dx = b.x - a.x, dy = b.y - a.y, l = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / l, ny = dx / l, w = r.half + (r.half > 2 ? 1.6 : 0.5);
           // (Where the water truly ends on each side: from far off that is where its face ends too.)
           const edge = (side) => { let e = w; for (let u = w; u > 0; u -= w / 24) { if (land.wetAt(p.x + nx * u * side, p.y + ny * u * side) > 0.02) { e = u; break; } } return e; }, eL = st === 1 ? edge(-1) : r.half, eR = st === 1 ? edge(1) : r.half;
-          for (let m = 0; m < 7; m += 1) { const t = m / 3 - 1, u = t * w, far = t < 0 ? t * eL : t * eR, X = p.x + nx * u, Y = p.y + ny * u, deep = st === 1 ? Math.max(0.02, land.wetAt(p.x + nx * far, p.y + ny * far)) : 0.7 * (1 - t * t); v.push(X, Y, p.ws, q * st, u, p.fall, deep, far - u); }
+          for (let m = 0; m < 7; m += 1) { const t = m / 3 - 1, u = t * w, far = t < 0 ? t * eL : t * eR, X = p.x + nx * u, Y = p.y + ny * u, deep = st === 1 ? Math.max(0.02, land.wetAt(p.x + nx * far, p.y + ny * far)) : 0.7 * (1 - t * t); v.push(X, Y, p.ws, q * st, u, p.fall, deep, 0, nx * (far - u), ny * (far - u)); }
           lx = Math.min(lx, p.x - w); hx = Math.max(hx, p.x + w); ly = Math.min(ly, p.y - w); hy = Math.max(hy, p.y + w); lz = Math.min(lz, p.ws); hz = Math.max(hz, p.ws);
         }
         parts.push([first, q1 - q0, lx, ly, lz, hx, hy, hz]);

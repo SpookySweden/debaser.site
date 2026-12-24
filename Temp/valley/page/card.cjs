@@ -14,13 +14,13 @@ module.exports = function card(canvas, seed) {
   const ready = () => { for (const [k, q] of Object.entries(P)) { if (q.u) continue; if (late && !gl.getProgramParameter(q.p, late.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) throw new Error(`${k}: ${gl.getShaderInfoLog(q.a) || ''}${gl.getShaderInfoLog(q.b) || ''}${gl.getProgramInfoLog(q.p) || ''}`); q.u = {}; const n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i += 1) { const s = gl.getActiveUniform(q.p, i).name.replace('[0]', ''); q.u[s] = gl.getUniformLocation(q.p, s); } } return true; };
 
   // ---- Fields: pictures of numbers all over the land, handed over some rows at a time.
-  const T = {}, UNIT = {}, units = ['uCols', 'uSkin', 'uWide', 'uFarN', 'uFarW', 'uBounce', 'uHazeInk', 'uGlowMap', 'uHigh', 'uWideZ', 'uToneN', 'uToneW', 'uSh0', 'uSh1']; units.forEach((u, n) => { UNIT[u] = n; }); // (unit 14, 15: the picture under the water and its depth)
+  const T = {}, UNIT = {}, units = ['uCols', 'uSkin', 'uWide', 'uFarN', 'uFarW', 'uBounce', 'uHazeInk', 'uGlowMap', 'uHigh', 'uWideZ', 'uToneN', 'uToneW', 'uSh0', 'uSh1']; units.forEach((u, n) => { UNIT[u] = n; }); // (`uRiver` is told by the cells alone, and has a place of its own only while they are worked out.) // (unit 14, 15: the picture under the water and its depth)
   const KINDS = { ten: [gl.RGB10_A2, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV, 1], eight: [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, 4], one: [gl.R32F, gl.RED, gl.FLOAT, 1], half: [gl.R16F, gl.RED, gl.FLOAT, 1], two: [gl.RG16F, gl.RG, gl.FLOAT, 2] };
   const jobs = [];
   function field(unit, kind, w, h, data, round = false) {
     const [inner, form, type, per] = KINDS[kind]; let t = T[unit];
-    if (!t || t.w !== w || t.h !== h) { t = { t: gl.createTexture(), w, h }; T[unit] = t; gl.activeTexture(gl.TEXTURE0 + UNIT[unit]); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texStorage2D(gl.TEXTURE_2D, 1, inner, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, round ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
-    const rows = Math.max(1, Math.floor(400000 / w)); for (let y = 0; y < h; y += rows) { const n = Math.min(rows, h - y); jobs.push(() => { gl.activeTexture(gl.TEXTURE0 + UNIT[unit]); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, form, type, data, y * w * per); }); }
+    if (!t || t.w !== w || t.h !== h) { t = { t: gl.createTexture(), w, h }; T[unit] = t; gl.activeTexture(gl.TEXTURE0 + (UNIT[unit] ?? 0)); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texStorage2D(gl.TEXTURE_2D, 1, inner, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, round ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+    const rows = Math.max(1, Math.floor(400000 / w)); for (let y = 0; y < h; y += rows) { const n = Math.min(rows, h - y); jobs.push(() => { gl.activeTexture(gl.TEXTURE0 + (UNIT[unit] ?? 0)); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, form, type, data, y * w * per); if (UNIT[unit] === undefined && T.uCols) gl.bindTexture(gl.TEXTURE_2D, T.uCols.t); }); }
   }
   /** Some of what waits to be handed over; whether there is more. */
   const hand = (ms) => { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < ms) jobs.shift()(); return jobs.length > 0; };
@@ -44,11 +44,11 @@ module.exports = function card(canvas, seed) {
     return { g, n, size: b.byteLength, v: vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, g); attr(1, 4, gl.FLOAT, false, per, 0, 1); attr(2, 3, gl.FLOAT, false, per, 16, 1); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, B.blade); }), few: vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, g); attr(1, 4, gl.FLOAT, false, per, 0, 1); attr(2, 3, gl.FLOAT, false, per, 16, 1); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, B.thin); }) };
   }
   /** The running water: one row of corners for all of it, and where each stretch begins. */
-  function water(b, parts) { const g = buf(b); bytes += b.byteLength; return { g, size: b.byteLength, n: parts.length, parts: parts.map((p) => ({ box: p.slice(2), n: p[1], v: vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, g); attr(0, 4, gl.FLOAT, false, 32, p[0] * 32); attr(1, 4, gl.FLOAT, false, 32, p[0] * 32 + 16); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, B.water); }) })) }; }
+  function water(b, parts) { const g = buf(b); bytes += b.byteLength; return { g, size: b.byteLength, n: parts.length, parts: parts.map((p) => ({ box: p.slice(2), n: p[1], v: vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, g); attr(0, 4, gl.FLOAT, false, 40, p[0] * 40); attr(1, 4, gl.FLOAT, false, 40, p[0] * 40 + 16); attr(2, 2, gl.FLOAT, false, 40, p[0] * 40 + 32); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, B.water); }) })) }; }
   /** A square's trees: branches, and leaves. */
   function trees(o) { const make = (b) => { const n = b.byteLength / 32; if (!n) return null; const g = buf(b); bytes += b.byteLength; return { g, n, size: b.byteLength, v: vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, g); attr(1, 4, gl.FLOAT, false, 32, 0, 1); attr(2, 4, gl.FLOAT, false, 32, 16, 1); }) }; }; return { wood: make(o.wood), leaves: make(o.leaves), thick: o.thick, size: 0 }; }
   /** ...and in a ditch: its face as the helper has it, three corners at a time. */
-  function pool(b) { const g = buf(b); bytes += b.byteLength; return { g, size: b.byteLength, tri: b.byteLength / 32, v: vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, g); attr(0, 4, gl.FLOAT, false, 32, 0); attr(1, 4, gl.FLOAT, false, 32, 16); }) }; }
+  function pool(b) { const g = buf(b); bytes += b.byteLength; return { g, size: b.byteLength, tri: b.byteLength / 40, v: vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, g); attr(0, 4, gl.FLOAT, false, 40, 0); attr(1, 4, gl.FLOAT, false, 40, 16); attr(2, 2, gl.FLOAT, false, 40, 32); }) }; }
   function drop(o) { if (!o) return; if (o.thick) { drop(o.wood); drop(o.leaves); return; } bytes -= o.size; if (o.g) gl.deleteBuffer(o.g); for (const v of [o.v, o.few, o.far, ...(o.parts ?? []).map((p) => p.v)]) if (v) gl.deleteVertexArray(v); }
 
   // ---- What it draws into: the picture's looks (each four times asked along an edge), and the sun's two squares.
@@ -69,9 +69,9 @@ module.exports = function card(canvas, seed) {
   /** A program made ready for this picture: all that is the same for everything it draws. */
   function use(k, e, light) {
     on = P[k]; on.k = `${k}${light || ''}`; gl.useProgram(on.p);
-    set.f3('uEye', ...e.at); set.f3('uRight', ...e.right); set.f3('uDown', ...e.down); set.f3('uAhead', ...e.ahead); set.f3('uSun', ...e.sun); const foc = (F.w / 2) / e.half; set.f4('uLens', 1 / e.half, (F.w / F.h) / e.half, e.near, foc); set.f1('uTime', e.time); set.f1('uCell', F.looks); set.f1('uWind', e.wind); set.i1('uMode', e.mode); set.f1('uLight', light); set.f1('uOver', e.over);
+    set.f3('uEye', ...e.at); set.f3('uRight', ...e.right); set.f3('uDown', ...e.down); set.f3('uAhead', ...e.ahead); set.f3('uSun', ...e.sun); const foc = (F.w / 2) / e.half; set.f4('uLens', 1 / e.half, (F.w / F.h) / e.half, e.near, foc); set.f1('uTime', e.time); set.f1('uTime2', e.time); set.f1('uMist', e.mist); set.f1('uCell', F.looks); set.f1('uWind', e.wind); set.i1('uMode', e.mode); set.f1('uLight', light); set.f1('uOver', e.over);
     for (const n of [0, 1]) set.f4(`uS${n}`, ...e.squares[n]); set.f3('uSU', ...e.su); set.f3('uSV', ...e.sv);
-    set.f4('uLand', ...e.land); set.f3('uSunInk', ...e.sunInk); set.f3('uSkyInk', ...e.skyInk); set.f4('uGlow', e.sunK, e.skyK, e.far, e.day);
+    set.f4('uLand', ...e.land); set.f3('uSunInk', ...e.sunInk); set.f3('uSkyInk', ...e.skyInk); set.f4('uGlow', e.sunK * (e.plant ? 0.75 : 1), e.skyK * (e.plant ? 0.75 : 1), e.far, e.day);
     for (const u of units) set.i1(u, UNIT[u]); set.i1('uUnder', 14); set.i1('uPic', 14); set.i1('uDepth', 15); set.f2('uSize', F.w, F.h); set.i1('uLooks', F.looks); set.f2('uCells', F.W, F.H);
     const s = e.sky; if (on.u.uSkyK) { set.f4('uSkyK', ...s.k); set.f3('uTopInk', ...s.top); set.f3('uLowInk', ...s.low); set.f3('uDusk', ...s.dusk); set.f4('uCore', ...s.core); gl.uniform3fv(on.u.uRamp, s.ramp); }
     if (on.u.uV12) gl.uniform3fv(on.u.uV12, v12); set.f2('uFull', ...e.full);
@@ -106,7 +106,7 @@ module.exports = function card(canvas, seed) {
     if (S.water.length) { use('water', e, 0); for (const w of S.water) { gl.bindVertexArray(w.v); if (w.tri) { gl.drawArrays(gl.TRIANGLES, 0, w.tri); tri(w.tri); continue; } gl.drawElements(gl.TRIANGLES, w.n * 36, gl.UNSIGNED_SHORT, 0); tri(w.n * 36); } }
     if (probe) { const px = new Float32Array(F.w * F.h * 4); gl.readPixels(0, 0, F.w, F.h, gl.RGBA, gl.FLOAT, px); if (q) { gl.endQuery(clock.TIME_ELAPSED_EXT); gl.deleteQuery(q); } return px; }
     gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.fr); gl.blitFramebuffer(0, 0, F.w, F.h, 0, 0, F.w, F.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.activeTexture(gl.TEXTURE0 + 14); gl.bindTexture(gl.TEXTURE_2D, F.t[0]);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.W, F.H); gl.disable(gl.DEPTH_TEST); use('cell', e, 0); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F.W, F.H); gl.disable(gl.DEPTH_TEST); use('cell', e, 0); if (T.uRiver) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.uRiver.t); set.i1('uRiver', 0); } gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); if (T.uCols) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.uCols.t); }
     if (q) { gl.endQuery(clock.TIME_ELAPSED_EXT); asks.push(q); }
     return null;
   }

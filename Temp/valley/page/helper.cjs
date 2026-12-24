@@ -6,7 +6,7 @@ const buffers = (o, out = []) => { if (o instanceof ArrayBuffer) out.push(o); el
 let plots = [], hands = null; const HM = require('../matter.cjs'); let making = null;
 /** Several plots as one: whoever holds a place answers for it. */
 const all = { has: (x, y) => { for (const p of plots) if (p.has(x, y)) { all.p = p; return true; } return false; }, p: null, ground: (x, y, o) => { const r = all.p.ground(x, y, o); land.M.dug = all; return r; }, matter: (x, y, o) => { all.has(x, y); const r = all.p.matter(x, y, o); land.M.dug = all; return r; }, damp: (x, y, z) => plots.reduce((m, p) => Math.max(m, p.damp(x, y, z)), 0), turf: (x, y) => plots.reduce((m, p) => Math.max(m, p.turf(x, y)), 0), depth: (x, y) => plots.reduce((m, p) => Math.max(m, p.depth(x, y)), 0) };
-function face(m) { const v = []; let c = []; m.face((x, y, z, o, s, n, fall, deep, mud) => { c[o / 6] = [x, y, z, s, n, fall, Math.max(0.02, deep), -1 - mud]; return true; }, () => { for (const p of c) v.push(...p); }); return Float32Array.from(v); }
+function face(m) { const v = []; let c = []; m.face((x, y, z, o, s, n, fall, deep, mud) => { c[o / 6] = [x, y, z, s, n, fall, Math.max(0.02, deep), mud, 0, 0]; return true; }, () => { for (const p of c) v.push(...p); }); return Float32Array.from(v); }
 const DO = {
   make: async ({ seed }) => { const L = require('../quick/make.cjs').make(seed, (what) => self.postMessage({ say: what })); return { L }; },
   /** A plot (`spec`) of ground to be dug, known to all by its number. */

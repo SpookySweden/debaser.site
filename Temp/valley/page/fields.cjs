@@ -16,7 +16,9 @@ function columns(land) {
     const o = k * 4; skin[o] = L.wet[k]; skin[o + 1] = L.sun[k]; skin[o + 2] = Math.min(255, L.snow[k] * 1.7); skin[o + 3] = open[k];
   }
   const w = WIDE * WIDE, wide = new Uint8Array(w * 4); for (let k = 0; k < w; k += 1) { const o = k * 4; wide[o] = L.wide.soil[k]; wide[o + 1] = L.wide.wet[k]; wide[o + 2] = L.wide.sun[k]; wide[o + 3] = Math.min(255, L.wide.snow[k] * 1.7); }
-  return { cols, skin, wide, high: Float32Array.from(land.carved()), wideZ: Float32Array.from(L.wide.Z) };
+  // (How high the river runs beside a place, and how far off it is: a place every 20 m.)
+  const rn = 128, river = new Float32Array(rn * rn * 2), P = L.reaches[0].P; for (let j = 0; j < rn; j += 1) for (let i = 0; i < rn; i += 1) { const x = (i + 0.5) * (FINE / rn) - HALF, y = (j + 0.5) * (FINE / rn) - HALF; let [d, z] = [1e12, 0]; for (let q = 0; q < P.length; q += 6) { const e = (P[q].x - x) * (P[q].x - x) + (P[q].y - y) * (P[q].y - y); if (e < d) { d = e; z = P[q].ws; } } river[(j * rn + i) * 2] = z; river[(j * rn + i) * 2 + 1] = Math.min(1000, Math.sqrt(d)); }
+  return { river, cols, skin, wide, high: Float32Array.from(land.carved()), wideZ: Float32Array.from(L.wide.Z) };
 }
 /** How much of the sky each place sees: eight ways, how high the land stands there; on squares of 4 m, then evenly between. */
 function sky(land) {
