@@ -76,9 +76,9 @@ const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math
 /**
  * A DARK CLOUD IS SOMETHING IN FRONT OF LIGHT, not a hole in it: the starlight of the whole galaxy falls on its dust from every side, faint (`much`, in the measure of `LOOK.light`), and creeps round its thin rim and through its veils, while
  * its heart keeps `heart` of it (by all the dust on a line: from `rim` magnitudes on, `thick`: how soon), and its thick lumps less than what lies between them (`lumps`). More on the side most of it comes from (`side`), and reddened by what it came through, but for what blue suns near by give it
- * (`warm`, and `blue` from 7500 to 11500 kelvin).
+ * (`warm`, and `blue` from 7500 to 11500 kelvin). From far off (`far`, in its own sizes: from the one on, from the other altogether) all its dust has the same light, `plain`: on a small one the bright rim was a pale line drawn round a flat patch.
  */
-export const SKYLIT = { much: 2000, heart: 0.28, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66 };
+export const SKYLIT = { much: 2000, heart: 0.28, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66, far: [2.5, 5.5], plain: 0.36 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
@@ -396,7 +396,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   }
   close();
   if (sky !== undefined && kind === 'dark') {
-    const left = SKYLIT.heart + (1 - SKYLIT.heart) * Math.exp(-SKYLIT.thick * Math.max(0, deep - SKYLIT.rim));
+    const near = SKYLIT.heart + (1 - SKYLIT.heart) * Math.exp(-SKYLIT.thick * Math.max(0, deep - SKYLIT.rim));
+    const left = near + (SKYLIT.plain - near) * smooth(SKYLIT.far[0], SKYLIT.far[1], Math.sqrt(ox * ox + oy * oy + oz * oz));
     for (let k = 0; k < out.n; k += 1) out.slab[k].lit *= left;
   }
   return out;

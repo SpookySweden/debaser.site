@@ -37,7 +37,7 @@ const out = process.argv[2], [x, y] = (process.argv.includes('--from') ? process
         await sleep(wait);
         await sky.page.screenshot({ path: path.join(out, `spot-${stop}-${name}.png`) });
         const seen = await sky.ask(() => ({ ...globalThis.__nebulaeSeen }));
-        said.push(`${name}: ${JSON.stringify(await dark())}${on ? ` clouds ${seen.clouds} drawn ${seen.drawn} waited ${seen.waited} why ${seen.why || 'nothing'}` : ''}`);
+        said.push(`${name}: ${JSON.stringify(await dark())}${on ? ` clouds ${seen.clouds} drawn ${seen.drawn} waited ${seen.waited} less ${seen.less} why ${seen.why || 'nothing'}` : ''}`);
       }
       const where = await sky.see();
       console.log(`SPOT ${stop}: system ${where.system} zoom ${where.zoom} | ${said.join(' | ')}`);
