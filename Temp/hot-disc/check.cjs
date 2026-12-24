@@ -126,7 +126,7 @@ function views() {
   for (const [hole, dot] of Object.entries(HOLES)) {
     const { p, out } = seen(dot, hole === 'middling' ? 'light' : 'brown');
     const heart = p.sky.visit.heart;
-    for (const v of out) all.push({ ...v, hole, arms: [0.4, 2.3, 4.4], at: [heart.x, heart.y, heart.z, p.grand.grandRadius(heart.r)] });
+    for (const v of out) all.push({ ...v, hole, arms: [0.4, 2.3, 4.4], at: [heart.x, heart.y, heart.z, p.L('starfieldplus/hole-far.ts').darkOf(heart)] /* THE HOLE IS FAR: as big as it is drawn, from where one stands. */ });
   }
   return all;
 }
