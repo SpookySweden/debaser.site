@@ -66,7 +66,6 @@ export default function SearchRow({ row, onLeave, pick, pictures = false }: { ro
   const look = pick?.shown ? `${ROW} bg-pointed` : ROW;
   const words = (
     <>
-      {pictures ? <RowPicture item={row.about?.item} picture={row.about?.picture} /> : null}
       <span className="flex min-w-0 flex-1 basis-96 items-baseline gap-x-1 whitespace-nowrap">
         {row.logo ? (
           // Its room is held with or without the icon, so nothing moves when one arrives.
@@ -91,9 +90,18 @@ export default function SearchRow({ row, onLeave, pick, pictures = false }: { ro
       ) : null}
     </>
   );
+  // With PICTURES on, the title and facts stand together beside the picture.
+  const laid = pictures ? (
+    <>
+      <RowPicture item={row.about?.item} picture={row.about?.picture} />
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">{words}</span>
+    </>
+  ) : (
+    words
+  );
   return row.outside ? (
     <a href={row.href} target="_blank" rel="noopener noreferrer" className={look} {...walk}>
-      {words}
+      {laid}
     </a>
   ) : (
     <Link
@@ -106,7 +114,7 @@ export default function SearchRow({ row, onLeave, pick, pictures = false }: { ro
       className={look}
       {...walk}
     >
-      {words}
+      {laid}
     </Link>
   );
 }

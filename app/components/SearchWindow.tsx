@@ -131,6 +131,9 @@ export default function SearchWindow() {
   );
 }
 
+/** Whether a row could have a picture: an outside result, or a picture of the site's own. */
+const hasPicture = (row: Row): boolean => row.about?.item !== undefined || row.about?.picture !== undefined;
+
 function Group({ title, rows, onLeave, empty, note, after, pick, pictures }: { title: string; rows: Row[]; onLeave: () => void; empty?: ReactNode; note?: string; after?: ReactNode; pick: (row: Row) => RowPick; pictures: boolean }) {
   if (rows.length === 0 && empty === undefined) return null;
   return (
@@ -141,7 +144,7 @@ function Group({ title, rows, onLeave, empty, note, after, pick, pictures }: { t
       </h3>
       {rows.length === 0 ? <p className="py-0.5 text-label text-ink">{empty}</p> : null}
       {rows.map((row) => (
-        <SearchRow key={row.key} row={row} onLeave={onLeave} pick={pick(row)} pictures={pictures} />
+        <SearchRow key={row.key} row={row} onLeave={onLeave} pick={pick(row)} pictures={pictures && rows.some(hasPicture)} />
       ))}
       {after}
     </section>

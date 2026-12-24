@@ -245,7 +245,8 @@ const sideways = (page) => page.evaluate(() => {
     await pictureKey.click();
     await sleep(800);
     const starts = await page.locator('[data-search-group="MEDIA"] a').evaluateAll((rows) => rows.map((row) => row.firstElementChild?.className.includes('h-9')));
-    check(starts.length > 0 && starts.every(Boolean), 'on, every row starts with a picture box', String(starts.length));
+    check(starts.length > 0 && starts.every(Boolean), 'on, every MEDIA row starts with a picture box', String(starts.length));
+    check((await page.locator('[data-search-group="POSTS & REPLIES"] .h-9').count()) === 0, 'posts have no pictures, so no empty boxes');
     check(!(await sideways(page)), 'no sideways scroll with pictures');
     await page.screenshot({ path: join(OUT, 'pictures.png') });
     await pictureKey.click();
