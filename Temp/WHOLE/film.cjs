@@ -13,7 +13,7 @@ const { gatherAt, middle } = require('./nested.cjs');
 const opt = (name, or) => { const at = process.argv.indexOf(`--${name}`); return at === -1 ? or : process.argv[at + 1]; };
 
 /** The way down: 24 pictures a second; still for a moment, then every second the same share nearer, then the site's own engine takes over (`film-inside.cjs`). */
-const FILM = { fps: 24, still: 48, fall: 780, ly: 93e9, from: 8 / 9, to: 1.4e-5, w: 384, h: 216, minute: 20, patch: 5974 };
+const FILM = { fps: 24, still: 48, fall: 780, ly: 93e9, from: 8 / 9, to: 1.4e-5, w: 384, h: 216, minute: 20, patch: 7682 };
 const spanAt = (k) => FILM.from * (FILM.to / FILM.from) ** Math.max(0, Math.min(1, (k - FILM.still) / (FILM.fall - 1 - FILM.still)));
 const ease = (t) => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
 module.exports = { FILM, spanAt, ease };
@@ -44,7 +44,9 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
   const goal = { x: mid.x + (((best % G) + 0.5) / G - 0.5) * 2 * half, y: mid.y + ((((best / G) | 0) + 0.5) / G - 0.5) * 2 * half };
   // One goes to ONE galaxy: of those about that thickest place, one that stands by itself (none within a million light-years and a half) at the edge of the crowd.
   const crowd = []; { const G2 = (12e6 / FILM.ly) ** 2, reach = 40e6 / FILM.ly; levels.forEach((l, k) => { const each = l.area / G2, open = k > 0 ? 1 : 0; for (let r = 0; r < l.NY - open; r += 1) for (let c = 0; c < l.NX - open; c += 1) { const a = r * l.NX + c; if (says[k].there[a] <= 0 || l.skip[a] || Math.abs(B.near(l.x[a] - goal.x, 1)) > reach || Math.abs(B.near(l.y[a] - goal.y, 0.5)) > reach) continue; const h1 = B.R.hash(7, k, a), many = Math.min(60, Math.floor(each) + ((h1 % 65536) / 65536 < each % 1 ? 1 : 0)); for (let g = 0; g < many; g += 1) crowd.push(l.x[a], l.y[a]); } }); }
-  const ly = FILM.ly, about = (x, y, d) => { let c = 0; for (let i = 0; i < crowd.length; i += 2) if (Math.hypot(B.near(crowd[i] - x, 1), B.near(crowd[i + 1] - y, 0.5)) * ly < d) c += 1; return c; };
+  const ly = FILM.ly, box = 1.6e6 / ly, boxes = new Map(), keyOf = (x, y) => Math.floor(x / box) * 1e6 + Math.floor(y / box); for (let i = 0; i < crowd.length; i += 2) { const k = keyOf(crowd[i], crowd[i + 1]); if (!boxes.has(k)) boxes.set(k, []); boxes.get(k).push(i); }
+  const about = (x, y, d) => { const n = Math.ceil(d / 1.6e6); let c = 0; for (let j = -n; j <= n; j += 1) for (let q = -n; q <= n; q += 1) { const b = boxes.get(keyOf(x + q * box, y + j * box)); if (!b) continue; if (n > 2) { c += b.length; continue; } for (const i of b) if (Math.hypot(crowd[i] - x, crowd[i + 1] - y) * ly < d) c += 1; } return c; };
+  say(`${crowd.length / 2} galaxies about it`);
   let pick = null; for (let i = 0; i < crowd.length; i += 2) { const x = crowd[i], y = crowd[i + 1], close = about(x, y, 1.6e6) - 1, group = about(x, y, 9e6), score = group / (1 + 6 * close) / (1 + (Math.hypot(B.near(x - goal.x, 1), B.near(y - goal.y, 0.5)) * ly) / 12e6); if (pick === null || score > pick.score) pick = { x, y, score, close, group }; }
   say(`the thickest place: ${goal.x.toFixed(7)}, ${goal.y.toFixed(7)}`); goal.x = pick.x; goal.y = pick.y;
   say(`the goal: ${goal.x.toFixed(7)}, ${goal.y.toFixed(7)}: ${pick.close} within 1.6 million light-years, ${pick.group} within 9`);
@@ -83,8 +85,38 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
       const q = v * w + u; px[q] = ((255 << 24) | [2, 1, 0].reduce((o, z) => o | (Math.min(255, Math.round(Math.max((px[q] >>> (z * 8)) & 255, (sum[z] / c) * up))) << (z * 8)), 0)) >>> 0;
     }
   }
+  const EYE = { is: 1 };
+  const first = new Uint32Array(fs.readFileSync(path.join(__dirname, 'goal.cells')).buffer.slice(0));
+  /** The site's own first picture of the goal, its neighbours with it, `k` times as large: so from far they are one point, and it comes apart into them. */
+  function firstOn(px, gx, gy, k, light) {
+    const ru = Math.ceil((w / 2) * k), rv = Math.ceil((h / 2) * k), step = Math.min(1, 0.5 / k), up = Math.min(2.6, 1 / Math.sqrt(k)) * light, U = Math.floor(gx), V = Math.floor(gy), sum = [0, 0, 0];
+    for (let j = -rv; j <= rv; j += 1) for (let i = -ru; i <= ru; i += 1) {
+      const u = U + i, v = V + j; if (u < 0 || v < 0 || u >= w || v >= h) continue;
+      sum[0] = sum[1] = sum[2] = 0; let n = 0, most = 0;
+      for (let y = (j - 0.5) / k + step / 2; y < (j + 0.5) / k; y += step) for (let x = (i - 0.5) / k + step / 2; x < (i + 0.5) / k; x += step) { n += 1; const X = Math.floor(x + w / 2 + 0.5), Y = Math.floor(y + h / 2 + 0.5); if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const p = first[Y * w + X]; sum[0] += p & 255; sum[1] += (p >>> 8) & 255; sum[2] += (p >>> 16) & 255; }
+      most = Math.max(...sum); if (most === 0) continue;
+      const q = v * w + u; px[q] = ((255 << 24) | [2, 1, 0].reduce((o, z) => o | (Math.min(255, Math.round(Math.max((px[q] >>> (z * 8)) & 255, (sum[z] / n) * up))) << (z * 8)), 0)) >>> 0;
+    }
+  }
+  /** The small galaxies: many more than the bright ones, seen only from near: one for every four million light-years square. */
+  function small(px, { span, cx, cy }) {
+    const lit = along(span, [[0.0026, 0], [0.0008, 0.5], [0.0002, 0.95], [1e-5, 1.1]]); if (lit <= 0) return;
+    const G = (4e6 / FILM.ly) ** 2;
+    levels.forEach((l, k) => { const each = l.area / G, open = k > 0 ? 1 : 0; for (let r = 0; r < l.NY - open; r += 1) for (let c = 0; c < l.NX - open; c += 1) {
+      const a = r * l.NX + c; if (says[k].there[a] <= 0 || l.skip[a]) continue;
+      const dx = B.near(l.x[a] - cx, 1) / span, dy = B.near(l.y[a] - cy, 0.5) / span; if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) continue;
+      const h1 = B.R.hash(17, k, a), many = Math.min(80, Math.floor(each) + ((h1 % 65536) / 65536 < each % 1 ? 1 : 0)); if (!many) continue;
+      const b = a + (c + 1 < l.NX ? 1 : 1 - l.NX), d = ((r + 1) % l.NY) * l.NX + c, X = B.near(l.x[b] - l.x[a], 1), Y = B.near(l.y[b] - l.y[a], 0.5), X2 = B.near(l.x[d] - l.x[a], 1), Y2 = B.near(l.y[d] - l.y[a], 0.5);
+      for (let g = 0; g < many; g += 1) {
+        const h2 = B.R.hash(18, k, a, g), h3 = B.R.hash(19, k, a, g), u = (h2 % 4096) / 4096, v = ((h2 >>> 12) % 4096) / 4096, sx = (dx + (X * u + X2 * v) / span + 0.5) * w, sy = (dy + (Y * u + Y2 * v) / span) * w + h / 2; if (sx < -4 || sy < -4 || sx >= w + 4 || sy >= h + 4) continue;
+        const own = ((7e3 + 7e3 * ((h3 >>> 8) % 256) / 256) / (span * FILM.ly)) * w, bright = clamp(lit * (0.34 + 0.6 * ((h3 % 256) / 256) ** 2)), ink = mixed(YOUNG, h3 & 65536 ? GOLD : WHITE, 0.25 + 0.5 * ((h3 >>> 20) % 64) / 64), R = Math.max(0.35, own), reach = Math.ceil(R * 1.6), U = Math.floor(sx), V = Math.floor(sy);
+        for (let j = -reach; j <= reach; j += 1) for (let i = -reach; i <= reach; i += 1) { if (U + i < 0 || V + j < 0 || U + i >= w || V + j >= h) continue; const m = bright * Math.exp(-1.8 * (i * i + j * j) / (R * R)); if (m < 0.03 || ((B.R.hash(U + i, V + j, h3) % 100) / 100 > 0.35 + m)) continue; const q = (V + j) * w + U + i; px[q] = ((255 << 24) | [2, 1, 0].reduce((o, z) => o | (Math.min(255, Math.round(Math.max((px[q] >>> (z * 8)) & 255, ink[z] * m))) << (z * 8)), 0)) >>> 0; }
+      }
+    } });
+  }
   function galaxies(px, { span, cx, cy }) {
-    const lit = along(span, [[0.032, 0], [0.0156, 0.5], [0.0039, 1.3], [0.00098, 2.4], [1e-5, 3]]);
+    let seenNow = 0;
+    const lit = EYE.is * along(span, [[0.032, 0], [0.0156, 0.5], [0.0039, 1.3], [0.00098, 2.4], [1e-5, 3]]);
     if (lit <= 0) return;
     const put = (u, v, ink, p) => { if (u < 0 || v < 0 || u >= w || v >= h || p <= 0.012) return; const i = v * w + u, was = [px[i] & 255, (px[i] >>> 8) & 255, (px[i] >>> 16) & 255], now = was.map((a, q) => Math.min(255, Math.round(a + (ink[q] - a * 0.4) * clamp(p)))); px[i] = ((255 << 24) | (now[2] << 16) | (now[1] << 8) | now[0]) >>> 0; };
     levels.forEach((l, k) => {
@@ -98,6 +130,7 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
         for (let g = 0; g < many; g += 1) {
           const h2 = B.R.hash(8, k, a, g), h3 = B.R.hash(9, k, a, g), u = (h2 % 4096) / 4096, v = ((h2 >>> 12) % 4096) / 4096;
           const sx = (dx + (X * u * (1 - v) + X2 * (1 - u) * v + X3 * u * v) / span + 0.5) * w, sy = ((dy + (Y * u * (1 - v) + Y2 * (1 - u) * v + Y3 * u * v) / span)) * w + h / 2;
+          if (sx >= 0 && sy >= 0 && sx < w && sy < h) seenNow += 1;
           if (sx < -24 || sy < -24 || sx >= w + 24 || sy >= h + 24) continue;
           const luck = ((h3 % 65536) + 1) / 65537, great = luck ** -0.8, bright = clamp(0.1 * great * lit), old = 1 - clamp(says[k].left[a] / 0.9), ink = old < 0.35 ? mixed(YOUNG, WHITE, old / 0.35) : old < 0.7 ? mixed(WHITE, GOLD, (old - 0.35) / 0.35) : mixed(GOLD, OLD, (old - 0.7) / 0.3), turn = (h3 >>> 16) % 997;
           // Its true width, once that is more than a dot; until then a dot, the greatest with a little glow.
@@ -111,18 +144,21 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
         }
       }
     });
+    return seenNow;
   }
+  /** Drawn twice at a first look, to know how many there are; the eye goes by that. */
+  function galaxiesSeen(px, view) { EYE.is = 1; const copy = px.slice(), n = galaxies(copy, view) ?? 0; EYE.is = Math.min(1, (2600 / Math.max(1, n)) ** 0.55); galaxies(px, view); }
   // The galaxy one falls to: smaller than where the site's engine takes it over by as much as one is further off; from far a point that never goes out.
   function goalOn(px, { span, cx, cy }) {
     if (span > 0.02) return;
-    const k = FILM.to / span, gx = (B.near(goal.x - cx, 1) / span + 0.5) * w, gy = (B.near(goal.y - cy, 0.5) / span) * w + h / 2, spark = clamp((0.02 - span) / 0.012) * (1 - ease((k - 0.08) / 0.3));
-    if (k > 0.05) stampOn(px, 0, gx, gy, k, clamp((k - 0.05) / 0.05));
+    const k = FILM.to / span, gx = (B.near(goal.x - cx, 1) / span + 0.5) * w, gy = (B.near(goal.y - cy, 0.5) / span) * w + h / 2, spark = clamp((0.02 - span) / 0.012) * (1 - ease((k - 0.06) / 0.3));
+    if (k > 0.01) firstOn(px, gx, gy, k, clamp((k - 0.01) / 0.02));
     const add = (u, v, m) => { if (u < 0 || v < 0 || u >= w || v >= h) return; const q = v * w + u; px[q] = ((255 << 24) | [2, 1, 0].reduce((o, z) => o | (Math.min(255, Math.round(Math.max((px[q] >>> (z * 8)) & 255, WHITE[z] * m))) << (z * 8)), 0)) >>> 0; };
     const U = Math.floor(gx), V = Math.floor(gy); add(U, V, spark); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) add(U + i, V + j, spark * 0.42);
   }
   for (const k of wanted) {
-    const view = viewAt(k), cells = mapAt(view), px = P.paint(cells, 'woven', P.GROUNDS.signal, { at: scaleFor(k), glow: along(view.span, [[0.05, 1], [0.0156, 0.8], [0.0039, 0.42], [0.00098, 0.15], [0.0002, 0.04], [0.00005, 0]]) });
-    galaxies(px, view); goalOn(px, view);
+    const view = viewAt(k), cells = mapAt(view), px = P.paint(cells, 'woven', P.GROUNDS.signal, { at: scaleFor(k), glow: along(view.span, [[0.05, 1], [0.0156, 0.88], [0.0039, 0.72], [0.00098, 0.55], [0.0002, 0.26], [0.00004, 0]]) });
+    small(px, view); galaxiesSeen(px, view); goalOn(px, view);
     // Where he points: four corners round the goal, before one sets off.
     const mark = Math.min(1, (k - 6) / 10) * (1 - ease((k - FILM.still - 26) / 22));
     if (mark > 0) { const gx = Math.round((B.near(goal.x - view.cx, 1) / view.span + 0.5) * w), gy = Math.round((B.near(goal.y - view.cy, 0.5) / view.span) * w + h / 2), R = 9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 4; i += 1) for (const [u, v] of [[gx + a * (R - i), gy + b * R], [gx + a * R, gy + b * (R - i)]]) if (u >= 0 && v >= 0 && u < w && v < h) { const q = v * w + u, m = [0, 8, 16].map((s) => Math.round(((px[q] >>> s) & 255) * (1 - mark) + 245 * mark)); px[q] = ((255 << 24) | (m[2] << 16) | (m[1] << 8) | m[0]) >>> 0; } }

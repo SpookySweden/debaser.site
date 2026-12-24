@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const { engine, random, png } = require('../THE-VIEW/load.cjs');
 const opt = (name, or) => { const at = process.argv.indexOf(`--${name}`); return at === -1 ? or : process.argv[at + 1]; };
-const out = process.argv[2], n = Number(opt('n', 456)), w = Number(opt('w', 384)), h = Number(opt('h', 216)), patch = Number(opt('patch', 4450)), e = engine(), ground = e.E.pixel(3, 7, 5);
+const out = process.argv[2], n = Number(opt('n', 456)), w = Number(opt('w', 384)), h = Number(opt('h', 216)), patch = Number(opt('patch', 4450)), e = engine(process.argv.includes('--today') ? null : require('./gentle.cjs')()), ground = e.E.pixel(3, 7, 5);
 fs.mkdirSync(out, { recursive: true });
 const values = e.values({ minutes: 60 }); e.clock.now = e.moment(n, Number(opt('minute', 27)) / 60, 60);
 const env = { w, h, pointer: null, solids: [], random: random(7), ground, still: false }, en = e.O.omegaEngine, st = en.init(env, values), px = new Uint32Array(w * h), R = e.lib('cyclical/rails.ts');
