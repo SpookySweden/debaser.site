@@ -54,7 +54,9 @@ const nothing = (problem: FilmProblem | null = null): FilmsAnswer => ({ items: [
 /** Wikidata's properties: a film's and a show's TMDB number. */
 const TMDB_PROPERTY: Readonly<Record<FilmPart, string>> = { movies: 'P4947', shows: 'P4983' };
 /** A shelf holds works known in at least this many Wikipedias (more films than shows are). */
-const KNOWN_IN: Readonly<Record<FilmPart, number>> = { movies: 20, shows: 5 };
+// Films are held to the public domain ones: the other best-known films link trailers and copies for sale, so their shelf
+// came out empty (seen 2026-12-24); these are the classics that are there whole.
+const KNOWN_IN: Readonly<Record<FilmPart, number>> = { movies: 5, shows: 5 };
 // The best-known films' links are often trailers or copies for sale, so a page reads deep enough to fill a shelf.
 const SHELF_ROWS = 200;
 const SHELF_PAGES = 25;
@@ -63,7 +65,8 @@ const WIKIDATA_TIMEOUT_MS = 20_000;
 /** The films (or shows) Wikidata links to a YouTube video, best known first. A trailer or clip is a role on the link. */
 export function wikidataShelfQuery(part: FilmPart, page: number): string {
   return `SELECT ?tmdb ?value ?links WHERE {
-?item wdt:${TMDB_PROPERTY[part]} ?tmdb ; wikibase:sitelinks ?links . FILTER(?links > ${KNOWN_IN[part]})
+?item wdt:${TMDB_PROPERTY[part]} ?tmdb ; wikibase:sitelinks ?links . FILTER(?links > ${KNOWN_IN[part]})${part === 'movies' ? `
+?item wdt:P6216 wd:Q19652 .` : ''}
 ?item p:P1651 ?st . ?st ps:P1651 ?value ; wikibase:rank ?rank . FILTER(?rank != wikibase:DeprecatedRank)
 FILTER NOT EXISTS { ?st pq:P3831 ?role . FILTER(?role != wd:Q11424) }
 } ORDER BY DESC(?links) ?tmdb ?value LIMIT ${SHELF_ROWS} OFFSET ${(page - 1) * SHELF_ROWS}`;
