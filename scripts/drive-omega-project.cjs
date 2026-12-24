@@ -19,10 +19,15 @@ const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http:
 const SHOTS = 'Temp/shots';
 const IDS = ['rENyyRwxpHo', '8Are9dDbW24', '17jymDn0W6U', '08LBltePDZw'];
 const pass = (what) => console.log(`  ok   ${what}`);
+let session_first = true;
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/omega-project-${name}.png` });
 
 async function at(page, path) {
   await goto(page, `${BASE}${path}`, { settle: 1500, timeout: 120000 });
+  // The one-time PRIVACY window a new account is shown would sit over the keys.
+  const privacy = page.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+  if (session_first) await privacy.waitFor({ timeout: 8000 }).catch(() => {});
+  if ((await privacy.count()) > 0) await privacy.first().click().catch(() => {});
   for (let tries = 0; tries < 3 && (await page.locator('div.fixed.inset-0.z-popout').count()) > 0; tries += 1) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
@@ -68,6 +73,7 @@ const queue = (page) =>
     pass('PROJECTS lists CYCLICAL OMEGA after DEBASER, and its page has REFERENCE and LINKS');
 
     await at(page, '/projects/cyclical-omega/reference');
+    session_first = false;
     const videos = page.locator('[data-omega-video]');
     await videos.first().waitFor({ timeout: 60000 });
     assert.deepEqual(await videos.evaluateAll((items) => items.map((item) => item.getAttribute('data-omega-video'))), IDS);
