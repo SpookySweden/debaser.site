@@ -10,7 +10,7 @@
 /** Its switch (and only with the evening's, `sunair.ts`). Off: the sky overhead goes by the sun's height alone, grey and then plum, as it was. */
 export const HIGH_AIR = { on: true as boolean };
 /** From this height of its sun down (the sine of 25 degrees, where the evening begins) the sky overhead goes by the air up there; over it the day is as it was. */
-export const HIGH_FROM = Math.sin((25 * Math.PI) / 180);
+export const HIGH_FROM = Math.sin((24.95 * Math.PI) / 180);
 
 /** Ours, for the shape of it: how far out the ground is, how high a third of the air reaches, and of the haze (kilometres). */
 const [GROUND, THIRD, HAZY] = [6371, 8.4, 1.5];

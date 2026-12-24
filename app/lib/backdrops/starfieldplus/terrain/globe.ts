@@ -1996,7 +1996,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const highDay = (mu: number): number => (mu >= HIGH_FROM ? dayAt(mu) : dayAt(HIGH_FROM) * highEye(mu));
   const highMore = !highOn || muCam >= HIGH_FROM ? 0 : 0.55 * ((second === undefined ? highDay(mu1) : Math.max(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)) - dayLit);
   const highLit = (1 - nightLift) * highMore;
-  const tones = highOn && muCam < HIGH_FROM ? SKY_FINE : SKY_STEPS;
+  // (Its finer tones come in a block at a time, over four degrees: all at once the whole sky changed its grain in one picture.)
+  const fine = highOn && muCam < HIGH_FROM ? Math.min(1, (HIGH_FROM - muCam) / 0.07) : 0;
+  /** How many of the fine tones one tone of this block is: 1, or (coarse) as many as make one of the five. */
+  const toneOf = (bi: number, bj: number): number => (fine >= 1 || (fine > 0 && ((Math.imul(bi + 1, 0x9e3779b1) ^ Math.imul(bj + 1, 0x85ebca6b)) >>> 24) < fine * 256) ? 1 : SKY_FINE / SKY_STEPS);
   // SECOND SUNS 4: what the air does to each of its suns (`sunair.ts`), and their light for the land.
   // (`EVENING` off: no sun is handed to that air, nothing of it is worked out, and the sky is the one there was.)
   const airSuns: AirSun[] = [];
@@ -2830,16 +2833,16 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const skyVis = (low: number, toSun: number): number => skyIn * (dayLight * (0.55 + 0.45 * low) + highSeen * (1 - low) + skyPale * low + twilight * toSun * 1.2 + COVER.nightGlow * (0.3 + 0.7 * low));
   // (SECOND SUNS: the glow round a low second sun is in its own colour.)
   const skyDusk = two ? skyInTwo(dusk, twi2 / (twi1 + twi2 + 1e-6)) : dusk;
-  /** The sky's colour at step `f` (1 to tones) of its strength, mixed once a frame each. */
+  /** The sky's colour at fine tone `f` (1 to SKY_FINE) of its strength, mixed once a frame each. */
   const skyInk = (low: number, toSun: number, f: number): number => {
     const warm = twilight * toSun * 1.6;
     const wq = warm > 0.02 ? (warm >= 1 ? SKY_WARMS : (warm * SKY_WARMS + 0.5) | 0) : 0;
-    const key = (((low * SKY_LOWS + 0.5) | 0) * (SKY_WARMS + 1) + wq) * tones + f - 1;
+    const key = (((low * SKY_LOWS + 0.5) | 0) * (SKY_WARMS + 1) + wq) * SKY_FINE + f - 1;
     let c = SKY_INK[key];
     if (c === 0) {
       c = mix(skyTop, skyLow, ((low * SKY_LOWS + 0.5) | 0) / SKY_LOWS);
       if (wq > 0) c = mix(c, skyDusk, wq / SKY_WARMS);
-      if (f < tones) c = mix(black, c, f / tones);
+      if (f < SKY_FINE) c = mix(black, c, f / SKY_FINE);
       SKY_INK[key] = c;
     }
     return c;
@@ -2858,7 +2861,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (covered) {
       if (pixels[i] !== 0 && showsThrough(i, pixels[i], skyVis(low, toSun), extOf(a), bayer)) return true;
     } else if (pixels[i] !== 0 && kS < SKY_UNDER + (SKY_OVER - SKY_UNDER) * bayer) return true;
-    const f = Math.min(tones, Math.floor(kS * tones + bayer));
+    const one = toneOf((((i % width) - x0) / SN) | 0, ((((i / width) | 0) - y0) / SN) | 0);
+    const tones = SKY_FINE / one;
+    const f = Math.min(tones, Math.floor(kS * tones + bayer)) * one;
     // From inside the air the sky is the backdrop: a faint (night) sky leaves black, never a bare cell (the page showed
     // through as brown corners in STARFIELD's OMEGA frame at 1.008 radii); dithered in as the sky fades in, so coming
     // down from SKY_FROM there is no step to a black field (credit review of 241a19e).
@@ -2890,7 +2895,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const sd = two ? glowWay(dx * n + dip * upX, dy * n + dip * upY, dz * n + dip * upZ, twi1, twi2) : (dx * Lx + dy * Ly + dz * Lz) * n + dip * muCam;
       const toSun = sd > 0 ? sd * sd : 0;
       const kS = skyK(1, toSun);
-      const ink = mix(black, skyInk(1, toSun, tones), kS >= 1 ? 1 : kS);
+      const ink = mix(black, skyInk(1, toSun, SKY_FINE), kS >= 1 ? 1 : kS);
       HAZE_INK[gi] = mix(ink, mix(asBright(airHue, ink), airHue, 0.4), hueLent);
       // (SECOND SUNS 4: ...and in its suns' glow, as the sky over it is.)
       for (let m = 0; m < glowing; m += 1) GLOWS_HERE[m] = glowAt(m, dx * n + dip * upX, dy * n + dip * upY, dz * n + dip * upZ);
@@ -3156,12 +3161,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const ext = covered ? extOf(a) : 1;
     const least = (kS - SKY_UNDER) / (SKY_OVER - SKY_UNDER);
     const dither = BAYER4;
+    const one = toneOf(((xs - x0) / SN) | 0, ((ys - y0) / SN) | 0);
+    const tones = SKY_FINE / one;
     const steps = kS * tones;
     const f0 = steps >= tones ? tones : steps | 0;
     // A cell takes the step above where its dither reaches it.
     const up1 = f0 >= tones ? 2 : f0 + 1 - steps;
-    const c0 = f0 <= 0 ? 0 : skyInk(low, toSun, f0);
-    const c1 = f0 >= tones ? c0 : skyInk(low, toSun, f0 + 1);
+    const c0 = f0 <= 0 ? 0 : skyInk(low, toSun, f0 * one);
+    const c1 = f0 >= tones ? c0 : skyInk(low, toSun, (f0 + 1) * one);
     if (under && f0 >= tones) {
       for (let y = ys; y <= ye; y += 1) {
         const i = y * width;
@@ -3244,13 +3251,15 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const a = up < 0 ? 0 : up > 1 ? 1 : up;
       const low = (1 - a) * (1 - a) * (1 - a);
       const toSun = sd > 0 ? sd * sd * low : 0;
+      const one = fine >= 1 ? 1 : toneOf(bi, bj);
+      const tones = SKY_FINE / one;
       const steps = skyIn * (lit1 * (0.55 + 0.45 * low) + high1 * (1 - low) + pale1 * low + warm1 * toSun * 1.2) * tones;
       const f0 = steps >= tones ? tones : steps | 0;
       if (f0 > 0) {
         const warm = warm1 * toSun * 1.6;
-        const key = (((low * SKY_LOWS + 0.5) | 0) * (SKY_WARMS + 1) + (warm > 0.02 ? (warm >= 1 ? SKY_WARMS : (warm * SKY_WARMS + 0.5) | 0) : 0)) * tones + f0 - 1;
-        const c0 = known[key] | 0 || skyInk(low, toSun, f0) | 0;
-        const c1 = f0 >= tones ? c0 : known[key + 1] | 0 || skyInk(low, toSun, f0 + 1) | 0;
+        const key = (((low * SKY_LOWS + 0.5) | 0) * (SKY_WARMS + 1) + (warm > 0.02 ? (warm >= 1 ? SKY_WARMS : (warm * SKY_WARMS + 0.5) | 0) : 0)) * SKY_FINE + f0 * one - 1;
+        const c0 = known[key] | 0 || skyInk(low, toSun, f0 * one) | 0;
+        const c1 = f0 >= tones ? c0 : known[key + one] | 0 || skyInk(low, toSun, (f0 + 1) * one) | 0;
         let any = 0;
         for (let y = ys; y <= ye; y += 1) for (let i = y * width + xs, stop = i + xe - xs; i <= stop; i += 1) any |= pix[i];
         if (any === 0 || (any & hiddenMask(skyVis(low, toSun), extOf(a))) === 0) {
@@ -3615,7 +3624,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const low = (1 - a) * (1 - a) * (1 - a);
     const sd = two ? glowWay(x, y, z, twi1, twi2) : x * Lx + y * Ly + z * Lz;
     const toSun = sd > 0 ? sd * sd * low : 0;
-    const c = mix(black, skyInk(low, toSun, tones), Math.min(1, skyK(low, toSun)));
+    const c = mix(black, skyInk(low, toSun, SKY_FINE), Math.min(1, skyK(low, toSun)));
     if (glowing === 0) return c;
     for (let n = 0; n < glowing; n += 1) GLOWS_HERE[n] = glowAt(n, x, y, z);
     return litSky(c, 0.47);
