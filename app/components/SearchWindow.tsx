@@ -12,9 +12,12 @@ import type { DocSummary } from '../lib/docs/types';
 import { commentDomId, threadDomId } from '../lib/forum/anchors';
 import { displayTitle } from '../lib/forum/site-author';
 import { useCatalogue } from '../lib/media/catalogue';
+import { detailsLine, fileDetails, itemDetails } from '../lib/search/row-details';
+import { moreWords, TAB_PAGE, TABS, type Section, type Tab } from '../lib/search/sections';
+import { useOutside, type Outside } from '../lib/search/use-outside';
 import { browserHref } from '../lib/seeing/address';
 import { SeeLine } from './SeeKey';
-import { askToSee } from '../lib/seeing/ask';
+import { extensionVersion } from '../lib/seeing/own-eye';
 import { keptAddress, pageWords } from '../lib/seeing/pages';
 import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
 import { useRecommendationList } from '../lib/recommendations/store';
@@ -33,24 +36,29 @@ import {
 } from '../lib/search/site-search';
 import { FIELD, PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
-import { searchEverywhere } from '../lib/web/everywhere-client';
+import { MODULES, moduleIsOn } from '../lib/ui/modules';
+import { modulesState, serverModules, subscribeToModules } from '../lib/ui/modules-slot';
 import { getCanvasRepository, type StreamArtPiece } from '../lib/watch/canvas-repository';
 import type { WebStreamItem } from '../lib/web/dedupe';
+import { holdsAddress } from '../lib/web/link-shape';
 import { PLATFORM_LABELS } from '../lib/web/types';
 import { useAuth } from './AuthProvider';
 import { useComms } from './CommsProvider';
 import DockWindow from './DockWindow';
 import { useForum } from './ForumProvider';
-
-type Row = { key: string; href: string; text: string; outside?: boolean; /** Opened in BROWSER by the press itself: a link alone waits for GO there. */ see?: string };
-
-const ROW = 'block truncate py-0.5 text-prose text-ink hover:underline';
+import { PROBLEM_WORDS, canRetry } from './media-card/site-results';
+import { useSites } from './media-card/use-sites';
+import { useModeration } from './ModerationProvider';
+import SearchRow, { type Row } from './search/SearchRow';
+import SearchTabs from './search/SearchTabs';
+import TmdbCredit from './search/TmdbCredit';
 
 /**
  * The SEARCH window (SPEC-forum-v3.md, S1B and S2A): one box for the whole site, opened by `[ ⌕ SEARCH ]` on the top bar or
  * Ctrl+K from any page. The site's own groups answer at once, from the lists this browser already holds or reads through
- * each page's own store; the outside platforms (MEDIA's search) arrive after as OUTSIDE, so a slow platform never holds
- * the rest back. Every other search box on the site stays as it is (S3A).
+ * each page's own store; the outside platforms (MEDIA's search) arrive after as MEDIA and FILMS & SHOWS, and web sites as
+ * SITES, so a slow one never holds the rest back. Keys along the top show one kind alone (SPEC-search-everything.md). Every
+ * other search box on the site stays as it is (S3A).
  */
 export default function SearchWindow() {
   const state = useSyncExternalStore(subscribeToSearchWindow, searchWindowState, searchWindowServerState);
@@ -116,33 +124,59 @@ export default function SearchWindow() {
   );
 }
 
-function Group({ title, rows, onLeave, empty }: { title: string; rows: Row[]; onLeave: () => void; empty?: ReactNode }) {
+function Group({ title, rows, onLeave, empty, note, after }: { title: string; rows: Row[]; onLeave: () => void; empty?: ReactNode; note?: string; after?: ReactNode }) {
   if (rows.length === 0 && empty === undefined) return null;
   return (
     <section className="mb-2" data-search-group={title}>
-      <h3 className="title-line text-label font-bold text-ink">{title}</h3>
+      <h3 className="title-line text-label font-bold text-ink">
+        {title}
+        {note ? <span className="font-normal text-ink-quiet"> · {note}</span> : null}
+      </h3>
       {rows.length === 0 ? <p className="py-0.5 text-label text-ink">{empty}</p> : null}
-      {rows.map((row) =>
-        row.outside ? (
-          <a key={row.key} href={row.href} target="_blank" rel="noopener noreferrer" className={ROW}>
-            {row.text} ↗
-          </a>
-        ) : (
-          <Link key={row.key} href={row.href} onClick={() => {
-              if (row.see !== undefined) askToSee(row.see);
-              onLeave();
-            }} className={ROW}>
-            {row.text}
-          </Link>
-        ),
-      )}
+      {rows.map((row) => (
+        <SearchRow key={row.key} row={row} onLeave={onLeave} />
+      ))}
+      {after}
     </section>
   );
+}
+
+/**
+ * Whether a found web site opens in BROWSER rather than a new tab: BROWSER is on this reader's bar, and it has a way to show
+ * it (the DEBASER extension, or the server's eye, which is the owner's).
+ */
+function useSitesInBrowser(): boolean {
+  const choices = useSyncExternalStore(subscribeToModules, modulesState, serverModules);
+  const browser = MODULES.find((module) => module.key === 'browser');
+  const onBar = browser !== undefined && moduleIsOn(browser, choices);
+  const owner = useModeration().role.moderator;
+  const [extension, setExtension] = useState(false);
+  useEffect(() => {
+    if (!onBar || owner) return;
+    let live = true;
+    void extensionVersion().then((version) => live && setExtension(version !== null));
+    return () => {
+      live = false;
+    };
+  }, [onBar, owner]);
+  return onBar && (owner || extension);
 }
 
 export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () => void }) {
   const [text, setText] = useState(initial);
   const [asked, setAsked] = useState(initial);
+  /** Goes up with every press of SEARCH, so a web search that failed is asked again. */
+  const [turn, setTurn] = useState(0);
+  const [tab, setTab] = useState<Tab>('all');
+  /** How many of a section its own tab shows so far. */
+  const [shown, setShown] = useState(TAB_PAGE);
+  const tabsTop = useRef<HTMLDivElement>(null);
+  const pick = (next: Tab) => {
+    setTab(next);
+    setShown(TAB_PAGE);
+    // A MORE key is at the foot of the list: the tab it opens starts at its keys.
+    requestAnimationFrame(() => tabsTop.current?.scrollIntoView({ block: 'nearest' }));
+  };
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => box.current?.focus(), []);
   const words = useMemo(() => searchWords(asked), [asked]);
@@ -212,7 +246,7 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
       .map((doc) => ({ key: doc.id, href: docPath(doc), text: `${doc.title}${doc.slug === null ? '' : ' · LORE'}` }));
     const files = catalogue.items
       .filter((item) => matchesWords(words, item.title, item.kind))
-      .map((item) => ({ key: item.id, href: `/files?kind=${item.kind}`, text: `${item.title} · ${item.kind.toUpperCase()}` }));
+      .map((item) => ({ key: item.id, href: `/files?kind=${item.kind}`, text: item.title, source: item.kind.toUpperCase(), details: detailsLine(fileDetails(item)) }));
     const drawingRows = drawings
       .filter((piece) => matchesWords(words, piece.canvas.title, piece.canvas.hostLabel, piece.canvas.savedByLabel ?? ''))
       .map((piece) => ({ key: piece.canvas.id, href: '/media?art=1', text: `${piece.canvas.title || 'A DRAWING'} · ${piece.canvas.savedByLabel ?? piece.canvas.hostLabel}` }));
@@ -229,29 +263,97 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     return { posts, people, docRows, files, drawingRows, recs, books, pages };
   }, [kept, words, forum.threads, accounts, docs, catalogue.items, drawings, recommendations.value, places]);
 
-  // OUTSIDE: MEDIA's own search, asked once per search and shown after the site's groups (S1B).
-  const [outside, setOutside] = useState<{ for: string; items: WebStreamItem[]; failed: boolean } | null>(null);
-  useEffect(() => {
-    if (asked.trim().length === 0) return;
-    let live = true;
-    const query = asked.trim();
-    searchEverywhere(query, null)
-      .then((page) => {
-        if (!live) return;
-        // MEDIA's search mixes live streams in; here one is listed only when the words are in its title or game (SPEC-live-streams.md,
-        // Decisions; a Twitch row's `description` is its game). A pasted link asked for that one thing, so it stays.
-        const typed = searchWords(query);
-        const shown = page.link === null ? page.items.filter((item) => item.live !== true || matchesWords(typed, item.title, item.description)) : page.items;
-        setOutside({ for: query, items: shown.slice(0, GROUP_LIMIT), failed: false });
-      })
-      .catch(() => live && setOutside({ for: query, items: [], failed: true }));
-    return () => {
-      live = false;
-    };
-  }, [asked]);
-  const outsideNow = outside !== null && outside.for === asked.trim() ? outside : null;
+  // Never an address to the web search or the film search; MEDIA's own search takes a pasted link.
+  const siteWords = asked.trim().length === 0 || holdsAddress(asked) ? null : asked.trim();
+  // MEDIA: its own search, asked once per search and shown after the site's groups (S1B).
+  const media = useOutside(asked.trim());
+  // FILMS & SHOWS: the search above never asks KINO (TMDB's films and shows), so it is asked on its own, for the release
+  // year and the seasons (Luke, 2026-12-23: "media needs its date attatched like rarbg does").
+  const films = useOutside(siteWords ?? '', 'kino');
+
+  // SITES: web pages for the words, asked only once they are searched for (never while typing).
+  const sites = useSites(siteWords, turn);
+  const inBrowser = useSitesInBrowser();
+  const found = sites.answer !== null && 'sites' in sites.answer ? sites.answer : null;
+  const problem = sites.answer !== null && 'problem' in sites.answer ? sites.answer.problem : null;
+  const siteRows: Row[] = (found?.sites ?? []).map((site) =>
+    inBrowser
+      ? { key: site.address, href: browserHref(site.address), see: site.address, text: site.title, maker: site.site }
+      : { key: site.address, href: site.address, outside: true, text: site.title, maker: site.site },
+  );
+  // The shared words for a slow search speak of MEDIA's results, which this window does not call that.
+  const siteLine = problem === 'slow' ? 'THE WEB SEARCH TOOK TOO LONG.' : problem !== null ? PROBLEM_WORDS[problem] : found !== null ? 'NO SITES FOUND.' : sites.slow ? 'STILL ASKING THE WEB...' : 'ASKING THE WEB...';
 
   const total = groups === null ? 0 : Object.values(groups).reduce((sum, rows) => sum + rows.length, 0);
+
+  const sections: Section[] =
+    groups === null
+      ? []
+      : [
+          { title: 'POSTS & REPLIES', tab: 'posts', rows: groups.posts },
+          { title: 'PEOPLE', tab: 'people', rows: groups.people },
+          { title: 'DOCS & LORE', tab: 'docs', rows: groups.docRows },
+          { title: 'FILES & TRACKS', tab: 'files', rows: groups.files },
+          { title: 'DRAWINGS', tab: 'yours', rows: groups.drawingRows },
+          { title: 'RECOMMENDATIONS', tab: 'yours', rows: groups.recs },
+          { title: 'YOUR BOOKS', tab: 'books', rows: groups.books },
+          { title: 'PAGES', tab: 'yours', rows: groups.pages },
+          {
+            title: 'MEDIA',
+            tab: 'media',
+            rows: media.items.map(mediaRow),
+            empty: media.asking ? 'ASKING THE OUTSIDE PLATFORMS...' : media.failed ? 'THE OUTSIDE PLATFORMS DID NOT ANSWER.' : 'NOTHING OUTSIDE.',
+            more: media.more,
+            asking: media.asking,
+          },
+          ...(siteWords === null
+            ? []
+            : ([
+                {
+                  title: 'FILMS & SHOWS',
+                  tab: 'media',
+                  rows: films.items.map(filmRow),
+                  empty: films.asking ? 'ASKING FOR FILMS AND SHOWS...' : films.failed ? 'THE FILM SEARCH DID NOT ANSWER.' : 'NO FILMS OR SHOWS.',
+                  more: films.more,
+                  asking: films.asking,
+                },
+                { title: 'SITES', tab: 'sites', rows: siteRows, empty: siteLine, note: found !== null && siteRows.length > 0 ? `VIA ${found.source}` : undefined, asking: sites.answer === null },
+              ] satisfies Section[])),
+        ];
+
+  /** Where a section's next page comes from, for those whose source has pages. */
+  const pages: Partial<Record<string, Outside>> = { MEDIA: media, 'FILMS & SHOWS': films };
+  /** What stands under a section's rows besides its MORE key. */
+  const extras: Partial<Record<string, ReactNode>> = {
+    'FILMS & SHOWS': films.items.length > 0 ? <TmdbCredit /> : null,
+    SITES:
+      problem !== null && canRetry(problem) ? (
+        <button type="button" onClick={sites.retry} className={PLATE} {...explain('Asks the web search again for the same words.', 'For when it was busy, slow or did not answer.')}>
+          [ TRY AGAIN ]
+        </button>
+      ) : null,
+  };
+
+  /** A section's MORE key: in ALL it opens the section's tab; in the tab it shows the next ones, then asks the source for more. */
+  const moreKey = (section: Section, held: number) => {
+    const source = pages[section.title];
+    if (held === 0 && section.more !== true) return null;
+    const press = tab === 'all' ? () => pick(section.tab) : held > 0 ? () => setShown((count) => count + TAB_PAGE) : source?.askMore;
+    return (
+      <button
+        type="button"
+        onClick={press}
+        disabled={tab !== 'all' && held === 0 && source?.askingMore === true}
+        className={PLATE}
+        data-search-more={section.title}
+        {...explain('Shows more of this section.', 'From ALL it opens the tab that holds it; inside a tab it lists the next ones.')}
+      >
+        {moreWords(held, section.more === true)}
+      </button>
+    );
+  };
+
+  const drawn = sections.filter((section) => (tab === 'all' || section.tab === tab) && (section.rows.length > 0 || section.empty !== undefined));
 
   return (
     <div data-site-search>
@@ -260,6 +362,8 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
         onSubmit={(event) => {
           event.preventDefault();
           setAsked(text);
+          setTurn((now) => now + 1);
+          setShown(TAB_PAGE);
         }}
       >
         <label htmlFor="site-search-box" className="sr-only">
@@ -274,43 +378,65 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           className={`${FIELD} min-w-0 flex-1`}
           maxLength={200}
         />
-        <button type="submit" className={PLATE} {...explain('Searches the whole site for what you typed in the box.', 'The site\x27s own posts, people, docs, files, drawings, recommendations and your books come first, then the outside platforms. Enter in the box does the same.')}>
+        <button type="submit" className={PLATE} {...explain('Searches the whole site for what you typed in the box.', 'The site\x27s own posts, people, docs, files, drawings, recommendations and your books come first, then the outside platforms and web sites. Enter in the box does the same.')}>
           [ SEARCH ]
         </button>
       </form>
       <SeeLine words={text} onLeave={onLeave} />
 
       {groups === null ? (
-        <p className="p-1 text-label text-ink">THE SITE&apos;S OWN THINGS FIRST, THEN THE OUTSIDE PLATFORMS. CTRL+K OPENS THIS FROM ANY PAGE.</p>
+        <p className="p-1 text-label text-ink">THE SITE&apos;S OWN THINGS FIRST, THEN THE OUTSIDE PLATFORMS AND THE WEB. CTRL+K OPENS THIS FROM ANY PAGE.</p>
       ) : (
         <>
-          {total === 0 ? <p className="p-1 text-key font-bold text-ink">NOTHING ON THE SITE MATCHES.</p> : null}
-          <Group title="POSTS & REPLIES" rows={groups.posts.slice(0, GROUP_LIMIT)} onLeave={onLeave} />
-          <Group title="PEOPLE" rows={groups.people.slice(0, GROUP_LIMIT)} onLeave={onLeave} />
-          <Group title="DOCS & LORE" rows={groups.docRows.slice(0, GROUP_LIMIT)} onLeave={onLeave} />
-          <Group title="FILES & TRACKS" rows={groups.files.slice(0, GROUP_LIMIT)} onLeave={onLeave} />
-          <Group title="DRAWINGS" rows={groups.drawingRows.slice(0, GROUP_LIMIT)} onLeave={onLeave} />
-          <Group title="RECOMMENDATIONS" rows={groups.recs.slice(0, GROUP_LIMIT)} onLeave={onLeave} />
-          <Group title="YOUR BOOKS" rows={groups.books.slice(0, GROUP_LIMIT)} onLeave={onLeave} />
-          <Group title="PAGES" rows={groups.pages.slice(0, GROUP_LIMIT)} onLeave={onLeave} />
-          <Group
-            title="OUTSIDE"
-            rows={(outsideNow?.items ?? []).map((item) => ({
-              key: `${item.platform}-${item.id}`,
-              href: item.url,
-              text: `${item.title}${item.creator ? ` · ${item.creator}` : ''} · ${PLATFORM_LABELS[item.platform]}`,
-              outside: true,
-            }))}
-            onLeave={onLeave}
-            empty={outsideNow === null ? 'ASKING THE OUTSIDE PLATFORMS...' : outsideNow.failed ? 'THE OUTSIDE PLATFORMS DID NOT ANSWER.' : 'NOTHING OUTSIDE.'}
-          />
-          <p className="pt-1">
-            <Link href={`/media?q=${encodeURIComponent(asked.trim())}`} onClick={onLeave} className={PLATE} {...explain('Goes to MEDIA with the same search, to see every outside result.', 'This window shows only the first few from the outside platforms. MEDIA shows them all, with its filters and players.')}>
-              [ ALL OF IT IN MEDIA → ]
-            </Link>
-          </p>
+          <div ref={tabsTop}>
+            <SearchTabs sections={sections} current={tab} onPick={pick} />
+          </div>
+          {tab === 'all' && total === 0 ? <p className="p-1 text-key font-bold text-ink">NOTHING ON THE SITE MATCHES.</p> : null}
+          {tab !== 'all' && drawn.length === 0 ? <p className="p-1 text-key font-bold text-ink">NOTHING IN {TABS.find((each) => each.id === tab)?.label}.</p> : null}
+          {drawn.map((section) => {
+            const rows = section.rows.slice(0, tab === 'all' ? GROUP_LIMIT : shown);
+            return (
+              <Group
+                key={section.title}
+                title={section.title}
+                note={section.note}
+                rows={rows}
+                onLeave={onLeave}
+                empty={section.empty}
+                after={
+                  <>
+                    {moreKey(section, section.rows.length - rows.length)}
+                    {extras[section.title]}
+                  </>
+                }
+              />
+            );
+          })}
+          {tab === 'all' || tab === 'media' ? (
+            <p className="pt-1">
+              <Link href={`/media?q=${encodeURIComponent(asked.trim())}`} onClick={onLeave} className={PLATE} {...explain('Goes to MEDIA with the same search, to see every outside result.', 'This window shows the first pages from the outside platforms. MEDIA shows them all, with its filters and players.')}>
+                [ ALL OF IT IN MEDIA → ]
+              </Link>
+            </p>
+          ) : null}
         </>
       )}
     </div>
   );
+}
+
+/** One of MEDIA's results as a row. */
+function mediaRow(item: WebStreamItem): Row {
+  return { key: `${item.platform}-${item.id}`, href: item.url, text: item.title, maker: item.creator, source: PLATFORM_LABELS[item.platform], details: detailsLine(itemDetails(item)), outside: true };
+}
+
+/** A film or show: its row opens MEDIA's KINO search for the title, where the WATCH key lists every way to watch it. */
+function filmRow(item: WebStreamItem): Row {
+  return {
+    key: item.id,
+    href: `/media?${new URLSearchParams({ q: item.title, in: 'kino' })}`,
+    text: item.title,
+    source: item.media?.type === 'tv' ? 'SHOW' : 'FILM',
+    details: detailsLine(itemDetails(item)),
+  };
 }

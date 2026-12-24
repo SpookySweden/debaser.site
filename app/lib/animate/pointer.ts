@@ -43,12 +43,15 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
     mode = 'none';
     activePointer = null;
     toolInUse = null;
+    engine.setPenInHand(false);
   };
 
   const onDown = (event: PointerEvent) => {
     // A press in the stage takes the keys away from whatever field had them.
     if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
     if (event.pointerType === 'pen') penSeen = true;
+    // Any press on the sheet is a start: the opening choice goes, and the press does what it does.
+    if (useStudio.getState().startOpen) useStudio.setState({ startOpen: false });
 
     if (event.pointerType === 'touch') {
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -104,6 +107,7 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
     if (handlers !== undefined) {
       if (handlers.penDown(sample.x, sample.y, event)) {
         mode = 'tool';
+        engine.setPenInHand(true);
         toolInUse = handlers;
         activePointer = event.pointerId;
         root.setPointerCapture(event.pointerId);
@@ -114,6 +118,7 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
     const simulated = event.pointerType !== 'pen';
     if (engine.beginStroke(sample.x, sample.y, event.pressure, sample.tilt, event.timeStamp, simulated, eraserEnd ? 'eraser' : null)) {
       mode = 'stroke';
+      engine.setPenInHand(true);
       activePointer = event.pointerId;
       root.setPointerCapture(event.pointerId);
     }

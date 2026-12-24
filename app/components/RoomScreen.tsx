@@ -39,6 +39,7 @@ import { ROUTE_WORDS } from '../lib/screens/net-route';
 import { WAYS, WAY_WORDS } from '../lib/screens/ways';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../lib/ui/controls';
 import { chooseScreen } from '../lib/watch/canvas-view';
+import { ROOM_TOP_KEYS_ASLEEP } from '../lib/watch/room-frame';
 import { explain } from '../lib/ui/explain';
 
 /**
@@ -138,6 +139,7 @@ function EngineScreen({ roomId, audio, engine }: { roomId: string; audio: boolea
         aria-label="Your PC's screen"
         className={`absolute inset-0 overflow-hidden bg-ink-plate outline-none ${control.mine ? 'touch-none select-none' : ''}`}
         data-screen-stage={control.mine ? 'controlling' : 'watching'}
+        data-room-keys-elsewhere={control.mine ? '' : undefined}
       >
         {/* `max-w-none`: the site's base styles keep a video no wider than its box, and OFF shows the picture at its real size. */}
         <video ref={video} muted autoPlay playsInline className="absolute left-0 top-0 h-full w-full max-w-none bg-ink-plate object-contain" />
@@ -156,8 +158,8 @@ function EngineScreen({ roomId, audio, engine }: { roomId: string; audio: boolea
       ) : null}
 
       {/* Under the room's own corner keys (VIS, CANVAS, REMOTE). They stay where they are whether the panel is open or not; it opens under them. */}
-      <div className="absolute right-1 top-8 z-30 flex flex-col items-end gap-1 max-sm:top-14" data-screen-keys>
-        <div className="flex items-center gap-1">
+      <div className="absolute right-1 top-8 z-30 flex flex-col items-end gap-1 max-sm:top-14" data-screen-keys data-room-top-keys="">
+        <div className={`flex items-center gap-1 ${ROOM_TOP_KEYS_ASLEEP}`}>
           {view.problem ? (
             <span className="bg-ink-plate">
               <button type="button" className={PLATE_ON_BLACK} onClick={() => session.tryAgain()} data-screen-try-again {...explain('Tries connecting to the PC\'s screen again.', 'The picture dropped or never came; this starts the connection over.')}>
@@ -189,26 +191,26 @@ function EngineScreen({ roomId, audio, engine }: { roomId: string; audio: boolea
         </div>
         {/* Which way the picture travels, read from the connection itself (Luke, 2026-11-21: clear when it is the home network). */}
         {view.route ? (
-          <span className="w-fit bg-ink-plate px-1 font-mono text-label text-ink-bar" title={ROUTE_WORDS[view.route].tip} data-screen-route={view.route}>
+          <span className={`w-fit bg-ink-plate px-1 font-mono text-label text-ink-bar ${ROOM_TOP_KEYS_ASLEEP}`} title={ROUTE_WORDS[view.route].tip} data-screen-route={view.route}>
             {`${ENGINE_NAMES[engine]} :: OUR ENGINE :: ${ROUTE_WORDS[view.route].label}`}
           </span>
         ) : null}
         {/* Which WAY was chosen and why this one is in use, always in sight (Luke, 2026-11-28: "always automatically using
             the best option with it still being selectable in every case"); the choice itself is in SETTINGS, ROUTE. */}
         {view.waySays ? (
-          <span className="w-fit max-w-full bg-ink-plate px-1 font-mono text-label text-ink-bar" data-screen-way-says={view.way}>
+          <span className={`w-fit max-w-full bg-ink-plate px-1 font-mono text-label text-ink-bar ${ROOM_TOP_KEYS_ASLEEP}`} data-screen-way-says={view.way}>
             {view.waySays}
           </span>
         ) : null}
         {view.allowance ? (
-          <span className="w-fit max-w-full bg-ink-plate px-1 font-mono text-label text-ink-bar" data-screen-allowance>
+          <span className={`w-fit max-w-full bg-ink-plate px-1 font-mono text-label text-ink-bar ${ROOM_TOP_KEYS_ASLEEP}`} data-screen-allowance>
             {view.allowance}
           </span>
         ) : null}
         {/* The server's two ways in, as a switch both ways (Luke: "make it a clear toggle"): our engine, or
             Windows Remote Desktop through Guacamole when it is switched on. */}
         {engine === 'server' && rdp.available && rdp.on ? (
-          <span className="flex max-w-full flex-wrap items-center justify-end gap-1 bg-ink-plate px-1 font-mono text-label text-ink-bar" data-screen-way-in>
+          <span className={`flex max-w-full flex-wrap items-center justify-end gap-1 bg-ink-plate px-1 font-mono text-label text-ink-bar ${ROOM_TOP_KEYS_ASLEEP}`} data-screen-way-in>
             <span>WAY IN</span>
             <button type="button" className={PLATE_ON_BLACK_PRESSED} aria-pressed="true" data-screen-way="engine" {...explain('The way in you are using now: the site\'s own screen engine. Pressing it does nothing.', 'The key beside it switches to Windows Remote Desktop instead.')}>
               [ OUR ENGINE ]

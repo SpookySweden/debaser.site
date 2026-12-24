@@ -21,7 +21,9 @@ const arg = (name, fallback) => {
 const URL_ = arg('url', arg('base') ? `${arg('base')}/animate` : 'http://localhost:3001/animate');
 const OUT = arg('out', 'Temp/browse/animate');
 const ONLY = arg('only', '');
-const HEADED = process.argv.includes('--headed');
+// --real: a real window whose browser really is at --scale, as Luke's page zoom is, not a stand-in for one. Only for `luke`.
+const REAL = process.argv.includes('--real');
+const HEADED = REAL || process.argv.includes('--headed');
 const WIDTH = Number(arg('width', '1440'));
 
 let failures = 0;
@@ -75,6 +77,8 @@ async function penStroke(page, points, options = {}) {
         await new Promise((resolve) => setTimeout(resolve, opts.gapMs ?? 8));
         fire('pointermove', pt);
       }
+      // 'hold' leaves the pen down; `penLift` lifts it.
+      if (opts.end === 'hold') return;
       if (opts.end !== 'cancel') fire('pointerup', pts[pts.length - 1]);
       else fire('pointercancel', pts[pts.length - 1]);
       root.setPointerCapture = realCapture;
@@ -1604,7 +1608,8 @@ phases.phase6 = async (page, shot) => {
     });
     return { fills: Math.round(stage.height + line.height) === innerHeight && stage.width === innerWidth, stray: stray.map((el) => el.textContent.trim().slice(0, 16)), corners: [[2, 2], [innerWidth - 3, 2], [2, innerHeight - 3], [innerWidth - 3, innerHeight - 3]].every(([x, y]) => document.elementFromPoint(x, y)?.closest('[aria-label="Animation studio"]') != null) };
   }, ALL_KEYS);
-  check('full screen: nothing but the sheet and the timeline', fullScreen.fills && fullScreen.corners && fullScreen.stray.length === 0, JSON.stringify(fullScreen));
+  // (And the way out, since 2026-12-23: with nothing at all there, ANIMATE could be stuck in it.)
+  check('full screen: the sheet, the timeline and one key out, nothing else', fullScreen.fills && fullScreen.corners && fullScreen.stray.join() === '[ LEAVE FULL ]', JSON.stringify(fullScreen));
   await shot('phase6-full');
   await penStroke(page, Array.from({ length: 20 }, (_, i) => [300 + i * 8, 700, 0.8]));
   await page.waitForTimeout(60);
@@ -1777,13 +1782,16 @@ phases.pixel = async (page, shot) => {
   await page.locator('[data-animate-kind="pixel"]').click();
   await page.locator('[data-animate-pixel-size="32"]').click();
   await page.waitForFunction(() => window.__animate.project.pixel !== undefined, null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  check('PROJECTS closes itself once the new project is there', (await page.getByRole('dialog', { name: 'PROJECTS' }).count()) === 0);
   await shot('pixel-new');
+  if ((await page.getByRole('dialog', { name: 'PROJECTS' }).count()) === 0) await menuItem(page, 'file.projects');
+  await page.locator('[data-animate-kind="pixel"]').click();
   const form = await page.evaluate(() => ({
     wide: document.querySelector('[data-animate-new-pixel] input[aria-label="WIDE in pixels"]').value,
     tall: document.querySelector('[data-animate-new-pixel] input[aria-label="TALL in pixels"]').value,
-    lit: document.querySelector('[data-animate-pixel-size="32"]').getAttribute('aria-pressed'),
   }));
-  check('[ 32 ] fills WIDE and TALL with 32 and stays lit', form.wide === '32' && form.tall === '32' && form.lit === 'true', JSON.stringify(form));
+  check('WIDE and TALL are there to type any other size', Number(form.wide) > 0 && Number(form.tall) > 0, JSON.stringify(form));
   await page.getByRole('button', { name: '[ DRAW FOR A SLOT ]' }).click();
   check('DRAW FOR A SLOT lists the slots with their sizes', (await page.locator('[data-animate-slot]').count()) > 10);
   await shot('pixel-slots');
@@ -2353,6 +2361,8 @@ phases.server5 = async (page, shot) => {
   await menuItem(page, 'file.server');
   const panel = page.getByRole('dialog', { name: 'ON THE SERVER' });
   await panel.waitFor();
+  // The list is fetched once the panel is open.
+  await panel.locator('[data-animate-server-version]').first().waitFor({ timeout: 10000 }).catch(() => undefined);
   check('MENU > ON THE SERVER lists this project\'s version', (await panel.locator('[data-animate-server-version]').count()) === 1);
   await panel.locator('[data-animate-server-keep]').click();
   await page.waitForFunction(() => document.querySelectorAll('[data-animate-server-version]').length === 2, null, { timeout: 20000 });
@@ -2739,7 +2749,7 @@ phases.pixel4 = async (page, shot) => {
   check('a drawing project\'s ink is soft', alphaCount(inked).between > 0, `${alphaCount(inked).between} soft pixels`);
   await menuItem(page, 'pixel.mode');
   await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 5000 });
-  const on = { tool: await toolWord(page), ...(await page.evaluate(() => ({ zoom: window.__animate.view.zoom, panel: document.querySelector('[data-animate-pixel-mode]') !== null }))) };
+  const on = { tool: await toolWord(page), ...(await page.evaluate(() => ({ zoom: Math.round(window.__animate.view.zoom * devicePixelRatio * 1e4) / 1e4, panel: document.querySelector('[data-animate-pixel-mode]') !== null }))) };
   check('PIXEL MODE on a 200 x 150 drawing switches at once to the pixel PENCIL', on.tool === 'PENCIL' && !on.panel, JSON.stringify(on));
   check('PIXEL MODE zooms in whole steps', [0.25, 0.5, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64].includes(on.zoom), String(on.zoom));
   check('what was drawn stays as it was (soft ink stays soft)', JSON.stringify(await planeBytes(page)) === JSON.stringify(inked));
@@ -2950,8 +2960,17 @@ phases.pixeltools = async (page, shot) => {
   check('and the drawing is not touched yet', at(await planeBytes(page), 10, 10) === '#ff0000');
   await shot('pixeltools-hue');
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(250);
-  check('ESC in the typed number leaves every pixel', (await hue.count()) === 0 && (await onScreen(10, 10)) === '#ff0000' && at(await planeBytes(page), 10, 10) === '#ff0000', await onScreen(10, 10));
+  // The panel goes at once; the sheet follows at the browser's next drawing, which a stand-in window under 100% can hold back a while.
+  const late = await page.evaluate(async () => {
+    const engine = window.__animate;
+    const t0 = performance.now();
+    let drawn = null;
+    requestAnimationFrame(() => (drawn = performance.now() - t0));
+    while (performance.now() - t0 < 3000 && (drawn === null || engine.needsPaint)) await new Promise((r) => setTimeout(r, 10));
+    return { ms: Math.round(performance.now() - t0), firstDrawing: drawn === null ? null : Math.round(drawn) };
+  });
+  console.log(`  after ESC the browser drew ${late.firstDrawing} ms later, the sheet was ready after ${late.ms} ms`);
+  check('ESC in the typed number leaves every pixel', (await hue.count()) === 0 && (await onScreen(10, 10)) === '#ff0000' && at(await planeBytes(page), 10, 10) === '#ff0000', `${await onScreen(10, 10)}, laid ${at(await planeBytes(page), 10, 10)}; ${JSON.stringify(await page.evaluate(() => ({ panel: document.querySelector('[data-animate-hue]') !== null, focus: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName, preview: window.__animate.previewOverrides !== null, waiting: window.__animate.needsPaint })))}`);
   await menuItem(page, 'px.hue');
   await hue.waitFor();
   await hue.locator('input[aria-label="STRENGTH number"]').click();
@@ -3029,17 +3048,406 @@ phases.pixeltools = async (page, shot) => {
   await page.keyboard.press('Escape');
 };
 
+/** Lift a pen left down by `penStroke`'s `end: 'hold'`, where it is. */
+const penLift = (page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('[data-animate-stage]');
+    root.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'pen', isPrimary: true, button: 0, buttons: 0, pressure: 0, ...(window.__penAt ?? {}) }));
+    delete root.setPointerCapture;
+  });
+
+/**
+ * The page as it is on screen, in screen pixels: a square of it, or one row, decoded in the page. With `keep` it stays there under that
+ * name instead (a big square is slow to bring out), for `differOnScreen`.
+ */
+async function onScreen(page, rect, keep = null) {
+  const shot = (await page.screenshot()).toString('base64');
+  return page.evaluate(
+    async ({ data, r, name }) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const canvas = new OffscreenCanvas(r.w, r.h);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(bitmap, -r.x, -r.y);
+      const seen = ctx.getImageData(0, 0, r.w, r.h).data;
+      if (name === null) return [...seen];
+      (window.__seen ??= {})[name] = seen;
+      return null;
+    },
+    { data: shot, r: rect, name: keep },
+  );
+}
+
+/** How many pixels differ between two squares `onScreen` kept, and the first few of them in words. */
+const differOnScreen = (page, a, b) =>
+  page.evaluate(
+    ([one, two]) => {
+      const p = window.__seen[one];
+      const q = window.__seen[two];
+      let n = 0;
+      const first = [];
+      for (let i = 0; i < p.length; i += 4) {
+        if (p[i] === q[i] && p[i + 1] === q[i + 1] && p[i + 2] === q[i + 2]) continue;
+        n += 1;
+        if (first.length < 4) first.push(`${i / 4}: ${[...p.slice(i, i + 3)]} then ${[...q.slice(i, i + 3)]}`);
+      }
+      return { n, first: first.join('; ') };
+    },
+    [a, b],
+  );
+
+/** Where the pixel sheet is on the screen, in screen pixels (not rounded: it should be whole already). */
+const sheetOnScreen = (page) =>
+  page.evaluate(() => {
+    const engine = window.__animate;
+    const box = document.querySelector('[data-animate-stage]').getBoundingClientRect();
+    const r = devicePixelRatio;
+    return { x: Math.round(box.left * r) + engine.view.x * r, y: Math.round(box.top * r) + engine.view.y * r, step: engine.view.zoom * r, ratio: r };
+  });
+
+/** The lengths of the runs of one kind after another along a row of RGBA: dark or not. */
+function runsAlong(row) {
+  const out = [];
+  let last = null;
+  for (let i = 0; i < row.length; i += 4) {
+    const dark = row[i] < 60 && row[i + 1] < 60 && row[i + 2] < 60;
+    if (dark === last) out[out.length - 1] += 1;
+    else out.push(1);
+    last = dark;
+  }
+  return out;
+}
+
+// Luke's view (2026-12-23, F1): the page at 80% on a wide window. Every drawing pixel is the same whole number of SCREEN pixels wide, on the
+// screen itself, whatever the page zoom or Windows' scaling: run with --real at --scale 0.8, 1 and 1.25. (Without --real a zoom other than 1
+// is a stand-in that doesn't line the page up with the screen as a browser does, and blurs what is sharp in a real one.)
+phases.luke = async (page, shot) => {
+  console.log(`Luke's view: even pixels at ${arg('scale', '1')}`);
+  if (!REAL) await page.setViewportSize({ width: 2400, height: 1290 });
+  await page.waitForTimeout(400);
+  // Only the sheet, while it is measured: on a small screen the player and the status words stand over it.
+  await page.addStyleTag({ content: 'html.only-sheet * { visibility: hidden !important; } html.only-sheet canvas[data-animate="below"], html.only-sheet canvas[data-animate="live"] { visibility: visible !important; } html.only-line * { visibility: hidden !important; } html.only-line section[aria-label="Timeline"], html.only-line section[aria-label="Timeline"] * { visibility: visible !important; }' });
+  const hideUi = (hidden) => page.evaluate((h) => document.documentElement.classList.toggle('only-sheet', h), hidden);
+  // (A real window on a small screen has no room for 512.)
+  for (const side of REAL ? [32, 64, 128, 256] : [32, 64, 128, 256, 512]) {
+    await page.evaluate((n) => window.__animate.newPixelProject(`LUKE ${n}`, n, n), side);
+    await page.waitForFunction((n) => window.__animate.isPixel && window.__animate.project.width === n, side, { timeout: 10000 });
+    await page.waitForTimeout(250);
+    await page.keyboard.press('b');
+    // Black on every other column, straight onto the plane a first dot made.
+    await pickColour(page, 'BLACK');
+    await page.keyboard.press('Escape');
+    await penStroke(page, [[0.5, 0.5, 0.5]]);
+    await page.waitForTimeout(200);
+    await page.evaluate(() => {
+      const engine = window.__animate;
+      const cel = engine.project.nodes[0].cels[0];
+      const plane = engine.planes.peek(`${cel.drawingId}.line`);
+      const ctx = plane.getContext('2d');
+      ctx.fillStyle = '#000000';
+      for (let x = 0; x < plane.width; x += 2) ctx.fillRect(x, 0, 1, plane.height);
+      engine.setHover(null);
+      engine.paintNow();
+    });
+    await hideUi(true);
+    const at = await sheetOnScreen(page);
+    const wide = Math.round(at.step * side);
+    check(`${side}: a drawing pixel is a whole number of screen pixels`, at.step >= 1 && Math.abs(at.step - Math.round(at.step)) < 1e-4, `${Math.round(at.step * 1000) / 1000} at ${Math.round(at.ratio * 100) / 100}`);
+    const row = await onScreen(page, { x: Math.round(at.x), y: Math.round(at.y + at.step * side * 0.75), w: wide, h: 1 });
+    const runs = runsAlong(row);
+    const widths = [...new Set(runs)].sort((a, b) => a - b);
+    check(`${side}: every column shows, all the same width on the screen`, runs.length === side && widths.length === 1, `${runs.length} of ${side} columns, widths ${widths.join(', ')}`);
+    if (side === 64) await shot(`luke-stripes-${arg('scale', '1')}`);
+
+    // The grid: one line between every two pixels, each exactly one screen pixel wide.
+    const grid = await page.evaluate((n) => {
+      const engine = window.__animate;
+      const canvas = document.querySelector('canvas[data-animate="ui"]');
+      const m = engine.viewMatrix(true);
+      const p = m.transformPoint(new DOMPoint(0, n / 2 + 0.5));
+      const data = canvas.getContext('2d').getImageData(Math.round(p.x), Math.round(p.y), Math.round(m.a * n), 1).data;
+      const alphas = [];
+      let lines = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) { lines += 1; alphas.push(data[i]); }
+      return { lines, even: new Set(alphas).size <= 1, step: m.a };
+    }, side);
+    const wanted = grid.step >= 3.999 ? side - 1 : 0;
+    check(`${side}: the grid is one clean screen pixel between every two`, grid.lines === wanted && grid.even, `${grid.lines} of ${wanted}, ${grid.even ? 'even' : 'uneven'}`);
+
+    // The mark in the hand and the mark laid are the same picture.
+    await page.evaluate((n) => window.__animate.newPixelProject(`MARK ${n}`, n, n), side);
+    await page.waitForFunction((n) => window.__animate.project.name === `MARK ${n}`, side, { timeout: 10000 });
+    await page.waitForTimeout(250);
+    const q = side / 8;
+    await penStroke(page, [[q, q, 0.5], [q * 5, q * 3, 0.5], [q * 6, q * 6, 0.5]], { end: 'hold' });
+    const area = { x: Math.round(at.x), y: Math.round(at.y), w: wide, h: wide };
+    await onScreen(page, area, 'held');
+    await penLift(page);
+    await page.evaluate(() => window.__animate.setHover(null));
+    await page.waitForTimeout(150);
+    await onScreen(page, area, 'laid');
+    const differ = await differOnScreen(page, 'held', 'laid');
+    check(`${side}: the mark doesn't change as the pen lifts`, differ.n === 0, `${differ.n} screen pixels differ${differ.n === 0 ? '' : `, in a square ${wide} wide: ${differ.first}`}`);
+    await hideUi(false);
+  }
+  // The timeline's own lines: one a frame, and none drops out.
+  const lines = await page.evaluate(() => {
+    document.documentElement.classList.add('only-line');
+    const row = document.querySelector('[data-animate-cel]').parentElement.getBoundingClientRect();
+    const r = devicePixelRatio;
+    // A frame's width from the ruler's own numbers (a drawing's box is a little narrower than its frame).
+    const [one, next] = document.querySelectorAll('[data-animate-ruler] > span');
+    const cell = (next.getBoundingClientRect().left - one.getBoundingClientRect().left) / (Number(next.textContent) - 1);
+    return { x: row.left * r, y: Math.round((row.top + row.height / 2) * r), cell: cell * r, frames: Math.floor(Math.min(innerWidth - row.left - 40, row.width) / cell) };
+  });
+  const strip = await onScreen(page, { x: Math.floor(lines.x), y: lines.y, w: Math.ceil(lines.cell * lines.frames) + 2, h: 1 });
+  await page.evaluate(() => document.documentElement.classList.remove('only-line'));
+  const missing = [];
+  for (let f = 2; f < lines.frames; f += 1) {
+    const x = Math.floor(lines.x + f * lines.cell) - Math.floor(lines.x);
+    if (![x - 1, x, x + 1].some((at) => strip[at * 4] < 90 && strip[at * 4 + 1] < 90)) missing.push(f + 1);
+  }
+  check('every frame has its line on the timeline', lines.frames > 10 && missing.length === 0, `${lines.frames} frames, ${missing.length === 0 ? 'none missing' : `missing at ${missing.join(', ')}`}`);
+  if (!REAL) await page.setViewportSize({ width: WIDTH, height: 900 });
+  await page.waitForTimeout(300);
+};
+
+// Luke's view, the other half (F2, F5, F6): PLAY and STOP keep the drawing in sight, a window that changes size mid-mark leaves the mark and
+// the sheet alone, and full screen is never a place ANIMATE opens in.
+phases.lukeplay = async (page, shot) => {
+  console.log(`Luke's view: play, stop, full screen at ${arg('scale', '1')}`);
+  await page.setViewportSize({ width: 2400, height: 1290 });
+  await page.evaluate(() => {
+    window.showSaveFilePicker = undefined;
+  });
+  const dark = (x, y) =>
+    page.evaluate(
+      ([px, py]) => {
+        const engine = window.__animate;
+        const p = engine.viewMatrix(true).transformPoint(new DOMPoint(px, py));
+        const d = document.querySelector('canvas[data-animate="below"]').getContext('2d').getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data;
+        return d[0] < 60 && d[1] < 60 && d[2] < 60;
+      },
+      [x, y],
+    );
+  const drawings = () => page.evaluate(() => Object.values(window.__animate.project.drawings).filter((d) => d.planes.line.length > 0).length);
+  const frameNow = () => state(page, () => window.__animate.frame);
+  const fresh = async (kind) => {
+    if (kind === 'pixel') await page.evaluate(() => window.__animate.newPixelProject('PLAY', 64, 64));
+    else await page.evaluate(() => window.__animate.newProject());
+    await page.waitForFunction((pixel) => window.__animate.isPixel === pixel && Object.keys(window.__animate.project.drawings).length === 0, kind === 'pixel', { timeout: 10000 });
+    await page.waitForTimeout(300);
+  };
+  const strokes = { pixel: [[8.5, 8.5, 0.5], [40.5, 8.5, 0.5]], drawing: Array.from({ length: 30 }, (_, i) => [400 + i * 20, 400, 1]) };
+  const spot = { pixel: [20.5, 8.5], drawing: [700, 400] };
+  for (const kind of ['pixel', 'drawing']) {
+    await fresh(kind);
+    await pickColour(page, 'BLACK');
+    await page.keyboard.press('Escape');
+    await penStroke(page, strokes[kind]);
+    await page.waitForTimeout(200);
+    check(`${kind}: the drawing is there to begin with`, await dark(...spot[kind]));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    let shown = 0;
+    for (let i = 0; i < 14; i += 1) {
+      if (await dark(...spot[kind])) shown += 1;
+      await page.waitForTimeout(70);
+    }
+    check(`${kind}: PLAY keeps the one drawing on the sheet`, shown === 14, `seen in ${shown} of 14 looks`);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(250);
+    check(`${kind}: STOP leaves the drawing in sight, on the frame PLAY was pressed on`, (await frameNow()) === 0 && (await dark(...spot[kind])), `frame ${await frameNow()}`);
+    await penStroke(page, strokes[kind].map(([x, y, p]) => [x, y + (kind === 'pixel' ? 10 : 100), p]));
+    await page.waitForTimeout(200);
+    check(`${kind}: drawing again lands on the same drawing`, (await drawings()) === 1 && (await frameOps(page)) === 2, `${await drawings()} drawings`);
+
+    // A GIF of one drawing is one picture.
+    await page.keyboard.press('Control+e');
+    await page.waitForTimeout(150);
+    const gif = await downloadFrom(page, () => page.getByRole('button', { name: '[ GIF ]' }).click());
+    const pictures = gif.bytes.reduce((n, byte, i) => n + (byte === 0x21 && gif.bytes[i + 1] === 0xf9 && gif.bytes[i + 2] === 4 ? 1 : 0), 0);
+    check(`${kind}: a GIF of it is one picture`, pictures === 1, `${pictures}`);
+    await page.keyboard.press('Control+e');
+
+    // Two drawings: STOP goes back to where PLAY was pressed; ONCE, ending by itself, stays on the last drawing.
+    await page.evaluate(() => window.__animate.goToFrame(4));
+    await penStroke(page, strokes[kind]);
+    await page.waitForTimeout(150);
+    await page.evaluate(() => window.__animate.goToFrame(2));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(130);
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    const back = await frameNow();
+    await page.evaluate(() => {
+      window.__animate.tweak((p) => ({ ...p, playMode: 'once' }));
+      window.__animate.goToFrame(0);
+    });
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1800);
+    check(`${kind}: STOP goes back to the frame PLAY was pressed on; ONCE ends on the last drawing`, back === 2 && (await frameNow()) === 4, `back to ${back}, ended on ${await frameNow()}`);
+
+    // The window changes size with the pen down (the installed app going full screen on its first click).
+    await fresh(kind);
+    await penStroke(page, strokes[kind], { end: 'hold' });
+    const viewBefore = await page.evaluate(() => JSON.stringify(window.__animate.view));
+    await page.setViewportSize({ width: 2000, height: 1000 });
+    await page.waitForTimeout(400);
+    const held = await page.evaluate(() => {
+      const c = document.querySelector('canvas[data-animate="live"]');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n += 1;
+      return { view: JSON.stringify(window.__animate.view), ink: n };
+    });
+    check(`${kind}: a window changing size with the pen down leaves the sheet still and the mark showing`, held.view === viewBefore && held.ink > 0, `${held.ink} pixels of the mark; ${held.view === viewBefore ? 'still' : 'the sheet moved'}`);
+    await penLift(page);
+    await page.waitForTimeout(250);
+    const landed = await page.evaluate(() => {
+      const engine = window.__animate;
+      const { w, h } = engine.stageSize();
+      const m = engine.viewMatrix(false).transformPoint(new DOMPoint(engine.project.width / 2, engine.project.height / 2));
+      return { marks: Object.values(engine.project.drawings).reduce((n, d) => n + d.planes.line.length, 0), off: Math.max(Math.abs(m.x - w / 2), Math.abs(m.y - h / 2)) };
+    });
+    check(`${kind}: and once it lifts, the mark is where it was drawn and the sheet fits its new room`, landed.marks === 1 && (await dark(...spot[kind])) && landed.off < 2, JSON.stringify(landed));
+    await page.setViewportSize({ width: 2400, height: 1290 });
+    await page.waitForTimeout(250);
+  }
+
+  // Full screen: a key out, and never where ANIMATE opens.
+  const out = page.getByRole('button', { name: '[ LEAVE FULL ]' });
+  await page.keyboard.press('`');
+  await page.waitForTimeout(250);
+  check('full screen shows a key out of it', (await out.count()) === 1);
+  await shot(`luke-full-${arg('scale', '1')}`);
+  if ((await out.count()) === 1) {
+    await out.click();
+    await page.waitForTimeout(200);
+    check('and it leads out', (await page.locator('[data-animate-menu-key]').count()) === 1);
+    await page.keyboard.press('`');
+    await page.waitForTimeout(200);
+  }
+  await waitSaved(page).catch(() => undefined);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__animate?.stage != null, null, { timeout: 60000 });
+  await page.waitForTimeout(600);
+  check('the next visit opens with its keys, not in full screen', (await page.locator('[data-animate-menu-key]').count()) === 1);
+  await page.setViewportSize({ width: WIDTH, height: 900 });
+  await page.waitForTimeout(300);
+};
+
+// The way in (F3), words that are true (F7), and a palette file with repeats (F8).
+phases.start = async (page, shot) => {
+  console.log('The way in');
+  const box = page.locator('[data-animate-start]');
+  const reopen = async () => {
+    await waitSaved(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__animate?.stage != null, null, { timeout: 60000 });
+    await page.waitForTimeout(900);
+  };
+  const wayIn = async () => {
+    await freshProject(page);
+    await reopen();
+    check('over a blank sheet ANIMATE opens with a small choice', (await box.count()) === 1);
+    await shot('start');
+    if ((await box.count()) === 0) return;
+    // From opening the page to the first pixel in 3 presses.
+    await page.getByRole('button', { name: '[ PIXEL ART ]' }).click();
+    await shot('start-pixel');
+    await box.locator('[data-animate-pixel-size="32"]').click();
+    await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 10000 });
+    await page.waitForTimeout(300);
+    check('PIXEL ART and a size, and the choice is gone', (await box.count()) === 0);
+    await penStroke(page, [[10.5, 10.5, 0.5], [14.5, 10.5, 0.5]]);
+    await page.waitForTimeout(200);
+    check('the first pixel lands on the third press', (await frameOps(page)) === 1 && (await state(page, () => window.__animate.project.width)) === 32);
+    await reopen();
+    check('with something drawn, ANIMATE opens straight on it', (await box.count()) === 0 && (await frameOps(page)) === 1);
+
+    await freshProject(page);
+    await reopen();
+    const last = await box.locator('[data-animate-start-project]').allTextContents();
+    check('the last projects are offered, not the blank one', last.length >= 1 && last.length <= 4 && last.some((word) => word.includes('PIXEL 32')), last.join(' | '));
+    await box.locator('[data-animate-start-project]').filter({ hasText: 'PIXEL 32' }).first().click();
+    await page.waitForFunction(() => window.__animate.isPixel, null, { timeout: 10000 });
+    check('one press opens it', (await frameOps(page)) === 1 && (await box.count()) === 0);
+
+    await freshProject(page);
+    await reopen();
+    await page.getByRole('button', { name: '[ DRAWING ]' }).click();
+    check('DRAWING leaves the white sheet, ready', (await box.count()) === 0 && !(await page.evaluate(() => window.__animate.isPixel)));
+    await reopen();
+    await page.keyboard.press('i');
+    await penStroke(page, line(200, 200, 500, 300));
+    await page.waitForTimeout(200);
+    check('a press on the sheet closes it, and that press already draws', (await box.count()) === 0 && (await frameOps(page)) === 1);
+
+  };
+  await wayIn();
+
+  // The hint, TOOLS and LAYERS name the keys that really do it, in both kinds and after a remap.
+  const words = () =>
+    page.evaluate(() => ({
+      hint: document.querySelector('[data-animate-hint]')?.textContent.trim() ?? '',
+      tools: document.querySelector('[data-animate-tools-key]').title,
+      layers: document.querySelector('[data-animate-layers-key]').title,
+    }));
+  const setUp = async (change) => {
+    await page.evaluate((c) => {
+      const settings = JSON.parse(localStorage.getItem('debaser.animate.settings') ?? '{}');
+      localStorage.setItem('debaser.animate.settings', JSON.stringify({ ...settings, hintSeen: false, ...c }));
+    }, change);
+    await reopen();
+  };
+  for (const [kind, shortcuts] of [['drawing', {}], ['pixel', {}], ['pixel', { 'tools.popup': 'y', 'layer.panel': 'j' }]]) {
+    if (kind === 'pixel') await page.evaluate(() => window.__animate.newPixelProject('WORDS', 32, 32));
+    else await freshProject(page);
+    await page.waitForTimeout(300);
+    await penStroke(page, [[5.5, 5.5, 0.5], [9.5, 5.5, 0.5]]);
+    await page.waitForTimeout(150);
+    await setUp({ shortcuts });
+    const said = await words();
+    const named = / OR (.+) FOR TOOLS/.exec(said.hint)?.[1] ?? null;
+    const what = `${kind}${shortcuts['tools.popup'] ? ', remapped' : ''}`;
+    if (named !== null) await page.keyboard.press(named.toLowerCase());
+    else await page.locator('[data-animate-stage]').click({ button: 'right', position: { x: 300, y: 300 } });
+    await page.waitForTimeout(150);
+    check(`${what}: the hint's way to the tools really opens them`, said.hint.startsWith('DRAW HERE') && (await page.locator('[data-animate-popup]').count()) === 1, said.hint);
+    await page.keyboard.press('Escape');
+    check(`${what}: TOOLS names the same key`, named === null ? !/\bOR\b/.test(said.tools) : said.tools.startsWith(`${named}, OR`), said.tools);
+    const opened = async () => (await page.locator('[data-animate-layers-fold]').count()) === 1;
+    const was = await opened();
+    if (said.layers !== '') await page.keyboard.press(said.layers.toLowerCase());
+    await page.waitForTimeout(150);
+    check(`${what}: LAYERS names a key that opens the layers, or none`, said.layers === '' || (await opened()) !== was, said.layers || 'none');
+    if ((await opened()) !== was) await page.locator('[data-animate-layers-key]').click();
+  }
+
+  // A palette file that repeats itself.
+  const file = path.join(os.tmpdir(), `animate-palette-${Date.now()}.json`);
+  fs.writeFileSync(file, JSON.stringify({ animatePalette: 1, swatches: [{ name: 'A', colour: '#112233' }, { name: 'A', colour: '#445566' }, { name: 'B', colour: '#112233' }] }));
+  await menuItem(page, 'palette.panel');
+  await page.setInputFiles('input[aria-label="Palette file"]', file);
+  await page.waitForTimeout(300);
+  const squares = await page.getByRole('dialog', { name: 'COLOURS' }).locator('[aria-label="Palette"] button').count();
+  const kept = await page.evaluate(() => window.__animate.project.palette.map((s) => s.colour).join());
+  check('a palette file with repeats gives one square a colour', squares === 2 && kept === '#112233,#445566', `${squares} squares: ${kept}`);
+  fs.unlinkSync(file);
+  await page.keyboard.press('Shift+Escape');
+};
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'animate-drive-'));
   const context = await chromium.launchPersistentContext(profile, {
     executablePath: findChrome(), // the first browser found (Edge when Chrome is missing), as scripts/browser.cjs does
     headless: !HEADED,
-    viewport: { width: WIDTH, height: 900 },
+    viewport: REAL ? null : { width: WIDTH, height: 900 },
     acceptDownloads: true,
     // --scale 2 for pictures a person will look at.
-    deviceScaleFactor: Number(arg('scale', '1')),
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    ...(REAL ? {} : { deviceScaleFactor: Number(arg('scale', '1')) }),
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(REAL ? [`--force-device-scale-factor=${arg('scale', '1')}`, '--start-maximized'] : [])],
   });
   const page = context.pages()[0] ?? (await context.newPage());
   const errors = [];
@@ -3077,14 +3485,14 @@ phases.pixeltools = async (page, shot) => {
   });
   check('every control has a name, and no text is under 13px', unreadable.length === 0, unreadable.slice(0, 6).join(' | '));
 
-  // Phone width: no sideways scroll.
-  await page.setViewportSize({ width: 390, height: 844 });
+  // Phone width: no sideways scroll. (A real window can't be made that narrow.)
+  if (!REAL) await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(400);
   const wide = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
   const overflow = wide.scroll - wide.client;
-  check('no sideways scroll at phone width', overflow <= 0 && wide.scroll <= 390, `${overflow}px (scrollWidth ${wide.scroll})`);
+  if (!REAL) check('no sideways scroll at phone width', overflow <= 0 && wide.scroll <= 390, `${overflow}px (scrollWidth ${wide.scroll})`);
   await shot('phone');
-  await page.setViewportSize({ width: 1440, height: 900 });
+  if (!REAL) await page.setViewportSize({ width: 1440, height: 900 });
 
   check('no errors in the page', errors.length === 0, errors.slice(0, 5).join(' | '));
   await context.close();
