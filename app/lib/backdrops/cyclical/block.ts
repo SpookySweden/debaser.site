@@ -11,7 +11,8 @@ import { BY_HOLE } from './drawing-in';
 import { FALL, H, W, type Detail } from './rails';
 import { holeThere } from './rim-look';
 import { CYCLICAL_CLOCK, discOf, minutesOf, panesShown, viewAt, type CyclicalState } from './sim';
-import { charted, fitBox, SURVEY, SURVEY_ACTION, surveyEngine, surveying } from './survey';
+import { dotOf, faded, sightOn, standing } from './sight';
+import { charted, fitBox, SURVEY_ACTION, surveyEngine, surveying } from './survey';
 
 /**
  * THE BLOCK, a rough one to turn (off unless the address asks for it, `block-words.ts`): WHOLE's chart as one cut through a block of
@@ -414,7 +415,9 @@ function drawPoints(state: OmegaState, b: Block, pixels: Uint32Array, palette: P
   for (let t = 0; t <= TONES; t += 1) tones[t] = t === 0 ? 0 : mix(floor, ink, POINTS.top * (t / TONES) ** 1.1);
   const each = (MAP_COUNT * SHARE[cosmos.detail] * b.cuts) / (bw * bh);
   const knee = POINTS.first + POINTS.more * Math.max(0, each - (MAP_COUNT * SHARE[cosmos.detail]) / (bw * bh));
-  const line = mix(floor, ink, SURVEY.line);
+  // (NO BARS: the points go out at the edge of sight as WHOLE does, and nothing is past it.)
+  const left = sightOn(w, h, { x0, y0, bw, bh });
+  const red = dye(palette, 'deep-red');
   // A line of dots along what stays where it is, while it turns.
   const turning = Math.min(1, Math.abs(b.spin) / 6);
   const pivot = turning > 0 ? pivotRow(b, cut) : -1;
@@ -426,11 +429,12 @@ function drawPoints(state: OmegaState, b: Block, pixels: Uint32Array, palette: P
       const q = grid[row + bx];
       const past = off || x < x0 || x >= x0 + bw;
       let colour = q === 0 ? 0 : tones[Math.max(1, Math.round((TONES * q) / (q + knee)))];
-      if (past) {
-        const onLine = (off && (y === y0 - 1 || y === y0 + bh) && x % 2 === 0) || (!off && (x === x0 - 1 || x === x0 + bw) && y % 2 === 0);
-        colour = onLine ? line : colour === 0 ? 0 : mix(floor, colour, SURVEY.dim);
-      } else if (y === pivot && x % 6 < 2) colour = mix(colour === 0 ? floor : colour, ink, 0.6 * turning);
       const i = y * w + x;
+      if (past) colour = 0;
+      else {
+        if (y === pivot && x % 6 < 2) colour = mix(colour === 0 ? floor : colour, ink, 0.6 * turning);
+        colour = faded(colour, left[i], dotOf(x, y), floor, red);
+      }
       if (part >= 1) pixels[i] = colour;
       else if (colour !== pixels[i]) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], colour === 0 ? floor : colour, part);
     }
@@ -466,10 +470,12 @@ function drawHoles(state: OmegaState, b: Block, places: Places | null, cut: Cut,
     }
     const on = off <= half;
     if (!on && (!b.rings || off > half + reach)) return;
-    const r = Math.max(2.5, discOf(mass, cells / k) * there);
-    const strong = clear * there * (on ? 0.95 : 0.5 * (1 - (off - half) / reach) + 0.2);
     const cy = y0 + middle + v * cells;
     const cx = x0 + fold(x * cells - ox, cut.ws);
+    there *= standing({ x0, y0, bw, bh }, cx, cy, Math.max(2.5, discOf(mass, cells / k)));
+    if (!(there > 0)) return;
+    const r = Math.max(2.5, discOf(mass, cells / k) * there);
+    const strong = clear * there * (on ? 0.95 : 0.5 * (1 - (off - half) / reach) + 0.2);
     const outer = r + 2.2;
     for (let py = Math.max(y0, Math.floor(cy - outer)); py <= Math.min(y0 + bh - 1, Math.ceil(cy + outer)); py += 1) {
       for (let qx = Math.floor(cx - outer); qx <= Math.ceil(cx + outer); qx += 1) {

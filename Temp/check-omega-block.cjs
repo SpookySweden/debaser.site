@@ -228,10 +228,11 @@ part('first', () => {
       for (let yy = Math.floor(cy - r); yy <= cy + r; yy += 1) for (let xx = Math.floor(cx - r); xx <= cx + r; xx += 1) discs.add(yy * run.env.w + (((xx - x0 + bw) % bw) + x0));
     }
     let [missing, extra] = [0, 0];
+    const edge = e.lib('cyclical/sight.ts').sightOn(run.env.w, run.env.h, { x0, y0, bw, bh });
     for (let yy = y0; yy < y0 + bh; yy += 1) {
       for (let xx = x0; xx < x0 + bw; xx += 1) {
         const i = yy * run.env.w + xx;
-        if (discs.has(i)) continue;
+        if (discs.has(i) || edge[i] < 1) continue; // (NO BARS: at the edge of sight they thin out.)
         if (there.has(i) && shown[i] === 0) missing += 1;
         if (!there.has(i) && shown[i] !== 0) extra += 1;
       }
@@ -372,8 +373,10 @@ part('more', () => {
     for (let i = 0; i < matterIn.length; i += 1) if (matterIn[i] !== 1) all += 1;
     ok(Math.abs(B.PUT.light / all - 1) < 0.04, `twelve cuts, turned ${angle}: as much light as all the block's galaxies (${B.PUT.light.toFixed(0)} of ${all})`);
     // A seam: a row where the light steps. (Eight rows on each side of it, against the usual step.)
-    const { y0, bh } = V.fitBox(run.env.w, run.env.h);
-    const rows = Array.from({ length: bh }, (_, y) => shown.subarray((y0 + y) * run.env.w, (y0 + y + 1) * run.env.w).reduce((sum, p) => sum + ((p >>> 8) & 255), 0));
+    // (NO BARS: of its middle, where none of its light is gone.)
+    const box = V.fitBox(run.env.w, run.env.h);
+    const [y0, bh, from, to] = [box.y0 + Math.ceil(box.bh * 0.1), Math.floor(box.bh * 0.8), box.x0 + (box.bw >> 2), box.x0 + ((box.bw * 3) >> 2)];
+    const rows = Array.from({ length: bh }, (_, y) => shown.subarray((y0 + y) * run.env.w + from, (y0 + y) * run.env.w + to).reduce((sum, p) => sum + ((p >>> 8) & 255), 0));
     const mid = rows.reduce((x, y) => x + y, 0) / bh;
     let step = 0;
     for (let y = 2; y < bh - 2; y += 1) step = Math.max(step, Math.abs(rows[y] + rows[y + 1] - rows[y - 1] - rows[y - 2]) / (2 * mid));

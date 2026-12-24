@@ -109,6 +109,13 @@ rest of the map asks: `pairsAt` (what is on now), `pairPlace` and `pairCam` (whe
 | `../cyclical/rails.ts` | the dates themselves (`patchRailsOf`, `makeCycle`): `by` (hole or edge), `joins` (when the edge is at each hole), `takes` (what each hole weighs) and `feeds` (only what falls into it: its light, its pull and its words go by this) |
 | `../cyclical/rim-look.ts` | how the edge looks: what it is coming for dims, turns along it and is drawn out (`BAND`), the dust thins (`dustShown`), a hole it has reached goes (`holeThere`), the heaviest last (`leftAt`), and from POINT B nothing is seen (`blackAt`) until the crunch's lights rise (`ENDS.rise`; the rise itself: `darkmatter.ts` `riseOf`, `drawRise`) |
 
+## The whole universe on the screen (WHOLE, the key W)
+
+| File | What it does |
+|---|---|
+| `../cyclical/survey.ts` | the way out and back, the chart in its box (`fitBox`), what the hand finds there; `closeIn` lays the edge of sight over it, `edgeAt` says how far the dark round it has come (the opening, the crunch) |
+| `../cyclical/sight.ts` | NO BARS: the edge of sight itself. `SIGHT`: where the fade begins, how round, how faint and how red. `standing`: how much of a hole or an opening's place near it is there, so that each goes whole (`Root.sight`, set by WHOLE for its own picture alone) |
+
 ## What it is seen through
 
 `app/lib/backdrops/seeing/` (FOUR WAYS OF SEEING, 2026-12-22): one description of what is there, and layers that look at it.
