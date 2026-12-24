@@ -24,7 +24,10 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 function load({ rev, plants = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
-  for (const f of fs.readdirSync(TERRAIN).filter((n) => n.endsWith('.ts'))) {
+  // (And the folder beside them: WHO LIVES WHERE's law, terrain/grown/.)
+  const files = ['', 'grown/'].flatMap((d) => fs.readdirSync(path.join(TERRAIN, d)).filter((n) => n.endsWith('.ts')).map((n) => d + n));
+  fs.mkdirSync(path.join(dir, 'grown'));
+  for (const f of files) {
     let t;
     try {
       t = rev === undefined ? text(path.join(TERRAIN, f)) : execFileSync('git', ['show', `${rev}:${REL}/terrain/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] }).replace(/\r\n/g, '\n');
@@ -59,14 +62,25 @@ function load({ rev, plants = [] } = {}) {
   const L = {
     get, T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
+    LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
     G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, dyes: get(path.join(SF, 'draw-marks.ts')),
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
+  // (What air does to a sun, the same.)
+  if (over[path.join(TERRAIN, 'sunair.ts')] !== undefined) L.Air = get(path.join(TERRAIN, 'sunair.ts'));
+  // (The light that is left, the same.)
+  if (over[path.join(TERRAIN, 'nightlight.ts')] !== undefined) L.Night = get(path.join(TERRAIN, 'nightlight.ts'));
+  // (The sea at dusk, the same.)
+  if (over[path.join(TERRAIN, 'seaglass.ts')] !== undefined) L.Glass = get(path.join(TERRAIN, 'seaglass.ts'));
   // (A planted file of the hand's is read when first asked for.)
   if (plants.some(([f]) => f.startsWith('hand/'))) process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
   else fs.rmSync(dir, { recursive: true, force: true });
+  // (The readable ground is switched off for visitors since 2026-12-23: this bench is of it.)
+  if (L.FIN.READ !== undefined) L.FIN.READ.on = true;
+  // (And of the evening sky that goes with it, which waits for Luke: EVENING in sunair.ts.)
+  if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = true;
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
   return L;
@@ -132,7 +146,7 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null }, each) {
+function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, user = 0, sunInk = null, turned = null }, each) {
   const { w: made, system, planet, body } = worldOf(L, kind, nth);
   // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
   let w = made;
@@ -144,6 +158,8 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   const top = 2.35;
   const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' ? top : away, 0.003);
   cam.idle = -1e9;
+  // (`user`: the view tilted up by so much, as a hand on it does.)
+  cam.user = cam.userAim = user;
   const right = cross(place.t, place.g);
   // The sun to the left and a little behind, `sunHigh` its sine over the place: slopes read by it.
   const flat = Math.sqrt(1 - sunHigh * sunHigh);
@@ -172,8 +188,8 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     const both = suns === null ? null : suns(shown, { g: place.g, t: place.t, right, px, W, H });
     if (both !== null) [sun[0], sun[1], sun[2]] = both.first;
     return {
-      ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }),
-      cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: pick(L.dyes.SUN_HEAT, heat),
+      ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }), ...(both?.nights === undefined ? {} : { nightLights: both.nights }),
+      cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: turned === null ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : turned(shown), colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: sunInk ?? pick(L.dyes.SUN_HEAT, heat),
       airHeight: air ? body.air : 0, palette, clock, ...(airs === null ? {} : { airClock: airs(shown) }), manmade: lights, fovHalf: fov, camera: { ...basis }, bakeMs: 1e6, now: () => 0, crispStep: step,
       weather: grid === null ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt },
     };

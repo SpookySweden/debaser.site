@@ -88,9 +88,24 @@ const gasInk = (heat: number, level: number): number => {
 /** The check's switch: the gas off, the same view (the picture beside it that shows what the gas adds). */
 export const unlitOff = { on: false };
 export const unlitSeen = { phase: 'groove' as 'groove' | 'rush' | 'seed', places: 0, streams: 0, lanes: 0, ring: 0, speed: 0, cells: 0, fallen: 0 };
-function drawUnlitGas(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, hole: { x: number; y: number; z: number; r: number }, share: number, clock: number, still: boolean): void {
+/**
+ * From this many cells across its half on, an unlit galaxy's gas is drawn as from close by; under it everything of it that is so many CELLS (how far a lane's
+ * two rows of stars stand off it, how long a run is) goes with its size on the screen. Before, a lane seen from far off was as broad as it was long, two dead
+ * straight edges and all (Luke stands there now through the dark: `../cyclical/opening-inside.ts`): from there it is a soft arm, thick by the middle, thinner outward and to its sides.
+ */
+export const UNLIT_NEAR = 150;
+/** A star of a lane's own luck, 0 to 1: always the same. */
+const laneLuck = (n: number, m: number): number => {
+  let t = Math.imul(n + 1, 0x9e3779b1) ^ Math.imul(m + 1, 0x85ebca6b);
+  t = Math.imul(t ^ (t >>> 15), 0xc2b2ae35);
+  return ((t ^ (t >>> 13)) >>> 0) / 4294967296;
+};
+function drawUnlitGas(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, hole: { x: number; y: number; z: number; r: number }, share: number, clock: number, still: boolean, ground: number): void {
   const gulf = unlitGulf(hole.r);
   const reach = HEARTGAS.reach * gulf;
+  project(camera, hole.x, hole.y, hole.z, w, h, unlitA);
+  const half = (UNLIT.outTo * reach * camera.focal) / Math.max(NEAR_PLANE, unlitA.depth);
+  const near = unlitA.depth < NEAR_PLANE ? 1 : Math.min(1, half / UNLIT_NEAR);
   const key = ((Math.imul(Math.round(hole.x), 73856093) ^ Math.imul(Math.round(hole.y), 19349663) ^ Math.imul(Math.round(hole.z), 83492791)) >>> 0) % 1000003;
   const own = ownTime(state);
   if (unlitHeld.sky !== state || unlitHeld.gas === null || unlitHeld.seed !== key) Object.assign(unlitHeld, { sky: state, gas: newUnlitGas(key, reach), seed: key, at: clock, own });
@@ -112,7 +127,7 @@ function drawUnlitGas(state: StarState, pixels: Uint32Array, w: number, h: numbe
     project(camera, p.x, p.y, p.z, w, h, unlitA);
     if (unlitA.depth < NEAR_PLANE) continue;
     const v = speedAt(g.phase, g.rho[i], reach, g.lane[i] >= 0);
-    const n = rush ? Math.round(3 + 11 * Math.min(1, v / (top * 4))) : g.phase === 'seed' ? 3 : 2;
+    const n = Math.max(1, Math.round((rush ? Math.round(3 + 11 * Math.min(1, v / (top * 4))) : g.phase === 'seed' ? 3 : 2) * near));
     places += 1;
     const heat0 = heatOf(g.rho[i], ringWorld);
     project(camera, p.x - g.dx[i] * 10, p.y - g.dy[i] * 10, p.z - g.dz[i] * 10, w, h, unlitB);
@@ -138,7 +153,7 @@ function drawUnlitGas(state: StarState, pixels: Uint32Array, w: number, h: numbe
     const uy = unlitB.sy - unlitA.sy;
     const l = Math.hypot(ux, uy) || 1;
     const heat = heatOf(Math.hypot(sg.x[k] - hole.x, sg.y[k] - hole.y, sg.z[k] - hole.z), ringWorld);
-    const n = Math.max(1, Math.round(sg.run[k] * longer));
+    const n = Math.max(1, Math.round(sg.run[k] * longer * near));
     streams += 1;
     for (let c = 0; c < n; c += 1) farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + (ux / l) * c), Math.round(unlitA.sy - 0.5 + (uy / l) * c), gasInk(Math.min(1, heat + 0.3 * (c / n)), 0.9 * Math.min(1, sg.light[k])));
   }
@@ -161,8 +176,15 @@ function drawUnlitGas(state: StarState, pixels: Uint32Array, w: number, h: numbe
         const uy = unlitC.sy - unlitA.sy;
         const l = Math.hypot(ux, uy) || 1;
         const off = 2 + 7 * Math.exp(-at / reach) + 1.2 * Math.sin(j * 1.9 + k * 2.3);
-        farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 - (uy / l) * off), Math.round(unlitA.sy - 0.5 + (ux / l) * off), flank);
-        farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + (uy / l) * off), Math.round(unlitA.sy - 0.5 - (ux / l) * off), flank);
+        const out = j / SAMPLES;
+        for (let row = -1; row <= 1; row += 2) {
+          const lane = k * 4 + (side + 1) + (row + 1) / 2;
+          // (From far off: fewer of them the farther out, each its own way off the axis, most of them close to it, and fainter outward.)
+          if (near < 1 && laneLuck(lane, j) >= near + (1 - near) * Math.min(1, (0.9 * half) / SAMPLES) * (1 - out) ** 0.8) continue;
+          const stray = near < 1 ? (1 - near) * half * 0.16 * laneLuck(lane, j + 1000) * laneLuck(lane, j + 2000) * (1.3 - out) : 0;
+          const by = row * (off * near + stray);
+          farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 - (uy / l) * by), Math.round(unlitA.sy - 0.5 + (ux / l) * by), near < 1 ? mix(ground, flank, near + (1 - near) * (1 - 0.7 * out)) : flank);
+        }
       }
     }
   }
@@ -290,7 +312,7 @@ export function drawGas(f: OpenSystems) {
     const gassed = livedBy(state) !== null ? shown : state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;
 
     // (Motion off, a picture is the only one there will be: its gas is worked out whole for it, never kept from a view a little way off.)
-    drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: looking() === null ? chosen : SEEING.layer, ground: farGround, clock: still ? 0 : gasTime(state), own: still ? 0 : ownTime(state), keep: !still, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples, soft: made });
+    if (!f.shut) drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: looking() === null ? chosen : SEEING.layer, ground: farGround, clock: still ? 0 : gasTime(state), own: still ? 0 : ownTime(state), keep: !still, fade: state.features.omega === true, owner: state, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples, soft: made });
     // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
     // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
     if (portrait.field !== undefined) {
@@ -326,7 +348,7 @@ export function drawGas(f: OpenSystems) {
       wispClock.gas = gas;
       // LIVING SKY part 8: round the galaxy's heart the near wisps stream instead of drifting (an unlit galaxy has its own: below).
       const hush = state.features.omega === true && !starless ? drawHeartVeils(state, pixels, w, h, camera, wisps, { seed: field.seed, clock, gas, still, ground: farGround, white }) : null;
-      drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : gas, hush });
+      if (!f.shut) drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : gas, hush });
     }
   }
   // C8 part 2: the gas falling toward an unlit galaxy's heart (`unlitgas.ts`), over the far stars and under the bodies.
@@ -335,7 +357,7 @@ export function drawGas(f: OpenSystems) {
     // (NIGHT SKY: it draws away with its hole, and is out by half way in: its lines are cells wide however far off, and closed up into a blot.)
     const left = Math.max(0, 1 - 2 * farNow.along);
     const under = left > 0 && left < 1 ? copyOf(pixels) : null;
-    if (unlitHole !== undefined && left > 0) drawUnlitGas(state, pixels, w, h, awayFrom(unlitHole, camera), unlitHole, heartShare, gasTime(state), still);
+    if (unlitHole !== undefined && left > 0) drawUnlitGas(state, pixels, w, h, awayFrom(unlitHole, camera), unlitHole, heartShare, gasTime(state), still, farGround);
     if (under !== null) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] !== under[i]) pixels[i] = mix(under[i] === 0 ? farGround : under[i], pixels[i], left);
   }
   const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;

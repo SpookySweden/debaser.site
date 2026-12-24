@@ -3,6 +3,7 @@ import { type Palette, dye, mix, pixel } from '../engine';
 import { groundInks, landPalette, landSun, worldWhite } from '../seeing/looking';
 import { BURN, CLOSE, bandedDisc, cloudDisc, sunClose } from './closeup';
 import { equatorOf, turnBody } from './turns';
+import { fill, veilOf } from './veil';
 import { type Cover, sunBurn, sunEdge } from './suns';
 import { type Climate, LAT, LON, WEATHER, conditionsOf, ready, ruleGrid } from './climate';
 import { AIR, AIR_FROM, AIR_RUNGS, airSky, dayOf, descentOf } from './air';
@@ -12,7 +13,7 @@ import { CARE, grand, grandRadius } from './grand';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
-import { INSIDE, type Felt, drawInside, groundSeen } from './inside';
+import { INSIDE, stampDisc, type Felt, drawInside, groundSeen } from './inside';
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
 import { handDoor } from './terrain/hand/door';
 import { GAS_HEART } from './portrait';
@@ -27,7 +28,7 @@ import { type AddBodies, listDots } from './draw-added';
 import {
   LOOSE_FROM, LOOSE_OVER, backAt, backCol, bandGlow, companionsOf, dotAt, dotCol, dotDepth, dotOrder, dotSky, drawnBy, drawnLast, giveBack, glintAt,
   glintCol, glintDepth, glintInk, glintOrder, glintOver, heartInk, hider, keepCells, laterAt, laterCol, laterDepth, laterOrder, lensDepth,
-  lensDisc, lensOrder, lensRing, lensX, lensY, othersSeen, scratch, twoAt, where,
+  lensDisc, lensOrder, lensRing, lensX, lensY, othersSeen, othersThere, scratch, twoAt, where,
 } from './draw-lists';
 import { dot, dottedRing, holeDisc, litDisc, sunDisc } from './draw-marks';
 import { heldCells, heldNo, moonHold } from './draw-orbits';
@@ -37,6 +38,8 @@ import { PLANET_SPIN, type StarState, airClock, gasTime, holeTime, simTime, worl
 import { terrainAway } from './step-ground';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
+import { type NightLight, moonlight } from './terrain/nightlight';
+import { NO_MOON, moonsOut, slowed, stretched } from './whereabouts';
 
 /** Where the world whose ground is drawn is, from its first sun. */
 const HERE: Vec = { x: 0, y: 0, z: 0 };
@@ -143,6 +146,48 @@ function nightLightOf(state: StarState, system: StarSystem, palette: Palette, fa
   }
   return {};
 }
+
+/**
+ * SECOND SUNS 4: what lights the night of planet `p` of system `k`: each of its moons as it hangs there (where `drawMoons` puts it, as wide, by how much of its lit side is seen), the other worlds
+ * of its system big enough in that sky, and its galaxy's heart. The ways are in `face`, as its sun's is; which of them are up the ground asks for itself.
+ */
+export function nightLightsOf(state: StarState, k: number, p: number, size: number, tones: (tone: number, k: number, a: number) => number, heart: { nightLight?: number; nightFrom?: { x: number; y: number; z: number } }, face: Pick<Camera, 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'fx' | 'fy' | 'fz'>): NightLight[] {
+  const system = state.systems[k];
+  const planet = system.planets[p];
+  const time = simTime(state);
+  const lights: NightLight[] = [];
+  const own = { ...placeOnOrbit(planet, time, NIGHT_AT) };
+  // (Where the drawing has it and them: worlds and moons stand farther out there than their plain rails, `stretched`.)
+  const home = { ...stretched(state, system, planet, 0, 0, 0, own, NO_MOON, NIGHT_AT) };
+  /** A body at `at` from its sun, drawn at `drawn`, `r` wide by half: as bright as it is wide in that sky, and as its first sun's light on it is turned this way. */
+  const put = (at: Vec, drawn: Vec, r: number, ink: number): void => {
+    const [x, y, z] = [drawn.x - home.x, drawn.y - home.y, drawn.z - home.z];
+    const far = Math.hypot(x, y, z) || 1;
+    const [tx, ty, tz] = [at.x - own.x, at.y - own.y, at.z - own.z];
+    const full = (1 + (at.x * tx + at.y * ty + at.z * tz) / ((Math.hypot(at.x, at.y, at.z) || 1) * (Math.hypot(tx, ty, tz) || 1))) / 2;
+    const strength = moonlight(r / far, full);
+    if (strength > 0.03) lights.push({ x: (x * face.rx + y * face.ry + z * face.rz) / far, y: -(x * face.ux + y * face.uy + z * face.uz) / far, z: (x * face.fx + y * face.fy + z * face.fz) / far, ink, strength });
+  };
+  const cool = pixel(168, 192, 240);
+  const out = state.features.omega ? moonsOut(planet, size) : 0;
+  for (const moon of planet.moons) {
+    if (moon.lost === true) continue;
+    const hung = { ...placeOnOrbit(moon, out > 0 ? time * slowed(moon, out) : time, NIGHT_AT) };
+    if (out > 0) for (const way of ['x', 'y', 'z'] as const) hung[way] *= 1 + out / moon.a;
+    put({ x: own.x + hung.x, y: own.y + hung.y, z: own.z + hung.z }, stretched(state, system, planet, 0, 0, 0, own, hung, NIGHT_AT), moon.radius * size, mix(cool, tones(moon.tone * 0.3 + 0.55, k, planet.a), 0.25));
+  }
+  system.planets.forEach((other, n) => {
+    if (n === p || other.lost === true || other.gone === true) return;
+    const at = { ...placeOnOrbit(other, time, NIGHT_AT) };
+    put(at, stretched(state, system, other, 0, 0, 0, at, NO_MOON, NIGHT_AT), other.radius * size, mix(cool, tones(other.tone, k, other.a), 0.5));
+  });
+  if (heart.nightLight !== undefined && heart.nightFrom !== undefined) {
+    const l = Math.hypot(heart.nightFrom.x, heart.nightFrom.y, heart.nightFrom.z) || 1;
+    lights.push({ x: heart.nightFrom.x / l, y: heart.nightFrom.y / l, z: heart.nightFrom.z / l, ink: mix(heart.nightLight, pixel(255, 214, 150), 0.6), strength: 0.8 });
+  }
+  return lights;
+}
+const NIGHT_AT: Vec = { x: 0, y: 0, z: 0 };
 
 /** A planet's ring, dotted, in the plane of its orbit: the half behind it (`behind`) before the planet, the half in front after. */
 function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, size: number, behind: boolean, close: boolean): void {
@@ -410,6 +455,8 @@ export function drawBodies(f: AddBodies) {
     const day = second === undefined || deck === NO_DECK ? dayOf(s.lz[n]) : Math.max(dayOf(s.lz[n]) * second.lit1, dayOf(second.z) * second.lit2);
     const low = deck === NO_DECK || frame === undefined ? null : { two: second, colour: s.colour[n], night: s.night[n], white: pale, which: s.which[n], bands: s.bands[n], lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame, away: followedAway, focal, air: s.air[n], day, clock: airClock(state), pattern: deck };
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
+    // (INSIDE A STORM: a giant under thick cloud is drawn a row in eight: `veil.ts`. Not while one rung ripples over another.)
+    const veil = INSIDE.on && deck === GAS_DECK && state.features.omega && (entry === null || rippleOf(entry, state.clock) >= 1) ? veilOf(state.storms, w, h, state.clock) : null;
     const drawPlanet = (close: boolean) => {
       const ringDots = ring >= 0 && (low === null || groundPart === 0);
       if (ringDots && !terraHere) drawRing(pixels, state, n, ring, size, true, close);
@@ -421,6 +468,10 @@ export function drawBodies(f: AddBodies) {
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
         const groundFrom = CARE.now();
+        const nightsOf = (face: Parameters<typeof nightLightOf>[3]) => {
+          const heart = nightLightOf(state, system, landPalette(palette), face);
+          return { ...heart, nightLights: nightLightsOf(state, s.system[n], (s.which[n] - 1) % 16, size, planetColour, heart, face) };
+        };
         const groundDrawn = terrainDraw(state.terrain, world, pixels, w, h, {
           crispStep: state.gov.ground,
           cx: terraHere ? w / 2 : s.sx[n],
@@ -435,12 +486,12 @@ export function drawBodies(f: AddBodies) {
           tilt: s.tilt[n],
           frame,
           colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone, s.system[n], system.planets[(s.which[n] - 1) % 16].a),
-          ...(terraHere && terrainNow !== null ? nightLightOf(state, system, landPalette(palette), terrainNow.face) : {}),
+          ...(terraHere && terrainNow !== null ? nightsOf(terrainNow.face) : {}),
           sun: landSun(palette, state.sb.how[s.system[n]] === DWARF ? white : sunColour(heatSeen(state, s.system[n], system.heat), (system.heat * 7.3) % 1, s.system[n])),
           // SECOND SUNS: its other sun's light on its land and in its air, and from the ground every other sun of its system in its sky.
           ...(second === undefined
             ? {}
-            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
+            : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
           palette: landPalette(palette),
           inks: groundInks(palette),
@@ -457,7 +508,7 @@ export function drawBodies(f: AddBodies) {
         groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);
       } else if (close && low !== null && groundPart === 1) drawDeck(1);
       else if (close) {
-        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, s.air[n], s.cap[n], frame, second);
+        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, s.air[n], s.cap[n], frame, second, veil);
         if (GROUND.on) {
           // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
           // open sky as before), and not where the ground covers it all.
@@ -465,11 +516,20 @@ export function drawBodies(f: AddBodies) {
           // and the ground drew them as lit day: a flash of day on the night side through every ripple); the texture then
           // takes only the night cells the ground has not reached.
           if (groundPart > 0 && low === null) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: spun, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white: pale });
-          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale);
+          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, veil);
         }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
         const weather = WEATHER.on && s.system[n] >= 0 ? skyWeather(state, s.system[n], (s.which[n] - 1) % 16, true) : null;
-        if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], pale, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame, second);
+        if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], pale, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame, second, veil);
+        if (veil !== null) fill(veil, pixels, w);
+        // (Gone through on a stamp on the way there, so the first cloudy picture is as quick as the next: `inside.ts` PRACTICE.)
+        const stamp = INSIDE.on && deck === GAS_DECK && state.features.omega ? stampDisc() : null;
+        if (stamp !== null) {
+          bandedDisc(stamp.pixels, stamp.w, stamp.h, 64, 90, 88, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, s.air[n], s.cap[n], frame, second, stamp.veil);
+          if (mine && groundPart < 1) nightTexture(stamp.pixels, stamp.w, stamp.h, 64, 90, 88, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], pale, stamp.veil);
+          if (weather !== null) cloudDisc(stamp.pixels, stamp.w, stamp.h, 64, 90, 88, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], pale, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame, second, stamp.veil);
+          fill(stamp.veil, stamp.pixels, stamp.w);
+        }
         if (groundPart > 0) drawDeck(groundPart);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], second);
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
