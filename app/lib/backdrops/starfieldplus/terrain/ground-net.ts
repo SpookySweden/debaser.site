@@ -1581,6 +1581,7 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
     ay = by;
   }
   if (what === 3) {
+    if (!above && facesAway(A, at, count)) return;
     wallPiece(A, at, count, z, from, to, kind, tint, shaded, bed, day ? 1 : (sunLow + sunHigh) / 2);
     return;
   }
@@ -1729,6 +1730,21 @@ function cells(from: number, to: number, z: number, what: number, label: number,
  * A WALL set down: a strip of the land that climbs from one ledge to the next. How far up it a cell lies runs straight over the piece, so its lip, its foot and its beds are lines along the whole wall, whatever pieces
  * it is cut in. `tint`: in its world's own colour (1), rock (2), and how it stands to the sun (from 0, turned right away, to 4, turned right to it).
  */
+/**
+ * Whether a wall stands with its back to us: its corners go round the other way in the picture than on the ground. It is hidden by the ledge before it; but now and then it was laid before that ledge was, and a row of fins
+ * stood along the ice.
+ */
+function facesAway(A: Float32Array, at: number, count: number): boolean {
+  let seen = 0, nx = 0, ny = 0, nz = 0;
+  for (let n = 0, m = count - 1; n < count; m = n, n += 1) {
+    seen += XY[m * 2] * XY[n * 2 + 1] - XY[n * 2] * XY[m * 2 + 1];
+    const p = at + m * CORNER, q = at + n * CORNER, ax = A[p] - A[at], ay = A[p + 1] - A[at + 1], az = A[p + 2] - A[at + 2], bx = A[q] - A[at], by = A[q + 1] - A[at + 1], bz = A[q + 2] - A[at + 2];
+    nx += ay * bz - az * by;
+    ny += az * bx - ax * bz;
+    nz += ax * by - ay * bx;
+  }
+  return seen * (nx * A[at] + ny * A[at + 1] + nz * A[at + 2]) > 0 && Math.abs(seen) > 1;
+}
 const PARTS_OF = new Int32Array(12);
 function wallPiece(A: Float32Array, at: number, count: number, z: number, from: number, to: number, kind: number, tint: number, shaded: number, tall: number, mu: number): void {
   const rows = tall * PATCH.great * PATCH.tall, rock = (tint & 2) !== 0, lean = shaded === 1 || shaded > 3 ? 0 : tint >> 2;
