@@ -23,7 +23,7 @@
 
 - The lean before the turn, the thinning of meetings and the fated crashes: left out by the feedback of 12:43Z.
 - **WEIGHT** (one of the four ways of seeing) shows this picture as light on its own scale, not a true chart of weight. HEAT and GASES colour the galaxies, but the band and the dust keep their own colours. Only the usual way of seeing was looked at.
-- **THE BLOCK** goes on showing the map by its true places, not drawn out.
+- **THE BLOCK** (rewritten on main meanwhile): as it turns it shows the map by its true places, not drawn out; at rest on another cut, that cut is drawn out as the map is. Never looked at.
 - Never seen in a browser, and no speed judged.
 
 ## For the coordinator to time
