@@ -1,0 +1,239 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DOUBLE_PRESS_MS = void 0;
+exports.timeSourceOf = timeSourceOf;
+exports.embedWithPlace = embedWithPlace;
+exports.readTimeMessage = readTimeMessage;
+exports.readYouTubeState = readYouTubeState;
+exports.doublePressWatcher = doublePressWatcher;
+exports.readClockMessage = readClockMessage;
+exports.listenForTime = listenForTime;
+const YOUTUBE_FRAME_ORIGINS = ['https://www.youtube-nocookie.com', 'https://www.youtube.com'];
+const VIMEO_FRAME_ORIGINS = ['https://player.vimeo.com'];
+/** How often to say we are listening until the player answers: it ignores anything sent before it has loaded. */
+const HELLO_MS = 1000;
+/** Which players can tell us their time. */
+function timeSourceOf(platform) {
+    return platform === 'youtube' ? 'youtube' : platform === 'vimeo' ? 'vimeo' : null;
+}
+/**
+ * A checked player address, set up to say its time and to start from `seconds` when there is a place to go back to.
+ * Runs after `rowAddresses` has checked the address and `startingEmbed` has added its flags.
+ */
+function embedWithPlace(address, source, seconds, origin) {
+    const from = seconds !== null && seconds >= 1 ? Math.floor(seconds) : null;
+    if (source === 'youtube') {
+        const url = new URL(address);
+        url.searchParams.set('enablejsapi', '1');
+        // YouTube answers only a page it has been told about.
+        url.searchParams.set('origin', origin);
+        if (from !== null)
+            url.searchParams.set('start', String(from));
+        return url.toString();
+    }
+    if (source === 'vimeo' && from !== null)
+        return `${address}#t=${from}s`;
+    return address;
+}
+/** What a player's message said: its time, the end, or nothing we use. Third-party text, so nothing is assumed of it. */
+function readTimeMessage(source, data) {
+    let message = data;
+    if (typeof data === 'string') {
+        try {
+            message = JSON.parse(data);
+        }
+        catch {
+            return null;
+        }
+    }
+    if (typeof message !== 'object' || message === null)
+        return null;
+    const said = message;
+    if (source === 'youtube') {
+        if (said.event !== 'infoDelivery' && said.event !== 'initialDelivery')
+            return null;
+        const info = said.info;
+        if (info?.playerState === 0)
+            return 'ended';
+        return typeof info?.currentTime === 'number' && Number.isFinite(info.currentTime) ? { seconds: info.currentTime } : null;
+    }
+    if (said.event === 'ended')
+        return 'ended';
+    if (said.event !== 'timeupdate' && said.event !== 'playProgress')
+        return null;
+    const seconds = said.data?.seconds;
+    return typeof seconds === 'number' && Number.isFinite(seconds) ? { seconds } : null;
+}
+/** YouTube's own numbers for what its player is doing. */
+const YOUTUBE_UNSTARTED = -1;
+const YOUTUBE_ENDED = 0;
+const YOUTUBE_CUED = 5;
+const YOUTUBE_PLAYING = 1;
+const YOUTUBE_PAUSED = 2;
+const YOUTUBE_BUFFERING = 3;
+/** Paused and playing again within this long is two presses, not somebody pausing to look. Measured: about 400ms. */
+exports.DOUBLE_PRESS_MS = 800;
+/** What YouTube's player says it is doing, or null. Third-party text, so nothing is assumed of it. */
+function readYouTubeState(data) {
+    let message = data;
+    if (typeof data === 'string') {
+        try {
+            message = JSON.parse(data);
+        }
+        catch {
+            return null;
+        }
+    }
+    if (typeof message !== 'object' || message === null)
+        return null;
+    const said = message;
+    if (said.event !== 'infoDelivery' && said.event !== 'initialDelivery')
+        return null;
+    const state = said.info?.playerState;
+    return typeof state === 'number' ? state : null;
+}
+/**
+ * A double press on YouTube's picture, seen from outside. Its embed doesn't go fullscreen on a double press (checked in a
+ * real Chrome, 2026-11-05): each press pauses and plays, and a press inside its frame never reaches our page. But the frame
+ * says when it pauses and plays, so paused and straight back to playing is the double press. Feed it each state; it answers
+ * true on the play that finishes one.
+ */
+function doublePressWatcher(now) {
+    let pausedAt = null;
+    let last = null;
+    return (state) => {
+        if (state === last)
+            return false;
+        last = state;
+        if (state === YOUTUBE_PAUSED) {
+            pausedAt = now();
+            return false;
+        }
+        if (state === YOUTUBE_BUFFERING)
+            return false;
+        const pressed = state === YOUTUBE_PLAYING && pausedAt !== null && now() - pausedAt <= exports.DOUBLE_PRESS_MS;
+        pausedAt = null;
+        return pressed;
+    };
+}
+/**
+ * A player's message as a clock, for the keys under your room's screen (SPEC-rooms-your-room.md, part 1): the same
+ * messages `readTimeMessage` reads, kept for what else they say. Third-party text, so nothing is assumed of it; null
+ * when it says nothing of the clock.
+ */
+function readClockMessage(source, data) {
+    let message = data;
+    if (typeof data === 'string') {
+        try {
+            message = JSON.parse(data);
+        }
+        catch {
+            return null;
+        }
+    }
+    if (typeof message !== 'object' || message === null)
+        return null;
+    const said = message;
+    const clock = {};
+    const number = (value) => typeof value === 'number' && Number.isFinite(value);
+    if (source === 'youtube') {
+        if (said.event !== 'infoDelivery' && said.event !== 'initialDelivery')
+            return null;
+        const info = said.info;
+        if (typeof info !== 'object' || info === null)
+            return null;
+        if (number(info.currentTime))
+            clock.seconds = info.currentTime;
+        if (number(info.duration) && info.duration > 0)
+            clock.duration = info.duration;
+        // YouTube counts its volume to a hundred.
+        if (number(info.volume))
+            clock.volume = Math.min(1, Math.max(0, info.volume / 100));
+        if (typeof info.muted === 'boolean')
+            clock.muted = info.muted;
+        // Not started, cued, paused and ended are all "not playing": the key offers PLAY. Buffering says nothing either way
+        // (it happens on the way to playing and in the middle of it), so the key keeps what it last heard.
+        if (info.playerState === YOUTUBE_PLAYING)
+            clock.paused = false;
+        else if (info.playerState === YOUTUBE_PAUSED || info.playerState === YOUTUBE_ENDED || info.playerState === YOUTUBE_UNSTARTED || info.playerState === YOUTUBE_CUED)
+            clock.paused = true;
+    }
+    else {
+        if (said.event === 'play')
+            clock.paused = false;
+        else if (said.event === 'pause' || said.event === 'ended')
+            clock.paused = true;
+        else if (said.event !== 'timeupdate' && said.event !== 'playProgress')
+            return null;
+        const at = said.data;
+        if (number(at?.seconds))
+            clock.seconds = at.seconds;
+        if (number(at?.duration) && at.duration > 0)
+            clock.duration = at.duration;
+    }
+    return Object.keys(clock).length === 0 ? null : clock;
+}
+/**
+ * Listens to a frame's player. `onTime(null)`: it reached the end. `onClock`: everything it says of its clock, for
+ * whoever draws keys for it. Returns the way to stop listening.
+ */
+function listenForTime(frame, source, onTime, onDoublePress, onClock) {
+    const origins = source === 'youtube' ? YOUTUBE_FRAME_ORIGINS : VIMEO_FRAME_ORIGINS;
+    const target = () => {
+        try {
+            return new URL(frame.src).origin;
+        }
+        catch {
+            return null;
+        }
+    };
+    const hello = () => {
+        const origin = target();
+        if (origin === null || !origins.includes(origin))
+            return;
+        if (source === 'youtube') {
+            frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), origin);
+        }
+        else {
+            // Vimeo says only what it is asked to: when it plays and pauses too, for the clock.
+            for (const value of ['timeupdate', 'ended', 'play', 'pause'])
+                frame.contentWindow?.postMessage(JSON.stringify({ method: 'addEventListener', value }), origin);
+        }
+    };
+    let answered = false;
+    const watcher = doublePressWatcher(() => performance.now());
+    const heard = (event) => {
+        if (event.source !== frame.contentWindow || !origins.includes(event.origin))
+            return;
+        if (source === 'youtube' && onDoublePress !== undefined) {
+            const state = readYouTubeState(event.data);
+            if (state !== null && watcher(state))
+                onDoublePress();
+        }
+        if (onClock !== undefined) {
+            const clock = readClockMessage(source, event.data);
+            if (clock !== null)
+                onClock(clock);
+        }
+        const said = readTimeMessage(source, event.data);
+        if (source === 'vimeo' && !answered && typeof event.data === 'string' && event.data.includes('"ready"'))
+            hello();
+        if (said === null)
+            return;
+        answered = true;
+        onTime(said === 'ended' ? null : said.seconds);
+    };
+    window.addEventListener('message', heard);
+    frame.addEventListener('load', hello);
+    const timer = window.setInterval(() => {
+        if (answered)
+            window.clearInterval(timer);
+        else
+            hello();
+    }, HELLO_MS);
+    return () => {
+        window.clearInterval(timer);
+        window.removeEventListener('message', heard);
+        frame.removeEventListener('load', hello);
+    };
+}

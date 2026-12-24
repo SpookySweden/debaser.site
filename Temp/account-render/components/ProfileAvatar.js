@@ -1,0 +1,72 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.AVATAR_PLAIN_FRAME = void 0;
+exports.default = ProfileAvatar;
+const jsx_runtime_1 = require("react/jsx-runtime");
+const avatar_crop_1 = require("../lib/profile/avatar-crop");
+const avatar_catalogue_1 = require("../lib/profile/avatar-catalogue");
+const text_face_1 = require("../lib/profile/text-face");
+const on_disk_1 = require("../lib/ui/art/on-disk");
+const controls_1 = require("../lib/ui/controls");
+const SheetImage_1 = __importDefault(require("./SheetImage"));
+/** The square's fill for a crop, or nothing for a picture that keeps its own shape. */
+function cropFit(crop) {
+    if (crop === null)
+        return undefined;
+    return crop.on ? { mode: 'cover', position: `${crop.x}% ${crop.y}%` } : { mode: 'contain' };
+}
+/**
+ * Frame shared by every "plain" avatar: the board rows want the picture itself,
+ * not grey trim. Exported so a picture that is not a profile's - the site's
+ * profile's - the site's default pfp - is framed exactly the same way.
+ */
+exports.AVATAR_PLAIN_FRAME = 'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-none border border-ink bg-paper';
+/**
+ * The anonymous placeholder: what an account without a drawing wears.
+ *
+ * Since the review fixes (2026-11-17, Luke: "make a default silly art fitting the site") it wears a face built from
+ * text characters (`textFaceFor`, app/lib/profile/text-face.ts) instead of a bare dithered square. It is still the
+ * slot, not a drawing: the day `avatar-default.png` is on disk, the house picture shows instead (`artOnDisk`).
+ *
+ * The archive's `assets/profiles/avatar-default.png` is a hand-drawn file that has not been drawn
+ * yet, and an account that has never chosen a picture is the *common* case here - every visitor
+ * starts as one. Falling through to a broken image, or to the board's `[ ? ]`, would turn the most
+ * common state on the site into an error message, so the anonymous case gets a dithered slot of its
+ * own instead: the same dark field `SpriteSlot` leaves for a sprite, at the size the drawing will
+ * be, saying in its title which file it is waiting for. Nothing is drawn in it and nothing needs to
+ * be - it reads as "no drawing chosen", which is the truth, rather than as "something went wrong".
+ *
+ * It is a plain file *and* the site's own default, so it covers three cases at once: a guest, a
+ * signed-in account that has not picked a picture, and a post credited to the item itself rather
+ * than to a person (`app/lib/forum/site-author.ts`).
+ */
+function AnonymousSlot({ size, label }) {
+    const { face, sizeClass, caption } = (0, text_face_1.textFaceFor)(size);
+    return ((0, jsx_runtime_1.jsxs)("span", { className: `${controls_1.SPRITE_SLOT} inline-flex flex-col items-center justify-center gap-0.5 align-middle`, style: { width: size, height: size }, title: `${label} has no profile picture yet`, role: "img", "aria-label": `${label}: no profile picture`, "data-text-face": true, children: [(0, jsx_runtime_1.jsx)("span", { "aria-hidden": "true", className: `${sizeClass} whitespace-pre bg-hardware font-bold leading-none text-ink-bar`, children: face }), caption === undefined ? null : ((0, jsx_runtime_1.jsx)("span", { "aria-hidden": "true", className: "bg-hardware text-label font-bold leading-none text-ink-bar", children: caption }))] }));
+}
+/** The house picture's file, or nothing while it is not drawn (then the text face stands in, with no request made). */
+function pictureOnDisk(src) {
+    return src === avatar_catalogue_1.DEFAULT_AVATAR_SRC && !(0, on_disk_1.artOnDisk)(avatar_catalogue_1.DEFAULT_AVATAR_SRC) ? undefined : src;
+}
+/**
+ * A profile picture, framed like everything else on the site.
+ *
+ * The drawing itself is hand-drawn and dropped into `assets/` by hand, so this only frames it:
+ * `SheetImage` shows the standard "[ ARTWORK FILE NOT FOUND ]" notice while a slot is still empty,
+ * and an untouched profile shows the anonymous slot above rather than a broken image.
+ */
+function ProfileAvatar({ version, displayName, size = 128, variant = 'framed', className, hideVersionLabel = false, src, crop, }) {
+    const fit = cropFit(crop === undefined ? (src === undefined ? avatar_crop_1.DEFAULT_AVATAR_CROP : null) : crop);
+    // Either a profile's picture or one the caller named, and neither means the anonymous slot.
+    const picture = pictureOnDisk(src ?? version?.src);
+    const anonymous = picture === undefined;
+    if (variant === 'plain') {
+        return ((0, jsx_runtime_1.jsx)("span", { className: `${exports.AVATAR_PLAIN_FRAME} ${className ?? ''}`, style: { width: size, height: size }, children: anonymous || picture === undefined ? ((0, jsx_runtime_1.jsx)(AnonymousSlot, { size: size, label: displayName })) : ((0, jsx_runtime_1.jsx)(SheetImage_1.default, { src: picture, alt: version === undefined ? `${displayName} picture` : `${displayName} profile picture v${version.version}`, width: size, height: size, sizes: `${size}px`, compact: true, fit: fit })) }));
+    }
+    return ((0, jsx_runtime_1.jsxs)("div", { className: `shrink-0 frame bg-sun-pale p-1 ${className ?? ''}`, style: { width: size }, children: [anonymous || picture === undefined ? ((0, jsx_runtime_1.jsx)(AnonymousSlot, { size: size - 8, label: displayName })) : fit === undefined ? ((0, jsx_runtime_1.jsx)(SheetImage_1.default, { src: picture, alt: version === undefined ? `${displayName} picture` : `${displayName} profile picture v${version.version}`, width: size, height: size, sizes: `${size}px` })) : (
+            // A square of its own, so a wide or tall picture no longer sets the frame's height.
+            (0, jsx_runtime_1.jsx)("span", { className: "block aspect-square w-full overflow-hidden bg-paper", children: (0, jsx_runtime_1.jsx)(SheetImage_1.default, { src: picture, alt: version === undefined ? `${displayName} picture` : `${displayName} profile picture v${version.version}`, width: size, height: size, sizes: `${size}px`, fit: fit }) })), anonymous || version === undefined || hideVersionLabel ? null : ((0, jsx_runtime_1.jsxs)("p", { className: "mt-1 text-center text-label font-bold text-ink", children: ["P", version.version] }))] }));
+}

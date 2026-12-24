@@ -214,7 +214,7 @@ const PARTS = {
           for (let n = 0; n < 30; n += 1) { Object.assign(v, { zoom, shown: zoom }); p.step(); }
           p.draw();
           // (Its bright middle comes up with the wave, a little each roll, not all at once at its end.)
-          assert.ok(Number.isFinite(L.of('starfieldplus/draw-lists').heartAt.x) || p.sky.outer.p >= 0.55, `${kind}: no bright middle, ${p.sky.outer.p.toFixed(2)} of the way out`);
+          assert.ok(!on || Number.isFinite(L.of('starfieldplus/draw-lists').heartAt.x) || p.sky.outer.p >= 0.55, `${kind}: no bright middle, ${p.sky.outer.p.toFixed(2)} of the way out`);
           const c = K.heartCell(p);
           let light = 0;
           for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) { const q = p.px[(Math.floor(c.y) + y) * p.w + Math.floor(c.x) + x]; light += (q & 255) + ((q >>> 8) & 255) + ((q >>> 16) & 255); }

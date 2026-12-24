@@ -1,0 +1,59 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.KEYS_RISE_ROOM = exports.KEY_MARK_PX = void 0;
+exports.WindowKeys = WindowKeys;
+exports.KeyMark = KeyMark;
+exports.WindowKey = WindowKey;
+const jsx_runtime_1 = require("react/jsx-runtime");
+const pixel_marks_1 = require("../lib/ui/art/pixel-marks");
+const ArtMark_1 = __importDefault(require("./ArtMark"));
+const PixelMark_1 = __importDefault(require("./PixelMark"));
+/** A key mark's box in CSS pixels: 7 blocks and its shadow at 2 pixels a block (the slot's `shown`, `slots.ts`). */
+exports.KEY_MARK_PX = 16;
+/**
+ * THE WINDOW KEYS (SPEC-dock.md step 2; Luke, 2026-12-02: "make the buttons on the top right of the window much more neat and
+ * graphical and suiting with each theme and consistitution, have them pop out somewhat sometimes of the window to be looking
+ * modular"; "Only when pointed at").
+ *
+ * `WindowKeys` holds a window's top-right keys. It is a box that never moves, sitting flat in the title line; inside it the
+ * keys ride on a tab. Pointed at, or tabbed into, the tab gets its own plate and rises out above the window's top edge in a
+ * short springy step, and the key under the pointer lifts further (globals.css, THE WINDOW KEYS). The pointer is read on the
+ * box that never moves, so nothing flickers; none of the motion happens under reduced motion; nothing around it moves.
+ *
+ * "Somewhat sometimes": a window pushed up against the top bar has no room above it (the bar stands over everything, and
+ * windows may sit flush under it, `window-layout.ts`). There the keys don't rise: they take their plate where they stand and the
+ * pointed key still lifts, all of it inside the title line. The room is measured each time the pointer or the keyboard arrives,
+ * before the rise is drawn, so it follows wherever the window has been moved.
+ */
+function WindowKeys({ children }) {
+    return (
+    // `relative z-10`: risen over the window's top edge, the keys stand above its resize grips (DockWindow's GRIPS).
+    (0, jsx_runtime_1.jsx)("span", { className: "window-keys relative z-10", "data-window-keys": "", onPointerEnter: roomToRise, onFocus: roomToRise, children: (0, jsx_runtime_1.jsx)("span", { className: "window-keys-tab", children: children }) }));
+}
+/** How far above the keys' box a risen key reaches (the rise, the lift, the tab's edge; globals.css), and a pixel to spare. */
+exports.KEYS_RISE_ROOM = 24;
+function roomToRise(event) {
+    const box = event.currentTarget;
+    const bar = document.querySelector('[data-top-bar]');
+    const ceiling = bar === null ? 0 : bar.getBoundingClientRect().bottom;
+    box.toggleAttribute('data-keys-stay', box.getBoundingClientRect().top - ceiling < exports.KEYS_RISE_ROOM);
+}
+const stop = (event) => event.stopPropagation();
+/** One key mark on its own: the art slot, and the pixel blocks that stand in for it. */
+function KeyMark({ mark }) {
+    return (0, jsx_runtime_1.jsx)(ArtMark_1.default, { src: (0, pixel_marks_1.keyMarkFile)(mark), size: exports.KEY_MARK_PX, fallback: (0, jsx_runtime_1.jsx)(PixelMark_1.default, { grid: pixel_marks_1.KEY_MARKS[mark], blocks: pixel_marks_1.KEY_GRID }) });
+}
+/**
+ * One window key: a chunky tile carrying its pixel-block mark in the key's ink (`KEY_MARKS`), the art slot's stand-in until
+ * Luke's drawing lands (`mark-key-*`). A real button whose name is its full word. Pressing it never starts a drag of the title
+ * line it sits in.
+ */
+// The rest is the caller's button props with its EXPLAIN words (`{...explain(...)}`, check-explain reads the spread's name).
+function WindowKey({ mark, drawing, className = '', ...keyAndExplainProps }) {
+    return ((0, jsx_runtime_1.jsx)("button", { type: "button", onPointerDown: stop, onDoubleClick: stop, ...keyAndExplainProps, "data-window-key": mark, 
+        // Its display and size are utilities, so a caller's `max-sm:hidden` still wins over them (the tile's look is globals.css).
+        className: `window-key key hit inline-grid cursor-pointer place-items-center leading-none max-sm:min-h-tap max-sm:min-w-tap${className === '' ? '' : ` ${className}`}`, children: drawing ?? (0, jsx_runtime_1.jsx)(KeyMark, { mark: mark }) }));
+}
