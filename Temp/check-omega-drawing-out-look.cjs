@@ -26,7 +26,7 @@ const { engine, random, REPO } = require('./THE-VIEW/load.cjs');
 const PLANTS = {
   'the fall by the straight way': ['drawing-out.ts', 'drawnOut(X, t);\n  return', 'drawnOut(Math.hypot(X, 4 * (y - H / 2)), t);\n  return', /STRAIGHT/],
   'the shortest way round': ['drawing-in.ts', '(side === 1 ? x : W - x)', 'Math.min(x, W - x)', /ONE SIDE/],
-  'holes drawn out as places are': ['mass-draw.ts', 'const half = Math.sqrt(Math.max(0, r * r - (y + 0.5 - d.y) ** 2));', 'const half = 0.7 * Math.sqrt(Math.max(0, r * r - (y + 0.5 - d.y) ** 2));', /ROUND/],
+  'holes drawn out as places are': ['mass-draw.ts', 'const half = Math.sqrt(Math.max(0, r * r - (y + 0.5 - cy) ** 2));', 'const half = 0.7 * Math.sqrt(Math.max(0, r * r - (y + 0.5 - cy) ** 2));', /ROUND/],
 'far and many swapped': ['mass-draw.ts', 'const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);', 'const early = heavy;', /RECORD/],
   'a line on the dark': ['mass-draw.ts', 'if (all <= 0) lay(x, y, BLACK);', 'if (all <= 0) lay(x, y, BLACK);\n      else if (all < 1) lay(x, y, inks.place, 0.5);', /NOTHING LAID ON/],
   'what stands at a hole bent too': ['mass-draw.ts', 'round(d, d.r + 0.7, (i) => (pixels[i] = 0));', '', /BEHIND/],

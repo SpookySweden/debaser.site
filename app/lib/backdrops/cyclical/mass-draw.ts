@@ -480,6 +480,9 @@ export const GREAT: Great = { size: (mass) => greatDark(mass), grown: (f) => dar
 export type Ones = { ask: HolesAsk; shown: Shown[]; bents: Behinds; darks: Dark[]; marks: Mark[] };
 /** How far off, in its half widths, the edge begins to draw a hole's ring over to it. */
 const DRAWS = 5.5;
+/** The edge comes on so many half widths of a hole while that goes in by about two. */
+const SLOWER = 6;
+const inTo = (free: number): number => (free >= 1 ? free : 1 - (2.1 * (1 - free)) / (1 + SLOWER));
 export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, given: HolesAsk, zoom: number): Ones {
   const { s, t, edge, at, down, f, side } = now;
   const minute = 1 / 60;
@@ -490,11 +493,13 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
     if (!(edge > 0.2)) return { ...place, r, near: 0, pull: undefined, shown: 1 };
     const X = farOf(cycle, body, f);
     const since = (t - massDate(X)) / minute;
-    const u = since > -GREAT_DARK.join / 2 ? c01(since / GREAT_DARK.join + 0.5) : 0;
-    if (u >= 1) return null;
+    // Where it is against the edge, in its own half widths, and nothing else, says how far in it is: so it never leaps to it. (Once they touch it goes in
+    // slower than the edge comes on, or it would be gone in a moment.)
     const free = (real(place.x) - ex) / r;
-    const middle = u > 0 ? Math.min(X > now.shell ? free : 1, 1 - 2.1 * u) : free;
-    const x = u > 0 || free < 1 ? ex + middle * r : real(place.x);
+    const middle = inTo(free);
+    const u = c01((1 - middle) / 2.1);
+    if (u >= 1) return null;
+    const x = ex + middle * r;
     // (Where it went in, it stays: it goes no farther along the edge.)
     const y = since >= 0 ? bodyAt(cycle, body, WIDTH.turn + massDate(X), true).y * s + down : place.y;
     const near = soft((2.6 - middle) / 1.6);
@@ -502,8 +507,10 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
     const drawn = soft((DRAWS - middle) / (DRAWS - 1.4));
     const gone = 1 - soft(u * 1.15);
     // Its ring is drawn out towards the edge before it goes in, the side that is nearer first; it has no light left at the edge.
-    const pull: Hole['pull'] = drawn > 0 ? (dot) => {
+    // (And of what falls to a hole farther off, nothing is seen in the dark either.)
+    const pull: Hole['pull'] = (dot) => {
       const e = real(dot.x) - ex;
+      if (drawn <= 0 && e > 4 * r) return 1;
       const g = drawn * softly((middle * r + 2.6 * r - e) / (5.2 * r));
       const drew = e - g * Math.max(0, e) * 0.62;
       dot.x = real(ex + drew);
@@ -511,7 +518,7 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
       const row = Math.min(h - 1, Math.max(0, Math.floor(dot.y)));
       const over = drew + ex - (line.length === h ? line[row] : ex);
       return (1 - drawn + drawn * softly(over / (1.1 * r))) * gone * (over > 0 ? 1 : 0);
-    } : undefined;
+    };
     return { x: real(x), y, r, near, pull, shown: 1 };
   };
   const ask: HolesAsk = { ...given, w, h, f, s, flat: GREAT, ws: 0, hs: 0, cell: (x, y) => ({ x: real(x * s + at), y: y * s + down }), edge: held };
@@ -524,15 +531,25 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
   const end = STILL_FROM - WIDTH.turn - 0.02 * minute;
   if (edge > 0.2) for (const body of bodiesOf(cycle, GREAT).bodies) {
     if (body.to <= f) continue;
-    const when = massDate(farOf(cycle, body, f));
-    const gone = (t - when) / minute - GREAT_DARK.join / 2;
-    if (!(gone > 0) || gone > GREAT_DARK.stays + GREAT_DARK.longer) continue;
+    const X = farOf(cycle, body, f);
+    const when = massDate(X);
+    if (t < when || t - when > 3 * minute) continue;
     const { y: across, mass, grown } = bodyAt(cycle, body, WIDTH.turn + when, true);
     const y = across * s + down;
     const r = ask.disc(mass, grown);
+    // (Since the last of it went in.)
+    let [lo, hi] = [when, t];
+    const deep = (at: number): boolean => ((fallen(X, at) - massEdge(at)) * s) / r <= -SLOWER * 0.97; // (A moment early: no picture without either.)
+    if (!(r > 0) || !deep(t)) continue;
+    for (let q = 0; q < 14; q += 1) {
+      const mid = (lo + hi) / 2;
+      if (deep(mid)) hi = mid;
+      else lo = mid;
+    }
+    const gone = (t - hi) / minute;
     const heavy = Math.min(1, Math.sqrt(body.holes.reduce((sum, k) => sum + whole[k], 0) / heaviest));
     const early = 1 - (born[body.lead] - first) / Math.max(1e-6, last - first);
-    const stays = Math.min(GREAT_DARK.stays + GREAT_DARK.longer * heavy, (end - when) / minute - GREAT_DARK.join / 2);
+    const stays = Math.min(GREAT_DARK.stays + GREAT_DARK.longer * heavy, (end - hi) / minute);
     const half = (GREAT_DARK.short + (GREAT_DARK.long - GREAT_DARK.short) * early ** 1.5) * s;
     if (gone < stays && y > -half * 2 && y < h + half * 2) marks.push({ y, r, k: body.id, gone, stays, half, grains: Math.round(GREAT_DARK.grains * heavy * heavy * (zoom > 1 ? 1.5 : 1)) + 4, swell: 0.403 * r * (1 - soft(gone / 0.3)) });
   }
@@ -540,11 +557,8 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
 }
 
 let line = new Float32Array(0);
-/** What the holes do to the light behind them, the holes, what they eat, and the dark: none of it has a line. */
-function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, ones: Ones | null = null): void {
-  const { darks, marks } = ones ?? darksOf(cycle, now, w, h, rails.holeX, rails.holeY, ask, zoom);
-  const ex = now.edge * now.s + now.at;
-  const there = now.edge > 0.02 && ex > -Math.max(8, ...darks.map((d) => d.r * 1.3));
+/** The dark's edge in every row of the picture (`ex`, and bulging). */
+export function layLine(h: number, ex: number, there: boolean, darks: readonly Dark[], marks: readonly Mark[]): Float32Array {
   if (line.length !== h) line = new Float32Array(h);
   for (let y = 0; y < h; y += 1) {
     let v = 0;
@@ -559,6 +573,14 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
     }
     line[y] = ex + v;
   }
+  return line;
+}
+/** What the holes do to the light behind them, the holes, what they eat, and the dark: none of it has a line. */
+function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, ones: Ones | null = null): void {
+  const { darks, marks } = ones ?? darksOf(cycle, now, w, h, rails.holeX, rails.holeY, ask, zoom);
+  const ex = now.edge * now.s + now.at;
+  const there = now.edge > 0.02 && ex > -Math.max(8, ...darks.map((d) => d.r * 1.3));
+  layLine(h, ex, there, darks, marks);
   // What stands AT a hole is hidden by it; only what stands behind is bent. So its place is emptied first, and no ray that comes close by its middle finds anything there.
   const across = (d: Dark): number => (now.side === 1 ? d.x : w - d.x);
   const bends = darks.filter((d) => d.u < 0.5 && d.r >= 1);

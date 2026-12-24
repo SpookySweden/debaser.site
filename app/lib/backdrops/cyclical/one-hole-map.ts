@@ -280,6 +280,8 @@ export type Shown = { id: number; mass: number; rings: { hole: Hole; body: Body 
 const WHITE = pixel(255, 255, 255);
 /** (A small hole's bend reaches as much farther as its ring stands farther out.) */
 const lensOf = ({ x, y, r }: Lens): Lens => ({ x, y, r: r * (r > 0 ? roomAt(r) : 1) });
+/** What was asked last, and what there was: for the check. */
+export const LAST = { ask: null as HolesAsk | null, shown: [] as Shown[] };
 /** Every hole of the picture now. */
 export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
   const { f, flat } = ask;
@@ -322,6 +324,7 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
     const met = meet({ a: a.hole, b: b.hole, whole: ask.disc(mass, a.at.grown * (1 - share) + b.at.grown * share), left: (CIRCLES - (f - union.at)) * 600, pace: 1, share }, g1.x - g0.x, g1.y - g0.y);
     out.push({ id: union.whole.id, mass, rings: [{ hole: met.a, body: union.a }, { hole: met.b, body: union.b }], discs: met.discs, neck: met.neck, lenses: met.lenses.map(lensOf), near: Math.max(a.near, b.near) });
   }
+  Object.assign(LAST, { ask, shown: out });
   return out;
 }
 
