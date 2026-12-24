@@ -23,7 +23,8 @@
 import { drownedGround } from './drowned';
 import { lives, type Water } from './grown/life';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
-import { OUT, RELIEF, sample, type World } from './planet';
+import { CLIMATE_DOOR } from './grown/seas';
+import { OUT, RELIEF, sampleBefore, type World } from './planet';
 import { snoise } from './noise';
 import { saltGround } from './salt';
 import { isBare, seamAt } from './shattered';
@@ -190,7 +191,7 @@ function* bakeSteps(w: World, heights?: Float32Array): Generator<undefined, Mean
     for (let i = 0; i < MEAN_LON; i += 1) {
       const lon = ((i + 0.5) / MEAN_LON) * Math.PI * 2;
       const k = j * MEAN_LON + i;
-      const h = heights !== undefined ? heights[k] : sample(w, c * Math.cos(lon), s, c * Math.sin(lon), MEANS_FOOTPRINT, false);
+      const h = heights !== undefined ? heights[k] : sampleBefore(w, c * Math.cos(lon), s, c * Math.sin(lon), MEANS_FOOTPRINT, false);
       height[k] = h;
       sea[k] = w.hasSea && h < 0 ? 1 : 0;
       heat[k] = eyed ? eyeHeat(global, eyeMu(c * Math.cos(lon))) : t;
@@ -303,6 +304,13 @@ export function climateAt(w: World, x: number, y: number, z: number, h: number):
   // (An EYE world's wetness is worked out here, not read off the grid: its rings are rings, and its land wet and dry in patches.)
   CLIMATE[1] = Math.min(1, Math.max(0, eyed ? eyeWet(eyeMu(x)) * (1 + 0.45 * mid) + 0.05 * n : readMeans(m.wet, x, y, z) + 0.08 * n));
 }
+
+// (THE SEAS THAT SHRINK, grown/seas.ts: their book asks for it here.)
+CLIMATE_DOOR.steps = meansSteps;
+CLIMATE_DOOR.at = (w, x, y, z) => {
+  climateAt(w, x, y, z, 0);
+  return [CLIMATE[0], CLIMATE[1]];
+};
 
 /**
  * The footprint a biome's slope is measured at (radians, about 25 km on an Earth), whatever the footprint drawn: slope grows

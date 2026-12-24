@@ -1,0 +1,351 @@
+/**
+ * THE BOOK OF A WORLD'S SEAS: which of them its rain can pay for (`seas.ts` has what comes of it). Each sea gets the rain on all land that drains to it and the rain on itself, and
+ * loses to the sun by its size and its warmth. How strong the sun is comes from the world and is no number of ours: over a whole world as much goes up from its seas as comes down
+ * again, so all of them together lose what they get. A sea in dry country is paid too little: it falls until its surface is as large as it can pay for, and the shape of its own
+ * floor says how low that is. One in wet country is full and runs over, to the world's great ocean where it has one (over half of all its sea): that one is the world's level and stands.
+ *
+ * Judged once, by the rain of the old seas: with the new seas' rain it would run in a circle. The law and its numbers: `Temp/living-ground/seas2.cjs` (claude/laughing-tesla-a81b0e).
+ * Only + - * /, floor and sqrt here; what is read of the world is rounded (`even`), for its own functions use a sine and a power, whose last digit differs between browsers.
+ */
+import type { World } from '../planet';
+import { CLIMATE_DOOR, EACH, FACES, IS, ON_CUBE, RIMMED, SEA_NET as N, onCube, type Seas } from './seas';
+
+/** The world's height as it was before any sea fell. */
+type Before = (w: World, x: number, y: number, z: number, fp: number) => number;
+
+const CELLS = 6 * N * N;
+/** How finely the heights are seen (radians). */
+const FINE = 2 / 96;
+/** How much more the sun takes where it is warmer: the one curve set by hand. Nothing under 0 degrees, where a sea lies frozen. */
+const TAKES = { from: 0.3, each: 0.028, least: 0.12, most: 1.6, thaws: 3 };
+/** A sea that can pay for this much of its surface stands; one for less than this is gone. */
+const STANDS = 0.93;
+const GONE = 0.02;
+/** Of a sea that is gone: the lowest part of its floor, where what runs to it ends. */
+const LOWEST = 0.06;
+/** The water left when salt begins to fall; and where the rim begins of a sea that never came so far: one with a third of its water or more left, and one with less (of the way down). */
+const BRINE = 1 / 10;
+const RIM_BLUE = 0.95;
+const RIM_BRINE = 0.86;
+/** A place this many cells past a shore is still that sea's. */
+const PAST = 3;
+/** Country drier than this has no pond the net doesn't know. How deep such a pond may be, and how much of the move it has (its floor is no shore: it lies just dry). */
+const DRY_COUNTRY = 0.22;
+const POND = 0.6;
+const POND_HAS = 0.08;
+
+const even = (v: number): number => Math.floor(v * 1048576 + 0.5) / 1048576;
+
+type Net = { at: Float64Array; next: Int32Array; size: Float64Array };
+let net: Net | null = null;
+const cellOf = (x: number, y: number, z: number): number => {
+  onCube(x, y, z);
+  return (ON_CUBE[0] * N + Math.min(N - 1, Math.floor(((ON_CUBE[2] + 1) / 2) * N))) * N + Math.min(N - 1, Math.floor(((ON_CUBE[1] + 1) / 2) * N));
+};
+/** A place of a face's plane, though it be past the face's edge. */
+const place = (f: number, a: number, b: number): [number, number, number] => {
+  const e = FACES[f];
+  const p = [0, 1, 2].map((m) => e[m] + a * e[3 + m] + b * e[6 + m]);
+  const l = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+  return [p[0] / l, p[1] / l, p[2] / l];
+};
+const middle = (i: number): number => ((i + 0.5) / N) * 2 - 1;
+function* netSteps(): Generator<undefined, Net> {
+  if (net !== null) return net;
+  const at = new Float64Array(CELLS * 3);
+  const next = new Int32Array(CELLS * 8);
+  const size = new Float64Array(CELLS);
+  for (let c = 0; c < CELLS; c += 1) {
+    const f = Math.floor(c / (N * N));
+    const a = middle(c % N);
+    const b = middle(Math.floor(c / N) % N);
+    at.set(place(f, a, b), c * 3);
+    const m = 1 + a * a + b * b;
+    size[c] = 4 / (N * N) / (m * Math.sqrt(m));
+    let k = c * 8;
+    for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) if (x !== 0 || y !== 0) next[k++] = cellOf(...place(f, a + (x * 2) / N, b + (y * 2) / N));
+    if ((c & 1023) === 1023) yield;
+  }
+  net = { at, next, size };
+  return net;
+}
+
+/** A sea of the net, while the book is made: its cells, what it gets from its land and on itself for each of its size, what the sun would take of each of its size (before the sun's strength is known). */
+type Sea = { at: number[]; area: number; warm: number; gets: number; sky: number; stands: boolean };
+/** The books as they were made, for the checks: straight after `bookSteps`. */
+export const BOOKS: { sun: number; seas: (Sea & { holds: number })[] } = { sun: 0, seas: [] };
+
+/** Where each cell's water goes: from the seas uphill, lowest first (a hollow is run through), then down the steepest way. */
+function* waysOf(h: Float64Array, { next, at }: Net): Generator<undefined, Int32Array> {
+  const to = new Int32Array(CELLS).fill(-1);
+  const order = new Int32Array(CELLS);
+  const place = new Int32Array(CELLS);
+  const done = new Uint8Array(CELLS);
+  const filled = Float64Array.from(h);
+  const heap: number[] = [];
+  const less = (a: number, b: number): boolean => filled[a] < filled[b] || (filled[a] === filled[b] && a < b);
+  const push = (c: number): void => {
+    let k = heap.length;
+    heap.push(c);
+    while (k > 0) {
+      const p = (k - 1) >> 1;
+      if (!less(c, heap[p])) break;
+      heap[k] = heap[p];
+      k = p;
+    }
+    heap[k] = c;
+  };
+  const pop = (): number => {
+    const top = heap[0];
+    const last = heap.pop() as number;
+    const n = heap.length;
+    if (n === 0) return top;
+    let k = 0;
+    for (;;) {
+      let m = 2 * k + 1;
+      if (m >= n) break;
+      if (m + 1 < n && less(heap[m + 1], heap[m])) m += 1;
+      if (!less(heap[m], last)) break;
+      heap[k] = heap[m];
+      k = m;
+    }
+    heap[k] = last;
+    return top;
+  };
+  for (let c = 0; c < CELLS; c += 1) if (h[c] <= 0) {
+    done[c] = 1;
+    push(c);
+  }
+  let count = 0;
+  while (heap.length > 0) {
+    const c = pop();
+    place[c] = count;
+    order[count] = c;
+    count += 1;
+    for (let d = 0; d < 8; d += 1) {
+      const j = next[c * 8 + d];
+      if (done[j] === 1) continue;
+      done[j] = 1;
+      to[j] = c;
+      if (filled[c] > filled[j]) filled[j] = filled[c];
+      push(j);
+    }
+    if ((count & 1023) === 0) yield;
+  }
+  for (let c = 0; c < CELLS; c += 1) {
+    if (to[c] < 0 || h[c] < filled[c]) continue;
+    let best = 0;
+    for (let d = 0; d < 8; d += 1) {
+      const j = next[c * 8 + d];
+      if (place[j] >= place[c]) continue;
+      const [x, y, z] = [at[c * 3] - at[j * 3], at[c * 3 + 1] - at[j * 3 + 1], at[c * 3 + 2] - at[j * 3 + 2]];
+      const s = (filled[c] - filled[j]) / Math.sqrt(x * x + y * y + z * z);
+      if (s > best) {
+        best = s;
+        to[c] = j;
+      }
+    }
+  }
+  yield;
+  // (Then straight to the sea it comes to in the end, from the lowest up.)
+  for (let k = 0; k < count; k += 1) {
+    const c = order[k];
+    to[c] = to[c] < 0 ? c : to[to[c]];
+  }
+  return to;
+}
+
+/** The whole book, in small steps (`planet.ts` `worldSteps`). */
+export function* bookSteps(w: World, before: Before): Generator<undefined, Seas> {
+  const { steps, at: skyAt } = CLIMATE_DOOR;
+  if (steps === null || skyAt === null) throw new Error('THE SEAS THAT SHRINK: biome.ts is not loaded, and the book needs its climate');
+  yield* steps(w);
+  const all = yield* netSteps();
+  const { at, next, size } = all;
+  const h = new Float64Array(CELLS);
+  const heat = new Float64Array(CELLS);
+  const wet = new Float64Array(CELLS);
+  for (let c = 0; c < CELLS; c += 1) {
+    const [x, y, z] = [at[c * 3], at[c * 3 + 1], at[c * 3 + 2]];
+    h[c] = even(before(w, x, y, z, FINE));
+    const sky = skyAt(w, x, y, z);
+    heat[c] = even(sky[0]);
+    wet[c] = even(sky[1]);
+    if ((c & 63) === 63) yield;
+  }
+  const to = yield* waysOf(h, all);
+
+  /* 1. each sea, and what it gets and would lose */
+  const of = new Int32Array(CELLS).fill(-1);
+  const seas: (Sea & { holds: number })[] = [];
+  for (let c = 0; c < CELLS; c += 1) {
+    if (h[c] > 0 || of[c] >= 0) continue;
+    const s = { at: [c], area: 0, warm: 0, gets: 0, sky: 0, stands: false, holds: 1 };
+    of[c] = seas.length;
+    let shore = 0;
+    let rain = 0;
+    for (let k = 0; k < s.at.length; k += 1) {
+      const e = s.at[k];
+      s.area += size[e];
+      const t = heat[e] <= 0 ? 0 : heat[e] >= TAKES.thaws ? 1 : heat[e] / TAKES.thaws;
+      s.warm += size[e] * t * Math.min(TAKES.most, Math.max(TAKES.least, TAKES.from + TAKES.each * heat[e]));
+      for (let d = 0; d < 8; d += 1) {
+        const j = next[e * 8 + d];
+        if (h[j] > 0) {
+          rain += wet[j];
+          shore += 1;
+        } else if (of[j] < 0) {
+          of[j] = seas.length;
+          s.at.push(j);
+        }
+      }
+    }
+    // (The rain on a sea is what falls on its shores: over open water the climate's grid has no rain of its own.)
+    s.sky = shore > 0 ? rain / shore : 0.5;
+    seas.push(s);
+  }
+  for (let c = 0; c < CELLS; c += 1) if (h[c] > 0) seas[of[to[c]]].gets += size[c] * wet[c] * wet[c];
+  yield;
+
+  /* 2. the sun: all of them together lose what they get */
+  let down = 0;
+  let up = 0;
+  let whole = 0;
+  let great = -1;
+  for (let n = 0; n < seas.length; n += 1) {
+    const s = seas[n];
+    down += s.gets + s.sky * s.area;
+    up += s.warm;
+    whole += s.area;
+    if (great < 0 || s.area > seas[great].area) great = n;
+  }
+  const sun = up > 0 ? down / up : 0;
+  if (great >= 0 && seas[great].area > whole / 2) seas[great].stands = true;
+
+  /* 3. each judged alone */
+  const each = new Float64Array(seas.length * EACH);
+  for (let n = 0; n < seas.length; n += 1) {
+    const s = seas[n];
+    const o = n * EACH;
+    const takes = (sun * s.warm) / s.area;
+    const pays = s.gets / Math.max(1e-9, takes - s.sky) / s.area;
+    s.holds = s.stands || takes <= s.sky || pays >= STANDS ? 1 : pays;
+    // Deepest first. (The net's cells stand for the floor between them.)
+    const deep = s.at.map((c) => ({ c, d: Math.max(5e-4, -h[c]), a: size[c] })).sort((p, q) => q.d - p.d || p.c - q.c);
+    const most = deep[0].d;
+    const water = (level: number): number => {
+      let v = 0;
+      for (const { d, a } of deep) {
+        if (d <= level) break;
+        v += (d - level) * a;
+      }
+      return v;
+    };
+    /** How low the water stands that covers `share` of the sea's surface: between the depths of its cells, so that each step of the way down is a little one. */
+    const levelOf = (share: number): number => {
+      let a = 0;
+      for (let k = 0; k < deep.length; k += 1) {
+        const more = a + deep[k].a;
+        if (more >= s.area * share) {
+          const under = k + 1 < deep.length ? deep[k + 1].d : 0;
+          return deep[k].d + ((s.area * share - a) / deep[k].a) * (under - deep[k].d);
+        }
+        a = more;
+      }
+      return 0;
+    };
+    const full = water(0);
+    each[o + IS.DEEP] = most;
+    each[o + IS.AREA] = s.area;
+    each[o + IS.LEFT] = s.area;
+    each[o + IS.LESS] = 1;
+    each.set(at.subarray(deep[0].c * 3, deep[0].c * 3 + 3), o + IS.X);
+    if (s.holds === 1) continue;
+    const gone = s.holds < GONE;
+    const level = levelOf(gone ? LOWEST : s.holds);
+    const left = water(level);
+    const less = gone ? 1e6 : full / Math.max(1e-9, left);
+    let lo = 0;
+    let hi = most;
+    for (let k = 0; k < 30; k += 1) {
+      const m = (lo + hi) / 2;
+      if (water(m) > full * BRINE) lo = m;
+      else hi = m;
+    }
+    each[o + IS.FELL] = level;
+    each[o + IS.LESS] = less;
+    each[o + IS.GONE] = gone ? 1 : 0;
+    each[o + IS.LEFT] = gone ? 0 : s.area * s.holds;
+    each[o + IS.SALT] = less * BRINE >= 1 ? Math.min(0.85, hi / level) : less >= 3 ? RIM_BRINE : RIM_BLUE;
+  }
+  BOOKS.sun = sun;
+  BOOKS.seas = seas;
+  yield;
+
+  /* 4. laid on the net, a little past each shore, with a rim round each face */
+  let edge = [...of.keys()].filter((c) => of[c] >= 0);
+  for (let r = 0; r < PAST; r += 1) {
+    const more: number[] = [];
+    const was = of.slice();
+    // (A place two seas come to at once is the greater one's.)
+    for (const c of edge) for (let d = 0; d < 8; d += 1) {
+      const j = next[c * 8 + d];
+      if (was[j] >= 0) continue;
+      if (of[j] < 0) more.push(j);
+      if (of[j] < 0 || seas[was[c]].area > seas[of[j]].area) of[j] = was[c];
+    }
+    edge = more;
+  }
+  const cells = 6 * RIMMED * RIMMED;
+  const out: Seas = { fell: new Float32Array(cells), has: new Float32Array(cells), gone: new Float32Array(cells), of: new Int16Array(cells).fill(-1), near: new Uint8Array(cells), each };
+  const inner = (c: number): number => (Math.floor(c / (N * N)) * RIMMED + (Math.floor(c / N) % N) + 1) * RIMMED + (c % N) + 1;
+  for (let c = 0; c < CELLS; c += 1) {
+    const k = inner(c);
+    const n = of[c];
+    out.of[k] = n;
+    if (n < 0) {
+      if (wet[c] >= DRY_COUNTRY || heat[c] <= 0) continue;
+      out.fell[k] = POND;
+      out.has[k] = POND_HAS;
+    } else if (each[n * EACH + IS.FELL] > 0) {
+      out.fell[k] = each[n * EACH + IS.FELL];
+      out.has[k] = 1;
+      out.gone[k] = each[n * EACH + IS.GONE];
+    }
+  }
+  yield;
+  // The rims: over an edge the very cell that lies across it, in the same row, so that both faces read one number there; at a corner the mean of the three that meet.
+  const last = N - 1;
+  const past = 1 + 1e-6;
+  for (let f = 0; f < 6; f += 1) {
+    const at2 = (i: number, j: number): number => (f * RIMMED + j + 1) * RIMMED + i + 1;
+    const copy = (k: number, c: number): void => {
+      const from = inner(c);
+      out.fell[k] = out.fell[from];
+      out.has[k] = out.has[from];
+      out.gone[k] = out.gone[from];
+      out.of[k] = out.of[from];
+    };
+    for (let i = 0; i < N; i += 1) {
+      const m = middle(i);
+      copy(at2(-1, i), cellOf(...place(f, -past, m)));
+      copy(at2(N, i), cellOf(...place(f, past, m)));
+      copy(at2(i, -1), cellOf(...place(f, m, -past)));
+      copy(at2(i, N), cellOf(...place(f, m, past)));
+    }
+    for (const [i, j] of [[-1, -1], [N, -1], [-1, N], [N, N]]) {
+      const [x, y] = [i < 0 ? 0 : last, j < 0 ? 0 : last];
+      const three = [at2(x, y), at2(i, y), at2(x, j)];
+      const k = at2(i, j);
+      for (const g of [out.fell, out.has, out.gone]) g[k] = (g[three[0]] + g[three[1]] + g[three[2]]) / 3;
+      out.of[k] = out.of[three[0]];
+    }
+  }
+  for (let f = 0; f < 6; f += 1) for (let j = 1; j <= N; j += 1) for (let i = 1; i <= N; i += 1) {
+    const k = (f * RIMMED + j) * RIMMED + i;
+    let any = 0;
+    for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) if (out.has[k + y * RIMMED + x] > 0) any = 1;
+    out.near[k] = any;
+  }
+  return out;
+}

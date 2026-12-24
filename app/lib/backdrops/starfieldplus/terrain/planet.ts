@@ -24,12 +24,14 @@
 import { GROWN } from './grown/life';
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
-import { R8, READ, REUSE, finishOver, scaleEight } from './finish';
+import { R8, RAW, READ, REUSE, finishOver, scaleEight } from './finish';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { OLD, SHAPE, agedKind, drownedAt } from './drowned';
 import { hueAge } from './hue';
 import { SMOOTHED, askPans, isBareUpland, pansOf, saltAt } from './salt';
 import { GROWN as DRIED, drySteps } from './grown/dry';
+import { GROWN as SHRUNK, canShrink, movedBy, type Seas } from './grown/seas';
+import { bookSteps } from './grown/seas-book';
 import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
@@ -97,6 +99,8 @@ export type World = {
   dry?: Float64Array;
   /** Made with WHO LIVES WHERE's switch on (grown/life.ts GROWN): its life settles by its own needs. */
   grown: boolean;
+  /** Made with THE SEAS THAT SHRINK's switch on (grown/seas.ts): how far each of its seas has fallen, which `sample` moves every height by. */
+  seas?: Seas;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -305,6 +309,7 @@ export function* worldSteps(
   if (kind === 'shattered') world.landScale *= TALLER;
   if (world.eight) scaleEight(world);
   if (kind === 'salt' && DRIED.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
+  if (SHRUNK.seas && canShrink(world)) world.seas = yield* bookSteps(world, (w, x, y, z, fp) => sampleBefore(w, x, y, z, fp, false));
   return world;
 }
 
@@ -393,6 +398,12 @@ const smoothSlope = (edge0: number, edge1: number, x: number): number => {
  * height. Without `withSlope` the slope in OUT is left as it was (cheaper: the tiles work it out from their neighbours).
  */
 export function sample(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  const h = sampleBefore(w, x, y, z, footprint, withSlope);
+  return w.seas === undefined ? h : movedBy(w.seas, x, y, z, h, withSlope, OUT, RAW);
+}
+
+/** The same before any sea fell (grown/seas.ts): what the climate is made from in every thread (the rain is the old seas'), and what tells how deep a dried floor once lay. */
+export function sampleBefore(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
   return w.eight ? finished(w, x, y, z, footprint, withSlope) : sampleRaw(w, x, y, z, footprint, withSlope);
 }
 
