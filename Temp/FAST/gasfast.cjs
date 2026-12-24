@@ -55,14 +55,14 @@ function makeFast(g, opts = {}, took = {}) {
   const put = (a, u, v, m) => { const k = (u = (u / BOX + 0.5) * M - 0.5, v = (v / BOX + 0.5) * M - 0.5, Math.floor(v) * M + Math.floor(u)); if (!(u >= 0 && v >= 0 && u < M - 1 && v < M - 1)) return; const p = u - Math.floor(u), q = v - Math.floor(v); a[k] += m * (1 - p) * (1 - q); a[k + 1] += m * p * (1 - q); a[k + M] += m * (1 - p) * q; a[k + M + 1] += m * p * q; };
   for (let i = 0; i < born; i += 1) { const age = time - when[i]; put(to.blue, X[i], Z[i], ease(o.hidden * 0.3, o.hidden, age) * Math.exp(-age / o.shine)); if (age < 0.05) put(to.spark, X[i], Z[i], 1 - age / 0.05); put(to.mid, X[i], Z[i], Math.exp(-age / 0.9)); }
   blur(to.blue, M, 2); blur(to.mid, M, 5); blur(to.spark, M, 1); mark('the maps');
-  const digest = crypto.createHash('sha1').update(Buffer.from(px.buffer, px.byteOffset, N * 4)).update(Buffer.from(X.buffer, X.byteOffset, born * 4)).digest('hex').slice(0, 12);
+  const last = f(0, N), digest = crypto.createHash('sha1').update(Buffer.from(last.buffer, last.byteOffset, N * 4)).update(Buffer.from(X.buffer, X.byteOffset, born * 4)).digest('hex').slice(0, 12);
   return { M, H: M, box: BOX, old: b.old, arm: b.arm, hair: null, ...to, suns: born, digest };
 }
 module.exports = { makeFast, RUN };
 if (require.main !== module) return;
 const opt = (k, or) => { const i = process.argv.indexOf(`--${k}`); return i === -1 ? or : process.argv[i + 1]; }, out = process.argv[2], g = who(456, Number(opt('patch', 5974))), over = {};
 for (const k of ['M', 'dots', 'steps', 'longest', 'dt']) if (opt(k, null) !== null) over[k] = Number(opt(k));
-const { png } = require('../THE-VIEW/load.cjs'), { packed, quick, S, KEYS } = require('../GALAXY/fast.cjs'), { VIEWS } = require('../GALAXY/light.cjs'), { paint } = require('../GALAXY/looks.cjs');
+const { png } = require('../THE-VIEW/load.cjs'), { packed, quick, S } = require('../GALAXY/fast.cjs'), { VIEWS, see } = require('../GALAXY/light.cjs'), { paint } = require('../GALAXY/looks.cjs');
 fs.mkdirSync(out, { recursive: true });
 const sides = process.argv.includes('--old') ? ['old', 'new'] : ['new'], all = { old: [], new: [] }, made = {}, parts = [];
 for (let k = 0; k < Number(opt('times', 3)); k += 1) for (const s of sides) { const t = now(), took = {}; made[s] = s === 'old' ? G.make(g, { ...RUN, ...over, hair: 0 }) : makeFast(g, over, took); all[s].push(now() - t); if (s === 'new') parts.push(took); }
@@ -72,4 +72,4 @@ console.log(`   of it: ${Object.keys(parts[0]).map((k) => `${k} ${mid(parts.map(
 console.log(`   the same run's mark: ${made.new.digest} (${process.platform} ${process.arch}, node ${process.version}, ${require('node:os').cpus()[0].model.trim()})`);
 if (process.argv.includes('--hash')) return;
 const built = g.built(), w = 384, h = 216;
-for (const s of sides) { const m = { ...made[s], hair: null }, a = Object.fromEntries(KEYS.map((k) => [k, new Float32Array(w * h)])), map = packed(m, S), t = now(); quick(map, VIEWS.whole({}), w, h, a); const lit = now() - t; try { png(`${out}/gas-${s}.png`, paint(g, m, a, 'hearth', built), w, h, 3, 0); } catch (e) { console.log(`${s}: not painted: ${e.message}`); } console.log(`${s}: its light in ${lit.toFixed(1)} ms`); }
+for (const s of sides) { const m = { ...made[s], H: made[s].M, hair: new Float32Array(made[s].M ** 2).fill(0.0825) }, a = see(g, m, { w, h, fine: 1, one: true, view: VIEWS.whole({}), part: [-1, 1] }), map = packed(m, S), t = now(); quick(map, VIEWS.whole({}), w, h, a); const lit = now() - t; try { png(`${out}/gas-${s}.png`, paint(g, m, a, 'hearth', built), w, h, 3, 0); } catch (e) { console.log(`${s}: not painted: ${e.message}`); } console.log(`${s}: its light in ${lit.toFixed(1)} ms`); }
