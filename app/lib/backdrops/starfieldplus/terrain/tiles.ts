@@ -19,6 +19,7 @@ import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
+import { HAND } from './hand/switch';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
@@ -74,7 +75,7 @@ export type Tile = {
   changed: number;
 };
 
-/** A HAND ON A WORLD: told of every tile that has just been baked, and before every picture (true: some ground looks another way). Null: no hand (its switch is off, or it was never opened). */
+/** A HAND ON A WORLD: told of every tile that has just been baked, and before a picture that begins a set of samples (true: some ground looks another way). Null: no hand (its switch is off, or it was never opened). */
 export const handOn: { came: ((wt: WorldTiles, t: Tile) => void) | null; before: ((wt: WorldTiles, frame: number) => boolean) | null } = { came: null, before: null };
 
 export type WorldTiles = {
@@ -481,6 +482,8 @@ export function* tilesSteps(w: World, riversAtOnce = false, riversOff = false): 
   const roots: Tile[] = [];
   for (let face = 0; face < 6; face += 1) {
     const t = makeTile(face, 0, 0, 0, null, w.eight);
+    // (A HAND ON A WORLD gives a tile other arrays. Never seen before he pours, the first time threw away the compiled code of the whole drawing at once, a picture of 50 ms: seen here.)
+    if (HAND.on) for (const own of ['height', 'slope', 'raw', 'biome'] as const) Object.assign(t, { [own]: t[own].slice(), bare: t, changed: 1 }, { bare: null, changed: 0 });
     yield;
     bakeTile(w, t, -Infinity, rivers);
     roots.push(t);

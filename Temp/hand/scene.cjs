@@ -1,11 +1,11 @@
-// A hand on a real world, seen: the site's own drawing (Temp/terrain-readable/lib.cjs) with the hand's land under it, the laws run in step with the pictures.
+// A hand on a real world, seen: the site's own drawing (world.cjs) with the hand's land under it, the laws run in step with the pictures.
 const path = require('node:path');
-const bench = require('../terrain-readable/lib.cjs');
+const bench = require('./world.cjs');
 const { TERRAIN } = bench;
 function open({ kind = 'temperate', nth = 3, plants = [], W = 480, H = 270, white = true } = {}) {
   const L = bench.load({ plants });
   const H1 = {}; for (const n of ['places', 'ground', 'land', 'step', 'hands', 'look', 'shown', 'pick']) H1[n] = L.get(path.join(TERRAIN, 'hand', `${n}.ts`));
-  L.FIN.READ.on = true;
+  L.FIN.READ.on = true; L.get(path.join(TERRAIN, 'hand', 'switch.ts')).HAND.on = true;
   const { w, system, planet, body } = bench.worldOf(L, kind, nth);
   const net = L.get(path.join(TERRAIN, 'rivers.ts')).makeRivers(w); L.get(path.join(TERRAIN, 'rivers.ts')).bakeRiversSome(net, Infinity);
   const land = H1.land.makeLand(H1.ground.groundsOf(w, net), w.seed | 0);

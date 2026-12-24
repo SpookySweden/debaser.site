@@ -10,3 +10,5 @@ S.L.TL.handOn.before = ((was) => (wt, frame) => { const from = performance.now()
 time(60); console.log(`a picture, untouched, the view still:      ${time(240)}`);
 const pour = (k) => { const what = k % 240 < 120 ? 'rain' : 'raise', p = k % 240 < 120 ? a : b; for (let n = 0; n < (k & 1 ? 1 : 2); n += 1) S.run(1, () => S.hand(what, p, 12)); if (k % 2 === 1) S.tell(); };
 console.log(`a picture while he pours (steps not counted): ${time(480, pour)}; ${S.land.awake.length} tiles awake`);
+// ...and the single pictures: the slowest as it is now, and as the first session had it.
+for (const more of [[], ['--as-it-was']]) console.log(spawnSync(process.execPath, [path.join(__dirname, 'hitch.cjs'), '--w', String(W), '--h', String(H), '--n', '360', '--top', '3', ...more], { encoding: 'utf8' }).stdout.trim());

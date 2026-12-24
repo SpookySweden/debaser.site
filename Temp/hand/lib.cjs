@@ -7,7 +7,7 @@ const SF = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus');
 const TERRAIN = path.join(SF, 'terrain');
 const HAND = path.join(TERRAIN, 'hand');
 /** `plants`: [file under terrain/, find, put], each found exactly once. */
-function load({ plants = [] } = {}) {
+function load({ plants = [], late = false } = {}) {
   const cache = new Map();
   const left = plants.map(([file, find, put]) => ({ file: path.join(TERRAIN, file), find, put }));
   const of = (file) => {
@@ -23,7 +23,9 @@ function load({ plants = [] } = {}) {
   };
   const L = { of };
   for (const n of ['switch', 'places', 'ground', 'land', 'water', 'slides', 'lava', 'fire', 'weather', 'hands', 'step', 'look', 'shown', 'helper']) { const f = path.join(HAND, `${n}.ts`); if (fs.existsSync(f)) L[n] = of(f); }
-  for (const p of left) if (!p.done) throw new Error(`plant: ${p.file} was never loaded`);
+  // (`late`: more is loaded after this, and the caller asks then whether every fault went in.)
+  L.planted = () => { for (const p of left) if (!p.done) throw new Error(`plant: ${p.file} was never loaded`); };
+  if (!late) L.planted();
   return L;
 }
 /** A made-up ground: `make(X, Y, key)` says of a place { top, water, ice, soil, sand, green, cold, sea, kind }, X and Y counted along its face. */

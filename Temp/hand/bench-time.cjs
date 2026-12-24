@@ -1,9 +1,8 @@
 // A step's time, the hand's land beside the bench's own (PLANET HAND), on the bench's land: 256 tiles awake, its sea, rivers and rain.
-//   node Temp/hand/bench-time.cjs [bench's land.js] [--prof]      (without one: taken out of git, origin/claude/planet-hand-1223-70f2e8)
+//   node Temp/hand/bench-time.cjs [--prof]      (the bench's laws: bench-land.js, as they stand on origin/claude/planet-hand-1223-70f2e8)
 const { load, madeUp } = require('./lib.cjs');
-const path = require('node:path'), fs = require('node:fs');
-let bench = process.argv[2] && !process.argv[2].startsWith('--') ? path.resolve(process.argv[2]) : null;
-if (bench === null) { bench = path.join(fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'hand-bench-')), 'land.js'); fs.writeFileSync(bench, require('node:child_process').execFileSync('git', ['show', 'origin/claude/planet-hand-1223-70f2e8:Temp/planet-hand/land.js'], { cwd: path.join(__dirname, '..', '..') })); }
+const path = require('node:path');
+const bench = path.join(__dirname, 'bench-land.js');
 const { makeLand, growLand } = require(bench);
 const B = makeLand(256, 3); growLand(B, 3); for (let k = 0; k < 600; k += 1) B.step();
 const H = load(), { places, land, step, hands } = H;

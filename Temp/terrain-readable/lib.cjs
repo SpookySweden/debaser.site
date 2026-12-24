@@ -50,17 +50,10 @@ function load({ rev, plants = [] } = {}) {
     fs.writeFileSync(at, t);
     over[path.join(TERRAIN, f)] = at;
   }
-  // (A fault in a file of the hand's, terrain/hand/.)
-  for (const [n, [file, from, to]] of plants.filter(([f]) => f.startsWith('hand/')).entries()) {
-    const real = path.join(TERRAIN, file), t = text(over[real] ?? real);
-    if (!t.includes(from)) throw new Error(`plant not found in ${file}: ${from.slice(0, 70)}`);
-    over[real] = path.join(dir, `hand-${n}.ts`);
-    fs.writeFileSync(over[real], t.split(from).join(to));
-  }
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
-    get, T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
+    T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
     LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
@@ -74,9 +67,7 @@ function load({ rev, plants = [] } = {}) {
   if (over[path.join(TERRAIN, 'nightlight.ts')] !== undefined) L.Night = get(path.join(TERRAIN, 'nightlight.ts'));
   // (The sea at dusk, the same.)
   if (over[path.join(TERRAIN, 'seaglass.ts')] !== undefined) L.Glass = get(path.join(TERRAIN, 'seaglass.ts'));
-  // (A planted file of the hand's is read when first asked for.)
-  if (plants.some(([f]) => f.startsWith('hand/'))) process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
-  else fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(dir, { recursive: true, force: true });
   // (The readable ground is switched off for visitors since 2026-12-23: this bench is of it.)
   if (L.FIN.READ !== undefined) L.FIN.READ.on = true;
   // (And of the evening sky that goes with it, which waits for Luke: EVENING in sunair.ts.)

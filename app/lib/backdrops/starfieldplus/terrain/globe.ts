@@ -1750,8 +1750,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Whole at once: by this thread, no helper's answer coming later, and none of it dissolving in.)
   if (ts.whole === true) wt.hand = null;
   const baked = warming ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
-  // (A HAND ON A WORLD: the ground it changed; a picture taken over several frames is begun again.)
-  if (!warming && handOn.before !== null && handOn.before(wt, frame)) ts.rest = undefined;
+  // (A HAND ON A WORLD: the ground it changed, let in only where a set of samples begins, so that a view at rest goes on taking its share a frame while he pours: rest.ts.)
+  if (!warming && handOn.before !== null && !(ts.rest !== undefined && ts.rest.phase >= 0 && ts.rest.phase + 1 < ts.rest.of)) handOn.before(wt, frame);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
   const flowing = read && now.weather !== null && ts.whole !== true ? { ...now, weather: flowOf(seen, now.weather, now.airClock ?? now.clock) } : now;
   const rest = restStep(ts, seen, flowing, width, height, whose === ts);
