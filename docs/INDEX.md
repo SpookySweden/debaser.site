@@ -189,6 +189,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-playlist-versions.md` | SPEC-playlist-versions.md: an imported song's other versions, shown neatly, the best one playing (card R1206-06) | 3467 |
 | `SPEC-profile-pages.md` | profile pages (R1205-11, PROFILE PAGES) | 6915 |
+| `SPEC-search-everything.md` | SEARCH, EVERYTHING (the SEARCH window grows: sites, details, logos, tabs, preview) | 1038 |
 | `SPEC-starfield-2.md` | CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK | 9488 |
 | `SPEC-starfield-3.md` | CYCLICAL OMEGA, ONE UNIVERSE (STARFIELD-3, R1206-08) (drafted by the STARFIELD-3 scout, committed by coordinator-1206 2026-12-06) | 22989 |
 | `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 4193 |

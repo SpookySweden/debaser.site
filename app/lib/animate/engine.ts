@@ -246,6 +246,7 @@ export class AnimateEngine {
       hasSelection: false,
       selectedStrokes: 0,
       openedNotes: [],
+      startOpen: false,
     });
     this.lastSaved = project;
     for (const told of this.onProjectSwap) told();
@@ -267,6 +268,8 @@ export class AnimateEngine {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.stage = null;
+    this.penInHand = false;
+    this.refitOwed = false;
     cancelAnimationFrame(this.rafId);
     this.needsPaint = false;
   }
@@ -300,6 +303,14 @@ export class AnimateEngine {
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
     }
+    if (this.penInHand || this.live !== null) {
+      // Nothing moves the sheet while a mark is being drawn: it is shown again as it was, and the sheet takes its new room once the pen lifts.
+      this.refitOwed = true;
+      this.paintNow();
+      if (this.live !== null) this.drawLive();
+      else if (this.liveMarks !== null) this.drawLiveMarks(this.liveMarks);
+      return;
+    }
     // Until the person has moved the view themselves, the sheet stays fitted to whatever room it has (a fold-out opening, the window resized).
     if (!this.viewMoved) this.fitView();
     else if (this.isPixel) {
@@ -309,6 +320,22 @@ export class AnimateEngine {
       else this.afterViewChange();
     }
     this.paintNow();
+  }
+
+  private penInHand = false;
+  private refitOwed = false;
+
+  /** Told by the pen: a mark or a tool's drag is under way, or over. */
+  setPenInHand(on: boolean): void {
+    this.penInHand = on;
+    if (!on) this.settleView();
+  }
+
+  /** The window changed size during a mark: the sheet takes its new room now that the mark has landed. */
+  private settleView(): void {
+    if (!this.refitOwed || this.penInHand || this.live !== null) return;
+    this.refitOwed = false;
+    this.resize();
   }
 
   stageSize(): { w: number; h: number } {
@@ -655,8 +682,12 @@ export class AnimateEngine {
     this.drawLiveMarks(runs === null ? null : [{ colour, runs }]);
   }
 
+  /** The pixel marks now on `live`, to draw them again if the window changes size under them. */
+  private liveMarks: PixelMark[] | null = null;
+
   /** Several pixel marks while the pen is down (DITHER's two colours), on every copy when TILED; null wipes them. */
   drawLiveMarks(marks: PixelMark[] | null): void {
+    this.liveMarks = marks;
     const stage = this.stage;
     if (stage === null) return;
     const ctx = this.ctxOf(stage.live);
@@ -957,6 +988,7 @@ export class AnimateEngine {
     this.live = null;
     this.paintNow();
     this.clearLiveCanvas();
+    this.settleView();
   }
 
   endStroke(): void {
@@ -1014,6 +1046,7 @@ export class AnimateEngine {
       // The whole frame goes back on `below` before the live stroke is wiped, so nothing flickers off between the two.
       this.paintNow();
       this.clearLiveCanvas();
+      this.settleView();
       this.afterStroke(live.layerId, cel.drawingId, live.plane);
     };
     const land = () => {
@@ -1225,6 +1258,35 @@ export class AnimateEngine {
       return;
     }
     await this.openFile(blob);
+  }
+
+  /**
+   * A server version of THIS project opened in its place, under the same id, so its saves go on in the same server project. The caller has
+   * kept what was here. Undo and the pen wait until it is done. False, in words, if it can't be: the project here is then as it was.
+   */
+  async openOver(file: Blob): Promise<boolean> {
+    if (!(await this.readyToLeave())) return false;
+    const id = this.project.id;
+    let opened = false;
+    await new Promise<void>((finished) => {
+      this.inQueue(async () => {
+        try {
+          if (this.project.id !== id || this.needsSaving()) return;
+          const project = await readProjectFile(file, id);
+          if (project === null) return;
+          this.swapProject(project);
+          await this.saveWhole(project);
+          opened = true;
+          // Pictures of drawings this version hasn't got would only take up room.
+          const wanted = new Set(Object.values(project.drawings).flatMap((drawing) => (['line', 'colour'] as PlaneName[]).filter((plane) => drawing.planes[plane].length > 0).map((plane) => planeFile(planeKey(drawing.id, plane)))));
+          for (const name of await listFiles(id, '')) if (/\.(line|colour)\.png$/.test(name) && !wanted.has(name)) await deleteFile(id, name);
+        } finally {
+          finished();
+        }
+      });
+    });
+    if (!opened) this.notify('COULD NOT OPEN IT: TRY AGAIN', true);
+    return opened;
   }
 
   /** Before leaving a project: true once it's safe. Refused, in words, if it isn't, so a swap never drops unsaved pictures. */
