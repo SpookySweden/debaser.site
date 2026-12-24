@@ -2235,19 +2235,20 @@ function fadingHoles(state: CyclicalState, sight: NonNullable<Root['sight']>, pi
   underHoles.set(pixels);
   return { under: underHoles, holes };
 }
-/** Round each hole that is going, dot by dot, what was there before it. (A cell nearer to another hole is that one's.) */
-function letFade({ under, holes }: Fading, pixels: Uint32Array, w: number, h: number): void {
-  const near = (hole: Fading['holes'][number], x: number, y: number): number => Math.hypot(x + 0.5 - hole.x, y + 0.5 - hole.y) - hole.r;
-  for (const hole of holes) {
-    if (hole.left >= 1) continue;
-    for (let y = Math.max(0, Math.floor(hole.y - hole.reach)); y <= Math.min(h - 1, hole.y + hole.reach); y += 1) {
-      for (let x = Math.max(0, Math.floor(hole.x - hole.reach)); x <= Math.min(w - 1, hole.x + hole.reach); x += 1) {
-        if (hole.left > BAYER[((y & 3) << 2) + (x & 3)] || pixels[y * w + x] === under[y * w + x]) continue;
-        const own = near(hole, x, y);
-        if (own > hole.reach - hole.r || holes.some((other) => other.left > hole.left && other !== hole && near(other, x, y) < Math.min(own, other.reach - other.r))) continue;
-        pixels[y * w + x] = under[y * w + x];
-      }
+/** Each cell the holes changed is the nearest one's (from its rim, as far as that hole draws): where that one is going, dot by dot, what was there before it. */
+function letFade({ under, holes }: Fading, pixels: Uint32Array, w: number): void {
+  for (let i = 0; i < pixels.length; i += 1) {
+    if (pixels[i] === under[i]) continue;
+    const [x, y] = [i % w, Math.floor(i / w)];
+    let [near, left] = [Infinity, 1];
+    for (const hole of holes) {
+      const [dx, dy] = [x + 0.5 - hole.x, y + 0.5 - hole.y];
+      const d2 = dx * dx + dy * dy;
+      if (d2 > hole.reach * hole.reach) continue;
+      const off = Math.sqrt(d2) - hole.r;
+      if (off < near) [near, left] = [off, hole.left];
     }
+    if (left <= BAYER[((y & 3) << 2) + (x & 3)]) pixels[i] = under[i];
   }
 }
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
@@ -2442,7 +2443,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
     }
   }
-  if (fading !== null) letFade(fading, pixels, w, h);
+  if (fading !== null) letFade(fading, pixels, w);
   // (WEIGHT, before there is a web to weigh: the opening, on the map's scale.)
   if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
 }

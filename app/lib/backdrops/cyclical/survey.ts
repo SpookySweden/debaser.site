@@ -7,7 +7,7 @@ import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { OPENING, shownScale } from './darkmatter';
-import { dotOf, faded, glowOf, lightAt, SIGHT, sightOn, standing } from './sight';
+import { dotsOn, faded, glowOf, lightAt, SIGHT, sightOn, standing } from './sight';
 import { SEEING } from '../seeing/layers';
 import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
@@ -393,14 +393,12 @@ function closeIn(pixels: Uint32Array, env: EngineEnv, f: number, closed: number,
   // The opening: the universe thins out into the light it stands in, and that light, as the flight ends, into the ground.
   const opening = f < OPENING.pour;
   const [light, stays] = [mix(floor, glow, 1 - edge), 1 - edge];
-  for (let y = 0, i = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1, i += 1) {
-      const here = left[i];
-      if (here >= 1) continue;
-      const dot = dotOf(x, y);
-      if (opening) pixels[i] = here > dot && pixels[i] !== 0 ? mix(light, pixels[i], here) : here + (1 - here) * stays > dot ? light : 0;
-      else pixels[i] = faded(pixels[i], 1 - edge * (1 - here), dot, floor, red);
-    }
+  const dots = dotsOn(w, h);
+  for (let i = 0; i < pixels.length; i += 1) {
+    const here = left[i];
+    if (here >= 1) continue;
+    if (opening) pixels[i] = here > dots[i] && pixels[i] !== 0 ? mix(light, pixels[i], here) : here + (1 - here) * stays > dots[i] ? light : 0;
+    else if (pixels[i] !== 0) pixels[i] = faded(pixels[i], 1 - edge * (1 - here), dots[i], floor, red);
   }
 }
 

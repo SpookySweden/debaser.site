@@ -61,6 +61,12 @@ export function sightOn(w: number, h: number, chart: Chart, closed = 1): Float32
 
 /** The house's dither for a cell, and some of the cell's own luck (as the opening's, `darkmatter.ts`): by the dither alone an even field goes column by column, and a column is a straight line. */
 export const dotOf = (x: number, y: number): number => 0.62 * BAYER[((y & 3) << 2) | (x & 3)] + 0.38 * dealt(x, y, 0x5e9);
+let dots: { w: number; of: Float32Array } = { w: 0, of: new Float32Array(0) };
+/** `dotOf` for every cell of a screen; kept until its size changes. */
+export function dotsOn(w: number, h: number): Float32Array {
+  if (dots.w !== w || dots.of.length !== w * h) dots = { w, of: Float32Array.from({ length: w * h }, (_, i) => dotOf(i % w, Math.floor(i / w))) };
+  return dots.of;
+}
 
 /**
  * One cell with `left` of its light: gone to the ground (0), or fainter and redder. `red`: what the far light goes to (null: a way of
