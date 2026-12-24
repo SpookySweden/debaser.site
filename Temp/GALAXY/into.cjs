@@ -1,0 +1,6 @@
+/* The cloud put where the spark was: node Temp/GALAXY/into.cjs <folder of clouds.cjs and way.cjs behind> <out folder> */
+'use strict';
+const path = require('node:path'), { png } = require('../THE-VIEW/load.cjs'), sharp = require(require.resolve('sharp', { paths: [__dirname, process.cwd(), path.join(process.cwd(), '..', '..', '..')] }));
+const [, , from, out] = process.argv, raw = (f) => sharp(f).removeAlpha().raw().toBuffer();
+(async () => { for (const D of [0.2, 0.1, 0.05, 0.027, 0.012]) { const [a, b, c] = await Promise.all([raw(`${from}/behind-${D}.png`), raw(`${from}/cloud-${D}-0.png`), raw(`${from}/cloud-${D}-glow.png`)]), px = new Uint32Array(384 * 216), G = [150, 90, 50], g0 = [3, 7, 5];
+  for (let i = 0; i < px.length; i += 1) { let hides = 0; for (let k = 0; k < 3; k += 1) hides += 1 - Math.max(0, Math.min(1, (c[i * 3 + k] - Math.max(0, b[i * 3 + k] - g0[k])) / G[k])); hides /= 3; const cold = 0.75 * hides, skin = [46, 34, 74]; const v = [0, 1, 2].map((k) => Math.min(255, Math.round(a[i * 3 + k] * (1 - hides) + Math.max(0, b[i * 3 + k] - g0[k] * (1 - hides)) + skin[k] * cold * (1 - Math.min(1, (b[i * 3] + b[i * 3 + 1] + b[i * 3 + 2]) / 220))))); px[i] = ((255 << 24) | (v[2] << 16) | (v[1] << 8) | v[0]) >>> 0; } png(`${out}/into-${D}.png`, px, 384, 216, 1, 0); } })();
