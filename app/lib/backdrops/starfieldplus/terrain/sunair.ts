@@ -139,11 +139,30 @@ export function airFrame(f: AirFrame): boolean {
   takeSuns(f);
   if (!same) {
     cloudFrame();
-    LAID.fill(0);
-    shadeless();
-    FIRED.fill(0);
+    if (inksMoved()) {
+      LAID.fill(0);
+      shadeless();
+      FIRED.fill(0);
+    }
   }
   return same;
+}
+/** The suns' own colours as they were when what is laid with them was last thrown away. A view that turns or goes on leaves them as they are: only as a sun sinks or rises do they change. */
+const INKS_WERE = new Float64Array(MOST_SUNS * 17 + 1);
+function inksMoved(): boolean {
+  let moved = INKS_WERE[0] !== GLOWS.length;
+  INKS_WERE[0] = GLOWS.length;
+  let at = 1;
+  for (const g of GLOWS) {
+    for (let n = 0; n <= STEPS; n += 1, at += 1) {
+      if (INKS_WERE[at] !== g.ramp[n]) moved = true;
+      INKS_WERE[at] = g.ramp[n];
+    }
+    if (INKS_WERE[at] !== g.fire) moved = true;
+    INKS_WERE[at] = g.fire;
+    at += 1;
+  }
+  return moved;
 }
 function takeSuns(f: AirFrame): void {
   GLOWS.length = 0;
@@ -215,6 +234,17 @@ export function coresNear(u: number, v: number, more: number): number {
   for (let n = 0; n < GLOWS.length; n += 1) {
     const g = GLOWS[n];
     if (Math.abs(u - g.sx) < g.reach + more && Math.abs(v - g.sy) < g.reach + more) which |= 1 << n;
+  }
+  return which;
+}
+
+/** ...reach into the block whose middle is there, `more` a little over half of its diagonal: a circle, and not a square, for in its corners nothing of a core is left (`nearGlow`), and each cell there cost four of the plain sky's. */
+export function coresOver(u: number, v: number, more: number): number {
+  let which = 0;
+  for (let n = 0; n < GLOWS.length; n += 1) {
+    const g = GLOWS[n];
+    const far = g.reach + more;
+    if ((u - g.sx) * (u - g.sx) + (v - g.sy) * (v - g.sy) < far * far) which |= 1 << n;
   }
   return which;
 }
@@ -347,35 +377,36 @@ const OFFS = Float64Array.from(BAYER4, (bayer) => 0.5 + (bayer - 0.47) * SOFT);
 /** The sky of a row of blocks that is all its own (nothing shows through it), by block. */
 export type PlainSky = { is: Uint8Array; one: Int32Array; two: Int32Array; from: Float64Array };
 /**
- * A plain sky has few inks, each over and over: each gets a number, and a row of this table: what comes of it in each step of the glows (four bits a sun, two suns at the most; 0: not known yet).
- * (Told by its number a cell has its colour at one look; asked for by colour and steps it took three.)
+ * A plain sky has some hundreds of inks, each in many cells, and nearly all of them in the next picture too: each gets a number, and a row of this table: what comes of it in each step of the glows (four bits a
+ * sun, two suns at the most; 0: not known yet). (Told by its number a cell has its colour at one look; asked for by colour and steps it took three.)
  */
-const SHADES = 256;
-const SHADE = new Uint32Array(SHADES * 256);
-const SHADE_INK = new Int32Array(SHADES);
+const SHADE = new Uint32Array(1 << 18);
+/** Its rows with one sun, and with two. */
+const MOST_SHADES = [0, 4096, 1024];
+const SHADE_INK = new Int32Array(4096);
 /** Where an ink's number is (one more than it; 0: nobody's): by the ink, and on from there. */
-const SHADE_AT = new Uint16Array(1024);
+const SHADE_AT = new Uint16Array(8192);
 let shades = 0;
-/** The row of the table that is ink `c`'s, made if there is none. */
-function shadeOf(c: number): number {
-  let k = Math.imul(c, 0x9e3779b1) >>> 22;
+/** The row of the table that is ink `c`'s, made if there is none; `bits` a row's length (4 a sun). */
+function shadeOf(c: number, bits: number): number {
+  let k = Math.imul(c, 0x9e3779b1) >>> 19;
   while (SHADE_AT[k] !== 0) {
     const n = SHADE_AT[k] - 1;
-    if (SHADE_INK[n] === c) return n << 8;
-    k = (k + 1) & 1023;
+    if (SHADE_INK[n] === c) return n << bits;
+    k = (k + 1) & 8191;
   }
   const n = shades;
   shades += 1;
   SHADE_AT[k] = shades;
   SHADE_INK[n] = c;
-  SHADE.fill(0, n << 8, (n + 1) << 8);
-  return n << 8;
+  SHADE.fill(0, n << bits, (n + 1) << bits);
+  return n << bits;
 }
 function shadeless(): void {
   shades = 0;
   SHADE_AT.fill(0);
 }
-const shaded = (at: number): number => (SHADE[at] = laid(SHADE_INK[at >> 8] >>> 0, at & 255));
+const shaded = (at: number, bits: number): number => (SHADE[at] = laid(SHADE_INK[at >> bits] >>> 0, at & ((1 << bits) - 1)));
 /** The dither's sixteen levels in whole numbers: `BAYER4[d] >= turns` is `LEVELS[d] >= turns * 16 - 0.5`. */
 const LEVELS = Int32Array.from(BAYER4, (bayer) => Math.round(bayer * 16 - 0.5));
 /**
@@ -396,6 +427,7 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
   const first = FIRST_OF;
   const second = SECOND_OF;
   const turn = TURN_OF;
+  const bits = suns * 4;
   let blocks = 1;
   for (let xs = x; xs <= xe; xs += size * blocks, at += suns * blocks, under += suns * blocks, bi += blocks) {
     // (Taken one by one, all of these: several at once through a list costs more in here than the cells do.)
@@ -406,12 +438,12 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
       if (blocks < wide) blocks = 1;
     }
     if (later) {
-      if (shades + 2 * wide > SHADES) shadeless();
+      if (shades + 2 * wide > MOST_SHADES[suns]) shadeless();
       for (let k = 0; k < blocks; k += 1) {
         const one = ones[bi + k];
         const two = twos[bi + k];
-        first[k] = k > 0 && one === ones[bi + k - 1] ? first[k - 1] : shadeOf(one);
-        second[k] = one === two ? first[k] : k > 0 && two === twos[bi + k - 1] ? second[k - 1] : shadeOf(two);
+        first[k] = k > 0 && one === ones[bi + k - 1] ? first[k - 1] : shadeOf(one, bits);
+        second[k] = one === two ? first[k] : k > 0 && two === twos[bi + k - 1] ? second[k - 1] : shadeOf(two, bits);
         turn[k] = Math.round(froms[bi + k] * 16 - 0.5);
       }
     }
@@ -440,7 +472,7 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
               const key = (a + offs[d]) | 0;
               const place = (levels[d] >= turns ? two : one) + (key > STEPS ? STEPS : key);
               const c = known[place];
-              pixels[i] = c === 0 ? shaded(place) : c;
+              pixels[i] = c === 0 ? shaded(place, bits) : c;
             }
           }
           continue;
@@ -471,7 +503,7 @@ export function litRows(pixels: Uint32Array, width: number, ys: number, ye: numb
             const p = (b + off) | 0;
             const place = (levels[d] >= turns ? two : one) + (key > STEPS ? STEPS : key) + ((p > STEPS ? STEPS : p) << 4);
             const c = known[place];
-            pixels[i] = c === 0 ? shaded(place) : c;
+            pixels[i] = c === 0 ? shaded(place, bits) : c;
           }
         }
         continue;
@@ -618,6 +650,23 @@ export function fireRows(pixels: Uint32Array, width: number, ys: number, ye: num
         step[n] = (net[a + suns] + (net[b + suns] - net[a + suns]) * part - glow) / size;
       }
       const i = y * width + xs;
+      if (suns === 1) {
+        // (One sun, as nearly every world has.)
+        const glow = from[0];
+        const more = step[0];
+        for (let j = 0; j < many; j += 1) {
+          const d = ((xs + j) & 3) + row;
+          const t = left + by * j + BAYER4[d];
+          if (t < 1) continue;
+          const tone = t >= TONES ? TONES - 1 : (t | 0) - 1;
+          const id = tone * 4 + ((haze + BAYER4[d]) | 0);
+          const p = ((glow + more * j) * COMES[tone] + OFFS[d]) | 0;
+          const key = id * 9 + (p > 8 ? 8 : p);
+          const c = inks[id];
+          pixels[i + j] = FIRED[key << 1] === (c | 0) ? FIRED[(key << 1) + 1] : fire(c, key);
+        }
+        continue;
+      }
       for (let j = 0; j < many; j += 1) {
         const d = ((xs + j) & 3) + row;
         const t = left + by * j + BAYER4[d];
