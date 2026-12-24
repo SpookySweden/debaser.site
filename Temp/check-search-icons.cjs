@@ -33,7 +33,8 @@ const MUTANTS = {
   elsewhere: [HELPER, 'to !== own &&', 'false &&'],
   signature: [JUDGE, '!(isIco(body) || isPicture(body))', 'false'],
   overlap: [JUDGE, 'from >= spans[n - 1][1]', 'true'],
-  cap: [HELPER, "store.asksToday('icon', now()) >= cap", 'false'],
+  cap: [HELPER, 'used >= cap ||', 'false ||'],
+  share: [HELPER, 'channel !== null && used >= Math.floor', 'false && used >= Math.floor'],
   rest: [HELPER, 'REFUSALS.includes(answer.status)', 'false'],
   big: [JUDGE, 'body.length > exports.ICON_BYTES ||', ''],
   bomb: [JUDGE, 'width > ICO_SIDE_MOST ||', ''],
@@ -257,6 +258,20 @@ async function main() {
   await small.asked(['fresh.org', 'fresh2.org'], fresh);
   await small.idle();
   assert.equal(calls.length, 0, "today's cap is spent: nothing more is fetched");
+
+  // Channel pictures stop at two thirds of the day, so web sites' logos keep their share.
+  const own = mkdtempSync(path.join(tmpdir(), 'debaser-icons-share-'));
+  process.on('exit', () => rmSync(own, { recursive: true, force: true }));
+  const third = createIconHelper({ way, dir: own, cap: 3, now: () => clock, sleep: async () => undefined });
+  for (const name of ['a', 'b', 'c']) pages[`https://yt3.ggpht.com/${name}`] = image(good);
+  const refs = await third.channelRefs(['a', 'b', 'c'].map((name) => ({ id: name, address: `https://yt3.ggpht.com/${name}`, itemHost: 'youtu.be' })));
+  calls.length = 0;
+  await third.asked([], {}, () => true, Object.values(refs));
+  await third.idle();
+  assert.equal(calls.length, 2, 'channels stop at two thirds of the day');
+  await third.asked(['synth.museum'], await third.passes(['synth.museum']));
+  await third.idle();
+  assert.ok(calls.includes('https://synth.museum/'), "and a site's logo is still looked for");
 
   const { refusesFor } = require(path.join(OUT, HELPER));
   assert.ok(refusesFor('www.com')(new URL('https://other.com/x')) !== null, 'www.com is not every .com');
