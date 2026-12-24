@@ -89,6 +89,9 @@ const deepOf = (q: number): number => {
   const r = Math.sqrt(Math.sqrt(q / UNIT));
   return Math.min(DEEPEST, DEEP * r * Math.sqrt(r));
 };
+/** What is left of the ice that runs into a place `s` across that wins or loses `by` on so much ground: where it loses on a frozen world, the whole width of its tongue does, not one place of it.
+ * (Only the wind takes it there, and little: a tongue on a plain would run on for ever. What the sun takes on a green world, `MELTS`, was found with one place.) */
+const leftOf = (q: number, by: number, cell: number, s: number, sky: ArrayLike<number>): number => Math.max(0, q + by * cell * (by < 0 && sky[2] > 0 ? Math.max(1, ((2 * wideOf(q)) / s) * (sky[2] / MILDER)) : 1));
 /** Thickness times steepness (heights squared a radian). */
 const STIFF = 0.6;
 /** A trough with a floor wider than this is the coarser piece's. */
@@ -150,8 +153,8 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
     if (h[c] <= 0) continue;
     const t = heat[c] - LAPSE * h[c];
     bal[c] = budget(t, wet[c], sky);
-    iceQ[c] = Math.max(0, iceQ[c] + bal[c] * size[c] * s * s);
-    iceWas[c] = Math.max(0, iceWas[c] + budget(t - COLDER, wet[c], sky) * size[c] * s * s);
+    iceQ[c] = leftOf(iceQ[c], bal[c], size[c] * s * s, s, sky);
+    iceWas[c] = leftOf(iceWas[c], budget(t - COLDER, wet[c], sky), size[c] * s * s, s, sky);
     if (rec[c] < 0) continue;
     iceQ[rec[c]] += iceQ[c];
     iceWas[rec[c]] += iceWas[c];
@@ -327,8 +330,8 @@ export function* iceOn(w: World, p: Piece, here: Where, world: WorldLand, kept: 
       was[i] += two[1];
     }
     bal[i] = budget(t, snow, sky);
-    q[i] = Math.max(0, q[i] + bal[i] * cell);
-    was[i] = Math.max(0, was[i] + budget(t - COLDER, snow, sky) * cell);
+    q[i] = leftOf(q[i], bal[i], cell, s, sky);
+    was[i] = leftOf(was[i], budget(t - COLDER, snow, sky), cell, s, sky);
     if (was[i] > 0) any = true;
     if (rec[i] < 0) continue;
     q[rec[i]] += q[i];
