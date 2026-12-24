@@ -657,18 +657,19 @@ const ahead = (far) => {
     const most = ST.zoomMost(s, s.visit, V);
     /** How bright a cell is, all in all, round its dark (which is smaller the farther out), as far out as twice its width again. */
     const bright = (p) => {
-      const zoom = ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** p;
+      // (In the galaxy's own numbers: by the sun's, since TRUE BODIES, 2026-12-22, this never left the sun, and the edge was not passed at all.)
+      const first = SR.RATIOS.STARS * ST.ZOOM_SYSTEM;
+      const zoom = first * (most / first) ** p;
       Object.assign(s.visit, { zoom, shown: zoom, swing: 0 });
       step(s, 1);
       s.clock = 3;
       const px = picture(s);
-      const [c, g] = [s.camera, heartOf(s)];
+      const [c, g] = [ST.galaxyCameraOf(s), heartOf(s)];
       const d = [g.x - c.x, g.y - c.y, g.z - c.z];
       const deep = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz;
       const [x, y] = [W / 2 + ((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) / deep) * c.focal, H / 2 - ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) / deep) * c.focal];
       // (THE HOLE IS FAR: out here its dark is no cell wide; what may not jump is the bright middle it stands in, as wide as its dark was drawn before.)
-      const own = ST.galaxyCameraOf(s);
-      const edge = c.focal * Math.tan(Math.asin(Math.min(0.99, G.grandRadius(g.r) / Math.hypot(g.x - own.x, g.y - own.y, g.z - own.z))));
+      const edge = c.focal * Math.tan(Math.asin(Math.min(0.99, G.grandRadius(g.r) / Math.hypot(...d))));
       let [sum, cells] = [0, 0];
       for (let j = Math.floor(y - edge * 3); j <= y + edge * 3; j += 1) {
         for (let i = Math.floor(x - edge * 3); i <= x + edge * 3; i += 1) {
@@ -682,8 +683,10 @@ const ahead = (far) => {
     // (Every step as fine as those at the edge, since 2026-12-23: the glow round the heart climbs steeply and evenly from 0.26 on, by up to a fifth in 0.01 before that
     // day as after it, and the last steps here were 0.02 and 0.03 wide. A jump is as big in a small step as in a wide one.)
     const way = Array.from({ length: 25 }, (_, n) => (36 + n) / 200);
-    const lit = way.map(bright);
+    const outs = [];
+    const lit = way.map((p) => { const v = bright(p); outs.push(s.outer.p); return v; });
     const jump = Math.max(...lit.slice(1).map((v, n) => Math.abs(v / lit[n] - 1)));
+    ok(PO.waveOf(outs[0]) < 1e-6 && PO.waveOf(outs.at(-1)) > 0.2, `OUT: the edge is passed on the way (${outs[0].toFixed(2)} to ${outs.at(-1).toFixed(2)} of the way out)`);
     ok(PO.waveOf(0.2) < 1e-6 && PO.waveOf(0.21) > 0 && jump < 0.15, `OUT: the galaxy's edge passed, its look does not jump (by ${(jump * 100).toFixed(0)} in a hundred at most)`);
   }
   // On a machine that is slow with it, it sheds its detail, a little at a time, and takes it back.

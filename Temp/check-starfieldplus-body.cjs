@@ -342,13 +342,17 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
     const bands = [[1, 3], [3, 7], [7, 11], [11, 37], [47, 56], [75, 100]].map(([a, b]) => thick(a, b));
     for (let n = 1; n < bands.length; n += 1) assert.ok(bands[n - 1] > 1.2 * bands[n], `${what}: thicker at every step nearer (${bands.map((v) => v.toPrecision(2))})`);
     const round = new Array(24).fill(0);
+    const dealt = new Array(24).fill(0);
     let least = Infinity;
     for (let n = 0; n < grains.n; n += 1) {
       const d = Math.hypot(grains.x[n], grains.z[n]) / r;
       least = Math.min(least, Math.hypot(grains.x[n], grains.y[n], grains.z[n]) / r);
       if (d < 18) round[Math.floor(((Math.atan2(grains.z[n], grains.x[n]) / Math.PI + 1) / 2) * 24) % 24] += 1;
+      if (d >= 8 && d < 30) dealt[Math.floor(((Math.atan2(grains.z[n], grains.x[n]) / Math.PI + 1) / 2) * 24) % 24] += 1;
     }
-    assert.ok(Math.min(...round) > 0.4 * (round.reduce((t, v) => t + v) / 24), `${what}: no gap anywhere round it (${round})`);
+    // (And out where those left as they were dealt are most of them: nearer in, those moved up to the hole would cover for them.)
+    assert.ok(Math.min(...dealt) > 0.65 * (dealt.reduce((t, v) => t + v) / 24), `${what}: nor a little farther out (${dealt})`);
+    assert.ok(Math.min(...round) > 0.6 * (round.reduce((t, v) => t + v) / 24), `${what}: no gap anywhere round it (${round})`);
     assert.ok(least * r > dark * 1.1, `${what}: none in its dark (the nearest ${((least * r) / dark).toFixed(2)} of its radii off)`);
   }
   // (Three giants whose dice put a grain of the crowd inside the hole, till it was kept clear as it always had been.)

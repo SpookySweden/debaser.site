@@ -11,11 +11,11 @@ const ROOT = path.join(__dirname, '../..');
 const FROM = path.join(ROOT, 'Temp/starfieldplus-grand-out');
 /** [the fault, the compiled file, from, to, the claim that must say so] */
 const PLANTS = [
-  ['the hole at its old size', 'hole-far', 'hole.truly === undefined ? (0, grand_1.grandRadius)(hole.r) : drawnIn', 'true ? (0, grand_1.grandRadius)(hole.r) : drawnIn', /^(FAR|COURT):/m],
+  ['the hole at its old size', 'hole-far', 'hole.truly === undefined ? (0, grand_1.grandRadius)(hole.r) :', 'true ? (0, grand_1.grandRadius)(hole.r) :', /^(FAR|COURT):/m],
   ['half steps close in', 'framing', 'visit.heart.truly !== undefined || ', '', /^ROLLS: .*from arriving/m],
   ['as bright on both sides', 'grand', 'speed[b] = 0.75 *', 'speed[b] = 0 *', /^DISC: the side/m],
-  ["the galaxy's heart coming up all at once", 'portrait', 'const waveOf = (p) => ', 'const waveOf = (p) => p > 0.22 ? 1 : p <= 0.2 ? 0 : 0.001 * ', /^OUT:/m],
-  ['nothing of it when come to', 'draw-behind', 'if (hole.truly !== undefined)\n        return', 'if (hole.truly !== undefined)\n        return 0 *', /^OMEGA: come to/m],
+  ["the galaxy's stars changing over all at once at its edge", 'draw-behind', 'outside: wave,\n            heart', 'outside: wave > 0.1 ? 1 : 0,\n            heart', /^OUT:/m],
+  ['nothing of it when come to', 'draw-behind', 'if (hole.truly !== undefined)\n        return', 'if (hole.truly !== undefined)\n        return 0 *', /^(OMEGA: come to|DISC:|ARRIVE:)/m],
 ];
 const only = process.argv[2] ?? '';
 const left = PLANTS.filter(([what]) => what.includes(only));

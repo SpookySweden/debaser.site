@@ -120,7 +120,7 @@ const laid = O.galaxyValues(s, v);
 assert.equal(laid.starless, true, `dot ${DOT} is unlit at this time (the phase layer says starless: ${laid.starless})`);
 const giant = g.holes.find((hole) => hole.giant === true);
 assert.ok(giant !== undefined, 'the galaxy has a giant hole (its heart to be)');
-const full = G.grandRadius(giant.r);
+const full = require(OUT + '/starfieldplus/hole-far.js').darkOf(giant); // (THE HOLE IS FAR: as big as its mass makes it, so the place that sees it is right beside it.)
 // A place that sees its heart: off its middle by 4 times its full size, looking at it (drawn GRAND).
 const cam = g.camera;
 const off = full * 4;

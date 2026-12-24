@@ -90,7 +90,7 @@ const watch = (mod, name, pixelsAt, what) => {
     const was = px.slice();
     const said = real(...a);
     const long = longest(was, px);
-    if (what === 'plumes') [put.plumes, put.away] = [px.reduce((n, c, i) => n + (c !== was[i] ? 1 : 0), 0), a[4].away ?? 1];
+    if (what === 'plumes') [put.plumes, put.away] = [put.plumes + px.reduce((n, c, i) => n + (c !== was[i] ? 1 : 0), 0), a[4].away ?? 1];
     else if (long > put.far) [put.far, put.what] = [long, what];
     return said;
   };

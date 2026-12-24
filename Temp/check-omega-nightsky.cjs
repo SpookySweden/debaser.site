@@ -38,7 +38,7 @@ const PLANTS = [
   ['the hole listed though it is out of sight', 'draw-holes.ts', 'if (holeLight(hole, darkOf(hole) * heartShare, camera) <= 0 && (hole.truly === undefined || wave <= 0)) continue;', ''],
   ["the hole's middle in the page's colour", 'draw-behind.ts', 'colour, white, black: f.black, light:', 'colour, white, black, light:'],
   ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined || state.visit.heart.truly !== undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = along;'],
-  ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 1 - along : 1;', 'const unlit = 1;'],
+  ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 0 : 1;', 'const unlit = 1;'],
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
   ['the darkest grains still specks', 'nightsky.ts', '+ black(x, y + 1) >= 2', '+ black(x, y + 1) >= 0'],
   ['a black disc lit through', 'nightsky.ts', '(dark(was) &&', '(black(x, y) === 2 &&'],
