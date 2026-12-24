@@ -149,7 +149,7 @@ function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
   const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   const near = UNDER[0] < 0 ? -UNDER[0] : UNDER[0];
   const shore = near >= 0.02 ? 0 : 1 - near / 0.02;
-  const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0) * (UNDER[7] > 0 ? 1 / (1 + UNDER[7] * 60) : 1);
+  const much = Math.max(shore, Math.min(0.75, 0.12 + steep / 24)) * (UNDER[6] > 1 ? UNDER[6] - 1 : 0) * (UNDER[10] === 0 ? 1 : (UNDER[8] > 0 ? 0.4 : 1) / (1 + UNDER[7] * 250));
   UNDER[0] += (h - less) * much;
   UNDER[1] += (gx - OUT[1]) * much;
   UNDER[2] += (gy - OUT[2]) * much;

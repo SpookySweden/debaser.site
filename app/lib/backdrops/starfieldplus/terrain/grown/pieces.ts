@@ -205,7 +205,7 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   }
   const s2 = SIZE[0] * SIZE[0];
   const land: WorldLand = { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at };
-  if (isIced(w)) worldIce(land, order, way.count, size);
+  if (isIced(w)) worldIce(w, land, order, way.count, size);
   return land;
 }
 
@@ -464,7 +464,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
       p.wet[y * SKIES + x] = cWet[(y + from) * WIDE + x + from];
     }
   }
-  if (world.sky !== undefined) yield* iceOn(p, here, world, kept, g, way, inflow, cHeat, cWet, WIDE, EVERY);
+  if (world.sky !== undefined) yield* iceOn(w, p, here, world, kept, g, way, inflow, cHeat, WIDE, EVERY);
   land.spare.push(work);
   kept.set(name, p);
   return p;
