@@ -515,9 +515,9 @@ export function practiceTiles(w: World, born: number): WorldTiles {
     const s = { height: new Float32Array(n), slope: new Float32Array(n * 3), raw: w.eight ? new Float32Array(n * 3) : NO_RAW, biome: new Uint8Array(n), biomeSlope: new Float32Array(n) };
     for (let k = 0; k < n; k += 1) {
       const patch = ((k % TILE) >> 2) + ((k / TILE) >> 2) * 5 + set * 25;
-      // (One patch in five water, the kinds of land in turn.)
-      const biome = patch % 5 === 0 ? (patch / 5) % 4 : 4 + (patch % (BIOMES - 4));
-      const steep = biome < 4 ? 0 : PRACTICE_STEEP[(patch * 7 + k) % PRACTICE_STEEP.length];
+      // (One patch in five water, one snow, whose few stones show on some slopes only; then the kinds of land in turn.)
+      const biome = patch % 5 === 0 ? (patch / 5) % 4 : patch % 5 === 3 ? BIOME.SNOW : 4 + (patch % (BIOMES - 4));
+      const steep = biome < 4 ? 0 : PRACTICE_STEEP[patch % PRACTICE_STEEP.length];
       s.biome[k] = biome;
       s.height[k] = biome < 4 ? -0.02 : 0.02 + 0.03 * ((patch * 5) % 7) + steep * 0.001;
       s.biomeSlope[k] = steep * RELIEF;
@@ -532,7 +532,8 @@ export function practiceTiles(w: World, born: number): WorldTiles {
   for (let face = 0; face < 6; face += 1) wt.roots.push({ ...makeTile(face, 0, 0, 0, null, false), ...sets[face & 3] });
   return wt;
 }
-const PRACTICE_STEEP = [0, 2, 6, 15, 35, 80];
+/** (Heights a radian. Near the ground `RELIEF` x 5 of it: 107 is where stones begin on snow, 150 bare rock.) */
+const PRACTICE_STEEP = [0, 60, 8, 110, 25, 180];
 function practised(practice: NonNullable<WorldTiles['practice']>, parent: Tile, ci: number, cj: number): Tile {
   const [i, j] = [parent.i * 2 + ci, parent.j * 2 + cj];
   const t = { ...makeTile(parent.face, parent.level + 1, i, j, parent, false), ...practice.sets[(i + 2 * j + parent.level) & 3] };

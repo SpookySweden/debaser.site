@@ -1730,7 +1730,7 @@ const WHOLE_MOST = 24;
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   // (SOFT LANDING: before the picture, not after it: what the small one leaves behind the true one then writes over.)
-  if (warmed < WARMS * WARM_EVERY && !warming && ts.whole !== true && width * height > EVERY_OTHER && ts.seen.has(w.key) && !midSet(ts)) warmUp(ts, w, now);
+  if (warmed < WARMS && !warming && ts.whole !== true && width * height > EVERY_OTHER && ts.seen.has(w.key) && !midSet(ts)) warmUp(ts, w, now);
   if (ts.whole !== true || warming) return drawOnce(ts, w, pixels, width, height, now);
   const behind = pixels.slice();
   for (let n = 1; ; n += 1) {
@@ -4937,17 +4937,18 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
 /**
  * T7 SPEED: the way down warmed up. Code run for the first time (the sky, the ground standing up, the night, the clouds
  * overhead) runs slowly for some frames, and on the way down each new thing cost one long frame. So when a world is first
- * drawn, small pictures from every height, by day, dusk and night, are drawn out of sight, one every
- * other frame, WARMS of them in all, once a page.
+ * drawn, small pictures from every height, by day, dusk and night, are drawn out of sight, one a
+ * frame, WARMS of them in all, once a page (about a millisecond each, the first dozen two to six).
  * SOFT LANDING: on every screen but a thumbnail (it was only those over BIG_SCREEN, and a laptop at DOT SIZE 5 is under it: a fall had one
  * picture in twenty over 55 ms), and of the practice ground (tiles.ts), which has every kind of land at every slope: over the world itself, whose
  * fine tiles are not there yet, they met little of what the way down does. The samples being drawn stay (a bank of their own).
  */
-const WARM_HEIGHTS = [1.028, 1.09, 1.35, 1.012, 1.04, 1.075, 1.022, 1.06, 2.3, 1.017, 1.006, 1.17];
+const WARM_HEIGHTS = [1.028, 1.09, 1.04, 1.012, 1.35, 1.075, 1.022, 2.3, 1.017, 1.06, 1.17, 1.085, 1.006];
 const WARMS = WARM_HEIGHTS.length * 3;
-const WARM_EVERY = 2;
-const WARM_W = 64;
-const WARM_H = 36;
+const WARM_W = 96;
+const WARM_H = 54;
+/** One in three seen through a longer glass, so that what is thin on the horizon (the air's edge, a far slope) is some cells high there too. */
+const WARM_LONG = 0.2;
 const WARM_SUN = new Float64Array(3);
 let warmed = 0;
 let warming = false;
@@ -4957,8 +4958,7 @@ let practice: WorldTiles | null = null;
 const midSet = (ts: TerrainState): boolean => ts.rest !== undefined && ts.rest.phase >= 0 && ts.rest.phase + 1 < ts.rest.of;
 function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
   warmed += 1;
-  if (warmed % WARM_EVERY !== 0) return;
-  const n = warmed / WARM_EVERY - 1;
+  const n = warmed - 1;
   // A place of its own each time, and the sun over it, along its horizon or under it.
   const y = 0.8 - 1.6 * ((n * 0.618) % 1);
   const flat = Math.sqrt(1 - y * y);
@@ -4966,6 +4966,8 @@ function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
   const gz = Math.sin(n * 2.4) * flat;
   const part = Math.floor(n / WARM_HEIGHTS.length) % 3;
   const c = makeCamera(gx, y, gz, 0, 1, 0, WARM_HEIGHTS[n % WARM_HEIGHTS.length], 0.00005);
+  const fovHalf = (v.fovHalf ?? 0.5) * (n % 3 === 2 ? WARM_LONG : 1);
+  c.fovHalf = fovHalf;
   if (v.frame !== undefined) M.set(v.frame);
   else frameOf(v.spin, v.tilt);
   toFacing(part === 0 ? gx : part === 1 ? -gz : -gx, part === 0 ? y : part === 1 ? 0.05 : -y, part === 0 ? gz : part === 1 ? gx : -gz, WARM_SUN, 0);
@@ -4976,13 +4978,13 @@ function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
   takeBank(2);
   warming = true;
   try {
-    terrainDraw({ ...ts, rest: undefined }, w, warmCells, WARM_W, WARM_H, { ...v, cx: WARM_W / 2, cy: WARM_H / 2, r: WARM_H / 2, away: Infinity, lx: WARM_SUN[0], ly: WARM_SUN[1], lz: WARM_SUN[2], second: undefined, bakeMs: 0, fovHalf: v.fovHalf ?? 0.5, camera });
+    terrainDraw({ ...ts, rest: undefined }, w, warmCells, WARM_W, WARM_H, { ...v, cx: WARM_W / 2, cy: WARM_H / 2, r: WARM_H / 2, away: Infinity, lx: WARM_SUN[0], ly: WARM_SUN[1], lz: WARM_SUN[2], second: undefined, bakeMs: 0, fovHalf, camera, sunDisc: part < 2 ? { x: WARM_W * 0.3, y: 7.5, r: 3.4 } : undefined });
   } finally {
     warming = false;
     takeBank(hand);
     whose = owner;
   }
-  if (warmed >= WARMS * WARM_EVERY) {
+  if (warmed >= WARMS) {
     warmCells = null;
     practice = null;
     BANKS[2] = null;
