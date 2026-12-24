@@ -32,5 +32,9 @@ Branch `claude/true-sizes`, cut from `17410caa6`. Three pieces, three switches, 
 
 **Piece 2, arriving.** `Temp/check-omega-true-bodies.cjs`: green, every planted fault seen red. Times: at a world -0.4 / 2.4, among its moons 1.6 / -1.3.
 
+**Piece 3, the clouds.** `Temp/check-omega-true-deck.cjs`: green, every planted fault seen red. The hand (`Temp/TRUE-SIZES/hand.cjs`): dragged above, in and under the deck, the ground goes exactly as far as today and the picture's light never leaps. Times (middle / one in twenty): 458 km 3.7 to 4.5 / 3.5 to 7.2, orbit 3.9 to 4.2 / 4.0 to 5.9, 240 km 1.4 / 1.5, lower -15.0 / -12.6, under them 1.2 / 3.1, at the floor -9.4 / -2.9.
+
+**All three.** With the switches off: `same-sky.cjs` against `17410caa6`, 27 scenes, 1,604 pictures, STARFIELDPLUS too, every cell the same. `npm run verify` and the three checks pass in a fresh clone of `d777d9525`; only this report changed after it. Of the older checks I ran those nearest to this: the ruler's (stretch, stretch-law, stretch-seam, gear), true-moons, true-sun, readable-sky, second-suns, suns-live, fated-live, seeing, inside-storm, world-clock, omega-rolls, starfield-terrain, starfield-ground, terrain-readable, terrain-two-suns: green. `check-omega-ground-words` was red once beside other work, on its own timing claim, and green alone. The whole suite was not run. One planted fault in `check-terrain-readable.cjs` had its line rewritten to match the new code (and still goes red).
+
 ## Make it again
 Stills: `Temp/TRUE-SIZES/system.cjs`, `arriving.cjs`, `low.cjs`. Films: `film.cjs 1|2|3 out.mp4`. Times: `cost.cjs <main's tree> trails,bodies,deck <view>`.
