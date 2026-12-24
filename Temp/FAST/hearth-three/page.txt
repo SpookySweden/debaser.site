@@ -1,6 +1,6 @@
-'use client';
 // @ts-nocheck
 /* eslint-disable */
+'use client';
 // THROWAWAY, in a checkout on GitHub only: hands out what a visitor's browser really makes of HEARTH, from the built code. (Temp/FAST/hearth-three.cjs asks.)
 import { useEffect } from 'react';
 import * as Map_ from '../lib/backdrops/cyclical/hearth-map';
