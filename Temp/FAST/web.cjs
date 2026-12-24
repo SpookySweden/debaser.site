@@ -35,8 +35,6 @@ function formulaOf() {
 }
 const made = {}, run = { steps: stepsOf, formula: formulaOf, hull: hullOf };
 for (let k = 0; k < times; k += 1) for (const s of sides) { if (s === 'steps' && k > 0 && process.argv.includes('--once')) continue; made[s] = run[s](); }
-/* How far the map's own dots would go to stand on the hull's threads: by the map's gentle law (nothing drawn together), against the hull, in hundredths of the width. */
-if (made.hull) { const even = { NX, NY, x: Float32Array.from({ length: NX * NY }, (_, i) => ((i % NX) + 0.5) / NX), y: Float32Array.from({ length: NX * NY }, (_, i) => ((((i / NX) | 0) + 0.5) / NY) * 0.5) }, m = B.onTheMap(cycle, even, growth), a = []; for (let i = 0; i < NX * NY; i += 7) a.push(100 * Math.hypot(B.near(m.x[i] - made.hull.x[i], 1), B.near(m.y[i] - made.hull.y[i], 0.5))); a.sort((p, q) => p - q); console.log(`the map's law to the hull: half within ${a[a.length >> 1].toFixed(2)}, nine in ten ${a[(a.length * 0.9) | 0].toFixed(2)}, 99 in 100 ${a[(a.length * 0.99) | 0].toFixed(2)} hundredths of the width; more than 0.8: ${((100 * a.filter((v) => v > 0.8).length) / a.length).toFixed(1)} in 100`); }
 const maps = {};
 for (const s of sides) { const t = now(); maps[s] = B.lay(made[s], what, w, w / 2); clock(s, `laid on ${w} x ${w / 2}`, t); }
 for (const [k, v] of Object.entries(took)) { const s = [...v].sort((a, b) => a - b); console.log(`${k}: ${s[s.length >> 1].toFixed(1)} ms (${s.map((q) => q.toFixed(0)).join(' ')})`); }
