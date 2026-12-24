@@ -1,6 +1,7 @@
 /*
  * HOT DISC, the time: the code of 24 December and the code as it stands, in turn in one run, a whole step and picture each, 384 x 216.
- *   node Temp/hot-disc/time.cjs [--size 384x216] [--rounds 60] [--same]        (--same: the old against itself: how steady this machine is)
+ *   node Temp/hot-disc/laptop.cjs [--size 384x216] [--rounds 60] [--same]      (--same: the old against itself: how steady this machine is)
+ * Everything it needs is in this folder (`kit.cjs`, `grand-before.ts.txt`) and in app/lib; under a minute. A browser adds its own drawing to these times.
  * Per view: the middle of the pairs' ratios, so what the machine does meanwhile falls on both alike.
  */
 const K = require('./kit.cjs');
