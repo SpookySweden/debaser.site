@@ -55,6 +55,7 @@ const S = require(path.join(OUT, 'cyclical/sim.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
+const FL = require(path.join(OUT, 'starfieldplus/flights.js'));
 const { CYCLICAL_DEF } = require(path.join(OUT, 'cyclical/def.js'));
 S.AUTO.on = false;
 
@@ -451,6 +452,9 @@ for (const dot of others(0.3, ['spiral', 'giant'], 3)) {
     if (dead && O.scaleOf(go.state) < 2) bad('10. motion off, a roll in a galaxy changed nothing', `galaxy ${dot}, roll ${n}`);
   }
   if (O.scaleOf(go.state) !== 2) bad('10. motion off, never got to a star', `galaxy ${dot}`);
+  // (FOLLOW passes over a world that skims its sun, and a star with no other has none to go to: the next star's, then. Galaxy 1825 of the map that gathers gently.)
+  const none = () => { const { galaxy: g } = go.state; const { systems, visit } = g; const gv = O.galaxyValues(go.state, go.v); return systems[visit.system].planets.every((_, n) => FL.swallowed(g, visit.system, n, gv, 1.1, FL.FOLLOW_SKIM_SIZE)); };
+  for (let n = 0; n < 6 && none(); n += 1) still('next');
   still('follow');
   if (O.scaleOf(go.state) !== 3) bad('10. motion off, a key to a world did not get there', `galaxy ${dot}`);
   // What is followed is in the middle of the bare desk, not still being turned to.

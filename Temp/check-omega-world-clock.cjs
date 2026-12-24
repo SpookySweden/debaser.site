@@ -157,7 +157,9 @@ function check(PART) {
   const dots = (p, want, skip = 0) => {
     const { cosmos } = p.state;
     const out = [];
-    for (let i = 40 + skip; i < cosmos.cycle.matter.n && out.length < want; i += 97) if (cosmos.rails.matterIn[i] !== 1 && ['young', 'burning'].includes(O.dotPlace(cosmos, i, plain).stage)) out.push(i);
+    // (None that is taken within the ten minutes after: the claims stay in them for some, and whoever is in one is let out before it goes. The map that gathers gently takes others first.)
+    const stays = (i) => cosmos.cycle.swallow[i] > cosmos.rails.f + 10 / 60;
+    for (let i = 40 + skip; i < cosmos.cycle.matter.n && out.length < want; i += 97) if (stays(i) && cosmos.rails.matterIn[i] !== 1 && ['young', 'burning'].includes(O.dotPlace(cosmos, i, plain).stage)) out.push(i);
     assert.equal(out.length, want, 'dots with young galaxies');
     return out;
   };
