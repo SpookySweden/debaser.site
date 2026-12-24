@@ -15,10 +15,10 @@ extern unsigned char __heap_base; static u32 top = 0;
 EX(room) void *room(u32 b) { if (!top) top = ((u32)&__heap_base + 15) & ~15u; u32 at = top; top += (b + 15) & ~15u; u32 have = __builtin_wasm_memory_size(0) << 16; if (top > have) __builtin_wasm_memory_grow(0, (top - have + 65535) >> 16); return (void *)at; }
 
 /* ---- the transform: two halvings a walk, a strip of columns at a time (a strip stays in the quick memory) */
-#define STRIP 32
+#define STRIP 16
 #define TW(k) V k##r = S(tw[2 * (k)]), k##i = S(tw[2 * (k) + 1])
-static void down(f32 *re, f32 *im, int wide, int n, const f32 *tw) {
-  for (int c = 0; c < wide; c += STRIP) { int size = n;
+static void downStrip(f32 *re, f32 *im, int n, const f32 *tw) {
+  const int wide = STRIP, c = 0; { int size = n;
     for (; size >= 4; size >>= 2) { int q = size >> 2, st = n / size;
       for (int k = 0; k < q; k++) { int i1 = k * st, i2 = 2 * i1, i3 = 3 * i1; V r1 = S(tw[2 * i1]), m1 = S(tw[2 * i1 + 1]), r2 = S(tw[2 * i2]), m2 = S(tw[2 * i2 + 1]), r3 = S(tw[2 * i3]), m3 = S(tw[2 * i3 + 1]);
         for (int s = k; s < n; s += size) { f32 *ar = re + s * wide + c, *ai = im + s * wide + c; int o = q * wide;
@@ -29,9 +29,10 @@ static void down(f32 *re, f32 *im, int wide, int n, const f32 *tw) {
     if (size == 2) for (int s = 0; s < n; s += 2) { f32 *ar = re + s * wide + c, *ai = im + s * wide + c; for (int x = 0; x < STRIP; x += 4, ar += 4, ai += 4) { V a = L(ar), b = L(ar + wide), e = L(ai), d = L(ai + wide); P(ar, A(a, b)); P(ar + wide, D(a, b)); P(ai, A(e, d)); P(ai + wide, D(e, d)); } }
   }
 }
-static void up(f32 *re, f32 *im, int wide, int n, const f32 *tw) {
+static void upStrip(f32 *re, f32 *im, int n, const f32 *tw) {
+  const int wide = STRIP, c = 0;
   int first = 4; { int t = n; while (t > 2) t >>= 2; if (t == 2) first = 2; }
-  for (int c = 0; c < wide; c += STRIP) {
+  {
     if (first == 2) for (int s = 0; s < n; s += 2) { f32 *ar = re + s * wide + c, *ai = im + s * wide + c; for (int x = 0; x < STRIP; x += 4, ar += 4, ai += 4) { V a = L(ar), b = L(ar + wide), e = L(ai), d = L(ai + wide); P(ar, A(a, b)); P(ar + wide, D(a, b)); P(ai, A(e, d)); P(ai + wide, D(e, d)); } }
     for (int size = first == 2 ? 8 : 4; size <= n; size <<= 2) { int q = size >> 2, st = n / size;
       for (int k = 0; k < q; k++) { int i1 = k * st, i2 = 2 * i1, i3 = 3 * i1; V r1 = S(tw[2 * i1]), m1 = S(-tw[2 * i1 + 1]), r2 = S(tw[2 * i2]), m2 = S(-tw[2 * i2 + 1]), r3 = S(tw[2 * i3]), m3 = S(-tw[2 * i3 + 1]);
@@ -41,6 +42,16 @@ static void up(f32 *re, f32 *im, int wide, int n, const f32 *tw) {
             P(ar, A(a1, c1)); P(ai, A(j1, l1)); P(ar + 2 * o, D(a1, c1)); P(ai + 2 * o, D(j1, l1)); P(ar + o, A(b1, d1)); P(ai + o, A(k1, n1)); P(ar + 3 * o, D(b1, d1)); P(ai + 3 * o, D(k1, n1)); } } } }
   }
 }
+static f32 oneR[STRIP * 2048] __attribute__((aligned(64))), oneI[STRIP * 2048] __attribute__((aligned(64)));
+static void strips(f32 *re, f32 *im, int wide, int n, const f32 *tw, int back) {
+  for (int c = 0; c < wide; c += STRIP) {
+    for (int y = 0; y < n; y++) for (int x = 0; x < STRIP; x += 4) { P(oneR + y * STRIP + x, L(re + y * wide + c + x)); P(oneI + y * STRIP + x, L(im + y * wide + c + x)); }
+    if (back) upStrip(oneR, oneI, n, tw); else downStrip(oneR, oneI, n, tw);
+    for (int y = 0; y < n; y++) for (int x = 0; x < STRIP; x += 4) { P(re + y * wide + c + x, L(oneR + y * STRIP + x)); P(im + y * wide + c + x, L(oneI + y * STRIP + x)); }
+  }
+}
+static inline void down(f32 *re, f32 *im, int wide, int n, const f32 *tw) { strips(re, im, wide, n, tw, 0); }
+static inline void up(f32 *re, f32 *im, int wide, int n, const f32 *tw) { strips(re, im, wide, n, tw, 1); }
 static void turn(const f32 *a, f32 *b, int w, int h) { /* w by h in, h by w out */
   for (int Y = 0; Y < h; Y += 32) for (int X = 0; X < w; X += 32) for (int y = Y; y < Y + 32; y += 4) for (int x = X; x < X + 32; x += 4) {
     V r0 = L(a + y * w + x), r1 = L(a + (y + 1) * w + x), r2 = L(a + (y + 2) * w + x), r3 = L(a + (y + 3) * w + x), t0 = wasm_i32x4_shuffle(r0, r1, 0, 4, 1, 5), t1 = wasm_i32x4_shuffle(r2, r3, 0, 4, 1, 5), t2 = wasm_i32x4_shuffle(r0, r1, 2, 6, 3, 7), t3 = wasm_i32x4_shuffle(r2, r3, 2, 6, 3, 7);
@@ -80,8 +91,9 @@ EX(pull) void pull(int m) {
 static inline f32 fades(f32 x) { if (x > 60) return 0; f32 y = 1 - x * (1.f / 64) + x * x * (1.f / 8192) - x * x * x * (1.f / 1572864) + x * x * x * x * (1.f / 402653184); y *= y; y *= y; y *= y; y *= y; y *= y; y *= y; return y; }
 /* every dot asks all its grids at once: its pull, and what it meets */
 EX(kick) void kick(f32 keep, f32 by, f32 stick, f32 cools) {
+  f32 SU[12], SV[12]; for (int m = 0; m < grids; m++) { SU[m] = gr[m].w / gr[m].sx; SV[m] = gr[m].h / gr[m].sy; }
   for (int k = 0; k < levels; k++) { Level *l = lev + k; for (int i = 0; i < l->n; i++) { f32 X = l->x[i], Y = l->y[i], vx = l->vx[i], vy = l->vy[i], hot = l->hot[i] * cools, fx = 0, fy = 0;
-    for (int m = 0; m < grids; m++) { Grid *g = gr + m; int w = g->w, h = g->h, ix, iy, r = 1, d = w; f32 u = (X - g->x0) * (w / g->sx) - 0.5f, v = (Y - g->y0) * (h / g->sy) - 0.5f;
+    for (int m = 0; m < grids; m++) { Grid *g = gr + m; int w = g->w, h = g->h, ix, iy, r = 1, d = w; f32 u = (X - g->x0) * SU[m] - 0.5f, v = (Y - g->y0) * SV[m] - 0.5f;
       if (m == 0) { f32 fu = __builtin_floorf(u), fv = __builtin_floorf(v); ix = (int)fu; iy = (int)fv; u -= fu; v -= fv; ix &= w - 1; iy &= h - 1; if (ix == w - 1) r = 1 - w; if (iy == h - 1) d = -w * (h - 1); }
       else { if (!(u >= 6 && v >= 6 && u < w - 7 && v < h - 7)) continue; ix = (int)u; iy = (int)v; u -= ix; v -= iy; }
       int a = iy * w + ix; f32 wd = u * v, wb = u - wd, wc = v - wd, wa = 1 - u - wc; const f32 *p = g->pull; fx += wa * p[2 * a] + wb * p[2 * (a + r)] + wc * p[2 * (a + d)] + wd * p[2 * (a + d + r)]; fy += wa * p[2 * a + 1] + wb * p[2 * (a + r) + 1] + wc * p[2 * (a + d) + 1] + wd * p[2 * (a + d + r) + 1];
