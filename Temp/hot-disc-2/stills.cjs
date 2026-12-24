@@ -47,7 +47,10 @@ module.exports = { STILLS, still, HOT };
 if (require.main === module) (async () => {
   const only = arg('--only', deep ? '03,05,08' : '').split(',');
   fs.mkdirSync(OUT, { recursive: true });
-  for (const one of STILLS.filter(([n]) => only.some((o) => n.startsWith(o)))) {
+  // (Each view on the brown page and on near-black; and on the light one, where the view was one of those.)
+  const pages = arg('--pages', '').split(',').filter(Boolean);
+  const every = STILLS.filter(([n]) => only.some((o) => n.startsWith(o))).flatMap(([n, dot, own, at]) => (deep || process.argv.includes('--this') ? [own] : pages.length ? pages : own === 'light' ? ['brown', 'black', 'light'] : ['brown', 'black']).map((page) => [n.replace(`-${own}`, '') + `-on-${page}`, dot, page, at]));
+  for (const one of every) {
     const all = deep ? [0.6, 1, 1.5].map((d) => still(undefined, one, { deep: d })) : process.argv.includes('--this') ? [still(undefined, one)] : [K.BEFORE, HOT, undefined].map((t) => still(t, one));
     await K.save(path.join(OUT, one[0] + (deep ? '-three-strengths' : '') + '.png'), all.map((p) => p.shown()), all[0].w, all[0].h, 4);
     console.log(one[0]);

@@ -918,9 +918,9 @@ export const LANES = { on: true, deep: 1 };
 /** Their ink in the last picture, 0 where there were none: what lights the faint and the empty (`bloom.ts`) leaves it, as it leaves the hole. */
 export const LANE_INK = { is: 0 };
 /** Matter thinner than `from` (its lane's light, without its grains) holds none; from `from` + 1 / `rise` on they are whole. The side that comes toward us is the brighter, so they are strongest there. */
-const LANE = { from: 0.08, rise: 4, /** How much of the page is left in one, and how much of the matter's own shade is in it. */ page: 0.3, ember: 0.03, /** How much of a lane its brightest grains shine through. */ shine: 0.9, /** And how much brighter the matter beside one is, by how much it comes toward us. */ lit: 2.8 };
+const LANE = { from: 0.08, rise: 3.6, /** How much of the page is left in one, and how much of the matter's own shade is in it. */ page: 0.3, ember: 0.03, /** How much of a lane its brightest grains shine through. */ shine: 0.6, /** And how much brighter the matter beside one is, by how much it comes toward us. */ lit: 2.8 };
 /** Their rings: how many bands each has, from the disc's inner edge out; past the last there are none. */
-const RINGS = [6, 8, 7, 9, 10, 9, 12, 11];
+const RINGS = [9, 10, 12, 13, 15, 13];
 const ringOf = new Uint8Array(BANDS).fill(RINGS.length);
 /** How many bands have lanes (and the next two, which may ask one of them: `VEILED_BY`). */
 const LANED = 2 + RINGS.reduce((a, b) => a + b, 0);
@@ -946,33 +946,49 @@ function strandsOf(seed: number, big: number): Int8Array<ArrayBuffer> {
   let from = 0;
   RINGS.forEach((many, n) => {
     const far = n / RINGS.length;
-    // (Tight and many close to the hole, loose and few farther out.)
-    const long = (0.6 + 0.4 * far) * (0.7 + 0.6 * random());
-    const lanes = Math.round(((2.1 * (1 - far) ** 1.1 * big * Math.PI) / long) * (0.8 + 0.4 * random()));
-    for (let k = 0; k < lanes; k += 1) {
-      const middle = ((k + 0.7 * random()) / Math.max(1, lanes)) * Math.PI * 2;
-      const half = long * (0.55 + 0.75 * random());
-      const wide = (1.3 + 0.9 * random()) * (1 + 0.15 * far);
-      // (It drifts across its ring as it goes, sways a little, and forks toward its tail.)
-      const lean = (random() - 0.5) * (many - 3);
-      const at = from + many / 2 + (random() - 0.5) * (many - 3) * 0.8;
-      const sway = 0.3 + 0.9 * random();
+    // (Tight and many close to the hole, loose and few farther out; lengths of it as laid end to end, short ones and long.)
+    let left = 26 * Math.min(0.72, (1 - far) ** 1.6) * big * (many / 10) * (0.85 + 0.3 * random());
+    const turn = random();
+    const step = random();
+    for (let k = 0; left > 0; k += 1) {
+      const half = random() < 0.45 ? 0.1 + 0.2 * random() : 0.4 + 0.85 * random() ** 1.5;
+      left -= 2 * half;
+      // (Each begins well away from the last, round and across: by chance they would lie on one another in one broad band.)
+      const middle = ((turn + 0.618034 * k + 0.08 * random()) % 1) * Math.PI * 2;
+      const across = (step + 0.381966 * k + 0.15 * random()) % 1;
+      // Never broader than a third of its ring, and of uneven width: it swells and thins as it goes (`swell`).
+      const wide = Math.min(many / 6.5, 1.7 - 0.9 * far) * (0.55 + 0.45 * random());
+      const beat = [2 + 3 * random(), 5 + 4 * random(), random() * 6.28, random() * 6.28];
+      // It crosses its ring at a flat angle, some more than others, so it meets the next; and it sways.
+      const lean = (random() - 0.5) * (many - 2) * Math.min(1, 0.35 + half);
+      const at = from + many / 2 + (across - 0.5) * (many - 2 - Math.abs(lean));
+      const sway = (0.2 + 0.8 * random()) * Math.min(1, 2 * half);
       const phase = random() * 6.28;
-      const fork = random() < 0.6 ? -0.2 + 0.7 * random() : 2;
-      const apart = (random() < 0.5 ? -1 : 1) * (3 + 2.5 * random());
+      // The long ones split in two and close again; and here and there the bright runs through.
+      const eye = half > 0.4 && random() < 0.75 ? { at: -0.75 + 0.9 * random(), long: 0.35 + 0.4 * random(), apart: 1.2 + 1.3 * random() } : null;
+      const gap = half > 0.4 ? { at: -0.6 + 1.2 * random(), long: 0.05 + 0.08 * random() } : null;
+      // Where it begins to come apart in dots: the farther out, the sooner.
+      const whole = 0.55 - 0.45 * far;
       const steps = Math.ceil(half * TURN_STEP);
       for (let a = -steps; a <= steps; a += 1) {
         const t = a / steps;
-        const thin = (1 - t * t) ** 0.8;
-        const spine = at + lean * t + sway * Math.sin(3 * t + phase);
+        const swell = 0.68 + 0.22 * Math.sin(beat[0] * t * 2 + beat[2]) + 0.1 * Math.sin(beat[1] * t * 2 + beat[3]);
+        const broad = wide * swell * (1 - t * t) ** 0.5;
+        const end = clamp01((1 - Math.abs(t)) / (1 - whole));
+        const through = gap === null ? 1 : clamp01(Math.abs(t - gap.at) / gap.long - 0.4);
+        const full = end * (0.35 + 0.65 * end) * through * (0.75 + 0.4 * swell);
+        const spine = at + lean * t * 0.5 + sway * Math.sin(3 * t + phase);
+        const part = eye === null ? -1 : (t - eye.at) / eye.long;
+        const open = eye !== null && part > 0 && part < 1 ? eye.apart * Math.sin(part * Math.PI) ** 0.7 : 0;
         const column = (Math.round(middle * TURN_STEP) + a + ROUND * 2) & (ROUND - 1);
         for (let b = from; b < from + many; b += 1) {
-          let off = Math.abs(b + 0.5 - spine) - wide * thin;
-          if (t > fork) off = Math.min(off + 0.35 * (t - fork), Math.abs(b + 0.5 - spine - apart * (t - fork)) - 0.7 * wide * thin);
-          const dark = clamp01(0.5 - 0.7 * off) * Math.min(1, 1.8 * thin);
+          const away = b + 0.5 - spine;
+          const off = Math.min(Math.abs(away - open), Math.abs(away + open)) - broad * (open > 0 ? 0.75 : 1);
+          const dark = clamp01(0.75 - 0.9 * off) * Math.min(1, (2.4 - far) * full);
           const i = b * ROUND + column;
-          if (dark > 0) out[i] = Math.max(out[i], Math.round(127 * dark));
-          else if (out[i] <= 0 && off < 2.5) out[i] = Math.min(out[i], -Math.round((127 * (1 - far) * Math.min(1, 1.6 * thin) * (2.5 - off)) / 2));
+          if (dark > 0.02) out[i] = Math.max(out[i], Math.round(127 * dark));
+          // (Bright on the one side, toward the hole.)
+          else if (out[i] <= 0 && away < 0 && off < 2.6) out[i] = Math.min(out[i], -Math.round(127 * (1 - far) * Math.min(1, full) * Math.min(1, (2.6 - off) / 1.6)));
         }
       }
     }

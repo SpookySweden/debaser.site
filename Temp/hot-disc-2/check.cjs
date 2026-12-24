@@ -3,11 +3,12 @@
  *   node Temp/hot-disc-2/check.cjs            about twenty seconds          --plants    each law broken on purpose: each has to be seen red
  * The 18 views of HOT DISC's own check (three holes, six ways of standing), each at three levels of detail: 54 drawings, on a sky of one marked colour.
  *   1. Nothing outside the shadow is black, and nothing is darker than a lane's ink; that ink is plainly darker than what hid the sky before, and still plainly lighter than the shadow.
- *   2. No straight end over 8 cells, and at most 2 of 7 or 8 in all 54: of the disc against the sky, and of the lanes against what is beside them.
+ *   2. No straight end over 8 cells, and at most 2 of 7 or 8 in all 54: of the disc against the sky, and of the lanes against what is beside them. A lane thins out to nothing; and no block is passed over that has something in it.
  *   3. The shadow's cells are what they were; and without a page (STARFIELDPLUS) every cell is.
  *   4. A lane stays itself: a thirtieth of a second on nearly all its cells are the same, and it goes round no faster than the matter at its inner edge, no slower than at its outer.
  *   5. Strongest on the side that comes toward us; many close to the hole, few farther out, then none; fewer round a smaller hole.
  *   6. Where there are lanes the matter beside them is brighter than it was, and nowhere else.
+ *   7. The matter burns brighter on one side of a lane only, the side toward the hole; and no lane is as broad as half its ring for longer than a tenth of its way round.
  */
 const K = require('../hot-disc/kit.cjs');
 const C = require('../hot-disc/check.cjs');
@@ -39,6 +40,8 @@ const kept = new Map();
 function broken(text) {
   const G = K.load(text + INSIDE)('starfieldplus/grand.ts');
   const I = G.INSIDE;
+  // (The same, that passes no block over as empty.)
+  const never = K.load(K.plant(text, '  if (half > NEAR_BY) return false;', '  if (half > -1) return false;'))('starfieldplus/grand.ts');
   const bad = new Map();
   const say = (law, what) => { if (!bad.has(law)) bad.set(law, what); };
   const sky = {}, lane = {};
@@ -54,6 +57,7 @@ function broken(text) {
     G.LANES.on = false;
     const off = C.drawn(G, view, { share, page: view.page, seed, big });
     G.LANES.on = true;
+    if (C.drawn(never, view, { share, page: view.page, seed, big }).some((c, i) => c !== px[i])) say(2, `a block passed over as empty had something in it (${name})`);
     const without = C.drawn(G, view, { share, page: undefined, seed, big });
     const veil = Math.min(...I.inks().map(lum));
     const hiding = new Set(I.inks());
@@ -96,6 +100,29 @@ function broken(text) {
   if (!(mean(small) < 0.9 * mean(middling) && mean(middling) < 0.9 * mean(giant))) say(5, `a smaller hole has no fewer (${[small, middling, giant].map((c) => mean(c).toFixed(3)).join(', ')})`);
   for (const c of [middling, giant]) if (!(mean(c.slice(0, 3)) > 1.5 * mean(c.slice(-3)))) say(5, `no more of them close to the hole (${mean(c.slice(0, 3)).toFixed(3)} against ${mean(c.slice(-3)).toFixed(3)})`);
   if (process.env.WHERE) console.log('how much of the rings is lane:', small, middling, giant);
+  for (const hole of ['small', 'middling', 'giant']) {
+    const t = I.strandsOf(...SEEDS[hole]);
+    let [wrong, bright] = [0, 0];
+    for (let b = 0; b < I.BANDS; b += 1) for (let a = 0; a < I.ROUND; a += 1) if (t[b * I.ROUND + a] < 0) {
+      bright += 1;
+      let out = false;
+      for (let k = 1; k <= 6 && b + k < I.BANDS; k += 1) if (t[(b + k) * I.ROUND + a] > 0) out = true;
+      if (!out) wrong += 1;
+    }
+    if (wrong > 0.02 * bright) say(7, `of ${bright} bright places beside a lane ${wrong} lie on its far side (${hole})`);
+    let [ends, blunt] = [0, 0];
+    for (let b = 0; b < I.BANDS; b += 1) for (let a = 0; a < I.ROUND; a += 1) { const v = t[b * I.ROUND + a]; if (v > 0) for (const by of [-1, 1]) if (t[b * I.ROUND + ((a + by) & (I.ROUND - 1))] <= 0) { ends += 1; if (v > 50) blunt += 1; } }
+    if (process.env.WHERE) console.log(hole, 'ends', ends, 'blunt', blunt);
+    if (blunt > 0.03 * ends) say(2, `${blunt} of ${ends} ends of lanes are blunt (${hole})`);
+    let b0 = 0;
+    I.RINGS.forEach((many, n) => {
+      let broad = 0;
+      for (let a = 0; a < I.ROUND; a += 1) { let run = 0, most = 0; for (let b = b0; b < b0 + many; b += 1) { run = t[b * I.ROUND + a] > 64 ? run + 1 : 0; most = Math.max(most, run); } if (most > many / 2) broad += 1; }
+      if (broad > 0.1 * I.ROUND) say(7, `ring ${n}: a lane broader than half of it for ${Math.round((100 * broad) / I.ROUND)}% of its way round (${hole})`);
+      if (process.env.WHERE) console.log(hole, 'ring', n, 'broad for', (100 * broad / I.ROUND).toFixed(1) + '%');
+      b0 += many;
+    });
+  }
   let [near, far] = [0, 0];
   C.drawn(G, views[2], { share: 1, page: views[2].page, seed: SEEDS.giant[0], big: 1 });
   for (let k = 0; k < 4000; k += 1) { const u = 1 / (3 + (k % 40) * 0.08), turn = -3 + (k * 0.618) % 6; near += Math.max(0, I.strandAt(u, turn, 1.6)); far += Math.max(0, I.strandAt(u, turn, 0.3)); }
@@ -106,13 +133,15 @@ const PLANTS = {
   'lanes of true black': ['mix(mix(black, page, LANE.page), shades[SHADES >> 1], LANE.ember)', 'black', 1],
   'lanes no darker than what hides': ['mix(mix(black, page, LANE.page), shades[SHADES >> 1], LANE.ember)', 'mix(page, shades[SHADES >> 1], 0.16)', 1],
   'a block with a lane in it taken for empty': ['  const lanes = strands.length > 0 ? (NOTHING + THIN) / LANE.from : 0;', '  const lanes = 0;', 2],
-  'lanes that end where their ring is cut off': ['const thin = (1 - t * t) ** 0.8;', 'const thin = 1;', 2],
+  'lanes that end all at once, and never thin out': ['const end = clamp01((1 - Math.abs(t)) / (1 - whole));', 'const end = 4;', 2],
   'lanes in the shadow too': ['    const thins = veiled && !ray.dark;', '    const thins = veiled;', 3],
   'lanes in STARFIELDPLUS': ['  const veiled = page !== undefined;', '  const veiled = true;', 3],
   'lanes that jump from picture to picture': ['look.clock * 1.1 * ringSpeed', 'look.clock * 101.1 * ringSpeed', 4],
   'all rings at one pace': ['many / 2 - 0.5)) ** 1.5)', 'many / 2 - 0.5)) ** 0)', 4],
-  'as many round a small hole': ['** 1.1 * big * Math.PI', '** 1.1 * Math.PI', 5],
-  'as many far out as near': ['(1 - far) ** 1.1', '1.2 * far', 5],
+  'as many round a small hole': ['** 1.6) * big * (many', '** 1.6) * (many', 5],
+  'as many far out as near': ['26 * Math.min(0.72, (1 - far) ** 1.6)', '26 * far', 5],
+  'bright on both sides of a lane': ['out[i] <= 0 && away < 0 && off', 'out[i] <= 0 && off', 7],
+  'lanes twice as broad': ['const wide = Math.min(', 'const wide = 2.6 * Math.min(', 7],
   'as strong on both sides': ['* glow - LANE.from) * LANE.rise', '- LANE.from) * LANE.rise', 5],
   'the matter beside a lane dimmer': ['lit: 2.8 }', 'lit: -0.6 }', 6],
 };
