@@ -1,6 +1,6 @@
 import { ease, STILL_FROM } from './cycle';
 import { WIDTH } from './cosmology';
-import { apart, BY_EDGE, coastWay, drawnIn, shownAt } from './drawing-in';
+import { apart, BY_EDGE, coastWay, drawnIn, massFrom, shownAt } from './drawing-in';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { LAST_SWALLOW, patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
@@ -43,7 +43,8 @@ export function bandAt(cycle: Cycle, f: number): Band | null {
   if (band !== undefined) return band;
   band = null;
   const { by, swallow, matter } = cycle;
-  if (by.includes(BY_EDGE)) {
+  // (THE DRAWING OUT has a band of its own: `mass-draw.ts`.)
+  if (!massFrom(cycle.n) && by.includes(BY_EDGE)) {
     const { kind } = placesOf(cycle);
     band = { from: new Float32Array(matter.n).fill(Infinity), until: new Float32Array(matter.n).fill(-Infinity) };
     for (let i = 0; i < matter.n; i += 1) if (by[i] === BY_EDGE) {
@@ -77,7 +78,7 @@ export function strokeOf(cycle: Cycle & HolePlaces, x: number, y: number, { show
 
 /** How much of dust dot `i` counts at `f`: less and less as the edge comes, so the dust has no cut along it. */
 export const dustShown = (cycle: Cycle, i: number, f: number): number =>
-  cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], BAND.lead), f) : 1;
+  cycle.gooBy[i] === BY_EDGE && f > WIDTH.turn && !massFrom(cycle.n) ? shownAt(cycle.gooSwallow[i], leadOf(cycle.gooSwallow[i], BAND.lead), f) : 1;
 
 /** A hole's disc across the map, half of it, by its mass, while space is at its first width. */
 export const discAcross = (mass: number): number => (0.8 + 1.1 * Math.sqrt(mass)) / 512;

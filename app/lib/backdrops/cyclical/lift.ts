@@ -1,5 +1,6 @@
 import { patchIndexOf, placesOf } from './places';
 import { H, W, hash, type Cycle, type RailState } from './rails';
+import { SHEET, wayOn } from './sheet';
 
 /**
  * CYCLICAL OMEGA's web in depth (DIVE part 3; Luke, 2026-12-11: "you really feel yourself going to it and becoming surrounded
@@ -35,7 +36,7 @@ export const LIFT = {
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (v: number): number => clamp01(v) ** 2 * (3 - 2 * clamp01(v));
 /** The shortest way round a thing that goes round: from minus a half to a half of it. */
-const nearest = (v: number, span: number): number => v - span * Math.round(v / span);
+const nearest = wayOn;
 
 /** A cycle's lifts, a galaxy each: the web's part (smooth over the web) and the whole. `holes`: each cosmos hole's. */
 export type Lifts = { readonly web: Float32Array; readonly lift: Float32Array; readonly holes: Float32Array };
@@ -192,13 +193,17 @@ export function placeDots(out: Lifted, cycle: Cycle, rails: RailState, view: Lif
     if (off * LIFT.gone <= 1 || off * least >= 1) continue;
     const zoom = 1 / off;
     let dx = matterX[i] - view.x;
-    if (dx > W / 2) dx -= W;
-    else if (dx < -W / 2) dx += W;
+    if (!SHEET.flat) {
+      if (dx > W / 2) dx -= W;
+      else if (dx < -W / 2) dx += W;
+    }
     const x = w / 2 + dx * base * zoom * spread;
     if (x < -margin || x >= w + margin) continue;
     let dy = matterY[i] - view.y;
-    if (dy > H / 2) dy -= H;
-    else if (dy < -H / 2) dy += H;
+    if (!SHEET.flat) {
+      if (dy > H / 2) dy -= H;
+      else if (dy < -H / 2) dy += H;
+    }
     const y = h / 2 + dy * base * zoom * spread;
     if (y < -margin || y >= h + margin) continue;
     out.dot[n] = i;

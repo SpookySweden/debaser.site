@@ -3,7 +3,6 @@ import type { Values } from '../knobs';
 import { layerOfValues } from '../seeing/looking';
 import { photographer } from '../starfieldplus/photo';
 import { forgetGo, goOf } from './click-go';
-import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
 import { shownScale, type Round, type Thing } from './darkmatter';
@@ -11,7 +10,9 @@ import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
+import { mapSpread } from './drawing-out';
 import { H, W } from './rails';
+import { foldOn, SHEET, wayOn } from './sheet';
 import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
 import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
@@ -120,9 +121,8 @@ export function edgeAt(f: number, share: number): number {
   return share >= 1 ? 0 : 1 - ease((1 - shownScale(f)) / (1 - share));
 }
 
-const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
-const nearOn = (d: number, span: number): number => d - span * Math.round(d / span);
-const spreadNow = (cosmos: CyclicalState): number => spreadAt(cosmos.rails.f);
+const [fold, nearOn] = [foldOn, wayOn];
+const spreadNow = (cosmos: CyclicalState): number => mapSpread(cosmos.n, cosmos.rails.f);
 
 /** (A hair off the web's own middle: a moved camera draws what crosses an edge on both sides of it, and here both show.) */
 const MIDDLE: Cam = { ...HOME_CAM, x: HOME_CAM.x + 1e-9 };
@@ -474,6 +474,16 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     const off = (y0 + bh / 2 - h / 2) * edgeAt(f, fitShare(env));
     own.cam = { ...cam, y: fold(cam.y - off / (Math.max(w / W, h / H) * scale * z), H), z };
     cyclicalEngine.render(cosmos, values, pixels, palette, env);
+    own.cam = cam;
+    return;
+  }
+  if (SHEET.flat) {
+    // THE DRAWING OUT: the map goes round no more; what stands beside it is drawn with it, so the window is one picture, through a camera that has it where the box is.
+    const cells = bw / W;
+    own.cam = { ...cam, x: cam.x - (x0 + bw / 2 - w / 2) / cells, y: cam.y - (y0 + bh / 2 - h / 2) / cells, z: cam.z * (cells / Math.max(w / W, h / H)) };
+    cyclicalEngine.render(cosmos, values, pixels, palette, env);
+    drawMapMarks(cosmos, pixels, palette, env, omegaEngine.cell(values));
+    if (survey.mode === 'on') drawGoBracket(cosmos, pixels, palette, env);
     own.cam = cam;
     return;
   }

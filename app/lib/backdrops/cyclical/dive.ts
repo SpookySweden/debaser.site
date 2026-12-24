@@ -45,6 +45,7 @@ import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
 import { LAG, lifePatchOf, webPlaceAt } from './rails';
 import { BY_EDGE } from './drawing-in';
+import { mapSpread, massPlace, trueRails } from './drawing-out';
 import type { MarkOut } from '../marks';
 import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
@@ -64,7 +65,7 @@ import { clickedTo, goIn, goingIn, wheelMeansGo } from './click-go';
 import { drawMeetMarks, inMeeting, lensOf, MEET, railsSeen, riding } from './pair-map';
 import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live';
 import { phaseLayer } from './phase-layer';
-import { heartShareAt, spreadAt, yearsAt } from './cosmology';
+import { heartShareAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
 import { GROUND, SCALES, STRIPS, WAYS } from './readout';
 import { groundStep, LOW, never, newGroundWords, SHARE_MS, viewOf, type GroundWords } from './ground-words';
@@ -428,7 +429,7 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
   // (And the web's galaxies as a sky round one of them, asked for in the picture of the way in.)
   for (let k = 0; k < 2; k += 1) {
     const { cam } = cosmos.root;
-    skyOf(cosmos.cycle, cosmos.rails, 0, { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), k: spreadAt(cosmos.rails.f) }, sky.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom));
+    skyOf(cosmos.cycle, cosmos.rails, 0, { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), k: mapSpread(cosmos.n, cosmos.rails.f) }, sky.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom));
     yield;
   }
   while (WARM.drawn < WARM.most) {
@@ -502,7 +503,7 @@ function overHole(state: OmegaState, life: Life | null, why: Why): void {
   const { root, cycle, rails } = cosmos;
   const h = why !== 'hole' || life === null ? -1 : cycle.holes.findIndex((hole) => hole.id === life.hole);
   const at = why === 'edge' && life?.edge ? webPlaceAt(cycle, life.edge.x, life.edge.y, Math.max(0, rails.t - LAG)) : h < 0 ? null : { x: rails.holeX[h], y: rails.holeY[h] };
-  root.camTo = at === null ? openCam(spreadAt(rails.f)) : { ...at, z: WAY_OUT.zoom, lift: 0 };
+  root.camTo = at === null ? openCam(mapSpread(cosmos.n, rails.f)) : { ...(why === 'edge' ? massPlace(cycle, at.x, at.y, rails.f) : at), z: WAY_OUT.zoom, lift: 0 };
   root.cam = { ...root.camTo };
   root.aim = null;
   root.roamed = at !== null;
@@ -511,7 +512,7 @@ function overHole(state: OmegaState, life: Life | null, why: Why): void {
   if (!OPENING_INSIDE.on) return;
   // (Its hole; none, or gone by the edge: where its dot last stood; that forgotten, its cycle being over: the middle of what you look at.)
   const had = life !== null && life.n === cosmos.n && state.dot >= 0 && state.dot < cycle.matter.n;
-  state.stay = { n: cosmos.n, hole: life !== null && why !== 'edge' && life.fate[SWALLOW_AT] <= 1 ? life.hole : -1, x: why === 'edge' && at !== null ? at.x : had ? rails.matterX[state.dot] : root.cam.x, y: why === 'edge' && at !== null ? at.y : had ? rails.matterY[state.dot] : root.cam.y, dot: -1, of: null, at: CYCLICAL_CLOCK.now() };
+  state.stay = { n: cosmos.n, hole: life !== null && why !== 'edge' && life.fate[SWALLOW_AT] <= 1 ? life.hole : -1, x: why === 'edge' && at !== null ? at.x : had ? trueRails(rails).matterX[state.dot] : root.cam.x, y: why === 'edge' && at !== null ? at.y : had ? trueRails(rails).matterY[state.dot] : root.cam.y, dot: -1, of: null, at: CYCLICAL_CLOCK.now() };
 }
 
 /** From this share of the cycle on the galaxy to be taken into is made ahead, `AHEAD_MS` of every other picture. */
@@ -534,8 +535,8 @@ function stayStep(state: OmegaState, values: Values, env: EngineEnv): void {
   if (cosmos.n === stay.n) {
     const h = cycle.holes.findIndex((hole) => hole.id === stay.hole);
     if (h >= 0) {
-      stay.x = rails.holeX[h];
-      stay.y = rails.holeY[h];
+      stay.x = trueRails(rails).holeX[h];
+      stay.y = trueRails(rails).holeY[h];
     }
     if (next === null || rails.f < STAY_FROM) return;
     // (Another DETAIL, by hand or by AUTO: the next universe is made again with other dots.)
@@ -628,7 +629,7 @@ function drawOut(state: OmegaState): void {
     return;
   }
   if (n === parked.n && rails.f < STILL_FROM) return;
-  root.camTo = parked.at = drawnOut(parked.cam, openCam(spreadAt(rails.f)), rails.f, n !== parked.n);
+  root.camTo = parked.at = drawnOut(parked.cam, openCam(mapSpread(n, rails.f)), rails.f, n !== parked.n);
   root.cam = { ...root.camTo };
   if (root.cam.z > 1) return;
   state.parked = null;
@@ -1112,7 +1113,7 @@ function skyNow(state: OmegaState, env: EngineEnv): SkyGalaxy[] | null {
   const { cosmos, galaxy, dot } = state;
   if (galaxy === null || dot < 0) return null;
   const cam = cosmos.root.cam;
-  const web = { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? liftsOf(cosmos.cycle).lift[dot] ?? 0), k: spreadAt(cosmos.rails.f) };
+  const web = { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? liftsOf(cosmos.cycle).lift[dot] ?? 0), k: mapSpread(cosmos.n, cosmos.rails.f) };
   // (GALAXIES MEET: the two of a meeting where they were drawn.)
   const seen = MEET.on ? railsSeen(cosmos, { ...web, seen: cam.z }) : null;
   const sky = skyOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom), seen?.lift);
@@ -1787,7 +1788,7 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   letWebGo(cosmos);
   if (sky.web !== null) {
     // (As far out as the whole web is at this moment: `openCam`.)
-    const z = Math.min(ZOOM.most, Math.max(1 / spreadAt(cosmos.rails.f), sky.web.z));
+    const z = Math.min(ZOOM.most, Math.max(1 / mapSpread(cosmos.n, cosmos.rails.f), sky.web.z));
     cosmos.root.camTo = { x: sky.web.x, y: sky.web.y, z };
     cosmos.root.cam = { x: sky.web.x, y: sky.web.y, z };
   }
@@ -1809,8 +1810,8 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   if (typeof seed !== 'number' || !Number.isSafeInteger(seed) || seed < 0 || saved === null) return;
   // A scene saved inside HOME while HOME is switched off: the whole web (the scene itself is kept, for when HOME is back).
   if (seed === HOME_SEED && !HOME.on) {
-    cosmos.root.camTo = openCam(spreadAt(cosmos.rails.f));
-    cosmos.root.cam = openCam(spreadAt(cosmos.rails.f));
+    cosmos.root.camTo = openCam(mapSpread(cosmos.n, cosmos.rails.f));
+    cosmos.root.cam = openCam(mapSpread(cosmos.n, cosmos.rails.f));
     return;
   }
   const matter = cosmos.cycle.matter;

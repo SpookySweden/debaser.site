@@ -5,6 +5,8 @@ import { EDGE, HALF_CUT, SOFT, standOf } from './block-life';
 import { blockStarter, startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
 import { BLOCK, CUTS, type BlockSays } from './block-words';
 import { spreadAt } from './cosmology';
+import { trueRails } from './drawing-out';
+import { SHEET } from './sheet';
 import { ease, RESCALE_FROM, SPREAD_TO, STILL_FROM } from './cycle';
 import type { OmegaState } from './dive';
 import { BY_HOLE } from './drawing-in';
@@ -390,12 +392,16 @@ let onHole = new Float32Array(0);
 /** The points into `pixels`, `part` of the way from what is there to them. */
 function drawPoints(state: OmegaState, b: Block, pixels: Uint32Array, palette: Palette, env: EngineEnv, part: number): void {
   const { cosmos } = state;
-  const { rails } = cosmos;
+  // (THE DRAWING OUT is WHOLE's and the web's: the block, a room and no sheet, shows the universe as it goes by its own rails.)
+  const rails = trueRails(cosmos.rails);
   const places = placesOf(b, cosmos);
   const { w, h } = env;
   const { x0, y0, bw, bh, cells } = chartOf(env);
   const k = spreadAt(rails.f);
+  const flat = SHEET.flat;
+  SHEET.flat = false;
   const view = viewAt(bw, bh, { x: b.middle.x, y: b.middle.y, z: 1 / k }, k);
+  SHEET.flat = flat;
   const a = (b.angle * Math.PI) / 180;
   const cut: Cut = { c: Math.cos(a), s: Math.sin(a), y: b.middle.y, z: b.middle.z, thicker: halfOf(b.cuts) - HALF_CUT, cells, ox: view.ox, oy: view.oy, ws: view.ws, hs: view.hs, bw, bh, y0, h };
   if (grid.length !== bw * h) grid = new Float32Array(bw * h);
@@ -448,7 +454,7 @@ function pivotRow(b: Block, cut: Cut): number {
 
 /** The black holes: one on the cut is a black disc in a ring of dots; one near it, a fainter ring alone. Both go as more is let in. */
 function drawHoles(state: OmegaState, b: Block, places: Places | null, cut: Cut, x0: number, k: number, pixels: Uint32Array, w: number, floor: number, ink: number): void {
-  const { rails } = state.cosmos;
+  const rails = trueRails(state.cosmos.rails);
   const clear = 1 - ease((b.cuts - 1) / 3);
   if (clear <= 0) return;
   const reach = (places?.spacing ?? 0) / 2;

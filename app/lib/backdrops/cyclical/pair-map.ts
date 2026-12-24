@@ -1,5 +1,4 @@
 import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
-import { spreadAt } from './cosmology';
 import { universeTime } from './cycle';
 import { shownScale as scaleAt } from './darkmatter';
 import { leftAt } from './fate';
@@ -11,6 +10,8 @@ import { wordCells, wordWidth } from './map-words';
 import { aheadOf, apartAt, burstAt, drawLeft, drawPair, freePair, LOOK } from './pair-draw';
 import { ease, hostOf, MAKE, makePair, planPair, UNIT, type Body, type Left, type Pair, type PairAsk, type Plan } from './pair-make';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
+import { mapSpread, massPlace } from './drawing-out';
+import { foldOn, wayOn } from './sheet';
 import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type HolePlaces } from './rails';
 import { gliding, speedNow } from './sandbox';
 import {
@@ -129,8 +130,10 @@ type Meets = { list: Meet[]; of: Map<number, Meet>; flags: Uint8Array; on: Meet[
 /** What a dot is now: nothing, a host, a visitor, a visitor that is one with its host. */
 export const [NONE, HOST, VISITOR, MERGED] = [0, 1, 2, 3];
 
-const nearOn = (d: number, span: number): number => d - span * Math.round(d / span);
-const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
+const nearOn = wayOn;
+/** (On the web itself, that always goes round.) */
+const around = (d: number, span: number): number => d - span * Math.round(d / span);
+const fold = foldOn;
 /** A galaxy's long half in cells at a zoom, as the crowd draws it. */
 const halfOf = (trait: number, zoom: number): number => smudgeRadius(zoom, trait) * ((trait & 3) === 1 ? longOf(zoom) : 1);
 
@@ -180,8 +183,8 @@ function meetOf(state: CyclicalState, m: Meeting, a: number, b: number, starts: 
   const [h, v] = from.map((p) => highPlaceAt(cycle, p, t));
   const zoom = zoomOf(heightOf(MEET.at, lift[host]), lift[visitor]);
   if (zoom === 0) return null;
-  const s = baseOf(MEET.screen[0], MEET.screen[1]) * zoom * spreadAt(m.start);
-  const [dx, dy] = [nearOn(v.x - h.x, W) * s, nearOn(v.y - h.y, H) * s];
+  const s = baseOf(MEET.screen[0], MEET.screen[1]) * zoom * mapSpread(state.n, m.start);
+  const [dx, dy] = [around(v.x - h.x, W) * s, around(v.y - h.y, H) * s];
   const body = (i: number): Body => {
     const trait = traits[i];
     const spiral = (trait & 3) === 1;
@@ -234,7 +237,8 @@ function settle(state: CyclicalState, meet: Meet): void {
     const own = { x: rails.matterX[dot], y: rails.matterY[dot] };
     if (meet.starts !== null && rails.matterIn[dot] !== 1) {
       // (MEDIUM, LOW: from this DETAIL's dot to where HIGH has it by the first pass, and back before its hole takes it.)
-      const high = highPlaceAt(cycle, meet.starts[q], rails.t);
+      const stands = highPlaceAt(cycle, meet.starts[q], rails.t);
+      const high = massPlace(cycle, stands.x, stands.y, rails.f);
       const part = (1 - now.still) * ease((cycle.swallow[dot] - rails.t - FALL) / 0.05);
       own.x += nearOn(high.x - own.x, W) * part;
       own.y += nearOn(high.y - own.y, H) * part;

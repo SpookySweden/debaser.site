@@ -14,14 +14,17 @@ import { visitedSeeds } from './map-marks';
 import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
-import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
+import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, WIDTH, type SeedStage } from './cosmology';
 import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE } from './drawing-in';
+import { COMES, darkGrown, drawMass, greatDark } from './mass-draw';
+import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
+import { foldOn, SHEET, wayOn } from './sheet';
 import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
@@ -282,7 +285,7 @@ export type CyclicalState = {
   minutes: number;
   detail: Detail;
   cycle: Cycle & HolePlaces;
-  rails: RailState;
+  rails: SeenRails;
   tick: number;
   /**
    * Goo dots per cell, kept as they move: each dot's cell (-1 off screen or inside a hole) is kept, and a dot that changes cell
@@ -408,6 +411,8 @@ export function viewAt(w: number, h: number, cam: Cam, k = 1): View {
   // (Free: the camera moved. Centred, at the whole universe (zk 1) or at the resting view (z 1, the spread alone), the still
   // picture's ways are kept: the goo a slice a step.)
   const free = (zk !== 1 && cam.z !== 1) || cam.x !== HOME_CAM.x || cam.y !== HOME_CAM.y;
+  // (THE DRAWING OUT: the map goes round no more, so where the camera is is where it is.)
+  if (SHEET.flat) return { s, ox: cam.x * s - w / 2, oy: cam.y * s - h / 2, ws, hs, free: false, g: 1, cw: w, ch: h, key: `${w} ${h} ${s} ${cam.x} ${cam.y} flat`, z: cam.z, cx: cam.x, cy: cam.y, bx: 0, by: 0, lift: cam.lift ?? 0, k };
   const homeX = (W * s - w) / 2;
   const homeY = (H * s - h) / 2;
   const whole = free && zk === 1;
@@ -421,7 +426,7 @@ export function viewAt(w: number, h: number, cam: Cam, k = 1): View {
 
 /** GL6b: how much further apart the galaxies are drawn now (`spreadAt`); 1 outside OUT AND BACK. */
 /** (And, riding a meeting, how much its lens draws everything apart and big: `lensOf`, pair-map.ts; 1 but there.) */
-export const spreadOf = (state: CyclicalState): number => spreadAt(state.rails.f) * lensOf(state);
+export const spreadOf = (state: CyclicalState): number => mapSpread(state.n, state.rails.f) * lensOf(state);
 
 /** The same view of what lies lowest of all, behind every galaxy: the web's haze and its black holes (`lift.ts`). */
 function lowView(w: number, h: number, view: View): View {
@@ -570,8 +575,10 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
     buf: state?.buf ?? new Uint32Array(0),
     countKey: '',
     coarse: state?.coarse ?? new Float32Array(0),
-    root: state?.root ?? newRoot(spreadAt(f)),
+    root: state?.root ?? newRoot(mapSpread(n, f)),
   };
+  built.rails = seenRails(cycle, rails, built.rails);
+  SHEET.flat = built.rails.flat === true;
   traitsOf(cycle);
   liftsOf(cycle);
   if (f >= STILL_FROM) makeNext(built);
@@ -627,7 +634,11 @@ function stepPane(state: CyclicalState, values: Values, env: EngineEnv, i: numbe
     return;
   }
   const creeping = state.rails.f >= 0 && f >= state.rails.f && f - state.rails.f < JUMP;
-  advance(state.cycle, state.rails, f, creeping ? { part: state.tick % GOO_PARTS, parts: GOO_PARTS } : undefined);
+  const raw = trueRails(state.rails);
+  advance(state.cycle, raw, f, creeping ? { part: state.tick % GOO_PARTS, parts: GOO_PARTS } : undefined);
+  state.rails = seenRails(state.cycle, raw, state.rails);
+  SHEET.flat = state.rails.flat === true;
+  MASS_K.is = spreadOf(state) / lensOf(state);
   state.tick += 1;
   if (f >= STILL_FROM && state.next === null) makeNext(state);
   // Drawn small, the goo is counted on the universe's full-size grid (`drawSmall`): kept here as it moves, like the full-size
@@ -790,7 +801,16 @@ function bornBySize(cycle: Cycle & HolePlaces, rails: RailState): number[] {
   for (let k = 0; k < cycle.holes.length; k += 1) if (stands(cycle, rails, k)) born.push(k);
   return born.sort((a, b) => size[b] - size[a]);
 }
-const holeDisc = (cycle: Cycle & HolePlaces, rails: RailState, k: number, s: number, h = 0): number => discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k);
+const holeDisc = (cycle: Cycle & HolePlaces, rails: SeenRails, k: number, s: number, h = 0): number => (rails.flat === true ? darkDisc(cycle, rails, k, rails.holeMass[k], s, h) : discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k));
+/** THE DRAWING OUT: a hole's disc grows evenly from what it was at the turn to a great dark's (`mass-draw.ts`), which goes by the map's width on the screen: `s` is the size zoom's cells, the places' are `MASS_K` times as many. */
+function darkDisc(cycle: Cycle & HolePlaces, rails: SeenRails, k: number, mass: number, s: number, h: number): number {
+  const was = discOf(mass, s, h) * heartShareAt(rails.f, cycle.holes[k].born, cycle.holes[k].id, cycle.n);
+  const great = greatDark(mass) * s * MASS_K.is;
+  const most = h > 0 ? h * DISC.most : Infinity;
+  return was + (Math.min(most, great) - was) * darkGrown(rails.f);
+}
+/** How much further apart the places are drawn than at the size zoom, in the pane being drawn (one of PARALLEL's: 1). */
+const MASS_K = { is: 1 };
 
 /**
  * The goo's rows `y0` to `y1` (not included) into `layer`, from the counts `density`: smoothed a little (1-2-1 each way),
@@ -1106,7 +1126,8 @@ function turnOf(x: number, y: number): number {
 }
 
 /** `v` folded into 0 to `span`. */
-const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
+const round = (v: number, span: number): number => v - span * Math.floor(v / span);
+const fold = foldOn;
 
 /**
  * Every `parts`-th goo dot from `part` moved: those that changed square on the small count's grid move their count, and
@@ -1432,7 +1453,7 @@ function watchFrame(state: CyclicalState, values: Values | undefined): void {
 
 /** A position on the screen and its copies one universe away each side, those within `reach` of the screen (`size` wide). */
 function copiesOf(c: number, span: number, size: number, reach: number, free: boolean): number[] {
-  if (!free) return [c];
+  if (!free || SHEET.flat) return [c];
   const c0 = fold(c, span);
   const out: number[] = [];
   for (const v of [c0 - span, c0, c0 + span]) if (v + reach >= 0 && v - reach < size) out.push(v);
@@ -1853,6 +1874,7 @@ export function coreAt(pixels: Uint32Array, w: number, h: number, cx: number, cy
 
 /** The stirring's heat at a place in the universe, 0 to 1. */
 function heatAt(heat: Float32Array, x: number, y: number): number {
+  if (SHEET.flat) [x, y] = [round(x, W), round(y, H)];
   const v = heat[Math.min(HEAT_H - 1, ((y / H) * HEAT_H) | 0) * HEAT_W + Math.min(HEAT_W - 1, ((x / W) * HEAT_W) | 0)];
   return v > 1 ? 1 : v;
 }
@@ -2225,6 +2247,52 @@ export function endingAt(state: CyclicalState, env: EngineEnv): { black: boolean
   const black = DARK.look !== 'goo' && (blackAt(state.cycle, f) || (comes && calm && f < ENDS.still));
   return { black, rises, laid: rises ? ENDING.from : f, calm, speed };
 }
+/** THE DRAWING OUT: a picture of the map from the turn to POINT B. In its first moments the picture of before gives way to it, cell by cell. */
+let coming = new Uint32Array(0);
+function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
+  const { w, h } = env;
+  const { cycle, rails, root } = state;
+  MASS_K.is = main ? view.k / lensOf(state) : 1;
+  const low = lowView(w, h, view);
+  const seen = main ? view.z * Math.exp(-root.lag) : view.z;
+  const heat = main && root.heated ? root.heat : null;
+  const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
+  const pairs = pairsAt(state);
+  const deep = liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k);
+  // (Near enough for a galaxy to have a shape, the web draws its own; the band, the copies and the dark are laid over it.)
+  const shaped = view.z >= ZOOM.smudgeFrom || openAt(deep.height) > 0;
+  const own = shaped ? (): void => drawMatter(state, pixels, w, h, view, heat, -1, seen, env.still === true) : null;
+  pixels.fill(0);
+  drawMass(pixels, w, h, low, cycle, trueRails(rails), {
+    ink: (i) => (pairs === null ? inkOf(state, i, heat, 0, dwarfs) : burstInk(state, i, inkOf(state, i, heat, 0, dwarfs))),
+    one: (i) => pairs !== null && oneWith(state, i) !== i,
+    off: (i) => {
+      if (pairs === null || pairs.flags[i] === 0) return null;
+      const at = pairPlace(state, i, deep);
+      return at === null ? null : { x: at.x - (rails.matterX[i] * view.s - view.ox), y: at.y - (rails.matterY[i] * view.s - view.oy) };
+    },
+    disc: (k, mass) => darkDisc(cycle, rails, k, mass, low.s / MASS_K.is, h),
+    own: shaped,
+  }, palette, state.ground, env.still === true, own);
+  // Your black holes (POINTER's BLACK HOLE), as ever.
+  if (main && !dropsHidden) for (const poke of root.pokes) {
+    const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
+    if (mass > 0) drawHole(state, pixels, w, h, poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h), 0, dye(palette, PULSE_DYE), state.ground === 0 ? pixel(0, 0, 0) : state.ground);
+  }
+  if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
+  const come = ((rails.f - WIDTH.turn) * 60) / COMES;
+  if (come >= 1) return;
+  if (coming.length !== w * h) coming = new Uint32Array(w * h);
+  state.rails = trueRails(rails);
+  SHEET.flat = false;
+  try {
+    renderPane(state, coming, palette, env, pulse, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k), main);
+  } finally {
+    state.rails = rails;
+    SHEET.flat = true;
+  }
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (turnOf(x, y) >= come) pixels[y * w + x] = coming[y * w + x];
+}
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
@@ -2291,6 +2359,11 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     return;
   }
 
+  if (rails.flat === true) {
+    Object.assign(state, { countKey: '', countW: w, countH: h, gooStale: true });
+    massPane(state, pixels, palette, env, pulse, view, main);
+    return;
+  }
   if (SEEING.layer === 'weight' && rails.f >= WEIGHS.from) {
     weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed), main, env.still === true);
     return;
@@ -2442,7 +2515,7 @@ export function homeDotOf(cycle: Cycle): number {
   let near = 0;
   let nearD = Infinity;
   for (let i = 0; i < m.n; i += 1) {
-    const d = Math.hypot(nearOn(m.qx[i] - W / 2, W), nearOn(m.qy[i] - H / 2, H));
+    const d = Math.hypot(around(m.qx[i] - W / 2, W), around(m.qy[i] - H / 2, H));
     if (d < nearD) {
       near = i;
       nearD = d;
@@ -2467,7 +2540,7 @@ function knotNumber(cycle: Cycle, patch: number): number {
   for (let h = 0; h < places.seatPatch.length; h += 1) {
     const sc = places.seatPatch[h] % places.cols;
     const sr = Math.floor(places.seatPatch[h] / places.cols);
-    const d = Math.hypot(nearOn(sc - c, places.cols), nearOn(sr - r, places.rows));
+    const d = Math.hypot(around(sc - c, places.cols), around(sr - r, places.rows));
     if (d < bestD) {
       best = h;
       bestD = d;
@@ -2534,7 +2607,8 @@ export function cellToUniverse(view: View, x: number, y: number): { x: number; y
 }
 
 /** The nearest way round between two places along a periodic side. */
-const nearOn = (d: number, span: number): number => d - span * Math.round(d / span);
+const around = (d: number, span: number): number => d - span * Math.round(d / span);
+const nearOn = wayOn;
 
 /** A poke kept: the newest last, the oldest let go past `POKE.most` (your holes, at most twelve, kept among them). */
 function addPoke(root: Root, poke: Poke): void {
@@ -2585,7 +2659,7 @@ function heatUp(root: Root, real: number): void {
         const ey = by + dy + 0.5 - hy;
         const d2 = (ex * ex + ey * ey) / (reach * reach);
         if (d2 >= 1) continue;
-        const cell = fold(by + dy, HEAT_H) * HEAT_W + fold(bx + dx, HEAT_W);
+        const cell = round(by + dy, HEAT_H) * HEAT_W + round(bx + dx, HEAT_W);
         heat[cell] += fade * (1 - d2);
       }
     }
@@ -3037,7 +3111,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
 
 /** The camera sent home, wherever the web was dragged to. */
 function goHome(state: CyclicalState): void {
-  state.root.camTo = { ...openCam(spreadAt(state.rails.f)), lift: state.root.cam.lift };
+  state.root.camTo = { ...openCam(mapSpread(state.n, state.rails.f)), lift: state.root.cam.lift };
   state.root.aim = null;
   state.root.roamed = false;
   letWebGo(state);
