@@ -9,13 +9,17 @@ const NEW = `
 /** THE THREE WAYS OF BEING SEEN (the bench's). */
 export const PHASE = { near: 0, inside: 0, pixel: 0.0034, to: Infinity, at: 1,
   /** Thin gas that lies between the threads (a share of what the hollow is filled with), and in a hollow that is all but empty. */
-  between: 0.34, least: 0.05,
+  between: 0.6, least: 0.08,
   /** How much weaker the threads stand out against it. */
   calm: 0.5,
   /** Dust in the thin gas, and how strongly it throws light on the way it came (0: every way alike). */
-  dust: 0.5, forward: 0.62,
+  dust: 0.42, forward: 0.68,
+  /** How much of the starlight such thin dust throws (against a wall's), and how much bluer it is than it came. */
+  shine: 5, blue: 1.35,
+  /** The skin of a wall right before the eye is a thin mist and no surface: whole from so far off (half blocks). */
+  skin: 0.3,
   /** How far fresh shapes stand out of a wall (half blocks), by size: great towers, spurs, crumbs. */
-  towers: [0.09, 0.034, 0.011] };
+  towers: [0.1, 0.024, 0.005] };
 const grown = new Float64Array(3);
 /** The finer grain at a place: as fine as a cell is there. */
 function finerAt(x: number, y: number, z: number, s: number): number {
@@ -57,7 +61,7 @@ const look = [
   [M, '        const hollow = spread * Math.exp(LOOK.folds * fine);', `        // (The threads, and between them what they came out of: thin, soft, everywhere. It ends where the cloud does.)
         const rim = PHASE.inside > 0 ? smooth(0.95, 0.55, Math.sqrt(x * x + y * y + z * z)) : 0;
         const fills_ = PHASE.inside * rim * (PHASE.least + PHASE.between * Math.min(0.6, spread) / 0.3) * (1 + 1.1 * greatest[0]);
-        const hollow = spread * Math.exp(LOOK.folds * (1 - PHASE.calm * PHASE.inside) * (fine + finer)) + fills_;`],
+        const hollow = spread * Math.exp(LOOK.folds * (1 - PHASE.calm * PHASE.inside) * (fine + 0.55 * finer)) + fills_;`],
   [M, '        haze = LOOK.haze * hollow * (1 - cold);\n      }', `        haze = LOOK.haze * hollow * (1 - cold);
       }
       if (PHASE.inside > 0 && !ember) {
@@ -65,13 +69,18 @@ const look = [
         const rim = smooth(0.95, 0.55, Math.sqrt(x * x + y * y + z * z));
         haze += PHASE.inside * rim * PHASE.dust * (0.45 + 1.3 * Math.min(0.6, spread)) * Math.exp(2.6 * (greatest[0] + finer)) * (1 - cold) * (0.921 / dust);
       }`],
-  [M, '      sDust += stops;\n', `      if (PHASE.inside > 0 && cold < 0.5 && all > 0) {
+  [M, '      sDust += stops;\n', `      let [thrown_, blue_] = [1, 1];
+      if (PHASE.inside > 0 && cold < 0.5 && all > 0) {
         wayAt(v, x, y, z);
-        const g_ = PHASE.forward * way[3];
+        const g_ = PHASE.forward * Math.min(1, way[3] / Math.max(1e-6, here[0]));
         const cos = -(way[0] * dx + way[1] * dy + way[2] * dz);
-        all *= 1 + PHASE.inside * ((1 - g_ * g_) / Math.pow(1 + g_ * g_ - 2 * g_ * cos, 1.5) - 1);
+        thrown_ = 1 + PHASE.inside * (PHASE.shine * ((1 - g_ * g_) / Math.pow(1 + g_ * g_ - 2 * g_ * cos, 1.5)) - 1);
+        blue_ = 1 + PHASE.inside * (PHASE.blue / LOOK.warm - 1);
       }
       sDust += stops;\n`],
+  [M, '      sLit += stops * all * LOOK.light;', '      sLit += stops * all * LOOK.light * thrown_;'],
+  [M, '* stops * all * (here[1] / here[0]) * LOOK.light;', '* stops * all * (here[1] / here[0]) * LOOK.light * thrown_ * blue_;'],
+  [M, 'z - dz * back, g, dx, dy, dz);', 'z - dz * back, g, dx, dy, dz) * (PHASE.inside > 0 ? 1 - PHASE.inside * (1 - smooth(0.02, PHASE.skin, s)) : 1);'],
   [M, '    const out = v.kind === \'planetary\' ? 0 : LOOK.fingers * greatest[0];', '    const out = v.kind === \'planetary\' ? 0 : LOOK.fingers * greatest[0] + (PHASE.near > 0 ? towersAt(px, py, pz, PHASE.at) : 0);'],
   [M, '  const by = 0.007;\n', '  const by = PHASE.near > 0 ? 0.007 + (Math.max(0.0012, PHASE.pixel * PHASE.at * 1.5) - 0.007) * PHASE.near : 0.007;\n'],
   [M, '      const back = ds * (1 - (age - before) / (f - before));\n', '      const back = ds * (1 - (age - before) / (f - before));\n      PHASE.at = s;\n'],
@@ -80,5 +89,5 @@ const look = [
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How much of the sky a cloud takes from so far off its middle (its own sizes): 0 to a half at its edge, on to all of it in its middle; and the two ways of being seen that go by it. */
 const skyOf = (off) => (off > 0.98 ? (1 - Math.sqrt(1 - (0.98 / off) ** 2)) / 2 : 0.5 + 0.5 * (1 - off / 0.98));
-const phaseAt = (off) => { const sky = skyOf(off); return { sky, near: smooth(0.045, 0.19, sky), inside: smooth(0.3, 0.62, sky) }; };
+const phaseAt = (off) => { const sky = skyOf(off); return { sky, near: smooth(0.045, 0.19, sky), inside: smooth(0.42, 0.72, sky) }; };
 module.exports = { look, phaseAt, skyOf, smooth, M, K };
