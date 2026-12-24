@@ -7,6 +7,7 @@ S="$(cd "$(dirname "$0")" && pwd)"
 git fetch -q origin main 2>/dev/null
 L=$(git rev-parse "${1:-origin/main}") || exit 1
 git show $L:app/lib/backdrops/starfieldplus/nebula/live.ts 2>/dev/null | tr -d '\r' | grep -qxF '  takeHome(clouds, round, now);' || { echo "that commit has not the clouds my tool knows (live.ts): nothing timed"; exit 1; }
+git grep -hE "export const NEBULAE *=" $L -- app/lib/backdrops/starfieldplus/nebula/live.ts | grep -q "on: true" || { echo "the clouds are not switched on in $(git rev-parse --short $L): nothing timed (give the commit that has them)"; exit 1; }
 # The timing version: that commit with NEBULA BODY's flight tool in it, under a tag of its own.
 GD=$(git rev-parse --git-dir); B=$(git hash-object -w "$S/roll-rounds.cjs" 2>/dev/null); FROM_TREE=${TOOLS:-$(git rev-parse -q --verify nebula-body-timing || git rev-parse origin/claude/nebula-body-1223-b28253)}
 export GIT_INDEX_FILE="$GD/clouds.index"; git read-tree $L; git ls-tree -r $FROM_TREE -- Temp/nebula-body | git update-index --index-info; git update-index --add --cacheinfo 100644,$B,Temp/nebula-body/roll.cjs
