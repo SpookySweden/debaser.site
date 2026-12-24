@@ -13,6 +13,15 @@
  *   none     no stroke: no cell differs with the hand's look laid on, on six kinds of world at three heights
  *   seen     a lake 60 places wide is seen from 1.05 radii where it was poured
  *   heights  a lake and a dam of his, from 1.16 radii down to the ground: there at every height below the first they are seen from, in their place, and first as a tint
+ *   stroke   a stroke is whole numbers, about a hundred bytes, and nothing else is read as one; its layout is the galaxy's own
+ *   same     two windows shaping one place at once, their news 50, 300 and 1,500 ms late, and a third that comes later and has it all from the store in another order: one land
+ *   alone    somebody alone: what he saw while he poured and what is worked out afterwards are the same, but for a few places
+ *   arrive   rain, a pause, then a dam: no lake behind it, neither at first sight nor afterwards
+ *   again    closed and opened again: the land is there at the first word, lake and all
+ *   well     a hand that never rests stops where the well is empty
+ *   back     TAKE BACK ALL: the untouched ground, cell for cell, in both windows, and nothing kept
+ *   stands   he stands still while land two sheets higher is worked out: nothing leaps, nothing near him moves; and what he walks towards rises slowly
+ *   answers  what a fire is told by a cell, and since when; taken back, what stood before stays written
  *   still    poured, then left: no more cells go to and fro in the still view than on the untouched ground; the work of a picture falls to nothing
  * --plants: every claim's planted fault, each of which must turn its claim red.
  * Run: node Temp/check-omega-hand.cjs        one: node Temp/check-omega-hand.cjs --one river [--plant dry-side]
@@ -35,6 +44,15 @@ const PLANTS = {
   'no-limit': ['crowd', ['hand/hands.ts', '!L.slotOf.has(tile.key) && !hasRoom(L)', 'false']],
   'only-when-seen': ['away', ['hand/helper.ts', 'if (at === null || (!last && now() - seenAt < TELL_MS)) return;', 'if (at === null || !told || (!last && now() - seenAt < TELL_MS)) return;']],
   'one-unit': ['none'],
+  'any-word': ['stroke', ['hand/stroke.ts', 'if (!raw.every((v: unknown) => Number.isSafeInteger(v))) return null;', '']],
+  'as-they-come': ['same', ['hand/past.ts', '  while (n > 0 && before(k, T.list[n - 1]) < 0) n -= 1;', '  if (n > 0 && k.at < T.list[n - 1].at) k = { ...k, at: T.list[n - 1].at };']],
+  'no-waits': ['alone', ['hand/past.ts', '    if (still(r)) {', '    if (r.down.length === 0 && r.next > 0 && r.next < list.length) r.at = list[r.next].at;\n    if (still(r)) {']],
+  'amounts': ['arrive', ['hand/helper.ts', "new Set<Hand>(['raise',", "new Set<Hand>(['rain', 'raise',"]],
+  'forgets': ['again', ['hand/past.ts', 'if (kept === null || ', 'if (kept !== null || ']],
+  'no-floor': ['well', ['hand/helper.ts', 'if (left < 0 || (making === null && left < STEPS_A_SECOND / 3)) return finish();', '']],
+  'one-tile-kept': ['back', ['hand/shown.ts', '    else S.news.delete(key);', '    else if (S.news.size !== 1) S.news.delete(key);']],
+  'all-at-once': ['stands', ['hand/shown.ts', '      if (inSight(key, where)) {\n        const lag', '      if (key < 0) {\n        const lag']],
+  'no-scars': ['answers', ['hand/helper.ts', '    h.answers.since = step();', '']],
   'no-tree': ['seen'],
   'no-tint': ['heights', ['hand/tint.ts', 'export const TINT = 0.1249;', 'export const TINT = 9;']],
   'restless': ['still', ['hand/look.ts', '      rises[n] = r;', '      rises[n] = r + ((L.t >> 3) & 1 ? 90 : 0);']],
@@ -179,7 +197,7 @@ const CLAIMS = {
     const M = H.of(require('node:path').join(__dirname, '..', 'app/lib/backdrops/starfieldplus/terrain/hand/helper.ts')); const P = H.of(require('node:path').join(__dirname, '..', 'app/lib/backdrops/starfieldplus/terrain/rivers.ts'));
     const w = worldOf(H, 'desert', 0), net = { ...P.makeRivers(w) }; P.bakeRiversSome(net, Infinity); delete net.world; delete net.noise;
     const play = (there) => {
-      let clock = 0, due = []; const got = new Map(); let answers = 0; const tell = M.makeHand((m) => { m.keys.forEach((k, n) => got.set(k, [...m.rise.slice(n * 256, n * 256 + 256), ...m.kind.slice(n * 256, n * 256 + 256)])); answers += 1; if (there(clock)) due.push({ at: clock + 5, f: () => tell({ type: 'seen' }) }); }, () => clock, (f, ms) => due.push({ at: clock + ms, f }));
+      let clock = 0, due = []; const got = new Map(); let answers = 0; const tell = M.makeHand((m) => { if (m.type !== 'looks') return; m.keys.forEach((k, n) => got.set(k, [...m.rise.slice(n * 256, n * 256 + 256), ...m.kind.slice(n * 256, n * 256 + 256)])); answers += 1; if (there(clock)) due.push({ at: clock + 5, f: () => tell({ type: 'seen' }) }); }, { now: () => clock, wait: (f, ms) => void due.push({ at: clock + ms, f }), shared: () => 1.8e12 + clock });
       const until = (t) => { while (due.length > 0) { due.sort((a, b) => a.at - b.at); if (due[0].at > t) break; const d = due.shift(); clock = Math.max(clock, d.at); d.f(); } clock = t; };
       tell({ type: 'world', world: w, net }); until(50); const key = H.places.keyOf(2, 900, 900);
       tell({ type: 'hold', hand: { what: 'rain', key, x: 8, y: 8, width: 12, take: false } }); until(2500); tell({ type: 'hold', hand: null }); until(120000); tell({ type: 'seen' }); until(121000); return { got, timers: due.length, answers };
@@ -223,6 +241,121 @@ const CLAIMS = {
     let far = 0; for (const n of S.shown.levels[8].values()) n.kind.forEach((k, i) => { if (k === 3 && n.share[i] >= 0.5) far += 1; });
     is(wide > 2000 && cells >= 8 && off < 40 && far > 20, `a lake of ${wide} places is seen from 1.05 radii: ${cells} cells differ there, ${off.toFixed(0)} places from the lake's own middle (a cell is 4); ${far} of the far picture's own places are water`);
   },
+  stroke() {
+    const { packStroke, readStroke, beginStroke, growStroke, endStroke, LAYOUT, LONGEST, POINTS } = H.stroke; const path = require('node:path');
+    const m = beginStroke(4294967295, 2147483646, 161829002476, 5, 7, 1, 40, 30000, 30000); for (let k = 0; k < LONGEST; k += 1) growStroke(m, 30000 + k * 5, 30000 - k * 5);
+    const raw = packStroke(endStroke(m)), back = readStroke(JSON.parse(JSON.stringify(raw)));
+    // (Packed as they need: 4 bytes for whose and which, 6 for when, 2 a place, a byte for each small one, a byte or two a step.)
+    const bytes = 1 + 4 + 4 + 6 + 1 + 1 + 1 + 1 + 2 + 2 + 2 + 1 + (POINTS - 1) * 2 * 2;
+    is(back !== null && JSON.stringify(packStroke(back)) === JSON.stringify(raw) && raw.length === 12 + (POINTS - 1) * 2 && JSON.stringify(raw).length < 230, `the longest stroke is ${raw.length} whole numbers, ${JSON.stringify(raw).length} characters as text, ${bytes} bytes packed; read back the same`);
+    const wrong = [null, 'rain', {}, [], raw.slice(0, 11), [...raw.slice(0, 1), 'HELLO', ...raw.slice(2)], raw.map((v, k) => (k === 12 ? 'A' : v)), raw.map((v, k) => (k === 3 ? 1.5 : v)), raw.map((v, k) => (k === 4 ? 6 : v)), raw.map((v, k) => (k === 7 ? 400 : v)), raw.map((v, k) => (k === 0 ? LAYOUT + 1 : v)), raw.map((v, k) => (k === 9 ? 32767 : v)), [...raw, 1, 1]];
+    const through = wrong.filter((v) => { try { return readStroke(v) !== null; } catch { return true; } }).length;
+    is(through === 0, `${wrong.length} things that are no stroke (letters in it, halves, a face too many, too wide, another layout, off the face): ${through} read as one`);
+    is(LAYOUT === H.of(path.join(__dirname, '..', 'app/lib/backdrops/cyclical/layout.ts')).LAYOUT_VERSION, `and its layout is the galaxy's own (${LAYOUT})`);
+  },
+  same() { return CLAIMS.oneLand([[50, 50], [1500, 1500]], true); },
+  sameMore() { return CLAIMS.oneLand([[300, 300], [50, 1500]], false); },
+  async oneLand(lates, list) {
+    const { sea } = require('./hand/windows.cjs'); const w = worldOf(H, 'temperate', 10); const P = H.of(require('node:path').join(__dirname, '..', 'app/lib/backdrops/starfieldplus/terrain/rivers.ts')), net = P.makeRivers(w); P.bakeRiversSome(net, Infinity); let spot = null;
+    for (const [a, b] of lates) {
+      const S = sea(H, { w, net, late: (from) => (from === 0 ? a : b) }), A = S.open(1), B = S.open(2); await S.for(300); const [f, x, y] = spot ??= S.dry(true);
+      // (Both at once, over each other: rain against rock, lava into it, a ditch, fire.)
+      const his = async () => { await A.pour('rain', f, x, y, 4200, { dx: 30 }); await S.for(400); await A.pour('sand', f, x + 30, y, 2000, { dy: -20 }); await A.pour('lower', f, x - 10, y + 20, 2500, { dx: 40, width: 6 }); };
+      const hers = async () => { await S.for(700); await B.pour('raise', f, x + 20, y + 12, 3100, { dy: 40 }); await B.pour('lava', f, x + 10, y + 5, 1500); await S.for(900); await B.pour('fire', f, x - 20, y - 10, 700); };
+      // (One clock for both: their hands are told by turns.)
+      let done = 0; const both = [his(), hers()].map((p) => p.then(() => { done += 1; })); while (done < 2) await S.for(8); await Promise.all(both);
+      const mid = [A.print(), B.print()]; await S.for(26000); const level = await S.level(A, B), now = [A.print(), B.print()], stirs = A.land().awake.length;
+      // A third comes later: no land kept, and the list in another order.
+      const raw = S.all.kept.get(w.key); raw.sort((p, q) => q[7] - p[7] || q[3] - p[3]); const store = { ...S.all.open(3), landOf: async () => null }; const C = S.open(3, store); await S.for(200000);
+      const end = [A.print(), B.print(), C.print()]; const l = H.land.balance(C.land());
+      is(level && stirs > 0 && now[0] === now[1] && new Set(end).size === 1 && C.land().awake.length === 0 && raw.length >= 8 && l.water === 0 && l.sand === 0 && l.earth === 0, `news ${a} and ${b} ms late, ${raw.length} strokes: ${now[0]} and ${now[1]} with ${stirs} tiles awake (${mid[0] === mid[1] ? 'the same' : 'not the same'} as they poured), ${end.join(', ')} at rest`);
+    }
+    if (!list) return;
+    // One list on a made-up country, the same on every machine.
+    const T = H.past.makeTruth(country(), 77), pack = (n, at, hand, wide, x, y, dx, dy) => H.stroke.readStroke([H.stroke.LAYOUT, 1, n, at, 0, hand, 0, wide, 200, x, y, 0, ...Array.from({ length: 24 }, (_, k) => [dx, dy][k & 1])]);
+    [[1, 1000, 0, 12, 16390, 16400, 3, 1], [2, 1100, 2, 7, 16380, 16380, 4, 0], [3, 2500, 4, 9, 16400, 16420, 0, 2], [4, 2600, 1, 10, 16370, 16410, 1, 1], [5, 9000, 7, 8, 16420, 16400, 0, 0]].forEach((v) => H.past.addStroke(T, pack(...v))); H.past.workOut(T, 30000, 1e9, () => 0); const one = H.land.fingerprint(T.run.land);
+    is(one === SAME_EVERYWHERE, `and one list on a made-up country is ${one} on ${process.platform}, as it was on the machine it was first worked out on (${SAME_EVERYWHERE})`);
+  },
+  async alone() {
+    const { sea } = require('./hand/windows.cjs'); const S = sea(H), A = S.open(1); await S.for(300); const [f, x, y] = S.hill();
+    let was = null, worst = 0; const off = []; A.hear = (list, got) => { if (list.some((l) => l.eased) && was === null) { was = new Map(got); A.changed = list.filter((l) => l.eased); } };
+    // As a hand does it: curves, waits, one thing after another.
+    // (A cloudburst that runs off, and then a wall round the place: without the wait it would stand full.)
+    await A.draw('rain', f, (t) => [x + 6 * Math.sin(t * 5), y + 6 * Math.cos(t * 4)], 12000, { width: 14 }); await S.for(9500); await A.draw('raise', f, (t) => [x + 24 * Math.cos(t * 6.4), y + 24 * Math.sin(t * 6.4)], 9000, { width: 8 }); await S.for(1500); await A.draw('rain', f, (t) => [x + 10 * Math.sin(t * 7), y], 7000, { width: 16 }); await A.draw('sand', f, (t) => [x + 30 - 50 * t, y - 20], 4000, { width: 8 }); await S.for(9900); await A.draw('lower', f, (t) => [x + 25 * t, y + 40 * t], 3000, { width: 6 });
+    await S.for(16000); const news = new Map((A.changed ?? []).map((l) => [l.key, l]));
+    let places = 0, near = 0, sum = 0; for (const [key, l] of was ?? []) { const n = news.get(key) ?? l; for (let k = 0; k < 256; k += 1) { if (l.rise[k] === 0 && n.rise[k] === 0) continue; const d = Math.abs(l.rise[k] - n.rise[k]); places += 1; off.push(d); sum += d; if (d < 256) near += 1; worst = Math.max(worst, d); } }
+    off.sort((p, q) => p - q);
+    // (A quarter of a sheet at 99 places in 100 is the brief's; so gentle is this country that waits left out would pass that too: so the middle one as well.)
+    is(was !== null && places > 3000 && near / places >= 0.99 && off[places >> 1] <= 4, `${(near / places * 100).toFixed(2)} of 100 places that changed (${places}) are within a quarter of a unit sheet of what he saw; the middle one ${off[places >> 1]}, one in a hundred over ${off[Math.floor(places * 0.99)]}, the worst ${worst} of 1024 (a hillside, ${S.steep.toFixed(0)} a place)`);
+  },
+  async arrive() {
+    const { sea, water } = require('./hand/windows.cjs'); const S = sea(H, { kind: 'desert', nth: 0 }), A = S.open(1); await S.for(300); const [f, x, y] = S.dry();
+    await A.pour('rain', f, x, y, 5000); await S.for(4000); const rained = water(A.got.values()); await S.for(240000); const run = water(A.got.values());
+    await A.pour('raise', f, x - 20, y, 3000, { dx: 40, width: 8 }); await A.pour('raise', f, x, y - 20, 3000, { dy: 40, width: 8 }); await S.for(60000); const lived = water(A.got.values());
+    const store = { ...S.all.open(2), landOf: async () => null }, B = S.open(2, store); let first = null, rock = 0; B.hear = (list) => { if (first === null) { first = water(list); rock = list.reduce((n, l) => n + l.rise.filter((r) => r > 100).length, 0); } }; await S.for(60000);
+    is(rained > 200 && first === 0 && rock > 500 && lived <= run && Math.abs(water(B.got.values()) - lived) < lived * 0.08 && B.print() === A.print(), `rain (${rained} places wet), four minutes later a dam: at first sight ${first} places of water and ${rock} of rock, worked out ${water(B.got.values())}, and ${lived} for him who lived through it (${run} lay there before the dam)`);
+  },
+  async again() {
+    const { sea, water } = require('./hand/windows.cjs'); const S = sea(H), A = S.open(1); await S.for(300); const [f, x, y] = S.dry();
+    await A.pour('lower', f, x, y, 3000, { width: 26 }); await A.pour('rain', f, x, y, 9000, { width: 26 }); await S.for(400000); const his = water(A.got.values());
+    const B = S.open(1); await S.for(400); const first = water(B.first ?? []);
+    is(his > 400 && first >= his * 0.99 && B.print() === A.print() && B.held().truth.due === false && A.land().awake.length === 0, `a lake of ${his} places; the page closed and opened again: ${first} of them in the first word that comes, and the same land (${B.print()} and ${A.print()})`);
+  },
+  async well() {
+    const { sea } = require('./hand/windows.cjs'); const S = sea(H, { kind: 'desert', nth: 0 }), A = S.open(1); await S.for(300); const [f, x, y] = S.dry();
+    await A.pour('rain', f, x, y, 1000); await S.for(200); const one = A.held().truth.list[0], spent = 1 - A.state.well;
+    // (A hand of 36 is three times as wide: nine times the draw, 16,200 steps of the first width.)
+    await A.pour('seeds', f, x, y, 40000, { width: 36 }); const steps = A.held().truth.list.slice(1).reduce((n, k) => n + k.long, 0), most = (16200 + 0.2 * 90 * 42) / 9;
+    await S.for(300); const empty = A.state.well; await A.pour('seeds', f, x, y, 200, { width: 36 }); await S.for(15 * 60000); const full = (await A.store.well()); const later = H.well.wellNow(full, S.step()) / H.well.FULL;
+    is(one.long > 80 && Math.abs(spent - one.long / 16200) < 0.011 && steps < most * 1.02 && steps > most * 0.9 && empty < 0.05 && later === 1, `forty seconds of a wide hand without a rest: ${steps} steps of it gave anything, of 3,600 (${Math.floor(most)} is what the well holds), ${empty} left; and it is full after fifteen minutes (${later})`);
+  },
+  async back() {
+    const { open, overCell } = require('./hand/scene.cjs'); const { sea } = require('./hand/windows.cjs');
+    const S = open({ nth: 10, W: 240, H: 135, plants: plant === 'one-tile-kept' ? [PLANTS[plant][1]] : [] }); S.air = 1000; overCell(S, 5212, 1.0045); S.whole(); const px0 = S.px.slice(), q = S.under(120, 85);
+    const O = sea(S.L.H, { w: S.w, net: S.net }), A = O.open(1), B = O.open(1); await O.for(300); const [f, x, y] = [S.H.places.faceIn(q.key), S.H.places.iIn(q.key) * 16 + q.x, S.H.places.jIn(q.key) * 16 + q.y];
+    const shown = [A, B].map((W) => { const M = S.H.shown.makeShown(); W.hear = (list) => { W.news = (W.news ?? []).concat(list); }; W.shown = M; return M; });
+    const tiles = [...S.ts.seen.values()][0].tiles, all = () => true, where = { stands: null, pours: null, sees: all }; let hears = 0;
+    const picture = (W) => { S.L.TL.handOn.came = (wt, t) => S.H.shown.came(W.shown, t); S.L.TL.handOn.before = (wt, frame, clock) => { S.H.shown.take(W.shown, wt, W.news ?? [], (W.news ?? []).map((l) => l.eased), clock, where); W.news = []; for (let k = 0; k < 900; k += 1) { hears += 1; W.shown.dirty.clear(); if (!S.H.shown.wear(W.shown, wt, clock + k * 0.1, where)) break; } for (const t of [...S.ts.seen.values()][0].tiles.roots) (function all(u) { if (!u.asked) W.shown.dirty.add(u); u.children.forEach((c) => c && all(c)); })(t); return S.H.shown.lay(W.shown, frame, 1e9, () => 0); }; S.whole(); return S.px.slice(); };
+    await A.pour('raise', f, x - 15, y, 3000, { dx: 30 }); await B.pour('rain', f, x, y - 12, 5000, { width: 16 }); await A.pour('fire', f, x + 12, y + 10, 900); await O.for(14000);
+    const with1 = picture(A), differ = (a, b) => a.reduce((n, c, i) => n + (c !== b[i] ? 1 : 0), 0), many = differ(with1, px0), strokes = O.all.kept.get(S.w.key).length;
+    // (His last alone, then all of them.)
+    A.tell({ type: 'back', all: false }); await O.for(3000); await O.level(A, B); const fewer = O.all.kept.get(S.w.key).length, half = A.print(); const halfB = B.print();
+    A.tell({ type: 'back', all: true }); await O.for(4000);
+    // (What is left by then is under a tenth of a sheet, and waits till he looks away: he does.)
+    where.sees = () => false; const a = differ(picture(A), px0);
+    const b = differ(picture(B), px0);
+    is(many > 200 && a === 0 && b === 0 && fewer === strokes - 1 && half === halfB && O.all.kept.get(S.w.key).length === 0 && shown.every((M) => M.news.size === 0 && M.lags.size === 0 && M.levels.every((l) => l.size === 0)) && A.land().left.size === 0, `${strokes} strokes changed ${many} cells; the last taken back, both windows have ${half} and ${halfB}; all taken back: ${a} and ${b} cells differ from the untouched ground, ${A.land().left.size} tiles kept, ${shown.map((M) => M.news.size).join(' and ')} remembered by the picture`);
+  },
+  async stands() {
+    // Through the whole of it as the sky runs it (sky.ts): he comes to a world others have shaped, and stands there before its land is worked out.
+    const { open, overCell, unit } = require('./hand/scene.cjs'); const S = open({ nth: 10, W: 192, H: 108, plants: plant === 'all-at-once' ? [PLANTS[plant][1]] : [] }), path = require('node:path'); S.air = 1000; const ahead = overCell(S, 5212, 1.0045); S.whole();
+    const G = S.L.H, g = [S.cam.g[0], S.cam.g[1], S.cam.g[2]]; S.H.places.placeAt(...g); const foot = [S.H.places.faceIn(S.H.places.AT[0]), S.H.places.iIn(S.H.places.AT[0]) * 16 + S.H.places.AT[1], S.H.places.jIn(S.H.places.AT[0]) * 16 + S.H.places.AT[2]]; const q = S.under(96, 75), far = [S.H.places.faceIn(q.key), S.H.places.iIn(q.key) * 16 + q.x, S.H.places.jIn(q.key) * 16 + q.y];
+    const all = G.store.memoryStore(), writer = all.open(2), at0 = Math.floor((1.8e12 * 90) / 1000) - 9e6; let n = 0;
+    // (Two sheets of rock and more, under him and ahead of him, long ago.)
+    for (const [f, x, y] of [foot, far]) for (let k = 0; k < 2; k += 1) await writer.add(S.w.key, G.stroke.readStroke([G.stroke.LAYOUT, 2, (n += 1), at0 + n * 400, f, 2, 0, 30, 270, x, y, 0, ...Array(30).fill(0)]));
+    const due = []; let clock = 0; const sky = S.L.get(path.join(S.dir, 'sky.ts')), door = S.L.get(path.join(S.dir, 'door.ts')).handDoor, heights = S.L.get(path.join(S.dir, '..', 'heights.ts'));
+    sky.openHand({ now: () => (clock += 0.01), wait: (f, ms) => void due.push({ at: clock + Math.max(0, ms), f }), shared: () => 1.8e12 + clock, store: all.open(1) }); door.shaped.add(S.w.key);
+    const until = async (t) => { for (;;) { await new Promise((r) => setImmediate(r)); let m = -1; due.forEach((d, k) => { if (d.at <= t && (m < 0 || d.at < due[m].at)) m = k; }); if (m < 0) break; const [d] = due.splice(m, 1); clock = Math.max(clock, d.at); d.f(); } clock = Math.max(clock, t); };
+    const wt = () => [...S.ts.seen.values()][0].tiles, place = S.L.TL.footprintAt(11, ...(() => { S.L.TL.faceOf(...g); return [S.L.TL.FA[1], S.L.TL.FA[2]]; })()), right = ahead.side; const spots = []; for (let u = -30; u <= 30; u += 6) for (let v = -30; v <= 30; v += 6) for (const [o, name] of [[g, 'foot'], [q.at, 'far']]) spots.push({ p: unit(o.map((c, i) => c + right[i] * u * place + ahead.t[i] * v * place)), d: name === 'foot' ? Math.hypot(u, v) : 99 });
+    const read = () => spots.map(({ p }) => heights.heightAt(wt(), ...p, place, S.ts.frame, S.clock, false)); let was = null, first = null, leap = 0, near = 0; const since = spots.map(() => 0); const sheet = 0.1;
+    const show = async (count, each) => { for (let k = 0; k < count; k += 1) { each?.(k); S.clock += 1 / 60; await until(clock + 1000 / 60); S.draw(); S.overlay(door); const now = read(); first ??= now; if (was !== null) { now.forEach((h, i) => { const d = Math.abs(h - was[i]); if (d > 1e-7) { const speed = d / ((since[i] + 1) / 60); if (speed > leap) leap = speed; since[i] = 0; } else since[i] += 1; if (spots[i].d <= 16) near = Math.max(near, Math.abs(h - first[i])); }); } was = now; } };
+    // (Six seconds are lived before anything is kept: the tiles' own coming in is over.)
+    await show(60 * 8); const mid = read(), moved = Math.max(...mid.map((h, i) => (spots[i].d === 99 ? Math.abs(h - first[i]) : 0))) / sheet, held = near, quick = leap / sheet;
+        // He walks on a little: the ground he stood on comes up now, as slowly.
+    const c = S.cam; void c; let up = 0; { let last = null; const from = [...S.cam.g]; for (let k = 0; k < 60 * 5; k += 1) { S.cam.g.forEach((_, i) => { S.cam.g[i] = from[i] + ahead.t[i] * place * 0.12 * (k + 1); }); const l = Math.hypot(...S.cam.g); S.cam.g.forEach((v, i) => { S.cam.g[i] = v / l; }); S.clock += 1 / 60; await until(clock + 1000 / 60); S.draw(); S.overlay(door); const h = heights.heightAt(wt(), ...g, place, S.ts.frame, S.clock, false); if (last !== null) up = Math.max(up, Math.abs(h - last)); last = h; } var rose = (last - mid[spots.findIndex((s) => s.d === 0)]) / sheet; }
+    is(moved > 0.8 && held < 1e-6 && quick <= 0.27, `he stands still for eight seconds: the land ahead went over by ${moved.toFixed(2)} sheets, at most ${quick.toFixed(3)} a second (0.25 is the law), and within 16 places of him by ${(held / sheet).toFixed(5)}`);
+    is(rose > 0.2 && up / sheet < 0.25 * 0.0705, `he walks on, and the ground he stood on comes up by ${rose.toFixed(2)} sheets, never more than ${(up / sheet).toFixed(4)} in a picture`);
+  },
+  async answers() {
+    const { sea } = require('./hand/windows.cjs'); const S = sea(H, { kind: 'temperate', nth: 10 }), A = S.open(1); await S.for(300); const { answerAt, STOPS, SOAKED, BURNS, OWN } = H.answers;
+    const [f, x, y] = S.dry(true), key = H.places.keyOf(f, x >> 4, y >> 4), cell = 10; const t0 = S.step();
+    await A.pour('raise', f, x, y, 9000, { width: 10 }); await S.for(16000); const t1 = S.step(), stood = answerAt(A.held().answers, key, cell, t1);
+    A.tell({ type: 'back', all: true }); await S.for(5000); const t2 = S.step(), log = A.held().answers;
+    is(answerAt(log, key, cell, t0 - 1) === OWN && stood === STOPS && answerAt(log, key, cell, t1 - 9) === STOPS && answerAt(log, key, cell, t2) === OWN, `a wood's cell burns as its own ground says (${answerAt(log, key, cell, t0 - 1)}), under raised rock it stops a fire (${stood}); taken back, a fire that began before still reads ${answerAt(log, key, cell, t1 - 9)}, and one that begins now ${answerAt(log, key, cell, t2)}`);
+    const L = make(flat(4096, { green: 820, soil: 1500 })), k0 = middle(H); L.near.add(k0); H.land.wake(L, H.land.slotFor(L, k0)); const s = L.slotOf.get(k0), r = { land: L, at: 1000 }, told = (c, set) => { for (let v = 0; v < 4; v += 1) for (let u = 0; u < 4; u += 1) set(H.land.at(s, (c & 3) * 4 + u, (c >> 2) * 4 + v), u, v); };
+    told(0, (i, u, v) => { if (u === v) L.water[i] = 200; }); told(1, (i, u, v) => { if (u === 1 && v < 3) L.water[i] = 200; }); told(2, (i) => { L.damp[i] = 60; }); told(3, (i) => { L.soil[i] -= 1; }); const Z = H.answers.makeAnswers(); H.answers.note(Z, r); const say = [0, 1, 2, 3, 4].map((c) => answerAt(Z, k0, c, 1000));
+    is(say.join() === [STOPS, BURNS, SOAKED, BURNS, OWN].join(), `a brook one place wide across a cell stops a fire, a pool in it does not, soaked ground is soaked: ${say.join(', ')}`);
+  },
   heights() {
     const { heights, lake, dam } = require('./hand/heights.cjs');
     for (const [name, make, large] of [['a lake', lake, 3.9], ['a dam', dam, 2.9]]) {
@@ -249,15 +382,16 @@ const CLAIMS = {
     is(b.rest === 0 && b.awake === 0, `the work of a picture falls to nothing when all sleeps: ${b.rest} tiles made or told in 30 pictures, ${b.awake} awake`);
   },
 };
+/** What `same`'s made-up list came out as on Linux, 24 December 2026. */
+const SAME_EVERYWHERE = '583ce730';
 module.exports = { CLAIMS, PLANTS };
 /** The longest are begun first. */
-const LONG = ['seen', 'away', 'still', 'heights', 'noneMore', 'none'];
+const LONG = ['seen', 'away', 'still', 'arrive', 'alone', 'again', 'back', 'stands', 'sameMore', 'same', 'heights', 'noneMore', 'none'];
 
 if (args.includes('--one')) {
-  CLAIMS[value('--one')]();
-  process.exitCode = bad ? 1 : 0;
+  Promise.resolve(CLAIMS[value('--one')]()).then(() => { process.exitCode = bad ? 1 : 0; }, (e) => { console.log(e.stack); process.exitCode = 1; });
 } else {
-  const jobs = args.includes('--plants') ? Object.entries(PLANTS).map(([p, [c]]) => [c, p]) : Object.keys(CLAIMS).filter((c) => c !== 'untouched').sort((a, b) => (LONG.indexOf(b) - LONG.indexOf(a))).map((c) => [c, '']);
+  const jobs = args.includes('--plants') ? Object.entries(PLANTS).map(([p, [c]]) => [c, p]) : Object.keys(CLAIMS).filter((c) => c !== 'untouched' && c !== 'oneLand').sort((a, b) => (LONG.indexOf(b) - LONG.indexOf(a))).map((c) => [c, '']);
   let red = 0;
   const go = ([c, p]) => new Promise((done) => {
     const from = Date.now(); let out = '';

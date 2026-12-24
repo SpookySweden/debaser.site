@@ -123,7 +123,7 @@ const LAST = { world: '', x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, cone: 0, still:
 const FOOT = new Float64Array(3);
 const POURS = new Float64Array(3);
 /** So little (of a place) in a picture is no moving; and so many pictures without it are standing still. */
-const STIRS = 0.25 * 6.1e-5;
+const STIRS = 0.02 * 6.1e-5;
 const STOOD = 6;
 /** How far about him ground carries the camera (radii: 48 places). */
 const FEET = 48 * 6.1e-5;

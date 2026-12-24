@@ -28,14 +28,17 @@ export const makeShown = (): Shown => ({ levels: Array.from({ length: LEVEL + 1 
 const SHEET = 0.1;
 export const EASE = SHEET / 4;
 const LITTLE = SHEET / 10;
-/** Within so many places of where he stands nothing moves while he stands still, and within so many of a hand that pours. */
-export const STAND = 16;
+/**
+ * Within 16 places of where he stands nothing moves while he stands still, and within so many of a hand that pours. (Held wider than that: what lies about his feet
+ * is not in the picture, so no fine tiles are there, and the height under him is read off coarse ones, whose samples are a mean of ground up to 24 places off.)
+ */
+export const STAND = 40;
 export const POUR = 32;
 /** The longest a kind waits for its moment, over the time its height takes (seconds): so that a wood does not go in one blink. */
 const TURNS = 1.6;
 /** Tiles worn at one go, and the longest step of the clock that counts (seconds). */
 const WORN_MOST = 40;
-const STEP_MOST = 0.1;
+const STEP_MOST = 0.07;
 const NONE = 255;
 /** Where he is as the picture has it: the point under him (null: he moves, or is far up), the point under a hand that pours, and whether a stretch of ground about a point of the sphere, `round` radii wide, may be in the picture. */
 export type Where = { stands: Float64Array | null; pours: Float64Array | null; sees: (p: Float64Array, round: number) => boolean };
@@ -194,6 +197,8 @@ export function take(S: Shown, wt: WorldTiles, list: readonly Look[], eased: rea
 
 /** The land goes over to what was worked out, a little at a picture. True: some of it is still to go. */
 export function wear(S: Shown, wt: WorldTiles, clock: number, where: Where): boolean {
+  // (What it wore last is not all in the picture yet: another step on top would be seen as one twice as large.)
+  if (S.dirty.size > 0) return true;
   let many = 0;
   for (const [key, lag] of S.lags) {
     if (many >= WORN_MOST) break;
