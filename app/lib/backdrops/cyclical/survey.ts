@@ -14,7 +14,7 @@ import { mapSpread } from './drawing-out';
 import { H, W } from './rails';
 import { foldOn, SHEET, wayOn } from './sheet';
 import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
-import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
+import { camForDot, comesOver, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
  * SURVEY (Luke, 2026-12-22: the whole universe in one look, whenever he wants it; on the page he named it WHOLE): one key (W), from anywhere at any minute,
@@ -459,7 +459,7 @@ function leftOut(all: Stands[], bare: Uint32Array, across: Side, down: Side, env
 }
 
 /** The whole universe on the screen, to all four edges of it: in its box, and round it the web going on, in the same light. */
-function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv, bare = false): void {
   const { cosmos } = state;
   const { own } = survey;
   const { w, h } = env;
@@ -481,7 +481,13 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     // THE DRAWING OUT: the map goes round no more; what stands beside it is drawn with it, so the window is one picture, through a camera that has it where the box is.
     const cells = bw / W;
     own.cam = { ...cam, x: cam.x - (x0 + bw / 2 - w / 2) / cells, y: cam.y - (y0 + bh / 2 - h / 2) / cells, z: cam.z * (cells / Math.max(w / W, h / H)) };
+    own.charted = true;
     cyclicalEngine.render(cosmos, values, pixels, palette, env);
+    own.charted = false;
+    const seenBy = own.cam;
+    own.cam = cam;
+    comesOver(cosmos, pixels, w, h, (before) => drawChart(state, survey, values, before, palette, env, true));
+    own.cam = seenBy;
     drawMapMarks(cosmos, pixels, palette, env, omegaEngine.cell(values));
     if (survey.mode === 'on') drawGoBracket(cosmos, pixels, palette, env);
     own.cam = cam;
@@ -511,6 +517,7 @@ function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Ui
     const out = leftOut(standing(survey, cosmos, round.places.length > 0 ? round.places : holesWhole(cosmos, inside), round.hold, across, down, bw, bh, env), round.bare, across, down, env);
     for (let n = 0; n < out.length; n += 2) pixels[out[n]] = out[n + 1];
   }
+  if (bare) return;
   // The marks go over all of it, through a camera that has the window where the box is: a ring by the seam is whole, and there once.
   const per = bw / W;
   own.cam = { ...cam, x: fold(cam.x - (x0 + bw / 2 - w / 2) / per, W), y: fold(cam.y - (y0 + bh / 2 - h / 2) / per, H), z: cam.z * (per / Math.max(w / W, h / H)) };

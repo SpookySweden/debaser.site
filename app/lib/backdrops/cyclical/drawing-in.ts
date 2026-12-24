@@ -272,6 +272,14 @@ export function fallen(X: number, t: number): number {
   const k = Math.floor(v);
   return X * (falls[k] + (falls[k + 1] - falls[k]) * (v - k));
 }
+/**
+ * A place `t` after the turn, by its way ALONG the fall (`X`, at the turn) and nothing else: where along it stands (`along`), and what is left of its
+ * way ACROSS (`across`: a share of it). However many ways across a map has (a sheet one, a room two), each is drawn in by that same share.
+ */
+export function drawnOut(X: number, t: number): { along: number; across: number } {
+  const along = fallen(X, t);
+  return { along, across: X > 0 ? along / X : 0 };
+}
 /** How heavy the dark is once everything out to `X` is in it, against the whole. */
 export const massIn = (X: number): number => MASS.first + (1 - MASS.first) * (Math.min(X, MASS.end) / MASS.end) ** 3;
 /** How far out at the turn stood what the edge reaches `t` after it. */

@@ -26,6 +26,10 @@ export const BAND_OUT = {
 export const GREAT_DARK = { least: 0.004, size: 0.005, grown: 8, join: 0.14, ride: 0.46, short: 0.03, long: 0.17 };
 /** The map's copies: from how far off (nothing nearer is ever in a picture), and how many rows above and below. */
 const COPIES = { from: 3.6, rows: 4, up: 1.21, down: 1.63 };
+/** The far end of everything is no line: over this much of it (widths of the map at the turn) fewer and fewer are there. */
+const THINS = 0.45;
+/** Whether thing `i` of row `row` is still there so far off. */
+const lasts = (X: number, i: number, row: number): boolean => X <= MASS.end - THINS || X <= MASS.end - THINS * luck(i, row, 33);
 /** How long what has just gone in shows on the edge (6 seconds of the hour), in minutes. */
 const LATE = 0.1;
 /** The first minutes: the picture of before gives way to this one, cell by cell. */
@@ -72,8 +76,8 @@ export type MassView = { s: number; ox: number; oy: number };
 export type MassAsk = { ink: (i: number) => number; off: (i: number) => { x: number; y: number } | null; one: (i: number) => boolean; disc: (k: number, mass: number) => number; own: boolean };
 
 /** One moment of the law on one picture. */
-type Now = { f: number; t: number; side: 1 | -1; shell: number; edge: number; wide: number; at: number; down: number; s: number };
-function nowOf(cycle: Pick<Cycle, 'u' | 'n'>, f: number, w: number, { s, ox, oy }: MassView): Now {
+export type Now = { f: number; t: number; side: 1 | -1; shell: number; edge: number; wide: number; at: number; down: number; s: number };
+export function nowOf(cycle: Pick<Cycle, 'u' | 'n'>, f: number, w: number, { s, ox, oy }: MassView): Now {
   const t = f - WIDTH.turn;
   const side = massSide(cycle);
   const middle = massMiddle(t);
@@ -134,7 +138,7 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
       let X = far + slide(Y);
       X -= Math.floor(X - COPIES.from);
       for (; X <= MASS.end; X += 1) {
-        if (X <= now.shell) continue;
+        if (X <= now.shell || !lasts(X, i, row)) continue;
         const r = fallsTo(X);
         const x = r * now.s + now.at;
         const y = ((Y * r) / X) * now.s + now.down;
@@ -302,6 +306,7 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
           }
           continue;
         }
+        if (!lasts(X, i, row)) continue;
         const r = fallsTo(X);
         let x = r * s + at;
         let y = ((Y * r) / X) * s + down;
@@ -343,6 +348,9 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
 }
 
 type Lay = (x: number, y: number, ink: number, a?: number) => void;
+
+/** The galaxies in the band, and before it where the flare may be, in the picture last drawn: for the check. */
+export const bandSeen = (): { x: number; y: number; s: number; flare: number; i: number }[] => Array.from({ length: bandN }, (_, n) => ({ x: bandX[n], y: bandY[n], s: bandS[n], flare: bandF[n], i: bandI[n] }));
 
 /** The band: each galaxy as far through it as it is, those farthest from the edge first. */
 function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, nx0: number, nw: number): void {
@@ -399,8 +407,8 @@ function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState
 
 /** A hole on the picture: its middle and half width in cells, which, how near the edge it feels it (0 to 1), how far in it is, and how much it has just taken. */
 type Dark = { x: number; y: number; r: number; k: number; near: number; u: number; meal: number };
-/** A thread: where on the edge, its hole's half width and number, how far through its time, half its length and how many strands and how thick, all in cells. */
-type Thread = { y: number; r: number; k: number; gone: number; v: number; half: number; strands: number; thick: number };
+/** A thread: where on the edge, its hole's half width and number, how far through its time, half its length and how many strands and how thick, all in cells; and which of three lanes beside the edge is its own, so that two at once can be told apart. */
+type Thread = { y: number; r: number; k: number; gone: number; v: number; half: number; strands: number; thick: number; lane: number };
 
 /** What the holes come to on this picture: those still round, and the threads of those that have joined. (For the check too.) */
 export function darksOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, holeX: Float32Array, holeY: Float32Array, ask: Pick<MassAsk, 'disc'>, zoom: number): { darks: Dark[]; threads: Thread[] } {
@@ -442,7 +450,7 @@ export function darksOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: numbe
         const gone = since * hurry - GREAT_DARK.join * 0.75;
         if (gone > 0 && gone < GREAT_DARK.ride) {
           const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);
-          threads.push({ y, r, k, gone, v: gone / GREAT_DARK.ride, half: (GREAT_DARK.short + (GREAT_DARK.long - GREAT_DARK.short) * early ** 1.5) * s, strands: Math.max(1, Math.round(3 * Math.sqrt(mass / heaviest))), thick: Math.max(zoom > 1 ? 2 : 1, Math.round((zoom > 1 ? 4 : 2) * Math.sqrt(mass / heaviest))) });
+          threads.push({ y, r, k, gone, v: gone / GREAT_DARK.ride, half: (GREAT_DARK.short + (GREAT_DARK.long - GREAT_DARK.short) * early ** 1.5) * s, strands: Math.max(1, Math.round(3 * Math.sqrt(mass / heaviest))), thick: Math.max(zoom > 1 ? 2 : 1, Math.round((zoom > 1 ? 4 : 2) * Math.sqrt(mass / heaviest))), lane: Math.floor(3 * luck(k, row, 91)) });
         }
       }
     }
@@ -590,7 +598,7 @@ function drawRim(w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rail
         if (luck(q >> (px - 1), j * 7 + up, d.k) > (j === 0 ? 1.3 : 1.02) - 0.25 * u - fray * (0.35 + 0.8 * u)) continue;
         const wander = j === 0 ? 0.9 * px * Math.sin(u * 5 + d.k) * u : px * (2.6 * Math.sin(u * (4 + 3 * luck(j, d.k)) + j * 2.4) + 2.2 * bow * u);
         const open = fray * u * u * d.r * (0.2 + 0.4 * j) * (0.5 + luck(j, d.k, up + 5));
-        const x = Math.round(line[y] + 3 + spread * Math.abs(j * 1.4 * px + wander) + open);
+        const x = Math.round(line[y] + 3 + spread * 3 * px * d.lane + spread * Math.abs(j * 1.4 * px + wander) + open);
         const fat = j === 0 ? Math.max(px, Math.round(d.thick * (1 - 0.7 * u))) : px;
         for (let e = 0; e < px; e += 1) for (let o = 0; o < fat; o += 1) {
           if (y + e >= h || x + o >= w || x + o < 0 || black[(y + e) * w + x + o] === 1) continue;

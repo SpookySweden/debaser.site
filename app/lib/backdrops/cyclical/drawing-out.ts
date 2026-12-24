@@ -1,5 +1,5 @@
 import { spreadAt, WIDTH } from './cosmology';
-import { fallen, MASS, massAt, massEdge, massFar, massSide } from './drawing-in';
+import { drawnOut, fallen, MASS, massAt, massEdge, massFar, massSide } from './drawing-in';
 import { H, W, type Cycle, type RailState } from './rails';
 
 /**
@@ -26,8 +26,8 @@ export function massPlace(cycle: Pick<Cycle, 'u' | 'n'>, x: number, y: number, f
   const side = massSide(cycle);
   const X = massFar(side, x);
   const t = f - WIDTH.turn;
-  const r = fallen(X, t);
-  return { x: W / 2 + side * (r - massMiddle(t)), y: H / 2 + ((y - H / 2) * r) / X };
+  const { along, across } = drawnOut(X, t);
+  return { x: W / 2 + side * (along - massMiddle(t)), y: H / 2 + (y - H / 2) * across };
 }
 
 /** How much further apart the map's places are drawn than at POINT B (`spreadAt`): from the turn on what it is then, for the map draws itself in no more. */

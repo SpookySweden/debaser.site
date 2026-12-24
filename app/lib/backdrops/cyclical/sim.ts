@@ -359,6 +359,8 @@ export type CyclicalState = {
 
 /** See `CyclicalState.root`. */
 export type Root = {
+  /** WHOLE draws its chart through it now, the map drawn out (`survey.ts`). */
+  charted?: boolean;
   sandbox: Sandbox;
   /** The share of the way the camera eases a step; unset, `ZOOM.ease`. OMEGA steps the web every frame and eases half as far each time. */
   ease?: number;
@@ -2280,13 +2282,19 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     if (mass > 0) drawHole(state, pixels, w, h, poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h), 0, dye(palette, PULSE_DYE), state.ground === 0 ? pixel(0, 0, 0) : state.ground);
   }
   if (SEEING.layer === 'weight') weighLight(pixels, w, palette, state.ground);
+  // (WHOLE lays its own chart round its box: `survey.ts` does this itself.)
+  if (root.charted !== true) comesOver(state, pixels, w, h, (before) => renderPane(state, before, palette, env, pulse, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k), main));
+}
+/** In the first moments of the drawing out: `draw`, the picture of before, by the rails as they are and going round, where its cells have not given way yet. */
+export function comesOver(state: CyclicalState, pixels: Uint32Array, w: number, h: number, draw: (before: Uint32Array) => void): void {
+  const { rails } = state;
   const come = ((rails.f - WIDTH.turn) * 60) / COMES;
   if (come >= 1) return;
   if (coming.length !== w * h) coming = new Uint32Array(w * h);
   state.rails = trueRails(rails);
   SHEET.flat = false;
   try {
-    renderPane(state, coming, palette, env, pulse, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k), main);
+    draw(coming);
   } finally {
     state.rails = rails;
     SHEET.flat = true;
