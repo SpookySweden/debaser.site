@@ -340,7 +340,7 @@ function chartOf(env: EngineEnv): { x0: number; y0: number; bw: number; bh: numb
 }
 
 /**
- * On a cut that is a map, a place beside the chart: what is seen there is the block going on (`layRoom`), not the chart going round, so the
+ * On a cut that is a map, a place beside the chart: above and below it is the block going on (`layRoom`), not the chart going round, so the
  * chart's own hand would mean another galaxy. Nothing is clicked or named there, and a roll goes in at the middle.
  */
 function beside(b: Block, state: OmegaState, env: EngineEnv, x: number, y: number): boolean {

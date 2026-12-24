@@ -272,7 +272,8 @@ part('room', () => {
   }
   ok(worst === 0 && lit > 100000, `at eight angles, places and depths the boxes leave out nothing that shows (${worst} of ${lit} lit cells differ)`);
 
-  // The window filled to every edge, at any shape of it, while it turns and at rest: no strip, no line, no second chart.
+  // The window filled to every edge, at any shape of it, while it turns and at rest: no strip, no line, and above and below no second chart.
+  // (At the sides of a window wider than the universe the block goes round: nothing is claimed of that.)
   for (const [w, h] of [[600, 323], [384, 216], [600, 251], [250, 350]]) {
     for (const rest of [false, true]) {
       const wide = onCut(45, { w, h });
@@ -306,7 +307,7 @@ part('room', () => {
         lit += 1;
         if (shown[(y - at.bh) * w + x] !== 0) alike += 1;
       }
-      ok(Math.min(...rims) > middle * 0.12 && run < 8 && (lit < 50 || alike / lit < 0.6), `${w} by ${h}, ${rest ? 'at rest' : 'turning'}: lit to every edge (${rims.map((one) => (100 * one).toFixed(0)).join(', ')} in 100 cells at the rims, ${(100 * middle).toFixed(0)} in the middle), no line (${run} alike in a row), and the strips are no second chart (${lit === 0 ? 'there are none' : `${((100 * alike) / lit).toFixed(0)} in 100 alike`})`);
+      ok(Math.min(...rims) > middle * 0.12 && run < 8 && (lit < 50 || alike / lit < 0.6), `${w} by ${h}, ${rest ? 'at rest' : 'turning'}: lit to every edge (${rims.map((one) => (100 * one).toFixed(0)).join(', ')} in 100 cells at the rims, ${(100 * middle).toFixed(0)} in the middle), no line (${run} alike in a row), and below it no second chart (${lit === 0 ? 'there are none' : `${((100 * alike) / lit).toFixed(0)} in 100 alike`})`);
     }
   }
 });

@@ -17,7 +17,8 @@ import { discOf, drawHole, grownOf, inkOf, viewAt, webColours, type CyclicalStat
  * a few near ones, spread wider and faster, go by and out. With the cut turned back to the map the room closes: there `open` is 0, only the
  * cut is there, and each galaxy is in the cell the map has it in.
  *
- * It fills the window to every edge: past the chart the block goes on, and what stands there is what is truly there, never the chart again.
+ * It fills the window to every edge. Past the chart's top and foot the block goes on into galaxies that are not on the chart. Past its sides,
+ * in a window wider than the universe, the block goes round: it is just as wide as the universe, however it is turned.
  *
  * A galaxy is one cell however near (true to scale it is far less than one: a mark). Of two on one cell the stronger shows.
  */
