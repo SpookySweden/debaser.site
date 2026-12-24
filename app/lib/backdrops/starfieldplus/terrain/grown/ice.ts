@@ -1098,15 +1098,17 @@ export function iceKind(w: World, x: number, y: number, z: number, h: number, sl
   if (slope > STEEP) return BIOME.ROCK;
   return wet + rag * 0.5 < 0.12 || (w.kind === 'ice' && e < -BY_SNOUT) ? BIOME.COLD_DESERT : BIOME.TUNDRA;
 }
-/** On a tongue: rubble lies along its edges from so far out (halves of its width), and along a seam so wide to either side; seen where a sample is so much narrower than it. */
+/** On a tongue: rubble lies along its edges from so far out (halves of its width), and along a seam so wide to either side; it grows in from where a sample is so much of half its width, and is whole where one is so much. */
 const RUBBLE = 0.86;
 const SEAM = 0.085;
-const RUBBLE_SEEN = 0.16;
-/** The bands across a tongue: one every so far (radians), so much of that white; how far they are bent down its middle (halves of its width); seen from where a sample is so much narrower than half of it. */
+const RUBBLE_SEEN = 0.34;
+const RUBBLE_WHOLE = 0.07;
+/** The bands across a tongue: one every so far (radians), so much of that white; how far they are bent down its middle (halves of its width); they grow in from samples so wide, and are whole at such (radians). */
 const BAND_EVERY = 0.0125;
 const BAND_SHARE = 0.34;
 const BENT = 1.5;
-const BANDS_SEEN = 0.2;
+const BANDS_SEEN = 0.0042;
+const BANDS_WHOLE = 0.0009;
 /** The edge of a tongue is a little uneven: a wave (radians) and how much (halves of its width). */
 const UNEVEN = 0.0042;
 const BY = 0.07;
@@ -1127,21 +1129,23 @@ function frozenKind(w: World, x: number, y: number, z: number, slope: number, fp
     if (UNEVEN > 4 * fp) a += BY * snoise(w.hillNoise, x / UNEVEN, y / UNEVEN + 7.7, z / UNEVEN);
     if (a >= 1) return slope > STEEP ? BIOME.ROCK : BIOME.COLD_DESERT;
     const half0 = UNDER[13];
-    if (fp < half0 * RUBBLE_SEEN) {
+    const rubble = smooth(half0 * RUBBLE_SEEN, half0 * RUBBLE_WHOLE, fp);
+    if (rubble > 0) {
       // (No line of rubble is ruled: it wanders, thins and thickens, and a seam runs out before the snout.)
       const v = 1 / (half0 * 0.9);
       const odd = snoise(w.ridgeNoise, x * v, y * v + 5.3, z * v);
-      if (a > RUBBLE + 0.07 * odd) return BIOME.ROCK;
-      const wide = SEAM * (1 + 0.9 * snoise(w.hillNoise, x * v * 1.7, y * v * 1.7, z * v * 1.7 + 3.1)) * smooth(half0 * 0.6, half0 * 2.5, UNDER[14]);
+      if (a > 1 - (1 - RUBBLE - 0.07 * odd) * rubble) return BIOME.ROCK;
+      const wide = rubble * SEAM * (1 + 0.9 * snoise(w.hillNoise, x * v * 1.7, y * v * 1.7, z * v * 1.7 + 3.1)) * smooth(half0 * 0.6, half0 * 2.5, UNDER[14]);
       const off = UNDER[12] + 0.11 * odd;
       if ((off < 0 ? -off : off) < wide) return BIOME.ROCK;
     }
     // (Bands across it, bent down the middle where it runs fastest, a year's snow on each: they tell which way it flows.)
-    if (fp < half0 * BANDS_SEEN) {
+    const bands = smooth(BANDS_SEEN, BANDS_WHOLE, fp);
+    if (bands > 0) {
       const along = (UNDER[15] - BENT * half0 * (1 - a * a)) / BAND_EVERY;
       const at = along - Math.floor(along);
       const u = 1 / (half0 * 2.2);
-      if (at < BAND_SHARE + 0.16 * snoise(w.warpNoise, x * u, y * u, z * u + 9.1)) return BIOME.SNOW;
+      if (at < (BAND_SHARE + 0.16 * snoise(w.warpNoise, x * u, y * u, z * u + 9.1)) * bands) return BIOME.SNOW;
     }
     return BIOME.ICE;
   }
