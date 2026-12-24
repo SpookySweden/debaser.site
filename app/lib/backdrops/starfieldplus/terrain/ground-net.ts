@@ -942,7 +942,7 @@ const leanStep = (to: number): number => (to > 0.6 ? 2 : to > 0.2 ? 1 : to > -0.
 /** Which shadows a tile has, and its parent's: one number. */
 const castOf = (t: Tile, o: Tile | null): number => (t.cast === null ? 0 : t.castAt) + (o === null || o.cast === null ? 0 : o.castAt) * 1.37;
 const LEANS = new Int8Array(N2);
-const AMONG = new Int8Array(25);
+const AMONG = new Int8Array(49);
 /** THE SUN'S PART of a net, again when its shadows have been worked out anew: how far the shadow stands over each place, and how a wall stands to the sun. What is cut by it is cut again. */
 function shadeNet(b: Net): void {
   const { t, h, up, over, upOver, lit, upLit, thrown, upThrown, edges, tone, upTone, at, key, how, mask, low, top, broad, upBroad, gLow, gTop, gOne, bLow, bTop, bOne } = b;
@@ -1073,7 +1073,7 @@ function shadeNet(b: Net): void {
   if (b.lean.length > 0) for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
     if (b.great[p] !== 2) continue;
     let n = 0;
-    for (let y = Math.max(0, j - 2); y <= Math.min(S - 1, j + 2); y += 1) for (let x = Math.max(0, i - 2); x <= Math.min(S - 1, i + 2); x += 1) if (b.great[y * S + x] === 2) AMONG[n++] = LEANS[y * S + x];
+    for (let y = Math.max(0, j - 3); y <= Math.min(S - 1, j + 3); y += 1) for (let x = Math.max(0, i - 3); x <= Math.min(S - 1, i + 3); x += 1) if (b.great[y * S + x] === 2) AMONG[n++] = LEANS[y * S + x];
     const lean = AMONG.subarray(0, n).sort()[n >> 1];
     if (lean !== b.lean[p]) { b.lean[p] = lean; key[p] = -1; }
   }
