@@ -8,7 +8,7 @@ const K = { NONE: 0, GROUND: 1, STONE: 2, LEAF: 3 };
 /** The inks: as the site's new ground has them under a sun like ours (its `ground-inks.ts`), three more of my own between them. */
 const INK = [];
 INK[ON.ROCK] = [112, 108, 116]; INK[ON.GRAVEL] = [150, 147, 138]; INK[ON.SCREE] = [128, 122, 126]; INK[ON.SAND] = [200, 180, 140]; INK[ON.SOIL] = [116, 95, 76]; INK[ON.GRASS] = [106, 150, 62];
-INK[ON.DRY] = [172, 158, 84]; INK[ON.HEATH] = [116, 112, 70]; INK[ON.SEDGE] = [92, 118, 48]; INK[ON.REED] = [122, 128, 62]; INK[ON.SNOW] = [214, 220, 234]; INK[ON.MOSS] = [120, 136, 70];
+INK[ON.DRY] = [172, 158, 84]; INK[ON.HEATH] = [132, 124, 72]; INK[ON.SEDGE] = [96, 128, 52]; INK[ON.REED] = [122, 128, 62]; INK[ON.SNOW] = [214, 220, 234]; INK[ON.MOSS] = [120, 136, 70];
 const DEEP = [20, 58, 74], FOAM = [226, 236, 240];
 
 module.exports = function drawer(land, W, H, ss = 3) {
@@ -89,13 +89,15 @@ module.exports = function drawer(land, W, H, ss = 3) {
     const key = tileKey(l, i, j);
     let t = tiles.get(key);
     if (t === undefined) {
-      const q = FINEST * 2 ** l, m = TN + 2, z = new Float32Array(m * m), v = new Float32Array(TN * TN * 4);
+      const q = FINEST * 2 ** l, m = TN + 2, z = new Float32Array(m * m), v = new Float32Array(TN * TN * 6);
       let [lo, hi] = [1e9, -1e9];
       for (let b = 0; b < m; b += 1) for (let a = 0; a < m; a += 1) {
-        land.ground((i * TL + a - 1) * q, (j * TL + b - 1) * q, G); z[b * m + a] = G.z;
-        if (a > 0 && b > 0 && a <= TN && b <= TN) { const k = ((b - 1) * TN + a - 1) * 4; v[k] = G.z; v[k + 3] = G.cut; if (G.z < lo) lo = G.z; if (G.z > hi) hi = G.z; }
+        land.ground((i * TL + a - 1) * q, (j * TL + b - 1) * q, G, q); z[b * m + a] = G.z;
+        if (a > 0 && b > 0 && a <= TN && b <= TN) { const k = ((b - 1) * TN + a - 1) * 6; v[k] = G.z; v[k + 3] = G.cut; if (G.z < lo) lo = G.z; if (G.z > hi) hi = G.z; }
       }
-      for (let b = 0; b < TN; b += 1) for (let a = 0; a < TN; a += 1) { const k = (b + 1) * m + a + 1, gx = (z[k - 1] - z[k + 1]) / (2 * q), gy = (z[k - m] - z[k + m]) / (2 * q), n = 1 / Math.sqrt(1 + gx * gx + gy * gy), o = (b * TN + a) * 4; v[o + 1] = gx * n; v[o + 2] = gy * n; }
+      // (What the coarser mesh says at the corners the two share: this one glides into it.)
+      for (let b = 0; b < TN; b += 2) for (let a = 0; a < TN; a += 2) { land.ground((i * TL + a) * q, (j * TL + b) * q, G, 2 * q); const k = (b * TN + a) * 6; v[k + 4] = G.z; v[k + 5] = G.cut; }
+      for (let b = 0; b < TN; b += 1) for (let a = 0; a < TN; a += 1) { const k = (b + 1) * m + a + 1, gx = (z[k - 1] - z[k + 1]) / (2 * q), gy = (z[k - m] - z[k + m]) / (2 * q), n = 1 / Math.sqrt(1 + gx * gx + gy * gy), o = (b * TN + a) * 6; v[o + 1] = gx * n; v[o + 2] = gy * n; }
       t = { v, lo, hi, used: 0 }; tiles.set(key, t);
     }
     t.used = turn;
@@ -285,7 +287,8 @@ module.exports = function drawer(land, W, H, ss = 3) {
     if (on === ON.GRASS || on === ON.SEDGE) { const t = clamp((Q.wet - 0.3) * 1.6); mixInk[0] *= 1.12 - 0.2 * t; mixInk[2] *= 0.92 + 0.12 * t; }
     if (on === ON.SOIL && cut > 0.06 && cut < 0.3 + 0.1 * s) { mixInk[0] *= 0.66; mixInk[1] *= 0.66; mixInk[2] *= 0.68; } // (The topsoil, dark with roots.)
     const nl = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
-    const lit = nl > 0 ? nearLit(x, y, z + 0.01, nl, farLit(x, y, z)) : 0;
+    // (A wide mesh cuts a crest's corner off; the light asks for the crest itself.)
+    const lit = nl > 0 ? nearLit(x, y, z + 0.01, nl, farLit(x, y, px > 0.35 ? Math.max(z, land.high(x, y)) : z)) : 0;
     inked(mixInk, nl * lit * 1.22, 0.55 + 0.45 * nz, s);
   }
   /** What a mirrored way sees: the land it meets, told roughly, or the sky. */
@@ -327,9 +330,9 @@ module.exports = function drawer(land, W, H, ss = 3) {
       if (!seenHere && shades.length === 0) return;
       const v = t2.v;
       for (let b = 0, o = 0; b < TN; b += 1) for (let a = 0; a < TN; a += 1, o += 6) {
-        const x = x0 + a * q, y = y0 + b * q, k = (b * TN + a) * 4; let m = clamp((dist(x, y) / R - 0.68) / 0.27);
+        const x = x0 + a * q, y = y0 + b * q, k = (b * TN + a) * 6; let m = clamp((dist(x, y) / R - 0.68) / 0.27);
         let z = v[k], nx = v[k + 1], ny = v[k + 2], cut = v[k + 3];
-        if (m > 0 && ((a | b) & 1)) { const da = a & 1, db = b & 1, k1 = ((b - db) * TN + a - da) * 4, k2 = ((b + db) * TN + a + da) * 4; z += ((v[k1] + v[k2]) / 2 - z) * m; nx += ((v[k1 + 1] + v[k2 + 1]) / 2 - nx) * m; ny += ((v[k1 + 2] + v[k2 + 2]) / 2 - ny) * m; cut += ((v[k1 + 3] + v[k2 + 3]) / 2 - cut) * m; }
+        if (m > 0) { const da = a & 1, db = b & 1, k1 = ((b - db) * TN + a - da) * 6, k2 = ((b + db) * TN + a + da) * 6; z += ((v[k1 + 4] + v[k2 + 4]) / 2 - z) * m; nx += ((v[k1 + 1] + v[k2 + 1]) / 2 - nx) * m; ny += ((v[k1 + 2] + v[k2 + 2]) / 2 - ny) * m; cut += ((v[k1 + 5] + v[k2 + 5]) / 2 - cut) * m; }
         const X = x - ex, Y = y - ey, Z = z - ez, deep = X * fx + Y * fy + Z * fz, w = deep < 0.08 ? 0 : 1 / deep;
         SX[o] = SW / 2 + (X * rx + Y * ry) * foc * w; SX[o + 1] = SH / 2 + (X * dxx + Y * dyy + Z * dzz) * foc * w; SX[o + 2] = w; SX[o + 3] = nx; SX[o + 4] = ny; SX[o + 5] = cut;
         ZT[b * TN + a] = z;
@@ -371,6 +374,8 @@ module.exports = function drawer(land, W, H, ss = 3) {
         const i = (y * ss + sy2) * SW + x * ss + sx, kind = KB[i], u = (x * ss + sx + 0.5 - SW / 2) / foc, v = (y * ss + sy2 + 0.5 - SH / 2) / foc, wx = fx + u * rx + v * dxx, wy = fy + u * ry + v * dyy, wz = fz + v * dzz, water = WB[i] > ZB[i];
         if (kind === 0 && !water) { skies += 1; continue; }
         const long = Math.sqrt(wx * wx + wy * wy + wz * wz), deep = kind === 0 ? 1e5 : 1 / ZB[i], X = ex + wx * deep, Y = ey + wy * deep, Z = ez + wz * deep, d = deep * long;
+        // (From far off the mesh is wider than the river: then the river is asked itself.)
+        let filled = 0; if (kind === K.GROUND && !water && d > 60) { filled = land.wetAt(X, Y); if (filled > 0.02) { const c0 = land.C; W0[i] = c0.s; W1[i] = c0.n; W2[i] = c0.fall; WB[i] = ZB[i]; } else filled = 0; }
         if (kind === K.GROUND) groundInk(X, Y, Z, A0[i], A1[i], A2[i], (d / foc) * 1.3);
         else if (kind === K.STONE) {
           const nl0 = 1 / (Math.sqrt(A0[i] ** 2 + A1[i] ** 2 + A2[i] ** 2) || 1), nx = A0[i] * nl0, ny = A1[i] * nl0, nz = A2[i] * nl0, nl = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]), o = VB[i], ink = INK[IB[i] ? ON.GRAVEL : ON.SCREE], c3 = land.channel(X, Y), damp = c3.reach >= 0 ? smooth((c3.ws + 0.06 - Z) / 0.04) : 0, k = (0.74 + 0.5 * o) * (1 - 0.38 * damp);
@@ -381,9 +386,9 @@ module.exports = function drawer(land, W, H, ss = 3) {
           mixInk[0] = ink[0] * k * warm; mixInk[1] = ink[1] * k; mixInk[2] = ink[2] * k * 0.94;
           inked(mixInk, lit * (0.42 + 0.5 * sun[2] + 0.22 * h), 0.45 + 0.55 * h, 0);
         } else { RGB[0] = RGB[1] = RGB[2] = 0; }
-        if (water) {
+        if (water || filled > 0) {
           const wd = 1 / WB[i], px = ex + wx * wd, py = ey + wy * wd, pz = ez + wz * wd, D2 = wd * long, look = (D2 / foc) * 1.3;
-          const under = kind === 0 ? 3 : Math.max(0, pz - Z), way = kind === 0 ? 9 : Math.min((deep - wd) * long, under * 2.6 + 0.02), s2 = W0[i], n2 = W1[i], fall = W2[i];
+          const under = kind === 0 ? 3 : filled > 0 ? filled : Math.max(0, pz - Z), way = kind === 0 ? 9 : filled > 0 ? Math.min(under * 2.6, (under * long) / Math.max(0.05, -wz)) : Math.min((deep - wd) * long, under * 2.6 + 0.02), s2 = W0[i], n2 = W1[i], fall = W2[i];
           // (What lies under it goes blue-green with the way through it, and is lost some two metres down.)
           const kr = Math.exp(-way * 0.95), kg = Math.exp(-way * 0.42), kb = Math.exp(-way * 0.36), li = light.sky + light.sun * 0.5 * clamp(sun[2] * 1.4);
           let [cr, cg, cb] = [RGB[0] * kr * 0.93 + DEEP[0] * li * (1 - kr), RGB[1] * kg * 0.95 + DEEP[1] * li * (1 - kg), RGB[2] * kb * 0.96 + DEEP[2] * li * (1 - kb)];

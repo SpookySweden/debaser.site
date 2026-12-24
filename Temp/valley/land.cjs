@@ -58,8 +58,9 @@ module.exports = function land(L) {
   }
   const at = (A, x, y) => line(A, f, x + HALF, y + HALF);
   /** The ground at (x, y): its height, and how much of its uncut top is gone there (`cut`). */
-  function ground(x, y, o = O) {
+  function ground(x, y, o = O, q = 0) { // (`q`: how far apart one asks; what is narrower than that is left out, or it would show here and not there.)
     if (M.dug !== null && M.dug.has(x, y)) return M.dug.ground(x, y, o);
+    const told = (size) => (q === 0 ? 1 : smooth((size / q - 0.8) / 1.4));
     const s = share(x, y);
     let z = 0, rough = 0.03;
     if (s > 0) {
@@ -67,7 +68,7 @@ module.exports = function land(L) {
       const bare = clamp(1 - depth / 0.5);
       let slope = 0;
       if (bare > 0) { const i = clamp(Math.round(x + HALF), 2, f - 3), j = clamp(Math.round(y + HALF), 2, f - 3), k = j * f + i, gx = (L.Z[k + 2] - L.Z[k - 2]) / 4, gy = (L.Z[k + 2 * f] - L.Z[k - 2 * f]) / 4; slope = Math.sqrt(gx * gx + gy * gy); }
-      const b = bare * smooth((slope - 0.6) / 0.7);
+      const b = bare * smooth((slope - 0.6) / 0.7) * told(5);
       joints(x, y, b);
       z = curve(L.Z, f, J.x + HALF, J.y + HALF);
       // (Bare rock stands in ledges where its beds are; soil lies in low hummocks, gravel in shallow waves.)
@@ -75,10 +76,10 @@ module.exports = function land(L) {
       rough = 0.05 + 0.13 * bare;
     }
     if (s < 1) { const zw = curve(W.Z, w, x / WD + offX, y / WD + offY) + 2.2 * noise(x / 31, y / 31, seed + 216) + 0.8 * noise(x / 9, y / 9, seed + 217); z = z * s + zw * (1 - s); }
-    z += rough * (noise(x / 1.7, y / 1.7, seed + 218) + 0.5 * noise(x / 0.55, y / 0.55, seed + 219));
+    { const a = told(1.7), b = told(0.55); if (a > 0) z += rough * a * noise(x / 1.7, y / 1.7, seed + 218); if (b > 0) z += rough * b * 0.5 * noise(x / 0.55, y / 0.55, seed + 219); }
     o.cut = 0;
     const c = channel(x, y);
-    if (c.reach >= 0) { const b = bedAt(c); if (b < z) { o.cut = z - b; z = b + 0.02 * noise(x / 0.4, y / 0.4, seed + 220); } }
+    if (c.reach >= 0) { const b = bedAt(c), k = told(c.half * 1.5); if (b < z && k > 0) { o.cut = (z - b) * k; /* a small stream's banks are grown over down to the water */ const turf = c.half < 2.2 && b > c.ws + 0.07; z = z - o.cut +  0.02 * told(0.4) * noise(x / 0.4, y / 0.4, seed + 220); if (turf) o.cut = 0; } }
     o.z = z;
     return o;
   }
@@ -140,6 +141,8 @@ module.exports = function land(L) {
     for (let m = 0; m < 9; m += 1) { const h = (lo + hi) / 2; c.n = h * side; if (bedAt(c) < z) lo = h; else hi = h; }
     out[0] = a.x + dx * t - (dy / l) * hi * side; out[1] = a.y + dy * t + (dx / l) * hi * side; out[2] = z; out[3] = (dy / l) * side; out[4] = (-dx / l) * side; return true;
   }
-  return { L, M, carved, bank, ground, high, matter, grows, top, channel, share, ON, seed };
+  /** How deep the running water is at (x, y), 0 or less where there is none: asked of the river itself, not of the mesh. */
+  const wetAt = (x, y) => { const c = channel(x, y); return c.reach < 0 ? 0 : c.ws - bedAt(c); };
+  return { L, M, carved, wetAt, C, bank, ground, high, matter, grows, top, channel, share, ON, seed };
 };
 module.exports.ON = ON;

@@ -40,9 +40,9 @@ function makeFlow(n) {
     while (size > 0) {
       const k = pop(), i = k % n, j = (k / n) | 0;
       order[got++] = k;
-      if (to[k] !== k) { // (Down the steepest way among those that came before it.)
+      if (to[k] !== k) { // (Down a steep way among those that came before it. Not always the very steepest: no ground is so even, and on a net of eight ways water would run in ruled lines.)
         let best = 0;
-        for (let d = 0; d < 8; d += 1) { const a = i + DI[d], b = j + DJ[d]; if (a < 0 || b < 0 || a >= n || b >= n) continue; const q = b * n + a; if (seen[q] !== 2) continue; const s = (full[k] - full[q]) / (d & 1 ? ROOT2 : 1); if (s > best) { best = s; to[k] = q; } }
+        for (let d = 0; d < 8; d += 1) { const a = i + DI[d], b = j + DJ[d]; if (a < 0 || b < 0 || a >= n || b >= n) continue; const q = b * n + a; if (seen[q] !== 2) continue; const s = ((full[k] - full[q]) / (d & 1 ? ROOT2 : 1)) * (0.45 + 1.1 * rnd(a, b, 77)); if (s > best) { best = s; to[k] = q; } }
       }
       seen[k] = 2;
       for (let d = 0; d < 8; d += 1) { const a = i + DI[d], b = j + DJ[d]; if (a < 0 || b < 0 || a >= n || b >= n) continue; const q = b * n + a; if (seen[q]) continue; seen[q] = 1; to[q] = k; full[q] = Math.max(h[q], full[k] + 1e-4); push(q); }
@@ -144,7 +144,7 @@ function make(seed = 1, say = () => {}) {
   const rock = bedsOf(seed);
 
   // 1. THE WIDE LAND. Rock rises, unevenly; water cuts it, more where there is more of it and where the stone is soft. All of it runs off over the south edge.
-  const span = WIDE * WD, stamp = path.join(KEPT, `wide-${seed}-${stampOf(noise, bedsOf, makeFlow, creep, gather, wear, spread, runs, wideLand)}.bin`);
+  const span = WIDE * WD, stamp = path.join(KEPT, `wide-${seed}-${stampOf(noise, rnd, bedsOf, makeFlow, creep, gather, wear, spread, runs, wideLand)}.bin`);
   let h; // (Kept by itself, for it is the longest piece and the last to change.)
   if (fs.existsSync(stamp)) { const b = fs.readFileSync(stamp); h = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } else { h = wideLand(seed, rock, span); fs.mkdirSync(KEPT, { recursive: true }); fs.writeFileSync(stamp, Buffer.from(h.buffer)); }
   const n = WIDE, cell = WD, F = makeFlow(n), area = new Float64Array(n * n), hardOf = (H, m, c) => (k) => rock.hard((k % m) * c - span / 2, ((k / m) | 0) * c - span / 2, H[k]);
@@ -183,15 +183,15 @@ function make(seed = 1, say = () => {}) {
   const plane = (H, m, c, x0, y0, P, down) => {
     const low = new Float32Array(m * m).fill(1e9);
     for (const p of P) {
-      const w = wideAt(p), r = w + 3 * c, [ci, cj] = [(p[0] - x0) / c, (p[1] - y0) / c], R = Math.ceil(r / c);
+      const w = wideAt(p), r = w + 40, [ci, cj] = [(p[0] - x0) / c, (p[1] - y0) / c], R = Math.ceil(r / c);
       for (let j = Math.max(0, Math.floor(cj) - R); j <= Math.min(m - 1, cj + R); j += 1) for (let i = Math.max(0, Math.floor(ci) - R); i <= Math.min(m - 1, ci + R); i += 1) {
         const dx = (i - ci) * c, dy = (j - cj) * c, d = Math.sqrt(dx * dx + dy * dy);
         if (d > r) continue;
-        const z = p[3] - down + d * 0.012 + (d > w ? (d - w) * 0.9 : 0), k = j * m + i;
+        const z = p[3] - down + d * 0.012 + (d > w ? (d - w) * 0.55 : 0), k = j * m + i;
         if (z < low[k]) low[k] = z;
       }
     }
-    for (let k = 0; k < m * m; k += 1) if (low[k] < H[k]) H[k] = low[k];
+    for (let k = 0; k < m * m; k += 1) if (low[k] < H[k]) { H[k] = low[k]; }
   };
   for (const P of [main, ...others]) plane(h, n, WD, -ox, -oy, P, 0);
   for (let t = 0; t < 2; t += 1) { F.run(h, (k) => k < n); const hard = hardOf(h, n, cell); wear(F, n, cell, h, area, 0.0, () => 0, () => 0, (k) => 0.62 + 0.8 * hard(k)); }
@@ -213,7 +213,7 @@ function make(seed = 1, say = () => {}) {
   for (let t = 0; t < 7; t += 1) {
     FM.run(mid, edge); gather(FM, m, MD, am, (a) => { for (const [q, v] of bring) a[q] += v; });
     const st = told(mid, stoneAt(mid), m);
-    wear(FM, m, MD, mid, am, 0.06, () => 10, (k) => runs(am[k]) / (0.75 + 2.2 * st[k]), () => 1e9, edge);
+    wear(FM, m, MD, mid, am, 0.06, () => 0, (k) => runs(am[k]) / (0.75 + 2.2 * st[k]), () => 1e9, edge);
     plane(mid, m, MD, x0, x0, reach, 3.2); // (The rock floor lies some metres under the river: what it has laid down fills that.)
     creep(mid, st, m, 40, 0.05, MD);
   }
@@ -382,6 +382,8 @@ function make(seed = 1, say = () => {}) {
       const L = Math.sqrt(1 + s * s); sunM[k] = clamp(((1 + dy * 1.15) / L) * 0.5, 0, 1);
       const a = Math.sqrt(am[k]) / (4 + 160 * s); wetM[k] = clamp(a * 1.1) * 0.75;
     }
+    // (Water in the ground spreads to both sides of where it runs.)
+    for (let t = 0; t < 7; t += 1) { const b = wetM.slice(); for (let k = m + 1; k < m * m - m - 1; k += 1) wetM[k] = (b[k] * 2 + b[k - 1] + b[k + 1] + b[k - m] + b[k + m]) / 6; }
     for (let j = 1; j < f - 1; j += 1) for (let i = 1; i < f - 1; i += 1) {
       const k = j * f + i, x = x0 + i, y = x0 + j, floor = level[k] > -1e8 && Z[k] - level[k] < 2.4 && worn[k] > 0;
       const o = line(soil, m, i / 2, j / 2) * (0.8 + 0.5 * many(x / 9, y / 9, seed + 81, 3));
