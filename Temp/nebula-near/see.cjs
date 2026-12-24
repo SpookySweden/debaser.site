@@ -14,6 +14,8 @@ const WAYS = { bay: [[[0, 2.05, 2.56], [0, 1.1, 1.37], [0, 0.593, 0.742], [0.1, 
 const [WAY, LOOK] = WAYS[opt.way ?? 'bay'];
 const smoothly = (list, t) => { const at = Math.max(0, Math.min(list.length - 1.0001, t * (list.length - 1))), i = Math.floor(at), f = at - i, q = (k) => list[Math.max(0, Math.min(list.length - 1, k))]; return [0, 1, 2].map((c) => { const [a, b, d, e] = [q(i - 1)[c], q(i)[c], q(i + 1)[c], q(i + 2)[c]]; return 0.5 * (2 * b + (d - a) * f + (2 * a - 5 * b + 4 * d - e) * f * f + (3 * b - a - 3 * d + e) * f ** 3); }); };
 const nums = (s) => s.split('/').map(Number);
+// (A film: `film=10 fps=30`, in for half of it and out again by the same way; straight into ffmpeg, picture by picture.)
+if (opt.film !== undefined) { const N = Math.round(Number(opt.film) * Number(opt.fps ?? 30)); for (let n = 0; n < N; n += 1) { const u = n / (N - 1), go = u < 0.52 ? u / 0.52 : (1 - u) / 0.48, t = go < 0.5 ? 0.5 * (go / 0.5) ** 1.25 : 1 - 0.5 * ((1 - go) / 0.5) ** 1.35; pictures.push({ label: `f${n}`, law: opt.law ?? 'new', t: String(Math.max(0, Math.min(1, t))) }); } }
 if (!isMainThread) {
   const { ROOT, loader, tell, told, cloudOf, inksOf, norm } = require('./cloud.cjs'), { look, phaseAt, smooth, M, K } = require('./law.cjs');
   tell(workerData.told);
@@ -98,8 +100,6 @@ if (!isMainThread) {
   parentPort.on('message', (k) => { if (k < 0) process.exit(0); const t = Date.now(), { px, say } = draw(pictures[k]); parentPort.postMessage({ k, px, say: `${say}; ${((Date.now() - t) / 1000).toFixed(1)} s` }); });
   parentPort.postMessage({ k: -1 });
 } else {
-  // (A film: `film=10 fps=30`, in for half of it and out again by the same way; straight into ffmpeg, picture by picture.)
-  if (opt.film !== undefined) { const N = Math.round(Number(opt.film) * Number(opt.fps ?? 30)); for (let n = 0; n < N; n += 1) { const u = n / (N - 1), go = u < 0.52 ? u / 0.52 : (1 - u) / 0.48, t = go < 0.5 ? 0.5 * (go / 0.5) ** 1.25 : 1 - 0.5 * ((1 - go) / 0.5) ** 1.35; pictures.push({ label: `f${n}`, law: opt.law ?? 'new', t: String(Math.max(0, Math.min(1, t))) }); } }
   const { OUT, told } = require('./cloud.cjs'), { png } = require('../NEBULAE/png.cjs');
   const hands = Math.min(pictures.length, Number(opt.hands ?? 4)), done = new Array(pictures.length);
   let [next, left] = [0, pictures.length], [laid, ff] = [0, null];
