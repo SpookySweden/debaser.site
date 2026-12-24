@@ -174,6 +174,8 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     for (let k = 0; k < WIDE * WIDE; k += 1) at[k * SAYS + 3] = SPREAD[k];
   }
   if (any) any = climbs(wt, t, family, frame, clock, at, { from0, from1, sand0, sand1, hard0, hard1, ice0, ice1, peak0, peak1 });
+  // (High snow is never cut, whatever stands beside it: what reached over from there left small blocks on the white mountains.)
+  if (any) for (let k = 0, o = 0; k < WIDE * WIDE; k += 1, o += SAYS) if (KIND_AT[k] % BIOMES === BIOME.SNOW && at[o] > GREAT) { const f = 1 - smooth(GREAT, 1.25 * GREAT, at[o]); at[o + 1] *= f; at[o + 2] *= f; }
   if (any && readWater(wt, t, family, frame, clock)) {
     // THE ROOM: water at the samples, HALF of them past the tile's edges; between them on the finer net; the dry land shrunk, and grown back.
     for (let j = 0; j < NET; j += 1) for (let i = 0; i < NET; i += 1) {
