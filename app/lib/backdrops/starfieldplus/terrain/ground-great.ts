@@ -12,7 +12,7 @@
 import { BIOME, BIOMES } from './biome';
 import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
 import { OUT, sample, type World } from './planet';
-import { WATER, sheetOf } from './paper-sheet';
+import { FAMILIES, WATER, bakingOf, roundIn } from './paper-sheet';
 
 /** A step's height (heights). */
 export const GREAT = 0.36;
@@ -25,7 +25,16 @@ export const WIDE = TILE + 2 * REACH;
 export const SAYS = 6;
 /** Which of them says how much water there is about. */
 export const WATERY = 5;
-export type Great = { of: Float32Array; any: boolean };
+export type Great = {
+  of: Float32Array;
+  any: boolean;
+  /** Which baking of the world's ground and which families of kinds it was read from; some of the ground past its edges was not there in full: read again, so many times so far, last at this clock. */
+  baking: number;
+  family: number;
+  rough: boolean;
+  tries: number;
+  at: number;
+};
 
 const smooth = (from: number, to: number, x: number): number => {
   const t = (x - from) / (to - from);
@@ -95,21 +104,28 @@ function evened(A: Float32Array, say: Float32Array, by: number[], out: Float32Ar
 }
 const P = new Float64Array(3);
 
-/** What one map says of tile `t` (of level GREAT_LEVEL); kept with its smooth ground. */
+/** What one map says of tile `t` (of level GREAT_LEVEL); kept with it. */
 export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: number, clock: number): Great {
-  const s = sheetOf(wt, t, family, frame, clock);
-  if (s.great !== undefined) return s.great;
+  const was = t.great, baking = bakingOf(wt);
+  if (was !== undefined && was.baking === baking && was.family === FAMILIES.id) {
+    if (!was.rough || was.tries >= 4 || clock - was.at <= 0.4) return was;
+    was.at = clock;
+    if (!roundIn(wt, t, frame, null, clock)) return was;
+  }
   const w = wt.world, steps = TILE - 1, at = new Float32Array(WIDE * WIDE * SAYS);
   let any = false;
   const middle = middleOf(w), cold = w.kind === 'ice';
   const limit = (least: number, times: number): number => Math.max(least, times * middle);
   const [ice0, ice1, sand0, sand1, hard0, hard1] = [limit(2.4, 0.9), limit(4, 1.5), limit(3.4, 1.9), limit(6.5, 3.7), limit(3.8, 1.1), limit(6.2, 1.7)];
   const [from0, from1, peak0, peak1] = cold ? [limit(2.1, 0.8), limit(3.6, 1.3), limit(3.5, 1.3), limit(7, 2.6)] : [limit(2.1, 0.6), limit(3.6, 1), limit(3.5, 1), limit(7, 2)];
+  about(wt, t, frame);
   // The land itself, and how steep: its own samples, and past its edges the next tiles'.
   for (let j = 0, o = 0, k = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, o += SAYS, k += 1) {
     const x = i - REACH, y = j - REACH;
     let q = t, u = x, v = y;
-    if (x < 0 || y < 0 || x >= TILE || y >= TILE) {
+    const by = besideAt(x, y);
+    if (by !== null) { q = by; u = x - ((x < 0 ? -1 : x > steps ? 1 : 0) * steps); v = y - ((y < 0 ? -1 : y > steps ? 1 : 0) * steps); }
+    else if (x < 0 || y < 0 || x >= TILE || y >= TILE) {
       facePoint(t.face, t.a0 + (x / steps) * t.side, t.b0 + (y / steps) * t.side, P);
       faceOf(P[0], P[1], P[2]);
       q = finest(wt, FA[0], FA[1], FA[2], t.level, frame);
@@ -201,8 +217,8 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     evened(TOPS, ALL, BOX, SPREAD);
     for (let k = 0; k < WIDE * WIDE; k += 1) at[k * SAYS + 3] = SPREAD[k];
   }
-  const out = { of: at, any };
-  s.great = out;
+  const out = { of: at, any, baking, family: FAMILIES.id, rough: ROUGH.is, tries: (was?.tries ?? 0) + 1, at: clock };
+  t.great = out;
   return out;
 }
 /**
@@ -259,9 +275,24 @@ function longOnly(at: Float32Array): void {
 }
 /** The places round one that say whether it stands alone: 0.005 to 0.006 radii off. */
 const ROUND = [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]] as const;
+/** The tile in hand and the eight round it, where they lie on one face and are as fine: then its margin is read straight off theirs, sample by sample (null: the long way round, over the face's edge). */
+const BESIDE: (Tile | null)[] = new Array<Tile | null>(9).fill(null);
+const ROUGH = { is: false };
+function about(wt: WorldTiles, t: Tile, frame: number): void {
+  ROUGH.is = false;
+  for (let n = 0; n < 9; n += 1) {
+    const a = t.a0 + ((n % 3) - 0.5) * t.side, b = t.b0 + (((n / 3) | 0) - 0.5) * t.side;
+    const q = n === 4 ? t : a < -1 || b < -1 || a > 1 || b > 1 ? null : finest(wt, t.face, a, b, t.level, frame);
+    if (q !== null && q.level < t.level) ROUGH.is = true;
+    BESIDE[n] = q !== null && q.level === t.level && q.face === t.face ? q : null;
+  }
+}
+const besideAt = (x: number, y: number): Tile | null => BESIDE[(y < 0 ? 0 : y > TILE - 1 ? 6 : 3) + (x < 0 ? 0 : x > TILE - 1 ? 2 : 1)];
 function wetIn(wt: WorldTiles, t: Tile, x: number, y: number, family: Uint8Array, frame: number): number {
+  const steps = TILE - 1, by = besideAt(x, y);
   let q = t, u = x, v = y;
-  if (x < 0 || y < 0 || x >= TILE || y >= TILE) {
+  if (by !== null) { q = by; u = x - ((x < 0 ? -1 : x > steps ? 1 : 0) * steps); v = y - ((y < 0 ? -1 : y > steps ? 1 : 0) * steps); }
+  else if (x < 0 || y < 0 || x >= TILE || y >= TILE) {
     facePoint(t.face, t.a0 + (x / (TILE - 1)) * t.side, t.b0 + (y / (TILE - 1)) * t.side, P);
     faceOf(P[0], P[1], P[2]);
     q = finest(wt, FA[0], FA[1], FA[2], t.level, frame);

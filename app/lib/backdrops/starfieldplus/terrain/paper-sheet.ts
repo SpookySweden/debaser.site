@@ -7,7 +7,6 @@
 import { BIOMES, isSea } from './biome';
 import type { World } from './planet';
 import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
-import type { Great } from './ground-great';
 import type { Net } from './ground-net';
 
 const STEPS = TILE - 1;
@@ -28,8 +27,6 @@ export type Sheet = {
   net?: Net;
   /** ...and how its ground climbs, some way past its edges too (ground-net.ts `climbsOf`), once that is asked. */
   climbs?: Float32Array;
-  /** ...and what its great steps are (ground-great.ts), on the one map that says so. */
-  great?: Great;
   /** The one kind it is all over, or -1. */
   single: number;
   /** Which kinds are drawn alike, when it was laid (`FAMILIES`). */
@@ -66,7 +63,7 @@ export const FAMILIES = { id: 0 };
 export const COVER: { at: ((world: World, tile: Tile, kinds: Uint8Array) => void) | null } = { at: null };
 
 /** Which baking of its ground a world is at: another while its tiles are baked again (its rivers in, its turning edited) and once they all are, so that a surface laid beside a tile still to come is laid again. */
-const bakingOf = (wt: WorldTiles): number => (wt.again ?? 0) * 2 + (wt.stale.length === 0 ? 1 : 0);
+export const bakingOf = (wt: WorldTiles): number => (wt.again ?? 0) * 2 + (wt.stale.length === 0 ? 1 : 0);
 
 /** Whether the ground past a tile's edges is there in full by now (asked for, where it isn't: a level a time): only then is its surface worth laying again. (Laid again without, it cost a slow drag most of its time.) */
 export function roundIn(wt: WorldTiles, t: Tile, frame: number, was: Sheet | null, clock: number): boolean {

@@ -20,6 +20,7 @@ import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
+import type { Great } from './ground-great';
 import type { Sheet } from './paper-sheet';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
@@ -73,6 +74,8 @@ export type Tile = {
   castTries: number;
   castBorn: number;
   castAt: number;
+  /** THE NEW GROUND: where great steps stand on it, on the tiles that say so (ground-great.ts), once that is asked. */
+  great?: Great;
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */

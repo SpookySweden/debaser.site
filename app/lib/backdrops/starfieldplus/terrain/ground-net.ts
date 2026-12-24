@@ -503,7 +503,7 @@ function mapsReady(t: Tile): boolean {
   for (let n = 0; n < (t.level < GREAT_LEVEL ? 4 : 1); n += 1) {
     let q: Tile | null = t.level < GREAT_LEVEL ? t.children[n] : t;
     while (q !== null && q.parent !== null && q.level > GREAT_LEVEL) q = q.parent;
-    if (q === null || q.asked || (q.sheet !== null && q.sheet.great !== undefined)) continue;
+    if (q === null || q.asked || q.great !== undefined) continue;
     if (!timeLeft()) return false;
     const from = C.now();
     mapOf(t, n);
