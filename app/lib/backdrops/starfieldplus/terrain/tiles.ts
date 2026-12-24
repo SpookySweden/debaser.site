@@ -18,13 +18,14 @@ import { GROWN as BEDS } from './grown/bedded';
 import { RELIEF_LAID } from './grown/dry';
 import { COVER, combedAt, groundUnder } from './grown/dunes';
 import { LEFT } from './grown/floor';
+import { BEFORE, FAN, NOWHERE, landed, liesOn, muddy } from './grown/deltas';
 import { smooth, sweep, tidy, type Water } from './grown/life';
 import { DRY, FALLEN, LIP, fallAt } from './grown/seas';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { LAID, nearIsle, onIsle } from './grown/reefs';
-import { OUT, RELIEF, sample, type World } from './planet';
+import { OUT, RELIEF, sample, sampleBare, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 import { UNDER, landUnder } from './under';
@@ -149,7 +150,7 @@ const RIVER_GREEN_LEAST = 0.0022;
 
 /** The world's own fine noise on the grown land, from its samples down: `UNDER`'s height and slope take it up. Whole at the water's edge (the coast is the world's own), and elsewhere by how steep the land is: rough mountains, quiet plains. */
 function fineOver(w: World, x: number, y: number, z: number, fp: number): void {
-  const h = sample(w, x, y, z, fp, true);
+  const h = sampleBare(w, x, y, z, fp, true);
   const [gx, gy, gz] = [OUT[1], OUT[2], OUT[3]];
   const rock = BRUSH_ROCK[0];
   const less = sample(w, x, y, z, GROWN_FINE, true);
@@ -405,14 +406,25 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
     LAID[0] = 0;
     if (nearIsle(w.reefs, P[0], P[1], P[2]) || (UNDER[0] < 0 && UNDER[0] > -0.2)) sample(w, P[0], P[1], P[2], fp, true);
     if (onIsle(w)) grown = false;
+    // (No coral in a river's mud.)
+    else if (w.deltas !== undefined && LAID[0] !== 0 && muddy(w.deltas, P[0], P[1], P[2])) LAID[0] = 0;
   }
   landUnder.on = grown;
   let h: number;
+  /** DELTAS: what lies here of what a river built (0: nothing). */
+  let lies = 0;
   // (CANYONS IN BEDS: where the beds have made the land steeper, how steep it is without them.)
   const wall = grown && BEDS.beds && Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]) > UNDER[17] * 1.2 + 2 ? UNDER[17] * RELIEF * (w.eight ? 3 : 1) : -1;
   if (grown) {
-    if (fp < GROWN_FINE && UNDER[16] <= 0 && !plainFloor(w)) fineOver(w, P[0], P[1], P[2], fp);
+    if (fp < GROWN_FINE && UNDER[16] <= 0 && !plainFloor(w)) {
+      // (DELTAS: the fine noise is the old ground's. What the river built lies over it.)
+      const built = w.deltas !== undefined && FAN[0] > NOWHERE;
+      if (built) for (let n = 0; n < 4; n += 1) UNDER[n] = BEFORE[n];
+      fineOver(w, P[0], P[1], P[2], fp);
+      if (built) UNDER[0] = landed(UNDER[0], UNDER, 1, true);
+    }
     h = UNDER[0];
+    if (w.deltas !== undefined) lies = liesOn(w, h, P[0], P[1], P[2]);
     // (ICE: a lake's face is level, whatever its bed.)
     if (UNDER[9] > 0 && h < UNDER[9]) {
       h = UNDER[9];
@@ -452,9 +464,12 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
   }
   // (ICE has its own word on where snow lies, and on what its lakes are.)
   const lake = grown && UNDER[9] > 0;
-  const floor = w.seas !== undefined && LEFT.floor;
+  // (DELTAS: what lies on the land a river built, over a dried floor too: the river washes it.)
+  if (lies > 0 && !isSea(biome) && !frozenAt(w, biome, P[0], P[1], P[2], h)) biome = lies === 1 ? BIOME.SAND : lies === 2 ? BIOME.WETLAND : BIOME.GRASS;
+  else lies = 0;
+  const floor = w.seas !== undefined && LEFT.floor && lies === 0;
   // (Not on the floor a sea left, nor in a lake that is paid for: `grownRiver` says whether that is frozen.)
-  if (grown && UNDER[10] > 0 && landUnder.ice !== null && !floor && UNDER[16] <= 0) biome = lake ? (landUnder.ice.frozen(w, P[0], P[1], P[2], h) ? BIOME.SEA_ICE : BIOME.SHELF) : landUnder.ice.kind(w, P[0], P[1], P[2], h, bs, fp, biome);
+  if (grown && UNDER[10] > 0 && landUnder.ice !== null && !floor && lies === 0 && UNDER[16] <= 0) biome = lake ? (landUnder.ice.frozen(w, P[0], P[1], P[2], h) ? BIOME.SEA_ICE : BIOME.SHELF) : landUnder.ice.kind(w, P[0], P[1], P[2], h, bs, fp, biome);
   // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
   // (THE SEAS THAT SHRINK: a dried floor has its own relief, its cracks and ridges, and stays over the water; no dune blows over it.)
   if (floor) {
@@ -464,7 +479,7 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
       if (w.eight) t.raw[k * 3 + n] += RELIEF_LAID[n + 1];
     }
   }
-  const sand = floor || lake ? 0 : sandOf(w, h, wall < 0 ? bs : own);
+  const sand = floor || lake || lies > 0 ? 0 : sandOf(w, h, wall < 0 ? bs : own);
   if (sand > 0) {
     if (w.dunes) {
       // (GROWN.dunes: combed by the world's own wind, and what lies there goes with it.)

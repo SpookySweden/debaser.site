@@ -5,11 +5,12 @@
  * neighbour that is not in yet it goes out again over `FADE` samples, so that no joint between a fine and a coarse piece is a line in the picture. Nothing is grown by asking.
  */
 import { snoise } from '../noise';
-import { OUT, sample, type World } from '../planet';
+import { OUT, sampleBare, type World } from '../planet';
 import { faceOf, facePoint, FA, GROWN_FINE, UNDER } from '../tiles';
 import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
 import { LAKE, lakeAt } from './lakes';
+import { ARM_FROM, BEFORE, FAN, NOWHERE, fanAt, landed } from './deltas';
 import { DRY, FALLEN, LIP, fallAt, floorShare } from './seas';
 import { read, smooth } from './grid';
 import { tongueUnder } from './ice';
@@ -242,7 +243,7 @@ const WELL_UNDER = 0.4;
 /** THE SEAS THAT SHRINK: a dried floor falls to its last water far more gently than the water's bed goes on under it, and read by a curve through samples that line ran in teeth. So by the water the floor is the world's own, as fine as it is looked at. */
 function byLastWater(w: World, x: number, y: number, z: number, wide: number): void {
   if (w.seas === undefined || !fallAt(w.seas, x, y, z, false) || FALLEN[1] < 0.5) return;
-  const h = sample(w, x, y, z, wide > GROWN_FINE ? wide : GROWN_FINE, true);
+  const h = sampleBare(w, x, y, z, wide > GROWN_FINE ? wide : GROWN_FINE, true);
   const k = floorShare(w) * smooth(LIP * AS_GROWN, LIP * AS_OWN, h);
   // (No water where the world's own floor is dry: between two samples the curve dips after a steep bank.)
   if (h > DRY && UNDER[0] < DRY) UNDER[0] = DRY;
@@ -252,9 +253,25 @@ function byLastWater(w: World, x: number, y: number, z: number, wide: number): v
   UNDER[17] += (Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) - UNDER[17]) * k;
 }
 
+/** DELTAS: what a great river has built at its mouth, laid on the grown land; its arms are rivers as the others are. */
+function onDelta(w: World, x: number, y: number, z: number, wide: number): void {
+  if (!fanAt(w, x, y, z, wide)) return;
+  // (On land that was sea no other river runs: its line went on over the water.)
+  if (FAN[0] > 0 && UNDER[0] <= 0) UNDER[5] = 0;
+  for (let m = 0; m < 4; m += 1) BEFORE[m] = UNDER[m];
+  UNDER[0] = landed(UNDER[0], UNDER, 1, true);
+  if (FAN[6] >= wide * ARM_FROM && (UNDER[5] <= 0 || FAN[5] - FAN[6] < UNDER[4] - UNDER[5])) {
+    UNDER[4] = FAN[5];
+    UNDER[5] = FAN[6];
+  }
+  // (The beds in the rock have made none of its slope.)
+  if (UNDER[0] !== BEFORE[0]) UNDER[17] = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
+}
+
 /** The grown land under a unit point, seen with samples `wide` radians apart, into `UNDER` (tiles.ts); false where this world has none yet. */
 export function groundAt(land: Land, x: number, y: number, z: number, wide: number): boolean {
   const { world, kept } = land;
+  if (land.w.deltas !== undefined) FAN[0] = NOWHERE;
   if (world === null) return false;
   const ready = readyOf(land, world);
   faceOf(x, y, z);
@@ -369,6 +386,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     if (LAKE[0] > -0.499 && UNDER[0] < LAKE[1] + DRY && !(UNDER[4] < UNDER[5])) UNDER[0] = LAKE[1] + DRY;
   } else if (ready.tilt !== null) throughBeds(land.w, ready.tilt, x, y, z, wide);
   if (land.w.seas !== undefined && UNDER[0] < LIP && UNDER[0] > -WELL_UNDER) byLastWater(land.w, x, y, z, wide);
+  if (land.w.deltas !== undefined) onDelta(land.w, x, y, z, wide);
   return true;
 }
 

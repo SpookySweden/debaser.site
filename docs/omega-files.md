@@ -129,6 +129,16 @@ On sand worlds, and a little on green ones, a sea is as large as its rain can pa
 | `floor.ts` | what lies on a dry floor: `biome.ts` asks it, in the words of `dry.ts` |
 | `lakes.ts` | the few large lakes of grown land that are paid for: one shore and one level for every piece and tile (needs `GROWN.rain` too) |
 
+## Deltas (`starfieldplus/terrain/grown/`, 2026-12-24; off: `GROWN.deltas` in `deltas.ts`; needs `GROWN.rain`)
+
+Where a great river ends it builds land out into the shallows, four to nine arms through it. Its check: `Temp/check-deltas.cjs`; its bench and film: `Temp/deltas/`; the report: `docs/lanes/deltas/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `deltas.ts` | the switch; a delta as it is kept (`World.deltas`) and read (`fanAt`, `landed`, `liesOn`). `planet.ts` `sample` and `ground.ts` both lay it on their height; `sampleBare` is the height without it: whatever is worked out once and kept (rain, rivers, inks) asks that |
+| `deltas-make.ts` | which rivers have a mouth (`mouthsIn`, once a world), which pieces of land one needs (`fanNeeds`), and one worked out in short steps (`fanSteps`) |
+| `live.ts`, `helper.ts` | when: in orbit, after REGION; the one he may come down by before COUNTRY, the others after it; it eases in over 0.8 s as late land does |
+
 ## What moves
 
 | File | What it does | Whose next work is here |

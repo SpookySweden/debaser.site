@@ -7,23 +7,29 @@ import { makeSafeHelper, type ToBake } from '../bake-thread';
 import type { World } from '../planet';
 import { landUnder } from '../tiles';
 import { banksAt } from './banks';
+import { type Fan } from './deltas';
+import { fanSteps } from './deltas-make';
 import { groundAt } from './ground';
 import { GROWN, iceKind, lakeFrozen } from './ice';
 import { isGrown, makeLand, pieceSteps, worldSteps, type Land, type Piece, type WorldLand } from './pieces';
 
 export type ToLand =
-  /** Grow the whole world's coarse land (`name` -1) or a piece. */
+  /** Grow the whole world's coarse land (`name` -1), a piece, or a delta (its mouth's number from `FIRST_FAN` down). */
   | { type: 'land-grow'; id: number; name: number }
   | { type: 'land-drop'; id: number }
   /** What another helper grew, or this one let go of; and what is to be let go. */
-  | { type: 'land-have'; world: WorldLand | null; pieces: Piece[] }
+  | { type: 'land-have'; world: WorldLand | null; pieces: Piece[]; fans?: Fan[] }
   | { type: 'land-forget'; names: number[] };
 export type FromLand =
   | { type: 'land-world'; id: number; world: WorldLand; ms: number }
   | { type: 'land-piece'; id: number; piece: Piece; ms: number }
+  /** (Null: no delta stands there after all.) */
+  | { type: 'land-fan'; id: number; k: number; fan: Fan | null; ms: number }
   /** An error inside: this world keeps today's land. (The tiles go on.) */
   | { type: 'land-failed'; id: number };
 
+/** A job of this name is mouth 0, the one under it mouth 1. */
+export const FIRST_FAN = -2;
 /** A slice of growing, at the most (milliseconds; a step already begun is ended: up to about a dozen on a laptop). */
 export const SLICE_MS = 5;
 /** Where tiles are waiting in a row, so many are baked between two slices. */
@@ -51,7 +57,7 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
   let world: World | null = null;
   let land: Land | null = null;
   let jobs: { id: number; name: number }[] = [];
-  let doing: { id: number; name: number; steps: Generator<undefined, WorldLand | Piece>; ms: number } | null = null;
+  let doing: { id: number; name: number; steps: Generator<undefined, WorldLand | Piece | Fan | null>; ms: number } | null = null;
   let going = false;
   let tiles = 0;
 
@@ -61,7 +67,7 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
     if (doing === null) {
       const job = jobs.shift();
       if (job === undefined || land === null) return;
-      doing = { ...job, steps: job.name < 0 ? worldSteps(land.w) : pieceSteps(land, job.name), ms: 0 };
+      doing = { ...job, steps: job.name <= FIRST_FAN ? fanSteps(land, FIRST_FAN - job.name) : job.name < 0 ? worldSteps(land.w) : pieceSteps(land, job.name), ms: 0 };
     }
     const from = now();
     const { id, name } = doing;
@@ -72,7 +78,12 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
       if (step.done === true) {
         const { ms } = doing;
         doing = null;
-        if (name < 0) {
+        if (name <= FIRST_FAN) {
+          const fan = step.value as Fan | null;
+          if (fan !== null) land?.w.deltas?.fans.push(fan);
+          const away = fan === null ? null : copyOf(fan);
+          post({ type: 'land-fan', id, k: FIRST_FAN - name, fan: away?.made ?? null, ms } satisfies FromLand, away?.buffers ?? []);
+        } else if (name < 0) {
           const grown = step.value as WorldLand;
           (land as Land).world = grown;
           landUnder.turn += 1;
@@ -108,6 +119,8 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
       if (msg.world !== null) land.world = msg.world;
       landUnder.turn += 1;
       for (const p of msg.pieces) land.kept.set(p.name, p);
+      const { deltas } = land.w;
+      if (deltas !== undefined) for (const f of msg.fans ?? []) if (!deltas.fans.some((o) => o.k === f.k)) deltas.fans.push(f);
     } else if (msg.type === 'land-forget') for (const n of msg.names) land?.kept.delete(n);
     else {
       if (msg.type === 'init' && msg.world !== world) {

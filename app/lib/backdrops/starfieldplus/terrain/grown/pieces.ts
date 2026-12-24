@@ -14,6 +14,7 @@ import { GROWN as BEDS } from './bedded';
 import { bankIn, bedsIn, heldIn } from './beds';
 import { cutIn } from './canyon';
 import { coarseOf } from './coarse';
+import { mouthsIn } from './deltas-make';
 import { makeRim, openDoors } from './doors';
 import { LAKE, lakeAt, lakesIn, type Lakes } from './lakes';
 import { GROWN, iceOn, isIced, worldIce } from './ice';
@@ -60,7 +61,7 @@ const ICE_TOUCHES = 0.012;
 const SHORE = 0.0015;
 
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
-export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; /** How much rain falls on all the land a cell's water comes from, in the middle (0 to 1): what the river there is fed by. */ fed: Float32Array; rec: Int32Array; at: Float32Array; /** THE SEAS THAT SHRINK: its lakes (null: none, or the switch is off). */ lakes: Lakes | null } & Partial<Rocks> & Partial<WorldIce>;
+export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; /** How much rain falls on all the land a cell's water comes from, in the middle (0 to 1): what the river there is fed by. */ fed: Float32Array; rec: Int32Array; at: Float32Array; /** THE SEAS THAT SHRINK: its lakes (null: none, or the switch is off). */ lakes: Lakes | null; /** DELTAS: its mouths, the strongest first (deltas-make.ts; null: none, or the switch is off). */ mouths: Float64Array | null } & Partial<Rocks> & Partial<WorldIce>;
 /** ICE (`ice.ts`), where that law speaks: how thick it lies, what each place wins or loses in a year, the ice that runs there and that ran in the colder time, the world's own sky. */
 export type WorldIce = { ice: Float32Array; bal: Float32Array; iceQ: Float32Array; iceWas: Float32Array; sky: Float32Array; /** On a frozen world: its tongues (`flow.ts`), how far each cell is from its sheet's edge, and the land at large under it. */ flow?: Float32Array; deep?: Float32Array; base?: Float32Array; /** What each place wins or loses by the land at large, before its sheets' lobes. */ large?: Float32Array };
 /** Warmth and rain change slowly: every eighth sample is asked. */
@@ -242,7 +243,13 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   }
   const fed = Float32Array.from(area, (v, c) => (all[c] > 0 ? Math.max(0, v / all[c] - DEW) : 0));
   const s2 = SIZE[0] * SIZE[0];
-  const land: WorldLand = { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), fed, rec: rec.slice(), at, lakes: found === null ? null : found.lakes, ...(BEDS.beds ? rocksOf(w, h, crest, wet, heat, at) : {}) };
+  const water = Float32Array.from(area, (v) => v * s2);
+  let mouths: Float64Array | null = null;
+  if (w.deltas !== undefined) {
+    yield;
+    mouths = mouthsIn(own, h, water, rec, wet, heat, at, size, next, order, way.count, held === null ? null : held.level);
+  }
+  const land: WorldLand = { h, own, crest, up, lift, heat, wet, area: water, fed, rec: rec.slice(), at, lakes: found === null ? null : found.lakes, mouths, ...(BEDS.beds ? rocksOf(w, h, crest, wet, heat, at) : {}) };
   if (isIced(w)) worldIce(w, land, order, way.count, size, next, far);
   return land;
 }

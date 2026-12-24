@@ -30,6 +30,7 @@ import { OLD, SHAPE, agedKind, drownedAt } from './drowned';
 import { hueAge } from './hue';
 import { SMOOTHED, askPans, isBareUpland, pansOf, saltAt } from './salt';
 import { GROWN as DRIED, drySteps } from './grown/dry';
+import { GROWN as BUILT, canBuild, fanAt, landed, type Deltas } from './grown/deltas';
 import { GROWN as SHRUNK, canShrink, fallAt, movedBy, type Seas } from './grown/seas';
 import { bookSteps } from './grown/seas-book';
 import { GROWN as REEFS, LAID, reefSteps, reefsAt, type Reefs } from './grown/reefs';
@@ -104,6 +105,8 @@ export type World = {
   grown: boolean;
   /** Made with THE SEAS THAT SHRINK's switch on (grown/seas.ts): how far each of its seas has fallen, which `sample` moves every height by. */
   seas?: Seas;
+  /** Made with DELTAS' switch on (grown/deltas.ts): what its great rivers have built at their mouths, as far as it is worked out. */
+  deltas?: Deltas;
   /** ...and that its old seas wore their floors smooth: no crater under them, or each is a round pool once the sea has gone. */
   worn?: boolean;
   /** Made with GROWN.dunes on: its sand is combed by its own wind (grown/dunes.ts). */
@@ -330,6 +333,7 @@ export function* worldSteps(
     });
     if (reefs !== undefined) world.reefs = reefs;
   }
+  if (BUILT.deltas && canBuild(world)) world.deltas = { fans: [] };
   return world;
 }
 
@@ -420,6 +424,16 @@ const smoothSlope = (edge0: number, edge1: number, x: number): number => {
  * height. Without `withSlope` the slope in OUT is left as it was (cheaper: the tiles work it out from their neighbours).
  */
 export function sample(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  const h = sampleBare(w, x, y, z, footprint, withSlope);
+  if (w.deltas === undefined || w.deltas.fans.length === 0 || !fanAt(w, x, y, z, footprint)) return h;
+  const to = landed(h, OUT, 1, withSlope);
+  if (withSlope && to !== h) RAW.set(OUT.subarray(1, 4));
+  OUT[0] = to;
+  return to;
+}
+
+/** The same without what its rivers have built at their mouths (grown/deltas.ts): what the rain, the rivers and whatever is worked out once and kept are made from, so that none of it hangs on which deltas are there already. */
+export function sampleBare(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
   if (w.reefs !== undefined) LAID[1] = 1;
   const h = sampleBefore(w, x, y, z, footprint, withSlope);
   return w.seas === undefined ? h : movedBy(w.seas, x, y, z, h, withSlope, OUT, RAW);

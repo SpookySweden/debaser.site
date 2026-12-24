@@ -8,14 +8,14 @@
 import { smooth } from './grid';
 import { CLIMATE, climateAt } from '../biome';
 import { snoise } from '../noise';
-import { sample, type World } from '../planet';
+import { sampleBare, type World } from '../planet';
 import { floorShare } from './seas';
 
 /** Rounded to a millionth, or so. */
 const even = (v: number): number => Math.floor(v * 1048576 + 0.5) / 1048576;
 
 /** The world's own height at a place, seen with this footprint. */
-export const ownHeight = (w: World, x: number, y: number, z: number, fp: number): number => even(sample(w, x, y, z, fp, false));
+export const ownHeight = (w: World, x: number, y: number, z: number, fp: number): number => even(sampleBare(w, x, y, z, fp, false));
 
 /** The warmth at the sea's height (degrees) and the rain (0 to 1) at a place, into `SKY`. */
 export const SKY = new Float64Array(2);
