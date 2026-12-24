@@ -48,6 +48,14 @@ function home(L, { w, h, minute = 24, cycle = 60, which = 0, changes = {} }) {
 function clouds(p) {
   const { L } = p, g = p.sky(), SL = L.of('cyclical/sun-lives.ts'), GT = L.of('cyclical/gas-there.ts'), N = L.of('cyclical/nebula-deal.ts');
   const { ignite, tau } = L.of('cyclical/fate.ts').fateOf(p.state.phase.life.fate), field = L.of('cyclical/field.ts').fieldFor(g.portrait.field.kind, g.portrait.field.seed, g.portrait.field.radius, 'young');
+  // (SUNS LIVE AND DIE: once its suns' book is written its clouds are its crowds', `cyclical/nebula-hookup.ts`.)
+  const { livedBy } = L.of('starfieldplus/sun-now.ts');
+  for (let k = 0; k < 400 && livedBy(g) === null && L.of('starfieldplus/sun-now.ts').SUNS_LIVE.on; k += 1) p.step();
+  const lived = livedBy(g);
+  if (lived !== null) {
+    const lives = L.of('cyclical/book.ts').livesOf(lived.book), gas = L.of('cyclical/purse.ts').gasByBook(lived.book, g.systems, L.of('cyclical/fate.ts').fateOf(p.state.phase.life.fate), field), all = N.allOf(g.systems, gas, g.portrait.field.seed, lives);
+    return (f) => N.standingAt(all, g.systems, gas, f);
+  }
   const lives = SL.standInLives(g.systems, field, ignite, tau);
   return (f) => N.nebulaeAt(g.systems, GT.standInGas(field, lives, g.systems.length), g.portrait.field.seed, lives, f);
 }

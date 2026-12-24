@@ -951,7 +951,7 @@ const bankOut = () => ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy,
  * down, and the frames after ran it uncompiled.
  */
 const LOOSE = new Set<string>();
-const ANY_NUMBER = new Set('cx cy r camK focal skyIn upX upY upZ dip Lx Ly Lz heartX heartY heartZ heartOn skyS skyLit twilight lim2 kp D kRelief closeIn crisp starIn Px Py Pz deckIn sunLon drift clock thick hazeK perSN reach2 duskK twi1 twi2 mainK'.split(' '));
+const ANY_NUMBER = new Set('cx cy r camK focal skyIn upX upY upZ dip Lx Ly Lz heartX heartY heartZ heartOn skyS skyLit twilight lim2 kp D kRelief closeIn crisp starIn Px Py Pz deckIn sunLon drift clock thick hazeK perSN reach2 duskK twi1 twi2 mainK honest moonSide moonX moonY moonZ'.split(' '));
 function loosen(name: string, numbers: object): void {
   if (LOOSE.has(name)) return;
   LOOSE.add(name);
@@ -1987,10 +1987,12 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   }
   // SECOND SUNS 4: the light that is left as the suns sink (`nightlight.ts`): asked for once any ground in the picture may be in it.
   const darkens = read && covered && v.inks === undefined && muCam < EVEN_FROM + 0.2;
+  // (SECOND SUNS 7: under the evening's sky the live ground's slopes have a side by night only from a light that stands there: how much of that is in.)
+  const honest = EVENING.on && covered && !read && v.inks === undefined ? skyS : 0;
   let moon: NightLight | null = null;
   let lead = 1;
   const nights = covered ? (v.nightLights ?? []).map((o) => ({ ...o, strength: o.strength * upBy(o.x * upX + o.y * upY + o.z * upZ - dip) })) : [];
-  if (darkens) {
+  if (darkens || honest > 0) {
     let next: NightLight | null = null;
     for (const o of nights) {
       if (o.strength <= 0.01) continue;
@@ -2009,6 +2011,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     lightsThere(covered ? SUNLIGHT.map((s) => { sunlightAt(s, s.x * upX + s.y * upY + s.z * upZ - dip, there); return { x: s.x, y: s.y, z: s.z, ink: there.ink, strength: there.strength }; }) : [], nights);
   }
   const [moonX, moonY, moonZ] = moon === null ? [0, 0, 0] : [M[0] * moon.x + M[1] * moon.y + M[2] * moon.z, M[3] * moon.x + M[4] * moon.y + M[5] * moon.z, M[6] * moon.x + M[7] * moon.y + M[8] * moon.z];
+  const moonSide = moon === null ? 0 : 2.2 * honest * Math.sqrt(moon.strength) * lead;
   const twi1 = thick * Math.max(0, 1 - Math.abs(mu1) / 0.3) * (second === undefined ? 1 : second.lit1);
   const twi2 = second === undefined ? 0 : thick * Math.max(0, 1 - Math.abs(mu2) / 0.3) * second.lit2;
   const twilight = twi1 > twi2 ? twi1 : twi2;
@@ -2206,10 +2209,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (SECOND SUNS: the clouds' shadows from the brighter of the two, where that one is up.)
   const main = two ? mainSun() : null;
   const mainK = two ? mainShare() : 0;
-  const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK };
+  const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK, honest, moonSide, moonX, moonY, moonZ };
   loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
-    const { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK } = sampleNumbers;
+    const { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK, honest, moonSide, moonX, moonY, moonZ } = sampleNumbers;
     const y = y0 + gj * SN;
     const vy = (y + 0.5 - cy) / r;
     let last: Tile | null = null;
@@ -2572,7 +2575,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           } else {
             const rho = Math.sqrt(qx * qx + qz * qz);
             const east = rho > 1e-6 ? ((nx * qz - nz * qx) / rho) * up : 0;
-            star = up * 0.7 + east * 1.7 + (tv - 0.4) * 0.5;
+            star = up * 0.7 + east * 1.7 * (1 - honest) + (tv - 0.4) * 0.5;
+            // (By the moon that is up, as it stands to the slope against level ground.)
+            if (moonSide > 0) star += ((nx * moonX + ny * moonY + nz * moonZ) * up - (qx * moonX + qy * moonY + qz * moonZ)) * moonSide;
           }
           tv = tv * day + (0.55 + (star > 0 ? star : 0) * starIn) * (1 - day);
         }
