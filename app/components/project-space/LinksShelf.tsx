@@ -122,7 +122,7 @@ export default function LinksShelf({ repository, projectId, canEdit, onChanged }
               />
             ) : (
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <a href={link.url} target="_blank" rel="noopener noreferrer nofollow ugc" title={link.url} className="break-all text-key underline hover:bg-pointed max-sm:inline-flex max-sm:min-h-tap max-sm:items-center">
+                <a href={link.url} target="_blank" rel="noopener noreferrer nofollow ugc" title={link.url} className="break-all text-key underline hover:bg-pointed max-sm:inline-flex max-sm:min-h-tap max-sm:items-center" {...explain('Opens this address in a new tab.', 'It goes to another site, added by someone on this project.')}>
                   {link.title}
                 </a>
                 {link.body === '' ? null : <span className="text-ink">:: {link.body}</span>}
