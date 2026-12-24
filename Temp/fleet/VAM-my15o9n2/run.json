@@ -1,0 +1,26 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51523079844",
+ "sha": "483f0ac501f0a278f37884ca9241c2828966ffb0",
+ "jobs": [
+  {
+   "name": "echo after-main; R=$PWD; git worktree add -q --detach /tmp/w 73886d68f && ln -s $R/node_mo",
+   "conclusion": "success",
+   "seconds": 101
+  },
+  {
+   "name": "echo before-main; R=$PWD; git worktree add -q --detach /tmp/w 73886d68f^1 && ln -s $R/node",
+   "conclusion": "success",
+   "seconds": 104
+  },
+  {
+   "name": "echo after-main-without; R=$PWD; git worktree add -q --detach /tmp/w 73886d68f && ln -s $R",
+   "conclusion": "success",
+   "seconds": 98
+  },
+  {
+   "name": "echo next-ea3e40afa; R=$PWD; git worktree add -q --detach /tmp/w ea3e40afa && ln -s $R/nod",
+   "conclusion": "success",
+   "seconds": 106
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51319735954",
+ "sha": "1ae8c60e853c95d3bed702077e415bd7db52fd3c",
+ "jobs": [
+  {
+   "name": "npm run -s tokens",
+   "conclusion": "success",
+   "seconds": 45
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 1/4",
+   "conclusion": "success",
+   "seconds": 293
+  },
+  {
+   "name": "node Temp/SPLIT-OMEGA/same-sky.cjs d54d3497613d631d6b23ed982113f48a53959cc7 . --only plus",
+   "conclusion": "success",
+   "seconds": 112
+  },
+  {
+   "name": "node Temp/storm-inside/prove.cjs",
+   "conclusion": "failure",
+   "seconds": 63
+  },
+  {
+   "name": "node Temp/ride-storm.cjs water",
+   "conclusion": "success",
+   "seconds": 151
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 4/4",
+   "conclusion": "failure",
+   "seconds": 245
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 3/4",
+   "conclusion": "success",
+   "seconds": 283
+  },
+  {
+   "name": "checks 1 of 8",
+   "conclusion": "success",
+   "seconds": 373
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 2/4",
+   "conclusion": "failure",
+   "seconds": 273
+  },
+  {
+   "name": "sed -i 's/export const INSIDE = { on: true/export const INSIDE = { on: false/' app/lib/bac",
+   "conclusion": "failure",
+   "seconds": 509
+  },
+  {
+   "name": "node Temp/ride-storm.cjs gas",
+   "conclusion": "success",
+   "seconds": 146
+  },
+  {
+   "name": "checks 8 of 8",
+   "conclusion": "failure",
+   "seconds": 358
+  },
+  {
+   "name": "checks 2 of 8",
+   "conclusion": "failure",
+   "seconds": 215
+  },
+  {
+   "name": "checks 5 of 8",
+   "conclusion": "success",
+   "seconds": 294
+  },
+  {
+   "name": "npm run typecheck",
+   "conclusion": "success",
+   "seconds": 88
+  },
+  {
+   "name": "checks 4 of 8",
+   "conclusion": "success",
+   "seconds": 241
+  },
+  {
+   "name": "checks 7 of 8",
+   "conclusion": "success",
+   "seconds": 373
+  },
+  {
+   "name": "checks 6 of 8",
+   "conclusion": "success",
+   "seconds": 535
+  },
+  {
+   "name": "checks 3 of 8",
+   "conclusion": "success",
+   "seconds": 181
+  },
+  {
+   "name": "npm run lint",
+   "conclusion": "success",
+   "seconds": 124
+  }
+ ]
+}

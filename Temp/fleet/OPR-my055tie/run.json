@@ -1,0 +1,16 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51338619464",
+ "sha": "0bb3315704aafc64dbf3b98c72a704f17c446aa6",
+ "jobs": [
+  {
+   "name": "node Temp/stay-ride.cjs OPENING - 470.755 30",
+   "conclusion": "failure",
+   "seconds": 392
+  },
+  {
+   "name": "node Temp/check-omega-opening-inside.cjs --plants --only 1",
+   "conclusion": "success",
+   "seconds": 158
+  }
+ ]
+}

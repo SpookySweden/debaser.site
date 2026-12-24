@@ -1,0 +1,16 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51322421844",
+ "sha": "5bf0f25bc9b549655d06824e321a0b96ba583a91",
+ "jobs": [
+  {
+   "name": "node Temp/ride-storm.cjs gas",
+   "conclusion": "success",
+   "seconds": 179
+  },
+  {
+   "name": "sed -i 's/export const INSIDE = { on: true/export const INSIDE = { on: false/' app/lib/bac",
+   "conclusion": "success",
+   "seconds": 186
+  }
+ ]
+}

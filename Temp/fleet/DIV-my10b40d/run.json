@@ -1,0 +1,11 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51501417960",
+ "sha": "0ccddfae8f6f8b9ff8ae263c8c28e4cc4d923fc1",
+ "jobs": [
+  {
+   "name": "CYCLICAL_SPEED=off CHECK_SPEED=off npm run -s checks -- --names check-cyclical-dive.cjs",
+   "conclusion": "success",
+   "seconds": 155
+  }
+ ]
+}

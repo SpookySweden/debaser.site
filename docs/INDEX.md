@@ -13,7 +13,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `.claude/rules/browser.md` | when a file in its area is opened | 2619 |
 | `.claude/rules/core.md` | every session | 3763 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
-| `.claude/rules/media.md` | when a file in its area is opened | 3404 |
+| `.claude/rules/media.md` | when a file in its area is opened | 3528 |
 
 ## Skills
 
@@ -198,7 +198,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
 | `docs/cosmology.md` | The cosmology behind CYCLICAL OMEGA, for builders | 1806 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1522 |
-| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 4077 |
+| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 4566 |
 | `docs/phone.md` | The phone layout (`/m`) | 25486 |
 | `docs/theming.md` | Theming: how the look is changed | 3585 |
 
