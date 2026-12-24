@@ -40,7 +40,7 @@ import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
 import { LAG, lifePatchOf, webPlaceAt } from './rails';
-import { BY_EDGE, GREAT, greatWay } from './drawing-in';
+import { BY_EDGE, drawnFrom, GREAT, greatWay } from './drawing-in';
 import type { MarkOut } from '../marks';
 import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
@@ -1047,7 +1047,7 @@ function skyNow(state: OmegaState, env: EngineEnv): SkyGalaxy[] | null {
   // (GALAXIES MEET: the two of a meeting where they were drawn.)
   const seen = MEET.on ? railsSeen(cosmos, { ...web, seen: cam.z }) : null;
   const sky = skyOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom), seen?.lift);
-  state.skyWay = GREAT.on ? { ...skyWayOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, greatWay(cosmos.cycle), seen?.lift), date: edgeAtDot(cosmos.cycle, dot), n: cosmos.n } : null;
+  state.skyWay = GREAT.on && drawnFrom(cosmos.n) ? { ...skyWayOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, greatWay(cosmos.cycle), seen?.lift), date: edgeAtDot(cosmos.cycle, dot), n: cosmos.n } : null;
   return sky.length === 0 ? null : skyIn(sky, webSeenIn(cosmos));
 }
 

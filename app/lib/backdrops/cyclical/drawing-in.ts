@@ -179,7 +179,8 @@ export function edgeWay(coast: Coast, x: number, y: number): number {
     if (off < near) near = off;
   }
   const pull = (1 - Math.min(1, Math.sqrt(near) / spacing)) ** 2;
-  return d - Math.min((way === undefined ? REACH_OUT.share : GREAT.reach) * spacing * pull, 0.5 * d);
+  if (way !== undefined) return d - Math.min(GREAT.reach * spacing * pull, 0.5 * d);
+  return d - Math.min(REACH_OUT.share * spacing * pull, 0.5 * d);
 }
 
 /** When the edge is at a place. */

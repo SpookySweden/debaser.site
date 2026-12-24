@@ -109,6 +109,8 @@ rest of the map asks: `pairsAt` (what is on now), `pairPlace` and `pairCam` (whe
 | `../cyclical/rails.ts` | the dates themselves (`patchRailsOf`, `makeCycle`): `by` (hole or edge), `joins` (when the edge is at each hole), `takes` (what each hole weighs) and `feeds` (only what falls into it: its light, its pull and its words go by this) |
 | `../cyclical/rim-look.ts` | how the edge looks: what it is coming for dims, turns along it and is drawn out (`BAND`), the dust thins (`dustShown`), a hole it has reached goes (`holeThere`), the heaviest last (`leftAt`), and from POINT B nothing is seen (`blackAt`) until the crunch's lights rise (`ENDS.rise`; the rise itself: `darkmatter.ts` `riseOf`, `drawRise`) |
 
+THE DARK FROM ONE SIDE (a film beside it, on the branch `claude/great-horizon-film` only): `GREAT` in `drawing-in.ts` is its one switch; the slide of the map is `slidView` and its emptied side `layFarEnd` in `sim.ts`; the sky inside a galaxy is `great-sky.ts`. Its proof: `Temp/check-omega-great-horizon.cjs`; its tools: `Temp/GREAT-HORIZON/`.
+
 ## What it is seen through
 
 `app/lib/backdrops/seeing/` (FOUR WAYS OF SEEING, 2026-12-22): one description of what is there, and layers that look at it.
