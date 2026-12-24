@@ -121,7 +121,7 @@ if (process.env.OMEGA_MARK_ONLY === undefined) {
     });
   };
   Promise.all(Array.from({ length: Math.max(1, Math.min(4, availableParallelism())) }, next)).then(() => {
-    const thin = all.ways < 7 || all.frames < 500 || all.handed < 10 || all.rounds < 2 || all.words < 60 || all.arrows < 12 || all.lights < 60 || all.walked < 3000 || all.held < 14 || all.cards < 3 || all.sinking > 5 || !(all.flown >= 24) || !(all.short >= 8) || !(all.waited >= 8);
+    const thin = all.ways < 7 || all.frames < 500 || all.handed < 10 || all.rounds < 2 || all.words < 60 || all.arrows < 12 || all.lights < 60 || all.walked < 3000 || all.held < 14 || all.cards < 3 || all.sinking > 5 || !(all.flown >= 24) || !(all.short >= 8) || !(all.waited >= 8) || !(all.swept >= 80);
     if (thin) red.push('FAIL 0. too little of it was tried to say anything');
     console.log(red.length === 0 ? `13/13 checks passed: ${all.walked} clicks walked, ${all.ways} ways there and back` : `${red.length} kinds of fault`);
     for (const line of lines) console.log(line);
@@ -181,7 +181,7 @@ ML.drawMark = (state, pixels, ...rest) => {
 };
 
 const problems = new Map();
-const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0, held: 0, starless: 0, cards: 0, worlds: 0, sinking: 0, flown: 0, short: 0, waited: 0, longest: 0 };
+const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0, held: 0, starless: 0, cards: 0, worlds: 0, sinking: 0, flown: 0, short: 0, waited: 0, longest: 0, swept: 0 };
 const bad = (what, said) => {
   const first = `${hereName}: ${said}`;
   const f = problems.get(what) ?? { n: 0, first };
@@ -358,7 +358,7 @@ const ride = (go, how, gap, until, name, look = false) => {
     }
     // (A world goes round its sun, and the view he set off from with it: each frame against where the world is in it. One that swept by of itself, farther in the frame than it is off, a hair more.)
     const stand = places();
-    stand.forEach((at, p) => { const swept = off(stood[p], at) > off(now, at); if (Math.min(off(was, stood[p]), off(was, at)) > off(now, at) * (swept ? 1.25 : 1.21)) bad(swept ? '3w. a world sweeping by came nearer too fast' : '3. a world came nearer too fast', `${name}: ${(off(was, stood[p]) / off(now, at)).toFixed(2)} times in frame ${n}`); });
+    stand.forEach((at, p) => { const swept = off(stood[p], at) > off(now, at); if (swept) told.swept += 1; if (Math.min(off(was, stood[p]), off(was, at)) > off(now, at) * (swept ? 1.25 : 1.21)) bad(swept ? '3w. a world sweeping by came nearer too fast' : '3. a world came nearer too fast', `${name}: ${(off(was, stood[p]) / off(now, at)).toFixed(2)} times in frame ${n}`); });
     stood = stand;
     const [read1, scale1] = [ruler(go), O.scaleOf(go.state)];
     // (From the drift, the heart or the galaxy's middle it is counted from the star once he is half way: a number, not the picture.)
@@ -626,6 +626,26 @@ part('ways', () => {
     const last = go.state.galaxy.camera;
     if (place === 'a world') continue; // (It has gone on round its sun meanwhile, and the view with it.)
     if (!same(first, last)) bad('2. rolled in and out, not the first camera', `${name}: off by ${off(first, last)} and ${turned(first, last)}`);
+  }
+  // Off from a world that goes round quickly: it goes on under him, farther in a picture than it is off, and so sweeps by of itself (claim 3w). In the ways above that is
+  // hardly so for a picture or two, and its plant was seen by claim 3 alone.
+  {
+    const PX = q('starfieldplus/universe.js');
+    const [a, b] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }];
+    const round = (p) => { PX.placeOnOrbit(p, 0, a); PX.placeOnOrbit(p, 1 / 60, b); return off(a, b) / p.radius; };
+    const quick = journey('spiral', { dot: 2015, hour: 0.35 }).state.galaxy.systems.slice(0, 200).flatMap((s, k) => s.planets.map((p, n) => [round(p), k, n])).sort((x, y) => y[0] - x[0]);
+    for (const [, k, n] of [2, 5, 9, 14, 20, 30].map((m) => quick[m])) for (const gap of [1, 4]) {
+      const go = to(journey('spiral', { dot: 2015, hour: 0.35 }), 'a system');
+      const { galaxy } = go.state;
+      ST.goTo(galaxy, k, O.galaxyValues(go.state, go.v), n);
+      go.step(760);
+      if (galaxy.visit === null || galaxy.visit.system !== k || galaxy.visit.planet !== n) continue;
+      const star = starsNow(go, 20)[0];
+      if (star === undefined) continue;
+      go.click(star.x, star.y);
+      if (go.mark().star !== star.k) continue;
+      ride(go, 'wheel-in', gap, () => go.mark().arrived, `off from the quick world ${k}/${n}, a roll each ${gap} frames`);
+    }
   }
   // In a system, a star straight past its own sun: the way goes round.
   for (const kind of ['spiral', 'dwarf']) {
