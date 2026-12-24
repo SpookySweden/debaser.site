@@ -39,7 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
-import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litLine, litNear, litRows, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
+import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
@@ -3159,6 +3159,68 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       }
     }
   };
+  /**
+   * Blocks of open sky under the evening's glow, from `bi` on along the row at `bj`, as `skyBlock` has each: what its two shades are and where the one turns into the other, left to be laid with the glow on it (`SKY_ROW`). Gives the first block that is
+   * none. (The same sums in the same order, in one loop: by itself each block went through a dozen calls, twice as dear as the glow it was asked for.)
+   */
+  const skyRun = (bj: number, bi: number): number => {
+    const { is, one, two: twos, from } = SKY_ROW;
+    const pix = pixels;
+    const mu = sMu;
+    const sun = sTv;
+    const deck = sDeck;
+    const biomes = sBiome;
+    const hits = sHit;
+    const known = SKY_INK;
+    const up0 = bj * GW;
+    const low0 = up0 + GW;
+    const ys = y0 + bj * SN;
+    const ye = Math.min(ys + SN - 1, y1);
+    const decked = deckIn > 0;
+    const near2 = sunR > 0 ? (sunOut + SN) ** 2 : -1;
+    const [lit1, pale1, warm1] = [skyLit, skyPale, twilight];
+    for (; bi < GW - 1; bi += 1) {
+      const s00 = up0 + bi;
+      const s01 = low0 + bi;
+      if (biomes[s00] !== OFF || biomes[s00 + 1] !== OFF || biomes[s01] !== OFF || biomes[s01 + 1] !== OFF || hits[s00] + hits[s00 + 1] + hits[s01] + hits[s01 + 1] !== 4) return bi;
+      // (All cloud: the sky behind it is not drawn.)
+      if (decked && deck[s00] >= DECK_SOLID && deck[s00 + 1] >= DECK_SOLID && deck[s01] >= DECK_SOLID && deck[s01 + 1] >= DECK_SOLID) {
+        is[bi] = 2;
+        continue;
+      }
+      is[bi] = 1;
+      const xs = x0 + bi * SN;
+      const xe = xs + SN - 1 < x1 ? xs + SN - 1 : x1;
+      const up = (mu[s00] + mu[s00 + 1] + mu[s01] + mu[s01 + 1]) * 0.25;
+      const sd = (sun[s00] + sun[s00 + 1] + sun[s01] + sun[s01 + 1]) * 0.25;
+      if ((xs - sunX) ** 2 + (ys - sunY) ** 2 < near2) {
+        skyBlock(xs, xe, ys, ye, up, sd);
+        continue;
+      }
+      const a = up < 0 ? 0 : up > 1 ? 1 : up;
+      const low = (1 - a) * (1 - a) * (1 - a);
+      const toSun = sd > 0 ? sd * sd * low : 0;
+      const steps = skyIn * (lit1 * (0.55 + 0.45 * low) + pale1 * low + warm1 * toSun * 1.2) * SKY_STEPS;
+      const f0 = steps >= SKY_STEPS ? SKY_STEPS : steps | 0;
+      if (f0 > 0) {
+        const warm = warm1 * toSun * 1.6;
+        const key = (((low * SKY_LOWS + 0.5) | 0) * (SKY_WARMS + 1) + (warm > 0.02 ? (warm >= 1 ? SKY_WARMS : (warm * SKY_WARMS + 0.5) | 0) : 0)) * SKY_STEPS + f0 - 1;
+        const c0 = known[key] | 0 || skyInk(low, toSun, f0) | 0;
+        const c1 = f0 >= SKY_STEPS ? c0 : known[key + 1] | 0 || skyInk(low, toSun, f0 + 1) | 0;
+        let any = 0;
+        for (let y = ys; y <= ye; y += 1) for (let i = y * width + xs, stop = i + xe - xs; i <= stop; i += 1) any |= pix[i];
+        if (any === 0 || (any & hiddenMask(skyVis(low, toSun), extOf(a))) === 0) {
+          is[bi] = 3;
+          one[bi] = c0;
+          twos[bi] = c1;
+          from[bi] = (Math.ceil((f0 >= SKY_STEPS ? 2 : f0 + 1 - steps) * 16 - 0.5) + 0.5) / 16;
+          continue;
+        }
+      }
+      skyPlain(xs, xe, ys, ye, up, sd, true);
+    }
+    return bi;
+  };
   // SURFACE SKY: the aurora at each sample, worked out when a block first wants it (NaN: not yet).
   if (aurIn > 0) {
     if (AUR.length < GW * GH) AUR = new Float32Array(GW * GH);
@@ -4609,6 +4671,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (off && viaCam && b00 === OFF && sBiome[s10] === OFF && sBiome[s01] === OFF && sBiome[s11] === OFF && sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4) {
         // T7 SPEED: all space, or all sky: the sky's own block, from the middle of its four samples' rays.
         if (skyIn > 0) {
+          if (glowing > 0 && covered && others === null) {
+            bi = skyRun(bj, bi) - 1;
+            continue;
+          }
           const up = (sMu[s00] + sMu[s10] + sMu[s01] + sMu[s11]) * 0.25;
           // (All cloud: the sky behind it is not drawn.)
           const open = deckIn <= 0 || sDeck[s00] < DECK_SOLID || sDeck[s10] < DECK_SOLID || sDeck[s01] < DECK_SOLID || sDeck[s11] < DECK_SOLID;
@@ -4632,21 +4698,41 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           netAt(s01);
           netAt(s11);
         }
+        // (No sun's core here: its sky cells are lit together, once the block's own sky is there, and then what cloud is before them.)
+        const together = glowing > 0 && cores === 0;
+        let sky = 0;
         for (let y = ys; y <= ye; y += 1) {
           const vy = (y + 0.5 - cy) / r;
           const fv = (y - ys) / SN;
-          if (glowing > 0) glowEdge(s00, fv);
+          if (glowing > 0 && !together) glowEdge(s00, fv);
           for (let x = xs; x <= xe; x += 1) {
             const ux = (x + 0.5 - cx) / r;
             // (Under a steep ridge's line with no sample of it: the sky behind, never a bare cell.)
             if (!(rayOn ? !off && rayGround(bi, (x - xs) / SN, y - y0) : camRay(ux, vy, camK))) {
               rimCell(x, y, ux, vy, 0, !rayOn);
-              if (glowing > 0) pixels[y * width + x] = cores === 0 ? litLine(pixels[y * width + x], (x & 3) + ((y & 3) << 2), GLOW_EDGE, (x - xs) / SN) : litNear(pixels[y * width + x], (x & 3) + ((y & 3) << 2), GLOW_EDGE, 0, (x - xs) / SN, cores, ux, vy);
+              if (together) {
+                sky |= 1 << ((y - ys) * SN + x - xs);
+                continue;
+              }
+              if (glowing > 0) pixels[y * width + x] = litNear(pixels[y * width + x], (x & 3) + ((y & 3) << 2), GLOW_EDGE, 0, (x - xs) / SN, cores, ux, vy);
               if (deckIn > 0) deckCell(x, y, s00, (x - xs) / SN, fv);
             }
             else if (!off) {
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
+            }
+          }
+        }
+        if (sky !== 0) {
+          litSome(pixels, width, xs, ys, SN, sky, GLOW, s00 * glowing, s01 * glowing);
+          if (deckIn > 0) for (let y = ys; y <= ye; y += 1) {
+            glowEdge(s00, (y - ys) / SN);
+            for (let x = xs; x <= xe; x += 1) if ((sky >>> ((y - ys) * SN + x - xs)) & 1) {
+              // (Its cloud goes by the cell's own ray.)
+              if (sDeck[s00] >= DECK_LEAST || sDeck[s10] >= DECK_LEAST || sDeck[s01] >= DECK_LEAST || sDeck[s11] >= DECK_LEAST) {
+                camRay((x + 0.5 - cx) / r, (y + 0.5 - cy) / r, camK);
+                deckCell(x, y, s00, (x - xs) / SN, (y - ys) / SN);
+              }
             }
           }
         }

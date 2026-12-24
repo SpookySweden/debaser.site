@@ -651,16 +651,28 @@ export function nearRows(pixels: Uint32Array, width: number, ys: number, ye: num
   }
 }
 const NEAR_KEY = new Int32Array(64);
-/** `litNear` where no sun's core reaches: a cell on the line between the ground and the sky. */
-export function litLine(c: number, d: number, k: Float64Array, t: number): number {
-  const off = OFFS[d];
+/** The sky cells of a block on the line between the ground and the sky (`which`: a bit each, row by row), where no sun's core reaches: each as `litNear` has it. The net's numbers as in `litRows`. */
+export function litSome(pixels: Uint32Array, width: number, xs: number, ys: number, size: number, which: number, net: Float32Array, at: number, under: number): void {
   const suns = GLOWS.length;
-  let key = 0;
-  for (let n = 0; n < suns; n += 1) {
-    const p = ((k[n] + (k[suns + n] - k[n]) * t) * STEPS + off) | 0;
-    key |= (p > STEPS ? STEPS : p) << (n * 4);
+  for (let j = 0; j < size; j += 1) {
+    const fv = j / size;
+    const row = ((ys + j) & 3) << 2;
+    for (let i = 0; i < size; i += 1) {
+      if (((which >>> (j * size + i)) & 1) === 0) continue;
+      const t = i / size;
+      const off = OFFS[((xs + i) & 3) + row];
+      let key = 0;
+      for (let n = 0; n < suns; n += 1) {
+        const left = net[at + n] + (net[under + n] - net[at + n]) * fv;
+        const right = net[at + suns + n] + (net[under + suns + n] - net[at + suns + n]) * fv;
+        const p = ((left + (right - left) * t) * STEPS + off) | 0;
+        key |= (p > STEPS ? STEPS : p) << (n * 4);
+      }
+      if (key === 0) continue;
+      const cell = (ys + j) * width + xs + i;
+      pixels[cell] = laidOnce(pixels[cell] | 0, key);
+    }
   }
-  return key === 0 ? c : laidOnce(c | 0, key);
 }
 /** The way of the cell in hand, in the facing frame (`nearGlow`). */
 const CAM = new Float64Array(9);
