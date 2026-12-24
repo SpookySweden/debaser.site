@@ -40,6 +40,8 @@ const nearest = (v: number, span: number): number => v - span * Math.round(v / s
 /** A cycle's lifts, a galaxy each: the web's part (smooth over the web) and the whole. `holes`: each cosmos hole's. */
 export type Lifts = { readonly web: Float32Array; readonly lift: Float32Array; readonly holes: Float32Array };
 const kept = new WeakMap<object, Lifts>();
+/** The heights of a cycle that is one cut of THE BLOCK (`block-cut.ts`): the true ones, which `liftsOf` then says. */
+export const keepLifts = (cycle: Cycle, lifts: Lifts): void => void kept.set(cycle, lifts);
 
 /** The patches' lifts spread over their neighbours, `half` patches each way, three times over (a smooth hump). */
 function spread(values: Float32Array, cols: number, rows: number, half: number): Float32Array {

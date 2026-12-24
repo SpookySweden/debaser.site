@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
-import { blockHere, endBlockHere } from '../../lib/backdrops/cyclical/block';
+import { blockHere, endBlockHere } from '../../lib/backdrops/cyclical/block-door';
 import { BLOCK, blockAsked, blockLines, type BlockSays } from '../../lib/backdrops/cyclical/block-words';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { setProbe } from '../../lib/backdrops/probe';

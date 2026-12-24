@@ -20,7 +20,7 @@ export default function AnimateSoundPanel() {
     <AnimatePanelFrame title="SOUND">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={PLATE_MEDIUM} onClick={() => file.current?.click()} {...explain(track === null ? 'Picks an audio file to play along with this shot.' : 'Picks another audio file in place of this sound.', 'It is kept in this browser with the project.')}>
+          <button type="button" className={PLATE_MEDIUM} onClick={() => file.current?.click()} {...explain(track === null ? 'Picks an audio file to play along with this shot.' : 'Picks another audio file in place of this sound.', 'It is kept with the project: in this browser, and on the server when you are signed in.')}>
             [ {track === null ? 'ADD A SOUND' : 'CHANGE THE SOUND'} ]
           </button>
           {track !== null && (

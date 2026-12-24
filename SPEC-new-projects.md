@@ -1,7 +1,8 @@
 # SPEC: NEW PROJECTS (members make their own projects)
 
 STATE: interviewed 2026-12-23 by the Pro coordinator. Design and build plan (11 pushes) by the thinker PROJECTS
-(`I:\DEBASER\sessions\thinkers\PROJECTS\DESIGN.md`). P1 built, switched off (no database yet).
+(`I:\DEBASER\sessions\thinkers\PROJECTS\DESIGN.md`). Pushes 1 to 4 built (NOTES, LINKS, CONCEPTS, GALLERY, PEOPLE);
+database change A pushed 2026-12-24 on Luke's OK and projects switched on.
 
 ## Luke's words
 - 2026-12-23, typed to the Pro coordinator, with a screenshot of /projects (one row: DEBASER PROJECT): "i need a button

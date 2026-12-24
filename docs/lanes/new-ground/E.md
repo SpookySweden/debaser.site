@@ -27,8 +27,10 @@ For a place and its kind. `level` is the day ink on level ground, `lit` the day 
 5. **How much of the moon:** turned away or in its shadow 0; level 0.6; facing it 1. Near the ground five steps: 0, 0.3, 0.62, 0.86, 1.
 6. **The eye opens in the dark, place by place:** that light, if under 0.5, times (0.5 / it)^0.55, at the most 2; with no moon a third more. So a moon's shadow is strong and one still sees the ground in it.
 7. **Over from 2 to 4** by `duskLand`, water by `duskSea` (sooner).
-8. **Water** shows the very sky that is drawn, where the look goes on from it (blocks of 8 x 4 cells are fine enough), 0.5 of it from above and 0.95 seen flat. **In the dark it is never under 1.55 times open grass:** the river holds the last light. With a moon 0.6 of the way to its silver (168 192 240).
+8. **Water** shows the very sky that is drawn, where the look goes on from it (blocks of 8 x 4 cells are fine enough; where that way leaves the picture ask the sky's own function there, not one colour for all the rest: on the bench that left a line across the river), 0.5 of it from above and 0.95 seen flat. **In the dark it is never under 1.55 times open grass:** the river holds the last light. With a moon 0.6 of the way to its silver (168 192 240).
 9. Then haze, as by day: the sky's lowest colour, so it follows by itself.
+
+**Two heights of one sun, and they differ.** The land goes by its height over LEVEL at the place itself. The sky goes by its height over the horizon that is SEEN, which lies lower the higher one is: 5 degrees under level from 0.004 radii up, 10 from 0.016 (`dip`; the evening's code minds it already). So from high up a sun can stand in the sky while the land below has had its sunset. That is right; don't mend it.
 
 ## 3. The numbers, for a check (air 0.55 deep, a sun like ours)
 | Height, degrees | 90 | 40 | 25 | 15 | 10 | 6 | 3 | 1 | 0 | -3 |
