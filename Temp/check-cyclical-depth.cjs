@@ -123,12 +123,17 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
 {
   const keep = S.SMUDGE.cells;
   S.SMUDGE.cells = 2500;
-  look(0.5, 0.25, 16);
+  // (Where the map is thickest, wherever that is: no one place is a crowd in every map.)
+  const at = new Map();
+  for (let i = 0; i < m.n; i += 1) if (state.rails.matterIn[i] !== 1) { const k = Math.floor(state.rails.matterY[i] * 32) * 32 + Math.floor(state.rails.matterX[i] * 32); at.set(k, (at.get(k) ?? 0) + 1); }
+  const thickest = [...at].sort((a, b) => b[1] - a[1])[0][0];
+  const [cx, cy] = [((thickest % 32) + 0.5) / 32, (Math.floor(thickest / 32) + 0.5) / 32];
+  look(cx, cy, 16);
   const c = state.crowd;
   ok(c.n > 40, `a cap test view with ${c.n} galaxies gathered`);
   ok(c.shaped <= 2500, `the shaped cells (${Math.round(c.shaped)}) stay within the cap of 2500`);
   S.SMUDGE.cells = 1e9;
-  look(0.5, 0.25, 16);
+  look(cx, cy, 16);
   ok(state.crowd.shaped > 2500, `and without the cap there would be more (${Math.round(state.crowd.shaped)})`);
   S.SMUDGE.cells = keep;
 }
@@ -252,20 +257,17 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
 
 // 12. voids are the background (7b): a void is mostly black with a few thin wisps, a knot is lit all over, a thread has both
 {
+  // (A void as wide as the picture, which at 16 shows 0.03 to each side; the thickest knot; and a thread with a middling number about it, for the galaxies of the thickest threads can stand in a knot.)
   const pick = (placeCode) => {
-    let best = -1;
-    let score = -1;
+    const all = [];
     for (let i = 0; i < m.n; i += 5) {
       if (state.rails.matterIn[i] === 1 || places.place[P.patchIndexOf(m.qx[i], m.qy[i])] !== placeCode) continue;
       let near = 0;
-      for (let j = 0; j < m.n; j += 13) if (Math.hypot(state.rails.matterX[j] - state.rails.matterX[i], (state.rails.matterY[j] - state.rails.matterY[i]) * 2) < (placeCode === 0 ? 0.035 : 0.02)) near += 1; // (a void as wide as the picture: at 16 it shows 0.03 to each side)
-      const s = placeCode === 0 ? -near : near;
-      if (best < 0 || s > score) {
-        best = i;
-        score = s;
-      }
+      for (let j = 0; j < m.n; j += 13) if (Math.hypot(state.rails.matterX[j] - state.rails.matterX[i], (state.rails.matterY[j] - state.rails.matterY[i]) * 2) < (placeCode === 0 ? 0.035 : 0.02)) near += 1;
+      all.push([near, i]);
     }
-    return best;
+    all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return all[placeCode === 0 ? 0 : placeCode === 1 ? all.length >> 1 : all.length - 1][1];
   };
   const dots = { void: pick(0), thread: pick(1), knot: pick(2) };
   const share = () => {
