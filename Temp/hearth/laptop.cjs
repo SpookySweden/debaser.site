@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /*
  * HEARTH, timed on a machine of your own: main before this lane beside HEARTH switched on, in turns, on the same rolls out of a galaxy and back. About a minute; nothing is fetched or written.
- *   node Temp/hearth/laptop.cjs        [--old 4f38e859] [--screen 384x216] [--kinds spiral,dwarf,giant]
+ *   node Temp/hearth/laptop.cjs        [--old 481d8d64] [--screen 384x216] [--kinds spiral,dwarf,giant]
  * Plain node (a browser adds to it). ms a picture, its step and its drawing: the middle one / one in twenty is slower / the worst (how many over 16.7). It judges nothing.
  */
 'use strict';
 const os = require('node:os'), { spawnSync } = require('node:child_process'), { side, dotOf, into, ROOT } = require('./kit.cjs');
-const opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; }, OLD = opt('old', '4f38e859'), [w, h] = opt('screen', '384x216').split('x').map(Number);
+const opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; }, OLD = opt('old', '481d8d64'), [w, h] = opt('screen', '384x216').split('x').map(Number);
 if (opt('one')) {
   const kind = opt('one'), legs = ['rolling out', 'whole, at rest', 'rolling in'], sides = [[OLD, null], [ROOT, true]].map(([root, hearth]) => {
     const me = side(root, { hearth, real: true, w, h }), g = into(me, dotOf(me, kind, kind === 'spiral' ? 6 : 0)); for (let k = 0; k < 60 && g.outer.p > 0; k += 1) { me.act('wheel-in'); for (let j = 0; j < 4; j += 1) me.step(); } for (let j = 0; j < 120; j += 1) { me.step(); me.draw(); }

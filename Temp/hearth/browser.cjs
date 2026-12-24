@@ -1,7 +1,7 @@
 /*
  * HEARTH's proof 6, a real browser: the code before this lane beside HEARTH on, in turns, in Chromium: into a galaxy met for the first time, its gas run by a real helper thread and arriving,
  * whole, and rolled in and out. No more pictures may take over 16.7 ms than main's own do (the rolls flown five times, each picture by the least of its tries; the meeting three times, the quietest).
- *   node Temp/hearth/browser.cjs [--kind spiral] [--old 4f38e859] [--plant]   (`--plant`: a drawing thirty times over, which must be caught)
+ *   node Temp/hearth/browser.cjs [--kind spiral] [--old 481d8d64] [--plant]   (`--plant`: a drawing thirty times over, which must be caught)
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('./pack.cjs'), { chromium } = require('playwright');
@@ -42,7 +42,7 @@ async function inPage({ dyes, kind, code, plant }) {
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage(), errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' })); await page.goto('http://localhost/');
-  const code = pack(ROOT, '__new'); await page.addScriptTag({ content: pack(opt('old', '4f38e859'), '__old') }); await page.addScriptTag({ content: code });
+  const code = pack(ROOT, '__new'); await page.addScriptTag({ content: pack(opt('old', '481d8d64'), '__old') }); await page.addScriptTag({ content: code });
   const kind = opt('kind', 'spiral'), { legs, came } = await page.evaluate(inPage, { dyes, kind, code, plant }); await browser.close();
   const say = (a) => { const s = [...a].sort((p, q) => p - q); return `${[s[s.length >> 1], s[Math.floor(s.length * 0.95)], s[s.length - 1]].map((v) => v.toFixed(1).padStart(5)).join(' /')} (${s.filter((v) => v > 16.7).length} of ${s.length})`; };
   console.log(`${kind}, Chromium ${browser.version()}, ${require('node:os').cpus()[0].model.trim()}, 384 x 216; its gas came ${kind === 'spiral' ? `after ${(came / 1000).toFixed(1)} s, from a thread of its own` : '(it has none to run)'}\n${''.padEnd(30)}${'before'.padEnd(36)}HEARTH`); let bad = 0;
