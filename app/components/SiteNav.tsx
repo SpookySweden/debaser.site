@@ -50,10 +50,10 @@ import { openCardBotWindow } from '../lib/cardbot/live/window';
  * The window's keys, and the mark each one wears.
  *
  * CONCEPTS is not one of them: it is a shelf of the debaser project, and the project page listed on
- * the home page is what opens it. Pages under a project (or otherwise off the taskbar) pass no
- * `active` key, which leaves every key unlit rather than lighting one that does not own the page.
+ * the home page is what opens it. Whatever page you are on, its key is lit (Luke, 2026-12-23): a
+ * project's own pages pass PROJECTS (`home`), and only a page with no key on the bar passes none.
  */
-export type NavKey = 'home' | 'forum' | 'media' | 'web' | 'comic' | 'read' | 'tagstation' | 'recommendations' | 'beatbox' | 'cytube' | 'animate' | 'leaguebot' | 'cardbot' | 'browser' | 'games' | 'music' | 'queues' | 'history' | 'downloads' | 'desk' | 'search' | 'users' | 'comms' | 'account';
+export type NavKey = 'home' | 'forum' | 'media' | 'web' | 'comic' | 'read' | 'tagstation' | 'recommendations' | 'docs' | 'beatbox' | 'cytube' | 'animate' | 'leaguebot' | 'cardbot' | 'browser' | 'games' | 'music' | 'queues' | 'history' | 'downloads' | 'desk' | 'search' | 'users' | 'comms' | 'account';
 
 /**
  * A key: a glyph, and the word a screen reader reads it as.
@@ -320,11 +320,11 @@ function pageWordRules(key: string, colourId: string): string {
  */
 function VisitorNavKeys({ active, choices, bar, ruled }: { active?: NavKey; choices: ModuleChoices; bar: string; ruled: boolean }) {
   const visitor = useVisitorPlaces();
-  // On your own profile it is YOU that is lit, not the board the page counts itself under.
-  const onYou = VISITOR_PLACES.some((place) => place.href === null && visitor.isOn(place));
+  // On your own profile it is YOU that is lit, not the board the page counts itself under; on ACCOUNT it is YOU too.
+  const onYou = active === 'account' || VISITOR_PLACES.some((place) => place.href === null && visitor.isOn(place));
   return VISITOR_PLACES.map((place) => {
     const def = MODULES.find((module) => module.key === place.module);
-    const isActive = def === undefined ? visitor.isOn(place) : def.key === active && !onYou;
+    const isActive = def === undefined ? onYou : def.key === active && !onYou;
     const ink = def === undefined ? 'var(--color-ink)' : moduleHoverInk(def, choices, bar);
     const look = !isActive ? { style: { '--module-ink': ink } as CSSProperties } : !ruled || def === undefined ? { style: { '--module-ink': 'var(--color-ink)' } as CSSProperties } : { 'data-module': def.key };
     const common = { className: `${wordClass(isActive)} module-key`, 'aria-current': isActive ? ('page' as const) : undefined, 'data-visitor-key': place.id, ...look };

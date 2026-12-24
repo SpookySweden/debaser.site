@@ -715,7 +715,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   WRECKAGE · 9 MIN LEFT`. spike-play.ts; spikeMoonsNow (fated-hookup) for L1's halo. spikeOf now picks from a seeded order
   (a world taken at one DETAIL moves only that pick). Checks: check-cyclical-spike-play (293 claims, 18 plants), the fated
   ones; drive-omega-spike (one film through a spike). Not yet: V4b's belt stir, G3 places, the mark's 'swallowed' word.
-  SECOND SUNS 4 to 6, THE NEW EVENING SKY (on `main` 2026-12-24, SWITCHED OFF: `EVENING.on`, `starfieldplus/terrain/sunair.ts`; waits for Luke to judge its film): each sun's glow, streaks of haze, light in the clouds. Off, the sky is cell for cell
+  SECOND SUNS 4 to 7, THE NEW EVENING SKY (on `main` 2026-12-24, SWITCHED OFF: `EVENING.on`, `starfieldplus/terrain/sunair.ts`; waits for Luke's word on its film and for the laptop's number): each sun's glow, streaks of haze, light in the clouds; since 7 a glow only where the air makes one (none in the open sky from 25 degrees up, so noon stays blue), and by night a slope has a lit side only from a moon that is up (`docs/lanes/second-suns/REPORT-7.md`). The evening's GROUND (`darkens`, `globe.ts`) hangs on `READ.on` alone: from 38 degrees of sun down it evens gentle slopes. Off, the sky is cell for cell
   the one there was (`check-terrain-evening-off`). A second sun low in the sky, the night's own light and the dusk sea need the new ground (`READ.on`) as well.
   V4b SECOND SUNS (on `main` 2026-12-22, the PASS and the CAUGHT sun switched OFF: `BRIEF` in `cyclical/fated.ts`; they wait for Luke): a
   PASS (3 minutes) or a CAUGHT sun (8 to 20; leaves, stays or sinks) is put on its system as one of its `companions` at its

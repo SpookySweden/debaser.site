@@ -13,7 +13,7 @@ export default function LinksPage() {
   const section = projectSection('links');
 
   return (
-    <SiteWindow title="DEBASER_OS - v1.0 [PROJECTS / DEBASER / LINKS]" tip={section?.note}>
+    <SiteWindow title="DEBASER_OS - v1.0 [PROJECTS / DEBASER / LINKS]" active="home" tip={section?.note}>
     <h1 className="sr-only">DEBASER.SITE // LINKS</h1>
 
     <LinksBody />
