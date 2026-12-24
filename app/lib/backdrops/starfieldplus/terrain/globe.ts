@@ -1972,7 +1972,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Its path on the sea in the colour it has there, on any ground: a white-blue one lay under an orange sky.)
   if (evening || (v.inks === undefined && evenings())) {
     const low = (1 - Math.min(1, Math.max(0, (mu1 - dip) / 0.42))) * skyS;
-    glint = mix(glint, mix(through(v.sun, 1 / (Math.max(0, mu1 - dip) + 0.025), depth), white, 0.35), low);
+    // (On visitors' ground the lower it stands the less white there is in it, and the longer its way through the air down along the water: under an orange sky it is orange.)
+    const [way, pale] = evening ? [1, 0.35] : [1 + 0.8 * low, 0.35 - 0.3 * low];
+    glint = mix(glint, mix(through(v.sun, way / (Math.max(0, mu1 - dip) + 0.025), depth), white, pale), low);
     glintSoft = mix(glint, pal[BIOME.SEA * TONES + 3], 0.45);
     glintFaint = mix(glint, pal[BIOME.SEA * TONES + 3], 0.8);
   }
