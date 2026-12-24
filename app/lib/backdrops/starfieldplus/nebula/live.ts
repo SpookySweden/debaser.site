@@ -247,6 +247,8 @@ function faces(c: Cloud, shot: Shot): boolean {
   const at = c.off > far || c.off < 1 || holdsGoal(c) ? onLine(c, far) : c.e;
   return (shot.x * at.x + shot.y * at.y + shot.z * at.z) / Math.max(1e-6, far * Math.hypot(at.x, at.y, at.z)) > (holdsGoal(c) ? FACE.mine : FACE.others);
 }
+/** Whether it was seen from quite another side (over 60 degrees round): laid from here it is edge on, or its back, and nothing of it is to be seen. */
+const backOf = (c: Cloud, shot: Shot): boolean => shot.x * c.e.x + shot.y * c.e.y + shot.z * c.e.z < 0.5 * Math.hypot(shot.x, shot.y, shot.z) * c.off;
 const bent = (c: Cloud, shot: Shot): boolean => Math.abs(1 / Math.max(LEAD, c.off) - 1 / Math.max(LEAD, Math.hypot(shot.x, shot.y, shot.z))) > BENT;
 /** Whether it shows the face it would be made with now (`lookAt`): what is kept ready is right by that, and not by where you stand, or beside a cloud it was made again and again. */
 function asMade(c: Cloud, shot: Shot): boolean {
@@ -736,10 +738,12 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
     // (Of the one round your star, if it was not ready as you set off: as you set off, and not once you are there. The same one piece of work, and in time.)
     if (FIRST_SKY && held !== null && held.nears && !round.here && !held.home.asked && thread.looks() < ASKED && homeReady(now) === null && held.home.members.some((c) => holdsGoal(c) && c.off < SOON_IN)) lookAt(held.home, true, thread, now, 0);
     if (FIRST_SKY && !all && held?.home.asked === false && homeReady(now) === null && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && held?.nears === true && round.members.some(holdsGoal)) lookAt(round, true, thread, now, 0);
-    // (And a first small picture, one at a time, for a cloud that has none at all: next to no work, and without it one that had not had its turn as you set off was not there on your way in, and stood there on your way out.)
-    if (thread.looks() === 0) {
+    // (And a first small picture, one at a time, for a cloud that has none at all, or one of its other side, from before you came to this star: next to no work, and without it one that had not had its turn as you set off was not there on your way in, and stood there on your way out.)
+    // (Only once the two of the cloud your star is in are there. On the flight to a star, from which you see each of the others from every side in turn, those would wait behind them, and there are but a few seconds to make them in.)
+    const own = clouds.filter(holdsGoal);
+    if (thread.looks() === 0 && own.length > 0 && own.every((c) => isReady(c, 0, now) && isReady(c, 1, now))) {
       let bare: Cloud | null = null;
-      for (const c of clouds) if (c.view.here && c.ahead && c.off > ROUND && c.cells > SPECK && c.cells < SMALL && c.view.shown === null && !c.view.asked && (bare === null || c.cells > bare.cells)) bare = c;
+      for (const c of clouds) if (c.view.here && c.ahead && c.off > ROUND && c.cells > SPECK && c.cells < SMALL && (c.view.shown === null || backOf(c, c.view.shown.a)) && !c.view.asked && (bare === null || c.cells > bare.cells)) bare = c;
       if (bare !== null) lookAt(bare.view, false, thread, now, 0);
     }
     return;

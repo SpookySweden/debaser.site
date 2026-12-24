@@ -270,11 +270,13 @@ export function joined(tiles: Tile[]): Tile[] {
   const middling = weight > 0 ? all / weight : 0;
   let s = tiles.map((t) => Float32Array.from(t.near, (v) => v + middling * 1e-3));
   let m = tiles.map((t) => Float32Array.from(t.much as Float32Array, (v) => v + 1e-3));
-  const step = 2 / 3 / (n - 1);
+  // (Each has its own: one with few dots has a wider rim, `within`.)
+  const steps = tiles.map((t) => t.wide / (n - 1));
   for (let turn = 0; turn < 3; turn += 1) {
     const s2 = s.map(() => new Float32Array(n * n));
     const m2 = s.map(() => new Float32Array(n * n));
     tiles.forEach((t, at) => {
+      const step = steps[at];
       for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) {
         for (let y = -1; y <= 1; y += 1) for (let x = -1; x <= 1; x += 1) {
           const [a, b] = [t.left + (i + x) * step, t.low + (j + y) * step];
@@ -282,8 +284,8 @@ export function joined(tiles: Tile[]): Tile[] {
           const to = tileAt(tiles, dx, dy, dz);
           const o = tiles[to];
           const ahead = dx * o.nx + dy * o.ny + dz * o.nz;
-          const p = Math.max(0, Math.min(n - 1, Math.round(((dx * o.rx + dy * o.ry + dz * o.rz) / ahead - o.left) / step)));
-          const q = Math.max(0, Math.min(n - 1, Math.round(((dx * o.ux + dy * o.uy + dz * o.uz) / ahead - o.low) / step)));
+          const p = Math.max(0, Math.min(n - 1, Math.round(((dx * o.rx + dy * o.ry + dz * o.rz) / ahead - o.left) / steps[to])));
+          const q = Math.max(0, Math.min(n - 1, Math.round(((dx * o.ux + dy * o.uy + dz * o.uz) / ahead - o.low) / steps[to])));
           const by = (x === 0 ? 2 : 1) * (y === 0 ? 2 : 1);
           s2[at][j * n + i] += by * s[to][q * n + p];
           m2[at][j * n + i] += by * m[to][q * n + p];
@@ -293,7 +295,7 @@ export function joined(tiles: Tile[]): Tile[] {
     [s, m] = [s2, m2];
   }
   // (Kept as the others are: one over how far off ALONG THE WAY THE TILE FACES.)
-  return tiles.map(({ much: _, ...t }, at) => ({ ...t, near: Float32Array.from({ length: n * n }, (_v, k) => { const [a, b] = [t.left + (k % n) * step, t.low + Math.floor(k / n) * step]; return (s[at][k] / m[at][k]) * Math.sqrt(1 + a * a + b * b); }) }));
+  return tiles.map(({ much: _, ...t }, at) => ({ ...t, near: Float32Array.from({ length: n * n }, (_v, k) => { const [a, b] = [t.left + (k % n) * steps[at], t.low + Math.floor(k / n) * steps[at]]; return (s[at][k] / m[at][k]) * Math.sqrt(1 + a * a + b * b); }) }));
 }
 
 /** The one tile a nebula is seen in from outside, from (ex, ey, ez): as many dots across as `dots`. */
@@ -319,7 +321,10 @@ const WAYS = [
   [0, 1, 0, 1, 0, 0, 0, 0, -1],
   [0, -1, 0, 1, 0, 0, 0, 0, 1],
 ] as const;
-/** The 54 tiles it is seen in from within, `dots(way)` across each (the way of its middle, a unit one). */
+/**
+ * The 54 tiles it is seen in from within, `dots(way)` across each (the way of its middle, a unit one), and one dot more all round: wide dots run into each other as they are laid (`lay`, up to half a dot
+ * aside), and at a tile's edge there was nothing to run into, so in a soft picture each edge was a straight line across the sky.
+ */
 export function within(dots: (x: number, y: number, z: number) => number): Frame[] {
   const out: Frame[] = [];
   for (const [nx, ny, nz, rx, ry, rz, ux, uy, uz] of WAYS) {
@@ -328,7 +333,8 @@ export function within(dots: (x: number, y: number, z: number) => number): Frame
         const [a, b] = [left + 1 / 3, low + 1 / 3];
         const long = 1 / Math.sqrt(1 + a * a + b * b);
         const n = dots((nx + rx * a + ux * b) * long, (ny + ry * a + uy * b) * long, (nz + rz * a + uz * b) * long);
-        out.push({ nx, ny, nz, rx, ry, rz, ux, uy, uz, plane: 0, left, low, wide: 2 / 3, high: 2 / 3, w: n, h: n });
+        const rim = 2 / 3 / n;
+        out.push({ nx, ny, nz, rx, ry, rz, ux, uy, uz, plane: 0, left: left - rim, low: low - rim, wide: 2 / 3 + 2 * rim, high: 2 / 3 + 2 * rim, w: n + 2, h: n + 2 });
       }
     }
   }

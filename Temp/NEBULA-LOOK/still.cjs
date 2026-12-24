@@ -21,7 +21,7 @@ const dots = off > 1.06 ? Math.min(Number(opt.most ?? 640), Math.round((2 * K.BA
 const facing = (x, y, z) => x * f[0] + y * f[1] + z * f[2] > Math.cos(Math.atan(Math.hypot(W, H) / 2 / focal) + K.TILE_REACH);
 // (Which of the 54 round you a way is in is counted, so all of them are there; only those before you are painted.)
 const frames = off > 1.06 ? [K.outside(...eye, dots)] : K.within((x, y, z) => (facing(x, y, z) ? dots : 6));
-const pieces = frames.flatMap((t, n) => { if (off <= 1.06 && t.w === 6) return []; const cuts = off > 1.06 ? 16 : 1; return Array.from({ length: cuts }, (_, k) => { const [a, b] = [Math.floor((t.h * k) / cuts), Math.floor((t.h * (k + 1)) / cuts)]; return { n, a, f: { ...t, low: t.low + (a / t.h) * t.high, high: ((b - a) / t.h) * t.high, h: b - a } }; }); });
+const pieces = frames.flatMap((t, n) => { if (off <= 1.06 && t.w <= 8) return []; const cuts = off > 1.06 ? 16 : 1; return Array.from({ length: cuts }, (_, k) => { const [a, b] = [Math.floor((t.h * k) / cuts), Math.floor((t.h * (k + 1)) / cuts)]; return { n, a, f: { ...t, low: t.low + (a / t.h) * t.high, high: ((b - a) / t.h) * t.high, h: b - a } }; }); });
 if (!isMainThread) {
   const V = L.of('starfieldplus/nebula/volume.ts'), M = L.of('starfieldplus/nebula/makers.ts');
   const t0 = Date.now(), making = { kind: opt.kind ?? 'birth', seed: Number(opt.seed ?? 3), along: Number(opt.along ?? 0.5), lamps, waist: Number(opt.waist ?? 0), axis: norm(nums(opt.axis ?? '0.3,1,0.2')), long: Number(opt.stretch ?? 1.5), thick: Number(opt.thick ?? 0.5), dusty: Number(opt.dusty ?? 1), side: Number(opt.side ?? 96) };
