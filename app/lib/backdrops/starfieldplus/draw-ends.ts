@@ -97,11 +97,27 @@ export const endsDrawn = { shells: 0, flashes: 0, wide: 0 };
 
 /** From so many cells to its rim (when it has run its course) a sun's shells have their full share of a picture's time; a smaller one a quarter of it. */
 const LARGE = 24;
-/** The shells and the flashes, the farthest first, under the bodies. */
+/** Under so many cells to its rim it is a spark, and none of it is made (`shellnear.ts` TINY). */
+const SPARK_TO = 1.79;
+/** A spark waiting for its turn among the bodies. */
+type Spark = { readonly depth: number; readonly x: number; readonly y: number; readonly unit: number; readonly k: number; readonly form: ShellForm; readonly outs: readonly Out[]; readonly fresh: number };
+let sparks: Spark[] = [];
+/**
+ * The sparks as far off as `depth` or farther, the farthest first: just before the first body nearer than they are, and after the holes behind that body have bent the sky. (Drawn before them, a small hole beside a spark
+ * moved three of its five cells away, its heart among them.)
+ */
+export function sparksTo(depth: number, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, still: boolean): void {
+  while (sparks.length > 0 && sparks[0].depth >= depth) {
+    const s = sparks.shift() as Spark;
+    drawShells(pixels, w, h, s.x, s.y, s.unit, s.k, s.k * 3, s.form, s.outs, ways, ground, s.fresh, still);
+  }
+}
+/** The shells and the flashes, the farthest first, under the bodies; what is no more than a spark waits (`sparksTo`). */
 export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, still: boolean): void {
   endsDrawn.shells = 0;
   endsDrawn.flashes = 0;
   endsDrawn.wide = 0;
+  sparks = [];
   const lived = livedBy(state);
   if (lived === null || seen.length === 0) return;
   shellsMayBeMade();
@@ -146,7 +162,9 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
       endsDrawn.wide = Math.max(endsDrawn.wide, cells);
     }
     // (All of them at once: they are one plate, laid on in one go.)
-    if (outs.length > 0) drawShells(pixels, w, h, s.x, s.y, unit, s.k, s.k * 3 + (lobes ? 1 : before ? 2 : 0), lobes ? burst : before ? breath : shell, outs, ways, ground, sun.fresh, still);
+    const form = lobes ? burst : before ? breath : shell;
+    if (outs.length > 0 && widest * unit < SPARK_TO) sparks.push({ depth: s.depth, x: s.x, y: s.y, unit, k: s.k, form, outs: [...outs], fresh: sun.fresh });
+    else if (outs.length > 0) drawShells(pixels, w, h, s.x, s.y, unit, s.k, s.k * 3 + (lobes ? 1 : before ? 2 : 0), form, outs, ways, ground, sun.fresh, still);
     if (s.flash > 0) {
       flash(pixels, w, h, s.x, s.y, s.flash * s.share, s.near, ground, white);
       endsDrawn.flashes += 1;

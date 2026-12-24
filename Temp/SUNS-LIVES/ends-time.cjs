@@ -8,7 +8,7 @@
 const path = require('node:path'), { load } = require('../SPARKLE/kit.cjs');
 const arg = (name, or) => { const k = process.argv.indexOf(`--${name}`); return k < 0 ? or : process.argv[k + 1]; };
 const place = Number(arg('place', 0)), pictures = Number(arg('pictures', 480)), [w, h] = arg('size', '384x216').split('x').map(Number), was = arg('was', null);
-const [name, zoom, cast, on] = [['a ring close by', 1.25, 'ring', 30], ['a blast close by', 2.8, 'blast', 14], ['a ring as a spark', 60, 'ring', 30], ['a blast as a spark', 120, 'blast', 14], ['a galaxy from outside, many of them', 1500, 'ring', -1]][place];
+const [name, zoom, cast, on] = [['a ring close by', 1.25, 'ring', 14], ['a blast close by', 2.8, 'blast', 1], ['a ring as a spark', 60, 'ring', 14], ['a blast as a spark', 120, 'blast', 1], ['a galaxy from outside, many of them', 1500, 'ring', -1]][place];
 const { dot, sun } = require(`./cast/cast-${cast}.json`), CYCLE = 10, N = 2520;
 function stand(root, label) {
   const K = load(root === null ? undefined : path.resolve(root), label), { S, C, D, palette, ground } = K, St = K.at('starfieldplus/sim'), NOW = K.at('starfieldplus/sun-now'), EN = K.at('starfieldplus/draw-ends');
@@ -23,16 +23,18 @@ function stand(root, label) {
   for (let k = 0; k < 400 && NOW.livedBy(state.galaxy) === null; k += 1) go(1);
   const g = state.galaxy, s = g.systems[sun], { book } = NOW.livedBy(g), one = NOW.newSunNow();
   let step = book.dies[sun] + on;
-  if (on < 0) { let most = -1; for (let at = 200; at < 1150; at += 5) { let n = 0; for (let k = 0; k < g.systems.length; k += 1) if (NOW.sunNow(book, k, at / 1200, one).puffs > 0) n += 1; if (n > most) [most, step] = [n, at]; } console.log(`${label}: at step ${step} ${most} suns have something round them`); }
+  if (on < 0) { let most = -1; for (let at = 200; at < 1150; at += 5) { let n = 0; for (let k = 0; k < g.systems.length; k += 1) if (NOW.sunNow(book, k, at / 1200, one).puffs > 0) n += 1; if (n > most) [most, step] = [n, at - 10]; } console.log(`${label}: at step ${step} ${most} suns have something round them`); }
   moment = C.CYCLE_EPOCH + (N + step / 1200) * CYCLE * 60_000;
   St.goTo(g, sun, D.galaxyValues(state, values), -1);
   const hold = (turn) => { if (g.visit !== null) Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5 + turn, pitch: -0.42 }); };
   for (let k = 0; k < 300 && (k < 10 || g.visit === null || g.visit.arrive < 1); k += 1) { hold(0); go(4); }
   const px = new Uint32Array(w * h), took = [];
-  return { label, took, drawn: () => EN.endsDrawn.shells, picture(n, counts) { moment += 1000 / 30; hold(n * 0.004); go(1); px.fill(0); const t0 = process.hrtime.bigint(); D.omegaEngine.render(state, values, px, palette, env); if (counts) took.push(Number(process.hrtime.bigint() - t0) / 1e6); } };
+  let shells = 0;
+  return { label, took, drawn: () => shells / Math.max(1, took.length), picture(n, counts) { moment += 1000 / 30; hold(n * 0.004); go(1); px.fill(0); const t0 = process.hrtime.bigint(); D.omegaEngine.render(state, values, px, palette, env); const ms = Number(process.hrtime.bigint() - t0) / 1e6; if (counts) { took.push(ms); shells += EN.endsDrawn.shells; } } };
 }
 const trees = [...(was === null ? [] : [stand(was, 'was')]), stand(null, 'now')];
-for (let n = 0; n < 240; n += 1) for (const t of trees) t.picture(n, false);
-for (let n = 240; n < 240 + pictures; n += 1) for (const t of n % 2 ? trees : [...trees].reverse()) t.picture(n, true);
-for (const { label, took, drawn } of trees) { took.sort((a, b) => a - b); console.log(`TIME ${name} ${w}x${h} | ${label} | the middle ${took[took.length >> 1].toFixed(2)} ms, one in twenty over ${took[Math.floor(took.length * 0.95)].toFixed(2)} | ${drawn()} shells drawn`); }
+// (A step is half a second, fifteen pictures: warmed in four of them, timed in thirty-two, and a shell is there for about forty.)
+for (let n = 0; n < 60; n += 1) for (const t of trees) t.picture(n, false);
+for (let n = 60; n < 60 + pictures; n += 1) for (const t of n % 2 ? trees : [...trees].reverse()) t.picture(n, true);
+for (const { label, took, drawn } of trees) { took.sort((a, b) => a - b); console.log(`TIME ${name} ${w}x${h} | ${label} | the middle ${took[took.length >> 1].toFixed(2)} ms, one in twenty over ${took[Math.floor(took.length * 0.95)].toFixed(2)} | ${drawn().toFixed(1)} shells drawn a picture`); }
 process.exit(0);

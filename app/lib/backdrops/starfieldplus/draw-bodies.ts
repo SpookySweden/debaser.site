@@ -20,7 +20,7 @@ import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
 import { type Camera, NEAR_PLANE, type StarSystem, type Vec, placeOnOrbit, project } from './universe';
 import { bloomHalo } from './bloom';
 import { DWARF } from './powers';
-import { cradleOf, drawEnds, drawShining, drawSwollen } from './draw-ends';
+import { cradleOf, drawEnds, drawShining, drawSwollen, sparksTo } from './draw-ends';
 import { SUNS_LIVE, heatNow, heatSeen, sunHere } from './sun-now';
 import { AGE_COOL } from './new-stars';
 import { type AddBodies, listDots } from './draw-added';
@@ -342,6 +342,7 @@ export function drawBodies(f: AddBodies) {
       dotsTo(lensDepth[k]);
       bendAt(k);
     }
+    if (SUNS_LIVE.on) sparksTo(s.depth[n], pixels, w, h, camera, f.farGround, still);
     // RIPPLE (R1201-40 push 4): suns and planets of a system are drawn at their rung (`rungOf`, with slack, from where the
     // zoom is going for the body followed), and a change of rung spreads across the disc (`rippleDraw`).
     const ah = mine ? ahead : 1;
@@ -613,6 +614,7 @@ export function drawBodies(f: AddBodies) {
     dotsTo(lensDepth[k]);
     bendAt(k);
   }
+  if (SUNS_LIVE.on) sparksTo(-Infinity, pixels, w, h, camera, f.farGround, still);
   dotsTo(-Infinity);
   glintsTo(-Infinity);
   handedTo(-Infinity);
