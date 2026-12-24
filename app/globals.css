@@ -423,6 +423,7 @@ html[data-omega-show] .cyclical-label {
   color: var(--dye-orchid);
 }
 
+/* (On the ruler's own dark strip: they lie over the windows too, and pale type is lost on a cream page.) */
 .crash-mark-words {
   position: absolute;
   left: calc(var(--spacing) * 4);
@@ -430,6 +431,8 @@ html[data-omega-show] .cyclical-label {
   white-space: pre;
   text-align: left;
   line-height: normal;
+  padding: 0 var(--spacing);
+  background-color: var(--color-hardware);
   color: var(--color-ink-bar);
 }
 

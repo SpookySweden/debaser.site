@@ -220,7 +220,19 @@ const inView = (page) => page.evaluate(() => {
     return { tops, over: Math.round(b.right - f.left) };
   }, FRAME);
   say(whole !== null && whole.over > 20 && whole.tops.every((each) => each === 'words'), `whole, though the window beside it begins under them (${whole?.over} px in; ${whole?.tops.join(' ')})`);
+  // On the ruler's own dark strip, solid, so that they read over a cream page too (Luke, by the coordinator, 2026-12-24).
+  const strip = await page.evaluate(() => {
+    const said = document.querySelector('[data-crash-words]');
+    const name = document.querySelector('.cyclical-ruler-name');
+    if (said === null || name === null) return null;
+    let solid = 1;
+    for (let el = said; el !== null; el = el.parentElement) solid *= Number(getComputedStyle(el).opacity);
+    const [a, b] = [getComputedStyle(said), getComputedStyle(name)];
+    return { same: a.backgroundColor === b.backgroundColor && a.paddingLeft === b.paddingLeft && a.paddingTop === b.paddingTop, colour: a.backgroundColor, solid };
+  });
+  say(strip !== null && strip.same && strip.solid === 1, `on the strip the ruler's names have (${strip?.colour}, ${strip?.solid} solid)`);
   await page.screenshot({ path: path.join(SHOTS, 'marks-3-free.png') });
+  await page.screenshot({ path: path.join(SHOTS, 'marks-3-words.png'), clip: { x: 150, y: 150, width: 800, height: 180 } });
   const before = await inView(page);
   const target = (await free(page)) ?? spot;
   if (target !== null) {
