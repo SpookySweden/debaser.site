@@ -6,7 +6,7 @@ import { forgetGo, goOf } from './click-go';
 import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
-import { OPENING, shownScale, type Round, type Thing } from './darkmatter';
+import { shownScale, type Round, type Thing } from './darkmatter';
 import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
@@ -116,7 +116,6 @@ export const shrinkZoom = (share: number, scale: number): number => Math.min(1, 
 
 /** How much the picture still stands where the chart did, not in the window's middle: it comes there as the crunch begins. */
 export function edgeAt(f: number, share: number): number {
-  if (f < OPENING.pour) return ease((f - OPENING.flight) / (OPENING.pour - OPENING.flight));
   if (f < RESCALE_FROM) return 1;
   return share >= 1 ? 0 : 1 - ease((1 - shownScale(f)) / (1 - share));
 }
