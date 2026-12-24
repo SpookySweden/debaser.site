@@ -29,6 +29,9 @@ for (const [b, share] of [[BIOME.FOREST, 92], [BIOME.JUNGLE, 128], [BIOME.BOREAL
 // (THIRST's in-between kinds: the clumps of their two, by how much of each there is.)
 for (const [b, green, bare, share] of BELTS) PATTERN_OF[b] = PATTERN_OF[b + BIOMES] = Math.round(PATTERN_OF[green] * share + PATTERN_OF[bare] * (1 - share));
 
+/** GROWN.dunes: the bare ground between dunes is the dry ground's own ink, so much darker, and the tints between lie between. */
+const SANDS = [[BIOME.BARE, 0.82], [BIOME.THIN_SAND, 0.88], [BIOME.HALF_SAND, 0.94], [BIOME.SALT_SAND, 1], [BIOME.LOOSE_SAND, 1]] as const;
+
 const counts = new WeakMap<World, Uint32Array>();
 /** How many points the kinds are counted at, spread evenly over the world. */
 const COUNTED = 500;
@@ -85,7 +88,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
       }
     }
     // (GROWN.dunes: the bare ground between dunes is the dry ground's own ink, darker, and the tints between lie between.)
-    for (const [b, dark] of [[BIOME.BARE, 0.82], [BIOME.THIN_SAND, 0.88], [BIOME.HALF_SAND, 0.94], [BIOME.SALT_SAND, 1], [BIOME.LOOSE_SAND, 1]] as const)
+    for (const [b, dark] of SANDS)
       for (const half of [0, BIOMES]) for (let n = 0; n < TONES; n += 1) out[(b + half) * TONES + n] = shade(out[(BIOME.DUNES + half) * TONES + n], dark);
     if (hue.look === 'graded') take(BIOME.ROCK + BIOMES, BIOME.ROCK);
     // Two of water: the open sea one ink, the shallows (and rivers and lakes) the other.
@@ -157,6 +160,8 @@ function oldAndYoung(w: World, out: Uint32Array, white: number): void {
       for (const n of [3, 4]) out[at(BIOME.MUD) + n] = shade(out[at(BIOME.MUD) + 2], 1.07);
       out[at(BIOME.RUST) + 4] = out[at(BIOME.RUST) + 3];
     }
+    // (GROWN.dunes on its old shores: the same tints between them as anywhere, of its own sand.)
+    if (w.kind === 'salt') for (const [b, dark] of SANDS) for (let n = 0; n < TONES; n += 1) out[at(b) + n] = shade(out[at(BIOME.DUNES) + n], dark);
     if (w.kind === 'shattered') for (let n = 0; n < TONES; n += 1) {
       out[at(BIOME.BASALT) + n] = out[(BIOME.BASALT + BIOMES) * TONES + n];
       out[at(BIOME.ROCK) + n] = mix(out[at(BIOME.BASALT) + n], white, BARE[n]);

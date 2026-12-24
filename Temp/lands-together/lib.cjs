@@ -12,7 +12,7 @@ function open(on = 'all', { plants = [], read = true } = {}) {
   const of = (n) => L.get(path.join(bench.TERRAIN, 'grown', `${n}.ts`));
   for (const n of ['switch', 'ball', 'grid', 'pieces', 'ask', 'ground', 'live', 'helper', 'dunes', 'thirst', 'life', 'water']) L[n] = of(n);
   try { L.banks = of('banks'); } catch { L.banks = null; }
-  L.T.facePoint = L.TL.facePoint;
+  L.T.facePoint = L.TL.facePoint; L.SANDS = L.get('dunes.ts'); L.T.CLIMATE = L.get('biome.ts').CLIMATE; L.T.RELIEF = L.PLANET.RELIEF;
   L.LIFE.GROWN.on = has.includes('life'); L.LIFE.GROWN.dunes = has.includes('dunes'); L.LIFE.GROWN.thirst.on = has.includes('thirst'); L.switch.GROWN.rain = has.includes('rain'); L.switch.landHand.asked = true;
   L.has = has; L.bench = bench;
   return L;
@@ -38,4 +38,6 @@ function still(L, W0, { over, away, W = 480, H = 270, clouds = false, sun = 0.55
   L.bench.fly(L, { id: W0.id, path: 'still', frames: 1, away, over, clouds, W, H, sunHigh: sun }, (f) => { last = f; });
   return last;
 }
-module.exports = { LANDS, open, world, grow, still, unit, dot, cross, turned, S };
+/** East and north at a place. */
+const axes = (g) => { const e = unit([g[2], 0, -g[0]]); return [e, cross(g, e)]; };
+module.exports = { axes, LANDS, open, world, grow, still, unit, dot, cross, turned, S };

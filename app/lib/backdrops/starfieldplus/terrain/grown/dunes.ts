@@ -320,7 +320,7 @@ function readThere(w: World, x: number, y: number, z: number, asSand: boolean): 
   let found = lieOf(w, x, y, z, asSand ? BIOME_FOOTPRINT : BROAD, COARSE);
   if (asSand) {
     const slope = slopeOfOut() * (w.eight ? 3 : 1);
-    climateAt(w, x, y, z, found);
+    if (w.kind !== 'salt') climateAt(w, x, y, z, found);
     found = sandOf(w, found, slope);
   }
   for (let k = 0; k < n; k += 1) OUT[k] = KEEP[k];

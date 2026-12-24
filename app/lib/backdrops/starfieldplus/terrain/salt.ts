@@ -261,6 +261,18 @@ export function saltAt(w: World, lin: number, x: number, y: number, z: number, f
   return h;
 }
 
+/** No sand lies nearer the pan's edge than this (radians): the wind sweeps the rim, and the floor itself holds none (what the sea left there is a crust). */
+const SWEPT_RIM = 0.012;
+/**
+ * LANDS TOGETHER: how much loose sand can lie where `saltAt` last was, 0 to 1 (GROWN.dunes; `dunes.ts` `sandOf`): on the level treads of the old shores, which is where the wind drops what it lifts off the dried
+ * floors; none in a pan, on a step or its lip, nor on the bare uplands.
+ */
+export function sandOnShores(): number {
+  const out = OUTWARD[0];
+  const last = SHORES * APART;
+  return out <= 0 || out >= last || ON_STEP[0] !== 0 ? 0 : smooth(0, SWEPT_RIM, out) * smooth(last, last - SWEPT_RIM, out);
+}
+
 /** What the land is made of where `saltAt` last was (`w` that world; call it straight after): the pan (or what the dried sea left there), the sand of the treads, and the rock of the steps and the uplands. */
 export function saltGround(w: World): keyof typeof BIOME {
   if (OUTWARD[0] < 0) return w.dry === undefined ? 'SALT' : panKind();

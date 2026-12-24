@@ -14,7 +14,7 @@ const BEFORE = '416c2726'.slice(0, 7);
 const text = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 /** What the bench needs told about a frame's samples: added to globe.ts in memory only. */
-const PROBE = '\nexport const probe = () => ({ sHit, sTile, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, sShade: typeof sShade === "undefined" ? undefined : sShade, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
+const PROBE = '\nexport const probe = () => ({ sHit, sTile, sQx, sQy, sQz, sH, sBiome, sCloud, sMu, sTv, sSteep, sShade: typeof sShade === "undefined" ? undefined : sShade, sBand: typeof sBand === "undefined" ? undefined : sBand, CE, M, PROBE_AT });\nconst PROBE_AT = { GW: 0, SN: 0, k: 0, lift: 0 };\n';
 const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 
 /**

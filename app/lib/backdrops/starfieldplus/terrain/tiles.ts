@@ -404,6 +404,8 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
       if (stays < 1) for (let n = 0; n < 4; n += 1) DUNE[n] *= stays;
       COVER[0] *= stays;
       biome = groundUnder(w, biome, h, sand);
+      // (Where the sand's country thins out its tint is of the ground, not of a dune: by a river it is the thinner one.)
+      if (stays < 0.5 && biome === BIOME.HALF_SAND) biome = BIOME.THIN_SAND;
     } else dunesAt(w, P[0], P[1], P[2], fp, sand);
     t.height[k] = h + DUNE[0];
     t.slope[k * 3] += DUNE[1];
