@@ -6,14 +6,14 @@
 'use strict';
 const fs = require('node:fs');
 const { spawn } = require('node:child_process');
-const { side, clock, HERE } = require('./side.cjs');
+const { side, clock, HERE, SKY, shown } = require('./side.cjs');
 const arg = (name, or) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : or);
 const [LEFT, OUT] = process.argv.slice(2);
 const [N, MINUTES, FAST, VIEW, FPS] = [Number(arg('n')), Number(arg('minutes', 10)), Number(arg('fast', 1)), arg('view', 'whole'), 15];
 const [FROM, TO] = [Number(arg('from')) / 60, Number(arg('to')) / 60];
-const [w, h, HEAD, GAP] = [478, 270, 150, 4];
+const [w, h, HEAD, GAP] = [SKY.w, SKY.tall, 150, 4];
 
-const make = (dir) => VIEW === 'inside' ? require('./inside.cjs').inside(dir, { n: N, minutes: MINUTES, from: FROM, w, h, turn: Number(arg('turn', 0)) }) : side(dir, { n: N, minutes: MINUTES, view: VIEW, from: FROM, w, h });
+const make = (dir) => VIEW === 'inside' ? require('./inside.cjs').inside(dir, { n: N, minutes: MINUTES, from: FROM, turn: Number(arg('turn', 0)) }) : side(dir, { n: N, minutes: MINUTES, view: VIEW, from: FROM });
 const sides = [LEFT, HERE].map((dir) => {
   const s = make(dir);
   const K = s.e.lib('cyclical/cosmology.ts');
@@ -48,7 +48,8 @@ const say = (style, k, text) => {
     const f = FROM + ((TO - FROM) * k) / total;
     const said = sides.map((s) => s.film(f, k / FPS));
     const out = Buffer.alloc(row * h * 3, 90);
-    sides.forEach(({ px, GROUND }, j) => {
+    sides.forEach(({ px: all, GROUND }, j) => {
+      const px = shown(all);
       for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) out.writeUIntLE((px[y * w + x] || GROUND) & 0xffffff, (y * row + j * (w + GAP) + x) * 3, 3);
     });
     counts.push([+(f * 60).toFixed(3), sides[0].lit(), sides[1].lit()]);

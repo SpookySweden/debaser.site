@@ -453,7 +453,7 @@ function endWave({ u, n }: Cycle, v: number): number {
  * The side the map has slid away from: nothing comes in there. Its end thins out in single dots, in its own light, over `FAR_END.soft` of the map (less while it
  * has not slid that far: at the turn there is no end to be seen), and past it is the ground. The other three sides are as ever.
  */
-const FAR_END = { soft: 0.1, grows: 2, wave: 0.35 };
+const FAR_END = { soft: 0.1, grows: 4, wave: 0.35 };
 function layFarEnd(state: CyclicalState, pixels: Uint32Array, w: number, h: number, view: View, nx: number, ny: number): void {
   // (Slid to the left, the map's right end is the far one.)
   const left = nx < 0;

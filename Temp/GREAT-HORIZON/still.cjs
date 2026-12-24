@@ -6,13 +6,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { side, clock, HERE } = require('./side.cjs');
+const { side, clock, HERE, SKY, shown } = require('./side.cjs');
 const arg = (name, or) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : or);
 const [LEFT, OUT] = process.argv.slice(2);
 const [N, VIEW, MINUTES] = [Number(arg('n')), arg('view', 'whole'), 10];
 const at = arg('at').split(',').map(Number);
 const great = JSON.parse(arg('great', '{}'));
-const [w, h, LEAD] = [478, 270, 45];
+const [w, h, LEAD] = [SKY.w, SKY.tall, 45];
 const step = 1 / 15 / (MINUTES * 60);
 
 /** Words over a picture, by ffmpeg: `lines` of [text, x, y, size, colour]. */
@@ -35,13 +35,13 @@ function beside(file, list, w, h, by, png) {
 module.exports = { letter, beside };
 if (require.main !== module) return;
 fs.mkdirSync(OUT, { recursive: true });
-const make = (dir, g) => VIEW === 'inside' || VIEW === 'world' ? require('./inside.cjs').inside(dir, { n: N, minutes: MINUTES, from: at[0] / 60 - 2 * LEAD * step, w, h, turn: Number(arg('turn', 0)), world: VIEW === 'world', great: g }) : side(dir, { n: N, view: VIEW, from: at[0] / 60 - 2 * LEAD * step, w, h, great: g });
+const make = (dir, g) => VIEW === 'inside' || VIEW === 'world' ? require('./inside.cjs').inside(dir, { n: N, minutes: MINUTES, from: at[0] / 60 - 2 * LEAD * step, turn: Number(arg('turn', 0)), world: VIEW === 'world', great: g }) : side(dir, { n: N, view: VIEW, from: at[0] / 60 - 2 * LEAD * step, great: g });
 const sides = [...(arg('only', '') === 'right' ? [] : [make(LEFT, {})]), make(HERE, great)];
 for (const m of at) {
   for (const s of sides) for (let k = LEAD; k >= 0; k -= 1) s.at(m / 60 - k * step, null, k === LEAD ? 4 : 2);
   const name = `${N}-${VIEW}${Number(arg('turn', 0)) !== 0 ? `-turned-${arg('turn')}` : ''}-${clock(m / 60).replace(':', '_')}${arg('name', '') === '' ? '' : `-${arg('name')}`}.png`;
   const file = path.join(OUT, name);
-  const wide = beside(`${file}.tmp.png`, sides, w, h, sides.length === 1 ? 4 : 2, sides[0].png);
+  const wide = beside(`${file}.tmp.png`, sides.map((s) => ({ px: shown(s.px), GROUND: s.GROUND })), w, h, sides.length === 1 ? 4 : 2, sides[0].png);
   const words = [[clock(m / 60), '(w-tw)/2', 14, 72, '0xFFD82C']];
   if (sides.length === 2) words.push(['LEFT: LIVE NOW', 16, 34, 40, 'white'], ['RIGHT: FROM ONE SIDE', `${wide}-tw-16`, 34, 40, 'white']);
   if (arg('words', '') !== '') words.push([arg('words'), 16, 34, 40, 'white']);

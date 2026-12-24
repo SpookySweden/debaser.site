@@ -30,7 +30,7 @@ export const WEBSKY = {
 
 /** A galaxy of the sky: its direction (a unit vector in the galaxy's world), how big (a sine of its half length), how flat, its
  * lean on the screen, its ink, and which dot of the web it is. The shape of STARFIELDPLUS's far galaxies (`galaxy.ts` Far). */
-export type SkyGalaxy = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number; ink: number; dot: number };
+export type SkyGalaxy = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number; ink: number; dot: number; /** THE DARK FROM ONE SIDE: on the rim of its patch, the way along it: drawn as a short arc. */ rim?: { x: number; y: number; z: number } };
 
 /** A camera's frame: right, up and forward (unit vectors in the galaxy's world) and its focal length in cells. */
 export type SkyCamera = {
@@ -121,6 +121,30 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
     if (halves[k] > WEBSKY.big) out[k].size *= WEBSKY.big / halves[k];
   }
   return out;
+}
+
+/**
+ * THE DARK FROM ONE SIDE: the direction this sky would give a galaxy standing ten map widths off along `way` (`drawing-in.ts` `greatWay`) from the one entered,
+ * as far down as it (`skyOf`'s own turning: the same way from every galaxy, all but a degree or two).
+ */
+export function skyWayOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, camera: SkyCamera, way: readonly [number, number], lift: Float32Array = liftsOf(cycle).lift): { x: number; y: number; z: number } {
+  const scale = (baseOf(web.w, web.h) * (web.k ?? 1)) / camera.focal;
+  const g = [nearest(rails.matterX[dot] - web.x, W) * scale, nearest(rails.matterY[dot] - web.y, H) * scale, web.height - openAt(web.height) * lift[dot]];
+  const gl = Math.hypot(g[0], g[1], g[2]) || 1;
+  const f = [g[0] / gl, g[1] / gl, g[2] / gl];
+  const rl = Math.hypot(f[2], f[0]) || 1;
+  const r = [f[2] / rl, 0, -f[0] / rl];
+  const d = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
+  const [x, y, z] = [g[0] + 10 * W * way[0] * scale, g[1] + 10 * W * way[1] * scale, g[2]];
+  const across = x * r[0] + y * r[1] + z * r[2];
+  const down = x * d[0] + y * d[1] + z * d[2];
+  const ahead = x * f[0] + y * f[1] + z * f[2];
+  const length = Math.hypot(across, down, ahead) || 1;
+  return {
+    x: (across * camera.rx - down * camera.ux + ahead * camera.fx) / length,
+    y: (across * camera.ry - down * camera.uy + ahead * camera.fy) / length,
+    z: (across * camera.rz - down * camera.uz + ahead * camera.fz) / length,
+  };
 }
 
 /** A sky in each of the FOUR WAYS OF SEEING it has been looked at in: the same galaxies in the same places, each in that layer's ink. */

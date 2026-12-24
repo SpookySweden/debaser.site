@@ -6,6 +6,12 @@
 const path = require('node:path');
 const HERE = path.join(__dirname, '..', '..');
 
+/**
+ * The window filmed: 1912 by 1036 at GRID 4, whose sky between the page's own bars (`top` to `foot`) is 2 to 1, as Luke's own window's is (2400 by 1290): the
+ * whole map fits it with nothing over. Only that sky is shown.
+ */
+const SKY = { w: 478, h: 259, top: 9, foot: 11, tall: 239 };
+const shown = (px, w = SKY.w) => px.subarray(SKY.top * w, (SKY.top + SKY.tall) * w);
 const TO_EVERY_EDGE = (file, source) => {
   if (!file.endsWith('survey.ts')) return source;
   if (source.split('  if (edge <= 0) return;').length !== 2) throw new Error('survey.ts: the strips are laid elsewhere now');
@@ -13,7 +19,7 @@ const TO_EVERY_EDGE = (file, source) => {
 };
 
 /** `view`: whole (the key W) or rest (nothing touched) or free (a camera of its own, `cam`). `great`: numbers of GREAT changed, on the right. */
-function side(dir, { n, minutes = 10, view = 'whole', from, w = 478, h = 270, great = {}, planted = null, cam = null }) {
+function side(dir, { n, minutes = 10, view = 'whole', from, w = SKY.w, h = SKY.h, great = {}, planted = null, cam = null }) {
   const { engine, random, png } = require(path.join(path.resolve(dir), 'Temp/THE-VIEW/load.cjs'));
   const e = engine((file, source) => TO_EVERY_EDGE(file, planted === null ? source : planted(file, source)));
   const D = e.lib('cyclical/drawing-in.ts');
@@ -22,7 +28,7 @@ function side(dir, { n, minutes = 10, view = 'whole', from, w = 478, h = 270, gr
   const GROUND = e.lib('theme.ts').themeGround('signal', true);
   const V = e.V.surveyEngine;
   const values = e.values({ minutes });
-  const env = { w, h, pointer: null, solids: [{ x0: 0, x1: w, y0: 0, y1: 9 }, { x0: 0, x1: w, y0: h - 11, y1: h }], random: random(7), ground: GROUND };
+  const env = { w, h, pointer: null, solids: [{ x0: 0, x1: w, y0: 0, y1: SKY.top }, { x0: 0, x1: w, y0: h - SKY.foot, y1: h }], random: random(7), ground: GROUND };
   e.clock.now = e.moment(n, from, minutes) - 4000;
   const state = V.init(env, values);
   const px = new Uint32Array(w * h);
@@ -42,4 +48,4 @@ function side(dir, { n, minutes = 10, view = 'whole', from, w = 478, h = 270, gr
   };
 }
 const clock = (f) => { const s = Math.floor(((f % 1) * 3600) + 1e-6); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-module.exports = { side, clock, HERE };
+module.exports = { side, clock, HERE, SKY, shown };

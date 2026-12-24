@@ -1,3 +1,5 @@
+import { STILL_FROM } from './cycle';
+import { BY_EDGE, GREAT } from './drawing-in';
 import type { Cycle } from './rails';
 
 /**
@@ -110,7 +112,7 @@ export type Reading = { stage: Stage; age: number; words: string };
 export type Place = { stage: Stage; age: number; years: number };
 
 /** The columns of a cycle that hold fates (a `Cycle` has them). */
-export type FateColumns = Pick<Cycle, 'ignite' | 'tau' | 'swallow'>;
+export type FateColumns = Pick<Cycle, 'ignite' | 'tau' | 'swallow'> & Partial<Pick<Cycle, 'by'>>;
 
 /**
  * A dot's fate in a typed array (`fateAt`'s output): [IGNITE, TAU, SWALLOW]. A typed array and not an object, because storing
@@ -134,7 +136,8 @@ export const newPlace = (): Place => ({ stage: 'unlit', age: 0, years: 0 });
 export function fateAt(columns: FateColumns, i: number, out: FateBuf): FateBuf {
   out[IGNITE_AT] = columns.ignite[i];
   out[TAU_AT] = columns.tau[i];
-  out[SWALLOW_AT] = columns.swallow[i];
+  // (THE DARK FROM ONE SIDE: the edge passes a galaxy and leaves it be, for whoever is in it: its suns stay to POINT B.)
+  out[SWALLOW_AT] = GREAT.on && columns.by?.[i] === BY_EDGE ? STILL_FROM : columns.swallow[i];
   return out;
 }
 

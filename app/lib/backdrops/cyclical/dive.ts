@@ -40,7 +40,7 @@ import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
 import { LAG, lifePatchOf, webPlaceAt } from './rails';
-import { BY_EDGE } from './drawing-in';
+import { BY_EDGE, GREAT, greatWay } from './drawing-in';
 import type { MarkOut } from '../marks';
 import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
@@ -75,7 +75,8 @@ import { fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, 
 import { webMarksOf } from './web-crash-marks';
 import { swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { nightOf, shareAlight, skyLit } from './nightmap';
-import { skyIn, skyOf, type SkyGalaxy } from './websky';
+import { skyIn, skyOf, skyWayOf, type SkyGalaxy } from './websky';
+import { edgeAtDot, greatSky, type GreatSky } from './great-sky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
 import { airClock, worldClock } from '../starfieldplus/state';
 import { matterInVault, OPENING, soupSky } from './darkmatter';
@@ -189,6 +190,8 @@ export type OmegaState = {
   stand?: Stand | null;
   /** DIVE part 4: the web's galaxies round the one entered, as its sky (made at the hand-over; none: STARFIELDPLUS's painted nine). */
   sky?: SkyGalaxy[] | null;
+  /** THE DARK FROM ONE SIDE (`great-sky.ts`): the way it comes from in that sky, and when it is at this galaxy. */
+  skyWay?: { x: number; y: number; z: number; date: number; n: number } | null;
   /** The next one is being made. */
   wanted?: boolean;
   /** The system last visited, for the way out of open flight. */
@@ -1044,6 +1047,7 @@ function skyNow(state: OmegaState, env: EngineEnv): SkyGalaxy[] | null {
   // (GALAXIES MEET: the two of a meeting where they were drawn.)
   const seen = MEET.on ? railsSeen(cosmos, { ...web, seen: cam.z }) : null;
   const sky = skyOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom), seen?.lift);
+  state.skyWay = GREAT.on ? { ...skyWayOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, greatWay(cosmos.cycle), seen?.lift), date: edgeAtDot(cosmos.cycle, dot), n: cosmos.n } : null;
   return sky.length === 0 ? null : skyIn(sky, webSeenIn(cosmos));
 }
 
@@ -1511,6 +1515,14 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   farSky.list = ovalsNow(state, values, palette, env.ground ?? 0, inks);
   farSky.near = nightOf(state.cosmos.cycle, state.sky ?? null, farSky.hour, inks, palette, env.ground ?? 0);
   farSky.share = shareAlight(state.cosmos.cycle, farSky.hour);
+  const { skyWay } = state;
+  const great = skyWay && skyWay.n === state.cosmos.n ? greatSky(state.cosmos.cycle, skyWay, skyWay.date, farSky.hour, palette) : null;
+  farSky.great = great;
+  if (great !== null) {
+    const black = pixel(0, 0, 0);
+    farSky.list = movedBy(great, farSky.list, (g, shown, ink) => ({ ...g, ink: mix(black, ink, shown) }));
+    farSky.near = movedBy(great, farSky.near ?? null, (g, shown, ink) => ({ ...g, lit: g.lit * shown, ink })) ?? undefined;
+  }
   // (The hot soup, from where this galaxy will be on the map.)
   const { cycle, rails } = state.cosmos;
   const [f, dot] = [farSky.hour, Math.max(0, state.dot)];
@@ -1541,6 +1553,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     farSky.hour = undefined;
     farSky.near = undefined;
     farSky.share = undefined;
+    farSky.great = undefined;
     farSky.soup = undefined;
   }
   drawAround(state, values, pixels, palette, env);
@@ -1617,6 +1630,17 @@ function aroundLight(state: OmegaState): number {
   if (galaxy === null || galaxy.visit === null || galaxy.portrait === null || galaxy.outer.p <= AROUND.from || !(dotHeld(state) || state.dark)) return 0;
   const u = Math.min(1, (galaxy.outer.p - AROUND.from) / (AROUND.full - AROUND.from));
   return u * u * (3 - 2 * u) * (1 - (state.wait?.left ?? 0));
+}
+
+/** Each of a sky's galaxies where THE DARK FROM ONE SIDE has it now; those in its patch, and those that have thinned out, left out. */
+function movedBy<G extends { x: number; y: number; z: number; ink?: number }>(great: GreatSky, list: readonly G[] | null, put: (g: G, shown: number, ink: number) => G): G[] | null {
+  if (list === null) return null;
+  const out: G[] = [];
+  for (const g of list) {
+    const now = great.move(g, Math.abs(Math.sin(g.x * 127.1 + g.y * 311.7 + g.z * 74.7) * 43758.5453) % 1);
+    if (now !== null) out.push({ ...put(g, now.shown, great.ink(g.ink ?? 0, now.red)), x: now.x, y: now.y, z: now.z, ...(now.rim === null ? {} : { rim: now.rim }) });
+  }
+  return out;
 }
 
 /** The sky as drawn now: it gives way to the web's own picture round the galaxy (the same galaxies: never both at once). */

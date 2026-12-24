@@ -1,3 +1,5 @@
+import type { GreatSky } from '../cyclical/great-sky';
+import { leanOnScreen } from './rim-lean';
 import { dye, mix, pixel, type Palette } from '../engine';
 import { arc, drawnOut, grand, imageOf, skyX, skyY, skyZ, spot, twinOf } from './grand';
 import { seeded, type Camera } from './universe';
@@ -119,7 +121,7 @@ export function bandStars(): Band {
 }
 
 /** A far galaxy: its direction, how big (a sine of its half length), how flat, which way it leans, its tint (`ink`: a colour of its own). */
-export type Far = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number; ink?: number };
+export type Far = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number; ink?: number; /** On the rim of the dark's patch, the way along it (`rim-lean.ts`). */ rim?: { x: number; y: number; z: number } };
 let fars: Far[] | null = null;
 
 export function farGalaxies(): Far[] {
@@ -140,7 +142,7 @@ export function farGalaxies(): Far[] {
 }
 
 /** OMEGA (DIVE part 4): the web's own galaxies in place of the nine painted ones, when set (`cyclical/websky.ts`). */
-export const farSky: { list: Far[] | null; /** The universe's hour (a share of its cycle), for how dark its sky is (`nightsky.ts`). */ hour?: number; /** What the map says at that hour (`cyclical/nightmap.ts`): its galaxies alight round this one, and how many of all there are, 0 to 1. */ near?: readonly NightGalaxy[]; share?: number; /** While the universe is still a hot soup (`cyclical/soup.ts`): lays it on an empty sky, and says whether it did. */ soup?: (sky: Uint32Array, w: number, h: number, camera: Camera) => boolean } = { list: null };
+export const farSky: { list: Far[] | null; /** The universe's hour (a share of its cycle), for how dark its sky is (`nightsky.ts`). */ hour?: number; /** What the map says at that hour (`cyclical/nightmap.ts`): its galaxies alight round this one, and how many of all there are, 0 to 1. */ near?: readonly NightGalaxy[]; share?: number; /** While the universe is still a hot soup (`cyclical/soup.ts`): lays it on an empty sky, and says whether it did. */ soup?: (sky: Uint32Array, w: number, h: number, camera: Camera) => boolean; /** THE DARK FROM ONE SIDE (`cyclical/great-sky.ts`): where each painted small one stands now. */ great?: GreatSky | null } = { list: null };
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
@@ -334,10 +336,13 @@ function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Arr
     if (depth < 0.2) continue;
     const cx = w / 2 + ((fx * camera.rx + fy * camera.ry + fz * camera.rz) / depth) * focal;
     const cy = h / 2 - ((fx * camera.ux + fy * camera.uy + fz * camera.uz) / depth) * focal;
-    const long = (far.size * focal) / depth;
+    // (On the rim of the dark's patch: a short arc along it, twice as long, half as wide.)
+    const { rim } = far;
+    const long = ((rim === undefined ? 1 : 2) * far.size * focal) / depth;
     if (long < 1.5 || cx < -long || cx > w + long || cy < -long || cy > h + long) continue;
-    const short = Math.max(1, long * far.flat);
-    const [c, s] = [Math.cos(far.lean), Math.sin(far.lean)];
+    const short = Math.max(1, (long * far.flat) / (rim === undefined ? 1 : 4));
+    const lean = rim === undefined ? far.lean : leanOnScreen(camera, far, rim);
+    const [c, s] = [Math.cos(lean), Math.sin(lean)];
     const tint = far.ink !== undefined ? far.ink : colours.sky ? dye(palette, far.tone < 0.5 ? 'vellum' : far.tone < 0.8 ? 'light-blue' : 'salmon') : colours.set(far.tone);
     const core = overPage(black, dye(palette, 'white'), 0.75 * light);
     // (A painted one, seen from outside a galaxy (`light` 0.4 at the far end): its haze goes down to the light the web's own are laid at there, `WEBSKY.light`

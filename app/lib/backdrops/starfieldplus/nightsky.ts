@@ -16,6 +16,8 @@ import { WIDTH, widthAt } from '../cyclical/cosmology';
 import type { NightGalaxy } from '../cyclical/nightmap';
 import { seeded, type Camera } from './universe';
 import { overPage } from './on-page';
+import type { GreatSky, Moved } from '../cyclical/great-sky';
+import { leanOnScreen } from './rim-lean';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 const smooth = (a: number, b: number, x: number): number => {
@@ -223,6 +225,8 @@ export type SmallLook = {
   /** The map's own galaxies alight round this one, each where the web has it, and how much of them shows (1: close to a star). Drawn first; the rest are painted in behind them. */
   real?: readonly NightGalaxy[];
   shown?: number;
+  /** THE DARK FROM ONE SIDE: where each painted one stands now (`../cyclical/great-sky.ts`; the map's own come moved already). */
+  great?: GreatSky | null;
 };
 /** Draws them on the empty cells, the map's own first; says how many. */
 export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Camera, look: SmallLook): number {
@@ -237,6 +241,12 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
     at.y = h / 2 - ((g.x * camera.ux + g.y * camera.uy + g.z * camera.uz) / depth) * focal;
     return at.x < 0 || at.x >= w || at.y < 0 || at.y >= h ? -1 : Math.floor(at.y) * w + Math.floor(at.x);
   };
+  /** One cell on the rim is two, along it. */
+  const stretch = (g: { x: number; y: number; z: number }, rim: { x: number; y: number; z: number }, ink: number): void => {
+    const lean = leanOnScreen(camera, g, rim);
+    const [x, y] = [Math.floor(at.x) + Math.round(Math.cos(lean)), Math.floor(at.y) + Math.round(Math.sin(lean))];
+    if (x >= 0 && x < w && y >= 0 && y < h && pixels[y * w + x] === 0) pixels[y * w + x] = ink;
+  };
   for (const g of look.real ?? []) {
     const cell = cellOf(g);
     if (cell < 0) continue;
@@ -244,21 +254,31 @@ export function drawSmall(pixels: Uint32Array, w: number, h: number, camera: Cam
     if (lit <= 0.02) continue;
     drawn += 1;
     if (g.shape > 0) {
-      const long = Math.min(SMALL.cells, (SMALL.least + (SMALL.cells - SMALL.least) * g.shape) * look.grow);
-      smudge(pixels, w, h, at.x, at.y, long, Math.max(0.75, long * g.flat), g.lean, g.ink, SMALL.light * lit, look.black);
-    } else if (pixels[cell] === 0) pixels[cell] = overPage(look.black, g.ink, SMALL.dot * lit);
+      const own = Math.min(SMALL.cells, (SMALL.least + (SMALL.cells - SMALL.least) * g.shape) * look.grow);
+      // (On the rim of the dark's patch: twice as long, half as wide, along it; never longer than any may be.)
+      const [long, short] = g.rim === undefined ? [own, own * g.flat] : [Math.min(SMALL.cells, own * 2), (own * g.flat) / 2];
+      smudge(pixels, w, h, at.x, at.y, long, Math.max(0.75, short), g.rim === undefined ? g.lean : leanOnScreen(camera, g, g.rim), g.ink, SMALL.light * lit, look.black);
+    } else if (pixels[cell] === 0) {
+      pixels[cell] = overPage(look.black, g.ink, SMALL.dot * lit);
+      if (g.rim !== undefined) stretch(g, g.rim, pixels[cell]);
+    }
   }
   if (look.share <= 0) return drawn;
   for (const g of smallOf(look.seed)) {
     if (g.rank >= look.share) continue;
-    const cell = cellOf(g);
+    const now = look.great ? look.great.move(g, (g.ink * 5.13) % 1) : g;
+    if (now === null) continue;
+    const moved = now === g ? null : (now as Moved);
+    const cell = cellOf(now);
     if (cell < 0 || pixels[cell] !== 0) continue;
-    const lit = smooth(0, 0.05, look.share * (1 - Math.min(1, look.before(g.x, g.y, g.z))) - g.rank);
+    const lit = smooth(0, 0.05, look.share * (1 - Math.min(1, look.before(now.x, now.y, now.z))) - g.rank) * (moved?.shown ?? 1);
     if (lit <= 0) continue;
     drawn += 1;
     // (Each goes over to its later colour in its own time.)
     const inks = look.young > (g.ink * 7.31) % 1 ? look.youngInks : look.inks;
-    pixels[cell] = overPage(look.black, inks[Math.floor(g.ink * inks.length)], SMALL.dot * lit * (0.5 + 0.5 * ((g.ink * 3.7) % 1)));
+    const ink = inks[Math.floor(g.ink * inks.length)];
+    pixels[cell] = overPage(look.black, moved === null || !look.great ? ink : look.great.ink(ink, moved.red), SMALL.dot * lit * (0.5 + 0.5 * ((g.ink * 3.7) % 1)));
+    if (moved?.rim) stretch(moved, moved.rim, pixels[cell]);
   }
   return drawn;
 }
