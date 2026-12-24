@@ -889,7 +889,21 @@ function hold(a, from, out, steps, kept) {
   // A gas giant there, followed, looked at from the second sun's side: that side is lit in the picture itself, and dark with none there.
   {
     // (Dot 55 of the same cycle: a caught sun at 0.477 at a system whose first sun still burns, its outermost world a gas giant.)
-    const other = into(0.477, 55);
+    // (The first from it on that has all this: which sun is born when goes by how long a galaxy lives, and on the map that gathers gently dot 55's has another life.)
+    const RAILS = loadTs(at('cyclical/rails.ts'));
+    let other = null;
+    let tried = 0;
+    for (let d = 55; other === null && tried < 40; d += 1) {
+      const lives = RAILS.makeCycle(0, CYCLE);
+      if (!(lives.swallow[d] > 0.477 + 0.2 && lives.ignite[d] < 0.4)) continue;
+      tried += 1;
+      const one = into(0.477, d);
+      if (one.rung !== 'galaxy') continue;
+      const e = H.FATED_OF.get(one.galaxy).events.find((x) => x.kind === 'caught' && Math.abs(x.at - 0.477) < 0.08);
+      if (e === undefined || one.galaxy.sb.how[e.system] !== P.WHOLE || !(one.galaxy.systems[e.system].planets.at(-1)?.radius > 0.36)) continue;
+      other = one;
+    }
+    assert.ok(other !== null, `16: a galaxy with all that (${tried} looked at)`);
     const g = other.galaxy;
     const its = H.FATED_OF.get(g);
     const ev = its.events.find((x) => x.kind === 'caught');

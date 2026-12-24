@@ -444,6 +444,9 @@ function pictured(L, scene) {
     const T = L.of('starfieldplus/terrain/index.ts');
     const TU = L.of('starfieldplus/turns.ts');
     const G = L.of('seeing/looking.ts');
+    // (Every sun there, born or not, as check-omega-unlit has it: what is asked is how a lit world looks in each layer. SUNS LIVE AND DIE has each born at its own
+    // moment of its galaxy's life; the map that gathers gently takes galaxy 3610 later than today's, so there the sun of the world looked at was not born yet, and it was dark.)
+    L.of('starfieldplus/sun-now.ts').SUNS_LIVE.on = false;
     let [p, at] = [null, null];
     for (let nth = 0; nth < 8 && at === null; nth += 1) {
       p = omega(L, { colours: 'true' }, { nth });

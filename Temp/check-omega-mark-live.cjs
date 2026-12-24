@@ -165,6 +165,10 @@ const E = q('engine.js');
 const { TO_HEART } = q('cyclical/structure.js');
 const { CYCLICAL_DEF } = q('cyclical/def.js');
 S.AUTO.on = false;
+// THE MAP GATHERS GENTLY (2026-12-24): what is asked here is of the inside of a galaxy, and which four it stands in is the map's choice; it keeps the four it always had. On other galaxies some claims
+// are red on BOTH maps, and that is no fault of the map: a view with few stars in it (none to click or set loose), and a FAULT OF THE SITE nobody had seen, "off to a world from a view let go, it is
+// not in the middle there": galaxy 2015 of hour 144 has it on either map (docs/lanes/gentle-map/REPORT-2.md). Whoever mends that takes this line out.
+q('cyclical/rails.js').GENTLE.on = false;
 const engine = O.omegaEngine;
 
 /** The picture before the mark is drawn over it. */

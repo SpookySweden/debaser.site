@@ -119,7 +119,8 @@ for (const n of [385, 2001]) {
     const owner = cycle.owner[i];
     const floor = cycle.holes[owner].fall + R.FALL;
     hold(cycle.swallow[i] >= floor - 1e-6, `5. dot ${i} swallowed at ${cycle.swallow[i]}, before its hole's fall + FALL ${floor}`);
-    if (cycle.swallow[i] < floor + 0.06) atFloor += 1;
+    // (The map that gathers gently leaves the near ones longer, `nearsOf`: its soonest goes 4 minutes after the floor, today's 3.)
+    if (cycle.swallow[i] < floor + (R.gentleFrom(n) ? 0.085 : 0.06)) atFloor += 1;
   }
   hold(n === 2001 || atFloor > 0, '5. no dot is swallowed near its hole\'s fall: the floor is not what holds them');
 }

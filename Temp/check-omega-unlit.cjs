@@ -94,11 +94,12 @@ const frame = () => {
 };
 require(OUT + '/cyclical/darkmatter.js').pourOf(s.cosmos.cycle, 1e9);
 // An unlit galaxy with a heart to be (a giant, Luke's case; else a spiral): dwarfs have none. Found by its hover line, as
-// check-cyclical-aim-oval finds its own.
+// check-cyclical-aim-oval finds its own. (By its own kind, the line's first words: a line may also name the giant or the spiral it will MEET,
+// and on the map that gathers gently the first such was a dwarf.)
 for (let j = 0; j < 2; j += 1) frame();
 const unlitOnes = [];
-for (let d = 0; d < s.cosmos.cycle.matter.n; d += 1) if (s.cosmos.rails.matterIn[d] !== 1) { const line = S.galaxyLine(s.cosmos, d); if (/UNLIT/.test(line) && /GIANT|SPIRAL/.test(line)) unlitOnes.push({ d, line }); }
-const chosen = unlitOnes.find((x) => /GIANT/.test(x.line)) ?? unlitOnes[0];
+for (let d = 0; d < s.cosmos.cycle.matter.n; d += 1) if (s.cosmos.rails.matterIn[d] !== 1) { const line = S.galaxyLine(s.cosmos, d); if (/UNLIT/.test(line) && /^(HOME · )?GALAXY · (GIANT|SPIRAL)/.test(line)) unlitOnes.push({ d, line }); }
+const chosen = unlitOnes.find((x) => /^(HOME · )?GALAXY · GIANT/.test(x.line)) ?? unlitOnes[0];
 assert.ok(chosen !== undefined, 'an unlit giant or spiral to go into');
 const DOT = chosen.d;
 console.log(`  going into dot ${DOT}: ${chosen.line}`);
