@@ -160,12 +160,12 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
       ({ x, y } = webPlaceAt(map, matter.qx[i], matter.qy[i], Math.max(0, rails.t - LAG)));
     }
     const here = ownOn({ cycle: map, rails }, i, c, s, turn);
-    const depth = VW[1];
-    seatOn(c, s, turn, y, 0);
+    const high = VW[1];
+    seatOn(c, s, turn, y, standOf(map.u, map.n, i)[0]);
     const v = Number.isFinite(VW[1]) ? VW[0] : 0;
     seeds[i] = 0;
     traits[i] = wasTraits[i];
-    lift[i] = web[i] = Number.isFinite(depth) ? -depth : 0;
+    lift[i] = web[i] = Number.isFinite(high) ? -high : 0;
     places.kind[patch] = wasPlaces.kind[patch];
     places.place[patch] = wasPlaces.place[patch];
     places.seat[patch] = wasPlaces.seat[patch];

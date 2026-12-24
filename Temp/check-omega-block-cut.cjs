@@ -9,20 +9,22 @@
  *  4. hand: pulled, the cut slides along the block and stays as far turned; a click is no pull; turned again from inside a galaxy that is not
  *     the map's, one is out of it; W from a cut goes back to where one was before the whole came up;
  *  5. end: at POINT B a cut left standing gives the universe back, the black is black and the crunch the map's own; another DETAIL starts afresh.
- *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life
+ *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life, line
  */
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { block, sky } = require('./BLOCK/run.cjs');
 
-const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', meters: 'look', dust: 'look', wrong: 'hand', back: 'in', stays: 'end' };
+const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', dust: 'look', wrong: 'hand', back: 'in', stays: 'end' };
 const PLANTS = {
   // The cut's holes are the map's own; HOME's numbers given away; a newcomer's seed by its number; its life not its own; no heights; the cut's own meters; a galaxy that is not the map's stayed in; the universe not put back for the way home; no dust; a cut left standing at POINT B.
   holes: ['block-cut.ts', 'map.holes.map((hole) => ({ ...hole }))', '[...map.holes]'],
   home: ['block-cut.ts', 'if (isHomePatch(...highPatchOf(m.qx[i], m.qy[i]))) continue;', ''],
   seed: ['block-cut.ts', 'seeds[i] = cellSeed(map.u, map.n, cell);', 'seeds[i] = cellSeed(map.u, map.n, i);'],
   life: ['block-cut.ts', 'to.swallow[k] = galaxies.swallow[j];', 'to.swallow[k] = Math.max(0.6, galaxies.swallow[j]);'],
+  // (`line`: the map's own on one straight line, seen from the side.)
+  line: ['block-cut.ts', 'seatOn(c, s, turn, y, standOf(map.u, map.n, i)[0]);', 'seatOn(c, s, turn, y, 0);'],
   flat: ['block-cut.ts', 'lift[i] = web[i] = -galaxies.w[j];', 'lift[i] = web[i] = 0;'],
   meters: ['block-cut.ts', 'Object.assign(cut.rails, { entropy, potentialLeft, frictionNow });', ''],
   dust: ['block-cut.ts', 'const grains = Math.min(goo.n, dust.count);', 'const grains = 0;'],
@@ -130,7 +132,7 @@ part('who', () => {
     const { lift } = LIFT.liftsOf(cycle);
     const life = L.makeLife(R.makeCycle(0, 463));
     const at = new Map([...life.cell.subarray(0, life.count)].map((cell, i) => [cell, i]));
-    let [own, others, changed, homes, twins, lives, far, high] = [0, 0, 0, 0, 0, 0, 0, 0];
+    let [own, others, changed, homes, twins, lives, far, high, off] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     const seeds = new Set();
     const a = (run.b.angle * Math.PI) / 180;
     const [c, s] = [Math.cos(a), Math.sin(a)];
@@ -142,6 +144,11 @@ part('who', () => {
       const seed = G.galaxySeed(0, 463, cycle.matter, i);
       if (map.cells[i] < 0) {
         own += 1;
+        if (cycle.by[i] === 1 || cycle.swallow[i] - rails.t > R.FALL) {
+          const [depth] = L.standOf(0, 463, i);
+          SL.seatOn(c, s, { a, y: run.b.middle.y, z: run.b.middle.z }, first.rails.matterY[i], depth);
+          off = Math.max(off, Math.hypot(near(rails.matterX[i] - first.rails.matterX[i], W), near(rails.matterY[i] - (H / 2 + SL.VW[0]), H)), Math.abs(lift[i] + SL.VW[1]));
+        }
         if (seed !== G.galaxySeed(0, 463, first.cycle.matter, i) || traits[i] !== was[i] || places.kind[patch] !== wasPlaces.kind[patch] || cycle.swallow[i] !== first.cycle.swallow[i] || cycle.ignite[i] !== first.cycle.ignite[i]) changed += 1;
         continue;
       }
@@ -164,6 +171,7 @@ part('who', () => {
     ok(own > 300 && changed === 0, `${own} of the map's own are on it, each with its number, seed, look and life (${changed} changed)`);
     ok(others > 5000 && twins === 0 && lives === 0, `${others} that are not: each a seed of its own, and the same galaxy from every cut (${twins} twins, ${lives} changed)`);
     ok(far < 0.0005 && high < 0.0005, `each is where the block has it, and as high as it is off the cut (at most ${far.toExponential(1)} and ${high.toExponential(1)} of the width away)`);
+    ok(off < 0.0005, `and the map's own each where they truly stand, their small depth and all (at most ${off.toExponential(1)} of the width away)`);
     const shown = [...rails.holeMass].filter((mass) => mass > 0).length;
     ok(shown > 0 && shown < first.cycle.holes.length + 4 && cycle.holes.length === life.holes.length, `${shown} holes stand on it, of ${cycle.holes.length} there are`);
   }
