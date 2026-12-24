@@ -9,7 +9,9 @@ const opt = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ?
 (async () => {
   const outs = ['second-suns-main', 'second-suns-out'].map((f) => path.join(TMP, f));
   await Promise.all([build(process.argv[2], outs[0]), build(null, outs[1])]);
-  const patches = process.argv.includes('--plant') ? [[path.join('terrain', 'sunair.js'), 'exports.STEPS = 14;', 'exports.STEPS = 14.002;']] : [];
+  // (The sun's path on the sea has its own colour now, on purpose: as it was, for this.)
+  const G = path.join('terrain', 'globe.js'), as = [[G, 'if (evening || (v.inks === undefined && (0, sunair_1.evenings)())) {', 'if (evening) {']];
+  const patches = process.argv.includes('--plant') ? [[path.join('terrain', 'sunair.js'), 'exports.STEPS = 14;', 'exports.STEPS = 14.002;'], ...as] : as;
   let [pictures, cells, other, worst] = [0, 0, 0, 0];
   for (const [i, p] of PLACES.entries()) {
     if (opt('place', '') !== '' && Number(opt('place', '')) !== i) continue;

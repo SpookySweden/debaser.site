@@ -14,7 +14,7 @@ const round = (name, code) => [G, code, `{ const t_ = performance.now(); ${code}
 const patches = [
   round('blocks (sky, ground, line)', 'blockRow(bj);'), round('glowRow, all of it', 'glowRow(bj);'), round('glints', 'glintRow(bj);'),
   round('  its net', 'netRow(bj * GW, from, to + 1);'), round('  its net', 'netRow((bj + 1) * GW, from, to + 1);'),
-  [G, '(0, sunair_1.litRows)(', 'TIMED("  its cells", sunair_1.litRows)('], [G, '(0, sunair_1.fireRows)(', 'TIMED("  its clouds", sunair_1.fireRows)('],
+  [G, '(0, sunair_1.litRows)(', 'TIMED("  its cells", sunair_1.litRows)('], [G, '(0, sunair_1.fireRow)(', 'TIMED("  its clouds", sunair_1.fireRow)('],
   round('samples', 'sampleRow(gj);'),
   [G, 'if (HAZE_INK.length < GW)', 'CLOCK.h_ = performance.now(); if (HAZE_INK.length < GW)'], [G, 'const hazeAt = (s00, mu, part) => {', 'if (CLOCK.h_ > 0) { CLOCK["the haze\'s inks"] = (CLOCK["the haze\'s inks"] ?? 0) + performance.now() - CLOCK.h_; CLOCK.h_ = 0; }\n    const hazeAt = (s00, mu, part) => {'],
 ];

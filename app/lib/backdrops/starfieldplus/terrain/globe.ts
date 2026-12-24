@@ -39,7 +39,7 @@ import { R8 } from './finish';
 import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsOn } from './read';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
-import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRows, coreAcross, coreAt, coreBetween, coresNear, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
+import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
@@ -854,7 +854,7 @@ let KEPT_NET = new Int32Array(0);
 let KEPT_INKS = new Int32Array(0);
 let KEPT_FROM = new Float64Array(0);
 let NET_NO = 0;
-/** The haze in each block's clouds, along the row in hand (`fireRows`). */
+/** The haze in each block's clouds, along the row in hand (`fireRow`). */
 let CLOUD_FAR = new Float64Array(0);
 /** ...and over one row of a block the ground's line crosses: at its first cell and at the next block's. */
 const GLOW_EDGE = new Float64Array(MOST_SUNS * 2);
@@ -3055,25 +3055,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           bi = end;
         }
       }
-      for (let bi = from; bi <= to; bi += 1) {
-        const s00 = bj * GW + bi;
-        const xs = x0 + bi * SN;
-        const xe = Math.min(xs + SN - 1, x1);
-        if (aurIn > 0) auroraBlock(xs, xe, ys, ye, s00);
-        if (deckIn <= 0 || !clouded(s00)) continue;
-        if (coreHere && CORES[bi] > 0) {
-          deckBlock(xs, xe, ys, ye, s00, upOf(s00), true);
-          continue;
-        }
-        let end = bi;
-        for (; ; end += 1) {
-          const a = upOf(bj * GW + end);
-          const l = 1 - (a < 0 ? 0 : a > 1 ? 1 : a);
-          CLOUD_FAR[end] = l * l * l * (DECK_HAZES - 1);
-          if (end >= to || aurIn > 0 || !clouded(bj * GW + end + 1) || (coreHere && CORES[end + 1] > 0)) break;
-        }
-        fireRows(pixels, width, ys, ye, xs, Math.min(x1, x0 + (end + 1) * SN - 1), SN, sDeck, s00, s00 + GW, DECK_PER, CLOUD_FAR, bi, DECK_INK, net);
-        bi = end;
+      // (What is before it: the aurora under its clouds, block by block; the clouds a row at a time, but for those before a sun itself.)
+      if (aurIn > 0) for (let bi = from; bi <= to; bi += 1) auroraBlock(x0 + bi * SN, Math.min(x0 + (bi + 1) * SN - 1, x1), ys, ye, bj * GW + bi);
+      if (deckIn > 0) {
+        if (coreHere) for (let bi = from; bi <= to; bi += 1) if (CORES[bi] > 0 && clouded(bj * GW + bi)) deckBlock(x0 + bi * SN, Math.min(x0 + (bi + 1) * SN - 1, x1), ys, ye, bj * GW + bi, upOf(bj * GW + bi), true);
+        fireRow(pixels, width, ys, ye, x0, x1, SN, sDeck, sMu, bj * GW, (bj + 1) * GW, DECK_LEAST, DECK_PER, DECK_HAZES - 1, CLOUD_FAR, from, to, DECK_INK, net, coreHere ? CORES : null);
       }
       from = to;
     }
