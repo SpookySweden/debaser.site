@@ -13,13 +13,13 @@
 import { BIOME, BIOMES, isSea } from './biome';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { OUT, sample, type World } from './planet';
-import type { RiverNet } from './rivers';
+import { DISP, meander, type RiverNet } from './rivers';
 import { FACES, FA, TILE, bakeHand, bakeTile, faceOf, facePoint, finest, makeTile, type Tile, type WorldTiles } from './tiles';
 
 /** `from`: what the broader map said when it was settled (another answer there, and it is settled again); `seen`: the picture it was last found good for. */
 export type Settled = { from: Uint8Array | null; seen: number; kind: Uint8Array; list: List | null; own: Uint8Array; rough: boolean; tries: number; at: number };
 /** The list: per level its six faces' kinds, sample by sample, sides shared (`across(level)` a row). */
-export type List = { maps: Uint8Array[][] };
+export type List = { maps: Uint8Array[][]; /** The same with the great rivers drawn over the finest of them: what is shown. What is finer than the list is settled by `maps`, or a river would stay as wide as its line all the way down. */ shown: Uint8Array[][] };
 /** `on`: set by the net for its picture (ground-net.ts `netAhead`): paper as it was reads the tiles' own kinds. `is`: which picture this is. */
 export const SETTLE = { on: false, is: 0 };
 /** The level of tiles the land is asked at: its samples are as fine as the slope a kind goes by (biome.ts BIOME_FOOTPRINT). */
@@ -148,7 +148,7 @@ function settle(out: Uint8Array, noise: Noise, face: number, a0: number, b0: num
     }
     const share = all > 0 ? votes[own] / all : 1;
     for (let y = 0; y < 4; y += 1) for (let x = 0; x < 4; x += 1) votes[its[(y0 + y) * Q + x0 + x]] = 0;
-    if (own === top || share >= held + wanders || big[m] === 0) { out[k] = own; continue; }
+    if (own === top || share >= held + wanders || big[m] === 0 || (past && WET[own] === 1)) { out[k] = own; continue; } // (Past the list water always comes: its lakes and its sea are the list's; what is new is a river, and one held back was a chain of pools.)
     if (share > held - wanders) {
       facePoint(face, a0 + (i / steps) * side, b0 + (j / steps) * side, P);
       if (share >= held + wanders * snoise(noise, P[0] * often, P[1] * often, P[2] * often, false)) { out[k] = own; continue; }
@@ -293,6 +293,39 @@ function small(fine: Uint8Array, fn: number, out: Uint8Array, m: number): void {
 }
 /** (One so large shows by itself.) */
 const PIECE_MOST = 400;
+/**
+ * THE GREAT RIVERS, whole, each a line one sample wide from where it carries so much water to the sea, on the list's finest three maps alike. (Piece F's law will say how wide and how many; until then this keeps the ones a world is
+ * known by from falling into pools, which is what a net of samples makes of a river as narrow as they are apart.) Where it is snow and ice all year the river is ice.
+ */
+const RIVER_FROM = 60;
+const RIVERS_ON = 3;
+function withRivers(maps: Uint8Array[][], net: RiverNet): Uint8Array[][] {
+  if (!net.baked || !net.active) return maps;
+  const out = maps.map((M, l) => (l < RIVERS_ON ? M : M.map((A) => A.slice())));
+  for (let c = 0; c < net.down.length; c += 1) {
+    const d = net.down[c];
+    if (d < 0 || net.flow[c] < RIVER_FROM || net.height[c] < 0) continue;
+    for (let l = RIVERS_ON; l <= LISTED; l += 1) {
+      const n = across(l), A = [net.P[c * 3], net.P[c * 3 + 1], net.P[c * 3 + 2]], B = [net.P[d * 3], net.P[d * 3 + 1], net.P[d * 3 + 2]];
+      const parts = Math.max(1, Math.ceil(Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) * (n - 1) * 1.5));
+      let face = -1, i0 = 0, j0 = 0;
+      const wet = (f: number, i: number, j: number): void => { const k = j * n + i, b = out[l][f][k]; if (WET[b] === 0) out[l][f][k] = b === BIOME.SNOW || b === BIOME.ICE || b === BIOME.SEA_ICE ? BIOME.SEA_ICE : BIOME.SHELF; };
+      for (let q = 0; q <= parts; q += 1) {
+        const x = A[0] + ((B[0] - A[0]) * q) / parts, y = A[1] + ((B[1] - A[1]) * q) / parts, z = A[2] + ((B[2] - A[2]) * q) / parts, r = 1 / Math.sqrt(x * x + y * y + z * z);
+        // (Where the finer maps have it: they look for it a meander away.)
+        meander(net, x * r, y * r, z * r, 0.002);
+        faceOf(x * r - DISP[0], y * r - DISP[1], z * r - DISP[2]);
+        const f = FA[0], i = Math.min(n - 1, Math.max(0, Math.round(((FA[1] + 1) / 2) * (n - 1)))), j = Math.min(n - 1, Math.max(0, Math.round(((FA[2] + 1) / 2) * (n - 1))));
+        // (Side by side, never corner to corner, or the line has gaps.)
+        if (f === face) for (let u = i0, v = j0; u !== i || v !== j;) { if (u !== i) u += Math.sign(i - u); else v += Math.sign(j - v); wet(f, u, v); }
+        else wet(f, i, j);
+        face = f; i0 = i; j0 = j;
+      }
+    }
+  }
+  for (let l = RIVERS_ON; l <= LISTED; l += 1) sides(out[l], across(l));
+  return out;
+}
 /** THE LIST of a world, in steps. */
 export function* listSteps(w: World, net: RiverNet): Generator<undefined, List> {
   const { noise } = plainOf(w), most = holds(w);
@@ -358,7 +391,7 @@ export function* listSteps(w: World, net: RiverNet): Generator<undefined, List> 
     sides(next, m);
     maps.push(next);
   }
-  return { maps };
+  return { maps, shown: withRivers(maps, net) };
 }
 
 /** The next finer map's kinds over a tile of the list's broader levels, two samples to one of its own and one past its edges (`DENSE` a side), into `out`: what lies there costs nothing to know, and a small wood shows from twice as high. False: there is no such map. */
@@ -366,7 +399,7 @@ export const DENSE = 2 * steps + 3;
 export function denser(wt: WorldTiles, t: Tile, out: Uint8Array): boolean {
   const list = SETTLE.on ? (wt.listing?.list ?? null) : null;
   if (list === null || t.level >= LISTED) return false;
-  const l = t.level + 1, n = across(l), maps = list.maps[l], x0 = t.i * 2 * steps - 1, y0 = t.j * 2 * steps - 1;
+  const l = t.level + 1, n = across(l), maps = list.shown[l], x0 = t.i * 2 * steps - 1, y0 = t.j * 2 * steps - 1;
   for (let y = 0, k = 0; y < DENSE; y += 1) for (let x = 0; x < DENSE; x += 1, k += 1) out[k] = at(maps, n, t.face, x0 + x, y0 + y);
   return true;
 }
@@ -430,6 +463,17 @@ function beside(wt: WorldTiles, t: Tile, frame: number): boolean {
   }
   return all;
 }
+/** What the list has of a tile without its rivers, for the maps finer than it; the last few kept. */
+const bare = new Map<Tile, { list: List; kind: Uint8Array }>();
+function bareOf(q: Tile, list: List): Uint8Array {
+  const was = bare.get(q);
+  if (was !== undefined && was.list === list) return was.kind;
+  if (bare.size > 64) bare.clear();
+  const kind = new Uint8Array(TILE * TILE), n = across(q.level), A = list.maps[q.level][q.face];
+  for (let y = 0; y < TILE; y += 1) { const o = (q.j * steps + y) * n + q.i * steps; kind.set(A.subarray(o, o + TILE), y * TILE); }
+  bare.set(q, { list, kind });
+  return kind;
+}
 /** The kinds at a tile's samples, as they are drawn. */
 export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): Uint8Array {
   if (!SETTLE.on) return t.biome;
@@ -440,7 +484,7 @@ export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): 
     if (baking) { was!.seen = SETTLE.is; return was!.kind; }
     const kind = new Uint8Array(TILE * TILE);
     if (list === null) kind.set(lying(wt.world, t));
-    else { const n = across(t.level), A = list.maps[t.level][t.face]; for (let y = 0; y < TILE; y += 1) { const o = (t.j * steps + y) * n + t.i * steps; kind.set(A.subarray(o, o + TILE), y * TILE); } }
+    else { const n = across(t.level), A = list.shown[t.level][t.face]; for (let y = 0; y < TILE; y += 1) { const o = (t.j * steps + y) * n + t.i * steps; kind.set(A.subarray(o, o + TILE), y * TILE); } }
     t.settled = { from: null, seen: SETTLE.is, kind, list, own: t.biome, rough: false, tries: 0, at: clock };
     return kind;
   }
@@ -452,7 +496,8 @@ export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): 
     if (!again || !beside(wt, t, frame) || !beside(wt, o, frame)) { was!.seen = SETTLE.is; return was!.kind; }
   }
   // (The broader map's first, for that may settle tiles of its own.)
-  const x0 = ((t.i & 1) * steps) / 2 - OVER, y0 = ((t.j & 1) * steps) / 2 - OVER, there = new Uint8Array(Q * Q), say = (q: Tile): Uint8Array => kindsOf(wt, q, frame, clock);
+  const x0 = ((t.i & 1) * steps) / 2 - OVER, y0 = ((t.j & 1) * steps) / 2 - OVER, there = new Uint8Array(Q * Q);
+  const say = (q: Tile): Uint8Array => (o.level > LISTED ? kindsOf(wt, q, frame, clock) : bareOf(q, list));
   const by: Round = new Array<Tile | null>(9).fill(null);
   ROUGH.is = false;
   round(wt, o, frame, by);

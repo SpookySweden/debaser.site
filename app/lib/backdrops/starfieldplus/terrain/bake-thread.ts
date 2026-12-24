@@ -81,7 +81,7 @@ export function makeBakeHelper(): (msg: ToBake) => { reply: FromBake; transfer: 
       const steps = listSteps(world, net);
       for (;;) {
         const step = steps.next();
-        if (step.done === true) return { reply: { type: 'list', list: step.value }, transfer: step.value.maps.flat().map((A) => A.buffer as ArrayBuffer) };
+        if (step.done === true) return { reply: { type: 'list', list: step.value }, transfer: [...new Set([...step.value.maps, ...step.value.shown].flat().map((A) => A.buffer as ArrayBuffer))] };
       }
     }
     if (msg.type === 'netin') {

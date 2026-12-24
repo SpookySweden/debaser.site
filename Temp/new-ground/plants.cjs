@@ -38,7 +38,7 @@ module.exports = {
   // D2. Grass and wood on ground as steep as rock.
   'grass on cliffs': [['ground-kinds.ts', 'const HOLDS = 12;', 'const HOLDS = 1e9;']],
   // D2. The list's broad maps from the land asked broadly, and nothing held from one to the next.
-  'broad maps ask by themselves': [['ground-kinds.ts', '  sides(full, n);\n  // 2. THE BROADER MAPS', '  sides(full, n);\n  for (let l = 0; l < LISTED; l += 1) for (let f = 0; f < 6; f += 1) for (let j = 0; j < 2 ** l; j += 1) for (let i = 0; i < 2 ** l; i += 1) { const c = makeTile(f, l, i, j, null, w.eight); bakeTile(w, c, 0, net); for (let y = 0; y < TILE; y += 1) for (let x = 0; x < TILE; x += 1) raw[l][f][(j * steps + y) * across(l) + i * steps + x] = c.biome[y * TILE + x]; }\n  if (raw.length > 0) return { maps: raw };\n  // 2. THE BROADER MAPS']],
+  'broad maps ask by themselves': [['ground-kinds.ts', '  sides(full, n);\n  // 2. THE BROADER MAPS', '  sides(full, n);\n  for (let l = 0; l < LISTED; l += 1) for (let f = 0; f < 6; f += 1) for (let j = 0; j < 2 ** l; j += 1) for (let i = 0; i < 2 ** l; i += 1) { const c = makeTile(f, l, i, j, null, w.eight); bakeTile(w, c, 0, net); for (let y = 0; y < TILE; y += 1) for (let x = 0; x < TILE; x += 1) raw[l][f][(j * steps + y) * across(l) + i * steps + x] = c.biome[y * TILE + x]; }\n  if (raw.length > 0) return { maps: raw, shown: raw };\n  // 2. THE BROADER MAPS']],
   // D2. Each broad map asks the land by itself again, and none holds to the one over it.
   'no list': [['ground-kinds.ts', 'const list = wt.listing?.list ?? null, {', 'const list = null as List | null, {'], ['ground-kinds.ts', 'SETTLE.on ? (wt.listing?.list ?? null) : null', '(null as List | null)']],
   // D. Fresh water one blue for every world, whatever its leaves.

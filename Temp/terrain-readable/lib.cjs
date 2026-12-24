@@ -24,15 +24,14 @@ let loads = 0;
 globalThis.KEPT_LIST = function* (from, world, steps) {
   const file = path.join(os.tmpdir(), 'new-ground-lists', `${crypto.createHash('sha1').update(from + JSON.stringify([world.key, world.kind, world.seed, world.spin, world.axis])).digest('hex')}.bin`);
   if (fs.existsSync(file)) {
-    const b = fs.readFileSync(file), maps = [];
-    let at = 0;
-    for (let l = 0; at < b.length; l += 1) { const n = (16 * 2 ** l + 1) ** 2; maps.push(Array.from({ length: 6 }, () => { const A = new Uint8Array(b.subarray(at, at + n)); at += n; return A; })); }
-    return { maps };
+    const b = fs.readFileSync(file);
+    const read = (from) => { const maps = []; for (let l = 0, at = from; at < from + b.length / 2; l += 1) { const n = (16 * 2 ** l + 1) ** 2; maps.push(Array.from({ length: 6 }, () => { const A = new Uint8Array(b.subarray(at, at + n)); at += n; return A; })); } return maps; };
+    return { maps: read(0), shown: read(b.length / 2) };
   }
   const list = yield* steps();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const part = `${file}.${process.pid}.${Math.random()}`;
-  fs.writeFileSync(part, Buffer.concat(list.maps.flat().map((A) => Buffer.from(A))));
+  fs.writeFileSync(part, Buffer.concat([...list.maps, ...list.shown].flat().map((A) => Buffer.from(A))));
   fs.renameSync(part, file);
   return list;
 };
