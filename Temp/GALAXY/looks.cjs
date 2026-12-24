@@ -91,4 +91,4 @@ function paint(g, m, s0, key, built, { tones = 20, light = 1, near = false, eye 
   return px;
 }
 
-module.exports = { mix, clamp, ease, along, sum, strand, BAYER, violet, deep, HEAT, OLD, LOOKS, paint, dye, D, GROUND };
+module.exports = { strew, mix, clamp, ease, along, sum, strand, BAYER, violet, deep, HEAT, OLD, LOOKS, paint, dye, D, GROUND };
