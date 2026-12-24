@@ -77,6 +77,21 @@ rest of the map asks: `pairsAt` (what is on now), `pairPlace` and `pairCam` (whe
 | `cyclical/pair-make.ts`, `tide.ts`, `fold.ts` | one pair made, in slices: `planPair` (its path: quick) and `makePair` (its grains: about half a second of work) |
 | `cyclical/pair-draw.ts`, `stamps.ts` | one moment of a pair drawn; the galaxy that is left |
 
+## The dark between galaxies (2026-12-24)
+
+One never leaps into a galaxy, one crosses to it. One switch: `BETWEEN.on` in `cyclical/dark-between.ts` (off: `main`, cell for cell); `BETWEEN.rolls`: how many rolls more (`Infinity`: all, none over 1.25).
+
+A galaxy has two zooms: the one its PLACE is at (`cam.z`, `dotZoom`: as far as it truly is) and the one it is DRAWN at (`drawnZoom`: held at 8 till the picture is as narrow as it is wide, 48 at its own far end). A new
+line that asks how big a galaxy looks wants `drawnZoom`; one that asks how near the web goes wants `mostNow` or `deepestOf`, not `ZOOM.most`.
+
+| File | What it does |
+|---|---|
+| `cyclical/dark-between.ts` | the law: what is held, what thins and when, the small galaxies about a great one (`kinOf`), how far a roll goes |
+| `cyclical/lift.ts` | `placeDots`, `shareOf`: each galaxy placed by the one zoom and sized by the other |
+| `cyclical/sim.ts` | `darkOf`, `deepestOf`, `mostNow`; `darkDot`: the one you are crossing to; `drawKin`: its glow and its small galaxies |
+
+Its proof: `Temp/check-omega-dark-between.cjs`; its film and its timing: `Temp/dark-between/`.
+
 ## What moves
 
 | File | What it does | Whose next work is here |
