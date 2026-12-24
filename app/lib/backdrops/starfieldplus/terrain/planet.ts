@@ -26,13 +26,18 @@ import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
 import { R8, READ, REUSE, finishOver, scaleEight } from './finish';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
+import { OLD, SHAPE, agedKind, drownedAt } from './drowned';
+import { hueAge } from './hue';
+import { SMOOTHED, askPans, isBareUpland, pansOf, saltAt } from './salt';
+import { GROWN as DRIED, drySteps } from './grown/dry';
+import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
 export const RELIEF = 0.0012;
 
 /** What kind of world it is: picks its water, its craters and (biome.ts) its biome table. */
-export type WorldKind = 'temperate' | 'ocean' | 'desert' | 'ice' | 'volcanic' | 'metal' | 'airless' | 'gas' | 'anomaly' | 'eye';
+export type WorldKind = 'temperate' | 'ocean' | 'desert' | 'ice' | 'volcanic' | 'metal' | 'airless' | 'gas' | 'anomaly' | 'eye' | 'drowned' | 'salt' | 'shattered';
 
 export type World = {
   /** `${galaxy seed}:${body id}`: the key its tiles are kept under (a dive into another galaxy never shares them). */
@@ -88,6 +93,8 @@ export type World = {
   eight: boolean;
   /** Made with TERRAIN READABLE's switch on (finish.ts READ; read.ts): its kinds' edges are drawn clean, its frames that way. */
   read: boolean;
+  /** A SALT world made with the dried sea's switch on (grown/dry.ts): what each of its seas left. */
+  dry?: Float64Array;
   /** Made with WHO LIVES WHERE's switch on (grown/life.ts GROWN): its life settles by its own needs. */
   grown: boolean;
 };
@@ -100,17 +107,32 @@ export function lightOf(sunHeat: number, starDistance: number): number {
   return Math.min(3, Math.max(0.08, (0.45 + 1.1 * sunHeat) * r * r));
 }
 
+/** The three kinds that come of a world's years, each behind a switch of its own (docs/lanes/dried-sea/): off, such a world is what it was before there were any. */
+export const NEW_KINDS: Record<'salt' | 'drowned' | 'shattered', boolean> = { salt: false, drowned: false, shattered: false };
+
 /** Air this thick (a share of the radius) counts as thick as any (climate.ts's `AIR_FULL`). */
 const AIR_FULL = 0.017;
 
-/** Which kind of world a body makes, from its kind, air and sunlight, whether it keeps one face to its sun, and a roll of its own seed. */
-export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: number, roll: number): WorldKind {
+/**
+ * Which kind of world a body makes, from its kind, air and sunlight, whether it keeps one face to its sun, a roll of its own seed, and its age (hue.ts `hueAge`).
+ * WHICH WINS where two could be true: what a body is made of, then whether it has air, then EYE (the sun standing still shapes a world more than its years
+ * do), then its years. The years come last and change only a kind already dealt: SHATTERED is a young temperate or desert world, DROWNED an old ocean, SALT
+ * an old desert, so a world can be only one of the three, and every other is what it was before there were any.
+ */
+export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: number, roll: number, age = 0.5): WorldKind {
   if (body.kind === 'gas') return 'gas';
   if (body.kind === 'anomaly') return 'anomaly';
   if (body.kind === 'metal') return 'metal';
   if (body.kind === 'moon' || body.air <= 0) return 'airless';
   // (EYE WORLDS, eye.ts: one face always to its sun, and air to hold a sky.)
   if (body.locked === true || HELD.has(body)) return 'eye';
+  // (Its years: SHATTERED, shattered.ts; DROWNED and SALT, drowned.ts, salt.ts.)
+  if (NEW_KINDS.shattered && isShattered(age, light, () => kindOf(body, light, roll))) return 'shattered';
+  if (age > OLD) {
+    const was = kindOf(body, light, roll);
+    const aged = agedKind(was);
+    return (aged === 'salt' && !NEW_KINDS.salt) || (aged === 'drowned' && !NEW_KINDS.drowned) ? was : aged;
+  }
   if (light > 1.9) return roll < 0.55 ? 'volcanic' : 'desert';
   if (light > 1.35) return roll < 0.6 ? 'desert' : 'temperate';
   if (light < 0.33) return 'ice';
@@ -125,6 +147,9 @@ const WATER: Record<WorldKind, readonly [number, number]> = {
   ice: [0.35, 0.3],
   volcanic: [0.06, 0.1],
   eye: [0.2, 0.14],
+  drowned: [0.95, 0.04],
+  salt: [0, 0],
+  shattered: [0.2, 0.22],
   metal: [0, 0],
   airless: [0, 0],
   gas: [0, 0],
@@ -168,6 +193,7 @@ export function worldBasics(
   body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance' | 'locked'>,
   sun: Pick<Sun, 'heat'>,
   galaxySeed = UNIVERSE_SEED,
+  age = 0.5,
 ): Pick<World, 'seed' | 'light' | 'kind' | 'water' | 'thick'> {
   let idHash = 0;
   for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
@@ -175,7 +201,7 @@ export function worldBasics(
   const basicsSeed = hash32(galaxySeed, idHash, 0x7e44a1);
   const random = stream(basicsSeed);
   const light = lightOf(sun.heat, body.starDistance);
-  const kind = kindOf(body, light, random());
+  const kind = kindOf(body, light, random(), hueAge({ key: `${galaxySeed}:${body.id}`, age }));
   const [least, more] = WATER[kind];
   return { seed: basicsSeed, light, kind, water: least + more * random(), thick: Math.min(1, body.air / AIR_FULL) };
 }
@@ -188,7 +214,7 @@ export function hueWorldOf(
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
 ): HueWorld {
-  const { seed, kind, water, thick } = worldBasics(body, sun, galaxySeed);
+  const { seed, kind, water, thick } = worldBasics(body, sun, galaxySeed, age);
   return { key: `${galaxySeed}:${body.id}`, seed, kind, thick, water, hasSea: water > 0, age, sunHeat: sun.heat, locked: body.locked === true };
 }
 
@@ -204,7 +230,7 @@ export function* worldSteps(
   const seed = hash32(galaxySeed, idHash, 0x7e44a1);
   const random = stream(seed);
   const light = lightOf(sun.heat, body.starDistance);
-  const kind = kindOf(body, light, random());
+  const kind = kindOf(body, light, random(), hueAge({ key: `${galaxySeed}:${body.id}`, age }));
   const [least, more] = WATER[kind];
   const water = least + more * random();
   const thick = Math.min(1, body.air / AIR_FULL);
@@ -214,7 +240,7 @@ export function* worldSteps(
   const plates = new Float64Array(plateCount * 3);
   const lift = new Float64Array(plateCount);
   // The more sea, the fewer plates are raised continents.
-  const raised = kind === 'ocean' ? 0.18 : Math.min(0.75, Math.max(0.25, 1 - water * 0.95));
+  const raised = kind === 'ocean' || kind === 'drowned' ? 0.18 : Math.min(0.75, Math.max(0.25, 1 - water * 0.95));
   for (let n = 0; n < plateCount; n += 1) {
     // Fibonacci points, jittered: plates of about even size, never two on one spot.
     const z = 1 - (2 * (n + 0.5)) / plateCount + (random() - 0.5) * (1.2 / plateCount);
@@ -261,7 +287,7 @@ export function* worldSteps(
     meeting: 0.5 + random() * 0.25,
     riftDepth: kind === 'volcanic' ? 0.32 : 0.16,
     hillFreq: 7 + random() * 4,
-    hillAmp: (0.16 + random() * 0.08) * (airless ? 0.45 : 1),
+    hillAmp: (0.16 + random() * 0.08) * (airless ? 0.45 : kind === 'salt' ? SMOOTHED : 1),
     erosion: (kind === 'desert' ? 0.12 : 0.25) * (0.6 + 0.8 * age) * (0.4 + 0.6 * thick),
     craterDensity: kind === 'airless' ? 0.85 : kind === 'metal' ? 0.32 : thick < 0.6 ? 0.1 * (1 - thick) : 0,
     craterScale: 3 + random() * 2,
@@ -273,9 +299,12 @@ export function* worldSteps(
     read: R8.on && READ.on,
     grown: GROWN.on,
   };
+  if (kind === 'shattered') calm(world);
   yield;
   yield* bakeLevels(world);
+  if (kind === 'shattered') world.landScale *= TALLER;
   if (world.eight) scaleEight(world);
+  if (kind === 'salt' && DRIED.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
   return world;
 }
 
@@ -369,6 +398,15 @@ export function sample(w: World, x: number, y: number, z: number, footprint: num
 
 /** The noise ground itself, under round eight's finish (finish.ts). */
 function sampleRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  if (w.dry !== undefined && !isBareUpland(w, x, y, z, footprint)) {
+    // (THE DRIED SEA, grown/dry.ts: here the ground is a SALT world's own shape and nothing under it.)
+    OUT[0] = saltAt(w, 0, x, y, z, footprint, true);
+    const up = SHAPE[1] * x + SHAPE[2] * y + SHAPE[3] * z;
+    OUT[1] = SHAPE[1] - up * x;
+    OUT[2] = SHAPE[2] - up * y;
+    OUT[3] = SHAPE[3] - up * z;
+    return OUT[0];
+  }
   const raw = rawHeight(w, x, y, z, footprint, withSlope, false);
   const scale = raw >= w.sea ? w.landScale : w.seaScale;
   let lin = (raw - w.sea) * scale;
@@ -405,10 +443,17 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
   // EYE WORLDS (eye.ts): the seas under the sun have dried to pans, so the shore draws back from the middle.
   const eye = w.kind === 'eye';
   if (eye) lin = dryMiddle(lin, eyeMu(x));
+  const drowned = w.kind === 'drowned';
+  const shaped = drowned || w.kind === 'salt';
+  if (shaped) lin = drowned ? drownedAt(w, lin, x, y, z, footprint, withSlope) : saltAt(w, lin, x, y, z, footprint, withSlope);
+  // SHATTERED WORLDS (shattered.ts): the cracks between plates that part stand full of lava, over the sea.
+  const torn = w.kind === 'shattered';
+  if (torn) lin = fillSeam(lin);
   // Land is bent toward the sea (most land is lowland, peaks stay tall): height = lin^LAND_BEND, and its slope with it.
   const bent = lin >= 0 && w.hasSea;
-  const h = bent ? Math.pow(lin, LAND_BEND) : lin;
-  const bend = bent && lin > 1e-9 ? LAND_BEND * Math.pow(lin, LAND_BEND - 1) : 1;
+  const by = torn ? YOUNG_BEND : LAND_BEND;
+  const h = bent ? Math.pow(lin, by) : lin;
+  const bend = bent && lin > 1e-9 ? by * Math.pow(lin, by - 1) : 1;
   OUT[0] = h;
   if (withSlope) {
     // Along the sphere only: the part of the gradient pointing out of the ground is taken away.
@@ -417,6 +462,18 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
       cx = cx * DRY[0] - DRY[1];
       cy *= DRY[0];
       cz *= DRY[0];
+    }
+    if (shaped) {
+      for (let n = 0; n < 3; n += 1) S[n] *= SHAPE[0];
+      cx = cx * SHAPE[0] + SHAPE[1];
+      cy = cy * SHAPE[0] + SHAPE[2];
+      cz = cz * SHAPE[0] + SHAPE[3];
+    }
+    if (torn) {
+      for (let n = 0; n < 3; n += 1) S[n] *= FILLED[0];
+      cx = cx * FILLED[0] + FILLED[1] * RIFT[1];
+      cy = cy * FILLED[0] + FILLED[1] * RIFT[2];
+      cz = cz * FILLED[0] + FILLED[1] * RIFT[3];
     }
     const gx = (S[0] * scale + cx) * bend;
     const gy = (S[1] * scale + cy) * bend;
@@ -487,6 +544,7 @@ function nz(noise: Noise, x: number, y: number, z: number, slope: boolean, slot:
 
 /** Whether plates i and j meet (a range) and do not part (a rift). (A plain function: a closure made in every height read was most of what a bake allocated.) */
 function meetingOf(w: World, i: number, j: number): boolean {
+  if (w.kind === 'shattered' && !canPart(w, i, j)) return true;
   return hash32(i < j ? i : j, i < j ? j : i, w.seed) / 4294967296 < w.meeting;
 }
 
@@ -550,8 +608,14 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   let a = 0;
   let b = 0;
   const { plates } = w;
+  const reach = PLATE_BLEND > w.rangeWidth ? PLATE_BLEND : w.rangeWidth;
+  const torn = w.kind === 'shattered';
+  if (torn) {
+    for (let n = 0; n < w.plateCount; n += 1) DOT[n] = ux * plates[n * 3] + uy * plates[n * 3 + 1] + uz * plates[n * 3 + 2];
+    tear(w, DOT, qx, qy, qz, fp, reach, slope);
+  }
   for (let n = 0; n < w.plateCount; n += 1) {
-    const d = ux * plates[n * 3] + uy * plates[n * 3 + 1] + uz * plates[n * 3 + 2];
+    const d = torn ? DOT[n] : ux * plates[n * 3] + uy * plates[n * 3 + 1] + uz * plates[n * 3 + 2];
     DOT[n] = d;
     if (d > d1) {
       d2 = d1;
@@ -564,7 +628,6 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
     }
   }
   const edge = d1 - d2;
-  const reach = PLATE_BLEND > w.rangeWidth ? PLATE_BLEND : w.rangeWidth;
   let near = 0;
   for (let n = 0; n < w.plateCount; n += 1) {
     const e = d1 - DOT[n];
@@ -580,6 +643,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
       DE[near * 3] = (cx - uc * ux) / ql;
       DE[near * 3 + 1] = (cy - uc * uy) / ql;
       DE[near * 3 + 2] = (cz - uc * uz) / ql;
+      if (torn) tearSlope(w, a, n, DE, near * 3);
     }
     near += 1;
   }
@@ -601,7 +665,16 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
       gz += dl * DE[i * 3 + 2];
     }
   }
-  OUT[4] = edge;
+  if (torn) {
+    tilt(w, a, ux, uy, uz, ql, near, NEAR, EDGE, DE, slope);
+    height += TILT[0];
+    if (slope) {
+      gx += TILT[1];
+      gy += TILT[2];
+      gz += TILT[3];
+    }
+  }
+  OUT[4] = torn ? seenEdge(w, a, b, slope ? overGround(edge, b, near, NEAR, DE) : edge, fp) : edge;
   OUT[5] = meetingOf(w, a, b) ? 1 : -1;
   OUT[6] = w.lift[a];
 
@@ -657,6 +730,13 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   }
   const range = 1 - keepR;
   const rift = 1 - keepF;
+  if (torn) {
+    if (slope) {
+      throughWarp(w, -fx, -fy, -fz, 0, 0, 0);
+      RIFT.set(S, 1);
+    }
+    RIFT[0] = rift;
+  }
 
   // RANGES along meeting edges (ridged multifractal); RIFTS along parting ones.
   if (range > 0) {
@@ -709,7 +789,9 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   // the continents, like marble. The warp shapes the coasts and ranges only.
   const landAt = 0.5 + 2.5 * (height - w.seaPre);
   const land = Math.min(1, Math.max(0, landAt));
-  const kh = w.hillAmp * (0.25 + 0.75 * land);
+  // (SHATTERED WORLDS: the ground more broken the nearer a plate's edge.)
+  const rough = torn ? ROUGH[0] : 1;
+  const kh = w.hillAmp * (0.25 + 0.75 * land) * rough;
   // The land mask's own slope (it follows the height so far), applied once the hills' sum is known.
   const mx = gx;
   const my = gy;
@@ -744,10 +826,16 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   }
   height += kh * sum;
   if (slope && landAt > 0 && landAt < 1) {
-    const dm = w.hillAmp * 0.75 * 2.5 * sum;
+    const dm = w.hillAmp * 0.75 * 2.5 * sum * rough;
     gx += dm * mx;
     gy += dm * my;
     gz += dm * mz;
+  }
+  if (torn && slope) {
+    const dr = w.hillAmp * (0.25 + 0.75 * land) * sum;
+    gx += dr * ROUGH[1];
+    gy += dr * ROUGH[2];
+    gz += dr * ROUGH[3];
   }
 
   // CRATERS (at the point itself, not the warped one).

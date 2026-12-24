@@ -20,10 +20,13 @@
  * climate.ts stays the weather's brain (clouds and storms over time); these are the year's means the land is shaped by.
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
+import { drownedGround } from './drowned';
 import { lives, type Water } from './grown/life';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { snoise } from './noise';
+import { saltGround } from './salt';
+import { isBare, seamAt } from './shattered';
 
 /** The biomes, as numbers (one byte a sample in the tiles). */
 export const BIOME = {
@@ -54,8 +57,13 @@ export const BIOME = {
   MARE: 24,
   DUNES: 25,
   SALT: 26,
+  // What a dried sea left (grown/dry.ts): its mud, its pink rim, its red one, the ridges of its salt.
+  MUD: 27,
+  BLUSH: 28,
+  BLOOM: 29,
+  CRUST: 30,
 } as const;
-export const BIOMES = 27;
+export const BIOMES = 31;
 export const BIOME_NAMES = Object.keys(BIOME) as readonly (keyof typeof BIOME)[];
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 
@@ -108,6 +116,9 @@ const KIND_HEAT: Partial<Record<World['kind'], readonly [number, number]>> = {
   volcanic: [30, 80],
   // (Only once EDIT has set it turning: its eye closes, and it has belts and poles as any world.)
   eye: [10, 22],
+  drowned: [20, 28],
+  salt: [22, 40],
+  shattered: [27, 36],
 };
 
 const mean = new WeakMap<World, Means>();
@@ -315,6 +326,8 @@ const floesAt = (w: World, x: number, y: number, z: number): number =>
  * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point. `water`: grown/water.ts `waterAt` there.
  */
 export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5, water: Water | null = null): Biome {
+  // SALT WORLDS: three grounds, by the shape alone (before the climate, whose first reading samples other places).
+  if (w.kind === 'salt') return BIOME[saltGround(w)];
   climateAt(w, x, y, z, h);
   const j = jitter - 0.5;
   const t = CLIMATE[0] + JITTER_HEAT * 2 * j;
@@ -329,6 +342,13 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (h < -0.15 + 0.05 * j) return BIOME.MIRROR;
     if (steep || h > 0.55 + 0.1 * j) return BIOME.RUST;
     return h < 0.05 ? BIOME.MIRROR : BIOME.METAL;
+  }
+
+  // SHATTERED WORLDS (shattered.ts): lava in the seams between plates that part, its cooling crust and burnt rock beside it; black rock on the plates, paler where they are raised: a young world, dark, with a glow, and no snow.
+  if (w.kind === 'shattered') {
+    const seam = seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter);
+    if (seam === 3 || (seam > 0 && h >= 0)) return seam === 3 ? BIOME.LAVA : seam === 2 ? BIOME.RUST : BIOME.BASALT;
+    if (h >= 0) return isBare(w, x, y, z, h, OUT[6], jitter) ? BIOME.ROCK : BIOME.BASALT;
   }
 
   if (w.hasSea && h < 0) {
@@ -354,6 +374,9 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (burnt) return BIOME.BASALT;
     return h < 0.3 + 0.1 * j ? BIOME.DUNES : BIOME.HOT_DESERT;
   }
+
+  // DROWNED WORLDS: their land is all their own (no snow on a stack).
+  if (w.kind === 'drowned') return BIOME[drownedGround(w, x, y, z, h, slope, t + LAPSE * h, j)];
 
   // Snow and bare rock by height, temperature and slope.
   if (t < -12 + 4 * j) return wet > 0.05 ? (steep ? BIOME.ROCK : w.kind === 'ice' || h < 0.5 ? BIOME.ICE : BIOME.SNOW) : BIOME.COLD_DESERT;
