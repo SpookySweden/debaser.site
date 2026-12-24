@@ -120,6 +120,8 @@ function paint(c, look, ground, { tones = 20, smooth = false, at = scaleOf(c), g
   for (let i = 0; i < px.length; i += 1) {
     let [ink, part] = LOOKS[look](c, i, at);
     part *= glow;
+    // (As one looks through less and less of it, what is left is the dark of it: violet and rose. The gold was the suns', and those are dots by now.)
+    if (glow < 1) ink = mixed(ink, mixed(VIOLET, ROSE, 0.45), Math.min(0.85, 1.7 * (1 - glow)));
     if (!smooth) part = Math.floor(part * tones + BAYER[(((i / c.w) | 0) & 3) * 4 + ((i % c.w) & 3)]) / tones;
     const [r, g, b] = mixed(ground, ink, clamp(part)).map(Math.round);
     px[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;

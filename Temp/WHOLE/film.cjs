@@ -12,11 +12,29 @@ const P = require('./paint.cjs');
 const { gatherAt, middle } = require('./nested.cjs');
 const opt = (name, or) => { const at = process.argv.indexOf(`--${name}`); return at === -1 ? or : process.argv[at + 1]; };
 
-/** The way down: 24 pictures a second; still for a moment, then every second the same share nearer, then the site's own engine takes over (`film-inside.cjs`). */
-const FILM = { fps: 24, still: 48, fall: 780, ly: 93e9, from: 8 / 9, to: 1.4e-5, w: 384, h: 216, minute: 20, patch: 7682 };
+/**
+ * The way down, 24 pictures a second: everything (to `out`), the map's dots coming out of it (to `map`), the map as it is on opening (to `still`), then every second the same share nearer, until
+ * the site's own engine takes over (`film-inside.cjs`). The map's own pictures: `film-map.cjs`; they are put together in `film-all.cjs` by `lightsAt`.
+ */
+const FILM = { fps: 24, out: 60, map: 108, still: 168, fall: 812, ly: 93e9, from: 8 / 9, to: 1.4e-5, w: 384, h: 216, minute: 20, patch: 7682 };
 const spanAt = (k) => FILM.from * (FILM.to / FILM.from) ** Math.max(0, Math.min(1, (k - FILM.still) / (FILM.fall - 1 - FILM.still)));
 const ease = (t) => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
-module.exports = { FILM, spanAt, ease };
+/**
+ * THE HAND-OVER between the weave and the map, by the width alone once one moves: how much of each one sees. The map stands alone from the whole width to a third of it (five rolls),
+ * and its dots stay on top while the weave comes up beneath, where the map grows empty (five rolls); then the loose dots go into the crowd they stand for.
+ */
+const between = (span, from, to) => ease((Math.log(from) - Math.log(span)) / (Math.log(from) - Math.log(to)));
+function lightsAt(k) {
+  if (k < FILM.still) { const t = ease((k - FILM.out) / (FILM.map - FILM.out)); return { weave: 1 - t, map: ease((k - FILM.out) / (0.7 * (FILM.map - FILM.out))) }; }
+  const span = spanAt(k); return { weave: between(span, 0.3, 0.09), map: 1 - between(span, 0.06, 0.02) };
+}
+/** Two pictures as one: the weave dimmed towards the page, the map's dots over it. */
+function together(weave, map, { weave: a, map: b }, ground = [3, 7, 5]) {
+  const out = Buffer.alloc(weave.length);
+  for (let i = 0; i < out.length; i += 3) for (let q = 0; q < 3; q += 1) { const g = ground[q], low = g + (weave[i + q] - g) * a; out[i + q] = Math.max(0, Math.min(255, Math.round(Math.max(low, map === null ? 0 : g + (map[i + q] - g) * b)))); }
+  return out;
+}
+module.exports = { FILM, spanAt, ease, lightsAt, together, between };
 if (require.main !== module) return; // (its times and widths alone, for the others)
 
 const out = process.argv[2], part = Number(opt('part', 0)), parts = Number(opt('parts', 1)), n = 456, f = FILM.minute / 60, patch0 = Number(opt('patch', FILM.patch));
@@ -24,7 +42,7 @@ fs.mkdirSync(out, { recursive: true });
 const t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`);
 const cycle = B.R.makeCycle(0, n), place = { x: ((patch0 % 190) + 0.5) / 190, y: ((Math.floor(patch0 / 190) + 0.5) / 95) * 0.5 };
 const M = Number(opt('M', 512)), NX = Number(opt('dots', 1024)), deep = Number(opt('deep', 9));
-const only = opt('only', ''), wanted = only ? only.split(',').map(Number) : Array.from({ length: FILM.fall }, (_, k) => k).filter((k) => Math.floor((k * parts) / FILM.fall) === part);
+const only = opt('only', ''), wanted = only ? only.split(',').map(Number) : Array.from({ length: FILM.fall }, (_, k) => k).filter((k) => k >= FILM.still && Math.floor(((k - FILM.still) * parts) / (FILM.fall - FILM.still)) === part);
 gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('steps', 32)), when: [0.2 * (0.4 + 0.6 * B.C.growthAt(f))], stick: Number(opt('stick', 3)), hairs: { more: Number(opt('more', 1.9)), from: 25 } }, (_, levels) => {
   say('gathered');
   const last = levels[levels.length - 1], what = B.carried(cycle, f, NX, NX / 2);
@@ -42,17 +60,20 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
   const even = P.soft(grid, G, G, 3, true); let best = 0, most = -1;
   for (let i = 0; i < even.length; i += 1) { const x = mid.x + (((i % G) + 0.5) / G - 0.5) * 2 * half, y = mid.y + ((((i / G) | 0) + 0.5) / G - 0.5) * 2 * half, v = even[i] / (1 + (Math.hypot(x - last.x[mine], y - last.y[mine]) / last.side) ** 2); if (v > most) { most = v; best = i; } }
   const goal = { x: mid.x + (((best % G) + 0.5) / G - 0.5) * 2 * half, y: mid.y + ((((best / G) | 0) + 0.5) / G - 0.5) * 2 * half };
-  // One goes to ONE galaxy: of those about that thickest place, one that stands by itself (none within a million light-years and a half) at the edge of the crowd.
-  const crowd = []; { const G2 = (12e6 / FILM.ly) ** 2, reach = 40e6 / FILM.ly; levels.forEach((l, k) => { const each = l.area / G2, open = k > 0 ? 1 : 0; for (let r = 0; r < l.NY - open; r += 1) for (let c = 0; c < l.NX - open; c += 1) { const a = r * l.NX + c; if (says[k].there[a] <= 0 || l.skip[a] || Math.abs(B.near(l.x[a] - goal.x, 1)) > reach || Math.abs(B.near(l.y[a] - goal.y, 0.5)) > reach) continue; const h1 = B.R.hash(7, k, a), many = Math.min(60, Math.floor(each) + ((h1 % 65536) / 65536 < each % 1 ? 1 : 0)); for (let g = 0; g < many; g += 1) crowd.push(l.x[a], l.y[a]); } }); }
+  goal.x = last.x[mine]; goal.y = last.y[mine];
+  // One goes to ONE galaxy: of those about the place the map's own galaxy has come to, one that stands by itself (none within a million light-years and a half) at the edge of the crowd.
+  const crowd = []; { const G2 = (12e6 / FILM.ly) ** 2, reach = 90e6 / FILM.ly; levels.forEach((l, k) => { const each = l.area / G2, open = k > 0 ? 1 : 0; for (let r = 0; r < l.NY - open; r += 1) for (let c = 0; c < l.NX - open; c += 1) { const a = r * l.NX + c; if (says[k].there[a] <= 0 || l.skip[a] || Math.abs(B.near(l.x[a] - goal.x, 1)) > reach || Math.abs(B.near(l.y[a] - goal.y, 0.5)) > reach) continue; const h1 = B.R.hash(7, k, a), many = Math.min(60, Math.floor(each) + ((h1 % 65536) / 65536 < each % 1 ? 1 : 0)); for (let g = 0; g < many; g += 1) crowd.push(l.x[a], l.y[a]); } }); }
   const ly = FILM.ly, box = 1.6e6 / ly, boxes = new Map(), keyOf = (x, y) => Math.floor(x / box) * 1e6 + Math.floor(y / box); for (let i = 0; i < crowd.length; i += 2) { const k = keyOf(crowd[i], crowd[i + 1]); if (!boxes.has(k)) boxes.set(k, []); boxes.get(k).push(i); }
   const about = (x, y, d) => { const n = Math.ceil(d / 1.6e6); let c = 0; for (let j = -n; j <= n; j += 1) for (let q = -n; q <= n; q += 1) { const b = boxes.get(keyOf(x + q * box, y + j * box)); if (!b) continue; if (n > 2) { c += b.length; continue; } for (const i of b) if (Math.hypot(crowd[i] - x, crowd[i + 1] - y) * ly < d) c += 1; } return c; };
-  say(`${crowd.length / 2} galaxies about it`);
-  let pick = null; for (let i = 0; i < crowd.length; i += 2) { const x = crowd[i], y = crowd[i + 1], close = about(x, y, 1.6e6) - 1, group = about(x, y, 9e6), score = group / (1 + 6 * close) / (1 + (Math.hypot(B.near(x - goal.x, 1), B.near(y - goal.y, 0.5)) * ly) / 12e6); if (pick === null || score > pick.score) pick = { x, y, score, close, group }; }
-  say(`the thickest place: ${goal.x.toFixed(7)}, ${goal.y.toFixed(7)}`); goal.x = pick.x; goal.y = pick.y;
+  say(`${crowd.length / 2} galaxies about it`); const stride = 2 * Math.max(1, Math.ceil(crowd.length / 2 / 40000));
+  let pick = null; for (let i = 0; i < crowd.length; i += stride) { const x = crowd[i], y = crowd[i + 1], close = about(x, y, 1.6e6) - 1, group = about(x, y, 9e6), score = group / (1 + (group / 14) ** 2) / (1 + 6 * close) / (1 + (Math.hypot(B.near(x - goal.x, 1), B.near(y - goal.y, 0.5)) * ly) / 40e6); if (pick === null || score > pick.score) pick = { x, y, score, close, group }; }
+  say(`the patch's middle: ${goal.x.toFixed(7)}, ${goal.y.toFixed(7)}`); goal.x = pick.x; goal.y = pick.y;
   say(`the goal: ${goal.x.toFixed(7)}, ${goal.y.toFixed(7)}: ${pick.close} within 1.6 million light-years, ${pick.group} within 9`);
 
   /** Where the middle of the picture is: the goal stays under the hand, and comes to the middle over the first third of the way. */
   const viewAt = (k) => { const span = spanAt(k), t = (k - FILM.still) / (FILM.fall - FILM.still), stays = (span / FILM.from) * (1 - ease(t / 0.42)); return { span, cx: goal.x + B.near(0.5 - goal.x, 1) * stays, cy: goal.y + B.near(0.25 - goal.y, 0.5) * stays }; };
+  if (part === 0) fs.writeFileSync(path.join(out, 'views.json'), JSON.stringify({ patch: patch0, middle: { x: B.fold(last.x[mine], 1), y: B.fold(last.y[mine], 0.5) }, goal, views: Array.from({ length: FILM.fall - FILM.still }, (_, i) => viewAt(FILM.still + i)) }));
+  if (process.argv.includes('--views')) return;
   const { w, h } = FILM, FINE = 2;
   function mapAt({ span, cx, cy }) {
     const W = w * FINE, H = h * FINE, m = { w: W, h: H, mass: new Float32Array(W * H), heat: new Float32Array(W * H), light: new Float32Array(W * H), left: new Float32Array(W * H) };
@@ -157,10 +178,10 @@ gatherAt(cycle, { place, NX, M, deep, share: 2, wide: 2, steps: Number(opt('step
     const U = Math.floor(gx), V = Math.floor(gy); add(U, V, spark); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) add(U + i, V + j, spark * 0.42);
   }
   for (const k of wanted) {
-    const view = viewAt(k), cells = mapAt(view), px = P.paint(cells, 'woven', P.GROUNDS.signal, { at: scaleFor(k), glow: along(view.span, [[0.05, 1], [0.0156, 0.88], [0.0039, 0.72], [0.00098, 0.55], [0.0002, 0.26], [0.00004, 0]]) });
+    const view = viewAt(k), cells = mapAt(view), px = P.paint(cells, 'lived', P.GROUNDS.signal, { at: scaleFor(k), glow: along(view.span, [[0.05, 1], [0.0156, 0.88], [0.0039, 0.72], [0.00098, 0.4], [0.0002, 0.1], [0.00005, 0]]) });
     small(px, view); galaxiesSeen(px, view); goalOn(px, view);
     // Where he points: four corners round the goal, before one sets off.
-    const mark = Math.min(1, (k - 6) / 10) * (1 - ease((k - FILM.still - 26) / 22));
+    const mark = 0;
     if (mark > 0) { const gx = Math.round((B.near(goal.x - view.cx, 1) / view.span + 0.5) * w), gy = Math.round((B.near(goal.y - view.cy, 0.5) / view.span) * w + h / 2), R = 9; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 4; i += 1) for (const [u, v] of [[gx + a * (R - i), gy + b * R], [gx + a * R, gy + b * (R - i)]]) if (u >= 0 && v >= 0 && u < w && v < h) { const q = v * w + u, m = [0, 8, 16].map((s) => Math.round(((px[q] >>> s) & 255) * (1 - mark) + 245 * mark)); px[q] = ((255 << 24) | (m[2] << 16) | (m[1] << 8) | m[0]) >>> 0; } }
     png(path.join(out, `f-${String(k).padStart(4, '0')}.png`), px, w, h, 1);
     if (wanted.indexOf(k) % 10 === 0) say(`picture ${k}, ${(view.span * FILM.ly).toExponential(2)} light-years`);

@@ -1,0 +1,5 @@
+/* One picture of the film put together: node Temp/WHOLE/join.cjs <folder> <k> <out.png> [--with m|t] [--weave 0..1] [--map 0..1] [--by 4] (m: step 1's places, t: today's) */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), sharp = require(require.resolve('sharp', { paths: [__dirname, process.cwd(), 'C:/DRIVES/G/debaser.site'] })), { FILM, lightsAt, together } = require('./film.cjs');
+const [, , dir, k, out] = process.argv, opt = (n, or) => { const at = process.argv.indexOf(`--${n}`); return at === -1 ? or : process.argv[at + 1]; }, n = String(k).padStart(4, '0'), f = String(Math.max(Number(k), FILM.still)).padStart(4, '0'), { w, h } = FILM, by = Number(opt('by', 4));
+(async () => { const raw = (p) => sharp(p).removeAlpha().raw().toBuffer(), m = path.join(dir, `${opt('with', 'm')}-${f}.png`), l = lightsAt(Number(k)); await sharp(together(await raw(path.join(dir, `f-${f}.png`)), fs.existsSync(m) ? await raw(m) : null, { weave: Number(opt('weave', l.weave)), map: Number(opt('map', l.map)) }), { raw: { width: w, height: h, channels: 3 } }).resize(w * by, h * by, { kernel: 'nearest' }).png().toFile(out); })();
