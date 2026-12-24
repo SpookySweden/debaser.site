@@ -63,7 +63,11 @@ const deps = (fetch) => ({ fetch, now: () => new Date(NOW) });
   same(url.origin + url.pathname, 'https://archive.org/advancedsearch.php', 'asks the Archive only');
   same(url.searchParams.get('q'), query, 'sends the built query');
   same(url.searchParams.get('page'), '1', 'first page');
-  ok(!url.searchParams.getAll('fl[]').some((field) => /download|view|rating|review|favorite|num_/i.test(field)), 'asks for no engagement field');
+  // Changed on purpose 2026-12-24 (SPEC-search-everything.md, push 4): SEARCH's rows say downloads and size, read beside the
+  // item (providers/facts.ts); nothing else engaging is asked, and no item carries a count.
+  same(url.searchParams.getAll('fl[]').filter((field) => /download|view|rating|review|favorite|num_/i.test(field)), ['downloads'], 'downloads is the one count asked, for SEARCH alone');
+  ok(url.searchParams.getAll('fl[]').includes('item_size'), 'and the size');
+  ok(page.items.every((item) => !Object.keys(item).some((key) => /download|count|size|bytes/i.test(key))), 'no item carries either');
   same(page.items.length, 5, 'the search returns the fixture');
 
   const later = fakeFetch(fixture);

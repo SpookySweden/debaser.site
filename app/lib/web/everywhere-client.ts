@@ -1,5 +1,6 @@
 import type { Attributes } from './attribute-filters';
 import type { WebStreamItem } from './dedupe';
+import { readFacts, type SourceFacts } from './source-facts';
 import { PLATFORM_HOSTS } from './hosts';
 import { PLATFORM_LABELS, type WebItem, type WebPlatform } from './types';
 import { webReaderHeaders } from './web-session';
@@ -20,6 +21,8 @@ export type EverywherePage = {
   problems: ProviderLine[];
   nextCursor: string | null;
   link: LinkOutcome | null;
+  /** What the sources also said, by item id; only when asked for with `details`. */
+  facts?: Record<string, SourceFacts>;
 };
 
 /** The route's refusal, in its own plain words (too many searches, too long). */
@@ -51,7 +54,7 @@ export async function searchEverywhere(
   provider?: WebPlatform,
   from: string | null = null,
   type = 'all',
-  extra: { vibe?: boolean; keyword?: number; order?: 'relevance' | 'popular' | 'newest' | 'oldest'; lang?: string; live?: boolean } & Attributes = {},
+  extra: { vibe?: boolean; keyword?: number; order?: 'relevance' | 'popular' | 'newest' | 'oldest'; lang?: string; live?: boolean; details?: boolean } & Attributes = {},
   /** Aborts the request when a newer search replaces this one (use-media-search.ts). */
   signal?: AbortSignal,
 ): Promise<EverywherePage> {
@@ -59,6 +62,8 @@ export async function searchEverywhere(
   if (provider !== undefined) params.set('provider', provider);
   // The `[ ● LIVE ]` key (SPEC-live-streams.md): only what is on now.
   if (extra.live) params.set('live', '1');
+  // SEARCH alone asks for what the sources also say (views, size, the maker's icon): MEDIA shows no counts.
+  if (extra.details) params.set('details', '1');
   // The SORT row's order (web-sort.ts `searchOrder`); only the order travels, never a count.
   if (extra.order !== undefined) params.set('order', extra.order);
   // VIBE (search-intent.ts) and, for KINO, a related TMDB keyword (related.ts).
@@ -87,7 +92,8 @@ export async function searchEverywhere(
     return isPlatform(platform) && typeof problem === 'string' && PROBLEMS.has(problem) ? [{ platform, label: PLATFORM_LABELS[platform], problem }] : [];
   });
   const link = LINKS.has(body.link as LinkOutcome) ? (body.link as LinkOutcome) : null;
-  return { items, problems, nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null, link };
+  const facts = extra.details && typeof body.facts === 'object' && body.facts !== null ? Object.fromEntries(Object.entries(body.facts).map(([id, value]) => [id, readFacts(value)])) : undefined;
+  return { items, problems, nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null, link, ...(facts ? { facts } : {}) };
 }
 
 /**
