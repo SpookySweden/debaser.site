@@ -307,7 +307,7 @@ function placeOf(u: number, v: number, eyed: boolean): void {
  */
 let onGrown = false;
 const COARSE = 0.02;
-const KEEP = new Float64Array(OUT.length + 6 + 7);
+const KEEP = new Float64Array(OUT.length + 6 + UNDER.length);
 /** `sandOf` a place that is not the one being baked, or its broad height (what that one's reading left behind is put back). */
 function readThere(w: World, x: number, y: number, z: number, asSand: boolean): number {
   const n = OUT.length;
@@ -605,8 +605,9 @@ const COUNTRY = 0.3;
 const SPARSE: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.TUNDRA, ...BELTS.map(([kind]) => kind)]);
 /** What lies at the place last asked, `given` the ground `biome.ts` has for it (its climate still in CLIMATE): sand, bare ground, or from afar the two tints between them. */
 export function groundUnder(w: World, given: Biome, h: number, sand: number): Biome {
+  // (Where the seas shrink a pan is the floor of one that dried, and no other is: grown/seas.ts.)
   // (A desert's pans end where they end: `biome.ts` strews that edge with dots, which beside brown ground are loud.)
-  const was = w.kind === 'desert' && (given === BIOME.SALT || given === BIOME.DUNES) ? (h < 0.06 && CLIMATE[1] < 0.25 ? BIOME.SALT : BIOME.DUNES) : given;
+  const was = w.kind === 'desert' && (given === BIOME.SALT || given === BIOME.DUNES) ? (w.seas === undefined && h < 0.06 && CLIMATE[1] < 0.25 ? BIOME.SALT : BIOME.DUNES) : given;
   // (LANDS TOGETHER: where who lives there was asked, loose sand comes first: grass stands beside a dune and not on it.)
   if (w.grown && SPARSE.has(was)) {
     const lies = COVER[0] * smooth(0, COUNTRY, sand);

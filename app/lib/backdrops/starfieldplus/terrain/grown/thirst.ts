@@ -108,7 +108,7 @@ function trainOf(w: World, key: number): Trains | null {
 }
 
 /** The ground is read here in the middle of another place's own reading: what that left behind is kept, and put back. */
-const KEEP = new Float64Array(12 + 7);
+const KEEP = new Float64Array(12 + UNDER.length);
 function keep(): void {
   KEEP.set(OUT);
   KEEP.set(RAW, 8);

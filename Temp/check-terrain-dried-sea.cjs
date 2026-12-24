@@ -37,7 +37,7 @@ const PLANTS = [
   { n: 7, red: 'POOL', at: [DRY, '    PAN[0] = -EDGE - FALL - BANK;', '    PAN[0] = -EDGE - FALL - BANK * LAID.way;'] },
   { n: 8, red: 'POOL', at: [DRY, 'const POOL_MOST = 0.075;', 'const POOL_MOST = 0.3;'] },
   { n: 9, red: 'SPECKS', at: [DRY, 'const RAGGED = 0.2;', 'const RAGGED = 1.6;'] },
-  { n: 10, red: 'KEPT', at: [DRY, 'const seen = Math.min(0.3, SEEN * fp', 'const seen = Math.min(0.3, 9 * SEEN * fp'] },
+  { n: 10, red: 'KEPT', at: [DRY, 'const wide = SEEN * fp', 'const wide = 9 * SEEN * fp'] },
   { n: 11, red: 'WHOLE', at: [DRY, 'lineBy = (-4 * k * s * deep) / wide;', 'lineBy = (-2 * k * s * deep) / wide;'] },
   { n: 12, red: 'WHOLE', at: [DRY, 'PAN[1] = byOut * ox + byR', 'PAN[1] = byOut * ox + 2 * byR'] },
   { n: 13, red: 'LIFE', at: ['palette.ts', '!brineLives(w.thick, meansOf(w).global)', 'false'] },

@@ -286,6 +286,7 @@ export function likesRound(w: Way, next: Int32Array): void {
 
 /** Every bed falls by this much a sample at the least. */
 const FALL = 2e-6;
+const LOW = 1e-4;
 /** No bed runs uphill: where a hollow's way out stands over its floor, the way out is cut down to it, highest first. (Soil that crept into a bed between two rounds is swept out of it.) A pond's way out is cut to no higher than the beds that run into it. */
 export function downhill(w: Way, h: Float32Array): void {
   const { rec, order, count, key } = w;
@@ -294,8 +295,10 @@ export function downhill(w: Way, h: Float32Array): void {
   for (let k = count - 1; k >= 0; k -= 1) {
     const i = order[k];
     const j = rec[i];
-    if (j < 0 || key[i] <= FALL || key[j] <= key[i] - FALL) continue;
-    key[j] = key[i] - FALL;
+    // (Hard over the sea's height by so small a share of what is left instead, or a long bed on flat ground came to the sea's height before the sea and ran up the rest of its way.)
+    const to = key[i] >= LOW ? key[i] - FALL : key[i] * (1 - FALL / LOW);
+    if (j < 0 || key[j] <= to) continue;
+    key[j] = to;
     if (h[j] > 0) h[j] = key[j];
   }
 }

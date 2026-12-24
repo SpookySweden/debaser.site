@@ -60,7 +60,7 @@ const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA
 const iced = (w: World, x: number, y: number, z: number, biome: number): boolean => FROZEN.has(biome) && frozenAt(w, biome, x, y, z, HERE.h);
 const COLD: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW]);
 const TREES: ReadonlySet<number> = new Set([BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
-const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT, BIOME.MUD, BIOME.BLUSH, BIOME.BLOOM, BIOME.CRUST, BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND, BIOME.LOOSE_SAND, BIOME.BELT_HOT_1, BIOME.BAND_HOT_1_GREEN, BIOME.BAND_HOT_1_BARE]);
+const SANDS: ReadonlySet<number> = new Set([BIOME.DUNES, BIOME.HOT_DESERT, BIOME.SALT, BIOME.MUD, BIOME.BLUSH, BIOME.BLOOM, BIOME.CRUST, BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND, BIOME.LOOSE_SAND, BIOME.BELT_HOT_1, BIOME.BAND_HOT_1_GREEN, BIOME.BAND_HOT_1_BARE, BIOME.SILT, BIOME.CRACK]);
 
 const river = makeRiverOut();
 /** The river net once it is made; none on a world that has none. */
@@ -69,8 +69,8 @@ const wet = (net: RiverNet | null): net is RiverNet => net !== null && net.activ
 /** The lake at a place, if there is one to see (`tiles.ts` `bakeTile`: where its level is over the ground; the scorched middle of an EYE has none). */
 function lakeAt(w: World, net: RiverNet | null, [x, y, z]: Point, h: number, biome: number): boolean {
   if (!wet(net) || h < 0) return false;
-  // (Grown land has its still water under the sea's height, and nowhere else.)
-  if (landUnder.read !== null && landUnder.read(w, x, y, z, FP)) return false;
+  // (Grown land has its own.)
+  if (landUnder.read !== null && landUnder.read(w, x, y, z, FP)) return UNDER[16] > 0;
   // (Asked only where the coarse grid has one in the cell or beside it: nearly nowhere.)
   faceOf(x, y, z);
   const n = net.n;

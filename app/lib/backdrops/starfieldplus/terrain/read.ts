@@ -12,7 +12,7 @@
 import { mix, shade, type Palette } from '../../engine';
 import { BELTS, BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
-import { GLOWS, TONES, isDried, mixBelts } from './palette';
+import { GLOWS, TONES, hasFloors, isDried, mixBelts } from './palette';
 import { sample, type World } from './planet';
 
 /** What grows. */
@@ -83,6 +83,8 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
       // (A SALT world's pan and its sand are two of its three colours, both dry.)
       if (own < 0 || (w.kind === 'salt' && family === DRY)) continue;
       for (const b of family) {
+        // (THE SEAS THAT SHRINK: the salt round one's last water is white beside the sand.)
+        if (b === BIOME.SALT && w.seas !== undefined) continue;
         take(b, own);
         take(b + BIOMES, hue.look === 'graded' ? (family === COLD ? own : low + BIOMES) : own + BIOMES);
       }
@@ -116,9 +118,9 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
     out[k + 2] = shade(base, 0.86);
     // (The salt of a dried sea is a ring in its pan, not all of it: whiter lying level than a bare pan's, but under its lit tones and its ridges still.)
     if (kind === BIOME.CRUST) out[k + 2] = base;
-    else if (kind === BIOME.SALT && isDried(w)) out[k + 2] = shade(base, 0.94);
+    else if (kind === BIOME.SALT && hasFloors(w)) out[k + 2] = shade(base, 0.94);
     // (Nor is any ground of a SALT world, whose pans fill a view: palette.ts SOFT_SALT.)
-    if (w.kind === 'salt' || isDried(w) || kind === BIOME.CRUST) continue;
+    if (w.kind === 'salt' || isDried(w) || kind === BIOME.CRUST || (kind === BIOME.SALT && hasFloors(w))) continue;
     out[k + 3] = mix(out[k + 3], white, 0.12);
     out[k + 4] = mix(out[k + 4], white, 0.34);
   }
@@ -154,11 +156,12 @@ function oldAndYoung(w: World, out: Uint32Array, white: number): void {
       for (let n = 0; n < TONES; n += 1) out[at(BIOME.SAND) + n] = shade(softly(mix(out[at(BIOME.DUNES) + 3], white, LIP), white), LIP_TONES[n]);
     }
     // (THE DRIED SEA, grown/dry.ts: the lip of a crack catches the sun a little, never white: a net of bright dots lay along every one.)
-    if (isDried(w)) {
+    if (hasFloors(w)) {
       // (Its floor is level, so toward evening all of it turns to its shaded tone along one straight line: that tone is near the lit one here, or the line reads as a great shadow.)
-      for (const b of [BIOME.MUD, BIOME.DUNES, BIOME.SALT, BIOME.CRUST, BIOME.BLUSH, BIOME.BLOOM]) out[at(b) + 1] = shade(out[at(b) + 2], EVENING);
-      for (const n of [3, 4]) out[at(BIOME.MUD) + n] = shade(out[at(BIOME.MUD) + 2], 1.07);
-      out[at(BIOME.RUST) + 4] = out[at(BIOME.RUST) + 3];
+      for (const b of [BIOME.MUD, BIOME.SILT, ...(isDried(w) ? [BIOME.DUNES] : []), BIOME.SALT, BIOME.CRUST, BIOME.BLUSH, BIOME.BLOOM]) out[at(b) + 1] = shade(out[at(b) + 2], EVENING);
+      for (const b of [BIOME.MUD, BIOME.SILT]) for (const n of [3, 4]) out[at(b) + n] = shade(out[at(b) + 2], 1.07);
+      const crack = isDried(w) ? BIOME.RUST : BIOME.CRACK;
+      out[at(crack) + 4] = out[at(crack) + 3];
     }
     // (GROWN.dunes on its old shores: the same tints between them as anywhere, of its own sand.)
     if (w.kind === 'salt') for (const [b, dark] of SANDS) for (let n = 0; n < TONES; n += 1) out[at(b) + n] = shade(out[at(BIOME.DUNES) + n], dark);

@@ -24,7 +24,9 @@ import { drownedGround } from './drowned';
 import { lives, type Water } from './grown/life';
 import { bandsAt } from './grown/thirst';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
-import { OUT, RELIEF, sample, type World } from './planet';
+import { leftAt } from './grown/floor';
+import { CLIMATE_DOOR } from './grown/seas';
+import { OUT, RELIEF, sampleBefore, type World } from './planet';
 import { snoise } from './noise';
 import { saltGround } from './salt';
 import { isBare, seamAt } from './shattered';
@@ -90,6 +92,12 @@ export const BIOME = {
   BAND_HOT_2_BARE: 51,
   BAND_HOT_1_GREEN: 52,
   BAND_HOT_1_BARE: 53,
+  // What a sea that shrank left besides (grown/floor.ts): the finer, darker mud of its deeper floor, and its last water where most of it has gone, shallow and deep.
+  SILT: 54,
+  BRINE: 55,
+  BRINE_DEEP: 56,
+  // ...and a crack in that mud (RUST is a desert's cliffs).
+  CRACK: 57,
 } as const;
 /** How many kinds of ground there are: counted, never written down. */
 export const BIOMES = Object.keys(BIOME).length;
@@ -121,7 +129,7 @@ export const BELTS: readonly (readonly [kind: number, green: number, bare: numbe
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 
 /** Under the sea (any of these). */
-export const isSea = (b: number): boolean => b <= BIOME.SEA_ICE;
+export const isSea = (b: number): boolean => b <= BIOME.SEA_ICE || b === BIOME.BRINE || b === BIOME.BRINE_DEEP;
 
 /** The grid of climate means: rows of latitude (south to north) by columns round. */
 export const MEAN_LAT = 48;
@@ -247,7 +255,7 @@ function* bakeSteps(w: World, heights?: Float32Array): Generator<undefined, Mean
     for (let i = 0; i < MEAN_LON; i += 1) {
       const lon = ((i + 0.5) / MEAN_LON) * Math.PI * 2;
       const k = j * MEAN_LON + i;
-      const h = heights !== undefined ? heights[k] : sample(w, c * Math.cos(lon), s, c * Math.sin(lon), MEANS_FOOTPRINT, false);
+      const h = heights !== undefined ? heights[k] : sampleBefore(w, c * Math.cos(lon), s, c * Math.sin(lon), MEANS_FOOTPRINT, false);
       height[k] = h;
       sea[k] = w.hasSea && h < 0 ? 1 : 0;
       heat[k] = eyed ? eyeHeat(global, eyeMu(c * Math.cos(lon))) : t;
@@ -361,6 +369,13 @@ export function climateAt(w: World, x: number, y: number, z: number, h: number):
   CLIMATE[1] = Math.min(1, Math.max(0, eyed ? eyeWet(eyeMu(x)) * (1 + 0.45 * mid) + 0.05 * n : readMeans(m.wet, x, y, z) + 0.08 * n));
 }
 
+// (THE SEAS THAT SHRINK, grown/seas.ts: their book asks for it here.)
+CLIMATE_DOOR.steps = meansSteps;
+CLIMATE_DOOR.at = (w, x, y, z) => {
+  climateAt(w, x, y, z, 0);
+  return [CLIMATE[0], CLIMATE[1]];
+};
+
 /**
  * The footprint a biome's slope is measured at (radians, about 25 km on an Earth), whatever the footprint drawn: slope grows
  * with every octave added, so a slope read at the drawn footprint would turn forest to rock as the camera came down. The
@@ -380,9 +395,9 @@ const floesAt = (w: World, x: number, y: number, z: number): number =>
 /**
  * The biome at a point of the unit sphere, its height `h` (from `sample`) and slope (radii per radian along the ground, the
  * size of `sample`'s slope times RELIEF), with `jitter` 0 to 1 (the ground-tied dither there; 0.5 for none). Reads the plate
- * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point. `water`: grown/water.ts `waterAt` there.
+ * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point. `water`: grown/water.ts `waterAt` there. `fp`: how fine it is looked at (what a shrunken sea left has lines that come in as one comes nearer).
  */
-export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5, water: Water | null = null): Biome {
+export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5, water: Water | null = null, fp = BIOME_FOOTPRINT): Biome {
   // SALT WORLDS: three grounds, by the shape alone (before the climate, whose first reading samples other places).
   if (w.kind === 'salt') return BIOME[saltGround(w)];
   climateAt(w, x, y, z, h);
@@ -406,6 +421,12 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     const seam = seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter);
     if (seam === 3 || (seam > 0 && h >= 0)) return seam === 3 ? BIOME.LAVA : seam === 2 ? BIOME.RUST : BIOME.BASALT;
     if (h >= 0) return isBare(w, x, y, z, h, OUT[6], jitter) ? BIOME.ROCK : BIOME.BASALT;
+  }
+
+  // THE SEAS THAT SHRINK (grown/floor.ts): what one left on its floor, and brine.
+  if (w.seas !== undefined) {
+    const left = leftAt(w, x, y, z, h, fp, CLIMATE[0]);
+    if (left !== null) return BIOME[left];
   }
 
   if (w.hasSea && h < 0) {
@@ -443,7 +464,8 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   if (w.hasSea && h < 0.003 + 0.002 * j && t > 2) return w.kind === 'desert' ? BIOME.DUNES : BIOME.SAND;
 
   if (w.kind === 'desert') {
-    if (h < 0.06 + 0.04 * j && wet < 0.25) return riverside(w, x, y, z, slope, water) ?? BIOME.SALT;
+    // (Where the seas shrink, a pan is the floor of one that dried, and nothing else is.)
+    if (w.seas === undefined && h < 0.06 + 0.04 * j && wet < 0.25) return riverside(w, x, y, z, slope, water) ?? BIOME.SALT;
     if (wet < 0.35) return riverside(w, x, y, z, slope, water) ?? (t > 8 ? BIOME.DUNES : BIOME.COLD_DESERT);
   }
 

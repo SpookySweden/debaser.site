@@ -7,8 +7,8 @@ import { OUT, sample, type World } from './planet';
  * into `UNDER`; false: today's ground there. `water`, asked straight after it: the water of that place as who lives there needs it (`grown/banks.ts`), null for none known. Both null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
  */
 export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null; water: ((w: World, x: number, y: number, z: number, h: number, fp: number) => Water | null) | null; /** Whether the place now asked about has it (whoever reads a place says so), for what asks for other places on the way: `lieOf`. */ on: boolean; /** Goes up by one whenever land comes in: what was worked out of the land before it is worked out anew. */ turn: number } = { read: null, water: null, on: false, turn: 0 };
-/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is). */
-export const UNDER = new Float64Array(7);
+/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is); 16: in a lake, how far in from its shore (0: none; grown/lakes.ts). (7 to 15 are ICE's.) */
+export const UNDER = new Float64Array(17);
 /**
  * THE LIE OF THE LAND at a place that is not the one being baked, for what hangs on it (where sand gathers, which way a slope falls): its height is given back, its slope is in OUT.
  * On grown land it is that land, read `wide` (radians) and no finer than what is sure to be there wherever it is asked; elsewhere the world's own, `fp` fine. Whoever asks keeps OUT and UNDER.
