@@ -1260,6 +1260,7 @@ function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: n
     gapEnd[x] = e - 1;
     gapFoot[x] = z;
   }
+  if (WALL_ON.is !== 0) noteWall(x, e, r, WALL_ON.is);
   for (let y = r, i = y * W + x; y >= e; y -= 1, i -= W) {
     px[i] = inkAt(x, y, 0);
     if (laid) { laidWhat[i] = label; laidHigh[i] = z; }
@@ -1570,9 +1571,17 @@ function wallPiece(A: Float32Array, at: number, count: number, z: number, from: 
   const up = (n: number): number => A[at + n * CORNER + 5];
   const u0 = up(a), u1 = up(b) - u0, u2 = up(c) - u0;
   const ux = XY[b * 2] - XY[a * 2], uy = XY[b * 2 + 1] - XY[a * 2 + 1], wx = XY[c * 2] - XY[a * 2], wy = XY[c * 2 + 1] - XY[a * 2 + 1];
-  const det = ux * wy - uy * wx, flat = Math.abs(det) < 0.02;
-  const gx = flat ? 0 : (u1 * wy - u2 * uy) / det, gy = flat ? 0 : (u2 * ux - u1 * wx) / det;
-  const g0 = flat ? 0.5 : u0 - gx * XY[a * 2] - gy * XY[a * 2 + 1];
+  const det = ux * wy - uy * wx;
+  let flat = Math.abs(det) < 0.6;
+  let gx = flat ? 0 : (u1 * wy - u2 * uy) / det, gy = flat ? 0 : (u2 * ux - u1 * wx) / det;
+  let g0 = u0 - gx * XY[a * 2] - gy * XY[a * 2 + 1];
+  if (flat) {
+    // (A sliver has no breadth to be measured across: by its highest and its lowest corner alone. Across it, one came out all lip, and stood as a pale tick in the middle of the wall.)
+    let p = 0, q = 0;
+    for (let n = 1; n < count; n += 1) { if (XY[n * 2 + 1] < XY[p * 2 + 1]) p = n; if (XY[n * 2 + 1] > XY[q * 2 + 1]) q = n; }
+    const long = XY[q * 2 + 1] - XY[p * 2 + 1];
+    if (long > 0.7) { flat = false; gx = 0; gy = (up(q) - up(p)) / long; g0 = up(p) - gy * XY[p * 2 + 1]; }
+  }
   let least = 1, most = 0;
   for (let n = 0; n < count; n += 1) { const u = up(n); if (u < least) least = u; if (u > most) most = u; }
   const code = lean | (rock ? 8 : 0);

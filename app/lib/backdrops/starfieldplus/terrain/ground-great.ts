@@ -125,6 +125,21 @@ export function greatOf(wt: WorldTiles, t: Tile, family: Uint8Array, frame: numb
     TOPS[j * WIDE + i] = alone;
   }
   if (any) for (let k = 0; k < WIDE * WIDE; k += 1) if (at[k * SAYS + 1] > 0) { at[k * SAYS + 1] *= TOPS[k]; at[k * SAYS + 2] *= TOPS[k]; }
+  // WHERE A WALL RUNS goes by the land read more broadly still (five samples across): by the samples themselves its line went in and out with every small rise, and along a lake it was a row of posts.
+  if (any) {
+    for (let j = 0, k = 0; j < WIDE; j += 1) for (let i = 0; i < WIDE; i += 1, k += 1) {
+      let sum = 0, all = 0;
+      for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) {
+        const u = i + x, v = j + y;
+        if (u < 0 || v < 0 || u >= WIDE || v >= WIDE) continue;
+        const m = (3 - Math.abs(x)) * (3 - Math.abs(y)), h = at[(v * WIDE + u) * SAYS];
+        sum += m * (h > 0 ? h : 0);
+        all += m;
+      }
+      SPREAD[k] = sum / all;
+    }
+    for (let k = 0; k < WIDE * WIDE; k += 1) at[k * SAYS] = SPREAD[k];
+  }
   if (any) longOnly(at);
   if (any && readWater(wt, t, family, frame)) {
     // THE ROOM: water at the samples, HALF of them past the tile's edges; between them on the finer net; the dry land shrunk, and grown back.
