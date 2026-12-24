@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":7,"keep":"Temp/shots","name":"bash Temp/FAST/turnabout.sh --drawers 1,2,3","command":"bash Temp/FAST/turnabout.sh --drawers 1,2,3"},{"id":"job-1","os":"ubuntu-latest","minutes":7,"keep":"Temp/shots","name":"bash Temp/FAST/turnabout.sh --drawers 1,2,3 --slow 1.4","command":"bash Temp/FAST/turnabout.sh --drawers 1,2,3 --slow 1.4"}]
