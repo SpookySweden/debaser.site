@@ -173,6 +173,61 @@ function show(lens: Lens, i: number, x: number, v: number, w: number, full: numb
   return n;
 }
 
+/**
+ * `show` for all the things from `first` to `last` of a kind, as a picture of the turning room needs them: the very same cells and strengths, without a call
+ * for each. `py`, `pz`: what is added to where each is (its box's middle, in this copy), `oy`, `oz`: taken off; `until`: the last luck that shows.
+ */
+function showMany(lens: Lens, { x, y, z, full, reach, luck }: Swarm, first: number, last: number, oy: number, py: number, oz: number, pz: number, until: number, n: number): number {
+  const { c, s, open, thicker, cells, x0, y0, bw, bh, ws, w: wide0, h, light, middle, ox } = lens;
+  const [halfW, halfH] = [bw / 2, bh / 2];
+  for (let i = first; i < last; i += 1) {
+    const q = luck[i];
+    if (q >= until) break;
+    const qy = py + (y[i] - oy);
+    const qz = pz + (z[i] - oz);
+    const w = qz * c - qy * s;
+    const off = w < 0 ? -w : w;
+    const own = full[i];
+    const far = own + (w > 0 ? backTo : foreTo)[q];
+    const goes = reach[i];
+    if (!(off < (far > goes ? far : goes) + thicker)) continue;
+    const face = own + thicker;
+    const end = goes + thicker;
+    let most = off <= face ? 1 : off >= end ? 0 : (end - off) / (end - face);
+    if (off > own && (thicker > 0 || open > 0)) {
+      const rests = let_[Math.min(FALLS, ((off - own) * step) | 0)];
+      if (thicker > 0) most *= rests;
+      if (open > 0 && off > face) {
+        const lit = Math.min(rests, light * (w > 0 ? behind : before)[Math.min(FALLS, ((off - face) * step) | 0)]);
+        if (lit > most) most = lit;
+      }
+    }
+    if (most <= LEAST || (most < 1 && q >= most * (256 * SPARE))) continue;
+    let fy = middle + (qy * c + qz * s) * cells;
+    let fx = x[i] * cells - ox;
+    let wide = ws;
+    if (off > own) {
+      const p = 1 / (1 + (w > 0 ? off - own : own - off) / ROOM.eye);
+      fy = (fy - halfH) * p + halfH;
+      fx = (fx - halfW) * p + halfW;
+      wide = ws * p;
+    }
+    fy += y0;
+    if (!(fy >= 0 && fy < h)) continue;
+    const row = (fy | 0) * wide0;
+    fx += x0;
+    fx -= Math.floor(fx / wide) * wide;
+    for (; fx < wide0; fx += wide) {
+      if (n === hitWho.length) roomFor(Math.max(65536, n * 2));
+      hitWho[n] = i;
+      hitCell[n] = row + (fx | 0);
+      hitForce[n] = most;
+      n += 1;
+    }
+  }
+  return n;
+}
+
 /** The copies of the block that a picture can see any of: the block is a square end on, turned by the cut's own angle. */
 function copiesOf({ c, s, open, thicker, sheet, y0, bh, h, cells }: Omit<Lens, 'copies'>): [number, number][] {
   const far = sheet ? SHEET.depth : REACHES + thicker + (open > 0 ? ROOM.far : 0);
@@ -214,7 +269,10 @@ function sweep(lens: Lens, swarm: Swarm, counts: boolean, part = 0, parts = 1): 
 }
 
 /** The same for things in boxes: a box out of sight is passed over, and one far off is looked into only as far as its light goes. */
-function sweepBoxes(lens: Lens, { x, y, z, full, reach, luck }: Swarm, from: Int32Array, counts: boolean, part: number, parts: number): number {
+function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean, part: number, parts: number): number {
+  const { x, y, z, full, reach, luck } = swarm;
+  // (The careful way, one at a time, makes the sheet, and counts for the checks.)
+  const quick = !lens.sheet && !lens.only && !PUT.all;
   const { c, s, open, thicker, cells, copies } = lens;
   const [sizeY, sizeZ] = [H / BINS.y, D / BINS.z];
   // (From a box's middle to its corner; the farthest any thing's face is.)
@@ -246,6 +304,10 @@ function sweepBoxes(lens: Lens, { x, y, z, full, reach, luck }: Swarm, from: Int
       const v = py * c + pz * s;
       if ((Math.abs(v) - corner) / (1 + Math.max(0, w + corner) / ROOM.eye) > tall && !PUT.all) continue;
       const until = light >= 1 ? 256 : light * (256 * SPARE);
+      if (quick) {
+        n = showMany(lens, swarm, first, last, yc, py, zc, pz, until, n);
+        continue;
+      }
       for (let i = first; i < last; i += 1) {
         const q = luck[i];
         if (q >= until) break;
@@ -575,16 +637,17 @@ function dyeSheet({ is: { deep, ink, luck, much }, laid }: Sheet, thicker: numbe
  * HOW MUCH DEPTH A PICTURE BEARS, read in the picture itself (Luke, 2026-12-24, of what letting more in brings: "much more structure depth and beauty"; and
  * not by a button, nor too much of it). The map alone says which places are threads, its brightest quarter, and which are hollows, its darkest. As more is let in
  * both gain light: first the threads far more, for behind a thread there is often more of it; then both alike, and the hollows only go grey. So
- *   `turn`: where threads and hollows stand farthest apart. While it turns, depth is what one looks at.
- *   `rest`: where they do and the hollows are black as well: that distance, times how much darker than a thread a hollow still is. (By their light: many faint
+ *   `turn`: as long as another cut still takes threads and hollows farther apart. While it turns, depth is what one looks at.
+ *   `rest`: as long as it does so and the hollows stay black as well: that distance, times how much darker than a thread a hollow still is. (By their light: many faint
  *           specks are less than a few bright ones.)
  * Where it is crowded both come out lower by themselves. In thicknesses, as `laySheet` has them. `map`: the picture before anything is laid under it.
  */
 export type Bears = { rest: number; turn: number };
-const MEASURE = { tile: 12, /** Thicknesses tried, up to all of it. */ steps: 45, depths: 96, lucks: 16, /** As good as the best: the least that comes so near it. */ near: 0.985 };
+export const MEASURE = { tile: 12, /** Thicknesses tried: so many to a cut. */ tries: 4, depths: 96, lucks: 16, /** Another cut must bring so much more (a share), or it is enough. */ pays: 0.02 };
 export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Array, env: EngineEnv, most: number): Bears {
   const { w, h } = env;
-  const { tile, steps, depths, lucks } = MEASURE;
+  const { tile, tries, depths, lucks, pays } = MEASURE;
+  const steps = Math.round(most / HALF_CUT) * tries + 1;
   const [cols, rows] = [Math.floor(w / tile), Math.floor(h / tile)];
   const floor = lightOf(env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground);
   const tiles = new Float64Array(cols * rows);
@@ -640,8 +703,10 @@ export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Arr
     return { thicker, apart, black: (apart * apart) / Math.max(1e-6, sum[1] / cells) };
   });
   const top = (of: (one: (typeof curve)[number]) => number): number => {
-    const best = Math.max(...curve.map(of));
-    return (curve.find((one) => of(one) >= best * MEASURE.near) as (typeof curve)[number]).thicker;
+    // (The first place where it no longer pays, not the best of all: late in the hour it creeps on upwards for ever, by next to nothing.)
+    let k = 0;
+    while (k + tries < steps && of(curve[k + tries]) > of(curve[k]) * (1 + pays)) k += 1;
+    return curve[k].thicker;
   };
   const turn = top((one) => one.apart);
   return { rest: Math.min(turn, top((one) => one.black)), turn };
@@ -681,7 +746,20 @@ export function layRoom(room: Room, look: Look, chart: Chart, pixels: Uint32Arra
   const { best, ink: inks } = room;
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const line = dye(palette, 'moon-ink');
+  const [r, g, b] = [floor & 255, (floor >>> 8) & 255, (floor >>> 16) & 255];
   for (let y = 0, i = 0; y < h; y += 1) {
+    // (All of the room, and no line on it: nothing to ask of each cell.)
+    if (part >= 1 && !under && y - y0 !== look.pivot) {
+      for (const end = i + w; i < end; i += 1) {
+        const force = best[i];
+        if (force === 0) pixels[i] = 0;
+        else {
+          const v = inks[i];
+          pixels[i] = force >= 1 ? v : (0xff000000 | ((b + (((v >>> 16) & 255) - b) * force + 0.5) << 16) | ((g + (((v >>> 8) & 255) - g) * force + 0.5) << 8) | (r + ((v & 255) - r) * force + 0.5)) >>> 0;
+        }
+      }
+      continue;
+    }
     const beside = y < y0 || y >= y0 + bh;
     const pivot = y - y0 === look.pivot;
     for (let x = 0; x < w; x += 1, i += 1) {
