@@ -418,9 +418,12 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
       const turn = own() * Math.PI * 2;
       const flat = Math.sqrt(1 - up * up);
       const r = drawnIn(full * (1 + CROWD_PAST) * own() ** CUSP, gulf);
-      out.x[i] = flat * Math.cos(turn) * r;
+      const [x, z] = [flat * Math.cos(turn) * r, flat * Math.sin(turn) * r];
+      // (One that would stand in an arm's dark lane stays where it was dealt.)
+      if (inLane(x, z)) continue;
+      out.x[i] = x;
       out.y[i] = up * r * 0.6;
-      out.z[i] = flat * Math.sin(turn) * r;
+      out.z[i] = z;
       out.rank[i] = Math.round(Math.min(1, r / radius) * 255);
     }
   }

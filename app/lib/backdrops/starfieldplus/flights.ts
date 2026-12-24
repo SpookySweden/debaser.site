@@ -35,6 +35,8 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
   const { camera } = state;
   const was = state.visit;
   const same = was !== null && was.system === k;
+  // (THE HOLE IS FAR: on the way to it the zoom is told in the hole's own small unit: a hundred million of those is no zoom of a sun's.)
+  const keeps = same && was.planet === planet && was.heart?.truly === undefined;
   // G1: the camera goes into this system's ruler now, so the flight starts from where it is in the numbers it ends in.
   if (!same) syncRuler(state, visitAt, starsOf(state) === 1 ? -1 : k);
   // Coming in from where the camera is: the orbit starts on the near side, a little above.
@@ -49,9 +51,9 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
     yaw,
     pitch,
     // The wheel's nearness is kept only while it stays on the same body: a new one starts where it fits the view.
-    zoom: same && was.planet === planet ? was.zoom : 1,
-    shown: same && was.planet === planet ? was.shown : 1,
-    swing: same && was.planet === planet ? was.swing : 0,
+    zoom: keeps ? was.zoom : 1,
+    shown: keeps ? was.shown : 1,
+    swing: keeps ? was.swing : 0,
     // Which repeat: where it is seen, less where it is (POWERS may have pushed it).
     ox: visitAt.x - system.x - state.sb.off[k * 3],
     oy: visitAt.y - system.y - state.sb.off[k * 3 + 1],

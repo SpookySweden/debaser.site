@@ -96,7 +96,7 @@ const PARTS = {
     say('out again: every cell of', pics.length, 'pictures given back');
   } },
   /** Straight in from the web, the pointer on the galaxy: one lands on a sun, as today, not on the long way to the hole. */
-  dive: { plants: [['cyclical/road.ts', 'if (spot !== undefined && spot.x === 0 && spot.y === 0 && spot.z === 0) return false;', ''], ['cyclical/road.ts', 'if (visit.pick !== undefined && Math.hypot(at.x - visit.pick.x, at.y - visit.pick.y) <= ROAD.moved) return false;', '']], run(plant) {
+  dive: { plants: [['cyclical/road.ts', 'if (spot !== undefined && spot.x === 0 && spot.y === 0 && spot.z === 0) return false;', ''], ['cyclical/road.ts', 'if (visit.pick !== undefined && Math.hypot(at.x - visit.pick.x, at.y - visit.pick.y) <= ROAD.moved) return false;', ''], ['starfieldplus/flights.ts', 'was.planet === planet && was.heart?.truly === undefined', 'was.planet === planet'], ['cyclical/scene-live.ts', 'zoom: visit.heart?.truly === undefined ? visit.zoom : 1', 'zoom: visit.zoom']], run(plant) {
     for (const nth of [3, 6]) {
       const ends = [false, true].map((on) => {
         const p = K.into(K.open({ on, plant: on ? plant : null }), { nth, hour: 20 });
@@ -112,6 +112,17 @@ const PARTS = {
       assert.equal(b.system, a.system, `galaxy ${nth}: the same sun as today`);
       say('galaxy', nth, ': lands on', ends[1].sky.systems[b.system].name, 'as today');
     }
+    // And off the way to the hole again, to the sun one set off from: its own arrival, not the hole's zoom.
+    const p = K.into(K.open({ on: true, plant }), { nth: 3, hour: 20 });
+    const c = atNearest(p), k = p.sky.visit.system;
+    roll(p, 'wheel-in', 6);
+    assert.ok(p.sky.visit.heart !== undefined, 'on the way to the hole');
+    assert.equal(p.L.of('cyclical/scene-live').galaxyOut(p.sky, 0, null, null).visit.zoom, 1, 'a scene saved on the way opens beside the sun');
+    p.L.of('starfieldplus/sim').goTo(p.sky, k, p.gv());
+    let most = 0;
+    for (let n = 0; n < 600; n += 1) { p.step(); most = Math.max(most, p.off()); }
+    assert.ok(most < 300 && p.sky.visit.shown <= 1.01 && p.sky.visit.arrive >= 1, `to the sun beside it from the way in: as far off as ${most.toFixed(0)} units`);
+    say('and back to its sun from the way in: never farther than', most.toFixed(0), 'units', c.ahead ? '' : '');
   } },
   /** One number for how long the way is: half, a quarter; the corner starts and ends the same. */
   length: { plants: [['starfieldplus/hole-far.ts', '(drawn / gulf) ** (1 / HOLE_FAR.way)', '(drawn / gulf)']], run(plant) {
