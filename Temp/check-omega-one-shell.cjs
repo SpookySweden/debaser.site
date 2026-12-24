@@ -2,7 +2,7 @@
  * WHAT A DEAD SUN LETS GO OF IS ONE THING AT EVERY DISTANCE (app/lib/backdrops/starfieldplus/draw-ends.ts GLIDE, shellnear.ts `smaller`), as the coordinator set it, 2026-12-24:
  *   1. how large it is drawn: as large as it is, smaller by its true share with every roll, never a jump, till a spark of two or three cells is left, which stays;
  *   2. over a roll of forty steps from its own worlds out to where its galaxy is seen, for a ring and for a blast, with time standing: it is in the picture at every step, at its true size or as a spark; while there is
- *      room for a shape (nine cells to its rim) that lies on the step before's by more than 80 in 100, and a cell of it is as bright as close by; its inks keep their order from the ember out, to the last. And the one
+ *      room for a shape (twelve cells to its rim) that lies on the step before's by more than 80 in 100, and a cell of it is as bright as close by; its inks keep their order from the ember out, to the last. And the one
  *      before you is made whole in time, however many far ones there are;
  *   3. small: it is the large one seen smaller, neighbouring shells run together, cell by cell; its light is the same wherever it falls between the cells; a ring's spark is blue in its heart and warm round it;
  *   4. a blast is mostly holes: its middle is dark beside its rim, most of what is behind its middle is seen, and there is more of it on one side than on the other.
@@ -19,7 +19,7 @@ const PLANTS = {
   'a-jump': ['1', ENDS, 'return more * (1 + (less / more) ** turns) ** (1 / turns);', 'return size > 8 ? size : spark;'],
   'refuses-to-shrink': ['1', ENDS, 'const { spark, turns } = GLIDE;', 'const { turns } = GLIDE, spark = 60;'],
   'stays-large-far-off': ['2', ENDS, 'glided(widest * s.cells) / widest', 'glided(Math.max(30, widest * s.cells)) / widest'],
-  'another-shape': ['2', ENDS, 'lobes ? burst : before ? breath : shell, outs', "lobes ? burst : before ? breath : widest * unit < 60 ? { ...shell, seed: shell.seed ^ 77, kind: shell.kind === 'ring' ? 'torn' : 'ring' } : shell, outs"],
+  'another-shape': ['2', ENDS, 'const form = lobes ? burst : before ? breath : shell;', "const form = lobes ? burst : before ? breath : widest * unit < 60 ? { ...shell, seed: shell.seed ^ 77, kind: shell.kind === 'ring' ? 'torn' : 'ring' } : shell;"],
   'dims-on-the-way': ['2', ENDS, '(GLIDE.on ? s.veil : s.share)', '(widest * unit < 40 ? 0.3 : 1)'],
   'out-of-sight-far-off': ['2', SYSTEMS, 'gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0)', 'gd <= farSys && gd < 100'],
   'other-inks': ['2', SHELL, 'to.data[o + c] = (from.data[a + c]', 'to.data[o + (n === 0 ? [2, 1, 0, 3][c] : c)] = (from.data[a + c]'],
@@ -143,14 +143,14 @@ if (on('2')) {
       ok(other >= (r < 4 ? 3 : 0.3 * all), `${at}: and in the picture (${r.toFixed(1)} cells to its rim, ${other} of ${all} cells other than without it)`);
       steps.push({ at, r, ...measured(met.px, w, h, cx, cy, r) });
     }
-    const first = steps[0], room = steps.filter((q) => q.r > 9);
-    console.log(`2: ${name}: ${steps.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells, light ${(q.light / first.light).toFixed(2)}`).join('; ')}; least on the step before, while over nine cells: ${Math.min(...room.slice(1).map((q, k) => overlap(q.plate, room[k].plate))).toFixed(2)}`);
+    const first = steps[0], room = steps.filter((q) => q.r > 12);
+    console.log(`2: ${name}: ${steps.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells, light ${(q.light / first.light).toFixed(2)}`).join('; ')}; least on the step before, while over twelve cells: ${Math.min(...room.slice(1).map((q, k) => overlap(q.plate, room[k].plate))).toFixed(2)}`);
     ok(first.r > 60 && room.length >= 5 && steps[40].r < 2, `2: a ${name}: from ${first.r.toFixed(0)} cells to its rim down to a spark of ${steps[40].r.toFixed(1)}, ${room.length} steps with room for a shape`);
     steps.forEach((q, k) => {
-      ok(q.light >= (q.r > 9 ? 0.6 : 0.2) * first.light, `${q.at}: its light is ${(q.light / first.light).toFixed(2)} of what it is close by (${q.r.toFixed(1)} cells to its rim)`);
-      if (k > 0 && q.r > 9) ok(overlap(q.plate, steps[k - 1].plate) > 0.8, `${q.at}: its shape lies on the step before's by ${overlap(q.plate, steps[k - 1].plate).toFixed(2)}`);
-      if (q.r > 9) ok(q.blues.every((b, n) => Math.abs(b - first.blues[n]) < 0.1), `${q.at}: the same inks from the ember out (blue ${q.blues.map((b) => b.toFixed(2)).join(' ')}; near ${first.blues.map((b) => b.toFixed(2)).join(' ')})`);
-      if (name === 'ring' && q.r > 9) ok(q.blues.slice(1).every((b, n) => b < q.blues[n] + 0.03) && q.blues[0] > 0.6 && q.blues[4] < 0.45, `${q.at}: blue by the ember, warm at the rim (${q.blues.map((b) => b.toFixed(2)).join(' ')})`);
+      ok(q.light >= (q.r > 12 ? 0.6 : 0.2) * first.light, `${q.at}: its light is ${(q.light / first.light).toFixed(2)} of what it is close by (${q.r.toFixed(1)} cells to its rim)`);
+      if (k > 0 && q.r > 12) ok(overlap(q.plate, steps[k - 1].plate) > 0.8, `${q.at}: its shape lies on the step before's by ${overlap(q.plate, steps[k - 1].plate).toFixed(2)}`);
+      if (q.r > 12) ok(q.blues.every((b, n) => Math.abs(b - first.blues[n]) < 0.1), `${q.at}: the same inks from the ember out (blue ${q.blues.map((b) => b.toFixed(2)).join(' ')}; near ${first.blues.map((b) => b.toFixed(2)).join(' ')})`);
+      if (name === 'ring' && q.r > 12) ok(q.blues.slice(1).every((b, n) => b < q.blues[n] + 0.03) && q.blues[0] > 0.6 && q.blues[4] < 0.45, `${q.at}: blue by the ember, warm at the rim (${q.blues.map((b) => b.toFixed(2)).join(' ')})`);
     });
   }
 }

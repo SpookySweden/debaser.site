@@ -572,7 +572,8 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
   const begun = KEPT.get(which);
   // (Small, or one more than can be begun in this picture: its colours round its middle, and no more.)
   if (r < TINY || (!still && (begun === undefined || begun.name !== nameOf(form) || begun.view === null) && made.left <= 0)) {
-    if (r > 0.6 * TINY) goOn(keptOf(which, form), ways);
+    // (Made ahead, once: it is not kept to the way you look while none of it is seen.)
+    if (r > 0.6 * TINY) shellSoon(which, form, ways);
     small();
     return;
   }
