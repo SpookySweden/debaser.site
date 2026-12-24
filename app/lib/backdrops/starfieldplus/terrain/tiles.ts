@@ -366,7 +366,7 @@ function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number
     if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
     h = UNDER[0];
     // (ICE: a lake's face is level, whatever its bed.)
-    if (h < UNDER[9]) {
+    if (UNDER[9] > 0 && h < UNDER[9]) {
       h = UNDER[9];
       UNDER[1] = UNDER[2] = UNDER[3] = 0;
     } else UNDER[9] = 0;
