@@ -123,11 +123,11 @@ const patch = new Int32Array(17 * 17);
  * No crumbs: in a tile's `side` x `side` kinds of ground a patch of life too small to be one goes to whichever life round it there is most of. Only
  * `living` kinds give way or take over (never water, snow, rock or sand), and none that reaches the tile's edge: those samples are the neighbour's too.
  */
-export function tidy(kinds: Uint8Array, side: number, living: ReadonlySet<number>): void {
+export function tidy(kinds: Uint8Array, side: number, living: ReadonlySet<number>, only = -1, least = CRUMB): void {
   seen.fill(0);
   for (let s = 0; s < side * side; s += 1) {
     const own = kinds[s];
-    if (seen[s] === 1 || !living.has(own)) continue;
+    if (seen[s] === 1 || !living.has(own) || (only >= 0 && own !== only)) continue;
     seen[s] = 1;
     patch[0] = s;
     let size = 1;
@@ -148,7 +148,7 @@ export function tidy(kinds: Uint8Array, side: number, living: ReadonlySet<number
           seen[c] = 1;
           patch[size] = c;
           size += 1;
-        } else if (size < CRUMB && living.has(kind)) {
+        } else if (size < least && living.has(kind)) {
           const many = (round.get(kind) ?? 0) + 1;
           round.set(kind, many);
           if (many > most) {
@@ -158,6 +158,6 @@ export function tidy(kinds: Uint8Array, side: number, living: ReadonlySet<number
         }
       }
     }
-    if (!edge && size < CRUMB && best >= 0) for (let n = 0; n < size; n += 1) kinds[patch[n]] = best;
+    if (!edge && size < least && best >= 0) for (let n = 0; n < size; n += 1) kinds[patch[n]] = best;
   }
 }

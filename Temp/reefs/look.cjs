@@ -20,7 +20,7 @@ function overCoast(L, w, half = 0.1) {
     if (Math.abs(L.T.sample(w, ...c, 0.01, false) + 0.05) > 0.05) continue;
     const at = D.square(c, half, 11);
     let [reef, land, sea] = [0, 0, 0];
-    for (let i = 0; i < 121; i += 1) { const [b, h] = D.kindAt(L, w, at(i % 11, (i / 11) | 0), 0.002); if (b === B.REEF) reef += 1; else if (h > 0) land += 1; else if (h < -0.16) sea += 1; }
+    for (let i = 0; i < 121; i += 1) { const [b, h] = D.kindAt(L, w, at(i % 11, (i / 11) | 0), 0.001); if (b === B.REEF) reef += 1; else if (h > 0) land += 1; else if (h < -0.16) sea += 1; }
     const v = Math.min(reef, 25) * 2 + Math.min(land, sea, 35);
     if (v > top && !D.stringsOf(L, w).flat().some((i) => Math.hypot(...i.at.map((o, m) => o - c[m])) < 0.25)) { top = v; best = c; }
   }

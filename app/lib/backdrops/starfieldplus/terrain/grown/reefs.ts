@@ -250,13 +250,17 @@ function tangent(c: readonly number[], a: number, b: number): number[] {
 export const LAID = new Uint8Array(2);
 export const LIES = { hill: 1, rim: 2, lagoon: 3 } as const;
 
+/** ...and whether it is the rim of one: sand lying low, no rock to be cut in planes (finish.ts). */
+export const onRim = (w: World): boolean => w.reefs !== undefined && LAID[0] === LIES.rim;
+export const onIsle = (w: World): boolean => w.reefs !== undefined && LAID[0] !== 0;
+
 /** The highest so far at the place, its slope, and what it is. */
 const T = new Float64Array(4);
 let what = 0;
 
 /** A line is drawn from this many samples wide, and has its whole height from that many. */
-const SEEN_FROM = 2;
-const SEEN_FULL = 3.4;
+const SEEN_FROM = 2.4;
+const SEEN_FULL = 3.6;
 /** What of a rim is its reef (each side of its crest, of its width), and what of that its banks are wide. */
 const REEF_WIDE = 0.72;
 const BANK_WIDE = 0.55;
@@ -265,6 +269,7 @@ const ISLE_SINKS = 0.35;
 const ISLE_SUNK = 0.9;
 /** How deep a hill's valleys are cut, at most. */
 const CUT = 0.13;
+const STANDS = 0.4;
 
 function isleAt(w: World, I: Float64Array, o: number, x: number, y: number, z: number, fp: number, slope: boolean): void {
   const dx = x - I[o];
@@ -284,7 +289,7 @@ function isleAt(w: World, I: Float64Array, o: number, x: number, y: number, z: n
   const px = dx + own * r;
   const py = dy - 0.37 * own * r;
   const pz = dz + 0.61 * own * r;
-  octaves(w.hillNoise, px, py, pz, 1.05 * f, 9, 0.5, fp, false, slope);
+  octaves(w.hillNoise, px, py, pz, 1.05 * f, 9, 0.39, fp, false, slope);
   const ragged = I[o + F.ragged];
   const bound = WANDERS / ragged;
   const g0 = FB[0] / (1 + (FB[0] * FB[0]) / (bound * bound));
@@ -313,15 +318,17 @@ function isleAt(w: World, I: Float64Array, o: number, x: number, y: number, z: n
   if (hill > T[0]) {
     const age = I[o + F.age];
     const deep = CUT * Math.min(1, 0.45 + 0.25 * age);
-    const mask = smooth(0, 0.45, born);
+    // (By what still stands over the sea: a valley cut by how the hill was born went under it, and lay as a pool in the hillside.)
+    const mask = smooth(0, STANDS, hill);
     if (mask > 0) octaves(w.ridgeNoise, px, py, pz, 2.6 * f, 10, 0.5, fp, true, slope);
     else FB[0] = FB[1] = FB[2] = FB[3] = 0;
+    const whole = hill;
     hill -= deep * mask * FB[0];
     if (hill > T[0]) {
       T[0] = hill;
       what = LIES.hill;
       const by = -tall * (BORN_A + 2 * BORN_B * s) * p * p;
-      const k = by * (1 - deep * FB[0] * smoothSlope(0, 0.45, born)) - footBy;
+      const k = (by - footBy) * (1 - deep * FB[0] * smoothSlope(0, STANDS, whole));
       T[1] = k * sx - deep * mask * FB[1];
       T[2] = k * sy - deep * mask * FB[2];
       T[3] = k * sz - deep * mask * FB[3];
@@ -361,7 +368,8 @@ function isleAt(w: World, I: Float64Array, o: number, x: number, y: number, z: n
       nz = a * b3 + b * GRAD[2];
     }
     // (The reef by where it stands, not by a depth: so it keeps its width at every fineness.)
-    if (t > -REEF_WIDE && t < REEF_WIDE && open < 0.5 && I[o + F.crest] > -0.03) lies = LIES.rim;
+    // (Behind a bank its sand goes straight down into the lagoon: the strip of reef between the two was a row of dots.)
+    if (t > -REEF_WIDE && t < REEF_WIDE && open < 0.5 && I[o + F.crest] > -0.03 && (t > 0 || h > 0 || top + floor < 0)) lies = LIES.rim;
   }
   if (h <= T[0]) return;
   T[0] = h;
@@ -371,16 +379,176 @@ function isleAt(w: World, I: Float64Array, o: number, x: number, y: number, z: n
   T[3] = by * sz + nz;
 }
 
+/* ------------------------------------------------------------------ a reef along a warm coast */
+
+/** Coral stands off a coast where the floor lies this deep (heights), give or take this much; its crest stays under the sea by TOP: no coast moves, no water becomes land. */
+const DEEP = 0.075;
+const DEEP_GIVE = 0.022;
+const TOP = -0.004;
+/** Only ground no deeper than this is asked, and the reef is whole from there. */
+const COAST_FROM = -0.2;
+const COAST_WHOLE = -0.15;
+/** Its crest sinks between these footprints; what is left is the tint of the shallows. */
+const COAST_SINKS = 0.0025;
+const COAST_SUNK = 0.006;
+/** What is seen of it is a line, this far to each side of where the floor lies DEEP (radians): by the depth alone a flat shelf was a field of blotches. */
+const LINE = 0.0028;
+/** ...its edges frayed by this much, in waves of this many to a radian and finer. */
+const FRAYED = 0.0012;
+const FRAYS = 90;
+/** It is drawn from this many samples wide: thinner, its ends and corners broke up into dots. */
+const COAST_SEEN = 3.4;
+/** ...where the open sea lies before it: this far out the floor is deeper than the first of these, or the line would run about inside a bay and over a shelf; and no deeper than the second: down a cliff there is no room for one. */
+const OUT_AT = 0.018;
+const OUT_DEEP = -0.115;
+const OUT_CLIFF = -0.42;
+/** The least part of a whole reef that is drawn as one. */
+const ALIVE = 0.4;
+
+export type Ask = (w: World, x: number, y: number, z: number, fp: number) => number;
+
 /**
- * The height `h` of the ground at a place, with this world's islands and reefs on it. `OUT`: planet.ts's, 1-3 the slope along the sphere, read and written.
+ * The depth a reef goes by: the ground's own height, read coarse at the corners of a lattice in space and run smoothly between them (a quadratic
+ * B-spline: its slope has no break), the same from every height and every thread. By the fine height the reef was a scatter of dots, and by a
+ * coarse one still: the ground has creases where its plates and ridges meet, and the line broke on each.
  */
-export function reefsAt(w: World, R: Reefs, h: number, x: number, y: number, z: number, fp: number, slope: boolean, OUT: Float64Array): number {
+const GRID = 0.02;
+const GRID_READ = 0.03;
+/** Cells kept a world; past this many all are let go and made again as they are asked for. */
+const CELLS_KEPT = 40000;
+type Kept = { corners: Map<number, number>; cells: Map<number, Float64Array> };
+const KEPT = new WeakMap<Reefs, Kept>();
+const SOFT = new Float64Array(4);
+const WX = new Float64Array(6);
+const WY = new Float64Array(6);
+const WZ = new Float64Array(6);
+function weights(W: Float64Array, f: number): void {
+  W[0] = 0.5 * (0.5 - f) * (0.5 - f);
+  W[1] = 0.75 - f * f;
+  W[2] = 0.5 * (0.5 + f) * (0.5 + f);
+  W[3] = f - 0.5;
+  W[4] = -2 * f;
+  W[5] = f + 0.5;
+}
+function softAt(w: World, R: Reefs, x: number, y: number, z: number, ask: Ask): number {
+  let kept = KEPT.get(R);
+  if (kept === undefined) KEPT.set(R, (kept = { corners: new Map(), cells: new Map() }));
+  const ix = Math.floor(x / GRID + 0.5);
+  const iy = Math.floor(y / GRID + 0.5);
+  const iz = Math.floor(z / GRID + 0.5);
+  const key = ((ix + 64) * 128 + iy + 64) * 128 + iz + 64;
+  let cell = kept.cells.get(key);
+  if (cell === undefined) {
+    if (kept.cells.size > CELLS_KEPT) { kept.cells.clear(); kept.corners.clear(); }
+    cell = new Float64Array(27);
+    for (let n = 0; n < 27; n += 1) {
+      const cx = ix - 1 + Math.floor(n / 9);
+      const cy = iy - 1 + (Math.floor(n / 3) % 3);
+      const cz = iz - 1 + (n % 3);
+      const at = ((cx + 64) * 128 + cy + 64) * 128 + cz + 64;
+      let h = kept.corners.get(at);
+      if (h === undefined) {
+        const l = Math.sqrt(cx * cx + cy * cy + cz * cz);
+        h = Math.min(LAND_TOP, ask(w, cx / l, cy / l, cz / l, GRID_READ));
+        kept.corners.set(at, h);
+      }
+      cell[n] = h;
+    }
+    kept.cells.set(key, cell);
+  }
+  weights(WX, x / GRID - ix);
+  weights(WY, y / GRID - iy);
+  weights(WZ, z / GRID - iz);
+  let [h, gx, gy, gz] = [0, 0, 0, 0];
+  for (let n = 0; n < 27; n += 1) {
+    const a = Math.floor(n / 9);
+    const b = Math.floor(n / 3) % 3;
+    const c = n % 3;
+    const v = cell[n];
+    h += v * WX[a] * WY[b] * WZ[c];
+    gx += v * WX[a + 3] * WY[b] * WZ[c];
+    gy += v * WX[a] * WY[b + 3] * WZ[c];
+    gz += v * WX[a] * WY[b] * WZ[c + 3];
+  }
+  // (Along the sphere.)
+  const up = gx * x + gy * y + gz * z;
+  SOFT[0] = h;
+  SOFT[1] = (gx - up * x) / GRID;
+  SOFT[2] = (gy - up * y) / GRID;
+  SOFT[3] = (gz - up * z) / GRID;
+  return h;
+}
+/** A mountain by the shore counts as no higher than this: it pushed the line far out. */
+const LAND_TOP = 0.12;
+
+/**
+ * The sea floor by a coast, `h` its height: a crest where it lies DEEP under warm water, quiet water behind it. Whether it is drawn as a reef goes to `coastal`.
+ * Reads and writes the slope in `OUT` as `reefsAt` does.
+ */
+let coastal = 0;
+const ROOM = new Float64Array(3);
+function coastAt(w: World, R: Reefs, h: number, x: number, y: number, z: number, fp: number, slope: boolean, OUT: Float64Array, ask: Ask): number {
+  const soft = softAt(w, R, x, y, z, ask);
+  const [, s1, s2, s3] = SOFT;
+  const off = (soft + DEEP) / DEEP_GIVE;
+  const crest = TOP - 0.05 * off * off;
+  const rise = Math.max(0, crest - h);
+  // (A reef of under two samples is the shallows' tint and no more.)
+  const steep = Math.sqrt(s1 * s1 + s2 * s2 + s3 * s3);
+  let line = 2 * LINE > COAST_SEEN * fp && Math.abs(soft + DEEP) < (LINE + 2 * FRAYED) * steep;
+  if (line) {
+    octaves(w.ridgeNoise, x, y, z, FRAYS, 9, 0.45, fp, false, false);
+    line = Math.abs((soft + DEEP) / steep + FRAYED * FB[0]) < LINE;
+  }
+  const show = 1 - smooth(COAST_SINKS, COAST_SUNK, fp);
+  if (show <= 0 || (rise <= 0 && !line)) return h;
+  const heat = seaWarmth(w, R, x, y, z, slope);
+  const warm = lit(heat);
+  if (warm <= 0) return h;
+  // (Here and there along a coast, where rivers and waves leave it room.)
+  const room = snoise(w.warpNoise, x * 9 + 3.1, y * 9 - 8.2, z * 9 + 5.7, slope);
+  ROOM.set(GRAD);
+  const k = smooth(-0.35, 0.1, room);
+  const deep = smooth(COAST_FROM, COAST_WHOLE, h);
+  const much = show * warm * k * deep;
+  if (much <= 0) return h;
+  if (line && warm * k > ALIVE) {
+    const [ox, oy, oz] = [x - (OUT_AT * s1) / steep, y - (OUT_AT * s2) / steep, z - (OUT_AT * s3) / steep];
+    const l = Math.sqrt(ox * ox + oy * oy + oz * oz);
+    const out = softAt(w, R, ox / l, oy / l, oz / l, ask);
+    if (out < OUT_DEEP && out > OUT_CLIFF) coastal = 1;
+  }
+  if (rise <= 0) return h;
+  if (slope) {
+    const a = show * k * deep * smoothSlope(CORAL_FROM, CORAL_FULL, heat);
+    const b = show * warm * deep * smoothSlope(-0.35, 0.1, room) * 9;
+    const c = 1 - much + rise * show * warm * k * smoothSlope(COAST_FROM, COAST_WHOLE, h);
+    const d = (much * -0.1 * off) / DEEP_GIVE;
+    const [g1, g2, g3] = ROOM;
+    const gx = rise * (a * HEAT[1] + b * g1);
+    const gy = rise * (a * HEAT[2] + b * g2);
+    const gz = rise * (a * HEAT[3] + b * g3);
+    const up = gx * x + gy * y + gz * z;
+    OUT[1] = OUT[1] * c + d * s1 + gx - up * x;
+    OUT[2] = OUT[2] * c + d * s2 + gy - up * y;
+    OUT[3] = OUT[3] * c + d * s3 + gz - up * z;
+  }
+  OUT[0] = h + much * rise;
+  return OUT[0];
+}
+
+/**
+ * The height `h` of the ground at a place, with this world's islands and reefs on it. `OUT`: planet.ts's, 1-3 the slope along the sphere, read and written. `ask`: the ground's own height at another place.
+ */
+export function reefsAt(w: World, R: Reefs, h: number, x: number, y: number, z: number, fp: number, slope: boolean, OUT: Float64Array, ask: Ask): number {
+  coastal = 0;
+  if (R.coasts && h < 0 && h > COAST_FROM) h = coastAt(w, R, h, x, y, z, fp, slope, OUT, ask);
   T[0] = h;
   what = 0;
   const { isles } = R;
   for (let o = 0; o < isles.length; o += STRIDE) isleAt(w, isles, o, x, y, z, fp, slope);
   if (LAID[1] === 1) {
-    LAID[0] = what;
+    LAID[0] = what === 0 && coastal === 1 ? LIES.rim : what;
     LAID[1] = 0;
   }
   if (what === 0) return h;

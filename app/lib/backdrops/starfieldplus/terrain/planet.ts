@@ -406,9 +406,21 @@ export function sample(w: World, x: number, y: number, z: number, footprint: num
 
 /** The noise ground itself, under round eight's finish (finish.ts). */
 function sampleRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
-  const h = groundRaw(w, x, y, z, footprint, withSlope);
   // (REEFS AND RINGS, grown/reefs.ts: islands and reefs on it, or the ground as it is.)
-  return w.reefs === undefined ? h : reefsAt(w, w.reefs, h, x, y, z, footprint, withSlope, OUT);
+  const h = groundRaw(w, x, y, z, footprint, withSlope);
+  return w.reefs === undefined ? h : reefsAt(w, w.reefs, h, x, y, z, footprint, withSlope, OUT, askAside);
+}
+
+const LAST = new Float64Array(7);
+/** The ground's own height, asked in the middle of a reading of another place: what that one has found so far is put back after it. */
+function askAside(w: World, x: number, y: number, z: number, footprint: number): number {
+  LAST.set(OUT);
+  const mode = REUSE[0];
+  REUSE[0] = 0;
+  const h = groundRaw(w, x, y, z, footprint, false);
+  REUSE[0] = mode;
+  OUT.set(LAST);
+  return h;
 }
 
 function groundRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope: boolean): number {

@@ -18,6 +18,7 @@ import { tidy } from './grown/life';
 import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
+import { onIsle } from './grown/reefs';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
@@ -120,6 +121,8 @@ const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT,
 
 /** The kinds of ground grown/life.ts settles. */
 const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA]);
+/** What a crumb of reef may be given to (grown/reefs.ts). */
+const REEFY: ReadonlySet<number> = new Set([BIOME.DEEP, BIOME.SEA, BIOME.SHELF, BIOME.SAND, BIOME.REEF]);
 /** (On a grown world only its dunes and pans, which life was never asked about: elsewhere grown/life.ts has said who lives by the water.) */
 const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT);
 
@@ -337,7 +340,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
       // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
       // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
-      if (wet && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
+      if (wet && !onIsle(w) && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
         riverAt(net, P[0], P[1], P[2], fp, RO);
         if (fine) {
           // Kept for the small streams' pass (`streams`, below).
@@ -372,6 +375,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   }
   if (fine) streams(t, net);
   if (w.grown) tidy(t.biome, TILE, LIVING);
+  if (w.reefs !== undefined) tidy(t.biome, TILE, REEFY, BIOME.REEF, 8);
   t.kinds = null;
   t.born = clock;
   t.asked = false;
