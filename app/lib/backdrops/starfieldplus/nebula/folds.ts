@@ -41,14 +41,27 @@ function round(dice: Float32Array, period: number, x: number, y: number, z: numb
 let made: Uint8Array | null = null;
 /** The block (0: thinnest, 255: a thread's middle; as many of each as of any other). */
 export function foldsTable(): Uint8Array {
+  const work = foldsBySlices();
+  for (;;) {
+    const step = work.next();
+    if (step.done === true) return step.value;
+  }
+}
+/** ...a piece at a time: the page's own hand makes it so (`./helper.ts`), for in one go it is a long halt. */
+export function* foldsBySlices(): Generator<void, Uint8Array, void> {
   if (made !== null) return made;
   const n = FOLDS_SIDE;
   const random = seeded(90210);
-  const dice = Array.from({ length: 5 }, () => Float32Array.from({ length: DICE ** 3 }, () => random()));
+  const dice = Array.from({ length: 5 }, () => new Float32Array(DICE ** 3));
+  for (const die of dice) for (let at = 0; at < die.length; at += 1) {
+    if ((at & 8191) === 8191) yield;
+    die[at] = random();
+  }
   // Where the gas now at each place was: back through the small eddies, then the great ones (at every second place each way: between them it is as good as straight).
   const h = n / 2;
   const was = new Float32Array(h ** 3 * 3);
   for (let k = 0, at = 0; k < h; k += 1) for (let j = 0; j < h; j += 1) for (let i = 0; i < h; i += 1, at += 3) {
+    if (i === 0) yield;
     let x = i / h;
     let y = j / h;
     let z = k / h;
@@ -68,6 +81,7 @@ export function foldsTable(): Uint8Array {
   const raw = new Float32Array(n ** 3);
   const from = [0, 0, 0];
   for (let k = 0, at = 0; k < n; k += 1) for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1, at += 1) {
+    if (i === 0) yield;
     from.fill(0);
     const [i0, j0, k0] = [i >> 1, j >> 1, k >> 1];
     // (On a kept place, or half way between two along each side.)
@@ -97,15 +111,26 @@ export function foldsTable(): Uint8Array {
   // By rank: so a share of it is a share of the room, whatever the noise was like.
   const bins = new Uint32Array(4096);
   let most = 0;
-  for (let at = 0; at < raw.length; at += 1) most = Math.max(most, raw[at]);
+  for (let at = 0; at < raw.length; at += 1) {
+    if ((at & 65535) === 0) yield;
+    if (raw[at] > most) most = raw[at];
+  }
   const by = 4095 / most;
-  for (let at = 0; at < raw.length; at += 1) bins[(raw[at] * by) | 0] += 1;
+  for (let at = 0; at < raw.length; at += 1) {
+    if ((at & 65535) === 0) yield;
+    bins[(raw[at] * by) | 0] += 1;
+  }
   let all = 0;
   const rank = Float32Array.from(bins, (b) => {
     all += b;
     return (all / raw.length) * 255;
   });
-  made = Uint8Array.from(raw, (v) => rank[(v * by) | 0]);
+  const out = new Uint8Array(raw.length);
+  for (let at = 0; at < raw.length; at += 1) {
+    if ((at & 65535) === 0) yield;
+    out[at] = rank[(raw[at] * by) | 0];
+  }
+  made = out;
   return made;
 }
 

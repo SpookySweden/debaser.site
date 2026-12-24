@@ -10,8 +10,11 @@ import { PLATE, TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import ConfirmKey from '../ConfirmKey';
 import ProfileLink from '../ProfileLink';
+import ConceptsShelf from './ConceptsShelf';
+import GalleryShelf from './GalleryShelf';
 import LinksShelf from './LinksShelf';
 import NotesShelf from './NotesShelf';
+import PeopleShelf from './PeopleShelf';
 import ProjectName, { CoverSlot } from './ProjectName';
 import ProjectSettingsWindow, { removedWords } from './ProjectSettingsWindow';
 import ProjectShelfNav from './ProjectShelfNav';
@@ -54,6 +57,15 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
     }
   }
 
+  async function leave(): Promise<void> {
+    try {
+      await repository.removePerson(project.id, viewer!.id);
+      router.push('/projects');
+    } catch (caught: unknown) {
+      setFault(faultWords(caught, 'YOU ARE STILL ON IT.'));
+    }
+  }
+
   let shelfBody: ReactNode = null;
   if (shelf !== undefined) {
     if (!canReadShelf(project, role, viewer, shelf)) {
@@ -65,6 +77,9 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
           {project.shelves.includes(shelf) ? null : <p className={SAYS}>THIS SHELF IS OFF: NOBODY ELSE SEES IT. TURN IT ON IN SETTINGS.</p>}
           {shelf === 'notes' ? <NotesShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'links' ? <LinksShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'concepts' ? <ConceptsShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'gallery' ? <GalleryShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'people' ? <PeopleShelf repository={repository} projectId={project.id} viewerId={viewer?.id ?? null} manages={manages} onChanged={refresh} /> : null}
         </>
       );
     }
@@ -73,7 +88,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
   return (
     <>
       <div className="mb-3 flex flex-wrap items-start gap-3">
-        <CoverSlot name={project.name} />
+        <CoverSlot name={project.name} src={project.cover === null ? null : repository.pictureUrl(project.cover)} />
         <div className="min-w-0 flex-1">
           <h2 className="text-title font-bold" data-project-name="">
             <ProjectName name={project.name} colour={project.colour} />
@@ -82,7 +97,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
           <p className="flex flex-wrap items-center gap-2 text-label font-bold text-ink">
             <span className="border border-ink-plate px-1" title={VISIBILITY_WORDS[project.visibility].says}>{VISIBILITY_WORDS[project.visibility].label}</span>
             <span>
-              BY <ProfileLink author={{ id: project.ownerId, displayName: project.ownerName }}>{project.ownerName}</ProfileLink>
+              BY <ProfileLink author={{ id: project.ownerId || null, displayName: project.ownerName }}>{project.ownerName}</ProfileLink>
             </span>
           </p>
         </div>
@@ -91,6 +106,9 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
             <button type="button" className={PLATE} onClick={() => setSettings(true)} {...explain('Opens the project\'s settings.', 'Its name, colour, who can see it and which shelves it has.')}>
               [ SETTINGS ]
             </button>
+          ) : null}
+          {viewer !== null && role !== null && role !== 'owner' ? (
+            <ConfirmKey label="[ LEAVE ]" question="[ LEAVE IT? ]" onConfirm={() => void leave()} className={PLATE} what="Takes you off this project, after asking once more." askingWhat="Takes you off it. Somebody would have to add you again." />
           ) : null}
           {moderates ? (
             <ConfirmKey label="[ REMOVE ]" question={`[ REMOVE ${removedWords(counts)}? ]`} onConfirm={() => void removeAsModerator()} className={PLATE} what="Removes this project as a moderator, after asking once more." askingWhat="Removes it for good, with everything in it." />
@@ -109,7 +127,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
                 <div className={TITLE_BAR}>
                   <span>{info.label}</span>
                   <span>
-                    {count} {pluralise(count, info.unit)}
+                    {count} {pluralise(count, info.unit, info.units)}
                   </span>
                 </div>
                 <div className="space-y-1 p-3 text-label font-bold">

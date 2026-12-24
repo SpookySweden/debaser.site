@@ -18,7 +18,7 @@
  * through next to nothing. One law of how far off each bit of gas is: no switch as you fly in.
  */
 import { nothing, type Stuff } from '../../seeing/matter';
-import { foldsAt, foldsTable } from './folds';
+import { foldsAt, foldsBySlices, foldsTable } from './folds';
 import { HOT } from './makers';
 import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './volume';
 
@@ -73,6 +73,12 @@ export const LOOK = {
  */
 const SWEPT = { from: 0.29, grows: 5.6, tired: 0.58, out: 0.95 };
 const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math.min(SWEPT.tired, age) - SWEPT.from)) * (1 - smooth(SWEPT.tired, SWEPT.out, age));
+/**
+ * A DARK CLOUD IS SOMETHING IN FRONT OF LIGHT, not a hole in it: the starlight of the whole galaxy falls on its dust from every side, faint (`much`, in the measure of `LOOK.light`), and creeps round its thin rim and through its veils, while
+ * its heart keeps `heart` of it (by all the dust on a line: from `rim` magnitudes on, `thick`: how soon), and its thick lumps less than what lies between them (`lumps`). More on the side most of it comes from (`side`), and reddened by what it came through, but for what blue suns near by give it
+ * (`warm`, and `blue` from 7500 to 11500 kelvin). From far off (`far`, in its own sizes: from the one on, from the other altogether) all its dust has the same light, `plain`: on a small one the bright rim was a pale line drawn round a flat patch.
+ */
+export const SKYLIT = { much: 2000, heart: 0.28, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66, far: [2.5, 5.5], plain: 0.36 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
@@ -88,6 +94,10 @@ const smooth = (a: number, b: number, x: number): number => {
 let folded: Uint8Array | null = null;
 /** The folds made (once: the helper makes them before they are needed). */
 export const grainTable = (): Uint8Array => (folded ??= foldsTable());
+/** ...the same, a piece at a time. */
+export function* grainBySlices(): Generator<void, void, void> {
+  folded ??= yield* foldsBySlices();
+}
 /** Its great folds alone, at the place `grainAt` was last asked for. (The small ones are lost in a wall's outline: a line of sight goes by many of them, and what is left is as smooth as if there were none.) */
 const greatest = new Float64Array(1);
 /** The gas's own grain at a place, about -0.5 to 0.5; `all`: with its small threads (0 to 1: a cloud so far off that they are smaller than a dot has none); `close`: and with the smallest, a fourth of those again, which only one near by sees (0 to 1). */
@@ -213,7 +223,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const from = Math.max(0, -b - half);
   const to = -b + half;
   if (to <= from) return out;
-  const { n, cells, m: side, age, dust, kind, bare, cubes } = v;
+  const { n, cells, m: side, age, dust, kind, bare, cubes, sky } = v;
   const air = airOf(v, on);
   // (A cloud made from so few numbers is far off: its small threads would be finer than a dot.)
   const threads = n > 40 ? 1 : 0;
@@ -376,6 +386,12 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       sLit += stops * all * LOOK.light;
       // (Not by how much of it faces the sun: what gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most. So the side in the sun is warm and the shade is blue, as on the ground.)
       if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light;
+      if (sky !== undefined) {
+        // (In a cloud where suns are born only on what is cold still, and as faint as in a dark one's heart: what they light and what glows has its own.)
+        const falls = stops * SKYLIT.much * sky[4] * (kind === 'dark' ? 0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick) : SKYLIT.heart * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]));
+        sLit += falls;
+        sBy += falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * smooth(7500, 11500, sky[3]));
+      }
       deep += stops;
       if (sDust > CLOSE) close();
       if (deep > 5) break;
@@ -383,6 +399,11 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     }
   }
   close();
+  if (sky !== undefined && kind === 'dark') {
+    const near = SKYLIT.heart + (1 - SKYLIT.heart) * Math.exp(-SKYLIT.thick * Math.max(0, deep - SKYLIT.rim));
+    const left = near + (SKYLIT.plain - near) * smooth(SKYLIT.far[0], SKYLIT.far[1], Math.sqrt(ox * ox + oy * oy + oz * oz));
+    for (let k = 0; k < out.n; k += 1) out.slab[k].lit *= left;
+  }
   return out;
 }
 

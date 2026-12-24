@@ -3,6 +3,7 @@
  * GALAXIES MEET ON THE MAP, in the page as it is SERVED: `next build` packed small and `next start`, a real browser, a real mouse. (The packer throws switched-off
  * code away, so a build proves this only in a tree whose `MEET.on` is true: run it in a copy.) Mock data: no database is asked.
  *   node Temp/galaxies-meet-map/built.cjs [folder for the pictures]    builds, starts, opens the map in hour 412, hovers the mark, clicks it, rides, ESC
+ *                                                                     then EVERY WAY THERE IS: ESC and the wheel in; three clicks; a drag and the wheel in
  *       --built   the build is there already
  */
 const { spawn, spawnSync } = require('node:child_process');
@@ -43,10 +44,12 @@ async function main() {
     console.log('built, the switch on');
   }
   const server = spawn(process.execPath, [NEXT, 'start', '-p', String(PORT)], { cwd: ROOT, env, stdio: 'ignore' });
-  const { chromium } = require('playwright');
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
+  // (GitHub's computers have a Chrome of their own.)
+  const { chromium } = require(process.env.FLEET === '1' ? 'playwright-core' : 'playwright');
+  const browser = await chromium.launch({ executablePath: process.env.FLEET === '1' ? '/usr/bin/google-chrome' : undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
   try {
     for (let n = 0; n < 60; n += 1) { if (await fetch(`http://localhost:${PORT}/forum`).then((r) => r.ok, () => false)) break; await sleep(1000); }
+    const open = async () => {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
     const want = EPOCH + (412 + 29 / 60) * HOUR;
     const by = want - Date.now();
@@ -87,6 +90,9 @@ async function main() {
       for (let n = 0; n < 12 && hit === null; n += 1) { await sleep(500); if (/A GREAT COLLISION/i.test(await said())) hit = p; }
       if (hit) break;
     }
+    return { page, errors, hit, said, close: () => context.close() };
+    };
+    const { page, errors, hit, said, close } = await open();
     await page.screenshot({ path: path.join(out, 'built-1-map.png') });
     assert.ok(hit !== null, 'the mark on the served page says A GREAT COLLISION');
     console.log(`the mark is there at ${hit.x.toFixed(0)}, ${hit.y.toFixed(0)}, and says: ${(await said()).split('\n').find((line) => /A GREAT COLLISION/i.test(line))}`);
@@ -98,6 +104,49 @@ async function main() {
     await page.screenshot({ path: path.join(out, 'built-3-left.png') });
     assert.deepEqual([errors, await page.evaluate(() => window.__failed ?? null)], [[], null], 'nothing failed on the page or in the sky');
     console.log('ridden and left by ESC; no error on the page or in its thread');
+    // Every way there is: whether one is inside is told by the page's own words for a galaxy.
+    const inside = (p) => p.evaluate(() => document.querySelector('[data-cyclical-galaxy]')?.textContent ?? null);
+    const till = async (p, most) => { for (let n = 0; n < most && (await inside(p)) === null; n += 1) await sleep(500); return inside(p); };
+    const wheelIn = async (p, x, y) => { await p.mouse.move(x, y); for (let n = 0; n < 90 && (await inside(p)) === null; n += 1) { await p.mouse.wheel(0, -100); await sleep(150); } return till(p, 20); };
+    const told = [];
+    const tell = (what, got) => { told.push([what, got !== null]); console.log(`${got === null ? 'NOT IN' : 'IN    '} ${what}: ${got ?? '-'}`); };
+    tell('ride, ESC, then the wheel', await wheelIn(page, 960, 540));
+    await page.screenshot({ path: path.join(out, 'built-4-esc-wheel.png') });
+    // And the way back.
+    for (let n = 0; n < 6 && (await inside(page)) !== null; n += 1) { await page.keyboard.press('Escape'); await sleep(3000); }
+    console.log('out again by ESC:', (await inside(page)) === null);
+    await page.screenshot({ path: path.join(out, 'built-5-out.png') });
+    errors.push(...[await page.evaluate(() => window.__failed ?? null)].filter((e) => e !== null));
+    const all = [...errors];
+    await close();
+    {
+      const b = await open();
+      await b.page.mouse.click(b.hit.x, b.hit.y); await sleep(12_000);
+      await b.page.screenshot({ path: path.join(out, 'clicks-1-ride.png') });
+      console.log('after the first click, inside:', await inside(b.page));
+      await b.page.mouse.click(960, 540); await sleep(8000);
+      await b.page.screenshot({ path: path.join(out, 'clicks-2-galaxy.png') });
+      console.log('after the second click, inside:', await inside(b.page));
+      await b.page.mouse.click(960, 540);
+      tell('three clicks', await till(b.page, 40));
+      await sleep(3000);
+      await b.page.screenshot({ path: path.join(out, 'clicks-3-in.png') });
+      all.push(...b.errors, ...[await b.page.evaluate(() => window.__failed ?? null)].filter((e) => e !== null));
+      await b.close();
+    }
+    {
+      const c = await open();
+      await c.page.mouse.click(c.hit.x, c.hit.y); await sleep(12_000);
+      await c.page.mouse.move(700, 400); await c.page.mouse.down(); await c.page.mouse.move(900, 460, { steps: 14 }); await sleep(300); await c.page.mouse.up();
+      await sleep(4000);
+      await c.page.screenshot({ path: path.join(out, 'drag-1-let-go.png') });
+      tell('ride, a drag, then the wheel', await wheelIn(c.page, 960 + 200, 540 + 60));
+      await c.page.screenshot({ path: path.join(out, 'drag-2-wheel.png') });
+      all.push(...c.errors, ...[await c.page.evaluate(() => window.__failed ?? null)].filter((e) => e !== null));
+      await c.close();
+    }
+    assert.deepEqual(all, [], 'no error in any of them');
+    assert.ok(told.find(([what]) => what === 'three clicks')[1], 'three clicks lead in');
   } finally {
     await browser.close();
     server.kill();

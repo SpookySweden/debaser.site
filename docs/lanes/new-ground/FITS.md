@@ -136,8 +136,8 @@ Luke, on the sheet where only the leaves obeyed: "wouldnt the sun change the col
 | and at the horizon | 222 155 138 | 222 177 160 | 211 194 178 | 194 191 185 | 181 187 195 | 154 178 219 | 135 170 235 | 141 168 244 | 152 168 243 | 159 170 240 | 164 171 243 | 170 172 246 |
 | FRESH WATER | 141 89 96 | 112 100 113 | 63 82 98 | 66 101 125 | 67 109 142 | 60 111 158 | 54 111 167 | 57 109 177 | 76 116 207 | 93 122 234 | 28 37 84 | 30 35 87 |
 | SHALLOWS | 166 130 119 | 172 147 134 | 167 164 151 | 160 169 162 | 151 170 172 | 128 173 193 | 112 174 208 | 123 171 211 | 134 160 199 | 138 156 192 | 140 155 192 | 141 155 193 |
-| SEA | 82 51 55 | 72 63 72 | 56 73 88 | 48 75 95 | 45 75 102 | 39 72 121 | 34 70 136 | 36 70 136 | 45 71 136 | 53 70 141 | 56 70 148 | 60 69 157 |
-| DEEP SEA | 52 30 33 | 44 39 45 | 34 45 55 | 29 47 61 | 27 46 66 | 24 44 80 | 22 42 92 | 22 43 91 | 27 44 89 | 32 44 92 | 33 44 96 | 37 43 103 |
+| SEA | 96 41 61 | 85 56 83 | 58 72 91 | 48 75 95 | 45 75 102 | 39 72 121 | 34 70 136 | 36 70 136 | 45 71 136 | 53 70 141 | 56 70 148 | 60 69 157 |
+| DEEP SEA | 61 24 38 | 54 34 52 | 36 45 57 | 29 47 61 | 27 46 66 | 24 44 80 | 22 42 92 | 22 43 91 | 27 44 89 | 32 44 92 | 33 44 96 | 37 43 103 |
 | SNOW | 252 201 184 | 239 206 191 | 224 211 197 | 218 213 203 | 215 213 209 | 210 214 220 | 206 214 230 | 202 214 239 | 199 214 246 | 197 215 252 | 196 215 255 | 197 215 255 |
 | ICE | 172 169 171 | 163 173 178 | 153 177 183 | 148 179 189 | 146 179 195 | 143 180 205 | 140 180 214 | 137 180 222 | 135 180 229 | 133 180 235 | 132 181 240 | 129 181 249 |
 | SALT | 255 228 218 | 255 228 214 | 255 228 203 | 255 229 198 | 253 229 202 | 247 230 213 | 242 230 222 | 238 230 230 | 234 230 237 | 231 231 244 | 228 231 249 | 225 231 255 |
@@ -154,7 +154,13 @@ Luke, on the sheet where only the leaves obeyed: "wouldnt the sun change the col
 | SHEEN, the most | 0.48 | 0.48 | 0.02 | 0.04 | 0.06 | 0.08 | 0.08 | 0.08 | 0.12 | 0.16 | 0.02 | 0.04 |
 (Red, green, blue. "Times" is in linear light, against heat 0.4. Even between the columns, but for the two leaps below.)
 
-**For the sky's own code** (JOURNEY's fault 15, the day sky that is alike under every sun): multiply the day colour in `makeAir` (`atmosphere.ts`, `blue`) by the two SKY rows, overhead and horizon, in linear light. Its dusk already takes the sun's colour. A sky that is dust or ash and not air (desert, volcanic) is lit and not scattered: multiply its day colour by LIGHT instead. The rows are worked out on a mild world's sky (88 115 175 overhead, 135 170 235 low); I tried no other. It changes every day sky Luke knows except those under a sun near 0.4.
+**For the sky's own code: NEWER THAN THE FIRST PRINTING OF THIS PART, WHICH WAS WRONG HERE.** It said to multiply a world's day colour by the two SKY rows. Tried in the site's own sky, a strong blue came out lavender under a red sun. Don't multiply: **turn the hue.** `dayAir(ink, heat)` in `Temp/paper-fits/light.cjs`, a dozen lines:
+- In `makeAir` (`atmosphere.ts`) take the day air's two dyes mixed, before the world's own colour goes in.
+- Its hue goes over to the table's sky (four fifths of the way from overhead to the horizon) by 1 - exp(-((heat - 0.4) / 0.15)^2): none under a sun like ours, all of it far from one. Its lightness goes up or down as the table's does.
+- Then the world's own colour, times LIGHT, 0.12 of it (today 0.2). The clouds' two whites times LIGHT as well.
+- **The horizon is whitened with that sun's white, not with ours** (`lowOf` in `globe.ts`): the table's horizon colour at a lightness of 0.62, by the same turn. With pure white a red sun's sky stayed grey.
+- The low sun's glow and all that comes after sunset is the evening's own and stays. A sky of dust or ash is lit, not scattered: its day colour times LIGHT.
+Seen on one mild world at noon: red, orange, hot, and a sun of 0.4, which stays today's blue. The red one is a warm rose, a shade cooler than the sheet it was approved on. It changes every day sky but those under a sun near 0.4.
 
 **Counted over 201 suns, on the table:** fresh water against all six living kinds never under 1.62. Snow against the next lightest never under 1.08 (sand, near our own sun, as before). **Measured in the pictures it is less,** because the land has light and shade: see the last lines.
 **Two leaps, which can't be smoothed:** water's lightness has to jump over the woods' or the grass's somewhere. It lies above all that lives up to 0.09, between woods and grass to 0.74, under everything above that. Two worlds with suns a hair apart there have unlike water. No world changes while one looks, unless its sun does.
@@ -163,7 +169,9 @@ Luke, on the sheet where only the leaves obeyed: "wouldnt the sun change the col
 Under a red sun water can't be darker than the land beside it, for that land is nearly black: it is the lighter one, as a pond at dusk.
 **The shallows' rim** comes close to grass and moss at 0.5 to 0.65 (1.0 at worst, told by blue against yellow-green).
 **Water against what truly lies beside it, in one near picture for each sun** (`shore-check.cjs`; lit and shaded land and all): the middle border 1.62 under a white sun, 1.60 orange, 3.05 red, 1.81 hot. Under 1.25 lies 32 % of the river's border under the white sun, 28 % orange, none red, 6 % hot. There colour alone tells water apart, so under an orange sun water keeps much of its own blue. So the 1.6 is a law for the inks, not a promise for every shore; it was the same on the sheet before (33, 31, 0 and 31 %).
-**Not known:** night, dusk, cloud; two suns of unlike heat (add their LIGHT by their share, untried); dry grass in a picture; the other kinds of world.
+**The hour** (dusk, night, moonlight, several suns): E.md, beside this file.
+**The red sun's open sea** is a step more wine since the first printing: beside the land's browns it had read as land from orbit. Its lightness is the same.
+**Not known:** dry grass in a picture; the other kinds of world; clouds over the land and the night side as seen from orbit.
 
 ## 9. RIVERS: one law, by size and nearness
 Drawn and counted on LAND BY RAIN 3's own rivers (4ec7cb3a), three worlds. `Temp/paper-fits/rivers.cjs` (the law, twenty lines), `rivers-check.cjs` (the count), `rain-land.cjs` (how the bench reads that land). Seen in stills from orbit to a person's height; no film yet.

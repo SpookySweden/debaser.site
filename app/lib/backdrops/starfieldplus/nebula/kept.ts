@@ -162,7 +162,7 @@ export const ALIKE = { light: 0.09, jitter: 0 };
 /** How many dots tiles have had, and how many of those were looked at (the checks and the timings read it). */
 export const PAINTED = { dots: 0, looked: 0 };
 /**
- * One tile painted, of one cloud or of several, the farthest first. A `yield` every few rows. Every second dot each way is looked at; one between them only where they differ:
+ * One tile painted, of one cloud or of several, the farthest first. A `yield` every few dots. Every second dot each way is looked at; one between them only where they differ:
  * so an edge or a thread is as fine as the dots are, and an even stretch costs a quarter (and has none of the grain of many lines each begun a little elsewhere).
  */
 export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1): Generator<void, Tile, void> {
@@ -206,13 +206,22 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
   };
   const whole = w < 24;
   for (let j = 0; j < h; j += 2) {
-    for (let i = 0; i < w; i += 2) one(i, j);
-    for (let i = 1; i < w; i += 2) if (whole || i === w - 1 || !between((j * w + i) * 4, 4)) one(i, j);
-    if ((j & 3) === 2) yield;
+    for (let i = 0; i < w; i += 2) {
+      one(i, j);
+      if ((i & 15) === 14) yield;
+    }
+    for (let i = 1; i < w; i += 2) {
+      if (whole || i === w - 1 || !between((j * w + i) * 4, 4)) one(i, j);
+      if ((i & 15) === 15) yield;
+    }
+    yield;
   }
   for (let j = 1; j < h; j += 2) {
-    for (let i = 0; i < w; i += 1) if (whole || j === h - 1 || !between((j * w + i) * 4, w * 4)) one(i, j);
-    if ((j & 3) === 3) yield;
+    for (let i = 0; i < w; i += 1) {
+      if (whole || j === h - 1 || !between((j * w + i) * 4, w * 4)) one(i, j);
+      if ((i & 15) === 15) yield;
+    }
+    yield;
   }
   const { ground } = inks;
   const TONES = INK.tones;
@@ -392,10 +401,12 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
-export type Laid = { readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
+export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
-/** On a sheet's cell: dust stands there, and hides what is behind it whatever that is. */
+/** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
 const VEIL = 0x01000000;
+const REDS = 0x02000000;
+const MARKS = VEIL | REDS;
 /* ------------------------------------------------------------------ laid as a body: every dot where its own gas is */
 
 /** Which of the 54 round you a way is in (the order `within` makes them in); a picture from outside is one tile. */
@@ -564,6 +575,7 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full: how.full === true });
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
+  const scattered = how.scattered === true;
   const page = ground & 0xffffff;
   const light = Math.round(how.light * 256);
   const dust = Math.round(how.hides * 256);
@@ -658,9 +670,15 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
         const ink = ((second & upper) | (lower & ~upper)) & 0xffffff;
         const at = row + k;
         const was = sheet[at];
-        const veil = (BAYER[(((k >> big) + 1) & 3) + veils] - (second >>> 24)) >> 31;
+        let veil = (BAYER[(((k >> big) + 1) & 3) + veils] - (second >>> 24)) >> 31;
+        let marks = VEIL & veil;
+        if (scattered) {
+          const luck = WHICH[noise + ((k >> big) & (SPREAD - 1))];
+          veil = (luck - (second >>> 24)) >> 31;
+          marks = (VEIL & veil) | (REDS & ((luck - 2 * (second >>> 24)) >> 31));
+        }
         if ((was & 0xffffff) === 0) {
-          sheet[at] = ink | (was & VEIL) | (VEIL & veil);
+          sheet[at] = ink | (was & MARKS) | marks;
           continue;
         }
         const keeps = 256 - (second >>> 24);
@@ -668,7 +686,7 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
         const red = ((((was & 255) - (page & 255)) * keeps) >> 8) + (own & 255);
         const green = ((((was >>> 8) & 255) - ((page >>> 8) & 255)) * keeps >> 8) + ((own >>> 8) & 255);
         const blue = ((((was >>> 16) & 255) - (page >>> 16)) * keeps >> 8) + (own >>> 16);
-        sheet[at] = (red > 255 ? 255 : red < 0 ? 0 : red) | ((green > 255 ? 255 : green < 0 ? 0 : green) << 8) | ((blue > 255 ? 255 : blue < 0 ? 0 : blue) << 16) | (was & VEIL) | (VEIL & veil);
+        sheet[at] = (red > 255 ? 255 : red < 0 ? 0 : red) | ((green > 255 ? 255 : green < 0 ? 0 : green) << 8) | ((blue > 255 ? 255 : blue < 0 ? 0 : blue) << 16) | (was & MARKS) | marks;
       }
     }
   };
@@ -760,7 +778,7 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
       const b = other[at];
       if (a === b) continue;
       // (Where only one of the two hides what is behind, that goes over dot by dot, always the same ones: a star is there or not.)
-      const veil = (BAYER[(at & 3) + veils] < t ? b : a) & VEIL;
+      const veil = (BAYER[(at & 3) + veils] < t ? b : a) & MARKS;
       const p = a & 0xffffff;
       const q = b & 0xffffff;
       if (p === q) {
@@ -785,7 +803,11 @@ export function putSheet(picture: Uint32Array, sheet: Int32Array): void {
     const was = picture[at] & 0xffffff;
     if (was === 0) {
       if (ink !== 0) picture[at] = ink | 0xff000000;
-    } else if (mine >= VEIL) picture[at] = ink === 0 ? 0 : ink | 0xff000000;
-    else if ((was & 255) + ((was >>> 8) & 255) + (was >>> 16) < (ink & 255) + ((ink >>> 8) & 255) + (ink >>> 16)) picture[at] = ink | 0xff000000;
+    } else if ((mine & VEIL) !== 0) picture[at] = ink === 0 ? 0 : ink | 0xff000000;
+    else if ((mine & REDS) !== 0) {
+      // (Never darker than the dust before it, in any colour.)
+      const red = Math.max(ink & 255, ((was & 255) * 232) >> 8), green = Math.max((ink >>> 8) & 255, (((was >>> 8) & 255) * 182) >> 8), blue = Math.max(ink >>> 16, ((was >>> 16) * 146) >> 8);
+      picture[at] = red | (green << 8) | (blue << 16) | 0xff000000;
+    } else if ((was & 255) + ((was >>> 8) & 255) + (was >>> 16) < (ink & 255) + ((ink >>> 8) & 255) + (ink >>> 16)) picture[at] = ink | 0xff000000;
   }
 }
