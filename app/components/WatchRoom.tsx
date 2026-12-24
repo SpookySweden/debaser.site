@@ -70,7 +70,7 @@ import {
   roomSide,
 } from '../lib/watch/room-frame';
 import { useRoomSideWidth } from '../lib/watch/room-side-width';
-import { useFullscreenBar, useIdleBar } from '../lib/watch/use-fullscreen-bar';
+import { topKeysInUse, useFullscreenBar, useIdleBar } from '../lib/watch/use-fullscreen-bar';
 import { useKeysInPicture } from '../lib/watch/keys-in-picture';
 import RoomSideGrip from './RoomSideGrip';
 import { stillBars, watchVideoBars, type FrameBars } from '../lib/watch/bar-watch';
@@ -2113,6 +2113,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const remoteOn = screen === 'screen';
   const remoteFull = staged && remoteOn;
   const barAwake = useFullscreenBar(stageRef, barRef, fullscreen && !remoteFull);
+  // The keys along the top (VIS, CANVAS, REMOTE, BKG, the remote view's own) go by the same clock, in any fullscreen of the
+  // room's, the floating picture's too (Luke, 2026-12-23). The pointer goes once both they and the bar are gone; over the
+  // REMOTE view it stays, as before (it is how that screen is watched and worked).
+  const topAwake = useIdleBar(stageRef, null, staged, topKeysInUse);
+  const pointerAway = staged && !remoteOn && !topAwake && !(fullscreen && barAwake);
   // `[ KEYS IN THE PICTURE ]` (ROOMBARS, Luke 2026-11-21; `keys-in-picture.ts`): the playback keys along the foot of the picture
   // as well. Not over a fullscreen stage, where the bar itself already lies over the picture's foot.
   const keysInPicture = useKeysInPicture(user?.id ?? null);
@@ -2505,8 +2510,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const stage = (
     <div className={ROOM_STAGE}>
       {/* The picture with its bar under it: the two go fullscreen together. */}
-      {/* Fullscreen, the pointer goes with the bar while it is still, as most players do (ROOMBARS). */}
-      <div ref={stageRef} className={`${ROOM_SCREEN} ${look === null ? '' : `frame ${lookLines} ${NO_FRAME_FULLSCREEN}`} ${fullscreen && !barAwake ? 'cursor-none' : ''}`}>
+      {/* Fullscreen, the pointer goes with the bar and the top keys while it is still, as most players do (ROOMBARS). */}
+      <div ref={stageRef} className={`${ROOM_SCREEN} ${look === null ? '' : `frame ${lookLines} ${NO_FRAME_FULLSCREEN}`} ${pointerAway ? 'cursor-none' : ''}`} data-room-top-awake={staged ? (topAwake ? 'awake' : 'asleep') : undefined}>
       {/* Floating, the box leaves the folded window's invisible frame by staying in it: `visible` and `fixed`. Its top is kept for
           its title strip, deeper on a phone where the strip's keys are the tap size, so nothing sits over the picture (2026-11-08). */}
       <div ref={pictureBox} onDoubleClick={fullOnDoublePress} {...(pictureFloats ? floatDrag.picture : {})} className={`${pictureFloats ? `fixed visible frame bg-ink-plate pt-10 max-sm:pt-14 [&:fullscreen]:pt-0 ${NO_FRAME_FULLSCREEN} select-none` : 'relative'} ${ROOM_PICTURE_BOX} ${dressed ? 'stage-surround' : ''}`} data-room-picture={pictureFloats ? 'floating' : 'in-room'} data-backdrop-press={dressed ? '' : undefined} data-companion-avoid={pictureFloats ? '' : undefined}>

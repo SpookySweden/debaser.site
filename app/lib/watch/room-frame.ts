@@ -85,6 +85,14 @@ export const ROOM_BAR_AWAKE_MS = 3 * 1000;
 export const ROOM_BAR_OVER = '[:fullscreen_&]:absolute [:fullscreen_&]:inset-x-0 [:fullscreen_&]:bottom-0 [:fullscreen_&]:z-30';
 export const ROOM_BAR_ASLEEP = 'opacity-0 *:pointer-events-none';
 /**
+ * The keys along the TOP of a fullscreen room, gone with the pointer at rest (Luke, 2026-12-23), by the same clock as the bar
+ * (`ROOM_BAR_AWAKE_MS`). For a strip of keys, read off the fullscreen box's `data-room-top-awake`: clear, its keys taking no
+ * press, the strip itself still feeling the pointer, so moving onto it wakes it over another site's player as the bar's does.
+ */
+export const ROOM_TOP_KEYS_ASLEEP = '[[data-room-top-awake=asleep]_&]:opacity-0! [[data-room-top-awake=asleep]_&_*]:pointer-events-none';
+/** The same for a key that stands alone (`[ BKG ]`): it takes no press itself. */
+export const ROOM_TOP_KEY_ASLEEP = `${ROOM_TOP_KEYS_ASLEEP} [[data-room-top-awake=asleep]_&]:pointer-events-none`;
+/**
  * `[ KEYS IN THE PICTURE ]` (ROOMBARS, Luke 2026-11-21): the room bar's look, lying along the foot of the picture. ROOM_BAR's own
  * `relative` is left out, as it would outrank `absolute` here.
  */
