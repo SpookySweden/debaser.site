@@ -6,7 +6,7 @@ import { animateServerFor, serverDoorKind } from '../../lib/animate/animate-sour
 import { serverKeeper } from '../../lib/animate/server-keeper';
 import { useAuth } from '../AuthProvider';
 import { getEngine } from '../../lib/animate/engine';
-import { loadStoredSettings, useStudio } from '../../lib/animate/store';
+import { isBlank, loadStoredSettings, startShown, useStudio } from '../../lib/animate/store';
 import '../../lib/animate/layers';
 import { installSelection } from '../../lib/animate/selection';
 import { installPictures } from '../../lib/animate/picture';
@@ -18,13 +18,14 @@ import { installSmarts } from '../../lib/animate/smart';
 import { installSound } from '../../lib/animate/sound';
 import { installTrace } from '../../lib/animate/trace';
 import '../../lib/animate/timeline';
-import { FilePickers, LayersKey, LeaveFullKey, MenuKey, StatusWords, ToolsKey, WhenItApplies } from './AnimateBars';
+import { FilePickers, LayersKey, LeaveFullKey, MenuKey, NewerKeys, StatusWords, ToolsKey, useActionKey, WhenItApplies } from './AnimateBars';
 import AnimateFramesMenu from './AnimateFramesMenu';
 import AnimateLayers from './AnimateLayers';
 import AnimateNotice from './AnimateNotice';
 import AnimatePanels from './AnimatePanels';
 import AnimatePopup from './AnimatePopup';
 import AnimateStage from './AnimateStage';
+import AnimateStart from './AnimateStart';
 import AnimateTimeline from './AnimateTimeline';
 
 /** The studio: the sheet and the timeline, a few small keys in the corners, and what opens from them. Everything is local to this browser. */
@@ -33,6 +34,8 @@ export default function AnimateStudio() {
   const uiScale = useStudio((state) => state.settings.uiScale);
   const showLayers = useStudio((state) => state.settings.showLayers);
   const hintSeen = useStudio((state) => state.settings.hintSeen);
+  const choosing = useStudio(startShown);
+  const toolsKey = useActionKey('tools.popup');
   const { user, status, usingMockAuth } = useAuth();
   const userId = user?.id ?? null;
 
@@ -55,7 +58,9 @@ export default function AnimateStudio() {
     installPixelTools();
     installPixelSelect();
     installPixelEffects();
-    void engine.start();
+    void engine.start().then(() => {
+      if (isBlank(engine.project)) useStudio.setState({ startOpen: true });
+    });
     const detachKeys = attachKeys();
 
     // The work saves itself; this is only for the seconds between a stroke and its save.
@@ -111,6 +116,7 @@ export default function AnimateStudio() {
                 <span className="bg-paper px-1">
                   <StatusWords />
                 </span>
+                <NewerKeys />
               </div>
               <div className="absolute right-1 top-1 z-20 bg-paper" style={{ zoom: uiScale }}>
                 <LayersKey />
@@ -123,11 +129,12 @@ export default function AnimateStudio() {
             </div>
           )}
           <WhenItApplies />
-          {!hintSeen && !full && (
+          {!hintSeen && !full && !choosing && (
             <p role="note" data-animate-hint className="pointer-events-none absolute bottom-12 left-1/2 z-20 max-w-full -translate-x-1/2 frame bg-paper px-3 py-2 text-center text-heading text-ink" style={{ zoom: uiScale }}>
-              DRAW HERE. RIGHT BUTTON OR X FOR TOOLS.
+              DRAW HERE. RIGHT BUTTON{toolsKey === '' ? '' : ` OR ${toolsKey}`} FOR TOOLS.
             </p>
           )}
+          <AnimateStart />
           <AnimatePopup />
           <AnimateFramesMenu />
         </div>

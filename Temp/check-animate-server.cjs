@@ -39,6 +39,17 @@ function makeProject() {
   return { project: p, a: a.cel.drawingId, b: b.cel.drawingId };
 }
 
+/** Two drawings and nothing else, under its own id. */
+function plainProject(localId) {
+  let p = P.createProject(localId, 'WALK CYCLE', 64, 64, 12);
+  const layer = p.nodes.find((n) => n.kind === 'layer').id;
+  const a = P.addDrawing(p, layer, 0, 1);
+  p = P.addOp(a.project, a.cel.drawingId, 'line', strokeOp('s1'));
+  const b = P.addDrawing(p, layer, 1, 1);
+  p = P.addOp(b.project, b.cel.drawingId, 'line', strokeOp('s2'));
+  return { project: p, a: a.cel.drawingId, b: b.cel.drawingId };
+}
+
 function readersFor(planes, assets) {
   return { plane: async (key) => planes.get(key) ?? null, asset: async (id) => assets.get(id) ?? null };
 }
@@ -323,6 +334,14 @@ function readersFor(planes, assets) {
   clock += 61_000;
   assert.notEqual(await visitor.open(again2.value.token), 'busy', 'a minute later it opens again');
   console.log('  ok    at most 60 opens a minute per link');
+  }
+  {
+    const shelf = M.memoryShelf();
+    let clock = 9_000_000;
+    const door = () => M.createMockServerRepository(OWNER, shelf, () => new Date((clock += 1000)));
+    const R = require('./animate-server-out/animate/server-repository.js');
+    const SL = require('./animate-server-out/animate/share-link.js');
+    await require('./animate-two-browsers.cjs')({ C, S, SL, P, R, one: door(), two: door(), makeProject: plainProject, readersFor: (planes) => readersFor(planes, new Map()), png, strokeOp });
   }
 })().catch((error) => {
   console.error(error);

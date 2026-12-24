@@ -294,6 +294,12 @@ const readersFor = (planes) => ({ plane: async (key) => planes.get(key) ?? null,
   assert.deepEqual((await theirs.listProjects()).value, [], 'or see it');
   console.log('  ok    UPDATE LINK, NEW LINK (the old one works until the new one is whole), TURN OFF, one on per drawing, only your own');
 
+  /* --- one drawing in two browsers ------------------------------------------------------------------------------------------------------- */
+  {
+    const both = standIn();
+    await require('./animate-two-browsers.cjs')({ C, S, SL, P, R, one: door(both, browser(both, A)), two: door(both, browser(both, A)), makeProject, readersFor, png, strokeOp });
+  }
+
   /* --- the share page's size --------------------------------------------------------------------------------------------------------------- */
   const { sharedFit } = require(`${OUT}/share-player.js`);
   const drawing = (width, height, pixel) => ({ project: { width, height, ...(pixel ? { pixel: {} } : {}) } });

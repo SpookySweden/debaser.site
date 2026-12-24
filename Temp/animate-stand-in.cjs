@@ -67,6 +67,8 @@ module.exports = function standIn(types) {
         } else if (value.startsWith('in.(')) {
           const list = value.slice(4, -1).split(',').map((v) => v.replace(/^"|"$/g, ''));
           if (!list.includes(String(row[key]))) return false;
+        } else if (value === 'is.null') {
+          if (row[key] !== null) return false;
         } else throw new Error(`the stand-in does not know ${key}=${value}`);
       }
       return true;
