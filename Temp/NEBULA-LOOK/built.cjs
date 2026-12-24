@@ -1,20 +1,20 @@
 // NEBULAE, SWITCHED ON, IN THE PAGE AS IT IS SERVED: one build and one ride by a real mouse into a galaxy and on to a star. The clouds are made by a helper thread that the sky's own thread
 // starts, so it is counted there: that it is started (the packer gave it its file), that it answers with pictures, and that it never says it has failed. LOOK at Temp/shots as well.
-//   node Temp/NEBULA-LOOK/built.cjs [share of the cycle, 0.4]          only on GitHub: it switches the clouds on in the copy it stands in
+//   node Temp/NEBULA-LOOK/built.cjs [share of the cycle, 0.4] [--off: the same ride with the clouds off, to lay beside it]          only on GitHub: it switches the clouds on in the copy it stands in
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 if (process.env.FLEET !== '1') { console.log('only on GitHub: it changes the files it stands in'); process.exit(1); }
-const at = Number(process.argv[2] ?? 0.4), PORT = 4578, SHOTS = 'Temp/shots';
+const off = process.argv.includes('--off'), at = Number(process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 0.4), PORT = 4578, SHOTS = 'Temp/shots';
 const file = 'app/lib/backdrops/starfieldplus/nebula/live.ts', was = fs.readFileSync(file, 'utf8');
-fs.writeFileSync(file, was.replace('export const NEBULAE = { on: false as boolean };', 'export const NEBULAE = { on: true as boolean };'));
-if (!fs.readFileSync(file, 'utf8').includes('NEBULAE = { on: true as boolean }')) throw new Error('NEBULAE is not on');
+fs.writeFileSync(file, was.replace(/export const NEBULAE = \{ on: (true|false) as boolean \};/, `export const NEBULAE = { on: ${!off} as boolean };`));
+if (!fs.readFileSync(file, 'utf8').includes(`NEBULAE = { on: ${!off} as boolean }`)) throw new Error('NEBULAE is not as asked');
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 fs.rmSync('.next', { recursive: true, force: true });
 const built = spawnSync(process.execPath, [next, 'build'], { env, encoding: 'utf8', maxBuffer: 1e9 });
 if (built.status !== 0) { console.log((built.stdout + built.stderr).slice(-4000)); console.log('RED it does not build'); process.exit(1); }
-console.log('built, NEBULAE on');
+console.log(`built, NEBULAE ${off ? 'off' : 'on'}`);
 const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env, stdio: 'ignore' });
 const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1); };
 (async () => {
@@ -66,7 +66,7 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
   await sleep(8000);
   const words = () => page.evaluate(() => document.querySelector('[data-cyclical-galaxy]')?.textContent ?? null);
   fs.mkdirSync(SHOTS, { recursive: true });
-  const shot = (name) => page.screenshot({ path: `${SHOTS}/nebulae-${name}.png` });
+  const shot = (name) => page.screenshot({ path: `${SHOTS}/nebulae-${off ? 'off-' : ''}${name}.png` });
   // (Into a galaxy by the wheel; where there is none to go into, out again and in somewhere else.)
   for (const [x, y] of [[1050, 570], [750, 450], [1290, 630], [630, 690], [1140, 360]]) {
     await page.mouse.move(x, y);
@@ -79,7 +79,7 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
   console.log('in:', await words());
   const helpers = async () => (await Promise.all(page.workers().map((w) => w.evaluate(() => self.__helpers ?? []).catch(() => [])))).flat();
   const looks = async () => (await helpers()).reduce((n, h) => n + (h.said.seen ?? 0), 0);
-  for (let n = 0; n < 90 && (await looks()) < 3; n += 1) await sleep(1000);
+  for (let n = 0; n < (off ? 20 : 90) && (await looks()) < 3; n += 1) await sleep(1000);
   await sleep(6000);
   await shot('1-in');
   const first = await looks();
@@ -97,8 +97,8 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
   for (const h of all) { if (h.error) errors.push(h.error); if (h.said.failed) errors.push('a helper said it had failed'); }
   for (const e of errors.slice(0, 6)) console.log('  the page said: ' + e.slice(0, 300));
   if (errors.length > 0) stop(`${errors.length} errors`);
-  if (first < 1 || second <= first) stop(`the clouds' helper gave ${first} pictures on the way in and ${second} by the star: it is not at work`);
+  if (!off && (first < 1 || second <= first)) stop(`the clouds' helper gave ${first} pictures on the way in and ${second} by the star: it is not at work`);
   site.kill();
-  console.log(`ok NEBULAE on: builds, starts, ridden in and on; the helper gave ${first} pictures, then ${second}; no error`);
+  console.log(`ok NEBULAE ${off ? 'off' : 'on'}: builds, starts, ridden in and on; the helper gave ${first} pictures, then ${second}; no error`);
   process.exit(0);
 })().catch((e) => stop(e.stack));
