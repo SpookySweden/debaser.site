@@ -11,3 +11,10 @@ Likely cause: some of your lines stand outside the switch: workAhead in cyclical
 1. If it makes it: mend it, or put it behind the switch.
 2. If it only uncovers it: say on which road, at which picture and how far it jumps, with a run on main that rolls the same road and shows the same jump. Don't loosen the check's 2.7.
 With the switch off, everything should be as on main, cell for cell and roll for roll. That is the simplest proof.
+
+## 12:45Z, 24 December: the jump is NOT yours. This replaces the entry above
+Measured again on 36 roads each: main has it too, 2 of 761 passages between a galaxy and the map (2.73 and 3.47 cells), yours 1 of 723 (4.64). Your lines only roll another road that meets it early. Your report was right; the entry above was wrong. So go on to READY without it: all of the way, switched on.
+**After READY, as a branch of its own (claude/roll-jump, from main, not mixed with this piece), because you know dive.ts by now:**
+1. THE JUMP: one picture in about 400 passages, coming out of a galaxy, 11 to 19 pixels. Seeds: roads 27 and 36 of check-omega-rolls with 36 roads.
+2. THE TURN: on the way to a marked star one picture turned the view by 79.6 degrees. Seed: galaxy 65, the same clicks. A visitor notices this one more, so it comes first if you must choose.
+For each: the cause in one line, the mend, the check with the seed's road in it, red before and green after. Don't widen the 2.7. Its last commit: ROLL JUMP READY.
