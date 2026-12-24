@@ -10,7 +10,7 @@ import { faceOf, facePoint, FA, GROWN_FINE, UNDER } from '../tiles';
 import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
 import { LAKE, lakeAt } from './lakes';
-import { ARM_FROM, BEFORE, FAN, NOWHERE, fanAt, landed } from './deltas';
+import { BEFORE, FAN, NOWHERE, fanAt, landed } from './deltas';
 import { DRY, FALLEN, LIP, fallAt, floorShare } from './seas';
 import { read, smooth } from './grid';
 import { tongueUnder } from './ice';
@@ -82,7 +82,7 @@ const LINE = 8;
 const readied = new WeakMap<WorldLand, Ready>();
 /** Water in radians of ground squared, times rain (`pieces.ts`): what a REGION piece needs to draw a river, and what counts as a great one. */
 export const UNIT = 1300 * 2.35e-4 * 2.35e-4;
-const GREAT = 40 * UNIT;
+export const GREAT = 40 * UNIT;
 /** Half a river's width for its water (radians), true in size at every fineness; `pieces.ts` has lines in samples: what one of them is, at each. */
 const THIN = 0.34 * SIZE[2];
 const widthOf = (water: number): number => {
@@ -154,13 +154,15 @@ function readyOf(land: Land, world: WorldLand): Ready {
   return made;
 }
 
+/** A great one is drawn from samples so wide apart on (radians), and one with more water from farther off. */
+export const GREAT_FROM = 0.008;
 /** The great river nearest a place on the whole world's land: how far off its middle runs and how wide it is, into `UNDER`. */
 function greatRiver(r: Ready, x: number, y: number, z: number, wide: number): void {
   const { lines } = r;
   const list = r.near.get(cellAt(x, y, z));
   if (list === undefined) return;
   // (From far out only the greatest: as many as can be told apart.)
-  const least = GREAT * Math.max(1, (wide / 0.008) * (wide / 0.008));
+  const least = GREAT * Math.max(1, (wide / GREAT_FROM) * (wide / GREAT_FROM));
   for (const n of list) {
     const o = n * LINE;
     if (lines[o + 6] < least) continue;
@@ -260,7 +262,7 @@ function onDelta(w: World, x: number, y: number, z: number, wide: number): void 
   if (FAN[0] > 0 && UNDER[0] <= 0) UNDER[5] = 0;
   for (let m = 0; m < 4; m += 1) BEFORE[m] = UNDER[m];
   UNDER[0] = landed(UNDER[0], UNDER, 1, true);
-  if (FAN[6] >= wide * ARM_FROM && (UNDER[5] <= 0 || FAN[5] - FAN[6] < UNDER[4] - UNDER[5])) {
+  if (FAN[6] > 0 && (UNDER[5] <= 0 || FAN[5] - FAN[6] < UNDER[4] - UNDER[5])) {
     UNDER[4] = FAN[5];
     UNDER[5] = FAN[6];
   }

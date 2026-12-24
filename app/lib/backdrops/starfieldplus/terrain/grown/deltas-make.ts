@@ -12,9 +12,11 @@ import { facePoint } from '../tiles';
 import { snoise } from '../noise';
 import { sampleBare } from '../planet';
 import { CORE, EDGE, FINEST, KEEPS, SIZE, WHO, onFace, ON, pieceAt, whereIs, whoAt } from './ball';
-import { ACROSS as M, FAN, HALF, INSIDE, KNOWN, LINE, OUTSIDE, PER_RADIAN, SQUARE, SQUARES, STEPS, IN, landed, readFan, type Fan } from './deltas';
+import { ACROSS as M, FAN, HALF, INSIDE, ARMS_FROM, KNOWN, KNOWN_FAR, LINE, OUTSIDE, PER_RADIAN, SQUARE, SQUARES, STEPS, IN, landed, readFan, type Fan } from './deltas';
 import { DD, DX, DY, clamp, smooth } from './grid';
-import { BROADS, LINES, parentsOf, pieceSteps, type Land, type Piece } from './pieces';
+import { RIVERS_FROM } from './ask';
+import { GREAT, GREAT_FROM } from './ground';
+import { BROADS, LINES, parentsOf, pieceSteps, type Land, type Piece, type WorldLand } from './pieces';
 
 const sq = (v: number): number => v * v;
 
@@ -195,8 +197,8 @@ const OVER_LAND = 4;
 const ARMS = 9;
 const ARMS_LEAST = 4;
 const ENDS_APART = [13, 11, 9.5];
-/** An arm's half width at the least (samples). */
-const THIN = 1.7;
+/** An arm's half width at the least (samples): it is as wide as its share of the river, and never wider than that. */
+const THIN = 0.6;
 /** Crumbs of land and water under so many samples go. */
 const CRUMB = 24;
 /** The new land lies on the old for so many samples: the grown land's shore isn't the world's to the last hair. */
@@ -668,7 +670,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
     }
     tips.push(last);
   }
-  const broad = Math.max(THIN * 1.3, nodes[trunk].wide);
+  const broad = Math.max(THIN, nodes[trunk].wide);
   /** Each stretch as wide as the ends it feeds; what feeds none is no arm. */
   const widen = (to: readonly number[]): void => {
     for (const a of nodes) a.ends = 0;
@@ -739,18 +741,35 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
   yield;
 
   /* 4. the arms as lines, and by which square each is */
+  // (Its main way: from the river to that open sea which it has the shortest way to. It is drawn from as far off as the river is.)
+  const long = new Float64Array(nodes.length);
+  for (let m = 1; m < nodes.length; m += 1) if (nodes[m].to >= 0) long[m] = long[nodes[m].to] + Math.sqrt(sq(nodes[m].x - nodes[nodes[m].to].x) + sq(nodes[m].y - nodes[nodes[m].to].y));
+  const seenFrom = new Float64Array(nodes.length).fill(ARMS_FROM);
+  /** The way from node `m` down to the sea nearest it, drawn from samples `wide` apart. */
+  const mainWay = (m: number, wide: number): void => {
+    let best = -1;
+    for (const t of live) {
+      let j = t;
+      while (j > m) j = nodes[j].to;
+      if (j === m && (best < 0 || long[t] < long[best])) best = t;
+    }
+    for (let j = best; j >= 0 && (j > m || m <= trunk); j = nodes[j].to) if (seenFrom[j] < wide) seenFrom[j] = wide;
+  };
+  mainWay(trunk, GREAT_FROM * Math.sqrt(Math.max(1, (land.world as WorldLand).area[(land.world as WorldLand).mouths?.[k * EACH] ?? 0] / GREAT)));
   const lines: number[] = [];
-  for (const a of nodes) {
+  const lineOf = new Int32Array(nodes.length).fill(-1);
+  for (const [m, a] of nodes.entries()) {
     if (a.to < 0 || a.ends === 0) continue;
     const b = nodes[a.to];
-    lines.push(b.x, b.y, b.wide, a.x, a.y, a.wide);
+    lineOf[m] = lines.length;
+    lines.push(b.x, b.y, b.wide, a.x, a.y, a.wide, seenFrom[m]);
   }
   const wet = new Uint8Array(M * M);
   wetten(wet, lines, 0);
   // Other rivers that ended where the new land lies now run on over it, to the nearest arm or to the sea.
   yield;
   const wetBy = awayFrom((i) => wet[i] === 1, 5);
-  const begin: { x: number; y: number; dx: number; dy: number; wide: number }[] = [];
+  const begin: { x: number; y: number; dx: number; dy: number; wide: number; from: number }[] = [];
   for (const p of byMouth(land, end.q)) for (let j = 2; j < KEEPS - 2; j += 1) for (let i2 = 2; i2 < KEEPS - 2; i2 += 1) {
     const c = j * KEEPS + i2;
     const d = p.rec[c];
@@ -762,7 +781,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
     let covered = false;
     for (let b2 = -1; b2 <= 1; b2 += 1) for (let a2 = -1; a2 <= 1; a2 += 1) if (is[Math.floor(v + b2 + 0.5) * M + Math.floor(u + a2 + 0.5)] === 1) covered = true;
     if (!covered || begin.some((g) => sq(g.x - x) + sq(g.y - y) < 36)) continue;
-    begin.push({ x, y, dx: u - x, dy: v - y, wide: Math.max(0.8, (p.broad[c] / BROADS) * WIDE_AS * PER_RADIAN) });
+    begin.push({ x, y, dx: u - x, dy: v - y, wide: Math.max(0.8, (p.broad[c] / BROADS) * WIDE_AS * PER_RADIAN), from: p.great[c] > -LINES ? RIVERS_FROM[1] : ARMS_FROM });
   }
   yield;
   if (begin.length > 0) {
@@ -787,10 +806,20 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
       }
       for (let pass = 0; pass < 5; pass += 1) for (let m = 1; m < path.length - 1; m += 1) for (let q = 0; q < 2; q += 1) path[m][q] = path[m][q] * 0.5 + (path[m - 1][q] + path[m + 1][q]) * 0.25;
       const first = lines.length;
-      for (let m = 1; m < path.length; m += 1) lines.push(path[m - 1][0], path[m - 1][1], g.wide, path[m][0], path[m][1], g.wide);
+      for (let m = 1; m < path.length; m += 1) lines.push(path[m - 1][0], path[m - 1][1], g.wide, path[m][0], path[m][1], g.wide, g.from);
+      // (Where it runs into an arm, that one is drawn on to the sea from as far off as it is.)
+      if (g.from > ARMS_FROM) {
+        let [by, near2] = [-1, 36];
+        for (let m = trunk + 1; m < nodes.length; m += 1) {
+          const d = sq(nodes[m].x - path[path.length - 1][0]) + sq(nodes[m].y - path[path.length - 1][1]);
+          if (nodes[m].ends > 0 && d < near2) [by, near2] = [m, d];
+        }
+        if (by >= 0) mainWay(by, g.from);
+      }
       wetten(wet, lines, first);
     }
   }
+  for (const [m, o] of lineOf.entries()) if (o >= 0) lines[o + 6] = seenFrom[m];
   const fan: Fan = { k, at, mouth: Float64Array.from([mx, my]), land: new Int16Array(M * M), rim: new Int16Array(M * M), ...bySquare(lines), ends: live.length };
   yield;
 
@@ -898,7 +927,7 @@ export function* fanSteps(land: Land, k: number): Generator<undefined, Fan | nul
         const [a0, b0, r0] = [Math.floor(x * 2), Math.floor(y * 2), Math.ceil(r * 2 + 10)];
         again.push([Math.max(8, a0 - r0), Math.min(n2 - 8, a0 + r0), Math.max(low, b0 - r0), Math.min(high, b0 + r0)]);
         changed += 1;
-        if (!corners) lines.push(x, y, r, x, y, r);
+        if (!corners) lines.push(x, y, r, x, y, r, ARMS_FROM);
         else for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) {
           const j = Math.floor(y + b + 0.5) * M + Math.floor(x + a + 0.5);
           if (a * a + b * b <= (r + 1) * (r + 1)) fan.land[j] = Math.max(fan.land[j], STEPS);
@@ -918,7 +947,7 @@ function bySquare(lines: readonly number[]): Pick<Fan, 'arms' | 'from' | 'list'>
   const by: number[][] = Array.from({ length: SQUARES * SQUARES }, () => []);
   for (let m = 0; m < arms.length / LINE; m += 1) {
     const o = m * LINE;
-    const r = KNOWN + Math.max(arms[o + 2], arms[o + 5]);
+    const r = (arms[o + 6] > ARMS_FROM ? KNOWN_FAR : KNOWN) + Math.max(arms[o + 2], arms[o + 5]);
     const [x0, x1] = [Math.min(arms[o], arms[o + 3]) - r, Math.max(arms[o], arms[o + 3]) + r];
     const [y0, y1] = [Math.min(arms[o + 1], arms[o + 4]) - r, Math.max(arms[o + 1], arms[o + 4]) + r];
     for (let v = Math.max(0, Math.floor(y0 / SQUARE)); v <= Math.min(SQUARES - 1, Math.floor(y1 / SQUARE)); v += 1) for (let u = Math.max(0, Math.floor(x0 / SQUARE)); u <= Math.min(SQUARES - 1, Math.floor(x1 / SQUARE)); u += 1) by[v * SQUARES + u].push(m);

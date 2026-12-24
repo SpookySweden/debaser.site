@@ -21,12 +21,14 @@ export const PER_RADIAN = ACROSS / (2 * HALF);
 export const STEPS = 256;
 export const OUTSIDE = 12;
 export const INSIDE = 14;
-/** Its arms are lines of so many numbers a piece (x, y, half its width at one end, then at the other: samples), found by squares of so many samples. */
-export const LINE = 6;
+/** Its arms are lines of so many numbers a piece (x, y, half its width at one end, then at the other: samples; from samples how wide apart it is drawn: radians), found by squares of so many samples. */
+export const LINE = 7;
 export const SQUARE = 8;
 export const SQUARES = ACROSS / SQUARE;
 /** How far from an arm's middle one still knows of it (samples). */
 export const KNOWN = 6;
+/** ...and of one that is drawn from as far off as its river is: there a line is a sample wide, and a sample is broad. */
+export const KNOWN_FAR = 16;
 
 export type Fan = {
   /** Which of its world's mouths (`WorldLand.mouths`). */
@@ -68,8 +70,11 @@ const OWN_BED = [0.008, 0.02] as const;
 /** The edge and the arms are bent aside together, by the world's own noise, longest wave first (samples), so much of a wave: too little to fold, so nothing is torn off and no arm is cut. */
 const WAVE = 7;
 const BENT = 0.075;
-/** An arm comes in from where half of it is so much of a sample, as a thin line (no thinner than any river, tiles.ts RIVER_LEAST): the broad ones first, by nearness alone. From nearer it is as wide as it is. */
-export const ARM_FROM = 0.55;
+/**
+ * ONE RIVER AT EVERY HEIGHT (LANDS TOGETHER 2). The river's main way over its delta is drawn from as far off as the river itself; all other arms come in together, as thin lines (no thinner than any river, tiles.ts RIVER_LEAST), from samples
+ * so wide apart (radians: their ends lie over two such asunder). Each by its own width, as it was, a delta seen from between was a river that forked and ended in the land.
+ */
+export const ARMS_FROM = 0.0042;
 
 /** The two fields at (x, y) by a smooth curve through nine samples: 0 the land, 1 and 2 how it changes, 3 the rim. */
 export const F = new Float64Array(4);
@@ -96,16 +101,17 @@ export function fields(fan: Fan, x: number, y: number): void {
   for (let n = 0; n < 4; n += 1) F[n] /= STEPS;
 }
 
-/** The nearest arm to (x, y): how far inside it (samples; under 0 outside) into `ARM` 0, how far off its middle 1, half its width 2. */
+/** The nearest arm to (x, y), of those drawn with samples `fine` radians apart: how far inside it (samples; under 0 outside) into `ARM` 0, how far off its middle 1, half its width 2. */
 const ARM = new Float64Array(3);
-export function armAt(fan: Fan, x: number, y: number): void {
-  ARM[0] = -KNOWN;
-  ARM[1] = KNOWN;
+export function armAt(fan: Fan, x: number, y: number, fine: number): void {
+  ARM[0] = -KNOWN_FAR;
+  ARM[1] = KNOWN_FAR;
   ARM[2] = 0;
   const c = Math.floor(y / SQUARE) * SQUARES + Math.floor(x / SQUARE);
   const { arms, list } = fan;
   for (let n = fan.from[c]; n < fan.from[c + 1]; n += 1) {
     const o = list[n] * LINE;
+    if (fine > arms[o + 6]) continue;
     const lx = arms[o + 3] - arms[o];
     const ly = arms[o + 4] - arms[o + 1];
     const px = x - arms[o];
@@ -167,9 +173,9 @@ export function readFan(w: World, fan: Fan, x: number, y: number, z: number, fin
     wave /= 2.4;
   }
   fields(fan, u, v);
-  armAt(fan, u, v);
+  armAt(fan, u, v, fine);
   // (Only the river's own bed inland lies so far from the new land.)
-  if (F[0] <= -OUTSIDE + 0.01 && ARM[1] >= KNOWN) return false;
+  if (F[0] <= -OUTSIDE + 0.01 && ARM[2] <= 0) return false;
   FAN[0] = F[0];
   FAN[5] = ARM[1] / PER_RADIAN;
   FAN[6] = ARM[2] / PER_RADIAN;
