@@ -78,6 +78,7 @@ Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes
 | `ball.ts`, `coarse.ts`, `grid.ts` | the ball cut in pieces and who has a say at a place; the coarser land's rivers as a piece needs them; small tools |
 | `ground.ts` | what a tile's sample reads: height and slope by a smooth curve, the river there and how wide it is |
 | `ask.ts` | what else is at a place: water, rain, warmth (for who lives where) |
+| `ice.ts` | ICE (2026-12-24; off: `GROWN.ice` in it, and it asks for `GROWN.rain`): where ice lies on ice worlds and green ones, what a colder time carved, and the lakes it left; a last step on each piece after its rain. A piece's `h` stays the ground BEFORE ice, for its children; what is seen is its `top`. What lies at a place (snow, ice, tundra, bare rock) is its `iceKind`, asked by `tiles.ts` through `landUnder.ice`. Its check: `Temp/check-ice.cjs`; its tools: `Temp/ice/`; the report: `docs/lanes/ice/REPORT.md` |
 | `live.ts`, `helper.ts` | which pieces are wanted and when, what is kept, which tiles a piece changes; the helper's side, tiles first |
 
 ## Sand (DUNES, 2026-12-23, off)
