@@ -1,0 +1,2 @@
+// Which family each kind of ground belongs to (terrain/ground-kinds.ts), for the counts of ONE LAND.
+module.exports = (B) => { const of = {}; for (const [name, k] of Object.entries(B)) of[k] = ['DEEP', 'SEA', 'SHELF'].includes(name) ? 'water' : ['FOREST', 'BOREAL', 'JUNGLE'].includes(name) ? 'woods' : ['GRASS', 'SAVANNA', 'WETLAND', 'TUNDRA'].includes(name) ? 'open' : ['ICE', 'SNOW', 'SEA_ICE'].includes(name) ? 'cold' : 'bare'; return of; };

@@ -13,6 +13,9 @@ L.FIN.READ.on = true; L.GROUND.on = true; L.G.NOTED.on = true;
 const places = () => { const P = new Float32Array(W * H * 3).fill(NaN), at = [0, 0, 0]; for (let i = 0; i < W * H; i += 1) if (L.NET.placeOf(i, at)) { P[i * 3] = at[0]; P[i * 3 + 1] = at[1]; P[i * 3 + 2] = at[2]; } return P; };
 const NAMES = Object.fromEntries(Object.entries(L.G_BIOME).map(([k, v]) => [v, k.toLowerCase()]));
 const say = (l) => (l === 100 ? 'water' : l === 200 ? 'wall' : NAMES[l] ?? 'kind ' + l);
+/** The same kind; from orbit (a cell over 0.002 radii of ground: GLOBE in BRIEF.md, part 2) the same family: woods, open land, bare, cold. */
+const FAMILY_OF = require('./families.cjs')(L.G_BIOME);
+const like = (a, b, high) => a === b || (high / (W * 0.55) > 0.00125 && a < 100 && b < 100 && FAMILY_OF[a] !== undefined && FAMILY_OF[a] === FAMILY_OF[b]);
 fs.mkdirSync(out, { recursive: true });
 /** The pieces of a picture: cells side by side with one label. */
 function pieces(lb) {
@@ -55,7 +58,7 @@ for (const world of worlds.split(',')) {
         if (j < 0 || B.lb[j] === 255 || B.lb[j] === 200) continue;
         there += 1;
         let ok = false;
-        for (let b = -W; b <= W && !ok; b += W) for (let d = -1; d <= 1; d += 1) if (B.lb[j + b + d] === piece.label) { ok = true; break; }
+        for (let b = -W; b <= W && !ok; b += W) for (let d = -1; d <= 1; d += 1) if (like(B.lb[j + b + d], piece.label, A.high)) { ok = true; break; }
         if (ok) same += 1; else now[B.lb[j]] = (now[B.lb[j]] ?? 0) + 1;
       }
       if (there < LEAST / 2) continue;
@@ -69,7 +72,7 @@ for (const world of worlds.split(',')) {
     for (const piece of pieces(B.lb)) {
       if (piece.label === 200 || piece.cells.length < LEAST * 4) continue;
       let there = 0, same = 0;
-      for (const i of piece.cells) { const j = whereIn(A, B, i); if (j < 0 || A.lb[j] === 255 || A.lb[j] === 200) continue; there += 1; for (let b = -W, ok = false; b <= W && !ok; b += W) for (let d = -1; d <= 1; d += 1) if (A.lb[j + b + d] === piece.label) { ok = true; same += 1; break; } }
+      for (const i of piece.cells) { const j = whereIn(A, B, i); if (j < 0 || A.lb[j] === 255 || A.lb[j] === 200) continue; there += 1; for (let b = -W, ok = false; b <= W && !ok; b += W) for (let d = -1; d <= 1; d += 1) if (like(A.lb[j + b + d], piece.label, A.high)) { ok = true; same += 1; break; } }
       if (there < LEAST) continue;
       const k = piece.label === 100 ? 'water' : 'land', r = (come[k] ??= { pieces: 0, came: 0 });
       r.pieces += 1;

@@ -8,7 +8,7 @@
 import { BIOME, BIOMES } from './biome';
 import { snoise } from './noise';
 import { FAMILIES, STAMP, bakingOf } from './paper-sheet';
-import { FA, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
+import { FA, TILE, bakeTile, faceOf, facePoint, finest, makeTile, type Tile, type WorldTiles } from './tiles';
 
 /** `from`: what the broader map said when it was settled (another answer there, and it is settled again); `seen`: the picture it was last found good for. */
 export type Settled = { from: Uint8Array | null; seen: number; kind: Uint8Array; baking: number; family: number; rough: boolean; tries: number; at: number };
@@ -21,7 +21,9 @@ const WEIGH = [[1 / 6, 4 / 6, 1 / 6, 0], [1 / 48, 23 / 48, 23 / 48, 1 / 48]];
 const SURE_WET = 0.5;
 /** Down to this level the family with most of the land comes first; and from this one on the broader map has its say. */
 const FAR_OFF = 3;
-const SETTLED_FROM = 4;
+const SETTLED_FROM = 6;
+/** The broader maps ask what lies at each of their places as this one does (its samples 0.004 radii apart, where the climate's own slope is read): by their own broad heights they saw no mountain, and its snow came from nowhere. */
+const ASKED_AS = 5;
 /** Where the broader map has its way its border wanders by so much of a share: cut from its few samples alone it ran dead straight, along a row of them. */
 const WANDERS = 0.22;
 const WATER = 0, WOODS = 1, OPEN = 2, BARE = 3, COLD = 4;
@@ -44,6 +46,20 @@ function mostOf(family: number, or: number): number {
   for (let b = 0; b < BIOMES; b += 1) if (OF[b] === family && COUNT[b] > most) { most = COUNT[b]; best = b; }
   return best;
 }
+/** The kinds at a tile's own samples, before any other has its say. */
+function asked(wt: WorldTiles, t: Tile, clock: number): Uint8Array {
+  if (t.level >= ASKED_AS) return t.biome;
+  const baking = bakingOf(wt);
+  if (t.finely === undefined || t.finely.baking !== baking) {
+    const q = makeTile(t.face, ASKED_AS, t.i, t.j, null, wt.world.eight === true);
+    q.a0 = t.a0;
+    q.b0 = t.b0;
+    q.side = t.side;
+    bakeTile(wt.world, q, clock, wt.rivers);
+    t.finely = { baking, kind: q.biome };
+  }
+  return t.finely.kind;
+}
 /** The kinds at a tile's samples, as they are drawn. */
 export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): Uint8Array {
   if (!SETTLE.on) return t.biome;
@@ -53,18 +69,20 @@ export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): 
   if (was !== undefined && was.baking === baking && was.family === FAMILIES.id && was.from === from && !(was.rough && was.tries < 12 && clock - was.at > 0.4)) { was.seen = STAMP.is; return was.kind; }
   const out = new Uint8Array(TILE * TILE);
   let rough = false;
-  const mine = new Uint8Array(t.biome);
+  const mine = new Uint8Array(asked(wt, t, clock));
   if (t.level <= FAR_OFF) {
+    const given = mine.slice();
     for (let j = 0, n = 0; j < W; j += 1) for (let i = 0; i < W; i += 1, n += 1) {
-      if (i > 0 && j > 0 && i <= TILE && j <= TILE) { RAW[n] = t.biome[(j - 1) * TILE + i - 1]; continue; }
+      if (i > 0 && j > 0 && i <= TILE && j <= TILE) { RAW[n] = given[(j - 1) * TILE + i - 1]; continue; }
       facePoint(t.face, t.a0 + ((i - 1) / steps) * t.side, t.b0 + ((j - 1) / steps) * t.side, P);
       faceOf(P[0], P[1], P[2]);
       const q = finest(wt, FA[0], FA[1], FA[2], t.level, frame);
       if (q.level < t.level) rough = true;
-      RAW[n] = q.biome[nearest(q, FA[1], FA[2])];
+      const a = FA[1], c = FA[2];
+      RAW[n] = asked(wt, q, clock)[nearest(q, a, c)];
     }
     for (let j = 0, k = 0; j < TILE; j += 1) for (let i = 0; i < TILE; i += 1, k += 1) {
-      const own = t.biome[k];
+      const own = given[k];
       if (OF[own] === WATER) continue;
       COUNT.fill(0);
       HEADS.fill(0);

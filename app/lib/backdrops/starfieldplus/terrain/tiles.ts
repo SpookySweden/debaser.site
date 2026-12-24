@@ -79,6 +79,7 @@ export type Tile = {
   great?: Great;
   /** ...and what lies on it as it is settled with the broader maps (ground-kinds.ts). */
   settled?: Settled;
+  finely?: { baking: number; kind: Uint8Array };
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */
