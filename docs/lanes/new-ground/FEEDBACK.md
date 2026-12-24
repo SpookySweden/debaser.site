@@ -18,3 +18,6 @@ Good work: the hills keep their lines, and the picture changes 2 to 21 times les
 7. ONE LAND: go on counting and name each lost piece. It is a gate from C on.
 8. The laptop's times for A are being taken now and come here, below. Don't wait for them.
 9. **Mountains are what Luke will look at:** clean light and shade from orbit, a lit side and a dark one, no rings, no speckles. Stills at full size from orbit, 1.5, 1.1 and 1.02 radii, green, sand, ice and evening, BEFORE beside NEW, then a film of 30 s.
+
+## 03:41Z, 24 December: B's light near the ground, settled (FITS.md and NEAR.md disagreed)
+From 0.0004 a cell down: the relief counted **2.5 times** steeper (not 1, or low hills go flat) · shade under **0.72** of what level ground gets · the slope read from **one map no finer than 0.0014**, the same the great steps will use, so that a wall and its slope agree. Higher up as FITS.md has it, and the one goes evenly into the other. **Shade is one tone in B; keep it in one place in the code,** because C makes three of it (open grass lightest, slopes darker, banks darkest). Where the two texts disagree near the ground, this holds.
