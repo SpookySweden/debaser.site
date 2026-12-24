@@ -1,8 +1,10 @@
 import { allOf, type Steps } from '../shared/slices';
 import { seeded } from '../starfieldplus/universe';
-import { drawnIn, HOLE_FAR } from '../starfieldplus/hole-far';
+import { grandRadius } from '../starfieldplus/grand';
+import { darkOf, drawnIn, HOLE_FAR } from '../starfieldplus/hole-far';
 import { thickOf } from '../starfieldplus/portrait';
-import { armAngle, armsOf, gulfOf, RADIUS, type Arms, type Kind } from './layout';
+import { armAngle, armsOf, gulfOf, LY_PER_UNIT, RADIUS, type Arms, type Kind } from './layout';
+import { darkOfSuns, sunsOfRadius } from './places';
 
 /**
  * OMEGA-STRUCTURE GALAXY-VIEW V1 GRAINS, made the galaxy's whole body by OMEGA GRAND part 2 (`GRAND.md`): a galaxy's systems are
@@ -144,8 +146,8 @@ type Cluster = { x: number; y: number; z: number; wide: number; heat: number; to
  * Galaxy `seed`'s grains. `radius`: the shape's radius as built (`layout.ts`'s `radius`, grown a little where the count did not
  * fit); `heartR` the heart's radius (0: none, a dwarf's).
  */
-export function makeGrains(kind: Kind, seed: number, radius: number, heartR: number): Grains {
-  const steps = grainSteps(kind, seed, radius, heartR);
+export function makeGrains(kind: Kind, seed: number, radius: number, heartR: number, suns?: number): Grains {
+  const steps = grainSteps(kind, seed, radius, heartR, suns);
   for (;;) {
     const step = steps.next();
     if (step.done === true) return step.value;
@@ -156,7 +158,7 @@ export function makeGrains(kind: Kind, seed: number, radius: number, heartR: num
 const AT_A_TIME = 300;
 
 /** The same, a small piece at a time (a galaxy is made ahead, over frames). */
-export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: number): Generator<void, Grains, void> {
+export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: number, suns = sunsOfRadius(heartR)): Generator<void, Grains, void> {
   const n = GRAIN_COUNT[kind];
   const random = seeded((seed ^ 0x6b43a9b5) >>> 0);
   const normal = (): number => {
@@ -415,6 +417,8 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   if (thick !== undefined) {
     const own = seeded((seed ^ 0x2f6e2b1) >>> 0);
     const gulf = gulfOf(heartR);
+    // (None in the hole's dark or the hot matter's inner edge: as many of its dark's radii clear of it as `HEART_CLEAR` ever was, by the dark its mass gives it.)
+    const least = (clear / grandRadius(heartR)) * darkOf({ r: heartR, truly: { dark: darkOfSuns(suns, LY_PER_UNIT), gulf } });
     for (const i of crowd) {
       if (own() >= CUSP_SHARE) continue;
       const up = own() * 2 - 1;
@@ -422,8 +426,8 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
       const flat = Math.sqrt(1 - up * up);
       const r = drawnIn(full * (1 + CROWD_PAST) * own() ** CUSP, gulf);
       const [x, z] = [flat * Math.cos(turn) * r, flat * Math.sin(turn) * r];
-      // (One that would stand in an arm's dark lane stays where it was dealt.)
-      if (inLane(x, z)) continue;
+      // (One that would stand in an arm's dark lane, or in the hole, stays where it was dealt.)
+      if (r < least || inLane(x, z)) continue;
       out.x[i] = x;
       out.y[i] = up * r * 0.6;
       out.z[i] = z;

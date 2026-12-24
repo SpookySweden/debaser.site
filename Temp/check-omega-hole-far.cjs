@@ -3,7 +3,7 @@
  *   node Temp/check-omega-hole-far.cjs             every part, side by side, each in a process of its own (about a minute)
  *   node Temp/check-omega-hole-far.cjs --plants    each part with its faults planted: red is right
  *   node Temp/check-omega-hole-far.cjs --part suns [--plant 0]
- * The switch is as each part asks, whatever ships; that it ships OFF is asked too.
+ * The switch is as each part asks, whatever ships; that it ships ON, the way half as long, is asked too (2026-12-24).
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -322,7 +322,7 @@ if (arg('--part')) {
   const plant = arg('--plant') === undefined ? null : part.plants[Number(arg('--plant'))];
   part.run(plant);
 } else {
-  assert.match(fs.readFileSync(path.join(K.ROOT, 'app/lib/backdrops/starfieldplus/hole-far.ts'), 'utf8'), /\n {2}on: false,\n/, 'it ships switched off, until Luke has said yes');
+  assert.match(fs.readFileSync(path.join(K.ROOT, 'app/lib/backdrops/starfieldplus/hole-far.ts'), 'utf8'), /\n {2}on: true,\n[\s\S]*?\n {2}way: 0\.5,\n/, 'it ships switched on, the way in half as long');
   const planted = process.argv.includes('--plants');
   const jobs = Object.entries(PARTS).flatMap(([name, part]) => (planted ? part.plants.map((_, n) => [name, n]) : [[name]]));
   let bad = 0;

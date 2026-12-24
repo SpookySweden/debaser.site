@@ -10,7 +10,7 @@
  *   6. round the giant hole it bends as the rest of the sky does: behind it, not before it;
  *   7. the suns you can visit: far ones go quiet, not the near dozen, the hottest, or the one you are at;
  *   8. grains take the colour of the sun beside them, and only a lit one's;
- *   9. round the giant hole they are thickest, close up to its own hot matter and all the way round it; they wheel about it, the nearer the
+ *   9. round the giant hole they are thickest, thicker and thicker right up to it (THE HOLE IS FAR) and all the way round it, none in it; they wheel about it, the nearer the
  *      faster, and stand still where the clock does;
  *  10. from outside they are sharp and single: no haze.
  *
@@ -24,6 +24,9 @@ const kit = require('./omega-crowd/portrait-kit.cjs');
 const B = kit.of('starfieldplus', 'body.ts');
 const HOLE = kit.of('starfieldplus', 'grand.ts');
 const G = kit.of('cyclical', 'grains.ts');
+const FAR = kit.of('starfieldplus', 'hole-far.ts');
+/** THE HOLE IS FAR: the dark of a galaxy's hole by its mass, as it is drawn (units); the hole of a galaxy of the kit's. */
+const darkOf = (kind, seed, lay) => FAR.darkOf({ r: lay.heart.r, truly: { dark: kit.PL.darkOfSuns(kit.PL.heartOf(kind, seed).suns, L.LY_PER_UNIT), gulf: lay.gulf } });
 const { E, L } = kit;
 
 const N = 361;
@@ -120,10 +123,12 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
   assert.ok(longest >= 12, `an unbroken dark lane along an arm (${longest} steps)`);
   const digest = (o) => crypto.createHash('sha1').update(Buffer.from(o.x.buffer)).update(Buffer.from(o.z.buffer)).update(o.heat).digest('hex');
   assert.equal(digest(G.makeGrains('spiral', 4711, spiral.portrait.radius, lay.heart.r)), digest(body), 'the same galaxy every time');
-  // No grain in the heart's dark or the hot matter round it (as big as `grand.ts` draws them: some 151 for a heart of 10).
+  // No grain in the heart's dark, nor in the inner edge of the hot matter round it (as big as its mass makes them, `hole-far.ts`; and the stars go right up to there: a gulf would show).
   let nearest = Infinity;
   for (let n = 0; n < body.n; n += 1) nearest = Math.min(nearest, Math.hypot(body.x[n], body.y[n], body.z[n]));
-  assert.ok(nearest > HOLE.grandRadius(lay.heart.r), `nothing inside the heart's dark (${nearest.toFixed(0)})`);
+  const dark = darkOf('spiral', 4711, lay);
+  assert.ok(nearest > dark * 1.1, `nothing inside the heart's dark (${(nearest / dark).toFixed(2)} of its radii)`);
+  assert.ok(nearest < lay.gulf / 100, `and the crowd goes on in toward it, no gulf round it (${nearest.toFixed(3)} of ${lay.gulf})`);
 }
 
 /* ---- 2. none near */
@@ -319,8 +324,9 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
 
 /* ---- 9. the crowd round the heart */
 {
-  for (const [what, grains, r] of [['spiral', body, lay.heart.r], ['giant', giant.world.portrait.grains, giant.lay.heart.r]]) {
-    // Those seen only from within: few under the stars the hole has of its own (STARFIELD's, out to 47 of its heart's radii), full past them.
+  for (const [what, grains, r, dark] of [['spiral', body, lay.heart.r, darkOf('spiral', 4711, lay)], ['giant', giant.world.portrait.grains, giant.lay.heart.r, darkOf('giant', 815, giant.lay)]]) {
+    // Those seen only from within. (THE HOLE IS FAR: the hole's own stars go close round it, at its true size, so the crowd fills where they were, thicker and thicker
+    // right up to it; of those left where they were dealt there are few there still, so never as many as past them: under half, before.)
     const many = (from, to) => {
       let in_ = 0;
       for (let n = 0; n < grains.n; n += 1) {
@@ -330,9 +336,11 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
       return in_;
     };
     const [under, past] = [many(11, 37), many(47, 70)];
-    assert.ok(under > 300 && under < 0.5 * past, `${what}: few of them close in, full farther out (${under}, ${past})`);
+    assert.ok(under > 300 && under < past, `${what}: fewer of them close in than farther out (${under}, ${past})`);
     const thick = (from, to) => many(from, to) / (to ** 3 - from ** 3);
     assert.ok(thick(47, 56) > 3 * thick(75, 100), `${what}: and thickest right there (${thick(47, 56).toFixed(4)}, ${thick(75, 100).toFixed(4)})`);
+    const bands = [[1, 3], [3, 7], [7, 11], [11, 37], [47, 56], [75, 100]].map(([a, b]) => thick(a, b));
+    for (let n = 1; n < bands.length; n += 1) assert.ok(bands[n - 1] > 1.2 * bands[n], `${what}: thicker at every step nearer (${bands.map((v) => v.toPrecision(2))})`);
     const round = new Array(24).fill(0);
     let least = Infinity;
     for (let n = 0; n < grains.n; n += 1) {
@@ -341,7 +349,7 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
       if (d < 18) round[Math.floor(((Math.atan2(grains.z[n], grains.x[n]) / Math.PI + 1) / 2) * 24) % 24] += 1;
     }
     assert.ok(Math.min(...round) > 0.4 * (round.reduce((t, v) => t + v) / 24), `${what}: no gap anywhere round it (${round})`);
-    assert.ok(least > 7, `${what}: none in its dark (${least.toFixed(1)})`);
+    assert.ok(least * r > dark * 1.1, `${what}: none in its dark (the nearest ${((least * r) / dark).toFixed(2)} of its radii off)`);
   }
   // Seen from straight over it: how far round a grain has gone.
   const over = cameraAt(0, 3000, 0, [0, -1, 0], [0, 0, 1], 600);
