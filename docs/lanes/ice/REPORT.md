@@ -26,12 +26,12 @@
 7. The frozen sea is a flat lilac, as today: next to the new ice it is the loudest thing from orbit.
 
 ## Proved
-Newest `main` merged in (b4d148c2). All on my own machine.
+Newest `main` merged in. All on my own machine. The first line and `npm run verify` ran in a fresh clone of d61c2167, the commit before this one (only this report changed since); same-sky, the laws, the terrain checks and the build with the switch ON ran one merge of `main` earlier, which brought nothing in `app/lib/backdrops`.
 - **`node Temp/check-ice.cjs`, in a fresh clone of the pushed branch: 19 claims, 3 minutes; `--plants`: 22 faults, all seen red.** Five claims are new (FLOWS, VALLEY, DOMES, ROCK, LEVEL: `Temp/ice/flows.cjs`), each with its fault.
   - FLOWS: 837 tongues on twelve worlds, no bend tighter than 3.6 widths, the middle long one twice as wide at its widest as at its narrowest. VALLEY: at 36 of 424 places the land is no higher to one side. DOMES: 0.29 thick in the middle, 0.10 at the rim, the top half as rough as the land under it. ROCK: 4800 inks, none green. LEVEL: 0 of 228,096 cells of level ice in shade.
 - **Two claims I changed.** JOINTS on ice worlds: its worst step was a cliff that both pieces have, so there it asks how much steeper the blend makes a step (0.010 at the most). And its fault was tried on three worlds only, where the claim is red **without any fault**: the first session's red proved nothing. Now it runs on all ten, and is caught by how far apart neighbours are before the blend. ENDS follows a tongue's own line on ice worlds.
 - **Off:** `same-sky.cjs origin/main .`: 1604 pictures in 27 scenes, all `main`'s, STARFIELDPLUS among them.
-- `npm run verify` passes. The laws pass. Of the terrain checks, LANDS TOGETHER's, fire's and `land-in-the-picture`: all but the four below.
+- `npm run verify` passes. The laws and TRUE COLOUR pass. Of the terrain checks, LANDS TOGETHER's, fire's and `land-in-the-picture`: all but the four below.
 - **Switch ON** (rain and ice, in a throwaway clone): builds, 881 built files are good JavaScript, starts, 120 pictures drawn, no error. It opens on the map: a world's ground was not flown over in the built site, only in the site's own drawing in Node.
 
 **Red, and not by ice:**
