@@ -2,7 +2,7 @@ import { mix, pixel } from '../engine';
 import { bendSky } from '../starfieldplus/lensing';
 import { heartShareAt, spreadAt, WIDTH } from './cosmology';
 import { growthAt } from './cycle';
-import { BY_HOLE, fallen, MASS, massDate, massFar, massSide } from './drawing-in';
+import { BY_HOLE, fallen, MASS, massDate, massSide } from './drawing-in';
 import { LIT_FROM } from './hole-look';
 import { FALL, fallFrom, H, LAST_SWALLOW, W, type Cycle, type HolePlaces } from './rails';
 import { discAcross } from './rim-look';
@@ -354,7 +354,7 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
 const STARS = { least: 6, crowded: 2.5, crowd: 200, most: 1000, ring: 88, more: 7.7, all: 5500, few: 36 };
 /** The dots of one ring into `DOTS`: every galaxy it has taken not long ago, and those falling. */
 export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }: { hole: Hole; body: Body }): void {
-  const { f, s, flat } = ask;
+  const { f, flat } = ask;
   const meals = mealsOf(cycle);
   const seconds = ask.minutes * 60;
   // (The last to go: one of the longest lives, and its beam.)
@@ -372,7 +372,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
   let taken = 0;
   for (const k of body.holes) taken += upTo(meals.at[k], f) - upTo(meals.at[k], f - (RING.life + RING.longer));
   const stay = Math.min(STARS.all, STARS.ring + STARS.more * hole.r * hole.r) / (taken + STARS.few);
-  const least = STARS.crowded + (STARS.least - STARS.crowded) * Math.min(1, STARS.crowd / Math.max(1, taken));
+  const each = STARS.crowded + (STARS.least - STARS.crowded) * Math.min(1, STARS.crowd / Math.max(1, taken));
   for (let n = 0; n < body.holes.length; n += 1) {
     const k = body.holes[n];
     const [at, who, beam] = [meals.at[k], meals.who[k], meals.beam[k]];
@@ -392,7 +392,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       // (Nor what never comes nearer to the picture than where it began.)
       if (off && beam[q] <= 0 && away > (Math.abs(from.x * ux) + Math.abs(from.y * uy)) * 1.2 + size + wide) continue;
       const ink = ask.ink(i);
-      const stars = Math.max(stay + 1, Math.min(STARS.most, least + 3 * Math.max(0, size * size - 1)));
+      const stars = Math.max(stay + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1)));
       starsOf(own, { id: i + 1, at: t * seconds, fall: FALL * seconds, dx: from.x * ux, dy: from.y * uy, size, flat: 0.45, inks: [mix(ink, WHITE, 0.45), ink, mix(ink, WHITE, 0.15)], stars, stay, beam: beam[q] }, f * seconds, seconds);
     }
   }
