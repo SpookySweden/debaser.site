@@ -9,7 +9,7 @@ import { formatStamp } from '../forum/format';
 import { getEngine } from './engine';
 import { paletteKeeper } from './palette-sync';
 import { planeFile } from './planes';
-import { serverSaveDue } from './server-copy';
+import { CopyMemory, serverSaveDue } from './server-copy';
 import { SERVER_WORDS, type AnimateServerRepository, type ServerProject, type ServerVersion } from './server-repository';
 import { keepAside, keepOrLetGo, projectFileFromServer, saveToServer } from './server-sync';
 import { getMeta, readFile, setMeta } from './storage';
@@ -38,6 +38,8 @@ class ServerKeeper {
   private busy: Promise<boolean> | null = null;
   private retryAt = 0;
   private known: string[] = [];
+  /** What this visit has already read of the open drawing: a minute's save on a long film reads one drawing, not all of them. */
+  private memory = new CopyMemory();
   private newer: { project: ServerProject; version: ServerVersion } | null = null;
   private reading: Promise<void> = Promise.resolve();
 
@@ -52,6 +54,7 @@ class ServerKeeper {
     this.projectId = useStudio.getState().project.id;
     this.known = [];
     this.newer = null;
+    this.memory = new CopyMemory();
     useStudio.setState({ serverState: 'waiting', serverKeptAt: null });
     this.unsubscribe = useStudio.subscribe((state, previous) => {
       if (state.project === previous.project) return;
@@ -64,6 +67,7 @@ class ServerKeeper {
         this.lastServerAt = 0;
         this.known = [];
         this.newer = null;
+        this.memory = new CopyMemory();
         useStudio.setState({ serverState: 'waiting', serverKeptAt: null });
         this.reading = this.readNewest();
         return;
@@ -170,6 +174,7 @@ class ServerKeeper {
       if (!aside.ok) return trouble(aside.why);
       if (engine.project !== project) return trouble('YOU DREW ON MEANWHILE, SO NOTHING WAS OPENED. PRESS IT AGAIN.');
       if (!(await engine.openOver(file.value))) return false;
+      this.memory = new CopyMemory();
       await this.remember(project.id, repo.owner, [head.id]);
       this.newer = null;
       this.changedAt = null;
@@ -230,6 +235,7 @@ class ServerKeeper {
     const saved = await saveToServer(repo, project, readersOf(project.id), {
       kept,
       now: started,
+      memory: this.memory,
       knows: (version) => known.includes(version),
       // Both, until it is done: a page closed in between must know its own save next time.
       onPointing: (version) => this.remember(project.id, repo.owner, [...known, version]),
