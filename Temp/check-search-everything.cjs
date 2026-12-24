@@ -148,7 +148,6 @@ assert.match(logoRow(undefined), /class="sr-only">· (<!-- -->)?YOUTUBE/, 'and t
 const pictured = (on) => renderToStaticMarkup(el(SearchRow, { row: { key: 'k', href: '/x', text: 'T', about: { picture: '/assets/x.png' } }, onLeave: () => undefined, pictures: on }));
 assert.doesNotMatch(pictured(false), /<img/, 'PICTURES off: no picture');
 assert.match(pictured(true), /<img src="\/assets\/x\.png"/, 'PICTURES on: the row starts with it');
-assert.match(find('zebra'), /data-search-pictures="off"/, 'off until somebody switches it on');
 
 /* The tabs' rules ---------------------------------------------------------------------------------------- */
 const { countOf, countWords, isEmpty, moreWords } = require(path.join(OUT, SECTIONS));
@@ -179,6 +178,7 @@ now.threads = [{ id: 't1', title: '<script>window.stolen=1</script> zebra', body
 now.sites = found;
 let drawn = find('zebra');
 assert.ok(drawn.includes('&lt;script&gt;window.stolen=1&lt;/script&gt; zebra') && !drawn.includes('<script>window'), 'a post titled <script> stays text');
+assert.match(drawn, /data-search-pictures="off"/, 'PICTURES off until somebody switches it on');
 assert.match(drawn, /data-search-group="FILES &amp; TRACKS"[\s\S]*Zebra theme[\s\S]*ADDED 2026-01-02 · 5:12/, 'a file says when it was added and how long it is');
 assert.ok(drawn.indexOf('data-search-group="MEDIA"') < drawn.indexOf('data-search-group="SITES"'), 'SITES comes after MEDIA');
 assert.match(drawn, /data-search-group="MEDIA"[\s\S]*data-search-group="FILMS &amp; SHOWS"[\s\S]*ASKING FOR FILMS AND SHOWS[\s\S]*data-search-group="SITES"/, 'FILMS & SHOWS between them, asked on its own');
