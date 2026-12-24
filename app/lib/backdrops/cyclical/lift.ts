@@ -149,7 +149,7 @@ export function lightOf(zoom: number, seen: number): number {
 
 /** A view of the web: the screen in cells, the camera's place over the map, its height, and the zoom it reads (`lightOf`). */
 /** `k`: GL6b's spread (`spreadAt`), the places drawn that much further apart, the sizes (`zoom`) not; 1 when left out. */
-export type LiftView = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly seen: number; readonly k?: number; /** THE DARK BETWEEN: null or unset on the map. */ readonly dark?: Dark | null };
+export type LiftView = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly seen: number; readonly k?: number; /** THE DARK BETWEEN: null or unset on the map. */ readonly dark?: Dark | null; /** (Those too that the dark has thinned out of sight.) */ readonly all?: boolean };
 /** Cells a unit of the cosmos at zoom 1 (`viewAt`'s). */
 export const baseOf = (w: number, h: number): number => Math.max(w / W, h / H);
 
@@ -197,7 +197,7 @@ export function placeDots(out: Lifted, cycle: Cycle, rails: RailState, view: Lif
     const share = dark === null ? 1 : shareOf(dark, i);
     if (off * LIFT.gone <= share || off * least >= share) continue;
     const zoom = 1 / off;
-    const there = dark === null ? 1 : farLight(i, zoom / seen, dark.seen);
+    const there = dark === null || view.all === true ? 1 : farLight(i, zoom / seen, dark.seen);
     if (there <= 0) continue;
     let dx = matterX[i] - view.x;
     if (dx > W / 2) dx -= W;

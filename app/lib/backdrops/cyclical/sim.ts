@@ -3553,12 +3553,13 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
  * deepest zoom). The one universe on the screen only, at its full size: with PARALLEL's panes, or once the universe is drawn
  * small at the end of its cycle, there is no dive. `ovals`: a cell inside a galaxy's oval is at no distance from it.
  */
-export function dotUnder(state: CyclicalState, x: number, y: number, env: EngineEnv, reach: number, ovals = false): number {
+export function dotUnder(state: CyclicalState, x: number, y: number, env: EngineEnv, reach: number, ovals = false, all = false): number {
   if (panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return -1;
   const rails = state.rails;
   if (isDeep(state.root.cam)) {
     const traits = traitsOf(state.cycle);
-    placeDots(placed, state.cycle, rails, liftView(state, env.w, env.h, state.root.cam, BETWEEN.on ? seenZoom(state) : state.root.cam.z, spreadOf(state)), MARGIN);
+    const view = liftView(state, env.w, env.h, state.root.cam, BETWEEN.on ? seenZoom(state) : state.root.cam.z, spreadOf(state));
+    placeDots(placed, state.cycle, rails, all ? { ...view, all } : view, MARGIN);
     if (MEET.on) pairsInto(placed, state, liftView(state, env.w, env.h, state.root.cam, BETWEEN.on ? seenZoom(state) : state.root.cam.z, spreadOf(state)), MARGIN);
     return pickDot(placed, x, y, reach, ovals ? (dot, zoom) => smudgeRadius(zoom, traits[dot]) * lensFor(state, dot) : undefined);
   }

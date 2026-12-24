@@ -1297,7 +1297,9 @@ function dotFor(state: OmegaState, aimed: boolean, env: EngineEnv): number {
   const held = aimHeld(state.cosmos, at.x, at.y);
   const lone = held >= 0 ? -1 : darkDot(state.cosmos, env);
   // (THE DARK BETWEEN: the far ones have thinned out by here, so a roll at nothing is for the nearest of those left, however far across the screen.)
-  return held >= 0 ? held : lone >= 0 ? lone : dotUnder(state.cosmos, at.x, at.y, env, aimed && env.pointer !== null && !BETWEEN.on ? DIVE.reach : keyReach(env), true);
+  if (held >= 0 || lone >= 0) return Math.max(held, lone);
+  const near = dotUnder(state.cosmos, at.x, at.y, env, aimed && env.pointer !== null && !BETWEEN.on ? DIVE.reach : keyReach(env), true);
+  return near >= 0 || !BETWEEN.on ? near : dotUnder(state.cosmos, at.x, at.y, env, keyReach(env), true, true);
 }
 
 /** The cell a roll (`aimed`) or the + key goes in at. */
