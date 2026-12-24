@@ -74,7 +74,7 @@ The helper thread, the same laptop, the clouds before against these (`Temp/NEBUL
 - New: the gas glows through and through; clear steps of tone; no wrong guesses between looked-at dots; no gas at a cloud's wall. Each with a planted fault that turns it red.
 
 ## Not done, and open
-- **Dead suns' clouds** seen from far off are SUNS' next push (`claude/suns-ring-1223`), after these are live. In HOME, whose suns live by no book, no dead sun has a shell once these are on.
+- **Dead suns' clouds** are SUNS' own drawing at every distance (2026-12-24; its look is being changed), and come by themselves. In HOME, whose suns live by no book, no dead sun has a shell once these are on.
 - Between two ticks one moment gives way to the next cell by cell; on a blast's edge that shows as slanted rows of dots. By brightness, for all clouds: next.
 - On the way in a dark cloud can stand before the star cloud, and it is dim for about two fifths of a second. It is really in the way.
 - On a slow machine the inside is soft for some seconds before it sharpens.
