@@ -51,7 +51,7 @@ On my own machine.
 | a fall in 4 s, the worst picture | 5.3 and 5.9% change, 4.3 and 5.6% over the bare sea |
 
 - `npm run verify`: passed. The laws check: 726 cells, none off its list.
-- **A build with the switch on** (a throwaway copy): it builds, every built file is good JavaScript, it starts and draws 61 pictures with no error. Off again in the branch.
+- **A build with the switch on** (in a fresh clone, on the final code): it builds, every built file is good JavaScript, it starts and draws 60 pictures with no error. In the branch it is off.
 - **A fresh clone of the pushed branch:** the check and its plants run there and hold.
 - The other ground checks (22 besides this one, all run one at a time): 19 hold. **Three are red, and not from this lane:** the same claims fail with the same numbers without my code.
   - `check-land-by-rain` VALLEYS: 13 of 18 places. LANDS TOGETHER BASE alone has 17; with today's `main` merged in and nothing of mine, 13.
