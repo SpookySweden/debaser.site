@@ -1,5 +1,5 @@
 // ONE BUILD AND ONE START WITH A SWITCH ON (1222f, 2026-12-23). Switched off, the packer throws a feature's code away: a green build then says nothing about it.
-//   node Temp/switch-on.cjs <SWITCH> <file under app/lib/backdrops> [share of a cycle to open at, 0 to 1] [pictures to wait for]     (`-` for a file: nothing is switched, the tree as it is)
+//   node Temp/switch-on.cjs <SWITCH, or SWITCH.part as in GROWN.dunes> <file under app/lib/backdrops> [share of a cycle to open at, 0 to 1] [pictures to wait for]     (`-` for a file: nothing is switched, the tree as it is)
 // Switches it on in this copy (a throwaway one: GitHub's), builds, reads every built file as JavaScript, starts it and opens CYCLICAL OMEGA in a browser.
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), acorn = require('acorn');

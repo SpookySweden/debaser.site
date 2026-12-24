@@ -10,9 +10,9 @@
  *   - the clouds look as they did (Luke: "the clouds actually look okay"); their shadow is one steady kind of its own.
  */
 import { mix, shade, type Palette } from '../../engine';
-import { BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
+import { BELTS, BIOME, BIOMES, biomeAt, isSea, slopeOfOut } from './biome';
 import type { Hue } from './hue';
-import { GLOWS, TONES, isDried, reefTones } from './palette';
+import { GLOWS, TONES, isDried, mixBelts, reefTones } from './palette';
 import { sample, type World } from './planet';
 
 /** What grows. */
@@ -25,6 +25,9 @@ export const GREENS: ReadonlySet<number> = new Set([...GREEN, BIOME.SAVANNA]);
 /** The kinds with things standing or lying on them, drawn as clumps a tone darker, fixed to the ground: how much of it they cover (of 255). */
 export const PATTERN_OF = new Uint8Array(256);
 for (const [b, share] of [[BIOME.FOREST, 92], [BIOME.JUNGLE, 128], [BIOME.BOREAL, 64], [BIOME.WETLAND, 40], [BIOME.SAVANNA, 30], [BIOME.TUNDRA, 40], [BIOME.GRASS, 14], [BIOME.COLD_DESERT, 28], [BIOME.HOT_DESERT, 22], [BIOME.BASALT, 34], [BIOME.ASH, 24], [BIOME.METAL, 16], [BIOME.ICE, 18], [BIOME.SNOW, 10]] as const) PATTERN_OF[b] = PATTERN_OF[b + BIOMES] = share;
+
+// (THIRST's in-between kinds: the clumps of their two, by how much of each there is.)
+for (const [b, green, bare, share] of BELTS) PATTERN_OF[b] = PATTERN_OF[b + BIOMES] = Math.round(PATTERN_OF[green] * share + PATTERN_OF[bare] * (1 - share));
 
 const counts = new WeakMap<World, Uint32Array>();
 /** How many points the kinds are counted at, spread evenly over the world. */
@@ -81,6 +84,9 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
         take(b + BIOMES, hue.look === 'graded' ? (family === COLD ? own : low + BIOMES) : own + BIOMES);
       }
     }
+    // (GROWN.dunes: the bare ground between dunes is the dry ground's own ink, darker, and the tints between lie between.)
+    for (const [b, dark] of [[BIOME.BARE, 0.82], [BIOME.THIN_SAND, 0.88], [BIOME.HALF_SAND, 0.94], [BIOME.SALT_SAND, 1], [BIOME.LOOSE_SAND, 1]] as const)
+      for (const half of [0, BIOMES]) for (let n = 0; n < TONES; n += 1) out[(b + half) * TONES + n] = shade(out[(BIOME.DUNES + half) * TONES + n], dark);
     if (hue.look === 'graded') take(BIOME.ROCK + BIOMES, BIOME.ROCK);
     // Two of water: the open sea one ink, the shallows (and rivers and lakes) the other.
     // (But the last pool of a dried sea, grown/dry.ts, is the dark eye of its pan.)
@@ -115,6 +121,7 @@ export function fourInks(w: World, pal: Uint32Array, hue: Hue, count: ArrayLike<
   }
   oldAndYoung(w, out, white);
   reefTones(out);
+  for (const half of [0, BIOMES]) mixBelts(out, half * TONES);
   return out;
 }
 
