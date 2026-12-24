@@ -84,9 +84,9 @@ export type WorldTiles = {
   rivers: RiverNet;
   stale: Tile[];
   /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
-  hand?: BakeHand | null;
+  hand: BakeHand | null | undefined;
   /** SOFT LANDING: not a world's own tiles but the practice ground (`practiceTiles`): a tile asked for is there at once, made of these. */
-  practice?: { sets: Pick<Tile, 'height' | 'slope' | 'raw' | 'biome' | 'biomeSlope'>[]; /** When every other of its tiles was "baked" (so some are dissolving in). */ born: number };
+  practice: { sets: Pick<Tile, 'height' | 'slope' | 'raw' | 'biome' | 'biomeSlope'>[]; /** When every other of its tiles was "baked" (so some are dissolving in). */ born: number } | undefined;
 };
 
 /**
@@ -472,7 +472,7 @@ export function* tilesSteps(w: World, riversAtOnce = false, riversOff = false): 
     bakeTile(w, t, -Infinity, rivers);
     roots.push(t);
   }
-  return { world: w, roots, wanted: [], count: 6, rivers, stale: [] };
+  return { world: w, roots, wanted: [], count: 6, rivers, stale: [], hand: undefined, practice: undefined };
 }
 
 /**
@@ -529,14 +529,15 @@ export function practiceTiles(w: World, born: number): WorldTiles {
     return s;
   });
   const wt: WorldTiles = { world: w, roots: [], wanted: [], count: 0, rivers: { baked: true } as RiverNet, stale: [], hand: null, practice: { sets, born } };
-  for (let face = 0; face < 6; face += 1) wt.roots.push({ ...makeTile(face, 0, 0, 0, null, false), ...sets[face & 3] });
+  for (let face = 0; face < 6; face += 1) wt.roots.push(Object.assign(makeTile(face, 0, 0, 0, null, w.eight), sets[face & 3]));
   return wt;
 }
 /** (Heights a radian. Near the ground `RELIEF` x 5 of it: 107 is where stones begin on snow, 150 bare rock.) */
 const PRACTICE_STEEP = [0, 60, 8, 110, 25, 180];
 function practised(practice: NonNullable<WorldTiles['practice']>, parent: Tile, ci: number, cj: number): Tile {
   const [i, j] = [parent.i * 2 + ci, parent.j * 2 + cj];
-  const t = { ...makeTile(parent.face, parent.level + 1, i, j, parent, false), ...practice.sets[(i + 2 * j + parent.level) & 3] };
+  // (Of the very shape a true tile has, or the quick code made for these is thrown away at the first true one.)
+  const t = Object.assign(makeTile(parent.face, parent.level + 1, i, j, parent, false), practice.sets[(i + 2 * j + parent.level) & 3]);
   if ((i + j) % 2 === 1) t.born = practice.born;
   return t;
 }

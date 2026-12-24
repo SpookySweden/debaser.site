@@ -4944,7 +4944,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
  * fine tiles are not there yet, they met little of what the way down does. The samples being drawn stay (a bank of their own).
  */
 const WARM_HEIGHTS = [1.028, 1.09, 1.04, 1.012, 1.35, 1.075, 1.022, 2.3, 1.017, 1.06, 1.17, 1.085, 1.006];
-const WARMS = WARM_HEIGHTS.length * 3;
+/** (By day, dusk and night, and by day once more: what was thrown away along the way is made fast again before it is needed.) */
+const WARMS = WARM_HEIGHTS.length * 4;
 const WARM_W = 96;
 const WARM_H = 54;
 /** One in three seen through a longer glass, so that what is thin on the horizon (the air's edge, a far slope) is some cells high there too. */
@@ -4971,6 +4972,8 @@ function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
   if (v.frame !== undefined) M.set(v.frame);
   else frameOf(v.spin, v.tilt);
   toFacing(part === 0 ? gx : part === 1 ? -gz : -gx, part === 0 ? y : part === 1 ? 0.05 : -y, part === 0 ? gz : part === 1 ? gx : -gz, WARM_SUN, 0);
+  // (The first a quarter as big: what grows with the picture has grown once by the time the true one needs more.)
+  const [wide, tall] = n === 0 ? [WARM_W / 2, WARM_H / 2] : [WARM_W, WARM_H];
   if (warmCells === null) warmCells = new Uint32Array(WARM_W * WARM_H);
   else warmCells.fill(0);
   const camera = cameraBasis(c, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
@@ -4978,7 +4981,7 @@ function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
   takeBank(2);
   warming = true;
   try {
-    terrainDraw({ ...ts, rest: undefined }, w, warmCells, WARM_W, WARM_H, { ...v, cx: WARM_W / 2, cy: WARM_H / 2, r: WARM_H / 2, away: Infinity, lx: WARM_SUN[0], ly: WARM_SUN[1], lz: WARM_SUN[2], second: undefined, bakeMs: 0, fovHalf, camera, sunDisc: part < 2 ? { x: WARM_W * 0.3, y: 7.5, r: 3.4 } : undefined });
+    terrainDraw({ ...ts, rest: undefined }, w, warmCells, wide, tall, { ...v, cx: wide / 2, cy: tall / 2, r: tall / 2, away: Infinity, lx: WARM_SUN[0], ly: WARM_SUN[1], lz: WARM_SUN[2], second: undefined, bakeMs: 0, fovHalf, camera, sunDisc: part < 2 ? { x: wide * 0.3, y: 7.5, r: 3.4 } : undefined });
   } finally {
     warming = false;
     takeBank(hand);
