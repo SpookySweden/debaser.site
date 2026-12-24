@@ -1006,17 +1006,15 @@ function shadeNet(b: Net): void {
     if (is === 2 || edges[p] === 2 || edges[p] !== is) key[p] = -1;
     edges[p] = is;
     if (b.great[p] === 2) {
-      // (A GREAT STEP's wall: by how the land lies there on the one map the light is read off.)
-      const L = b.lie, k = ((j * 2 + 1 + PAST) * M2 + i * 2 + 1 + PAST) * 3, e = (c0 + N + 1) * 3;
-      const X = at[e], Y = at[e + 1], Z = at[e + 2], mu = X * V.Px + Y * V.Py + Z * V.Pz;
-      const x = L[k], y = L[k + 1], z = L[k + 2];
-      const to = -(x * (V.Px - mu * X) + y * (V.Py - mu * Y) + z * (V.Pz - mu * Z)) / Math.sqrt(Math.max(0.01, 1 - mu * mu) * (x * x + y * y + z * z + 1e-12));
-      const lean = leanStep(to);
-      // (Along water: by which way the water lies, off that same map.)
-      const A = b.says as Float32Array, o = (c0 + N + 1) * SAYS + WATERY, wa = A[o + SAYS] - A[o - SAYS], wc = A[o + N * SAYS] - A[o - N * SAYS];
-      const dx = wa * (at[e + 3] - at[e - 3]) + wc * (at[e + 3 * N] - at[e - 3 * N]), dy = wa * (at[e + 4] - at[e - 2]) + wc * (at[e + 1 + 3 * N] - at[e + 1 - 3 * N]), dz = wa * (at[e + 5] - at[e - 1]) + wc * (at[e + 2 + 3 * N] - at[e + 2 - 3 * N]);
-      const long = Math.sqrt((dx * dx + dy * dy + dz * dz) * Math.max(0.01, 1 - mu * mu));
-      const shore = long > 1e-12 ? leanStep((dx * (V.Px - mu * X) + dy * (V.Py - mu * Y) + dz * (V.Pz - mu * Z)) / long) : lean;
+      // (A GREAT STEP's wall, and its shore's, by which way it faces: down the land, and to the water, both off the one map that says where it stands.)
+      const e = (c0 + N + 1) * 3, X = at[e], Y = at[e + 1], Z = at[e + 2], mu = X * V.Px + Y * V.Py + Z * V.Pz, o = (c0 + N + 1) * SAYS;
+      const turned = (c: number, sign: number): number => {
+        const A = b.says as Float32Array, wa = sign * (A[o + SAYS + c] - A[o - SAYS + c]), wc = sign * (A[o + N * SAYS + c] - A[o - N * SAYS + c]), k = 3 * N;
+        const dx = wa * (at[e + 3] - at[e - 3]) + wc * (at[e + k] - at[e - k]), dy = wa * (at[e + 4] - at[e - 2]) + wc * (at[e + 1 + k] - at[e + 1 - k]), dz = wa * (at[e + 5] - at[e - 1]) + wc * (at[e + 2 + k] - at[e + 2 - k]);
+        const long = Math.sqrt((dx * dx + dy * dy + dz * dz) * Math.max(0.01, 1 - mu * mu));
+        return long > 1e-12 ? (dx * (V.Px - mu * X) + dy * (V.Py - mu * Y) + dz * (V.Pz - mu * Z)) / long : NaN;
+      };
+      const lean = leanStep(turned(0, -1)), wet = turned(WATERY, 1), shore = wet === wet ? leanStep(wet) : lean;
       if (lean !== b.lean[p] || shore !== b.shoreLean[p]) { b.lean[p] = lean; b.shoreLean[p] = shore; key[p] = -1; }
     }
     // (A wall's light: only where walls stand.)
@@ -1155,11 +1153,13 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
   MEMO[slot] = c;
   return c;
 }
+/** What ice goes toward, deep in it (red, green, blue 58 118 178: FITS.md's fresh water). */
+const ICE_DEEP = 0xffb2763a | 0;
 /** What a wall is made of: `part` 0 its lip, 1 its foot, 2 between, 3 to 5 the rock's other beds, 6 to 8 the same at its foot; bare rock where `code` says so (8), else the ground's own soil under its grass. */
 function wallInk(kind: number, part: number, code: number): number {
   const ground = raw((kind * TINTS + PLAIN) * PARTS), b = kind % BIOMES;
   if ((code & 8) === 0) return part === 0 ? C.blend(ground, V.white, 0.12) : ground;
-  if ((b === BIOME.ICE || b === BIOME.SEA_ICE) && V.world.kind === 'ice') return part === 0 ? C.blend(ground, V.white, 0.2) : ground;
+  if ((b === BIOME.ICE || b === BIOME.SEA_ICE) && V.world.kind === 'ice') return part === 0 ? C.blend(ground, V.white, 0.3) : C.blend(ground, ICE_DEEP, part === 1 ? 0.5 : 0.3); // (Bluer downward.)
   // (One rock for a whole world, whatever lies on top of it.)
   if (part === 0) return C.blend(ground, V.white, 0.12);
   const rock = raw((BIOME.ROCK * TINTS + PLAIN) * PARTS), bed = part < 3 ? BED.soft : part >= 6 ? part - 5 : part - 2;
