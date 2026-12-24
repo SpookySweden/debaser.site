@@ -109,6 +109,19 @@ rest of the map asks: `pairsAt` (what is on now), `pairPlace` and `pairCam` (whe
 | `../cyclical/rails.ts` | the dates themselves (`patchRailsOf`, `makeCycle`): `by` (hole or edge), `joins` (when the edge is at each hole), `takes` (what each hole weighs) and `feeds` (only what falls into it: its light, its pull and its words go by this) |
 | `../cyclical/rim-look.ts` | how the edge looks: what it is coming for dims, turns along it and is drawn out (`BAND`), the dust thins (`dustShown`), a hole it has reached goes (`holeThere`), the heaviest last (`leftAt`), and from POINT B nothing is seen (`blackAt`) until the crunch's lights rise (`ENDS.rise`; the rise itself: `darkmatter.ts` `riseOf`, `drawRise`) |
 
+### THE DRAWING OUT (2026-12-24, `MASS.on` in `drawing-in.ts`, **off**: a film for Luke first; `docs/lanes/drawing-out/FILM.md`)
+
+From the turn the whole map falls towards one side, and one straight edge of dark comes from there. With it off every picture is as it was.
+
+| File | What it does |
+|---|---|
+| `../cyclical/drawing-in.ts`, its second half | the law: `massSide`, `fallen`, `drawnOut` (a place's way along the fall, and the share left of its ways across), `massEdge`, `massDate`. Who meets whom goes on by the dates without it (`meetRailsOf` in `rails.ts`) |
+| `../cyclical/drawing-out.ts` | where everything is drawn: `massPlace`, and `seenRails`, the rails as every picture, pointer and click reads them then (`state.rails`; the true ones: `trueRails`). `mapSpread` for `spreadAt` wherever the MAP is meant |
+| `../cyclical/mass-draw.ts` | how it looks: the dust, the copies beside and behind, the band and its last flare (`BAND_OUT`), the great darks, the edge, their threads |
+| `../cyclical/sheet.ts` | whether the map goes round: every place of it is folded and measured by `foldOn` and `wayOn` |
+
+Proof: `Temp/check-omega-drawing-out.cjs` (the law) and `Temp/check-omega-drawing-out-look.cjs` (the pictures); stills and films: `Temp/drawing-out/`.
+
 ## The whole universe on the screen (WHOLE, the key W)
 
 `cyclical/survey.ts`: the way out and back, and the chart. `fitBox` is the ONE function that says where the whole universe lies on the window (`x0` or `y0` under 0
