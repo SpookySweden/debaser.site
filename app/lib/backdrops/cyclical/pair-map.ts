@@ -553,7 +553,7 @@ function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   for (const g of hearts) shapeAt(pixels, w, h, c.x[g], c.y[g], c.r[g], c.colour[g], c.trait[g], c.zoom[g], longOf(c.zoom[g]), 1, false);
   const both: [number, number] = [cells[0], cells[1]];
   drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true, near: near ?? Math.min(1, Math.max(0, (lensOf(state) - 1) / 0.5)) * ease((both[0] - 10) / 14) });
-  aheadOf(pair, meet.now.f, both, readsFor(both[0]));
+  if (near === undefined) aheadOf(pair, meet.now.f, both, readsFor(both[0]));
   for (const g of hearts) coreAt(pixels, w, h, c.x[g], c.y[g], c.colour[g], c.trait[g], c.zoom[g], cells[g], 1);
 }
 

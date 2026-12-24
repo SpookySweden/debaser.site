@@ -914,10 +914,10 @@ function twinOf(X: number, Y: number, dye: number, t: Twins): number {
   }
   return best;
 }
-/** One bite: twins for the newer cells from `i` on; the cell it got to. */
-function twinsFrom(t: Twins, i: number, bite: number): number {
+/** One bite: twins for the newer cells from `i` on, `spent` of the bite gone already; the cell it got to, and in `bitten` how much is gone. */
+let bitten = 0;
+function twinsFrom(t: Twins, i: number, bite: number, spent: number): number {
   const { now, pair, taken } = t;
-  let spent = 0;
   for (; i < now.n && spent < bite; i += 1) {
     if (pair[i] >= 0) continue;
     const best = twinOf(now.x[i], now.y[i], (now.ink[i] / TONES) | 0, t);
@@ -927,6 +927,7 @@ function twinsFrom(t: Twins, i: number, bite: number): number {
     taken[best] = 1;
     t.left -= 1;
   }
+  bitten = spent;
   return i;
 }
 
@@ -949,11 +950,14 @@ function* pairLaid(now: Laid, was: Laid, wide: number, tall: number): Generator<
   }
   const t: Twins = { now, was, wide, tall, pair: new Int32Array(now.n).fill(-1), taken: new Uint8Array(was.n), wx, wy, G: 0, gw: 0, gh: 0, start: new Int32Array(0), order: new Int32Array(0), left: now.n };
   const bite = Math.min(TWINS.most, Math.max(TWINS.least, was.n * TWINS.each));
+  let spent = was.n;
   for (const G of [6, 18, 54]) {
+    // (Putting them in squares is as much work as looking at so many.)
     twinSquares(t, G);
-    for (let i = twinsFrom(t, 0, bite); i < now.n; i = twinsFrom(t, i, bite)) yield;
+    spent += was.n;
+    for (let i = twinsFrom(t, 0, bite, spent); i < now.n; i = twinsFrom(t, i, bite, 0)) yield;
+    spent = bitten;
     if (t.left * 50 < now.n) break;
-    if (G < 54) yield;
   }
   now.pair = t.pair;
   now.taken = t.taken;
