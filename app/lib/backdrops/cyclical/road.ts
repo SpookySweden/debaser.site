@@ -376,13 +376,24 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   return true;
 }
 
-/** A flight still playing, stopped where it is (what it was flying to stays what is followed). */
+/** Stopped before the view had come round to what it flew to: that is brought to the middle, gently (`Visit.carry`). */
+const TO_COME = {} as Visit;
+/** Whether a place is drawn in the picture, or behind you (`follow` takes nothing up from there). */
+function inPicture(galaxy: StarState, k: number, p: Vec): boolean {
+  const { w, h } = galaxy;
+  cellOf(galaxyCam(galaxy), p, w, h);
+  return seen.depth * nearBy(galaxy, k) < 1 || (seen.sx >= 0 && seen.sx <= w && seen.sy >= 0 && seen.sy <= h);
+}
+/**
+ * A flight still playing, stopped where it is (what it was flying to stays what is followed). (Kept where it was drawn it could be a whole picture off the
+ * side, and all went round a star nobody saw, the galaxy itself out of sight as the web took over: roads 27 and 36 of check-omega-rolls.)
+ */
 export function stopFlight(galaxy: StarState, visit: Visit, values: Values, from?: Visit): void {
   if (visit.arrive >= 1 || !hasRoad(galaxy) || visit.planet >= 0) return;
   const spot = visit.heart === undefined ? visit.spot : followed(galaxy, visit);
   // (Its own zoom, where it was flying to, is let go with it.)
   visit.zoom = visit.shown;
-  follow(galaxy, visit, visit.system, spot, values, from);
+  follow(galaxy, visit, visit.system, spot, values, from ?? (inPicture(galaxy, spot === undefined ? visit.system : -1, spot ?? sunAt(galaxy, visit.system)) ? undefined : TO_COME));
 }
 
 /** What a roll in at the pointer goes to, chosen: nothing moves. */
@@ -400,7 +411,10 @@ function choose(galaxy: StarState, visit: Visit, values: Values, x: number, y: n
 /** Near the spot, what is followed becomes a sun: the one nearest the pointer, or nearest the spot. */
 function land(galaxy: StarState, visit: Visit, values: Values, spot: Vec, at: { x: number; y: number } | null): boolean {
   const near = at === null ? -1 : sunUnder(galaxy, values, at.x, at.y, ROAD.reach);
-  return follow(galaxy, visit, near >= 0 ? near : sunNearest(galaxy, values, spot), undefined, values);
+  const sun = near >= 0 ? near : sunNearest(galaxy, values, spot);
+  // (The one still coming to the middle goes on coming.)
+  if (sun === visit.system && visit.spot === undefined && visit.off === undefined && (visit.carry === true || visit.carrying === true)) return true;
+  return follow(galaxy, visit, sun, undefined, values);
 }
 
 /**
