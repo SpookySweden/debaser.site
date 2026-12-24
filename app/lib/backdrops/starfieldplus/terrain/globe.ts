@@ -40,6 +40,7 @@ import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsO
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
 import { HIGH_AIR, HIGH_FROM, type HighAir, highAirOf, highAt } from './overhead';
+import { ozoneOf } from './ozone';
 import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
@@ -371,6 +372,8 @@ export type GlobeView = {
   sun: number;
   /** Its air's shell, a share of its radius (closeup.ts airOf; 0 none). */
   airHeight: number;
+  /** How far its galaxy's age has come, 0 to 1 (none: grown up): how long there has been life on it, as far as anybody knows (`ozone.ts`). */
+  lived?: number;
   palette: Palette;
   /** Its ground's inks already made (`seeing/looking.ts` `groundInks`: HEAT, by how warm each kind stands), by day; its night gives `NIGHT_WARM` of them. None: mixed from the dyes. */
   inks?: Uint32Array;
@@ -1938,7 +1941,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const topOf = (mu: number): number => mix(airAt(air, mu), air.night, 0.2);
   // OVERHEAD: from 25 degrees down the sky up there goes by how much sun still reaches the air over one's head (`overhead.ts`): how much of the day's light a sun at `mu` leaves there, and its ink. Each sun lights it for itself.
   const highOn = covered && EVENING.on && HIGH_AIR.on && v.inks === undefined;
-  if (highOn && (HIGH === null || HIGH.depth !== depth || HIGH.ozone !== 1)) HIGH = highAirOf(depth, 1);
+  if (highOn) {
+    const ozone = ozoneOf(w, v.lived);
+    if (HIGH === null || HIGH.depth !== depth || HIGH.ozone !== ozone) HIGH = highAirOf(depth, ozone);
+  }
   const highEye = (mu: number): number => {
     highAt(HIGH as HighAir, mu, HIGH_NOW);
     return HIGH_NOW[0];
