@@ -125,7 +125,7 @@ export const reachOf = (holes: number): number => Math.sqrt((W * H) / Math.max(1
 /** When the edge sets out. */
 const edgeFrom = (): number => (GREAT.on ? GREAT.from : WIDTH.turn);
 /** When the edge has come `d` along its way (`edgeWay`): it sets out at the turn, where the universe is widest. */
-export const edgeDate = (d: number, from = edgeFrom()): number => byClock(from, Math.min(1, d / farOf()));
+export const edgeDate = (d: number, side = GREAT.on): number => (side ? byClock(GREAT.from, Math.min(1, d / farOf())) : byClock(WIDTH.turn, Math.min(1, d / farOf())));
 /** How far the edge's plain round rim is out at `f` (before it reaches out to any hole): 0 to the turn, `farOf()` from the last swallow on. */
 export function edgeAt(f: number): number {
   if (f <= edgeFrom()) return 0;
@@ -184,7 +184,7 @@ export function edgeWay(coast: Coast, x: number, y: number): number {
 }
 
 /** When the edge is at a place. */
-export const edgeDateAt = (coast: Coast, x: number, y: number): number => (coast.heaviest < 0 ? Infinity : edgeDate(edgeWay(coast, x, y), coast.way === undefined ? WIDTH.turn : GREAT.from));
+export const edgeDateAt = (coast: Coast, x: number, y: number): number => (coast.heaviest < 0 ? Infinity : edgeDate(edgeWay(coast, x, y), coast.way !== undefined));
 /** Whether a place is inside the dark at `f`. */
 export const insideAt = (coast: Coast, x: number, y: number, f: number): boolean => edgeDateAt(coast, x, y) <= f;
 
