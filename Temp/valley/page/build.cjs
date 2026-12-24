@@ -5,7 +5,7 @@ function bundle(entry) {
   const files = new Map(), ids = new Map();
   const add = (file) => {
     if (ids.has(file)) return ids.get(file); const id = ids.size; ids.set(file, id); let code = fs.readFileSync(file, 'utf8');
-    if (file.endsWith('.ts')) code = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    if (file.endsWith('.ts')) code = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, removeComments: true } }).outputText;
     // (sky.cjs reads the site's own files through a loader; here they are simply part of the page.)
     if (path.basename(file) === 'sky.cjs') { const T = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain'); code = code.replace(/const path = require\('node:path'\);/, '').replace(/const \{ makeLoader[^\n]*\n/, '').replace(/const get = [^\n]*themes\.ts'\)\);\n/, `const A = require(${JSON.stringify(path.join(T, 'atmosphere.ts'))}), S = require(${JSON.stringify(path.join(T, 'sunair.ts'))}), E = require(${JSON.stringify(path.join(ROOT, 'app/lib/backdrops/engine.ts'))}), D = require(${JSON.stringify(path.join(T, 'dither.ts'))}), themes = require(${JSON.stringify(path.join(ROOT, 'app/lib/ui/themes.ts'))});\n`); if (code.includes('makeLoader')) throw new Error('sky.cjs has changed: its loader is still there'); }
     code = code.replace(/\brequire\((['"])([^'"]+)\1\)/g, (all, q, spec) => {

@@ -949,10 +949,8 @@ exports.mix = mix;
 exports.shade = shade;
 exports.wheel = wheel;
 exports.pixelFromHex = pixelFromHex;
-/** A pixel from its three colours. */
 const pixel = (r, g, b, a = 255) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
 exports.pixel = pixel;
-/** Two pixels mixed: `part` of the way from the first to the second (0 to 1). */
 function mix(from, to, part) {
     const t = Math.min(1, Math.max(0, part));
     const r = (from & 255) + (((to & 255) - (from & 255)) * t);
@@ -960,12 +958,10 @@ function mix(from, to, part) {
     const b = ((from >>> 16) & 255) + ((((to >>> 16) & 255) - ((from >>> 16) & 255)) * t);
     return (0, exports.pixel)(Math.round(r), Math.round(g), Math.round(b));
 }
-/** A pixel made darker or lighter: `by` under 1 darkens it. */
 function shade(colour, by) {
     const lit = (v) => Math.min(255, Math.max(0, Math.round(v * by)));
     return (0, exports.pixel)(lit(colour & 255), lit((colour >>> 8) & 255), lit((colour >>> 16) & 255));
 }
-/** A colour round the wheel: `hue` in turns (0 to 1), full strength. For the looks that want every colour. */
 function wheel(hue, light = 1) {
     const h = ((hue % 1) + 1) % 1;
     const part = (shift) => {
@@ -974,15 +970,12 @@ function wheel(hue, light = 1) {
     };
     return (0, exports.pixel)(part(5), part(3), part(1));
 }
-/** The dyes a background may ask for, by the names the token files give them. */
 exports.DYES = [
     'black', 'nigrosine', 'royal-blue', 'daffodil', 'flavine', 'brilliant-pink', 'rose', 'emerald', 'white', 'candy', 'carnation', 'salmon', 'coral',
     'tangerine', 'mint', 'orchid', 'lime', 'ash', 'deep-red', 'deep-green', 'light-red', 'light-blue', 'vellum', 'moon-ink', 'sepia-paper', 'sepia-ink',
 ];
-/** A dye from a palette, or white where the palette lacks it (a check's palette, a token since renamed). */
 const dye = (palette, name) => palette[name] ?? (0, exports.pixel)(255, 255, 255);
 exports.dye = dye;
-/** A token's value as a pixel; null when it isn't one. `#rrggbb`, or `#rgb`: the build shortens `#ffffff` to `#fff` and `#000000` to `#000`. */
 function pixelFromHex(value) {
     const hex = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(value.trim());
     if (hex === null)
@@ -997,47 +990,21 @@ function pixelFromHex(value) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.KIND_AIR = exports.airBin = exports.AIR_LOW = exports.AIR_BINS = void 0;
 exports.makeAir = makeAir;
-/**
- * TERRAIN T2 (R1206-09, SPEC-starfield-terrain.md, "The look", Air): one small table per planet for its air's colour.
- *
- * Single scattering, worked out once per world and theme: sunlight crossing the air to a point is thinned more in the blue
- * than in the red (Rayleigh: each colour scatters by the inverse fourth power of its wavelength), more the lower the sun
- * (the longer its path), and what is scattered toward the eye is the light that was taken out. So the air is blue by day,
- * warm along the line into night, and dark beyond it. The method is the usual one (as glsl-atmosphere by Rye Terrell, the
- * Unlicense, shows it in a shader): our own code, in a table over the sun's height instead of a march per pixel.
- *
- * Its colours are the site's dyes (a background's colours are the dyes, never a written colour): the scattered light's
- * blue-to-red share picks between a day air (blue dyes, a little of the world's colour) and a dusk air (yellow and rose
- * dyes, a little of the sun's colour); how much light there is fades it toward the night.
- */
 const engine_1 = require(9);
-/** Bins over the sun's height (the cosine of its angle from overhead), from AIR_LOW to 1. */
 exports.AIR_BINS = 96;
 exports.AIR_LOW = -0.35;
-/** Relative Rayleigh strength for red, green and blue (1 / wavelength^4 at about 680, 550 and 440 nm). */
 const RAYLEIGH = [0.43, 1, 2.44];
-/** The bin for a sun height. */
 const airBin = (mu) => {
     const k = ((mu - exports.AIR_LOW) / (1 - exports.AIR_LOW)) * (exports.AIR_BINS - 1);
     return k <= 0 ? 0 : k >= exports.AIR_BINS - 1 ? exports.AIR_BINS - 1 : k | 0;
 };
 exports.airBin = airBin;
-/**
- * T4b (coordinator-1206: "different worlds must read different from below"): each kind's day air and its low sun's air,
- * as two dyes and a share each. What the kind's air is made of picks its colour: Earth-like air scatters blue; a desert's
- * is full of fine dust, butterscotch by day with a cool, pale dusk round a low sun (as Mars's); an ice world's is thin and
- * pale; a volcanic world's is sulphur and ash. A kind not listed keeps the Earth-like air.
- */
 exports.KIND_AIR = {
     ocean: { day: ['royal-blue', 'light-blue', 0.4] },
     desert: { day: ['tangerine', 'sepia-paper', 0.5], low: ['light-blue', 'salmon', 0.45] },
     ice: { day: ['light-blue', 'white', 0.45] },
     volcanic: { day: ['flavine', 'ash', 0.5], low: ['tangerine', 'deep-red', 0.45] },
 };
-/**
- * A planet's air: `thick` 0 to 1 (World.thick), `height` its shell in radii (sim's airOf), from the palette's dyes, the
- * world's own colour and its sun's, and (T4b) the kind of world it is.
- */
 function makeAir(palette, world, sun, thick, height, kind) {
     const dye = (name) => palette[name] ?? 0;
     const own = kind === undefined ? undefined : exports.KIND_AIR[kind];
@@ -1050,21 +1017,14 @@ function makeAir(palette, world, sun, thick, height, kind) {
     const colour = new Uint32Array(exports.AIR_BINS);
     const light = new Float32Array(exports.AIR_BINS);
     const skyOf = new Uint32Array(exports.AIR_BINS);
-    // Thicker air thins the sunlight more on the way in.
     const depth = 0.35 + 1.1 * thick;
     for (let n = 0; n < exports.AIR_BINS; n += 1) {
         const mu = exports.AIR_LOW + (n / (exports.AIR_BINS - 1)) * (1 - exports.AIR_LOW);
-        // The sun's path through the air (an airmass that stays finite at the horizon), and its light fading out past it as the
-        // ground's shadow covers the air above.
         const m = 1 / (Math.max(0, mu) + 0.035 + 0.12 * Math.max(0, -mu));
         const reach = Math.min(1, Math.max(0, (mu + 0.05) / 0.08));
-        // What reaches the air of each colour: red passes, blue is thinned along the path. The air stays blue while enough blue
-        // gets through (a high sun) and warms only once most of it is gone (the sun low: the long path).
         const through = Math.exp(-RAYLEIGH[2] * depth * m * 0.32);
         const r = RAYLEIGH[0] * Math.exp(-RAYLEIGH[0] * depth * m * 0.32);
         const b = RAYLEIGH[2] * through;
-        // (T3: warm only once under 2% of the blue gets through, a sun a few degrees up, not 9; T2's 12% browned the land of a
-        // low sun. The haze goes gold, then only part of the way to red.)
         const warmth = Math.min(1, Math.max(0, 1 - through / 0.004));
         const lit = Math.min(1, (r + b) * 0.9) * reach * reach * (1 - 0.55 * warmth);
         const sky = warmth < 0.6 ? (0, engine_1.mix)(blue, warm, warmth / 0.6) : (0, engine_1.mix)(warm, red, ((warmth - 0.6) / 0.4) * 0.7);
@@ -1078,24 +1038,11 @@ function makeAir(palette, world, sun, thick, height, kind) {
 },
 11: function (module, exports, require) {
 "use strict";
-/**
- * TERRAIN T2 (R1206-09, SPEC-starfield-terrain.md, "Dither that stays on the ground"): dithers tied to the ground's own
- * grid, not the screen's, so turning and zooming never makes them crawl. Our own, from Rune Skovbo Johansen's Dither3D idea
- * (a Bayer pattern laid on the surface, doubling or halving by whole levels as the scale changes): the pattern sits on a
- * tile level's sample grid, two dither cells to each sample step, and a finer level's grid holds the coarser one's points.
- * Screen-tied dither (`SCREEN`) stays for the air and space.
- */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.groundBayer = exports.screenBayer = exports.BAYER4 = void 0;
-/** The 4 x 4 Bayer thresholds, 0 to 1. */
 exports.BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-/** The screen-tied threshold at a cell. */
 const screenBayer = (x, y) => exports.BAYER4[(x & 3) + ((y & 3) << 2)];
 exports.screenBayer = screenBayer;
-/**
- * The ground-tied threshold at sample step (gi, gj) of a level's grid, (fu, fv) 0 to 1 across that step: a 2 x 2 dither
- * grid per step, the Bayer pattern laid over the level's whole grid.
- */
 const groundBayer = (gi, gj, fu, fv) => exports.BAYER4[((gi * 2 + (fu >= 0.5 ? 1 : 0)) & 3) + (((gj * 2 + (fv >= 0.5 ? 1 : 0)) & 3) << 2)];
 exports.groundBayer = groundBayer;
 
@@ -1128,55 +1075,23 @@ exports.burning = burning;
 exports.warmth = warmth;
 exports.warmFrame = warmFrame;
 exports.inWarmth = inWarmth;
-/**
- * SECOND SUNS 4: WHAT AIR DOES TO A SUN (Luke, 2026-12-12: "imagine tattoine with two suns"), one sun or several, on every world with air, seen from inside that air.
- *
- * A sun's disc is its true size, a cell or two. What makes it a sun is the light the air throws round it:
- *  - HIGH, it can't be looked at: a white-hot core that spills over its cells, in a narrow pale glow. The open sky away from it is as blue as with no glow at all (SECOND SUNS 7).
- *  - LOW, its light comes through as much as forty times the air: blue goes first, then green, so it reddens (`through`); the glow grows wide and flat along the horizon, redder the farther
- *    from it, layers of haze cut across it, and the clouds over it take its fire.
- *  - The AIR decides how much: thin, a small hard sun in a dark sky; deep or dusty, a great soft one.
- * Each sun by its own height, heat and brightness; where two glows cross, both colours. In clear steps of tone, the edge between two of them alone dithered.
- *
- * And what those suns give the land, as numbers any ground can use (`SUNLIGHT`, `sunlightAt`): nothing here knows how a ground is drawn.
- */
 const engine_1 = require(9);
 const dither_1 = require(11);
-/**
- * THE NEW EVENING SKY (SECOND SUNS 4 to 6), its one switch: each sun's glow, the haze's streaks, and the light in the clouds. Off: the sky over every
- * world is cell for cell the one there was, by day and by night (`check-terrain-evening-off`). Off till Luke has judged its film.
- */
 exports.EVENING = { on: false };
-/** The most suns a world has. */
 exports.MOST_SUNS = 3;
-/** The last picture's suns (none: no air, or from outside it), the world's first one first. */
 exports.SUNLIGHT = [];
-/** The suns of the picture being drawn: a small one out of sight has its own, and leaves SUNLIGHT as it was. */
 const SUNS = [];
-/** Whether any sun stands low enough to redden: an evening, for the land. */
 const evenings = () => SUNS.some((s) => s.red > 0);
 exports.evenings = evenings;
-/** Steps of tone from the sky to a sun's core. */
 exports.STEPS = 14;
-/** How much of a step is dithered into the next: the rest is flat. */
 const SOFT = 0.6;
-/** What each colour loses by each airmass, in deep air: red least, blue most. */
 const TAKEN = [0.004, 0.028, 0.065];
-/** The least air a sun's light comes through is 1; on the horizon some forty times that. */
 const airmass = (up) => 1 / (Math.max(0, up) + 0.025);
-/** From this height (the sine of it) down a sun is a low one, and wholly so on the horizon. */
 const LOW_FROM = 0.42;
-/** How far under the horizon (sine) the last of its glow goes. */
 const GONE = 0.2;
-/**
- * SECOND SUNS 7: A GLOW ONLY WHERE THE AIR MAKES ONE. How strong, wide and coloured a sun's glow is goes by how much air its light comes through (`airmass` of its height, times the world's depth of air):
- * from HIGH up (25 degrees, as a sine) there is only a narrow pale one, from LOW down (6 degrees) it is the whole evening's, and between them it grows with the way through the air.
- */
 const HIGH = 0.4226;
 const LOW = 0.1045;
-/** How soon a deep air's evening begins, and a thin one's: how far its growing bends from a straight line. At this it grows by nearly the same with every degree in deep air; at a third of it the sky went dark at 12 degrees and light again at 6. */
 const SOONER = 0.6;
-/** How much of the evening's glow a sun `up` high has in air `depth` deep: 0 from HIGH up, 1 from LOW down. */
 function eveningOf(up, depth) {
     if (up >= HIGH)
         return 0;
@@ -1186,29 +1101,22 @@ function eveningOf(up, depth) {
     return depth > 0 ? by(airmass(up)) / by(airmass(LOW)) : 0;
 }
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-/** A sun's colour once its light has come through `mass` of air `depth` deep: as bright as it was, only its colour changed. */
 function through(ink, mass, depth) {
     const of = [0, 8, 16].map((k, i) => ((ink >>> k) & 255) * Math.exp(-TAKEN[i] * mass * depth));
-    // (A blue-white sun goes to yellow through white, as the eye has it, never through green.)
     of[1] = Math.min(of[1], (of[0] + Math.max(of[0], of[2])) / 2);
     const k = 255 / Math.max(1, ...of);
     return (0, engine_1.pixel)(Math.round(of[0] * k), Math.round(of[1] * k), Math.round(of[2] * k));
 }
-/** What of a sun `up` (its sine over level) falls on open ground there: its colour, how strong (0 night, 1 full), and how red (0 to 1). */
 function sunlightAt(sun, up, out) {
     out.red = 1 - smooth(up / LOW_FROM);
     out.ink = sun.plain ? sun.ink : through(sun.ink, airmass(up), sun.depth);
     out.strength = sun.lit * smooth((up + 0.01) / 0.1);
 }
 const GLOWS = [];
-/** The frame's air: how deep, how soft it makes a sun (0 to 1), and what says which way is up, and where the horizon is. */
 const LOOK = { depth: 0, soft: 0, plain: false, ux: 0, uy: 0, uz: 0, dip: 0, ex: 0, ey: 0, ez: 0, nx: 0, ny: 0, nz: 0, turn: 0, wide: 0, along: 0, upward: 0 };
-/** The suns that have a glow to draw. */
 const glows = () => GLOWS.length;
 exports.glows = glows;
-/** What the last picture's air was made of, a number each: the same again, and its glow stands as it was worked out. */
 let MADE_OF = [];
-/** The frame's suns taken: before any sky is drawn. Whether all of it is as it was for the picture before (a view at rest: three pictures of four). */
 function airFrame(f) {
     const of = [f.within, f.dip, f.camK, f.depth, f.dusty ? 1 : 0, f.seed, f.sky, f.dusk, f.white, f.plain ? 1 : 0, ...f.up, ...f.pole, f.cam[3], f.cam[4], f.cam[5], f.cam[6], f.cam[7], f.cam[8], f.cam[9], f.cam[10], f.cam[11]];
     for (const s of f.suns)
@@ -1226,7 +1134,6 @@ function airFrame(f) {
     }
     return same;
 }
-/** The suns' own colours as they were when what is laid with them was last thrown away. A view that turns or goes on leaves them as they are: only as a sun sinks or rises do they change. */
 const INKS_WERE = new Float64Array(exports.MOST_SUNS * 17 + 1);
 function inksMoved() {
     let moved = INKS_WERE[0] !== GLOWS.length;
@@ -1255,10 +1162,8 @@ function takeSuns(f) {
     const soft = Math.min(1, smooth((f.depth - 0.25) / 0.65) + (f.dusty ? 0.3 : 0));
     [LOOK.ux, LOOK.uy, LOOK.uz] = f.up;
     Object.assign(LOOK, { depth: f.depth + (f.dusty ? 0.15 : 0), soft, plain: f.plain, dip: f.dip, turn: (f.seed & 1023) * 0.0061, wide: f.camK * f.camK, along: (1 / (1 + 2.6 * soft)) ** 2, upward: (1 + 0.7 * soft) ** 2 });
-    // (The way of a cell: ahead, and by half heights to the right and down.)
     for (let n = 0; n < 9; n += 1)
         CAM[n] = f.cam[n + 3] * (n < 6 ? f.camK : 1);
-    // (East and north there, for the haze's layers: they stand over the land, not on the screen.)
     let [ex, ey, ez] = [f.pole[1] * f.up[2] - f.pole[2] * f.up[1], f.pole[2] * f.up[0] - f.pole[0] * f.up[2], f.pole[0] * f.up[1] - f.pole[1] * f.up[0]];
     const el = Math.hypot(ex, ey, ez);
     if (el < 1e-6)
@@ -1269,10 +1174,8 @@ function takeSuns(f) {
     [LOOK.nx, LOOK.ny, LOOK.nz] = [f.up[1] * ez - f.up[2] * ey, f.up[2] * ex - f.up[0] * ez, f.up[0] * ey - f.up[1] * ex];
     for (const s of f.suns) {
         const up = s.x * f.up[0] + s.y * f.up[1] + s.z * f.up[2];
-        // (Its height over the horizon that is seen, which from high up is lower than level.)
         const over = up - f.dip;
         const red = 1 - smooth(over / LOW_FROM);
-        // (How far its evening has come: by its height over level, which is what the way through the air goes by. Until it is all there its glow goes in a straight line from the day's to the one it has at LOW.)
         const evening = eveningOf(up, LOOK.depth);
         const atLow = evening < 1 ? 1 - smooth((LOW - f.dip) / LOW_FROM) : red;
         const low = evening * atLow;
@@ -1283,20 +1186,15 @@ function takeSuns(f) {
         if (lit < 0.01)
             continue;
         const between = (high, down) => high + (down - high) * low;
-        /** ...of the glow in the air: `day` with the sun high, then what an evening makes of `high` and `down`. */
         const grown = (day, high, down) => day + (high + (down - high) * atLow - day) * evening;
-        // (By day: a small glow, a little smaller still with the sun overhead.)
         const day = 0.85 + (0.15 * (airmass(Math.max(up, HIGH)) - airmass(1))) / (airmass(HIGH) - airmass(1));
         const ahead = s.x * f.cam[9] + s.y * f.cam[10] + s.z * f.cam[11];
         const coreBy = between(0.007 + 0.011 * soft, 0.008 + 0.007 * soft);
-        // (A core goes with its disc: as the disc sinks behind the edge of the world.)
         const core = 0.98 * smooth((over + 0.012) / 0.016);
         const mass = airmass(over);
         const of = (more) => (f.plain ? s.ink : through(s.ink, mass * more, LOOK.depth));
         const [own, far] = [(0, engine_1.mix)(of(1), f.dusk, (f.dusty ? 0.35 : 0) * low), (0, engine_1.mix)(of(1.7), f.dusk, (f.dusty ? 0.5 : 0.3) * low)];
-        // (By day its glow is the air's own colour, whitened by it; low down its light's, redder outwards.)
         const outer = f.plain ? s.ink : (0, engine_1.mix)((0, engine_1.mix)((0, engine_1.mix)(f.sky, f.white, 0.2), (0, engine_1.mix)(own, f.white, 0.5), 0.2), far, low);
-        // (A red sun's middle is orange, never white: how white a sun is, by how much green there is to its red.)
         const cool = 0.3 + 0.7 * smooth((((s.ink >>> 8) & 255) / Math.max(1, s.ink & 255) - 0.3) / 0.45);
         const pale = f.plain ? (0, engine_1.mix)(s.ink, f.white, 0.4) : (0, engine_1.mix)(own, f.white, between(0.72, 0.15) * cool);
         const hot = (0, engine_1.mix)(own, f.white, between(0.96, 0.8) * cool);
@@ -1315,7 +1213,6 @@ function takeSuns(f) {
         });
     }
 }
-/** Which suns' cores reach within `more` of (u, v) on the screen (half heights from the middle), a bit each: there the core is asked for every cell. */
 function coresNear(u, v, more) {
     let which = 0;
     for (let n = 0; n < GLOWS.length; n += 1) {
@@ -1325,7 +1222,6 @@ function coresNear(u, v, more) {
     }
     return which;
 }
-/** ...reach into the block whose middle is there, `more` a little over half of its diagonal: a circle, and not a square, for in its corners nothing of a core is left (`nearGlow`), and each cell there cost four of the plain sky's. */
 function coresOver(u, v, more) {
     let which = 0;
     for (let n = 0; n < GLOWS.length; n += 1) {
@@ -1336,23 +1232,19 @@ function coresOver(u, v, more) {
     }
     return which;
 }
-/** Whether any does anywhere along that row of it. */
 const coreAcross = (v, more) => GLOWS.some((g) => Math.abs(v - g.sy) < g.reach + more);
 exports.coreAcross = coreAcross;
-/** Whether any does anywhere between `from` and `to` of that row (it may say so where one only comes near). */
 function coreBetween(from, to, v, more) {
     for (const g of GLOWS)
         if (Math.abs(v - g.sy) < g.reach + more && to > g.sx - g.reach - more && from < g.sx + g.reach + more)
             return true;
     return false;
 }
-/** How strong the core of sun `n` alone is at (u, v) on the screen. */
 function coreAt(u, v, n) {
     const g = GLOWS[n];
     const out = (((u - g.sx) * (u - g.sx) + (v - g.sy) * (v - g.sy)) * 9.5) / (g.reach * g.reach);
     return out < 9 ? g.litCore * g.core * Math.exp(-out) : 0;
 }
-/** A sine, from a table of 4,096 of them and a straight line between two: a third of a millionth off at the most, and a fifth of the time. */
 const SINES = Float64Array.from({ length: 4097 }, (_, n) => Math.sin((n / 4096) * Math.PI * 2));
 const TURNS = 4096 / (Math.PI * 2);
 function sine(t) {
@@ -1361,7 +1253,6 @@ function sine(t) {
     const k = n & 4095;
     return SINES[k] + (SINES[k + 1] - SINES[k]) * (at - n);
 }
-/** `Math.exp(-t)` for t from 0 up: a sixteenth of the way from a table, the rest by its series: right to some billionths, and a quarter of the time. */
 const FALLS = Float64Array.from({ length: 1025 }, (_, n) => Math.exp(-n / 16));
 function fall(t) {
     if (!(t < 64))
@@ -1370,7 +1261,6 @@ function fall(t) {
     const f = t - n * 0.0625;
     return FALLS[n] * (1 - f * (1 - f * (0.5 - f * (1 / 6 - f * (1 / 24 - f / 120)))));
 }
-/** How much the haze's layers cut out of a low sun's glow, the way (x, y, z), `over` the horizon: long flat streaks, standing over the land. */
 function layers(x, y, z, over) {
     if (over <= 0 || over > 0.24)
         return 0;
@@ -1381,14 +1271,12 @@ function layers(x, y, z, over) {
     const cut = sine(over * 105 + bend * 2.2 + t * 5) + 0.75 * sine(over * 47 - bend * 3 + t * 11);
     return smooth((cut - 0.35) / 0.7) * (1 - smooth((over - 0.05) / 0.19));
 }
-/** How strong the glow of sun `g` is toward the unit way (x, y, z), `v` its height, 0 to 1, without the core; `streak` how much the haze's layers cut there. */
 function glowOf(g, x, y, z, v, streak) {
     const c = x * g.x + y * g.y + z * g.z;
     const round = Math.max(0, 2 - 2 * c);
     let wide = round;
     let near = round;
     if (g.low > 0) {
-        // (Wide and flat: along the horizon it falls off slowly, upward fast.)
         const h = Math.sqrt(Math.max(1e-9, 1 - v * v));
         const across = Math.max(0, 2 - 2 * Math.min(1, (c - v * g.up) / (h * g.flat)));
         const rise = v - g.up;
@@ -1398,15 +1286,10 @@ function glowOf(g, x, y, z, v, streak) {
     const cut = g.low > 0 ? 1 - 0.62 * g.low * LOOK.soft * streak : 1;
     return 1 - (1 - g.lit * g.lift) * (1 - g.lit * g.wide * fall(Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * fall(Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
 }
-/** ...of sun `n`, toward one way. */
 function glowAt(n, x, y, z) {
     const v = x * LOOK.ux + y * LOOK.uy + z * LOOK.uz;
     return glowOf(GLOWS[n], x, y, z, v, GLOWS[n].low > 0 ? layers(x, y, z, v - LOOK.dip) : 0);
 }
-/**
- * ...of every sun, into `out`: the places `gi`, `gi + step`, ... to `until` of a row of the net whose first is at `row`, those that have none yet (NaN), the numbers of a place side by side. Under the horizon the
- * layers go on as they are on it, so that between two places on either side of it nothing jumps. (A row at a time: asked for one by one, through the ground's own code, the asking cost more than the answer.)
- */
 function glowsRow(out, row, gi, until, step, n) {
     const suns = GLOWS.length;
     const { x0, size, cx, r, v: down, cam, camK } = n;
@@ -1433,9 +1316,7 @@ function glowsRow(out, row, gi, until, step, n) {
             out[at + m] = glowOf(GLOWS[m], x, y, z, v, streak);
     }
 }
-/** How strong each sun's glow is on the cell being drawn: put here, then `lit`. */
 exports.HERE = new Float64Array(exports.MOST_SUNS);
-/** Colour `c` in the glows' steps `key`: four bits a sun. Each sun's colour by how much of the light is its. */
 function laid(c, key) {
     let [ink, sum, dark] = [0, 0, 1];
     for (let n = 0; n < GLOWS.length; n += 1) {
@@ -1449,7 +1330,6 @@ function laid(c, key) {
     }
     return sum === 0 ? c : over(c, ink, 1 - dark);
 }
-/** Colour `c` in the glows HERE, its cell's dither `bayer`. */
 function lit(c, bayer) {
     const off = 0.5 + (bayer - 0.47) * SOFT;
     let key = 0;
@@ -1457,10 +1337,8 @@ function lit(c, bayer) {
         key |= Math.min(exports.STEPS, (exports.HERE[n] * exports.STEPS + off) | 0) << (n * 4);
     return laid(c, key);
 }
-/** Colours laid already, by colour and steps (a place each, the last to come there), four numbers a place: its glows' steps (0: none yet), what it was, and what came of the two. A sky has few of them, over and over. */
 const LAID = new Int32Array(512 * 4);
 const placeOf = (c, key) => (Math.imul(c ^ (key << 19) ^ key, 0x9e3779b1) >>> 23) << 2;
-/** `laid`, from there. */
 function laidOnce(c, key) {
     const at = placeOf(c, key);
     if (LAID[at] !== key || LAID[at + 1] !== (c | 0)) {
@@ -1470,20 +1348,12 @@ function laidOnce(c, key) {
     }
     return LAID[at + 2];
 }
-/** What a cell's dither adds to its steps, by its place in the dither. */
 const OFFS = Float64Array.from(dither_1.BAYER4, (bayer) => 0.5 + (bayer - 0.47) * SOFT);
-/**
- * A plain sky has some hundreds of inks, each in many cells, and nearly all of them in the next picture too: each gets a number, and a row of this table: what comes of it in each step of the glows (four bits a
- * sun, two suns at the most; 0: not known yet). (Told by its number a cell has its colour at one look; asked for by colour and steps it took three.)
- */
 const SHADE = new Int32Array(1 << 18);
-/** Its rows with one sun, and with two. */
 const MOST_SHADES = [0, 4096, 1024];
 const SHADE_INK = new Int32Array(4096);
-/** Where an ink's number is (one more than it; 0: nobody's): by the ink, and on from there. */
 const SHADE_AT = new Uint16Array(8192);
 let shades = 0;
-/** The row of the table that is ink `c`'s, made if there is none; `bits` a row's length (4 a sun). */
 function shadeOf(c, bits) {
     let k = Math.imul(c, 0x9e3779b1) >>> 19;
     while (SHADE_AT[k] !== 0) {
@@ -1503,20 +1373,12 @@ function shadeless() {
     shades = 0;
     SHADE_AT.fill(0);
 }
-/** (Whole numbers with a sign, all of these: an ink over 2 ** 31 goes through floating point and back for every cell it is asked for.) */
 function shaded(at, bits) {
     const c = laid(SHADE_INK[at >> bits] >>> 0, at & ((1 << bits) - 1)) | 0;
     SHADE[at] = c;
     return c;
 }
-/** The dither's sixteen levels in whole numbers: `BAYER4[d] >= turns` is `LEVELS[d] >= turns * 16 - 0.5`. */
 const LEVELS = Int32Array.from(dither_1.BAYER4, (bayer) => Math.round(bayer * 16 - 0.5));
-/**
- * Cells of sky, in their suns' glows: a run of blocks `size` cells wide, their rows `ys` to `ye`, from cell `x` on to `xe` at the most. `net`: the glows at each block's upper corners, one number a
- * sun, from `at` on, and at its lower ones from `under` on. `wide`: over how many blocks, from every so-manieth on, the glows go in one straight line: those are laid at one go, whatever
- * their sky is; `straight`: which of those they do go so in (null: all). No sun's core is in them (`nearRows`). `plain`: the blocks whose sky is not in the picture yet (3 in `plain.is`, from `bi` on), and what it is: its two colours and from which dither on a cell is of
- * the second.
- */
 function litRows(pixels, width, ys, ye, x, xe, size, net, at, under, plain, bi, wide, straight) {
     const suns = GLOWS.length;
     const most = exports.STEPS;
@@ -1533,7 +1395,6 @@ function litRows(pixels, width, ys, ye, x, xe, size, net, at, under, plain, bi, 
     const bits = suns * 4;
     let blocks = 1;
     for (let xs = x; xs <= xe; xs += size * blocks, at += suns * blocks, under += suns * blocks, bi += blocks) {
-        // (Taken one by one, all of these: several at once through a list costs more in here than the cells do.)
         const later = suns < 3 && is[bi] === 3;
         blocks = 1;
         if (later && bi % wide === 0 && xs + size * wide - 1 <= xe && (straight === null || straight[bi / wide] === 1)) {
@@ -1542,7 +1403,6 @@ function litRows(pixels, width, ys, ye, x, xe, size, net, at, under, plain, bi, 
             if (blocks < wide)
                 blocks = 1;
         }
-        // (Three blocks of four are as the one before.)
         let alike = later;
         if (later) {
             if (shades + 2 * wide > MOST_SHADES[suns])
@@ -1571,9 +1431,7 @@ function litRows(pixels, width, ys, ye, x, xe, size, net, at, under, plain, bi, 
             let a = left * exports.STEPS;
             const da = (a10 + (a11 - a10) * part - left) * per;
             if (suns === 1) {
-                // (One sun, as nearly every world has: the same, with nothing asked about another.)
                 if (alike && blocks > 1) {
-                    // (A run of one plain sky: the dither's four columns side by side, each with its own row of colours, nothing asked again from cell to cell.)
                     const one = first[0];
                     const two = second[0];
                     const turns = turn[0];
@@ -1696,14 +1554,9 @@ function litRows(pixels, width, ys, ye, x, xe, size, net, at, under, plain, bi, 
         }
     }
 }
-/** The blocks of one straight line in hand (`litRows`): each one's two rows of SHADE, and from which level of the dither on it is the second. */
 const FIRST_OF = new Int32Array(16);
 const SECOND_OF = new Int32Array(16);
 const TURN_OF = new Int32Array(16);
-/**
- * One cell of sky, its colour `c` and its place in the dither `d`: in the glows `t` of the way from `k`'s numbers at `at` to the next ones there, and the core of each of `cores` (`coresNear`) as it is at
- * the cell's own place on the screen (`u`, `v`).
- */
 function litNear(c, d, k, at, t, cores, u, v) {
     const suns = GLOWS.length;
     let key = 0;
@@ -1717,10 +1570,6 @@ function litNear(c, d, k, at, t, cores, u, v) {
     }
     return key === 0 ? c : laidOnce(c, key);
 }
-/**
- * A block of sky a sun's core reaches into (`cores`: which), its rows `ys` to `ye`, cells `xs` to `xe`: each cell as `litNear` has it. The net's numbers of its corners as in `litRows`; (`cx`, `cy`) the picture's
- * middle and `r` half its height, in cells.
- */
 function nearRows(pixels, width, ys, ye, xs, xe, size, net, at, under, plain, bi, cores, cx, cy, r) {
     const suns = GLOWS.length;
     const later = plain.is[bi] === 3;
@@ -1755,7 +1604,6 @@ function nearRows(pixels, width, ys, ye, xs, xe, size, net, at, under, plain, bi
         }
 }
 const NEAR_KEY = new Int32Array(64);
-/** The sky cells of a block on the line between the ground and the sky (`which`: a bit each, row by row), where no sun's core reaches: each as `litNear` has it. The net's numbers as in `litRows`. */
 function litSome(pixels, width, xs, ys, size, which, net, at, under) {
     const suns = GLOWS.length;
     for (let j = 0; j < size; j += 1) {
@@ -1780,14 +1628,10 @@ function litSome(pixels, width, xs, ys, size, which, net, at, under) {
         }
     }
 }
-/** The way of the cell in hand, in the facing frame (`nearGlow`). */
 const CAM = new Float64Array(9);
-/** How far from a sun its glow is worked out for every cell (the square of it, in its core's widths). */
 const POINT = 2;
-/** A sun's glow at the place (u, v) of the screen, `glow` by the net. At the sun itself the glow comes to a point, which lies between the net's places: there it is worked out, and its core over it. */
 function nearGlow(g, glow, u, v) {
     const k = 1 / Math.sqrt(1 + (u * u + v * v) * LOOK.wide);
-    // (Three of the core's widths off and more there is nothing of it: a five-hundredth of a step.)
     const out = (2 - 2 * (g.ahead + u * g.right + v * g.down) * k) / (g.coreBy * g.coreBy);
     if (out >= 9)
         return glow;
@@ -1800,7 +1644,6 @@ function nearGlow(g, glow, u, v) {
     const up = x * LOOK.ux + y * LOOK.uy + z * LOOK.uz;
     return 1 - (1 - glowOf(g, x, y, z, up, g.low > 0 ? layers(x, y, z, up - LOOK.dip) : 0)) * rest;
 }
-/** The same evenly, with no steps in it (what the sea mirrors is dithered there): `c` red, green and blue, changed in place. */
 function litEven(c) {
     let [r, g, b, sum, dark] = [0, 0, 0, 0, 1];
     for (let n = 0; n < GLOWS.length; n += 1) {
@@ -1819,7 +1662,6 @@ function litEven(c) {
     c[1] = c[1] * dark + (g / sum) * (1 - dark);
     c[2] = c[2] * dark + (b / sum) * (1 - dark);
 }
-/** `from` gone `t` of the way to `to` (0 to 1). */
 function over(from, to, t) {
     const k = (t * 256) | 0;
     const r = (from & 255) + ((((to & 255) - (from & 255)) * k) >> 8);
@@ -1827,10 +1669,8 @@ function over(from, to, t) {
     const b = ((from >>> 16) & 255) + ((((to >>> 16) & 255) - ((from >>> 16) & 255)) * k >> 8);
     return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 }
-/** The clouds' inks (`id`, under FIRE_INKS), each by the steps of the fire on it (nine a sun), two numbers a place: the ink it was (0: not known yet), and what came of it. */
 const FIRE_INKS = 16;
 const FIRED = new Int32Array(FIRE_INKS * 9 ** exports.MOST_SUNS * 2);
-/** How many tones a cloud has (globe.ts DECK_TONES), and for each sun and tone how much of its glow comes through as steps of fire: a low one sets its underside alight, a high one its edge. */
 const TONES = 4;
 const COMES = new Float64Array(exports.MOST_SUNS * TONES);
 function cloudFrame() {
@@ -1839,7 +1679,6 @@ function cloudFrame() {
             COMES[n * TONES + tone] = 8 * (0.45 + 0.55 * g.low) * (1 - ((0.6 - 0.35 * g.low) * tone) / TONES);
     });
 }
-/** A cloud's ink `c`, the `id`th of them, of tone `tone`, before its suns' glows (no core): between `k` from `at` on and the next place there, `t` of the way; `d` the cell's place in the dither. */
 function alight(c, id, tone, k, at, t, d) {
     const suns = GLOWS.length;
     const off = OFFS[d];
@@ -1852,14 +1691,8 @@ function alight(c, id, tone, k, at, t, d) {
     const place = key << 1;
     return FIRED[place] === (c | 0) ? FIRED[place + 1] : fire(c, key);
 }
-/** Each sun's glow at a block's edge, in steps of fire but for the cloud's tone, and how much more by the cell (`fireRows`). */
 const FIRE_FROM = new Float64Array(exports.MOST_SUNS);
 const FIRE_STEP = new Float64Array(exports.MOST_SUNS);
-/**
- * Clouds before their sky, `alight`: a run of blocks `size` cells wide, their rows `ys` to `ye`, from cell `x` to `xe`. `deck`: how thick they are at the blocks' upper corners, from `up` on, and at the lower
- * ones from `low` on, `per` tones to one of it. `far`, from `bi` on: how much of the horizon's haze is in each block's; their `inks`, four hazes a tone. `net`: the glows
- * at the same corners, a number a sun.
- */
 function fireRows(pixels, width, ys, ye, x, xe, size, deck, up, low, per, far, bi, inks, net) {
     const suns = GLOWS.length;
     const from = FIRE_FROM;
@@ -1880,7 +1713,6 @@ function fireRows(pixels, width, ys, ye, x, xe, size, deck, up, low, per, far, b
             const part = (y - ys) / size;
             const left = (d00 + (d01 - d00) * part) * per;
             const by = ((d10 + (d11 - d10) * part) * per - left) / size;
-            // (Its thinnest dither and its thickest end give no cloud: nothing of it on this row.)
             if (left < CLOUD_NONE && left + by * size < CLOUD_NONE)
                 continue;
             const row = (y & 3) << 2;
@@ -1893,11 +1725,9 @@ function fireRows(pixels, width, ys, ye, x, xe, size, deck, up, low, per, far, b
             }
             const i = y * width + xs;
             if (suns === 1) {
-                // (One sun, as nearly every world has.)
                 const glow = from[0];
                 const more = step[0];
                 if (left >= most && left + by * size >= most) {
-                    // (Thick from end to end: one tone.)
                     const through = comes[most - 1];
                     for (let j = 0; j < many; j += 1) {
                         const d = ((xs + j) & 3) + row;
@@ -1941,10 +1771,6 @@ function fireRows(pixels, width, ys, ye, x, xe, size, deck, up, low, per, far, b
         }
     }
 }
-/**
- * All the clouds before a row of blocks' sky, `from` to `to`, whose corners' numbers begin at `up` and `low`: which blocks have any is asked once a corner. `heights`: how far up the sky each corner is. `cores`: the blocks a sun's core
- * reaches into, left to whoever called (null: none).
- */
 function fireRow(pixels, width, ys, ye, x0, x1, size, deck, heights, up, low, least, per, hazes, far, from, to, inks, net, cores) {
     let start = -1;
     let was = deck[up + from] >= least || deck[low + from] >= least;
@@ -1966,9 +1792,7 @@ function fireRow(pixels, width, ys, ye, x0, x1, size, deck, heights, up, low, le
     if (start >= 0)
         fireRows(pixels, width, ys, ye, x0 + start * size, Math.min(x1, x0 + (to + 1) * size - 1), size, deck, up + start, low + start, per, far, start, inks, net);
 }
-/** Thinner than this (in tones) a cloud reaches no cell: the highest place of the dither is 31 of 32. */
 const CLOUD_NONE = 1 / 32;
-/** ...worked out: an ink with each sun's fire over it, in turn. */
 function fire(c, key) {
     let ink = c >>> 0;
     for (let n = 0; n < GLOWS.length; n += 1) {
@@ -1980,36 +1804,26 @@ function fire(c, key) {
     FIRED[key * 2 + 1] = ink;
     return ink | 0;
 }
-/** A cloud before a sun itself (`k` its core: `coreAt`): thin, it hardly dims it; thick, a pale place shows where it is. */
 function burning(c, k, n, thick, bayer) {
     const t = k * (1 - 0.62 * thick);
     const p = Math.min(exports.STEPS, (t * exports.STEPS + 0.5 + (bayer - 0.47) * SOFT) | 0);
     return p === 0 ? c : over(c, GLOWS[n].ramp[p], p / exports.STEPS);
 }
-/**
- * THE LAND IN THAT LIGHT, for any ground that is drawn and then lit (globe.ts's): `warmth` is how much of a low sun's own light falls on a slope (0 to 1), `inWarmth` lays it over the drawn colour.
- * `up` the sun's height over level there, `face` how squarely the slope looks at it (both sines). Long, warm, and on one side of every rise.
- */
 function warmth(n, up, face) {
     const s = SUNS[n];
     if (s === undefined || up <= -0.01 || up >= 0.4)
         return 0;
-    // (The slope in steps, level ground and a gentle one alike; the light itself evenly, or a whole country would warm in one step.)
     const d = (face - up) * 3.2;
     const lean = d < -0.22 ? 0 : d < 0.22 ? 0.34 : d < 0.55 ? 0.67 : 1;
     return s.lit * (1 - smooth(up / 0.4)) * smooth((up + 0.01) / 0.1) * lean;
 }
-/** Steps of it: so fine that none is seen; the clear ones are the slope's (`warmth`). */
 exports.WARMTHS = 16;
-/** For each sun and step: what the ground's red, green and blue are times (of 256), and what is added. */
 const WARM = [0, 1, 2].map(() => new Int32Array((exports.WARMTHS + 1) * 6));
-/** The frame's tables, `within` how far into the air the camera is. */
 function warmFrame(within) {
     const out = { ink: 0, strength: 0, red: 0 };
     for (let n = 0; n < Math.min(WARM.length, SUNS.length); n += 1) {
         const s = SUNS[n];
         const up = s.x * LOOK.ux + s.y * LOOK.uy + s.z * LOOK.uz;
-        // (By its height over the horizon seen, as its own colour in the sky is.)
         sunlightAt(s, Math.max(0.02, up - LOOK.dip), out);
         for (let k = 0; k <= exports.WARMTHS; k += 1)
             for (let i = 0; i < 3; i += 1) {
@@ -2020,13 +1834,11 @@ function warmFrame(within) {
             }
     }
 }
-/** What is bright already (snow) gets no brighter than its light allows, so it keeps its tones: over KNEE only a third of what more there would be. */
 const KNEE = 205;
 const bright = (v, was) => {
     const from = Math.max(KNEE, was & 255);
     return v <= from ? v : Math.min(255, from + (((v - from) * 85) >> 8));
 };
-/** A drawn colour with `w` (0 to 1) of sun `n`'s low light on it. */
 function inWarmth(c, w, n) {
     const k = Math.min(exports.WARMTHS, (w * exports.WARMTHS + 0.5) | 0) * 6;
     if (k === 0)
@@ -2039,34 +1851,9 @@ function inWarmth(c, w, n) {
 },
 12: function (module, exports, require) {
 "use strict";
-/**
- * The site's colour themes, as data.
- *
- * A theme is a name and a map of the `@theme` token names to hexes - nothing else. It is deliberately
- * *not* a stylesheet per theme: the tokens are what every component already asks for (`bg-sun`,
- * `text-ena`), so a theme is the set of values behind those names and switching one is a matter of
- * writing different values onto `<html>`. No component learns that themes exist, and none writes a hex.
- *
- * `DEFAULT_THEME` is the bright theme, the site as it was until 2026-10-22, and its id is still
- * `default` because browsers have it stored. What a visitor who never chose gets is `FALLBACK_THEME`
- * (the dark one) - see below.
- *
- * The contrast floors are the same for every theme and are held by `Temp/check-themes.cjs`: an ink and
- * the surface it sits on must clear 4.5:1, whichever theme is on. A theme that cannot do that is not a
- * theme, it is an unreadable site - so the check runs the arithmetic over every one of them rather
- * than trusting that a dark palette was chosen carefully.
- */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.THEME_TOKEN_NAMES = exports.THEMES = exports.FALLBACK_THEME = exports.OBSERVATORY_THEME = exports.EDITORIAL_THEME = exports.SIGNAL_THEME = exports.CLEMENTINE_THEME = exports.TIGERBREAD_CHARRED_THEME = exports.TIGERBREAD_TOASTED_THEME = exports.TIGERBREAD_CRUMB_THEME = exports.OVERDRIVE_GLITCH_THEME = exports.OVERDRIVE_BLAZE_THEME = exports.OVERDRIVE_VOLT_THEME = exports.OVERDRIVE_EMBER_THEME = exports.MARMALADE_MOSS_THEME = exports.MARMALADE_MAGMA_THEME = exports.MARMALADE_KIWI_THEME = exports.MARMALADE_NECTARINE_THEME = exports.MARMALADE_PISTACHIO_THEME = exports.MARMALADE_PEACH_THEME = exports.SHERBET_MINT_THEME = exports.SHERBET_NIGHT_THEME = exports.SHERBET_PINK_THEME = exports.DARK_THEME = exports.DEFAULT_THEME = exports.DYES = void 0;
 exports.themeById = themeById;
-/**
- * The nine dyes of the "Dyacid Dyes" swatch (docs/design.md), each named once.
- *
- * A theme below says which dye plays which part; it never writes a hex of its own. So changing a dye here
- * changes it in every part it plays, in both themes, and in the stylesheet's copy (`app/theme/tokens.css`,
- * rewritten by `npm run tokens -- --write`). A tenth colour starts here too, and `Temp/check-themes.cjs`
- * holds every theme to this list.
- */
 exports.DYES = {
     black: '#000000',
     nigrosine: '#1a1525',
@@ -2077,9 +1864,6 @@ exports.DYES = {
     rose: '#e6004c',
     emerald: '#28c745',
     white: '#ffffff',
-    // The SHERBET swatch (coolors.co/ffb7e6-ffa1c5-ff9da2-ff987f-ff9368-67dca9-b149aa-c5ff3f), worn only by
-    // the third template. Every one is light except Orchid, so SHERBET's words still borrow Black, Nigrosine
-    // and Royal Blue from the dyes above: Orchid words read on White (4.77:1), not on its own pastels (3:1).
     candy: '#ffb7e6',
     carnation: '#ffa1c5',
     salmon: '#ff9da2',
@@ -2088,26 +1872,15 @@ exports.DYES = {
     mint: '#67dca9',
     orchid: '#b149aa',
     lime: '#c5ff3f',
-    // The cover card's grey (SPEC-music-queues.md, Luke 2026-11-03): the screen of a room while a song plays, a look
-    // of its own in every theme - still retro, a greyish ground with coloured words.
     ash: '#3d3c44',
-    // The stream queue's titles (Luke, 2026-11-02): red, green and blue as words, each a shade that reads on
-    // its theme's window. The dyes themselves fail as words somewhere (Royal Blue 1.9:1 and Rose 3.8:1 on
-    // Nigrosine, Emerald 2:1 on Flavine), so the light windows take the deep pair and the dark ones the light pair.
     deepRed: '#8c0027',
     deepGreen: '#0b521b',
     lightRed: '#ff5c7a',
     lightBlue: '#7ea6ff',
-    // The reader's papers (SPEC-reader.md, Luke 2026-11-11): reading colours chosen for long reading, worn only by the
-    // reader-* tokens. A warm off-White page with Nigrosine words, Nigrosine with a soft lilac-White (less glare than
-    // Pure White for hours of reading), and sepia: a cream page with deep brown words.
     vellum: '#faf8f2',
     moonInk: '#e6e1ee',
     sepiaPaper: '#f4ecd8',
     sepiaInk: '#4b3826',
-    // The MARMALADE swatch (SPEC-themes-marmalade.md, Luke 2026-11-16), worn only by the MARMALADE, OVERDRIVE and TIGERBREAD
-    // templates and CLEMENTINE: orange and green for Luke's partner, pastels, neons and bread. MOSS also borrows SHERBET's Lime.
-    // MARMALADE, light: pastel peaches and pistachios, the stronger NECTARINE and KIWI, and the deep links and chips that read on them.
     peach: '#ffd8bd',
     nectar: '#ffc59e',
     apricot: '#ffa463',
@@ -2127,15 +1900,12 @@ exports.DYES = {
     fern: '#8fe08a',
     kiwi: '#c2f2ad',
     kiwiDeep: '#aae894',
-    // MARMALADE, dark: MAGMA and MOSS, whose windows are coloured rather than black.
     magma: '#351405',
     magmaGlow: '#5e2509',
     magmaDeep: '#250d03',
     moss: '#08231a',
     mossGlow: '#1a5232',
     mossDeep: '#04150c',
-    // OVERDRIVE (and the neons the darks share): near-black windows tinted toward each theme, off-White words, and neons kept
-    // short of full strength (58-75% saturation) so a vibrance-boosted screen pushes them to neon without clipping (SPEC-themes-marmalade.md).
     cream: '#fff0e3',
     mintWhite: '#eafff1',
     lilacWhite: '#f5f1ff',
@@ -2158,7 +1928,6 @@ exports.DYES = {
     amber: '#ffc98e',
     kumquat: '#ffa057',
     gold: '#f6c35e',
-    // TIGERBREAD: the cream crumb, the crust and its crackle, toasted and charred.
     crumb: '#fbefd9',
     crumbDeep: '#f2ddb9',
     crustInk: '#2a1607',
@@ -2176,7 +1945,6 @@ exports.DYES = {
     toastedGlow: '#6b3a19',
     charcoalDesk: '#2a160b',
     toastedPale: '#ffb38a',
-    // CLEMENTINE: the whole fruit, its pith and its leaves.
     clementine: '#ffa74b',
     clementineLight: '#ffb76b',
     pith: '#ffd09a',
@@ -2184,13 +1952,9 @@ exports.DYES = {
     leafGreen: '#17592a',
     limeLeaf: '#b7f06a',
     pithWhite: '#fff3d6',
-    // SIGNAL / BROADCAST (SPEC-media-redesign.md phase 5, DESIGN.md piece 4): a receiver's phosphor. A green-black ground, pale
-    // green words, a mid green for lines. Amber, cyan, neon green and magenta are borrowed from the OVERDRIVE dyes above.
     signalGround: '#030705',
     signalInk: '#b8ffd0',
     signalLine: '#2a8f4c',
-    // EDITORIAL / INDEX (Luke, 2026-12-16; SPEC-media-redesign.md phase 5): a printed index. Warm off-white paper and a paler sheet,
-    // near-black ink, one deep red, and a few quiet tints of the paper for rows, keys and the desk. Worn only by EDITORIAL.
     editorialPaper: '#f4eee1',
     editorialSheet: '#faf6ec',
     editorialShade: '#e8dfca',
@@ -2203,9 +1967,6 @@ exports.DYES = {
     editorialCoral: '#d8654f',
     editorialBuff: '#ead59f',
     editorialStraw: '#f3e4ba',
-    // ARCHIVE / OBSERVATORY (Luke, 2026-12-16; SPEC-media-redesign.md phase 5): a record room at night. Deep blue-blacks from the desk up
-    // to the row under the pointer, the blue its thin frames are ruled in, and a paler blue for quiet words. Its pale ink and its gold are
-    // dyes the site has already (Moon Ink, Gold). Worn only by OBSERVATORY.
     observatoryDesk: '#04070f',
     observatoryPaper: '#0b1224',
     observatoryPanel: '#111a33',
@@ -2214,12 +1975,6 @@ exports.DYES = {
     observatoryLine: '#6379bd',
     observatoryQuiet: '#9ab8ff',
 };
-/**
- * A template with options: one row in the picker, and once it is on, its options listed under it.
- * Each option is still a whole theme with its own id, so storing, booting and applying one is the same
- * as for a template with no options.
- */
-/** The reader's papers and highlight colours: the same in every theme (see `ThemeTokens`). */
 const READER_TOKENS = {
     'reader-light-paper': exports.DYES.vellum,
     'reader-light-ink': exports.DYES.nigrosine,
@@ -2233,11 +1988,6 @@ const READER_TOKENS = {
     'mark-blue': exports.DYES.lightBlue,
     'mark-red': exports.DYES.lightRed,
 };
-/**
- * The bright theme: Flavine windows on the pink desktop. It was the site's only look until the
- * readability pass made the dark theme the fallback; its id stays `default` so a reader who picked it
- * keeps it.
- */
 exports.DEFAULT_THEME = {
     id: 'default',
     label: 'DEBASER',
@@ -2245,29 +1995,17 @@ exports.DEFAULT_THEME = {
     scheme: 'light',
     tokens: {
         ink: exports.DYES.black,
-        // On the default theme the two inks are the same colour. They are still separate tokens, because
-        // a theme that needs them to differ must not have to invent one - see `DARK_THEME`.
         'ink-plate': exports.DYES.black,
-        // White, and White again: on the default theme the bar ink and the field ink coincide, exactly as
-        // `ink` and `ink-plate` do. The tokens are not merged for the same reason - the dark theme needs
-        // them apart, and a bar is a bar in either theme.
         'ink-bar': exports.DYES.white,
-        // Royal Blue, the same hex `ena` carries: the two inks below are the *brand* ink and the *quiet*
-        // ink, and neither is allowed to be a surface's value. Both are the default theme's existing
-        // colours, so a reader who never picks a theme sees exactly what they saw before.
         'accent-ink': exports.DYES.royalBlue,
         'ink-quiet': exports.DYES.nigrosine,
         paper: exports.DYES.white,
         chrome: exports.DYES.nigrosine,
         'chrome-dark': exports.DYES.flavine,
-        // Black, and the same Black the default theme has always drawn its panels in - so this token moves
-        // nothing here. It exists for the dark theme, where `ink` becomes White and a panel that borrowed it
-        // would be a pale screen with Daffodil readouts on it.
         hardware: exports.DYES.black,
         ena: exports.DYES.royalBlue,
         'ena-deep': exports.DYES.nigrosine,
         sun: exports.DYES.daffodil,
-        // The pointed-at row is the plate's Daffodil here, exactly the `hover:bg-sun` it used to be.
         pointed: exports.DYES.daffodil,
         'pointed-quiet': exports.DYES.daffodil,
         'sun-pale': exports.DYES.flavine,
@@ -2287,91 +2025,30 @@ exports.DEFAULT_THEME = {
         ...READER_TOKENS,
         acid: exports.DYES.emerald,
         'acid-pale': exports.DYES.flavine,
-        // The desktop as it has always been: Brilliant Pink with Nigrosine dithered through it. These two
-        // are what `globals.css` used to hold as literals, so the default theme is pixel-identical.
         desktop: exports.DYES.brilliantPink,
         'desktop-dither': exports.DYES.nigrosine,
-        // Royal Blue, which is what the three native controls on this site asked for before it was a token.
         accent: exports.DYES.royalBlue,
     },
 };
-/**
- * The dark theme, and since 2026-10-22 the one a visitor who never chose gets (`FALLBACK_THEME`).
- *
- * Nine colours and no grey is what makes this hard. A dark site usually leans on a grey to be *quiet*
- * in, and there is no grey here; what it has instead is Nigrosine, which is already the desktop's own
- * tile colour and light enough for Pure White to sit on at 17.83:1. So the field becomes Nigrosine,
- * and the two furniture surfaces invert onto the darks.
- *
- * The split ink is the whole trick: **`ink` is Pure White so prose reads on the dark field, and
- * `ink-plate` stays Black** so a label on a Daffodil plate is 17.72:1 rather than the 1.19:1 that
- * white on Daffodil would be. A dark theme that changed one ink would be a dark theme with unreadable
- * buttons, which is why the token pair exists at all.
- *
- * **This theme is a night desktop, not a dark page.** Everything the reader stands on goes dark - the
- * field, the tile behind the windows, the scrollbar's trough, the native controls' own accent - while
- * everything that is *furniture in front of* the reader keeps its dye. A title bar is still Royal Blue, a
- * plate is still Daffodil, and the ink on those is `ink-bar`/`ink-plate`, which do not move. The one
- * thing this theme cannot express, and it is a limit of nine colours rather than of the code: the light
- * theme has two field tones (White and Flavine) and this one has one, so a panel that was *pale* is now
- * the same Nigrosine as the page it sits on and is told apart by its bevel alone.
- */
 exports.DARK_THEME = {
     id: 'dark',
     label: 'NIGROSINE',
-    // The default until 2026-12-01 (R1201-34: TIGERBREAD CRUMB since), so its tip no longer says so.
     note: 'DARK WINDOWS.',
     scheme: 'dark',
     tokens: {
-        // White prose on the Nigrosine field: 17.83:1.
         ink: exports.DYES.white,
-        // Black on Daffodil (17.72:1), Emerald (9.35:1) and Rose (4.47:1) - the plates do not change, so
-        // neither does the ink that reads on them.
         'ink-plate': exports.DYES.black,
-        // White as well, and it is not `paper` wearing another name: a bar is Royal Blue, Rose or Nigrosine
-        // and none of those moves with the theme, so the ink on them must not either. This is the token that
-        // makes a title bar, a chip and a forum row readable in both themes at once.
         'ink-bar': exports.DYES.white,
-        // Daffodil, and it is the dye this theme has to reach for: Royal Blue ink on this field is 1.91:1
-        // (that is the fault this token was added for) and no blue in the palette is light enough to read
-        // on Nigrosine. Daffodil is 15.04:1 here and 17.71:1 on a hardware panel, so a timestamp or a
-        // "debaser.site" byline is legible wherever the field puts it.
         'accent-ink': exports.DYES.daffodil,
-        // Flavine, 16.08:1. Not White, because White is the field ink and a caption that is exactly the
-        // prose colour is not a caption - and not a dark tone either, because a dark caption on a dark
-        // field is the pair this token exists to stop.
         'ink-quiet': exports.DYES.flavine,
-        // The field prose is read on. Nigrosine, not Black: Black is the bevel, and a site with no grey
-        // needs the two darks to stay distinct or every edge disappears.
         paper: exports.DYES.nigrosine,
-        // The disabled plate. Pale, read in the field ink - and that is the only pair that holds in both
-        // themes. A *dark* plate was tried first, because "disabled" reads as pressed in, but the ink that
-        // goes on a dark field (`paper`) flips lightness between themes and so cannot be fixed:
-        // Pure White on Nigrosine is 17.83:1 in the default and Nigrosine on Black is 1.18:1 here, so no
-        // single dark surface works for both. `chrome-dark` is pale in both (Flavine, then Royal Blue) and
-        // this theme's `ink` is White, so the pair holds at 9.34:1. The plate is *faded* rather than
-        // *pressed in*, which is the trade the palette forces and the check is what found.
-        // (2026-10-22, SPEC-readability.md) Both are Black now, under White at 21:1: they were Royal Blue
-        // while this theme was a night copy of the bright one, which painted every read post on the board
-        // blue. In the Gnorp look colour is kept for accents, so "dealt with" is the one dark deeper than
-        // the window instead.
         chrome: exports.DYES.black,
         'chrome-dark': exports.DYES.black,
-        // Black here too, and this is the token the dark theme actually needed: a readout printed on Black
-        // keeps its inks - Emerald 11.90:1, Daffodil 19.56:1, Pure White 21:1 - so the player screens, the
-        // scrims and the reverse-video chips look the same in this theme as in the other one. On this field
-        // Nigrosine is a whisper away (1.28:1), so a panel drawn in `ena-deep` would read as a hole rather
-        // than as an inset screen; Black is the surface that still reads as *drawn on*.
         hardware: exports.DYES.black,
         ena: exports.DYES.royalBlue,
         'ena-deep': exports.DYES.black,
-        // Daffodil and Flavine keep their jobs, but the *fields* they were used for go dark.
         sun: exports.DYES.daffodil,
-        // Royal Blue: the field's own inks read on it (White 9.34:1, Daffodil 7.87:1), where on Daffodil they
-        // were 1.19:1 and 1:1. The cost, accepted: an Emerald or Brilliant Pink name - the GLOW row - is
-        // 4.15:1 / 2.56:1 while its row is pointed at.
         pointed: exports.DYES.royalBlue,
-        // A read post rests on Black here (`chrome-dark`), so it lights up the same Royal Blue as any row.
         'pointed-quiet': exports.DYES.royalBlue,
         'sun-pale': exports.DYES.nigrosine,
         ice: exports.DYES.nigrosine,
@@ -2390,23 +2067,12 @@ exports.DARK_THEME = {
         ...READER_TOKENS,
         acid: exports.DYES.emerald,
         'acid-pale': exports.DYES.nigrosine,
-        // The night desktop: the tile's fill is the field's own Nigrosine and its dither is Black, so the
-        // largest surface on the site is the darkest thing on it and the texture is a black-on-nigrosine
-        // whisper rather than a colour. It cannot be Black with a Nigrosine dither: the dither is what the
-        // eye reads as texture, and Black under Nigrosine squares is 1.28:1 - a tile that reads as flat.
         desktop: exports.DYES.nigrosine,
         'desktop-dither': exports.DYES.black,
-        // Daffodil, because Royal Blue is 1.91:1 against the field this theme sets and a checkbox nobody can
-        // see is a checkbox that is not there. 15.04:1, and it is the dye every plate already wears.
         accent: exports.DYES.daffodil,
     },
 };
-/**
- * SHERBET, the third template: the coolors swatch in `DYES`, in three options that each give its colours
- * different jobs. The pairs a reader reads were measured against the 4.5:1 floor (`npm run contrast`).
- */
 const SHERBET = { label: 'SHERBET', note: 'PASTEL PINKS, MINT, ORCHID AND LIME.' };
-/** Pink windows, Black words, Royal Blue links (5.85:1), coral plates, an Orchid desktop dithered in Carnation. */
 exports.SHERBET_PINK_THEME = {
     id: 'sherbet-pink',
     family: SHERBET,
@@ -2417,18 +2083,15 @@ exports.SHERBET_PINK_THEME = {
         ink: exports.DYES.black,
         'ink-plate': exports.DYES.black,
         'ink-bar': exports.DYES.white,
-        // Not Orchid: Orchid on Candy is 2.99:1. Royal Blue is 5.85:1 on the window, 4.96:1 on a panel.
         'accent-ink': exports.DYES.royalBlue,
         'ink-quiet': exports.DYES.nigrosine,
         paper: exports.DYES.candy,
         chrome: exports.DYES.nigrosine,
         'chrome-dark': exports.DYES.carnation,
         hardware: exports.DYES.black,
-        // Orchid under White words, 4.77:1.
         ena: exports.DYES.orchid,
         'ena-deep': exports.DYES.nigrosine,
         sun: exports.DYES.coral,
-        // Salmon carries the field inks: Black 10.60:1, Royal Blue 4.71:1.
         pointed: exports.DYES.salmon,
         'pointed-quiet': exports.DYES.white,
         'sun-pale': exports.DYES.carnation,
@@ -2453,7 +2116,6 @@ exports.SHERBET_PINK_THEME = {
         accent: exports.DYES.royalBlue,
     },
 };
-/** Nigrosine windows, Candy words, lime links (15.07:1), mint plates, an Orchid desktop dithered in coral. */
 exports.SHERBET_NIGHT_THEME = {
     id: 'sherbet-night',
     family: SHERBET,
@@ -2473,7 +2135,6 @@ exports.SHERBET_NIGHT_THEME = {
         ena: exports.DYES.orchid,
         'ena-deep': exports.DYES.black,
         sun: exports.DYES.mint,
-        // Royal Blue, as in NIGROSINE: Candy 5.85:1, lime 7.89:1, mint 5.51:1 on it.
         pointed: exports.DYES.royalBlue,
         'pointed-quiet': exports.DYES.royalBlue,
         'sun-pale': exports.DYES.nigrosine,
@@ -2498,7 +2159,6 @@ exports.SHERBET_NIGHT_THEME = {
         accent: exports.DYES.lime,
     },
 };
-/** Mint windows, Black words, Royal Blue links (5.51:1), salmon plates, a tangerine desktop dithered in Candy. */
 exports.SHERBET_MINT_THEME = {
     id: 'sherbet-mint',
     family: SHERBET,
@@ -2518,7 +2178,6 @@ exports.SHERBET_MINT_THEME = {
         ena: exports.DYES.orchid,
         'ena-deep': exports.DYES.nigrosine,
         sun: exports.DYES.salmon,
-        // Candy carries the field inks: Black 13.17:1, Royal Blue 5.85:1.
         pointed: exports.DYES.candy,
         'pointed-quiet': exports.DYES.white,
         'sun-pale': exports.DYES.lime,
@@ -2543,9 +2202,7 @@ exports.SHERBET_MINT_THEME = {
         accent: exports.DYES.royalBlue,
     },
 };
-/** MARMALADE, a template of the MARMALADE swatch (SPEC-themes-marmalade.md). Every pair a reader reads clears 4.5:1. */
 const MARMALADE = { label: 'MARMALADE', note: 'PASTEL PEACH AND PISTACHIO, TWO RICH DARKS.' };
-/** Peach windows, Black words, Forest links, apricot plates, a sage desktop dithered in peach. */
 exports.MARMALADE_PEACH_THEME = {
     id: 'marmalade-peach',
     family: MARMALADE,
@@ -2589,7 +2246,6 @@ exports.MARMALADE_PEACH_THEME = {
         accent: exports.DYES.forest,
     },
 };
-/** Pistachio windows, Black words, Rust links, apricot plates, an apricot desktop dithered in pistachio. */
 exports.MARMALADE_PISTACHIO_THEME = {
     id: 'marmalade-pistachio',
     family: MARMALADE,
@@ -2633,7 +2289,6 @@ exports.MARMALADE_PISTACHIO_THEME = {
         accent: exports.DYES.rust,
     },
 };
-/** PEACH made stronger: nectarine windows, Forest links, papaya plates, a fern desktop. */
 exports.MARMALADE_NECTARINE_THEME = {
     id: 'marmalade-nectarine',
     family: MARMALADE,
@@ -2677,7 +2332,6 @@ exports.MARMALADE_NECTARINE_THEME = {
         accent: exports.DYES.forest,
     },
 };
-/** PISTACHIO made stronger: kiwi windows, Rust links, papaya plates, a papaya desktop. */
 exports.MARMALADE_KIWI_THEME = {
     id: 'marmalade-kiwi',
     family: MARMALADE,
@@ -2721,7 +2375,6 @@ exports.MARMALADE_KIWI_THEME = {
         accent: exports.DYES.rust,
     },
 };
-/** Burnt orange-brown windows, Cream words, gold links, neon orange plates, a deeper magma desktop. */
 exports.MARMALADE_MAGMA_THEME = {
     id: 'marmalade-magma',
     family: MARMALADE,
@@ -2765,7 +2418,6 @@ exports.MARMALADE_MAGMA_THEME = {
         accent: exports.DYES.gold,
     },
 };
-/** Forest-green windows, mint-White words, Lime links, neon green plates, a deeper moss desktop. */
 exports.MARMALADE_MOSS_THEME = {
     id: 'marmalade-moss',
     family: MARMALADE,
@@ -2809,9 +2461,7 @@ exports.MARMALADE_MOSS_THEME = {
         accent: exports.DYES.lime,
     },
 };
-/** OVERDRIVE, a template of the MARMALADE swatch (SPEC-themes-marmalade.md). Every pair a reader reads clears 4.5:1. */
 const OVERDRIVE = { label: 'OVERDRIVE', note: 'SLEEK BLACK WINDOWS, NEON WORDS.' };
-/** Warm near-black windows, Cream words, neon orange links and plates, a near-flat desktop. */
 exports.OVERDRIVE_EMBER_THEME = {
     id: 'overdrive-ember',
     family: OVERDRIVE,
@@ -2855,7 +2505,6 @@ exports.OVERDRIVE_EMBER_THEME = {
         accent: exports.DYES.neonOrange,
     },
 };
-/** Green near-black windows, mint-White words, neon green links and plates, kumquat captions. */
 exports.OVERDRIVE_VOLT_THEME = {
     id: 'overdrive-volt',
     family: OVERDRIVE,
@@ -2899,7 +2548,6 @@ exports.OVERDRIVE_VOLT_THEME = {
         accent: exports.DYES.neonGreen,
     },
 };
-/** Blue near-black windows, lilac-White words, cyan links, neon orange plates. */
 exports.OVERDRIVE_BLAZE_THEME = {
     id: 'overdrive-blaze',
     family: OVERDRIVE,
@@ -2943,7 +2591,6 @@ exports.OVERDRIVE_BLAZE_THEME = {
         accent: exports.DYES.cyan,
     },
 };
-/** Green near-black windows, mint-White words, magenta links, neon green plates and captions. */
 exports.OVERDRIVE_GLITCH_THEME = {
     id: 'overdrive-glitch',
     family: OVERDRIVE,
@@ -2987,9 +2634,7 @@ exports.OVERDRIVE_GLITCH_THEME = {
         accent: exports.DYES.magenta,
     },
 };
-/** TIGERBREAD, a template of the MARMALADE swatch (SPEC-themes-marmalade.md). Every pair a reader reads clears 4.5:1. */
 const TIGERBREAD = { label: 'TIGERBREAD', note: 'CRUMB, CRUST AND CHAR.' };
-/** Cream crumb windows, crust-brown words and links, golden plates, the crust desktop with its crackle. */
 exports.TIGERBREAD_CRUMB_THEME = {
     id: 'tigerbread-crumb',
     family: TIGERBREAD,
@@ -3034,7 +2679,6 @@ exports.TIGERBREAD_CRUMB_THEME = {
         accent: exports.DYES.crust,
     },
 };
-/** Toasted-brown windows, Crumb words, gold links, golden plates, on the crackled crust. */
 exports.TIGERBREAD_TOASTED_THEME = {
     id: 'tigerbread-toasted',
     family: TIGERBREAD,
@@ -3079,7 +2723,6 @@ exports.TIGERBREAD_TOASTED_THEME = {
         accent: exports.DYES.gold,
     },
 };
-/** Charcoal windows (EMBER's black), Crumb words, neon orange links, gold captions, a near-flat charcoal desktop. */
 exports.TIGERBREAD_CHARRED_THEME = {
     id: 'tigerbread-charred',
     family: TIGERBREAD,
@@ -3123,7 +2766,6 @@ exports.TIGERBREAD_CHARRED_THEME = {
         accent: exports.DYES.neonOrange,
     },
 };
-/** Clementine windows, Black words, dark leaf links, lime-leaf plates, a leaf-green desktop dithered in clementine. */
 exports.CLEMENTINE_THEME = {
     id: 'clementine',
     label: 'CLEMENTINE',
@@ -3166,7 +2808,6 @@ exports.CLEMENTINE_THEME = {
         accent: exports.DYES.leafDark,
     },
 };
-/** SIGNAL / BROADCAST: pale-green words on a green-black receiver, amber captions, cyan links, neon-green plates, scanlines over everything. */
 exports.SIGNAL_THEME = {
     id: 'signal',
     label: 'SIGNAL',
@@ -3209,10 +2850,6 @@ exports.SIGNAL_THEME = {
         accent: exports.DYES.neonGreen,
     },
 };
-/**
- * EDITORIAL / INDEX: a printed catalogue. Warm off-white paper, near-black ink, one deep red for every key, link and title, and
- * thin rules (`globals.css`); no scanlines, no glow. The plates are pale straw with near-black words, so the red stays the one accent.
- */
 exports.EDITORIAL_THEME = {
     id: 'editorial',
     label: 'EDITORIAL',
@@ -3255,11 +2892,6 @@ exports.EDITORIAL_THEME = {
         accent: exports.DYES.editorialRed,
     },
 };
-/**
- * ARCHIVE / OBSERVATORY: an observatory's record room at night. Deep blue-black paper, pale ink, gold for every key and title, cool
- * blue for what is quiet and for the keyboard's ring. Its rules and MEDIA's card frames are thin and blue (`globals.css`);
- * nothing glows and nothing is drawn. `acid` is the pale ink, not gold: a gold key turns to it under the pointer.
- */
 exports.OBSERVATORY_THEME = {
     id: 'observatory',
     label: 'OBSERVATORY',
@@ -3302,17 +2934,7 @@ exports.OBSERVATORY_THEME = {
         accent: exports.DYES.gold,
     },
 };
-/**
- * The theme a visitor who never chose one gets: TIGERBREAD CRUMB since 2026-12-01 (R1201-34; Luke, of his own settings: "identify
- * these preferances and default them for all users", then "The look only" and "Everyone once"). It was the dark one (NIGROSINE)
- * from 2026-10-22 (SPEC-readability.md).
- *
- * The ids stay `default` and `dark` because they are what browsers have stored. The reset that puts everyone on this once is
- * the storage key's `.v3` (`./theme-slot.ts`). `app/theme/tokens.css`'s `@theme` block holds this theme's values (generated by
- * `npm run tokens -- --write`), so the first paint is already right.
- */
 exports.FALLBACK_THEME = exports.TIGERBREAD_CRUMB_THEME;
-/** The picker's order: the fallback first, so the list opens on what the site opens in (its family, TIGERBREAD, with it). */
 exports.THEMES = [
     exports.TIGERBREAD_CRUMB_THEME,
     exports.TIGERBREAD_TOASTED_THEME,
@@ -3340,7 +2962,6 @@ exports.THEMES = [
 function themeById(id) {
     return exports.THEMES.find((theme) => theme.id === id) ?? exports.FALLBACK_THEME;
 }
-/** The token names, so the applier and the check walk the same list. */
 exports.THEME_TOKEN_NAMES = Object.keys(exports.DEFAULT_THEME.tokens);
 
 },
@@ -4517,7 +4138,7 @@ module.exports = function walk(P, V, Q) {
     if (digging && now - digging > 0) { digging = now + 450; const p = P.meet(cam, 0, 0, 9); if (p) P.dig(p[0], p[1], [Math.sin(cam.yaw), -Math.cos(cam.yaw)]); }
     // (Nothing halts the page: what the helpers have worked out is handed to the card a little at a time; and where the card is too slow, less grows far off, the same things first.)
     C.hand(Math.max(2.5, dt * 150)); const mid = runs.slice().sort((a, b) => a - b)[runs.length >> 1]; if (weak === false && (/swiftshader|llvmpipe|software|basic render/i.test(C.name) || (runs.length > 40 && mid > 110))) { weak = true; S.ahead = 24; S.looks = 1; S.fine = 0.5; S.sharp = 0.6; size = Math.min(size, 0); fit(); $('say').textContent = 'No graphics card here, or a very slow one: the valley is drawn with fewer looks, and less grows far off.'; }
-    if (weak !== true && stats.card !== null) { slow += (stats.card - slow) * 0.05; if (slow > 9 && S.fine > 0.5) S.fine -= 0.004; else if (slow < 6 && S.fine < 1) S.fine += 0.002; }
+    if (weak !== true && stats.card !== null) { slow += (stats.card - slow) * 0.05; if (slow > 9 && S.fine > 0.5) S.fine -= 0.004; else if (slow > 10 && S.looks > 1) { S.looks = 1; slow = 8; } /* (still too slow: a cell is then looked at once and not four times, only its edges oftener) */ else if (slow < 6 && S.fine < 1) S.fine += 0.002; }
     cam.mist = mistAt(hour); P.draw(cam); if (!first && stats.wait === 0 && C.waits() === 0) { first = performance.now(); P.first = first - P.begun; }
     if (tell) { const m = runs.slice().sort((a, b) => a - b), at = (k) => m[Math.min(m.length - 1, Math.floor(m.length * k))].toFixed(1); $('tell').textContent = `${C.name}\ncard ${stats.card === null ? (C.clocked ? '...' : 'not told by this browser') : `${stats.card.toFixed(1)} ms`}   page ${stats.cpu.toFixed(1)} ms   from picture to picture ${at(0.5)} ms, one in twenty ${at(0.95)}, most ${at(1)}\n${(C.counts.tris / 1e6).toFixed(2)} million faces in ${C.counts.draws} lots   ${Math.round(C.bytes / 1e6)} MB   ${stats.wait} squares awaited\nmade in ${(P.made / 1000).toFixed(1)} s, whole picture after ${first ? ((first - P.begun) / 1000).toFixed(1) : '...'} s   hour ${hour.toFixed(2)}   ${cam.x.toFixed(0)}, ${cam.y.toFixed(0)}, ${(up ?? 0).toFixed(0)} m up`; } else if ($('tell').textContent) $('tell').textContent = '';
   }
