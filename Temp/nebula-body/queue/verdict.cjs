@@ -1,0 +1,2 @@
+// What the laptop lane says of a command in this folder, asked only, nothing run: node verdict.cjs <remote-lane.cjs> "<command>"
+const L = require(process.argv[2]); L.classifyWide(process.argv[3], process.cwd()).then((v) => { console.log(v === null || v === undefined ? 'NOTHING' : v.skip ? `REFUSED: ${v.skip}` : `TAKES IT: ${JSON.stringify({ ...v, extra: undefined }).slice(0, 200)}`); process.exit(0); }, (e) => { console.log('threw', e.message.slice(0, 300)); process.exit(1); });
