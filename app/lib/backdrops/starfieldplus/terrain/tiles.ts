@@ -103,6 +103,8 @@ export type WorldTiles = {
   easing?: Tile[];
   taken?: number;
   late?: Set<Tile>;
+  /** How many of its roots are baked anew before it is first shown (`bakeUnseen`). */
+  unseen?: number;
 };
 
 /**
@@ -245,6 +247,9 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     born: -Infinity,
     used: 0,
     asked: false,
+    // (Given from the first: a tile that got them only when land came was another sort of thing to the engine, which threw away its compiled sampling for it, a picture of 40 ms.)
+    again: null,
+    turn: null,
   };
 }
 
@@ -833,6 +838,18 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
 }
 
 /* ------------------------------------------------------------------ land that comes after its tiles were baked */
+
+/** Tiles no picture has drawn yet, baked anew at once where grown land came in meanwhile (true: there was some to do; a tile a call): nothing of the old ground is there to ease out. */
+export function bakeUnseen(wt: WorldTiles): boolean {
+  const next = wt.roots.findIndex((_, n) => n >= (wt.unseen ?? 0));
+  if (next < 0) {
+    wt.taken = wt.tick;
+    return false;
+  }
+  wt.unseen = next + 1;
+  bakeTile(wt.world, wt.roots[next], wt.roots[next].born, wt.rivers);
+  return true;
+}
 
 /** How long a tile's old ground takes to give way to the new (seconds of the clock). */
 const TURNS = 0.8;

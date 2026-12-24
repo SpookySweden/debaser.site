@@ -8,7 +8,7 @@ const [name, file, at = '0.4', pictures = '30'] = process.argv.slice(2);
 const stop = (why) => { console.log(`RED ${name} on: ${why}`); process.exit(1); };
 if (process.env.FLEET !== '1') stop('only on GitHub: it changes the files it stands in');
 if (file !== '-') {
-  const f = path.join('app/lib/backdrops', file), was = fs.readFileSync(f, 'utf8'), [box, key = 'on'] = name.split('.'), now = was.replace(new RegExp(`(${box}(?:: [^=]*)? = \\{[^}]*?\\b${key}: )false`), '$1true'); // (`GROWN.dry`: one of several in a box.)
+  const f = path.join('app/lib/backdrops', file), was = fs.readFileSync(f, 'utf8'), [box, key = 'on'] = name.split('.'), now = was.replace(new RegExp(`(${box}(?:: [^=]*)? = \\{[^}]*?\\b${key}: )false`), '$1true').replace(name === 'GROWN.thirst' ? 'GROWN.thirst = { on: false };' : '\0', 'GROWN.thirst = { on: true };'); // (`GROWN.dry`: one of several in a box; `GROWN.thirst`: a box in a box, filled in thirst.ts.)
   if (now === was) stop(`no "${box} = { ${key}: false" in ${file}`);
   fs.writeFileSync(f, now);
 }

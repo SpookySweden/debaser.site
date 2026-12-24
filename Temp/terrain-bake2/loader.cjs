@@ -25,6 +25,8 @@ function switched(text) {
   let t = text;
   for (const one of (process.env.SWITCH_ON ?? '').split(',').filter(Boolean)) {
     const [name, key] = one.split('.');
+    // (GROWN.thirst is a box in a box, filled where it is a law of its own: thirst.ts.)
+    if (one === 'GROWN.thirst') t = t.replace('GROWN.thirst = { on: false };', 'GROWN.thirst = { on: true };');
     t = t.replace(new RegExp(`(export const ${name}(?:: [^=]*)? = \\{[^}]*?\\b${key}: )false`), '$1true');
   }
   return t;

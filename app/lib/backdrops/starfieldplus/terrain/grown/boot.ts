@@ -17,4 +17,5 @@ if (typeof Worker !== 'undefined') {
   });
   landHand.see = hand.see;
   landHand.landOf = hand.landOf;
+  landHand.gaveUp = hand.gaveUp;
 }

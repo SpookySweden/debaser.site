@@ -47,9 +47,9 @@ import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenB
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
-import { GROWN, growFor } from './grown/switch';
+import { GROWN, growFor, landAwaited } from './grown/switch';
 import { strongAt } from './grown/thirst';
-import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, landTurns, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, bakeUnseen, faceOf, finest, landTurns, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
@@ -96,7 +96,7 @@ export type TerrainState = {
   /** Motion off: every picture stands alone, so a world is made, and its tiles and rivers baked, before it is shown (`terrainDraw`). */
   whole?: boolean;
   /** ...the one being made, and those made whose tiles no frame has drawn yet. */
-  making?: { key: string; steps: Generator<undefined, World | null>; at: number };
+  making?: { key: string; steps: Generator<undefined, World | null>; at: number; /** Made, and waiting for its grown land (`landAwaited`) since then. */ waits?: { world: World; since: number } };
   made?: Map<string, WorldTiles>;
   /** T5: draw no rivers or lakes (the checks that hold the sea and land to planet.ts's). */
   riversOff?: boolean;
@@ -263,9 +263,24 @@ function madeSome(ts: TerrainState, key: string, systems: readonly StarSystem[],
   if (ts.making?.key !== key) ts.making = { key, steps: newWorld(ts, systems, system, planet, moon), at: -Infinity };
   // (Asked more than once a frame: one share of it each frame.)
   if (from - ts.making.at < MAKE_GAP) return null;
+  const { waits } = ts.making;
+  if (waits !== undefined) {
+    ts.making.at = from;
+    const tiles = ts.made?.get(waits.world.key);
+    if (tiles !== undefined && (landAwaited(waits.world, tiles, waits.since, from) || (GROWN.rain && bakeUnseen(tiles)))) return null;
+    ts.worlds.set(key, waits.world);
+    ts.making = undefined;
+    return waits.world;
+  }
   do {
     const step = ts.making.steps.next();
     if (step.done === true) {
+      // (LAND GROWN BY RAIN: whatever is drawn of a world is of one land.)
+      if (GROWN.rain && step.value !== null) {
+        ts.making.waits = { world: step.value, since: from };
+        ts.making.at = now0();
+        return null;
+      }
       ts.worlds.set(key, step.value);
       ts.making = undefined;
       return step.value;
@@ -2555,7 +2570,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             sGv[s] = b * 0.8 + high * 3;
             steepAt = steep;
           }
-          if (steep > -0.5) {
+          // (The warm-up goes through a steep face's sums whatever stands there: met for the first time beside a grown valley they cost two pictures of 40 ms.)
+          if (steep > -0.5 || (warming && (gi & 3) === 0)) {
             const high = (H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11) * RELIEF * RELIEF_NEAR;
             // (Along the face: whichever of the planet's axes runs most along it, so no face meets its bands end on.)
             const tx = Math.abs(qy * gz - qz * gy);
@@ -4986,7 +5002,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     if (darkens) darkRow(bj);
     if (evening) warmRow(bj);
   }
-  if (warmed < WARMS * WARM_EVERY && !warming && width * height > BIG_SCREEN) warmUp(ts, w, now);
+  if (warmed < WARMS * WARM_EVERY && !warming && (GROWN.rain || width * height > BIG_SCREEN)) warmUp(ts, w, now);
   // BAKE2: what this draw asked for goes to the helpers now, not at the start of the next frame (the descent's hops, one frame each).
   if (!warming) sendMore(wt, now.clock, frame);
   return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest, near: nearBand };

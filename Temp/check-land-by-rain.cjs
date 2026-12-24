@@ -22,7 +22,7 @@
  *   SHARE     a helper takes the tiles that have come in between two short slices of a piece: never more than a slice's steps in a row
  *   WANT      coarse before fine, a child only once its parents are in, never more than one out; what is no longer wanted is let go
  *   FALL      while one looks from orbit REGION and COUNTRY are grown, so that straight down nothing is left to do; in a fall aside one helper alone grows, one piece at a time, with a rest after each, and nothing
- *             it will not see; in the first second on the ground only what lies under him
+ *             it will not see; in the first moment on the ground only what lies under him; from orbit both helpers, in a fall and after it one alone
  *   LIMIT     kept land stays under its limit in number and in bytes, the farthest going first
  *   ASK       a place answers with the finest land that is in, the coarser where it is not, the whole world's always; from one fineness to the next without a jump
  *   OFF       shipped off; off, a drawn world asks for nothing, and the pages' own code holds none of it but the switch
@@ -270,7 +270,7 @@ async function handed(L, claim) {
   const at = (a, high) => { t += 100; hand.see(w, wt, { x: Math.cos(a), y: 0.1, z: Math.sin(a), high }); take(); };
   // (Standing where it is: every piece answered, and time for the helper's rests to go by.)
   const out = () => helpers.reduce((n, h) => n + h.todo.length, 0); let here = [0, 3];
-  const rest = (looks = 120) => { for (let k = 0; k < looks; k += 1) { for (const h of helpers) answer(h); take(); assert.equal(out(), 0, 'FALL: no rest between two pieces'); at(...here); assert.ok(out() <= 1, 'WANT: more than one piece out'); if (out() === 0 && hand.told.want === 0) return; } };
+  const rest = (looks = 120) => { for (let k = 0; k < looks; k += 1) { for (const h of helpers) answer(h); take(); const far = here[1] > 1; /* (From out in space both helpers grow, with hardly a rest: a picture is cheap there.) */ if (!far) assert.equal(out(), 0, 'FALL: no rest between two pieces'); at(...here); assert.ok(out() <= (far ? 2 : 1), 'WANT: more pieces out than helpers may grow'); if (out() === 0 && hand.told.want === 0) return; } };
   const go = (a, high) => { here = [a, high]; at(a, high); };
   if (claim === 'FALL') {
     go(0, 3); rest(); const before = sent.filter((n) => n >= 0); const by = [1, 2].map((l) => before.filter((n) => ball.whereIs(n).l === l).length); assert.ok(by[0] >= 4 && by[1] >= 9, `FALL: ${by} grown while one looks from orbit`);
@@ -280,8 +280,8 @@ async function handed(L, claim) {
     while (high > 0.014) { high *= 0.95; const had = sent.length; go(1.2, high); if (sent.length > had) assert.ok(t - done >= live.REST_MS, 'FALL: no rest between two pieces'); most = Math.max(most, out()); assert.ok(most <= 1, `FALL: ${most} pieces out in a fall`); for (const h of helpers) if (h.todo.length > 0) { answer(h); done = t; } take(); assert.equal(out(), 0, 'FALL: no rest between two pieces'); }
     inFall.push(...sent); const l = Math.hypot(1, 0.1); const seen = new Set(live.wantedAt([Math.cos(1.2) / l, 0.1 / l, Math.sin(1.2) / l], 0.001)); assert.ok(inFall.length > 5 && inFall.every((n) => seen.has(n)), 'FALL: a piece that will not be seen');
     // Down at a place not grown at all: the first second only what lies under him.
-    go(2.6, 0.03); go(2.6, 0.02); go(2.6, 0.014); go(2.6, 0.014); sent.length = 0; const q = [Math.cos(2.6) / l, 0.1 / l, Math.sin(2.6) / l]; const from = t; while (t - from < 700) { go(2.6, 0.014); for (const h of helpers) answer(h); take(); } for (const n of sent) { const p = ball.whereIs(n), m = Lib.point(L, p.f, p.a0 + p.side / 2, p.b0 + p.side / 2); assert.ok(Math.hypot(...m.map((v, i) => v - q[i])) < p.side * 0.5 + 0.031, 'FALL: more than what is under him in the first second down'); }
-    const few = sent.length; rest(); assert.ok(sent.length > few + 5, 'FALL: the rest after that'); say('FALL', `${by[0]} REGION and ${by[1]} COUNTRY from orbit, then nothing on the way straight down; aside, ${inFall.length} pieces in the fall, never more than one out, with a rest after each; ${few} in the first second down, ${sent.length - few} after`); return;
+    go(2.6, 0.03); go(2.6, 0.02); go(2.6, 0.014); go(2.6, 0.014); sent.length = 0; const q = [Math.cos(2.6) / l, 0.1 / l, Math.sin(2.6) / l]; const from = t; while (t - from < 300) { go(2.6, 0.014); for (const h of helpers) answer(h); take(); } for (const n of sent) { const p = ball.whereIs(n), m = Lib.point(L, p.f, p.a0 + p.side / 2, p.b0 + p.side / 2); assert.ok(Math.hypot(...m.map((v, i) => v - q[i])) < p.side * 0.5 + 0.031, 'FALL: more than what is under him in the first second down'); }
+    const few = sent.length; rest(); assert.ok(sent.length > few + 5, 'FALL: the rest after that'); say('FALL', `${by[0]} REGION and ${by[1]} COUNTRY from orbit, then nothing on the way straight down; aside, ${inFall.length} pieces in the fall, never more than one out, with a rest after each; ${few} in the first moment down, ${sent.length - few} after`); return;
   }
   go(0, 0.014); assert.deepEqual(sent, [-1], 'WANT: the whole world first, by one helper'); rest(); const kept = hand.landOf(w).kept;
   const names = sent.slice(1); const levels = names.map((n) => ball.whereIs(n).l); const by = [1, 2].map((l) => levels.filter((v) => v === l).length); assert.ok(by.every((v) => v > 0)); const want = live.wantedAt([Math.cos(0) / Math.hypot(1, 0.1), 0.1 / Math.hypot(1, 0.1), 0], 0.014); assert.ok(want.every((n) => kept.has(n)), 'WANT: all that was wanted is in');

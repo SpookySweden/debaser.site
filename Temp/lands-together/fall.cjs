@@ -1,0 +1,33 @@
+// THE GATE (FEEDBACK 04:30Z): is the finest land there when he lands? For the laptop, alone: about a minute.   node Temp/lands-together/fall.cjs [--seconds 2,3] [--look 2] [--world temperate:3] [--rounds 2]
+// A world is met as the site meets it: made a slice a picture, its coarse land awaited (the planet keeps its old look till then), shown; looked at from orbit for `look` seconds; then a fall of so many seconds to standing height,
+// a rest, and a slow drag. 384 x 216, the site's own drawing, two helper threads that bake and grow, every land on; and the same with every land off (`today`). Each fall is a process of its own, one after another.
+// WHOLE: when the last finest piece that belongs to the landing place is in, from touching the ground (under 0: before it). The helpers are started before the clock: here they compile the code first, in a browser it is a file.
+// (Nothing is fetched and no other tool is called; what it reads is this branch's own code: Temp/lands-together, terrain-readable, terrain-bake2, land-by-rain.)
+const { spawnSync } = require('node:child_process'); const path = require('node:path'); const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; };
+const [W, H] = [384, 216]; const REST = 4, DRAG = 5; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const at = (v, q) => { const s = [...v].sort((a, b) => a - b); return s.length === 0 ? 0 : s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
+async function one(on, seconds, look, name, place) {
+  const B = require('./lib.cjs'); const L = B.open(on === 'today' ? 'none' : 'all', { read: true }); const got = L.bench.worldOf(L, null, 0, name); const { TL, T, G } = L; L.C.makeWeather();
+  const { makeShim } = require('../land-by-rain/shim.cjs'); const Shim = makeShim(); const ready = [new Shim(), new Shim()]; await sleep(3500); const made = () => ready.shift() ?? new Shim();
+  const hand = on === 'today' ? null : L.live.makeLandHand(); if (hand !== null) { Object.assign(L.switch.landHand, { see: hand.see, landOf: hand.landOf, gaveUp: hand.gaveUp }); }
+  const pool = L.BAKE.createBakePool(() => (hand === null ? made() : hand.tap(made())), { idleMs: 60_000 }); TL.bakeHand.start = () => pool;
+  const ts = Object.assign(T.makeTerrainState(), { sliced: true }); const px = new Uint32Array(W * H); const palette = L.bench.paletteOf(L); const fov = 0.5; const { g, t } = place; const from = 2.4, to = 1.012;
+  const ask = () => G.terrainWorld(ts, L.systems, got.system, got.planet); const took = { orbit: [], fall: [], rest: [], drag: [] }; const t0 = performance.now(); let shown = null, whole = null, tiles = null, worst = 0; let w = null;
+  while (w === null) { w = ask(); if (w === null) await sleep(16 - 4); if (performance.now() - t0 > 20000) throw new Error('never shown'); } shown = (performance.now() - t0) / 1000;
+  const cam = T.makeCamera(...g, ...t, from, 0.003); const basis = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 }; const old = L.has.includes('rain') ? [...ts.made?.values() ?? []].length : 0; void old;
+  const t1 = performance.now(); let next = t1, last = t1; let need = null;
+  for (;;) {
+    const s = (performance.now() - t1) / 1000 - look; if (s > seconds + REST + DRAG) break; const f = Math.max(0, Math.min(1, s / seconds)); cam.lhAim = Math.log(from - 1) + (Math.log(to - 1) - Math.log(from - 1)) * f; if (f < 1) cam.lh = cam.lhAim; if (s > seconds + REST) T.cameraPan(cam, 0, 0.0008);
+    const now = performance.now(); for (let k = Math.min(6, Math.max(1, Math.round((now - last) / 16.7))); k > 0; k -= 1) T.cameraStep(cam, 1 / 60, fov); last = now; cam.idle = -1e9; T.cameraBasis(cam, basis);
+    const a = performance.now(); const st = T.terrainDraw(ts, w, px, W, H, { cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: g[0] * 0.7 + 0.2, ly: g[1] * 0.7 + 0.3, lz: g[2] * 0.7, spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: palette['light-blue'], sun: palette.flavine, airHeight: got.body.air, palette, clock: 100 + s, manmade: false, fovHalf: fov, camera: { ...basis }, bakeMs: T.BAKE_MS, weather: null });
+    took[s < 0 ? 'orbit' : f < 1 ? 'fall' : s < seconds + REST ? 'rest' : 'drag'].push(performance.now() - a);
+    if (hand !== null) { const land = hand.landOf(w); need ??= L.live.wantedAt(g, to - 1); if (whole === null && need.every((n) => land.kept.has(n))) whole = s - seconds; if (f === 1) worst = Math.max(worst, need.filter((n) => !land.kept.has(n)).length); }
+    if (f === 1 && s < seconds + REST) { const wt = [...ts.seen.values()][0].tiles; if (st.wanted === 0 && !TL.landTurns(wt)) tiles ??= s - seconds; else tiles = null; }
+    next = Math.max(next + 1000 / 60, performance.now()); await sleep(Math.max(0, next - performance.now()));
+  }
+  pool.end(); console.log(`GOT ${JSON.stringify({ shown, whole, tiles, missing: worst, need: need?.length ?? 0, ...Object.fromEntries(Object.entries(took).map(([k, v]) => [k, [at(v, 0.5), at(v, 0.95), at(v, 1), v.filter((x) => x > 33).length]])) })}`); process.exit(0);
+}
+if (args.includes('--one')) { const j = JSON.parse(opt('one')); one(j.on, j.seconds, j.look, j.name, j.place).catch((e) => { console.error(e); process.exit(1); }); }
+else {
+  const B = require('./lib.cjs'); const { find } = require('./places.cjs'); const L = B.open('all'); const w = B.world(L, opt('world', 'temperate:3')); const p = find(L, w, 'side', 0); const look = +opt('look', 2); const f = (v) => (v === null || v === undefined ? '-' : v.toFixed(1)); const s2 = (v) => (v === null || v === undefined ? 'not in time' : `${v.toFixed(2)} s`);
+  for (const seconds of opt('seconds', '2,3').split(',').map(Number)) { console.log(`\nA FALL OF ${seconds} s after ${look} s in orbit (${w.id})`); for (let r = 0; r < +opt('rounds', 1); r += 1) for (const on of ['together', 'today']) { const run = spawnSync(process.execPath, [__filename, '--one', JSON.stringify({ on, seconds, look, name: w.id, place: { g: p.g, t: p.t } })], { encoding: 'utf8' }); const line = run.stdout.split('\n').find((l) => l.startsWith('GOT ')); if (line === undefined) throw new Error(run.stderr.slice(-1200)); const g = JSON.parse(line.slice(4)); console.log(`  ${on.padEnd(9)} shown after ${s2(g.shown)}; ${on === 'today' ? '' : `the landing place WHOLE ${s2(g.whole)} from touching the ground (${g.need} pieces, ${g.missing} missing on landing); `}the last tile ${s2(g.tiles)}`); for (const k of ['orbit', 'fall', 'rest', 'drag']) console.log(`      ${k.padEnd(6)} middle ${f(g[k][0])}, one in twenty ${f(g[k][1])}, slowest ${f(g[k][2])} ms, ${g[k][3]} over 33`); } }
+}
