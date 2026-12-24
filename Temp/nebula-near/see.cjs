@@ -1,7 +1,7 @@
 /*
  * PICTURES OF ONE CLOUD, every cell looked at from where the eye truly is, on near-black, in the page's own dots (`kept.ts` paint, its inks and its scatter).
  *   node Temp/nebula-near/see.cjs <name> size=600x323 cols=3 big=2 [hands=4] <picture> <picture> ...
- * A picture: `label:law=new,eye=x;y;z,at=x;y;z[,set.name=number ...]`; `far=2.6`: from so far off its middle along `eye` as a way. law=old: today's look (as far as one cell each can show it).
+ * A picture: `label:law=new,eye=x/y/z,at=x/y/z[,set.name=number ...]`; `far=2.6`: from so far off its middle along `eye` as a way. law=old: today's look (as far as one cell each can show it).
  */
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 const fs = require('node:fs'), path = require('node:path');
@@ -9,7 +9,7 @@ const args = isMainThread ? process.argv.slice(2) : workerData.args;
 const opt = Object.fromEntries(args.slice(1).filter((a) => /^\w+=/.test(a)).map((a) => a.split(/=(.*)/s)));
 const pictures = args.slice(1).filter((a) => /^[\w. -]+:/.test(a)).map((a) => { const [, label, more] = /^([\w. -]+):(.*)$/s.exec(a); return { label, ...Object.fromEntries(more.split(',').filter(Boolean).map((q) => q.split(/=(.*)/s))) }; });
 const [W, H] = (opt.size ?? '600x323').split('x').map(Number);
-const nums = (s) => s.split(';').map(Number);
+const nums = (s) => s.split('/').map(Number);
 if (!isMainThread) {
   const { ROOT, loader, tell, told, cloudOf, inksOf, norm } = require('./cloud.cjs'), { look, phaseAt, smooth, M, K } = require('./law.cjs');
   tell(workerData.told);
@@ -21,7 +21,7 @@ if (!isMainThread) {
   const stars = Array.from({ length: 5200 }, (_, k) => { const [a, z, r] = [random() * 2 * Math.PI, random() * 2 - 1, k < 700 ? 0.15 + 2.6 * random() : 40]; const c = Math.sqrt(1 - z * z), warm = random(); return { x: r * c * Math.cos(a), y: r * z, z: r * c * Math.sin(a), much: 0.25 + 0.75 * random() ** 3, hue: warm < 0.55 ? [1, 0.72, 0.5] : warm < 0.85 ? [1, 0.95, 0.86] : [0.66, 0.8, 1] }; });
   const hash = (a, b, c, k) => { let q = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647) + Math.imul(k, 1274126177)) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
   const draw = (p) => {
-    const at = nums(p.at ?? '0;0;0');
+    const at = nums(p.at ?? '0/0/0');
     let eye = nums(p.eye);
     if (p.far !== undefined) eye = norm(eye).map((q, i) => q * Number(p.far) + (p.round === 'at' ? at[i] : 0));
     const f = norm(at.map((q, i) => q - eye[i])), r = norm([f[2], 0, -f[0]]), u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]], off = Math.hypot(...eye);
