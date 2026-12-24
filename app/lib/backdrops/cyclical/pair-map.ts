@@ -480,7 +480,31 @@ function isAhead(state: CyclicalState, view: LiftView, meet: Meet, still: boolea
   const reads = readsFor(cells[0]);
   // (Time run fast, the moments go by quicker than they are worked out: not waited for long.)
   meet.wait += 1;
+  practise(state, view, meet);
   return aheadOf(meet.pair as Pair, meet.now.f, cells, reads) < reads || meet.wait > MEET.wait;
+}
+/**
+ * NO HITCH: the first picture of a pair in its grains took 35 ms, a browser never having run it, and the cells' luck being dealt. So while its next
+ * moments are worked out it is drawn small, with few grains, where nobody sees it.
+ */
+const PRACTICE = { w: 96, h: 54, cells: 9, pixels: new Uint32Array(96 * 54) };
+function practise(state: CyclicalState, view: LiftView, meet: Meet): void {
+  dealLuck(view.w * view.h);
+  fill(two, state, view, meet, null, 0, false);
+  const { w, h, cells, pixels } = PRACTICE;
+  const by = cells / Math.max(1, two.r[0]);
+  for (const g of [0, 1]) {
+    two.x[g] = w / 2 + g * cells;
+    two.y[g] = h / 2;
+    two.r[g] *= by;
+  }
+  drawGrains(state, pixels, w, h, meet, null, 0, 1);
+}
+function dealLuck(n: number): void {
+  if (SCRATCH.length === n) return;
+  SCRATCH = new Uint32Array(n);
+  LUCK = new Float32Array(n);
+  for (let k = 0; k < n; k += 1) LUCK[k] = ((Math.imul(k + 1, 2654435761) ^ Math.imul(k + 7, 1597334677)) >>> 0) / 4294967296;
 }
 const readsFor = (cells: number): number => Math.min(800, Math.round(60 + 8 * cells));
 
@@ -514,7 +538,7 @@ function drawOne(state: CyclicalState, pixels: Uint32Array, w: number, h: number
 }
 
 /** The two in their grains: the halos, the pair, the cores; one halo and one core, the host's, once the hearts are one. */
-function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: number, meet: Meet, heat: Float32Array | null, floor: number): void {
+function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: number, meet: Meet, heat: Float32Array | null, floor: number, near?: number): void {
   const c = two;
   const pair = meet.pair as Pair;
   const at: Place[] = [];
@@ -532,8 +556,8 @@ function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const hearts = meet.now.f >= meet.plan.swing.moments.meet ? [0] : [0, 1];
   for (const g of hearts) shapeAt(pixels, w, h, c.x[g], c.y[g], c.r[g], c.colour[g], c.trait[g], c.zoom[g], longOf(c.zoom[g]), 1, false);
   const both: [number, number] = [cells[0], cells[1]];
-  drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true, near: Math.min(1, Math.max(0, (lensOf(state) - 1) / 0.5)) * ease((both[0] - 10) / 14) });
-  aheadOf(pair, meet.now.f, both, readsFor(both[0]));
+  drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true, near: near ?? Math.min(1, Math.max(0, (lensOf(state) - 1) / 0.5)) * ease((both[0] - 10) / 14) });
+  if (near === undefined) aheadOf(pair, meet.now.f, both, readsFor(both[0]));
   for (const g of hearts) coreAt(pixels, w, h, c.x[g], c.y[g], c.colour[g], c.trait[g], c.zoom[g], cells[g], 1);
 }
 
@@ -548,10 +572,7 @@ export function drawPairs(state: CyclicalState, pixels: Uint32Array, view: LiftV
       draw(pixels, job);
       continue;
     }
-    if (SCRATCH.length !== pixels.length) {
-      SCRATCH = new Uint32Array(pixels.length);
-      LUCK = Float32Array.from(SCRATCH, (_, n) => ((Math.imul(n + 1, 2654435761) ^ Math.imul(n + 7, 1597334677)) >>> 0) / 4294967296);
-    }
+    dealLuck(pixels.length);
     SCRATCH.set(pixels);
     draw(SCRATCH, job);
     fill(plain, state, view, job.meet, heat, floor, true);
