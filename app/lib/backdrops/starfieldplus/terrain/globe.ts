@@ -3251,15 +3251,15 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const a = up < 0 ? 0 : up > 1 ? 1 : up;
       const low = (1 - a) * (1 - a) * (1 - a);
       const toSun = sd > 0 ? sd * sd * low : 0;
-      const one = fine >= 1 ? 1 : toneOf(bi, bj);
-      const tones = SKY_FINE / one;
+      const grain = fine >= 1 ? 1 : toneOf(bi, bj);
+      const tones = SKY_FINE / grain;
       const steps = skyIn * (lit1 * (0.55 + 0.45 * low) + high1 * (1 - low) + pale1 * low + warm1 * toSun * 1.2) * tones;
       const f0 = steps >= tones ? tones : steps | 0;
       if (f0 > 0) {
         const warm = warm1 * toSun * 1.6;
-        const key = (((low * SKY_LOWS + 0.5) | 0) * (SKY_WARMS + 1) + (warm > 0.02 ? (warm >= 1 ? SKY_WARMS : (warm * SKY_WARMS + 0.5) | 0) : 0)) * SKY_FINE + f0 * one - 1;
-        const c0 = known[key] | 0 || skyInk(low, toSun, f0 * one) | 0;
-        const c1 = f0 >= tones ? c0 : known[key + one] | 0 || skyInk(low, toSun, (f0 + 1) * one) | 0;
+        const key = (((low * SKY_LOWS + 0.5) | 0) * (SKY_WARMS + 1) + (warm > 0.02 ? (warm >= 1 ? SKY_WARMS : (warm * SKY_WARMS + 0.5) | 0) : 0)) * SKY_FINE + f0 * grain - 1;
+        const c0 = known[key] | 0 || skyInk(low, toSun, f0 * grain) | 0;
+        const c1 = f0 >= tones ? c0 : known[key + grain] | 0 || skyInk(low, toSun, (f0 + 1) * grain) | 0;
         let any = 0;
         for (let y = ys; y <= ye; y += 1) for (let i = y * width + xs, stop = i + xe - xs; i <= stop; i += 1) any |= pix[i];
         if (any === 0 || (any & hiddenMask(skyVis(low, toSun), extOf(a))) === 0) {
