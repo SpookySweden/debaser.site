@@ -8,7 +8,7 @@ const { engine, random } = require('../THE-VIEW/load.cjs');
 const opt = (name, or) => Number(process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : or);
 const [PICTURES, WARM] = [opt('pictures', 120), opt('warm', 40)];
 const MOMENTS = [['the map, resting, 33:00', false, 33, null], ['the map, nearer, 33:00', false, 33, { x: 0.359, y: 0.166, z: 5 }], ['the ending, whole, 46:00', true, 46, 'whole'], ['the ending, whole, 47:48', true, 47.8, 'whole'], ['the ending, whole, 50:12', true, 50.2, 'whole']];
-for (const [w, h] of [[384, 216], [600, 323]]) for (const [name, mass, m, view] of MOMENTS) {
+for (const [w, h] of (opt("size", 0) > 0 ? [[[384, 216], [480, 258], [600, 323]][opt("size", 0) - 1]] : [[384, 216], [480, 258], [600, 323]])) for (const [name, mass, m, view] of MOMENTS) {
   const sides = [false, true].map((on) => {
     const e = engine();
     const law = e.lib('cyclical/drawing-in.ts');

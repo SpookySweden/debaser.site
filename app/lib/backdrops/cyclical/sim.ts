@@ -22,7 +22,7 @@ import { BY_EDGE, massFrom } from './drawing-in';
 import { COMES, darkGrown, drawMass, GREAT, greatDark } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
-import { addBehind, behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, isBehind, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
+import { addBehind, behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, giveWay, givingWay, isBehind, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
@@ -825,7 +825,7 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
     cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
     disc: (mass, grown) => discOf(mass, size, h) * grown, grown: (k) => grownOf(cycle, rails.f, k),
     ink: (i) => inkOf(state, i, null, 0, dwarfs), size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6), one: (i) => MEET.on && oneWith(state, i) !== i,
-    ws: low.free ? low.ws : 0, hs: low.free ? low.hs : 0,
+    ws: low.free ? low.ws : 0, hs: low.free ? low.hs : 0, near: view.z >= ZOOM.smudgeFrom,
   };
 }
 const holeDisc = (cycle: Cycle & HolePlaces, rails: SeenRails, k: number, s: number, h = 0): number => (rails.flat === true ? darkDisc(cycle, rails, k, rails.holeMass[k], s, h) : discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k));
@@ -2472,8 +2472,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (ONE_HOLE.on && main && env.still !== true) bodiesAhead(cycle, massFrom(cycle.n) && rails.f > WIDTH.turn - 0.06 ? GREAT : null, 2);
   const shown = holes === null ? [] : shownNow(cycle, holes);
   const bents = holes === null || view.z >= ZOOM.smudgeFrom ? null : behindsOf(holes, shown);
+  const giving = holes !== null && holes.near === true ? givingWay(cycle, rails.f, state.minutes) : [];
   if (holes !== null) {
     atHoles = fallingAt(cycle, rails.f);
+    for (const { i } of giving) atHoles[i] = 0;
     if (bents !== null) for (let i = 0; i < cycle.matter.n; i += 1) {
       if (atHoles[i] === 1 || rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
       let [x, y] = [rails.matterX[i] * view.s - view.ox, rails.matterY[i] * view.s - view.oy];
@@ -2487,6 +2489,11 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   } finally {
     atHoles = null;
+  }
+  if (holes !== null) for (const { i, part } of giving) {
+    let [x, y] = [rails.matterX[i] * view.s - view.ox, rails.matterY[i] * view.s - view.oy];
+    if (view.free) [x, y] = [fold(x, view.ws), fold(y, view.hs)];
+    giveWay(pixels, w, h, x, y, holes.size(i) * 1.6 + 1, part);
   }
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
   if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);

@@ -11,6 +11,10 @@
  *   FED: a hole that takes much has a full ring, one that takes little a few dots, one that takes nothing any more none;
  *   BEHIND: a galaxy right behind a hole is two short arcs on opposite sides, one beside it one dot, one far off one dot in its place;
  *   MEETS: two holes take several seconds to be one, come nearer all the time, and are never two in one picture and one in the next.
+ *   CIRCLE: whatever stands behind a hole, a thread, a galaxy with a shape or a crowd, no light goes evenly round it on more than three quarters of its way,
+ *           and bent dust is no thicker than it was;
+ *   HEAT: the nearer the inner edge the hotter, from deep red to nearly white; dull where little falls in; the far part in the galaxy's own colour;
+ *   TAKES OVER: near by a galaxy gives way to its own stars over half a second, some at each picture, never all at once.
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole.cjs
  */
 'use strict';
@@ -31,6 +35,9 @@ const PLANTS = {
   'a small ring on its disc': ['one-hole.ts', '1 + 2.4 / Math.max(1, r)', '1', /TURNS/],
   'a full ring for all': ['one-hole-map.ts', '/ (taken + STARS.few)', '/ Math.max(1, taken)', /FED/],
   'one side only': ['one-hole.ts', 'if (bright < 0.05) continue;', 'continue;', /BEHIND/],
+  'light made out of nothing': ['one-hole.ts', 'let there = part >= 1 ||', 'let there = part > 0 ||', /CIRCLE/],
+  'as hot everywhere': ['one-hole.ts', 'hot = c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - RING.inner))', 'hot = c01(0.9)', /HEAT/],
+  'all its stars at once': ['one-hole-map.ts', 'Math.min(1, (since * seconds) / TAKES)', '1', /TAKES OVER/],
   'they stand still': ['one-hole.ts', 'let far = start * x8 * x8;', 'let far = start;', /MEETS/],
 };
 const plant = PLANTS[process.env.HOLE_PLANT ?? ''];
@@ -389,6 +396,86 @@ claim('BEHIND: two short arcs, then one dot again', () => {
   const far = seen(400);
   assert.deepEqual(far, [[400, 0, 1]], 'far off');
   return `${near.length} and ${other.length} cells right behind, 1 beside it, 1 far off in its place`;
+});
+
+claim('CIRCLE: no light goes evenly all round a hole', () => {
+  const size = 401;
+  const mid = size / 2;
+  let worst = 0;
+  const round = (what, r, draw) => {
+    const px = new Uint32Array(size * size);
+    draw((x, y) => { const [a, b] = [Math.floor(x), Math.floor(y)]; if (a >= 0 && b >= 0 && a < size && b < size) px[b * size + a] = 0xff4040c0; });
+    O.bendCells(px, size, size, mid, mid, r * O.BEND.ring);
+    // How much of the way round is lit, in steps of 5 degrees, on the band where a ring of light would stand.
+    const lit = new Set();
+    for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
+      const [dx, dy] = [x + 0.5 - mid, y + 0.5 - mid];
+      if (px[y * size + x] !== 0 && Math.abs(Math.hypot(dx, dy) / (r * O.BEND.ring) - 1) < 0.12) lit.add(Math.floor(((Math.atan2(dy, dx) / (2 * Math.PI) + 1) % 1) * 72));
+    }
+    worst = Math.max(worst, lit.size / 72);
+    assert.ok(lit.size <= 54, `${what}, r ${r}: ${lit.size} of 72 parts of the way round`);
+  };
+  for (const r of [6, 12, 20, 34]) for (const off of [0, 0.15, 0.35, 0.6]) {
+    round('a thread', r, (put) => { for (let x = 0; x < size; x += 1) for (let k = -1; k < 1; k += 1) put(x, mid + off * r + k); });
+    round('a galaxy', r, (put) => { for (let y = -4; y <= 4; y += 1) for (let x = -4; x <= 4; x += 1) if (x * x + y * y < 18) put(mid + off * r + x, mid + y); });
+  }
+  // Even dust, a tenth of the cells: as thin after it as before.
+  const px = new Uint32Array(size * size);
+  let [was, is, n] = [0, 0, 0];
+  for (let i = 0; i < px.length; i += 1) if (O.luck(i, 5) < 0.1) px[i] = 0xffa04040;
+  const before = Uint32Array.from(px);
+  O.bendCells(px, size, size, mid, mid, 20 * O.BEND.ring);
+  for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) if (Math.hypot(x - mid, y - mid) < 20 * O.BEND.ring * 1.6 && Math.hypot(x - mid, y - mid) > 20) [was, is, n] = [was + Number(before[y * size + x] !== 0), is + Number(px[y * size + x] !== 0), n + 1];
+  assert.ok(is < was * 1.15, `dust ${(is / was).toFixed(2)} times as thick`);
+  return `at the most ${Math.round(100 * worst)} in 100 of the way round; dust ${(is / was).toFixed(2)} times as thick as before`;
+});
+
+claim('HEAT: hotter towards the inner edge, and where much falls in', () => {
+  const at = (feast, near) => {
+    const r = 40;
+    const hole = { x: 0, y: 0, r, plane: { ax: 1, ay: 0, az: 0, bx: 0, by: 1, bz: 0 }, feast };
+    O.DOTS.n = 0;
+    for (const meal of mealsFor(60, r, 8)) O.starsOf(hole, { ...meal, inks: [0xffff8060, 0xffff8060, 0xffff8060] }, -4, CYCLE);
+    let [red, green, blue, n] = [0, 0, 0, 0];
+    for (let k = 0; k < O.DOTS.n; k += 1) {
+      const far = Math.hypot(O.DOTS.x[k], O.DOTS.y[k]) / r / O.roomAt(r);
+      if (far < near[0] || far > near[1]) continue;
+      const p = O.DOTS.ink[k];
+      [red, green, blue, n] = [red + (p & 255), green + ((p >>> 8) & 255), blue + ((p >>> 16) & 255), n + 1];
+    }
+    return [red / n, green / n, blue / n].map(Math.round);
+  };
+  const [inner, middle, dull, outer] = [at(1, [1.4, 1.75]), at(1, [2.1, 2.5]), at(0.05, [2.1, 2.5]), at(1, [3.6, 12])];
+  assert.ok(inner[1] > middle[1] + 30 && inner[2] > middle[2], `inner ${inner}, middle ${middle}`);
+  assert.ok(middle[0] > 180 && middle[1] < 190 && middle[2] < 130, `gold in the middle: ${middle}`);
+  assert.ok(dull[1] < middle[1] - 25, `dull where little falls: ${dull} against ${middle}`);
+  assert.ok(outer[2] > outer[0], `far out its own blue: ${outer}`);
+  return `inner edge ${inner}, middle ${middle}, where little falls ${dull}, far out ${outer}`;
+});
+
+claim('TAKES OVER: near by, star by star', () => {
+  const cycle = R.makeCycle(0, N, { detail: 'low' });
+  const meals = M.mealsOf(cycle);
+  let k = 0;
+  while (meals.at[k].length < 40) k += 1;
+  const q = meals.at[k].findIndex((t) => t > 0.5);
+  const [i, t0] = [meals.who[k][q], meals.at[k][q] - R.FALL];
+  const body = { id: k, holes: [k], sx: [0], sy: [0], lead: k, plane: P, from: 0, to: Infinity };
+  const counts = [];
+  for (let n = 0; n <= 18; n += 1) {
+    const f = t0 + (n / 30 + 1e-4) / CYCLE;
+    O.DOTS.n = 0;
+    M.ringOf(cycle, { w: 2000, h: 2000, f, minutes: 10, ground: 0, s: W * 5, flat: null, near: true, cell: (x, y) => ({ x: x * W * 5, y: y * W * 5 }), disc: () => 20, grown: null, ink: () => 0xffffffff, size: () => 9, one: () => false, ws: 0, hs: 0 }, { hole: { x: 1000, y: 1000, r: 20, plane: P }, body });
+    let own = 0;
+    for (let d = 0; d < O.DOTS.n; d += 1) if (O.DOTS.who[d] === i + 1) own += 1;
+    counts.push(own);
+  }
+  const all = counts[counts.length - 1];
+  const most = Math.max(...counts.slice(1).map((v, n) => v - counts[n]), counts[0]);
+  assert.ok(all > 60, `${all} stars`);
+  assert.ok(most < all * 0.2, `${most} of ${all} stars in one picture`);
+  assert.ok(counts[7] > all * 0.25 && counts[7] < all * 0.75, `half way ${counts[7]} of ${all}`);
+  return `${all} stars, at the most ${most} new ones in a picture`;
 });
 
 claim('MEETS: several seconds, nearer and nearer', () => {

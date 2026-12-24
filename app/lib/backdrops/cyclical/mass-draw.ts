@@ -521,7 +521,7 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
     };
     return { x: real(x), y, r, near, pull, shown: 1 };
   };
-  const ask: HolesAsk = { ...given, w, h, f, s, flat: GREAT, ws: 0, hs: 0, cell: (x, y) => ({ x: real(x * s + at), y: y * s + down }), edge: held };
+  const ask: HolesAsk = { ...given, near: false, w, h, f, s, flat: GREAT, ws: 0, hs: 0, cell: (x, y) => ({ x: real(x * s + at), y: y * s + down }), edge: held };
   const shown = shownNow(cycle, ask);
   // What has gone in: the dust where it did lies thicker for a while.
   const whole = cycle.holes.map((hole, k) => hole.mass0 + cycle.feeds[k].length * cycle.unit);
