@@ -13,7 +13,7 @@ import { BAND, CORE, EDGE, FINEST, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellA
 import { GROWN as BEDS } from './bedded';
 import { bankIn, bedsIn, heldIn } from './beds';
 import { cutIn } from './canyon';
-import { coarseOf } from './coarse';
+import { coarseOf, type Coarse } from './coarse';
 import { mouthsIn } from './deltas-make';
 import { makeRim, openDoors } from './doors';
 import { LAKE, lakeAt, lakesIn, type Lakes } from './lakes';
@@ -502,6 +502,8 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     // (And the last water of a sea that shrank, however little it is.)
     sea[c] = g[c] <= 0 && (read(cOwn, WIDE, x / EVERY, y / EVERY) <= 0 || (w.seas !== undefined && fallAt(w.seas, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], false) && FALLEN[1] > 0.5)) ? 1 : 0;
   }
+  // (LANDS TOGETHER 2: and a water that has no part in the coarser land's sea is a pond too. Told by each piece for itself, a great river seen from above ended in one, a step farther down.)
+  if (l > 1) onlySea(sea, before, at, old);
   const doors = openDoors(rim, before, cell, inflow, out, sea);
   // (Over a lake that lies across the rim its water would run out anywhere: it leaves where its river does; and where a river comes in over the rim upon a lake and doesn't leave it there, its way out lies in the piece.)
   if (surface > 0 && still !== null) {
@@ -606,6 +608,34 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   land.spare.push(work);
   kept.set(name, p);
   return p;
+}
+const TODO = new Int32Array(N * N);
+/** Of what a piece takes for the sea, the waters no sample of which the coarser land has in its own: put out. `met` lent. */
+function onlySea(sea: Uint8Array, before: Coarse, at: Float64Array, met: Float32Array): void {
+  met.fill(0);
+  for (let s = 0; s < N * N; s += 1) {
+    if (sea[s] === 0 || met[s] !== 0) continue;
+    let is = false;
+    let n = 1;
+    TODO[0] = s;
+    met[s] = 1;
+    for (let k = 0; k < n; k += 1) {
+      const c = TODO[k];
+      if (!is && before.sea(before.of(at[c * 3], at[c * 3 + 1], at[c * 3 + 2]))) is = true;
+      const x = c % N;
+      const y = (c - x) / N;
+      for (let d = 0; d < 8; d += 1) {
+        const [a, b] = [x + DX[d], y + DY[d]];
+        if (a < 0 || b < 0 || a >= N || b >= N) continue;
+        const j = b * N + a;
+        if (sea[j] === 0 || met[j] !== 0) continue;
+        met[j] = 1;
+        TODO[n] = j;
+        n += 1;
+      }
+    }
+    if (!is) for (let k = 0; k < n; k += 1) sea[TODO[k]] = 0;
+  }
 }
 /** How bare the rock lies at every eighth sample, by the wettest of it and those round it: rain between them is not missed. (`cBare`: 0 where there are no beds at all.) */
 function dryAll(bare: Float32Array, wet: Float32Array, w: World, heat: Float32Array, crest: Float32Array): void {

@@ -371,9 +371,10 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
   if (seen === 0) greatRiver(ready, x, y, z, wide);
   // (Under ice no river is seen: it begins at the snout. And on a frozen world none runs.)
   if (UNDER[7] > ICED || UNDER[10] === 2 || UNDER[11] < 1) UNDER[5] = 0;
+  if (UNDER[11] < 1) UNDER[9] = 0;
   UNDER[16] = 0;
   // (Nor is a lake, where a tongue lies over it.)
-  if (world.lakes !== null && UNDER[7] <= ICED && lakeAt(land.w, world.lakes, x, y, z, wide)) {
+  if (world.lakes !== null && UNDER[7] <= ICED && UNDER[11] >= 1 && lakeAt(land.w, world.lakes, x, y, z, wide)) {
     if (LAKE[0] > 0) {
       // (Its surface lies level, from every height the same; water as wide as it is, for `grownRiver`.)
       UNDER[0] = LAKE[1];

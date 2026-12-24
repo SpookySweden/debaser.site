@@ -44,7 +44,7 @@ const { grow, load, placeOf, printPiece, printWorld, spots, worldOf, TERRAIN, GR
 const PRINTS = {
   'temperate 11': ['d1ee67ff7188', 'dce03aef52f0', '93832e7e6f9b'],
   'desert 1': ['17561202cca0', '16db057a132c', '26de54815241'],
-  'ocean 1': ['3eb6d3d61f4a', 'e994b9d9f46c', 'd3c917ef9003'],
+  'ocean 1': ['3eb6d3d61f4a', 'e994b9d9f46c', 'fca14728c310'],
 };
 const TEN = [['temperate', 0], ['temperate', 3], ['temperate', 7], ['temperate', 11], ['temperate', 20], ['ocean', 1], ['ocean', 2], ['desert', 1], ['desert', 4], ['desert', 6]];
 /** The sweep's worlds are gone through in this many parts, side by side. */

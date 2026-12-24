@@ -114,6 +114,8 @@ const GAP = 0.35;
 const LAKE = 0.012;
 const LAKE_LEAST = [0, 6, 16];
 const LAKE_PAST = 8;
+/** Three cells of the picture where COUNTRY begins to be read (radians): what is broader than that isn't new there. */
+const LAKE_NEW = 0.0108;
 /** How deep a lake is, or how high its shore stands over it (heights), is handed down up to so much. */
 const POOL = 0.05;
 /** The least water a hollow has to be one; how far over the water its rim stands at the least. */
@@ -1004,7 +1006,9 @@ function lakesOf(room: Room, h: Float32Array, l: number): void {
     if (!mine && past > 0 && into <= LAKE_PAST) continue;
     let alone = true;
     if (here) for (const i of at) about(i, 3.2, (j) => (level[j] !== 0 ? (alone = false) : 0));
-    if (here && alone && deep >= LAKE && at.length >= LAKE_LEAST[l]) {
+    // (One that REGION, seen from high, would have shown and hasn't is none either: it would come from nowhere on the way down.)
+    const broad = Math.min(x1 - x0, y1 - y0) * SIZE[l] > LAKE_NEW;
+    if (here && alone && deep >= LAKE && at.length >= LAKE_LEAST[l] && !(l === 2 && broad)) {
       for (const i of at) {
         if (ice[i] > THIN) continue;
         level[i] = tall;
