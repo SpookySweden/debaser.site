@@ -37,7 +37,7 @@ export const budget = (heat: number, wet: number, sky: ArrayLike<number>): numbe
   sky[0] * wet * smooth(SNOWS[0], SNOWS[1], heat) - MELTS * Math.max(0, heat - MELTS_FROM) - SWEPT * clamp(1 + sky[2] * (heat - sky[3]), 0.4, 2) * smooth(sky[1] * 1.6, sky[1] * 0.45, wet);
 /** A frozen world has little snow but keeps it for ages: there it is counted by the world's own mean, brought to `MEAN`, and the driest `DRIEST` of its land is swept bare. Elsewhere rain is what it is, and so dry the wind takes it. */
 const MEAN = 0.42;
-const DRIEST = 0.42;
+const DRIEST = 0.5;
 const DRY = 0.27;
 function skyOf(h: Float32Array, wet: Float32Array, heat: Float32Array): Float32Array {
   const wets: number[] = [];
@@ -191,14 +191,13 @@ export function worldIce(w: World, world: WorldLand, order: Int32Array, count: n
     const t = heat[c] - LAPSE * h[c];
     bal[c] = frozen ? large[c] + lobeAt(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]) : budget(t, wet[c], sky);
     iceQ[c] = leftOf(iceQ[c], bal[c], size[c] * s * s, s, sky);
-    iceWas[c] = leftOf(iceWas[c], budget(t - COLDER, wet[c], sky), size[c] * s * s, s, sky);
+    iceWas[c] = leftOf(iceWas[c], frozen ? bal[c] + Math.max(0, budget(t - COLDER, wet[c], sky) - budget(t, wet[c], sky)) : budget(t - COLDER, wet[c], sky), size[c] * s * s, s, sky);
     if (rec[c] < 0) continue;
     iceQ[rec[c]] += iceQ[c];
     iceWas[rec[c]] += iceWas[c];
   }
   if (frozen) {
     const flow = tonguesOf(w, h, at, rec, bal, iceQ);
-    iceWas.set(iceQ);
     const { deep, base } = sheetOf(h, bal, next, far);
     for (let c = 0; c < cells; c += 1) {
       if (h[c] <= 0) continue;
@@ -761,7 +760,8 @@ function* frozenOn(room: Room, here: Where, world: WorldLand, h: Float32Array): 
     if (far[i] === 0) continue;
     const own = far[i] * s;
     const t = domeOf(own + (Math.max(deep[i], OWN_FAR[0] * s) - own) * smooth(OWN_FAR[0], OWN_FAR[1], far[i])) * smooth(0, 3, far[i]);
-    ice[i] = Math.max(0, (base[i] - h[i]) * (t / (t + DROWNS)) + t);
+    // (A hill that stands through it has its snow still.)
+    ice[i] = Math.max(THIN * smooth(0, 3, far[i]), (base[i] - h[i]) * (t / (t + DROWNS)) + t);
   }
   yield;
 

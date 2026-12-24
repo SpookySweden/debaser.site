@@ -17,17 +17,21 @@ const PARTS = 8;
 /** Half a width where `UNIT` of ice runs (`ice.ts`), the least and the most (radians). */
 const UNIT = 2.2e-4;
 const HALF = 0.0118;
-const HALF_LEAST = 0.0065;
-const HALF_MOST = 0.02;
+const HALF_LEAST = 0.0046;
+const HALF_MOST = 0.024;
+/** However much runs, half of its width comes no nearer than this before its valley and its mouth have their say. */
+const HALF_FULL = 0.0165;
 /** It narrows to so much of the most it had; its foot on flat ground is so much wider, over so many of its widths. */
-const NARROWS = 0.42;
+const NARROWS = 0.4;
 /** Its mouth, where it leaves the sheet, is so much wider; and its width varies so much with its valley, over so far (radians). */
 const OPENS = 0.55;
-const VARIES = 0.24;
+const VARIES = 0.3;
 const VARIES_OVER = 0.055;
 const FOOT = 0.55;
 /** No bend tighter than this (in halves of a width: three widths). */
 const BEND = 6;
+/** A bend is told over so many points to either side. */
+const AT_ONCE = 6;
 /** Ground that rises so high to both sides (heights) within `SIDES` steps of the net is a valley; with so much, a deep one. */
 const VALLEY = 0.045;
 const SIDES = [1, 1.7, 2.5];
@@ -189,14 +193,15 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
       most = Math.max(most, halfOf(carries[k]));
     }
     // (As wide as what it carries, wider where it leaves its sheet and where its valley has room for it; and no valley is as wide all along.)
+    const full = (HALF_FULL * most) / (most + HALF_FULL * 0.35);
     let gone = 0;
     for (let k = 0; k < n; k += 1) {
       if (k > 0) gone += away(q[k * 3] - q[k * 3 - 3], q[k * 3 + 1] - q[k * 3 - 2], q[k * 3 + 2] - q[k * 3 - 1]);
       const share = halfOf(carries[k]) / most;
       const v = 1 / VARIES_OVER;
       const odd = snoise(w.hillNoise, q[k * 3] * v + 2.3, q[k * 3 + 1] * v, q[k * 3 + 2] * v - 6.1);
-      const opens = 1 + OPENS * (1 - smooth(0, 5 * most, gone - (FROM_IN - 1) * s));
-      half[k] = clamp(most * (NARROWS + (1 - NARROWS) * share * share) * (1 + VARIES * odd) * opens, HALF_LEAST, HALF_MOST);
+      const opens = 1 + OPENS * (1 - smooth(0, 5 * full, gone - (FROM_IN - 1) * s));
+      half[k] = clamp(full * (NARROWS + (1 - NARROWS) * share * share) * (1 + VARIES * odd) * opens, HALF_LEAST, HALF_MOST);
     }
     for (let r = 0; r < 60; r += 1) relax(q, n, null);
     // (Its free end goes on as it came: held where the net has it, it was a hook.)
@@ -213,9 +218,25 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
         was = v;
       }
     }
-    for (let r = 0; r < 700; r += 1) if (!relax(q, n, (k) => bendAt(q, n, k, 3) < half[k] * BEND * 1.15)) break;
+    // (Out on flat ground it spreads: a round foot.)
+    if (joins === undefined && line.part !== 0.6) {
+      let to = 0;
+      for (let k = n - 1; k > 0; k -= 1) {
+        const wide = half[k];
+        const u = to / (7 * wide);
+        if (u > 1) break;
+        half[k] = Math.min(HALF_MOST, wide * (1 + FOOT * (line.flat ? 1 : 1 - smooth(VALLEY, GORGE, valley[k])) * (1 - smooth(0.1, 1, u))));
+        to += away(q[k * 3] - q[k * 3 - 3], q[k * 3 + 1] - q[k * 3 - 2], q[k * 3 + 2] - q[k * 3 - 1]);
+      }
+    }
+    for (let r = 0; r < 900; r += 1) if (!relax(q, n, (k) => bendAt(q, n, k, AT_ONCE) < half[k] * BEND * 1.15)) break;
     // (Where its ends hold a bend that can't be eased it is narrower instead.)
-    for (let k = 0; k < n; k += 1) half[k] = Math.min(half[k], Math.max(HALF_LEAST * 0.6, bendAt(q, n, k, 3) / BEND));
+    const fits = Float64Array.from(half, (v, k) => Math.min(v, bendAt(q, n, k, AT_ONCE) / (BEND * 1.2)));
+    for (let r = 0; r < 8; r += 1) {
+      for (let k = 0; k < n; k += 1) half[k] = Math.min(half[k], fits[k]);
+      for (let k = 1; k < n - 1; k += 1) half[k] = half[k] * 0.5 + (half[k - 1] + half[k + 1]) * 0.25;
+    }
+    for (let k = 0; k < n; k += 1) half[k] = Math.min(half[k], fits[k]);
     for (let k = 0; k < n; k += 1) {
       const l = away(q[k * 3], q[k * 3 + 1], q[k * 3 + 2]);
       for (let v = 0; v < 3; v += 1) q[k * 3 + v] /= l;
@@ -241,17 +262,6 @@ export function tonguesOf(w: World, h: Float32Array, at: Float32Array, rec: Int3
       for (let k = k0; k < o.n; k += 1) o.seam[k] = side * (1 - 2 * share);
     }
     made.push({ q, n, half, carries, seam, deep: valley });
-    // (Out on flat ground it spreads: a round foot.)
-    if (joins === undefined && line.part !== 0.6) {
-      let to = 0;
-      for (let k = n - 1; k > 0; k -= 1) {
-        const wide = half[k];
-        const u = to / (7 * wide);
-        if (u > 1) break;
-        half[k] = Math.min(HALF_MOST, wide * (1 + FOOT * (line.flat ? 1 : 1 - smooth(VALLEY, GORGE, valley[k])) * (1 - smooth(0.1, 1, u))));
-        to += away(q[k * 3] - q[k * 3 - 3], q[k * 3 + 1] - q[k * 3 - 2], q[k * 3 + 2] - q[k * 3 - 1]);
-      }
-    }
   }
   for (let c = 0; c < cells; c += 1) if (bal[c] <= 0 && kept[c] === 0) iceQ[c] = 0;
 
