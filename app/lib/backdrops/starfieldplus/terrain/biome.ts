@@ -78,18 +78,46 @@ export const BIOME = {
   BELT_HOT_3: 39,
   BELT_HOT_2: 40,
   BELT_HOT_1: 41,
+  // (...and seen nearer: a band itself, or the bare ground between two, and how much of the belt is green there. How far they stand apart is the picture's: `BELTS`.)
+  BAND_3_GREEN: 42,
+  BAND_3_BARE: 43,
+  BAND_2_GREEN: 44,
+  BAND_2_BARE: 45,
+  BAND_1_GREEN: 46,
+  BAND_1_BARE: 47,
+  BAND_HOT_3_GREEN: 48,
+  BAND_HOT_3_BARE: 49,
+  BAND_HOT_2_GREEN: 50,
+  BAND_HOT_2_BARE: 51,
+  BAND_HOT_1_GREEN: 52,
+  BAND_HOT_1_BARE: 53,
 } as const;
 /** How many kinds of ground there are: counted, never written down. */
 export const BIOMES = Object.keys(BIOME).length;
 export const BIOME_NAMES = Object.keys(BIOME) as readonly (keyof typeof BIOME)[];
-/** Those in-between kinds: each one's green, its bare ground, and how much of it is green. Their inks are mixed of the two's (palette.ts, read.ts). */
-export const BELTS: readonly (readonly [kind: number, green: number, bare: number, share: number])[] = [
-  [BIOME.BELT_3, BIOME.GRASS, BIOME.COLD_DESERT, 0.75],
-  [BIOME.BELT_2, BIOME.GRASS, BIOME.COLD_DESERT, 0.5],
-  [BIOME.BELT_1, BIOME.GRASS, BIOME.COLD_DESERT, 0.25],
-  [BIOME.BELT_HOT_3, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.75],
-  [BIOME.BELT_HOT_2, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.5],
-  [BIOME.BELT_HOT_1, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.25],
+/**
+ * Those in-between kinds: their green, their bare ground, how much of the belt is green there, and how green the place itself is once it is seen whole. Their inks are mixed of the two's (palette.ts
+ * `mixBelts`): all of the belt's one tone from so far that a band is too small to draw, and the nearer one comes the more each place its own.
+ */
+export const BELTS: readonly (readonly [kind: number, green: number, bare: number, share: number, own: number])[] = [
+  [BIOME.BELT_3, BIOME.GRASS, BIOME.COLD_DESERT, 0.75, 0.75],
+  [BIOME.BELT_2, BIOME.GRASS, BIOME.COLD_DESERT, 0.5, 0.5],
+  [BIOME.BELT_1, BIOME.GRASS, BIOME.COLD_DESERT, 0.25, 0.25],
+  [BIOME.BELT_HOT_3, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.75, 0.75],
+  [BIOME.BELT_HOT_2, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.5, 0.5],
+  [BIOME.BELT_HOT_1, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.25, 0.25],
+  [BIOME.BAND_3_GREEN, BIOME.GRASS, BIOME.COLD_DESERT, 0.75, 1],
+  [BIOME.BAND_3_BARE, BIOME.GRASS, BIOME.COLD_DESERT, 0.75, 0],
+  [BIOME.BAND_2_GREEN, BIOME.GRASS, BIOME.COLD_DESERT, 0.5, 1],
+  [BIOME.BAND_2_BARE, BIOME.GRASS, BIOME.COLD_DESERT, 0.5, 0],
+  [BIOME.BAND_1_GREEN, BIOME.GRASS, BIOME.COLD_DESERT, 0.25, 1],
+  [BIOME.BAND_1_BARE, BIOME.GRASS, BIOME.COLD_DESERT, 0.25, 0],
+  [BIOME.BAND_HOT_3_GREEN, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.75, 1],
+  [BIOME.BAND_HOT_3_BARE, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.75, 0],
+  [BIOME.BAND_HOT_2_GREEN, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.5, 1],
+  [BIOME.BAND_HOT_2_BARE, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.5, 0],
+  [BIOME.BAND_HOT_1_GREEN, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.25, 1],
+  [BIOME.BAND_HOT_1_BARE, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.25, 0],
 ];
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 
@@ -458,9 +486,11 @@ export const frozenAt = (w: World, b: number, x: number, y: number, z: number, h
   return CLIMATE[0] < 0;
 };
 
+/** (And a belt at least half green.) */
+const TOWN_BELTS: ReadonlySet<number> = new Set(BELTS.filter(([, , , share]) => share >= 0.5).map(([kind]) => kind));
 /** Where life's lights may be (MAN-MADE): coasts, rivers and plains; never ice, high rock, open desert or sea. */
 export function lightsCanBe(b: number): boolean {
-  return b === BIOME.SAND || b === BIOME.GRASS || b === BIOME.SAVANNA || b === BIOME.FOREST || b === BIOME.WETLAND || b === BIOME.JUNGLE || b === BIOME.BOREAL || b === BIOME.BELT_3 || b === BIOME.BELT_2 || b === BIOME.BELT_HOT_3 || b === BIOME.BELT_HOT_2;
+  return b === BIOME.SAND || b === BIOME.GRASS || b === BIOME.SAVANNA || b === BIOME.FOREST || b === BIOME.WETLAND || b === BIOME.JUNGLE || b === BIOME.BOREAL || TOWN_BELTS.has(b);
 }
 
 /** Slope in radii per radian from `sample`'s OUT (its slope parts are heights per radian). */

@@ -30,7 +30,7 @@ function kindsOf(): Uint8Array {
   kinds[BIOME.JUNGLE] = KIND.BROAD;
   kinds[BIOME.WETLAND] = KIND.REED;
   // (THIRST's in-between kinds: half green or more carries a fire, as grass does.)
-  for (const [b, , , green] of BELTS) if (green >= 0.5) kinds[b] = KIND.GRASS;
+  for (const [b, , , , green] of BELTS) if (green >= 0.5) kinds[b] = KIND.GRASS;
   return kinds;
 }
 

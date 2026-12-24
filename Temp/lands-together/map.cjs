@@ -3,6 +3,7 @@
 const sharp = require('sharp'); const B = require('./lib.cjs'); const { find } = require('./places.cjs');
 const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; };
 const INK = { DEEP: '102a5c', SEA: '1c4a90', SHELF: '4f8fe0', SEA_ICE: 'cfe8ff', SAND: 'f3e2a0', GRASS: '9fd06a', SAVANNA: 'd2cf62', HOT_DESERT: 'd89a5a', COLD_DESERT: 'a88f78', FOREST: '2f7a34', BOREAL: '1f5a4a', JUNGLE: '0f5a1c', WETLAND: '18c8b0', TUNDRA: '8a9a86', ICE: 'e6f2ff', SNOW: 'ffffff', ROCK: '6e6660', DUNES: 'f0c070', SALT: 'f6f0ea', MUD: '9a7650', RUST: '5a4a40', BLUSH: 'f0a0b0', BLOOM: 'c04050', CRUST: 'd8d0c8', BARE: '8a5a3a', THIN_SAND: 'b08050', HALF_SAND: 'd8a860', SALT_SAND: 'f4dcb0', LOOSE_SAND: 'ffd078', BELT_3: 'c8e080', BELT_2: 'e0e0a0', BELT_1: 'd0b890', BELT_HOT_3: 'f0f040', BELT_HOT_2: 'ffe060', BELT_HOT_1: 'f0b050' };
+for (const [q, hot, g, b] of ['', '_HOT'].flatMap((h) => [1, 2, 3].map((q) => [q, h, h === '' ? '8fd050' : 'e8e020', h === '' ? 'c0a080' : 'd89048']))) { INK[`BAND${hot}_${q}_GREEN`] = g; INK[`BAND${hot}_${q}_BARE`] = b; }
 module.exports = { INK };
 if (require.main === module) (async () => {
   const L = B.open(opt('on', 'all')); const w = B.world(L, opt('world', 'temperate:3')); const at = opt('at', 'valley'); const over = at.includes(',') ? { g: at.split(',').slice(0, 3).map(Number) } : find(L, w, at, +opt('spot', 0));

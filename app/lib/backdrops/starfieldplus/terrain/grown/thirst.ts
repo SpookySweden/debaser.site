@@ -10,7 +10,7 @@
  * Only + - * /, floor and sqrt, and the ground's own slope, in what decides land; no draw from a world's own dice.
  */
 import { BRUSH_ROCK, RAW } from '../finish';
-import { hash32 } from '../noise';
+import { hash32, snoise } from '../noise';
 import { OUT, RELIEF, type World } from '../planet';
 import { UNDER, landUnder, lieOf } from '../under';
 import { GROWN, WHOLE, smooth } from './life';
@@ -34,13 +34,38 @@ const BROAD = 0.012;
 /** On land grown by rain: its middle fineness, whole (wherever a band is drawn the land is here finer still). */
 const GROWN_BROAD = 0.0062;
 /**
- * ONE LAND AT EVERY HEIGHT (Luke, 2026-12-23: "when zooming in a lot of structure changes and pops in"). How plainly the bands show, by how far apart a tile's samples are: from two and
- * a half a wave a soft streaking, from five bands half made, from ten whole. By the tile's depth, not the place on it. Farther off the belt is a middle tone (`life.ts` `lives`).
+ * ONE LAND AT EVERY HEIGHT (Luke, 2026-12-23: "when zooming in a lot of structure changes and pops in"). A tile knows of the bands from two and a half samples a wave; farther off the belt is one
+ * middle tone (`life.ts` `lives`). How plainly they show is not the tile's to say: `strongAt`.
  */
-export const PLAIN: readonly (readonly [apart: number, plain: number])[] = [[LONG / 10, 1], [LONG / 5, 0.65], [LONG / 2.5, 0.4]];
+export const KNOWN = LONG / 2.5;
+/**
+ * AN EDGE MEANS SOMETHING (docs/lanes/lands-together/, 4): how strongly the bands stand out goes evenly with how large one is in the picture, 0 to 1, by how much ground a cell of it covers (radians): nothing while a band
+ * and the gap after it take under SMALL cells (coarser tiles don't know of them), all of it from LARGE. So all of a place comes in together, and near and far pass into each other with no line.
+ */
+const SMALL = 12;
+const LARGE = 46;
+export const strongAt = (fp: number): number => {
+  const s = (LONG / fp - SMALL) / (LARGE - SMALL);
+  return s <= 0 ? 0 : s >= 1 ? 1 : s;
+};
 /** From farther off only the slope at the place itself is asked, not the trains round it: this steep it has no bands, and this steep it has all. */
 const ALONE_NONE = 0.0021;
 const ALONE_FULL = 0.0032;
+
+/**
+ * FEWER OF THEM, AND UNEVEN (docs/lanes/lands-together/, 4): bands need ground that sheds its rain in sheets, and only some of it has such a skin: patches some eight bands across (how long the noise's wave is),
+ * between them grass and bare ground meet as anywhere. Hard by the line where the two live as well as each other nearly any skin will do (EASY); the farther from it, the better it must be (HARD), so the bands keep
+ * to that line and are no spots strewn over the green. And where the ground takes water faster the next band stands nearer: so much either way, slowly over the
+ * ground and a little from train to train, which is where one band ends and another begins.
+ */
+const PATCH = 0.026;
+const PATCH_FULL = 0.3;
+const EASY = 0.36;
+const HARD = 1.15;
+const UNEVEN = 0.34;
+const UNEVEN_LONG = 0.008;
+const UNLIKE = 0.22;
+const skinAt = (w: World, x: number, y: number, z: number, far: number): number => smooth(0, PATCH_FULL, snoise(w.warpNoise, x / PATCH + 31.7, y / PATCH - 12.9, z / PATCH + 4.4) + EASY - HARD * far);
 
 /** The trains of waves: where each stands (x y z), its waves a radian uphill (x y z), its phase (turns), how steep it is there (0 to 1). */
 type Trains = Float64Array;
@@ -74,7 +99,8 @@ function trainOf(w: World, key: number): Trains | null {
     lieOf(w, t[0], t[1], t[2], BROAD, GROWN_BROAD);
     const s = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]);
     t[7] = smooth(STEEP_NONE, STEEP_FULL, s * RELIEF);
-    if (s > 0) for (let n = 0; n < 3; n += 1) t[3 + n] = OUT[1 + n] / s / LONG;
+    const long = LONG * (1 + UNEVEN * snoise(w.warpNoise, t[0] / UNEVEN_LONG - 7.1, t[1] / UNEVEN_LONG + 2.3, t[2] / UNEVEN_LONG + 19.4) + UNLIKE * (part(5) - 0.5));
+    if (s > 0) for (let n = 0; n < 3; n += 1) t[3 + n] = OUT[1 + n] / s / long;
     t[6] = part(4);
   }
   ONES.set(key, t);
@@ -133,19 +159,20 @@ const wave = (turns: number): number => {
   return t * (1.5 - 0.5 * t * t);
 };
 
-/** The pattern at a place: 1 in the middle of a band, -1 midway between two, 0 where there is none (too flat, a crest, seen from too far). */
-export function bandsAt(w: World, x: number, y: number, z: number, fp: number): number {
+/** The pattern at a place: 1 in the middle of a band, -1 midway between two, 0 where there is none (too flat, a crest, no skin, seen from too far). `far`: how far it is from living as well as each other there (0), to the belt's end (1). */
+export function bandsAt(w: World, x: number, y: number, z: number, fp: number, far = 0): number {
   const apart = fp / Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
-  WHOLE[1] = 0;
-  for (const [most, plain] of PLAIN) if (apart <= most && plain > WHOLE[1]) WHOLE[1] = plain;
+  WHOLE[1] = apart <= KNOWN ? 1 : 0;
+  WHOLE[0] = 0;
+  const skin = far >= (1 + EASY) / HARD ? 0 : skinAt(w, x, y, z, far);
+  if (skin <= 0) return 0;
   if (WHOLE[1] === 0) {
     keep();
     lieOf(w, x, y, z, BROAD, GROWN_BROAD);
-    WHOLE[0] = smooth(ALONE_NONE, ALONE_FULL, Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF);
+    WHOLE[0] = skin * smooth(ALONE_NONE, ALONE_FULL, Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF);
     putBack();
     return 0;
   }
-  WHOLE[0] = 0;
   const now = landUnder.on ? landUnder.turn : -1;
   if (of !== w || land !== now) {
     land = now;
@@ -182,6 +209,6 @@ export function bandsAt(w: World, x: number, y: number, z: number, fp: number): 
   if (strong <= 0) return 0;
   // How steep it is round here, and all one way: over a crest, a hollow or crumpled ground the ways cancel, and no band is drawn.
   const one = smooth(ONE_WAY, ONE_WAY_FULL, (Math.sqrt(ux * ux + uy * uy + uz * uz) * LONG) / all);
-  WHOLE[0] = one;
-  return (one * re) / Math.sqrt(re * re + im * im + 0.25 * strong);
+  WHOLE[0] = one * skin;
+  return (one * skin * re) / Math.sqrt(re * re + im * im + 0.25 * strong);
 }

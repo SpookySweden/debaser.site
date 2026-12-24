@@ -120,9 +120,9 @@ const naturalOf = (w: World, b: number): (typeof NATURAL)[number] => {
 const BETWEEN = [[BIOME.THIN_SAND, BIOME.BARE, BIOME.DUNES, 1 / 3], [BIOME.HALF_SAND, BIOME.BARE, BIOME.DUNES, 2 / 3], [BIOME.SALT_SAND, BIOME.SALT, BIOME.DUNES, 1 / 2], [BIOME.LOOSE_SAND, BIOME.BARE, BIOME.DUNES, 1]] as const;
 /** (THIRST's in-between kinds have no hue of their own: `mixBelts`.) */
 const MIXED: ReadonlySet<number> = new Set(BELTS.map(([kind]) => kind));
-/** Each in-between kind's tones in a half of a palette that begins at `from`: its green's and its bare ground's, by how much of it is green. */
-export function mixBelts(pal: Uint32Array, from = 0): void {
-  for (const [kind, green, bare, share] of BELTS) for (let n = 0; n < TONES; n += 1) pal[from + kind * TONES + n] = mix(pal[from + bare * TONES + n], pal[from + green * TONES + n], share);
+/** Each in-between kind's tones in a half of a palette that begins at `from`: its green's and its bare ground's, by how much of it is green; `strong` 0 to 1: how far a band stands out of the belt's one tone. */
+export function mixBelts(pal: Uint32Array, from = 0, strong = 1): void {
+  for (const [kind, green, bare, share, own] of BELTS) for (let n = 0; n < TONES; n += 1) pal[from + kind * TONES + n] = mix(pal[from + bare * TONES + n], pal[from + green * TONES + n], share + (own - share) * strong);
 }
 
 /** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */

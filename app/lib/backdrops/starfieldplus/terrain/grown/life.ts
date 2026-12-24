@@ -86,7 +86,7 @@ export function groundOf(rain: number, slope: number, water: Water): { wet: numb
 }
 
 /** THIRST's pattern (thirst.ts `bandsAt`): 1 in the middle of a band, -1 midway between two, less where it fades; how whole it is there is left in WHOLE, and how plainly bands can be told apart from so far (0: not at all, 1: wholly). */
-export type Bands = (w: World, x: number, y: number, z: number, fp: number) => number;
+export type Bands = (w: World, x: number, y: number, z: number, fp: number, far?: number) => number;
 export const WHOLE = new Float64Array(2);
 /** How much of the ground is green where the bands' line stands at `m` (counted over four worlds' whole bands: half where neither lives better, all or none from 0.92 on). */
 const greenOf = (m: number): number => {
@@ -95,8 +95,10 @@ const greenOf = (m: number): number => {
 };
 const BELT_COOL = ['COLD_DESERT', 'BELT_1', 'BELT_2', 'BELT_3'] as const;
 const BELT_HOT = ['HOT_DESERT', 'BELT_HOT_1', 'BELT_HOT_2', 'BELT_HOT_3'] as const;
+const BAND_COOL = ['BAND_1_BARE', 'BAND_1_GREEN', 'BAND_2_BARE', 'BAND_2_GREEN', 'BAND_3_BARE', 'BAND_3_GREEN'] as const;
+const BAND_HOT = ['BAND_HOT_1_BARE', 'BAND_HOT_1_GREEN', 'BAND_HOT_2_BARE', 'BAND_HOT_2_GREEN', 'BAND_HOT_3_BARE', 'BAND_HOT_3_GREEN'] as const;
 /** How much better one of grass and bare ground may live than the other for the pattern still to be there: its width on the ground follows the rain. */
-const BELT = 0.7;
+const BELT = 0.6;
 /** The faintest bands, lone dashes far out in the green, are left out. */
 const MOST_OF_IT = 0.92;
 /** No band this near a river (radians from its edge: a wave), and from half as far again they are whole. */
@@ -107,7 +109,7 @@ const BY_WATER = 0.0028;
  * its water, and for the pattern plants make where rain falls short (`bands`: thirst.ts, on a world made with it on; `room`: how much of it loose sand leaves, 0 to 1). The answer is a kind of ground
  * `biome.ts` has today, by name.
  */
-export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null, bands: Bands | null = null, room = 1): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' | (typeof BELT_COOL)[number] | (typeof BELT_HOT)[number] {
+export function lives(w: World, x: number, y: number, z: number, heat: number, rain: number, slope: number, water: Water | null, bands: Bands | null = null, room = 1): 'COLD_DESERT' | 'HOT_DESERT' | 'TUNDRA' | 'GRASS' | 'SAVANNA' | 'BOREAL' | 'FOREST' | 'JUNGLE' | 'WETLAND' | (typeof BELT_COOL)[number] | (typeof BELT_HOT)[number] | (typeof BAND_COOL)[number] | (typeof BAND_HOT)[number] {
   const at = water ?? UNKNOWN;
   const s = (slope * SLOPE) / (w.eight ? 3 : 1);
   const { wet, soil } = groundOf(rain * RAIN, s, at);
@@ -134,7 +136,7 @@ export function lives(w: World, x: number, y: number, z: number, heat: number, r
     const bare = crust > BARE ? crust : BARE;
     const better = (grass - bare) / (grass + bare);
     if (Math.abs(better) < BELT) {
-      const pattern = bands(w, x, y, z, at.fp);
+      const pattern = bands(w, x, y, z, at.fp, Math.abs(better) / BELT);
       // (The river is asked for last: most ground too flat for bands never comes to it.)
       const dry = WHOLE[0] > 0 && room > 0 ? room * (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run()) : 0;
       const whole = dry * WHOLE[0];
@@ -147,15 +149,17 @@ export function lives(w: World, x: number, y: number, z: number, heat: number, r
           line += ((1 - whole) * (g - b)) / (g + b) / BELT;
         }
         const over = line + MOST_OF_IT * dry * pattern;
-        const plain = WHOLE[1];
-        if (plain >= 1) who = over > 0 ? 2 : 0;
-        else {
-          // ONE LAND AT EVERY HEIGHT: too far off for whole bands the belt has as much green, evenly (`greenOf`), and nearer the bands come out of it, stronger a tile's depth at a time.
-          const even = greenOf(line / whole);
-          const band = 0.5 + 3 * over;
-          const share = Math.round(4 * (even + plain * ((band < 0 ? 0 : band > 1 ? 1 : band) - even)));
+        // ONE LAND AT EVERY HEIGHT: too far off for bands the belt has as much green, evenly (`greenOf`). Nearer each place says both, how green the belt is there and whether a band runs
+        // over it, and the picture draws the one out of the other evenly as the bands grow in it (globe.ts `strongAt`): no tile's edge is a line between faint and strong.
+        const share = Math.round(4 * greenOf(line / whole));
+        if (WHOLE[1] <= 0) {
           who = share >= 4 ? 2 : 0;
           if (share > 0 && share < 4) return heat >= HOT ? BELT_HOT[share] : BELT_COOL[share];
+        } else {
+          who = over > 0 ? 2 : 0;
+          const of = 2 * (share < 1 ? 1 : share > 3 ? 3 : share) - 2 + (over > 0 ? 1 : 0);
+          // (A band's own green right through, and bare ground with no band in it, are what they are from every height.)
+          if (over > 0 ? share < 4 : share > 0) return heat >= HOT ? BAND_HOT[of] : BAND_COOL[of];
         }
       }
     }

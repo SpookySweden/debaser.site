@@ -25,7 +25,7 @@ import type { Body, Sun, SystemBodies } from '../bodies';
 import { bodiesOf } from '../layers';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
-import { BIOME, BIOMES, isSea, lightsCanBe, meansOf, meansSteps } from './biome';
+import { BELTS, BIOME, BIOMES, isSea, lightsCanBe, meansOf, meansSteps } from './biome';
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
@@ -33,7 +33,7 @@ import { GROWN_FIRE } from './grown/fire';
 import { firePast } from './grown/fire-thread';
 import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
-import { GLOWS, SOFT_AT, TONES, huedPaletteOf, softNear } from './palette';
+import { GLOWS, SOFT_AT, TONES, huedPaletteOf, mixBelts, softNear } from './palette';
 import { hueOf, shareAt } from './hue';
 import { eyeSky, isEyed } from './eye';
 import { STANDS } from './shattered';
@@ -45,10 +45,12 @@ import { restStep, twoLit, type Rest } from './rest';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { GROWN, growFor } from './grown/switch';
+import { strongAt } from './grown/thirst';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, landTurns, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
+type Inks = { pal: Uint32Array; nightPal: Uint32Array; starPal: Uint32Array };
 /** What one world keeps between frames. */
 type Seen = {
   tiles: WorldTiles;
@@ -61,6 +63,8 @@ type Seen = {
   nightPal: Uint32Array;
   /** T7 LOOK: the ground by starlight, STARS tones a biome (the first the plain night ground). */
   starPal: Uint32Array;
+  /** THIRST: the three again with its bands as strong as each of BAND_STEPS steps has them, those that were asked for (`bandInks`); of which `pal`, at which softness of its snow. */
+  bands?: { of: Uint32Array; soft: number; at: (Inks | undefined)[] };
   air: Air;
   made: string;
   /** Its clouds' detail map (DETAIL_W x DETAIL_H round the sphere, 0 to 1). */
@@ -511,6 +515,27 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   return seen;
 }
 
+/** THIRST (grown/thirst.ts `strongAt`): a world's inks with its bands `n` of BAND_STEPS strong. Between two steps a band's ink changes by less than can be seen, so where one ends no line is drawn. */
+const BAND_STEPS = 24;
+function bandInks(seen: Seen, n: number): Inks {
+  let its = seen.bands;
+  if (its === undefined || its.of !== seen.pal || its.soft !== seen.soft.at) seen.bands = its = { of: seen.pal, soft: seen.soft.at, at: [] };
+  let inks = its.at[n];
+  if (inks !== undefined) return inks;
+  if (n >= BAND_STEPS) return (its.at[n] = { pal: seen.pal, nightPal: seen.nightPal, starPal: seen.starPal });
+  inks = { pal: seen.pal.slice(), nightPal: seen.nightPal.slice(), starPal: seen.starPal.slice() };
+  const { nightPal, starPal } = inks;
+  for (const half of [0, BIOMES]) {
+    mixBelts(inks.pal, half * TONES, n / BAND_STEPS);
+    for (const [kind, green, bare, share, own] of BELTS) {
+      const part = share + ((own - share) * n) / BAND_STEPS;
+      nightPal[half + kind] = mix(nightPal[half + bare], nightPal[half + green], part);
+      for (let k = 0; k < STARS; k += 1) starPal[(half + kind) * STARS + k] = mix(starPal[(half + bare) * STARS + k], starPal[(half + green) * STARS + k], part);
+    }
+  }
+  return (its.at[n] = inks);
+}
+
 /** SOFT SNOW: the snow's tones for a camera `high` radii over the ground, written into the world's palette. */
 function softenSnow(seen: Seen, high: number): void {
   const { pal, soft } = seen;
@@ -718,6 +743,8 @@ const DUSK_STEPS = 4000;
 let cap = 0;
 let sMu = new Float32Array(0);
 let sTv = new Float32Array(0);
+/** THIRST: how strong its bands are at a sample (of BAND_STEPS). */
+let sBand = new Uint8Array(0);
 let sCloud = new Float32Array(0);
 let sStorm = new Float32Array(0);
 let sGlint = new Float32Array(0);
@@ -839,6 +866,7 @@ function grow(n: number): void {
   cap = Math.ceil(n * 1.25);
   sMu = new Float32Array(cap);
   sTv = new Float32Array(cap);
+  sBand = new Uint8Array(cap);
   sCloud = new Float32Array(cap);
   sStorm = new Float32Array(cap);
   sGlint = new Float32Array(cap);
@@ -1626,21 +1654,24 @@ function marksAt(near: number, clean: boolean): void {
  * Per kind of ground, the first kind drawn as it is, by day (the same inks, the same clumps) and in the dark (no more than NIGHT_NEAR of 255 apart, which nobody can see):
  * between two of those there is no edge to work out. Deep sea and sea, ice and snow from afar, most of the land by night.
  */
+const BANDED: ReadonlySet<number> = new Set(BELTS.map(([kind]) => kind));
 const LIKE = new Uint8Array(256);
 const LIKE_DARK = new Uint8Array(256);
 const NIGHT_NEAR = 6;
 const nearInk = (a: number, b: number): boolean => Math.abs((a & 255) - (b & 255)) <= NIGHT_NEAR && Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) <= NIGHT_NEAR && Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)) <= NIGHT_NEAR;
-function likesOf(pal: Uint32Array, nightPal: Uint32Array, starPal: Uint32Array, starlit: boolean, lights: boolean): void {
+function likesOf(pal: Uint32Array, nightPal: Uint32Array, starPal: Uint32Array, starlit: boolean, lights: boolean, thirst: boolean): void {
   for (let b = 0; b < BIOMES * 2; b += 1) {
     LIKE[b] = LIKE_DARK[b] = b;
+    // (A band's ink here is its ink at its strongest.)
+    if (thirst && BANDED.has(b % BIOMES)) continue;
     for (let a = 0; a < b && LIKE[b] === b; a += 1) {
-      if (LIKE[a] !== a || SEA_OF[a] !== SEA_OF[b] || GLOW_OF[a] !== GLOW_OF[b] || (MARKS[a] !== MARKS[b] && (MARKS[a] < 1 || MARKS[b] < 1))) continue;
+      if (LIKE[a] !== a || (thirst && BANDED.has(a % BIOMES)) || SEA_OF[a] !== SEA_OF[b] || GLOW_OF[a] !== GLOW_OF[b] || (MARKS[a] !== MARKS[b] && (MARKS[a] < 1 || MARKS[b] < 1))) continue;
       let same = true;
       for (let n = 0; same && n < TONES; n += 1) same = pal[a * TONES + n] === pal[b * TONES + n];
       if (same) LIKE[b] = a;
     }
     for (let a = 0; a < b && LIKE_DARK[b] === b; a += 1) {
-      if (LIKE_DARK[a] !== a || (starlit && SEA_OF[a] !== SEA_OF[b]) || (lights && LIGHTS_OF[a] !== LIGHTS_OF[b]) || !nearInk(nightPal[a], nightPal[b])) continue;
+      if (LIKE_DARK[a] !== a || (thirst && BANDED.has(a % BIOMES)) || (starlit && SEA_OF[a] !== SEA_OF[b]) || (lights && LIGHTS_OF[a] !== LIGHTS_OF[b]) || !nearInk(nightPal[a], nightPal[b])) continue;
       let same = true;
       for (let n = 0; starlit && same && n < STARS; n += 1) same = nearInk(starPal[a * STARS + n], starPal[b * STARS + n]);
       if (same) LIKE_DARK[b] = a;
@@ -1670,7 +1701,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const frame = ts.frame;
   const seen = seenOf(ts, w, now);
   const wt = seen.tiles;
-  const { pal, nightPal, starPal, air, detail, read } = seen;
+  const { air, detail, read } = seen;
+  // (THIRST: changed from block to block, `bandsFor`.)
+  let { pal, nightPal, starPal } = seen;
+  const { thirst } = w;
   const eight = w.eight;
   const crispOf = eight ? CRISP_OF_EIGHT : CRISP_OF;
   // THE HUE RULE (hue.ts): a graded world's land takes its hued half by a ground-tied dither along the world's field.
@@ -1923,7 +1957,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   if (read) {
     marksAt(viaCam ? Math.min(1, Math.max(0, (0.11 - (D - 1)) / 0.06)) : 0, w.kind === 'shattered');
     CL.near = viaCam && D - 1 < CLUMP_NEAR;
-    likesOf(pal, nightPal, starPal, starIn > 0, now.manmade);
+    likesOf(pal, nightPal, starPal, starIn > 0, now.manmade, thirst);
   }
   // (TERRAIN READABLE: on a big screen its samples stand as far apart at rest as moving, wider than they did, so at rest the clouds overhead are asked at each of them, and
   // those over the ground from higher up at any time: they look as they did.)
@@ -2222,6 +2256,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       // the two (their geometric mean), so coasts along the limb stay sharp.
       const fp = dist / (focal * Math.sqrt(facing > 0.12 ? facing : 0.12));
       // The level is the whole number of halvings up to 2^level >= lx: its bit count, no logarithm.
+      if (thirst) sBand[s] = Math.round(strongAt(fp) * BAND_STEPS);
       const lx = 2 / STEPS / (Math.sqrt(1 + a * a + b * b) * (read ? READ_APART : SN) * fp);
       // (TERRAIN READABLE: down to it instead. A tile's samples closer together than the picture's own were met now here, now there as the view
       // moved: the ground shimmered. Its own detail fades in over the octave from its parent's, `own`, so no ring of a finer level is seen.)
@@ -3850,8 +3885,19 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   const blockNumbers = { read, hidden: read && weather !== null, cliffHere, eight, GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather: under, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4: DITH, BAYER: BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF: crispOf, CRISP_STEEP, sSteep };
   loosen('block', blockNumbers);
+  /** THIRST: the ground's inks for a block whose bands are `n` of BAND_STEPS strong. */
+  let bandsNow = BAND_STEPS;
+  const bandsFor = (n: number): void => {
+    bandsNow = n;
+    const inks = bandInks(seen, n);
+    ({ pal, nightPal, starPal } = inks);
+    Object.assign(generalNumbers, inks);
+    Object.assign(blockNumbers, inks);
+    crispNumbers.pal = inks.pal;
+  };
   const blockRow = (bj: number): void => {
-    const { read, hidden, cliffHere, eight, GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, BAYER, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
+    const { read, hidden, cliffHere, eight, GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, BAYER, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
+    let { pal, nightPal, starPal } = blockNumbers;
     let cells = 0;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
@@ -3864,6 +3910,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const s11 = s01 + 1;
       const b00 = sBiome[s00];
       const off = b00 === OFF || sBiome[s10] === OFF || sBiome[s01] === OFF || sBiome[s11] === OFF;
+      if (thirst && !off && sBand[s00] !== bandsNow) {
+        bandsFor(sBand[s00]);
+        ({ pal, nightPal, starPal } = blockNumbers);
+      }
       const inside = !off && (viaCam ? sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4 : qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1);
       if (off && viaCam && b00 === OFF && sBiome[s10] === OFF && sBiome[s01] === OFF && sBiome[s11] === OFF && sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4) {
         // T7 SPEED: all space, or all sky: the sky's own block, from the middle of its four samples' rays.
