@@ -43,11 +43,14 @@ export function coarseMap(kind: Kind, seed: number): Float32Array {
   for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
     const q = (y * SIDE + x) * MAPS;
     field.at(((x + 0.5) / SIDE - 0.5) * BOX * unit, 0, ((y + 0.5) / SIDE - 0.5) * BOX * unit, o);
-    map[q] = o.stars;
-    map[q + 1] = o.young * 0.6 + o.arm * 0.2 * o.stars;
-    map[q + 2] = o.young;
-    map[q + 3] = o.young ** 5;
-    map[q + 4] = o.dust;
+    // (The field spreads a thin even share of everything between the arms: as light it made one grey plate of the disc. And the old suns thin out to nothing by the maps' edge.)
+    const r = (Math.sqrt((x + 0.5 - SIDE / 2) ** 2 + (y + 0.5 - SIDE / 2) ** 2) / SIDE) * BOX;
+    const out = Math.max(0, Math.min(1, (r - 0.9) / 0.4));
+    map[q] = o.stars * (1 - out * out * (3 - 2 * out));
+    map[q + 1] = o.young * o.young + o.arm * 0.2 * o.stars;
+    map[q + 2] = o.young * o.young;
+    map[q + 3] = o.young ** 6;
+    map[q + 4] = o.dust * Math.sqrt(o.dust);
   }
   return evened(map, kind);
 }

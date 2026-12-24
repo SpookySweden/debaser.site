@@ -84,6 +84,8 @@ const ALL: Left = { gas: 1, young: 1 };
 export function dress(map: Float32Array, n: number, slant: number, inks: Inks, left: Left = ALL, out: Dress = newDress(n)): Dress {
   const [all, lit] = [left.gas, left.young];
   const p = out.rgb;
+  // (Looked at flat, one sees through more of it: but the thin gas would lie there as a skirt, and the births as beads, if they grew as the arms do.)
+  const [thin, few] = [Math.min(slant, 1.9), Math.min(slant, 1.6 + 0.35 * (slant - 1.6))];
   const { old: O, blue: B, white: W, birth: F, cold: C } = inks;
   for (let q = 0, c = 0; q < n * n * MAPS; q += MAPS, c += 4) {
     const gas = map[q + 4] * all;
@@ -98,7 +100,7 @@ export function dress(map: Float32Array, n: number, slant: number, inks: Inks, l
     const black = 1 - 0.62 * Math.min(1, tau / 2.4);
     const half = 1 / (1 + 0.5 * tau);
     const y = young * slant * half;
-    const s = map[q + 3] * lit * slant * half;
+    const s = map[q + 3] * lit * few * half;
     const o = 0.27 * map[q] * slant * black * (0.35 + 0.65 * half);
     const b = 0.5 * y * (0.45 + 0.55 * black);
     const f = 0.121 * s * Math.sqrt(s);
@@ -111,7 +113,7 @@ export function dress(map: Float32Array, n: number, slant: number, inks: Inks, l
     g *= k;
     l *= k;
     // The cold gas shows of itself only where nothing burns.
-    const m = Math.min(1.6, gas * slant);
+    const m = Math.min(1.6, gas * thin);
     const cold = 0.336 * Math.sqrt(m) * (0.55 + 0.45 * Math.min(1, m)) * (0.55 + 0.45 * black);
     r += C[0] * cold * Math.max(0, 1 - 1.2 * r);
     g += C[1] * cold * Math.max(0, 1 - 1.2 * g);
@@ -162,7 +164,7 @@ export function heartTable(inks: Inks, kind: keyof typeof BALLS = 'disc', much =
     const v = 1.1 * h;
     const k = squeeze(v * (0.35 * ink[0] + 0.45 * ink[1] + 0.2 * ink[2]) + 1e-6);
     // (To nothing where it is cut off, or the cut would show as a rim.)
-    const rim = clamp01((1 - ((i + 0.5) / HEARTS) ** 2) / (kind === 'giant' ? 0.8 : 0.35));
+    const rim = clamp01((1 - ((i + 0.5) / HEARTS) ** 2) / (kind === 'giant' ? 0.9 : 0.35)) ** (kind === 'giant' ? 2 : 1);
     for (let q = 0; q < 3; q += 1) a[i * 3 + q] = Math.min(255, ink[q] * v * k * BYTE) * rim;
   }
   return { a, reach, flat };
