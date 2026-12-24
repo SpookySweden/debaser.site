@@ -27,7 +27,7 @@ import { drawField, drawSmall, skyHour } from './nightsky';
 import { grandly } from './framing';
 import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap, holeTime } from './state';
 import { followedRadii, starsOf, sunIn } from './whereabouts';
-import { laidOn, overPage } from './on-page';
+import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
 
 /**
@@ -387,7 +387,7 @@ export function drawBehind(f: OpenFrame) {
       return;
     }
     if (hole !== mainHole) setGrand(gcam, hole.x, hole.y, hole.z, dark, w, h);
-    const look = { camera: gcam, clock: still ? 0 : holeTime(state), colour, white, black: f.black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
+    const look = { camera: gcam, clock: still ? 0 : holeTime(state), colour, white, black: f.black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share, page: PAGE.on ? PAGE.ink : undefined };
     holed.is = true;
     // (C8: an unlit galaxy has no sun yet to light round its heart. By the hole's own size, not the drawn one: its streams keep
     // their places as it draws away, and are worked out once.)

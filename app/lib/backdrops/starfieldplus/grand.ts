@@ -15,7 +15,7 @@
  */
 import { mix } from '../engine';
 import type { Camera } from './universe';
-import { laidOn, overPage } from './on-page';
+import { laidOn, onPage, overPage } from './on-page';
 
 /** For the checks, as `BURN` and `MOONS` are: off, a heart is drawn and bends the sky as it did (`heart.ts`, `bendRim`). */
 export const GRAND = { on: true };
@@ -672,6 +672,24 @@ for (let b = 0; b < BANDS; b += 1) {
 
 const SHADES = 48;
 const shades = new Uint32Array(SHADES + 1);
+/** The same outside the hole's shadow: no darker than the page, where there is one (`GrandLook.page`). */
+const lights = new Uint32Array(SHADES + 1);
+/** What a cell of matter that its dither leaves unlit is painted, by how bright the matter is: the page with a little of the matter's own shade. */
+const veils = new Uint32Array(SHADES + 1);
+const VEIL_SHADE = 0.16;
+/**
+ * HOT DISC (2026-12-24): how bright matter has to be to hide the sky behind it, cell by cell: none does at `HIDES_FROM`, all at `HIDES_ALL`, and between
+ * them single cells give way, by a dither that keeps no step with the glow's (`BAYER`). So the disc thins out in dots: no line, no block.
+ */
+const HIDES_FROM = 0.04;
+const HIDES_ALL = 0.35;
+const VEIL = 64;
+const VEILED_AT = Float32Array.from({ length: VEIL * VEIL }, (_, n) => {
+  const slant = 0.06711056 * (n % VEIL) + 0.00583715 * Math.floor(n / VEIL);
+  const part = (52.9829189 * (slant % 1)) % 1;
+  // (Eased at both ends: the first cells to go are few, and the last.)
+  return HIDES_FROM + (HIDES_ALL - HIDES_FROM) * (0.5 - Math.sin(Math.asin(1 - 2 * part) / 3));
+});
 
 /** A quick angle of (x, y), -pi to pi, to a thousandth. */
 function turnOf(y: number, x: number): number {
@@ -687,7 +705,7 @@ function turnOf(y: number, x: number): number {
   return y < 0 ? -r : r;
 }
 
-export type GrandLook = { camera: Camera; clock: number; colour: number; white: number; black: number; light: number; /** Coming in, 0 to 1. */ part: number; /** How much of its detail (`CARE`; 1: all). */ share?: number };
+export type GrandLook = { camera: Camera; clock: number; colour: number; white: number; black: number; light: number; /** Coming in, 0 to 1. */ part: number; /** How much of its detail (`CARE`; 1: all). */ share?: number; /** OMEGA's: the page behind the sky. Given: matter hides by degrees and in a dim ink of its own (`VEILED_AT`), never in black. */ page?: number };
 
 /** One line of sight worked out (`lineAt`): its path, whether it ends in the dark; and for its first and second crossing of the disc's plane, 1 / how far from the hole, how far round it, how bright for coming or going, and how far along. */
 const ray = { path: 0, dark: false, u: [0, 0], turn: [0, 0], glow: [0, 0], round: [0, 0] };
@@ -838,7 +856,8 @@ let nodes = new Float32Array(0);
 
 /** Draws the hole `setGrand` took, over `pixels`: the dark, and the matter round it (nothing else: it is seen by what it bends). `ink` gets every colour it put down. */
 export function drawGrand(pixels: Uint32Array, w: number, h: number, look: GrandLook, ink?: Set<number>): void {
-  const { camera, colour, white, black } = look;
+  const { camera, colour, white, black, page } = look;
+  const veiled = page !== undefined;
   const { focal } = camera;
   layLooks();
   // (Two rows at a time; and what is worked out cell by cell, four cells.)
@@ -855,6 +874,11 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     const k = Math.min(1, (n / SHADES) * (1 + 0.35 * clamp01(look.light)));
     shades[n] = k < 0.55 ? mix(black, colour, 0.22 + (k / 0.55) * 0.78) : mix(colour, white, ((k - 0.55) / 0.45) * 0.6);
     ink?.add(shades[n]);
+    lights[n] = veiled ? onPage(shades[n], page) : shades[n];
+    if (!veiled) continue;
+    veils[n] = onPage(mix(page, shades[n], VEIL_SHADE), page);
+    ink?.add(lights[n]);
+    ink?.add(veils[n]);
   }
   ink?.add(black);
   for (let b = 0; b < BANDS; b += 1) {
@@ -968,20 +992,29 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   };
   const cellOf = (x: number, y: number): void => {
     if (!shown(x, y)) return;
+    const table = ray.dark ? shades : lights;
+    const thins = veiled && !ray.dark;
     for (let hit = 0; hit < 2; hit += 1) {
       const u = ray.u[hit];
       if (u <= UOUT || u >= UIN) continue;
       const bright = matterAt(noise, u, ray.turn[hit], ray.glow[hit]);
       if (bright > BAYER[(x & 3) + ((y & 3) << 2)] * 0.9) {
-        pixels[y * w + x] = shades[bright >= 1 ? SHADES : (bright * SHADES) | 0];
+        pixels[y * w + x] = table[bright >= 1 ? SHADES : (bright * SHADES) | 0];
         return;
       }
+      if (thins && bright > HIDES_FROM && veil(x, y, bright)) return;
       if (bright > SOLID) {
-        pixels[y * w + x] = black;
+        if (!thins) pixels[y * w + x] = black;
         return;
       }
     }
     if (ray.dark) pixels[y * w + x] = black;
+  };
+  /** A cell its dither leaves unlit, matter `bright` over it: hidden, or the sky still (`VEILED_AT`). */
+  const veil = (x: number, y: number, bright: number): boolean => {
+    if (bright <= VEILED_AT[((y & (VEIL - 1)) * VEIL) + (x & (VEIL - 1))]) return false;
+    pixels[y * w + x] = veils[(bright * SHADES) | 0];
+    return true;
   };
   /** One block of cells, `size` across, from its four corners. */
   const block = (bx: number, by: number, size: number, a: number, b: number, d: number, e: number): void => {
@@ -1027,6 +1060,8 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
       }
       return;
     }
+    const table = dark ? shades : lights;
+    const thins = veiled && !dark;
     // The two crossings, shared out across the block.
     if ((hits & 1) !== 0) shareOut(0, a, b, d, e);
     if ((hits & 2) !== 0) shareOut(1, a, b, d, e);
@@ -1074,13 +1109,16 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
             bright = matterAt(noise, v0, q0, k0);
             if (bright > SOLID) solid = true;
           }
+          const much = front > bright ? front : bright;
           for (let k = 0; k < 4 && x + k <= xEnd; k += 1) {
             for (let row = 0; row < (under >= 0 ? 2 : 1); row += 1) {
               const level = BAYER[((x + k) & 3) + (row === 0 ? bayerRow : under)] * 0.9;
               const seen = front > level ? front : bright;
               if (!shown(x + k, y + row)) continue;
-              if (seen > level) pixels[i + row * w + k] = shades[seen >= 1 ? SHADES : (seen * SHADES) | 0];
-              else if (solid) pixels[i + row * w + k] = black;
+              if (seen > level) pixels[i + row * w + k] = table[seen >= 1 ? SHADES : (seen * SHADES) | 0];
+              else if (thins) {
+                if (much > HIDES_FROM) veil(x + k, y + row, much);
+              } else if (solid) pixels[i + row * w + k] = black;
             }
           }
         }
@@ -1103,23 +1141,30 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
           bright = matterAt(noise, v0, q0, k0);
           if (bright > SOLID) solid = true;
         }
+        const much = front > bright ? front : bright;
         let lit = front > threshold ? front : bright;
         if (!shown(x, y)) lit = -1;
-        else if (lit > threshold) pixels[i] = shades[lit >= 1 ? SHADES : (lit * SHADES) | 0];
-        else if (solid) pixels[i] = black;
+        else if (lit > threshold) pixels[i] = table[lit >= 1 ? SHADES : (lit * SHADES) | 0];
+        else if (thins) {
+          if (much > HIDES_FROM) veil(x, y, much);
+        } else if (solid) pixels[i] = black;
         if (under >= 0) {
           for (let k = 0; k < 2 && x + k <= xEnd; k += 1) {
             const level = BAYER[((x + k) & 3) + under] * 0.9;
             const seen = front > level ? front : bright;
             if (!shown(x + k, y + 1)) continue;
-            if (seen > level) pixels[i + w + k] = shades[seen >= 1 ? SHADES : (seen * SHADES) | 0];
-            else if (solid) pixels[i + w + k] = black;
+            if (seen > level) pixels[i + w + k] = table[seen >= 1 ? SHADES : (seen * SHADES) | 0];
+            else if (thins) {
+              if (much > HIDES_FROM) veil(x + k, y + 1, much);
+            } else if (solid) pixels[i + w + k] = black;
           }
         }
         if (x === xEnd || !shown(x + 1, y)) continue;
         lit = front > beside ? front : bright;
-        if (lit > beside) pixels[i + 1] = shades[lit >= 1 ? SHADES : (lit * SHADES) | 0];
-        else if (solid) pixels[i + 1] = black;
+        if (lit > beside) pixels[i + 1] = table[lit >= 1 ? SHADES : (lit * SHADES) | 0];
+        else if (thins) {
+          if (much > HIDES_FROM) veil(x + 1, y, much);
+        } else if (solid) pixels[i + 1] = black;
       }
     }
   };
@@ -1155,7 +1200,7 @@ function shareOut(hit: number, a: number, b: number, d: number, e: number): void
   }
 }
 
-/** Matter at least this bright hides what is behind it. */
+/** Matter at least this bright hides what is behind it, all of it at once (STARFIELDPLUS; in OMEGA: `VEILED_AT`); and in both, the disc's own farther side. */
 const SOLID = 0.1;
 /** How many paths either side of the dark's edge are worked out cell by cell. */
 const EXACT_IN = 6;
