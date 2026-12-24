@@ -77,6 +77,7 @@ async function main() {
     last.near = A1.near * (1 - mm) + B1.near * mm; last.chart = A1.chart * (1 - mm) + B1.chart * mm; if (mm <= 0) { last.near = A1.near; last.chart = A1.chart; } else if (mm >= 1) { last.near = B1.near; last.chart = B1.chart; } return last;
   }
   const A1 = say1(), B1 = say1();
+  /* (A world of near-black leaves stays near black on its map and near the ground: neither lifts it.) */ const BRIGHT = smooth(0.06, 0.2, light(INKS.GRASS));
   const CLASS = Object.keys(K); const memo = new Map(); const rgbOf = (c) => (c[0] | (c[1] << 8) | (c[2] << 16)) >>> 0;
   /** The ink of a flat place, or of a wall at a height of it. */
   function inkOf(o, wall, zz, muStep) {
@@ -85,9 +86,9 @@ async function main() {
     const dark = Math.max(0, Math.min(8, Math.round(8 * smooth(0.05, -0.12, muStep))));
     if (!wall) {
       const nr = Math.round(o.near * 16), ch = Math.round(o.chart * 16); key = nr === 0 ? (o.kind * 17 + ch) * 16 + o.light * 4 + o.line : 131072 + (((((o.kind * 5 + o.form) * 4 + o.hollow) * 2 + o.fall) * 3 + o.patch) * 3 + o.light) * 17 + nr;
-      make = () => { const how = { sun: muStep, night: dark / 8, wet: isWet(o.kind) }; const far = () => { let c = lit(INKS[CLASS[o.kind]], o.light, how); if (ch > 0 && !isWet(o.kind) && dark === 0) { const flat = lit(INKS[CLASS[o.kind]], 1, how); const was = c, h2 = mix(c, flat, 0.45); c = mix(was, mix(inkAt(h2, light(h2) * 1.1 + 0.02), [236, 226, 204], 0.1), ch / 16); } return o.line === 0 ? c : mix(c, inkAt(c, o.line === 3 ? Math.min(0.8, (light(c) + 0.05) * 1.7 - 0.05) : (light(c) + 0.05) / (o.line === 2 ? 2.3 : 1.75) - 0.05), Math.max(ch, 1) / 16); }; if (nr === 0) return far();
+      make = () => { const how = { sun: muStep, night: dark / 8, wet: isWet(o.kind) }; const far = () => { let c = lit(INKS[CLASS[o.kind]], o.light, how); if (ch > 0 && !isWet(o.kind) && dark === 0) { const flat = lit(INKS[CLASS[o.kind]], 1, how); const was = c, h2 = mix(c, flat, 0.45); c = mix(was, mix(inkAt(h2, light(h2) * 1.1 + 0.02 * BRIGHT), [236, 226, 204], 0.02 + 0.08 * BRIGHT), ch / 16); } return o.line === 0 ? c : mix(c, inkAt(c, o.line === 3 ? Math.min(0.8, (light(c) + 0.05) * 1.7 - 0.05) : (light(c) + 0.05) / (o.line === 2 ? 2.3 : 1.75) - 0.05), Math.max(ch, 1) / 16); }; if (nr === 0) return far();
         // Near: what grows there only tints the ground (half its difference in light, two thirds of its colour); how the ground lies sets the light.
-        const wet = isWet(o.kind); let c = INKS[CLASS[o.kind]]; if (!wet) { const y = light(c); c = inkAt(mix(c, [128, 136, 96], 0.07), 0.2 * (y / 0.2) ** 0.76); } const step = [0.42, 0.66, 1, 1.36, 1.75][o.form] * [1, 0.8, 0.62, 1.16][wet ? 0 : o.hollow] * (o.fall && !wet ? 0.84 : 1) * [1, 1.09, 0.92][wet ? 0 : o.patch];
+        const wet = isWet(o.kind); let c = INKS[CLASS[o.kind]]; if (!wet) { const y = light(c); c = inkAt(mix(c, [128, 136, 96], 0.07 * BRIGHT), y < 0.1 && BRIGHT < 1 ? y * (1 - BRIGHT) * 0.9 + BRIGHT * 0.2 * (y / 0.2) ** 0.76 : 0.2 * (y / 0.2) ** 0.76); } const step = [0.42, 0.66, 1, 1.36, 1.75][o.form] * [1, 0.8, 0.62, 1.16][wet ? 0 : o.hollow] * (o.fall && !wet ? 0.84 : 1) * [1, 1.09, 0.92][wet ? 0 : o.patch];
         let y = (light(c) + 0.05) * step - 0.05; let near = inkAt(c, Math.max(0.006, light(c) * 0.42, Math.min(0.82, y))); if (step < 0.75) near = mix(near, [38, 40, 92], 0.16); if (dark > 0 || muStep < 0.3) near = lit(near, 1, how); return nr === 16 ? near : mix(far(), near, nr / 16); };
     }
     else {
