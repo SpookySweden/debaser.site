@@ -99,7 +99,7 @@ let begun1 = 0;
 type Kept = { readonly name: string; readonly form: ShellForm; readonly body: Body; skins: Skins; coarse: Skins | null; view: View | null; next: View | null; spare: View | null; row: number };
 /** So many are kept made, the one longest unseen let go of first. */
 const KEEP = 10;
-const KEPT = new Map<number, Kept>();
+let KEPT = new Map<number, Kept>();
 const way = new Float32Array(3);
 const waysOf = (w: Ways): Ways => ({ rx: w.rx, ry: w.ry, rz: w.rz, ux: w.ux, uy: w.uy, uz: w.uz, fx: w.fx, fy: w.fy, fz: w.fz });
 const apart = (a: Ways, b: Ways): number => Math.abs(a.fx - b.fx) + Math.abs(a.fy - b.fy) + Math.abs(a.fz - b.fz) + Math.abs(a.rx - b.rx) + Math.abs(a.ry - b.ry) + Math.abs(a.rz - b.rz);
@@ -342,7 +342,17 @@ type Laid = { outs: Out[]; hot: number; kept: Kept; view: View; made: number; re
 type Sum = { seen: Laid | null; was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; of: Laid | null; to: Laid | null; row: number; base: number; glow0: number; glow1: number; shown: number; last: number; live: boolean; coarse: boolean; lo: Int16Array; hi: Int16Array; /** `now` made smaller, by halves (`smaller`): how many of them are of what is shown. */ halves: Half[]; ready: number };
 /** A plate of `side` places, and from where to where each of its rows has anything. */
 type Half = { readonly side: number; readonly data: Float32Array; readonly lo: Int16Array; readonly hi: Int16Array };
-const SUMS = new Map<number, Sum>();
+let SUMS = new Map<number, Sum>();
+/** What is kept made is each sky's own (`sky`: whose shells are drawn from now on): a new sky begins with none, or its first pictures were other ones when another sky had been there before it. */
+type Mine = { readonly kept: Map<number, Kept>; readonly sums: Map<number, Sum>; /** Which of its small ones is made next. */ turn: number };
+const SKIES = new WeakMap<object, Mine>();
+export function shellsOf(sky: object): Mine {
+  let mine = SKIES.get(sky);
+  if (mine === undefined) SKIES.set(sky, (mine = { kept: new Map(), sums: new Map(), turn: 0 }));
+  KEPT = mine.kept;
+  SUMS = mine.sums;
+  return mine;
+}
 function sumOf(id: number): Sum {
   let sum = SUMS.get(id);
   if (sum === undefined) {

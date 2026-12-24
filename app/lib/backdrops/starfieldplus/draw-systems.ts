@@ -101,7 +101,7 @@ export function drawSystems(f: DrawGas) {
   const L = state.lastCamera;
   const lastCam = rf === null || rulerSun >= 0 ? L : { ...L, x: rf.x + (L.x - rf.x) * gearG, y: rf.y + (L.y - rf.y) * gearG, z: rf.z + (L.z - rf.z) * gearG };
   IN_FRAME.on = true;
-  if (SUNS_LIVE.on) noEnds();
+  if (SUNS_LIVE.on) noEnds(state);
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
     const system = state.systems[k];

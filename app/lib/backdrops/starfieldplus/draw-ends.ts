@@ -13,7 +13,7 @@ import { farCells } from './draw-lists';
 import { CORE, drawCradle } from './cradle';
 import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
 import { drawQuiet, quietInks, quietLook } from './quiet';
-import { drawShells, shellShare, shellSoon, shellsMayBeMade, type Out, type ShellForm, type Ways } from './shellnear';
+import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type ShellForm, type Ways } from './shellnear';
 import { farCell } from './stages';
 import { type StarState, gasTime } from './state';
 import { WHOLE } from './powers';
@@ -75,7 +75,10 @@ export function glided(near: number, far: number, runs: number, h: number): numb
 type Seen = { k: number; depth: number; x: number; y: number; cells: number; far: number; veil: number; share: number; flash: number; near: boolean };
 const seen: Seen[] = [];
 /** Before a picture's suns. */
-export const noEnds = (): void => void (seen.length = 0);
+export function noEnds(sky: StarState): void {
+  seen.length = 0;
+  shellsOf(sky);
+}
 /** A sun with something round it, or in its flash: where it is on the picture, how many cells one unit of its own ruler is there and one of the galaxy's (`far`), and how much of its light the clouds before it let through (`veil`). */
 export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean, far = 0, veil = 1): void {
   if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, far, veil, share, flash: sun.flash, near });
@@ -96,7 +99,6 @@ export const endsDrawn = { shells: 0, flashes: 0, wide: 0 };
 
 /** From so many cells to its rim (when it has run its course) a sun's shells are made at every picture; smaller ones take turns, one a picture: there may be a dozen of them all over a galaxy, and they took the time from the one before you. */
 const LARGE = 24;
-let turn = 0;
 /** The shells and the flashes, the farthest first, under the bodies. */
 export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, still: boolean): void {
   endsDrawn.shells = 0;
@@ -108,7 +110,8 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
   const large = (s: Seen): boolean => { const runs = RUNS[lived.book.end[s.k] as End]; return s.near || runs * glided(s.cells, s.far, runs, h) >= LARGE; };
   const many = seen.reduce((n, s) => n + (large(s) ? 1 : 0), 0);
   const few = seen.length - many;
-  turn = few > 0 ? (turn + 1) % few : 0;
+  const mine = shellsOf(state);
+  mine.turn = few > 0 ? (mine.turn + 1) % few : 0;
   let nth = 0;
   seen.sort((a, b) => b.depth - a.depth);
   for (const s of seen) {
@@ -127,7 +130,7 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
     const begins = (Math.min(9, (system.radius * sun.reached) / 52) * s.cells) / unit;
     const lobes = sun.end === END.bare && sun.state !== 'gone';
     const before = sun.great && (sun.state === 'swelling' || sun.end === END.dark) && !lobes;
-    shellShare(large(s) ? Math.max(0.25, 1 / many) : nth++ === turn ? 0.5 : 0);
+    shellShare(large(s) ? Math.max(0.25, 1 / many) : nth++ === mine.turn ? 0.5 : 0);
     outs.length = 0;
     for (let n = 0; n < sun.puffs; n += 1) {
       const p = sun.puff[n];

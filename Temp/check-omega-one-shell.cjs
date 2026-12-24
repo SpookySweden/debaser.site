@@ -20,7 +20,7 @@ const PLANTS = {
   'dims-on-the-way': ['2', ENDS, '(GLIDE.on ? s.veil : s.share)', '(unit > 1.5 * s.cells ? 0.4 : 1)'],
   'out-of-sight-far-off': ['2', SYSTEMS, 'gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0)', 'gd <= farSys && gd < 100'],
   'other-inks': ['2', SHELL, 'to.data[o + c] = (from.data[a + c]', 'to.data[o + (n === 0 ? [2, 1, 0, 3][c] : c)] = (from.data[a + c]'],
-  'shared-with-all': ['2', ENDS, 'shellShare(large(s) ? Math.max(0.25, 1 / many) : nth++ === turn ? 0.5 : 0);', 'shellShare(0.25);'],
+  'shared-with-all': ['2', ENDS, 'shellShare(large(s) ? Math.max(0.25, 1 / many) : nth++ === mine.turn ? 0.5 : 0);', 'shellShare(0.25);'],
   'met-and-missed': ['3', SHELL, 'smaller(sum, Math.max(0, Math.min(4, Math.ceil(Math.log2(side / (2 * far) / 1.25)))))', 'smaller(sum, 0)'],
 };
 if (process.argv.includes('--plants')) {
