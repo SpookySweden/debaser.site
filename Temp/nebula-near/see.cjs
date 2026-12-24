@@ -11,7 +11,8 @@ const pictures = args.slice(1).filter((a) => /^[\w. -]+:/.test(a)).map((a) => { 
 const [W, H] = (opt.size ?? '600x323').split('x').map(Number);
 const nums = (s) => s.split(';').map(Number);
 if (!isMainThread) {
-  const { ROOT, loader, told, cloudOf, inksOf, norm } = require('./cloud.cjs'), { look, phaseAt, smooth, M, K } = require('./law.cjs');
+  const { ROOT, loader, tell, told, cloudOf, inksOf, norm } = require('./cloud.cjs'), { look, phaseAt, smooth, M, K } = require('./law.cjs');
+  tell(workerData.told);
   const L = loader(ROOT, look), R = L.of(M), KP = L.of(K), V = L.of('starfieldplus/nebula/volume.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
   const { v, on } = cloudOf(L), inks = inksOf(L), base = { ...R.PHASE, towers: [...R.PHASE.towers] }, lookWas = { ...R.LOOK };
   const focal = 0.9 * H;
@@ -90,11 +91,12 @@ if (!isMainThread) {
   parentPort.on('message', (k) => { if (k < 0) process.exit(0); const t = Date.now(), { px, say } = draw(pictures[k]); parentPort.postMessage({ k, px, say: `${say}; ${((Date.now() - t) / 1000).toFixed(1)} s` }); });
   parentPort.postMessage({ k: -1 });
 } else {
-  const { OUT } = require('./cloud.cjs'), { png } = require('../NEBULAE/png.cjs');
+  const { OUT, told } = require('./cloud.cjs'), { png } = require('../NEBULAE/png.cjs');
   const hands = Math.min(pictures.length, Number(opt.hands ?? 4)), done = new Array(pictures.length);
   let [next, left] = [0, pictures.length];
+  const said = told();
   for (let q = 0; q < hands; q += 1) {
-    const w = new Worker(__filename, { workerData: { args } });
+    const w = new Worker(__filename, { workerData: { args, told: said } });
     w.on('error', (e) => { console.error(e); process.exit(1); });
     w.on('message', (m) => {
       if (m.k >= 0) { done[m.k] = m.px; console.log(`SEE ${m.say}`); left -= 1; }

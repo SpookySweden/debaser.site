@@ -31,4 +31,6 @@ function inksOf(L, ground = [3, 7, 5]) {
   const palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...D(n).map((q) => Math.round(q * 255)))]));
   return { eye: Y.eyeOf('natural', palette), ground: E.pixel(...ground), expose: 1 };
 }
-module.exports = { ROOT, loader, told, cloudOf, inksOf, norm, OUT: path.join(ROOT, 'Temp', 'shots', 'near') };
+/** (A helper is told, and asks no galaxy itself: `fly.cjs` takes any thread but the first for one of its own.) */
+const tell = (t) => { known = t; };
+module.exports = { ROOT, loader, tell, told, cloudOf, inksOf, norm, OUT: path.join(ROOT, 'Temp', 'shots', 'near') };
