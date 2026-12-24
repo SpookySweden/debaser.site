@@ -176,7 +176,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
 export type ChartBuilding = Generator<void, Chart, void>;
 
 /**
- * The chart of a laid-out galaxy (M4, M4d R12), in pieces with a pause between: after the neighbour search; the trunks and lanes; the traces; then
+ * The chart of a laid-out galaxy (M4, M4d R12), in pieces with a pause between: within and after the neighbour search; the trunks (a run each) and lanes (eight each); the traces; then
  * after every `EXTRAS_PER_PIECE` extra suns of stage two; then the arrays and tiers come with the last piece. Each piece is about a
  * millisecond (measured by `Temp/chartsteps/time.cjs`), so the sky never misses a frame for the chart. Nothing is kept between pieces but this
  * walk's own variables: the chart is the same, byte for byte, however it is paused.

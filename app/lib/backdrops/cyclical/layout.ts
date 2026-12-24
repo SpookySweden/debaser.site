@@ -1,4 +1,4 @@
-import { allOf, type Steps } from '../shared/slices';
+import type { Steps } from '../shared/slices';
 import { seeded } from '../starfieldplus/universe';
 import type { Hole, StarSystem } from '../starfieldplus/universe';
 import type { Skeleton } from './skeleton';
@@ -232,7 +232,11 @@ export const BALLS = { share: 0.4, least: 5, most: 9, scatter: 200 };
  * (default the kind's; never more than the input has).
  */
 export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSystem[], opts: LayoutOpts = {}): Layout {
-  return allOf(layoutSteps(kind, seed, input, opts));
+  const steps = layoutSteps(kind, seed, input, opts);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
 }
 type LayoutOpts = { heartR?: number; count?: number; field?: PlaceField; rich?: number; seated?: Seated };
 
