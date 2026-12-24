@@ -15,9 +15,11 @@
  *  10. every star a hand can point at (from a dozen systems, in a system, just out of it, between the suns and at GALAXY, 1920 by 1080 and a small window, the big
  *      card laid on the desk when one opens): what the hover names is what the click marks, and nothing flies (`OMEGA_MARK_WALK=all`: every single one, a long run);
  *  11. the click that marks opens no big card, a second one on that star does; the view stands still while a star is marked and nothing is rolled;
+ *  12. let go of a star, in the turn or on the way, and a world of the system followed flown to: from when the view has come round to it, it is in the middle, and it
+ *      is there as he arrives (ROLL JUMP, 2026-12-24: up to 110 degrees off, for most of a second, wherever the flight was long);
  *   9. the chosen one's cell is never under 0.85 of its colour, and its cross never longer than it truly has there.
  *
- *   5 to 11 stand in four galaxies: a spiral, another, a giant, a dwarf. Run whole, it runs its parts side by side, each a process of its own (`OMEGA_MARK_ONLY`, `OMEGA_MARK_KIND`).
+ *   5 to 11 stand in four galaxies: a spiral, another, a giant, a dwarf; 12 in others, whatever they are: 2015 at three moments, and five drawn by fixed seeds. Run whole, it runs its parts side by side, each a process of its own (`OMEGA_MARK_ONLY`, `OMEGA_MARK_KIND`).
  *
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/omega-mark-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *
@@ -49,11 +51,15 @@ const PLANTS = {
   'the star asked for when he lets go': [10, [/\(pressed !== undefined && [^?]*\? pressed\.hit : null\) \?\? now/, 'now'], [/live\.star === hit\[0\] && [^)]*\)\s*return false;/, 'true) return false;']],
   'the big card on the click that marks': [11, [/MARK_LIVE\.quiet && state\.edit/, 'false'], 'still'],
   'the view turns by itself while one is marked': [11, [/if \(live\.star >= 0\)\s*hold\(live, values, env\);/, ''], 'still'],
+  'a flight that outruns the view': [12, [/if \(swung\(at\(visit\.arrive, flownNow\)\)\)/, 'if (false)'], [/if \(kept !== undefined && onward === null && swung\([^{]*?\)\)\)/, 'if (false)'], 'flown', 'starfieldplus/step-visit.js'],
   'held still for ever after': [11, [/free\(live\.held\);\s*live\.held = live\.drift = null;/, ''], 'still'],
 };
 
+/** Claim 12's galaxies: one by its dot, or one drawn by a seed (`drawn`), and the moment. */
+const OTHERS = ['2015 at 0.35', '2015 at 0.45', '2015 at 0.55', 'drawn 1 at 0.45', 'drawn 3 at 0.35', 'drawn 4 at 0.55', 'drawn 5 at 0.45', 'drawn 6 at 0.45'];
+
 /** The part of the run each claim is made in. */
-const PARTS = { 1: 'click', 2: 'ways', 3: 'ways', 4: 'ways', 5: 'letgo', 6: 'today', 7: 'taken', 8: 'mark', 9: 'mark', 10: 'walk', 11: 'still' };
+const PARTS = { 1: 'click', 2: 'ways', 3: 'ways', 4: 'ways', 5: 'letgo', 6: 'today', 7: 'taken', 8: 'mark', 9: 'mark', 10: 'walk', 11: 'still', 12: 'flown' };
 
 if (process.argv.includes('--plants')) {
   const names = Object.keys(PLANTS);
@@ -63,7 +69,7 @@ if (process.argv.includes('--plants')) {
     if (name === undefined) return Promise.resolve();
     return new Promise((done) => {
       let said = '';
-      const child = spawn(process.execPath, [__filename], { env: { ...process.env, OMEGA_MARK_PLANT: name, OMEGA_MARK_KIND: 'spiral', OMEGA_MARK_WIDE: '480', OMEGA_MARK_ONLY: PLANTS[name].find((x) => typeof x === 'string') ?? PARTS[PLANTS[name][0]] } });
+      const child = spawn(process.execPath, [__filename], { env: { ...process.env, OMEGA_MARK_PLANT: name, OMEGA_MARK_KIND: PLANTS[name][0] === 12 ? OTHERS[0] : 'spiral', OMEGA_MARK_WIDE: '480', OMEGA_MARK_ONLY: PLANTS[name].find((x) => typeof x === 'string') ?? PARTS[PLANTS[name][0]] } });
       child.stdout.on('data', (d) => (said += d));
       child.stderr.on('data', (d) => (said += d));
       child.on('close', (code) => {
@@ -85,6 +91,7 @@ if (process.env.OMEGA_MARK_ONLY === undefined) {
   const { availableParallelism } = require('node:os');
   const jobs = [['ways'], ['click']];
   for (const kind of ['spiral', 'another spiral', 'giant', 'dwarf']) for (const name of ['walk', 'hands', 'mark', 'letgo', 'taken', 'today', 'still']) jobs.push([name, kind]);
+  for (const one of OTHERS) jobs.push(['flown', one]);
   const all = {};
   const red = [];
   const lines = [];
@@ -111,9 +118,9 @@ if (process.env.OMEGA_MARK_ONLY === undefined) {
     });
   };
   Promise.all(Array.from({ length: Math.max(1, Math.min(4, availableParallelism())) }, next)).then(() => {
-    const thin = all.ways < 7 || all.frames < 500 || all.handed < 10 || all.rounds < 2 || all.words < 60 || all.arrows < 12 || all.lights < 60 || all.walked < 3000 || all.held < 14 || all.cards < 3 || all.sinking > 5;
+    const thin = all.ways < 7 || all.frames < 500 || all.handed < 10 || all.rounds < 2 || all.words < 60 || all.arrows < 12 || all.lights < 60 || all.walked < 3000 || all.held < 14 || all.cards < 3 || all.sinking > 5 || !(all.flown >= 24);
     if (thin) red.push('FAIL 0. too little of it was tried to say anything');
-    console.log(red.length === 0 ? `11/11 checks passed: ${all.walked} clicks walked, ${all.ways} ways there and back` : `${red.length} kinds of fault`);
+    console.log(red.length === 0 ? `12/12 checks passed: ${all.walked} clicks walked, ${all.ways} ways there and back` : `${red.length} kinds of fault`);
     for (const line of lines) console.log(line);
     console.log(JSON.stringify(all));
     for (const line of red.sort()) console.error(line);
@@ -124,7 +131,7 @@ if (process.env.OMEGA_MARK_ONLY === undefined) {
 
 const plant = process.env.OMEGA_MARK_PLANT;
 if (plant) {
-  const file = path.join(OUT, 'cyclical/mark-live.js');
+  const file = path.join(OUT, PLANTS[plant].find((x) => typeof x === 'string' && x.endsWith('.js')) ?? 'cyclical/mark-live.js');
   let code = fs.readFileSync(file, 'utf8');
   for (const [from, to] of PLANTS[plant].slice(1).filter(Array.isArray)) {
     const next = code.replace(from, to);
@@ -167,7 +174,7 @@ ML.drawMark = (state, pixels, ...rest) => {
 };
 
 const problems = new Map();
-const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0, held: 0, starless: 0, cards: 0, worlds: 0, sinking: 0 };
+const told = { ways: 0, frames: 0, rounds: 0, words: 0, arrows: 0, handed: 0, lights: 0, walked: 0, held: 0, starless: 0, cards: 0, worlds: 0, sinking: 0, flown: 0 };
 const bad = (what, said) => {
   const first = `${hereName}: ${said}`;
   const f = problems.get(what) ?? { n: 0, first };
@@ -175,7 +182,7 @@ const bad = (what, said) => {
   problems.set(what, f);
 };
 
-const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour = kind === 'spiral' ? 0.35 : 0.55 } = {}) => {
+const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, dot: given = -1, drawn: draw = 0, hour = kind === 'spiral' ? 0.35 : 0.55 } = {}) => {
   // (A moment when a galaxy of this kind has its suns lit, and one its great hole doesn't take meanwhile: nobody is left inside that, `way-out.ts`.)
   let t = C.CYCLE_EPOCH + (24 * 6 + hour) * 600_000;
   let seed = 5;
@@ -198,7 +205,13 @@ const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour =
   go.step();
   const { cosmos } = state;
   const { matter } = cosmos.cycle;
-  let dot = -1;
+  let dot = given;
+  // (Drawn: from where the seed says, on through them all by a step that meets each once; whatever kind, if it lives long enough.)
+  for (let n = 0, i = Math.imul(draw, 7919) % matter.n; draw > 0 && dot < 0 && n < matter.n; n += 1, i = (i + 101) % matter.n) {
+    const p = S.dotAt(cosmos, i, env);
+    if (cosmos.rails.matterIn[i] === 1 || p.x < w * 0.12 || p.x > w * 0.88 || p.y < h * 0.15 || p.y > h * 0.8) continue;
+    if (FA.fateAt(cosmos.cycle, i, FA.newFate())[FA.SWALLOW_AT] >= hour + 0.25) dot = i;
+  }
   for (let i = 0; i < matter.n && dot < 0; i += 5) {
     const p = S.dotAt(cosmos, i, env);
     if (cosmos.rails.matterIn[i] === 1 || p.x < w * 0.12 || p.x > w * 0.88 || p.y < h * 0.15 || p.y > h * 0.8) continue;
@@ -846,6 +859,55 @@ part('hands', inFour(() => {
     if (!go.mark().arrived) bad('3. motion off, never got there', '');
   }
 }));
+
+/* ---- 12: let go, and a world flown to, in galaxies nobody chose */
+part('flown', () => {
+  for (const one of OTHERS.filter((name) => process.env.OMEGA_MARK_KIND === undefined || process.env.OMEGA_MARK_KIND === name)) {
+    hereName = one;
+    const [, drawnBy, n, at] = /^(drawn )?(\d+) at (.*)$/.exec(one);
+    for (const rolled of [0, 2, 5, 9]) {
+      const go = to(journey('spiral', { hour: Number(at), ...(drawnBy ? { drawn: Number(n) } : { dot: Number(n) }) }), 'a system');
+      const { galaxy } = go.state;
+      const all = stars(go);
+      if (all.length === 0) continue;
+      const star = all.reduce((a, b) => (Math.hypot(b.x - 240, b.y - 135) > Math.hypot(a.x - 240, a.y - 135) ? b : a));
+      go.click(star.x, star.y);
+      for (let k = 0; k < rolled; k += 1) go.act('wheel-in');
+      go.step(4 * rolled);
+      go.act('wide');
+      if (galaxy.systems[galaxy.visit.system].planets.length === 0) continue;
+      ST.goTo(galaxy, galaxy.visit.system, O.galaxyValues(go.state, go.v), 0);
+      const visit = galaxy.visit;
+      let last = go.camera();
+      // (Where the flight has it, in the camera's own numbers: the picture draws it there once its system has opened, which it does only as it is drawn, `gearOfSystem`.)
+      const offMiddle = () => {
+        const [p, c] = [WH.visitTarget(galaxy, visit, { x: 0, y: 0, z: 0 }), galaxy.camera];
+        return Math.acos(Math.min(1, ((p.x - c.x) * c.fx + (p.y - c.y) * c.fy + (p.z - c.z) * c.fz) / off(p, c)));
+      };
+      let frames = 0;
+      for (; frames < 1200 && galaxy.visit === visit && visit.arrive < 1; frames += 1) {
+        go.step();
+        const c = go.camera();
+        if (turned(last, c) > TURN * 2.1) bad('12. off to a world from a star let go, a frame threw the view', `${rolled} rolls, frame ${frames}: ${((turned(last, c) * 180) / Math.PI).toFixed(1)} degrees`);
+        last = c;
+        if (galaxy.visit === visit && visit.arrive > 0.4 && visit.arrive < 1 && offMiddle() > 0.1) bad('12. off to a world from a star let go, it left the middle on the way', `${rolled} rolls, frame ${frames}: ${((offMiddle() * 180) / Math.PI).toFixed(0)} degrees`);
+      }
+      // (Its sun has it: the sky goes to the sun, or lets go.)
+      if (galaxy.visit !== visit) continue;
+      told.flown += 1;
+      if (visit.arrive < 1) bad('12. off to a world from a star let go, it never got there', `${rolled} rolls`);
+      if (offMiddle() > 0.05) bad('12. off to a world from a star let go, it is not in the middle as he arrives', `${rolled} rolls: ${((offMiddle() * 180) / Math.PI).toFixed(0)} degrees`);
+      // And as it is drawn: the cell the picture puts it at.
+      go.draw();
+      go.step();
+      go.draw();
+      const w = worlds(galaxy, visit.system)[0];
+      const c = go.camera();
+      if (Math.acos(Math.min(1, ((w.x - c.x) * c.fx + (w.y - c.y) * c.fy + (w.z - c.z) * c.fz) / off(w, c))) > 0.05) bad('12. off to a world from a star let go, it is not drawn in the middle there', `${rolled} rolls`);
+    }
+  }
+  hereName = 'spiral';
+});
 
 /* ---- 8, 9: the mark itself */
 part('mark', inFour(() => {

@@ -27,6 +27,7 @@
  *      while the way to the star has the camera no frame turns it by more than 2.4 degrees or brings a sun more than 1.2 times nearer, however it
  *      is rolled; when it takes or gives up the camera, no more than twice that; and rolling out still always gets to the web. How far in he is
  *      is counted anew there, so the picture is asked, not the number.
+ *      (Galaxy 65 is walked by two more dice: the world he set off from ended on the way, and the view swung 79.6 degrees; the drift's flight back went on unseen, 10.3.)
  *  16. rolled out from a world's ground, to its orbit, to its sun and on, no frame starts the view turning or spinning by more than 2 degrees
  *      over the frame before (LOOSE ENDS, 2026-12-23: letting go of the ground it spun by up to 175 degrees at once; stepped out to its sun it
  *      set off at full speed, for a cell that was never its sun's), and the way out takes no more rolls for it;
@@ -61,6 +62,11 @@ S.AUTO.on = false;
 const SEEDS = Number(process.env.OMEGA_ROLLS_SEEDS || 9);
 const FROM = Number(process.env.OMEGA_ROLLS_FROM || 0);
 // (Seed 39, OMEGA_ROLLS_FROM=38 OMEGA_ROLLS_SEEDS=1, leapt going in, x1.95 and 144 cells in one picture, till 2026-12-22: rule 14 holds it now in a plain run.)
+// ROLL JUMP (2026-12-24), roads that broke rule 1 or 3 on main and are rolled in every plain run: 27, a flight cut short with its star off the side, kept there, so
+// the galaxy was out of sight as the web took over (36 the same, but only after 35); 63, a dive that waited for its galaxy to be made, and went on at another's. 8, a
+// flick out while the view still comes round to such a star.
+const KNOWN = FROM === 0 && process.env.OMEGA_ROLLS_SEEDS === undefined ? [27, 35, 36, 63] : [];
+const ROADS = [...Array.from({ length: SEEDS }, (_, n) => 1 + FROM + n), ...KNOWN];
 const ACTS = 90;
 const engine = O.omegaEngine;
 const drawn = { web: 0, galaxy: 0 };
@@ -96,7 +102,7 @@ let pictures = 0;
 let stands = 0;
 const outOf = new Set();
 
-for (let seed = 1 + FROM; seed <= SEEDS + FROM; seed += 1) {
+for (const seed of ROADS) {
   const rand = rng(seed * 7919);
   reading = seed % 3 === 0 ? READING.slow : READING.quick;
   let t = C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((0.15 + 0.6 * rand()) * 3_600_000);
@@ -642,10 +648,10 @@ for (const dot of others(0.3, ['spiral', 'giant', 'dwarf'], 4)) for (const how o
   const DL = require(path.join(OUT, 'starfieldplus/draw-lists.js'));
   const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   Object.assign(told, { marked: 0, there: 0, legs: 0 });
-  others(0.35, ['spiral', 'giant', 'dwarf'], 9).filter((_, n) => n % 3 === 0 || n > 6).forEach((dot, which) => {
+  const walk = (dot, which, from = FROM) => {
     const go = journey(0.35);
     const { env, state } = go;
-    const rand = rng(which * 101 + 7 + FROM);
+    const rand = rng(which * 101 + 7 + from);
     if (!enter(go, dot, 5)) return;
     const story = [];
     const pixels = new Uint32Array(env.w * env.h);
@@ -731,7 +737,9 @@ for (const dot of others(0.3, ['spiral', 'giant', 'dwarf'], 4)) for (const how o
     }
     for (let k = 0; k < 260 && state.rung !== 'cosmos'; k += 1) { go.act('wheel-out'); go.step(); go.step(); go.step(); if (k % 4 === 3) for (let n = 0; n < 24; n += 1) go.step(); }
     if (state.rung !== 'cosmos') bad('15. a star marked, rolled out and out and never got to the web', `galaxy ${dot}, after ${story.slice(-6).join(', ')}`);
-  });
+  };
+  others(0.35, ['spiral', 'giant', 'dwarf'], 9).filter((_, n) => n % 3 === 0 || n > 6).forEach((dot, which) => walk(dot, which));
+  for (const dice of [18, 10]) walk(65, 3, dice);
 }
 
 {
