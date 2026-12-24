@@ -1,12 +1,13 @@
 /*
  * The block as the engine draws it, a still each (600 by 323 cells, each cell 2 dots), in plain node: the map; turning; at rest on another cut
  * (made into a map); home. Pictures: Temp/shots/<name>-*.png. Quick: a light step.
- *   node Temp/BLOCK/stills.cjs [--f 0.45] [--n 463] [--angles 45] [--name still] [--only map,turning,rest,home,in]
+ *   node Temp/BLOCK/stills.cjs [--f 0.45] [--n 463] [--angles 45] [--name still] [--only map,turning,rest,home] [--size 600x323]
  */
 'use strict';
 const { block, png, sky } = require('./run.cjs');
 const opt = (name, fallback) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : fallback);
-const [CW, CH, FOOT] = [600, 323, 23];
+const [CW, CH] = opt('size', '600x323').split('x').map(Number);
+const FOOT = 23;
 const e = block();
 const { B, BLOCK } = e;
 const GROUND = e.lib('theme.ts').themeGround('signal', true);
