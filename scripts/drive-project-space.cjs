@@ -68,7 +68,7 @@ async function settings(page, change) {
   try {
     // 1. A visitor.
     await at(page, '/projects');
-    await page.getByText('DEBASER', { exact: false }).first().waitFor({ timeout: 120000 });
+    await page.locator('a[href="/projects/debaser"]').first().waitFor({ timeout: 120000 });
     await page.waitForTimeout(1500);
     assert.equal(await key(page, /NEW PROJECT/).count(), 0, 'a visitor is not offered NEW PROJECT');
     pass('a visitor gets DEBASER and no NEW PROJECT key');
@@ -201,7 +201,7 @@ async function settings(page, change) {
     pass('DELETE asked, named what goes, and removed it');
 
     await at(page, '/projects/debaser');
-    for (const shelf of ['CONCEPTS', 'LORE', 'MUSIC', 'NOTES', 'LINKS']) await page.getByText(shelf, { exact: true }).first().waitFor({ timeout: 60000 });
+    for (const shelf of ['CONCEPTS', 'LORE', 'MUSIC', 'NOTES', 'LINKS']) await page.locator('a').filter({ hasText: `[ ${shelf} ]` }).first().waitFor({ timeout: 60000 });
     pass("DEBASER's own page still has its five shelves");
 
     assert.deepEqual(errors, [], 'no page errors');
