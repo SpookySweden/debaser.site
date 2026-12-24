@@ -1,0 +1,10 @@
+const fs = require('fs'); let s = fs.readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const put = (a, b) => { if (s.split(a).length !== 2) throw new Error(`not there once (${s.split(a).length - 1}): ${a.slice(0, 90)}`); s = s.replace(a, () => b); };
+put("OLD = opt('old', '481d8d64')", "OLD = opt('old', 'Temp/hearth-old')");
+put("[[OLD, null], [ROOT, true]]", "[[require('node:path').join(ROOT, OLD), null], [ROOT, true]]");
+put("const me = side(root, { hearth, real: true, w, h }),", "const me = side(root, { hearth, real: true, w, h }); me.by = 0; if (hearth) { const HL = me.L('starfieldplus/hearth-live.ts'), was = HL.hearthNow; HL.hearthNow = (...a) => { const r = was(...a); me.by = r.by; return r; }; } const");
+put("return { me, g, took: legs.map(() => []) };", "return { me, g, took: legs.map(() => []), bys: legs.map(() => []) };");
+put("const go = function* ({ me, g, took }) { const pic = (leg) => { const t = performance.now(); me.step(); me.draw(); took[leg].push(performance.now() - t); };", "const go = function* ({ me, g, took, bys }) { const pic = (leg) => { me.by = 0; const t = performance.now(); me.step(); me.draw(); took[leg].push(performance.now() - t); bys[leg].push(me.by); };");
+put("if (it.next().done)", "if (it['next']().done)");
+put("  legs.forEach((leg, k) =>", "  // (THE HAND-OVER: the pictures in which HEARTH has between a tenth and nine tenths of the galaxy; main's at the same moments of the same roll.)\n  const at = [0, 2].flatMap((leg) => sides[1].bys[leg].map((by, i) => [leg, i, by]).filter(([, , by]) => by > 0.1 && by < 0.9));\n  if (at.length === 0) throw new Error('no picture of the hand-over');\n  legs.push('in the hand-over'); for (const q of sides) q.took.push(at.map(([leg, i]) => q.took[leg][i]).filter((v) => v !== undefined));\n  if (!sides[1].bys[1].some((by) => by > 0.99)) throw new Error('never whole');\n  legs.forEach((leg, k) =>");
+fs.writeFileSync(process.argv[3], s);

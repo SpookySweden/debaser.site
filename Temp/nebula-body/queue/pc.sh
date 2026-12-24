@@ -6,7 +6,7 @@ H="$(cygpath -m 'C:\Users\lukek\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\s
 git switch -q --detach $commit 2>&1 | grep -v warning | tail -2; [ "$(git rev-parse HEAD)" = "$(git rev-parse $commit)" ] || { echo "not on $commit"; exit 1; }
 [ -n "$FROM" ] || rm -f /tmp/p-$name-[0-9].txt
 for k in $(seq ${FROM:-1} $runs); do [ -e "$(dirname "$0")/stop-$name" ] && { echo "$name: stopped before run $k"; exit 0; }; for n in 1 2 3 4 5 6 7 8 9 10; do
-  [ -e /i/DEBASER/sessions/MATCH-ON ] && { echo MATCH-ON; exit 3; }
+  [ -e /i/DEBASER/sessions/MATCH-ON ] && ! grep -qi "gaming PC and the clouds may go on" /i/DEBASER/sessions/MATCH-ON && { echo MATCH-ON; exit 3; }
   node "$H" $group --alone --worker-only -- "$@" > /tmp/p-$name-$k.txt 2>&1
   grep -q "NOT RUN" /tmp/p-$name-$k.txt && { echo "$name REFUSED: $(grep -oE "NOT RUN.*" /tmp/p-$name-$k.txt | cut -c1-300)"; exit 2; }
   grep -q "ran on the GAMING PC" /tmp/p-$name-$k.txt && break; echo "run $k, try $n: not the gaming PC ($(grep -oE 'ran on the [A-Z ]+|refused.*' /tmp/p-$name-$k.txt | head -1))"; sleep 45; done
