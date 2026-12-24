@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { pluralise } from '../../lib/forum/format';
 import { VISIBILITY_WORDS, canEditShelf, canManage, canReadShelf, canRemove, projectPath, shelfInfo } from '../../lib/project-space/rules';
 import type { ShelfId } from '../../lib/project-space/types';
@@ -54,7 +54,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
     }
   }
 
-  let shelfBody = null;
+  let shelfBody: ReactNode = null;
   if (shelf !== undefined) {
     if (!canReadShelf(project, role, viewer, shelf)) {
       shelfBody = <p className={SAYS}>THAT SHELF IS OFF.</p>;
