@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getDocsRepository } from '../lib/docs/repository';
 import { DOC_ACCESS_LABELS, DOC_ACCESS_ORDER } from '../lib/docs/rules';
 import { LORE_FOLDER_ID, type DocAccess, type DocFolder, type DocSummary, type DocViewer } from '../lib/docs/types';
+import { keptAccountOf, recall, remember } from '../lib/kept/kept';
 import { DOC_BAR_KEY, DOC_BAR_KEY_MAIN, DOC_BAR_KEY_ON, DOC_FAULT, DOC_KEY, DOC_KEY_ON } from '../lib/docs/ui';
 import { FIELD_TIGHT, TITLE_BAR } from '../lib/ui/controls';
 import { useAuth } from './AuthProvider';
@@ -22,6 +23,9 @@ import { explain, explainFrom, NOTE, type Explanation } from '../lib/ui/explain'
  * else shared with them, the shared folders' top, or one folder (its id).
  */
 type Place = 'recent' | 'mine' | 'others' | 'shared' | string;
+
+/** One place's answer, as it was last read. */
+type DocsAnswer = { folders: DocFolder[]; docs: DocSummary[]; readAt: number };
 
 /** What each of the big "where to look" keys explains (EXPLAIN). */
 const PLACE_WORDS: Record<string, Explanation> = {
@@ -56,11 +60,16 @@ export default function DocsBrowser() {
   const params = useSearchParams();
   const viewer = useMemo<DocViewer | null>(() => (user === null ? null : { id: user.id, name: user.displayName }), [user]);
   const repository = useMemo(() => getDocsRepository(viewer?.id ?? null), [viewer?.id]);
-  const [folders, setFolders] = useState<DocFolder[]>([]);
-  const [docs, setDocs] = useState<DocSummary[]>([]);
+  const signedIn = viewer !== null;
+  const viewerId = viewer?.id ?? null;
+  const place: Place = params.get('folder') ?? 'recent';
+  // What this place showed last (Luke, 2026-12-23): on coming back it is drawn at once, and read again behind.
+  const [last] = useState(() => (status === 'loading' ? null : recall<DocsAnswer>(keptAccountOf(viewerId), `docs:${place}`)));
+  const [folders, setFolders] = useState<DocFolder[]>(last?.folders ?? []);
+  const [docs, setDocs] = useState<DocSummary[]>(last?.docs ?? []);
   /** When the rows were read, so every row says its age against the same clock. */
-  const [readAt, setReadAt] = useState(0);
-  const [ready, setReady] = useState(false);
+  const [readAt, setReadAt] = useState(last?.readAt ?? 0);
+  const [ready, setReady] = useState(last !== null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [making, setMaking] = useState<'doc' | 'folder' | null>(null);
@@ -71,10 +80,6 @@ export default function DocsBrowser() {
   const [removing, setRemoving] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
-  const signedIn = viewer !== null;
-  const viewerId = viewer?.id ?? null;
-  const place: Place = params.get('folder') ?? 'recent';
-
   useEffect(() => {
     if (status === 'loading') return;
     let cancelled = false;
@@ -84,9 +89,11 @@ export default function DocsBrowser() {
     Promise.all([repository.listFolders(), place === 'shared' ? Promise.resolve([]) : repository.listDocs(scope)])
       .then(([folderRows, docRows]) => {
         if (cancelled) return;
+        const at = Date.now();
+        remember<DocsAnswer>(keptAccountOf(viewerId), `docs:${place}`, { folders: folderRows, docs: docRows, readAt: at });
         setFolders(folderRows);
         setDocs(docRows);
-        setReadAt(Date.now());
+        setReadAt(at);
         setError(null);
         setReady(true);
       })
