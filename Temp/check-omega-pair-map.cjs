@@ -40,7 +40,7 @@ const PLANTS = {
   boil: ['cyclical/pair-draw.ts', '(i * 7 + q * 29 + d * 13) & 63', '(i * 7 + q * 29 + d * 13 + Math.floor(f * 9600) * 17) & 63', '11'],
   short: [MAP, 'const now = (ride.lens * root.cam.z) / goal;', 'const now = ride.lens;', '8'],
   balls: [MAP, 'others: { lens: 0.12, light: 0.45 }', 'others: { lens: 3, light: 1 }', '8'],
-  thin: [MAP, 'near: Math.min(1,', 'near: 0 * Math.min(1,', '8'],
+  thin: [MAP, 'near: near ?? Math.min(1,', 'near: near ?? 0 * Math.min(1,', '8'],
   jolt: [MAP, '  steps: 300,\n', '  steps: 9,\n', '8'],
   stuck: [SIM, '      rideEnd(root);\n', '', '8'],
   lump: ['cyclical/pair-make.ts', 'slice: { tide: 1500, grains: 40 }', 'slice: { tide: 60_000, grains: 4000 }', '9'],

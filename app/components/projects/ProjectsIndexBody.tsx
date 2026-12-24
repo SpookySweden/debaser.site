@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { PROJECTS_ON } from '../../lib/project-space/repository';
 import { ARCHIVE_PROJECTS } from '../../lib/projects/debaser';
+import MemberProjects from '../project-space/MemberProjects';
 
 /**
  * The projects index's body, drawn by the desktop page (`app/projects/page.tsx`, inside its window) and by the phone's
@@ -27,6 +29,9 @@ export default function ProjectsIndexBody() {
           </li>
         ))}
       </ul>
+
+      {/* Members' own projects and the key that makes one (SPEC-new-projects.md); off until they can be kept. */}
+      {PROJECTS_ON ? <MemberProjects /> : null}
     </section>
   );
 }

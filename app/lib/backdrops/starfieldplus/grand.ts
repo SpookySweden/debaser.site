@@ -13,6 +13,7 @@
  * The dark is as big as it truly looks from there: past a quarter of the sky from near by, and at the last more than the
  * screen. Dots and dithers only (the art rule: a simulated sky). STARFIELDPLUS has no such hole, so nothing here touches it.
  */
+import type { Steps } from '../shared/slices';
 import { mix } from '../engine';
 import type { Camera } from './universe';
 import { laidOn, overPage } from './on-page';
@@ -583,6 +584,14 @@ const ROUND = 1024;
 let matter: Float32Array | null = null;
 function matterOf(): Float32Array {
   if (matter !== null) return matter;
+  const steps = matterSteps();
+  let step = steps.next();
+  while (step.done !== true) step = steps.next();
+  return step.value;
+}
+/** The disc's matter made ahead of the first hole seen (NO HITCH). */
+export function* matterSteps(): Steps<Float32Array> {
+  if (matter !== null) return matter;
   const out = new Float32Array(BANDS * ROUND);
   let seed = 90210;
   const random = () => {
@@ -590,6 +599,7 @@ function matterOf(): Float32Array {
     return seed / 4294967296;
   };
   for (let b = 0; b < BANDS; b += 1) {
+    if (b % 10 === 9) yield;
     const whole = 0.45 + 0.55 * random();
     const waves = Array.from({ length: 7 }, (_, n) => ({ many: Math.round(1 + n * n * 0.9 + random() * 3), at: random() * 6.283, much: 1 / (1 + n * 0.55) }));
     for (let a = 0; a < ROUND; a += 1) {
@@ -600,6 +610,7 @@ function matterOf(): Float32Array {
   }
   // Each band a little of its neighbours, so they run into one another.
   for (let b = BANDS - 1; b > 0; b -= 1) for (let a = 0; a < ROUND; a += 1) out[b * ROUND + a] = out[b * ROUND + a] * 0.65 + out[(b - 1) * ROUND + a] * 0.35;
+  yield;
   // And all of it grains and streaks, not a glow: lit ones, and gaps.
   for (let b = 0; b < BANDS; b += 1) {
     let g = random();
@@ -638,26 +649,28 @@ export function setArms(arms: readonly number[]): void {
   wave = new Float32Array(BANDS * WAVES);
   if (waves.size >= MOST_WAVES) waves.clear();
   waves.set(key, wave);
-  const strong = [1, 0.85, 0.75];
-  for (let b = 0; b < BANDS; b += 1) {
-    const r = bandRadius(b);
-    const deep = Math.log(r);
-    const x = clamp01((r - 4) / 3.4);
-    const frayed = x * x * (3 - 2 * x);
-    for (let n = 0; n < WAVES; n += 1) {
-      const turn = (n / WAVES) * Math.PI * 2;
-      const wound = turn + WIND * deep;
-      const lanes = Math.min(1.1, Math.max(0.12, 0.62 + 0.26 * Math.sin(2 * wound + 0.4) + 0.2 * Math.sin(3 * turn + 8 * deep + 1) + 0.14 * Math.sin(5 * wound + 5 * deep + 2)));
-      let arm = 0;
-      arms.forEach((at, k) => {
-        const off = (wound - at) / (Math.PI * 2);
-        const d = (off - Math.round(off)) * Math.PI * 2;
-        // (Sharp on the side it leads with, ragged behind.)
-        const broad = d > 0 ? 0.2 : 0.34 + 0.3 * frayed;
-        arm = Math.max(arm, strong[k % 3] * Math.exp(-((d / broad) ** 2)));
-      });
-      wave[b * WAVES + n] = lanes * (1 - frayed) * (0.75 + 0.35 * arm) + frayed * arm * (0.8 + 0.3 * lanes);
+  for (let b = 0; b < BANDS; b += 1) armsBand(wave, b, arms);
+}
+const STRONG = [1, 0.85, 0.75];
+/** One band of it. (A small plain loop of its own: NO HITCH, the first hole seen took 15 ms here.) */
+function armsBand(into: Float32Array, b: number, arms: readonly number[]): void {
+  const r = bandRadius(b);
+  const deep = Math.log(r);
+  const x = clamp01((r - 4) / 3.4);
+  const frayed = x * x * (3 - 2 * x);
+  for (let n = 0; n < WAVES; n += 1) {
+    const turn = (n / WAVES) * Math.PI * 2;
+    const wound = turn + WIND * deep;
+    const lanes = Math.min(1.1, Math.max(0.12, 0.62 + 0.26 * Math.sin(2 * wound + 0.4) + 0.2 * Math.sin(3 * turn + 8 * deep + 1) + 0.14 * Math.sin(5 * wound + 5 * deep + 2)));
+    let arm = 0;
+    for (let k = 0; k < arms.length; k += 1) {
+      const off = (wound - arms[k]) / (Math.PI * 2);
+      const d = (off - Math.round(off)) * Math.PI * 2;
+      // (Sharp on the side it leads with, ragged behind.)
+      const broad = d > 0 ? 0.2 : 0.34 + 0.3 * frayed;
+      arm = Math.max(arm, STRONG[k % 3] * Math.exp(-((d / broad) ** 2)));
     }
+    into[b * WAVES + n] = lanes * (1 - frayed) * (0.75 + 0.35 * arm) + frayed * arm * (0.8 + 0.3 * lanes);
   }
 }
 const WAVE_STEP = WAVES / (Math.PI * 2);
