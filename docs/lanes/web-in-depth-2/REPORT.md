@@ -1,4 +1,19 @@
 # THE WEB IN DEPTH, second round: report
+**Not finished: the target of 21:08 (the first web's hairs) stands in two stills, made by a bench. It is not on the page yet, and one thing has to be decided first (next part).** All else in this report is about what `?journey=1` shows now: crisp, single points, as asked at 18:56 and 19:32.
+
+## The hairs: what there is, and what has to be decided
+Look at `stills/hairs-27.png` and `stills/hairs-near-27.png`, the first web above, ours below.
+- **The way to them is found.** The gathering's closed form can be read at the place where matter ENDS UP instead of where it began (`scripts/web-kernel/hairs.c`; bench `Temp/WEB-DEPTH/hairs.cjs`). So only a thin layer before the eye is ever worked out, as finely as the picture can show, at any angle and nearness, by one law. 900 x 450 cells: 4 s, 240 MB; four times nearer: 10 s, 570 MB (on this slow machine, one thread).
+- **The layer has to be far thinner than a sixteenth of a map:** about a 160th. The first web is flat, and its hairs are sheets cut through. In a deep layer the same sheets are seen slantwise and lie over everything.
+- **Not right in them:** nearer, it is more a net of cells than roots; the hearts of the knots are smaller than the first web's; slanting sheets show as rows of short ticks.
+- **To decide: how far the web gathers.** The hairs want 0.8 of the gentle map's growth, the shape from outside wants 2. `stills/hairs-growth-0.8-over-2.png` shows the hairs at 0.8 above and at 2 below: at 2 they have all run together. At 1.4 the hairs are fair, but the shape falls apart into a few smears. Three ways:
+  1. **0.8 everywhere, and the shape gets its look from thin layers too (what I would do).** One web, one law, nearly the gentle map's own; the galaxies stay close to where the live map has them. The shape's look has to be found anew.
+  2. 2 far out and 0.8 near: both looks at once, but ropes shift by up to a twentieth of a map as one goes in, and the galaxies with them.
+  3. 2 everywhere: as it is now, without hairs.
+
+I did not choose, because it moves every galaxy of the next lane. After it, still to do: the layer in the helper, its points in the caster (two lists have room), the coarse web dim behind it, layers taking over from each other as one turns and nears, their claims.
+
+## The rest
 Branch `claude/web-in-depth-2`. `JOURNEY.on` is **off**; to see it: `?journey=1`. Look first: `stills/first-19-then-shape-then-room.png`, then `film/the-web-in-depth.mp4` (30 s, 19 MB), then `stills/turns-5-10-15-27-36-whole-and-cut.png`.
 
 ## What isn't right
@@ -51,9 +66,9 @@ The page's own share, `speed.cjs` on this machine (Xeon, 2.1 GHz), middle / one 
 However much is in sight, about so many points are laid and no more (`PAINT.budget`), thinned evenly.
 
 ## Proof
-`node Temp/check-omega-web-depth.cjs`: CLAIMS claims, about a minute and a half; `--plants`: 38 faults put in on purpose, each seen red.  
+`node Temp/check-omega-web-depth.cjs`: 64 claims, about a minute and a half; `--plants`: 38 faults put in on purpose, each seen red.  
 Off is `main`: `same-sky.cjs`, 1604 pictures in 27 scenes, all the same.  
-`npm run verify` in a fresh clone (`87fadff6`; after it only a check and this report): passed.  
+`npm run verify` in a fresh clone (`87fadff6`): passed. After that commit came a check, benches, and the hairs' kernel, which nothing on the page uses yet: not verified since.  
 SUITE_LINE
 On the built page by hand (`Temp/WEB-DEPTH/ride.cjs`): in, the room, turned, let go, cut, out again, in the usual window and at 2400 x 1292 with a cycle of 10 minutes; and with motion off. No error.  
 The same for everybody: Chrome, Safari's engine and Firefox's engine hand the same numbers (marks `ecf9d2b6` and `3fa082f0`, the painted picture `e571ff91`; taken before the shape's middle moved, which no engine's sums depend on).
