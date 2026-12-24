@@ -5,7 +5,7 @@
  * adds what still stands), in the same push. A new line is for a fault somebody has looked at, with its number in docs/lanes/laws-check/TABLE.md.
  */
 module.exports = [
-  // (One cell stood here as mended, at 0.45: the air, or the ground before the map gathered gently. It went by where one comes down, not by the pattern: on main's own code the air there is
-  // anything from 1.5% to 85% of the ground as the way down is begun some pictures later: ROLL JUMP, 2026-12-24. So all of them are the one fault, till it is mended.)
-  { cell: '*/young|burning|fading/air|ground/steady', lane: 'claude/terrain-readable', why: 'the pattern that picks the ground stands on the screen, not on the ground' },
+  // (`but`: its pattern is there too, but where one stands in that cell it asks 3.1% of the ground, under the limit of 5. Which cell that is goes by the galaxy one stands in: on the map
+  // that gathers gently, since GENTLE.from, it is the air at 0.45 and no longer the ground there.)
+  { cell: '*/young|burning|fading/air|ground/steady', but: ['0.45/burning/air/steady'], lane: 'claude/terrain-readable', why: 'the pattern that picks the ground stands on the screen, not on the ground' },
 ];

@@ -145,8 +145,10 @@ const scene = (X, gear, moons, [k, p], rails = true, out = true, sun = !!moons) 
     const engine = X.ST.starfieldplusEngine;
     const state = X.ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
     X.ST.goTo(state, k, V, p);
-    for (let n = 0; n < 4000 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);
-    for (let n = 0; n < 60; n += 1) engine.step(state, V, env, 1 / 60);
+    // (To one and the same moment on both sides, whichever is there first: a flight may take a little longer than main's, and the worlds go on meanwhile.)
+    let stepped = 0;
+    for (; stepped < 4000 && state.visit.arrive < 1; stepped += 1) engine.step(state, V, env, 1 / 60);
+    for (; stepped < 1000; stepped += 1) engine.step(state, V, env, 1 / 60);
     if (out) {
       // (The arrival's framing is the world's alone, its moons far outside it: pulled back to take in the world and its moons.)
       const z = X.ST.zoomMost(state, state.visit, V);
