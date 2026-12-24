@@ -49,7 +49,7 @@ if (!isMainThread && workerData.load !== undefined) {
   // (`mute`: the new clouds, and their helper is asked nothing while the view rolls: what it costs the rest of the picture.)
   const names = (opt.which ?? 'today,new,mute').split(','), got = Object.fromEntries(names.map((q) => [q, []]));
   for (let r = 0; r < Number(opt.rounds ?? 3); r += 1) for (const which of r % 2 ? [...names].reverse() : names) {
-    const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts', 'path', 'stars', 'why', 'stand', 'rest', 'galaxy', 'cloud', 'by'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
+    const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts', 'path', 'stars', 'why', 'stand', 'rest', 'galaxy', 'cloud', 'by', 'star'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
     if (opt.path === 'stars' && r === 0) console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => l.startsWith('star ')).join(', ')})`);
     for (const l of String(p.stderr).split('\n')) if (/^(BARE|FLIES)/.test(l)) console.log(`${which}: ${l}`);
     if (opt.why) for (const l of String(p.stderr).split('\n')) if (/^(WHY|PART|LOOKED)/.test(l)) console.log(l.slice(0, 330));
@@ -101,7 +101,7 @@ if (!isMainThread && workerData.load !== undefined) {
   if (opt.path === 'stars') return void (await stars(p, g, Y, N, thread, () => ours, () => { ours = 0; }, (v) => { sets = v; }, told, () => garbage));
   // The cloud of the slow film, and the star in it.
   // (As the page has them: from the suns' book where there is one. Worked out here by the old recipe they were other clouds, and the flight went by a star in none: 2026-12-24.)
-  const all = cloudsOf(p)(24 / 60).filter((n) => n.kind === 'birth').map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size, seed: n.seed }));
+  const all = cloudsOf(p)(24 / 60).filter((n) => n.kind === 'birth' || String(n.seed) === opt.cloud).map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size, seed: n.seed }));
   const near = (c) => { let best = [Infinity, -1]; g.systems.forEach((s, k) => { const o = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / c.r; if (o < 0.55 && Math.abs(o + 0.225) < best[0]) best = [Math.abs(o + 0.225), k]; }); return best[1]; };
   /** `by=hole`: a star close by the galaxy's great hole, with a cloud not far, the view toward the hole: in, a stand, and the way out beside it (docs/STATE.md: to be timed before NEBULAE goes on). */
   const beside = () => {
@@ -113,7 +113,9 @@ if (!isMainThread && workerData.load !== undefined) {
     require('node:fs').writeSync(2, `FLIES BESIDE THE GREAT HOLE: star ${best.k}, ${best.far.toFixed(1)} of the hole's radii off; the nearest cloud ${best.cloud.n.seed} ${best.cloud.off.toFixed(1)} of its sizes off; ${all.length} star-birth clouds\n`);
     return { q: { x: hole.x, y: hole.y, z: hole.z, r: best.cloud.n.r, seed: best.cloud.n.seed }, k: best.k };
   };
-  const c = opt.by === 'hole' ? beside() : all.map((q) => ({ q, k: near(q), heart: Math.hypot(q.x, q.z) / q.r })).filter((q) => q.k >= 0 && (opt.cloud === undefined ? q.heart > 4 : q.q.seed === Number(opt.cloud))).sort((a, b) => b.q.r - a.q.r)[0];
+  // (`star=`: that very star, for a cloud whose star stands at its edge or just beside it.)
+  const chosen = () => { const q = all.find((n) => String(n.seed) === opt.cloud), k = Number(opt.star), s = g.systems[k]; if (q === undefined || s === undefined) throw new Error(`no such cloud or star: ${all.map((n) => n.seed).join(' ')}`); require('node:fs').writeSync(2, `FLIES to that star: ${(Math.hypot(s.x - q.x, s.y - q.y, s.z - q.z) / q.r).toFixed(2)} of the cloud's sizes from its middle\n`); return { q, k }; };
+  const c = opt.star !== undefined ? chosen() : opt.by === 'hole' ? beside() : all.map((q) => ({ q, k: near(q), heart: Math.hypot(q.x, q.z) / q.r })).filter((q) => q.k >= 0 && (opt.cloud === undefined ? q.heart > 4 : q.q.seed === Number(opt.cloud))).sort((a, b) => b.q.r - a.q.r)[0];
   if (c === undefined) throw new Error(`no such cloud with a star in it: ${all.map((q) => q.seed).join(' ')}`);
   require('node:fs').writeSync(2, `FLIES TO cloud ${c.q.seed}, size ${c.q.r.toFixed(0)}, star ${c.k}\n`);
   let last = thread.now(), held = null;
@@ -147,7 +149,7 @@ if (!isMainThread && workerData.load !== undefined) {
   await part('resting in it', (k) => k >= Number(opt.rest ?? 2) * 60);
   await part('rolling out', (k) => { if (k % every === 0) p.act('wheel-out'); return g.visit.shown >= far() * 0.9; });
   if (globalThis.__looks) { const by = {}; for (const q of globalThis.__looks) { const k = `${q.flies ? 'rolling' : 'standing'} need ${q.need} ${q.all ? 'sky' : 'cloud'} ${q.rough ? 'rough' : 'fine'} side ${q.side}`; (by[k] ??= { n: 0, dots: 0, off: 0, cells: 0, out: 0 }).n += 1; for (const f of ['dots', 'off', 'cells', 'out']) by[k][f] += q[f]; } console.error('TALLY ' + Object.entries(by).sort((a, b) => b[1].n - a[1].n).map(([k, q]) => `${k}: ${q.n} (dots ${Math.round(q.dots / q.n)}, off ${(q.off / q.n).toFixed(1)}, cells ${Math.round(q.cells / q.n)}, out ${Math.round(q.out / q.n)})`).join(' | ')); }
-  if (on && opt.by !== 'hole' && deepest > 0.6) throw new Error(`the flight never went into the cloud its star is in: ${deepest.toFixed(2)} at the nearest`);
+  if (on && opt.by !== 'hole' && opt.star === undefined && deepest > 0.6) throw new Error(`the flight never went into the cloud its star is in: ${deepest.toFixed(2)} at the nearest`);
   require('node:fs').writeSync(2, `BARE ${bare.toFixed(1)} s well within your star's cloud (0.85) with no picture from within\n`);
   console.log(JSON.stringify(said));
   process.exit(0);
