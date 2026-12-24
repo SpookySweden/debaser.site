@@ -1,4 +1,4 @@
-import { BAYER } from './soup-grid';
+import { BAYER, dealt } from './soup-grid';
 
 /**
  * NO BARS (docs/lanes/no-bars/BRIEF.md; Luke, 2026-12-24: "the borders of the universe as a whole, where it loops"): in WHOLE the
@@ -59,17 +59,18 @@ export function sightOn(w: number, h: number, chart: Chart, closed = 1): Float32
   return left;
 }
 
-/** The house's dither, for a cell. */
-export const dotOf = (x: number, y: number): number => BAYER[((y & 3) << 2) | (x & 3)];
+/** The house's dither for a cell, and some of the cell's own luck (as the opening's, `darkmatter.ts`): by the dither alone an even field goes column by column, and a column is a straight line. */
+export const dotOf = (x: number, y: number): number => 0.62 * BAYER[((y & 3) << 2) | (x & 3)] + 0.38 * dealt(x, y, 0x5e9);
 
 /**
  * One cell with `left` of its light: gone to the ground (0), or fainter and redder. `red`: what the far light goes to (null: a way of
- * seeing whose colours say something else, only fainter). What is nearly the ground's own colour stays that.
+ * seeing whose colours say something else, only fainter). What is nearly the ground's own colour stays that. (Each by its own luck, a
+ * little more or less: an even field has no line of one colour in it.)
  */
 export function faded(ink: number, left: number, dot: number, floor: number, red: number | null): number {
   if (left >= 1 || ink === 0) return ink;
   if (left <= dot) return 0;
-  const lost = 1 - left;
+  const lost = Math.min(1, (1 - left) * (0.4 + 1.2 * ((dot * 61.7) % 1)));
   const [r, g, b] = [ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255];
   const [fr, fg, fb] = [floor & 255, (floor >>> 8) & 255, (floor >>> 16) & 255];
   // (How far it stands off the ground: the ground's own ink does not redden.)

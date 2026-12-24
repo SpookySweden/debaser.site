@@ -2226,7 +2226,8 @@ function fadingHoles(state: CyclicalState, sight: NonNullable<Root['sight']>, pi
   };
   for (const k of born) add(rails.holeX[k], rails.holeY[k], holeDisc(cycle, rails, k, s / (low.k / lensOf(state)), h));
   if (!dropsHidden) for (const poke of state.root.pokes) {
-    const mass = poke.kind === 'hole' ? pokeMass(CYCLICAL_CLOCK.now() - poke.at) : 0;
+    if (poke.kind !== 'hole') continue;
+    const mass = pokeMass(CYCLICAL_CLOCK.now() - poke.at);
     if (mass > 0) add(poke.x, poke.y, discOf(mass, s / (low.k / lensOf(state)), h));
   }
   if (holes.every((hole) => hole.left >= 1)) return null;
