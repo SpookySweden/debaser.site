@@ -5,4 +5,4 @@ const thrown = (k, by = 1) => [[NOW, `const q0 = ${((1 - k) ** 2).toFixed(5)} / 
 exports.NOW = NOW;
 exports.LAWS = { side: [[NOW, 'const lit = g.lit * (c >= 0.7 ? 1 : c <= -0.1 ? 0 : smooth((c + 0.1) / 0.8));']], was: [[NOW, 'const lit = g.lit;']], thrown20: thrown(0.2), thrown35: thrown(0.35), thrown50: thrown(0.5) };
 // (...and so much of its strength: `35x85`, thrown 0.35 forward, 85 in 100 of it.)
-for (const k of [35, 42, 50]) for (const by of [100, 90, 80, 70, 55]) exports.LAWS[`${k}x${by}`] = thrown(k / 100, by / 100);
+for (const k of [50, 55, 60, 65]) for (const by of [100, 90, 80]) exports.LAWS[`${k}x${by}`] = thrown(k / 100, by / 100);

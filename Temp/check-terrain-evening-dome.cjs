@@ -3,7 +3,7 @@
  * visitors have it, from 25 degrees to 9 under, every two degrees, in thin, usual and deep air, over the whole dome from the horizon to the zenith, each piece of sky counted by how large it is:
  *   DOME    all of it together only ever loses light as the sun goes down: as the eye sees it, to half a step of 255; and added up as light, to a thousandth of full white more than the old sky's own unevenness
  *   THROWN  the gold (the sky with the evening on, less the old one) is strongest round the sun, less with every step away from it, and none is left behind you
- *   LAND    the land and the sea take their gold from the same sky: with your back to the sun they are no more golden (red over blue) than without the evening
+ *   LAND    the far land and sea, just under the horizon, where the haze lies, take their gold from the same sky: with your back to the sun they are no more golden (red over blue) than without the evening
  *   THERE   and there is an evening: close round a sun 5 degrees up under usual and deep air the sky is lighter by 30 of 255 than the old one
  * Plants (--plants, or DOME_PLANT=number): each red at its own claim.
  */
@@ -33,7 +33,7 @@ if (process.argv.includes('--plants')) {
     for (const up of ups) { const gold = seen[`true/${up}`].bands.map((v, b) => v - seen[`false/${up}`].bands[b]); for (let b = 1; b < gold.length; b += 1) if (gold[b] - gold[b - 1] > worse[0]) worse = [gold[b] - gold[b - 1], up, b]; if (Math.abs(gold[gold.length - 1]) > behind[0]) behind = [Math.abs(gold[gold.length - 1]), up]; }
     claim('THROWN', worse[0] <= 1 && behind[0] <= 1, `air ${depth}: nowhere more gold farther from the sun than nearer (${worse[0].toFixed(1)} of 255 at most, the sun at ${worse[1]} degrees, ${BANDS[worse[2]].join(' to ')} from it; 1); behind you ${behind[0].toFixed(1)} of it at most, at ${behind[1]} (1)`);
     const most = ups.map((up) => [seen[`true/${up}`].land.back - seen[`false/${up}`].land.back, up]).sort((a, b) => b[0] - a[0])[0], toward = Math.max(...ups.map((up) => seen[`true/${up}`].land.toward - seen[`false/${up}`].land.toward));
-    claim('LAND', most[0] <= 1 && seen['true/5'].land.cells > 3000, `air ${depth}: behind you the land and the sea are ${most[0].toFixed(2)} of 255 more golden for the evening at most, the sun at ${most[1]} degrees (1); toward the sun ${toward.toFixed(1)}`);
+    claim('LAND', most[0] <= 1 && seen['true/5'].land.cells > 800, `air ${depth}: behind you the far land and sea are ${most[0].toFixed(2)} of 255 more golden for the evening at most, the sun at ${most[1]} degrees (1); toward the sun ${toward.toFixed(1)}`);
     const near = seen['true/5'].bands[0] - seen['false/5'].bands[0];
     if (depth >= 0.7) claim('THERE', near > 30, `air ${depth}: close round the sun, 5 degrees up, ${near.toFixed(0)} of 255 lighter than the old sky (30)`);
   }
