@@ -7,7 +7,7 @@ const K = { NONE: 0, GROUND: 1, STONE: 2, LEAF: 3 };
 
 /** The inks: as the site's new ground has them under a sun like ours (its `ground-inks.ts`), three more of my own between them. */
 const INK = [];
-INK[ON.ROCK] = [112, 108, 116]; INK[ON.GRAVEL] = [150, 147, 138]; INK[ON.SCREE] = [128, 122, 126]; INK[ON.SAND] = [214, 192, 148]; INK[ON.SOIL] = [116, 95, 76]; INK[ON.GRASS] = [106, 150, 62];
+INK[ON.ROCK] = [112, 108, 116]; INK[ON.GRAVEL] = [150, 147, 138]; INK[ON.SCREE] = [128, 122, 126]; INK[ON.SAND] = [200, 180, 140]; INK[ON.SOIL] = [116, 95, 76]; INK[ON.GRASS] = [106, 150, 62];
 INK[ON.DRY] = [172, 158, 84]; INK[ON.HEATH] = [116, 112, 70]; INK[ON.SEDGE] = [92, 118, 48]; INK[ON.REED] = [122, 128, 62]; INK[ON.SNOW] = [214, 220, 234]; INK[ON.MOSS] = [120, 136, 70];
 const DEEP = [20, 58, 74], FOAM = [226, 236, 240];
 
@@ -76,7 +76,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
       return S;
     };
     WS = run(L.wide.Z, WIDE, WD, null);
-    const h = FINE / 2; FS = run(L.Z, FINE, 1, (i, j) => { const X = clamp(Math.round((i - h + L.ox) / WD), 0, WIDE - 1), Y = clamp(Math.round((j - h + L.oy) / WD), 0, WIDE - 1); return WS[Y * WIDE + X]; });
+    const h = FINE / 2; FS = run(land.carved(), FINE, 1, (i, j) => { const X = clamp(Math.round((i - h + L.ox) / WD), 0, WIDE - 1), Y = clamp(Math.round((j - h + L.oy) / WD), 0, WIDE - 1); return WS[Y * WIDE + X]; });
   }
   const readS = (S, n, x, y) => { x = clamp(x, 0, n - 1.01); y = clamp(y, 0, n - 1.01); const i = x | 0, j = y | 0, u = x - i, v = y - j, k = j * n + i; return (S[k] * (1 - u) + S[k + 1] * u) * (1 - v) + (S[k + n] * (1 - u) + S[k + n + 1] * u) * v; };
   const farLit = (x, y, z) => { const s = land.share(x, y); let v = 0; if (s > 0) v += s * smooth((z - readS(FS, FINE, x + FINE / 2, y + FINE / 2) + 0.35) / 0.7); if (s < 1) v += (1 - s) * smooth((z - readS(WS, WIDE, (x + L.ox) / WD, (y + L.oy) / WD) + 6) / 9); return v; };
@@ -123,6 +123,23 @@ module.exports = function drawer(land, W, H, ss = 3) {
         if (r > many) continue;
         const n = 1 / Math.sqrt(1 + gx * gx + gy * gy), round = on === ON.GRAVEL || (cut > 0.05 && g.worn > 0) ? 1 : 0;
         a.push(x, y, z, size * (0.62 + 0.75 * rnd(I, J, seed + 340 + c)), round, hash(I, J, seed + 350 + c), -gx * n, -gy * n);
+      }
+      s = { a: Float64Array.from(a), used: 0 }; lists.set(key, s);
+    }
+    s.used = turn; return s.a;
+  }
+  // (And those that look out of a cut bank: the river has washed the sand from round them.)
+  const BK = [0, 0, 0, 0, 0], WALL = 0.1;
+  function wallIn(reach, i, side) {
+    const key = (70 + reach * 2 + side) * 1e12 + i; let s = lists.get(key);
+    if (s === undefined) {
+      const a = [];
+      for (let d = 0; d < 20; d += 1) for (let b = 0; b < 30; b += 1) {
+        const I = i * 20 + d, J = b + side * 40, r = rnd(I, J, seed + 360 + reach); if (r > 0.5) continue;
+        if (!land.bank(reach, (I + rnd(I, J, seed + 361)) * WALL, -0.25 + (b + rnd(I, J, seed + 362)) * WALL, side ? 1 : -1, BK)) continue;
+        land.ground(BK[0] + BK[3] * -0.03, BK[1] + BK[4] * -0.03, G); const cut = G.cut; if (cut < 0.1) continue; land.matter(BK[0], BK[1], G);
+        const under = cut - G.soil - G.sand, many = under > 0 ? 0.5 : cut < G.soil ? 0.02 : 0; if (r > many) continue;
+        const b2 = rnd(I, J, seed + 363); a.push(BK[0], BK[1], BK[2], 0.05 + 0.2 * b2 * b2 * b2, 1, hash(I, J, seed + 364), BK[3] * 0.55, BK[4] * 0.55);
       }
       s = { a: Float64Array.from(a), used: 0 }; lists.set(key, s);
     }
@@ -211,7 +228,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
       const [s0, s1, s2] = [P[6], P[7], P[8]]; void s0; void s1; void s2;
       put(mx - wx * 0.85, my - wy * 0.85, mz, 6, ux, uy, 0.62); fill(K.LEAF, on, tone, ZB, A0, A1, A2, KB);
       put(tx, ty, tz, 0, ux, uy, 1); fill(K.LEAF, on, tone, ZB, A0, A1, A2, KB);
-      for (const s of near) if (up * s.k > 3 && inNear(s, x, y, 1)) { const w = Math.max(wide, 1.2 / s.k) * 0.5, lx = s.ux * w, ly = s.uy * w; shadeSet(s, bx - lx, by - ly, z, 0); shadeSet(s, bx + lx, by + ly, z, 3); shadeSet(s, mx + lx, my + ly, mz, 6); shade3(s); shadeSet(s, mx - lx, my - ly, mz, 3); shade3(s); shadeSet(s, tx, ty, tz, 0); shade3(s); }
+      for (const s of near) if (up * s.k > 3 && (s === near[0] || (b & 3) === 0) && inNear(s, x, y, 1)) { const w = Math.max(wide, 1.2 / s.k) * 0.5, lx = s.ux * w, ly = s.uy * w; shadeSet(s, bx - lx, by - ly, z, 0); shadeSet(s, bx + lx, by + ly, z, 3); shadeSet(s, mx + lx, my + ly, mz, 6); shade3(s); shadeSet(s, mx - lx, my - ly, mz, 3); shade3(s); shadeSet(s, tx, ty, tz, 0); shade3(s); }
     }
   }
 
@@ -225,7 +242,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
     if (nx * nx + ny * ny > 0.42 && on !== ON.ROCK) { if (Math.abs(nx) > Math.abs(ny)) x = y; y = z; }
     if (on === ON.GRASS || on === ON.SEDGE || on === ON.REED) { let k = seen(5, px); if (k > 0) s += k * 0.28 * noise(x / 5, y / 5, seed + 501); k = seen(0.9, px); if (k > 0) s += k * 0.5 * noise(x / 0.9, y / 0.9, seed + 502); k = seen(0.16, px); if (k > 0) s += k * 0.6 * noise(x / 0.16, y / 0.16, seed + 503); }
     else if (on === ON.DRY || on === ON.HEATH) { let k = seen(3, px); if (k > 0) s += k * 0.4 * noise(x / 3, y / 3, seed + 504); k = seen(0.7, px); if (k > 0) { const v = noise(x / 0.7, y / 0.7, seed + 505); s += k * (v > 0.15 ? -0.75 : 0.22); } }
-    else if (on === ON.GRAVEL) { let k = seen(6, px); if (k > 0) s += k * 0.2 * noise(x / 6, y / 1.8, seed + 506); k = seen(0.32, px); if (k > 0) s += k * dots(x / 0.32, y / 0.32, 507) * 0.9; k = seen(0.09, px); if (k > 0) s += k * dots(x / 0.09, y / 0.09, 508) * 0.8; }
+    else if (on === ON.GRAVEL) { let k = seen(6, px); if (k > 0) s += k * 0.2 * noise(x / 6, y / 1.8, seed + 506); k = seen(0.19, px); if (k > 0) s += k * dots(x / 0.21, y / 0.15, 507) * 0.7; k = seen(0.08, px); if (k > 0) s += k * dots(x / 0.08, y / 0.062, 508) * 0.8; }
     else if (on === ON.SCREE) { let k = seen(4, px); if (k > 0) s += k * 0.35 * noise(x / 4, y / 4, seed + 509); k = seen(0.8, px); if (k > 0) s += k * chips(x / 0.8, y / 0.8, 510) * 0.9; k = seen(0.22, px); if (k > 0) s += k * chips(x / 0.22, y / 0.22, 511) * 0.7; }
     else if (on === ON.ROCK) { // (Beds lie across it, joints run down it.)
       const t = (z + 0.05 * x) / 1.7; let k = seen(1.7, px); if (k > 0) { const n = Math.floor(t + 0.3 * noise(x / 9, y / 9, seed + 512)); s += k * (rnd(n, 3, seed + 513) - 0.5) * 0.9; }
@@ -242,7 +259,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
   }
   function chips(x, y, no) { const i = Math.floor(x), j = Math.floor(y); let [a, b, id] = [9, 9, 0]; for (let n = 0; n < 9; n += 1) { const I = i - 1 + (n % 3), J = j - 1 + ((n / 3) | 0), h = hash(I, J, no), dx = I + (h & 1023) / 1023 - x, dy = J + ((h >>> 10) & 1023) / 1023 - y, d = Math.abs(dx) + Math.abs(dy) * 1.3; if (d < a) { b = a; a = d; id = h; } else if (d < b) b = d; } return b - a < 0.13 ? -1 : (((id >>> 20) & 3) - 1.3) * 0.5; }
   /** What stands on it darkens and roughens the tone of the ground it stands on; far off that tone is all of it. */
-  const UNDER = []; UNDER[ON.GRASS] = 0.84; UNDER[ON.SEDGE] = 0.74; UNDER[ON.REED] = 0.7; UNDER[ON.DRY] = 0.94; UNDER[ON.HEATH] = 0.84;
+  const UNDER = []; UNDER[ON.GRASS] = 0.84; UNDER[ON.SEDGE] = 0.74; UNDER[ON.REED] = 0.7; UNDER[ON.DRY] = 0.94; UNDER[ON.HEATH] = 0.84; UNDER[ON.SCREE] = 0.84; UNDER[ON.GRAVEL] = 0.88;
   function nearLit(x, y, z, nl, far) {
     const X = x - ex, Y = y - ey, d2 = X * X + Y * Y;
     let v = 1;
@@ -334,6 +351,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
     const laid = (a, reach) => { for (let q = 0; q < a.length; q += STR) { const X = a[q] - ex, Y = a[q + 1] - ey, Z = a[q + 2] - ez, d = Math.sqrt(X * X + Y * Y + Z * Z), px = (a[q + 3] * foc) / Math.max(0.3, d); if (px < 1.6 || d < 0.25) continue; void reach; const full = a[q + 3]; a[q + 3] = full * smooth((px - 1.6) / 2.4); if (a[q + 3] > 0) { stone(a, q, px); stones += 1; } a[q + 3] = full; } };
     for (let c2 = 0; c2 < SIZES.length; c2 += 1) { const reach = Math.min((SIZES[c2] * 1.37 * foc) / 1.6, 420); if (reach > over) each(SIZES[c2] * 1.55 * CH, reach, (i, j) => laid(stonesIn(c2, i, j)), Math.min(reach, 5 + SIZES[c2] * 10)); }
     each(32, Math.min(1400, (2.7 * foc) / 1.6), (i, j) => laid(rolledAt(i, j)), 40);
+    L.reaches.forEach((r, n) => { if (r.step !== 1 || r.half < 2) return; for (let q = 0; q < r.P.length - 3; q += 2) { const p = r.P[q]; if (dist(p.x, p.y) > 45 || !cone(p.x, p.y, 7)) continue; for (const side of [0, 1]) laid(wallIn(n, q / 2, side)); } });
     tick('stones');
     // WHAT GROWS: all of it near by, fewer and fewer farther off (each has its own number: which go first is always the same), those that stay a little broader for those that went.
     let tufts = 0;
@@ -376,7 +394,7 @@ module.exports = function drawer(land, W, H, ss = 3) {
           if (F0 > 0.03) { const bx = vx - 2 * dot * mx, by = vy - 2 * dot * my, bl = 1 / Math.sqrt(bx * bx + by * by + bounce * bounce); mirrored(px, py, pz, bx * bl, by * bl, bounce * bl); cr += (RGB[0] - cr) * F0; cg += (RGB[1] - cg) * F0; cb += (RGB[2] - cb) * F0; }
           // (Broken water: where it falls fast and lies thin over the stones.)
           const break1 = fall > 0.012 ? smooth((fall - 0.012) / 0.05) * smooth((0.55 - under) / 0.4) : 0;
-          if (break1 > 0) { const w1 = noise((s2 - t * run * 1.1) / 0.55, n2 / 0.2, seed + 603) + 0.6 * noise(s2 / 0.8, n2 / 0.35, seed + 604), k = smooth((w1 - 0.62 + 0.45 * break1) / 0.12) * lerp(0.35, 0.85, a2) * break1; const lf = light.sky + light.sun * 0.8 * farLit(px, py, pz); cr += (FOAM[0] * lf - cr) * k; cg += (FOAM[1] * lf - cg) * k; cb += (FOAM[2] * lf - cb) * k; }
+          if (break1 > 0) { const w1 = noise((s2 - t * run * 1.1) / 0.55, n2 / 0.2, seed + 603) + 0.6 * noise(s2 / 0.8, n2 / 0.35, seed + 604), k = smooth((w1 - 0.72 + 0.45 * break1 + 0.4 * noise(s2 / 4.5, n2 / 2.2, seed + 605)) / 0.12) * lerp(0.35, 0.85, a2) * break1; const lf = light.sky + light.sun * 0.8 * farLit(px, py, pz); cr += (FOAM[0] * lf - cr) * k; cg += (FOAM[1] * lf - cg) * k; cb += (FOAM[2] * lf - cb) * k; }
           RGB[0] = cr; RGB[1] = cg; RGB[2] = cb; haze(D2, wx, wy);
         } else haze(d, wx, wy);
         r += Math.min(255, RGB[0]); g2 += Math.min(255, RGB[1]); b += Math.min(255, RGB[2]);

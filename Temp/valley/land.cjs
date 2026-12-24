@@ -29,7 +29,7 @@ module.exports = function land(L) {
   }
   /** How high the bed or the bank of that reach is at (x, y): far over the ground where the reach does not cut. */
   function bedAt(c) {
-    const b = Math.abs(c.turn), out = (c.turn < 0 ? 1 : -1) * c.n, big = c.half > 2.2;
+    const b = Math.abs(c.turn), out = (c.turn < 0 ? -1 : 1) * c.n, big = c.half > 2.2;
     // (The outer bank is bitten unevenly.)
     const bite = (big ? 0.42 : 0.12) * noise(c.s / 2.3, c.reach + (out > 0 ? 0.5 : 7.5), seed + 201) + (big ? 0.16 : 0.05) * noise(c.s / 0.62, c.reach + (out > 0 ? 3.5 : 9.5), seed + 202);
     const e = (out + bite) / c.half, sharp = smooth(b * 1.3);
@@ -82,8 +82,16 @@ module.exports = function land(L) {
     o.z = z;
     return o;
   }
+  /** The columns' tops with the running water's beds cut into them, a metre each: worked out once. */
+  let CUT = null;
+  function carved() {
+    if (CUT !== null) return CUT;
+    CUT = L.Z.slice();
+    for (const r of L.reaches) if (r.step === 1) { const R = Math.ceil(r.half + 2); for (const p of r.P) { const ci = Math.round(p.x + HALF), cj = Math.round(p.y + HALF); for (let j = Math.max(1, cj - R); j <= Math.min(f - 2, cj + R); j += 1) for (let i = Math.max(1, ci - R); i <= Math.min(f - 2, ci + R); i += 1) { const k = j * f + i; if (CUT[k] !== L.Z[k]) continue; const c = channel(i - HALF, j - HALF); if (c.reach >= 0) { const b = bedAt(c); if (b < CUT[k]) CUT[k] = b; } } } }
+    return CUT;
+  }
   /** Its height alone, roughly and quickly (for light that goes far, and for what is mirrored). */
-  function high(x, y) { const s = share(x, y); let z = 0; if (s > 0) z = at(L.Z, x, y); if (s < 1) z = z * s + line(W.Z, w, x / WD + offX, y / WD + offY) * (1 - s); return z; }
+  function high(x, y) { const s = share(x, y); let z = 0; if (s > 0) z = at(carved(), x, y); if (s < 1) z = z * s + line(W.Z, w, x / WD + offX, y / WD + offY) * (1 - s); return z; }
   /** The matter there: how deep each kind lies (uncut), how wet, how much sun. */
   function matter(x, y, o = O) {
     if (M.dug !== null && M.dug.has(x, y)) return M.dug.matter(x, y, o);
@@ -103,7 +111,7 @@ module.exports = function land(L) {
     if (fine < 1) e += 0.1 * noise(x / 1.6, y / 1.6, seed + 232);
     if (fine < 0.25) e += 0.07 * noise(x / 0.43, y / 0.43, seed + 233);
     const wt = o.wet + e;
-    if (o.soil < 0.07 + 0.12 * e) return ON.SOIL;
+    if (o.soil < 0.035 + 0.1 * e) return ON.SOIL;
     if (wt > 0.93) return ON.REED;
     if (wt > 0.74) return ON.SEDGE;
     if (o.soil + e * 0.9 + 0.2 * noise(x / 17, y / 17, seed + 234) < 0.17 && wt < 0.55) return ON.HEATH;
@@ -118,11 +126,20 @@ module.exports = function land(L) {
     // (A film of silt between the stones is not soil yet.)
     const film = o.worn && o.soil < 0.13 && cut < 0.06 + e * 0.5;
     let c = cut + e;
-    if (!film && c < o.soil) return ON.SOIL;
-    c -= cut < 0.06 + e * 0.5 ? cut : Math.max(0, o.soil); if (c < o.sand - 0.05 + 2 * e) return ON.SAND;
+    if (!film && o.soil > 0.02 && c < o.soil) return ON.SOIL;
+    c -= cut < 0.06 + e * 0.5 ? cut : Math.max(0, o.soil); if (o.sand > 0.02 && c < o.sand - 0.05 + 2 * e) return ON.SAND;
     c -= Math.max(0, o.sand); if (c < o.gravel - 0.03) return o.worn ? ON.GRAVEL : ON.SCREE;
     return cut > 0.1 && o.worn ? ON.GRAVEL : ON.ROCK;
   }
-  return { L, M, ground, high, matter, grows, top, channel, share, ON, seed };
+  /** Where the outer bank of a reach stands at a height: for the stones that stick out of it. */
+  function bank(reach, s, up, side, out) {
+    const r = L.reaches[reach], q = Math.floor(s / r.step), a = r.P[q], b = r.P[q + 1]; if (b === undefined) return false;
+    const dx = b.x - a.x, dy = b.y - a.y, l = Math.sqrt(dx * dx + dy * dy) || 1, t = s / r.step - q; let [lo, hi] = [r.half * 0.9, r.half + 1.7];
+    const c = { ...C, reach, s, half: r.half, ws: lerp(a.ws, b.ws, t), deep: lerp(a.deep, b.deep, t), turn: lerp(a.turn, b.turn, t) }, z = c.ws + up;
+    c.n = hi * side; if (bedAt(c) < z) return false;
+    for (let m = 0; m < 9; m += 1) { const h = (lo + hi) / 2; c.n = h * side; if (bedAt(c) < z) lo = h; else hi = h; }
+    out[0] = a.x + dx * t - (dy / l) * hi * side; out[1] = a.y + dy * t + (dx / l) * hi * side; out[2] = z; out[3] = (dy / l) * side; out[4] = (-dx / l) * side; return true;
+  }
+  return { L, M, carved, bank, ground, high, matter, grows, top, channel, share, ON, seed };
 };
 module.exports.ON = ON;

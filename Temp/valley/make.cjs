@@ -310,6 +310,21 @@ function make(seed = 1, say = () => {}) {
       }
     }
   }
+  // (Its banks as they stand now are cut to the hand's breadth when they are asked for (land.cjs): the columns under them get back the layers that lie just behind, or they would be missing where the edge runs through a column.)
+  measure();
+  {
+    const old = [R, G, S, Z].map((A) => A.slice()), done = new Map();
+    for (let q = 2; q < P.length - 2; q += 1) {
+      const p = P[q], a = P[q - 1], b = P[q + 1], L = Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, turn = clamp(-bends[q] * 34, -1, 1), r = Math.ceil(WIDEH + 3), ci = Math.round(p.x - x0), cj = Math.round(p.y - x0);
+      for (let j = cj - r; j <= cj + r; j += 1) for (let i = ci - r; i <= ci + r; i += 1) {
+        if (!inside(i, j)) continue;
+        const dx = x0 + i - p.x, dy = x0 + j - p.y, n = dx * nx + dy * ny, along = dy * nx - dx * ny, side = n > 0 ? 1 : -1, outer = turn < 0 ? -1 : 1, k = j * f + i, d = Math.abs(n);
+        if (Math.abs(along) > 3.4 || d < WIDEH * 0.45 || d > WIDEH + 1.6 || (side !== outer && Math.abs(turn) > 0.25)) continue;
+        if (done.has(k) && done.get(k) <= Math.abs(along)) continue;
+        done.set(k, Math.abs(along)); const go = (WIDEH + 2.3 - d) * side, X = i + nx * go, Y = j + ny * go; [R, G, S, Z].forEach((A, m) => { A[k] = line(old[m], f, X, Y); }); worn[k] = 255;
+      }
+    }
+  }
   tick('the river wandering, cutting and laying down');
 
   // 7. The river as it runs now: its line a metre a step, its bends, how deep, and how high its water stands. A shallow holds the pool above it up.
@@ -319,7 +334,7 @@ function make(seed = 1, say = () => {}) {
     const bent = P.map((p, q) => [p.x, p.y, clamp(-bends[q] * 34, -1, 1), Math.max(levelAt(p.x, p.y), -1e8)]);
     for (let t = 0; t < 3; t += 1) for (let q = 1; q < bent.length - 1; q += 1) bent[q][2] = (bent[q - 1][2] + 2 * bent[q][2] + bent[q + 1][2]) / 4;
     for (let t = 0; t < 30; t += 1) for (let q = 1; q < bent.length - 1; q += 1) bent[q][3] = (bent[q - 1][3] + bent[q + 1][3]) / 2;
-    const C = pace(bent, 1), bed = C.map((c, q) => { const pool = smooth((Math.abs(c[2]) - 0.12) / 0.6); return { ...{ x: c[0], y: c[1], turn: c[2] }, deep: 0.26 + 0.95 * pool, bed: c[3] - 0.26 - 0.95 * pool + 0.1 * noise(q / 17, 0.5, seed + 65) }; });
+    const C = pace(bent, 1), bed = C.map((c, q) => { const pool = smooth((Math.abs(c[2]) - 0.12) / 0.6); return { ...{ x: c[0], y: c[1], turn: c[2] }, bed: c[3] - 0.26 - 1.35 * pool + 0.1 * noise(q / 17, 0.5, seed + 65) }; });
     let ws = bed[bed.length - 1].bed + 0.4;
     for (let q = bed.length - 1; q >= 0; q -= 1) { ws = Math.max(ws + 0.0004, bed[q].bed + 0.24); bed[q].ws = ws; }
     for (let t = 0; t < 4; t += 1) for (let q = 1; q < bed.length - 1; q += 1) bed[q].ws = (bed[q - 1].ws + 2 * bed[q].ws + bed[q + 1].ws) / 4;
@@ -362,13 +377,13 @@ function make(seed = 1, say = () => {}) {
     for (let t = 0; t < 8; t += 1) { const b = blur.slice(); for (let k = m + 1; k < m * m - m - 1; k += 1) blur[k] = (b[k] * 4 + b[k - 1] + b[k + 1] + b[k - m] + b[k + m]) / 8; }
     for (let j = 1; j < m - 1; j += 1) for (let i = 1; i < m - 1; i += 1) {
       const k = j * m + i, dx = (blur[k + 1] - blur[k - 1]) / 4, dy = (blur[k + m] - blur[k - m]) / 4, s = Math.sqrt(dx * dx + dy * dy), hollow = blur[k] - g[k];
-      soil[k] = clamp(1.3 - s / 0.8) * (0.55 + 0.5 * clamp(hollow * 1.6 + 0.2, -0.6, 1.2)) * clamp(1.2 - loose[k] * 1.1, 0, 1);
+      soil[k] = clamp(1.3 - s / 0.8) * (0.55 + 0.5 * clamp(hollow * 1.6 + 0.2, -0.6, 1.2)) * clamp(0.85 - loose[k] * 1.4, 0, 1);
       // (The sun over a year, from the south, half way up: how much of it a slope that lies so gets, 1 for level ground.)
       const L = Math.sqrt(1 + s * s); sunM[k] = clamp(((1 + dy * 1.15) / L) * 0.5, 0, 1);
       const a = Math.sqrt(am[k]) / (4 + 160 * s); wetM[k] = clamp(a * 1.1) * 0.75;
     }
     for (let j = 1; j < f - 1; j += 1) for (let i = 1; i < f - 1; i += 1) {
-      const k = j * f + i, x = x0 + i, y = x0 + j, floor = level[k] > -1e8 && Z[k] - level[k] < 2.4;
+      const k = j * f + i, x = x0 + i, y = x0 + j, floor = level[k] > -1e8 && Z[k] - level[k] < 2.4 && worn[k] > 0;
       const o = line(soil, m, i / 2, j / 2) * (0.8 + 0.5 * many(x / 9, y / 9, seed + 81, 3));
       if (!floor && o > 0.02) Z[k] += o * 0.9; // (On the floor the river's own mud is the soil.)
       const over = level[k] > -1e8 ? clamp(1.15 - (Z[k] - level[k]) / 1.25) : 0, s = line(sunM, m, i / 2, j / 2);
