@@ -34,6 +34,7 @@ const PLANTS = {
   glide: ['not held still in the glide', () => plant(SIM, ' || gliding(clock, real);\n}', ';\n}'), ['glide']],
   motion: ['not held still under reduced motion', () => plant(SIM, 'SPARKLE.calm = env.still === true || ', 'SPARKLE.calm = '), ['still']],
   stir: ['stirring reaches the chance', () => plant(SIM, 'Math.min(1, Math.sqrt(rails.friction[i] * BURN_FULL)), stirred, SPARKLE', 'Math.min(1, Math.sqrt(burn * BURN_FULL)), stirred, SPARKLE'), ['stir']],
+  others: ['some that are no dwarfs change with them', () => plant(SIM, '  if (dwarfs !== null && dwarfs.is[i] !== 0) lit = dwarfInk(', '  if (dwarfs !== null && dwarfs.is[i] === 0 && i % 5 === 0) lit = (lit & 0xff00ffff) >>> 0;\n  if (dwarfs !== null && dwarfs.is[i] !== 0) lit = dwarfInk('), ['others']],
   spiral: ['spirals are dwarfs too', () => plant(DWARFS, 'if (places.kind[patch] !== 0) continue;', 'if (places.kind[patch] === 2) continue;'), ['who']],
 };
 

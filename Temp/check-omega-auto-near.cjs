@@ -197,8 +197,14 @@ const said = (p) => O.omegaEngine.meters(p.st, p.v, p.env).some((r) => r.id === 
   assert.deepEqual([A.autoDots(old, p.v), said(p), A.autoDots(asks(), { ...p.v, detail: 'auto' })], [0, false, 0], 'and the dots are 4 again at once, before the readings say so and after; AUTO picked again starts at 4');
   p.frame(); Object.assign(p.v, { detail: 'auto' }); p.frame(); assert.deepEqual([said(p), O.NEAR_WATCH.dot, A.stepOf(O.NEAR_WATCH)], [false, false, 0], 'nothing AUTO had learnt is left');
   process.env.NIGHT_SKY_TREE = TREE;
-  const N = require('./NIGHT-SKY/pictures.cjs'); const g = N.into(); N.ground(g, N.near(g.sky, 0.45), 0.5);
-  const M = (f) => N.L.of(f); const CARE = M('starfieldplus/grand.ts').CARE, globe = M('starfieldplus/terrain/globe.ts');
+  const N = require('./NIGHT-SKY/pictures.cjs'); const g = N.into(); const M = (f) => N.L.of(f);
+  // (SUNS LIVE AND DIE, 2026-12-23: a world whose sun is not born yet, or is out, has no ground to stand on; so the nearest whose sun shines.)
+  const sun = (k) => M('starfieldplus/sun-now.ts').sunHere(g.sky, k)?.state ?? 'shining';
+  const flat = (s) => Math.abs(N.flat(s) / g.sky.portrait.radius - 0.45) + Math.abs(s.y) / 2000;
+  const at = N.best(g.sky, (s, k) => (N.worldOf(s) < 0 || sun(k) !== 'shining' ? -Infinity : -flat(s)));
+  assert.equal(sun(at), 'shining', 'a world whose sun shines');
+  N.ground(g, at, 0.5);
+  const CARE = M('starfieldplus/grand.ts').CARE, globe = M('starfieldplus/terrain/globe.ts');
   let t = 0; let drawMs = 4; let wide = false; CARE.now = () => t; { const was = globe.terrainDraw; globe.terrainDraw = (...a) => { t += drawMs; const out = was(...a); wide = out.near; return out; }; }
   M('cyclical/sim.ts').AUTO.on = true; g.v.detail = 'high';
   const run = (n) => { for (let k = 0; k < n; k += 1) { g.skip(1); g.draw(); } return [g.sky.gov.level, g.sky.gov.ground]; };

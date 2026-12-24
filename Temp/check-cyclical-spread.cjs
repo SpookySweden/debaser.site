@@ -142,15 +142,30 @@ for (const zoom of [1.5, 6]) {
   console.log(`4. the floor: 1/3 at minute 36, the whole at home; ${cosmos.root.cam.z.toFixed(3)} by minute 45 (k ${k})`);
 }
 
-// 5. Outside OUT AND BACK, today's picture.
+// 5. Outside OUT AND BACK, today's picture. (Since THE HOT SOUP, 2026-12-23, a page that opens at 3:00 gets that picture ready over its first ones, some sixty of them,
+// and then stands: so what is held alike is the picture each comes to, one that has not changed for sixty in a row, and that each does come to one.)
 {
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   for (const share of [54 / 60, 3 / 60]) {
     const frame = (on) =>
       withSpread(on, () => {
         const { state, env } = open(share);
-        const pixels = new Uint32Array(env.w * env.h);
-        O.omegaEngine.render(state, values, pixels, palette, env);
+        const { perf } = S.CYCLICAL_CLOCK;
+        let ms = 1e6;
+        S.CYCLICAL_CLOCK.perf = () => ms;
+        let pixels = new Uint32Array(env.w * env.h);
+        let stood = 0;
+        let n = 0;
+        for (; stood < 60 && n < 900; n += 1) {
+          const next = new Uint32Array(env.w * env.h);
+          ms += 1000 / 60;
+          O.omegaEngine.step(state, values, env);
+          O.omegaEngine.render(state, values, next, palette, env);
+          stood = n > 0 && next.every((c, k) => c === pixels[k]) ? stood + 1 : 0;
+          pixels = next;
+        }
+        S.CYCLICAL_CLOCK.perf = perf;
+        assert.equal(stood, 60, `minute ${share * 60}: the page comes to a picture and stays at it (after ${n})`);
         return pixels;
       });
     const a = frame(true);
@@ -159,7 +174,7 @@ for (const zoom of [1.5, 6]) {
     for (let n = 0; n < a.length; n += 1) if (a[n] !== b[n]) diff += 1;
     assert.equal(diff, 0, `minute ${share * 60}: the same frame, spread on or off`);
   }
-  console.log('5. minutes 54 and 3: pixel for pixel today\'s');
+  console.log('5. minutes 54 and 3: pixel for pixel today\'s, each once its page stands');
 }
 // 6. A CLICK'S GLIDE at minute 18 (k about 2.2): a galaxy drawn at the pointer (camForDot reads the place zoom, so it is
 // there), a quick click there picks it (goDotAt) and the map glides it to the middle, at least GO's zoom close; it is within k

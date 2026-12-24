@@ -194,11 +194,18 @@ function into(g) {
   assert.ok(structure !== undefined && state.seed === g.seed, `dived into ${g.slot} ${g.seed}`);
   return { galaxy, chart: structure.chart, suns: galaxy.systems, kind: structure.kind };
 }
-/** The corner's line at `scale` from the engine's own readings. */
+/**
+ * The corner's line at `scale` from the engine's own readings. (Since 2026-12-24 the corner says nothing of a galaxy not lit yet, only its place: `line` is held to
+ * that, and `asLit`, the same readings with nothing but its stage turned to a burning one's, to every word it will say once it lights.)
+ */
 function corner(scale, values = v) {
   const meters = engine.meters(state, values, env).map((m) => (m.id === 'scale' ? { ...m, value: scale } : m));
-  return { line: RD.whereLine(meters), meters };
+  const dark = STAGES[meters.find((m) => m.id === 'galaxy-stage').value] === 'unlit';
+  const asLit = dark ? meters.map((m) => (m.id === 'galaxy-stage' ? { ...m, value: STAGES.indexOf('burning') } : m)) : meters;
+  return { line: RD.whereLine(meters), asLit: RD.whereLine(asLit), dark, meters };
 }
+/** What may never stand in the corner before the galaxy is lit: its width, kind, heart, suns, lanes. */
+const OF_A_GALAXY = /\bLY\b|\bAU\b|DWARF|SPIRAL|GIANT|HEART|SEED|SUN|CHARTED|ANCHOR|LANE|TRUNK|NO FIX/;
 /** Stand at sun `k` (arrived, at the SYSTEM scale). */
 function standAt(galaxy, k) {
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
@@ -235,7 +242,7 @@ for (const g of galaxies) {
 
 /* ------------------------------------------------------------------ 3, 4. CHART.on true */
 CH.CHART.on = true;
-const seen = { dark: 0, lit: 0, tiers: new Set(), follows: 0, arm: 0, lead: 0, off: 0, blind: 0, named: 0, dial: 0 };
+const seen = { dark: 0, darkSystem: 0, lit: 0, tiers: new Set(), follows: 0, arm: 0, lead: 0, off: 0, blind: 0, named: 0, dial: 0 };
 try {
   for (const g of galaxies) {
     const { galaxy, chart, suns, kind } = into(g);
@@ -248,7 +255,7 @@ try {
     const off = (() => {
       CH.CHART.on = false;
       try {
-        return corner(1).line;
+        return corner(1);
       } finally {
         CH.CHART.on = true;
       }
@@ -264,9 +271,13 @@ try {
       counted[sky] = onShow;
       // (ONE STORY, 2026-12-22: a galaxy that has not lit counts no suns and no anchors.)
       const now = corner(1, at);
-      const dark = STAGES[now.meters.find((m) => m.id === 'galaxy-stage').value] === 'unlit';
+      const { dark } = now;
       seen[dark ? 'dark' : 'lit'] += 1;
-      eq(now.line, dark ? off : `${off} · ${plural(onShow, 'CHARTED SUN', 'CHARTED SUNS')} OF ${SUNS} · ${anchors === 0 ? 'NO ANCHORS' : plural(anchors, 'ANCHOR', 'ANCHORS')}`, `${g.slot} ${g.seed}, sky ${sky}: the GALAXY line adds its charted suns on show (${onShow} of the ${shown} shown; the chart's ${n}, ${suns.length} suns in all) and its anchors`);
+      if (dark) {
+        eq(now.line, off.line, `${g.slot} ${g.seed}, sky ${sky}: not lit yet, the chart adds nothing to the GALAXY line`);
+        ok(!OF_A_GALAXY.test(now.line ?? ''), `${g.slot} ${g.seed}, sky ${sky}: not lit yet, and the GALAXY line says ${now.line}`);
+      }
+      eq(now.asLit, `${off.asLit} · ${plural(onShow, 'CHARTED SUN', 'CHARTED SUNS')} OF ${SUNS} · ${anchors === 0 ? 'NO ANCHORS' : plural(anchors, 'ANCHOR', 'ANCHORS')}`, `${g.slot} ${g.seed}, sky ${sky}: the GALAXY line adds its charted suns on show (${onShow} of the ${shown} shown; the chart's ${n}, ${suns.length} suns in all) and its anchors`);
     }
     if (charted.length > 0 && kind !== 'dwarf') {
       ok(counted[20] < counted[50], `${g.slot} ${g.seed}: the count follows the dial (${counted[20]} charted suns on show at sky 20, ${counted[50]} at 50, ${counted[100]} at 100)`);
@@ -324,9 +335,13 @@ try {
       }
       // The SYSTEM line.
       CH.CHART.on = false;
-      const before = corner(2).line;
+      const before = corner(2).asLit;
       CH.CHART.on = true;
-      const { line } = corner(2);
+      const { line: said, asLit: line, dark } = corner(2);
+      if (dark) {
+        ok(!OF_A_GALAXY.test(said ?? ''), `${g.slot} ${g.seed}: not lit yet, and the SYSTEM line says ${said}`);
+        seen.darkSystem += 1;
+      } else eq(said, line, `${g.slot} ${g.seed}: lit, the SYSTEM line is what is held here`);
       if (blind) {
         eq(line, 'UNCHARTED · NO FIX', `${g.slot} ${g.seed}: standing at an uncharted sun, no fix and no heart or next-sun figure`);
         continue;
@@ -362,5 +377,5 @@ try {
 }
 ok([TIER.anchor, TIER.hub, TIER.place, TIER.uncharted].every((t) => seen.tiers.has(t)) && (seen.tiers.has(TIER.outlier) || seen.tiers.has(TIER.remote)), `every tier was hovered (${[...seen.tiers].sort().join(', ')})`);
 ok(seen.follows >= 3, `the charted count followed the dial in ${seen.follows} galaxies`);
-ok(seen.lit > 0 && seen.dark > 0 && seen.arm > 0 && seen.lead > 0 && seen.off > 0 && seen.blind > 0 && seen.named > 0 && seen.dial > 0, `stood on the lead arm's trunk (${seen.lead}), off the lanes (${seen.off}), blind (${seen.blind} hovers), named an anchor (${seen.named}), hid with the dial (${seen.dial})`);
+ok(seen.lit > 0 && seen.dark > 0 && seen.darkSystem > 0 && seen.arm > 0 && seen.lead > 0 && seen.off > 0 && seen.blind > 0 && seen.named > 0 && seen.dial > 0, `stood on the lead arm's trunk (${seen.lead}), off the lanes (${seen.off}), blind (${seen.blind} hovers), named an anchor (${seen.named}), hid with the dial (${seen.dial})`);
 process.stdout.write(`check-cyclical-chart-words: ${passed} claims passed\n`);
