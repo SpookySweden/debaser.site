@@ -52,8 +52,11 @@ export type PictureStore = {
   off(): Promise<Set<string>>;
 };
 
-/** Opens the folder, making it if it isn't there. Throws when it can't (the drive is missing): then nothing is looked for. */
-export async function openStore(dir: string, now: () => number = Date.now): Promise<PictureStore> {
+/**
+ * Opens the folder, making it if it isn't there. Throws when it can't (the drive is missing): then nothing is looked for. `salt`:
+ * mixed into each copy's name, so a name can't be worked out from the picture (the icons' store).
+ */
+export async function openStore(dir: string, now: () => number = Date.now, salt = ''): Promise<PictureStore> {
   const at = (...parts: string[]) => path.join(/* turbopackIgnore: true */ dir, ...parts);
   const list = at('notes.ndjson');
   await mkdir(at('files'), { recursive: true });
@@ -136,7 +139,7 @@ export async function openStore(dir: string, now: () => number = Date.now): Prom
       await appendFile(list, `${JSON.stringify(note)}\n`);
     },
     async put(copy) {
-      const key = createHash('sha256').update(copy).digest('hex').slice(0, 32);
+      const key = createHash('sha256').update(salt).update(copy).digest('hex').slice(0, 32);
       await writeFile(at('files', `${key}.webp`), copy);
       return key;
     },

@@ -25,6 +25,8 @@ const LINKS = 'lib/web/icons/page-links.js';
 const MUTANTS = {
   unsent: [HELPER, '(platform || sent.has(host)) &&', ''],
   owner: [HELPER, 'if (!platform && !owner)', 'if (false)'],
+  secretname: ['lib/web/pictures/store.js', '.update(salt)', ''],
+  ending: [HELPER, "rest.includes('.') &&", ''],
   elsewhere: [HELPER, 'to !== own &&', 'false &&'],
   signature: [JUDGE, '!(isIco(body) || isPicture(body))', 'false'],
   overlap: [JUDGE, 'from >= spans[n - 1][1]', 'true'],
@@ -194,6 +196,8 @@ async function main() {
   assert.ok(!calls.includes('https://house.org/favicon.ico'), 'a name that resolves into the house is not asked');
   assert.ok((await sharp(await helper.copy(held['synth.museum'])).metadata()).format === 'webp', 'our own copy, as WebP');
   assert.equal(await helper.copy('../../x'), null, 'only names of ours');
+  const plain = require('node:crypto').createHash('sha256').update(await keepableIcon(good)).digest('hex').slice(0, 32);
+  assert.notEqual(held['synth.museum'], plain, "a copy's name can't be worked out from the icon");
   assert.ok(!calls.includes('https://shut.org/favicon.ico'), 'a site that refused rests: not asked again today');
 
   // The day's cap holds through a restart.
@@ -204,6 +208,11 @@ async function main() {
   await small.asked(['fresh.org', 'fresh2.org'], true);
   await small.idle();
   assert.equal(calls.length, 0, "today's cap is spent: nothing more is fetched");
+
+  const { refusesFor } = require(path.join(OUT, HELPER));
+  assert.ok(refusesFor('www.com')(new URL('https://other.com/x')) !== null, 'www.com is not every .com');
+  assert.ok(refusesFor('www.shop.co.uk')(new URL('https://static.shop.co.uk/x')) === null, "a site's own subdomain");
+  assert.ok(refusesFor('www.co.uk')(new URL('https://bank.co.uk/x')) !== null, 'nor every .co.uk');
 
   console.log('search icons: house addresses, SVG, bombs, huge files and unsent hosts refused; caps and rests hold - all pass');
 }

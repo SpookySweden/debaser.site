@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { refusesSignIn } from '../../seeing/server/sign-ins';
@@ -37,7 +39,12 @@ const REFUSALS = [401, 402, 403, 429, 451];
 const SENT_MOST = 2_000;
 const WAITING_MOST = 200;
 
-const bare = (host: string): string => host.toLowerCase().replace(/^www\./, '');
+/** The name a site's subdomains hang from: without `www.`, unless that would leave a public ending (`www.com`, `www.co.uk`). */
+const bare = (host: string): string => {
+  const name = host.toLowerCase();
+  const rest = name.replace(/^www\./, '');
+  return rest.includes('.') && !/^(?:co|com|org|net|ac|gov|edu)\.[a-z]{2}$/.test(rest) ? rest : name;
+};
 /** A site's icon is asked of that site (or a name under it) and nowhere else, over https: a page can't send SERVER elsewhere. */
 export function refusesFor(site: string): (url: URL) => string | null {
   const own = bare(site);
@@ -66,11 +73,20 @@ export function createIconHelper(deps: IconDeps) {
   const waiting = new Set<string>();
   let working: Promise<void> | null = null;
 
+  /** A secret of this folder's own, made once, in every copy's name: who has a site's favicon can't work the name out. */
+  async function secret(): Promise<string> {
+    const file = path.join(/* turbopackIgnore: true */ deps.dir, 'names.secret');
+    await mkdir(/* turbopackIgnore: true */ deps.dir, { recursive: true });
+    await writeFile(/* turbopackIgnore: true */ file, randomBytes(32).toString('hex'), { flag: 'wx' }).catch(() => undefined);
+    return (await readFile(/* turbopackIgnore: true */ file, 'utf8')).trim();
+  }
   const open = (): Promise<PictureStore | null> =>
-    (opening ??= openStore(deps.dir, now).then(
-      (opened) => (store = opened),
-      () => null,
-    ));
+    (opening ??= secret()
+      .then((salt) => openStore(deps.dir, now, salt))
+      .then(
+        (opened) => (store = opened),
+        () => null,
+      ));
 
   const due = (host: string): boolean => {
     const note = store?.notes.get(host);
