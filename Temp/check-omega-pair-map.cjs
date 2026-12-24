@@ -382,7 +382,9 @@ function claims(which) {
         assert.ok(mark !== undefined, '8 a great collision on the map has its mark');
         const p = { x: mark.x + mark.r * 0.7, y: mark.y + mark.r * 0.5 };
         const words = O.omegaEngine.probe(me.state, p.x, p.y, me.v, me.env);
-        assert.ok(/MEETING A SPIRAL SINCE MINUTE 21 · A GREAT COLLISION/.test(words ?? ''), `8 its mark says what it is (${words})`);
+        // (The kind of the other and the minute, whichever two these are.)
+        const said = `MEETING A ${['DWARF', 'SPIRAL', 'GIANT'][S.traitsOf(me.c.cycle)[meet.visitor] & 3]} SINCE MINUTE ${Math.floor(meet.m.start * 60)} · A GREAT COLLISION`;
+        assert.ok((words ?? '').includes(said), `8 its mark says what it is (${words})`);
         press(p);
         assert.ok(M.riding(me.c) === meet, '8 a click on the mark rides it');
         me.go(310);

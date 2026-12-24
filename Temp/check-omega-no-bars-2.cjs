@@ -140,11 +140,13 @@ part('light', () => {
     const b = run.draw();
     // (Holes aside: `once`. By the light of each row: a dither's grain, or a jet's flicker, says nothing.)
     const luma = (c) => (c === 0 ? 0 : Math.abs((c & 255) - (BROWN & 255)) + Math.abs(((c >>> 8) & 255) - ((BROWN >>> 8) & 255)) + Math.abs(((c >>> 16) & 255) - ((BROWN >>> 16) & 255)));
-    const sums = Array.from({ length: bh }, (_, y) => { let n = 0; for (let x = 0; x < bw; x += 1) if (spared[(y + y0) * 400 + x] === 0) n += luma(a[(y + y0) * 400 + x]) - luma(b[(((y + bh / 2) % bh) + y0) * 400 + x]); return Math.abs(n) / bw; });
+    // (Three rows together: slid, a dot may be rounded into the row beside, and where a knot lies on the seam three bright ones were, in two hours of eight on the map that gathers gently.)
+    const rows = Array.from({ length: bh }, (_, y) => { let n = 0; for (let x = 0; x < bw; x += 1) if (spared[(y + y0) * 400 + x] === 0) n += luma(a[(y + y0) * 400 + x]) - luma(b[(((y + bh / 2) % bh) + y0) * 400 + x]); return n / bw; });
+    const sums = rows.map((n, y) => Math.abs(n + rows[(y + 1) % bh] + rows[(y + bh - 1) % bh]) / 3);
     const at = Math.max(...sums.slice(0, 8), ...sums.slice(-8));
     // (Two pictures' grain differs a little everywhere: the seam may not stand out of that.)
     const else_ = Math.max(...sums.slice(16, bh / 2 - 8), ...sums.slice(bh / 2 + 8, -16));
-    ok(at < 2 + 1.5 * else_, `f ${f}: the seam has the light it has in the middle of the picture (a row there is ${at.toFixed(1)} off, of 255; elsewhere at most ${else_.toFixed(1)})`);
+    ok(at < 1.5 + 1.5 * else_, `f ${f}: the seam has the light it has in the middle of the picture (three rows there are ${at.toFixed(1)} off, of 255; elsewhere at most ${else_.toFixed(1)})`);
   }
 });
 

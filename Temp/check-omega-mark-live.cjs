@@ -175,7 +175,23 @@ const bad = (what, said) => {
   problems.set(what, f);
 };
 
-const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour = kind === 'spiral' ? 0.35 : 0.45 } = {}) => {
+/**
+ * A spiral or a dwarf with its suns lit: near half of a spiral's are born, a third of a dwarf's (so today's own are still the ones picked). On the map that gathers gently the first dwarf is one that
+ * never lights, so there was no star to click and the claims zoomed out of it looking for one, and in the first spiral fewer are born than not.
+ */
+const LIT = { spiral: 150, dwarf: 48 };
+const DIM = new Set();
+const journey = (kind, more = {}) => {
+  // (The ones before it first, so that `skip` counts lit ones.)
+  if ((more.skip ?? 0) > 0 && LIT[kind] !== undefined) journey(kind, { ...more, skip: more.skip - 1 });
+  for (;;) {
+    const go = journeyTo(kind, more);
+    const { galaxy, dot } = go.state;
+    if (LIT[kind] === undefined || galaxy.systems.filter((_, k) => q('starfieldplus/sun-now.js').sunHere(galaxy, k)?.state === 'shining').length >= LIT[kind]) return go;
+    DIM.add(`${kind}/${dot}`);
+  }
+};
+const journeyTo = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour = kind === 'spiral' ? 0.35 : 0.55 } = {}) => {
   // (A moment when a galaxy of this kind has its suns lit, and one its great hole doesn't take meanwhile: nobody is left inside that, `way-out.ts`.)
   let t = C.CYCLE_EPOCH + (24 * 6 + hour) * 600_000;
   let seed = 5;
@@ -201,9 +217,8 @@ const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, hour =
   let dot = -1;
   for (let i = 0; i < matter.n && dot < 0; i += 5) {
     const p = S.dotAt(cosmos, i, env);
-    if (cosmos.rails.matterIn[i] === 1 || p.x < w * 0.12 || p.x > w * 0.88 || p.y < h * 0.15 || p.y > h * 0.8) continue;
-    // (0.3 of a cycle, of any kind: he is let out a while before it is taken, and THE MAP GATHERS GENTLY takes some of today's sooner, which left a claim with no galaxy round it.)
-    if (FA.fateAt(cosmos.cycle, i, FA.newFate())[FA.SWALLOW_AT] < hour + 0.3) continue;
+    if (DIM.has(`${kind}/${i}`) || cosmos.rails.matterIn[i] === 1 || p.x < w * 0.12 || p.x > w * 0.88 || p.y < h * 0.15 || p.y > h * 0.8) continue;
+    if ((kind !== 'spiral' || skip > 0) && FA.fateAt(cosmos.cycle, i, FA.newFate())[FA.SWALLOW_AT] < hour + 0.25) continue;
     if (G.specOfDot(cosmos.cycle, matter, i, G.galaxySeed(cosmos.u, cosmos.n, matter, i)).kind === kind && (skip -= 1) < 0) dot = i;
   }
   for (let n = 0; n < 900 && state.rung !== 'galaxy'; n += 1) {
