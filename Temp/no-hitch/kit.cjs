@@ -7,16 +7,40 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { execFileSync } = require('node:child_process');
+
 const HOUR = 414;
 const MINUTES = 10;
 
+/** The files under app/lib/backdrops (and what they import) of a folder, or of a commit of this repository, read out of git at once: nothing is unpacked, nothing fetched. */
+const TREES = new Map();
+function treeOf(root) {
+  if (fs.existsSync(path.join(root, 'app', 'lib'))) return { at: path.resolve(root), has: (f) => fs.existsSync(f), read: (f) => fs.readFileSync(f, 'utf8') };
+  if (TREES.has(root)) return TREES.get(root);
+  const git = (args, input) => execFileSync('git', args, { cwd: path.join(__dirname, '..', '..'), input, maxBuffer: 1 << 30, stdio: ['pipe', 'pipe', 'inherit'] });
+  const names = git(['ls-tree', '-r', '--name-only', root, 'app/lib']).toString().split('\n').filter((n) => n.endsWith('.ts'));
+  const out = git(['cat-file', '--batch'], names.map((n) => `${root}:${n}\n`).join(''));
+  const [at, files] = [path.resolve(path.sep, 'old', root.replace(/\W/g, '-')), new Map()];
+  let o = 0;
+  for (const name of names) {
+    const end = out.indexOf(10, o);
+    const size = Number(out.subarray(o, end).toString().split(' ')[2]);
+    files.set(path.join(at, ...name.split('/')), out.subarray(end + 1, end + 1 + size).toString('utf8'));
+    o = end + 2 + size;
+  }
+  const tree = { at, has: (f) => files.has(f), read: (f) => files.get(f) };
+  TREES.set(root, tree);
+  return tree;
+}
+
 function loader(root, plants = []) {
+  const tree = treeOf(root);
   const ts = require(path.join(__dirname, '..', '..', 'node_modules', 'typescript'));
-  const lib = path.join(root, 'app', 'lib', 'backdrops');
+  const lib = path.join(tree.at, 'app', 'lib', 'backdrops');
   const cache = new Map();
   const load = (file) => {
     if (cache.has(file)) return cache.get(file).exports;
-    let text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    let text = tree.read(file).replace(/\r\n/g, '\n');
     for (const plant of plants) {
       if (path.resolve(lib, plant[0]) !== path.resolve(file)) continue;
       if (text.split(plant[1]).length !== 2) throw new Error(`a plant's line is not in ${plant[0]} exactly once: ${plant[1]}`);
@@ -29,7 +53,7 @@ function loader(root, plants = []) {
     const req = (spec) => {
       if (!spec.startsWith('.')) return require(spec);
       const base = path.resolve(path.dirname(file), spec);
-      return load([`${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts')].find((f) => fs.existsSync(f)));
+      return load([`${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts')].find((f) => tree.has(f)));
     };
     new Function('module', 'exports', 'require', `${js}\n//# sourceURL=${path.relative(lib, file).replace(/\\/g, '/')}`)(mod, mod.exports, req);
     return mod.exports;
@@ -38,7 +62,7 @@ function loader(root, plants = []) {
 }
 
 function side(root, { meet = false, plants = [], f = 0.43, w = 384, h = 216, detail = 'high', before = () => {} } = {}) {
-  const L = loader(path.resolve(root), plants);
+  const L = loader(root, plants);
   const [E, S, O, C, M] = ['engine.ts', 'cyclical/sim.ts', 'cyclical/dive.ts', 'cyclical/cycle.ts', 'cyclical/pair-map.ts'].map(L);
   M.MEET.on = meet;
   S.AUTO.on = false;
@@ -59,7 +83,8 @@ function side(root, { meet = false, plants = [], f = 0.43, w = 384, h = 216, det
     point: (x, y, down = false) => { env.pointer = x === null ? null : { x, y, down, shift: false }; },
     /** A quick click: down now, let go after two pictures. */
     down: (x, y) => { me.point(x, y, true); O.omegaEngine.press(state, x, y, v, env, false); },
-    up: () => { env.pointer = { ...env.pointer, down: false }; },
+    click: (x, y) => me.down(x, y),
+    up: () => { if (env.pointer?.down) env.pointer = { ...env.pointer, down: false }; },
   };
   return me;
 }
@@ -74,9 +99,49 @@ function markAt(root, f, size = {}) {
   return { x: mark.x, y: mark.y, host: mark.meet.host, r: mark.r };
 }
 
+/**
+ * The roads: legs of [name, pictures (or a test of when it is over, and the most), what is done as it begins, what is done each picture]. `mark`: where he clicks.
+ * `meeting`: the brief's four. `galaxy`: a galaxy clicked, clicked again (in), a star, another, out by ESC to the web, and home. `wheel`: in by the wheel and out by it.
+ */
+const ROADS = {
+  meeting: (me, mark) => [
+    ['the map at rest', 240],
+    ['the click on a meeting and the flight', 360, () => me.click(mark.x, mark.y)],
+    ['ESC, the ride lets go', 120, () => me.act('wide')],
+    ['ESC again, home', 240, () => me.act('wide')],
+  ],
+  galaxy: (me, mark) => [
+    ['the click on a galaxy, the glide', 130, () => me.click(mark.x, mark.y)],
+    ['a second click, into it', [400, () => me.state.rung === 'galaxy'], () => me.click(mark.x, mark.y)],
+    ['inside, coming to its star', 200],
+    ['to the next star', 260, () => me.act('next')],
+    ['to a far star', 260, () => me.act('unseen')],
+    ['ESC, out to the web', [500, () => me.state.rung === 'cosmos'], () => me.act('wide'), (k) => { if (k > 0 && k % 90 === 0) me.act('wide'); }],
+    ['ESC, home', 200, () => me.act('wide')],
+  ],
+  wheel: (me, mark) => [
+    ['in by the wheel, to a galaxy', [420, () => me.state.rung === 'galaxy'], () => me.point(me.env.w / 2, me.env.h / 2), (k) => { if (k % 7 === 0) me.act('wheel-in'); }],
+    ['in by the wheel, to its star', 160, () => {}, (k) => { if (k % 7 === 0 && k < 100) me.act('wheel-in'); }],
+    ['out by the wheel, to the whole map', 420, () => {}, (k) => { if (k % 6 === 0) me.act('wheel-out'); }],
+  ],
+};
+/** Flies a road; each leg's times to `took(leg, ms, k)`. A generator, a picture at a time, so that two can take turns. */
+function* fly(me, road, mark, took) {
+  for (const [name, pictures, begin = () => {}, each = () => {}] of ROADS[road](me, mark)) {
+    const [most, over] = Array.isArray(pictures) ? pictures : [pictures, () => false];
+    begin();
+    for (let k = 0; k < most && !(k > 0 && over()); k += 1) {
+      if (k === 2) me.up();
+      each(k);
+      took(name, me.picture(), k);
+      yield;
+    }
+  }
+}
+
 /** Middle, one in twenty, worst. */
 function said(list) {
   const s = [...list].sort((a, b) => a - b);
   return [s[s.length >> 1], s[Math.floor(s.length * 0.95)], s[s.length - 1]];
 }
-module.exports = { loader, side, markAt, said, HOUR, MINUTES };
+module.exports = { ROADS, fly, loader, side, markAt, said, HOUR, MINUTES };

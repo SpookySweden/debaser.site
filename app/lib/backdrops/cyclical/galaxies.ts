@@ -4,7 +4,7 @@ import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, 
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type HolePlaces, type Species } from './rails';
 import { sizeStepOf, traitsOf } from './sim';
 import { HOME } from './home-switch';
-import { buildSteps, finishBuild, homeAhead, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
+import { buildSteps, finishBuild, homeAhead, homeBuilt, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
 
 /**
  * CYCLICAL OMEGA's galaxies (SPEC-starfield-3, push 2b; "A galaxy's seed from (cycle seed, cycle number, dot index)"): which
@@ -128,9 +128,14 @@ function make(seed: number): Galaxy {
   return kept(seed, finishBuild(steps));
 }
 
+/** NO HITCH: what the warm-up practises on (`dive.ts`): while HOME is switched off, the last galaxy made, most likely the very one to be gone into; HOME else. */
+let model: Galaxy | null = null;
+export const modelGalaxy = (): Galaxy | Built | null => (HOME.on ? null : model) ?? homeBuilt(HOME_HEART);
+
 function kept(seed: number, built: Built): Galaxy {
   if (ahead?.seed === seed) ahead = null;
   const made: Galaxy = { seed, systems: built.systems, holes: built.holes, span: built.span, structure: built.structure, portrait: built.portrait };
+  model = made;
   put(GALAXIES, seed, made);
   return made;
 }
@@ -163,7 +168,7 @@ export function makeAhead(seed: number): boolean {
 }
 
 /**
- * The galaxy asked for ahead, then HOME (while HOME is switched off, only the model `dive.ts`'s `warming` practises on), made for up to `ms` (a piece is never cut short, so a little over). Returns whether
+ * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over). Returns whether
  * there was nothing left to make (so a frame that made the last of it does nothing more).
  */
 export function workAhead(ms: number, now: () => number): boolean {
@@ -173,7 +178,7 @@ export function workAhead(ms: number, now: () => number): boolean {
     if (ahead !== null) {
       const step = ahead.steps.next();
       if (step.done === true) kept(ahead.seed, step.value);
-    } else if (homeAhead(HOME_HEART)) return !worked;
+    } else if ((!HOME.on && model !== null) || homeAhead(HOME_HEART)) return !worked;
     worked = true;
   } while (now() < until);
   return false;
