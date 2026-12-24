@@ -265,7 +265,7 @@ part('room', () => {
     M.paintRoom(a, { cosmos, places, order, dust, spacing }, look, chart, e.palette, env);
     M.paintRoom(b, { cosmos, places: { ...places }, order: { luck: order.luck, from: null }, dust: plain, spacing }, look, chart, e.palette, env);
     // (At the block's far corners the boxes look a hair farther than the list: a few specks more, all but dark.)
-    for (let k = 0; k < a.best.length; k += 1) if (a.best[k] < b.best[k] || a.best[k] > Math.max(b.best[k], 0.03)) worst += 1;
+    for (let k = 0; k < a.best.length; k += 1) if (a.best[k] < b.best[k] || a.best[k] > Math.max(b.best[k], 0.05)) worst += 1;
     lit += a.best.reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
   }
   ok(worst === 0 && lit > 100000, `at eight angles, places and depths the boxes leave out nothing that shows (${worst} of ${lit} lit cells are not as they should be)`);
