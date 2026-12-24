@@ -276,8 +276,8 @@ export const NEAR_GROUND: Look = {
       let ink = base;
       if (wet) ink = mix(base, mix(shade(base, 0.6), VIOLET, 0.24), strong);
       else if (dim > 0) {
-        // (Shade is lit by the sky, brightest over where the sun stands: what leans that way is a step lighter in it, what leans away a step darker. So rise and flat are told apart in it too.)
-        const sky = 0.66 + (face > 0 ? 0.13 * face : 0.14 * face);
+        // (Shade is lit by the whole sky: level ground sees all of it, a slope less, a wall and its foot least. So rise and flat are told apart in it too, in three flat steps.)
+        const sky = steepHere > 0.3 ? 0.56 : level < 4.5 ? 0.78 : level < 9 ? 0.66 : 0.56;
         ink = mix(mix(base, GOLD, 0.1 * (1 - day)), mix(shade(base, sky), VIOLET, 0.13 + 0.15 * (1 - day)), dim);
       }
       else if (face > 0) ink = mix(mix(shade(base, 1.1), white, cold || b === BIOME.DUNES ? 0.16 : 0.2), GOLD, (0.1 + 0.4 * (1 - day)) * face);
@@ -300,19 +300,21 @@ export const NEAR_GROUND: Look = {
     };
     const steepHere = Math.hypot(c.g[0], c.g[1], c.g[2]) * S.tall;
     const face = side(at.sx, at.sy, at.sz, c.mu);
+    readOn(c.face, c.a, c.b, Math.max(c.fp * 5, 3.6e-4));
+    const level = Math.hypot(R.sx, R.sy, R.sz);
 
     if ((at.wet > 0.5 && steepHere < 0.6) || at.h <= 0) {
       const far = Math.max(2.4e-4, c.fp * 4);
       const near = wetAbout(c.face, c.a, c.b, far, 9, c.fp);
       const frozen = b === BIOME.SEA_ICE || S.w.kind === 'ice';
-      const ink = frozen ? (near < 0.9 ? mix(INK.snow, white, 0.2) : mix(INK.ice, INK.fresh, 0.16)) : near < 0.9 ? INK.rim : at.h <= 0 ? (c.deep > 0.3 ? INK.deep : c.deep > 0.06 ? INK.sea : mix(INK.sea, INK.rim, 0.4)) : INK.fresh;
+      const ink = frozen ? (near < 0.9 ? mix(INK.snow, white, 0.2) : mix(INK.ice, INK.fresh, 0.16)) : near < 0.9 && wetAbout(c.face, c.a, c.b, Math.max(8e-4, c.fp * 8), 9, Math.max(c.fp, 2.4e-4)) > 0.42 ? INK.rim : at.h <= 0 ? (c.deep > 0.3 ? INK.deep : c.deep > 0.06 ? INK.sea : mix(INK.sea, INK.rim, 0.4)) : INK.fresh;
       return done(night && !frozen ? shade(lit(ink, 0, true), 0.45) : lit(ink, 0, true));
     }
     // A wall, a crag's face: turned by the land's own flat face, so each is one tone.
     const gp = Math.max(1e-6, Math.hypot(c.gp[0], c.gp[1], c.gp[2]));
     const flat = Math.sqrt(Math.max(1e-6, 1 - c.mu * c.mu));
     // (Far off the blocks are a few cells wide and came out as bricks: there a face is turned as the land lies, broadly.)
-    const by = 1 - smooth(5e-5, 1.8e-4, c.fp);
+    const by = 1 - 0.6 * smooth(5e-5, 1.8e-4, c.fp);
     const lie = Math.max(1e-6, Math.hypot(at.sx, at.sy, at.sz));
     const turned = -(FROM.x * (by * c.gp[0] / gp + (1 - by) * at.sx / lie) + FROM.y * (by * c.gp[1] / gp + (1 - by) * at.sy / lie) + FROM.z * (by * c.gp[2] / gp + (1 - by) * at.sz / lie)) / flat;
     const wallFace = turned > 0.55 ? 1 : turned > 0.12 ? 0.5 : turned > -0.2 ? -0.45 : -1;

@@ -687,7 +687,7 @@ export function restyle(look: Look, v: StyleView, pixels: Uint32Array, W: number
           Q2[2] = q[2] + s3 * far;
           const want = (real ? c.met : c.top) + far * climb + c.fp * 0.35 / tall;
           if (want > MOST) break;
-          if (shape(Q2, Math.max(real && c.water ? c.fp * 4 : c.fp, far * (real ? 0.06 : 0.07))) > want) {
+          if (shape(Q2, Math.max(real && c.water ? Math.max(c.fp * 4, 1.3e-3) : c.fp, far * (real ? 0.06 : 0.07))) > want) {
             c.dark = 1;
             break;
           }
