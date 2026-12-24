@@ -133,13 +133,15 @@ export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } =
  * into `UNDER`; false: today's ground there. Null (and nothing loaded) while `GROWN.rain` is off. Set by the thread that bakes: the helpers' own (`grown/helper.ts`), and the page's (`grown/live.ts`).
  */
 export const landUnder: { read: ((w: World, x: number, y: number, z: number, wide: number) => boolean) | null } = { read: null };
-/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is). */
-export const UNDER = new Float64Array(7);
+/** Its height; its slope over the ball (x, y, z, heights a radian); how far off a river's middle runs (radians; 9: none near) and half the river's width; how fine it is (2: the finest there is); and, in a lake, how far in from its shore (0: none; grown/lakes.ts). */
+export const UNDER = new Float64Array(8);
 /** The samples of the finest grown land (radians): what is finer is the world's own. */
 export const GROWN_FINE = 2 / 16 / 128;
 /** A river is drawn at the least so wide to either side (the tile's samples), and none on ground seen so coarsely that it would be a smear. */
 export const RIVER_LEAST = 0.62;
 const RIVER_COARSE = 0.03;
+/** From this far in a lake is deep. */
+const LAKE_DEEP = 0.35;
 /** Its banks are green in dry country so many of its half widths off, and at the least so far (radians). */
 const RIVER_GREEN = 5;
 const RIVER_GREEN_LEAST = 0.0022;
@@ -167,11 +169,12 @@ const GROWN_KINDS = 0.0014;
 /** The slope a kind of ground is told by, on grown land (`bakeTile`): the land's as `GROWN_KINDS` sees it. `UNDER`'s river is kept. */
 function biomeSlopeOn(w: World, fp: number, own: number): number {
   if (fp >= GROWN_KINDS || landUnder.read === null) return own;
-  const [off, half] = [UNDER[4], UNDER[5]];
+  const [off, half, lake] = [UNDER[4], UNDER[5], UNDER[7]];
   landUnder.read(w, P[0], P[1], P[2], GROWN_KINDS);
   const steep = Math.sqrt(UNDER[1] * UNDER[1] + UNDER[2] * UNDER[2] + UNDER[3] * UNDER[3]);
   UNDER[4] = off;
   UNDER[5] = half;
+  UNDER[7] = lake;
   return steep * RELIEF * (w.eight ? 3 : 1);
 }
 
@@ -348,9 +351,17 @@ function shoreAt(w: World, fp: number, jitter: number): number {
 /** The grown land's river at a sample (`UNDER`, read just before): water as wide as it is, a sample at the least, lying flat; in dry country its banks are green. It runs on over bare rock (a river that stopped there would end in nothing) and begins under the snow. */
 function grownRiver(w: World, t: Tile, k: number, fp: number): void {
   const [, , , , off, half] = UNDER;
-  if (half <= 0 || fp > RIVER_COARSE || frozenAt(w, t.biome[k], P[0], P[1], P[2], t.height[k])) return;
+  if (half <= 0 || fp > RIVER_COARSE) return;
+  if (frozenAt(w, t.biome[k], P[0], P[1], P[2], t.height[k])) {
+    // (A river lies under the snow. A lake is ice, as wide as it is: or the snow's edge cut it off along a line.)
+    if (UNDER[7] <= 0) return;
+    t.biome[k] = BIOME.SEA_ICE;
+    t.slope[k * 3] = t.slope[k * 3 + 1] = t.slope[k * 3 + 2] = 0;
+    if (w.eight) t.raw[k * 3] = t.raw[k * 3 + 1] = t.raw[k * 3 + 2] = 0;
+    return;
+  }
   if (off < Math.max(half, fp * RIVER_LEAST)) {
-    t.biome[k] = BIOME.SHELF;
+    t.biome[k] = UNDER[7] > LAKE_DEEP ? BIOME.SEA : BIOME.SHELF;
     t.slope[k * 3] = t.slope[k * 3 + 1] = t.slope[k * 3 + 2] = 0;
     if (w.eight) t.raw[k * 3] = t.raw[k * 3 + 1] = t.raw[k * 3 + 2] = 0;
   } else if (off < Math.max(half * RIVER_GREEN, RIVER_GREEN_LEAST) && (BANKS.has(t.biome[k]) || MUDS.has(t.biome[k])) && !(w.seas !== undefined && t.biome[k] === BIOME.SALT)) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
@@ -371,7 +382,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       const grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
       let h: number;
       if (grown) {
-        if (fp < GROWN_FINE) fineOver(w, P[0], P[1], P[2], fp);
+        if (fp < GROWN_FINE && UNDER[7] <= 0) fineOver(w, P[0], P[1], P[2], fp);
         h = UNDER[0];
         for (let n = 0; n < 3; n += 1) RAW[n] = OUT[n + 1] = UNDER[n + 1];
       } else h = sample(w, P[0], P[1], P[2], fp, true);

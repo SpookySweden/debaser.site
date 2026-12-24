@@ -13,10 +13,11 @@ import { BAND, CORE, EDGE, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt
 import { bankIn, bedsIn, heldIn } from './beds';
 import { coarseOf } from './coarse';
 import { makeRim, openDoors } from './doors';
+import { LAKE, lakeAt, lakesIn, type Lakes } from './lakes';
 import { linesOf, makeLines, REACH, type Lines } from './lines';
 import { RAIN, SILT, easeOver, fillUp, heldTo, openValleys, rainOn } from './rain';
 import { EACH, FALLEN, IS, fallAt, floorShare } from './seas';
-import { ON_FLOOR, SKY, STRONG, ownHeight, rangeOf, roughAt, skyAt } from './rough';
+import { ON_FLOOR, SKY, STRONG, DRY, ownHeight, rangeOf, roughAt, skyAt } from './rough';
 import { downhill, likesRound, makeWay, share, wayOver, wayRound, type Way } from './way';
 
 /** Which worlds have grown land: the green and the dry ones, and a sea's islands. The others (ice, eye, volcanic, metal, airless) keep today's. */
@@ -49,9 +50,11 @@ const DEW = 0.08;
 /** THE SEAS THAT SHRINK: on the floor of a sea that fell no rock rises, rain only cuts: it stands no higher than the world's own by more than this, and beside it, where that floor gives way to the old shore, by so much more. */
 const FLOOR_OVER = 0.0006;
 const SHORE_OVER = 0.2;
+/** A lake's shore stands over it by this at the least. */
+const SHORE = 0.0015;
 
 /** The whole world's land, coarse. `area` is how much water comes through a cell, in radians of ground squared times rain: it means the same at every fineness. */
-export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array };
+export type WorldLand = { h: Float32Array; own: Float32Array; /** Its own height with the crests too narrow for a cell (half of what they stand over it): what is a range goes by this, and no river runs through them. */ crest: Float32Array; up: Float32Array; lift: Float32Array; heat: Float32Array; wet: Float32Array; area: Float32Array; rec: Int32Array; at: Float32Array; /** THE SEAS THAT SHRINK: its lakes (null: none, or the switch is off). */ lakes: Lakes | null };
 /** Warmth and rain change slowly: every eighth sample is asked. */
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
@@ -150,12 +153,17 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
   for (let c = 0; c < cells; c += 1) way.id[c] = Math.imul(c + 1, 73856093);
   likesRound(way, next);
   yield;
+  // (Which hollows are lakes is told by the world's own land, before the rain: they hold through it.)
+  const found = lakesIn(w, h, heat, wet, size, next, far, rain, way);
+  const held = found === null ? null : found.held;
+  if (held !== null) for (let c = 0; c < cells; c += 1) if (held.level[c] > 0) h[c] = held.level[c];
+  yield;
   const dx = SIZE[0] / FINE;
   const old = new Float32Array(cells);
   const { filled, rec, order, area } = way;
   // (Water goes round a crest that its cell is too wide to show, from the first round on: a bed once cut there would stay.)
   const round = (): void => {
-    for (let c = 0; c < cells; c += 1) over[c] = h[c] > 0 ? h[c] + ROUND_IT * (crest[c] - own[c]) : h[c];
+    for (let c = 0; c < cells; c += 1) over[c] = h[c] > 0 && (held === null || held.level[c] === 0) ? h[c] + ROUND_IT * (crest[c] - own[c]) : h[c];
     wayRound(way, over, next, far, rain);
   };
   for (let r = 0; r < SOLVES[0]; r += 1) {
@@ -164,13 +172,13 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     for (let k = 0; k < way.count; k += 1) {
       const c = order[k];
       const j = rec[c];
-      if (j < 0) continue;
+      if (j < 0 || (held !== null && held.level[c] > 0)) continue;
       const cut = (WORTH[0] * RAIN.cut * Math.sqrt(Math.max(0, area[c] * dx * dx - RAIN.least))) / dx;
       h[c] = (Math.max(h[c], Math.min(filled[c] - over[c] + h[c], h[c] + SILT)) + WORTH[0] * lift[c] + cut * Math.max(0, h[j])) / (1 + cut);
     }
     old.set(h);
     for (let c = 0; c < cells; c += 1) {
-      if (h[c] <= 0) continue;
+      if (h[c] <= 0 || (held !== null && held.level[c] > 0)) continue;
       let sum = 0;
       let n = 0;
       for (let d = 0; d < 8; d += 2) {
@@ -196,11 +204,12 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     h[c] *= 1 + (tall - 1) * (1 - floor[c]);
     if (floor[c] > 0) h[c] = Math.min(h[c], own[c] + FLOOR_OVER + SHORE_OVER * (1 - floor[c]));
     // (A range keeps the world's own height; what the rain has cut stays cut where water comes together.)
-    const range = rangeOf(crest[c]);
+    const range = Math.max(rangeOf(crest[c]), held === null ? 0 : held.keeps[c]);
     if (range <= 0) continue;
-    const bed = smooth(GORGE_FROM, GORGE_FULL, area[c]);
+    const bed = smooth(GORGE_FROM, GORGE_FULL, area[c]) * (held === null ? 1 : 1 - held.keeps[c]);
     h[c] += range * (own[c] + bed * (Math.min(own[c], h[c]) - own[c]) - h[c]);
   }
+  if (held !== null) for (let c = 0; c < cells; c += 1) if (held.level[c] > 0) h[c] = over[c] = held.level[c];
   round();
   downhill(way, h);
   // How far a place stands over its water: what the finer pieces take at their rims.
@@ -212,7 +221,7 @@ export function* worldSteps(w: World): Generator<undefined, WorldLand> {
     up[c] = Math.max(0, h[c] - to[c]);
   }
   const s2 = SIZE[0] * SIZE[0];
-  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at };
+  return { h, own, crest, up, lift, heat, wet, area: Float32Array.from(area, (v) => v * s2), rec: rec.slice(), at, lakes: found === null ? null : found.lakes };
 }
 
 /* ------------------------------------------------------------------ a piece */
@@ -372,6 +381,8 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     return seen[k];
   };
   let floors = false;
+  const { lakes } = world;
+  const levels = new Float32Array(lakes === null ? 0 : N * N);
   /** No floor of a shrunken sea stands higher than it lay. */
   const heldDown = (): void => {
     if (!floors) return;
@@ -403,6 +414,31 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   }
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) g[y * N + x] += read(half, HALF, x / 2, y / 2);
   heldDown();
+  /** A lake's surface is a floor nothing cuts under; beside it the ground comes down to its shore, and is never lower. (`shore`: before the rain, when that ground is laid.) */
+  const still = lakes === null ? null : new Float32Array(N * N).fill(-1);
+  let surface = 0;
+  if (lakes !== null && still !== null) for (let c = 0; c < N * N; c += 1) if (lakeAt(w, lakes, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], s)) {
+    still[c] = LAKE[0];
+    surface = 1;
+    levels[c] = LAKE[1];
+    if (LAKE[0] > -0.45) lift[c] = 0;
+  }
+  const atLakes = (shore: boolean): void => {
+    if (still === null || surface === 0) return;
+    for (let c = 0; c < N * N; c += 1) {
+      const v = still[c];
+      if (v <= -0.499) continue;
+      const level = levels[c];
+      if (v > 0) g[c] = level;
+      else if (shore) g[c] = level + SHORE + Math.max(0, g[c] - level) * smooth(0, 0.45, -v);
+      else if (g[c] < level + DRY) g[c] = level + DRY;
+    }
+  };
+  /** (Rivers run in at its level and out at it, whatever bed the coarser land gave them.) */
+  const inLakes = (): void => {
+    if (still !== null) for (let c = 0; c < N * N; c += 1) if (still[c] > 0) g[c] = levels[c];
+  };
+  atLakes(true);
 
   /* 4. the old rivers' beds, its doors, and rain */
   // (Every sample's own number, the same in every piece of this face that holds it.)
@@ -417,6 +453,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   bankIn(g, beds, here, dx, range, fall);
   heldDown();
   yield;
+  if (surface > 0) inLakes();
   first.set(g);
   // (The sea is what is sea to the whole world's land. A pool that only the finer coast has is a pond: its river runs on.)
   const { used: sea } = lines;
@@ -428,8 +465,10 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   const doors = openDoors(rim, before, cell, inflow, out, sea);
   yield;
   yield* rainOn(g, way, SOLVES[l], WORTH[l], dx, lift, range, fall, out, rain, inflow, old, () => {
+    atLakes(false);
     heldIn(g, beds);
     heldDown();
+    if (surface > 0) inLakes();
   });
 
   // (Its shape: what the rain cut is eased, held to so much, and its beds opened into valleys. The old beds have the last word each time.)
@@ -446,7 +485,9 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
   openValleys(g, way, l, old, range, fall);
   heldTo(g, first, l, range);
   easeOver(g, N, 2, old);
+  atLakes(false);
   heldIn(g, beds, true);
+  if (surface > 0) inLakes();
   yield;
 
   /* 5. its water, and how high each place stands over it */

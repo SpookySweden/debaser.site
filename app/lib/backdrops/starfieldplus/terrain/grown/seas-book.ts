@@ -8,7 +8,7 @@
  * Only + - * /, floor and sqrt here; what is read of the world is rounded (`even`), for its own functions use a sine and a power, whose last digit differs between browsers.
  */
 import type { World } from '../planet';
-import { CLIMATE_DOOR, EACH, FACES, IS, ON_CUBE, RIMMED, SEA_NET as N, onCube, type Seas } from './seas';
+import { CLIMATE_DOOR, EACH, FACES, IS, ON_CUBE, RIMMED, SEA_NET as N, onCube, takesOf, type Seas } from './seas';
 
 /** The world's height as it was before any sea fell. */
 type Before = (w: World, x: number, y: number, z: number, fp: number) => number;
@@ -16,8 +16,6 @@ type Before = (w: World, x: number, y: number, z: number, fp: number) => number;
 const CELLS = 6 * N * N;
 /** How finely the heights are seen (radians). */
 const FINE = 2 / 96;
-/** How much more the sun takes where it is warmer: the one curve set by hand. Nothing under 0 degrees, where a sea lies frozen. */
-const TAKES = { from: 0.3, each: 0.028, least: 0.12, most: 1.6, thaws: 3 };
 /** A sea that can pay for this much of its surface stands; one for less than this is gone. */
 const STANDS = 0.93;
 const GONE = 0.02;
@@ -192,8 +190,7 @@ export function* bookSteps(w: World, before: Before): Generator<undefined, Seas>
       const e = s.at[k];
       if ((k & 511) === 511) yield;
       s.area += size[e];
-      const t = heat[e] <= 0 ? 0 : heat[e] >= TAKES.thaws ? 1 : heat[e] / TAKES.thaws;
-      s.warm += size[e] * t * Math.min(TAKES.most, Math.max(TAKES.least, TAKES.from + TAKES.each * heat[e]));
+      s.warm += size[e] * takesOf(heat[e]);
       for (let d = 0; d < 8; d += 1) {
         const j = next[e * 8 + d];
         if (h[j] > 0) {
@@ -305,7 +302,7 @@ export function* bookSteps(w: World, before: Before): Generator<undefined, Seas>
     yield;
   }
   const cells = 6 * RIMMED * RIMMED;
-  const out: Seas = { fell: new Float32Array(cells), has: new Float32Array(cells), gone: new Float32Array(cells), of: new Int16Array(cells).fill(-1), near: new Uint8Array(cells), each };
+  const out: Seas = { fell: new Float32Array(cells), has: new Float32Array(cells), gone: new Float32Array(cells), of: new Int16Array(cells).fill(-1), near: new Uint8Array(cells), each, sun };
   const inner = (c: number): number => (Math.floor(c / (N * N)) * RIMMED + (Math.floor(c / N) % N) + 1) * RIMMED + (c % N) + 1;
   for (let c = 0; c < CELLS; c += 1) {
     const k = inner(c);

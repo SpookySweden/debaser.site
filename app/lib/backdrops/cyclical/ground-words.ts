@@ -69,8 +69,8 @@ const wet = (net: RiverNet | null): net is RiverNet => net !== null && net.activ
 /** The lake at a place, if there is one to see (`tiles.ts` `bakeTile`: where its level is over the ground; the scorched middle of an EYE has none). */
 function lakeAt(w: World, net: RiverNet | null, [x, y, z]: Point, h: number, biome: number): boolean {
   if (!wet(net) || h < 0) return false;
-  // (Grown land has its still water under the sea's height, and nowhere else.)
-  if (landUnder.read !== null && landUnder.read(w, x, y, z, FP)) return false;
+  // (Grown land has its own.)
+  if (landUnder.read !== null && landUnder.read(w, x, y, z, FP)) return UNDER[7] > 0;
   // (Asked only where the coarse grid has one in the cell or beside it: nearly nowhere.)
   faceOf(x, y, z);
   const n = net.n;

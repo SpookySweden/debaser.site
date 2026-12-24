@@ -30,7 +30,11 @@ export const IS = { FELL: 0, SALT: 1, LESS: 2, GONE: 3, DEEP: 4, AREA: 5, LEFT: 
  * How far the seas have fallen, cell by cell with a rim round each face: `fell` by how much, `has` how much of the move a place has (1 in and round a fallen sea; a little on ponds the net doesn't know, in dry country),
  * `gone` 1 where no water is left; `of` which sea a cell is or lies beside (-1: none); `near` 1 where any of the nine cells about it is moved.
  */
-export type Seas = { fell: Float32Array; has: Float32Array; gone: Float32Array; of: Int16Array; near: Uint8Array; each: Float64Array };
+export type Seas = { fell: Float32Array; has: Float32Array; gone: Float32Array; of: Int16Array; near: Uint8Array; each: Float64Array; /** How strong the sun is on this world's seas: with it their lakes are judged (lakes.ts). */ sun: number };
+
+/** How much more the sun takes where it is warmer: the one curve set by hand. Nothing under 0 degrees, where water lies frozen. */
+const TAKES = { from: 0.3, each: 0.028, least: 0.12, most: 1.6, thaws: 3 };
+export const takesOf = (heat: number): number => (heat <= 0 ? 0 : (heat >= TAKES.thaws ? 1 : heat / TAKES.thaws) * Math.min(TAKES.most, Math.max(TAKES.least, TAKES.from + TAKES.each * heat)));
 
 /** The floor's height at the old shore; and the height from which land isn't moved. */
 export const LIP = 0.012;

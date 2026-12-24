@@ -9,6 +9,7 @@ import { OUT, sample, type World } from '../planet';
 import { faceOf, facePoint, FA, GROWN_FINE, UNDER } from '../tiles';
 import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
+import { LAKE, lakeAt } from './lakes';
 import { DRY, FALLEN, LIP, fallAt, floorShare } from './seas';
 import { smooth } from './grid';
 import { BROADS, LINES, type Land, type Piece, type WorldLand } from './pieces';
@@ -286,6 +287,18 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     }
   }
   if (drawn === 0) greatRiver(ready, x, y, z, wide);
+  UNDER[7] = 0;
+  if (world.lakes !== null && lakeAt(land.w, world.lakes, x, y, z, wide)) {
+    if (LAKE[0] > 0) {
+      // (Its surface lies level, from every height the same; water as wide as it is, for `grownRiver`.)
+      UNDER[0] = LAKE[1];
+      UNDER[1] = UNDER[2] = UNDER[3] = UNDER[4] = 0;
+      UNDER[5] = 1;
+      UNDER[7] = LAKE[0];
+      return true;
+    }
+    if (LAKE[0] > -0.499 && UNDER[0] < LAKE[1] + DRY && !(UNDER[4] < UNDER[5])) UNDER[0] = LAKE[1] + DRY;
+  }
   if (land.w.seas !== undefined && UNDER[0] < LIP && UNDER[0] > -WELL_UNDER) byLastWater(land.w, x, y, z, wide);
   return true;
 }
