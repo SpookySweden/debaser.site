@@ -13,7 +13,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { lib, random, png } = require('../THE-VIEW/load.cjs'), B = require('./fabric.cjs'), P = require('./paint.cjs'), Far = require('./far.cjs'), { R } = B;
 void lib;
 const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
-const SET = { round: 1, box: 2.4, tile: 0.6, grow: 1.05, hair: 1.6, keep: 0.14, pull: 1.5, reach: 0.09, inside: 1.5, strokes: 420000, much: 3.9, over: 2.3, open2: 3400, long: 5, cover: 1.2, dots: 96, veil: 0.72, bright: 5, steep: 2.1, lift: 1, most: 160, blur: 0.8, stand: 0.86 };
+const SET = { round: 1, box: 2.4, tile: 0.6, grow: 1.05, hair: 1.6, keep: 0.14, pull: 1.5, reach: 0.09, inside: 1.5, strokes: 420000, much: 3.9, over: 2.3, open2: 3400, long: 5, cover: 1.2, dots: 96, part: 5, veil: 0.72, bright: 5, steep: 2.1, lift: 1, most: 160, blur: 0.8, stand: 0.86 };
 Object.assign(SET, Object.fromEntries(opt('set', '').split(',').filter(Boolean).map((q) => q.split('=')).map(([k, v]) => [k, Number(v)])));
 const out = process.argv[2], N = Number(opt('N', 256)), N3 = N ** 3, Y = Number(opt('chart', 0.62)), cell = (2 * Y) / N, M = 64, M4 = M ** 4, cycle = R.makeCycle(0, Number(opt('n', 456))), t0 = Date.now(), say = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s}`), clamp = (v) => Math.max(0, Math.min(1, v));
 fs.mkdirSync(out, { recursive: true });
@@ -98,11 +98,12 @@ function thickness() {
 }
 function marksOf({ place, draw, put, on, first, last, focal, LEFT, reach, slide, stands, ct, st, z: way }) {
   const thick = thickness(), rnd = random(31), marks = [], f2 = focal / FINE, vol = cell ** 3 * SET.round ** 3, base = 190, inside = way > 0.3, reachFar = Math.max(0.2, LEFT);
+  // (Near by a thread comes apart: its strokes give way to its galaxies, `part` is how many cells wide a piece of the cloth is when half of them have.)
   /** Where a place of the chart is on the screen: cells and distance; and how near the dark. Null: gone, or out of sight. */
   const see = (a, b, c) => { const gap = place(a, b, c); if (gap < 0) return null; draw(on[0], on[1], on[2], on[3]); const d = put[2]; if (d <= first || d >= last) return null; const t = f2 / d; return [put[0] * t + w / 2, put[1] * t + h / 2, d, gap, put[3]]; };
   for (let z = 3; z < N - 4; z += 1) for (let y = 3; y < N - 4; y += 1) for (let x = 3; x < N - 4; x += 1) {
     const i = (z * N + y) * N + x, a0 = at[0][i], b0 = at[1][i], c0 = at[2][i], g = 2 * Math.atan(Math.hypot(a0, b0, c0)); if (g > LEFT + 0.02) continue; const s0 = see(a0, b0, c0); if (!s0 || s0[0] < -w * 0.1 || s0[1] < -h * 0.1 || s0[0] > w * 1.1 || s0[1] > h * 1.1) continue;
-    const t = f2 / s0[2], own = (2 / (1 + a0 * a0 + b0 * b0 + c0 * c0)) ** 3, wide = Math.min(9, s0[4]), near2 = (t / base) ** 2 * wide * wide, line = SET.strokes * vol * own * near2 * thick[i], star = (Math.cbrt(vol * own) * SET.dots) ** 3 * Math.min(1, ((t * wide) / SET.open2) ** 2 * (0.25 + 5 * thick[i])), all = line + star, many = Math.min(14, Math.floor(all) + (rnd() < all % 1 ? 1 : 0));
+    const t = f2 / s0[2], own = (2 / (1 + a0 * a0 + b0 * b0 + c0 * c0)) ** 3, wide = Math.min(9, s0[4]), near2 = (t / base) ** 2 * wide * wide, big = t * wide * cell * Math.cbrt(own), apart = 1 / (1 + (big / SET.part) ** 2.5), line0 = SET.strokes * vol * own * near2 * thick[i], line = line0 * apart, star = (Math.cbrt(vol * own) * SET.dots) ** 3 * Math.min(1, ((t * wide) / SET.open2) ** 2 * (0.25 + 5 * thick[i])) + (1 - apart) * Math.min(1.6, 0.4 * line0) * thick[i], all = line + star, many = Math.min(14, Math.floor(all) + (rnd() < all % 1 ? 1 : 0));
     for (let n = 0; n < many; n += 1) { const j = i + 1 + N + N * N, u = [rnd(), rnd(), rnd()], q = [0, 1, 2].map((k) => at[k][i] + (u[0] * (at[k][i + 1] - at[k][i]) + u[1] * (at[k][i + N] - at[k][i]) + u[2] * (at[k][i + N * N] - at[k][i]))); void j; const m = see(q[0], q[1], q[2]); if (!m) continue; marks.push([m[2], m[0], m[1], i, rnd() * all < star ? 1 : 0, m[3], rnd(), rnd(), q]); }
   }
   marks.sort((a, b) => a[0] - b[0]); const px = new Uint32Array(w * h), cover = new Float32Array(w * h), G = ((255 << 24) | (ground[2] << 16) | (ground[1] << 8) | ground[0]) >>> 0; px.fill(G);
