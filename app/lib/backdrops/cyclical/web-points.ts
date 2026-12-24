@@ -1,0 +1,184 @@
+import { heldOf, type Cloth } from './web-cloth';
+import { FINE } from './web-hull';
+import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
+
+/**
+ * THE WEB IN DEPTH, made ready to be seen: the cloth of one moment as SINGLE POINTS. Each has a seat of its own in the cloth, the same at every moment, and stands where the cloth has carried that seat; the
+ * page lays each into one cell, whatever its distance. So nothing is ever blurred: many points close together are a thread, few are a wisp, none is black; and what comes near doesn't grow, it opens.
+ *
+ * Where the cloth has fallen in and is drawn out along a thread there are many, strung along the way it is drawn (`stroke`); where it is thin, one piece in so many has one (`thin`), and stands for them all.
+ */
+
+/** One reading of the web: of which lattice, how far apart along a thread its points are (map widths), at most how many to a piece of cloth, and one in how many of the thin pieces is seen. `brick`: how wide its boxes are: nearer ones hide farther ones box by box. */
+export type Reading = { of: 0 | 1 | 2; stroke: number; most: number; thin: number; brick: number };
+/** A point's place in its box is kept in ten bits each way. */
+export const PLACES = 1024;
+export const READINGS: readonly [Reading, Reading, Reading] = [
+  { of: 0, stroke: 1 / 170, most: 6, thin: 6, brick: 1 / 16 },
+  { of: 1, stroke: 1 / 340, most: 6, thin: 12, brick: 1 / 16 },
+  { of: 2, stroke: 1 / 680, most: 6, thin: 16, brick: 1 / 16 },
+];
+
+/**
+ * `at`: a point's place in its box, three times ten bits. `much`: how much it stands for (`MUCH`: so many steps to a doubling, a piece of the coarsest cloth that has fallen in twice is 1), 0: none.
+ * `fold`: how far its cloth has fallen in (`foldsOf`), 255: all three ways. Boxes: `box` their corner (three each), `first` where their points begin (one more than boxes). `held`: how much a finer reading says of the box.
+ */
+export type Grains = { brick: number; count: number; at: Uint32Array; much: Uint8Array; fold: Uint8Array; box: Float32Array; first: Uint32Array; held: Float32Array };
+export const MUCH = { from: -14, steps: 14 };
+/** A thing's byte: `log2` in steps. */
+export const byteOf = (v: number): number => Math.max(1, Math.min(255, Math.floor((Math.log2(v) - MUCH.from) * MUCH.steps + 0.5)));
+
+/**
+ * HOW MANY OF ITS THREE DIRECTIONS HAVE FALLEN IN, for every dot, 0 to 255: `FOLD.wall` where none or one has (a wall is hardly seen), 1 where two have (a thread), `FOLD.knot`
+ * more where all three have (a knot). Out of the cloth's own stretch there: a direction that has fallen in is pressed to nearly nothing.
+ */
+export const FOLD = { wall: 0.04, knot: 2, from: 0.12, soft: 0.4, /** Cloth fallen in less than this is thin: one piece in so many is seen. */ thin: 0.22 };
+export const FOLD_MOST = FOLD.wall + 1 + FOLD.knot;
+export function foldsOf(off: Int16Array, [nx, ny, nz]: readonly [number, number, number]): Uint8Array {
+  const out = new Uint8Array(nx * ny * nz);
+  const by = 0.5 / FINE;
+  const fell = (v: number): number => 1 - ease((v - FOLD.from) / FOLD.soft);
+  for (let z = 0, i = 0; z < nz; z += 1) {
+    const zu = (((z + 1) % nz) - z) * nx * ny * 3;
+    const zd = (((z + nz - 1) % nz) - z) * nx * ny * 3;
+    for (let y = 0; y < ny; y += 1) {
+      const yu = (((y + 1) % ny) - y) * nx * 3;
+      const yd = (((y + ny - 1) % ny) - y) * nx * 3;
+      for (let x = 0; x < nx; x += 1, i += 1) {
+        const o = i * 3;
+        const xu = o + (x < nx - 1 ? 3 : 3 - nx * 3);
+        const xd = o + (x > 0 ? -3 : nx * 3 - 3);
+        const a = 1 + by * (off[xu] - off[xd]);
+        const d = 1 + by * (off[o + yu + 1] - off[o + yd + 1]);
+        const f = 1 + by * (off[o + zu + 2] - off[o + zd + 2]);
+        const b = (by / 2) * (off[o + yu] - off[o + yd] + off[xu + 1] - off[xd + 1]);
+        const e = (by / 2) * (off[o + zu] - off[o + zd] + off[xu + 2] - off[xd + 2]);
+        const g = (by / 2) * (off[o + zu + 1] - off[o + zd + 1] + off[o + yu + 2] - off[o + yd + 2]);
+        // (The three stretches of an even pull: the usual sum for a square of three.)
+        const q = (a + d + f) / 3;
+        const off3 = b * b + e * e + g * g;
+        const p = Math.sqrt(((a - q) * (a - q) + (d - q) * (d - q) + (f - q) * (f - q) + 2 * off3) / 6) + 1e-9;
+        const [A, D, F, B, E, G] = [(a - q) / p, (d - q) / p, (f - q) / p, b / p, e / p, g / p];
+        const half = (A * (D * F - G * G) - B * (B * F - G * E) + E * (B * G - D * E)) / 2;
+        const t = Math.acos(Math.max(-1, Math.min(1, half))) / 3;
+        const most = q + 2 * p * Math.cos(t);
+        const least = q + 2 * p * Math.cos(t + (2 * Math.PI) / 3);
+        out[i] = Math.round((255 * (FOLD.wall + fell(3 * q - most - least) + FOLD.knot * fell(most))) / FOLD_MOST);
+      }
+    }
+  }
+  return out;
+}
+
+/** Early on hardly anything has fallen in twice: there a sheet counts for this much, so that the thin cloth itself is seen, and the threads come out of it from 10:00 on. */
+export const YOUNG = { from: 5, to: 18, wall: 0.45 };
+export const wallAt = (minute: number): number => FOLD.wall + (YOUNG.wall - FOLD.wall) * (1 - ease((minute - YOUNG.from) / (YOUNG.to - YOUNG.from)));
+
+/** Which boxes a lattice's cloth lies in, each way: the first, and how many. */
+export function boundsOf(cloth: Cloth, { of, brick }: Reading): [number[], number[]] {
+  const l = LATTICES[of];
+  if (of === 0) return [l.from.map((v) => Math.floor(v / brick + 1e-6)), [0, 1, 2].map(() => Math.round(SIDE / brick))];
+  const { off } = cloth.at[of];
+  const [nx, ny, nz] = l.dim;
+  const low = [1e9, 1e9, 1e9];
+  const high = [-1e9, -1e9, -1e9];
+  for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 3) {
+    const [a, b, c] = [x * FINE + off[i], y * FINE + off[i + 1], z * FINE + off[i + 2]];
+    if (a < low[0]) low[0] = a;
+    if (a > high[0]) high[0] = a;
+    if (b < low[1]) low[1] = b;
+    if (b > high[1]) high[1] = b;
+    if (c < low[2]) low[2] = c;
+    if (c > high[2]) high[2] = c;
+  }
+  const from = low.map((v, q) => Math.floor((l.from[q] + (v / FINE) * l.cell) / brick + 1e-6));
+  return [from, high.map((v, q) => Math.floor((l.from[q] + (v / FINE) * l.cell) / brick + 1e-6) + 1 - from[q])];
+}
+
+/** A number for a seat, the same at every moment and in every browser. */
+export const diceAt = (i: number, k: number): number => {
+  let v = Math.imul(i ^ Math.imul(k, 0x9e3779b1), 0x85ebca6b);
+  v ^= v >>> 13;
+  v = Math.imul(v, 0xc2b2ae35);
+  return (v ^ (v >>> 16)) >>> 0;
+};
+
+/** The points of one reading, in plain sums. (What the helper runs is `web-points-fast.ts`: the same, quicker.) */
+export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
+  const { of, stroke, most, thin, brick } = reading;
+  const l: Lattice = LATTICES[of];
+  const { off, lit } = cloth.at[of];
+  const [nx, ny, nz] = l.dim;
+  const folds = foldsOf(off, l.dim);
+  const [from, [bx, by, bz]] = boundsOf(cloth, reading);
+  const whole = of === 0;
+  const wall = wallAt(cloth.minute);
+  const cell = l.cell / FINE;
+  /** A piece of this cloth against one of the coarsest. */
+  const share = (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell);
+  const boxes: { at: number[]; much: number[]; fold: number[] }[] = Array.from({ length: bx * by * bz }, () => ({ at: [], much: [], fold: [] }));
+  const P = new Float64Array(24);
+  for (let z = 0; z < (whole ? nz : nz - 1); z += 1) for (let y = 0; y < (whole ? ny : ny - 1); y += 1) for (let x = 0; x < (whole ? nx : nx - 1); x += 1) {
+    const i = (z * ny + y) * nx + x;
+    const f = Math.max(wall, (folds[i] / 255) * FOLD_MOST);
+    const few = f < FOLD.thin;
+    if (few && diceAt(i, 99) % thin !== 0) continue;
+    const face = l.edge === 0 ? 1 : ease(Math.min(x + 0.5, nx - x - 0.5, y + 0.5, ny - y - 0.5, z + 0.5, nz - z - 0.5) / (l.edge / l.cell));
+    const light = lit === undefined ? 1 : lit[i] / 255;
+    if (face * light === 0) continue;
+    for (let q = 0; q < 8; q += 1) {
+      const [u, v, w] = [q & 1, (q >> 1) & 1, q >> 2];
+      const j = ((((z + w) % nz) * ny + ((y + v) % ny)) * nx + ((x + u) % nx)) * 3;
+      P[q * 3] = l.from[0] + (x + u) * l.cell + off[j] * cell;
+      P[q * 3 + 1] = l.from[1] + (y + v) * l.cell + off[j + 1] * cell;
+      P[q * 3 + 2] = l.from[2] + (z + w) * l.cell + off[j + 2] * cell;
+    }
+    // Along the way the piece is drawn out the longest there are as many as it is long.
+    let long = 0;
+    let way = 0;
+    for (let q = 0; q < 3; q += 1) {
+      const a = 3 << q;
+      const s = Math.sqrt((P[a] - P[0]) * (P[a] - P[0]) + (P[a + 1] - P[1]) * (P[a + 1] - P[1]) + (P[a + 2] - P[2]) * (P[a + 2] - P[2]));
+      if (s > long) [long, way] = [s, q];
+    }
+    const n = few ? 1 : Math.max(1, Math.min(most, Math.ceil(long / stroke)));
+    const much = byteOf((f * share * face * light * (few ? thin : 1)) / n);
+    for (let k = 0; k < n; k += 1) {
+      const t = [0, 1, 2].map((q) => (q === way ? (k + (diceAt(i, k * 3 + q) >>> 8) / 16777216) / n : (diceAt(i, k * 3 + q) >>> 8) / 16777216));
+      const p = [0, 1, 2].map((d) => {
+        let v = 0;
+        for (let q = 0; q < 8; q += 1) v += P[q * 3 + d] * (q & 1 ? t[0] : 1 - t[0]) * ((q >> 1) & 1 ? t[1] : 1 - t[1]) * (q >> 2 ? t[2] : 1 - t[2]);
+        return v / brick - from[d];
+      });
+      const at = p.map((v, d) => (whole ? v - [bx, by, bz][d] * Math.floor(v / [bx, by, bz][d]) : v));
+      const [a, b, c] = at.map(Math.floor);
+      if (a < 0 || b < 0 || c < 0 || a >= bx || b >= by || c >= bz) continue;
+      const box = boxes[(c * by + b) * bx + a];
+      const in10 = (v: number, whole1: number): number => Math.min(PLACES - 1, Math.floor((v - whole1) * PLACES));
+      box.at.push((in10(at[2], c) << 20) | (in10(at[1], b) << 10) | in10(at[0], a));
+      box.much.push(much);
+      box.fold.push(folds[i]);
+    }
+  }
+  const count = boxes.reduce((sum, b) => sum + b.at.length, 0);
+  const some = boxes.map((b, i) => ({ ...b, i })).filter((b) => b.at.length > 0);
+  const out: Grains = { brick, count, at: new Uint32Array(count), much: new Uint8Array(count), fold: new Uint8Array(count), box: new Float32Array(some.length * 3), first: new Uint32Array(some.length + 1), held: new Float32Array(some.length) };
+  let to = 0;
+  some.forEach((b, j) => {
+    out.at.set(b.at, to);
+    out.much.set(b.much, to);
+    out.fold.set(b.fold, to);
+    to += b.at.length;
+    frameOf(out, j, b.i, to, from, [bx, by], of);
+  });
+  return out;
+}
+/** A box written down: its corner, where its points end, and how much a finer reading says of it. */
+export function frameOf(out: Grains, j: number, i: number, end: number, from: readonly number[], [bx, by]: readonly [number, number], of: 0 | 1 | 2): void {
+  const { brick } = out;
+  const corner = [(from[0] + (i % bx)) * brick, (from[1] + (Math.floor(i / bx) % by)) * brick, (from[2] + Math.floor(i / (bx * by))) * brick];
+  out.box.set(corner, j * 3);
+  out.first[j + 1] = end;
+  out.held[j] = of === 2 ? 0 : heldOf(LATTICES[of + 1], corner[0] + brick / 2, corner[1] + brick / 2, corner[2] + brick / 2);
+}
+export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.fold, grains.box, grains.first, grains.held].map((list) => list.buffer as ArrayBuffer);

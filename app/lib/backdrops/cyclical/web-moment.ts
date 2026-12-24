@@ -1,7 +1,7 @@
 import { makeCycle } from './rails';
 import { chooseCentre, clothAt, type Centre, type Cloth } from './web-cloth';
-import { grainsAll } from './web-grains-fast';
-import type { Grains } from './web-grains';
+import { pointsAll } from './web-points-fast';
+import type { Grains } from './web-points';
 import type { Scale } from './web-paint';
 import { placesAt, type Asked, type Places } from './web-places';
 import { makeRipples, type Ripples } from './web-ripples';
@@ -9,13 +9,9 @@ import { makeRipples, type Ripples } from './web-ripples';
 /** THE WEB IN DEPTH, what its helper does: asked for a cycle at a minute, it gathers the cloth and hands its grains. The ripples and the centre are made once a cycle; the cloths of the last two moments are kept, for `carry`. */
 export type Moment = { u: number; n: number; spread: number; minute: number; grains: readonly [Grains, Grains, Grains]; centre: Centre; scale: Scale; /** Where the places asked for are at this moment (`web-places.ts`). */ places: Places | null; /** Milliseconds: once a cycle, the gathering, the grains. */ ms: [number, number, number] };
 
-/** The light's scale, read once a cycle and never per picture. (Cycle 456's own; others by how strongly they gather.) */
-const SCALE = { thick: 5.5, hot: -5.5, amp: 3.343 };
-
-export function scaleOf(amp: number): Scale {
-  const more = Math.log2(amp / SCALE.amp);
-  return { thick: SCALE.thick + more, hot: SCALE.hot + more };
-}
+/** The light's scale, read once a cycle and never per picture: how much a point is worth. A cycle that gathers more strongly has more in its threads, and the same light. (Cycle 456's own is 1.) */
+const AMP = 3.343;
+export const scaleOf = (amp: number): Scale => ({ light: AMP / amp });
 
 /** What is made once a cycle. `ms`: how long it took. */
 export type Made = { ripples: Ripples; centre: Centre; ms: number };
@@ -43,7 +39,7 @@ export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) =
     const cloth = clothAt(ripples, minute, centre, cloths.length > 1 ? (cloths.shift() as Cloth) : null);
     cloths.push(cloth);
     const t2 = performance.now();
-    const grains = grainsAll(cloth);
+    const grains = pointsAll(cloth);
     return { u, n, spread, minute, grains, centre, scale: scaleOf(ripples.amp), places: places === null ? null : placesAt(cloth, places), ms: [once, t2 - t1, performance.now() - t2] };
   };
 }

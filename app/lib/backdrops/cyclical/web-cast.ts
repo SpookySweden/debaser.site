@@ -1,10 +1,10 @@
 import type { Palette } from '../engine';
 import { KERNEL } from './web-kernel';
-import { COOL, DEEP, FADE, FARTHEST, fadesOf, foldTables, GILD, ink, INKS, inksAt, lay, LIFT, LOST, NETS, newCanvas, PAINT, rollOf, SOFT, STEPS, tablesOf, type Canvas, type Eye, type Look, type Scale, type Shown } from './web-paint';
+import { COOL, FADE, FARTHEST, fadesOf, GLOW, ink, INK, INKS, inksAt, inkTables, lay, LOST, newCanvas, PAINT, rollOf, STEPS, THICK, thickTable, WORTH, type Canvas, type Eye, type Look, type Scale, type Shown } from './web-paint';
 import { SIDE } from './web-ripples';
 
 /**
- * THE WEB IN DEPTH, a picture as the page makes it: `web-paint.ts`'s sums done by the kernel (`web-kernel.ts`), with the grains lying in the
+ * THE WEB IN DEPTH, a picture as the page makes it: `web-paint.ts`'s sums done by the kernel (`web-kernel.ts`), with the points lying in the
  * kernel's own memory. Where a browser can't run it, the same sums as written there: slower, the same web.
  */
 type Kernel = { size_of: () => number; look: (at: number) => number; lay: (at: number) => number; ink: (at: number) => void };
@@ -25,8 +25,8 @@ export function plainCaster(): Caster {
     hold: (its) => void (shown = its),
     paint: (pixels, w, h, turned, eye, look, scale, palette, ground, minute) => {
       if (canvas === null || canvas.w !== w || canvas.h !== h) canvas = newCanvas(w, h);
-      const drawn = lay(canvas, shown, turned, eye, look, scale, minute);
-      ink(canvas, pixels, palette, ground, minute);
+      const drawn = lay(canvas, shown, turned, eye, look, scale);
+      ink(canvas, pixels, palette, ground, minute, look.cap);
       return drawn;
     },
   };
@@ -35,7 +35,7 @@ export function plainCaster(): Caster {
 const PAGE = 65536;
 /** Where the kernel's numbers begin: its own few and its stack lie before them. */
 const BASE = 65536;
-const READING = 21;
+const READING = 11;
 /** How many readings the kernel has room for: three of a moment, three of the next, and two to come (the block's galaxies, a list of their own in their own inks, among the threads and hidden by them as any grain is: nothing fills these yet). */
 const READINGS_MOST = 8;
 export function newCaster(): Caster {
@@ -63,16 +63,14 @@ export function newCaster(): Caster {
   const bins = room(65538 * 4);
   const roll = room(2048 * 4);
   const table = room(INKS * 64 * 4);
-  const lift = room(256 * 4);
-  const gild = room(256 * 4);
-  const tables = [0, 1, 2].map(() => ({ at: room(512 * 4 * 4), of: '' }));
+  const [worth, inked, glow, thick] = [room(256 * 4), room(256 * 4), room(256 * 4), room(2048 * 4)];
   /** Each reading's lists, in a place of its own that only grows: the moment before, the moment after, and in turn. */
   const places = new Map<object, { at: number; bytes: number }>();
   const spare: { at: number; bytes: number }[] = [];
-  let sized = { w: 0, h: 0, nets: [] as number[], nw: [] as number[], nh: [] as number[], sum: 0, pixels: 0 };
+  let sized = { w: 0, h: 0, net: 0, pixels: 0 };
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
   let shown: readonly Shown[] = [];
-  const bytesOf = ({ grains: g }: Shown): number => g.count * 7 + g.dense.length * 44 + 256;
+  const bytesOf = ({ grains: g }: Shown): number => g.count * 6 + g.held.length * 40 + 256;
 
   function hold(next: readonly Shown[]): void {
     const wanted = new Set<object>(next.map(({ grains }) => grains));
@@ -92,10 +90,10 @@ export function newCaster(): Caster {
         new Uint8Array(memory.buffer, at, list.byteLength).set(new Uint8Array(list.buffer, list.byteOffset, list.byteLength));
         at += Math.ceil(list.byteLength / 16) * 16;
       };
-      for (const list of [g.at, g.much, g.warm, g.fold, g.box, g.first, g.dense, g.held, one.falling, g.seen]) put(list);
+      for (const list of [g.at, g.much, g.fold, g.box, g.first, g.held, one.falling]) put(list);
     }
     shown = next;
-    const boxes = next.reduce((sum, { grains }) => sum + grains.dense.length, 0);
+    const boxes = next.reduce((sum, { grains }) => sum + grains.held.length, 0);
     if (boxes > sorted.boxes) {
       const many = Math.ceil(boxes * 1.2);
       sorted = { boxes: many, keys: room(many * 8), order: room(many * 4), part: room(many * 4) };
@@ -104,28 +102,24 @@ export function newCaster(): Caster {
 
   function size(w: number, h: number): void {
     if (sized.w === w && sized.h === h) return;
-    const nw = Array.from({ length: NETS }, (_, k) => Math.ceil(w / 2 ** k) + 3);
-    const nh = Array.from({ length: NETS }, (_, k) => Math.ceil(h / 2 ** k) + 3);
     // (A window seldom changes size: its old room is left lying.)
-    const nets = Array.from({ length: DEEP }, () => nw.map((v, k) => {
-      const at = room(v * nh[k] * 16);
-      new Uint8Array(memory.buffer, at, v * nh[k] * 16).fill(0);
-      return at;
-    })).flat();
-    sized = { w, h, nets, nw, nh, sum: room(w * 16), pixels: room(w * h * 4) };
+    sized = { w, h, net: room((w + 2) * (h + 2) * 16), pixels: room(w * h * 4) };
   }
 
   function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number): number {
     size(w, h);
     fadesOf(look);
-    foldTables(look.open, minute);
+    inkTables();
+    thickTable();
     const inks = inksAt(palette, ground, minute);
     const F = new Float32Array(memory.buffer);
     const I = new Int32Array(memory.buffer);
     F.set(FADE, fade / 4);
     F.set(COOL, cool / 4);
-    I.set(LIFT, lift / 4);
-    F.set(GILD, gild / 4);
+    F.set(WORTH, worth / 4);
+    F.set(INK, inked / 4);
+    F.set(GLOW, glow / 4);
+    F.set(THICK, thick / 4);
     F.set(rollOf(minute), roll / 4);
     new Uint32Array(memory.buffer).set(inks, table / 4);
     const lensY = (eye.lens * h) / w;
@@ -138,10 +132,9 @@ export function newCaster(): Caster {
       for (const v of list) I[at++] = v;
     };
     real(...eye.at, ...eye.right, ...eye.down, ...eye.ahead, ...look.about, ...(look.cut === null ? [0, 0, 0, 0] : [...look.cut.n, look.cut.d]));
-    real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, PAINT.wide, STEPS / FARTHEST);
-    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, SOFT.from * look.soft, SOFT.gone * look.soft, SOFT.gold * look.soft, SOFT.cold * look.soft, SOFT.left);
-    const bounds = at;
-    real(0, 0, 0, 0, INKS, turned);
+    real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, STEPS / FARTHEST);
+    const focal = w / 2 / eye.lens;
+    real(PAINT.finer[0].full, PAINT.finer[0].gone, PAINT.finer[1].full, PAINT.finer[1].gone, INKS, turned, (scale.light * PAINT.gain * focal * focal) / 65536, PAINT.dot, PAINT.hide, look.cap);
     whole(w, h, shown.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
     for (let k = 0; k < READINGS_MOST; k += 1) {
       if (k >= shown.length) {
@@ -150,35 +143,16 @@ export function newCaster(): Caster {
       }
       const { grains: g, level, late } = shown[k];
       let from = (places.get(g) as { at: number }).at;
-      for (const list of [g.at, g.much, g.warm, g.fold, g.box, g.first, g.dense, g.held, shown[k].falling, g.seen]) {
+      for (const list of [g.at, g.much, g.fold, g.box, g.first, g.held, shown[k].falling]) {
         whole(from);
         from += Math.ceil(list.byteLength / 16) * 16;
       }
-      const its4 = tablesOf(level, g.cube, scale, look.cap, look.open, minute);
-      const slot = tables[level];
-      if (slot.of !== its4.of) {
-        slot.of = its4.of;
-        [its4.light, its4.hide, its4.ink, its4.heat, its4.gold].reduce((o, list) => {
-          F.set(list, o);
-          return o + list.length;
-        }, slot.at / 4);
-      }
-      whole(slot.at, slot.at + 2048, slot.at + 4096, slot.at + 6144, slot.at + 7168, g.dense.length);
-      real(g.cube, g.haze, g.brick);
+      whole(g.held.length);
+      real(g.brick);
       whole(level, late ? 1 : 0);
     }
-    whole(fade, cool, sorted.keys, sorted.order, bins, sorted.part, ...sized.nets, ...sized.nw, ...sized.nh);
-    at += DEEP * NETS;
-    whole(sized.sum, roll, table, sized.pixels, lift, gild);
-    real(PAINT.glow);
-    const n = its.look(HEAD);
-    if (n > 0) {
-      // Equal shares of the depth on the logarithm.
-      const low = Math.max(0.05, F[bounds + 2]);
-      const high = Math.max(0.06, F[bounds + 3]) * 1.0001;
-      F[bounds] = low * Math.pow(high / low, 1 / DEEP);
-      F[bounds + 1] = low * Math.pow(high / low, 2 / DEEP);
-    }
+    whole(fade, cool, worth, inked, glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels);
+    its.look(HEAD);
     const drawn = its.lay(HEAD);
     its.ink(HEAD);
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));

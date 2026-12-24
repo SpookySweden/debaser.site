@@ -1,4 +1,4 @@
-import { listsOf } from './web-grains';
+import { listsOf } from './web-points';
 import { makeMoments, makeOnce, type Made, type Moment } from './web-moment';
 import type { Asked } from './web-places';
 import { installSame } from './web-same';

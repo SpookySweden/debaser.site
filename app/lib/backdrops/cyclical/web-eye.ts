@@ -1,6 +1,6 @@
 import { nearest } from './web-cloth';
-import { MUCH, PLACES } from './web-grains';
-import { eyeAt, PAINT, type Eye, type Look, type Shown } from './web-paint';
+import { PLACES } from './web-points';
+import { eyeAt, PAINT, WORTH, type Eye, type Look, type Shown } from './web-paint';
 import { ease, MIDDLE, SIDE } from './web-ripples';
 
 /**
@@ -47,12 +47,10 @@ export function lookOf(s: Stand, cut: Look['cut'] = null, middle: V3 | null = nu
     // (While it is still a shape the box is unrolled about the shape's own middle (`middle`), and only little by little about what one looks at: else its far side would come in again beside it.)
     about: at.map((v, q) => (middle === null ? v : v + nearest(middle[q] - v) * (1 - open))) as unknown as V3,
     open,
-    near: 0.24 * s.size,
-    // (Deep in there is nothing finer to be had: there the grains may show a little more before they thin away, or it would be dark.)
-    soft: Math.max(1, Math.min(2, 0.7 / s.size)),
-    clear: 0.74 * s.size,
+    near: 0.22 * s.size,
+    clear: 0.62 * s.size,
     // (Cut open, all there is to see is seen.)
-    cap: cut === null ? PAINT.cap + (1 - PAINT.cap) * open : 1,
+    cap: cut === null ? PAINT.cap + (8 - PAINT.cap) * open : 8,
     from,
     // (Nothing is seen from farther than the box reaches: its sides never show.)
     // (The shape falls off by itself: it needs none of that.)
@@ -118,20 +116,20 @@ export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number,
   for (const { grains: g, level, late } of shown) {
     if (late || (level === 2 && s.size > 1.5) || (level === 0 && s.size < 1)) continue;
     const half = g.brick / 2;
-    for (let b = 0; b < g.dense.length; b += 1) {
+    for (let b = 0; b < g.held.length; b += 1) {
       const c = [0, 1, 2].map((q) => nearest(g.box[b * 3 + q] + half - look.about[q]) + look.about[q] - s.at[q]);
       const d = c[0] * e.ahead[0] + c[1] * e.ahead[1] + c[2] * e.ahead[2];
       if (d < least - half || d > most) continue;
       const off = Math.hypot(c[0] - way[0] * d, c[1] - way[1] * d, c[2] - way[2] * d);
       if (off > half * 1.8 + spread * d) continue;
-      for (let i = g.first[b]; i < g.first[b] + g.dense[b]; i += 1) {
+      for (let i = g.first[b]; i < g.first[b + 1]; i += 1) {
         const at = g.at[i];
         const p = [(at & 1023) / PLACES, ((at >>> 10) & 1023) / PLACES, (at >>> 20) / PLACES].map((t, q) => c[q] - half + t * g.brick);
         const z = p[0] * e.ahead[0] + p[1] * e.ahead[1] + p[2] * e.ahead[2];
         if (z < least || z >= most) continue;
         const far = Math.hypot(p[0] - way[0] * z, p[1] - way[1] * z, p[2] - way[2] * z);
         if (far > spread * z) continue;
-        much[Math.floor((steps * Math.log(z / least)) / Math.log(most / least))] += 2 ** (MUCH.from + g.much[i] / MUCH.steps) * (g.cube / z) * (g.cube / z) * Math.exp(-Math.max(0, z - look.from) / look.haze);
+        much[Math.floor((steps * Math.log(z / least)) / Math.log(most / least))] += (WORTH[g.much[i]] / (z * z)) * Math.exp(-Math.max(0, z - look.from) / look.haze);
       }
     }
   }
