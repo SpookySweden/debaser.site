@@ -364,8 +364,23 @@ export function offLine(v: Vault, x: number, y: number, w: number, h: number): n
 
 /* ---------------------------------------------------------------- the picture */
 
+/** A round thing of a picture: its middle, its body, its light, and as far as anything of it is drawn (cells). */
+export type Thing = { id: number; x: number; y: number; r: number; ring: number; reach: number };
+/**
+ * A picture that is laid again beside itself (WHOLE's, `survey.ts`): what crosses an edge of it comes in at the other. `bare`: the picture as it
+ * was before what must be there only once was drawn on it, the black holes, or in the opening its glowing `places` (`kept`: this picture has one);
+ * `hold`: how far a place left out stays out, 1, to 0 as the pour's light is everywhere.
+ */
+export type Round = { bare: Uint32Array; kept: boolean; places: Thing[]; hold: number };
+/** (`Round`.) */
+export function keepBare(round: Round, pixels: Uint32Array): void {
+  if (round.bare.length !== pixels.length) round.bare = new Uint32Array(pixels.length);
+  round.bare.set(pixels);
+  round.kept = true;
+}
+
 /** The view, as `sim.ts`'s `View` has it: of what lies lowest, the web and its black holes (`lift.ts`). `seen`: the zoom the galaxies over it are seen at (unset: the same). */
-export type DarkView = { readonly seen?: number; readonly tick?: number; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
+export type DarkView = { readonly seen?: number; readonly tick?: number; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; /** WHOLE's picture (`Round`). */ readonly round?: Round; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
@@ -1830,23 +1845,40 @@ let handBloom = new Uint32Array(0);
 export const SEAMS = { blur: false };
 const HANDOVER = new WeakMap<object, { bloomed: boolean; since: number }>();
 
-/** A plain round bloom of each place's inks by straight distance (the pour not made yet), so that it is never colourless. */
-function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, places: { x: number; y: number }[], ramp: Uint32Array, lit: Float32Array, spread: number, floor: number, coastF = 1): void {
+const ONCE: readonly number[] = [0];
+const ROUND: readonly number[] = [0, -1, 1];
+/** A plain round bloom of each place's inks by straight distance (the pour not made yet), so that it is never colourless. `pour`: made, and its own distances are gone by (`view.round`); `glows`: how much of its light each place has. */
+function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, places: { x: number; y: number }[], ramp: Uint32Array, lit: Float32Array, spread: number, floor: number, coastF = 1, pour: Pour | null = null, glows: Float32Array | null = null): void {
   const reach = lit.length;
   for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = floor;
   if (bloomStep.length !== w * h) bloomStep = new Uint8Array(w * h);
   else bloomStep.fill(0);
   const per = (view.s * W) / PW;
   const out = Math.min(260, spread * 4 * per + 6);
-  for (let k = 0; k < places.length; k += 1) {
+  const beside = view.round !== undefined ? ROUND : ONCE;
+  for (let k = 0; k < places.length; k += 1) for (const i of beside) for (const j of beside) {
+    const glow = glows === null ? 1 : glows[k];
+    if (glow <= 0) continue;
     let [px, py] = screenOf(places[k].x, places[k].y, view, w, h);
     if (coastF < COAST.out[1]) [px, py] = coastKnot(px - w / 2, py - h / 2, w / 2, h / 2, coastLeft(coastF, Math.min(1, (2 * Math.hypot(px - w / 2, py - h / 2)) / w)));
+    // (The pour's square under the place, and whose it is.)
+    const [gx, gy] = [fold(places[k].x / W, 1) * PW, fold(places[k].y / H, 1) * PH];
+    const who = pour === null ? -1 : pour.places.findIndex((p) => p.x === places[k].x && p.y === places[k].y);
+    px += i * view.ws;
+    py += j * view.hs;
     if (px < -out || px > w + out || py < -out || py > h + out) continue;
     for (let cy = Math.max(0, Math.floor(py - out)); cy <= Math.min(h - 1, Math.ceil(py + out)); cy += 1) {
+      const row = pour === null ? 0 : ((Math.floor(gy + (cy + 0.5 - py) / per) + PH) % PH) * PW;
       for (let cx = Math.max(0, Math.floor(px - out)); cx <= Math.min(w - 1, Math.ceil(px + out)); cx += 1) {
-        const d = Math.sqrt((cx + 0.5 - px) ** 2 + (cy + 0.5 - py) ** 2) / per;
+        let d = 0;
+        if (pour === null) d = Math.sqrt((cx + 0.5 - px) ** 2 + (cy + 0.5 - py) ** 2) / per;
+        else {
+          const g = row + (((gx + (cx + 0.5 - px) / per + PW) | 0) % PW);
+          if (pour.owner[g] !== who) continue;
+          d = pour.far[g];
+        }
         const v = lit[d < reach ? d | 0 : reach - 1];
-        const n = v * 4 + ditherOf[cy * w + cx];
+        const n = v * glow * 4 + ditherOf[cy * w + cx];
         const step = n < 1 ? 0 : n > 4 ? 4 : n | 0;
         const c = cy * w + cx;
         if (step === 0 || step <= bloomStep[c]) continue;
@@ -1994,6 +2026,30 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   const coastF = COAST.on && !calm ? f : 1;
   const [mx, my] = [w / 2, h / 2];
 
+  // (`Round`: the picture without its places, and where each of them is.)
+  const { round } = view;
+  if (round !== undefined && t < 0.25) {
+    keepBare(round, pixels);
+    const { bare } = round;
+    const mf = openingMatter(flight);
+    if (mf <= 0) bare.fill(floor);
+    else for (let c = 0; c < bare.length; c += 1) if (bare[c] === 0 || (mf < 1 && ((luckOf[c] >>> 20) & 4095) / 4096 >= mf)) bare[c] = floor;
+    round.hold = 1 - ease(t / 0.25);
+    const per = (view.s * W) / PW;
+    const wide = openingSwell(infant) * per;
+    round.places = places.map((place, id) => {
+      const [px, py] = screenOf(place.x, place.y, view, w, h);
+      const [dx, dy] = [px - mx, py - my];
+      const lead = Math.min(1, Math.hypot(dx, dy) / mx);
+      const head = openingHead(flight, lead);
+      const at = (back: number): [number, number] => (coastF < 1 ? coastKnot(dx, dy, mx, my, Math.min(1, coastLeft(f, Math.min(1, (2 * Math.hypot(dx, dy)) / w)) + back)) : openingKnot(dx, dy, mx, my, clamp01(head - back)));
+      const [x, y] = at(0);
+      // (On its way, its streak too.)
+      const [tx, ty] = flight < 1 ? at(3 * (0.03 + 0.07 * (1 - head) ** 2)) : [x, y];
+      return { id: 1000 + id, x, y, r: wide / 2, ring: wide, reach: Math.max(Math.min(260, wide * 4 + 6 + 36 * per * ease(t)), Math.hypot(tx - x, ty - y) + 4) };
+    });
+  }
+
   // The pulsing areas (the infant minute's picture); `glows` (per place, 0 to 1) only while the flight's last knots arrive: a preview of its first frame, no state kept.
   const areas = (glows: Float32Array | null): void => {
     // Each area: the light round its heart, rings running outward on the beat, swelling as the infant minute goes (6 to 13
@@ -2014,7 +2070,15 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     // way to it over `OPENING.handover` frames, scattered cell by cell (never the whole picture in one frame).
     let hand = HANDOVER.get(cycle);
     if (hand === undefined && glows === null) HANDOVER.set(cycle, (hand = { bloomed: false, since: -1 }));
-    if (pour === null || pour.places.length === 0) {
+    // (Laid again beside itself, `view.round`: turning about its middle as one sheet the pour would not meet itself at the edges. So until it runs, each place
+    // comes in whole, by the pour's own distances; then the hand-over as ever.)
+    const apart = view.round !== undefined && coastF < OPENING.pour;
+    if (pour === null || pour.places.length === 0 || apart) {
+      const [by, own] = apart && pour !== null && pour.places.length > 0 ? [pour, lit] : [null, bloomLit];
+      if (glows !== null && view.round !== undefined) {
+        drawBloom(pixels, w, h, view, places, ramp, own, bloomSpread, floor, coastF, by, glows);
+        return;
+      }
       if (glows !== null) {
         // The flight's preview, the pour not made: each place's plain bloom at its own glow (nothing of the hand-over touched).
         for (let k = 0; k < places.length; k += 1) {
@@ -2025,7 +2089,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
         return;
       }
       if (hand !== undefined) hand.bloomed = true;
-      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor, coastF);
+      drawBloom(pixels, w, h, view, places, ramp, own, bloomSpread, floor, coastF, by);
       return;
     }
     // The hand-over's frames count only after the flight (a scrub back into the flight must not spend them).
@@ -2126,11 +2190,12 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
       for (let tail = 3; tail >= 0; tail -= 1) {
         const u = clamp01(head - tail * gap * goes);
         const [x, y] = coastF < 1 ? coastKnot(dx, dy, mx, my, Math.min(1, coastLeft(f, lead) + tail * gap * goes)) : openingKnot(dx, dy, mx, my, u);
+        const beside = view.round !== undefined ? ROUND : ONCE;
         const size = goes * fade * (tail > 0 ? 0.8 : (1.2 + 1.6 * u) * (1 + 0.2 * beat));
-        for (let cy = Math.floor(y - size); cy <= y + size; cy += 1) {
-          for (let cx = Math.floor(x - size); cx <= x + size; cx += 1) {
+        for (const i of beside) for (const j of beside) for (let cy = Math.floor(y + j * view.hs - size); cy <= y + j * view.hs + size; cy += 1) {
+          for (let cx = Math.floor(x + i * view.ws - size); cx <= x + i * view.ws + size; cx += 1) {
             if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
-            const d = Math.sqrt((cx + 0.5 - x) ** 2 + (cy + 0.5 - y) ** 2);
+            const d = Math.sqrt((cx + 0.5 - x - i * view.ws) ** 2 + (cy + 0.5 - y - j * view.hs) ** 2);
             if (d > size) continue;
             pixels[cy * w + cx] = ramp[k * 5 + (tail > 0 ? 2 : d < size * 0.5 ? 4 : 3)];
           }

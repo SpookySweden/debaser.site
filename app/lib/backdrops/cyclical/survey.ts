@@ -6,14 +6,14 @@ import { forgetGo, goOf } from './click-go';
 import { spreadAt } from './cosmology';
 import { CRASHES_ACTION } from './crash-log';
 import { ease, RESCALE_FROM } from './cycle';
-import { OPENING, shownScale } from './darkmatter';
+import { OPENING, shownScale, type Round, type Thing } from './darkmatter';
 import { AUTO_DOTS } from './auto-near';
 import { climb, goneNow, omegaEngine, seen, STAND, WEB_EASE, type OmegaState } from './dive';
 import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
 import { H, W } from './rails';
 import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
-import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
+import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, holesWhole, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
  * SURVEY (Luke, 2026-12-22: the whole universe in one look, whenever he wants it; on the page he named it WHOLE): one key (W), from anywhere at any minute,
@@ -36,7 +36,7 @@ import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, HOME_CAM, newRoot
 export const SURVEY_ACTION = 'survey';
 
 /** (`dim`, `line`: THE BLOCK's alone, `block.ts`; here nothing is dimmed and no line is drawn.) `least` to `most` steps (sixtieths of a second) for the way out or back, `each` for a doubling; `there`: leaving for a place on the chart. */
-export const SURVEY = { least: 16, each: 7, most: 78, there: 8, dim: 0.36, line: 0.6, gone: 6 };
+export const SURVEY = { least: 16, each: 7, most: 78, there: 8, dim: 0.36, line: 0.6, gone: 6, /** How many a black hole takes to change sides. */ swap: 12 };
 /** The most of a window's width or height that may show what stands on it already (the web going round, both sides together). Past it the chart comes nearer instead. */
 export const REPEATS = 0.12;
 
@@ -63,6 +63,10 @@ type Survey = {
   shot: Uint32Array | null;
   /** The way of seeing it was taken in. */
   shotIn?: string;
+  /** Steps so far, and as many at its last picture; and the black holes that could stand in two places of the window, by place: how much of each is there. */
+  tick: number;
+  drawn: number;
+  swaps: Map<string, number>;
   rolls: string[];
 };
 const SURVEYS = new WeakMap<OmegaState, Survey>();
@@ -178,7 +182,7 @@ function start(state: OmegaState, values: Values, env: EngineEnv): void {
   const whole = from.z * spreadNow(cosmos) <= 1.001;
   const to = whole && left.roamed ? { x: from.x, y: from.y, z: 1 } : { ...MIDDLE };
   const own: Root = { ...newRoot(), sandbox: left.sandbox, pokes: left.pokes, heat: left.heat, heated: left.heated, ease: WEB_EASE, roamed: true };
-  const survey: Survey = { mode: 'out', at: 0, steps: stepsFor(state, from, env), left, own, from, to, picked, n, detail, about: null, shot: null, rolls: [] };
+  const survey: Survey = { mode: 'out', at: 0, steps: stepsFor(state, from, env), left, own, from, to, picked, n, detail, about: null, shot: null, tick: 0, drawn: 0, swaps: new Map(), rolls: [] };
   SURVEYS.set(state, survey);
   cosmos.root = own;
   if (env.still === true) {
@@ -319,6 +323,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   if (survey === undefined) return omegaEngine.step(state, values, env);
   const { cosmos } = state;
   const { own } = survey;
+  survey.tick += 1;
   if (panesShown(cosmos) !== 1) {
     // UNIVERSES turned up while surveying: each is seen whole already.
     putBack(state, survey);
@@ -365,6 +370,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
 
 let box: Uint32Array = new Uint32Array(0);
 let chart: Uint32Array = new Uint32Array(0);
+const round: Round = { bare: new Uint32Array(0), kept: false, places: [], hold: 1 };
 
 /** The part of one side of the chart that is drawn: all of it, or, where it reaches past the window, no more than shows, about the same middle. */
 function shownOf(from: number, span: number, size: number): { from: number; span: number } {
@@ -372,38 +378,135 @@ function shownOf(from: number, span: number, size: number): { from: number; span
   return { from: from + past, span: span - 2 * past };
 }
 
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
+type Side = { from: number; span: number };
+/** A black hole at one place of the window (the web going round, it may have more than one): how much of it is there, 1 to 0. */
+type Stands = Thing & { left: number };
+
+/** How much of a thing `ring` cells about `at` is on a side `size` cells long, 0 to 1. */
+const partOn = (at: number, ring: number, size: number): number => Math.max(0, Math.min(size, at + ring) - Math.max(0, at - ring)) / (2 * ring);
+
+/**
+ * A BLACK HOLE IS THERE ONCE (and so is a glowing place of the opening, an old one's). Near the seam the window has room for it at two sides, or for all of it at one and a piece at the other: it stands
+ * where more of it is (as much at both: nearer the middle), and at the other it is left out as one thing, ring and light. As the web is
+ * dragged it changes sides dot by dot, over `SURVEY.swap` steps.
+ */
+function standing(survey: Survey, cosmos: CyclicalState, things: Thing[], hold: number, across: Side, down: Side, ws: number, hs: number, env: EngineEnv): Stands[] {
+  const { w, h } = env;
+  const flies = things === round.places;
+  const out: Stands[] = [];
+  const swaps = new Map<string, number>();
+  const by = env.still === true ? 1 : (survey.tick - survey.drawn) / SURVEY.swap;
+  survey.drawn = survey.tick;
+  for (const hole of things) {
+    let best = -1;
+    let most = -Infinity;
+    const from = out.length;
+    const [x0, y0] = [fold(hole.x + across.from + hole.reach, ws) - hole.reach, fold(hole.y + down.from + hole.reach, hs) - hole.reach];
+    for (let y = y0; y - hole.reach < h; y += hs) for (let x = x0; x - hole.reach < w; x += ws) {
+      // (What flies out of the middle, in the opening, is the one that does, not one coming in from outside.)
+      const own = flies && Math.abs(x - hole.x - across.from) < 1 && Math.abs(y - hole.y - down.from) < 1;
+      const there = partOn(x, hole.ring, w) * partOn(y, hole.ring, h) - (own ? 0 : 1e-3 * (1 + Math.hypot((x - w / 2) / w, (y - h / 2) / h)));
+      if (there > most) [best, most] = [out.length, there];
+      out.push({ ...hole, x, y, left: 0 });
+    }
+    if (out.length - from < 2) {
+      if (best >= 0) out[best].left = 1;
+      continue;
+    }
+    for (let n = from; n < out.length; n += 1) {
+      const one = out[n];
+      // (Which place of the universe's this is: the same one as the web slides, until it is a whole universe on.)
+      const { cam } = cosmos.root;
+      const key = flies ? `${one.id} ${Math.round((one.x - hole.x - across.from) / ws)} ${Math.round((one.y - hole.y - down.from) / hs)}` : `${one.id} ${Math.round((one.x - fold(-cam.x * ws, ws)) / ws)} ${Math.round((one.y - fold(-cam.y * hs, hs)) / hs)}`;
+      const to = n === best ? 1 : 1 - hold;
+      const was = survey.swaps.get(key) ?? to;
+      one.left = to > was ? Math.min(to, was + by) : Math.max(to, was - by);
+      swaps.set(key, one.left);
+    }
+  }
+  survey.swaps = swaps;
+  return out;
+}
+
+/** The cells of the window where a black hole is left out, each with what is there without it (`bare`) and what the picture has: laid once the rest is. */
+function leftOut(all: Stands[], bare: Uint32Array, across: Side, down: Side, env: EngineEnv): number[] {
+  const { w, h } = env;
+  const out: number[] = [];
+  for (const one of all) {
+    if (one.left >= 1) continue;
+    const others = all.filter((other) => other !== one && Math.hypot(other.x - one.x, other.y - one.y) < other.reach + one.reach);
+    for (let y = Math.max(0, Math.floor(one.y - one.reach)); y < Math.min(h, one.y + one.reach); y += 1) {
+      const row = fold(y - down.from, down.span) * across.span;
+      const half = Math.sqrt(Math.max(0, one.reach ** 2 - (y + 0.5 - one.y) ** 2));
+      const to = Math.min(w, one.x + half);
+      let x = Math.max(0, Math.floor(one.x - half));
+      for (let bx = fold(x - across.from, across.span); x < to; x += 1, bx += 1) {
+        if (bx === across.span) bx = 0;
+        const i = row + bx;
+        if (box[i] === bare[i]) continue;
+        if (one.left > BAYER[((y & 3) << 2) | (x & 3)]) continue;
+        const off = Math.sqrt((x + 0.5 - one.x) ** 2 + (y + 0.5 - one.y) ** 2) - one.r;
+        // (What another hole nearer by has drawn there is that one's.)
+        let nearer = false;
+        for (let n = 0; n < others.length && !nearer; n += 1) nearer = Math.sqrt((x + 0.5 - others[n].x) ** 2 + (y + 0.5 - others[n].y) ** 2) - others[n].r < off;
+        if (nearer) continue;
+        out.push(y * w + x, bare[i]);
+      }
+    }
+  }
+  return out;
+}
+
 /** The whole universe on the screen, to all four edges of it: in its box, and round it the web going on, in the same light. */
 function drawChart(state: OmegaState, survey: Survey, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { cosmos } = state;
+  const { own } = survey;
   const { w, h } = env;
   const { x0, y0, bw, bh } = boxOf(env);
   // (THE BLACK ENDING: its lights come up as the crunch is laid, so they are fitted as the crunch is.)
   const { laid: f } = endingAt(cosmos, env);
   const scale = shownScale(f);
+  const { cam } = own;
   if (scale < 1) {
     // The crunch: as it always was, on the whole screen (coming to its middle from the chart's as it begins).
-    const { cam } = survey.own;
     const z = shrinkZoom(fitShare(env), scale);
     const off = (y0 + bh / 2 - h / 2) * edgeAt(f, fitShare(env));
-    survey.own.cam = { ...cam, y: fold(cam.y - off / (Math.max(w / W, h / H) * scale * z), H), z };
+    own.cam = { ...cam, y: fold(cam.y - off / (Math.max(w / W, h / H) * scale * z), H), z };
     cyclicalEngine.render(cosmos, values, pixels, palette, env);
-    survey.own.cam = cam;
+    own.cam = cam;
     return;
   }
   const [across, down] = [shownOf(x0, bw, w), shownOf(y0, bh, h)];
   if (box.length !== across.span * down.span) box = new Uint32Array(across.span * down.span);
   const { pointer } = env;
   const inside: EngineEnv = { ...boxEnv(env), w: across.span, h: down.span, pointer: survey.mode === 'on' && pointer !== null ? { ...pointer, x: pointer.x - across.from, y: pointer.y - down.from } : null };
-  cyclicalEngine.render(cosmos, values, box, palette, inside);
-  drawMapMarks(cosmos, box, palette, inside, omegaEngine.cell(values));
-  if (survey.mode === 'on') drawGoBracket(cosmos, box, palette, inside);
+  Object.assign(round, { kept: false, places: [], hold: 1 });
+  own.round = round;
+  try {
+    cyclicalEngine.render(cosmos, values, box, palette, inside);
+  } finally {
+    own.round = undefined;
+  }
   for (let y = 0; y < h; y += 1) {
     const from = fold(y - down.from, down.span) * across.span;
-    for (let x = 0, bx = fold(-across.from, across.span); x < w; x += 1) {
-      pixels[y * w + x] = box[from + bx];
-      bx = bx + 1 === across.span ? 0 : bx + 1;
+    for (let x = 0; x < w; ) {
+      const bx = fold(x - across.from, across.span);
+      const n = Math.min(w - x, across.span - bx);
+      pixels.set(box.subarray(from + bx, from + bx + n), y * w + x);
+      x += n;
     }
   }
+  if (round.kept) {
+    const out = leftOut(standing(survey, cosmos, round.places.length > 0 ? round.places : holesWhole(cosmos, inside), round.hold, across, down, bw, bh, env), round.bare, across, down, env);
+    for (let n = 0; n < out.length; n += 2) pixels[out[n]] = out[n + 1];
+  }
+  // The marks go over all of it, through a camera that has the window where the box is: a ring by the seam is whole, and there once.
+  const per = bw / W;
+  own.cam = { ...cam, x: fold(cam.x - (x0 + bw / 2 - w / 2) / per, W), y: fold(cam.y - (y0 + bh / 2 - h / 2) / per, H), z: cam.z * (per / Math.max(w / W, h / H)) };
+  drawMapMarks(cosmos, pixels, palette, env, omegaEngine.cell(values));
+  if (survey.mode === 'on') drawGoBracket(cosmos, pixels, palette, env);
+  own.cam = cam;
 }
 
 /** A cell's own luck, 0 to 1: which cells of the picture left behind go first as it draws away. */
