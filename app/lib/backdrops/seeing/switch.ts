@@ -50,7 +50,8 @@ export const ON_WORLD_READING = 'on-world';
 export const nothingToWeigh = (values: Values, meters: readonly { id: string; value: number }[]): boolean => wayOf(values).id === 'weight' && meters.some((meter) => meter.id === ON_WORLD_READING && meter.value > 0);
 /** The short line under a way's name, as it is just now: what it shows, that there is nothing of it here, or what one sees instead so near. */
 export function lineNow(values: Values, meters: readonly { id: string; value: number }[] = []): string {
-  if (nothingToWeigh(values, meters)) return 'ALL ONE PULL DOWN HERE. SHOWN AS NATURAL';
+  const level = nothingToWeigh(values, meters);
+  if (level) return 'ALL ONE PULL DOWN HERE. SHOWN AS NATURAL';
   if (ownColours(values)) return 'IN PICKED COLOURS';
   const lens = lensIn(values);
   if (readingOf(meters, NOTHING_READING) > 0) return lens?.none || 'HARDLY ANY GAS LEFT TO GLOW';
