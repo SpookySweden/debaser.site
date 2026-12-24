@@ -15,9 +15,9 @@ import { BAYER4 } from './dither';
 
 /**
  * THE NEW EVENING SKY (SECOND SUNS 4 to 6), its one switch: each sun's glow, the haze's streaks, and the light in the clouds. Off: the sky over every
- * world is cell for cell the one there was, by day and by night (`check-terrain-evening-off`). Off till Luke has judged its film.
+ * world is cell for cell the one there was, by day and by night (`check-terrain-evening-off`). On since 2026-12-24, with Luke's yes of that day.
  */
-export const EVENING = { on: false as boolean };
+export const EVENING = { on: true as boolean };
 
 /** A sun as the air is given it: the way to it (the facing frame, a unit vector), its own colour, how bright its light is there as the eye has it (0 to 1). */
 export type AirSun = { x: number; y: number; z: number; ink: number; lit: number };

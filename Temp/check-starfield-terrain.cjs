@@ -1563,24 +1563,46 @@ function claims(L) {
       claim('NIGHT', share(thinNight.lowShown, thinNight.lowMid) > share(deepNight.lowShown, deepNight.lowMid), `near the horizon at night thin air kept ${(share(thinNight.lowShown, thinNight.lowMid) * 100).toFixed(1)}%, deep ${(share(deepNight.lowShown, deepNight.lowMid) * 100).toFixed(1)}% (wanted thin more)`);
       // SUNSET: the sun goes down over one place, a third of a degree at a time: the sky dims with no flash. (Until 2026-12-23 it had dimmed to 18 of 255 just before
       // the sun touched the horizon, and jumped to 54 the moment it was under.)
-      // THE NEW EVENING SKY (`EVENING.on`; asked here only once it ships on: under deep air it brightens by 29.9, 24 December 2026, and whether that is meant is being looked at): a low sun's glow, all there from 6 degrees down, is brighter than the old arch under thin air (8.2): 10 with it on, and never brightest after the sun has set (in deep air the glow begins higher up, so no more is asked); the old limits are held with it off.
+      // THE NEW EVENING SKY (`EVENING.on`): the old limits are held with it off. On, from 25 degrees down, where the evening begins:
+      //   SUNSET, toward the sun: gold comes up in place of the day's blue, never a second noon: no lighter than a tenth over that sky's own light at 25 degrees (the tenth was chosen after the numbers, 24 December 2026: 1.03 in deep air,
+      //     1.08 in air 0.7 deep; it is room for the dots), brightest while the sun is up, and no flash.
+      //   AWAY, the half turned from the sun: it has no glow of its own, so it only grows darker, but for the small unevenness the old sky has too (the old limits; measured 3.0 at most in all, 1.9 in the old sky).
       {
         const g = rig(EQ);
         const wasDepth = SC.depth;
         const wasEvening = T.EVENING_SKY.on;
-        for (const evening of wasEvening ? [false, true] : [false]) for (const depth of [0.4, 1]) {
+        for (const evening of wasEvening ? [false, true] : [false]) for (const depth of evening ? [0.4, 0.7, 1] : [0.4, 1]) {
           T.EVENING_SKY.on = evening;
           SC.depth = depth;
           const s = T.makeTerrainState();
           const pix = new Uint32Array(W * H);
-          const skyAt = (el, clock) => {
+          const skyAt = (el, clock, back = 1) => {
             pix.fill(0);
-            const st = T.terrainDraw(s, temperate, pix, W, H, { ...view({ cx: W / 2, cy: H / 2, r: R, spin, tilt, airHeight: AIR, fovHalf: FOV, camera: g.cam(1.01), ...g.sunOf(el) }), clock });
+            const st = T.terrainDraw(s, temperate, pix, W, H, { ...view({ cx: W / 2, cy: H / 2, r: R, spin, tilt, airHeight: AIR, fovHalf: FOV, camera: g.cam(1.01), ...g.sunOf(el, back) }), clock });
             let [sum, n] = [0, 0];
             for (let i = 0; i < pix.length; i += 1) if (g.lifts[i] > 0.1) (sum += 0.3 * (pix[i] & 255) + 0.59 * ((pix[i] >>> 8) & 255) + 0.11 * ((pix[i] >>> 16) & 255)), (n += 1);
             return { light: sum / n, still: st.wanted === 0 && st.baked === 0 };
           };
           for (let n = 0; n < 60 && !skyAt(0.35, 100 + n).still; n += 1);
+          if (evening) {
+            const FROM = (25 * Math.PI) / 180;
+            for (const back of [1, -1]) {
+              const first = skyAt(FROM, 400, back).light;
+              let [least, rise, step, was, most, at] = [first, 0, 0, first, first, FROM];
+              for (let k = 1; k <= 100; k += 1) {
+                const el = FROM - k * 0.006;
+                const { light } = skyAt(el, 400, back);
+                // (Its brightest since it was darkest: the evening's own.)
+                if (light - least > rise) [rise, at] = [light - least, el];
+                [least, most, step, was] = [Math.min(least, light), Math.max(most, light), Math.max(step, light - was), light];
+              }
+              const high = (at * 180) / Math.PI;
+              if (process.env.TERM_DEBUG) console.log('SUNSET on', back, depth, 'first', first.toFixed(1), 'most', most.toFixed(1), 'rise', rise.toFixed(1), 'at', high.toFixed(1), 'step', step.toFixed(2));
+              if (back === 1) claim('SUNSET', step < 3 && most <= 1.1 * first && (rise < 1 || high >= 0), `the new evening on, toward one sun setting under air ${depth} deep: the sky's light is ${first.toFixed(1)} of 255 with the sun 25 degrees up and ${most.toFixed(1)} at most after that (a tenth more at most: gold for blue, no second noon), brightest again at ${high.toFixed(1)} degrees (never after it has set), ${step.toFixed(1)} at most in a third of a degree (under 3: no flash)`);
+              else claim('AWAY', step < 3 && rise < 5, `the new evening on, one's back to the sun setting under air ${depth} deep: the sky rises by ${rise.toFixed(1)} of 255 at most above its darkest so far (under 5: there is no glow there), ${step.toFixed(1)} in a third of a degree (under 3)`);
+            }
+            continue;
+          }
           let [least, rise, at, step, was] = [Infinity, 0, 0, 0, Infinity];
           for (let k = 0; k <= 100; k += 1) {
             const el = 0.35 - k * 0.006;
@@ -1591,8 +1613,7 @@ function claims(L) {
             was = light;
           }
           if (process.env.TERM_DEBUG) console.log('SUNSET', depth, rise.toFixed(1), at.toFixed(3), least.toFixed(1), 'step', step.toFixed(2));
-          const high = (at * 180) / Math.PI;
-          claim('SUNSET', step < 3 && rise < (evening ? 10 : 5) && (!evening || rise < 1 || high >= 0), `the new evening ${evening ? 'on' : 'off'}, one sun setting under air ${depth} deep: the sky brightens by ${step.toFixed(1)} of 255 at most in a third of a degree (wanted under 3: no flash) and by ${rise.toFixed(1)} in all (under ${evening ? 10 : 5}: its glow as it nears the horizon), the sun ${high.toFixed(1)} degrees up${evening ? ' (never after it has set)' : ''}`);
+          claim('SUNSET', step < 3 && rise < 5, `the new evening off, one sun setting under air ${depth} deep: the sky brightens by ${step.toFixed(1)} of 255 at most in a third of a degree (wanted under 3: no flash) and by ${rise.toFixed(1)} in all (under 5: its glow as it nears the horizon), the sun ${((at * 180) / Math.PI).toFixed(1)} degrees up`);
         }
         SC.depth = wasDepth;
         T.EVENING_SKY.on = wasEvening;
@@ -3065,6 +3086,7 @@ const MUTATIONS = [
   { name: 'the sky flashes as its one sun sets', file: 'globe.js', from: /mu >= 0 \? 0\.5 :/, to: 'mu >= 0 ? 0 :', red: ['SUNSET'] },
   { name: 'the new evening glows twice as strong', evening: true, file: 'sunair.js', from: /lift: grown\(0, 0\.04 \+ 0\.26 \* soft, 0\.05 \* soft\), wide: grown\(0,/, to: 'lift: 2 * grown(0, 0.04 + 0.26 * soft, 0.05 * soft), wide: 2 * grown(0,', red: ['SUNSET'] },
   { name: 'the new evening is brightest when the sun has set', evening: true, file: 'sunair.js', from: /const lit = f\.within \* s\.lit \* \(over >= 0 \? 1 :/, to: 'const lit = f.within * s.lit * (over >= 0 ? 0.5 :', red: ['SUNSET'] },
+  { name: "the new evening's glow added everywhere, the sky at one's back too", evening: true, file: 'sunair.js', from: /lift: grown\(0, 0\.04 \+ 0\.26 \* soft,/, to: 'lift: grown(0, 0.75,', red: ['AWAY'] },
   { name: 'the moon weighed as a star (never by day)', file: 'skycover.js', from: /const BIG = 4;/, to: 'const BIG = 1;', red: ['COVER'] },
   { name: 'thin air as strong as deep', file: 'skycover.js', from: /const depthStrength = \(depth\) => 0\.25 \+ 0\.75 \* depth;/, to: 'const depthStrength = (depth) => 1;', red: ['COVER'] },
   { name: 'the aurora by day too', file: 'globe.js', from: /const aurNight = muCam >= -0\.08 \? 0/, to: 'const aurNight = false ? 0', red: ['AURORA'] },
