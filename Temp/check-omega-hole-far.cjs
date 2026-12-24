@@ -197,6 +197,30 @@ const PARTS = {
       for (let i = 1; i < 5; i += 1) assert.ok(c[i] / c[i - 1] > 0.5 && c[i] > 100, `${kind}: the crowd thickens all the way: ${c}`);
     }
   } },
+  /** What stands where the hole hung: the galaxy's own light, climbing to one point, a thin lane of dust before it, no ring and no spike. */
+  glow: { plants: [['starfieldplus/body.ts', 'haze: 1, lane: 0.45', 'haze: 0, lane: 0.45'], ['starfieldplus/body.ts', 'high: 0.0035, through', 'high: 0, through'], ['starfieldplus/draw-behind.ts', 'light: jets.light * (1 - beside) * wave, foot', 'light: jets.light * (1 - beside), foot']], run(plant) {
+    const L = K.open({ on: true, plant });
+    const J = L.of('starfieldplus/jets'), { drawJets } = J;
+    let jets = 0;
+    J.drawJets = (...a) => { const n = drawJets(...a); jets += n; return n; };
+    for (const [kind, nth] of [['spiral', 2], ['giant', 3]]) {
+      const p = K.into(L, { kind, nth, hour: 20, w: 480, h: 270, ground: 'black' });
+      K.stand(p, K.nearest(p)[0].k, { aside: 0.35, rise: 0.05 });
+      p.step(5); jets = 0; p.draw();
+      assert.equal(jets, 0, `${kind}: ${jets} dots of a jet`);
+      const c = K.heartCell(p);
+      const light = (from, to) => { let [n, sum] = [0, 0]; for (let y = 0; y < p.h; y += 1) for (let x = 0; x < p.w; x += 1) { const d = Math.hypot(x - c.x, y - c.y); if (d < from || d >= to) continue; const q = p.px[y * p.w + x] || p.env.ground; n += 1; sum += ((q & 255) + ((q >>> 8) & 255) + ((q >>> 16) & 255)) / 3; } return sum / n; };
+      const rings = [[0, 3], [3, 8], [8, 18], [18, 40], [40, 70]].map(([a, b]) => light(a, b));
+      say(kind, 'light by how far from the heart:', rings.map((v) => v.toFixed(1)).join(' > '));
+      for (let i = 1; i < rings.length; i += 1) assert.ok(rings[i - 1] > rings[i] * 1.05, `${kind}: its light climbs all the way in: ${rings.map((v) => v.toFixed(1))}`);
+      assert.ok(rings[2] > 12, `${kind}: a glow, not single stars (${rings[2].toFixed(1)})`);
+      // The lane: cells of the page's own colour, laid on purpose, in a band wider than high.
+      let [n, x0, x1, ys] = [0, 999, 0, new Set()];
+      p.px.forEach((q, i) => { if (q === p.env.ground) { n += 1; x0 = Math.min(x0, i % p.w); x1 = Math.max(x1, i % p.w); ys.add(Math.floor(i / p.w)); } });
+      assert.ok(n > 100 && x1 - x0 > 4 * ys.size, `${kind}: a thin lane of dust (${n} cells, ${x1 - x0} wide, ${ys.size} high)`);
+      say(kind, 'the lane:', n, 'cells,', x1 - x0, 'wide,', ys.size, 'high');
+    }
+  } },
   /** The whole galaxy from outside: its heart is light and crowd, no dark cell; and what is not the heart is as it was. */
   whole: { plants: [['starfieldplus/draw-bodies.ts', 'undark: state.holes.some((hole) => hole.giant === true && hole.truly !== undefined)', 'undark: false'], ['starfieldplus/draw-holes.ts', '&& (hole.truly === undefined || wave <= 0)) continue;', ') continue;']], run(plant) {
     for (const kind of ['spiral', 'giant']) {
