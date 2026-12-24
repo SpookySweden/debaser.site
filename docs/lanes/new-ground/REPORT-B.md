@@ -57,8 +57,8 @@ This machine swings by 2 ms and more between runs (the way down was 9.7 to 11.7 
 
 ## Proved
 - In a fresh clone: `Temp/check-new-ground.cjs` and `--plants` (3 seen red), `new-ground/water.cjs` (2), `new-ground/crumbs.cjs --prove` (3), `new-ground/night.cjs` (1). The plants for steps and wall light went with the steps. **The check's limits for WALKED and DRAWN were moved to today's figures** so that they get no worse; the brief's own limits are in the table above.
-- Switch off: the same sky as `main`, cell for cell: 1,604 pictures in 27 scenes, STARFIELDPLUS among them (one commit before the last code; what came after is in the net alone).
-- On GitHub's computers, on the last code: typecheck, lint, tokens, and the build and start with the switch ON.
+- Switch off: the same sky as `main`, cell for cell: 1,604 pictures in 27 scenes, STARFIELDPLUS among them.
+- On GitHub's computers, on the last code: typecheck, lint, `check-paper-land.cjs`, and the build and start with the switch ON.
 - `check-paper-land.cjs`: all claims, after its OFF claim was pointed at main as merged here (it still compared with a commit from before main's new night).
 - `GROUND.on` is off. At rest 0 cells change.
 
