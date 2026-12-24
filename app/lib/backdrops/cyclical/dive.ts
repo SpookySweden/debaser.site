@@ -301,12 +301,13 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   // Nothing is made ahead while the web is dragged or glides: those frames are all its own.
   if (p.down || state.cosmos.root.glide !== null) return;
-  // (NO HITCH: a galaxy clicked, or rolled in on, is made before any other, and in every picture: it is what will be needed.)
+  // (NO HITCH: a galaxy clicked, or rolled in on, is made before any other, and worked at in every picture: it is what will be needed.)
   const cosmos = state.cosmos;
   const going = clickedAhead(cosmos);
   if (going >= 0) askAhead(cosmos, going);
   const sure = going >= 0 || (state.due ?? null) !== null;
-  if ((sure || !state.odd) && workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env, state.cosmos);
+  const wanted = sure || state.wanted === true;
+  if ((wanted || !state.odd) && workAhead(wanted ? WANTED_MS : AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env, state.cosmos);
   const n = dotsNear(cosmos, p.x, p.y, env, AHEAD_REACH, a.idx, a.cols.x, a.cols.y);
   for (let k = 0; k < n; k += 1) a.cols.seed[k] = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, a.idx[k]);
   a.cols.n = n;
@@ -362,6 +363,8 @@ function madeFor(cosmos: CyclicalState, dot: number): boolean {
 
 /** How long (ms) the galaxies are made ahead for in one frame. */
 export const AHEAD_MS = 4;
+/** ...and in every one of them, for the galaxy that is on its way to being gone into (clicked, rolled in on). */
+export const WANTED_MS = 6;
 /** The web's camera ease a step in OMEGA, which steps it every frame: two of these go as far as one `ZOOM.ease` did every second frame. */
 export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 
