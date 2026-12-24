@@ -24,7 +24,7 @@ export default function SearchSuggest({ words, onPick }: { words: string; onPick
   const related = words !== '' && held?.for === words ? held.related : null;
   if (related === null || (related.suggestion === null && related.topics.length === 0)) return null;
   const key = (query: string, label: string) => (
-    <button key={label} type="button" onClick={() => onPick(query)} className={PLATE} data-search-suggest={query} {...explain(`Searches for ${query}.`, 'A suggestion for what you searched.')}>
+    <button key={label} type="button" onClick={() => onPick(query)} className={PLATE} data-search-suggest={query} {...explain(`Searches the whole site again for the words ${query}.`, 'Suggested from what you just searched: a nearer spelling, or a topic beside it.')}>
       [ {label.toUpperCase()} ]
     </button>
   );
