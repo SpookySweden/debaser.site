@@ -269,7 +269,7 @@ function take(copy, place, way, page) {
 async function png(px, file, big = 6) {
   const b = Buffer.from(px.buffer.slice(0));
   for (let n = 3; n < b.length; n += 4) b[n] = 255;
-  await sharp(b, { raw: { width: W, height: H, channels: 4 } }).resize(W * big, H * big, { kernel: 'nearest' }).png({ palette: true }).toFile(file);
+  await sharp(b, { raw: { width: W, height: H, channels: 4 } }).resize(W * big, H * big, { kernel: 'nearest' }).png().toFile(file);
 }
 module.exports = { take, start, into, stand, best, worlds, down, pose, picture, png, PLACES, W, H, sizes, flags, HUB };
 if (require.main === module) (async () => {

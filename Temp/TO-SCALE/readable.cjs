@@ -225,7 +225,7 @@ after.orbit = (p, way) => {
   TS.noCloud = true; p.draw(); const bare = Uint32Array.from(p.px); TS.noCloud = undefined;
   const sun = p.L.of('starfieldplus/step-ground.ts').sunOver(p.sky, t), b = C.cameraBasis(t.c, { px: 0, py: 0, pz: 0, rx: 1, ry: 0, rz: 0, dx: 0, dy: 1, dz: 0, fx: 0, fy: 0, fz: 1 }), f = p.sky.camera.focal;
   const cloud = new Float32Array(W * H);
-  for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) { let n = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (whole[(y + j) * W + x + i] !== bare[(y + j) * W + x + i]) n += 1; cloud[y * W + x] = n / 9; }
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { let n = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) { const at = Math.min(H - 1, Math.max(0, y + j)) * W + Math.min(W - 1, Math.max(0, x + i)); if (whole[at] !== bare[at]) n += 1; } cloud[y * W + x] = n / 9; }
   // (A few lone cells that differ are the sea's own glitter, moved on by a picture.)
   const lone = (x, y) => { let n = 0, of = 0; for (let j = -5; j <= 5; j += 1) for (let i = -5; i <= 5; i += 1) if (x + i >= 0 && y + j >= 0 && x + i < W && y + j < H) { of += 1; if (whole[(y + j) * W + x + i] !== bare[(y + j) * W + x + i]) n += 1; } return n / of < 0.14; };
   /** How much cloud stands `far` (radii along the ground, toward the sun) from what is seen at a cell; -1: that is sky. */
@@ -237,7 +237,7 @@ after.orbit = (p, way) => {
     const to = g.map((c, i) => c + ((sun[i] - up * c) / up) * high - o[i]), z = to[0] * b.fx + to[1] * b.fy + to[2] * b.fz;
     if (z <= 0) return 0;
     const [sx, sy] = [Math.floor(W / 2 + ((to[0] * b.rx + to[1] * b.ry + to[2] * b.rz) * f) / z), Math.floor(H / 2 + ((to[0] * b.dx + to[1] * b.dy + to[2] * b.dz) * f) / z)];
-    return sx < 1 || sy < 1 || sx >= W - 1 || sy >= H - 1 ? cloud[y * W + x] : cloud[sy * W + sx];
+    return sx < 0 || sy < 0 || sx >= W || sy >= H ? cloud[y * W + x] : cloud[sy * W + sx];
   };
   const high = 0.022 / 11;
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
