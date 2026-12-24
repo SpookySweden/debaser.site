@@ -1,6 +1,7 @@
 /*
  * HOT DISC's proof (docs/lanes/hot-disc/BRIEF.md): the matter round a great hole cuts no black blocks out of the sky.
  *   node Temp/hot-disc/check.cjs            about half a minute          --plants    each law broken on purpose: each has to be seen red
+ * (Without the dark lanes of HOT DISC 2, which are darker than the page and have a check of their own: `Temp/hot-disc-2/check.cjs`.)
  * Three great holes of cycle 463 at share 0.4, each from its galaxy down to close before it and from beside it, at full detail and
  * at the two coarser ones. For every view the disc is drawn by itself, as the sky hands it over, on a sky of one marked colour, by:
  * the code as it stands; the code of 24 December (`grand-before.ts.txt`); and that code without matter, which leaves the shadow alone.
@@ -39,7 +40,7 @@ function seen(dot, page) {
   const out = [];
   for (const [zoom, turn = 0, pitch] of VIEWS) {
     let got = null;
-    p.grand.drawGrand = (px, w, h, look, ink) => { got = { look: { ...look, camera: { ...look.camera } }, }; return real(px, w, h, look, ink); };
+    p.grand.drawGrand = (px, w, h, look, ink) => { got = { look: { ...look, seed: undefined, camera: { ...look.camera } }, }; return real(px, w, h, look, ink); };
     K.stand(p, zoom, yaw + turn, pitch);
     if (got === null) throw new Error('no great hole drawn at ' + zoom);
     out.push({ zoom, ...got, page: p.env.ground });

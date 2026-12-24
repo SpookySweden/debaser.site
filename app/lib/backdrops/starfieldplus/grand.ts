@@ -901,7 +901,7 @@ export const LANES = { on: true, deep: 1 };
 /** Their ink in the last picture, 0 where there were none: what lights the faint and the empty (`bloom.ts`) leaves it, as it leaves the hole. */
 export const LANE_INK = { is: 0 };
 /** Matter thinner than `from` (its lane's light, without its grains) holds none; from `from` + 1 / `rise` on they are whole. The side that comes toward us is the brighter, so they are strongest there. */
-const LANE = { from: 0.08, rise: 4, /** How much of the page is left in one, and how much of the matter's own shade is in it. */ page: 0.3, ember: 0.03, /** How much of a lane its brightest grains shine through. */ shine: 0.9, /** And how much brighter the matter beside one is. */ lit: 2.8 };
+const LANE = { from: 0.08, rise: 4, /** How much of the page is left in one, and how much of the matter's own shade is in it. */ page: 0.3, ember: 0.03, /** How much of a lane its brightest grains shine through. */ shine: 0.9, /** And how much brighter the matter beside one is, by how much it comes toward us. */ lit: 2.8 };
 /** Their rings: how many bands each has, from the disc's inner edge out; past the last there are none. */
 const RINGS = [6, 8, 7, 9, 10, 9, 12, 11];
 const ringOf = new Uint8Array(BANDS).fill(RINGS.length);
@@ -963,6 +963,8 @@ function strandsOf(seed: number, big: number): Int8Array<ArrayBuffer> {
   });
   return out;
 }
+/** How much matter that glows so for its going comes toward us: what goes away gains nothing beside a lane. */
+const comes = (glow: number): number => (glow > 0.4 ? glow - 0.4 : 0);
 /** By what the table says, from -128: how dark a lane is (`LANES.deep` in it), and how much brighter the matter beside one. */
 const darkBy = new Float64Array(256);
 const litBy = new Float64Array(256);
@@ -1211,7 +1213,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
         pixels[y * w + x] = deep;
         return;
       }
-      if (strand < 0) bright *= 1 - LANE.lit * strand;
+      if (strand < 0) bright *= 1 - LANE.lit * comes(ray.glow[hit]) * strand;
       if (bright > BAYER[(x & 3) + ((y & 3) << 2)] * 0.9) {
         pixels[y * w + x] = table[bright >= 1 ? SHADES : (bright * SHADES) | 0];
         return;
@@ -1315,7 +1317,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
                 near = strands[own * ROUND + (((grain - strandTurned[own]) | 0) & (ROUND - 1))];
                 const thick = (matter - LANE.from) * LANE.rise;
                 const held = thick < 1 ? thick : 1;
-                bright *= 1 + held * litBy[near + 128];
+                bright *= 1 + held * comes(g0) * litBy[near + 128];
                 const dark = held * darkBy[near + 128] - LANE.shine * REACH * bright + HIDES_FROM;
                 if (dark > VEILED_AT[at]) shut = 1;
                 if (dark > VEILED_AT[after] && x < xEnd) shut |= 2;
@@ -1344,7 +1346,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
           if (bright > SOLID) solid = true;
           if (laned && near === 0 && bright > front) {
             const strand = strandAt(v0, q0, k0);
-            if (strand < 0) bright *= 1 - LANE.lit * strand;
+            if (strand < 0) bright *= 1 - LANE.lit * comes(k0) * strand;
             else if (strand > 0) {
               for (let k = 0; k < cells; k += 1) {
                 const cx = x + (k & 1);
@@ -1477,8 +1479,8 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
           near = strand !== 0;
           if (strand === 0 && !first && v0 > UOUT && v0 < UIN) strand = strandAt(v0, q0, k0);
           if (strand < 0) {
-            front *= 1 - LANE.lit * strand;
-            bright *= 1 - LANE.lit * strand;
+            front *= 1 - LANE.lit * comes(near ? g0 : k0) * strand;
+            bright *= 1 - LANE.lit * comes(near ? g0 : k0) * strand;
           }
         }
         for (let k = 0; k < 4 && x + k <= xEnd; k += 1) {
