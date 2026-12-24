@@ -25,7 +25,7 @@ const BROAD = 0.0011;
 /** Water falls by so much a sample at the least, where it can (heights). */
 export const RUNS = 4e-4;
 /** So often it is looked at whether water would seem to run up where the land is read between its samples. */
-export const READS = 4;
+const READS = 4;
 /** Less than this is no cut. */
 const LEAST = 0.004;
 /** A small stream's way is the mean of so many samples to either side. */

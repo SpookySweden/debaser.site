@@ -294,7 +294,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
 
 /** The land's height at the last place asked, not yet drawn through its beds, and with the beds' own tilt there: what says which bed it lies in. */
 const LIES = { h: 0, tilt: 0, share: 0 };
-/** A step of the beds is as wide as a sample of the picture (three of its cells) or it is only a slope: seen one to either side. */
+/** A step of the beds is as wide as two samples of the picture or it is only a slope (narrower, and one that runs aslant is a rope of dots). */
 const CELLS = 1;
 /** Nor is one there that is under three cells tall: from samples so wide apart on (radians) a great bed's cliff goes over into its slope. */
 const TALL = 1.4e-3;

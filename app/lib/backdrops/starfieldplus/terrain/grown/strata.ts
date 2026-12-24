@@ -7,8 +7,8 @@
  */
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
-import { READS, RUNS } from './canyon';
-import { asRead, clamp, read, smooth } from './grid';
+import { RUNS } from './canyon';
+import { clamp, read, smooth } from './grid';
 import type { Way } from './way';
 
 /** Its switch (`GROWN.beds`) is in `switch.ts`: what draws the picture reads it there, and loads nothing of this while it is off. */
@@ -210,27 +210,6 @@ export function shownIn(w: World, h: Float32Array, cut: Float32Array | null, way
       drawnAt[c] = to;
     }
   };
-  settle();
-  // (...as the picture reads it, too.)
-  const ground = new Float32Array(n * n);
-  const share = new Float32Array(n * n);
-  asRead(h, cut, ground, n);
-  for (let m = 0; m < READS; m += 1) {
-    asRead(shown, null, share, n);
-    for (let k = 0; k < count; k += 1) {
-      const c = order[k];
-      drawnAt[c] = ground[c];
-      if (share[c] <= 0) continue;
-      const x = c % n;
-      drawn(b, ground[c] + tilt(x, (c - x) / n), SOFT * (1 - share[c]));
-      drawnAt[c] += share[c] * DRAWN[0];
-      const j = rec[c];
-      if (j < 0 || drawnAt[c] >= drawnAt[j]) continue;
-      shown[c] *= 0.5;
-      // (A lone sample has little say in what is read there: those beside it give way a little too.)
-      if (x > 0 && x < n - 1 && c >= n && c < n * (n - 1)) for (const d of [-1, 1, -n, n]) shown[c + d] *= 0.8;
-    }
-  }
   settle();
   return shown;
 }
