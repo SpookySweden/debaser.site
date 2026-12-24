@@ -1,5 +1,6 @@
 /*
- * SPEC-search-everything.md, push 1: what a SEARCH row may say (row-details.ts), the SITES section, and who it opens in BROWSER.
+ * SPEC-search-everything.md: what a SEARCH row may say (row-details.ts), the SITES section and who it opens in BROWSER, and
+ * the tabs with their counts (sections.ts).
  *   npx tsc app/components/SearchWindow.tsx app/lib/search/row-details.ts app/components/search/SearchRow.tsx --rootDir app --outDir Temp/out-search-everything --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *   node Temp/check-search-everything.cjs
  *   node Temp/check-search-everything.cjs --prove   breaks the code one way at a time: each must go red
@@ -15,6 +16,7 @@ const at = process.argv.indexOf('--out');
 const OUT = at === -1 ? path.join(__dirname, 'out-search-everything') : process.argv[at + 1];
 const DETAILS = 'lib/search/row-details.js';
 const WINDOW = 'components/SearchWindow.js';
+const SECTIONS = 'lib/search/sections.js';
 
 /** Each: the file, what is taken out, what stands there instead. */
 const MUTANTS = {
@@ -29,6 +31,9 @@ const MUTANTS = {
   browser: [WINDOW, 'return onBar && (owner || extension);', 'return true;'],
   owner: [WINDOW, 'return onBar && (owner || extension);', 'return false;'],
   retry: [WINDOW, '(0, site_results_1.canRetry)(problem)', 'true'],
+  plus: [SECTIONS, "more || asking ? '+' : ''", "''"],
+  greyed: ['components/search/SearchTabs.js', '(0, sections_1.isEmpty)(count)', 'false'],
+  held: [SECTIONS, "held > 0 ?", "held < 0 ?"],
 };
 
 if (process.argv.includes('--prove')) {
@@ -134,6 +139,17 @@ const bare = renderToStaticMarkup(el(SearchRow, { row: { key: 'k', href: '/x', t
 assert.ok(bare.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && !bare.includes('<script>'), "somebody's words stay words");
 assert.doesNotMatch(bare, /data-row-details|data-row-maker|—|unknown/i, 'a missing detail leaves no gap, dash or word');
 
+/* The tabs' rules ---------------------------------------------------------------------------------------- */
+const { countOf, countWords, isEmpty, moreWords } = require(path.join(OUT, SECTIONS));
+const two = [{ title: 'A', tab: 'media', rows: [1, 2], more: true }, { title: 'B', tab: 'media', rows: [3] }, { title: 'C', tab: 'posts', rows: [] }];
+assert.equal(countWords(countOf(two, 'media')), '3+', 'the sections under a tab, added up');
+assert.equal(countWords(countOf(two, 'posts')), '0');
+assert.equal(isEmpty(countOf(two, 'posts')), true);
+assert.equal(isEmpty(countOf([{ title: 'D', tab: 'sites', rows: [], asking: true }], 'sites')), false, 'on its way is not empty');
+assert.equal(moreWords(3, false), '[ MORE (3) ]');
+assert.equal(moreWords(14, true), '[ MORE (14+) ]');
+assert.equal(moreWords(0, true), '[ MORE ]', 'the source has another page, of a size nobody knows');
+
 /* The window --------------------------------------------------------------------------------------------- */
 const find = (words) => renderToStaticMarkup(el(SearchBody, { initial: words, onLeave: () => undefined }));
 const sitesPart = (markup) => (markup.split('data-search-group="SITES"')[1] ?? '').split('</section>')[0];
@@ -144,9 +160,21 @@ now.sites = found;
 let drawn = find('zebra');
 assert.ok(drawn.includes('&lt;script&gt;window.stolen=1&lt;/script&gt; zebra') && !drawn.includes('<script>window'), 'a post titled <script> stays text');
 assert.match(drawn, /data-search-group="FILES &amp; TRACKS"[\s\S]*Zebra theme[\s\S]*ADDED 2026-01-02 · 5:12/, 'a file says when it was added and how long it is');
-assert.ok(drawn.indexOf('data-search-group="OUTSIDE"') < drawn.indexOf('data-search-group="SITES"'), 'SITES comes after OUTSIDE');
-assert.match(drawn, /data-search-group="OUTSIDE"[\s\S]*data-search-group="FILMS &amp; SHOWS"[\s\S]*ASKING FOR FILMS AND SHOWS[\s\S]*data-search-group="SITES"/, 'FILMS & SHOWS between them, asked on its own');
+assert.ok(drawn.indexOf('data-search-group="MEDIA"') < drawn.indexOf('data-search-group="SITES"'), 'SITES comes after MEDIA');
+assert.match(drawn, /data-search-group="MEDIA"[\s\S]*data-search-group="FILMS &amp; SHOWS"[\s\S]*ASKING FOR FILMS AND SHOWS[\s\S]*data-search-group="SITES"/, 'FILMS & SHOWS between them, asked on its own');
 assert.equal((sitesPart(drawn).match(/href="/g) ?? []).length, 6, 'six sites at a glance');
+assert.match(sitesPart(drawn), /\[ MORE \((<!-- -->)?3(<!-- -->)?\) \]|\[ MORE \(3\) \]/, 'and MORE says how many are held back');
+// The keys along the top.
+const tabKey = (markup, id) => (new RegExp(`<button[^>]*data-search-tab="${id}"[^>]*>([\\s\\S]*?)</button>`).exec(markup) ?? [''])[0];
+const said = (markup, id) => tabKey(markup, id).replace(/<!-- -->/g, '').replace(/<[^>]*>/g, '');
+assert.equal(said(drawn, 'posts'), '[ POSTS 1 ]', 'a tab says how many it holds');
+assert.equal(said(drawn, 'files'), '[ FILES 2 ]');
+assert.equal(said(drawn, 'sites'), '[ SITES 9 ]', 'all of them, not the six shown');
+assert.equal(said(drawn, 'media'), '[ MEDIA ... ]', 'still asking: no number yet');
+assert.equal(said(drawn, 'all'), '[ ALL 12+ ]', 'a + while more may still come');
+assert.match(tabKey(drawn, 'people'), / disabled=""/, 'an empty tab is greyed');
+assert.doesNotMatch(tabKey(drawn, 'sites'), / disabled=""/);
+assert.match(tabKey(drawn, 'all'), /aria-pressed="true"/, 'ALL first');
 assert.match(sitesPart(drawn), /VIA <!-- -->MARGINALIA|VIA MARGINALIA/, 'and which search found them');
 assert.match(sitesPart(drawn), /target="_blank"[^>]*href="https:\/\/site0\.org\/a"|href="https:\/\/site0\.org\/a"[^>]*target="_blank"/, 'BROWSER not on the bar: a new tab');
 assert.match(sitesPart(drawn), /↗/, 'marked as leaving');
@@ -178,4 +206,4 @@ now.asked = [];
 find('');
 assert.deepEqual([...new Set(now.asked)], [null], 'nothing typed: nothing asked');
 
-console.log('search everything, push 1: the row facts, the SITES section and who opens in BROWSER - all pass');
+console.log('search everything: the row facts, the SITES section, who opens in BROWSER, the tabs - all pass');

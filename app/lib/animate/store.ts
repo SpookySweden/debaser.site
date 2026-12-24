@@ -71,6 +71,8 @@ export type Settings = {
   hintSeen: boolean;
   /** PIXEL MODE's tools. */
   pixelTools: PixelToolSettings;
+  /** The colour strip and the tool words beside a pixel sheet. */
+  pixelBars: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -93,6 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timelineRows: 1,
   hintSeen: false,
   pixelTools: DEFAULT_PIXEL_TOOLS,
+  pixelBars: true,
 };
 
 const SETTINGS_KEY = 'debaser.animate.settings';

@@ -336,6 +336,97 @@ function readersFor(planes, assets) {
   console.log('  ok    at most 60 opens a minute per link');
   }
   {
+    /* --- a long film: one drawing changed, one drawing read (S3) --------------------------------------------------------------- */
+    let read = [];
+    /** A picture in a file, as the browser's private storage hands it over: its bytes are only read when asked for. */
+    class Counted extends File {
+      arrayBuffer() {
+        read.push(this.name);
+        return super.arrayBuffer();
+      }
+    }
+    const old = Date.now() - 60_000;
+    let film = P.createProject('film', 'LONG FILM', 1920, 1080, 24);
+    const layer = film.nodes.find((n) => n.kind === 'layer').id;
+    const files = new Map();
+    const ids = [];
+    for (let i = 0; i < 300; i += 1) {
+      const made = P.addDrawing(film, layer, i, 1);
+      film = P.addOp(made.project, made.cel.drawingId, 'line', strokeOp(`f${i}`));
+      ids.push(made.cel.drawingId);
+      files.set(`${made.cel.drawingId}.line`, new Counted([await png(i % 250, 64 + i).arrayBuffer()], `${made.cel.drawingId}.line`, { lastModified: old }));
+    }
+    let digests = 0;
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = (...args) => {
+      digests += 1;
+      return digest(...args);
+    };
+    const reader = readersFor(files, new Map());
+    const memory = new C.CopyMemory();
+    const door = M.createMockServerRepository(OWNER, M.memoryShelf());
+    const save = async (what) => {
+      const saved = await S.saveToServer(door, film, reader, { memory });
+      assert.ok(saved.ok, `${what}: ${saved.why}`);
+      return saved.value;
+    };
+    const whole = async (version, seed, at) => {
+      const back = await S.readVersionParts((path) => door.readFile(path), version.manifestPath);
+      assert.ok(back.ok, back.why);
+      assert.equal(back.value.planes.size, 300, 'every picture is in the version');
+      assert.deepEqual([...back.value.planes.get(`${ids[at]}.line`)], [...new Uint8Array(await seed.arrayBuffer())], 'the picture is the one that was there');
+    };
+    await save('the first save');
+    assert.equal(read.length, 300, 'the first save reads every picture');
+    read = [];
+    digests = 0;
+    const redrawn = png(251, 500);
+    film = P.addOp(film, ids[7], 'line', strokeOp('again'));
+    files.set(`${ids[7]}.line`, new Counted([await redrawn.arrayBuffer()], `${ids[7]}.line`, { lastModified: old + 5000 }));
+    const second = await save('the second save');
+    assert.deepEqual(read, [`${ids[7]}.line`], 'one drawing changed: one picture read');
+    assert.ok(digests <= 3, `and only its parts and the head fingerprinted (${digests})`);
+    assert.ok(second.sent >= 2 && second.sent <= 3, 'and only those sent: ' + second.sent);
+    await whole(second.version, redrawn, 7);
+
+    // The picture alone changed (a smart fill laid again under the same strokes): its file says so.
+    const refilled = png(252, 500);
+    files.set(`${ids[9]}.line`, new Counted([await refilled.arrayBuffer()], `${ids[9]}.line`, { lastModified: old + 9000 }));
+    await whole((await save('a picture redone')).version, refilled, 9);
+    const same = png(253, 500);
+    files.set(`${ids[9]}.line`, new Counted([await same.arrayBuffer()], `${ids[9]}.line`, { lastModified: old + 9001 }));
+    await whole((await save('the same size, a moment later')).version, same, 9);
+
+    // No time to go by (the fallback storage), or changed this very moment: read every time.
+    read = [];
+    files.set(`${ids[1]}.line`, new Counted([await png(1, 700).arrayBuffer()], `${ids[1]}.line`, { lastModified: Date.now() }));
+    await save('just changed');
+    const twin = png(2, 700);
+    files.set(`${ids[1]}.line`, new Counted([await twin.arrayBuffer()], `${ids[1]}.line`, { lastModified: files.get(`${ids[1]}.line`).lastModified }));
+    await whole((await save('changed again in the same tick')).version, twin, 1);
+    files.set(`${ids[2]}.line`, png(3, 800));
+    await save('no time');
+    const later = png(4, 800);
+    files.set(`${ids[2]}.line`, later);
+    await whole((await save('no time, again')).version, later, 2);
+
+    // Something known but gone from the server is read again and sent.
+    const listed = (await S.readServerManifest((path) => door.readFile(path), second.version.manifestPath)).planes[`${ids[20]}.line`];
+    await door.deleteFiles(second.project.id, [listed]);
+    await whole((await save('a part the server lost')).version, png(20, 84), 20);
+
+    // Past 10 versions, clearing out reads no list it has already read.
+    let lists = 0;
+    const looking = { ...door, readFile: (path) => ((lists += path.endsWith('.json') ? 1 : 0), door.readFile(path)) };
+    for (let i = 0; i < 6; i += 1) {
+      film = P.addOp(film, ids[30], 'line', strokeOp(`t${i}`));
+      assert.ok((await S.saveToServer(looking, film, reader, { memory })).ok);
+    }
+    assert.equal(lists, 0, 'the lists of kept versions are read once, not at every save');
+    crypto.subtle.digest = digest;
+    console.log('  ok    a 300-drawing film with one drawing changed: 1 picture read, not 300; a picture redone under the same strokes still goes');
+  }
+  {
     const shelf = M.memoryShelf();
     let clock = 9_000_000;
     const door = () => M.createMockServerRepository(OWNER, shelf, () => new Date((clock += 1000)));

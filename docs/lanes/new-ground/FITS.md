@@ -13,11 +13,12 @@ For pieces B, D, F and G. Bench, to read, never to merge: `Temp/paper-fits/` on 
 - No sun (night, or thick cloud): the three become one. The inks alone must then carry the picture, and they can.
 
 ## 2. THE INKS, by what lies there; the same meaning on every world
+**This table is a world under a sun like ours. Under any other sun ALL of it turns, by part 8, whose table has every ink ready.**
 Lightness (0 to 1) is part of the meaning, so it reads without colour too. Hue may turn with the sun or the world only as far as the last column says.
 | Ink | On the bench | Lightness | May turn |
 |---|---|---|---|
-| DEEP SEA / SEA / SHALLOWS, the pale rim to 0.014 deep | 22 42 92 / 34 70 136 / 112 174 208 | 0.03 / 0.07 / 0.38 | stays blue |
-| **FRESH WATER** | 58 118 178 | 0.17 here; **chosen last, see below** | stays blue; its lightness is a world's |
+| DEEP SEA / SEA / SHALLOWS, the pale rim to 0.014 deep | 22 42 92 / 34 70 136 / 112 174 208 | 0.03 / 0.07 / 0.38 | with the sun (part 8) |
+| **FRESH WATER** | 58 118 178 | 0.17 here; **chosen last, see below** | with the sun (part 8) |
 | NEEDLE WOOD | 26 68 64 | 0.05 | leaf: with the sun's heat |
 | ROCK | 86 82 92 | 0.09 | with the world's stone; never green or blue |
 | BROADLEAF WOOD | 50 110 52 | 0.12 | leaf |
@@ -27,20 +28,15 @@ Lightness (0 to 1) is part of the meaning, so it reads without colour too. Hue m
 | GRASS | 112 158 66 | 0.28 | leaf |
 | DRY GRASS, hot grassland (LIVING GROUND's; not yet seen in a picture) | 168 156 78 | 0.33 | leaf, a little |
 | CRUST, dry scrub | 196 176 116 | 0.44 | leaf, a little |
-| ICE | 140 180 214 | 0.43 | no |
+| ICE | 140 180 214 | 0.43 | with the sun's light |
 | SAND | 226 203 157 | 0.61 | with the world's stone |
-| SNOW / SALT | 206 214 230 / 242 230 222 | 0.67 / 0.80 | no: snow cool, salt warm |
+| SNOW / SALT | 206 214 230 / 242 230 222 | 0.67 / 0.80 | with the sun's light (part 8) |
 | FIELD, PATH, LAMP | 226 190 62, 238 222 180, 255 226 140 | 0.53 to 0.78 | no |
 | **NEW** | 255 250 232 | 0.95 | no; used for nothing else |
 
-**Laws:** more life is darker · **green means alive, blue means water, rose means living brine** · what glows is heat, what glows pale yellow is people · the kinds are the land's, the ink is the world's: the whole ladder turns with the sun at once, and nobody sets one ink alone.
+**Laws:** more life is darker · **green means alive and water is what mirrors its sky (blue under a sun like ours, wine and rose under a red one), rose INSIDE A WHITE RING is living brine** (LIVING GROUND; told by its order, not its hue: from the water outward a dark eye, red, pink, a white ring of salt, cracked mud, and nothing green anywhere at it; fresh water never has white salt at its edge) · what glows is heat, what glows pale yellow is people · the kinds are the land's, the ink is the world's: the whole ladder turns with the sun at once, and nobody sets one ink alone.
 
-**Water last (from LIVING GROUND's measuring).** Leaves follow their sun, and only 43 of 156 green worlds have a sun like ours. Under an orange one my fixed water stood 1.02 from grass, under a hotter one 1.04 from broadleaf. And below orbit half of all borders are fresh water against something living. So one law, once for each world, after its leaves: **fresh water is the blue, between 0.03 and 0.32 light, that stands farthest from the nearest of grass, broadleaf, needle wood and crust** (`Temp/paper-fits/water.cjs`).
-| Sun's heat | red 0.05 | orange 0.1 | 0.15 | 0.2 | ours | hot 0.75 | blue 1 |
-|---|---|---|---|---|---|---|---|
-| water's lightness | 0.19 | 0.25 | 0.28 | 0.31 | 0.19 | 0.03 | 0.03 |
-| its worst pair (with 0.17 for all) | 2.0 (1.9) | 1.7 (1.2) | 1.5 (**1.02**) | 1.4 (1.2) | 1.4 (1.3) | 1.7 (**1.04**) | 2.4 (1.2) |
-Sums from first leaf colours, not seen: measure again when `claude/leaf-colour` is READY.
+**Water last:** chosen after everything that lives, by part 8.
 
 **From orbit, families first.** Pieces of one kind are two cells wide up there, so each alone would be cleaned away and chance would decide. Ask first which FAMILY has most of the land round a place (WOODS, OPEN, BARE, COLD; water beside them), then draw it in the ink of the kind that has most within that family. Nearer than GLOBE each kind is itself. (My bench reads who has most round a place, but by kind; it hasn't the families.)
 **Three lights:** sunlit 1.5 times plain (sand 1.3, snow 1.1: kept under white, so nothing glares), shade 1.3 to 2.2 times under plain, leaning to violet.
@@ -118,17 +114,56 @@ In sheets of 0.1 of height. An edge is drawn standing when it is over a cell tal
 | EYE | sand, thirst's stripes, the green ring, ice | rings, each a province of its own with a grown border and no ruled line |
 | AIRLESS, METAL | dust light and dark, rock; no blue, no green | grey, rose or steel; round shade in every crater |
 
-## 8. Leaves by their sun
-What lives has the colour its sun gives it. Drawn and seen: white sun green; orange olive and bronze; red nearly black, with a breath of wine and violet; hot pale yellow-green. Luke, of leaves nearly black under a red sun: "is dark makes sense". Of 256 worlds with something growing 62 have a red sun (heat under 0.1), 44 an orange one (0.1 to 0.2), 79 one of 0.2 to 0.5, 71 a hotter one.
-**The law** (`Temp/paper-fits/suns.cjs`, `under(heat)`; made once for a world, never within a picture). **It takes the place of the one fixed table for what lives, and of "water last" as part 2 has it:**
-1. The ink goes by the kind, never by which kind is commonest, so no plain flips between two suns a hair apart.
-2. Woods a clear step under grass everywhere; needle a step under broadleaf.
-3. Fresh water last, always blue, at least 1.6 from every living ground, then as far from crust as it can be. So the gap between grass and woods is 1.6 twice over, and water lies in it; under the reddest suns it lies above them all.
-4. What is not alive steps out of the way: rock paler under a red sun, crust darker under a hot one.
-5. Leaves stop darkening at 0.05. From 0.3 to 0.5 nothing turns.
+## 8. EVERYTHING ONE SEES IS LIT BY ITS SUN
+Luke, on the sheet where only the leaves obeyed: "wouldnt the sun change the colour of the sky and water more?" So one law, from one number: the sun's heat, 0 to 1, as the site has it (heat 0.4 is 5,788 K, our own sun; `kelvinOf`). Of 256 worlds with something growing 62 have a red sun (under 0.1), 44 an orange one (to 0.2), 79 one to 0.5, 71 a hotter one.
+**At heat 0.4 everything is as it was.** Made once for a world, never within a picture. Code: `Temp/paper-fits/light.cjs` (light and sky), `suns.cjs`, `lit4(heat)` (the inks), `sun-table.cjs` (this table).
 
-Computed over 101 suns, from the table and not from pictures: water against all six living kinds never under 1.60; grass against broadleaf never under 1.49; broadleaf against needle never under 1.29 (red suns; 1.5 from 0.1 up). Near the ground the drawing lifts dark inks so that form can be read; under a red sun it lifts them less, or near black turns to wine. Under suns like ours woods are darker than in part 2's table (0.072, not 0.12).
-**Not known:** dry grass in a picture; night, dusk and cloud under a red sun; two suns of unlike heat; whether a red sun should redden sand and snow.
+1. **LIGHT:** what the sun sends, a glowing body of its warmth against ours; under 3,900 K its own gases take a share of green and blue. The eye gets used to a third of the tint, two thirds stay, and a white thing keeps its lightness.
+2. **SKY:** that light, scattered by the air, blue five times as readily as red, paler toward the horizon. White: today's. Orange: pale grey blue going to cream. Red: dusky rose going to peach, no blue. Hot: blue going to violet.
+3. **What isn't alive** (snow, ice, salt, sand, crust, soil, rock) is its own colour times LIGHT. In a coloured light hue says less, so sand steps down to stay under snow; snow stays the lightest thing. Rock is a little paler under the reddest suns, crust darker under the hot ones, both evenly.
+4. **What lives** has its ink by its sun, by KIND, never by which kind is commonest: green; olive and bronze; nearly black with a breath of wine and violet ("is dark makes sense"); pale yellow-green. Woods a clear step under grass, needle under broadleaf. Leaves stop darkening at 0.05, and from 0.3 to 0.5 don't turn. These inks are as seen: don't multiply them by LIGHT again.
+5. **WATER last:** the hue of the sky it mirrors with a share of its own depth, and **the darkest lightness that stands 1.6 from everything living,** never under 0.022. Seen flat it takes up some of the sky's lowest colour, evenly: at the most SHEEN, times (1 - slant) squared, which is as much as leaves it 1.5 from what lives.
+6. **The sun mirrored in open water:** two flat tones of the sun's own light (0.13 and 0.42 of it over the sea's ink), with a ragged edge that lies on the water. No speckle.
+7. **Shade** leans to the sky's colour, not always to navy; air between hills takes the sky's lowest colour, so it follows by itself.
+
+| Sun's heat | 0 | 0.05 | 0.1 | 0.15 | 0.2 | 0.3 | 0.4 | 0.5 | 0.6 | 0.7 | 0.8 | 1 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| kelvin | 3200 | 3446 | 3711 | 3996 | 4304 | 4991 | 5788 | 6712 | 7784 | 9027 | 10469 | 14080 |
+| LIGHT, times | 1.57 0.87 0.61 | 1.39 0.92 0.66 | 1.21 0.97 0.71 | 1.13 0.98 0.76 | 1.10 0.99 0.81 | 1.05 1.00 0.91 | 1.00 1.00 1.00 | 0.96 1.00 1.09 | 0.93 1.00 1.16 | 0.90 1.01 1.24 | 0.88 1.01 1.30 | 0.84 1.01 1.41 |
+| SKY overhead, times | 2.69 0.84 0.41 | 2.59 1.14 0.59 | 1.94 1.25 0.67 | 1.66 1.25 0.75 | 1.51 1.22 0.82 | 1.23 1.11 0.93 | 1.00 1.00 1.00 | 1.07 0.97 1.13 | 1.17 0.95 1.27 | 1.30 0.93 1.40 | 1.43 0.92 1.52 | 1.69 0.88 1.70 |
+| SKY at the horizon, times | 3.02 0.82 0.30 | 3.02 1.09 0.43 | 2.67 1.34 0.54 | 2.23 1.30 0.59 | 1.90 1.23 0.66 | 1.34 1.11 0.85 | 1.00 1.00 1.00 | 1.11 0.97 1.09 | 1.29 0.98 1.07 | 1.43 1.00 1.05 | 1.53 1.01 1.07 | 1.66 1.02 1.11 |
+| so a mild world's sky: overhead | 140 106 117 | 138 122 138 | 120 128 146 | 112 128 153 | 107 126 160 | 97 121 169 | 88 115 175 | 91 113 185 | 95 112 195 | 100 111 204 | 105 111 211 | 113 108 222 |
+| and at the horizon | 222 155 138 | 222 177 160 | 211 194 178 | 194 191 185 | 181 187 195 | 154 178 219 | 135 170 235 | 141 168 244 | 152 168 243 | 159 170 240 | 164 171 243 | 170 172 246 |
+| FRESH WATER | 141 89 96 | 112 100 113 | 63 82 98 | 66 101 125 | 67 109 142 | 60 111 158 | 54 111 167 | 57 109 177 | 76 116 207 | 93 122 234 | 28 37 84 | 30 35 87 |
+| SHALLOWS | 166 130 119 | 172 147 134 | 167 164 151 | 160 169 162 | 151 170 172 | 128 173 193 | 112 174 208 | 123 171 211 | 134 160 199 | 138 156 192 | 140 155 192 | 141 155 193 |
+| SEA | 82 51 55 | 72 63 72 | 56 73 88 | 48 75 95 | 45 75 102 | 39 72 121 | 34 70 136 | 36 70 136 | 45 71 136 | 53 70 141 | 56 70 148 | 60 69 157 |
+| DEEP SEA | 52 30 33 | 44 39 45 | 34 45 55 | 29 47 61 | 27 46 66 | 24 44 80 | 22 42 92 | 22 43 91 | 27 44 89 | 32 44 92 | 33 44 96 | 37 43 103 |
+| SNOW | 252 201 184 | 239 206 191 | 224 211 197 | 218 213 203 | 215 213 209 | 210 214 220 | 206 214 230 | 202 214 239 | 199 214 246 | 197 215 252 | 196 215 255 | 197 215 255 |
+| ICE | 172 169 171 | 163 173 178 | 153 177 183 | 148 179 189 | 146 179 195 | 143 180 205 | 140 180 214 | 137 180 222 | 135 180 229 | 133 180 235 | 132 181 240 | 129 181 249 |
+| SALT | 255 228 218 | 255 228 214 | 255 228 203 | 255 229 198 | 253 229 202 | 247 230 213 | 242 230 222 | 238 230 230 | 234 230 237 | 231 231 244 | 228 231 249 | 225 231 255 |
+| SAND | 229 178 144 | 231 178 130 | 225 182 122 | 220 186 126 | 219 187 132 | 224 196 145 | 226 203 157 | 216 198 159 | 206 191 158 | 201 190 161 | 199 190 165 | 196 191 171 |
+| CRUST | 234 162 90 | 224 166 94 | 211 171 98 | 205 174 101 | 204 174 104 | 199 175 110 | 196 176 116 | 194 177 121 | 157 146 103 | 148 139 100 | 153 146 107 | 158 154 118 |
+| SOIL | 179 92 56 | 170 94 58 | 159 97 60 | 155 97 63 | 153 97 65 | 149 98 69 | 146 98 72 | 143 98 75 | 141 98 78 | 139 98 80 | 137 98 82 | 135 98 85 |
+| ROCK | 122 88 83 | 115 91 86 | 95 82 79 | 91 81 80 | 90 82 83 | 88 82 88 | 86 82 92 | 84 82 96 | 83 82 99 | 82 82 102 | 81 82 104 | 79 82 108 |
+| GRASS | 93 55 65 | 93 55 65 | 132 113 48 | 142 136 46 | 137 149 55 | 112 159 66 | 112 159 66 | 112 159 66 | 140 170 71 | 162 180 76 | 177 186 79 | 196 192 84 |
+| DRY GRASS | 92 66 55 | 92 66 55 | 151 115 58 | 170 136 64 | 171 148 72 | 167 154 78 | 167 154 78 | 167 154 78 | 184 167 88 | 199 180 95 | 201 180 97 | 210 186 102 |
+| MOSS | 73 63 71 | 73 63 71 | 124 114 82 | 142 134 92 | 147 143 104 | 146 148 117 | 146 148 117 | 146 148 117 | 161 161 122 | 175 174 127 | 185 182 132 | 195 189 139 |
+| MARSH | 52 34 31 | 52 34 31 | 59 46 15 | 75 65 19 | 77 74 26 | 73 79 29 | 73 79 29 | 73 79 29 | 89 89 31 | 101 98 32 | 109 104 34 | 120 109 36 |
+| BROADLEAF | 60 29 42 | 60 29 42 | 60 46 22 | 72 66 24 | 69 77 31 | 37 86 39 | 37 86 39 | 37 86 39 | 61 95 39 | 77 104 38 | 89 109 38 | 104 113 40 |
+| NEEDLE WOOD | 16 10 25 | 16 10 25 | 15 13 10 | 36 39 25 | 35 50 36 | 20 55 53 | 20 55 53 | 20 55 53 | 32 67 56 | 41 77 58 | 48 83 60 | 59 88 66 |
+| SHEEN, the most | 0.48 | 0.48 | 0.02 | 0.04 | 0.06 | 0.08 | 0.08 | 0.08 | 0.12 | 0.16 | 0.02 | 0.04 |
+(Red, green, blue. "Times" is in linear light, against heat 0.4. Even between the columns, but for the two leaps below.)
+
+**For the sky's own code** (JOURNEY's fault 15, the day sky that is alike under every sun): multiply the day colour in `makeAir` (`atmosphere.ts`, `blue`) by the two SKY rows, overhead and horizon, in linear light. Its dusk already takes the sun's colour. A sky that is dust or ash and not air (desert, volcanic) is lit and not scattered: multiply its day colour by LIGHT instead. The rows are worked out on a mild world's sky (88 115 175 overhead, 135 170 235 low); I tried no other. It changes every day sky Luke knows except those under a sun near 0.4.
+
+**Counted over 201 suns, on the table:** fresh water against all six living kinds never under 1.62. Snow against the next lightest never under 1.08 (sand, near our own sun, as before). **Measured in the pictures it is less,** because the land has light and shade: see the last lines.
+**Two leaps, which can't be smoothed:** water's lightness has to jump over the woods' or the grass's somewhere. It lies above all that lives up to 0.09, between woods and grass to 0.74, under everything above that. Two worlds with suns a hair apart there have unlike water. No world changes while one looks, unless its sun does.
+**What was worked out and what was chosen:** the light's and the sky's hue are worked out. Chosen by eye: how much a cool star's gases take, how bright and how pale a sky is, the horizon's haze. By the light alone a sky under 3,200 K would be closer to a warm grey; the rose is a push in the true direction.
+**Against each other:** under a red sun fresh water is wine and rose, once brine's own colour. So brine is told by its white ring and its dark eye (part 2's laws). **Under suns below 0.09 brine water does not mirror the sky: lightness 0.04, the darkest thing in its pan,** 2 times under fresh water there and 9 under salt. If its red and pink melt into each other there, let those two go and keep the ring and the eye. Reckoned by LIVING GROUND, not seen.
+Under a red sun water can't be darker than the land beside it, for that land is nearly black: it is the lighter one, as a pond at dusk.
+**The shallows' rim** comes close to grass and moss at 0.5 to 0.65 (1.0 at worst, told by blue against yellow-green).
+**Water against what truly lies beside it, in one near picture for each sun** (`shore-check.cjs`; lit and shaded land and all): the middle border 1.62 under a white sun, 1.60 orange, 3.05 red, 1.81 hot. Under 1.25 lies 32 % of the river's border under the white sun, 28 % orange, none red, 6 % hot. There colour alone tells water apart, so under an orange sun water keeps much of its own blue. So the 1.6 is a law for the inks, not a promise for every shore; it was the same on the sheet before (33, 31, 0 and 31 %).
+**Not known:** night, dusk, cloud; two suns of unlike heat (add their LIGHT by their share, untried); dry grass in a picture; the other kinds of world.
 
 ## 9. RIVERS: one law, by size and nearness
 Drawn and counted on LAND BY RAIN 3's own rivers (4ec7cb3a), three worlds. `Temp/paper-fits/rivers.cjs` (the law, twenty lines), `rivers-check.cjs` (the count), `rain-land.cjs` (how the bench reads that land). Seen in stills from orbit to a person's height; no film yet.
