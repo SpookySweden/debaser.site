@@ -12,8 +12,8 @@ import { sliceAt, type Slice, type Turn } from './block-slice';
  * these files for Node never meet it.
  */
 export type ToBlockThread = { id: number; u: number; n: number; spread: number; f: number; share: number; turn?: Turn };
-/** The dust of the threads, for the room round a cut: x, y, z, a grain after another, and a number of its own from 0 to 255. */
-export type RoomDust = { at: Float32Array; luck: Uint8Array };
+/** The dust of the threads, for the room round a cut: where each grain is, and a number of its own from 0 to 255. */
+export type RoomDust = { x: Float32Array; y: Float32Array; z: Float32Array; luck: Uint8Array };
 export type FromBlockThread =
   | { type: 'places'; id: number; u: number; n: number; f: number; share: number; places: BlockPlaces; dust: RoomDust; spacing: number; madeMs: number; placedMs: number }
   | { type: 'slice'; id: number; u: number; n: number; f: number; share: number; slice: Slice; madeMs: number; placedMs: number }
@@ -58,15 +58,8 @@ function roomDust(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f
   // (The same ones each time, by each one's own number.)
   const keep = Math.min(share, ROOM_DUST / Math.max(1, on.length));
   const some = on.filter((i) => Math.imul(all.id[i] ^ 0x5bd1e995, 0x9e3779b1) >>> 0 < keep * 4294967296);
-  const at = new Float32Array(some.length * 3);
-  const luck = new Uint8Array(some.length);
-  some.forEach((i, k) => {
-    at[k * 3] = all.x[i];
-    at[k * 3 + 1] = all.y[i];
-    at[k * 3 + 2] = all.z[i];
-    luck[k] = Math.imul(all.id[i] ^ 0x2f8a5c31, 0x85ebca6b) >>> 24;
-  });
-  return { at, luck };
+  const at = (from: Float32Array): Float32Array => Float32Array.from(some, (i) => from[i]);
+  return { x: at(all.x), y: at(all.y), z: at(all.z), luck: Uint8Array.from(some, (i) => Math.imul(all.id[i] ^ 0x2f8a5c31, 0x85ebca6b) >>> 24) };
 }
 
 let start: (() => Worker) | null = null;

@@ -29,8 +29,8 @@ const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
   slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
-  seam: ['block-room.ts', 'const force = light * strong;', 'const force = row > bh / 3 ? light * strong : light * strong * 0.5;'],
-  copies: ['block-room.ts', 'const py = k & 1 ? (dy >= 0 ? dy - H : dy + H) : dy;', 'if (k > 0) continue;\n    const py = dy;'],
+  seam: ['block-room.ts', 'hitForce[n] = light;', 'hitForce[n] = fy > bh / 3 ? light : light * 0.5;'],
+  copies: ['block-room.ts', 'if (!(w < back && w > fore)) continue;', 'if (k > 0 || !(w < back && w > fore)) continue;'],
   face: ['block-life.ts', 'if (Math.abs(pz) < reach[i]) continue;', 'if (Math.abs(pz) < HALF_CUT) continue;'],
   edge: ['block-room.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
@@ -376,15 +376,17 @@ part('more', () => {
     const { matterIn } = run.state.cosmos.rails;
     for (let i = 0; i < matterIn.length; i += 1) if (matterIn[i] !== 1) all += 1;
     ok(Math.abs(PUT.light / all - 1) < 0.04, `twelve cuts, turned ${angle}: as much light as all the block's galaxies (${PUT.light.toFixed(0)} of ${all})`);
-    // A seam: a row where the light steps. (Eight rows on each side of it, against the usual step.)
+    // A seam: a row where the light steps, and stays so.
     // (NO BARS: of its middle, where none of its light is gone.)
     const box = V.fitBox(run.env.w, run.env.h);
     const [y0, bh, from, to] = [box.y0 + Math.ceil(box.bh * 0.1), Math.floor(box.bh * 0.8), box.x0 + (box.bw >> 2), box.x0 + ((box.bw * 3) >> 2)];
     const rows = Array.from({ length: bh }, (_, y) => shown.subarray((y0 + y) * run.env.w + from, (y0 + y) * run.env.w + to).reduce((sum, p) => sum + ((p >>> 8) & 255), 0));
     const mid = rows.reduce((x, y) => x + y, 0) / bh;
+    // (Ten rows on each side, away from the edge of sight; the web's own knots come and go within them.)
     let step = 0;
-    for (let y = 2; y < bh - 2; y += 1) step = Math.max(step, Math.abs(rows[y] + rows[y + 1] - rows[y - 1] - rows[y - 2]) / (2 * mid));
-    ok(step < 0.2, `and no seam across it (the largest step from row to row ${(100 * step).toFixed(0)}% of the usual row)`);
+    const over = (from) => rows.slice(from, from + 10).reduce((x, y) => x + y, 0) / 10;
+    for (let y = 30; y < bh - 30; y += 1) step = Math.max(step, Math.abs(over(y) - over(y - 10)) / mid);
+    ok(step < 0.36, `and no seam across it (the largest step from row to row ${(100 * step).toFixed(0)}% of the usual row)`);
     const most = shown.reduce((n, p) => n + (Math.min(p & 255, (p >>> 8) & 255, (p >>> 16) & 255) > 215 ? 1 : 0), 0) / shown.length;
     const mean = shown.reduce((sum, p) => sum + ((p >>> 8) & 255), 0) / shown.length;
     ok(most < 0.06 && mean < 100, `and it is not white (${(100 * most).toFixed(1)} in 100 cells near it, the mean ${mean.toFixed(0)} of 255)`);

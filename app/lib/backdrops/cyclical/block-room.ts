@@ -54,89 +54,144 @@ export function standsOf(cycle: Cycle): Stand {
   STANDS.set(cycle, made);
   return made;
 }
-/** The light of a galaxy so far off a cut: all of it up to `full`, none from `reach` on. */
-const cutLight = (off: number, full: number, reach: number): number => (off <= full ? 1 : off >= reach ? 0 : (reach - off) / (reach - full));
-
 /** A picture of the room, in the chart's own cells: each cell's strongest, and its ink. */
 export type Room = { best: Float32Array; ink: Uint32Array; w: number; h: number };
 export const newRoom = (): Room => ({ best: new Float32Array(0), ink: new Uint32Array(0), w: 0, h: 0 });
 
 /** The lens of one picture. */
 type Lens = { c: number; s: number; y: number; z: number; open: number; thicker: number; light: number; cells: number; ox: number; ws: number; middle: number; hs: number; bw: number; bh: number; only: boolean };
+/** One kind of thing in the block: where each is, how far from a cut it is still at full light and shows at all, and its luck (0 to 255): which are left out as the light falls. */
+type Swarm = { count: number; x: Float32Array; y: Float32Array; z: Float32Array; full: Float32Array; reach: Float32Array; luck: Uint8Array };
 
-/** How much light a place off the cut has from the room, `d` beyond the cut's face, behind it or before it. */
-const roomLight = (d: number, behind: boolean): number => (behind ? (d < ROOM.far ? Math.exp(-d / ROOM.behind) : 0) : d < ROOM.before ? 0.9 * (1 - d / ROOM.before) : 0);
-
-/** One thing into the room: every copy of it round the block that shows. `full`, `reach`: its own; `luck` 0 to 1: which are left out as the light falls. */
-function put(room: Room, lens: Lens, x: number, y: number, z: number, full: number, reach: number, luck: number, ink: number, strong: number, counts: boolean): void {
-  const { c, s, open, thicker, cells, bw, bh } = lens;
-  let dy = y - lens.y;
-  if (dy >= H / 2) dy -= H;
-  else if (dy < -H / 2) dy += H;
-  let dz = z - lens.z;
-  if (dz >= D / 2) dz -= D;
-  else if (dz < -D / 2) dz += D;
-  for (let k = 0; k < 4; k += 1) {
-    const py = k & 1 ? (dy >= 0 ? dy - H : dy + H) : dy;
-    const pz = k & 2 ? (dz >= 0 ? dz - D : dz + D) : dz;
-    const w = pz * c - py * s;
-    const off = w < 0 ? -w : w;
-    const half = reach + thicker;
-    const on = cutLight(off, full + thicker, half);
-    let light = on > 0 && !lens.only ? on : 0;
-    // (Let in with more: the middle cut keeps its light, and the rest falls away from it both ways.)
-    if (light > 0 && thicker > 0 && off > full) light *= ROOM.let * Math.exp((full - off) / ROOM.thick);
-    if (open > 0) {
-      const beyond = off - full - thicker;
-      // (On the cut's fading edge the room takes over.)
-      const lit = beyond > 0 ? lens.light * roomLight(beyond, w > 0) : 0;
-      if (lit > light) light = lit;
+/** The light falling with the distance, read from a table (a picture asks for it some hundred thousand times). */
+const FALLS = 1024;
+const FAR = 0.5;
+const [behind, before, let_] = [new Float32Array(FALLS + 1), new Float32Array(FALLS + 1), new Float32Array(FALLS + 1)];
+for (let k = 0; k <= FALLS; k += 1) {
+  const off = (k / FALLS) * FAR;
+  behind[k] = off < ROOM.far ? Math.exp(-off / ROOM.behind) : 0;
+  before[k] = off < ROOM.before ? 0.9 * (1 - off / ROOM.before) : 0;
+  let_[k] = ROOM.let * Math.exp(-off / ROOM.thick);
+}
+const step = FALLS / FAR;
+/** A thing of luck `q` shows while its light is over `q / (256 * SPARE)`; under `LEAST` nothing does. */
+const [SPARE, LEAST] = [1.5, 0.02];
+/** How far beyond the cut's face a thing of each luck can show at all, behind it and before it. */
+const [backTo, foreTo] = [new Float32Array(256), new Float32Array(256)];
+function reaches(light: number): void {
+  for (const [table, to] of [[behind, backTo], [before, foreTo]] as const) {
+    let k = FALLS;
+    for (let q = 0; q < 256; q += 1) {
+      const least = Math.max(LEAST, q / (256 * SPARE));
+      while (k > 0 && !(table[k] * light > least)) k -= 1;
+      to[q] = k === 0 ? 0 : ((k + 1) / FALLS) * FAR;
     }
-    if (light <= 0.02) continue;
-    const v = py * c + pz * s;
-    const inside = v >= -H / 2 && v < H / 2;
-    if (inside && on > 0 && counts && !lens.only) {
-      PUT.is += 1;
-      PUT.light += on;
-    }
-    // (Fewer of them as the light falls, and each fainter.)
-    if (light < 1 && luck >= light * 1.5) continue;
-    let fy = lens.middle + v * cells;
-    if (open === 0) {
-      if (!inside) continue;
-      fy = fy < 0 ? fy + lens.hs : fy >= lens.hs ? fy - lens.hs : fy;
-    }
-    let fx = x * cells - lens.ox;
-    if (fx < 0) fx += lens.ws;
-    const p = open === 0 ? 1 : 1 / (1 + (open * w) / ROOM.eye);
-    if (p !== 1) {
-      fy = (fy - bh / 2) * p + bh / 2;
-      fx = (fx - bw / 2) * p + bw / 2;
-    }
-    const row = Math.floor(fy);
-    if (row < 0 || row >= bh) continue;
-    const force = light * strong;
-    const wide = lens.ws * p;
-    for (let at = p < 1 ? fx - wide : fx; at < bw; at += wide) {
-      const col = Math.floor(at);
-      if (col >= 0) {
-        const i = row * bw + col;
-        if (force > room.best[i]) {
-          room.best[i] = force;
-          room.ink[i] = ink;
-        }
-      }
-      if (p >= 1) break;
-    }
-    if (on < 1) PUT.room += 1;
   }
+}
+
+/** What a sweep found: which thing, on which cell, how strongly. */
+let [hitWho, hitCell, hitForce] = [new Int32Array(0), new Int32Array(0), new Float32Array(0)];
+function roomFor(n: number): void {
+  const [who, cell, force] = [hitWho, hitCell, hitForce];
+  hitWho = new Int32Array(n);
+  hitCell = new Int32Array(n);
+  hitForce = new Float32Array(n);
+  hitWho.set(who);
+  hitCell.set(cell);
+  hitForce.set(force);
+}
+
+/** Every copy round the block of every thing of a kind that shows in the picture; says how many there are. */
+function sweep(lens: Lens, { count, x, y, z, full, reach, luck }: Swarm, counts: boolean): number {
+  const { c, s, open, thicker, cells, bw, bh, light: roomLight, ox, ws, middle, hs, only } = lens;
+  const [midY, midZ] = [lens.y, lens.z];
+  const [halfH, halfD] = [H / 2, D / 2];
+  const [acrossX, acrossY] = [bw / 2, bh / 2];
+  const near = open / ROOM.eye;
+  let n = 0;
+  for (let i = 0; i < count; i += 1) {
+    let dy = y[i] - midY;
+    if (dy >= halfH) dy -= H;
+    else if (dy < -halfH) dy += H;
+    let dz = z[i] - midZ;
+    if (dz >= halfD) dz -= D;
+    else if (dz < -halfD) dz += D;
+    const q = luck[i];
+    const face = full[i] + thicker;
+    const end = reach[i] + thicker;
+    const back = Math.max(end, face + backTo[q]);
+    const fore = -Math.max(end, face + foreTo[q]);
+    const w0 = dz * c - dy * s;
+    const stepY = dy >= 0 ? H : -H;
+    const stepZ = dz >= 0 ? D : -D;
+    for (let k = 0; k < 4; k += 1) {
+      const w = w0 + (k & 1 ? stepY * s : 0) - (k & 2 ? stepZ * c : 0);
+      // (Where nothing of it can show: nearly all of them.)
+      if (!(w < back && w > fore)) continue;
+      const off = w < 0 ? -w : w;
+      const on = off <= face ? 1 : off >= end ? 0 : (end - off) / (end - face);
+      const v = (dy - (k & 1 ? stepY : 0)) * c + (dz - (k & 2 ? stepZ : 0)) * s;
+      const inside = v >= -halfH && v < halfH;
+      let light = only ? 0 : on;
+      if (light > 0) {
+        if (counts && inside) {
+          PUT.is += 1;
+          PUT.light += on;
+        }
+        // (Let in with more: the middle cut keeps its light, and the rest falls away from it both ways.)
+        if (thicker > 0 && off > full[i]) light *= let_[((off - full[i]) * step) | 0];
+      }
+      if (open > 0 && off > face) {
+        const lit = roomLight * (w > 0 ? behind : before)[((off - face) * step) | 0];
+        if (lit > light) light = lit;
+      }
+      if (light <= LEAST || (light < 1 && q >= light * (256 * SPARE))) continue;
+      let fy = middle + v * cells;
+      if (open === 0) {
+        if (!inside) continue;
+        fy = fy < 0 ? fy + hs : fy >= hs ? fy - hs : fy;
+      }
+      let fx = x[i] * cells - ox;
+      if (fx < 0) fx += ws;
+      let wide = ws;
+      if (open !== 0) {
+        const p = 1 / (1 + near * w);
+        fy = (fy - acrossY) * p + acrossY;
+        fx = (fx - acrossX) * p + acrossX;
+        wide = ws * p;
+      }
+      if (!(fy >= 0 && fy < bh)) continue;
+      const row = Math.floor(fy) * bw;
+      if (on < 1) PUT.room += 1;
+      // (Farther off there is room for more than one width of it.)
+      if (wide < ws) fx -= wide;
+      for (; fx < bw; fx += wide) {
+        if (fx < 0) continue;
+        if (n === hitWho.length) roomFor(Math.max(65536, n * 2));
+        hitWho[n] = i;
+        hitCell[n] = row + Math.floor(fx);
+        hitForce[n] = light;
+        n += 1;
+        if (wide >= ws) break;
+      }
+    }
+  }
+  return n;
 }
 
 const dwarfLut = new Uint32Array(INKS.left * INKS.burn);
 const plainDwarf: Dwarfs = { is: new Uint8Array(1), seed: new Int32Array(1), phase: new Float32Array(1) };
 /** The dust's dyes, as the laid threads have them: mostly blue, some rose. */
 const GRAINS: readonly Parameters<typeof dye>[1][] = ['light-blue', 'royal-blue', 'orchid', 'royal-blue', 'orchid', 'light-blue', 'royal-blue', 'royal-blue'];
-let falling = new Float32Array(0);
+
+/** What a list of places is as a swarm, kept with it: what does not change from picture to picture. */
+const SWARMS = new WeakMap<object, Swarm>();
+function swarmOf(of: object, make: () => Swarm): Swarm {
+  let had = SWARMS.get(of);
+  if (had === undefined) SWARMS.set(of, (had = make()));
+  return had;
+}
+const luckOf = (number: number): number => Math.imul(number, 0x9e3779b1) >>> 24;
 
 /** The room painted into `room`, for a look at it. */
 export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, palette: Palette, env: EngineEnv): void {
@@ -154,37 +209,56 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
     c: Math.cos(look.a), s: Math.sin(look.a), y: look.y, z: look.z, open: look.open, thicker: look.thicker, light: look.open * (ROOM.light + ROOM.moving * look.moving),
     cells, ox: view.ox, ws: view.ws, middle, hs: view.hs, bw, bh, only: look.only,
   };
+  reaches(lens.light);
   const ground = env.ground ?? 0;
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
   webColours(cosmos, palette, ground);
+  const { best, ink: inks } = room;
 
   // The dust of the threads first: any galaxy is stronger.
   if (dust !== null && look.open > 0) {
-    const inks = GRAINS.map((name) => dye(palette, name));
-    const strong = ROOM.dust * look.open;
-    for (let i = 0; i < dust.luck.length; i += 1) {
-      const own = dust.luck[i];
-      put(room, lens, dust.at[i * 3], dust.at[i * 3 + 1], dust.at[i * 3 + 2], HALF_CUT * 0.7, HALF_CUT, ((own * 151) & 255) / 256, inks[own & 7], strong * (0.45 + 0.55 * (own / 255)), false);
+    const swarm = swarmOf(dust, () => {
+      const count = dust.luck.length;
+      return { count, x: dust.x, y: dust.y, z: dust.z, full: new Float32Array(count).fill(HALF_CUT * 0.7), reach: new Float32Array(count).fill(HALF_CUT), luck: dust.luck.map((own) => own * 151) };
+    });
+    const dyes = GRAINS.map((name) => dye(palette, name));
+    const n = sweep(lens, swarm, false);
+    for (let h = 0; h < n; h += 1) {
+      const own = dust.luck[hitWho[h]];
+      const force = hitForce[h] * ROOM.dust * look.open * (0.45 + 0.55 * (own / 255));
+      const cell = hitCell[h];
+      if (force <= best[cell]) continue;
+      best[cell] = force;
+      inks[cell] = dyes[own & 7];
     }
   }
   // The map's own, in the very ink the map has for each; one falling into its hole goes to its hole's depth.
   const { depth, reach, full } = standsOf(cycle);
+  const own = swarmOf(cycle, () => ({ count: depth.length, x: rails.matterX, y: rails.matterY, z: new Float32Array(depth.length), full, reach, luck: Uint8Array.from(depth, (_, i) => luckOf(i)) }));
+  for (let i = 0; i < own.count; i += 1) {
+    const left = cycle.swallow[i] - rails.t;
+    own.z[i] = rails.matterIn[i] === 1 ? NaN : left < FALL && cycle.by[i] === BY_HOLE ? depth[i] * clamp01(left / FALL) : depth[i];
+  }
   const dwarfs = dwarfsOf(cycle);
-  if (falling.length !== depth.length) falling = new Float32Array(depth.length);
-  for (let i = 0; i < depth.length; i += 1) {
-    if (rails.matterIn[i] === 1) continue;
-    const falls = cycle.by[i] === BY_HOLE ? clamp01((cycle.swallow[i] - rails.t) / FALL) : 1;
-    put(room, lens, rails.matterX[i], rails.matterY[i], depth[i] * falls, full[i], reach[i], (Math.imul(i, 0x9e3779b1) >>> 24) / 256, inkOf(cosmos, i, null, 0, dwarfs), 1, true);
+  let n = sweep(lens, { ...own, x: rails.matterX, y: rails.matterY }, true);
+  for (let h = 0; h < n; h += 1) {
+    const cell = hitCell[h];
+    if (hitForce[h] <= best[cell]) continue;
+    best[cell] = hitForce[h];
+    inks[cell] = inkOf(cosmos, hitWho[h], null, 0, dwarfs);
   }
   // The block's.
-  if (places !== null) {
-    const { matterLut } = cosmos;
-    for (let t = 0; t < dwarfLut.length; t += 1) dwarfLut[t] = dwarfInk(matterLut[t], plainDwarf, 0, (t >> 3) / (INKS.left - 1), (t & 7) / (INKS.burn - 1), 0, 0, true);
-    for (let i = 0; i < places.count; i += 1) {
-      const own = (places.kind[i] === 0 ? dwarfLut : matterLut)[places.ink[i]];
-      const ink = places.light[i] === 255 ? own : mix(floor, own, places.light[i] / 255);
-      put(room, lens, places.x[i], places.y[i], places.z[i], places.reach[i] * (1 - EDGE), places.reach[i], (Math.imul(places.cell[i], 0x9e3779b1) >>> 24) / 256, ink, 1, true);
-    }
+  if (places === null) return;
+  const { matterLut } = cosmos;
+  for (let t = 0; t < dwarfLut.length; t += 1) dwarfLut[t] = dwarfInk(matterLut[t], plainDwarf, 0, (t >> 3) / (INKS.left - 1), (t & 7) / (INKS.burn - 1), 0, 0, true);
+  n = sweep(lens, swarmOf(places, () => ({ count: places.count, x: places.x, y: places.y, z: places.z, full: places.reach.map((far) => far * (1 - EDGE)), reach: places.reach, luck: Uint8Array.from(places.cell, luckOf) })), true);
+  for (let h = 0; h < n; h += 1) {
+    const cell = hitCell[h];
+    if (hitForce[h] <= best[cell]) continue;
+    const i = hitWho[h];
+    const plain = (places.kind[i] === 0 ? dwarfLut : matterLut)[places.ink[i]];
+    best[cell] = hitForce[h];
+    inks[cell] = places.light[i] === 255 ? plain : mix(floor, plain, places.light[i] / 255);
   }
 }
 
