@@ -1,5 +1,6 @@
 import { createLocalId } from '../forum/ids';
-import { LIMITS, canEditShelf, canManage, canRead, canReadShelf, canRemove, cleanItem, cleanProject, projectAddress, roleFor } from './rules';
+import { picturePath, pictureRefusal } from './files';
+import { LIMITS, PICTURE_SHELVES, canEditShelf, canManage, canRead, canReadShelf, canRemove, cleanItem, cleanProject, projectAddress, roleFor } from './rules';
 import type { ItemInput, OpenProject, Project, ProjectInput, ProjectItem, ProjectPerson, ProjectRepository, ProjectViewer, ShelfId } from './types';
 
 /**
@@ -8,6 +9,8 @@ import type { ItemInput, OpenProject, Project, ProjectInput, ProjectItem, Projec
  */
 
 export const MOCK_PROJECTS_KEY = 'debaser.projects.mock.v1';
+/** The pictures, each a data address under the path the database would file it at. */
+export const MOCK_FILES_KEY = 'debaser.projects.mock.files.v1';
 
 type Store = { projects: Project[]; people: ProjectPerson[]; items: ProjectItem[] };
 
@@ -30,6 +33,36 @@ function write(store: Store): void {
   } catch {
     throw new Error('THIS BROWSER COULD NOT KEEP IT.');
   }
+}
+
+function readFiles(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    return (JSON.parse(window.localStorage.getItem(MOCK_FILES_KEY) ?? 'null') as Record<string, string> | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function writeFiles(files: Record<string, string>): void {
+  try {
+    window.localStorage.setItem(MOCK_FILES_KEY, JSON.stringify(files));
+  } catch {
+    throw new Error('THIS BROWSER COULD NOT KEEP THE PICTURE.');
+  }
+}
+
+function dropFiles(paths: (string | null)[]): void {
+  const files = readFiles();
+  for (const path of paths) if (path !== null) delete files[path];
+  writeFiles(files);
+}
+
+async function dataAddress(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let text = '';
+  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return `data:${blob.type};base64,${btoa(text)}`;
 }
 
 const refuse = (why = 'YOU CAN\'T DO THAT HERE.') => new Error(why);
@@ -83,6 +116,7 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
         id: createLocalId('project'),
         slug: projectAddress(clean.value.name, (slug) => store.projects.some((row) => row.slug === slug)),
         ...clean.value,
+        cover: null,
         ownerId: viewer.id,
         ownerName: viewer.name,
         createdAt: at,
@@ -103,10 +137,42 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       return project;
     },
 
+    async setCover(id, cover) {
+      const store = read();
+      const held = seen(store, id);
+      if (held === null || !canManage(held.role, viewer)) throw refuse();
+      if (cover !== null && !cover.startsWith(`${id}/cover/`)) throw refuse();
+      const project: Project = { ...held.project, cover, updatedAt: now() };
+      write({ ...store, projects: store.projects.map((row) => (row.id === id ? project : row)) });
+      if (held.project.cover !== cover) dropFiles([held.project.cover ?? null]);
+      return project;
+    },
+
+    async filePicture(projectId, folder, picture, small) {
+      const store = read();
+      const held = seen(store, projectId);
+      const may = held !== null && (folder === 'cover' ? canManage(held.role, viewer) : canEditShelf(held.project, held.person, viewer, folder));
+      if (!may) throw refuse();
+      const why = pictureRefusal(picture) ?? pictureRefusal(small);
+      if (why !== null) throw refuse(why);
+      const file = picturePath(projectId, folder, picture.type);
+      // A cover is the small copy alone.
+      const thumb = folder === 'cover' ? file : picturePath(projectId, folder, small.type);
+      const added = { [file]: await dataAddress(picture), ...(thumb === file ? {} : { [thumb]: await dataAddress(small) }) };
+      writeFiles({ ...readFiles(), ...added });
+      return { file, thumb };
+    },
+
+    pictureUrl(path) {
+      return readFiles()[path] ?? '';
+    },
+
     async remove(id) {
       const store = read();
       const held = seen(store, id);
       if (held === null || !canRemove(held.project, held.role, viewer)) throw refuse();
+      // The files go first: afterwards nobody could be told they may delete them.
+      dropFiles([held.project.cover ?? null, ...store.items.filter((row) => row.projectId === id).flatMap((row) => [row.file ?? null, row.thumb ?? null])]);
       write({
         projects: store.projects.filter((row) => row.id !== id),
         people: store.people.filter((row) => row.projectId !== id),
@@ -126,6 +192,9 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       editable(store, projectId, shelf);
       const clean = cleanItem(shelf, input);
       if (!clean.ok) throw refuse(clean.why);
+      const picture = input.picture;
+      if (PICTURE_SHELVES.includes(shelf) !== (picture !== undefined)) throw refuse('CHOOSE A PICTURE.');
+      if (picture !== undefined && ![picture.file, picture.thumb].every((path) => path.startsWith(`${projectId}/${shelf}/`))) throw refuse();
       const rows = store.items.filter((item) => item.projectId === projectId);
       if (rows.length >= LIMITS.itemsPerProject) throw refuse(`A PROJECT HOLDS ${LIMITS.itemsPerProject} ROWS AT MOST.`);
       const at = now();
@@ -134,6 +203,8 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
         projectId,
         shelf,
         ...clean.value,
+        file: picture?.file ?? null,
+        thumb: picture?.thumb ?? null,
         position: rows.reduce((most, row) => Math.max(most, row.position), 0) + 1,
         addedById: viewer!.id,
         addedByName: viewer!.name,
@@ -162,6 +233,7 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       if (row === undefined) return;
       editable(store, row.projectId, row.shelf);
       write({ ...store, items: store.items.filter((held) => held.id !== id) });
+      dropFiles([row.file ?? null, row.thumb ?? null]);
     },
   };
 }

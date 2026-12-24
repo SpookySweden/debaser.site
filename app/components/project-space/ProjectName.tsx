@@ -2,10 +2,15 @@ import { nameColourWearsEdge } from '../../lib/profile/name-colours';
 import SpriteSlot from '../SpriteSlot';
 import { nameInkStyle } from '../NameColourWindow';
 
-/** The drawing a project shows until it has a cover of its own (cover uploads are P3). */
+/** The drawing a project shows until it has a cover of its own. */
 export const NO_COVER = '/assets/projects/no-cover.png';
 
-export function CoverSlot({ name }: { name: string }) {
+/** A project's cover at 64 by 64: the picture its maker uploaded, or the empty slot. */
+export function CoverSlot({ name, src }: { name: string; src?: string | null }) {
+  if (src !== undefined && src !== null && src !== '') {
+    // eslint-disable-next-line @next/next/no-img-element -- a small copy already made in the browser; the optimiser has nothing to do
+    return <img src={src} alt={`${name}: cover`} width={64} height={64} loading="lazy" className="h-16 w-16 shrink-0 object-cover" data-project-cover="" />;
+  }
   return <SpriteSlot src={NO_COVER} alt={`${name}: no cover picture yet`} width={64} height={64} title="No cover picture yet." />;
 }
 

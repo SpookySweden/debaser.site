@@ -7,19 +7,24 @@
  * that hide somebody who has "show my name to visitors" off.
  */
 import { getSupabaseBrowserClient } from '../supabase/client';
-import { cleanItem, cleanProject, isShelfId, tidyShelves } from './rules';
+import { PROJECT_FILES_BUCKET, picturePath, pictureRefusal } from './files';
+import { PICTURE_SHELVES, cleanItem, cleanProject, isShelfId, tidyShelves } from './rules';
 import type { OpenProject, Project, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
 
-const OPEN_COLUMNS = 'id, slug, name, line, colour, visibility, shelves, created_at, updated_at';
+const OPEN_COLUMNS = 'id, slug, name, line, cover, colour, visibility, shelves, created_at, updated_at';
 const PROJECT_COLUMNS = `${OPEN_COLUMNS}, owner, owner_label`;
-const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, position, created_at, updated_at';
+const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, file, thumb, position, created_at, updated_at';
 const ITEM_COLUMNS = `${OPEN_ITEM_COLUMNS}, added_by, added_label`;
+
+/** Every folder a project's files can be in (the storage rules' own list). */
+const FOLDERS = ['concepts', 'gallery', 'music', 'cover'];
 
 type ProjectRow = {
   id: string;
   slug: string;
   name: string;
   line: string;
+  cover: string | null;
   colour: string;
   visibility: ProjectVisibility;
   shelves: string[];
@@ -36,6 +41,8 @@ type ItemRow = {
   title: string;
   body: string;
   url: string;
+  file: string | null;
+  thumb: string | null;
   position: number;
   created_at: string;
   updated_at: string;
@@ -52,6 +59,7 @@ const toProject = (row: ProjectRow): Project => ({
   line: row.line,
   colour: row.colour,
   visibility: row.visibility,
+  cover: row.cover,
   shelves: tidyShelves(row.shelves),
   ownerId: row.owner ?? '',
   ownerName: row.owner_label ?? '',
@@ -66,6 +74,8 @@ const toItem = (row: ItemRow): ProjectItem => ({
   title: row.title,
   body: row.body,
   url: row.url,
+  file: row.file,
+  thumb: row.thumb,
   position: row.position,
   addedById: row.added_by ?? '',
   addedByName: row.added_label ?? 'ANONYMOUS',
@@ -91,6 +101,15 @@ function client() {
   const found = getSupabaseBrowserClient();
   if (found === null) throw new Error('THE DATABASE IS NOT SET UP HERE.');
   return found;
+}
+
+/** Deletes filed pictures. Storage answers with what it removed; nothing is said about one already gone. */
+async function dropFiles(paths: (string | null)[]): Promise<void> {
+  const wanted = [...new Set(paths.filter((path): path is string => path !== null))];
+  for (let at = 0; at < wanted.length; at += 100) {
+    const { error } = await client().storage.from(PROJECT_FILES_BUCKET).remove(wanted.slice(at, at + 100));
+    if (error !== null) throw new Error('THE PICTURES WERE NOT DELETED, SO NOTHING ELSE WAS.');
+  }
 }
 
 export function createSupabaseProjectRepository(viewer: ProjectViewer | null): ProjectRepository {
@@ -148,9 +167,57 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       return toProject(data as unknown as ProjectRow);
     },
 
+    async setCover(id, cover) {
+      const db = client();
+      const held = await db.from('projects').select('cover').eq('id', id).maybeSingle();
+      if (held.error !== null) throw fault(held.error, 'THE COVER WAS NOT KEPT.');
+      const { data, error } = await db.from('projects').update({ cover }).eq('id', id).select(PROJECT_COLUMNS).maybeSingle();
+      if (error !== null) throw fault(error, 'THE COVER WAS NOT KEPT.');
+      if (data === null) throw new Error('YOU CAN\'T CHANGE THIS.');
+      const old = (held.data as { cover: string | null } | null)?.cover ?? null;
+      // The new one is kept already; an old file left behind is only untidy.
+      if (old !== cover) await dropFiles([old]).catch(() => {});
+      return toProject(data as unknown as ProjectRow);
+    },
+
+    async filePicture(projectId, folder, picture, small) {
+      const why = pictureRefusal(picture) ?? pictureRefusal(small);
+      if (why !== null) throw new Error(why);
+      const bucket = client().storage.from(PROJECT_FILES_BUCKET);
+      const send = async (blob: Blob) => {
+        const path = picturePath(projectId, folder, blob.type);
+        const { error } = await bucket.upload(path, blob, { contentType: blob.type, upsert: false });
+        // The storage rule says no to the wrong person, a full project (2 GB), a flood, or a drive not read lately.
+        if (error !== null) throw new Error(/row-level security|unauthorized/i.test(error.message) ? 'THE PICTURE WAS REFUSED: THE PROJECT MAY BE FULL, OR TRY AGAIN IN A FEW MINUTES.' : 'THE PICTURE WAS NOT FILED.');
+        return path;
+      };
+      // A cover is the small copy alone.
+      if (folder === 'cover') {
+        const file = await send(small);
+        return { file, thumb: file };
+      }
+      const file = await send(picture);
+      return { file, thumb: await send(small) };
+    },
+
+    pictureUrl(path) {
+      return client().storage.from(PROJECT_FILES_BUCKET).getPublicUrl(path).data.publicUrl;
+    },
+
     async remove(id) {
-      // The files go with it from P3 on; until then a project has none.
-      const { data, error } = await client().from('projects').delete().eq('id', id).select('id');
+      const db = client();
+      // The files go first: afterwards nobody could be told they may delete them. Read off the folders, not the rows, so a
+      // picture no row names (a failed add) goes too. The owner and moderators are shown every file of the project.
+      for (const folder of FOLDERS) {
+        for (;;) {
+          const { data: held, error: listed } = await db.storage.from(PROJECT_FILES_BUCKET).list(`${id}/${folder}`, { limit: 100 });
+          if (listed !== null) throw new Error('THE PICTURES WERE NOT DELETED, SO NOTHING ELSE WAS.');
+          if (held.length === 0) break;
+          await dropFiles(held.map((file) => `${id}/${folder}/${file.name}`));
+          if (held.length < 100) break;
+        }
+      }
+      const { data, error } = await db.from('projects').delete().eq('id', id).select('id');
       if (error !== null) throw fault(error, 'IT WAS NOT DELETED.');
       if ((data ?? []).length === 0) throw new Error('YOU CAN\'T DELETE THIS.');
     },
@@ -170,7 +237,9 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
     async addItem(projectId, shelf, input) {
       const clean = cleanItem(shelf, input);
       if (!clean.ok) throw new Error(clean.why);
-      const { data, error } = await client().from('project_items').insert({ project: projectId, shelf, ...clean.value }).select(ITEM_COLUMNS).single();
+      if (PICTURE_SHELVES.includes(shelf) !== (input.picture !== undefined)) throw new Error('CHOOSE A PICTURE.');
+      const picture = input.picture === undefined ? {} : { file: input.picture.file, thumb: input.picture.thumb };
+      const { data, error } = await client().from('project_items').insert({ project: projectId, shelf, ...clean.value, ...picture }).select(ITEM_COLUMNS).single();
       if (error !== null) throw fault(error, 'IT WAS NOT ADDED.');
       return toItem(data as unknown as ItemRow);
     },
@@ -189,9 +258,12 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
     },
 
     async removeItem(id) {
-      const { data, error } = await client().from('project_items').delete().eq('id', id).select('id');
+      const { data, error } = await client().from('project_items').delete().eq('id', id).select('id, file, thumb');
       if (error !== null) throw fault(error, 'IT WAS NOT REMOVED.');
       if ((data ?? []).length === 0) throw new Error('YOU CAN\'T REMOVE THIS.');
+      const gone = (data as { file: string | null; thumb: string | null }[])[0];
+      // The row is gone already; a file left behind is only untidy.
+      await dropFiles([gone.file, gone.thumb]).catch(() => {});
     },
   };
 }

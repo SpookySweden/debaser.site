@@ -1,3 +1,5 @@
+import type { PictureFolder } from './files';
+
 /**
  * Members' own projects (SPEC-new-projects.md; the design is the PROJECTS thinker's). DEBASER is not one of these: it
  * stays written in code (`app/lib/projects/`).
@@ -33,6 +35,8 @@ export type Project = {
   /** One of the site's ink colours (`lib/profile/name-colours.ts`), or '' for the page's own ink. */
   colour: string;
   visibility: ProjectVisibility;
+  /** Where its cover picture is filed, or null for the empty slot. */
+  cover: string | null;
   /** The shelves that are on. Turning one off hides it and deletes nothing. */
   shelves: ShelfId[];
   ownerId: string;
@@ -62,6 +66,9 @@ export type ProjectItem = {
   body: string;
   /** A web address, '' where the row has none. */
   url: string;
+  /** A filed picture and its small copy (CONCEPTS and GALLERY), or null. */
+  file: string | null;
+  thumb: string | null;
   /** Its place in the order: smaller comes first. */
   position: number;
   addedById: string;
@@ -88,7 +95,11 @@ export type ProjectInput = {
   shelves: ShelfId[];
 };
 
-export type ItemInput = { title: string; body: string; url: string };
+/** A row's words, and on a picture shelf the picture it is filed with (given when it is added, never changed after). */
+export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture };
+
+/** A picture already filed under the project: where it and its small copy are. */
+export type FiledPicture = { file: string; thumb: string };
 
 /** A project as a reader is given it: what it is, what they are to it, and how much is on each shelf that is on. */
 export type OpenProject = {
@@ -109,7 +120,13 @@ export interface ProjectRepository {
   create(input: ProjectInput): Promise<Project>;
   /** Settings: owner and managers. The address never changes. */
   update(id: string, input: ProjectInput): Promise<Project>;
-  /** The project and everything in it. Owner, or a moderator who can see it. */
+  /** The cover picture, filed first with `filePicture`; null takes it away. The old one's file goes. */
+  setCover(id: string, cover: string | null): Promise<Project>;
+  /** Files a picture and its small copy under the project. A cover is one small picture: `file` and `thumb` are it. */
+  filePicture(projectId: string, folder: PictureFolder, picture: Blob, small: Blob): Promise<FiledPicture>;
+  /** The address a filed picture is fetched from. */
+  pictureUrl(path: string): string;
+  /** The project, everything in it and its files. Owner, or a moderator who can see it. */
   remove(id: string): Promise<void>;
   listItems(projectId: string, shelf: ShelfId): Promise<ProjectItem[]>;
   addItem(projectId: string, shelf: ShelfId, input: ItemInput): Promise<ProjectItem>;

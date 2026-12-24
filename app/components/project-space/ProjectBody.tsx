@@ -10,6 +10,8 @@ import { PLATE, TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import ConfirmKey from '../ConfirmKey';
 import ProfileLink from '../ProfileLink';
+import ConceptsShelf from './ConceptsShelf';
+import GalleryShelf from './GalleryShelf';
 import LinksShelf from './LinksShelf';
 import NotesShelf from './NotesShelf';
 import ProjectName, { CoverSlot } from './ProjectName';
@@ -65,6 +67,8 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
           {project.shelves.includes(shelf) ? null : <p className={SAYS}>THIS SHELF IS OFF: NOBODY ELSE SEES IT. TURN IT ON IN SETTINGS.</p>}
           {shelf === 'notes' ? <NotesShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'links' ? <LinksShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'concepts' ? <ConceptsShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'gallery' ? <GalleryShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
         </>
       );
     }
@@ -73,7 +77,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
   return (
     <>
       <div className="mb-3 flex flex-wrap items-start gap-3">
-        <CoverSlot name={project.name} />
+        <CoverSlot name={project.name} src={project.cover === null ? null : repository.pictureUrl(project.cover)} />
         <div className="min-w-0 flex-1">
           <h2 className="text-title font-bold" data-project-name="">
             <ProjectName name={project.name} colour={project.colour} />

@@ -42,7 +42,7 @@ export default function MemberProjects() {
           {projects.map((project) => (
             <li key={project.id} className="rule-pixel">
               <Link href={projectPath(project.slug)} className="flex gap-3 p-3 text-label font-bold hover:bg-pointed" {...explain(`Opens the ${project.name} project's own page.`)}>
-                <CoverSlot name={project.name} />
+                <CoverSlot name={project.name} src={project.cover === null ? null : repository.pictureUrl(project.cover)} />
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-sm">

@@ -37,7 +37,10 @@ export const SHELVES: ShelfInfo[] = [
 ];
 
 /** The shelves that are built. The NEW PROJECT form lists only these, so nothing is promised early. */
-export const WORKING_SHELVES: ShelfId[] = ['notes', 'links'];
+export const WORKING_SHELVES: ShelfId[] = ['concepts', 'notes', 'links', 'gallery'];
+
+/** The shelves whose rows are pictures. */
+export const PICTURE_SHELVES: ShelfId[] = ['concepts', 'gallery'];
 
 export function shelfInfo(id: ShelfId): ShelfInfo {
   return SHELVES.find((shelf) => shelf.id === id) as ShelfInfo;
@@ -157,6 +160,12 @@ export function webAddress(value: string): string | null {
 }
 
 export function cleanItem(shelf: ShelfId, input: ItemInput): Checked<ItemInput> {
+  if (PICTURE_SHELVES.includes(shelf)) {
+    // A caption, which may be left empty: the picture speaks for itself.
+    const title = oneLine(input.title);
+    if (title.length > LIMITS.title) return no(`A CAPTION IS ${LIMITS.title} LETTERS AT MOST.`);
+    return { ok: true, value: { title, body: '', url: '' } };
+  }
   if (shelf === 'links') {
     const url = webAddress(input.url);
     if (url === null) return no('THAT IS NOT A WEB ADDRESS.');

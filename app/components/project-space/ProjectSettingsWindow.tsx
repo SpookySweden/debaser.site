@@ -47,12 +47,17 @@ export default function ProjectSettingsWindow({ open, viewer, repository, onSave
     <PopoutWindow title="PROJECT SETTINGS" rememberAs="PROJECT SETTINGS" onClose={onClose} maxWidth="max-w-2xl" dismissOnBackdrop={!dirty}>
       <ProjectForm
         initial={{ name: project.name, line: project.line, colour: project.colour, visibility: project.visibility, shelves: project.shelves }}
+        cover={project.cover === null ? '' : repository.pictureUrl(project.cover)}
         submit="SAVE"
         submitWhat="Keeps these settings for the project."
         onDirty={() => setDirty(true)}
         onCancel={onClose}
-        onSubmit={async (input) => {
+        onSubmit={async (input, cover) => {
           await repository.update(project.id, input);
+          if (cover !== undefined) {
+            const filed = cover === null ? null : (await repository.filePicture(project.id, 'cover', cover, cover)).file;
+            await repository.setCover(project.id, filed);
+          }
           onSaved();
           onClose();
         }}
