@@ -1726,14 +1726,13 @@ function wetCorner(gx: number, gy: number, tint: number): number {
     wetSky[g * 2 + 1] = -into;
   }
   const grass = inks !== null ? inks[BIOME.GRASS] : raw((BIOME.GRASS * TINTS + PLAIN) * PARTS);
-  mirrored(raw((WET_KIND(tint) * TINTS + tint) * PARTS), wetSky[g * 2], wetSky[g * 2 + 1], grass, WET_N);
+  // (A water's ink goes by its tint alone.)
+  mirrored(raw((BIOME.SHELF * TINTS + tint) * PARTS), wetSky[g * 2], wetSky[g * 2 + 1], grass, WET_N);
   wetInks[at] = WET_N[0];
   wetInks[at + 1] = WET_N[1];
   wetInks[at + 2] = WET_N[2];
   return at;
 }
-/** (A water's ink goes by its tint alone.) */
-const WET_KIND = (_tint: number): number => BIOME.SHELF;
 function wetInk(x: number, y: number): number {
   if (NOTE.on) return 1;
   const b = ((y / WET_H) | 0) * wetWide + ((x / WET_W) | 0);

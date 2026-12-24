@@ -245,7 +245,7 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     if (sky !== null && grid !== null) grid = sky(grid, shown);
     L.T.cameraBasis(cam, basis);
     // (`suns`: where its first sun stands at this picture and its second (terrain/two.ts), by the place, the way ahead and the way right; the picture so far, for a disc in it.)
-    const both = suns === null ? null : suns(shown, { g: place.g, t: place.t, right, px, W, H });
+    const both = suns === null ? null : suns(shown, { g: place.g, t: place.t, right, px, W, H, basis, fov });
     if (both !== null) [sun[0], sun[1], sun[2]] = both.first;
     return {
       ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }), ...(both?.nights === undefined ? {} : { nightLights: both.nights }),

@@ -9,12 +9,14 @@ const JOBS = [
   { name: 'one gap to a column', plants: [[NET, '  const o = x * WAITING;\n', '  if (end >= top) return;\n  const o = x * WAITING;\n']] },
   { name: 'walls with their backs to us', fins: true, plants: [[NET, 'if (!above && facesAway(A, at, count)) return;', '']] },
   { name: 'fins as they are', fins: true, plants: [] },
-  { name: 'walls without a foot', plants: [[NET, 'const FOOTING = 12;', 'const FOOTING = 0;'], [NET, 'if (long <= 0.7 && !above) return;', '']] },
+  { name: 'walls without a foot', old: true, plants: [[NET, 'const FOOTING = 12;', 'const FOOTING = 0;'], [NET, 'if (long <= 0.7 && !above) return;', '']] },
 ];
 const apart = (p, q) => Math.abs((p & 255) - (q & 255)) + Math.abs(((p >>> 8) & 255) - ((q >>> 8) & 255)) + Math.abs(((p >>> 16) & 255) - ((q >>> 16) & 255));
-function look({ plants, fins }) {
+function look({ plants, fins, old }) {
   const L = load({ plants });
   L.FIN.READ.on = L.PAPER.on = L.GROUND.on = L.G.NOTED.on = true;
+  // (That wall stood in a lake whose shore has moved with piece E: planted on the shores and in the light there were.)
+  if (old) L.GROUND.shores = L.GROUND.bands = L.GROUND.hour = false;
   if (fins) {
     let cells = 0;
     fly(L, { kind: 'ice', nth: 1, away: 1.02, path: 'drag', frames: 1, skip: 40, W, H, clouds: false }, () => { for (let y = 230; y < H; y += 1) for (let x = 0; x < 110; x += 1) if (L.NET.LAID.what[y * W + x] === 200) cells += 1; });

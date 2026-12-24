@@ -71,8 +71,3 @@ export function inLight(ink: number, heat: number): number {
   const l = lightOfHeat(heat), c = lightsOf(ink), m = [c[0] * l[0], c[1] * l[1], c[2] * l[2]] as const;
   return inkOf(setBright(m, Math.min(0.86, bright(m))));
 }
-/** What a shade leans to: the sky's own colour, as dark as the navy it is under our sun (red, green, blue, 0 to 255). */
-export function shadeUnder(ours: Three, light: number, heat: number): Three {
-  const k = farFrom(heat), a = setBright(skyUnder(TOP, heat, 0), light);
-  return [0, 1, 2].map((i) => ours[i] + (un(a[i]) - ours[i]) * k) as unknown as Three;
-}
