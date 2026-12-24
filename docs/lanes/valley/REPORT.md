@@ -7,7 +7,7 @@ Look at, in this order: `stills/1-feet.png`, `films/walk.mp4` (25 s), `films/dig
 It is a bench in `Temp/valley/`. Nothing of the site is touched. `npm run verify` was not run, for no file the site is built from has changed.
 
 ## What isn't right, first
-1. **It is far too slow for the page.** A picture takes @WALKMS@ seconds (384 x 216, one thread, with three other pictures being made beside it), making the valley about 40. Numbers below.
+1. **It is far too slow for the page.** A picture takes 1.7 seconds (384 x 216, one thread, with three other pictures being made beside it), making the valley about 40. Numbers below.
 2. **The walk's law holds over the whole walk, not at every moment of it.** 2.7 cells in 100 change though the same place is in them (limit 5), but one moment of the twelve measured is over it by itself, in thick grass on the slope (9.3 in 100 of the few cells that could be asked there). Blades thinner than a cell do it. Water and wind are held still for this check: they are things that move.
 3. **The river is wider than the brief's "a few metres":** 11 m from bank to bank, the water itself 7 to 10, half a metre deep in the middle of its reaches and a little over one in the pools. The place was chosen by its slopes, and that is the river that had cut them (39 square km of rain).
 4. **The valley's steep sides are short of small shapes.** The gullies are there now, but between them a slope is still smoother than land is. Beyond the valley's own 2.5 km square the land has a column every 12 m only: from high up it is plainly softer than the valley.
@@ -16,7 +16,10 @@ It is a bench in `Temp/valley/`. Nothing of the site is touched. `npm run verify
 7. **In the ditch:** the water has no mud in it, though it carries earth along; stones lie over the silt that has just settled instead of under it; grass does not fall with the bank it stood on, it goes. The valley runs eight times as fast as the film there, or one would wait more than a minute.
 8. **The stream is hardly shown.** There are three; none is in a still or on the walk.
 9. **Snow** is in the columns and in the rules, but no place in this valley is high enough to have any that one sees.
-10. The sky's dither stands on the screen, as the site has it. The ground's tones do not.
+10. **From the air:** between some 30 and 150 m up the cut bank's edge is a row of small teeth, for the ground's mesh is coarser there than the bank; and from 2 km up the wet lines of the wide land make a net that is finer and more even than real streams are.
+11. Pebbles and tufts grow in, evenly, as one comes near. Nothing pops, but who looks for it on the gravel bank will find it.
+12. The three films were made just before a last small change (the cracks in the rock run straighter); the stills have it.
+13. The sky's dither stands on the screen, as the site has it. The ground's tones do not.
 
 ## How it is made: in the order of causes
 `make.cjs`, each step from the one before it:
@@ -48,8 +51,8 @@ Same bits were proved on one machine and one engine only (Node 22). That another
 | | |
 |---|---|
 | Making the valley | about 40 s: 18 the wide land, 7 the valley's rock, 5 to 6 the river's wandering, the rest small. It can be kept: 142 MB as it lies, unpacked. |
-| A picture of the walk, 384 x 216, 16 looks a cell | @WALKLONG@ |
-| A picture of the way up | @UPLONG@ |
+| A picture of the walk, 384 x 216, 16 looks a cell | 1.7 s in the middle, one in twenty 2.4 s, the longest 5.7 s |
+| A picture of the way up | 1.6 s in the middle, one in twenty 3.1 s, the longest 6.4 s |
 | The first picture at a new place | 4 to 10 s: the ground and every stone near by are worked out then |
 | The ditch, 80 seconds of the valley's time | 1 to 6 s, by how busy the machine is |
 
