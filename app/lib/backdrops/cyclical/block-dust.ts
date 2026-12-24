@@ -2,9 +2,9 @@ import { seeded } from '../starfieldplus/universe';
 import { darkOrHole } from './block-dark';
 import { D, foldsOf, newRails3, P3, railAt, webAt3, type Fields, type Rails3 } from './block-fields';
 import { fallTo, HALF_CUT, type BlockLife } from './block-life';
-import { growthAt, STILL_FROM, universeTime } from './cycle';
+import { STILL_FROM, universeTime } from './cycle';
 import { BY_EDGE, BY_HOLE } from './drawing-in';
-import { CYCLICAL_SEED, FALL, H, hash, LAST_SWALLOW, patchRailsOf, stateAt, W, type Cycle, type HolePlaces } from './rails';
+import { carriedAt, CYCLICAL_SEED, FALL, gentleFrom, H, hash, LAST_SWALLOW, movesAt, nearsOf, patchRailsOf, stateAt, W, type Cycle, type HolePlaces } from './rails';
 
 /**
  * CYCLICAL OMEGA's block (`block.ts`), its dust: what the dark web's threads are laid from (`darkmatter.ts`), by the same roads as the
@@ -46,9 +46,12 @@ export function makeDust(cycle: Cycle & HolePlaces, fields: Fields, life: BlockL
   const { holes, spacing } = life;
   const { drawn } = patchRailsOf(cycle);
   const many = holes.length;
-  const hx = Float64Array.from(holes, (hole) => wrapped(hole.x + hole.px, W));
-  const hy = Float64Array.from(holes, (hole) => wrapped(hole.y + hole.py, H));
-  const hz = Float64Array.from(holes, (hole) => wrapped(hole.z + hole.pz, D));
+  const whole = movesAt(n, STILL_FROM);
+  const ends = carriedAt(n, STILL_FROM);
+  const nears = nearsOf(n);
+  const hx = Float64Array.from(holes, (hole) => wrapped(hole.x + whole * hole.px, W));
+  const hy = Float64Array.from(holes, (hole) => wrapped(hole.y + whole * hole.py, H));
+  const hz = Float64Array.from(holes, (hole) => wrapped(hole.z + whole * hole.pz, D));
   const pulls = Float64Array.from(holes, (hole) => hole.pull);
   let count = 0;
   for (let l = 0; l < layers; l += 1) {
@@ -63,7 +66,7 @@ export function makeDust(cycle: Cycle & HolePlaces, fields: Fields, life: BlockL
         const i = count;
         railAt(fields, rails, i, x, y, z);
         thread[i] = foldsOf(rails, i)[1];
-        webAt3(rails, i, 1);
+        webAt3(rails, i, ends);
         const [px, py, pz] = [wrapped(P3[0], W), wrapped(P3[1], H), wrapped(P3[2], D)];
         let [best, most, away] = [0, -1, 0];
         for (let k = 0; k < many; k += 1) {
@@ -80,7 +83,7 @@ export function makeDust(cycle: Cycle & HolePlaces, fields: Fields, life: BlockL
         owner[i] = best;
         const distance = Math.sqrt(away);
         const start = Math.max(DUST_FROM, holes[best].fall + FALL);
-        const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * luck));
+        const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), nears) * (0.75 + 0.25 * luck));
         if (drawn === null) swallow[i] = start + (LAST_SWALLOW - start) * share;
         else [swallow[i], by[i]] = darkOrHole(drawn, holes[best].joins, px, py, near(pz, D), distance, start, share);
         count += 1;
@@ -109,7 +112,9 @@ export type DustPlaces = { count: number; id: Int32Array; x: Float32Array; y: Fl
 
 export function dustAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f: number, fallen = true): DustPlaces {
   const t = universeTime(f);
-  const g = growthAt(t);
+  const g = movesAt(life.n, t);
+  const gg = carriedAt(life.n, t);
+  const gentle = gentleFrom(life.n);
   const { rails, swallow, owner, by, thread, map, depth } = dust;
   const all = dust.count + map.length;
   const out: DustPlaces = { count: 0, id: new Int32Array(all), x: new Float32Array(all), y: new Float32Array(all), z: new Float32Array(all), owner: new Int16Array(all), swallow: new Float32Array(all), by: new Uint8Array(all), thread: new Uint8Array(all) };
@@ -128,16 +133,16 @@ export function dustAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDu
   for (let i = 0; i < dust.count; i += 1) {
     const left = swallow[i] - t;
     if (left <= 0) continue;
-    webAt3(rails, i, g);
+    webAt3(rails, i, gg);
     if (fallen && left < FALL && by[i] !== BY_EDGE) fallTo(life.holes[owner[i]], g, left);
-    put(i, P3[0], P3[1], P3[2], owner[i], swallow[i], by[i], g >= thread[i]);
+    put(i, P3[0], P3[1], P3[2], owner[i], swallow[i], by[i], gg >= thread[i]);
   }
   // (The map's, where the map has it: at the first cut.)
   const own = stateAt(cycle, Math.min(f, STILL_FROM));
   for (let j = 0; j < map.length; j += 1) {
     const i = map[j];
     if (own.gooIn[i] === 1) continue;
-    put(dust.count + j, own.gooX[i], own.gooY[i], depth[j], cycle.gooOwner[i], cycle.gooSwallow[i], cycle.gooBy[i] === BY_EDGE ? BY_EDGE : BY_HOLE, g >= cycle.goo.d2[i]);
+    put(dust.count + j, own.gooX[i], own.gooY[i], depth[j], cycle.gooOwner[i], cycle.gooSwallow[i], cycle.gooBy[i] === BY_EDGE ? BY_EDGE : BY_HOLE, gg >= cycle.goo.d2[i] || (gentle && cycle.goo.d2[i] === Infinity && gg >= cycle.goo.d1[i]));
   }
   out.count = k;
   return out;

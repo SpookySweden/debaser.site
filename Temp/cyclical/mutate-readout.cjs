@@ -31,6 +31,9 @@ const MUTATIONS = [
   { file: READOUT_FILE, name: 'a cosmos line without its view width', from: 'if (view === null || !(view > 0))\n            return null;', to: '' },
   { file: READOUT_FILE, name: 'a galaxy line without its heart reading', from: 'if (kind === null || across === null || heart === null)', to: 'if (false)' },
   { file: READOUT_FILE, name: 'a dwarf is shown a heart', from: "kind === 'DWARF' ? 'THE MIDDLE' : 'THE HEART'", to: "'THE HEART'" },
+  // THE HOLE IS FAR (2026-12-24).
+  { file: READOUT_FILE, name: 'the corner says how far FROM the heart, not TO it', from: '} TO THE HEART`', to: '} FROM THE HEART`' },
+  { file: READOUT_FILE, name: 'the way down not told in AU at the last', from: 'const au = ly * 63241;', to: 'const au = ly;' },
   { file: READOUT_FILE, name: 'the court line drops the next sun', from: 'return next === null ? from :', to: 'return true ? from :' },
   { name: 'the line drawn among the meters', from: 'children: lines.status', to: "children: lines.status + ' · ' + (where ?? '')" },
   { name: 'the line drawn under the time scale', from: 'inside.galaxy === null ? null', to: 'where === null ? null : (0, jsx_runtime_1.jsx)("div", { "data-time-scale-after": "", children: where })' },

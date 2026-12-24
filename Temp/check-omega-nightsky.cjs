@@ -4,9 +4,11 @@
  * galaxies). Held on the pure law, on every system of two real galaxies, and on pictures the sky itself draws:
  *   1. the law: none far out, whole before you arrive and all the way in, one smooth way between, the same share a roll at most;
  *      no clock, no dice, nothing kept;
- *   2. the hole goes by its distance: smaller from every star farther off, seen from the near ones, out of sight from most;
+ *   2. (THE HOLE IS FAR, 2026-12-24) a great hole is as big as its mass makes it, at its true distance: from no star is it seen, no dark, no light, no bend; and nothing
+ *      draws it off. The law for one that is told no true size stands as it was (`untold`), for the plumes go by it still:
+ *      the hole goes by its distance: smaller from every star farther off, seen from the near ones, out of sight from most;
  *   3. out in the galaxy nothing changes, cell for cell; rolled in and out again, every cell is back;
- *   4. at an ordinary star no hole is drawn; at the nearest it is; flying to it the law lets go;
+ *   4. at an ordinary star no hole is drawn; at the nearest neither, but one told no true size; flying to it the law lets go;
  *   5. the hour: black through the dark ages and the long middle, warm only while the universe draws in, black when it stands still;
  *      no star before the first suns;
  *   6. a small galaxy is soft: no cell of it as bright as a star's;
@@ -29,12 +31,14 @@ const PLANTS = [
   ['the law still winding inside a system', 'faraway.ts', '  whole: 4,', '  whole: -8,'],
   ['the law reaching out into the galaxy', 'faraway.ts', '  from: 30,', '  from: 60,'],
   ['the law in one step, not wound', 'faraway.ts', '  return 1 - gearAlong(n - AWAY.whole, rolls);', '  return n < 17 ? 1 : 0;'],
-  ['the hole left at its size', 'draw-behind.ts', 'mainSize = (grandRadius(grandHole.r) * heartShare) / holeAway(grandHole, gcam);', 'mainSize = grandRadius(grandHole.r) * heartShare;'],
+  ['the hole left at its size', 'draw-behind.ts', 'mainSize = (darkOf(grandHole) * heartShare) / holeAway(grandHole, gcam);', 'mainSize = darkOf(grandHole) * heartShare;'],
   ['an old hole as large as it has grown', 'faraway.ts', ' * grown ** farNow.along', ''],
-  ['the hole listed though it is out of sight', 'draw-holes.ts', 'if (holeLight(hole, grandRadius(hole.r) * heartShare, camera) <= 0) continue;', ''],
+  ['the hole at its old size again', 'hole-far.ts', 'hole.truly === undefined ? grandRadius(hole.r) : drawnIn(hole.truly.dark * COME, hole.truly.gulf) / COME', 'grandRadius(hole.r)'],
+  ['a hole of its true size drawn off as well', 'faraway.ts', '  if (hole.truly !== undefined) return 1;\n', ''],
+  ['the hole listed though it is out of sight', 'draw-holes.ts', 'if (holeLight(hole, darkOf(hole) * heartShare, camera) <= 0 && (hole.truly === undefined || wave <= 0)) continue;', ''],
   ["the hole's middle in the page's colour", 'draw-behind.ts', 'colour, white, black: f.black, light:', 'colour, white, black, light:'],
-  ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = along;'],
-  ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 1 - along : 1;', 'const unlit = 1;'],
+  ['a star passed on the way draws the hole off', 'draw-behind.ts', 'const want = state.visit?.heart === undefined || state.visit.heart.truly !== undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;', 'const want = along;'],
+  ['stars out before the first suns', 'draw-behind.ts', 'const unlit = starless ? 0 : 1;', 'const unlit = 1;'],
   ['the sky warm all through the middle', 'nightsky.ts', 'const drawnIn = at < WIDTH.turn ? 0 :', 'const drawnIn = at < WIDTH.turn ? 0.5 :'],
   ['the darkest grains still specks', 'nightsky.ts', '+ black(x, y + 1) >= 2', '+ black(x, y + 1) >= 0'],
   ['a black disc lit through', 'nightsky.ts', '(dark(was) &&', '(black(x, y) === 2 &&'],
@@ -134,6 +138,8 @@ const still = (p, zoom) => {
   return draw(p);
 };
 const heartOf = (g) => g.holes.find((q) => q.giant === true);
+/** THE HOLE IS FAR: this galaxy's hole as one told no true size, while `fn` runs. */
+const untold = (g, fn) => { const was = g.holes; g.holes = was.map((q) => (q.giant === true ? { ...q, truly: undefined } : q)); try { fn(heartOf(g)); } finally { g.holes = was; } };
 const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
 
 const p = X.omega(L, {});
@@ -143,7 +149,22 @@ const hole = heartOf(g);
 const offOf = (s) => Math.hypot(s.x - hole.x, s.y - hole.y, s.z - hole.z);
 const byOff = g.systems.map((s, k) => [offOf(s), k]).sort((a, b) => a[0] - b[0]);
 
-claim("the hole from a spiral's stars: seen from the near ones, smaller from each farther one, out of sight from most", () => {
+claim('a hole of its true size: from no star is there anything of it, and nothing draws it off', () => {
+  const HF = L.of('starfieldplus/hole-far.ts');
+  assert.ok(hole.truly !== undefined, 'it is told its true size');
+  const dark = HF.darkOf(hole);
+  const by = (d) => ({ x: hole.x, y: hole.y, z: hole.z - d, focal: 330 });
+  for (const [d] of byOff) {
+    assert.ok((dark * 330) / d < 0.01, `from ${d.toFixed(0)} off it is ${((dark * 330) / d).toFixed(4)} cells`);
+    assert.equal(B.holeLight(hole, dark, by(d)), 0, `nor any light of it from ${d.toFixed(0)} off`);
+  }
+  assert.equal(B.holeLight(hole, dark, by(dark * 100)), 1, 'come to, it is all there');
+  const along = A.farNow.along;
+  for (const a of [0, 0.5, 1]) { A.farNow.along = a; for (const [d] of [byOff[0], [dark * 100]]) assert.equal(B.holeAway(hole, by(d)), 1, `it stands where it is, ${a} along`); }
+  A.farNow.along = along;
+  assert.equal(HF.darkOf({ ...hole, r: hole.r * 2.5, born: hole.r }), dark, 'and an old galaxy\'s is no larger drawn: only its mass says');
+});
+claim("the hole (told no true size) from a spiral's stars: seen from the near ones, smaller from each farther one, out of sight from most", () => {
   const focal = 600 * 0.55;
   const cells = (d) => (G.grandRadius(hole.r) * focal) / d / A.awayBy(1, d);
   const [near, middle] = [cells(byOff[0][0]), cells(byOff[byOff.length >> 1][0])];
@@ -158,7 +179,7 @@ claim("the hole is no larger in an old galaxy's night than in a young one's, and
   still(p, 0.05);
   // How wide its dark is, in degrees of the sky.
   const wide = (q) => { const c = SKY.galaxyCameraOf(g); return (G.grandRadius(q.r) / B.holeAway(q, c) / Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z)) * (180 / Math.PI) * 2; };
-  const young = { ...hole, born: undefined };
+  const young = { ...hole, born: undefined, truly: undefined };
   const old = { ...young, r: hole.r * 2.5, born: hole.r };
   assert.ok(Math.abs(wide(old) / wide(young) - 1) < 0.01, `grown to 2.5 times it is no larger in the night sky (${wide(old).toFixed(2)} against ${wide(young).toFixed(2)} degrees)`);
   assert.ok(wide(young) > 0.2 && wide(young) < 4, `a small thing in the sky (${wide(young).toFixed(2)} degrees)`);
@@ -172,7 +193,7 @@ claim("the hole is no larger in an old galaxy's night than in a young one's, and
   NS.ageStars(sky, 1);
   assert.ok(sky.holes[0].r > hole.r * 2 && sky.holes[0].born === hole.r, `it has grown (${sky.holes[0].r.toFixed(1)}) and knows its first size (${sky.holes[0].born})`);
 });
-claim('at an ordinary star no hole is drawn or found; at the nearest it is', () => {
+claim('at an ordinary star no hole is drawn or found, nor at the nearest; one told no true size is, at the nearest', () => {
   stand(p, byOff[byOff.length >> 1][1], 0.05);
   still(p, 0.05);
   assert.equal(A.farNow.along, 1, 'close to a star the law is whole');
@@ -180,9 +201,12 @@ claim('at an ordinary star no hole is drawn or found; at the nearest it is', () 
   turn(byOff[byOff.length >> 1][1]);
   still(p, 0.05);
   assert.equal(G.grand.drawn, false, 'looking straight toward it from an ordinary star, no hole is there');
-  assert.ok(B.holeLight(hole, G.grandRadius(hole.r), X.SIM(L).galaxyCameraOf(g)) === 0, 'nor any of its light');
+  untold(g, (plain) => { assert.ok(B.holeLight(plain, G.grandRadius(plain.r), X.SIM(L).galaxyCameraOf(g)) === 0, 'nor any of its light, told no true size'); });
   stand(p, byOff[0][1], 0.05);
   turn(byOff[0][1]);
+  still(p, 0.05);
+  assert.ok(G.grand.drawn === false && G.grand.on === false, 'looking straight at it from the nearest star, there is no hole and no bend');
+  untold(g, () => {
   still(p, 0.05);
   assert.equal(G.grand.drawn, true, 'from the nearest star it hangs in the sky');
   assert.ok(G.grand.edge > 0.003 && G.grand.edge < 0.06, `and as small as its distance makes it (${((G.grand.edge * 360) / Math.PI).toFixed(1)} degrees across)`);
@@ -194,6 +218,7 @@ claim('at an ordinary star no hole is drawn or found; at the nearest it is', () 
   for (let y = -3; y <= 3; y += 1) for (let x = -3; x <= 3; x += 1) { const c = px[(Math.floor(G.grand.hy) + y) * p.env.w + Math.floor(G.grand.hx) + x]; if (c === E.pixel(0, 0, 0)) dark += 1; else if (c === E.pixel(80, 40, 120)) page += 1; }
   // (A faint ember in a gap of it is the page's colour, as the gap itself is: `on-page.ts`.)
   assert.ok(dark >= 5, `it is black on a violet page too, never the colour of the page (${dark} black cells, ${page} of the page's)`);
+  });
 });
 claim('rolled in to the star and out again, every cell is back; out in the galaxy the law changes no cell', () => {
   const k = byOff[byOff.length >> 1][1];
@@ -263,7 +288,19 @@ claim('a flight from star to star: the sky comes back and draws off again withou
   assert.ok(step <= 0.0201, `in no picture does it go more than a fiftieth of its way (${step.toFixed(3)})`);
   assert.equal(was, 1, 'and there it is whole');
 });
-claim('flying to the hole, the law lets go: no star passed on the way draws it off', () => {
+claim('flying to the hole: come to it, no night is left and nothing draws it off', () => {
+  stand(p, byOff[byOff.length >> 1][1], 1);
+  X.SIM(L).goToHeart(g, 0, p.gv());
+  for (let n = 0; n < 900 && !(n > 5 && g.visit.arrive >= 1); n += 1) { p.skip(1); if (n % 10 === 0) draw(p); }
+  p.skip(120);
+  draw(p);
+  assert.ok(g.visit.heart === hole && g.visit.arrive === 1, 'it is come to');
+  assert.equal(A.farNow.along, 0, `with no star near, no night (${A.farNow.along.toFixed(3)})`);
+  assert.ok(G.grand.on && G.grand.drawn && G.grand.edge > 0.1, `it stands before you (${((G.grand.edge * 360) / Math.PI).toFixed(0)} degrees across)`);
+  // (Whatever star is near: the night falls there, and the hole stays as it is.)
+  assert.equal(B.holeAway(hole, { ...X.SIM(L).galaxyCameraOf(g) }), 1);
+});
+claim('flying to a hole told no true size, the law lets go: no star passed on the way draws it off', () => untold(g, () => {
   stand(p, byOff[byOff.length >> 1][1], 1);
   X.SIM(L).goToHeart(g, 0, p.gv());
   let most = 0;
@@ -275,7 +312,7 @@ claim('flying to the hole, the law lets go: no star passed on the way draws it o
   g.visit.arrive = 1;
   draw(p);
   assert.equal(A.farNow.along, 0, 'arrived, it is as grand as it was, whatever star is near');
-});
+}));
 
 claim("the sky by the universe's hour", () => {
   const at = (minute) => N.skyHour(minute / 60);

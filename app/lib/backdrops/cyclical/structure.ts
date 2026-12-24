@@ -9,7 +9,8 @@ import { anchorPlaces, sortSystems } from './sorts';
 import { fieldFor } from './field';
 import { RED_AGE } from './phase-layer';
 import { varietySteps } from './variety';
-import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
+import { HOLE_FAR } from '../starfieldplus/hole-far';
+import { darkOfSuns, KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
 import type { Cloud } from '../starfieldplus/nebulae';
 import type { SkyField } from '../starfieldplus/starsky';
@@ -148,7 +149,7 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
     { seats: skeleton.seats, trunks: skeleton.edges.map(([a, b]) => [a, b]), roughAt: skeleton.roughAt },
   );
   yield;
-  const grains = yield* lightSteps(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems.slice(0, lay.core));
+  const grains = yield* lightSteps(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.heart?.suns), lay.systems.slice(0, lay.core));
   yield* grainLumpSteps(grains);
   yield;
   const clouds = yield* cloudSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);
@@ -158,7 +159,8 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains, clouds, extra);
   return {
     systems: lay.systems,
-    holes: lay.holes,
+    // THE HOLE IS FAR: the great one at the size its mass gives it.
+    holes: HOLE_FAR.on && spec.heart !== null ? lay.holes.map((hole) => (hole.giant === true ? { ...hole, truly: { dark: darkOfSuns((spec.heart as Heart).suns, LY_PER_UNIT), gulf: lay.gulf } } : hole)) : lay.holes,
     span: lay.span,
     structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span, portrait, cast: spec.cast ?? null, chart },
     portrait,
@@ -225,7 +227,7 @@ function nextSunLy(systems: readonly StarSystem[], k: number, shown: number): nu
  * The quiet readings the corner label's distance line reads (`readout.ts` `whereLine`): the galaxy's kind, width and heart; with
  * a system visited, light-years from the heart (a dwarf's: from the middle) and to the next sun; at a planet, its AU.
  */
-export function structureReadings(s: Structure, systems: readonly StarSystem[], visit: { system: number; planet: number; heart?: unknown } | null, shown: number): Reading[] {
+export function structureReadings(s: Structure, systems: readonly StarSystem[], visit: { system: number; planet: number; heart?: unknown } | null, shown: number, heartLy = 0): Reading[] {
   const quiet = true as const;
   const out: Reading[] = [
     { id: 'kind', label: 'KIND', value: KIND_CODES.indexOf(s.kind), most: 2, quiet },
@@ -235,7 +237,7 @@ export function structureReadings(s: Structure, systems: readonly StarSystem[], 
   const sun = visit === null ? undefined : systems[visit.system];
   if (visit === null || sun === undefined) return out;
   // TO THE HEART looks at the hole itself, whatever system it counts as a visit to.
-  if (visit.heart !== undefined) return [...out, { id: 'heart-ly', label: 'FROM HEART', value: 0, most: Math.max(1, s.acrossLy), quiet }];
+  if (visit.heart !== undefined) return [...out, { id: 'heart-ly', label: 'FROM HEART', value: heartLy, most: Math.max(1, s.acrossLy), quiet }];
   const fromHeart = Math.hypot(sun.x, sun.y, sun.z) * LY_PER_UNIT;
   out.push({ id: 'heart-ly', label: 'FROM HEART', value: fromHeart, most: Math.max(1, s.acrossLy), quiet });
   const next = nextSunLy(systems, visit.system, shown);

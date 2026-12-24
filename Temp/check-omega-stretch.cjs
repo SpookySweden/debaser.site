@@ -766,7 +766,7 @@ for (const gear of [true, false]) {
     engine.step(state, V, env, 1 / 60);
     const hole = state.holes.find((h) => h.giant === true);
     assert.ok(hole, "HOME has a giant hole to stand by");
-    ST.setGalaxyCamera(state, { x: hole.x + GR.radiiOff(GR.grandRadius(hole.r), 16), y: hole.y, z: hole.z, yaw, pitch: 0 });
+    ST.setGalaxyCamera(state, { x: hole.x + GR.radiiOff(at('starfieldplus/hole-far.js').darkOf(hole), 16) /* THE HOLE IS FAR: 16 of its radii as it is drawn */, y: hole.y, z: hole.z, yaw, pitch: 0 });
     UV.aimCamera(state.camera);
     const pixels = new Uint32Array(W * H);
     engine.render(state, V, pixels, palette, env);

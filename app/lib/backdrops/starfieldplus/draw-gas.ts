@@ -2,7 +2,7 @@
 import type { Made } from '../shared/slices';
 import { mix, pixel } from '../engine';
 import { BLOOM, bloomStart } from './bloom';
-import { ARRIVE_AT, GRAND_PLANE, bendPoint, grand, grandRadius, skyX, skyY, skyZ, spot as bent } from './grand';
+import { ARRIVE_AT, GRAND_PLANE, bendPoint, grand, skyX, skyY, skyZ, spot as bent } from './grand';
 import type { Portrait } from './portrait';
 import { cloudLightAt, cloudsAt, drawClouds, drawWisps, noGas, wispInk } from './nebulae';
 import { drawNebulae, NEBULAE } from './nebula/live';
@@ -10,6 +10,7 @@ import { eyeOf } from '../seeing/layers';
 import { WISPS, type Wisps, makeWisps, nearGas, stepWisps } from './wisps';
 import { UNLIT, type UnlitGas, gulfOf as unlitGulf, heatOf, newUnlitGas, ringOf, rippleOf as wellRipple, speedAt, stepUnlit } from './unlitgas';
 import { HEARTGAS } from './heartgas';
+import { darkOf } from './hole-far';
 import { newDeadSuns, withShells } from './deadshells';
 import { type Hush as VeilHush, drawVeils, newVeils, stepVeils } from './heartveil';
 import { GASLIGHT, type Nova, type Shell, newNovas, shellsOf, startNova, stepNovas } from './gaslight';
@@ -325,7 +326,7 @@ export function* drawGas(f: OpenSystems) {
       const wisps = wispsFor(portrait, field.seed, state);
       yield;
       const heart = state.visit?.heart;
-      const nearHeart = heart !== undefined && Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z) < ARRIVE_AT * grandRadius(heart.r);
+      const nearHeart = heart !== undefined && Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z) < ARRIVE_AT * darkOf(heart);
       const look = { palette, colours: chosen, suns: state.systems, sunColour: colourOfSun };
       stepWisps(wisps, {
         camera,
