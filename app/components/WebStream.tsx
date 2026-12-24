@@ -27,6 +27,9 @@ import { densityDrawn, densityFrom, NARROW_PX, type MediaDensity } from '../lib/
 import { densityNow, setMediaDensity, themeOpeningDensity, useMediaDensity } from '../lib/web/media-density-store';
 import { openQueues } from '../lib/audio/queue-window';
 import WebDensityKey from './WebDensityKey';
+import FilmSections from './FilmSections';
+import MediaParts from './MediaParts';
+import { filmPartFrom, isFilmPart, partAddress, partBox, partOfSource, partWords, type FilmPart, type PartId } from '../lib/web/media-parts';
 import WebTvMode, { WebTvHints } from './web-tv/WebTvMode';
 import SplitKey from './SplitKey';
 import { splitYear } from '../lib/web/search-intent';
@@ -43,6 +46,7 @@ import {
   sortOf,
   SOURCE_OPTIONS,
   sourceGroups,
+  boxFromAddress,
   TYPE_OPTIONS,
   withAuthor,
   withFilter,
@@ -153,6 +157,10 @@ export { WebDetails } from './media-card/WebDetails';
  * By date the rows are held back until no source's next page could beat them (live-merge.ts), and LOAD MORE asks
  * the source holding them back; BEST MATCH and POPULAR take one row from each source in turn. Searches only: the
  * plain stream stays newest first.
+ *
+ * PARTS (Luke, 2026-12-24; media-parts.ts): a row of keys under the search line. YOUTUBE, NEWS, PAPERS and BOOKS are the
+ * WHERE FROM filter under a bigger key; MOVIES and SHOWS stand in the list's place, one heading a source (FilmSections.tsx).
+ * A part's press adds to the browser's history, so Back goes to the part before.
  *
  * DEBASER.SITE (Luke, 2026-11-03, when WEB became ARCHIVE, now MEDIA): a search also finds the site's own files, the old
  * archive page's (the media catalogue), listed first under that server's name (site-server.ts, WebSiteFiles.tsx).
@@ -267,6 +275,9 @@ type KeptMedia = {
   origin: Origin;
   /** WEB (site-results.ts), the same way. */
   web: boolean;
+  /** MOVIES or SHOWS, and the words searched within it. */
+  films: FilmPart | null;
+  filmWords: string;
 };
 
 /** The box the page scrolls in: the nearest parent that scrolls, else the page itself. */
@@ -328,6 +339,11 @@ export default function WebStream() {
   // it left, or at plain /media, shows what it showed, at once, with nothing asked (media-keep.ts). Read once, in the browser.
   const [restored] = useState(() => (typeof window === 'undefined' ? null : keptFor<KeptMedia>(params.toString())));
   const back = restored?.state;
+  /** MOVIES or SHOWS (`?part=`), and the words searched within it: the list's place is theirs while one is on. */
+  const [films, setFilms] = useState<FilmPart | null>(() => (back !== undefined ? back.films : filmPartFrom(params.get('part'))));
+  const [filmWords, setFilmWords] = useState(() => (back !== undefined ? back.filmWords : filmPartFrom(params.get('part')) === null ? '' : partWords(params.get('q') ?? '')));
+  // Opened on MOVIES or SHOWS, the address's words are that part's alone: the list underneath is not asked to search them.
+  const [searchParams] = useState(() => (filmPartFrom(params.get('part')) === null ? params : { get: () => null }));
   /** STREAM ART (SPEC-stream-art.md): the saved room canvases instead of the stream (`?art=1`). Any search leaves it. */
   const [art, setArt] = useState(() => back?.art ?? params.get('art') === '1');
   /** YOUR YOUTUBE's own view (Luke, 2026-11-14: "the youtube homepage as header options"), `?home=youtube`, and WATCH LATER's, `?home=later` (SPEC-bring-your-history.md step 2). Any search leaves it. */
@@ -380,17 +396,24 @@ export default function WebStream() {
   // The search and its live merge (use-media-search.ts, shared with the phone's MEDIA screen; R1204-10): the box, what shows,
   // the rows as each source answers, LOAD MORE and the by-date top-up. Back on the page as it was left (M14), it starts as it
   // was and asks nothing. Any new search leaves STREAM ART and YOUR YOUTUBE and drops RELATED, which is asked again beside it.
-  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, emptied, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(params, {
+  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, emptied, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(searchParams, {
     subscribed,
     initial: back,
     onStart: (asked, next, current) => {
       setArt(false);
       setHome(false);
+      setFilms(null);
       setRelated(null);
       setFirstRoundDone(false);
       askRelated(asked, next, current);
     },
   });
+  // The box says the part's words when the page opens on MOVIES or SHOWS.
+  useEffect(() => {
+    if (restored === null && films !== null && filmWords !== '') setDraft(filmWords);
+    // Once, for what the page opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The reader's own FOR YOU history too (SPEC-recommender.md step 3): what they opened, played and read anywhere on the site.
   const history = useHistoryRows();
   const [historyNow] = useState(() => Date.now());
@@ -509,7 +532,7 @@ export default function WebStream() {
     // The MEDIA window's `?mediawin=1` is not the page's: kept, plain /media would take it back after OPEN IN OS (R1202-12).
     const address = window.location.pathname === '/media' ? pageAddress(window.location.search) : (latest.current?.address ?? '');
     latest.current = {
-      state: { art, home, picked, draft, shown, list, pulls, toppedUp, liveIds, cursors, problems, linkOutcome, failed, refusal, related, firstRoundDone, tried, mineShown, origin, web },
+      state: { art, home, picked, draft, shown, list, pulls, toppedUp, liveIds, cursors, problems, linkOutcome, failed, refusal, related, firstRoundDone, tried, mineShown, origin, web, films, filmWords },
       asking: asking.length,
       address,
       scroll: latest.current?.scroll ?? 0,
@@ -545,11 +568,28 @@ export default function WebStream() {
     focus: () => document.getElementById('web-search')?.focus(),
   });
 
+  /** A new entry in the browser's history for a part or its words, so Back returns to what was there. */
+  const pushAddress = (address: string) => {
+    if (address !== `${window.location.pathname}${window.location.search}`) window.history.pushState(window.history.state, '', address);
+  };
+
+  /** A box run from the search line or RECENT: within MOVIES or SHOWS while one is on, else everywhere the box says. */
+  const runBox = (box: string) => {
+    rememberSearch(box);
+    if (films === null) {
+      restart(box);
+      return;
+    }
+    const words = partWords(box);
+    pushAddress(partAddress(films, words));
+    setFilmWords(words);
+    setDraft(words);
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     suggest.close();
-    rememberSearch(draft);
-    restart(draft);
+    runBox(draft);
   };
 
   // SEARCH, phase 2 (SPEC-media-redesign.md): simple by default, an ADVANCED workspace on a key, the filters as chips, RECENT.
@@ -578,7 +618,7 @@ export default function WebStream() {
 
   /** A SOURCE or TYPE key: the filter is written into the box (so the two never disagree) and the search runs. */
   /** A press that changes nothing (the choice already on, the same search already showing) asks no source again. */
-  const alreadyShowing = (box: string) => !art && !home && picked === null && JSON.stringify(requestFor(box)) === JSON.stringify(shown);
+  const alreadyShowing = (box: string) => films === null && !art && !home && picked === null && JSON.stringify(requestFor(box)) === JSON.stringify(shown);
 
   const pickFilter = (key: FilterKey, value: string) => {
     const next = withFilter(draft, key, value);
@@ -641,6 +681,7 @@ export default function WebStream() {
     setDraft(next);
     // PICKS is a filter too (Luke, 2026-11-14): RESET goes back to ALL. So is ORIGIN.
     if (picked !== null) setPicked(null);
+    setFilms(null);
     setOrigin('all');
     setWeb(false);
     // YOUR YOUTUBE and WATCH LATER stand in the list's place, so ALL leaves them too.
@@ -651,7 +692,8 @@ export default function WebStream() {
 
   /** PICKS (Luke, 2026-11-14: "the reccomended and discover need to also be filters"): ALL, RECOMMENDED or DISCOVER. */
   const choosePicks = (next: 'recommended' | 'discover' | null) => {
-    if (next === picked && !art && !home) return;
+    if (next === picked && !art && !home && films === null) return;
+    setFilms(null);
     // RECOMMENDED and DISCOVER are lists of their own: ORIGIN does not stand behind them.
     if (next !== null) setOrigin('all');
     setPicked(next);
@@ -670,7 +712,8 @@ export default function WebStream() {
   const openKino = () => {
     const next = withFilter(draft, 'in', 'kino');
     setDraft(next);
-    const leaving = art || home || picked !== null;
+    const leaving = art || home || picked !== null || films !== null;
+    setFilms(null);
     setOrigin('all');
     setPicked(null);
     if (leaving || JSON.stringify(requestFor(next)) !== JSON.stringify(shown)) restart(next);
@@ -678,9 +721,10 @@ export default function WebStream() {
 
   /** An ORIGIN key: it leaves RECOMMENDED / DISCOVER, YOUR YOUTUBE and STREAM ART (lists of their own) so the key never only lights up over a list it does not apply to. */
   const chooseOrigin = (next: Origin) => {
-    const leaving = art || home || picked !== null;
+    const leaving = art || home || picked !== null || films !== null;
     setOrigin(next);
     if (!leaving) return;
+    setFilms(null);
     setPicked(null);
     setHome(false);
     setArt(false);
@@ -692,6 +736,7 @@ export default function WebStream() {
   const toggleHome = (which: Exclude<HomeView, false>) => {
     const next: HomeView = home === which ? false : which;
     if (next) setOrigin('all');
+    setFilms(null);
     setHome(next);
     setArt(false);
     setPicked(null);
@@ -750,6 +795,73 @@ export default function WebStream() {
   );
 
   const boxFilters = parseWebSearch(draft);
+  /** MOVIES or SHOWS: every other view gives way, and the box keeps the words alone. */
+  const openFilms = (part: FilmPart, words: string) => {
+    setArt(false);
+    setHome(false);
+    setPicked(null);
+    setOrigin('all');
+    setFilms(part);
+    setFilmWords(words);
+    setDraft(words);
+  };
+  /** Back to the list, saying what `box` says; searched again only if that is not what it already shows. */
+  const openList = (box: string) => {
+    setFilms(null);
+    setArt(false);
+    setHome(false);
+    setPicked(null);
+    setOrigin('all');
+    setDraft(box);
+    if (JSON.stringify(requestFor(box)) !== JSON.stringify(shown)) restart(box);
+  };
+  /** The part in use; null when the list on screen is none of them. */
+  const partNow: PartId | null = films ?? (art || home || picked !== null ? null : partOfSource(boxFilters.source));
+  /** A part's key: that part; pressed again (or ALL), everything, as `[ ALL ]` always did. */
+  const choosePart = (part: PartId) => {
+    if (part === 'all' || part === partNow) {
+      pushAddress(partAddress('all', partBox('all', draft)));
+      resetFilters();
+      return;
+    }
+    pushAddress(partAddress(part, draft));
+    if (isFilmPart(part)) openFilms(part, partWords(draft));
+    else openList(partBox(part, draft));
+  };
+  /** Back and Forward: the page follows the address it lands on. */
+  const followAddress = () => {
+    if (window.location.pathname !== '/media') return;
+    const now = new URLSearchParams(window.location.search);
+    const part = filmPartFrom(now.get('part'));
+    const list = now.get('list');
+    if (part !== null) openFilms(part, partWords(now.get('q') ?? ''));
+    else if (now.get('art') === '1') {
+      openList(boxFromAddress(now));
+      setArt(true);
+    } else if (homeFrom(now.get('home'))) {
+      setFilms(null);
+      setArt(false);
+      setPicked(null);
+      setHome(homeFrom(now.get('home')));
+    } else if (list === 'recommended' || list === 'discover') {
+      setFilms(null);
+      setArt(false);
+      setHome(false);
+      setPicked(list);
+    } else {
+      openList(boxFromAddress(now));
+      setOrigin(originFrom(now.get('origin')));
+    }
+  };
+  const follow = useRef(followAddress);
+  useEffect(() => {
+    follow.current = followAddress;
+  });
+  useEffect(() => {
+    const onPop = () => follow.current();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   /** VIEW (media-view.ts): how the lists below are laid out, kept in this browser. */
   const view = useMediaView();
   /** The kind whose cards the reader sent back to the uniform grid (null: none). */
@@ -857,7 +969,7 @@ export default function WebStream() {
   const browsed = shown.kind === 'link' ? null : shown.filters;
   const nextSeed =
     // A READING kind with nothing in it searches nowhere else for a word: it just says so.
-    browsing && browsed !== null && impossible === null && empty && !emptied && !busy && !failed && !isReadingSource(browsed.source)
+    films === null && browsing && browsed !== null && impossible === null && empty && !emptied && !busy && !failed && !isReadingSource(browsed.source)
       ? pickSeed({ kino: browsed.source === 'kino', kind: browsed.type }, taste, tried, openedAt)
       : null;
   useEffect(() => {
@@ -869,10 +981,11 @@ export default function WebStream() {
   }, [nextSeed]);
 
   const nothingOn = nothingOnBase && nextSeed === null;
-  const kinoOn = !art && !home && picked === null && boxFilters.source === 'kino';
+  const kinoOn = films === null && !art && !home && picked === null && boxFilters.source === 'kino';
   /** ALL is on when nothing narrows the page; SHOWING says what does, once something does. */
-  const allOn = !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null && !web && (originNow === 'all' || !originApplies);
-  const inUse = (!home && (hasFilters(boxFilters) || art || picked !== null || (originNow !== 'all' && originApplies) || web)) || boxFilters.sort !== undefined;
+  const allOn = films === null && !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null && !web && (originNow === 'all' || !originApplies);
+  // MOVIES and SHOWS say what they are in their own key and first line.
+  const inUse = films === null && ((!home && (hasFilters(boxFilters) || art || picked !== null || (originNow !== 'all' && originApplies) || web)) || boxFilters.sort !== undefined);
 
   /**
    * YOUR YOUTUBE's view (Luke, 2026-11-14; WebYouTubeHome.tsx): the reader's YouTube, laid out by VIEW (GRID by choice),
@@ -907,11 +1020,11 @@ export default function WebStream() {
   const sectionNow = foldedAll === null ? null : sectionCounts(foldedAll);
   const foldedShown = foldedAll === null ? null : inSection(foldedAll, section);
   /** FROM YOUR BROWSING or KEPT IN BROWSER pressed: their cards stand in the results, found by the words searched (originWords). */
-  const originList = (originNow === 'browsing' || originNow === 'kept') && originApplies && !home && !art && picked === null;
+  const originList = (originNow === 'browsing' || originNow === 'kept') && originApplies && films === null && !home && !art && picked === null;
   /** The badges count the page's own read, so only while that read is the list on the screen: not the ranked feed, a pick, YOUR YOUTUBE, STREAM ART or an ORIGIN list. */
-  const badgesOn = folded === null && !home && !art && picked === null && !originList;
+  const badgesOn = folded === null && films === null && !home && !art && picked === null && !originList;
   // WEB's pages: asked beside MEDIA's own search, only while its results are the list on the screen, and never waited for.
-  const webOn = web && !home && !art && picked === null && !originWaiting && !originList;
+  const webOn = web && films === null && !home && !art && picked === null && !originWaiting && !originList;
   const webNow = webAsk(shown);
   const sites = useSites(webOn ? webNow.words : null, webTurn);
   const sitesFound = sites.answer !== null && 'sites' in sites.answer && sites.answer.sites.length > 0;
@@ -1063,12 +1176,11 @@ export default function WebStream() {
         </div>
       ) : null}
 
+      <MediaParts on={allOn ? 'all' : partNow === 'all' ? null : partNow} onPart={choosePart} />
+
       {/* The one row (Luke, 2026-12-17: "search plus one row"): what to look at, the CALM / DENSE key, and OPTIONS, behind which FILTERS, VIEW and ORDER wait. */}
       <div className="mb-2 space-y-1">
         <div className="flex flex-wrap items-center gap-2" data-top-row>
-          <button type="button" onClick={resetFilters} aria-pressed={allOn} className={allOn ? FILTER_KEY_ON : FILTER_KEY} data-all-key {...explain('Shows everything: no filter, no pick, not KINO or YOUR YOUTUBE.', 'Takes you back to the whole of MEDIA, keeping the words in the search box.')}>
-            {allOn ? 'ALL' : '[ ALL ]'}
-          </button>
           {YOUTUBE_LINK_ON ? (
             <button type="button" onClick={() => toggleHome('youtube')} aria-pressed={home === 'youtube'} aria-label="Your YouTube: new videos from your channels, and your likes" {...explain(home === 'youtube' ? 'Leaves YOUR YOUTUBE, back to the search or feed.' : 'Shows YOUR YOUTUBE: new videos from the channels you follow there, and your likes.', 'Read from your own YouTube once you link it. Only you see it.', NOTE.account)} className={home === 'youtube' ? FILTER_KEY_ON : FILTER_KEY} data-youtube-home-key>
               {home === 'youtube' ? 'YOUR YOUTUBE' : '[ YOUR YOUTUBE ]'}
@@ -1346,7 +1458,7 @@ export default function WebStream() {
         <div className="mb-1" data-search-state>
           <ReadAsLine box={draft} />
           <SearchChips box={draft} onBox={applyChip} {...(web ? webChips(draft) : {})} />
-          {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
+          {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { setDraft(box); runBox(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
         </div>
       </div>
 
@@ -1355,7 +1467,15 @@ export default function WebStream() {
           WEB IS ON, BUT NOT FOR THIS LIST. IT SHOWS BESIDE WHAT A SEARCH FINDS.
         </p>
       ) : null}
-      {home === 'later' ? (
+      {films !== null ? (
+        <FilmSections
+          part={films}
+          words={filmWords}
+          cardListClass={viewListClass(view)}
+          renderCard={(item) => <WebRow key={item.id} item={{ ...item, alsoOn: [] } as WebStreamItem} extraHosts={extraHosts} found onCreator={searchCreator} />}
+          renderTitle={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)}
+        />
+      ) : home === 'later' ? (
         <WatchLaterShelf
           page
           listClass={viewListClass(view)}

@@ -288,6 +288,10 @@ export function getMockWebRepository(): WebRepository {
     async mediaTitles(ids) {
       return MOCK_MEDIA_ITEMS.filter((item) => ids.includes(item.id)).map((item) => ({ ...item }));
     },
+    async serverTitles(max) {
+      await mockWait();
+      return [...MOCK_MEDIA_ITEMS].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, max).map((item) => ({ ...item }));
+    },
     async getItemByExternal(platform, externalId) {
       const item = MOCK_WEB_ITEMS.find((candidate) => candidate.platform === platform && candidate.externalId === externalId);
       return item === undefined ? null : { ...item };
