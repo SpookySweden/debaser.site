@@ -4,8 +4,9 @@ For pieces B, D, F and G. Bench, to read, never to merge: `Temp/paper-fits/` on 
 **A sheet is something that LIES there:** rock at the bottom, soil on it, grass on the soil, wood on the grass; sand, water, ice and snow where they have come to lie. An edge means something is there: one thing ends and another begins, or the land really falls. Never because a height was passed.
 
 ## 1. LIGHT
+- For the light no slope counts as more than one in one, or the steepest sunny ground breaks into crumbs.
 - The land's slope is read BROAD (five cells to each side near the ground, seven from orbit; never finer than 0.00036 radii) and cut in three: turned to the sun, neither, turned away. Two clean borders, no gradient. That is what a cut-paper relief map does, and it works from orbit down.
-- From orbit the relief is counted steeper than it is (6 times, going to 1 by 0.0004 radii a cell), as every relief map does, or a planet is smooth.
+- From orbit the relief is counted steeper than it is (6 times, going evenly down to its near figure, 2.5 times, by 0.0004 radii a cell; NEAR.md, 5), as every relief map does, or a planet is smooth.
 - The sun is taken as no higher than 40 degrees for SHAPE, in its true direction. So noon has shape too. **Shadows** thrown go by its true height, and not under the horizon.
 - A thrown shadow and a slope turned away are ONE tone, so they join into one shape and never cross in the open. (Near the ground shade has three steps of its own: NEAR.md, 5.)
 - Shade is 1.3 to 2.2 times darker than plain, sunlit 1.5 times lighter (sand and snow less: nothing glares).
@@ -118,4 +119,13 @@ In sheets of 0.1 of height. An edge is drawn standing when it is over a cell tal
 | AIRLESS, METAL | dust light and dark, rock; no blue, no green | grey, rose or steel; round shade in every crater |
 
 ## 8. Leaves by their sun
-What lives has its colour from its sun, by KIND: green, olive and bronze, near black, pale yellow-green. Woods always a step darker than grass; water chosen last. The sheet and the numbers follow in FEEDBACK.md before piece D opens.
+What lives has the colour its sun gives it. Drawn and seen: white sun green; orange olive and bronze; red nearly black, with a breath of wine and violet; hot pale yellow-green. Luke, of leaves nearly black under a red sun: "is dark makes sense". Of 256 worlds with something growing 62 have a red sun (heat under 0.1), 44 an orange one (0.1 to 0.2), 79 one of 0.2 to 0.5, 71 a hotter one.
+**The law** (`Temp/paper-fits/suns.cjs`, `under(heat)`; made once for a world, never within a picture). **It takes the place of the one fixed table for what lives, and of "water last" as part 2 has it:**
+1. The ink goes by the kind, never by which kind is commonest, so no plain flips between two suns a hair apart.
+2. Woods a clear step under grass everywhere; needle a step under broadleaf.
+3. Fresh water last, always blue, at least 1.6 from every living ground, then as far from crust as it can be. So the gap between grass and woods is 1.6 twice over, and water lies in it; under the reddest suns it lies above them all.
+4. What is not alive steps out of the way: rock paler under a red sun, crust darker under a hot one.
+5. Leaves stop darkening at 0.05. From 0.3 to 0.5 nothing turns.
+
+Computed over 101 suns, from the table and not from pictures: water against all six living kinds never under 1.60; grass against broadleaf never under 1.49; broadleaf against needle never under 1.29 (red suns; 1.5 from 0.1 up). Near the ground the drawing lifts dark inks so that form can be read; under a red sun it lifts them less, or near black turns to wine. Under suns like ours woods are darker than in part 2's table (0.072, not 0.12).
+**Not known:** dry grass in a picture; night, dusk and cloud under a red sun; two suns of unlike heat; whether a red sun should redden sand and snow.

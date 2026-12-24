@@ -195,6 +195,8 @@ export type StarState = {
   airRate?: number;
   /** OMEGA: how much of its own slow turn the view round a sun or a world has: 1, and softly down to 0 while time is paused (`timeStands`). */
   turns?: number;
+  /** The view does not turn by itself at all: somebody waits in it for its first light (`../cyclical/dive.ts` `waitStep`). */
+  waits?: boolean;
   /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
   weather: Weather;
   /** STORMS YOU CAN FOLLOW (R1205-20, `./storms.ts`): the followed planet's, in OMEGA only (none are watched in STARFIELDPLUS). */

@@ -63,8 +63,8 @@ const STEEP_NEAR = 2.5;
 const STEEP_FAR = 6;
 const SUN_MOST = 0.64;
 const SUN_LEAST = 0.34;
-/** Never read off a finer map than this one (its samples 0.0005 radii apart), and always off one broader than the tile's own. */
-const LIGHT_FINEST = 8;
+/** Near the ground read off ONE map, its samples 0.002 radii apart (no finer than 0.0014: the coordinator's ruling, the one the great steps will use, so that a wall and its slope agree); higher up off a map broader than the tile's own. */
+const LIGHT_FINEST = 6;
 const LIGHT_UP = 1;
 /** Maps this broad (from orbit) read half of it a map broader still. */
 const LIGHT_BROAD = 4;
@@ -166,6 +166,9 @@ export type Net = {
   gLow: Float32Array;
   gTop: Float32Array;
   gOne: Uint8Array;
+  /** ...and how far the land in them bends off one flat piece (heights): laid as one while that can't be seen. */
+  gBend: Float32Array;
+  bBend: Float32Array;
   bLow: Float32Array;
   bTop: Float32Array;
   bOne: Uint8Array;
@@ -282,7 +285,7 @@ function netOf(t: Tile): Net {
   b = {
     t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN), lie: NONE, dark: new Float32Array(NN), lit: new Float32Array(NN), upLit: new Float32Array(NN), thrown: new Float32Array(NN), upThrown: new Float32Array(NN),
     pond: null, upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), peak: new Float32Array(N2), upPeak: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2), upLake: new Float32Array(N2),
-    broad: new Float32Array(N2), upBroad: new Float32Array(N2), tone: new Float32Array(N2), upTone: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), bLow: new Float32Array(16), bTop: new Float32Array(16), bOne: new Uint8Array(16),
+    broad: new Float32Array(N2), upBroad: new Float32Array(N2), tone: new Float32Array(N2), upTone: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), gBend: new Float32Array(N2 / 4), bBend: new Float32Array(16), bLow: new Float32Array(16), bTop: new Float32Array(16), bOne: new Uint8Array(16),
     key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cu: 0, cv: 0, at0: -1, cast: NaN, used: V.frame,
   };
   const { at, h, up, wet, upWet, kinds } = b;
@@ -323,7 +326,7 @@ function netOf(t: Tile): Net {
       b.upShare = o === null ? b.share : kinds.map((kind) => asDrawn(shareOf(os.about, kind, oi, oj, 1)));
     }
   }
-  const { low, top, how, mask, lake, upLake, bend, broad, upBroad } = b;
+  const { low, top, how, mask, lake, upLake, bend, broad, upBroad, gBend, bBend } = b;
   const q = aboutOf(t);
   const R = q.rise ?? risesOf(q);
   // (And its parent's: what the step between sheets goes by glides from map to map as the heights do.)
@@ -398,6 +401,8 @@ function netOf(t: Tile): Net {
     broad[p] = Math.max(1e-6, inTile(R, 1, 0, q, am, cm));
     upBroad[p] = q2 === q ? broad[p] : Math.max(1e-6, inTile(R2, 1, 0, q2, am, cm));
   }
+  for (let g = 0; g < N2 / 4; g += 1) gBend[g] = Math.max(bendOver(h, ((g / 8) | 0) * 4 * N + (g & 7) * 4, 1), bendOver(up, ((g / 8) | 0) * 4 * N + (g & 7) * 4, 1));
+  for (let g = 0; g < 16; g += 1) bBend[g] = Math.max(bendOver(h, (g >> 2) * 8 * N + (g & 3) * 8, 2), bendOver(up, (g >> 2) * 8 * N + (g & 3) * 8, 2));
   // (Only sheets that stand ask how far the land comes over their cut.)
   if (stepped()) for (const [A, out] of [[h, b.peak], [up, b.upPeak]] as const) for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
     let most = -9;
@@ -535,6 +540,7 @@ function lightOf(t: Tile, lie: Float32Array, level: number, sun: Float32Array, s
       let e = to * steep;
       // (Straight light falls off again on a slope steeper than one: held there, or the sunniest wall wavers.)
       if (e > 1) e = 1;
+      else if (e < -1) e = -1;
       GRID[k] = (1 + (e * Math.sqrt(1 - s * s)) / s) / Math.sqrt(1 + e * e);
     }
   }
@@ -598,6 +604,16 @@ function asDrawn(A: Float32Array): Float32Array {
   for (let j = 0; j < N; j += 2) for (let i = 1; i < N; i += 2) A[j * N + i] = (A[j * N + i - 1] + A[j * N + i + 1]) / 2;
   for (let j = 1; j < N; j += 2) for (let i = 0; i < N; i += 1) A[j * N + i] = (A[(j - 1) * N + i] + A[(j + 1) * N + i]) / 2;
   return A;
+}
+/** How far the land over a square of 4 x 4 places (each `on` apart, from place k) lies off the straight piece between its four corners. */
+function bendOver(A: Float32Array, k: number, on: number): number {
+  const a = A[k], b = A[k + 4 * on], c = A[k + 4 * on * N], d = A[k + 4 * on * (N + 1)];
+  let most = 0;
+  for (let y = 0; y <= 4; y += 1) for (let x = 0; x <= 4; x += 1) {
+    const at = ((a * (4 - x) + b * x) * (4 - y) + (c * (4 - x) + d * x) * y) / 16, off = Math.abs(A[k + (y * N + x) * on] - at);
+    if (off > most) most = off;
+  }
+  return most;
 }
 /** What the engine leaves where there is ground, before the net is laid over it. */
 export const HOLE = 0x00010203;
@@ -831,16 +847,8 @@ const POWER = Float64Array.from({ length: 24 }, (_, n) => 2 ** (n - 20));
 /** How far a patch at that distance has gone from its parent's map (0) to its own (1), in eighths: an edge moves by a quarter of a cell at a time. */
 const glide = (n: number, level: number): number => {
   const m = smooth((tL[n] - level - 0.2) / 0.6);
-  return (8 * (m > tOwn[n] ? m : tOwn[n]) + 0.5) | 0;
+  return (8 * m + 0.5) | 0;
 };
-/**
- * SAND NEAR THE GROUND. It is so flat that a hair's difference between two maps carries an edge far over the land: while one went over into the other whole lines wandered (4.3% of the edges in a third of a doubling,
- * the brief's limit is 2). So there each piece keeps to its own map (`tOwn`, from this far off to nearer), and the maps are a little coarser, so that they change hands less often: half the pieces, and as much drawn as paper had.
- */
-let sandy = false;
-const SAND_OWN = 0.13;
-const SAND_FINE = -0.7;
-const tOwn = new Float32Array(TAB + 2);
 /** How far the sheets stand up as steps there (0: the land lies as it lies, and only its light says its shape; 1: whole). */
 const tStand = new Float32Array(TAB + 2);
 
@@ -903,7 +911,7 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
   MEMO[slot] = c;
   return c;
 }
-/** How deep a slope's shade is (a share of `cool`): about twice as dark as plain. */
+/** THE SHADE, one tone, and this its one place (piece C makes three of it): how deep it is (a share of `cool`), about twice as dark as plain. */
 const SHADE_DEEP = 0.75;
 const linear = (v: number): number => ((v / 255) ** 2.2);
 /** An ink in full sun: half as light again as it is, pale ground less, so that nothing glares; toward a warm white. */
@@ -1006,7 +1014,7 @@ function intoGap(x: number, z: number, what: number, label: number, inkAt: (x: n
   const gap = end - r, under = gapFoot[x];
   if (gap > 0) {
     const own = (z - under) * PATCH.tall, rises = what !== 2 && own > 0.3 * (end + 1 - LOW[x]), tall = rises ? wallOf(own, end + 1 - LOW[x]) : 0;
-    if (!rises && gap > MISSED && gap >= e - top) {
+    if ((!rises || PATCH.stand <= 0) && gap > MISSED && gap >= e - top) {
       // (Something nearer is still to come under it: of the two gaps left, the longer stays open.)
       gapTop[x] = r + 1;
       gapOver[x] = z;
@@ -1209,11 +1217,12 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
       const c = tall <= WALL_FROM ? ink : C.blend(ink, wall, wallShare(tall));
       // (Where no sheet stands a column alone that rises is a post all the same.)
       if (r >= e && (tall > WALL_FROM || (rises && PATCH.stand <= 0 && gap > POST))) noteWall(x, e, r, ink);
-      const miss = !rises && gap > MISSED;
+      // (Land that lies as it lies has no cliff: any gap there is some nearer land still to come.)
+      const miss = gap > MISSED && (!rises || PATCH.stand <= 0);
       if (miss) openGap(x, e, r, under, 99, 0, z, what === 2 ? 0 : wall === 0 ? (wall = inkFor(1, k, bed, shaded, sun)) : wall, ink);
       else if (tall > WALL_FROM && r - e >= MISSED && z - under > ONE_STEP * PATCH.thin) openGap(x, e, r, under, z, walls, z, wall, ink);
       for (; r >= e; r -= 1, i -= W) {
-        out[i] = miss && what !== 2 ? beside(x, r, i, ink) : c;
+        out[i] = miss && !rises && what !== 2 ? beside(x, r, i, ink) : c;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
       }
     }
@@ -1287,11 +1296,12 @@ function dusk(A: Float32Array, at: number, count: number, z: number, from: numbe
       const c1 = tall <= WALL_FROM ? ink : C.blend(ink, inkAt(x, e, 1), wallShare(tall));
       // (Where no sheet stands a column alone that rises is a post all the same.)
       if (r >= e && (tall > WALL_FROM || (rises && PATCH.stand <= 0 && gap > POST))) noteWall(x, e, r, ink);
-      const miss = !rises && gap > MISSED;
+      // (Land that lies as it lies has no cliff: any gap there is some nearer land still to come.)
+      const miss = gap > MISSED && (!rises || PATCH.stand <= 0);
       if (miss) openGap(x, e, r, under, 99, 0, z, what === 2 ? 0 : inkAt(x, e, 1), ink);
       else if (tall > WALL_FROM && r - e >= MISSED && z - under > ONE_STEP * PATCH.thin) openGap(x, e, r, under, z, walls, z, inkAt(x, e, 1), ink);
       for (; r >= e; r -= 1, i -= W) {
-        px[i] = miss && what !== 2 ? beside(x, r, i, ink) : c1;
+        px[i] = miss && !rises && what !== 2 ? beside(x, r, i, ink) : c1;
         if (laid) { laidWhat[i] = tall > 2 ? 200 : label; laidHigh[i] = tall > 0 ? under + ((z - under) * (first - r + 0.5)) / Math.max(1, gap) : z; }
       }
     }
@@ -1668,7 +1678,7 @@ function visit(t: Tile): void {
   const a = t.a0 + t.side / 2, c = t.b0 + t.side / 2;
   t.used = V.frame;
   const want = tL[far(off)] - t.level;
-  if (want < SOONER || t.level >= MOST_LEVEL - 1) {
+  if (want < SOONER - MOVE.ahead || t.level >= MOST_LEVEL - 1) {
     DRAWN.push(t);
     tile(netOf(t), -1);
     return;
@@ -1800,7 +1810,7 @@ function tile(b: Net, quarter: number): void {
         }
         continue;
       }
-      if (b.bOne[J * 4 + I] >= (above ? 1 : 2) && !rim(at, mid * 3, r * 4) && patch(b, J * 4 * S + I * 4, J * 8 * N + I * 8, 8, b.bLow[J * 4 + I], b.bTop[J * 4 + I], 0, 0)) continue;
+      if (asOne(b.bOne[J * 4 + I], b.bBend[J * 4 + I], at, mid) && !rim(at, mid * 3, r * 4) && patch(b, J * 4 * S + I * 4, J * 8 * N + I * 8, 8, b.bLow[J * 4 + I], b.bTop[J * 4 + I], 0, 0)) continue;
       // (Sixteen patches by their own slope.)
       let cu1 = cu, cv1 = cv;
       if (!above) {
@@ -1815,6 +1825,14 @@ function tile(b: Net, quarter: number): void {
     }
   }
 }
+/** Whether patches alike in kind and light are laid as one piece: seen from above always; where sheets stand only on level land; else as long as the land bends under a cell off it. */
+function asOne(one: number, bend: number, A: Float32Array, mid: number): boolean {
+  if (one === 0 || above) return one > 0;
+  if (stepped()) return one > 1;
+  const x = A[mid * 3] - CAM[0], y = A[mid * 3 + 1] - CAM[1], z = A[mid * 3 + 2] - CAM[2];
+  return bend * tTall[far(Math.sqrt(x * x + y * y + z * z))] < FLAT_ENOUGH;
+}
+const FLAT_ENOUGH = 0.6;
 /** Four patches of a net, `r` half a patch's width. */
 /** Whether a square lies over the world's rim: laid as one flat piece there, its far half folded back over the near one, a black notch in the day side. */
 function rim(A: Float32Array, mid: number, rr: number): boolean {
@@ -1830,7 +1848,7 @@ function four(b: Net, jj: number, ii: number, r: number, cu: number, cv: number)
   const { at } = b;
   const g = (jj * S) / 2 + ii;
   if (hidden(at, ((jj * 4 + 2) * N + ii * 4 + 2) * 3, r * 2, b.gTop[g])) return;
-  if (b.gOne[g] >= (above ? 1 : 2) && !rim(at, ((jj * 4 + 2) * N + ii * 4 + 2) * 3, r * 2) && patch(b, jj * 2 * S + ii * 2, jj * 4 * N + ii * 4, 4, b.gLow[g], b.gTop[g], 0, 0)) return;
+  if (asOne(b.gOne[g], b.gBend[g], at, (jj * 4 + 2) * N + ii * 4 + 2) && !rim(at, ((jj * 4 + 2) * N + ii * 4 + 2) * 3, r * 2) && patch(b, jj * 2 * S + ii * 2, jj * 4 * N + ii * 4, 4, b.gLow[g], b.gTop[g], 0, 0)) return;
   for (let pj = 0; pj < 2; pj += 1) {
     const j = jj * 2 + nth(pj, 2, cv - jj * 2);
     for (let pi = 0; pi < 2; pi += 1) {
@@ -1998,6 +2016,36 @@ const landAt = (b: Net, c: number, m: number): number => {
 
 /* ------------------------------------------------------------------ a picture */
 
+/**
+ * ON THE MOVE a coarser cut is enough: by how fast the ground goes by (how many times its own height over the land the eye goes in a second) the maps are read up to FAST of a level coarser, and as it slows they glide
+ * back to the finer ones. It comes and goes over SETTLES seconds, never at once.
+ */
+const FAST = 0.5;
+const FLOW_FROM = 0.35;
+const FLOW_WHOLE = 1.3;
+const SETTLES = 0.35;
+/** Coming down, the finer tiles are asked for so much sooner (seconds ahead of when they are wanted), up to AHEAD_MOST of a level. */
+const AHEAD = 0.3;
+const AHEAD_MOST = 0.45;
+const MOVE = { x: 0, y: 0, z: 0, high: 0, clock: NaN, by: 0, ahead: 0, wt: null as WorldTiles | null };
+export const moving = (): number => MOVE.by;
+function howFast(high: number): void {
+  const dt = V.clock - MOVE.clock;
+  const flow = Math.sqrt((CAM[0] - MOVE.x) ** 2 + (CAM[1] - MOVE.y) ** 2 + (CAM[2] - MOVE.z) ** 2) / (Math.max(1e-6, high) * dt);
+  if (MOVE.wt !== V.wt || !(dt >= 0) || dt > 0.6) MOVE.by = MOVE.ahead = 0;
+  else if (dt > 0) {
+    MOVE.by += (FAST * smooth((flow - FLOW_FROM) / (FLOW_WHOLE - FLOW_FROM)) - MOVE.by) * (1 - Math.exp(-dt / SETTLES));
+    if (MOVE.by < 0.004) MOVE.by = 0;
+    const down = Math.log2(Math.max(1e-6, MOVE.high) / Math.max(1e-6, high)) / dt;
+    MOVE.ahead = down <= 0 ? 0 : Math.min(AHEAD_MOST, down * AHEAD);
+  }
+  MOVE.x = CAM[0];
+  MOVE.y = CAM[1];
+  MOVE.z = CAM[2];
+  MOVE.high = high;
+  MOVE.clock = V.clock;
+  MOVE.wt = V.wt;
+}
 /** Before a picture's samples are read for the ground: whose kinds are whose, the shadows of what was drawn last, and what lies just past the picture's edges asked for. */
 export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
   V = v;
@@ -2079,10 +2127,11 @@ export function netDraw(v: PaperView, c: NetView): void {
   CAM[12] = c.focal;
   CAM[13] = c.cx - 0.5;
   CAM[14] = c.cy - 0.5;
+  // (Not by the small pictures that warm the code up out of sight: they are nowhere near.)
+  if (c.ms > 0) howFast(D - 1);
   MEMO2.fill(0);
   LAKE.by = smooth((0.1 - (D - 1)) / 0.07);
   floor2 = (SET.floor * reliefOf(v.world)) ** 2;
-  sandy = v.world.kind === 'desert';
   near = Math.max(1e-6, D - 1 - 0.6 * lift);
   horizon = Math.sqrt(D * D - 1);
   dMost = horizon + Math.sqrt(2 * TALLEST * lift);
@@ -2092,10 +2141,9 @@ export function netDraw(v: PaperView, c: NetView): void {
     const facing = Math.min(1, Math.max(0, (D * D - 1 - d * d) / (2 * d)));
     const wide = d / c.focal;
     const long = wide / Math.max(0.04, facing);
-    tL[n] = Math.max(0, Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine + (sandy ? SAND_FINE + (SET.finer - SAND_FINE) * smooth((d - 0.02) / 0.2) : SET.finer * smooth((d - 0.02) / 0.2)) - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
+    tL[n] = Math.max(0, -MOVE.by + Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(0.12, facing))))) + SET.fine + SET.finer * smooth((d - 0.02) / 0.2) - Math.max(0, Math.min(SET.cap, SET.flat * (Math.log2(long / wide) - 1.2))));
     tLong[n] = long;
     tStand[n] = !GROUND.light ? 1 : !GROUND.steps ? 0 : smooth(Math.log2(STANDS_NONE / wide) / Math.log2(STANDS_NONE / STANDS_WHOLE));
-    tOwn[n] = sandy ? smooth((SAND_OWN - d) / 0.05) : 0;
     tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));
     let part = 0;
     if (c.thick > 0) {

@@ -26,7 +26,7 @@ const MARKED = [
   [N, '  const began = c.now();', `  ${AT('snipping patches')} = 0;\n  const began = c.now();`],
 ];
 function open(way) {
-  const L = load({ bare: true, plants: way === 'net' && PARTS ? MARKED : [] });
+  const L = load({ bare: true, plants: [...(way === 'net' && PARTS ? MARKED : []), ...(way === 'net' ? require('./plants.cjs')[opt('plant', '')] ?? [] : [])] });
   L.FIN.READ.on = true;
   L.PAPER.on = WAYS[way].paper === true;
   if (WAYS[way].ground) L.GROUND.on = true;

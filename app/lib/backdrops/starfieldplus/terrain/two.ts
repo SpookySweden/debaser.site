@@ -12,7 +12,9 @@ import { DAY_FROM, DAY_TO, LEVEL_SUN, NIGHT_FROM, NIGHT_TO, RELIEF_SHADE, TELL, 
 /** One of the other suns where it stands on the screen and the way to it (as SecondSun's), its own colour, and how bright its light is (`litShare`, and as much of it as has come: `shows`). */
 export type OtherSun = { x: number; y: number; r: number; dx: number; dy: number; dz: number; ink: number; lit: number; shows: number };
 /** A world's second sun: the way to it (the frame `GlobeView.lx` is in), how bright each sun's side is, and its colour; and every other sun's disc in the picture. */
-export type SecondSun = { x: number; y: number; z: number; lit1: number; lit2: number; ink: number; discs?: readonly OtherSun[] };
+export type SecondSun = { x: number; y: number; z: number; lit1: number; lit2: number; ink: number; discs?: readonly OtherSun[]; suns?: readonly SunThere[] };
+/** One of a world's other suns, in the picture or not: the way to it (the same frame), its colour, and how bright its light is there (`litShare`). */
+export type SunThere = { x: number; y: number; z: number; ink: number; lit: number };
 
 /** How much of a sun's own colour its light gives what it falls on: ground, and sky. */
 const GROUND_TINT = 0.85;
@@ -139,6 +141,13 @@ export function bothLit(nx: number, ny: number, nz: number, qx: number, qy: numb
   if (a <= 0 && b <= 0) return (s1 * w1 + s2 * w2) / (w1 + w2 + 1e-9);
   // (Not their sum: two suns either side would leave no slope darker than another.)
   return ((a > b ? a : b) + 0.2 * (a < b ? a : b)) / day;
+}
+/** `bothLit` of level ground at (q), leaving LIT as it is. */
+export function levelTone(qx: number, qy: number, qz: number, cold: boolean, day: number): number {
+  const side = LIT.side;
+  const lit = bothLit(qx, qy, qz, qx, qy, qz, cold, day);
+  LIT.side = side;
+  return lit;
 }
 /** The sky toward (x, y, z), a way in the facing frame, as `globe.ts` reads one sun's glow: how near it is to whichever sun is low (`T1`, `T2`: each one's twilight). */
 export function glowWay(x: number, y: number, z: number, T1: number, T2: number): number {

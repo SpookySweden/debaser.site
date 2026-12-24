@@ -31,6 +31,8 @@ function widthParts(line: string): string[] {
 function placeParts(of: (id: string) => number | undefined, measured: boolean): string[] {
   const scale = of('scale');
   if (scale === undefined || scale < 1) return [];
+  // (Not lit yet: nothing of a galaxy is said, as in the corner.)
+  if (STAGES[of('galaxy-stage') ?? -1] === 'unlit') return ['NO GALAXY HERE YET'];
   const kind = KINDS[of('kind') ?? -1];
   const galaxy = kind === undefined ? 'A GALAXY' : `A ${kind} GALAXY`;
   if (scale === 1) {
