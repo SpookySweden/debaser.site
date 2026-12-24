@@ -1,0 +1,7 @@
+/* The two posts inside a galaxy with their maps, without the net of small lanes, each great sun with its true distance: node Temp/GALAXY/posts.cjs <out> */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), { png } = require('../THE-VIEW/load.cjs'), { read } = require('./gas.cjs'), { who } = require('./who.cjs'), { seeAll, VIEWS, amongOf } = require('./light.cjs'), { paint } = require('./looks.cjs'), { lay } = require('./chart.cjs');
+const out = process.argv[2], file = path.join(__dirname, 'maps', 'A.maps.gz'), g = who(456, 5974), m = read(file), built = g.built(), LY = 50600; fs.mkdirSync(out, { recursive: true });
+(async () => { await Promise.all([['outside', VIEWS.whole({}), 0, { built: 1, layer: 0.85, net: false }], ['among', amongOf(g, {}, m), 1, { built: 1, layer: 0.55, net: false }]].map(async ([name, view, eye, how]) => {
+  const s = await seeAll(g, m, { w: 384, h: 216, fine: 2, one: true, near: false, view }, file); let says = null; png(`${out}/${name}.png`, paint(g, m, s, 'hearth', built, { eye, near: eye === 1, age: 0.45, after: (o) => { says = lay(o, how, eye); } }), 384, 216, 1, 0);
+  const cam = s.cam, heart = Math.hypot(...cam.from) * LY; for (const n of says.names) if (n.name === 'THE HEART') n.away = heart; fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(says)); console.log(name, `the heart ${Math.round(heart)} ly away, focal ${cam.focal}`, says.names.map((n) => `${n.name} ${Math.round(n.away ?? 0)}`).join(', ')); })); })();
