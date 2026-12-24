@@ -167,6 +167,16 @@ export function searchUrl(words: string, page = 1): string {
   ]);
 }
 
+/** TMDB's search of films alone, or shows alone, for MOVIES and SHOWS (films-read.ts). */
+export function typedSearchUrl(type: 'movie' | 'tv', words: string, page = 1): string {
+  return buildUrl(TMDB_API_HOST, ['3', 'search', type], [
+    ['query', words],
+    ['include_adult', 'false'],
+    ['language', 'en-US'],
+    ['page', String(page)],
+  ]);
+}
+
 /** The deepest page KINO asks for (20 titles a page). */
 export const TMDB_MAX_PAGE = 10;
 
@@ -200,6 +210,21 @@ export function discoverUrl(type: 'movie' | 'tv', narrow: TmdbDiscover, page = 1
   if (narrow.from !== undefined && ISO_DAY.test(narrow.from)) params.push([`${field}.gte`, narrow.from]);
   if (narrow.to !== undefined && ISO_DAY.test(narrow.to)) params.push([`${field}.lte`, narrow.to]);
   return buildUrl(TMDB_API_HOST, ['3', 'discover', type], params);
+}
+
+/** TV's News, Reality, Soap and Talk genre numbers: TMDB's most popular "shows" are mostly these, none a show to sit down to. */
+const DAILY_TV = '10763|10764|10766|10767';
+
+/**
+ * TMDB's popular films or shows, for MOVIES and SHOWS with nothing typed: its own popularity order, shows without the
+ * daily programmes, and only titles enough people have voted on to be ones a reader may know (the count picks and is
+ * never read).
+ */
+export function popularUrl(type: 'movie' | 'tv', page = 1): string {
+  const url = new URL(discoverUrl(type, {}, page));
+  url.searchParams.set('vote_count.gte', '200');
+  if (type === 'tv') url.searchParams.set('without_genres', DAILY_TV);
+  return url.toString();
 }
 
 /** TMDB's keyword search (the tags its editors give titles, "dalek", "time travel"), for one word or phrase. */
