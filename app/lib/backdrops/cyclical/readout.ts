@@ -217,6 +217,7 @@ export function lyWords(ly: number): string {
 
 /** THE HOLE IS FAR: what is left of the way in, however little: `5,520 LY`, `37 LY`, `0.62 LY`, `840 AU`, `1.2 AU`. */
 export function wayWords(ly: number): string {
+  if (ly >= 1000 && ly < 999_500) return `${(Math.round(ly / 10) * 10).toLocaleString('en-US')} LY`;
   if (ly >= 10) return lyWords(ly);
   if (ly >= 0.1) return `${ly < 1 ? ly.toFixed(2) : ly.toFixed(1)} LY`;
   const au = ly * 63_241;

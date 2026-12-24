@@ -200,7 +200,8 @@ function farAlong(state: StarState, camera: Camera, still: boolean): number {
   }
   farNow.nearest = along;
   // (On a flight to the heart it is let go at once: a star passed on the way never draws off the hole you are going to.)
-  const want = state.visit?.heart === undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;
+  // (THE HOLE IS FAR: none is drawn off, so the night falls and lifts by where one is alone, and coming back gives it back.)
+  const want = state.visit?.heart === undefined || state.visit.heart.truly !== undefined ? along : along * (1 - Math.min(1, state.visit.arrive)) ** 4;
   // (A flight leaves a star, and comes to the next, through all of it in a few pictures: then it follows on at `AWAY.pace`. At rest it
   // is there to the last bit; motion off, at once.)
   const was = still ? undefined : SHOWN_ALONG.get(state);

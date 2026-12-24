@@ -8,7 +8,7 @@
  * PURE: no clock, no state. OMEGA's alone: a hole says its true size itself (`Hole.truly`, given by `cyclical/structure.ts`), and
  * STARFIELDPLUS's never do.
  */
-import { grandRadius } from './grand';
+import { ARRIVE_AT, grandRadius } from './grand';
 import type { Hole } from './universe';
 
 export const HOLE_FAR = {
@@ -29,8 +29,10 @@ export const drawnIn = (off: number, gulf: number): number => (HOLE_FAR.way === 
 /** ...and back: how far off what is drawn there truly is (the corner's figure). */
 export const trulyOff = (drawn: number, gulf: number): number => (HOLE_FAR.way === 1 || drawn >= gulf || drawn <= 0 ? drawn : gulf * (drawn / gulf) ** (1 / HOLE_FAR.way));
 
-/** A great hole's dark disc, its radius in the galaxy's units, as it is drawn. */
-export const darkOf = (hole: Pick<Hole, 'r' | 'truly'>): number => (hole.truly === undefined ? grandRadius(hole.r) : drawnIn(hole.truly.dark, hole.truly.gulf));
+/** So many of its dark disc's radii off is a hole come to (`ARRIVE_AT`, in its own radii). */
+const COME = ARRIVE_AT / (Math.sqrt(27) / 2);
+/** A great hole's dark disc, its radius in the galaxy's units, as it is drawn. (A shorter way ends where the true one does: before the hole, the corner's figure true.) */
+export const darkOf = (hole: Pick<Hole, 'r' | 'truly'>): number => (hole.truly === undefined ? grandRadius(hole.r) : drawnIn(hole.truly.dark * COME, hole.truly.gulf) / COME);
 /** How many times smaller than it was drawn before: a visit to it measures its zooms by the hole, the galaxy round it by this. */
 export const heartGear = (hole: Pick<Hole, 'r' | 'truly'>): number => (hole.truly === undefined ? 1 : grandRadius(hole.r) / darkOf(hole));
 /** How much of it is drawn, by its dark disc's radius on the screen in cells: none under a quarter of a cell, all of it from one. */

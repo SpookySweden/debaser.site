@@ -115,6 +115,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   camera.x = from.x + (target.x - fx * distance - from.x) * k;
   camera.y = from.y + (target.y - fy * distance - from.y) * k;
   camera.z = from.z + (target.z - fz * distance - from.z) * k;
+  // (THE HOLE IS FAR: there, to the last digit: the place it set off from may be a million million times as far off as the hole is come to.)
+  if (k >= 1 && visit.heart?.truly !== undefined) [camera.x, camera.y, camera.z] = [target.x - fx * distance, target.y - fy * distance, target.z - fz * distance];
   if (k < 1 && state.features.omega) {
     if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
     else if (visit.planet >= 0) roundSun(state, visit, camera, target, fx, fy, fz, distance);
