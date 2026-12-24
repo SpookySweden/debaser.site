@@ -80,6 +80,17 @@ Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes
 | `ask.ts` | what else is at a place: water, rain, warmth (for who lives where) |
 | `live.ts`, `helper.ts` | which pieces are wanted and when, what is kept, which tiles a piece changes; the helper's side, tiles first |
 
+## Sand (DUNES, 2026-12-23, off)
+
+`GROWN.dunes` in `terrain/grown/life.ts` is its one switch; a world keeps what it was made with (`World.dunes`).
+
+| File | What it does |
+|---|---|
+| `terrain/dunes.ts` | where sand lies (`sandOf`), on or off; today's dunes (`dunesAt`), off |
+| `terrain/grown/dunes.ts` | on: ridges, horned dunes, thin sheets and bare ground by the world's own wind (`combedAt`, `groundUnder`); the belts of wind are `biome.ts`'s (`beltsOf`, `beltWind`) |
+
+Its proof: `Temp/check-terrain-dunes.cjs`; its bench and film: `Temp/dunes/`.
+
 ## What moves
 
 | File | What it does | Whose next work is here |

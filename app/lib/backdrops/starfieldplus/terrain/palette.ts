@@ -87,6 +87,12 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.MUD]: ['sepia-paper', 'sepia-ink', 0.26, 'tangerine', 0.08],
   [BIOME.BLUSH]: ['moon-ink', 'light-red', 0.5, 'nigrosine', 0.06],
   [BIOME.BLOOM]: ['deep-red', 'light-red', 0.45, 'sepia-paper', 0.36],
+  // (GROWN.dunes: brown bare ground; the three after it are mixed from it, the sand and the pans: BETWEEN.)
+  [BIOME.BARE]: ['sepia-paper', 'sepia-ink', 0.3, 'deep-red', 0.14],
+  [BIOME.THIN_SAND]: ['sepia-ink', 'sepia-paper', 0.5],
+  [BIOME.HALF_SAND]: ['sepia-ink', 'sepia-paper', 0.5],
+  [BIOME.SALT_SAND]: ['sepia-paper', 'moon-ink', 0.3],
+  [BIOME.LOOSE_SAND]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
 };
 
 /** THE DRIED SEA (grown/dry.ts) on a SALT world: its last pool, a brine, dark and greener than any sea; and its two rims where nothing lives in it: white, and a pale green. */
@@ -109,6 +115,9 @@ const naturalOf = (w: World, b: number): (typeof NATURAL)[number] => {
   if ((b === BIOME.BLUSH || b === BIOME.BLOOM) && w.plates !== undefined && !brineLives(w.thick, meansOf(w).global)) return LIFELESS[b];
   return BRINE[b] ?? NATURAL[b];
 };
+
+/** Tints made of two grounds: this one, of these two, so much of the second. */
+const BETWEEN = [[BIOME.THIN_SAND, BIOME.BARE, BIOME.DUNES, 1 / 3], [BIOME.HALF_SAND, BIOME.BARE, BIOME.DUNES, 2 / 3], [BIOME.SALT_SAND, BIOME.SALT, BIOME.DUNES, 1 / 2], [BIOME.LOOSE_SAND, BIOME.BARE, BIOME.DUNES, 1]] as const;
 
 /** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
 const STEP_LIT: ReadonlySet<number> = new Set([BIOME.REGOLITH]);
@@ -249,6 +258,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
     if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, salt ? SALT_COOL : near ? coolBy : coolBy * SOFT_COOL_FAR);
   }
+  for (const [b, one, two, part] of BETWEEN) for (let n = 0; n < TONES; n += 1) out[b * TONES + n] = mix(out[one * TONES + n], out[two * TONES + n], part);
   return out;
 }
 

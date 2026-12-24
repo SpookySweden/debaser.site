@@ -21,7 +21,7 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
  * The ground's code, loaded: `rev` a commit to read terrain/ from (undefined: the files as they are), `plants` [[file, from, to], ...] put in
  * in memory (each must be found).
  */
-function load({ rev, plants = [] } = {}) {
+function load({ rev, plants = [], more } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
   // (And the folder beside them: WHO LIVES WHERE's law, terrain/grown/.)
@@ -65,6 +65,8 @@ function load({ rev, plants = [] } = {}) {
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
   // (The grown land's laws, which nothing of the terrain loads by itself: before the copies go. Not the two that start threads.)
   for (const f of Object.keys(over)) if (path.dirname(f).endsWith('grown') && !/(boot|worker)\.ts$/.test(f)) get(f);
+  // (`more`: whoever wants another file of this same copy is handed what reads them.)
+  more?.(get);
   fs.rmSync(dir, { recursive: true, force: true });
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
@@ -131,7 +133,7 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, guide = null }, each) {
+function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, guide = null, steer = null }, each) {
   const { w: made, system, planet, body } = worldOf(L, kind, nth, id);
   // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
   let w = made;
@@ -188,7 +190,9 @@ function fly(L, { kind = 'ice', nth = 0, id = null, path: way = 'drag', frames =
   for (let n = 0; n < frames + skip; n += 1) {
     if (n - skip >= upto) break;
     clock += (1 / 60) * speed;
-    if (way === 'down') {
+    // (`steer`: the way flown by the caller, picture by picture.)
+    if (steer !== null) steer(cam, n, L.T);
+    else if (way === 'down') {
       const f = Math.min(1, n / (frames + skip - 1));
       cam.lhAim = Math.log(top - 1) + (Math.log(away - 1) - Math.log(top - 1)) * f;
     } else if (guide !== null) guide(cam, n); // (`guide`: the camera's aims set by hand, step by step.)

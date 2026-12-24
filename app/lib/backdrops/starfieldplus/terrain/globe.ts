@@ -1011,6 +1011,12 @@ for (const b of [BIOME.SNOW, BIOME.ICE, BIOME.SEA_ICE]) COLD_OF[b] = COLD_OF[b +
 /** Round eight: snow and ice, where its few dark stones lie. */
 const LOOSE_OF = new Uint8Array(256);
 for (const b of [BIOME.SNOW, BIOME.ICE]) LOOSE_OF[b] = LOOSE_OF[b + BIOMES] = 1;
+/** Loose sand (GROWN.dunes, grown/dunes.ts): however steep, no wall and no step of rock is drawn on it. */
+const LOOSE_SAND = new Uint8Array(256);
+for (const b of [BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND, BIOME.LOOSE_SAND]) LOOSE_SAND[b] = LOOSE_SAND[b + BIOMES] = 1;
+/** ...and with the bare ground between: no grain, and no dither where one of them meets another, or a dune's clean edge is a row of specks. */
+const COMBED = new Uint8Array(256);
+for (const b of [BIOME.BARE, BIOME.THIN_SAND, BIOME.HALF_SAND, BIOME.SALT_SAND, BIOME.LOOSE_SAND]) COMBED[b] = COMBED[b + BIOMES] = 1;
 /** The same two, by a biome's first colour in the palette (crispBlock holds that, not the biome: no division per cell). */
 const ROCKY_ROW = new Uint8Array(TONES * 2 * BIOMES);
 const LOOSE_ROW = new Uint8Array(TONES * 2 * BIOMES);
@@ -2356,6 +2362,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const upRaw = 1 / Math.sqrt(mx * mx + my * my + mz * mz);
             steep = ((ROCK_FROM - up) / ROCK_SPAN) * 0.6 + ((ROCK_FROM - upRaw) / ROCK_SPAN) * 0.7 - (1 - closeIn) * 2;
           }
+          if (LOOSE_SAND[biome] === 1) steep = -9;
           if (read) steepAt = steep;
           if (crisp > 0) {
             const high = (H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11) * RELIEF * RELIEF_NEAR;
@@ -2396,7 +2403,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             // (Rock and snow have their own, a cell at a time, where CRISP draws them.)
             // (The floor of a dried sea is level mud and salt, grown/dry.ts: the grain laid pale spots on it.)
             const soft = w.dry !== undefined ? 0 : read ? (ROCKY_OF[biome] === 1 ? 1.3 : 0.6) * (1 - crisp) : eight ? (ROCKY_OF[biome] === 1 ? (1 - crisp) * 1.3 : 0.6) : CRISP_OF[biome] === 1 ? 1 - crisp : 1;
-            if (soft > 0) tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn * soft;
+            if (soft > 0) tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn * (COMBED[biome] === 1 ? 0 : soft);
           }
           tv += shade * closeIn;
         }
@@ -3970,6 +3977,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const t10 = sTv[s10];
         const t01 = sTv[s01];
         const t11 = sTv[s11];
+        const calm = (COMBED[b00] | COMBED[sBiome[s10]] | COMBED[sBiome[s01]] | COMBED[sBiome[s11]]) === 1;
         const one = k00 === k10 && k00 === k01 && k00 === k11;
         const clumped = read && (MARKS[b00] < 1 || MARKS[sBiome[s10]] < 1 || MARKS[sBiome[s01]] < 1 || MARKS[sBiome[s11]] < 1) && clumpsOf(s00, GW, SN);
         if (read) kindsOf(s00, GW, SN, cliffHere);
@@ -3994,7 +4002,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const biome = read ? KINDS[((y - ys) << 3) | (x - xs)] : sBiome[s];
             const sea = SEA_OF[biome];
             let tv: number;
-            if (one && sea === k00) tv = tl + (tr - tl) * fu + bayer - 0.5;
+            if (one && sea === k00) tv = tl + (tr - tl) * fu + (calm ? 0 : bayer - 0.5);
             else {
               const gu = 1 - fu;
               const w00 = k00 === sea ? gu * gv : 0;
@@ -4002,7 +4010,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               const w01 = k01 === sea ? gu * fv : 0;
               const w11 = k11 === sea ? fu * fv : 0;
               const tw = w00 + w10 + w01 + w11;
-              tv = (tw > 1e-6 ? (t00 * w00 + t10 * w10 + t01 * w01 + t11 * w11) / tw : sTv[s]) + bayer - 0.5;
+              tv = (tw > 1e-6 ? (t00 * w00 + t10 * w10 + t01 * w01 + t11 * w11) / tw : sTv[s]) + (calm ? 0 : bayer - 0.5);
             }
             if (clumped && MARKS[biome] < 1 && CLUMPS[((y - ys) << 3) | (x - xs)] > MARKS[biome]) tv = Math.max(least, tv - 1);
             const most = 4 - sea;
