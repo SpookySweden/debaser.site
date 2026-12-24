@@ -1,0 +1,21 @@
+/*
+ * HEARTH's hand-over, part by part: the pictures of a spiral's rolls in which HEARTH has between a tenth and nine tenths, and what each drawing function takes in them by itself, HEARTH on beside HEARTH off at the
+ * same moments of the same rolls. A split, not a verdict.   node Temp/hearth/split.cjs [--rounds 3] [--nth 6]
+ */
+'use strict';
+const { side, dotOf, into, ROOT } = require('./kit.cjs'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; }, now = () => performance.now();
+const PARTS = [['nebula/live.ts', 'drawNebulae'], ['nebulae.ts', 'drawClouds'], ['nebulae.ts', 'drawWisps'], ['wisps.ts', 'stepWisps'], ['body.ts', 'drawBody'], ['hearth.ts', 'drawDisc'], ['hearth.ts', 'dress'], ['hearth-live.ts', 'hearthNow'], ['draw-behind.ts', 'drawBehind'], ['draw-gas.ts', 'drawGas'], ['draw-bodies.ts', 'drawBodies'], ['draw-last.ts', 'drawLast'], ['around.ts', 'drawAround'], ['grand.ts', 'drawGrand'], ['grand.ts', 'skyFrom'], ['galaxy.ts', 'drawGalaxy'], ['starsky.ts', 'stepSky'], ['jets.ts', 'drawJets'], ['bloom.ts', 'bloomStart']];
+function open(hearth) {
+  const me = side(ROOT, { hearth, real: true }), stack = [], own = {}; me.by = 0; me.own = own;
+  const wrap = (f, name) => function (...a) { const t = { name, from: now(), in: 0 }; stack.push(t); let r; try { r = f.apply(this, a); } finally { stack.pop(); const d = now() - t.from; own[name] = (own[name] ?? 0) + d - t.in; if (stack.length) stack[stack.length - 1].in += d; } if (r && typeof r.next === 'function' && typeof r[Symbol.iterator] === 'function') { const step = r.next.bind(r); r.next = wrap(step, name); } return r; };
+  for (const [file, name] of PARTS) { const m = me.L(`starfieldplus/${file}`); if (typeof m[name] !== 'function') { console.log(`(no ${name} in ${file})`); continue; } const f = m[name]; try { m[name] = wrap(f, name); } catch { console.log(`(${name} can't be wrapped)`); } }
+  const HL = me.L('starfieldplus/hearth-live.ts'), was = HL.hearthNow; HL.hearthNow = (...a) => { const r = was(...a); me.by = r.by; if (r.by > 0 && r.draw) return { ...r, draw: wrap(r.draw, 'the disc and its points') }; return r; };
+  const g = into(me, dotOf(me, 'spiral', Number(opt('nth', 6)))); for (let k = 0; k < 60 && g.outer.p > 0; k += 1) { me.act('wheel-in'); for (let j = 0; j < 4; j += 1) me.step(); } for (let j = 0; j < 150; j += 1) { me.step(); me.draw(); } return { me, g, pics: [] };
+}
+const sides = [open(false), open(true)];
+const go = function* ({ me, g, pics }) { const pic = () => { me.by = 0; for (const k of Object.keys(me.own)) delete me.own[k]; const t = now(); me.step(); const mid = now(); me.draw(); const end = now(); pics.push({ by: me.by, all: end - t, own: { ...me.own, 'the step': mid - t } }); }; for (let r = 0; r < Number(opt('rounds', 3)); r += 1) { for (let f = 0; f < 200 && g.outer.p < 0.75; f += 1) { if (f % 9 === 0) me.act('wheel-out'); pic(); yield; } for (let f = 0; f < 20; f += 1) { pic(); yield; } for (let f = 0; f < 200 && g.outer.p > 0.05; f += 1) { if (f % 9 === 0) me.act('wheel-in'); pic(); yield; } for (let f = 0; f < 20; f += 1) { pic(); yield; } } };
+const going = sides.map(go), left = new Set(going); while (left.size) for (const it of [...left]) for (let k = 0; k < 20; k += 1) if (it['next']().done) { left.delete(it); break; }
+const at = sides[1].pics.map((p, i) => [i, p.by]).filter(([, b]) => b > 0.1 && b < 0.9).map(([i]) => i), names = [...new Set(sides.flatMap((s) => at.flatMap((i) => Object.keys(s.pics[i]?.own ?? {}))))], q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
+const rows = names.map((n) => [n, ...sides.map((s) => { const v = at.map((i) => s.pics[i]?.own[n] ?? 0); return [q(v, 0.5), v.reduce((a, b) => a + b, 0) / v.length]; })]).sort((a, b) => b[2][1] - a[2][1]);
+console.log(`SPLIT ${require('node:os').cpus()[0].model.trim()}, ${at.length} pictures of the hand-over; ms, middle and mean: HEARTH off | on`); for (const [n, a, b] of rows) if (b[1] > 0.05 || a[1] > 0.05) console.log(`SPLIT ${n.padEnd(26)} ${a.map((v) => v.toFixed(2)).join(' ')} | ${b.map((v) => v.toFixed(2)).join(' ')}`);
+sides.forEach((s, k) => { const v = at.map((i) => s.pics[i].all); console.log(`SPLIT ${k ? 'on ' : 'off'} all: ${q(v, 0.5).toFixed(1)} / ${q(v, 0.95).toFixed(1)}`); });
