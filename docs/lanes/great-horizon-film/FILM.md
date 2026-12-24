@@ -55,7 +55,15 @@ The edge first stands on the map at about 42:00. The rest is in `COUNTS.md`.
 The whole map (W) at 46:00, universe 420; and inside the spiral at 46:00 (dot 474, sun 64).
 
 ## Proof
-Being run; see the next commit.
+All on the merged code (`main` at 3fc94a8ef).
+- `Temp/check-omega-great-horizon.cjs`, run in five parts (`--part map`, `faults`, `faults-2`, `faults-3`, `same`): every claim holds, and each of the seven faults planted on purpose is seen. The brief's "fade by the place now only" is gone with the oval; a ruled far end stands in for it. The seventh is a slip of my own that it caught: the warmer side was never drawn.
+- **Switch off:** every picture tried is `main`'s, cell for cell, in 420 and 460, the whole map and the resting one. `same-sky.cjs` against `main`: 1,604 pictures in 27 scenes the same, STARFIELDPLUS's two among them.
+- **Switch on:** before 36:00 and from 51:00 to the end of the opening every map picture tried is `main`'s (13 moments, both universes, both views). `same-sky` is the same here too, but its scenes stand in hours before today's law begins, so that says only that older hours are untouched.
+- **The slide adds nothing:** no cell of a galaxy or a hole that the unmoved map hasn't, give or take two cells for the dither. The faint specks behind the web are bent anew as the holes pass over them: up to 3 in 100 of the lit cells.
+- Ten older checks (the drawing in, the black ending, WHOLE, the night sky, the way out and others) are green with the switch off. I did not run them with it on: they hold today's law.
+- `npm run verify` passes.
+
+**Not checked:** the site in a real browser, and speed. The five clips were filmed just before the last merge of `main`; the map's stills were drawn after it.
 
 ## If you choose it
 `GREAT.on` in `cyclical/drawing-in.ts` is the one switch, true on this branch only. The older checks of the drawing in know only today's law, so they would need this one's numbers.

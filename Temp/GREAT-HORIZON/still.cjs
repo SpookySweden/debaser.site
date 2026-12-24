@@ -1,5 +1,5 @@
 /*
- * THE DARK FROM ONE SIDE, stills: each moment come up to at the film's own pace (the web of dust is laid over many pictures: a jump shows it stale), LEFT beside RIGHT, large words.
+ * THE DARK FROM ONE SIDE, stills: each moment come up to at the film's own pace (the web of dust is laid over many pictures: a jump shows it stale: 220 pictures' run-up), LEFT beside RIGHT, large words.
  *   node Temp/GREAT-HORIZON/still.cjs <left checkout> <out folder> --n 420 --view whole|rest|inside|world --at 36,39,41 [--turn 90] [--great '{"reach":0}'] [--name reach-0] [--only right]
  */
 'use strict';
@@ -12,7 +12,7 @@ const [LEFT, OUT] = process.argv.slice(2);
 const [N, VIEW, MINUTES] = [Number(arg('n')), arg('view', 'whole'), 10];
 const at = arg('at', '36').split(',').map(Number);
 const great = JSON.parse(arg('great', '{}'));
-const [w, h, LEAD] = [SKY.w, SKY.tall, 45];
+const [w, h, LEAD] = [SKY.w, SKY.tall, Number(arg('lead', 220))];
 const step = 1 / 15 / (MINUTES * 60);
 
 /** Words over a picture, by ffmpeg: `lines` of [text, x, y, size, colour]. */
