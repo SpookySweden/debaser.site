@@ -3,6 +3,7 @@
  * the strips of OMEGA-ISLANDS) call the drawing by hand or set the old grey look first, and so passed for six days while nobody could see a stream. This check
  * runs the sky's own engine as it ships, SETS NO LOOK, and compares its pictures with `STREAMS` on and off.
  *   node Temp/check-omega-stream-live.cjs            node Temp/check-omega-stream-live.cjs --plant   (each fault must be seen)
+ *   node Temp/check-omega-stream-live.cjs --cost     what a picture takes with and without the streams, by turns on one computer (no verdict: only the difference means something)
  * Held: 1. the look is the page's own, `unseen`, before and after; 2. near a feeding hole, in three cycles, the engine draws streams, and they are seen (cells of
  * the finished picture change); 3. at the resting size too, a few; 4. they gather at the hole they belong to (that none lies on its disc is
  * `check-stream-look`'s: here the hole is drawn over them); 5. none before the first suns and
@@ -109,7 +110,30 @@ function busiest(n, f) {
   return { k, many };
 }
 const facts = [];
-for (const [n, f] of [[456, 0.56], [457, 0.587], [458, 0.65]]) {
+if (process.argv.includes('--cost')) {
+  for (const [n, f, z, what] of [[456, 0.56, 3.2, 'near two feeding holes'], [458, 0.7, 3.2, 'at the busiest hole'], [458, 0.7, 1, 'at the resting size'], [508, 0.56, 3.2, 'near a feeding hole, cycle 508']]) {
+    const { k } = busiest(n, f);
+    state = undefined;
+    picture(n, f, k, z);
+    const pixels = new Uint32Array(w * h);
+    const took = { with: [], without: [] };
+    for (let turn = 0; turn < 260; turn += 1) {
+      const on = turn % 2 === 0;
+      SL.STREAMS.on = on;
+      const from = process.hrtime.bigint();
+      S.cyclicalEngine.render(state, values, pixels, palette, env);
+      if (turn >= 60) took[on ? 'with' : 'without'].push(Number(process.hrtime.bigint() - from) / 1e6);
+    }
+    SL.STREAMS.on = true;
+    grains = 0;
+    S.cyclicalEngine.render(state, values, pixels, palette, env);
+    const at = (list, share) => list.sort((a, b) => a - b)[Math.floor((list.length - 1) * share)].toFixed(2);
+    console.log(`${what}: ${grains} grains; a picture takes ${at(took.without, 0.5)} ms without, ${at(took.with, 0.5)} ms with (slowest twentieth ${at(took.without, 0.95)} and ${at(took.with, 0.95)})`);
+  }
+  process.exit(0);
+}
+// (Cycle 508 is past the one the gentler map begins at, so the check goes on holding when that is switched on.)
+for (const [n, f] of [[456, 0.56], [458, 0.65], [508, 0.56]]) {
   const { k, many } = busiest(n, f);
   const near = both(n, f, k, 3.2);
   // 2
