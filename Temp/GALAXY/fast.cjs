@@ -20,7 +20,7 @@ function quick(map, view, w, h, s) {
   const ask = (X, Z, into) => { const u = (X / BOX + 0.5) * S - 0.5, v = (Z / BOX + 0.5) * S - 0.5, x = Math.floor(u), y = Math.floor(v); if (x < 0 || y < 0 || x >= S - 1 || y >= S - 1) { into.fill(0); return; } const p = u - x, q = v - y, a = (y * S + x) * 6, b = a + S * 6, w0 = (1 - p) * (1 - q), w1 = p * (1 - q), w2 = (1 - p) * q, w3 = p * q; for (let k = 0; k < 6; k += 1) into[k] = map[a + k] * w0 + map[a + 6 + k] * w1 + map[b + k] * w2 + map[b + 6 + k] * w3; };
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
     const i = y * w + x, a = (x + 0.5 - w / 2) / c.focal, b = (h / 2 - y - 0.5) / c.focal; let dx = c.f[0] + a * c.r[0] + b * c.u[0], dy = c.f[1] + a * c.r[1] + b * c.u[1], dz = c.f[2] + a * c.r[2] + b * c.u[2]; const l = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz); dx *= l; dy *= l; dz *= l;
-    const slant = 1 / Math.max(0.14, Math.abs(dy)), t = -oy / dy, X = ox + dx * t, Z = oz + dz * t; if (t < 0 || X * X + Z * Z > 1.9) { for (const k of KEYS) s[k][i] = 0; continue; }
+    const slant = 1 / Math.max(0.14, Math.abs(dy)), t = -oy / dy, X = ox + dx * t, Z = oz + dz * t; if (t < 0 || X * X + Z * Z > (BOX / 2) ** 2 * 0.97) { for (const k of KEYS) s[k][i] = 0; continue; }
     ask(X, Z, A); const e = (0.022 * slant) , r = Math.sqrt(X * X + Z * Z); // the suns' thick disc: once a little before, once a little behind the dust
     ask(X - dx * e, Z - dz * e, Q); const tau = A[4] * slant * (1.25 - 0.55 * Math.min(1.2, r)) * 0.62, through = Math.exp(-tau), half = tau > 1e-3 ? (1 - through) / tau : 1;
     const front = Q[0]; ask(X + dx * e, Z + dz * e, Q); const back = Q[0];

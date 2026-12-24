@@ -23,7 +23,7 @@ function blur(a, M, times = 1) {
 const unitOf = (kind) => lib('cyclical/layout.ts').RADIUS[kind] * (kind === 'dwarf' ? 1.5 : 1);
 /** `opts`: the numbers above; `each(step, maps)`: asked at the steps in `keep`. */
 function make(g, opts = {}) {
-  const o = { M: 512, dots: 400000, steps: 360, dt: 0.012, hair: 1, hidden: 0.07, shine: 0.32, gasy: 0.1, cold: 0.035, arm: 0.022, core: 0.12, turnOver: 0.98, thick: 1.9, /* the life: `young` 1: it begins as loose lumps falling together, no arms yet (they come between `armsFrom` and `armsBy`); `discs`: so many old suns as dots of their own; `guest`: a passing galaxy's weight, `at` when it is nearest, `gap` how near */ young: 0, armsFrom: 0, armsBy: 0.4, discs: 0, guest: 0, at: 1.2, gap: 0.8, pace: 1.5, fade: 0, /* what of the gas is left once it has settled (the rest is suns by then) */ gasTo: 0, blowTo: 0, births: 2.2, blow: 0.9, brake: 30, keep: [], ...opts };
+  const o = { M: 512, dots: 400000, steps: 360, dt: 0.012, hair: 1, hidden: 0.07, shine: 0.32, gasy: 0.1, cold: 0.035, arm: 0.022, core: 0.12, turnOver: 0.98, thick: 1.9, /* the life: `young` 1: it begins as loose lumps falling together, no arms yet (they come between `armsFrom` and `armsBy`); `discs`: so many old suns as dots of their own; `guest`: a passing galaxy's weight, `at` when it is nearest, `gap` how near */ young: 0, armsFrom: 0, armsBy: 0.4, discs: 0, guest: 0, at: 1.2, gap: 0.8, pace: 1.5, fade: 0, knots: 0, /* what of the gas is left once it has settled (the rest is suns by then) */ gasTo: 0, blowTo: 0, births: 2.2, blow: 0.9, brake: 30, keep: [], ...opts };
   const { M } = o, N = o.dots, rnd = random((g.seed ^ 0x51f3) | 0), { fft2 } = lib('cyclical/fft.ts'), L = lib('cyclical/layout.ts'), F = lib('cyclical/field.ts');
   const spiral = g.kind === 'spiral', arms = g.arms, RU = unitOf(g.kind), cell = BOX / M, at = (v) => ((v / BOX + 0.5) * M);
   const normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(rnd() * TAU);
@@ -56,6 +56,8 @@ function make(g, opts = {}) {
     const heap = spiral ? 1 : 0.35 + 1.1 * Math.max(0, 0.5 + 0.5 * Math.tanh(1.5 * lump(X * 0.6, Z * 0.6)));
     old[i] = spiral ? Math.exp(-r / 0.3) * (0.62 + 0.75 * bump) * (1 - ease(0.95, 1.3, r)) + 0.5 * bar : s * heap;
   }
+  // The suns one can visit stand in crowds, and a crowd has weight: it draws the gas a little (`knots`).
+  if (o.knots) { const b = g.built(), n = b.structure.chart.core, a = new Float32Array(M * M); for (const v of b.systems.slice(0, n)) { const u = at(v.x / RU) | 0, w = at(v.z / RU) | 0; if (u >= 0 && w >= 0 && u < M && w < M && Math.hypot(v.x, v.z) > 0.2 * RU) a[w * M + u] += 1; } blur(a, M, Math.round(26 * (M / 512) ** 2)); let top = 0; for (const v of a) top = Math.max(top, v); for (let i = 0; i < M * M; i += 1) pot[i] -= (o.knots * a[i]) / top; }
   const ax = new Float32Array(M * M), az = new Float32Array(M * M);
   for (let y = 1; y < M - 1; y += 1) for (let x = 1; x < M - 1; x += 1) { const i = y * M + x; ax[i] = -(pot[i + 1] - pot[i - 1]) / (2 * cell); az[i] = -(pot[i + M] - pot[i - M]) / (2 * cell); }
 
@@ -193,6 +195,6 @@ module.exports = { unitOf, make, save, read, blur, BOX };
 if (require.main === module) {
   const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
   const t = Date.now(), g = who(Number(opt('n', 456)), Number(opt('patch', 5974))), over = {};
-  for (const k of ['M', 'dots', 'steps', 'gasy', 'cold', 'arm', 'thick', 'births', 'blow', 'brake', 'dt', 'hair', 'turnOver', 'hidden', 'shine', 'young', 'armsFrom', 'armsBy', 'discs', 'guest', 'at', 'gap', 'pace', 'fade', 'gasTo', 'blowTo']) if (opt(k, null) !== null) over[k] = Number(opt(k));
+  for (const k of ['M', 'dots', 'steps', 'gasy', 'cold', 'arm', 'thick', 'births', 'blow', 'brake', 'dt', 'hair', 'turnOver', 'hidden', 'shine', 'young', 'armsFrom', 'armsBy', 'discs', 'guest', 'at', 'gap', 'pace', 'fade', 'gasTo', 'blowTo', 'knots']) if (opt(k, null) !== null) over[k] = Number(opt(k));
   const t1 = Date.now(), m = make(g, over); save(process.argv[2], m); console.log(`${g.kind} ${g.seed}: known in ${t1 - t} ms, run in ${Date.now() - t1} ms, ${m.suns} suns born, ${m.bubbles} bubbles`);
 }

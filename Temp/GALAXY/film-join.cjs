@@ -1,0 +1,11 @@
+/* The way in put together: THE WHOLE's pictures behind, the galaxy, and its cloud. node Temp/GALAXY/film-join.cjs <shots folder> <out folder> [--only k,k] */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), { png } = require('../THE-VIEW/load.cjs'), { eyeAt } = require('./way.cjs'), sharp = require(require.resolve('sharp', { paths: [__dirname, process.cwd(), path.join(process.cwd(), '..', '..', '..')] }));
+const [, , T, out] = process.argv, at = process.argv.indexOf('--only'), raw = (f) => (f && fs.existsSync(f) ? sharp(f).removeAlpha().raw().toBuffer() : null), G = [150, 90, 50], g0 = [3, 7, 5], skin = [46, 34, 74], ease = (t) => { const v = Math.max(0, Math.min(1, t)); return v * v * (3 - 2 * v); };
+fs.mkdirSync(out, { recursive: true });
+(async () => { for (const k of at === -1 ? Array.from({ length: 706 }, (_, i) => 600 + i) : process.argv[at + 1].split(',').map(Number)) {
+  const n = String(k).padStart(4, '0'), mine = ['fw1', 'fw2', 'fw3'].map((d) => `${T}/${d}/w-${n}.png`).find((f) => fs.existsSync(f)), [a, m, b, c] = await Promise.all([raw(`${T}/wf/f-${n}.png`), raw(mine), raw(`${T}/fc/cloud-${n}-0.png`), raw(`${T}/fc/cloud-${n}-glow.png`)]), e = eyeAt(k, { x: 1, z: 0 }), show = b && c ? e.cloud : 0, /* the spark stands a little under the middle of the view: so does its cloud, till one is in it */ down = Math.round(15 * ease((e.D - 0.052) / 0.06)) * 384, px = new Uint32Array(384 * 216), up = ease((k - 612) / 24);
+  for (let i = 0; i < px.length; i += 1) { const v = [0, 1, 2].map((q) => Math.max(a ? a[i * 3 + q] : g0[q], m ? m[i * 3 + q] * (a ? up : 1) : 0));
+    if (show > 0 && i >= down) { const I = i - down; let hides = 0; for (let q = 0; q < 3; q += 1) hides += 1 - Math.max(0, Math.min(1, (c[I * 3 + q] - Math.max(0, b[I * 3 + q] - g0[q])) / G[q])); hides = (hides / 3) * show; const dark = 1 - Math.min(1, (b[I * 3] + b[I * 3 + 1] + b[I * 3 + 2]) / 220); for (let q = 0; q < 3; q += 1) v[q] = Math.min(255, v[q] * (1 - hides) + Math.max(0, b[I * 3 + q] - g0[q]) * show + skin[q] * 0.75 * hides * dark); }
+    px[i] = ((255 << 24) | (Math.round(v[2]) << 16) | (Math.round(v[1]) << 8) | Math.round(v[0])) >>> 0; }
+  png(`${out}/j-${n}.png`, px, 384, 216, 1, 0); } })();

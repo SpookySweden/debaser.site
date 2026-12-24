@@ -38,7 +38,7 @@ if (require.main === module) (async () => {
   console.log(`the spark: ${S.x.toFixed(3)}, ${S.z.toFixed(3)}, ${S.r.toFixed(2)} of the way out`);
   const [a, b] = opt('between', `${WAY.from}-${WAY.end}`).split('-').map(Number), list = only ? only.split(',').map(Number) : Array.from({ length: b - a + 1 }, (_, k) => k + a).filter((k) => k % parts === part);
   for (const k of list) {
-    if (fs.existsSync(`${out}/w-${String(k).padStart(4, '0')}.png`)) continue; const e = eyeAt(k, S), back = behind && fs.existsSync(`${behind}/f-${String(k).padStart(4, '0')}.png`) ? await pixels(`${behind}/f-${String(k).padStart(4, '0')}.png`) : null, s = await seeAll(g, m, { w: 384, h: 216, fine: e.D > 9 ? 4 : 2, one: true, view: e.view, ...(e.cloud > 0 ? { leave: { x: S.x, z: S.z, r: 0.02 * e.cloud } } : {}) }, file);
+    if (fs.existsSync(`${out}/w-${String(k).padStart(4, '0')}.png`)) continue; const e = eyeAt(k, S), back = behind && fs.existsSync(`${behind}/f-${String(k).padStart(4, '0')}.png`) ? await pixels(`${behind}/f-${String(k).padStart(4, '0')}.png`) : null, s = await seeAll(g, m, { w: 384, h: 216, fine: e.D > 9 ? 4 : k > 1045 ? 1 : 2, one: true, view: e.view, ...(e.cloud > 0 ? { leave: { x: S.x, z: S.z, r: 0.02 * e.cloud } } : {}) }, file);
     png(`${out}/w-${String(k).padStart(4, '0')}.png`, paint(g, m, s, opt('look', 'hearth'), built, { eye: e.eye, near: e.eye > 0, dots: e.dots, over: back, light: e.light }), 384, 216, Number(opt('by', 1)), 0);
     console.log(`${k}: ${e.D.toFixed(2)} away, ${Date.now() - t0} ms`);
   }

@@ -50,7 +50,7 @@ function see(g, m, o) {
       const Y = oy + dy * t, away = Math.abs(Y), step = Math.max(0.0035, Math.min(0.08, 0.004 + 0.0088 * t, (0.0026 + (away > 0.06 ? 0.45 : 0.24) * away) / Math.max(0.12, Math.abs(dy)))), X = ox + dx * t, Z = oz + dz * t; t += step;
       const r = Math.hypot(X, Z);
       let q = 0;
-      const o1 = kind === 'giant' ? 0 : old(X, Z) * k.old * Math.exp(-away / hOld) / hOld * 0.5 * step;
+      const o1 = kind === 'giant' ? 0 : (kind === 'dwarf' ? 1 - clamp((r - 0.95) / 0.38) : 1) * old(X, Z) * k.old * Math.exp(-away / hOld) / hOld * 0.5 * step;
       if (kind !== 'dwarf') { const u = bar ? (X * bc + Z * bs) / 1.9 : X, v = bar ? Z * bc - X * bs : Z, d = Math.sqrt(u * u + v * v + 2.6 * Y * Y); q = (kind === 'giant' ? 26 / ((d / 0.07) ** 2.05 + 0.1) * Math.exp(-((d / 0.95) ** 2.2)) : Math.exp(-d / 0.052) * 42 + Math.exp(-d / 0.13) * 5) * step * 1.0; }
       let y1 = 0, s1 = 0, m1 = 0, g1 = 0;
       if (away < (kind === 'dwarf' ? 0.2 : 0.09)) {
