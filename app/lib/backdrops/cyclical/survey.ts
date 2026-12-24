@@ -249,6 +249,13 @@ function leaveNow(state: OmegaState, survey: Survey, values: Values, env: Engine
   cosmos.root = survey.own;
 }
 
+/** The galaxy you are in left at once, on the chart or off it (THE BLOCK, `block.ts`, as it puts the map back). */
+export function letGalaxyGo(state: OmegaState, values: Values, env: EngineEnv): void {
+  const survey = SURVEYS.get(state);
+  if (survey !== undefined) leaveNow(state, survey, values, env);
+  else if (state.rung !== 'cosmos') climb(state, values, { ...env, still: true });
+}
+
 /** OUT BEFORE THE END (`way-out.ts`): gone while the chart was open, it is not there to go back into: the way back is to the web, over its hole. */
 function leaveGone(state: OmegaState, survey: Survey, values: Values, env: EngineEnv): void {
   if (survey.mode !== 'out' && goneNow(state, values) !== null) leaveNow(state, survey, values, env);

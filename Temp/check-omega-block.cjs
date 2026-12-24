@@ -15,7 +15,7 @@
  *     esc: turned, ESC is B; on the map it is the sky's own, and brings you out of a galaxy, with motion on and off;
  *     helper: waited for while it can't be started yet, ended when it fails, and when another sky takes over;
  *  7. calm: with motion off, a press is one step;  8. page: the switch, the keys, the words.
- *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, leak, esc
+ *   --plants: each fault below in turn    --only <part>    --plant <name>: a fault put in on purpose; it ends well only if a claim goes red: third, slope, copies, seam, face, edge, greedy, home, clock, leak, esc
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -24,17 +24,19 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
   slope: ['block-fields.ts', 'const Br = -br / s2;', 'const Br = 0 * s2;'],
-  seam: ['block.ts', 'grid[(row + y0) * bw + col] += light;', 'grid[(row + y0) * bw + col] += row > bh / 3 ? light : light * 0.5;'],
-  copies: ['block.ts', 'if ((k & 1 && !down) || (k & 2 && !deeper)) continue;', 'if (k > 0) continue;'],
+  seam: ['block-room.ts', 'hitForce[n] = light;', 'hitForce[n] = fy > y0 + bh / 3 ? light : light * 0.5;'],
+  copies: ['block-room.ts', 'if (light <= LEAST) continue;', 'if (k > 0 || light <= LEAST) continue;'],
   face: ['block-life.ts', 'if (Math.abs(pz) < reach[i]) continue;', 'if (Math.abs(pz) < HALF_CUT) continue;'],
-  edge: ['block.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
+  edge: ['block-room.ts', 'Math.max(made.depth[i], -made.depth[i], reach * (1 - EDGE))', 'reach * (1 - EDGE)'],
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
   home: ['block.ts', 'if (to >= 1) land(b);', 'if (to >= 1) Object.assign(b, { way: null, angle: 1 });'],
+  // (`clock`: steps counted, not time.)
+  clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
   leak: ['block.ts', 'if (b === undefined) return OURS.has(name) ?', "if (b === undefined) return OURS.has(name) || name === 'wheel-in' ?"],
 };
@@ -62,6 +64,8 @@ const e = block(
       },
 );
 const { B, F, L, R, C, S, V, BLOCK, blockLines } = e;
+const { PUT } = e.lib('cyclical/block-room.ts');
+PUT.all = true;
 const { W, H } = R;
 let claims = 0;
 const wrong = [];
@@ -236,7 +240,7 @@ part('first', () => {
         if (!there.has(i) && shown[i] !== 0) extra += 1;
       }
     }
-    ok(missing === 0 && extra === 0 && B.PUT.is === galaxies, `as points, the chart's middle at ${x.toFixed(3)}, ${y.toFixed(3)}: ${galaxies} galaxies in their own cells and no other (${missing} missing, ${extra} too many, ${B.PUT.is} drawn)`);
+    ok(missing === 0 && extra === 0 && PUT.is === galaxies, `as points, the chart's middle at ${x.toFixed(3)}, ${y.toFixed(3)}: ${galaxies} galaxies in their own cells and no other (${missing} missing, ${extra} too many, ${PUT.is} drawn)`);
     run.b.off = 0;
   }
 });
@@ -271,7 +275,7 @@ part('law', () => {
     const living = matterIn.reduce((n, gone) => n + (gone === 1 ? 0 : 1), 0);
     const at = (angle) => {
       Object.assign(run.b, { angle, cuts: 1, off: 1 });
-      return [run.draw(), B.PUT.is, B.PUT.light];
+      return [run.draw(), PUT.is, PUT.light];
     };
     const [nought, shown, light] = at(0);
     // (On a grid this shape the whole chart is on the screen to within a cell's width of its edge.)
@@ -296,9 +300,12 @@ part('turn', () => {
   run.step(60, 0);
   const rest = run.b.angle;
   const cut = run.draw();
+  run.step(200, 0);
+  const settled = run.draw();
+  ok(run.b.cut !== null && run.b.off === 0 && off(cut, settled) > 0, 'let go, the cut is drawn as a map of its own');
   run.step(120, 0);
-  run.b.shotFor = '';
-  ok(run.b.angle === rest && off(cut, run.draw()) === 0, `let go, it rests (${rest.toFixed(1)} degrees, and nothing moves)`);
+  run.b.roomFor = '';
+  ok(run.b.angle === rest && off(settled, run.draw()) === 0, `and it rests (${rest.toFixed(1)} degrees, and nothing moves)`);
   ok(off(before, cut) > 5000, 'the cut is another picture');
   ok(blockLines(run.says())[0] === `TURNED ${Math.round(rest)}°`, `it says so: ${blockLines(run.says()).join(' / ')}`);
   run.act(BLOCK.map);
@@ -361,6 +368,23 @@ part('turn', () => {
   ok(kept.some((n) => n > 0), `at rest it is drawn again, and shows what has moved, within ${kept.findIndex((n) => n > 0) + 1} pictures`);
 });
 
+part('clock', () => {
+  // Five seconds held: at sixty pictures a second, and on a machine that manages ten, three steps at a time.
+  const after = (pictures, steps) => {
+    const run = turned();
+    run.act(BLOCK.turn);
+    for (let k = 0; k < pictures * 5; k += 1) {
+      e.clock.now += 1000 / pictures;
+      run.step(steps, 0);
+    }
+    return run.b.angle;
+  };
+  const [quick, slow] = [after(60, 1), after(10, 3)];
+  ok(quick > 80 && Math.abs(slow - quick) < 6, `held five seconds it turns as far on a slow machine (${slow.toFixed(1)} degrees) as on a quick one (${quick.toFixed(1)})`);
+  const twice = after(30, 2);
+  ok(Math.abs(twice - quick) < 3, `and at thirty pictures a second, two steps each (${twice.toFixed(1)})`);
+});
+
 /* ---------------------------------------------------------------- 5. letting more in */
 part('more', () => {
   const run = turned();
@@ -370,17 +394,21 @@ part('more', () => {
     let all = run.b.places.places.count;
     const { matterIn } = run.state.cosmos.rails;
     for (let i = 0; i < matterIn.length; i += 1) if (matterIn[i] !== 1) all += 1;
-    ok(Math.abs(B.PUT.light / all - 1) < 0.04, `twelve cuts, turned ${angle}: as much light as all the block's galaxies (${B.PUT.light.toFixed(0)} of ${all})`);
-    // A seam: a row where the light steps. (Eight rows on each side of it, against the usual step.)
-    const { y0, bh } = V.fitBox(run.env.w, run.env.h);
-    const rows = Array.from({ length: bh }, (_, y) => shown.subarray((y0 + y) * run.env.w, (y0 + y + 1) * run.env.w).reduce((sum, p) => sum + ((p >>> 8) & 255), 0));
+    ok(Math.abs(PUT.light / all - 1) < 0.04, `twelve cuts, turned ${angle}: as much light as all the block's galaxies (${PUT.light.toFixed(0)} of ${all})`);
+    // A seam: a row where the light steps, and stays so.
+    // (NO BARS: of its middle, where none of its light is gone.)
+    const box = V.fitBox(run.env.w, run.env.h);
+    const [y0, bh, from, to] = [box.y0 + Math.ceil(box.bh * 0.1), Math.floor(box.bh * 0.8), box.x0 + (box.bw >> 2), box.x0 + ((box.bw * 3) >> 2)];
+    const rows = Array.from({ length: bh }, (_, y) => shown.subarray((y0 + y) * run.env.w + from, (y0 + y) * run.env.w + to).reduce((sum, p) => sum + ((p >>> 8) & 255), 0));
     const mid = rows.reduce((x, y) => x + y, 0) / bh;
+    // (Ten rows on each side; the web's own knots come and go within them.)
     let step = 0;
-    for (let y = 2; y < bh - 2; y += 1) step = Math.max(step, Math.abs(rows[y] + rows[y + 1] - rows[y - 1] - rows[y - 2]) / (2 * mid));
-    ok(step < 0.2, `and no seam across it (the largest step from row to row ${(100 * step).toFixed(0)}% of the usual row)`);
-    const most = shown.reduce((top, p) => Math.max(top, Math.min(p & 255, (p >>> 8) & 255, (p >>> 16) & 255)), 0);
+    const over = (from) => rows.slice(from, from + 10).reduce((x, y) => x + y, 0) / 10;
+    for (let y = 30; y < bh - 30; y += 1) step = Math.max(step, Math.abs(over(y) - over(y - 10)) / mid);
+    ok(step < 0.36, `and no seam across it (the largest step from row to row ${(100 * step).toFixed(0)}% of the usual row)`);
+    const most = shown.reduce((n, p) => n + (Math.min(p & 255, (p >>> 8) & 255, (p >>> 16) & 255) > 215 ? 1 : 0), 0) / shown.length;
     const mean = shown.reduce((sum, p) => sum + ((p >>> 8) & 255), 0) / shown.length;
-    ok(most < 215 && mean < 120, `and it is not white (the brightest cell ${most}, the mean ${mean.toFixed(0)} of 255)`);
+    ok(most < 0.06 && mean < 100, `and it is not white (${(100 * most).toFixed(1)} in 100 cells near it, the mean ${mean.toFixed(0)} of 255)`);
   }
   const said = [1, 1.4, 1.6, 4.8, 11.8, 12].map((cuts) => blockLines({ ...run.says(), view: 'cut', cuts })[1].replace(' LET IN', ''));
   ok(said.join() === '1 CUT OF 12,1 CUT OF 12,2 CUTS OF 12,5 CUTS OF 12,11 CUTS OF 12,ALL 12 CUTS', `the words count whole cuts (${said.join(', ')})`);
