@@ -9,7 +9,7 @@ Branch `claude/web-in-depth`. `JOURNEY.on` is **off**; to see it: `?journey=1`. 
 5. A small comb of short upright strokes in one thread of `fill-27` (right of the middle, low): cloth stretched farther than it is read. 5:00 is still faint, though more than twice what it was. The box's own knots stay a little beady close up.
 6. At the block's faces the web is still slightly fuller than inside it (1.8 against 1.5 times the mean, across; none the other ways). Not seen in any picture I looked at.
 7. The helper's two moments go over into each other box by box (each box at a time of its own, moves of under a cell), not by every grain sliding. `carry` itself does run between them.
-8. Motion off: built (a still a step), claimed only in plain node, not looked at in a browser.
+8. **Motion off is written but untested:** one still a step, by the code; no claim watches it and I have not looked at it in a browser.
 
 ## The four risks
 | | |
