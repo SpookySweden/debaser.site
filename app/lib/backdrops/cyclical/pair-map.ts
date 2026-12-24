@@ -493,7 +493,11 @@ function practise(state: CyclicalState, view: LiftView, meet: Meet): void {
   fill(two, state, view, meet, null, 0, false);
   const { w, h, cells, pixels } = PRACTICE;
   const by = cells / Math.max(1, two.r[0]);
-  for (const g of [0, 1]) [two.x[g], two.y[g], two.r[g]] = [w / 2 + g * cells, h / 2, two.r[g] * by];
+  for (const g of [0, 1]) {
+    two.x[g] = w / 2 + g * cells;
+    two.y[g] = h / 2;
+    two.r[g] *= by;
+  }
   drawGrains(state, pixels, w, h, meet, null, 0, 1);
 }
 function dealLuck(n: number): void {

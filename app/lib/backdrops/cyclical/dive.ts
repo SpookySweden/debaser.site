@@ -9,7 +9,7 @@ import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrash
 import { SEEING, seeThrough } from '../seeing/looking';
 import { ON_WORLD_READING } from '../seeing/switch';
 import { newPassage, passageBegins, passageOver, type Passage } from '../seeing/passage';
-import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
+import { conditionsOf, startClimate, stepClimate, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
 import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, renderSteps, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
@@ -303,7 +303,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   if (p.down || state.cosmos.root.glide !== null) return;
   // (NO HITCH: a galaxy clicked, or rolled in on, is made before any other, and in every picture: it is what will be needed.)
   const cosmos = state.cosmos;
-  const going = clickedTo(cosmos.root);
+  const going = clickedAhead(cosmos);
   if (going >= 0) askAhead(cosmos, going);
   const sure = going >= 0 || (state.due ?? null) !== null;
   if ((sure || !state.odd) && workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env, state.cosmos);
@@ -332,6 +332,12 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   }
 }
 
+/** The galaxy a click chose, while it is still to be made (once it is, the one under the pointer has its turn again); -1: none. */
+function clickedAhead(cosmos: CyclicalState): number {
+  const dot = clickedTo(cosmos.root);
+  if (dot < 0 || dot >= cosmos.cycle.matter.n || cosmos.rails.matterIn[dot] === 1) return -1;
+  return galaxyMade(galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot)) ? -1 : dot;
+}
 /** Dot `dot`'s galaxy asked for ahead: its seed. */
 function askAhead(cosmos: CyclicalState, dot: number): number {
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
@@ -1180,7 +1186,8 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
       rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
       state.wanted = true;
       // (NO HITCH: never in the place of one that is being gone to.)
-      if (clickedTo(cosmos.root) >= 0 && clickedTo(cosmos.root) !== dot) return;
+      const clicked = clickedAhead(cosmos);
+      if (clicked >= 0 && clicked !== dot) return;
       makeAhead(seed);
       if (!state.odd && env.pointer === null) workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf);
       return;

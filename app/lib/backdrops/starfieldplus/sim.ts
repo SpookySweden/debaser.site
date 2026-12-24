@@ -84,11 +84,14 @@ export function* renderSteps(state: StarState, values: Values, pixels: Uint32Arr
   const { n } = PICTURES;
   try {
     for (const _ of drawStars(state, values, pixels, palette, env)) {
-      const [inside, seen] = [IN_FRAME.on, state.camera];
-      [IN_FRAME.on, state.camera] = [false, own];
+      const inside = IN_FRAME.on;
+      const seen = state.camera;
+      IN_FRAME.on = false;
+      state.camera = own;
       yield _;
       if (PICTURES.n !== n) return;
-      [IN_FRAME.on, state.camera] = [inside, seen];
+      IN_FRAME.on = inside;
+      state.camera = seen;
     }
   } finally {
     state.camera = own;
