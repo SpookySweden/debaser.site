@@ -583,7 +583,9 @@ const DEEP_FROM = 0.5;
 const RIM_WIDER = 4;
 const THIN_PINK = 0.86;
 const THIN_RED = 0.955;
-/** ...where a line of 1.7 samples is more of the way than this, no red; than this, no pink; and the pink alone is so wide at the most. */
+/** ...its first plates show once they are this many samples wide;
+ * where a line of 1.7 samples is more of the way than this, no red; than this, no pink; and the pink alone is so wide at the most. */
+const THIN_PLATE = 19;
 const THIN_BOTH = 0.1;
 const THIN_ONE = 0.5;
 const THIN_WIDE = 0.22;
@@ -639,7 +641,8 @@ export function layAt(w: World, x: number, y: number, z: number, fp: number, mud
   const from = salty ? Math.min(0, pink - seen) : wide <= 1 ? 0 : wide <= RIM_WIDER ? 1 - wide : 2;
   LINE.fill(0);
   if (way < from) {
-    if (PLATE < PLATE_SEEN * fp) return 'MUD';
+    // (On a small sea's floor the net comes in later, whole: seen from orbit its first lines were crumbs.)
+    if (PLATE < (thin ? THIN_PLATE : PLATE_SEEN) * fp) return 'MUD';
     // (They close toward the wet salt and toward the old shore, where there is no mud to split.)
     const near = smooth(0, 0.3, from - way);
     const rim = smooth(0, 0.02, shore);

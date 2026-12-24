@@ -10,11 +10,17 @@ import { LAID, RELIEF_LAID, layAt, type LaidKind } from './dry';
 import { EACH, FALLEN, IS, LIP, fallAt } from './seas';
 
 export type LeftKind = LaidKind | 'SILT' | 'BRINE' | 'BRINE_DEEP' | 'COLD_DESERT';
+const smooth = (a: number, b: number, v: number): number => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 /** Whether the last place asked is a dried floor (tiles.ts: its relief is in `RELIEF_LAID`, no dunes blow over it, and its height is never under the water's). */
 export const LEFT = { floor: false };
 
-/** How broadly the old depth is seen (radians). */
+/** How broadly the old depth is seen (radians); of a sea that fell by little, more broadly: the world's coasts wander up and down by half as much as that, and its floor was all crumbs of mud and salt. */
 const BROAD = 0.006;
+const BROADEST = 0.022;
+const broadOf = (fell: number): number => BROAD + (BROADEST - BROAD) * smooth(0.3, 0.12, fell);
 /** No floor lies higher than this. */
 const FLOOR_MOST = 0.02;
 /** Brine with less of its water than this is dark; and under this depth, too. */
@@ -26,10 +32,6 @@ const AS_IT_LIES = 0.12;
 /** The mud has settled finer and darker from this much of its way down: the one old waterline seen from afar. */
 const SILT_FROM = 0.5;
 
-const smooth = (a: number, b: number, v: number): number => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 /** How thick the mud is, 0 to 1, by how much of the way from the old shore to the salt. */
 const mudOf = (q: number): number => (q <= 0 ? 0 : q >= 1 ? 1 : q * Math.sqrt(q));
 
@@ -45,7 +47,8 @@ export function leftAt(w: World, x: number, y: number, z: number, h: number, fp:
   const less = each[o + IS.LESS];
   if (h < 0 && each[o + IS.GONE] === 0) return less < BRINE_FROM || heat < 0 ? null : h < -BRINE_DARK ? 'BRINE_DEEP' : 'BRINE';
   const [lx, ly, lz] = [FALLEN[3], FALLEN[4], FALLEN[5]];
-  const d = -sampleBefore(w, x, y, z, fp > BROAD ? fp : BROAD, true);
+  const broad = broadOf(each[o + IS.FELL]);
+  const d = -sampleBefore(w, x, y, z, fp > broad ? fp : broad, true);
   if (d <= 0) return null;
   LEFT.floor = true;
   RELIEF_LAID.fill(0);
@@ -81,7 +84,7 @@ export function leftAt(w: World, x: number, y: number, z: number, h: number, fp:
   const kind = layAt(w, x, y, z, fp, (cx, cy, cz) => {
     if (!fallAt(seas, cx, cy, cz, false) || FALLEN[10] < 0) return 0;
     const [fell, own] = [FALLEN[0], FALLEN[10] * EACH];
-    return mudOf(-sampleBefore(w, cx, cy, cz, BROAD, false) / Math.max(1e-6, fell * each[own + IS.SALT]));
+    return mudOf(-sampleBefore(w, cx, cy, cz, broadOf(each[own + IS.FELL]), false) / Math.max(1e-6, fell * each[own + IS.SALT]));
   });
   LAID.salty = true;
   LAID.thin = false;
