@@ -8,8 +8,8 @@ const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.ar
 const out = process.argv[2], ride = arg('--ride', 'wheel'), way = Number(arg('--way', 1)), off = process.argv.includes('--off'), cycle = Number(arg('--cycle', ride === 'black' ? 472 : 463)), PORT = 4581;
 const change = (f, from, to) => { const text = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); if (text.split(from).length !== 2) throw new Error(`${f} has moved: ${from}`); fs.writeFileSync(f, text.replace(from, () => to)); };
 const LIB = 'app/lib/backdrops/starfieldplus/';
-if (!off) change(`${LIB}hole-far.ts`, '  on: false,', '  on: true,');
-change(`${LIB}hole-far.ts`, '  way: 1,', `  way: ${way},`);
+if (off) change(`${LIB}hole-far.ts`, '  on: true,', '  on: false,');
+if (way !== 1) change(`${LIB}hole-far.ts`, '  way: 1,', `  way: ${way},`);
 const PROBE = `  {
     const G = globalThis as unknown as { __hole?: object; __near?: boolean };
     const q = state.holes.find((one) => one.giant === true);
