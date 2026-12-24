@@ -1119,7 +1119,9 @@ const rolledOut = (state, values, env, most = 80) => {
       ok(state.rung === 'cosmos', `dot ${dot} at ${f}: taken, there is no way in`);
       continue;
     }
-    const inside = RD.galaxyLines(engine.meters(state, v, env)).galaxy.split(' · ')[1];
+    // (One not lit yet says when it lights, since 2026-12-23, `opening-inside.ts`: the pointer's UNLIT.)
+    const said = RD.galaxyLines(engine.meters(state, v, env)).galaxy;
+    const inside = /^NO GALAXY HERE YET · ONE LIGHTS AT [\d:]+$/.test(said) ? 'UNLIT' : said.split(' · ')[1];
     if (cosmos.rails.matterIn[dot] !== 1) ok(pointer.split(' · ').includes(inside), `dived into: the corner says ${inside}, as the pointer did (${pointer})`);
     const place = O.dotPlace(cosmos, dot, v);
     const want = lay(place.stage, place.age);
@@ -2548,7 +2550,9 @@ const rolledOut = (state, values, env, most = 80) => {
   const HH = 256;
   const env = { w: HW, h: HH, pointer: centre, solids: [], random: Math.random, ground: 0 };
   const px = new Uint32Array(HW * HH);
-  const intoKind = (kind) => {
+  // (`lit`: one that is lit now, or one that is not yet; left out, the first of its kind. The corner says nothing of a galaxy before it lights, since 2026-12-24.)
+  const FT = require(path.join(OUT, 'cyclical/fate.js'));
+  const intoKind = (kind, lit) => {
     const state = engine.init(env, v);
     engine.step(state, v, env);
     const cosmos = state.cosmos;
@@ -2557,9 +2561,13 @@ const rolledOut = (state, values, env, most = 80) => {
     for (let i = 0; i < cosmos.cycle.matter.n && dot < 0; i += 1) {
       if (cosmos.rails.matterIn[i] === 1 || G.galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, i) === G.HOME_SEED) continue;
       const at = PL.patchIndexOf(cosmos.cycle.matter.qx[i], cosmos.cycle.matter.qy[i]);
+      if (lit !== undefined) {
+        const { stage } = FT.stageOf(FT.fateOf(FT.fateAt(cosmos.cycle, i, FT.newFate())), cosmos.rails.f);
+        if (lit ? stage === 'unlit' || stage === 'swallowed' : stage !== 'unlit') continue;
+      }
       if (PL.KIND_IDS[places.kind[at]] === kind && places.seat[at] < 0) dot = i;
     }
-    assert.ok(dot >= 0, `a dot of a ${kind} patch`);
+    assert.ok(dot >= 0, `a dot of a ${kind} patch${lit === undefined ? '' : lit ? ', lit' : ', not lit yet'}`);
     O.dive(state, dot, v, env);
     settled(state, v, env);
     assert.equal(state.rung, 'galaxy', `dived into a ${kind}`);
@@ -2572,7 +2580,13 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(CYCLICAL_DEF.actions.some((a) => a.id === ST_STRUCT.TO_HEART && a.label === 'TO THE HEART'), 'the TO THE HEART key is in OMEGA\'s window');
 
   // A spiral: its readings, the label's line, TO THE HEART.
-  const spiral = intoKind('spiral');
+  {
+    const early = intoKind('spiral', false);
+    const said = RO.whereLine(engine.meters(early, v, env));
+    ok(early.phase.place.stage === 'unlit' && !/\bLY\b|\bAU\b|HEART|SPIRAL|SUN/.test(said ?? ''), `a spiral not lit yet: the label says its place and nothing of it: "${said}"`);
+  }
+  const spiral = intoKind('spiral', true);
+  ok(!['unlit', 'swallowed'].includes(spiral.phase.place.stage), `and one that is lit (${spiral.phase.place.stage}):`);
   const st = ST_STRUCT.STRUCTURE_OF.get(spiral.galaxy);
   ok(meterOf(spiral, 'kind') === 1 && meterOf(spiral, 'galaxy-ly') === st.acrossLy && meterOf(spiral, 'heart-suns') === st.heart.suns, `a spiral says what it is (kind 1, ${Math.round(st.acrossLy)} LY across, ${st.heart.suns.toExponential(1)} suns at its heart)`);
   {

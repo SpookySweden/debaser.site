@@ -429,7 +429,11 @@ const lumaAt = (pixels, x, y) => luma(pixels[Math.floor(y) * w + Math.floor(x)] 
           if (f < 0.0045 && !still) continue;
           if (f >= 0.03) continue;
           const r = (10.5 * drew.view.s * R.W) / 768; // one ring of light (about 10.5 squares of the pour), in cells
-          for (const p of placesOn(s, Math.ceil(r) + 2)) {
+          for (const at of placesOn(s, Math.ceil(r) + 2)) {
+            // (MOMENTUM, 2026-12-23, `COAST`: moving, it is still gliding to its place, and its heart with it.)
+            const [dx, dy] = [at.x - w / 2, at.y - h / 2];
+            const [gx, gy] = D.COAST.on && !still ? D.coastKnot(dx, dy, w / 2, h / 2, D.coastLeft(f, Math.min(1, Math.hypot(dx, dy) / (w / 2)))) : [at.x, at.y];
+            const p = { x: gx, y: gy };
             let sum = 0;
             for (let a = 0; a < 24; a += 1) sum += lumaAt(s.pixels, p.x + Math.cos((a * Math.PI) / 12) * r, p.y + Math.sin((a * Math.PI) / 12) * r);
             const heart = Math.max(lumaAt(s.pixels, p.x, p.y), lumaAt(s.pixels, p.x + 1, p.y), lumaAt(s.pixels, p.x, p.y + 1), lumaAt(s.pixels, p.x + 1, p.y + 1));

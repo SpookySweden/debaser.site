@@ -5,9 +5,9 @@
  *   2. every galaxy's date is the law's: its own share of the way on that clock, or the edge's, whichever is first; past a hole's
  *      reach only the edge's; the same at LOW and at HIGH;
  *   3. taken at the turn: 15.3 in 100 over the 20 together to within 0.1, 10 to 20 in each (today's rails: 43);
- *   4. half are inside between 42:15 and 43:00 over the 20 together, 41:30 to 44:00 in each;
+ *   4. half are inside between 42:00 and 42:45 over the 20 together, 41:00 to 44:00 in each;
  *   5. it speeds up: every two minutes from 38:00 to 46:00 take more than the two before, over the 20 together;
- *   6. no stroke: no minute takes more than 16 in 100 of a universe's galaxies and no half minute more than 8;
+ *   6. no stroke: no minute takes more than 16 in 100 of a universe's galaxies and no half minute more than 8.5;
  *   7. none is left after LAST_SWALLOW;
  *   8. the edge starts from the hole that is heaviest at the end;
  *   9. the edge is 0 to the turn, only grows, is at its far end at LAST_SWALLOW, and holes join as it reaches them; the moments are in
@@ -31,20 +31,21 @@ const ts = require('typescript');
 
 const DIR = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'cyclical');
 const LAW = path.join(DIR, 'drawing-in.ts');
+const TAKES = 'return own > edge || own > joins[h] ? [edge, BY_EDGE] : [own, BY_HOLE];';
 /** Each: the claims that must fail (all of them), then the edits. */
 const PLANTS = {
   'every galaxy the middle share': [[2, 3], ['(rails.swallow[i] - start) / (LAST_SWALLOW - start)', '0.1 + 0.9 * Math.min(1, apart(end.x[i], end.y[i], end.holeX[h], end.holeY[h]) / reach) ** 0.6 * 0.875']],
   'the width held still': [[1, 5], ['* widthAt(CLOCK_FROM + (k + 0.5) * step) **', '* 1 **']],
   'power 0': [[1, 3, 5], ['FALL = { power: 1.5 }', 'FALL = { power: 0 }']],
-  'no reach rule': [[2], ['< reach) {', '< Infinity) {']],
+  'no reach rule': [[2], ['distance < coast.spacing ?', 'distance < Infinity ?']],
   // (No stroke any more: each has a share of its own since ONE LIFE. The next one makes a stroke.)
-  'no reach rule and no edge': [[2, 4], ['< reach) {', '< Infinity) {'], ['Math.min(own, edge)', 'own']],
-  'the edge comes everywhere at once': [[2, 6], ['Math.min(own, edge)', 'Math.min(own, edgeDate(farOf() * 0.4))']],
-  'no edge': [[2, 7], ['Math.min(own, edge)', 'own']],
+  'no reach rule and no edge': [[2, 4], ['distance < coast.spacing ?', 'distance < Infinity ?'], [TAKES, 'return own > joins[h] ? [Infinity, BY_HOLE] : [own, BY_HOLE];']],
+  'the edge comes everywhere at once': [[2, 6], ['const edge = edgeDateAt(coast, x, y);', 'const edge = edgeDate(farOf() * 0.4);']],
+  'no edge': [[2, 7], [TAKES, 'return own > joins[h] ? [Infinity, BY_HOLE] : [own, BY_HOLE];']],
   'the edge from another hole': [[2, 8], ['weight[h] > weight[best]', 'weight[h] < weight[best]']],
   'no cap on the reach out': [[2, 11], ['Math.min(REACH_OUT.share * spacing * pull, 0.5 * d)', 'REACH_OUT.share * spacing * pull']],
-  'a joined hole goes on taking': [[2, 12], ['if (own > joins[h]) own = Infinity;', '']],
-  'the edge a plain circle': [[2, 9, 13], ['REACH_OUT = { share: 0.5 }', 'REACH_OUT = { share: 0 }']],
+  'a joined hole goes on taking': [[2, 12], [' || own > joins[h] ? [edge', ' ? [edge']],
+  'the edge a plain circle': [[2, 9, 13], ['REACH_OUT = { share: 1 }', 'REACH_OUT = { share: 0 }']],
   'inside told late': [[14], ['edgeDateAt(coast, x, y) <= f;', 'edgeDateAt(coast, x, y) + 0.002 <= f;']],
   'the coast read across': [[14], ['[-down / long, across / long]', '[across / long, down / long]']],
   'a coast way not one long': [[14], ['[-down / long, across / long]', '[-down, across]']],
@@ -71,7 +72,7 @@ function loader(shared, edits = []) {
       code = code.replace(from, to);
     }
     if (!texts.has(code)) texts.set(code, ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText);
-    const mod = { exports: {} };
+    const mod = { exports: {}, making: true };
     cache.set(file, mod);
     const find = (spec) => {
       const base = path.resolve(path.dirname(file), spec);
@@ -88,7 +89,13 @@ function loader(shared, edits = []) {
       told.push([copy, other]);
       return copy;
     };
-    new Function('module', 'exports', 'require', texts.get(code))(mod, mod.exports, (spec) => (!spec.startsWith('.') ? require(spec) : file === LAW ? watched(load(find(spec))) : load(find(spec))));
+    new Function('module', 'exports', 'require', texts.get(code))(mod, mod.exports, (spec) => {
+      if (!spec.startsWith('.')) return require(spec);
+      const other = load(find(spec));
+      // (Asked for by the rails while they are half made, the law is given them as they are: a copy would stay half made.)
+      return file === LAW && !shared.get(find(spec)).making ? watched(other) : other;
+    });
+    mod.making = false;
     loading = false;
     for (const [copy, other] of told) for (const key of Object.keys(other)) Object.defineProperty(copy, key, { configurable: true, enumerable: true, writable: true, value: other[key] });
     if (file === LAW) mod.exports.EARLY = early;
@@ -107,7 +114,7 @@ const FIRST = (table > 0 && Number(process.argv[table + 1])) || (table > 0 && pr
 const COUNT = 20;
 const universes = Array.from({ length: COUNT }, (_, k) => {
   const cycle = R.makeCycle(0, FIRST + k, { detail: 'low' });
-  const rails = R.patchRailsOf(cycle);
+  const rails = R.evenRailsOf(cycle);
   const end = R.patchesAt(cycle, { ...rails, swallow: new Float32Array(rails.n).fill(Infinity) }, C.STILL_FROM);
   // Each hole's weight when all is taken, by its own sum, not by the law's word for it.
   const weights = Float64Array.from(cycle.holes, (h) => h.mass0);
@@ -129,7 +136,7 @@ function wayTo({ end, heavy, cycle }, x, y) {
   const d = gap(x, y, end.holeX[heavy], end.holeY[heavy]);
   const spacing = Math.sqrt((R.W * R.H) / cycle.holes.length);
   const near = Math.min(...cycle.holes.map((_, h) => (h === heavy ? Infinity : gap(x, y, end.holeX[h], end.holeY[h]))));
-  const out = near >= spacing ? 0 : 0.5 * spacing * (1 - near / spacing) ** 2;
+  const out = near >= spacing ? 0 : spacing * (1 - near / spacing) ** 2;
   return out > d / 2 ? d / 2 : out === 0 ? d : d - out;
 }
 /** The rim's distance from the heaviest hole in 72 directions, by the law's own word; a way with no rim left (all dark to where it comes round the back) is left out. */
@@ -254,12 +261,12 @@ function failures(D) {
   const half = rows.map((r) => r.moments.half);
   const join = mean(rows.map((r) => r.moments.firstJoin));
   claim(9, join >= at(37) && join <= at(38.5), `the first hole joins at ${words(join)} over the ${COUNT} together`);
-  claim(4, mean(half) >= at(42.25) && mean(half) <= at(43) && Math.min(...half) >= at(41.5) && Math.max(...half) <= at(44), `half inside: ${words(mean(half))}, ${span(half, words)}`);
+  claim(4, mean(half) >= at(42) && mean(half) <= at(42.75) && Math.min(...half) >= at(41) && Math.max(...half) <= at(44), `half inside: ${words(mean(half))}, ${span(half, words)}`);
   const twos = rows[0].twos.map((_, k) => mean(rows.map((r) => r.twos[k])));
   // twos[k] ends at 36 + 2k minutes: 38-40, 40-42, 42-44, 44-46, each against the one before.
   for (const k of [2, 3, 4, 5]) claim(5, twos[k] > twos[k - 1] * 1.05, `the two minutes to ${36 + 2 * k}:00 take ${pct(twos[k])}, the two before ${pct(twos[k - 1])}`);
   for (const r of rows) {
-    claim(6, r.minute <= 0.16 && r.halfMinute <= 0.08, `cycle ${r.n}: ${pct(r.minute)} in a minute, ${pct(r.halfMinute)} in half a minute`);
+    claim(6, r.minute <= 0.16 && r.halfMinute <= 0.085, `cycle ${r.n}: ${pct(r.minute)} in a minute, ${pct(r.halfMinute)} in half a minute`);
     claim(7, r.left === 0, `cycle ${r.n}: ${r.left} left after LAST_SWALLOW`);
     const m = r.moments;
     claim(9, m.firstJoin > WIDTH.turn && m.firstJoin < m.half + at(5) && m.half < m.most && m.most <= R.LAST_SWALLOW + 1e-6, `cycle ${r.n}: moments ${Object.values(m).map(words)}`);
@@ -323,7 +330,7 @@ async function main() {
     child.stdout.on('data', (d) => { said += d; });
     child.on('close', (code) => done({ code, said }));
   }));
-  const law = failures(site(LAW));
+  const law = failures(loader(shared)(LAW));
   const { rows, twos } = law;
 
   if (table > 0) {
@@ -348,7 +355,7 @@ async function main() {
     D.FALL.power = 1.5;
     D.REACH_OUT.share = 0;
     const round = D.momentsOf(cycle).firstJoin;
-    D.REACH_OUT.share = 0.5;
+    D.REACH_OUT.share = 1;
     if (!(round > D.momentsOf(cycle).firstJoin)) {
       bad += 1;
       console.log(`FAILED: the reach's dial: first joining ${words(D.momentsOf(cycle).firstJoin)}, with none ${words(round)}`);

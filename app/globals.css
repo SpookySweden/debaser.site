@@ -179,6 +179,12 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 
 /* FOUR WAYS OF SEEING (2026-12-22): the corner's last line, what you look through, is a key: it alone in the box takes a press, and is
    underlined under the pointer or the keyboard. Larger than the words over it, in the ink of a key on black, with room to press. */
+.corner-keys {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--spacing) * 4);
+}
+
 .seen-in {
   display: block;
   min-height: calc(var(--spacing) * 7);
@@ -191,6 +197,100 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 .seen-in:hover,
 .seen-in:focus-visible {
   text-decoration: underline;
+}
+
+/* An open key on this black field (WHAT IS REAL while its card is up): the site's pill for an open key, filled with the key's ink,
+   the field's own colour for its words. */
+button.seen-in[aria-expanded='true']:not(:active) {
+  background-color: var(--color-sun);
+  color: var(--color-hardware);
+  box-shadow: 0 0 0 2px var(--color-sun);
+}
+
+/* SHOW VIEW (show-view.ts, ShowView.tsx): OMEGA set out for a room. Everything on the page but the sky and its words is out of
+   sight, not moved or closed, so it comes back as it was; the act's name and line stand very large along the top and the corner's
+   few facts about three times the corner's size, on the player's black field (white on black, far over 7 to 1 on every theme). */
+html[data-omega-show] body > :not(.aquarium):not([data-backdrop-scene]):not([data-sandbox-keep]):not(.z-cursor):not(script):not(style),
+html[data-omega-show] body > :not(.aquarium):not([data-backdrop-scene]):not([data-sandbox-keep]):not(.z-cursor):not(script):not(style) *,
+html[data-omega-show] :is([data-dock], [data-sandbox-strip], [data-omega-inspect], [data-omega-block], .home-arrival),
+html[data-omega-show] :is([data-dock], [data-sandbox-strip], [data-omega-inspect], [data-omega-block], .home-arrival) * {
+  visibility: hidden !important;
+}
+
+.omega-show {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  text-align: center;
+  color: var(--color-ink-bar);
+  pointer-events: none;
+  user-select: none;
+}
+
+.omega-show-name {
+  font-size: var(--text-show-name);
+  line-height: 1.15;
+}
+
+.omega-show-line {
+  font-size: var(--text-show-line);
+  line-height: 1.25;
+}
+
+html[data-omega-show] .cyclical-readout-label {
+  top: auto;
+  bottom: calc(var(--spacing) * 3);
+  width: max-content;
+  max-width: calc(100vw - var(--spacing) * 6);
+  font-size: var(--text-show-corner);
+  line-height: 1.1;
+}
+
+/* (The corner's keys are not for the room. Unseen, not gone: the keyboard comes back to the one that had it.) */
+html[data-omega-show] .corner-keys {
+  display: none;
+}
+
+/* S OR ESC TO LEAVE: a small line, for the first six seconds. */
+html[data-omega-show] [data-show-leave] {
+  font-size: var(--text-show-card);
+}
+
+/* (The pointer's own label as large as the card was.) */
+html[data-omega-show] .cyclical-label {
+  font-size: var(--text-show-card);
+}
+
+/* WHAT IS REAL (WhatIsReal.tsx): the card in the middle of the screen, three short columns and one line at its foot. */
+.what-real {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(64rem, calc(100vw - var(--spacing) * 8));
+  max-height: calc(100vh - var(--spacing) * 8);
+  overflow: auto;
+  padding: calc(var(--spacing) * 4);
+  color: var(--color-ink-bar);
+}
+
+.what-real-head {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 4);
+}
+
+.what-real-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--spacing) * 6);
+  margin: calc(var(--spacing) * 4) 0;
+}
+
+.what-real-columns li {
+  margin-top: calc(var(--spacing) * 2);
 }
 
 /* SPEC-starfield-3 push 1, the time scale (Luke: "a scale on the screen that is subtle still"): a third line under the label,
@@ -4385,6 +4485,16 @@ html[data-foot-hide]:not([data-foot-up]) :is([data-dock], [data-foot-strip], [da
 
 /* A bar plucked out to float mid-screen is a child of the foot but not on the edge: it stays (hidden per slot, since a
    parent's opacity can't be undone by a child). */
+
+/* The box that holds the two bars lies across the whole foot, unseen too: it takes no press either, so what is under it does
+   (2026-12-23: it swallowed every press along the foot of every page). A floated bar is inside it, and keeps its own. The way
+   back is the edge's own strip (`.foot-edge`), not this box. */
+html[data-foot-hide]:not([data-foot-up]) [data-bars-foot] {
+  pointer-events: none;
+}
+html[data-foot-hide]:not([data-foot-up]) [data-bars-foot] > .bars-slot[data-bar-floating] > [data-bar-body] {
+  pointer-events: auto;
+}
 
 /* Risen, the bar stands over the windows that now reach the bottom edge (it stood under their feet before). */
 html[data-foot-hide][data-foot-up] :is([data-bars-foot], [data-foot-strip]) {

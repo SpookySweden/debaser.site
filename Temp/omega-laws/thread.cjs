@@ -285,8 +285,12 @@ function install({ epoch, length }) {
     const list = [];
     for (let i = 0; i < matter.n; i += 1) {
       if (stages[i] !== stage || cosmos.rails.matterIn[i] === 1 || swallow[i] < (until || alive + 0.06)) continue;
+      // (One that is gone: long enough ago that the way out, 4 seconds of dark, is over by then. THE DRAWING IN's dates had one gone half a second before.)
+      if (stage === 'swallowed' && swallow[i] > f - 5000 / length) continue;
       // (Not one that lights while you are on your way in it.)
       if (stage === 'unlit' && ignite[i] < f + 0.06) continue;
+      // (Nor one that is taken before you are out again, up to 0.063 of a cycle later: then the way out's dark puts you on the web, rightly, and it reads as a jump.)
+      if (stage === 'unlit' && swallow[i] < f + 0.08) continue;
       const own = fn.galaxySeed(cosmos.u, cosmos.n, matter, i);
       if (own === 1998) continue;
       const p = fn.dotAt(cosmos, i, env);
@@ -375,7 +379,7 @@ function install({ epoch, length }) {
     const g = s.galaxy;
     // (Your galaxy's own middle: what the web's picture of it and its own have in common.)
     const mid = inside ? (visit() === null || Number.isNaN(g.aim.x) ? null : { ...fn.middleCell(g) }) : s.dot >= 0 && fn.held(s) ? { ...fn.dotAt(s.cosmos, s.dot, env) } : null;
-    trail.push({ inside, stood: inside ? standing() : null, at, mid, depth: fn.depth(s, L.v), scale: L.scale(), system: visit()?.system ?? -1, planet: visit()?.planet ?? -1, ground: away() !== null, changed: (100 * changed) / px.length });
+    trail.push({ inside, stood: inside ? standing() : null, at, mid, depth: fn.depth(s, L.v), scale: L.scale(), system: visit()?.system ?? -1, planet: visit()?.planet ?? -1, ground: away() !== null, changed: (100 * changed) / px.length, black: px.every((one) => one === px[0]), f: s.cosmos.rails.f });
   };
   /**
    * The biggest jump of a journey, in cells: how much farther a thing went in one picture than it went itself in any of the seven
@@ -420,11 +424,13 @@ function install({ epoch, length }) {
       const slid = a.mid === null || b.mid === null || a.system !== b.system ? 0 : Math.hypot(b.mid.x - a.mid.x, b.mid.y - a.mid.y);
       return slid + Math.abs(b.depth / a.depth - 1) * (env.h / 2);
     };
-    const told = (n, cells, what = '') => ({ cells: +cells.toFixed(1), at: `${what}${trail[n - 1].scale} to ${trail[n].scale}${trail[n].system !== trail[n - 1].system ? ', another star picked' : ''}, picture ${n} of ${trail.length}`, zoomed: +(trail[n].depth / trail[n - 1].depth).toFixed(3) });
+    const told = (n, cells, what = '') => ({ cells: +cells.toFixed(1), at: `${what}${trail[n - 1].scale} to ${trail[n].scale}${trail[n].system !== trail[n - 1].system ? ', another star picked' : ''}, picture ${n} of ${trail.length} at ${trail[n].f.toFixed(4)}${trail[n - 1].black || trail[n].black ? ', in the dark' : ''}`, zoomed: +(trail[n].depth / trail[n - 1].depth).toFixed(3) });
     let thrown = 0;
     for (let n = 2; n < trail.length - 1; n += 1) {
       const [a, b] = [trail[n - 1], trail[n]];
       if (a.inside !== b.inside) {
+        // (Its galaxy taken while you roll out of it: you are put out in full dark, `way-out.ts`, and nobody sees the one give way to the other.)
+        if (a.black && b.black) continue;
         // (The web's galaxies and yours are two drawings of one place: what they have in common is followed.)
         let beside = 0;
         for (let m = n - NEAR; m <= n + NEAR; m += 1) if (m !== n) beside = Math.max(beside, flow(m));
@@ -604,7 +610,8 @@ function install({ epoch, length }) {
     L.draw(values);
     [L.watch, L.round] = [false, false];
     // (Still in the code but drawing no more: something else does, that nobody hears. At a star or nearer both are asked in every picture.)
-    if (round === 'near' && st().rung === 'galaxy') for (const name of ['drawSmall', 'drawFarGalaxies']) if (!L.heard.has(name)) L.deaf ??= `${name} is in the code and nothing calls it`;
+    // (In the thick of a storm the sky far behind is not worked out, as none of it is seen: `inside.ts` farSkyShut. Nothing of it is there then, too near or too many.)
+    if (round === 'near' && st().rung === 'galaxy' && st().galaxy?.storms?.inside?.far?.drawn !== false) for (const name of ['drawSmall', 'drawFarGalaxies']) if (!L.heard.has(name)) L.deaf ??= `${name} is in the code and nothing calls it`;
     const s = st();
     const longs = L.pieces.filter((p) => p.kind === 'far').flatMap((p) => p.longs);
     const stars = new Set(L.stars);

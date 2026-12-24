@@ -440,7 +440,7 @@ export function meetingWords(
   minutes: number,
   kindOf: (patch: number) => string,
   takenAt: number,
-  hole: string,
+  hole: string | null,
 ): string {
   const minute = (x: number): number => Math.floor(x * minutes);
   let pick: Meeting | null = null;
@@ -455,6 +455,6 @@ export function meetingWords(
     const said = f < pick.start ? `MEETS ${other} AT MINUTE ${minute(pick.start)}` : f < pick.end ? `MEETING ${other} SINCE MINUTE ${minute(pick.start)}` : `MET ${other} AT MINUTE ${minute(pick.start)}`;
     parts.push(said, kept.has(pick) ? 'A GREAT COLLISION' : 'A QUIET JOIN');
   }
-  if (f < takenAt) parts.push(`TAKEN BY ${hole} AT MINUTE ${minute(takenAt)}`);
+  if (f < takenAt) parts.push(`TAKEN${hole === null ? '' : ` BY ${hole}`} AT MINUTE ${minute(takenAt)}`);
   return parts.join(' · ');
 }
