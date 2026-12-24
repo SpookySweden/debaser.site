@@ -267,7 +267,7 @@ export function drawDisc(pixels: Uint32Array, w: number, h: number, camera: Came
         if ((sy > 0) === (oy > 0)) to = Math.min(to, Math.ceil(edge));
         else from = Math.max(from, Math.floor(edge) + 1);
       } else if (dy * oy >= 0) to = from;
-      if (from < to) someCells(pixels, d.cells, d.n, heart, by, ground, (y & 3) << 2, y * w, from, to, ox, oy, oz, dx + sx * from, dy + sy * from, dz + sz * from, sx, sy, sz);
+      if (from < to) (by < 1 ? cellsComing : someCells)(pixels, d.cells, d.n, heart, by, ground, (y & 3) << 2, y * w, from, to, ox, oy, oz, dx + sx * from, dy + sy * from, dz + sz * from, sx, sy, sz);
       else from = to = 0;
     }
     if (heart === null) continue;
@@ -379,9 +379,8 @@ function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: He
     return N < HEARTS - 1 ? N : HEARTS - 1;
   };
   let N0 = heart === null ? HEARTS - 1 : placeAt(dx, dy, dz);
-  const run = by < 1 ? RUN_BOTH : RUN;
-  for (let x0 = from; x0 < to; x0 += run) {
-    const many = to - x0 < run ? to - x0 : run;
+  for (let x0 = from; x0 < to; x0 += RUN) {
+    const many = to - x0 < RUN ? to - x0 : RUN;
     const ex = dx + sx * many;
     const ey = dy + sy * many;
     const ez = dz + sz * many;
@@ -395,13 +394,12 @@ function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: He
     const even = N1 - N0 < EVEN && N0 - N1 < EVEN && (none || Math.abs(placeAt(dx + sx * many * 0.5, dy + sy * many * 0.5, dz + sz * many * 0.5) - (N0 + N1) / 2) < BENT);
     let N = N0;
     const sN = (N1 - N0) / many;
-    const step = Math.abs(su) + Math.abs(sv);
-    const shared = by < 1 ? (step < FOUR && by < 0.5 ? 3 : step < WIDE_BOTH ? 1 : 0) : step < WIDE ? 1 : 0;
+    const pair = Math.abs(su) + Math.abs(sv) < WIDE;
     let r0 = 0;
     let g0 = 0;
     let l0 = 0;
     for (let x = x0, end = x0 + many; x < end; x += 1, u += su, v += sv, N += sN) {
-      if (((x - x0) & shared) === 0) {
+      if (!pair || ((x - x0) & 1) === 0) {
         const U = u | 0;
         const V = v | 0;
         if (u < 0 || v < 0 || U >= last || V >= last) {
@@ -445,6 +443,100 @@ function someCells(pixels: Uint32Array, cells: Uint32Array, n: number, heart: He
       const g = g0 * s + (under === 0 ? gg : (under >>> 8) & 255) * rest;
       const l = l0 * s + (under === 0 ? gb : (under >>> 16) & 255) * rest;
       pixels[i] = (0xff000000 | ((l > 255 ? 255 : l) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r)) >>> 0;
+    }
+    u = u1;
+    v = v1;
+    dx = ex;
+    dy = ey;
+    dz = ez;
+    N0 = N1;
+  }
+}
+/**
+ * The same while it comes (`by` under 1), over what is left of the other view: each place of the dress for one, two or four cells, and the mixing in whole numbers, two colours at a time. A path of its own: it is
+ * gone through beside a whole galaxy's other drawing, so it is the one that has to be quick.
+ */
+function cellsComing(pixels: Uint32Array, cells: Uint32Array, n: number, heart: Heart | null, by: number, ground: number, row: number, start: number, from: number, to: number, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, sx: number, sy: number, sz: number): void {
+  const last = n - 1;
+  const k = n / BOX;
+  const half = n / 2 - 0.5;
+  const F2 = heart === null ? 1 : heart.flat * heart.flat;
+  const table = heart === null ? STEP : heart.a;
+  const steps = heart === null ? 0 : HEARTS / Math.sqrt(heart.reach);
+  const OO = ox * ox + oy * oy * F2 + oz * oz;
+  const placeAt = (X: number, Y: number, Z: number): number => {
+    const at = ox * X + oy * Y * F2 + oz * Z;
+    const near = OO - (at * at) / (X * X + Y * Y * F2 + Z * Z);
+    const N = Math.sqrt(Math.sqrt(near > 0 ? near : 0)) * steps;
+    return N < HEARTS - 1 ? N : HEARTS - 1;
+  };
+  let t = -oy / dy;
+  let u = (ox + dx * t) * k + half;
+  let v = (oz + dz * t) * k + half;
+  let N0 = heart === null ? HEARTS - 1 : placeAt(dx, dy, dz);
+  // (A hair less than all of it: a full one's last step must not run over into the next colour.)
+  const share = by * 0.994;
+  for (let x0 = from; x0 < to; x0 += RUN_BOTH) {
+    const many = to - x0 < RUN_BOTH ? to - x0 : RUN_BOTH;
+    const ex = dx + sx * many;
+    const ey = dy + sy * many;
+    const ez = dz + sz * many;
+    t = -oy / ey;
+    const u1 = (ox + ex * t) * k + half;
+    const v1 = (oz + ez * t) * k + half;
+    const wide = (Math.abs(u1 - u) + Math.abs(v1 - v)) / many;
+    const each = wide < FOUR && by < 0.5 ? 4 : wide < WIDE_BOTH ? 2 : 1;
+    const su = ((u1 - u) * each) / many;
+    const sv = ((v1 - v) * each) / many;
+    const N1 = heart === null ? N0 : placeAt(ex, ey, ez);
+    const none = N0 >= HEARTS - 1 && N1 >= HEARTS - 1;
+    const even = N1 - N0 < EVEN && N0 - N1 < EVEN && (none || Math.abs(placeAt(dx + sx * many * 0.5, dy + sy * many * 0.5, dz + sz * many * 0.5) - (N0 + N1) / 2) < BENT);
+    const sN = (N1 - N0) / many;
+    for (let c = 0; c < many; c += each, u += su, v += sv) {
+      const U = u | 0;
+      const V = v | 0;
+      if (u < 0 || v < 0 || U >= last || V >= last) continue;
+      // (Four places of the dress, mixed two channels at a time.)
+      const A = V * n + U;
+      const p = ((u - U) * 16) | 0;
+      const q = ((v - V) * 16) | 0;
+      const c0 = cells[A];
+      const c1 = cells[A + 1];
+      const c2 = cells[A + n];
+      const c3 = cells[A + n + 1];
+      const w3 = p * q;
+      const w2 = (q << 4) - w3;
+      const w1 = (p << 4) - w3;
+      const w0 = 256 - w1 - w2 - w3;
+      const rb = ((c0 & 0xff00ff) * w0 + (c1 & 0xff00ff) * w1 + (c2 & 0xff00ff) * w2 + (c3 & 0xff00ff) * w3) >>> 8;
+      const ag = ((c0 >>> 8) & 0xff00ff) * w0 + ((c1 >>> 8) & 0xff00ff) * w1 + ((c2 >>> 8) & 0xff00ff) * w2 + ((c3 >>> 8) & 0xff00ff) * w3;
+      let r = rb & 255;
+      let g = (ag >>> 8) & 255;
+      let l = (rb >>> 16) & 255;
+      if (!none) {
+        const H = (even ? (N0 + sN * c) | 0 : placeAt(dx + sx * c, dy + sy * c, dz + sz * c) | 0) * 3;
+        const comes = (ag >>> 24) / 255;
+        r += table[H] * comes * (1 - r / 420);
+        g += table[H + 1] * comes * (1 - g / 420);
+        l += table[H + 2] * comes * (1 - l / 420);
+      }
+      if (r > 255) r = 255;
+      if (g > 255) g = 255;
+      if (l > 255) l = 255;
+      const most = r > g ? (r > l ? r : l) : g > l ? g : l;
+      const level = (by * most) | 0;
+      if (level < 1) continue;
+      const lit = level >= LEVELS ? LEVELS - 1 : level;
+      for (let x = x0 + c, end = Math.min(x0 + many, x + each); x < end; x += 1) {
+        const s = STEP[((row + (x & 3)) << 9) + lit];
+        if (s === 0) continue;
+        // (What is laid and what is left of the rest come to no more than a full one: nothing to cut off.)
+        const laid = share * s;
+        const rest = (256 - most * laid * (256 / 255)) | 0;
+        const i = start + x;
+        const under = pixels[i] === 0 ? ground : pixels[i];
+        pixels[i] = (0xff000000 | ((((under & 0xff00ff) * rest) >>> 8) & 0xff00ff) | ((((under & 0xff00) * rest) >>> 8) & 0xff00)) + (((l * laid) << 16) | ((g * laid) << 8) | (r * laid));
+      }
     }
     u = u1;
     v = v1;
