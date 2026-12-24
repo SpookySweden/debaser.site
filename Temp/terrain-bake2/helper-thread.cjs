@@ -5,7 +5,7 @@ const { parentPort } = require('node:worker_threads');
 const { makeLoader, TERRAIN } = require('./loader.cjs');
 
 const B = makeLoader()(path.join(TERRAIN, 'bake-thread.ts'));
-const handle = B.makeSafeHelper();
+const handle = B.makeSafeHelper((reply, transfer) => parentPort.postMessage(reply, transfer));
 parentPort.on('message', (msg) => {
   const out = handle(msg);
   if (out !== null) parentPort.postMessage(out.reply, out.transfer);

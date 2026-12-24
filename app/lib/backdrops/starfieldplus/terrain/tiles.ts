@@ -22,6 +22,7 @@ import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import type { Great } from './ground-great';
 import type { List, Listing, Settled } from './ground-kinds';
+import type { Net } from './ground-net';
 import type { Sheet } from './paper-sheet';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
@@ -81,6 +82,9 @@ export type Tile = {
   settled?: Settled;
   /** ...and what lies on it by its own asking (there too), for this `biome`. */
   lying?: { own: Uint8Array; kind: Uint8Array };
+  /** ...what it was last drawn from, before its ground was baked again (ground-net.ts); and which helper has been given its ground. */
+  before?: Net;
+  given?: number;
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */
@@ -106,6 +110,8 @@ export type WorldTiles = {
   stale: Tile[];
   /** How many times all of it has been put down to be baked again (`bakeAgain`). */
   again?: number;
+  /** ...and how many of those times only for its rivers. */
+  watered?: number;
   /** THE NEW GROUND: the one list of what lies on it (ground-kinds.ts), once that is asked. */
   listing?: Listing;
   /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
@@ -131,9 +137,13 @@ export type BakeHand = {
   rivers(wt: WorldTiles): void;
   /** THE NEW GROUND: have the world's list made (ground-kinds.ts) by a helper of its own, which ends with it; `then` is told it, or null: it failed, or was `left`. False: there is none to ask. */
   list(wt: WorldTiles, then: (list: List | null, left: boolean) => void): boolean;
+  /** THE NEW GROUND: the helper that cuts this world's nets and makes its list (ground-net.ts), started when it is first asked for; null: there is none. */
+  nets?(wt: WorldTiles): NetHand | null;
   /** Send a tile (its parent is baked) to a helper. */
   send(wt: WorldTiles, t: Tile, clock: number): void;
 };
+/** The page's end of it: say something to it (`give`: buffers handed over), what it has said since, and which helper it is (another number, another one, which knows nothing yet). */
+export type NetHand = { id: number; say(msg: unknown, give?: Transferable[]): void; heard(): unknown[]; /** Make the world's list (again). */ list(): void };
 /** Set by `registerBakeThreads` (bake-thread.ts): how a world gets its helpers. Null: none, the page bakes alone. */
 export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } = { start: null };
 
@@ -414,6 +424,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
   t.castSun = null;
   t.castTries = 0;
   t.born = clock;
+  t.given = undefined;
   t.asked = false;
 }
 
@@ -644,12 +655,12 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
   if (hand !== null && helped) {
     const dry = !wt.rivers.baked;
     baked += hand.land(wt);
-    if (dry && wt.rivers.baked) bakeAgain(wt);
+    if (dry && wt.rivers.baked) { bakeAgain(wt); wt.watered = (wt.watered ?? 0) + 1; }
     if (!wt.rivers.baked) hand.rivers(wt);
   } else if (!wt.rivers.baked && ms > 0) {
     // T5: the rivers take half this budget until done (the tiles the rest); then every tile baked dry waits to be baked again.
     ms /= 2;
-    if (bakeRiversSome(wt.rivers, ms)) bakeAgain(wt);
+    if (bakeRiversSome(wt.rivers, ms)) { bakeAgain(wt); wt.watered = (wt.watered ?? 0) + 1; }
   }
   if (wt.wanted.length === 0 && wt.stale.length === 0) return baked;
   // Coarsest first (a coarse tile covers more of the screen), then the most recently used.
@@ -683,7 +694,7 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
 }
 
 /** Let the least-used tiles with no children go, down to 3/4 of MOST_TILES. */
-function letGo(wt: WorldTiles): void {
+export function letGo(wt: WorldTiles): void {
   const leaves: Tile[] = [];
   const walk = (t: Tile) => {
     let any = false;

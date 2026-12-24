@@ -15,15 +15,16 @@
  * of its line, carried on to that same place (`EF`), not of the slope.
  */
 import { BIOMES, BIOME } from './biome';
-import { FA, MOST_LEVEL, TILE, faceOf, facePoint, finest, type Tile, type WorldTiles } from './tiles';
+import { FA, MOST_LEVEL, TILE, bakeHand, faceOf, facePoint, finest, letGo, makeTile, type NetHand, type Tile, type WorldTiles } from './tiles';
 import { BEDS_FROM, FAMILY, HUE, INK, LAKE, LIFT, LIKE, PARTS, STRATA, TINTS, cool, familiesOf, hueFor, inkOf, poolsOnly, reliefOf, risesOf, type PaperView } from './paper';
-import { END, FINE, PLACES, STAMP, WATER, roundIn, sheetOf, type Sheet } from './paper-sheet';
+import { END, FAMILIES, FINE, PLACES, STAMP, WATER, roundIn, sheetOf, type Sheet } from './paper-sheet';
 import { CAST_MS, castSome, shadeBy } from './paper-shadow';
 import { DUNE_STOSS, RIDGE, ridgeAt } from './dunes';
 import { hueOf, shareAt } from './hue';
 import { FRESH_AT, inksOf } from './ground-inks';
-import { DENSE, LISTED, SETTLE, kindsOf, listSome } from './ground-kinds';
+import { DENSE, LISTED, SETTLE, kindsOf, listSome, type List } from './ground-kinds';
 import { TONES } from './palette';
+import type { World } from './planet';
 import { BED, blockAt, GREAT, GREAT_LEVEL, ROCK, SAYS, WATERY, WIDE, bedsOf, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
 import { GROUND } from './ground-on';
 
@@ -131,6 +132,8 @@ export type NetView = {
 export type Net = {
   t: Tile;
   sheet: Sheet;
+  /** What it is on its way to (`Glide`). */
+  to?: Glide | null;
   /** Per place: where it lies (the unit ball), its height and its parent's there, how wet it is round it (0 to 255) and its parent's, how far the shadow stands over it. */
   at: Float32Array;
   h: Float32Array;
@@ -214,7 +217,7 @@ export type Net = {
 };
 
 /** What the last picture did (`missed`: columns whose open gap nothing came to fill; for the checks, and to be watched: about 12,000 pieces is where the time is gone). */
-export const COUNT = { pieces: 0, behind: 0, flat: 0, snipped: 0, cut: 0, missed: 0, tiles: 0, baked: 0, bakeMs: 0, late: 0, ms: 0 };
+export const COUNT = { pieces: 0, behind: 0, flat: 0, snipped: 0, cut: 0, missed: 0, tiles: 0, baked: 0, bakeMs: 0, late: 0, ms: 0, /** Nets on their way from one cut to another. */ gliding: 0, /** How many pieces the list in hand has (0: laid here), and how many pictures old it is. */ laid: 0, old: 0 };
 /** For the checks and for what is laid over the ground: what lies in each cell (a kind; 100 water, 200 a wall, 255 no ground) and how high (heights). Filled only where asked for. */
 export const LAID: { on: boolean; what: Uint8Array; high: Float32Array } = { on: false, what: new Uint8Array(0), high: new Float32Array(0) };
 
@@ -270,17 +273,18 @@ const has = (t: Tile): boolean => t.sheet !== null && t.sheet.net !== undefined;
 /** A tile's net: kept with its smooth ground, laid again when that is. */
 function netOf(t: Tile): Net {
   // (Cut already, but the ground round it has changed since, and this picture has no time left: as it is, one picture more.)
-  if (t.sheet !== null && t.sheet.net !== undefined && t.sheet.seen !== STAMP.is && !timeLeft()) return t.sheet.net;
+  if (t.sheet !== null && t.sheet.net !== undefined && t.sheet.seen !== STAMP.is && !timeLeft()) return shown(t.sheet.net);
+  const old = t.sheet?.net ?? t.before;
+  t.before = undefined;
   const s = sheetOf(V.wt, t, FAMILY, V.frame, V.clock);
   let b = s.net;
   if (b !== undefined) {
     const o = t.parent;
     if (sameMaps(t, b.greatBy)) {
       if (b.cast !== castOf(t, o)) shadeNet(b);
-      return b;
+      return shown(b);
     }
     // (The one map of the great steps was laid again, with ground that wasn't there before: this net was cut by the old one.)
-    LIVE.splice(LIVE.indexOf(b), 1);
     s.net = undefined;
   }
   const from = C.now();
@@ -469,12 +473,15 @@ function netOf(t: Tile): Net {
   }
   shadeNet(b);
   s.net = b;
+  if (old !== undefined) { const at0 = LIVE.indexOf(old); if (at0 >= 0) LIVE.splice(at0, 1); }
+  // (Cut anew while it is looked at: the picture goes over to it. Where all has to be there at once, it is.)
+  if (old !== undefined && C.ms < 1e5 && old.used > V.frame - 15) goOver(b, old);
   LIVE.push(b);
   if (LIVE.length > MOST_NETS) letNetsGo();
   COUNT.baked += 1;
   COUNT.bakeMs += C.now() - from;
   cutting = NaN;
-  return b;
+  return shown(b);
 }
 const NONE = new Float32Array(0);
 /** How steep the land lies at a net's places by a broad reading of its climbs (`every` 2: its parent's, at every second one). */
@@ -1073,6 +1080,326 @@ function shadeNet(b: Net): void {
   }
 }
 
+/* ------------------------------------------------------------------ the helper that lays the ground */
+
+/**
+ * THE PIECES ARE LAID ONCE AND SHIFTED (D3). Which pieces of paper lie before us, how each is cut and how fine, took the page three quarters of its time on the way down, and it was worked out anew for every picture. Now a helper
+ * thread does it, for the place where we will be when it is done: it has its own copy of the world's tiles (the page gives it each as it lands), runs the very same drawing on it (`netDraw`), only that each piece is noted down in
+ * place of being painted, and hands over the list (`Laid`), a little wider than the picture. The pieces lie on the LAND: a picture projects them from where we are now, lays them down and drops what is hidden, until the next
+ * list is there. What is not ready lies coarser, as ever. The nets, the great steps' maps, the shadows and the world's list are all the helper's.
+ */
+type See = {
+  type: 'see'; frame: number; clock: number; again: number; whole: boolean; family: Uint8Array; id: number; inks: Uint32Array; pools: boolean; ground: Record<string, boolean>;
+  v: Pick<PaperView, 'width' | 'height' | 'SN' | 'GW' | 'Px' | 'Py' | 'Pz'>; c: Pick<NetView, 'focal' | 'cx' | 'cy' | 'D' | 'lift' | 'airLow' | 'hazeK' | 'hazeFrom' | 'farHaze' | 'skyline' | 'thick' | 'apart'> & { light: number[] };
+  /** The camera in the world's frame: place, right, down, ahead. */
+  cam: Float64Array; back: ArrayBuffer | null;
+};
+type Given = { at: Int32Array; height: Float32Array; slope: Float32Array; biome: Uint8Array; born: Float64Array };
+type ToNets = See | ({ type: 'tiles' } & Given) | { type: 'list'; from: MessagePort };
+/** What one laying gives: the pieces (`P`, so many numbers of it), from where it was laid, whether straight from above, and its counts. */
+type Laid = { type: 'laid'; P: Float32Array; many: number; cam: Float64Array; above: boolean; frame: number; at: number; counts: number[]; /** Since when the world's whole list is in it. */ since: number | undefined };
+type FromNets = Laid | { type: 'asks'; at: Int32Array };
+const codeOf = (t: Tile, into: number[]): void => { into.push(t.face, t.level, t.i, t.j); };
+const codes = (list: Iterable<Tile>): Int32Array => { const out: number[] = []; for (const t of list) codeOf(t, out); return Int32Array.from(out); };
+
+/** Pieces noted down in place of being painted: a patch's own numbers (`HERE`, once for its pieces), then each piece: a head and its corners. */
+const NOTE = { on: false, P: NONE as Float32Array<ArrayBufferLike>, at: 0, patch: true };
+const HERE = 12;
+const EACH = 8;
+/** So many rows a hill may sink, and what it hid still be there. */
+const SINKS = 5;
+function note(A: Float32Array, at: number, count: number, rise: number, what: number, kind: number, tint: number, shaded: number, bed: number): void {
+  const most = HERE + EACH + count * CORNER;
+  if (NOTE.at + most > NOTE.P.length) { const more = new Float32Array(Math.max(1 << 17, NOTE.P.length * 2)); more.set(NOTE.P); NOTE.P = more; }
+  const P = NOTE.P;
+  let o = NOTE.at;
+  if (NOTE.patch) {
+    NOTE.patch = false;
+    P[o] = -1; P[o + 1] = PATCH.sun; P[o + 2] = PATCH.tone; P[o + 3] = PATCH.bare; P[o + 4] = PATCH.haze; P[o + 5] = PATCH.gi; P[o + 6] = PATCH.tall; P[o + 7] = PATCH.thin; P[o + 8] = PATCH.stand; P[o + 9] = PATCH.great; P[o + 10] = PATCH.near; P[o + 11] = PATCH.whole ? 1 : 0;
+    o += HERE;
+  }
+  P[o] = count; P[o + 1] = rise; P[o + 2] = what; P[o + 3] = kind; P[o + 4] = tint; P[o + 5] = shaded; P[o + 6] = bed; P[o + 7] = 0;
+  o += EACH;
+  for (let k = 0, e = count * CORNER; k < e; k += 1) P[o + k] = A[at + k];
+  NOTE.at = o + count * CORNER;
+}
+/** The pieces of a list set down, from where we stand now; the sky's part each goes off into is counted from the list's own first column. */
+function lay(l: Laid): void {
+  const { P, many } = l;
+  for (let o = 0; o < many;) {
+    if (P[o] < 0) {
+      PATCH.sun = P[o + 1]; PATCH.tone = P[o + 2]; PATCH.bare = P[o + 3]; PATCH.haze = P[o + 4]; PATCH.tall = P[o + 6]; PATCH.thin = P[o + 7]; PATCH.stand = P[o + 8]; PATCH.great = P[o + 9]; PATCH.near = P[o + 10]; PATCH.whole = P[o + 11] === 1;
+      const gi = P[o + 5] - WIDER;
+      PATCH.gi = gi < 0 ? 0 : gi >= V.GW ? V.GW - 1 : gi;
+      o += HERE;
+      continue;
+    }
+    const count = P[o] | 0;
+    piece(P, o + EACH, count, P[o + 1], P[o + 2] | 0, P[o + 3] | 0, P[o + 4] | 0, P[o + 5] | 0, P[o + 6]);
+    o += EACH + count * CORNER;
+  }
+}
+/** A list is laid so many of the engine's samples wider than the picture, to every side. */
+const WIDER = 5;
+
+/** The helper's half: what the page says comes in here; `post` answers; `failed`: it can't go on. */
+export function makeNetHelper(world: World, post: (say: unknown, transfer: ArrayBuffer[]) => void, failed: () => void): (say: unknown) => void {
+  const roots = FACES.map((_, face) => { const t = makeTile(face, 0, 0, 0, null, world.eight); t.asked = true; return t; });
+  const wt: WorldTiles = { world, roots, wanted: [], count: 6, rivers: { baked: true } as WorldTiles['rivers'], stale: [], listing: { list: null, of: 0, steps: null, out: false } };
+  let see: See | null = null, was: See | null = null, due = false, whole: number | undefined, pixels = new Uint32Array(0);
+  const now = (): number => performance.now();
+  const take = (g: Given): void => {
+    const n = TILE * TILE;
+    for (let k = 0, o = 0; o < g.at.length; k += 1, o += 4) {
+      const [face, level, i, j] = [g.at[o], g.at[o + 1], g.at[o + 2], g.at[o + 3]];
+      let t: Tile = roots[face], ok = true;
+      for (let l = level - 1; l >= 0 && ok; l -= 1) {
+        const c = ((i >> l) & 1) + ((j >> l) & 1) * 2;
+        let q = t.children[c];
+        if (q === null) {
+          if (l > 0) { ok = false; break; }
+          t.children[c] = q = makeTile(face, level, i, j, t, world.eight);
+          q.asked = true;
+          wt.count += 1;
+        } else if (q.asked && l > 0) ok = false;
+        t = q;
+      }
+      if (!ok) continue; // (Its parent isn't here: it is asked for again when it is wanted.)
+      const height = g.height.slice(k * n, (k + 1) * n), slope = g.slope.slice(k * n * 3, (k + 1) * n * 3), biome = g.biome.slice(k * n, (k + 1) * n);
+      t.used = see?.frame ?? 0;
+      if (!t.asked && height.every((v, m) => v === t.height[m]) && biome.every((v, m) => v === t.biome[m])) continue;
+      if (t.sheet?.net !== undefined) t.before = t.sheet.net;
+      Object.assign(t, { height, slope, biome, sheet: null, rise: null, kinds: null, castSun: null, castTries: 0, born: g.born[k], asked: false });
+    }
+  };
+  const work = (): void => {
+    due = false;
+    const s = see;
+    if (s === null) return;
+    see = null;
+    for (const r of roots) if (r.asked) wt.wanted.push(r);
+    if (wt.wanted.length === 0) {
+      wt.again = s.again;
+      wt.stale = s.whole ? [] : [roots[0]];
+      Object.assign(GROUND, s.ground);
+      SETTLE.on = GROUND.inks;
+      FAMILY.set(s.family);
+      FAMILIES.id = s.id;
+      inks = s.inks;
+      pools = s.pools;
+      lift = s.c.lift;
+      SETTLE.is = STAMP.is += 1;
+      // WHERE WE WILL BE when this is drawn from: as far on as we have come since the last word, for so many pictures.
+      const cam = s.cam.slice(), wide = WIDER * s.v.SN, dt = was === null ? 0 : s.frame - was.frame;
+      if (was !== null && dt > 0 && dt < 12) {
+        const by = AHEAD_BY / dt;
+        for (let k = 0; k < 12; k += 1) cam[k] += (cam[k] - was.cam[k]) * by;
+        // (Nearer the ground by the same part of its height each picture, never into it; and its three ways square to each other again.)
+        const high = (C1: Float64Array): number => Math.hypot(C1[0], C1[1], C1[2]) - 1, h1 = high(s.cam), h0 = high(was.cam), want = 1 + h1 * Math.min(4, Math.max(0.25, h1 / h0)) ** by, r = want / (1 + high(cam));
+        for (let k = 0; k < 3; k += 1) cam[k] *= r;
+        square(cam);
+      }
+      was = s;
+      const W1 = s.v.width + 2 * wide, H1 = s.v.height + 2 * wide;
+      if (pixels.length < W1 * H1) pixels = new Uint32Array(W1 * H1);
+      const v = { ...s.v, width: W1, height: H1, GW: s.v.GW + 2 * WIDER, wt, world, frame: s.frame, clock: s.clock, told: false, pixels } as unknown as PaperView;
+      const c = { ...s.c, cx: s.c.cx + wide, cy: s.c.cy + wide, D: Math.hypot(cam[0], cam[1], cam[2]), CE: cam, M: ONE, now, ms: LAY_MS, blend: (from: number) => from } as unknown as NetView;
+      V = v;
+      C = c;
+      hueSun = NaN;
+      hueByHeight = false;
+      if (DRAWN.length > 0) {
+        const seen = new Set<Tile>();
+        for (const t of DRAWN) for (let q: Tile | null = t, n = 0; q !== null && n < 3; q = q.parent, n += 1) seen.add(q);
+        castSome(wt, [...seen], V.Px, V.Py, V.Pz, V.clock, CASTS_MS, now, FAMILY, V.frame);
+      }
+      NOTE.on = true;
+      NOTE.at = 0;
+      NOTE.patch = true;
+      if (s.back !== null) NOTE.P = new Float32Array(s.back);
+      else if (NOTE.P.length === 0) NOTE.P = new Float32Array(1 << 18);
+      netDraw(v, c);
+      const P = NOTE.P;
+      NOTE.P = NONE;
+      post({ type: 'laid', P, many: NOTE.at, cam, above, frame: s.frame, at: s.clock, counts: [COUNT.pieces, COUNT.behind, COUNT.flat, COUNT.snipped, COUNT.cut, COUNT.tiles, COUNT.baked, COUNT.late, COUNT.gliding, COUNT.bakeMs, COUNT.ms], since: whole } satisfies Laid, [P.buffer as ArrayBuffer]);
+    }
+    if (wt.wanted.length > 0) {
+      post({ type: 'asks', at: codes(wt.wanted) } satisfies FromNets, []);
+      // (Not kept as wished for: asked again when it is wanted again.)
+      for (const t of wt.wanted) if (t.parent !== null) { t.parent.children[t.parent.children.indexOf(t)] = null; wt.count -= 1; }
+      wt.wanted.length = 0;
+    }
+    if (wt.count > MIRRORED) letGo(wt);
+  };
+  const later = (): void => { if (due) return; due = true; setTimeout(() => { try { work(); } catch { failed(); } }, 0); };
+  return (say) => {
+    const m = say as ToNets;
+    if (m.type === 'tiles') take(m);
+    else if (m.type === 'list') m.from.onmessage = (e: MessageEvent<List>) => { const l = wt.listing!; l.list = e.data; l.since ??= was?.clock; if (e.data.maps.length > LISTED) whole = was?.clock; };
+    else { if (see !== null && see.back !== null && m.back === null) m.back = see.back; see = m; later(); }
+  };
+}
+const ONE = Float64Array.of(1, 0, 0, 0, 1, 0, 0, 0, 1);
+/** A camera's three ways made square to each other again: ahead as it is, right square to it, down to both. */
+function square(C1: Float64Array): void {
+  const unit = (o: number): void => { const l = 1 / Math.hypot(C1[o], C1[o + 1], C1[o + 2]); C1[o] *= l; C1[o + 1] *= l; C1[o + 2] *= l; }, off = (o: number, q: number): void => { const d = C1[o] * C1[q] + C1[o + 1] * C1[q + 1] + C1[o + 2] * C1[q + 2]; for (let k = 0; k < 3; k += 1) C1[o + k] -= d * C1[q + k]; };
+  unit(9); off(3, 9); unit(3); off(6, 9); off(6, 3); unit(6);
+}
+/** So many pictures ahead a list is laid; what it may spend on cutting nets, and on shadows (milliseconds); and the helper keeps so many tiles. */
+const AHEAD_BY = 2;
+const LAY_MS = 9;
+const CASTS_MS = 1.5;
+const MIRRORED = 1500;
+
+/** The page's half: whether this picture's ground is laid by the helper, and which; the list in hand; and one that is done with, to be written over. */
+const HELP: { on: boolean; hand: NetHand | null; of: WorldTiles | null; laid: Laid | null; back: ArrayBuffer | null } = { on: false, hand: null, of: null, laid: null, back: null };
+function helped(bakeMs: number): void {
+  const wt = V.wt;
+  // (The small pictures that warm the code up out of sight, and those that have to be whole at once, are laid here.)
+  HELP.on = false;
+  if (bakeMs <= 0 || bakeMs >= 1e5 || inks === null || !GROUND.light || GROUND.steps || !wt.rivers.baked) return;
+  const hand = handFor(wt);
+  if (hand !== HELP.hand || HELP.of !== wt) HELP.laid = null;
+  HELP.hand = hand;
+  HELP.of = wt;
+  HELP.on = hand !== null;
+}
+function handFor(wt: WorldTiles): NetHand | null {
+  if (wt.hand === undefined && bakeHand.start !== null) { try { wt.hand = bakeHand.start(wt); } catch { wt.hand = null; } }
+  return wt.hand?.nets?.(wt) ?? null;
+}
+/** On the way to a world, before it is drawn: its list begun, so that it is there when the ground is. */
+export function netsAhead(wt: WorldTiles): void {
+  const h = handFor(wt);
+  if (h !== null && GROUND.inks) listWanted(wt, h);
+}
+/** The list asked for, once for a world's ground as it is (its rivers are in it from the start). */
+function listWanted(wt: WorldTiles, h: NetHand): void {
+  const of = (wt.again ?? 0) - (wt.watered ?? 0) + h.id * 1000, l = (wt.listing ??= { list: null, of: -1, steps: null, out: false });
+  if (l.of === of) return;
+  l.of = of;
+  h.list();
+}
+const GIVEN: Tile[] = [];
+/** A picture's word with the helper: the newest list taken, what is new on the ground given, and where we are. */
+function tellHelper(): void {
+  const h = HELP.hand as NetHand, wt = V.wt;
+  listWanted(wt, h);
+  for (const said of h.heard() as FromNets[]) {
+    if (said.type === 'laid') {
+      if (HELP.laid !== null) HELP.back = HELP.laid.P.buffer as ArrayBuffer;
+      HELP.laid = said;
+      if (wt.listing !== undefined) wt.listing.since = said.since;
+    } else for (let o = 0; o < said.at.length; o += 4) {
+      const A = said.at, side = 2 / 2 ** A[o + 1], t = finest(wt, A[o], -1 + (A[o + 2] + 0.5) * side, -1 + (A[o + 3] + 0.5) * side, A[o + 1], V.frame);
+      if (t.level === A[o + 1]) t.given = undefined; // (It is here: the helper has let its own go.)
+    }
+  }
+  // What is new on the ground, the broader first.
+  GIVEN.length = 0;
+  const walk = (t: Tile): void => { if (t.asked) return; if (t.given !== h.id) GIVEN.push(t); for (const c of t.children) if (c !== null) walk(c); };
+  for (const r of wt.roots) walk(r);
+  if (GIVEN.length > 0) {
+    GIVEN.sort((p, q) => p.level - q.level);
+    const n = TILE * TILE, m = Math.min(GIVEN.length, GIVE_MOST), g: Given = { at: codes(GIVEN.slice(0, m)), height: new Float32Array(m * n), slope: new Float32Array(m * n * 3), biome: new Uint8Array(m * n), born: new Float64Array(m) };
+    for (let k = 0; k < m; k += 1) { const t = GIVEN[k]; g.height.set(t.height, k * n); g.slope.set(t.slope, k * n * 3); g.biome.set(t.biome, k * n); g.born[k] = t.born; t.given = h.id; }
+    h.say({ type: 'tiles', ...g }, [g.at.buffer, g.height.buffer, g.slope.buffer, g.biome.buffer, g.born.buffer] as ArrayBuffer[]);
+  }
+  const { night, net, water, light, steps, great, folds } = GROUND, { width, height, SN, GW, Px, Py, Pz } = V, { focal, cx, cy, D, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart } = C, back = HELP.back;
+  HELP.back = null;
+  camIn(CAM, C);
+  h.say({ type: 'see', frame: V.frame, clock: V.clock, again: wt.again ?? 0, whole: wt.stale.length === 0, family: FAMILY, id: FAMILIES.id, inks: inks as Uint32Array, pools, ground: { night, net, water, light, steps, great, folds, inks: GROUND.inks }, v: { width, height, SN, GW, Px, Py, Pz }, c: { focal, cx, cy, D, lift: C.lift, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart, light: Array.from(C.light) }, cam: CAM.slice(0, 12), back } satisfies See, back === null ? [] : [back]);
+}
+/** So many tiles handed over a picture. */
+const GIVE_MOST = 48;
+/** The list in hand, if it was laid from near enough to here to be drawn from (null: none is, and the ground is laid here, as it was before there were helpers). */
+function laidFrom(): Laid | null {
+  const l = HELP.on ? HELP.laid : null;
+  if (l === null) return null;
+  const A = l.cam, h1 = Math.hypot(A[0], A[1], A[2]) - 1, h0 = Math.hypot(CAM[0], CAM[1], CAM[2]) - 1, gone = Math.hypot(A[0] - CAM[0], A[1] - CAM[1], A[2] - CAM[2]), turned1 = A[9] * CAM[9] + A[10] * CAM[10] + A[11] * CAM[11], rolled = A[3] * CAM[3] + A[4] * CAM[4] + A[5] * CAM[5];
+  return gone < 0.8 * Math.min(h0, h1) && turned1 > 0.97 && rolled > 0.97 ? l : null;
+}
+
+/* ------------------------------------------------------------------ from one net to another */
+
+/** A net that took another's place, and is not what is drawn yet: what is (`now`, the two mixed), what was before, since when, how far it was last mixed, and which patches differ. */
+type Glide = { now: Net; from: Net; at: number; step: number; moved: Uint8Array };
+function goOver(b: Net, old: Net): void {
+  // (On its way already: from what is seen now.)
+  const from = old.to == null ? { ...old, to: null } : { ...old.to.now, to: null };
+  const moved = movedOn(from, b), kept: Net = { ...from };
+  if (moved.every((m) => m === 0)) { cutsOf(b, kept, moved); return; }
+  b.key.fill(0);
+  b.to = { now: kept, from, at: V.clock, step: -1, moved };
+}
+/** What didn't differ keeps its cuts. */
+function cutsOf(b: Net, from: Net, moved: Uint8Array): void {
+  b.pool = from.pool;
+  b.fill = from.fill;
+  for (let p = 0; p < N2; p += 1) if (moved[p] === 0) { b.key[p] = from.key[p]; b.off[p] = from.off[p]; b.len[p] = from.len[p]; } else b.key[p] = -1;
+}
+const shown = (b: Net): Net => { b.used = V.frame; return b.to == null ? b : gliding(b); };
+/** So long it takes (seconds), in so many steps. */
+const GLIDES = 1;
+const GLIDE_STEPS = 10;
+const LERPED = ['h', 'up', 'wet', 'upWet', 'over', 'upOver', 'steep', 'upSteep', 'thrown', 'upThrown', 'lit', 'upLit'] as const;
+/** The patches in which two nets of a tile say different things. */
+function movedOn(a: Net, b: Net): Uint8Array {
+  const out = new Uint8Array(N2), kindsSame = a.kinds.length === b.kinds.length && a.kinds.every((k, n) => k === b.kinds[n]);
+  const far1 = (A: Float32Array | null, B: Float32Array | null, k: number, by: number): boolean => (A === null || B === null ? A !== B : Math.abs(A[k] - B[k]) > by);
+  for (let j = 0, p = 0; j < S; j += 1) for (let i = 0; i < S; i += 1, p += 1) {
+    let is = a.how[p] !== b.how[p] || a.edges[p] !== b.edges[p] || a.great[p] !== b.great[p] || Math.abs(a.lake[p] - b.lake[p]) > 1e-3 || Math.abs(a.upLake[p] - b.upLake[p]) > 1e-3 || (kindsSame ? a.mask[p] !== b.mask[p] : listOf(a, p) !== listOf(b, p));
+    for (let n = 0; n < 9 && !is; n += 1) {
+      const k = (j * 2 + ((n / 3) | 0)) * N + i * 2 + (n % 3);
+      is = far1(a.h, b.h, k, 0.002) || far1(a.up, b.up, k, 0.002) || (b.how[p] === 0 && (far1(a.wet, b.wet, k, 2) || far1(a.upWet, b.upWet, k, 2))) || (b.edges[p] === 2 && (far1(a.over, b.over, k, 0.004) || far1(a.upOver, b.upOver, k, 0.004) || far1(a.lit, b.lit, k, 0.01) || far1(a.upLit, b.upLit, k, 0.01)));
+      if (!is && b.great[p] > 0) for (let c = 0; c < 4 && !is; c += 1) is = far1(a.says, b.says, k * SAYS + c, 0.01) || far1(a.upSays, b.upSays, k * SAYS + c, 0.01);
+      if (!is && b.share !== null && (b.mask[p] & (b.mask[p] - 1)) !== 0) for (let s = 0; s < b.kinds.length && !is; s += 1) { const o = a.kinds.indexOf(b.kinds[s]); is = a.share === null || o < 0 || Math.abs(a.share[o][k] - b.share[s][k]) > 0.02 || Math.abs((a.upShare as Float32Array[])[o][k] - (b.upShare as Float32Array[])[s][k]) > 0.02; }
+    }
+    if (is) out[p] = 1;
+  }
+  return out;
+}
+const listOf = (b: Net, p: number): string => b.kinds.filter((_, n) => (b.mask[p] >> n) & 1).join();
+/** ...as it is in this picture. */
+function gliding(net: Net): Net {
+  const g = net.to as Glide, { now: b, from, moved } = g;
+  const step = V.clock >= g.at ? Math.min(GLIDE_STEPS, Math.floor(((V.clock - g.at) / GLIDES) * GLIDE_STEPS)) : GLIDE_STEPS;
+  // (Its light has changed on the way.)
+  let again = false;
+  for (let p = 0; p < N2; p += 1) if (net.key[p] === -1) { net.key[p] = 0; moved[p] = 1; again = true; }
+  if (step >= GLIDE_STEPS) { cutsOf(net, b, moved); net.to = null; return net; }
+  if (step === g.step && !again) return b;
+  g.step = step;
+  COUNT.gliding += 1;
+  const t = smooth(step / GLIDE_STEPS), l = 1 - t;
+  for (const f of LERPED) { const A = from[f], B = net[f], out = (b[f] = b[f] === A ? new Float32Array(NN) : b[f]); for (let k = 0; k < NN; k += 1) out[k] = A[k] * l + B[k] * t; }
+  // The kinds of both, each by its share; the great steps of both; a lake that is on one of them only lies as high as it does there.
+  const kinds = net.kinds.slice(), one = new Float32Array(NN).fill(1), none = new Float32Array(NN);
+  for (const k of from.kinds) if (!kinds.includes(k) && kinds.length < 8) kinds.push(k);
+  const shares = (n: Net, F: Float32Array[] | null, k: number): Float32Array => { const o = n.kinds.indexOf(k); return o < 0 ? none : F === null ? one : F[o]; };
+  const mixed = (up: boolean): Float32Array[] => kinds.map((k) => { const A = shares(from, up ? from.upShare : from.share, k), B = shares(net, up ? net.upShare : net.share, k), out = new Float32Array(NN); for (let c = 0; c < NN; c += 1) out[c] = A[c] * l + B[c] * t; return out; });
+  const said = (A: Float32Array | null, B: Float32Array | null): Float32Array | null => {
+    if (A === null && B === null) return null;
+    const out = new Float32Array(NN * SAYS);
+    for (let o = 0; o < out.length; o += 1) { const c = o % SAYS, lifts = c === 1 || c === 2; out[o] = A !== null && B !== null ? A[o] * l + B[o] * t : A !== null ? A[o] * (lifts ? l : 1) : (B as Float32Array)[o] * (lifts ? t : 1); }
+    return out;
+  };
+  const maskOf = (n: Net, p: number): number => { let m = 0; for (let k = 0; k < n.kinds.length; k += 1) if ((n.mask[p] >> k) & 1) { const o = kinds.indexOf(n.kinds[k]); if (o >= 0) m |= 1 << o; } return m; };
+  const early = t < 0.5, some = (A: Float32Array, B: Float32Array, p: number): number => (A[p] > 0 && B[p] > 0 ? A[p] * l + B[p] * t : A[p] > 0 ? A[p] : B[p]);
+  Object.assign(b, {
+    kinds, share: kinds.length > 1 ? mixed(false) : null, upShare: kinds.length > 1 ? mixed(true) : null, says: said(from.says, net.says), upSays: said(from.upSays, net.upSays),
+    pond: from.pond !== null && net.pond !== null ? from.pond.map((v, k) => v * l + (net.pond as Float32Array)[k] * t) : net.pond ?? from.pond, upPond: from.upPond !== null && net.upPond !== null ? from.upPond.map((v, k) => v * l + (net.upPond as Float32Array)[k] * t) : net.upPond ?? from.upPond,
+    low: from.low.map((v, p) => Math.min(v, net.low[p])), top: from.top.map((v, p) => Math.max(v, net.top[p])), broad: net.broad, upBroad: net.upBroad, bend: from.bend.map((v, p) => Math.max(v, net.bend[p])),
+    lake: from.lake.map((_, p) => some(from.lake, net.lake, p)), upLake: from.upLake.map((_, p) => some(from.upLake, net.upLake, p)),
+    great: from.great.map((v, p) => Math.max(v, net.great[p])), lean: from.lean.length === 0 || (!early && net.lean.length > 0) ? net.lean : from.lean, shoreLean: from.shoreLean.length === 0 || (!early && net.shoreLean.length > 0) ? net.shoreLean : from.shoreLean,
+    edges: from.edges.map((v, p) => (v === net.edges[p] ? v : 2)), mask: from.mask.map((_, p) => maskOf(from, p) | maskOf(net, p)), how: from.how.map((v, p) => (v === net.how[p] ? v : 0)),
+    gLow: from.gLow.map((v, p) => Math.min(v, net.gLow[p])), gTop: from.gTop.map((v, p) => Math.max(v, net.gTop[p])), gBend: from.gBend.map((v, p) => Math.max(v, net.gBend[p])), bLow: from.bLow.map((v, p) => Math.min(v, net.bLow[p])), bTop: from.bTop.map((v, p) => Math.max(v, net.bTop[p])), bBend: from.bBend.map((v, p) => Math.max(v, net.bBend[p])),
+    gOne: from.gOne.map((v, p) => Math.min(v, net.gOne[p])), bOne: from.bOne.map((v, p) => Math.min(v, net.bOne[p])),
+  });
+  for (let p = 0; p < N2; p += 1) if (moved[p] === 1) { b.key[p] = -1; b.gOne[((p >> 5) << 3) + ((p & 15) >> 1)] = 0; b.bOne[((p >> 6) << 2) + ((p & 15) >> 2)] = 0; }
+  return b;
+}
+
 /* ------------------------------------------------------------------ the picture's numbers */
 
 let W = 0;
@@ -1160,6 +1487,7 @@ function intoNight(c: number, kind: number, tone: number, mu: number): number {
  * An ink of the patch in hand: `what` 0 a sheet, 1 its wall, 2 water; `at` a sheet's tint, or a wall's bed; `sun` the step of the light (SUNS: day). Each worked out once a picture.
  */
 function inkFor(what: number, kind: number, at: number, shaded: number, sun: number): number {
+  if (NOTE.on) return 1; // (Nobody sees it.)
   const { tone, bare, haze, gi } = PATCH;
   const wall = what === 1;
   const k1 = what | (at << 2) | ((what === 3 ? 0 : shaded & 3) << 6) | (kind << 8) | (wall ? ((tone + 8) << 14) | (((bare * 4) | 0) << 19) : what === 3 ? shaded << 14 : 0) | (haze << 22);
@@ -1571,16 +1899,24 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
   if (to >= W) to = W - 1;
   if (from > to) return;
   const rows = rowOf, feet = foot;
+  const noted = NOTE.on;
   // (Behind what is drawn already, all of it: only how high the land lies there is noted.)
   if (!above) {
     let hid = true;
     for (let n = from; n <= to; n += 1) if (reach[n] >= y0) { hid = false; break; }
+    if (noted) {
+      // (Laid for a picture from a little farther on: what a hill hides by a few rows may be seen there.)
+      let far1 = hid;
+      if (far1) for (let n = from; n <= to; n += 1) if (reach[n] + SINKS >= y0) { far1 = false; break; }
+      if (!far1) note(A, at, count, rise, what, kind, tint, shaded, bed);
+    }
     if (hid) {
       cBehind += 1;
       for (let n = from; n <= to; n += 1) feet[n] = z;
       return;
     }
   }
+  if (noted && above) { note(A, at, count, rise, what, kind, tint, shaded, bed); return; }
   const tops = TOP, lows = LOW;
   for (let n = from; n <= to; n += 1) { tops[n] = 1e9; lows[n] = -1e9; }
   let ax = xy[count * 2 - 2], ay = xy[count * 2 - 1];
@@ -2233,6 +2569,8 @@ function bit(b: Net, q: number, step: number, m: number, eu: number, ev: number,
 
 /** Where we stand along each face's two axes, as its own places have it (a face turned away: far off on the side that is the nearer). */
 const STAND = new Float64Array(12);
+/** How many rows less than hidden still counts as seen (`SINKS`, for a list). */
+let sinks = 0;
 /** ...and how near to it each face lies. */
 const FACE_NEAR = new Float64Array(6);
 /**
@@ -2407,7 +2745,7 @@ function hidden(A: Float32Array, mid: number, rr: number, high: number): boolean
   const s1 = (rt / fw) * M[12] + M[13], s2 = (rr2 / tf) * M[12] + M[13], pad = ((rr * 1.2) / ((tf < fw ? tf : fw) - rr)) * M[12] + 1;
   const l0 = (s1 < s2 ? s1 : s2) - pad, q0 = (s1 < s2 ? s2 : s1) + pad;
   const l = l0 < 0 ? 0 : l0 | 0, q1 = q0 >= W ? W - 1 : q0 | 0;
-  for (let q = l; q <= q1; q += 1) if (reach[q] >= top) return false;
+  for (let q = l; q <= q1; q += 1) if (reach[q] + sinks >= top) return false;
   return true;
 }
 /** Where we stand on a tile, in its patches; and, far from it, from which side all of it is looked at. */
@@ -2515,6 +2853,7 @@ function four(b: Net, jj: number, ii: number, r: number, cu: number, cv: number)
 }
 /** One patch, or four or sixteen that are one (`wide` 4, 8: drawn if it is one flat piece, else false). cu, cv: where we stand, in its halves. */
 function patch(b: Net, p: number, k: number, wide: number, low: number, top: number, cu: number, cv: number): boolean {
+  NOTE.patch = true;
   const M = CAM;
   const A = b.at;
   const mid = (k + (wide >> 1) * N + (wide >> 1)) * 3;
@@ -2724,7 +3063,8 @@ export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
   pools = GROUND.water && poolsOnly(v.world);
   STAMP.is += 1;
   SETTLE.is = STAMP.is;
-  if (SETTLE.on && bakeMs > 0) listSome(v.wt, bakeMs >= 1e5 ? Infinity : LIST_MS, c.now);
+  helped(bakeMs);
+  if (SETTLE.on && bakeMs > 0 && !HELP.on) listSome(v.wt, bakeMs >= 1e5 ? Infinity : LIST_MS, c.now);
   INK.fill(0);
   hueFor(v.world);
   const hue = hueOf(v.world);
@@ -2744,7 +3084,8 @@ export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
   if (inks !== null) hueSun = NaN;
   hueByHeight = HUE.by && inks === null;
   for (let k = 0; k < 256; k += 1) { DRAWN_AS[k << 1] = LIKE[k]; DRAWN_AS[(k << 1) | 1] = LIKE[k < BIOMES && WATER[k] === 0 ? k + BIOMES : k]; }
-  if (bakeMs > 0 && DRAWN.length > 0 && DRAWN_OF.wt === v.wt) {
+  if (HELP.on) { if (bakeMs > 0) tellHelper(); }
+  else if (bakeMs > 0 && DRAWN.length > 0 && DRAWN_OF.wt === v.wt) {
     const seen = new Set<Tile>();
     for (const t of DRAWN) for (let q: Tile | null = t, n = 0; q !== null && n < 3; q = q.parent, n += 1) seen.add(q);
     castSome(v.wt, [...seen], v.Px, v.Py, v.Pz, v.clock, CAST_MS, c.now, FAMILY, v.frame);
@@ -2753,6 +3094,18 @@ export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
 /** Where there is no helper thread the world's list is made here, so much of it a picture (milliseconds). */
 const LIST_MS = 1.5;
 const DRAWN_OF: { wt: WorldTiles | null } = { wt: null };
+
+/** The camera, in the world's frame. */
+function camIn(out: Float64Array, { CE, M, focal, cx, cy }: NetView): void {
+  for (let o = 0; o < 12; o += 3) {
+    out[o] = M[0] * CE[o] + M[1] * CE[o + 1] + M[2] * CE[o + 2];
+    out[o + 1] = M[3] * CE[o] + M[4] * CE[o + 1] + M[5] * CE[o + 2];
+    out[o + 2] = M[6] * CE[o] + M[7] * CE[o + 1] + M[8] * CE[o + 2];
+  }
+  out[12] = focal;
+  out[13] = cx - 0.5;
+  out[14] = cy - 0.5;
+}
 
 /** Draw the ground over the engine's sky. */
 export function netDraw(v: PaperView, c: NetView): void {
@@ -2764,7 +3117,7 @@ export function netDraw(v: PaperView, c: NetView): void {
   lift = c.lift;
   const began = c.now();
   cPieces = cBehind = cFlat = cSnipped = cCut = cMissed = 0;
-  COUNT.tiles = COUNT.baked = COUNT.bakeMs = COUNT.late = 0;
+  COUNT.tiles = COUNT.baked = COUNT.bakeMs = COUNT.late = COUNT.gliding = COUNT.laid = COUNT.old = 0;
   if (rowOf.length < W) {
     rowOf = new Int32Array(W);
     foot = new Float32Array(W);
@@ -2799,15 +3152,10 @@ export function netDraw(v: PaperView, c: NetView): void {
     laidHigh = LAID.high;
   }
   laid = LAID.on;
-  const { CE, M, D } = c;
-  for (let o = 0; o < 12; o += 3) {
-    CAM[o] = M[0] * CE[o] + M[1] * CE[o + 1] + M[2] * CE[o + 2];
-    CAM[o + 1] = M[3] * CE[o] + M[4] * CE[o + 1] + M[5] * CE[o + 2];
-    CAM[o + 2] = M[6] * CE[o] + M[7] * CE[o + 1] + M[8] * CE[o + 2];
-  }
-  CAM[12] = c.focal;
-  CAM[13] = c.cx - 0.5;
-  CAM[14] = c.cy - 0.5;
+  const { D } = c;
+  camIn(CAM, c);
+  const list = NOTE.on ? null : laidFrom();
+  sinks = NOTE.on ? SINKS : 0;
   // (Not by the small pictures that warm the code up out of sight: they are nowhere near.)
   if (c.ms > 0) howFast(D - 1);
   MEMO2.fill(0);
@@ -2819,6 +3167,7 @@ export function netDraw(v: PaperView, c: NetView): void {
   tk = TAB / Math.sqrt(dMost - near);
   // (Land seen flat is read broader, to save pieces; from high up next to nothing: there it was the ball's own rim that was read so, and a lake on it was sand as soon as one came lower.)
   const slant = 1 - smooth((D - 1.02) / 0.1), flattest = 0.3 - 0.18 * slant, flatCap = SET.cap * slant;
+  const at0 = v.wt.listing?.since, listed = !SETTLE.on || !v.wt.listing?.list ? 0 : at0 === undefined ? 1 : smooth((v.clock - at0) / GLIDES);
   for (let n = 0; n <= TAB + 1; n += 1) {
     const d = near + (n / tk) ** 2;
     const facing = Math.min(1, Math.max(0, (D * D - 1 - d * d) / (2 * d)));
@@ -2826,7 +3175,7 @@ export function netDraw(v: PaperView, c: NetView): void {
     const long = wide / Math.max(0.04, facing);
     tL[n] = Math.max(0, -MOVE.by + Math.log2(0.125 / (1.2 * c.apart * (wide / Math.sqrt(Math.max(flattest, facing))))) + SET.fine - SET.near * (1 - smooth((d - 0.02) / 0.1)) + SET.finer * smooth((d - 0.02) / 0.2) - Math.max(0, Math.min(flatCap, SET.flat * (Math.log2(long / wide) - 1.2))));
     // (From orbit a tile's kinds are the next finer map's, as they lie (ground-kinds.ts `denser`): there its land may be read broader, for the same borders and a third fewer pieces.)
-    if (SETTLE.on && v.wt.listing?.list) tL[n] = Math.max(0, tL[n] - DENSER * (1 - smooth((tL[n] - LISTED + 0.9) / 1.2)));
+    if (listed > 0) tL[n] = Math.max(0, tL[n] - listed * DENSER * (1 - smooth((tL[n] - LISTED + 0.9) / 1.2)));
     tLong[n] = long;
     tStand[n] = !GROUND.light ? 1 : !GROUND.steps ? 0 : smooth(Math.log2(STANDS_NONE / wide) / Math.log2(STANDS_NONE / STANDS_WHOLE));
     tTall[n] = (lift / wide) * Math.sqrt(Math.max(0, 1 - facing * facing));
@@ -2854,7 +3203,7 @@ export function netDraw(v: PaperView, c: NetView): void {
   const mx = CAM[0] / D, my = CAM[1] / D, mz = CAM[2] / D;
   const fw = -(mx * CAM[9] + my * CAM[10] + mz * CAM[11]), dn = -(mx * CAM[6] + my * CAM[7] + mz * CAM[8]);
   standAll();
-  above = fw > 0 && (dn / fw) * CAM[12] + CAM[14] < HH + 2;
+  above = list !== null ? list.above : fw > 0 && (dn / fw) * CAM[12] + CAM[14] < HH + 2;
   rowOf.fill(HH - 1, 0, W);
   foot.fill(9, 0, W);
   reach.fill(HH - 1, 0, W);
@@ -2866,7 +3215,9 @@ export function netDraw(v: PaperView, c: NetView): void {
   SOON.length = 0;
   // (The cube's faces too in order from where the columns run from: by the one under us, a face beyond an edge near by was laid before the one in front of it.)
   const order = FACES.map((f, n) => ({ n, seen: mx * f[0] + my * f[1] + mz * f[2], near: FACE_NEAR[n] })).sort((p, q) => q.near - p.near);
-  for (const { n, seen } of order) if (seen > -0.75) visit(v.wt.roots[n]);
+  if (list !== null) lay(list);
+  else for (const { n, seen } of order) if (seen > -0.75) visit(v.wt.roots[n]);
+  if (NOTE.on) { ahead(v, c, began); return; }
   // (What is left open under a piece that stands higher than the land below it: its wall.)
   if (!above) for (let x = 0; x < W; x += 1) {
     const top = gapTop[x], end = gapEnd[x];
@@ -2909,7 +3260,16 @@ export function netDraw(v: PaperView, c: NetView): void {
     px[i] = px[k] === HOLE ? 0xff000000 : px[k];
     if (LAID.on) { laidWhat[i] = LAID.what[k]; laidHigh[i] = LAID.high[k]; }
   }
-  // (What will be wanted next, with what is left of the time.)
+  if (list !== null) {
+    const [pieces, , flat, snipped, cut, tiles, baked, late, gliding1] = list.counts;
+    Object.assign(COUNT, { pieces: cPieces, behind: cBehind, flat, snipped, cut, missed: cMissed, tiles, baked, late, gliding: gliding1, bakeMs: 0, laid: pieces, old: v.frame - list.frame });
+    COUNT.ms = c.now() - began;
+    return;
+  }
+  ahead(v, c, began);
+}
+/** What will be wanted next, with what is left of the time; and the counts. */
+function ahead(v: PaperView, c: NetView, began: number): void {
   // (Only once the ground round it is there too: cut before, it had to be cut again.)
   for (const t of SOON) {
     if (!timeLeft()) break;

@@ -305,7 +305,7 @@ function withRivers(maps: Uint8Array[][], net: RiverNet): Uint8Array[][] {
   for (let c = 0; c < net.down.length; c += 1) {
     const d = net.down[c];
     if (d < 0 || net.flow[c] < RIVER_FROM || net.height[c] < 0) continue;
-    for (let l = RIVERS_ON; l <= LISTED; l += 1) {
+    for (let l = RIVERS_ON; l < maps.length; l += 1) {
       const n = across(l), A = [net.P[c * 3], net.P[c * 3 + 1], net.P[c * 3 + 2]], B = [net.P[d * 3], net.P[d * 3 + 1], net.P[d * 3 + 2]];
       const parts = Math.max(1, Math.ceil(Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) * (n - 1) * 1.5));
       let face = -1, i0 = 0, j0 = 0;
@@ -323,19 +323,28 @@ function withRivers(maps: Uint8Array[][], net: RiverNet): Uint8Array[][] {
       }
     }
   }
-  for (let l = RIVERS_ON; l <= LISTED; l += 1) sides(out[l], across(l));
+  for (let l = RIVERS_ON; l < maps.length; l += 1) sides(out[l], across(l));
   return out;
 }
-/** THE LIST of a world, in steps. */
-export function* listSteps(w: World, net: RiverNet): Generator<undefined, List> {
-  const { noise } = plainOf(w), most = holds(w);
-  const raw: Uint8Array[][] = Array.from({ length: LISTED + 1 }, (_, l) => Array.from({ length: 6 }, () => new Uint8Array(across(l) ** 2)));
+/**
+ * THE LIST of a world, in steps. First (D3) a list a level broader, from the tiles that are asked first anyway: a fourth of the time, handed over on the way (the one step that yields something); then the whole one.
+ */
+export function* listSteps(w: World, net: RiverNet): Generator<List | undefined, List> {
+  const most = holds(w);
   // 1. WHAT LIES THERE, at one fineness. (Where a tile of the level over it is of one kind from side to side, its four are not asked.)
-  const n = across(LISTED), many = 2 ** (LISTED - 1), full = raw[LISTED];
+  const n = across(LISTED), many = 2 ** (LISTED - 1), full = Array.from({ length: 6 }, () => new Uint8Array(n * n));
+  const firstN = across(LISTED - 1), first4 = Array.from({ length: 6 }, () => new Uint8Array(firstN * firstN)), tiles: Tile[] = [];
   for (let face = 0; face < 6; face += 1) for (let j = 0; j < many; j += 1) for (let i = 0; i < many; i += 1) {
-    const t = makeTile(face, LISTED - 1, i, j, null, w.eight), A = full[face];
+    const t = makeTile(face, LISTED - 1, i, j, null, w.eight);
     bakeTile(w, t, 0, net);
+    const lies = lying(w, t);
+    for (let y = 0; y < TILE; y += 1) first4[face].set(lies.subarray(y * TILE, (y + 1) * TILE), (j * steps + y) * firstN + i * steps);
+    tiles.push(t);
     yield;
+  }
+  yield yield* fromFine(w, net, first4, LISTED - 1);
+  for (let face = 0; face < 6; face += 1) for (let j = 0; j < many; j += 1) for (let i = 0; i < many; i += 1) {
+    const t = tiles[(face * many + j) * many + i], A = full[face];
     const own = lying(w, t), first = own[0];
     let one = true;
     for (let k = 0; k < TILE * TILE && one; k += 1) if (own[k] !== first || (LIES[first] === 0 && steepAt(t, k) > most / 2)) one = false;
@@ -348,12 +357,18 @@ export function* listSteps(w: World, net: RiverNet): Generator<undefined, List> 
       yield;
     }
   }
+  return yield* fromFine(w, net, full, LISTED);
+}
+/** The list whose finest map (`top` its level) is `full`: that one tidied, and the broader ones out of it. */
+function* fromFine(w: World, net: RiverNet, full: Uint8Array[], top: number): Generator<undefined, List> {
+  const { noise } = plainOf(w), n = across(top);
+  const raw: Uint8Array[][] = Array.from({ length: top + 1 }, (_, l) => (l === top ? full : Array.from({ length: 6 }, () => new Uint8Array(across(l) ** 2))));
   sides(full, n);
   for (let face = 0; face < 6; face += 1) { bareInSnow(full[face], n); clean(full[face], n); yield; }
   sides(full, n);
   // 2. THE BROADER MAPS, each out of the one under it: who has most of the ground about a place, its family first.
   const by = new Float32Array(BIOMES), fam = new Float32Array(5);
-  for (let l = LISTED - 1; l >= 0; l -= 1) {
+  for (let l = top - 1; l >= 0; l -= 1) {
     const m = across(l), fine = raw[l + 1], fn = across(l + 1);
     for (let face = 0; face < 6; face += 1) {
       for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) {
@@ -377,7 +392,7 @@ export function* listSteps(w: World, net: RiverNet): Generator<undefined, List> 
   // 3. BROAD ONES FIRST: each map keeps what the one over it has.
   const maps: Uint8Array[][] = [raw[0]];
   const out = new Uint8Array(TILE * TILE);
-  for (let l = 1; l <= LISTED; l += 1) {
+  for (let l = 1; l <= top; l += 1) {
     const m = across(l), pm = across(l - 1), up = maps[l - 1], own = raw[l], next = own.map((A) => A.slice()), side = 2 / 2 ** l;
     for (let face = 0; face < 6; face += 1) for (let j = 0; j < 2 ** l; j += 1) {
       for (let i = 0; i < 2 ** l; i += 1) {
@@ -398,14 +413,14 @@ export function* listSteps(w: World, net: RiverNet): Generator<undefined, List> 
 export const DENSE = 2 * steps + 3;
 export function denser(wt: WorldTiles, t: Tile, out: Uint8Array): boolean {
   const list = SETTLE.on ? (wt.listing?.list ?? null) : null;
-  if (list === null || t.level >= LISTED) return false;
+  if (list === null || t.level >= list.maps.length - 1) return false;
   const l = t.level + 1, n = across(l), maps = list.shown[l], x0 = t.i * 2 * steps - 1, y0 = t.j * 2 * steps - 1;
   for (let y = 0, k = 0; y < DENSE; y += 1) for (let x = 0; x < DENSE; x += 1, k += 1) out[k] = at(maps, n, t.face, x0 + x, y0 + y);
   return true;
 }
 
 /** What a world has of its list: once it is there; how it is being made; which baking of its ground it is of. */
-export type Listing = { list: List | null; of: number; steps: Generator<undefined, List> | null; out: boolean; none?: boolean };
+export type Listing = { list: List | null; of: number; steps: Generator<List | undefined, List> | null; out: boolean; none?: boolean; /** Since when (the clock) a helper has drawn by it: what goes by it comes in over a second. */ since?: number };
 /** A picture's part of the list: asked of a helper thread, or `ms` of the page's own. */
 export function listSome(wt: WorldTiles, ms: number, now: () => number): void {
   if (!wt.rivers.baked) return;
@@ -424,6 +439,7 @@ export function listSome(wt: WorldTiles, ms: number, now: () => number): void {
   for (;;) {
     const step = l.steps.next();
     if (step.done === true) { l.list = step.value; l.steps = null; return; }
+    if (step.value !== undefined && ms < 1e5) l.list = step.value;
     if (ms < 1e5 && now() - from >= ms) return;
   }
 }
@@ -480,7 +496,8 @@ export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): 
   const was = t.settled;
   if (was !== undefined && was.seen === SETTLE.is && was.own === t.biome) return was.kind;
   const list = wt.listing?.list ?? null, { noise } = plainOf(wt.world), baking = was !== undefined && was.own === t.biome && was.list === list;
-  if (list === null || t.level <= LISTED) {
+  const top = list === null ? 0 : list.maps.length - 1;
+  if (list === null || t.level <= top) {
     if (baking) { was!.seen = SETTLE.is; return was!.kind; }
     const kind = new Uint8Array(TILE * TILE);
     if (list === null) kind.set(lying(wt.world, t));
@@ -497,7 +514,7 @@ export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): 
   }
   // (The broader map's first, for that may settle tiles of its own.)
   const x0 = ((t.i & 1) * steps) / 2 - OVER, y0 = ((t.j & 1) * steps) / 2 - OVER, there = new Uint8Array(Q * Q);
-  const say = (q: Tile): Uint8Array => (o.level > LISTED ? kindsOf(wt, q, frame, clock) : bareOf(q, list));
+  const say = (q: Tile): Uint8Array => (o.level > top ? kindsOf(wt, q, frame, clock) : bareOf(q, list));
   const by: Round = new Array<Tile | null>(9).fill(null);
   ROUGH.is = false;
   round(wt, o, frame, by);
@@ -510,7 +527,7 @@ export function kindsOf(wt: WorldTiles, t: Tile, frame: number, clock: number): 
   for (let y = 0, k = 0; y < O; y += 1) for (let x = 0; x < O; x += 1, k += 1) mine[k] = reads(wt, t, rounds[0], x - OWN, y - OWN, frame, (q) => lying(wt.world, q));
   rough ||= ROUGH.is;
   const out = new Uint8Array(TILE * TILE);
-  settle(out, noise, t.face, t.a0, t.b0, t.side, true, o.level > LISTED);
+  settle(out, noise, t.face, t.a0, t.b0, t.side, true, o.level > top);
   // (The same answer as before is the same: nothing that was drawn by it is drawn again.)
   const kind = was !== undefined && same(was.kind, out) ? was.kind : out;
   t.settled = { from: K, seen: SETTLE.is, kind, list, own: t.biome, rough, tries: (was?.own === t.biome ? was.tries : 0) + 1, at: clock };

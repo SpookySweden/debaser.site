@@ -18,9 +18,10 @@
  * No helper (no `Worker`, a failed start, an error or a silent helper): `bakeSome` bakes on its own thread as before.
  */
 import { listSteps, type List } from './ground-kinds';
+import { makeNetHelper } from './ground-net';
 import type { World } from './planet';
 import { bakeRiversSome, type RiverNet } from './rivers';
-import { bakeHand, bakeTile, makeTile, type BakeHand, type Tile, type WorldTiles } from './tiles';
+import { bakeHand, bakeTile, makeTile, type BakeHand, type NetHand, type Tile, type WorldTiles } from './tiles';
 
 /** The helper threads (never more). */
 export const BAKE_HELPERS = 2;
@@ -28,6 +29,8 @@ export const BAKE_HELPERS = 2;
 const PER_HELPER = 8;
 /** A pool nobody has used for this long ends its helpers (the terrain was left: nothing calls `bakeSome` any more). */
 const IDLE_MS = 2500;
+/** ...and the one that cuts nets after so long (it may be started on the way to a world, some time before that is drawn). */
+const NETS_IDLE_MS = 30000;
 /** A helper that has had a tile out this long without an answer is given up (its tiles go back to the page). */
 const SILENT_MS = 8000;
 
@@ -38,23 +41,36 @@ export type NetData = Omit<RiverNet, 'world' | 'noise'>;
 export type ToBake =
   | { type: 'init'; epoch: number; world: World; net: RiverNet }
   | { type: 'rivers'; epoch: number }
-  | { type: 'list'; epoch: number }
+  | { type: 'list'; epoch: number; /** Where the lists go, the first broad one and the whole (else the whole one back as the answer). */ to?: MessagePort }
+  | { type: 'nets'; world: World }
+  | { type: 'net'; say: unknown }
   | { type: 'netin'; epoch: number; net: NetData }
   | { type: 'job'; id: number; face: number; level: number; i: number; j: number; clock: number; parentSlope: Float32Array };
 export type FromBake =
   | { type: 'ready'; epoch: number }
   | { type: 'net'; epoch: number; net: NetData }
   | { type: 'list'; list: List }
+  | { type: 'laid'; say: unknown }
   | { type: 'failed' }
   | { type: 'done'; id: number; height: Float32Array; slope: Float32Array; raw: Float32Array | null; biome: Uint8Array; biomeSlope: Float32Array };
 
 /* ------------------------------------------------------------------ the helper's side */
 
 /** A helper's message handler: what to answer (and which buffers to hand over), or null. */
-export function makeBakeHelper(): (msg: ToBake) => { reply: FromBake; transfer: ArrayBuffer[] } | null {
+export function makeBakeHelper(post?: (reply: FromBake, transfer: ArrayBuffer[]) => void): (msg: ToBake) => { reply: FromBake; transfer: ArrayBuffer[] } | null {
   let world: World | null = null;
   let net: RiverNet | null = null;
+  /** (This helper is the one that cuts nets: it answers whenever it has something.) */
+  let nets: ((say: unknown) => void) | null = null;
   return (msg) => {
+    if (msg.type === 'nets') {
+      if (post !== undefined) nets = makeNetHelper(msg.world, (say, transfer) => post({ type: 'laid', say }, transfer), () => post({ type: 'failed' }, []));
+      return null;
+    }
+    if (msg.type === 'net') {
+      nets?.(msg.say);
+      return null;
+    }
     if (msg.type === 'init') {
       world = msg.world;
       net = msg.net;
@@ -78,9 +94,15 @@ export function makeBakeHelper(): (msg: ToBake) => { reply: FromBake; transfer: 
       return { reply: { type: 'net', epoch: msg.epoch, net: data as NetData }, transfer };
     }
     if (msg.type === 'list') {
+      // (Asked for on the way to the world, before its rivers were there: they are the same wherever they are made.)
+      if (!net.baked) bakeRiversSome(net, Infinity);
       const steps = listSteps(world, net);
       for (;;) {
         const step = steps.next();
+        if (msg.to !== undefined && step.value !== undefined) {
+          msg.to.postMessage(step.value);
+          if (step.done === true) { msg.to.close(); return { reply: { type: 'ready', epoch: msg.epoch }, transfer: [] }; }
+        }
         if (step.done === true) return { reply: { type: 'list', list: step.value }, transfer: [...new Set([...step.value.maps, ...step.value.shown].flat().map((A) => A.buffer as ArrayBuffer))] };
       }
     }
@@ -104,8 +126,8 @@ export function makeBakeHelper(): (msg: ToBake) => { reply: FromBake; transfer: 
  * The helper as the worker entry runs it: any error inside answers 'failed' (the pool then ends every helper and the page bakes
  * alone) instead of reaching the thread's uncaught-error report.
  */
-export function makeSafeHelper(): (msg: ToBake) => { reply: FromBake; transfer: ArrayBuffer[] } | null {
-  const handle = makeBakeHelper();
+export function makeSafeHelper(post?: (reply: FromBake, transfer: ArrayBuffer[]) => void): (msg: ToBake) => { reply: FromBake; transfer: ArrayBuffer[] } | null {
+  const handle = makeBakeHelper(post);
   return (msg) => {
     try {
       return handle(msg);
@@ -160,6 +182,71 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
     w.onmessageerror = null;
     w.terminate();
     then(list, left);
+  }
+
+  /** THE NEW GROUND: the helper that cuts nets, for one world; it ends by itself when nobody has said anything to it for NETS_IDLE_MS. (With the lister beside it there are four at most, for the first seconds on a world.) */
+  let cutter: { hand: NetHand; w: Worker; list: Worker | null; world: World; heard: unknown[]; timer: ReturnType<typeof setTimeout> | null } | null = null;
+  let cutters = 0, uncut = false;
+  function endCutter(): void {
+    if (cutter === null) return;
+    const { w, list, timer: t } = cutter;
+    cutter = null;
+    if (t !== null) clearTimeout(t);
+    for (const x of [w, list]) {
+      if (x === null) continue;
+      x.onmessage = null;
+      x.onerror = (e: ErrorEvent) => e.preventDefault?.();
+      x.onmessageerror = null;
+      x.terminate();
+    }
+  }
+  const touchCutter = (): void => {
+    if (cutter === null) return;
+    if (cutter.timer !== null) clearTimeout(cutter.timer);
+    cutter.timer = setTimeout(endCutter, NETS_IDLE_MS);
+    (cutter.timer as { unref?: () => void }).unref?.();
+  };
+  /** (No helper for the nets any more: the page cuts them itself, as before.) */
+  const noCutter = (): void => { uncut = true; endCutter(); };
+  function cutterOf(wt: WorldTiles): NetHand | null {
+    if (failed || uncut) return null;
+    if (cutter !== null && cutter.world === wt.world) return cutter.hand;
+    endCutter();
+    try {
+      const w = start(), heard: unknown[] = [];
+      const c = { w, list: null as Worker | null, world: wt.world, heard, timer: null as ReturnType<typeof setTimeout> | null, hand: null as unknown as NetHand };
+      const send = (msg: ToBake, give: Transferable[] = []): void => { if (cutter !== c) return; touchCutter(); try { w.postMessage(msg, give); } catch { noCutter(); } };
+      c.hand = {
+        id: (cutters += 1),
+        say: (say, give) => send({ type: 'net', say }, give),
+        heard: () => heard.splice(0),
+        list: () => {
+          if (cutter !== c) return;
+          c.list?.terminate();
+          c.list = null;
+          try {
+            // (From the one that makes it straight to the one that draws by it: four megabytes that need not pass through the page.)
+            const l = start(), { port1, port2 } = new MessageChannel();
+            c.list = l;
+            const done = (): void => { if (c.list === l) { c.list = null; l.onmessage = null; l.terminate(); } };
+            l.onmessage = (e: MessageEvent<FromBake>) => { if (e.data.type === 'ready' && e.data.epoch === -1) done(); else if (e.data.type === 'failed') done(); };
+            l.onerror = (e: ErrorEvent) => { e.preventDefault?.(); done(); };
+            send({ type: 'net', say: { type: 'list', from: port2 } }, [port2]);
+            l.postMessage({ type: 'init', epoch: 0, world: wt.world, net: wt.rivers } satisfies ToBake);
+            l.postMessage({ type: 'list', epoch: -1, to: port1 } satisfies ToBake, [port1]);
+          } catch { /* (No list: each map says its own, as it did.) */ }
+        },
+      };
+      cutter = c;
+      w.onmessage = (e: MessageEvent<FromBake>) => { if (cutter !== c) return; if (e.data.type === 'laid') heard.push(e.data.say); else if (e.data.type === 'failed') noCutter(); };
+      w.onerror = (e: ErrorEvent) => { e.preventDefault?.(); if (cutter === c) noCutter(); };
+      w.onmessageerror = () => { if (cutter === c) noCutter(); };
+      send({ type: 'nets', world: wt.world });
+      return cutter === null ? null : c.hand;
+    } catch {
+      noCutter();
+      return null;
+    }
   }
 
   const touch = (): void => {
@@ -313,6 +400,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         p.t.castSun = null;
         p.t.castTries = 0;
         p.t.born = p.clock;
+        p.t.given = undefined;
         p.t.asked = false;
         landed.add(p.t);
       }
@@ -391,9 +479,10 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
       }
       touch();
     },
+    nets: cutterOf,
     live: () => workers.length,
     end,
-    unlist: () => listed(null, true),
+    unlist: () => { listed(null, true); endCutter(); },
   };
 }
 

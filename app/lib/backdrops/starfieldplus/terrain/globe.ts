@@ -45,7 +45,7 @@ import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownH
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { PAPER_TALL, PAPER_STRIDE, paperAhead, paperBlock, paperHeights, paperStand, type PaperView } from './paper';
 import { GROUND, landRise, papered } from './ground-on';
-import { HOLE, LAID, NET_BUDGET, netAhead, netDraw, placeOf, type NetView } from './ground-net';
+import { HOLE, LAID, NET_BUDGET, netAhead, netDraw, netsAhead, placeOf, type NetView } from './ground-net';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -287,6 +287,8 @@ function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: num
   }
   const tiles = yield* tilesSteps(world);
   (ts.made ??= new Map()).set(world.key, tiles);
+  // (THE NEW GROUND: what lies on it is worked out while we are still on the way.)
+  if (GROUND.on && GROUND.net && world.read) netsAhead(tiles);
   yield;
   return world;
 }
