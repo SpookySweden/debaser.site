@@ -29,7 +29,7 @@ const PLANTS = [
   { red: 'KINDS', what: 'the count written by hand', at: [['biome.ts', 'export const BIOMES = Object.keys(BIOME).length;', 'export const BIOMES = 36;']] },
   { red: 'RIVER', what: 'life on grown land is told of no water', at: [['tiles.ts', 'w.grown && landUnder.water !== null ? landUnder.water(w, P[0], P[1], P[2], h, fp) : null', 'null']] },
   { red: 'SAND', what: 'dunes lie where they like', at: [['tiles.ts', 'const stays = drySand(grown, sand, water);', 'const stays = 1; void drySand;']] },
-  { red: 'SAND', what: 'bands on loose sand', at: [['biome.ts', '1 - smooth(0, NO_BANDS, sandOf(w, h, slope))', '1']] },
+  { red: 'SAND', what: 'sand wherever grass is thirsty', at: [['dunes.ts', 'smooth(0.16, 0.07, wet)', 'smooth(0.5, 0.4, wet)']] },
   { red: 'FLOOR', what: 'sand blows over the dried floor', at: [['salt.ts', 'return out <= 0 || out >= last || ON_STEP[0] !== 0 ? 0 : smooth(0, SWEPT_RIM, out) *', 'return out >= last || ON_STEP[0] !== 0 ? 0 :'], ['grown/dunes.ts', 'if (was !== BIOME.DUNES && was', 'if (was !== BIOME.MUD && was !== BIOME.DUNES && was']] },
   { red: 'LIE', what: 'the lie of the land is the old one', at: [['under.ts', 'if (!landUnder.on || ', 'if (landUnder.on || ']] },
   { red: 'STRONG', what: 'strong before the tiles know of them', at: [['grown/thirst.ts', 'const SMALL = 12;', 'const SMALL = 3;']] },
@@ -60,7 +60,7 @@ const CLAIMS = {
     const L = B.open('all', { plants }); const K = L.T.BIOME; const loose = new Set([K.LOOSE_SAND, K.HALF_SAND]); const bands = new Set(L.G_BELTS.map(([k]) => k)); const n = { sand: 0, water: 0, damp: 0, tall: 0, bands: 0, on: 0 };
     for (const [name, what] of [['desert:1', 'side'], ['desert:3', 'side'], ['temperate:28', 'belt'], ['temperate:3', 'side'], ['temperate:4', 'hot'], ['temperate:16', 'hot']]) { const W = B.world(L, name); let p; try { p = what === 'hot' ? hotEdge(L, W) : find(L, W, what, 0); } catch { continue; } B.grow(L, W.land, p.g, 0.01, 1.4); const G = grower(L, W.w, null); const { UNDER } = L.TL; const at = square(p.g, 0.07);
       for (let k = 0; k < 6000; k += 1) { const q = at(k); const kind = G.at(...q, 9); L.TL.faceOf(...q); const [f, a, b] = L.TL.FA; const g = [a, b].map((v) => (Math.round(((v + 1) / 2) * 8192) / 8192) * 2 - 1); const P = new Float64Array(3); L.TL.facePoint(f, ...g, P); const fp = L.TL.footprintAt(9, ...g); L.TL.landUnder.read(W.w, ...P, fp); const [h, off, half] = [UNDER[0], UNDER[4], UNDER[5]]; const slope = Math.hypot(UNDER[1], UNDER[2], UNDER[3]) * L.T.RELIEF * 3; const water = L.banks.banksAt(W.land, ...P, h, fp); const damp = water === null ? 0 : Math.max(water.stream, water.lake);
-        if (loose.has(kind)) { n.sand += 1; if (half > 0 && off < half) n.water += 1; else if (damp > 0.25) n.damp += 1; } if (bands.has(kind)) { n.bands += 1; L.T.climateAt(W.w, ...P, h); if (L.SANDS.sandOf(W.w, h, slope) > 0.4) n.on += 1; } } }
+        if (loose.has(kind)) { n.sand += 1; if (half > 0 && off < half) n.water += 1; else if (damp > 0.25) n.damp += 1; } if (bands.has(kind)) { n.bands += 1; L.T.climateAt(W.w, ...P, h); if (L.SANDS.sandOf(W.w, h, slope) > 0.2) n.on += 1; } } }
     assert.ok(n.sand > 1500 && n.bands > 250 && n.water === 0 && n.damp === 0 && n.on <= n.bands * 0.01, `SAND: ${JSON.stringify(n)}`); say('SAND', `of ${n.sand} samples of loose sand none in a grown river, none on a bank it wets; of ${n.bands} in thirst's belts ${n.on} on sand`);
   },
   FLOOR(plants) {

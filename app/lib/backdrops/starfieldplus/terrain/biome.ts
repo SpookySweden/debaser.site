@@ -21,8 +21,7 @@
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
 import { drownedGround } from './drowned';
-import { sandOf } from './dunes';
-import { lives, smooth, type Water } from './grown/life';
+import { lives, type Water } from './grown/life';
 import { bandsAt } from './grown/thirst';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
 import { OUT, RELIEF, sample, type World } from './planet';
@@ -369,8 +368,6 @@ export function climateAt(w: World, x: number, y: number, z: number, h: number):
  */
 export const BIOME_FOOTPRINT = 0.004;
 
-/** THIRST: roots hold no loose sand: with this much sand (`sandOf`) there are no bands. */
-const NO_BANDS = 0.2;
 /** How the jitter (0 to 1) moves the thresholds: degrees and wetness either way. */
 const JITTER_HEAT = 2.5;
 const JITTER_WET = 0.05;
@@ -451,7 +448,7 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   }
 
   // WHO LIVES WHERE (grown/life.ts): each kind of life where it lives best (the climate as it is, no dither: its edges are ragged by themselves).
-  if (w.grown) return BIOME[w.thirst ? lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water, bandsAt, 1 - smooth(0, NO_BANDS, sandOf(w, h, slope))) : lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];
+  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water, w.thirst ? bandsAt : null)];
   // The Whittaker table.
   if (t < 0) return wet < 0.12 ? BIOME.COLD_DESERT : BIOME.TUNDRA;
   if (t < 8) {

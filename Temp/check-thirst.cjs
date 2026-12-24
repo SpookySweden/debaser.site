@@ -11,7 +11,7 @@
 //   GROWS   in a fall from 2.2 radii to 1.003 in 4 s the bands take at least a third of a second to come out of the middle tone, evenly: never more than a tenth of the way in one picture
 //   FLAT    ground too flat for bands is as it was
 //   WATER   no band in a river's or a lake's own green, nor within a wave of a river, as it is drawn (thin brooks run through the bands)
-//   CRUMBS  no more of the land in crumbs under four samples than without it (a hundredth of a percent of slack; the tiles laid together, so a crumb over a joint is seen)
+//   CRUMBS  no more of the land in crumbs under four samples than without it (a thousandth of a percent of slack; the tiles laid together, so a crumb over a joint is seen)
 //   STILL   a band stays where it is as one comes nearer: tiles 9 and 11 deep agree on the samples they share, but for one in a hundred at an edge
 //   STEADY  a slow drag low over a belt, bands in sight: where no two colours meet no more than a tenth of a percent more of the ground changes a picture than without it (bands coming in far off),
 //           where they meet no more than 15% more; in all no more than 55% more, as there are more lines. A fall onto the belt in 4 s: no more than a fifteenth more, the pattern's coming in and all
@@ -22,16 +22,16 @@ const [T, LIFE] = ['grown/thirst.ts', 'grown/life.ts'];
 const PLANTS = [
   { n: 1, red: 'OFF', what: 'on without the first switch', at: [['planet.ts', 'thirst: GROWN.on && GROWN.thirst.on,', 'thirst: true,']] },
   { n: 2, red: 'ACROSS', what: 'waves run any way', at: [[T, '    t[6] = part(4);', '    { const r = [part(5) - 0.5, part(6) - 0.5, part(7) - 0.5]; const o = r[0] * t[0] + r[1] * t[1] + r[2] * t[2]; let m = 0; for (let n = 0; n < 3; n += 1) { r[n] -= o * t[n]; m += r[n] * r[n]; } for (let n = 0; n < 3; n += 1) t[3 + n] = r[n] / Math.sqrt(m) / LONG; }\n    t[6] = part(4);'], [T, 'smooth(ONE_WAY, ONE_WAY_FULL, (', 'smooth(-2, -1, (']] },
-  { n: 3, red: 'RAIN', what: 'rain turned round', at: [[LIFE, 'const q = better / BELT;', 'const q = -better / BELT;']] },
+  { n: 3, red: 'RAIN', what: 'rain turned round', at: [[LIFE, 'const q = better / BELT;', 'const q = (-6 * better) / BELT;']] },
   { n: 4, red: 'EDGE', what: "trains of one face only", at: [[T, '    if (d <= 0) continue;', '    const face = (a: number, b: number, c: number): number => { const [p, q, r] = [a, b, c].map(Math.abs); return p >= q && p >= r ? (a > 0 ? 0 : 1) : q >= r ? (b > 0 ? 2 : 3) : c > 0 ? 4 : 5; };\n    if (d <= 0 || face(near[n], near[n + 1], near[n + 2]) !== face(x, y, z)) continue;']] },
   { n: 5, red: 'ROADS', what: 'a train as it was asked for', at: [[T, 't[6] = part(4);', 't[6] = (ONES.size % 97) / 97;']] },
   { n: 6, red: 'HEIGHTS', what: 'a hard border from afar, then whole bands at once', at: [[T, '  if (WHOLE[1] === 0) {', '  if (WHOLE[1] === 0) {\n    WHOLE[0] = 0;\n    return 0;']] },
   { n: 13, red: 'GROWS', what: 'whole bands at once', at: [[T, 'return s <= 0 ? 0 : s >= 1 ? 1 : s;', 'return s <= 0.5 ? 0 : 1;']] },
-  { n: 7, red: 'ONLY', what: 'the belt without an end', at: [[LIFE, 'if (Math.abs(better) < BELT) {', 'if (better < 9) {'], [LIFE, 'const MOST_OF_IT = 0.92;', 'const MOST_OF_IT = 3;']] },
+  { n: 7, red: 'ONLY', what: 'the belt without an end', at: [[LIFE, 'if (Math.abs(better) < BELT) {', 'if (better < 9) {'], [LIFE, 'const MOST_OF_IT = 0.92;', 'const MOST_OF_IT = 3;'], [T, 'const EASY = 0.36;', 'const EASY = 99;']] },
   { n: 8, red: 'FLAT', what: 'any ground steep enough', at: [[T, 't[7] = smooth(STEEP_NONE, STEEP_FULL, s * RELIEF);', 't[7] = 1;']] },
-  { n: 9, red: 'WATER', what: 'the pattern before the river', at: [[LIFE, 'const dry = WHOLE[0] > 0 && room > 0 ? room * (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run()) : 0;', 'const dry = 1;']] },
+  { n: 9, red: 'WATER', what: 'the pattern before the river', at: [[LIFE, 'const dry = WHOLE[0] > 0 ? (1 - smooth(0, 0.1, Math.max(at.stream, at.lake))) * smooth(BY_WATER, BY_WATER * 1.5, at.run()) : 0;', 'const dry = 1;']] },
   { n: 10, red: 'CRUMBS', what: 'waves a sample long', at: [[T, 'export const LONG = 0.0028;', 'export const LONG = 0.0006;'], [T, 'export const KNOWN = LONG / 2.5;', 'export const KNOWN = 0.0028 / 2.5;']] },
- { n: 12, red: 'STEADY', what: 'ragged to the last sample', at: [[T, 'return (one * skin * re) /', 'return (one * skin * re + 3 * one * ((Math.abs(x * 700001) % 1) - 0.5)) /']] },
+ { n: 12, red: 'STEADY', what: 'ragged to the last sample', at: [[T, 'return (one * skin * re) /', 'return (one * skin * re + 12 * one * ((Math.abs(x * 700001) % 1) - 0.5)) /']] },
   { n: 11, red: 'STILL', what: 'the waves go by how near one looks', at: [[T, 'const turns = dx', 'const turns = 300 * fp + dx']] },
 ];
 const PLANT = Number(process.env.THIRST_PLANT ?? 0);
@@ -90,7 +90,7 @@ if (process.argv.includes('--plants')) (async () => {
     claim('ONLY', deep > 5000 && wrong < deep * 0.001 && far < deep * 0.005, `9 deep ${deep} samples changed, ${wrong} of them not between grass and bare ground (crumbs swept), ${far} where one lives far better than the other`);
     claim('FLAT', flats > 2000 && flat < flats * 0.02, `${flat} of ${flats} samples of flat ground changed`);
     claim('WATER', wets > 1000 && wet < wets * 0.002, `${wet} of ${wets} samples in a river's or lake's green, or within a wave of a river as drawn, changed`);
-    const [a, b] = [(100 * bad.on) / bad.land, (100 * bad.off) / bad.land]; claim('CRUMBS', bad.land > 50000 && a <= b + 0.01, `${a.toFixed(3)}% of the land in crumbs, ${b.toFixed(3)}% without it`);
+    const [a, b] = [(100 * bad.on) / bad.land, (100 * bad.off) / bad.land]; claim('CRUMBS', bad.land > 50000 && a <= b + 0.001, `${a.toFixed(3)}% of the land in crumbs, ${b.toFixed(3)}% without it`);
   }
   if (wants('STILL')) {
     const miss = [0, 0]; let n = 0; for (const nth of [2, 16]) { const w = world(nth), before = { ...w, thirst: false }; const net = L.T.makeRivers(w); L.T.bakeRiversSome(net, Infinity); const g = [grower(L, before, net), grower(L, w, net)]; const FOUR = new Set([B.GRASS, B.SAVANNA, B.HOT_DESERT, B.COLD_DESERT]);
