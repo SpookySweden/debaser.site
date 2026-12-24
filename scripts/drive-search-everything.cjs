@@ -48,6 +48,8 @@ const media = () => {
     ],
     nextCursor: 'page-2',
     statuses: [],
+    // What the source also said (only SEARCH asks, `details=1`).
+    facts: { 'youtube:drive-1': { count: { n: 1234567, of: 'views' }, badge: '4K', makerIcon: 'c'.repeat(32) } },
   };
 };
 /** MEDIA's second page, three more. */
@@ -70,7 +72,7 @@ const kino = () => {
 const ME = { id: 'search-me', name: 'DESKREADER' };
 /** A made-up icon SERVER would hold: one red dot. */
 const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4oaFBEmIY1TCqYfhqAAB8MxgQ+Pjr0gAAAABJRU5ErkJggg==', 'base64');
-const ICONS = { 'synth.museum': `/api/web/icon/${'a'.repeat(32)}`, 'www.youtube.com': `/api/web/icon/${'b'.repeat(32)}` };
+const ICONS = { 'synth.museum': `/api/web/icon/${'a'.repeat(32)}`, 'www.youtube.com': `/api/web/icon/${'b'.repeat(32)}`, [`${'c'.repeat(32)}`]: `/api/web/icon/${'d'.repeat(32)}` };
 
 function seed({ me, browserOn, wide }) {
   if (window.localStorage.getItem('ds-seeded') !== null) return;
@@ -93,7 +95,7 @@ function seed({ me, browserOn, wide }) {
 async function open(browser, { browserOn = true, wide = false, size = [1440, 900] } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
   await context.addInitScript(seed, { me: ME, browserOn, wide });
-  const log = { web: [], kino: [], pages: [], icons: [], outside: [], answer: 'found' };
+  const log = { web: [], kino: [], pages: [], details: [], icons: [], outside: [], answer: 'found' };
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -115,6 +117,7 @@ async function open(browser, { browserOn = true, wide = false, size = [1440, 900
       if (only === 'kino') log.kino.push(url.searchParams.get('q'));
       const cursor = url.searchParams.get('cursor');
       if (cursor !== null) log.pages.push(cursor);
+      log.details.push(url.searchParams.get('details'));
       return route.fulfill({ json: only === 'kino' ? kino() : cursor === null ? media() : mediaMore() }).catch(() => {});
     }
     if (url.pathname.startsWith('/api/web/')) return route.fulfill({ json: { items: [], hosts: [] } });
@@ -165,6 +168,9 @@ const sideways = (page) => page.evaluate(() => {
     check((await logoOf('SITES', 'The Moog').locator('img').count()) === 1 && (await logoOf('MEDIA', 'long film').locator('img').count()) === 1, "a site's and a platform's own logo on its row");
     check((await logoOf('MEDIA', 'Corridor reel').textContent()) === 'IA', 'letters where there is no logo');
     check(log.icons.flat().every((host) => /^[a-z0-9.-]+$/.test(host)) && log.icons.flat().includes('synth.museum'), 'only host names are sent', log.icons.flat().join(',').slice(0, 120));
+    check(/10:02 · 1\.2M VIEWS · 4K/.test(outside), "the source's views and quality, after the length");
+    check(log.details.length > 0 && log.details.every((each) => each === '1'), 'every SEARCH ask says it wants them', log.details.join(','));
+    check((await group(page, 'MEDIA').locator('a', { hasText: 'long film' }).locator('[data-row-maker-icon] img').count()) === 1, "the channel's own picture beside its name");
     const films = await words(group(page, 'FILMS & SHOWS'));
     check(/The Corridor Film· FILM1999 · 2:16:00/.test(films), 'a film: its release year and length', films.slice(0, 200));
     check(/Corridor· SHOW2004 · 2 SEASONS · 41 EPISODES/.test(films), 'a show: its year, seasons and episodes');
