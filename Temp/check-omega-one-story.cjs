@@ -178,8 +178,12 @@ for (const [from, kind] of [[0.22, 'giant'], [0.27, 'spiral'], [0.36, 'spiral'],
   const first = corner(state);
   // 4. The two say one heart and one distance.
   const heart = / · ((?:NO HEART YET|NO HEART|HEAVY SEED [^·\n]+|HEART [^·\n]+?))$/.exec(hover[0])[1];
-  assert.ok(first.where.includes(` · ${heart} · `) || first.where.endsWith(` · ${heart}`) || first.meters.find((r) => r.id === 'scale').value !== 1, `${kind} at ${from}: the hover says ${heart}, the corner ${first.where}`);
-  const galaxyScale = R.whereLine(first.meters.map((r) => (r.id === 'scale' ? { ...r, value: 1 } : r)), from);
+  // (Not lit yet, the corner says nothing of a galaxy, only the place, since 2026-12-24; what it will say is held against the hover below, as if it were lit.)
+  const unlit = state.phase.place.stage === 'unlit';
+  assert.equal(unlit, from < 0.3, `${kind} at ${from}: lit or not, as it was asked for`);
+  if (unlit) assert.ok(!/HEART|ACROSS|NEAREST|DWARF|SPIRAL|GIANT/.test(first.where ?? ''), `${kind} at ${from}: not lit yet, and the corner says ${first.where}`);
+  else assert.ok(first.where.includes(` · ${heart} · `) || first.where.endsWith(` · ${heart}`) || first.meters.find((r) => r.id === 'scale').value !== 1, `${kind} at ${from}: the hover says ${heart}, the corner ${first.where}`);
+  const galaxyScale = R.whereLine(first.meters.map((r) => (r.id === 'scale' || (unlit && r.id === 'galaxy-stage') ? { ...r, value: 1 } : r)), from);
   assert.ok(`${galaxyScale} · `.includes(` · ${heart} · `), `${kind} at ${from}: the hover says ${heart}, the corner ${galaxyScale}`);
   const near = /NEAREST GALAXY [\d,.]+(?: \w+)? LY/;
   assert.equal(near.exec(galaxyScale)[0], near.exec(hover.join('\n'))[0], `${kind} at ${from}: one distance to the nearest galaxy`);
