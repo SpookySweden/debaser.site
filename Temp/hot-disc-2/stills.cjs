@@ -1,5 +1,5 @@
 /*
- * HOT DISC 2's stills, 480 x 270 cells of 4 pixels: SLABS (`main` before HOT DISC) · HOT DISC · THIS, the ten views of docs/lanes/hot-disc/. Into docs/lanes/hot-disc-2/.
+ * HOT DISC 2's stills, 480 x 270 cells of 4 pixels: SLABS (`main` before HOT DISC) · HOT DISC · THIS, the ten views of docs/lanes/hot-disc/, each on the brown page and on near-black (`--pages brown,black,light`). Into docs/lanes/hot-disc-2/.
  *   node Temp/hot-disc-2/stills.cjs [--only 03,05] [--deep] [--out folder] [--this]     --deep: three strengths of THIS instead (views 03, 05, 08)     --this: THIS alone, for looking
  */
 const fs = require('node:fs');
