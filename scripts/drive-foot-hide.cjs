@@ -3,6 +3,9 @@
  *   1. As it comes: the dock and the bar stand, the dock's arrow reads HIDE (▼), the reserves are not 0.
  *   2. The arrow: HIDES is on, and they stay up under the pointer; the pointer gone, they are unseen, unpressable, and the
  *      reserves say 0 (windows take the room).
+ *  0. (First, in a browser of its own.) Hidden, nothing is left lying over the page (2026-12-23: the unseen box that holds the bars took every press along the
+ *      foot of every page): a press near the bottom edge reaches a forum link and ANIMATE's keys; risen, the bar's keys take
+ *      theirs; a bar floated out of the hidden foot still does.
  *   3. The pointer on the bottom edge: nothing for the first moments, then both rise; off them, they go again.
  *   4. A reload keeps it, hidden from the first paint.
  *   5. The keyboard reaching a dock key brings them up.
@@ -55,11 +58,163 @@ async function dismissAsks(page) {
   }
 }
 
+const FOOT = '[data-dock], [data-bars-foot], [data-foot-strip]';
+/** How far above the bottom edge the drive presses: inside the box the bars stand in (about 94 px), well clear of the edge's strip. */
+const ABOVE = 60;
+
+/**
+ * A real press on the middle of `handle`: whether it landed on it. The pointer's going down is what is read (a greyed key
+ * reports no click at all); the click itself goes no further, so nothing plays or navigates. A miss says what was there.
+ */
+async function pressLands(page, handle) {
+  const box = await handle.boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await handle.evaluate((element) => {
+    window.__landed = false;
+    window.addEventListener('pointerdown', (event) => {
+      window.__landed = element === event.target || element.contains(event.target);
+    }, { capture: true, once: true });
+    window.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    }, { capture: true, once: true });
+  });
+  await page.mouse.click(x, y);
+  const landed = await page.evaluate(() => window.__landed);
+  if (!landed) {
+    const there = await page.evaluate(([px, py]) => {
+      const at = document.elementFromPoint(px, py);
+      return at === null ? 'nothing' : `${at.tagName} "${at.textContent.trim().slice(0, 30)}" ${[...at.attributes].map((a) => a.name).filter((n) => n.startsWith('data-')).join(' ')}${at.closest(':disabled') ? ' (greyed)' : ''}`;
+    }, [x, y]);
+    console.log(`      at ${Math.round(x)},${Math.round(y)}: ${there}`);
+  }
+  return landed;
+}
+
+/** Where along the line `ABOVE` the edge the foot, not the page, would take a press. */
+const covered = (page) =>
+  page.evaluate(([y, foot]) => {
+    const found = [];
+    for (let x = 20; x < window.innerWidth - 20; x += 60) {
+      if (document.elementFromPoint(x, y)?.closest(foot)) found.push(x);
+    }
+    return found;
+  }, [HEIGHT - ABOVE, FOOT]);
+
+/** The dev server's own round badge sits in the bottom left corner, over ANIMATE's PLAY; the built site has none. */
+const noDevBadge = (page) => page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+
+async function underTheFoot(browser) {
+  // A browser of its own, hiding from the start: the bar it floats out must not be left to the steps after.
+  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: LUKE ? 0.8 : 1 });
+  await context.route(/supabase\.(co|in)|api\.debaser\.site/, (route) => route.abort());
+  await context.addInitScript(() => window.localStorage.setItem('debaser.shell.foot-hide.v1', 'on'));
+  const page = await context.newPage();
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-dock][data-dock-settled]', { timeout: 120000 });
+  await dismissAsks(page);
+  await noDevBadge(page);
+  await page.mouse.move(600, 300);
+  await sleep(1500);
+  assert.equal((await state(page)).up, false, 'the foot is away');
+  const faults = [];
+  const want = (ok, what) => {
+    console.log(`  ${ok ? 'ok ' : 'NO '} ${what}`);
+    if (!ok) faults.push(what);
+  };
+  const tall = await page.evaluate(() => Math.round(document.querySelector('[data-bars-foot], [data-foot-strip]')?.getBoundingClientRect().height ?? 0));
+  assert.ok(tall > ABOVE, `a player bar stands on the foot, or this proves nothing (${tall} px tall)`);
+
+  let taken = await covered(page);
+  want(taken.length === 0, `/forum, hidden: nothing of the foot lies ${ABOVE} px above the edge (${taken.length} spot(s) taken)`);
+  const link = await page.evaluateHandle(([y, foot]) => {
+    for (const anchor of document.querySelectorAll('[data-scroll-pane="page"] a[href]')) {
+      if (anchor.closest(`nav, ${foot}`) || anchor.getBoundingClientRect().height < 4) continue;
+      let roller = anchor.parentElement;
+      while (roller !== null && !(roller.scrollHeight > roller.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(roller).overflowY))) roller = roller.parentElement;
+      const pane = roller ?? document.scrollingElement;
+      const before = anchor.getBoundingClientRect();
+      pane.scrollTop += before.top + before.height / 2 - y;
+      const box = anchor.getBoundingClientRect();
+      if (Math.abs(box.top + box.height / 2 - y) < 12 && box.width > 4) return anchor;
+    }
+    // A short board has nothing that scrolls that far: one of its own links is set down there instead, unlayered, as page words are.
+    for (const anchor of document.querySelectorAll('[data-scroll-pane="page"] a[href]')) {
+      if (anchor.closest(`nav, ${foot}`) || anchor.getBoundingClientRect().height < 4) continue;
+      Object.assign(anchor.style, { position: 'fixed', left: '200px', top: `${y - 8}px`, height: '16px', overflow: 'hidden' });
+      const box = anchor.getBoundingClientRect();
+      if (Math.abs(box.top + box.height / 2 - y) < 12 && box.width > 4) return anchor;
+      anchor.removeAttribute('style');
+    }
+    return null;
+  }, [HEIGHT - ABOVE, FOOT]);
+  assert.ok(link.asElement(), `a forum link can be put ${ABOVE} px above the edge`);
+  console.log(`      the link: ${await link.asElement().evaluate((anchor) => {
+    const box = anchor.getBoundingClientRect();
+    const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    const layers = [];
+    for (let node = anchor; node !== null; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.zIndex !== 'auto') layers.push(`${node.tagName} ${node.getAttributeNames().filter((name) => name.startsWith('data-')).join(' ')} z${style.zIndex}`);
+    }
+    return `${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)} "${anchor.textContent.trim().slice(0, 24)}"; on top there: ${anchor.contains(at) ? 'the link' : at?.getAttributeNames().join(' ')}; layers: ${layers.join(' < ') || 'none'}`;
+  })}`);
+  want(await pressLands(page, link.asElement()), '/forum, hidden: a press on a link there reaches the link');
+
+  await page.goto(`${BASE}/animate`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-animate-frames-key]', { timeout: 120000 });
+  await page.waitForSelector('[data-dock][data-dock-settled]', { timeout: 120000 });
+  await dismissAsks(page);
+  await noDevBadge(page);
+  await page.mouse.move(600, 300);
+  await sleep(1200);
+  taken = await covered(page);
+  want(taken.length === 0, `/animate, hidden: nothing of the foot lies ${ABOVE} px above the edge (${taken.length} spot(s) taken)`);
+  for (const [name, key] of [['PLAY', page.getByRole('button', { name: '[ PLAY ]' })], ['FRAMES', page.locator('[data-animate-frames-key]')]]) {
+    const box = await key.boundingBox();
+    want(await pressLands(page, await key.elementHandle()), `/animate, hidden: ${name} takes its press (${Math.round(HEIGHT - box.y - box.height / 2)} px above the edge)`);
+  }
+
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-dock][data-dock-settled]', { timeout: 120000 });
+  await dismissAsks(page);
+  await noDevBadge(page);
+  await page.mouse.move(EDGE_X, EDGE_Y);
+  await sleep(900);
+  assert.equal((await state(page)).up, true, 'resting on the edge still brings the foot back');
+  const barKey = page.locator('[data-bars-foot] [data-bar-key="play"], [data-foot-strip] [data-bar-key="play"]').first();
+  want(await pressLands(page, await barKey.elementHandle()), 'risen: the player bar\'s PLAY takes its press');
+  want(await pressLands(page, await page.locator('[data-dock-key="modules"]').elementHandle()), 'risen: a dock key takes its press');
+
+  // A bar floated out stands mid-screen, inside the same box: it must keep its presses while the foot is away.
+  await page.evaluate(() => document.querySelector('[data-bar-slot="personal"] [data-bar-float-key]').click());
+  await sleep(900);
+  await page.mouse.move(600, 300);
+  await sleep(1200);
+  assert.equal((await state(page)).up, false);
+  assert.equal(await page.evaluate(() => document.querySelector('[data-bar-slot="personal"]').getAttribute('data-bar-floating')), 'true', 'the personal bar floats');
+  const floating = page.locator('[data-bar-slot="personal"] [data-bar-key="play"]');
+  want(await pressLands(page, await floating.elementHandle()), 'hidden: a floated bar\'s PLAY still takes its press');
+  taken = await covered(page);
+  want(taken.length === 0, `hidden with a bar floated out: nothing else of the foot lies ${ABOVE} px above the edge (${taken.length} spot(s) taken)`);
+  await page.mouse.move(600, 300);
+  await page.evaluate(() => document.querySelector('[data-bar-slot="personal"] [data-bar-float-key]').click());
+  await sleep(900);
+  await page.mouse.move(600, 300);
+  await sleep(1200);
+  await context.close();
+  assert.deepEqual(faults, [], 'what is under the hidden foot takes its press');
+}
+
 (async () => {
   const executablePath = findChrome();
   assert.ok(executablePath, 'no Chrome on this machine');
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
+    console.log('0. UNDER THE HIDDEN FOOT');
+    await underTheFoot(browser);
+    pass('hidden, the page takes the presses along its foot; risen and floated, the bar takes its own');
+
     const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: LUKE ? 0.8 : 1 });
     await context.route(/supabase\.(co|in)|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage();

@@ -4486,6 +4486,16 @@ html[data-foot-hide]:not([data-foot-up]) :is([data-dock], [data-foot-strip], [da
 /* A bar plucked out to float mid-screen is a child of the foot but not on the edge: it stays (hidden per slot, since a
    parent's opacity can't be undone by a child). */
 
+/* The box that holds the two bars lies across the whole foot, unseen too: it takes no press either, so what is under it does
+   (2026-12-23: it swallowed every press along the foot of every page). A floated bar is inside it, and keeps its own. The way
+   back is the edge's own strip (`.foot-edge`), not this box. */
+html[data-foot-hide]:not([data-foot-up]) [data-bars-foot] {
+  pointer-events: none;
+}
+html[data-foot-hide]:not([data-foot-up]) [data-bars-foot] > .bars-slot[data-bar-floating] > [data-bar-body] {
+  pointer-events: auto;
+}
+
 /* Risen, the bar stands over the windows that now reach the bottom edge (it stood under their feet before). */
 html[data-foot-hide][data-foot-up] :is([data-bars-foot], [data-foot-strip]) {
   z-index: var(--z-index-float);
