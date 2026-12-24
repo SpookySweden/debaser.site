@@ -2,8 +2,8 @@
  * WHAT A DEAD SUN LETS GO OF IS ONE THING AT EVERY DISTANCE (app/lib/backdrops/starfieldplus/draw-ends.ts GLIDE, shellnear.ts `smaller`), as the coordinator set it, 2026-12-24:
  *   1. how large it is drawn: close by its true size; going out never larger again, never a jump, and never under the smaller of what it is held at and what it is at the galaxy's scale;
  *   2. over a roll of forty steps from its own worlds out to where its galaxy is seen, for a ring and for a blast, with time standing: it is in the picture at every step; its light, a cell of it, is never under 60 in
- *      100 of the brighter end's; its shape, brought to one size, lies on the step before's by more than 80 in 100, and on the very first's by more than 70; and its inks keep their order from the ember out;
- *   3. small: its light is the same wherever it falls between the cells, and there is always as much of it, a cell, as when it is large; at the end a small disc, bluer in its middle than at its rim (a ring).
+ *      100 of the brighter end's; its shape, brought to one size, lies on the step before's by more than 80 in 100, and on the very first's by more than 70; and its inks keep their order from the ember out. And the one before you is made whole in time, however many far ones there are;
+ *   3. small: it is the large one seen smaller, neighbouring shells run together, cell by cell; its light is the same wherever it falls between the cells, and there is always as much of it, a cell, as when it is large; at the end a small disc, bluer in its middle than at its rim (a ring).
  * Plants (SHELL_PLANT=name, or --plants): each must fail at the claim named. `todays-gap`: its true size and no other, as it was.
  * Run: node Temp/check-omega-one-shell.cjs [--plants]
  */
@@ -20,6 +20,7 @@ const PLANTS = {
   'dims-on-the-way': ['2', ENDS, '(GLIDE.on ? s.veil : s.share)', '(unit > 1.5 * s.cells ? 0.4 : 1)'],
   'out-of-sight-far-off': ['2', SYSTEMS, 'gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0)', 'gd <= farSys && gd < 100'],
   'other-inks': ['2', SHELL, 'to.data[o + c] = (from.data[a + c]', 'to.data[o + (n === 0 ? [2, 1, 0, 3][c] : c)] = (from.data[a + c]'],
+  'shared-with-all': ['2', ENDS, 'shellShare(large(s) ? Math.max(0.25, 1 / many) : nth++ === turn ? 0.5 : 0);', 'shellShare(0.25);'],
   'met-and-missed': ['3', SHELL, 'smaller(sum, Math.max(0, Math.min(4, Math.ceil(Math.log2(side / (2 * far) / 1.25)))))', 'smaller(sum, 0)'],
 };
 if (process.argv.includes('--plants')) {
@@ -109,6 +110,11 @@ if (on('2')) {
     const hold = (zoom) => { if (g.visit !== null) Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z) + 0.5, pitch: -0.42 }); };
     for (let k = 0; k < 300 && (k < 10 || g.visit === null || g.visit.arrive < 1); k += 1) { hold(from); go(4); }
     met.of = sun;
+    // (On the page it is made a little a picture; a dozen far ones may not take that from it.)
+    let pictures = 0;
+    for (const px = new Uint32Array(w * h); pictures < 400 && !SH.shellMade(sun * 3); pictures += 1) { hold(from); px.fill(0); D.omegaEngine.render(state, values, px, palette, env); }
+    console.log(`2: ${name}: made whole in ${pictures} pictures, ${EN.endsDrawn.shells} shells in view`);
+    ok(pictures > 0 && pictures <= 75, `2: a ${name}: the shell before you is made whole in ${pictures} pictures`);
     const steps = [];
     for (let k = 0; k <= 40; k += 1) {
       hold(from * (1500 / from) ** (k / 40));
@@ -147,11 +153,19 @@ if (on('3')) {
   for (const kind of ['ring', 'torn']) {
     const form = { seed: 11, kind, axis: [0.3, 0.9, 0.3], waist: kind === 'ring' ? 0.2 : 0, uneven: kind === 'ring' ? 0.2 : 0.7 };
     const one = (r, dx = 0, dy = 0) => { const px = new Uint32Array(w * h); SH.shellsMayBeMade(1); SH.drawShell(px, w, h, 120 + dx, 120 + dy, r, 40, 0, form, { lit: 1, age: 0.4 }, 1, f, K.ground, 0, true); return measured(px, w, h, 120 + dx, 120 + dy, r); };
+    // (The large one, each cell of it given to the cell of a smaller picture it would fall in.)
+    const drawn = (r, dx, dy) => { const px = new Uint32Array(w * h); SH.shellsMayBeMade(1); SH.drawShell(px, w, h, 120 + dx, 120 + dy, r, 40, 0, form, { lit: 1, age: 0.4 }, 1, f, K.ground, 0, true); return lightOf(px, w, h); };
+    const whole = drawn(84, 0, 0);
+    const against = (r, dx, dy) => { const small = drawn(r, dx, dy), by = 84 / r; let [off, all] = [0, 0]; for (let y = Math.floor(120 + dy - r); y <= 120 + dy + r; y += 1) for (let x = Math.floor(120 + dx - r); x <= 120 + dx + r; x += 1) for (let c = 0; c < 3; c += 1) { let [sum, n] = [0, 0]; for (let v = Math.max(0, Math.ceil((y - 120 - dy) * by + 119.5)); v + 0.5 < (y + 1 - 120 - dy) * by + 120 && v < h; v += 1) for (let u = Math.max(0, Math.ceil((x - 120 - dx) * by + 119.5)); u + 0.5 < (x + 1 - 120 - dx) * by + 120 && u < w; u += 1) { sum += whole[c][v * w + u]; n += 1; } if (n === 0) continue; off += Math.abs(small[c][y * w + x] - sum / n); all += sum / n; } return off / all; };
     const large = one(80), said = [];
     for (const r of [40, 24, 14, 9, 6, 4]) {
       const falls = [[0, 0], [0.25, 0.1], [0.5, 0.5], [0.7, 0.3], [0.1, 0.8]].map(([x, y]) => one(r, x, y)), lights = falls.map((q) => q.light);
       const [least, most] = [Math.min(...lights), Math.max(...lights)], mean = lights.reduce((a, b) => a + b, 0) / lights.length;
       said.push(`${r}: ${(mean / large.light).toFixed(2)} (${(least / mean).toFixed(2)} to ${(most / mean).toFixed(2)})`);
+      const off = Math.max(against(r, 0, 0), against(r, 0.5, 0.5), against(r, 0.3, 0.7));
+      said[said.length - 1] += ` off ${off.toFixed(3)}`;
+      // (Measured: 0.092 and 0.130 at six cells; taken from between the places of the plate, not averaged, 0.144 and 0.243.)
+      if (r === 6) ok(off < (kind === 'ring' ? 0.12 : 0.19), `3: a ${kind} of ${r} cells is the large one seen smaller, cell by cell (${off.toFixed(3)} off)`);
       ok(most / least < (r < 9 ? 1.3 : 1.12), `3: a ${kind} of ${r} cells: as bright wherever it falls between the cells (${lights.map((q) => q.toFixed(0)).join(' ')})`);
       ok(mean > 0.75 * large.light && mean < 1.3 * large.light, `3: a ${kind} of ${r} cells: a cell of it as bright as when it is large (${(mean / large.light).toFixed(2)})`);
       if (kind === 'ring') ok(falls.every((q) => (q.blues[0] + q.blues[1]) / 2 > (q.blues[3] + q.blues[4]) / 2 + 0.1), `3: a ${kind} of ${r} cells: bluer in its middle than at its rim`);

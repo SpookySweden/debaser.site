@@ -106,6 +106,8 @@ const apart = (a: Ways, b: Ways): number => Math.abs(a.fx - b.fx) + Math.abs(a.f
 /** How many suns' new shells may be begun in one picture, and the share of a picture's rows each sun has. */
 const made = { left: 1, share: 1 };
 export const shellsMayBeMade = (suns = 1): void => void Object.assign(made, { left: 1, share: Math.max(0.25, 1 / Math.max(1, suns)) });
+/** The share of a picture's rows the next sun's shells have (0: none, they stay as they were made last, in the light and the size they have now). */
+export const shellShare = (share: number): void => void (made.share = share);
 
 const newSkins = (body: Body, side: number): Skins => {
   const wide = side === SIDE ? UNEVEN : UNEVEN / 4;
@@ -563,7 +565,7 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
         while (!kept.coarse.ready) skinRow(kept.body, kept.coarse);
       }
       kept.view = viewAtOnce(kept, COARSE_PLATE, kept.coarse ?? kept.skins, ways);
-    } else goOn(kept, ways);
+    } else if (made.share > 0) goOn(kept, ways);
   }
   const view = kept.view as View;
   const sum = sumOf(id);
@@ -592,7 +594,7 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
     sum.glow0 = sum.glow1 = glow;
     sumCoarse(kept, sum.of, sum.is);
     Object.assign(sum, { row: -1, to: null, base: 1, shown: -1, live: true, coarse: true });
-  } else {
+  } else if (made.share > 0) {
     if (sum.row < 0 && (how === 1 || sum.coarse)) {
       sum.row = 0;
       sum.to = laidNow();
