@@ -29,7 +29,7 @@ async function open(browser, address) {
     window.Worker = class extends Real {
       constructor(...args) {
         super(...args);
-        this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed = String(e.data.message); });
+        this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed = String(e.data.message); if (e.data?.type === 'drawn') window.__drawnAt ??= performance.timeOrigin + performance.now(); });
         const kept = [];
         this.postMessage = (...all) => (window.__clockSet === true ? Real.prototype.postMessage.apply(this, all) : void kept.push(all));
         const go = setInterval(() => { if (window.__clockSet !== true) return; clearInterval(go); for (const all of kept.splice(0)) Real.prototype.postMessage.apply(this, all); }, 10);
@@ -72,11 +72,21 @@ async function open(browser, address) {
     const sum = (list, by) => list.reduce((n, f) => n + by(f), 0);
     console.log(`WITHOUT THE BLOCK: ${fetched.length} scripts fetched, ${(sum(fetched, sizeOf) / 1000).toFixed(1)} kB, packed ${(sum(fetched, zip) / 1000).toFixed(1)} kB; the server has ${all.length}, ${(sum(all, sizeOf) / 1000).toFixed(1)} kB`);
     for (const [what, word] of [['block-words (the strip\'s words)', 'MAKING THE UNIVERSE'], ['block-cut', '45324'], ['the sky (survey)', 'block-turn-back']]) console.log(`  ${what}: in ${all.filter((f) => text(f).includes(word)).map((f) => `${f} ${(sizeOf(f) / 1000).toFixed(0)} kB${fetched.includes(f) ? ' FETCHED' : ''}`).join('; ') || 'no script'}`);
-    // What the sky's own thread loads, all its files together (one file can grow while another it loaded goes).
-    const its = await Promise.all(page.workers().map((w) => w.evaluate(() => [self.location.href, ...performance.getEntriesByType('resource').map((r) => r.name)]).catch(() => [])));
-    for (const names of its) {
-      const files = [...new Set(names.map((u) => u.replace(/^.*\/_next\/static\//, '').replace(/[?#].*$/, '')))].filter((f) => all.includes(f));
-      console.log(`  A THREAD LOADS ${files.length} files, ${(sum(files, sizeOf) / 1000).toFixed(1)} kB, packed ${(sum(files, zip) / 1000).toFixed(1)} kB: ${files.map((f) => `${f.replace('chunks/', '')} ${(sizeOf(f) / 1000).toFixed(0)}`).join(', ')}`);
+    // What the sky's own thread loads, all its files together (one file can grow while another it loaded goes): up to its first picture, and later.
+    const drawnAt = await page.evaluate(() => window.__drawnAt ?? null);
+    const its = await Promise.all(page.workers().map((w) => w.evaluate(() => ({ href: self.location.href, got: performance.getEntriesByType('resource').map((r) => ({ url: r.name, at: performance.timeOrigin + r.startTime })) })).catch(() => ({ href: '', got: [] }))));
+    const nameOf = (u) => u.replace(/^.*\/_next\/static\//, '').replace(/[?#].*$/, '');
+    for (const { href, got: list } of its) {
+      // (Its first files stand in its own address as well; those are loaded before it runs a line.)
+      const at = new Map();
+      for (const [name] of decodeURIComponent(href).matchAll(/chunks\/[\w.~-]+\.js/g)) at.set(name, 0);
+      for (const one of list) if (!at.has(nameOf(one.url))) at.set(nameOf(one.url), one.at);
+      const files = [...at.keys()].filter((f) => all.includes(f));
+      const told = (what, some) => console.log(`  THE THREAD, ${what}: ${some.length} files, ${(sum(some, sizeOf) / 1000).toFixed(1)} kB, packed ${(sum(some, zip) / 1000).toFixed(1)} kB: ${some.map((f) => `${f.replace('chunks/', '')} ${(sizeOf(f) / 1000).toFixed(0)}/${(zip(f) / 1000).toFixed(0)}${at.get(f) === 0 ? '' : ` (${Math.round(at.get(f) - drawnAt)} ms)`}`).join(', ')}`);
+      if (drawnAt === null) console.log('  RED no first picture was heard of');
+      told('until its first picture', files.filter((f) => at.get(f) <= drawnAt));
+      told('asked for later', files.filter((f) => at.get(f) > drawnAt));
+      console.log(`  (${files.filter((f) => at.get(f) === 0).length} of them stand in its address)`);
     }
     console.log(`  the page's largest: ${[...fetched].sort((a, b) => sizeOf(b) - sizeOf(a)).slice(0, 8).map((f) => `${f.replace('chunks/', '')} ${(sizeOf(f) / 1000).toFixed(0)}`).join(', ')}`);
     console.log(`  threads of the page: ${threads.length}; started by those: ${own.length === 0 ? 'none' : own.map((u) => u.slice(-70)).join(' ; ')}`);
