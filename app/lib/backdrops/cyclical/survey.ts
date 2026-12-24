@@ -14,7 +14,7 @@ import { readHomeAction } from './home-arrival';
 import { drawGoBracket, drawMapMarks } from './map-marks';
 import { H, W } from './rails';
 import { readSandboxAction, SANDBOX_ACTION } from './sandbox';
-import { camForDot, cyclicalEngine, dotZoom, endingAt, follow, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
+import { camForDot, cyclicalEngine, deepestOf, drawnZoom, endingAt, follow, HOME_CAM, newRoot, panesShown, ZOOM, type Cam, type CyclicalState, type Followed, type Root } from './sim';
 
 /**
  * SURVEY (Luke, 2026-12-22: the whole universe in one look, whenever he wants it; on the page he named it WHOLE): one key (W), from anywhere at any minute,
@@ -141,7 +141,7 @@ function nearEnd(state: OmegaState, { left, picked, ...then }: Pick<Survey, 'lef
   }
   // (Its cycle over, or a hole has it: from the middle.)
   if (!same(then, cosmos) || !(state.dot >= 0 && state.dot < cosmos.cycle.matter.n) || cosmos.rails.matterIn[state.dot] === 1) return { ...HOME_CAM, z: ZOOM.most };
-  return camForDot(cosmos, state.dot, ZOOM.most, env.w / 2, env.h / 2, env);
+  return camForDot(cosmos, state.dot, deepestOf(cosmos, state.dot), env.w / 2, env.h / 2, env);
 }
 
 /** The steps the way takes: longer the farther in it starts. */
@@ -303,7 +303,7 @@ function wayAt(survey: Survey, cosmos: CyclicalState, env: EngineEnv): { size: n
 /** On the way back to the web, near enough that the galaxy it is aimed at is drawn from its own sky (`Stand`, kept as it was left): OMEGA's own step and picture. Else the web alone. */
 const ownWeb = (state: OmegaState, survey: Survey): boolean => {
   const stand = state.stand ?? null;
-  return survey.mode === 'back' && state.rung === 'cosmos' && stand !== null && dotZoom(state.cosmos, stand.dot) > STAND.from * 1.01;
+  return survey.mode === 'back' && state.rung === 'cosmos' && stand !== null && drawnZoom(state.cosmos, stand.dot) > STAND.from * 1.01;
 };
 
 function step(state: OmegaState, values: Values, env: EngineEnv): void {

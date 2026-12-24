@@ -3,7 +3,7 @@ import type { AtlasStore } from '../starfieldplus/atlas';
 import { galaxySeed, HOME_SEED } from './galaxies';
 import { HOME } from './home-switch';
 import { OMEGA_VISITS } from './omega-atlas';
-import { dotAt, dotZoom, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
+import { dotAt, dotZoom, drawnZoom, farNow, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
 import { clickedTo } from './click-go';
 import { markUnder, riding } from './pair-map';
 import { drawLightWay } from './light-way';
@@ -139,7 +139,7 @@ function ring(pixels: Uint32Array, w: number, h: number, cx: number, cy: number,
 
 /** The radius a ring round dot `i` sits at outside its drawn oval and the halo round it (`gap` cells out), never under RING.least. */
 export function ringRadius(state: CyclicalState, i: number, gap: number): number {
-  return Math.max(RING.least, webOvalOf(state, i, dotZoom(state, i)).half * SMUDGE.halo + gap);
+  return Math.max(RING.least, webOvalOf(state, i, drawnZoom(state, i)).half * SMUDGE.halo + gap);
 }
 
 /**
@@ -174,10 +174,13 @@ export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette:
   for (const i of visitedDotsOf(state)) {
     if (state.rails.matterIn[i] === 1) continue;
     const p = dotAt(state, i, env);
+    // (THE DARK BETWEEN: no tick about one that hardly shows.)
+    const there = farNow(state, i);
+    if (there <= 0.02) continue;
     // (Its square at least twice an arm across the half-side, so the middle of each side stays open: a bracket, not a box.)
     const r = Math.max(TICK.side, Math.round(ringRadius(state, i, RING.visited)));
     if (p.x < -r || p.y < -r || p.x > w + r || p.y > h + r) continue;
-    corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, TICK.arm, visitedInk, ground);
+    corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, TICK.arm, there < 1 ? mix(ground, visitedInk, there) : visitedInk, ground);
   }
   if (!HOME.on) return drawLightWay(state, pixels, palette, env, cell, ground);
   const home = homeDotOf(state.cycle);

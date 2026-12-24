@@ -1,5 +1,6 @@
 import { patchIndexOf, placesOf } from './places';
 import { H, W, hash, type Cycle, type RailState } from './rails';
+import { farLight, type Dark } from './dark-between';
 
 /**
  * CYCLICAL OMEGA's web in depth (DIVE part 3; Luke, 2026-12-11: "you really feel yourself going to it and becoming surrounded
@@ -134,10 +135,10 @@ export function heightOf(z: number, lift: number): number {
   return (low + high) / 2;
 }
 
-/** A galaxy's own zoom, the view being so high; 0 when the view has gone by it. */
-export function zoomOf(height: number, lift: number): number {
+/** A galaxy's own zoom, the view being so high; 0 when the view has gone by it. `share`: the share of it it is drawn at (`dark-between.ts`; 1: all). */
+export function zoomOf(height: number, lift: number, share = 1): number {
   const off = height - openAt(height) * lift;
-  return off * LIFT.gone > 1 ? 1 / off : 0;
+  return off * LIFT.gone > share ? 1 / off : 0;
 }
 
 /** The light a galaxy is drawn at, times its own: its own zoom against the one the view is at, and its fade as it goes by. */
@@ -148,18 +149,21 @@ export function lightOf(zoom: number, seen: number): number {
 
 /** A view of the web: the screen in cells, the camera's place over the map, its height, and the zoom it reads (`lightOf`). */
 /** `k`: GL6b's spread (`spreadAt`), the places drawn that much further apart, the sizes (`zoom`) not; 1 when left out. */
-export type LiftView = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly seen: number; readonly k?: number };
+export type LiftView = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly seen: number; readonly k?: number; /** THE DARK BETWEEN: null or unset on the map. */ readonly dark?: Dark | null };
 /** Cells a unit of the cosmos at zoom 1 (`viewAt`'s). */
 export const baseOf = (w: number, h: number): number => Math.max(w / W, h / H);
 
 /** The same view, its zoom read from a galaxy of another lift (`null`: it has gone by that one). */
-export function refocus(z: number, lift: number, to: number): number | null {
+export function refocus(z: number, lift: number, to: number, share = 1): number | null {
   const height = heightOf(z, lift);
   if (to === lift || openAt(height) === 0) return z;
-  return zoomOf(height, to) || null;
+  return zoomOf(height, to, share) || null;
 }
 
-/** The galaxies on the screen: which, where (in cells, not rounded), at what zoom of its own and what light. */
+/** THE DARK BETWEEN: the share of its place's zoom galaxy `i` is drawn at: held, until the picture is as narrow as the galaxy is wide. */
+export const shareOf = (dark: Dark, i: number): number => Math.max(dark.hold, dark.own[dark.traits[i] & 2047]);
+
+/** The galaxies on the screen: which, where (in cells, not rounded), at what zoom of its own (in the dark between, the zoom it is drawn at) and what light. */
 export type Lifted = { n: number; dot: Int32Array; x: Float32Array; y: Float32Array; zoom: Float32Array; light: Float32Array };
 export const newLifted = (): Lifted => ({ n: 0, dot: new Int32Array(0), x: new Float32Array(0), y: new Float32Array(0), zoom: new Float32Array(0), light: new Float32Array(0) });
 
@@ -183,14 +187,18 @@ export function placeDots(out: Lifted, cycle: Cycle, rails: RailState, view: Lif
   const spread = view.k ?? 1;
   const open = openAt(height);
   const { matterX, matterY, matterIn } = rails;
+  const dark = view.dark ?? null;
   let n = 0;
   const many = over === undefined ? count : over.n;
   for (let k = 0; k < many; k += 1) {
     const i = over === undefined ? k : over.dot[k];
     if (matterIn[i] === 1 && (until === undefined || rails.t >= until[i])) continue;
     const off = height - open * lift[i];
-    if (off * LIFT.gone <= 1 || off * least >= 1) continue;
+    const share = dark === null ? 1 : shareOf(dark, i);
+    if (off * LIFT.gone <= share || off * least >= share) continue;
     const zoom = 1 / off;
+    const there = dark === null ? 1 : farLight(i, zoom / seen, dark.seen);
+    if (there <= 0) continue;
     let dx = matterX[i] - view.x;
     if (dx > W / 2) dx -= W;
     else if (dx < -W / 2) dx += W;
@@ -204,8 +212,8 @@ export function placeDots(out: Lifted, cycle: Cycle, rails: RailState, view: Lif
     out.dot[n] = i;
     out.x[n] = x;
     out.y[n] = y;
-    out.zoom[n] = zoom;
-    out.light[n] = lightOf(zoom, seen);
+    out.zoom[n] = zoom * share;
+    out.light[n] = lightOf(zoom * share, seen * share) * there;
     n += 1;
   }
   out.n = n;

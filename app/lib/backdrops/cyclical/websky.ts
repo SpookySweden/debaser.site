@@ -42,7 +42,7 @@ export type SkyCamera = {
 
 /** The web at the dive: the screen in cells, where the camera is over the map, and its height (`lift.ts` heightOf). */
 /** `k`: GL6b's spread, the web's places drawn that much further apart (`spreadAt`); 1 when left out. */
-export type SkyWeb = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly k?: number };
+export type SkyWeb = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly k?: number; /** THE DARK BETWEEN: how much higher the view is taken to be for the ovals' sizes (0 when left out). */ readonly back?: number };
 
 /** The shortest way round a thing that goes round. */
 const nearest = (v: number, span: number): number => v - span * Math.round(v / span);
@@ -99,7 +99,7 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
     // Its size, flatness and tilt as the web drew it from there: `half` cells at its own zoom, at its depth along the view.
     // (No bigger than the web ever draws one, as it goes by at `LIFT.gone`: one level with the web's camera at the dive was 1 / z
     // = 100,000 and its core filled the screen; Luke, 2026-12-12: "the void goes light".)
-    const zoom = z > 0 ? Math.min(1 / z, LIFT.gone) : 0;
+    const zoom = z > 0 ? Math.min(1 / (z + (web.back ?? 0)), LIFT.gone) : 0;
     const oval = zoom > 0 ? ovalOf(i, zoom) : { half: WEBSKY.least, flat: 1, lean: 0 };
     const half = Math.max(WEBSKY.least, oval.half);
     const depth = Math.max(Math.abs(ahead) / length, 0.05);
