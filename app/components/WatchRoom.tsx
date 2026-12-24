@@ -120,7 +120,8 @@ import { putInRoom, putWebItem } from '../lib/watch/room-add';
 import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
 import { barEnded, barRanOut, barRanOutAt } from '../lib/watch/up-next-bar';
 import { noteRoomRanOut, roomRanOutAt } from '../lib/watch/use-up-next-auto';
-import { useUpNext } from '../lib/watch/use-up-next';
+import { autoFallback } from '../lib/watch/up-next-auto';
+import { useUpNext, useUpNextAhead } from '../lib/watch/use-up-next';
 import type { WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoomRead } from '../lib/watch/types';
 import { nextVersion } from '../lib/playlists/play-versions';
 import { previousPlay, registerRoomReplay } from '../lib/watch/room-transport';
@@ -401,6 +402,18 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     return shareRoomScreen(player.roomAudioElement(), link);
   }, [song, link, player]);
   const [clock, setClock] = useState({ seconds: 0, duration: Number.NaN, paused: true });
+  // UP NEXT asks ahead (Luke, 2026-12-24): what is on is learnt while it plays, and near its end the next are looked for.
+  useUpNextAhead({
+    read,
+    userId: user?.id ?? null,
+    itemsById,
+    shelf: player.queue.slice(0, player.shelfSize),
+    on: entry ?? null,
+    seconds: clock.seconds,
+    duration: clock.duration,
+    allowed: cardsAllowed({ radio: radio.on, loop: player.roomLoop, following: follow.hostId !== null }),
+    ready: !catalogue.loading,
+  });
   // The room's own sound is remembered in this browser (its own key, not the music bar's): a muted room stays muted on the next join.
   const [volume, setVolume] = useState(() => readRoomSound().volume);
   const [muted, setMuted] = useState(() => readRoomSound().muted);
@@ -1697,6 +1710,29 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     const timer = window.setTimeout(() => putOnNextBest(nextBest), 0);
     return () => window.clearTimeout(timer);
   }, [nextBest]);
+  /**
+   * What AUTOPLAY put on will not play (Luke, 2026-12-24): the next pick goes into the queue and the room moves to it. Only
+   * from the device that hosts, and only with nothing else waiting.
+   */
+  const [fallingBack, setFallingBack] = useState(false);
+  const fallBack = () => {
+    if (!amHost || !live || entry === undefined || upcoming(read.queue).length > 0) return;
+    const next = autoFallback(entry);
+    if (next === null) return;
+    setFallingBack(true);
+    void pressCard(next).catch(() => setFallingBack(false));
+  };
+  const moveToFallBack = useEffectEvent(() => {
+    setFallingBack(false);
+    setNotice(`SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
+    moveOn(true);
+  });
+  const waitingNow = upcoming(read.queue).length;
+  useEffect(() => {
+    if (!fallingBack || waitingNow === 0) return;
+    const timer = window.setTimeout(() => moveToFallBack(), 0);
+    return () => window.clearTimeout(timer);
+  }, [fallingBack, waitingNow]);
   const skipDead = useEffectEvent(() => {
     if (upcoming(read.queue).length === 0) return;
     setNotice(offlineChannel !== null ? `SKIPPED: ${offlineChannel.toUpperCase()} IS OFFLINE` : `SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
@@ -2600,6 +2636,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
               setOfflineEntry(why === 'offline' ? entryId : null);
               setYoutubeError(code === null ? null : { entry: entryId, code });
               setDeadEntry(entryId);
+              fallBack();
             }}
             onBlocked={blockedByPlayer}
             role={amHost ? 'host' : 'viewer'}
@@ -2639,7 +2676,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
                 if (live && room.isPlaying) void element.play().catch((error: Error) => (error.name === 'NotSupportedError' ? undefined : refusedPlay(error)));
                 return;
               }
-              if (link !== null && !offerNextBest(link)) setDeadEntry(entryId);
+              if (link !== null && offerNextBest(link)) return;
+              if (link !== null) setDeadEntry(entryId);
+              fallBack();
             }}
             className={`object-contain ${videoFit}`}
             // Its bars trimmed: the element is the shape of what is left and shows only that part of its picture.

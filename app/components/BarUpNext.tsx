@@ -129,7 +129,7 @@ function Above({ read, ran }: { read: WatchRoomRead; ran: string }) {
   // your PC screen chosen in its place, they are not seen there.
   const screen = useScreenView(read.room.id, false);
   const onScreen = screen === 'picture' && watch.open && !watch.collapsed && watch.focus?.kind === 'room' && watch.focus.roomId === read.room.id && endedEntry(read) !== null;
-  const hidden = state === null || onScreen || (!state.looking && state.cards.length === 0);
+  const hidden = state === null || onScreen || (!state.looking && state.cards.length === 0 && (state.empty ?? null) === null);
   const beside = useBesideFloating(!hidden);
   if (state === null || hidden) return null;
 

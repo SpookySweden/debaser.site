@@ -1159,7 +1159,19 @@ async function stall(browser) {
       await run();
     } catch (failure) {
       failed.push(name);
-      console.log(`  FAIL ${name}: ${failure.message.split('\n')[0]}`);
+      console.log(`  FAIL ${name}: ${failure.message.split('\n').slice(0, 3).join(' | ')}`);
+      // What the room's player was doing, so a failure says where it stopped.
+      for (const page of browser.contexts().flatMap((context) => context.pages())) {
+        const state = await page.evaluate((room) => ({
+          room: document.querySelector(room) !== null,
+          blank: document.querySelector(`${room} [data-blank-key]`) !== null,
+          upNext: document.querySelector(`${room} [data-up-next]`)?.getAttribute('data-up-next') ?? null,
+          media: [...document.querySelectorAll('video, audio')].map((m) => ({ in: m.closest(room) !== null, src: String(m.currentSrc || m.getAttribute('src')).slice(-40), paused: m.paused, at: Math.round(m.currentTime), of: Math.round(m.duration), ended: m.ended, error: m.error?.code ?? null })),
+          says: (document.querySelector(room)?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 240),
+        }), ROOM).catch(() => null);
+        console.log(`  FAIL   state: ${JSON.stringify(state)}`);
+        await page.screenshot({ path: join(SHOTS, `fail-stall-${name}.png`) }).catch(() => undefined);
+      }
       for (const context of browser.contexts()) await context.close();
     }
   };
