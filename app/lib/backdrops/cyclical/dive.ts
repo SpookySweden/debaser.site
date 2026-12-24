@@ -16,7 +16,7 @@ import { NOTHING_READING, OUTSIDE_READING } from '../seeing/switch';
 import { conditionsOf, startClimate, stepClimate, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
-import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, renderSteps, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { ageStars, attendTo, bodyUnder, seenPlace, galaxyCameraOf, goTo, goToHeart, inFrameDrawn, newStars, simTime, renderSteps, starfieldplusEngine, stillSettling, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { matterSteps, setArms } from '../starfieldplus/grand';
 import { waySteps } from '../starfieldplus/in-view';
 import { fieldSteps } from '../starfieldplus/nightsky';
@@ -80,7 +80,7 @@ import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
-import { fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
+import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
 import { swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { nightOf, shareAlight, skyLit } from './nightmap';
@@ -386,6 +386,8 @@ export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 
 /** The warm-up: how many small pictures it draws, one a turn, and how many it has drawn. */
 export const WARM = { most: 8, drawn: 0 };
+/** From how far off each of them sees the great hole (`visit.zoom`: where it begins to bend the sky, nearer, and at it); 0: one beside a sun. */
+const WARM_HOLE = [0, 60, 0, 12, 1, 0, 60, 3];
 
 /**
  * A browser runs a piece of code slowly the first few times it is asked to: the first galaxy's first step and picture took 90 ms
@@ -446,6 +448,12 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
     yield;
   }
   while (WARM.drawn < WARM.most) {
+    // (By turns beside its sun and near its great hole. Since THE HOLE IS FAR it bends nothing seen from a sun: all that knows how to bend, the body, the clouds, the stars behind, was gone through for the
+    // first time in one picture on the way in to it, of 50 to 110 ms.)
+    const near = WARM_HOLE[WARM.drawn % WARM_HOLE.length];
+    if (near === 0 || !sky.holes.some((hole) => hole.giant === true)) goTo(sky, 0, values);
+    else goToHeart(sky, 0, values);
+    if (sky.visit !== null) Object.assign(sky.visit, near === 0 ? { arrive: 1 } : { arrive: 1, zoom: near, shown: near });
     starfieldplusEngine.step(sky, values, small);
     yield;
     holdFar(sky, values);
@@ -1367,7 +1375,11 @@ function pastFarEnd(state: OmegaState, values: Values): boolean {
   const visit = state.galaxy?.visit ?? null;
   if (state.galaxy === null || visit === null || visit.planet >= 0 || visit.arrive < 1) return false;
   const far = zoomMost(state.galaxy, visit, galaxyValues(state, values));
-  return visit.zoom > far * 1.0001 && visit.shown >= far;
+  if (!(visit.zoom > far * 1.0001 && visit.shown >= far)) return false;
+  // (Not while the view still comes round to what a flight cut short was going to, or back to how the web has it: it stands at the far end till it has.)
+  if (!comingRound(visit) && !stillSettling(visit)) return true;
+  visit.shown = far;
+  return false;
 }
 
 /** Whether the web is drawn as far in as it goes. */
@@ -1423,7 +1435,11 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
       // (One farther off than the rest is gone to first.)
       if (due.dot === undefined && !aimDot(state.cosmos, dot, env, aimCell(due.aimed, env))) return;
       if (madeFor(state.cosmos, dot)) {
-        if (due.dot !== undefined) zoomPast(state.cosmos, env, due.aimed);
+        if (due.dot !== undefined) {
+          // (The hand may have moved while it was made: rolled on past at that same galaxy, not at whichever lies under the pointer now.)
+          aimDot(state.cosmos, dot, env, aimCell(due.aimed, env));
+          zoomPast(state.cosmos, env, due.aimed);
+        }
         dive(state, dot, values, env);
       } else {
         // (The web stands: rolled on past where the galaxy takes its place, it would leap back to it.)

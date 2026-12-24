@@ -6,7 +6,7 @@ import { dustShown, risenAt } from './rim-look';
 import { SEEING } from '../seeing/layers';
 import { drawSoup, SOUP, soupNeedsOpening, soupOf, turnOf, type SoupFrom } from './soup';
 import type { RoundView, SoupView } from './soup-grid';
-import { slideAll, waysOf, type Ways } from './slide';
+import { slideAll, standing, waysOf, type Ways } from './slide';
 
 /**
  * CYCLICAL OMEGA's dark matter, UNSEEN (Luke, 2026-12-11: "you cannot see dark matter in real life only its affect"; "it
@@ -832,13 +832,13 @@ function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, ov
  * `x`, `y`: its cells; `ink`: which of the inks; `luck`: its place in the fading as you come in; `on`: which one is on each cell; `cell`: which of the screen's cells each is on, seen as `seenAs` (-1: none).
  */
 /** `wide` by `tall`: the grid it was laid on (GL6c: drawn on it, whatever the grid the next is laid on). */
-/** `ways`: how each slides from the set before (`slide.ts`). */
-type Laid = { ways: Ways | null; pair: Int32Array | null; taken: Uint8Array | null; bucket: number; n: number; wide: number; tall: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; on: Int32Array; seenAs: string; cell: Int32Array };
+/** `ways`: how each slides from the set before (`slide.ts`); `stands`: where each is, for a set with none (the first of a sky; one laid on another grid). */
+type Laid = { ways: Ways | null; stands: Ways | null; pair: Int32Array | null; taken: Uint8Array | null; bucket: number; n: number; wide: number; tall: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; on: Int32Array; seenAs: string; cell: Int32Array };
 /** `next`: the one being made, or the one before, which `shown` takes the place of from the moment `from`. */
 type Threads = { at: number; from: number; wide: number; tall: number; shown: Laid; next: Laid; snap: Field; making: Generator<void, void> | null };
 /** Which of the far dyes it takes, by turns: fewer of the strongest blue, which so much of it would turn it all to. */
 const LAID_DYES = [1, 3, 0, 4, 3, 6, 8, 2];
-const newLaid = (): Laid => ({ ways: null, pair: null, taken: null, bucket: -1, n: 0, wide: 0, tall: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), on: new Int32Array(0), seenAs: '', cell: new Int32Array(0) });
+const newLaid = (): Laid => ({ ways: null, stands: null, pair: null, taken: null, bucket: -1, n: 0, wide: 0, tall: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), on: new Int32Array(0), seenAs: '', cell: new Int32Array(0) });
 const newThreads = (): Threads => ({ at: NaN, from: -1, wide: 0, tall: 0, shown: newLaid(), next: newLaid(), snap: newField(), making: null });
 /** How much of it there is at this zoom: all at the widest, none from 4. */
 const wideAt = (z: number): number => 1 - ease(Math.log2(z) / 2);
@@ -1120,6 +1120,7 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number, finer 
   out.pair = null;
   out.taken = null;
   out.ways = null;
+  out.stands = null;
   out.seenAs = '';
   out.bucket = field.bucket;
   const { on } = out;
@@ -1251,9 +1252,10 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
 }
 
 function drawLaid(laid: Laid, least: number, share: number, wide: number, pixels: Uint32Array, w: number, h: number, view: DarkView, inks: Inks, light: number): void {
-  const { n, x, y, ink, luck, cell, ways } = laid;
+  const { n, x, y, ink, luck, cell } = laid;
   // (Standing, each is at the end of its way: the same cells.)
-  if (ways !== null && least === 0 && light >= FADES && clearOf === 1 && scatterOf(view) === 0) {
+  if (n > 0 && least === 0 && light >= FADES && clearOf === 1 && scatterOf(view) === 0) {
+    const ways = laid.ways ?? (laid.stands ??= standing(laid));
     const by = view.s / view.z === wide ? view.z : view.ws / wide;
     DREW.specks += slideAll(pixels, mark, filled(pixels, w, h), inksIn(inks, light), laid, ways, 256, share, { w, h, by, ox: fold(view.ox, view.ws), oy: fold(view.oy, view.hs), ws: Math.round(view.ws), hs: Math.round(view.hs) });
     return;

@@ -461,8 +461,12 @@ function pictured(L, scene) {
     p.skip(700);
     const O = L.of('cyclical/dive.ts');
     const f = L.of('starfieldplus/framing.ts');
-    // (Round to the side its sun lights.)
-    g.visit.yaw += Math.PI;
+    // (To the side its sun lights, noon straight under him, wherever the flight has come to: it was half way round from there, and a flight may take its time: ROLL JUMP,
+    // 2026-12-24.)
+    {
+      const noon = L.of('starfieldplus/universe.ts').placeOnOrbit(g.systems[at[0]].planets[at[1]], L.of('starfieldplus/sim.ts').simTime(g), { x: 0, y: 0, z: 0 });
+      Object.assign(g.visit, { yaw: Math.atan2(noon.x, noon.z), pitch: 0.08 });
+    }
     g.visit.zoom = g.visit.shown = f.skylineZoom(g, g.visit, p.gv()) * (4 / f.SKYLINE);
     p.skip(3);
     const draw = (layer) => { p.state.passage = undefined; for (let k = 0; k < 12; k += 1) O.omegaEngine.render(p.state, { ...p.v, layer }, p.pixels, palette, p.env); const px = p.pixels; const { w, h } = p.env; const got = []; for (let y = Math.floor(h * 0.4); y < h * 0.6; y += 1) for (let x = Math.floor(w / 2 - h * 0.1); x < w / 2 + h * 0.1; x += 1) got.push(px[y * w + x]); return got; };
@@ -476,7 +480,10 @@ function pictured(L, scene) {
     for (let n = 0; n < 200 && !(away() < 1.3); n += 1) { p.act('zoom-in'); p.skip(1); }
     const over = away();
     const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
-    const horizon = (layer) => { draw(layer); const { w, h } = p.env; return [0.2, 0.5, 0.8].map((a) => { const row = (y) => { let sum = 0; for (let x = Math.floor(w * a); x < w * a + 8; x += 1) sum += lum(p.pixels[y * w + x]); return sum; }; let [at, most] = [0, -1]; for (let y = 3; y < h - 3; y += 1) { const step = Math.abs(row(y + 2) + row(y + 1) - row(y - 1) - row(y - 2)); if (step > most) [at, most] = [y, step]; } return at; }); };
+    // (In HEAT it is the first of four rows of ground right across: space is black there but for its stars, and the coldest ground is not. By the steepest step of light, as in
+    // WEIGHT, a coast or a cloud took its place from ten sides of twelve, while the pictures had it in one place from all of them.)
+    const ground = (from) => { const { w, h } = p.env; const all = (y) => { for (let x = from; x < from + 8; x += 1) if (lum(p.pixels[y * w + x]) < 1) return false; return true; }; for (let y = 0; y < h - 4; y += 1) if ([0, 1, 2, 3].every((n) => all(y + n))) return y; return 0; };
+    const horizon = (layer) => { draw(layer); const { w, h } = p.env; return [0.2, 0.5, 0.8].map((a) => { const row = (y) => { let sum = 0; for (let x = Math.floor(w * a); x < w * a + 8; x += 1) sum += lum(p.pixels[y * w + x]); return sum; }; if (layer === 'heat') return ground(Math.floor(w * a)); let [at, most] = [0, -1]; for (let y = 3; y < h - 3; y += 1) { const step = Math.abs(row(y + 2) + row(y + 1) - row(y - 1) - row(y - 2)); if (step > most) [at, most] = [y, step]; } return at; }); };
     const [warm, heavy] = ['heat', 'weight'].map(horizon);
     claim(14, `over its ground (${over.toFixed(2)} radii from its middle) WEIGHT has the horizon where HEAT has it (rows ${warm.join(', ')} and ${heavy.join(', ')} of ${p.env.h})`, warm[1] > 5 && warm.every((y, n) => Math.abs(y - heavy[n]) <= 3));
     // Down on it: all one pull, so WEIGHT is what NATURAL is, cell for cell, and the corner says why.

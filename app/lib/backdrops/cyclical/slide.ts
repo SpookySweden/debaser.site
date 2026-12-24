@@ -37,6 +37,12 @@ export function waysOf(now: Set, was: Set): Ways | null {
   return { x, dx, y, dy, late, gone };
 }
 
+/** The ways of a set with none before it (the first of a sky, which may stand for many seconds): every speck where it is. */
+export function standing(now: Set): Ways {
+  const { n } = now;
+  return { x: now.x.slice(0, n), dx: new Int16Array(n), y: now.y.slice(0, n), dy: new Int16Array(n), late: new Int16Array(n).fill(-1), gone: new Int32Array(0) };
+}
+
 /** The screen a set is seen on: `by` cells of it to one of the set's, from (`ox`, `oy`), the whole of it `ws` by `hs` round. */
 export type Seen = { readonly w: number; readonly h: number; readonly by: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number };
 /** The switch: false draws them one by one; and which way the last were drawn (the checks). */

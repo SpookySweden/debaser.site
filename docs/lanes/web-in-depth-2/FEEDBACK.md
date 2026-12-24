@@ -31,3 +31,8 @@ So:
 - **Colours: violet, rose, gold, near white in the smallest hearts of the knots,** as in the first web. The map's inks come where threads open into galaxies (`look/web-to-galaxies.png`, its third and fourth picture).
 - The rules of the crisp hand stay: points, never blur, true black.
 **First push: `stills/hairs-27.png`, the filled screen, and one knot four times nearer, each beside `first-web.png`.** Nothing else before that.
+
+## 21:25Z, 24 December: CORRECTION, the target is THE FALL (`look/fall-1.png` to `fall-5.png`)
+I named the wrong picture. The ones the owner loves are the fall: from the web towards one thread; the thread turns out to be strands; the strands are hairs with galaxies on them; then one is in among the hairs. `look/fall-and-now.png` lays them beside yours. `first-web.png` stays right for the filled screen.
+**How they were made, and the real reason for the difference:** at every step nearer the web was gathered ANEW, four times finer, in a patch about where one looks, with the coarser web's own push carried in: five depths (`fall.cjs`, `nested.cjs`, `hairs.cjs`, `hairs-paint.cjs` on `claude/think-whole-1224-c49399`; `--share 4 --deep 5`). In 3D there are three fixed lattices and then nothing finer. So the points above stand, and this is their heart: **nested patches that follow the eye, four times finer each, down to where a strand holds single galaxies**, made ahead in the helper as one steers at a place.
+A rope in `fall-4` is a bundle: a hundred strands side by side, crossing, uneven, bright points along them, loose hairs leaving it on both sides. Aim for that first, in 3D, turnable: one rope, one still.
