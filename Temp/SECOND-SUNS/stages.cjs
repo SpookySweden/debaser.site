@@ -12,7 +12,7 @@ const T = globalThis.CLOCK = {}, now = performance.now.bind(performance);
 globalThis.TIMED = (name, f) => { const own = (f.own ??= {}); return (own[name] ??= (...a) => { const t = now(); const r = f(...a); T[name] = (T[name] ?? 0) + now() - t; return r; }); };
 const round = (name, code) => [G, code, `{ const t_ = performance.now(); ${code} CLOCK[${JSON.stringify(name)}] = (CLOCK[${JSON.stringify(name)}] ?? 0) + performance.now() - t_; }`];
 const patches = [
-  round('blocks (sky, ground, line)', 'blockRow(bj);'), round('glowRow, all of it', 'glowRow(bj);'), round('glints', 'glintRow(bj);'),
+  [G, 'blockRow(bj);\n', '{ const t_ = performance.now(); blockRow(bj); const d_ = performance.now() - t_; let g_ = 0; for (let b_ = 0; b_ < GW; b_ += 1) if (sBiome[bj * GW + b_] !== OFF || sBiome[(bj + 1) * GW + b_] !== OFF) g_ += 1; const k_ = g_ === 0 ? "blocks, rows all sky" : g_ === GW ? "blocks, rows all ground" : "blocks, rows of both"; CLOCK[k_] = (CLOCK[k_] ?? 0) + d_; CLOCK.rows_ = 0; }\n'], round('clouds and their shadows', 'cloudRow(bj);'), round('glowRow, all of it', 'glowRow(bj);'), round('glints', 'glintRow(bj);'),
   round('  its net', 'netRow(bj * GW, from, to + 1);'), round('  its net', 'netRow((bj + 1) * GW, from, to + 1);'),
   [G, '(0, sunair_1.litRows)(', 'TIMED("  its cells", sunair_1.litRows)('], [G, '(0, sunair_1.nearRows)(', 'TIMED("  the cells near a sun", sunair_1.nearRows)('], [G, '(0, sunair_1.fireRow)(', 'TIMED("  its clouds", sunair_1.fireRow)('],
   round('samples', 'sampleRow(gj);'),
@@ -26,7 +26,7 @@ const patches = [
   for (let n = 0; n < 400; n += 1) for (const q of n % 2 ? [...all].reverse() : all) {
     for (const k of Object.keys(T)) T[k] = 0;
     q.whole.push(q.s.frame(n % 240, true, undefined, n)[1]);
-    for (const k of Object.keys(T)) if (k !== 'h_') (q.took[k] ??= []).push(T[k]);
+    for (const k of Object.keys(T)) if (!k.endsWith('_')) (q.took[k] ??= []).push(T[k]);
   }
   const [off, on] = all;
   console.log(`STAGE ${p.name} ${W}x${H}: the whole ${mid(off.whole).toFixed(2)} off, ${mid(on.whole).toFixed(2)} on, ${(mid(on.whole) - mid(off.whole)).toFixed(2)} more`);

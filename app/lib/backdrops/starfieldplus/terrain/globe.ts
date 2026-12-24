@@ -1176,6 +1176,15 @@ for (let b = 0; b < BIOMES; b += 1) {
 const GLINT_MOST = 0.72;
 const GLINT_THIN = 185;
 const GLINT_LEAST = 0.025;
+/**
+ * The next block of a row, from `bi` on, with more than `least` at any of its four corners (GW - 1: none any more). `row`: the first sample of its upper corners. (A sun's glitter lies in a narrow piece of sea, and was looked for in all
+ * nine thousand blocks of every picture, four questions each.)
+ */
+function nextOver(of: Float32Array, row: number, wide: number, bi: number, least: number): number {
+  const low = row + wide;
+  for (let g = bi; g < wide; g += 1) if (of[row + g] > least || of[low + g] > least) return g > bi ? g - 1 : g;
+  return wide - 1;
+}
 const GLINT_NONE = 1 + (Math.log((GLINT_LEAST * 0.5) / GLINT_MOST) - 0.01) / GLINT_THIN;
 /** Of the lit, the brightest (this share of the share: many in the middle, next to none at the edge), and how many more are a sheen. */
 const GLINT_BRIGHT = 0.8;
@@ -4904,10 +4913,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
     let last = -2;
-    for (let bi = 0; bi < GW - 1; bi += 1) {
+    for (let bi = nextOver(sGlint, bj * GW, GW, 0, GLINT_LEAST); bi < GW - 1; bi = nextOver(sGlint, bj * GW, GW, bi + 1, GLINT_LEAST)) {
       const s00 = bj * GW + bi;
       const s01 = s00 + GW;
-      if (!(sGlint[s00] > GLINT_LEAST || sGlint[s00 + 1] > GLINT_LEAST || sGlint[s01] > GLINT_LEAST || sGlint[s01 + 1] > GLINT_LEAST)) continue;
       if (sBiome[s00] === OFF || sBiome[s00 + 1] === OFF || sBiome[s01] === OFF || sBiome[s01 + 1] === OFF) continue;
       if (!(viaCam ? sHit[s00] + sHit[s00 + 1] + sHit[s01] + sHit[s01 + 1] === 4 : qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1)) continue;
       if (last !== bi - 1) {
