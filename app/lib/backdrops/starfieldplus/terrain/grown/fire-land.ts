@@ -7,7 +7,7 @@
  *   rivers and brooks      by how far each cell lies from their lines, all that a level 11 tile draws: a cell the drawn water runs through is water, however narrow it is
  * What comes out is whole numbers; what goes in are the ground's own.
  */
-import { BIOME, CLIMATE, MEAN_LAT, biomeAt, climateAt, isSea, meansOf } from '../biome';
+import { BELTS, BIOME, BIOMES, CLIMATE, MEAN_LAT, biomeAt, climateAt, isSea, meansOf } from '../biome';
 import { OUT, RELIEF, sample, type World } from '../planet';
 import { LINE_HALF, LINE_SHOW, LINE_W, MEANDER_BEND, MEANDER_CELLS, MEANDER_FINE, MEANDER_FRAY, MEANDER_STEP, MX, MY, MZ, RIVER_SHOW, RIVER_WIDTH, cellAt as netCellAt, makeRiverOut, nbrOf, riverAt, type RiverNet } from '../rivers';
 import { SHOW, SUB_G, nearChords, streamGround, streamsNear } from '../subrivers';
@@ -21,14 +21,16 @@ import { waterAt } from './water';
 let kinds: Uint8Array | null = null;
 function kindsOf(): Uint8Array {
   if (kinds !== null) return kinds;
-  kinds = new Uint8Array(64).fill(KIND.BARE);
-  for (let b = 0; b < 64; b += 1) if (isSea(b)) kinds[b] = KIND.WATER;
+  kinds = new Uint8Array(BIOMES).fill(KIND.BARE);
+  for (let b = 0; b < BIOMES; b += 1) if (isSea(b)) kinds[b] = KIND.WATER;
   kinds[BIOME.GRASS] = KIND.GRASS;
   kinds[BIOME.SAVANNA] = KIND.GRASS;
   kinds[BIOME.BOREAL] = KIND.NEEDLE;
   kinds[BIOME.FOREST] = KIND.BROAD;
   kinds[BIOME.JUNGLE] = KIND.BROAD;
   kinds[BIOME.WETLAND] = KIND.REED;
+  // (THIRST's in-between kinds: half green or more carries a fire, as grass does.)
+  for (const [b, , , green] of BELTS) if (green >= 0.5) kinds[b] = KIND.GRASS;
   return kinds;
 }
 
