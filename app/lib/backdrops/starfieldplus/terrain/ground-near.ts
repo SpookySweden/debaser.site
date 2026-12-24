@@ -86,6 +86,14 @@ function wetAbout(face: number, a: number, b: number, far: number, points: numbe
   return sum / (points + 1);
 }
 
+/** Whether water covers a place, by the same reading `landed` has of it. */
+function isWet(face: number, a: number, b: number, fp: number): boolean {
+  const [x, y] = [on(a), on(b)];
+  const stream = wetAbout(face, x, y, Math.max(fp * 2, 1.9e-4), 9, Math.max(fp, 9e-5));
+  const lake = wetAbout(face, x, y, Math.max(fp * 3, 3.6e-4), 9, Math.max(fp, 1.2e-4));
+  return stream + (lake - stream) * smooth(0.3, 0.42, lake) > 0.5;
+}
+
 /* Rock breaks along its joints, in uneven widths: a net of blocks in which some stay whole and others are broken again. */
 type Block = { h: number; da: number; db: number };
 const KEPT = new Map<number, Block>();
@@ -277,7 +285,7 @@ export const NEAR_GROUND: Look = {
       if (wet) ink = mix(base, mix(shade(base, 0.6), VIOLET, 0.24), strong);
       else if (dim > 0) {
         // (Shade is lit by the whole sky: level ground sees all of it, a slope less, a wall and its foot least. So rise and flat are told apart in it too, in three flat steps.)
-        const sky = steepHere > 0.3 ? 0.56 : level < 4.5 ? 0.78 : level < 9 ? 0.66 : 0.56;
+        const sky = steepHere > 0.3 ? 0.6 : level < 4.5 ? 0.78 : level < 9 ? 0.66 : 0.56;
         ink = mix(mix(base, GOLD, 0.1 * (1 - day)), mix(shade(base, sky), VIOLET, 0.13 + 0.15 * (1 - day)), dim);
       }
       else if (face > 0) ink = mix(mix(shade(base, 1.1), white, cold || b === BIOME.DUNES ? 0.16 : 0.2), GOLD, (0.1 + 0.4 * (1 - day)) * face);
@@ -304,21 +312,31 @@ export const NEAR_GROUND: Look = {
     const level = Math.hypot(R.sx, R.sy, R.sz);
 
     if ((at.wet > 0.5 && steepHere < 0.6) || at.h <= 0) {
-      const far = Math.max(2.4e-4, c.fp * 4);
-      const near = wetAbout(c.face, c.a, c.b, far, 9, c.fp);
+      // (The pale rim: two cells along the land. Water with land that near on both sides is a brook too narrow for one.)
+      const two = 2.2 * c.fp;
+      const [l, r, u, d] = [isWet(c.face, c.a - two, c.b, c.fp), isWet(c.face, c.a + two, c.b, c.fp), isWet(c.face, c.a, c.b - two, c.fp), isWet(c.face, c.a, c.b + two, c.fp)];
+      const rim = !(l && r && u && d) && (l || r) && (u || d);
       const frozen = b === BIOME.SEA_ICE || S.w.kind === 'ice';
-      const ink = frozen ? (near < 0.9 ? mix(INK.snow, white, 0.2) : mix(INK.ice, INK.fresh, 0.16)) : near < 0.9 && wetAbout(c.face, c.a, c.b, Math.max(1.6e-3, c.fp * 10), 9, Math.max(c.fp, 4.8e-4)) > 0.4 ? INK.rim : at.h <= 0 ? (c.deep > 0.3 ? INK.deep : c.deep > 0.06 ? INK.sea : mix(INK.sea, INK.rim, 0.4)) : INK.fresh;
+      const ink = frozen ? (rim ? mix(INK.snow, white, 0.2) : mix(INK.ice, INK.fresh, 0.16)) : rim ? INK.rim : at.h <= 0 ? (c.deep > 0.3 ? INK.deep : c.deep > 0.06 ? INK.sea : mix(INK.sea, INK.rim, 0.4)) : INK.fresh;
       return done(night && !frozen ? shade(lit(ink, 0, true), 0.45) : lit(ink, 0, true));
     }
     // A wall, a crag's face: turned by the land's own flat face, so each is one tone.
     const gp = Math.max(1e-6, Math.hypot(c.gp[0], c.gp[1], c.gp[2]));
     const flat = Math.sqrt(Math.max(1e-6, 1 - c.mu * c.mu));
-    // (Far off the blocks are a few cells wide and came out as bricks: there a face is turned as the land lies, broadly.)
-    const by = 1 - 0.6 * smooth(5e-5, 1.8e-4, c.fp);
-    const lie = Math.max(1e-6, Math.hypot(at.sx, at.sy, at.sz));
-    const turned = -(FROM.x * (by * c.gp[0] / gp + (1 - by) * at.sx / lie) + FROM.y * (by * c.gp[1] / gp + (1 - by) * at.sy / lie) + FROM.z * (by * c.gp[2] / gp + (1 - by) * at.sz / lie)) / flat;
+    // (Far off the blocks are a few cells wide and came out as bricks, and the side of one as a stripe: there a face is turned as the land lies, read half as broad as for its light.)
+    const by = 1 - smooth(5e-5, 1.8e-4, c.fp);
+    readOn(c.face, c.a, c.b, Math.max(c.fp * 4, 7e-4));
+    const [mx, my, mz] = [R.sx, R.sy, R.sz];
+    const lie = Math.max(1e-6, Math.hypot(mx, my, mz));
+    const turned = -(FROM.x * (by * c.gp[0] / gp + (1 - by) * mx / lie) + FROM.y * (by * c.gp[1] / gp + (1 - by) * my / lie) + FROM.z * (by * c.gp[2] / gp + (1 - by) * mz / lie)) / flat;
     const wallFace = turned > 0.55 ? 1 : turned > 0.12 ? 0.5 : turned > -0.2 ? -0.45 : -1;
     const stone = cold ? mix(INK.ice, INK.snow, 0.3) : LOOSE.has(b) ? mix(INK.soil, INK.sand, 0.42) : mix(INK.rock, INK.soil, 0.34);
+    /** Bare rock, wherever it is steep: its beds, so it can be named. */
+    const rock = (): number => {
+      const bed = hardBed(c.met, c.q, (2 * c.fp) / S.tall);
+      return bed < 0 ? stone : bed < 2 ? mix(stone, INK.sand, 0.4) : shade(stone, 0.68);
+    };
+    const grassy = GREEN.has(b) && b !== BIOME.TUNDRA;
     if (steepHere > 0.3 && at.falls > 0.15 && at.crag < 0.5 && at.wood < 0.5) {
       const tall = ((at.top - at.base) * S.tall) / c.fp;
       const u = Math.min(1, Math.max(0, (c.met - at.base) / Math.max(1e-6, at.top - at.base)));
@@ -326,8 +344,7 @@ export const NEAR_GROUND: Look = {
       let ink: number;
       if (at.hard > 0.45) {
         // Rock and ice: hard and soft beds, seen only in the cliff.
-        const bed = tall > 9 ? hardBed(c.met, c.q, (2 * c.fp) / S.tall) : -1;
-        ink = cold ? mix(INK.ice, INK.fresh, u > 0.62 ? 0.05 : u > 0.3 ? 0.24 : 0.42) : bed < 0 ? stone : bed < 2 ? mix(stone, INK.sand, 0.3) : shade(stone, 0.78);
+        ink = cold ? mix(INK.ice, INK.fresh, u > 0.62 ? 0.05 : u > 0.3 ? 0.24 : 0.42) : tall > 9 ? rock() : stone;
         // (On green land grass hangs over a cliff's lip and climbs its foot.)
         const grown = GREEN.has(b) && !cold;
         if (grown && (lip || u > 0.9)) ink = INK.grass;
@@ -341,7 +358,9 @@ export const NEAR_GROUND: Look = {
     }
     if (at.crag > 0.3 && steepHere > 0.035) {
       const snowy = cold || at.h > 0.9;
-      return done(lit(snowy ? (wallFace > 0 ? mix(INK.snow, white, 0.2) : INK.snow) : stone, wallFace));
+      // (High and steep, but not so steep that nothing holds: grass, told by its light. Over that rock with its beds.)
+      if (!snowy && grassy && level < 9.5) return done(lit(INK.grass, face));
+      return done(lit(snowy ? (wallFace > 0 ? mix(INK.snow, white, 0.2) : INK.snow) : rock(), wallFace));
     }
     if (at.dune > 0.55 && steepHere > 0.06) {
       const g = Math.max(1e-6, Math.hypot(c.g[0], c.g[1], c.g[2]));
@@ -360,7 +379,7 @@ export const NEAR_GROUND: Look = {
     if (b === BIOME.FOREST || b === BIOME.JUNGLE || b === BIOME.BOREAL) base = mix(base, b === BIOME.BOREAL ? INK.needle : INK.wood, 0.5 * smooth(1e-3, 1.6e-3, c.fp));
     const ragged = 0.62 + 0.76 * noise2(c.q, 330, 6.6);
     // (Grass holds on slopes a stranger could still climb; over that the rock is bare.)
-    if (!cold && !LOOSE.has(b)) base = at.slope > 12.5 ? mix(base, stone, 0.7) : at.slope > 9.5 ? mix(base, stone, 0.3) : base;
+    if (!cold && !LOOSE.has(b)) base = at.slope > 12.5 ? mix(base, rock(), 0.85) : at.slope > 9.5 ? mix(base, stone, 0.3) : base;
     if (at.falls > 0.5) {
       const rim = 7.5e-4 * ragged * (0.6 + 0.8 * Math.min(1, S.w.age));
       const foot = 1.1e-3 * ragged;

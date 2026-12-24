@@ -43,6 +43,8 @@ const VIEWS = {
   'sand-high': { kind: 'desert', nth: 4, away: 1.05 },
   'sand-low': { kind: 'desert', nth: 4, away: 1.006 },
 };
+// `fall-0` to `fall-11`: one place, from orbit to a person's height, each 1.94 times as near the ground as the one before.
+for (let k = 0; k < 12; k += 1) VIEWS[`fall-${k}`] = { kind: 'temperate', nth: 0, away: 1 + 1.35 * (0.0009 / 1.35) ** (k / 11) };
 /** A view's baked ground, kept from run to run (it is the dear part, and no look changes it). */
 const KEEP = path.join(require('node:os').tmpdir(), 'ground-styles-tiles');
 const every = (wt) => { const all = []; const walk = (t) => { all.push(t); t.children.forEach((c) => c && !c.asked && walk(c)); }; wt.roots.forEach(walk); return all; };
