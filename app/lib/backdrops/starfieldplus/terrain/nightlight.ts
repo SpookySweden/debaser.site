@@ -50,11 +50,16 @@ export const EVEN_FROM = 0.62;
 export const EVEN_FULL = 0.45;
 export const evenBy = (mu: number): number => smooth((EVEN_FROM - mu) / (EVEN_FROM - EVEN_FULL));
 
-/** What a place's own slope adds to the tone (`adds`, in tones) by a sun `mu` high: more and more as it sinks, long shadows' own light (Luke: "i like long shadows"); two tones and a half at the most. */
-const LOW = 1.3;
+/** What a place's own slope adds to the tone (`adds`, in tones) by a sun `mu` high: more and more as it sinks, long shadows' own light (Luke: "i like long shadows"); `toneNear` has the last word. */
+const LOW = 3.2;
 export function lowBy(mu: number, adds: number): number {
-  const more = adds * (1 + LOW * Math.max(0, 1 - Math.max(0, mu) / EVEN_FROM));
-  return more > 2.5 ? 2.5 : more < -2.5 ? -2.5 : more;
+  const sunk = Math.max(0, 1 - Math.max(0, mu) / EVEN_FROM);
+  return adds * (0.8 + LOW * sunk * sunk);
+}
+/** ...a tone lighter or darker than level ground there, no more: a slope at the darkest or the brightest there is could not go down evenly with the rest, and all of them leapt at once. */
+export function toneNear(level: number, tv: number): number {
+  const flat = Math.max(1, Math.floor(level)) + MIDDLE;
+  return tv > flat + 1 ? flat + 1 : tv < flat - 1 ? flat - 1 : tv;
 }
 
 /** How far the strongest light of the night leads the next one: while two are nearly as bright neither gives the slopes a side or throws a shadow, so none flips as they change places. */

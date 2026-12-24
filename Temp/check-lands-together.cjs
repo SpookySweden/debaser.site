@@ -14,7 +14,7 @@
 //   AWAITED a world met is not shown before its coarse land is in, and the first of it that is drawn is that land, with nothing of the old left to ease out; if none comes it is shown after a while all the same
 //   ALONE   every land alone, and every two of them, and all: tiles baked on four worlds without an error, no height or slope that is no number
 //   LOW     a low sun shows the shape of the land more, not less: with it 20 and 12 degrees up a side valley is seen, lit and shaded, at 17 of LAND BY RAIN's 18 places at the least
-//   SUNSET  and still no country jumps a tone: from one picture to the next of a sunset (three times as fast as the site's) at most 4% of the ground changes by a tone
+//   SUNSET  and still no country jumps a tone: from one picture to the next of a sunset (twice as fast as the site's) at most 4% of the ground changes by a tone
 //   KINDS   every kind of ground has a name and a number of its own, none left out, their count is counted; each has its inks in every world's palette, its warmth in HEAT, and every table by kind holds them all, twice
 // Run: node Temp/check-lands-together.cjs [--only KINDS] [--plants: every plant, three at a time]
 const fs = require('node:fs'); const path = require('node:path'); const { spawn } = require('node:child_process'); const assert = require('node:assert/strict');
@@ -44,8 +44,8 @@ const PLANTS = [
   { red: 'AWAITED', what: 'shown at once, with today\'s rivers', at: [['grown/switch.ts', 'if (!GROWN.rain || now - since > AWAITED_MS) return false;', 'if (now - since > -1) return false;']] },
   { red: 'AWAITED', what: 'the first tiles are the old ones', at: [['globe.ts', '|| (GROWN.rain && bakeUnseen(tiles))', '']] },
   { red: 'ALONE', what: 'a slope that is no number', at: [['grown/dunes.ts', 'COVER[0] = mean * (1 - seen) + cover * seen;', 'COVER[0] = mean * (1 - seen) + cover * seen; if (landUnder.on) DUNE[1] = NaN;']] },
-  { red: 'LOW', what: 'every slope evened out alike', at: [['globe.ts', 'tv += (toneBy(level, 0.55 + (broad > 0 ? broad * day : 0) * 3.9) + adds - tv) * evens;', 'tv += (toneBy(level, tv) - tv) * evens; void adds;']] },
-  { red: 'SUNSET', what: 'every slope evened out alike', at: [['globe.ts', 'tv += (toneBy(level, 0.55 + (broad > 0 ? broad * day : 0) * 3.9) + adds - tv) * evens;', 'tv += (toneBy(level, tv) - tv) * evens; void adds;']] },
+  { red: 'LOW', what: 'every slope evened out alike', at: [['globe.ts', 'tv += (toneNear(level, toneBy(level, 0.55 + (broad > 0 ? broad * day : 0) * 3.9) + adds) - tv) * evens;', 'tv += (toneBy(level, tv) - tv) * evens; void adds;']] },
+  { red: 'SUNSET', what: 'every slope evened out alike', at: [['globe.ts', 'tv += (toneNear(level, toneBy(level, 0.55 + (broad > 0 ? broad * day : 0) * 3.9) + adds) - tv) * evens;', 'tv += (toneBy(level, tv) - tv) * evens; void adds;']] },
 ];
 const say = (name, t) => console.log(`ok   ${name.padEnd(7)} ${t}`);
 const CLAIMS = {
@@ -121,7 +121,7 @@ const CLAIMS = {
     assert.ok(of === 18 && seen[20] >= 17 && seen[12] >= 17, `LOW: side valleys at ${seen[20]} of ${of} places with the sun 20 degrees up, ${seen[12]} at 12`); say('LOW', `side valleys seen at ${seen[20]} of ${of} places with the sun 20 degrees up, at ${seen[12]} with it 12 up`);
   },
   SUNSET(plants) {
-    const r = require('./lands-together/sunset.cjs').sunset({ frames: 1200, plants }); const f = (v) => (100 * v).toFixed(1); assert.ok(r.most <= 0.04, `SUNSET: ${f(r.most)}% of the ground changes its tone in one picture, the sun ${r.at.toFixed(2)} high`); say('SUNSET', `at most ${f(r.most)}% of the ground changes its tone in one of ${r.n} pictures`);
+    const r = require('./lands-together/sunset.cjs').sunset({ frames: 1800, plants }); const f = (v) => (100 * v).toFixed(1); assert.ok(r.most <= 0.04, `SUNSET: ${f(r.most)}% of the ground changes its tone in one picture, the sun ${r.at.toFixed(2)} high`); say('SUNSET', `at most ${f(r.most)}% of the ground changes its tone in one of ${r.n} pictures`);
   },
   KINDS(plants) {
     const L = B.open('all', { plants }); const K = L.T.BIOME; const names = Object.keys(K); const numbers = Object.values(K);

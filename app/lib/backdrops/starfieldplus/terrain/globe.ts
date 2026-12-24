@@ -43,7 +43,7 @@ import { GREENS, PATTERN_OF, SHADOW, SHADOW_FROM, SHADOW_WHOLE, fourInks, kindsO
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, twoLit, type Rest } from './rest';
 import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRun, coreAcross, coreAt, coresNear, glowAt, glowsAt, glows, lit as litSky, litNear, litRun, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type PlainSky } from './sunair';
-import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, lowBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
+import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, lowBy, toneBy, toneNear, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
@@ -1556,8 +1556,12 @@ function parentSlopes(t: Tile, i0: number, j0: number, fu: number, fv: number): 
   PS[2] = S[k + 2] * w00 + S[k + 5] * w10 + S[d + 2] * w01 + S[d + 5] * w11;
   PS[5] = R[k + 2] * w00 + R[k + 5] * w10 + R[d + 2] * w01 + R[d + 5] * w11;
 }
-/** THE LIE OF THE COUNTRY round a sample: the slope a tile BROAD_UP over this one has there (its samples lie some 60 cells apart), into BS; `own` as the sample's: the way from its parent's to its own. */
-const BROAD_UP = 5;
+/**
+ * THE LIE OF THE COUNTRY round a sample, into BS: the slope that tiles BROAD deep have there, or three over this one from so far out that it is no deeper itself; `own` as the sample's: the way from
+ * its parent's to its own. (On the ground, not so many cells wide in the picture: that slid over the land with every step, and the light with it.)
+ */
+const BROAD = 5;
+const broadOf = (level: number): number => Math.max(0, Math.min(BROAD, level - 3));
 const BS = new Float64Array(3);
 function broadSlopes(t: Tile, i0: number, j0: number, fu: number, fv: number, own: number, eight: boolean): void {
   BS[0] = BS[1] = BS[2] = 0;
@@ -1566,7 +1570,8 @@ function broadSlopes(t: Tile, i0: number, j0: number, fu: number, fv: number, ow
     if (share <= 0) continue;
     let p = t;
     let ups = 0;
-    while (ups < BROAD_UP + more && p.parent !== null) {
+    const to = broadOf(t.level - more);
+    while (p.level > to && p.parent !== null) {
       p = p.parent;
       ups += 1;
     }
@@ -2426,8 +2431,6 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       let hair = 0.5;
       let level = -1;
       let evens = 0;
-      let evenAt = -1;
-      let brightest = 4.99;
       faceOf(qx, qy, qz);
       const face = FA[0];
       const a = FA[1];
@@ -2572,7 +2575,6 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           level = 0.55 + (flat > 0 ? flat : 0) * 3.9;
           // (Of the lie of the country only: what a place adds to that by itself, a valley's side, a rib, keeps its light and shade, and has more of it the lower the sun.)
           evens = evenBy(mu) * skyS;
-          evenAt = level;
           if (evens > 0) {
             broadSlopes(t, i0, j0, fu, fv, own, eight);
             const bx = qx - kRelief * BS[0];
@@ -2586,7 +2588,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               LIT.side = side;
             } else broad = relit - (lit - (bx * Px + by * Py + bz * Pz) * flatUp) * RELIEF_SHADE * (read && mu > LEVEL_SUN ? 1 + (mu - LEVEL_SUN) * (cold ? TELL_SNOW : TELL) : 1);
             const adds = lowBy(mu, (relit - broad) * day * 3.9);
-            tv += (toneBy(level, 0.55 + (broad > 0 ? broad * day : 0) * 3.9) + adds - tv) * evens;
+            tv += (toneNear(level, toneBy(level, 0.55 + (broad > 0 ? broad * day : 0) * 3.9) + adds) - tv) * evens;
           }
         }
         if (darkens) {
@@ -2644,7 +2646,6 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               tv += (bands * 1.3 + 0.5) * closeIn;
               if (eight && steep > 1.1) tv -= 0.9 * closeIn;
               if (tv > 2.6) tv += (2.6 - tv) * closeIn;
-              brightest -= closeIn;
             } else {
               // (With the soft grain as well: one lit facet on a dark hillside was a smooth white oval.)
               if (tv > (read ? 3.7 : 2.9)) tv += ((read ? 3.7 : 2.9) - tv) * closeIn;
@@ -2661,19 +2662,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             if (soft > 0) tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn * (COMBED[biome] === 1 ? 0 : soft);
           }
           tv += shade * closeIn;
-          brightest -= 1.99 * closeIn;
         }
-        if (evens > 0) {
-          // (The darkest and the brightest a slope goes are held by its light as it truly is, between two tones too: held by the tone it is drawn in, all the dark slopes leapt by one as level ground's went down.)
-          const from = Math.max(1, Math.floor(level));
-          const is = Math.floor(tv) + level - from;
-          const least = mu <= 0.35 ? 0 : mu >= LEVEL_SUN ? 1 : (mu - 0.35) / (LEVEL_SUN - 0.35);
-          const held = is < least ? least : is > brightest ? brightest : is;
-          if (held !== is) {
-            tv = Math.floor(held) + MIDDLE;
-            evenAt = from + held - Math.floor(held);
-          }
-        }
+        // (A steep face's own shade and ledges, too.)
+        if (evens > 0) tv += (toneNear(level, tv) - tv) * evens;
         // (TERRAIN READABLE: with the sun well up the darkest a face goes is the shaded tone, never the one under it: near-black patches in full sun hid the shape.
         // Under a low one that tone stays: it is what tells the hills' far sides.)
         if (read && mu > 0.35) {
@@ -2742,7 +2733,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const sided = moonUp <= -0.02 || moonOn <= 0 ? 0 : Math.min(1, 0.25 + 0.75 * moonOn) * upBy(moonUp) * clear;
         sMoon[s] = moon === null ? 0 : SIDELESS + (sided - SIDELESS) * lead;
         sBase[s] = level < 0 ? tv : Math.max(1, Math.floor(level)) + MIDDLE;
-        sEven[s] = level < 0 ? tv : evenAt;
+        sEven[s] = level < 0 ? tv : level;
         sHair[s] = hair < 0 ? 0 : hair > 1 ? 1 : hair;
       }
       if (read) for (let m = 0; m < MOST_SUNS; m += 1) sWarm[s * MOST_SUNS + m] = WARM_AT[m] * (1 - part);
