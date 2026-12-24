@@ -175,12 +175,14 @@ export function makeAhead(seed: number): boolean {
   return true;
 }
 
+/** How long (ms) a picture's least may take. */
+const LEAST_MS = 8;
 /**
- * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over; `least` of them whatever the clock says). Returns whether
+ * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over; `least` of them if that is under `LEAST_MS`). Returns whether
  * there was nothing left to make (so a frame that made the last of it does nothing more).
  */
 export function workAhead(ms: number, now: () => number, least = 1): boolean {
-  const until = now() + ms;
+  const from = now();
   let worked = false;
   let pieces = 0;
   do {
@@ -190,7 +192,7 @@ export function workAhead(ms: number, now: () => number, least = 1): boolean {
     } else if ((!HOME.on && model !== null) || homeAhead(HOME_HEART)) return !worked;
     worked = true;
     pieces += 1;
-  } while (pieces < least || now() < until);
+  } while (now() - from < (pieces < least ? Math.max(ms, LEAST_MS) : ms));
   return false;
 }
 

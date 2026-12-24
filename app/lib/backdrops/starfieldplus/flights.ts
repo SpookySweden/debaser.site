@@ -35,6 +35,8 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
   const { camera } = state;
   const was = state.visit;
   const same = was !== null && was.system === k;
+  // (THE HOLE IS FAR: on the way to it the zoom is told in the hole's own small unit: a hundred million of those is no zoom of a sun's.)
+  const keeps = same && was.planet === planet && was.heart?.truly === undefined;
   // G1: the camera goes into this system's ruler now, so the flight starts from where it is in the numbers it ends in.
   if (!same) syncRuler(state, visitAt, starsOf(state) === 1 ? -1 : k);
   // Coming in from where the camera is: the orbit starts on the near side, a little above.
@@ -49,9 +51,9 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
     yaw,
     pitch,
     // The wheel's nearness is kept only while it stays on the same body: a new one starts where it fits the view.
-    zoom: same && was.planet === planet ? was.zoom : 1,
-    shown: same && was.planet === planet ? was.shown : 1,
-    swing: same && was.planet === planet ? was.swing : 0,
+    zoom: keeps ? was.zoom : 1,
+    shown: keeps ? was.shown : 1,
+    swing: keeps ? was.swing : 0,
     // Which repeat: where it is seen, less where it is (POWERS may have pushed it).
     ox: visitAt.x - system.x - state.sb.off[k * 3],
     oy: visitAt.y - system.y - state.sb.off[k * 3 + 1],
@@ -259,11 +261,14 @@ export function goToHeart(state: StarState, k: number, values: Values): void {
   // GRAND: from already nearer than it is come to, on in, not back out.
   const unit = visitDistance(state, visit, values, Number.isNaN(state.aim.x) ? Math.min(state.w, state.h) / 2 : state.aim.r, 1);
   const zoom = grandly(state) ? Math.min(1, Math.max(zoomLeast(state, visit, values) * 1.5, (Math.hypot(dx, dy, dz) * 0.8) / unit)) : 1;
-  Object.assign(visit, { yaw: Math.atan2(dx, dz), pitch: Math.max(-0.5, Math.min(-0.16, Math.atan2(dy, Math.hypot(dx, dz)))), zoom, shown: zoom, swing: 0, seconds: grandly(state) ? GRAND_SECONDS : HEART_SECONDS });
+  Object.assign(visit, { yaw: Math.atan2(dx, dz), pitch: Math.max(-0.5, Math.min(-0.16, Math.atan2(dy, Math.hypot(dx, dz)))), zoom, shown: zoom, swing: 0, seconds: grandly(state) ? heart.truly === undefined ? GRAND_SECONDS : Math.min(FAR_MOST, Math.max(GRAND_SECONDS, Math.log(Math.hypot(dx, dy, dz) / (unit * zoom)) / Math.log(1.25) / FAR_ROLLS)) : HEART_SECONDS });
 }
 /** How long the flight to the heart takes. */
 const HEART_SECONDS = 3;
 const GRAND_SECONDS = 6;
+/** THE HOLE IS FAR: the key goes the wheel's own way, so many of its rolls a second, in no more than so many seconds. */
+const FAR_ROLLS = 9;
+const FAR_MOST = 10;
 
 /** Back to the wide view: the drift's loop (flown back to) or, in RUSH, on along the way the camera faces. */
 export function leaveVisit(state: StarState): void {

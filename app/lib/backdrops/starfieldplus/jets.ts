@@ -104,6 +104,9 @@ export type JetsLook = {
   readonly light: number;
   /** How many times farther off than it is the heart is drawn, and its jets with it (`faraway.ts`; none given: as it is). */
   readonly away?: number;
+  /** THE HOLE IS FAR: how many times smaller its foot is than the rest of it says (1); and how long one unit is there, against the galaxy's (1). */
+  readonly foot?: number;
+  readonly unit?: number;
 };
 
 /** Draws them over what is there; says how many grains it drew. */
@@ -112,12 +115,13 @@ export function drawJets(pixels: Uint32Array, w: number, h: number, camera: Came
   if (!hasJets(heart.r) || light <= 0) return 0;
   const away = look.away ?? 1;
   const long = (JET_LONG * look.radius) / away;
-  const foot = (JET_FOOT * heart.r) / away;
-  const dark = grandRadius(heart.r) / away;
+  const foot = (JET_FOOT * heart.r) / away / (look.foot ?? 1);
+  const unit = look.unit ?? 1;
+  const dark = grandRadius(heart.r) / away / (look.foot ?? 1);
   const start = dark * CLEAR;
   const [halfW, halfH] = [w / 2, h / 2];
   const gone = look.clock * JET_SPEED;
-  const cells = (long * camera.focal) / Math.max(1, Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z));
+  const cells = (long * camera.focal) / Math.max(unit, Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z));
   const each = Math.round(JET_DOTS * Math.max(LEAST, Math.min(1, cells / ALL_FROM)));
   let drawn = 0;
   const view = grand.on ? grand.view : Math.cos(Math.atan(Math.hypot(halfW, halfH) / camera.focal) + 0.001);
@@ -151,8 +155,8 @@ export function drawJets(pixels: Uint32Array, w: number, h: number, camera: Came
     else {
       const [dx, dy, dz] = [x - camera.x, y - camera.y, z - camera.z];
       const depth = dx * camera.fx + dy * camera.fy + dz * camera.fz;
-      if (depth <= 1) continue;
-      near = depth < ARMS_NEAR;
+      if (depth <= unit) continue;
+      near = depth < ARMS_NEAR * unit;
       sx = halfW + ((dx * camera.rx + dy * camera.ry + dz * camera.rz) / depth) * camera.focal;
       sy = halfH - ((dx * camera.ux + dy * camera.uy + dz * camera.uz) / depth) * camera.focal;
     }
