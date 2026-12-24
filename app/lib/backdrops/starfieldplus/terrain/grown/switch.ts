@@ -8,8 +8,6 @@ import type { Land } from './pieces';
 
 /** OFF: today's land, cell for cell; nothing more is loaded and no helper is asked. */
 export const GROWN = { rain: false as boolean };
-/** CANYONS IN BEDS (`strata.ts`, which passes this on as its own `GROWN`; `canyon.ts`). OFF: the grown land as it is, sample for sample. It asks for `GROWN.rain` too. (Here, so that what draws the picture reads it and loads nothing of theirs.) */
-export const GROWN_BEDS = { beds: false as boolean };
 
 /** Where the camera is over a world: the place on the ground under it (a unit point in the planet's own frame) and how high it is (radii over the ground). */
 export type Over = { x: number; y: number; z: number; high: number };

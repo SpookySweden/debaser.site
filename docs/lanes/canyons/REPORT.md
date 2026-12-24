@@ -1,6 +1,6 @@
 # CANYONS IN BEDS: report (2026-12-24)
 
-**The shape is in, and it is off** (`GROWN.beds` of `terrain/grown/strata.ts`; the line itself stands in `switch.ts`, beside `GROWN.rain`, which it needs: in `strata.ts` the page would load the beds' laws while they are off). Nothing Luke sees has changed. It stands on LANDS TOGETHER BASE (5a2408204). The colours wait for the new ground: `bedAt` is their door.
+**The shape is in, and it is off** (`GROWN.beds`, passed on by `terrain/grown/strata.ts` and kept in `bedded.ts`, which imports nothing; it needs `GROWN.rain` too). Nothing Luke sees has changed. It stands on LANDS TOGETHER BASE (5a2408204). The colours wait for the new ground: `bedAt` is their door.
 
 **What he will see:** sand worlds, and the dry foothills of green ones, get ledges and walls that run level round every hill; a river in a narrow cut with the same beds on both banks. By light alone: no new colour. Where it rains nothing changes.
 

@@ -47,7 +47,8 @@ import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenB
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
-import { GROWN, GROWN_BEDS, growFor } from './grown/switch';
+import { GROWN as BEDS } from './grown/bedded';
+import { GROWN, growFor } from './grown/switch';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, landTurns, makeWorldTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
@@ -2519,8 +2520,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const upRaw = 1 / Math.sqrt(mx * mx + my * my + mz * mz);
             steep = ((ROCK_FROM - up) / ROCK_SPAN) * 0.6 + ((ROCK_FROM - upRaw) / ROCK_SPAN) * 0.7 - (1 - closeIn) * 2;
           }
-          const wall = GROWN_BEDS.beds && wallHere(t, k) ? Math.min(1, Math.max(0, (WALL_FROM - up) / WALL_SPAN)) * closeIn * day : 0;
-          if (GROWN_BEDS.beds && wallHere(t, k)) {
+          const wall = BEDS.beds && wallHere(t, k) ? Math.min(1, Math.max(0, (WALL_FROM - up) / WALL_SPAN)) * closeIn * day : 0;
+          if (BEDS.beds && wallHere(t, k)) {
             // (CANYONS IN BEDS: a wall the beds made shows by its light alone; rock's ink goes by the land without them.)
             const B = t.biomeSlope;
             const s0 = (Math.abs(B[k]) * w00 + Math.abs(B[k + 1]) * w10 + Math.abs(B[k + TL]) * w01 + Math.abs(B[k + TL + 1]) * w11) * (kRelief / RELIEF / (eight ? 3 : 1));

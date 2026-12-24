@@ -11,8 +11,8 @@ import { RUNS } from './canyon';
 import { clamp, read, smooth } from './grid';
 import type { Way } from './way';
 
-/** Its switch (`GROWN.beds`) is in `switch.ts`: what draws the picture reads it there, and loads nothing of this while it is off. */
-export { GROWN_BEDS as GROWN } from './switch';
+/** Its switch (`bedded.ts`). */
+export { GROWN } from './bedded';
 
 /** One bed's pair: from this height (in the pile) a soft one so thick, a hard one over it so thick, the hard one's share of the climb, and its ink (0 to 3). */
 type Bed = { z: number; soft: number; hard: number; tall: number; whole: number; ink: number };
