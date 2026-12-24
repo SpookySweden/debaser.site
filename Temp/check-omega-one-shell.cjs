@@ -135,10 +135,11 @@ if (on('2')) {
       ok(met.at !== null, `${at}: it is drawn`);
       const { cx, cy, r } = met.at;
       ok(met.at.true > 4 ? Math.abs(r / met.at.true - 1) < 0.02 : r < 4.2 && r > 1.4, `${at}: as large as it is, or a spark (${met.at.true.toFixed(2)} cells in truth, ${r.toFixed(2)} drawn)`);
-      const out = Math.max(1.5, r * 0.9);
+      // (A spark sits whole on its cells: up to half a cell from where its sun is, each way.)
+      const out = r < 4 ? 2.4 : r * 0.9;
       let [other, all] = [0, 0];
       for (let y = Math.max(0, Math.floor(cy - out)); y < Math.min(h, cy + out); y += 1) for (let x = Math.max(0, Math.floor(cx - out)); x < Math.min(w, cx + out); x += 1) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < out) { all += 1; if (with_[y * w + x] !== without[y * w + x]) other += 1; }
-      ok(other >= (r < 4 ? 2 : 0.3 * all), `${at}: and in the picture (${r.toFixed(1)} cells to its rim, ${other} of ${all} cells other than without it)`);
+      ok(other >= (r < 4 ? 3 : 0.3 * all), `${at}: and in the picture (${r.toFixed(1)} cells to its rim, ${other} of ${all} cells other than without it)`);
       steps.push({ at, r, ...measured(met.px, w, h, cx, cy, r) });
     }
     const first = steps[0], room = steps.filter((q) => q.r > 9);
