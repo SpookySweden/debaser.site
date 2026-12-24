@@ -71,8 +71,10 @@ const test = {
       for (const _ of pairLaid(at, was, now.wide, now.tall)) bites += 1;
       assert.ok(bites >= 4, `1 they are found over several pictures (${bites})`);
     }
-    assert.deepEqual(took, [13, 13, 13], `1 a new set takes the old one's place at the thirteenth picture (${took})`);
-    console.log(`1 the threads: ${pairs} specks in three sets, every twin the plain search's; each set in its place at the 13th picture`);
+    // (Where the map gathers gently half as many specks again are laid, in so much smaller bites: `FINER` in darkmatter.ts.)
+    const place = me.L('cyclical/rails.ts').gentleFrom(me.cosmos.cycle.n) ? 17 : 13;
+    assert.deepEqual(took, [place, place, place], `1 a new set takes the old one's place at picture ${place} (${took})`);
+    console.log(`1 the threads: ${pairs} specks in three sets, every twin the plain search's; each set in its place at picture ${place}`);
   },
   2() {
     const L = loader(ROOT, PLANTED);
