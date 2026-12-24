@@ -23,7 +23,7 @@ function blur(a, M, times = 1) {
 const unitOf = (kind) => lib('cyclical/layout.ts').RADIUS[kind] * (kind === 'dwarf' ? 1.5 : 1);
 /** `opts`: the numbers above; `each(step, maps)`: asked at the steps in `keep`. */
 function make(g, opts = {}) {
-  const o = { M: 512, dots: 400000, steps: 360, dt: 0.012, hair: 1, hidden: 0.07, shine: 0.32, gasy: 0.1, cold: 0.035, arm: 0.022, core: 0.12, turnOver: 0.98, thick: 1.9, /* the life: `young` 1: it begins as loose lumps falling together, no arms yet (they come between `armsFrom` and `armsBy`); `discs`: so many old suns as dots of their own; `guest`: a passing galaxy's weight, `at` when it is nearest, `gap` how near */ young: 0, armsFrom: 0, armsBy: 0.4, discs: 0, guest: 0, at: 1.2, gap: 0.8, pace: 1.5, fade: 0, /* what of the gas is left once it has settled (the rest is suns by then) */ gasTo: 0, blowTo: 0, births: 2.2, blow: 0.9, brake: 30, keep: [], ...opts };
+  const o = { M: 512, dots: 400000, steps: 360, dt: 0.012, hair: 1, hidden: 0.07, shine: 0.32, gasy: 0.1, cold: 0.035, arm: 0.022, core: 0.12, turnOver: 0.98, thick: 1.9, /* the life: `young` 1: it begins as loose lumps falling together, no arms yet (they come between `armsFrom` and `armsBy`); `discs`: so many old suns as dots of their own; `guest`: a passing galaxy's weight, `at` when it is nearest, `gap` how near */ young: 0, armsFrom: 0, armsBy: 0.4, discs: 0, guest: 0, at: 1.2, gap: 0.8, pace: 1.5, fade: 0, knots: 0, great: 0, /* what of the gas is left once it has settled (the rest is suns by then) */ gasTo: 0, blowTo: 0, births: 2.2, blow: 0.9, brake: 30, keep: [], ...opts };
   const { M } = o, N = o.dots, rnd = random((g.seed ^ 0x51f3) | 0), { fft2 } = lib('cyclical/fft.ts'), L = lib('cyclical/layout.ts'), F = lib('cyclical/field.ts');
   const spiral = g.kind === 'spiral', arms = g.arms, RU = unitOf(g.kind), cell = BOX / M, at = (v) => ((v / BOX + 0.5) * M);
   const normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(rnd() * TAU);
@@ -56,6 +56,8 @@ function make(g, opts = {}) {
     const heap = spiral ? 1 : 0.35 + 1.1 * Math.max(0, 0.5 + 0.5 * Math.tanh(1.5 * lump(X * 0.6, Z * 0.6)));
     old[i] = spiral ? Math.exp(-r / 0.3) * (0.62 + 0.75 * bump) * (1 - ease(0.95, 1.3, r)) + 0.5 * bar : s * heap;
   }
+  // The suns one can visit stand in crowds, and a crowd has weight: it draws the gas a little (`knots`).
+  if (o.knots) { const b = g.built(), n = b.structure.chart.core, a = new Float32Array(M * M); for (const v of b.systems.slice(0, n)) { const u = at(v.x / RU) | 0, w = at(v.z / RU) | 0; if (u >= 0 && w >= 0 && u < M && w < M && Math.hypot(v.x, v.z) > 0.2 * RU) a[w * M + u] += 1; } blur(a, M, Math.round(26 * (M / 512) ** 2)); let top = 0; for (const v of a) top = Math.max(top, v); for (let i = 0; i < M * M; i += 1) pot[i] -= (o.knots * a[i]) / top; }
   const ax = new Float32Array(M * M), az = new Float32Array(M * M);
   for (let y = 1; y < M - 1; y += 1) for (let x = 1; x < M - 1; x += 1) { const i = y * M + x; ax[i] = -(pot[i + 1] - pot[i - 1]) / (2 * cell); az[i] = -(pot[i + M] - pot[i - M]) / (2 * cell); }
 
@@ -76,7 +78,9 @@ function make(g, opts = {}) {
     vx[i] = (-pz[i] / r) * v + normal() * o.cold * 0.5; vz[i] = (px[i] / r) * v + normal() * o.cold * 0.5;
   }
   // The suns born on the way.
-  const MOST = 260000, sx = new Float32Array(MOST), sz = new Float32Array(MOST), svx = new Float32Array(MOST), svz = new Float32Array(MOST), born = new Float32Array(MOST); let suns = 0;
+  const MOST = 260000, sx = new Float32Array(MOST), sz = new Float32Array(MOST), svx = new Float32Array(MOST), svz = new Float32Array(MOST), born = new Float32Array(MOST), lot = new Float32Array(MOST); let suns = 0;
+  /* Suns are born in crowds, few of them great (`great` 1; 0: all alike): a crowd is who is born near by at about one time. */
+  const crowd = (x, z, t) => { let n = Math.imul(Math.floor(x / 0.055) + 911, 374761393) ^ Math.imul(Math.floor(z / 0.055) + 577, 668265263) ^ Math.imul(Math.floor(t / 0.16), 1274126177) ^ g.seed; n = Math.imul(n ^ (n >>> 13), 1103515245); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
   const each = o.gasy / N, spent = () => (o.gasTo ? 1 + (o.gasTo / o.gasy - 1) * ease(o.armsFrom * 0.5, o.armsBy * 0.8, time) : 1), blowNow = () => (o.blowTo ? o.blow + (o.blowTo - o.blow) * ease(o.armsFrom * 0.5, o.armsBy * 0.8, time) : o.blow), area = cell * cell, rho = new Float32Array(M * M), mx = new Float32Array(M * M), mz = new Float32Array(M * M), gx = new Float32Array(M * M), gz = new Float32Array(M * M), smooth = new Float32Array(M * M);
   const re = new Float64Array(M * M), im = new Float64Array(M * M), bubbles = [];
   const K = (i) => ((i < M / 2 ? i : i - M) * TAU) / BOX;
@@ -135,7 +139,7 @@ function make(g, opts = {}) {
     for (let i = 0; i < M * M; i += 1) to.gas[i] = (rho[i] * each) / area;
     blur(to.gas, M, 1);
     const put = (a, x, z, m) => { const u = at(x) - 0.5, v = at(z) - 0.5, X = Math.floor(u), Y = Math.floor(v); if (X < 0 || Y < 0 || X >= M - 1 || Y >= M - 1) return; const fx = u - X, fy = v - Y, k = Y * M + X; a[k] += m * (1 - fx) * (1 - fy); a[k + 1] += m * fx * (1 - fy); a[k + M] += m * (1 - fx) * fy; a[k + M + 1] += m * fx * fy; };
-    for (let i = 0; i < Math.min(suns, MOST); i += 1) { const age = time - born[i]; put(to.blue, sx[i], sz[i], ease(o.hidden * 0.3, o.hidden, age) * Math.exp(-age / o.shine)); if (age < 0.05) put(to.spark, sx[i], sz[i], 1 - age / 0.05); put(to.mid, sx[i], sz[i], Math.exp(-age / 0.9)); }
+    for (let i = 0; i < Math.min(suns, MOST); i += 1) { const age = time - born[i]; put(to.blue, sx[i], sz[i], ease(o.hidden * 0.3, o.hidden, age) * Math.exp(-age / o.shine) * (o.great ? 0.4 + 2.6 * lot[i] ** 3.4 : 1)); if (age < 0.05) put(to.spark, sx[i], sz[i], (1 - age / 0.05) * (o.great ? 0.12 + 7 * lot[i] ** 8 : 1)); put(to.mid, sx[i], sz[i], Math.exp(-age / 0.9)); }
     if (oldN) { to.old = new Float32Array(M * M); for (let i = 0; i < oldN; i += 1) put(to.old, qx[i], qz[i], 1); { const G = guestAt(time); if (G) for (let i = 0; i < oldN * o.guest * 0.5; i += 1) { const r = -0.05 * Math.log(rnd() * rnd() + 1e-9), t = rnd() * TAU; put(to.old, G.x + r * Math.cos(t), G.z + r * Math.sin(t) * 0.7, 1); } }
       blur(to.old, M, 6); }
     blur(to.blue, M, 2); blur(to.mid, M, 5); blur(to.spark, M, 1);
@@ -160,8 +164,8 @@ function make(g, opts = {}) {
       vx[i] = wx * spinC - wz * spinS; vz[i] = wx * spinS + wz * spinC;
       px[i] = x + vx[i] * dt; pz[i] = z + vz[i] * dt;
       const luck = spiral && X >= 0 && Y >= 0 && X < M && Y < M ? rich[Y * M + X] : 0.6, over = s / (o.thick * (1.45 - 0.75 * luck) * usual[ringOf(r)]);
-      if (over > 1 && step > 25 && rnd() < o.births * (o.fade ? Math.exp(-time / o.fade) : 1) * dt * Math.min(6, over * over) * 0.35 * (0.25 + 1.35 * luck)) {
-        const k = suns % MOST; suns += 1; sx[k] = px[i]; sz[k] = pz[i]; svx[k] = vx[i] + normal() * 0.022; svz[k] = vz[i] + normal() * 0.022; born[k] = time;
+      if (over > 1 && step > 25 && rnd() < o.births * (o.fade ? Math.exp(-time / o.fade) : 1) * dt * Math.min(6, over * over) * 0.35 * (o.great ? 0.05 + 2.1 * luck ** 1.8 : 0.25 + 1.35 * luck)) {
+        const k = suns % MOST; suns += 1; sx[k] = px[i]; sz[k] = pz[i]; svx[k] = vx[i] + normal() * 0.022; svz[k] = vz[i] + normal() * 0.022; born[k] = time; lot[k] = o.great ? crowd(px[i], pz[i], time) : 0.5;
         if (rnd() < 0.006) bubbles.push({ x: px[i], z: pz[i], until: time + 0.1, reach: 0.02 + 0.05 * rnd() ** 2, push: 4 * blowNow() });
       }
     }
@@ -193,6 +197,6 @@ module.exports = { unitOf, make, save, read, blur, BOX };
 if (require.main === module) {
   const opt = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? or : process.argv[i + 1]; };
   const t = Date.now(), g = who(Number(opt('n', 456)), Number(opt('patch', 5974))), over = {};
-  for (const k of ['M', 'dots', 'steps', 'gasy', 'cold', 'arm', 'thick', 'births', 'blow', 'brake', 'dt', 'hair', 'turnOver', 'hidden', 'shine', 'young', 'armsFrom', 'armsBy', 'discs', 'guest', 'at', 'gap', 'pace', 'fade', 'gasTo', 'blowTo']) if (opt(k, null) !== null) over[k] = Number(opt(k));
+  for (const k of ['M', 'dots', 'steps', 'gasy', 'cold', 'arm', 'thick', 'births', 'blow', 'brake', 'dt', 'hair', 'turnOver', 'hidden', 'shine', 'young', 'armsFrom', 'armsBy', 'discs', 'guest', 'at', 'gap', 'pace', 'fade', 'gasTo', 'blowTo', 'knots', 'great']) if (opt(k, null) !== null) over[k] = Number(opt(k));
   const t1 = Date.now(), m = make(g, over); save(process.argv[2], m); console.log(`${g.kind} ${g.seed}: known in ${t1 - t} ms, run in ${Date.now() - t1} ms, ${m.suns} suns born, ${m.bubbles} bubbles`);
 }

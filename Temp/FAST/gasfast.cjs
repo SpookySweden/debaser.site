@@ -9,7 +9,7 @@ const { lib, random } = require('../THE-VIEW/load.cjs');
 const G = require('../GALAXY/gas.cjs'), { who } = require('../GALAXY/who.cjs');
 const TAU = Math.PI * 2, { BOX, unitOf, blur } = G, now = () => performance.now();
 const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const RUN = { M: 256, dots: 40000, steps: 300, dt: 0.012, hidden: 0.11, shine: 0.5, gasy: 0.03, cold: 0.045, arm: 0.03, core: 0.12, turnOver: 0.98, thick: 1.6, births: 0.9, blow: 0.18, brake: 12, longest: 0.05 };
+const RUN = { M: 256, dots: 40000, steps: 300, dt: 0.012, hidden: 0.11, shine: 0.5, gasy: 0.03, cold: 0.045, arm: 0.03, core: 0.12, turnOver: 0.98, thick: 1.6, births: 0.9, blow: 0.18, brake: 12, longest: 0.05, /* as in `gas.cjs`: a crowd's luck; the life */ great: 0, gasTo: 0, blowTo: 0, fade: 0, young: 0, armsFrom: 0, armsBy: 0.4 };
 /* THE SAME FOR EVERYBODY. Browsers may differ in the last digit of a sine. So every beginning is rounded once, to a millionth: far coarser than that digit, far finer than anything seen. */
 const once = process.argv.includes('--unrounded') ? (v) => v : (v) => Math.round(v * 1048576) / 1048576;
 const wasm = () => new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(__dirname, 'gas.wasm')))).exports;
@@ -35,7 +35,9 @@ function makeFast(g, opts = {}, took = {}) {
   const f = (k, n) => new Float32Array(mem(), P(k), n), n = M * M;
   // In the kernel's own order: px pz vx vz lies pull still limit luck re im tr ti kr ki tw smooth tmp sx sz svx svz born bub.
   const [px, pz, vx, vz] = [0, 1, 2, 3].map((k) => f(k, N)), still = f(6, 2 * n), limit = f(7, n), luck = f(8, n), kr = f(13, n), ki = f(14, n), tw = f(15, M), normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(rnd() * TAU);
-  for (let i = 0; i < N;) { const r = Math.sqrt(rnd()) * 1.16, a = rnd() * TAU, X = r * Math.cos(a), Z = r * Math.sin(a); if (rnd() > Math.exp(-((r / 0.72) ** 2)) * ease(0.05, 0.2, r) + 0.1 * ease(0.1, 0.3, r) * (1 - ease(1, 1.16, r))) continue; if (rnd() > 0.55 + 0.45 * Math.tanh(1.6 * lump(X, Z))) continue; const R = Math.hypot(X, Z) || 1e-6, v = -speed(R) - W * R; px[i] = once(X); pz[i] = once(Z); vx[i] = once((-Z / R) * v + normal() * o.cold * 0.5); vz[i] = once((X / R) * v + normal() * o.cold * 0.5); i += 1; }
+  const lumps = Array.from({ length: o.young ? 11 : 0 }, () => { const r = 0.12 + 0.8 * Math.sqrt(rnd()), t = rnd() * TAU, w = 0.055 + 0.11 * rnd() ** 1.5; return { x: r * Math.cos(t), z: r * Math.sin(t), w, much: w * (0.6 + rnd()), vx: normal() * 0.2, vz: normal() * 0.2, turns: 0.35 + 0.5 * rnd() }; }), all = lumps.reduce((q, l) => q + l.much, 0);
+  for (let i = 0; i < N;) { if (o.young && rnd() < o.young) { let v = rnd() * all, k = 0; while (k < lumps.length - 1 && (v -= lumps[k].much) > 0) k += 1; const l = lumps[k], X = l.x + normal() * l.w, Z = l.z + normal() * l.w * 0.7, R = Math.hypot(X, Z) || 1e-6, V = -speed(R) * l.turns - W * R; px[i] = once(X); pz[i] = once(Z); vx[i] = once((-Z / R) * V + l.vx); vz[i] = once((X / R) * V + l.vz); i += 1; continue; }
+    const r = Math.sqrt(rnd()) * 1.16, a = rnd() * TAU, X = r * Math.cos(a), Z = r * Math.sin(a); if (rnd() > Math.exp(-((r / 0.72) ** 2)) * ease(0.05, 0.2, r) + 0.1 * ease(0.1, 0.3, r) * (1 - ease(1, 1.16, r))) continue; if (rnd() > 0.55 + 0.45 * Math.tanh(1.6 * lump(X, Z))) continue; const R = Math.hypot(X, Z) || 1e-6, v = -speed(R) - W * R; px[i] = once(X); pz[i] = once(Z); vx[i] = once((-Z / R) * v + normal() * o.cold * 0.5); vz[i] = once((X / R) * v + normal() * o.cold * 0.5); i += 1; }
   mark('the gas as it comes');
   for (let y = 1; y < M - 1; y += 1) for (let u = 1; u < M - 1; u += 1) { const i = y * M + u; still[2 * i] = once(-(b.pot[i + 1] - b.pot[i - 1]) / (2 * cell)); still[2 * i + 1] = once(-(b.pot[i + M] - b.pot[i - M]) / (2 * cell)); }
   for (let k = 0; k < M / 2; k += 1) { tw[2 * k] = Math.cos((TAU * k) / M); tw[2 * k + 1] = -Math.sin((TAU * k) / M); }
@@ -48,14 +50,18 @@ function makeFast(g, opts = {}, took = {}) {
   x.lay(); x.forces();
   const smooth = f(16, n), rings = Math.round(34 * BOX), usual = new Float32Array(rings), many = new Float32Array(rings), ring = (y, u) => Math.min(rings - 1, (Math.hypot((u + 0.5) * cell - BOX / 2, (y + 0.5) * cell - BOX / 2) / (BOX / 2)) * rings) | 0;
   for (let y = 0; y < M; y += 1) for (let u = 0; u < M; u += 1) { const r = ring(y, u); usual[r] += smooth[y * M + u]; many[r] += 1; }
-  for (let y = 0; y < M; y += 1) for (let u = 0; u < M; u += 1) { const i = y * M + u, r = ring(y, u); limit[i] = once(o.thick * (1.45 - 0.75 * b.rich[i]) * Math.max(0.0015, usual[r] / Math.max(1, many[r]))); luck[i] = once(o.births * o.dt * 0.35 * (0.25 + 1.35 * b.rich[i])); }
+  for (let y = 0; y < M; y += 1) for (let u = 0; u < M; u += 1) { const i = y * M + u, r = ring(y, u); limit[i] = once(o.thick * (1.45 - 0.75 * b.rich[i]) * Math.max(0.0015, usual[r] / Math.max(1, many[r]))); luck[i] = once(o.births * o.dt * 0.35 * (o.great ? 0.05 + 2.1 * b.rich[i] ** 1.8 : 0.25 + 1.35 * b.rich[i])); }
   mark('tables');
-  x.go(o.steps); mark(`${o.steps} steps`);
+  // What changes with time is set anew every few steps.
+  const alive = o.gasTo || o.blowTo || o.fade || o.armsFrom || o.armsBy !== 0.4 || o.young, S0 = Float32Array.from(still), L0 = Float32Array.from(luck);
+  const setAt = (time) => { const part = ease(o.armsFrom * 0.5, o.armsBy * 0.8, time), A = ease(o.armsFrom, o.armsBy, time), f12 = new Float32Array(mem(), at + 28, 12); if (o.gasTo) f12[7] = (each / (cell * cell)) * (1 + (o.gasTo / o.gasy - 1) * part); if (o.blowTo) f12[9] = o.blow + (o.blowTo - o.blow) * part; const st = f(6, 2 * n), lk = f(8, n), old = o.fade ? once(Math.exp(-time / o.fade)) : 1; for (let i = 0; i < 2 * n; i += 1) st[i] = S0[i] * A; if (o.fade) for (let i = 0; i < n; i += 1) lk[i] = L0[i] * old; };
+  if (!alive) x.go(o.steps); else for (let k = 0; k < o.steps; k += 5) { setAt((k + 2.5) * o.dt); x.go(Math.min(5, o.steps - k)); } mark(`${o.steps} steps`);
   const born = Math.min(260000, I()[3]), ox = x.room(born * 4), oz = x.room(born * 4); x.suns(ox, oz, o.longest); mark('where the suns have gone');
+  const bx = f(18, born), bz = f(19, born), crowd = (u, v, t) => { let q = Math.imul(Math.floor(u / 0.055) + 911, 374761393) ^ Math.imul(Math.floor(v / 0.055) + 577, 668265263) ^ Math.imul(Math.floor(t / 0.16), 1274126177) ^ g.seed; q = Math.imul(q ^ (q >>> 13), 1103515245); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
   const X = new Float32Array(mem(), ox, born), Z = new Float32Array(mem(), oz, born), when = f(22, born), lies = f(4, 4 * n), time = new Float32Array(mem(), at + 28, 12)[10], to = { gas: new Float32Array(n), blue: new Float32Array(n), spark: new Float32Array(n), mid: new Float32Array(n) };
   for (let i = 0; i < n; i += 1) to.gas[i] = (lies[4 * i] * each) / (cell * cell); blur(to.gas, M, 1);
   const put = (a, u, v, m) => { const k = (u = (u / BOX + 0.5) * M - 0.5, v = (v / BOX + 0.5) * M - 0.5, Math.floor(v) * M + Math.floor(u)); if (!(u >= 0 && v >= 0 && u < M - 1 && v < M - 1)) return; const p = u - Math.floor(u), q = v - Math.floor(v); a[k] += m * (1 - p) * (1 - q); a[k + 1] += m * p * (1 - q); a[k + M] += m * (1 - p) * q; a[k + M + 1] += m * p * q; };
-  for (let i = 0; i < born; i += 1) { const age = time - when[i]; put(to.blue, X[i], Z[i], ease(o.hidden * 0.3, o.hidden, age) * Math.exp(-age / o.shine)); if (age < 0.05) put(to.spark, X[i], Z[i], 1 - age / 0.05); put(to.mid, X[i], Z[i], Math.exp(-age / 0.9)); }
+  for (let i = 0; i < born; i += 1) { const age = time - when[i], lot = o.great ? crowd(bx[i], bz[i], when[i]) : 0, a = o.great ? 0.4 + 2.6 * lot ** 3.4 : 1; put(to.blue, X[i], Z[i], once(ease(o.hidden * 0.3, o.hidden, age) * Math.exp(-age / o.shine) * a)); if (age < 0.05) put(to.spark, X[i], Z[i], once((1 - age / 0.05) * (o.great ? 0.12 + 7 * lot ** 8 : 1))); put(to.mid, X[i], Z[i], once(Math.exp(-age / 0.9) * a)); }
   blur(to.blue, M, 2); blur(to.mid, M, 5); blur(to.spark, M, 1); mark('the maps');
   const last = f(0, N), digest = crypto.createHash('sha1').update(Buffer.from(last.buffer, last.byteOffset, N * 4)).update(Buffer.from(X.buffer, X.byteOffset, born * 4)).digest('hex').slice(0, 12);
   return { M, H: M, box: BOX, old: b.old, arm: b.arm, hair: null, ...to, suns: born, digest };
@@ -63,7 +69,7 @@ function makeFast(g, opts = {}, took = {}) {
 module.exports = { makeFast, RUN };
 if (require.main !== module) return;
 const opt = (k, or) => { const i = process.argv.indexOf(`--${k}`); return i === -1 ? or : process.argv[i + 1]; }, out = process.argv[2], g = who(456, Number(opt('patch', 5974))), over = {};
-for (const k of ['M', 'dots', 'steps', 'longest', 'dt']) if (opt(k, null) !== null) over[k] = Number(opt(k));
+for (const k of ['M', 'dots', 'steps', 'longest', 'dt', 'gasy', 'great', 'gasTo', 'blowTo', 'blow', 'fade', 'young', 'armsFrom', 'armsBy', 'arm']) if (opt(k, null) !== null) over[k] = Number(opt(k));
 const { png } = require('../THE-VIEW/load.cjs'), { packed, quick, S } = require('../GALAXY/fast.cjs'), { VIEWS, see } = require('../GALAXY/light.cjs'), { paint } = require('../GALAXY/looks.cjs');
 fs.mkdirSync(out, { recursive: true });
 /* `same`: the old way again, its gas a millionth warmer: how far two runs of the OLD way lie apart by themselves. */
