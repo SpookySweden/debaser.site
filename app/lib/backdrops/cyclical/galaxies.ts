@@ -61,6 +61,8 @@ export function patchSeed(u: number, n: number, c: number, r: number): number {
 
 /** The galaxy dot `i` of the web holds (`matter`: the cycle's matter, `u` and `n` its universe and cycle). */
 export function galaxySeed(u: number, n: number, matter: Species, i: number): number {
+  const own = matter.seeds?.[i] ?? 0;
+  if (own > 0) return own;
   const [c, r] = patchOf(matter.qx[i], matter.qy[i]);
   return patchSeed(u, n, c, r);
 }
@@ -91,8 +93,9 @@ export function specOfDot(cycle: Cycle & HolePlaces, matter: Species, i: number,
   const places = placesOf(cycle);
   const at = patchIndexOf(matter.qx[i], matter.qy[i]);
   const seat = places.seat[at];
-  const tilt = tiltOf(at);
-  const size = matter === cycle.matter ? sizeStepOf(traitsOf(cycle)[i]) : 0;
+  const trait = matter === cycle.matter ? traitsOf(cycle)[i] : 0;
+  const tilt = (matter.seeds?.[i] ?? 0) > 0 ? (((trait >> 3) & 31) * Math.PI) / 32 : tiltOf(at);
+  const size = sizeStepOf(trait);
   if (seat >= 0) return { kind: 'giant', heart: seatHeart(seatMass(cycle, seat)), tilt, size };
   const kind = KIND_IDS[places.kind[at]];
   return { kind, heart: heartOf(kind, seed), tilt, size };

@@ -1133,6 +1133,17 @@ export const ART_SLOTS = [
     brief: 'The picture a shared debaser.site link shows in WhatsApp, Discord and the like.',
   },
   {
+    id: 'omega-cover',
+    label: 'CYCLICAL OMEGA: COVER',
+    kind: 'portrait',
+    path: 'assets/projects/cyclical-omega.png',
+    shown: [[64, 64]],
+    k: 1,
+    fit: 'contain',
+    fallback: 'the empty dithered field (`SpriteSlot`), no file asked for until the build finds it',
+    brief: 'CYCLICAL OMEGA\'s cover, on PROJECTS and its own page. 64x64.',
+  },
+  {
     id: 'project-cover',
     label: 'PROJECT: NO COVER',
     kind: 'portrait',
