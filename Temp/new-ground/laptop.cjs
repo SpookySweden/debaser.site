@@ -43,12 +43,12 @@ function open(way) {
 const listing = (ts, clock) => { for (const { tiles: t } of ts.seen.values()) if (t.listing !== undefined && t.listing.list === null && !(t.listing.since < clock - 1.2)) return true; return false; };
 /** One flight: the times of its pictures (ms), and what the net set down. */
 async function flight(L, [, kind, nth, away, down], each = null, before = null, own = null) {
-  const { w, body } = worldOf(L, kind, nth), palette = paletteOf(L), place = placeOf(L, w), focal = Math.max(W, H) * 0.55, fov = Math.atan(H / 2 / focal);
+  const { w: made, body } = worldOf(L, kind, nth), w = own?.heat === undefined ? made : Object.assign(made, { sunHeat: own.heat }), palette = paletteOf(L), place = placeOf(L, w), focal = Math.max(W, H) * 0.55, fov = Math.atan(H / 2 / focal);
   const cam = L.T.makeCamera(...place.g, ...place.t, down ? 2.35 : away, 0.003), right = cross(place.t, place.g), up = own?.sun ?? 0.62, flat = Math.sqrt(1 - up * up);
   const sun = fine(place.g.map((v, i) => v * up + (-right[i] * 0.8 - place.t[i] * 0.6) * flat));
   const ts = Object.assign(L.T.makeTerrainState(), { riversAtOnce: true }), px = new Uint32Array(W * H), basis = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 };
   let clock = 1000;
-  const view = () => { L.T.cameraBasis(cam, basis); return { cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: 0xffa0c0c0, sun: 0xffe0f0ff, airHeight: body.air, palette, clock, manmade: false, fovHalf: fov, camera: { ...basis }, now: () => performance.now(), ...(own?.bakeMs ? { bakeMs: own.bakeMs } : {}), crispStep: 0, weather: null }; };
+  const view = () => { L.T.cameraBasis(cam, basis); return { cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: 0xffa0c0c0, sun: 0xffe0f0ff, airHeight: body.air, palette, clock, manmade: false, fovHalf: fov, camera: { ...basis }, now: () => performance.now(), ...(own?.bakeMs ? { bakeMs: own.bakeMs } : {}), crispStep: 0, weather: null, ...(own?.more?.({ g: place.g, t: place.t, right }) ?? {}) }; };
   const tick = (ms) => new Promise((r) => setTimeout(r, ms));
   for (let n = 0; n < 60; n += 1) L.T.cameraStep(cam, 1 / 60, fov);
   // (`own`: a flight of real.cjs's: how high and how fast along, picture by picture; `cold`: from the first picture there is.)

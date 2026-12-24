@@ -27,6 +27,7 @@ import { TONES } from './palette';
 import type { World } from './planet';
 import { BED, blockAt, GREAT, GREAT_LEVEL, ROCK, SAYS, WATERY, WIDE, bedsOf, cutOver, greatOf, pieceAt, standsOver, upWall, type Great } from './ground-great';
 import { GROUND } from './ground-on';
+import { D3, HOURS, MOON_ON, NOON, byDay, highOf, hourFrame, hourInk, mirrored, moonSides, stepOf, type HourFrame } from './ground-hour';
 
 /** Patches along a tile's side, and the places its numbers are kept at: two steps to a patch. */
 const S = 16;
@@ -126,6 +127,9 @@ export type NetView = {
   now: () => number;
   /** The most this picture may spend on nets (milliseconds; Infinity: all that is asked for). */
   ms: number;
+  /** Piece E: the mean heat of this world's suns (null: the hour isn't asked for); and THE HOUR itself, inside the air: how much of it there is (0 from far above to 1 low down), what it is made of, and the sky a level water mirrors toward a way of the world's frame. */
+  heat: number | null;
+  hour: { in: number; of: HourFrame; mirror: (x: number, y: number, z: number) => number } | null;
 };
 
 /** What a tile keeps to be drawn from. */
@@ -214,6 +218,8 @@ export type Net = {
   cu: number;
   cv: number;
   at0: number;
+  /** Its sides and shadows are the night's strongest light's (1), not the sun's. */
+  byMoon: number;
   /** Which shadows and which sun its own are of; the picture it was last drawn in. */
   cast: number;
   used: number;
@@ -309,7 +315,7 @@ function netOf(t: Tile): Net {
     t, sheet: s, at: new Float32Array(NN * 3), h: new Float32Array(NN), up: new Float32Array(NN), wet: new Float32Array(NN), upWet: new Float32Array(NN), over: new Float32Array(NN), upOver: new Float32Array(NN), lie: NONE, steep: new Float32Array(NN), upSteep: new Float32Array(NN), says: null, upSays: null, great: new Uint8Array(N2), lean: NONE, shoreLean: NONE, greatBy: [], slip: null, rise: null, waves: null, dark: new Float32Array(NN), lit: new Float32Array(NN), upLit: new Float32Array(NN), thrown: new Float32Array(NN), upThrown: new Float32Array(NN),
     pond: null, pondBy: [], upPond: null, kinds: [], share: null, upShare: null, low: new Float32Array(N2), top: new Float32Array(N2), peak: new Float32Array(N2), upPeak: new Float32Array(N2), how: new Uint8Array(N2), mask: new Uint8Array(N2), edges: new Uint8Array(N2), lake: new Float32Array(N2), upLake: new Float32Array(N2),
     broad: new Float32Array(N2), upBroad: new Float32Array(N2), tone: new Float32Array(N2), upTone: new Float32Array(N2), bend: new Float32Array(N2), gLow: new Float32Array(N2 / 4), gTop: new Float32Array(N2 / 4), gOne: new Uint8Array(N2 / 4), gBend: new Float32Array(N2 / 4), bBend: new Float32Array(16), bLow: new Float32Array(16), bTop: new Float32Array(16), bOne: new Uint8Array(16),
-    key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cu: 0, cv: 0, at0: -1, cast: NaN, used: V.frame, born: C.ms < 1e5 && o !== null ? V.clock : -1,
+    key: new Int32Array(N2).fill(-1), off: new Int32Array(N2), len: new Int32Array(N2), pool: NONE, fill: 0, turn: -1, cu: 0, cv: 0, at0: -1, byMoon: 0, cast: NaN, used: V.frame, born: C.ms < 1e5 && o !== null ? V.clock : -1,
   };
   const { at, h, up, wet, upWet, kinds } = b;
   const f = FACES[t.face];
@@ -753,9 +759,9 @@ const IN_SHADE = new Float32Array(M2 * M2);
 const UP_DARK = new Float32Array(NN);
 /** The land's light at each place of tile `t` as a map of `level` has it, without crumbs: from nought up it is sunlit (`sun`), or in the shade (`shade`). */
 /** The land's light at each place of tile `t` as a map of `level` has it, without crumbs: from nought up it is sunlit (`sun`), or in the shade (`shade`). */
-function lightOf(t: Tile, lie: Float32Array, level: number, sun: Float32Array, shade: Float32Array): void {
+function lightOf(t: Tile, lie: Float32Array, level: number, sun: Float32Array, shade: Float32Array, from: { Px: number; Py: number; Pz: number }): void {
   const steep = lift * steepOf(level), coarse = level < t.level ? 2 : 1, many = (N - 1) / coarse + 1 + 2 * PAST;
-  const { Px, Py, Pz } = V;
+  const { Px, Py, Pz } = from;
   const f = FACES[t.face], on = (t.side / (N - 1)) * coarse;
   for (let j = 0, k = 0, o = 0; j < many; j += 1) {
     const c = t.b0 + (j - PAST) * on;
@@ -943,7 +949,22 @@ function leanOf(q: Tile, a: number, c: number, sx: number, sy: number, sz: numbe
 /** A wall's light in five steps, from turned right away (-2) to turned right to the sun (2). */
 const leanStep = (to: number): number => (to > 0.6 ? 2 : to > 0.2 ? 1 : to > -0.15 ? 0 : to > -0.5 ? -1 : -2);
 /** Which shadows a tile has, and its parent's: one number. */
-const castOf = (t: Tile, o: Tile | null): number => (t.cast === null ? 0 : t.castAt) + (o === null || o.cast === null ? 0 : o.castAt) * 1.37;
+const castOf = (t: Tile, o: Tile | null): number => (lampOver(t) === null ? 0 : 0.37) + (t.cast === null ? 0 : t.castAt) + (o === null || o.cast === null ? 0 : o.castAt) * 1.37;
+/**
+ * ONE MAP OF SIDES AND SHADOWS A TILE (piece E): the sun's; and once its sun is down over all of it the night's strongest light's, where there is one. Nobody sees them change places: a sun that low throws nothing any more, and a moon's
+ * sides begin to show only a while after (`moonSides`). Asked of the tile's own broader one, so that a tile and its parent say the same.
+ */
+const LAMP_LEVEL = 5;
+function lampOver(t: Tile): { x: number; y: number; z: number } | null {
+  const lamp = C.hour?.of.lamp ?? null;
+  if (lamp === null) return null;
+  let q = t;
+  while (q.level > LAMP_LEVEL && q.parent !== null) q = q.parent;
+  const f = FACES[q.face], a = q.a0 + q.side / 2, c = q.b0 + q.side / 2, l = 1 / Math.sqrt(1 + a * a + c * c), wide = q.side * 0.75 * l;
+  const x = (f[0] + a * f[3] + c * f[6]) * l, y = (f[1] + a * f[4] + c * f[7]) * l, z = (f[2] + a * f[5] + c * f[8]) * l;
+  for (const s of (C.hour as NonNullable<NetView['hour']>).of.suns) if (x * s.x + y * s.y + z * s.z > -wide) return null;
+  return lamp;
+}
 const LEANS = new Int8Array(N2);
 const AMONG = new Int8Array(49);
 /** THE SUN'S PART of a net, again when its shadows have been worked out anew: how far the shadow stands over each place, and how a wall stands to the sun. What is cut by it is cut again. */
@@ -951,15 +972,17 @@ function shadeNet(b: Net): void {
   const { t, h, up, over, upOver, lit, upLit, thrown, upThrown, edges, tone, upTone, at, key, how, mask, low, top, broad, upBroad, gLow, gTop, gOne, bLow, bTop, bOne } = b;
   const o = t.parent;
   b.cast = castOf(t, o);
+  const lamp = lampOver(t), L = lamp === null ? V : { Px: lamp.x, Py: lamp.y, Pz: lamp.z };
+  b.byMoon = lamp === null ? 0 : 1;
   const mine = t.cast !== null && t.castAny ? t.cast : null;
   const its = o !== null && o.cast !== null && o.castAny ? o.cast : null;
   const ci = o === null ? 0 : (t.i & 1) * (N - 1);
   const cj = o === null ? 0 : (t.j & 1) * (N - 1);
   const light = GROUND.light;
   if (light) {
-    lightOf(t, b.lie, t.level, lit, b.dark);
+    lightOf(t, b.lie, t.level, lit, b.dark, L);
     if (o === null) { upLit.set(lit); UP_DARK.set(b.dark); }
-    else if (has(o)) {
+    else if (has(o) && (((o.sheet as Sheet).net as Net).byMoon === b.byMoon || (lampOver(o) === null) === (lamp === null))) {
       // (Its parent's as the parent has it: nothing to work out twice.)
       const p = (o.sheet as Sheet).net as Net;
       if (p.cast !== castOf(o, o.parent)) shadeNet(p);
@@ -967,12 +990,12 @@ function shadeNet(b: Net): void {
       for (let j = 0; j < N; j += 2) for (let i = 0, q = ((j >> 1) + y) * N + x; i < N; i += 2, q += 1) { upLit[j * N + i] = p.lit[q]; UP_DARK[j * N + i] = p.dark[q]; }
       asDrawn(upLit);
       asDrawn(UP_DARK);
-    } else lightOf(t, lieOf(t, o.level), o.level, upLit, UP_DARK);
+    } else lightOf(t, lieOf(t, o.level), o.level, upLit, UP_DARK, L);
   }
   if (light && b.slip !== null && b.rise !== null && b.waves !== null) {
     // (Which of its two sides is turned to the sun: the steep one falls to the east.)
-    const c = (NN >> 1) * 3, X = at[c], Y = at[c + 1], Z = at[c + 2], mu = X * V.Px + Y * V.Py + Z * V.Pz, r = Math.sqrt(X * X + Z * Z + 1e-9);
-    const east = (Z * (V.Px - mu * X) - X * (V.Pz - mu * Z)) / (r * Math.sqrt(Math.max(0.01, 1 - mu * mu)));
+    const c = (NN >> 1) * 3, X = at[c], Y = at[c + 1], Z = at[c + 2], mu = X * L.Px + Y * L.Py + Z * L.Pz, r = Math.sqrt(X * X + Z * Z + 1e-9);
+    const east = (Z * (L.Px - mu * X) - X * (L.Pz - mu * Z)) / (r * Math.sqrt(Math.max(0.01, 1 - mu * mu)));
     const away = -east, weak = 0.06 * (1 - smooth(Math.abs(away) / 0.35));
     // (Straight over them there is no side to tell.)
     for (const [L1, D1, level, every] of [[lit, b.dark, t.level, 1], [upLit, UP_DARK, t.level - 1, 2]] as const) {
@@ -1048,14 +1071,14 @@ function shadeNet(b: Net): void {
     edges[p] = is;
     if (b.great[p] === 2) {
       // (A GREAT STEP's wall, and its shore's, by which way it faces: down the land, and to the water, both off the one map that says where it stands.)
-      const e = (c0 + N + 1) * 3, X = at[e], Y = at[e + 1], Z = at[e + 2], mu = X * V.Px + Y * V.Py + Z * V.Pz, o = (c0 + N + 1) * SAYS;
+      const e = (c0 + N + 1) * 3, X = at[e], Y = at[e + 1], Z = at[e + 2], mu = X * L.Px + Y * L.Py + Z * L.Pz, o = (c0 + N + 1) * SAYS;
       // (Over so much ground, whatever map this is: off a fine tile's own next places a wall's light jumped from patch to patch, and stood in it as spikes.)
       const wide1 = Math.min(8, 1 << Math.max(0, t.level - GREAT_LEVEL + 1)), x0 = Math.max(0, i * 2 + 1 - wide1), x1 = Math.min(N - 1, i * 2 + 1 + wide1), y0 = Math.max(0, j * 2 + 1 - wide1), y1 = Math.min(N - 1, j * 2 + 1 + wide1), q0 = (j * 2 + 1) * N + x0, q1 = (j * 2 + 1) * N + x1, r0 = y0 * N + i * 2 + 1, r1 = y1 * N + i * 2 + 1;
       const turned = (c: number, sign: number): number => {
         const A = b.says as Float32Array, wa = (sign * (A[q1 * SAYS + c] - A[q0 * SAYS + c])) / ((x1 - x0) * (x1 - x0)), wc = (sign * (A[r1 * SAYS + c] - A[r0 * SAYS + c])) / ((y1 - y0) * (y1 - y0));
         const dx = wa * (at[q1 * 3] - at[q0 * 3]) + wc * (at[r1 * 3] - at[r0 * 3]), dy = wa * (at[q1 * 3 + 1] - at[q0 * 3 + 1]) + wc * (at[r1 * 3 + 1] - at[r0 * 3 + 1]), dz = wa * (at[q1 * 3 + 2] - at[q0 * 3 + 2]) + wc * (at[r1 * 3 + 2] - at[r0 * 3 + 2]);
         const long = Math.sqrt((dx * dx + dy * dy + dz * dz) * Math.max(0.01, 1 - mu * mu));
-        return long > 1e-12 ? (dx * (V.Px - mu * X) + dy * (V.Py - mu * Y) + dz * (V.Pz - mu * Z)) / long : NaN;
+        return long > 1e-12 ? (dx * (L.Px - mu * X) + dy * (L.Py - mu * Y) + dz * (L.Pz - mu * Z)) / long : NaN;
       };
       const id = (b.says as Float32Array)[o + 3] > IS_ROCK ? blockAt(X, Y, Z) : 0, lean = Math.max(-2, Math.min(2, leanStep(turned(0, -1)) + (id < -0.45 ? -1 : id > 0.45 ? 1 : 0))), wet = turned(WATERY, 1), shore = wet === wet ? leanStep(wet) : lean;
       LEANS[p] = lean;
@@ -1111,6 +1134,7 @@ function shadeNet(b: Net): void {
 type See = {
   type: 'see'; frame: number; clock: number; again: number; whole: boolean; family: Uint8Array; id: number; inks: Uint32Array; pools: boolean; ground: Record<string, boolean>;
   v: Pick<PaperView, 'width' | 'height' | 'SN' | 'GW' | 'Px' | 'Py' | 'Pz'>; c: Pick<NetView, 'focal' | 'cx' | 'cy' | 'D' | 'lift' | 'airLow' | 'hazeK' | 'hazeFrom' | 'farHaze' | 'skyline' | 'thick' | 'apart'> & { light: number[] };
+  hour: { in: number; of: HourFrame } | null;
   /** The camera in the world's frame: place, right, down, ahead. */
   cam: Float64Array; back: ArrayBuffer | null;
 };
@@ -1124,7 +1148,7 @@ const codes = (list: Iterable<Tile>): Int32Array => { const out: number[] = []; 
 
 /** Pieces noted down in place of being painted: a patch's own numbers (`HERE`, once for its pieces), then each piece: a head and its corners. */
 const NOTE = { on: false, P: NONE as Float32Array<ArrayBufferLike>, at: 0, patch: true };
-const HERE = 12;
+const HERE = 13;
 const EACH = 8;
 /** So many rows a hill may sink, and what it hid still be there. */
 const SINKS = 5;
@@ -1135,7 +1159,7 @@ function note(A: Float32Array, at: number, count: number, rise: number, what: nu
   let o = NOTE.at;
   if (NOTE.patch) {
     NOTE.patch = false;
-    P[o] = -1; P[o + 1] = PATCH.sun; P[o + 2] = PATCH.tone; P[o + 3] = PATCH.bare; P[o + 4] = PATCH.haze; P[o + 5] = PATCH.gi; P[o + 6] = PATCH.tall; P[o + 7] = PATCH.thin; P[o + 8] = PATCH.stand; P[o + 9] = PATCH.great; P[o + 10] = PATCH.near; P[o + 11] = PATCH.whole ? 1 : 0;
+    P[o] = -1; P[o + 1] = PATCH.sun; P[o + 2] = PATCH.tone; P[o + 3] = PATCH.bare; P[o + 4] = PATCH.haze; P[o + 5] = PATCH.gi; P[o + 6] = PATCH.tall; P[o + 7] = PATCH.thin; P[o + 8] = PATCH.stand; P[o + 9] = PATCH.great; P[o + 10] = PATCH.near; P[o + 11] = PATCH.whole ? 1 : 0; P[o + 12] = PATCH.moon;
     o += HERE;
   }
   P[o] = count; P[o + 1] = rise; P[o + 2] = what; P[o + 3] = kind; P[o + 4] = tint; P[o + 5] = shaded; P[o + 6] = bed; P[o + 7] = 0;
@@ -1148,7 +1172,7 @@ function lay(l: Laid): void {
   const { P, many } = l;
   for (let o = 0; o < many;) {
     if (P[o] < 0) {
-      PATCH.sun = P[o + 1]; PATCH.tone = P[o + 2]; PATCH.bare = P[o + 3]; PATCH.haze = P[o + 4]; PATCH.tall = P[o + 6]; PATCH.thin = P[o + 7]; PATCH.stand = P[o + 8]; PATCH.great = P[o + 9]; PATCH.near = P[o + 10]; PATCH.whole = P[o + 11] === 1;
+      PATCH.sun = P[o + 1]; PATCH.tone = P[o + 2]; PATCH.bare = P[o + 3]; PATCH.haze = P[o + 4]; PATCH.tall = P[o + 6]; PATCH.thin = P[o + 7]; PATCH.stand = P[o + 8]; PATCH.great = P[o + 9]; PATCH.near = P[o + 10]; PATCH.whole = P[o + 11] === 1; PATCH.moon = P[o + 12];
       const gi = P[o + 5] - WIDER;
       PATCH.gi = gi < 0 ? 0 : gi >= V.GW ? V.GW - 1 : gi;
       o += HERE;
@@ -1223,7 +1247,7 @@ export function makeNetHelper(world: World, post: (say: unknown, transfer: Array
       const W1 = s.v.width + 2 * wide, H1 = s.v.height + 2 * wide;
       if (pixels.length < W1 * H1) pixels = new Uint32Array(W1 * H1);
       const v = { ...s.v, width: W1, height: H1, GW: s.v.GW + 2 * WIDER, wt, world, frame: s.frame, clock: s.clock, told: false, pixels } as unknown as PaperView;
-      const c = { ...s.c, cx: s.c.cx + wide, cy: s.c.cy + wide, D: Math.hypot(cam[0], cam[1], cam[2]), CE: cam, M: ONE, now, ms: LAY_MS, blend: (from: number) => from } as unknown as NetView;
+      const c = { ...s.c, cx: s.c.cx + wide, cy: s.c.cy + wide, D: Math.hypot(cam[0], cam[1], cam[2]), CE: cam, M: ONE, now, ms: LAY_MS, heat: null, hour: s.hour, blend: (from: number) => from } as unknown as NetView;
       V = v;
       C = c;
       hueSun = NaN;
@@ -1231,7 +1255,7 @@ export function makeNetHelper(world: World, post: (say: unknown, transfer: Array
       if (DRAWN.length > 0) {
         const seen = new Set<Tile>();
         for (const t of DRAWN) for (let q: Tile | null = t, n = 0; q !== null && n < 3; q = q.parent, n += 1) seen.add(q);
-        castSome(wt, [...seen], V.Px, V.Py, V.Pz, V.clock, CASTS_MS, now, FAMILY, V.frame);
+        castSome(wt, [...seen], V.Px, V.Py, V.Pz, V.clock, CASTS_MS, now, FAMILY, V.frame, lampOver);
       }
       NOTE.on = true;
       NOTE.at = 0;
@@ -1325,10 +1349,10 @@ function tellHelper(): void {
     for (let k = 0; k < m; k += 1) { const t = GIVEN[k]; g.height.set(t.height, k * n); g.slope.set(t.slope, k * n * 3); g.biome.set(t.biome, k * n); g.born[k] = t.born; t.given = h.id; }
     h.say({ type: 'tiles', ...g }, [g.at.buffer, g.height.buffer, g.slope.buffer, g.biome.buffer, g.born.buffer] as ArrayBuffer[]);
   }
-  const { night, net, water, light, steps, great, folds } = GROUND, { width, height, SN, GW, Px, Py, Pz } = V, { focal, cx, cy, D, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart } = C, back = HELP.back;
+  const { night, net, water, light, steps, great, folds, hour } = GROUND, { width, height, SN, GW, Px, Py, Pz } = V, { focal, cx, cy, D, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart } = C, back = HELP.back;
   HELP.back = null;
   camIn(CAM, C);
-  h.say({ type: 'see', frame: V.frame, clock: V.clock, again: wt.again ?? 0, whole: wt.stale.length === 0, family: FAMILY, id: FAMILIES.id, inks: inks as Uint32Array, pools, ground: { night, net, water, light, steps, great, folds, inks: GROUND.inks }, v: { width, height, SN, GW, Px, Py, Pz }, c: { focal, cx, cy, D, lift: C.lift, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart, light: Array.from(C.light) }, cam: CAM.slice(0, 12), back } satisfies See, back === null ? [] : [back]);
+  h.say({ type: 'see', frame: V.frame, clock: V.clock, again: wt.again ?? 0, whole: wt.stale.length === 0, family: FAMILY, id: FAMILIES.id, inks: inks as Uint32Array, pools, ground: { night, net, water, light, steps, great, folds, inks: GROUND.inks, hour }, hour: C.hour === null ? null : { in: C.hour.in, of: C.hour.of }, v: { width, height, SN, GW, Px, Py, Pz }, c: { focal, cx, cy, D, lift: C.lift, airLow, hazeK, hazeFrom, farHaze, skyline, thick, apart, light: Array.from(C.light) }, cam: CAM.slice(0, 12), back } satisfies See, back === null ? [] : [back]);
 }
 /** So many tiles handed over a picture. */
 const GIVE_MOST = 48;
@@ -1470,9 +1494,20 @@ const tNear = new Float32Array(TAB + 2);
 /* ------------------------------------------------------------------ inks */
 
 /** The patch in hand: how a wall there stands to the sun, how much of its bed it shows, how much haze lies before it (in 80ths), whether all of it is in full day (1), and and which part of the sky it goes off into. */
-const PATCH = { sun: 0, tone: 0, bare: 0, haze: 0, gi: 0, tall: 0, thin: 1, stand: 1, great: 0, near: 0, whole: false };
+const PATCH = { sun: 0, tone: 0, bare: 0, haze: 0, gi: 0, tall: 0, thin: 1, stand: 1, great: 0, near: 0, whole: false, /** Its sides are a moon's. */ moon: 0 };
 /** The sun's height each step of the light stands for. */
 const SUN_AT = Float64Array.from({ length: SUNS + 1 }, (_, n) => NIGHT + ((DAY - NIGHT) * n) / SUNS);
+/** The height of the sun from which it is day all over, and the light's step at any: the hour's (ground-hour.ts) where there is one, else as they were. */
+let dayFrom = DAY;
+let hourly = false;
+const lightStep = (mu: number): number => (hourly ? stepOf(mu) : mu <= NIGHT ? 0 : mu >= DAY ? SUNS : (((mu - NIGHT) / (DAY - NIGHT)) * SUNS + 0.5) | 0);
+const highAt = (step: number): number => (hourly ? highOf(step) : SUN_AT[step]);
+function hourIn(): void {
+  hourly = C.hour !== null;
+  dayFrom = hourly ? NOON : DAY;
+  if (C.hour !== null && !NOTE.on) hourFrame(C.hour.of);
+  wetStamp += 1;
+}
 const MEMO = new Int32Array(8192);
 const MEMO1 = new Int32Array(8192);
 const MEMO2 = new Int32Array(8192);
@@ -1514,10 +1549,10 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
   const { tone, bare, haze, gi } = PATCH;
   const wall = what === 1;
   const k1 = what | (at << 2) | ((what === 3 ? 0 : shaded & 3) << 6) | (kind << 8) | (wall ? ((tone + 8) << 14) | (((bare * 4) | 0) << 19) : what === 3 ? shaded << 14 : 0) | (haze << 22);
-  const k2 = ((shaded >> 2) << 21) | (shaded > 3 ? Math.round(PATCH.near * 8) << 22 : 0) | sun | ((haze > 3 ? gi >> 3 : 0) << 7) | (1 << 20);
+  const k2 = ((shaded >> 2) << 21) | (shaded > 3 ? Math.round(PATCH.near * 8) << 22 : 0) | (PATCH.moon << 26) | sun | ((haze > 3 ? gi >> 3 : 0) << 7) | (1 << 20);
   const slot = Math.imul(k1 ^ Math.imul(k2, 0x9e3779b1), 0x85ebca6b) >>> 19;
   if (MEMO1[slot] === k1 && MEMO2[slot] === k2) return MEMO[slot];
-  const mu = SUN_AT[sun];
+  const mu = highAt(sun);
   let c: number;
   if (what === 3) c = wallInk(kind, at, shaded);
   else if (!wall) c = inks !== null && kind % BIOMES === BIOME.ROCK ? stoneOf(at) : raw((kind * TINTS + at) * PARTS);
@@ -1529,6 +1564,7 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
       c = bare >= 1 ? own : C.blend(c, own, ((bare * 4) | 0) / 4 + 0.125);
     }
   }
+  const plain = c;
   if (what === 3) c = wallLit(c, shaded & 7, at, sun === SUNS ? 1 : shadeBy(mu));
   else if (shaded === 1 || shaded > 3) c = cool(c, (GROUND.light && what !== 1 ? SHADE_DEEP + (shaded === 4 ? -SHADE_LEVEL : shaded === 5 ? SHADE_MOST : 0) * PATCH.near : 1) * (sun === SUNS ? 1 : shadeBy(mu)));
   else if (shaded === 2 && !wall) c = sunlit(c, sun === SUNS ? 1 : shadeBy(mu));
@@ -1536,6 +1572,7 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
     c = intoNight(c, kind, wall ? (tone > 0 ? 2 : 0) : 1, mu);
     if (wall && mu < SUN_GOES) c = C.blend(c, darker(intoNight(raw((kind * TINTS + 3) * PARTS), kind, 1, mu)), Math.min(1, (SUN_GOES - mu) / (SUN_GOES + SUN_GONE)));
   }
+  if (hourly && what !== 1 && sun < HOURS) c = C.blend(c, inHour(plain, what, at, shaded, sun), (C.hour as NonNullable<NetView['hour']>).in);
   const part = haze / 80;
   if (haze > 0) c = V.veil(c, V.hazeAt(gi, sun === SUNS ? 0.5 : mu, Math.max(0.04, part)), part);
   c |= 0;
@@ -1543,6 +1580,123 @@ function inkFor(what: number, kind: number, at: number, shaded: number, sun: num
   MEMO2[slot] = k2;
   MEMO[slot] = c;
   return c;
+}
+/** THE HOUR's own ink of a thing whose ink by day on level ground is `plain` (piece E): its sun's side and shadow as strong as that sun is, reddened by the air it comes through, going over to the light that is left. */
+const LITS = [0, 0, 0];
+const STEPS = [0, 0, 0];
+function inHour(plain: number, what: number, at: number, shaded: number, sun: number): number {
+  const wall = what === 3, foot2 = wall && (at === 1 || at >= 6), mu = highOf(sun), lamp = (C.hour as NonNullable<NetView['hour']>).of.lamp;
+  // (Which way a wall's foot faces makes it no lighter.)
+  const level = foot2 ? darker2(plain) : plain;
+  LITS[0] = PATCH.moon === 1 ? level : wall ? wallLit(plain, shaded & 7, at, 1) : shaded === 1 || shaded > 3 ? cool(plain, shadeOf(shaded)) : shaded === 2 ? sunlit(plain, 1) : level;
+  STEPS[0] = sun;
+  let moon = MOON_ON[2] as number;
+  if (PATCH.moon === 1 && lamp !== null) moon += ((wall ? MOON_ON[shaded & 7] : shaded === 0 ? MOON_ON[2] : shaded === 2 ? MOON_ON[4] : MOON_ON[0]) - moon) * moonSides(mu) * lamp.lead;
+  return hourInk(level, LITS, STEPS, moon);
+}
+const shadeOf = (shaded: number): number => (GROUND.light ? SHADE_DEEP + (shaded === 4 ? -SHADE_LEVEL : shaded === 5 ? SHADE_MOST : 0) * PATCH.near : 1);
+/**
+ * WATER IN THE HOUR: what the suns make of it, and over that the sky it mirrors, each cell by its own way of looking: the sky is asked at the corners of blocks of WET_W x WET_H cells, and goes evenly between them. `wetBy` takes a water in
+ * hand (false: it is day on it, and it is one ink), `wetInk` says a cell of it.
+ */
+const WET_W = 8;
+const WET_H = 4;
+const WET_TINTS = 9;
+let wetStamp = 0;
+let wetAt = new Int32Array(0);
+let wetInks = new Float32Array(0);
+/** ...and each water's cells in the dark, a block at a time as they are asked for. */
+const wetCells: Uint32Array[] = [];
+let wetBlock = new Int32Array(0);
+/** Per corner: whether it is this picture's, the sky it shows and how steeply one looks at it. */
+let wetSky = new Float64Array(0);
+let wetWide = 0;
+const WH = { key: -1, stamp: -1, wet: false, r: 0, g: 0, b: 0, gone: 0, haze: 0, hazeInk: 0, tint: 0, level: 0, ink: 0, share: 0, cells: new Uint32Array(0) as Uint32Array<ArrayBufferLike> };
+function wetBy(kind: number, tint: number, shaded: number, sun: number): boolean {
+  const key = sun | (tint << 7) | (kind << 11) | (shaded << 18) | (PATCH.haze << 21);
+  if (WH.key === key && WH.stamp === wetStamp && PATCH.gi === WH.level) return WH.wet;
+  const hour = C.hour as NonNullable<NetView['hour']>, plain = raw((kind * TINTS + tint) * PARTS);
+  WH.key = key; WH.stamp = wetStamp; WH.level = PATCH.gi; WH.tint = tint;
+  LITS[0] = PATCH.moon === 0 && (shaded === 1 || shaded > 3) ? cool(plain, shadeOf(shaded)) : plain;
+  STEPS[0] = sun;
+  WH.gone = sun >= HOURS || kind % BIOMES === BIOME.SEA_ICE ? 0 : byDay(plain, LITS, STEPS, true) * hour.in;
+  if (!(WH.wet = WH.gone > 0)) return false;
+  // (High up the hour is only partly in: what is not is the water as it was.)
+  const was = inkHere(kind, tint, shaded, sun), l = 1 - hour.in;
+  // (day x in + was x (1 - in), then the sky's part of it over that)
+  const k = 1 - WH.gone, d = hour.in - WH.gone;
+  WH.r = k <= 0 ? 0 : (D3[0] * d + (was & 255) * l) / k;
+  WH.g = k <= 0 ? 0 : (D3[1] * d + ((was >>> 8) & 255) * l) / k;
+  WH.b = k <= 0 ? 0 : (D3[2] * d + ((was >>> 16) & 255) * l) / k;
+  WH.haze = PATCH.haze / 80;
+  WH.hazeInk = PATCH.haze > 0 ? V.hazeAt(PATCH.gi, highOf(sun), Math.max(0.04, WH.haze)) : 0;
+  WH.ink = 0xff000000 | (Math.min(255, WH.b + 0.5) << 16) | (Math.min(255, WH.g + 0.5) << 8) | Math.min(255, WH.r + 0.5);
+  // (Its haze over both, what it is by day and the sky in it, at one go.)
+  const h = Math.min(1, WH.haze), g1 = WH.gone;
+  if (h > 0) {
+    const d1 = V.veil(WH.ink >>> 0, WH.hazeInk, h), s = 1 - g1 * (1 - h), a = (1 - g1) / s, b = (g1 * h) / s, i = WH.hazeInk;
+    WH.ink = 0xff000000 | (Math.min(255, ((d1 >>> 16) & 255) * a + ((i >>> 16) & 255) * b + 0.5) << 16) | (Math.min(255, ((d1 >>> 8) & 255) * a + ((i >>> 8) & 255) * b + 0.5) << 8) | Math.min(255, (d1 & 255) * a + (i & 255) * b + 0.5);
+  }
+  WH.share = Math.round(WH.gone * (1 - h) * 256);
+  const many = (Math.floor(W / WET_W) + 2) * (Math.floor(HH / WET_H) + 2);
+  wetWide = Math.floor(W / WET_W) + 2;
+  if (wetBlock.length < many * WET_TINTS) wetBlock = new Int32Array(many * WET_TINTS).fill(-1);
+  if ((wetCells[tint]?.length ?? 0) < W * HH) wetCells[tint] = new Uint32Array(W * HH);
+  WH.cells = wetCells[tint];
+  if (wetAt.length < many * (WET_TINTS + 1)) { wetAt = new Int32Array(many * (WET_TINTS + 1)).fill(-1); wetInks = new Float32Array(many * WET_TINTS * 3); wetSky = new Float64Array(many * 2); }
+  return true;
+}
+/** Water as it was before there was an hour, without its haze. */
+function inkHere(kind: number, tint: number, shaded: number, sun: number): number {
+  const mu = highOf(sun), c = raw((kind * TINTS + tint) * PARTS);
+  return intoNight(shaded === 1 || shaded > 3 ? cool(c, shadeOf(shaded) * shadeBy(mu)) : c, kind, 1, mu);
+}
+const WET_N = new Float64Array(3);
+function wetCorner(gx: number, gy: number, tint: number): number {
+  const g = gy * wetWide + gx, o = g * (WET_TINTS + 1), at = (g * WET_TINTS + tint) * 3;
+  if (wetAt[o + 1 + tint] === wetStamp) return at;
+  wetAt[o + 1 + tint] = wetStamp;
+  const M = CAM;
+  if (wetAt[o] !== wetStamp) {
+    wetAt[o] = wetStamp;
+    const u = (gx * WET_W - M[13]) / M[12], v = (gy * WET_H - M[14]) / M[12];
+    let x = M[9] + u * M[3] + v * M[6], y = M[10] + u * M[4] + v * M[7], z = M[11] + u * M[5] + v * M[8];
+    const l = 1 / Math.sqrt(x * x + y * y + z * z);
+    x *= l; y *= l; z *= l;
+    const b = x * M[0] + y * M[1] + z * M[2], disc = b * b - (M[0] * M[0] + M[1] * M[1] + M[2] * M[2] - 1), t = disc > 0 ? -b - Math.sqrt(disc) : -b;
+    let X = M[0] + x * t, Y = M[1] + y * t, Z = M[2] + z * t;
+    const n = 1 / Math.sqrt(X * X + Y * Y + Z * Z);
+    X *= n; Y *= n; Z *= n;
+    const into = Math.min(0, x * X + y * Y + z * Z);
+    wetSky[g * 2] = (C.hour as NonNullable<NetView['hour']>).mirror(x - 2 * into * X, y - 2 * into * Y, z - 2 * into * Z);
+    wetSky[g * 2 + 1] = -into;
+  }
+  const grass = inks !== null ? inks[BIOME.GRASS] : raw((BIOME.GRASS * TINTS + PLAIN) * PARTS);
+  mirrored(raw((WET_KIND(tint) * TINTS + tint) * PARTS), wetSky[g * 2], wetSky[g * 2 + 1], grass, WET_N);
+  wetInks[at] = WET_N[0];
+  wetInks[at + 1] = WET_N[1];
+  wetInks[at + 2] = WET_N[2];
+  return at;
+}
+/** (A water's ink goes by its tint alone.) */
+const WET_KIND = (_tint: number): number => BIOME.SHELF;
+function wetInk(x: number, y: number): number {
+  if (NOTE.on) return 1;
+  const b = ((y / WET_H) | 0) * wetWide + ((x / WET_W) | 0);
+  if (wetBlock[b * WET_TINTS + WH.tint] !== wetStamp) wetFill(b, WH.tint);
+  const c = WH.cells[y * W + x], a = WH.ink, k = WH.share, l = 256 - k;
+  return 0xff000000 | ((((a & 0xff00ff) * l + (c & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((a & 0xff00) * l + (c & 0xff00) * k) >>> 8) & 0xff00);
+}
+/** One block of a water in the dark, evenly between its four corners. */
+function wetFill(b: number, tint: number): void {
+  wetBlock[b * WET_TINTS + tint] = wetStamp;
+  const gx = b % wetWide, gy = (b / wetWide) | 0, p = wetCorner(gx, gy, tint), q = wetCorner(gx + 1, gy, tint), r = wetCorner(gx, gy + 1, tint), s = wetCorner(gx + 1, gy + 1, tint), A = wetInks, out = wetCells[tint];
+  const xe = Math.min(W, (gx + 1) * WET_W), ye = Math.min(HH, (gy + 1) * WET_H);
+  for (let y = gy * WET_H, fy = 0; y < ye; y += 1, fy += 1 / WET_H) {
+    let R = A[p] + (A[r] - A[p]) * fy + 0.5, G = A[p + 1] + (A[r + 1] - A[p + 1]) * fy + 0.5, B = A[p + 2] + (A[r + 2] - A[p + 2]) * fy + 0.5;
+    const dr = (A[q] + (A[s] - A[q]) * fy + 0.5 - R) / WET_W, dg = (A[q + 1] + (A[s + 1] - A[q + 1]) * fy + 0.5 - G) / WET_W, db = (A[q + 2] + (A[s + 2] - A[q + 2]) * fy + 0.5 - B) / WET_W;
+    for (let x = gx * WET_W, i = y * W + x; x < xe; x += 1, i += 1, R += dr, G += dg, B += db) out[i] = (B << 16) | (G << 8) | R;
+  }
 }
 /** What ice goes toward, deep in it (red, green, blue 58 118 178: FITS.md's fresh water). */
 const ICE_DEEP = 0xffb2763a | 0;
@@ -1965,14 +2119,16 @@ function piece(A: Float32Array, at: number, count: number, rise: number, what: n
     return;
   }
   const bySun = hueSun === hueSun && what === 0;
-  if (sunLow < DAY && sunHigh > NIGHT || (bySun && ownBySun(sunLow) !== ownBySun(sunHigh))) {
+  // (Two steps of the hour, side by side: nobody sees one from the other, so the piece has one.)
+  if (hourly ? stepOf(sunHigh) - stepOf(sunLow) > 1 : sunLow < DAY && sunHigh > NIGHT || (bySun && ownBySun(sunLow) !== ownBySun(sunHigh))) {
     dusk(A, at, count, z, from, to, what, kind, tint, shaded, bed);
     return;
   }
-  const sun = sunLow >= DAY ? SUNS : 0;
+  const sun = hourly ? stepOf((sunLow + sunHigh) / 2) : sunLow >= DAY ? SUNS : 0;
   const k = drawnAs(kind, hueByHeight && what === 0 ? tint : bySun ? ownBySun(sunLow) : 0);
   const ink = inkFor(what, k, what === 0 ? PLAIN : tint, shaded, sun);
   const label = what === 2 ? 100 : kind;
+  if (hourly && what === 2 && !noted && wetBy(k, tint, shaded, sun)) { cells(from, to, z, what, label, wetInk); return; }
   const out = px;
   if (above) {
     for (let x = from; x <= to; x += 1) {
@@ -2051,7 +2207,8 @@ function dusk(A: Float32Array, at: number, count: number, z: number, from: numbe
     let m = SUN.at + SUN.x * x + SUN.y * y;
     if (m < least) m = least;
     else if (m > most) m = most;
-    const sun = m <= NIGHT ? 0 : m >= DAY ? SUNS : (((m - NIGHT) / (DAY - NIGHT)) * SUNS + 0.5) | 0;
+    const sun = lightStep(m);
+    if (hourly && what === 2 && !NOTE.on && wetBy(plain, tint, shaded, sun)) return wetInk(x, y);
     const mine = by ? ownBySun(m) : 0;
     const k = (sun * 2 + mine) * 2 + wall;
     let q = RAMP[k];
@@ -2128,7 +2285,7 @@ function facesAway(A: Float32Array, at: number, count: number): boolean {
 const PARTS_OF = new Int32Array(12);
 function wallPiece(A: Float32Array, at: number, count: number, z: number, from: number, to: number, kind: number, tint: number, shaded: number, tall: number, mu: number): void {
   const rows = tall * PATCH.great * PATCH.tall, rock = (tint & 2) !== 0, lean = shaded === 1 || shaded > 3 ? Math.max(0, (tint >> 2) - 1) : tint >> 2; // (In a shadow one step darker, no more: which way it faces says the rest, or a shadow's end stood in a lit wall as a black block.)
-  const sun = mu <= NIGHT ? 0 : mu >= DAY ? SUNS : (((mu - NIGHT) / (DAY - NIGHT)) * SUNS + 0.5) | 0;
+  const sun = lightStep(mu);
   const own = drawnAs(kind, hueByHeight ? tint & 1 : hueSun === hueSun ? ownBySun(mu) : 0);
   const ground = inkFor(0, own, PLAIN, shaded, sun);
   if (rows <= WALL_FROM) { cells(from, to, z, 0, kind, () => ground); return; }
@@ -2915,7 +3072,8 @@ function patch(b: Net, p: number, k: number, wide: number, low: number, top: num
     const gi = ((((x * M[3] + y * M[4] + z * M[5]) / (fw > 1e-7 ? fw : 1e-7)) * M[12] + M[13]) / V.SN) | 0;
     PATCH.gi = gi < 0 ? 0 : gi >= V.GW ? V.GW - 1 : gi;
   } else PATCH.gi = 0;
-  PATCH.sun = hueSun !== hueSun && mu - t.side * 0.5 * (wide / (N - 1)) * 1.5 > DAY ? 1 : 0;
+  PATCH.sun = hueSun !== hueSun && mu - t.side * 0.5 * (wide / (N - 1)) * 1.5 > dayFrom ? 1 : 0;
+  PATCH.moon = b.byMoon;
   PATCH.tone = Math.round((b.tone[p] * m + b.upTone[p] * (1 - m)) * 8);
   PATCH.bare = STRATA.on && !V.told ? smooth((broad - BARE_FROM) / (BARE_FULL - BARE_FROM)) : 0;
   // (By how deep in the picture it lies, not how far off: toward the corners a wall stands taller than in the middle.)
@@ -3084,12 +3242,13 @@ function howFast(high: number): void {
 export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
   V = v;
   C = c;
-  inks = GROUND.inks && !v.told ? inksOf(v.world, v.pal, TONES) : null;
+  inks = GROUND.inks && !v.told ? inksOf(v.world, v.pal, TONES, c.heat) : null;
   SETTLE.on = GROUND.inks;
   familiesOf(v.pal, v.world, v.told, GROUND.water, inks);
   pools = GROUND.water && poolsOnly(v.world);
   STAMP.is += 1;
   SETTLE.is = STAMP.is;
+  hourIn();
   helped(bakeMs);
   if (SETTLE.on && bakeMs > 0 && !HELP.on) listSome(v.wt, bakeMs >= 1e5 ? Infinity : LIST_MS, c.now);
   INK.fill(0);
@@ -3115,7 +3274,7 @@ export function netAhead(v: PaperView, c: NetView, bakeMs: number): void {
   else if (bakeMs > 0 && DRAWN.length > 0 && DRAWN_OF.wt === v.wt) {
     const seen = new Set<Tile>();
     for (const t of DRAWN) for (let q: Tile | null = t, n = 0; q !== null && n < 3; q = q.parent, n += 1) seen.add(q);
-    castSome(v.wt, [...seen], v.Px, v.Py, v.Pz, v.clock, CAST_MS, c.now, FAMILY, v.frame);
+    castSome(v.wt, [...seen], v.Px, v.Py, v.Pz, v.clock, CAST_MS, c.now, FAMILY, v.frame, lampOver);
   }
 }
 /** Where there is no helper thread the world's list is made here, so much of it a picture (milliseconds). */
@@ -3181,6 +3340,7 @@ export function netDraw(v: PaperView, c: NetView): void {
   laid = LAID.on;
   const { D } = c;
   camIn(CAM, c);
+  hourIn();
   const list = NOTE.on ? null : laidFrom();
   sinks = NOTE.on ? SINKS : 0;
   // (Not by the small pictures that warm the code up out of sight: they are nowhere near.)

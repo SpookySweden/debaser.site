@@ -14,7 +14,7 @@ export type OtherSun = { x: number; y: number; r: number; dx: number; dy: number
 /** A world's second sun: the way to it (the frame `GlobeView.lx` is in), how bright each sun's side is, and its colour; and every other sun's disc in the picture. */
 export type SecondSun = { x: number; y: number; z: number; lit1: number; lit2: number; ink: number; discs?: readonly OtherSun[]; suns?: readonly SunThere[] };
 /** One of a world's other suns, in the picture or not: the way to it (the same frame), its colour, and how bright its light is there (`litShare`). */
-export type SunThere = { x: number; y: number; z: number; ink: number; lit: number };
+export type SunThere = { x: number; y: number; z: number; ink: number; lit: number; /** Its heat (0 to 1), by which its light has its colour (THE NEW GROUND, piece E). */ heat?: number };
 
 /** How much of a sun's own colour its light gives what it falls on: ground, and sky. */
 const GROUND_TINT = 0.85;

@@ -140,11 +140,12 @@ const WORTH = 5;
 
 const QUEUE: Tile[] = [];
 /** The tiles in view (and their parents) that want their shadows worked out, as many as `ms` allows: those with none first, the coarsest of them first. */
-export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: number, sz: number, clock: number, ms: number, now: () => number, family: Uint8Array, frame: number): void {
+export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: number, sz: number, clock: number, ms: number, now: () => number, family: Uint8Array, frame: number, /** Whose shadows a tile has, where that is not the sun's (THE NEW GROUND, piece E: by night a moon's). */ whose: ((t: Tile) => { x: number; y: number; z: number } | null) | null = null): void {
+  const old = (t: Tile): number => { const o = whose === null ? null : whose(t); return o === null ? stale(t, sx, sy, sz, clock) : stale(t, o.x, o.y, o.z, clock); };
   // (Begun on another world, or on ground baked again since: dropped.)
   if (work !== null && (work.wt !== wt || work.born !== work.t.born)) work = null;
   QUEUE.length = 0;
-  for (const t of seen) if (stale(t, sx, sy, sz, clock) > 0) QUEUE.push(t);
+  for (const t of seen) if (old(t) > 0) QUEUE.push(t);
   if (QUEUE.length === 0 && work === null) return;
   QUEUE.sort((p, q) => (p.cast === null ? 0 : 1) - (q.cast === null ? 0 : 1) || p.level - q.level || p.castAt - q.castAt);
   // (Nothing without any: no hurry.)
@@ -153,11 +154,12 @@ export function castSome(wt: WorldTiles, seen: readonly Tile[], sx: number, sy: 
   let next = 0;
   for (;;) {
     if (work === null) {
-      while (next < QUEUE.length && stale(QUEUE[next], sx, sy, sz, clock) === 0) next += 1;
+      while (next < QUEUE.length && old(QUEUE[next]) === 0) next += 1;
       if (next >= QUEUE.length) break;
       const t = QUEUE[next];
       next += 1;
-      work = { wt, t, born: t.born, row: 0, out: spare ?? new Float32Array(CASTS * CASTS), sx, sy, sz, rough: false, any: false };
+      const o = whose === null ? null : whose(t);
+      work = { wt, t, born: t.born, row: 0, out: spare ?? new Float32Array(CASTS * CASTS), sx: o?.x ?? sx, sy: o?.y ?? sy, sz: o?.z ?? sz, rough: false, any: false };
       spare = null;
     }
     castRow(work, family, frame, clock);

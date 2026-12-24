@@ -117,7 +117,7 @@ export function othersThere(system: StarSystem, at: Vec, time: number, fr: Axes,
   const l1 = lightOfSun(system.radius, kelvinOf(system.heat)) / Math.max(at.x * at.x + at.y * at.y + at.z * at.z, 1e-9);
   const lights = pair.map((comp) => ({ ...lightThere(comp, at, time) }));
   const most = Math.max(l1, ...lights.map((l) => l.l));
-  return lights.map(({ l, x, y, z }, c) => ({ x: x * fr.rx + y * fr.ry + z * fr.rz, y: -(x * fr.ux + y * fr.uy + z * fr.uz), z: x * fr.fx + y * fr.fy + z * fr.fz, ink: inkOf(pair[c].heat), lit: litShare(l / most) * (pair[c].shows ?? 1) }));
+  return lights.map(({ l, x, y, z }, c) => ({ x: x * fr.rx + y * fr.ry + z * fr.rz, y: -(x * fr.ux + y * fr.uy + z * fr.uz), z: x * fr.fx + y * fr.fy + z * fr.fz, ink: inkOf(pair[c].heat), lit: litShare(l / most) * (pair[c].shows ?? 1), heat: pair[c].heat }));
 }
 
 /** Which sky was drawn last into `scratch`, and how many bodies it listed (a click looks there for what is under it). */

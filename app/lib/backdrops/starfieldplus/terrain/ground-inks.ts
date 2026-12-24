@@ -10,6 +10,7 @@
 import { pixel } from '../../engine';
 import { BIOME, BIOMES } from './biome';
 import type { World } from './planet';
+import { inLight } from './sun-hue';
 
 type Rgb = readonly [number, number, number];
 const lin = (v: number): number => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
@@ -64,26 +65,76 @@ export function under(heat: number): Table {
   }
   return { ...live, fresh: at(FRESH, best), rock, crust };
 }
+/**
+ * EVERYTHING ONE SEES IS LIT BY ITS SUN (piece E; FITS.md, part 8, its table word for word): at twelve heats, red, green, blue. What lives has its ink as it is SEEN under that sun; what doesn't is its own colour times the
+ * sun's light. Even between the columns (in light), but for fresh water, whose hue alone is: how light it is is chosen last, for that very sun.
+ */
+const HEATS = [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1];
+const LIT_BY = {
+  fresh: [141, 89, 96, 112, 100, 113, 63, 82, 98, 66, 101, 125, 67, 109, 142, 60, 111, 158, 54, 111, 167, 57, 109, 177, 76, 116, 207, 93, 122, 234, 28, 37, 84, 30, 35, 87],
+  shallows: [166, 130, 119, 172, 147, 134, 167, 164, 151, 160, 169, 162, 151, 170, 172, 128, 173, 193, 112, 174, 208, 123, 171, 211, 134, 160, 199, 138, 156, 192, 140, 155, 192, 141, 155, 193],
+  sea: [96, 41, 61, 85, 56, 83, 58, 72, 91, 48, 75, 95, 45, 75, 102, 39, 72, 121, 34, 70, 136, 36, 70, 136, 45, 71, 136, 53, 70, 141, 56, 70, 148, 60, 69, 157],
+  deep: [61, 24, 38, 54, 34, 52, 36, 45, 57, 29, 47, 61, 27, 46, 66, 24, 44, 80, 22, 42, 92, 22, 43, 91, 27, 44, 89, 32, 44, 92, 33, 44, 96, 37, 43, 103],
+  snow: [252, 201, 184, 239, 206, 191, 224, 211, 197, 218, 213, 203, 215, 213, 209, 210, 214, 220, 206, 214, 230, 202, 214, 239, 199, 214, 246, 197, 215, 252, 196, 215, 255, 197, 215, 255],
+  ice: [172, 169, 171, 163, 173, 178, 153, 177, 183, 148, 179, 189, 146, 179, 195, 143, 180, 205, 140, 180, 214, 137, 180, 222, 135, 180, 229, 133, 180, 235, 132, 181, 240, 129, 181, 249],
+  salt: [255, 228, 218, 255, 228, 214, 255, 228, 203, 255, 229, 198, 253, 229, 202, 247, 230, 213, 242, 230, 222, 238, 230, 230, 234, 230, 237, 231, 231, 244, 228, 231, 249, 225, 231, 255],
+  sand: [229, 178, 144, 231, 178, 130, 225, 182, 122, 220, 186, 126, 219, 187, 132, 224, 196, 145, 226, 203, 157, 216, 198, 159, 206, 191, 158, 201, 190, 161, 199, 190, 165, 196, 191, 171],
+  crust: [234, 162, 90, 224, 166, 94, 211, 171, 98, 205, 174, 101, 204, 174, 104, 199, 175, 110, 196, 176, 116, 194, 177, 121, 157, 146, 103, 148, 139, 100, 153, 146, 107, 158, 154, 118],
+  soil: [179, 92, 56, 170, 94, 58, 159, 97, 60, 155, 97, 63, 153, 97, 65, 149, 98, 69, 146, 98, 72, 143, 98, 75, 141, 98, 78, 139, 98, 80, 137, 98, 82, 135, 98, 85],
+  rock: [122, 88, 83, 115, 91, 86, 95, 82, 79, 91, 81, 80, 90, 82, 83, 88, 82, 88, 86, 82, 92, 84, 82, 96, 83, 82, 99, 82, 82, 102, 81, 82, 104, 79, 82, 108],
+  grass: [93, 55, 65, 93, 55, 65, 132, 113, 48, 142, 136, 46, 137, 149, 55, 112, 159, 66, 112, 159, 66, 112, 159, 66, 140, 170, 71, 162, 180, 76, 177, 186, 79, 196, 192, 84],
+  straw: [92, 66, 55, 92, 66, 55, 151, 115, 58, 170, 136, 64, 171, 148, 72, 167, 154, 78, 167, 154, 78, 167, 154, 78, 184, 167, 88, 199, 180, 95, 201, 180, 97, 210, 186, 102],
+  moss: [73, 63, 71, 73, 63, 71, 124, 114, 82, 142, 134, 92, 147, 143, 104, 146, 148, 117, 146, 148, 117, 146, 148, 117, 161, 161, 122, 175, 174, 127, 185, 182, 132, 195, 189, 139],
+  marsh: [52, 34, 31, 52, 34, 31, 59, 46, 15, 75, 65, 19, 77, 74, 26, 73, 79, 29, 73, 79, 29, 73, 79, 29, 89, 89, 31, 101, 98, 32, 109, 104, 34, 120, 109, 36],
+  broad: [60, 29, 42, 60, 29, 42, 60, 46, 22, 72, 66, 24, 69, 77, 31, 37, 86, 39, 37, 86, 39, 37, 86, 39, 61, 95, 39, 77, 104, 38, 89, 109, 38, 104, 113, 40],
+  needle: [16, 10, 25, 16, 10, 25, 15, 13, 10, 36, 39, 25, 35, 50, 36, 20, 55, 53, 20, 55, 53, 20, 55, 53, 32, 67, 56, 41, 77, 58, 48, 83, 60, 59, 88, 66],
+} as const satisfies Record<string, readonly number[]>;
+type Lit = Record<keyof typeof LIT_BY, Rgb>;
+/** ...under a sun of any heat. */
+export function litBy(heat: number): Lit {
+  const h = Math.min(1, Math.max(0, heat));
+  let n = 1;
+  while (n < HEATS.length - 1 && h > HEATS[n]) n += 1;
+  const t = (h - HEATS[n - 1]) / (HEATS[n] - HEATS[n - 1]);
+  const out = {} as Lit;
+  for (const k of Object.keys(LIT_BY) as (keyof Lit)[]) { const r = LIT_BY[k], a = (n - 1) * 3; out[k] = between([r[a], r[a + 1], r[a + 2]], [r[a + 3], r[a + 4], r[a + 5]], t); }
+  // WATER LAST: the darkest that stands 1.6 from everything living (a hair more, so that the numbers' own rounding doesn't take it), never under 0.022.
+  const live = [out.grass, out.straw, out.moss, out.marsh, out.broad, out.needle].map(lightOf), least = (w: number): number => Math.min(...live.map((l) => times(w, l)));
+  let best = 0.022;
+  for (let w = 0.022; w <= 0.36; w += 0.001) { if (least(w) > least(best)) best = w; if (least(w) >= 1.63) { best = w; break; } }
+  out.fresh = at(out.fresh, best);
+  return out;
+}
 /** What is of the world's own stone: its hue may lean so far to the colour the world has (`own`), its lightness never. */
 const STONE: readonly number[] = [BIOME.SAND, BIOME.HOT_DESERT, BIOME.DUNES, BIOME.ROCK, BIOME.BASALT, BIOME.ASH, BIOME.RUST, BIOME.REGOLITH, BIOME.MARE, BIOME.METAL];
 const LEANS = 0.22;
-const kept = new WeakMap<World, { of: Uint32Array; inks: Uint32Array }>();
+const kept = new WeakMap<World, { of: Uint32Array; heat: number; inks: Uint32Array }>();
 /** Where in them fresh water's stands. */
 export const FRESH_AT = BIOMES * 2;
 /** A world's inks, one to each kind of ground (biome.ts), as the net draws them on level ground in plain light. */
-export function inksOf(w: World, own: Uint32Array, tones: number): Uint32Array {
+export function inksOf(w: World, own: Uint32Array, tones: number, heat: number | null = null): Uint32Array {
   const was = kept.get(w);
-  if (was !== undefined && was.of === own) return was.inks;
+  if (was !== undefined && was.of === own && was.heat === (heat ?? -1)) return was.inks;
   const T = under(w.sunHeat ?? 0.4);
   const say: Record<number, Rgb> = {
     [BIOME.DEEP]: DEEP, [BIOME.SEA]: SEA, [BIOME.SHELF]: SHALLOWS, [BIOME.SEA_ICE]: at(ICE, 0.36), [BIOME.SAND]: SAND, [BIOME.GRASS]: T.grass, [BIOME.SAVANNA]: T.straw, [BIOME.HOT_DESERT]: SAND, [BIOME.COLD_DESERT]: T.crust, [BIOME.FOREST]: T.broad,
     [BIOME.BOREAL]: T.needle, [BIOME.JUNGLE]: at(T.broad, lightOf(T.broad) * 0.8), [BIOME.WETLAND]: T.marsh, [BIOME.TUNDRA]: T.moss, [BIOME.ICE]: ICE, [BIOME.SNOW]: SNOW, [BIOME.ROCK]: T.rock, [BIOME.BASALT]: BASALT, [BIOME.LAVA]: LAVA,
     [BIOME.ASH]: ASH, [BIOME.METAL]: [150, 156, 170], [BIOME.MIRROR]: [186, 200, 214], [BIOME.RUST]: SOIL, [BIOME.REGOLITH]: [168, 162, 158], [BIOME.MARE]: BASALT, [BIOME.DUNES]: SAND, [BIOME.SALT]: SALT,
   };
+  // (Piece E: under a sun of `heat`, all of it lit by that sun.)
+  if (heat !== null) {
+    const L = litBy(heat), by = (c: Rgb): Rgb => { const v = inLight(pixel(...(c as [number, number, number])), heat); return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255]; };
+    Object.assign(T, { fresh: L.fresh });
+    for (const b of [BIOME.BASALT, BIOME.ASH, BIOME.METAL, BIOME.MIRROR, BIOME.REGOLITH, BIOME.MARE]) say[b] = by(say[b]);
+    Object.assign(say, {
+      [BIOME.DEEP]: L.deep, [BIOME.SEA]: L.sea, [BIOME.SHELF]: L.shallows, [BIOME.SEA_ICE]: at(L.ice, 0.36), [BIOME.SAND]: L.sand, [BIOME.GRASS]: L.grass, [BIOME.SAVANNA]: L.straw, [BIOME.HOT_DESERT]: L.sand, [BIOME.COLD_DESERT]: L.crust, [BIOME.FOREST]: L.broad,
+      [BIOME.BOREAL]: L.needle, [BIOME.JUNGLE]: at(L.broad, lightOf(L.broad) * 0.8), [BIOME.WETLAND]: L.marsh, [BIOME.TUNDRA]: L.moss, [BIOME.ICE]: L.ice, [BIOME.SNOW]: L.snow, [BIOME.ROCK]: L.rock, [BIOME.RUST]: L.soil, [BIOME.DUNES]: L.sand, [BIOME.SALT]: L.salt,
+    });
+  }
   for (const b of STONE) { const c = own[(b + BIOMES) * tones + 2], ink = say[b]; say[b] = at(between(ink, [c & 255, (c >>> 8) & 255, (c >>> 16) & 255], LEANS), lightOf(ink)); }
   const out = new Uint32Array(BIOMES * 2 + 1);
   for (let b = 0; b < BIOMES; b += 1) out[b] = out[b + BIOMES] = pixel(...(say[b] as [number, number, number]));
   out[FRESH_AT] = pixel(...(T.fresh as [number, number, number]));
-  kept.set(w, { of: own, inks: out });
+  kept.set(w, { of: own, heat: heat ?? -1, inks: out });
   return out;
 }

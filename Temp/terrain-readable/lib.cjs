@@ -18,7 +18,7 @@ const hook = () => { if (!fs.existsSync(HOOK)) throw new Error('styles: Temp/gro
 const text = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 /** The files that only draw: a world's list is not made from them. */
-const DRAWS = /^(globe|paper|paper-sheet|paper-shadow|ground-net|ground-great|ground-inks|ground-on|camera|index|raycast|palette|hue|sunair|atmosphere|nightlight|seaglass|skycover|two|rest|read|bake-thread|bake-boot|bake-thread\.worker|dither|time|heights)\.ts$/;
+const DRAWS = /^(globe|paper|paper-sheet|paper-shadow|ground-net|ground-great|ground-inks|ground-hour|sun-hue|ground-on|camera|index|raycast|palette|hue|sunair|atmosphere|nightlight|seaglass|skycover|two|rest|read|bake-thread|bake-boot|bake-thread\.worker|dither|time|heights)\.ts$/;
 const LISTING = 'l.steps = listSteps(wt.world, wt.rivers);';
 let loads = 0;
 globalThis.KEPT_LIST = function* (from, world, steps) {
@@ -132,6 +132,8 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
   if (over[path.join(TERRAIN, 'sunair.ts')] !== undefined) L.Air = get(path.join(TERRAIN, 'sunair.ts'));
   // (The light that is left, the same.)
   if (over[path.join(TERRAIN, 'nightlight.ts')] !== undefined) L.Night = get(path.join(TERRAIN, 'nightlight.ts'));
+  // (THE NEW GROUND, piece E: the hour, and what a sun's heat does to all one sees.)
+  if (over[path.join(TERRAIN, 'ground-hour.ts')] !== undefined) { L.HOUR = get(path.join(TERRAIN, 'ground-hour.ts')); L.HUE_SUN = get(path.join(TERRAIN, 'sun-hue.ts')); L.INKS = get(path.join(TERRAIN, 'ground-inks.ts')); }
   // (The sea at dusk, the same.)
   if (over[path.join(TERRAIN, 'seaglass.ts')] !== undefined) L.Glass = get(path.join(TERRAIN, 'seaglass.ts'));
   fs.rmSync(dir, { recursive: true, force: true });
