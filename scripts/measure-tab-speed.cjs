@@ -4,9 +4,11 @@
  * nothing. Compare runs made on the same kind of machine only.
  *
  *   node Temp/run-mock-drive.cjs scripts/measure-tab-speed.cjs --built          (the BUILT site: the dev server says nothing)
+ *   ... --no-tile      leave out the still-background runs (half the time)
  *
  * Lands on /forum, waits for the page to go quiet, then presses FORUM > PROJECTS > MEDIA > DOCS > STREAM > FORUM twice: the
  * first round is COLD (never been there in this tab), then three WARM ones, of which the middle value is printed. For each press:
+ *   lit      ms until the pressed key is painted lit
  *   shown    ms until the new page is painted (its own hidden heading is there)
  *   settled  ms until the page's words last changed (what was still arriving or being read)
  *   busy     ms of long tasks (the processor blocked) in that time
@@ -120,15 +122,20 @@ async function press(browser, page, target, open, seen) {
     const nav = document.querySelector('nav[aria-label="Modules"]');
     nav.dataset.kept = 'yes';
     const t0 = performance.now();
-    const m = { shown: null, changed: 0, length: document.body.textContent.length, busy: 0 };
+    const m = { lit: null, shown: null, changed: 0, length: document.body.textContent.length, busy: 0 };
     window.__tab = m;
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) if (entry.startTime + entry.duration > t0) m.busy += entry.duration;
     }).observe({ type: 'longtask' });
     let painting = false;
+    let lighting = false;
     const tick = () => {
       const now = performance.now() - t0;
       const words = document.body.textContent;
+      if (!lighting && document.querySelector(`nav[aria-label="Modules"] a[href="${href}"]`)?.classList.contains('module-on')) {
+        lighting = true;
+        requestAnimationFrame(() => requestAnimationFrame(() => (m.lit = performance.now() - t0)));
+      }
       if (!painting && location.pathname === href && [...document.getElementsByTagName('h1')].some((h) => h.textContent === heading)) {
         painting = true;
         // Two frames on, the new page is on the glass.
@@ -150,7 +157,7 @@ async function press(browser, page, target, open, seen) {
   await page.waitForFunction(() => window.__tab.shown !== null, null, { timeout: 30000 });
   const trace = await browser.stopTracing();
   await quiet(page, open);
-  const result = await page.evaluate(() => ({ shown: Math.round(window.__tab.shown), settled: Math.round(window.__tab.changed), busy: Math.round(window.__tab.busy), frameKept: document.querySelector('nav[aria-label="Modules"]')?.dataset.kept === 'yes', nodes: document.getElementsByTagName('*').length }));
+  const result = await page.evaluate(() => ({ lit: window.__tab.lit === null ? -1 : Math.round(window.__tab.lit), shown: Math.round(window.__tab.shown), settled: Math.round(window.__tab.changed), busy: Math.round(window.__tab.busy), frameKept: document.querySelector('nav[aria-label="Modules"]')?.dataset.kept === 'yes', nodes: document.getElementsByTagName('*').length }));
   return { ...result, work: work(trace), requests: [...seen] };
 }
 
@@ -166,7 +173,7 @@ function said(requests) {
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio', '--disable-audio-output'] });
   try {
-    for (const [profile, backdrop] of PROFILES.flatMap((p) => [[p, 'starfieldplus'], [p, 'tile']])) {
+    for (const [profile, backdrop] of PROFILES.flatMap((p) => (args.includes('--no-tile') ? ['starfieldplus'] : ['starfieldplus', 'tile']).map((b) => [p, b]))) {
       console.log(`\n===== ${profile.name}, background ${backdrop.toUpperCase()} =====`);
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       await context.addInitScript(seed(backdrop));
@@ -219,7 +226,7 @@ function said(requests) {
           const rows = pick(list);
           const n = (value) => String(middle(rows.map(value))).padStart(5);
           const part = (group) => middle(rows.map((r) => r.work?.[group] ?? -1));
-          console.log(`${key.padEnd(9)} shown ${n((r) => r.shown)} ms  settled ${n((r) => r.settled)} ms  busy ${n((r) => r.busy)} ms  | work: script ${part('script')}, style ${part('style')}, layout ${part('layout')}, paint ${part('paint')}, cleanup ${part('cleanup')}, other ${part('other')}  | frame kept: ${rows[0].frameKept ? 'yes' : 'no'}, ${rows[0].nodes} elements`);
+          console.log(`${key.padEnd(9)} lit ${n((r) => r.lit)} ms  shown ${n((r) => r.shown)} ms  settled ${n((r) => r.settled)} ms  busy ${n((r) => r.busy)} ms  | work: script ${part('script')}, style ${part('style')}, layout ${part('layout')}, paint ${part('paint')}, cleanup ${part('cleanup')}, other ${part('other')}  | frame kept: ${rows[0].frameKept ? 'yes' : 'no'}, ${rows[0].nodes} elements`);
           if (label === 'COLD' || key === 'MEDIA') console.log(`            ${said(rows[0].requests)}`);
           for (const r of rows[0].requests.filter((r) => r.kind === 'ask').sort((a, b) => b.ms - a.ms).slice(0, 4)) console.log(`            ask: ${r.url} ${r.ms} ms ${Math.round(r.kb)} KB`);
         }
