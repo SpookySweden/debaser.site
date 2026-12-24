@@ -22,5 +22,7 @@ function build() {
   for (const code of [helper, main]) new Function(code); // (a slip of the pen is told here and not in the browser)
   return html.replace('<!--CODE-->', () => `<script>window.STAMP = ${JSON.stringify(require('node:crypto').createHash('sha1').update(['num.cjs', 'make.cjs', 'quick/make.cjs', 'quick/sums.wasm.cjs'].map((f) => fs.readFileSync(path.join(HERE, '..', f), 'utf8')).join()).digest('hex').slice(0, 10))}; window.HELPER = ${safe(JSON.stringify(helper))};</script>\n<script>${safe(main)}</script>`);
 }
-module.exports = { build };
-if (require.main === module) { const out = path.join(HERE, 'out'); fs.mkdirSync(out, { recursive: true }); const h = build(); fs.writeFileSync(path.join(out, 'valley.html'), h); console.log(`out/valley.html, ${Math.round(h.length / 1024)} kB`); }
+/** Written down as one file, which a browser opens by itself, without any server. */
+const write = (file = path.join(HERE, 'out', 'valley.html')) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const h = build(); fs.writeFileSync(file, h); return `${path.basename(file)}, ${Math.round(h.length / 1024)} kB`; };
+module.exports = { build, write };
+if (require.main === module) console.log(write(process.argv[2] && path.resolve(process.argv[2])));

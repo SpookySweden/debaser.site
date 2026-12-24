@@ -21,6 +21,6 @@ module.exports = { openPage, take };
 if (require.main === module) (async () => {
   const args = process.argv.slice(2), { p, close } = await openPage(); console.log(JSON.stringify(await p.evaluate(async () => { await window.valley.ready; return [window.valley.C.name, window.valley.log]; })));
   const list = JSON.parse(require('node:fs').readFileSync(args[0], 'utf8'));
-  for (const s of list) { const t = Date.now(), r = await take(p, s), W = s.set?.W ?? 600, H = s.set?.H ?? 323; png(s.out, r.px, W, H, s.k ?? 3); console.log(s.out, Date.now() - t, 'ms', JSON.stringify(r.info)); }
+  for (const s of list) { const t = Date.now(), r = await take(p, s), W = s.set?.W ?? 600, H = s.set?.H ?? 323; png(require("node:path").join(args[1] ?? "", s.out), r.px, W, H, s.k ?? 3); console.log(s.out, Date.now() - t, 'ms', JSON.stringify(r.info)); }
   await close();
 })().catch((e) => { console.error(String(e).slice(0, 3000)); process.exit(1); });
