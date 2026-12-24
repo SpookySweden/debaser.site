@@ -1,0 +1,400 @@
+/*
+ * THE DRAWING OUT, the sums behind the pictures: the site's own map (its rails and inks, read from origin/main), drawn as its last minutes are to look.
+ * A drawing bench, not site code. still({ m, w, h, zoom, cx, cy, site }) gives one picture in cells; `site`: the site's own look (dots and blue dust).
+ * Lengths are widths of the map at the turn.
+ */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
+const { lib, patch, dye } = require('./site.cjs');
+const MC = 0.02, FAR = 5, EDGE = 6.5, LAST = 14.7, TU = LAST / 0.74, TURN = 36;
+const c01 = (v) => Math.max(0, Math.min(1, v)), soft = (v) => { const u = c01(v); return u * u * (3 - 2 * u); }, mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+const luck = (a, b = 0, c = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647 - 58); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; h = Math.imul(h, 2246822519); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+const FALLS = (() => { const n = 4000, out = new Float64Array(n + 1); let e = 0; for (let k = 0; k <= n; k += 1) {
+    const want = (Math.PI * k) / n;
+    while (e < Math.PI && e + Math.sin(e) < want)
+        e += 0.0002;
+    out[k] = (1 + Math.cos(Math.min(Math.PI, e))) / 2;
+} return out; })();
+const fallen = (X, t) => { if (t <= 0)
+    return X; const tau = t / (TU * Math.pow(X / EDGE, 1.5)); if (tau >= 1)
+    return 0; const x = tau * 4000, k = Math.floor(x); return X * (FALLS[k] + (FALLS[k + 1] - FALLS[k]) * (x - k)); };
+const massIn = (X) => MC + (1 - MC) * Math.pow(Math.min(X, EDGE) / EDGE, 3);
+const KAPPA = fallen(EDGE, LAST) / massIn(EDGE);
+const shellAt = (t) => { if (t < 0)
+    return 0; let X = 0.002; while (X < EDGE + 0.004 && fallen(X, t) <= KAPPA * massIn(X) + 1e-9)
+    X += 0.002; return X; };
+const SHELLS = Float64Array.from({ length: 1601 }, (_, k) => shellAt(k / 100));
+const dateOf = (X) => { let lo = 0, hi = 1600; if (SHELLS[hi] < X)
+    return Infinity; while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (SHELLS[mid] >= X)
+        hi = mid;
+    else
+        lo = mid + 1;
+} if (lo === 0)
+    return 0; const a = SHELLS[lo - 1], b = SHELLS[lo]; return (lo - 1 + (b > a ? (X - a) / (b - a) : 1)) / 100; };
+const TANG = dye('tangerine'), RED = [176, 18, 34], GROUND = [3, 6, 6], RAMP = [[1, 'light-blue'], [0.8, 'white'], [0.6, 'daffodil'], [0.4, 'tangerine'], [0.25, 'salmon'], [0.12, 'deep-red'], [0, 'ash']].map(([p, n]) => [p, dye(n)]);
+const ramp = (p) => { for (let k = 0; k < RAMP.length - 1; k += 1)
+    if (p >= RAMP[k + 1][0])
+        return mix(RAMP[k + 1][1], RAMP[k][1], (p - RAMP[k + 1][0]) / (RAMP[k][0] - RAMP[k + 1][0])); return RAMP[RAMP.length - 1][1]; };
+const HEATS = [[0, [92, 26, 40]], [0.3, [196, 74, 34]], [0.55, [246, 146, 40]], [0.8, [255, 204, 84]], [1, [255, 244, 206]]], heat = (v) => { for (let k = 0; k < HEATS.length - 1; k += 1)
+    if (v <= HEATS[k + 1][0])
+        return mix(HEATS[k][1], HEATS[k + 1][1], (v - HEATS[k][0]) / (HEATS[k + 1][0] - HEATS[k][0])); return HEATS[4][1]; };
+const DUST = mix(dye('royal-blue'), dye('orchid'), 0.25), VIOLET = mix(dye('royal-blue'), dye('orchid'), 0.45), GOLD = dye('daffodil'), ROSE = dye('light-red'), EMBER = mix(dye('deep-red'), dye('light-red'), 0.25), GREY = [168, 164, 166], DULL = [122, 84, 84], PLACE = [190, 208, 255], PALE = mix(dye('light-blue'), dye('vellum'), 0.6), WHITE = [255, 252, 240];
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+const HOLE = { size: 0.0050, least: 0.004, join: 0.14, ride: 0.46, long: 0.17, short: 0.03 };
+const radOf = (mass) => HOLE.least + HOLE.size * Math.sqrt(mass);
+module.exports = function make({ n = 456, web = 1, shine = 1, goo = 1, more = null, hold = null } = {}) {
+    if (more !== null)
+        patch('app/lib/backdrops/cyclical/rails.ts', more);
+    if (web !== 1)
+        patch('app/lib/backdrops/cyclical/rails.ts', (src) => { const a = 'const constants = constantsOf(u, n);'; if (src.split(a).length !== 2)
+            throw new Error('the constants have moved'); return src.replace(a, `const usual = constantsOf(u, n), constants = { ...usual, gravity: usual.gravity * ${web} };`); });
+    patch('app/lib/backdrops/cyclical/drawing-in.ts', (src) => { const a = 'const heaviest = heaviestOf(cycle);', b = 'if (heaviest < 0) return out;'; if (!src.includes(a) || !src.includes(b))
+        throw new Error('the law has moved'); if (hold !== null) {
+        if (src.split('distance < coast.spacing').length !== 2)
+            throw new Error('the hold has moved');
+        src = src.replace('distance < coast.spacing', hold);
+    } return src.replace(a, 'const heaviest = -1;').replace(b, ''); });
+    const R = lib('app/lib/backdrops/cyclical/rails.ts'), cycle = R.makeCycle(0, n, { detail: 'high' });
+    const slide = (Y) => (Y > 0.25 ? 1.63 * (Y - 0.25) : Y < -0.25 ? 1.21 * (Y + 0.25) : 0);
+    function still({ m, w = 590, h = 332, zoom = 1, cx = null, cy = 0, frame = false, phase = true, holes = true, band = null, steps = null, focus = -1, site = false, last = 7.6 }) {
+        const t = m - TURN, st = R.stateAt(cycle, m / 60), before = { ...R.stateAt(cycle, (m - 0.75) / 60) };
+        const wasMass = Float64Array.from(before.holeMass);
+        const now = R.stateAt(cycle, m / 60);
+        const shell = shellAt(t), edge = t >= 0 ? KAPPA * massIn(shell) : 0, S = w * zoom, VX = cx === null ? fallen(FAR, t) : cx, sx = (r) => w / 2 + (r - VX) * S, sy = (y) => h / 2 + (y - cy) * S;
+        const ex = sx(edge), hasEdge = edge > 0.02, rgb = new Float32Array(w * h * 3);
+        for (let i = 0; i < w * h; i += 1) {
+            rgb[i * 3] = GROUND[0];
+            rgb[i * 3 + 1] = GROUND[1];
+            rgb[i * 3 + 2] = GROUND[2];
+        }
+        const put = (x, y, c, a = 1) => { if (x < 0 || y < 0 || x >= w || y >= h)
+            return; const i = (y * w + x) * 3; rgb[i] += (c[0] - rgb[i]) * a; rgb[i + 1] += (c[1] - rgb[i + 1]) * a; rgb[i + 2] += (c[2] - rgb[i + 2]) * a; };
+        const each = (x0, y0, f) => { for (let k = -4; k <= 4; k += 1) {
+            const Y = y0 - 0.25 + 0.5 * k, s = slide(Y);
+            for (let j = -3; j <= 3; j += 1) {
+                const X = FAR - 0.5 + x0 + s + j;
+                if (X < 3.6 || X > last)
+                    continue;
+                const r = fallen(X, t), y = (Y * r) / X;
+                f(X, Y, r, y, k === 0 && j === 0);
+            }
+        } };
+        const wide = band === null ? Math.max(1e-6, 0.18 * edge) : band, raw = (r) => (phase && edge > 0.2 ? 1 - (r - edge) / wide : -9), stage = (r) => (phase && edge > 0.2 ? c01(1 - (r - edge) / wide) : 0);
+        const light = new Float32Array(w * h), dust = new Float32Array(w * h), warm = new Float32Array(w * h), spill = (buf, x, y, v) => { const a = Math.floor(x), b = Math.floor(y); if (a < 0 || b < 0 || a >= w || b >= h)
+            return; buf[b * w + a] += v; };
+        const FLARE = (q) => soft((q + 0.2) / 0.2) * (1 - soft((q - 0.13) / 0.11)), squeeze = (g) => soft((g - 0.12) / 0.95);
+        const dots = [], RW = Math.min(7, Math.round(3 * Math.max(1, zoom))), rec = new Float32Array(h * RW), LATE = 0.1;
+        for (let i = 0; i < cycle.matter.n; i += 1) {
+            if (now.matterIn[i] === 1 || cycle.ignite[i] > m / 60)
+                continue;
+            each(now.matterX[i], now.matterY[i], (X, Y, r, y, home) => { if (X <= shell) {
+                const ago = t - dateOf(X);
+                if (ago < LATE && phase) {
+                    const Yd = sy((Y * fallen(X, t - ago)) / X), q = Math.floor((ago / LATE) * RW), long = Math.round((1 + 3 * luck(i, 51)) * Math.max(1, zoom));
+                    for (let e = -long; e <= long; e += 1) {
+                        const b = Math.round(Yd + e);
+                        if (b >= 0 && b < h)
+                            rec[b * RW + q] += 1 - Math.abs(e) / (long + 1);
+                    }
+                }
+                return;
+            } const px = sx(r), py = sy(y); if (px < -12 || px > w + 12 || py < -3 || py > h + 3)
+                return; const s = stage(r); const sj = s <= 0 || s >= 1 ? s : c01(s + 0.11 * (luck(i, 41) - 0.5)); dots.push([px, py, sj, i, home, FLARE(raw(r) + 0.11 * (luck(i, 41) - 0.5))]); spill(light, px, py, shine * (1 - soft((sj - 0.4) / 0.12))); });
+        }
+        for (let i = 0; i < cycle.goo.n; i += 1) {
+            if (now.gooIn[i] === 1)
+                continue;
+            each(now.gooX[i], now.gooY[i], (X, Y, r, y) => { if (X <= shell)
+                return; const s = stage(r); spill(dust, sx(r), sy(y), goo * (1 - soft((s - 0.36) / 0.16))); });
+        }
+        const blur = (buf, rad) => { const tmp = new Float32Array(w * h); for (let pass = 0; pass < 2; pass += 1) {
+            for (let y = 0; y < h; y += 1) {
+                let sum = 0;
+                for (let x = -rad; x < w; x += 1) {
+                    if (x + rad < w)
+                        sum += buf[y * w + x + rad];
+                    if (x - rad - 1 >= 0)
+                        sum -= buf[y * w + x - rad - 1];
+                    if (x >= 0)
+                        tmp[y * w + x] = sum / (2 * rad + 1);
+                }
+            }
+            for (let x = 0; x < w; x += 1) {
+                let sum = 0;
+                for (let y = -rad; y < h; y += 1) {
+                    if (y + rad < h)
+                        sum += tmp[(y + rad) * w + x];
+                    if (y - rad - 1 >= 0)
+                        sum -= tmp[(y - rad - 1) * w + x];
+                    if (y >= 0)
+                        buf[y * w + x] = sum / (2 * rad + 1);
+                }
+            }
+        } return buf; };
+        const near = blur(Float32Array.from(light), Math.max(2, Math.round(3 * zoom))), close = near, far = blur(Float32Array.from(dust), Math.max(1, Math.round(2 * zoom)));
+        const per = cycle.matter.n / (0.5 * S * S), perDust = cycle.goo.n / (0.5 * S * S);
+        if (site)
+            for (let i = 0; i < w * h; i += 1) {
+                if (dust[i] <= 0)
+                    continue;
+                const x = i % w, y = (i / w) | 0, tone = Math.floor(Math.min(1, dust[i] / (perDust * 5)) * 4 + BAYER[((y & 3) << 2) + (x & 3)]) / 4;
+                if (tone > 0)
+                    put(x, y, mix(DUST, dye('deep-red'), 0.8 * soft((stage(VX + (x + 0.5 - w / 2) / S) - 0.15) / 0.2)), 0.5 * tone);
+            }
+        else
+            for (let i = 0; i < w * h; i += 1) {
+                const x = i % w, y = (i / w) | 0, g = near[i] / per, d = far[i] / perDust, v = Math.min(1, 0.36 * Math.pow(g, 0.85) + 0.20 * Math.pow(d, 0.9));
+                const tone = Math.floor(v * 7 + BAYER[((y & 3) << 2) + (x & 3)]) / 7;
+                if (tone <= 0)
+                    continue;
+                const ink = mix(mix(VIOLET, ROSE, soft(g / 1.6)), GOLD, 0.5 * soft((g - 1.4) / 2.2)), sx0 = stage(VX + (x + 0.5 - w / 2) / S), hot = FLARE(raw(VX + (x + 0.5 - w / 2) / S)) * squeeze(g);
+                put(x, y, mix(ink, RED, 0.9 * soft((sx0 - 0.18) / 0.14)), (0.62 - 0.16 * soft((sx0 - 0.18) / 0.14)) * tone);
+                if (hot > 0) {
+                    const e = c01(0.62 * Math.pow(g, 0.8)) * hot, st7 = Math.floor(e * 9 + BAYER[((y & 3) << 2) + (x & 3)]) / 9;
+                    if (st7 > 0)
+                        put(x, y, heat(st7), Math.min(0.9, 0.25 + 0.95 * st7));
+                }
+            }
+        const discs = [], threads = [], heaviest = Math.max(...now.holeMass, 1), early = cycle.holes.map((h) => h.born), e0 = Math.min(...early), e1 = Math.max(...early);
+        if (holes)
+            for (let k = 0; k < cycle.holes.length; k += 1) {
+                if (!(now.holeMass[k] > 0))
+                    continue;
+                each(now.holeX[k], now.holeY[k], (X, Y, r, y, home) => {
+                    const mass = now.holeMass[k], rad = radOf(mass), when = dateOf(X), since = t - when, py0 = sy(since >= 0 ? (Y * fallen(X, when)) / X : (Y * r) / X), R0 = rad * S;
+                    if (focus >= 0 && since >= 0 && !(home && k === focus))
+                        return;
+                    const free = edge > 0.2 ? (r - edge) / rad : 99, u = edge > 0.2 && since > -HOLE.join * 0.5 ? c01(since / HOLE.join + 0.5) : 0, mid = u > 0 ? Math.min(X > shell ? free : 1, 1 - 2.1 * u) : free;
+                    if (u < 1) {
+                        const px = u > 0 || free < 1 ? ex + mid * R0 : sx(r);
+                        if (px > -R0 * 3 && px < w + R0 * 3 && py0 > -R0 * 4 && py0 < h + R0 * 4)
+                            discs.push({ px, py: py0, r: R0, k, near: edge > 0.2 ? soft((2.6 - mid) / 1.6) : 0, mid, u, meal: c01((mass - wasMass[k]) / 1.6) });
+                    }
+                    const after = since - HOLE.join * 0.75;
+                    if (after > 0 && after < HOLE.ride)
+                        threads.push({ py: py0, r: R0, k, v: after / HOLE.ride, half: (HOLE.short + (HOLE.long - HOLE.short) * (1 - (early[k] - e0) / Math.max(1e-6, e1 - e0)) ** 1.5) * S, thick: Math.max(1, Math.round((zoom > 1 ? 4 : 3) * Math.sqrt(mass / heaviest))), mass });
+                });
+            }
+        const P = steps || { long: 0.04, red: 0.2, light: 0.42, form: 0.6, was: 0.8 };
+        dots.sort((a, b) => a[2] - b[2]);
+        for (const [px, py, s, i, , fl] of dots) {
+            const a = Math.floor(px), b = Math.floor(py), g = a >= 0 && b >= 0 && a < w && b < h ? close[b * w + a] / per : 1, burn = Math.min(1, Math.sqrt(now.friction[i] * 6)), base = ramp(now.potential[i]);
+            const long = soft((s - P.long) / 0.14), red = soft((s - P.red) / 0.1), dull = soft((s - P.light) / 0.09), loose = soft((s - P.form) / 0.08), was = soft((s - P.was) / 0.07);
+            const hot = fl * squeeze(g), ink = mix(mix(mix(base, heat(0.5 + 0.45 * hot * (0.5 + 0.5 * luck(i, 8))), Math.min(1, 1.5 * hot)), RED, 0.94 * red), DULL, dull), a0 = Math.min(1, (0.5 + 0.5 * Math.min(1, 0.55 * g + 0.45 * burn)) * (1 + 1.2 * hot)) * (1 - 0.12 * dull) * Math.min(1, shine);
+            const big = zoom > 1.7 || shine > 1.6, len = Math.round((zoom > 1 ? 1.4 : 1) * (big ? 1.5 : 1) * (1 + 7 * long) * (0.7 + 0.6 * luck(i, 3)));
+            if (was >= 0.5) {
+                put(a, b, PLACE, 0.95);
+                if (big) {
+                    put(a + 1, b, PLACE, 0.95);
+                    put(a, b + 1, PLACE, 0.95);
+                    put(a + 1, b + 1, PLACE, 0.95);
+                }
+            }
+            else if (loose < 0.5) {
+                for (let q = 0; q < len; q += 1) {
+                    const tail = 1 - 0.55 * (q / len);
+                    put(a + q, b, ink, a0 * tail);
+                    if (big && q < len * 0.8)
+                        put(a + q, b + 1, ink, a0 * tail);
+                }
+                if (hot > 0.35 && zoom <= 1.7 && luck(i, 12) < hot) {
+                    put(a + 1, b, ink, a0);
+                    put(a, b + 1, ink, a0 * 0.8);
+                }
+                if (zoom > 1 && long < 0.5) {
+                    put(a, b + 1, ink, a0 * 0.8);
+                    put(a + 1, b, ink, a0 * 0.8);
+                    put(a + 1, b + 1, ink, a0 * 0.6);
+                }
+            }
+            else {
+                const n = (big ? 11 : 5) + Math.round((big ? 6 : 3) * luck(i, 5)), wide = (5 + 12 * c01((s - P.form) / (P.was - P.form))) * (zoom > 1 ? 1.6 : 1);
+                for (let q = 0; q < n; q += 1)
+                    put(a + Math.round((luck(i, q, 1) - 0.5) * wide * 1.3), b + Math.round((luck(i, q, 2) - 0.5) * wide), DULL, 0.75);
+            }
+        }
+        const line = new Float32Array(h);
+        for (let y = 0; y < h; y += 1) {
+            let v = 0;
+            for (const d of discs)
+                if (d.near > 0) {
+                    const q = (y + 0.5 - d.py) / (d.r * 1.15), sink = d.u > 0.5 ? 1 - soft((d.u - 0.5) * 2) * 0.35 : 1;
+                    v = Math.max(v, 0.62 * d.r * d.near * sink * Math.exp(-q * q));
+                }
+            for (const d of threads) {
+                const run = Math.abs(y + 0.5 - d.py), gone = d.v * HOLE.ride, front = d.r * 0.6 + gone * 1.15 * S, calm = Math.max(0, 1 - gone / 0.3);
+                if (calm > 0) {
+                    const q = (run - front) / (d.r * 0.42);
+                    v += 0.3 * d.r * calm * Math.exp(-q * q) + (gone < 0.1 ? 0.55 * d.r * (1 - gone / 0.1) * Math.exp(-((run / (d.r * 1.2)) ** 2)) : 0);
+                }
+            }
+            line[y] = ex + v;
+        }
+        const join = (a, b, k) => { const q = Math.max(0, k - Math.abs(a - b)) / k; return Math.min(a, b) - (q * q * k) / 4; }, black = new Uint8Array(w * h);
+        for (let y = 0; y < h; y += 1) {
+            const row = discs.filter((d) => Math.abs(y + 0.5 - d.py) < d.r * 2.2 + 8);
+            for (let x = 0; x < w; x += 1) {
+                const toEdge = hasEdge ? x + 0.5 - line[y] : 1e9;
+                let all = toEdge, ring = null, off = 1e9, inside = false, halo = 0, haloInk = 0;
+                for (const d of row) {
+                    const dx = x + 0.5 - d.px, dy = y + 0.5 - d.py, sd = Math.hypot(dx, dy) - d.r;
+                    if (sd > d.r * 1.2 + 6)
+                        continue;
+                    if (d.near > 0)
+                        all = join(all, sd, Math.max(2, d.r * 0.9 * d.near));
+                    else {
+                        if (sd <= 0)
+                            inside = true;
+                        if (sd > 0 && sd < off) {
+                            off = sd;
+                            ring = d;
+                        }
+                    }
+                    if (d.near > 0 && sd > 0 && sd < off) {
+                        off = sd;
+                        ring = d;
+                    }
+                    if (sd > 0) {
+                        const v = (0.1 + 0.55 * d.meal) * (1 - d.near) * Math.max(0, 1 - sd / d.r);
+                        if (v > halo) {
+                            halo = v;
+                            haloInk = d.meal;
+                        }
+                    }
+                }
+                const dark = all <= 0, i = y * w + x;
+                if (dark || inside) {
+                    put(x, y, [0, 0, 0], 1);
+                    black[i] = 1;
+                }
+                const fat = ring === null ? 0 : Math.max(1.1, Math.min(4.2, ring.r * 0.12));
+                if (ring !== null && ring.near === 0 && off < fat + 1.2 && !dark) {
+                    const lean = 0.5 + 0.5 * Math.cos(Math.atan2(y - ring.py, x - ring.px) - luck(ring.k, 77) * 6.283);
+                    put(x, y, mix(PALE, WHITE, 0.6 * lean), (0.55 + 0.45 * lean) * (off < fat ? 1 : 0.4));
+                    continue;
+                }
+                if (dark) {
+                    const q = Math.floor(line[y] - x - 0.5);
+                    if (phase && hasEdge && q >= 0 && q < RW && all > toEdge - 1.5) {
+                        const v = Math.min(1, rec[y * RW + q] * 0.7) * (1 - q / RW) ** 1.2;
+                        if (v > 0.06)
+                            put(x, y, PALE, v);
+                    }
+                    continue;
+                }
+                if (inside)
+                    continue;
+                if (halo > 0 && halo * halo * 1.3 > BAYER[((y & 3) << 2) + (x & 3)] * 0.6)
+                    put(x, y, mix(VIOLET, ROSE, haloInk), 0.5 * halo + 0.12);
+                if (all < 4.5) {
+                    let bright = 0, f = 1.05;
+                    for (const d of row)
+                        if (d.near > 0) {
+                            const dy = (y + 0.5 - d.py) / (d.r * 1.7), v = d.near * Math.exp(-dy * dy * 1.2) * (d.px + d.r > ex - 1 ? 1 : 0);
+                            if (v > bright) {
+                                bright = v;
+                                f = 1.05 + (Math.max(1.1, Math.min(4.2, d.r * 0.12)) - 1.05) * v;
+                            }
+                        }
+                    const lifted = c01((line[y] - ex) / 2.5);
+                    if (all < f + 0.4)
+                        put(x, y, mix(PALE, WHITE, 0.7 * bright), Math.max(0.25 + 0.25 * luck(y >> 1, 4), 0.95 * bright, 0.85 * lifted) * (all < f ? 1 : 0.45));
+                }
+            }
+        }
+        const faint = (x, y, c, a) => { if (x < 0 || y < 0 || x >= w || y >= h || black[y * w + x] === 1)
+            return; put(x, y, c, a); }, px1 = zoom > 1 ? 2 : 1;
+        for (const d of threads) {
+            const grown = d.half * (0.12 + 0.88 * soft(d.v / 0.5)), fray = soft((d.v - 0.42) / 0.58), fade = 1 - soft((d.v - 0.45) / 0.55), spread = soft(d.v / 0.3);
+            for (let j = 0; j < d.thick; j += 1)
+                for (const up of [-1, 1]) {
+                    const own = j === 0 ? 1 : 0.35 + 0.5 * luck(j, d.k, up + 11), end = grown * own, bow = (luck(j, d.k, 3) - 0.5) * 2;
+                    for (let q = 0; q < end; q += px1) {
+                        const u = q / end, y = Math.round(d.py + up * q);
+                        if (y < 0 || y >= h)
+                            continue;
+                        if (luck(q >> (px1 - 1), j * 7 + up, d.k) > (j === 0 ? 1.3 : 1.02) - 0.25 * u - fray * (0.35 + 0.8 * u))
+                            continue;
+                        const wander = j === 0 ? 0.9 * px1 * Math.sin(u * 5 + d.k) * u : px1 * (2.6 * Math.sin(u * (4 + 3 * luck(j, d.k)) + j * 2.4) + 2.2 * bow * u), open = fray * u * u * d.r * (0.2 + 0.4 * j) * (0.5 + luck(j, d.k, up + 5)), X = Math.round(line[y] + 3 + spread * Math.abs(j * 1.4 * px1 + wander) + open);
+                        const fat = j === 0 ? Math.max(px1, Math.round((zoom > 1 ? 4 : 2) * Math.sqrt(d.mass / heaviest) * (1 - 0.7 * u))) : px1;
+                        for (let e = 0; e < px1; e += 1)
+                            for (let o = 0; o < fat; o += 1)
+                                faint(X + o, y + e, mix(WHITE, PLACE, 0.3 + 0.7 * fray), fade * (j === 0 ? 1 : 0.62) * (1 - 0.6 * u * u));
+                    }
+                }
+        }
+        const rgba = Buffer.alloc(w * h * 4);
+        for (let i = 0; i < w * h; i += 1) {
+            for (let k = 0; k < 3; k += 1)
+                rgba[i * 4 + k] = Math.max(0, Math.min(255, Math.round(rgb[i * 3 + k])));
+            rgba[i * 4 + 3] = 255;
+        }
+        const marks = [];
+        let top = Infinity;
+        if (frame) {
+            const side = (x0, y0, x1, y1) => { for (let k = 0; k <= 260; k += 1) {
+                const X = FAR - 0.5 + x0 + ((x1 - x0) * k) / 260, Y = y0 - 0.25 + ((y1 - y0) * k) / 260;
+                if (X <= shell)
+                    continue;
+                const r = fallen(X, t), px = sx(r), py = sy((Y * r) / X);
+                if (px < ex + 6 || px >= w || py < 0 || py >= h)
+                    continue;
+                if (px < 0)
+                    continue;
+                marks.push([px, py]);
+                if (y0 === 0 && y1 === 0)
+                    top = Math.min(top, py);
+            } };
+            side(0, 0, 1, 0);
+            side(1, 0, 1, 0.5);
+            side(1, 0.5, 0, 0.5);
+            side(0, 0.5, 0, 0);
+        }
+        return { rgba, w, h, marks, top, edgeAt: ex, edge, discs, shines: now.matterIn.reduce((s, v, i) => s + (v === 1 || cycle.ignite[i] > m / 60 ? 0 : 1), 0), lit: cycle.ignite.reduce((s, v) => s + (v <= m / 60 ? 1 : 0), 0), S, VX };
+    }
+    return { still, cycle, R, fallen, dateOf, shellAt, radOf, KAPPA, massIn, TURN, FAR };
+};
+const FACE = {};
+{
+    const src = fs.readFileSync(path.join(__dirname, 'face-source.txt'), 'utf8');
+    for (const f of src.matchAll(/'?([A-Z0-9.\-])'?: \[((?:'[01]{3}',? ?){5})\]/g))
+        FACE[f[1]] = f[2].match(/[01]{3}/g);
+    FACE[':'] = ['000', '010', '000', '010', '000'];
+    FACE[','] = ['000', '000', '000', '010', '100'];
+}
+const sheet = (W, H) => {
+    const buf = Buffer.alloc(W * H * 4);
+    for (let i = 0; i < W * H; i += 1) {
+        buf[i * 4] = 12;
+        buf[i * 4 + 1] = 12;
+        buf[i * 4 + 2] = 14;
+        buf[i * 4 + 3] = 255;
+    }
+    const dot = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H)
+        return; const p = (y * W + x) * 4; buf[p] = c[0]; buf[p + 1] = c[1]; buf[p + 2] = c[2]; };
+    const words = (text, x, y, size, ink) => { let at = Math.round(x); for (const ch of text) {
+        const g = FACE[ch];
+        if (g)
+            for (let r = 0; r < 5; r += 1)
+                for (let c = 0; c < 3; c += 1)
+                    if (g[r][c] === '1')
+                        for (let dy = 0; dy < size; dy += 1)
+                            for (let dx = 0; dx < size; dx += 1)
+                                dot(at + c * size + dx, Math.round(y) + r * size + dy, ink);
+        at += 4 * size;
+    } return at; };
+    const paste = (pic, x0, y0, px) => { for (let y = 0; y < pic.h * px; y += 1)
+        for (let x = 0; x < pic.w * px; x += 1) {
+            const q = (((y / px) | 0) * pic.w + ((x / px) | 0)) * 4;
+            dot(x0 + x, y0 + y, [pic.rgba[q], pic.rgba[q + 1], pic.rgba[q + 2]]);
+        } for (const [a, b] of pic.marks)
+        for (let dy = 0; dy < 2; dy += 1)
+            for (let dx = 0; dx < 2; dx += 1)
+                dot(Math.round(x0 + a * px) + dx, Math.round(y0 + b * px) + dy, [255, 255, 255]); };
+    const save = (file) => { const raw = Buffer.alloc((W * 4 + 1) * H); for (let y = 0; y < H; y += 1)
+        buf.copy(raw, y * (W * 4 + 1) + 1, y * W * 4, (y + 1) * W * 4); const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const body = Buffer.concat([Buffer.from(type), data]), crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(body) >>> 0); return Buffer.concat([len, body, crc]); }; const head = Buffer.alloc(13); head.writeUInt32BE(W, 0); head.writeUInt32BE(H, 4); head[8] = 8; head[9] = 6; fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))])); };
+    return { W, H, dot, words, paste, save };
+};
+module.exports.sheet = sheet;

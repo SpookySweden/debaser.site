@@ -49,7 +49,7 @@ Draw it as wider hollows AND thicker threads and knots, or it looks empty instea
 
 | Stop | Width | What it is |
 |---|---|---|
-| THE WHOLE | Unknown, at least about 860 billion light-years round if it closes on itself | A chart, not a view. No rim: like the skin of a globe (reading). One heavy place. The web is drawn larger than life, and it says so. **Nothing in it is a galaxy** |
+| THE WHOLE | Unknown, at least about 860 billion light-years round if it closes on itself | A chart, not a view. A ROOM and not a skin: the centre lies buried in web on every side, and the dark is born inside. That the whole closes on itself is a reading. One heavy place. The web is drawn larger than life, and it says so. **Nothing in it is a galaxy** |
 | ALL THAT CAN BE SEEN | 93 billion light-years today | A ball round one place. The only honest edge: the edge of sight |
 | THE PIECE | About 2 billion light-years | The map the site has today, in its own style, which stays |
 
@@ -57,8 +57,9 @@ Going in, whatever was a glow turns out to be made of things: cloth, weave, web,
 
 ## The ending
 
+- What has not gone in is OUTSIDE the dark to the last moment, never "inside the horizon".
 - **On THE PIECE the dark comes from ONE side**, as a nearly straight edge. On THE WHOLE it starts as a disc round the centre, is straight halfway round, then lies round what is left and closes on a **last island** on the far side (reading).
-- **Going in is a phase with a width, not a line.** Seen from outside, in this order: drawn long, reddened, its light gone, its form gone, what it was gone. **Left: its weight and its PLACE.** The place is the record.
+- **Going in is a phase with a width, not a line.** Seen from outside, in this order: where things are pressed together one last flare of gold (friction has its last peak there), then drawn long, reddened, its light gone, its form gone, what it was gone. **Left: its weight and its PLACE.** The place is the record.
 - **A black hole at the edge, two beats.** It joins: the edge bulges to it, a neck forms, the round dark flows in, a ripple runs along the edge. Then its record is drawn out as a thread along the edge, frays and fades. **Earlier is longer, heavier is thicker.**
 - The map may thin late, but is still full at the turn.
 

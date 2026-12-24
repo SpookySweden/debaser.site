@@ -1,0 +1,43 @@
+/* The site's own files, read by git and run in memory. In docs/lanes/drawing-out/ it finds the repository by itself. */
+'use strict';
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const REPO = process.env.REPO_ROOT || path.resolve(__dirname, '../../..');
+const ts = require(`${REPO}/node_modules/typescript`);
+const REF = process.env.BENCH_REF || 'origin/main';
+const show = (p) => execFileSync('git', ['show', `${REF}:${p}`], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 27, stdio: ['ignore', 'pipe', 'ignore'] });
+const cache = new Map();
+const PATCH = {};
+const patch = (p, fn) => { PATCH[p] = fn; };
+function lib(p) {
+    if (cache.has(p))
+        return cache.get(p).exports;
+    const mod = { exports: {} };
+    cache.set(p, mod);
+    let src = show(p);
+    if (PATCH[p])
+        src = PATCH[p](src);
+    const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React } }).outputText;
+    const dir = path.posix.dirname(p);
+    const req = (name) => {
+        if (!name.startsWith('.'))
+            return require(name);
+        const q = path.posix.normalize(`${dir}/${name}`);
+        for (const cand of [`${q}.ts`, `${q}/index.ts`, `${q}.tsx`]) {
+            try {
+                show(cand);
+            }
+            catch {
+                continue;
+            }
+            return lib(cand);
+        }
+        throw new Error(`not found: ${name} from ${p}`);
+    };
+    new Function('exports', 'require', 'module', js)(mod.exports, req, mod);
+    return mod.exports;
+}
+let css = null;
+const dye = (name) => { css = css || show('app/theme/tokens.css'); const m = new RegExp(`--dye-${name}:\\s*#([0-9a-fA-F]{6})`).exec(css); if (!m)
+    throw new Error(`no dye ${name}`); return [0, 2, 4].map((k) => parseInt(m[1].slice(k, k + 2), 16)); };
+module.exports = { lib, patch, dye, show, REPO };
