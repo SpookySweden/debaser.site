@@ -1,9 +1,9 @@
 import { UNITS } from './edit-model';
 import { GROUND, kmSaid, type Ground } from './readout';
-import { type Biome, BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, frozenAt, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
+import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, frozenAt, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
 import { BRUSH_ROCK } from '../starfieldplus/terrain/finish';
-import { OUT } from '../starfieldplus/terrain/planet';
-import { RIVER_LEAST, UNDER, landUnder } from '../starfieldplus/terrain/tiles';
+import { WATER, heightOf, landAt } from '../starfieldplus/terrain/land-at';
+import { landUnder } from '../starfieldplus/terrain/tiles';
 import { waterAt } from '../starfieldplus/terrain/grown/water';
 import { DISP, meander } from '../starfieldplus/terrain/rivers';
 
@@ -43,19 +43,10 @@ const { SEA, LAKE, SHORE, RIVER, BEACH, PLAIN, HILLS, MOUNTAINS, ICE, DESERT, FO
 
 type Point = readonly [x: number, y: number, z: number];
 
-/** The ground at a place as the tiles have it: where a world's land is grown (`tiles.ts` `landUnder`), that; else the world's own. Its slope is left where `sample` leaves it. */
-function ground(w: World, x: number, y: number, z: number, fp: number, slope: boolean): number {
-  if (landUnder.read === null || !landUnder.read(w, x, y, z, fp)) return sample(w, x, y, z, fp, slope);
-  // (ICE: a lake's face is level, and as high as it stands.)
-  const lake = UNDER[9] > 0 && UNDER[0] > 0 && UNDER[0] < UNDER[9];
-  if (slope) for (let n = 1; n < 4; n += 1) OUT[n] = lake ? 0 : UNDER[n];
-  return lake ? UNDER[9] : UNDER[0];
-}
-/** Whether a grown river runs at a place, as wide as the tiles have it; undefined where the land is not grown. */
-function grownRiver(w: World, [x, y, z]: Point, fp: number): boolean | undefined {
-  if (landUnder.read === null || !landUnder.read(w, x, y, z, fp)) return undefined;
-  return UNDER[5] > 0 && UNDER[4] < Math.max(UNDER[5], fp * RIVER_LEAST);
-}
+/** The ground at a place as the tiles have it. Its slope is left where `sample` leaves it. */
+const ground = heightOf;
+/** Whether a world's land is grown there: then all that is asked of it comes by the one door (`land-at.ts`). */
+const isGrownAt = (w: World, x: number, y: number, z: number): boolean => landUnder.read !== null && landUnder.read(w, x, y, z, FP);
 
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA]);
 /** Whether water on the ground last read (HERE), of this kind, is ice. */
@@ -72,7 +63,7 @@ const wet = (net: RiverNet | null): net is RiverNet => net !== null && net.activ
 function lakeAt(w: World, net: RiverNet | null, [x, y, z]: Point, h: number, biome: number): boolean {
   if (!wet(net) || h < 0) return false;
   // (Grown land has its own: those that are paid for, and what stands in the hollows ice has left.)
-  if (landUnder.read !== null && landUnder.read(w, x, y, z, FP)) return UNDER[16] > 0 || (UNDER[9] > 0 && UNDER[0] < UNDER[9]);
+  if (isGrownAt(w, x, y, z)) return landAt(w, x, y, z, FP, net).water === WATER.lake;
   // (Asked only where the coarse grid has one in the cell or beside it: nearly nowhere.)
   faceOf(x, y, z);
   const n = net.n;
@@ -87,8 +78,7 @@ function lakeAt(w: World, net: RiverNet | null, [x, y, z]: Point, h: number, bio
 
 /** Whether a river worth a word runs here, drawn at a footprint (`bakeTile`: none on bare rock or snow, nor on an EYE's burnt middle; a frozen one is ice). Asked straight after the place's `biomeAt`. */
 function riverHere(w: World, net: RiverNet | null, [x, y, z]: Point, fp: number, biome: number): boolean {
-  const grown = iced(w, x, y, z, biome) ? undefined : grownRiver(w, [x, y, z], fp);
-  if (grown !== undefined) return grown;
+  if (isGrownAt(w, x, y, z)) return landAt(w, x, y, z, fp, net).water === WATER.river;
   if (!wet(net) || w.kind === 'ice' || biome === BIOME.ROCK || iced(w, x, y, z, biome) || (w.eight && BRUSH_ROCK[0] > 0.02) || (w.kind === 'eye' && (biome === BIOME.BASALT || biome === BIOME.SALT))) return false;
   riverAt(net, x, y, z, fp, river);
   return river.river > 0.5 && river.flow >= RIVER_FLOW;
@@ -97,13 +87,18 @@ function riverHere(w: World, net: RiverNet | null, [x, y, z]: Point, fp: number,
 /** The last place read by `groundAtPoint`: its height, its slope, what lies there (a BIOME). */
 const HERE = { h: 0, slope: 0, biome: 0 };
 function read(w: World, net: RiverNet | null, [x, y, z]: Point): void {
+  if (isGrownAt(w, x, y, z)) {
+    const l = landAt(w, x, y, z, FP, net);
+    HERE.h = l.h;
+    HERE.slope = Math.hypot(l.slope[0], l.slope[1], l.slope[2]) * RELIEF;
+    // (A river or a lake on it is asked for by itself: what is said here is the ground it lies in.)
+    HERE.biome = l.water === WATER.river || l.water === WATER.lake ? (l.frozen ? BIOME.ICE : BIOME.WETLAND) : l.kind;
+    return;
+  }
   HERE.h = ground(w, x, y, z, FP, true);
   HERE.slope = slopeOfOut();
-  const steep = HERE.slope * (w.eight ? 3 : 1);
-  landUnder.on = landUnder.read !== null && landUnder.read(w, x, y, z, FP);
-  HERE.biome = biomeAt(w, x, y, z, HERE.h, steep, 0.5, !landUnder.on ? waterAt(w, net, x, y, z, HERE.h, FP) : w.grown && landUnder.water !== null ? landUnder.water(w, x, y, z, HERE.h, FP) : null);
-  // (ICE has its own word on where snow lies.)
-  if (landUnder.on && UNDER[10] > 0 && landUnder.ice !== null) HERE.biome = landUnder.ice.kind(w, x, y, z, HERE.h, steep, FP, HERE.biome as Biome);
+  landUnder.on = false;
+  HERE.biome = biomeAt(w, x, y, z, HERE.h, HERE.slope * (w.eight ? 3 : 1), 0.5, waterAt(w, net, x, y, z, HERE.h, FP));
 }
 
 /** A world that turns the other way about its axis: the pole it is seen turning anticlockwise from, its north, is the other one (so its sun comes up in the east, as anywhere). */

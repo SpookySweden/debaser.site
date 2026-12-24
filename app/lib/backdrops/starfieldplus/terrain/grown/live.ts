@@ -17,7 +17,7 @@ import { EACH, fanNeeds, fanSteps } from './deltas-make';
 import { FIRST_FAN, type FromLand, type ToLand } from './helper';
 import { levelFor } from './ask';
 import { banksAt } from './banks';
-import { groundAt } from './ground';
+import { bedAt, bedOf, groundAt } from './ground';
 import { GROWN, iceKind, lakeFrozen } from './ice';
 import { bytesOf, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land } from './pieces';
 import type { landHand, Over } from './switch';
@@ -356,6 +356,10 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     return k === undefined ? null : banksAt(k.land, x, y, z, h, fp);
   };
 
+  landUnder.bed = (w, x, y, z, wide, height) => {
+    const k = lands.get(w);
+    return k === undefined ? null : height === undefined ? bedAt(k.land, x, y, z, wide) : bedOf(k.land, x, y, z, height);
+  };
   landUnder.ice = GROWN.ice ? { kind: iceKind, frozen: lakeFrozen } : null;
 
   /** The mouths wanted from so high over the coming place. */

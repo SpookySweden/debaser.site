@@ -398,6 +398,13 @@ const CELLS = 1;
 const TALL = 1.4e-3;
 /** The low beds: whole to samples so wide apart (radians), gone from there. */
 const LOW_BEDS = [7e-5, 1.5e-4];
+/** How far the beds are tilted at a place, and how that changes, into `S`. */
+function tiltAt(tilt: Float32Array, x: number, y: number, z: number): void {
+  faceOf(x, y, z);
+  const [f, a, b] = FA;
+  S[0] = S[1] = S[2] = S[3] = 0;
+  curve(tilt, f * WIDE * WIDE, WIDE, ((a + 1) / 2) * NET - 0.5 + RIM, ((b + 1) / 2) * NET - 0.5 + RIM, NET / 2, f, x, y, z, 1);
+}
 /** The land in `UNDER` drawn through its beds: the last thing done to it, whatever it was read from. `UNDER[17]` keeps how steep it was without. */
 function throughBeds(w: World, tilt: Float32Array, x: number, y: number, z: number, wide: number): void {
   const h = UNDER[0];
@@ -407,10 +414,7 @@ function throughBeds(w: World, tilt: Float32Array, x: number, y: number, z: numb
   LIES.share = 0;
   if (h <= 0 || SHOWN[0] <= 0) return;
   const share = SHOWN[0] < 1 ? SHOWN[0] : 1;
-  faceOf(x, y, z);
-  const [f, a, b] = FA;
-  S[0] = S[1] = S[2] = S[3] = 0;
-  curve(tilt, f * WIDE * WIDE, WIDE, ((a + 1) / 2) * NET - 0.5 + RIM, ((b + 1) / 2) * NET - 0.5 + RIM, NET / 2, f, x, y, z, 1);
+  tiltAt(tilt, x, y, z);
   LIES.tilt = S[0];
   LIES.share = share;
   const far = wide / TALL;
@@ -439,6 +443,18 @@ function throughBeds(w: World, tilt: Float32Array, x: number, y: number, z: numb
 
 /** What rock a place shows: its bed, and how bare it lies there. */
 export type Bed = Rock & { /** 0 to 1: how bare the rain leaves the rock (`strata.ts`: none where it rains over 0.30, nor in hard frost). */ bare: number; /** 0 to 1: how far its beds stand out in the ground there (0: a plain, on which no bed shows). */ shows: number };
+/** The same for a height that whoever draws the rock names (a place on its own wall): so a wall and what is laid on it are of one bed. */
+export function bedOf(land: Land, x: number, y: number, z: number, height: number): Bed | null {
+  const { world, w } = land;
+  if (world === null || world.bare === undefined || height <= 0) return null;
+  const { tilt } = readyOf(land, world);
+  if (tilt === null) return null;
+  netAt(x, y, z);
+  const bare = onNet(world.bare);
+  if (bare <= 0) return null;
+  tiltAt(tilt, x, y, z);
+  return { ...rockAt(bedsOf(w), height + S[0]), bare, shows: 1 };
+}
 /**
  * THE DOOR FOR THE NEW GROUND (`docs/lanes/canyons/BRIEF.md`, 6): which bed of the rock comes to light at a unit point, seen with samples `wide` radians apart. The cliff and what is laid on it come
  * from the same number and can't disagree. Null: no beds here (off, no land grown yet, sea, or where no rock lies bare). No colour is said: `ink` is one of four. `UNDER` is left as `groundAt` leaves it.

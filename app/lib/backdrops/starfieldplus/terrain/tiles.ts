@@ -399,7 +399,10 @@ const SLOPE_BESIDE = new Float64Array(1);
  */
 function bakeSample(w: World, t: Tile, of: Tile, k: number, a: number, b: number, gi: number, gj: number, net: RiverNet | null, fine: boolean): void {
   facePoint(t.face, a, b, P);
-  const fp = footprintAt(t.level, a, b);
+  placeIn(w, t, of, k, footprintAt(t.level, a, b), a, b, gi, gj, net, fine);
+}
+/** The same at the unit point in `P`, looked at `fp` radians fine: the one place where all the lands meet. */
+function placeIn(w: World, t: Tile, of: Tile, k: number, fp: number, a: number, b: number, gi: number, gj: number, net: RiverNet | null, fine: boolean): void {
   let grown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp);
   if (grown && w.reefs !== undefined) {
     // (REEFS AND RINGS, grown/reefs.ts: a string's island keeps its own shape, whose rim and lagoon are finer than the grown land's net; along a coast the reef lies on the grown floor.)
@@ -599,6 +602,29 @@ export function bakedAt(w: World, face: number, level: number, a: number, b: num
   THERE.h = there.height[0];
   return there.biome[0];
 }
+
+/**
+ * What a tile would have at a unit point, looked at `fp` radians fine, whichever tile that were: into the tile given back (its first sample), and what the grown land said there into `UNDER`. For the one door to it all, `land-at.ts`; nobody else asks here.
+ */
+export function readPlace(w: World, x: number, y: number, z: number, fp: number, net: RiverNet | null): Tile {
+  there ??= makeTile(0, 0, 0, 0, null, true);
+  aside ??= makeTile(0, 0, 0, 0, null, true);
+  aside.parent = there;
+  // (The world's own land tells its kinds by a broader slope than a near look has: grown land says so itself.)
+  if (fp < BIOME_FOOTPRINT && !(landUnder.read !== null && landUnder.read(w, x, y, z, 1))) {
+    sample(w, x, y, z, BIOME_FOOTPRINT, true);
+    SLOPE_BESIDE[0] = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF * (w.eight ? 3 : 1);
+  }
+  P[0] = x;
+  P[1] = y;
+  P[2] = z;
+  UNDER.fill(0);
+  UNDER[4] = 9;
+  placeIn(w, there, aside, 0, fp, 0, 0, 0, 0, net !== null && net.baked && net.active ? net : null, false);
+  return there;
+}
+/** The river or lake of today's kind at the place last read (`readPlace`, where no land is grown). */
+export { RO as RIVER_THERE };
 
 /** Bake one tile: every sample's height, slope and biome (with its rivers and lakes once `net` is baked). */
 export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null = null): void {

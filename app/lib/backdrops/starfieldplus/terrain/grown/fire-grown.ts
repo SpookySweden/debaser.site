@@ -9,6 +9,7 @@ import { banksAt } from './banks';
 import { landFor } from './fire-land';
 import { groundAt } from './ground';
 import { isGrown, makeLand, pieceSteps, whole, worldSteps, type Land } from './pieces';
+import { GROWN as FROST, iceKind, lakeFrozen } from './ice';
 import { GROWN } from './switch';
 
 /** Pieces kept (about a third of a megabyte each). */
@@ -30,6 +31,8 @@ function country(w: World, face: number, x: number, y: number, side: number): vo
     landUnder.turn += 1;
     landUnder.read = (_, a, b, c, wide) => groundAt(mine, a, b, c, wide);
     landUnder.water = (_, a, b, c, h, fp) => banksAt(mine, a, b, c, h, fp);
+    // (No wood stands on ice, so none burns there.)
+    landUnder.ice = FROST.ice ? { kind: iceKind, frozen: lakeFrozen } : null;
   }
   // (Every piece that has a say anywhere in it: it is a quarter of one wide.)
   const { kept } = land;
