@@ -50,6 +50,17 @@ const shiftClock = (by) => {
 /** The marks the sky's thread tells of, put in a row on the screen: `{ x, y, dx, dy }` in screen pixels, or as they come while there is none. */
 const placeMarks = () => {
   window.__markRow = null;
+  // Each keeps the place it was given while it is told of (the sky ranks them anew at every step), a new one takes the first that is free.
+  let [row, places] = [null, new Map()];
+  const placeOf = (key) => {
+    if (!places.has(key)) {
+      const taken = new Set(places.values());
+      let k = 0;
+      while (taken.has(k)) k += 1;
+      places.set(key, k);
+    }
+    return places.get(key);
+  };
   const own = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
   Object.defineProperty(Worker.prototype, 'onmessage', {
     configurable: true,
@@ -58,11 +69,13 @@ const placeMarks = () => {
     },
     set(hear) {
       own.set.call(this, typeof hear !== 'function' ? hear : (event) => {
-        const row = window.__markRow;
+        if (row !== window.__markRow) [row, places] = [window.__markRow, new Map()];
         const list = event.data?.type === 'drawn' ? event.data.marks?.marks : undefined;
         const cell = Number(document.querySelector('canvas[data-cell]')?.dataset.cell);
         if (row !== null && Array.isArray(list) && cell > 0) {
-          list.forEach((mark, i) => {
+          for (const key of [...places.keys()]) if (!list.some((mark) => mark.key === key)) places.delete(key);
+          list.forEach((mark) => {
+            const i = placeOf(mark.key);
             mark.x = (row.x + i * row.dx) / cell;
             mark.y = (row.y + i * row.dy) / cell;
           });
@@ -143,15 +156,25 @@ const inView = (page) => page.evaluate(() => {
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
   await sleep(3500);
-  // In over the bare desk, beside the window, until the web marks its crashes.
-  await page.mouse.move(240, 620);
-  for (let k = 0; k < 14 && (await page.locator(MARK).count()) === 0; k += 1) {
-    await page.mouse.wheel(0, -120);
-    await sleep(700);
+  // In over the bare desk, beside the window, until the web marks its crashes. (The wheel aims at the galaxy nearest the pointer as it turns, so the
+  // same roll can end in an empty stretch: then out again, ESC being OMEGA's own key to the whole view, and in at another spot. Enough of them
+  // that some are left to the end: they come and go within two minutes.)
+  const ENOUGH = 6;
+  let count = 0;
+  for (const [x, y] of [[240, 620], [80, 620], [1660, 340], [1660, 620], [80, 340], [240, 620]]) {
+    await page.mouse.move(x, y);
+    for (let k = 0; k < 14 && (await page.locator(MARK).count()) === 0; k += 1) {
+      await page.mouse.wheel(0, -120);
+      await sleep(700);
+    }
+    await sleep(1500);
+    count = await page.locator(MARK).count();
+    console.log(`  in at ${x}, ${y}: ${count} marks`);
+    if (count >= ENOUGH) break;
+    await page.keyboard.press('Escape');
+    await sleep(3000);
   }
-  await sleep(1500);
-  const count = await page.locator(MARK).count();
-  say(count > 0, `the web marks its crashes (${count})`);
+  say(count >= ENOUGH, `the web marks its crashes (${count})`);
 
   console.log("\n1. The page's own window over them");
   await standAt(page, { x: 800, y: 340, dx: 0, dy: 34 });
@@ -204,7 +227,11 @@ const inView = (page) => page.evaluate(() => {
     await page.mouse.move(spot.x - 40, spot.y - 40);
     await page.mouse.move(spot.x, spot.y);
     await sleep(350);
-    words = await page.evaluate(() => document.querySelector('[data-crash-words]')?.textContent ?? '');
+    // (The picture while they are up: one still up after it was up in it.)
+    const said = () => page.evaluate(() => document.querySelector('[data-crash-words]')?.textContent ?? '');
+    if ((await said()) === '') continue;
+    await page.screenshot({ path: path.join(SHOTS, 'marks-3-free.png') });
+    words = await said();
   }
   say(spot !== null, 'one is there to be reached');
   say(/TAKE|TOOK|IN \d|AGO/.test(words), `it says its words under the pointer (${words.replace(/\n/g, ' / ').slice(0, 90)})`);
@@ -220,7 +247,17 @@ const inView = (page) => page.evaluate(() => {
     return { tops, over: Math.round(b.right - f.left) };
   }, FRAME);
   say(whole !== null && whole.over > 20 && whole.tops.every((each) => each === 'words'), `whole, though the window beside it begins under them (${whole?.over} px in; ${whole?.tops.join(' ')})`);
-  await page.screenshot({ path: path.join(SHOTS, 'marks-3-free.png') });
+  // On the ruler's own dark strip, solid, so that they read over a cream page too (Luke, by the coordinator, 2026-12-24).
+  const strip = await page.evaluate(() => {
+    const said = document.querySelector('[data-crash-words]');
+    const name = document.querySelector('.cyclical-ruler-name');
+    if (said === null || name === null) return null;
+    let solid = 1;
+    for (let el = said; el !== null; el = el.parentElement) solid *= Number(getComputedStyle(el).opacity);
+    const [a, b] = [getComputedStyle(said), getComputedStyle(name)];
+    return { same: a.backgroundColor === b.backgroundColor && a.paddingLeft === b.paddingLeft && a.paddingTop === b.paddingTop, colour: a.backgroundColor, solid };
+  });
+  say(strip !== null && strip.same && strip.solid === 1, `on the strip the ruler's names have (${strip?.colour}, ${strip?.solid} solid)`);
   const before = await inView(page);
   const target = (await free(page)) ?? spot;
   if (target !== null) {

@@ -13,6 +13,7 @@ import { crashWhen, fatedWords, GO_ACTION, joinMarks, marksNow, subscribeToMarks
  * sky's steps) and the bodies. Type only: the site's inks, no drawn shape. Behind every window and under the corner's words
  * (`z-sky-corner`; Luke, 2026-12-24), as all that is the sky's: pressed and read where no window covers them. Only the words of the
  * one under the pointer lie over the windows, as the pointer's own label does (`CyclicalLabel`): beside a window they'd be cut off.
+ * They stand on the ruler's dark strip, solid whatever the mark's own strength, so they read over a cream page.
  */
 export default function CyclicalMarks() {
   const marks = useSyncExternalStore(subscribeToMarks, marksNow, () => null);
@@ -73,7 +74,7 @@ export default function CyclicalMarks() {
       </div>
       {read === undefined ? null : (
         <div className="crash-marks z-sky-label max-sm:hidden" data-sandbox-keep="">
-          <span className={`crash-mark ${read.soon ? 'crash-mark-soon' : 'crash-mark-past'}`} style={{ ...place(read.head), pointerEvents: 'none' }}>
+          <span className={`crash-mark ${read.soon ? 'crash-mark-soon' : 'crash-mark-past'}`} style={{ ...place(read.head), opacity: 1, pointerEvents: 'none' }}>
             <span className="crash-mark-words" data-crash-words="">
               {[...(read.count > 1 ? [`${read.count} CRASHES HERE, THE STRONGEST FIRST:`] : []), ...words(read.head)].join('\n')}
             </span>
