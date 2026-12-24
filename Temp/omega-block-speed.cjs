@@ -61,7 +61,7 @@ function time(name, one, set = () => undefined) {
 const at = (angle, cuts) => Object.assign(b, { angle, cuts, off: 1, spin: 0, turn: 0, more: 0, way: null, rested: -1e9 });
 /** (At rest the page draws its points one picture in fifteen; here, each time.) */
 const afresh = () => {
-  b.roomFor = '';
+  b.room.of = b.behind.of = '';
 };
 console.log(`\n${w} by ${h} cells, ${b.places.places.count} galaxies off the first cut\n| a frame | middle ms | slow ms (1 in 20) |\n|---|---|---|`);
 time('WHOLE as it is on the site', plain);

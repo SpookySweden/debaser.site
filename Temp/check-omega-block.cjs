@@ -304,7 +304,7 @@ part('turn', () => {
   const settled = run.draw();
   ok(run.b.cut !== null && run.b.off === 0 && off(cut, settled) > 0, 'let go, the cut is drawn as a map of its own');
   run.step(120, 0);
-  run.b.roomFor = '';
+  run.b.room.of = run.b.behind.of = '';
   ok(run.b.angle === rest && off(settled, run.draw()) === 0, `and it rests (${rest.toFixed(1)} degrees, and nothing moves)`);
   ok(off(before, cut) > 5000, 'the cut is another picture');
   ok(blockLines(run.says())[0] === `TURNED ${Math.round(rest)}°`, `it says so: ${blockLines(run.says()).join(' / ')}`);

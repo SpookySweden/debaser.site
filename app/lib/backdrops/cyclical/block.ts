@@ -54,6 +54,9 @@ type Universe = { cycle: Cycle & HolePlaces; rails: RailState };
 /** A cut in the universe's place: the universe as it was (kept running), the cut as a map, whether somebody has gone in from it, whether it is on its way out. */
 type Taken = { first: Universe; map: CutMap; entered: boolean; leaving: boolean; fresh: number };
 
+/** A painted room, what it was painted for, and how many pictures ago. */
+type Painting = { room: Room; of: string; age: number };
+
 export type Block = {
   /** Degrees turned, and how fast (a second); cuts let in, and how fast (on the logarithm). */
   angle: number;
@@ -91,9 +94,9 @@ export type Block = {
   unseen: number;
   moving: number;
   pressed: { x: number; y: number } | null;
-  room: Room;
-  roomFor: string;
-  roomAge: number;
+  /** The room as last painted, and what lies behind a cut that is a map. */
+  room: Painting;
+  behind: Painting;
   /** The words as last sent, and the marks they went with. */
   told: string;
   marks: object;
@@ -123,7 +126,7 @@ const onMap = (b: Block): boolean => b.angle === 0 && b.cuts <= 1 && Math.abs(b.
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: 0, turn: 0, more: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: newRoom(), roomFor: '', roomAge: 0, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: { room: newRoom(), of: '', age: 0 }, behind: { room: newRoom(), of: '', age: 0 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -503,13 +506,14 @@ function pivotRow(b: Block, env: EngineEnv): number {
 }
 
 /** The room painted, if what it is of has changed or it is time. */
-function painted(b: Block, things: Things, look: Look, palette: Palette, env: EngineEnv): void {
+function painted(b: Block, into: Painting, things: Things, look: Look, palette: Palette, env: EngineEnv): Room {
   const now = `${JSON.stringify(look)} ${b.places?.id} ${env.w} ${env.h} ${chartOf(env).bh} ${env.ground} ${things.cosmos.n} ${palette['moon-ink']}`;
-  b.roomAge += 1;
-  if (now === b.roomFor && b.roomAge < TURN.again) return;
-  b.roomFor = now;
-  b.roomAge = 0;
-  paintRoom(b.room, things, look, chartOf(env), palette, env);
+  into.age += 1;
+  if (now !== into.of || into.age >= TURN.again) {
+    Object.assign(into, { of: now, age: 0 });
+    paintRoom(into.room, things, look, chartOf(env), palette, env);
+  }
+  return into.room;
 }
 
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
@@ -520,19 +524,19 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   // (DETAIL AUTO times WHOLE's own pictures: none was drawn.)
   else state.cosmos.root.frameFrom = -1;
   const chart = chartOf(env);
-  if (part <= 0) {
-    // At rest on another cut: the block goes on behind it, where its own picture leaves room.
-    if (b.cut === null || b.cut.leaving || !charted(state)) return;
-    const look = lookOf(b, env, true);
+  if (part < 1 && b.cut !== null && charted(state)) {
+    // A cut that is a map: the block goes on behind it, where its own picture leaves room, and beside it. The same while it comes and goes.
+    const { turn } = b.cut.map.slice;
+    const degrees = (turn.a * 180) / Math.PI;
+    const look: Look = { ...lookOf(b, env, true), a: turn.a, y: turn.y, z: turn.z, x: state.cosmos.root.cam.x, thicker: 0, open: openWith(degrees, 1, turn.z), moving: 0 };
     const things = thingsOf(b, state.cosmos);
-    painted(b, things, look, palette, env);
-    layRoom(b.room, look, chart, pixels, palette, env, 1, true);
-    return layHoles(things, look, chart, pixels, env);
+    layRoom(painted(b, b.behind, things, look, palette, env), look, chart, pixels, palette, env, 1, true);
+    layHoles(things, look, chart, pixels, env);
   }
+  if (part <= 0) return;
   const look = lookOf(b, env, false);
   const things = thingsOf(b, state.cosmos);
-  painted(b, things, look, palette, env);
-  layRoom(b.room, look, chart, pixels, palette, env, part);
+  layRoom(painted(b, b.room, things, look, palette, env), look, chart, pixels, palette, env, part);
   if (part >= 0.5) layHoles(things, look, chart, pixels, env);
 }
 

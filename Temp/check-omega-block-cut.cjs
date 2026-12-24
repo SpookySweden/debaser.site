@@ -9,14 +9,14 @@
  *  4. hand: pulled, the cut slides along the block and stays as far turned; a click is no pull; turned again from inside a galaxy that is not
  *     the map's, one is out of it; W from a cut goes back to where one was before the whole came up;
  *  5. end: at POINT B a cut left standing gives the universe back, the black is black and the crunch the map's own; another DETAIL starts afresh.
- *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life, line, boxes, strip, beside
+ *   --only who,in    --plants    --plant <name>: holes, home, seed, flat, meters, stays, wrong, back, dust, life, line, boxes, strip, beside, blink
  */
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { block, sky } = require('./BLOCK/run.cjs');
 
-const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', dust: 'look', wrong: 'hand', beside: 'hand', back: 'in', stays: 'end' };
+const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', blink: 'blink', dust: 'look', wrong: 'hand', beside: 'hand', back: 'in', stays: 'end' };
 const PLANTS = {
   // The cut's holes are the map's own; HOME's numbers given away; a newcomer's seed by its number; its life not its own; no heights; the cut's own meters; a galaxy that is not the map's stayed in; the universe not put back for the way home; no dust; a cut left standing at POINT B.
   holes: ['block-cut.ts', 'map.holes.map((hole) => ({ ...hole }))', '[...map.holes]'],
@@ -26,6 +26,8 @@ const PLANTS = {
   // (`line`: the map's own on one straight line, seen from the side.)
   line: ['block-cut.ts', 'seatOn(c, s, turn, y, standOf(map.u, map.n, i)[0]);', 'seatOn(c, s, turn, y, 0);'],
   flat: ['block-cut.ts', 'lift[i] = web[i] = -galaxies.w[j];', 'lift[i] = web[i] = 0;'],
+  // (`blink`: the block behind a cut only once it has come to rest.)
+  blink: ['block.ts', 'if (part < 1 && b.cut !== null && charted(state)) {', 'if (part <= 0 && b.cut !== null && !b.cut.leaving && charted(state)) {'],
   // (`strip`: what lies beside the chart left as it was. `boxes`: a box's far corner not thought of.)
   strip: ['block-room.ts', 'if (under && pixels[i] !== 0 && !beside', 'if (under && pixels[i] !== 0'],
   boxes: ['block-room.ts', 'const corner = Math.hypot(sizeY, sizeZ) / 2;', 'const corner = 0;'],
@@ -317,6 +319,37 @@ part('room', () => {
       ok(Math.min(...rims) > middle * 0.12 && run < 8 && (lit < 50 || over < 0.25), `${w} by ${h}, ${rest ? 'at rest' : 'turning'}: lit to every edge (${rims.map((one) => (100 * one).toFixed(0)).join(', ')} in 100 cells at the rims, ${(100 * middle).toFixed(0)} in the middle), no line (${run} alike in a row), and below it no second chart (${lit === 0 ? 'there are none' : `${((100 * alike) / lit).toFixed(0)} in 100 alike, ${(100 * chance).toFixed(0)} by chance`})`);
     }
   }
+});
+
+/* ---------------------------------------------------------------- it comes to rest and sets off with no blink */
+part('blink', () => {
+  const [w, h] = [384, 216];
+  const run = onCut(45, { w, h });
+  const at = V.fitBox(w, h);
+  const watch = (frames) => {
+    let [line, jump, before] = [0, 0, null];
+    for (let k = 0; k < frames; k += 1) {
+      run.step(1, 0);
+      const shown = run.draw();
+      let same = 0;
+      for (let x = 2; x < w; x += 1) {
+        const j = (at.y0 + at.bh) * w + x;
+        same = shown[j] !== 0 && shown[j] === shown[j - 2] ? same + 1 : 0;
+        line = Math.max(line, same);
+      }
+      const lit = shown.reduce((n, p) => n + (p !== 0 ? 1 : 0), 0);
+      if (before !== null) jump = Math.max(jump, Math.abs(lit - before) / before);
+      before = lit;
+    }
+    return [line, jump];
+  };
+  run.draw();
+  run.act(BLOCK.turn);
+  const [lineOff, jumpOff] = watch(40);
+  ok(lineOff < 8 && jumpOff < 0.2, `setting off from a cut: no line beside it (${lineOff} alike in a row), and no picture has ${(100 * jumpOff).toFixed(0)} in 100 more or fewer cells lit than the last`);
+  run.act(BLOCK.turnStop);
+  const [lineOn, jumpOn] = watch(90);
+  ok(run.b.cut !== null && run.b.off <= 0 && lineOn < 8 && jumpOn < 0.2, `coming to rest on one: the same (${lineOn}, ${(100 * jumpOn).toFixed(0)} in 100)`);
 });
 
 /** Rolled in at galaxy `i` of what is on the chart until inside it. */
