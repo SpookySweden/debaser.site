@@ -13,10 +13,12 @@
 const K = require('./kit.cjs');
 const NOW = K.read(process.env.GRAND_SRC ?? K.ROOT + '/app/lib/backdrops/starfieldplus/grand.ts');
 const NO_MATTER = K.plant(K.BEFORE, '  return lit > 0 ? lit : 0;', '  return lit > 1e9 ? lit : 0;');
+const PAIRS = '  const layPairs = (bx: number, by: number, size: number, hits: number, dark: boolean): void => {\n';
+const PAIRS_REST = '    const xEnd = Math.min(x1, bx + size - 1);\n    const yEnd = Math.min(y1, by + size - 1);\n    const table = dark ? shades : lights;\n    const thins = veiled && !dark;\n';
 const PLANTS = {
-  "today's black for a hidden cell": ['pixels[y * w + x] = veils[bright >= 1 ? SHADES : (bright * SHADES) | 0];', 'pixels[y * w + x] = black;', [1]],
-  "today's blocks: all at once at 0.1": ['if ((rim < 1 ? bright * rim : bright) <= VEILED_AT[at]) return false;', 'if (matterAt(noise, u, turn, glow) <= SOLID) return false;', [2]],
-  'a shadow in the page\'s colour': ['    const thins = veiled && !dark;', '    const thins = veiled;', [3]],
+  "today's black for a hidden cell": ['pixels[y * w + x] = veils[bright >= 1 ? SHADES : (bright * SHADES) | 0];', 'pixels[y * w + x] = 0xff000000;', [1]],
+  "today's blocks: all at once at 0.1": ['if (bright <= HIDES_FROM || (rim < 1 ? bright * rim : bright) <= VEILED_AT[at]) continue;', 'if (matterAt(noise, u, turn, glow) <= SOLID) continue;', [2]],
+  'a shadow in the page\'s colour': [PAIRS + PAIRS_REST, PAIRS + PAIRS_REST.replace(' && !dark', ''), [3]],
   'a dim light darker than the page': ['lights[n] = veiled ? onPage(shades[n], page) : shades[n];', 'lights[n] = shades[n];', [1]],
   'the new way for STARFIELDPLUS too': ['  const veiled = page !== undefined;', '  const veiled = true;', [4]],
   'matter that hides nothing': ['const HIDES_ALL = 0.35;', 'const HIDES_ALL = 3.5;', [5]],
