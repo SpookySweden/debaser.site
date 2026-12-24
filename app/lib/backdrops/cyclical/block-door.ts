@@ -11,7 +11,7 @@ import { surveyEngine } from './survey';
  *
  * With nobody's block on, the block's engine is WHOLE's too (`check-omega-block.cjs`): the change from one to the other is never seen.
  */
-type Block = typeof import('./block');
+type Block = typeof import('./block-far');
 let block: Block | null = null;
 let coming = false;
 
@@ -20,7 +20,7 @@ function fetchBlock(): void {
   coming = true;
   // (Where its helper thread is made. Where there are no threads to be had, as in the Node checks, there is none to make.)
   const boot = typeof Worker === 'undefined' ? null : import('./block-boot').catch(() => null);
-  void Promise.all([import('./block'), boot])
+  void Promise.all([import('./block-far'), boot])
     .then(([its]) => {
       block = its;
     })

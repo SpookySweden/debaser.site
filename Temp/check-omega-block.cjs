@@ -24,7 +24,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -38,6 +38,8 @@ const PLANTS = {
   // (`clock`: steps counted, not time.)
   clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
+  // The block named before the sky, so that the builder cuts the sky up for everybody.
+  order: ['block-far.ts', "export { surveyEngine } from './survey';\n", ''],
   // The block fetched with the page, for everybody; fetched for any of its words; its engine never taken up.
   heavy: ['block-door.ts', "import { surveyEngine } from './survey';", "import { surveyEngine } from './survey';\nimport { D } from './block-fields';\nexport const depth = D;"],
   early: ['block-door.ts', 'if (name === BLOCK.on) fetchBlock();', 'fetchBlock();'],
@@ -65,7 +67,7 @@ const planted = (file, source) => {
 };
 /** Each time the door fetches the block. */
 globalThis.fetchedBlock = [];
-const e = block((file, source) => (path.basename(file) === 'block-door.ts' ? planted(file, source).replace("[import('./block'), boot]", "[(globalThis.fetchedBlock.push('block.ts'), import('./block')), boot]") : planted(file, source)));
+const e = block((file, source) => (path.basename(file) === 'block-door.ts' ? planted(file, source).replace("[import('./block-far'), boot]", "[(globalThis.fetchedBlock.push('block-far.ts'), import('./block-far')), boot]") : planted(file, source)));
 const { B, F, L, R, C, S, V, BLOCK, blockLines } = e;
 const { PUT } = e.lib('cyclical/block-room.ts');
 PUT.all = true;
@@ -564,6 +566,9 @@ part('door', () => {
   const loaded = [...seen].filter((file) => path.dirname(file) === path.join(BASE, 'cyclical')).map((file) => path.basename(file));
   const ours = loaded.filter((name) => /^block/.test(name)).sort();
   ok(loaded.includes('survey.ts') && ours.join() === 'block-door.ts,block-words.ts', `of the block the page and the thread load only the door and its words (${ours.join(', ')}; ${seen.size} files followed)`);
+  const far = planted('block-far.ts', fs.readFileSync(path.join(BASE, 'cyclical', 'block-far.ts'), 'utf8').replace(/\r\n/g, '\n'));
+  const named = [...far.matchAll(/^(?:import|export)[^'";]*['"]([^'"]+)['"]/gm)].map(([, from]) => from);
+  ok(named.join() === './survey,./block', `what is fetched names the sky first, then the block (${named.join(', ')})`);
 });
 /** (Files are fetched, so this part waits: it runs after the others.) */
 async function door() {
