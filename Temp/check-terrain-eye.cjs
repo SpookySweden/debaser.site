@@ -145,12 +145,13 @@ if (ask('OTHERS')) {
   // (Main's own frames, from before TERRAIN READABLE: held with its switch off, which is that ground to the bit. The look since is check-terrain-readable's.)
   const { READ } = load(path.join(SF, 'terrain', 'finish.ts'));
   READ.on = false;
-  // (And the new evening sky, on since 24 December 2026: with it off those frames are main's to the bit, which `check-terrain-evening-off` holds too. How it looks on is `check-terrain-sun-air`'s.)
+  // (And the new evening sky: with it off those frames are main's to the bit, which `check-terrain-evening-off` holds too. How it looks on is `check-terrain-sun-air`'s.)
   const { EVENING } = load(path.join(SF, 'terrain', 'sunair.ts'));
+  const evening = EVENING.on;
   EVENING.on = false;
   const now = require('./eye-digest.cjs').digest(undefined, 3, load);
   READ.on = true;
-  EVENING.on = true;
+  EVENING.on = evening;
   const off = Object.keys({ ...pinned.worlds, ...now.worlds }).filter((k) => pinned.worlds[k] !== now.worlds[k]);
   claim('OTHERS', off.length === 0 && now.facts === pinned.facts && now.counted === pinned.counted, `${now.counted} other bodies' facts ${now.facts === pinned.facts ? 'as they were' : 'MOVED'}, ${Object.keys(now.worlds).length} worlds' ground, tiles and frames as they were${off.length ? ` but for ${off.join(', ')} (another ground change meant? pin again: node Temp/eye-digest.cjs > Temp/terrain-eye-others.json)` : ''}`);
 }

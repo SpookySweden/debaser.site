@@ -1,5 +1,5 @@
 /**
- * THE NEW EVENING SKY SWITCHED OFF (`EVENING`, app/lib/backdrops/starfieldplus/terrain/sunair.ts, SECOND SUNS 4 to 7; on since 24 December 2026: this holds the way back): the sky and the ground of every kind of world, as visitors
+ * THE NEW EVENING SKY SWITCHED OFF (`EVENING`, app/lib/backdrops/starfieldplus/terrain/sunair.ts, SECOND SUNS 4 to 7): the sky and the ground of every kind of world, as visitors
  * have them (READ off), are cell for cell the ones there were before it, at noon, at evening, in the dusk and at night, with one sun and with two. PINS: each picture's sum, made from `main` as it was then (0a4423b8).
  *   node Temp/check-terrain-evening-off.cjs [--plants] [--pin <a commit>]   (that commit's own sums, to be written in here once the ground itself is changed on purpose)
  * Files it reads and plants on: app/lib/backdrops/starfieldplus/terrain/globe.ts, sunair.ts.

@@ -1563,12 +1563,12 @@ function claims(L) {
       claim('NIGHT', share(thinNight.lowShown, thinNight.lowMid) > share(deepNight.lowShown, deepNight.lowMid), `near the horizon at night thin air kept ${(share(thinNight.lowShown, thinNight.lowMid) * 100).toFixed(1)}%, deep ${(share(deepNight.lowShown, deepNight.lowMid) * 100).toFixed(1)}% (wanted thin more)`);
       // SUNSET: the sun goes down over one place, a third of a degree at a time: the sky dims with no flash. (Until 2026-12-23 it had dimmed to 18 of 255 just before
       // the sun touched the horizon, and jumped to 54 the moment it was under.)
-      // THE NEW EVENING SKY (`EVENING.on`, on since 24 December 2026): a low sun's glow, all there from 6 degrees down, is brighter than the old arch under thin air (8.2): 10 with it on, and never brightest after the sun has set (in deep air the glow begins higher up, so no more is asked); the old limits are held with it off.
+      // THE NEW EVENING SKY (`EVENING.on`; asked here only once it ships on: under deep air it brightens by 29.9, 24 December 2026, and whether that is meant is being looked at): a low sun's glow, all there from 6 degrees down, is brighter than the old arch under thin air (8.2): 10 with it on, and never brightest after the sun has set (in deep air the glow begins higher up, so no more is asked); the old limits are held with it off.
       {
         const g = rig(EQ);
         const wasDepth = SC.depth;
         const wasEvening = T.EVENING_SKY.on;
-        for (const evening of [false, true]) for (const depth of [0.4, 1]) {
+        for (const evening of wasEvening ? [false, true] : [false]) for (const depth of [0.4, 1]) {
           T.EVENING_SKY.on = evening;
           SC.depth = depth;
           const s = T.makeTerrainState();
@@ -3063,8 +3063,8 @@ const MUTATIONS = [
   { name: 'no dimming toward the horizon', file: 'skycover.js', from: /EXT_OF\[k\] = Math\.exp\(/, to: 'EXT_OF[k] = 1 || Math.exp(', red: ['NIGHT'] },
   { name: 'no dusk glow (the stars out at once after sunset)', file: 'globe.js', from: /Math\.max\(lightAt\(air, mu\), duskAt\(mu\)\)/, to: 'lightAt(air, mu)', red: ['COVER'] },
   { name: 'the sky flashes as its one sun sets', file: 'globe.js', from: /mu >= 0 \? 0\.5 :/, to: 'mu >= 0 ? 0 :', red: ['SUNSET'] },
-  { name: 'the new evening glows twice as strong', file: 'sunair.js', from: /lift: grown\(0, 0\.04 \+ 0\.26 \* soft, 0\.05 \* soft\), wide: grown\(0,/, to: 'lift: 2 * grown(0, 0.04 + 0.26 * soft, 0.05 * soft), wide: 2 * grown(0,', red: ['SUNSET'] },
-  { name: 'the new evening is brightest when the sun has set', file: 'sunair.js', from: /const lit = f\.within \* s\.lit \* \(over >= 0 \? 1 :/, to: 'const lit = f.within * s.lit * (over >= 0 ? 0.5 :', red: ['SUNSET'] },
+  { name: 'the new evening glows twice as strong', evening: true, file: 'sunair.js', from: /lift: grown\(0, 0\.04 \+ 0\.26 \* soft, 0\.05 \* soft\), wide: grown\(0,/, to: 'lift: 2 * grown(0, 0.04 + 0.26 * soft, 0.05 * soft), wide: 2 * grown(0,', red: ['SUNSET'] },
+  { name: 'the new evening is brightest when the sun has set', evening: true, file: 'sunair.js', from: /const lit = f\.within \* s\.lit \* \(over >= 0 \? 1 :/, to: 'const lit = f.within * s.lit * (over >= 0 ? 0.5 :', red: ['SUNSET'] },
   { name: 'the moon weighed as a star (never by day)', file: 'skycover.js', from: /const BIG = 4;/, to: 'const BIG = 1;', red: ['COVER'] },
   { name: 'thin air as strong as deep', file: 'skycover.js', from: /const depthStrength = \(depth\) => 0\.25 \+ 0\.75 \* depth;/, to: 'const depthStrength = (depth) => 1;', red: ['COVER'] },
   { name: 'the aurora by day too', file: 'globe.js', from: /const aurNight = muCam >= -0\.08 \? 0/, to: 'const aurNight = false ? 0', red: ['AURORA'] },
@@ -3104,6 +3104,7 @@ if (MUTANTS) {
   MUTATIONS.forEach((m, n) => {
     if (only && !only.some((s) => m.name.includes(s))) return;
     if (n + 1 < plants[0] || n + 1 > plants[1]) return;
+    if (m.evening && !require(path.join(ROOT_OUT, 'backdrops', 'starfieldplus', 'terrain', 'sunair.js')).EVENING.on) return void console.log(`  mutant ${n + 1} "${m.name}": not asked, the evening ships off`);
     ran += 1;
     const copy = path.join(__dirname, 'starfield-terrain-mutants', String(n));
     copyDir(ROOT_OUT, copy);
