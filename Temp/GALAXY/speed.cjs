@@ -1,0 +1,4 @@
+/* What the gas costs a step in plain node, one thread, at three sizes: node Temp/GALAXY/speed.cjs */
+'use strict';
+const { make } = require('./gas.cjs'), { who } = require('./who.cjs'), g = who(456, 5974);
+for (const [M, dots, dt] of [[512, 300000, 0.012], [256, 80000, 0.016], [256, 40000, 0.016], [128, 20000, 0.02]]) { const run = (steps) => { const t = process.hrtime.bigint(); const m = make(g, { M, dots, steps, dt, hair: 0, gasy: 0.03, cold: 0.045, blow: 0.18, births: 0.9, thick: 1.6, arm: 0.03, brake: 12, hidden: 0.09, shine: 0.5 }); return [Number(process.hrtime.bigint() - t) / 1e6, m.suns]; }; run(5); const [a] = run(20), [b, suns] = run(80); console.log(`${M} squares, ${dots} dots: ${((b - a) / 60).toFixed(1)} ms a step, ${a.toFixed(0)} ms to begin with 20 steps, ${suns} suns by step 80`); }

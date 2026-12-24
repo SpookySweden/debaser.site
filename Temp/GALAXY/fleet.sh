@@ -1,5 +1,5 @@
 # Many at once on GitHub's computers, their pictures back in Temp/shots/<name>: bash Temp/GALAXY/fleet.sh <minutes> "<command>" ...
-m=$1; shift; git add -f Temp/GALAXY; git commit -qam "THINK GALAXY, a bench: work under way
+m=$1; shift; git reset -q; git add -f Temp/GALAXY/*.cjs Temp/GALAXY/*.sh Temp/GALAXY/*.cells Temp/GALAXY/maps Temp/WHOLE; git commit -qam "THINK GALAXY, a bench: work under way
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 out=$(node scripts/fleet.cjs GALAXY --minutes $m --keep Temp/shots -- "$@" 2>&1); echo "$out" | cut -c1-260 | tail -30

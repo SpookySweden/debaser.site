@@ -1,0 +1,5 @@
+/* THE WHOLE's picture and mine, the brighter of the two in each dot: node Temp/GALAXY/join.cjs <theirs folder> <mine folder> <out folder> k,k,... */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), { png } = require('../THE-VIEW/load.cjs'), sharp = require(require.resolve('sharp', { paths: [__dirname, process.cwd(), path.join(process.cwd(), '..', '..', '..')] }));
+const [, , theirs, mine, out, list] = process.argv, raw = (f) => (fs.existsSync(f) ? sharp(f).removeAlpha().raw().toBuffer() : null);
+(async () => { for (const k of list.split(',')) { const n = k.padStart(4, '0'), [a, b] = await Promise.all([raw(`${theirs}/f-${n}.png`), raw(`${mine}/w-${n}.png`)]), px = new Uint32Array(384 * 216); for (let i = 0; i < px.length; i += 1) { const v = [0, 1, 2].map((q) => Math.max(a ? a[i * 3 + q] : 0, b ? b[i * 3 + q] : 0)); px[i] = ((255 << 24) | (v[2] << 16) | (v[1] << 8) | v[0]) >>> 0; } fs.mkdirSync(out, { recursive: true }); png(`${out}/j-${n}.png`, px, 384, 216, 1, 0); } })();

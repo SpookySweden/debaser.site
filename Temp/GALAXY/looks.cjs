@@ -62,8 +62,9 @@ const HEAT = [D.lightRed, D.tangerine, D.gold, D.vellum, D.lilacWhite, D.lightBl
 /** One picture: `s` from `see`, in look `key`. `built`: the galaxy's own suns and roads. Gives cells for `png`. */
 /** Near by one looks along the disc through all its suns: the eye closes, or the haze would drown the dark. */
 function closed(s, how = 1) { const t = { ...s }, by = (a, f) => a.map((v) => v * (1 + (f - 1) * how)); t.old = by(s.old, 0.2); t.oldRaw = by(s.oldRaw, 0.25); t.mid = by(s.mid, 0.3); t.midRaw = t.mid; t.blue = by(s.blue, 0.5); t.blueRaw = by(s.blueRaw, 0.4); t.spark = by(s.spark, 0.64); t.gas = by(s.gas, 0.4); t.bulge = by(s.bulge, 1.15); return t; }
-function paint(g, m, s0, key, built, { tones = 20, light = 1, near = false, eye = near ? 1 : 0, dots = 1, over = null } = {}) {
+function paint(g, m, s0, key, built, { tones = 20, light = 1, near = false, eye = near ? 1 : 0, dots = 1, over = null, age = undefined } = {}) {
   OLD.ink = g.kind === 'dwarf' ? mix(D.lightBlue, D.cream, 0.55) : g.kind === 'giant' ? mix(D.apricot, D.lightRed, 0.35) : D.apricot;
+  if (age !== undefined) OLD.ink = along([mix(D.lightBlue, D.cream, 0.5), D.cream, D.apricot, D.tangerine, mix(D.tangerine, D.lightRed, 0.6)], age);
   const s = eye > 0 && g.kind !== 'giant' && !LOOKS[key].flat ? closed(s0, eye) : s0;
   const L = LOOKS[key], { w, h } = s, rgb = new Float32Array(w * h * 3), px = new Uint32Array(w * h);
   for (let i = 0; i < w * h; i += 1) {
