@@ -307,7 +307,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   if (going >= 0) askAhead(cosmos, going);
   const sure = going >= 0 || (state.due ?? null) !== null;
   const wanted = sure || state.wanted === true;
-  if (wanted || !state.odd) aheadNow(state, values, env, wanted ? WANTED_MS : AHEAD_MS);
+  if (wanted || !state.odd) aheadNow(state, values, env, wanted ? WANTED_MS : AHEAD_MS, wanted ? WANTED_LEAST : 1);
   const n = dotsNear(cosmos, p.x, p.y, env, AHEAD_REACH, a.idx, a.cols.x, a.cols.y);
   for (let k = 0; k < n; k += 1) a.cols.seed[k] = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, a.idx[k]);
   a.cols.n = n;
@@ -342,9 +342,9 @@ function clickedAhead(cosmos: CyclicalState): number {
 /** What the last picture took without what was made ahead in it, and what this one's has taken (ms); how long the two may be together, and the least that is made ahead in one. */
 const BESIDE = { own: 0, took: 0, most: 13, least: 2 };
 /** The work of one picture that is not for it: what is asked for ahead, then the warm-up, for up to `ms`, less where the pictures themselves are heavy (NO HITCH). */
-function aheadNow(state: OmegaState, values: Values, env: EngineEnv, ms: number): void {
+function aheadNow(state: OmegaState, values: Values, env: EngineEnv, ms: number, least = 1): void {
   const from = CYCLICAL_CLOCK.perf();
-  if (workAhead(Math.max(BESIDE.least, Math.min(ms, BESIDE.most - BESIDE.own)), CYCLICAL_CLOCK.perf)) warmUp(values, env, state.cosmos);
+  if (workAhead(Math.max(BESIDE.least, Math.min(ms, BESIDE.most - BESIDE.own)), CYCLICAL_CLOCK.perf, least)) warmUp(values, env, state.cosmos);
   BESIDE.took += CYCLICAL_CLOCK.perf() - from;
 }
 /** Dot `dot`'s galaxy asked for ahead: its seed. */
@@ -361,9 +361,8 @@ function askAhead(cosmos: CyclicalState, dot: number): number {
 function madeFor(cosmos: CyclicalState, dot: number): boolean {
   const seed = askAhead(cosmos, dot);
   const until = CYCLICAL_CLOCK.perf() + 2 * AHEAD_MS;
-  // (Twenty pieces at least, some 3 ms of them: a machine whose clock says every budget is spent gets in too.)
   for (let n = 0; !galaxyMade(seed); n += 1) {
-    if (n >= 20 && CYCLICAL_CLOCK.perf() >= until) return false;
+    if (n >= WANTED_LEAST && CYCLICAL_CLOCK.perf() >= until) return false;
     if (seed !== HOME_SEED) workAhead(0, CYCLICAL_CLOCK.perf);
   }
   return true;
@@ -373,6 +372,8 @@ function madeFor(cosmos: CyclicalState, dot: number): boolean {
 export const AHEAD_MS = 4;
 /** ...and in every one of them, for the galaxy that is on its way to being gone into (clicked, rolled in on). */
 export const WANTED_MS = 6;
+/** ...of which so many pieces at least, some 3 ms (a galaxy is about a thousand): so that on a slow machine, or a busy one, it is there in as many pictures as the way in takes. */
+const WANTED_LEAST = 20;
 /** The web's camera ease a step in OMEGA, which steps it every frame: two of these go as far as one `ZOOM.ease` did every second frame. */
 export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 

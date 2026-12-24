@@ -176,19 +176,21 @@ export function makeAhead(seed: number): boolean {
 }
 
 /**
- * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over). Returns whether
+ * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over; `least` of them whatever the clock says). Returns whether
  * there was nothing left to make (so a frame that made the last of it does nothing more).
  */
-export function workAhead(ms: number, now: () => number): boolean {
+export function workAhead(ms: number, now: () => number, least = 1): boolean {
   const until = now() + ms;
   let worked = false;
+  let pieces = 0;
   do {
     if (ahead !== null) {
       const step = ahead.steps.next();
       if (step.done === true) kept(ahead.seed, step.value);
     } else if ((!HOME.on && model !== null) || homeAhead(HOME_HEART)) return !worked;
     worked = true;
-  } while (now() < until);
+    pieces += 1;
+  } while (pieces < least || now() < until);
   return false;
 }
 
