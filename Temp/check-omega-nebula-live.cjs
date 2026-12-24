@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped]    each plant must turn it red
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -12,7 +12,7 @@ const PLANTS = {
   zips: [LIVE, 'c.off = off / stood.size;', 'c.off = (off / stood.size) * (1 + 3 * (how.night ?? 0)); c.e.x *= 1 + 3 * (how.night ?? 0); c.e.y *= 1 + 3 * (how.night ?? 0); c.e.z *= 1 + 3 * (how.night ?? 0);'],
   jump: [LIVE, 'const SWAP = 0.85;', 'const SWAP = 0.0001;'],
   wait: [LIVE, '  const seen = views.filter((v) => v !== round && v.shown !== null', '  if (views.some((v) => v !== round && v.shown === null)) return false;\n  const seen = views.filter((v) => v !== round && v.shown !== null'],
-  own: [LIVE, '(Math.floor(tick / ahead) + 1) * ahead;', 'tick + ahead;'],
+  own: [LIVE, '(Math.floor(tick / ahead) + 1) * ahead;', 'tick + ahead * 1.07;'],
   still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
   twice: [LIVE, 'const part = (end - least) / 256;', 'const part = 1;'],
   double: [LIVE, 'const inRound = seen.filter((v) => up > 0 && (has(roundNow, v) || has(roundWas, v)));', 'const inRound = seen.filter(() => false);'],
@@ -20,6 +20,8 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', '  const { ground, big } = how;\n  const page = ground & 0xffffff;', '  const { ground, big } = how;\n  const page = 0;'],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
+  again: [LIVE, '&& asMade(c, shot) &&', '&& faces(c, shot) &&'],
+  wiped: [LIVE, 'if (!kept && (how.now - v.seenAt > FORGET ||', 'if ((how.now - v.seenAt > FORGET ||'],
   behind: [LIVE, 'now.now - v.seenAt > FORGET ? 0 : 1', '1'],
   passed: [LIVE, 'const QUICKER = 4;', 'const QUICKER = 0;'],
   // (A hole in the first, rough picture of the sky round you: one tile of its every nine is bare.)
@@ -175,6 +177,10 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const p = on(); let ran = null; const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms) => { ran = f; return real(() => {}, 0); }; let got = 0;
   try { const h = p.HP.createHelper(p.worker, { now: () => 0 }); h.deal({ field: { kind: 'spiral', seed: 1, radius: 900, stage: 'young' }, suns: [], from: 0.2, to: 0.6, lives: [], seed: 1 }, () => { got += 1; }); ran(); p.serve(); } finally { globalThis.setTimeout = real; }
   ok(got === 1, `an answer still out when the helper would have been let go: ${got} of 1 came`);
+}
+{ // At rest at a star just outside a cloud, looking along its side, and then with your back to it: its two pictures for the way out are made once, and not over and over (a review found both, 2026-12-23).
+  const asks = (turn) => { const p = on(); p.how.to = { x: 0, y: 0, z: -180 }; const [s, c] = [Math.sin(turn), Math.cos(turn)]; p.camera = { ...p.camera, x: 0, y: 0, z: -180, fx: s, fz: c, rx: c, rz: -s }; for (let k = 0; k < 1500; k += 1) { p.draw(1 / 20); p.serve(); } const { posted } = p; for (let k = 0; k < 600; k += 1) { p.draw(1 / 20); p.serve(); } return p.posted - posted; };
+  const [side, back] = [asks(Math.PI / 2), asks(Math.PI)]; ok(side <= 2 && back <= 2, `half a minute more at rest beside a cloud: ${side} pictures asked looking along its side, ${back} with your back to it`);
 }
 { // Come into a dark cloud: while its own picture gives way to the sky round you, a sun behind it is never dimmed twice.
   const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, y: 0, z: -205 }; p.settle();

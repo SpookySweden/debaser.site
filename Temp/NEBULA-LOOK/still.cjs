@@ -38,7 +38,8 @@ if (!isMainThread) {
     const px = new Uint32Array(W * H), sheet = new Int32Array(W * H);
     // (Stars, so that what hides and what lets through is seen.)
     let s = 12345; const random = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-    if (opt.stars !== '0') for (let k = 0; k < (W * H) / 170; k += 1) { const at = Math.floor(random() * px.length), much = 60 + 180 * random() ** 4, warm = random(); px[at] = E.pixel(...(warm < 0.6 ? [much, much * 0.6, much * 0.4] : warm < 0.8 ? [much, much, much * 0.95] : [much * 0.5, much * 0.65, much]).map(Math.round)); }
+    // (`stars=glow`: an even glow behind it, as the band of a galaxy's stars, so that all it hides is seen.)
+    if (opt.stars === 'glow') px.fill(E.pixel(150, 90, 50)); else if (opt.stars !== '0') for (let k = 0; k < (W * H) / 170; k += 1) { const at = Math.floor(random() * px.length), much = 60 + 180 * random() ** 4, warm = random(); px[at] = E.pixel(...(warm < 0.6 ? [much, much * 0.6, much * 0.4] : warm < 0.8 ? [much, much, much * 0.95] : [much * 0.5, much * 0.65, much]).map(Math.round)); }
     const c = { x: eye[0], y: eye[1], z: eye[2], fx: f[0], fy: f[1], fz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], focal };
     K.lay(sheet, W, H, c, tiles, ...eye, 0, 256);
     K.putSheet(px, sheet);

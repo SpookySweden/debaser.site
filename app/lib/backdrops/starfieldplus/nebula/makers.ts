@@ -18,7 +18,8 @@ export const BORN_IN = { hot: 0.08, bright: 0.2 };
 export const EATEN = { lasts: 0.11, most: 1.8 };
 
 /** How much dust stops, by kind (see `Volume.dust`). */
-const DUST: Record<NebulaKind, number> = { birth: 15, dark: 20, reflection: 3.5, planetary: 0.4, remnant: 0 };
+/* (`dark`: 20 till 2026-12-23. All of the gas was then black through and through, to its last wisp, so whatever lay in it was a smooth black egg with the stars cut out: a hole. Real ones have a black heart and veils the stars glimmer through.) */
+const DUST: Record<NebulaKind, number> = { birth: 15, dark: 1.2, reflection: 3.5, planetary: 0.4, remnant: 0 };
 
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
