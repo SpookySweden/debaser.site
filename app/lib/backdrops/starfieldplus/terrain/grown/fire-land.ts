@@ -12,10 +12,13 @@ import { OUT, RELIEF, sample, type World } from '../planet';
 import { LINE_HALF, LINE_SHOW, LINE_W, MEANDER_BEND, MEANDER_CELLS, MEANDER_FINE, MEANDER_FRAY, MEANDER_STEP, MX, MY, MZ, RIVER_SHOW, RIVER_WIDTH, cellAt as netCellAt, makeRiverOut, nbrOf, riverAt, type RiverNet } from '../rivers';
 import { SHOW, SUB_G, nearChords, streamGround, streamsNear } from '../subrivers';
 import { snoise } from '../noise';
-import { FA, facePoint, footprintAt } from '../tiles';
+import { FA, RIVER_LEAST, THERE, UNDER, bakedAt, facePoint, footprintAt, landUnder } from '../tiles';
 import { BLOCK, BLOCKS, CELLS, HEIGHT, KIND, SIDE, takeOf, type Land, type Page } from './fire';
 import type { Skies } from './fire-past';
 import { waterAt } from './water';
+
+/** LAND GROWN BY RAIN, in the thread that works the past out: sees to it that a country's land is there before it is read (fire-grown.ts). Null: it is, or there is none. */
+export const landFor: { country: ((w: World, face: number, x: number, y: number, side: number) => void) | null } = { country: null };
 
 /** (Asked for the first time a block is read, not as the files load: they import each other.) */
 let kinds: Uint8Array | null = null;
@@ -95,11 +98,18 @@ class GrownPage implements Page {
   private readonly face: number;
   private readonly x0: number;
   private readonly y0: number;
+  /** Whether its land is grown by rain; and whether any other land than who lives where has a say (sand, thirst): then a place is asked for just as a tile has it. */
+  private readonly onGrown: boolean;
+  private readonly lands: boolean;
 
   constructor(private readonly w: World, private readonly net: RiverNet, country: number) {
     this.face = country >> 12;
     this.x0 = (country & 63) * SIDE;
     this.y0 = ((country >> 6) & 63) * SIDE;
+    landFor.country?.(w, this.face, -1 + (2 * this.x0) / CELLS, -1 + (2 * this.y0) / CELLS, (2 * SIDE) / CELLS);
+    this.point(SIDE / 2, SIDE / 2, LEVEL);
+    this.onGrown = landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], 1);
+    this.lands = this.onGrown || w.thirst || w.dunes;
   }
 
   /** A place of this country (cells and parts of cells) into P; its footprint on a level. */
@@ -131,14 +141,26 @@ class GrownPage implements Page {
     const slope = this.slopeAt(x, y);
     const fp = this.point(x, y, LEVEL);
     const { w, net, said } = this;
+    if (this.lands) {
+      const kind = kindsOf()[bakedAt(w, this.face, LEVEL, -1 + (2 * (this.x0 + x)) / CELLS, -1 + (2 * (this.y0 + y)) / CELLS, slope, net.baked && net.active ? net : null)];
+      said.h = THERE.h;
+      this.point(x, y, LEVEL);
+      climateAt(w, P[0], P[1], P[2], said.h);
+      const rain = CLIMATE[1];
+      const water = !this.onGrown ? waterAt(w, net, P[0], P[1], P[2], said.h, fp) : landUnder.read !== null && landUnder.read(w, P[0], P[1], P[2], fp) && landUnder.water !== null ? landUnder.water(w, P[0], P[1], P[2], said.h, fp) : null;
+      this.dampen(1.6 * (rain - 0.45) + (water === null ? 0 : 0.5 * water.stream));
+      return kind;
+    }
     const h = sample(w, P[0], P[1], P[2], fp, false);
     const water = waterAt(w, net, P[0], P[1], P[2], h, fp);
     const kind = kindsOf()[biomeAt(w, P[0], P[1], P[2], h, slope, 0.5, water)];
     // (`biomeAt` left the climate in CLIMATE.) How damp: rain over a middling land's, and a stream's banks.
-    const damp = 1.6 * (CLIMATE[1] - 0.45) + (water === null ? 0 : 0.5 * water.stream);
     said.h = h;
-    said.damp = damp <= 0 ? 0 : damp >= 1 ? 1024 : Math.floor(damp * 1024);
+    this.dampen(1.6 * (CLIMATE[1] - 0.45) + (water === null ? 0 : 0.5 * water.stream));
     return kind;
+  }
+  private dampen(damp: number): void {
+    this.said.damp = damp <= 0 ? 0 : damp >= 1 ? 1024 : Math.floor(damp * 1024);
   }
   private know(i: number, j: number): number {
     const k = j * POINTS + i;
@@ -201,6 +223,10 @@ class GrownPage implements Page {
   /** Rivers, brooks and lakes over a block. */
   private water(bx: number, by: number): void {
     const { net } = this;
+    if (this.onGrown) {
+      this.grownWater(bx, by);
+      return;
+    }
     if (!net.baked || !net.active) return;
     // The long bends every second cell, and how far from the block's middle its places are moved to.
     const N = BLOCK / 2 + 1;
@@ -247,6 +273,24 @@ class GrownPage implements Page {
       choose(mx, my, mz, Math.sqrt(wide) * 1.1 + again);
       if (nearN === 0 && !lakes) continue;
       for (let v = sv; v < sv + 4; v += 1) for (let u = su; u < su + 4; u += 1) this.wetCell(bx, by, u, v, N, lakes, again, TOUCH * cell);
+    }
+  }
+
+  /** The same on grown land, whose rivers are the land's own lines: the block's middle says whether one can reach it, then each cell. */
+  private grownWater(bx: number, by: number): void {
+    const { w } = this;
+    const { read } = landUnder;
+    if (read === null) return;
+    const fp = this.point(bx + BLOCK / 2, by + BLOCK / 2, LEVEL);
+    const cell = fp / GAP;
+    read(w, P[0], P[1], P[2], fp);
+    if (UNDER[5] <= 0 || UNDER[4] - Math.max(UNDER[5], fp * RIVER_LEAST) > BLOCK * cell) return;
+    for (let v = 0; v < BLOCK; v += 1) for (let u = 0; u < BLOCK; u += 1) {
+      const k = (by + v) * SIDE + bx + u;
+      if (this.take[k] === 0) continue;
+      this.point(bx + u + 0.5, by + v + 0.5, LEVEL);
+      read(w, P[0], P[1], P[2], fp);
+      if (UNDER[5] > 0 && UNDER[4] < Math.max(UNDER[5], fp * RIVER_LEAST) + TOUCH * cell) this.drown(k);
     }
   }
 

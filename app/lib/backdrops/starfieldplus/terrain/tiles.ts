@@ -495,6 +495,25 @@ function beside(w: World, t: Tile, i: number, j: number, net: RiverNet | null): 
   return aside.biome[0];
 }
 
+/**
+ * What a tile `level` deep would have at (a, b) of a face, for whoever goes by the ground without baking it (fire-land.ts): its kind; its height in `THERE`. `slope`: the slope its kind is told by, where that is not
+ * grown land's own. Its river is there (no small stream).
+ */
+export const THERE = { h: 0 };
+let there: Tile | null = null;
+export function bakedAt(w: World, face: number, level: number, a: number, b: number, slope: number, net: RiverNet | null): number {
+  there ??= makeTile(0, 0, 0, 0, null, true);
+  there.face = face;
+  there.level = level;
+  aside ??= makeTile(0, 0, 0, 0, null, true);
+  // (`aside` stands for its parent: it only says that there is one.)
+  aside.parent = there;
+  SLOPE_BESIDE[0] = slope;
+  bakeSample(w, there, aside, 0, a, b, 0, 0, net, false);
+  THERE.h = there.height[0];
+  return there.biome[0];
+}
+
 /** Bake one tile: every sample's height, slope and biome (with its rivers and lakes once `net` is baked). */
 export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null = null): void {
   const wet = net !== null && net.baked && net.active ? net : null;
