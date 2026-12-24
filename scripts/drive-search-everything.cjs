@@ -129,6 +129,12 @@ const sideways = (page) => page.evaluate(() => {
     const posts = await words(group(page, 'POSTS & REPLIES'));
     check(posts.includes('<script>window.stolen=1</script> corridor'), 'a post titled <script> is shown as words', posts.slice(0, 120));
     check((await page.evaluate(() => window.stolen)) === undefined, 'and nothing of it, or of a site title, ran');
+    // A long source and date must not squeeze a short title away (seen on the first pictures: "Co…").
+    const cut = await group(page, 'OUTSIDE').locator('a', { hasText: 'Corridor reel' }).evaluate((row) => {
+      const title = row.querySelector('span > span');
+      return title.scrollWidth - title.clientWidth;
+    });
+    check(cut <= 0, 'a short title is shown whole beside a long source and date', `${cut}px cut`);
     check(!(await sideways(page)), 'no sideways scroll');
     await group(page, 'SITES').scrollIntoViewIfNeeded();
     await page.screenshot({ path: join(OUT, 'search-desktop.png') });
