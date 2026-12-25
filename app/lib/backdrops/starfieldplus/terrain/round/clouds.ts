@@ -57,7 +57,7 @@ const GROUPS = [[52_000, 0.13], [23_000, 0.1], [11_000, 0.06]] as const, noises 
 /** What the climate says at a place of the clouds' own air. Out: m, floor, thick. */
 export function skyAt(told: typeof cloudAt, job: Pick<Job, 'sky' | 'seed' | 'broad'>, x: number, y: number, z: number, sample: number, out: Float32Array | number[], o = 0): void {
   const { sky, broad } = job, p = turned([x, y, z], -windOf(sky.drift)), c = told(sky.grid, sky.detail, p[0], p[1], p[2], sky.sunLon, sky.drift); let m = muchOf(c);
-  if (m > 0) { let N = noises.get(job.seed); if (N === undefined) { N = makeNoise(job.seed ^ 0x5bd1); noises.set(job.seed, N); } let more = 0; for (const [w, a] of GROUPS) { const there = Math.min(1, Math.max(0, (w / sample - 3) / 3)); if (there > 0) { const k = RADIUS / w; more += there * a * snoise(N, x * k, y * k, z * k); } } m = Math.max(0, m + more * Math.min(1, m * 3)); }
+  if (m > 0) { let N = noises.get(job.seed); if (N === undefined) { N = makeNoise(job.seed ^ 0x5bd1); noises.set(job.seed, N); } let more = 0; for (const [w, a] of GROUPS) { const there = Math.min(1, Math.max(0, (w / sample - 3) / 3)); if (there > 0) { const k = RADIUS / w; more += there * a * snoise(N, x * k, y * k, z * k); } } if (more > 0) more *= Math.min(1, Math.max(0, 1 + c / 0.07)); m = Math.max(0, m + more * Math.min(1, m * 3)); } /* (They tear holes in what the climate tells, and make no cloud where it tells none.) */
   out[o] = m; out[o + 1] = Math.min(HIGHEST, broadAt(broad, p[0], p[1], p[2])) + floorOver(gridAt(sky.grid, sky.grid.heat, p[0], p[1], p[2], sky.sunLon), gridAt(sky.grid, sky.grid.wet, p[0], p[1], p[2], sky.sunLon));
   out[o + 2] = THICK + STORMY * Math.max(0, gridAt(sky.grid, sky.grid.storm, p[0], p[1], p[2], sky.sunLon) - 0.15);
 }
@@ -93,7 +93,7 @@ export class Clouds {
   private card: { gl: WebGL2RenderingContext; look: Program; tops: Program; coarser: Program; frame: WebGLFramebuffer; map: WebGLTexture; roof: WebGLTexture; lump: WebGLTexture; none: WebGLVertexArrayObject } | null = null;
   private numbers = { e: new Float32Array(12), n: new Float32Array(12), from: new Float32Array(8), half: new Float32Array(4), eye: new Float32Array(3), lump: new Float32Array(3), turn: new Float32Array(9), how: new Float32Array(4), shell: new Float32Array(2) };
   /** How many looks a cell near the deck and from high up; the most cloud there may be told (0: none is drawn). */
-  knobs = { near: 24, far: 16, fine: 0.02 };
+  knobs = { near: 40, far: 16, fine: 0.02 };
   /** `helper` makes a map somewhere else and hands it back when it is whole. */
   constructor(readonly seed: number, readonly broad: Broad, private readonly helper: (job: Job) => Promise<CloudMap>, private readonly picture: Uint8Array) {}
   lost(): void { this.card = null; }
@@ -141,7 +141,7 @@ export class Clouds {
   }
   /** The clouds into what is bound, with their depth, before the land: what they hide is then never worked out. */
   draw(gl: WebGL2RenderingContext, eye: Eye, look: Lit, lens: readonly [number, number]): void {
-    if (!this.any) return; const c = this.start(gl), { p, at } = c.look, up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, t = Math.min(1, Math.max(0, (up - 8000) / 6000)), { right: R, down: D, ahead: H } = eye;
+    if (!this.any) return; const c = this.start(gl), { p, at } = c.look, up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, t = Math.min(1, Math.max(0, (up - 6000) / 8000)), { right: R, down: D, ahead: H } = eye;
     gl.useProgram(p); gl.bindVertexArray(c.none); this.hand(gl, at, eye); gl.uniform1f(at.uFine, this.knobs.fine); gl.uniform1i(at.uLooks, Math.round(this.knobs.near + (this.knobs.far - this.knobs.near) * t));
     gl.uniform4f(at.uSee, (eye.w * eye.cell) / 2, (eye.h * eye.cell) / 2, lens[0], lens[1]); gl.uniformMatrix3fv(at.uWay, false, [R[0], R[1], R[2], D[0], D[1], D[2], H[0], H[1], H[2]]); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uCloud, look.cloud); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
     gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); this.clear(gl);
