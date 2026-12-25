@@ -94,6 +94,8 @@ let boot: typeof import('./fly-the-land-boot') | null = null;
 /** Threads that grow, squares asked of each at once, and grown ones kept here (0.1 to 0.8 MB each). */
 const GROWERS = 2, ASKED = 10, KEPT = 420;
 
+/** The six coarsest squares. */
+const ROOTS = [0, 1, 2, 3, 4, 5].map((f) => nameOf(0, f, 0, 0));
 /** The land as the drawer asks for it: out of the files, else grown, and under them made finer. How many it holds is bounded: the oldest go first, and are made again. */
 export class Files implements Source {
   private packed = new Map<string, () => Square>();
@@ -130,7 +132,10 @@ export class Files implements Source {
     if (this.ahead !== null && this.ahead.length > 0) this.ahead = this.ahead.filter((n) => { const [l, f, i, j] = n.split('/').map(Number); return this.get(l, f, i, j) === null; });
     R.ask(this.ahead === null || this.ahead.length === 0 ? this.wanted : [...new Set([...this.wanted, ...this.ahead])]);
   }
-  private readonly mapped = (l: number): boolean => this.papers !== null && (l === 2 || l === 3);
+  /** ANY LIVING WORLD: all its land by the record's helpers, its ball told from above; nothing of it lies in a file. */
+  all = false;
+  private rooted = false;
+  private readonly mapped = (l: number): boolean => (this.all ? l <= 8 : this.papers !== null && (l === 2 || l === 3));
   add(more: Map<string, () => Square>): void { for (const [n, f] of more) this.packed.set(n, f); }
   end(): void { this.gone = true; this.record?.end(); for (const t of this.threads) t.terminate(); this.threads = []; }
   get(l: number, f: number, i: number, j: number): Square | null {
@@ -149,6 +154,8 @@ export class Files implements Source {
   }
   /** What is wanted now, the first the most: shared out by the stretch it lies in, so that what one has grown serves what lies under it. */
   ask(names: readonly string[]): void {
+    // (Its six coarsest squares before all else, seen or not: with them comes its small sheet.)
+    if (this.all) { this.rooted ||= this.record?.has(ROOTS[5]) === true; this.record?.ask(this.rooted ? names : [...ROOTS, ...names.filter((n) => !ROOTS.includes(n))]); return; }
     this.wanted = names.filter((n) => this.mapped(Number(n[0])) && n[1] === '/' && !(this.packed.has(n) && this.inks?.at.has(n))); this.sent();
     if (this.gone || !this.whole || boot === null) return;
     const by: string[][] = Array.from({ length: GROWERS }, () => []), seen = new Set<string>(); let least = 99;
@@ -176,7 +183,7 @@ export class Files implements Source {
     FACES.forEach((F, k) => { const d = dot(p, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
     const F = FACES[f], x = (dot(p, F.slice(3, 6)) / top + 1) / 2, y = (dot(p, F.slice(6, 9)) / top + 1) / 2;
     let top_ = 8; for (const l of [3, 2]) { const t = 4 ** l; if (this.mapped(l) && this.get(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))) == null) top_ = l - 1; }
-    for (let l = top_; l > 0; l -= 1) { const t = 4 ** l, name = nameOf(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))); if (this.packed.has(name) || this.grown.has(name)) return l; }
+    for (let l = top_; l > 0; l -= 1) { const t = 4 ** l, name = nameOf(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))); if (this.packed.has(name) || this.grown.has(name) || (this.all && this.record?.has(name) === true)) return l; }
     return 0;
   }
   /** How high the ground is at a way from the middle (metres), by the finest square there of level `most` or coarser. */
@@ -253,6 +260,9 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round?.helpers?.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
   /** A WORLD FROM AFAR: the small sheet of the prepared world (`small.bin`: it comes first, some 20 KB, and the page opens with it). */
   let sheet: Uint16Array | null = null;
+  /** ...and of any other living world one has gone to: its helpers make it with level 0. */
+  const sheets = new WeakMap<World, Uint16Array>(), sheetOf = (w: World): Uint16Array | null => (w === prepared ? sheet : (sheets.get(w) ?? null)), warmOf = (w: World): number => (w === prepared ? heat : (w.sunHeat ?? 0.4)), turnOf = (w: World): Turn => (w === prepared ? Q : SAME);
+  let recordBoot: typeof import('./starfieldplus/terrain/grown/record-boot') | null = null;
   const load = async (): Promise<void> => {
     say('THE NEW GROUND IS COMING');
     const small = await file('small.bin'); if (small.body.byteLength !== SAMPLES * 2) throw new Error('small.bin is another sheet');
@@ -262,7 +272,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     all.inks = { at: new Map((JSON.parse(way.head) as { names: string[] }).names.map((n, k) => [n, k])), body: new Uint8Array(way.body) };
     all.papers = readPaper(JSON.parse(inks.head) as PaperHead, inks.body); all.add(squaresIn(told.heads, first.body));
     void import('./fly-the-land-boot').then((its) => { boot = its; }, () => undefined); // (no threads: what is in the files, and no other world)
-    void Promise.all([file('shares.bin'), import('./starfieldplus/terrain/grown/record-boot')]).then(([s, its]) => { if (!dead) all.record = new RecordLand({ body, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body }, { get: () => null, ask: () => undefined }, its.startGrower); }, () => undefined); // (without them the ball stays as it is from 8,000 km: plainer)
+    void Promise.all([file('shares.bin'), import('./starfieldplus/terrain/grown/record-boot')]).then(([s, its]) => { recordBoot = its; if (!dead) all.record = new RecordLand({ body, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body }, { get: () => null, ask: () => undefined }, its.startGrower); }, () => undefined); // (without them the ball stays as it is from 8,000 km: plainer)
     for (const name of told.more) { const f = await file(name); all.add(squaresIn((JSON.parse(f.head) as { heads: Head[] }).heads, f.body)); }
     all.whole = true;
     const t = await file(told.things), list = JSON.parse(t.head) as { at: Three; parts: Part[]; rows: number; water?: { parts: number[][]; reach: number; level: number } }, cut = list.rows * 32;
@@ -322,7 +332,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     if (round !== null) { round.helpers?.end(); round.lost(); }
     if (source !== files) source?.end();
     on = w; ready = false; since = 0; ground = NaN; steered = w === prepared && steered;
-    source = w === prepared ? files : new Files({ type: 'world', world: w }); if (source !== null && source !== files) source.whole = true;
+    source = w === prepared ? files : new Files({ type: 'world', world: w }); if (source !== null && source !== files) { source.whole = true; if (recordBoot !== null) { source.all = true; source.record = new RecordLand({ made: w }, null, { get: () => null, ask: () => undefined }, recordBoot.startGrower); } }
     const made = new Round(source as Files, look);
     if (boot !== null && source !== null) made.helpers = new LandHelpers(source, boot.startLand);
     if (w === prepared) waiting = things;
@@ -332,7 +342,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   /* ---- A WORLD FROM AFAR (`terrain/round/afar.ts`): how it stands before one, and who draws it. */
   const own = new Float64Array(9);
   /** The eye before it, in the land's own frame. */
-  const before = (view: Pick<GlobeView, 'cx' | 'cy' | 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'camera' | 'fovHalf'>): From => {
+  const before = (view: Pick<GlobeView, 'cx' | 'cy' | 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'camera' | 'fovHalf'>, Q: Turn): From => {
     const M = view.frame ?? globeFrame(view.spin, view.tilt, own), sun = turned(Q, ...unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three)), b = view.camera;
     if (b !== undefined) return { at: turned(Q, b.px, b.py, b.pz), right: turned(Q, b.rx, b.ry, b.rz), down: turned(Q, b.dx, b.dy, b.dz), ahead: turned(Q, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf ?? 0.5) / view.r, cx: view.cx, cy: view.cy, sun };
     const T = new Float64Array(9); for (let c = 0; c < 3; c += 1) turned(Q, M[c], M[3 + c], M[6 + c]).forEach((v, r) => { T[r * 3 + c] = v; });
@@ -352,12 +362,12 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     const aside = [0, 1, 2].map((c) => g[c] - s * sun[c]) as Three, l = Math.hypot(...aside) || 1, k = Math.sqrt(1 - to * to) / l; return [0, 1, 2].map((c) => sun[c] * to + aside[c] * k) as Three;
   };
   /** How the ball stood when it was last drawn, and the colour it is a point of then; how large it is drawn out of sight for that. */
-  let stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'> | null = null, point: number | null = null; const POINT = 3; // (as large as it was last seen as a ball)
+  const stands = new WeakMap<World, { stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>; point: number | null }>(), POINT = 3; // (as large as it was last seen as a ball)
   let empty: ImageData | null = null, bytes = new Uint8Array(0);
   /** THE CARD'S OWN BALL, at its turn among the things of the page: what the card has drawn is read back into the page's cells, so what lies before it is drawn over it. False: there is no card, or its land isn't laid yet. */
-  const byCard = (d: From, look: Look, r: number, pixels: Uint32Array, w: number, h: number): boolean => {
-    if (files === null || prepared === null || (over !== null && on !== prepared)) return false; // (Never from another world's ground: the card has one land at a time.)
-    if (prepared !== on || round === null) round = over_(prepared, look);
+  const byCard = (world: World, d: From, look: Look, r: number, pixels: Uint32Array, w: number, h: number): boolean => {
+    if (world === prepared && files === null) return false;
+    if (world !== on || round === null) round = over_(world, look);
     const drawer = round, up = (Math.hypot(...d.at) - 1) * RADIUS, aside = (d.cx - w / 2) * d.cell, below = (d.cy - h / 2) * d.cell; drawer.look = look;
     if (drawer.helpers === null && boot !== null && source !== null) drawer.helpers = new LandHelpers(source, boot.startLand);
     // (The ball stands where it stands: an eye that looks aside by just so much, to a part of a cell.)
@@ -370,47 +380,55 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     if (dead || picture === null || gl === null) return false;
     if (!ready) { if (drawer.drawn.length > 0) since += 1; if (since === 0 || (drawer.told.waiting > 0 && since <= 60)) return false; ready = true; say('THE NEW GROUND'); }
     if (bytes.length < wide * tall * 4) bytes = new Uint8Array(wide * tall * 4);
-    gl.readPixels(x0, h - y1, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    clock.read(() => gl.readPixels(x0, h - y1, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, bytes));
     if (CARE.lost()) { give('THE GRAPHICS CARD WAS LOST'); return false; }
     for (let y = 0; y < tall; y += 1) for (let x = 0, o = (tall - 1 - y) * wide * 4, k = (y0 + y) * w + x0; x < wide; x += 1, o += 4, k += 1) {
       const a = bytes[o + 3]; if (a === 0) continue;
       const was = pixels[k], left = (255 - a) / 255; pixels[k] = pixel(Math.min(255, Math.round(bytes[o] + (was & 255) * left)), Math.min(255, Math.round(bytes[o + 1] + ((was >>> 8) & 255) * left)), Math.min(255, Math.round(bytes[o + 2] + ((was >>> 16) & 255) * left)));
     }
-    SEEN.pictures += 1; return true;
+    SEEN.pictures += 1; clock.done(up, w, h); return true;
   };
-  /** Under the terrain camera the small ball stands in for land that hasn't come, down to where it would be this large (cells): lower, today's ground as before. */
-  const STANDS_IN = 420;
+  /** Under the terrain camera the small ball stands in for land that hasn't come, and one falls no lower than this until it has (metres). */
+  const STANDS_IN = 1.6e6;
 
   let over: TerrainView | null = null, fell: TerrainView | null = null, sunWay: Three | null = null;
   return {
     small(world, view) {
-      if (dead || sheet === null || !world || world !== prepared) return false;
-      if (view.r < AFAR.point) { stood = view; point = null; }
+      if (dead || !world || sheetOf(world) === null) return false;
+      if (view.r < AFAR.point) stands.set(world, { stood: view, point: null });
       return view.r >= AFAR.point;
     },
     ink(world) {
-      if (dead || sheet === null || !world || world !== prepared || stood === null) return null;
-      if (point !== null) return point;
+      const its = world ? stands.get(world) : undefined, own = world ? sheetOf(world) : null; if (dead || !world || its === undefined || own === null) return null;
+      if (its.point !== null) return its.point; const { stood } = its;
       // (Nine times over, a third of a cell aside each time: by one alone the point changed its colour whenever a single cell of the small ball went from sea to land.)
       const { lx, ly, lz } = stood, l = Math.hypot(lx, ly, lz) || 1, side = 2 * POINT + 4, cells = new Uint32Array(side * side), sum = [0, 0, 0]; let many = 0;
       for (let k = 0; k < 9; k += 1) {
-        const cx = POINT + 1.5 + (k % 3) / 3, cy = POINT + 1.5 + Math.floor(k / 3) / 3, d = before({ ...stood, cx, cy, r: POINT, away: Math.max(60, stood.away), camera: undefined }); cells.fill(0);
-        drawAfar(cells, side, side, sheet, lookNow(litOver(unit(d.at), d.sun, 60), d.sun, d.ahead, stood.palette, heat, world.thick), d);
+        const cx = POINT + 1.5 + (k % 3) / 3, cy = POINT + 1.5 + Math.floor(k / 3) / 3, d = before({ ...stood, cx, cy, r: POINT, away: Math.max(60, stood.away), camera: undefined }, turnOf(world)); cells.fill(0);
+        drawAfar(cells, side, side, own, lookNow(litOver(unit(d.at), d.sun, 60), d.sun, d.ahead, stood.palette, warmOf(world), world.thick), d);
         for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) {
           const c = cells[y * side + x], u = (x + 0.5 - cx) / POINT, v = (y + 0.5 - cy) / POINT, deep = 1 - u * u - v * v; if (c === 0 || deep <= 0 || u * lx + v * ly - Math.sqrt(deep) * lz < 0.13 * l) continue;
           sum[0] += c & 255; sum[1] += (c >>> 8) & 255; sum[2] += (c >>> 16) & 255; many += 1;
         }
       }
-      return many === 0 ? null : (point = pixel(Math.round(sum[0] / many), Math.round(sum[1] / many), Math.round(sum[2] / many)));
+      return many === 0 ? null : (its.point = pixel(Math.round(sum[0] / many), Math.round(sum[1] / many), Math.round(sum[2] / many)));
     },
     afar(world, view, pixels, w, h) {
-      if (dead || sheet === null || prepared === null || world !== prepared || (view.camera !== undefined && ready)) return false;
-      stood = view; point = null; const d = before(view), r = cellsOf(d), g = unit(d.at); if (view.camera !== undefined && r > STANDS_IN) return false;
-      const look = lookNow(litOver(g, d.sun, Math.hypot(...d.at)), d.sun, d.ahead, view.palette, heat, world.thick); Object.assign(SEEN, { afar: { d, r, look }, look });
+      if (dead || prepared === null || (world !== prepared && (recordBoot === null || !isGrown(world))) || (view.camera !== undefined && ready && world === on)) return false;
+      // (The world one follows is told how far off it is. No other is ever sent for, nor drawn by the card: it has one land at a time.)
+      const followed = view.camera !== undefined || (Number.isFinite(view.away) && w > 64), d = before(view, turnOf(world)), r = cellsOf(d), g = unit(d.at), warm = warmOf(world);
+      const look = lookNow(litOver(g, d.sun, Math.hypot(...d.at)), d.sun, d.ahead, view.palette, warm, world.thick);
+      if (followed && world !== prepared) {
+        // ANY LIVING WORLD: as soon as one goes to it its helpers begin, and with its level 0 comes its small sheet. Until then it is today's ball.
+        if (view.camera === undefined && (world !== on || round === null)) round = over_(world, look);
+        if (world === on && source !== null && !sheets.has(world)) { if (view.camera === undefined) source.ask([]); const its = source.get(0, 5, 0, 0)?.small; if (its !== undefined) sheets.set(world, its); }
+      }
+      const own = sheetOf(world); if (own === null) return false;
+      if (followed) Object.assign(SEEN, { afar: { d, r, look }, look }); stands.set(world, { stood: view, point: null });
       // (The camera's own way brings the land in, `takes`; until it is there this stands for it.)
-      if (view.camera !== undefined) this.takes(world, view, w, h); else if (r > AFAR.from && byCard(d, look, r, pixels, w, h)) return true;
+      if (view.camera !== undefined) this.takes(world, view, w, h); else if (followed && r > AFAR.from && byCard(world, d, look, r, pixels, w, h)) return true;
       if (dead) return false;
-      drawAfar(pixels, w, h, sheet, look, d); return true;
+      drawAfar(pixels, w, h, own, look, d); return true;
     },
     step(state, values, env) {
       clock.begin();
@@ -419,6 +437,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (!opened) { opened = true; try { return open(values, env, place); } catch (e) { give(`THE PREPARED WORLD COULD NOT BE REACHED (${e instanceof Error ? e.message : String(e)})`); return state; } }
       const t = (state as OmegaState).galaxy?.visit?.terrain ?? null; if (t === null || prepared === null) { over = null; return state; }
       if (over !== t) { over = t; steered = false; if (!landed) { landed = true; overLanding(t, sunWay ?? [1, 0, 0], place); } }
+      if (!ready && on !== null && sheetOf(on) !== null) t.c.lhAim = Math.max(t.c.lhAim, Math.log(STANDS_IN / RADIUS));
       if (!ready || on === null) return state;
       const c = t.c, up = Math.exp(c.lh) * RADIUS; SEEN.camera = c; if (fell !== t) { fell = t; aimed = asked = c.lhAim; } c.floor = STAND / RADIUS; if (on === prepared) t.sun = null; // (another world's day goes by, and the page keeps one to its day side on the way down as ever)
      
@@ -475,7 +494,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       context.drawImage(picture, 0, 0);
       context.globalCompositeOperation = 'source-over';
       if (CARE.lost()) { give('THE GRAPHICS CARD WAS LOST'); return 'again'; }
-      SEEN.land = true; SEEN.pictures += 1; clock.done(it.up ?? 0, it.w, it.h);
+      SEEN.land = true; SEEN.pictures += 1; clock.near(); clock.done(it.up ?? 0, it.w, it.h);
       return 'shown';
     },
   };
@@ -484,13 +503,17 @@ let gone = 0;
 
 /**
  * HOW LONG A PICTURE TAKES, for the corner: the middle of the last 240 and one in twenty, said once a second. `PICTURE`: from one to the next, as one sees it (a screen's own pace, 16.7 at 60 a second, is the least it can be).
+ * `READ BACK` (A WORLD FROM AFAR): how long the page waits for the card's ball to come into its own cells, from 2.4 radii out to 40 cells; of that ball's own square alone.
  * `WORK`: this thread's own, sky and all, from the step to the canvas. `CARD`: the land on the card by the card's own clock, where it has one and tells (many don't).
  */
 function makeClock(say: (words: string) => void) {
-  const all: Record<'PICTURE' | 'WORK' | 'CARD', number[]> = { PICTURE: [], WORK: [], CARD: [] }, note = (w: keyof typeof all, ms: number): void => { all[w].push(ms); if (all[w].length > 240) all[w].shift(); };
+  const all: Record<'PICTURE' | 'WORK' | 'CARD' | 'READ BACK', number[]> = { PICTURE: [], WORK: [], CARD: [], 'READ BACK': [] }, note = (w: keyof typeof all, ms: number): void => { all[w].push(ms); if (all[w].length > 240) all[w].shift(); };
   let from = 0, shown = 0, told = 0, asked: { gl: WebGL2RenderingContext; own: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null; out: WebGLQuery[]; on: WebGLQuery | null } | null = null;
   return {
     begin(): void { from = performance.now(); },
+    /** The read-back, timed: over the ground there is none, so its old numbers go. */
+    read(work: () => void): void { const t = performance.now(); work(); note('READ BACK', performance.now() - t); },
+    near(): void { all['READ BACK'].length = 0; },
     /** Round what the card draws. (Its answers come some pictures later; nobody waits for them.) */
     card(gl: WebGL2RenderingContext, draw: () => void): void {
       if (asked === null || asked.gl !== gl) asked = { gl, own: gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null, out: [], on: null };

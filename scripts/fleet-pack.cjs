@@ -11,7 +11,7 @@
 const { execFileSync, spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, symlinkSync } = require('node:fs');
-const { dirname, join, resolve } = require('node:path');
+const { dirname, join, relative, resolve } = require('node:path');
 
 const SIDE_BY_SIDE = 3;
 const BY_ITSELF = /\bbuild\b|\bverify\b|\bnext\b|playwright|chromium|firefox|webkit|drive|capture|audit|\bserve|localhost|\/tmp\/|\bsudo\b|\bapt|npm ci|npm install|git (push|fetch|checkout|worktree)|\btim(e|es|ed|ing)\b|speed|bench|measure|sweep|\bcost|\bfps\b|\bms\b|hitch|swift/i;
@@ -27,7 +27,8 @@ function pack(commands, { all = false } = {}) {
   return out.sort((a, b) => a[0] - b[0]);
 }
 
-const order = (steps) => `node scripts/fleet-pack.cjs ${Buffer.from(JSON.stringify(steps)).toString('base64')}`;
+/** `keep`: the folder whose files are to be brought back: the second step's are put under `step-2` in it, the third's under `step-3`. */
+const order = (steps, keep = '') => `node scripts/fleet-pack.cjs ${Buffer.from(JSON.stringify(keep ? { steps, keep } : steps)).toString('base64')}`;
 
 /** The word that marks the runner's own lines: made of the steps, so that no step's own words are taken for them. */
 const wordOf = (steps) => `PACK-${createHash('sha256').update(JSON.stringify(steps)).digest('hex').slice(0, 10)}`;
@@ -43,7 +44,8 @@ function apart(text, steps) {
 }
 
 async function main() {
-  const steps = JSON.parse(Buffer.from(process.argv[2], 'base64').toString('utf8'));
+  const given = JSON.parse(Buffer.from(process.argv[2], 'base64').toString('utf8'));
+  const [steps, keep] = Array.isArray(given) ? [given, ''] : [given.steps, given.keep];
   const root = resolve(__dirname, '..');
   const word = wordOf(steps);
   let bad = 0;
@@ -66,6 +68,11 @@ async function main() {
       child.on('error', () => done(1));
     });
     await new Promise((done) => file.end(done));
+    // (Only what this step made or changed: the same folder may hold files of the repository.)
+    if (keep && n > 0 && existsSync(join(tree, keep))) {
+      const made = execFileSync('git', ['ls-files', '--others', '--modified', '-z', '--', keep], { cwd: tree, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean);
+      for (const one of made) if (existsSync(join(tree, one))) cpSync(join(tree, one), join(root, keep, `step-${n + 1}`, relative(keep, one)), { recursive: true });
+    }
     if (code !== 0) bad += 1;
     process.stdout.write(`${word} BEGIN ${n}\n${readFileSync(log, 'utf8').replace(/\n?$/, '\n')}${word} ${code === 0 ? 'ok' : 'FAIL'} ${n} ${Math.round((Date.now() - from) / 1000)}\n`);
   }));

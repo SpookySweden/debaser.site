@@ -314,11 +314,12 @@ From a point to the map one world: over 40 cells of radius the card draws the ba
 | File | What it does |
 |---|---|
 | `starfieldplus/terrain/round/afar.ts` | the small sheet (`smallSheet`: level 0 halved by its shares to 64, 32, 16, 8 a face) and the small ball (`drawAfar`); inks, lights and air read out of `paper.ts` and `one-air.ts` |
-| `fly-the-land-on.ts` | `afar` (who draws, and the card's ball read back into the page's cells at its turn), `small`, `ink` (a point's colour), `litOver` (for which place the light is told), levels 0 to 3 with the map's inks |
+| `fly-the-land-on.ts` | `afar` (who draws, and the card's ball read back into the page's cells at its turn), `small`, `ink` (a point's colour), `litOver` (for which place the light is told), levels 0 to 3 with the map's inks; any other living world wholly by the record's helpers |
 | `public/land/small.bin`, `inks.bin` | the prepared world's small sheet (19 KB, fetched first); the inks of its squares of levels 2 and 3 on the way down (189 KB). Made by `Temp/fly-the-land/pack.cjs --small`, `--inks` |
 
 Hooks: `terrain/globe.ts` `drawOnce` (one question at its head), `draw-bodies.ts` (which world, from 2.5 cells on), `own-ink.ts`, `draw-open.ts`, `draw-worlds.ts` (the point's colour).
 Proof: `Temp/check-world-afar.cjs` (`--plants`); stills, film, times: `Temp/world-afar/`.
+
 
 
 ## The near ways (2026-12-25)
@@ -333,6 +334,8 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 | `starfieldplus/sky-band.ts` | `band`: the galaxy one is in as the band of a night sky: how it comes in, its drawing |
 | `starfieldplus/band-make.ts`, `band-hand.ts`, `band.worker.ts`, `band-boot.ts`, `band-helper.ts` | that sky being made (1.3 seconds' work), the helper thread it is made on, and the page's side of it; with none the page makes it itself, slowly |
 | `starfieldplus/system-dust.ts` | `dust`: the dust of the worlds' plane, smooth light and grains; the sheet all faint light is laid by (`layFaint`) |
+
+
 | `starfieldplus/dust-passing.ts` | `dust`: the nearest crumbs of that dust, going by as one goes through it |
 | `starfieldplus/dust-specks.ts` | `dust`: from inside it, its light as grains all round, thick toward the sun |
 | `starfieldplus/own-ink.ts` | `colour`: a far world wears the mean of its own near disc |

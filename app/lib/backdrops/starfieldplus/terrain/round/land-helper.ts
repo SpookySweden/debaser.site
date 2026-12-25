@@ -5,6 +5,7 @@
  * Each helper has its own stretch of land (`STRETCH`), so none makes what another has. A square down to level 8 is grown elsewhere: the page gives it on once, a copy, when something under it is wanted.
  * The line that starts the thread is in `land-boot.ts`, which Node never loads.
  */
+import { calmKinds } from './calm-kinds';
 import { finerOf } from './finer';
 import { FLOATS, SIDE, cornersOf, kidsOf, makeNode, nameOf, type Node, type Square } from './squares';
 import type { Source } from './round';
@@ -12,7 +13,7 @@ import type { Source } from './round';
 /** The finest level that is grown and not made here. */
 export const GROWN = 8;
 /** Whose a piece is goes by its square at this level (`BRIEF.md`, 4), like the fields of a chessboard. */
-const STRETCH = 8;
+const STRETCH = 10;
 const N = SIDE * SIDE;
 
 /** What lies there, side by side as the card reads it: kind, wetness and cover; then, where METRE's layers are known, soil, sand, gravel and how deep a bed goes; sun, wet, worn and how high it lies over the water. */
@@ -20,6 +21,7 @@ export type Side = { both: Uint8Array; lay0: Float32Array | null; lay1: Float32A
 export function sideOf(S: Square): Side {
   if (S.side !== undefined) return S.side;
   const both = new Uint8Array(N * 4); for (let k = 0, o = 0; k < N; k += 1, o += 4) { both[o] = S.kind[k]; both[o + 1] = S.wet[k]; both[o + 2] = S.cover[k]; if (S.paper !== undefined) both[o + 3] = S.paper[k]; }
+  calmKinds(S, both); // (Never where `paper` wrote: calm-kinds.ts.)
   const L = S.layers, { cut, up } = S; if (L === undefined || cut === undefined || up === undefined) return { both, lay0: null, lay1: null };
   const A = new Float32Array(N * 4), B = new Float32Array(N * 4); for (let k = 0, o = 0; k < N; k += 1, o += 4) { A[o] = L.soil[k]; A[o + 1] = L.sand[k]; A[o + 2] = L.gravel[k]; A[o + 3] = cut[k]; B[o] = L.sun[k]; B[o + 1] = L.wet[k]; B[o + 2] = L.worn[k]; B[o + 3] = up[k]; }
   return { both, lay0: A, lay1: B };

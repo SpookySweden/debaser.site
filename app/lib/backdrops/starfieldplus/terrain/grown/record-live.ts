@@ -14,7 +14,7 @@ export type RecordThread = { postMessage(m: ToRecord, give?: Transferable[]): vo
 const BYTES = 60e6;
 const SMALL = 0.15e6;
 const LARGE = 0.85e6;
-/** The coarsest level made here: the two over it are the prepared world's file, or told from above. */
+/** The coarsest level made here where the two over it are a file of the site's own. (Of any other world they are told from above, by the helpers too.) */
 const FROM = 2;
 /** ...and the finest: under it whoever draws makes them finer (`round/finer.ts`). */
 const TO = 8;
@@ -42,7 +42,9 @@ export class RecordLand implements Source {
   /**
    * `coarse`: who has levels 0 and 1, and whatever else is there beforehand (a square it has is never made). `line`: a new line between two threads, its two ends (a MessageChannel's).
    */
-  constructor(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer }, private readonly coarse: Source, start: () => RecordThread, many: 1 | 2 = 2, line: () => [Mate, Mate] = () => { const c = new MessageChannel(); return [c.port1 as unknown as Mate, c.port2 as unknown as Mate]; }) {
+  private readonly from: number;
+  constructor(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null, private readonly coarse: Source, start: () => RecordThread, many: 1 | 2 = 2, line: () => [Mate, Mate] = () => { const c = new MessageChannel(); return [c.port1 as unknown as Mate, c.port2 as unknown as Mate]; }) {
+    this.from = shares === null ? 0 : FROM;
     const ends = many === 2 ? line() : [null];
     ends.forEach((mate, hand) => {
       const t = start(); this.threads.push(t);
@@ -67,10 +69,12 @@ export class RecordLand implements Source {
     for (const [n, s] of this.squares) { if (this.bytes <= BYTES) break; this.squares.delete(n); this.bytes -= size(s); }
   }
   get(l: number, f: number, i: number, j: number): Square | null {
-    const first = this.coarse.get(l, f, i, j); if (first !== null || l < FROM) return first;
+    const first = this.coarse.get(l, f, i, j); if (first !== null || l < this.from) return first;
     const name = nameOf(l, f, i, j), S = this.squares.get(name); if (S === undefined) return null;
     this.squares.delete(name); this.squares.set(name, S); return S;
   }
+  /** Whether a square made here can be handed out. */
+  has(name: string): boolean { return this.squares.has(name); }
   /** The drawer says in every picture what it lacks, the first the most. (A square finer than level 8 is made from the one of level 8 it lies in.) */
   ask(names: readonly string[]): void {
     // (Most pictures ask for just what the last one did, and nothing has come since.)
@@ -78,7 +82,7 @@ export class RecordLand implements Source {
     this.news = false; this.last = [...names];
     const over: string[] = [], want = new Set<string>(); let least = Infinity;
     for (const n of names) {
-      let l = Number.parseInt(n, 10), name = n; if (l < FROM) { over.push(n); continue; }
+      let l = Number.parseInt(n, 10), name = n; if (l < this.from) { over.push(n); continue; }
       if (l > TO) { const [, f, i, j] = n.split('/').map(Number), k = 4 ** (l - TO); name = nameOf(TO, f, Math.floor(i / k), Math.floor(j / k)); l = TO; if (this.coarse.get(TO, f, Math.floor(i / k), Math.floor(j / k)) !== null) continue; }
       if (this.squares.has(name) || this.held.has(name) || want.has(name)) continue;
       want.add(name); least = Math.min(least, l);
