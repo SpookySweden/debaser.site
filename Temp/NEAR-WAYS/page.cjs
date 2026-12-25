@@ -12,6 +12,8 @@ const file = 'app/lib/backdrops/cyclical/dive.ts', was = fs.readFileSync(file, '
 const head = 'export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {';
 if (was.split(head).length !== 2) throw new Error('stepOmega has moved');
 fs.writeFileSync(file, was.replace(head, `${head}\n  (globalThis as unknown as { __near?: unknown }).__near = { state, dive: (dot: number) => dive(state, dot, values, env), go: (k: number, p: number) => goTo(state.galaxy as StarState, k, galaxyValues(state, values), p) };`));
+// (NEAR=1: the bench's switch on, in this copy alone.)
+if (process.env.NEAR) { const near = 'app/lib/backdrops/starfieldplus/near-ways.ts', now = fs.readFileSync(near, 'utf8'), on = now.replace('NEAR_WAYS = { on: false', 'NEAR_WAYS = { on: true'); if (on === now) throw new Error('no switch'); fs.writeFileSync(near, on); }
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));

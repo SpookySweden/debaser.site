@@ -126,7 +126,7 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
 const SIDE = 96;
 const WAYS = 6 * SIDE * SIDE;
 /** The line of sight: so many steps, each so much longer than the last, out to 2.4 radii; how much the dust on it hides, and how large its folds lie (radii); how the sum becomes light. */
-const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 24, fold: 0.16, gain: 1.7, bend: 1.9, most: 42 };
+const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 80, fold: 0.16, gain: 1.7, bend: 2.5, most: 58 };
 /** So many lines of sight a picture while it is being made. */
 const A_PICTURE = 700;
 /** ...and so many rows of the stirred block. */
@@ -188,7 +188,7 @@ export function bandStep(band: Band, field: SkyField, radius: number, x: number,
       if (gas > 0.01) {
         // (Threads with thin gas between: as much on the whole as if it lay evenly.)
         const f = 0.6 * foldsAt(band.folds, px * wide, py * wide, pz * wide) + 0.4 * foldsAt(band.folds, px * wide * 3.3, py * wide * 3.3, pz * wide * 3.3);
-        clear *= Math.exp(-LINE.hides * gas * step * 6.5 * f * f * f * f);
+        clear *= Math.exp(-LINE.hides * gas * step * 7 * (f * f * f) ** 2);
       }
       t += step;
       step *= LINE.growth;
