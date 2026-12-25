@@ -46,8 +46,10 @@ Try this before anything is built on it: do three shells hold the move of a tent
 - Straight through cold gas it is black for two seconds: true, but dull.
 - The clearing round a young sun has no sharp lit skin yet.
 
-## A fault of the page as it is, on the same way in
-With a slow helper a cloud is for about a second a thin torn sliver before its whole picture comes; probably a flat picture made from another side, seen nearly edge-on (not proved). Seen in galaxy 1, cloud 284718271, about 5 s into the flight; at 5.75 and 6.45 s the picture changes far more than in the ones beside it. `Temp/NEBULA-LOOK/pair.sh` films it, with `steady=1` two versions can be compared (both on the branch `claude/nebula-edge-1224`). Step 2 has to leave none of it.
+## Two things on the same way in, in the page as it is
+- **The torn strip is found and mended: merge it, don't mend it again.** With a slow helper a cloud was for about a second a thin torn strip: a ready picture from the right side lay there and was not taken, and one six dots wide, seen from another side, was shown. The mend is c16ef1983 on `claude/nebula-strip-1225` and comes to `main` by itself. Its claim (`strip`, in `check-omega-nebula-live`) has to go on holding whatever step 2 does.
+- **Pictures that change far more than those beside them,** at 5.75 and 6.45 s of the flight into cloud 284718271 of galaxy 1: nobody has looked into these, and the mend above does not change them. They are yours: check 4 asks for just that. `Temp/NEBULA-LOOK/pair.sh` films it (`steady=1` makes two versions comparable); `film.cjs whynot=1 stills=...` on the strip branch says for each picture what is shown, what lies ready, and from which side each was seen.
+- **A new look from OUTSIDE is waiting for the owner's word** (88d02df81: thinner dust behind a cloud's front; from 0 at 0.98 of its size to 1 at 1.4). Between 4.5 and 19 in 100 of the sky you will meet it: blend from whatever `main` has there, and take no number of it for your own.
 
 ## Checks, each with a planted fault that is seen red
 1. AFAR IS THE SAME: under 4.5 in 100 of the sky, cell for cell as today, three clouds.
