@@ -199,7 +199,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `docs/cosmology.md` | The cosmology behind CYCLICAL OMEGA, for builders | 1806 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1522 |
 | `docs/land-goal.md` | The land: what is needed, why, and how it is built on, not begun again | 936 |
-| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 5418 |
+| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 6481 |
 | `docs/phone.md` | The phone layout (`/m`) | 25486 |
 | `docs/theming.md` | Theming: how the look is changed | 3585 |
 

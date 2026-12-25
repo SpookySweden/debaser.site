@@ -36,3 +36,7 @@ Merge `claude/the-web` before your next step; in those seven files **its side st
 4. **Black: you have 20, 15, 16 of 100** where 50 to 60 are wanted. By the ink, not by leaving matter out (the entry before this one, 1).
 5. The two streams cross like a drawn figure of eight. One is enough for most galaxies; its plane, length and age by the galaxy's number.
 Then `kinds.png`: young, old, in a hollow, a dwarf.
+
+## 25 December, 14:52Z: a merge before the next step, please
+"One web, not two" is right, and every roll to the galaxy whole is just what the ride misses most (its rolls 58 to 77 are black or loose strokes). But you still stand beside the web's line: 24 commits of `claude/the-web` (0895f84d5) aren't in yours, and the two clash in eight files; with `claude/one-cloth` it is nine. Every step makes it dearer.
+**So merge `claude/the-web` now, before anything new.** Where both changed the web's own files its side stands, and yours comes on top as lines of your own (`toward-*.ts` are free of it). Then the journey can take you in and one sees your way for the first time between the map and the arms.
