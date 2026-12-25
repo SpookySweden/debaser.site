@@ -51,10 +51,10 @@ function told(root, extra, down = false) {
     }
     const E = L.of('engine.ts'), K = L.of('knobs.ts'), palette = Object.fromEntries(E.DYES.map((d) => [d, 0xffffffff]));
     globalThis.self.onmessage({ data: { type: 'init', engine: 'cyclical', canvas: new Canvas(64, 36), w: 64, h: 36, values: K.parseValues(L.of('cyclical/def.ts').CYCLICAL_DEF, {}), solids: [], palette, ground: 0, ...extra } });
-    // (`down`: a step with the camera over a world's ground, or what says so: the engine itself stands still.)
+    // (`down`: a step with the camera on its way to a world, or what says so: the engine itself stands still.)
     if (down) {
       for (const [file, name] of [['cyclical/block-door.ts', 'omegaDoor'], ['cyclical/web-door.ts', 'webDoor']]) Object.assign(L.of(file)[name], { step() {}, render() {} });
-      made.galaxy = { visit: { terrain: {} } };
+      L.of('journey-land.ts').dueForLand = () => true;
       globalThis.self.onmessage({ data: { type: 'step', steps: 1, pointer: null, meters: false } });
     }
     return { land, atMake, after: read(), failed: replies.find((r) => r.type === 'failed')?.message ?? null, key: L.of('journey-key.ts').journeyKey };
@@ -71,14 +71,14 @@ function key(root) {
     if (plain.atMake?.[n] || plain.after[n]) wrong.push(`${n} is on without the key`);
     if (!open.atMake?.[n]) wrong.push(`${n} is off when the world is made, with the key`);
   }
-  // THE WEB: one of its three ways with the key, and as ever without. THE LAND: sent for at once by its own key, and with this one not till one is over ground.
+  // THE WEB: one of its three ways with the key, and as ever without. THE LAND: sent for at once by its own key, and with this one not till one is on the way to a world.
   const L = loader(root), W = L.of('cyclical/web-words.ts'), U = L.of('cyclical/under-words.ts');
   for (const [s, want] of [['', '---'], ['?journey=1', 'i--'], ['?journey=1&web=in', 'i--'], ['?journey=1&web=out', '-o-'], ['?journey=1&web=under', '--u'], ['?journey=out', '-o-'], ['?journey=under', '--u'], ['?web=under', '---'], ['?journey=toward', '---']]) {
     const got = (W.journeyAsked(s) ? 'i' : '-') + (W.outAsked(s) ? 'o' : '-') + (U.underAsked(s) ? 'u' : '-');
     if (got !== want) wrong.push(`"${s}" opens ${got} of the web, not ${want}`);
   }
   for (const [n, extra, want] of [['neither key', {}, false], ['its own key', { land: 'soft' }, true], ['the journey', { land: 'soft', journey: 'all' }, false]]) if (told(root, extra).land !== want) wrong.push(`with ${n} the land is ${want ? 'not ' : ''}sent for at the start`);
-  if (told(root, { land: 'soft', journey: 'all' }, true).land !== true) wrong.push('with the journey the land never comes, over ground');
+  if (told(root, { land: 'soft', journey: 'all' }, true).land !== true) wrong.push('with the journey the land never comes, on the way to a world');
   return wrong;
 }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'journey-'));

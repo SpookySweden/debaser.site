@@ -8,7 +8,8 @@ import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/pho
 import { starfieldplusEngine } from './starfieldplus/sim';
 import { landFiles } from './starfieldplus/terrain/grown/switch';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
-import { openAll, overGround, type JourneyKey } from './journey-key';
+import { openAll, type JourneyKey } from './journey-key';
+import { asFarAs, dueForLand } from './journey-land';
 import type { Values } from './knobs';
 
 /**
@@ -92,6 +93,8 @@ let shot: Shot | null = null;
 const say = (message: FromBackdropThread) => self.postMessage(message);
 /** FLY THE LAND's files, asked for and not yet sent for. */
 let landWaits: (() => void) | null = null;
+/** ...sent for on THE JOURNEY's way to a world. */
+let byJourney = false;
 function sendNow(): void {
   landWaits?.();
   landWaits = null;
@@ -158,7 +161,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.land !== undefined) {
         const key = message.land;
         landWaits = () => sendForLand(key, (words) => say({ type: 'land', words }));
-        // (THE JOURNEY sends for it only once one is over ground: at a step.)
+        // (THE JOURNEY sends for it once one is on the way to a world: at a step.)
         if (message.journey === undefined) sendNow();
       }
       return;
@@ -176,8 +179,15 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
-      if (landWaits !== null && overGround(state)) sendNow();
-      if (LAND.hand !== null) state = LAND.hand.step(state, values, env);
+      if (landWaits !== null && dueForLand(state)) {
+        byJourney = true;
+        sendNow();
+      }
+      if (LAND.hand !== null) {
+        const was = state;
+        state = LAND.hand.step(state, values, env);
+        if (byJourney && state !== was) asFarAs(was, state, values);
+      }
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);
         // The way the pointer came is spent on the first step, as on the page.

@@ -1,4 +1,3 @@
-import type { OmegaState } from './cyclical/dive';
 import type { LandKey } from './fly-the-land';
 import { NEAR_WAYS } from './starfieldplus/near-ways';
 import { GAS_WAY } from './starfieldplus/gas/way';
@@ -11,8 +10,8 @@ import { GAS_WAY } from './starfieldplus/gas/way';
  * A NEW STRETCH IS ONE LINE in `SWITCHES`. Two stretches are more than a switch:
  * THE WEB has three ways of being seen, and they aren't one yet. `&web=` says which one the key opens: `in` (from the shape inward; also with
  * nothing said), `out` (the map, and on out past it), `under` (the map, and its web under it as one rolls in). (`webWay`: `web-words.ts`, `under-words.ts` ask it.)
- * THE LAND is one prepared world, and its files put the page over it as soon as they are there. With this key they are sent for only when one has
- * come down to a world with ground (`overGround`), or it would throw one out of the web. `&land=soft` as ever: a card the processor imitates.
+ * THE LAND is one prepared world, and its files put the page over it as soon as they are there: with this key not before one is on the way to a
+ * world, or it would throw one out of the web (`journey-land.ts`). `&land=soft` as ever: a card the processor imitates.
  */
 export type JourneyKey = 'all';
 const said = (search: string, name: string): string | null => new URLSearchParams(search).get(name);
@@ -36,8 +35,3 @@ export function webWay(search: string): WebWay | null {
 
 /** The land's own key, where the address says nothing of the land. */
 export const landWith = (search: string): LandKey | null => (journeyKey(search) === null ? null : 'card');
-/** Whether one has come down to where a world's ground has its own camera. (A gas world has none.) */
-export function overGround(state: unknown): boolean {
-  const terrain = (state as OmegaState | null)?.galaxy?.visit?.terrain;
-  return terrain !== undefined && terrain !== null;
-}
