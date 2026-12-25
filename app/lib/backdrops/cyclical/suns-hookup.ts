@@ -3,6 +3,7 @@
  * universe's own moment, once a step. Nothing on the site calls it yet.
  */
 import { CARE } from '../starfieldplus/grand';
+import { SAME_FOR_ALL } from '../starfieldplus/same-for-all';
 import type { StarState } from '../starfieldplus/state';
 import { DWARF, GONE, WHOLE } from '../starfieldplus/powers';
 import { SUNS_LIVE, livesIn, livesNoMore, newSunNow, sunNow } from '../starfieldplus/sun-now';
@@ -52,6 +53,11 @@ export function markDead(sky: Pick<StarState, 'sb' | 'agedDwarf'>, book: Book, f
   }
 }
 
+/** Those its galaxy's own age had put out till now, `ageStars`, are the book's to say. */
+function agedNoMore(sky: StarState): void {
+  for (let k = 0; k < sky.sb.how.length; k += 1) if (sky.agedDwarf[k] === 1) [sky.sb.how[k], sky.agedDwarf[k]] = [WHOLE, 0];
+}
+
 /** Once a step (`whole`: all at once, for the picture a galaxy is first seen in, so no sun changes as you arrive). `f`: how far its cycle has gone. */
 export function joinSuns(sky: StarState, seed: number, fate: Fate | null, f: number, whole = false): void {
   if (!SUNS_LIVE.on) return;
@@ -64,16 +70,18 @@ export function joinSuns(sky: StarState, seed: number, fate: Fate | null, f: num
   if (mine === undefined || mine.name !== name) {
     // (Another cycle, another book: the last one's dead are not this one's.)
     livesNoMore(sky);
-    // (And those its galaxy's own age had put out till now, `ageStars`, are the book's to say.)
-    for (let k = 0; k < sky.sb.how.length; k += 1) if (sky.agedDwarf[k] === 1) [sky.sb.how[k], sky.agedDwarf[k]] = [WHOLE, 0];
+    agedNoMore(sky);
     mine = { name, run: readingBook(sky, seed, fate), book: null, marked: Number.NaN };
     READ.set(sky, mine);
   }
   const until = CARE.now() + WORK_MS;
   while (mine.book === null) {
     const step = mine.run.next();
-    if (step.done === true) mine.book = step.value;
-    else if (!whole && CARE.now() >= until) return;
+    if (step.done === true) {
+      mine.book = step.value;
+      // (Grown a step older while the book was read, on a slow machine: those it put out just now were taken for a hand's, and stayed out for good.)
+      if (SAME_FOR_ALL.on) agedNoMore(sky);
+    } else if (!whole && CARE.now() >= until) return;
   }
   const at = Math.max(0, Math.min(1, f));
   livesIn(sky, mine.book, at);
