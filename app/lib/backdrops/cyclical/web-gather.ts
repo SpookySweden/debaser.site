@@ -108,9 +108,11 @@ export function liesLent({ off }: Gathered, l: Lattice, wide: number): Float32Ar
   const much = 1 / (wide * wide * wide);
   return Float32Array.from(new Float32Array(got.memory.buffer, got.from, sizeOf(l) * much), (v) => v * much);
 }
-/** Where a lattice's lists lie in the helper's memory: first room to work in for the greatest one (the potential and the hull; for the steps, what lies where; for the reading, its points), then each one's places and what it gave up. */
+/** Room to work in, at the start of the helper's memory: for the greatest lattice's potential and hull; for the steps, what lies where; for the reading, its points. */
+export const workRoom = (): number => sixteenth(8 * Math.max(...LATTICES.map(sizeOf)));
+/** Where a lattice's lists lie: after that room each one's places and what it gave up. */
 function layout(l: Lattice, from: number): { places: number; hot: number; end: number } {
-  let at = from + sixteenth(8 * Math.max(...LATTICES.map(sizeOf)));
+  let at = from + workRoom();
   let its = { places: 0, hot: 0 };
   for (const one of LATTICES) {
     const hot = at + sixteenth(sizeOf(one) * 6 + 16);

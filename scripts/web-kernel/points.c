@@ -9,7 +9,7 @@ typedef unsigned int u32; typedef unsigned char u8;
 typedef struct {
   /** Written: four numbers a point (which box and rank, its place there, `much` and `fold` in two bytes, its way). `next`: how many each box has of each rank. */
   short *off; u8 *lit; u32 *next, *to; int room;
-  int nx, ny, nz, whole, bx, by, bz, most, thin, over, lines;
+  int nx, ny, nz, whole, bx, by, bz, most, thin, some, over, lines;
   float cell, turn, ox, oy, oz, stroke, share, edge, wall, few, top, along, about, knot, bright;
   /** `FOLD`'s own: what a knot counts, a wall, and from where on and how softly a direction has fallen in. */ float k_knot, k_wall, k_from, k_soft;
 } All;
@@ -80,13 +80,13 @@ OUT int points(All *a) {
   const v128_t round = wasm_f32x4_make(bx, by, bz, 1), under = wasm_f32x4_make(1.0f / bx, 1.0f / by, 1.0f / bz, 1);
   for (int z = 0; z < nz - less; z++) for (int y = 0; y < ny - less; y++) { if (all + nx * a->most > a->room) return -1; folds(a, y, z); for (int x = 0; x < nx - less; x++) {
     const int i = (z * ny + y) * nx + x; float f = fold[x] * a->top; if (f < a->wall) f = a->wall; const int few = f < a->few;
-    if (few && dice(i, 99) % (u32)a->thin != 0) continue;
+    const int stands = few ? a->thin : a->some; if (stands > 1 && dice(i, 99) % (u32)stands != 0) continue;
     float light = a->edge > 0 ? ease(minf(minf(minf(x + 0.5f, nx - x - 0.5f), minf(y + 0.5f, ny - y - 0.5f)), minf(z + 0.5f, nz - z - 0.5f)) / a->edge) : 1; if (a->lit) light *= a->lit[i] / 255.0f; if (light == 0) continue;
     const v128_t A = corner(a, x, y, z), B = corner(a, x + 1, y, z), C = corner(a, x, y + 1, z), D = corner(a, x + 1, y + 1, z), E = corner(a, x, y, z + 1), F = corner(a, x + 1, y, z + 1), G = corner(a, x, y + 1, z + 1), H = corner(a, x + 1, y + 1, z + 1);
     const v128_t ways[3] = { wasm_f32x4_sub(B, A), wasm_f32x4_sub(C, A), wasm_f32x4_sub(E, A) }; float longest = 0; int way = 0;
     for (int q = 0; q < 3; q++) { const v128_t s = wasm_f32x4_mul(ways[q], ways[q]); const float l = wasm_f32x4_extract_lane(s, 0) + wasm_f32x4_extract_lane(s, 1) + wasm_f32x4_extract_lane(s, 2); if (l > longest) { longest = l; way = q; } }
     int n = 1; if (!few) { n = (int)__builtin_ceilf(__builtin_sqrtf(longest) / a->stroke); n = n < 1 ? 1 : n > a->most ? a->most : n; }
-    const u8 much = byte_of(minf(f, a->bright) * a->share * light * (few ? a->thin : 1) / n);
+    const u8 much = byte_of(minf(f, a->bright) * a->share * light * stands / n);
     for (int k = 0; k < n; k++) {
       float t[3]; for (int q = 0; q < 3; q++) t[q] = part(i, k * 3 + q); t[way] = (k + t[way]) / n;
       const v128_t u = wasm_f32x4_splat(t[0]), v = wasm_f32x4_splat(t[1]), w = wasm_f32x4_splat(t[2]);

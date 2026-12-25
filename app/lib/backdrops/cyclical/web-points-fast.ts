@@ -1,5 +1,6 @@
 import type { Cloth } from './web-cloth';
 import { helperKernels, roomTo, sixteenth } from './web-helper-kernels';
+import { workRoom } from './web-gather';
 import { FINE } from './web-hull';
 import { boundsOf, FOLD, FOLD_MOST, frameOf, LOOSE, PIECE, pointsPlain, RANKS, READINGS, wallAt, type Grains, type Reading } from './web-points';
 import { LATTICES, sizeOf } from './web-ripples';
@@ -21,21 +22,22 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   const n = sizeOf(l);
   const [from, [bx, by, bz]] = boundsOf(cloth, reading);
   const boxes = bx * by * bz;
-  // The kernel's few numbers, how many there are in each box, room for three points to eight dots, and each dot's light: all of it where the gathering has worked. Then, where they aren't lent (`gathered`), the places themselves.
+  // The kernel's few numbers, how many there are in each box, each dot's light, and room for its points: all of it where the gathering has worked (`workRoom`). Then, where they aren't lent (`gathered`), the places themselves.
   const HEAD = got.from;
   const next = HEAD + sixteenth(reads.size_of());
-  const to = next + sixteenth(boxes * RANKS * 4);
-  const room = Math.floor((n * 3) / 8);
-  const lits = to + sixteenth(room * EACH * 4);
+  const lits = next + sixteenth(boxes * RANKS * 4);
+  const to = lits + (lit === undefined ? 0 : sixteenth(n));
+  const work = got.from + workRoom();
+  const room = Math.floor((work - to) / (EACH * 4));
   const here = off.buffer === memory.buffer;
-  const offs = here ? off.byteOffset : lits + sixteenth(n);
+  const offs = here ? off.byteOffset : work;
   if (!here) roomTo(got, offs + n * 6 + 32);
   if (!here) new Int16Array(memory.buffer, offs, n * 3).set(off);
   if (lit !== undefined) new Uint8Array(memory.buffer, lits, n).set(lit);
   const coarse = l.cell / PIECE;
   let o = HEAD / 4;
   const ints = new Int32Array(memory.buffer);
-  for (const v of [offs, lit === undefined ? 0 : lits, next, to, room, ...l.dim, of === 0 ? 1 : 0, bx, by, bz, most, thin, reading.over, reading.lines === true ? 1 : 0]) ints[o++] = v;
+  for (const v of [offs, lit === undefined ? 0 : lits, next, to, room, ...l.dim, of === 0 ? 1 : 0, bx, by, bz, most, thin, reading.some, reading.over, reading.lines === true ? 1 : 0]) ints[o++] = v;
   const reals = new Float32Array(memory.buffer);
   for (const v of [l.cell / brick, l.cell / FINE / brick, ...[0, 1, 2].map((q) => l.from[q] / brick - from[q]), stroke / brick, even * coarse * coarse * coarse, l.edge / l.cell, wallAt(cloth.minute), FOLD.thin, FOLD_MOST / 255, LOOSE.along, LOOSE.about * reading.loose, LOOSE.knot * reading.loose, FOLD.bright, FOLD.knot, FOLD.wall, FOLD.from, FOLD.soft]) reals[o++] = v;
   const many = new Uint32Array(memory.buffer, next, boxes * RANKS);

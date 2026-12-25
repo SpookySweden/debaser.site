@@ -1,13 +1,16 @@
-# NOW BEING DONE (25 December, after the entry of 08:46Z): the finer far lattice, growth 1 for all
-**In the shared code:** lattice A 256 each way, B gone, `GROW` 1, `GROW_OUT` gone, every cloth drawn together as it is gathered (`web-gather.ts`), the reading hard. The waves come from `makeRipples` itself, the finer ones bent to the block.
-**The shape at 15:00, 27:00, 35:00, cycle 480:** `stills/fine-hours.png`, left growth 2 on the old lattices, right this one, made as light and turned about the same middle.
+# NOW BEING DONE (25 December, after the entries of 08:46Z and 09:23Z): the finer far lattice, growth 2 for all
+**In the shared code:** lattice A 256 each way, B gone, one `GROW` = 2, `GROW_OUT` gone, every cloth drawn together as it is gathered (`web-gather.ts`), the reading hard. The waves come from `makeRipples` itself, the finer ones bent to the block.
+**The shape at 15:00, 27:00, 35:00 (from above), cycle 480:** `stills/fine-hours.png`: left growth 1 fine, middle GROWTH 2 FINE, right growth 2 on the old lattices; all as light, about the same middle.
 | a thread runs on, cells at 600 x 323 (two sides) | 15:00 | 27:00 | 35:00 |
 |---|---|---|---|
-| growth 2, old | 50, 50 | 46, 55 | 52, 44 |
-| this | 38, 37 | 44, 46 | 43, 42 |
+| growth 2, old lattices | 50, 50 | 46, 55 | 52, 44 |
+| growth 1, fine | 38, 37 | 44, 46 | 43, 42 |
+| **growth 2, fine (taken)** | 48, 54 | 47, 41 | 47, 40 |
+| growth 2, fine, not drawn together | 37, 42 | 57, 50 | |
 
-At 27:00 and 35:00 over 40; **at 15:00 it is not** (light on ridges 43 to 46 in 100 everywhere). It is dimmer than growth 2 by 1.4 to 1.6 at the same setting: not yet made up for.
-**What a moment costs, first count** (plain node, the gathering already in the kernel, another program beside it): 5.1 to 6.3 s to gather, 2.9 to 3.5 s to read, 3 to 3.7 million points; the old three lattices took 4.1 to 4.6 and 2.1 to 2.2 beside it. About 1,050 MB for the whole process, 720 before. Too much of both: that is what I do next.
+**Drawing together was a cure for growth 1. At growth 2 it is a matter of taste:** with it the threads are smoother and the knots tighter, without it they are frayed, and run on longer at 27:00 and shorter at 15:00. It costs 2.0 s of every moment. I keep it, as the word stands; say so if it should go.
+**What a moment costs** (plain node, nothing beside it, cycle 480): **6.2 s: 4.95 to gather, 1.25 to read** (before: 4.0 to 5.8 and 1.5 to 1.9, with a third of the points). Both kernels now work in one memory, the reading goes through the cloth once. 5.3 million points. The process stands at 840 MB, 760 before. That is over 5 s: moments lie farther apart by themselves (`web.pace`), nothing got coarser. What is made once a cycle takes 19 to 22 s, 15 before.
+At growth 2 the fine cloth would give over 8 million points where a picture draws 340,000: one fallen piece in four is read, worth four (`some`).
 
 # ONE MORE ROLL OUT: report
 Branch `claude/one-more-roll`, seen with `?journey=out` alone; the switch `JOURNEY.out` is off. Look first: `film/out-and-home.mp4` (25 s, out and in again, a quarter turn at the shape), `stills/six.png`, `stills/near.png` (1.03 to 1.4), `stills/one-law.png`.

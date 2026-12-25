@@ -21,8 +21,8 @@ export const SEAM = 0.07;
 /** `cell`: map widths to a square. `from`: where its first square is. `reach`: the farthest a dot may go, in squares (`web-hull.ts`; the claims look that none comes near it). `edge`: how far inside its faces it hands over to the coarser one. */
 export type Lattice = { name: 'A' | 'C'; dim: readonly [number, number, number]; cell: number; from: readonly [number, number, number]; round: boolean; reach: number; edge: number };
 export const LATTICES: readonly [Lattice, Lattice] = [
-  { name: 'A', dim: [256, 256, 256], cell: SIDE / 256, from: [MIDDLE[0] - SIDE / 2, MIDDLE[1] - SIDE / 2, MIDDLE[2] - SIDE / 2], round: true, reach: 40, edge: 0 },
-  { name: 'C', dim: [256, 128, 128], cell: 1 / 256, from: [0, 0, -D / 2], round: true, reach: 48, edge: 0.05 },
+  { name: 'A', dim: [256, 256, 256], cell: SIDE / 256, from: [MIDDLE[0] - SIDE / 2, MIDDLE[1] - SIDE / 2, MIDDLE[2] - SIDE / 2], round: true, reach: 60, edge: 0 },
+  { name: 'C', dim: [256, 128, 128], cell: 1 / 256, from: [0, 0, -D / 2], round: true, reach: 72, edge: 0.05 },
 ];
 /** The squares the box's longest waves are dealt on; and the part of `A` about the block where its finer ones are bent to the block's (`edge`: squares inside its faces where that has died away). */
 const LONG = { dim: [128, 128, 128], cell: SIDE / 128 } as const;

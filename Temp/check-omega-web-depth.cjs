@@ -7,7 +7,7 @@
  *  same: the same web in every browser;
  *  piece: in the room one is always in the map's own piece;
  *  look: long threads and no crumbs, gold at the knots alone, dark hollows;  dawn: at 5:00 the thin cloth is seen, dim;  fits: nine tenths of the height, black all round, in every window;  crisp: a point is one cell, however near, and what comes near gets more points and loses none;
- *  runs: the shape's threads are long, not a cloud that hangs together;  law: it gathers as far as the map does, at every minute;
+ *  runs: the shape's threads are long, not a cloud that hangs together;  law: it gathers twice as far as the map does, at every minute;
  *  coils: a thread runs along itself and doesn't stand in steps;
  *  once: never two moments in one picture;
  *  stray: going in, no piece of the shape comes in again beside it;
@@ -39,7 +39,7 @@ const PLANTS = {
   walled: ['look', 'web-points.ts', 'wall: 0.012, knot: 2', 'wall: 0.8, knot: 2'],
   crumbs: ['look', 'web-gather.ts', 'reach: [3, 2] as readonly number[]', 'reach: [] as readonly number[]'],
   short: ['runs', 'web-ripples.ts', '(k2) => heldBy(k2, A.cell) - heldBy(k2, LONG.cell), Math.PI / A.cell);', '() => 0, Math.PI / A.cell);'],
-  farther: ['law', 'web-cloth.ts', 'export const GROW = 1;', 'export const GROW = 2;'],
+  nearer: ['law', 'web-cloth.ts', 'export const GROW = 2;', 'export const GROW = 1;'],
   gilded: ['look', 'web-paint.ts', 'knots: 0.75,', 'knots: -1,'],
   dusk: ['dawn', 'web-points.ts', 'wall: 0.08 }', 'wall: 0.01 }'],
   large: ['fits', 'web-eye.ts', 'far: 3.5,', 'far: 2.9,'],
@@ -186,7 +186,7 @@ part('runs', () => {
   const k = C.newCaster(), [W1, H1] = [600, 323], px = new Uint32Array(W1 * H1), m = centre().middle; k.hold(shown()); const runs = [[0.35, 0.21], [1.9, -0.2]].map(([turn, tip]) => { const s = E.atShape(m, turn, tip); k.paint(px, W1, H1, 0, E.eyeOf(s, W1, H1), E.lookOf(s, null, m), SCALE, e.palette, GROUND, 27); return require('./ONE-MORE-ROLL/crisp.cjs').ridges(lum(px), W1, H1).run; });
   ok((runs[0] + runs[1]) / 2 >= 40, `a thread runs on for ${runs.map((v) => v.toFixed(0)).join(' and ')} cells of a picture of 600 by 323 (from two sides; at least 40)`);
 });
-part('law', () => { const at1 = [5, 15, 27, 36].map((t) => Q.movesAt(t) / R.movesAt(480, t / 60)); ok(at1.every((v) => Math.abs(v - 1) < 1e-9), `it has gathered as far as the map has at every minute (${at1.map((v) => v.toFixed(3)).join(', ')} of it)`); });
+part('law', () => { const at1 = [5, 15, 27, 36].map((t) => Q.movesAt(t) / R.movesAt(480, t / 60)); ok(at1.every((v) => Math.abs(v - 2) < 1e-9), `it has gathered twice as far as the map has, at every minute (${at1.map((v) => v.toFixed(3)).join(', ')} of it): one number for the whole web`); });
 part('dawn', () => { const c = centre(), list = young().map((g, level) => ({ grains: g, level, falling: P.fallingOf(g, c.middle, 1.3), late: false })), px = new Uint32Array(w * h), k = C.newCaster(), s = at(c.middle, 0.17, 0.2, E.SIZES.far); k.hold(list); k.paint(px, w, h, 0, E.eyeOf(s), E.lookOf(s), SCALE, e.palette, GROUND, 5); const { l } = bright(px), now = lum(paint(s)); let [seen, top, disc] = [0, 0, 0], late = 0; for (let i = 0; i < l.length; i += 1) { const dx = (i % w) - w / 2, dy = ((i / w) | 0) - h / 2; top = Math.max(top, l[i]); late = Math.max(late, now[i]); if (dx * dx + dy * dy > 75 * 75) continue; disc += 1; if (l[i] > 130) seen += 1; } ok(seen / disc > 0.42, `at 5:00 the thin cloth is there to be seen (${(100 * seen / disc).toFixed(0)} in 100 of the shape's middle)`); ok(top < 0.8 * late, `and dimmer than at 27:00 (its brightest ${top.toFixed(0)} against ${late.toFixed(0)})`); });
 part('fits', () => { { let most = 0; for (let u = 0; u < 6.3; u += 0.3) for (let k = 0; k < 400; k += 1) { const y = 1 - (2 * (k + 0.5)) / 400, q = Math.sqrt(1 - y * y), t = k * 2.399963; for (let d = 0.8; d < 1.3; d += 0.01) if (P.fallingAt(q * Math.cos(t) * d, y * d, q * Math.sin(t) * d, u) > 0) most = Math.max(most, d); } ok(most < 0.88, `the shape ends well inside the box, in any cycle, so its sides never show (at ${most.toFixed(2)} of 1)`); } for (const [ww, hh] of [[384, 216], [600, 323], [860, 360], [300, 400]]) { let [least, most, side] = [1e9, 0, 1e9]; for (let t = 0; t < 8; t += 1) { const s = at(centre().middle, (t * Math.PI) / 4, t % 2 ? 0.21 : -0.3, E.SIZES.far), px = new Uint32Array(ww * hh); caster ??= C.newCaster(); caster.hold(shown()); caster.paint(px, ww, hh, 0, E.eyeOf(s, ww, hh), E.lookOf(s), SCALE, e.palette, GROUND, 27); const l = lum(px); let [x0, x1, y0, y1] = [ww, 0, hh, 0]; for (let i = 0; i < l.length; i += 1) if (l[i] > 75) { const x = i % ww, y = (i / ww) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } const tall = (y1 - y0 + 1) / hh; least = Math.min(least, tall); most = Math.max(most, tall); side = Math.min(side, x0, ww - 1 - x1, y0, hh - 1 - y1); } ok(side >= 2 && most <= 0.97 && (ww < hh || least > 0.72), `${ww} x ${hh}: turned all round the shape takes ${(100 * least).toFixed(0)} to ${(100 * most).toFixed(0)} in 100 of the height, black on every side (at least ${side} cells)`); } });
 part('words', () => { const said = lib('web-words.ts').SAID; ok(said.length === 1 && said[0] === 'A MODEL. NOBODY CAN STAND HERE', 'one line is said, once'); });

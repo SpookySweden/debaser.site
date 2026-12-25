@@ -12,8 +12,11 @@ import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from
 
 /** Of the way past its thread a dot still goes: a knot has a body. From far; and in the room, which is the block's own lattice (it hands over to the coarser one at its faces, so nothing steps). */
 export const KEEP = { far: 0.12, room: 0.2 };
-/** HOW FAR THIS WEB GATHERS against the gentle map: as far, for it is one web and one law, and matter can't have come two distances by the same minute. So the map's galaxies lie on its threads as they do on the map's own. */
-export const GROW = 1;
+/**
+ * HOW FAR THIS WEB GATHERS against the gentle map: twice as far. One number for the whole web, near and far. (At 1, the map's own, its galaxies lie 3 cells from the nearest thread and not 5; but the great ropes are not
+ * there: tried on 25 December, `docs/lanes/one-more-roll/FEEDBACK.md`, 09:23Z.)
+ */
+export const GROW = 2;
 /** How far places have moved at a minute: the gentle map's own law (`movesAt` in `rails.ts`), `grow` times; for every cycle, those before `GENTLE_FROM` too. */
 export const movesAt = (minute: number, grow = GROW): number => grow * GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(minute / 60));
 
