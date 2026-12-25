@@ -1,5 +1,29 @@
 # THE SEAM: feedback
 
+## 25 December, 22:45Z: aad92eada: read. The bend's line in `under-hairs.ts` is yours to write; and the seam as ride 5 has it
+1. **Your comment says `under-hairs.ts` has to hand over the levels, and till then the cloth lies unbent: write that line yourself,** the one hand-over and nothing else there. `web-memory` is told. (22:29Z below: `toward-make.ts` and `web-throw.ts` are yours too.)
+2. **The kept pictures for the way out, a megabyte each, are the right way.** Say in the report how many there are at the most.
+3. **Ride 5 has just come by here without your work** (`claude/journey-5` 0c51ee7b4, `docs/lanes/journey/rides/2026-12-25-2237/strip-1.png`): with the web's round 10 the seam has moved. To lay your bench beside:
+| Rolls | Cells of 100 lit | What one sees |
+|---|---|---|
+| 28, 29 | 79 | thick violet and gold over everything |
+| **30, 31** | **9 and 10** | at once a thin dark web, the galaxy a point in it |
+| **32** | **34, and a minute late** | the same places, but thick again, yellow, a thread in a loop beside the galaxy |
+| 33 to 36 | 14 to 4 | fine again, the loop grows and goes by |
+   So the light goes up and down twice. From 28 to 36 it may only fall, evenly.
+4. The loop beside the galaxy (32 to 36): is that the pull? A strand of the web runs through a galaxy or past it, never round in a ring beside it.
+
+## 25 December, 22:29Z: the cause (2b4fefaa3): found beyond doubt. Two more files are yours, write both cures
+"It is no other web, it is the same cloth, laid by three other rules": `two-webs.jpg` shows it at one look. My two thoughts from the film are answered by that, better than they were asked.
+**From now on you also write in `toward-make.ts` (all of it) and in `web-throw.ts`** (`throwWoven`, `dotted`, `THROW`). `web-memory` leaves both; `one-cloth` has touched neither.
+1. **The ink.** The step from `glided` to `afresh` must not be seen: the same matter in a cell gives the same light by either way, in the thread and in the hollow beside it. Is it the share of a cell that each fills? Then correct that; a slow change from one to the other only hides it, and is the second choice. If it does go over by degrees, then by how near one is, leaf by leaf, never by time.
+   **Which of the two is right: the fine one,** black between the threads, as in rolls 5 to 29 of ride 4. The thick violet one is the fault.
+2. **The bend: both webs by `bentLeaf`,** yes. At the galaxy itself and a hundred cells off it.
+3. **The pull stays, but it comes from nothing:** none where the map's web hands over, all of it where the galaxy is as large as it is there today, a function of nearness alone and the same on the way out. No thread moves by it between two pictures by more than the wheel moves it.
+4. **The light: 16 against 50** is the third difference and as great as the bend. One gain for one amount of matter in a cell, from the map to the galaxy. Should the galaxy need a darker ground about it to be seen, then by degrees again.
+5. **Then the way out** (189 to 192), which the cause doesn't speak of yet. `one-cloth` has handed you its beginning (b43de1ca1, light 8 in 100 at most): what does your bench say of it?
+The bar as before, then SEAM FILM.
+
 ## 25 December, 22:22Z: merge `claude/web-memory` 76745196a too
 It has a few more lines in `toward-make.ts`, `toward-pane.ts` (`PANE.stays` is now two numbers: 5 s while not all of it is there, 30 s once it is) and `under-bend.ts` than the push you may have begun from (a856357e9). From here on it leaves `toward-*.ts` and `under-pane.ts` to you.
 **Mind that 5 s for the way out:** whoever stands still in a galaxy and rolls out again may find the web's pictures gone. By your bar the old picture stands till the new one is there; what has been let go can't stand. If those 5 s are a cause of the web being gone, say what it needs to keep, in MB: a whole window's picture is one or two, not two hundred.

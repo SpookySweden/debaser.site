@@ -99,3 +99,7 @@ It brings a young galaxy's pictures under the time, from your 2a492b6bf or newer
 - **The grey discs** are in `galaxy.ts`: yours, after the join.
 - **The small galaxy's steep view** is in `posts.ts`: it waits for ARMS SWIFT READY.
 - What you know already of which part costs how much goes into your report; it reads that.
+
+## 25 December, 22:38Z: SKY FOR RIDE 5 and the discs: both taken, thank you. `main` once more, then rest
+`claude/journey-5` rides with 1bfb1e2bc. `main` has gone on since (the gas world's last round among it) and meets you in `draw-bodies.ts`, `draw-last.ts`, `nebula/live.ts` and `step-visit.ts`; where I looked, single lines beside each other. **Join it once, now,** so that `arms-swift` and `even-wheel` find one sky and not two; push it by itself.
+After that nothing until ARMS SWIFT READY or ride 5 says something: then its join, the small galaxy's steep view, and the wheel's one line in `owedStep`.
