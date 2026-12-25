@@ -16,7 +16,7 @@ import type { Values } from './knobs';
 import { bodiesOf } from './starfieldplus/layers';
 import { goTo } from './starfieldplus/flights';
 import { radiusOf, visitDistance } from './starfieldplus/framing';
-import type { TerrainView } from './starfieldplus/state';
+import type { StarState, TerrainView } from './starfieldplus/state';
 import { sunHere } from './starfieldplus/sun-now';
 import { AIR_BINS, AIR_LOW, airBin, makeAir } from './starfieldplus/terrain/atmosphere';
 import { CAMERA_FROM, type TerrainCamera } from './starfieldplus/terrain/camera';
@@ -149,6 +149,8 @@ function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number
 }
 
 /* ---- The hand. */
+/** The hour of OMEGA's clock the page opens in, always the same one: its suns alight, half an hour left of it. (The universe is another every hour, and in some none is.) */
+const HOUR = 503.45;
 type Turn = readonly [Three, Three, Three];
 const turned = (Q: Turn, x: number, y: number, z: number): Three => [Q[0][0] * x + Q[0][1] * y + Q[0][2] * z, Q[1][0] * x + Q[1][1] * y + Q[1][2] * z, Q[2][0] * x + Q[2][1] * y + Q[2][2] * z];
 const back = (Q: Turn, v: Three): Three => [0, 1, 2].map((c) => Q[0][c] * v[0] + Q[1][c] * v[1] + Q[2][c] * v[2]) as Three;
@@ -176,25 +178,37 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     waiting = near;
   };
   let waiting: Near | null = null;
+  const clock = makeClock(say);
   load().catch((e: unknown) => give(place === null ? `THE NEW GROUND DID NOT COME (${e instanceof Error ? e.message : String(e)})` : 'NOT ALL OF THE NEW GROUND CAME'));
 
   /** The page opened over the prepared world: a galaxy in the middle of its life, a temperate world of one sun in it, and the camera where the ground's own takes over. */
   const open = (values: Values, env: EngineEnv, p: Place): OmegaState => {
-    const from = Date.now(), noon = CYCLE_EPOCH + Math.floor((from - CYCLE_EPOCH) / 3_600_000) * 3_600_000 + 0.3 * 3_600_000;
+    const from = Date.now(), noon = CYCLE_EPOCH + HOUR * 3_600_000;
     CYCLICAL_CLOCK.now = () => noon + Date.now() - from;
     const state = omegaDoor.init(env, values), { matter } = state.cosmos.cycle;
     omegaDoor.step(state, values, env);
-    let dot_ = Math.floor(matter.n / 5); while (dot_ < matter.n - 1 && state.cosmos.rails.matterIn[dot_] === 1) dot_ += 1;
-    dive(state, dot_, values, { ...env, still: true });
-    const galaxy = state.galaxy; if (galaxy === null) throw new Error('no galaxy');
-    const gv = galaxyValues(state, values), all = bodiesOf(galaxy.systems); let best: { k: number; p: number } | null = null, least = Infinity;
-    galaxy.systems.slice(0, 300).forEach((s, k) => { if (all[k].suns.length !== 1 || (sunHere(galaxy, k)?.state ?? 'shining') !== 'shining') return; for (const b of all[k].bodies) { if (b.moon !== -1 || b.air <= 0 || s.planets[b.planet] === undefined) continue; const w = worldBasics(b, all[k].suns[0]); if (w.kind !== 'temperate') continue; const off = Math.abs(w.thick - 0.8) + Math.abs(all[k].suns[0].heat - 0.4); if (off < least) { least = off; best = { k, p: b.planet }; } } });
-    if (best === null) throw new Error('no such world here');
-    const { k, p: n } = best as { k: number; p: number }, body = turnBody(galaxy.systems, k, n);
+    // (One galaxy after another until there is such a world, its sun alight.)
+    for (let dot_ = Math.floor(matter.n / 5), tries = 0; dot_ < matter.n && tries < 12; dot_ += 1) {
+      if (state.cosmos.rails.matterIn[dot_] === 1) continue;
+      tries += 1; state.rung = 'cosmos';
+      dive(state, dot_, values, { ...env, still: true });
+      const galaxy = state.galaxy; if (galaxy === null) continue;
+      for (let n = 0; n < 240 && sunHere(galaxy, 0) === null; n += 1) omegaDoor.step(state, values, env); // (its suns' lives are worked out a little a step)
+      const gv = galaxyValues(state, values), all = bodiesOf(galaxy.systems); let best: { k: number; p: number } | null = null, least = Infinity;
+      galaxy.systems.slice(0, Math.min(200, Math.round(Number(gv.systems) || 200))).forEach((s, k) => {
+        if (all[k].suns.length !== 1 || sunHere(galaxy, k)?.state !== 'shining') return;
+        for (const b of all[k].bodies) { if (b.moon !== -1 || b.air <= 0 || s.planets[b.planet] === undefined) continue; const w = worldBasics(b, all[k].suns[0]); if (w.kind !== 'temperate') continue; const off = Math.abs(w.thick - 0.8) + Math.abs(all[k].suns[0].heat - 0.4); if (off < least) { least = off; best = { k, p: b.planet }; } }
+      });
+      if (best !== null) return settle(state, galaxy, gv, all[(best as { k: number }).k].suns[0].heat, best, p);
+    }
+    throw new Error('no such world this hour');
+  };
+  const settle = (state: OmegaState, galaxy: StarState, gv: Values, sunHeat: number, { k, p: n }: { k: number; p: number }, p: Place): OmegaState => {
+    const body = turnBody(galaxy.systems, k, n);
     // (Its face to its sun: the day stands at the prepared hour. The world is the prepared one.)
     if (body !== undefined) Object.assign(body, { locked: true, axis: 0, spin: 0 });
     prepared = { ...makeWorld({ ...p.world.body, locked: false }, p.world.sun, p.world.seed, p.world.age), spin: 0, axis: 0 };
-    galaxy.terrain.worlds.set(`${k}:${n}:-1`, prepared); heat = all[k].suns[0].heat;
+    galaxy.terrain.worlds.set(`${k}:${n}:-1`, prepared); heat = sunHeat;
     goTo(galaxy, k, gv, n);
     const visit = galaxy.visit; if (visit === null) throw new Error('nowhere');
     visit.arrive = 1;
@@ -207,7 +221,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     // (Both suns' ways, and with each the camera's place and the landing: two frames, laid on one another.)
     const f = (s: Three, g: Three): Turn => { const c = unit(cross(s, g)); return [s, c, cross(s, c)]; }, A = f(sun, [t.c.g[0], t.c.g[1], t.c.g[2]]), B = f(p.sun, p.at);
     Q = [0, 1, 2].map((r) => [0, 1, 2].map((c) => B[0][r] * A[0][c] + B[1][r] * A[1][c] + B[2][r] * A[2][c]) as Three) as unknown as Turn;
-    aimAt(t.c, p); t.c.g.set(t.c.gAim); t.c.t.set(t.c.tAim); t.c.gVel.fill(0); t.c.tVel.fill(0);
+    aimAt(t.c, p); t.c.g.set(t.c.gAim); t.c.t.set(t.c.tAim); t.c.gVel.fill(0); t.c.tVel.fill(0); t.c.user = t.c.userAim = t.c.userVel = 0; // (the orbit's own tilt was of the way it came)
     t.c.floor = STAND / RADIUS; t.sun = null; aimed = t.c.lhAim; steered = true;
   };
   const aimAt = (c: TerrainCamera, p: Place): void => { const [e, n] = frameAt(p.at); c.gAim.set(back(Q, p.at)); c.tAim.set(back(Q, [0, 1, 2].map((k) => Math.cos(p.yaw) * e[k] + Math.sin(p.yaw) * n[k]) as Three)); };
@@ -215,6 +229,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let over: TerrainView | null = null, sunWay: Three | null = null;
   return {
     step(state, values, env) {
+      clock.begin();
       if (dead || place === null) return state;
       if (!opened) { opened = true; try { return open(values, env, place); } catch (e) { give(`THE PREPARED WORLD COULD NOT BE REACHED (${e instanceof Error ? e.message : String(e)})`); return state; } }
       const t = (state as OmegaState).galaxy?.visit?.terrain ?? null; if (t === null || prepared === null) { over = null; return state; }
@@ -229,7 +244,6 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       return state;
     },
     takes(world, view, w, h) {
-      eye = null;
       if (dead || prepared === null || world !== prepared || view.frame === undefined || view.fovHalf === undefined) return null;
       const M = view.frame, sun = unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three); sunWay = sun;
       const b = view.camera; if (b === undefined) return null;
@@ -247,15 +261,18 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (waiting !== null) { round.near = waiting; waiting = null; }
       Object.assign(SEEN, { eye, look: round.look, round });
       owes = ready;
-      return ready ? (ground * tall) / RADIUS : null;
+      if (!ready) return null;
+      // (THE PAGE'S BALL A LITTLE SMALLER than the land's, or it stands out past it by a cell: seen from so much higher that its rim lies a cell and a half further in.)
+      const high = r / RADIUS, rim = Math.asin(1 / high) - 1.5 * eye.cell;
+      return 1 / Math.sin(rim) - away;
     },
     show(context, image) {
       const it = eye, drawer = round, owed = owes; eye = null; owes = false;
       if (dead || it === null || drawer === null) return owed ? 'again' : 'old';
       let failed: string | null = null;
-      const picture = lastHand(image, (gl) => { try { drawer.prepare(gl, it, gone); drawer.draw(gl, it); } catch (e) { failed = e instanceof Error ? e.message : String(e); } }, null);
+      const picture = lastHand(image, (gl) => { try { clock.card(gl, () => { drawer.prepare(gl, it, gone); drawer.draw(gl, it); }); } catch (e) { failed = e instanceof Error ? e.message : String(e); } }, null);
       // (No card is told by the door's own silence; one still making its first program is waited for.)
-      if (picture === null && !CARE.waits) give('NO GRAPHICS CARD FOR THE NEW GROUND'); else if (failed !== null) give(`THE CARD WOULD NOT DRAW THE NEW GROUND (${String(failed).slice(0, 60)})`);
+      if (picture === null && !CARE.waits) give(SEEN.land ? 'THE GRAPHICS CARD WAS LOST' : 'NO GRAPHICS CARD FOR THE NEW GROUND'); else if (failed !== null) give(`THE CARD WOULD NOT DRAW THE NEW GROUND (${String(failed).slice(0, 60)})`);
       if (dead || picture === null) return owed ? 'again' : 'old';
       if (!owed) { if (drawer.drawn.length > 0 && drawer.told.waiting === 0) { ready = true; say('THE NEW GROUND'); } return 'old'; }
       context.globalCompositeOperation = 'copy';
@@ -263,9 +280,39 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       context.drawImage(picture, 0, 0);
       context.globalCompositeOperation = 'source-over';
       if (CARE.lost()) { give('THE GRAPHICS CARD WAS LOST'); return 'again'; }
-      SEEN.land = true; SEEN.pictures += 1;
+      SEEN.land = true; SEEN.pictures += 1; clock.done(it.up ?? 0, it.w, it.h);
       return 'shown';
     },
   };
 }
 let gone = 0;
+
+/**
+ * HOW LONG A PICTURE TAKES, for the corner: the middle of the last 240 and one in twenty, said once a second. `PICTURE`: from one to the next, as one sees it (a screen's own pace, 16.7 at 60 a second, is the least it can be).
+ * `WORK`: this thread's own, sky and all, from the step to the canvas. `CARD`: the land on the card by the card's own clock, where it has one and tells (many don't).
+ */
+function makeClock(say: (words: string) => void) {
+  const all: Record<'PICTURE' | 'WORK' | 'CARD', number[]> = { PICTURE: [], WORK: [], CARD: [] }, note = (w: keyof typeof all, ms: number): void => { all[w].push(ms); if (all[w].length > 240) all[w].shift(); };
+  let from = 0, shown = 0, told = 0, asked: { gl: WebGL2RenderingContext; own: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null; out: WebGLQuery[]; on: WebGLQuery | null } | null = null;
+  return {
+    begin(): void { from = performance.now(); },
+    /** Round what the card draws. (Its answers come some pictures later; nobody waits for them.) */
+    card(gl: WebGL2RenderingContext, draw: () => void): void {
+      if (asked === null || asked.gl !== gl) asked = { gl, own: gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null, out: [], on: null };
+      const { own, out } = asked, q = own !== null && out.length < 8 ? gl.createQuery() : null;
+      if (own === null || q === null) return draw();
+      gl.beginQuery(own.TIME_ELAPSED_EXT, q);
+      try { draw(); } finally { gl.endQuery(own.TIME_ELAPSED_EXT); out.push(q); }
+      while (out.length > 0 && gl.getQueryParameter(out[0], gl.QUERY_RESULT_AVAILABLE) === true) { const d = out.shift() as WebGLQuery; if (gl.getParameter(own.GPU_DISJOINT_EXT) !== true) note('CARD', (gl.getQueryParameter(d, gl.QUERY_RESULT) as number) / 1e6); gl.deleteQuery(d); }
+    },
+    done(up: number, w: number, h: number): void {
+      const now = performance.now();
+      if (shown > 0 && now - shown < 1000) note('PICTURE', now - shown);
+      note('WORK', now - from); shown = now;
+      if (now - told < 1000) return;
+      told = now;
+      const each = (Object.keys(all) as (keyof typeof all)[]).filter((k) => all[k].length > 0).map((k) => { const s = [...all[k]].sort((a, b) => a - b); return `${k} ${s[s.length >> 1].toFixed(1)} / ${s[Math.min(s.length - 1, Math.floor(s.length * 0.95))].toFixed(1)}`; });
+      say(`THE NEW GROUND · MS, MIDDLE / ONE IN TWENTY: ${each.join(' · ')} · ${w} X ${h} · ${up >= 10_000 ? `${Math.round(up / 1000)} KM` : `${up < 10 ? up.toFixed(1) : Math.round(up)} M`} UP`);
+    },
+  };
+}

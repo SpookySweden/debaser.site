@@ -223,7 +223,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
     let line: HTMLElement | null = null;
     const landLine = (words: string) => {
-      line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed bottom-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
+      line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
       if (line !== null) line.textContent = words;
     };
     const tell = (message: ToBackdropThread, transfer: Transferable[] = []) => thread?.postMessage(message, transfer);
