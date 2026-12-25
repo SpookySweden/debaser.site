@@ -395,6 +395,8 @@ export const shareOf = (far: number, layer: number): number => {
 export const DEPTHS_WITHIN = 0.6;
 const part = nothing();
 const LAYERS = DEPTHS.length + 1;
+/** So much brighter, at the most, is the red of a depth made for what the dust before it takes (`paintDeep`): more, and it blazed as soon as that dust had moved off it. */
+const REDS_BACK = 1.8;
 /** Numbers a dot has while it is painted: the whole's light and what it hides; then each depth's own. */
 const WHOLE = 4;
 const NUMBERS = WHOLE + LAYERS * 4;
@@ -410,7 +412,11 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
   const middle = Math.max(DEPTHS_WITHIN, off);
   const inner = how.inside;
   // (A dark one has but its two or three faintest tones: those only run into each other, or it lies in flat patches with an edge round each.)
-  const [EVEN, CLEAR] = c.v.kind === 'dark' ? [INK_INSIDE.even, 0.2] : [INK.even + (INK_INSIDE.even - INK.even) * inner, INK.clear + (INK_INSIDE.clear - INK.clear) * inner];
+  // (And one before you or round you is all slow slopes between its threads: half of each tone outright stood there as flat rings with an edge, 2026-12-25.)
+  const [EVEN, CLEAR] = c.v.kind === 'dark' ? [INK_INSIDE.even, 0.2] : [INK_INSIDE.even, INK.clear + (INK_INSIDE.clear - INK.clear) * inner];
+  // (How steep a slope is, is told by the cells of the screen: from one wide dot to the next it is as many times as much, and slow haze was taken for a rim.)
+  const cells = law?.cell === undefined ? 1 : Math.max(1, f.wide / w / law.cell);
+  const STEEP_IS = INK.steep * cells;
   const beside = others.map((o) => ({ o, told: newTold(), by: (o.size ?? 1) / (c.size ?? 1), how: metAt(law, o.v.kind, Math.sqrt(o.x * o.x + o.y * o.y + o.z * o.z), f.wide / w) }));
   const slabs: (typeof told.slab)[number][] = [];
   const ats: number[] = [];
@@ -505,8 +511,13 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
     for (let k = 0; k < 3; k += 1) {
       let sum = 0;
       for (let n = 0; n < LAYERS; n += 1) sum = sum * (1 - dots[at + WHOLE + n * 4 + 3]) + dots[at + WHOLE + n * 4 + k];
-      const by = sum > 1e-6 ? Math.min(3, dots[at + k] / sum) : 0;
-      for (let n = 0; n < LAYERS; n += 1) dots[at + WHOLE + n * 4 + k] *= by;
+      const by = sum > 1e-6 ? Math.min(k === 0 ? REDS_BACK : 3, dots[at + k] / sum) : 0;
+      sum = 0;
+      for (let n = 0; n < LAYERS; n += 1) { const o = at + WHOLE + n * 4; dots[o + k] = Math.min(1, dots[o + k] * by); sum = sum * (1 - dots[o + 3]) + dots[o + k]; }
+      if (k > 0) continue;
+      // (DUST LETS MORE RED THROUGH THAN GREEN, and a depth lets through of all three what it does of green: the red of what glows behind it was lost, however bright that was made, and a dark red heart lay there grey and brown, 2026-12-25. So what is short of it goes with the dust it comes through: the nearest depth that has any.)
+      let short = dots[at] - sum;
+      for (let n = LAYERS - 1; n >= 0 && short > 1e-3; n -= 1) { const o = at + WHOLE + n * 4; if (n > 0 && dots[o + 3] < 0.12) { short /= 1 - dots[o + 3]; continue; } dots[o] = Math.min(1, dots[o] + short); break; }
     }
   };
   if (fires !== undefined) {
@@ -524,7 +535,7 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
         const [i, j, from] = [slot % k, Math.floor(slot / k) % k, slot - (slot % (k * k))];
         const slope = Math.max(Math.abs(most_(from + j * k + Math.min(k - 1, i + 1)) - most_(from + j * k + Math.max(0, i - 1))), Math.abs(most_(from + Math.min(k - 1, j + 1) * k + i) - most_(from + Math.max(0, j - 1) * k + i))) * INK.tones * 0.5;
         under[slot] = Math.round(Math.min(1, dots[o]) * 255) | (Math.round(Math.min(1, dots[o + 1]) * 255) << 8) | (Math.round(Math.min(1, dots[o + 2]) * 255) << 16);
-        over[slot] = Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / INK.steep)) * 255)) | (Math.round(dots[o + 3] * 255) << 24);
+        over[slot] = Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / STEEP_IS)) * 255)) | (Math.round(dots[o + 3] * 255) << 24);
       }
       return { ...coarse, w: k, h: all / k, under, over, near: new Float32Array(0), kw: 0, kh: 0, deep: true as const };
     });
@@ -549,7 +560,7 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
   const clears = Uint8Array.from({ length: w * h }, (_, at) => {
     const [i, j] = [at % w, Math.floor(at / w)];
     const slope = Math.max(Math.abs(brightest(i < w - 1 ? at + 1 : at) - brightest(i > 0 ? at - 1 : at)), Math.abs(brightest(j < h - 1 ? at + w : at) - brightest(j > 0 ? at - w : at))) * INK.tones * 0.5;
-    return Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / INK.steep)) * 255));
+    return Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / STEEP_IS)) * 255));
   });
   return knots.map(([sums, weighs], n) => {
     const [under, over] = [new Int32Array(w * h), new Int32Array(w * h)];
@@ -673,6 +684,40 @@ export function outside(ex: number, ey: number, ez: number, dots: number): Frame
 export function front(c: From, wide: number, high: number, spare: number, dots: number): Frame {
   const [a, b] = [wide * spare, high * spare];
   return { nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: DEPTHS_WITHIN, left: -a, low: -b, wide: 2 * a, high: 2 * b, w: dots, h: Math.max(2, Math.round((dots * b) / a)) };
+}
+/** ...and each depth of one with its smoother ones (`steady`), made where the picture is. */
+export const withLevels = (t: Tile): Tile => { const levels: Level[] = []; for (let n = 0; n <= SMOOTHEST; n += 1) levelAt(t, levels, n); return { ...t, levels }; };
+/** A cloud as a picture made ahead has it: where its middle is from the place that is looked at from, and how big it is. */
+export type Lies = { readonly x: number; readonly y: number; readonly z: number; readonly size: number };
+/**
+ * That frame CUT TO THE CLOUDS IN IT, with as many dots to a tangent: far off a cloud fills a third of the screen, and two dots of three were spent on the empty sky round it, so what was made ahead was softer than the picture it took the place of (2026-12-25). `whole`: nothing of them is left out, so it holds whichever way one looks.
+ * Its plane is where the nearest one's middle is, `nearest` the last of them: at `DEPTHS_WITHIN` it was behind you as soon as you had come nearer by that, and all of it gone.
+ */
+export function cutTo(f: Frame, clouds: readonly Lies[]): { frame: Frame; whole: boolean } {
+  const mine = clouds[clouds.length - 1];
+  const middle = mine === undefined ? 0 : mine.x * f.nx + mine.y * f.ny + mine.z * f.nz;
+  const far = Math.max(DEPTHS_WITHIN, middle);
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const { x, y, z, size } of clouds) {
+    const r = BALL * size;
+    const ahead = x * f.nx + y * f.ny + z * f.nz;
+    const edge = (aside: number): [number, number] => {
+      const off = Math.sqrt(aside * aside + ahead * ahead);
+      if (ahead < 1.05 * r) return [-Infinity, Infinity];
+      // (Where the two lines from the eye that just touch it meet the plane.)
+      const [s, c] = [r / off, Math.sqrt(1 - (r / off) * (r / off))];
+      const at = (by: number): number => { const down = ahead * c - aside * by; return down <= 1e-6 ? by * Infinity : (aside * c + ahead * by) / down; };
+      return [at(-s), at(s)];
+    };
+    const [a, b] = edge(x * f.rx + y * f.ry + z * f.rz);
+    const [d, e] = edge(x * f.ux + y * f.uy + z * f.uz);
+    [x0, x1, y0, y1] = [Math.min(x0, a), Math.max(x1, b), Math.min(y0, d), Math.max(y1, e)];
+  }
+  const [left, right, low, high] = [Math.max(f.left, x0), Math.min(f.left + f.wide, x1), Math.max(f.low, y0), Math.min(f.low + f.high, y1)];
+  const all = left === x0 && right === x1 && low === y0 && high === y1;
+  // (Hardly any less, or next to none of it on the screen: as it is.)
+  if (!(right - left > 0.05 * f.wide && high - low > 0.05 * f.high) || (right - left) * (high - low) > 0.9 * f.wide * f.high) return { frame: far === DEPTHS_WITHIN ? f : { ...f, plane: far }, whole: false };
+  return { frame: { ...f, plane: far, left, low, wide: right - left, high: high - low, w: Math.max(8, Math.round((f.w * (right - left)) / f.wide)), h: Math.max(8, Math.round((f.h * (high - low)) / f.high)) }, whole: all };
 }
 /** How far from its middle anything of a nebula is (its block goes from -1 to 1). */
 export const BALL = 0.98;
@@ -1037,6 +1082,8 @@ function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: nu
  * much smoother as that takes, and no more. Its dots stay as sharp as they are: only how they are moved is smoother. Seen from where it was made, it is what it was.
  */
 export const STEEP = { most: 0.5 };
+/** ...and so is each depth of one kept in depths, by itself (off: as till 2026-12-25; the checks). */
+export const DEPTHS_STEADY = { on: true };
 type Level = { near: Float32Array; /** How steep it is at each knot, by a tangent of 1. */ steep: Float32Array; /** Of each `PATCH` by `PATCH` of them: the steepest, and the least and the most of their depths. */ top: Int32Array; low: Float32Array; high: Float32Array };
 const PATCH = 8;
 type Steadied = { levels: Level[]; x: number; y: number; z: number; tiles: readonly Tile[]; own: Tile[] };
@@ -1627,10 +1674,25 @@ let clears = new Uint8Array(0);
 /** The least light, of 255, that is drawn. */
 const DARK = Math.round(LEAST * 255);
 /** One of those laid in depths: its tiles, and where it was looked at from. */
-export type Deep = { readonly tiles: readonly Tile[]; readonly x: number; readonly y: number; readonly z: number; readonly fire?: Fire | null };
+export type Deep = { readonly tiles: readonly Tile[]; readonly x: number; readonly y: number; readonly z: number; readonly fire?: Fire | null; /** Its depths as they are moved from here (`steady`), where one is another than it was made. */ readonly bends?: readonly Tile[] };
 /** The fine fire of one, where it is to be seen: in big dots, as you fly, nobody follows a thread. */
 export const fireNow = ({ fire }: Deep, { big }: Laid): Fire | null => (big === 0 && fire !== undefined && fire !== null && fire.there + fire.come > 0 ? fire : null);
 let others = new Int32Array(0);
+/** (A list of one for each depth, always the same: what `steady` keeps is kept by it.) */
+const alones = new WeakMap<Tile, readonly Tile[]>();
+/** A picture with each of its depths as steep as it may be from here. */
+function evened(c: From, d: Deep): Deep {
+  if (!DEPTHS_STEADY.on || d.tiles.length === 0 || d.tiles[0].plane === 0) return d;
+  let bent = false;
+  const bends = d.tiles.map((t) => {
+    let alone = alones.get(t);
+    if (alone === undefined) alones.set(t, (alone = [t]));
+    const [is] = steady(c, alone, d.x, d.y, d.z);
+    bent ||= is !== t;
+    return is;
+  });
+  return bent ? { ...d, bends } : d;
+}
 /** (`level` tones of a colour whose brightest part is `top`: by so much each of its parts, in 65536ths.) */
 const LIFTS = Float64Array.from({ length: (INK.tones + 1) * 256 }, (_, n) => ((n >> 8) * 255) / (INK.tones * Math.max(1, n & 255)));
 const SCATTER = { which: WHICH, asideX: ASIDE_X, asideY: ASIDE_Y, bayer: BAYER };
@@ -1644,7 +1706,9 @@ export function layBetween(sheet: Int32Array, w: number, h: number, c: From, one
   let dust = how.hides * hidesAt(Math.sqrt(one.x * one.x + one.y * one.y + one.z * one.z));
   const mine_ = Math.round(much * 256);
   if (two !== null && mine_ > 0) dust += (how.hides * hidesAt(Math.sqrt(two.x * two.x + two.y * two.y + two.z * two.z)) - dust) * much;
-  const quick = laidByKernel(sheet, w, h, c, one, two, how, { box: [i0, i1, j0, j1], circle: how.full === true ? [0, Math.ceil(w / RUN), 0, h - 1] : circleOf(w, h, c), much: mine_, dust, least, most, first, every }, SCATTER);
+  // (Each depth no steeper than it can be moved: the corner of a near fold before a far one was drawn out into a box, with a right angle at 0.79 of a cloud's size, 2026-12-25.)
+  const [oneAs, twoAs] = [evened(c, one), two === null || mine_ <= 0 ? null : evened(c, two)];
+  const quick = laidByKernel(sheet, w, h, c, oneAs, twoAs, how, { box: [i0, i1, j0, j1], circle: how.full === true ? [0, Math.ceil(w / RUN), 0, h - 1] : circleOf(w, h, c), much: mine_, dust, least, most, first, every }, SCATTER);
   if (quick !== null) return quick;
   if (stacks.length < w * h) {
     stacks = new Int32Array(w * h);
@@ -1654,11 +1718,11 @@ export function layBetween(sheet: Int32Array, w: number, h: number, c: From, one
   for (let j = first; j < h; j += every) stacks.fill(0, j * w, j * w + w);
   let looked = 0;
   const burns = (d: Deep): Fire | null => fireNow(d, how);
-  one.tiles.forEach((t, n) => { looked += lay(sheet, w, h, c, [t], one.x, one.y, one.z, 0, 256, first, every, how, stacks, burns(one), n); });
-  if (two !== null && mine_ > 0) {
+  oneAs.tiles.forEach((t, n) => { looked += lay(sheet, w, h, c, [oneAs.bends?.[n] ?? t], one.x, one.y, one.z, 0, 256, first, every, how, stacks, burns(one), n); });
+  if (two !== null && twoAs !== null && mine_ > 0) {
     if (others.length < w * h) others = new Int32Array(w * h);
     for (let j = first; j < h; j += every) others.fill(0, j * w, j * w + w);
-    two.tiles.forEach((t, n) => { looked += lay(sheet, w, h, c, [t], two.x, two.y, two.z, 0, 256, first, every, how, others, burns(two), n); });
+    twoAs.tiles.forEach((t, n) => { looked += lay(sheet, w, h, c, [twoAs.bends?.[n] ?? t], two.x, two.y, two.z, 0, 256, first, every, how, others, burns(two), n); });
     const was = 256 - mine_;
     for (let j = from; j < j1; j += every) for (let at = j * w + i0, end = j * w + i1; at < end; at += 1) {
       const a = stacks[at];

@@ -27,7 +27,7 @@ import type { Palette } from '../engine';
 import { type Heart, heartTable, inksAt } from './hearth';
 import { gone } from './loose';
 import { VEIL } from './nebula/kept';
-import { dustStands } from './nebula/live';
+import { dustStands, hazeThere } from './nebula/live';
 import { nearly } from './near-ways';
 import { passingSuns } from './one-light';
 import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, newBand, seamAt, skiesOf } from './sky-band';
@@ -210,7 +210,7 @@ export function drawLast(f: DrawBodies): void {
     if (banded > 0 && airy > 0) drawBandSuns(f, pixels, banded * airy, marks);
     bandNow.share = banded;
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
-    bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);
+    bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along, clouded ? hazeThere(w, h) : null);
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
   // (Close to a star only, never over the whole galaxy: there the black round it stays black. Luke: "the space itself needs to be blacker".)

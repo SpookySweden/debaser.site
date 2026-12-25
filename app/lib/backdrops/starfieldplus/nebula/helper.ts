@@ -23,7 +23,7 @@ import { makeNebula } from './makers';
 import { AIR, grainBySlices } from './march';
 import { lightVolume, type Lamp, type NebulaKind, type Volume } from './volume';
 import { airing, KNOTS, SOFT_KNOTS } from './air';
-import { eyeWithin, joined, paint, paintDeep, firesIn, wearOf, type Fires, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
+import { eyeWithin, joined, paint, paintDeep, firesIn, wearOf, withLevels, type Fires, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
@@ -128,7 +128,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   /** One frame of a look: one picture of it, or one for each of its depths. */
   function* painted(parts: Seen[], f: Frame, { inks, long, law, deep, fires, burns }: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
     if (deep === true) {
-      const tiles = yield* paintDeep(parts[parts.length - 1], f, inks, long, law, parts.slice(0, -1), fires);
+      const tiles = (yield* paintDeep(parts[parts.length - 1], f, inks, long, law, parts.slice(0, -1), fires)).map((t) => (fires === undefined ? withLevels(t) : t));
       return burns === undefined ? tiles : [{ ...tiles[0], burns: firesIn(tiles, burns.most, burns.spare) }, ...tiles.slice(1)];
     }
     return [yield* paint(parts, f, inks, long, law)];

@@ -36,7 +36,7 @@ type Kernel = {
 /** Where every `RUN`th cell of every `BAND`th row reads a tile, each row worked out when it is first asked for, for one place of the camera: after a flight the rows of one picture are gone over in eight goes, and each went through all of it again. */
 type Net = { tile: Tile | null; readonly key: Float64Array; readonly have: Uint8Array; readonly on: number; readonly x: number; readonly y: number };
 /** A tile carried in: its dots (light, and what they hide), and how clear its tones are. */
-type Held = { readonly at: number; readonly dots: Int32Array; readonly hows: Uint8Array; /** Where it has anything at all; and whether some of its dots were made others since that was looked up (`turnInto`). */ readonly some: number; turned: boolean };
+type Held = { readonly at: number; readonly dots: Int32Array; readonly hows: Uint8Array; /** Where it has anything at all; and whether some of its dots were made others since that was looked up (`turnInto`). */ readonly some: number; turned: boolean; /** ...and whether the depths it has there are others than its own (`kept.ts` `evened`). */ bent: boolean };
 type Room = { readonly w: number; readonly h: number; readonly k: Kernel; readonly says: Float64Array; readonly stacks: readonly [number, number]; readonly clears: number; readonly sheet: Int32Array; readonly nets: readonly Net[]; next: number; readonly pool: number; used: number; tiles: WeakMap<Tile, Held>; /** ...and the fine fire of a picture: which dot has a patch, and each depth's own dots. */ fires: WeakMap<Fire, { readonly at: number; readonly dots: readonly number[]; readonly many: number; readonly some: number }> };
 /** What `kept.ts` scatters its cells by. */
 export type Scatter = { readonly which: Uint8Array; readonly asideX: Int8Array; readonly asideY: Int8Array; readonly bayer: Uint8Array };
@@ -145,7 +145,7 @@ function carried(r: Room, t: Tile): Held {
   new Float32Array(buffer, at + ((all * 5 + 15) & ~15), t.near.length).set(t.near);
   const some = at + long - blocksOf(t.w, t.h);
   r.k.blocks(at, t.w, t.h, some);
-  const mine = { at, dots, hows, some, turned: false };
+  const mine = { at, dots, hows, some, turned: false, bent: false };
   r.tiles.set(t, mine);
   return mine;
 }
@@ -203,6 +203,12 @@ export function laidByKernel(sheet: Int32Array, w: number, h: number, c: From, o
       if (fire === null || lit === null) k.fires(0, 0, 0, 0, 0, 0);
       else k.fires(lit.at, lit.dots[depth], lit.dots[depth] + lit.many * 4, fire.k, fire.there, Math.ceil(fire.come));
       const net = netOf(r, t, c, d, full);
+      // (Its depths as they are moved from here: another set of them each picture, the dots the same.)
+      const as = d.bends?.[depth] ?? t;
+      if (as !== t || held.bent) {
+        new Float32Array(k.memory.buffer, held.at + ((t.w * t.h * 5 + 15) & ~15), t.near.length).set(as.near);
+        held.bent = as !== t;
+      }
       // (In the order `laying.c` names them.)
       says.set([c.x, c.y, c.z, c.fx, c.fy, c.fz, c.rx, c.ry, c.rz, c.ux, c.uy, c.uz, c.focal, c.x - d.x, c.y - d.y, c.z - d.z, t.nx, t.ny, t.nz, t.rx, t.ry, t.rz, t.ux, t.uy, t.uz, t.plane, t.left, t.low, t.wide, t.high]);
       looked += k.depth(w, h, first, step, how.big, full ? 1 : 0, n0, n1, top, foot, r.stacks[n], r.clears, held.at, held.at + t.w * t.h * 4, held.at + ((t.w * t.h * 5 + 15) & ~15), t.w, t.h, t.kw, t.kh, net.have.byteOffset, net.on, net.x, net.y, held.some, lit === null ? 0 : lit.some);
