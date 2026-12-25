@@ -1200,7 +1200,7 @@ const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 
  * the storm is there, a cell one or the other; it was two inks dotted into one another.
  */
 export const PALE = { ice: false as boolean, storm: false as boolean };
-/** From here on a storm's cloud is dark, with PALE.storm. */
+/** From here on a storm's cloud is dark, with PALE.storm. (Most storms never get so strong: their cloud is then as light as any.) */
 const STORM_DARK = 0.42;
 /**
  * The frozen sea's tones: dark, shade, ONE STEP BETWEEN, light (its lit tone lay so near the light one that only the ring between them showed). Their borders are torn: the light is asked for a little beside the place,
@@ -1209,7 +1209,7 @@ const STORM_DARK = 0.42;
 let ICE_TEAR: Noise | null = null;
 /** How far beside the place (radians, times the patch's own size), how much of that the next finer patch has, and the coarsest (waves round a radian). */
 const ICE_TORN = 0.3;
-const ICE_FALL = 1.85;
+const ICE_FALL = 1.6;
 const ICE_FROM = 5;
 const iceTorn = (n: Noise, x: number, y: number, z: number, fp: number): number => {
   let sum = 0;
