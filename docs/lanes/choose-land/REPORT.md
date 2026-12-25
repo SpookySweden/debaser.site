@@ -1,6 +1,6 @@
 # CHOOSING THE LAND: report
 
-**Kept:** the land itself. No ink, no shape, no shader is this lane's: the finished picture made with helpers is the page's own, cell for cell, at 4 km, 30 m and 1.7 m; the same pieces are chosen in 720 of 720 eyes; faces stay under 300,000 in every picture. **Better:** the page's thread takes a third to a half of what it took; turning, nothing is seen late; a walk asks the card for 51 new skins in five seconds instead of 355; who stands still costs nothing.
+**Kept:** the land itself. No ink, no shape, no shader is this lane's: the finished picture made with helpers is the page's own, cell for cell, at 4 km, 30 m and 1.7 m; the same pieces are chosen in 720 of 720 eyes; faces stay under 300,000 in every picture. **Better:** the page's thread takes half of what it took or less; turning, nothing is seen late; a walk asks the card for 51 new skins in five seconds instead of 355; who stands still costs nothing.
 
 **For the one line (`claude/round-ground`):** this branch holds the record's fifth step too (kinds in the skin, one kind to a cell), as I was told to merge it. **Commit `6871cd558` is the same lane on the ground lane's newest without that step,** if the board says the record's picture isn't ready to go in.
 
@@ -13,16 +13,20 @@
 6. **The helpers are dear in memory:** at the most 110 finer squares (0.8 MB each) and 160 grown ones a helper, 130 MB or so each at worst; the page 40 finished squares, 30 MB. The card holds what it held. Two helpers, no third: they are 7 to 24 in 100 busy, 49 in the fast turn.
 7. **If a helper fails, the drawer goes back to its `source`,** and that must then have the finer squares itself. On the site nothing hands it any yet: nothing there reads this drawer.
 8. **The tree of pieces is never pruned.** Whoever walks round a world keeps every piece they have met (some hundred bytes each). It was so before; walks will grow long.
-9. **Three of the ground lane's claims are red on the joined code, and none by this lane's doing:** they are as red on the record's own branch (`8e52e8567`) without it. Before the record's fifth step came in all of them held here.
+9. **Red claims of other lanes on the joined code. None is this lane's:** each was run again without it, on the other lane's own state, and is as red there.
 
-   | Claim | allowed | the record alone | joined |
-   |---|---|---|---|
-   | STILL: cells of the bare land that jump, in a million, 160 m | 200 | 674 | 604 |
-   | DOOR: cells unlike the drawer's own through the site's door, 1.7 m | 19 | 104 | 126 |
-   | PLACES: between the corners over half a cell off, in 100, 160 m | 4 | 4.1 | 4.1 |
+   | Claim | allowed | without this lane | joined | whose |
+   |---|---|---|---|---|
+   | STILL: cells of the bare land that jump, in a million, 160 m | 200 | 674 | 604 | the record |
+   | DOOR: cells unlike through the site's door, 1.7 m | 19 | 104 | 126 | the record |
+   | PLACES: between the corners over half a cell off, in 100, 160 m | 4 | 4.1 | 4.1 | the record |
+   | TREES (`check-ground-shadows`): sun left in a tree's shadow, 60 m | | 0.73 | 0.73 | the record's land with the shadows |
+   | BESIDE (`check-call-up`): the picture against the one before call-up, cells | 5 | 93,303 | 93,252 | the shadows: another light, so another picture; DIG is red with it |
+   | PEBBLES (`check-call-up`), at 25 degrees, cells | 4,900 | 5,249 | 5,310 | the shadows |
 
-   STILL and DOOR look like its new rule, one kind to a cell: where an edge moves by a hair, a whole cell flips. (As shown, after the last easing, no cell goes over 8 steps, with or without.) PLACES: the record's land has another best place to stand. For the record and the ground lane to weigh.
+   STILL and DOOR look like one kind to a cell: where an edge moves by a hair, a whole cell flips (as shown, after the last easing, no cell goes over 8 steps). They were run before the record's last push (`f42e8b453`, one skin a cell), which is joined here and only looked at and typechecked with its picture the same by page and helpers. SKYLINE's planted fault, thin from the first, isn't seen any more on the record's land.
 10. The bench's helpers cost what the brief says they cost (6.5 ms a square). Here one took 3 to 5.
+11. **`main`'s newest doesn't join by itself:** three files conflict, all of the sky and the globe (`globe.ts`, `read.ts`, `Temp/check-terrain-dusk-sea.cjs`), none touched here. `main` is in up to `819c6d90c`; whoever carries the line over joins those.
 
 ## The bar, as far as it is proved
 | | today | now |
@@ -51,14 +55,14 @@ The brief's own open point, 957 cells late in a turn, is nought.
 - `round/squares.ts`: `pick` with nothing new made in a picture. Same pieces, same order, same distances.
 - **Parts 1 and 2 of the brief were done already** when this lane began (`noShade` without its question, the bed by blocks, `unhidden` without new arrays: the ground lane took them). The bed is proved here once more, from the top level down.
 
-## What was proved: `node Temp/check-choose-land.cjs` (two minutes), `--plants`
+## What was proved: `node Temp/check-choose-land.cjs` (17 claims, about two minutes on four free cores), `--plants` (20 faults, two minutes, every one seen red)
 | Claim | Found | Its fault, planted |
 |---|---|---|
 | CHOICE: the old choice's pieces, missing, waiting | 0 of 720 eyes differ | the strip a tenth narrower; nobody waits for a missing one |
 | PIECES: a helper's are the page's, to the last bit | 158 squares, 205 nodes | the corners of the piece above; sand and gravel changed about |
 | BED: by blocks, and every sample by itself, each from its own piece above, ten places, levels 8 to 11 | 2,774,400 numbers, none unlike | a stretch left out too soon; an empty search |
 | WALKING, TURNING, FAST, FALLING: never later than today | as above, by the drawer's own easing | the coarse first past the edge; given up what is seen next |
-| AHEAD: there when it is wanted | 94 pieces missing in 300 pictures, today 436 | the ring left out: 838 |
+| AHEAD: there when it is wanted | 94 pieces missing in 300 pictures, today 436 | the ring left out: 843 |
 | TURNS: a choice serves two pictures | 145 and 150 of 299 | what came is never forgotten: 51 |
 | HOLES: at 170 and 400 degrees a second | no bare cell | a choice kept though one turned 7 degrees a picture: 1,253 cells |
 | BUDGET: faces, skins, nothing drawn that was given up | 299,980 faces, 3 skins | a skin given up and still believed there; a kept picture nobody counts |
