@@ -33,6 +33,7 @@ const fract = (v: number): number => v - Math.floor(v);
  */
 export function reachOf(what: Part['what'], F: Float32Array, o: number): number {
   if (F[o + 2] < -1e8) return 0;
+  if (what === 'stone' && F[o + 7] > 900) return F[o + 7] > 1900 ? 1e4 : 9; // (ALIVE: a grazing beast is told from as far as its herd is.)
   if (what === 'stone') return Math.abs(F[o + 3]) / (0.62 + 0.42 * fract((((F[o + 4] >> 16) & 255) / 255) * 7.31) - 1e-3);
   if (what === 'tuft') return (F[o + 3] === 9 ? 1.6 : 1) / Math.sqrt(Math.max(1e-9, F[o + 4]));
   if (what === 'leaf') return 1 / Math.sqrt(Math.max(1e-9, F[o + 3]));
@@ -202,6 +203,13 @@ export class CallUp {
   }
   /** A tile whose rows were changed: sorted and boxed again, and sent. */
   anew(t: number): void { settle(this.cut, this.parts[this.cut.part[t]].what, t); this.loose[t] = 0; if (!this.changed.includes(t)) this.changed.push(t); }
+
+  /** ALIVE: part `k`, whose things move by themselves, as they are now: eight numbers each, as many as it was made with (what isn't told is gone). Only its own tiles are boxed and sent again. */
+  move(k: number, now: Float32Array): void {
+    const { rows, from, first, box } = this.cut, p = this.parts[k]; let o = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; p.lo = 1e9; p.hi = -1e9;
+    for (let t = first[k]; t < first[k + 1]; t += 1) { for (let i = from[t] * 8; i < from[t + 1] * 8; i += 1, o += 1) rows[i] = o < now.length ? now[o] : (i & 7) === 2 ? -1e9 : 0; this.anew(t); const b = t * 6; if (box[b + 3] < box[b]) continue; x0 = Math.min(x0, box[b]); y0 = Math.min(y0, box[b + 1]); p.lo = Math.min(p.lo, box[b + 2]); x1 = Math.max(x1, box[b + 3]); y1 = Math.max(y1, box[b + 4]); p.hi = Math.max(p.hi, box[b + 5]); }
+    p.x = x0; p.y = y0; p.size = Math.max(0, x1 - x0, y1 - y0);
+  }
 
   /** The tiles changed since the card last had them. */
   readonly changed: number[] = [];

@@ -64,7 +64,7 @@ void main() {
 const STONEINK = `
 float wetOf(float over, float o, float up) { return over > 1.9 ? 0.0 : smooth1((0.05 + 0.10 * o - over - 0.05 * up) / 0.05); }
 vec3 raised(vec3 n, vec3 r, float up) { vec3 a = dFdx(r), b = dFdy(r), x = cross(b, n), y = cross(n, a); float d = dot(a, x); vec3 g = sign(d) * (dFdx(up) * x + dFdy(up) * y); return normalize(abs(d) * n - g); }
-int beast = 0; /* (ALIVE: a dot of a grazing beast, one ink: a thousand and ten times the ink's number stand in the place of its height over the water) */
+int beast = 0; /* (ALIVE: a dot of a grazing beast, one ink: a thousand and ten times the ink's number stand in the place of its height over the water; two thousand: a herd's one mark) */
 vec3 stoneInk(vec3 n, float o, float round, vec3 r, float wetTo, float hollow, float moss, float over) {
   if (beast > 0) { float nl_ = max(0.0, dot(n, uSun)); return inked(uInk[beast], nl_ * (nl_ > 0.0 ? sunOn(r, n * 0.012 + uSun * 0.02, n * 0.5 + uSun * 0.5) : 0.0), n.z, skyAt(r)); }
   vec3 ink = uInk[round > 0.5 ? 1 : 2] * (0.74 + 0.5 * o); if (o > 0.8) ink.r *= 1.08; if (o < 0.25) ink.b *= 1.08; ink *= 1.0 - 0.5 * hollow; ink = mix(ink, uInk[11] * 0.8, moss); ink *= 1.0 - 0.45 * wetTo;
@@ -73,7 +73,7 @@ vec3 stoneInk(vec3 n, float o, float round, vec3 r, float wetTo, float hollow, f
 `;
 const stoneF = `${HEAD}${LIGHT}${STONEINK}
 flat in float vRound, vOwn; flat in int vH; in vec3 vR; in vec3 vNo; in vec3 vL; flat in float vBase; in float vOver;
-void main() { if (vOver > 900.0) beast = int((vOver - 1000.0) / 10.0 + 0.5); airTo(vR); vec3 f = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(f, vR) > 0.0) f = -f; vec3 n = vRound > 0.5 ? normalize(vNo * 0.75 + f * 0.25) : f; float d = length(vR), px = d / uPx.x, hollow = 0.0;
+void main() { if (vOver > 900.0) beast = int(mod(vOver, 1000.0) / 10.0 + 0.5); airTo(vR); vec3 f = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(f, vR) > 0.0) f = -f; vec3 n = vRound > 0.5 ? normalize(vNo * 0.75 + f * 0.25) : f; float d = length(vR), px = d / uPx.x, hollow = 0.0;
   /* A broken one shows its beds as fine lines, a crack or two, and the rough of the break; a rolled one is smooth. */
   float off = float(vH & 255); vec2 a = abs(f.z) > 0.7 ? vL.xy : vec2(vL.x + vL.y, vL.z); float up = 0.0, k = told(0.05, px);
   if (k > 0.0) up += k * (vRound > 0.5 ? 0.0012 : 0.005) * noise(a / 0.05 + off, 41); k = told(0.17, px); if (k > 0.0) up += k * (vRound > 0.5 ? 0.002 : 0.014) * noise(a / 0.17 + off, 42);
@@ -84,12 +84,12 @@ const pebbleV = `${HEAD}${EYE}${STONE}
 layout(location = 0) in vec3 aV; flat out float vRound, vOwn, vFlat; flat out int vH; out vec2 vQ; out vec3 vR; flat out float vOver;
 void main() {
   Stone s = stoneOf(); float g = come(s); if (s.cells < uSpan.x || s.cells >= uSpan.y) g = 0.0; vec2 aQ = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; if (g <= 0.0) { gl_Position = vec4(0, 0, -9, 1); return; }
-  float fl = 0.5 + 0.35 * float((s.h >> 8) & 255) / 255.0, wide = 0.86 + 0.14 * s.own, R = s.size * 0.5 * g * (s.round > 0.5 ? 1.0 : 0.92); if (s.over > 900.0 && uLight < 0.5) R = max(R, 0.62 * length(s.r) / uPx.x); /* (A beast is never under a cell.) */ vec3 to = uLight > 0.5 ? uSun : normalize(-s.r), side = normalize(vec3(-to.y, to.x, 1e-5)), up = cross(to, side); float tall = sqrt(fl * fl * (1.0 - to.z * to.z) + to.z * to.z * wide * wide);
-  vec3 r = s.r + vec3(0, 0, R * fl * 0.45) + side * aQ.x * R * wide + up * aQ.y * R * tall + (uLight > 0.5 ? vec3(0) : to * R * 0.6); vOver = s.over; vR = r; vQ = aQ; vRound = s.round; vOwn = fract(s.own * 3.77 + float(s.h & 255) / 255.0); vFlat = fl; vH = s.h; gl_Position = place(r);
+  float fl = 0.5 + 0.35 * float((s.h >> 8) & 255) / 255.0, wide = 0.86 + 0.14 * s.own, R = s.size * 0.5 * g * (s.round > 0.5 ? 1.0 : 0.92); if (s.over > 900.0 && uLight < 0.5) R = max(R, (s.over > 1900.0 ? 1.9 : 0.85) * length(s.r) / uPx.x); /* (A beast is never under some two cells; a whole herd's mark, over 2,000, never under three.) */ vec3 to = uLight > 0.5 ? uSun : normalize(-s.r), side = normalize(vec3(-to.y, to.x, 1e-5)), up = cross(to, side); float tall = sqrt(fl * fl * (1.0 - to.z * to.z) + to.z * to.z * wide * wide);
+  vec3 r = s.r + vec3(0, 0, R * fl * 0.45) + side * aQ.x * R * wide + up * aQ.y * R * tall + (uLight > 0.5 ? vec3(0) : to * (s.over > 900.0 ? max(R * 0.6, 0.014 * length(s.r) - 1.0) : R * 0.6)); /* (Far off the ground is drawn coarser than it is and may stand over a beast's back: it is told so much nearer, on the same line of sight.) */ vOver = s.over; vR = r; vQ = aQ; vRound = s.round; vOwn = fract(s.own * 3.77 + float(s.h & 255) / 255.0); vFlat = fl; vH = s.h; gl_Position = place(r);
 }`;
 const pebbleF = `${HEAD}${LIGHT}${STONEINK}
 flat in float vRound, vOwn, vFlat; flat in int vH; in vec2 vQ; in vec3 vR; flat in float vOver;
-void main() { if (vOver > 900.0) beast = int((vOver - 1000.0) / 10.0 + 0.5); float q = dot(vQ, vQ); if (vRound < 0.5) { vec2 a = abs(vQ); q = max(q * 0.92, a.x + a.y * 0.72 - 0.12 * float(vH & 3)); } if (q > 1.0) discard; airTo(vR); vec3 to = normalize(-vR), side = normalize(vec3(-to.y, to.x, 1e-5)), up = cross(to, side), n = side * vQ.x + up * vQ.y + to * sqrt(max(0.0, 1.0 - dot(vQ, vQ))); n.z /= vFlat;
+void main() { if (vOver > 900.0) beast = int(mod(vOver, 1000.0) / 10.0 + 0.5); float q = dot(vQ, vQ); if (vRound < 0.5) { vec2 a = abs(vQ); q = max(q * 0.92, a.x + a.y * 0.72 - 0.12 * float(vH & 3)); } if (q > 1.0) discard; airTo(vR); vec3 to = normalize(-vR), side = normalize(vec3(-to.y, to.x, 1e-5)), up = cross(to, side), n = side * vQ.x + up * vQ.y + to * sqrt(max(0.0, 1.0 - dot(vQ, vQ))); n.z /= vFlat;
   if (vRound < 0.5) n = floor(n * 1.6 + vec3(vH & 7, (vH >> 3) & 7, (vH >> 6) & 7) / 8.0) + 0.5; n = normalize(n); oC = vec4(stoneInk(n, vOwn, vRound, vR, wetOf(vOver, vOwn, n.z), 0.0, 0.0, smoothstep(-0.9, 0.4, vQ.y)), 1); }`;
 
 /** What grows, a tuft at a time: its blades are worked out from its own number. Farther off fewer are left, the same ones always, and those a little broader for those that went. */
