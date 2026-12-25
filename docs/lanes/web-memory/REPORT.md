@@ -20,8 +20,11 @@ Branch `claude/web-memory`: `claude/the-web` c2adadfc8 with `claude/one-cloth` 3
 3. **Leaves:** nothing of a depth leaves the store till a newer patch of that depth is there: some 0.4 GB.
 4. **Pictures** for the rolls to one galaxy: 6 to 15 MB each, up to 28 of them.
 
+## Beside `main`'s page, and with the clock standing
+`main`'s own page, the same wheel at the same moments on the same machine: 200 to 280 MB at every place, both times round. The clock standing as in the ride: 6.3 GB at the whole, 6.6 at 1 billion light-years, 8.0 at 100 million: the same. So the ride only showed it.
+
 ## The runs (`Temp/WEB-MEMORY/meter.cjs`)
-MB. The tab: its process from outside. Each helper: rows of bytes in its heap + its kernels. At cycle 10 the web is there for the first five minutes only.
+MB. The tab: its process from outside. Each helper: rows of bytes in its heap + its kernels. At cycle 10 the web is there for the first five minutes only, so the second round is without it: what is held stays all the same.
 
 **before-clock-runs** (`journey=cloth`)
 
@@ -45,3 +48,35 @@ MB. The tab: its process from outside. Each helper: rows of bytes in its heap + 
 | 2 out: 100 million | 592 | **8324** | 8330 | 36 | 14 + 0 | 79 + 16 | 3276 + 630 | 2418 + 620 | 198 + 1079 |
 | 2 out: 1 billion | 654 | **229** | 8331 | 32 | 14 + 0 | 65 + 16 | - | - | - |
 | 2 out: the whole | 669 | **212** | 223 | 32 | 14 + 0 | 65 + 16 | - | - | - |
+
+**main** (`no key`)
+
+| Place | s | The tab | Most on the way | Heaps | page | sky | patches and leaves | second loom | pictures |
+|---|---|---|---|---|---|---|---|---|---|
+| the opening view | 50 | **278** | 299 | 29 | 14 + 0 | 42 + 0 | - | - | - |
+| 1 in: the whole | 127 | **235** | 256 | 29 | 14 + 0 | 56 + 0 | - | - | - |
+| 1 in: 1 billion | 143 | **239** | 239 | 29 | 14 + 0 | 58 + 0 | - | - | - |
+| 1 in: 100 million | 174 | **217** | 269 | 30 | 14 + 0 | 65 + 0 | - | - | - |
+| 1 in: 10 million | 241 | **228** | 229 | 30 | 14 + 0 | 67 + 0 | - | - | - |
+| 1 in: the galaxy | 306 | **231** | 231 | 29 | 14 + 0 | 67 + 0 | - | - | - |
+| 1 out: 10 million | 316 | **206** | 206 | 29 | 14 + 0 | 67 + 0 | - | - | - |
+| 1 out: 100 million | 332 | **252** | 258 | 30 | 14 + 0 | 90 + 0 | - | - | - |
+| 1 out: 1 billion | 348 | **259** | 264 | 29 | 14 + 0 | 93 + 0 | - | - | - |
+| 1 out: the whole | 412 | **245** | 259 | 29 | 14 + 0 | 47 + 0 | - | - | - |
+| 2 in: 1 billion | 422 | **201** | 204 | 29 | 14 + 0 | 46 + 0 | - | - | - |
+| 2 in: 100 million | 438 | **203** | 211 | 29 | 14 + 0 | 44 + 0 | - | - | - |
+| 2 in: 10 million | 502 | **208** | 217 | 30 | 14 + 0 | 53 + 0 | - | - | - |
+| 2 in: the galaxy | 566 | **256** | 265 | 32 | 14 + 0 | 49 + 0 | - | - | - |
+| 2 out: 10 million | 581 | **206** | 210 | 34 | 14 + 0 | 49 + 0 | - | - | - |
+| 2 out: 100 million | 594 | **226** | 226 | 33 | 14 + 0 | 57 + 0 | - | - | - |
+| 2 out: 1 billion | 655 | **249** | 255 | 34 | 14 + 0 | 62 + 0 | - | - | - |
+| 2 out: the whole | 670 | **234** | 241 | 34 | 14 + 0 | 63 + 0 | - | - | - |
+
+**before-clock-stands** (`journey=cloth`, the clock stands)
+
+| Place | s | The tab | Most on the way | Heaps | page | sky | patches and leaves | second loom | pictures |
+|---|---|---|---|---|---|---|---|---|---|
+| the opening view | 50 | **2695** | 4975 | 33 | 14 + 0 | 56 + 16 | 1588 + 598 | 469 + 448 | 23 + 265 |
+| 1 in: the whole | 154 | **6290** | 6576 | 34 | 14 + 0 | 62 + 23 | 1962 + 598 | 2053 + 591 | 89 + 474 |
+| 1 in: 1 billion | 185 | **6608** | 6961 | 36 | 15 + 0 | 63 + 34 | 1976 + 598 | 2171 + 593 | 112 + 688 |
+| 1 in: 100 million | 261 | **7956** | 8338 | 35 | 15 + 0 | 62 + 34 | 3373 + 604 | 2828 + 595 | 76 + 599 |
