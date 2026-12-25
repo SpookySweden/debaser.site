@@ -181,8 +181,9 @@ else if (process.argv[2] === '--scene') {
     const to = path.join(tmp, 'plant');
     fs.cpSync(path.join(B, 'app', 'lib'), path.join(to, 'app', 'lib'), { recursive: true });
     const dir = path.join(to, 'app', 'lib', 'backdrops', 'starfieldplus');
-    const was = "s.night[drawn] = mix(black, mcol, 0.18 * fade);";
+    const was = "s.night[drawn] = mix(black, mcol, nightShare(0.18) * fade);";
     const file = fs.readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => path.join(dir, f)).find((f) => fs.readFileSync(f, 'utf8').includes(was));
+    if (file === undefined) { console.log('TESTED NOTHING: the line the fault is planted in has moved: give `was` its new words'); process.exit(1); }
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(was, was.replace('0.18', '0.19')));
     console.log('planted in', path.basename(file), ": a moon's night side a hundredth brighter");
     B = to;
