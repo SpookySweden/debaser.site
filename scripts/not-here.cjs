@@ -1,9 +1,12 @@
 /*
- * SERVER is for the site (2026-12-25): checks, `verify`, `lint` and `typecheck` started bare on it go to GitHub's computers by themselves, with a line that says so. One such run had gone on there for 200 minutes, its
- * starter long gone.
+ * SERVER is for the site (2026-12-25): checks, `verify`, `lint` and `typecheck` started bare on it are done by GitHub's computers. One such run had gone on there for 200 minutes, its starter long gone.
  *
- * Bare is what neither heavy-step nor the fleet started. What takes under a minute stays, and so does what must (scripts/fleet-home.json), and what GitHub could not have: a check git doesn't know yet.
- * `--here` runs it here all the same (NOT_HERE=off for a whole shell).
+ * What is on GitHub is public and can't be called back, so nothing becomes public by itself (SHIPPER, the same day). Bare is what neither heavy-step nor the fleet started; then:
+ *   nothing uncommitted, and the commit on origin already     it goes to GitHub, and says so
+ *   anything else                                             NOTHING RUNS; it says which files would become public and how to go on:
+ *     -- --send     to GitHub all the same: these files become public (never .env or keys: scripts/fleet.cjs refuses them)
+ *     -- --here     here, on SERVER (NOT_HERE=off for a whole shell)
+ * What takes under a minute stays, and so does what must (scripts/fleet-home.json).
  *   node scripts/not-here.cjs tsc --noEmit      what `npm run typecheck` is: the tool itself everywhere else, and with words of your own after it (`npm run lint -- app/x.tsx`)
  */
 const { spawnSync } = require('node:child_process');
@@ -12,77 +15,92 @@ const { join } = require('node:path');
 
 const SHORT = 60;
 const UNKNOWN = 20;
+const STOPPED = 3;
 
-/** Started by heavy-step or the fleet, or told to stay. */
-const kept = (env) => Boolean(env.HEAVY_STEP_TURN || env.FLEET === '1' || env.CI || env.NOT_HERE === 'off');
+/** Started by heavy-step (either mark) or the fleet, or told to stay. */
+const kept = (env) => Boolean(env.HEAVY_STEP_TURN || env.HEAVY_STEP_HERE || env.FLEET === '1' || env.CI || env.NOT_HERE === 'off');
 /** (The site's host stands beside the repository there, and on no other machine.) */
 const isServer = () => process.platform === 'win32' && existsSync('C:/DRIVES/G/DEBASER-HOST/self-update.cjs');
 
-/** What goes and what stays. `seconds`: how long each check takes, as far as known; `home`: what must stay; `known`: the checks git has. */
-function decide({ onServer, env = {}, argv = [], names, seconds = {}, home = {}, known = null }) {
+/** Which checks are GitHub's. `seconds`: how long each takes, as far as known; `home`: what must stay. None: they run where they are. */
+function decide({ onServer, env = {}, argv = [], names, seconds = {}, home = {} }) {
   const stay = (why) => ({ go: [], why });
   if (!onServer) return stay('not on SERVER');
   if (kept(env)) return stay('started by heavy-step or the fleet');
   if (argv.includes('--here') || argv.includes('--plan')) return stay('asked for here');
-  const fresh = known === null ? [] : names.filter((name) => !known.has(name));
-  if (fresh.length) return stay(`git does not know ${fresh.slice(0, 3).join(', ')} yet: node scripts/fleet.cjs <GROUP> --also Temp/${fresh[0]} -- ... sends it`);
   const go = names.filter((name) => !home[name]);
   const took = go.reduce((sum, name) => sum + (seconds[name] ?? UNKNOWN), 0);
   if (took < SHORT) return stay('under a minute');
   return { go, took: Math.round(took), left: names.filter((name) => home[name]) };
 }
 
-/** Sends the run away if it is to go: its exit code, or null when it is to run here. */
+/** Whether it may go by itself. `changed`: tracked files with uncommitted changes; `unpushed`: files of commits that are on no branch of origin; `fresh`: files of code git does not know (they never go). */
+function mayGo({ argv = [], changed = [], unpushed = [], fresh = [] }) {
+  const open = [...new Set([...changed, ...unpushed])];
+  if (argv.includes('--send')) return { go: true, open, fresh };
+  return { go: open.length === 0 && fresh.length === 0, open, fresh };
+}
+
+const some = (files) => `${files.slice(0, 8).join(', ')}${files.length > 8 ? ` and ${files.length - 8} more` : ''}`;
+
+/** What of this worktree would become public. A git that answers nothing counts as something open, never as nothing. */
+function openIn(root) {
+  const git = (...words) => {
+    const run = spawnSync('git', words, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+    return run.status === 0 ? run.stdout.split('\n').filter(Boolean) : null;
+  };
+  const changed = git('diff', '--name-only', 'HEAD') ?? ['(git did not say what is uncommitted)'];
+  const there = git('for-each-ref', '--count=1', '--contains', 'HEAD', '--format=%(refname)', 'refs/remotes/origin');
+  const unpushed = there?.length ? [] : git('diff', '--name-only', 'origin/main...HEAD') ?? ['(git did not say what is not pushed)'];
+  // (A commit that changes no file against main but isn't there is still not there.)
+  if (!there?.length && unpushed.length === 0) unpushed.push('(a commit that is not on origin)');
+  const fresh = (git('ls-files', '--others', '--exclude-standard') ?? []).filter((path) => /\.(ts|tsx|js|jsx|cjs|mjs|css|json)$/.test(path));
+  return { changed, unpushed, fresh };
+}
+
+/** Sends it, or says why nothing ran. `how`: the words that start it again. */
+function hand(what, how, root, words) {
+  const said = mayGo({ argv: process.argv, ...openIn(root) });
+  if (!said.go) {
+    console.log(`${what}: NOTHING RAN. SERVER is for the site, and GitHub's computers are public:`);
+    if (said.open.length) console.log(`  these files would become public: ${some(said.open)}`);
+    if (said.fresh.length) console.log(`  git does not know these, GitHub would judge without them: ${some(said.fresh)}`);
+    console.log(`  to GitHub all the same: ${how} --send    here on SERVER: ${how} --here    (or commit and push first, then it goes by itself)`);
+    return STOPPED;
+  }
+  console.log(`${what}: SERVER is for the site: this goes to GitHub's computers now. ${said.open.length ? `These files become public: ${some(said.open)}` : 'Nothing new becomes public.'} (here all the same: ${how} --here)`);
+  if (said.fresh.length) console.log(`${what}: GitHub judges WITHOUT these, git does not know them: ${some(said.fresh)}`);
+  return spawnSync(process.execPath, [join(root, 'scripts', 'fleet.cjs'), ...words], { cwd: root, stdio: 'inherit' }).status ?? 2;
+}
+
+/** The checks: the exit code, or null when they are to run here. */
 function sendAway(names, root) {
   const read = (file) => { try { return JSON.parse(readFileSync(join(root, 'scripts', file), 'utf8')); } catch { return {}; } };
-  const onServer = isServer();
-  if (!onServer || !existsSync(join(root, 'scripts', 'fleet.cjs'))) return null;
-  const listed = spawnSync('git', ['ls-files', 'Temp', 'scripts'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
-  const known = listed.status === 0 ? new Set(listed.stdout.split('\n').map((path) => path.split('/').pop())) : null;
-  const said = decide({ onServer, env: process.env, argv: process.argv, names, seconds: read('fleet-times.json'), home: read('fleet-home.json'), known });
-  if (!said.go.length) {
-    if (/git does not know/.test(said.why)) console.log(`checks: SERVER is for the site. ${said.why}`);
-    return null;
-  }
-  console.log(`checks: SERVER is for the site: these ${said.go.length} checks (about ${said.took} s) go to GitHub's computers now. Only what git has, and your changes to it, goes along. (--here: run them here all the same)`);
-  if (said.left.length) console.log(`checks: NOT RUN, these must stay at home and want heavy-step: ${said.left.join(', ')}`);
-  const shards = Math.max(1, Math.min(16, Math.ceil(said.took / 900)));
-  const run = spawnSync(process.execPath, [join(root, 'scripts', 'fleet.cjs'), 'BARE', '--checks', said.go.join(','), '--shards', String(shards)], { cwd: root, stdio: 'inherit' });
-  return run.status ?? 2;
+  if (!isServer() || !existsSync(join(root, 'scripts', 'fleet.cjs'))) return null;
+  const said = decide({ onServer: true, env: process.env, argv: process.argv, names, seconds: read('fleet-times.json'), home: read('fleet-home.json') });
+  if (!said.go.length) return null;
+  console.log(`checks: ${said.go.length} for GitHub's computers (about ${said.took} s)${said.left.length ? `; these must stay at home, through heavy-step: ${said.left.join(', ')}` : ''}`);
+  const how = `npm run checks -- ${process.argv.slice(2).filter((word) => word !== '--here' && word !== '--send').join(' ')}`.trim();
+  return hand('checks', how, root, ['BARE', '--checks', said.go.join(','), '--shards', String(Math.max(1, Math.min(16, Math.ceil(said.took / 900))))]);
 }
 
-/** Whether whole commands go. `unknown`: files of code that git does not know: GitHub would judge without them, so the run stays, and says why. */
-function decideCommands({ onServer, env = {}, argv = [], unknown = [] }) {
-  if (!onServer || kept(env) || argv.includes('--here')) return { go: false };
-  if (unknown.length) return { go: false, why: `git does not know ${unknown.slice(0, 3).join(', ')}${unknown.length > 3 ? ` and ${unknown.length - 3} more` : ''} yet, so it runs here: commit first, then it goes to GitHub` };
-  return { go: true };
-}
-
-/** Sends whole commands away if they are to go: the exit code, or null when they are to run here. */
+/** Whole commands: the exit code, or null when they are to run here. */
 function sendCommands(what, commands) {
-  if (!isServer() || kept(process.env)) return null;
-  const git = (...words) => spawnSync('git', words, { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
-  const root = git('rev-parse', '--show-toplevel').trim();
+  if (!isServer() || kept(process.env) || process.argv.includes('--here')) return null;
+  const root = (spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout || '').trim();
   if (!root || !existsSync(join(root, 'scripts', 'fleet.cjs'))) return null;
-  const unknown = git('ls-files', '--others', '--exclude-standard').split('\n').filter((path) => /\.(ts|tsx|js|jsx|cjs|mjs|css|json)$/.test(path));
-  const said = decideCommands({ onServer: true, env: process.env, argv: process.argv, unknown });
-  if (!said.go) {
-    if (said.why) console.log(`${what}: SERVER is for the site. ${said.why}`);
-    return null;
-  }
-  console.log(`${what}: SERVER is for the site: this goes to GitHub's computers now, with your changes to what git has. (npm run ${what} -- --here: run it here all the same)`);
-  return spawnSync(process.execPath, [join(root, 'scripts', 'fleet.cjs'), `BARE-${what.toUpperCase()}`, '--', ...commands], { cwd: root, stdio: 'inherit' }).status ?? 2;
+  return hand(what, `npm run ${what} --`, root, [`BARE-${what.toUpperCase()}`, '--', ...commands]);
 }
 
-module.exports = { SHORT, decide, decideCommands, sendAway, sendCommands };
+module.exports = { SHORT, STOPPED, kept, decide, mayGo, openIn, sendAway, sendCommands };
 
 if (require.main === module) {
-  // `npm run typecheck` and `npm run lint`: npm says which one it is.
-  const words = process.argv.slice(2).filter((word) => word !== '--here');
-  const plain = words.join(' ') === 'tsc --noEmit' || words.join(' ') === 'eslint';
+  // `npm run typecheck` and `npm run lint`.
+  const words = process.argv.slice(2).filter((word) => word !== '--here' && word !== '--send');
   const what = words[0] === 'tsc' ? 'typecheck' : 'lint';
+  const plain = words.join(' ') === 'tsc --noEmit' || words.join(' ') === 'eslint';
   const away = plain ? sendCommands(what, [`npm run ${what}`]) : null;
   if (away !== null) process.exit(away);
-  const { status } = spawnSync(process.execPath, [require.resolve(words[0] === 'tsc' ? 'typescript/bin/tsc' : join(process.cwd(), 'node_modules', 'eslint', 'bin', 'eslint.js')), ...words.slice(1)], { stdio: 'inherit' });
-  process.exit(status ?? 1);
+  const tool = what === 'typecheck' ? require.resolve('typescript/bin/tsc') : join(process.cwd(), 'node_modules', 'eslint', 'bin', 'eslint.js');
+  process.exit(spawnSync(process.execPath, [tool, ...words.slice(1)], { stdio: 'inherit' }).status ?? 1);
 }
