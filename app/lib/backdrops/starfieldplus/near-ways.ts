@@ -24,10 +24,17 @@ const WIDE = 600;
 /** How many cells of veil a sun of `light` Suns has at `au` earth-distances, on a picture `w` wide. */
 export const glareAt = (light: number, au: number, w: number): number => VEIL * (w / WIDE) * Math.min(3, (light / Math.max(1e-6, au * au)) ** 0.25);
 
-/** A sun is a hard point, never a ball of mist: of that veil only so much is haze close about it; the rest are its rays. */
-export const HAZE = 0.3;
-/** How far its rays go (cells): past the brightest far star's from the first, for nothing in that sky is as near; and longer with every roll. */
-export const raysAt = (veil: number): number => 9 + veil;
+/**
+ * How far its rays go (cells). A bright point on a plate grows with the LOGARITHM of its light (that is how suns' brightness was first measured from photographs): so much for every ten times as much.
+ * So it grows by the same with every roll, from the first one a thousand light-years off to the last; close by, the eye's own veil comes on top. The first is past the brightest far star's, for the picture is
+ * exposed for the one one goes to.
+ */
+export const raysAt = (light: number, au: number, w: number): number => (w / WIDE) * Math.max(8, RAYS.first + RAYS.ten * (Math.log10(light / Math.max(1e-6, au * au)) + RAYS.from)) + 0.5 * glareAt(light, au, w);
+const RAYS = { first: 9, ten: 2.4, from: 17 };
+/** A sun is a hard point, never a ball of mist: its light in its own colour reaches so far round it, as a share of its rays. */
+export const HAZE = 0.42;
+/** For a check: the light that came from it in the last picture (Suns, the earth's distance), and how far its rays went. */
+export const SUN_TOLD = { light: 0, au: 0, rays: 0 };
 /** The rays of a sun at a cell: four long, four short between them, each fading outward. `put`: a cell from the sun's own, and how much of its light. */
 export function raysOf(long: number, put: (dx: number, dy: number, share: number) => void): void {
   for (let s = 1; s <= long; s += 1) {
@@ -125,8 +132,12 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
 
 const SIDE = 96;
 const WAYS = 6 * SIDE * SIDE;
-/** The line of sight: so many steps, each so much longer than the last, out to 2.4 radii; how much the dust on it hides, and how large its folds lie (radii); how the sum becomes light. */
-const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 80, fold: 0.16, gain: 1.7, bend: 2.5, most: 58 };
+/**
+ * The line of sight: so many steps, each so much longer than the last, out to 2.4 radii; how much the dust on it hides; how large a block of its folds is, as a share of how far off it lies (stirred gas has folds
+ * of every size, and an eye makes out those that are as wide as this from where it is), and how much flatter than wide they lie, as all the disc's gas does; how the sum becomes light. `most`: of the light of its
+ * suns too close together to tell apart, so little, and only where they are thickest: the band is points. (Smooth light was a brown smoke before one.)
+ */
+const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 80, fold: 0.9, flat: 2.2, gain: 1.7, bend: 2.5, most: 26 };
 /** So many lines of sight a picture while it is being made. */
 const A_PICTURE = 700;
 /** ...and so many rows of the stirred block. */
@@ -134,16 +145,16 @@ const ROWS = 40;
 /** It comes in, and goes for the next sun's, in so many pictures. */
 const COMES = 50;
 /** The band is suns: so many ways round, each with its own turn at being lit and its own light; the dust before them puts them out. */
-const GRAINS = 400_000;
+const GRAINS = 640_000;
 /** So many of them are dealt a picture, and they are kept by the way they lie (so those behind one cost nothing). */
-const DEALT = 12_000;
+const DEALT = 9_000;
 const BINS = 8;
 /** Looking away from the heart the sky is darker, and the eye opens: so many times at the most, and so quickly (of the way, a picture). */
 const OPENS = 3;
 const OPENING = 0.025;
 type Sky = { old: Float32Array; young: Float32Array; eye: number; grains: Float32Array[] };
 export type Band = {
-  old: Float32Array; young: Float32Array; field: SkyField | null; x: number; y: number; z: number; at: number;
+  old: Float32Array; young: Float32Array; /** How much dust lies on each way, its folds left out. */ dim: Float32Array; field: SkyField | null; x: number; y: number; z: number; at: number;
   /** The light of its brightest seventieth: what an eye that has grown used to this sky calls bright (0: not made yet). */
   eye: number;
   /** The grains lit from here: a way (three numbers), how bright, how hot. */
@@ -155,7 +166,7 @@ export type Band = {
   open: number;
   folds: Uint8Array | null; making: Generator<void, Uint8Array, void> | null;
 };
-export const newBand = (): Band => ({ old: new Float32Array(WAYS), young: new Float32Array(WAYS), field: null, x: Infinity, y: 0, z: 0, at: WAYS, eye: 0, next: GRAINS, bins: [], now: null, wait: null, shown: 0, open: 1, folds: null, making: null });
+export const newBand = (): Band => ({ old: new Float32Array(WAYS), young: new Float32Array(WAYS), dim: new Float32Array(WAYS), field: null, x: Infinity, y: 0, z: 0, at: WAYS, eye: 0, next: GRAINS, bins: [], now: null, wait: null, shown: 0, open: 1, folds: null, making: null });
 function wayOf(n: number, out: Float64Array): void {
   const face = Math.floor(n / (SIDE * SIDE));
   const u = (((n % SIDE) + 0.5) / SIDE) * 2 - 1;
@@ -164,7 +175,14 @@ function wayOf(n: number, out: Float64Array): void {
   const l = Math.hypot(x, y, z);
   [out[0], out[1], out[2]] = [x / l, y / l, z / l];
 }
-const read = { stars: 0, young: 0, gas: 0 };
+const read = { stars: 0, young: 0, gas: 0, dust: 0 };
+/** How thick the threads are at a place so far off (all in blocks a radius wide): of the size an eye makes out from here, going over from one size to the next. 1 on the whole. */
+function threadsAt(folds: Uint8Array, x: number, y: number, z: number, t: number): number {
+  const size = Math.log2(t * LINE.fold), k = Math.floor(size), over = size - k;
+  const one = 2 ** -k, two = one / 2, fine = one * 3.3, up = y * LINE.flat;
+  const f = 0.6 * (foldsAt(folds, x * one, up * one, z * one) * (1 - over) + foldsAt(folds, x * two, up * two, z * two) * over) + 0.4 * foldsAt(folds, x * fine, up * fine, z * fine);
+  return 9 * (f * f * f) ** 2;
+}
 const line = new Float64Array(3);
 /** Some more of the table, for a camera at (x, y, z) of the galaxy; begun again when it has gone a fiftieth of the radius. `all`: the whole of it now. */
 export function bandStep(band: Band, field: SkyField, radius: number, x: number, y: number, z: number, all: boolean): void {
@@ -178,27 +196,30 @@ export function bandStep(band: Band, field: SkyField, radius: number, x: number,
     if (band.folds === null) return;
   }
   if (band.field !== field || Math.hypot(x - band.x, y - band.y, z - band.z) > radius * 0.02) Object.assign(band, { field, x, y, z, at: 0 });
-  const wide = 1 / (radius * LINE.fold);
+  const wide = 1 / radius;
   for (let end = all ? WAYS : Math.min(WAYS, band.at + A_PICTURE); band.at < end; band.at += 1) {
     wayOf(band.at, line);
-    let t = 0, step = LINE.first, clear = 1, old = 0, young = 0;
+    let t = 0, step = LINE.first, clear = 1, old = 0, young = 0, dim = 0;
     for (let k = 0; k < LINE.steps && clear > 0.02; k += 1) {
       const d = (t + step / 2) * radius;
       const px = band.x + line[0] * d, py = band.y + line[1] * d, pz = band.z + line[2] * d;
-      const at = field.at(px, py, pz, read, 'sky');
-      const gas = at.gas ?? 0;
+      // (Dust outlasts the gas it came with: an old galaxy has its black lanes still.)
+      read.dust = 0;
+      const at = field.at(px, py, pz, read);
+      const gas = at.gas ?? 0, dust = read.dust;
       const light = at.stars * step * clear;
       old += light;
       young += light * at.young + gas * at.young * step * clear * 0.5;
-      if (gas > 0.01) {
+      if (dust > 0.004) {
         // (Threads with thin gas between: as much on the whole as if it lay evenly.)
-        const f = 0.6 * foldsAt(band.folds, px * wide, py * wide, pz * wide) + 0.4 * foldsAt(band.folds, px * wide * 3.3, py * wide * 3.3, pz * wide * 3.3);
-        clear *= Math.exp(-LINE.hides * gas * step * 7 * (f * f * f) ** 2);
+        clear *= Math.exp(-LINE.hides * dust * step * threadsAt(band.folds, px * wide, py * wide, pz * wide, t + step / 2));
+        dim += dust * step;
       }
       t += step;
       step *= LINE.growth;
     }
     band.old[band.at] = old;
+    band.dim[band.at] = dim * LINE.hides;
     band.young[band.at] = Math.min(1, young / Math.max(1e-9, old) / 0.4);
     if (band.at === WAYS - 1) {
       band.eye = Float32Array.from(band.old).sort()[Math.floor(WAYS * 0.985)];
@@ -206,7 +227,7 @@ export function bandStep(band: Band, field: SkyField, radius: number, x: number,
       band.bins = Array.from({ length: 6 * BINS * BINS }, () => []);
     }
   }
-  if (band.next < GRAINS && band.bins.length > 0) grainsOf(band, all ? GRAINS : DEALT);
+  if (band.next < GRAINS && band.bins.length > 0) grainsOf(band, band.folds, 1 / radius, all ? GRAINS : DEALT);
 }
 /** A grain's own numbers, the same everywhere: 0 to 1. */
 const dealt = (n: number, salt: number): number => {
@@ -216,7 +237,7 @@ const dealt = (n: number, salt: number): number => {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 };
 /** Which grains are lit in this sky: those whose turn comes before the light there. */
-function grainsOf(band: Band, many: number): void {
+function grainsOf(band: Band, folds: Uint8Array, wide: number, many: number): void {
   const end = Math.min(GRAINS, band.next + many);
   for (let k = band.next; k < end; k += 1) {
     const z = 2 * dealt(k, 1) - 1, turn = dealt(k, 2) * Math.PI * 2, across = Math.sqrt(1 - z * z);
@@ -225,8 +246,17 @@ function grainsOf(band: Band, many: number): void {
     const face = ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : z > 0 ? 4 : 5;
     const [u, v] = face < 2 ? [z / ax, y / ax] : face < 4 ? [x / ay, z / ay] : [x / az, y / az];
     const at = (face * SIDE + Math.min(SIDE - 1, ((v + 1) / 2) * SIDE | 0)) * SIDE + Math.min(SIDE - 1, ((u + 1) / 2) * SIDE | 0);
-    const seen = band.old[at] / band.eye, turn3 = dealt(k, 3);
+    const turn3 = dealt(k, 3);
+    let seen = band.old[at] / band.eye;
     if (turn3 > lightOfBand(seen * OPENS)) continue;
+    // (The table's ways lie a degree apart; the finest threads are finer: read for each sun by itself, on two shells about one, as dark as there is dust that way.)
+    if (band.dim[at] > 0.02) {
+      const [ox, oy, oz] = [band.x * wide, band.y * wide * LINE.flat, band.z * wide];
+      const near = 9 / LINE.fold / 0.12, far = 9 / LINE.fold / 0.4;
+      const f = 0.5 * foldsAt(folds, (ox + x * 0.12) * near, (oy + y * 0.12 * LINE.flat) * near, (oz + z * 0.12) * near) + 0.5 * foldsAt(folds, (ox + x * 0.4) * far, (oy + y * 0.4 * LINE.flat) * far, (oz + z * 0.4) * far);
+      seen *= Math.exp(-Math.min(2.5, band.dim[at]) * 6 * (f * f * f) ** 2);
+      if (turn3 > lightOfBand(seen * OPENS)) continue;
+    }
     // (Few bright and many faint, as suns are.)
     const bin = (face * BINS + Math.min(BINS - 1, ((v + 1) / 2) * BINS | 0)) * BINS + Math.min(BINS - 1, ((u + 1) / 2) * BINS | 0);
     band.bins[bin].push(x, y, z, 0.2 + 0.7 * dealt(k, 4) ** 4, band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
@@ -318,7 +348,7 @@ export function bandInto(sheet: Faint, band: Band, camera: Camera, w: number, h:
       const seen = light * by;
       if (seen < 0.12) continue;
       const hot = (tableYoung[at] * (1 - du) + tableYoung[at + 1] * du) * (1 - dv) + (tableYoung[at + SIDE] * (1 - du) + tableYoung[at + SIDE + 1] * du) * dv;
-      const lit = most * lightOfBand((light * band.open) / sky.eye);
+      const full = lightOfBand((light * band.open) / sky.eye), lit = most * full * full;
       r[n] += lit * (or + (yr - or) * hot);
       g[n] += lit * (og + (yg - og) * hot);
       b[n] += lit * (ob + (yb - ob) * hot);
@@ -329,6 +359,8 @@ export function bandInto(sheet: Faint, band: Band, camera: Camera, w: number, h:
 }
 
 /* ------------------------------------------------------------------ 3. the dust of the worlds' plane */
+
+const smooth = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const RUNGS = 512;
 export type Dust = { system: StarSystem | null; gear: number; far: number; thin: Float32Array; nx: number; ny: number; nz: number };
@@ -355,18 +387,21 @@ function dustOf(dust: Dust, system: StarSystem, gear: number): void {
   }
   for (let n = 0; n <= RUNGS + 1; n += 1) {
     const r = Math.max(system.radius * 0.6, (n / RUNGS) * edge * 1.25);
-    let much = (r / planets[0].a) ** -1.3;
+    // (Close to the sun a grain is gone as smoke: there is a hole in the middle, with the sun alone in it.)
+    let much = (r / planets[0].a) ** -0.9 * smooth(0.4, 0.62, r / planets[0].a);
     for (const one of planets) {
-      // (A world sweeps a lane some widths of its own pull across: a great one a wide one.)
-      const lane = one.a * (0.035 + 0.13 * one.radius);
-      much *= 1 - (0.55 + 0.4 * Math.min(1, one.radius * 1.5)) * Math.exp(-(((r - one.a) / lane) ** 2));
+      // (A world sweeps a lane some widths of its own pull across, a great one a wide one: nearly bare, with a sharp edge; and what it throws out of it lies heaped along the outer side.)
+      const lane = one.a * (0.045 + 0.1 * one.radius);
+      const off = (r - one.a) / lane;
+      much *= 1 - (0.93 + 0.06 * Math.min(1, one.radius * 1.5)) * (1 - smooth(0.75, 1.25, Math.abs(off)));
+      much *= 1 + 0.9 * Math.exp(-(((off - 1.7) / 0.5) ** 2));
     }
     much *= 1 + 2.2 * Math.exp(-(((r - belt) / Math.max(0.2, wide * 0.24)) ** 2));
     dust.thin[n] = much * Math.max(0, Math.min(1, (edge * 1.12 - r) / (edge * 0.22)));
   }
 }
 /** How high it lies, as a share of how far out; how strongly its grains throw light on forward. */
-const HIGH = 0.055;
+const HIGH = 0.036;
 const ON = 0.62;
 /** So many places on a stretch of a line of sight. */
 const ROUND = 9;
@@ -469,9 +504,30 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   Object.assign(DUST_TOLD, { away, far, first, high, gear, much, sum: told, fine: sheet === fine });
 }
 
-/* ------------------------------------------------------------------ 4. suns that pass */
+/**
+ * On the way to a world: the tilt at which one looks along the plane its system's dust lies in, a little over it, on the side one is on. For by then one is in that plane, and its band stands round about: behind the
+ * world, then, not over one's head.
+ */
+export function levelOf(system: StarSystem, yaw: number, pitch: number): number {
+  const p = system.planets[0];
+  if (p === undefined) return pitch;
+  const [nx, ny, nz] = [p.py * p.qz - p.pz * p.qy, p.pz * p.qx - p.px * p.qz, p.px * p.qy - p.py * p.qx];
+  const l = Math.hypot(nx, ny, nz) || 1;
+  const a = ny / l, b = (nx * Math.sin(yaw) + nz * Math.cos(yaw)) / l;
+  const wide = Math.hypot(a, b);
+  if (wide < 0.05) return pitch;
+  const now = a * Math.sin(pitch) + b * Math.cos(pitch);
+  const mid = Math.atan2(a, b), half = Math.acos(Math.max(-1, Math.min(1, (Math.sign(now) * OVER) / wide)));
+  let best = pitch, least = Infinity;
+  for (const way of [mid + half, mid - half]) {
+    const turned = way - Math.PI * 2 * Math.round(way / (Math.PI * 2));
+    if (Math.abs(turned) < 1.4 && Math.abs(turned - pitch) < least) [best, least] = [turned, Math.abs(turned - pitch)];
+  }
+  return best;
+}
+const OVER = 0.09;
 
-const smooth = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/* ------------------------------------------------------------------ 4. suns that pass */
 /** A number of a place's own (0 to 1), the same for everybody. */
 const placed = (a: number, b: number, c: number, d: number, salt: number): number => {
   let h = Math.imul(a, 0x9e3779b1) ^ Math.imul(b, 0x85ebca6b) ^ Math.imul(c, 0xc2b2ae35) ^ Math.imul(d + 77, 0x27d4eb2f) ^ Math.imul(salt + 1, 0x165667b1);
@@ -513,11 +569,12 @@ export function passingSuns(pixels: Uint32Array, w: number, h: number, camera: C
       if (sx < -6 || sy < -6 || sx > w + 6 || sy > h + 6) continue;
       const near = Math.hypot(dx, dy, dz) / box;
       const strong = 0.5 + placed(i, j, k, level, seed + 4);
-      const light = part * (1 - smooth(1.5, 2.1, near)) * Math.min(1, (0.42 * strong) / near + 0.25);
+      const light = part * (1 - smooth(1.5, 2.1, near)) * Math.min(0.8, (0.42 * strong) / near + 0.25);
       if (light < 0.05) continue;
       const ink = inks[Math.floor(placed(i, j, k, level, seed + 5) * inks.length)];
       lay(sx, sy, ink, light);
-      const arm = Math.min(7, (1.2 * strong) / near);
+      // (None as bright as the one one goes to.)
+      const arm = Math.min(3, (0.8 * strong) / near);
       for (let s = 1; s <= arm; s += 1) {
         const fades = light * 0.75 * (1 - s / (arm + 1));
         lay(sx - s, sy, ink, fades); lay(sx + s, sy, ink, fades); lay(sx, sy - s, ink, fades); lay(sx, sy + s, ink, fades);

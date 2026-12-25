@@ -257,6 +257,7 @@ function wayOut(stills, rolls = 200) {
       now += 1000 / 60;
       D.omegaEngine.step(state, values, env);
       { const c3 = g.camera, p3 = world(), off = Math.hypot(c3.x - p3.x, c3.y - p3.y, c3.z - p3.z), rel = [c3.x - p3.x, c3.y - p3.y, c3.z - p3.z]; if (lastCam !== null) moves.push([k / 60, Math.hypot(rel[0] - lastCam.rel[0], rel[1] - lastCam.rel[1], rel[2] - lastCam.rel[2]) / lastCam.off, (Math.acos(Math.min(1, c3.fx * lastCam.f[0] + c3.fy * lastCam.f[1] + c3.fz * lastCam.f[2])) * 180) / Math.PI, g.visit?.planet ?? -9]); lastCam = { rel, off, f: [c3.fx, c3.fy, c3.fz] }; }
+      if (process.env.NEAR && k % 60 === 0) { const q = K.at('starfieldplus/near-ways').SUN_TOLD, o = spot(-1); console.log(`SUN ${(k / 60).toFixed(0)}s ${q.light.toFixed(3)} Suns, ${(q.au / 63241).toExponential(2)} light-years, rays ${q.rays.toFixed(1)}, at ${o ? `${o.x.toFixed(0)} ${o.y.toFixed(0)} wide ${o.r.toFixed(2)}` : '-'}, zoom ${g.visit?.zoom.toExponential(2)}, along ${K.at('starfieldplus/faraway').farNow.along.toFixed(2)}, pitch ${g.visit?.pitch.toFixed(2)}, band ${bandTold()}`); }
       if (k % 2 === 0) {
         pixels.fill(0);
         const t1 = process.hrtime.bigint();

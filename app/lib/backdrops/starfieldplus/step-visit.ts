@@ -17,7 +17,7 @@ import {
   TERRAIN_FLOOR, angleOf, newBasis, placeFromTerrain, planetTurn, slowing, sunOver, terrainCanFollow, terrainStep, toPlanet,
 } from './step-ground';
 import { rideOrbit } from './storms';
-import { NEAR_WAYS } from './near-ways';
+import { NEAR_WAYS, levelOf } from './near-ways';
 import { farNow } from './faraway';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, orbitAt, projectNear,
@@ -49,7 +49,10 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     if (dy !== 0 || !state.features.omega) visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
     letEyeGo(visit);
   } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
-  else if (visit.onWay === true && visit.shown > 9) { /* (NEAR WAYS: straight at it, till it is near.) */ }
+  else if (visit.onWay === true && visit.shown > 9) {
+    // (NEAR WAYS: straight at it, till it is near; and level with the plane of its system's dust, which one is coming into, while a roll is playing out.)
+    if (NEAR_WAYS.dust && Math.abs(Math.log(visit.zoom / visit.shown)) > 0.01) visit.pitch += Math.max(-LEVELS, Math.min(LEVELS, (levelOf(state.systems[visit.system], visit.yaw, visit.pitch) - visit.pitch) * 0.03));
+  }
   else if (visit.onWay === true) Object.assign(visit, { onWay: false, heading: visit.yaw, lean: visit.pitch });
   else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).

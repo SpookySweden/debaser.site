@@ -154,8 +154,9 @@ export function drawWorlds({
     // (NEAR WAYS: in the system one is in, a world too small for a disc is a point of its own colour with a little cross: one finds it, and knows it again.)
     if (NEAR_WAYS.on && NEAR_WAYS.dust && k === visiting && near && rad < 1.6 && !terra) {
       const gx = Math.floor(where.sx), gy = Math.floor(where.sy);
-      const arm = mix(black, col, 0.5 * (1.6 - rad) / 1.6);
-      farCell(farCells, pixels, w, h, gx - 1, gy, arm); farCell(farCells, pixels, w, h, gx + 1, gy, arm); farCell(farCells, pixels, w, h, gx, gy - 1, arm); farCell(farCells, pixels, w, h, gx, gy + 1, arm);
+      const small = (1.6 - rad) / 1.6;
+      const side = mix(black, col, Math.min(1, 0.35 + small)), edge = mix(black, col, 0.55 * small), arm = mix(black, col, 0.4 * small);
+      for (const [dx, dy, ink] of [[-1, 0, side], [1, 0, side], [0, -1, side], [0, 1, side], [-1, -1, edge], [1, -1, edge], [-1, 1, edge], [1, 1, edge], [-2, 0, arm], [2, 0, arm], [0, -2, arm], [0, 2, arm]] as const) farCell(farCells, pixels, w, h, gx + dx, gy + dy, ink);
     }
     if (away < LIMB_FROM) {
       // Close up its disc is drawn as if looked at straight on, so its sun is too: in the frame facing the planet, not the
