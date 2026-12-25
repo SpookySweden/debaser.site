@@ -1,0 +1,239 @@
+/**
+ * THE RECORD, ALIVE (docs/lanes/record-alive/BRIEF.md): what lies on the land, made where the land is grown. A square of levels 2 to 7 whole, as the drawer takes it (`round/squares.ts` Square): heights, kinds, how wet, how much wood, rivers and the
+ * cuts they lie in, and on levels 2 and 3 the map's inks. The sums are the bench's, moved over as they are (`Temp/round-ground/world.cjs` grow, `Temp/land-record/record.cjs`): byte for byte (`Temp/check-record-alive.cjs`). No law stands here: what
+ * grows where is told by `life.ts`, `leads.ts`, `steep-table.ts`, and dealt by `shares.ts`.
+ *
+ * ALL IN STEPS (a generator), so that whoever runs it can hear a message in between. A step gives nothing, or the names of pieces of land it can't go on without: they must be there before the next step is asked for. The same square whoever asks, in
+ * whatever order: what is remembered here is only what would be reckoned again.
+ */
+import { snoise } from '../noise';
+import { LAND } from '../round/finer';
+import { paperOf } from '../round/paper';
+import { CORE, EDGE, RADIUS as R, SIDE, facePoint, nameOf, type Square, type Three } from '../round/squares';
+import { ACROSS, EDGE as PIECE, KEEPS, SIZE, WHO, nameOf as pieceOf, whoAt } from './ball';
+import { GROUND as G, aboveOf, channelOf, riversOf, type Above } from './deep';
+import { read } from './grid';
+import { HALO, RAST, SOIL_BESIDE, BESIDE, WATERS, cutOf, digsAt, hangsWithin, leadsOf, smooth, soilWithin, steepWithin, strawOf, wallsOf, wetnessOf, whiteWithin, type Land as Causes } from './leads';
+import { lives } from './life';
+import type { Land } from './pieces';
+import { SKY, skyAt } from './rough';
+import { ALL_OUTRIGHT, K, KINDS, LAND_KINDS as Q, MANY, REACH, WHOLE, WIDE, deal, leader, leadsOfParts, living, mixed, overlapped, toldNothing } from './shares';
+
+/** Warmth, rain and COUNTRY's slope are asked every eighth sample, so many a side. */
+const M = 21;
+const EIGHT = 8;
+const N = SIDE * SIDE;
+/** Woods and old burns come in patches of these sizes (kilometres). */
+const WAVES_KM = [150, 64, 27, 11.5, 4.9, 2.1, 0.9, 0.38, 0.16, 0.07];
+/** Who lives there by the law of life, as one of the record's kinds. */
+const HERE: Readonly<Record<string, string>> = { TUNDRA: 'MOSS', GRASS: 'GRASS', SAVANNA: 'STRAW', BOREAL: 'NEEDLE', FOREST: 'BROAD', JUNGLE: 'BROAD', WETLAND: 'MARSH', COLD_DESERT: 'CRUST', HOT_DESERT: 'SAND' };
+const FOR: Readonly<Record<string, number>> = { MOSS: K.MOSS, STRAW: K.STRAW, MARSH: K.MARSH, CRUST: K.CRUST, SAND: K.SAND };
+const INK: Readonly<Record<string, keyof typeof LAND>> = { ROCK: 'ROCK', SCREE: 'SCREE', SAND: 'SAND', SOIL: 'SOIL', STRAW: 'STRAW', MEADOW: 'GRASS', MARSH: 'MARSH', MOSS: 'MOSS', CRUST: 'CRUST', SNOW: 'SNOW', ICE: 'ICE', FRESH: 'FRESH', SEA: 'SEA' };
+const AS = KINDS.map((k) => LAND[INK[k] ?? 'GRASS']);
+const sizeOf = (l: number): number => ((2 / 4 ** l) * R) / CORE;
+
+/** What a step asks for: pieces of land (their names in `ball.ts`) that must be there before the next. */
+export type Asks = readonly number[] | undefined;
+type Steps<T> = Generator<Asks, T>;
+
+/** A square's land HALO samples past itself on every side, so that two neighbours tell the same of their rim. `lines`: the rivers round it that count (five to a stretch: from, to, water). */
+type Wide = { h: Float32Array; up: Float32Array; ground: Uint8Array; water: Float32Array; cs: Float32Array; ch: Float32Array; cw: Float32Array; lines: Float32Array; /** Its own rivers as they are drawn, six to a stretch. */ own: Float32Array };
+/** ...of which its children ask only this. */
+export type Handed = { h: Float32Array; lines: Float32Array };
+type Known = { o: Causes; water: Uint8Array; rain: Float32Array; sl: Float32Array; n: Float32Array };
+type Place = { l: number; f: number; i: number; j: number; side: number; a0: number; b0: number; step: number };
+const placeOf = (l: number, f: number, i: number, j: number): Place => { const side = 2 / 4 ** l; return { l, f, i, j, side, a0: -1 + i * side, b0: -1 + j * side, step: (side * R) / CORE }; };
+
+/** How many rows of samples are one step. */
+const ROWS = 12;
+/** So many squares' shares, and so many squares' land, are remembered for their children: 0.28 and 0.12 MB each. */
+const SHARES = 28;
+const WIDES = 60;
+
+export class RecordMade {
+  private readonly told = new Map<string, Uint8Array>();
+  private readonly handed = new Map<string, Handed>();
+  private readonly rivers = new Map<number, Float64Array>();
+  /** The pieces the square in hand reads: whoever lets land go asks here first. (Whoever goes on with a square puts that one's set here before.) */
+  holds = new Set<number>();
+  /** `top`: the shares of level 1, however they are known (`record-file.ts`, or told from above). */
+  constructor(readonly land: Land, private readonly top: (f: number, i: number, j: number) => Uint8Array) {}
+
+  /** What another helper has reckoned already, and what this one has: a square's shares and its land. */
+  knows(name: string): boolean { return this.told.has(name) && this.handed.has(name); }
+  give(name: string): { shares: Uint8Array; land: Handed } | null { const shares = this.told.get(name), land = this.handed.get(name); return shares === undefined || land === undefined ? null : { shares, land }; }
+  take(name: string, shares: Uint8Array, land: Handed): void { this.keep(this.told, name, shares, SHARES); this.keep(this.handed, name, land, WIDES); }
+  private keep<N, T>(at: Map<N, T>, name: N, v: T, most: number): T { at.delete(name); at.set(name, v); if (at.size > most) at.delete(at.keys().next().value as N); return v; }
+  private lacks(names: Iterable<number>): number[] { const out: number[] = []; for (const n of names) this.holds.add(n); for (const n of names) if (aboveOf(this.land, n) === undefined) out.push(n); return out; }
+  private riversIn(name: number): Float64Array { return this.rivers.get(name) ?? this.keep(this.rivers, name, riversOf(this.land, name, 30), 40); }
+
+  /** The pieces of level `l` that have a say round a square, `reach` samples past it: asked often enough to meet every joint. */
+  private *here(p: Place, l: number, reach: number): Steps<Map<number, Above>> {
+    const found = new Set<number>(), P: Three = [0, 0, 0], each = Math.min(4, (CORE * 4 ** (p.l - l)) / 16), most = CORE + 2 * reach;
+    for (let y = 0; y <= most; y = y === most ? most + 1 : Math.min(most, y + each)) for (let x = 0; x <= most; x = x === most ? most + 1 : Math.min(most, x + each)) {
+      facePoint(p.f, p.a0 + ((x - reach) / CORE) * p.side, p.b0 + ((y - reach) / CORE) * p.side, P);
+      const n = whoAt(l, P[0], P[1], P[2]); for (let k = 0; k < n; k += 1) found.add(WHO.name[k]);
+    }
+    const lack = this.lacks(found); if (lack.length > 0) yield lack;
+    const out = new Map<number, Above>(); for (const n of found) out.set(n, aboveOf(this.land, n) as Above); return out;
+  }
+  private piece(all: Map<number, Above>, name: number): Above { let p = all.get(name); if (p === undefined) { p = aboveOf(this.land, name); if (p === undefined) throw new Error(`no land for ${name}`); all.set(name, p); } return p; }
+
+  /** THE LAND: what the ladder has there, read over its joints. */
+  private *wide(name: string): Steps<Wide> {
+    const [l, f, i, j] = name.split('/').map(Number), p = placeOf(l, f, i, j), { side, a0, b0, step } = p, { land } = this, P: Three = [0, 0, 0], n = RAST * RAST, h = new Float32Array(n), up = new Float32Array(n), ground = new Uint8Array(n), water = new Float32Array(n);
+    const round: number[] = [], t = ACROSS[l]; for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) if (i + a >= 0 && j + b >= 0 && i + a < t && j + b < t) round.push(pieceOf(l, f, i + a, j + b));
+    const all = yield* this.here(p, l, HALO); { const lack = this.lacks(round); if (lack.length > 0) yield lack; }
+    for (let y = 0; y < RAST; y += 1) {
+      for (let x = 0; x < RAST; x += 1) {
+        const k = y * RAST + x; facePoint(f, a0 + ((x - HALO) / CORE) * side, b0 + ((y - HALO) / CORE) * side, P);
+        const many = whoAt(l, P[0], P[1], P[2]); let z = 0, top = 0;
+        for (let c = 0; c < many; c += 1) { const q = this.piece(all, WHO.name[c]), u = WHO.x[c], v = WHO.y[c], s = WHO.k[c]; z += s * read(q.h, KEEPS, u, v); if (s > top) { top = s; const e = Math.min(159, Math.max(0, Math.round(v))) * KEEPS + Math.min(159, Math.max(0, Math.round(u))); ground[k] = q.ground !== null ? q.ground[e] : q.h[e] <= 0 ? G.SEA : G.SLOPE; up[k] = q.up[e] * q.upTo; water[k] = q.water[e]; } }
+        h[k] = z;
+      }
+      if (y % ROWS === ROWS - 1) yield;
+    }
+    if (l === 2) yield* this.shore(p, h, ground);
+    // COUNTRY's slopes, the warmth and the rain, coarsely.
+    const cs = new Float32Array(M * M), ch = new Float32Array(M * M), cw = new Float32Array(M * M), far = Math.max(SIZE[2], side / CORE);
+    const land2 = l === 2 ? all : yield* this.here(p, 2, 16 + Math.ceil((far / side) * CORE) + 1);
+    const at = (u: number, v: number): number => { facePoint(f, u, v, P); const many = whoAt(2, P[0], P[1], P[2]); let z = 0; for (let c = 0; c < many; c += 1) z += WHO.k[c] * read(this.piece(land2, WHO.name[c]).h, KEEPS, WHO.x[c], WHO.y[c]); return z; };
+    for (let y = 0; y < M; y += 1) { for (let x = 0; x < M; x += 1) { const k = y * M + x, a = a0 + ((x * EIGHT - 16) / CORE) * side, b = b0 + ((y * EIGHT - 16) / CORE) * side; cs[k] = Math.hypot(at(a + far, b) - at(a - far, b), at(a, b + far) - at(a, b - far)) / (2 * far * R); facePoint(f, a, b, P); skyAt(land.w, P[0], P[1], P[2]); ch[k] = SKY[0]; cw[k] = SKY[1]; } if (y % 5 === 4) yield; }
+    // Its rivers, out of every piece round it, each stretch from the piece its middle lies in.
+    const own: number[] = [], lines: number[] = [];
+    for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) {
+      if (i + a < 0 || j + b < 0 || i + a >= t || j + b >= t) continue;
+      const r = this.riversIn(pieceOf(l, f, i + a, j + b)), lo = PIECE - 0.5, hi = PIECE + CORE + 0.5;
+      for (let k = 0; k < r.length; k += 8) {
+        const mx = (r[k] + r[k + 3]) / 2, my = (r[k + 1] + r[k + 4]) / 2; if (mx < lo || my < lo || mx >= hi || my >= hi) continue;
+        const x0 = r[k] - 16 + a * CORE, y0 = r[k + 1] - 16 + b * CORE, x1 = r[k + 3] - 16 + a * CORE, y1 = r[k + 4] - 16 + b * CORE, half = 3 + (0.00105 * Math.sqrt(r[k + 6])) / step;
+        if (r[k + 6] >= 4e7 && Math.max(x0, x1) >= -48 && Math.max(y0, y1) >= -48 && Math.min(x0, x1) <= CORE + 48 && Math.min(y0, y1) <= CORE + 48) lines.push(x0, y0, x1, y1, r[k + 6]);
+        if (Math.max(x0, x1) < -half || Math.max(y0, y1) < -half || Math.min(x0, x1) > CORE + half || Math.min(y0, y1) > CORE + half) continue;
+        facePoint(f, a0 + ((x0 + x1) / 2 / CORE) * side, b0 + ((y0 + y1) / 2 / CORE) * side, P); own.push(x0, y0, x1, y1, channelOf(land, r[k + 6], P[0], P[1], P[2]) / 2, r[k + 6]);
+      }
+      yield;
+    }
+    const made: Wide = { h, up, ground, water, cs, ch, cw, lines: Float32Array.from(lines), own: Float32Array.from(own) };
+    this.keep(this.handed, name, { h, lines: made.lines }, WIDES); return made;
+  }
+  /** ALONG A COAST COUNTRY asks DISTRICT whether a sample is land or sea (four places in it), or low land seen from afar goes under when one comes near. */
+  private *shore(p: Place, h: Float32Array, ground: Uint8Array): Steps<void> {
+    const { f, side, a0, b0 } = p, was = h.slice(), P: Three = [0, 0, 0], shores: number[] = [], at = (x: number, y: number, n: number): void => { facePoint(f, a0 + ((x - HALO + (n & 1) * 0.5 - 0.25) / CORE) * side, b0 + ((y - HALO + (n >> 1) * 0.5 - 0.25) / CORE) * side, P); };
+    for (let y = 0; y < RAST; y += 1) for (let x = 0; x < RAST; x += 1) {
+      const k = y * RAST + x; if (was[k] < -150 || was[k] > 90) continue; const sea = was[k] <= 0; let shore = false;
+      for (let b = -2; b <= 2 && !shore; b += 1) for (let a = -2; a <= 2 && !shore; a += 1) { const u = x + a, v = y + b; if (u >= 0 && v >= 0 && u < RAST && v < RAST && was[v * RAST + u] <= 0 !== sea) shore = true; }
+      if (shore) shores.push(k);
+    }
+    const need = new Set<number>(); for (const k of shores) for (let n = 0; n < 4; n += 1) { at(k % RAST, Math.floor(k / RAST), n); whoAt(3, P[0], P[1], P[2]); need.add(WHO.name[0]); }
+    const lack = this.lacks(need); if (lack.length > 0) yield lack;
+    const all = new Map<number, Above>();
+    for (const k of shores) {
+      let land = 0; for (let n = 0; n < 4; n += 1) { at(k % RAST, Math.floor(k / RAST), n); whoAt(3, P[0], P[1], P[2]); const g = this.piece(all, WHO.name[0]).ground as Uint8Array; if (g[Math.min(159, Math.round(WHO.y[0])) * KEEPS + Math.min(159, Math.round(WHO.x[0]))] !== G.SEA) land += 1; }
+      if (land >= 3 || (land === 2 && was[k] > 0)) { h[k] = Math.max(h[k], 1); ground[k] = G.SLOPE; } else { h[k] = Math.min(h[k], -1); ground[k] = G.SEA; }
+    }
+    yield;
+  }
+  /** What a forefather hands down, reckoned if nobody has yet. */
+  private *landOf(name: string): Steps<Handed> { const had = this.handed.get(name); if (had !== undefined) return this.keep(this.handed, name, had, WIDES); const w = yield* this.wide(name); return { h: w.h, lines: w.lines }; }
+
+  /** A river's cut, told once, by the level that digs it: how wide, and how much bare rock stands beside it. (x, y): a place of the square, in its samples. */
+  private *cutAt(p: Place, x: number, y: number, water: number): Steps<[wide: number, bare: number]> {
+    const m = Math.min(p.l, digsAt(water, sizeOf)), t = 4 ** (p.l - m), I = Math.floor(p.i / t), J = Math.floor(p.j / t), name = nameOf(m, p.f, I, J), h = (this.handed.get(name) ?? (yield* this.landOf(name))).h, within = (v: number): number => Math.min(RAST - 3, Math.max(2, v));
+    const X = within(Math.round((p.i * CORE + x) / t - I * CORE) + HALO), Y = within(Math.round((p.j * CORE + y) / t - J * CORE) + HALO), k = Y * RAST + X, c = cutOf(m, Math.hypot(h[k + 1] - h[k - 1], h[k + RAST] - h[k - RAST]) / (2 * sizeOf(m))); return [c.wide, c.bare];
+  }
+  /** Everything a level knows of its own land, on the shares' raster. */
+  private *causes(p: Place, big: Wide): Steps<Known> {
+    const { l, f, i, j, side, a0, b0, step } = p, { land } = this, P: Three = [0, 0, 0], T: Three = [0, 0, 0], n2 = WIDE * WIDE;
+    const soft = (A: Float32Array, x: number, y: number): number => { const u = (x + 16) / 8, v = (y + 16) / 8, c = Math.min(M - 2, Math.max(0, Math.floor(u))), r = Math.min(M - 2, Math.max(0, Math.floor(v))), s = u - c, t = v - r, k = r * M + c; return (A[k] * (1 - s) + A[k + 1] * s) * (1 - t) + (A[k + M] * (1 - s) + A[k + M + 1] * s) * t; };
+    const o: Causes = { l, step, h: big.h, up: big.up, heat: new Float32Array(n2), cut: new Uint8Array(n2), gorge: new Float32Array(n2), flat: new Float32Array(n2).fill(9), soil: new Float32Array(n2), pole: [0, 1], soft: 0 }, water = new Uint8Array(n2), rain = new Float32Array(n2), sl = new Float32Array(n2), n = new Float32Array(n2);
+    // The flat a river has worn beside itself, told by the lines: the great ones' from VALE, the lesser from PARISH.
+    for (const [from, least, most] of [[4, 6e8, 1e13], [5, 4e7, 6e8]]) {
+      const a = Math.min(l, from); if (a < 3 || (from === 5 && l < 5)) continue;
+      const t = 4 ** (l - a), I = Math.floor(i / t), J = Math.floor(j / t), LL = a === l ? big.lines : (yield* this.landOf(nameOf(a, f, I, J))).lines, ox = (i - I * t) * CORE, oy = (j - J * t) * CORE;
+      for (let c = 0; c < LL.length; c += 5) {
+        const q = LL[c + 4]; if (q < least || q >= most) continue;
+        const half = (0.0165 * Math.sqrt(q)) / step, r = half * 1.5 + 1, x0 = LL[c] * t - ox, y0 = LL[c + 1] * t - oy, dx = LL[c + 2] * t - ox - x0, dy = LL[c + 3] * t - oy - y0, m = Math.max(1e-6, dx * dx + dy * dy);
+        const xa = Math.max(0, Math.ceil(Math.min(x0, x0 + dx) - r) + REACH), xb = Math.min(WIDE - 1, Math.floor(Math.max(x0, x0 + dx) + r) + REACH), ya = Math.max(0, Math.ceil(Math.min(y0, y0 + dy) - r) + REACH), yb = Math.min(WIDE - 1, Math.floor(Math.max(y0, y0 + dy) + r) + REACH);
+        for (let y = ya; y <= yb; y += 1) for (let x = xa; x <= xb; x += 1) { const u = x - REACH - x0, v = y - REACH - y0, e = Math.min(1, Math.max(0, (u * dx + v * dy) / m)), d = Math.hypot(u - e * dx, v - e * dy) / half, k = y * WIDE + x; if (d < o.flat[k]) o.flat[k] = d; }
+      }
+      yield;
+    }
+    // Which samples a river cuts.
+    const B = big.lines;
+    for (let c = 0; c < B.length; c += 5) { const m = Math.max(1, Math.ceil(Math.hypot(B[c + 2] - B[c], B[c + 3] - B[c + 1]) * 2)), cut = B[c + 4] >= WATERS[2] ? 2 : B[c + 4] >= WATERS[1] ? 1 : 0; if (cut > 0) for (let t = 0; t <= m; t += 1) { const x = Math.round(B[c] + ((B[c + 2] - B[c]) * t) / m) + REACH, y = Math.round(B[c + 1] + ((B[c + 3] - B[c + 1]) * t) / m) + REACH; if (x >= 0 && y >= 0 && x < WIDE && y < WIDE) o.cut[y * WIDE + x] = Math.max(o.cut[y * WIDE + x], cut); } }
+    // THE CUTS its rivers lie in, while a sample is wider than they are.
+    if (l < 5) for (let c = 0; c < B.length; c += 5) {
+      const [wide, bare] = yield* this.cutAt(p, (B[c] + B[c + 2]) / 2, (B[c + 1] + B[c + 3]) / 2, B[c + 4]); if (wide >= step) continue;
+      const len = Math.hypot(B[c + 2] - B[c], B[c + 3] - B[c + 1]), m = Math.max(1, Math.ceil(len * 3));
+      for (let t = 0; t < m; t += 1) { const x = Math.round(B[c] + ((B[c + 2] - B[c]) * (t + 0.5)) / m) + REACH, y = Math.round(B[c + 1] + ((B[c + 3] - B[c + 1]) * (t + 0.5)) / m) + REACH; if (x >= 0 && y >= 0 && x < WIDE && y < WIDE) o.gorge[y * WIDE + x] = Math.min(1, o.gorge[y * WIDE + x] + (len / m) * Math.min(1, (2 * BESIDE) / step) * bare); }
+    }
+    yield;
+    // PATCHES OF SOIL and old burns, every size told once: by the first level that can hold it.
+    const holds = (km: number, s: number): number => smooth(3, 7, (km * 1000) / s), WAVES = WAVES_KM.map((km, q) => ({ f: R / (km * 1000), amp: 0.3 * 0.8 ** q, there: holds(km, step), fresh: holds(km, step) - (l > 2 ? holds(km, step * 4) : 0), o: q }));
+    o.soft = 0.035 + 0.55 * Math.sqrt(WAVES.reduce((a, v) => a + (v.amp * (1 - v.there)) ** 2, 0));
+    for (let y = 0; y < WIDE; y += 1) {
+      for (let x = 0; x < WIDE; x += 1) {
+        const k = y * WIDE + x, X = x - REACH, Y = y - REACH, c = (Y + HALO) * RAST + X + HALO, h = big.h[c], g = big.ground[c]; facePoint(f, a0 + (X / CORE) * side, b0 + (Y / CORE) * side, P);
+        if (g === G.LAKE) water[k] = K.FRESH; else if (h <= 0 && (l < 3 || g === G.SEA)) water[k] = K.SEA;
+        o.heat[k] = soft(big.ch, X, Y) - (6.5 * Math.max(0, h)) / 1000; rain[k] = soft(big.cw, X, Y); sl[k] = soft(big.cs, X, Y);
+        for (const v of WAVES) { if (v.there <= 0 || (l > 2 && v.fresh <= 0)) continue; const z = v.amp * snoise(land.w.hillNoise, P[0] * v.f + 3.7 * v.o, P[1] * v.f - 1.9 * v.o, P[2] * v.f + 0.6 * v.o); n[k] += v.there * z; o.soil[k] += v.fresh * z; }
+      }
+      if (y % ROWS === ROWS - 1) yield;
+    }
+    const high = (u: number, v: number): number => facePoint(f, a0 + (u / CORE) * side, b0 + (v / CORE) * side, T)[1], way = (x: number, y: number): [number, number] => { const u = high(x + 1, y) - high(x - 1, y), v = high(x, y + 1) - high(x, y - 1), m = Math.hypot(u, v) || 1, s = high(x, y) >= 0 ? 1 : -1; return [(s * u) / m, (s * v) / m]; }, a = way(0, 0), b = way(CORE, 0), c = way(0, CORE);
+    o.pole = [a[0], a[1], (b[0] - a[0]) / CORE, (b[1] - a[1]) / CORE, (c[0] - a[0]) / CORE, (c[1] - a[1]) / CORE];
+    return { o, water, rain, sl, n };
+  }
+  /** The first level that sees its own land says how much there is of each kind: who lives there by the climate, how much of it is wood, and what it can't see itself by the measured sums. */
+  private *firstParts(p: Place, { o, rain, sl, n }: Known, LL: Float32Array): Steps<Float32Array> {
+    const { l, f, a0, b0, side, step } = p, { w } = this.land, out = new Float32Array(WIDE * WIDE * Q), P: Three = [0, 0, 0], plain = new Float32Array(WIDE * WIDE), { h } = o;
+    // (How much of a sample is a great river's flat: its length there, times how wide its flat is.)
+    for (let c = 0; c < LL.length; c += 5) { const len = Math.hypot(LL[c + 2] - LL[c], LL[c + 3] - LL[c + 1]), much = (len * 2 * 0.0165 * Math.sqrt(LL[c + 4])) / step, x = Math.round((LL[c] + LL[c + 2]) / 2) + REACH, y = Math.round((LL[c + 1] + LL[c + 3]) / 2) + REACH; if (x >= 0 && y >= 0 && x < WIDE && y < WIDE) plain[y * WIDE + x] += much; }
+    for (let y = 0; y < WIDE; y += 1) {
+      for (let x = 0; x < WIDE; x += 1) {
+        const k = y * WIDE + x, q = k * Q, c = (y - REACH + HALO) * RAST + x - REACH + HALO, g = Math.hypot(h[c + 1] - h[c - 1], h[c + RAST] - h[c - RAST]) / (2 * step), heat = o.heat[k]; facePoint(f, a0 + ((x - REACH) / CORE) * side, b0 + ((y - REACH) / CORE) * side, P);
+        const low = { stream: 1, lake: 0, sea: 0, up: (o.up[c] / 6100) * 8, run: () => 1, fp: Math.max(side / CORE, 2.4e-4) }, lived = lives(w, P[0], P[1], P[2], heat, rain[k], ((sl[k] * 0.2454) / 0.19583) * (w.eight ? 3 : 1), low), grassy = lived === 'GRASS' || lived === 'SAVANNA', who = grassy ? 'GRASS' : (HERE[lived] ?? 'GRASS'), hollow = 1 - smooth(1, 26, o.up[c]);
+        const white = whiteWithin(-9 + 5 * n[k] - heat, g, step), rock = steepWithin(l, g, o.cut[k]) * (1 - 0.7 * white), bare = soilWithin(l, g, o.cut[k]) * (1 - white); let left = 1; out[q + K.SNOW] = white * (1 - 0.3 * rock); left -= out[q + K.SNOW]; out[q + K.ROCK] = left * rock; left -= out[q + K.ROCK]; out[q + K.SOIL] = left * bare; left -= out[q + K.SOIL];
+        if (grassy) { const straw = left * strawOf(rain[k], heat); out[q + K.STRAW] += straw; left -= straw; }
+        if (who in FOR) { out[q + FOR[who]] += left; continue; }
+        const river = Math.min(0.9, plain[k]), flats = Math.max(river, o.flat[k] < 1 ? 1 - smooth(0.55, 1.05, o.flat[k]) : 0), marsh = left * 0.03 * river; out[q + K.MARSH] += marsh; left -= marsh;
+        const s = (who === 'GRASS' ? -0.17 : 0.11) + 0.5 * smooth(0.05, 0.4, g) + 0.12 * hollow * (1 - smooth(0.02, 0.1, g)) + n[k], hangs = hangsWithin(l, g, o.cut[k]), wood = left * Math.max(smooth(-o.soft, o.soft, s) * (1 - flats), hangs), /* (what is too steep to graze is wood in a grass climate as well) */ needle = who === 'NEEDLE' ? 1 : who === 'BROAD' ? 0 : 1 - smooth(6, 8, heat); out[q + K.NEEDLE] += wood * needle; out[q + K.BROAD] += wood * (1 - needle); out[q + K.MEADOW] += left - wood;
+      }
+      if (y % ROWS === ROWS - 1) yield;
+    }
+    return out;
+  }
+  /** At level 2 the parts are its own sums; where a river's cut runs, its bare walls lead. */
+  private alongRivers({ o }: Known, leads: Float32Array): Float32Array { for (let k = 0; k < o.gorge.length; k += 1) if (o.gorge[k] > 0) for (const [q, b] of [[K.ROCK, 1], [K.SOIL, SOIL_BESIDE]]) leads[k * Q + q] = Math.round(512 * Math.log(Math.exp(leads[k * Q + q]) + b * o.gorge[k])) / 512; return leads; }
+
+  /** A square's shares, its forefathers' first. */
+  *shares(name: string): Steps<Uint8Array> {
+    const had = this.told.get(name); if (had !== undefined) return this.keep(this.told, name, had, SHARES);
+    const [l, f, i, j] = name.split('/').map(Number); if (l === 1) return this.keep(this.told, name, this.top(f, i, j), SHARES);
+    const up = yield* this.shares(nameOf(l - 1, f, i >> 2, j >> 2)), p = placeOf(l, f, i, j), big = yield* this.wide(name), c = yield* this.causes(p, big); return yield* this.dealt(name, p, up, big, c);
+  }
+  private *dealt(name: string, p: Place, up: Uint8Array, big: Wide, c: Known): Steps<Uint8Array> {
+    const x = (p.i & 3) * 32, y = (p.j & 3) * 32, told = toldNothing(); let out: Uint8Array;
+    if (p.l === 2) { const parts = yield* this.firstParts(p, c, big.lines), leads = this.alongRivers(c, leadsOfParts(overlapped(parts, c.water))); yield; out = deal(up, x, y, leads, c.water, told, ALL_OUTRIGHT); }
+    else { const leads = leadsOf(c.o, mixed(up, x, y)); yield; const walls = wallsOf(c.o, living(up, x, y)); yield; out = deal(up, x, y, leads, c.water, told, undefined, walls); }
+    yield; return this.keep(this.told, name, out, SHARES);
+  }
+  /** THE SQUARE, levels 2 to 7: everything the drawer takes. */
+  *square(name: string): Steps<Square> {
+    const [l, f, i, j] = name.split('/').map(Number), up = yield* this.shares(nameOf(l - 1, f, i >> 2, j >> 2)), p = placeOf(l, f, i, j), big = yield* this.wide(name), c = yield* this.causes(p, big), u = this.told.get(name) ?? (yield* this.dealt(name, p, up, big, c));
+    const h = new Float32Array(N), kind = new Uint8Array(N), wet = new Uint8Array(N), cover = new Uint8Array(N), T: Three = [0, 0, 0], { pole } = c.o, S: Square = { l, f, i, j, h, kind, wet, cover, lines: big.own }, H = big.h, two = 2 * p.step;
+    for (let y = 0; y < SIDE; y += 1) {
+      for (let x = 0; x < SIDE; x += 1) {
+        const k = y * SIDE + x, o = k * MANY, a = (y - EDGE + HALO) * RAST + x - EDGE + HALO, q = leader(u, o); h[k] = H[a]; kind[k] = AS[q]; if (q >= K.FRESH) continue;
+        const wood = u[o + K.BROAD] + u[o + K.NEEDLE]; if ((q === K.BROAD || q === K.NEEDLE) && u[o + K.STRAW] > u[o + K.MEADOW]) kind[k] = AS[K.STRAW]; cover[k] = Math.round((127 * wood) / WHOLE) + (wood > 0 && u[o + K.NEEDLE] >= u[o + K.BROAD] ? 128 : 0);
+        const X = x - EDGE, Y = y - EDGE, gx = (H[a + 1] - H[a - 1]) / two, gy = (H[a + RAST] - H[a - RAST]) / two, faces = gx * (pole[0] + pole[2] * X + pole[4] * Y) + gy * (pole[1] + pole[3] * X + pole[5] * Y), fl = big.ground[a];
+        wet[k] = Math.round(255 * wetnessOf(l, big.water[a], Math.sqrt(gx * gx + gy * gy), faces, Math.min(1, Math.abs(facePoint(f, -1 + ((i + X / CORE) * 2) / 4 ** l, -1 + ((j + Y / CORE) * 2) / 4 ** l, T)[1]) * 2.2), fl === G.FLOOR || fl === G.BED, big.up[a], c.rain[(Y + REACH) * WIDE + X + REACH]));
+      }
+      if (y % (2 * ROWS) === 2 * ROWS - 1) yield;
+    }
+    const A = big.own;
+    if (l < 5) { const cuts = new Float32Array(A.length / 6); for (let k = 0; k < cuts.length; k += 1) { const x = (A[k * 6] + A[k * 6 + 2]) / 2, y = (A[k * 6 + 1] + A[k * 6 + 3]) / 2; if (x < -16 || y < -16 || x > 144 || y > 144) continue; const [wide] = yield* this.cutAt(p, x, y, A[k * 6 + 5]); cuts[k] = wide < p.step ? wide / 2 : 0; } S.cuts = cuts; }
+    if (l < 4) { const courses = new Float32Array((A.length / 6) * 5); for (let k = 0, o = 0; k < A.length; k += 6, o += 5) { courses[o] = A[k]; courses[o + 1] = A[k + 1]; courses[o + 2] = A[k + 2]; courses[o + 3] = A[k + 3]; courses[o + 4] = A[k + 5]; } S.courses = courses; yield; S.paper = paperOf(u, h, courses, p.step); }
+    return S;
+  }
+}

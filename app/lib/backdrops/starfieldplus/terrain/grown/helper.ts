@@ -14,6 +14,7 @@ import { type Fan } from './deltas';
 import { fanSteps } from './deltas-make';
 import { groundAt } from './ground';
 import { GROWN, iceKind, lakeFrozen } from './ice';
+import type { ToRecord } from './record-helper';
 import { isGrown, makeLand, pieceSteps, worldSteps, type Land, type Piece, type WorldLand } from './pieces';
 
 export type ToLand =
@@ -55,7 +56,7 @@ function copyOf<T extends object>(of: T): { made: T; buffers: ArrayBuffer[] } {
 }
 
 /** The helper's message handler, tiles and land. `later` runs a thing after the messages that are waiting; `now` its clock. */
-export function makeLandHelper(post: Post, later: (run: () => void) => void, now: () => number = () => performance.now()): (msg: ToBake | ToLand) => void {
+export function makeLandHelper(post: Post, later: (run: () => void) => void, now: () => number = () => performance.now()): (msg: ToBake | ToLand | ToRecord) => void {
   const bake = makeSafeHelper();
   let world: World | null = null;
   let land: Land | null = null;
@@ -63,6 +64,19 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
   let doing: { id: number; name: number; steps: Generator<undefined, WorldLand | Piece | Deep | Fan | null>; ms: number } | null = null;
   let going = false;
   let tiles = 0;
+  // THE RECORD, ALIVE (docs/lanes/record-alive): what is said to it goes to a hand of its own; its files come with the first word, so without the new ground's key nothing of it is fetched or held.
+  let record: ((msg: ToRecord) => void) | null = null;
+  const early: ToRecord[] = [];
+  const toRecord = (msg: ToRecord): void => {
+    if (record !== null) { record(msg); return; }
+    if (early.push(msg) > 1) return;
+    import('./record-helper').then((its) => {
+      const line = new MessageChannel(), waits: (() => void)[] = [];
+      line.port1.onmessage = () => waits.shift()?.();
+      record = its.makeRecordHand(post, (run) => { waits.push(run); line.port2.postMessage(null); }, now);
+      for (const m of early.splice(0)) record(m);
+    }, () => post({ type: 'record-failed', why: 'its files did not come' }, []));
+  };
 
   const slice = (between = false): void => {
     tiles = 0;
@@ -122,7 +136,8 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
   };
 
   return (msg) => {
-    if (msg.type === 'land-grow') {
+    if (msg.type === 'record-init' || msg.type === 'record-want' || msg.type === 'record-alone') toRecord(msg);
+    else if (msg.type === 'land-grow') {
       jobs.push({ id: msg.id, name: msg.name });
       go();
     } else if (msg.type === 'land-drop') {

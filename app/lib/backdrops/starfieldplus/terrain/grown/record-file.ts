@@ -67,22 +67,38 @@ export type SharesHead = { /** Samples of dry land; how many numbers each kind h
  * how much, but for a sample's last kind, which is what is left of the whole. Gives level 1's shares as `shares.ts` deals from them.
  */
 export function readShares(head: SharesHead, body: ArrayBuffer): (f: number, i: number, j: number) => Uint8Array {
-  const b = new Uint8Array(body), all = 6 * ALONG * ALONG + head.odd, whole = new Uint8Array(all * MANY);
+  const b = new Uint8Array(body), all = 6 * ALONG * ALONG + head.odd, rows = 6 * ALONG + 1, each = 1 + LAND_KINDS;
   let at = 0;
   const take = (many: number): Uint8Array => { const a = b.subarray(at, at + many); at += many; return a; };
-  const odd = take(head.odd * 3), wet = take(all), low = take(head.dry), high = take(head.dry), own = head.many.map((m) => take(m)), next = new Int32Array(LAND_KINDS);
-  for (let k = 0, d = 0; k < all; k += 1) {
-    const o = k * MANY;
-    if (wet[k] !== 0) { whole[o + (wet[k] === 1 ? K.FRESH : K.SEA)] = WHOLE; continue; }
-    let left = low[d] + high[d] * 256, rest = WHOLE;
-    d += 1;
-    for (let q = 0; left > 0; q += 1, left >>= 1) if ((left & 1) === 1) { const v = left === 1 ? rest : own[q][next[q]++]; whole[o + q] = v; rest -= v; }
+  const odd = take(head.odd * 3), wet = take(all), low = take(head.dry), high = take(head.dry), own = head.many.map((m) => take(m));
+  // (Kept as it came, 3 MB; laid out it would be 24. For every row, where its numbers begin: how many dry samples lie before it, and how many numbers of each kind.)
+  const begins = new Int32Array(rows * each);
+  for (let r = 0, d = 0; r < rows; r += 1) {
+    begins[r * each] = d;
+    if (r === rows - 1) break;
+    const next = begins.subarray(r * each + 1, (r + 1) * each), then = begins.subarray((r + 1) * each + 1, (r + 2) * each);
+    then.set(next);
+    for (let k = r * ALONG; k < (r + 1) * ALONG; k += 1) if (wet[k] === 0) { for (let left = low[d] + high[d] * 256, q = 0; left > 1; q += 1, left >>= 1) if ((left & 1) === 1) then[q] += 1; d += 1; }
   }
+  /** Samples `from` to `to` of a row (the odd ones are the row after all), each laid where `where` says (-1: not wanted). */
+  const next = new Int32Array(LAND_KINDS);
+  const row = (r: number, to: number, out: Uint8Array, where: (x: number) => number): void => {
+    let d = begins[r * each];
+    next.set(begins.subarray(r * each + 1, (r + 1) * each));
+    for (let x = 0; x < to; x += 1) {
+      const k = r * ALONG + x, o = where(x) * MANY;
+      if (wet[k] !== 0) { if (o >= 0) { out.fill(0, o, o + MANY); out[o + (wet[k] === 1 ? K.FRESH : K.SEA)] = WHOLE; } continue; }
+      let rest = WHOLE;
+      if (o >= 0) out.fill(0, o, o + MANY);
+      for (let left = low[d] + high[d] * 256, q = 0; left > 0; q += 1, left >>= 1) if ((left & 1) === 1) { const v = left === 1 ? rest : own[q][next[q]++]; if (o >= 0) out[o + q] = v; rest -= v; }
+      d += 1;
+    }
+  };
   return (f, i, j) => {
-    const out = new Uint8Array(N * MANY), mine = (f * FOUR + i) * FOUR + j;
-    for (let y = 0; y < SIDE; y += 1) { const from = ((f * ALONG + j * CORE + y) * ALONG + i * CORE) * MANY; out.set(whole.subarray(from, from + SIDE * MANY), y * SIDE * MANY); }
+    const out = new Uint8Array(N * MANY), mine = (f * FOUR + i) * FOUR + j, x0 = i * CORE;
+    for (let y = 0; y < SIDE; y += 1) row(f * ALONG + j * CORE + y, x0 + SIDE, out, (x) => (x >= x0 ? y * SIDE + x - x0 : -1));
     // (Of the rim between two squares either has its own; the file holds the first one's, and where the other's is another it stands here.)
-    for (let k = 0; k < head.odd; k += 1) if (odd[k * 3] === mine) { const from = (6 * ALONG * ALONG + k) * MANY; out.set(whole.subarray(from, from + MANY), (odd[k * 3 + 1] + odd[k * 3 + 2] * 256) * MANY); }
+    row(rows - 1, head.odd, out, (k) => (odd[k * 3] === mine ? odd[k * 3 + 1] + odd[k * 3 + 2] * 256 : -1));
     return out;
   };
 }

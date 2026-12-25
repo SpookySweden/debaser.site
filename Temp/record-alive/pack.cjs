@@ -2,10 +2,10 @@
 // Reads them back and says in how many samples they are other than the bench's: node Temp/record-alive/pack.cjs [--look]   (--look writes nothing)
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), W = require('../round-ground/world.cjs'), courses = require('../ball-map/courses.cjs'), { names } = require('./ball-squares.cjs');
 const OUT = path.join(W.ROOT, 'public/land'), M = 520, whole = (list) => Buffer.concat(list.map((v) => Buffer.from(v)));
-const put = (name, head, body) => { const h = Buffer.from(JSON.stringify(head)), n = Buffer.alloc(4), z = zlib.gzipSync(body, { level: 9 }); n.writeUInt32LE(h.length); const b = Buffer.concat([n, h, z]); if (!process.argv.includes('--look')) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, name), b); } console.log(name, (b.length / 1e3).toFixed(0), 'KB'); return b; };
+const put = (name, head, body, quiet = false) => { const h = Buffer.from(JSON.stringify(head)), n = Buffer.alloc(4), z = zlib.gzipSync(body, { level: 9 }); n.writeUInt32LE(h.length); const b = Buffer.concat([n, h, z]); if (!quiet && !process.argv.includes('--look')) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, name), b); } if (!quiet) console.log(name, (b.length / 1e3).toFixed(0), 'KB'); return b; };
 const open = (b) => { const n = b.readUInt32LE(0), z = zlib.gunzipSync(b.subarray(4 + n)); return [JSON.parse(b.subarray(4, 4 + n)), z.buffer.slice(z.byteOffset, z.byteOffset + z.length)]; };
 /** What the bench draws of a square of level 0 or 1. */
-const papers = W.code(), paperIs = (n) => { const s = W.read(n), c = courses.coursesOf(W, n, s.lines); return { paper: papers.paperOf(W.RECORD.seen(n), s.h, c, (2 * 6371000) / 128 / 4 ** +n[0]), courses: c }; };
+const papers = W.code(), paperIs = (n) => { void W.RECORD.S; const s = W.read(n), c = courses.coursesOf(W, n, s.lines); return { paper: papers.paperOf(W.RECORD.seen(n), s.h, c, (2 * 6371000) / 128 / 4 ** +n[0]), courses: c }; };
 function packPaper(F) {
   const a = (() => { const b = fs.readFileSync(path.join(W.KEPT, 'rivers.bin')); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); })(), n = a.length / 6, q = (v) => Math.round(v * F.PER), key = (k, e) => (a[k * 6] * 65536 + q(a[k * 6 + 1 + e]) + 64) * 65536 + q(a[k * 6 + 2 + e]) + 64;
   // Down each river, from where nothing runs in to where it meets water already told.
@@ -15,14 +15,14 @@ function packPaper(F) {
     for (const d of [u - x, v - y]) if (Math.abs(d) > 127) throw new Error(`a stretch too long: ${d}`); S.dx.push(u - x + 128); S.dy.push(v - y + 128); S.more.push(w - was.w + 128); was = { f, x: u, y: v, w }; }
   return put('paper.bin', { stretches: n, starts: S.face.length }, whole([...[...names].sort((a, b) => F.placeIn(...a.split('/').map(Number)) - F.placeIn(...b.split('/').map(Number))).map((m) => paperIs(m).paper), ...Object.values(S)]));
 }
-function packShares() {
+function packShares(quiet = false) { void W.RECORD.S;
   const { SIDE, MANY, K, LAND_KINDS } = W.RECORD.S, all = new Uint8Array(6 * M * M * MANY), odd = [], extra = [], of = (f, i, j) => W.RECORD.seen(`1/${f}/${i}/${j}`);
   for (const pass of [0, 1]) for (let f = 0; f < 6; f += 1) for (let i = 0; i < 4; i += 1) for (let j = 0; j < 4; j += 1) { const u = of(f, i, j); for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) { const own = (x >= 4 || i === 0) && (y >= 4 || j === 0) && (x < 132 || i === 3) && (y < 132 || j === 3), c = ((f * M + j * 128 + y) * M + i * 128 + x) * MANY, o = (y * SIDE + x) * MANY, s = u.subarray(o, o + MANY); if (pass === 0) { if (own) all.set(s, c); } else if (!own && s.some((v, q) => v !== all[c + q])) { const k = y * SIDE + x; odd.push((f * 4 + i) * 4 + j, k & 255, k >> 8); extra.push(s); } } }
   const wet = [], low = [], high = [], own = Array.from({ length: LAND_KINDS }, () => []); const tell = (a, o) => { if (a[o + K.FRESH] || a[o + K.SEA]) { wet.push(a[o + K.FRESH] ? 1 : 2); return; } wet.push(0); let m = 0, last = -1; for (let q = 0; q < LAND_KINDS; q += 1) if (a[o + q]) { m |= 1 << q; if (last >= 0) own[last].push(a[o + last]); last = q; } low.push(m & 255); high.push(m >> 8); };
-  for (let k = 0; k < 6 * M * M; k += 1) tell(all, k * MANY); for (const s of extra) tell(s, 0); return put('shares.bin', { dry: low.length, many: own.map((v) => v.length), odd: extra.length }, whole([odd, wet, low, high, ...own]));
+  for (let k = 0; k < 6 * M * M; k += 1) tell(all, k * MANY); for (const s of extra) tell(s, 0); return put('shares.bin', { dry: low.length, many: own.map((v) => v.length), odd: extra.length }, whole([odd, wet, low, high, ...own]), quiet);
 }
 const file = () => require('../metre/lib.cjs').open().get(path.join(W.T, 'grown', 'record-file.ts'));
-module.exports = { open, paperIs, file, OUT };
+module.exports = { open, packShares, paperIs, file, OUT };
 if (require.main === module) (async () => {
   await W.many(names); await courses.ready(W); W.rest(); void W.RECORD.S; const F = file(), t0 = Date.now(), p = packPaper(F), s = packShares(); console.log('packed in', Date.now() - t0, 'ms');
   const t1 = Date.now(), P = F.readPaper(...open(p)), t2 = Date.now(), S = F.readShares(...open(s)), t3 = Date.now(); const slow = names.map((n) => { const t = performance.now(); P(...n.split('/').map(Number)); return performance.now() - t; }).sort((x, y) => y - x); let inks = 0, parts = 0, far = 0, lost = 0, water = 0;
