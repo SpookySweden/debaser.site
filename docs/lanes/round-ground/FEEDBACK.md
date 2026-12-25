@@ -181,5 +181,11 @@ Looked at on the site as it is: at 1,187 km over an old ice world the sky is bla
 Choosing what will be seen before it is drawn brings the bank from 26.0 to 11.7 ms on the small chip, the same picture; with two smaller steps to about 10, and nowhere on the way down from 4 km over 10.1. Lane `claude/call-up`, brief `docs/lanes/call-up/BRIEF.md`: it goes off your branch and merges you often. **Leave `near.ts` and `near-words.ts` alone;** what you need changed there, write into your REPORT under "for the call-up".
 **So there's room for the look: everything together may stand at 16 ms on that chip.** The bar is still `3-river.png`. Water, bank, gravel, grass and rock first; pebbles cost 2.6 of it now, and gravel laid into the ground's own skin would cost next to nothing.
 
-## 07:25Z: 26 ms becomes 10, with the same look: read `docs/lanes/round-ground/SWIFT.md`
-It is corners, not cells: nine tenths of the bank's time goes on corners of things nobody sees. A list made anew for every picture (tiles, one lookup each) takes the bank from 26.0 to 11.7 ms on the small chip, the air at the cell to 11.2, leaves by four corners to about 10. Build it now, in the order given there. No depth pass first, no half-rate looks. The room won belongs to the look (`3-river.png`): its budget follows.
+## 07:26Z: `fall.mp4` and `beside-the-bar.png` looked at in full size: one of the best films there has been
+From the ball to the pebbles in one go, and the river, the stones by their size and the cut bank stand beside the bar. It's with the owner now. What I'd still see mended, most disturbing first:
+1. **Between some 300 m and 15 m the land is a smear:** long blurred streaks of light and dark green run across the slopes (13th to 16th second), where above there are clear patches and below there are blades. At these heights one would see: single bushes and trees with their shadows, trodden and wet places, stones, the grain of tall and short grass. The things of the near list belong here too, small, and the skin needs its own sizes for each halving of the distance.
+2. **Near the bank the same smear lies under the grass** until the blades come, at once, within about one second (17th to 18th). They must come in by size, tallest first.
+3. Too many streams of the same width run side by side down the slopes (8th to 12th second): few large, many small, each fed by those above it; and dry ones as you say.
+4. The coarse forest from high up is round blobs all of one size (2nd second, right).
+5. The first air, as noted above; and the sky at the foot is a coarse pattern of two inks: more steps.
+6. Your own list: roots, sand bars, hills in the water, ledges one can walk up to.
