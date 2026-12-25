@@ -6,7 +6,6 @@
  * PURE: no clock. The page's side, called once a picture: nothing is allocated in it but when the window or the inks change.
  */
 import { FULL, KNOT, ROUND, type Gases, type Knot, type Surface } from './last-gulf-gas';
-import { ASIDE_X, ASIDE_Y } from './nebula/kept';
 import { onPage } from './on-page';
 
 /** Where one stands (light-years from the hole) and how one looks. */
@@ -17,12 +16,20 @@ export type Much = { cold: number; small: number; gold: number };
 export type GasInks = { readonly gold: Ink; readonly pale: Ink; readonly red: Ink; readonly blue: Ink; readonly white: Ink; readonly cold: Ink };
 export type Ink = readonly [number, number, number];
 
-/** Cells of a block, across and down. */
-const WIDE = 16;
-const DOWN = 8;
+/** Cells to a sample each way (`sampleSize`), and samples to a block: what the gas is looked up by, and what its places are worked out by. Cells of a block, across and down. */
+let size = 2;
+const HALF = 8;
+const ROWS = 4;
+let WIDE = HALF * size;
+let DOWN = ROWS * size;
+/** Two cells to a sample; in a window of more and smaller cells three, or four: as large on the screen, and no dearer. */
+export const sampleSize = (w: number): number => (w < 460 ? 2 : w < 720 ? 3 : 4);
 const BAYER = Float64Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (v) => (v + 0.5) / 16);
-/** Tones an ink has; and what share of it each shows (of 256). */
-const TONES = 20;
+/**
+ * Steps from the page to a full ink, and what share of it each shows (of 256): as few as the galaxy's own haze has (`body.ts` HAZE_TONES), so that both are one drawing: clear dots, the same dark between. What is thin
+ * has few of them and what is thick has many; nothing is made soft by smearing.
+ */
+const TONES = 6;
 const PART = Int32Array.from({ length: TONES + 1 }, (_, n) => Math.round((n / TONES) * 256));
 /** (In sixteenths.) */
 const BAYER16 = Int32Array.from(BAYER, (v) => Math.floor(v * 16));
@@ -191,26 +198,27 @@ function corners(row: number, y: number, w: number, h: number, focal: number, of
 }
 
 /* ---- one block's cells: red, blue, cold; what still comes through; and what came through as far as the hole */
-/** (The gas is looked up once for four cells, two by two: a SAMPLE. Then every cell reads the one it is in or one beside it, by a scatter with no pattern, and falls to its own tone: so no steps are seen.) */
-const HALF = WIDE / 2;
-const ROWS = DOWN / 2;
+/** (The gas is looked up once for a few cells together, a SAMPLE; each of them then falls to its own step.) */
 const CELLS = HALF * ROWS;
 const [red, blue, cold, thro, half] = Array.from({ length: 5 }, () => new Float64Array(CELLS));
 const order = new Int32Array(64);
 const farOf = new Float64Array(64);
 
 /** Which of `before` a cell is told by. */
-export const sampleOf = (x: number, y: number, w: number): number => (y >> 1) * ((w + 1) >> 1) + (x >> 1);
+export const sampleOf = (x: number, y: number, w: number): number => Math.floor(y / size) * Math.ceil(w / size) + Math.floor(x / size);
 /** What the last picture did (the checks and the timings read it): blocks with gas in them. */
 export const LAID_GULF = { blocks: 0 };
 
 /**
- * Lays it over the picture. `before`: for each four cells (`sampleOf`), how much of a light as far off as the hole comes through the gas before it (0 to 255; for the suns drawn after).
+ * Lays it over the picture. `before`: for each sample (`sampleOf`), how much of a light as far off as the hole comes through the gas before it (0 to 255; for the suns drawn after).
  * `ground`: the page.
  */
 export function layGas(pixels: Uint32Array, w: number, h: number, c: Sight, { surfaces, knots }: Gases, much: Much, inks: GasInks, ground: number, before: Uint8Array): void {
   if (tableOf !== inks || tableGround !== ground) fillTable(inks, ground);
   LAID_GULF.blocks = 0;
+  size = sampleSize(w);
+  WIDE = HALF * size;
+  DOWN = ROWS * size;
   const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
   const { focal } = c;
   list = [];
@@ -254,11 +262,11 @@ export function layGas(pixels: Uint32Array, w: number, h: number, c: Sight, { su
     knotY1 = Math.max(knotY1, at.sy + at.r);
   }
   across = Math.ceil(w / WIDE) + 1;
-  const size = across * 2 * slots;
-  if (hitT.length < size) [hitT, hitU, hitV, hitW] = [new Float64Array(size), new Float64Array(size), new Float64Array(size), new Float64Array(size)];
+  const room = across * 2 * slots;
+  if (hitT.length < room) [hitT, hitU, hitV, hitW] = [new Float64Array(room), new Float64Array(room), new Float64Array(room), new Float64Array(room)];
   if (goldAt.length < across * 2) goldAt = new Float64Array(across * 2);
-  sampWide = Math.ceil(w / 2);
-  const samples = sampWide * Math.ceil(h / 2);
+  sampWide = Math.ceil(w / size);
+  const samples = sampWide * Math.ceil(h / size);
   if (sampG.length < samples) [sampRB, sampG, sampLit, sampPass] = [new Int32Array(samples), new Int32Array(samples), new Int32Array(samples), new Int32Array(samples)];
   const blocks = across * Math.ceil(h / DOWN);
   if (blockIs.length < blocks) blockIs = new Uint32Array(blocks);
@@ -337,6 +345,8 @@ function block(pixels: Uint32Array, w: number, h: number, i: number, y: number, 
         some = edged(list[-1 - k], x0, y, w, h, focal, off) || some;
         continue;
       }
+      // (Behind gas nothing comes through there is nothing to look up.)
+      if (m > 2 && thro[0] + thro[7] + thro[27] + thro[31] + thro[18] < 0.06) break;
       const { dots, high } = list[k].s;
       // (Round the ring its places come round again: the way between two corners is the short one.)
       const u0 = hitU[p + k];
@@ -424,8 +434,8 @@ function coloured(w: number, h: number, i: number, y: number, g0: number, g1: nu
   const cb = violet[2];
   const step = (SIDE - 1) / Math.sqrt(TOP);
   for (let j = 0; j < ROWS; j += 1) {
-    const row = (y >> 1) + j;
-    if (row * 2 >= h) break;
+    const row = y / size + j;
+    if (row * size >= h) break;
     const f = (j + 0.25) / ROWS;
     let gold = g0 + (g2 - g0) * f;
     const dg = (g1 + (g3 - g1) * f - gold) / HALF;
@@ -471,49 +481,52 @@ function coloured(w: number, h: number, i: number, y: number, g0: number, g1: nu
     }
   }
 }
-/** The blocks with gas in them, cell by cell. (Whole numbers all through: it is gone through for most of the screen.) */
+/** The blocks with gas in them: a sample at a time, its cells each to the step above or below. (Whole numbers all through: it is gone through for most of the screen.) */
 function inked(pixels: Uint32Array, w: number, h: number, ground: number): void {
   const groundRB = ground & 0xff00ff;
   const groundG = ground & 0xff00;
-  const last = Math.ceil(h / 2) - 1;
-  const wide = sampWide;
-  for (let y = 0; y < h; y += 1) {
-    const blocks = (y >> 3) * across;
-    const line = (y & 3) << 2;
-    const noise = (y & 63) << 6;
-    const own = (y >> 1) * wide;
+  const high = Math.ceil(h / size);
+  for (let row = 0; row < high; row += 1) {
+    const blocks = (row >> 2) * across;
+    const y0 = row * size;
+    const y1 = Math.min(h, y0 + size);
     for (let i = 0; i < across - 1; i += 1) {
       if (blockIs[blocks + i] !== picture) continue;
-      const end = Math.min(w, (i + 1) * WIDE);
-      for (let x = i * WIDE; x < end; x += 1) {
-        const n = noise + (x & 63);
-        let sx = (x * 128 + 64 + ASIDE_X[n]) >> 8;
-        let sy = (y * 128 + 64 + ASIDE_Y[n]) >> 8;
-        if (sx < 0) sx = 0;
-        else if (sx >= wide) sx = wide - 1;
-        if (sy < 0) sy = 0;
-        else if (sy > last) sy = last;
-        // (Beside a block with none its own stands. A block is 8 samples by 4.)
-        const s = blockIs[(sy >> 2) * across + (sx >> 3)] === picture ? sy * wide + sx : own + (x >> 1);
-        let tone = (sampLit[s] + BAYER16[line + (x & 3)]) >> 4;
-        const cell = y * w + x;
-        const was = pixels[cell];
-        if (tone > TONES) tone = TONES;
-        if (tone <= 0 && (was === 0 || sampPass[s] >= 255)) continue;
-        const k = PART[tone];
-        const rb = ((Math.imul(groundRB, 256 - k) + Math.imul(sampRB[s], k)) >>> 8) & 0xff00ff;
-        const g = ((groundG * (256 - k) + sampG[s] * k) >>> 8) & 0xff00;
-        if (was === 0) {
-          pixels[cell] = (0xff000000 | rb | g) >>> 0;
-          continue;
-        }
-        // (What shone there before, as much of it as comes through.)
+      const end = Math.min(sampWide, (i + 1) * HALF);
+      for (let column = i * HALF; column < end; column += 1) {
+        const s = row * sampWide + column;
+        const lit = sampLit[s];
         const pass = sampPass[s];
-        const rb1 = ((Math.imul(groundRB, 256 - pass) + Math.imul(was & 0xff00ff, pass)) >>> 8) & 0xff00ff;
-        const g1 = ((groundG * (256 - pass) + (was & 0xff00) * pass) >>> 8) & 0xff00;
-        const red_ = (rb & 255) > (rb1 & 255) ? rb & 255 : rb1 & 255;
-        const blue_ = (rb & 0xff0000) > (rb1 & 0xff0000) ? rb & 0xff0000 : rb1 & 0xff0000;
-        pixels[cell] = (0xff000000 | blue_ | (g > g1 ? g : g1) | red_) >>> 0;
+        const least = lit >> 4;
+        if (lit <= 0 && pass >= 255) continue;
+        const k0 = PART[least > TONES ? TONES : least];
+        const k1 = PART[least + 1 > TONES ? TONES : least + 1];
+        const rb = sampRB[s];
+        const g = sampG[s];
+        const low = (0xff000000 | (((Math.imul(groundRB, 256 - k0) + Math.imul(rb, k0)) >>> 8) & 0xff00ff) | (((groundG * (256 - k0) + g * k0) >>> 8) & 0xff00)) >>> 0;
+        const up = (0xff000000 | (((Math.imul(groundRB, 256 - k1) + Math.imul(rb, k1)) >>> 8) & 0xff00ff) | (((groundG * (256 - k1) + g * k1) >>> 8) & 0xff00)) >>> 0;
+        const part = lit & 15;
+        const x0 = column * size;
+        const x1 = x0 + size < w ? x0 + size : w;
+        for (let y = y0; y < y1; y += 1) {
+          const line = (y & 3) << 2;
+          for (let x = x0, cell = y * w + x0; x < x1; x += 1, cell += 1) {
+            const higher = part + BAYER16[line + (x & 3)] > 15;
+            const was = pixels[cell];
+            const none = least === 0 && !higher;
+            if (was === 0) {
+              if (!none) pixels[cell] = higher ? up : low;
+              continue;
+            }
+            if (pass >= 255) {
+              if (!none) pixels[cell] = brighter(was, higher ? up : low);
+              continue;
+            }
+            // (What shone there before, as much of it as comes through.)
+            const through_ = (0xff000000 | (((Math.imul(groundRB, 256 - pass) + Math.imul(was & 0xff00ff, pass)) >>> 8) & 0xff00ff) | (((groundG * (256 - pass) + (was & 0xff00) * pass) >>> 8) & 0xff00)) >>> 0;
+            pixels[cell] = none ? through_ : brighter(through_, higher ? up : low);
+          }
+        }
       }
     }
   }
@@ -535,8 +548,8 @@ function edged(slot: Slot, x0: number, y: number, w: number, h: number, focal: n
   const { f, r, u } = slot.family;
   const { dots, high } = slot.s;
   for (let j = 0, at = 0; j < ROWS; j += 1) for (let x = 0; x < HALF; x += 1, at += 1) {
-    const a = x0 + x * 2 + 1 - w / 2;
-    const b = h / 2 - y - j * 2 - 1;
+    const a = x0 + (x + 0.5) * size - w / 2;
+    const b = h / 2 - y - (j + 0.5) * size;
     meet(slot, f[0] * focal + r[0] * a + u[0] * b, f[1] * focal + r[1] * a + u[1] * b, f[2] * focal + r[2] * a + u[2] * b, Math.sqrt(focal * focal + a * a + b * b), off);
     if (met.t <= 0 || met.v < 0 || met.v >= high) continue;
     const dot = dots[((met.v | 0) << 10) + ((met.u | 0) & (ROUND - 1))];
@@ -576,9 +589,9 @@ function knotted(x0: number, y: number, w: number, h: number, focal: number, off
     const { c, knot } = s;
     const { folds } = knot;
     for (let j = 0, at = 0; j < ROWS; j += 1) {
-      const b = (s.sy - (y + j * 2 + 1)) * s.by;
+      const b = (s.sy - (y + (j + 0.5) * size)) * s.by;
       for (let x = 0; x < HALF; x += 1, at += 1) {
-        const a = (x0 + x * 2 + 1 - s.sx) * s.by;
+        const a = (x0 + (x + 0.5) * size - s.sx) * s.by;
         const m = a * a + b * b;
         if (m > 9) continue;
         // (Its own place there.)

@@ -113,7 +113,7 @@ export function makeGulf(seed: number, suns: number): Gulf {
   });
   const nearest = Array.from({ length: last.many }, (): Round => {
     const a = last.from * (last.to / last.from) ** (random() ** 1.25) * root;
-    return { a, e: Math.min(0.97, Math.sqrt(random()) * 0.98), ...ways(Math.acos(2 * random() - 1), random() * Math.PI * 2, random() * Math.PI * 2), at: random() * Math.PI * 2, year: yearOf(a, suns), great: random(), from: (0.9 + 0.8 * random()) * root };
+    return { a, e: Math.min(0.97, Math.sqrt(random()) * 0.98), ...ways(Math.acos(2 * random() - 1), random() * Math.PI * 2, random() * Math.PI * 2), at: random() * Math.PI * 2, year: yearOf(a, suns), great: random(), from: 0.8 * 3.2 ** random() * root };
   });
   return { seed, suns, rs: LY_PER_SUN * suns, root, shells: new Map(), sheet: young, last: nearest };
 }
@@ -138,8 +138,8 @@ export function placeOf(o: Round, e: number, out: { x: number; y: number; z: num
   out.y = p * o.p[1] + q * o.q[1];
   out.z = p * o.p[2] + q * o.q[2];
 }
-/** How much of its round a sun's trail shows, seen from `d` off: about a sixth of the way there long, a third of the round at the most. */
-export const trailOf = (o: Round, d: number): number => Math.min(0.35, (0.16 * d) / (Math.PI * 2 * o.a));
+/** How much of its round a sun's trail shows, seen from `d` off: about a quarter of the way there long, two fifths of the round at the most. */
+export const trailOf = (o: Round, d: number): number => Math.min(0.4, (0.24 * d) / (Math.PI * 2 * o.a));
 
 function shellOf(g: Gulf, k: number): Float32Array {
   const kept = g.shells.get(k);

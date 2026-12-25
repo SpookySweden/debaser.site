@@ -75,11 +75,21 @@ const PARTS = {
     }
   } },
   /** Its dots are paid for: no more of them, the body's and its own together, than there are today (three in a hundred over at the most). */
-  dots: { plants: [[`${B}last-gulf-draw.ts`, 'most: 0.66 };', 'most: 0 };']], run(plant) {
+  dots: { plants: [[`${B}last-gulf-draw.ts`, 'most: 0.74 };', 'most: 0 };']], run(plant) {
     for (const [kind, nth] of THREE) {
       const [a, b] = [begin({ kind, nth, plant }), begin({ kind, nth, on: false })], [na, nb] = [counting(a), counting(b)]; let most = [0, 0];
       for (let r = 1; r <= 78; r += 1) { for (const p of [a, b]) roll(p); if (r % 3) continue; a.draw(); b.draw(); const over = (na.body + own(a)) / nb.body; if (over > most[0]) most = [over, r]; assert.ok(over <= 1.03, `${kind} ${nth}, roll ${r}: ${na.body} of the body's and ${own(a)} of its own, ${nb.body} today`); }
       console.log(`${kind} ${nth}: at the most ${(most[0] * 100).toFixed(0)}% of today's dots (roll ${most[1]})`);
+    }
+  } },
+  /** No bunch of its dots comes or goes at once: ridden as a hand rolls (a roll every 8 pictures, 30 a second), in half a second never more of them than two fifths of the most there ever are; by their light, so one that is hardly there counts for little. */
+  gentle: { plants: [[`${B}last-gulf-draw.ts`, 'const light = leftOf(o.great) * byRolls(off, o.from, o.from / 1.9);', 'const light = off < 0.9 * rootOf(gulf.suns) && left > 0.5 ? 1 : 0;']], run(plant) {
+    for (const [kind, nth] of THREE) {
+      const p = begin({ kind, nth, plant }), all = [], pic = () => { p.step(2); p.draw(); all.push([p.seen.on ? p.seen.shine : 0, p.ly()]); };
+      for (const way of ['in', 'out']) for (let r = 1; r <= 74; r += 1) { roll(p, 0, way); for (let k = 0; k < 8; k += 1) pic(); }
+      const most = Math.max(...all.map((x) => x[0])); let worst = [0, 0];
+      for (let i = 15; i < all.length; i += 1) { const by = Math.abs(all[i][0] - all[i - 15][0]) / most; if (by > worst[0]) worst = [by, all[i][1]]; }
+      console.log(`${kind} ${nth}: the most in half a second ${(worst[0] * 100).toFixed(0)}% of all (${worst[1].toPrecision(2)} light-years off)`); assert.ok(worst[0] <= 0.4, `${kind} ${nth}: ${(worst[0] * 100).toFixed(0)}% of its dots come or go in half a second, ${worst[1].toPrecision(2)} light-years off`);
     }
   } },
   /** Paused they stand; else the last suns move as fast as the brief has it: half a dot a second at roll 58, two at 62, nine at 67 (on the bench's lens, 307 cells to a tangent of 1). */
