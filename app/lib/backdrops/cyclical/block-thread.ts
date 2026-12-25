@@ -76,7 +76,7 @@ function movesOf(now: Moves, then: Moves, who: Int32Array, whoThen: Int32Array, 
 
 /** The galaxies put in order, each with its luck by its box in the block, and how far it goes. */
 function ordered(places: BlockPlaces, then: BlockPlaces): { places: BlockPlaces; order: Order } {
-  const { count, holes, moves: _, holeMoves: __, pack: ___, ...lists } = places;
+  const { count, holes, moves: _, holeMoves: __, pack: ___, full: ____, ...lists } = places;
   const { which, order } = orderOf(count, places.y, places.z, (i) => Math.imul(places.cell[i], 0x9e3779b1) >>> 24);
   const out = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, inOrder(list, which)])) as typeof lists;
   const go = movesOf(places, then, places.who, then.who, count, then.count);
@@ -85,8 +85,9 @@ function ordered(places: BlockPlaces, then: BlockPlaces): { places: BlockPlaces;
   if (then.holes.length === holes.length) for (let k = 0; k < holes.length; k += HOLE_STRIDE) [W, H, D].forEach((span, j) => (holeMoves[k + j] = nearer(then.holes[k + j] - holes[k + j], span)));
   // (`holes` is copied: what the next answer begins with stays here.)
   const moves: Moves = { x: inOrder(go.x, which), y: inOrder(go.y, which), z: inOrder(go.z, which) };
-  const pack = packed(count, out.x, out.y, out.z, moves, (i) => fullOf(out.reach[i]), (i) => out.reach[i], order.luck);
-  return { places: { count, holes: holes.slice(), holeMoves, moves, pack, ...out }, order };
+  const full = Float32Array.from(out.reach, fullOf);
+  const pack = packed(count, out.x, out.y, out.z, moves, (i) => full[i], (i) => out.reach[i], order.luck);
+  return { places: { count, holes: holes.slice(), holeMoves, moves, pack, full, ...out }, order };
 }
 
 /** At most so many grains of the threads are handed over for the room. */

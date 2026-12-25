@@ -3,7 +3,7 @@ import type { Values } from '../knobs';
 import { fillCut, makeCut, metersOf, type CutMap } from './block-cut';
 import { D } from './block-fields';
 import { HALF_CUT } from './block-life';
-import { clearStrips, depthOf, growSheet, layHoles, layRoom, laySheet, newRoom, newSheet, onWay, openWith, paintRoom, seatAt, sheetLaid, type Bears, type Chart, type Look, type Room, type Sheet, type Things } from './block-room';
+import { clearStrips, depthOf, growSheet, layHoles, layRoom, laySheet, newRoom, newSheet, onWay, openWith, paintRoom, seatAt, sheetLaid, warmInks, type Bears, type Chart, type Look, type Room, type Sheet, type Things } from './block-room';
 import type { Turn } from './block-slice';
 import { blockStarter, startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
 import { BLOCK, CUTS, type BlockSays } from './block-words';
@@ -49,6 +49,8 @@ import { charted, fitBox, letGalaxyGo, SURVEY_ACTION, surveyEngine, surveying } 
 export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, early: 0.25, wait: 15_000, still: 15, rest: 8, fresh: 0.0006, moves: 0.05 };
 /** How the depth goes to its measure: `slow`, seconds to go most of the way; `quick`, the most in a second (both on the logarithm); it sets out when it is `off` by so much, and not for less: so it does not breathe. `up`, `down`: seconds until the turning counts wholly, and until it is forgotten. */
 export const DEPTH = { slow: 1.6, quick: 0.55, off: 0.1, there: 0.002, up: 1.2, down: 5 };
+/** The next answer is made ready in so many pictures. */
+const WARM = 48;
 /** The shares of the block's galaxies each DETAIL shows. */
 const SHARE: Record<Detail, number> = { high: 1, medium: 0.5, low: 0.25 };
 
@@ -93,6 +95,8 @@ export type Block = {
   askedAt: number;
   /** The next answer, till its moment has come. */
   coming: Places | null;
+  /** How much of it is made ready. */
+  warm: number;
   /** One cut as last heard, and the one in the universe's place. */
   sliced: Sliced | null;
   cut: Taken | null;
@@ -144,7 +148,7 @@ const flat = (b: Block): boolean => b.angle === 0 && Math.abs(b.middle.z) < 1e-9
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: false, bears: null, stirred: 0, turn: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, coming: null, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, line: 0, pressed: null, room: { room: newRoom(), of: '' }, sheet: newSheet(), sheetOf: '', sheetAt: null, sheetIs: null, unread: false, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, coming: null, warm: 0, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, line: 0, pressed: null, room: { room: newRoom(), of: '' }, sheet: newSheet(), sheetOf: '', sheetAt: null, sheetIs: null, unread: false, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -177,7 +181,7 @@ function helperFor(b: Block): BlockHelper | null {
       if (reply.type === 'places') {
         const { places: have } = b;
         // (It begins where the last one ends: then it waits till that is over.)
-        if (have !== null && reply.f === have.to && reply.to > reply.f && reply.n === have.n && reply.u === have.u && reply.share === have.share) b.coming = reply;
+        if (have !== null && reply.f === have.to && reply.to > reply.f && reply.n === have.n && reply.u === have.u && reply.share === have.share) Object.assign(b, { coming: reply, warm: 0 });
         else Object.assign(b, { places: reply, coming: null });
       }
       else if (reply.type === 'slice') b.sliced = reply;
@@ -642,6 +646,11 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const chart = chartOf(env);
   if (part < 1 && charted(state)) under(state, b, chart, pixels, palette, env);
   if (part <= 0) return;
+  // (While it turns: the inks of the next answer beforehand, a little a picture.)
+  if (b.coming !== null && b.warm < WARM) {
+    warmInks(b.coming.places, b.coming.dust, state.cosmos, palette, env, b.warm, WARM);
+    b.warm += 1;
+  }
   const things = thingsOf(b, state.cosmos);
   const look = lookOf(b, env, false, onWay(state.cosmos.rails.f, things.f, things.to));
   layRoom(painted(b, b.room, things, look, palette, env), look, chart, pixels, palette, env, part);

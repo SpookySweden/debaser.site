@@ -28,7 +28,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { rigid: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { rigid: 'let', fused: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -47,7 +47,9 @@ const PLANTS = {
   points: ['block.ts', "|| b.drag !== null || b.glide !== null || b.turn !== 0;", "|| b.drag !== null || b.glide !== null || b.turn !== 0 || b.growing;"],
   shuffles: ['block-room.ts', 'const d = deep[i];\n  // (On the cut itself', 'const d = deep[(i + Math.round(lights[DEPTHS + 400] * 90)) % deep.length];\n  // (On the cut itself'],
   // (`rigid`: the map slid, and all that is let in slid as far, whatever its depth.)
-  rigid: ['block-room.ts', 'let from = (of[i] - ax) * p + cx;', 'let from = (of[i] - ax) * p + cx + ax * (p - 1);'],
+  rigid: ['block-slid.ts', 'let from = (x[i] - ax) * p + cx;', 'let from = (x[i] - ax) * p + cx + ax * (p - 1);'],
+  // (`fused`: the kernel is told of another place than the plain way.)
+  fused: ['block-slid.ts', 'w, h, ws, hs, ax, ay, cx, cy);\n    pixels', 'w, h, ws, hs, ax + 0.4, ay, cx, cy);\n    pixels'],
   halfway: ['block-room.ts', '{ list: sheet.next, next: sheet.list, ready: true }', '{ list: sheet.next, next: sheet.list }'],
   // DEPTH BY ITSELF: at its measure at once; as much as there is, whether it pays or not; a turn that asks for no more; more still coming in after a turn, when the picture is read anew.
   leaps: ['block.ts', 'b.cuts *= Math.exp(', 'b.cuts = aim * Math.exp(0 * '],
@@ -669,6 +671,27 @@ part('let', () => {
       if (near1.has(i)) there += 1;
     }
     ok(seen > 5000 && there / seen > 0.995, `and each of them stands where the block has a galaxy (${there} of ${seen})`);
+    // The kernel and the plain way, one after the other on the same place, slid a little on each time.
+    const { SLIDING } = e.lib('cyclical/block-slid.ts');
+    const ways = [];
+    let otherwise = 0;
+    let most = 0;
+    for (let k = 0; k < 8; k += 1) {
+      root.cam = { ...root.cam, x: root.cam.x + 0.013 * (k + 1), y: root.cam.y - 0.007 };
+      root.camTo = { ...root.cam };
+      const kept = { ...one.b.sheet };
+      const [quick, plain] = [true, false].map((kernel) => {
+        SLIDING.kernel = kernel;
+        Object.assign(one.b.sheet, kept, { slid: null, sliding: false });
+        const picture = one.draw();
+        ways.push(SLIDING.last);
+        return picture;
+      });
+      otherwise += off(quick, plain);
+      most = Math.max(most, lit(plain));
+    }
+    SLIDING.kernel = true;
+    ok(otherwise === 0 && most > 40000 && ways.join() === Array(8).fill('kernel,plain').join(), `slid, the kernel puts each on the very cell the plain way does (${otherwise} otherwise in eight pictures, ${most} lit)`);
   }
   B.DEPTH.quick = 0;
 });
