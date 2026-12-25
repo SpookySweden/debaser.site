@@ -5,7 +5,8 @@
  */
 import { BALLS, CallUp, cutTiles, LEAVES, margin, PEBBLES, SLOTS, TUFTS, TWIGS, WOOD, type Cut, type Lot, type Rung, type Sight } from './call-up';
 import { BALL, BLADES, LEAF, NEAR_PROGRAMS } from './near-words';
-import { FEW, Shade, places, type Drawn, type Way } from './shade';
+import type { Far } from './far';
+import { FEW, Shade, places, thrownBack, type Drawn, type Way } from './shade';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look, Source } from './round';
 
@@ -43,6 +44,8 @@ export class Near {
   private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; leaves: WebGLVertexArrayObject; face: WebGLVertexArrayObject; faces: WebGLBuffer | null } | null = null;
   /** Where the land's heights come from, for its shade; and what draws the land into a square of the sun's (`round.ts` hands both over). */
   land: Source | null = null;
+  /** The land's own shade, which the drawer keeps for all of its land (`round.ts` hands it over); null: one of our own. */
+  far: Far | null = null;
   cast: ((way: Way) => number) | null = null;
   /** All that takes the sun and the sky from a place (`shade.ts`). */
   shade: Shade | null = null;
@@ -187,7 +190,7 @@ export class Near {
     }
     out.n = n; return out;
   }
-  private shaded(land: Source): Shade { return (this.shade ??= new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names))); }
+  private shaded(land: Source): Shade { return (this.shade ??= new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names), this.far)); }
   private aim(way: Way): void { const S = this.sun; S.middle = way.middle; S.su = way.su; S.sv = way.sv; S.to = way.to; S.one = 1 / way.wide; }
   /** Before the land is drawn: what is in sight, and what is due of its shade. False: too far off for any of it. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, look: Look): boolean {
@@ -203,14 +206,14 @@ export class Near {
     const S = this.sun, to = this.into(look.sun), hl = Math.hypot(to[0], to[1]) || 1e-6; S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl];
     const floor = Math.max(this.parts[0]?.lo ?? 0, this.things.water?.level !== undefined ? Math.min(E[2] - 1, this.things.water.level) : E[2] - 40); S.one = 0; if (!this.shadows || this.land === null) { if (this.shade !== null) this.shade.on = false; return true; }
     const shade = this.shaded(this.land); shade.on = true; const px_ = px;
-    shade.prepare(gl, eye, E, A, floor, to, (way) => { this.aim(way); const near = this.throwers(E, px_); s.sun.middle = way.middle; s.sun.su = way.su; s.sun.sv = way.sv; s.sun.to = way.to; s.sun.wide = way.wide; s.sun.deep = way.deep; return this.call.list(s, g, near.all, near.n, true); },
+    shade.prepare(gl, eye, E, A, floor, to, look.sun, (way) => { this.aim(way); const near = this.throwers(E, px_); s.sun.middle = way.middle; s.sun.su = way.su; s.sun.sv = way.sv; s.sun.to = way.to; s.sun.wide = way.wide; s.sun.deep = way.deep; return this.call.list(s, g, near.all, near.n, true); },
       (list, way, size, middle) => { const was = this.told.shade; this.aim(way); this.go(gl, eye, look, way, list, size, middle ? FEW : 0); return this.told.shade - was; }, this.cast);
     S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl]; S.one = 0; this.told.drewShade = shade.told.near || shade.told.middle;
     return true;
   }
   /** What the lit ground and the leaves about a place throw back, where no sky reaches: the meadow's own ink in the light there is. */
   private readonly thrown: Three = [0, 0, 0];
-  back(look: Look): Three { const g = look.grown, up = Math.max(0, this.sun.to[2]); for (let c = 0; c < 3; c += 1) this.thrown[c] = (g[c] * 0.7 + g[3 + c] * 0.3) * (look.skyInk[c] * 0.6 + look.sunInk[c] * 0.67 * up) * 1.4; return this.thrown; }
+  back(look: Look): Three { return thrownBack(look, this.sun.to[2], this.thrown); }
   /** For the land's program: a square of the sun's, from a place told from the eye in the ball's ways. */
   square(gl: WebGL2RenderingContext, at: Program['at'], way: Way): void { const d = [0, 1, 2].map((k) => way.middle[k] - this.eyeHere[k]), put = (n: string, v: Three, s: number, more: number): void => { const o = this.outOf(v); gl.uniform4f(at[n], o[0] * s, o[1] * s, o[2] * s, more - dot(v, d) * s); }; put('uSqU', way.su, 1 / way.wide, 0); put('uSqV', way.sv, 1 / way.wide, 0); put('uSqW', way.to, -1 / way.deep, AWAY / way.deep); }
   /** After the land, into the same picture and depth. */

@@ -63,7 +63,7 @@ float wetOf(float over, float o, float up) { return over > 1.9 ? 0.0 : smooth1((
 vec3 raised(vec3 n, vec3 r, float up) { vec3 a = dFdx(r), b = dFdy(r), x = cross(b, n), y = cross(n, a); float d = dot(a, x); vec3 g = sign(d) * (dFdx(up) * x + dFdy(up) * y); return normalize(abs(d) * n - g); }
 vec3 stoneInk(vec3 n, float o, float round, vec3 r, float wetTo, float hollow, float moss, float over) {
   vec3 ink = uInk[round > 0.5 ? 1 : 2] * (0.74 + 0.5 * o); if (o > 0.8) ink.r *= 1.08; if (o < 0.25) ink.b *= 1.08; ink *= 1.0 - 0.5 * hollow; ink = mix(ink, uInk[11] * 0.8, moss); ink *= 1.0 - 0.45 * wetTo;
-  float nl = max(0.0, dot(n, uSun)), sun = nl * (nl > 0.0 ? sunOn(r, n * 0.012 + uSun * 0.02, n * 0.5 + uSun * 0.5) : farLit(inFrame(r))); return inked(ink, sun, n.z, skyAt(r) * over);
+  float nl = max(0.0, dot(n, uSun)), sun = nl * (nl > 0.0 ? sunOn(r, n * 0.012 + uSun * 0.02, n * 0.5 + uSun * 0.5) : farLit(inLand(r))); return inked(ink, sun, n.z, skyAt(r) * over);
 }
 `;
 const stoneF = `${HEAD}${LIGHT}${STONEINK}
