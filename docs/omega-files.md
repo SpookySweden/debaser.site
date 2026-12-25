@@ -55,6 +55,7 @@ births; nearer, today's body (`body.ts`) takes its place, dot by dot. NATURAL on
 |---|---|
 | `starfieldplus/hearth-ways.ts` | pure: the same maps dressed for a way (`dressIn`), the light in the middle, the dark part and the thin hot gas far round it (`drawRound`), the marks of WHAT IS SEALED. No built-in sine, exponential or power |
 | `starfieldplus/hearth-lens.ts` | the five over OMEGA's picture: how much (`lensNow`), and today's view in the layer beside it coming in its place as one goes near (`lensOver`). GASES and HEAT go NATURAL's own way, by `hearth-live.ts` |
+| `starfieldplus/ways-ahead.ts` | every way of seeing practised on a small sheet nobody sees, while one rests in a galaxy: without it the first press of WEIGHT, GASES or THE GOO was one picture of 30 to 47 ms |
 | `seeing/layers.ts` `LENS_UNDER`, `SEEING.lens` | which of the four is under each of the five |
 | `seeing/switch.ts` `LENSES`, `lineNow` | their names and lines; what is said nearer, and where there is nothing |
 | `seeing/passage.ts` `passageFades` | one way going over into the next, evenly, half a second; the old picture stands while the new dress is made |
