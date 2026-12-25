@@ -546,8 +546,17 @@ const RUNS = ((): Uint16Array => {
  * bending nor the cloud's own shape). A tile of up to 64 dots lies whole in the quickest memory, so there is no waiting in any order; and it has so few dots that so many times the steps are still less work than a fine one's.
  * In small steps a small change is less than half a tone each time: rounded, it stood still while the great ones went on, and the red gas went grey. So they are rounded up or down by chance, each as often as it takes (`fair`).
  */
-export const COARSE = { finer: 4 };
-const DOTS = Uint16Array.from(Array.from(WHICH, (_, n) => n).sort((a, b) => WHICH[a] - WHICH[b] || a - b));
+export const COARSE = { finer: 2 };
+/** (The order of its dots, for each size there is: only those it has, so nothing is passed over on the way.) */
+const orders = new Map<number, Uint16Array>();
+function dotsOf(w: number, h: number): Uint16Array {
+  let mine = orders.get(w * 256 + h);
+  if (mine === undefined) {
+    const which = (o: number): number => WHICH[Math.floor(o / w) * SPREAD + (o % w)];
+    orders.set(w * 256 + h, (mine = Uint16Array.from(Array.from({ length: w * h }, (_, o) => o).sort((a, b) => which(a) - which(b) || a - b))));
+  }
+  return mine;
+}
 /** One ink on its way to another, by so many 65536ths of what is left of it. (None is the page's own ground on the way, and none again only at the end. Plain numbers: a picture made ready some ticks ago is brought to its hour in one go, every dot of it.) */
 function nearer(from: number, to: number, by: number, ground: number, half = 32768): number {
   if (from === to || by >= 65536) return to;
@@ -568,7 +577,7 @@ function nearer(from: number, to: number, by: number, ground: number, half = 327
  */
 export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: number, ground: number): void {
   const coarse = COARSE.finer > 0 && a.w <= SPREAD && a.h <= SPREAD;
-  const [order, long, rounds] = coarse ? [DOTS, 1, steps * COARSE.finer] : [RUNS, RUN_OF, steps];
+  const [order, rounds] = coarse ? [dotsOf(a.w, a.h), steps * COARSE.finer] : [RUNS, steps];
   const all = order.length;
   const [u, v] = [Math.floor(from * rounds * all), to >= 1 ? rounds * all : Math.floor(to * rounds * all)];
   let turned = 0;
@@ -580,12 +589,19 @@ export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: nu
     const [did, does] = [Math.max(0, Math.ceil((u - k) / all)), Math.max(0, Math.ceil((v - k) / all))];
     if (does <= did) continue;
     const by = Math.round((65536 * (does - did)) / (rounds - did));
-    const fair = coarse ? (k * 40503 + does * 25717) & 0xffff : 32768;
+    if (coarse) {
+      const o = order[k];
+      const fair = (k * 40503 + does * 25717) & 0xffff;
+      under[o] = nearer(under[o], underTo[o], by, ground, fair);
+      over[o] = nearer(over[o], overTo[o], by, ground, fair);
+      turned += 1;
+      continue;
+    }
     for (let y = Math.floor(order[k] / SPREAD); y < h; y += SPREAD) for (let x = order[k] % SPREAD; x < w; x += SPREAD) {
-      const end = y * w + Math.min(w, x + long);
+      const end = y * w + Math.min(w, x + RUN_OF);
       for (let o = y * w + x; o < end; o += 1) {
-        under[o] = nearer(under[o], underTo[o], by, ground, fair);
-        over[o] = nearer(over[o], overTo[o], by, ground, fair);
+        under[o] = nearer(under[o], underTo[o], by, ground);
+        over[o] = nearer(over[o], overTo[o], by, ground);
       }
       turned += end - y * w - x;
     }
