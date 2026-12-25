@@ -1,5 +1,5 @@
 // THE LIGHT AT EVERY HOUR, its bench: the prepared landing's own files (public/land) in the drawer's bench page, under a sun that goes round with the day. No land is grown.
-//   LIGHT_FROM=before: the same with the drawer as it was before this lane (Temp/land-for-all/out/before, an archive of 0c4380b8).
+//   LIGHT_FROM=before: the same with the drawer as it was before this lane (Temp/land-for-all/out/before, an archive of the land's own line, check-land-light.cjs makes it).
 const path = require('node:path'), HERE = path.join(__dirname, '../../..'), ROOT = process.env.LIGHT_FROM === 'before' ? path.join(__dirname, '../out/before') : HERE, TEMP = path.join(ROOT, 'Temp');
 // (The bench would sum up a whole ball before it opens; the page's files bring theirs.)
 for (const f of ['land-record/ball.cjs', 'ball-map/courses.cjs']) { const p = path.join(TEMP, f); require(p).ready = async () => 0; }
