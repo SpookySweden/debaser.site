@@ -1,7 +1,7 @@
 /**
  * GROUND SHADOWS, the far reach (docs/lanes/ground-shadows/BRIEF.md): hills and walls of rock shade the land, one another and all that stands on it, with no limit but the horizon.
  *
- * Over every place lies the shadow's upper edge: so high one must stand there to see the middle of the sun over the land. It is told by walking the land's own heights toward the sun, twice as far with every step (seven steps are 128 samples), in four nets
+ * Over every place lies the shadow's upper edge: so high one must stand there to see the middle of the sun over the land. It is told by walking the land's own heights toward the sun, twice as far with every step (seven steps are 128 samples), in five nets
  * laid one round the other; where a finer one ends it goes on in the coarser. So a cell asks once, at any distance, on the ground or in a tree's top. All of it in the level frame of a place near the eye, where the ball bends away under it and
  * the sun's rays are straight and all alike.
  *
@@ -17,7 +17,7 @@ import { Opening, squareAt } from './air-lit';
 import { CORE, EDGE, RADIUS, SIDE, dot, facePoint, type Square, type Three } from './squares';
 
 /** Samples along a net; metres from one to the next; the ladder's levels its heights are read from, the coarser ones first, for where the finest isn't there yet. */
-const N = 512, NETS = [{ step: 0.375, levels: [8, 9] }, { step: 1.5, levels: [6, 7, 8] }, { step: 12, levels: [5, 6] }, { step: 96, levels: [3, 4, 5] }] as const, STEPS = 7, FIRST = 0.8;
+const N = 512, NETS = [{ step: 0.375, levels: [8, 9] }, { step: 1.5, levels: [6, 7, 8] }, { step: 12, levels: [5, 6] }, { step: 96, levels: [3, 4, 5] }, { step: 768, levels: [3, 4] }] as const, STEPS = 7, FIRST = 0.8;
 /** A place is asked so many samples toward the sun of itself: the finest net, the others. */
 const ASIDE = [0.5, 1.25] as const;
 /** How far from a net's middle it may be asked; toward the sun it is walked 128 samples: together they never leave it. */
@@ -29,6 +29,9 @@ export const crownOf = (cover: number): number => { const needles = cover >= 128
 /** Round a prepared landing trees stand one by one: from how far off it the crowns' height comes in, and is whole. */
 const SINGLE = [420, 480] as const;
 const num = (v: number): string => (Number.isInteger(v) ? `${v}.0` : `${v}`);
+/** HIGHER UP (point 4): all of it stands whole up to the first height over the ground and is gone at the second, by the height's logarithm; and from what height on the finest net, and the next, is no longer kept, for nobody sees so little. */
+const WHOLE = 9_000, OUT = 40_000, SPARED = [900, 4000] as const;
+export const farStrength = (up: number): number => { const t = Math.min(1, Math.max(0, Math.log(OUT / Math.max(1, up)) / Math.log(OUT / WHOLE))); return t * t * (3 - 2 * t); };
 const HIGH = '#version 300 es\nprecision highp float; precision highp sampler2D;\n';
 const PUTV = `${HIGH}layout(location = 0) in vec4 aP; out vec2 vS; out vec2 vP; uniform vec3 uNet; void main() { vS = aP.zw; vP = aP.xy; gl_Position = vec4((aP.xy - uNet.xy) * uNet.z, 0, 1); }`;
 const PUTF = `${HIGH}in vec2 vS; in vec2 vP; uniform sampler2D uH; uniform highp usampler2D uC; uniform ivec3 uWhere; uniform vec2 uBare; uniform float uBase; out vec4 oC;
@@ -70,16 +73,21 @@ export class Far {
   private nets: Net[] = [];
   private now: Told[] | null = null; private was: Told[] | null = null; private glide = 1; private took = 1; private since = 0;
   /** What is being made: which sun, and the next step of it. */
-  private job: { sun: Three; light: Three; nets: Told[]; passes: Pass[]; step: number } | null = null;
-  private sun: Three = [0, 0, 0]; /** (...and in its frame's ways.) */ private lit: Three = [0, 0, 1];
+  private job: { sun: Three; nets: Told[]; passes: Pass[]; step: number } | null = null;
+  /** The sun it was told for, in its frame's ways, as low as the land is tall. */
+  private lit: Three = [0, 0, 1];
   /** The sun of this picture and the eye, in the ball's ways. */
-  private light: Three = [0, 0, 1]; private from: Three = [0, 0, 0];
+  private light: Three = [0, 0, 1]; private tall = 1; private from: Three = [0, 0, 0];
   /** Which land lies under the nets is asked anew when one has gone some metres, and three times a second. */
   private looked = 0; private eye: [number, number] = [0, 0];
   /** Where it stands now, and the landing made ready, if there is one (`Shade` says it). */
   frame: Frame | null = null; home: Frame | null = null;
   /** How far the eye opens to the shade (`air-lit.ts`), and seconds since the last picture. */
   readonly opening = new Opening(); dt = 1 / 60;
+  /** How much there is of the land's shade, so high up as the eye was last. */
+  strength = 0;
+  /** The finest net that is kept just now. */
+  private least = 0;
   constructor(readonly get: (l: number, f: number, i: number, j: number) => Square | null, readonly ask: (names: readonly string[]) => void) {}
   /** The frame for an eye there; null: its land hasn't come yet and there was none before. */
   private stand(at: Three): Frame | null {
@@ -123,7 +131,7 @@ export class Far {
     const net = this.nets[k], { step, levels } = NETS[k], every = step * 32, far = Math.max(Math.abs(x - net.x), Math.abs(y - net.y)); let nx = net.x, ny = net.y; if (net.heights === null || far > step * 40) { nx = Math.round(x / every) * every; ny = Math.round(y / every) * every; }
     const there: Square[] = [], lack: string[] = []; for (const l of levels) for (const name of this.over(g.F, l, nx, ny, (N / 2) * step)) { const [a, f, i, j] = name.split('/').map(Number), s = this.get(a, f, i, j); if (s !== null) there.push(s); else if (l === levels[levels.length - 1] || l === levels[0]) lack.push(name); }
     if (lack.length > 0) this.ask(lack); const name = `${nx},${ny},${there.map((s) => `${s.l}/${s.f}/${s.i}/${s.j}`).join()}`; if (name === net.name || there.length === 0) return false;
-    const { gl } = c; gl.bindFramebuffer(gl.FRAMEBUFFER, c.hf[k]); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.clearColor(-6000, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(c.put); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(c.at.uH, 0); gl.uniform1i(c.at.uC, 1); gl.uniform2f(c.at.uBare, g === this.home ? SINGLE[0] : 0, g === this.home ? SINGLE[1] : 0); gl.uniform3f(c.at.uNet, nx, ny, 2 / (N * step)); gl.uniform1f(c.at.uBase, g.base); gl.bindVertexArray(c.quad); for (const s of there) this.lay(c, s, g.F); gl.bindVertexArray(null);
+    const { gl } = c; gl.bindFramebuffer(gl.FRAMEBUFFER, c.hf[k]); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.clearColor(-30000, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(c.put); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(c.at.uH, 0); gl.uniform1i(c.at.uC, 1); gl.uniform2f(c.at.uBare, g === this.home ? SINGLE[0] : 0, g === this.home ? SINGLE[1] : 0); gl.uniform3f(c.at.uNet, nx, ny, 2 / (N * step)); gl.uniform1f(c.at.uBase, g.base); gl.bindVertexArray(c.quad); for (const s of there) this.lay(c, s, g.F); gl.bindVertexArray(null);
     net.x = nx; net.y = ny; net.name = name; net.heights = c.heights[k]; return true;
   }
 
@@ -149,20 +157,22 @@ export class Far {
     return this.rounds.t[k];
   }
 
-  /** One picture's share. `at`: the eye, metres from the world's middle; `light`: toward the sun, in the ball's ways. `whole`: if nothing is told yet, all of it now. */
-  prepare(gl: WebGL2RenderingContext, at: Three, light: Three, whole = false): void {
-    this.light = [light[0], light[1], light[2]]; this.from = [at[0], at[1], at[2]]; this.told.passes = 0; this.told.squares = 0; if (gl.isContextLost()) return; const c = this.start(gl), g = this.stand(at); if (g === null) return;
+  /** One picture's share. `at`: the eye, metres from the world's middle; `light`: toward the sun, in the ball's ways. `up`: metres over the ground; `tall`: how many times too tall the land is drawn. `whole`: if nothing is told yet, all of it now.
+   * (From high up the land is drawn too tall, and its shade is that of tall land: so the sun is told lower by as much, and the heights stay the true ones.) */
+  prepare(gl: WebGL2RenderingContext, at: Three, light: Three, up: number, tall: number, whole = false): void {
+    this.strength = farStrength(up); this.tall = tall; this.light = [light[0], light[1], light[2]]; if (this.strength <= 0) return; this.from = [at[0], at[1], at[2]]; this.told.passes = 0; this.told.squares = 0; if (gl.isContextLost()) return; const c = this.start(gl), g = this.stand(at); if (g === null) return;
     if (g !== this.frame) { this.frame = g; this.job = null; this.looked = 99; for (const n of this.nets) { n.heights = null; n.name = ''; } }
-    const x = dot(at, g.F[0]), y = dot(at, g.F[1]), sun: Three = [dot(light, g.F[0]), dot(light, g.F[1]), dot(light, g.F[2])]; this.opening.step(this.get, at, light, this.dt); if (sun[2] < -0.06) return;
+    const x = dot(at, g.F[0]), y = dot(at, g.F[1]), sun = lower([dot(light, g.F[0]), dot(light, g.F[1]), dot(light, g.F[2])], tall); this.opening.step(this.get, at, light, this.dt, up, tall); if (sun[2] < -0.06) return;
     // (`anew`: what is shown stands in another frame, or nothing is shown: all of it is told. A finer net whose land hasn't come is left out until it has.)
-    this.since += 1; const moved: number[] = [], anew = this.now === null || this.now[0].frame !== g; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, g, k, x, y)) moved.push(k); }
-    let first = NETS.length; while (first > 0 && this.nets[first - 1].heights !== null) first -= 1; if (first === NETS.length) return;
-    if (this.job === null && (moved.length > 0 || anew || dot(light, this.sun) < 0.9999998)) {
+    this.since += 1; const moved: number[] = [], kept_ = up > SPARED[1] ? 2 : up > SPARED[0] ? 1 : 0, anew = this.now === null || this.now[0].frame !== g || (this.job === null && kept_ < this.least); this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = kept_; k < NETS.length; k += 1) if (this.settle(c, g, k, x, y)) moved.push(k); }
+    let first = NETS.length; while (first > kept_ && this.nets[first - 1].heights !== null) first -= 1; if (first === NETS.length) return;
+    if (this.job === null && (moved.length > 0 || anew || kept_ > this.least || dot(sun, this.lit) < 0.9999998)) {
+      this.least = kept_;
       // (Dug by hand: only the finest net has changed, and it is told at once.)
       const some = this.fell && !anew && moved.length === 1 && moved[0] === 0 && first === 0, passes: Pass[] = []; for (let k = NETS.length - 1; k >= first; k -= 1) { if (some && k > 0) continue; for (let n = moved.includes(k) || anew ? 0 : WAYS; n < WAYS + STEPS + 2; n += 1) passes.push([k, n]); }
-      this.job = { sun: some ? this.lit : sun, light: some ? this.sun : this.light, nets: this.nets.map(({ x: a, y: b }, k) => (some && k > 0 ? (this.now as Told[])[k] : { x: k < first ? NOWHERE : a, y: b, layer: [0, 1, 2].find((l) => l !== this.now?.[k].layer && l !== this.was?.[k].layer) ?? 0, frame: g })), passes, step: 0 }; }
-    // (Three layers: the last told, the new, and the one being made, which nobody reads yet. A sun that runs is followed faster.)
-    if (this.job !== null) { const all = this.job.passes.length, once = (whole && this.now === null) || this.fell; const fast = dot(light, this.sun) < 0.99997 ? 3 : 1; let left = once ? all : this.most * fast; while (left > 0 && this.job.step < all) { this.pass(c); left -= 1; } if (this.job.step >= all) { this.was = this.now; this.now = this.job.nets; this.sun = this.job.light; this.lit = this.job.sun; this.glide = this.was === null || once ? 1 : 0; this.fell = false; this.took = Math.max(1, Math.min(30, this.since)); this.since = 0; this.job = null; this.told.whole += 1; } }
+      this.job = { sun: some ? this.lit : sun, nets: this.nets.map(({ x: a, y: b }, k) => (some && k > 0 ? (this.now as Told[])[k] : { x: k < first ? NOWHERE : a, y: b, layer: [0, 1, 2].find((l) => l !== this.now?.[k].layer && l !== this.was?.[k].layer) ?? 0, frame: g })), passes, step: 0 }; }
+    // (Three layers: the last told, the new, and the one being made, which nobody reads yet. A sun that runs is followed faster, and the first of all is made fastest.)
+    if (this.job !== null) { const all = this.job.passes.length, once = (whole && this.now === null) || this.fell; const fast = this.now === null ? 4 : !anew && dot(sun, this.lit) < 0.99997 ? 3 : 1; let left = once ? all : this.most * fast; while (left > 0 && this.job.step < all) { this.pass(c); left -= 1; } if (this.job.step >= all) { this.was = this.now; this.now = this.job.nets; this.lit = this.job.sun; this.glide = this.was === null || once ? 1 : 0; this.fell = false; this.took = Math.max(1, Math.min(30, this.since)); this.since = 0; this.job = null; this.told.whole += 1; } }
     if (this.glide < 1) this.glide = Math.min(1, this.glide + 1 / this.took);
   }
   private readonly out = new Float32Array(NETS.length * 8); private readonly rows = new Float32Array(12);
@@ -172,14 +182,16 @@ export class Far {
     const A = this.now[0].frame, B = was[0].frame; for (let i = 0; i < 3; i += 1) { for (let j = 0; j < 3; j += 1) this.rows[i * 4 + j] = A === B ? Number(i === j) : dot(B.F[i], A.F[j]); this.rows[i * 4 + 3] = A === B ? 0 : dot(B.F[i], A.F[2]) * (RADIUS + A.base) - (i === 2 ? RADIUS + B.base : 0); }
     return { texture: this.card.out, nets: this.out, glide: this.glide, still: A === B && was.every((n, k) => n.x === (this.now as Told[])[k].x && n.y === (this.now as Told[])[k].y), frame: A, was: this.rows };
   }
-  /** All that `FAR_WORDS` asks, for a program in use. `into`: from the ball's ways into the program's own (null: they are the ball's); `disc`: half the sun's width as a slope; `strength`: how much of all this there is. False: nothing is known yet, and it says so. */
-  put(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, into: ((v: Three) => Three) | null, disc: number, unit: number, strength: number): boolean {
-    gl.uniform1f(at.uOpens, 1 + (this.opening.now - 1) * strength);
+  /** All that `FAR_WORDS` asks, for a program in use. `into`: from the ball's ways into the program's own (null: they are the ball's); `disc`: half the sun's width as a slope. False: nothing is known yet, and it says so. */
+  put(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, into: ((v: Three) => Three) | null, disc: number, unit: number): boolean {
+    gl.uniform1f(at.uOpens, 1 + (this.opening.now - 1) * this.strength); gl.uniform1f(at.uFarTall, this.tall);
     const t = this.tell(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t?.texture ?? null); gl.activeTexture(gl.TEXTURE0); if (t === null) { gl.uniform4f(at.uFarHow, 0, 0, 1, 0); return false; }
-    const { F, base } = t.frame, s = F.map((v) => dot(this.light, v)), l = Math.max(1e-3, Math.hypot(s[0], s[1])), tan = s[2] / l; F.forEach((v, k) => { const a = into === null ? v : into(v), n = (['uGx', 'uGy', 'uGz'] as const)[k]; if (at[n]) gl.uniform4f(at[n] as WebGLUniformLocation, a[0], a[1], a[2], dot(this.from, v) - (k === 2 ? RADIUS + base : 0)); });
+    const { F, base } = t.frame, s = lower([dot(this.light, F[0]), dot(this.light, F[1]), dot(this.light, F[2])], this.tall), l = Math.max(1e-3, Math.hypot(s[0], s[1])), tan = s[2] / l; F.forEach((v, k) => { const a = into === null ? v : into(v), n = (['uGx', 'uGy', 'uGz'] as const)[k]; if (at[n]) gl.uniform4f(at[n] as WebGLUniformLocation, a[0], a[1], a[2], dot(this.from, v) - (k === 2 ? RADIUS + base : 0)); }); gl.uniform1f(at.uFarBase, base);
     gl.uniform4fv(at.uFarNets, t.nets); gl.uniform4fv(at.uFarWas, t.was); gl.uniform4f(at.uFarHow, t.still ? 1 : 0, 0, t.glide, disc * (1 + tan * tan)); gl.uniform3f(at.uFarSun, s[0] / l, s[1] / l, tan); return true;
   }
 }
+/** A sun as low over the true land as it stands over the tall one. */
+const lower = (s: Three, tall: number): Three => { const z = s[2] / tall, l = Math.sqrt(s[0] * s[0] + s[1] * s[1] + z * z); return [s[0] / l, s[1] / l, z / l]; };
 /** Where a net lies whose land hasn't come: nobody asks there. */
 const NOWHERE = 1e9;
 /**
@@ -187,12 +199,13 @@ const NOWHERE = 1e9;
  * uFar: the edges; uFarNets: their middles and layers, the last told and the new; uFarHow: x whether the nets lie where they lay, z how far the new has come in, w the sun's half width over how high it stands; uFarSun: toward the sun, one metre along the ground and what a ray rises on it. uFarWas: from the new one's frame into the last one's. uGx, uGy, uGz: from the eye into the new one's.
  */
 const M = NETS.length;
-export const FAR_WORDS = `uniform highp sampler2DArray uFar; uniform vec4 uFarNets[${M * 2}]; uniform vec4 uFarHow, uFarWas[3], uGx, uGy, uGz; uniform vec3 uFarSun; const float FAR_STEP[${M}] = float[${M}](${NETS.map((n) => num(n.step)).join(', ')}); float farOpen = 1.0;
+export const FAR_WORDS = `uniform highp sampler2DArray uFar; uniform vec4 uFarNets[${M * 2}]; uniform vec4 uFarHow, uFarWas[3], uGx, uGy, uGz; uniform vec3 uFarSun; uniform float uFarTall, uFarBase; const float FAR_STEP[${M}] = float[${M}](${NETS.map((n) => num(n.step)).join(', ')}); float farOpen = 1.0;
 vec4 farEdge(int a, vec2 at) { vec4 n = uFarNets[a]; return texture(uFar, vec3((at - n.xy) / (FAR_STEP[a % ${M}] * ${N}.0) + 0.5, n.z)); }
-vec3 inLand(vec3 r) { return vec3(dot(uGx.xyz, r) + uGx.w, dot(uGy.xyz, r) + uGy.w, dot(uGz.xyz, r) + uGz.w); }
+/* (A place on land drawn uFarTall times too tall stands at its true height here.) */
+vec3 inLand(vec3 r) { vec3 w = vec3(dot(uGx.xyz, r) + uGx.w, dot(uGy.xyz, r) + uGy.w, dot(uGz.xyz, r) + uGz.w); if (uFarTall > 1.0) { float sea = -uFarBase - dot(w.xy, w.xy) / ${2 * RADIUS}.0; w.z = sea + (w.z - sea) / uFarTall; } return w; }
 /* (Asked a sample or so along the sun's own way: else a steep wall would lie in the shade of its own sample. What is nearer than that the skins and the near square tell.) */
 /* (Where only the sun has gone on, the edge itself glides from the last told to the new: uFarHow.x. Where the nets have moved, or stand in another frame, each is asked as it was shown, and the one fades into the other: their edges lie in the same place.) */
-vec2 farLit1(vec3 w, int from, int k) { w += uFarSun * FAR_STEP[k] * (k == 0 ? ${num(ASIDE[0])} : ${num(ASIDE[1])}); vec4 e = farEdge(from + k, w.xy); if (from > 0 && uFarHow.x > 0.5 && uFarHow.z < 1.0) e = mix(farEdge(k, w.xy), e, uFarHow.z); float s = FAR_STEP[k], soft = min(e.y, 320.0 + 0.2 * e.y) * uFarHow.w + 0.03 * s; /* (From 400 m on the half-shade widens five times more slowly than the sun makes it: a choice for the eye, for one great edge has to stay an edge, and a wood's crowns be seen in it.) */ return vec2(smoothstep(-soft, soft, w.z + e.w - e.x + 0.08 * s), e.z); }
+vec2 farLit1(vec3 w, int from, int k) { w += uFarSun * FAR_STEP[k] * (k == 0 ? ${num(ASIDE[0])} : ${num(ASIDE[1])}); vec4 e = farEdge(from + k, w.xy); if (from > 0 && uFarHow.x > 0.5 && uFarHow.z < 1.0) e = mix(farEdge(k, w.xy), e, uFarHow.z); float s = FAR_STEP[k], soft = min(e.y, 320.0 + 0.2 * e.y) * uFarHow.w + 0.03 * s; /* (From 400 m on the half-shade widens five times more slowly than the sun makes it: a choice for the eye, for one great edge has to stay an edge, and a wood's crowns be seen in it.) */ return vec2(smoothstep(-soft, soft, w.z + e.w - e.x + min(0.08 * s, 20.0)), e.z); }
 vec2 farAll(vec3 w, int from) { for (int k = 0; k < ${M}; k += 1) { vec2 a = abs(w.xy - uFarNets[from + k].xy); float x = max(a.x, a.y) / (FAR_STEP[k] * 120.0); if (x >= 1.0) continue; vec2 l = farLit1(w, from, k); if (x > 0.85) l = mix(l, k + 1 < ${M} ? farLit1(w, from, k + 1) : vec2(1), (x - 0.85) / 0.15); return l; } return vec2(1); }
 /* (What of the sky the land leaves the place is told along with it: farOpen.) */
 float farLit(vec3 w) { if (uFarHow.w <= 0.0) return 1.0; vec2 l = farAll(w, ${M}); if (uFarHow.z < 1.0 && uFarHow.x < 0.5) l = mix(farAll(vec3(dot(uFarWas[0].xyz, w) + uFarWas[0].w, dot(uFarWas[1].xyz, w) + uFarWas[1].w, dot(uFarWas[2].xyz, w) + uFarWas[2].w), 0), l, uFarHow.z); farOpen = l.y; return l.x; }

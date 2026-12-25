@@ -110,7 +110,7 @@ export class Shade {
   prepare(gl: WebGL2RenderingContext, eye: Eye, E: Three, ahead: Three, floor: number, sun: Three, light: Three, list: (way: Way) => number, draw: Draw, cast: ((way: Way) => number) | null): void {
     const c = this.start(gl), told = this.told; told.faces = 0; told.passes = 0; told.near = told.middle = told.far = false; const up = Math.max(1, E[2] - floor); this.sun = sun; this.eye = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), dot(eye.at, this.F[2]) - RADIUS];
     this.strength = this.on ? strengthAt(up) : 0; if (!this.on || up > HIGHEST) return; if (sun[2] < -0.02) { this.roof.prepare(gl); return; }
-    this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ this.far.prepare(gl, eye.at, light, now); told.far = true; told.passes = this.far.told.passes; for (const r of [this.near, this.middle]) r.tick();
+    this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ this.far.prepare(gl, eye.at, light, up, eye.tall, now); told.far = true; told.passes = this.far.told.passes; for (const r of [this.near, this.middle]) r.tick();
     // THE NEAR SQUARE lies round one's feet, a little ahead, wider by steps the higher one is. Turning the head hardly moves it.
     const low = Math.max(sun[2], 0.03), S: Three = [sun[0], sun[1], low], l = Math.hypot(...S), way = wayOf(S.map((v) => v / l) as Three), step = 2 ** Math.max(0, Math.ceil(Math.log2(up / 7) * 2) / 2), wide = NEAR_REACH * step, flat = Math.hypot(ahead[0], ahead[1]) || 1, on = Math.min(wide * 0.45, wide), feet: Three = [E[0] + (ahead[0] / flat) * on, E[1] + (ahead[1] / flat) * on, floor];
     const stands = (r: Reach, w: number, at: Three, may: number): boolean => { const g = r.job?.way ?? r.now?.way; return g !== undefined && g.wide === w && Math.hypot(g.middle[0] - at[0], g.middle[1] - at[1]) < may && Math.abs(g.middle[2] - at[2]) < w && dot(g.to, way.to) > 0.9999998; };
@@ -135,12 +135,13 @@ export class Shade {
   private readonly rows = new Float32Array(48);
   /** All that `shade-words.ts` asks, for a program that is in use. `axes`: the frame's east, north and up in the program's own ways (null: they are the frame's own). `back`: what the lit ground throws back. */
   tell(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, land: boolean, back: ArrayLike<number>): void {
-    const c = this.card, far = this.far.tell() !== null, ready = this.sun[2] < -0.02 || (far && this.near.now !== null && this.middle.now !== null), out = (v: Three): Three => (land ? ([0, 1, 2].map((k) => v[0] * this.F[0][k] + v[1] * this.F[1][k] + v[2] * this.F[2][k]) as Three) : v), E = this.eye, day = this.sun[2] >= -0.02 && this.near.now !== null && this.middle.now !== null;
-    gl.uniform4f(at.uShadeOn, c === null || !ready ? 0 : this.strength, day ? 1 : 0, this.disc, 0); places(gl, at); if (c === null) return;
+    const c = this.card, far = this.far.tell() !== null, ready = this.sun[2] < -0.02 || (far && this.near.now !== null && this.middle.now !== null), high = this.strength <= 0, out = (v: Three): Three => (land ? ([0, 1, 2].map((k) => v[0] * this.F[0][k] + v[1] * this.F[1][k] + v[2] * this.F[2][k]) as Three) : v), E = this.eye, day = this.sun[2] >= -0.02 && (high || (this.near.now !== null && this.middle.now !== null));
+    /* (From higher up the squares count for nothing and are no longer waited for; the land's shade stays.) */
+    gl.uniform4f(at.uShadeOn, c === null || (high ? !far && day : !ready) ? 0 : this.on ? this.far.strength : 0, day ? 1 : 0, this.disc, this.strength); places(gl, at); if (c === null) return;
     [out([1, 0, 0]), out([0, 1, 0]), out([0, 0, 1])].forEach((a, k) => { const n = (['uFx', 'uFy', 'uFz'] as const)[k]; if (at[n]) gl.uniform4f(at[n] as WebGLUniformLocation, a[0], a[1], a[2], E[k] - (k === 2 ? this.base : 0)); }); if (at.uBack) gl.uniform3f(at.uBack, back[0], back[1], back[2]);
     const V = this.rows, layers = [0, 0, 0, 0], sizes = [1, 1, 1, 1], deeps = [1, 1, 1, 1]; [this.near.was, this.near.now, this.middle.was, this.middle.now].forEach((g0, k) => { const r = k < 2 ? this.near : this.middle, g = g0 ?? r.now; if (g === null) return; const { way, layer } = g, d = [way.middle[0] - E[0], way.middle[1] - E[1], way.middle[2] - (E[2] + (E[0] * E[0] + E[1] * E[1]) / (2 * RADIUS))]; layers[k] = layer; sizes[k] = way.wide; deeps[k] = way.deep; [way.su, way.sv, way.to].forEach((a, m) => { const s = m < 2 ? 0.5 / way.wide : -0.5 / way.deep, o = out(a); for (let q = 0; q < 3; q += 1) V[k * 12 + m * 4 + q] = o[q] * s; V[k * 12 + m * 4 + 3] = 0.5 - (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * s; }); });
     gl.uniform4fv(at.uSq, V); gl.uniform4f(at.uSqLayer, layers[0], layers[1], layers[2], layers[3]); gl.uniform4f(at.uSqWide, sizes[0], sizes[1], sizes[2], sizes[3]); gl.uniform4f(at.uSqDeep, deeps[0], deeps[1], deeps[2], deeps[3]); gl.uniform2f(at.uSqGlide, this.near.glide, this.middle.glide);
-    this.far.put(gl, at, land ? null : (v) => [dot(v, this.F[0]), dot(v, this.F[1]), dot(v, this.F[2])], this.disc, 12, this.strength);
+    this.far.put(gl, at, land ? null : (v) => [dot(v, this.F[0]), dot(v, this.F[1]), dot(v, this.F[2])], this.disc, 12);
     [c.shade[0], c.shade[1], c.shade[0], c.shade[1]].forEach((t, k) => { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.bindSampler(8 + k, k < 2 ? c.compare : c.raw); }); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.roof.texture); gl.activeTexture(gl.TEXTURE0);
   }
   /** Nothing of it is left bound. */
@@ -151,8 +152,8 @@ export const HIGHEST = 2600;
 export const strengthAt = (up: number): number => Math.min(1, Math.max(0, (1300 - up) / 700));
 /** THE LAND'S SHADE ALONE, for the land's program where nothing near is made ready (`round.ts`): the squares and the sheet of leaves are told to lie nowhere. `high`: how high the sun stands there, as its sine. */
 const NONE = new Float32Array(48);
-export function bare(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, far: Far, strength: number, high: number, back: ArrayLike<number>): void {
-  places(gl, at); const day = high >= -0.02, known = far.put(gl, at, null, DISC, 12, strength); gl.uniform4f(at.uShadeOn, known || !day ? strength : 0, day ? 1 : 0, DISC, 0); gl.uniform3f(at.uBack, back[0], back[1], back[2]);
+export function bare(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, far: Far, on: boolean, high: number, back: ArrayLike<number>): void {
+  places(gl, at); const day = high >= -0.02, known = far.put(gl, at, null, DISC, 12); gl.uniform4f(at.uShadeOn, on && (known || !day) ? far.strength : 0, day ? 1 : 0, DISC, 0); gl.uniform3f(at.uBack, back[0], back[1], back[2]);
   gl.uniform4fv(at.uSq, NONE); gl.uniform2f(at.uSqGlide, 1, 1); for (const n of ['uFx', 'uFy', 'uFz']) if (at[n]) gl.uniform4f(at[n] as WebGLUniformLocation, 0, 0, 0, 1e9);
 }
 /** What the lit ground and the leaves about a place throw back, where no sky reaches: the meadow's own ink in the light there is. */

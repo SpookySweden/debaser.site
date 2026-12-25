@@ -12,6 +12,9 @@
 6. **The half-shade is narrower than the sun makes it** beyond 400 m: at 2.6 km 8 m wide instead of 24. A choice for the eye, for the goal asks for an edge.
 7. **Beside a wood's rim, nearer than a sample and a half of the net there** (18 m within 1.4 km, 144 m beyond), a wood's shade is missing. `check-ground-shadows.cjs` HILLS counts such places by themselves now (6 to 57 of some 1,500); without that it stood at 6 in 100 at a sun of 8 degrees. That is the one claim of the older lane I changed.
 
+8. **From 3 and 15 km the eye sees almost no difference.** The brief says those views have no shade; they had the skins' own, and at these two places little lies in shade from up there (3 and 6 in 100). What is won is the agreement on the way down, not a richer picture: the rows for 3 and 15 km stay far from their bars.
+9. **Far off, a fourth of the shaded places are missed from 3 and 15 km:** ridges narrower than the 768 m net's samples.
+
 ## Point 1: the land's shade without a prepared landing
 - `Far` belongs to the drawer now (`Round.far`), and the near things read the same one. Its frame stands on the middle of the ladder's 12 km square under the eye, so everybody there has the same; near the prepared landing (taken up within 8 km, left after 12) it is the landing's own, as before.
 - Eleven km from its middle a frame is left. The new one is made two passes a picture; until it is whole the old one is shown, turned into the new.
@@ -22,7 +25,7 @@
 |---|---|---|
 | RAY: at the town, 1,500 places out to 9 km, three suns, no near things | 0.5 to 1.5 in 100 otherwise than a ray walked step by step | the old switch-off: no shade; the frame 200 m aside: 7 to 9 in 100 |
 | GOES: 20 km sideways, one change of frame | no picture without shade; no place falls clearly otherwise from one picture to the next (before point 3: 1.5 in 100, wherever a net moved) | the old frame read as the new: 95 in 100; the old thrown away: 23 pictures without |
-| GOES: down from 2.6 km | none without, nothing moves | (from 40 km: with point 4) |
+| GOES: down from 38 km | no picture without shade; at the most 0.1 in 100 fall otherwise | as above |
 
 See `stills/point-1.png`: the bar, the line before, now.
 
@@ -51,5 +54,18 @@ See `stills/point-3.png`.
 ## The gold (feedback of 12:46Z, 1)
 The line's own sun ink at 8 degrees is gold already (0.94, 0.80, 0.61). What greyed the wall was point 2: the sky's blue, opened 1.88 times, lay on the sunlit half too. Now the eye's opening goes to the light that rules at a place: the sky's in the shade; where the sun falls the sky gets 1.1, and the sun's own light 0.4 of what the sky was spared (`GOLD`, `opened`). Red against blue on the wall: 1.22 in the sun, 0.86 in the shade; without it 1.11. In SEES, with a planted fault. The rock itself is mauve, so it goes tan, not the yellow of the bar's grass.
 Of the other two: the edge came with point 3; the bank isn't lighter than it was.
+
+## Point 4: the same shade higher up
+- The land's shade has a strength of its own: whole to 9 km over the ground, out by 40, by the height's logarithm. What stands near keeps the old one (600 to 1,300 m).
+- A fifth net of 768 m a sample, out to 92 km. From 900 m up the finest net is no longer kept, from 4 km the next, so there are never more than five to make.
+- **Land drawn too tall throws a tall land's shade.** From 200 m up the drawer makes the land taller (1.25 times at 4 km), and the shade was asked at true heights: at 1,300 m it stood some 90 m too low over the landing. Now the sun is told lower by as much and heights are read true. (That was wrong before this lane too, only faded.)
+- The sixteen places of the eye's opening lie as far round as the eye is high.
+- **Found by the older lane's ARRIVE:** the first making ran three times too slowly and then came all in one picture (42 passes; the bound is 8). Cured, and pushed only after.
+
+| Claim | Found | Its fault, planted |
+|---|---|---|
+| HIGH: a ray over the land as tall as it is drawn, out to 60 km | from 3 km 0.8 in 100 otherwise, from 15 km 1.8; 20 of 83 and 42 of 139 shaded places missed | the tall land taken for the true: 85 missed; no fifth net: 72 |
+
+See `stills/point-4.png`.
 
 **Lines touched in shared files.** `round.ts`: imports; `far`; second line of `lost`; first line of `prepare` (and `far.dt`); `shadeFor`, `thrown`, `shaded`; two lines in `draw`; the last line of `land`. `words.ts`: in `landF` the two lines under "What stands on the land", and the sun's share of `c`. `near-words.ts`: `farLit(inLand(r))` in the stones, `uOpens` in the water's `li`, `opened` in `inked`. `near.ts`: imports, `far`, `uOpens` where there is no shade, `shaded`, the call of `shade.prepare`, `back`.
