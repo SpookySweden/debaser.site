@@ -1,0 +1,3 @@
+# lay.sh <run> <folder's worktree>: the page built in that run, laid out on I:
+P=/i/DEBASER/sessions/thinkers/SWIFT-GROUND; W=$2; rm -rf $P/fetch; mkdir -p $P/fetch; for k in 1 2 3 4 5; do gh run download $1 -R SpookySweden/debaser.site -D "$(cygpath -m $P/fetch)" >/dev/null 2>&1 && break; rm -rf $P/fetch/*; sleep 15; done
+G=$(find $P/fetch -name page.tgz | head -1); test -s "$G" || { echo NOT FETCHED; exit 1; }; rm -rf $P/page/.next; tar xzf "$G" -C $P/page --exclude='.next/node_modules'; for f in next.config.ts package.json postcss.config.mjs tsconfig.json; do cp $W/$f $P/page/$f; done; rm -rf $P/page/public; cp -r $W/public $P/page/public; rm -rf $P/fetch; echo "laid out"

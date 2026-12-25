@@ -1,0 +1,3 @@
+// WHAT IS LACKING: puts used.js into the line's whole package -> out/lacks.html
+const fs = require('node:fs'), path = require('node:path'), here = (f) => path.join(__dirname, f), t = fs.readFileSync(here(process.argv[2] ?? 'out/line-page.html'), 'utf8'), a = t.lastIndexOf('<script>') + 8, b = t.lastIndexOf('</script>'), old = t.slice(a, b), cut = old.indexOf('// The script of the table goes here'); if (cut < 0) throw new Error('the page is not as it was');
+fs.writeFileSync(here('out/lacks.html'), t.slice(0, a) + old.slice(0, cut) + fs.readFileSync(here('common.js'), 'utf8') + `(async () => {${fs.readFileSync(here('lacks.js'), 'utf8')}})().catch((e) => { put('IT STOPPED: ' + (e && e.stack)); say('finished, badly'); });` + t.slice(b)); console.log('written');
