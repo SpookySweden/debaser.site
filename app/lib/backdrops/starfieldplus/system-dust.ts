@@ -120,7 +120,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.max
 const GRAINS = { many: 6000, room: 230, light: 190, more: 0.8 };
 export const RUNGS = 512;
 const SOFTER = 5;
-export type Dust = { system: StarSystem | null; gear: number; /** How much there is of it, as the table was made. */ much: number; /** How far the eye has opened to it (1: not at all). */ open: number; far: number; thin: Float32Array; /** The same, each softer than the last by twice as much: for a disc so far off that a tile of the sheet is wider than its lanes (or they broke into dashes). */ soft: Float32Array[]; /** The plane it lies in at each rung (its normal): that of the worlds nearest there. */ plane: Float32Array; /** How far those lean from the middle one, at the most. */ lean: number; nx: number; ny: number; nz: number; /** Its grains (`GRAINS`), three places and a light each, in the numbers its table is told in. */ grains: Float32Array; /** Its light as summed last, and what from (`SAME`): while nothing of that changes it isn't summed again. */ last: { from: Float64Array; r: Float32Array } | null };
+export type Dust = { system: StarSystem | null; gear: number; /** How much there is of it, as the table was made. */ much: number; /** How far the eye has opened to it (1: not at all). */ open: number; far: number; thin: Float32Array; /** The same, each softer than the last by twice as much: for a disc so far off that a tile of the sheet is wider than its lanes (or they broke into dashes). */ soft: Float32Array[]; /** The plane it lies in at each rung (its normal): that of the worlds nearest there. */ plane: Float32Array; /** How far those lean from the middle one, at the most. */ lean: number; nx: number; ny: number; nz: number; /** Its grains (`GRAINS`), three places and a light each, in the numbers its table is told in. */ grains: Float32Array; /** Its light as summed last, and what from (`SAME`): while nothing of that changes it isn't summed again. */ last: { from: Float64Array; r: Float32Array; stood: number } | null };
 /** How much dust a system of so many years (in the book's steps of 42 million) has left: most is ground up and gone in its first few hundred million; what its belts still grind stays, a few hundredths. */
 export const dustLeft = (steps: number): number => 1 / (1 + Math.max(0, steps) / 3) + 0.012;
 export const newDust = (): Dust => ({ system: null, gear: 0, much: 0, open: 1, far: 0, thin: new Float32Array(RUNGS + 2), soft: Array.from({ length: SOFTER }, () => new Float32Array(RUNGS + 2)), plane: new Float32Array((RUNGS + 2) * 3), lean: 0, nx: 0, ny: 1, nz: 0, grains: new Float32Array(GRAINS.many * 4), last: null });
@@ -272,7 +272,7 @@ export function grainedOf(dust: Dust, sx: number, sy: number, sz: number): numbe
 }
 /**
  * Its even light stands while the view has turned, and its sun moved, by less than so many cells, and the eye opened by less than such a share: it is told by corners four and eight cells apart, and a view at rest drifts round its sun by
- * four tenths of a cell a picture. (Its grains move at every picture.)
+ * four tenths of a cell a picture. For one picture more, never longer: where the view only crept it stood, and then all of it hopped at once (`standsYet` in `sky-band.ts`).
  */
 export const SAME = { cells: 0.75, open: 0.004 };
 /** For a check: what the last picture's dust was worked from. */
@@ -298,7 +298,10 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   sheet.ink = ink;
   const first = system.planets[0].a * gear;
   const from = [camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, camera.focal, w, h, tile, ink, sx, sy, sz, dust.open, system.radius], { last } = dust;
-  if (last !== null && last.r.length === red.length && from.every((v, n) => n < 9 ? Math.abs(v - last.from[n]) * camera.focal < SAME.cells : n < 14 ? v === last.from[n] : n < 17 ? Math.abs(v - last.from[n]) * camera.focal < away * SAME.cells : Math.abs(v / last.from[n] - 1) < SAME.open)) return void red.set(last.r);
+  if (last !== null && last.r.length === red.length && (last.stood === 0 || from.every((v, n) => n > 16 || v === last.from[n])) && from.every((v, n) => n < 9 ? Math.abs(v - last.from[n]) * camera.focal < SAME.cells : n < 14 ? v === last.from[n] : n < 17 ? Math.abs(v - last.from[n]) * camera.focal < away * SAME.cells : Math.abs(v / last.from[n] - 1) < SAME.open)) {
+    if (!from.every((v, n) => n > 16 || v === last.from[n])) last.stood += 1;
+    return void red.set(last.r);
+  }
   // (An eye grows used to the light where it is: far out from the sun the thin light there is as plain as the thick light near it.)
   const eye = 26 * dust.open * first * (Math.max(first, Math.min(far, away)) / first) ** 2.4;
   const high = -(sx * nx + sy * ny + sz * nz); // (the camera over the plane)
@@ -423,8 +426,8 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     const wanted = Math.max(1, Math.min(dark, (dust.open * (Math.exp(plain) - 1)) / Math.max(1e-6, Math.exp(most) - 1)));
     dust.open *= Math.exp(Math.max(-0.05, Math.min(0.05, Math.log(wanted / dust.open))));
   }
-  if (last !== null && last.r.length === red.length) { last.from.set(from); last.r.set(red); }
-  else dust.last = { from: Float64Array.from(from), r: red.slice() };
+  if (last !== null && last.r.length === red.length) { last.from.set(from); last.r.set(red); last.stood = 0; }
+  else dust.last = { from: Float64Array.from(from), r: red.slice(), stood: 0 };
   Object.assign(DUST_TOLD, { open: dust.open, away, far, first, high, gear, much, sum: told, fine: sheet === fine });
 }
 

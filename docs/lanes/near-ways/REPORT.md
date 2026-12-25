@@ -1,7 +1,10 @@
 # The near ways: report
 
-Branch `claude/near-ways`. One switch, `NEAR_WAYS.on` in `app/lib/backdrops/starfieldplus/near-ways.ts`, **off**; a part for each row beside it (`way`, `long`, `light`, `band`, `seam`, `pass`, `colour`, `dust`). Off, every picture is `main`'s, cell for cell. Which file does what: `docs/omega-files.md`, "The near ways".
+Branch `claude/near-ways`, **with `claude/true-worlds` in it since the third round: one lane from now on.** Two switches, `NEAR_WAYS.on` (`starfieldplus/near-ways.ts`) and `TRUE_WORLDS.on` (`true-worlds.ts`), **both off**; a part for each row beside the first (`way`, `long`, `light`, `band`, `seam`, `pass`, `colour`, `dust`). Off, every picture is `main`'s, cell for cell. Which file does what: `docs/omega-files.md`, "The near ways", "True worlds".
 
+# Third round: the band a sky, the dust seen flat, day all the way
+
+@@BODY@@
 # Second round: the seam, the heart, the grains, the night
 
 ## What is not right, or not known

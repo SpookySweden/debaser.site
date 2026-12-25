@@ -11,8 +11,10 @@ const SPECKS = 50_000;
 /** So many dealt a picture, till all are there. */
 const A_PICTURE = 2500;
 /** The light (of 255) at which every one is lit; and how much of the even light is left under them. */
-const FULL = 48;
+const FULL = 44;
 const EVEN = 0.33;
+/** From within they go by so much of the square of the light too: there is a little whichever way one looks, and by the light itself it lay as grain over half the picture. */
+const SQUARE = 0.5;
 /** ...and from outside, where the thick toward its sun is brighter than any line within: else all of a disc was thick alike, and its lanes were gone. */
 const FULL_OUT = 56;
 /** So many more stand by each, up to so many cells off, each with its own turn at being lit: grains, and none more to be turned with the view. From within the dust two; from outside, where a disc is small on the sky and was a few dots, all; one after the other, the last of them slowly. */
@@ -44,8 +46,8 @@ export function dustSpecks(pixels: Uint32Array, w: number, h: number, sheet: Fai
   if (ready === null) return;
   const { across, tile, r } = sheet, { many, cells, told } = fallenOf(ready, w, h, camera);
   const top = Math.max(ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255, 1), ir = (ink & 255) / top, ig = ((ink >>> 8) & 255) / top, ib = ((ink >>> 16) & 255) / top;
-  // (From outside: from beyond its edge, or high over its plane. There by the square of the light: its lanes and rings stand out so, as each is narrower than the grains lie apart.)
-  const outside = Math.max(smooth(0.5, 1, away / dust.far), smooth(0.1, 0.4, high / dust.far)), full = 1 / (FULL + (FULL_OUT - FULL) * outside);
+  // (From outside: from beyond its edge, or high over its plane. There wholly by the square of the light: its lanes and rings stand out so, as each is narrower than the grains lie apart.)
+  const outside = Math.max(smooth(0.5, 1, away / dust.far), smooth(0.1, 0.4, high / dust.far)), full = 1 / (FULL + (FULL_OUT - FULL) * outside), square = SQUARE + (1 - SQUARE) * outside;
   // (`dark`: four corners with so little light among them light none.)
   const by = inside * share, dark = (0.16 * outside) / full, shift = tile === 8 ? 3 : 2, beside = (BY_EACH.within + (BY_EACH.out - BY_EACH.within) * outside) * 5;
   for (let k = 0, i = 0; k < many; k += 1, i += 3) {
@@ -55,7 +57,7 @@ export function dustSpecks(pixels: Uint32Array, w: number, h: number, sheet: Fai
     if (p0 + p1 + q0 + q1 <= dark) continue;
     const du = tu - (tu | 0), dv = tv - (tv | 0), so = ((p0 * (1 - du) + p1 * du) * (1 - dv) + (q0 * (1 - du) + q1 * du) * dv) * full;
     // (Each comes up from nothing as the light on it grows.)
-    const up = (so * (1 + outside * (so - 1)) - told[i + 1]) * 8;
+    const up = (so * (1 + square * (so - 1)) - told[i + 1]) * 8;
     if (up > 0 && (kept === null || kept[at] === 0)) {
       const light = told[i] * by * (up < 1 ? up : 1), was = pixels[at];
       pixels[at] = (0xff000000 | (Math.max((was >>> 16) & 255, ib * light) << 16) | (Math.max((was >>> 8) & 255, ig * light) << 8) | Math.max(was & 255, ir * light)) >>> 0;
@@ -64,7 +66,7 @@ export function dustSpecks(pixels: Uint32Array, w: number, h: number, sheet: Fai
       const n = first + m, x2 = x + BESIDE[n], y2 = y + BESIDE[n + 1];
       if (x2 < 0 || y2 < 0 || x2 >= w || y2 >= h) continue;
       // (The light at one of the four corners about it, by its own two numbers the likelier the nearer: over many, the light between them.)
-      const near = r[((y2 + (BESIDE[n + 3] & (tile - 1))) >> shift) * across + ((x2 + (BESIDE[n + 3] >> 3 & (tile - 1))) >> shift)] * full, lit = (near * (1 + outside * (near - 1)) * 1024 - BESIDE[n + 2]) * 0.0078125;
+      const near = r[((y2 + (BESIDE[n + 3] & (tile - 1))) >> shift) * across + ((x2 + (BESIDE[n + 3] >> 3 & (tile - 1))) >> shift)] * full, lit = (near * (1 + square * (near - 1)) * 1024 - BESIDE[n + 2]) * 0.0078125;
       if (lit <= 0) continue;
       const at2 = y2 * w + x2;
       if (kept !== null && kept[at2] === 1) continue;
