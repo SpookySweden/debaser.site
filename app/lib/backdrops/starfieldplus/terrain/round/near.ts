@@ -8,8 +8,9 @@ import { BALL, BLADES, LEAF, NEAR_PROGRAMS } from './near-words';
 import { FEW, Shade, places, type Drawn, type Way } from './shade';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look, Source } from './round';
+import type { Held } from './things-held';
 
-export type Part = { what: 'stone' | 'tuft' | 'wood' | 'leaf'; x: number; y: number; size: number; from: number; n: number; /** The lowest and highest of it. */ lo: number; hi: number; /** The widest stone. */ most?: number; rank?: number; thin?: number; thick?: number[] };
+export type Part = { what: 'stone' | 'tuft' | 'wood' | 'leaf'; x: number; y: number; size: number; from: number; n: number; /** The lowest and highest of it. */ lo: number; hi: number; /** The widest stone. */ most?: number; rank?: number; thin?: number; thick?: number[]; /** How far a square that has just come has grown in, 0 to 1 (`things-held.ts`). */ come?: number };
 /** `at`: the place (a unit way) whose east, north and up the rows are told in; heights over the sea. `body`: eight numbers a thing, as floats. */
 /** `water`: running water's face, ten numbers a corner, seven corners across at each step (`lists.cjs` water); its stretches: first corner, steps, and the box round it. `reach`: how far round the place it goes. */
 export type Things = { at: Three; parts: Part[]; body: ArrayBuffer; water?: { body: ArrayBuffer; parts: number[][]; reach: number; level: number }; /** The parts cut into tiles, where the helper that made them has done it already (`call-up.ts`, cutTiles). */ cut?: Cut };
@@ -51,6 +52,8 @@ export class Near {
   private readonly F: readonly [Three, Three, Three];
   /** Our own copies: who digs changes how high and how low a part goes. */
   readonly parts: Part[];
+  /** THINGS ANYWHERE: who brings what stands here, square by square (null: all of it was there from the first). */
+  held: Held | null = null;
   /** Which of the things will be seen (`call-up.ts`). */
   readonly call: CallUp;
   private readonly rung: Rung = { full: 0, last: 0, leaf: 0, ball: RUNG.ball };
@@ -187,10 +190,11 @@ export class Near {
     }
     out.n = n; return out;
   }
-  private shaded(land: Source): Shade { return (this.shade ??= new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names))); }
+  private shaded(land: Source): Shade { if (this.shade === null) { this.shade = new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names)); if (this.held !== null) this.shade.roof = this.held.roof; } return this.shade; }
   private aim(way: Way): void { const S = this.sun; S.middle = way.middle; S.su = way.su; S.sv = way.sv; S.to = way.to; S.one = 1 / way.wide; }
   /** Before the land is drawn: what is in sight, and what is due of its shade. False: too far off for any of it. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, look: Look): boolean {
+    this.held?.prepare(gl, eye);
     this.told.faces = this.told.shade = this.told.draws = 0; this.told.by = {}; this.told.drewShade = this.told.near = false; this.lots.n = 0;
     const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) { this.warm(); this.early(gl); return false; }
     // (The frame is level where one landed; the ball bends away under it, which the card takes off again thing by thing.)

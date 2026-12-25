@@ -150,7 +150,7 @@ export class CallUp {
         else if (w === 'tuft') { let k = (last - far) / (last * 0.33); if (k <= 0) continue; if (k > 1) k = 1; need = (far > full ? far / full : 1) / Math.sqrt(k * k * (3 - 2 * k)); }
         else if (w === 'leaf') need = (far > 0.5 ? far : 0.5) / leafReach;
         else need = light ? least : (far > 0.5 ? far : 0.5) / px;
-        need *= 0.9995; // (The card reckons in shorter numbers.)
+        need *= 0.9995 / (l.part.come ?? 1); // (The card reckons in shorter numbers. `come`: a square that has just come, THINGS ANYWHERE.)
         const a = from[t], e = from[t + 1]; let lo = a, hi = e; if (R[lo] <= need) continue;
         if (R[e - 1] > need) lo = e; else { while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (R[mid] > need) lo = mid; else hi = mid; } lo += 1; }
         let step = far < 0.5 ? 0 : (Math.log2(far) * 2 + 2) | 0; if (step >= STEPS) step = STEPS - 1;
@@ -178,10 +178,12 @@ export class CallUp {
   lost(): void { this.card = null; }
   /** All rows to the card, and the buffer the lists will lie in. */
   begin(gl: WebGL2RenderingContext): WebGLBuffer {
-    const { rows } = this.cut, tall = rows.length / (ACROSS * 4), t = gl.createTexture() as WebGLTexture, list = gl.createBuffer() as WebGLBuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ACROSS, tall); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ACROSS, tall, gl.RGBA, gl.FLOAT, rows);
+    const { rows } = this.cut, tall = rows.length / (ACROSS * 4), t = gl.createTexture() as WebGLTexture, list = gl.createBuffer() as WebGLBuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ACROSS, tall); if (this.cut.tiles > 1 || this.parts.length > 1) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ACROSS, tall, gl.RGBA, gl.FLOAT, rows); // (THINGS ANYWHERE: an empty pool needn't be sent.)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, null); this.changed.length = 0; this.card = { gl, rows: t, list }; return list;
   }
   get buffer(): WebGLBuffer | null { return this.card?.list ?? null; }
+  /** THINGS ANYWHERE: rows laid into the cut from the `a`th thing on, `n` of them, onto the card, in whole stretches. */
+  rowsLaid(gl: WebGL2RenderingContext, a: number, n: number): void { const c = this.card; if (c === null || c.gl !== gl) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); for (let t = a * 2, e = (a + n) * 2; t < e;) { const x = t % ACROSS, w = Math.min(ACROSS - x, e - t), h = x === 0 && w === ACROSS ? Math.floor((e - t) / ACROSS) : 1; gl.texSubImage2D(gl.TEXTURE_2D, 0, x, (t - x) / ACROSS, w, h, gl.RGBA, gl.FLOAT, this.cut.rows, t * 4); t += w * h; } gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
   /** The last list to the card, and the rows of the tiles that were changed since, those alone. The rows are left bound at the sixth place. */
   send(gl: WebGL2RenderingContext, ids = true): void {
     const c = this.card; if (c === null) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); const { from, rows } = this.cut;

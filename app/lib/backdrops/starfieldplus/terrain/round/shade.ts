@@ -42,7 +42,7 @@ export type ShadeCard = { gl: WebGL2RenderingContext; shade: WebGLTexture[]; fra
 export type Draw = (list: Drawn, way: Way, size: number, middle: boolean) => number;
 
 export class Shade {
-  readonly near = new Reach(SIZE[0]); readonly middle = new Reach(SIZE[1]); readonly far: Far; readonly roof: Roof;
+  readonly near = new Reach(SIZE[0]); readonly middle = new Reach(SIZE[1]); readonly far: Far; roof: Pick<Roof, 'lost' | 'texture' | 'change' | 'early' | 'prepare'>;
   /** The most faces drawn into the squares in a picture. */
   most = 120_000;
   readonly told = { faces: 0, passes: 0, near: false, middle: false };

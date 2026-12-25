@@ -6,8 +6,10 @@
  * The line that starts the thread is in `land-boot.ts`, which Node never loads.
  */
 import { finerOf } from './finer';
-import { FLOATS, SIDE, cornersOf, kidsOf, makeNode, nameOf, type Node, type Square } from './squares';
+import { FLOATS, SIDE, cornersOf, kidsOf, makeNode, nameOf, type Node, type Square, type Three } from './squares';
 import type { Source } from './round';
+import { drawnLand, makeThings, middleOf, type Drawn, type Grown, type Things1 } from './things-made';
+import { cutTiles } from './call-up';
 
 /** The finest level that is grown and not made here. */
 export const GROWN = 8;
@@ -26,8 +28,10 @@ export function sideOf(S: Square): Side {
 }
 /** A node's corners, finished (`cornersOf`), and what they tell of the node. */
 export type Row = { row: Float32Array; base: number; low: number; high: number; off: [number, number] };
-export type LandAsked = { give?: Square; want?: string[] };
-export type LandMade = { name: string; square?: Square; row?: Row; /** It hasn't (or no more) the grown square of this name. */ lacks?: string };
+/** THINGS ANYWHERE: what stands there is asked of the same helpers: the names (`thingsName`), the first the most; in whose frame; the height their sheet is told from; and how many have come of this helper's (what is on its way isn't made again). */
+export type ThingsAsked = { at: Three; base: number; want: string[]; got: number };
+export type LandAsked = { give?: Square; want?: string[]; things?: ThingsAsked };
+export type LandMade = { name: string; square?: Square; row?: Row; things?: Things1; /** It hasn't (or no more) the grown square of this name. */ lacks?: string };
 
 /** A square's own place from its name; `C` before it: a node's. */
 const placeOf = (name: string): [number, number, number, number] => { const [a, f, i, j] = (name.charCodeAt(0) === 67 ? name.slice(1) : name).split('/'); return [Number(a), Number(f), Number(i), Number(j)]; };
@@ -43,7 +47,35 @@ export class LandHand {
   private readonly roots: Node[] = [0, 1, 2, 3, 4, 5].map((f) => makeNode(0, f, 0, 0, null));
   /** The most it keeps: finer squares (0.65 MB each where the layers are known), grown ones, nodes in its tree. */
   constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void, private readonly most = { made: 110, grown: 160 }) {}
+  /* ---- THINGS ANYWHERE: a slice of a job between two pieces of land. */
+  private things: ThingsAsked | null = null;
+  private doing: { name: string; steps: Generator<undefined, Things1> } | null = null;
+  private lands = new Map<string, { of: Square; land: Drawn; middle: Three }>();
+  private trees = new Map<number, Grown>();
+  /** The last that were finished, and how many ever. */
+  private ended: string[] = [];
+  private many = 0;
+  private hear(m: ThingsAsked): void { const was = this.things; this.things = m; if (this.doing !== null && (was === null || was.at.some((v, c) => v !== m.at[c]) || !m.want.includes(this.doing.name))) this.doing = null; const way = this.many - m.got; if (way > 0) { const out = this.ended.slice(-way); m.want = m.want.filter((n) => !out.includes(n)); } if (this.doing !== null) { const { name } = this.doing; m.want = m.want.filter((n) => n !== name); } }
+  /** So many milliseconds of what stands there. False: nothing is left. A job that fails gives none: the ground stays bare there. */
+  private stand(most: number): boolean {
+    const T = this.things; if (T === null) return false; const till = performance.now() + most;
+    while (performance.now() < till) {
+      const name = this.doing?.name ?? T.want.shift(); if (name === undefined) return false; let made: Things1 | null = null;
+      try {
+        if (this.doing === null) {
+          const [l, f, i, j] = placeOf(name.slice(2)), root = rootOf(l, f, i, j), [, , a, b] = placeOf(root), S = this.square(GROWN, f, a, b); if (S === null) continue; if (S.layers === undefined || S.stands === undefined) { made = { name, parts: [], cut: cutTiles({ parts: [], body: new ArrayBuffer(0) }), roof: null }; }
+          else { let L = this.lands.get(root); if (L === undefined || L.of !== S) { const middle = middleOf(f, a, b); L = { of: S, land: drawnLand(S, middle), middle }; this.lands.set(root, L); if (this.lands.size > 12) this.lands.delete(this.lands.keys().next().value as string); } this.doing = { name, steps: makeThings(name, L.land, L.middle, T.at, T.base, (x, y) => this.square(10, f, x, y), this.trees) }; }
+        }
+        if (this.doing !== null) { let r = this.doing.steps.next(); while (r.done !== true && performance.now() < till) r = this.doing.steps.next(); if (r.done !== true) return true; made = r.value; }
+      } catch { made = { name, parts: [], cut: cutTiles({ parts: [], body: new ArrayBuffer(0) }), roof: null }; }
+      this.doing = null; if (made === null) continue; this.many += 1; this.ended.push(name); if (this.ended.length > 64) this.ended.shift(); const c = made.cut; this.say({ name, things: made }, [c.rows, c.reach, c.whose, c.box, c.from, c.big, c.part, c.first, ...(made.roof === null ? [] : [made.roof.a])].map((v) => v.buffer as ArrayBuffer));
+    }
+    return T.want.length > 0 || this.doing !== null;
+  }
+  /** One piece of land, and a little of what stands on it (all of a slice, where no land is wanted). False: nothing is left. */
+  goOn(): boolean { const land = this.want.length > 0 && this.piece(), things = this.stand(land ? 2 : 7); return land || things || this.want.length > 0; }
   take(m: LandAsked): void {
+    if (m.things !== undefined) this.hear(m.things);
     if (m.give !== undefined) { const S = m.give, n = nameOf(S.l, S.f, S.i, S.j); this.grown.delete(n); this.grown.set(n, S); if (this.grown.size > this.most.grown) { const old = this.grown.keys().next().value as string; this.grown.delete(old); this.say({ name: '', lacks: old }, []); } }
     // (The newest wish list is the one that counts: whoever turned away wants the old one no more.)
     if (m.want !== undefined) this.want = m.want;
@@ -55,7 +87,7 @@ export class LandHand {
     const S = finerOf(P, i, j); this.made.set(name, S); if (this.made.size > this.most.made) this.made.delete(this.made.keys().next().value as string); return S;
   }
   private nodeAt(g: number, f: number, i: number, j: number): Node { let n = this.roots[f]; for (let k = g - 1; k >= 0; k -= 1) { const d = 2 ** k; n = kidsOf(n)[(Math.floor(i / d) & 1) + 2 * (Math.floor(j / d) & 1)]; } return n; }
-  goOn(): boolean {
+  private piece(): boolean {
     const name = this.want.shift(); if (name === undefined) return false; const [a, f, i, j] = placeOf(name);
     if (name.charCodeAt(0) === 67) {
       const n = this.nodeAt(a, f, i, j), up = n.parent, S = this.square(n.l, f, n.si, n.sj), A = up === null || S === null ? null : this.square(up.l, f, up.si, up.sj);
@@ -98,8 +130,20 @@ export class LandHelpers implements Source {
     for (let k = 0; k < many; k += 1) { const t = start(); t.onmessage = (e) => this.hear(e.data, k); t.onerror = (e) => { e.preventDefault?.(); this.end(); this.failed = true; }; this.threads.push(t); this.has.push(new Set()); this.said.push(''); }
   }
   end(): void { for (const t of this.threads) { t.onmessage = null; t.terminate(); } this.threads = []; this.squares.clear(); this.rows.clear(); }
+  /* ---- THINGS ANYWHERE: beside the land's own wishes, so that neither list strikes the other out. */
+  /** Who takes what stands there, square by square, as it comes. */
+  onThings: ((t: Things1) => void) | null = null;
+  private got: number[] = [];
+  private saidThings: string[] = [];
+  /** What is wanted, the first the most; each helper gets the first few that are its own (fields of a chessboard, a square of level 9 each, so both have work near by). */
+  wishThings(at: Three, base: number, names: readonly string[], few = 4): void {
+    const by = this.threads.map((): string[] => []); let gift = 1; const lack: string[] = [];
+    for (const n of names) { const [l, f, i, j] = placeOf(n.slice(2)), d = 4 ** Math.max(0, l - 9), k = (Math.floor(i / d) + Math.floor(j / d)) % by.length; if (by[k].length >= few) { if (by.every((b) => b.length >= few)) break; continue; } const r = rootOf(l, f, i, j); if (!this.has[k].has(r)) { const [a, b, c, e] = placeOf(r), S = gift > 0 ? this.grown.get(a, b, c, e) : null; if (S === null) { if (gift > 0 && lack.length < 24 && !lack.includes(r)) lack.push(r); continue; } gift -= 1; this.threads[k].postMessage({ give: S }); this.has[k].add(r); } by[k].push(n); }
+    if (lack.length > 0) this.grown.ask(lack); by.forEach((want, k) => { const said = `${at}|${want.join()}`; if (said === this.saidThings[k]) return; this.saidThings[k] = said; this.threads[k].postMessage({ things: { at, base, want, got: this.got[k] ?? 0 } }); });
+  }
   private hear(m: LandMade, k: number): void {
-    this.news = true; if (m.lacks !== undefined) { this.has[k].delete(m.lacks); return; } this.told.came += 1;
+    if (m.things !== undefined) { this.got[k] = (this.got[k] ?? 0) + 1; this.onThings?.(m.things); return; }
+    this.news = true; if (m.lacks !== undefined) { this.has[k].delete(m.lacks); this.saidThings[k] = ''; return; } this.told.came += 1;
     if (m.row !== undefined) { this.rows.set(m.name, m.row); if (this.rows.size > ROWS) this.rows.delete(this.rows.keys().next().value as string); }
     if (m.square !== undefined) { if (this.others.includes(m.name)) this.lend(m.name, m.square); this.squares.set(m.name, m.square); if (this.squares.size > SQUARES) this.squares.delete(this.squares.keys().next().value as string); }
   }
