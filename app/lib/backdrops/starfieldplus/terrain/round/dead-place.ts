@@ -53,15 +53,16 @@ function inSun(w: World, p: Three, sun: Three): boolean {
 /** How good a height of the sun is (its sine): 5 to 12 degrees best of all, for then every swell throws a shade; a high sun shows no form, and by night one sees the least. */
 const SUNS = (high: number): number => (high < -0.03 ? 0.2 : high < 0.06 ? 0.5 : high < 0.25 ? 1 : high < 0.5 ? 1 - (high - 0.25) * 1.4 : 0.62);
 
-/** The best stand within `wide` (radians) of a place, with the sun toward `sun`; null: there is no wall worth it. */
-export function standNear(w: World, at: Three, sun: Three, wide: number): Stand | null {
+/** The best stand within `wide` (radians) of a place, with the sun toward `sun` when one gets there and toward `later` when one has looked round: so a morning is better than an evening. Null: there is no wall worth it. */
+export function standNear(w: World, at: Three, sun: Three, wide: number, later: Three = sun): Stand | null {
+  const light_ = (p: Three): number => 0.55 * SUNS(dot(p, sun)) + 0.45 * SUNS(dot(p, later));
   const e = unit(Math.abs(at[1]) < 0.9 ? [at[2], 0, -at[0]] : [0, -at[2], at[1]]), n: Three = [at[1] * e[2] - at[2] * e[1], at[2] * e[0] - at[0] * e[2], at[0] * e[1] - at[1] * e[0]];
   const steep: { p: Three; d: Three; much: number }[] = [];
   for (let k = 0; k < LOOKED; k += 1) {
     const r = wide * Math.sqrt((k + 0.5) / LOOKED), a = k * 2.399963229728653, x = r * Math.cos(a), y = r * Math.sin(a), p = unit([0, 1, 2].map((c) => at[c] + e[c] * x + n[c] * y)); sample(w, p[0], p[1], p[2], 8e-4, true); const l = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]); if (l <= 0) continue;
     const d: Three = [OUT[1] / l, OUT[2] / l, OUT[3] / l], high = dot(p, sun), flat = unit([0, 1, 2].map((c) => sun[c] - high * p[c])), across = dot(d, flat);
     // (LIT FROM ALONG IT, or a little from before: then each spur throws its shade over the next. Straight on is the flattest light there is, and from behind it is dark.)
-    steep.push({ p, d, much: l * SUNS(high) * (across > 0.35 ? 0.4 : across < -0.75 ? 0.7 : 1) * (1 - (0.4 * r) / wide) });
+    steep.push({ p, d, much: l * light_(p) * (across > 0.35 ? 0.4 : across < -0.75 ? 0.7 : 1) * (1 - (0.4 * r) / wide) });
   }
   steep.sort((a, b) => b.much - a.much);
   let best: Stand | null = null, most = 0; const h = new Float64Array(HALF * 2 + 1);
@@ -77,7 +78,7 @@ export function standNear(w: World, at: Three, sun: Three, wide: number): Stand 
     for (const turn of [-ASIDE, ASIDE]) {
       const way = [0, 1, 2].map((c) => o.d[c] * TOWARD + s[c] * turn), m = way[0] * at_[0] + way[1] * at_[1] + way[2] * at_[2], to = unit(way.map((v, c) => v - m * at_[c])), high = dot(at_, sun), flat = unit([0, 1, 2].map((c) => sun[c] - high * at_[c])), ahead = dot(to, flat), sky = skyline(w, at_, to);
       // (Eight degrees of wall and more, five from the highest to the lowest, something near, something far; the sun from the side.)
-      const good = (Math.min(12, sky.top) / 8 + Math.min(8, sky.spread) / 7 + sky.depths * 0.35) * SUNS(high) * (light ? 1.25 : 1) * (Math.abs(ahead + 0.1) < 0.55 ? 1.2 : 0.85) * (sky.top > 16 ? 0.7 : 1); if (good > most) { most = good; best = { at: at_, to, wall }; }
+      const good = (Math.min(12, sky.top) / 8 + Math.min(8, sky.spread) / 7 + sky.depths * 0.35) * light_(at_) * (light ? 1.25 : 1) * (Math.abs(ahead + 0.1) < 0.55 ? 1.2 : 0.85) * (sky.top > 16 ? 0.7 : 1); if (good > most) { most = good; best = { at: at_, to, wall }; }
     }
   }
   return best;

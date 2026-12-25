@@ -20,7 +20,7 @@ export const DEEP_AND_HIGH: [number, number] = [METRES, 5 * METRES];
 
 /* ---- The helper. */
 /** `faces`: the six squares of level 0, their heights and inks: out of them comes the whole world's small sheet (A WORLD FROM AFAR). */
-export type ToDead = { world: World } | { make: string } | { faces: { h: Float32Array; paper: Uint8Array }[] } | { fall: { at: Three; sun: Three; wide: number } };
+export type ToDead = { world: World } | { make: string } | { faces: { h: Float32Array; paper: Uint8Array }[] } | { fall: { at: Three; sun: Three; later: Three; wide: number } };
 export type FromDead = { name: string; ms: number; square: Square } | { small: Uint16Array } | { stand: Stand | null };
 export type DeadThread = { postMessage(m: ToDead): void; onmessage: ((e: { data: FromDead }) => void) | null; onerror: ((e: ErrorEvent) => void) | null; terminate(): void };
 const FACES_ = [0, 1, 2, 3, 4, 5].map((f) => nameOf(0, f, 0, 0));
@@ -35,7 +35,7 @@ export class DeadHand {
     if ('world' in m) { this.world = m.world; return; }
     if ('faces' in m) { const small = smallSheet(m.faces.map(({ h, paper }): Face => { const shares = new Uint8Array(paper.length * SHARES); for (let k = 0; k < paper.length; k += 1) shares[k * SHARES + shareOf(paper[k])] = 255; return { shares, h }; })); this.say({ small }, [small.buffer as ArrayBuffer]); return; }
     const w = this.world; if (w === null) return;
-    if ('fall' in m) { this.say({ stand: standNear(w, m.fall.at, m.fall.sun, m.fall.wide) }, []); return; }
+    if ('fall' in m) { this.say({ stand: standNear(w, m.fall.at, m.fall.sun, m.fall.wide, m.fall.later) }, []); return; }
     // (Level 0 the plain way: it is as quick there, and what `dead-fast.ts` has to ask of a world before its first square comes after the ball.)
     const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), S = squareOf(l, f, i, j, l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), bareOf(w));
     S.wet = S.cover = new Uint8Array(0); // (`NONE`, on the page's side)
@@ -93,8 +93,8 @@ export class DeadLand implements Source {
   /** Where one who falls comes down (`dead-place.ts`): undefined, nobody has said yet; null, nowhere better than here. Asked for once from high up, and once more as one nears (`round_` 0, 1). */
   stand: Stand | null | undefined = undefined;
   private asked = 9;
-  fallsTo(at: Three, sun: Three, wide: number, round_: 0 | 1): Stand | null | undefined {
-    if (this.asked === 9 || (round_ === 1 && this.asked === 0)) { this.asked = round_; this.threads.find((t) => t !== null)?.postMessage({ fall: { at, sun, wide } }); }
+  fallsTo(at: Three, sun: Three, later: Three, wide: number, round_: 0 | 1): Stand | null | undefined {
+    if (this.asked === 9 || (round_ === 1 && this.asked === 0)) { this.asked = round_; this.threads.find((t) => t !== null)?.postMessage({ fall: { at, sun, later, wide } }); }
     return this.stand;
   }
   /** The next names to whoever has fewest. */

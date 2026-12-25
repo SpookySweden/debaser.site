@@ -128,7 +128,7 @@ export class Files implements Source {
   grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord, 2, undefined, this.room === null ? undefined : { bytes: this.room.own * 0.3, helper: this.room.grows }); }
   /** LAND WITHOUT WATER: or made by helpers of its own, each square by itself. */
   dead(world: World): void { if (this.deep === null && boot !== null) this.deep = new DeadLand(world, boot.startDead, undefined, this.room?.own); }
-  fallsTo(at: Three, sun: Three, wide: number, nears: 0 | 1): Stand | null | undefined { return this.deep instanceof DeadLand ? this.deep.fallsTo(at, sun, wide, nears) : null; }
+  fallsTo(at: Three, sun: Three, later: Three, wide: number, nears: 0 | 1): Stand | null | undefined { return this.deep instanceof DeadLand ? this.deep.fallsTo(at, sun, later, wide, nears) : null; }
   end(): void { this.deep?.end(); this.deep = null; this.packed.clear(); this.made.clear(); this.lies.length = 0; this.bytes = 0; }
   private keep(name: string, S: Square): Square {
     if (this.room === null) return this.count(name, S);
