@@ -1,6 +1,6 @@
 // One river from 400 km to 1 km, one picture below the other: node Temp/world-ladder/pictures.cjs [world] [which spot] [file]
 const X = require('./lib.cjs'), path = require('node:path'); const [name = 'temperate:3', nth = '0', file = 'one-river.png'] = process.argv.slice(2);
-const L = X.open(), W = X.world(L, name); const s = X.riverSpots(L, W.land, +nth + 1); let q = s[+nth]; const list = [];
+const L = X.open({}, name.startsWith('ice') ? 'rain,seas,ice' : undefined), W = X.world(L, name); const s = X.riverSpots(L, W.land, +nth + 1); let q = s[+nth]; const list = [];
 // (Each picture's middle is on the river: the lowest place with that river's water near the middle of the one before.)
 let water = 0;
 for (const [km, l] of [[400, 3], [100, 4], [25, 5], [5, 6], [1, 7]]) {

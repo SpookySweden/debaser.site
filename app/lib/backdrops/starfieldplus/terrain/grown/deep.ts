@@ -557,6 +557,8 @@ const DAMS = 0.004;
 const POOL = 2;
 /** Two rivers join within so many stretches or they don't join here. */
 const JOINS = 12;
+/** ...and so soon that what lay between is no river of its own any more. */
+const SOON = 5;
 
 type Stretch = { x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; /** Its line: x, y, height a point. */ line: Float64Array; water: number; id: number; next: number; floor: number; sea: boolean };
 
@@ -797,6 +799,8 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   TOLD.stretches = list.length;
   TOLD.strays = TOLD.strayWater = 0;
   const laid = new Uint8Array(list.length);
+  /** Stretches that ran into other water than their own before their end: whose, and one more (0: none). */
+  const early = new Int32Array(list.length);
   const path = new Int32Array(512);
   const tall = new Float32Array(512);
   /** Whether a river ends there: in the sea, or under ice. */
@@ -846,9 +850,14 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       const c = path[q];
       if (c < 0 || (own[c] < 0 && !ends(c))) continue;
       end = q;
-      if (own[c] >= 0 && own[c] !== n && !joins(n, own[c])) {
-        TOLD.strays += 1;
-        TOLD.strayWater = Math.max(TOLD.strayWater, r.water);
+      if (own[c] >= 0 && own[c] !== n) {
+        let mine = false;
+        for (let m = nextOf(n), k = 0; m >= 0 && k < 2 * SOON && !mine; m = nextOf(m), k += 1) mine = m === own[c];
+        if (!mine) early[n] = own[c] + 1;
+        if (!joins(n, own[c])) {
+          TOLD.strays += 1;
+          TOLD.strayWater = Math.max(TOLD.strayWater, r.water);
+        }
       }
       break;
     }
@@ -877,6 +886,41 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       chain.push(m);
     }
     for (let k = chain.length - 1; k >= 0; k -= 1) lay(chain[k]);
+  }
+  // (A river that came upon a greater one sooner than the land above had it, for that one swings, is taken up there: what was its bed from there to where they met before is no river any more.)
+  const gone = new Uint8Array(list.length);
+  let some = false;
+  for (let n = 0; n < list.length; n += 1) {
+    if (early[n] === 0) continue;
+    // (Only where they meet soon after. One that has far to go beside it, or elsewhere, keeps the rest of its bed.)
+    const theirs = new Set<number>();
+    for (let m = early[n] - 1, k = 0; m >= 0 && k < 2 * SOON; m = nextOf(m), k += 1) theirs.add(m);
+    const between: number[] = [];
+    let m = nextOf(n);
+    // (Where it came upon the greater one below the place they had met, its own way ends at that place: what follows is the greater one's.)
+    let met = false;
+    while (m >= 0 && !met && between.length <= SOON) {
+      met = theirs.has(m) || list[m].water >= 1.5 * list[n].water;
+      if (met) break;
+      between.push(m);
+      m = nextOf(m);
+    }
+    if (!met) continue;
+    for (const b of between) {
+      gone[b] = 1;
+      some = true;
+      const arm = byId.get(-1 - list[b].id);
+      if (arm !== undefined) gone[arm] = 1;
+    }
+  }
+  if (some) {
+    for (let c = 0; c < N * N; c += 1) if (own[c] >= 0 && gone[own[c]] === 1) {
+      own[c] = to[c] = -1;
+      bed[c] = 1e9;
+      area[c] = 0;
+      if (fixed[c] === GROUND.BED) fixed[c] = 0;
+    }
+    for (let c = 0; c < N * N; c += 1) if (own[c] >= 0 && to[c] >= 0 && own[to[c]] < 0 && !ends(to[c])) to[c] = -1;
   }
   // (Where two COUNTRY pieces each tell of a river in their own way it may break off at their joint, and a little before a coast that lies otherwise in the finer land: it goes on to the nearest water that isn't its own.)
   TOLD.ends = 0;
