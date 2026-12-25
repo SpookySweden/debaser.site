@@ -211,7 +211,8 @@ function startingSubtitle(tracks: readonly ListedSubtitle[], showing: string | n
   const target = defaultSubtitle(tracks.filter((track) => track.picture !== true && track.forced !== true), audio);
   if (target !== null) return target;
   const on = tracks.find((track) => track.id === showing);
-  if (on !== undefined && (on.forced === true || (on.picture === true && defaultSubtitle(tracks, audio) !== null))) return undefined;
+  // A media server's own choice stands, too, where nothing says what the audio is (`picture` is told only by a server).
+  if (on !== undefined && (on.forced === true || (on.picture !== undefined && audio === null) || (on.picture === true && defaultSubtitle(tracks, audio) !== null))) return undefined;
   return null;
 }
 

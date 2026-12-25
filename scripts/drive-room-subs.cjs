@@ -75,6 +75,8 @@ const FILMS = {
   25: { series: null, audio: 'eng', on: 2, subs: [stream(2, 'eng', { IsForced: true }), stream(3, 'eng')] },
   // Foreign, with English only as pictures of words.
   26: { series: null, audio: 'kor', on: -1, subs: [stream(2, 'eng', { IsTextSubtitleStream: false })] },
+  // The server does not know the audio's language, and has subtitles on.
+  27: { series: null, audio: 'und', on: 2, subs: [stream(2, 'eng'), stream(3, 'fre')] },
 };
 /** 24 is the old bridge's page for the same film: no subtitles script. */
 const filmPage = (number) => {
@@ -312,7 +314,7 @@ async function standIns(context) {
   await context.route(/^https:\/\/archive\.org\/embed\//, (route) => html(route, plainPage('STAND-IN ARCHIVE PLAYER')));
   await context.route(/^https:\/\/media\.debaser\.site\//, (route) => {
     const url = route.request().url();
-    const film = /\/movie\/(2[1-6])$/.exec(url);
+    const film = /\/movie\/(2[1-7])$/.exec(url);
     if (film !== null) return html(route, filmPage(Number(film[1])));
     if (url.endsWith('/debaser/subs.js')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SUBS_SCRIPT });
     if (url.endsWith('/debaser/tone.wav')) return media(route);
@@ -464,6 +466,12 @@ async function standIns(context) {
       await sleep(1500);
       assert.deepEqual([(await filmSays(page, 25)).on, (await filmSays(page, 25)).picks], [2, []]);
       pass("English audio: the forced lines the server put on stay");
+
+      await putOn(page, server(27));
+      await page.waitForSelector(`${BAR} [data-watch-subs]`, { timeout: 20000 });
+      await sleep(1500);
+      assert.deepEqual([(await filmSays(page, 27)).on, (await filmSays(page, 27)).picks], [2, []]);
+      pass("audio nobody can name: what the server put on stays");
 
       await putOn(page, server(26));
       await page.waitForSelector(`${BAR} [data-watch-subs]`, { timeout: 20000 });
