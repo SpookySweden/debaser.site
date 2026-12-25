@@ -414,13 +414,15 @@ function stagesNear(c: Cloud, now: Now): [Stage, Stage | null, number] | null {
 /** How much of a cloud is shown by those: all of it while they hold. */
 const stageShare = (c: Cloud, now: Now): number => (!goesIn(c) || c.settled >= 1 || c.stands.on === null || !c.stands.on.word.startsWith(now.inks) ? 0 : c.stands.share);
 /**
- * THE FINEST PICTURE THAT HOLDS STANDS, whichever kind it is: a cloud's own from outside, where it is no more worn than one made ahead may be, seen from no other side, up already, and has more dots to a cell than that (`finer`: so much more). By the same measure of wear as all others (`kept.ts` `wornBy`); a little more is let pass once it stands, or two about as good would take turns.
+ * THE FINEST PICTURE THAT HOLDS STANDS, whichever kind it is: a cloud's own from outside, where it is no more worn than one made ahead may be, seen from no other side, up already, and has more dots to a cell than that (`finer`: so much more). By the same measure of wear as all others (`kept.ts` `wornBy`); a little more is let pass once it stands, or two about as good would take turns; but never so much that the soft look is laid with it (`trust`). It takes over when it is up by itself, and not while it is still coming up out of another: all of those at once were the dearest pictures at rest.
  */
-const OWN_STANDS = { worn: 0.2, lasts: 0.26, facing: 0.95, finer: 1.15 } as const;
+const OWN_STANDS = { worn: 0.14, lasts: 0.2, facing: 0.95, finer: 1.15 } as const;
 function ownStands(c: Cloud, s: Stage, now: Now): boolean {
   const { view: v, e, off } = c;
   if (v.shown === null || v.risen < 1 || off < LEAD) return false;
   const { a } = v.shown;
+  const stood = c.stands.share < 0.5;
+  if (!stood && v.old !== null) return false;
   if (a.round || !a.word.startsWith(now.inks) || a.tiles.length === 0 || s.names.length > 1) return false;
   const was = Math.hypot(a.x, a.y, a.z);
   const facing = (a.x * e.x + a.y * e.y + a.z * e.z) / Math.max(1e-6, was * off);
@@ -429,7 +431,7 @@ function ownStands(c: Cloud, s: Stage, now: Now): boolean {
   // (Dots to a cell where you are: the nearer than it was made, the wider they lie.)
   const its = ((t.w / t.wide) * off) / was;
   const other = ((f.w / f.wide) * off) / Math.max(0.1, Math.hypot(s.x, s.y, s.z));
-  return facing > OWN_STANDS.facing && its > other * OWN_STANDS.finer && wornBy(a.tiles, Math.hypot(e.x - a.x, e.y - a.y, e.z - a.z)) < (c.stands.share < 0.5 ? OWN_STANDS.lasts : OWN_STANDS.worn);
+  return facing > OWN_STANDS.facing && its > other * OWN_STANDS.finer && wornBy(a.tiles, Math.hypot(e.x - a.x, e.y - a.y, e.z - a.z)) < (stood ? OWN_STANDS.lasts : OWN_STANDS.worn);
 }
 /**
  * One picture's worth of time for them. Which of them is to stand goes by the place alone: the nearest that holds, and another only when it is nearer by a good deal (`turns`), or two about as near would take turns. That it takes the other's place goes by the clock (`turned`: seconds), and so does how much of the cloud they show (`shows`):
