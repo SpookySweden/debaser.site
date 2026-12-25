@@ -3,7 +3,7 @@
  *   1 ONE COST A PICTURE: with one step a picture or three, no picture before the galaxy is shown has two of these: the galaxy finished, its sky made, a step of its sky
  *   2 THE WAY IN IS NOT A STEP LONGER: from its sky made till it is shown as many pictures as once all is warm, whatever the clock says and however many steps a picture takes
  *     (The first shape of this cure practised on the way in: 27 steps later than main, and twelve checks of other lanes went red.)
- *   3 the page's first galaxy is not said to be made before the warm-up has drawn a few of its small pictures; one that is entered at once waits for nothing
+ *   3 the page's first galaxy is not said to be made before the warm-up has drawn the first of its small pictures; one that is entered at once waits for nothing
  *   4 that changes nothing: the pictures of the way in are the ones of a page that nobody touched till its own warm-up had drawn as often, cell for cell
  *   5 a galaxy's dots, laid out by rounds in pieces, are those the sort gave
  *   6 A VERY SLOW MACHINE GETS IN: however long each look at the clock takes, so much is made in every picture that waits
@@ -18,7 +18,7 @@ const DIVE = 'cyclical/dive.ts';
 const PLANTS = {
   late: [DIVE, 'PICTURE.late = PICTURE.steps > 1 && ', 'PICTURE.late = false && ', '1'],
   together: [DIVE, 'const finished = (): boolean => MADE.kept !== PICTURE.kept;', 'const finished = (): boolean => false;', '1'],
-  never: [DIVE, 'const FIRST_DRAWN = 4;', 'const FIRST_DRAWN = 0;', '3'],
+  never: [DIVE, 'const FIRST_DRAWN = 1;', 'const FIRST_DRAWN = 0;', '3'],
   atonce: ['cyclical/galaxies.ts', '  FIRST.steps = null;\n  const made', '  const made', '3'],
   longer: [DIVE, 'const waits = state.rung === \'in\' && state.fade <= DIVE.unseen && PICTURE.late;', 'const waits = state.rung === \'in\' && state.fade <= DIVE.unseen && (PICTURE.late || (WARM.drawn < WARM.most && ((globalThis as any).HELD = ((globalThis as any).HELD ?? 0) + 1) < 9));', '2'],
   stuck: [DIVE, 'if (n >= WAITED_LEAST && now >= until) break;', 'if (now >= until) break;', '6'],
@@ -57,7 +57,7 @@ function page({ tick = 0.02, warm = false, waited = false } = {}) {
   const picture = (steps = 1) => { for (let n = 0; n < steps; n += 1) me.engine.step(me.state, me.v, me.env); me.engine.render(me.state, me.v, me.px, me.palette, me.env); };
   me.engine = me.L('cyclical/survey.ts').surveyEngine;
   // (`waited`: nobody touched it till the warm-up had drawn as many small pictures as the practice does.)
-  for (let k = 0; k < 6 || (waited && D.WARM.drawn < 4); k += 1) picture();
+  for (let k = 0; k < 6 || (waited && D.WARM.drawn < 1); k += 1) picture();
   return { me, D, G, F, drawn, picture };
 }
 /** Goes in to the `nth` galaxy from the middle, `steps` steps a picture: what each picture had to do, till it is shown. */
@@ -111,7 +111,7 @@ if (only.includes('3')) {
   const seedOf = (i) => p.G.galaxySeed(p.me.cosmos.u, p.me.cosmos.n, matter, i);
   const before = p.D.WARM.drawn;
   const { rows, dot } = dive(p, 1);
-  ok(before === 0 && p.G.galaxyMade(seedOf(dot)) && p.D.WARM.drawn >= 4, `3 a page just opened: the warm-up had drawn ${before}, and ${p.D.WARM.drawn} when its first galaxy was made (${rows.length} pictures)`);
+  ok(before === 0 && p.G.galaxyMade(seedOf(dot)) && p.D.WARM.drawn >= 1, `3 a page just opened: the warm-up had drawn ${before}, and ${p.D.WARM.drawn} when its first galaxy was made (${rows.length} pictures)`);
   const q = page();
   let at = 0;
   while (q.me.cosmos.rails.matterIn[at] === 1 || q.G.galaxyMade(q.G.galaxySeed(q.me.cosmos.u, q.me.cosmos.n, q.me.cosmos.cycle.matter, at))) at += 1;

@@ -502,9 +502,10 @@ function warmUp(values: Values, env: EngineEnv, cosmos: CyclicalState, model: Ga
 }
 /**
  * NO HITCH: whoever rolled straight in after the page had opened came before the warm-up, and the first picture of a galaxy took some 80 to 150 ms. So the page's first galaxy is not said to be made before
- * the warm-up has drawn a few of its small pictures: they are the last pieces of its making, worked at as the rest of it is, ahead or while it is waited for. The way in itself is not a step longer.
+ * the warm-up has drawn the first of its small pictures: that is the last of its making, worked at as the rest of it is, ahead or while it is waited for. The way in itself is not a step longer.
+ * (One and no more: with two or four so early every later picture inside a galaxy cost up to a millisecond and a half more, and the way in was no smoother: 2026-12-26.)
  */
-const FIRST_DRAWN = 4;
+const FIRST_DRAWN = 1;
 /** Its pieces are the longer ones: each counts for so many of a picture's least (`WAITED_LEAST`, `WANTED_LEAST`). */
 const FIRST_COUNTS = 8;
 function firstReady(state: OmegaState, values: Values, env: EngineEnv): void {
