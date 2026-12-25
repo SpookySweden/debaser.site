@@ -5,6 +5,7 @@ import { AIR, TILT, airDistance, descentOf } from './air';
 import { sunk } from './grand';
 import { GROUND } from './ground';
 import { darkOf } from './hole-far';
+import { gasDistance, goesIn } from './gas/live';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
@@ -85,7 +86,9 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   const radius = visit.planet >= 0 ? radiusOf(state, visit, values) : 0;
   const plain = visitDistance(state, visit, values, bare.r, visit.shown);
   // INTO THE AIR (DESCENT push 4): nearer than SKYLINE the height over the ground follows the zoom, down to AIR_LOW.
-  const distance = AIR.on && radius > 0 ? airDistance(plain, radius) : Math.max(plain, SKYLINE * radius);
+  const into = AIR.on && radius > 0 && goesIn(state, visit.system, visit.planet) ? gasDistance(plain, radius) : null;
+  const distance = into !== null ? into.distance : AIR.on && radius > 0 ? airDistance(plain, radius) : Math.max(plain, SKYLINE * radius);
+  visit.under = into !== null && visit.arrive >= 1 ? into.height : undefined;
   visit.deck = state.features.omega && GROUND.on && radius > 0 && visit.arrive >= 1 && deckOf(state.systems, visit.system, visit.planet) !== NO_DECK ? distance / radius : undefined;
   // And the view tips to look across the planet as it goes down: the horizon from a third of the way down toward the middle.
   const across = AIR.on && radius > 0 ? 1 - TILT * descentOf(distance / radius) : 1;
