@@ -2120,14 +2120,20 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (SURFACE SKY: by night the sky takes the colour of what lights it: a moon's, a galaxy heart's.)
   if (covered && deepNight > 0 && COVER.tint !== 0) skyTop = mix(skyTop, COVER.tint, Math.min(0.35, COVER.scatter * 4) * deepNight);
   // (And its low sky, which the far ground goes off into, is this world's own air's colour, as bright as it was: a cold world's teal, not a grey.)
-  let airHue = air.sky[airBin(mu1)];
+  // (Under the evening's sky it goes from the one height's to the next: a bin at a time, a sun going down turned the whole low sky from violet to orange from one picture to the next.)
+  const skyHue = (mu: number): number => {
+    if (!covered || !EVENING.on) return air.sky[airBin(mu)];
+    const k = Math.min(AIR_BINS - 1, Math.max(0, ((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1))), n = Math.min(AIR_BINS - 2, k | 0);
+    return mix(air.sky[n], air.sky[n + 1], k - n);
+  };
+  let airHue = skyHue(mu1);
   const lowOf = (mu: number, own: number): number => {
     const plain = mix(mix(mix(airAt(air, mu), own, 0.6), white, 0.4), mix(air.night, air.sky[AIR_BINS - 1], 0.6), deepNight);
     return mix(plain, asBright(own, plain), 0.4 * Math.min(1, Math.max(0, mu * 4)));
   };
   let skyLow = skyIn > 0 ? lowOf(mu1, airHue) : 0;
   if (second !== undefined && skyIn > 0) {
-    const hue2 = air.sky[airBin(mu2)];
+    const hue2 = skyHue(mu2);
     const [low1, low2] = [second.lit1 * (0.05 * Math.min(1, Math.max(0, (mu1 + 0.25) / 0.3)) + lightAt(air, mu1)), second.lit2 * (0.05 * twoSky + lightAt(air, mu2))];
     skyLow = bothInk(skyLow, low1, skyInTwo(lowOf(mu2, hue2), twoSky), low2);
     airHue = bothInk(airHue, low1, skyInTwo(hue2, twoSky), low2);
