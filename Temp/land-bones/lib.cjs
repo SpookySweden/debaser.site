@@ -1,6 +1,8 @@
 // THE LAND'S BONES' bench (docs/lanes/land-bones/): the ladder's own, with the bones on or off; the places that are always looked at; and a plain picture from where one stands or flies.
 const X = require('../world-ladder/lib.cjs'), path = require('node:path'), fs = require('node:fs'), os = require('node:os'), { spawn } = require('node:child_process'); const R = 6.371e6;
 const TEN = ['temperate:0', 'temperate:2', 'temperate:3', 'temperate:6', 'temperate:11', 'ocean:1', 'ice:1', 'desert:0', 'desert:2', 'desert:5'];
+/** THE TWO PLACES that are looked at after every step (feedback of 25 December): green mountains by the sea; tables and gorges in dry high land. And an empty plain, as the proof that flat land stays flat. */
+const TWO = { green: { world: 'temperate:8', q: [-0.8617041, -0.2555291, 0.438373] }, dry: { world: 'temperate:2', q: [-0.8800565, -0.3509965, 0.3198468] }, plain: { world: 'desert:2', q: null } };
 /** The place the brief knows: a river of 42 square km of rain on temperate:3. */
 const KNOWN = { world: 'temperate:3', q: [-0.5178655549459867, -0.4261633570332834, -0.7417547169533927], water: 42127644 };
 function open({ bones = false, ...opts } = {}) { const L = X.open(opts, 'rain,seas,ice'); L.LAKES = L.get(path.join(L.bench.TERRAIN, 'grown', 'lakes.ts')); const f = path.join(L.bench.TERRAIN, 'grown', 'bones-switch.ts'); if (bones) { if (!fs.existsSync(f)) throw new Error('no bones yet'); L.get(f).GROWN.bones = true; } return L; }
@@ -42,4 +44,4 @@ function view(L, W, q, { up = 3000, yaw = 0, pitch = 12, width = 720, height = 3
 /** The jobs side by side, one process each (`file` run again with --job k); what each prints as JSON on its last line. */
 function side(file, jobs, more = []) { let next = 0; const out = []; const one = async () => { while (next < jobs) { const k = next; next += 1; out[k] = await new Promise((ok, no) => { let s = ''; const c = spawn(process.execPath, ['--max-old-space-size=3000', file, ...more, '--job', String(k)], { stdio: ['ignore', 'pipe', 'inherit'] }); c.stdout.on('data', (d) => { s += d; }); c.on('close', (code) => { if (code !== 0) no(new Error(`job ${k} ended with ${code}`)); else ok(JSON.parse(s.trim().split('\n').at(-1))); }); }); } }; return Promise.all(Array.from({ length: Math.min(jobs, os.cpus().length) }, one)).then(() => out); }
 const mid = (a, t = 0.5) => { const s = [...a].sort((x, y) => x - y); return s.length === 0 ? NaN : s[Math.min(s.length - 1, Math.floor(s.length * t))]; };
-module.exports = { ...X, TEN, KNOWN, R, open, dot, unit, frame, aside, places, square, view, side, mid, DOCS: path.join(__dirname, '..', '..', 'docs', 'lanes', 'land-bones') };
+module.exports = { ...X, TEN, TWO, KNOWN, R, open, dot, unit, frame, aside, places, square, view, side, mid, DOCS: path.join(__dirname, '..', '..', 'docs', 'lanes', 'land-bones') };

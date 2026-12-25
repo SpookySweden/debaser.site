@@ -9,7 +9,7 @@
 import { facePoint } from '../tiles';
 import type { World } from '../planet';
 import { BAND, CORE, EDGE, KEEPS, SIZE, WHO, whereIs, whoAt } from './ball';
-import { DX, DY, clamp } from './grid';
+import { DX, DY, clamp, read } from './grid';
 import { LAKE, lakeAt, type Lakes } from './lakes';
 
 export { GROWN } from './bones-switch';
@@ -23,6 +23,8 @@ export function gradeOf(water: number): number {
   const r = Math.sqrt(a);
   return (GRADE * Math.sqrt(Math.sqrt(Math.sqrt(r)))) / r;
 }
+/** Above a steep stretch a river lies in a gorge as far as its own fall takes to make up for it: only so much of the fall it lacks counts for that, for a river never fills up what it has cut. */
+const HEALS = 0.25;
 /** The ground between two rivers holds itself up only so steeply: a level's rivers lie no deeper under its land than this share of a sample (they run some two samples apart; what they would cut beyond it floats up with the land). */
 const HOLDS = 0.18;
 /** How deep a river lies in the end that would cut so deep, at a level whose samples are so wide. */
@@ -43,12 +45,14 @@ export function farOf(name: number): Float64Array {
   return Float64Array.from(DX, (x, d) => unit * Math.sqrt((1 + b * b) * x * x - 2 * a * b * x * DY[d] + (1 + a * a) * DY[d] * DY[d]));
 }
 
+/** How deep a sample's water would cut, by what `sunkOf` says of it. */
+const cutOf = (sunk: number): number => (sunk < 0 ? -1 - sunk : sunk);
 /** What the coarser land says of the depth of a river that leaves a piece. */
 export type Sunk = { sunk?: Float32Array };
 
 /**
- * HOW DEEP EVERY SAMPLE'S WATER WOULD CUT (metres), on REGION and COUNTRY: from where its way ends up. Where it leaves the piece the coarser land knows (`over`: its pieces; null: nobody does, it is as high as it is). -1: the sea, a lake, ice, or ground by one:
- * those stay as they are. `h` metres, `water` square metres times rain.
+ * HOW DEEP EVERY SAMPLE'S WATER WOULD CUT (metres), on REGION and COUNTRY: from where its way ends up. Where it leaves the piece the coarser land knows (`over`: its pieces; null: nobody does, it is as high as it is). Under nought: the sea, a lake, ice, or ground by one, which stays as high as it is; a river there cuts by what is
+ * more than one under it. `h` metres, `water` square metres times rain.
  */
 export function sunkOf(w: World, lakes: Lakes | null, name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, ice: Float32Array | null, over: ReadonlyMap<number, Sunk> | null): Float32Array {
   const cells = KEEPS * KEEPS;
@@ -62,9 +66,10 @@ export function sunkOf(w: World, lakes: Lakes | null, name: number, h: Float32Ar
     const y = (k - x) / KEEPS;
     if (h[k] <= 0) still[k] = 1;
     else if (ice !== null && ice[k] > 0.012) still[k] = 2;
+    // (A lake's shore is the more ragged the nearer one comes: so far out it may still reach.)
     else if (lakes !== null) {
       facePoint(f, a0 + ((x - EDGE) / CORE) * side, b0 + ((y - EDGE) / CORE) * side, P);
-      if (lakeAt(w, lakes, P[0], P[1], P[2], SIZE[l]) && LAKE[0] > -0.2) still[k] = 1;
+      if (lakeAt(w, lakes, P[0], P[1], P[2], SIZE[l]) && LAKE[0] > -0.12) still[k] = 1;
     }
   }
   const to = nextOf(rec);
@@ -74,8 +79,9 @@ export function sunkOf(w: World, lakes: Lakes | null, name: number, h: Float32Ar
     if (still[k] !== 0) continue;
     const t = to[k];
     if (t >= 0) {
-      const v = h[k] - (h[t] - out[t] + gradeOf(water[k]) * far[rec[k]]);
-      out[k] = v > 0 ? v : 0;
+      const v = h[k] - h[t] - gradeOf(water[k]) * far[rec[k]];
+      const cut = out[t] + (v > 0 ? v : v * HEALS);
+      out[k] = cut > 0 ? cut : 0;
     } else if (over !== null) {
       facePoint(f, a0 + (((k % KEEPS) - EDGE) / CORE) * side, b0 + ((Math.floor(k / KEEPS) - EDGE) / CORE) * side, P);
       const many2 = whoAt(l - 1, P[0], P[1], P[2]);
@@ -85,18 +91,18 @@ export function sunkOf(w: World, lakes: Lakes | null, name: number, h: Float32Ar
         if (s === undefined) continue;
         // (The deepest of the four round it: that is where the river runs.)
         const c = clamp(Math.floor(WHO.y[m]), 0, KEEPS - 2) * KEEPS + clamp(Math.floor(WHO.x[m]), 0, KEEPS - 2);
-        v += WHO.k[m] * Math.max(0, s[c], s[c + 1], s[c + KEEPS], s[c + KEEPS + 1]);
+        v += WHO.k[m] * Math.max(cutOf(s[c]), cutOf(s[c + 1]), cutOf(s[c + KEEPS]), cutOf(s[c + KEEPS + 1]));
       }
       out[k] = v;
     }
   }
-  // By a shore nothing moves.
+  // By a shore no ground moves.
   for (let k = 0; k < cells; k += 1) {
     if (still[k] === 0) continue;
     const x = k % KEEPS;
     const y = (k - x) / KEEPS;
     const near = still[k] === 1 ? SHORE : 1;
-    for (let b = Math.max(0, y - near); b <= Math.min(KEEPS - 1, y + near); b += 1) for (let a = Math.max(0, x - near); a <= Math.min(KEEPS - 1, x + near); a += 1) out[b * KEEPS + a] = -1;
+    for (let b = Math.max(0, y - near); b <= Math.min(KEEPS - 1, y + near); b += 1) for (let a = Math.max(0, x - near); a <= Math.min(KEEPS - 1, x + near); a += 1) if (out[b * KEEPS + a] >= 0) out[b * KEEPS + a] = -1 - out[b * KEEPS + a];
   }
   return out;
 }
@@ -112,21 +118,48 @@ export function swell(h: ArrayLike<number>, k: number, step: ArrayLike<number>, 
 }
 const STEP = Int32Array.from(DX, (x, d) => x + DY[d] * KEEPS);
 
+/** GIVEN BACK: every four by four samples are to mean what `says` says of them (NaN: nothing): what they lack goes to the ground that may rise, evenly from square to square. `line`: the rivers float up with it, with their lines (null: they stay). */
+export function evenOut(n: number, h: Float32Array, says: Float32Array, river: Uint8Array, free: Uint8Array, rounds: number, line: Float32Array | null = null): void {
+  const m = n / 4;
+  const lack = new Float32Array(m * m);
+  const loose = new Uint8Array(m * m);
+  for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) if (free[y * n + x] === 1 && (river[y * n + x] === 0 || (line !== null && river[y * n + x] === 1))) loose[(y >> 2) * m + (x >> 2)] += 1;
+  for (let t = 0; t < rounds; t += 1) {
+    lack.fill(0);
+    for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) lack[(y >> 2) * m + (x >> 2)] += h[y * n + x];
+    for (let k = 0; k < lack.length; k += 1) lack[k] = says[k] !== says[k] || loose[k] === 0 ? 0 : (says[k] * 16 - lack[k]) / Math.max(5, loose[k]);
+    for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) {
+      const k = y * n + x;
+      if (free[k] !== 1 || river[k] === 2 || (river[k] === 1 && line === null)) continue;
+      const more = read(lack, m, (x - 1.5) / 4, (y - 1.5) / 4);
+      h[k] = Math.max(0.02, h[k] + more);
+      if (river[k] === 1 && line !== null) line[k] = Math.max(0.02, line[k] + more);
+    }
+  }
+}
+/** The means of every four by four. */
+export function meansOf(n: number, h: Float32Array): Float32Array {
+  const m = n / 4;
+  const out = new Float32Array(m * m);
+  for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) out[(y >> 2) * m + (x >> 2)] += h[y * n + x] / 16;
+  return out;
+}
+
 /**
  * THE LAND ROUND ITS RIVERS, on a net `n` samples a side. `h` comes in as the ground's mean where no river had cut yet, and goes out as its mean with the cuts in it: what a cut takes (1 in `river`) goes to the ground beside it, within two samples.
- * 2 in `river`: a bed whose cut is in the land already. `line` is the rivers' own height. `free`: ground that may rise. `to` the next sample (-1: none), `run` all samples, each after those that run into it. No mean climbs.
+ * 2 in `river`: a bed whose cut is in the land already; 3: one by a shore, whose line alone is laid. `says`: what every four by four are to mean (`evenOut`). `stands`: no ground is raised higher over the lowest beside it than this (metres). `swells`: nor a river's sample on the whole over its bed. `far`, `steep`: how long each of the eight ways is, and the steepest that ground stands over what it drains to (null: not asked); `cliff`, `cliffs`: in a hard bed so much steeper. `line` is the rivers' own height. `free`: ground that may rise. `to` the next sample (-1: none), `run` all samples, each after those that run into it. No mean climbs.
  */
-export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array): void {
+export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, says: Float32Array, stands: number, swells: number, far: ArrayLike<number> | null = null, steep = 0, cliff: Float32Array | null = null, cliffs = 0): void {
   const step = n === KEEPS ? STEP : Int32Array.from(DX, (x, d) => x + DY[d] * n);
   const cells = n * n;
   const more = new Float32Array(cells);
   let some = false;
   for (let k = 0; k < cells; k += 1) {
-    if (river[k] === 0) continue;
+    if (river[k] === 0 || river[k] === 3) continue;
     const x = k % n;
     const y = (k - x) / n;
     if (x < 2 || y < 2 || x > n - 3 || y > n - 3) continue;
-    const over = swell(h, k, step, line[k]);
+    const over = Math.min(swells, swell(h, k, step, line[k]));
     if (river[k] === 2) {
       more[k] = line[k] + over - h[k];
       some = true;
@@ -143,25 +176,78 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
     for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) if (free[k + b * n + a] === 1 && river[k + b * n + a] === 0) more[k + b * n + a] += each / (1 + a * a + b * b);
   }
   if (!some) return;
-  for (let k = 0; k < cells; k += 1) if (more[k] !== 0) h[k] += more[k];
-  // (No river's sample stands higher on the whole than what runs into it, nor lower than what it runs into; its line falls all the way.)
-  for (let q = 0; q < cells; q += 1) {
-    const k = run[q];
-    const t = to[k];
-    if (t < 0 || river[t] === 0 || h[t] <= h[k]) continue;
-    h[t] = h[k] > line[t] ? h[k] : line[t];
-    if (more[t] === 0) more[t] = 1;
-  }
-  for (let q = cells - 1; q >= 0; q -= 1) {
-    const k = run[q];
-    const t = to[k];
-    if (t < 0) continue;
-    if (river[k] !== 0 && river[t] !== 0 && line[k] < line[t]) line[k] = line[t];
-    if ((more[k] === 0 && more[t] === 0) || h[k] >= h[t]) continue;
-    h[k] = h[t];
-    if (more[k] === 0) more[k] = 1;
+  if (stands < 1e8) {
+    // (COUNTRY.) As it would be if a cut lay just here; then eased.
+    const was = h.slice();
+    for (let k = 0; k < cells; k += 1) h[k] += more[k];
+    evened(n, h, line, river, free, says, stands, step);
+    for (let k = 0; k < cells; k += 1) more[k] = h[k] - was[k];
+    const soft = eased(n, more, free, river);
+    for (let k = 0; k < cells; k += 1) h[k] = was[k] + soft[k];
+    evenOut(n, h, says, river, free, 1);
+  } else for (let k = 0; k < cells; k += 1) if (more[k] !== 0) h[k] += more[k];
+  // (No river's sample stands higher on the whole than what runs into it, nor lower than what it runs into; its line falls all the way. That moves the means again: so by turns.)
+  const all = n !== KEEPS;
+  for (let turn = 0; turn < (all ? 2 : TURNS); turn += 1) {
+    if (stands >= 1e8) evenOut(n, h, says, river, free, turn === 0 ? 2 : 1);
+    for (let q = 0; q < cells; q += 1) {
+      const k = run[q];
+      const t = to[k];
+      if (t < 0 || river[t] === 0 || river[t] === 3 || h[t] <= h[k]) continue;
+      h[t] = h[k] > line[t] ? h[k] : line[t];
+    }
+    for (let q = cells - 1; q >= 0; q -= 1) {
+      const k = run[q];
+      const t = to[k];
+      if (t < 0) continue;
+      if (river[k] !== 0 && river[t] !== 0 && line[k] < line[t]) line[k] = line[t];
+      // (On COUNTRY only rivers are told of: which way the ground beside them drains is the next level's to find.)
+      if (far !== null && river[k] === 0 && free[k] === 1) {
+        let d = 0;
+        while (d < 7 && step[d] !== t - k) d += 1;
+        const most = h[t] + steep * (cliff === null ? 1 : 1 + cliffs * cliff[k]) * far[d];
+        if (h[k] > most) h[k] = most;
+      }
+      if (h[k] < h[t] && (all || river[k] !== 0) && (free[k] === 1 || river[k] === 1 || river[k] === 2)) h[k] = h[t];
+    }
   }
 }
+/** What the cuts take, given back on COUNTRY: no ground can stand higher over the lowest beside it than its rock holds; what is then still not given back lifts the rivers too: they lie the less deep the closer they run. */
+function evened(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, says: Float32Array, stands: number, step: Int32Array): void {
+  for (let turn = 0; turn < TURNS; turn += 1) {
+    evenOut(n, h, says, river, free, 2);
+    for (let y = 1; y < n - 1; y += 1) for (let x = 1; x < n - 1; x += 1) {
+      const k = y * n + x;
+      if (free[k] !== 1 || river[k] !== 0) continue;
+      let low = h[k];
+      for (let d = 0; d < 8; d += 1) if (h[k + step[d]] < low) low = h[k + step[d]];
+      if (h[k] > low + stands) h[k] = low + stands;
+    }
+    evenOut(n, h, says, river, free, 2, line);
+  }
+}
+/** Each sample's change goes over into those round it: a finer level's river bends, and lies up to a sample aside of where this one has it. (A quarter, an eighth, a sixteenth: the sum stays.) */
+function eased(n: number, g: Float32Array, free: Uint8Array, river: Uint8Array): Float32Array {
+  const out = g.slice();
+  for (let y = 1; y < n - 1; y += 1) for (let x = 1; x < n - 1; x += 1) {
+    const k = y * n + x;
+    if (free[k] !== 1 && river[k] === 0) continue;
+    // (Pair by pair, so that what one has less the other has more; nothing goes over to a shore.)
+    for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) {
+      const q = k + b * n + a;
+      if (q === k || (free[q] !== 1 && river[q] === 0)) continue;
+      out[k] += (g[q] - g[k]) * (a === 0 || b === 0 ? 0.125 : 0.0625);
+    }
+  }
+  return out;
+}
+const TURNS = 3;
+/** A sample of COUNTRY's between two rivers' stands no higher over them on the whole than this share of its width: a ridge half as steep again as that. */
+const RIDGE = 0.18;
+/** The steepest that ground stands on the whole of a DISTRICT's sample (`deep.ts`, where each finer level holds a third more). */
+export const HELD = 0.4;
+/** A bed's sample stands no higher over the bed on the whole than so much of its width, a metre of that steepness: straight through its middle it would be a quarter. */
+export const BANKS = 0.2;
 /** All samples in such an order that each comes after those that run into it. */
 export function runOf(to: Int32Array): Int32Array {
   const cells = to.length;
@@ -188,25 +274,34 @@ export function nextOf(rec: Uint8Array): Int32Array {
   });
 }
 
-/** COUNTRY as the ladder reads it: its rivers' lines laid as deep as they lie, its heights the means with the cuts in them (`h` is changed). `handed`: from how much water on a sample is a river that is handed down. */
-export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number): { line: Float32Array; deep: Uint16Array } {
+/** COUNTRY as the ladder reads it: its rivers' lines laid as deep as they lie, its heights the means with the cuts in them (`h` is changed). `handed`: from how much water on a sample is a river that is handed down; `ice`: whether a body of ice lies there, under which one ends. */
+export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number, ice: (k: number) => boolean): { line: Float32Array; deep: Uint16Array } {
   const cells = KEEPS * KEEPS;
   const cell = SIZE[whereIs(name).l] * RADIUS;
   const line = h.slice();
   const river = new Uint8Array(cells);
   const free = new Uint8Array(cells);
   for (let k = 0; k < cells; k += 1) {
-    if (sunk[k] < 0) continue;
-    free[k] = 1;
-    if (water[k] < handed(k) * 0.95) continue;
-    river[k] = 1;
-    line[k] = h[k] - sinks(sunk[k], cell);
+    const shore = sunk[k] < 0;
+    if (!shore) free[k] = 1;
+    if (h[k] <= 0 || water[k] < handed(k) * 0.95) continue;
+    river[k] = shore ? 3 : 1;
+    line[k] = Math.max(0.02, h[k] - sinks(cutOf(sunk[k]), cell));
   }
   const to = nextOf(rec);
-  cutInto(KEEPS, h, line, river, free, to, runOf(to));
+  const run = runOf(to);
+  cutInto(KEEPS, h, line, river, free, to, run, meansOf(KEEPS, h), RIDGE * cell, BANKS * HELD * cell);
+  for (let k = 0; k < cells; k += 1) if (river[k] === 0) line[k] = h[k];
+  // (Where ice has worn the ground COUNTRY's own rivers climb out of its hollows: there the water stands as high as it must to go on, or the river would end, and each finer level look for another way.)
+  for (let q = cells - 1; q >= 0; q -= 1) {
+    const k = run[q];
+    const t = to[k];
+    if (t < 0 || line[k] >= line[t] || h[k] <= 0 || water[k] < handed(k) * 0.95 || ice(k) || ice(t)) continue;
+    line[k] = line[t];
+    if (h[k] < line[k]) h[k] = line[k];
+  }
   const deep = new Uint16Array(cells);
   for (let k = 0; k < cells; k += 1) {
-    if (river[k] === 0) line[k] = h[k];
     if (water[k] >= handed(k) * 0.95) deep[k] = depthOf(h, k, STEP, KEEPS, line[k]);
   }
   return { line, deep };
