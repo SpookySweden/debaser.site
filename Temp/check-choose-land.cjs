@@ -42,7 +42,7 @@ const PLANTS = [
 ];
 const n0 = (v) => v.toFixed(0), three = (a) => a.map(n0).join(' / ');
 /** No later than the old way: in the middle, one picture in twenty, the worst; `spare` cells of 193,800 are nothing one can see (a square of ten). */
-const beside = (move, spare = 100) => async (plants) => { const w = await world(), a = await run(w, 'old', move), b = await run(w, 'new', move, { plants }), t = `cells seen late, middle / one in twenty / most: ${three(b.one)}, the old way ${three(a.one)}; two squares at once ${three(b.two)}, old ${three(a.two)}; ${b.skins} skins, old ${a.skins}`; if (w.ideal.lacks) throw new Error(`the bench's own land has gaps (${w.ideal.lacks})`); if (b.one.some((v, k) => v > a.one[k] + spare) || b.two.some((v, k) => v > a.two[k] + spare)) throw new Error(t); return t; };
+const beside = (move, spare = 100) => async (plants) => { const w = await world(), a = await run(w, 'old', move), b = await run(w, 'new', move, { plants }), t = `cells seen late, middle / one in twenty / most: ${three(b.one)}, the old way ${three(a.one)}; two squares at once ${three(b.two)}, old ${three(a.two)}; ${b.skins} skins, old ${a.skins}`; if (w.ideal.lacks) throw new Error(`the bench's own land has gaps (${w.ideal.lacks})`); if (b.skins * 10 < a.skins) throw new Error(`hardly any land was made, so this says nothing: ${t}`); if (b.one.some((v, k) => v > a.one[k] + spare) || b.two.some((v, k) => v > a.two[k] + spare)) throw new Error(t); return t; };
 const CLAIMS = {
   async CHOICE(plants) {
     const w = await world(), R = L.drawer(plants), O = L.drawer([[Q, 'n.kids ??= [0, 1, 2, 3].map((k) => makeNode(', 'n.kids ??= [0, 1, 2, 3].map((k) => (globalThis as unknown as { MAKE: typeof makeNode }).MAKE(']], true); globalThis.MAKE = R.makeNode;
