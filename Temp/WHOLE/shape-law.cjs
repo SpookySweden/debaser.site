@@ -1,0 +1,20 @@
+/* GROWTH 1 AND THE SHAPE: the claims of Temp/check-omega-web-depth.cjs that speak of the shape, on six ways to have the far web, for three cycles; as the light is, and with as much light in all as growth 2 has.
+   On GitHub, beside a checkout of claude/one-more-roll in ./rolled: node Temp/WHOLE/shape-law.cjs <out> [--cycles 456,480,253] */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), { spawnSync, spawn } = require('node:child_process'), out = path.resolve(process.argv[2]), at = path.resolve('rolled'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
+let t = fs.readFileSync(path.join(at, 'Temp/check-omega-web-depth.cjs'), 'utf8').replace(/\r\n/g, '\n');
+const put = (a, b, many = 1) => { if (t.split(a).length !== many + 1) throw Error(`${t.split(a).length - 1} times: ${a}`); t = t.split(a).join(b); };
+put('N = 456,', 'N = Number(process.env.N),');
+put('SCALE = { light: 1 };', `SCALE = { light: Number(process.env.LIGHT ?? 1) }, WAY = process.env.WAY, OUTG = lib('out-gather.ts'), SOFTS = /s/.test(WAY) ? [0.75, 0.6, 0.5] : [undefined, undefined, undefined], READ = WAY === '1full' ? OUTG.READINGS_OUT : G.READINGS.map((r, k) => ({ ...r, soft: SOFTS[k] }));
+const MAKE = (minute) => { const c = Q.clothAt(ripples(), minute, centre(), null, WAY[0] === '2' ? 2 : 1); if (/t|full/.test(WAY)) c.at.forEach((g, k) => OUTG.drawnTogether(g, W.LATTICES[k])); return c; };`);
+put('`web-depth-${mark}-${name}`', "`web-depth-${/ripples|centre/.test(name) ? '' : WAY}-${N}-${name}`");
+put("kept('cloth', () => Q.clothAt(ripples(), 27, centre()))", "kept('cloth', () => MAKE(27))"); put('F.pointsAll(cloth())', 'F.pointsAll(cloth(), READ)'); put('F.pointsAll(Q.clothAt(ripples(), 5, centre()))', 'F.pointsAll(MAKE(5), READ)');
+put('G.foldsOf(cloth().at[0].off, W.LATTICES[0].dim, 1)', "G.foldsOf(cloth().at[0].off, W.LATTICES[0].dim, 1, READ[0].soft)"); put('d, G.READINGS[2].over); let [knot', 'd, G.READINGS[2].over, READ[2].soft); let [knot');
+put('for (const [name, run] of late) {', `{ const mean = () => { let s = 0; for (const a of [0.17, 1.2, 2.6]) s += lum(paint(at(centre().middle, a, 0.2, E.SIZES.far))).reduce((p, q) => p + q, 0) / (3 * w * h); return s; }; if (process.env.GOAL) { let [lo, hi] = [0.2, 8]; for (let k = 0; k < 12; k += 1) { const m = Math.sqrt(lo * hi); SCALE.light = m; if (mean() > Number(process.env.GOAL)) hi = m; else lo = m; } }
+  console.log(\`LIGHT \${SCALE.light.toFixed(2)} MEAN \${mean().toFixed(3)}\`);
+  for (const [name, turn, tip] of [['a', 0.35, 0.21], ['b', 1.9, -0.2]]) { const [ww, hh] = [600, 323], px = new Uint32Array(ww * hh), s = at(centre().middle, turn, tip, E.SIZES.far); caster ??= C.newCaster(); caster.hold(shown()); caster.paint(px, ww, hh, 0, E.eyeOf(s, ww, hh), E.lookOf(s, null, centre().middle), SCALE, e.palette, GROUND, 27); view.png(\`\${process.env.OUT}/shape-\${N}-\${WAY}\${process.env.GOAL ? '-lit' : ''}-\${name}.png\`, px, ww, hh, 2, GROUND); } }
+for (const [name, run] of late) {`);
+fs.writeFileSync(path.join(at, 'Temp/check-shape-law.cjs'), t); fs.mkdirSync(out, { recursive: true });
+const run = (env) => new Promise((done) => { let said = ''; const p = spawn(process.execPath, ['--max-old-space-size=3500', 'Temp/check-shape-law.cjs', '--only', 'look,fits,coils,dawn,twice,seam,light'], { cwd: at, env: { ...process.env, OUT: out, ...env } }); for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { said += d; }); p.on('close', () => done(said)); });
+const WAYS = ['2', '1', '1s', '1t', '1ts', '1full'];
+Promise.all(opt('cycles', '456,480,253').split(',').map(async (N) => { const all = []; let goal = ''; for (const lit of [false, true]) for (const WAY of WAYS) { if (lit && WAY === '2') continue; const said = await run({ N, WAY, ...(lit ? { GOAL: goal } : {}) }); if (WAY === '2') goal = /MEAN ([\d.]+)/.exec(said)?.[1] ?? ''; all.push(`##### cycle ${N}, way ${WAY}${lit ? ', as light as 2' : ''}\n${said.trimEnd()}`); } return all.join('\n'); })).then((v) => { const s = v.join('\n'); fs.writeFileSync(path.join(out, 'said.txt'), s); console.log(s); });
