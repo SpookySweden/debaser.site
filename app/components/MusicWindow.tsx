@@ -78,6 +78,7 @@ export default function MusicWindow() {
     <DockWindow
       // One word: the tabs right under it already say which screen is on (SPEC-efficiency.md).
       title="MUSIC"
+      foldKey="music"
       onClose={close}
       id="music"
       defaultSize={MUSIC_WINDOW.size}

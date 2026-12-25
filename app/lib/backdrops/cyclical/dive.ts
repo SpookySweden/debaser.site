@@ -2997,5 +2997,6 @@ export const omegaEngine: Engine<OmegaState> = {
     state.sceneDue = false;
     return sceneOut(state);
   },
+  files: starfieldplusEngine.files,
   stillSteps: 2,
 };

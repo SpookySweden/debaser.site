@@ -205,7 +205,7 @@ export function driftTurn(yaw: number, want: number, self: number, u: number): n
  * in living biomes"): seas and shelves count, so an ocean world is the most; a desert, an ice world or a volcanic one barely.
  * A lean, never a rule.
  */
-export const LIVING: Readonly<Record<string, number>> = { temperate: 0.7, ocean: 0.9, ice: 0.15, desert: 0.1, volcanic: 0.05, eye: 0.3 };
+export const LIVING: Readonly<Record<string, number>> = { temperate: 0.7, ocean: 0.9, ice: 0.15, desert: 0.1, volcanic: 0.05, eye: 0.3, drowned: 0.9, salt: 0.1, shattered: 0.1 };
 
 /** A planet's first facts (`worldBasics`, STARFIELDPLUS's own), as the guide reads them. */
 export type PlanetBasics = { seed: number; light: number; kind: string; water: number; thick: number };
