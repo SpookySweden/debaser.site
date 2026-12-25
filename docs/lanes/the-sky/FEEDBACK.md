@@ -115,3 +115,7 @@ After that nothing until ARMS SWIFT READY or ride 5 says something: then its joi
 4. Claim: in rolls 51 to 60 no cell of a dark cloud is brighter than the glow behind it, nor greyer than a lane's; planted: as it is now.
 **And 61 to 63 were each a minute late:** the page waited for "helpers: look". What is asked there that it can't get?
 This comes before the join with `main` if that isn't pushed yet. Nothing in the arms' files.
+
+## 25 December, 22:55Z: the stones, one thing more (the coordinator): the same grain for the clouds and the lanes
+In still 52 the burning cloud, pink and white, is beautiful and belongs there. But it too is laid in **coarse dots of its own,** with black holes between them, beside the smooth lanes and the smooth glow.
+My guess, from 52 against 54: that is how it COMES IN. At 52 the dark ones are full of the same holes, at 54 they are closed. If so: **a cloud comes in by its light and its density, never by holes in a pattern;** thin first, then thicker, in the same grain as what it stands before. Ask it of both kinds, in and out: at no share of its coming does it have a dot pattern coarser than the lanes'.
