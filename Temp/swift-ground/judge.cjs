@@ -1,0 +1,3 @@
+// The call-up lane's own page once more, but only standing and walking, for a busy machine: three times over, to see whether it scatters. node Temp/swift-ground/judge.cjs -> out/judge.html
+const fs = require('node:fs'), path = require('node:path'); let t = fs.readFileSync(path.join(__dirname, 'out/callup-page.html'), 'utf8'); const once = (a, b) => { if (t.split(a).length !== 2) throw new Error('not once ' + a.slice(0, 50)); t = t.replace(a, () => b); };
+once('for (const [name, at, part] of SCENES) {', "for (const [name, at, part] of [SCENES[0], SCENES[1], SCENES[0]]) {"); once("get('seconds') ?? 14)", "get('seconds') ?? 12)"); fs.writeFileSync(path.join(__dirname, 'out/judge.html'), t); console.log('written');
