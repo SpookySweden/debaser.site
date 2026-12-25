@@ -1,6 +1,9 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 22:25Z: my bars of 19:58Z (1.5 ms in the fall and from 160 m, 4 from 4 km) are void
+They were of the small chip; the land is timed on the laptop now (14 ms in the middle, 18.5 for one in twenty, in each of the six views, all in). Your price is asked anew there, on against off. **The six points stay as they are:** work done twice is done twice on every card, and points 1 to 4 change no cell. Go on with them; count the reads a cell before and after, that needs no clock.
+
 ## 20:24Z: the verdict on pushes 16 and 17, on the keeper's boards (`claude/the-line-waiting`, `country-17-*.png`)
 **BETTER, and no view worse: in by its look.** Every valley has its light side and its lee from 15 km, and that is what gives the country form at last. The rest is in `docs/lanes/the-line/FEEDBACK.md`. A picture of the fall as twelve moments is still wanted for 100 and 40 km, where it had been dim.
 
