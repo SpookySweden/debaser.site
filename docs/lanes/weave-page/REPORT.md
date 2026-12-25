@@ -1,6 +1,6 @@
 # THE WEAVE ON THE PAGE: report
 **Look at, in `Temp/WEAVE-PAGE/stills/`** (they stay on `claude/weave-page`), before beside after:
-`crumbs-before-after-4.png` and `inside-heaps-4.png`, `-5.png` (two great ropes and a knot) · `depth-5-original-C-before-after.png`, `ordinary-5.png` · `depth-1-original-C-before-after.png` · `painted-before-after.png`, `going-over-before-after.png` · `film-2.mp4` (46 s, out of the engine by the wheel: the whole to depth 5 and back).
+`crumbs-before-after-4.png` and `inside-heaps-4.png`, `-5.png` (two great ropes and a knot) · `depth-5-original-C-before-after.png`, `ordinary-5.png` · `depth-1-original-C-before-after.png` · `painted-before-after.png`, `going-over-before-after.png` · `in-chrome-2.png` (the page itself) · `film-2.mp4` (46 s, out of the engine by the wheel: the whole to depth 5 and back).
 The switch is off; `?journey=1` shows it. Growth is 2.
 
 ## The second round, by the feedback of 12:19Z and 13:14Z
@@ -9,6 +9,7 @@ The switch is off; `?journey=1` shows it. Growth is 2.
 | 1. Inside the greatest ropes and knots | strands instead of a wash, and at the ropes one core with golden threads running into it | **Time, not points:** in one of the web's 14 steps a dot in a heap flew half a picture, across the whole heap, and came down anywhere (`leaf.cjs`: two neighbours lay 12 cells apart, now 2). Such a step now goes in up to four parts. Four times the dots, or a finer mesh, hardly helped. The crumbs: each leaf came to rest about a middle of its own |
 | 2. Depth 5 | black ground, golden strands, galaxies on threads | the brown was the hot gas alone |
 | 3. Depth 1 | golden ropes, quiet hollows | lane C's calmer ripples, and a lit layer half as deep |
+| Seen in Chrome | every galaxy stands on a woven thread | the coarse patch's galaxies stood on the coarse web's threads |
 | 4. Speed at 600 x 323 | 9.3 ms in the middle, **17.0** one in twenty | the bar is 18 |
 
 ## What isn't right
@@ -18,7 +19,7 @@ The switch is off; `?journey=1` shows it. Growth is 2.
 4. A leaf through the greatest heaps takes up to three times as long to weave at depth 5 (3.5 s before, 10 now). Elsewhere it costs the same.
 5. **In a hollow at depth 5 only 0.36 of the web's matter is there** (at depth 4 0.73 to 0.90), as in the first round (0.42 to 0.91, other ways).
 6. Depth 2 has more threads and less of one golden rope than the original.
-7. While rolling quickly some pictures show broken threads for a moment (`film-2-in-stills.png`, third row, the fourth).
+7. While rolling quickly some pictures show broken threads for a moment (`film-2-in-stills.png`, third row, the fourth; fourth row, the fourth).
 8. The leaves stand still while the minute runs on, until the next patch comes; then the picture goes over into it.
 9. All times are from this machine (4 cores, a shared one) in node, the best of three paintings of each picture: the bench runs the helpers in the page's own thread, and their clearing up would else be counted as the page's. In Chrome I looked at pictures and errors, not at times.
 
@@ -59,4 +60,8 @@ That check and the film found three more faults, all mended: a crash when depth 
 First round: `web-cloth.ts` (`GROW` 2, by the word of 09:23Z), `web-zoom.ts`, `web-hairs.ts`, `web-still.ts`, `web-thread.ts`, `web-near.ts`, `web-cast.ts`, `kernel.c`, `cloth.c` (one name), `build.cjs`. Second: `kernel.c` (quicker, the same picture to 0.001 of 255), `web-near.ts` (its galaxies gone through a tenth at a time; when the web gives way to the woven one), `web-cast.ts` (the woven web's inks at depths 1 and 5), `web-still.ts` (one word).
 
 ## Proved at the end
-(Being run.)
+- `npm run verify:clean` on the last code commit (cb81c1c1c): passes. `npm run verify` here passed after point 4, before the last two changes.
+- `Temp/check-omega-web-depth.cjs`: all 81 claims hold. `Temp/check-omega-seeing.cjs`: 92 claims and 53 planted faults, all as they should be. `same.cjs`: Chrome's worker, an engine with other sines and node alike, byte for byte.
+- `?journey=1` in Chrome on mock data, down to 5 million light-years across and turned: no error (`in-chrome-2.png`). It showed one fault my benches could not: galaxies on dotted lines beside every thread; mended, looked at again.
+- The switch is off in the last commit; `off` in the first check says it still gives main's picture and fetches no file.
+- Not done: times in Chrome; nothing was run on the live site; the database was not touched. After the last two changes the times were not measured again: neither adds work to a picture.
