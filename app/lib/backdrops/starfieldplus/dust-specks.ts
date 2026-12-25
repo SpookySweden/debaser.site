@@ -20,7 +20,7 @@ const BY_EACH = { within: 2, out: 11 };
 const ASIDE = 8;
 /** How those by one stand: so many ways of it, each grain across, down, its turn (of 1024), two numbers of its own for what light it asks, and how bright. */
 const WAYS = 1024;
-let BESIDE = new Int16Array(0);
+let BESIDE: Int16Array = new Int16Array(0);
 const besideReady = (): Int16Array => Int16Array.from({ length: WAYS * BY_EACH.out * 5 }, (_, n) => { const own = dealt(n, 15), what = n % 5; return what < 2 ? Math.round((own * 2 - 1) * ASIDE) : what === 2 ? own * 1024 : what === 3 ? own * 64 : 70 + 150 * own ** 3; });
 const specks = { next: 0, filling: null as number[][] | null, all: null as { grains: Float32Array[] } | null };
 function specksReady(all: boolean): { grains: Float32Array[] } | null {
