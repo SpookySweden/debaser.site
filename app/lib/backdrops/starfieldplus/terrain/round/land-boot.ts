@@ -1,0 +1,10 @@
+import type { LandThread } from './land-helper';
+
+/**
+ * CHOOSING THE LAND: where a helper's thread is started. The `new Worker(new URL(...))` line the bundler reads lives here and nowhere else (as `../bake-boot.ts` has it), so that no check that compiles the drawer for Node loads it.
+ * Whoever draws the land gives it to the drawer: `round.helpers = new LandHelpers(source, startLand)`.
+ */
+// (The Node checks compile with CommonJS, where `import.meta` is an error they cannot use.)
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore TS1343
+export const startLand = (): LandThread => new Worker(new URL('./land-helper.worker.ts', import.meta.url)) as unknown as LandThread;
