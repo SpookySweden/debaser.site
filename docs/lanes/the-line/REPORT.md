@@ -1,7 +1,21 @@
 # THE LINE: report, and what waits
 Newest join first. "Same" for a view means: no cell differs by more than 6 of 255 from the round before, and looked at in full size. Boards: `boards/`.
 
-**THIS BRANCH ISN'T THE LINE.** `claude/the-line-waiting` is the line of 16:27Z (section 9) with the country 13 (00ee57ad6), things anywhere and the bones (switched off) joined over it. It waits for 15 km and for the time. For whoever works on: take this in, it has the cures, the record made as one flies, and a hand on the land. **Not joined yet in what one sees:** a lake behind a raised rock in the country's own drawing (`paper-country.ts` knows no lakes; the line's and the map's drawing do), and a raised rock there.
+**THIS BRANCH ISN'T THE LINE.** `claude/the-line-waiting` is the line of 17:13Z (section 13, e44bbe57c) with the country 16 (98fa0eee1) and the bones (switched off) over it. It waits for the line to open.
+
+**The ten views with the country 16** (`boards/waits-country/country-16-from-afar.png`, `-from-near.png`: left the line, right with it), looked at in full size:
+| View | |
+|---|---|
+| ball, map | the same |
+| coast | better: a pale shore, the rivers told |
+| 15 km | **even.** Better: bright, crisp, folds with a light side over the left half, wood along the streams. **Still lost:** the front third is one flat green where the line shows each side stream's valley, and in the woods at the right small scraps lie about. As a whole no longer worse, by my eye; whoever plans the line may see it otherwise |
+| 3 km | better: the gorge has a lit side with rock and a blue one; fewer folds in the plain |
+| 700 m | better; the near wood is speckled till the crowns come |
+| 160 m | better: one meadow, one river, the rock one face |
+| 17 m | better: rock and sky |
+| bank, river | the same but for the fresh land's own throws of the dice (flowers and stones lie elsewhere) |
+
+**What must come along before it can join:** `check-choose-land`, whose frozen old way and packed land know neither the height law nor the country's inks. **Not joined yet in what one sees:** a raised rock and its lake in the country's own drawing.
 
 ## Where each branch stands
 | Branch | |
