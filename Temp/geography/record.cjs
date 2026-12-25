@@ -15,6 +15,7 @@ const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), smooth = (a, b, 
 const over = (v, s) => { const z = v / Math.max(1e-9, s); if (z < -3) return 0; if (z > 3) return 1; const a = Math.abs(z), p = 0.5 - 0.5 / (1 + 0.196854 * a + 0.115194 * a * a + 0.000344 * a ** 3 + 0.019527 * a ** 4) ** 4; return z < 0 ? 0.5 - p : 0.5 + p; };
 
 const L = X.open(), W = X.world(L, WORLD), land = W.land, w = W.w, T = path.join(L.bench.TERRAIN), noise = L.get(path.join(T, 'noise.ts')).snoise, RG = L.get(path.join(T, 'grown', 'rough.ts')), BI = L.get(path.join(T, 'biome.ts')); say('the world', WORLD, w.kind);
+if (has('on-river')) { const r = X.onRiver(L, land, q0); if (r === null) throw new Error('no river here'); r.q.forEach((v, k) => { q0[k] = v; }); say('on the river', r.q.map((v) => v.toFixed(7)).join('/'), Math.round(r.water / 1e6), 'square km'); }
 const el = Math.hypot(q0[0], q0[2]), E = [q0[2] / el, 0, -q0[0] / el], NO = [q0[1] * E[2], q0[2] * E[0] - q0[0] * E[2], -q0[1] * E[0]];
 /** Metres east and north of the place (a flat map laid on the ball there), and back. */
 const on = (x, y, P) => { const u = x / R, v = y / R; const a = q0[0] + u * E[0] + v * NO[0], b = q0[1] + u * E[1] + v * NO[1], c = q0[2] + u * E[2] + v * NO[2], m = Math.sqrt(a * a + b * b + c * c); P[0] = a / m; P[1] = b / m; P[2] = c / m; return P; };
