@@ -1,5 +1,30 @@
 # THE WEAVE, A: report
-From 07:44 lane C's cloths are the way (`FEEDBACK.md`), and A makes them fit for the page. Below: what way A, over and under, came to. Its pieces stay ready.
+## THE MAKER: lane C's cloths as a kernel for the page
+`scripts/web-kernel/cloth.c` (new), driven by `Temp/WEAVE-A/maker.cjs`. Nothing under `app/` is touched. A dot has a weight of its own from the first line; a cloth is told where it began and has a name (`cloths.json`).
+
+### What isn't right yet
+1. **Far from the bar:** 23 to 25 s for one cloth on one core; the bar is 6 s for all of a picture.
+2. Only the gathering; not yet the laying down.
+3. Checked on one cloth (depth 4, plane 0). Every sum is one that browsers do alike, but no second browser was asked yet.
+
+### Where the time goes, one cloth of 1,182 x 2,273 dots (2.7 million), 24 steps
+| | lane C's Python | the kernel, one core |
+|---|---|---|
+| in all | 48.7 s on four cores (124 s of computing) | **25.3 s** |
+| ripples | | 2.4 |
+| the coarse web read in | | 1.6 |
+| its push and flow | | 5.9 |
+| the strips laid | | 3.1 |
+| the strips' waves | | 5.8 |
+| the strips' pull and slowing | | 5.8 |
+| memory | | 241 MB |
+
+**The same picture:** `stills/maker-the-same.png`, lane C's left, the kernel's right, both drawn by lane C's drawer. Dot by dot the middle one is 1.0 cell off, nine in ten within 2.3 (folds make small differences grow).
+**65 in 100 of the dots end outside the picture.** That is the first thing to save on.
+
+---
+# Way A, over and under
+From 07:44 lane C's cloths are the way (`FEEDBACK.md`). Below: what way A came to. Its pieces stay ready.
 
 ## Way A: what isn't right
 1. Depth 3: the rope has threads now, but between them still a broad even body.
