@@ -20,25 +20,25 @@
 import { nothing, type Stuff } from '../../seeing/matter';
 import { foldsAt, foldsBySlices, foldsTable } from './folds';
 import { HOT } from './makers';
-import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './volume';
+import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, sample, type Volume } from './volume';
 
 /** The most slabs a line is told in. */
 export const SLABS = 14;
 /** What a line goes through: `n` slabs, the nearest first. */
-export type Told = { n: number; slab: Stuff[]; /** How far off the middle of each is, along the line (the block's own measure). */ at: Float64Array; /** How much of each one's light is what the whole sky throws on it, and no sun's (0 to 1). */ own: Float64Array; /** ...of what its dust throws back alone, and how warm that part is (as `Stuff.by`, by its share): what `relit` goes by. */ sky: Float64Array; warm: Float64Array };
-export const newTold = (): Told => ({ n: 0, slab: Array.from({ length: SLABS }, nothing), at: new Float64Array(SLABS), own: new Float64Array(SLABS).fill(1), sky: new Float64Array(SLABS).fill(1), warm: new Float64Array(SLABS) });
+export type Told = { n: number; slab: Stuff[]; /** How far off the middle of each is, along the line (the block's own measure). */ at: Float64Array; /** How much of each one's light is what the whole sky throws on it, and no sun's (0 to 1). */ own: Float64Array; /** What no guest lends, for `relit`: how much of what its dust throws back, how warm that part is (as `Stuff.by`, by its share), and how much of all its light. */ stays: Float64Array; warm: Float64Array; rest: Float64Array };
+export const newTold = (): Told => ({ n: 0, slab: Array.from({ length: SLABS }, nothing), at: new Float64Array(SLABS), own: new Float64Array(SLABS).fill(1), stays: new Float64Array(SLABS).fill(1), warm: new Float64Array(SLABS), rest: new Float64Array(SLABS).fill(1) });
 /**
- * The same line at another hour, its suns' light `times` as strong: where all of that is lent (a dark cloud with a dead sun by it and no lamp of its own), so nothing else in it changes. What the sky throws on it stays.
+ * The same line at another hour, its guests' light `times` as strong: in a dark cloud with a dead sun by it and no hot sun of its own (all that glows there is lent), where nothing else changes. What the sky and its own suns throw on it stays.
  * (Its light and its glow go up and down with the lamp; that its hard light also reaches less far is left to the next look.)
  */
 export function relit(t: Told, times: number): void {
   for (let k = 0; k < t.n; k += 1) {
     const s = t.slab[k];
-    const sum = t.sky[k] + times * (1 - t.sky[k]);
+    const sum = t.stays[k] + times * (1 - t.stays[k]);
     s.by = sum > 0 ? (t.warm[k] + times * (s.by - t.warm[k])) / sum : 0;
     s.lit *= sum;
     s.glow *= times;
-    const rest = t.own[k] + times * (1 - t.own[k]);
+    const rest = t.rest[k] + times * (1 - t.rest[k]);
     t.own[k] = rest > 0 ? t.own[k] / rest : 1;
   }
 }
@@ -283,7 +283,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   let [sDust, sGlow, sHard, sLit, sBy, sHot] = [0, 0, 0, 0, 0, 0];
   let [sAt, sMuch, now] = [0, 0, 0];
   // (And how much of its light is what the whole sky throws on it: the rest is some sun's.)
-  let [sSky, sWarm] = [0, 0];
+  let [sSky, sStays, sWarm] = [0, 0, 0];
+  const { lent } = v;
   const close = (): void => {
     if (sDust < 0.004 && sGlow < 0.0008) return;
     const s = out.slab[Math.min(out.n, SLABS - 1)];
@@ -297,9 +298,10 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     s.hot = sHot;
     out.at[out.n - 1] = sMuch > 0 ? sAt / sMuch : now;
     out.own[out.n - 1] = sLit + sGlow > 0 ? sSky / (sLit + sGlow) : 1;
-    out.sky[out.n - 1] = sLit > 0 ? sSky / sLit : 1;
+    out.stays[out.n - 1] = sLit > 0 ? sStays / sLit : 1;
+    out.rest[out.n - 1] = sLit + sGlow > 0 ? sStays / (sLit + sGlow) : 1;
     out.warm[out.n - 1] = sLit > 0 ? sWarm / sLit : 0;
-    sAt = sMuch = sSky = sWarm = 0;
+    sAt = sMuch = sSky = sStays = sWarm = 0;
     [sDust, sGlow, sHard, sLit, sBy, sHot] = [0, 0, 0, 0, 0, 0];
   };
   /** How much the gas at this step counts for, by how far off it is (`NEAR`). */
@@ -429,12 +431,21 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       sMuch += stops;
       sLit += stops * all * LOOK.light;
       // (Not by how much of it faces the sun: what gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most. So the side in the sun is warm and the shade is blue, as on the ground.)
+      const byWas = sBy;
       if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light;
+      // (Its own suns' part, where a guest shines beside them.)
+      if (lent != null) {
+        const edge = 1 - 1.001 / side;
+        const own = 1 - sample(lent, side, Math.max(-edge, Math.min(edge, x)), Math.max(-edge, Math.min(edge, y)), Math.max(-edge, Math.min(edge, z)));
+        sStays += own * stops * all * LOOK.light;
+        sWarm += own * (sBy - byWas);
+      }
       if (sky !== undefined) {
         // (In a cloud where suns are born only on what is cold still, and as faint as in a dark one's heart: what they light and what glows has its own. In both its thick lumps have less than what lies between them, so it has folds and is no flat patch.)
         const falls = stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]) + leans * Math.max(0, x * sky[0] + y * sky[1] + z * sky[2]));
         sLit += falls;
         sSky += falls;
+        sStays += falls;
         const warm = falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * smooth(7500, 11500, sky[3]));
         sBy += warm;
         sWarm += warm;

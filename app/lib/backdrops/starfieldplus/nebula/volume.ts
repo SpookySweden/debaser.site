@@ -47,6 +47,8 @@ export type Volume = {
   /** GUESTS: lamps that shine on it for a while and are none of its own: they ate none of its gas (a dead sun's bare heart, `cyclical/dead-lamps.ts`). As it was last lit; and how many times it has been lit. */
   guests?: readonly Lamp[];
   lightings?: number;
+  /** How much of the starlight that arrives (`lit`) is the guests', 0 to 1, `m` samples a side; null: all of it, or there is none of theirs. */
+  lent?: Float32Array | null;
   /** The starlight that arrives at `age`, and the same times how hot its suns are in kelvin (two numbers a sample, `m` samples a side: light changes slowly from place to place), and the age it was worked out for (-1: none yet). */
   readonly m: number;
   readonly lit: Float32Array;
@@ -506,6 +508,8 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
     const gas = cells[at * 2] * GAS_BY;
     left[at] = gas < LEAST_GAS ? gas : gas * coldOf(cells[at * 2 + 1] * FRONT_BY, age);
   }
+  // (Told apart only where both shine.)
+  const lent = v.kind === 'dark' && guests.length > 0 && v.lamps.some((_, l) => on(l)) ? new Float32Array(m ** 3) : null;
   lit.fill(0);
   for (let at = 0; at < hard.length; at += 1) hard[at] = at % 3 === 2 ? 0 : -1;
   ways.fill(0);
@@ -537,10 +541,13 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
         if (own >= 0) falls[own + at] = much;
       }
       lit[at * 2] += arrives;
+      if (lent !== null && l >= own_) lent[at] += arrives;
       // (Dust takes the blue out of what comes through it: the deeper in, the redder the light.)
       lit[at * 2 + 1] += arrives * kelvin * Math.max(0.2, Math.exp(-REDDENS * sum * dust));
     });
   }
+  if (lent !== null) for (let at = 0; at < lent.length; at += 1) lent[at] = lit[at * 2] > 0 ? lent[at] / lit[at * 2] : 0;
+  v.lent = lent;
   v.age = age;
 }
 /**

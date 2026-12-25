@@ -27,7 +27,7 @@ import { joined, paint, type Seen, type Frame, type Inks, type Tile } from './ke
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
 /** One cloud of a look: its block, its age, which of its suns burn, and where it is looked at from (in its own places). */
-export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number; /** Lamps that shine on it for a while (`volume.ts` guests). */ guests?: readonly Lamp[]; /** How strong those are at a later hour, as a share of now: its picture then is wanted too (`kept.ts` `Tile.later`). Only where nothing else in it changes. */ later?: number };
+export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number; /** Lamps that shine on it for a while (`volume.ts` guests). */ guests?: readonly Lamp[]; /** How strong those are at a later hour, as a share of now: its picture then is wanted too (`kept.ts` `Tile.later`). Only where nothing else in it changes; not told of where a hot sun of its own burns, for whose glow is whose can't be said there. */ later?: number };
 /** A galaxy as the deal needs it, in plain numbers: which map its gas is, its suns, and their lives. */
 export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number; /** Its suns' whole book, where they live by one: its gas is spent as they are born, and its clouds are its crowds' (`cyclical/purse.ts`). */ readonly told?: { readonly book: Book; readonly fate: Fate } };
 export type ToHelper =
@@ -118,7 +118,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         mine.lit = lit;
       }
       still();
-      all.push({ v: mine.block, on, x, y, z, size, ...(later === undefined || on.some(Boolean) ? {} : { later }) });
+      all.push({ v: mine.block, on, x, y, z, size, ...(later === undefined || mine.block.strong.some((k) => on[k]) ? {} : { later }) });
     }
     return all;
   }

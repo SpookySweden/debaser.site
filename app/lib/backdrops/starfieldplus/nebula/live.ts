@@ -766,13 +766,13 @@ function atHome(clouds: readonly Cloud[]): Cloud[] {
   };
   return clouds.some((c) => c.view.here && holdsGoal(c)) ? clouds.filter((c) => c.view.here && far(c) < ROUND).sort((p, q) => far(q) * q.stood.size - far(p) * p.stood.size) : [];
 }
-/** The sky round your star that stands ready, where it is right still: from there, of these clouds with these suns, and not too many ticks old. */
+/** The sky round your star that stands ready, where it is right still: from there, of these clouds with these suns, and not too many ticks old (a dark cloud's dust does not change: with a dead sun by it only its light is of another hour, and no sky round you at all is worse. A slow helper took longer over one than it was good for, and began again, and again). */
 function homeReady(now: Now): Shot | null {
   if (held === null || held.goal === null || held.home.shown === null || held.home.members.length === 0) return null;
   const { a } = held.home.shown;
   const { x, y, z } = held.goal;
   const least = held.home.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
-  return Math.hypot(a.x - x, a.y - y, a.z - z) < 0.05 * least && a.word === wordOf(held.home, now) && Math.abs(a.tick - now.tick) <= OLD ? a : null;
+  return Math.hypot(a.x - x, a.y - y, a.z - z) < 0.05 * least && a.word === wordOf(held.home, now) && (Math.abs(a.tick - now.tick) <= OLD || held.home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark')) ? a : null;
 }
 /** THE SKY ROUND YOUR STAR IS ANOTHER ONE KEPT READY: made while you stand off, it is up the moment you come into the cloud, however slow the machine, and is no work in the roll. */
 function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
@@ -926,7 +926,7 @@ const NO_LAMP = 0.01;
 /** How many ticks on, and how strong the guests of each cloud are by then, as a share of now's; null: a look of one hour. */
 function laterFor(members: readonly Cloud[], tick: number): { ticks: number; times: (number | undefined)[] } | null {
   const lit = members.filter((c) => c.stood.changes);
-  if (lit.length === 0 || lit.some((c) => c.stood.making.kind !== 'dark' || c.stood.on.some(Boolean) || c.stood.guestsAt === undefined)) return null;
+  if (lit.length === 0 || lit.some((c) => c.stood.making.kind !== 'dark' || c.stood.guestsAt === undefined)) return null;
   const at = (c: Cloud, on: number): number => (c.stood.guestsAt?.((tick + on) / TICKS) ?? []).reduce((sum, g) => sum + g.power, 0);
   const goes = (c: Cloud, ticks: number): boolean => {
     const [a, half, b] = [at(c, 0), at(c, ticks / 2), at(c, ticks)];

@@ -33,8 +33,9 @@ const PLANTS = {
   allown: ['NEAR', M, 'sSky / (sLit + sGlow)', '1'],
   ofnow: ['WAITS', LIVE, 'guestsAt?.(painted / TICKS)', 'guestsAt?.(now.tick / TICKS)'],
   foretoldasnow: ['FORE', KEPT, 'if (c.later !== undefined) relit(told, c.later);', ''],
-  skytoo: ['FORE', M, 'const sum = t.sky[k] + times * (1 - t.sky[k]);', 'const sum = times;'],
+  skytoo: ['FORE', M, 'const sum = t.stays[k] + times * (1 - t.stays[k]);', 'const sum = times;'],
   lentasnow: ['FORE', KEPT, 'lentBy(c.v.guests, c.later)', 'lentBy(c.v.guests)'],
+  ownsuns: ['FORE', M, 'sStays += own * stops * all * LOOK.light;', ''],
   stands: ['TIMELY', LIVE, 'if (v.shown.b === null && v.shown.a.later !== undefined', 'if (v.shown.b === undefined && v.shown.a.later !== undefined'],
   notold: ['TIMELY', LIVE, 'const then = now.still || now.pace < 0 ? null : laterFor(v.members, tick);', 'const then = null as ReturnType<typeof laterFor>;'],
   oldair: ['GOES', M, '/${v.lightings ?? 0}`', '`'],
@@ -75,10 +76,11 @@ if (process.argv.includes('--plants')) {
     claim('SOFT', first < 0.01 && most < 0.1, `a guest of a ten-thousandth changes how stripped the gas is by ${first.toFixed(4)} at most (0.01); as it rises, from a tick to the next no more than ${(100 * most).toFixed(1)} in 100 places change by a quarter of the way or more (10)`);
   }
   if (wants('FORE')) {
-    const KP = L.of('starfieldplus/nebula/kept.ts'), E = L.of('engine.ts'), inks = { eye: L.of('seeing/layers.ts').eyeOf('natural', Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))]))), ground: 0, expose: 1 }, v = block(L, DARK), of = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), said = []; let good = true;
-    for (const [where, at, frames] of [['from outside', [0.6, 0.4, -2.2], [KP.outside(0.6, 0.4, -2.2, 110)]], ['from within', [0.3, 0.05, -0.3], KP.within(() => 24)]]) for (const [a, b] of [[1, 0.5], [0.6, 0.15]]) {
-      const look = (power, later) => { lit(v, 0.03, [GUEST(power)]); return frames.map((q) => VO.finish(KP.paint([{ v, on: [], x: at[0], y: at[1], z: at[2], later }], q, inks))); }, now = look(a, b / a), then = look(b); let [all, off, stale] = [0, 0, 0];
-      then.forEach((q, n) => q.over.forEach((c, k) => { all += of(c); off += Math.abs(of(c) - of(now[n].later.over[k])); stale += Math.abs(of(c) - of(now[n].over[k])); })); good &&= off < 0.5 * stale && off < FORE_MOST * all; said.push(`${where} ${a} to ${b}: off by ${((100 * off) / all).toFixed(1)} in 100, left as it was ${((100 * stale) / all).toFixed(1)}`); }
+    const KP = L.of('starfieldplus/nebula/kept.ts'), E = L.of('engine.ts'), inks = { eye: L.of('seeing/layers.ts').eyeOf('natural', Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))]))), ground: 0, expose: 1 }, of = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), said = []; let good = true;
+    for (const [where, at, frames] of [['from outside', [0.6, 0.4, -2.2], [KP.outside(0.6, 0.4, -2.2, 110)]], ['from within', [0.3, 0.05, -0.3], KP.within(() => 24)]]) for (const [a, b, suns] of [[1, 0.5, 0], [0.6, 0.15, 0], [0.6, 0.15, 1]]) {
+      const v = block(L, suns ? { ...DARK, lamps: [{ x: -0.35, y: 0.1, z: -0.3, heat: 0.4, power: 0.25 }] } : DARK);
+      const look = (power, later) => { lit(v, 0.03, [GUEST(power)]); return frames.map((q) => VO.finish(KP.paint([{ v, on: [true], x: at[0], y: at[1], z: at[2], later }], q, inks))); }, now = look(a, b / a), then = look(b); let [all, off, stale] = [0, 0, 0];
+      then.forEach((q, n) => q.over.forEach((c, k) => { all += of(c); off += Math.abs(of(c) - of(now[n].later.over[k])); stale += Math.abs(of(c) - of(now[n].over[k])); })); good &&= off < 0.5 * stale && off < FORE_MOST * all; said.push(`${where} ${a} to ${b}${suns ? ', a sun of its own burning' : ''}: off by ${((100 * off) / all).toFixed(1)} in 100, left as it was ${((100 * stale) / all).toFixed(1)}`); }
     claim('FORE', good, `what a look tells of a later hour against one made then: ${said.join('; ')} (half of that, and ${100 * FORE_MOST}, at most)`);
   }
   if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY'].some(wants)) {
