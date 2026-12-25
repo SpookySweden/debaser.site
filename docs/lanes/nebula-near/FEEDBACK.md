@@ -138,3 +138,18 @@ Two things stand between it and the owner. **They are for the session after the 
 4. **Every cell the same** as 81f19a3e4 after each step, by checksum, or say what is not. No new look in this session.
 
 **READY means:** 600 x 323 under 14 in the middle, 18.5 for one in twenty, rolling in, inside, standing and out, with the true stopwatch, on a computer at GitHub with today's page beside it. Then the owner's machines decide, not you and not I.
+
+## 19:58Z, 25 December: the owner's machines have spoken on 81f19a3e4 (`near` and `inside` on, beside its own `main`, a true stopwatch)
+Middle / one in twenty, ms; the bar is 14 / 18.5.
+
+| | Way in | At rest, eight seconds | Way out |
+|---|---|---|---|
+| Laptop, 480 x 258, slow: today | 10.5 / 17.0 | 10.1 / 14.8 | 10.4 / 15.7 |
+| the same: new | 13.7 / **20.2** | 11.3 / **19.0** | 13.2 / **19.3** |
+| Owner's window, 600 x 323, quick: today | 10.6 / 17.7 | 7.9 / 12.7 | not told there |
+| the same: new | 13.2 / **18.9** | 10.4 / 18.2 | |
+
+(One pair on the laptop, the first of two in the window.)
+- **It is work, not waiting.** In the pictures over 25 ms the page's thread worked 86 of 100 ms, today's page 84. So the helper, with all it has to do for you, holds nothing up: leave it as it is.
+- **It is the clouds' own part, and most of it at the dear end:** on the laptop 3.6 / 7.0 to 5.5 / 10.1 on the way in, 3.4 / 6.8 to 4.3 / 10.7 at rest, 3.8 / 7.5 to 5.3 / 10.6 on the way out. The middle is in the bar, close to it. So look at the pictures in which much comes together, not at the usual one; and at rest as much as in a roll: that is where the fine fire comes and the sky round you takes over.
+- **A bar you can test yourself.** Those machines take about twice as long as the ones at GitHub, and there is under 1 ms of room in the window. So at GitHub, on the same computer and by turns with today's page: **one in twenty no more than 0.5 ms over today's, the middle no more than 1.5**, on the way in, at rest and on the way out, at 600 x 323 and 480 x 258. By eight rides or more: single ones differ by a quarter, as you found.
