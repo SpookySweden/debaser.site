@@ -10,13 +10,13 @@ import { finerOf } from './finer';
 import { Kept } from './kept';
 import { FLOATS, SIDE, cornersOf, kidsOf, makeNode, nameOf, type Node, type Square, type Three } from './squares';
 import type { Source } from './round';
-import { drawnLand, makeThings, middleOf, type Drawn, type Grown, type Things1 } from './things-made';
+import { drawnLand, makeThings, middleOf, type Drawn, type Things1, Trees } from './things-made';
 import { cutTiles } from './call-up';
 
 /** The finest level that is grown and not made here. */
 export const GROWN = 8;
 /** So many bytes a helper keeps of the grown squares it was given, and of the finer ones it made; so many of finished ones wait on the page for their turn on the card (`kept.ts`). (With 30 for the given ones land came late to whoever turned; 45 is enough: TURNING in Temp/check-choose-land.cjs.) */
-const GIVEN = 50e6, FINER = 40e6, WAITING = 12e6;
+const GIVEN = 50e6, FINER = 40e6, WAITING = 12e6, /** ...and of trees already grown. */ GROWN_TREES = 14e6;
 /** So many squares that were given and not read yet stay at the most: whoever has turned away since doesn't want them any more. */
 const UNREAD = 24;
 /** Whose a piece is goes by its square at this level (`BRIEF.md`, 4), like the fields of a chessboard. */
@@ -64,12 +64,12 @@ export class LandHand {
   private readonly grown: Kept;
   private readonly made: Kept;
   private readonly roots: Node[] = [0, 1, 2, 3, 4, 5].map((f) => makeNode(0, f, 0, 0, null));
-  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void) { this.made = new Kept(FINER); this.grown = new Kept(GIVEN, (name) => this.say({ name: '', lacks: name }, []), (name) => this.under.has(name) || this.underThings.has(name) || this.unread.has(name)); }
+  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void) { this.made = new Kept(FINER); this.grown = new Kept(GIVEN, (name) => { this.lands.delete(name); this.say({ name: '', lacks: name }, []); }, (name) => this.under.has(name) || this.underThings.has(name) || this.unread.has(name)); }
   /* ---- THINGS ANYWHERE: a slice of a job between two pieces of land. */
   private things: ThingsAsked | null = null;
   private doing: { name: string; steps: Generator<undefined, Things1> } | null = null;
   private lands = new Map<string, { of: Square; land: Drawn; middle: Three }>();
-  private trees = new Map<number, Grown>();
+  private trees = new Trees(GROWN_TREES);
   /** The last that were finished, and how many ever. */
   private ended: string[] = [];
   private many = 0;
