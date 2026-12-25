@@ -48,7 +48,7 @@ def paint(p, depth, own_scale=False, stars=True, tones=20, stats=None, tell=None
     ink = along(.2*warm+.9*t**1.55); part = np.minimum(1, .055+1.02*t**1.6+.3*fine*(1-t)); glow = .78*skirt**1.7*(1-.7*part); al = 1-(1-part)*(1-glow)
     ink2 = mix(mix(D['orchid'], D['rose'], .6), D['amber'], (.9*skirt)[..., None]); col = mix(ink, ink2, (glow/np.maximum(1e-6, glow+part))[..., None]); al = al*between(GLOW, depth)
     al = np.floor(al*tones+np.tile(BAYER, (p.ch//4+1, p.cw//4+1))[:p.ch, :p.cw])/tones; g = np.array([3, 7, 5.]); px = np.rint(g+(col-g)*np.clip(al, 0, 1)[..., None])
-    if stars and p.stars: light(px, np.concatenate(p.stars), .55+.75*max(0, depth-4))
+    if stars and p.stars: light(px, np.concatenate(p.stars), .5+.6*max(0, depth-4))
     return px.clip(0, 255).astype('u1')
 def light(px, st, gain):
     """Each its own light by its own number, few great and very many small; its ink by how much it has left to burn. Added to the web."""

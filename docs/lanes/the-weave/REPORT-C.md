@@ -1,15 +1,64 @@
 # THE WEAVE, C: the sheets themselves
-**First look:** `Temp/WEAVE-C/stills/3-and-4.png`: original left, this right, enlarged below.
+**One rope, one matter, from depth 1 to 5.** `Temp/WEAVE-C/stills/`: `five.png` and `3-and-4.png` (original left, this right, enlarged below each), `sides.png` (0, 30, 60, 90 degrees and from near its end), `film.mp4` (20 s: the fall past the rope to depth 5, then once round it), `numbers.txt`.
 
-## What isn't right yet
-1. Depth 3: gold beads in the rope where the original has long threads.
-2. Depth 4: inside the rope the threads wander; the original's run along it.
-3. The net in the hollows is coarser than the original's at depth 3.
-4. One cloth so far. Seen along its own plane it shows short bars across the rope: its fine gravity is flat and draws together what lies at different heights.
-5. Python on a bench; nothing for the page.
+## What isn't right
+1. **Not for the page.** Python on a bench, no browser, far too slow (COSTS below).
+2. **Depth 4 has loose dust in the rope** seen from 60 degrees, where the original has threads. `3-and-4.png` and `five.png` show it from 90, its best side; all sides are in `sides.png`.
+3. **Depth 4's ground is plum,** the original's rose brown.
+4. **Depth 3:** the threads are thinner than the original's (2.6 to 3.2 cells against 4.1), hardly any full white (0 to 0.02 in 100 cells against 0.14), and the rope is not one clean band beside an empty hollow: it lies among others.
+5. **Depths 1 and 2 are too busy:** half as many threads again in ten cells as the originals, a rounder and more even net, no great golden rope.
+6. **Seen from near its end** depth 4 is over-lit (5.4 white cells in 100 against 2.2), and at the left the gathered piece ends in black.
+7. **The planes go through one rope that was picked by hand.** They are the same at every depth and from every side, but don't come from a list the web makes itself (point 1 of the feedback; lane B's).
+8. **At depth 5 only 0.6 of the matter is there:** much of what lies there began outside the innermost cloths.
+9. **One ripple has two strengths:** the cloths have the finer ones stronger (`fine` 1.15 a step), the coarse web that pushes them does not. `calm` (ripples finer than a cell left out) is set only at depths 1 and 2.
+10. Cloths don't feel one another's fine threads, only through the coarse web, four to six cells wide. A true limit of this way.
+
+## The numbers
+Lane A's ruler (kept here as `ruler-a.cjs`; mine beside it in `numbers.txt`). **Bold:** more than a fifth off.
+| | threads in ten cells | width | gaps | followed | over 0.9 in 100 |
+|---|---|---|---|---|---|
+| depth 1: original / C | 0.57 / **0.89** | 3.4 / 2.8 | 0.56 / 0.54 | 18 / 16 | 0.12 / 0.06 |
+| 2 | 0.90 / **1.42** | 2.9 / **2.2** | 0.56 / 0.52 | 32 / **22** | 0.15 / 0.13 |
+| 3, from 0, 30, 60, 90 | 0.93 / **1.20**, 1.10, 0.91, 1.07 | 4.1 / **2.6, 2.9, 3.2, 3.1** | 0.62 / 0.59 to 0.60 | 39 / 35, 34, **30, 28** | 0.14 / 0 to 0.02 |
+| 4, from 0, 30, 60, 90 | 1.28 / 1.42, 1.38, 1.38, 1.33 | 2.4 / 2.3 to 2.5 | 0.57 / 0.57 to 0.60 | 24 / 24, **31**, 27, 24 | 2.21 / 2.0 to 2.4 |
+| 5 | 0.68 / 0.72 | 2.7 / 2.5 | 0.57 / 0.56 | 24 / **31** | 0.20 / 0.24 |
+
+Depth 4 is the nearest. The two rulers find different axes, so they differ in the count; neither beats the eye.
+
+## The film
+480 pictures, drawn one by one. `jumps.py` (lane B's check): the change from one picture to the next is never more than 1.03 times its neighbours'; the whole light's biggest step is 0.85 of 255. A planted flash gives a step of 17.8 and is found at its picture. It found a real one: the galaxies came on within a few pictures at depth 3.2 (steps of 1.4 on end). Now they grow as things do that come nearer, by the square of the distance.
+0.9 cells in 100 flash for a single picture (2.1 at most): the galaxies are single cells and hop from cell to cell as one moves. Not tested: a flight straight through a cloth.
+
+## What it costs
+Two passes each, one thread, while another check ran beside it: so rather too much than too little. 76 million dots in all cloths.
+| ms a picture | depth 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| 384 cells wide | 730 | 940 | 2,460 | 6,160 | 5,230 |
+| 600 | 900 | 1,300 | 3,090 | 8,130 | 9,110 |
+
+The page can bear 12. Gathering a cloth: 18 s (depth 1) to 100 s (depth 5) with three at a time on four cores. Lane A's kernel has it at 3.1 s on one core.
 
 ## How it is made
-- `web.cjs`: the page's own coarse web (`web-zoom.ts`, growth 1) gathered about a place on a rope; its push and flow at every step are written out.
-- `cloth.py`: one flat piece of the even beginning, some three million dots, laid through where the rope's matter came from, along the rope and square to it. The coarse web pushes it all three ways, so it is carried, bent and tilted in real space. What that web's mesh can't hold, the cloth's own gravity does, on a mesh finer than a cell. The ripples are the web's own, all sizes.
-- `look.py`: the originals' own laying down of cloth, scale, inks, hot gas and galaxies.
-- `woven.cjs`: the number for woven.
+1. `web.cjs`: the page's own coarse web (`web-zoom.ts`, growth 1) about a place on a rope. Its push and its flow at every step are written out. 15 to 32 s for a depth.
+2. `cloth.py`: one flat piece of the even beginning, one and a half to three million dots. The coarse web pushes it all three ways: that bends, tilts and gathers it in real space. What that web's mesh can't hold, the cloth's own gravity does, on a mesh about half a cell wide. The ripples are the web's own.
+3. `nested.py`: the same planes at every depth, a finer piece set into each coarser one. Six contain the rope, 30 degrees apart, one goes straight across it.
+4. `fall.py`: draws all of it from anywhere, with true perspective. `look.py`: the originals' own laying down of cloth, scale, inks, hot gas and galaxies.
+
+## What was found
+- **Strips.** What fell into a rope from far apart lies at different heights in it. One flat gravity drew all of it together: short bars, seen along the plane. So a cloth pulls in overlapping strips along the rope, half a picture wide, and what lies close draws together in height as well. After that no bars were seen from the sides looked at.
+- **Threads, fewer beads:** what lies thicker than one and a half times the even pulls by its logarithm. It stands for the push back of pressed gas; the number is taken by eye.
+- **The close net comes from strong finest ripples,** which gather first and are then drawn out.
+- **A plane seen edge on makes a false rope.** At depths 1 and 2 it looked grand and was wrong. A cloth stands for those beside it, so it weighs by how squarely it faces the eye; the shares add up to one, and to the same from every side round the rope.
+- **The matter** (`adds-up.py`): a dot weighs the wedge of the beginning that is nearer to its cloth than to any other. Against the coarse web itself, nothing set by hand:
+
+| | whole | rope's share | hollow's share |
+|---|---|---|---|
+| depth 3: six by the wedge / three / six at equal shares (the fault) | 0.98 / 1.04 / 0.86 | 1.02 / 1.07 / 1.20 | 0.88 / 0.39 / 0.53 |
+| depth 4 | 0.95 / 0.89 / 0.50 | 1.04 / 1.10 / 1.30 | 0.90 / 0.23 / 0.41 |
+| depth 5 | 0.59 / 0.58 / 0.13 | 0.81 / 0.85 / 0.99 | 0.56 / 0.40 / 0.33 |
+
+  Lane B found the same at depth 3 by its own sum. **The picture is not that sum:** there a dot's weight is held between 1 near the rope's middle and 3 far out, and the cloth that faces the eye counts for most. With the bare wedge the rope's middle and depths 1 and 2 went dark.
+- **How many walls meet** (`walls-meet.py`, twenty cuts, rings at two and three times the rope's thickness): three at depth 3, two at depth 4. Dots dealt evenly round show none on most cuts. Lane B's own count: four and three at depth 3, two at depth 4.
+
+## Whose is what
+**Lane B:** that a finer cloth's dots GLIDE from their places in the coarser one to their own (before, they faded in and threads stood double); that six cloths are needed, not three; the check of a film for leaps. **Lane A:** the ruler that finds the rope's axis.
