@@ -4,6 +4,8 @@
 **The switch** `TORN.on` is off. `?torn=1` turns it on for one tab.
 **Look at:** `film-near.mp4` (30 s, a hole 21 cells wide) and `film-rest.mp4` (the same fall, 30 s, the hole 7 cells): the site's own engine, 1920 x 1080, at CYCLE 10's own pace, nothing sped up. Then `step-1.png`.
 
+`browser.png`: the real page in Chromium, off beside `?torn=1`, the same hole at the same moment of CYCLE 10 (a dev server; the galaxy made by the real helper thread, which starts only with the switch: `Temp/TORN/browser.cjs`).
+
 **What one sees.** A galaxy leaves its place in the web and comes in; its near side is pulled out into a bridge, its far side into a tail; what left first comes round first; over some minutes it all settles into a ring in its own colours, and the hole's own ring is brighter for it.
 
 **What I decided, and why**
@@ -29,6 +31,7 @@ One hole that fills the view (32 cells) is 1.2 to 1.6 ms by itself. A making is 
 - The film was made here and not on the fleet: the fleet pushes branches of its own, and this lane pushes to its own only. For the same reason the checks ran here.
 - Timed on this computer only, without a card.
 - TRUE HOLES: when its law of bent light lands, `TORN_LOOK.bend` and `seenAt` should give way to it.
+- Somebody who clicks a galaxy already on its way in is flown to its place on the web, as today, not to where it is drawn; nothing breaks, but the view slides a little.
 - The neighbours stir by at most a cell or two near by; one has to know it to see it.
 
 ## Step 1: the four moments out of the engine (2026-12-25)
