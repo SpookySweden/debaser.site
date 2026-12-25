@@ -10,6 +10,7 @@ import { faceOf, facePoint, FA, GROWN_FINE, UNDER } from '../tiles';
 import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, faceIn, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
 import { LAKE, lakeAt } from './lakes';
+import { DOOR as DEEP } from './deep-switch';
 import { BEFORE, FAN, NOWHERE, fanAt, landed } from './deltas';
 import { DRY, FALLEN, LIP, fallAt, floorShare } from './seas';
 import { read, smooth } from './grid';
@@ -25,7 +26,7 @@ const RIM = 2;
 const WIDE = NET + 2 * RIM;
 
 /** What is read, summed: height, and its slope over the ball. */
-const S = new Float64Array(4);
+export const S = new Float64Array(4);
 /** ...and how much of its beds the land shows there, and that one's slope (`Piece.shown`). */
 const SHOWN = new Float64Array(4);
 const P = new Float64Array(3);
@@ -41,7 +42,7 @@ const AXES = Array.from({ length: 6 }, (_, f) => {
 });
 
 /** A square of samples `g` (`n` a side, from `o` on) read at (u, v) by the spline, `share` of it into `S`; `to` samples to one of the face's plane, on face `f` at the unit point (x, y, z). */
-function curve(g: Float32Array, o: number, n: number, u: number, v: number, to: number, f: number, x: number, y: number, z: number, share: number): void {
+export function curve(g: Float32Array, o: number, n: number, u: number, v: number, to: number, f: number, x: number, y: number, z: number, share: number): void {
   const most = n - 2;
   let i = Math.floor(u + 0.5);
   let j = Math.floor(v + 0.5);
@@ -85,7 +86,7 @@ export const UNIT = 1300 * 2.35e-4 * 2.35e-4;
 export const GREAT = 40 * UNIT;
 /** Half a river's width for its water (radians), true in size at every fineness; `pieces.ts` has lines in samples: what one of them is, at each. */
 const THIN = 0.34 * SIZE[2];
-const widthOf = (water: number): number => {
+export const widthOf = (water: number): number => {
   const r = Math.sqrt(water / (2.5 * UNIT));
   return THIN * Math.sqrt(r) * Math.sqrt(Math.sqrt(r));
 };
@@ -182,14 +183,14 @@ function greatRiver(r: Ready, x: number, y: number, z: number, wide: number): vo
 }
 
 /** The pieces round a piece: left, right, below, above, then the corners. */
-const ROUND = new Map<number, Int32Array>();
-function roundOf(name: number): Int32Array {
+const ROUND = new Map<number, Float64Array>();
+function roundOf(name: number): Float64Array {
   let list = ROUND.get(name);
   if (list !== undefined) return list;
   const { l, f, a0, b0, side } = whereIs(name);
   const past = side * 0.02;
   const [a, b] = [[a0 - past, a0 + side / 2, a0 + side + past], [b0 - past, b0 + side / 2, b0 + side + past]];
-  list = Int32Array.from([[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 0], [0, 2], [2, 2]], ([i, j]) => {
+  list = Float64Array.from([[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 0], [0, 2], [2, 2]], ([i, j]) => {
     facePoint(f, a[i], b[j], P);
     return pieceAt(l, P[0], P[1], P[2]);
   });
@@ -198,7 +199,7 @@ function roundOf(name: number): Int32Array {
   return list;
 }
 /** How much say a fineness has at a place in its piece `name`, (u, v) from the corner of its own ground: 1, and toward a side where the neighbour is missing less and less, to none. */
-function sayOf(kept: ReadonlyMap<number, Piece>, name: number, u: number, v: number): number {
+export function sayOf(kept: ReadonlyMap<number, unknown>, name: number, u: number, v: number): number {
   const left = u < FADE;
   const right = u > CORE - FADE;
   const low = v < FADE;
@@ -226,7 +227,7 @@ const ICED = 0.012;
  * The river `UNDER` was last told of, for `banks.ts`: the fineness it was read from; the piece and the place in it (samples), and how far inside a great river that is there
  * (samples), or (0, the whole world's land) the net's cell it comes from.
  */
-export const RUNS = { l: 0, at: 0, u: 0, v: 0, great: -1e9 };
+export const RUNS = { l: 0, at: 0, u: 0, v: 0, great: -1e9, /** WORLD LADDER draws a river as wide as it is: half as wide as COUNTRY has it, for who lives by it (0: as `UNDER` says). */ broad: 0 };
 /** A line field read between its samples. */
 const lineAt = (g: Int8Array | Uint8Array, u: number, v: number): number => {
   const i = u | 0;
@@ -378,6 +379,8 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     }
   }
   if (seen === 0) greatRiver(ready, x, y, z, wide);
+  RUNS.broad = 0;
+  if (DEEP.at !== null) DEEP.at(land, x, y, z, wide);
   // (Under ice no river is seen: it begins at the snout. And on a frozen world none runs.)
   if (UNDER[7] > ICED || UNDER[10] === 2 || UNDER[11] < 1) UNDER[5] = 0;
   if (UNDER[11] < 1) UNDER[9] = 0;

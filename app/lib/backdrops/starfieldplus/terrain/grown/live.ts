@@ -12,6 +12,8 @@
 import { bakeHand, facePoint, footprintAt, landCame, landUnder, type Tile, type WorldTiles } from '../tiles';
 import type { World } from '../planet';
 import { ACROSS, FINEST, WHO, whereIs, whoAt } from './ball';
+import type { Deep } from './deep';
+import { DEEP_BYTES, DOOR, deepFiles, hasDeep } from './deep-switch';
 import { HALF, type Fan } from './deltas';
 import { EACH, fanNeeds, fanSteps } from './deltas-make';
 import { FIRST_FAN, type FromLand, type ToLand } from './helper';
@@ -19,7 +21,7 @@ import { levelFor } from './ask';
 import { banksAt } from './banks';
 import { bedAt, bedOf, groundAt } from './ground';
 import { GROWN, iceKind, lakeFrozen } from './ice';
-import { bytesOf, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land } from './pieces';
+import { bytesOf, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land, type Piece } from './pieces';
 import type { landHand, Over } from './switch';
 
 /** Pieces kept in all, by number and by bytes; the farthest from where the camera is coming to go first. And the worlds whose land is kept. */
@@ -30,8 +32,12 @@ const WORLDS_MOST = 3;
 const OUT_MOST = 1;
 const OUT_FAR = 2;
 /** How far round the coming place each fineness is wanted (radians), and from what height (radii over the ground) down: both of them while one still looks from orbit, so that a fall finds its land there. */
-export const ROUND = [0, 0.2, 0.1];
-export const HIGH = [0, 8, 8];
+/** (WORLD LADDER: each finer level for a picture half as high again as the one that first shows it, over so much of one of its pieces; and the last that a tile's samples can show, `tiles.ts` MOST_LEVEL.) */
+export const DRAWN_TO = 6;
+export const ROUND = [0, 0.2, 0.1, ...ACROSS.slice(3).map((n) => 1.6 / n)];
+export const HIGH = [0, 8, 8, ...ACROSS.slice(3).map((n) => 28 / n)];
+/** So many of its pieces are kept in all; the farthest go first. */
+export const DEEP_MOST = 80;
 /** DELTAS are worked out from this height down, all of a world's, those he may come down by first (so near: radians, squared); in a fall only these, and low down those in sight. */
 const FANS_HIGH = 6;
 const FANS_FALL = 0.3 * 0.3;
@@ -54,7 +60,7 @@ const LOOK_MS = 60;
 
 type Helper = { post(msg: ToLand): void; /** What it holds: pieces, and the whole world's land. */ has: Set<number>; fans: Set<number>; world: boolean; bound: World | null; out: number };
 type Job = { id: number; name: number; helper: Helper; land: Kept };
-type Kept = { land: Land; w: World; /** Its tiles, told of what comes in. */ wt: WorldTiles | null; /** What the page grows itself, a slice a picture. */ own: { name: number; steps: Generator<undefined, unknown> } | null; /** When it last lost height fast. */ fell: number; failed: boolean; /** In a fall; and till when the helper that grows in it rests. */ falling: boolean; rest: number; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null; /** DELTAS: the mouths that are worked out (some to nothing); those wanted now, the nearest first, and how many of them he may come down by; and the pieces the first of them is made from. */ fansDone: Set<number>; fans: number[]; fansNear: number; fanPieces: Set<number> };
+type Kept = { land: Land; w: World; /** Its tiles, told of what comes in. */ wt: WorldTiles | null; /** What the page grows itself, a slice a picture. */ own: { name: number; steps: Generator<undefined, unknown> } | null; /** When it last lost height fast. */ fell: number; failed: boolean; /** The ladder failed here: nothing under COUNTRY. */ shallow: boolean; /** In a fall; and till when the helper that grows in it rests. */ falling: boolean; rest: number; /** What is wanted now, coarse first and nearest first, then what lies a little wider. */ want: number[]; at: [number, number, number]; asked: number; /** The camera's last places. */ was: { x: number; y: number; z: number; high: number; t: number } | null; /** DELTAS: the mouths that are worked out (some to nothing); those wanted now, the nearest first, and how many of them he may come down by; and the pieces the first of them is made from. */ fansDone: Set<number>; fans: number[]; fansNear: number; fanPieces: Set<number> };
 
 export type LandHand = {
   /** Called for every picture of a world: where the camera is over it. */
@@ -96,7 +102,7 @@ export function touchedBy(name: number): (t: Tile) => boolean {
   return (t) => {
     const [a, b] = [t.a0 + t.side / 2, t.b0 + t.side / 2];
     // (By its finest sample: they lie closer toward a face's corner.)
-    if (levelFor(footprintAt(t.level, Math.abs(a) + t.side / 2, Math.abs(b) + t.side / 2)) <= l - 1) return false;
+    if (levelFor(footprintAt(t.level, Math.abs(a) + t.side / 2, Math.abs(b) + t.side / 2), Math.max(l, FINEST)) <= l - 1) return false;
     facePoint(t.face, a, b, Q);
     const [x, y, z] = [Q[0] - m[0], Q[1] - m[1], Q[2] - m[2]];
     const far = r + t.side * 0.72;
@@ -114,13 +120,19 @@ export function touchedByFan(fan: Fan): (t: Tile) => boolean {
   };
 }
 
-/** The pieces wanted at a place from so high, its parents among them: coarse first, then the nearest. `round`: so much wider all round. */
-export function wantedAt(at: readonly [number, number, number], high: number, round = 1): number[] {
+/** Whether a piece is kept, COUNTRY's or the ladder's. */
+const has = (land: Land, name: number): boolean => land.kept.has(name) || (land.deep !== undefined && land.deep.has(name));
+const put = (land: Land, p: Piece | Deep): void => {
+  if (whereIs(p.name).l > FINEST) (land.deep ??= new Map()).set(p.name, p as Deep);
+  else land.kept.set(p.name, p as Piece);
+};
+/** The pieces wanted at a place from so high, its parents among them: coarse first, then the nearest. `round`: so much wider all round; `most`: the finest there is. */
+export function wantedAt(at: readonly [number, number, number], high: number, round = 1, most = FINEST): number[] {
   const el = Math.sqrt(at[0] * at[0] + at[2] * at[2]) || 1;
   const e = [at[2] / el, 0, -at[0] / el];
   const n = [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]];
   const found = new Set<number>();
-  for (let l = 1; l <= FINEST; l += 1) {
+  for (let l = 1; l <= most; l += 1) {
     if (high > HIGH[l]) break;
     // (Every piece that has a say anywhere in that round, its joints among them: asked at places closer together than two blends are wide.)
     const r = ROUND[l] * round;
@@ -130,8 +142,8 @@ export function wantedAt(at: readonly [number, number, number], high: number, ro
       for (let u = -many; u <= many; u += 1) {
         const [a, b] = [u * step, v * step];
         if (a * a + b * b > r * r) continue;
-        const has = whoAt(l, at[0] + a * e[0] + b * n[0], at[1] + a * e[1] + b * n[1], at[2] + a * e[2] + b * n[2]);
-        for (let k = 0; k < has; k += 1) found.add(WHO.name[k]);
+        const said = whoAt(l, at[0] + a * e[0] + b * n[0], at[1] + a * e[1] + b * n[1], at[2] + a * e[2] + b * n[2]);
+        for (let k = 0; k < said; k += 1) found.add(WHO.name[k]);
       }
     }
   }
@@ -182,7 +194,21 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
         h.post({ type: 'land-forget', names: far });
       }
     }
-    told.bytes = [...lands.values()].reduce((n, o) => n + o.land.kept.size * bytesOf(o.land), 0);
+    told.bytes = [...lands.values()].reduce((n, o) => n + o.land.kept.size * bytesOf(o.land) + (o.land.deep?.size ?? 0) * DEEP_BYTES, 0);
+    for (const o of lands.values()) {
+      const { deep } = o.land;
+      if (deep === undefined || deep.size === 0) continue;
+      const wanted = new Set(o === k ? k.want : []);
+      // (Another world's go at once: he is not coming down there now.)
+      const most = o === k ? DEEP_MOST : 0;
+      const far = [...deep.keys()].filter((n) => !wanted.has(n)).map((n) => [n, apart(n, k.at)]).sort((a, b) => b[1] - a[1]).slice(0, Math.max(0, deep.size - most)).map(([n]) => n);
+      for (const n of far) deep.delete(n);
+      for (const h of helpers) {
+        if (h.bound !== o.w || far.length === 0) continue;
+        for (const n of far) h.has.delete(n);
+        h.post({ type: 'land-forget', names: far });
+      }
+    }
   };
 
   /** What a helper lacks of a land is sent to it. */
@@ -190,11 +216,13 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     if (h.bound !== k.w || k.land.world === null) return;
     const lacks = [...k.land.kept.values()].filter((p) => !h.has.has(p.name));
     const fans = (k.w.deltas?.fans ?? []).filter((f) => !h.fans.has(f.k));
-    if (h.world && lacks.length === 0 && fans.length === 0) return;
-    h.post({ type: 'land-have', world: h.world ? null : k.land.world, pieces: lacks, ...(fans.length === 0 ? {} : { fans }) });
+    const deep = k.land.deep === undefined ? [] : [...k.land.deep.values()].filter((p) => !h.has.has(p.name));
+    if (h.world && lacks.length === 0 && fans.length === 0 && deep.length === 0) return;
+    h.post({ type: 'land-have', world: h.world ? null : k.land.world, pieces: lacks, ...(deep.length === 0 ? {} : { deep }), ...(fans.length === 0 ? {} : { fans }) });
     for (const f of fans) h.fans.add(f.k);
     h.world = true;
     for (const p of lacks) h.has.add(p.name);
+    for (const p of deep) h.has.add(p.name);
   };
 
   const isOut = (k: Kept, name: number): boolean => {
@@ -230,14 +258,14 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
         const next = fanNext(k, k.fansNear);
         if (next !== undefined) return next;
       }
-      if (k.land.kept.has(name) || isOut(k, name) || parentsOf(name).some((p) => !k.land.kept.has(p))) continue;
+      if (has(k.land, name) || isOut(k, name) || parentsOf(name).some((p) => !has(k.land, p))) continue;
       if (early && apart(name, k.at) > (whereIs(name).side * 0.5 + UNDERFOOT) ** 2) continue;
       return name;
     }
     return early ? undefined : fanNext(k, k.fans.length);
   };
   const count = (k: Kept): void => {
-    told.want = k.want.filter((n) => !k.land.kept.has(n)).length + k.fans.filter((m) => !k.fansDone.has(m)).length;
+    told.want = k.want.filter((n) => !has(k.land, n)).length + k.fans.filter((m) => !k.fansDone.has(m)).length;
   };
 
   /** The helper with the least to grow is given the next piece; of two alike the last (the first has the rivers to work out, and more of the tiles). */
@@ -284,7 +312,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       if (k.own === null || (k.own.name >= 0 && !k.want.includes(k.own.name) && !k.fanPieces.has(k.own.name))) {
         const name = nextOf(k);
         if (name === undefined) return;
-        k.own = { name, steps: name <= FIRST_FAN ? fanSteps(k.land, FIRST_FAN - name) : name < 0 ? worldSteps(k.w) : pieceSteps(k.land, name) };
+        k.own = { name, steps: name <= FIRST_FAN ? fanSteps(k.land, FIRST_FAN - name) : name < 0 ? worldSteps(k.w) : whereIs(name).l > FINEST && DOOR.steps !== null ? DOOR.steps(k.land, name) : pieceSteps(k.land, name) };
       }
       const step = k.own.steps.next();
       if (step.done !== true) continue;
@@ -311,6 +339,13 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     letGo(job, false);
     const k = job.land;
     if (msg.type === 'land-failed') {
+      // (WORLD LADDER: without it the land ends at COUNTRY, as it does with its switch off.)
+      if (job.name > 0 && whereIs(job.name).l > FINEST) {
+        k.shallow = true;
+        k.want = k.want.filter((n) => whereIs(n).l <= FINEST);
+        give(k);
+        return;
+      }
       k.failed = true;
       for (const j of [...jobs.values()]) if (j.land === k) letGo(j, true);
       return;
@@ -324,7 +359,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       h.world = true;
     } else {
       told.grown += 1;
-      k.land.kept.set(msg.piece.name, msg.piece);
+      put(k.land, msg.piece);
       h.has.add(msg.piece.name);
     }
     if (msg.type !== 'land-fan') came(k, msg.type === 'land-world' ? -1 : msg.piece.name);
@@ -333,10 +368,16 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
     give(k);
   };
 
+  /** The finest level this world has (the ladder's files are asked for here, and until they are in it is COUNTRY). */
+  const mostOf = (k: Kept): number => {
+    if (k.shallow || !hasDeep(k.w)) return FINEST;
+    void deepFiles()?.catch(() => {});
+    return DOOR.steps === null ? FINEST : DRAWN_TO;
+  };
   const landFor = (w: World): Kept => {
     let k = lands.get(w);
     if (k === undefined) {
-      k = { land: makeLand(w), w, wt: null, own: null, fell: -Infinity, failed: false, falling: false, rest: 0, want: [], at: [1, 0, 0], asked: -Infinity, was: null, fansDone: new Set(), fans: [], fansNear: 0, fanPieces: new Set() };
+      k = { land: makeLand(w), w, wt: null, own: null, fell: -Infinity, failed: false, shallow: false, falling: false, rest: 0, want: [], at: [1, 0, 0], asked: -Infinity, was: null, fansDone: new Set(), fans: [], fansNear: 0, fanPieces: new Set() };
       // (An edited world is a copy of the one before, with its own rivers: its deltas are its own.)
       if (w.deltas !== undefined) w.deltas = { fans: [] };
       if (lands.size >= WORLDS_MOST) lands.delete(lands.keys().next().value as World);
@@ -391,7 +432,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       if (all) {
         // (A picture that stands alone: all that is seen in it, at once.)
         k.at = [at.x, at.y, at.z];
-        k.want = wantedAt(k.at, at.high);
+        k.want = wantedAt(k.at, at.high, 1, mostOf(k));
         fansOf(k, at.high);
         k.rest = -Infinity;
         k.fell = -Infinity;
@@ -435,7 +476,8 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       }
       const l = Math.sqrt(x * x + y * y + z * z);
       k.at = [x / l, y / l, z / l];
-      const first = wantedAt(k.at, high);
+      const most = mostOf(k);
+      const first = wantedAt(k.at, high, 1, most);
       // (Within each fineness what lies in the middle of the picture first: that is where he is going, or looking.)
       const { mid } = at;
       if (mid !== undefined && apart2(mid, k.at) < LOOKS * LOOKS) {
@@ -445,13 +487,13 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
       }
       const known = new Set(first);
       // (Then a little wider, when all that is in: a camera that turns aside at the last finds its land there.)
-      const wider = wantedAt(k.at, high, WIDER).filter((n) => !known.has(n));
+      const wider = wantedAt(k.at, high, WIDER, most).filter((n) => !known.has(n));
       k.want = k.falling ? first : [...first, ...wider];
       fansOf(k, high);
       // (A piece begun is ended if it lies anywhere near: let go for a camera that moves a little, half its work was for nothing.)
       const wanted = new Set([...first, ...wider, ...k.fanPieces]);
       for (const j of [...jobs.values()]) if (j.land !== k || (j.name >= 0 && !wanted.has(j.name))) letGo(j, true);
-      const need = k.land.world === null || k.want.some((n) => !k.land.kept.has(n)) || k.fans.some((m) => !k.fansDone.has(m));
+      const need = k.land.world === null || k.want.some((n) => !has(k.land, n)) || k.fans.some((m) => !k.fansDone.has(m));
       // (The tiles' pool is asked, as a tile would ask it: it starts the helpers, tells them the world, and does not stop them while land is wanted.)
       const pool = bakeHand.start?.(wt) ?? null;
       // (A world met before this was loaded holds the pool of before: its tiles go to these helpers from now on.)

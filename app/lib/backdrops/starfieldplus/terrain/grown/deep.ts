@@ -27,7 +27,6 @@ export const SKY_EVERY = 40;
 
 /** One piece, KEEPS samples a side: PIECE.md, 4. */
 export type Deep = { name: number; h: Float32Array; water: Float32Array; rec: Uint8Array; ground: Uint8Array; up: Uint16Array; heat: Float32Array; wet: Float32Array };
-export const DEEP_BYTES = KEEPS * KEEPS * 12 + 2 * SKY_SIDE * SKY_SIDE * 4;
 
 /** The first level whose samples are no wider than so many metres, on a world of this radius (metres). */
 export function deepestFor(radius: number, sample: number): number {
@@ -149,41 +148,11 @@ export function riversOf(land: Land, name: number, least = HANDED): Float64Array
 
 /* ------------------------------------------------------------------ water's way */
 
-const heap = new Int32Array(N * N + 1);
-const key = new Float64Array(N * N + 1);
-let many = 0;
-function push(i: number, k: number): void {
-  many += 1;
-  let c = many;
-  while (c > 1) {
-    const p = c >> 1;
-    if (key[p] <= k) break;
-    heap[c] = heap[p];
-    key[c] = key[p];
-    c = p;
-  }
-  heap[c] = i;
-  key[c] = k;
-}
-function pop(): number {
-  const top = heap[1];
-  const i = heap[many];
-  const k = key[many];
-  many -= 1;
-  let c = 1;
-  for (;;) {
-    let m = c * 2;
-    if (m > many) break;
-    if (m < many && key[m + 1] < key[m]) m += 1;
-    if (key[m] >= k) break;
-    heap[c] = heap[m];
-    key[c] = key[m];
-    c = m;
-  }
-  heap[c] = i;
-  key[c] = k;
-  return top;
-}
+/** Places that wait their turn, in rows by height: first come first served in each. Fast, and no hollow is filled higher than a row is tall for it (a sixteen thousandth of the piece's own relief). */
+const ROWS = 16384;
+const head = new Int32Array(ROWS);
+const tail = new Int32Array(ROWS);
+const after = new Int32Array(N * N);
 const STEP = Int32Array.from(DX, (x, d) => x + DY[d] * N);
 
 /** Work arrays, lent to one piece at a time. */
@@ -199,8 +168,27 @@ const RISE = 1e-3;
 /** From every sea, lake, river and the open rim uphill, the lowest first; then each free place's own way down. `far` the eight ways' lengths. */
 function flow(W: Work, far: Float64Array): number {
   const { h, full, to, order, seen, fixed, like } = W;
-  many = 0;
   let got = 0;
+  let least = 1e9;
+  let most = -1e9;
+  for (let k = 0; k < N * N; k += 1) {
+    if (h[k] < least) least = h[k];
+    if (h[k] > most) most = h[k];
+  }
+  // (Under the sea nothing runs: its floor takes up no rows.)
+  if (least < 0) least = 0;
+  const by = (ROWS - 2) / Math.max(1e-3, most - least);
+  head.fill(-1);
+  /** `now`: the row being emptied, which is never gone back behind. */
+  const push = (k: number, v: number, now: number): void => {
+    let at = v <= least ? 0 : ((v - least) * by) | 0;
+    if (at < now) at = now;
+    else if (at >= ROWS) at = ROWS - 1;
+    after[k] = -1;
+    if (head[at] < 0) head[at] = k;
+    else after[tail[at]] = k;
+    tail[at] = k;
+  };
   for (let k = 0; k < N * N; k += 1) {
     const x = k % N;
     const rim = x === 0 || x === N - 1 || k < N || k >= N * (N - 1);
@@ -209,10 +197,11 @@ function flow(W: Work, far: Float64Array): number {
     seen[k] = 1;
     full[k] = h[k];
     if (fixed[k] === 0) to[k] = -1;
-    push(k, h[k]);
+    push(k, h[k], 0);
   }
-  while (many > 0) {
-    const k = pop();
+  for (let now = 0; now < ROWS; now += 1) while (head[now] >= 0) {
+    const k = head[now];
+    head[now] = after[k];
     const x = k % N;
     const rim = x === 0 || x === N - 1 || k < N || k >= N * (N - 1);
     seen[k] = 2;
@@ -244,7 +233,7 @@ function flow(W: Work, far: Float64Array): number {
       to[q] = k;
       const v = full[k] + RISE;
       full[q] = h[q] > v ? h[q] : v;
-      push(q, full[q]);
+      push(q, full[q], now);
     }
   }
   return got;

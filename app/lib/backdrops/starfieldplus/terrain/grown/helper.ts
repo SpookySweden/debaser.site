@@ -7,6 +7,9 @@ import { makeSafeHelper, type ToBake } from '../bake-thread';
 import type { World } from '../planet';
 import { landUnder } from '../tiles';
 import { banksAt } from './banks';
+import type { Deep } from './deep';
+import { DOOR, deepFiles } from './deep-switch';
+import { FINEST, whereIs } from './ball';
 import { type Fan } from './deltas';
 import { fanSteps } from './deltas-make';
 import { groundAt } from './ground';
@@ -18,11 +21,11 @@ export type ToLand =
   | { type: 'land-grow'; id: number; name: number }
   | { type: 'land-drop'; id: number }
   /** What another helper grew, or this one let go of; and what is to be let go. */
-  | { type: 'land-have'; world: WorldLand | null; pieces: Piece[]; fans?: Fan[] }
+  | { type: 'land-have'; world: WorldLand | null; pieces: Piece[]; /** WORLD LADDER's. */ deep?: Deep[]; fans?: Fan[] }
   | { type: 'land-forget'; names: number[] };
 export type FromLand =
   | { type: 'land-world'; id: number; world: WorldLand; ms: number }
-  | { type: 'land-piece'; id: number; piece: Piece; ms: number }
+  | { type: 'land-piece'; id: number; piece: Piece | Deep; ms: number }
   /** (Null: no delta stands there after all.) */
   | { type: 'land-fan'; id: number; k: number; fan: Fan | null; ms: number }
   /** An error inside: this world keeps today's land. (The tiles go on.) */
@@ -57,7 +60,7 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
   let world: World | null = null;
   let land: Land | null = null;
   let jobs: { id: number; name: number }[] = [];
-  let doing: { id: number; name: number; steps: Generator<undefined, WorldLand | Piece | Fan | null>; ms: number } | null = null;
+  let doing: { id: number; name: number; steps: Generator<undefined, WorldLand | Piece | Deep | Fan | null>; ms: number } | null = null;
   let going = false;
   let tiles = 0;
 
@@ -67,7 +70,18 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
     if (doing === null) {
       const job = jobs.shift();
       if (job === undefined || land === null) return;
-      doing = { ...job, steps: job.name <= FIRST_FAN ? fanSteps(land, FIRST_FAN - job.name) : job.name < 0 ? worldSteps(land.w) : pieceSteps(land, job.name), ms: 0 };
+      const deep = job.name > 0 && whereIs(job.name).l > FINEST;
+      if (deep && DOOR.steps === null) {
+        // (Its files first: the job waits, and the tiles go on. If they don't come it fails as an error inside does.)
+        const { id } = job;
+        const files = deepFiles() ?? Promise.reject(new Error('off'));
+        files.then(() => {
+          if (land !== null) jobs.unshift(job);
+          go();
+        }, () => post({ type: 'land-failed', id } satisfies FromLand, []));
+        return;
+      }
+      doing = { ...job, steps: job.name <= FIRST_FAN ? fanSteps(land, FIRST_FAN - job.name) : job.name < 0 ? worldSteps(land.w) : deep && DOOR.steps !== null ? DOOR.steps(land, job.name) : pieceSteps(land, job.name), ms: 0 };
     }
     const from = now();
     const { id, name } = doing;
@@ -91,7 +105,7 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
           post({ type: 'land-world', id, world: away.made, ms } satisfies FromLand, away.buffers);
         } else {
           landUnder.turn += 1;
-          const away = copyOf(step.value as Piece);
+          const away = copyOf(step.value as Piece | Deep);
           post({ type: 'land-piece', id, piece: away.made, ms } satisfies FromLand, away.buffers);
         }
       }
@@ -119,9 +133,13 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
       if (msg.world !== null) land.world = msg.world;
       landUnder.turn += 1;
       for (const p of msg.pieces) land.kept.set(p.name, p);
+      if (msg.deep !== undefined) for (const p of msg.deep) (land.deep ??= new Map()).set(p.name, p);
       const { deltas } = land.w;
       if (deltas !== undefined) for (const f of msg.fans ?? []) if (!deltas.fans.some((o) => o.k === f.k)) deltas.fans.push(f);
-    } else if (msg.type === 'land-forget') for (const n of msg.names) land?.kept.delete(n);
+    } else if (msg.type === 'land-forget') for (const n of msg.names) {
+      land?.kept.delete(n);
+      land?.deep?.delete(n);
+    }
     else {
       if (msg.type === 'init' && msg.world !== world) {
         // (Another world: what was being grown was for the one before.)

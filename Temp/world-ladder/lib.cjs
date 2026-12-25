@@ -1,7 +1,11 @@
 // WORLD LADDER's bench (docs/lanes/world-ladder/): the site's own land in Node, the ladder under it (grown/deep.ts), places by a river, and pictures of it from straight above.
 const path = require('node:path'), fs = require('node:fs'), zlib = require('node:zlib'); const B = require('../lands-together-2/lib.cjs');
 const now = () => performance.now();
-function open(opts = {}, on = 'rain,seas') { const L = B.open(on, opts); L.DEEP = L.get(path.join(L.bench.TERRAIN, 'grown', 'deep.ts')); return L; }
+/** `rev`: the terrain as that commit has it (no ladder is loaded then). `deep`: with its switch on and its door open, as the tiles read it. */
+function open({ rev, deep = false, ...opts } = {}, on = 'rain,seas') {
+  const bench = require('../terrain-readable/lib.cjs'), load = bench.load; if (rev !== undefined) bench.load = (o) => load({ ...o, rev }); let L; try { L = B.open(on, opts); } finally { bench.load = load; }
+  if (rev !== undefined) return L; const of = (n) => L.get(path.join(L.bench.TERRAIN, 'grown', `${n}.ts`)); L.DEEP = of('deep'); L.LADDER = of('deep-switch'); if (deep) { L.LADDER.GROWN.deep = true; L.DEEP_AT = of('deep-at'); L.DEEP_AT.openDoor(); } return L;
+}
 const world = (L, name) => B.world(L, name, { fans: 0 });
 /** A piece of any level with all it needs; `took` its own milliseconds, its parents' not among them. */
 const T = { took: 0 };

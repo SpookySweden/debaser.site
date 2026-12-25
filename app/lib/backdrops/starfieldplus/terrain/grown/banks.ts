@@ -77,12 +77,12 @@ export function banksAt(land: Land, x: number, y: number, z: number, h: number, 
   const { world, kept } = land;
   if (world === null || h < 0) return null;
   const off = UNDER[4];
-  const half = UNDER[5];
+  const half = RUNS.broad > 0 ? RUNS.broad : UNDER[5];
   HERE.stream = 0;
   HERE.lake = 0;
   HERE.up = h;
   HERE.fp = fp;
-  run = half > 0 ? off - half : 1;
+  run = half > 0 ? off - UNDER[5] : 1;
   netAt(x, y, z);
   const sea = seaOf(world);
   HERE.sea = smooth(0.05, 0.5, sea[FOUR[0]] * SHARE[0] + sea[FOUR[1]] * SHARE[1] + sea[FOUR[2]] * SHARE[2] + sea[FOUR[3]] * SHARE[3]);
