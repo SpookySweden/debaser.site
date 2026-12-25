@@ -18,6 +18,7 @@ import {
 } from './step-ground';
 import { rideOrbit } from './storms';
 import { NEAR_WAYS } from './near-ways';
+import { farNow } from './faraway';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, orbitAt, projectNear,
   rulerAt, stretched, turnToward, visitAt, visitTarget,
@@ -236,6 +237,8 @@ function mostTurn(camera: Camera, lastFx: number, lastFy: number, lastFz: number
 const ROAD_EASE = 1 - Math.sqrt(0.7);
 /** M1: the most the zoom drawn moves in a frame (C's 1.2x: what is followed grows or shrinks no faster on the screen). */
 const MOST_ZOOM = Math.log(1.2);
+/** ...and in one of NEAR WAYS' long rolls. */
+const CALM = 0.04;
 /** `out`: how far the view has settled to the galaxy's far end, 0 to 1: the pace goes to the web's with it (`ROLL_PACE`). */
 function easeZoom(visit: Visit, still: boolean, out: number): void {
   visit.swing = 0;
@@ -247,7 +250,10 @@ function easeZoom(visit: Visit, still: boolean, out: number): void {
   const now = Math.log(visit.shown);
   const was = now - goal;
   const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;
-  const most = MOST_ZOOM + (ROLL_PACE - MOST_ZOOM) * out;
+  // (NEAR WAYS: a roll that carries farther sets off no faster than a short one: by its first pictures alone a sun close by was flung out of the view.)
+  const long = NEAR_WAYS.on && NEAR_WAYS.way && visit.heart === undefined && visit.spot === undefined && (visit.planet >= 0 ? visit.shown > ZOOM_SYSTEM : farNow.along > 0.12 && visit.shown > 2.5);
+  const top = long ? CALM : MOST_ZOOM;
+  const most = top + (ROLL_PACE - top) * out;
   visit.shown = Math.exp(now + Math.max(-most, Math.min(most, next - now)));
 }
 
