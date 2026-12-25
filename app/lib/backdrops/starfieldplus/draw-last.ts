@@ -17,6 +17,7 @@ import { drawFlashes, drawSparks } from './draw-added';
 import type { DrawBodies } from './draw-bodies';
 import { drawDust } from './draw-dust';
 import { EYE_GAP, keepGlow } from './draw-glow';
+import { GAS_NEAR } from './gas/way';
 import { BLOOM_DOTS, farCells, scratch } from './draw-lists';
 import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
@@ -197,7 +198,9 @@ export function drawLast(f: DrawBodies): void {
   if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, flashing(state) ? state.eye.seen : lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, 1);
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   // (HEARTH: none from outside a galaxy, whose bright births would drag red shadows after them at every roll.)
-  keepGlow(state, values, pixels, airy * (1 - f.hearth), farGround);
+  // (INTO A GAS WORLD: none with a gas world large before one: on the way out its bright edge stood round it as a torn green smear.)
+  keepGlow(state, values, pixels, airy * (1 - f.hearth) * (1 - GAS_NEAR.part), farGround);
+  GAS_NEAR.part = 0;
   showFar(staysCells, pixels);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k));

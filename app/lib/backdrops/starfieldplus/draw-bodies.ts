@@ -502,7 +502,7 @@ export function drawBodies(f: AddBodies) {
         // (Its ring is a band, and its own; so small that one can't tell, the dots every ring is.)
         const dots = ring >= 0 && r < 22;
         if (dots && GAS_WAY.on) drawRing(pixels, state, n, ring, size, true, close);
-        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size: size * worldShare(state) }, () => drawPlanetOld(close));
+        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, ground: f.farGround, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size: size * worldShare(state) }, () => drawPlanetOld(close));
         if (gassy) {
           if (dots) drawRing(pixels, state, n, ring, size, false, close);
           return;
@@ -620,7 +620,7 @@ export function drawBodies(f: AddBodies) {
         const globe = (state.features.terrain || TERRAIN.on) && s.bands[n] === 0 && terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) !== null;
         stormRings(state.storms, state.weather, pixels, w, h, white, {
           cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe,
-          camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids,
+          camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids, ...(gassy ? { fades: true } : {}),
         });
       }
     };
