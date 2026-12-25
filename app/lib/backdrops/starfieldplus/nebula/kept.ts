@@ -475,12 +475,12 @@ function depthOf(tiles: readonly Tile[]): number {
   }
   return mine;
 }
-const bentFor = { c: null as From | null, tiles: null as readonly Tile[] | null, x: NaN, y: NaN, z: NaN, fx: NaN, fy: NaN, fz: NaN, ex: NaN, ey: NaN, ez: NaN, as: null as From | null };
-/** Where a picture looked at from (ex, ey, ez) is laid as seen from, for one who is at `c`: there, as long as it can be bent so far. */
+const bentFor = { c: null as From | null, tiles: null as readonly Tile[] | null, x: NaN, y: NaN, z: NaN, fx: NaN, fy: NaN, fz: NaN, rx: NaN, ry: NaN, ux: NaN, uy: NaN, focal: NaN, ex: NaN, ey: NaN, ez: NaN, as: null as From | null };
+/** Where a picture looked at from (ex, ey, ez) is laid as seen from, for one who is at `c`: there, as long as it can be bent so far. (Kept for the rows of one picture. `c` is one object filled anew each picture, so its tilt and its focal length are asked for too.) */
 function asFrom(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): From {
   const last = bentFor;
-  if (last.as !== null && last.c === c && last.tiles === tiles && last.x === c.x && last.y === c.y && last.z === c.z && last.fx === c.fx && last.fy === c.fy && last.fz === c.fz && last.ex === ex && last.ey === ey && last.ez === ez) return last.as;
-  Object.assign(last, { c, tiles, x: c.x, y: c.y, z: c.z, fx: c.fx, fy: c.fy, fz: c.fz, ex, ey, ez, as: bentAs(c, tiles, ex, ey, ez) });
+  if (last.as !== null && last.c === c && last.tiles === tiles && last.x === c.x && last.y === c.y && last.z === c.z && last.fx === c.fx && last.fy === c.fy && last.fz === c.fz && last.rx === c.rx && last.ry === c.ry && last.ux === c.ux && last.uy === c.uy && last.focal === c.focal && last.ex === ex && last.ey === ey && last.ez === ez) return last.as;
+  Object.assign(last, { c, tiles, x: c.x, y: c.y, z: c.z, fx: c.fx, fy: c.fy, fz: c.fz, rx: c.rx, ry: c.ry, ux: c.ux, uy: c.uy, focal: c.focal, ex, ey, ez, as: bentAs(c, tiles, ex, ey, ez) });
   return last.as as unknown as From;
 }
 function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): From {
