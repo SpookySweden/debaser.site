@@ -34,7 +34,7 @@ export class Round {
   readonly missing: Pick[] = [];
   readonly shown: Pick[] = [];
   readonly held = new Set<Node>();
-  /** Threads that make the finer land (`land-helper.ts`); null: the page makes it. Set it before the first picture. */
+  /** Threads that make the finer land (`land-helper.ts`); null, or once one of them has failed: it comes from `source`, which then must have squares finer than the grown ones too. Set it before the first picture. */
   helpers: LandHelpers | null = null;
   /** Which pieces are drawn, and what is made ready (`choose.ts`). */
   readonly choice = new Choice(this);
@@ -167,7 +167,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   /** The land over what is in `into`. It is drawn by itself first; a cell it doesn't cover is left as it is. */
   draw(gl: WebGL2RenderingContext, eye: Eye, into: WebGLFramebuffer | null = null): void {
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
-    const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.tall}`, still = this.was === now; this.was = now; if (this.near !== null) { this.near.land = this.source; this.near.cast = (way) => this.cast(gl, eye, way); this.risen(); this.near.prepare(gl, eye, this.look); }
+    const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.tall}`, still = this.was === now; this.was = now; if (this.near !== null) { this.near.land = this.helpers === null || this.helpers.failed ? this.source : this.helpers; this.near.cast = (way) => this.cast(gl, eye, way); this.risen(); this.near.prepare(gl, eye, this.look); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); gl.viewport(0, 0, eye.w, eye.h); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.near?.draw(gl, eye, this.look); this.land(gl, eye); // (What stands before the land first: what it hides is then never worked out.)
     // The water last, over what lies under it: it reads the picture as it is so far.
