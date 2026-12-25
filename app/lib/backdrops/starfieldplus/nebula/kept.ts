@@ -473,6 +473,11 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
 
 /** The cells of `WHICH` in the order of their numbers, those alike in no order: the dots of a tile, taken so, lie evenly over it at every moment. */
 const EVENLY = Uint16Array.from({ length: SPREAD * SPREAD }, (_, n) => n).sort((p, q) => WHICH[p] - WHICH[q] || Math.imul(p + 1, 2654435761) - Math.imul(q + 1, 2654435761));
+/**
+ * ...and the same in runs of so many dots side by side, each by its first. A dot at a time, each lay somewhere else in memory: 5,700 of them took half a millisecond a picture on a quick machine and two on Luke's (2026-12-25), nearly all of it waiting.
+ */
+const RUN_OF = 8;
+const RUNS = EVENLY.filter((n) => n % RUN_OF === 0);
 /** One ink on its way to another, by so many 65536ths of what is left of it. (None is the page's own ground on the way, and none again only at the end. Plain numbers: a picture made ready some ticks ago is brought to its hour in one go, every dot of it.) */
 function nearer(from: number, to: number, by: number, ground: number): number {
   if (from === to || by >= 65536) return to;
@@ -492,8 +497,9 @@ function nearer(from: number, to: number, by: number, ground: number): number {
  * `from`, `to`: how much of all the rounds is done and is to be done, 0 to 1. What a dot has become is where it goes on from, so nothing is kept beside it, and it must be told truly how far it has come.
  */
 export function turnSlowly(a: Tile, b: Tile, rounds: number, from: number, to: number, ground: number): void {
-  const all = EVENLY.length;
+  const all = RUNS.length;
   const [u, v] = [Math.floor(from * rounds * all), to >= 1 ? rounds * all : Math.floor(to * rounds * all)];
+  let turned = 0;
   const { w, h, under, over } = a;
   const { under: underTo, over: overTo } = b;
   for (let n = v - u >= all ? 0 : u, last = v - u >= all ? all : v; n < last; n += 1) {
@@ -502,13 +508,16 @@ export function turnSlowly(a: Tile, b: Tile, rounds: number, from: number, to: n
     const [did, does] = [Math.max(0, Math.ceil((u - k) / all)), Math.max(0, Math.ceil((v - k) / all))];
     if (does <= did) continue;
     const by = Math.round((65536 * (does - did)) / (rounds - did));
-    for (let y = Math.floor(EVENLY[k] / SPREAD); y < h; y += SPREAD) for (let x = EVENLY[k] % SPREAD; x < w; x += SPREAD) {
-      const o = y * w + x;
-      under[o] = nearer(under[o], underTo[o], by, ground);
-      over[o] = nearer(over[o], overTo[o], by, ground);
-      PAINTED.turned += 1;
+    for (let y = Math.floor(RUNS[k] / SPREAD); y < h; y += SPREAD) for (let x = RUNS[k] % SPREAD; x < w; x += SPREAD) {
+      const end = y * w + Math.min(w, x + RUN_OF);
+      for (let o = y * w + x; o < end; o += 1) {
+        under[o] = nearer(under[o], underTo[o], by, ground);
+        over[o] = nearer(over[o], overTo[o], by, ground);
+      }
+      turned += end - y * w - x;
     }
   }
+  PAINTED.turned += turned;
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
