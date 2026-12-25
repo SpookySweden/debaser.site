@@ -19,7 +19,7 @@ import { sunIn } from './whereabouts';
 import { stepStorms } from './storms';
 import { outerStep, viewOut } from './framing';
 import { holdStep } from './hands';
-import { CLICK, clickSky, dragStep, panOpen } from './hands-picks';
+import { CLICK, clickSky, dragStep, panOpen, rememberPicks } from './hands-picks';
 import { LOOP, placeCamera } from './new-stars';
 import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, num, rushMode, simTime, sunTop, timeStands, warpOf, worldClock, airClock } from './state';
 import { fly } from './step-fly';
@@ -170,6 +170,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   }
   if (state.visit === null && (dx !== 0 || dy !== 0)) panOpen(state, values, dx, dy);
   if ((dx !== 0 || dy !== 0) && (state.pending?.moved ?? Infinity) > CLICK) endFlight(state, values);
+  // (NEAR WAYS: where the worlds were a moment ago, for a hand that points at one and rolls.)
+  rememberPicks(state);
   if (state.visit !== null) visitStep(state, values, env, dx, dy);
   else if (rushMode(values)) {
     state.back = 0;

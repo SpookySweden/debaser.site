@@ -17,6 +17,7 @@ import { nothing } from '../../seeing/matter';
 import { onPage } from '../on-page';
 import { seeded } from '../universe';
 import { layAir, tonesOf, type Ball } from './air';
+import { laidByKernel, turning } from './laying';
 import { AFAR, insideAt, look, nearAt as nearsAt, newTold, OWN, paleAt, type Phase } from './march';
 import type { Volume } from './volume';
 
@@ -43,6 +44,8 @@ export type Tile = Frame & {
   readonly much?: Float32Array;
   /** One of a picture kept in DEPTHS (`paintDeep`): then `under` is its own light (three times eight bits), `over` what it hides and, in its last eight, how clear its tones are (`INK`). */
   readonly deep?: true;
+  /** (Of the first of a picture made ahead: where its fine fire is, `firesIn`, the most of it first.) */
+  readonly burns?: Uint32Array;
 };
 /** WHICH WAYS A CLOUD IS MET IN (`march.ts` `Phase`) a look is to know: `near`: as a landscape before you; `inside`: as haze round you. Left out: as a thing in the sky, from wherever it is looked at. */
 export type Law = { readonly near: boolean; readonly inside: boolean; /** ...and a dark cloud the same two ways, by the galaxy's light alone. */ readonly dark?: boolean; /** Which of the clouds is open (`march.ts` `BALL_ROUND`): the page looks through what is right round you itself. */ readonly open?: number; /** How wide a cell of the screen is (its tangent; left out: as a dot of the picture). */ readonly cell?: number };
@@ -483,10 +486,10 @@ export type Fires = { readonly k: number; readonly at: Uint32Array };
 /** ...and as they are laid: `index`: for each dot of the picture 1 and the number of its patch, or 0; the depths' own dots, patch by patch; `come`: how much of those after the first `there` show (of 256: they come point by point). */
 export type Fire = { readonly k: number; readonly index: Int32Array; depths: readonly Pick<Tile, 'under' | 'over'>[]; many: number; there: number; come: number };
 /**
- * Where in a picture made ahead the fine fire is, the most of it first, no more than such a share (`most`) of the dots the screen takes in, with those there already (`had`): where its own dots are rough and red.
+ * Where in a picture made ahead the fine fire is, the most of it first, no more than such a share (`most`) of the dots the screen takes in (the picture is `spare` times as wide): where its own dots are rough and red.
  * (Measured, 2026-12-25, `Temp/nebula-near/threads.cjs`: in the first fifth of the dots by that lie three quarters of the truth's fine edges, in the first tenth a half; looking three times at each beforehand finds no more.)
  */
-export function firesIn(tiles: readonly Tile[], most: number, spare: number, k: number, had: Fire | null = null): Fires {
+export function firesIn(tiles: readonly Tile[], most: number, spare: number): Uint32Array {
   const { w, h } = tiles[0];
   const red = new Float32Array(w * h);
   for (const { under, over } of tiles) for (let at = 0; at < red.length; at += 1) red[at] = red[at] * (1 - (over[at] >>> 24) / 255) + (under[at] & 255);
@@ -501,10 +504,10 @@ export function firesIn(tiles: readonly Tile[], most: number, spare: number, k: 
       squares += v * v;
     }
     const much = (squares / 9 - (sum / 9) * (sum / 9)) * red[at];
-    if (much > 400 && (had === null || had.index[at] === 0)) found.push({ at, much });
+    if (much > 400) found.push({ at, much });
   }
   found.sort((a, b) => b.much - a.much || a.at - b.at);
-  return { k, at: Uint32Array.from(found.slice(0, Math.max(0, Math.round((w - 2 * x0) * (h - 2 * y0) * most) - (had?.many ?? 0))), (q) => q.at) };
+  return Uint32Array.from(found.slice(0, Math.round((w - 2 * x0) * (h - 2 * y0) * most)), (q) => q.at);
 }
 /** Those looked at, with those there already. */
 export function fireOf({ k, at }: Fires, { w, h }: Frame, depths: readonly Tile[], had: Fire | null = null): Fire {
@@ -664,10 +667,15 @@ const HOP = 7919;
 /** Turns so many of a tile's dots (the `from`th to the `to`th, in an order of its own) into another's in the same frame: one age into the next, a few dots a picture. */
 export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
   const all = a.over.length;
+  // (And where the kernel has it, there too.)
+  const held = to > from && a.deep === true ? turning(a) : undefined;
   for (let k = from; k < to; k += 1) {
     const o = (k * HOP) % all;
     a.under[o] = b.under[o];
     a.over[o] = b.over[o];
+    if (held === undefined) continue;
+    held.dots[o] = b.under[o] | (b.over[o] & 0xff000000);
+    held.hows[o] = b.over[o];
   }
 }
 
@@ -944,6 +952,20 @@ export function hiddenAt(w: number, h: number, at: From, tiles: readonly Tile[],
   if (t.plane > 0 && (i < 0 || j < 0 || i >= t.w || j >= t.h)) return 0;
   return (t.over[Math.max(0, Math.min(t.h - 1, j)) * t.w + Math.max(0, Math.min(t.w - 1, i))] >>> 24) / 255;
 }
+/** The circle one seen from outside covers: from and to across (in runs), from and to down; all of it from close by, and null out of sight. */
+function circleOf(w: number, h: number, c: From): [number, number, number, number] | null {
+  const across = Math.ceil(w / RUN) + 1;
+  const ahead = -(c.x * c.fx + c.y * c.fy + c.z * c.fz);
+  if (ahead < -1) return null;
+  if (!(ahead > 1.05)) return [0, across - 1, 0, h - 1];
+  const right = -(c.x * c.rx + c.y * c.ry + c.z * c.rz) / ahead;
+  const up = -(c.x * c.ux + c.y * c.uy + c.z * c.uz) / ahead;
+  const reach = (c.focal * Math.sqrt(1 + right * right + up * up)) / (ahead - 1) + 2;
+  const sx = w / 2 + right * c.focal;
+  const sy = h / 2 - up * c.focal;
+  if (sx + reach < 0 || sx - reach > w || sy + reach < 0 || sy - reach > h) return null;
+  return [Math.max(0, Math.floor((sx - reach) / RUN)), Math.min(across - 1, Math.ceil((sx + reach) / RUN)), Math.max(0, Math.floor(sy - reach)), Math.min(h - 1, Math.ceil(sy + reach))];
+}
 /** The places at every `RUN`th cell of two rows `BAND` apart; a row between them goes evenly from the one to the other. */
 const BAND = 8;
 let netK = new Int32Array(0);
@@ -979,20 +1001,9 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, tiles: re
   // (One seen from outside covers a circle and no more: only that is gone over. Not one that was made ahead: other clouds may stand in it, and larger ones.)
   let [n0, n1, j0, j1] = [0, across - 1, 0, h - 1];
   if (!flat && !(stack !== null && how.full === true)) {
-    const ahead = -(c.x * c.fx + c.y * c.fy + c.z * c.fz);
-    if (ahead < -1) return 0;
-    if (ahead > 1.05) {
-      const right = -(c.x * c.rx + c.y * c.ry + c.z * c.rz) / ahead;
-      const up = -(c.x * c.ux + c.y * c.uy + c.z * c.uz) / ahead;
-      const reach = (c.focal * Math.sqrt(1 + right * right + up * up)) / (ahead - 1) + 2;
-      const sx = w / 2 + right * c.focal;
-      const sy = h / 2 - up * c.focal;
-      if (sx + reach < 0 || sx - reach > w || sy + reach < 0 || sy - reach > h) return 0;
-      n0 = Math.max(0, Math.floor((sx - reach) / RUN));
-      n1 = Math.min(across - 1, Math.ceil((sx + reach) / RUN));
-      j0 = Math.max(0, Math.floor(sy - reach));
-      j1 = Math.min(h - 1, Math.ceil(sy + reach));
-    }
+    const circle = circleOf(w, h, c);
+    if (circle === null) return 0;
+    [n0, n1, j0, j1] = circle;
   }
   if (netK.length < across * 2) {
     netK = new Int32Array(across * 2);
@@ -1203,37 +1214,41 @@ let clears = new Uint8Array(0);
 const DARK = Math.round(LEAST * 255);
 /** One of those laid in depths: its tiles, and where it was looked at from. */
 export type Deep = { readonly tiles: readonly Tile[]; readonly x: number; readonly y: number; readonly z: number; readonly fire?: Fire | null };
+/** The fine fire of one, where it is to be seen: in big dots, as you fly, nobody follows a thread. */
+export const fireNow = ({ fire }: Deep, { big }: Laid): Fire | null => (big === 0 && fire !== undefined && fire !== null && fire.there + fire.come > 0 ? fire : null);
 let others = new Int32Array(0);
 /** (`level` tones of a colour whose brightest part is `top`: by so much each of its parts, in 65536ths.) */
 const LIFTS = Float64Array.from({ length: (INK.tones + 1) * 256 }, (_, n) => ((n >> 8) * 255) / (INK.tones * Math.max(1, n & 255)));
+const SCATTER = { which: WHICH, asideX: ASIDE_X, asideY: ASIDE_Y, bayer: BAYER };
 /** A picture kept in depths, laid: each depth where its own gas is seen from here, the farthest first; and only what they come to is made into the page's tones, by the same dither as any picture. */
 const layDeep = (sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first: number, every: number, how: Laid): number => layBetween(sheet, w, h, c, { tiles, x: ex, y: ey, z: ez }, null, 0, least, most, first, every, how);
 /** The same of one on its way into another, `much` of it the other already: mixed while they are light still, and made into tones once. */
 export function layBetween(sheet: Int32Array, w: number, h: number, c: From, one: Deep, two: Deep | null, much: number, least: number, most: number, first: number, every: number, how: Laid): number {
+  const [i0, i1, j0, j1] = how.full === true ? [0, w, 0, h] : boxOf(w, h, c);
+  let dust = how.hides * hidesAt(Math.sqrt(one.x * one.x + one.y * one.y + one.z * one.z));
+  const mine_ = Math.round(much * 256);
+  if (two !== null && mine_ > 0) dust += (how.hides * hidesAt(Math.sqrt(two.x * two.x + two.y * two.y + two.z * two.z)) - dust) * much;
+  const quick = laidByKernel(sheet, w, h, c, one, two, how, { box: [i0, i1, j0, j1], circle: how.full === true ? [0, Math.ceil(w / RUN), 0, h - 1] : circleOf(w, h, c), much: mine_, dust, least, most, first, every }, SCATTER);
+  if (quick !== null) return quick;
   if (stacks.length < w * h) {
     stacks = new Int32Array(w * h);
     clears = new Uint8Array(w * h);
   }
-  const [i0, i1, j0, j1] = how.full === true ? [0, w, 0, h] : boxOf(w, h, c);
   const from = first + Math.max(0, Math.ceil((j0 - first) / every)) * every;
   for (let j = first; j < h; j += every) stacks.fill(0, j * w, j * w + w);
   let looked = 0;
-  // (In big dots, as you fly, nobody follows a thread.)
-  const fire = how.big === 0 && one.fire !== undefined && one.fire !== null && one.fire.there + one.fire.come > 0 ? one.fire : null;
-  one.tiles.forEach((t, n) => { looked += lay(sheet, w, h, c, [t], one.x, one.y, one.z, 0, 256, first, every, how, stacks, fire, n); });
-  let dust = how.hides * hidesAt(Math.sqrt(one.x * one.x + one.y * one.y + one.z * one.z));
-  const mine_ = Math.round(much * 256);
+  const burns = (d: Deep): Fire | null => fireNow(d, how);
+  one.tiles.forEach((t, n) => { looked += lay(sheet, w, h, c, [t], one.x, one.y, one.z, 0, 256, first, every, how, stacks, burns(one), n); });
   if (two !== null && mine_ > 0) {
     if (others.length < w * h) others = new Int32Array(w * h);
     for (let j = first; j < h; j += every) others.fill(0, j * w, j * w + w);
-    for (const t of two.tiles) looked += lay(sheet, w, h, c, [t], two.x, two.y, two.z, 0, 256, first, every, how, others);
+    two.tiles.forEach((t, n) => { looked += lay(sheet, w, h, c, [t], two.x, two.y, two.z, 0, 256, first, every, how, others, burns(two), n); });
     const was = 256 - mine_;
     for (let j = from; j < j1; j += every) for (let at = j * w + i0, end = j * w + i1; at < end; at += 1) {
       const a = stacks[at];
       const b = others[at];
       if (a !== b) stacks[at] = ((((a & 0xff00ff) * was + (b & 0xff00ff) * mine_) >>> 8) & 0xff00ff) | (((((a >>> 8) & 0xff00ff) * was + ((b >>> 8) & 0xff00ff) * mine_) >>> 0) & 0xff00ff00);
     }
-    dust += (how.hides * hidesAt(Math.sqrt(two.x * two.x + two.y * two.y + two.z * two.z)) - dust) * much;
   }
   const { big, light } = how;
   const floor = how.floor ?? 0;
@@ -1387,12 +1402,14 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
 export function putSheet(picture: Uint32Array, sheet: Int32Array, gone: Uint8Array | null = null, w = 0): void {
   const across = Math.ceil(w / 4) + 1;
   if (gone !== null) gone.fill(0);
+  // (The row a cell is in, kept as they go by: found by a division for each it was a third of what this costs.)
+  let start = 0, row = 0, y = 0;
   for (let at = 0; at < sheet.length; at += 1) {
     const mine = sheet[at];
     if (mine === 0) continue;
     if (gone !== null && (mine & VEIL) !== 0) {
-      const y = (at / w) | 0;
-      gone[(y >> 2) * across + ((at - y * w) >> 2)] += 1;
+      while (at >= start + w) { start += w; y += 1; row = (y >> 2) * across; }
+      gone[row + ((at - start) >> 2)] += 1;
     }
     const ink = mine & 0xffffff;
     const was = picture[at] & 0xffffff;

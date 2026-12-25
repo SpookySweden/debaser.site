@@ -1,7 +1,50 @@
 # Into a gas world: the report
 
-Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (the way alone, 25 s, 1,200 wide). Sheets: `bench-1` to `bench-4`, all four worlds at five depths; before and after of this round: `after-6-streets.png`.
+Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. **The film: `film.mp4`** on this branch (from the whole ball down between the clouds and back, 25 s, 1,200 wide). Before and after of this round: `after-7-way-up.png`.
 For a real machine: open `Temp/gas-way/measure.html` by a double click, leave it in front some two minutes, copy the text.
+(The sheets `bench-1` to `bench-4` are of the round before: the look they show was kept, but the ball and the rims have changed since.)
+
+## This round (14:13, THE WAY BACK UP)
+| Point | What it was | Now |
+|---|---|---|
+| 1. A ghost in the sky | One picture of the near clouds took 20 pictures to make, was bent for a camera long gone, and then faded out cell by cell where it stood | Two helper threads make one for every picture, for where the camera will be. Nothing is faded where it stands: a cloud grows smaller and lower, and far off it sinks into the deck it belongs to |
+| 2. Seams, columns, torn strips | The same bending; columns made once and laid down three times | Gone. While it moves the clouds are up to half as fine, evenly, never in columns |
+| 3. White crumbs on the rims | A rim's light rose in its last cell or two; thin edges and veils were made of holes | Light by how thick the cloud is there, going over into the one behind; veils are soft bands |
+| 4. Upright rows of dots | Near cloud or far tops was chosen cell by cell by a pattern; the haze had 16 steps | Both colours are blended first, then dithered once; the haze has 64 steps |
+| 5. The ball flat and grey, 2 to 4 s | The streets had tones of their own and opened by chance: other belts than the world's stood there | The grown air leads at every nearness, the streets lie in it. Likeness to the grown map at 3.5 s: .80 before, .95 now |
+
+**Not asked for, found by going through the film picture by picture, and mended:** pale scraps of a tower between the green clouds (a tower is white now only where it has risen clear of its deck) · a dark green smear beside the ball on the way out (the page's afterglow; none now with a gas world large before one) · lone black dots over the streets (the storms' dotted rings, grown too great for their dots: they fade) · a level pale bar on the horizon · single torn pictures right after a roll.
+
+**One change one feels: near a gas world's clouds the view sets off a tenth of a second after the wheel, softly, and a flurry of rolls is a glide.** So the place is known by the time its clouds must be there. Without it the first pictures of every roll were torn. Elsewhere, and with the switch off, the wheel is as it was.
+
+## Speed at 600 x 323 (the bar: 14 ms in the middle, 18 one in twenty)
+In Chromium with the real threads, today's page and the way in turns, every picture, nothing beside it:
+
+| | Today | The way |
+|---|---|---|
+| Ringed world, the ball | 9.0 / 16.2 | 11.3 / 17.8 |
+| its belts | 15.3 / 22.6 | 12.5 / 16.7 |
+| its streets | 12.6 / 18.5 | 11.3 / 17.8 |
+| among its clouds | 11.7 / 13.9 | 10.6 / 16.3 |
+| The green one (the film's), belts | 19.8 / 26.8 | 13.2 / **18.3** |
+| among its clouds | 10.5 / 12.7 | 8.8 / 13.3 |
+
+Counted by the work (each picture's middle over the rounds, of only two rounds) one in twenty goes up to 19.7. Measured before `main` was merged a second time.
+How: the far tops in a small kernel (WebAssembly), the windows' rows and the near clouds in two helper threads, the ring asked only where it lies, the page's sky not drawn under the tops.
+
+## What isn't right yet
+1. **The bar is held narrowly, and only measured on this cloud machine.** Single pictures still take 20 to 34 ms. The owner's machine hasn't been measured.
+2. **At 60 pictures a second the clouds are half as fine while one rolls** (sharp again when the hand rests). The film has 30 pictures a second, so its threads have twice the time a picture, and it shows them finer than such a page would. It is made in Node with a stand-in for the threads that waits as long as I measured them to take in Chromium.
+3. The page itself, with the switch on, in a browser with its windows and mouse, wasn't opened. The threads are in the built site, bundled as the two that were there before.
+4. In the film: a short upright edge of some 14 cells on one cloud (16.6 s); slight roughness on the white tower's crown and a speck or two over it (9.5, 15.9 s); veils a little frayed at 10.1 s; a duller patch, one tone deep, on the horizon at 5 s.
+5. From 4.5 to 5 s and at 21 s the streets are calmer than before, and at 5 s a little less like the grown map (.54, was .68).
+6. A violet ringed world (HOME 0 4) is quiet at 3.5 s: one wide belt with little in it.
+7. The two claims about the film look at the middle picture of each second: a fault of a single picture slips through. `bent.cjs` finds those; I also looked at the fast moments by eye.
+
+## Proof of this round
+PROOF_HERE
+
+# The rounds before
 
 ## The last round (12:56)
 **Kept as it was:** the whole balls, the ring with its gap and shadow, the towers, their folds, the canyon, the decks, the dark, every world's colour. The near clouds stand cell for cell where they stood; only the light on their rims changed.

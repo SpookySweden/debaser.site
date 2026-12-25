@@ -133,6 +133,36 @@ export const STEADY_GAP = 0.08;
 export const STEADY_ROLLS = 2;
 
 /**
+ * NEAR WAYS: a hand points at where a world IS, and rolls a moment later: by then a quick one had gone 12 to 50 cells on, and no hand could take it up. So where each world of the sun one is at was drawn in the last `ago` seconds is
+ * remembered, and a pointer just moved to within `cells` of that means that world. A pointer at rest doesn't: worlds go by under it.
+ */
+const PASSED = { ago: 0.45, cells: 5 };
+type Passed = { of: number; was: { at: number; x: Float32Array; y: Float32Array }[]; roll: { x: number; y: number } | null };
+const PASSING = new WeakMap<StarState, Passed>();
+/** Once a step: where they were drawn last. */
+export function rememberPicks(state: StarState): void {
+  const { visit } = state;
+  if (!nearly('way') || visit === null || visit.planet >= 0 || visit.heart !== undefined || pulledBack(visit) > 0) return void PASSING.delete(state);
+  let kept = PASSING.get(state);
+  if (kept === undefined || kept.of !== visit.system) PASSING.set(state, (kept = { of: visit.system, was: [], roll: null }));
+  while (kept.was.length > 0 && state.clock - kept.was[0].at > PASSED.ago) kept.was.shift();
+  kept.was.push({ at: state.clock, x: Float32Array.from(state.pickX), y: Float32Array.from(state.pickY) });
+}
+/** The world that was under a pointer just moved there, the last one first, clear of its sun; -2: none. */
+function passedUnder(state: StarState, visit: Visit, x: number, y: number): number {
+  const kept = PASSING.get(state), from = kept?.roll ?? visit.pick;
+  if (kept === undefined) return -2;
+  kept.roll = { x, y };
+  if (from === undefined || Math.hypot(x - from.x, y - from.y) <= CLICK) return -2;
+  const sunX = state.lastX[visit.system], sunY = state.lastY[visit.system];
+  for (let n = kept.was.length - 1; n >= 0; n -= 1) for (let p = 0; p < kept.was[n].x.length; p += 1) {
+    const px = kept.was[n].x[p], py = kept.was[n].y[p];
+    if (Math.hypot(px - x, py - y) < PASSED.cells && (Number.isNaN(sunX) || Math.hypot(px - sunX, py - sunY) >= CLEAR_OF_SUN + state.sunR)) return p;
+  }
+  return -2;
+}
+
+/**
  * The wheel (R1130-41: "zooming on planets"): toward what the pointer is over. In a visit, rolled in over another of its
  * planets (or its sun) it follows that one, anywhere else it comes nearer; rolled out it goes farther, and when it is as far
  * as it goes, out a step: from a planet to its sun, from the sun back to the open sky. Out in the open, rolled in over a sun
@@ -155,11 +185,12 @@ export function wheelAt(state: StarState, inward: boolean, values: Values, point
     // (NEAR WAYS: a world is meant only once it stands clear of its sun: far out it lies under a pointer kept on the SUN, and the whole system was skipped for it.)
     const ways = nearly('way') && readableIn(state) && !state.rushing && visit.heart === undefined;
     const picked = ways && pointer !== null && kept >= 0 && kept !== visit.planet && !(visit.planet < 0 ? clearOfSun(state, visit, kept) : meansAnother(visit, pointer.x, pointer.y)) ? -2 : kept;
+    const meant = picked === -2 && ways && pointer !== null && visit.planet < 0 ? passedUnder(state, visit, pointer.x, pointer.y) : picked;
     // Out in the PULL-BACK, rolled in over another star it flies there (A STAR TO CLICK). Nearer in, the wheel only comes
     // nearer: the pointer wandering over a faint star while zooming on a sun never jumps you somewhere else.
-    const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
-    if (ways && pointer !== null && picked >= 0 && picked !== visit.planet) {
-      setOff(state, picked, values, pointer.x, pointer.y);
+    const other = meant === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
+    if (ways && pointer !== null && meant >= 0 && meant !== visit.planet) {
+      setOff(state, meant, values, pointer.x, pointer.y);
       // (And come back out from it with the pointer where it was, it still means this sun: `stepOut`, and `stillMeant` of the road.)
       if (state.visit !== null) state.visit.pick = { x: pointer.x, y: pointer.y, at: state.clock * 1000 };
     } else if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked, true);

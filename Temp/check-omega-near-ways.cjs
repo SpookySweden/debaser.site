@@ -8,11 +8,11 @@ const SP = 'starfieldplus/';
 /** By claim: what it says; the plant, lines broken on purpose. */
 const CLAIMS = {
   1: ['off: every picture as it was, cell for cell', [`${SP}draw-last.ts`, "if (nearly('dust')) drawSystemDust(", 'if (true) drawSystemDust(']],
-  2: ['by the wheel no roll brings the world nearer by more than 1.61', [`${SP}hands-picks.ts`, 'if (ways && pointer !== null && picked >= 0', 'if (false && pointer !== null && picked >= 0']],
+  2: ['by the wheel no roll brings the world nearer by more than 1.61', [`${SP}hands-picks.ts`, 'if (ways && pointer !== null && meant >= 0', 'if (false && pointer !== null && meant >= 0']],
   3: ['rolled in and out again: the same zoom to a thousandth, the same sun followed', [`${SP}hands-picks.ts`, 'visit.way?.sun ?? sun.shown * outBy', 'sun.shown * outBy']],
   4: ['on a click the world never grows by more than a third in a tenth of a second, nor does the flight pass by its sun', [`${SP}step-visit.ts`, "nearly('way') && !state.rushing) flyToWorld", 'false) flyToWorld']],
   5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa >= 0) continue;', 'continue;']],
-  6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "nearly('colour') ? ownInk(state, k, p, far) : far", 'far']],
+  6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "(nearly('colour') || LAND.hand !== null) ? ownInk(state, k, p, far) : far", 'true ? far : far']],
   7: ['black stays black: out in the gulf, 60 degrees off the galaxy\'s plane, 95 of 100 cells are 0 but for the stars', [`${SP}sky-band.ts`, 'if (seen < 0.35) continue;', '', 'lit = Math.max(0, most * full * full - FAINT);', 'lit = most * 0.5;']],
   8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'coarse : sheet, share * shines, marks', 'coarse : sheet, share, marks', 'ink, share * shines, marks', 'ink, share, marks']],
   9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '** OWN * outs * blackThere(near)', '** OWN', '* outs * (v === round', '* (v === round', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
@@ -32,6 +32,7 @@ const CLAIMS = {
   23: ['the heart from beside a world is no glow over a third of the sky, and nowhere greener than it is red', [`${SP}sky-band.ts`, 'seen * of ** (sooner - 1)', 'seen', 'red * Math.min(a[i + 1] / a[i], 0.57 + 0.29 * of)', '(a[i + 1] - a[all + 1]) * through']],
   24: ['before the galaxy\'s heart a cloud has no black crumbs about it: where its gas is thin the even light behind it is dimmed, never holed, and where it is thickest it is black', [`${SP}system-dust.ts`, 'const at = start + y * w + x, was = cells[at];', "const at = start + y * w + x, was = cells[at]; if (hidden !== null && (require('./nebula/live').dustStands(w, h)[at] & 0x01000000) !== 0) continue;", 'if (a + b1 + c + d < 4) {', 'if (false) {']],
   25: ['the disc of dust seen flat from the side is grains at every roll through it, in and out, no smooth pale plate, and its light steps by less than half from one to the next', [`${SP}system-dust.ts`, 'const GRAINED = { from: 4, low: 0.6, whole: 1 };', 'const GRAINED = { from: 1.1, low: 0, whole: 1 };']],
+  26: ['a hand that points at a quick world and rolls a sixth or a third of a second later takes it up, by the third roll at the most; one that goes to the sun stays with the sun', [`${SP}hands-picks.ts`, 'const PASSED = { ago: 0.45,', 'const PASSED = { ago: 0,']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -174,8 +175,10 @@ function one(c, planted) {
         const mean = {}, again = {};
         for (const wide of [8, 3, 8.001]) {
           for (let n = 0; n < 60 && Math.abs((T.spot(who.sun, p)?.r ?? 99) / wide - 1) > 0.02; n += 1) { const by = (T.spot(who.sun, p)?.r ?? 99) / wide; g.visit.zoom = g.visit.shown = g.visit.zoom * Math.max(0.5, Math.min(2, by)); T.go(2, 2); }
-          T.go(60, 2); const d = T.spot(who.sun, p); let n = 0; const s = [0, 0, 0];
-          for (let y = Math.floor(d.y - wide); y <= d.y + wide; y += 1) for (let x = Math.floor(d.x - wide); x <= d.x + wide; x += 1) { if (Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) > wide * 0.85) continue; const q = T.pixels[y * T.w + x]; if (most(q) < 60) continue; n += 1; s[0] += q & 255; s[1] += (q >>> 8) & 255; s[2] += (q >>> 16) & 255; }
+          // (Over a dozen moments of its turning: one face against another differs by up to 50, whichever way it is drawn.)
+          let n = 0; const s = [0, 0, 0];
+          for (let at = 0; at < 12; at += 1) { T.go(at === 0 ? 60 : 240, at === 0 ? 2 : 120); const d = T.spot(who.sun, p);
+          for (let y = Math.floor(d.y - wide); y <= d.y + wide; y += 1) for (let x = Math.floor(d.x - wide); x <= d.x + wide; x += 1) { if (Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) > wide * 0.85) continue; const q = T.pixels[y * T.w + x]; if (most(q) < 60) continue; n += 1; s[0] += q & 255; s[1] += (q >>> 8) & 255; s[2] += (q >>> 16) & 255; } }
           (wide === 8.001 ? again : mean)[Math.round(wide)] = s.map((v) => v / Math.max(1, n));
         }
         mean[8] = mean[8].map((v, i) => (v + again[8][i]) / 2);
@@ -385,6 +388,21 @@ function one(c, planted) {
       told.push(`${which} ${up}: ${row.map((v) => `${v.out} ${v.grain.toFixed(2)}/${v.light.toFixed(0)}/${v.cells}`).join(', ')}`);
     }
     say(least > 300 && grain > 0.5 && step < 1.5, `the least grain ${grain.toFixed(2)}, the largest step of its light ${step.toFixed(2)} times (so far off, how much two neighbours differ / its light / cells): ${told.join('; ')}`);
+  }
+  if (c === '26') {
+    // The suns the page's rides stayed at, no world taken up: their worlds go 12 to 40 cells on while a hand gets to its wheel.
+    const told = []; let good = true;
+    for (const [name, sun] of [['old', 144], ['young', 133], ['young', 126]]) for (const late of [9, 20]) {
+      const T = stand(name, { ...small, w: 600, h: 323, worlds: true }), { g } = T; T.atSun(sun, 1.3); let rolls = 0;
+      T.point({ x: 300, y: 300 }); T.go(6, 3); const s = T.spot(sun, -1); T.point(s); T.act('wheel-in'); T.go(20, 5); const stays = g.visit.system === sun && g.visit.planet < 0;
+      for (let r = 0; r < 12 && rolls < 3 && g.visit.planet < 0; r += 1) {
+        const at = T.spot(sun, -1), hit = g.systems[sun].planets.map((_, p) => T.spot(sun, p)).find((q) => q !== null && q.x > 4 && q.x < T.w - 4 && q.y > 4 && q.y < T.h - 4 && (at === null || Math.hypot(q.x - at.x, q.y - at.y) > 13 + g.sunR));
+        if (hit === undefined) { T.go(10, 2); continue; }
+        T.point(hit); T.go(late, 2); T.act('wheel-in'); rolls += 1; T.go(30, 3);
+      }
+      good = good && stays && g.visit.planet >= 0 && g.visit.system === sun; told.push(`${name} ${sun}, ${(late / 60).toFixed(2)} s late: ${g.visit.planet >= 0 ? `taken up at roll ${rolls}` : 'never'}${stays ? '' : ', the sun left'}`);
+    }
+    say(good, told.join('; '));
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;
