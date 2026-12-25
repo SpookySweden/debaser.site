@@ -150,7 +150,7 @@ const ROWS = 40;
 /** It comes in, and goes for the next sun's, in so many pictures. */
 const COMES = 50;
 /** The band is suns: so many ways round, each with its own turn at being lit and its own light; the dust before them puts them out. */
-const GRAINS = 800_000;
+const GRAINS = 640_000;
 /** So many of them are dealt a picture, and they are kept by the way they lie (so those behind one cost nothing). */
 const DEALT = 11_000;
 const BINS = 8;
@@ -253,7 +253,7 @@ function grainsOf(band: Band, folds: Uint8Array, wide: number, many: number): vo
   const end = Math.min(GRAINS, band.next + many);
   for (let k = band.next; k < end; k += 1) {
     // (More of them near the plane, where there is anything for them to be: three times as many as over one's head, and evenly fewer between.)
-    const up = 2 * dealt(k, 1) - 1, turn = dealt(k, 2) * Math.PI * 2, y = Math.sign(up) * Math.abs(up) ** 1.5, across = Math.sqrt(1 - y * y);
+    const up = 2 * dealt(k, 1) - 1, turn = dealt(k, 2) * Math.PI * 2, y = up * (0.35 + 0.65 * Math.abs(up)), across = Math.sqrt(1 - y * y);
     const x = across * Math.cos(turn), z = across * Math.sin(turn);
     const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
     const face = ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : z > 0 ? 4 : 5;
@@ -414,7 +414,7 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
       tableAt(x, y, z);
       const { at, du, dv } = ofTable;
       const through = by * ((veil[at] * (1 - du) + veil[at + 1] * du) * (1 - dv) + (veil[at + SIDE] * (1 - du) + veil[at + SIDE + 1] * du) * dv);
-      if (a[i] * through < 1) continue;
+      if (a[i] * through < 4) continue;
       r[n] += a[i] * through;
       g[n] += a[i + 1] * through;
       b[n] += a[i + 2] * through;
@@ -640,7 +640,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
 }
 
 /** The dust's own grains, all round: so many fixed ways, kept by the part of the sky they lie in, a few thousand dealt a picture till all are there. */
-const SPECKS = 220_000;
+const SPECKS = 150_000;
 const specks = { next: 0, bins: null as Float32Array[] | null, filling: [] as number[][] };
 function speckSteps(all: boolean): boolean {
   if (specks.bins !== null) return true;
@@ -666,7 +666,7 @@ export function dustGrains(pixels: Uint32Array, w: number, h: number, sheet: Fai
   const { across, tile, r, g, b } = sheet;
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera, wideEnough = Math.cos(Math.atan(Math.hypot(w, h) / 2 / focal) + 0.16);
   for (let bin = 0; bin < specks.bins.length; bin += 1) {
-    const list = specks.bins[bin];
+    const list: Float32Array = specks.bins[bin];
     binWay(bin, corner);
     if (corner[0] * fx + corner[1] * fy + corner[2] * fz < wideEnough) continue;
     for (let i = 0; i < list.length; i += 5) {
@@ -680,7 +680,7 @@ export function dustGrains(pixels: Uint32Array, w: number, h: number, sheet: Fai
       const red = r[p] * wa + r[p + 1] * wb + r[q] * wc + r[q + 1] * wd;
       const much = (red + (b[p] * wa + b[p + 1] * wb + b[q] * wc + b[q + 1] * wd)) / 2;
       // (Each comes up from nothing as the light on it grows.)
-      const up = (much / 70 - list[i + 3]) * 8;
+      const up = (much / 50 - list[i + 3]) * 8;
       if (up <= 0) continue;
       const at = cy * w + cx, was = pixels[at];
       if (was !== 0 && kept(cx, cy)) continue;

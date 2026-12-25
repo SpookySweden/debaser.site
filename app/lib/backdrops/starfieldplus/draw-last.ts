@@ -30,6 +30,8 @@ import { gearOfSystem, sunIn, visitTarget } from './whereabouts';
 /** NEAR WAYS: the heart of a galaxy so old, as HEARTH has it (a twelfth of a millisecond, and kept). */
 const HEARTS_KEPT = new Map<string, Heart>();
 let heartsOf: object | null = null;
+/** So much of its light from among its suns: they carry the rest themselves (as on the way in). */
+const HEART_WITHIN = { young: 0.25, old: 0.4 };
 function heartOfAge(palette: Parameters<typeof dye>[0], giant: boolean, age: number): Heart {
   const old = Math.round(age * 50) / 50, key = `${giant}|${old}`;
   if (heartsOf !== palette) {
@@ -39,7 +41,7 @@ function heartOfAge(palette: Parameters<typeof dye>[0], giant: boolean, age: num
   let heart = HEARTS_KEPT.get(key);
   if (heart === undefined) {
     if (HEARTS_KEPT.size > 60) HEARTS_KEPT.clear();
-    HEARTS_KEPT.set(key, (heart = heartTable(inksAt((name) => dye(palette, name), old), giant ? 'giant' : 'disc', giant ? 1 : 0.25 + 0.17 * old)));
+    HEARTS_KEPT.set(key, (heart = heartTable(inksAt((name) => dye(palette, name), old), giant ? 'giant' : 'disc')));
   }
   return heart;
 }
@@ -143,7 +145,7 @@ export function drawLast(f: DrawBodies): void {
         // (Behind the clouds before it: their dust hides it, as it hides any light.)
         for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), warm, mix(sunColour(0.95, 0.7), white, 0.25), dustStands(w, h));
         // (And its heart, the one it has from outside.)
-        if (kind !== undefined && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(sheet, one, heartOfAge(palette, kind === 'giant', old / 0.85), gcam, unitOf(kind, state.portrait.radius), w, h, part * comes * isIn, dustStands(w, h));
+        if (kind !== undefined && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(sheet, one, heartOfAge(palette, kind === 'giant', old / 0.85), gcam, unitOf(kind, state.portrait.radius), w, h, part * comes * isIn * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * Math.min(1, old / 0.66)), dustStands(w, h));
       }
       // (The suns one goes by on the way: over what is behind them.)
       if (NEAR_WAYS.way && state.portrait.skyField !== undefined && state.visit !== null && state.visit.heart === undefined && k >= 0) {
