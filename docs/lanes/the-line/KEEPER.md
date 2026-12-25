@@ -7,9 +7,16 @@ For whoever keeps `claude/round-ground` next, or this one after a break. What is
 - **Order:** a cure for turning before everybody, but none built before the timer has told MAKING from DIRECTION (my count speaks for direction: twice the leaves, dearest 270 degrees, REPORT 14) · the country, if its number with `COUNTRY_ON` true against false holds · `lit-rock` · `over-the-crowns` with `CLOSED` off (before `lit-rock` if it is the direction) · `weather-way` once under 3 ms. The great shadow stays off.
 - **`claude/the-line-waiting`:** the line with the country 17 and the bones (off) over it. Its ten views are looked at: none is worse, six better, four the same. It waits for its price alone.
 
+## TWO KEEPERS AT ONCE (25 December, 20:00Z)
+A second session was started as keeper from 18:27Z on, told that the first had ended. It hadn't: 967d9326f is its push. So for an hour both did the same (the country 17's views, turning's first cure). **The first one keeps the line; the second pushes nothing there** and hands over on side branches:
+- `claude/the-line-nearer`: withdrawn, the line has that cure. One number of it is worth a look (its REPORT, 15).
+- `TURNING.md` here: what turning makes the sun's near square do, counted, and a cure that made it worse. Its points 2 to 6 are neither built nor timed.
+- `claude/lit-rock` goes onto this branch by its own patch (`docs/lanes/lit-rock/for-country.patch`, `git apply --3way`) with ONE clash: in `paper-country.ts` keep `uDays` in the line of uniforms and put `${rockWords} /* (LIT ROCK) */` on the line after it. Types and lint green so; not drawn, and it has no switch of its own yet.
+
 ## Owed
 1. (Done: the country 17's ten views.)
 2. (Done: `check-choose-land` knows the country. Its mended stand-in card must reach the line with the next push: `Temp/choose-land/sim.cjs`.)
+   All its 19 planted faults are seen (run 19:20Z). **A hole in it:** the height law is off on both sides, so a fault in how the choice reckons with land that stands taller far off goes unseen (`pick`, `within`, `unhidden`, `meshFor`, `leave`), and `check-country` doesn't look at the choice either. With the law on, its packed land lacks 13 squares of levels 1 and 2. And its PICTURE never draws the country: the packed squares have no `paper` and no `calm`.
 3. A raised rock and its lake aren't in the country's own drawing.
 4. `far.ts` asks for its squares all at once, as `far-first.ts` did: the same limit before the great shadow goes on.
 5. Not found: what in the fresh land makes five dig claims red (REPORT 14); the black strokes under the great shadow; straight-edged patches in another world's ground.
