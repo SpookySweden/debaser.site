@@ -1,5 +1,6 @@
 import { noteSettingChanged, subscribeToAccountSettings } from '../settings/settings-bus';
 import { createWindowSlot } from '../ui/window-slot';
+import { unfoldWindow } from '../ui/folded-windows';
 
 /**
  * YOUR DESK's open-or-shut (SPEC-forum-v3.md, Luke's D1A+, 2026-11-17): a window over the forum, kept apart from every page
@@ -19,6 +20,7 @@ export const subscribeToDeskWindow = slot.subscribe;
 export const DESK_HREF = '/forum?desk=1';
 
 export function openDesk(): void {
+  unfoldWindow('desk');
   if (!slot.state().open) slot.set({ open: true });
 }
 
@@ -27,7 +29,8 @@ export function closeDesk(): void {
 }
 
 export function toggleDesk(): void {
-  if (slot.state().open) closeDesk();
+  // Folded away, a press brings it back rather than shutting it.
+  if (slot.state().open && !unfoldWindow('desk')) closeDesk();
   else openDesk();
 }
 
