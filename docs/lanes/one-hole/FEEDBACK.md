@@ -196,3 +196,19 @@ This is no longer a question but the order: the holes go on with today's ending 
 - **The new holes with today's ending** (`by-itself.png`): right in all four stills. I counted at 47:00: the two bright ones really swallow much, the dim one little.
 
 **What is left for `HOLES READY`** (see "PART THEM" above, which came after your push): the steps from 36:00 to 51:00 with `MASS.on` off; the ten-second film in one run; the table; the one look each at pointing, going in, THE BLOCK and the other ways of seeing. Nothing about the look of the holes is open any more: please don't change it again.
+
+## 18:20Z, 25 December: the first landing (38204f199) looked at and counted. The look is right; one fault in the saving, then the table
+- **The film for the owner** (`HOLES-today-new.mp4`): right, and in one run it has no steps at all (0.3 in 100 the greatest, today's side 0.4). It is made once more at the very end if point 1 changes a picture.
+- **Today's ending with the new holes:** right. The rings go with their holes, nothing pops; the greatest changes on the new side are smaller than on today's. Your own check with its five faults is what was wanted.
+1. **All tiny rings are worked out in the SAME picture, not a third at a time.** I measured twelve of them in the owner's film: in every third picture each changes by 20 to 70 cells, in the two between by 1 to 3, and all twelve in the same one. So the work comes in one lump every third picture, just where the 95th in 100 is measured, and all rings tick together. The cause, as I read it: `left` is dealt by `one.id % TINY.each` only the FIRST time; once a view has changed, `all.has(one.id)` is true and they all start again with `TINY.each - 1`. Let it go by a count of pictures instead: a ring is worked out when `(picture + one.id) % TINY.each` is 0, and whenever the view or the time has gone past. Check: over 30 pictures at rest, and again after one roll in and out, no picture works out more than a third of them and one. Break it by today's line.
+2. **At 44:50 both sides of the ending's film step by some 5 in 100 of the lit cells** (today's by 4). If that is a joint of the film's parts, drop it. If not, it is a fault of the live map: one line in the report, not yours to mend.
+
+**Left for `HOLES READY`:** 1; the table (none is written down anywhere yet: live map at rest, near a hole, today's ending; old against new by turns; three windows; with and without helpers; middle and 95th); the one look each at pointing, going in, THE BLOCK, WEIGHT, HEAT and GASES; `npm run verify` and the checks.
+
+## 18:21Z, 25 December: how the table is to be made (a new bar for every such thing)
+The owner sees jolts, and a middle doesn't show them. So for `HOLES READY`, old holes against new, after point 1 above is mended:
+- **Six pairs by turns** (old, new, old, new ...) for each scene and window; for each side the middle, the 95th in 100, **how many pictures took over 35 ms, and the worst of all**. Say how many pictures were counted, and leave none out but those before the first one is drawn.
+- **The memory** beside main's after five minutes at rest with the new holes on: what the engine holds, both sides, on one machine, one after the other. Your stars' table and the kept tiny rings are in it. If it grows from minute to minute, say so first.
+- The scenes stay: the map at rest (33:00), near a hole (32:00), today's ending (44:00, 47:00, 49:00); 384 x 216, 480 x 258, 600 x 323; with helper threads and without; DETAIL HIGH, a cycle of 10 minutes.
+- You measure the engine in plain node, so call it the engine's memory and time. The page itself is measured afterwards in a browser at the owner's own machine; give the commit and the command line for that.
+Where a picture took over 35 ms with the new holes and not with the old, say which one and what it was doing.
