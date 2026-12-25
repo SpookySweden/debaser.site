@@ -397,6 +397,45 @@ const FINE = 65536;
 /** The camera as `lay` reads it: where it is in the block's places, how it is turned, how many cells to a tangent of 1. */
 export type From = { x: number; y: number; z: number; fx: number; fy: number; fz: number; rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; focal: number };
 
+/**
+ * ONE BUILD FOR EVERY EYE AND EVERY TILE THAT IS LAID. The browser makes `lay` and all it calls quick for the builds of the objects it has seen; one of another build, and it throws all of that away in the middle of a picture. The first time the sky round you was laid
+ * (the page's own camera for an eye, tiles of whole numbers where others have fractions) one picture took two to three times as long: 50 ms on a laptop (2026-12-25). So whatever comes in is copied into one of these. Every number is a fraction first, and is kept as one.
+ */
+export class Stand implements From {
+  x: number; y: number; z: number; fx: number; fy: number; fz: number; rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; focal: number;
+  constructor() {
+    this.x = 0.5; this.y = 0.5; this.z = 0.5;
+    this.fx = 0.5; this.fy = 0.5; this.fz = 0.5;
+    this.rx = 0.5; this.ry = 0.5; this.rz = 0.5;
+    this.ux = 0.5; this.uy = 0.5; this.uz = 0.5;
+    this.focal = 0.5;
+  }
+  as(c: From): this {
+    this.x = c.x; this.y = c.y; this.z = c.z;
+    this.fx = c.fx; this.fy = c.fy; this.fz = c.fz;
+    this.rx = c.rx; this.ry = c.ry; this.rz = c.rz;
+    this.ux = c.ux; this.uy = c.uy; this.uz = c.uz;
+    this.focal = c.focal;
+    return this;
+  }
+}
+export class Piece implements Tile {
+  nx: number; ny: number; nz: number; rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; plane: number; left: number; low: number; wide: number; high: number; w: number; h: number; kw: number; kh: number;
+  under: Int32Array; over: Int32Array; near: Float32Array;
+  constructor(t: Tile, near = t.near) {
+    this.nx = 0.5; this.ny = 0.5; this.nz = 0.5;
+    this.rx = 0.5; this.ry = 0.5; this.rz = 0.5;
+    this.ux = 0.5; this.uy = 0.5; this.uz = 0.5;
+    this.plane = 0.5; this.left = 0.5; this.low = 0.5; this.wide = 0.5; this.high = 0.5;
+    this.w = t.w; this.h = t.h; this.kw = t.kw; this.kh = t.kh;
+    this.under = t.under; this.over = t.over; this.near = near;
+    this.nx = t.nx; this.ny = t.ny; this.nz = t.nz;
+    this.rx = t.rx; this.ry = t.ry; this.rz = t.rz;
+    this.ux = t.ux; this.uy = t.uy; this.uz = t.uz;
+    this.plane = t.plane; this.left = t.left; this.low = t.low; this.wide = t.wide; this.high = t.high;
+  }
+}
+
 /** A number that has no part in common with how many dots a tile has, so its multiples go once to every dot, in no order the eye finds. */
 const HOP = 7919;
 /** Turns so many of a tile's dots (the `from`th to the `to`th, in an order of its own) into another's in the same frame: one age into the next, a few dots a picture. */
@@ -491,14 +530,14 @@ function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: nu
     const deep = depthOf(tiles);
     if (!(off > BENDS.within[0] * deep)) return c;
     const by = (eased(off / deep, BENDS.within) * deep) / off;
-    return { ...c, x: ex + dx * by, y: ey + dy * by, z: ez + dz * by };
+    return Object.assign(new Stand().as(c), { x: ex + dx * by, y: ey + dy * by, z: ez + dz * by });
   }
   let p = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
   const q = Math.sqrt(ex * ex + ey * ey + ez * ez);
   const [far, least] = BENDS.near;
   if (p < far && p > 1e-6) {
     const as = least + (far - least) * Math.exp((p - far) / (far - least));
-    c = { ...c, x: (c.x * as) / p, y: (c.y * as) / p, z: (c.z * as) / p, focal: (c.focal * as) / p };
+    c = Object.assign(new Stand().as(c), { x: (c.x * as) / p, y: (c.y * as) / p, z: (c.z * as) / p, focal: (c.focal * as) / p });
     p = as;
   }
   // (The cloud turned under your eye, so far as you have gone round it more than that.)
@@ -516,7 +555,7 @@ function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: nu
     return [x * k + (ny * z - nz * y) * s + nx * on, y * k + (nz * x - nx * z) * s + ny * on, z * k + (nx * y - ny * x) * s + nz * on];
   };
   const [[x, y, z], [fx, fy, fz], [rx, ry, rz], [ux, uy, uz]] = [to(c.x, c.y, c.z), to(c.fx, c.fy, c.fz), to(c.rx, c.ry, c.rz), to(c.ux, c.uy, c.uz)];
-  return { ...c, x, y, z, fx, fy, fz, rx, ry, rz, ux, uy, uz };
+  return Object.assign(new Stand().as(c), { x, y, z, fx, fy, fz, rx, ry, rz, ux, uy, uz });
 }
 /**
  * ...AND KEEPS ITS SHAPE IN EVERY CORNER. Where a near fold meets a far one, the one goes along much farther than the other as you move: the patch between them was blown up and its rim squeezed, and the gas stood in boxes with bright rims (SHIPPER's flights, 2026-12-25;
@@ -591,7 +630,7 @@ function steady(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: num
     if (now <= STEEP.most) break;
     last = now;
   }
-  if (mine.own.length === 0) mine.own = [{ ...t, near: new Float32Array(t.near.length) }];
+  if (mine.own.length === 0) mine.own = [new Piece(t, new Float32Array(t.near.length))];
   const to = mine.own[0].near;
   if (now <= STEEP.most) {
     const [a, b] = [mine.levels[n - 1].near, mine.levels[n].near];

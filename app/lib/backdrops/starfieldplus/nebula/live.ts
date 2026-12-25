@@ -26,7 +26,7 @@ import type { Camera } from '../universe';
 import { NIGHT } from '../faraway';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
 import { OWN, paleAt } from './march';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, Piece, putSheet, Stand, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. (ON: Luke, 2026-12-24: "the nebula may go live, the pictures sent yesterday were great". Off again: `false` here, and the line for `0.3/burning/gulf/still` back in `Temp/omega-laws/known.cjs`.) */
@@ -270,8 +270,10 @@ function isReady(c: Cloud, n: number, now: Now, old = Infinity): boolean {
 const whichNow = (c: Cloud): number => (1 / Math.max(LEAD, c.off) > (1 / FROM[0] + 1 / FROM[1]) / 2 ? 0 : 1);
 
 const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, ready: [null, null], swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, moved: 0, of: null, gave: 0, seenAt: now });
+/** The camera, in the build every eye has (`kept.ts`). */
+const HERE = new Stand();
 function newCloud(stood: Stood, now: number): Cloud {
-  const c: Cloud = { stood, side: 0, e: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 1 }, off: 0, cells: 0, before: 0, ahead: false, view: newView(now) };
+  const c: Cloud = { stood, side: 0, e: new Stand(), off: 0, cells: 0, before: 0, ahead: false, view: newView(now) };
   c.view.members.push(c);
   return c;
 }
@@ -426,6 +428,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     held.tick = tick;
   }
   const { focal } = camera;
+  HERE.as(camera);
   const now: Now = { ...how, less: thread.less(), camera, tick, pace: held.pace, cone: Math.atan(Math.hypot(w, h) / 2 / focal), wide: Math.atan(w / 2 / focal), high: Math.atan(h / 2 / focal), turning: held.swing > ROWS.moved * 0.4, flies: held.flies };
   for (const c of clouds.values()) c.view.here = false;
   for (const stood of standing.clouds) {
@@ -558,7 +561,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     // (In the sky round you each is paled by itself as it is painted, `kept.ts` `sight`.)
     const body = v !== round && near?.stood.making.kind === 'dark' ? (passedBy(near) * paleBy(near)) ** OWN : 1;
     const how: Laid = { light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * (v === round ? 1 : passedBy(near) * paleBy(near)), scattered: true, ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
-    for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? camera : v.members[0].e, p, 0, 256, first, every, how);
+    for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? HERE : v.members[0].e, p, 0, 256, first, every, how);
   };
   /** `one`, going over into `two` by so much of it: each laid over what is on the sheet now. */
   const over = (to: Int32Array, much: number, one: (to: Int32Array) => void, two: (to: Int32Array) => void, deep: number, box: Box = [0, w, 0, h]): void => {
@@ -620,7 +623,7 @@ function dustyNow(views: readonly View[], round: View, camera: Camera, w: number
     const off = Math.hypot(stood.x - camera.x, stood.y - camera.y, stood.z - camera.z);
     const ahead = -(e.x * e.fx + e.y * e.fy + e.z * e.fz);
     if (v === round || c.off < 1.1 || ahead < 1.1) {
-      list.push({ v, part, from: v === round ? camera : e, off, size: stood.size, sx: 0, sy: 0, r2: Infinity });
+      list.push({ v, part, from: v === round ? HERE : e, off, size: stood.size, sx: 0, sy: 0, r2: Infinity });
       continue;
     }
     const right = -(e.x * e.rx + e.y * e.ry + e.z * e.rz) / ahead;
@@ -1026,7 +1029,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
       // (How long one takes that is made with patience says nothing of how soon one comes that is wanted now.)
       if (!patient) v.took += (long - v.took) * 0.5;
     }
-    shot.tiles = tiles;
+    shot.tiles = tiles.map((t) => new Piece(t));
     if (kept >= 0) return void (v.ready[kept] = shot);
     if (v === mine?.home) return void (v.shown = { a: shot, b: null, part: 0, turned: 0 });
     if (why === NEXT && v.shown !== null && v.shown.b === null && v.shown.a.tick !== shot.tick && v.shown.a.frames === frames) Object.assign(v.shown, { b: shot, part: 0, turned: 0 });
