@@ -174,6 +174,21 @@ export class CallUp {
   /** The tiles changed since the card last had them. */
   readonly changed: number[] = [];
 
+  private card: { gl: WebGL2RenderingContext; rows: WebGLTexture; list: WebGLBuffer } | null = null;
+  lost(): void { this.card = null; }
+  /** All rows to the card, and the buffer the lists will lie in. */
+  begin(gl: WebGL2RenderingContext): WebGLBuffer {
+    const { rows } = this.cut, tall = rows.length / (ACROSS * 4), t = gl.createTexture() as WebGLTexture, list = gl.createBuffer() as WebGLBuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ACROSS, tall); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ACROSS, tall, gl.RGBA, gl.FLOAT, rows);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, null); this.changed.length = 0; this.card = { gl, rows: t, list }; return list;
+  }
+  get buffer(): WebGLBuffer | null { return this.card?.list ?? null; }
+  /** The last list to the card, and the rows of the tiles that were changed since, those alone. The rows are left bound at the sixth place. */
+  send(gl: WebGL2RenderingContext): void {
+    const c = this.card; if (c === null) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); const { from, rows } = this.cut;
+    for (let k = 0; k < this.changed.length; k += 1) { const t = this.changed[k]; for (let a = from[t] * 2, e = from[t + 1] * 2; a < e;) { const x = a % ACROSS, w = Math.min(ACROSS - x, e - a); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, (a - x) / ACROSS, w, 1, gl.RGBA, gl.FLOAT, rows, a * 4); a += w; } } this.changed.length = 0;
+    gl.bindBuffer(gl.ARRAY_BUFFER, c.list); if (this.told.things > 0) gl.bufferData(gl.ARRAY_BUFFER, this.ids, gl.STREAM_DRAW, 0, this.told.things);
+  }
+
   /**
    * Somebody dug, heaped or felled round a place: `f` is given the rows, where a thing's eight numbers begin, which thing of the things as they came it is, and what; it changes them (a height of GONE takes it away) and says whether it did.
    * Only the tiles it lies in are sorted again and sent again. How many things were changed.
@@ -182,8 +197,9 @@ export class CallUp {
     const { rows, box, from, whose, part, tiles } = this.cut; let all = 0;
     for (let t = 0; t < tiles; t += 1) {
       const b = t * 6; if (box[b] > x + r || box[b + 3] < x - r || box[b + 1] > y + r || box[b + 4] < y - r) continue; const p = this.parts[part[t]]; let did = 0;
-      for (let k = from[t]; k < from[t + 1]; k += 1) { const o = k * 8; if (Math.hypot(rows[o] - x, rows[o + 1] - y) < r && f(rows, o, whose[k], p.what)) did += 1; } if (did === 0) continue;
-      settle(this.cut, p.what, t); if (!this.changed.includes(t)) this.changed.push(t); all += did; if (box[b + 5] > box[b + 2]) { p.lo = Math.min(p.lo, box[b + 2]); p.hi = Math.max(p.hi, box[b + 5]); } if (p.what === 'stone') p.most = Math.max(p.most ?? 0, this.cut.big[t]);
+      for (let k = from[t]; k < from[t + 1]; k += 1) { const o = k * 8; if (Math.hypot(rows[o] - x, rows[o + 1] - y) >= r || !f(rows, o, whose[k], p.what)) continue; did += 1; const z = rows[o + 2]; if (z > -1e8) { p.lo = Math.min(p.lo, z); p.hi = Math.max(p.hi, z); if (p.what === 'stone') p.most = Math.max(p.most ?? 0, Math.abs(rows[o + 3])); } } // (Its part goes as high and as low as it must, no more: by how near a part is its things have their shapes.)
+      if (did === 0) continue;
+      settle(this.cut, p.what, t); if (!this.changed.includes(t)) this.changed.push(t); all += did;
     }
     return all;
   }

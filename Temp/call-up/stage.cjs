@@ -21,6 +21,7 @@ async function stage({ plants = [], withLand = false } = {}) {
   const code = `${both(plants)}\n${UNPACK}\n${data}\n${fs.readFileSync(path.join(__dirname, 'page.js'), 'utf8')}`;
   const server = http.createServer((r, a) => { const u = r.url; if (u === '/') a.end(html); else if (u === '/code.js') { a.setHeader('content-type', 'text/javascript'); a.end(code); } else if (u === '/head') a.end(head); else if (u === '/land') a.end(L?.body ?? ''); else if (u === '/bin' || u === '/water') fs.createReadStream(`${THINGS}.${u.slice(1)}`).pipe(a); else { a.statusCode = 404; a.end(); } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok)); const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 1220, height: 700 } }), wrong = [];
+  if (process.env.CALL_SHOTS) page.setDefaultTimeout(0);
   page.on('pageerror', (e) => wrong.push(String(e).slice(0, 600))); page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) wrong.push(m.text().slice(0, 600)); else if (process.env.CALL_SAY) console.log(m.text()); });
   await page.goto(`http://127.0.0.1:${server.address().port}/`); if (wrong.length) throw new Error(wrong[0]); await page.evaluate(() => begin());
   return { page, wrong, run: (f, ...a) => page.evaluate(([n, args]) => window[n](...args), [f, a]), close: async () => { await browser.close(); server.close(); } };

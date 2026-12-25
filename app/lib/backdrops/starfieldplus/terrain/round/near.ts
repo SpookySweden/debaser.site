@@ -3,7 +3,7 @@
  * can be told from where one stands: each comes in by its own number, small, at its own moment, so nothing appears at once. The valley's rungs say how much; here one number, `fine`, goes evenly between them, and it gives way
  * whenever the faces of a picture would pass their budget.
  */
-import { CallUp, cutTiles, margin, TWIGS, type Cut, type Lot, type Rung, type Sight } from './call-up';
+import { BALLS, CallUp, cutTiles, LEAVES, margin, PEBBLES, SLOTS, TUFTS, TWIGS, WOOD, type Cut, type Lot, type Rung, type Sight } from './call-up';
 import { BALL, BLADES, NEAR_PROGRAMS } from './near-words';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look } from './round';
@@ -16,6 +16,9 @@ export type Things = { at: Three; parts: Part[]; body: ArrayBuffer; water?: { bo
 const RUNG = { ball: 9, stones: 260_000, full: 9, last: 150, blades: 0.62, leaf: 6 };
 export const NEAR_BUDGET = { faces: 1_600_000, shade: 500_000 };
 const SHADE = 1024, WIDE = 38, EVERY = 8;
+const NAMES = { stone: 'stones', pebble: 'pebbles', blade: 'blades', wood: 'wood', leaf: 'leaves' } as const;
+/** How many of a tuft's blades are drawn, by how near its square is. */
+const bladesOf = (band: number, fine: number): number => Math.min(1, (band === 0 ? 1 : band === 1 ? 0.62 : 0.4) * RUNG.blades * Math.min(1.6, fine));
 const LARGER = (a: Lot, b: Lot): number => b.blades - a.blades;
 type Program = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
 /** Parts picked, the first `n` of `all`; their places are used again picture after picture. */
@@ -32,7 +35,7 @@ export class Near {
   shadows = true;
   /** ...and how much of that just now (it comes back a hundredth a picture; a bench may set it outright). */
   fine = 0.8;
-  private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; rows: WebGLBuffer; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; face: WebGLVertexArrayObject; faces: WebGLBuffer | null; shade: WebGLTexture; frame: WebGLFramebuffer } | null = null;
+  private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; face: WebGLVertexArrayObject; faces: WebGLBuffer | null; shade: WebGLTexture; frame: WebGLFramebuffer } | null = null;
   private frame = 0;
   private shadeAt = '';
   private drawnAt = -99;
@@ -50,7 +53,7 @@ export class Near {
     this.parts = things.parts.map((p) => ({ ...p })); this.call = new CallUp(things.cut ?? cutTiles(things), this.parts);
     this.F = [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]], q];
   }
-  lost(): void { this.card = null; this.shadeAt = ''; }
+  lost(): void { this.card = null; this.call.lost(); this.shadeAt = ''; }
   private into = (v: Three): Three => [dot(v, this.F[0]), dot(v, this.F[1]), dot(v, this.F[2])];
   private outOf = (v: Three): Three => [0, 1, 2].map((c) => v[0] * this.F[0][c] + v[1] * this.F[1][c] + v[2] * this.F[2][c]) as Three;
 
@@ -64,13 +67,20 @@ export class Near {
       P[name] = { p, at };
     }
     const buffer = (target: number, data: ArrayBuffer | ArrayBufferView): WebGLBuffer => { const b = gl.createBuffer() as WebGLBuffer; gl.bindBuffer(target, b); gl.bufferData(target, data as ArrayBuffer, gl.STATIC_DRAW); return b; }, vao = (f: () => void): WebGLVertexArrayObject => { const v = gl.createVertexArray() as WebGLVertexArrayObject; gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; };
-    const rows = buffer(gl.ARRAY_BUFFER, this.things.body), each = (): void => { gl.bindBuffer(gl.ARRAY_BUFFER, rows); for (const k of [1, 2]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 32, (k - 1) * 16); gl.vertexAttribDivisor(k, 1); } };
+    const list = this.call.begin(gl), each = (): void => { gl.bindBuffer(gl.ARRAY_BUFFER, list); gl.enableVertexAttribArray(1); gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0); gl.vertexAttribDivisor(1, 1); };
     const stones = vao(() => { buffer(gl.ARRAY_BUFFER, BALL.corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BALL.index); }), blades = vao(() => { each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BLADES.index); }), plain = vao(each); let faces: WebGLBuffer | null = null; const face = vao(() => { if (this.things.water === undefined) return; faces = buffer(gl.ARRAY_BUFFER, this.things.water.body); for (const [k, n, from] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, gl.FLOAT, false, 40, from); } const { parts } = this.things.water, I = new Uint32Array(parts.reduce((n, p) => n + p[1] * 36, 0)); let i = 0; for (const [first, steps] of parts) for (let q = 0; q < steps; q += 1) for (let m = 0; m < 6; m += 1) { const a = first + q * 7 + m; for (const v of [a, a + 1, a + 7, a + 1, a + 8, a + 7]) I[i++] = v; } buffer(gl.ELEMENT_ARRAY_BUFFER, I); });
     const shade = gl.createTexture() as WebGLTexture; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shade); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADE, SHADE); for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const frame = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shade, 0);
-    this.shadeAt = ''; this.drawnAt = -99; return (this.card = { gl, P, rows, stones, blades, plain, face, faces, shade, frame });
+    this.shadeAt = ''; this.drawnAt = -99; return (this.card = { gl, P, stones, blades, plain, face, faces, shade, frame });
   }
 
+  private warmed = 0;
+  /** THE LIST WARMED UP while one is still far off: a browser makes fast code of what it has run some dozens of times, and the first lists took ten times as long. A few parts a picture, as if one stood there; nothing of it is drawn. */
+  private warm(): void {
+    if (this.warmed >= 80 || this.parts.length === 0) return; this.warmed += 1; const s = this.sight, g = this.rung, out = this.shadeLots, at: Three = [0, 0, this.parts[0].hi + 1.7], light = this.warmed % 8 === 0;
+    s.ex = s.ey = 0; s.ez = at[2]; s.px = 400; s.fine = 1; s.planes.fill(0); g.full = RUNG.full; g.last = RUNG.last; g.leaf = RUNG.leaf; s.sun.middle = at; this.pick(at, true, s.px, 1, out);
+    const n = Math.min(out.n, 60), step = Math.floor(out.n / Math.max(1, n)); for (let k = 0; k < n; k += 1) { const l = out.all[k], q = k * step; out.all[k] = out.all[q]; out.all[q] = l; } this.call.list(s, g, out.all, n, light); out.n = 0;
+  }
   /** How many faces this picture's near things are, as they were picked. */
   costs = 0;
   private readonly lots: Lots = { all: [], n: 0 };
@@ -90,7 +100,7 @@ export class Near {
       if (!whole && this.beside(x0 - 1, y0 - 1, z0 - 1, x1 + 1, y1 + 1, z1 + 1)) continue;
       const lot = (out.all[out.n] ??= { part: p, at: 0, far: 0, n: 0, mesh: 0, thin: false, blades: 1, band: 0 }); lot.part = p; lot.at = k; lot.far = far; lot.n = p.n; lot.mesh = 0; lot.thin = false; lot.blades = 1; lot.band = 0;
       if (p.what === 'stone') { const cells = ((p.most as number) * px) / far; if (cells >= RUNG.ball) { lot.mesh = cells < 22 ? 1 : cells < 70 ? 2 : 3; lot.blades = cells; great[greats] = lot; greats += 1; } if (((p.most as number) * 0.4 * px) / (far + p.size * 1.42) < RUNG.ball) { lot.thin = true; faces += 2 * p.n; } }
-      else if (p.what === 'tuft') { lot.band = far < 9 ? 0 : far < 24 ? 1 : 2; lot.blades = Math.min(1, (far < 9 ? 1 : far < 24 ? 0.62 : 0.4) * RUNG.blades * Math.min(1.6, fine)); lot.thin = far > 3 * fine; faces += Math.max(3, Math.round(13 * lot.blades)) * (lot.thin ? 1 : 3) * p.n; }
+      else if (p.what === 'tuft') { lot.band = far < 9 ? 0 : far < 24 ? 1 : 2; lot.blades = bladesOf(lot.band, fine); lot.thin = far > 3 * fine; faces += Math.max(3, Math.round(13 * lot.blades)) * (lot.thin ? 1 : 3) * p.n; }
       else if (p.what === 'wood') { const least = (0.16 * far) / px / 2; let w = 0; while (w < 5 && TWIGS[w] > least) w += 1; lot.n = w >= 5 ? p.n : (p.thick as number[])[w]; faces += 2 * lot.n; }
       else { const u = Math.min(1, (0.15 * 0.15 * px * px) / (far * far) / leaf); lot.n = Math.min(p.n, Math.ceil(p.n * Math.min(1, u * 1.3 * (p.thin === 1 ? 16 : 1)) + 1)); lot.mesh = far < 13 ? 3 : 1; faces += 2 * lot.mesh * lot.n; }
       if (lot.n > 0) out.n += 1;
@@ -128,18 +138,21 @@ export class Near {
   /** For the land's program: the same square in the ball's own ways, told from the eye. */
   forLand(): { su: Three; sv: Three; to: Three; at: [number, number, number, number]; texture: WebGLTexture } | null { if (this.card === null || this.sun.one === 0) return null; return { su: this.outOf(this.sun.su), sv: this.outOf(this.sun.sv), to: this.outOf(this.sun.to), at: [...this.fromEye(), this.sun.one], texture: this.card.shade }; }
 
-  private go(gl: WebGL2RenderingContext, lots: readonly Lot[], eye: Eye, look: Look, light: number): void {
-    const c = this.card as NonNullable<Near['card']>, tail = light ? 'S' : '', point = (l: Lot): void => { for (const k of [1, 2]) gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 32, l.part.from * 4 + (k - 1) * 16); }, count = (what: string, n: number): void => { if (light) this.told.shade += n; else { this.told.faces += n; this.told.by[what] = (this.told.by[what] ?? 0) + n; } this.told.draws += 1; };
-    const leaf = RUNG.leaf / (this.fine * this.fine), swap = Math.sqrt((0.15 * 0.15 * 1.3 * 16) / leaf) / eye.cell, of = (w: Part['what']): Lot[] => lots.filter((l) => l.part.what === w);
-    // (Squares that lie one after another in the rows, and are drawn alike, go in one call; a few out of sight between them go along.)
-    const runs = (all: readonly Lot[], like: (l: Lot) => string): Lot[] => { const out: Lot[] = []; let was = ''; for (const l of [...all].sort((a, b) => a.part.from - b.part.from)) { const name = `${l.part.most}|${l.part.rank}|${like(l)}`, p = out[out.length - 1]; if (p !== undefined && name === was && l.part.from / 8 - (p.part.from / 8 + p.n) <= 400) { p.n = l.part.from / 8 + l.n - p.part.from / 8; p.far = Math.min(p.far, l.far); } else out.push({ ...l }); was = name; } return out.sort((a, b) => a.far - b.far); }; // (Near ones first.)
-    const S = of('stone'); if (S.length > 0) {
-      let o = this.use(gl, `stone${tail}`, eye, look, light); gl.bindVertexArray(c.stones); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows); gl.uniform2f(o.at.uSpan, light ? 0 : RUNG.ball, 1e9); for (const l of runs(S.filter((v) => v.mesh > 0), (v) => String(v.mesh))) { point(l); const m = l.mesh - 1; gl.drawElementsInstanced(gl.TRIANGLES, BALL.faces[m] * 3, gl.UNSIGNED_SHORT, BALL.from[m] * 2, l.n); count('stones', BALL.faces[m] * l.n); }
-      o = this.use(gl, `pebble${tail}`, eye, look, light); gl.bindVertexArray(c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows); for (const l of runs(S.filter((v) => v.thin && (light === 0 || v.mesh === 0)), (v) => String(v.mesh === 0))) { point(l); gl.uniform2f(o.at.uSpan, 0, light || l.mesh === 0 ? 1e9 : RUNG.ball); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); count('pebbles', 2 * l.n); }
+  /** The list as it was last made, one call for each kind and shape. `light`: into the sun's square. */
+  private go(gl: WebGL2RenderingContext, eye: Eye, look: Look, light: number): void {
+    const c = this.card as NonNullable<Near['card']>, { start, many } = this.call, told = this.told, swap = Math.sqrt((0.15 * 0.15 * 1.3 * 16) / this.rung.leaf) / eye.cell; let now = '', o: Program | null = null; this.call.send(gl);
+    for (let g = 0; g < SLOTS; g += 1) {
+      const n = many[g]; if (n === 0) continue;
+      const what = g < PEBBLES ? 'stone' : g < TUFTS ? 'pebble' : g < WOOD ? 'blade' : g < LEAVES ? 'wood' : 'leaf'; if (o === null || what !== now) { o = this.use(gl, light ? `${what}S` : what, eye, look, light); gl.uniform1i(o.at.uRows, 5); gl.bindVertexArray(what === 'stone' ? c.stones : what === 'blade' ? c.blades : c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, this.call.buffer); now = what; }
+      gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, start[g] * 4); let faces = 2;
+      if (what === 'stone') { const m = 2 - (g - BALLS); faces = BALL.faces[m]; gl.uniform2f(o.at.uSpan, light ? 0 : RUNG.ball, 1e9); gl.drawElementsInstanced(gl.TRIANGLES, faces * 3, gl.UNSIGNED_SHORT, BALL.from[m] * 2, n); }
+      else if (what === 'pebble') { gl.uniform2f(o.at.uSpan, 0, light || g > PEBBLES ? 1e9 : RUNG.ball); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
+      else if (what === 'blade') { const thin = ((g - TUFTS) & 1) === 1, blades = light ? Math.min(0.4, bladesOf((g - TUFTS) >> 1, Math.min(1, this.fine))) : bladesOf((g - TUFTS) >> 1, this.fine), many_ = Math.max(3, Math.round(13 * blades)); faces = many_ * (thin ? 1 : 3); gl.uniform1f(o.at.uBlades, blades); gl.drawElementsInstanced(gl.TRIANGLES, faces * 3, gl.UNSIGNED_SHORT, (thin ? BLADES.thin : 0) * 2, n); }
+      else if (what === 'wood') { gl.uniform2f(o.at.uSwap, swap, g - WOOD); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
+      else { const leaves = g - LEAVES < 2 ? 3 : 1; faces = 2 * leaves; gl.uniform2f(o.at.uSwap, swap, (g - LEAVES) & 1); gl.uniform1i(o.at.uSingle, leaves); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6 * leaves, n); }
+      const name = NAMES[what]; told.draws += 1; if (light) told.shade += faces * n; else { told.faces += faces * n; told.by[name] = (told.by[name] ?? 0) + faces * n; }
     }
-    const B = of('tuft'); if (B.length > 0) { const o = this.use(gl, `blade${tail}`, eye, look, light); gl.bindVertexArray(c.blades); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows); for (const l of runs(B, (v) => `${v.blades}|${v.thin}`)) { point(l); gl.uniform1f(o.at.uBlades, l.blades); const n = Math.max(3, Math.round(13 * l.blades)), per = l.thin ? 3 : 9; gl.drawElementsInstanced(gl.TRIANGLES, n * per, gl.UNSIGNED_SHORT, (l.thin ? BLADES.thin : 0) * 2, l.n); count('blades', (n * per) / 3 * l.n); } }
-    for (const what of ['wood', 'leaf'] as const) { const L = of(what); if (L.length === 0) continue; const o = this.use(gl, `${what}${tail}`, eye, look, light); gl.bindVertexArray(c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows); L.sort((a, b) => a.far - b.far); for (const l of L) { point(l); gl.uniform2f(o.at.uSwap, swap, l.part.thin ?? 0); if (what === 'wood') { gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); count('wood', 2 * l.n); } else { gl.uniform1i(o.at.uSingle, l.mesh); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6 * l.mesh, l.n); count('leaves', 2 * l.mesh * l.n); } } }
-    gl.bindVertexArray(null);
+    gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null);
   }
 
   /** WHAT THROWS A SHADOW into the sun's square, as parts: by where the square lies and how far off they are, never by the picture. (Which stones belong in it is still open; this is the one place that says so.) */
@@ -156,7 +169,7 @@ export class Near {
   /** Before the land is drawn: what is in sight, and the sun's square when it has moved (one picture in eight at the most). False: too far off for any of it. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, look: Look): boolean {
     this.frame += 1; this.told.faces = this.told.shade = this.told.draws = 0; this.told.by = {}; this.told.drewShade = false; this.lots.n = 0;
-    const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) return false;
+    const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) { this.warm(); return false; }
     // (The frame is level where one landed; the ball bends away under it, which the card takes off again thing by thing.)
     E[2] = re - RADIUS; this.eyeHere = E;
     const c = this.start(gl), px = 1 / eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), s = this.sight, g = this.rung; s.ex = E[0]; s.ey = E[1]; s.ez = E[2]; s.px = px;
@@ -169,10 +182,15 @@ export class Near {
     if (!this.shadows || E[2] - (this.parts[0]?.lo ?? 0) > 400) { S.one = 0; return true; }
     if (name !== this.shadeAt && this.frame - this.drawnAt >= EVERY) {
       this.shadeAt = name; this.drawnAt = this.frame; S.middle = [0, 1, 2].map((k) => abc[0] * S.su[k] + abc[1] * S.sv[k] + abc[2] * S.to[k]) as Three; S.one = 1 / WIDE; const near = this.throwers(E, px); s.sun.middle = S.middle; s.sun.su = S.su; s.sun.sv = S.sv;
-      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); gl.viewport(0, 0, SHADE, SHADE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); this.go(gl, near.all.slice(0, near.n), eye, look, 1); this.told.drewShade = true;
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); gl.viewport(0, 0, SHADE, SHADE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); this.call.list(s, g, near.all, near.n, true); this.go(gl, eye, look, 1); this.told.drewShade = true;
     }
     return true;
   }
   /** After the land, into the same picture and depth. */
-  draw(gl: WebGL2RenderingContext, eye: Eye, look: Look): void { if (this.card === null || this.lots.n === 0) return; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.card.shade); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); this.go(gl, this.lots.all.slice(0, this.lots.n), eye, look, 0); }
+  draw(gl: WebGL2RenderingContext, eye: Eye, look: Look): void {
+    if (this.card === null || this.lots.n === 0) return; this.call.list(this.sight, this.rung, this.lots.all, this.lots.n, false);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.card.shade); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); this.go(gl, eye, look, 0);
+  }
+  /** Somebody dug, heaped or felled (`call-up.ts`, change). It is right in the very next picture, its shadow too. */
+  change(x: number, y: number, r: number, f: Parameters<CallUp['change']>[3]): number { const n = this.call.change(x, y, r, f); if (n > 0) { this.shadeAt = ''; this.drawnAt = -99; } return n; }
 }

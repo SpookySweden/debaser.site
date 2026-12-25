@@ -4,6 +4,7 @@
  * All places are told in the level frame of the place one landed on: east, north, up.
  */
 import { VEIL_FOR_CARD } from '../one-air';
+import { ACROSS, LEAN } from './call-up';
 
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DShadow;
@@ -14,7 +15,11 @@ float noise(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f 
 uniform vec3 uTile, uRight, uDown, uAhead, uSun, uSU, uSV; uniform vec4 uLens, uS; uniform vec2 uPx; uniform float uLight, uTell;
 /* uTile: the frame's own nought from the eye. uLens: as the land's. uS: where the sun's square has its middle, from the eye, and one over half its width. uPx: cells to a radian, and half the cells along the sun's square. */
 `;
-const EYE = `${VEIL_FOR_CARD} uniform float uHigh; out vec3 vVeil; out float vDown;
+/** A small mesh is given one number: which thing it is (its lower 24 bits). The thing's own eight lie in a texture, two texels each. */
+const ROWS = `uniform highp sampler2D uRows; layout(location = 1) in uint iThing;
+vec4 row(int k) { int t = int(iThing & 0xffffffu) * 2 + k; return texelFetch(uRows, ivec2(t % ${ACROSS}, t / ${ACROSS}), 0); }
+`;
+const SEEN = `${VEIL_FOR_CARD} uniform float uHigh; out vec3 vVeil; out float vDown;
 /* (The ball bends away: a thing d metres off lies d d / 2 R lower.) */
 vec3 from(vec3 a) { vec3 r = uTile + a; r.z -= dot(r.xy, r.xy) / 12742000.0; return r; }
 vec4 place(vec3 r) {
@@ -22,7 +27,7 @@ vec4 place(vec3 r) {
   float d = length(r); vDown = r.z / max(d, 0.01); vVeil = oneVeil(uHigh * 0.001, max(0.0, (uHigh + r.z) * 0.001), d * 0.001);
   float w = dot(r, uAhead); return vec4(dot(r, uRight) * uLens.x, -dot(r, uDown) * uLens.y, (log2(max(w, 1e-6)) * uLens.z + uLens.w) * w, w);
 }
-`;
+`, EYE = `${ROWS}${SEEN}`;
 const LIGHT = `in vec3 vVeil; in float vDown; uniform vec3 uSunInk, uSkyInk, uThere, uRound, uInk[15]; uniform sampler2DShadow uShade; layout(location = 0) out vec4 oC;
 float nearLit(vec3 r) { if (uS.w <= 0.0) return 1.0; vec3 p = vec3((dot(r, uSU) - uS.x) * uS.w, (dot(r, uSV) - uS.y) * uS.w, -(dot(r, uSun) - uS.z) / 160.0); float in_ = smoothstep(1.0, 0.9, max(abs(p.x), abs(p.y))); return in_ <= 0.0 ? 1.0 : mix(1.0, texture(uShade, p * 0.5 + 0.5 - vec3(0, 0, 0.0006)), in_); }
 float told(float size, float px) { return smooth1((size / max(px, 1e-5) - 1.6) / 2.0); }
@@ -31,9 +36,9 @@ vec3 inked(vec3 ink, float sun, float up) { float day = smoothstep(-0.03, 0.06, 
 `;
 const PLAIN = `void main() { }`;
 
-const STONE = `uniform vec2 uSpan; layout(location = 1) in vec4 aS; layout(location = 2) in vec4 aH;
+const STONE = `uniform vec2 uSpan;
 struct Stone { vec3 r; float over, size, own, cells, round; int h; vec2 n; };
-Stone stoneOf() { Stone s; s.r = from(aS.xyz); s.round = aS.w < 0.0 ? 1.0 : 0.0; s.size = abs(aS.w); s.h = int(aH.x); s.n = aH.yz; s.over = aH.w; s.own = float((s.h >> 16) & 255) / 255.0; s.cells = s.size * uPx.x / max(0.3, length(s.r)); return s; }
+Stone stoneOf() { Stone s; vec4 aS = row(0), aH = row(1); s.r = from(aS.xyz); s.round = aS.w < 0.0 ? 1.0 : 0.0; s.size = abs(aS.w); s.h = int(aH.x); s.n = aH.yz; s.over = aH.w; s.own = float((s.h >> 16) & 255) / 255.0; s.cells = s.size * uPx.x / max(0.3, length(s.r)); return s; }
 float come(Stone s) { return smooth1((s.cells * uTell - 0.62 - 0.42 * fract(s.own * 7.31)) / 0.55); }
 `;
 const stoneV = `${HEAD}${EYE}${STONE}
@@ -84,10 +89,10 @@ void main() { float q = dot(vQ, vQ); if (vRound < 0.5) { vec2 a = abs(vQ); q = m
 /** What grows, a tuft at a time: its blades are worked out from its own number. Farther off fewer are left, the same ones always, and those a little broader for those that went. */
 const bladeV = `${HEAD}${EYE}
 uniform float uBlades, uTime, uWind; uniform vec2 uFull;
-layout(location = 1) in vec4 aT; layout(location = 2) in vec4 aU; /* x, y, z, what; rank, tall, number, in flower */
 out vec3 vR; flat out int vOn; flat out float vTone; out float vUp; out vec2 vWay; out float vEdge; flat out float vBloom, vShape;
-const float WIDE[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 0.020, 0.014, 0.026, 0.020, 0.026, 0.0, 0.0, 0.020), LEAN[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 0.55, 0.75, 0.95, 0.6, 0.2, 0.0, 0.0, 5.5), MANY[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 11.0, 13.0, 10.0, 6.0, 0.0, 0.0, 7.0);
+const float WIDE[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 0.020, 0.014, 0.026, 0.020, 0.026, 0.0, 0.0, 0.020), LEAN[13] = float[13](${LEAN.map((v) => v.toFixed(2)).join(', ')}), MANY[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 11.0, 13.0, 10.0, 6.0, 0.0, 0.0, 7.0);
 void main() {
+  vec4 aT = row(0), aU = row(1); /* x, y, z, what; rank, tall, number, in flower */
   gl_Position = vec4(0, 0, -9, 1); vVeil = vec3(0); vDown = 0.0; int id = gl_VertexID, b = id / 5, k = id % 5; vOn = int(aT.w); int h = int(aU.z); vR = vec3(0); vTone = vUp = vEdge = vBloom = vShape = 0.0; vWay = vec2(0);
   float many = max(3.0, floor(MANY[vOn] * uBlades + 0.5)); if (float(b) >= many) return;
   vec3 r0 = from(aT.xyz); float d = length(r0), full = uFull.x * (vOn == 9 ? 1.6 : 1.0), u = min(1.0, full * full / (d * d)) * smooth1((uFull.y - d) / (uFull.y * 0.33)), size = smooth1((u - aU.x) / (0.35 * u + 1e-9)); if (size <= 0.0) return;
@@ -112,8 +117,8 @@ void main() {
 }`;
 
 const woodV = `${HEAD}${EYE}
-uniform vec2 uSwap; layout(location = 1) in vec4 aA; layout(location = 2) in vec4 aB; out vec3 vR; out float vAcross; flat out vec3 vSide; flat out vec3 vTo; flat out float vDead; flat out int vKind; out float vAlong;
-void main() { vKind = int(aB.w / 10.0); vVeil = vec3(0); vDown = 0.0; float k = float(gl_VertexID >> 1), e = float(gl_VertexID & 1) * 2.0 - 1.0; vec3 a = from(aA.xyz), b = from(aB.xyz), r = mix(a, b, k), to = uLight > 0.5 ? uSun : normalize(-r), side = normalize(cross(b - a + vec3(0, 0, 1e-4), to)); vR = r; vAcross = e; vSide = side; vTo = to; vDead = aA.w < 0.0 ? 1.0 : 0.0; vAlong = mix(aA.z, aB.z, k);
+uniform vec2 uSwap; out vec3 vR; out float vAcross; flat out vec3 vSide; flat out vec3 vTo; flat out float vDead; flat out int vKind; out float vAlong;
+void main() { vec4 aA = row(0), aB = row(1); vKind = int(aB.w / 10.0); vVeil = vec3(0); vDown = 0.0; float k = float(gl_VertexID >> 1), e = float(gl_VertexID & 1) * 2.0 - 1.0; vec3 a = from(aA.xyz), b = from(aB.xyz), r = mix(a, b, k), to = uLight > 0.5 ? uSun : normalize(-r), side = normalize(cross(b - a + vec3(0, 0, 1e-4), to)); vR = r; vAcross = e; vSide = side; vTo = to; vDead = aA.w < 0.0 ? 1.0 : 0.0; vAlong = mix(aA.z, aB.z, k);
   if (uLight < 0.5 && (uSwap.y > 0.5) != (length(a.xy) >= uSwap.x)) { gl_Position = vec4(0, 0, -9, 1); return; } float w = mix(abs(aA.w), aB.w - 10.0 * float(vKind), k), cells = 2.0 * smooth1((length(r) - 0.45) / 0.4) * abs(aA.w) * uPx.x / max(0.5, length(r)); if (uLight < 0.5) w = max(w * smooth1((cells - 0.16) / 0.16), cells > 0.24 ? 0.3 * length(r) / uPx.x : 0.0); r += side * e * w; vR = r; gl_Position = place(r); }`;
 const woodF = `${HEAD}${LIGHT}
 in vec3 vR; in float vAcross; flat in vec3 vSide; flat in vec3 vTo; flat in float vDead; flat in int vKind; in float vAlong;
@@ -121,9 +126,9 @@ void main() { vec3 n = normalize(vSide * vAcross + vTo * sqrt(max(0.05, 1.0 - vA
   const vec3 BARK[4] = vec3[4](vec3(0.36, 0.31, 0.27), vec3(0.44, 0.40, 0.29), vec3(0.47, 0.31, 0.22), vec3(0.42, 0.40, 0.38)); vec3 ink = mix(BARK[vKind], vec3(0.58, 0.55, 0.51), vDead) * (1.0 + 0.25 * g); oC = vec4(inked(ink, nl > 0.0 ? nl * nearLit(vR + n * 0.03) : 0.0, 0.5 + 0.3 * n.z), 1); }`;
 /** Leaves: far off only the lowest numbers are left, always the same ones, each as much broader as makes up for those that went. */
 const leafV = `${HEAD}${EYE}
-uniform float uLeaf, uTime, uWind; uniform vec2 uSwap; uniform int uSingle; layout(location = 1) in vec4 aA; layout(location = 2) in vec4 aB; out vec3 vR; out float vTip; flat out vec3 vN; flat out vec3 vL; flat out int vKind;
+uniform float uLeaf, uTime, uWind; uniform vec2 uSwap; uniform int uSingle; out vec3 vR; out float vTip; flat out vec3 vN; flat out vec3 vL; flat out int vKind;
 const vec2 C[6] = vec2[6](vec2(0, -1), vec2(0.56, -0.1), vec2(-0.56, -0.1), vec2(0.56, -0.1), vec2(0, 1), vec2(-0.56, -0.1));
-void main() {
+void main() { vec4 aA = row(0), aB = row(1);
   gl_Position = vec4(0, 0, -9, 1); vVeil = vec3(0); vDown = 0.0; vTip = 0.0; vN = vL = vec3(0); vKind = 0; vec3 r = from(aA.xyz); vR = r; if (uLight < 0.5 && (uSwap.y > 0.5) != (length(r.xy) >= uSwap.x)) return; float d = max(0.5, length(r)), one = 0.15 * uPx.x / d, u = min(1.0, one * one / (uLight > 0.5 ? max(6.0, uLeaf) : uLeaf)), size = smooth1((u * 1.3 - aA.w) / (0.35 * u)); if (uLight < 0.5) size *= smooth1((d - 0.62) / 0.6); if (size <= 0.0) return;
   int h = int(aB.w); vKind = h >> 21; int l = gl_VertexID / 6, k = gl_VertexID % 6; float a = rnd(h, l, 1), b = rnd(h, l, 2) * 2.0 - 1.0; vec3 n = normalize(vec3(aB.xy, (aB.z < 0.0 ? -1.0 : 1.0) * sqrt(max(0.0, 1.0 - dot(aB.xy, aB.xy)))));
   float s = 0.082 * size / sqrt(u) * (0.8 + 0.5 * a); if (uSingle > 1) { s *= 0.66; r += vec3(rnd(h, l, 3) - 0.5, rnd(h, l, 4) - 0.5, rnd(h, l, 5) - 0.5) * 0.17; }
@@ -138,7 +143,7 @@ void main() { float d = length(vR), o = vL.y, nl = max(0.0, dot(vN, uSun)), thr 
   const vec3 L0[4] = vec3[4](vec3(0.76, 0.68, 0.71), vec3(0.98, 0.78, 1.20), vec3(0.38, 0.45, 0.74), vec3(0.89, 0.63, 0.60)), L1[4] = vec3[4](vec3(1.11, 0.86, 0.92), vec3(1.38, 0.98, 1.66), vec3(0.64, 0.62, 0.95), vec3(1.29, 0.81, 0.81)); vec3 ink = uInk[5] * mix(L0[vKind], L1[vKind], o); ink = mix(ink, (vKind == 2 ? mix(uInk[14], uInk[13], 0.6) : uInk[13]) * (1.25 + 0.7 * o), smooth1((d - 80.0) / 420.0)) * (0.86 + 0.22 * vL.z); ink *= mix(vec3(1), vec3(1.2, 1.12, 0.6), thr * 0.8);
   oC = vec4(inked(ink * (1.0 + vTip * 0.06), lit * open * (0.34 + 0.8 * nl + 0.5 * thr), open * (0.62 + 0.38 * vN.z)), 1); }`;
 /** The running water's own face, over what lies under it: the bed bent a little by its waves and lost with depth, the blue last; its skin broken by how fast it runs; the sky in it, the more the flatter one looks. */
-const waterV = `${HEAD}${EYE}
+const waterV = `${HEAD}${SEEN}
 layout(location = 0) in vec4 aW; layout(location = 1) in vec4 aX; layout(location = 2) in vec2 aE; /* x, y, z, along; across, fall, how deep, mud; and how far its true edge lies from here */
 out vec3 vR; out vec4 vX; void main() { vec3 r = from(aW.xyz); float d = length(r), far = smooth1((d - 45.0) / 40.0); r.xy += aE * far; vX = vec4(aW.w, aX.xyz); vR = r; gl_Position = place(r); gl_Position.z -= far * 2e-5 * gl_Position.w; }`;
 const waterF = `${HEAD}${LIGHT}
