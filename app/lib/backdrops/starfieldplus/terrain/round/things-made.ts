@@ -218,7 +218,8 @@ export function treeRows(L: Land, t: Tree, g: Grown, thin: boolean, wood: Rows, 
     /* (Thin branches stand up from it to the side they grew to; a thick stem lies on its own bend.) */ const put = (x: number, y: number, z: number, thick: number): Three => { const e = x * dx + y * dy, s = -x * dy + y * dx; return [t.x + dx * z - dy * s, t.y + dy * z + dx * s, z0 + up * z + 0.06 + Math.max(-0.05, e * 0.55 * (1 - 0.9 * smooth((thick - 0.02) / 0.04)) + 0.12)]; };
     for (let q = 0; q < w.length; q += 8) { if (w[q + 3] < (thin ? 0.05 : 0.016)) continue; const A = put(w[q], w[q + 1], Math.max(0, w[q + 2]), w[q + 3]), C = put(w[q + 4], w[q + 5], w[q + 6], w[q + 7]); wood.push(A[0], A[1], A[2], -w[q + 3], C[0], C[1], C[2], w[q + 7] + 10 * t.kind); } return;
   }
-  for (let q = 0; q < w.length; q += 8) if (!thin || w[q + 3] > 0.045) wood.push(w[q] + t.x, w[q + 1] + t.y, w[q + 2] + t.z, w[q + 3] * (t.dead ? -1 : 1), w[q + 4] + t.x, w[q + 5] + t.y, w[q + 6] + t.z, w[q + 7] + 10 * t.kind);
+  let stem = 0; for (let q = 3; q < w.length; q += 8) if (w[q] > stem) stem = w[q]; // (OVER THE CROWNS: a young tree's stem is thinner than that, and its leaves would hang in the air.)
+  for (let q = 0; q < w.length; q += 8) if (!thin || w[q + 3] > 0.045 || w[q + 3] > stem * 0.5) wood.push(w[q] + t.x, w[q + 1] + t.y, w[q + 2] + t.z, w[q + 3] * (t.dead ? -1 : 1), w[q + 4] + t.x, w[q + 5] + t.y, w[q + 6] + t.z, w[q + 7] + 10 * t.kind);
   for (let q = 0; q < l.length; q += 8) { const h = l[q + 7], rank = rnd(h, t.no, 741); if (thin && rank > 1 / 16) continue; leaf.push(l[q] + t.x, l[q + 1] + t.y, l[q + 2] + t.z, rank, l[q + 3], l[q + 4], l[q + 6] * (l[q + 5] < 0 ? -1 : 1), (h & 0x1fffff) + t.kind * 0x200000); }
 }
 /** The crowns that shade a tree, of all that stand near it. */

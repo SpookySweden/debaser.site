@@ -12,7 +12,7 @@ export const frameAt = (q: Three): Frame => { const l = Math.hypot(q[0], q[2]), 
 /** Where a crown begins, as a share of its tree's height, by kind: counted on 244 grown trees (`Temp/over-the-crowns/shape.cjs`). */
 export const FROM = [0.24, 0.42, 0.25, 0.45] as const;
 
-export type Crowns = { rows: Float32Array; n: number; /** The box round them in the frame: middle, half its width; the lowest foot and the highest top; the widest crown. */ x: number; y: number; r: number; lo: number; hi: number; wide: number };
+export type Crowns = { rows: Float32Array; n: number; /** The box round them in the frame: middle, half its width; the lowest foot and the highest top; the widest crown. */ x: number; y: number; r: number; lo: number; hi: number; wide: number; /** Half how wide each is: they lie by that, the widest first, so whoever draws takes only those a form is for. */ wides: Float32Array };
 /** The trees whose foot stands in the square itself. Its margin's are the neighbour's: none stands twice. */
 export function crownsOf(S: Square, F: Frame): Crowns {
   const T = S.stands?.trees, side = 2 / 4 ** S.l, P: Three = [0, 0, 0], own = FACES[S.f], out = new Float32Array(((T?.length ?? 0) / 10) * EACH); let n = 0, lo = 1e9, hi = -1e9, wide = 0;
@@ -24,7 +24,8 @@ export function crownsOf(S: Square, F: Frame): Crowns {
     const u = T[k] - 16, v = T[k + 1] - 16; if (u < 0 || v < 0 || u >= CORE || v >= CORE || T[k + 7] === 2) continue; const [x, y] = at(u, v), z = high(u, v), o = n * EACH;
     out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = T[k + 3]; out[o + 4] = T[k + 4]; out[o + 5] = T[k + 6] + (T[k + 7] > 0 ? 4 : 0) + (needle(u, v, T[k + 6]) ? 8 : 0); out[o + 6] = T[k + 9] % 16777213; out[o + 7] = FROM[T[k + 6]] ?? 0.3; n += 1; if (z < lo) lo = z; if (z + T[k + 3] > hi) hi = z + T[k + 3]; if (T[k + 4] > wide) wide = T[k + 4];
   }
-  const [mx, my] = at(CORE / 2, CORE / 2), [cx, cy] = at(0, 0), [dx, dy] = at(CORE, 0); return { rows: out.subarray(0, n * EACH), n, x: mx, y: my, r: Math.max(Math.hypot(cx - mx, cy - my), Math.hypot(dx - mx, dy - my)) + wide, lo, hi, wide };
+  const order = Array.from({ length: n }, (_, k) => k).sort((a, b) => out[b * EACH + 4] - out[a * EACH + 4] || a - b), rows = new Float32Array(n * EACH); order.forEach((from, k) => rows.set(out.subarray(from * EACH, (from + 1) * EACH), k * EACH));
+  const [mx, my] = at(CORE / 2, CORE / 2), [cx, cy] = at(0, 0), [dx, dy] = at(CORE, 0); return { rows, wides: Float32Array.from(order, (k) => out[k * EACH + 4]), n, x: mx, y: my, r: Math.max(Math.hypot(cx - mx, cy - my), Math.hypot(dx - mx, dy - my)) + wide, lo, hi, wide };
 }
 /** The squares of level 8 round a place of the frame, each with how far its middle is, the nearest first. */
 export function squaresRound(F: Frame, x: number, y: number, reach: number): { name: string; f: number; i: number; j: number; far: number }[] {
