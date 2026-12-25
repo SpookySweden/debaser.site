@@ -128,11 +128,17 @@ let ahead: { seed: number; steps: Building } | null = null;
 let aside: { seed: number; steps: Building }[] = [];
 const ASIDE = 3;
 
+/** What is worked at last of a galaxy that is made in pieces, once for the page (`dive.ts` `firstReady`: the first drawing practised). Nothing for one made at once. */
+export const FIRST: { steps: ((made: Built) => Generator<void, void, void>) | null; /** Whether the last piece worked at was one of them. */ on: boolean } = { steps: null, on: false };
 /** Galaxy `seed` in pieces, and (HEARTH) what its first picture from outside needs. */
 function* buildAll(seed: number): Building {
   const spec = specOf(seed);
   const built = yield* buildSteps(seed, spec);
   yield* hearthSteps(spec.kind, seed, built);
+  if (FIRST.steps !== null) for (const _ of FIRST.steps(built)) {
+    FIRST.on = true;
+    yield _;
+  }
   return built;
 }
 
@@ -140,7 +146,12 @@ function* buildAll(seed: number): Building {
 function make(seed: number): Galaxy {
   // Its systems are `makeUniverse(seed)`'s placed as lone islands (`layout.ts`); its holes are the layout's, the heart first.
   const steps = (ahead?.seed === seed ? ahead : aside.find((each) => each.seed === seed))?.steps ?? buildAll(seed);
-  return kept(seed, finishBuild(steps));
+  const { steps: first } = FIRST;
+  // (At once: not a piece more of them.)
+  FIRST.steps = null;
+  const made = kept(seed, finishBuild(steps));
+  FIRST.steps = first;
+  return made;
 }
 
 /** NO HITCH: what the warm-up practises on (`dive.ts`): while HOME is switched off, the last galaxy made, most likely the very one to be gone into; HOME else. */
@@ -200,12 +211,13 @@ export function workAhead(ms: number, now: () => number, least = 1): boolean {
   let worked = false;
   let pieces = 0;
   do {
+    FIRST.on = false;
     if (ahead !== null) {
       const step = ahead.steps.next();
       if (step.done === true) kept(ahead.seed, step.value);
     } else if ((!HOME.on && model !== null) || homeAhead(HOME_HEART)) return !worked;
     worked = true;
-    pieces += 1;
+    pieces += FIRST.on ? least : 1;
   } while (now() - from < (pieces < least ? Math.max(ms, LEAST_MS) : ms));
   return false;
 }
