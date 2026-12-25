@@ -1,7 +1,70 @@
 # FLY IT: report
 
-**To fly it:** open the site's board with `?land=1` in the address (`/forum?land=1`), put the site's window away, and roll the wheel. The page opens over the prepared world; 26 rolls take one to a river's bank; the arrow keys walk. Without the key nothing is different.
+**To fly it:** open the site's board with `?land=1` in the address (`/forum?land=1`), put the site's window away, and roll the wheel. The page opens over the prepared world; 27 rolls take one to a river's bank, the arrow keys walk, and rolling back takes one out until the world is a small ball. Without the key nothing is different.
 
+## The second flight (25 December, evening): the paper map on the real page
+
+**Kept:** the bank, the river, the walk; every picture without the key (0 of 1,008 differ). **Better:** one world in one style from a ball to the bank and back out: the printed map lies on the real page. The page opens on it. Nothing stands still while the card gets ready.
+
+### What isn't right
+1. **NO REAL CARD HAS DRAWN THIS VERSION.** Everything here was drawn by a processor imitating one. **Please time on the small chip:** the longest standstill at a first visit, the first use of `close` (the ground at one's feet), and `READ BACK` in the corner from one to seven rolls out.
+2. **The first use of `close` may still be felt.** It is done as soon as the program is there, on one cell, and no ground is made with it before the card says it is through, so the sky's thread never waits for it by itself. But a card does one thing after another: while it puts that program together other pictures wait. By the last measure on the small chip that was 0.0 to 2.1 s, before the calm patches left the program. Here, on the imitated card, 15 to 19 s: that number says nothing about a real one, and it is NOT inside the 200 ms below.
+3. **52 MB lie in `public/land`, on this branch only.** The feedback of 15:40Z: they don't go to `main`. They are the picture to hold the land against that is made as one flies. First come 19 KB (the small ball), then 4.6 MB (ball, map, inks), the rest while one looks. They grew from 35 because the record plants twice the trees: the near things are 22 MB of it.
+4. **The landing lies some 17 m from the first flight's and looks another way** (32 degrees): a clean copy of the bench picks it so since the record is in.
+5. No clouds under one, seen from above; the sky has them.
+6. Rolling out past 12,000 km the ball turns upright by itself. That is the page's orbit, which holds every world upright.
+7. The world's year stands still as its day does. It keeps one face to its sun and ran round it in some nine seconds; from out in the sky it whirled away beneath one.
+8. On the ground the meadows from 100 m to 10 km are still the broad smears of the line. `country` is for that.
+
+### What one sees, second by second (this container, four processor cores, no card)
+The universe's web for some 2 s (the prepared world is looked for meanwhile, a slice a picture) · then the world, a small ball in the map's own inks · after 6 s the card's ball comes over it by the patch, finer, in the same colours. If the wheel is rolled before that, the fall waits at 1,600 km.
+
+### The first visit
+| | Before | Now |
+|---|---|---|
+| Questions to a program that wasn't done, which wait | all of them | **0**, down to the bank |
+| Longest standstill of the sky's thread until the land lies there and 3 s more | 1,800 ms here (34 s on the small chip) | **130, 165, 195 ms**, three goes |
+| Long programs that write several pictures | 2 | 0 |
+
+What held the thread besides the programs, found by a profile, and what became of it: the prepared world looked for in one picture (1,500 ms: now 12 ms a picture) · the near things put in order and cut into tiles (630 ms: a thread of its own does it once and ends) · the first picture laid down waits for all the card has been asked (1,850 ms: the card is never asked for a second picture before it has drawn the first) · the world's first tiles (250 ms: in steps) · the roof of leaves over the landing (190 ms: in strips).
+
+### Faults found by looking at the flight, and mended
+- **Rolling out, the ball left the picture:** a turn left over from the flight before was taken up again at the border.
+- **...and came back with another side:** the year, point 7 above.
+- **Double rims as the ball shrank:** the drawer took an eye for still that only sees wider.
+- **Shards in the sky:** the skirt of a whole face (world-afar's mend).
+- **Rolls made before the land was there were lost:** on another world one stayed hanging at 1,600 km. They are kept now, and the fall goes on by itself.
+- **The corner said cycle 495 beside a galaxy "from cycle 503":** the words now tell the picture's own hour.
+
+### Proof: `node Temp/check-fly-the-land.cjs --plants`
+| Claim | Found | Its fault, planted |
+|---|---|---|
+| FIRST | 0 questions too early; 130, 165, 195 ms at the most; no long program with several pictures | asked at once: 48 questions · two pictures: `close`, `skin` · the world looked for in one go: 1,283 ms |
+| SAME: without the key | 0 of 1,008 pictures differ from `main`'s in any cell | 154 of 168 |
+| QUIET | the one switch file, no thread, no file | 35 files |
+| BENCH: page against bench at 400 km, 40 km, 4 km, 160 m, 1.7 m | 0.00 cells of 100 at all five | 4.8 to 55.9 |
+| LAND, LOST, NONE | 108 pictures, none bare, no hole; card lost: that very picture is drawn again; no card: words | 12 bare · put there as it was · it draws |
+| ANY: another living world | 312 pictures to 2.7 m, none bare, no hole | 61 with a hole |
+
+FIRST was run once more over the join with e75454e3e, the others just before it. `npm run verify` passes over that join, in this container; the fleet wasn't used. GROWN is gone from the check: it held the old grower, which nobody uses; the record's helpers have `check-record-alive.cjs`. The standstills are of an imitated card on a rented processor with four cores: near the 200, so a busier machine may well go over.
+
+**The film:** `films/flight-2.mp4`, the whole flight, down, some steps on foot, and out again. **The strips:** `stills/2-down.png`, `2-up.png`, `2-first.png`, made by `Temp/fly-the-land/strip.cjs`: the real page in Chromium, a real mouse's wheel, a still each roll. I looked at every one of them in the sheets and at some in full size: none bare, none frozen, none in the old style. It is paced, for the machine is slow: a picture is let go when the last has been taken.
+
+### For the keeper of the line: what of mine isn't in it yet
+The cures of 14:08Z and 14:45Z are the keeper's own since a2079d1fc; I took them whole. Beside them stand these, as a patch: `for-the-line.patch` (`git apply`, on e75454e3e). `globe.ts` isn't in it:
+| File | What | Why |
+|---|---|---|
+| `round/round.ts` | `tryClose`, `closeAt`, `closeReady`; `bakes` asks it | the first use of `close` ahead of time |
+| `round/round.ts` | `eye.cell` in what counts as still (`draw`, `now`) | double rims |
+| `round/programs.ts` | `says` | a bench whose card can't say when a program is done must not wait for a sign |
+| `round/roof.ts`, `shade.ts`, `near.ts` (`warm`) | the roof told in strips | 190 ms in one picture |
+| `terrain/globe.ts` | `dressSteps`, cut out of `newWorld`, word for word | a world made ready in steps |
+
+`claude/world-afar` (d83d6cdbe) and `claude/record-alive` (READY, by way of the line) are joined here. Its patch `for-fly-the-land.patch`, 1 MB in place of the 52, is the next piece, not begun. `fly-the-land-grow.ts` is used by nobody any more: the record's helpers make all land that isn't in a file. I left the file; it can go.
+
+---
+
+# The first flight (25 December, noon)
 ## What isn't right
 1. **No real card has drawn it yet.** Everything here was drawn by a processor imitating one. How fast it runs, nobody knows; the line in the corner is there to tell (below).
 2. **35 MB are fetched, only with the key:** the land 22.1 MB in five files (the coarse ball first, 1.6, then finer), the near things and the water **13.1 MB**. Land is in the picture as soon as the first file is; until the rest has come it is plainer. Laid down as they were made the near things would be 24 MB; rounded as they are (2 mm, one in 4,000) single blades move, to the eye the bank is the same.
