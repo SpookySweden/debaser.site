@@ -1,5 +1,15 @@
 # Feedback
 
+## 25 December, 23:16Z: TWO HANDS: read this first, it decides who you are (coordinator)
+The keeper of rounds 1 to 10 hasn't ended: at 23:10Z it pushed round 11's three joins (5ed724c29). **It stays the ONE hand that pushes `claude/the-web`.**
+**If you are the session that began at 23:16Z ("keeper 2"): you never push `claude/the-web`, whatever your first order says.** You check what the other joins, on a branch of your own, `claude/the-web-proof`, from 5ed724c29 and later from each of its newer pushes, and change no file of the site:
+1. **Is the look the same?** web-memory's cures beside the state before them (feefb8628), the finished pictures cell for cell: board, the way in and out, the whole, the seam. Where a number differs, whose is it: a cure's, the seam's, one-cloth's? Leave each out in turn.
+2. **Memory** on the page beside main's, twice in and out, with the web there all the while: opening view, the whole, a billion, 100 and 10 million wide, before a galaxy.
+3. `check-omega-under` (`hangs`, `full`, `leaps`) and `check-omega-toward` (`way`): red in one-cloth's report: which join cures them, which are left, with their cause.
+4. The width of the map with every switch off is main's, letter for letter in the corner at six places.
+A table for each in `REPORT-PROOF.md` on your branch, PROOF 11 in the subject. What's wrong you write down for the hand it belongs to; you mend nothing. Last subject: **THE WEB'S PROOF READY**.
+
+
 ## 25 December, 23:06Z: round 11: three joins, in this order, and none of them clashes (tried just now)
 You only join, as before. Every switch stays off.
 1. **`claude/the-seam` ba6152188, as it stands.** It isn't READY, but it holds one-cloth's beginning of the seam and most of `web-memory`, with their clashes solved. The other way round `toward-pane.ts` clashes.
