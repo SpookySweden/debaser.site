@@ -33,8 +33,8 @@ export class Choice {
   private readonly under: Pick[] = [];
   private readonly edges = new Float64Array(12);
   private readonly asked = new Set<string>();
-  /** The eye and the sun of the picture before: at, ahead, right, sun. */
-  private readonly was = new Float64Array(12);
+  /** All that a choice is made by, as it was in the picture before: the eye's at, ahead, right; the sun; the picture's size, how tall the land is drawn, and the knobs. */
+  private readonly was = new Float64Array(19);
   /** The eye the choice was made for, and its picture's size. */
   private readonly from = new Float64Array(12);
   private at = -9;
@@ -85,6 +85,7 @@ export class Choice {
     const w = this.was, { sun } = this.R.look, a = eye.ahead; let still = true;
     const side = a[0] * w[6] + a[1] * w[7] + a[2] * w[8], fast = side / Math.max(0.004, dt); if (this.R.frame > 0 && Math.abs(fast) > TURNS && Math.abs(side) < 0.5) { this.turn += (Math.max(-3, Math.min(3, fast)) - this.turn) * (this.turned > 0 && fast * this.turn > 0 ? 0.4 : 1); this.turned = REMEMBERED; } else { this.turned = Math.max(0, this.turned - dt); if (this.turned === 0) this.turn = 0; }
     for (let k = 0; k < 3; k += 1) { if (w[k] !== eye.at[k] || w[k + 3] !== a[k] || w[k + 6] !== eye.right[k] || w[k + 9] !== sun[k]) still = false; w[k] = eye.at[k]; w[k + 3] = a[k]; w[k + 6] = eye.right[k]; w[k + 9] = sun[k]; }
+    const { knobs } = this.R, same = (k: number, v: number): void => { if (w[k] !== v) still = false; w[k] = v; }; same(12, eye.w); same(13, eye.h); same(14, eye.cell); same(15, eye.tall); same(16, knobs.deepest); same(17, knobs.faces); same(18, knobs.stepCells);
     return still;
   }
   /** Is the choice of a picture ago still good for this eye? How far it has turned, its middle or its right side, whichever more; and how far it has gone, against how near the nearest land is. */
