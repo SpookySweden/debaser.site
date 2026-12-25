@@ -5,6 +5,7 @@ import { MUCH } from './web-points';
 import { ease, SIDE } from './web-ripples';
 import { BYTES } from './web-hairs';
 import { byDepth, gapOf, LAYER } from './web-still';
+import { GLIDE, GLIDES, type Glide } from './web-glide';
 
 /**
  * THE WEB IN DEPTH, a picture as the page makes it: `web-paint.ts`'s sums done by the kernel (`web-kernel.ts`), with the points lying in the
@@ -116,7 +117,7 @@ export type Layer = { shown: Shown; /** Map widths to one of its own measure. */
 /** A picture made of the cloth (`web-still.ts`), carried along: its numbers, how much of it is seen, and by which fifteen numbers it is found again from where one looks now (`over` in kernel.c). `whole`: it hides every point. */
 export type Rest = { /** Its colours, a byte each, in place of `lit` (`carry` alone). */ inked?: Uint32Array; /** Made of other leaves than the one before it. */ other?: boolean; lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** The same inked, by the helper that made it, and how deep each cell lies (0 to 255). */ ink?: Uint32Array; deep?: Uint8Array; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thinnest tenth is (doublings). */ least?: number };
 /** All of them. `depth`: how deep one looks; `half`: how deep the layer in full light is, in the picture's widths. */
-export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[] };
+export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[]; /** How far of the web only the layer is left that the woven web is lit in. */ layer?: number; /** The web's own points glide to where the woven web has them (`web-glide.ts`). */ glide?: Glide };
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
 export type Stars = { at: Float32Array; count: number };
 /** THE INKS OF THE FINER RUNS, out of the flat pictures they come from. By depth: from and to on the scale of thickness (doublings; even matter is 0), and how much of its own light the web has beside its galaxies. */
@@ -250,6 +251,7 @@ export function newCaster(/** How much of what has changed in the scale of its i
   /** The pictures at rest that lie in the kernel: each is put there once, and its room given to another when it is gone. */
   let resting: { of: Float32Array | Uint32Array | null; at: number; cells: number }[] = [];
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
+  const gliding: { at: number; of: Float32Array | null } = { at: 0, of: null };
   let shown: readonly Shown[] = [];
   let finer: readonly Shown[] = [];
   const bytesOf = ({ grains: g }: Shown): number => g.count * (6 + (g.go === undefined ? 0 : 4) + (g.way === undefined ? 0 : 4)) + g.held.length * 64 + 256;
@@ -291,6 +293,13 @@ export function newCaster(/** How much of what has changed in the scale of its i
     }
   }
 
+  /** Where a glide's field lies in the kernel: put there once. */
+  function glideAt({ field }: Glide): number {
+    if (gliding.at === 0) gliding.at = room(field.byteLength);
+    if (gliding.of !== field) new Float32Array(memory.buffer, gliding.at, field.length).set(field);
+    gliding.of = field;
+    return gliding.at;
+  }
   function size(w: number, h: number): void {
     if (sized.w === w && sized.h === h) return;
     // (A window seldom changes size: its old room is left lying.)
@@ -298,7 +307,7 @@ export function newCaster(/** How much of what has changed in the scale of its i
   }
 
   /** One laying of points told to the kernel. `on`: over what lies there already. */
-  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], /** The web itself; a finer run as matter; or points with an ink of their own, over what lies there already. */ strand: 'web' | 'fine' | 'thread', measure = 1, /** (`LONE`; 0: as warm as it is.) */ lone = 0): void {
+  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], /** The web itself; a finer run as matter; or points with an ink of their own, over what lies there already. */ strand: 'web' | 'fine' | 'thread', measure = 1, /** (`LONE`; 0: as warm as it is.) */ lone = 0, glide?: Glide): void {
     fadesOf(look);
     const F = new Float32Array(memory.buffer);
     const I = new Int32Array(memory.buffer);
@@ -340,10 +349,14 @@ export function newCaster(/** How much of what has changed in the scale of its i
     }
     whole(fade, cool, there, worth, strand === 'thread' ? inked2 : inked, strand === 'thread' ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, strand === 'thread' ? 1 : 0, 6);
     real(lone, LONE.much);
+    whole(glide === undefined ? 0 : glideAt(glide), ...GLIDES.dim);
+    real(...GLIDES.from, GLIDE.squares, glide?.much ?? 0, glide === undefined ? 0 : glide.far);
   }
 
   function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: Layers = [], stars: Stars | null = null, joins: readonly Dots[] = []): number {
     size(w, h);
+    // (Its room is taken before anything looks at the memory, which may grow by it.)
+    if (over.glide !== undefined) glideAt(over.glide);
     inkTables();
     thickTable();
     const inks = inksAt(palette, ground, minute);
@@ -359,7 +372,7 @@ export function newCaster(/** How much of what has changed in the scale of its i
     const { full, gone } = PAINT.finer;
     let drawn = 0;
     // (The web itself gives way as the strands come: its points thin and dim together. Gone, it isn't even looked at.)
-    tell(base > 0 ? shown : [], w, h, turned, eye, look, scale.light * base, [full, gone, full, gone], 'web', 1, joins.length > 0 ? LONE.warm : 0);
+    tell(base > 0 ? shown : [], w, h, turned, eye, look, scale.light * base * (1 + (GLIDE.bright - 1) * (over.layer ?? 0)), [full, gone, full, gone], 'web', 1, joins.length > 0 ? LONE.warm : 0, over.glide);
     its.look(HEAD);
     drawn += its.lay(HEAD);
     // (Points with an ink of their own, as the web under the map has them, are laid in the web's own sum.)
