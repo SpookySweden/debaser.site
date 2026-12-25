@@ -1,7 +1,55 @@
 # THE DAY OF THE BONES, rehearsed: report
-Branch `claude/bones-day`, from the newest `claude/round-ground`, with `claude/land-beds` (it carries the bones), `claude/bones-bound` (e35d71735) and the peaks' own mend. The three switches are on **in this copy only**. No ice.
+Branch `claude/bones-day`: the newest `claude/round-ground` (445adec1a), `claude/land-beds`, `claude/bones-bound` (55d2ce09f, the newer bones of 19:36Z), and a mend of its own for land 28 km high. All three switches are on **in this branch only**. Rain and seas, no ice.
 
-*(Being written while the second pass runs: the verdicts of the ten views come when its pictures are looked at.)*
+**The chain works: from the switch to the landings 29 minutes, to pictures looked at an hour more, on one machine of four cores.** Three passes were made. **The day itself waits,** for the reasons just below.
+
+## What isn't right, the worst first
+1. **The deciding measure isn't won: see "The worlds of the hour".**
+2. **The river close by gets worse** (row 10 of the board, new landing): it lies in the shade of its own gorge, so its water is dark and few stones are seen on its bed. Cause: walls stand there now. The bench gives shade no light from the sky on stones (known since 12:25Z); with the bones that shows everywhere, not in one corner.
+3. **The first landing waits 1.3 to 1.6 s longer** (town 2.4 to 3.9 s, tables 1.8 to 3.1, film 2.7 to 4.2; two helpers, four cores, nothing beside; measured with the second pass' bones, only one turn each). Reckoned were 0.6 to 1 s. By FEEDBACK 15:29Z the two dear levels must come first in the queue: not done here, the queue is the page's (`fly-the-land-grow.ts`).
+4. **Close to a great river the drawing breaks** (`stills/tables-first-stand.png`): a ruled line across water and bed, a hole in the water at one's feet, sand on the bed like cut-out paper, the bank stretched like cloth. No earlier landing had a river over 15 m wide, so nobody had seen it.
+5. **Rock is stretched down every wall like hung cloth** (160 m, 17 m). The ground's grain is laid from above; until now there were hardly any walls to show it.
+6. **Some small rivers run in a gutter** (`stills/town-in-a-gutter.png`, second pass): on 6 m land 6 to 10 m of ground stand close on both sides, while 40 m aside it lies 2 m *under* the water; the rim of the cut then has teeth. The landing's rule avoids such places; the land has them all the same. For the bones' lane. `Temp/bones-day/4-trench.cjs` shows any place.
+7. **A coarse sample's slope no longer says well where rock lies.** See step 2.
+8. **A hand's lake holds too little and fills too early** in a deep valley: `round/lake.ts` takes bed and sill from the ground's mean, which lies over the river now (at the town, nine in ten: 45 m at level 5). Found by reading, not by running. `lanes.md` has the list of who asks for water's height, and which are right.
+9. **JOINTS is red at 1.6 km** in the bones' own check (their word, 19:36Z): not looked into here.
 
 ## The day in one command
-`bash Temp/bones-day/day.sh <the line before>` does steps 1 to 7, writes each step's words into `docs/lanes/bones-day/measure/` and says what is red.
+`bash Temp/bones-day/day.sh <the line before>` · before it `0-join.sh` · after it `7-hours.sh` for the measure that decides. Each step's own words: `measure/`.
+
+| Step | Script | Seconds, nothing beside it | What broke, and what was done |
+|---|---|---|---|
+| 0 join | `0-join.sh` | 1 | A shallow copy calls both sides' files "added twice". Told the true ancestor (137e5eb46) all code joins by itself |
+| 1 switch, helper is bench | `1-switch.cjs`, `1-peaks.cjs`, `1-helper.cjs` | 47 | Nothing. 42 of 42 pieces the same byte for byte from a real thread; one that missed the switch: 42 of 42 other |
+| 2 steep ground | `2-tables.sh` | **1,250 to 1,460** | Grown twice by two scripts before, now once. A job killed for want of memory took the rest with it: now it is made again. On the fleet, a world a computer, some 5 minutes |
+| 3 the ball's sums | inside 4 and 6 | 60 to 72 a world | The board summed the great rivers in four browsers at once (sixteen helpers of half a GB): once now |
+| 4 landings | `4-landings.cjs` | 220 for three, of it 135 for two balls | The old rule looks anywhere in the world; see below |
+| 5 near things | in `things.cjs`, or things anywhere | 168 | As its lane's check: `lanes.md` |
+| 6 the page's files | `6-files.sh` | 1,200 | Page against bench **0.00 of 100 cells at all five heights**; the small sheet 0 of 32,640 samples off, the record's squares 12 of 12. With the old files left lying: 601 samples and 6 of 12 red. 43.5 MB. By FEEDBACK 19:47Z this step falls away with the prepared world |
+| 7 the board | `7-round.cjs` | 250 to 700 a round | Memory: one board beside one other job is all that 16 GB hold |
+
+**Keep nothing of the old land.** `Temp/round-ground/out` and `Temp/land-record/out` go when a switch is turned; the bench stops by itself now if they are of another land (`land.txt`). A hand's strokes in the visitor's browser carry the land's number (`grown/land-number.ts`). `day-60.json` of land-for-all hands out landings of the old land without a word: `7-hours.sh` empties it, the day must deal it anew.
+**The way back is the whole commit, not the switches:** off, every height is the line's own bit for bit (town, tables, film, seven levels), but the measured table is the new one.
+
+## Step by step
+**1. Land 28 km high: mended** (`planet.ts` BEARS, `grown/peaks-switch.ts`), as FEEDBACK has it. Highest land 28,280 to 8,642 m on `temperate:3`, 17,148 to 8,263 on `temperate:0`, 14,707 to 8,102 on `temperate:8`. Under 5.5 km no bare height moves, none overtakes another, no coast moves. **But the rained land under it does:** some 1.5 in 100 lower on the whole, and at the film's old stand 100 m higher, for rivers take other ways. Young, torn worlds keep their own law. It changes today's globe for everybody the moment it is on.
+**2. The table of steep ground, on twelve worlds.** The sum of rock is told right: 0.98 told, 0.87 grown in 100, on worlds it never saw. Within 2 in 100 of the ground lie 91, 89, 91 and 94 of 100 places (levels 2 to 5; 90 asked, so **level 3 is red by one**). With the bones of 17:39Z it was 74 to 92: the newer ones are far easier to tell. What would mend it for good: telling rock by how deep the nearest river lies as well as by the slope.
+The rivers' own cuts (`cutsOf`) replace the guess in the bench's record and in the page's helpers alike; both give the same squares.
+**4. The landings** (`landings.json`), all by rule: 15 to 50 square km of rain (the tables: the great river), the most land beside it, a dry bank, no tree before one. Four things had to be added, each because a landing had failed by it: within a day's walk of the old one; the view open for half a kilometre; the bank lit at the landing's hour over six tenths; no gutter. And a fixed number of tries, never a time limit, or a slow machine lands elsewhere.
+
+| | Old stand now | Lands | |
+|---|---|---|---|
+| film | 885 m, dry, no river in sight | 11.0 km off | 377 m of land beside it, all lit |
+| town | 1,659 m | 26.5 km off | 522 m; nearer banks are gutters or lie in shade |
+| tables | 1,427 m, in the river | 6.9 km off | a river 68 m wide, 482 m |
+
+**Why the film's gorge isn't where it was** (`4-gorge.cjs`, second pass' bones): within 3 km of the old stand land rises and falls by 584 m without the bones and by 372 with them, for the river there may cut only some 60 m. At the new landing it is 464 without and 1,368 with.
+**The door** (`four-ways.md`). Off, 89 of 1,008 places differ between the door and the pieces, on, 143. The new part of it, the door without bones from COUNTRY up (up to 518 m), **is mended:** whoever grows a piece lays the bones into it (`bones.ts` bonesIn), and door and ladder read that. The rest was there before and is the line's.
+
+## The board (`boards/new-landing/`, `boards/old-stands/`; second pass' bones; before: a2079d1fc)
+**Kept:** ball, map, coast. **Better:** 15 km, 3 km, 700 m, 160 m, 17 m. **Same:** the bank. **Worse:** the river close by (above, 2).
+From the old stands six of ten are worse, for the river has moved away from under them; by FEEDBACK 19:47Z that decides nothing.
+**Crisp edges fell** at 700 m (52 to 30 in 100) and 160 m (52 to 42): great smooth slopes where woods stood.
+
+## Lanes that hadn't joined when this began (`lanes.md`)
+Record alive, things anywhere and a world from afar hold on the new land in every claim that was run, once the files are made anew and the cuts are the rivers' own. About half of their heavier claims were not run.
