@@ -1,6 +1,6 @@
 /*
  * ONE HOLE, a trial: the ending as the lane has it against changed copies of it, a picture of each by turns; every cell of every picture must be the lane's. What each change alone brings, and all together.
- *   node try.cjs [--size 600x323] [--moment 46] [--pictures 60] [--off: without one hole] [--rows a,b: only these] [--three: without one hole, with it, and with all three kernels, by turns; and what is left then]
+ *   node try.cjs [--size 600x323] [--moment 46] [--pictures 60] [--off: without one hole] [--rows a,b: only these] [--three: the site's ending as it is (no drawing out), drawn out without one hole, with it, and with all three kernels, by turns; and what is left then]
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { engine, random } = require(process.cwd() + '/Temp/THE-VIEW/load.cjs'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
@@ -40,15 +40,15 @@ const EDITS = {
 };
 const names = Object.keys(EDITS), ALL = names.filter((n) => /bending, 2|for the stars|for the dust/.test(n)), only = opt('rows', '');
 const rows = [['as the lane has it', []], ...names.map((n) => [n, [n]]), ['ALL OF THEM', ALL]];
-const side = (list, on = ON) => {
+const side = (list, on = ON, out = true) => {
   const edits = list.flatMap((n) => EDITS[n]), used = new Set(), e = engine((file, text) => { const name = `\n;/* */\n//# sourceURL=${path.basename(file)}`; for (const ed of edits) if (path.basename(file) === ed[0]) { if (text.split(ed[1]).length !== 2) throw new Error(`${text.split(ed[1]).length - 1} times in ${ed[0]}: ${ed[1]}`); text = text.replace(ed[1], () => ed[2]); used.add(ed); } return text + name; }), law = e.lib('cyclical/drawing-in.ts');
-  law.DRAWN.from = 0; law.MASS.on = true; e.lib('cyclical/one-hole.ts').ONE_HOLE.on = on; const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) }, values = e.values({ minutes: 10 }); e.clock.now = e.moment(456, m / 60, 10); const state = e.V.surveyEngine.init(env, values); e.V.surveyEngine.action(state, 'survey', values, { ...env, still: true });
+  law.DRAWN.from = 0; law.MASS.on = out; e.lib('cyclical/one-hole.ts').ONE_HOLE.on = on; const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) }, values = e.values({ minutes: 10 }); e.clock.now = e.moment(456, m / 60, 10); const state = e.V.surveyEngine.init(env, values); e.V.surveyEngine.action(state, 'survey', values, { ...env, still: true });
   const px = new Uint32Array(w * h); return { px, took: [], used, edits, go: () => { e.clock.now += 1000 / 60; const t = performance.now(); e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); return performance.now() - t; } };
 };
 const cpu = require('node:os').cpus()[0].model.trim(), three = process.argv.includes('--three');
 if (three) (async () => {
-  const sides = [side([], false), side([], true), side(ALL, true)], mid = (s, q = 0.5) => [...s.took].sort((x, y) => x - y)[Math.floor(s.took.length * q)].toFixed(1); let off = 0; for (let k = 0; k < 30 + N; k += 1) { for (let j = 0; j < 3; j += 1) { const s = sides[(j + k) % 3], ms = s.go(); if (k >= 30) s.took.push(ms); } for (let i = 0; i < w * h; i += 1) if (sides[1].px[i] !== sides[2].px[i]) off += 1; }
-  console.log(`TRY ${cpu}, ${w} x ${h}, ${m}:00 | without ${mid(sides[0])} / ${mid(sides[0], 0.95)} | with ${mid(sides[1])} / ${mid(sides[1], 0.95)} | with the kernels ${mid(sides[2])} / ${mid(sides[2], 0.95)} | ${off} cells differ`);
+  const sides = [side([], false), side([], true), side(ALL, true), side([], false, false)], mid = (s, q = 0.5) => [...s.took].sort((x, y) => x - y)[Math.floor(s.took.length * q)].toFixed(1); let off = 0; for (let k = 0; k < 30 + N; k += 1) { for (let j = 0; j < 4; j += 1) { const s = sides[(j + k) % 4], ms = s.go(); if (k >= 30) s.took.push(ms); } for (let i = 0; i < w * h; i += 1) if (sides[1].px[i] !== sides[2].px[i]) off += 1; }
+  console.log(`TRY ${cpu}, ${w} x ${h}, ${m}:00 | the site as it is ${mid(sides[3])} / ${mid(sides[3], 0.95)} | drawn out, without ${mid(sides[0])} / ${mid(sides[0], 0.95)} | with ${mid(sides[1])} / ${mid(sides[1], 0.95)} | with the kernels ${mid(sides[2])} / ${mid(sides[2], 0.95)} | ${off} cells differ`);
   const { Session } = require('node:inspector/promises'), s = new Session(); s.connect(); await s.post('Profiler.enable'); await s.post('Profiler.setSamplingInterval', { interval: 150 }); await s.post('Profiler.start'); for (let k = 0; k < N; k += 1) sides[2].go(); const { profile: p } = await s.post('Profiler.stop');
   const by = new Map(p.nodes.map((n) => [n.id, `${n.callFrame.functionName || '-'} ${n.callFrame.url.startsWith('wasm') ? 'KERNEL' : n.callFrame.url.split(/[\\/]/).pop()}`])), up = new Map(), all = new Map(), self = new Map(); for (const n of p.nodes) for (const c of n.children ?? []) up.set(c, n.id); p.samples.forEach((id, i) => { const v = p.timeDeltas[i] / 1e3 / N, met = new Set(); self.set(by.get(id), (self.get(by.get(id)) ?? 0) + v); for (let k = id; k !== undefined; k = up.get(k)) met.add(by.get(k)); for (const q of met) all.set(q, (all.get(q) ?? 0) + v); });
   for (const [q, v] of [...all].sort((a, b) => b[1] - a[1]).slice(0, 40)) console.log(`TRY left | ${v.toFixed(2).padStart(6)} with all it calls, ${(self.get(q) ?? 0).toFixed(2).padStart(6)} itself | ${q}`);
