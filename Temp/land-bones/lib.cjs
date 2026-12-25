@@ -3,16 +3,16 @@ const X = require('../world-ladder/lib.cjs'), path = require('node:path'), fs = 
 const TEN = ['temperate:0', 'temperate:2', 'temperate:3', 'temperate:6', 'temperate:11', 'ocean:1', 'ice:1', 'desert:0', 'desert:2', 'desert:5'];
 /** The place the brief knows: a river of 42 square km of rain on temperate:3. */
 const KNOWN = { world: 'temperate:3', q: [-0.5178655549459867, -0.4261633570332834, -0.7417547169533927], water: 42127644 };
-function open({ bones = false, ...opts } = {}) { const L = X.open(opts, 'rain,seas,ice'); const f = path.join(L.bench.TERRAIN, 'grown', 'bones-switch.ts'); if (bones) { if (!fs.existsSync(f)) throw new Error('no bones yet'); L.get(f).GROWN.bones = true; } return L; }
+function open({ bones = false, ...opts } = {}) { const L = X.open(opts, 'rain,seas,ice'); L.LAKES = L.get(path.join(L.bench.TERRAIN, 'grown', 'lakes.ts')); const f = path.join(L.bench.TERRAIN, 'grown', 'bones-switch.ts'); if (bones) { if (!fs.existsSync(f)) throw new Error('no bones yet'); L.get(f).GROWN.bones = true; } return L; }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (q) => { const m = Math.hypot(...q); return q.map((v) => v / m); };
 /** East and north at a place; and the place so many metres east and north of it. */
 const frame = (q) => { const l = Math.hypot(q[0], q[2]), e = [q[2] / l, 0, -q[0] / l]; return [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]]]; };
 const aside = (q, x, y, [e, n] = frame(q)) => unit(q.map((v, i) => v + (x * e[i] + y * n[i]) / R));
-/** Places in ranges, chosen by COUNTRY's land as it is before any bones (so both sides of a comparison stand at the same ones): where most land lies high and falls most within 20 km. `dry`: of high dry flat land instead. */
+/** Places in ranges, chosen by COUNTRY's land as it is before any bones (so both sides of a comparison stand at the same ones): where most land lies high and falls most within 20 km, clear of ice and lakes. `dry`: of high dry flat land instead. */
 function places(L, W, many, dry = false) {
   const w = W.land.world, list = []; for (let c = 0; c < w.h.length; c += 1) if (w.h[c] > (dry ? 0.1 : 0.12) && (w.ice === undefined || w.ice[c] < 0.004)) list.push([dry ? w.h[c] * Math.max(0, 0.35 - w.wet[c]) : w.crest[c], c]); list.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
   const out = []; for (const [, c] of list) { if (out.length >= many) break; const q0 = [w.at[c * 3], w.at[c * 3 + 1], w.at[c * 3 + 2]]; if (out.some((o) => dot(o, q0) > 0.97)) continue; const p = X.growAt(L, W.land, 2, q0), K = 160; let best = -1, top = dry ? -1e9 : 0;
-    for (let y = 28; y < 132; y += 1) for (let x = 28; x < 132; x += 1) { let lo = 1e9, hi = -1e9; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) { const h = p.h[(y + b) * K + x + a]; if (h < lo) lo = h; if (h > hi) hi = h; } if (lo <= 0.004 || (p.ice && p.ice[y * K + x] > 0.01)) continue; const v = dry ? p.h[y * K + x] - 3 * (hi - lo) - 0.5 * L.grid.read(p.wet, L.pieces.SKIES, x / 8, y / 8) : hi - lo; if (v > top) { top = v; best = y * K + x; } }
+    for (let y = 28; y < 132; y += 1) for (let x = 28; x < 132; x += 1) { let lo = 1e9, hi = -1e9; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) { const h = p.h[(y + b) * K + x + a]; if (h < lo) lo = h; if (h > hi) hi = h; } if (lo <= 0.004 || (p.ice && [0, -640, 640, -4, 4].some((d) => p.ice[y * K + x + d] > 0.01)) || (w.lakes && L.LAKES.lakeAt(W.w, w.lakes, ...X.placeOf(L, p.name, x, y), 1e-3))) continue; const v = dry ? p.h[y * K + x] - 3 * (hi - lo) - 0.5 * L.grid.read(p.wet, L.pieces.SKIES, x / 8, y / 8) : hi - lo; if (v > top) { top = v; best = y * K + x; } }
     if (best >= 0) out.push(X.placeOf(L, p.name, best % K, Math.floor(best / K))); }
   return out;
 }

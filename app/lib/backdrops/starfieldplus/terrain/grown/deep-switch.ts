@@ -8,6 +8,8 @@ import type { Land } from './pieces';
 
 /** What one of its pieces takes (PIECE.md, 4). */
 export const DEEP_BYTES = 160 * 160 * 12 + 200;
+/** ...and what THE LAND'S BONES (`bones.ts`) add to one. */
+export const BONE_BYTES = 160 * 160 * 6;
 
 export const GROWN = { deep: false as boolean };
 
