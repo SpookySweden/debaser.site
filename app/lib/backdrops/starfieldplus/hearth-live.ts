@@ -17,7 +17,7 @@ import { cloudsNow, deepNow, hasWay, wholeNow } from './posts';
 import { drawGrainsIn, foldsMade, hazeNow, hazeReady } from './posts-haze';
 import { ARMS } from './arms';
 import { SUNS, type ArmsLook } from './arms-seam';
-import { cloudsOf, cloudsReady, drawClouds } from './arms-clouds';
+import { HIDES, cloudsBefore, cloudsOf, cloudsReady, drawClouds } from './arms-clouds';
 import { sunsIn, sunsReady } from './arms-suns';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
@@ -618,7 +618,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
       }
       if (ARMS.on && deep <= 0 && share > 0 && way.there > 0) drawArms(pixels, w, h, camera, unit, look, share * way.there, 0, ask);
       if (deep <= 0 || share <= 0) return;
-      hazeNow(pixels, w, h, camera, unit, look.inks as Inks, look.heart, share * deep, ask.ground, way.deep, `${look.seed}|${look.inked}`, share * deep);
+      hazeNow(pixels, w, h, camera, unit, look.inks as Inks, look.heart, share * deep, ask.ground, way.deep, `${look.seed}|${look.inked}`, share * deep, ARMS.on ? armsBefore(w, h, camera, unit, look, share * way.there, ask) : null);
       if (ARMS.on && drawArms(pixels, w, h, camera, unit, look, share * way.there, share * deep, ask)) return;
       drawGrainsIn(pixels, w, h, camera, unit, portrait.grains, grainScale(ask.palette), share * deep, 1 - (look.mist?.glow ?? 1));
     },
@@ -669,6 +669,13 @@ function stayed(look: Look, ask: HearthAsk): boolean {
   look.stays = { crowds: job.crowds, of: name, map };
   look.staying = null;
   return true;
+}
+/** GALAXY ARMS: what of the picture their clouds hide, asked before the march is laid under them. */
+function armsBefore(w: number, h: number, camera: Camera, unit: number, look: Look, clouds: number, ask: HearthAsk): { readonly through: Float32Array; readonly hides: number } | null {
+  const [map, folds] = [look.lit ?? look.map, foldsMade()];
+  if (map === null || folds === null) return null;
+  const through = cloudsBefore(w, h, camera, unit, cloudsOf(look.seed & 0xffff, map, fiftieth(ask.gas), fiftieth(ask.young)), folds, clouds * cloudsNow(camera, unit));
+  return through === null ? null : { through, hides: HIDES };
 }
 /** GALAXY ARMS (`arms.ts`): the clouds of its arms before the march, and what they hide left for the suns. Whether the suns are drawn too (`SUNS`: else the galaxy's own grains are). */
 function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, clouds: number, share: number, ask: HearthAsk): boolean {

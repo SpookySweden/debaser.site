@@ -45,7 +45,7 @@ EXPORT("window") i32 window_(i32 w, i32 h) {
   top_ = base_; const u32 n = (u32)((w + 3) & ~3) * ((h + 3) & ~3); const u32 a = room(n * 4), b = room(n * 4), c = room(n * 4), d = room(n * 4), e = room(n / 4 + 64), f = room(n * 4); NODES = (i32)n * 8 + 65536; const u32 s_ = room(n / 16 + 64), g = room((u32)NODES * 4 + 64); if (!grown()) return 0; NODE = (f32 *)g; SHONE = (u8 *)s_;
   T = (f32 *)a; ROSE = (f32 *)b; BLUE = (f32 *)c; FAR_ = (f32 *)d; COARSE = (f32 *)e; PIX = (u32 *)f; return 1;
 }
-EXPORT("at") i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)CLOUDS : what == 2 ? (i32)FOLD[0] : what == 3 ? (i32)PIX : what == 4 ? (i32)T : what == 5 ? (i32)FAR_ : what == 6 ? (i32)ROSE : (i32)BLUE; }
+EXPORT("at") i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)CLOUDS : what == 2 ? (i32)FOLD[0] : what == 3 ? (i32)PIX : what == 4 ? (i32)T : what == 5 ? (i32)FAR_ : what == 6 ? (i32)ROSE : what == 8 ? (i32)COARSE : (i32)BLUE; }
 EXPORT("work") i32 work(i32 k) { return k == 0 ? WORK : k == 1 ? TILES : DRAWN; }
 /** The coarser folds out of the finest (which is put in with its first place again at the end of each side). */
 EXPORT("coarser") void coarser(void) {

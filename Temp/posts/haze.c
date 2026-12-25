@@ -22,7 +22,7 @@ extern u8 __heap_base;
 #define ABS wasm_f32x4_abs
 #define SEL wasm_v128_bitselect
 /* (UPTO: four numbers more a line: how much dust there is up to four distances, so that a sun is dimmed by what lies before it and by nothing else.) */
-static f32 *P, *TABLE, *STEP, *SKY, *UPTO, *LUCK, *LIT; static i16 *MAP[4]; static u8 *FOLD; static u32 *PIX; static i32 SKYROOM;
+static f32 *P, *TABLE, *STEP, *SKY, *UPTO, *LUCK, *LIT, *BEFORE; static i16 *MAP[4]; static u8 *FOLD; static u32 *PIX; static i32 SKYROOM;
 static u32 top_; static i32 luckw_, luckh_;
 static u32 room(u32 bytes) { const u32 at = (top_ + 63) & ~63u; top_ = at + bytes; return at; }
 /** Rooms, once: the numbers, the heart's table, the pattern, the maps at four finenesses (eight small numbers a place), the folds. */
@@ -34,11 +34,11 @@ __attribute__((export_name("open"))) i32 open_(void) {
 static u32 base_;
 /** ...and by the window: what each line saw (`many` of them), the picture. */
 __attribute__((export_name("window"))) i32 window_(i32 many, i32 cells) {
-  if (!base_) base_ = top_; top_ = base_; const u32 a = room((u32)many * 16 + 64), b = room((u32)cells * 4 + 64), u_ = room((u32)many * 16 + 64), l_ = room((u32)(cells + 4096) * 4 * 2), e_ = room((u32)many * 16 + 64);
+  if (!base_) base_ = top_; top_ = base_; const u32 a = room((u32)many * 16 + 64), b = room((u32)cells * 4 + 64), u_ = room((u32)many * 16 + 64), l_ = room((u32)(cells + 4096) * 4 * 2), e_ = room((u32)many * 16 + 64), b_ = room((u32)cells / 4 + 16384);
   const u32 have = __builtin_wasm_memory_size(0) * 65536u; if (top_ > have && __builtin_wasm_memory_grow(0, (top_ - have + 65535) >> 16) == (u32)-1) return 0;
-  SKY = (f32 *)a; PIX = (u32 *)b; UPTO = (f32 *)u_; LUCK = (f32 *)l_; LIT = (f32 *)e_; luckw_ = 0; SKYROOM = many; return 1;
+  SKY = (f32 *)a; PIX = (u32 *)b; UPTO = (f32 *)u_; LUCK = (f32 *)l_; LIT = (f32 *)e_; BEFORE = (f32 *)b_; luckw_ = 0; SKYROOM = many; return 1;
 }
-__attribute__((export_name("at"))) i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)TABLE : what == 2 ? (i32)STEP : what == 3 ? (i32)MAP[0] : what == 4 ? (i32)FOLD : what == 5 ? (i32)SKY : what == 7 ? (i32)UPTO : (i32)PIX; }
+__attribute__((export_name("at"))) i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)TABLE : what == 2 ? (i32)STEP : what == 3 ? (i32)MAP[0] : what == 4 ? (i32)FOLD : what == 5 ? (i32)SKY : what == 7 ? (i32)UPTO : what == 8 ? (i32)BEFORE : (i32)PIX; }
 /** The coarser maps out of the finest: each place the mean of four. */
 __attribute__((export_name("coarser"))) void coarser(void) {
   for (i32 k = 1; k < 4; k += 1) { const i32 n = SIDE >> k, was = n * 2; for (i32 y = 0; y < n; y += 1) for (i32 x = 0; x < n; x += 1) for (i32 c = 0; c < 8; c += 1) { const i16 *q = MAP[k - 1] + ((y * 2) * was + x * 2) * 8 + c; MAP[k][(y * n + x) * 8 + c] = (i16)((q[0] + q[8] + q[was * 8] + q[was * 8 + 8] + 2) >> 2); } }
@@ -203,7 +203,7 @@ static void lucky(i32 w, i32 h) {
       V luck_ = wasm_i32x4_mul(wasm_i32x4_add(wasm_i32x4_splat((i32)((u32)x0 * 0x1f123bb5u + (u32)y * 0x5f356495u)), wasm_i32x4_make(0, 0x1f123bb5, 0x3e24776a, 0x5d36b31f)), wasm_i32x4_const_splat(0x2c1b3c6d)); luck_ = wasm_v128_xor(luck_, wasm_u32x4_shr(luck_, 15)); luck_ = wasm_i32x4_mul(luck_, wasm_i32x4_const_splat(0x297a2d39));
       wasm_v128_store(LUCK + y * ((w + 3) & ~3) + x0, SUB(MUL(wasm_f32x4_convert_i32x4(wasm_u32x4_shr(luck_, 12)), F(1 / 1048576.0)), F(0.5))); }
 }
-__attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by, f32 share, u32 ground, f32 veil, f32 opens) {
+__attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by, f32 share, u32 ground, f32 veil, f32 opens, f32 hides) {
   lucky(w, h); const f32 *EYED = SKY;
   /* (How far the eye is open, once for each line, not for each dot. Closing, it leaves the brightest as bright: a white heart went grey.) */
   if (opens != 1) { EYED = LIT; for (i32 n = 0; n < W * H; n += 1) { const V c = wasm_v128_load(SKY + n * 4); const f32 r_ = wasm_f32x4_extract_lane(c, 0), g_ = wasm_f32x4_extract_lane(c, 1), b_ = wasm_f32x4_extract_lane(c, 2); f32 m = (r_ > g_ ? (r_ > b_ ? r_ : b_) : (g_ > b_ ? g_ : b_)) * (1 / 255.0f); m = m > 1 ? 1 : m; const f32 o = opens < 1 ? opens + (1 - opens) * m * m * m * m : opens; wasm_v128_store(LIT + n * 4, MUL(c, F(o))); } }
@@ -214,7 +214,10 @@ __attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by,
     const i32 four = by == 4; V before = F(0), here = F(0), after = F(0);
 #define NODE(i) ({ const i32 i_ = (i) < 0 ? 0 : (i) > W - 1 ? W - 1 : (i); const V p_ = wasm_v128_load(r0 + i_ * 4); ADD(p_, MUL(SUB(wasm_v128_load(r1 + i_ * 4), p_), b)); })
     if (four) { here = NODE(0); before = here; after = here; }
+    const f32 *before_ = BEFORE + (y >> 2) * ((w + 3) >> 2);
     for (i32 x0 = 0; x0 < w; x0 += 4) {
+      /* (`hides`: a square of dots that lets no more through than that lies behind the arms' clouds, and nothing is laid there. BEFORE says how much each does.) */
+      if (hides > 0 && !four && before_[x0 >> 2] <= hides) continue;
       V R, G, B; i32 one_;
       if (four) {
         const i32 m = x0 >> 2; if (m > 0) { before = here; here = after; } after = NODE(m + 1); const V lo = SUB(before, here), hi = SUB(after, here), l_ = wasm_f32x4_const(0.375f, 0.125f, 0, 0), h_ = wasm_f32x4_const(0, 0, 0.125f, 0.375f);
