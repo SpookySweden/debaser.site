@@ -187,23 +187,34 @@ function viewRow(kept: Kept, view: View, row: number): void {
   const [ring, lobes, torn] = [kept.form.kind === 'ring', kept.form.kind === 'lobes', kept.form.kind === 'torn'];
   const n = leaves.length;
   const v = ((row + 0.5) / side) * 2 * wide - wide;
+  // (Past the farthest any of them reaches there is nothing: wiped in one go, not asked skin by skin. And the way of a line of sight across the plate is one for all its skins.)
+  let most = 0;
+  for (let k = 0; k < n; k += 1) most = Math.max(most, skins.reach[k]);
+  data.fill(0, row * side * n, (row + 1) * side * n);
+  const { fx, fy, fz } = ways;
+  const [vx, vy, vz] = [v * ways.ux, v * ways.uy, v * ways.uz];
   for (let i = 0; i < side; i += 1) {
     const u = ((i + 0.5) / side) * 2 * wide - wide;
     const b2 = u * u + v * v;
+    if (b2 >= wide * wide) continue;
     const b = Math.sqrt(b2);
+    if (b > most) continue;
+    const ax = u * ways.rx - vx;
+    const ay = u * ways.ry - vy;
+    const az = u * ways.rz - vz;
     for (let k = 0; k < n; k += 1) {
       const l = leaves[k];
       let sum = 0;
       // (Past the farthest it reaches anywhere there is none of it.)
-      if (b2 < wide * wide && b <= skins.reach[k]) for (let way1 = -1; way1 <= 1; way1 += 2) {
+      if (b <= skins.reach[k]) for (let way1 = -1; way1 <= 1; way1 += 2) {
         // Where the line meets the skin: guessed as a ball, then mended by how far out it is there.
         let deep = Math.sqrt(Math.max(0, l.out * l.out - b2)) * way1;
         let s = 1 / Math.sqrt(b2 + deep * deep + 1e-9);
-        const out = l.out * atWay(skins.far[k], skins.side, (u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s);
+        const out = l.out * atWay(skins.far[k], skins.side, (ax + deep * fx) * s, (ay + deep * fy) * s, (az + deep * fz) * s);
         if (b > out + l.thick) continue;
         deep = Math.sqrt(Math.max(0, out * out - b2)) * way1;
         s = 1 / Math.sqrt(b2 + deep * deep + 1e-9);
-        const gas = atWay(skins.gas[k], skins.side, (u * ways.rx - v * ways.ux + deep * ways.fx) * s, (u * ways.ry - v * ways.uy + deep * ways.fy) * s, (u * ways.rz - v * ways.uz + deep * ways.fz) * s);
+        const gas = atWay(skins.gas[k], skins.side, (ax + deep * fx) * s, (ay + deep * fy) * s, (az + deep * fz) * s);
         // How much of the skin the line goes through: most where it runs along it.
         const along = b < out ? l.thick / Math.sqrt(1 - (b / out) ** 2 + l.thick * 0.9) : (l.thick * 1.05 * (1 - (b - out) / l.thick)) / Math.sqrt(l.thick * 0.9);
         // (An outburst's lobes are thick with dust: lit all over, not only along their rims.)
