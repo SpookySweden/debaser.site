@@ -4,6 +4,7 @@
  *
  * THE SUN LOOKS AT THEM TOO: two sheets, one round the eye and a broad one, hold how far the light comes through the crowns. Crowns and ground ask them (`CROWN_SUN`), so each tree throws its shadow on its neighbour. They are made anew where the sun or the trees have changed.
  */
+import { FADE } from './crown-sun';
 import { CELLS, CROWN_PROGRAMS, FACES_COARSE, FACES_FINE } from './crown-words';
 import { EACH, crownsOf, frameAt, squaresRound, type Crowns as Trees, type Frame } from './crown-lists';
 import { airWay, airsAt } from './paper-country';
@@ -90,11 +91,11 @@ export class Crowns {
     this.sunWas = to; this.stale = false;
   }
   private row(gl: WebGL2RenderingContext, first: number): void { gl.vertexAttribPointer(0, 4, gl.FLOAT, false, EACH * 4, first * EACH * 4); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, EACH * 4, first * EACH * 4 + 16); }
-  /** For whoever asks the sheets (`CROWN_SUN`), places told from the eye in the ball's ways. The sheet's unit is 4, or `unit`. */
-  tell(gl: WebGL2RenderingContext, at: Program['at'], unit = 4): void {
+  /** For whoever asks the sheets (`CROWN_SUN`), places told from the eye in the ball's ways. The sheet's unit is 4, or `unit`; `from`: only farther off than that. */
+  tell(gl: WebGL2RenderingContext, at: Program['at'], unit = 4, from = 1): void {
     if (!at.uCrownMap) return; const c = this.card, U = new Float32Array(8), V = new Float32Array(8), W = new Float32Array(8); let some = false; gl.uniform1i(at.uCrownMap, unit);
     this.ways.forEach((w, k) => { U[k * 4 + 3] = 9; if (w === null) return; some = true; const d: Three = [w.x - this.E[0], w.y - this.E[1], w.z - this.E[2]], put = (o: Float32Array, a: Three, one: number): void => { for (let q = 0; q < 3; q += 1) o[k * 4 + q] = (this.A[0][q] * a[0] + this.A[1][q] * a[1] + this.A[2][q] * a[2]) * one; o[k * 4 + 3] = 0.5 - dot(a, d) * one; }; put(U, w.u, 0.5 / w.su); put(V, w.v, 0.5 / w.sv); put(W, w.w, -0.5 / w.deep); });
-    const on = this.on && some && c !== null && c.gl === gl; gl.uniform1f(at.uCrownOn, on ? 1 : 0); gl.uniform4fv(at.uCrownU, U); gl.uniform4fv(at.uCrownV, V); gl.uniform4fv(at.uCrownW, W); if (on) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.map); gl.activeTexture(gl.TEXTURE0); }
+    const on = this.on && some && c !== null && c.gl === gl; gl.uniform1f(at.uCrownOn, on ? Math.max(1, from) : 0); gl.uniform4fv(at.uCrownU, U); gl.uniform4fv(at.uCrownV, V); gl.uniform4fv(at.uCrownW, W); if (on) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.map); gl.activeTexture(gl.TEXTURE0); }
   }
 
   /** The crowns over the land, into the same picture and depth. `swap`: metres along the ground within which the grown trees stand; `shade`: tells a program what the land shades. */
@@ -103,7 +104,7 @@ export class Crowns {
     const R = this.into(eye.right), D = this.into(eye.down), H = this.into(eye.ahead), hw = (eye.w / 2 + 2) * eye.cell, hh = (eye.h / 2 + 2) * eye.cell, sides = [0, 1, 2, 3].map((k) => { const o = k < 2 ? R : D, s = k & 1 ? 1 : -1, w = k < 2 ? hw : hh, l = Math.hypot(1, w); return [0, 1, 2].map((q) => (H[q] * w + s * o[q]) / l) as Three; });
     for (const q of this.here.values()) {
       if (q.n === 0) continue; const x = q.x - ex, y = q.y - ey, flat = Math.hypot(x, y), z = (q.lo + q.hi) / 2 - ez - (flat * flat) / (2 * RADIUS), tall = (q.hi - q.lo) / 2, r = Math.hypot(q.r, tall); if (flat + q.r < swap || sides.some((s) => s[0] * x + s[1] * y + s[2] * z < -r)) continue;
-      const near = Math.max(1, Math.hypot(Math.max(0, flat - q.r), Math.max(0, Math.abs(z) - tall))), most = (2 * q.wide * px) / near, least = (2 * 0.5 * px) / (Math.hypot(flat, z) + r); if (most < CELLS.from) continue;
+      const near = Math.max(1, Math.hypot(Math.max(0, flat - q.r), Math.max(0, Math.abs(z) - tall))), most = (2 * q.wide * px) / near, least = (2 * 0.5 * px) / (Math.hypot(flat, z) + r); if (near * eye.cell > FADE.none) continue;
       const o = (out[n] ??= { from: 0, n: 0, coarse: false, clumps: false }); o.from = q.at * LOT; o.n = q.n; o.coarse = least < CELLS.clumps * (1 + CELLS.own); o.clumps = most > CELLS.clumps * (1 - CELLS.own); n += 1; this.told.trees += q.n;
     }
     if (n === 0) return; gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(c.all); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows);

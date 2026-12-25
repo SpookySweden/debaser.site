@@ -1,14 +1,14 @@
 /**
- * OVER THE CROWNS, for the card: a tree between some 100 m and 2.4 km off. Its form goes by how many cells its crown covers: under one nothing (the wood's own ink stands for it), then a crown of twelve faces that comes in by its weight, then clumps of leaves
+ * OVER THE CROWNS, for the card: a tree between some 100 m and 2.4 km off. It comes in by a weight all trees share (`crown-sun.ts`, FADE); its form goes by how many cells its crown covers: first twelve faces, then clumps of leaves
  * over a stem. The inks and the shade are the country's (`paper-country.ts`), its shadows come from the sun's own look at the crowns (`crowns.ts`) and from the land (`shade-words.ts`).
  */
 import { VEIL_FOR_CARD } from '../one-air';
-import { CROWN_SUN } from './crown-sun';
+import { COMES, CROWN_SUN } from './crown-sun';
 import { AIR, FORM, SHADE } from './paper-country';
 import { SHADE_WORDS } from './shade-words';
 
-/** Cells across a crown: from where it comes in and where it is all there; where its clumps take over, and how far (a share) trees differ in it. */
-export const CELLS = { from: 1, whole: 2.5, clumps: 6, own: 0.2, over: 1.3 } as const;
+/** Cells across a crown: where its clumps take over, and how far (a share) trees differ in it. */
+export const CELLS = { clumps: 6, own: 0.2, over: 1.3 } as const;
 /** The coarse crown: a ring of so many corners, a top and a foot. The clumped one: so many clumps of eight faces, and a stem of so many pieces. */
 export const RING = 6, CLUMPS = 9, STEMS = 3;
 export const FACES_COARSE = RING * 2, FACES_FINE = CLUMPS * 8 + STEMS * 2;
@@ -39,9 +39,9 @@ float clumpsAt(int no) { return ${CELLS.clumps.toFixed(1)} * (1.0 + ${CELLS.own.
 `;
 const OUT = `out vec3 vR; flat out vec3 vNo; flat out float vWeight; flat out int vKind; flat out float vTone; flat out vec3 vMid; flat out float vWide; out float vUp;
 `;
-const crownV = `${HEAD}${TREE}${LENS}${CORNER}${SIZE}${OUT}uniform vec2 uSwap; /* nearer than this the grown tree stands there */
+const crownV = `${HEAD}${COMES}${TREE}${LENS}${CORNER}${SIZE}${OUT}uniform vec2 uSwap; /* nearer than this the grown tree stands there */
 void main() { gl_Position = vec4(0, 0, -9, 1); vec3 r0 = foot(); float cells = cellsOf(r0); int no = int(aB.z), kind = int(aB.y); vR = vNo = vMid = vec3(0); vWeight = vTone = vWide = vUp = 0.0; vKind = kind;
-  if (cells < ${CELLS.from.toFixed(1)} || cells >= clumpsAt(no) || length(r0.xy) < uSwap.x || kind > 3) return; vWeight = smoothstep(${CELLS.from.toFixed(1)}, ${CELLS.whole.toFixed(1)}, cells); int f = gl_VertexID / 3 * 3;
+  vWeight = comes(length(r0) / uPx); if (vWeight <= 0.0 || cells >= clumpsAt(no) || length(r0.xy) < uSwap.x || kind > 3) return; int f = gl_VertexID / 3 * 3;
   vec3 a = coarse(cornerOf(f), no, kind), b = coarse(cornerOf(f + 1), no, kind), c = coarse(cornerOf(f + 2), no, kind), p = coarse(cornerOf(gl_VertexID), no, kind), n = normalize(cross(b - a, c - a)), mid = vec3(0, 0, mix(aB.w, 1.0, 0.45) * aA.w); if (dot(n, a - mid) < 0.0) n = -n;
   vNo = outOf(n); vTone = rnd(no, 5, 816); vMid = outOf(r0 + mid); vWide = aB.x; vUp = p.z / aA.w; vR = outOf(r0 + p); gl_Position = place(vR); }`;
 /** The clumped crown: lumps of leaves about a stem, the outer ones as far out as the coarse crown was and never farther. They begin drawn together, as that one was, and open as one comes nearer. */
@@ -51,7 +51,7 @@ vec3 lump(int id, int no, int m) { int f = id / 3, k = id % 3, s = f & 3; vec3 v
 void main() { gl_Position = vec4(0, 0, -9, 1); vec3 r0 = foot(); float cells = cellsOf(r0); int no = int(aB.z), kind = int(aB.y) & 3; bool dead = aB.y > 3.5; vR = vNo = vMid = vec3(0); vWeight = vTone = vWide = vUp = 0.0; vKind = kind;
   float begins = clumpsAt(no); if ((cells < begins && !(dead && cells > 2.5)) || length(r0.xy) < uSwap.x) return; float open = smoothstep(begins, begins * ${CELLS.over.toFixed(2)}, cells), base = aB.w * aA.w, tall = aA.w - base; vWeight = 1.0; vWide = aB.x; vec3 p, n;
   if (gl_VertexID >= ${CLUMPS * 24}) { /* THE STEM and two boughs: never thinner than a cell while a leaf stands on them */
-    int id = gl_VertexID - ${CLUMPS * 24}, s = id / 6, q = id % 6; q = q > 2 ? q - 2 : q; float up = q >= 2 ? 1.0 : 0.0, side = (q & 1) == 0 ? -1.0 : 1.0; float t = rnd(no, s, 831) * 6.2831853, thick = aA.w * (s == 0 ? 0.011 : 0.006); vec3 a = s == 0 ? vec3(0, 0, -0.4) : vec3(0, 0, base * (0.8 + 0.5 * rnd(no, s, 832))), b = s == 0 ? vec3(0, 0, base + tall * 0.6) : vec3(cos(t) * aB.x * 0.6, sin(t) * aB.x * 0.6, base + tall * 0.45);
+    int id = gl_VertexID - ${CLUMPS * 24}, s = id / 6, q = id % 6; q = q > 2 ? q - 2 : q; float up = q >= 2 ? 1.0 : 0.0, side = (q & 1) == 0 ? -1.0 : 1.0; float t = rnd(no, s, 831) * 6.2831853, thick = aA.w * (s == 0 ? 0.011 : 0.006); vec3 a = s == 0 ? vec3(0, 0, -0.4) : vec3(0, 0, base * (0.8 + 0.5 * rnd(no, s, 832))), b = s == 0 ? vec3(0, 0, base + tall * 0.6) : vec3(cos(t) * aB.x * 0.55, sin(t) * aB.x * 0.55, base + tall * (0.34 + 0.4 * rnd(no, s, 833)));
     vec3 to = normalize(-r0), x = normalize(cross(b - a, to)); p = mix(a, b, up) + x * side * max(thick * (1.0 - 0.5 * up), 0.55 * length(r0) / uPx); n = normalize(x * side + to); vKind = dead ? 9 : 8; vTone = rnd(no, 6, 816); }
   else { if (dead) return; int m = gl_VertexID / 24, id = gl_VertexID % 24; float z = (float(m) + 0.5) / ${CLUMPS}.0, a = float(m) * 2.399963 + rnd(no, 4, 822) * 6.2831853; bool needle = kind == 2;
     /* How wide the crown is at that height: the grown trees' own (shape.cjs): a broadleaf fullest under its middle, a needle tree nearly even with a point. */

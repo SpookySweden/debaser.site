@@ -5,6 +5,7 @@ import { VEIL_FOR_CARD } from '../one-air';
 import { CALM_INK, CALM_PATCH, CALM_RULE, calmed } from './calm-words';
 import { GROUND_WORDS } from './ground-words';
 import { broadF, paperF, sheetF, wayF, wayV } from './paper';
+import { CROWN_SUN } from './crown-sun';
 import { DUGF, DUGS, DUGV } from './hand';
 import { calmedF, landF as countryF } from './paper-country';
 import { SHADE_WORDS } from './shade-words';
@@ -163,7 +164,7 @@ export function chancePairs(): Uint8Array { const one = chances(), out = new Uin
 const PATCHES = `float patches(vec2 local, int j, int n, vec2 aside) { float size = exp2(float(j)); ivec2 base = j >= 0 ? (vSquare.xy * ${CORE}) >> j : (vSquare.xy * ${CORE}) << -j; vec2 p = (local + (j > 7 ? vec2((vSquare.xy * ${CORE}) & ((1 << j) - 1)) : vec2(0))) / size + aside, f = floor(p), t = p - f; ivec2 i = base + ivec2(f); t = t * t * (3.0 - 2.0 * t); return textureLod(uChances, (vec2((i + ivec2(n * 37, n * 101)) & ${CHANCE - 1}) + t + 0.5) / ${CHANCE}.0, 0.0).r; }`; /* (Also read by paper.ts.) */
 const landF = (counts: boolean) => `${HEAD}${SLOPES}
 in vec3 vUV; in vec3 vWas; in vec3 vR; ${SHADE_WORDS} in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW, uK, uCut; uniform vec3 uKinds[5]; /* (THE LAND'S RECORD: the inks of meadow, wood, bare, dry, water) */ uniform vec3 uWater, uShallow, uSea; uniform vec4 uFace; /* where water has a face of its own (near.ts): the middle, from the eye, and how far round it */ uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare; /* Its square's place on the face (of 1,024) and level, looked up by its skin's number: handed on by every corner it cost more than all the rest of a corner. */
-${DUGF}/* THE GROUND'S GRAIN, looked up at every look: a skin has a sample to every two or three cells, so by itself it is a smear. Patches of every size, each half of the one before, fixed to the ground (their places counted across squares and levels alike); of these the three that are just wide enough to be told, each coming in by its size alone. x: how high the growth stands, y: how much of it is turned to the sun. */
+${CROWN_SUN}${DUGF}/* THE GROUND'S GRAIN, looked up at every look: a skin has a sample to every two or three cells, so by itself it is a smear. Patches of every size, each half of the one before, fixed to the ground (their places counted across squares and levels alike); of these the three that are just wide enough to be told, each coming in by its size alone. x: how high the growth stands, y: how much of it is turned to the sun. */
 /* Its chance numbers stand in a small picture (chances, below), four of them blended by the card in one reading, the place bent beforehand; each size begins elsewhere in it. */
 uniform highp sampler2D uChances; uniform float uGrain; /* how much of the grain there is: 0 from some 160 m up */ uniform float uCalm; /* (calm-words.ts) */
 ${PATCHES}
@@ -199,6 +200,8 @@ void main() {
   float up = 1.0 / sqrt(1.0 + dot(g, g)), facing_ = (vSun.z - dot(g, vSun.xy)) * up, day = smoothstep(-0.03, 0.06, vSun.z);
   /* What stands on the land and the land itself take the sun from it (shade-words.ts); its skin's own shade is finer close by, but as old as the skin. */
   vec3 sky = (0.55 + 0.45 * up) * uSkyInk; if (uShadeOn.x > 0.0) { vec3 out_ = normalize(uFz.xyz), w = inFrame(vR); float own = mix(a.a, 1.0, vHow.z * uShadeOn.x); float s = own > 0.004 && facing_ > 0.0 ? sunOn(vR, out_ * 0.02, out_ * 0.35) : farLit(w); a.a = min(s, own); vec2 over = roofOver(w); /* (Grass darkens its floor as far as its tufts are told there; from farther off the ground's own ink holds it.) */ sky = mix(sky, domeOn(uSkyInk, up, over.x * min(1.0, farOpen / (0.5 + 0.5 * up)) * exp(-0.9 * min(2.0, over.y) * min(1.0, 81.0 / dot(vR, vR)))), uShadeOn.x * (1.0 - wetNow)); }
+  /* (OVER THE CROWNS: farther off than the grown trees stand, uCrownOn metres, the crowns' own shadows.) */
+  if (uCrownOn > 0.0 && facing_ > 0.0) a.a = min(a.a, mix(1.0, crownSun(vR), smoothstep(0.85, 1.0, length(vR) / uCrownOn)));
   /* (Water gives the sky back, the more the flatter one looks at it.) */
   if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));
   vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);

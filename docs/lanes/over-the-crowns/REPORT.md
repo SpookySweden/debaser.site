@@ -12,10 +12,14 @@
 5. Not timed. The checks aren't written yet.
 6. **The commit be5efa728 has a wrong title:** it says it merges the country, but holds only the waiting line. The country came in with 8431ee4c3.
 
+6b. From 3 km the wood is where the trees are: of the places the country paints as wood 92 to 95 in 100 have trees. The other way round it isn't so: METRE stands trees on open ground too (about a third as thick), and no wood is painted there (`Temp/over-the-crowns/afar.cjs`).
+
 ## Every line touched in shared files
 - `round.ts`: the import; the field `crowns`; in `lost` one word; in `draw` the line after `near.prepare` and the call after `this.land`; in `land`, for the map's program, `crowns.tell`, and for the line's program `uKinds` (its wood is the country's: `WOOD_OF`).
 - `near.ts`: `crowned`, `swap`; in `pick` the far-off list of leaves is left to the sun alone while the crowns are drawn.
 - `paper-country.ts`: the import; `WOODS` (62 102 62 and 40 82 68, by `BETWEEN-THE-MOUNTAINS.md`); one line before FORM: a tree's shadow on the ground.
+- `words.ts`: the import; `CROWN_SUN` before `DUGF`; one line before the water: the crowns' shadows on the line's own ground, farther off than the grown trees. It is that program's sixteenth reading, the last a card is bound to have.
+- `call-up.ts` (while joining, **and the line's keeper needs it too**): the constructor's `ages` and `loose` have room for all tiles a pool can hold. With the dig and things-anywhere together they had room for one, and every blade, leaf and stone made by the helpers was drawn as the first thing of all: nothing stood near one.
 - `land-helper.ts` (while joining): a helper hands on the country's calm ground too.
 - `Temp/round-ground/build.cjs`: three files more.
 

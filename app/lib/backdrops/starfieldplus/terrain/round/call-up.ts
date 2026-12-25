@@ -107,7 +107,7 @@ export const SLOTS = 17, BALLS = 0, PEBBLES = 3, TUFTS = 5, WOOD = 11, LEAVES = 
 const STEPS = 24;
 
 export class CallUp {
-  constructor(readonly cut: Cut, readonly parts: readonly Part[]) { this.ages = new Uint8Array(cut.tiles); this.loose = new Uint8Array(cut.tiles); }
+  constructor(readonly cut: Cut, readonly parts: readonly Part[]) { const room = Math.max(cut.tiles, cut.box.length / 6); this.ages = new Uint8Array(room); this.loose = new Uint8Array(room); /* (THINGS ANYWHERE: a pool has few tiles at first and room for many.) */ }
   /** The list: thing numbers (24 bits; the upper eight are kept free for how often a thing's tile has been changed), slot after slot: where each begins, and how many. */
   ids = new Uint32Array(1 << 18);
   readonly start = new Uint32Array(SLOTS); readonly many = new Uint32Array(SLOTS);

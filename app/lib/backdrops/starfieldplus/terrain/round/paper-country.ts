@@ -145,7 +145,7 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
   else if (dark || l < ${DARK}) c = mix(l < ${DARK} ? uInks[int(ink)] : a, mix(${SHADE.much.toFixed(2)}, ${FORM.much.toFixed(2)}, near) * ${v3(SHADE.ink)} + mix(${SHADE.own.toFixed(2)}, ${FORM.own.toFixed(2)}, near) * a, s);
   else if (l > ${LIT}) { vec3 up = ${SUNLIT.own} * a + ${SUNLIT.much} * ${v3(SUNLIT.ink)}; c = mix(uInks[${2 * many} + int(ink)], min(up, ink == ${numbers.SNOW}.0 || ink == ${numbers.ICE}.0 ? ${v3(SUNLIT.snow)} : ${v3(SUNLIT.most)}), s); }
   /* OVER THE CROWNS: a tree told by itself throws its shadow on the ground; it comes in as the trees do. */
-  float trees = smoothstep(1.0, 2.5, 4.4 / metres); if (trees > 0.0 && !wet && !dark && vSun.z > 0.02 && crownSun(vR) < 0.5) c = mix(c, mix(${SHADE.much.toFixed(2)}, ${FORM.much.toFixed(2)}, near) * ${v3(SHADE.ink)} + mix(${SHADE.own.toFixed(2)}, ${FORM.own.toFixed(2)}, near) * a, trees);
+  float trees = comes(metres); if (trees > 0.0 && !wet && !dark && vSun.z > 0.02 && crownSun(vR) < 0.5) c = mix(c, mix(${SHADE.much.toFixed(2)}, ${FORM.much.toFixed(2)}, near) * ${v3(SHADE.ink)} + mix(${SHADE.own.toFixed(2)}, ${FORM.own.toFixed(2)}, near) * a, trees);
   /* FORM, on the way down, and only that: the line's own light by the fine slope against the same light by the broad one, so its mean is one and no place gets darker as a whole. */
   if (near > 0.0 && !wet) { vec4 b = textureLod(uFine, vec3(vUV.xy, layer), 0.0); vec2 x = (mix(b.zw, b.xy, mine) * 255.0 - 128.0) / 127.0, fine = x * abs(x) * 4.0; float part = dark ? 0.3 : 1.0; c *= mix(1.0, clamp(lightOf(fine * T, part) / max(0.02, lightOf(lie.xy * T, part)), ${FORM.least}, ${FORM.most}), near); }
   return airOver(c * dayOf(vSun.z), vR, vVeil);
