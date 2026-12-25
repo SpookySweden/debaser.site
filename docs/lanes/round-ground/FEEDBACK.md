@@ -210,3 +210,10 @@ Both together, walking: the land's part of the thread 5.8 -> 4.9 ms, one in twen
 Take them over from `claude/think-swift-ground`, `Temp/swift-ground/quick.cjs` (`digBlocks`, `unhiddenLean`); `quick.js` there is the test, bit for bit. 
 **Still dear after that:** a finer piece at 8 ms is half a picture. In the site a helper thread should make them; it is the same land wherever it is made.
 **Next to nothing, but every picture:** with the eye still, the choosing (3 to 4 ms) could be kept as it was; and `land()` asks `meshFor` seven times for every node where once would do. Not tried.
+
+## 08:46Z: the new fall looked at: the smear has become grain, the streams have sizes, the rim is a rim
+Much better at every height. What stands out now:
+1. **`claude/call-up` is READY (f6cd815c8): merge it now.** With it you've 4.8 ms to spend: more grass, bushes and trees told from farther off; that's what the land between 300 and 15 m still lacks (6th to 12th picture): it is grain of colour, not things standing there with shadows.
+2. As the water of the great rivers comes in (8th picture) they turn grey brown at the foot for a moment: bed before water. Water first.
+3. A bank of yellow dapple beside the river just before the blades (12th to 14th) is still the skin's pattern; its patches are far larger than the grass that takes its place.
+4. Then your own list (roots, sand bars, hills in the water, ledges).
