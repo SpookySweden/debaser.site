@@ -4,7 +4,9 @@
  *   map     the resting map at six moments, in a cycle of ten minutes and one of sixty: one who came 1.2 seconds ago, one who came a while ago and drew 30 pictures a
  *           second (another machine, other dice), and one whose page slept till 1.2 seconds ago: not one cell differs.
  *   view    whoever has not moved the map sees all of it, as wide as it is now; a view rolled in and dragged stays where it was put; rolled out again and let go (ESC), it is everybody's.
- * LEFT, known and not mended; each is held to its number, and red if it grows: `LEFT` below.
+ *   back    dived into a galaxy and home again: not one cell but the ticks round the galaxy you have been in, which are yours alone.
+ *   list    LEFT, known and not mended: the list of the hour's meetings takes a page some nine seconds to make (1 to 2 s of work, in bites between the pictures), and till then its map
+ *           has no meetings: no marks, the two of a meeting where they would be alone. Held to its number, and red if that grows (`LIST`).
  * Broken on purpose at the end of every run (PLANTS): each must fail, at the part named. The first is a time counted from the page's opening.
  *   node Temp/check-same-for-all.cjs [--no-plants] [--only map:10:32]          about two minutes, four side by side
  */
@@ -21,11 +23,16 @@ const PLANTS = {
   'a time counted from the opening': ['map:10:32.1', D, "    const t = clock / SPARK.life + j * 0.6180339;", "    const t = (clock - ((globalThis as any).OPENED ??= clock)) / SPARK.life + j * 0.6180339;"],
   'a set in its place when it is made': ['map:10:32.1', D, 'if (waits && f >= due &&', 'if (waits &&'],
   'the field of the picture it was begun in': ['map:10:32.1', D, 'advance(alone, dots, bucket / MOMENTS, {', 'advance(alone, dots, ((globalThis as any).AT ?? 0) + bucket / MOMENTS + 0.0004 * Math.random(), {'],
+  'the far specks from when their field was ready': ['map:10:20', D, 'field.was.bucket < field.bucket ? shownTurn(field, field.since, f) : 256;', 'field.was.bucket < field.bucket ? turned(Math.max(field.ready + 0.003, field.since), f) : 256;'],
+  'a hole as it was when first looked at': ['map:60:32.1', 'cyclical/hole-look.ts', 'const t = bucket * BUCKET;', 'const t = now;'],
+  'the threads behind after a galaxy': ['back', D, '  const away = follows(view) && (f - kept.at) * MOMENTS > 0.5;', '  const away = slept;'],
   'the view of the opening kept': ['map:10:20', 'cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'],
   'a page that slept left behind': ['map:60:20', D, 'slept = follows(view)', 'slept = false && follows(view)'],
   'a moved view taken home': ['view', 'cyclical/sim.ts', 'was === k || to.z !== 1 / was', 'was === k'],
 };
-const PARTS = [...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view'];
+/** Cells (of 300 x 162, at 20:00) that a page without the list has otherwise. */
+const LIST = 620;
+const PARTS = [...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view', 'back', 'list'];
 const [only, plant] = [arg('--only'), arg('--plant')];
 
 if (only === null) {
@@ -76,6 +83,40 @@ if (only === null) {
       assert.equal(d.cells, 0, `${at}:00 of ${minutes} minutes, ${name}: ${d.cells} of ${d.lit} lit cells differ from one who came ${SOON} s ago`);
       console.log(`${at}:00 of ${minutes} minutes, ${name}: 0 of ${d.lit} lit cells differ`);
     }
+  } else if (part === 'list') {
+    // (`tick`: a look at the clock is 3 ms, about what one stretch of that work takes.)
+    const d = B.differ(see(60, 20, { before: SOON, list: true }).px, see(60, 20, { before: SOON, tick: 3 }).px, w, h);
+    assert.ok(d.cells <= LIST, `without the list of meetings ${d.cells} of ${d.lit} lit cells differ, ${LIST} at the most till now`);
+    console.log(`LEFT: in a page's first nine seconds, without the list of meetings, ${d.cells} of ${d.lit} lit cells differ (${LIST} at the most)`);
+  } else if (part === 'back') {
+    let [k, dot] = [0, -1];
+    const go = (me) => {
+      k += 1;
+      const { rails, cycle } = me.state.cosmos;
+      if (me.back <= 36 && dot < 0) {
+        // The lit galaxy nearest the middle.
+        let best = 9;
+        for (let i = 0; i < cycle.matter.n; i += 1) {
+          const off = Math.hypot(rails.matterX[i] - 0.5, rails.matterY[i] - 0.25);
+          if (rails.matterIn[i] === 0 && cycle.ignite[i] <= rails.f && off < best) [best, dot] = [off, i];
+        }
+        me.L('cyclical/dive.ts').dive(me.state, dot, me.v, me.env);
+      }
+      if (me.back <= 7.8 && k % 30 === 0 && !me.home) {
+        me.act('wide');
+        me.home = me.state.rung === 'cosmos';
+      }
+    };
+    const one = see(60, 20, { before: SOON, ...listed });
+    const other = see(60, 20, { before: 40, far: 10, farFps: 4, ...listed, go });
+    const { root, rails } = other.state.cosmos;
+    assert.ok(other.me.home && root.cam.z === 1 / root.apart, 'he has been in a galaxy and is home');
+    const per = Math.max(w, 2 * h);
+    const [x, y] = [w / 2 + (rails.matterX[dot] - 0.5) * per, h / 2 + (rails.matterY[dot] - 0.25) * per];
+    let far = 0;
+    for (let i = 0; i < one.px.length; i += 1) if (one.px[i] !== other.px[i] && Math.max(Math.abs((i % w) - x), Math.abs(Math.floor(i / w) - y)) > 20) far += 1;
+    assert.equal(far, 0, `home from a galaxy ${far} cells differ away from the ticks round it`);
+    console.log('home from a galaxy only the ticks round it differ');
   } else {
     const rest = see(10, 20, { before: SOON, ...listed });
     const { root } = rest.state.cosmos;

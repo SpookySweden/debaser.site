@@ -304,6 +304,22 @@ where it is larger than the window; `REPEATS`: how much may be there twice befor
 `carriedAt(n, t)`, never `growthAt` (that is WHEN things light). There a dot's `d1` and `d2` say where its way ends; its folds are `foldsAt`'s. The block goes by the same (`block-life.ts`). Proofs:
 `Temp/check-omega-gentle-map.cjs`, `-gentle-block.cjs`, `-gentle-from.cjs` (the number, as it lands); its times `Temp/gentle/laptop.cjs`.
 
+## Two people at one moment see one map (SAME FOR ALL, 2026-12-25)
+
+What rests reads the universe's own time, never how long a page has been open or how many pictures it drew.
+
+| Where | What |
+|---|---|
+| `cyclical/sim.ts` `RESTS`, `restCam` | the map at rest is the whole web as wide as it is NOW; a view moved by hand keeps its place (`on` false: a page keeps the zoom it opened with) |
+| `cyclical/darkmatter.ts` `Fields`, `fieldOf`, `workOnField` | the web's field, 400 a cycle: each worked out for a moment of its own, ahead of it, and in its place at that moment |
+| `Threads`, `readyThreads`, `gridFor` | the light along the threads: the set of a moment hangs on that moment and the one before it, nothing else |
+| `Glide`, `shownTurn`, `COMES` | whoever has just come, slept or been inside a galaxy: this moment's set at once, the one before it a bite a picture, and a quarter of a second's glide to where everybody is |
+| `makeSpark`, `leadSpark` | a spark is of the moment it set out |
+| `cyclical/hole-look.ts` `holeLookOf` | a feeding hole's ring is as its bucket began |
+
+A new thing on the map: work it out from `rails.f` (or for the last whole step of it), never from the picture before. Proof: `Temp/check-same-for-all.cjs`; the bench, every clock in its hands: `Temp/same-for-all/bench.cjs`,
+how many cells and where: `measure.cjs`; what it costs: `cost.cjs`, `first.cjs`.
+
 ## What it is seen through
 
 `app/lib/backdrops/seeing/` (FOUR WAYS OF SEEING, 2026-12-22): one description of what is there, and layers that look at it.
