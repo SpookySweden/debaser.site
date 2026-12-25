@@ -64,7 +64,7 @@ function heartOfAge(palette: Palette, giant: boolean, age: number): Heart {
 function stepSkyBand(f: DrawBodies): number {
   const { state, still } = f, { portrait, visit } = state;
   Object.assign(bandNow, { share: 0, seam: 0, goal: -1, lit: 0 });
-  if (!nearly('band') || !state.features.omega || state.rushing || portrait?.skyField === undefined || state.age === undefined || visit === null || visit.heart !== undefined || visit.spot !== undefined) return 0;
+  if (!nearly('band') || !state.features.omega || state.rushing || portrait?.skyField === undefined || state.age === undefined || visit === null || visit.heart !== undefined) return 0;
   const kept = nearOf(state), { band } = kept, goal = state.systems[visit.system], { gcam } = f;
   bandStep(band, portrait.skyField(state.age) as Field, goal.x, goal.y, goal.z, still, state.age);
   // (It comes by just so much as the galaxy's own drawing goes: that is seen from where one stands, this from the sun one goes to, and by then the two are the same.)
