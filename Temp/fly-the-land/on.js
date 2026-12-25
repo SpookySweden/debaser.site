@@ -20,6 +20,10 @@ const DO = {
   async whole({ most = 400, after = 0 }) { const s = await seen(); s.dt = 0.1; let still = 0, k = 0; for (; k < most && still < 6; k += 1) { step(); await rest(0); still = s.round.told.waiting === 0 && s.round.told.made === 0 && s.round.drawn.every((d) => d.node.risen >= 1) ? still + 1 : 0; } for (let q = 0; q < after; q += 1) { step(); await rest(0); } /* (a cell moves by 8 steps of 255 a picture at the most while the eye is still: what came last takes some dozens to be all there) */ return { ...(await say()), turns: k }; },
   /** From now on each picture's sky is kept, and its cells with nothing of the page's in them counted. */ async watch() { const h = S.LAND.hand, own = h.show; h.show = (c, i) => { behind = i.data.slice(); const r = own(c, i); kinds.push(r); return r; }; kinds = []; return true; },
   /** What of the near things is drawn (to take a difference apart). */ async near(m) { const n = (await seen()).round.near; if (m.shadows !== undefined) n.shadows = m.shadows; if (m.anew) n.shade = null; if (m.shows) Object.assign(n.shows, m.shows); return true; },
+  /** The eye over the ball's middle, and the ground under it by the finest square there is (metres). */
+  async ground() { const s = await seen(), l = Math.hypot(...s.eye.at), g = s.eye.at.map((v) => v / l); return { eye: Math.round(l - 6371000), land: Math.round(s.files.height(g, 11)), finest: s.files.finest(g), tall: +s.eye.tall.toFixed(2) }; },
+  /** All that was drawn in the last picture, and from where. */
+  async pieces() { const s = await seen(), D = s.round.drawn; return { eye: s.eye, step: s.round.step, told: s.round.told, missing: s.round.missing.length, sent: s.round.shown?.length ?? null, own: Object.keys(s.round), drawn: D.map((d) => ({ n: d.node.name, l: d.node.l, wide: d.node.wide, part: d.part, far: d.far, out: d.out, risen: d.node.risen, slot: d.node.slot, low: d.node.low, high: d.node.high, base: s.round.base[d.node.slot] })) }; },
   async behind() { return { px: behind, w: first.w, h: first.h }; },
   async kinds() { const k = kinds; kinds = []; return k; },
   async cells() { return { px: cells(), w: canvas.width, h: canvas.height }; },

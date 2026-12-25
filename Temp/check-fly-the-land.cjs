@@ -76,12 +76,13 @@ async function bench() {
 }
 /** A fall by the wheel, land not waited for by the check. `bare`: pictures with next to no land; `holes`: with a cell at the foot that nothing of the land covers. */
 async function wheel(T, rolls, until = 0) {
-  await T.ask('watch'); await T.ask('kinds'); let bare = 0, holes = 0, seen = 0, low = null; const t = Date.now();
+  await T.ask('watch'); await T.ask('kinds'); let bare = 0, holes = 0, seen = 0, low = null; const t = Date.now(), where = [];
   for (let roll = 0; roll < rolls || (until > 0 && !(low?.up < 3) && Date.now() - t < until); roll += 1) for (let k = 0; k < 4; k += 1) {
     low = await T.ask('steps', { n: 1, each: 3, act: k === 0 && roll < rolls ? 'wheel-in' : null, hold: 0.05 }); const a = await T.cells(), s = await T.cells('behind'); let same = 0, hole = 0;
     for (let i = 0; i < a.length; i += 3) { const other = a[i] !== s[i] || a[i + 1] !== s[i + 1] || a[i + 2] !== s[i + 2]; if (!other && i / 3 >= 240 * 100) hole += 1; if (other) same += 1; } /* (what the page itself put there is seen: no land over it) */
-    seen += 1; if (same < 240 * 135 * 0.2) bare += 1; if (roll > 6 && hole > 0) holes += 1;
+    seen += 1; if (same < 240 * 135 * 0.2) bare += 1; if (roll > 6 && hole > 0) { holes += 1; where.push({ roll, k, up: +low.up?.toFixed(1), cells: hole, ground: await T.ask('ground') }); if (where.length < 3) { fs.mkdirSync(path.join(__dirname, 'fly-the-land/out/holes'), { recursive: true }); const { png } = require('./world-ladder/lib.cjs'), name = path.join(__dirname, 'fly-the-land/out/holes', `${process.pid}-${Date.now()}`); png(`${name}.png`, a, 240, 135); png(`${name}-behind.png`, s, 240, 135); fs.writeFileSync(`${name}.json`, JSON.stringify(await T.ask('pieces'))); } }
   }
+  if (where.length) console.log('     holes:', JSON.stringify(where.slice(0, 6)));
   return { bare, holes, seen, low, kinds: await T.ask('kinds') };
 }
 const ON = 'fly-the-land-on.ts', see = (o) => require('./fly-the-land/see.cjs').open({ w: 240, h: 135, ...o }), planted = (tag, from, to, file = ON) => ({ tree: 'bad', trees: { bad: spoiled(tag, file, from, to) } });
@@ -103,12 +104,17 @@ async function fall() {
 }
 /** Land grown in the page's own threads: the bench's to the last bit; and another living world from orbit to the ground. */
 const grown = (...a) => new Promise((ok, no) => { const c = spawn(process.execPath, [path.join(__dirname, 'fly-the-land/grown.cjs'), ...a], { cwd: ROOT }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.on('exit', () => { try { ok(JSON.parse(out.trim().split('\n').at(-1))); } catch { no(new Error(out.slice(-300))); } }); });
-async function any() {
+async function any(times = 0) {
   const one = async (o = {}) => { const T = await see(o); try { await T.ask('ready'); const w = await T.ask('visit', { kind: 'temperate', nth: 1 }), was = (await T.ask('say')).pictures; let r = null; for (let k = 0; k < 600; k += 1) { r = await T.ask('steps', { n: 1, hold: 0.05 }); if (r.pictures > was + 1) break; } await T.ask('day'); await T.ask('steps', { n: 10 }); const f = await wheel(T, 26, 70000); return { ...f, w, grown: await T.ask('grown'), failed: r.failed }; } finally { await T.close(); } };
+  for (let k = 0; k < times; k += 1) { const f = await one(); claim(fine(f), `FALLS: ${k + 1}: ${f.seen} pictures down to ${f.low.up?.toFixed(1)} m, ${f.bare} without land, ${f.holes} with a hole at the foot`); } if (times > 0) return; /* (what is rare: `--only FALLS`, several of these side by side) */
   const [g, bad] = await Promise.all([grown(), PLANTS ? grown('plant') : null]); claim(g.out.length === 7 && g.out.every((q) => q.off === 0), `GROWN: squares of the page's own grower beside the bench's, levels ${g.out.map((q) => q.name[0]).join(', ')}: ${g.out.reduce((a, q) => a + q.off, 0)} numbers differ; ${g.out.map((q) => q.ms).join(', ')} ms`);
   if (bad) claim(bad.out.some((q) => q.off > 0), `  planted, one size of wood a kilometre wider: ${bad.out.reduce((a, q) => a + q.off, 0)} numbers differ`);
   const f = await one(); claim(fine(f) && f.low.up < 3 && f.grown.grown > 50 && f.failed.length === 0, `ANY: another living world (${f.w.kind ?? 'temperate'}, its sun ${f.w.heat.toFixed(2)}), by the wheel to ${f.low.up?.toFixed(1)} m in ${f.seen} pictures: ${f.bare} without land, ${f.holes} with a hole at the foot; ${f.grown.grown} squares grown on the way`);
-  if (PLANTS) { const b = await one(planted('any', 'const WAITS = 9;', 'const WAITS = 0;')); claim(!fine(b), `  planted, the fall not waiting for its land: ${b.holes} pictures with a hole at the foot`); }
+  // BURST: all that is grown comes free in one picture, as happens when a coarse square is the last to be done, and the threads that make it ready for the card take half a second.
+  const burst = (tag, cured) => { const o = planted(tag, 'if (S.l < least) {', 'if (least === 99) {'), at = path.join(o.trees.bad, 'app/lib/backdrops'), change = (file, from, to) => { const f = path.join(at, file), t = fs.readFileSync(f, 'utf8'); if (t.split(from).length !== 2) throw new Error(`not once in ${file}: ${from}`); fs.writeFileSync(f, t.replace(from, () => to)); };
+    change('starfieldplus/terrain/round/land-helper.ts', 't.onmessage = (e) => this.hear(e.data, k);', 't.onmessage = (e) => { setTimeout(() => this.hear(e.data, k), 500); };'); if (!cured) change(ON, 'Math.log(least), late);', 'Math.log(least));'); return o; };
+  const [s0, s1] = await Promise.all([one(burst('burst', true)), PLANTS ? one(burst('burst-off', false)) : null]); claim(fine(s0) && s0.low.up < 5000, `BURST: many levels grown come free at once: ${s0.seen} pictures down to ${s0.low.up?.toFixed(1)} m, ${s0.bare} without land, ${s0.holes} with a hole at the foot`); if (s1) claim(!fine(s1), `  planted, the fall not waiting for what is drawn: ${s1.holes} pictures with a hole at the foot, ${s1.bare} without land, down to ${s1.low.up?.toFixed(1)} m`);
+  if (PLANTS) { const b = await one(planted('any', 'Math.max(asked, Math.log(least), late);', 'asked;')); claim(!fine(b), `  planted, the fall not waiting for its land: ${b.holes} pictures with a hole at the foot`); }
 }
 module.exports = { serve, browser, thread, spoiled, claim, ROOT, many };
-if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); if (wants('ANY')) await any(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });
+if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); if (wants('ANY')) await any(); if (only?.includes('FALLS')) await any(6); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });

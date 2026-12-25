@@ -31,7 +31,7 @@ import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
 import { lookOf } from './starfieldplus/terrain/round/look';
 import { Near, type Part } from './starfieldplus/terrain/round/near';
 import { KNOBS, Round, tallAt, type Look, type Source } from './starfieldplus/terrain/round/round';
-import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
+import { CORE, EDGE, FACES, RADIUS, SIDE, STEPS as ACROSS, dot, nameOf, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
 import { inLight, whiteUnder } from './starfieldplus/terrain/sun-hue';
 import { HERE, STEPS, SUNLIGHT, airFrame, glowAt, glows, lit, sunlightAt } from './starfieldplus/terrain/sunair';
 import { turnBody } from './starfieldplus/turns';
@@ -236,6 +236,8 @@ const cross = (a: Three, b: Three): Three => [a[1] * b[2] - a[2] * b[1], a[2] * 
 const STAND = 1.7, FOOT = 12;
 /** THE FALL WAITS FOR ITS LAND: no lower than so many samples of the finest square there is of the place under one. (Lower, one would stand beside walls between fine land and coarse.) */
 const WAITS = 9;
+/** And no lower than so many samples of the piece that is drawn under one: well inside where that gives way to finer ones, so the land goes on coming in. */
+const DRAWN = 2.25;
 /** What the check and the films read, and may hold still. */
 export const SEEN: { eye: Eye | null; look: Look | null; round: Round | null; files: Files | null; camera: TerrainCamera | null; land: boolean; pictures: number; failed: string | null; dt: number | null } = { eye: null, look: null, round: null, files: null, camera: null, land: false, pictures: 0, failed: null, dt: null };
 
@@ -360,7 +362,9 @@ export function makeHand(key: LandKey, tell: (words: string, by: number) => void
       // (How low the hand has asked to be is kept, and gone to as the land comes in.)
       if (c.lhAim !== aimed) asked = c.lhAim > aimed ? c.lhAim : asked + c.lhAim - aimed;
       const finest = source?.finest(turned(on === prepared ? Q : SAME, c.g[0], c.g[1], c.g[2])) ?? 0, least = finest >= 8 ? c.floor : Math.max(c.floor, (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS);
-      asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least));
+      // (And for the land to be ON THE CARD: when several levels come free at once the aim would leap to the ground, while the piece still drawn under one is far coarser and can stand over the eye. It holds the fall up, and lifts nobody.)
+      const drawn = round?.drawn[0]?.node, late = drawn === undefined ? -Infinity : Math.min(aimed, Math.log((DRAWN * drawn.wide) / ACROSS / RADIUS));
+      asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least), late);
       // (No drift by itself down here, and a key on foot is a step, not a leap.)
       c.idle = Math.min(c.idle, 1);
       if (up < FOOT && c.held === null) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; } }
