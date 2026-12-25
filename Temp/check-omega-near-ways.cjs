@@ -24,6 +24,7 @@ const CLAIMS = {
   14: ['down to a world and up again by the wheel it stays day: no more than 3 rolls of 100 by night, and time does not jump where the ground\'s camera takes over', [`${SP}step-ground.ts`, "return nearly('way') ? Math.max(", 'return false ? Math.max(', "nearly('way') ? KEEP_CALM", 'false ? KEEP_CALM']],
   13: ['in the dust the sky off its plane is black, no haze all over; along the plane its band stands, and an eye that was shut opens to it', [`${SP}system-dust.ts`, 'const LEAST = { out: 0, within: 0.85 };', 'const LEAST = { out: 0, within: 0 };']],
   17: ['rolled in at empty places among the suns one never ends at a sun without light, nor stands still', ['cyclical/road.ts', 'sun.light * (1 - sun.dust) < UNSEEN', 'false', "|| (nearly('way') && visit.spot !== undefined && visit.heart === undefined)", '']],
+  18: ['the galaxy\'s heart is no mist: with one\'s back to it, inside its halo, nothing of it is in the sky', [`${SP}sky-band.ts`, 'const seen = (a[i] - ar) * through;', 'const seen = a[i] * through;', 'r[n] += (a[i] - ar) * through;', 'r[n] += a[i] * through;']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -244,16 +245,27 @@ function one(c, planted) {
   if (c === '17') {
     const told = []; let bad = 0;
     for (const which of ['middle', 'old']) {
-      const T = stand(which, small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now');
+      let T = null;
       for (let ride = 0; ride < 6; ride += 1) {
-        T.atSun(who.sun); T.point({ x: 150, y: 81 }); for (let n = 0; n < 60 && g.visit.zoom < Math.min(9000, T.St.zoomMost(g, g.visit, T.gv()) * 0.8); n += 1) { T.act('wheel-out'); T.go(4, 4); }
+        // (Once out of its galaxy an engine stays out: a new one then.)
+        if (T === null || T.state.rung !== 'galaxy') T = stand(which, small);
+        const { g, who } = T, Sn = T.K.at('starfieldplus/sun-now');
+        T.atSun(who.sun); T.point({ x: 150, y: 81 }); for (let n = 0; n < 60 && g.visit.zoom < Math.min(9000, T.St.zoomMost(g, g.visit, T.gv()) * 0.45); n += 1) { T.act('wheel-out'); T.go(4, 4); }
         g.visit.yaw += ride * 1.05; T.go(30, 30); T.point({ x: 60 + ride * 40, y: 40 + (ride % 3) * 40 });
-        for (let n = 0, last = 0, same = 0; n < 80 && g.visit.planet < 0 && same < 4 && (g.visit.spot !== undefined || g.visit.zoom >= 1.2); n += 1) { T.act('wheel-in'); T.go(40, 40); same = g.visit.zoom === last ? same + 1 : 0; last = g.visit.zoom; }
+        for (let n = 0, last = 0, same = 0; n < 80 && g.visit.planet < 0 && same < 4 && (g.visit.spot !== undefined || g.visit.zoom >= 1.2); n += 1) { T.act('wheel-in'); T.go(40, 40); if (T.state.rung !== 'galaxy') break; same = g.visit.zoom === last ? same + 1 : 0; last = g.visit.zoom; }
+        // (Pointed at another galaxy in the sky: it is gone to, and this one left.)
+        if (T.state.rung !== 'galaxy') { told.push(`${which} away`); continue; }
         const v = g.visit, sun = Sn.sunHere(g, v.system), still = v.spot !== undefined, dark = sun !== null && sun.light * (1 - sun.dust) < 0.05;
         if (still || dark) bad += 1; told.push(`${which} ${v.system}${still ? ' STANDS STILL' : dark ? ' DARK' : ''}`);
       }
     }
-    say(bad === 0, `${bad} of ${told.length} rides: ${told.join(', ')}`);
+    say(bad === 0 && told.filter((w) => !w.endsWith('away')).length > 8, `${bad} of ${told.length} rides: ${told.join(', ')}`);
+  }
+  if (c === '18') {
+    const T = stand('old', small), B = T.K.at('starfieldplus/sky-band'), M = T.K.at('starfieldplus/band-make'), Du = T.K.at('starfieldplus/system-dust'), He = T.K.at('starfieldplus/hearth'), U = T.K.at('starfieldplus/universe'), E = T.K.palette;
+    const heart = He.heartTable(He.inksAt((name) => E[name], 1), 'disc'), many = 6 * M.SIDE * M.SIDE, sky = { veil: new Float32Array(many).fill(1) }, camera = U.newCamera(); camera.focal = 330; camera.x = 0.19; camera.y = -0.06; const light = {};
+    for (const [name, yaw] of [['to it', -Math.PI / 2], ['away', Math.PI / 2]]) { camera.yaw = yaw; camera.pitch = 0; U.aimCamera(camera); const sheet = Du.faintSheet(null, 600, 324, 8); B.heartInto(sheet, sky, heart, camera, 1, 600, 324, 0.42); light[name] = Math.max(...sheet.r); }
+    say(light['to it'] > 40 && light.away < 1, `its light at the most (of 255): ${light['to it'].toFixed(0)} toward it, ${light.away.toFixed(0)} with one's back to it`);
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;
