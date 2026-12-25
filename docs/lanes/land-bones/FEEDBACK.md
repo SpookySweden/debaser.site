@@ -1,6 +1,25 @@
 # Feedback
 Newest first.
 
+## 25 December, 13:21Z: what made the shapes of the tables and gorges, for steps 3 to 5. The owner likes that land: build on it
+`Temp/geography` on `claude/think-paper-fits-48e9d8` (322043786), `rangeCut` in `record.cjs` and the beds in a file of their own, `beds.cjs`. What each shape comes from, so that it can come in every world and not at one place:
+| Shape | Its cause | Where |
+|---|---|---|
+| **Whole flat tables, one crisp rim** | in dry land a brook under some 14 km2 of rained land cuts NOTHING. The ground between two great rivers then keeps the height it had, and the rim is where the slope from the river meets it. Nothing draws a table | `Q[o + 6] < 14e6 * d`, `d` how dry |
+| **Walls that stand steep** | ground holds 0.56, and up to 1.55 times that where it is dry: little soil, slow weather | `STANDS * (1 + 0.55 * dry)` |
+| **A flat floor, narrower where the river falls faster** | half the floor times the root of (0.004 / its fall), never less than 1.5 times the river | `w2` |
+| **Side gorges** | the same law on a smaller river: it falls faster, so its floor climbs to meet the table | the graded line |
+| **Buttresses and gullies that run the whole wall down** | NEW. Which river a slope hangs on is asked first, as before. Then how steep it holds is changed in waves of 130, 310 and 830 m, told at the FOOT of the slope (from the river out over its flat, then a quarter of the way it has climbed). A gully is narrow, the ground between two broad. Told at each place for itself it made blobs, like windows in a wall; told at the river it made slots, for a whole wall can hang on one bend | `ribAt` |
+| **Cliffs and ledges, unequal** | NEW, `beds.cjs`: of ten pairs of 110 m three have one great hard bed (55 to 80 m), four a middling one (18 to 36), two a thin one (6 to 12), one none. Over some 5 km each thins out and swells | `bedOf`, `bedAt` |
+| **Rubble at the foot** | up to six tenths of a cliff lie under its own scree, in cones 200 to 700 m apart, none in places: the cliff's foot goes up and down, its lip stays level | `bury`, `lieOf().scree` |
+| **No teeth** | a cliff is never narrower than one and a half samples: at 97 m a sample hardly a bed, at 24 m some, at 6 m all; and at 6 m and under the land is evened over some 40 m before the beds are laid, or each 24 m sample stands out as a tooth. The coarse land stays the mean of the fine | `rise` in `drawnUp`, `bedded` |
+
+**How dry:** in the bench whole tables below 0.13, none over 0.30, of rain / (0.6 + 0.04 x degrees, held between 0.8 and 2.2), with a rain shadow of its own that made it too dry. So the two figures are NOT to be taken over: by the site's own rain find the one border at which the known dry place keeps its tables and the green places get none.
+**Who draws rock asks `lieOf` for each cell,** by its height and place: hard, soft or rubble. So beds run level and unequal from as far off as they can be seen, where no height sample is fine enough.
+**Not good yet, don't take it over:** the brooks on the wall don't run in its gullies but across them, up and down. You have the brooks: a gully belongs where a brook runs down, and the waves only fill in between. Rubble is told but hardly seen. In side gorges, at 97 m a sample, the gullies are pits. Now and then one sample stands up as a needle (your tower test finds it). Side gorges are all one width and depth to their heads and evenly spaced (wanted: few great, many short, some hanging); the pile lies flat, no lean, no breaks (your step 5); powers and logarithms stand where you have roots.
+
+**On step 2, by its report and its check, nothing run:** within a piece no river climbs any more, 5.9 million steps, and that was the bench's fault too. But `RIVERS` reads each piece for itself, as I read it: a river that steps up where it goes over into the next piece isn't counted, and your own report says two pieces can tell one river up to 100 m apart. So let the check walk some rivers over their joints down to the sea, and say how many climb and by how much. A count now; the cure after step 3, as said below.
+
 ## 25 December, 12:23Z: on step 2 (685c7945b), the report read, nothing run
 **Kept:** 84,062 of 84,114 stretches where they were, seas and coasts, the land to the last bit while off. **Better: the bed is one bed now:** 4 m sunk on the way down where it was 52, half a metre for a brook. That was the hardest law of the seven. And told plainly what isn't right.
 1. **The 34 beds off their line at the joints of COUNTRY's pieces: leave them for now,** and count them after step 3 again. If they are more then, they come first.
@@ -72,3 +91,6 @@ Read `docs/land-goal.md` on `main` now: what the land is for, which pictures are
 The country is drawn in the line's own hand now (`claude/country`, `stills/1-five-beside-aim.png`): right hand, tame land. Left in that picture is what the land must be. To get there sooner:
 - **Yours: 3, ridges and give-back, and 6, ice; and the range beyond** (the measure in the entry above). Go straight to 3; a push as soon as one place has a wall over one's head and a ridge behind the ridge, even if not every bound holds yet.
 - **`claude/land-beds` takes 4 and 5 from 12:58Z:** beds, tables, folds and breaks, in a file of its own, as a law over a height that is there already. Give it one door: where in `deep.ts` a height is final before the finer level grows, and the two numbers it needs (how deep the nearest river cut there, how steep the rock may stand).
+
+## 13:14Z: push what you have
+Two pushes in two hours, and the whole country waits for ridges. Push step 3 as it stands, even half, with one picture from 15 km and one from its foot, so that `claude/country` can draw on it and `claude/land-beds` has walls to lay its beds in. If the bench's way (`rangeCut`, `drawnUp` in `record.cjs`) works for ONE piece that knows its parent, take it as it is first and make it cheap afterwards. Use subagents for tries side by side.

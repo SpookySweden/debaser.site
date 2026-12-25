@@ -1,6 +1,6 @@
 import { createLocalId } from '../forum/ids';
 import { MOCK_MODERATION_KEY } from '../moderation/mock-moderation-repository';
-import { picturePath, pictureRefusal } from './files';
+import { picturePath, pictureRefusal, soundPath, soundRefusal } from './files';
 import { isLane } from './order';
 import { LIMITS, PICTURE_SHELVES, canEditShelf, canManage, canRead, canReadShelf, canRemove, cleanItem, cleanPerson, cleanProject, projectAddress, roleFor } from './rules';
 import type { ItemInput, OpenProject, Project, ProjectInput, ProjectItem, ProjectPerson, ProjectRepository, ProjectViewer, ShelfId } from './types';
@@ -23,7 +23,7 @@ function read(): Store {
   try {
     const saved = JSON.parse(window.localStorage.getItem(MOCK_PROJECTS_KEY) ?? 'null') as Partial<Store> | null;
     if (saved === null) return { projects: [], people: [], items: [] };
-    return { projects: saved.projects ?? [], people: saved.people ?? [], items: (saved.items ?? []).map((item) => ({ ...item, lane: item.lane ?? null, assignee: item.assignee ?? null, date: item.date ?? null, dateWords: item.dateWords ?? '' })) };
+    return { projects: saved.projects ?? [], people: saved.people ?? [], items: (saved.items ?? []).map((item) => ({ ...item, lane: item.lane ?? null, assignee: item.assignee ?? null, date: item.date ?? null, dateWords: item.dateWords ?? '', seconds: item.seconds ?? null })) };
   } catch {
     return { projects: [], people: [], items: [] };
   }
@@ -50,7 +50,7 @@ function writeFiles(files: Record<string, string>): void {
   try {
     window.localStorage.setItem(MOCK_FILES_KEY, JSON.stringify(files));
   } catch {
-    throw new Error('THIS BROWSER COULD NOT KEEP THE PICTURE.');
+    throw new Error('THIS BROWSER COULD NOT KEEP THE FILE.');
   }
 }
 
@@ -182,6 +182,16 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       return { file, thumb };
     },
 
+    async fileSound(projectId, sound) {
+      const held = seen(read(), projectId);
+      if (held === null || !canEditShelf(held.project, held.person, viewer, 'music')) throw refuse();
+      const why = soundRefusal(sound);
+      if (why !== null) throw refuse(why);
+      const file = soundPath(projectId, sound.type);
+      writeFiles({ ...readFiles(), [file]: await dataAddress(sound) });
+      return file;
+    },
+
     pictureUrl(path) {
       return readFiles()[path] ?? '';
     },
@@ -257,6 +267,9 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       const clean = cleanItem(shelf, input);
       if (!clean.ok) throw refuse(clean.why);
       const picture = input.picture;
+      const sound = input.sound;
+      if ((shelf === 'music') !== (sound !== undefined)) throw refuse('CHOOSE A SOUND FILE.');
+      if (sound !== undefined && !sound.file.startsWith(`${projectId}/music/`)) throw refuse();
       const assignee = clean.value.assignee ?? null;
       if (assignee !== null && !onProject(store, projectId, assignee)) throw refuse('THAT PERSON IS NOT ON THE PROJECT.');
       if (PICTURE_SHELVES.includes(shelf) !== (picture !== undefined)) throw refuse('CHOOSE A PICTURE.');
@@ -275,7 +288,8 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
         assignee,
         date: clean.value.date ?? null,
         dateWords: clean.value.dateWords ?? '',
-        file: picture?.file ?? null,
+        seconds: sound?.seconds ?? null,
+        file: picture?.file ?? sound?.file ?? null,
         thumb: picture?.thumb ?? null,
         position: rows.reduce((most, row) => Math.max(most, row.position), 0) + 1,
         addedById: viewer!.id,
