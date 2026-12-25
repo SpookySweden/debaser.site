@@ -26,6 +26,8 @@ jobs:
     needs: plan
     strategy:
       fail-fast: false
+      # (Of the 40 for everybody no run has more than 16 at a time: a short proof before a push gets through beside whole suites, 2026-12-25.)
+      max-parallel: 16
       matrix:
         include: ${{ fromJson(needs.plan.outputs.jobs) }}
     name: ${{ matrix.name }}

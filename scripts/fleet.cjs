@@ -18,6 +18,8 @@
  * Checks named in fleet-windows.json need Windows: they go together on one Windows computer, one of the --shards.
  * What must stay at home: the database, the live site, .env, Luke's own programs, and a verdict on speed.
  * A check that is red is asked of main as well, at the commit you started from, by itself: RED ON MAIN TOO names those that are not yours (--no-main: don't ask). On 25 December one red of main's stopped 11 of 15 whole runs.
+ * Types, lint and plants go three to a computer, each in a copy of the tree of its own (scripts/fleet-pack.cjs); --pack does so with every step that can share: for steps that say yes or no, never for one that
+ * times something. --single: one step a computer, as before. A run has at most 16 computers at a time, so that a short one gets through.
  * An older send of the same (this worktree, this GROUP, the same steps, a state this one is built on) is let go, and so is one whose waiter is gone (--beside: leave the older one running).
  * Exit: 0 all passed, 1 something failed, 2 refused or not run.
  */
@@ -26,6 +28,7 @@ const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('
 const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
 const { markOf, notes, replaced } = require('./fleet-forgotten.cjs');
+const { apart, order, pack } = require('./fleet-pack.cjs');
 const { readPlan, spread } = require('./fleet-spread.cjs');
 const { fill } = require('./fleet-index.cjs');
 
@@ -91,7 +94,11 @@ function shards(want, count) {
   return jobs;
 }
 
-const jobs = commands.map((command) => ({ name: command.slice(0, 90), command }));
+const packed = flags.includes('--single') || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
+const jobs = packed.map((list) => (list.length === 1 ? { name: commands[list[0]].slice(0, 90), command: commands[list[0]] } : { name: `${list.length} together: ${commands[list[0]].slice(0, 60)}`, command: order(list.map((i) => commands[i])) }));
+if (packed.length < commands.length) console.log(`fleet: ${commands.length} steps on ${packed.length} computers (three side by side where they can share; --single: one each)`);
+/** What was asked for, by the name of its job: several where they go together. */
+const stepsOf = new Map(jobs.map((job, k) => [job.name, packed[k].map((i) => commands[i])]));
 const wantChecks = opt('--checks', null);
 if (wantChecks) jobs.push(...shards(wantChecks, Math.max(1, Math.min(36, Number(opt('--shards', wantChecks === 'all' ? 24 : 4))))));
 const sayHome = () => { if (atHome.length) console.log(`fleet: NOT JUDGED HERE, run at home through heavy-step (${atHome.length}): ${atHome.join(',')}`); };
@@ -217,18 +224,27 @@ mkdirSync(out, { recursive: true });
 const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000);
 const real = list.filter((job) => job.name !== 'plan');
 bad = plan.length - real.length;
+let asked = plan.length - real.length;
 const took = {};
 const reds = [];
 for (const job of real) {
   const text = (await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
-  const file = join(out, `${job.name.replace(/[^\w-]+/g, '-').slice(0, 60)}.log`);
+  const together = stepsOf.get(job.name) ?? [];
+  const parts = together.length > 1 ? apart(text, together.length).map((part, n) => ({ ...part, name: together[n].slice(0, 90) })) : [{ name: job.name, text, ok: job.conclusion === 'success', seconds: secs(job) }];
+  if (parts.length > 1) bad += parts.filter((part) => !part.ok).length;
+  else if (!parts[0].ok) bad += 1;
+  asked += parts.length;
+  for (const part of parts) tell(part, job);
+}
+function tell({ name: called, text, ok, seconds }, job) {
+  let file = join(out, `${called.replace(/[^\w-]+/g, '-').slice(0, 60)}.log`);
+  // (Two steps may begin alike: neither writes over the other.)
+  for (let n = 2; existsSync(file); n += 1) file = file.replace(/(-\d+)?\.log$/, `-${n}.log`);
   writeFileSync(file, text);
   for (const [, name, s] of (text.match(/^TIMES .*$/m)?.[0] ?? '').matchAll(/(check-[\w-]+\.cjs) (\d+)/g)) took[name] = Number(s);
-  const ok = job.conclusion === 'success';
-  if (!ok) bad += 1;
   if (!ok && /^FAIL check-/m.test(text)) redJobs += 1;
   if (!ok) reds.push(...[...text.matchAll(/^FAIL (check-[\w-]+\.cjs)/gm)].map(([, name]) => name));
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${job.name} (${secs(job)} s${ok ? '' : `, ${job.conclusion}`})${ok ? '' : `  log: ${relative(ROOT, file).replace(/\\/g, '/')}`}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${called} (${seconds} s${ok ? '' : `, ${job.conclusion}`})${ok ? '' : `  log: ${relative(ROOT, file).replace(/\\/g, '/')}`}`);
   if (!ok) {
     const at = text.lastIndexOf('##[error]Process completed');
     const lines = text.slice(0, at === -1 ? undefined : at).trimEnd().split('\n');
@@ -247,7 +263,8 @@ if (flags.includes('--learn') && Object.keys(took).length) {
 }
 if (real.some((job) => job.conclusion === 'cancelled')) console.log('fleet: CANCELLED jobs say nothing: a newer send of the same took its place, or they took too long');
 sayHome();
-console.log(`fleet: ${real.length - bad >= 0 ? plan.length - bad : 0} of ${plan.length} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
+if (flags.includes('--pack')) console.log('fleet: steps shared their computers: times in these logs do not count');
+console.log(`fleet: ${asked - bad} of ${asked} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
 process.exitCode = bad === 0 ? 0 : 1;
 if (reds.length && !flags.includes('--no-main')) await askMain([...new Set(reds)]);
 })().catch((error) => giveUp(`the waiting failed: ${error.message}`));
