@@ -15,7 +15,7 @@ import { STEPS, emberOf, type Book } from './book';
 import { END } from './sun-fate';
 
 /** THE SWITCH. `reach`: how far from a cloud's middle one still lights it (in halves of its block; it is one itself). */
-export const DEAD_LAMPS = { on: false as boolean, reach: 1.6 };
+export const DEAD_LAMPS = { on: true as boolean, reach: 1.6 };
 
 const smooth = (t: number): number => {
   const k = Math.max(0, Math.min(1, t));
