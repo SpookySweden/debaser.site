@@ -8,6 +8,8 @@
  *   back    dived into a galaxy and home again: not one cell but the ticks round the galaxy you have been in, which are yours alone.
  *   list    LEFT, known and not mended: the list of the hour's meetings takes a page some nine seconds to make (1 to 2 s of work, in bites between the pictures), and till then its map
  *           has no meetings: no marks, the two of a meeting where they would be alone. Held to its number, and red if that grows (`LIST`).
+ *   depth   in a galaxy, at a sun with its worlds, by a world's ground, all looking from one place: one who came a minute ago (30 pictures a second) beside one who came 20 s ago.
+ *           In the galaxy not one cell; the others are LEFT too, each held to its number (`DEPTHS`): what glows on behind a thing that moves, and the clouds' samples, a quarter a picture.
  * Broken on purpose at the end of every run (PLANTS): each must fail, at the part named. The first is a time counted from the page's opening.
  *   node Temp/check-same-for-all.cjs [--no-plants] [--only map:10:32]          about two minutes, four side by side
  */
@@ -28,13 +30,17 @@ const PLANTS = {
   'a hole as it was when first looked at': ['map:60:32.1', 'cyclical/hole-look.ts', 'const t = bucket * BUCKET;', 'const t = now;'],
   'the threads behind after a galaxy': ['back', D, '  const away = follows(view) && (f - kept.at) * MOMENTS > 0.5;', '  const away = slept;'],
   'a slow page a moment behind for good': ['slow', D, 'own.next.bucket < field.bucket && !own.missed', 'own.next.bucket < field.bucket && false', D, 'bites = Math.max(2, Math.min(COMES.most, Math.round((apart * 90) / 1000)));', 'bites = 2;'],
+  'a galaxy by its own time': ['depth:galaxy', 'starfieldplus/same-for-all.ts', '{ on: true as boolean }', '{ on: false as boolean }'],
+  'worlds by their own time': ['depth:system', 'starfieldplus/same-for-all.ts', '{ on: true as boolean }', '{ on: false as boolean }'],
   'the view of the opening kept': ['map:10:20', 'cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'],
   'a page that slept left behind': ['map:60:20', D, 'slept = follows(view)', 'slept = false && follows(view)'],
   'a moved view taken home': ['view', 'cyclical/sim.ts', 'was === k || to.z !== 1 / was', 'was === k'],
 };
 /** Cells (of 300 x 162, at 20:00) that a page without the list has otherwise. */
 const LIST = 620;
-const PARTS = [...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view', 'slow', 'back', 'list'];
+/** Cells of 300 x 162 (22,317, 5,322 and 48,600 of them lit): on 25 December 0, 51 and 1,943. */
+const DEPTHS = { galaxy: 0, system: 60, ground: 2000 };
+const PARTS = [...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view', 'slow', 'back', 'list', ...Object.keys(DEPTHS).map((place) => `depth:${place}`)];
 const [only, plant] = [arg('--only'), arg('--plant')];
 
 if (only === null) {
@@ -86,6 +92,10 @@ if (only === null) {
       assert.equal(d.cells, 0, `${at}:00 of ${minutes} minutes, ${name}: ${d.cells} of ${d.lit} lit cells differ from one who came ${SOON} s ago`);
       console.log(`${at}:00 of ${minutes} minutes, ${name}: 0 of ${d.lit} lit cells differ`);
     }
+  } else if (part === 'depth') {
+    const [cells, lit] = require('./same-for-all/depths.cjs').depth(a, { plants: plants.map((p) => [...p]) });
+    assert.ok(cells <= DEPTHS[a], `${a}: ${cells} of ${lit} lit cells differ, ${DEPTHS[a]} at the most till now`);
+    console.log(`${DEPTHS[a] === 0 ? '' : 'LEFT: '}${a}: ${cells} of ${lit} lit cells differ (${DEPTHS[a]} at the most)`);
   } else if (part === 'slow') {
     const big = { w: 600, h: 323, ...listed };
     const d = B.differ(see(60, 32, { before: SOON, ...big }).px, see(60, 32, { before: 700, far: 12, farFps: 1, ...big }).px, 600, 323);
