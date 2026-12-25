@@ -51,6 +51,8 @@ Smother holds with the law on. The flight in holds with `near` (11.9 of 12). Wit
 
 `nebula-body/claims.cjs` says the same with `near` on as off: 2 of 5, the same three red.
 
+The rest of the proof: `npm run verify` passes. Of the 137 checks the change could touch, the 26 that deal with the clouds or the sky they stand in were run, and 24 pass. Two are red, `check-cyclical-dive` and `check-starfieldplus`: both time themselves, and both are as red on untouched `main` on this rented computer (17.0 ms there, 16.3 here, 12 allowed). Judge them alone at home. **Most of the other 111 were not run.**
+
 ## What it costs
 My guess beforehand: laying a cloud in depths takes about twice as long, so 3 to 5 ms more on a picture full of cloud. On the rented computer, which is **no verdict**, at 384 x 216 the middle picture is 0.2 to 0.8 ms slower; one in twenty at most 3 ms slower. The helper takes about as long as for today's picture; a finer one (700 dots, twice the work) is made only at rest and in pieces.
 
