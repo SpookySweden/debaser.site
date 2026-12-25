@@ -317,7 +317,9 @@ export function fallTo(hole: BlockHole, g: number, left: number): void {
  * The block at a moment: every galaxy still to be seen (x, y, z, and its reach; z from -D/2 to D/2), its step on the map's inks, how much of its
  * light the coming edge leaves it (255 all), its kind, its box and its number in `BlockLife`; and the holes off the first cut (x, y, z, mass, how much of each is there).
  */
-export type BlockPlaces = { count: number; x: Float32Array; y: Float32Array; z: Float32Array; reach: Float32Array; ink: Uint8Array; light: Uint8Array; kind: Uint8Array; cell: Int32Array; who: Int32Array; holes: Float32Array };
+/** How far each thing goes until the next answer: added to its place bit by bit, so that it glides and never hops with all the others. */
+export type Moves = { x: Float32Array; y: Float32Array; z: Float32Array };
+export type BlockPlaces = { /** (An answer's own; none: they stand.) */ moves?: Moves; /** The holes' as well, three numbers each. */ holeMoves?: Float32Array; count: number; x: Float32Array; y: Float32Array; z: Float32Array; reach: Float32Array; ink: Uint8Array; light: Uint8Array; kind: Uint8Array; cell: Int32Array; who: Int32Array; holes: Float32Array };
 /** Numbers a hole has in `BlockPlaces.holes`. */
 export const HOLE_STRIDE = 5;
 /** The arrays of an answer, to be handed over whole. */

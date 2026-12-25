@@ -265,10 +265,10 @@ part('room', () => {
   const plain = { ...dust, order: { luck: dust.order.luck, from: null } };
   let [worst, lit] = [0, 0];
   for (const [angle, y, z, thicker, moving, only] of [[0, 0.25, 0, 0, 0, false], [3, 0.25, 0, 0, 1, false], [31, 0.25, 0, 0, 1, false], [45, 0.1, 0.12, 0, 0, true], [90, 0.4, -0.2, 0, 1, false], [133, 0.25, 0.05, 0, 0, false], [215, 0.02, 0.24, 0.05, 1, false], [300, 0.31, 0, 0.2, 0, false]]) {
-    const look = { a: (angle * Math.PI) / 180, x: 0.5, y, z, thicker, open: M.openWith(angle, 1 + (thicker * 11) / 0.23, z), moving, rings: true, only, pivot: -1 };
+    const look = { a: (angle * Math.PI) / 180, x: 0.5, y, z, thicker, open: M.openWith(angle, 1 + (thicker * 11) / 0.23, z), moving, rings: true, only, pivot: -1, line: 0, at: 0.6 };
     const [a, b] = [M.newRoom(), M.newRoom()];
-    M.paintRoom(a, { cosmos, places, order, dust, spacing }, look, chart, e.palette, env);
-    M.paintRoom(b, { cosmos, places: { ...places }, order: { luck: order.luck, from: null }, dust: plain, spacing }, look, chart, e.palette, env);
+    M.paintRoom(a, { cosmos, places, order, dust, spacing, f: 0, to: 1 }, look, chart, e.palette, env);
+    M.paintRoom(b, { cosmos, places: { ...places }, order: { luck: order.luck, from: null }, dust: plain, spacing, f: 0, to: 1 }, look, chart, e.palette, env);
     worst += off(a.best, b.best);
     lit += a.best.reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
   }

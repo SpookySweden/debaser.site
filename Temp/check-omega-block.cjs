@@ -12,6 +12,8 @@
  *     what stays still is the screen's middle or the universe's;
  *     let: depth comes by itself, as much as the picture bears (looked for anew here, in pictures of every thickness), slowly, more in a turn; nothing lit goes
  *     out or changes colour by it;
+ *     glide: from picture to picture no more cells change than in those round it, at rest, turning, settling, and on a cut that is a map: nothing hops with all the
+ *     others (Luke saw it at once in a film whose mean said it did not);
  *  5. more: all twelve cuts are as much as the whole block holds, at any angle, evenly from row to row (no seam); never near white;
  *  6. when: it turns from 4:48 to 51:00 of an hour's cycle, and comes home by itself after;
  *     esc: turned, ESC is B; on the map it is the sky's own, and brings you out of a galaxy, with motion on and off;
@@ -26,7 +28,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { rigid: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { rigid: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -54,6 +56,11 @@ const PLANTS = {
   climbs: ['block.ts', 'const sinks = b.stirred > 0 &&', 'const sinks = false &&'],
   // (`quick`: the turning room's quick way forgets the light behind the cut.)
   quick: ['block-room.ts', 'if (lit > most) most = lit;', ''],
+  // NOTHING HOPS: the next sheet taken all at once; everything drawn where it was last heard of; a cut's galaxies standing till it is filled again; the dwarfs' glitter not told of while it turns.
+  hops: ['block-room.ts', 'takeNext(sheet, things, now, whole || !sheet.ready, first)', 'takeNext(sheet, things, now, true, first)'],
+  late: ['block-room.ts', '(to > f ? Math.min(2, Math.max(0, (now - f) / (to - f))) : 0)', '(to > f ? 0 * now : 0)'],
+  stands: ['block-cut.ts', 'const goes = (goX !== 0 || goY !== 0) && g > AT_ONCE;', 'const goes = false && g > until;'],
+  dull: ['block.ts', 'if (b.off >= 1) sparkleOn(things.cosmos, env);', ''],
   // Words longer than the page has room for on one line.
   long: ['block-words.ts', "' BACK'", "' BACK, SO FAR ROUND THAT IT IS NEARLY WHERE IT WAS BEFORE'"],
   // The block named before the sky, so that the builder cuts the sky up for everybody.
@@ -592,14 +599,22 @@ part('let', () => {
   }
   // The sheet made a part a picture is the one made at once.
   run.draw();
-  const { is } = run.b.sheet;
-  const once = { ...is, deep: is.deep.slice(), ink: is.ink.slice() };
   // (It is, when the helper has told anew where everything is.)
   run.b.places = { ...run.b.places };
   for (let k = 0; k < 40; k += 1) run.draw();
-  const again = run.b.sheet.is;
-  ok(again.deep !== is.deep || again.ink !== once.ink, 'told anew where everything is, the sheet is made again as the pictures go by');
-  ok(once.deep.every((d, i) => d === again.deep[i]) && once.ink.every((v, i) => v === again.ink[i] || once.deep[i] === Infinity), 'and in parts it is the same sheet');
+  {
+    const { over, goal } = run.b.sheet;
+    const lies = goal.deep.reduce((sum, d) => sum + (d === Infinity ? 0 : 1), 0);
+    ok(over.on && run.b.sheetAt === run.b.places && lies > 20000, `told anew where everything is, the sheet for the end of its way is made as the pictures go by (${lies} cells)`);
+    // (The same places, as if that end were now.)
+    const { f, to } = run.b.places;
+    const now = run.state.cosmos.rails.f;
+    Object.assign(run.b, { places: { ...run.b.places, f: now - (to - f), to: now }, sheet: M.newSheet(), sheetOf: '' });
+    run.draw();
+    const { is } = run.b.sheet;
+    const others = goal.deep.reduce((sum, d, i) => sum + (d !== is.deep[i] || (d !== Infinity && goal.ink[i] !== is.ink[i]) ? 1 : 0), 0);
+    ok(others < lies / 5000, `and in parts it is the same sheet as made at once (${others} cells otherwise)`);
+  }
   // The map with depth in it is still the map in the hand.
   const at = turned();
   go(at, 600);
@@ -651,6 +666,61 @@ part('let', () => {
     }
     ok(lit > 5000 && there / lit > 0.995, `and each of them stands where the block has a galaxy (${there} of ${lit})`);
   }
+  B.DEPTH.quick = 0;
+});
+
+/* ---------------------------------------------------------------- 5b. nothing hops with all the others */
+part('glide', () => {
+  B.DEPTH.quick = QUICK;
+  const [run, plain] = [turned(), sky(e, { engine: V.surveyEngine })];
+  plain.step(2);
+  plain.act('survey');
+  plain.step(100);
+  // (The same steps at the same moments: they have one clock between them.)
+  const both = () => {
+    const at = e.clock.now;
+    plain.step(2);
+    e.clock.now = at;
+    run.step(2);
+  };
+  const far = (p, q) => Math.max(...[0, 8, 16].map((by) => Math.abs(((p >>> by) & 255) - ((q >>> by) & 255))));
+  /** How many cells change by more than 40 of 255. */
+  const changed = (p, q) => {
+    let n = 0;
+    for (let i = 0; i < p.length; i += 1) if (p[i] !== q[i] && far(p[i], q[i]) > 40) n += 1;
+    return n;
+  };
+  // Thirty pictures a second: till the depth is in; five seconds at rest; three turning; four settling; five on the new cut.
+  for (let k = 0; k < 300; k += 1) {
+    both();
+    run.draw();
+  }
+  let [was, own] = [run.draw(), plain.draw()];
+  const rows = [];
+  const [turns, stops, settled, ends] = [150, 240, 360, 510];
+  for (let k = 0; k < ends; k += 1) {
+    if (k === turns) run.act(BLOCK.turn);
+    if (k === stops) run.act(BLOCK.turnStop);
+    both();
+    const [now, sky1] = [run.draw(), plain.draw()];
+    rows.push([changed(was, now), changed(own, sky1)]);
+    [was, own] = [now, sky1];
+  }
+  // (Now and then the map's own galaxies do so without the block: that much more is let pass.)
+  const itself = Math.max(...rows.map(([, n]) => n));
+  const usual = (k) => {
+    const round = rows.map(([n], j) => [n, j]).filter(([, j]) => j !== k && Math.abs(j - k) <= 6).map(([n]) => n).sort((a, b) => a - b);
+    return round[round.length >> 1];
+  };
+  for (const [name, from, to] of [['at rest on the map, with depth', 0, turns], ['turning and settling', turns, settled], ['at rest on the new cut', settled, ends]]) {
+    let [worst, at] = [-Infinity, from];
+    for (let k = from; k < to; k += 1) {
+      const over = rows[k][0] - 2 * usual(k) - 40 - itself;
+      if (over > worst) [worst, at] = [over, k];
+    }
+    ok(worst <= 0, `${name}: no picture in which many change at once (the most, picture ${at}: ${rows[at][0]} cells, where ${usual(at)} are usual; the sky alone has up to ${itself})`);
+  }
+  ok(run.b.cut !== null && run.b.cuts > 1.4, '(and it was a cut made into a map, with depth)');
   B.DEPTH.quick = 0;
 });
 

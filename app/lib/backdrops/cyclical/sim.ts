@@ -1974,6 +1974,14 @@ function setSparkle(state: CyclicalState, env: EngineEnv, real: number): void {
   SPARKLE.calm = env.still === true || speedNow(clock, real) > 1 || gliding(clock, real);
 }
 
+/** The sparkle's moment moved on in a picture that this file does not draw (`block.ts`, turning): else it would stand still, and leap when the map is back. */
+export function sparkleOn(state: CyclicalState, env: EngineEnv): void {
+  const { clock } = state.root.sandbox;
+  const real = CYCLICAL_CLOCK.now();
+  SPARKLE.moment = momentOf(state);
+  SPARKLE.calm = env.still === true || speedNow(clock, real) > 1 || gliding(clock, real);
+}
+
 /**
  * UV1a: what a stamp reads its colours from. `light`/`floor` are `drawDeep`'s (a galaxy's light against the floor), `heat` the stirring.
  */

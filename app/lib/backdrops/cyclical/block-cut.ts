@@ -6,7 +6,8 @@ import { isHomePatch } from './galaxies';
 import { forgetDwarfs } from './dwarfs';
 import { keepLifts, liftsOf } from './lift';
 import { highPatchOf, keepPlaces, placesOf } from './places';
-import { CYCLICAL_SEED, FALL, H, hash, keepPatchRails, LAG, newState, patchAt, patchRailsOf, stateAt, webPlaceAt, type Cycle, type HolePlaces, type RailState, type Species } from './rails';
+import { universeTime } from './cycle';
+import { carriedAt, CYCLICAL_SEED, FALL, H, hash, keepPatchRails, LAG, movesAt, newState, patchAt, patchRailsOf, stateAt, webPlaceAt, type Cycle, type HolePlaces, type RailState, type Species } from './rails';
 import { forgetBand } from './rim-look';
 import { keepCut, traitsOf } from './sim';
 
@@ -22,8 +23,8 @@ import { keepCut, traitsOf } from './sim';
  * - Each galaxy's height over the map (`lift.ts`) is how far it truly stands off the cut.
  * - The holes are the map's, in their order, then the block's; one off the cut weighs nothing there, so it is not drawn.
  *
- * It stands still: it is filled again every few seconds while it is looked at whole (`fillCut`, the same arrays, each galaxy in the
- * same place), and left alone once somebody has gone in.
+ * Everything on it goes on along its own way, as the map's do (`put`): filled again every few seconds while it is looked at whole (`fillCut`,
+ * the same arrays), each is found where it has come to, and nothing hops. It is left alone once somebody has gone in.
  */
 export type CutMap = { cycle: Cycle & HolePlaces; rails: RailState; of: Cycle & HolePlaces; slice: Slice; /** Which box each number holds (-1: the map's own, or none). */ cells: Int32Array; slots: Map<number, number>; free: number[] };
 
@@ -33,9 +34,16 @@ const AT_ONCE = 1e-6;
 const NOT_HERE = -1;
 
 const still = (m: Species, n = m.n): Species => ({ n, cols: m.cols, rows: m.rows, qx: new Float32Array(n), qy: new Float32Array(n), px: new Float32Array(n), py: new Float32Array(n), d1: new Float32Array(n).fill(AT_ONCE), d2: new Float32Array(n).fill(AT_ONCE), ex: new Float32Array(n), ey: new Float32Array(n), slide: new Float32Array(n) });
-function put(m: Species, i: number, x: number, y: number): void {
-  m.px[i] = (x - m.qx[i]) / AT_ONCE;
-  m.py[i] = (y - m.qy[i]) / AT_ONCE;
+/** Thing `i` at (x, y) when the growth is `g`, and from there on at so much a growth (`goX`, `goY`), until `until`. */
+function put(m: Species, i: number, x: number, y: number, goX = 0, goY = 0, g = 0, until = Infinity): void {
+  const goes = (goX !== 0 || goY !== 0) && g > AT_ONCE;
+  const back = goes ? g - AT_ONCE : 0;
+  m.px[i] = (x - goX * back - m.qx[i]) / AT_ONCE;
+  m.py[i] = (y - goY * back - m.qy[i]) / AT_ONCE;
+  m.ex[i] = goes ? goX : 0;
+  m.ey[i] = goes ? goY : 0;
+  m.d2[i] = goes ? until : AT_ONCE;
+  m.slide[i] = goes ? 1 : 0;
 }
 
 /** A galaxy's seed off the first cut, by its box: the same from every cut. */
@@ -140,6 +148,13 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
   const wasTraits = traitsOf(map);
   const { lift, web, holes: holeLift } = liftsOf(cycle);
   const mid = H / 2;
+  // (How far the growth is that each kind runs on: now, and when the slice was cut.)
+  const [tNow, tThen] = [rails.t, universeTime(slice.f)];
+  const grown = carriedAt(map.n, Math.max(0, tNow - LAG));
+  const grownThen = carriedAt(map.n, Math.max(0, tThen - LAG));
+  const grainsThen = carriedAt(map.n, tThen);
+  const holesNow = movesAt(map.n, tNow);
+  const holesThen = movesAt(map.n, tThen);
 
   // The newcomers' numbers: the same as before for those that were here.
   const now = new Set<number>();
@@ -155,9 +170,14 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
     if (cells[i] >= 0) continue;
     const patch = patchAt(matter.qx[i], matter.qy[i]);
     let [x, y] = [rails.matterX[i], rails.matterY[i]];
+    // (Its own way on the map: to its thread, or along it, or at rest there.)
+    const own1 = map.matter;
+    const leg = grown < own1.d1[i] ? 1 : grown < own1.d2[i] ? 2 : 0;
+    let [goX, goY, until] = leg === 1 ? [own1.px[i], own1.py[i], own1.d1[i]] : leg === 2 ? [own1.ex[i] * own1.slide[i], own1.ey[i] * own1.slide[i], own1.d2[i]] : [0, 0, 0];
     if (map.by[i] === BY_HOLE && map.swallow[i] > rails.t && map.swallow[i] - rails.t < FALL) {
       // (Falling into its hole: from where it falls. These rails take it on.)
       ({ x, y } = webPlaceAt(map, matter.qx[i], matter.qy[i], Math.max(0, rails.t - LAG)));
+      goX = goY = until = 0;
     }
     const here = ownOn({ cycle: map, rails }, i, c, s, turn);
     const high = VW[1];
@@ -176,8 +196,8 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
       to.swallow[k] = here ? from.swallow[k] : NOT_HERE;
       to.by[k] = here ? from.by[k] : BY_EDGE;
     }
-    put(matter, i, x, mid + v);
-    put(lives, patch, x, mid + v);
+    put(matter, i, x, mid + v, goX, goY * c, grown, until);
+    put(lives, patch, x, mid + v, goX, goY * c, grown, until);
   }
 
   // The newcomers.
@@ -204,8 +224,8 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
       to.swallow[k] = galaxies.swallow[j];
       to.by[k] = galaxies.by[j];
     }
-    put(matter, i, galaxies.x[j], mid + galaxies.v[j]);
-    put(lives, patch, galaxies.x[j], mid + galaxies.v[j]);
+    put(matter, i, galaxies.x[j], mid + galaxies.v[j], galaxies.goX[j], galaxies.goV[j], grownThen);
+    put(lives, patch, galaxies.x[j], mid + galaxies.v[j], galaxies.goX[j], galaxies.goV[j], grownThen);
   }
 
   // The dust: as much as there is room for.
@@ -213,7 +233,7 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
   const grains = Math.min(goo.n, dust.count);
   for (let i = 0; i < goo.n; i += 1) {
     const here = i < grains;
-    if (here) put(goo, i, dust.x[i], mid + dust.v[i]);
+    if (here) put(goo, i, dust.x[i], mid + dust.v[i], dust.goX[i], dust.goV[i], grainsThen);
     cycle.gooOwner[i] = here ? dust.owner[i] : 0;
     cycle.gooSwallow[i] = here ? dust.swallow[i] : NOT_HERE;
     cycle.gooBy[i] = here ? dust.by[i] : BY_EDGE;
@@ -228,7 +248,9 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
     if (k < known) {
       seatOn(c, s, turn, rails.holeY[k], 0);
       on = Math.abs(VW[1]) < HALF_CUT;
-      cycle.hx[k * 2] = rails.holeX[k];
+      cycle.hx[k * 2 + 1] = map.hx[k * 2 + 1];
+      cycle.hy[k * 2 + 1] = map.hy[k * 2 + 1] * c;
+      cycle.hx[k * 2] = rails.holeX[k] - holesNow * cycle.hx[k * 2 + 1];
       cycle.joins[k] = map.joins[k];
       hole.mass0 = on ? map.holes[k].mass0 : 0;
       cycle.takes[k] = on ? map.takes[k] : NONE;
@@ -236,17 +258,20 @@ export function fillCut(cut: CutMap, first: { cycle: Cycle & HolePlaces; rails: 
     } else {
       VW.set([list.at[j + 1], list.at[j + 2]]);
       on = Math.abs(VW[1]) < HALF_CUT;
-      cycle.hx[k * 2] = list.at[j];
+      cycle.hx[k * 2 + 1] = list.at[j + 7];
+      cycle.hy[k * 2 + 1] = list.at[j + 8];
+      cycle.hx[k * 2] = list.at[j] - holesThen * list.at[j + 7];
       cycle.joins[k] = list.at[j + 6];
       hole.mass0 = on ? list.at[j + 3] : 0;
       cycle.takes[k] = cycle.feeds[k] = on ? list.takes.subarray(list.from[k - known], list.from[k - known + 1]) : NONE;
     }
     // (One that is on no copy of the cut at all stands at its middle, unseen.)
-    cycle.hy[k * 2] = mid + (Number.isFinite(VW[1]) ? VW[0] : 0);
+    if (!Number.isFinite(VW[1])) cycle.hy[k * 2 + 1] = 0;
+    cycle.hy[k * 2] = mid + (Number.isFinite(VW[1]) ? VW[0] : 0) - (k < known ? holesNow : holesThen) * cycle.hy[k * 2 + 1];
     holeLift[k] = Number.isFinite(VW[1]) ? -Math.max(-D / 2, Math.min(D / 2, VW[1])) : 0;
     if (lives.drawn !== null) {
-      lives.drawn.coast.x[k] = cycle.hx[k * 2];
-      lives.drawn.coast.y[k] = cycle.hy[k * 2];
+      lives.drawn.coast.x[k] = cycle.hx[k * 2] + holesNow * cycle.hx[k * 2 + 1];
+      lives.drawn.coast.y[k] = cycle.hy[k * 2] + holesNow * cycle.hy[k * 2 + 1];
     }
   });
   forgetBand(cycle);

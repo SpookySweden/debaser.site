@@ -1,8 +1,8 @@
-import { makeCycle, type Cycle, type HolePlaces } from './rails';
+import { H, makeCycle, W, type Cycle, type HolePlaces } from './rails';
 import { inOrder, orderOf, type Order } from './block-bins';
-import { dustAt, makeDust, type BlockDust } from './block-dust';
-import { makeFields } from './block-fields';
-import { arraysOf, makeLife, placesAt, type BlockLife, type BlockPlaces } from './block-life';
+import { dustAt, makeDust, type BlockDust, type DustPlaces } from './block-dust';
+import { D, makeFields } from './block-fields';
+import { arraysOf, HOLE_STRIDE, makeLife, placesAt, type BlockLife, type BlockPlaces, type Moves } from './block-life';
 import { sliceAt, type Slice, type Turn } from './block-slice';
 
 /**
@@ -12,18 +12,18 @@ import { sliceAt, type Slice, type Turn } from './block-slice';
  * The `new Worker(new URL(...))` line is in `block-boot.ts` and registers here (`registerBlockThread`), so the checks that compile
  * these files for Node never meet it.
  */
-export type ToBlockThread = { id: number; u: number; n: number; spread: number; f: number; share: number; turn?: Turn };
+export type ToBlockThread = { id: number; u: number; n: number; spread: number; f: number; share: number; /** Until when: how far each thing goes till then is told as well. */ to?: number; turn?: Turn };
 /** The dust of the threads, for the room round a cut: where each grain is, in order (`block-bins.ts`), and its tint, 0 to 255. */
-export type RoomDust = { x: Float32Array; y: Float32Array; z: Float32Array; tint: Uint8Array; order: Order };
+export type RoomDust = { x: Float32Array; y: Float32Array; z: Float32Array; tint: Uint8Array; order: Order; moves?: Moves };
 export type FromBlockThread =
-  | { type: 'places'; id: number; u: number; n: number; f: number; share: number; places: BlockPlaces; /** The galaxies' order, which `places` is in. */ order: Order; dust: RoomDust; spacing: number; madeMs: number; placedMs: number }
+  | { type: 'places'; id: number; u: number; n: number; f: number; to: number; share: number; places: BlockPlaces; /** The galaxies' order, which `places` is in. */ order: Order; dust: RoomDust; spacing: number; madeMs: number; placedMs: number }
   | { type: 'slice'; id: number; u: number; n: number; f: number; share: number; slice: Slice; madeMs: number; placedMs: number }
   | { type: 'failed'; id: number; message: string };
 
 /** The helper's side: one question, one answer. The last cycle's block is kept. */
 export function makeBlockHelper(): (asked: ToBlockThread) => { reply: FromBlockThread; transfer: ArrayBuffer[] } {
-  let kept: { key: string; cycle: Cycle & HolePlaces; life: BlockLife; dust: BlockDust; madeMs: number } | null = null;
-  return ({ id, u, n, spread, f, share, turn }) => {
+  let kept: { key: string; cycle: Cycle & HolePlaces; life: BlockLife; dust: BlockDust; madeMs: number; /** The end of the last answer: where the next one begins. */ last: Moment | null } | null = null;
+  return ({ id, u, n, spread, f, share, turn, to = f }) => {
     try {
       const key = `${u} ${n} ${spread}`;
       if (kept === null || kept.key !== key) {
@@ -32,36 +32,61 @@ export function makeBlockHelper(): (asked: ToBlockThread) => { reply: FromBlockT
         const cycle = makeCycle(u, n, { detail: 'high', spread });
         const fields = makeFields(cycle);
         const life = makeLife(cycle, fields);
-        kept = { key, cycle, life, dust: makeDust(cycle, fields, life), madeMs: performance.now() - from };
+        kept = { key, cycle, life, dust: makeDust(cycle, fields, life), madeMs: performance.now() - from, last: null };
       }
       const from = performance.now();
       const { cycle, life, dust, madeMs } = kept;
       if (turn !== undefined) {
-        const slice = sliceAt(cycle, life, dust, f, turn, share);
+        const slice = sliceAt(cycle, life, dust, f, turn, share, to);
         const transfer = [slice.galaxies, slice.dust, slice.holes].flatMap(arraysOf);
         return { reply: { type: 'slice', id, u, n, f, share, slice, madeMs, placedMs: performance.now() - from }, transfer };
       }
-      const { places, order } = ordered(placesAt(life, f, share));
-      const room = roomDust(cycle, life, dust, f, share);
-      return { reply: { type: 'places', id, u, n, f, share, places, order, dust: room, spacing: life.spacing, madeMs, placedMs: performance.now() - from }, transfer: [places, order, room, room.order].flatMap(arraysOf) };
+      const momentAt = (at: number): Moment => ({ f: at, share, places: placesAt(life, at, share), dust: dustAt(cycle, life, dust, at) });
+      const { last } = kept;
+      const now = last !== null && last.f === f && last.share === share ? last : momentAt(f);
+      const then = to === f ? now : momentAt(to);
+      kept.last = then;
+      const { places, order } = ordered(now.places, then.places);
+      const room = roomDust(now.dust, then.dust, share);
+      return { reply: { type: 'places', id, u, n, f, to, share, places, order, dust: room, spacing: life.spacing, madeMs, placedMs: performance.now() - from }, transfer: [places, places.moves ?? {}, order, room, room.moves ?? {}, room.order].flatMap(arraysOf) };
     } catch (failure) {
       return { reply: { type: 'failed', id, message: failure instanceof Error ? failure.message : String(failure) }, transfer: [] };
     }
   };
 }
 
-/** The galaxies put in order, each with its luck by its box in the block. */
-function ordered(places: BlockPlaces): { places: BlockPlaces; order: Order } {
-  const { count, holes, ...lists } = places;
+/** Everything at one moment: the galaxies, and the grains. */
+type Moment = { f: number; share: number; places: BlockPlaces; dust: DustPlaces };
+const nearer = (d: number, span: number): number => d - span * Math.round(d / span);
+/** How far each of `now` goes till `then`, both in the order of their numbers; one that is there no more stands. */
+function movesOf(now: Moves, then: Moves, who: Int32Array, whoThen: Int32Array, count: number, countThen: number): Moves {
+  const out: Moves = { x: new Float32Array(count), y: new Float32Array(count), z: new Float32Array(count) };
+  for (let i = 0, j = 0; i < count; i += 1) {
+    while (j < countThen && whoThen[j] < who[i]) j += 1;
+    if (j >= countThen || whoThen[j] !== who[i]) continue;
+    out.x[i] = nearer(then.x[j] - now.x[i], W);
+    out.y[i] = nearer(then.y[j] - now.y[i], H);
+    out.z[i] = nearer(then.z[j] - now.z[i], D);
+  }
+  return out;
+}
+
+/** The galaxies put in order, each with its luck by its box in the block, and how far it goes. */
+function ordered(places: BlockPlaces, then: BlockPlaces): { places: BlockPlaces; order: Order } {
+  const { count, holes, moves: _, holeMoves: __, ...lists } = places;
   const { which, order } = orderOf(count, places.y, places.z, (i) => Math.imul(places.cell[i], 0x9e3779b1) >>> 24);
   const out = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, inOrder(list, which)])) as typeof lists;
-  return { places: { count, holes, ...out }, order };
+  const go = movesOf(places, then, places.who, then.who, count, then.count);
+  // (A hole born or gone meanwhile: then they stand till the next answer.)
+  const holeMoves = new Float32Array(holes.length);
+  if (then.holes.length === holes.length) for (let k = 0; k < holes.length; k += HOLE_STRIDE) [W, H, D].forEach((span, j) => (holeMoves[k + j] = nearer(then.holes[k + j] - holes[k + j], span)));
+  // (`holes` is copied: what the next answer begins with stays here.)
+  return { places: { count, holes: holes.slice(), holeMoves, moves: { x: inOrder(go.x, which), y: inOrder(go.y, which), z: inOrder(go.z, which) }, ...out }, order };
 }
 
 /** At most so many grains of the threads are handed over for the room. */
 export const ROOM_DUST = 140_000;
-function roomDust(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f: number, share: number): RoomDust {
-  const all = dustAt(cycle, life, dust, f);
+function roomDust(all: DustPlaces, then: DustPlaces, share: number): RoomDust {
   const on: number[] = [];
   for (let i = 0; i < all.count; i += 1) if (all.thread[i] === 1) on.push(i);
   // (The same ones each time, by each one's own number.)
@@ -71,8 +96,11 @@ function roomDust(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockDust, f
   const [x, y, z] = [at(all.x), at(all.y), at(all.z)];
   const { which, order } = orderOf(some.length, y, z, (i) => Math.imul(all.id[some[i]], 0x9e3779b1) >>> 24);
   const tint = Uint8Array.from(which, (i) => Math.imul(all.id[some[i]] ^ 0x2f8a5c31, 0x85ebca6b) >>> 24);
-  return { x: inOrder(x, which), y: inOrder(y, which), z: inOrder(z, which), tint, order };
+  const go = movesOf({ x, y, z }, then, at32(some, all.id), then.id, some.length, then.count);
+  return { x: inOrder(x, which), y: inOrder(y, which), z: inOrder(z, which), tint, order, moves: { x: inOrder(go.x, which), y: inOrder(go.y, which), z: inOrder(go.z, which) } };
 }
+
+const at32 = (which: number[], from: Int32Array): Int32Array => Int32Array.from(which, (i) => from[i]);
 
 let start: (() => Worker) | null = null;
 export function registerBlockThread(make: () => Worker): void {
