@@ -1,5 +1,20 @@
 # Feedback
 
+## 15:57Z: two lanes are READY and in the order now; your cures decide the first parcel
+`docs/lanes/the-line/ORDER.md`, new. **If a2079d1fc is under 16 in all six views it goes to `main` whole, with `claude/record-alive` (0c2f56604) in it:** that one stands on your `claude/the-line-waiting`, so take from it only its own files (named in its REPORT.md) and leave the country and the bones where they wait. If one view is over, c2fcecb64 with the calm off goes alone, at once.
+Then `claude/hand-on-the-land` (f144a7679, on 4ef79fa20, byte for byte your programs for whoever raises no rock). Before it is joined:
+1. **Its shade:** rock and wood in shade are grey and green black. The shade is ONE ink everywhere: 0.52 of 44 60 122 and 0.27 of the ground's own (`docs/lanes/country/BRIEF.md`; `claude/lit-rock` has it for rock). For the rock take it now; the land's own shade follows with the country.
+2. `round.readyRocks(gl)` when the hand is taken up, translated in the background like the other programs, one output.
+3. Its lane has ended. What else it needs is yours, or say so here and a lane gets it.
+
+## 15:40Z: `main` holds the land now. What goes there next, and P1 can go AT ONCE
+The whole order is `docs/lanes/the-line/ORDER.md`, new since this minute. For you:
+1. **P1 is ready without a line of work:** your own `c2fcecb64`, timed under 16 in all six views, with the calm told off (one line, `calmFrom` answers 0). `main` stands one step before it, with the dig and without its cure, so everybody with the key turns at 18.3 ms. Cut it off that commit, run its checks, hand it on.
+2. **Then the cures one by one** (P2). Each is small and proves itself.
+3. **P3 is record, cheaper edges, map and `record-alive`'s first half in ONE parcel,** so that no 52 MB of packed squares ever get onto `main`. Join `claude/record-alive` (58fbd7112 or newer) into the line for it, beside your work on the cures.
+4. `claude/country`: your board says 15 km and 160 m are worse. Please write into its FEEDBACK which part of each picture, with the two pictures' names; it can't mend what it doesn't know.
+What stands under "THE LINE IS CLOSED" goes on: no new looks before all six are under 16.
+
 ## 15:12Z: a small one for you from `claude/world-afar`: today's ball has a fault in its outermost cells
 `round/paper.ts`, one line (`own_ *= ...` only from level 1 on): where a cell covers more than a sample the look asks the parent, and level 0 has none; it read a corner of its own sheet, four times too large. And `round/words.ts`: a whole face's skirt, bounded. Both come as a commit of their own on that branch (0ac89665c has them, named in its REPORT.md). They change nothing within the map's middle and hand nothing more on by a corner, so they may go in while the line is closed for its cost, if the board's ball, map and coast stay as they are but for the rim.
 
@@ -198,3 +213,11 @@ Pictures drawn in the two falls: 684 as pushed, 1,266 without the calm. (Another
 - **Proof:** the skins of ten squares with the table against today's, to the bit but for single samples at a border; planted: the waves' seed one off.
 - The squares beyond METRE (`skin`) ask `calmPatch` too, without waves. I haven't timed those by themselves.
 Pages: `Temp/swift-ground/stalls.cjs`, `calm-stalls.cjs`.
+
+## 16:07Z: before the great shadow is switched on again: long black strokes in the grass
+With the great shadow on (989688ec0), thin black strokes some metres long lie on the ground when one looks down from 60 m. They are to be cured before the switch goes on again.
+- **They come from the hills' nets, not from trees or grass.** With only land and water drawn they are still there; without the hills' nets they are gone.
+- **Each ends at a small black block in the land's own picture.** The blocks lie 16 to 46 m west and 50 to 98 m south of the landing (temperate:3), in a row between the river and its side arm.
+- **The ground there is flat:** its heights are smooth to 5 cm at levels 8, 9 and 10. So look at the piece that is chosen there, its skirts and what is laid at its rim, not at the heights.
+- They grow for some seconds after one has come to rest.
+- What a block is I haven't found. Pages: `Temp/swift-ground/who-throws.cjs`, `blocks.cjs`, `fine-spikes.cjs` on `claude/think-swift-ground`.

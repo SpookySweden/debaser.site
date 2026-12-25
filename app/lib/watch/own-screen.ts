@@ -6,6 +6,7 @@ import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../web/official-embed';
 import { startingEmbed } from '../web/row-addresses';
 import type { WebPlatform } from '../web/types';
 import { isAllowedUrl } from '../web/urls';
+import { EMBED_SOURCE_SANDBOX } from '../web/embed-sources';
 import { isVidsrcEmbedUrl } from '../web/vidsrc-embeds';
 import { twitchOf, vimeoOf, youtubeIdOf } from './links';
 import type { WatchLink } from './types';
@@ -84,8 +85,8 @@ export function floatingForLink(link: WatchLink, id: string, origin: string): Om
     // A friend's media server's own player page (media-servers.ts): sandboxed unless that server is marked otherwise.
     const server = mediaServerForUrl(link.url);
     if (server !== undefined) return entry({ kind: 'frame', src: link.url, frameTitle: `Player: ${link.title}`, referrerPolicy: 'no-referrer', sandbox: playerSandbox(server), allow: 'autoplay; fullscreen', allowFullScreen: true, timeFrom: null });
-    // VidSrc streaming embeds: validated by URL pattern, sandboxed with scripts and same-origin (its player needs both).
-    if (isVidsrcEmbedUrl(link.url)) return entry({ kind: 'frame', src: link.url, frameTitle: `VIDSRC player: ${link.title}`, referrerPolicy: 'no-referrer', sandbox: 'allow-scripts allow-same-origin', allow: 'autoplay; fullscreen', allowFullScreen: true, timeFrom: null });
+    // VidSrc streaming embeds: validated by URL pattern, and unsandboxed, because its player refuses to start in a sandboxed frame (embed-sources.ts).
+    if (isVidsrcEmbedUrl(link.url)) return entry({ kind: 'frame', src: link.url, frameTitle: `VIDSRC player: ${link.title}`, referrerPolicy: 'no-referrer', sandbox: EMBED_SOURCE_SANDBOX, allow: 'autoplay; fullscreen', allowFullScreen: true, timeFrom: null });
     return null;
   }
 
