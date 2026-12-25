@@ -52,12 +52,15 @@ function gridAt(g: Weather, a: ArrayLike<number>, x: number, y: number, z: numbe
   const row = Math.min(g.rows - 1, Math.max(0, (Math.PI / 2 - Math.asin(Math.min(1, Math.max(-1, y)))) * (g.rows / Math.PI) - 0.5)); let col = (Math.atan2(z, x) - sunLon + g.sunAt) * (g.cols / (Math.PI * 2)) - 0.5; col -= Math.floor(col / g.cols) * g.cols; if (col >= g.cols) col = 0;
   const r = Math.floor(row), q = Math.min(g.rows - 1, r + 1), c = Math.floor(col), d = (c + 1) % g.cols, u = col - c, v = row - r; return (a[r * g.cols + c] * (1 - u) + a[r * g.cols + d] * u) * (1 - v) + (a[q * g.cols + c] * (1 - u) + a[q * g.cols + d] * u) * v;
 }
+/** Samples (25 km each way) of the smallest piece told on the ball. */
+const SMALLEST = 18;
 /** Clouds stand in groups: three sizes of them (metres), and how much each adds or takes. Only where a map has some samples to one. */
 const GROUPS = [[52_000, 0.13], [23_000, 0.1], [11_000, 0.06]] as const, noises = new Map<number, Noise>();
+const noiseOf = (seed: number): Noise => { let N = noises.get(seed); if (N === undefined) { N = makeNoise(seed ^ 0x5bd1); noises.set(seed, N); } return N; };
 /** What the climate says at a place of the clouds' own air. Out: m, floor, thick. */
 export function skyAt(told: typeof cloudAt, job: Pick<Job, 'sky' | 'seed' | 'broad'>, x: number, y: number, z: number, sample: number, out: Float32Array | number[], o = 0): void {
   const { sky, broad } = job, p = turned([x, y, z], -windOf(sky.drift)), c = told(sky.grid, sky.detail, p[0], p[1], p[2], sky.sunLon, sky.drift); const m = muchOf(c); let gaps = 0;
-  if (m > 0) { let N = noises.get(job.seed); if (N === undefined) { N = makeNoise(job.seed ^ 0x5bd1); noises.set(job.seed, N); } let more = 0; for (const [w, a] of GROUPS) { const there = Math.min(1, Math.max(0, (w / sample - 3) / 3)); if (there > 0) { const k = RADIUS / w; more += there * a * snoise(N, x * k, y * k, z * k); } } if (more > 0) more *= Math.min(1, Math.max(0, 1 + c / 0.07)); gaps = Math.max(-m, more * Math.min(1, m * 3)); } /* (They tear holes in what the climate tells, and make no cloud where it tells none.) */
+  if (m > 0) { const N = noiseOf(job.seed); let more = 0; for (const [w, a] of GROUPS) { const there = Math.min(1, Math.max(0, (w / sample - 3) / 3)); if (there > 0) { const k = RADIUS / w; more += there * a * snoise(N, x * k, y * k, z * k); } } if (more > 0) more *= Math.min(1, Math.max(0, 1 + c / 0.07)); gaps = Math.max(-m, more * Math.min(1, m * 3)); } /* (They tear holes in what the climate tells, and make no cloud where it tells none.) */
   out[o] = m; out[o + 3] = gaps; out[o + 1] = Math.min(HIGHEST, broadAt(broad, p[0], p[1], p[2])) + floorOver(gridAt(sky.grid, sky.grid.heat, p[0], p[1], p[2], sky.sunLon), gridAt(sky.grid, sky.grid.wet, p[0], p[1], p[2], sky.sunLon));
   out[o + 2] = THICK + STORMY * Math.max(0, gridAt(sky.grid, sky.grid.storm, p[0], p[1], p[2], sky.sunLon) - 0.15);
 }
@@ -66,13 +69,26 @@ export function makeMap(told: typeof cloudAt, job: Job, picture: Uint8Array): Cl
   const { layer, middle: c } = job, [e, n] = across(c), half = HALVES[layer], map = new Float32Array(MAP * MAP * 4), step = (2 * half) / MAP; let top = 0, floor = 1e9;
   // (Each place's lowest and highest cloud: in the two nearer maps out of its great lumps, in the others as high as any lump could reach there. A place without: 0 over 1e9.)
   const low = new Float32Array(FREE * FREE).fill(1e9), high = new Float32Array(FREE * FREE), cut = MAP / FREE;
+  const Q = layer === 3 ? noiseOf(job.seed) : null, V = [0, 0, 0];
   for (let j = 0, o = 0; j < MAP; j += 1) for (let i = 0; i < MAP; i += 1, o += 4) {
     const a = ((i + 0.5) * step - half) / RADIUS, b = ((j + 0.5) * step - half) / RADIUS, q = 1 - a * a - b * b; if (q <= 0.0004) { map[o + 1] = 2000; map[o + 2] = THICK; continue; }
-    const w = Math.sqrt(q), x = c[0] * w + e[0] * a + n[0] * b, y = c[1] * w + e[1] * a + n[1] * b, z = c[2] * w + e[2] * a + n[2] * b; skyAt(told, job, x, y, z, step, map, o); const more = map[o + 3], much = map[o] + (layer === 0 ? more : Math.max(0, more)); if (much <= NONE) continue;
+    const w = Math.sqrt(q); for (let k = 0; k < 3; k += 1) V[k] = c[k] * w + e[k] * a + n[k] * b;
+    // (THE BALL: where a field ends the climate's own coarse map shows through in straight lines. Its reading is bent by up to some 60 km, in bows of 450 and 170: from out there two cells.)
+    if (Q !== null) { const [x, y, z] = V; for (let k = 0; k < 3; k += 1) V[k] += (45_000 * snoise(Q, x * 14 + 31 * k, y * 14, z * 14) + 18_000 * snoise(Q, x * 37, y * 37 + 17 * k, z * 37)) / RADIUS; const l = Math.hypot(V[0], V[1], V[2]); for (let k = 0; k < 3; k += 1) V[k] /= l; }
+    skyAt(told, job, V[0], V[1], V[2], step, map, o);
+  }
+  if (layer === 3) wholePieces(map);
+  for (let j = 0, o = 0; j < MAP; j += 1) for (let i = 0; i < MAP; i += 1, o += 4) {
+    const a = ((i + 0.5) * step - half) / RADIUS, b = ((j + 0.5) * step - half) / RADIUS, q = 1 - a * a - b * b; if (q <= 0.0004) { map[o + 1] = 2000; map[o + 2] = THICK; continue; }
+    const w = Math.sqrt(q), x = c[0] * w + e[0] * a + n[0] * b, y = c[1] * w + e[1] * a + n[1] * b, z = c[2] * w + e[2] * a + n[2] * b; const more = map[o + 3], much = map[o] + (layer === 0 ? more : Math.max(0, more)); if (much <= NONE) continue;
     const reach = reachOf(much), f = map[o + 1], thick = map[o + 2]; let from = f, to = f + thick * reach; if (layer < 2) { from = 1e9; to = 0; const grown = 0.25 + 0.75 * Math.min(1, much * 1.25); for (let k = 0; k < 12; k += 1) { const u = ((k + 0.5) / 12) * reach, r = RADIUS + f + u * thick, v = greatLumps(picture, x * r, y * r, z * r), over = Math.max(0, u / grown - 0.25); if (Math.min(MOST, 0.68 + (1.8 / 2.77) * v) - (1 - much) - THINS * over * Math.sqrt(over) > 0) { from = Math.min(from, f + (u - reach / 12) * thick); to = Math.max(to, f + (u + reach / 12) * thick); } } if (to === 0) continue; }
     const p = Math.floor(j / cut) * FREE + Math.floor(i / cut); low[p] = Math.min(low[p], from); high[p] = Math.max(high[p], to); top = Math.max(top, to + 20); floor = Math.min(floor, from - 10);
   }
   return { layer, middle: c, e, n, map, free: top > 0 ? freeAir(low, high, floor, top, (2 * half) / FREE, FREE_STEP[layer]) : new Uint8Array(0), top, floor, any: top > 0 };
+}
+/** THE BALL: a weather seen from space is great pieces. What stands alone there under some twenty cells of a picture isn't told, and no hole so small in a field. */
+function wholePieces(map: Float32Array): void {
+  const seen = new Uint8Array(MAP * MAP), part: number[] = []; for (let s = 0; s < seen.length; s += 1) { if (seen[s] !== 0) continue; const cloud = map[s * 4] > 0.5; part.length = 0; part.push(s); seen[s] = 1; for (let i = 0; i < part.length; i += 1) { const p = part[i], x = p % MAP; for (const [d, ok] of [[1, x < MAP - 1], [-1, x > 0], [MAP, p < seen.length - MAP], [-MAP, p >= MAP]] as const) if (ok && seen[p + d] === 0 && map[(p + d) * 4] > 0.5 === cloud) { seen[p + d] = 1; part.push(p + d); } } if (part.length < SMALLEST) for (const p of part) map[p * 4] = cloud ? 0.3 : 0.53; }
 }
 /** The two greatest sizes of lump at a place (metres from the world's middle), together or the greatest alone, whichever is more: under nothing it counts as nothing. */
 function greatLumps(P: Uint8Array, X: number, Y: number, Z: number): number {
@@ -210,7 +226,7 @@ export class Clouds {
   private at(X: number, Y: number, Z: number): [number, number] | null { const m = this.maps[0]; if (m === null || this.sky === null) return null; const [x, y, z] = turned([X, Y, Z], windOf(this.sky.drift)), i = (w: Three): number => Math.min(MAP - 1, Math.max(0, Math.round(((x * w[0] + y * w[1] + z * w[2]) / HALVES[0] + 1) * (MAP / 2) - 0.5))), o = (i(m.n) * MAP + i(m.e)) * 4; return [m.map[o + 1], m.map[o + 2]]; }
   /** Light, air and how finely it is looked, for a cloud's cells. */
   private light(gl: WebGL2RenderingContext, at: Program['at'], look: Lit, up: number): void {
-    const N = this.numbers, t = Math.min(1, Math.max(0, (up - 6000) / 8000)); gl.uniform1f(at.uFine, this.knobs.fine * (1 + Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 8e3) / Math.log(12))))); gl.uniform1i(at.uLooks, Math.round(this.knobs.near + (this.knobs.far - this.knobs.near) * t));
+    const N = this.numbers, t = Math.min(1, Math.max(0, (up - 6000) / 8000)); gl.uniform1f(at.uFine, this.knobs.fine * (1 + Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 8e3) / Math.log(12))))); gl.uniform1i(at.uLooks, Math.round(this.knobs.near + (this.knobs.far - this.knobs.near) * t + 24 * Math.min(1, Math.max(0, Math.log10(Math.max(1, up)) - 5))));
     gl.uniform3fv(at.uSun, look.sun); for (let k = 0; k < 12; k += 1) N.cloud[k] = look.cloud[k] * (k < 3 ? 1 + (AFAR[k] - 1) * Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 1e4) / Math.log(11))) : 1); gl.uniform3fv(at.uCloud, N.cloud); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
   }
   private see(gl: WebGL2RenderingContext, at: Program['at'], eye: Eye, lens: readonly [number, number]): void { const { right: R, down: D, ahead: H } = eye; gl.uniform4f(at.uSee, (eye.w * eye.cell) / 2, (eye.h * eye.cell) / 2, lens[0], lens[1]); gl.uniformMatrix3fv(at.uWay, false, [R[0], R[1], R[2], D[0], D[1], D[2], H[0], H[1], H[2]]); }
