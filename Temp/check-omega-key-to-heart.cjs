@@ -2,7 +2,7 @@
  * THE KEY TO THE HEART: the flight to a galaxy's great hole, flown whole in the site's own engine, every picture drawn and looked at (`Temp/KEY-HEART/flight.cjs`).
  * From outside its galaxy the view comes ten thousand million times nearer in ten seconds. How far outside one is went by the flight's time alone, so for four of them one stood in the
  * galaxy's heart while its light was drawn as wide as from outside: one flat ink over the whole screen, then black, then the ink again (live 24 to 25 December 2026).
- *   1. no ink but the page's own has more than an eighth of the screen in any picture (it was three quarters to all of it; the most now is a twelfth);
+ *   1. no ink but the page's own has more than an eighth of the screen in any picture (it was three quarters to all of it; the most now is a tenth);
  *   2. the mean light never leaps by more than 15 of 255 from one picture to the next (it was 109 to 157; now 10 at the most, as a young galaxy's disc gives way);
  *   3. what is drawn is never farther out than the wheel has it from where one stands (the cause);
  *   4. and the view keeps its own pace: no picture turns or rolls it by more than 2.5 degrees (going by the place too, it rolled 15).
