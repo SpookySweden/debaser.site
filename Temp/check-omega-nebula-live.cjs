@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb|beside|veil|wax|coast|early]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb|beside|veil|wax|coast|toosoon]    each plant must turn it red
  * @serial (several claims read a clock: beside other checks on a shared machine it was red once, 24 Dec 2026, at half the speed; alone green 4 of 4)
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
@@ -25,7 +25,7 @@ const PLANTS = {
   beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? (passedBy(near) * paleBy(near)) ** OWN : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
   wax: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const BENDS = { aside: [0.26, 0.42], near: [1.25, 1.08], within: [0.35, 0.6] };', 'export const BENDS = { aside: [1e9, 2e9], near: [0, -1], within: [1e9, 2e9] };'],
   coast: [LIVE, ': Math.min(v.took, COASTS);', ': Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast));'],
-  early: [LIVE, 'const AT_HOME = 0.6;', 'const AT_HOME = 9;'],
+  toosoon: [LIVE, 'const AT_HOME = 0.6;', 'const AT_HOME = 9;'],
   veil: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'if (most < LEAST) {', 'if (most * paled[at] < LEAST) {'],
   comb: [LIVE, 'c.off < ROUND ? (step', 'c.off < 1 ? (step'],
   stripes: [LIVE, 'const begun = held.row + 1 < held.turns;', 'const begun = false;'],
@@ -309,7 +309,7 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   };
   const [A, B] = [[2.67, 2.15, 1.73, 1.4, 1.15, 0.95, 0.8, 0.68], [2.9, 2.37, 1.92, 1.56, 1.29, 1.07, 0.91, 0.78]];
   fly('from the side, none comes', A, 0, 58); fly('from the side, late', A, 70, 58); fly('straight in, late', B, 70, 0); fly('straight in, soon', B, 6, 0);
-  ok(got.every(([back, torn, far]) => back < 0.09 && torn < 0.012 && far < 0.2), `the way in by single turns of the wheel, a cloud is laid whole however late its pictures come (9% backwards, 1.2% torn, 0.2 of its size away allowed): ${ways.join('; ')}`);
+  ok(got.every(([back, torn, far]) => back < 0.035 && torn < 0.002 && far < 0.2), `the way in by single turns of the wheel, a cloud is laid whole however late its pictures come (3.5% backwards, 0.2% torn, 0.2 of its size away allowed; 6.5, 5.3 and 1.1 before the mend): ${ways.join('; ')}`);
 }
 { // Straight in to its skin, where it is as wide as the picture and wider: it grows with every picture, and every row of it with it (as if it stood still they were gone over by turns, and it was combed in level hairs, 2026-12-25).
   const S = 150, got = [], light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
