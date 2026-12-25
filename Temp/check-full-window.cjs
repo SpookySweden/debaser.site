@@ -69,12 +69,15 @@ for (const part of ['desk', 'frame', 'title']) {
   assert.ok(css.includes(`html[data-site-fill='on'] [data-site-window='${part}']`), `and the stylesheet lays out the ${part} from the mark`);
 }
 assert.ok(read('app/layout.tsx').includes('siteFillBootScript()'), 'the mark is written before the first paint');
-assert.ok(site.includes('foldedOnThisPage={fill}'), "only a page's own fill folds the side panel, never the reader's choice");
+// (`snug` too since 2026-12-25: ANIMATE, a drawing tool at the usual size, folds it for its own page as it did while it filled.)
+assert.ok(site.includes('foldedOnThisPage={fill || snug}'), "only a page's own fill folds the side panel, never the reader's choice");
 // Updated on purpose 2026-11-16 (Luke: a key "to the left of the fill window button that collapses the main site window"): HIDE WINDOW
 // stands just before it (Temp/check-hide-window.cjs).
 // Changed on purpose 2026-12-17 (Luke: "a lot less jarring and placed more reasonably, make them symbols too"): window keys in the
 // window's own corner, no longer bracket words at the end of the tabs. Still one set of keys for both states.
-assert.match(site, /data-site-window="keys"[\s\S]*<WindowKeys>\s*\{fill \? null : \(\s*<>\s*<HideWindowKey \/>\s*<FullWindowKey on=\{chosen\} \/>\s*<\/>\s*\)\}\s*<SiteFullscreenKey \/>\s*<\/WindowKeys>/, 'one set of keys, HIDE, FILL, FULLSCREEN');
+assert.match(site, /data-site-window="keys"[\s\S]*<WindowKeys>\s*\{fill \? null : \(\s*<>\s*<HideWindowKey \/>\s*<FullWindowKey on=\{chosen\} \/>\s*<\/>\s*\)\}\s*\{screenKey \?\? <SiteFullscreenKey \/>\}\s*<\/WindowKeys>/, 'one set of keys, HIDE, FILL, FULLSCREEN');
+// The third is a page's own where it has a full screen of its own: ANIMATE only (2026-12-25).
+assert.match(read('app/animate/page.tsx'), /screenKey=\{<AnimateFullKey \/>\}/, "ANIMATE's own FULL SCREEN stands in its place");
 assert.equal((site.match(/<FullWindowKey/g) ?? []).length, 1, 'drawn once, so the cursor stays on it when the window changes size');
 // The mark itself: set and cleared with the choice, and the boot script reads the same key.
 const marks = new Map();
@@ -94,10 +97,10 @@ new Function('localStorage', 'document', fill.siteFillBootScript())({ getItem: (
 assert.equal(ran.size, 0, 'and leaves it alone otherwise');
 new Function('localStorage', 'document', fill.siteFillBootScript())({ getItem: () => { throw new Error('blocked'); } }, { documentElement: { setAttribute: () => undefined } });
 assert.doesNotMatch(site, /setChosenFill/, 'the window itself never changes the choice');
-for (const file of ['app/beatbox/page.tsx', 'app/animate/page.tsx']) {
-  assert.match(read(file), /<SiteWindow[^>]*\bfill\b/, `${file} fills by itself`);
-  assert.doesNotMatch(read(file), /site-fill/, `${file} leaves the choice alone`);
-}
+// (ANIMATE is the usual size since 2026-12-25, Luke: "a smaller version of the animate window by default"; it has the FILL key like any page.)
+assert.match(read('app/beatbox/page.tsx'), /<SiteWindow[^>]*\bfill\b/, 'the beat box fills by itself');
+assert.doesNotMatch(read('app/animate/page.tsx'), /<SiteWindow[^>]*\bfill\b/, 'ANIMATE does not');
+for (const file of ['app/beatbox/page.tsx', 'app/animate/page.tsx']) assert.doesNotMatch(read(file), /site-fill/, `${file} leaves the choice alone`);
 assert.match(read('app/components/FullWindowKey.tsx'), /setChosenFill\(!chosenFill\(\)\)/, 'only the key does');
 assert.doesNotMatch(read('app/lib/ui/side-panel-page.ts'), /site-fill/, 'and the side panel fold is a third thing');
 

@@ -1,6 +1,10 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 17:23Z: the calm light's 0.1 needs a broader look at the lean, or the land's net shows
+At a wall's foot from 700 m a row of small light squares lay on the meadow, like stepping stones. Cause: the foot is a smooth curve; the line where its slope passes 0.1 runs nearly along the net of the land's samples; a tone that switches there comes out as single squares. **Cure, tried and seen:** where the lean found is between 0.04 and 0.22, find it once more over some three and a half of the land's OWN samples (at least six cells to each side as before), true height, and let that one say whether the place leans by 0.1. Steeper land is not touched, so walls stay sharp. The row is gone but for two small pieces. `aim-mountains.png` is drawn anew with it.
+**Yours may show the same,** for you switch at the same 0.1: look at a wall's foot from 700 and 300 m under a low sun, and take the cure only if you see it.
+
 ## 15:49Z: ONE TABLE ONE KIND
 Where dry grass meets green on flat ground the change is one torn belt, never freckles: let the border wander by waves of 1 km and more alone, and make it narrow (the bench: water 0.4, within 0.012). What is left of smaller waves counts for a fifth. The picture is the right column of the bench's sheet of hills: gold on one side, green on the other.
 
