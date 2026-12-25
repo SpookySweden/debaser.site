@@ -4,11 +4,12 @@
  * A fall is told to the card as where the foot is, which way, how far over, and how far the foot has sunk: the card turns the tree's wood and leaves by it, so nothing is made anew while it falls. Once it lies, its rows are turned for good, a tile at a time,
  * and the card is told no more of it. What a tree does hangs on the strokes in their order and on the land alone, so it is the same tree in the same place for everybody; only how far it is just now is the clock's.
  */
+import type { Parts } from './shade';
 import type { CallUp } from './call-up';
 
 /** `rows`: eight a tree: where it stands (three), how high it is, how wide its crown, how thick at the foot (half), 1 where it lies already, one to spare. `of`: which tree each thing is of, by its place among the things as they came, one more than the tree's own number; nought: of none. */
 export type Trees = { rows: Float32Array; of: Uint16Array };
-type Moved = [number, number, number, 'dug' | 'falls' | 'lies' | 'rock'][];
+type Moved = [number, number, number, 'dug' | 'falls' | 'lies' | 'rock' | Parts][];
 export type Heap = { x: number; y: number; r: number; deep: number };
 /** How much of its root's ground may go before it falls; how many fall at once at the most (the rest wait a moment). */
 export const SHARE = 0.4;

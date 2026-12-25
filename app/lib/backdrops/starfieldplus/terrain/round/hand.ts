@@ -10,6 +10,7 @@ import { calmKinds } from './calm-kinds';
 import type { CallUp } from './call-up';
 import type { Fell } from './fell';
 import type { Lakes, Table } from './lakes';
+import type { Parts } from './shade';
 import type { WaterThread } from './water-helper';
 import type { Pool } from './pool';
 import { ownOf, parted, reachOf, rockAt, rocked, seedOf } from './raise';
@@ -26,6 +27,8 @@ export const LIMIT = { ms: 2, skins: 2 };
 const SINKS = 1.2;
 /** A rock that rises or sinks throws its shadow anew each time it has gone by so much of its height: to tell the sun's squares again costs more than all else, and in one picture after another it halved their number. */
 const THROWS = 0.12;
+/** Its parts, one a picture. */
+const THROWN: readonly Parts[] = ['close', 'about', 'afar'];
 /** Rocks whose light is told face by face (`lake-words.ts`), at the most: the newest. */
 export const STANDING = 24;
 const COARSEST = 7, NET = 16, KEPT = 256;
@@ -164,7 +167,7 @@ export class Hand {
   live: Stroke | null = null;
   private livesIn = false;
   /** Rock comes up at a place, by now so high (`up`, metres); `most`: how high it may get, so that what is seen is chosen for that from the start. */
-  rise(x: number, y: number, r: number, up: number, most: number): void { const had = this.live; if (had === null || had.x !== x || had.y !== y || had.r !== r) { this.livesIn = false; this.live = { x, y, r, deep: -most, rock: true }; this.lakes?.rises(this.live); this.threw = 0; } if (Math.abs(this.threw - up) >= (up >= most ? 1e-6 : most * THROWS)) { this.threw = up; this.moved.push([x, y, r, 'dug']); } this.up = up; this.fresh = true; }
+  rise(x: number, y: number, r: number, up: number, most: number): void { const had = this.live; if (had === null || had.x !== x || had.y !== y || had.r !== r) { this.livesIn = false; this.live = { x, y, r, deep: -most, rock: true }; this.lakes?.rises(this.live); this.threw = 0; } if (Math.abs(this.threw - up) >= (up >= most ? 1e-6 : most * THROWS)) { this.threw = up; this.throws(x, y, r); } this.up = up; this.fresh = true; }
   private up = 0;
   /** How high it was when its shadow was last told. */
   private threw = 0;
@@ -174,9 +177,13 @@ export class Hand {
   private settled = false;
   /** ...all but its last step: that is told in the picture after, so that no picture pays for everything. */
   private owes: Stroke | null = null;
+  /** Its shadow is told anew, a part a picture (`THROWN`); while that goes on, once more after it. */
+  private throws(x: number, y: number, r: number): void { this.thrown = [x, y, r]; if (this.part >= THROWN.length) this.part = 0; else this.more = true; }
+  private thrown: Three = [0, 0, 0]; private part = 9; private more = false;
+  private next: [number, number, number, Parts] | null = null;
   /** A moment goes by, before anything is drawn: what falls falls on, its shadow with it. */
   private dt = 0;
-  go(dt: number): void { if (this.owes !== null) { this.moved.push([this.owes.x, this.owes.y, this.owes.r, 'dug']); this.owes = null; } this.dt += dt; this.pool?.go(dt); if (this.fell !== null && this.fell.go(dt, this.moved)) this.fresh = true; }
+  go(dt: number): void { if (this.owes !== null) { const { x, y, r } = this.owes; this.owes = null; this.throws(x, y, r); } if (this.part < THROWN.length) { const [x, y, r] = this.thrown; this.moved.push([x, y, r, THROWN[this.part]]); this.part += 1; if (this.part === THROWN.length && this.more) { this.part = 0; this.more = false; } } this.dt += dt; this.pool?.go(dt); if (this.fell !== null && this.fell.go(dt, this.moved)) this.fresh = true; }
   /**
    * How high the land lies at a place, everything dug: out of the finest squares that are always told alike (10 cm a sample), or, until those are here, out of coarser ones. The same number for everybody.
    */
@@ -218,7 +225,7 @@ export class Hand {
       this.ghost = { s, pieces, left: 1 }; this.ghostUp = this.ghostThrew = 1; this.scan = this.first = this.before = n; if (!strokes.some((o, i) => i < n && o.rock === true)) this.floor = COARSEST; return;
     }
     const g = this.ghost, n = this.count; if (g.pieces.length > 0) { const t0 = this.now(); for (let did = 0; g.pieces.length > 0 && (did === 0 || this.now() - t0 < this.limit.ms * 2); did += 1) { if (!this.unmake(g.pieces[g.pieces.length - 1], d, raw)) break; g.pieces.pop(); } this.fresh = true; return; }
-    g.left -= dt / SINKS; const u = Math.max(0, g.left); this.ghostUp = u * u * (3 - 2 * u); if (this.ghostThrew - this.ghostUp >= THROWS || g.left <= 0) { this.ghostThrew = this.ghostUp; this.moved.push([g.s.x, g.s.y, g.s.r, 'dug']); } this.fresh = true; this.lakes?.ebbs(g.s, this.ghostUp); if (g.left > 0) return;
+    g.left -= dt / SINKS; const u = Math.max(0, g.left); this.ghostUp = u * u * (3 - 2 * u); if (this.ghostThrew - this.ghostUp >= THROWS || g.left <= 0) { this.ghostThrew = this.ghostUp; this.throws(g.s.x, g.s.y, g.s.r); } this.fresh = true; this.lakes?.ebbs(g.s, this.ghostUp); if (g.left > 0) return;
     strokes.pop(); if (g.s.rock === true) this.moved.push([g.s.x, g.s.y, g.s.r, 'rock']); this.ghost = null; this.ghostUp = 1; this.sunk = n; for (const [k, v] of this.tookSkin) if (v > n) this.tookSkin.set(k, n); for (let t = 0; t < this.tookTile.length; t += 1) if (this.tookTile[t] > n) this.tookTile[t] = n; const clamp = (m: Node): void => { if ((this.tookNode.get(m) ?? 0) > n) this.tookNode.set(m, n); m.kids?.forEach(clamp); }; d.roots.forEach(clamp); this.lakes?.went(); for (const s of this.later.splice(0)) this.dig(s);
   }
   /** One piece made as if the ghost had never been; false: its land isn't here yet. */
@@ -234,8 +241,8 @@ export class Hand {
   }
   /** Something was dug since the last picture, or falls. */
   fresh = false;
-  /** Where, for the shadows (`shade.ts`, change): the ground was dug, a tree is falling, or it has come to lie; `stands`: a rock whose shadow close by is there, and which now counts for the land's own far shade. */
-  readonly moved: [number, number, number, 'dug' | 'falls' | 'lies' | 'rock' | 'stands'][] = [];
+  /** Where, for the shadows (`shade.ts`, change): the ground was dug, a tree is falling, or it has come to lie; `Parts`: a rock that rises or sinks. */
+  readonly moved: [number, number, number, 'dug' | 'falls' | 'lies' | 'rock' | Parts][] = [];
 
   /** Where a stroke lies on a face, in halves of the face from its corner; null: it isn't on it. */
   private spot(f: number, s: Stroke): readonly [number, number] | null {

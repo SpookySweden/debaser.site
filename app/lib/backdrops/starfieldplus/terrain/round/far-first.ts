@@ -57,8 +57,14 @@ export class FarFirst {
   }
   /** Somebody dug or heaped close by: the finest net is read anew, and told in the next picture. */
   /** Rock has come or gone: every net holds it, not the finest alone. */
-  rocked(): void { for (const n of this.nets) n.name = ''; this.fell = false; this.looked = 99; }
-  dug(): void { this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
+  rocked(): void { this.stone = 0; this.fell = false; this.looked = 99; }
+  /** The nets that hold it by now: one after another, the finest first, for to lay the land into all of them in one picture took as long as six. */
+  private stone = 99;
+  /** A rock is rising: the finest net is told again when its turn comes, a part a picture. (What is dug is told at once, `dug`: there one stands before it; a rock's shadow close by is the two squares' own.) */
+  rises(): void { this.soon = true; }
+  private soon = false;
+  private rolls(): void { if (this.job !== null || this.fell) return; if (this.soon) { this.soon = false; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; return; } if (this.stone >= this.nets.length) return; /* (what was dug just now is told alone, at once) */ this.nets[this.stone].name = ''; this.stone += 1; this.looked = 99; }
+  dug(): void { if (this.job !== null && this.stone > 0 && this.stone <= this.nets.length) this.stone -= 1; /* (the net that was just being told: once more) */ this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
   private fell = false;
   lost(): void { this.card = null; this.made = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
 
@@ -122,7 +128,7 @@ export class FarFirst {
   /** One picture's share. `x`, `y`: over what place the eye is, in the frame; `sun` there. `whole`: if nothing is told yet, all of it now. */
   prepare(gl: WebGL2RenderingContext, x: number, y: number, sun: Three, whole = false): void {
     if (gl.isContextLost()) return; if (!this.awake(gl)) return; const c = this.start(gl); this.told.passes = 0; this.told.squares = 0; if (sun[2] < -0.06) { return; }
-    this.since += 1; const moved: number[] = []; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y)) moved.push(k); if (this.nets.some((n) => n.heights === null)) return; }
+    this.since += 1; const moved: number[] = []; this.looked += 1; this.rolls(); const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y)) moved.push(k); if (this.nets.some((n) => n.heights === null)) return; }
     if (this.job === null && (moved.length > 0 || this.now === null || dot(sun, this.sun) < 0.9999998)) {
       // (Dug by hand: only the finest net has changed, and it is told at once.)
       const some = this.fell && this.now !== null && moved.length === 1 && moved[0] === 0, passes: Pass[] = []; for (let k = NETS.length - 1; k >= 0; k -= 1) { if (some && k > 0) continue; for (let n = moved.includes(k) || this.now === null ? 0 : WAYS; n < WAYS + STEPS + 2; n += 1) passes.push([k, n]); }

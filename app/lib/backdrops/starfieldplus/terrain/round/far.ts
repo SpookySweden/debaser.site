@@ -99,8 +99,14 @@ export class Far {
   }
   /** Somebody dug or heaped close by: the finest net is read anew, and told in the next picture. */
   /** Rock has come or gone: every net holds it, not the finest alone. Told over some pictures, as when the sun goes on. */
-  rocked(): void { for (const n of this.nets) n.name = ''; this.fell = false; this.looked = 99; }
-  dug(): void { this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
+  rocked(): void { this.stone = 0; this.fell = false; this.looked = 99; }
+  /** The nets that hold it by now: one after another, the finest first, for to lay the land into all of them in one picture took as long as six. */
+  private stone = 99;
+  /** A rock is rising: the finest net is told again when its turn comes, a part a picture. (What is dug is told at once, `dug`: there one stands before it; a rock's shadow close by is the two squares' own.) */
+  rises(): void { this.soon = true; }
+  private soon = false;
+  private rolls(): void { if (this.job !== null || this.fell) return; if (this.soon) { this.soon = false; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; return; } if (this.stone >= this.nets.length) return; /* (what was dug just now is told alone, at once) */ this.nets[this.stone].name = ''; this.stone += 1; this.looked = 99; }
+  dug(): void { if (this.job !== null && this.stone > 0 && this.stone <= this.nets.length) this.stone -= 1; /* (the net that was just being told: once more) */ this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
   private fell = false;
   lost(): void { this.card = null; this.made = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
 
@@ -169,7 +175,7 @@ export class Far {
     if (g !== this.frame) { this.frame = g; this.job = null; this.looked = 99; for (const n of this.nets) { n.heights = null; n.name = ''; } }
     const x = dot(at, g.F[0]), y = dot(at, g.F[1]), sun = lower([dot(light, g.F[0]), dot(light, g.F[1]), dot(light, g.F[2])], tall); this.opening.step(this.get, at, light, this.dt, up, tall); if (sun[2] < -0.06) return;
     // (`anew`: what is shown stands in another frame, or nothing is shown: all of it is told. A finer net whose land hasn't come is left out until it has.)
-    this.since += 1; const moved: number[] = [], kept_ = up > SPARED[1] ? 2 : up > SPARED[0] ? 1 : 0, anew = this.now === null || this.now[0].frame !== g || (this.job === null && kept_ < this.least); this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = kept_; k < NETS.length; k += 1) if (this.settle(c, g, k, x, y)) moved.push(k); }
+    this.since += 1; const moved: number[] = [], kept_ = up > SPARED[1] ? 2 : up > SPARED[0] ? 1 : 0, anew = this.now === null || this.now[0].frame !== g || (this.job === null && kept_ < this.least); this.looked += 1; this.rolls(); const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = kept_; k < NETS.length; k += 1) if (this.settle(c, g, k, x, y)) moved.push(k); }
     let first = NETS.length; while (first > kept_ && this.nets[first - 1].heights !== null) first -= 1; if (first === NETS.length) return;
     if (this.job === null && (moved.length > 0 || anew || kept_ > this.least || dot(sun, this.lit) < 0.9999998)) {
       this.least = kept_;

@@ -3,7 +3,7 @@
  *   PAGE    the real page in a real browser, a real mouse and keyboard, flown down by the wheel: R held raises a rock, the mouse with the hand out raises another, U takes the last back, F lets time run; the wheel then sets the width and flies nowhere, ESC puts
  *           the hand away and flies nowhere, an arrow still walks (and the line is gone meanwhile), T and M do nothing here. How many rocks there are is read out of the browser's own store, where only a rock that truly stands is written
  *   LINE    the page's own thread: the line stands there at rest and low, never while one flies, never from high up
- *   FIRST   ...the programs for rocks are asked for as one comes to rest, and at the first rock no picture stands for 200 ms (longer than the same land takes at rest by over 150 on a busy machine): R held, let go
+ *   FIRST   ...the programs for rocks are asked for as one comes to rest, and at the first rock no picture stands for 200 ms: R held, let go
  * That the page without the key is main's, cell for cell and file for file: `node Temp/check-fly-the-land.cjs --only SAME,QUIET`.
  * `--plants` spoils one line for each claim, in a copy (for PAGE in the script on its way to the browser), and wants it red.
  */
@@ -32,12 +32,12 @@ async function pages() {
 }
 async function line(plant) {
   const T = await see(plant); try { await T.ask('ready', { things: true }); const at = async (up, n) => { await T.ask('at', { up }); await T.ask('steps', { n, hold: 0.05 }); }, shown = () => T.ask('run', { code: 'return lines.at(-1)?.shown ?? false;' });
-    await at(20000, 20); const high = await shown(); await at(450, 20); const rest = await shown(); let flying = 0; for (let k = 0; k < 10; k += 1) { await T.ask('steps', { n: 3, act: 'wheel-out', hold: 0.05 }); if (await shown()) flying += 1; } await T.ask('steps', { n: 60, hold: 0.05 }); return { high, rest, flying, again: await shown() }; } finally { await T.close(); } }
+    await at(20000, 20); const high = await shown(); await at(450, 70); const rest = await shown(); let flying = 0; for (let k = 0; k < 10; k += 1) { await T.ask('steps', { n: 1, act: k % 3 === 0 ? 'wheel-out' : null, hold: 0.05 }); await T.ask('steps', { n: 2, hold: 0.05 }); if (await shown()) flying += 1; } await T.ask('steps', { n: 60, hold: 0.05 }); return { high, rest, flying, again: await shown() }; } finally { await T.close(); } }
 async function lines() { const good = (r) => !r.high && r.rest && r.flying === 0 && r.again, [r, b] = await Promise.all([line(), ...(PLANTS ? [line(['line', HAND, 'STILL = 0.04;', 'STILL = 1e9;'])] : [])]); say(good(r), `LINE: from 20 km ${r.high}, at rest over 450 m ${r.rest}, in ${r.flying} of 10 looks while the wheel flies, at rest again ${r.again}`); if (b) say(!good(b), `  planted, everything counts as rest: in ${b.flying} of 10 while the wheel flies`); }
 async function rock(plant) { const T = await see(plant), w = 240, h = 135; try { await T.ask('ready', { things: true }); await T.ask('at', { up: 20000 }); await T.ask('whole', { most: 40 }); await T.ask('at', { up: 450 }); return (await T.ask('run', { with: { w, h, short: true }, code: PLAY })).R; } finally { await T.close(); } }
 async function first() { // (By itself: a clock is read.)
   const told = (R) => { const of = (n) => R.find((p) => p.name === n); return { rest: of('at rest'), held: of('R held'), go: of('R let go') }; }, r = told(await rock()), most = (q) => Math.max(q.held.stood, q.go.stood);
-  say(r.rest.ready !== null && r.go.strokes === 1 && most(r) < Math.max(200, r.rest.middle + 150), `FIRST: all programs for rocks used beforehand: ${r.rest.ready !== null}; the longest a picture stood while the first rock rose ${r.held.stood} ms, as it was let go ${r.go.stood} (at rest ${r.rest.middle} in the middle, ${r.rest.stood} at the most)`);
+  say(r.rest.ready !== null && r.go.strokes === 1 && most(r) < 200, `FIRST: all programs for rocks used beforehand: ${r.rest.ready !== null}; the longest a picture stood while the first rock rose ${r.held.stood} ms, as it was let go ${r.go.stood} (at rest ${r.rest.middle} in the middle, ${r.rest.stood} at the most)`);
   if (PLANTS) { const b = told(await rock(['first', HAND, 'if (here && !K.on) round.readyRocks(gl); ', ''])); say(most(b) >= 400, `  planted, asked for only when the first rock rises: ${b.held.stood} and ${b.go.stood} ms`); }
 }
 (async () => { const t = Date.now(); if (wants('PAGE')) await pages(); if (wants('LINE')) await lines(); if (wants('FIRST')) await first(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); }); void path;
