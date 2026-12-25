@@ -13,7 +13,7 @@ const assert = require('node:assert/strict'), path = require('node:path'), { spa
 const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; }, STAYS = 'starfieldplus/light-stays.ts', LIVE = 'starfieldplus/hearth-live.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
-  today: [STAYS, '  on: true as boolean,', '  on: false as boolean,', '2'],
+  today: [LIVE, '  if (!STAYS.on || !HEARTH.on || field', '  if (STAYS.on || !HEARTH.on || field', '2'],
   leaks: ['starfieldplus/draw-behind.ts', '    if (ask !== null) drawAmong(', '    if (ask !== null) pixels[7] = 0xff112233; if (ask !== null) drawAmong(', '1'],
   fog: [LIVE, 'export const STAYS_HANDS = { flat: [2, 12], near: [0.09, 1] }', 'export const STAYS_HANDS = { flat: [0, 1], near: [0.001, 0.01] }', '3'],
   swims: [STAYS, 'let turn = Math.imul(cx + 4099,', 'let turn = Math.imul(cx + Math.floor(ox * 1e5) + 4099,', '4'],
@@ -33,7 +33,7 @@ function alone() {
 const lum = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 const test = {
   1() {
-    const base = opt('--base', '223dc7d81'); if (spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status !== 0) return `NOT PROVED HERE: this copy has no commit ${base}`;
+    const base = opt('--base', spawnSync('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim()); if (spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status !== 0) return `NOT PROVED HERE: this copy has no commit ${base}`;
     let many = 0;
     for (const age of ['young', 'old']) {
       const keep = [];

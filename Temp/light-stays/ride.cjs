@@ -11,6 +11,8 @@ const MARKS = [[SIM, '  const holed = { ...behind,', `  ${mark('behind')} const 
 const lightOf = (px) => { let lit = 0, sum = 0; for (let i = 0; i < px.length; i += 1) { const p = px[i], l = 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255); sum += l; if (l >= 8) lit += 1; } return { lit: (100 * lit) / px.length, mean: sum / px.length }; };
 function ride({ age = 'old', nth, tree, w = 600, h = 323, rolls = 20, plants = [], back = false, set = () => {}, each = () => {}, which = 1 / 3, marks = true, clouds = true }) {
   const [kind, f, stages, n0] = AGES[age], me = side(tree ?? ROOT, { hearth: true, w, h, f, plants: [...(marks ? MARKS : []), ...plants] });
+  // (Its switch is off on the line: this ride looks at it switched on.)
+  if (tree === undefined) me.L('starfieldplus/light-stays.ts').STAYS.on = true;
   set(me);
   // THE CLOUDS AS THE PAGE HAS THEM (NEBULAE): their helper thread run here, by hand, a piece after every picture, by the ride's own clock: the same clouds at the same roll every time.
   if (clouds) { const HP = me.L('starfieldplus/nebula/helper.ts'); HP.nebulaThread.start = () => { const said = [], helper = HP.makeHelper((m) => said.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(m); while (helper.more()) helper.goOn(); while (said.length) it.onmessage?.({ data: said.shift() }); }) }; return it; }; }
