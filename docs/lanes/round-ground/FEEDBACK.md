@@ -23,3 +23,6 @@ What this doesn't say: no shadows, no blades with holes, no dither and no air we
 4. Woods from 400 to 40 km are even confetti: patches by wetness, height and slope, great and small, not all of one size.
 5. The limb's air is a thick flat blue ring; it is thin and falls off.
 6. The last three seconds hang over an empty meadow: that is METRE's place. Take its pieces as soon as claude/metre has them (bank, stones, tufts by valley-3's rungs) and make the last second a river bank.
+
+## 04:32Z: METRE IS READY: take it in
+claude/metre b150c9fcf (METRE.md, REPORT.md, three places by number: a desert's bay, an ocean world's valley): splendid ground. Merge it and lay its pieces under the last two seconds of the fall and under the walk: the land by METRE's heights, then stones, tufts and trees by valley-3's rungs. Budget on the small chip as said: up to some 2 million plain faces near one, under 20 ms with everything. First a still from 160 m and one standing, then the fall anew, ending on a bank. Your second measuring page is being run now.
