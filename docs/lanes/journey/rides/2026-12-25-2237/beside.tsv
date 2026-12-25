@@ -138,3 +138,12 @@ roll	stretch	distance	lit	counted	the last ride's roll	lit then	differ
 136	the country	0.1 km up	99.5		136	99.5	10
 137	the bank	60.3 m up	99.9		137	99.9	6
 138	the bank	33.3 m up	99.9		138	99.9	9
+139	the bank	18.3 m up	100.0		139	100.0	10
+140	the bank	10.1 m up	100.0		140	100.0	7
+141	the bank	5.6 m up	99.8	LATE	141	99.8	6
+142	the bank	3.1 m up	99.7	LATE	142	99.7	3
+143	the bank	1.7 m up	99.8	LATE same	143	99.8	1
+144	the bank	1.7 m up	99.8	LATE	143	99.8	1
+145	the bank	1.7 m up	99.8	LATE	143	99.8	3
+146	the bank	1.7 m up	99.8	LATE	143	99.8	9
+147	the bank	1.7 m up	99.8	LATE	143	99.8	3

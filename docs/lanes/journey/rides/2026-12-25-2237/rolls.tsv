@@ -137,4 +137,13 @@ roll	stretch	distance	lit	changes	counted	mark	waited	missing	moves	stand	memory
 135	the country	0.2 km up	99.1	77.3			29.0		0		10656
 136	the country	0.1 km up	99.5	81.3			27.7		0		10610
 137	the bank	60.3 m up	99.9	83.7			35.1		0		10629
-138	the bank	33.3 m up	99.9				30.7		0		10496
+138	the bank	33.3 m up	99.9	87.2			30.7		0		10496
+139	the bank	18.3 m up	100.0	91.0			35.3		0		10521
+140	the bank	10.1 m up	100.0	88.2			26.6		0		10547
+141	the bank	5.6 m up	99.8	87.2	LATE		60.2	helpers: want + want	0		10765
+142	the bank	3.1 m up	99.7	86.2	LATE		60.2	helpers: want + want	0		10826
+143	the bank	1.7 m up	99.8	1.4	LATE same		60.7	helpers: want + want	0		10878
+144	the bank	1.7 m up	99.8	3.2	LATE		60.3	helpers: want + want	0		10572
+145	the bank	1.7 m up	99.8	9.0	LATE		60.5	helpers: want + want	0		10589
+146	the bank	1.7 m up	99.8	9.1	LATE		60.2	helpers: want + want, squares of land	0		10599
+147	the bank	1.7 m up	99.8		LATE		60.4	helpers: want + want, squares of land	0		10533
