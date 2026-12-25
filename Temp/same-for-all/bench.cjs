@@ -93,7 +93,6 @@ function come({ t, before = 60, fps = 60, minutes = 10, w = 600, h = 323, detail
     const began = realNow();
     for (const { at, steps } of list) {
       const back = (t - at) / 1000;
-      if (hidden !== null && back <= hidden[0] && back > hidden[1]) continue;
       // (Timers go off between pictures, each at its own time.)
       for (let guard = 0; guard < 1000; guard += 1) {
         const due = VT.queue.filter((q) => q.at <= at).sort((a, b) => a.at - b.at)[0];
@@ -102,6 +101,8 @@ function come({ t, before = 60, fps = 60, minutes = 10, w = 600, h = 323, detail
         VT.now = Math.max(VT.now, due.at);
         due.fn();
       }
+      // (Hidden, a page draws nothing and makes no step; its worker's timers go on.)
+      if (hidden !== null && back <= hidden[0] && back > hidden[1]) continue;
       VT.now = at;
       me.back = back;
       go(me);
