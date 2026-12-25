@@ -117,13 +117,16 @@ int topOf(Matter o, vec2 p, float cut, float steep, float fine, float loose, flo
 #if STRUCKW
   return o.soil + 0.12 * noise(p / 0.9, SEED + 235) > 0.16 ? DUST : SCREE;
 #endif
+#if FROZENW
+  if (steep > 1.1 && o.stuff != 1) { if (o.stuff == 2) return ICE; for (int n = 0; n < 4; n += 1) { vec2 q = p + vec2(n > 1 ? 0.0 : n == 1 ? 1.6 : -1.6, n < 2 ? 0.0 : n == 2 ? 1.6 : -1.6) + uLand.x + 0.5; if (int(texelFetch(uCols, clamp(ivec2(floor(q)), ivec2(0), ivec2(int(2.0 * uLand.x) - 1)), 0).a * 3.0 + 0.5) == 1) return ICE; } }
+#endif
 #if STUFF1 > 0
   if (o.stuff > 0 && !(FROZENW == 1 && o.stuff == 1 && o.snow > 0.3)) return o.stuff == 1 ? STUFF1 : STUFF2;
 #endif
   if (over < 0.02 && o.worn && cut > 0.05) return steep < 0.35 && noise(p / 2.9, SEED + 239) > 0.42 ? SAND : GRAVEL;
   float thin = o.worn || o.soil > 0.4 ? 1.0 : 1.0 + 0.75 * noise(p / 2.7, SEED + 240) + 0.4 * noise(p / 0.8, SEED + 241);
   float e = fine < 0.5 ? 0.05 * noise(p / 0.9, SEED + 235) : 0.0; if (fine < 0.12) e += 0.035 * noise(p / 0.21, SEED + 236);
-  if (LAVAW == 0 && o.snow > 0.3 + 2.0 * e && cut < 0.1) return SNOW; bool whole = cut < 0.06 + e * 0.5;
+  if (LAVAW == 0 && o.snow > 0.3 + 2.0 * e + 0.9 * smooth1((steep - 0.8) / 0.4) && cut < 0.1) return SNOW; bool whole = cut < 0.06 + e * 0.5;
   if (whole && o.soil * thin > (o.worn ? 0.13 : 0.06) + e) return steep > 1.15 + 4.0 * e ? SOIL : grows(o, p, fine);
   bool film = o.worn && o.soil < 0.13 && whole; float c = cut + e; if (!film && o.soil > 0.02 && c < o.soil && (o.worn || o.soil * thin > 0.045)) return SOIL;
   c -= whole ? cut : max(0.0, o.soil); if (o.sand > 0.02 && c < o.sand - 0.05 + 2.0 * e) return SAND;
@@ -209,7 +212,7 @@ vec3 groundInk(vec2 p, float z, vec2 n, float cut, float over, float px, float d
   else if (on == ICE) { k0 = told(1.1, px); if (k0 > 0.0) dent += bumps(p / vec2(1.6, 0.9), SEED + 964).yz * 0.16 * k0; k0 = told(5.0, px); if (k0 > 0.0) dent += bumps(p / 5.0, SEED + 965).yz * 0.16 * k0; k0 = told(23.0, px); if (k0 > 0.0) dent += bumps(p / 23.0, SEED + 966).yz * 0.10 * k0; }
   else if (on == SNOW) { k0 = told(0.7, px); if (k0 > 0.0) dent += bumps(vec2(p.x * 0.8 + p.y * 0.6, (p.y * 0.8 - p.x * 0.6) * 0.3) / 0.5, SEED + 967).yz * 0.10 * k0; k0 = told(3.4, px); if (k0 > 0.0) dent += bumps(vec2(p.x * 0.8 + p.y * 0.6, (p.y * 0.8 - p.x * 0.6) * 0.4) / 3.4, SEED + 968).yz * 0.12 * k0; }
   else if (on == DUST) { k0 = told(0.35, px); if (k0 > 0.0) dent += bumps(p / 0.35, SEED + 969).yz * 0.12 * k0; k0 = told(6.0, px); if (k0 > 0.0) dent += bumps(p / 6.0, SEED + 970).yz * 0.06 * k0; }
-  else if (on == MAT) { k0 = told(0.35, px); if (k0 > 0.0) { vec3 b = bumps(p / 0.35, SEED + 971); dent += b.yz * 0.35 * k0; hollow += k0 * smooth1((-b.x - 0.1) / 0.3) * 0.25; } k0 = told(0.11, px); if (k0 > 0.0) dent += bumps(p / 0.11, SEED + 972).yz * 0.2 * k0; }
+  else if (on == MAT) { k0 = told(0.35, px); if (k0 > 0.0) { vec3 b = bumps(p / 0.35, SEED + 971); dent += b.yz * 0.24 * k0; hollow += k0 * smooth1((-b.x - 0.1) / 0.3) * 0.12; } k0 = told(0.11, px); if (k0 > 0.0) dent += bumps(p / 0.11, SEED + 972).yz * 0.2 * k0; }
   else if (on == SOIL && LIFE < 2) { k0 = told(1.6, px); if (k0 > 0.0) dent += bumps(p / 1.6, SEED + 973).yz * 0.16 * k0; k0 = told(0.4, px); if (k0 > 0.0) dent += bumps(p / 0.4, SEED + 974).yz * 0.14 * k0; }
   else if (on == SAND) { k0 = told(0.3, px); if (k0 > 0.0) dent += bumps(vec2(p.x * 0.6 + p.y * 0.8, (p.y * 0.6 - p.x * 0.8) * 0.28) / 0.13 + 0.7 * noise(p / 0.9, SEED + 566), SEED + 567).yz.xx * vec2(0.6, 0.8) * 0.13 * k0; }
   else if (on == ROCK) { vec3 b = breaks(across, z, px); vec2 out_ = steep > 0.05 ? n / max(1e-3, length(n)) : vec2(0); float much = smooth1((steep - 0.25) / 0.5); vec2 al = vec2(-out_.y, out_.x); n += (al * b.x * 0.55 - out_ * b.y * 0.34) * much; hollow += b.z * 0.55 * much; k0 = told(1.3, px); if (k0 > 0.0) dent += bumps(p / 1.3, SEED + 568).yz * 0.25 * k0 * (1.0 - much);
@@ -429,7 +432,7 @@ void main() {
   float run = 0.35 + 5.0 * sqrt(fall), ro = 0.05 + 0.6 * fall, a1 = told(0.7, px), a2 = told(0.24, px), q1 = a1 > 0.0 ? a1 * noise(vec2((s2 - uTime * run) / 0.8, n2 / 0.3), SEED + 601) : 0.0, q2 = a2 > 0.0 ? a2 * noise(vec2((s2 - uTime * run * 1.25) / 0.27, n2 / 0.1), SEED + 602) : 0.0; vec2 m = ro * vec2(q1 + q2, q2 - q1);
   /* What lies under it, bent a little by its waves; its way through the water by how deep it lies. */
   ivec2 bent = clamp(at + ivec2(m * uLens.w / max(1.0, d) * 0.22), ivec2(0), ivec2(uSize) - 1); float z = texelFetch(uDepth, bent, 0).r * 2.0 - 1.0, deep = 2.0 * uLens.z / max(1e-7, 1.0 - z); if (deep < wd) { bent = at; z = texelFetch(uDepth, at, 0).r * 2.0 - 1.0; deep = 2.0 * uLens.z / max(1e-7, 1.0 - z); }
-  vec4 below = texelFetch(uUnder, bent, 0); float under = max(0.0, (deep / wd - 1.0) * -vR.z), goes = min((deep - wd) * d / wd, under * 2.6 + 0.02); float own = max(0.03, vX.w); under = mix(under, own, farK); goes = mix(goes, min(own * 2.6, own / max(0.05, -v.z)), farK);
+  vec4 below = texelFetch(uUnder, bent, 0); float under = max(0.0, (deep / wd - 1.0) * -vR.z), goes = min((deep - wd) * d / wd, under * 2.6 + 0.02); float own = max(0.03, vX.w); under = mix(under, own, farK); goes = mix(goes, min(own * 2.6, own / max(0.05, -v.z)), farK); goes = max(0.0, goes);
   vec3 k = exp(-goes * vec3(0.95, 0.42, 0.36)); float li = uGlow.y + uGlow.x * 0.5 * clamp(uSun.z * 1.4, 0.0, 1.0); vec3 c = below.rgb * k * vec3(0.93, 0.95, 0.96) + DEEP * li * (1.0 - k);
   if (vMud > 0.0) { float t = 1.0 - exp(-goes * vMud * 14.0); t = floor(t * 6.0 + 0.5) / 6.0; c = mix(c, vec3(0.50, 0.39, 0.28) * li, t); } /* (Water that carries earth.) */
   float dt = dot(v.xy, m) + v.z, up = max(0.02, v.z - 2.0 * dt), away = 1.0 + v.z, f0 = clamp(0.02 + 0.98 * away * away * away * away * away * (1.0 - 1.5 * min(0.5, fall * 3.0)), 0.0, 0.9);

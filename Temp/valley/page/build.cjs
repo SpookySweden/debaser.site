@@ -24,5 +24,5 @@ function build() {
 }
 /** Written down as one file, which a browser opens by itself, without any server. */
 const write = (file = path.join(HERE, 'out', 'valley.html')) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const h = build(); fs.writeFileSync(file, h); return `${path.basename(file)}, ${Math.round(h.length / 1024)} kB`; };
-module.exports = { build, write };
+module.exports = { build, bundle, write };
 if (require.main === module) console.log(write(process.argv[2] && path.resolve(process.argv[2])));

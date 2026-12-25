@@ -43,8 +43,8 @@ function glacier(L, W) {
     const k = j * FINE + i, u0 = i / c, v0 = j / c, a = Math.min(n - 2, u0 | 0), b = Math.min(n - 2, v0 | 0), q = b * n + a; if (top[q] < -9e3 && top[q + 1] < -9e3 && top[q + n] < -9e3 && top[q + n + 1] < -9e3) continue;
     const u = line(up, n, u0, v0), z0 = Z[k], x = i - HALF, y = j - HALF; let t = 0, w = 0; for (const [o, m] of [[0, (1 - u0 + a) * (1 - v0 + b)], [1, (u0 - a) * (1 - v0 + b)], [n, (1 - u0 + a) * (v0 - b)], [n + 1, (u0 - a) * (v0 - b)]]) if (top[q + o] > -9e3) { t += top[q + o] * m; w += m; } if (w < 0.02) continue; t /= w; if (u < 40) t = Math.min(t, z0 + thickAt(u)); const H = t - z0; if (H < 0.3) continue;
     // CRACKS across the way it flows, where it is stretched: over its foot, and in some reaches of it; bent, for its middle goes faster than its sides.
-    const d = net.D[Math.min(n * n - 1, Math.round(v0) * n + Math.round(u0))], pull = smooth((noise(x / 170, y / 170, seed + 802) + 0.25 + 0.9 * smooth((260 - u) / 200)) / 0.4), way = (u - d * d / 260) / 17 + 0.7 * noise(x / 31, y / 31, seed + 803) + 0.12 * noise(x / 6, y / 6, seed + 804), m = Math.floor(way), f = (way - m) * 17, open = pull * (0.7 + 2.4 * rnd(m, Math.floor(d / 55 + 0.4 * noise(x / 40, y / 40, seed + 806)), seed + 805));
-    let ice = H + 0.5 * many(x / 14, y / 14, seed + 807, 3) * smooth(H / 4); if (open > 0.9 && f < open) { const e = 1 - Math.abs(2 * f / open - 1); ice -= Math.min(H * 0.45, deep) * smooth(e * 1.9); }
+    const d = net.D[Math.min(n * n - 1, Math.round(v0) * n + Math.round(u0))], pull = smooth((noise(x / 170, y / 170, seed + 802) + 0.25 + 0.9 * smooth((260 - u) / 200)) / 0.4), way = (u - d * d / 260) / 26 + 0.7 * noise(x / 31, y / 31, seed + 803) + 0.12 * noise(x / 6, y / 6, seed + 804), m = Math.floor(way), f = (way - m) * 26, open = pull * (1.2 + 4.6 * rnd(m, Math.floor(d / 55 + 0.4 * noise(x / 40, y / 40, seed + 806)), seed + 805));
+    let ice = H + 0.5 * many(x / 14, y / 14, seed + 807, 3) * smooth(H / 4); if (open > 1.6 && f < open) { const e = 1 - Math.abs(2 * f / open - 1); ice -= Math.min(H * 0.45, deep, open * 4) * Math.min(1, e * 1.5); }
     // (What falls from the faces lies on its edges; where two streams of ice have met, their edges' stones go on as one dark line.)
     const edge = clamp(1 - H / 16), line_ = clamp(1 - Math.abs(d - 58 - 9 * noise(u / 120, 3.5, seed + 808)) / 9) * (x * M[0].y - y * M[0].x > 0 ? 1 : 0), dirt = Math.max(edge, line_) + 0.55 * noise(x / 5, y / 5, seed + 809) + 0.3 * noise(x / 1.9, y / 1.9, seed + 810);
     S[k] = G[k] = Math.max(G[k], R[k]); S[k] = Math.max(S[k], z0); G[k] = S[k]; Z[k] = z0 + Math.max(0.2, ice); worn[k] = 0; stuff[k] = dirt > 0.62 ? 2 : 1;
@@ -52,11 +52,13 @@ function glacier(L, W) {
     snow[k] = Math.round(100 * clamp(0.25 + 0.75 * noise(x / 46, y / 46, seed + 811) + 0.3 * noise(x / 13, y / 13, seed + 812) + (u - 500) / 900 - open * 0.1 - (stuff[k] === 2 ? 0.6 : 0), 0, 1.2));
   }
   // ITS OLDER FEET: each time it stood still it left a wall of all it carried, of every size, unsorted; the water it gave broke through.
-  const T = net; for (let j = 2; j < FINE - 2; j += 1) for (let i = 2; i < FINE - 2; i += 1) {
+  const wall = [], T = net, stream = beside(L.path, n, c, -HALF, 44); for (let j = 2; j < FINE - 2; j += 1) for (let i = 2; i < FINE - 2; i += 1) {
     const k = j * FINE + i; if (stuff[k]) continue; const q = Math.min(n - 1, Math.round(j / c)) * n + Math.min(n - 1, Math.round(i / c)); if (T.D[q] > 420 || T.S[q] < 0) continue; const x = i - HALF, y = j - HALF, s = line(T.S, n, i / c, j / c), d = line(T.D, n, i / c, j / c); if (d > 400) continue;
     let add = 0; for (const [far, high, wide] of [[46, 7.5, 15], [128, 4.2, 12], [300, 5.6, 17]]) { const e = Math.abs(s + d * d / 210 - foot - far + 20 * noise(x / 60, y / 60, seed + 813)) / wide; if (e < 1) add = Math.max(add, high * smooth(1 - e) * clamp(0.65 + 0.8 * noise(x / 38, y / 38, seed + 814)) * smooth((d - 9) / 14) * clamp((Z[k] - bedAt(s) < 26 ? 1 : 0))); }
-    if (add > 0.15) { const up2 = add + 0.35 * noise(x / 4, y / 4, seed + 815); if (up2 > 0) { G[k] = S[k] = Z[k] = Z[k] + up2; worn[k] = 0; } }
+    add *= smooth((Math.min(60, line(stream.D, n, i / c, j / c)) - 7) / 20); if (add > 0.15) { const up2 = add + 0.35 * noise(x / 4, y / 4, seed + 815); if (up2 > 0) { G[k] = S[k] = Z[k] = Z[k] + up2; worn[k] = 0; wall.push(k); } }
   }
+  // (Loose, and of every size: it slides until it lies at its own angle.)
+  for (let t = 0; t < 60; t += 1) { let went = 0; for (let q = 0, m = wall.length; q < m; q += 1) { const k = wall[t & 1 ? m - 1 - q : q]; for (const o of [1, -1, FINE, -FINE]) { const l = k + o, d = Z[k] - Z[l] - 0.6; if (d <= 0.02 || stuff[l] || Z[k] - R[k] < 0.05) continue; const go = Math.min(d * 0.3, Z[k] - R[k]); Z[k] -= go; G[k] = S[k] = Z[k]; if (worn[l]) { worn[l] = 0; wall.push(l); } Z[l] += go; G[l] = S[l] = Z[l]; went += go; } } if (went < 1) break; }
   return { M, foot, thickAt, bedAt };
 }
 /** ...and beyond the valley: the same ice on the wide land, up from where it leaves the valley's own columns. */
@@ -78,6 +80,8 @@ function dunes(L, W) {
   K.X.wind(base.at, sand.at, list.at, n, c, WX.at, WY.at, hop, 0.3, 420, seed); K.X.wind(base.at, sand.at, list.at, n, c, WX.at, WY.at, hop, 0.09, 110, seed + 7); let H = sand.a.slice(); for (let t = 0; t < 4; t += 1) { const A = H; H = new Float32Array(n * n); for (let k = n + 1; k < n * n - n - 1; k += 1) H[k] = (A[k] * 4 + A[k - 1] + A[k + 1] + A[k - n] + A[k + n]) / 8; }
   // (Deep sand has its own shape: a bank of the old river under it no longer shows.)
   let U = base.a.slice(); for (let t = 0; t < 5; t += 1) { const A = U; U = A.slice(); for (let k = n + 1; k < n * n - n - 1; k += 1) U[k] = (A[k] * 4 + A[k - 1] + A[k + 1] + A[k - n] + A[k + n]) / 8; }
+  // (Up a steep side it has run to an even edge.)
+  let V2 = H.slice(); for (let t = 0; t < 12; t += 1) { const A = V2; V2 = A.slice(); for (let k = n + 1; k < n * n - n - 1; k += 1) V2[k] = (A[k] * 2 + A[k - 1] + A[k + 1] + A[k - n] + A[k + n]) / 6; } for (let k = n + 1; k < n * n - n - 1; k += 1) { const gx = (U[k + 1] - U[k - 1]) / (2 * c), gy = (U[k + n] - U[k - n]) / (2 * c); H[k] = lerp(H[k], V2[k] * 0.85, smooth((Math.sqrt(gx * gx + gy * gy) - 0.18) / 0.25)); }
   // (What was mud goes farther than any sand: on the bare ground a skin of stones is left.)
   for (let j = 1; j < FINE - 1; j += 1) for (let i = 1; i < FINE - 1; i += 1) { const k = j * FINE + i, s0 = Math.max(0, curve(H, n, i / c, j / c)), low = worn[k] ? G[k] : Z[k], s = s0 < 0.2 ? s0 : Math.max(s0 * 0.4, lerp(low + s0, line(U, n, i / c, j / c) + s0, smooth((s0 - 0.2) / 1.4)) - low); if (worn[k]) S[k] = Z[k] = G[k] + s; else if (s > 0.1) { G[k] = S[k] = Z[k]; S[k] = Z[k] = Z[k] + s; worn[k] = 255; } }
   L.wind = [wx, wy]; return sum;

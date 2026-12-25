@@ -76,7 +76,7 @@ module.exports = function land(L) {
       if (bare > 0) { const i = clamp(Math.round(x + HALF), 2, f - 3), j = clamp(Math.round(y + HALF), 2, f - 3), k = j * f + i, gx = (L.Z[k + 2] - L.Z[k - 2]) / 4, gy = (L.Z[k + 2 * f] - L.Z[k - 2 * f]) / 4; slope = Math.sqrt(gx * gx + gy * gy); }
       const b = bare * smooth((slope - 0.6) / 0.7) * told(5);
       joints(x, y, b);
-      z = curve(L.Z, f, J.x + HALF, J.y + HALF);
+      z = KW.frozen && L.stuff[clamp(Math.round(y + HALF), 0, f - 1) * f + clamp(Math.round(x + HALF), 0, f - 1)] === 1 ? at(L.Z, x, y) : curve(L.Z, f, J.x + HALF, J.y + HALF); // (Ice breaks: no curve is laid through its cracks.)
       // (Bare rock stands in ledges where its beds are; soil lies in low hummocks, gravel in shallow waves.)
       if (b > 0) { const t = (z + 0.05 * J.x) / 1.7 + 0.35 * noise(x / 11, y / 11, seed + 215), n = Math.floor(t), u = t - n; z += b * 1.7 * (smooth((u - 0.3) / 0.45) - u) * 0.75; }
       rough = 0.05 + 0.13 * bare; if (KW.lava) { const k = clamp(Math.round(y + HALF), 0, f - 1) * f + clamp(Math.round(x + HALF), 0, f - 1); if (L.stuff[k]) rough = L.stuff[k] === 2 && L.snow[k] > 85 ? 0.05 : 0.42; }
@@ -129,16 +129,19 @@ module.exports = function land(L) {
     if (o.soil + e * 0.9 + 0.07 * noise(x / 17, y / 17, seed + 234) + 0.26 * r2 < 0.2 && wt < 0.55) return ON.HEATH;
     return wt > 0.36 ? ON.GRASS : ON.DRY;
   }
+  const iceBy = (x, y) => { for (let n = 0; n < 4; n += 1) if (L.stuff[clamp(Math.round(y + (n < 2 ? 0 : n === 2 ? 1.6 : -1.6) + HALF), 0, f - 1) * f + clamp(Math.round(x + (n > 1 ? 0 : n ? 1.6 : -1.6) + HALF), 0, f - 1)] === 1) return true; return false; };
   /** What is on top there. `cut`: how far the ground has been cut in; `steep`: its slope. */
   function top(o, x, y, cut, steep, fine, over = 9) {
     if (o.loose > 0.03) return ON.SOIL; // (Dug out, or slumped.)
     if (KW.struck) return o.soil + 0.12 * noise(x / 0.9, y / 0.9, seed + 235) > 0.16 ? ON.DUST : ON.SCREE;
+    // (The wall at the edge of the ice is ice, not the ground it stands on; and no stones lie on it.)
+    if (KW.frozen && steep > 1.1 && o.stuff !== 1 && (o.stuff === 2 || iceBy(x, y))) return ON.ICE;
     if (o.stuff && !(o.stuff === 1 && KW.frozen && o.snow > 0.3)) return STUFF[o.stuff];
     if (over < 0.02 && o.worn && cut > 0.05) return noise(x / 2.9, y / 2.9, seed + 239) > 0.42 && steep < 0.35 ? ON.SAND : ON.GRAVEL; // (`over`: how high over the running water. Its bed is washed: what is fine is long gone, but for a little sand.)
     const thin = 1 + 0.75 * noise(x / 2.7, y / 2.7, seed + 240) + 0.4 * noise(x / 0.8, y / 0.8, seed + 241);
     let e = fine < 0.5 ? 0.05 * noise(x / 0.9, y / 0.9, seed + 235) : 0;
     if (fine < 0.12) e += 0.035 * noise(x / 0.21, y / 0.21, seed + 236);
-    if (!KW.lava && o.snow > 0.3 + 2 * e && cut < 0.1) return ON.SNOW;
+    if (!KW.lava && o.snow > 0.3 + 2 * e + 0.9 * smooth((steep - 0.8) / 0.4) && cut < 0.1) return ON.SNOW;
     if (cut < 0.06 + e * 0.5) { if (o.soil * (o.worn ? 1 : thin) > (o.worn ? 0.13 : 0.06) + e) return steep > 1.15 + 4 * e ? ON.SOIL : grows(o, x, y, fine); }
     // (A film of silt between the stones is not soil yet.)
     const film = o.worn && o.soil < 0.13 && cut < 0.06 + e * 0.5;
