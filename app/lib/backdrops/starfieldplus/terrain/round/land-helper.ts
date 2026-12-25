@@ -7,11 +7,16 @@
  */
 import { calmKinds } from './calm-kinds';
 import { finerOf } from './finer';
+import { Kept } from './kept';
 import { FLOATS, SIDE, cornersOf, kidsOf, makeNode, nameOf, type Node, type Square } from './squares';
 import type { Source } from './round';
 
 /** The finest level that is grown and not made here. */
 export const GROWN = 8;
+/** So many bytes a helper keeps of the grown squares it was given, and of the finer ones it made; so many of finished ones wait on the page for their turn on the card (`kept.ts`). (With 30 for the given ones land came late to whoever turned; 45 is enough: TURNING in Temp/check-choose-land.cjs.) */
+const GIVEN = 50e6, FINER = 40e6, WAITING = 12e6;
+/** So many squares that were given and not read yet stay at the most: whoever has turned away since doesn't want them any more. */
+const UNREAD = 24;
 /** Whose a piece is goes by its square at this level (`BRIEF.md`, 4), like the fields of a chessboard. */
 const STRETCH = 10;
 const N = SIDE * SIDE;
@@ -35,26 +40,34 @@ export type LandMade = { name: string; square?: Square; row?: Row; /** It hasn't
 const placeOf = (name: string): [number, number, number, number] => { const [a, f, i, j] = (name.charCodeAt(0) === 67 ? name.slice(1) : name).split('/'); return [Number(a), Number(f), Number(i), Number(j)]; };
 /** The grown square something at level `l` comes out of. */
 const rootOf = (l: number, f: number, i: number, j: number): string => { const d = 4 ** Math.max(0, l - GROWN); return nameOf(Math.min(l, GROWN), f, Math.floor(i / d), Math.floor(j / d)); };
+/** ...and every grown square a wish needs: under a square its own, under a node's corners also its parent's. */
+function rootsOf(name: string): string[] {
+  const [a, f, i, j] = placeOf(name), node = name.charCodeAt(0) === 67, l = node ? (a === 0 ? 0 : (a - 1) >> 1) : a, k = node ? 2 ** (a - 2 * l) : 1, roots = [rootOf(l, f, Math.floor(i / k), Math.floor(j / k))];
+  if (node && a > 0) { const g = a - 1, up = g === 0 ? 0 : (g - 1) >> 1, q = 2 ** (g - 2 * up), r = rootOf(up, f, Math.floor(Math.floor(i / 2) / q), Math.floor(Math.floor(j / 2) / q)); if (r !== roots[0]) roots.push(r); }
+  return roots;
+}
 const NOTHING = new Float32Array(0), NONE = new Uint8Array(0);
 
 /** The helper's own side, without its thread: `take` what is said to it, `goOn` makes one piece (false: nothing is left). */
 export class LandHand {
   private want: string[] = [];
-  private grown = new Map<string, Square>();
-  private made = new Map<string, Square>();
+  /** The grown squares that what is wanted comes out of; and those given and not read yet: they stay. */
+  private under = new Set<string>();
+  private readonly unread = new Set<string>();
+  private readonly grown: Kept;
+  private readonly made: Kept;
   private readonly roots: Node[] = [0, 1, 2, 3, 4, 5].map((f) => makeNode(0, f, 0, 0, null));
-  /** The most it keeps: finer squares (0.65 MB each where the layers are known), grown ones, nodes in its tree. */
-  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void, private readonly most = { made: 110, grown: 160 }) {}
+  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void) { this.made = new Kept(FINER); this.grown = new Kept(GIVEN, (name) => this.say({ name: '', lacks: name }, []), (name) => this.under.has(name) || this.unread.has(name)); }
   take(m: LandAsked): void {
-    if (m.give !== undefined) { const S = m.give, n = nameOf(S.l, S.f, S.i, S.j); this.grown.delete(n); this.grown.set(n, S); if (this.grown.size > this.most.grown) { const old = this.grown.keys().next().value as string; this.grown.delete(old); this.say({ name: '', lacks: old }, []); } }
+    if (m.give !== undefined) { const S = m.give, n = nameOf(S.l, S.f, S.i, S.j); this.unread.add(n); if (this.unread.size > UNREAD) this.unread.delete(this.unread.values().next().value as string); this.grown.set(n, S); }
     // (The newest wish list is the one that counts: whoever turned away wants the old one no more.)
-    if (m.want !== undefined) this.want = m.want;
+    if (m.want !== undefined) { this.want = m.want; this.under = new Set(m.want.flatMap(rootsOf)); }
   }
   private square(l: number, f: number, i: number, j: number): Square | null {
-    const name = nameOf(l, f, i, j), from = l <= GROWN ? this.grown : this.made, had = from.get(name); if (had !== undefined) { from.delete(name); from.set(name, had); return had; }
+    const name = nameOf(l, f, i, j), had = (l <= GROWN ? this.grown : this.made).get(name); this.unread.delete(name); if (had !== null) return had;
     if (l <= GROWN) { this.say({ name: '', lacks: name }, []); return null; }
     const P = this.square(l - 1, f, i >> 2, j >> 2); if (P === null) return null;
-    const S = finerOf(P, i, j); this.made.set(name, S); if (this.made.size > this.most.made) this.made.delete(this.made.keys().next().value as string); return S;
+    return this.made.set(name, finerOf(P, i, j));
   }
   private nodeAt(g: number, f: number, i: number, j: number): Node { let n = this.roots[f]; for (let k = g - 1; k >= 0; k -= 1) { const d = 2 ** k; n = kidsOf(n)[(Math.floor(i / d) & 1) + 2 * (Math.floor(j / d) & 1)]; } return n; }
   goOn(): boolean {
@@ -77,7 +90,7 @@ export class LandHand {
 /** What the page needs of a thread (a `Worker` is one; a check puts its own there). */
 export type LandThread = { postMessage(m: LandAsked): void; onmessage: ((e: { data: LandMade }) => void) | null; onerror: ((e: ErrorEvent) => void) | null; terminate(): void };
 /** The page keeps so many finished pieces that aren't on the card yet, and heights lent to whoever else asks. */
-const SQUARES = 40, ROWS = 1200, LENT = 60;
+const ROWS = 1200, LENT = 60;
 /** Grown squares handed over in a picture, at the most (a copy each, 0.2 ms). */
 const GIFTS = 2;
 
@@ -85,7 +98,7 @@ const GIFTS = 2;
 export class LandHelpers implements Source {
   private threads: LandThread[] = [];
   private has: Set<string>[] = [];
-  private squares = new Map<string, Square>();
+  private readonly squares = new Kept(WAITING);
   private rows = new Map<string, Row>();
   private lent = new Map<string, Square>();
   private others: string[] = [];
@@ -103,7 +116,7 @@ export class LandHelpers implements Source {
   private hear(m: LandMade, k: number): void {
     this.news = true; if (m.lacks !== undefined) { this.has[k].delete(m.lacks); return; } this.told.came += 1;
     if (m.row !== undefined) { this.rows.set(m.name, m.row); if (this.rows.size > ROWS) this.rows.delete(this.rows.keys().next().value as string); }
-    if (m.square !== undefined) { if (this.others.includes(m.name)) this.lend(m.name, m.square); this.squares.set(m.name, m.square); if (this.squares.size > SQUARES) this.squares.delete(this.squares.keys().next().value as string); }
+    if (m.square !== undefined) { if (this.others.includes(m.name)) this.lend(m.name, m.square); this.squares.set(m.name, m.square); }
   }
   /** (Only its heights: whoever asks beside the skins reads no more.) */
   private lend(name: string, S: Square): void {
@@ -112,7 +125,7 @@ export class LandHelpers implements Source {
     this.lent.set(name, { ...S, cover, side: undefined }); if (this.lent.size > LENT) this.lent.delete(this.lent.keys().next().value as string);
   }
   /** A finished square for a skin, or null. */
-  finished(name: string): Square | null { return this.squares.get(name) ?? null; }
+  finished(name: string): Square | null { return this.squares.get(name); }
   row(name: string): Row | null { return this.rows.get(name) ?? null; }
   /** It is on the card. */
   laid(name: string): void { this.squares.delete(name); this.rows.delete(name); }
@@ -121,8 +134,7 @@ export class LandHelpers implements Source {
   /** Whose piece it is, and which grown squares it needs. */
   private of(name: string): { hand: number; roots: string[] } {
     let w = this.whose.get(name); if (w !== undefined) return w;
-    const [a, f, i, j] = placeOf(name), node = name.charCodeAt(0) === 67, l = node ? (a === 0 ? 0 : (a - 1) >> 1) : a, k = node ? 2 ** (a - 2 * l) : 1, si = Math.floor(i / k), sj = Math.floor(j / k), roots = [rootOf(l, f, si, sj)];
-    if (node && a > 0) { const g = a - 1, up = g === 0 ? 0 : (g - 1) >> 1, q = 2 ** (g - 2 * up), r = rootOf(up, f, Math.floor(Math.floor(i / 2) / q), Math.floor(Math.floor(j / 2) / q)); if (r !== roots[0]) roots.push(r); }
+    const [a, , i, j] = placeOf(name), node = name.charCodeAt(0) === 67, l = node ? (a === 0 ? 0 : (a - 1) >> 1) : a, k = node ? 2 ** (a - 2 * l) : 1, si = Math.floor(i / k), sj = Math.floor(j / k), roots = rootsOf(name);
     const d = 4 ** Math.max(0, l - STRETCH); w = { hand: (Math.floor(si / d) + Math.floor(sj / d)) % this.threads.length, roots }; if (this.whose.size > 20000) this.whose.clear(); this.whose.set(name, w); return w;
   }
   /** WHAT IS WANTED NOW, the first the most: `begin`, a `wish` for each, `send`; what was wanted before and isn't named is wanted no more. False: no helper can make it yet, for the grown square under it isn't there. */
