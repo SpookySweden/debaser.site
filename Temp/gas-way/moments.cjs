@@ -1,7 +1,7 @@
 // SINGLE MOMENTS OF THE FILM, by the film's own ride (`film.cjs`: the same rolls at the same pictures), as stills of 600 x 323 shown two for one. Only the second before each is drawn, so it takes some seconds.
 //   node Temp/gas-way/moments.cjs <out folder> <seconds, by commas: 7.4,16.6> [k p] [--raw: each as cells too, 600 x 323 x 4 bytes]
 setTimeout(() => process.exit(3), 170_000).unref();
-const fs = require('node:fs'), path = require('node:path'), P = require('./page.cjs'), { kit, world, WAY, K } = P, args = process.argv.slice(2), raw = args.includes('--raw'), [out, when, k = '7', p = '3'] = args.filter((a) => a !== '--raw');
+const fs = require('node:fs'), path = require('node:path'), P = require('./page.cjs'), { kit, world, WAY, K } = P, args = process.argv.slice(2), raw = args.includes('--raw'), [out, when, k = '7', p = '3'] = args.filter((a) => !a.startsWith('--'));
 const [W, H] = [600, 323], want = when.split(',').map((s) => Math.round(+s * 30)).sort((a, b) => a - b);
 WAY.GAS_WAY.on = true;
 const w = P.open(W, H), state = world.follow(w, +k, +p), px = new Uint32Array(W * H);

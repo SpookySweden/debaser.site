@@ -26,6 +26,16 @@ import { mix, pixel } from '../engine';
  * is still to be caught up (SMOOTH ROLLS, 2026-12-22: past the hand-over the web went twice as fast as the galaxy had).
  */
 export const ROLL_PACE = Math.log(1.25) / 3;
+/** OMEGA: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm: `step-visit.ts` easeZoom). */
+export const ROAD_EASE = 1 - Math.sqrt(0.7);
+/** M1: the most the zoom drawn moves in a frame (C's 1.2x: what is followed grows or shrinks no faster on the screen). */
+export const MOST_ZOOM = Math.log(1.2);
+/** Where that will have brought it in `steps` more, the wheel left as it is. */
+export function zoomIn(zoom: number, shown: number, steps: number): number {
+  let off = Math.log(shown / zoom);
+  for (let n = 0; n < steps; n += 1) off -= Math.max(-MOST_ZOOM, Math.min(MOST_ZOOM, off * ROAD_EASE));
+  return zoom * Math.exp(off);
+}
 
 /** The spring: how fast (radians a second) and how damped. One roll (x1.22) then overshoots 4% and settles in 0.6 s. */
 export const SPRING = { omega: 14.5, damping: 0.435 };

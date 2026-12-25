@@ -24,35 +24,27 @@ export const NONE = 255;
 /** How many steps of light an ink has (each cell takes the one under or over its own, by the pattern). */
 export const TONES = 13;
 
-/** One ring: all of it seen from one place at one moment (`height`, `x`, `y`: the camera's), columns `c0` to `c1`, rows `r0` to `r1`. */
-type Ring = {
-  of: Skin | null; focal: number; round: number; tall: number; height: number; x: number; y: number; c0: number; c1: number; r0: number; r1: number; done: number;
-  /** How many columns are made as one (while the view moves fast: it is looked at for a moment). */
-  wide: number;
+/**
+ * One stretch of a ring, column after column, `r1 - r0` cells each. Four numbers a cell of it are one buffer, so that a helper thread hands it over as it is, without a copy.
+ */
+export type Stretch = {
   ink: Uint32Array;
   /** The two tones its light lies between, as they are drawn, and which share of the cells takes the lighter. */
   low: Uint32Array; light: Uint32Array; part: Uint8Array;
   /** How far off each cell is (`FAR`'s number; `NONE`: nothing near). */
   step: Uint8Array;
 };
-const newRing = (): Ring => ({ of: null, focal: 0, round: 0, tall: 0, height: 0, x: 0, y: 0, c0: 0, c1: -1, r0: 0, r1: 0, done: -1, wide: 1, ink: new Uint32Array(0), low: new Uint32Array(0), light: new Uint32Array(0), part: new Uint8Array(0), step: new Uint8Array(0) });
-/** The one that is shown, and the one that is being made behind it. */
-let shown = newRing(), ring = newRing();
-export const ringShown = (): Readonly<Ring> => shown;
-/** The one before it, while the new one comes in its place cell by cell, over `PASSES` pictures; and how much of the new one there is (1: all). The next isn't begun till then. */
-export const ringWas = (): Readonly<Ring> => ring;
-export const PASS = { part: 1 };
-const PASSES = 9;
-/** What the last picture worked out (for the checks). */
-export const RING = { columns: 0, made: 0, turns: 0 };
+export const STRETCH_BYTES = 14;
+export const stretchIn = (buffer: ArrayBuffer, n: number): Stretch => ({ ink: new Uint32Array(buffer, 0, n), low: new Uint32Array(buffer, n * 4, n), light: new Uint32Array(buffer, n * 8, n), part: new Uint8Array(buffer, n * 12, n), step: new Uint8Array(buffer, n * 13, n) });
+/** A ring: all of it seen from one place at one moment (`height`, `x`, `y`: the camera's), `cols` columns from `c0`, rows `r0` to `r1`; the first `cut` columns are in the one stretch, the others in the other. */
+export type Ring = {
+  of: Skin | null; focal: number; round: number; height: number; x: number; y: number; c0: number; cols: number; cut: number; r0: number; r1: number; a: Stretch; b: Stretch;
+};
 
 export type NearSight = {
   skin: Skin; look: GasLook; ink: Float32Array; focal: number;
   /** The camera: its height over the middle top, its place on the map, and the map's squares a radian east and north. */
-  height: number;
-  /** The height the wheel is taking it to. */
-  goes: number;
-  x: number; y: number; perEast: number; perNorth: number;
+  height: number; x: number; y: number; perEast: number; perNorth: number;
   /** The sun as seen from there: up, east and north; its colour; how much day there is. */
   sunUp: number; sunE: number; sunN: number; sun: readonly [number, number, number]; day: number;
   /** The page's black: nothing is drawn under it. */
@@ -61,92 +53,44 @@ export type NearSight = {
   finest: number;
 };
 
-/** Columns and rows to spare on every side of what is in view. */
-const ROOM = 26;
-/** Whether the ring shown holds all that is in view (columns, and rows by their tangents). */
-const holds = (it: Ring, s: NearSight, from: number, to: number, r0: number, r1: number): boolean => it.of === s.skin && it.focal === s.focal && from >= it.c0 && to <= it.c1 && r0 >= it.r0 && r1 <= it.r1;
-/**
- * Sees to it that there is a ring for what is in view: columns `from` to `to`, tangents `lowest` to `highest`. `many` columns of the next one are worked out; when all are, it is shown.
- * `whole`: at once.
- */
-export function tendRing(s: NearSight, from: number, to: number, share: number, highest: number, lowest: number, whole: boolean): void {
-  const round = ringRound(s.focal), tall = Math.ceil((UP + DOWN) * s.focal);
-  const r0 = Math.max(0, Math.floor((UP - highest) * s.focal)), r1 = Math.min(tall, Math.ceil((UP - lowest) * s.focal) + 1);
-  const lacks = !holds(shown, s, from, to, r0, r1);
-  // (Seen from another window, or of another world: it says nothing here.)
-  // (Nor does one seen from down among them, once the camera is well over the tops: scraps of it hung there.)
-  if (shown.of !== s.skin || shown.focal !== s.focal || (s.height > DEEP * 0.4 && s.height > shown.height * 1.7 + DEEP * 0.9)) { shown.of = null; shown.c1 = shown.c0 - 1; if (PASS.part < 1) { PASS.part = 1; ring.of = null; ring.c1 = ring.c0 - 1; ring.done = -1; } }
-  // How far the camera has gone since, against how far off the nearest clouds are.
-  const gone = shown.of === null ? 1 : Math.abs(s.height - shown.height) / Math.max(DEEP * 0.5, s.height);
-  const swift = !whole && (lacks || gone > 0.16);
-  // (One that is being made for a view already left is begun again.)
-  if (whole) PASS.part = 1;
-  else if (PASS.part < 1) {
-    PASS.part = Math.min(1, PASS.part + (gone > 0.16 ? 1.6 : 1) / PASSES);
-    if (PASS.part < 1 && ring.of === s.skin && ring.focal === s.focal) return;
-    PASS.part = 1;
-  }
-  if (whole || ring.done < 0 || !holds(ring, s, from, to, r0, r1)) { ring.wide = swift ? 3 : 1; begin(s, round, tall, from, to, r0, r1); }
-  let left = whole ? Infinity : Math.ceil(((ring.c1 - ring.c0 + 1) / share) * (shown.of === null ? 2.5 : 1));
-  RING.made = 0;
-  // (The heads first, a sixth of them a picture; then the columns.)
-  if (setting !== null) {
-    let n = whole ? Infinity : swift ? 20 : 3;
-    while (n > 0 && setting.next().done !== true) n -= 1;
-    if (n > 0) setting = null;
-    if (!whole) return;
-  }
-  while (left > 0 && ring.done <= ring.c1 - ring.c0) {
-    column(ring.done);
-    for (let k = 1; k < ring.wide && ring.done + k <= ring.c1 - ring.c0; k += 1) same(ring.done, ring.done + k);
-    ring.done += ring.wide; left -= 1; RING.made += 1;
-  }
-  RING.columns = ring.c1 - ring.c0 + 1;
-  if (ring.done > ring.c1 - ring.c0) { [shown, ring] = [ring, shown]; ring.done = -1; PASS.part = whole || ring.of === null || ring.c1 < ring.c0 ? 1 : 1 / PASSES; RING.turns += 1; }
+/** Which rows a ring needs for tangents `highest` to `lowest`. */
+export const topRow = (focal: number, highest: number): number => Math.max(0, Math.floor((UP - highest) * focal));
+export const endRow = (focal: number, lowest: number): number => Math.min(Math.ceil((UP + DOWN) * focal), Math.ceil((UP - lowest) * focal) + 1);
+/** The stretch at hand: what it is seen from, its first column, its rows, and where it is put. */
+let seen: NearSight, at0 = 0, rowA = 0, rowB = 0, into: Stretch;
+/** Begins a stretch of `many` columns from `c0`, rows `r0` to `r1`: sets down the clouds that lie that way. Then `column` by `column`; or all at once (`stretch`). */
+export function begin(s: NearSight, c0: number, many: number, r0: number, r1: number, out: Stretch): void {
+  seen = s; at0 = c0; rowA = r0; rowB = r1; into = out;
+  gather(s, c0, c0 + many - 1);
 }
-let seen: NearSight;
-/** The heads being set down for the ring that is made (null: they stand). */
-let setting: Generator<void, void, void> | null = null;
-/** One column as another is. */
-function same(a: number, b: number): void {
-  const { round, tall, c0, r0, r1 } = ring, from = ((((c0 + a) % round) + round) % round) * tall, to = ((((c0 + b) % round) + round) % round) * tall;
-  for (const list of [ring.ink, ring.low, ring.light, ring.part, ring.step]) list.copyWithin(to + r0, from + r0, from + r1);
-}
-function begin(s: NearSight, round: number, tall: number, from: number, to: number, r0: number, r1: number): void {
-  if (ring.round !== round || ring.tall !== tall) { const n = round * tall; Object.assign(ring, { round, tall, ink: new Uint32Array(n), low: new Uint32Array(n), light: new Uint32Array(n), part: new Uint8Array(n), step: new Uint8Array(n) }); }
-  let c0 = from - ROOM, c1 = to + ROOM;
-  if (c1 - c0 >= round) { c0 = from; c1 = from + round - 1; }
-  // (Seen from where the camera will be by the time it is done, not from where it was: some way on to where the wheel takes it.)
-  const height = s.height + (s.goes - s.height) * 0.55;
-  // (On the way down what is near slides up into view from far under one, on the way out it comes down from overhead: more rows on that side.)
-  const down = s.goes < s.height - DEEP * 0.02 && s.height < DEEP * 3, out = s.goes > s.height + DEEP * 0.02;
-  Object.assign(ring, { of: s.skin, focal: s.focal, height, x: s.x, y: s.y, c0, c1, r0: Math.max(0, r0 - ROOM - Math.round(out ? 0.5 * s.focal : 0)), r1: Math.min(tall, r1 + ROOM + Math.round((down ? 0.75 : 0.05) * s.focal)), done: 0 });
-  seen = { ...s, height };
-  setting = gather(seen, c0, c1);
+export function stretch(s: NearSight, c0: number, many: number, r0: number, r1: number, out: Stretch): void {
+  begin(s, c0, many, r0, r1, out);
+  for (let n = 0; n < many; n += 1) column(n);
 }
 /** How many columns go round. */
 export const ringRound = (focal: number): number => Math.max(64, Math.round((Math.PI * 2 * focal) / 8) * 8);
 
 /**
- * Where in a ring to look for what is seen along each line of the net: its column `cols` (counted on, not rolled round) and tangent `ups`, the camera having moved since by `east`, `north`
- * and `rise` (in radii; `e`, `n`: which way each line goes over the ground). Column and row into `outC` and `outR`, how far off it is into `outF` (0: nothing there). What is near has
- * moved the farther: twice asked is near enough. Over tangent `clears` there is nothing at all. (One loop, and nothing handed about: ten thousand lines a picture.)
+ * Where in a ring to look for what is seen along each line of the net: its column `cols` (counted on, not rolled round; `per` of the ring's to one of theirs) and tangent `ups`, the camera
+ * having moved since by `east`, `north` and `rise` (in radii; `e`, `n`: which way each line goes over the ground). Column and row into `outC` and `outR`, how far off it is into `outF`
+ * (0: nothing there). What is near has moved the farther: twice asked is near enough. Over tangent `clears` there is nothing at all. (One loop, and nothing handed about: ten thousand lines a picture.)
  */
-export function lookAll(it: Readonly<Ring>, many: number, cols: Float32Array, ups: Float32Array, e: Float32Array, n: Float32Array, east: number, north: number, rise: number, clears: number, outC: Float32Array, outR: Float32Array, outF: Float32Array): void {
-  const { focal, round, tall, step, c0, c1, r0, r1 } = it;
+export function lookAll(it: Readonly<Ring>, many: number, cols: Float32Array, per: number, ups: Float32Array, e: Float32Array, n: Float32Array, east: number, north: number, rise: number, clears: number, outC: Float32Array, outR: Float32Array, outF: Float32Array): void {
+  const { focal, round, c0, cut, r0, r1, a, b } = it, wide = it.cols, tall = r1 - r0;
   for (let g = 0; g < many; g += 1) {
-    const c = cols[g], t = ups[g];
+    const c = cols[g] * per, t = ups[g];
     if (t > clears) { outC[g] = c; outR[g] = 0; outF[g] = 0; continue; }
     const ahead = east * e[g] + north * n[g], aside = east * n[g] - north * e[g];
     let lc = c, lr = (UP - t) * focal, off = 0;
-    if (tall !== 0 && c1 >= c0) for (let k = 0; k < 3; k += 1) {
-      // (Steeper up or down than it goes: its last rows turned back, for the moment till the next is there. It is all cloud, and gone by.)
-      let row = Math.floor(lr);
+    if (wide > 0) for (let k = 0; k < 3; k += 1) {
+      // (Steeper up or down than it goes: its last row. It is made with room for what is foretold; this is for a hand that surprises it.)
+      let row = Math.floor(lr), col = Math.floor(lc) - c0;
       row = row < r0 ? r0 : row >= r1 ? r1 - 1 : row;
-      if (k === 2 && (lr < r0 || lr >= r1)) { lr = lr < r0 ? 2 * r0 - lr : 2 * (r1 - 1) - lr; lr = lr < r0 ? r0 : lr > r1 - 1 ? r1 - 1 : lr; }
+      if (k === 2 && (lr < r0 || lr >= r1)) lr = lr < r0 ? r0 : r1 - 0.01;
       // (Past what it holds there is nothing to say: the tops are drawn there as from afar.)
-      if (lc < c0 || lc >= c1 + 1) { off = 0; break; }
-      const col = Math.floor(lc), q = step[(col < 0 ? col + round : col >= round ? col - round : col) * tall + row], far = q === NONE ? NEAR_ENDS : FAR[q];
+      if (col < 0) col += round; else if (col >= round) col -= round;
+      if (col < 0 || col >= wide) { off = 0; break; }
+      const q = col < cut ? a.step[col * tall + row - r0] : b.step[(col - cut) * tall + row - r0], far = q === NONE ? NEAR_ENDS : FAR[q];
       off = q === NONE ? 0 : far;
       if (k === 2) break;
       const was = far + ahead > far * 0.3 ? far + ahead : far * 0.3, nc = c + (aside / was / TAU) * round, nr = (UP - (t * far + rise) / was) * focal, still = Math.abs(nc - lc) + Math.abs(nr - lr) < 0.3;
@@ -194,7 +138,7 @@ let heads = 0;
 let first = new Int32Array(0), chain = new Int32Array(0), owner = new Int32Array(0), links = 0;
 
 /** Sets down every head within sight, of the columns `from` to `to`, a stretch of ground at a time. All lengths here are in DEEP, which is a square of the map. */
-function* gather(s: NearSight, from: number, to: number): Generator<void, void, void> {
+function gather(s: NearSight, from: number, to: number): void {
   heads = 0;
   const { skin } = s, kx = 1 / (s.perEast * DEEP), ky = 1 / (s.perNorth * DEEP);
   const mid = (from + to) / 2, half = (to - from) / 2 + 2, round = ringRound(s.focal), perTurn = round / (Math.PI * 2);
@@ -225,30 +169,25 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
     return most;
   };
   const l = Math.min(3, Math.floor(s.finest)), ends = NEAR_ENDS / DEEP;
-  let asked = 0;
-  const grid = function* (size: number, reach: number, salt: number, each: (x: number, y: number, e: number, n: number, i: number, j: number) => void): Generator<void, void, void> {
+  const grid = (size: number, reach: number, salt: number, each: (x: number, y: number, e: number, n: number, i: number, j: number) => void): void => {
     const i0 = Math.floor((s.x - reach / kx) / size), i1 = Math.ceil((s.x + reach / kx) / size), j0 = Math.floor((s.y - reach / ky) / size), j1 = Math.ceil((s.y + reach / ky) / size);
-    for (let j = j0; j <= j1; j += 1) {
-      asked += i1 - i0;
-      if (asked > 170) { asked = 0; yield; level(skin, l, s.x, s.y, 14); }
-      for (let i = i0; i <= i1; i += 1) {
+    for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
       const x = (i + 0.15 + 0.7 * draw(i, j, salt)) * size, y = (j + 0.15 + 0.7 * draw(i, j, salt + 1)) * size;
       const e = (x - s.x) * kx, n = -(y - s.y) * ky;
       if (e * e + n * n < reach * reach) each(x, y, e, n, i, j);
-      }
     }
   };
   level(skin, l, s.x, s.y, 14);
   // The last deck, and the second, as wide low heads side by side.
-  if (camera < 3) yield* grid(1.25, Math.min(ends, 9), 11, (x, y, e, n, i, j) => { const o = read(x, y), low = cells[o + 2]; put(e, n, 1.1 + 0.35 * draw(i, j, 13), -1.12 + (low / 255) * 0.12, 0.3, 3, 255 - low, cells[o + 1], 0.75, draw(i, j, 14)); });
-  yield* grid(0.92, ends, 21, (x, y, e, n, i, j) => {
+  if (camera < 3) grid(1.25, Math.min(ends, 9), 11, (x, y, e, n, i, j) => { const o = read(x, y), low = cells[o + 2]; put(e, n, 1.1 + 0.35 * draw(i, j, 13), -1.12 + (low / 255) * 0.12, 0.3, 3, 255 - low, cells[o + 1], 0.75, draw(i, j, 14)); });
+  grid(0.92, ends, 21, (x, y, e, n, i, j) => {
     const o = read(x, y), low = cells[o + 2];
     if (low < 84) return;
     const over = bodyOf(cells[o], low) > 0.2 ? 0.5 : 1, z = -0.66 + (low / 255) * 0.14;
     put(e, n, (0.5 + 0.35 * draw(i, j, 23)) * (0.7 + 0.3 * clamp01((low - 84) / 60)), z, 0.42, 2, low, cells[o + 1], over * (1 - 0.45 * shaded(x, y, z)), draw(i, j, 24));
   });
   // The first deck: great heads, and smaller ones on their shoulders where one is near enough to tell.
-  yield* grid(0.74, ends, 31, (x, y, e, n, i, j) => {
+  grid(0.74, ends, 31, (x, y, e, n, i, j) => {
     const o = read(x, y), ice = cells[o], body = bodyOf(ice, cells[o + 2]);
     if (body <= 0) return;
     const r = (0.36 + 0.3 * draw(i, j, 33)) * Math.sqrt(0.25 + 0.75 * Math.min(1, body)), z = topOf(ice) - r * 0.72 + 0.06 * draw(i, j, 34), lit = 1 - 0.5 * shaded(x, y, z);
@@ -260,7 +199,7 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
     }
   });
   // Thunder towers, from the last deck up through the others, each heap leaning a little on the one under it, and spread out at the top where it can rise no higher.
-  yield* grid(TOWER_GRID, ends, 81, (x, y, e, n, i, j) => {
+  grid(TOWER_GRID, ends, 81, (x, y, e, n, i, j) => {
     const o = read(x, y), t = cells[o + 3];
     if (t <= TOWER_FROM) return;
     const strong = clamp01((t - TOWER_FROM) / (255 - TOWER_FROM)), top = 0.16 + 0.62 * strong + 0.16 * draw(i, j, 83), r0 = 0.36 + 0.22 * strong + 0.12 * draw(i, j, 84), dust = cells[o + 1] * 0.45;
@@ -279,7 +218,7 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
   });
   // A great storm's wall: where the grown air turns hard against the ball's turning a front stands, heap on heap, twice as high as any tower, and seen from farther than all else.
   const { cells: map, w: mw, h: mh } = skin.air;
-  yield* grid(1.3, WALL_SEEN, 401, (x, y, e, n, i, j) => {
+  grid(1.3, WALL_SEEN, 401, (x, y, e, n, i, j) => {
     const xi = Math.floor(x) & (mw - 1), yi = Math.max(0, Math.min(mh - 1, Math.floor(y))), storm = map[(yi * mw + xi) * 4 + 2];
     const rim = 1 - Math.abs(storm - 168) / 20;
     if (rim <= 0) return;
@@ -291,23 +230,31 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
     }
   });
   // Veils: thin high ice the wind has drawn out from the heads, over the gaps.
-  yield* grid(2.1, Math.min(ends, 8), 301, (x, y, e, n, i, j) => {
+  grid(2.1, Math.min(ends, 8), 301, (x, y, e, n, i, j) => {
     const o = read(x, y);
     if (draw(i, j, 303) > 0.45 || cells[o + 2] < 105) return;
     const z = 0.02 + 0.3 * draw(i, j, 304);
     for (let k = -2; k <= 2; k += 1) put(e + k * 0.52, n + 0.16 * Math.sin(k * 1.3 + i), 0.55 - 0.09 * Math.abs(k), z + 0.02 * k, 0.13, 5, 225, cells[o + 1] * 0.3, 1.05, draw(i, j, 305 + k));
   });
-  yield;
-  // Each column's own list.
+  // Each column's own list, the nearest first (what stands before it says how much of the rest needn't be asked).
+  sorted();
   const many = to - from + 1;
   if (first.length < many) first = new Int32Array(many + 64);
   first.fill(-1, 0, many);
   links = 0;
-  for (let p = 0; p < heads; p += 1) {
-    const a = Math.max(from, Math.floor(pWay[p] - pHalf[p])), b = Math.min(to, Math.ceil(pWay[p] + pHalf[p]));
+  for (let n = heads - 1; n >= 0; n -= 1) {
+    const p = order[n], a = Math.max(from, Math.floor(pWay[p] - pHalf[p])), b = Math.min(to, Math.ceil(pWay[p] + pHalf[p]));
     if (links + b - a + 1 > chain.length) { const size = Math.max(65536, (links + b - a + 1) * 2), c = new Int32Array(size), d = new Int32Array(size); c.set(chain); d.set(owner); chain = c; owner = d; }
     for (let c = a; c <= b; c += 1) { chain[links] = first[c - from]; owner[links] = p; first[c - from] = links; links += 1; }
   }
+}
+/** The heads by how far off they are, in some hundreds of drawers (near enough, and no sorting). */
+const order = new Uint16Array(MOST), drawer = new Uint16Array(MOST), filled = new Uint32Array(514);
+function sorted(): void {
+  filled.fill(0);
+  for (let p = 0; p < heads; p += 1) { const d = Math.min(511, (pFar[p] * 28) | 0); drawer[p] = d; filled[d + 1] += 1; }
+  for (let d = 1; d < 513; d += 1) filled[d] += filled[d - 1];
+  for (let p = 0; p < heads; p += 1) { order[filled[drawer[p]]] = p; filled[drawer[p]] += 1; }
 }
 /** How far off a storm's wall is seen (in DEEP); then the ball's bend hides it. */
 const WALL_SEEN = 17;
@@ -351,10 +298,10 @@ const near = new Float32Array(2600), back = new Float32Array(2600), who = new In
 const STEP_LIGHT = Float64Array.from({ length: TONES + 3 }, (_, n) => Math.min(1, n / TONES) ** 2 * 255);
 const THIN = Float32Array.from({ length: 1282 }, (_, n) => Math.exp(-((n / 256) ** 1.3)));
 const thinned = (x: number): number => (x <= 0 ? 1 : x >= 5 ? 0 : THIN[(x * 256 + 0.5) | 0]);
-/** One column of the ring: the nearest head at each cell, then how each is lit. */
-function column(at: number): void {
-  const s = seen, { look, ink, focal, height } = s, { step, low, light, part, round } = ring, out = ring.ink, top = ring.r0, tall = ring.r1;
-  const col = (((ring.c0 + at) % round) + round) % round, base = col * ring.tall, camera = height / DEEP, tile = s.skin.curls[1], heaped = heapOf();
+/** One column of the stretch: the nearest head at each cell, then how each is lit. */
+export function column(at: number): void {
+  const s = seen, { look, ink, focal, height } = s, { step, low, light, part } = into, out = into.ink, top = rowA, tall = rowB, round = ringRound(focal);
+  const col = (((at0 + at) % round) + round) % round, base = at * (tall - top) - top, camera = height / DEEP, tile = s.skin.curls[1], heaped = heapOf();
   near.fill(1e9, top, tall); back.fill(1e9, top, tall);
   const way = (col / round) * Math.PI * 2, east = Math.sin(way), north = Math.cos(way);
   for (let link = first[at]; link >= 0; link = chain[link]) {
@@ -384,7 +331,7 @@ function column(at: number): void {
       const d = 1 + rough - u * u - v * v;
       if (d <= 0) continue;
       // (And it is thin there: some cells of it are seen past. A veil is all so.)
-      if (d < soft * FRAY[((row * 7 + at * 3) & 7) * 8 + ((at * 5 + row) & 7)]) continue;
+      if (d < soft * FRAY[((row * 7 + col * 3) & 7) * 8 + ((col * 5 + row) & 7)]) continue;
       const deep = far - Math.sqrt(d) * r * 0.9;
       if (deep >= near[row]) { if (deep < back[row]) back[row] = deep; } else { back[row] = near[row]; near[row] = deep; who[row] = p; side[row] = u; over[row] = v; }
     }
@@ -446,8 +393,12 @@ function column(at: number): void {
     light[base + row] = (0xff000000 | (Math.max(kb, Math.min(255, blue * k1)) << 16) | (Math.max(kg, Math.min(255, green * k1)) << 8) | Math.max(kr, Math.min(255, red * k1))) >>> 0;
     part[base + row] = (q - q0) * 255;
     // (A wall far off counts as nearer than it is, so that no far tops are drawn before it.)
-    step[base + row] = Math.max(0, Math.min(kind === 6 ? WALL_STEP : STEPS - 1, Math.round(Math.log((far * DEEP) / FIRST) * PER_STEP)));
+    step[base + row] = Math.min(kind === 6 ? WALL_STEP : STEPS - 1, stepOf(far));
   }
 }
 const PER_STEP = 1 / Math.log(STEP);
+/** Which of `FAR`'s steps is so far off (in DEEP): by the number's own first bits, from a table (asked at every cell, and a logarithm is dear). */
+const LONG = new Float32Array(1), WORD = new Uint32Array(LONG.buffer), WORDS = 128 * 10, WORD0 = 0x3e000000 >>> 16;
+const STEP_BY = Uint8Array.from({ length: WORDS }, (_, n) => { WORD[0] = ((WORD0 + n) << 16) + 0x8000; return Math.max(0, Math.min(STEPS - 1, Math.round(Math.log((LONG[0] * DEEP) / FIRST) * PER_STEP))); });
+function stepOf(far: number): number { LONG[0] = far; const n = (WORD[0] >>> 16) - WORD0; return n <= 0 ? 0 : n >= WORDS ? STEPS - 1 : STEP_BY[n]; }
 const WALL_STEP = Math.floor(Math.log((DEEP * 3.4) / FIRST) * PER_STEP);
