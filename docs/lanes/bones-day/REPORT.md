@@ -14,6 +14,17 @@ Branch `claude/bones-day`: the newest `claude/round-ground` (445adec1a), `claude
 8. **A hand's lake holds too little and fills too early** in a deep valley: `round/lake.ts` takes bed and sill from the ground's mean, which lies over the river now (at the town, nine in ten: 45 m at level 5). Found by reading, not by running. `lanes.md` has the list of who asks for water's height, and which are right.
 9. **JOINTS is red at 1.6 km** in the bones' own check (their word, 19:36Z): not looked into here.
 
+## The worlds of the hour: NOT WON (`stills/hours/`, left without, right with; the newer bones; each landing chosen anew by the hour's own rule)
+| Universe | 3 km | 700 m | 160 m | The bank | |
+|---|---|---|---|---|---|
+| 501 | **worse** | better | same | same | without: a golden coast by the sea. With: a dark high valley of fine form, nearly one olive tone |
+| 3010 | same | **worse** | **worse** | same | with: a flat green plain 25 m over the sea |
+| 502 | **worse** | same | better | same | with: a black hole, a third of the picture, lower right at 3 km only (land not drawn; cause not found). A young tree before the bank |
+| 503 | better | better | **much better** | **worse** | rock towers over a great river, the finest 160 m this land has had; the bank is that river's trench, stretched and dark |
+
+Asked was: better in three of four, worse in none. **No universe does it.**
+**Why, measured** (`measure/7-small-rivers.txt`, 72 small rivers on three worlds, within 2 km): with the bones the land is *unequal*. The middle place is a touch calmer (74 m of rise and fall for 80), the best tenth has 561 m for 319, and steep ground is 4.6 in 100 for 0.6. So good places are rarer and far better, and have to be looked for. The hour's chooser counts far tops only, never the land close by.
+
 ## The day in one command
 `bash Temp/bones-day/day.sh <the line before>` · before it `0-join.sh` · after it `7-hours.sh` for the measure that decides. Each step's own words: `measure/`.
 
