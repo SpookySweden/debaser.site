@@ -1,6 +1,6 @@
 // What stands and lies where one lands: stones, tufts, trees, by the valley's own lists (Temp/valley/page/lists.cjs) from METRE's pieces (Temp/metre/valley.cjs), a square at a time, as rows of numbers. node Temp/round-ground/things.cjs      into out/things.bin and .json
 const fs = require('node:fs'), path = require('node:path'), W = require('./world.cjs'), OUT = path.join(W.OUT, 'things');
-function read() { const j = JSON.parse(fs.readFileSync(`${OUT}.json`)), b = fs.readFileSync(`${OUT}.bin`); return { ...j, body: b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; }
+function read() { const j = JSON.parse(fs.readFileSync(`${OUT}.json`)), of = (f) => { const b = fs.readFileSync(`${OUT}.${f}`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }; return { ...j, body: of('bin'), water: j.water && { ...j.water, body: of('water') } }; }
 module.exports = { read, OUT };
 if (require.main === module) {
   const X = require('../metre/lib.cjs'), valley = require('../metre/valley.cjs'), makeLand = require('../valley/land.cjs'), { lists, SNET, SCH, TSQ, SIZES } = require('../valley/page/lists.cjs'), q = W.river(), t0 = Date.now(), L = X.open(), w = X.world(L, W.WORLD), V = valley(L, w.land, q.at, { half: 660, say: console.log }), REACH = 640;
