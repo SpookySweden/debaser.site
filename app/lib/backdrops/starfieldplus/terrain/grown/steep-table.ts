@@ -93,3 +93,15 @@ export const CUTS: readonly (readonly (readonly number[])[])[] = [
     [0.2, 0.3, 0.4, 0.6, 0.8, 1.2, 2.1, 3.6, 6.0, 7.7, 10.6, 15.4, 21.2, 28.8, 41.6, 59.7],
   ],
 ];
+/** WHAT RIVERS DIG (`Temp/land-record/fit-dug.cjs`): how deep one lies under the land 300 m to its sides, metres; and how much of the ground within 200 m of it is bare rock. A row for the level that digs it, 2 to 4; by that land's slope there, at `DUG_SLOPES`. */
+export const DUG_SLOPES: readonly number[] = [0.005, 0.015, 0.04, 0.09, 0.2, 0.5];
+export const DUG: readonly (readonly number[])[] = [
+  [1.7, 3.3, 4.9, 4.9, 4.9, 4.9],
+  [1.1, 5.2, 10.9, 16.7, 18.5, 18.5],
+  [1.7, 11.0, 21.1, 27.6, 38.5, 38.5],
+];
+export const DUG_BARE: readonly (readonly number[])[] = [
+  [0.0002, 0.0009, 0.0022, 0.0022, 0.0022, 0.0022],
+  [0, 0.0009, 0.0042, 0.0108, 0.0137, 0.0137],
+  [0.0002, 0.0049, 0.0122, 0.0221, 0.0431, 0.0431],
+];
