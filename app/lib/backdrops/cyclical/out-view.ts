@@ -27,6 +27,8 @@ export const OUT = {
   light: 1.8,
   /** Not ready yet: so far the map gives. */
   gives: 1.05,
+  /** So much nearer than the block is looked at from: the shape fills the window from top to bottom, and only its loose ends go over it. */
+  near: 0.93,
   /** How the shape hangs, if no hand has turned it. */
   turn: 0.35, tip: 0.21,
 };
@@ -41,7 +43,7 @@ export const newPose = (): Pose => ({ k: 0, turn: 0, tip: 0, slide: [0, 0, 0] })
 
 /** The view's size with the whole map as the chart has it. */
 export const sizeOf = (per: number, w: number, h: number): number => w / 2 / lensFor(w, h) / per;
-export const farOf = (per: number, w: number, h: number): number => Math.max(Math.log(OUT.all * 1.1), Math.log(SIZES.far / sizeOf(per, w, h)));
+export const farOf = (per: number, w: number, h: number): number => Math.max(Math.log(OUT.all * 1.1), Math.log((OUT.near * SIZES.far) / sizeOf(per, w, h)));
 /** How much of the hand's own turning and sliding there may be: none at the map. */
 export const freeAt = (k: number): number => ease(k / Math.log(1.7));
 
@@ -79,7 +81,7 @@ export function lookOut(s: Stand, k: number, middle: V3 | null): Look {
   return { ...full, near: go(Math.max(full.near, d - thick), full.near), clear: go(Math.max(full.near + 1e-3, d - 0.5 * thick), full.clear), from: go(d + 0.5 * thick, full.from), haze: go(0.5 * thick, full.haze), cap: full.cap };
 }
 /** THE WOVEN CLOTH FROM OUT HERE (`wideCloth` in `under-pane.ts`): how deep it is lit, before and behind (picture widths): as thin as at the map at first, all of it at last; where the map's own patch ends (from the block's middle; at first past the window); and the shape's end, from far outside inwards. */
-export const CLOTH = { layer: [0.06, 0.6] as const, past: 0.02, wider: 0.3, closes: 1.12, ink: 2.4, stars: 2.4, shape: 0.84, from: 2.4 };
+export const CLOTH = { layer: [0.06, 0.6] as const, past: 0.06, wider: 0.32, closes: 1.12, ink: 2.4, stars: 2.4, shape: 0.84, from: 2.4 };
 export function clothLook(k: number, open: number, centre: V3 | null): { shine: number; half: number; box: readonly [number, number]; ends?: { at: V3; far: number } } {
   const [thin, all] = CLOTH.layer;
   const t = deepAt(k);

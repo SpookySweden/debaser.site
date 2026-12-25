@@ -37,11 +37,13 @@ export function lensReach(ring: number, unit = 1): number {
 
 let copy = new Uint32Array(0);
 
+/** Turned back at the edge, as in a mirror. */
+const within = (v: number, n: number): number => Math.max(0, Math.min(n - 1, v < 0 ? -v : v >= n ? 2 * n - v - 1 : v));
 /**
  * Bends the sky in `pixels` round a hole at (`cx`, `cy`) whose ring is `ring` cells across from the middle. Cells beyond the
  * screen read as empty sky. A ring under a cell does nothing.
  */
-export function bendSky(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, ring: number, unit = 1): void {
+export function bendSky(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, ring: number, unit = 1, /** What lies beyond the screen is the screen again, as in a mirror at its edge: for a sky that is nowhere empty (the woven web under OMEGA's map). */ onward = false): void {
   if (!(ring >= 1)) return;
   const e = Math.min(BIGGEST * unit, ring);
   const reach = e * REACH;
@@ -88,8 +90,8 @@ export function bendSky(pixels: Uint32Array, w: number, h: number, cx: number, c
         k = 1 - (e2 / t2) * (1 - f * f * (3 - 2 * f));
       }
       // Where to read, inside the copy (positive there, so truncating is flooring); outside it, empty sky.
-      const fx = cx + dx * k - bx0;
-      const fy = cy + dy * k - by0;
+      const fx = onward ? within(cx + dx * k - bx0, bw) : cx + dx * k - bx0;
+      const fy = onward ? within(cy + dy * k - by0, bh) : cy + dy * k - by0;
       pixels[row + x] = fx < 0 || fx >= bw || fy < 0 || fy >= bh ? 0 : copy[(fy | 0) * bw + (fx | 0)];
     }
   }
@@ -141,7 +143,7 @@ const SPAN_MOST = BIGGEST_DISC * 2;
  * nearest what it shows that has its own place in the pattern, which is the glow bent first and dithered after. Then, away from
  * the hole, the bend is worked out at every fourth cell of a row and shared out between: a third of a cell out at the most.
  */
-export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither: readonly number[] = [], unit = 1): number {
+export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither: readonly number[] = [], unit = 1, /** As in `bendSky`. */ onward = false): number {
   if (!(r * LENS.ring >= 1)) return 0;
   const even = dither.length > 0 && dither.length < 512;
   if (even) {
@@ -229,7 +231,7 @@ export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, c
         }
       }
       for (; x < to; x += 1, fx += gx, fy += gy) {
-        let seen = fx < 0 || fx >= bw || fy < 0 || fy >= bh ? 0 : copy[(fy | 0) * bw + (fx | 0)];
+        let seen = onward ? copy[(within(fy, bh) | 0) * bw + (within(fx, bw) | 0)] : fx < 0 || fx >= bw || fy < 0 || fy >= bh ? 0 : copy[(fy | 0) * bw + (fx | 0)];
         if (inkRow && (x & 1) === inkSide) {
           if (seen === 0 || isInk(seen)) {
             // The nearest cell to it (4 away at the most) that is where this one is in the pattern.

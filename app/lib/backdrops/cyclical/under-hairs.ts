@@ -32,6 +32,8 @@ export type UnderAsked = {
   /** Which galaxy of the map is steered at, and how far from it the patch's middle is to lie. */
   pin: number;
   by: readonly [number, number];
+  /** How far the coarser cloth has been moved to lie under that galaxy: this one is made of what lies there now (map widths). */
+  slid?: V3;
   /** Where the map's galaxies are at `minute` (x, y, and how deep: NaN, it is told none yet; x NaN: gone), three each. With every chain begun anew. */
   map?: Float32Array;
   /** The block's ripples, once a cycle. */
@@ -40,12 +42,12 @@ export type UnderAsked = {
   /** Depth 0, the whole box the map lies in: its ripples and the shape's middle, once a cycle. */
   box?: { at: Float32Array; centre: V3 };
 };
-export type UnderPatch = Patch & { pin: number; /** Where the pinned galaxy stood in the patch's own space at `minute`, and how far its piece of cloth goes till `until`. */ at: V3; goes: V3; /** With a chain begun anew: how deep each galaxy's thread lies. */ depths: Float32Array | null; /** The light's scale, once a cycle (`scaleOf`). */ light: number; /** Of the whole box: the shape's middle. */ centre?: V3 };
+export type UnderPatch = Patch & { /** As it was asked for (`UnderAsked.slid`): `at` is counted from there. */ asked: V3; pin: number; /** Where the pinned galaxy stood in the patch's own space at `minute`, and how far its piece of cloth goes till `until`. */ at: V3; goes: V3; /** With a chain begun anew: how deep each galaxy's thread lies. */ depths: Float32Array | null; /** The light's scale, once a cycle (`scaleOf`). */ light: number; /** Of the whole box: the shape's middle. */ centre?: V3 };
 
 /** The first patch that has a run and a level of the bend of its own: the one before it is the whole block, bent by the whole map's level. */
 const FINER = 2;
 /** So many dots a patch's run may have: it is not seen itself, it only pushes the leaves. */
-const DOTS = 400_000;
+const DOTS = 220_000;
 /** THE WHOLE BOX, coarse: so many dots along it. A patch of it holds every place, for it goes round. And so far beside the map its bend has died away (map widths): there another web lies than the map shown again. */
 const WHOLE = 128;
 const ROUND = 9;
@@ -83,7 +85,8 @@ export function onThreads(map: Float32Array): Uint8Array {
   return Uint8Array.from(many, (v, i) => (!Number.isNaN(map[i * 3]) && v >= least ? 1 : 0));
 }
 
-type Chain = { minute: number; until: number; gs: number[]; whole: Run; box: Run | null; map: Float32Array; on: Uint8Array; depths: Float32Array | null; /** By depth; the whole map's first. */ levels: Level[]; runs: (Run | undefined)[]; /** Which galaxy each was made about, where its cloth's piece is now (unbent), and how far its middle lies from it. */ pins: ({ dot: number; piece: V3; by: readonly [number, number] } | undefined)[] };
+type Chain = { minute: number; until: number; gs: number[]; whole: Run; box: Run | null; map: Float32Array; on: Uint8Array; depths: Float32Array | null; /** By depth; the whole map's first. */ levels: Level[]; runs: (Run | undefined)[]; /** Which galaxy each was made about, where its cloth's piece is now (unbent), and how far its middle lies from it. */ pins: (Pin | undefined)[] };
+type Pin = { dot: number; piece: V3; by: readonly [number, number]; slid: V3 };
 
 const shortest = (d: number, span: number): number => d - span * Math.round(d / span);
 /** Where a place was before the bend. */
@@ -177,7 +180,7 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     const last = pins.filter((it) => it !== undefined).at(-1);
     return { law: cycle.law, gs, steps: gs.length - (until > minute ? 2 : 1), runs: [undefined, whole, ...runs.slice(FINER)], pin: last?.dot ?? -1, at: last?.piece ?? null };
   };
-  const patch = ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp, box }: UnderAsked): UnderPatch => {
+  const patch = ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp, box, slid = [0, 0, 0] }: UnderAsked): UnderPatch => {
     const t0 = performance.now();
     room ??= newRoom(1024);
     const key = `${u} ${n}`;
@@ -216,9 +219,10 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
       const run = its.box;
       const middle = run.middle;
       warp?.({ over: run, box: cycle.box.told, bend: { levels: [{ ...its.levels[0], beside: BESIDE }], to: middle }, ground: { law: cycle.box.law, near: run, far: run, gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle, wide: SIDE, depth: 0 } });
-      return { n, u, minute: its.minute, until: its.until, depth: 0, middle, ball: ROUND, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: run.count, room: room.most(), pin, at: middle, goes: [0, 0, 0], depths: null, light: cycle.light, centre: cycle.box.centre };
+      return { n, u, minute: its.minute, until: its.until, depth: 0, middle, asked: [0, 0, 0], ball: ROUND, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: run.count, room: room.most(), pin, at: middle, goes: [0, 0, 0], depths: null, light: cycle.light, centre: cycle.box.centre };
     }
-    const at = [0, 1, 2].map((c) => its.map[pin * 3 + c]) as unknown as V3;
+    // (The piece of cloth it stands on, where what is coarser has been moved under it.)
+    const at = [0, 1, 2].map((c) => its.map[pin * 3 + c] - slid[c]) as unknown as V3;
     if (Number.isNaN(at[0])) throw new Error('that galaxy is gone');
     let above = its.whole;
     for (let k = FINER; k <= depth; k += 1) {
@@ -226,7 +230,7 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
       const run = its.runs[k];
       const last = its.pins[k];
       // (A coarser one is kept while what is steered at still lies well within it. One that is made again takes all finer ones with it.)
-      const off = last === undefined ? Infinity : Math.max(...[0, 1].map((c) => Math.abs(shortest(at[c] + by[c] - its.map[last.dot * 3 + c] - last.by[c], c === 0 ? 1 : 0.5)))) / wide;
+      const off = last === undefined ? Infinity : Math.max(...[0, 1].map((c) => Math.abs(shortest(at[c] + by[c] - its.map[last.dot * 3 + c] + last.slid[c] - last.by[c], c === 0 ? 1 : 0.5)))) / wide;
       if (run !== undefined && last !== undefined && run.steps < its.gs.length - 1 && (follows || off < 0.3)) its.runs[k] = further(law, run, above, its.gs, k < DEPTHS.last);
       else if (run === undefined || last === undefined || (k === depth ? off > 1e-6 || last.dot !== pin : off > 0.3)) {
         its.runs.length = k;
@@ -236,12 +240,12 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
         const made = nearer(law, above, unbent(its.levels, middle), (DEPTHS.ball + 0.03) * wide, its.gs, DOTS, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], k < DEPTHS.last, top(its.until));
         its.runs[k] = made;
         its.levels.push(newLevel(its, made, k, pin, at, by));
-        its.pins[k] = { dot: pin, piece: unbent(its.levels, at), by };
+        its.pins[k] = { dot: pin, piece: unbent(its.levels, at), by, slid };
       }
       above = its.runs[k] as Run;
     }
     // (At the first depth it is the block itself, about whatever place is asked for.)
-    const mine = depth < FINER ? { dot: pin, piece: unbent(its.levels.slice(0, 1), at), by } : (its.pins[depth] as { dot: number; piece: V3; by: readonly [number, number] });
+    const mine = depth < FINER ? { dot: pin, piece: unbent(its.levels.slice(0, 1), at), by, slid } : (its.pins[depth] as Pin);
     const levels = its.levels.slice(0, depth);
     // (Where the galaxy's own piece of cloth is now, and where it goes.)
     const now = bentAt(levels, mine.piece);
@@ -253,7 +257,7 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     const over = depth < FINER ? unrolled(its.whole, from, DEPTHS.ball + 0.06) : fromThere(above, from);
     // (The leaves are of the minute it begins with: without the step it runs on.)
     warp?.({ over, bend: { levels: levels.slice(), to: middle }, ground: { law, near: above, far: depth <= FINER ? its.whole : (its.runs[depth - 1] as Run), gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle: from, wide: wideOf(depth), depth } });
-    return { n, u, minute: its.minute, until: its.until, depth, middle, ball, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: above.count, room: room.most(), pin: mine.dot, at: now, goes: [0, 1, 2].map((c) => then[c] - now[c]) as unknown as V3, depths: told ? its.depths : null, light: cycle.light };
+    return { n, u, minute: its.minute, until: its.until, depth, middle, asked: mine.slid, ball, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: above.count, room: room.most(), pin: mine.dot, at: now, goes: [0, 1, 2].map((c) => then[c] - now[c]) as unknown as V3, depths: told ? its.depths : null, light: cycle.light };
   };
   return { patch, cloth };
 }
@@ -266,14 +270,14 @@ const NONE = (): Patch['galaxies'] => ({ name: new Float64Array(0), light: new F
 /** A patch's own level: for the galaxies in it, about the one steered at. */
 function newLevel({ levels, map, on }: Chain, run: Run, k: number, pin: number, at: V3, by: readonly [number, number]): Level {
   const wide = wideOf(k);
-  const cell = wide / 384;
-  const laid = softened(softened(liesOf(run, at, [440, 260, 64], cell, 3, (p) => bent(levels, p), unbent(levels, at))));
+  const cell = wide / 288;
+  const laid = softened(softened(liesOf(run, at, [330, 196, 48], cell, 3, (p) => bent(levels, p), unbent(levels, at))));
   // (First which rope: by how thick it is alone. Finer, and for one in a hollow from the start: which strand, by how far it stands out.)
   const lies = k === FINER && on[pin] === 1 ? laid : stoodOut(laid);
   const seekers: Seeker[] = [];
   for (let i = 0; i < on.length; i += 1) {
     if (Number.isNaN(map[i * 3]) || (i !== pin && on[i] === 0 && k === FINER)) continue;
-    const [x, y, z] = [shortest(map[i * 3] - at[0], 1), shortest(map[i * 3 + 1] - at[1], 0.5), map[i * 3 + 2] - at[2]];
+    const [x, y, z] = [shortest(map[i * 3] - map[pin * 3], 1), shortest(map[i * 3 + 1] - map[pin * 3 + 1], 0.5), map[i * 3 + 2] - map[pin * 3 + 2]];
     if (Math.abs(x) > 0.56 * wide || Math.abs(y) > 0.33 * wide || Math.abs(z) > 0.08 * wide) continue;
     seekers.push({ at: [at[0] + x, at[1] + y, at[2] + z], much: i === pin ? 4 : 1, pin: i === pin });
   }

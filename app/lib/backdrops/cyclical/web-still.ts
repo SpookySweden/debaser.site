@@ -52,11 +52,25 @@ export function thinnest(lit: Float32Array): number {
 }
 /** (Such a picture is made some ten times a second.) */
 const INKS_EASE = 5;
+/** How deep what lies about a cell lies, in shares of all the slices, from their middle: by matter. */
+function behindAt(lit: Float32Array, far: Float32Array, w: number, h: number, x: number, y: number): number {
+  let [sum, all] = [0, 1e-9];
+  for (let j = -2; j <= 2; j += 1) for (let i = -2; i <= 2; i += 1) {
+    const [a, b] = [Math.floor(x) + i, Math.floor(y) + j];
+    if (a < 0 || b < 0 || a >= w || b >= h) continue;
+    const m = lit[(b * w + a) * 4] ** 2;
+    sum += m * (far[b * w + a] - 0.5);
+    all += m;
+  }
+  return sum / all;
+}
+/** Under the map the inks stay what they are at this depth: deeper ones are dimmed for galaxies of their own, and dimmed gold is olive. */
+const INKED = 3.5;
 /** (What it was inked from stays here.) */
 const NONE = new Float32Array(0);
 /** (There are no points in it.) */
 const NO_LOOK: Look = { about: [0, 0, 0], open: 1, near: 0, clear: 1e-3, haze: 1, from: 1, cap: 8, cut: null };
-export type Strand = { dot: number; off: readonly [number, number] };
+export type Strand = { dot: number; off: readonly [number, number]; /** How far behind the plane one looks at it lies (picture widths). */ behind: number };
 export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null } | null {
   const leaves = new Map<number, { held: Held; there: boolean[] }>();
   let loose: WeaveRoom | null = null;
@@ -102,10 +116,10 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
       const { w, h, ink: { palette, ground, minute } } = view;
       const ink = new Uint32Array(w * h);
       const rest = { lit: bright, far: off, w, h, much: 1, by: [0, 0, 1, 1, 0, -w / 2, 0, 1, -h / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true, least };
-      inker.paint(ink, w, h, 0, { at: [0, 0, 0], right: [1, 0, 0], down: [0, 1, 0], ahead: [0, 0, 1], lens: view.lens }, NO_LOOK, { light: 1 }, palette, ground, minute, 0, Object.assign([], { depth: view.depth, rests: [rest] }), null);
+      inker.paint(ink, w, h, 0, { at: [0, 0, 0], right: [1, 0, 0], down: [0, 1, 0], ahead: [0, 0, 1], lens: view.lens }, NO_LOOK, { light: 1 }, palette, ground, minute, 0, Object.assign([], { depth: view.square === true ? Math.min(INKED, view.depth) : view.depth, rests: [rest] }), null);
       const { dot } = view;
       const found = dot?.x === undefined || dot.y === undefined ? null : strandBy(bright, w, h, dot.x, dot.y);
-      return { lit: NONE, far: NONE, ms: performance.now() - t1, deep, least, strand: dot === undefined || found === null ? null : { dot: dot.is, off: found }, ink, deeps: Uint8Array.from(off, (v) => Math.max(0, Math.min(255, v * 255))) };
+      return { lit: NONE, far: NONE, ms: performance.now() - t1, deep, least, strand: dot === undefined || found === null ? null : { dot: dot.is, off: found, behind: behindAt(bright, off, w, h, (dot.x as number) + found[0], (dot.y as number) + found[1]) * 2 * deep }, ink, deeps: Uint8Array.from(off, (v) => Math.max(0, Math.min(255, v * 255))) };
     }
     if (view === undefined || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
     const t0 = performance.now();

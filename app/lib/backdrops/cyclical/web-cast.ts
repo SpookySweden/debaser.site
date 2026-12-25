@@ -20,7 +20,7 @@ export type Caster = {
   paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: Layers, stars?: Stars | null, /** Lists of the page's own dots whose light joins the web's before the ink is chosen, but for their `own` part. */ joins?: readonly Dots[]) => number;
   kernel: boolean;
   /** Pictures that are inked already (`Rest.ink`), carried along and laid over one another; `none` where there is nothing of them. False: it can't. */
-  glide: (pixels: Uint32Array, w: number, h: number, rests: readonly Rest[], none: number, /** Only one of them: this picture has cost enough already. */ hurry?: boolean) => boolean;
+  glide: (pixels: Uint32Array, w: number, h: number, rests: readonly Rest[], none: number, /** Under the map, which has black ground everywhere. True: only one of them, this picture has cost enough already. */ hurry?: boolean) => boolean;
   /** Pictures that have their colours, carried to where one stands; without the kernel there are none. */
   carry?: (rests: readonly Rest[], w: number, h: number) => Float32Array;
   /** THE MAP'S OWN GALAXIES laid over the picture last painted (`out-map.ts`): each in one cell, in its own ink, with as much of its light as it is told. What stands before one takes at most `veils` of it, so none ever goes out. */
@@ -114,7 +114,7 @@ function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, 
 /** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). */
 export type Layer = { shown: Shown; /** Map widths to one of its own measure. */ measure: number; eye: Eye; look: Look; much: number; there: number; /** Set: its points have a light and an ink of their own (`THREAD`), so many times the web's light. */ light?: number };
 /** A picture made of the cloth (`web-still.ts`), carried along: its numbers, how much of it is seen, and by which fifteen numbers it is found again from where one looks now (`over` in kernel.c). `whole`: it hides every point. */
-export type Rest = { lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** The same inked, by the helper that made it, and how deep each cell lies (0 to 255). */ ink?: Uint32Array; deep?: Uint8Array; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thinnest tenth is (doublings). */ least?: number };
+export type Rest = { /** Made of other leaves than the one before it. */ other?: boolean; lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** The same inked, by the helper that made it, and how deep each cell lies (0 to 255). */ ink?: Uint32Array; deep?: Uint8Array; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thinnest tenth is (doublings). */ least?: number };
 /** All of them. `depth`: how deep one looks; `half`: how deep the layer in full light is, in the picture's widths. */
 export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[] };
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
@@ -122,7 +122,7 @@ export type Stars = { at: Float32Array; count: number };
 /** THE INKS OF THE FINER RUNS, out of the flat pictures they come from. By depth: from and to on the scale of thickness (doublings; even matter is 0), and how much of its own light the web has beside its galaxies. */
 export const STRAND = { thin: [-2, -2, -2.1, -1.6, -1.2, -4.5, -4.5], thick: [4.6, 4.6, 5.2, 7, 5, 6.9, 6.9], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.15, 0.15, 0.2, 0.7, 1, 1, 1], stars: [0.5, 0.5, 0.5, 0.5, 0.8, 1, 1], budget: 110_000 };
 /** The same for a picture woven of thin sheets: lane C's own scale (`Temp/WEAVE-C/look.py`), read off the flat pictures. */
-export const WOVEN = { /** (The first: the whole from outside, where all of its depth lies behind itself: what is thin there is nothing.) */ thin: [-0.6, -2.5, -3, -3.7, -4.4, -5, -5], thick: [2.6, 4.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 0.35, 0.35], /** (At the fifth so little of the hot gas: more is a brown veil between its threads.) And how much of its own light it has. */ glow: [1, 1, 1, 1, 0.75, 0.55, 0.55], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
+export const WOVEN = { /** (The first: the whole from outside, where all of its depth lies behind itself: what is thin there is nothing.) */ thin: [-0.6, -2.5, -3, -3.7, -4.4, -5, -5], thick: [1.9, 4.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 0.35, 0.35], /** (At the fifth so little of the hot gas: more is a brown veil between its threads.) And how much of its own light it has. */ glow: [1, 1, 1, 1, 0.75, 0.55, 0.55], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
 /** The inks of such a point by its byte, straight: 0 to 250 cold to hot; 255 a galaxy. */
 export const THREAD = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 45_000, hide: 0.02, dot: 1.6 };
 const HEATS = Float32Array.from({ length: 256 }, (_, i) => 2 ** (BYTES.heat.from + i / BYTES.heat.steps));
@@ -465,8 +465,10 @@ export function newCaster(/** How much of what has changed in the scale of its i
   /** Those in the kernel, each put there once; its room is another's when it is gone. */
   let inkeds: { of: Uint32Array | null; at: number; cells: number }[] = [];
   let carriedLast: Carried | null = null;
-  function glide(pixels: Uint32Array, w: number, h: number, all: readonly Rest[], none: number, hurry = false): boolean {
+  function glide(pixels: Uint32Array, w: number, h: number, all: readonly Rest[], none: number, hurried?: boolean): boolean {
     size(w, h);
+    // (Never where finer leaves are coming in: the one and the other by turns would flash.)
+    const hurry = hurried === true && !all.some(({ other, much }) => other === true && much > 0 && much < 1);
     // (Never more than three. In a hurry one: the newest, if it is more there than not and hides all, else what it comes over; they are of the same cloth, and the next picture has both again.)
     const under = all.reduce((at, rest, i) => (rest.whole && rest.much >= 1 ? i : at), 0);
     const last = all.at(-1);
@@ -479,7 +481,10 @@ export function newCaster(/** How much of what has changed in the scale of its i
     }
     carriedLast = now;
     new Uint32Array(memory.buffer, sized.pixels, w * h).fill(none);
-    for (const { ink, deep, w: w0, h: h0, by: by0, much } of rests) {
+    // (Where one that covers the window is black it is black, as about the shape, and what comes over it comes little by little there too: marked so by one bit, and unmarked at the end.)
+    const black = (none ^ 0x010000) >>> 0;
+    let marked = false;
+    for (const [i, { ink, deep, w: w0, h: h0, by: by0, much, whole }] of rests.entries()) {
       if (ink === undefined || deep === undefined) continue;
       const cells = ink.length;
       let its1 = inkeds.find((it) => it.of === ink);
@@ -493,6 +498,14 @@ export function newCaster(/** How much of what has changed in the scale of its i
       }
       new Float32Array(memory.buffer).set(by0, by / 4);
       its.carried(sized.pixels, w, h, its1.at, its1.at + cells * 4, w0, h0, by, much, none);
+      if (hurried !== undefined || i > 0 || rests.length < 2 || !whole || much < 1) continue;
+      const cells1 = new Uint32Array(memory.buffer, sized.pixels, w * h);
+      for (let q = 0; q < cells1.length; q += 1) if (cells1[q] === none) cells1[q] = black;
+      marked = true;
+    }
+    if (marked) {
+      const cells1 = new Uint32Array(memory.buffer, sized.pixels, w * h);
+      for (let q = 0; q < cells1.length; q += 1) if (cells1[q] === black) cells1[q] = none;
     }
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));
     return true;

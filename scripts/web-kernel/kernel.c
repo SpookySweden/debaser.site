@@ -328,7 +328,7 @@ OUT void over(float *lit, int w, int h, const float *rest, const float *far, int
 }
 /**
  * THE SAME FOR A PICTURE THAT IS INKED ALREADY (`carry` in web-cast.ts): `rest` and `px` are colours. `deep`: how deep each cell's matter lay, 0 to 255. Where it lies under nothing yet (`px` is `empty` there) it stands at once, however new it is: else what is beside an older
- * picture would come up out of black.
+ * picture would come up out of black. And its soft rim is for what lies beneath: over nothing it would be a dark frame.
  */
 OUT void carried(u32 *px, int w, int h, const u32 *rest, const u8 *deep, int w0, int h0, const float *m, float much, u32 empty) {
   const v128_t F0 = SPLAT(m[12]), size = SPLAT(m[13]), half = SPLAT(m[14] / 127.5f), least = SPLAT(m[13] - m[14]), hw = SPLAT(w0 * 0.5f), hh = SPLAT(h0 * 0.5f), W0 = SPLAT(w0 - 0.05f), H0 = SPLAT(h0 - 0.05f), none = SPLAT(0), one = SPLAT(1), OX = SPLAT(m[9]), OY = SPLAT(m[10]), OZ = SPLAT(m[11]), wide = wasm_i32x4_splat(w0), M = SPLAT(much), ALL4 = SPLAT(256), EMPTY = wasm_i32x4_splat((int)empty), FULL = wasm_i32x4_splat(256), OPAQUE = wasm_i32x4_splat((int)0xff000000), low = wasm_i16x8_splat(256), SIZEZ = SUB(size, OZ), SIZEF = wasm_f32x4_div(F0, size), WW = SPLAT(w0), HE = SPLAT(h0), TALL = SPLAT(1.7778f), RIM = SPLAT(0.05f);
@@ -347,7 +347,7 @@ OUT void carried(u32 *px, int w, int h, const u32 *rest, const u8 *deep, int w0,
     FIND(z, u1, v1) const v128_t in = wasm_v128_and(in0, INSIDE(u1, v1)); if (!wasm_v128_any_true(in)) continue;
     const v128_t near = MUL(wasm_f32x4_pmin(one, MUL(wasm_f32x4_pmin(wasm_f32x4_pmin(u1, SUB(WW, u1)), MUL(TALL, wasm_f32x4_pmin(v1, SUB(HE, v1)))), RIM)), ALL4);
     const int whole = x + 4 <= w; v128_t was; if (whole) was = LOAD(px + x); else { for (int j = 0; j < 4; j++) last[j] = j < w - x ? px[x + j] : empty; was = LOAD(last); }
-    const v128_t p = wasm_v128_and(in, wasm_v128_and(ADD(MUL(near, wasm_v128_bitselect(one, M, wasm_i32x4_eq(was, EMPTY))), BIG), BITS)), B = wasm_v128_and(AT(u1, v1), in);
+    const v128_t p = wasm_v128_and(in, wasm_v128_and(ADD(wasm_v128_bitselect(ALL4, MUL(near, M), wasm_i32x4_eq(was, EMPTY)), BIG), BITS)), B = wasm_v128_and(AT(u1, v1), in);
     const v128_t it = wasm_v128_load32_lane(rest + wasm_i32x4_extract_lane(B, 3), wasm_v128_load32_lane(rest + wasm_i32x4_extract_lane(B, 2), wasm_v128_load32_lane(rest + wasm_i32x4_extract_lane(B, 1), wasm_v128_load32_zero(rest + wasm_i32x4_extract_lane(B, 0)), 1), 2), 3); v128_t out = it;
     if (!wasm_i32x4_all_true(wasm_i32x4_eq(p, FULL))) {
       const v128_t p1 = wasm_i8x16_shuffle(p, p, 0, 1, 0, 1, 0, 1, 0, 1, 4, 5, 4, 5, 4, 5, 4, 5), p2 = wasm_i8x16_shuffle(p, p, 8, 9, 8, 9, 8, 9, 8, 9, 12, 13, 12, 13, 12, 13, 12, 13);
