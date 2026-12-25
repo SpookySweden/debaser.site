@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":20,"keep":"","name":"check-metre.cjs","command":"npm run -s checks -- --names check-metre.cjs"},{"id":"job-1","os":"ubuntu-latest","minutes":20,"keep":"","name":"check-world-afar.cjs","command":"npm run -s checks -- --names check-world-afar.cjs"}]
