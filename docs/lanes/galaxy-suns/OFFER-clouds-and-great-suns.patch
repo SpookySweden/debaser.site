@@ -1,0 +1,72 @@
+diff --git a/Temp/posts2/suns.c b/Temp/posts2/suns.c
+index 382d1aacd..5b4e6f2b6 100644
+--- a/Temp/posts2/suns.c
++++ b/Temp/posts2/suns.c
+@@ -60,8 +60,8 @@ __attribute__((export_name("field"))) void field(i32 from, i32 to, u32 seed, f32
+   const f32 one = box / SIDE; for (i32 j = from; j < to; j += 1) for (i32 i = 0; i < SIDE; i += 1) {
+     const f32 *m = RAW + (j * SIDE + i) * 5; const f32 x = (i + 0.5f) * one - box / 2, z = (j + 0.5f) * one - box / 2; f32 *o = NEXT + (j * SIDE + i) * 2; if (m[0] + m[1] + m[2] + m[4] < 1e-4f || x * x + z * z > 1.3f) { o[0] = o[1] = 0; continue; }
+     /* (Pushed about by a slow one, so that the clouds are torn and drawn out and not round.) */
+-    const f32 wx = bump(x * 5, z * 5, seed + 1) - 0.5f, wz = bump(x * 5, z * 5, seed + 2) - 0.5f, X = x + wx * 0.16f, Z = z + wz * 0.16f, big = bump(X * 11, Z * 11, seed + 3) - 0.5f, mid = bump(X * 26, Z * 26, seed + 4) - 0.5f, small = bump(X * 58, Z * 58, seed + 5) - 0.5f;
+-    const f32 c = expo(strong * (3.6f * big + 2.6f * mid + 1.5f * small) - 0.62f * strong * strong), clump = 0.1f + 0.9f * (c > 7 ? 7 : c); const f32 a = (m[0] + arms * m[1]) * clump, b = m[2] * clump; /* (Never more than can be told apart, however near the heart.) */ const f32 top = 1.6f * (1 + arms); o[0] = a / (1 + a / top) + m[4]; o[1] = b / (1 + b * 0.25f); } }
++    const f32 wx = bump(x * 5, z * 5, seed + 1) - 0.5f, wz = bump(x * 5, z * 5, seed + 2) - 0.5f, X = x + wx * 0.16f, Z = z + wz * 0.16f, wide = bump(X * 5.5f, Z * 5.5f, seed + 6) - 0.5f, big = bump(X * 11, Z * 11, seed + 3) - 0.5f, mid = bump(X * 26, Z * 26, seed + 4) - 0.5f, small = bump(X * 58, Z * 58, seed + 5) - 0.5f;
++    const f32 c = expo(strong * (5.5f * wide + 4 * big + 2.2f * mid + 1.2f * small) - 0.42f * strong * strong), clump = 0.03f + 0.97f * (c > 9 ? 9 : c); const f32 a = (m[0] + arms * m[1]) * clump, b = m[2] * clump; /* (Never more than can be told apart, however near the heart.) */ const f32 top = 2.6f * (1 + arms); o[0] = a / (1 + a / top) + m[4]; o[1] = b / (1 + b * 0.25f); } }
+ /** Now where the suns are to stand: at once, or a part of the way (the same galaxy a little older: none comes at once). */
+ __attribute__((export_name("toward"))) void toward(f32 t) { for (i32 i = 0; i < SIDE * SIDE * 2; i += 4) { const V a = wasm_v128_load(FIELD + i), b = wasm_v128_load(NEXT + i); wasm_v128_store(FIELD + i, ADD(a, MUL(SUB(b, a), F(t)))); } }
+ 
+@@ -103,7 +103,7 @@ static void run(const f32 *f, u32 first, f32 all, i32 blue, f32 nearest, V X0, V
+     const V sx = ADD(E.hw, MUL(ADD(ADD(MUL(x, E.rx), MUL(y, E.ry)), MUL(z, E.rz)), inv)), sy = SUB(E.hh, MUL(ADD(ADD(MUL(x, E.ux), MUL(y, E.uy)), MUL(z, E.uz)), inv)), M = F(-margin);
+     ok = AND(ok, AND(AND(wasm_f32x4_gt(sx, M), wasm_f32x4_gt(sy, M)), AND(wasm_f32x4_lt(sx, ADD(E.w, F(margin))), wasm_f32x4_lt(sy, ADD(E.h, F(margin)))))); if (!wasm_v128_any_true(ok)) continue;
+     const V d2 = ADD(ADD(MUL(x, x), MUL(y, y)), MUL(z, z)), d = wasm_f32x4_sqrt(d2), out = MAX(F(0), MIN(one, MUL(SUB(far, d), rise))); V m;
+-    if (isGreat) m = MUL(out, MIN(F(f[7]), DIV(DIV(great, SUB(one, MUL(luck, F(0.9985)))), ADD(d2, soft)))); else { const V l3 = MUL(luck, luck); m = MUL(ADD(F(f[5]), MUL(l3, F(1 - f[5]))), MIN(F(3), DIV(great, ADD(d, F(0.02))))); }
++    if (isGreat) m = MUL(MUL(out, ADD(F(0.4), MUL(out, F(0.6)))), MIN(F(f[7]), DIV(DIV(great, SUB(one, MUL(luck, F(0.9985)))), ADD(d2, soft)))); else { const V l3 = MUL(luck, luck); m = MUL(ADD(F(f[5]), MUL(l3, F(1 - f[5]))), MIN(F(3), DIV(great, ADD(d, F(0.02))))); }
+     m = MUL(MUL(MIN(F(f[7]), MUL(m, out)), MIN(one, MUL(d, dark))), F(P[13])); ok = AND(ok, wasm_f32x4_gt(m, F(P[19] + 0.02f))); i32 bits = wasm_i32x4_bitmask(ok); if (last - k < 4) bits &= (1 << (last - k)) - 1; if (!bits) continue;
+     f32 a[4], b[4], c[4], e[4]; u32 g[4]; wasm_v128_store(a, sx); wasm_v128_store(b, sy); wasm_v128_store(c, d); wasm_v128_store(e, m); wasm_v128_store(g, wasm_v128_xor(h2, wasm_u32x4_shr(h1, 9)));
+     while (bits) { const i32 q = __builtin_ctz(bits); bits &= bits - 1; put(a[q], b[q], c[q], k + q == n ? e[q] * part : e[q], (g[q] & 15) + (blue ? 16 : 0) + (isGreat ? 32 : 0) + ((g[q] >> 8) & 0xff00)); } } }
+@@ -179,7 +179,7 @@ __attribute__((export_name("lay"))) void lay(i32 w, i32 h) {
+       if (x >= 0 && y >= 0 && x + 1 < w && y + 1 < h) { short *p = LIGHT + (y * w + x) * 4; if (b < 1) two(p, c, parts((1 - a) * (1 - b), a * (1 - b))); if (b > 0) two(p + w * 4, c, parts((1 - a) * b, a * b)); continue; }
+       const f32 e[4] = { (1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b }; for (i32 k = 0; k < 4; k += 1) { const i32 u = x + (k & 1), v = y + (k >> 1); if (u < 0 || v < 0 || u >= w || v >= h) continue; one_(LIGHT + (v * w + u) * 4, c, e[k]); } continue; }
+     /* Brighter than a dot can be: it spills over, the more there is the wider, a little farther along two lines; its middle goes toward white. */
+-    const f32 r = rootOf(m), far = least(P[18], 1.05f * r * (1 + 0.03f * (r - 1) / (1 + 0.12f * r))), rc = least(3.2f, most_(0.5f, 0.26f * far)), white = 0.5f * easy(2.5f, 9, m), ifar = 1 / far, far2 = far * far; const V core = ADD(MUL(ink, F(1 - white)), F(255 * white));
++    const f32 r = rootOf(m), far = least(P[18], 1.05f * r * (1 + 0.03f * (r - 1) / (1 + 0.12f * r))), rc = least(3.2f, most_(0.5f, 0.26f * far)), white = 0.34f * easy(4, 16, m), ifar = 1 / far, far2 = far * far; const V core = ADD(MUL(ink, F(1 - white)), F(255 * white));
+     const i32 R = (i32)far + 1, x0 = x - R < 0 ? 0 : x - R, x1 = x + R + 1 >= w ? w - 1 : x + R + 1, y0 = y - R < 0 ? 0 : y - R, y1 = y + R + 1 >= h ? h - 1 : y + R + 1;
+     for (i32 v = y0; v <= y1; v += 1) { const f32 dy = v - sy, ady = dy < 0 ? -dy : dy; for (i32 u = x0; u <= x1; u += 1) { const f32 dx = u - sx, d2 = dx * dx + dy * dy, adx = dx < 0 ? -dx : dx; if (d2 >= far2 && (adx >= 1 || ady >= 1)) continue; const f32 q = rootOf(d2), cw = rc <= 0.5f ? cl(1 - adx) * cl(1 - ady) : cl(rc + 0.5f - q); f32 hw = 0; if (q < far) { const f32 t = 1 - q * ifar, line = most_(cl(1 - adx), cl(1 - ady)), l = t * t * (0.68f + 0.77f * line); hw = cl((l - 0.05f) * 3.1f) * least(1, l + 0.12f) * (1 - cw) * 0.93f; } if (cw + hw < 0.004f) continue; one_(LIGHT + (v * w + u) * 4, twice(ADD(MUL(core, F(cw)), MUL(ink, F(hw)))), 1); } } }
+   glow(w, h);
+diff --git a/Temp/posts2/tally.cjs b/Temp/posts2/tally.cjs
+index fba98a655..ba248560b 100644
+--- a/Temp/posts2/tally.cjs
++++ b/Temp/posts2/tally.cjs
+@@ -12,7 +12,7 @@ function suns(ride, law = {}, plants = []) { const L = loader(ROOT, plants), M =
+ let T = null; const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), easy = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+ function dearOf(M, w, h, L) { const E = 8, W = w * E, H = h * E, s = M.sunsSeen(); if (!T || T.length !== W * H) T = new Uint8Array(W * H); else T.fill(0);
+   for (let n = 0; n < s.many; n += 1) { const i = (s.ink[n] & 63) * 4, l = lum(s.inks[i], s.inks[i + 1], s.inks[i + 2]), m = s.light[n], sx = s.x[n], sy = s.y[n]; if (m <= 1) { const k = Math.round(l * m), x0 = Math.round((sx - 0.5) * E), y0 = Math.round((sy - 0.5) * E); if (k > 0) for (let y = Math.max(0, y0); y < Math.min(H, y0 + E); y += 1) for (let i = y * W + Math.max(0, x0), e = y * W + Math.min(W, x0 + E); i < e; i += 1) if (T[i] < k) T[i] = k; continue; }
+-    const r = Math.sqrt(m), far = Math.min(M.LAW.spill, 1.05 * r * (1 + 0.03 * (r - 1) / (1 + 0.12 * r))), rc = Math.min(3.2, Math.max(0.5, 0.26 * far)), white = 0.5 * easy(2.5, 9, m), core = l * (1 - white) + 255 * white, R = Math.ceil(far * E), cx = Math.round(sx * E), cy = Math.round(sy * E);
++    const r = Math.sqrt(m), far = Math.min(M.LAW.spill, 1.05 * r * (1 + 0.03 * (r - 1) / (1 + 0.12 * r))), rc = Math.min(3.2, Math.max(0.5, 0.26 * far)), white = 0.34 * easy(4, 16, m), core = l * (1 - white) + 255 * white, R = Math.ceil(far * E), cx = Math.round(sx * E), cy = Math.round(sy * E);
+     for (let y = Math.max(0, cy - R); y < Math.min(H, cy + R); y += 1) for (let x = Math.max(0, cx - R); x < Math.min(W, cx + R); x += 1) { const dx = Math.abs(x + 0.5 - cx) / E, dy = Math.abs(y + 0.5 - cy) / E, q = Math.sqrt(dx * dx + dy * dy); let k = 0; if (q <= rc || (dx < 0.5 && dy < 0.5)) k = core; else if (q < far) { const t = 1 - q / far, v = t * t * (dx < 0.5 || dy < 0.5 ? 1.45 : 0.68); k = l * cl((v - 0.05) * 3.1) * Math.min(1, v + 0.12); } const i = y * W + x; if (k > T[i]) T[i] = k; } }
+   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { let t = 0; for (let q = 0; q < E; q += 1) { const at = (y * E + q) * W + x * E; t += T[at] + T[at + 1] + T[at + 2] + T[at + 3] + T[at + 4] + T[at + 5] + T[at + 6] + T[at + 7]; } t /= 64; if (s.row) { const u = (x + 0.5) / 8, v = (y + 0.5) / 8, i = u | 0, j = v | 0, a = u - i, b = v - j, g = (p) => { const q = p * 4; return lum(s.glow[q], s.glow[q + 1], s.glow[q + 2]); }, o = j * s.row + i, G = (g(o) * (1 - a) + g(o + 1) * a) * (1 - b) + (g(o + s.row) * (1 - a) + g(o + s.row + 1) * a) * b; t += G * (1 - t / 255); } L[y * w + x] = t; } }
+ /** Its list as `truth` wants it. */
+diff --git a/app/lib/backdrops/starfieldplus/arms-suns.ts b/app/lib/backdrops/starfieldplus/arms-suns.ts
+index 1a70e89c9..aeea6be38 100644
+--- a/app/lib/backdrops/starfieldplus/arms-suns.ts
++++ b/app/lib/backdrops/starfieldplus/arms-suns.ts
+@@ -33,15 +33,15 @@ type Size = { readonly box: number; readonly sees: number; readonly many: number
+  * than this a sun goes out softly as one passes it, small ones and great.
+  */
+ export const LAW = {
+-  small: [{ box: 0.32, sees: 7, many: 130, bright: 2 }, { box: 0.16, sees: 7, many: 120, bright: 2 }, { box: 0.08, sees: 7, many: 125, bright: 2 }, { box: 0.04, sees: 8, many: 130, bright: 2 }] as Size[],
+-  great: [{ box: 0.32, sees: 5, many: 250, bright: 24 }, { box: 0.16, sees: 7, many: 46, bright: 22 }] as Size[],
+-  least: 0.12, most: 1, top: 44, soft: 0.09, strong: 1.15, arms: [0.35, 2.5] as readonly [number, number], blue: 2.4, bare: [0.76, 1.9] as readonly [number, number], near: [0.088, 0.1] as readonly [number, number],
+-  thick: [0.045, 0.016] as readonly [number, number], knots: 0.5, spill: 11, crisp: 0.9, faintest: 0.06, dust: [1.4, 3] as readonly [number, number],
+-  heart: 1.3, stream: 1, halo: 1, disc: 1, room: 9, reach: 0.45,
++  small: [{ box: 0.32, sees: 7, many: 92, bright: 2 }, { box: 0.16, sees: 7, many: 84, bright: 2 }, { box: 0.08, sees: 7, many: 90, bright: 2 }, { box: 0.04, sees: 8, many: 90, bright: 2 }] as Size[],
++  great: [{ box: 0.32, sees: 5, many: 225, bright: 30 }, { box: 0.16, sees: 8, many: 34, bright: 28 }] as Size[],
++  least: 0.12, most: 1, top: 70, soft: 0.09, strong: 1.7, arms: [0.35, 2.5] as readonly [number, number], blue: 1.75, bare: [0.76, 1.9] as readonly [number, number], near: [0.088, 0.1] as readonly [number, number],
++  thick: [0.045, 0.016] as readonly [number, number], knots: 0.5, spill: 13, crisp: 0.9, faintest: 0.06, dust: [1.4, 3] as readonly [number, number],
++  heart: 1.7, stream: 1, halo: 1, disc: 1, room: 9, reach: 0.45,
+   /** How much of a place's dots suns may light (more is a glow), and how much of the light over that the glow keeps. */
+   crowd: 0.3, keeps: 0.5, cap: 110,
+   /** What is otherwise in a small loose galaxy (`loose`): how thick its suns lie and how far out there are any; how many of them stand where its own light is as strong, small ones, great ones, and of the young ones so many of those; how deep its gaps are; how much farther each is seen, there being nothing before it; `bare` again, for them; `halo`: how many suns lie in a wide thin halo round it, and how wide that is; and how much of their light is a thin glow, for there is no gas's to see (`leaves`: gone between so far off its middle and so far). */
+-  heap: { thick: 0.13, tall: 0.5, many: 0.62, great: 0.24, blue: 0.26, strong: 1.8, mist: 0.85, leaves: [0.5, 1.2] as readonly [number, number], far: 2, bare: [0.33, 1.15] as readonly [number, number], halo: [1.1, 0.85] as readonly [number, number] },
++  heap: { thick: 0.13, tall: 0.5, many: 0.48, great: 0.2, blue: 0.2, strong: 1, mist: 0.85, leaves: [0.5, 1.2] as readonly [number, number], far: 2, bare: [0.33, 1.15] as readonly [number, number], halo: [1.6, 0.85] as readonly [number, number] },
+ };
+ /** Colours of suns that are no dyes of a background's (`DYES` in `engine.ts`: any other name comes back white), mixed of those that are, so much of each: as near as they come to the page's own of that name. */
+ const MIXED: Readonly<Record<string, readonly (readonly [string, number])[]>> = { butter: [['sepia-paper', 0.45], ['tangerine', 0.3], ['daffodil', 0.25]], amber: [['sepia-paper', 0.42], ['tangerine', 0.38], ['daffodil', 0.2]], apricot: [['tangerine', 0.82], ['daffodil', 0.18]], cream: [['vellum', 0.9], ['tangerine', 0.1]], 'lilac-white': [['moon-ink', 0.5], ['white', 0.5]] };
