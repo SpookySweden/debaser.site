@@ -42,7 +42,7 @@ const PLANTS = {
   ownsuns: ['FORE', M, 'sStays += own * stops * all * LOOK.light;', ''],
   allatonce: ['EVEN', KEPT, 'const by = Math.round((65536 * (does - did)) / (rounds - did));', 'const by = 65536;'],
   inlines: ['EVEN', KEPT, '.sort((p, q) => WHICH[p] - WHICH[q] || Math.imul(p + 1, 2654435761) - Math.imul(q + 1, 2654435761))', ''],
-  forgets: ['TIMELY', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
+  forgets: ['SPREAD', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
   unlikes: ['TIMELY', LIVE, 'lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone', 'lentAt(p.a.tick)'],
   inonego: ['SPREAD', LIVE, 'const part = Math.min(want, gone + dt / SWAP);', 'const part = want - gone > 0.6 ? want : gone;'],
   keptforgood: ['RESTS', LIVE, 'function homeReady(now: Now, any = false)', 'function homeReady(now: Now, any = true)'],
@@ -129,8 +129,9 @@ if (process.argv.includes('--plants')) {
     if (wants('SPREAD')) {
       // (At rest far off while the lamp falls for six ticks, then in and out again: the ones kept ready come up.)
       const p = page(DARK), KP = p.LL.of('starfieldplus/nebula/kept.ts'); p.power = (f) => 10 ** (-(f - 0.4) / (13 * TICK)); p.camera.z = -900; p.settle(900); p.silent = true; let [most, all, dots] = [0, 0, 0]; const one = () => { const was = KP.PAINTED.turned; p.settle(1); most = Math.max(most, KP.PAINTED.turned - was); all += KP.PAINTED.turned - was; };
-      for (let k = 1; k <= 6 * 70; k += 1) { p.f = 0.4 + (k / 70) * TICK; one(); } for (let k = 1; k <= 120; k += 1) { p.camera.z = -900 + (820 * k) / 120; one(); } for (let k = 1; k <= 120; k += 1) { p.camera.z = -80 - (400 * k) / 120; one(); }
-      claim('SPREAD', all > 20_000 && most < 0.06 * all, `what is kept ready goes along with its lamp: ${all} steps of its dots in ${6 * 70 + 240} pictures, ${most} in one at the most (6 in 100 of them)`); void dots;
+      for (let k = 1; k <= 3 * 140; k += 1) { p.f = 0.4 + (k / 140) * TICK; one(); } for (let k = 1; k <= 120; k += 1) { p.camera.z = -900 + (820 * k) / 120; one(); } for (let k = 1; k <= 120; k += 1) { p.camera.z = -80 - (400 * k) / 120; one(); }
+      const l = p.settle(120), [q, none] = [page(DARK), page(DARK)]; q.power = p.power; for (const k of [q, none]) { k.f = p.f; k.camera.z = p.camera.z; } const [there, bare] = [q.settle(700), none.settle(700)], part = (l - bare) / (there - bare);
+      claim('SPREAD', all > 20_000 && most < 0.06 * all && Math.abs(part - 1) < 0.15, `what is kept ready goes along with its lamp: ${all} steps of its dots in ${6 * 70 + 240} pictures, ${most} in one at the most (6 in 100 of them); in and out again its lamp adds ${part.toFixed(2)} of what a new look has there (within 0.15)`); void dots;
     }
     if (wants('RESTS')) {
       const slow = (f) => 10 ** (-(f - 0.4) / (45 * TICK)), said = []; let good = true;
@@ -142,7 +143,7 @@ if (process.argv.includes('--plants')) {
     if (wants('ENDS')) {
       // (Seen from outside while the lamp is bright, then from within till it is next to out: its picture from outside has the light of then.)
       const p = page(DARK); p.power = (f) => 0.6 * 10 ** (-Math.max(0, (f - 0.4) / TICK - 10) / 1.5); p.camera.x = 108; p.camera.y = 7.5; p.camera.z = -330; let top = 0; p.settle(500); p.camera.z = -90; /* (right before the star, and near the cloud's skin: deeper in its own picture is not up) */ p.settle(500); for (let k = 1; k <= 17 * 40; k += 1) { p.f = 0.4 + (k / 40) * TICK; p.settle(1); } const before = p.settle(40); p.gone = true;
-      for (let k = 0; k < 240; k += 1) top = Math.max(top, p.settle(1)); const after = p.settle(60); claim('ENDS', top < 1.1 * before && after < 0.05 * before, `standing in a dark cloud that comes to its end, a dead sun's lamp by it long out: ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at the most as it goes (a tenth more), ${after.toFixed(2)} after`);
+      let soon = 0; for (let k = 0; k < 240; k += 1) { const l = p.settle(1); top = Math.max(top, l); if (k === 45) soon = l; } const after = p.settle(60); claim('ENDS', top < 1.1 * before && soon < 0.1 * before && after < 0.05 * before, `standing in a dark cloud that comes to its end, a dead sun's lamp by it long out: ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at the most as it goes (a tenth more), ${soon.toFixed(2)} three quarters of a second on (a tenth: its own picture from outside took two seconds to go), ${after.toFixed(2)} after`);
     }
     if (wants('WAITS')) {
       const p = page(DARK); p.camera.z = -330; p.power = (f) => (f > 0.4 + 2 * TICK ? 1 : 0); const before = p.settle(); p.silent = true; p.f = 0.4 + 6 * TICK; /* (it comes after the hour the picture that is up was painted for) */ const waits = p.settle(60); p.silent = false; const then = p.settle();
