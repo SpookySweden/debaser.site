@@ -4,7 +4,7 @@
  *   1. the corner's act and the act a knot's hover (or the whole sky's, while it is drawn small) names are one;
  *   2. no age on the screen is greater than the universe's: a galaxy stayed in for the rest of its cycle, over the turn, and sent
  *      on and back in SANDBOX; from another cycle it says which, with no years; its place on the web goes with that web;
- *   3. what is in view is never more than there is, at any zoom, and all of it is said as ALL;
+ *   3. what is in view is never more than there is, at any zoom: the map is a piece of it (`MAP_LY`), so on the map it is never said as ALL;
  *   4. inside a galaxy the corner's nearest galaxy and heart are the hover's own, and distances go with the universe's width;
  *   5. both paces are named inside a galaxy; the years are said to stop where the age does, and nowhere else;
  *   6. the key's MOST is the most, over 20 cycles, and its colours are ones galaxies come to; and a dropped black hole is not called small;
@@ -57,7 +57,7 @@ const number = (text) => {
 at(0.3);
 const web = S.cyclicalEngine.init(env, values);
 let knots = 0;
-const widthFrom = (f, z) => R.widthReadout(C.CYCLE_EPOCH + (N0 + f) * LENGTH, MINUTES, [{ id: 'scale', value: 0 }, { id: 'view-ly', value: S.UNIVERSE_LY / z }]);
+const widthFrom = (f, z) => R.widthReadout(C.CYCLE_EPOCH + (N0 + f) * LENGTH, MINUTES, [{ id: 'scale', value: 0 }, { id: 'view-ly', value: S.MAP_LY / z }]);
 for (const f of MOMENTS) {
   at(f);
   S.cyclicalEngine.step(web, values, env);
@@ -86,16 +86,15 @@ for (const f of MOMENTS) {
     }
     const all = number(W.widthFigure(W.widthLy(f)));
     const part = /^IN VIEW (.+) OF (.+) LIGHT-YEARS?/.exec(line);
-    if (part === null) {
-      assert.match(line, /^ALL .+ LIGHT-YEARS? IN VIEW · /, line);
-      assert.ok(z * K.spreadAt(f) <= 1.02, `ALL only when it is all in view (${f}, zoom ${z}: ${line})`);
-    } else {
-      const unit = /BILLION|MILLION/.test(part[1]) ? part[1] : `${part[1]} ${part[2].split(' ')[1] ?? ''}`;
-      assert.ok(number(unit) < number(part[2]) && number(part[2]) === all, `VIEW is less than WIDTH (${f}, zoom ${z}: ${line})`);
-      assert.ok(z * K.spreadAt(f) > 1, `and only when some of it is out of view (${line})`);
-    }
+    assert.ok(part !== null, `the map is a piece of what there is: never ALL (${f}, zoom ${z}: ${line})`);
+    const unit = /BILLION|MILLION/.test(part[1]) ? part[1] : `${part[1]} ${part[2].split(' ')[1] ?? ''}`;
+    assert.ok(number(unit) < number(part[2]) && number(part[2]) === all, `VIEW is less than WIDTH (${f}, zoom ${z}: ${line})`);
+    // The map as wide as it is now, and as much of it as the zoom shows.
+    const map = (S.MAP_LY * W.widthLy(f)) / (W.POINT_B_LY * W.WIDTH.widest);
+    assert.equal(number(unit), number(W.widthFigure(map / (z * K.spreadAt(f)))), `as wide as the map is now, through the zoom (${f}, zoom ${z}: ${line})`);
   }
-  assert.equal(widthFrom(f, 1 / K.spreadAt(f)).startsWith('IN VIEW'), false, `WHOLE (the whole universe on the screen) says ALL at ${f}`);
+  // (All there is in view, wider than any map: that is said as ALL.)
+  if (K.measuresAt(f).size) assert.match(W.viewWidthLine(f, W.POINT_B_LY * W.WIDTH.widest * K.spreadAt(f)), /^ALL .+ LIGHT-YEARS? IN VIEW · /, `ALL when it is all in view, at ${f}`);
 }
 // The sky's own reading on a real screen's shape: the web fills it, so a narrower screen than the web cuts its sides off.
 {
@@ -106,9 +105,9 @@ for (const f of MOMENTS) {
     web.root.cam.z = z;
     return R.widthReadout(clock, MINUTES, [{ id: 'scale', value: 0 }, ...S.cyclicalMeters(web)]);
   };
-  assert.equal(said(1280, 800, 1), 'IN VIEW 25 OF 31 BILLION LIGHT-YEARS · POINT B', 'at 1280 by 800 a fifth of it is off the sides');
-  assert.equal(said(1920, 1080, 1), 'IN VIEW 28 OF 31 BILLION LIGHT-YEARS · POINT B', 'and at 1920 by 1080 a ninth');
-  assert.equal(said(317, 160, 1), 'ALL 31 BILLION LIGHT-YEARS IN VIEW · POINT B', "WHOLE's own box (2 to 1, a cell out) holds it all");
+  assert.equal(said(1280, 800, 1), 'IN VIEW 533 MILLION OF 31 BILLION LIGHT-YEARS · POINT B', 'at 1280 by 800 a fifth of the map is off the sides');
+  assert.equal(said(1920, 1080, 1), 'IN VIEW 593 MILLION OF 31 BILLION LIGHT-YEARS · POINT B', 'and at 1920 by 1080 a ninth');
+  assert.equal(said(317, 160, 1), 'IN VIEW 660 MILLION OF 31 BILLION LIGHT-YEARS · POINT B', "WHOLE's own box (2 to 1, a cell out) holds the whole map");
   web.root.cam.z = 1;
 }
 // Through the dawn: a knot dark because none of its galaxies has lit is not one that has gone out.
@@ -188,7 +187,7 @@ for (const [from, kind] of [[0.22, 'giant'], [0.27, 'spiral'], [0.36, 'spiral'],
   const near = /NEAREST GALAXY [\d,.]+(?: \w+)? LY/;
   assert.equal(near.exec(galaxyScale)[0], near.exec(hover.join('\n'))[0], `${kind} at ${from}: one distance to the nearest galaxy`);
   const box = first.meters.find((r) => r.id === 'near-galaxy-ly').value;
-  assert.equal(near.exec(galaxyScale)[0], `NEAREST GALAXY ${R.lyWords((box * W.widthLy(from)) / S.UNIVERSE_LY)}`, 'measured with the universe as it is now, not at its widest');
+  assert.equal(near.exec(galaxyScale)[0], `NEAREST GALAXY ${R.lyWords((box * W.widthLy(from)) / (W.POINT_B_LY * W.WIDTH.widest))}`, 'measured with the universe as it is now, not at its widest');
   // 5. Paused, the sandbox sends no pace of either: the corner says so once, as the strip says PAUSED; at LIVE never.
   assert.equal(R.paceLine(from, true, 0, 0), 'ITS WORLDS AND THE UNIVERSE TIME STOPPED', 'paused inside a galaxy, both paces in one: time is stopped');
   assert.equal(R.paceLine(from, false, null, 0), 'TIME STOPPED', 'paused on the web: the corner says time is stopped');

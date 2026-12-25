@@ -1,20 +1,21 @@
 import { DEPTHS, makeHairs, wideOf, type Patch, type Steered } from './web-hairs';
-import { nearest } from './web-cloth';
+import { chooseCentre, nearest } from './web-cloth';
 import { makeList, makeLoom, sentLists, sentOf, takeSent, type Asks, type Looked, type Sent, type Told, type Warp } from './web-loom';
 import { CYCLICAL_SEED, hash } from './rails';
 import { listsOf } from './web-points';
 import { firstOf, makeHalf, makeMoments, makeOnce, type Half, type Made, type Moment } from './web-moment';
 import type { Asked } from './web-places';
 import { makeCycle } from './rails';
-import { makeRipples } from './web-ripples';
+import { beginRipples, makeRipples, MIDDLE, within } from './web-ripples';
 import { installSame } from './web-same';
 import { lawOf, newRoom, type Law, type Run } from './web-zoom';
+import { makeToward, towardLists, type TowardAsked, type TowardStep } from './toward-make';
 import { makeUnder, type UnderAsked, type UnderPatch } from './under-hairs';
-import { makeStills, type Piece, type StillAsked, type View } from './web-still';
+import { makeStills, type Piece, type StillAsked, type Strand, type View } from './web-still';
 
 /** THE WEB IN DEPTH, made on a thread of its own: one question, one answer. The `new Worker(new URL(...))` line is in `web-boot.ts` and registers here, so that the checks, which compile these files for Node, never meet it. */
-export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** The map's galaxies, for the web to be bent to (`out-bend.ts`). */ map?: Float32Array; /** Only what is made once a cycle is wanted. */ once?: boolean; /** And of that only the first half: what the first cloth is made of. */ first?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** A picture at rest is wanted, or what it needs is told (`web-still.ts`): by a helper that does nothing else either. */ still?: StillAsked; /** A leaf is wanted (`web-loom.ts`) of a patch this helper has made or was sent. */ leaf?: Asks; /** A patch another helper has made, for this one to weave at too; and once a cycle its ripples. */ sent?: Sent; ripples?: { u: number; n: number; first: Float32Array; amp: number }; /** What it makes is to be sent on so. */ share?: boolean; /** Strands for the web that lies under the map (`under-hairs.ts`). */ under?: UnderAsked; /** Of what is made once a cycle only the block's own ripples are wanted. */ block?: boolean };
-export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'leaf'; id: number; told: Told } | { type: 'taken'; id: number } | { type: 'still'; id: number; lit: Float32Array | null; far: Float32Array | null; ms: number; deep?: number; least?: number } | { type: 'under'; id: number; patch: UnderPatch } | { type: 'block'; id: number; at: Float32Array; amp: number } | { type: 'failed'; id: number; message: string };
+export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** The map's galaxies, for the web to be bent to (`out-bend.ts`). */ map?: Float32Array; /** Only what is made once a cycle is wanted. */ once?: boolean; /** And of that only the first half: what the first cloth is made of. */ first?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** A picture at rest is wanted, or what it needs is told (`web-still.ts`): by a helper that does nothing else either. */ still?: StillAsked; /** A leaf is wanted (`web-loom.ts`) of a patch this helper has made or was sent. */ leaf?: Asks; /** A patch another helper has made, for this one to weave at too; and once a cycle its ripples. */ sent?: Sent; ripples?: { u: number; n: number; first: Float32Array; amp: number }; /** What it makes is to be sent on so. */ share?: boolean; /** Strands for the web that lies under the map (`under-hairs.ts`). */ under?: UnderAsked; /** The same helper, on from there to one galaxy (`toward-make.ts`). */ toward?: TowardAsked; /** Of what is made once a cycle only the block's own ripples are wanted; or, `box`, only those of the whole box, on the first cloth's squares, and the shape's middle. */ block?: boolean; box?: boolean };
+export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'leaf'; id: number; told: Told } | { type: 'taken'; id: number } | { type: 'still'; id: number; lit: Float32Array | null; far: Float32Array | null; ms: number; deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null } | { type: 'under'; id: number; patch: UnderPatch } | { type: 'toward'; id: number; step: TowardStep } | { type: 'block'; id: number; at: Float32Array; amp: number; centre?: readonly [number, number, number] } | { type: 'failed'; id: number; message: string };
 
 const clothLists = ({ q, dots, on }: NonNullable<Patch['cloth']>): ArrayBuffer[] => [...new Set([q.buffer, dots.buffer, on.buffer])] as ArrayBuffer[];
 const leafLists = ({ first, balls, parts, stars, blocks, kept }: NonNullable<Told['woven']>): ArrayBuffer[] => [first, balls, parts, stars, blocks, ...(kept === null ? [] : [kept])].map((list) => list.buffer as ArrayBuffer);
@@ -32,8 +33,20 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
   const nameOf = new WeakMap<Run, number>();
   let warped: Warp | null = null;
   let underOf: ReturnType<typeof makeUnder> | null = null;
+  let towardOf: ReturnType<typeof makeToward> | null = null;
   let half: { key: string; its: Half } | null = null;
-  return ({ id, once, first, hairs, still, leaf, sent, ripples, share, under, block, ...asked }): { reply: FromWebThread; transfer: ArrayBuffer[] } => {
+  /** A patch leaves can be woven of: this helper's own loom has it, and the others are sent it. */
+  const told = (its: Omit<Warp, 'name'>): void => {
+    warped = { ...its, name };
+    loom?.warp(warped);
+  };
+  const handOn = (patch: Patch, share: boolean): void => {
+    const its = warped as Warp | null;
+    if (its === null) return;
+    if (share) patch.sent = sentOf(its, nameOf.get(its.ground.far) ?? null);
+    nameOf.set(its.ground.near, name);
+  };
+  return ({ id, once, first, hairs, still, leaf, sent, ripples, share, under, toward, block, box, ...asked }): { reply: FromWebThread; transfer: ArrayBuffer[] } => {
     try {
       if (sent !== undefined) {
         // (Another loom's side.)
@@ -48,35 +61,41 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
         const told = loom?.next(leaf) ?? { ...leaf, woven: null, many: 0, ranks: [], ms: 0 };
         return { reply: { type: 'leaf', id, told }, transfer: told.woven === null ? [] : leafLists(told.woven) };
       }
+      if (box === true) {
+        const { coarse, amp } = beginRipples(makeCycle(asked.u, asked.n, { detail: 'low', spread: asked.spread }), false);
+        const { middle } = within(() => chooseCentre(coarse));
+        return { reply: { type: 'block', id, at: coarse.at[0], amp, centre: middle }, transfer: [coarse.at[0].buffer as ArrayBuffer] };
+      }
       if (block === true) {
         const { at, amp } = makeRipples(makeCycle(asked.u, asked.n, { detail: 'low', spread: asked.spread }), { alone: true });
         return { reply: { type: 'block', id, at: at[1], amp }, transfer: [at[1].buffer as ArrayBuffer] };
       }
       if (under !== undefined) {
-        underOf ??= makeUnder();
-        const patch = underOf(under);
-        return { reply: { type: 'under', id, patch }, transfer: listsOf(patch.grains) };
+        loom ??= makeLoom();
+        underOf ??= makeUnder(told);
+        name = id;
+        warped = null;
+        const patch = underOf.patch(under);
+        handOn(patch, share === true);
+        return { reply: { type: 'under', id, patch }, transfer: patch.sent === undefined ? [] : sentLists(patch.sent) };
+      }
+      if (toward !== undefined) {
+        towardOf ??= makeToward(() => underOf?.cloth() ?? null);
+        const step = towardOf(toward);
+        return { reply: { type: 'toward', id, step }, transfer: towardLists(step) };
       }
       if (still !== undefined) {
         stillOf ??= makeStills();
         const made = stillOf(still);
-        return { reply: { type: 'still', id, lit: made?.lit ?? null, far: made?.far ?? null, ms: made?.ms ?? 0, deep: made?.deep, least: made?.least }, transfer: made === null ? [] : [made.lit.buffer, made.far.buffer] as ArrayBuffer[] };
+        return { reply: { type: 'still', id, lit: made?.lit ?? null, far: made?.far ?? null, ms: made?.ms ?? 0, deep: made?.deep, least: made?.least, ink: made?.ink, deeps: made?.deeps, strand: made?.strand }, transfer: made === null ? [] : (made.ink === undefined || made.deeps === undefined ? [made.lit, made.far] : [made.ink, made.deeps]).map((list) => list.buffer as ArrayBuffer) };
       }
       if (hairs !== undefined) {
         loom ??= makeLoom();
-        const { warp } = loom;
-        patchOf ??= makeHairs((its) => {
-          warped = { ...its, name };
-          warp(warped);
-        });
+        patchOf ??= makeHairs(told);
         name = id;
         warped = null;
         const patch = patchOf(hairs);
-        const its = warped as Warp | null;
-        if (its !== null) {
-          if (share === true) patch.sent = sentOf(its, nameOf.get(its.ground.far) ?? null);
-          nameOf.set(its.ground.near, name);
-        }
+        handOn(patch, share === true);
         return { reply: { type: 'patch', id, patch }, transfer: [...listsOf(patch.grains), ...Object.values(patch.galaxies).map((list) => list.buffer as ArrayBuffer), ...(patch.net === undefined ? [] : [patch.net.at.buffer as ArrayBuffer]), ...(patch.glide === undefined ? [] : [patch.glide.buffer as ArrayBuffer]), ...(patch.cloth === undefined ? [] : clothLists(patch.cloth)), ...(patch.sent === undefined ? [] : sentLists(patch.sent))] };
       }
       if (once === true) {
@@ -183,14 +202,15 @@ export function startWebHelper(heard: (reply: FromWebThread) => void, told: (mad
 }
 
 export type HairsHelper = { ask: (asked: Steered) => void; busy: () => boolean; end: () => void };
-type Heard = (made: { lit: Float32Array; far: Float32Array; woven: boolean; /** Its cells: fewer than asked for where the leaves there are can't fill as many. */ w: number; h: number; /** How deep its `far` reaches, before and behind (its widths), and how thick its thinnest tenth is (doublings). */ deep?: number; least?: number } | null) => void;
+type Heard = (made: { lit: Float32Array; far: Float32Array; woven: boolean; /** Its cells: fewer than asked for where the leaves there are can't fill as many. */ w: number; h: number; /** How deep its `far` reaches, before and behind (its widths), and how thick its thinnest tenth is (doublings). */ deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null } | null) => void;
 /** Which patches a picture made of the cloth can be asked of, and of whom. */
-type Rests = { ask: (pieces: readonly ClothOf[], view: View, heard: Heard) => boolean; /** So many ways of patches have been woven whole: when it goes up, a finer picture can be had. */ turn: () => number; /** Whether all leaves of one of a patch's ways are there: with every fourth alone a knot may be missing. */ whole: (patch: Patch) => boolean };
+type Rests = { ask: (pieces: readonly ClothOf[], view: View, heard: Heard) => boolean; /** So many ways of patches have been woven whole: when it goes up, a finer picture can be had. */ turn: () => number; /** Whether a patch can be seen from this way at all by now. */ seen: (patch: Patch, way: number) => boolean; /** Whether all leaves of one of a patch's ways are there: with every fourth alone a knot may be missing. */ whole: (patch: Patch) => boolean };
 /** A patch's cloth in a view (`Piece`), before the helper's own names for them. */
 export type ClothOf = Omit<Piece, 'id' | 'width'> & { patch: Patch };
 const RESTS = new WeakMap<Patch, Rests>();
 /** A picture made of patches' cloths, asked for, the finest first; false: its helper is busy, or there is none. */
 export const askStill = (pieces: readonly ClothOf[], view: View, heard: Heard): boolean => RESTS.get(pieces[0].patch)?.ask(pieces, view, heard) ?? false;
+export const wovenFor = (patch: Patch, way: number): boolean => RESTS.get(patch)?.seen(patch, way) ?? false;
 export const wovenTurn = (patch: Patch): number => RESTS.get(patch)?.turn() ?? 0;
 export const wovenWhole = (patch: Patch): boolean => RESTS.get(patch)?.whole(patch) ?? false;
 /** Leaves turned farther than this from the eye can't stand for the web alone; nor can a patch so much coarser than what one looks at, nor one that ends in the picture: from what one looks at it must reach so far (of the picture's width), with so much of its ball. */
@@ -216,7 +236,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
     if (waits === null || data.id !== waits.id) return;
     const { heard, woven, w, h } = waits;
     waits = null;
-    heard(data.type === 'still' && data.lit !== null && data.far !== null ? { lit: data.lit, far: data.far, woven, w, h, deep: data.deep, least: data.least } : null);
+    heard(data.type === 'still' && data.lit !== null && data.far !== null ? { lit: data.lit, far: data.far, woven, w, h, deep: data.deep, least: data.least, ink: data.ink, deeps: data.deeps, strand: data.strand } : null);
   };
   worker.onerror = (event: ErrorEvent) => {
     event.preventDefault?.();
@@ -226,12 +246,13 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
   };
   return {
     turn: () => turn,
+    seen: (patch, way) => live.find((it) => it.name === names.get(patch))?.there[way] === true,
     whole: (patch) => live.find((it) => it.name === names.get(patch))?.stage.some((stage) => stage >= 2) ?? false,
     leaf: ({ name, woven, way }, stage) => {
       const its = live.find((it) => it.name === name);
       if (gone || its === undefined || woven === null) return;
       id += 1;
-      send({ leaf: { name, wide: wideOf(its.depth), woven, way, stage: Math.max(stage, its.stage[way]) } }, leafLists(woven));
+      send({ live: live.map((it) => it.name), leaf: { name, wide: wideOf(its.depth), woven, way, stage: Math.max(stage, its.stage[way]) } }, leafLists(woven));
       if (stage <= its.stage[way]) return;
       its.stage[way] = stage;
       its.there[way] = true;
@@ -241,17 +262,19 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
       const { net, cloth } = patch;
       delete patch.net;
       delete patch.cloth;
-      if (gone || cloth === undefined) return;
+      if (gone) return;
       id += 1;
       names.set(patch, name);
       // (And of those before it the last that is woven: it stands until this one is.)
       const old = live.filter((it) => it.depth === patch.depth);
       const mine = [...new Set([...old.filter((it) => it.there.includes(true)).slice(-1), ...old.slice(-1)]), { name, depth: patch.depth, middle: patch.middle, there: [false, false, false], stage: [-1, -1, -1] }];
       live = [...live.filter((it) => it.depth !== patch.depth), ...mine];
+      // (No thick cloth: it is seen by its leaves alone.)
+      if (cloth === undefined) return;
       send({ ...(net === undefined ? {} : { net }), cloth: { id: name, its: cloth }, live: live.map((it) => it.name) }, [...clothLists(cloth), ...(net === undefined ? [] : [net.at.buffer as ArrayBuffer])]);
     },
     ask: (asked, view, heard) => {
-      looks({ depth: view.depth, ahead: view.ahead, rests: view.fine === 1 });
+      looks({ depth: view.depth, ahead: view.ahead, rests: view.fine === 1, square: view.square });
       if (gone || waits !== null || !names.has(asked[0].patch)) return false;
       id += 1;
       // WOVEN, as far as there are leaves: each patch's own or, till they are there, those of the one it took the place of; and till the finest has any, the coarser is all there is.
@@ -272,10 +295,18 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
       }
       // (The coarsest must fill the picture.)
       const last = leaves.at(-1);
-      if (last !== undefined) {
+      if (last !== undefined && last.depth > 0) {
         const off = last.at.map((v, c) => v + view.ahead[c] * view.size);
         if (Math.sqrt(off[0] * off[0] + off[1] * off[1] + off[2] * off[2]) + ENOUGH.reach * 2 * view.lens * view.size > ENOUGH.ball * DEPTHS.ball * wideOf(last.depth)) leaves.length = 0;
       }
+      // (Past the whole map: its own patch ends at the block's faces, the whole box stands beyond them, and both end where the shape does.)
+      if (last?.depth === 0) for (const it of leaves) {
+        const to = (place: readonly number[]): number[] => place.map((v, c) => nearest(v - it.centre[c]));
+        if (view.box !== undefined && leaves.length > 1) Object.assign(it, { box: view.box, ball: it === last ? -1 : 1, middle: to(MIDDLE) });
+        if (view.ends !== undefined) it.ends = { at: to(view.ends.at), far: view.ends.far };
+      }
+      // (No leaves, and no thick cloth either: nothing yet.)
+      if (leaves.length === 0 && view.square !== undefined) return false;
       const { w, h } = view;
       waits = { id, woven: leaves.length > 0, w, h, heard };
       if (leaves.length > 0) send({ view, woven: leaves.map((it) => it.depth), pieces: leaves });
@@ -297,6 +328,11 @@ const loomsMore = (): number => {
 };
 /** A helper for strands and hairs alone, so that the web's own moments never wait for it; null where there can be none. One that fails is let go: the web stands without them. */
 export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHelper | null {
+  const its = startWeaving(heard);
+  return its === null ? null : { ...its, ask: (hairs) => its.ask({ hairs: { ...hairs, net: its.rests } }, hairs) };
+}
+type Weaving = { ask: (asked: Pick<ToWebThread, 'hairs' | 'under'>, of: { u: number; n: number; minute: number; first?: Float32Array; amp?: number }) => void; /** It has a helper for pictures. */ rests: boolean; /** One step on from the web under the map to one galaxy, by the helper that has that web. */ toward: UnderHelper['toward']; busy: () => boolean; end: () => void };
+function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   if (start === null) return null;
   let worker: Worker;
   try {
@@ -306,6 +342,12 @@ export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHel
   }
   let out = false;
   let id = 0;
+  let steps: ((step: TowardStep | null) => void) | null = null;
+  const stepped = (step: TowardStep | null): void => {
+    const to = steps;
+    steps = null;
+    to?.(step);
+  };
   // THE LOOMS: this helper, while nobody asks it for a patch, and others beside it that do nothing else; one list for all, by what one looks at.
   let looked: Looked | null = null;
   const list = makeList();
@@ -338,7 +380,7 @@ export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHel
     out = false;
     if (patch !== null) {
       rests?.hold(patch, id);
-      if (patch.depth >= DEPTHS.first) list.patch(id, patch.depth);
+      if (patch.depth >= DEPTHS.first || 'centre' in patch) list.patch(id, patch.depth);
       const { sent } = patch;
       delete patch.sent;
       if (sent !== undefined && ripples !== undefined) more.forEach((hand, i) => {
@@ -354,10 +396,13 @@ export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHel
   };
   worker.onmessage = ({ data }: MessageEvent<FromWebThread>) => {
     if (data.type === 'leaf') return woven(own, data.told);
-    if (data.id === id) done(data.type === 'patch' ? data.patch : null);
+    // (The steps to one galaxy have a number below nothing: the patches' go up.)
+    if (data.id < 0) return stepped(data.type === 'toward' ? data.step : null);
+    if (data.id === id) done(data.type === 'patch' || data.type === 'under' ? data.patch : null);
   };
   worker.onerror = (event: ErrorEvent) => {
     event.preventDefault?.();
+    stepped(null);
     done(null);
   };
   for (let i = 0; rests !== null && i < loomsMore(); i += 1) {
@@ -378,11 +423,16 @@ export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHel
     }
   }
   return {
-    ask: (hairs) => {
-      if (hairs.first !== undefined && hairs.amp !== undefined) ripples = { u: hairs.u, n: hairs.n, first: hairs.first, amp: hairs.amp };
+    rests: rests !== null,
+    ask: (asked, { u, n, minute, first, amp }) => {
+      if (first !== undefined && amp !== undefined) ripples = { u, n, first, amp };
       id += 1;
       out = true;
-      worker.postMessage({ id, u: hairs.u, n: hairs.n, spread: 0, minute: hairs.minute, share: more.length > 0, hairs: { ...hairs, net: rests !== null } } satisfies ToWebThread);
+      worker.postMessage({ id, u, n, spread: 0, minute, share: more.length > 0, ...asked } satisfies ToWebThread);
+    },
+    toward: (asked, told) => {
+      steps = told;
+      worker.postMessage({ ...nothing, id: -1, minute: asked.minute, toward: asked } satisfies ToWebThread);
     },
     busy: () => out,
     end: () => {
@@ -394,64 +444,61 @@ export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHel
   };
 }
 
-export type UnderHelper = { ask: (asked: UnderAsked) => void; busy: () => boolean; end: () => void };
-/** A helper for the web that lies under the map. What is made once a cycle, its ripples, another makes for it, which is then ended. `heard`: null, it failed. */
+export type UnderHelper = { ask: (asked: UnderAsked) => void; /** One step on from the web under the map to one galaxy; one at a time (`heard`: null, it failed). */ toward: (asked: TowardAsked, heard: (step: TowardStep | null) => void) => void; busy: () => boolean; end: () => void };
+/** The same helpers for the web that lies under the map: patches bent to its galaxies, the looms and the pictures. What is made once a cycle, its ripples, another makes for them, which is then ended. `heard`: null, it failed. */
 export function startUnderHelper(heard: (patch: UnderPatch | null) => void): UnderHelper | null {
   if (start === null) return null;
   const made = start;
-  let worker: Worker;
-  try {
-    worker = made();
-  } catch {
-    return null;
-  }
-  let [id, out, known] = [0, false, ''];
+  /** What is made once a cycle, of which cycle the helper has it: the block's ripples, and the whole box's. */
+  let known = { block: '', box: '' };
+  let waits = false;
+  const weaving = startWeaving((patch) => {
+    if (patch === null) known = { block: '', box: '' };
+    heard(patch as UnderPatch | null);
+  });
+  if (weaving === null) return null;
   let maker: Worker | null = null;
   const endMaker = (): void => {
     maker?.terminate();
     maker = null;
+    waits = false;
   };
-  const done = (patch: UnderPatch | null): void => {
-    out = false;
-    if (patch === null) known = '';
-    heard(patch);
-  };
-  const failed = (event: ErrorEvent): void => {
-    event.preventDefault?.();
+  const failed = (): void => {
     endMaker();
-    done(null);
+    known = { block: '', box: '' };
+    heard(null);
   };
-  worker.onmessage = ({ data }: MessageEvent<FromWebThread>) => {
-    if (data.id === id) done(data.type === 'under' ? data.patch : null);
-  };
-  worker.onerror = failed;
-  const send = (under: UnderAsked): void => worker.postMessage({ id, u: under.u, n: under.n, spread: 0, minute: under.minute, under } satisfies ToWebThread, [under.map, under.first].flatMap((list) => (list === undefined ? [] : [list.buffer as ArrayBuffer])));
   return {
     ask: (asked) => {
-      id += 1;
-      out = true;
       const key = `${asked.u} ${asked.n}`;
-      if (key === known) return send(asked);
-      known = key;
+      const which = asked.depth === 0 ? 'box' : 'block';
+      if (key === known[which]) return weaving.ask({ under: asked }, asked);
+      known[which] = key;
       endMaker();
       try {
         maker = made();
       } catch {
-        return done(null);
+        return failed();
       }
+      waits = true;
       maker.onmessage = ({ data }: MessageEvent<FromWebThread>) => {
+        if (data.type !== 'block') return failed();
         endMaker();
-        if (data.type !== 'block') return done(null);
-        send({ ...asked, first: data.at, amp: data.amp });
+        if (data.centre !== undefined) return weaving.ask({ under: { ...asked, box: { at: data.at, centre: data.centre } } }, asked);
+        const first = { first: data.at, amp: data.amp };
+        weaving.ask({ under: { ...asked, ...first } }, { ...asked, ...first });
       };
-      maker.onerror = failed;
-      maker.postMessage({ id, u: asked.u, n: asked.n, spread: asked.spread, minute: asked.minute, block: true } satisfies ToWebThread);
+      maker.onerror = (event: ErrorEvent) => {
+        event.preventDefault?.();
+        failed();
+      };
+      maker.postMessage({ id: 1, u: asked.u, n: asked.n, spread: asked.spread, minute: asked.minute, [which]: true } satisfies ToWebThread);
     },
-    busy: () => out,
+    busy: () => waits || weaving.busy(),
+    toward: weaving.toward,
     end: () => {
       endMaker();
-      worker.onmessage = null;
-      worker.terminate();
+      weaving.end();
     },
   };
 }
