@@ -2,7 +2,7 @@
  * THE WEB IN DEPTH, the kernel of its woven cloths (73810 bytes). MADE, not written: from `scripts/web-kernel/weave.c` (and `cloth.c` and `zoom.c`, which it holds) by `node scripts/web-kernel/build.cjs`.
  * What it does is told in `web-weave.ts`.
  */
-export const WEAVE_KERNEL_OF = '683a3037cc0fc54c';
+export const WEAVE_KERNEL_OF = 'ab40b06e47a0a619';
 export const WEAVE_KERNEL = [
   'AGFzbQEAAAABsQQuYAAAYAh/f39/f39/fwBgAn9/AX9gD39/f39/f39/f39/f39/fQBgDX9/f39/f39/f39/f30AYAR/f399AGADf39/AGAFf39/fX8AYAN/f30BfWAEf399fwBgC39/f39/f399fX1/AGAJf39/',
   'f39/fX19AGALf39/f39/f319f30AYA1/f39/f31/f39/f31/AX9gBX9/fX9/AGAFf39/f38AYAABf2AMf39/f39/f39/f31/AX9gB39/f39/f38AYAV/f39/ewF7YAx/f39/f39/f319f38BfGAIf399f39/f38B',

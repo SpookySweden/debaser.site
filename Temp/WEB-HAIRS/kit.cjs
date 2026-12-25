@@ -3,7 +3,7 @@
 const { lib, png, opt, ripples } = require('../WEB-DEPTH/kit.cjs');
 const Z = lib('cyclical/web-zoom.ts'), L = lib('cyclical/web-zoom-law.ts'), C = lib('cyclical/web-cloth.ts'), R = lib('cyclical/rails.ts'), P = lib('cyclical/web-paint.ts');
 const { hex } = require('./inks.cjs');
-const lawFor = (n, room) => { const r = ripples(n); return Z.lawOf(r.at[2], r.amp, (k) => R.hash(R.CYCLICAL_SEED, 53, 0, n, k), room); };
+const lawFor = (n, room) => { const r = ripples(n); return Z.lawOf(r.at.at(-1), r.amp, (k) => R.hash(R.CYCLICAL_SEED, 53, 0, n, k), room); };
 const wrapped = (run, place, i) => [0, 1, 2].map((c) => { const s = [1, 0.5, 0.5][c]; let v = run.dots[i * 4 + c] + run.middle[c] - place[c]; if (run.above === null) v -= s * Math.round(v / s); return v; });
 /** The thick of a run within `ball` of a place: matter on squares of `cell`; the heaviest square (`rank`: the so-manyth), its own middle. `mild`: not the knots, a thread's own thickness (a share of the heaviest). */
 function thickest(run, place, ball, cell, mild = 1) {

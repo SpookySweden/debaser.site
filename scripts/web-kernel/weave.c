@@ -2,6 +2,7 @@
  * THE WEAVE ON THE PAGE: what `cloth.c` (lane A) gathers, cut into parts and thrown onto a picture, every part knowing two places: its own, and where the same bit of matter stands in the leaf of the depth before (`web-weave.ts`, `web-throw.ts`).
  * So a finer leaf begins as the coarser one it lies in, to the cell, and goes over into itself; nothing is there twice and nothing fades. Every sum is one that all browsers do alike.
  */
+#define WOVEN
 #include "cloth.c"
 /** A part: eight whole numbers. Its place (three, over `reach` each way), its heat and its matter by their logarithm (1024 to a doubling, from -40), and the place it comes from (three, over twice `reach`); till that is known (`joined`), where on its leaf it is: along and across, sixteen to a dot, from the leaf's first square on. */
 #define PART 8

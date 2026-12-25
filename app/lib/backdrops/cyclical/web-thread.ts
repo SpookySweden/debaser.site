@@ -1,17 +1,19 @@
 import { DEPTHS, makeHairs, wideOf, type Patch, type Steered } from './web-hairs';
 import { nearest } from './web-cloth';
 import { makeList, makeLoom, sentLists, sentOf, takeSent, type Asks, type Looked, type Sent, type Told, type Warp } from './web-loom';
-import { CYCLICAL_SEED, hash } from './rails';
+import { CYCLICAL_SEED, hash, makeCycle } from './rails';
 import { listsOf } from './web-points';
 import { makeMoments, makeOnce, type Made, type Moment } from './web-moment';
 import type { Asked } from './web-places';
+import { makeRipples } from './web-ripples';
 import { installSame } from './web-same';
+import { makeUnder, type UnderAsked, type UnderPatch } from './under-hairs';
 import { lawOf, newRoom, type Law, type Run } from './web-zoom';
 import { makeStills, type Piece, type StillAsked, type View } from './web-still';
 
 /** THE WEB IN DEPTH, made on a thread of its own: one question, one answer. The `new Worker(new URL(...))` line is in `web-boot.ts` and registers here, so that the checks, which compile these files for Node, never meet it. */
-export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** Only what is made once a cycle is wanted. */ once?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** A picture at rest is wanted, or what it needs is told (`web-still.ts`): by a helper that does nothing else either. */ still?: StillAsked; /** A leaf is wanted (`web-loom.ts`) of a patch this helper has made or was sent. */ leaf?: Asks; /** A patch another helper has made, for this one to weave at too; and once a cycle its ripples. */ sent?: Sent; ripples?: { u: number; n: number; first: Float32Array; amp: number }; /** What it makes is to be sent on so. */ share?: boolean };
-export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'leaf'; id: number; told: Told } | { type: 'taken'; id: number } | { type: 'still'; id: number; lit: Float32Array | null; far: Float32Array | null; ms: number; deep?: number; least?: number } | { type: 'failed'; id: number; message: string };
+export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** The map's galaxies, for the web to be bent to (`out-bend.ts`). */ map?: Float32Array; /** Only what is made once a cycle is wanted. */ once?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** A picture at rest is wanted, or what it needs is told (`web-still.ts`): by a helper that does nothing else either. */ still?: StillAsked; /** A leaf is wanted (`web-loom.ts`) of a patch this helper has made or was sent. */ leaf?: Asks; /** A patch another helper has made, for this one to weave at too; and once a cycle its ripples. */ sent?: Sent; ripples?: { u: number; n: number; first: Float32Array; amp: number }; /** What it makes is to be sent on so. */ share?: boolean; /** The same for the web that lies under the map (`under-hairs.ts`). */ under?: UnderAsked; /** Of what is made once a cycle only the block's own ripples are wanted. */ block?: boolean };
+export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'under'; id: number; patch: UnderPatch } | { type: 'block'; id: number; at: Float32Array; amp: number } | { type: 'leaf'; id: number; told: Told } | { type: 'taken'; id: number } | { type: 'still'; id: number; lit: Float32Array | null; far: Float32Array | null; ms: number; deep?: number; least?: number } | { type: 'failed'; id: number; message: string };
 
 const clothLists = ({ q, dots, on }: NonNullable<Patch['cloth']>): ArrayBuffer[] => [...new Set([q.buffer, dots.buffer, on.buffer])] as ArrayBuffer[];
 const leafLists = ({ first, balls, parts, stars, blocks, kept }: NonNullable<Told['woven']>): ArrayBuffer[] => [first, balls, parts, stars, blocks, ...(kept === null ? [] : [kept])].map((list) => list.buffer as ArrayBuffer);
@@ -20,6 +22,7 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
   if (own) installSame();
   const momentOf = makeMoments();
   let patchOf: ReturnType<typeof makeHairs> | null = null;
+  let underOf: ReturnType<typeof makeUnder> | null = null;
   let stillOf: ReturnType<typeof makeStills> | null = null;
   let loom: ReturnType<typeof makeLoom> | null = null;
   let name = 0;
@@ -27,8 +30,17 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
   const runs = new Map<number, Run>();
   const nameOf = new WeakMap<Run, number>();
   let warped: Warp | null = null;
-  return ({ id, once, hairs, still, leaf, sent, ripples, share, ...asked }): { reply: FromWebThread; transfer: ArrayBuffer[] } => {
+  return ({ id, once, hairs, still, leaf, sent, ripples, share, under, block, ...asked }): { reply: FromWebThread; transfer: ArrayBuffer[] } => {
     try {
+      if (block === true) {
+        const { at, amp } = makeRipples(makeCycle(asked.u, asked.n, { detail: 'low', spread: asked.spread }), { alone: true });
+        return { reply: { type: 'block', id, at: at[1], amp }, transfer: [at[1].buffer as ArrayBuffer] };
+      }
+      if (under !== undefined) {
+        underOf ??= makeUnder();
+        const patch = underOf(under);
+        return { reply: { type: 'under', id, patch }, transfer: listsOf(patch.grains) };
+      }
       if (sent !== undefined) {
         // (Another loom's side.)
         loom ??= makeLoom();
@@ -357,6 +369,68 @@ export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHel
     end: () => {
       rests?.end();
       for (const hand of more) hand.worker.terminate();
+      worker.onmessage = null;
+      worker.terminate();
+    },
+  };
+}
+
+export type UnderHelper = { ask: (asked: UnderAsked) => void; busy: () => boolean; end: () => void };
+/** A helper for the web that lies under the map. What is made once a cycle, its ripples, another makes for it, which is then ended. `heard`: null, it failed. */
+export function startUnderHelper(heard: (patch: UnderPatch | null) => void): UnderHelper | null {
+  if (start === null) return null;
+  const made = start;
+  let worker: Worker;
+  try {
+    worker = made();
+  } catch {
+    return null;
+  }
+  let [id, out, known] = [0, false, ''];
+  let maker: Worker | null = null;
+  const endMaker = (): void => {
+    maker?.terminate();
+    maker = null;
+  };
+  const done = (patch: UnderPatch | null): void => {
+    out = false;
+    if (patch === null) known = '';
+    heard(patch);
+  };
+  const failed = (event: ErrorEvent): void => {
+    event.preventDefault?.();
+    endMaker();
+    done(null);
+  };
+  worker.onmessage = ({ data }: MessageEvent<FromWebThread>) => {
+    if (data.id === id) done(data.type === 'under' ? data.patch : null);
+  };
+  worker.onerror = failed;
+  const send = (under: UnderAsked): void => worker.postMessage({ id, u: under.u, n: under.n, spread: 0, minute: under.minute, under } satisfies ToWebThread, [under.map, under.first].flatMap((list) => (list === undefined ? [] : [list.buffer as ArrayBuffer])));
+  return {
+    ask: (asked) => {
+      id += 1;
+      out = true;
+      const key = `${asked.u} ${asked.n}`;
+      if (key === known) return send(asked);
+      known = key;
+      endMaker();
+      try {
+        maker = made();
+      } catch {
+        return done(null);
+      }
+      maker.onmessage = ({ data }: MessageEvent<FromWebThread>) => {
+        endMaker();
+        if (data.type !== 'block') return done(null);
+        send({ ...asked, first: data.at, amp: data.amp });
+      };
+      maker.onerror = failed;
+      maker.postMessage({ id, u: asked.u, n: asked.n, spread: asked.spread, minute: asked.minute, block: true } satisfies ToWebThread);
+    },
+    busy: () => out,
+    end: () => {
+      endMaker();
       worker.onmessage = null;
       worker.terminate();
     },
