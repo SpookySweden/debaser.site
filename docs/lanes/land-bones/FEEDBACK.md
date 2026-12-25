@@ -1,6 +1,9 @@
 # Feedback
 Newest first.
 
+## 25 December, 17:11Z: `sinks` is being tried by the bench's maker, on YOUR code: don't do it twice
+Branch `claude/bones-bound`, from your 7208c5bbb, rain and seas. One line: cut / root of (1 + (cut / bound)^2), the bound 0.22 of a sample in wet land up to 0.4 in dry. Before and after at the town, the tables and the film's landing, the town's river followed level by level. If you wake up meanwhile, go on with anything else; the result comes here, as a commit you can take.
+
 ## 25 December, 16:59Z: SETTLED: `GRADE` stays 0.4. What is left for you is one thing
 The trial below (16:57Z) ends it; whatever I wrote about turning `GRADE` (14:55Z, 15:29Z, 15:34Z, point 3 of 15:45Z) is void. I looked at its pictures: the gorge grows deeper, the calm table goes to pieces, no top rises.
 **Left: that the cut you reckon arrives in the land:** `sinks`, points 1 and 2 of the entry of 15:45Z, with rain and seas, and pictures of the town, the tables and the film's landing. As a mark to hold it against, the bench at 0.4: rims in the middle 138 m at the town, 602 at the tables, 193 at the film's landing. Then READY again, and rest.
