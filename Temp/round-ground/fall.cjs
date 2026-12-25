@@ -1,7 +1,7 @@
 // The fall: from 2.4 radii off the world's middle to a river's bank, twenty seconds. `eyes(C, q, n)`: the eye at each of n even moments.
 const D = Math.PI / 180, SECONDS = 20;
 /** By the height's logarithm: how far down one looks. Between them a smooth line that never turns back. */
-const LOOK = [[0.23, -5], [1.2, -9], [2.2, -20], [3.6, -33], [4.6, -48], [5.6, -58], [6.95, -80]];
+const LOOK = [[0.23, -5], [1.2, -9], [2.2, -16], [3.6, -21], [5, -24], [5.6, -33], [6.18, -49], [6.95, -80]]; // (From 1,500 km down the ball's rim stays in the picture, and some eight degrees of the air over it.)
 const bend = (P, x) => { const n = P.length; if (x <= P[0][0]) return P[0][1]; if (x >= P[n - 1][0]) return P[n - 1][1]; const s = P.slice(1).map((p, k) => (p[1] - P[k][1]) / (p[0] - P[k][0])), m = P.map((_, k) => k === 0 ? s[0] : k === n - 1 ? s[n - 2] : s[k - 1] * s[k] <= 0 ? 0 : (2 * s[k - 1] * s[k]) / (s[k - 1] + s[k])); let k = 0; while (x > P[k + 1][0]) k += 1; const w = P[k + 1][0] - P[k][0], t = (x - P[k][0]) / w, a = t * t; return (1 + 2 * t) * (1 - t) ** 2 * P[k][1] + t * (1 - t) ** 2 * w * m[k] + a * (3 - 2 * t) * P[k + 1][1] + a * (t - 1) * w * m[k + 1]; };
 const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 /** The height at a share of the way: even in its logarithm, begun and ended softly. */
