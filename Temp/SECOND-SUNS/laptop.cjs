@@ -7,6 +7,7 @@
  *   ... --size 480x270    one size                         --place 0  one place        --rounds 3  --frames 40
  *   ... --both            the second sun given to the air with READ off too (visitors have only the first: globe.ts's `second` goes by READ), to know what it will cost the day it is
  *   ... --parts           where the time goes: this tree with one thing after another left out (`--list two`: of what a second sun costs)
+ *   ... --sky-off         without a second sun in visitors' sky (`SECOND_SKY`, on here in all but main's)
  *   ... --shots           one picture of each place, each code's, into Temp/second-suns-shots
  * One run swings by some four parts in a hundred, one process against another: run it three times and take the middle.
  * The three places (cycle 200, galaxy 131268107): EN DANKOR's second world from 1.006 of its size, both suns low; the same under many clouds; EN RHEEN's second world, its one sun 5 degrees up in deep air.
@@ -170,7 +171,7 @@ if (require.main === module) (async () => {
   const [rounds, frames] = [Number(opt('rounds', '4')), Number(opt('frames', '40'))];
   let over = 0;
   // (The evening's sky is on for visitors since 2026-12-24, so in main's own too. `--main-off`: off there, as this tool had it till 2026-12-25.)
-  for (const c of codes) { c.M = open(c.out, c.patches); if (c.M.AIR.EVENING !== undefined) c.M.AIR.EVENING.on = c.name !== 'main' || !has('main-off'); }
+  for (const c of codes) { c.M = open(c.out, c.patches); if (c.M.AIR.EVENING !== undefined) c.M.AIR.EVENING.on = c.name !== 'main' || !has('main-off'); if (c.M.AIR.SECOND_SKY !== undefined) c.M.AIR.SECOND_SKY.on = c.name !== 'main' && !has('sky-off'); }
   for (const [i, p] of PLACES.entries()) {
     if (opt('place', '') !== '' && !opt('place', '').split(',').map(Number).includes(i)) continue;
     for (const [W, H] of sizes) {

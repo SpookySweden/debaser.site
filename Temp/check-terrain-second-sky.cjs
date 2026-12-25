@@ -1,5 +1,6 @@
 // A SECOND SUN IN THE SKY OF VISITORS' GROUND (READ off), 2026-12-25. Till then a second sun lit neither the sky nor the land there: the first one's setting was night with the other still up.
 // Files it reads and plants on: app/lib/backdrops/starfieldplus/terrain/globe.ts, two.ts. (The same on the new ground: check-terrain-two-suns.cjs.)
+//   OFF     with `SECOND_SKY` off none of it is there: a second sun changes no cell, and an evening's sky is still in its old steps
 //   LIVE    the first sun down and a second one up is day in the sky and on the land, brighter toward it and in its colour
 //   ONE     a second sun with no light is one sun's picture, cell for cell
 //   ADDED   two suns' sky is in no colour darker than either one's alone, and brighter than the brighter one's; a dim one beside a bright one adds little
@@ -13,16 +14,18 @@ const { spawn } = require('node:child_process');
 const { load, fly } = require('./terrain-readable/lib.cjs');
 const [G, T] = ['globe.ts', 'two.ts'];
 const PLANTS = [
-  { n: 1, red: 'LIVE', what: 'the second sun only on the new ground, as it was', at: [[G, 'const second = v.second !== undefined && twoLit', 'const second = read && v.second !== undefined && twoLit']] },
-  { n: 2, red: 'ONE', what: 'a sun with no light is taken for one', at: [[G, 'const second = v.second !== undefined && twoLit(v.second)', 'const second = v.second !== undefined']] },
+  { n: 1, red: 'LIVE', what: 'the second sun only on the new ground, as it was', at: [[G, '(read || SECOND_SKY.on) && v.second', 'read && v.second']] },
+  { n: 2, red: 'ONE', what: 'a sun with no light is taken for one', at: [[G, 'v.second !== undefined && twoLit(v.second)', 'v.second !== undefined']] },
   { n: 3, red: 'ADDED', what: "the stronger one's light alone", at: [[T, 'Math.min(Math.max(1, e1, e2), added(e1, e2))', 'Math.max(e1, e2)']] },
   { n: 4, red: 'ADDED', what: 'added as numbers, not as light', at: [[T, 'const LIGHT_POWER = 2.2;', 'const LIGHT_POWER = 1;']] },
   { n: 5, red: 'ADDED', what: "the two's colours painted over one another", at: [[T, 'added(u, v) / by', 'added(u, v) / (a + b)']] },
   { n: 10, red: 'ADDED', what: 'full day cuts off what one sun alone had', at: [[T, 'Math.min(Math.max(1, e1, e2), added(e1, e2))', 'Math.min(1, added(e1, e2))']] },
   { n: 6, red: 'PATH', what: "the second's path in the first one's colour", at: [[G, '    [paths2[0], paths2[1], paths2[2]] = ', '    void ']] },
   { n: 7, red: 'PATH', what: "the second's path by the first one's height", at: [[G, '(Math.max(0, mu2 - dip) + 0.025)', '(Math.max(0, mu1 - dip) + 0.025)'], [G, 'Math.max(0, (mu2 - dip) / 0.42)', 'Math.max(0, (mu1 - dip) / 0.42)']] },
+  { n: 15, red: 'OFF', what: 'the second sun there whatever its switch says', at: [[G, '(read || SECOND_SKY.on) && v.second', 'v.second']] },
+  { n: 16, red: 'OFF', what: 'the glow whole dithered whatever its switch says', at: [['sunair.ts', 'const now = on ? SOFT.all : SOFT.was;', 'const now = SOFT.all;']] },
   { n: 14, red: 'SINKS', what: 'its brightness gone in a third of a degree', at: [[T, '(c1 > 1 - c2 ? c1 : 1 - c2)', '(d1 > 1 - c2 ? d1 : 1 - c2)']] },
-  { n: 11, red: 'RINGS', what: 'a part of each step flat, as it was', at: [['sunair.ts', 'const SOFT = 1;', 'const SOFT = 0.6;']] },
+  { n: 11, red: 'RINGS', what: 'a part of each step flat, as it was', at: [['sunair.ts', 'all: 1 }', 'all: 0.6 }']] },
   { n: 12, red: 'PATH', what: 'far out in the haze the path is the first one’s', at: [[G, '((farHaze > 0 ? 1 - sPart[s] : 1) - sLevel[s]) * 0.15', '(1 - sLevel[s]) * 0.15']] },
   { n: 13, red: 'SHADOW', what: 'its colour gone from the shadow close to the ground', at: [[G, '    if (cast === null) return sSide[s];', '    if (cast === null || weather === null) return sSide[s];']] },
   { n: 8, red: 'SHADOW', what: 'a shadow only darkens', at: [[G, 'return shade > SHADOW_FROM && sMu[s] > 0 ?', 'return shade > 99 ?']] },
@@ -54,6 +57,7 @@ if (process.argv.includes('--plants')) {
   const wants = (name) => process.env.SKY_ONLY === undefined || process.env.SKY_ONLY === name;
   const L = load({ plants: PLANT === 0 ? [] : PLANTS.find((p) => p.n === PLANT).at });
   L.FIN.READ.on = false;
+  L.Air.SECOND_SKY.on = true;
   L.T.SKYCOVER.depth = 0.7;
   const [W, H, rad] = [256, 150, Math.PI / 180];
   const [WHITE, RED] = [{ ink: L.E.pixel(255, 244, 214), heat: 0.5 }, { ink: L.E.pixel(255, 142, 84), heat: 0.1 }];
@@ -70,6 +74,17 @@ if (process.argv.includes('--plants')) {
   const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], say = (c) => c.map((v) => v.toFixed(0)).join('/');
   const [high, left, right, land] = [[0, 1, 0, 0.2], [0, 0.4, 0.35, 0.5], [0.6, 1, 0.35, 0.5], [0, 1, 0.8, 1]];
   const at = (px, r) => mean(px, ...r);
+  if (wants('OFF')) {
+    const count = (p, q) => { let n = 0; for (let i = 0; i < W * H; i += 1) if (p[i] !== q[i]) n += 1; return n; }, first = { at: [5, -26], of: WHITE }, second = { at: [14, 30], of: RED, lit: 0.6 };
+    const on = [shot(first, null), shot(first, second)];
+    L.Air.SECOND_SKY.on = false;
+    const off = [shot(first, null), shot(first, second)], old = load({ plants: [[G, '(read || SECOND_SKY.on) && v.second', 'read && v.second'], [G, '!EVENING.on || !SECOND_SKY.on)', '!EVENING.on || EVENING.on)'], ['sunair.ts', 'softBy(SECOND_SKY.on);', '']] });
+    old.FIN.READ.on = false; old.T.SKYCOVER.depth = 0.7;
+    const now = L.T, kept = L.Air; L.T = old.T; L.Air = old.Air;
+    const was = shot(first, null);
+    L.T = now; L.Air = kept; L.Air.SECOND_SKY.on = true;
+    claim('OFF', count(off[0], off[1]) === 0 && count(off[0], was) === 0 && count(on[0], on[1]) > 5000 && count(on[0], off[0]) > 1000, `switched off a second sun changes ${count(off[0], off[1])} cells (0), and one sun's evening is ${count(off[0], was)} cells off the one with all of it taken out (0); switched on ${count(on[0], on[1])} and ${count(on[0], off[0])}`);
+  }
   if (wants('LIVE')) {
     const one = shot({ at: [-7, -26], of: WHITE }, null), two = shot({ at: [-7, -26], of: WHITE }, { at: [7, 30], of: RED, lit: 0.5 });
     const [a, b, g1, g2, l, r] = [at(one, high), at(two, high), at(one, land), at(two, land), at(two, left), at(two, right)];

@@ -16,10 +16,10 @@ module.exports = {
     none,
   ],
   two: [
-    ['no second sun', [G, 'const second = v.second !== undefined', 'const second = read && v.second !== undefined']],
+    ['no second sun', [G, '(read || sunair_1.SECOND_SKY.on) && v.second', 'read && v.second']],
     ['its light not on the ground', [G, 'const twoRow = (bj) => {', 'const twoRow = (bj) => {\n return;']],
     ['its glow not in the sky', [G, 'if (second !== undefined) {\n            // (Each', 'if (false) {\n            // (Each']],
-    ['a flat part in each step', [A, 'const SOFT = 1;', 'const SOFT = 0.6;']],
+    ['a flat part in each step', [A, 'all: 1 }', 'all: 0.6 }']],
   ],
   also: [
     ['no glow in the sky', [G, 'const glowBlock = (xs, xe, ys, ye, s00) => {', 'const glowBlock = (xs, xe, ys, ye, s00) => {\n return;']],

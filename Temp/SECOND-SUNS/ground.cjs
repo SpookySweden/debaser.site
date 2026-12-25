@@ -32,6 +32,8 @@ const at = (f) => require(`${OUT}/backdrops/starfieldplus/${f}.js`);
 const [TE, GR, CAM] = [at('terrain/index'), at('step-ground'), at('terrain/camera')];
 // (The readable ground, switched off for visitors since 2026-12-23: these are its pictures. `--live 1`: visitors' own ground.)
 at('terrain/finish').READ.on = opt('live', '') === '';
+// (A second sun in visitors' sky: here unless `--sky off`.)
+if (at('terrain/sunair').SECOND_SKY !== undefined) at('terrain/sunair').SECOND_SKY.on = opt('sky', '') !== 'off';
 const [W, H, CELL] = [num('w', 480), num('h', 270), num('cell', 4)];
 const [K, P] = [num('sys', 180), num('world', 1)];
 const share = num('share', 0.3);

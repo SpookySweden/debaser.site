@@ -45,7 +45,7 @@ import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, 
 import { restStep, twoLit, type Rest } from './rest';
 import { HIGH_AIR, HIGH_FROM, type HighAir, highAirOf, highAt, waysSteps } from './overhead';
 import { ozoneOf } from './ozone';
-import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
+import { EVENING, SECOND_SKY, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, lowBy, toneBy, toneNear, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, beforeTwo, bothHigh, bothInk, bothLit, bothStrong, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, shadedSide, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
@@ -2014,8 +2014,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const Lx = v.lx / ll;
   const Ly = v.ly / ll;
   const Lz = v.lz / ll;
-  // SECOND SUNS: its other sun too, on either ground (the page's own since 2026-12-25: till then a second sun lit neither its land nor its sky).
-  const second = v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
+  // SECOND SUNS: its other sun too, where its ground is drawn the readable way, and on visitors' own by `SECOND_SKY` (without it a second sun lights neither their land nor their sky).
+  const second = (read || SECOND_SKY.on) && v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
   const two = second !== undefined;
   if (second !== undefined) twoFrame(M, [Lx, Ly, Lz], second, v.sun, v.inks === undefined);
   // The sun in the planet's frame.
@@ -2123,7 +2123,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (And its low sky, which the far ground goes off into, is this world's own air's colour, as bright as it was: a cold world's teal, not a grey.)
   // (Under the evening's sky it goes from the one height's to the next: a bin at a time, a sun going down turned the whole low sky from violet to orange from one picture to the next.)
   const skyHue = (mu: number): number => {
-    if (!covered || !EVENING.on) return air.sky[airBin(mu)];
+    if (!covered || !EVENING.on || !SECOND_SKY.on) return air.sky[airBin(mu)];
     const k = Math.min(AIR_BINS - 1, Math.max(0, ((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1))), n = Math.min(AIR_BINS - 2, k | 0);
     return mix(air.sky[n], air.sky[n + 1], k - n);
   };
