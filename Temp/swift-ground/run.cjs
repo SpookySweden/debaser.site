@@ -3,9 +3,9 @@
 const fs = require('node:fs'), path = require('node:path'), hold = process.env.SWIFT_HOLD, held = () => !!hold && fs.existsSync(hold);
 if (!hold) { console.error('SWIFT_HOLD is not set: say which file means "not now".'); process.exit(3); }
 if (held()) { console.error('NOT NOW: the machine is wanted for something else.'); process.exit(4); }
-const pw = require('playwright-core'), page0 = path.join(__dirname, 'out', `${process.argv[2]}.html`), limit = Number(process.argv[3] || 70) * 1000;
+const pw = require('playwright-core'), exe = process.env.SWIFT_EXE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', page0 = path.join(__dirname, 'out', `${process.argv[2]}.html`), limit = Number(process.argv[3] || 70) * 1000;
 (async () => {
-  const b = await pw.chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: false, args: ['--headless=new', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling'] }), t0 = Date.now(); let stopped = false, text = '', state = '';
+  const b = await pw.chromium.launch({ executablePath: exe, headless: false, args: process.env.SWIFT_EXE ? ['--headless=new', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--headless=new', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling'] }), t0 = Date.now(); let stopped = false, text = '', state = '';
   try {
     const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', String(e).slice(0, 300))); await p.goto(`file:///${page0.replace(/\\/g, '/')}`);
     while (Date.now() - t0 < limit) { await new Promise((r) => setTimeout(r, 1000)); if (held()) { stopped = true; break; } [state, text] = await p.evaluate(() => [document.getElementById('say').textContent, document.getElementById('out').value]); if (/^finished/.test(state)) break; }
