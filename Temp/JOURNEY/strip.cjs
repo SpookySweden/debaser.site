@@ -134,7 +134,7 @@ async function fresh(from, to) {
       const by = differ(await raw(was.file), await raw(s.file));
       if (by <= 10) { alike += 1; continue; }
       pairs.push([
-        { input: text(400, 22, `<text x="6" y="15" font-size="12" font-weight="bold" fill="#fff">${was.i} → ${i}  ${safe(s.stretch)}, ${safe(s.far)}: ${by.toFixed(0)} in 100</text>`), left: 0, top: 0 },
+        { input: text(400, 22, `<text x="6" y="15" font-size="10.5" font-weight="bold" fill="#fff">${was.i} → ${i}  ${safe(s.stretch)}, ${safe(s.far)}: ${by.toFixed(0)} in 100</text>`), left: 0, top: 0 },
         { input: await sharp(was.file).resize(392, 211).png().toBuffer(), left: 4, top: 22 },
         { input: await sharp(s.file).resize(392, 211).png().toBuffer(), left: 4, top: 237 },
         { input: text(400, 32, markBox(400, marked.get(was.i), 'was: ')), left: 0, top: 448 },

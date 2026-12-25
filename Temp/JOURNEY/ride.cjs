@@ -21,12 +21,12 @@ const PROBES = [
   const G = globalThis as { __web?: object; __aim?: readonly number[] };
   // (Where on the picture the ride's one place of the web is: the pointer goes there.)
   const aimed = (s: Stand, p: readonly number[]): object | null => { const e = eyeOf(s, env.w, env.h), d = [0, 1, 2].map((q) => p[q] - s.at[q]), on = (v: readonly number[]): number => v[0] * d[0] + v[1] * d[1] + v[2] * d[2], ahead = on(e.ahead); return { ahead, x: env.w / 2 + ((on(e.right) / ahead / e.lens) * env.w) / 2, y: env.h / 2 + ((on(e.down) / ahead / e.lens) * env.w) / 2 }; };
-  if (web !== undefined) G.__web = { ...saysOf(state, web), size: web.stand?.size, going: web.going, least: web.stand === null ? 0 : leastOf(web.hairs.near, web.stand), rising: web.hairs.near.rising, aim: web.stand === null || G.__aim === undefined ? null : aimed(web.stand, G.__aim), to: web.to, none: web.hairs.none, depths: web.hairs.near.patches.map(({ patch }) => patch.depth) };
+  if (web !== undefined) G.__web = { ...saysOf(state, web), size: web.stand?.size, going: web.going, least: web.stand === null ? 0 : leastOf(web.hairs.near, web.stand), comes: web.hairs.near.patches.some((it) => !it.goes && (it.age < 1 || it.shine < 1)), aim: web.stand === null || G.__aim === undefined ? null : aimed(web.stand, G.__aim), to: web.to, none: web.hairs.none, depths: web.hairs.near.patches.map(({ patch }) => patch.depth) };
 `],
   // THE WHEEL GOES TO ONE PLACE OF THE WEB (`aim` in way.json): to what the pointer picks while that lies right beside it, else to the place itself. (What is picked along the line of sight jumps from strand to strand, and the way with it.) `--choose`: it goes on along the strand it picks, and where it ends is the place.
   ['cyclical/web-journey.ts', 'web.to = at(web, stand, p?.x ?? env.w / 2, p?.y ?? env.h / 2, env.w, env.h);', `{
         const G = globalThis as { __aim?: V3; __choose?: boolean }, picked = at(web, stand, p?.x ?? env.w / 2, p?.y ?? env.h / 2, env.w, env.h), { __aim: aim } = G;
-        const beside = aim === undefined || Math.hypot(...picked.map((v, q) => v - aim[q])) < 0.15 * stand.size;
+        const beside = aim === undefined || Math.hypot(...picked.map((v, q) => v - aim[q])) < (G.__choose === true ? 0.08 : 0.04) * stand.size;
         web.to = beside ? picked : aim;
         if (G.__choose === true && beside) G.__aim = picked;
       }`],
@@ -161,7 +161,7 @@ async function ride(part) {
       const Real = window.Worker;
       window.Worker = class extends Real {
         constructor(...args) { super(...args); this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed ??= String(e.data.message); }); }
-        postMessage(message, ...rest) { if (message?.type === 'init' && message.engine === 'cyclical') super.postMessage({ type: '__clock', at: Date.now(), pace }); super.postMessage(message, ...rest); }
+        postMessage(message, ...rest) { if (message?.type === 'init' && message.engine === 'cyclical') super.postMessage({ type: '__clock', at, pace }); super.postMessage(message, ...rest); }
       };
     }, { at: Date.UTC(2026, 11, 5) + (way.cycle * way.minutes + (way.minute * way.minutes) / 60) * 60_000, pace: way.pace, minutes: way.minutes });
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
@@ -230,6 +230,9 @@ async function ride(part) {
     await move(W / 2, H / 2);
     // (All that comes to the page once, its bars gone, its windows told: before the first step.)
     await sleep(3000);
+    const word = { in: 'journey-on', under: 'under-on' }[part] ?? 'journey-out-on';
+    for (let n = 0; n < 200 && !(await inside((w) => self.__now().said.includes(w), word)); n += 1) await sleep(100);
+    if (!(await inside((w) => self.__now().said.includes(w), word))) throw new Error(`the page never said "${word}" to its sky`);
     for (let n = 0, calm = 0; n < 200 && calm < 5; n += 1) { calm = (await inside(() => self.__now().busy.length + self.__now().coming)) === 0 ? calm + 1 : 0; await sleep(100); }
     await go({ least: 90 });
 

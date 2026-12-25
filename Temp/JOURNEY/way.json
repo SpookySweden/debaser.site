@@ -23,8 +23,11 @@
     "landing": "the land's own prepared one (public/land/)"
   },
   "aim": [
-    0.600735,
-    0.843226,
-    0.644053
-  ]
+    0.5258266,
+    0.2584458,
+    0.0518222
+  ],
+  "rolls": {
+    "in": 33
+  }
 }

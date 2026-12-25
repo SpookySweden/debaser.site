@@ -13,9 +13,11 @@ Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 42
 let coming = 0, pings = 0;
 const waits = new Map<number, string>();
 const all = new Set<any>();
+/** The web's cloth woven finer, leaf by leaf, for the view of the moment: waited for once the camera stands. On the way it would be made afresh for every picture (three minutes a roll), and nothing but the pictures between two stills hangs on it. */
+const leaves = new Set<number>();
 G.__coming = (p: Promise<unknown>) => { coming += 1; p.then(() => (coming -= 1), () => (coming -= 1)); return p; };
 G.setTimeout = (run: any, ms = 0, ...a: any[]) => { if (!(ms <= 200)) return real.wait(run, ms, ...a); coming += 1; return real.wait((...b: any[]) => { coming -= 1; run(...b); }, ms, ...a); };
-const asked = new Map<string, number>();
+const asked = new Map<{ its: string }, number>();
 let since = 0;
 const Plain = G.Worker;
 if (Plain !== undefined) G.Worker = class extends Plain {
@@ -24,22 +26,22 @@ if (Plain !== undefined) G.Worker = class extends Plain {
     super(url, how);
     this.its = 'helper';
     all.add(this);
-    (this as any).addEventListener('message', (e: any) => { if (e.data?.type !== '__pong') return; e.stopImmediatePropagation(); this.its = e.data.its; waits.delete(e.data.id); this.mine.delete(e.data.id); });
+    (this as any).addEventListener('message', (e: any) => { if (e.data?.type !== '__pong') return; e.stopImmediatePropagation(); leaves.delete(e.data.id); this.its = e.data.its; waits.delete(e.data.id); this.mine.delete(e.data.id); });
     (this as any).addEventListener('error', () => this.off());
   }
   tell(m: any) { super.postMessage(m); }
-  off() { for (const id of this.mine) waits.delete(id); this.mine.clear(); }
-  postMessage(...a: any[]) { super.postMessage(...a); const id = (pings += 1); waits.set(id, this.its); this.mine.add(id); since = 0; asked.set(this.its, steps); super.postMessage({ type: '__ping', id }); }
+  off() { for (const id of this.mine) { waits.delete(id); leaves.delete(id); } this.mine.clear(); }
+  postMessage(...a: any[]) { super.postMessage(...a); const id = (pings += 1); waits.set(id, this.its); this.mine.add(id); if (a[0]?.leaf !== undefined) leaves.add(id); since = 0; asked.set(this, steps); super.postMessage({ type: '__ping', id }); }
   terminate() { all.delete(this); this.off(); super.terminate(); }
 };
-const busy = () => coming > 0 || waits.size > 0;
+const busy = (rolls = false) => coming > 0 || waits.size > (rolls ? leaves.size : 0);
 /** What the threads have let go of is given back after each roll: the web in depth fills eight thousand million bytes else. */
 const sweep = () => { G.gc?.(); for (const one of all) one.tell({ type: '__sweep' }); };
 
 /* The page's messages: kept while the sky stands, and answered at once; what it draws goes to the page with the next answer. */
 let hear: (e: { data: any }) => void = () => {}, state: () => any = () => null, begun = false, steps = 0, running = false;
 const page: any = { pointer: null }, told: any = { meters: null };
-const rolls: any[] = [];
+const rolls: any[] = [], said = new Set<string>();
 (self as any).postMessage = (m: any, ...rest: any[]) => {
   if (m?.type !== 'drawn') return real.post(m, ...rest);
   for (const k of ['card', 'scene', 'marks']) if (m[k] !== undefined) told[k] = m[k];
@@ -52,7 +54,7 @@ function moves(part: string): string[] {
   const s = state(), out: string[] = [];
   if (s === null) return ['no sky'];
   const web = G.__web, o = G.__out;
-  if (part === 'in') { if (web === undefined || web.view === 'wait') out.push('the web is not there'); else { if (web.going !== 0) out.push('the web: still rolling'); if (web.rising) out.push('the web: strands coming in'); } return out; }
+  if (part === 'in') { if (web === undefined || web.view === 'wait') out.push('the web is not there'); else { if (web.going !== 0) out.push('the web: still rolling'); if (web.comes) out.push('the web: strands coming in'); /* (Its resting picture is made anew for ever as the hour goes by, one going over into the next: that is no end to wait for.) */ } return out; }
   if (o !== undefined && (o.k > 0 || o.to > 0)) { if (o.waits) out.push('past the map: the web is not there'); else if (!(near(o.k, o.to, 0.001) || o.k >= o.far * 0.9995)) out.push('past the map: still rolling'); return out; }
   if (s.rung !== 'cosmos' && s.rung !== 'galaxy') return ['between map and galaxy'];
   if (s.rung === 'cosmos') { const { cam, camTo } = s.cosmos.root; if (!near(Math.log(cam.z / camTo.z), 0, 0.002)) out.push('the map: still rolling'); if (s.due) out.push('the map: a galaxy is being made'); return out; }
@@ -76,7 +78,7 @@ async function grant({ part, least = 30, quiet = 45, asks = 150, most = 60_000, 
   const began = real.perf(), first = steps, channel = new MessageChannel(); let go: () => void = () => {}, calm = 0, rested = 0, stood = 0, still: string[] = [];
   channel.port1.onmessage = () => go();
   const breath = () => new Promise<void>((done) => { go = done; channel.port2.postMessage(0); });
-  const idle = async () => { while (busy() && real.perf() - began < whole && (rested === 0 || real.perf() - rested < most)) await new Promise((r) => real.wait(r, 3)); };
+  const idle = async () => { while (busy(still.some((w) => /rolling/.test(w))) && real.perf() - began < whole && (rested === 0 || real.perf() - rested < most)) await new Promise((r) => real.wait(r, 3)); };
   await idle();
   step(0); // (the pointer, where it is now)
   for (const a of rolls.splice(0)) hear({ data: a });
@@ -93,7 +95,7 @@ async function grant({ part, least = 30, quiet = 45, asks = 150, most = 60_000, 
     if (steps - first >= least && calm >= need && since >= need && !busy()) break;
     const t = real.perf();
     // (Some ask on for ever, though nothing moves and every answer is there: the clouds live, and are looked at anew every so often. It ends after so many steps, the same everywhere; not LATE, but told: `on`.)
-    if (stood >= asks && still.length === 0 && !busy()) { on = [...asked].filter(([, at]) => steps - at < need).map(([n]) => n); break; }
+    if (stood >= asks && still.length === 0 && !busy()) { on = [...new Set([...asked].filter(([, at]) => steps - at < need).map(([one]) => one.its))]; break; }
     if ((rested > 0 && t - rested > most) || t - began > whole) {
       late = [...new Set([...still, ...[...waits.values()].map((n) => `${n}: at work`), ...(coming > 0 ? ['a file or a timer'] : [])])]; if (late.length === 0) late = ['only just']; break;
     }
@@ -103,7 +105,7 @@ async function grant({ part, least = 30, quiet = 45, asks = 150, most = 60_000, 
   G.__rest = { steps: steps - first, ms: Math.round(real.perf() - began), late, on };
 }
 G.__grant = (how: any) => void grant(how).catch((e) => { G.__rest = { steps: 0, ms: 0, on: [], late: [`the ride broke: ${e?.stack}`] }; });
-G.__now = () => ({ pointer: page.pointer, rolls: rolls.length, running, busy: [...new Set(waits.values())], coming, rung: state()?.rung, visit: null });
+G.__now = () => ({ pointer: page.pointer, rolls: rolls.length, running, busy: [...new Set(waits.values())], coming, rung: state()?.rung, said: [...said] });
 
 export function rideDoor(its: (e: { data: any }) => void, of: () => unknown): void {
   hear = its; state = of as () => any;
@@ -121,6 +123,7 @@ export function rideDoor(its: (e: { data: any }) => void, of: () => unknown): vo
     }
     if (m.type === 'probe') return real.post({ type: 'probed', id: m.id, text: null });
     if (m.type === 'action' && /^(wheel|zoom)-/.test(m.name)) return void rolls.push(m);
+    if (m.type === 'action') said.add(m.name);
     its({ data: m });
   };
 }
