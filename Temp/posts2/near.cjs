@@ -12,12 +12,12 @@ const BALL = (() => { const out = []; for (let n = 0; n < 900; n += 1) { const r
 const made = new Map();
 /** What does not hang on where one stands: the clouds of its arms, the balls of its halo, its stream. `map`: HEARTH's five numbers a place. */
 function madeOf(seed, map, side, box, maps, o) {
-  const key = `${seed}|${o.clouds}|${o.lights}|${o.balls}`; if (made.has(key)) return made.get(key);
+  const key = `${seed}|${o.tall}|${o.clouds}|${o.lights}|${o.balls}`; if (made.has(key)) return made.get(key);
   const gas = (x, z) => { const i = Math.min(side - 1, Math.max(0, ((x / box + 0.5) * side) | 0)), j = Math.min(side - 1, Math.max(0, ((z / box + 0.5) * side) | 0)), q = (j * side + i) * maps; return [map[q + 4], map[q + 2], map[q]]; };
   let top = [0, 0]; for (let n = 0; n < side * side; n += 7) top = [Math.max(top[0], map[n * maps + 4]), Math.max(top[1], map[n * maps + 2])];
   const deal = (many, which, salt, much) => { const out = []; for (let n = 0; out.length < many && n < many * 60; n += 1) { const r = 0.16 + 0.82 * Math.sqrt(part(hash(seed, n, salt, 1))), t = part(hash(seed, n, salt, 2)) * TAU, x = r * Math.cos(t), z = r * Math.sin(t), g = gas(x, z)[which] / Math.max(1e-6, top[which]); if (part(hash(seed, n, salt, 3)) > Math.min(1, g * much)) continue; const e = 0.012, dx = gas(x + e, z)[which] - gas(x - e, z)[which], dz = gas(x, z + e)[which] - gas(x, z - e)[which], l = Math.hypot(dx, dz), a = l > 1e-6 ? Math.atan2(dx, -dz) : t + Math.PI / 2; out.push({ x, z, a, h: hash(seed, n, salt, 9), n }); } return out; };
   // Dark: long along the arm, flat; most small, a few great ones.
-  const dark = deal(o.clouds, 0, 21, 2.2).map((c) => { const p = part(hash(c.h, 1, 1, 1)), a = 0.012 + 0.075 * p ** 2.5; return { ...c, y: (part(hash(c.h, 2, 1, 1)) - 0.5) * 0.02, r: [a, a * (0.13 + 0.12 * part(hash(c.h, 3, 1, 1))), a * (0.2 + 0.2 * part(hash(c.h, 4, 1, 1)))], ink: null }; });
+  const dark = deal(o.clouds, 0, 21, 2.2).map((c) => { const p = part(hash(c.h, 1, 1, 1)), a = 0.012 + 0.075 * p ** 2.5; return { ...c, y: (part(hash(c.h, 2, 1, 1)) - 0.5) * 0.02 * (o.tall ?? 1), r: [a, a * (0.13 + 0.12 * part(hash(c.h, 3, 1, 1))) * (o.tall ?? 1), a * (0.2 + 0.2 * part(hash(c.h, 4, 1, 1)))], ink: null }; });
   // Lit: about a birth (rose) or about young suns (blue).
   const lit = deal(o.lights, 1, 31, 1.6).map((c) => { const p = part(hash(c.h, 1, 2, 1)), a = 0.006 + 0.026 * p ** 2; return { ...c, y: (part(hash(c.h, 2, 2, 1)) - 0.5) * 0.012, r: [a, a * 0.7, a * 0.8], ink: (c.h >>> 5) % 5 < 2 ? 'rose' : 'blue' }; });
   // The halo's balls of old suns: as many inside as outside at every distance, on every side.
