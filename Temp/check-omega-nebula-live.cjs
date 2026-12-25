@@ -271,20 +271,21 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   ok(lit > 30 && worst < 0.35, `turning between two paces for a second and a half, no row is left behind: in the worst of ${lit} rows ${(worst * 100).toFixed(0)}% of the cloud's cells are lit where it is not any more, or not yet (35 allowed)`);
 }
 { // Off before both pictures for the way in are made: with the first of them there, from the right side, the cloud is a whole cloud all the way in, and no strip of an old picture from another side (cloud 284718271, 2026-12-25).
-  // (Seen from one side; then you stand forty of its sizes off on another; the helper answers so many times, then no more; and in you roll.)
-  const S = 150, got = [], lit = (px) => px.reduce((n, c) => n + Number(c !== 0), 0);
+  // (Seen from one side; then you stand thirty of its sizes off on another; the helper answers so many times, then no more; and in you roll.)
+  const S = 150, got = []; let drawn = true; const lit = (px) => px.reduce((n, c) => n + Number(c !== 0), 0);
   const stand = (p, x, z) => { const l = Math.hypot(x, z), [fx, fz] = [-x / l, -z / l]; p.camera = { ...p.camera, x, y: 0, z, fx, fy: 0, fz, rx: fz, ry: 0, rz: -fx, ux: 0, uy: 1, uz: 0 }; };
   for (const answers of [1, 2, 3]) {
     const p = on(); p.how = { ...p.how, to: { x: 0.2 * S, y: 0, z: 0 } };
-    stand(p, 60 * S, 0); p.settle();
-    stand(p, 0, -40 * S); const before = p.Y.NEBULAE_SEEN.looks;
+    // (No farther than this, or it is smaller than a cell and a half and not drawn at all; nor on the other side smaller than two and a half, or nothing is made ready for it.)
+    stand(p, 48 * S, 0); p.settle(); drawn = drawn && lit(p.px) > 0;
+    stand(p, 0, -30 * S); const before = p.Y.NEBULAE_SEEN.looks;
     for (let k = 0; k < 900 && p.Y.NEBULAE_SEEN.looks - before < answers; k += 1) { p.draw(); if (k % 6 === 5) p.serve(1); }
     let least = Infinity, where = 0;
-    for (let k = 0; k <= 110; k += 1) { const off = 40 * (3 / 40) ** (k / 110); stand(p, 0, -off * S); p.draw(); if (off > 9 || k % 8 !== 0) continue;
+    for (let k = 0; k <= 110; k += 1) { const off = 30 * (3 / 30) ** (k / 110); stand(p, 0, -off * S); p.draw(); if (off > 9 || k % 8 !== 0) continue;
       const q = on(); q.how = { ...q.how, to: p.how.to }; stand(q, 0, -off * S); for (let m = 0; m < 160; m += 1) { q.draw(); q.serve(); } const share = lit(p.px) / Math.max(1, lit(q.px)); if (share < least) [least, where] = [share, off]; }
     got.push([least, where]);
   }
-  ok(got.every(([s]) => s > 0.6), `off before its pictures are all made, a cloud is whole on the way in: with one, two and three answers of the helper it has at the least ${got.map(([s, o]) => `${(s * 100).toFixed(0)}% (${o.toFixed(1)} off)`).join(', ')} of the cells it should have (60 asked)`);
+  ok(drawn && got.every(([s]) => s > 0.6), `off before its pictures are all made, a cloud is whole on the way in: with one, two and three answers of the helper it has at the least ${got.map(([s, o]) => `${(s * 100).toFixed(0)}% (${o.toFixed(1)} off)`).join(', ')} of the cells it should have (60 asked)`);
 }
 { // Through a dark cloud on your way to a star far beyond it, with only its picture from outside: what is behind you hides nothing, and what is right before your eye next to nothing.
   const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.how.to = { x: 0, y: 0, z: 4000 }; p.camera = { ...p.camera, y: 0, z: -400 }; p.settle();
