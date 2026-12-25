@@ -9,6 +9,7 @@
  * simulator can write it later, and from a seed stream of its own, so the systems, their places and the black holes are
  * exactly as they were. Where the sky already draws something (a planet's size, ring, air, axis), the data says the same.
  */
+import { moonTideOf, tideOf } from './terrain/past';
 import { airOf } from './closeup';
 import { oddTurn, turnSeed } from './turns';
 import { orbitOf, seeded, tipped, UNIVERSE_SEED, type Orbit, type StarSystem } from './universe';
@@ -50,6 +51,8 @@ export type Body = {
   axis: number;
   /** One face always to its sun (turns.ts): it turns with its year (`spin` is the year's rate). */
   locked?: boolean;
+  /** How hard its moons, or its sun and a neighbour in step with it, knead it (terrain/past.ts `tideOf`; unset: not). */
+  tide?: number;
   /** Its orbit's half long axis round its sun (a moon: its planet's). */
   starDistance: number;
   /** An anomaly's pattern: which dither it is drawn in, one day (a pattern, never a picture). -1 for every other body. */
@@ -149,9 +152,14 @@ export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): Sy
         const turned = oddTurn(turnSeed(from, at), turnSeed(from, at, 1), body.spin, body.axis, !gas, at < madeOf(sys) / 3, planet.n);
         Object.assign(body, { spin: turned.spin, axis: turned.axis }, turned.kind === 'locked' ? { locked: true } : {});
       }
+      // (WORLD PASTS: who kneads it. Read by nothing else, and by nothing at all while that is off.)
+      const tide = gas ? 0 : tideOf(sys.planets, p, sys.mass);
+      if (tide > 0.05) body.tide = tide;
       bodies.push(body);
       for (const [m, moon] of planet.moons.entries()) {
+        const pull = moonTideOf(planet, m);
         bodies.push({
+          ...(pull > 0.05 ? { tide: pull } : {}),
           id: `${body.id}m${m}`,
           system: k,
           planet: p,

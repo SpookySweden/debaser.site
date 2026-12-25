@@ -35,6 +35,8 @@ import { GROWN as SHRUNK, canShrink, fallAt, movedBy, type Seas } from './grown/
 import { bookSteps } from './grown/seas-book';
 import { GROWN as REEFS, LAID, reefSteps, reefsAt, type Reefs } from './grown/reefs';
 import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
+import { isKept } from './kept';
+import { PAST, PASTS, pastAt, pastOf, standsStill, type Past } from './past';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
@@ -113,6 +115,8 @@ export type World = {
   dunes: boolean;
   /** And with THIRST's (grown/thirst.ts GROWN.thirst): bands and spots of green where rain falls short. */
   thirst: boolean;
+  /** Made with WORLD PASTS' switch on (past.ts), and its crust never moved: what it has gone through. */
+  past?: Past;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -180,6 +184,10 @@ const PLATES_MORE = 12;
 /** Spread of the blend across a plate's edge (in the dot-product gap between the nearest two). */
 const PLATE_BLEND = 0.09;
 
+/** WORLD PASTS: a ground nothing folded lies this much lower than one with ranges, and its hills are so much of those; what stands tall on it is what happened to it. */
+const STILL = 0.5;
+const STILL_HILLS = 0.45;
+
 /** Points to measure a new world's heights at (for its sea level), and the footprint they are measured with. */
 const BAKE_POINTS = 2048;
 const BAKE_FOOTPRINT = 0.02;
@@ -189,7 +197,7 @@ const BAKE_FOOTPRINT = 0.02;
  * others); `age` 0 young to 1 spent (unset: as STARFIELDPLUS, 0.5). The same arguments give the same world, anywhere.
  */
 export function makeWorld(
-  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance' | 'locked'>,
+  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance' | 'locked' | 'tide'>,
   sun: Pick<Sun, 'heat'>,
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
@@ -236,7 +244,7 @@ export function hueWorldOf(
 
 /** T7 SPEED: `makeWorld` in small steps (under a millisecond each once warm), for a world made a slice a frame. */
 export function* worldSteps(
-  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance' | 'locked'>,
+  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance' | 'locked' | 'tide'>,
   sun: Pick<Sun, 'heat'>,
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
@@ -318,10 +326,29 @@ export function* worldSteps(
     thirst: GROWN.on && GROWN.thirst.on,
   };
   if (kind === 'shattered') calm(world);
+  // (WORLD PASTS: its hits come of its past, each in its turn, and none are dealt here. SHATTERED, DROWNED and SALT worlds have causes and lands of their own; an EYE world's water still runs.)
+  const dead = water === 0 && thick <= 0.15;
+  const wet = water > 0 && PASTS.wet && standsStill(water, light) && world.locked !== true && kind !== 'shattered' && kind !== 'drowned';
+  const kept = !PASTS.on || !(dead || wet) || isKept(world.key);
+  if (!kept) {
+    world.craterDensity = 0;
+    if (dead) {
+      // (Its crust never moved: no ranges where plates meet, no rifts where they part; only thick and thin.)
+      world.rangeAmp = 0;
+      world.riftDepth = 0;
+      world.hillAmp *= STILL_HILLS;
+    }
+  }
   yield;
   yield* bakeLevels(world);
   if (kind === 'shattered') world.landScale *= TALLER;
   if (world.eight) scaleEight(world);
+  if (!kept && dead) {
+    world.landScale *= STILL;
+    world.seaScale *= STILL;
+  }
+  // (Before its seas shrink or reefs grow: those are worked out on the ground as it has become.)
+  if (!kept) world.past = pastOf({ seed, radius: body.radius, light, thick, age: hueAge(world), axis: body.axis, locked: body.locked === true, tide: body.tide ?? 0, water, iron: body.kind === 'metal', spin: body.spin }, (x, y, z, fp) => sampleRaw(world, x, y, z, fp, false));
   if (kind === 'salt' && DRIED.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
   if (SHRUNK.seas && canShrink(world)) world.worn = true;
   if (world.worn === true) world.seas = yield* bookSteps(world, (w, x, y, z, fp) => sampleBefore(w, x, y, z, fp, false));
@@ -441,7 +468,15 @@ export function sampleBare(w: World, x: number, y: number, z: number, footprint:
 
 /** The same before any sea fell (grown/seas.ts): what the climate is made from in every thread (the rain is the old seas'), and what tells how deep a dried floor once lay. */
 export function sampleBefore(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
-  return w.eight ? finished(w, x, y, z, footprint, withSlope) : sampleRaw(w, x, y, z, footprint, withSlope);
+  const h = w.eight ? finished(w, x, y, z, footprint, withSlope) : sampleRaw(w, x, y, z, footprint, withSlope);
+  if (w.past === undefined) return h;
+  // (WORLD PASTS, past.ts: all that happened to it, in its order.)
+  OUT[0] = pastAt(w.past, x, y, z, footprint, h, withSlope);
+  if (withSlope) for (let n = 1; n < 4; n += 1) {
+    OUT[n] = OUT[n] * PAST[0] + PAST[n];
+    RAW[n - 1] = RAW[n - 1] * PAST[0] + PAST[n];
+  }
+  return OUT[0];
 }
 
 /** The noise ground itself, under round eight's finish (finish.ts). */
