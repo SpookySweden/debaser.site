@@ -34,6 +34,7 @@ import { useMusicPlayer } from '../MusicPlayerProvider';
 import { SIDE_MUSIC } from '../SiteNav';
 import { useVisitorPlaces, VISITOR_WHAT } from '../use-visitor-places';
 import { useAuth } from '../AuthProvider';
+import { foldedOnServer, foldedWindows, pressDockWindow, subscribeToFolded, type FoldKey } from '../../lib/ui/folded-windows';
 
 /**
  * THE DOCK (SPEC-dock.md; Luke, 2026-12-02: "the buttons along the bottom for room and window and player , rework the ui like
@@ -43,6 +44,7 @@ import { useAuth } from '../AuthProvider';
  * stood), holding a chunky tile per button: OS · ROOM · PLAYER · MEDIA · FORUM · ACCOUNT · MODULES, then the extras ticked on in
  * MODULES' ROW part (`app/lib/ui/dock.ts`). A tile is its mark over its word; it rises a little under the pointer (transform
  * only, none under reduced motion), and a lit bar under it says its window is open, when pressing it again folds that window.
+ * Folded away (`folded-windows.ts`), the bar is broken into dots and a press brings the window back as it was.
  *
  * It replaces three things (SPEC-dock.md, step 1): the corner shelf's WINDOW key (OS now, the same job: show or put away the
  * site window), the room's keys above the player (ROOM: open your room, fold it, bring it back; they still hand their state
@@ -93,6 +95,7 @@ export default function Dock() {
   const ownRoomId = useSyncExternalStore(subscribeToOwnRoom, ownRoomIdNow, noRoomId);
   const room = useSyncExternalStore(subscribeToDockRoom, dockRoomState, dockRoomServerState);
   const footHiding = useSyncExternalStore(subscribeToFootHide, footHides, footHidesOnServer);
+  const folded = useSyncExternalStore(subscribeToFolded, foldedWindows, foldedOnServer);
   const player = usePlayerDock();
   const mode = useSyncExternalStore(subscribeToMode, currentMode, serverMode);
   const newcomerHere = useSyncExternalStore(subscribeToMode, startedNewcomer, no);
@@ -143,8 +146,8 @@ export default function Dock() {
   const barVideo = useSyncExternalStore(subscribeToFloating, () => floatingState().entry?.bar === 'personal', no);
   if ((playing || barVideo || player.inRoom) && !heard) setHeard(true);
   const shown = simple
-    ? dockShown(undefined).filter((def) => (def.key === 'player' && player.folded && heard) || (def.key === 'room' && watch.open && watch.focus?.kind === 'room' && watch.collapsed))
-    : dockShown(choices.dock);
+    ? dockShown(undefined, folded).filter((def) => folded.has(def.key) || (def.key === 'player' && player.folded && heard) || (def.key === 'room' && watch.open && watch.focus?.kind === 'room' && watch.collapsed))
+    : dockShown(choices.dock, folded);
   const showsPlayer = shown.some((def) => def.key === 'player');
   // BARR's question while the bar is folded stands over PLAYER, or over the dock while PLAYER is hidden.
   useLayoutEffect(() => {
@@ -161,6 +164,13 @@ export default function Dock() {
     },
     [pathname, router],
   );
+
+  /**
+   * A window's button: shut, it opens; open, it folds away keeping its place; folded, it comes back (folded-windows.ts).
+   * Where a window cannot fold (a phone's sheet) the press shuts it, as it did.
+   */
+  const pressWindow = (key: FoldKey, isOpen: boolean, spentByClose: (search: string) => boolean, toggle: () => void) =>
+    pressDockWindow(key, isOpen, () => pressShelf(isOpen, spentByClose, toggle));
 
   const goTo = useCallback(
     (href: string) => {
@@ -183,13 +193,11 @@ export default function Dock() {
     os: () => setSiteHidden(!hidden),
     room: pressRoom,
     player: () => setBarOpen(player.folded),
-    // THE MEDIA window (step 5) spends only `?mediawin=1` itself when it shuts (MediaWindow.tsx), as the FORUM's does.
-    media: () => pressShelf(mediaWindowState().open, no, toggleMediaWindow),
-    // THE FORUM window (step 4) spends only `?forum=1` itself when it shuts (ForumWindow.tsx), as the DESK does.
-    forum: () => pressShelf(forumWindowState().open, no, toggleForumWindow),
-    // THE ACCOUNT window (step 6) spends only `?accountwin=1` itself when it shuts (AccountWindow.tsx), as the FORUM's does.
-    account: () => pressShelf(accountWindowState().open, no, toggleAccountWindow),
-    modules: toggleModulesWindow,
+    // MEDIA, FORUM, ACCOUNT and DESK spend their own address as they shut (their windows do).
+    media: () => pressWindow('media', mediaWindowState().open, no, toggleMediaWindow),
+    forum: () => pressWindow('forum', forumWindowState().open, no, toggleForumWindow),
+    account: () => pressWindow('account', accountWindowState().open, no, toggleAccountWindow),
+    modules: () => pressWindow('modules', modulesWindowOpen(), no, toggleModulesWindow),
     comms: () => goTo('/comms'),
     users: () => goTo('/users'),
     files: () => goTo('/files'),
@@ -198,21 +206,20 @@ export default function Dock() {
     cardbot: () => {
       if (!openCardBotWindow()) goTo('/cardbot');
     },
-    arcade: () => pressShelf(arcadeWindowState().open, arcadeAddressSpentByClose, toggleArcade),
-    music: () => pressShelf(musicWindowState().open, musicAddressSpentByClose, () => toggleMusic(musicScreenForHref(SIDE_MUSIC.href))),
-    queue: () => pressShelf(queueWindowState().open, queuesAddressSpentByClose, () => toggleQueues()),
-    history: () => pressShelf(historyWindowState().open, historyAddressSpentByClose, toggleHistory),
-    // The DESK spends only `?desk=1` itself when it shuts (DeskWindow.tsx).
-    desk: () => pressShelf(deskWindowState().open, no, toggleDesk),
-    search: toggleSearch,
+    arcade: () => pressWindow('arcade', arcadeWindowState().open, arcadeAddressSpentByClose, toggleArcade),
+    music: () => pressWindow('music', musicWindowState().open, musicAddressSpentByClose, () => toggleMusic(musicScreenForHref(SIDE_MUSIC.href))),
+    queue: () => pressWindow('queue', queueWindowState().open, queuesAddressSpentByClose, () => toggleQueues()),
+    history: () => pressWindow('history', historyWindowState().open, historyAddressSpentByClose, toggleHistory),
+    desk: () => pressWindow('desk', deskWindowState().open, no, toggleDesk),
+    search: () => pressWindow('search', searchWindowState().open, no, toggleSearch),
   };
 
   const lit = (key: DockKey): boolean => {
     if (key === 'os') return !hidden;
     if (key === 'room') return roomOpen && !watch.collapsed;
     if (key === 'player') return !player.folded;
-    if (key === 'modules') return modulesOpen;
-    if (key in open) return open[key as keyof typeof open];
+    if (key === 'modules') return modulesOpen && !folded.has(key);
+    if (key in open) return open[key as keyof typeof open] && !folded.has(key);
     const href = PAGES[key];
     return href !== undefined && !hidden && onPage(pathname, href);
   };
@@ -284,7 +291,11 @@ export default function Dock() {
               />
             );
           }
-          return <Tile key={def.key} def={def} on={on} onPress={press[def.key]} name={def.label} mark={drawnOrPixel(def.key)} />;
+          // A window's button says which of the three it is: shut (its word), open, or folded away.
+          const away = folded.has(def.key);
+          const windowed = def.key in open || def.key === 'modules';
+          const name = away ? `${def.label}: FOLDED AWAY, PRESS TO BRING IT BACK` : windowed && on ? `${def.label}: OPEN, PRESS TO FOLD IT AWAY` : def.label;
+          return <Tile key={def.key} def={def} on={on} folded={away} onPress={press[def.key]} name={name} mark={drawnOrPixel(def.key)} />;
         })}
         {simple ? <FullDesktopKey /> : null}
         {!simple && newcomerHere ? <SimpleDesktopKey /> : null}
@@ -309,6 +320,8 @@ export default function Dock() {
     </div>
   );
 }
+
+const FOLDED_HINT = 'Its window is folded away: pressing it brings it back as you left it.';
 
 /** What EXPLAIN adds on the PLAYER and ROOM that stand in VISITOR only while something is folded away. */
 const VISITOR_FOLDED_HINT = 'It stands here only while there is something folded away to bring back.';
@@ -386,6 +399,7 @@ function Tile({
   hook = {},
   tileRef,
   wiggle = false,
+  folded = false,
   hint = 'The buttons on this dock are chosen in MODULES, under DOCK.',
   litHint = 'Its window is open now: pressing it again folds it away.',
 }: {
@@ -401,6 +415,8 @@ function Tile({
   hook?: Record<string, string>;
   tileRef?: Ref<HTMLButtonElement>;
   wiggle?: boolean;
+  /** Its window is folded away: the mark under it is a broken bar. */
+  folded?: boolean;
   /** The second line EXPLAIN gives while the button's window is shut, and while it is lit. */
   hint?: string;
   litHint?: string;
@@ -416,7 +432,7 @@ function Tile({
         title={name}
         data-dock-key={def.key}
         className={`dock-tile frame${wiggle ? ' animate-wiggle hover:animate-none' : ''}`}
-        {...explain(def.what, on ? litHint : hint)}
+        {...explain(def.what, folded ? FOLDED_HINT : on ? litHint : hint)}
       >
         <span aria-hidden="true" className="dock-mark">
           {mark}
@@ -425,7 +441,7 @@ function Tile({
           {note ?? def.label}
         </span>
       </button>
-      <span aria-hidden="true" className="dock-lit" data-on={on ? 'true' : undefined} />
+      <span aria-hidden="true" className="dock-lit" data-on={folded ? 'folded' : on ? 'true' : undefined} />
     </span>
   );
 }

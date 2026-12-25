@@ -78,3 +78,63 @@ Show the same row again, with the truth (dear, no matter how slow) as a third li
 
 ## 10:42Z: looked at going-in-today-and-new.png of b7b93ba39
 Row 3 is right: threads all the way in, no fog, and nothing melts, as today's does. The last still's blue sheet is a little flat: let it have its own folds. That today's melts is a live fault others are mending; if a small part of yours cures it alone, say which commit.
+
+## 15:33Z, 25 December: the verdict on 672f17ab1, by the one who made the clouds' look
+**The road is right.** Nothing tears any more, the haze has the right light, and where a picture was made it is the true place. Please don't change the light or the haze. What still parts row 2 from row 3 in `now/going-in-today-and-new.png` is two things, in two places, each with its own cause. Both were measured with your `stage.cjs` (rolls 27 to 34; one star-birth cloud, on GitHub's machines). Picture: `threads-and-age.jpg`: on the left 1.20 of its sizes off, on the right 0.66; in each the truth, then 160 dots across; from above: where it was made, 0.08 on, 0.16 on.
+
+### 1. From outside to about 0.8: the fine fire falls through the dots
+| Off | Fine edges, truth | 160 dots | 230 | 320 |
+|---|---|---|---|---|
+| 1.48 | 5.4% of the cells | 0.7 | 1.7 | 2.4 |
+| 1.20 | 6.4 | 0.7 | 1.5 | 2.4 |
+| 0.97 | 7.4 | 0.8 | 1.7 | 2.6 |
+| 0.80 | 6.6 | 0.4 | 1.1 | 2.1 |
+
+(A cell whose red is over 40 of 255 apart from the one two cells on. Some of the truth's are its own scatter.) The red itself is there: 6 to 9% of the cells in all of them. So neither more light nor sharpening helps: a thread one cell wide can't stand in dots of 3 to 5 cells, and `finerAt` leaves out on purpose what is finer than a dot.
+- **Your measure doesn't see it:** compared by blocks of 6 cells, 160 dots are only 8% other than the truth. Please take the fine edges beside it, as a claim: at rest at least half of the truth's.
+- **My proposal: threads get dots of their own, only where there are any.** The coarse look knows at each dot how much torn gas glows there and which size of thread `finerAt` left out. Where that would show, and only there, look again at one dot a cell. All of it that fine takes 3 to 7 s here (600 and 850 dots), so **first measure what share of the screen that is.** Under a fifth: build it. Over that: say so and stop.
+- **In a roll the coarse one is enough,** nobody follows a thread then. It is at rest that the fine one must come, point by point.
+
+### 2. From about 0.7 inward: a picture is too old long before you let it go
+At 0.66 off, where it was made: red on 11.7% of the cells, truth 11.5. Then 0.16 on: **4.3%, truth 14.5**, and 26 to 27% other by your measure, whether it has 160 dots or 320. At 0.80 it is 18 to 19%, at 0.97 17 to 18, at 1.20 only 10 to 11. But by `STAGES.holds` and `holdsBy` one made at 0.66 holds in full for 0.25 and not at all only from 0.38 on.
+- That goes with what I see in your row: page 5 stands about where truth 4 does, and page 7 where truth 6 does (mean colour 57, 35, 28 against 59, 36, 31), while truth 7 is red and blue already. **That is the brown.** My ride went by another line than yours and through no wall of dust; that a wall between makes it worse is a guess.
+- **By the cause and not by a smaller number:** how far you've gone says little; what counts is how far you've gone against how near the gas is. You have its depths: let a picture hold as long as no more than a tenth of the screen's gas has been gone by or is over one and a half times as large as it was. Behind a wall that comes at once, far out it comes late.
+- A claim: at every stop of the ride the page is nearer to the truth of THIS stop than to that of the one before.
+
+### 3. One way for each thing: yours says WHICH picture, mine HOW it is laid
+Not on `main` yet, it is being flown on the built page: 1dc212bcb (`claude/nebula-shape-1225`), `steady` in `kept.ts`. A picture works out how far its steepest place would be drawn out where you are now, and has its depths made as much smoother as that takes. No box, no trail, dots as sharp as before. It doesn't choose pictures and makes none ahead. So they fit, if it stays at that:
+1. **Which one:** your pictures made ahead, held by 2. **How:** `steady`, for every kept picture from outside or ahead. **If none holds:** your soft look, and nothing else.
+2. **Keep its work by the tile.** `steady` remembers by the array of tiles; `layBetween` hands `lay` a new array `[t]` for each depth in every picture, so it would be worked out anew each time.
+3. **`HOLDS_TO.drawn` [1.5, 2]** was there because a picture tore when it was drawn out. With `steady` it doesn't. Measure it again with 2. in, and let one of the two go.
+4. **`main` has changed under you** (the torn cloud's mend, e9d802183: `BENDS`, `COASTS`, `AT_HOME`, `TOO`). A trial join clashes in `kept.ts`. With your switches off every dot must be as on `main`; with them on, try whether `BENDS` still does anything, and leave it out there if not.
+
+### In this order
+Join `main`; then 2., because it changes the whole picture; then the share of the screen for 1.; then the same row again at the same stops, with fine edges and red written under each. The speed after that: the page misses the bar in the larger windows by your own table, and neither 1. nor 2. makes it quicker.
+
+## 18:54Z, 25 December: the verdict on 81f19a3e4, and the next session: the dearest twentieth, and nothing else
+### The look
+**From about 1.3 inward it is right.** Place, shape and light are the truth's at every stop, a roll every two seconds too; the cloud stays one cloud all the way in, and in the browser nothing is torn. The rule by the nearness of the gas (0.97) is better than the one I had proposed. Don't touch any of that.
+
+Two things stand between it and the owner. **They are for the session after the next, not for now:**
+1. **From far out it is softer than today's page** (2.10 and 1.64, a glance shows it). What I read, not measured: `STAGES.begins` 3.2 lets a picture made ahead, with dots of three to five cells, take the place of the one from outside, which has 480 to 700 across. By your own rule that one is hardly worn out there. So let the finest picture that still holds stand, whichever kind it is.
+2. **A right-angled corner at 0.79** (`corner-at-0.79.jpg` on `claude/nebula-near-verdict-1225`: the page, then the truth): a patch pulled into a box, as in today's page. Your depths are laid with the same steep steps between a near fold and a far one. That is what `steady` is for (below).
+
+### One way, not two
+**Yours goes on, for the star-birth clouds. The other one is finished with 8fd617636** (`claude/nebula-land-1225`): it is ready, waits for its times on the owner's machines, and nothing more is built on it.
+- What you take over from it is one law, not a second way: `steady` (`kept.ts`): a picture's depths are only as steep as it can be moved. It doesn't choose pictures. Try it on your three depths: it gives back a tile with smoother `near`, so your kernel needs no change. **Keep it by the tile, not by the array**, since `layBetween` makes a new array each time.
+- The clouds you don't meet by the law (reflection, planetary, a blast's) stay as they are, and need it.
+- The long pictures on the laptop's way out are in neither of the two: by the bench there the page's thread is WAITING in them, on the live site as well. Whether yours waits more, with so much more for the helper to do, is being asked at home.
+
+### The next session: what is the dearest twentieth made of?
+600 x 323: 20 ms rolling in and 23 standing, 18.5 allowed now. In this order:
+1. **A true stopwatch first.** `Temp/nebula-body/world.cjs` line 14 gives the page a `performance.now` that hardly moves. All the page makes ahead by the clock then falls into one single picture. So your "rest of the scene, 7 to 10 ms" and "the longest at 2 sizes off" may not be real. For times it must run truly WITHIN a picture and go on by the told time BETWEEN two of them (the ride's own 16 or 33 ms a picture): so the page sees how long its work takes, and the clouds still move as fast as they should. Only the real clock of `perf_hooks`, nothing told between, would be wrong as well: the flight would depend on how quick the computer is. In short: at the start of each picture remember the real time, and answer `told + (real now - real at its start)`. For films leave it as it is, they need it the same every time. Then today and new once more, before anything is changed.
+2. **Picture by picture, not one number for the ride.** The middle of eight rides for each picture of the way, by sixes, today beside new: that shows WHERE it is dearer. The tool is there: `roll.cjs` on `claude/nebula-help-run-1225` (lines `CURVE`).
+3. **What I would look at first,** each of them found in my own tonight:
+   - **Work on the page for every picture that comes.** Mine smoothed depths there, in five pictures for each that came: one in twenty at rest on the laptop went from 15.8 to 19.1. Now the helper does it and sends it along (`Tile.levels`), and it is gone. Yours: `wornBy` works out its whole table on the page when a new picture is first asked how worn it is. That belongs in the helper too. Is there more of the kind?
+   - **One build for every eye and tile** (`Stand`, `Piece` in 8fd617636). The first time something of another build came, the browser threw away the quick code of twelve functions in one picture: 13 ms of laying instead of 5 to 8.
+   - **The soft look and the giving way, both in one picture.** By your report nearly all that is over 18 is those two. A rule to try: at most two things laid in any picture, and the soft look only on the cells where no picture holds.
+   - **Standing still.** Nothing moves there: a quarter of the rows a picture is enough, but for the few where fire has just come.
+   - Not worth your time: fewer throwaway numbers. It changes nothing in the browser.
+4. **Every cell the same** as 81f19a3e4 after each step, by checksum, or say what is not. No new look in this session.
+
+**READY means:** 600 x 323 under 14 in the middle, 18.5 for one in twenty, rolling in, inside, standing and out, with the true stopwatch, on a computer at GitHub with today's page beside it. Then the owner's machines decide, not you and not I.

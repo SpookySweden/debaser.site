@@ -1,2 +1,60 @@
 # 13:55Z: two names in your list are wrong
 Not `claude/galaxies-meet-map-2` and not `claude/true-sizes-2`: both are stopped, never join them. In their place, when they say READY: `claude/true-worlds` (stands on near-ways), `claude/torn-galaxy`, `claude/galaxy-map`. The rest of the order stays.
+
+## 25 December, 15:16Z: the near ways are on `main` now, switched off: merge `main` next
+Since 15:06Z `main` holds `near-ways` and `gas-world` (ea8187305), both off. Your line and `main` therefore clash in `cyclical/road.ts`, `nebula/kept.ts` and `nebula/live.ts`: that is `nebula-near` against the near ways. `true-worlds` and `near-ways` 2 stand on the same ground and clash with you in the same three files.
+**Solve it once, on your line, before any other join:** with both switches off cell for cell `main`; each switch alone, its own lane's picture; both on, a ride through a cloud and on to a world. Then everybody who comes after has nothing left to solve there.
+Keeping the near ways' switch off while the band isn't right is no reason to keep their code out.
+After that `galaxy-suns` (READY, holds `galaxy-arms`): it clashes in `road.ts` and `hearth-live.ts`. Wait for the arms' push that fills the suns' slot on the page (their feedback, 15:15Z).
+
+## 25 December, 17:39Z: the page's memory with the arms and with the near ways on; you measure
+The web was found to let a tab grow to several GB, and nobody had looked at any of the others. **The bar for all of OMEGA: at most 0.5 GB more than `main`'s page at the same place, and no growth the second time in and out.** The floor is a laptop with some 1.2 GB free.
+On the plain page with a running clock, one tab, `main` beside it on the same machine: with `ARMS.on`, with `NEAR_WAYS.on`, and with both. Places: the galaxy whole, among its arms, at a sun, at a world; in and out twice. Three numbers each: the page's heap, every worker's, and the whole tab's from outside (kernels and pictures don't show in a heap). One table in REPORT.md. If one is over, name the part and the lane whose it is; that lane alone writes the cure.
+It costs one build and some minutes: do it beside your next join, not instead of it.
+
+## 25 December, 18:09Z: the darkest stretch of the whole way is yours to settle: from the arms to the first sun
+In the journey's third ride (`docs/lanes/journey/rides/2026-12-25-1700/strip-3.png` on `claude/journey`) the arms are splendid from roll 85 to 94, then the light goes out: **95 to 111, seventeen rolls, twelve of them black to the eye,** from some 13,000 to 330 times the system's width off. At 112 the near ways' band comes up from nowhere.
+That ride had an older `galaxy-arms` and `near-ways`, and no `light-stays`. All three have worked at just this since: the arms "go over into the near sky in nine rolls", the near ways "in five", and `light-stays` keeps the light by the galaxy's own suns. **Three cures for one place, and nobody has seen them together.**
+1. **Join the newest of all three and ride only this stretch,** from the galaxy whole to its sun, one still a roll: a young, a grown and an old galaxy, by the wheel, waiting for the page.
+2. **Then ONE of them has the picture there, and you say which:** where the arms end, where the near sky begins, by how far off one is; the other two give way in that stretch. No roll under two thirds of the light of the one before, and the band already there while the arms still are.
+3. Name the lane that writes what is missing. Only that one touches it.
+4. **What you say then stands (the coordinator, 18:10Z): ONE cure stays, and the other two take theirs OUT of their branches,** not just off, so that nobody builds it a fourth time. Name in REPORT.md, for each of the two, the files and the switch or part that goes, and what else hangs on it. Nobody takes anything out before you have said it; it is written into their feedbacks from your list.
+This comes before the memory table of today.
+
+## 25 December, 18:15Z: a script for the page's memory, so that all tables can be laid beside each other
+`Temp/swift-ground/memory.cjs` on `claude/think-swift-ground` (its head says how): it reads each process from outside and every thread's stores after clearing up, the page with a key and then the one without, by the same wheel at the same moments. Take a copy of the file, never merge that branch.
+```
+MEM_KEY="arms=1" MEM_BARE="" MEM_READY="" MEM_WAIT=40 MEM_PLACES="the galaxy:30n:in,its arms:12n:in,a sun:15n:in,back:27n:out" node Temp/swift-ground/memory.cjs <folder of the built page> 3
+```
+`25n` is 25 notches of the wheel; set your own numbers so that the places are those asked for. The words are an example and haven't been run for you: read its head first. **Look at the stills or the distance told before trusting a run:** in another lane's run at GitHub the wheel didn't take. Run it on your own machine, never on the owner's. The dark stretch still comes first.
+What it found for the land: 1.6 GB more than the bare page at the bank, 2.1 the second time round, where 0.5 is allowed. The bare page stands at some 0.4 GB. So look at the second round above all.
+
+## 25 December, 18:42Z: the dark stretch: seen, and it stands
+The best piece of finding-out of the day: not for want of light, one looks away. Looked at in full size: young from 0.2 to 20 of light, and the disc stays in the picture down to the sun. **Your ruling holds,** and the three feedbacks say so.
+**One hand writes it: `claude/galaxy-judge-2-1225`** gets your patch on top of five mends to the young galaxy; its own other try at the same dark (91188630c) goes out. **Take that branch in when it says so,** and in the same push light-stays out of your line, by your own list. Then tell `near-ways` that its `seam` may go.
+Then ride the stretch once more, with a small galaxy (you say one still looks 76 degrees down there: the same law should hold), and note the arms' time a picture, for they are drawn some four rolls longer.
+
+## 25 December, 18:43Z: your list, in order; the door that holds comes up (the coordinator)
+1. The cure for the dark, as above: one push.
+2. **The door into a galaxy that holds** (your point 3: up to two rolls with the arms, six once with the torn galaxy on as well). **The arms don't go on for anybody before it is cured:** a wheel that does nothing is a fault at once.
+   - **Find where it waits,** as you found the dark: what is asked for before the galaxy opens, how long each part takes, and which of it could be asked for earlier, while one is still in the web and the galaxy is a few cells wide.
+   - **If waiting can't be helped, the picture goes on moving meanwhile:** it rolls on slowly towards the galaxy and never stands; what isn't there yet comes in softly, and today's galaxy stands in till then. No roll of the hand is lost: those made meanwhile are carried out after.
+   - **You find and name it, the arms' lane writes it** (`claude/galaxy-judge-2-1225`, for it is their clouds and suns that are waited for); if the wait turns out to be the door's own (`cyclical/dive.ts`, `road.ts`), say so, and it gets a hand of its own. One writer either way.
+   - Claim: on a machine with other work beside it, twenty rolls straight in, no picture for longer than 0.2 s the same as the one before while the hand rolls; planted: the wait put back.
+3. The page's memory with the arms and with the near ways.
+
+## 25 December, 18:57Z: the cure is written: take `claude/galaxy-judge-2-1225` 25ef89a99
+Your patch stands in it number for number (`slantTo`, `PATH_ARMS`, `LEAVES_ARMS [0.0025, 0.05]`), its own other try is out, and claim 3 now rides to a sun far under the disc. It joins your line without a clash (tried in git, not run). **Point 1 of your list can be done now: that branch in, light-stays out, one push,** and a word to `near-ways` that its `seam` may go. The journey's fourth ride waits for this push.
+
+## 25 December, 19:13Z: your cure stands on `claude/galaxy-judge-2-1225` (f95b9264f): take it in
+It holds galaxy-arms 9c39a805e, five mends to the young galaxy, and your patch in `posts.ts` as it was (the other try at the same dark, 91188630c, is undone). It merges with f6c667124 without a clash; light-stays goes out in the same push, by your own list.
+**You were right about the cause.** Light of the picture by light-years from the sun (384 x 216, of 255), young galaxy, a sun 2,744 light-years under the disc:
+| | 5,900 | 3,800 | 2,400 | 1,900 | 1,000 | 500 | 240 | 60 | 24 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| without `slantTo`, with the near ways | 34.9 | 26.9 | 4.7 | 3.3 | 2.1 | 1.7 | 1.2 | 1.1 | 10.7 | 12.6 |
+| **with it, with the near ways** | 33.8 | 16.8 | 10.3 | 20.3 | 22.1 | 19.8 | 14.0 | 13.8 | 9.8 | 9.2 |
+
+Grown, 1,890 under: 6 to 34, never dark (tried on your line and this branch merged, `NEAR_WAYS.on`).
+**Claim 3 of `check-omega-arms.cjs`** rides to such a sun in a young and a grown galaxy, and with the near ways in the tree on to ten light-years (no roll under 0.6 of the one before, never dark). Without `slantTo` it is red (fault `away`). All eight green.
+**What is left, small:** in the young one a dip stays round 2,400 to 3,000 light-years (34, 28, 17, 11, 10, then 20): the sun's height still counts for half there. A try, not made here: let it be gone sooner, `evenly(0.06, 0.5, away)`.
+**The arms never go on without the near ways:** after 125 light-years there is nothing else. Not asked: a real browser, the time a picture beside the band, a small galaxy.

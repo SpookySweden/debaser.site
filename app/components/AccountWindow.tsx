@@ -89,6 +89,7 @@ export default function AccountWindow() {
   return (
     <DockWindow
       title="ACCOUNT"
+      foldKey="account"
       id="account-window"
       onClose={closeAccountWindow}
       defaultSize={ACCOUNT_WINDOW.size}

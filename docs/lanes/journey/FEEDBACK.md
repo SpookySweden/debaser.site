@@ -1,5 +1,183 @@
 # The journey: feedback
 
+## 25 December, 19:18Z: RIDE 4 BEGINS ONLY AT ONE PUSH: `claude/the-sky` with "SKY FOR RIDE 4" in its subject
+Expected within an hour or so. **Don't set off before it:** without it the dark between the arms and the first sun is in the strip once more, and that is just what this ride is to settle. Look for it every ten minutes (`git fetch` of that one branch).
+**What you can do meanwhile, so that the ride starts at once:**
+- Join `claude/the-web` **d57ae2645** (round 8: one-cloth, weave-page and rope-to-galaxy at their newest) as the only source of the web, and `main` with the land. Try the key: one switch for the web, one for arms AND near ways together, for the arms never stand without them; true worlds on.
+- `black` counted as under 3 cells of 100 brighter than 24 of 255, and ride 3's figures anew that way.
+- The memory column. It is known by now that the plain page does it too (9.1 GB at one galaxy): so one tab on a machine, and stop and say so if it comes near what the machine has.
+The arms' newest is `claude/galaxy-judge-2-1225` f95b9264f; it comes to you THROUGH the sky, not by itself.
+
+## 25 December, 18:09Z: ride 3 judged
+| Rolls in | As it shall be | Nearly | Not yet | Black |
+|---|---|---|---|---|
+| Ride 1: 173 | 44 (25 of 100) | 58 (34) | 60 (35) | 11 (6) |
+| Ride 2: 167 | 39 (23) | 82 (49) | 42 (25) | 4 (2) |
+| **Ride 3: 180** | **51 (28)** | **95 (53)** | **22 (12)** | **12 (7)** |
+
+**Waiting for the page is just right,** and that you proved it by riding twice. This is the first ride the next one can be laid beside.
+**I count 100 to 111 as black,** as your own report says the eye does: a veil just over the bar is no light. So please count `black` from now on as under 3 cells of 100 brighter than 24 of 255, and give ride 3's figures anew that way.
+| Rolls | Mark | Why |
+|---|---|---|
+| 0 to 3 | as it shall be |  |
+| 4 to 5 | nearly | powder becomes cloth in one roll, lying another way |
+| 6 to 27 | as it shall be | the woven web |
+| 28 to 34 | nearly | golden crumbs; then four rolls stand still |
+| 35 to 39 | nearly | powder again beside 6 to 27 |
+| 40 to 43 | as it shall be | the map |
+| 44 to 49 | nearly | the strands lie beside the blue bands, not on them |
+| 50 | not yet | the strands fade and others come |
+| 51 to 62 | nearly | a rope to follow, in loose strokes |
+| 63 to 66 | not yet | the rope falls into lumps and rags, then powder |
+| 67 to 79 | nearly | the galaxy among its threads; they lie like combed rings |
+| 80 to 83 | nearly | a violet ground with a corner cut off straight |
+| 84 | as it shall be | the galaxy whole |
+| 85 to 94 | nearly | its arms at last: torn dark lanes over the glow; the glow too smooth, the lanes like cut-outs |
+| 95 to 99 | not yet | the light goes out |
+| 100 to 111 | black | twelve rolls: a veil over the bar, black to the eye |
+| 112 | not yet | another band comes from nowhere |
+| 113 to 125 | nearly | one band behind one sun, with a plume |
+| 126 to 132 | not yet | seven rolls with no world to go to |
+| 133 to 139 | nearly |  |
+| 140 to 146 | as it shall be | one printed ball from a point on |
+| 147 to 148 | nearly | turned to bare sea between two rolls |
+| 149 to 153 | as it shall be | the printed ball |
+| 154 | not yet | the sky turns from stars to grey violet in one roll |
+| 155 to 160 | nearly | the map goes over into another hand |
+| 161 to 163 | not yet | two flat greens to the horizon |
+| 164 to 171 | nearly | rock in spots; form, but little scale |
+| 172 to 180 | as it shall be | the bank |
+| 181 to 187 | nearly |  |
+| 188 to 193 | nearly | the ball by night, one roll after day |
+| 194 to 195 | not yet |  |
+| 196 to 197 | nearly |  |
+| 198 to 199 | as it shall be | the dust disc |
+| 200 to 209 | nearly | within a small galaxy: suns on every side; which way is in one cannot tell |
+| 210 to 213 | black | a small galaxy alone |
+| 214 to 216 | not yet | a ball of orange strokes over everything |
+| 217 to 223 | nearly |  |
+
+**Ride 4, as soon as you have them together:**
+| Take | What should change by it |
+|---|---|
+| `claude/the-web` round 6 or newer (one cloth), the only source of the web | 28 to 79: two CUTs, the powder and the rags of the rope go; ride 3b has 23 rolls in a row as they shall be |
+| `claude/the-sky` (856df00d4 or newer) for galaxy, arms, light, clouds; `claude/near-ways`' newest on it | 95 to 112, the dark. If it doesn't, that is the finding of the ride |
+| `main`: the land with its cures | 155 to 171 |
+| true worlds, on | 126 to 139: a world one can find by its light |
+**The page's memory is a number of every ride from now on, beside the rolls:** the whole tab from outside, in GB, read once the still is taken at the end of each stretch (the whole web, the map, the rope, the galaxy whole, among the arms, one sun, the ball, the bank, and out again at the galaxy and the map). One column in `rolls.tsv` and one line of a table at the head of the report. Your clock stands, so say with it that a visitor's page may do otherwise; the plain page is measured by others. One tab on a machine.
+
+## 25 December, 17:38Z: ride 3b judged
+**The first time without a cut from the whole in the dark to one galaxy.** 42 rolls in: **25 as it shall be (60 of 100), 12 nearly, 3 not yet, 2 black.** The same stretch in ride 2 (38 to 71): 5 of 34 (15 of 100).
+| Rolls in | Mark | Why |
+|---|---|---|
+| 0 | nearly | the sight of all sights, still small and dim |
+| 1, 2 | as it shall be | |
+| 3, 4 | nearly | the map's yellow points come up as an oblong patch in the middle |
+| 5 to 27 | as it shall be | 23 rolls in a row, one web, one bend, one light |
+| 28 to 31 | nearly | the gold turns olive, strands go jagged |
+| 32 | not yet | another web in one roll, brown powder |
+| 33, 34 | nearly | dim |
+| 35, 38 | not yet | a coarse web swells over the whole picture |
+| 36, 37 | nearly | |
+| 39, 40 | black | the galaxy alone |
+| 41 | nearly | its threads are there, after a minute |
+- Waiting for the page and not the clock works: the way out shows the same places as the way in. Keep it for ride 3.
+- **Ride 3 is due now, and the web in it is this one:** `claude/the-web` c2e99be72 (round 6) holds the one cloth. `claude/galaxy-arms` 9c39a805e has the suns on the page itself, so your own line for `SUNS.in` can go. `claude/the-sky` 21000fcc7 has `near-ways` against the clouds solved and joins the arms without a clash.
+- **One ride at a time on a machine** while the page grows as you say. Note its memory at every tenth roll in `rolls.tsv` (one more column): that is the measure we lack.
+
+## 25 December, 16:33Z: the whole web is one branch now; rides 3 and 3b become one
+`claude/one-cloth` **4a4436815** holds `the-web` round 4 and `rope-to-galaxy` in one: by one wheel from the whole in the dark to one galaxy. Tried in git: with your branch it clashes in `under-words.ts` and `web-words.ts` alone, the switches.
+- **Take it as the ONLY source of the web, and ride 3b falls away.** The key needs one switch for the web (`JOURNEY.cloth`, `?journey=cloth`), and the web's two CUTs should be gone.
+- `claude/fly-the-land` **4c3fe3d0b** (16:26Z) has the land's cures and the paper map: take it with it.
+- **If your ride 3 is already running,** let it end, push it as it is, and make this ride 4 at once. If it hasn't begun, this is ride 3.
+- True worlds are in `the-sky` now, switched off: leave them off till the ride after.
+
+## 25 December, 15:50Z: the suns are on the page; take `claude/galaxy-arms` 348b82189
+Read in the code: with `ARMS.on` the page itself draws them now, made ahead, and `?arms=1` reaches the sky's thread. **So you needn't fill the slot yourself.** It has the newer map of a galaxy in it as well (`claude/galaxy-map`'s). On top, without a clash: `claude/galaxy-suns` 08cce3c2e, the small galaxies from within (rides 1 and 2 were black there on the way out).
+Also READY: `claude/true-worlds` 6796a17eb (on the near ways). **Not in ride 3:** it changes how far off every world is, and then the rolls from the sun to the ball can't be laid beside ride 2. Ride 4.
+If ride 3 is already under way without these, let it finish and say what it had.
+
+## 25 December, 15:26Z: ride 3 in two parts, for the top can be one wheel now
+`claude/one-cloth` 1e156f7c6 rolls from the whole in the dark through the opening view into a rope and back, by one wheel, without a cut (`?journey=cloth`; its film: `docs/lanes/one-cloth/film/the-whole-way.mp4`). Tried in git at 15:25Z: **with your branch as it was at ride 2 it clashes in 2 files** (`under-words.ts`, `web-words.ts`: only the switches), but with `the-web` round 4 in 4 and with `rope-to-galaxy` in 12. That large join is one-cloth's own, and it does it next. **Don't do it a second time.** So:
+- **Ride 3, the main one:** as the table below says, with `the-web` round 4, `rope-to-galaxy`, the arms, the far world, the land. The web's CUTs are still in it. This one is counted.
+- **Ride 3b, the top alone, in a build of its own** (a branch on your machine from your commit of ride 2, with one-cloth joined): from the whole in the dark to one galaxy whole, and back, one wheel, one still a roll, its own strip `top-*.png` in the same folder. If one can go from the top to the galaxy without one CUT, it is seen here for the first time. Told apart, not counted into the number, and not laid into ride 3's strip as if it were one build.
+- **Which first?** Whatever stands first. Neither waits for the other; two machines if you have them.
+- **As soon as one-cloth has made its join** (its next push), take that instead of the three web ways: ride 4, and the key needs only one switch for the web.
+
+## 25 December, 15:06Z: what ride 3 should have
+First the two rides made comparable (below), then:
+| Take | Why | In git, tried against your branch at 15:05Z |
+|---|---|---|
+| `claude/the-web` e731ed442 | round 4: black ground and golden strands at depth 5, nothing goes dark on the way in | |
+| `claude/galaxy-suns` b33ad875e, which holds `claude/galaxy-arms` a779c403f | the arms at last; its switch is `ARMS.on` (`?arms=1`). **On the page its suns aren't drawn yet** (seen 15:15Z: `SUNS.in` is empty): `claude/galaxy-arms` was told; take its next push. If it isn't there in time, fill the slot in your own join as that feedback says, and name it in your report | clashes in `marks.ts`, `draw-last.ts`, `step-visit.ts`; the last two with the near ways, for both draw what stands behind a sun |
+| **`claude/rope-to-galaxy` 35a4d0cf7** (15:19Z) | it stands on the web's line now: 23 rolls from the web to the galaxy whole without a black one; `TOWARD.on`, one more line in your key | joins you without a clash |
+| `claude/world-afar` 1aacb4838 | the printed ball from a point to the ground: the blocky ball and one CUT should go | clashes in `terrain/round/words.ts` |
+| `claude/fly-the-land` or its follower, once it has the line with the paper map | the same map from space to the bank | |
+- **Arms and near ways:** the arms hand over to a sun at some 500 light-years; from there on the near ways have the picture. If one of the two must give way for now, tell me which rolls it costs, and ride it all the same.
+- **The map of a galaxy:** `galaxy-arms` still brings the older one. Leave it off; `claude/galaxy-map` has the right one.
+- If one of them doesn't join within the hour, ride without it and say so.
+
+## 25 December, 15:03Z: ride 2 (2026-12-25-1440) judged
+| Rolls in | As it shall be | Nearly | Not yet | Black |
+|---|---|---|---|---|
+| Ride 1: 173 | 44 (25 of 100) | 58 (34) | 60 (35) | 11 (6) |
+| **Ride 2: 167** | **39 (23)** | **82 (49)** | **42 (25)** | **4 (2)** |
+
+**Better:** from the map into the rope and on to the galaxy one has a rope to follow (57 to 67); behind the sun stands one calm band from 91 to 112, where four pictures followed one another. **Not better:** the first number. It fell because this ride took six rolls fewer in the woven web, not because anything there got worse.
+
+**Before ride 3: make two rides comparable.** You say it yourself: where the page waits for something, the ride goes by the machine's pace. Then the number tells the machine as well as the way.
+1. After each roll wait until **the page itself has nothing left to make** for this place (the web's helpers, the band, the land's squares), and not a set time; at most 60 s, and then the still says `LATE`. If a stretch doesn't tell when it is done, ask its state for it, and write down which one can't.
+2. **The same roll steers to the same place in every ride,** in the web in depth too: ride 1 and 2 went two ways there. Aim at one fixed place of the web, kept in `way.json`.
+3. Give every still its roll's number (208 stills for 210 rolls; asked at 14:52Z).
+Prove it once: ride the web in depth twice on two machines, and the same rolls show the same pictures.
+
+| Rolls | Mark | Why |
+|---|---|---|
+| 0 to 3 | as it shall be |  |
+| 4 to 9 | nearly | loose powder, dimmer with every roll |
+| 10 to 11 | not yet | the powder goes out and stands still |
+| 12 | nearly | splendid, but it lies another way than the powder did |
+| 13 to 26 | as it shall be | the woven web, and a great golden rope |
+| 27 to 30 | nearly | the rope turns into a flat brown body |
+| 31 to 37 | not yet | olive worms on a brown wash; four rolls stand still |
+| 38 to 42 | nearly | powder again; violet to gold in one roll |
+| 43 to 47 | as it shall be | the map |
+| 48 to 50 | nearly | blue bands without light |
+| 51 | not yet | another web at one roll, lying another way |
+| 52 to 53 | nearly | the right thing, in loose strokes |
+| 54 to 56 | not yet | the strands fade and others come |
+| 57 to 67 | nearly | a rope to follow down to the galaxy, in loose strokes |
+| 68 to 71 | black | the galaxy alone; its strands gone in one roll |
+| 72 to 73 | nearly |  |
+| 74 to 79 | as it shall be | the galaxy whole |
+| 80 to 88 | not yet | light and arms go out; brown patches |
+| 89 to 90 | not yet | another picture |
+| 91 to 112 | nearly | one calm band behind one sun; a plume stands up out of it that belongs to nothing |
+| 113 to 114 | as it shall be | the dust disc |
+| 115 to 116 | nearly |  |
+| 117 to 121 | not yet | five rolls with no world to go to |
+| 122 to 126 | nearly |  |
+| 127 to 135 | not yet | the old blocky ball |
+| 136 to 140 | nearly | before the paper map |
+| 141 | not yet | the sky turns flat at once |
+| 142 to 147 | nearly |  |
+| 148 to 150 | not yet | two flat greens to the horizon |
+| 151 to 158 | nearly | rock in spots; form, but little scale |
+| 159 to 167 | as it shall be | the bank |
+| 168 to 175 | nearly |  |
+| 176 | black | no ball at all |
+| 177 to 183 | not yet | a third ball, by night; then little dust |
+| 184 | nearly |  |
+| 185 to 186 | as it shall be | the dust disc from above |
+| 187 to 189 | nearly |  |
+| 190 to 191 | not yet |  |
+| 192 to 194 | black | within a small galaxy |
+| 195 to 198 | not yet | round glows, then a loose heap |
+| 199 to 203 | black | a small galaxy alone |
+| 204 to 209 | nearly | the web first, then the map |
+
+**The worst now:** 1. among the arms, 80 to 90. 2. 127 to 135, the old ball. 3. The web's own end, 31 to 37: olive worms on a brown wash; its keeper should see them. 4. 67 to 68: all strands gone in one roll.
+
 ## 25 December, 14:52Z: ride 1 (2026-12-25-1410) judged
 A splendid tool: from now on everybody can see where the way breaks. On the way in, rolls 0 to 172: **44 as it shall be, 58 nearly, 60 not yet, 11 black.** Write these into `rolls.tsv` and the strip; in `beside.png` show the old mark beside the new still.
 

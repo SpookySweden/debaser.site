@@ -212,6 +212,8 @@ export function drawMoons({
     s.air[drawn] = 0;
     s.cap[drawn] = Math.PI / 2;
     s.system[drawn] = k;
+    // (Where it stands: its shadow on a gas world's clouds, `gas/live.ts`.)
+    [s.wx[drawn], s.wy[drawn], s.wz[drawn]] = [px + moonAt.x, py + moonAt.y, pz + moonAt.z];
     drawn += 1;
   }
   return { drawn };

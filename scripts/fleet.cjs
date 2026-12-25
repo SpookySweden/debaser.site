@@ -30,7 +30,7 @@ const { github, waitForRun } = require('./fleet-wait.cjs');
 const { markOf, notes, ownGroup, replaced } = require('./fleet-forgotten.cjs');
 const { apart, order, pack } = require('./fleet-pack.cjs');
 const { whose, why } = require('./fleet-main.cjs');
-const { readPlan, spread } = require('./fleet-spread.cjs');
+const { readPlan, spreadWithin } = require('./fleet-spread.cjs');
 const { fill } = require('./fleet-index.cjs');
 
 const args = process.argv.slice(2);
@@ -86,7 +86,9 @@ function shards(want, count) {
   try { times = JSON.parse(readFileSync(join(__dirname, 'fleet-times.json'), 'utf8')); } catch { /* none yet: all weigh the same */ }
   // (Three times what it should take: a computer that hangs is let go, and doesn't hold the rest for the whole of --minutes.)
   const most = (seconds) => Math.min(minutes, Math.max(12, Math.ceil((3 * seconds) / 60) + 5));
-  const bins = spread(names, count, { times, ...readPlan(said) });
+  // (Two thirds of the limit: the rest is for getting ready, and for a slow computer.)
+  const bins = spreadWithin(names, count, { times, ...readPlan(said) }, minutes * 40);
+  if (bins.length > count) console.log(`fleet: ${bins.length} computers for the checks, not ${count}: on fewer they would not be done within ${minutes} minutes`);
   if (bins.length) console.log(`fleet: ${names.length} checks over ${bins.length} computers, the last done after about ${Math.max(...bins.map((bin) => bin.seconds))} s of checks`);
   const run = (list) => `npm run -s checks -- --jobs 3 --names ${list.join(',')}`;
   const jobs = bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, minutes: most(bin.seconds), command: run(bin.names) }));
@@ -95,9 +97,11 @@ function shards(want, count) {
   return jobs;
 }
 
-// (With --keep each has its own computer: what the second and third draw stands in their own copies, and only the first one's folder is kept.)
-const packed = flags.includes('--single') || keep || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
-const jobs = packed.map((list) => (list.length === 1 ? { name: commands[list[0]].slice(0, 90), command: commands[list[0]] } : { name: `${list.length} together: ${commands[list[0]].slice(0, 60)}`, command: order(list.map((i) => commands[i])) }));
+// (With --keep each has its own computer, but for --pack: there what the second and third made comes back too, in step-2 and step-3 of the folder.)
+// (The runner has to go along: a branch that took these tools without committing them has none yet, and all its steps ended in 'Cannot find module', 2026-12-25.)
+const runnerGoes = spawnSync('git', ['cat-file', '-e', 'HEAD:scripts/fleet-pack.cjs']).status === 0;
+const packed = flags.includes('--single') || (keep && !flags.includes('--pack')) || !runnerGoes || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
+const jobs = packed.map((list) => (list.length === 1 ? { name: commands[list[0]].slice(0, 90), command: commands[list[0]] } : { name: `${list.length} together: ${commands[list[0]].slice(0, 60)}`, command: order(list.map((i) => commands[i]), keep) }));
 if (packed.length < commands.length) console.log(`fleet: ${commands.length} steps on ${packed.length} computers (three side by side where they can share; --single: one each)`);
 /** What was asked for, by the name of its job: several where they go together. */
 const stepsOf = new Map(jobs.map((job, k) => [job.name, packed[k].map((i) => commands[i])]));
