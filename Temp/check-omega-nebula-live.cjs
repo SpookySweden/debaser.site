@@ -22,7 +22,7 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', DARKER, DARKER.replace('ground & 0xffffff', '0')],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
-  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? (passedBy(near) * paleBy(near)) ** OWN : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
+  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lentBy(near.stood.guestsAt?.(painted / TICKS))) : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
   veil: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'if (most < LEAST) {', 'if (most * paled[at] < LEAST) {'],
   comb: [LIVE, 'c.off < ROUND ? (step', 'c.off < 1 ? (step'],
   stripes: [LIVE, 'const begun = held.row + 1 < held.turns;', 'const begun = false;'],
@@ -39,7 +39,7 @@ const PLANTS = {
   // (A hole in the first, rough picture of the sky round you: one tile of its every nine is bare.)
   gaps: [LIVE, '    shot.tiles = tiles;', '    shot.tiles = rough && round ? tiles.map((t, n) => (n % 9 === 4 ? { ...t, under: new Int32Array(t.under.length), over: new Int32Array(t.over.length) } : t)) : tiles;'],
   dropped: [LIVE, '  if (!round.here && round.risen <= 0) forget(round);', '  if (round.members.length > 0 && round.members[0].off > 0.9) forget(round);'],
-  edited: ['app/lib/backdrops/cyclical/nebula-hookup.ts', '!gone(sky.sb, k)', 'how[k] !== 1'],
+  edited: ['app/lib/backdrops/cyclical/nebula-hookup.ts', 'crowdAt(n, k) || (!gone(sky.sb, k)', 'crowdAt(n, k) || (how[k] !== 1'],
   slows: [LIVE, 'bands > 0 ? Array', 'false ? Array'],
   busy: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'hushed = msg.on;', ''],
   lost: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', 'if (looks.size + deals.size + (resting ? 0 : makes.size) === 0) end();\n    else rest();', 'end();'],
