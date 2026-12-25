@@ -218,7 +218,7 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
   }
 }
 const DIM_HEART = 10;
-/** ...and its crowd: so many suns for good, thickest at the middle (they carry a heart's light; the glow between them is only what is too small to tell apart). In the galaxy's one, five numbers each. */
+/** ...and its crowd: so many suns for good, thickest at the middle (they carry a heart's light; the glow between them is only what is too small to tell apart). In the galaxy's one, five numbers each: where, how bright, which of its inks. */
 const CROWD = 7000;
 /** ...and so many more an old galaxy's has, over a wider ball: what there is less of as even light. */
 const WIDER = 2500;
@@ -235,7 +235,7 @@ function crowdOfHeart(): Float32Array {
   crowdKept = new Float32Array((CROWD + WIDER) * 5);
   for (let n = 0; n < CROWD + WIDER; n += 1) {
     const r = -Math.log(1 - 0.985 * dealt(n, 21)) * (n < CROWD ? 0.075 : 0.13), turn = dealt(n, 22) * Math.PI * 2, u = dealt(n, 23) * 2 - 1, q = Math.sqrt(1 - u * u);
-    crowdKept.set([r * q * Math.cos(turn), r * u * 0.62, r * q * Math.sin(turn), dealt(n, 24), dealt(n, 25)], n * 5);
+    crowdKept.set([r * q * Math.cos(turn), r * u * 0.62, r * q * Math.sin(turn), 0.3 + 0.7 * dealt(n, 24) ** 3, dealt(n, 25) ** 1.4], n * 5);
   }
   return crowdKept;
 }
@@ -255,9 +255,9 @@ export function heartSuns(pixels: Uint32Array, w: number, h: number, sky: Sky, c
     const at = sy * w + sx, was = pixels[at];
     if ((kept !== null && kept[at] === 1) || (hidden !== null && (hidden[at] & mark) !== 0)) continue;
     tableAt(x, y, z);
-    const light = share * veil[ofTable.at] * (0.3 + 0.7 * suns[i + 3] ** 3) * 1.15;
+    const light = share * veil[ofTable.at] * suns[i + 3] * 1.15;
     if (light < 0.05) continue;
-    const ink = inks[Math.min(inks.length - 1, (suns[i + 4] ** 1.4 * inks.length) | 0)];
+    const ink = inks[Math.min(inks.length - 1, (suns[i + 4] * inks.length) | 0)];
     pixels[at] = (0xff000000 | (Math.max((was >>> 16) & 255, Math.min(255, ((ink >>> 16) & 255) * light)) << 16) | (Math.max((was >>> 8) & 255, Math.min(255, ((ink >>> 8) & 255) * light)) << 8) | Math.max(was & 255, Math.min(255, (ink & 255) * light))) >>> 0;
   }
 }
