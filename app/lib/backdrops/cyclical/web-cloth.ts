@@ -1,6 +1,6 @@
 import { growthAt } from './cycle';
 import { GENTLE } from './rails';
-import { gathered } from './web-gather';
+import { gathered, liesLent } from './web-gather';
 import { FINE, type Gathered } from './web-hull';
 import { LIFE } from './web-life';
 import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from './web-ripples';
@@ -36,12 +36,12 @@ export const nearest = (d: number): number => d - SIDE * Math.round(d / SIDE);
 export type Cloth = { minute: number; at: readonly [Gathered, Gathered] };
 
 /** One lattice gathered and drawn together; the centre's mass goes in before the cloth folds, so that the threads themselves turn to it. */
-export function gatherLattice(ripples: Ripples, k: number, minute: number, centre: Centre | null, into: Gathered | null = null): Gathered {
+export function gatherLattice(ripples: Ripples, k: number, minute: number, centre: Centre | null, lent = false): Gathered {
   const l = LATTICES[k];
   const by = (movesAt(minute) * ripples.amp) / (l.cell * l.cell);
   const strength = centre === null ? 0 : strengthAt(minute);
   // (The block's lattice lies too far from the centre to feel it: `off`, `wide`.)
-  if (centre === null || strength === 0 || l.name === 'C') return gathered(ripples.at[k], by, l, l.name === 'C' ? KEEP.room : KEEP.far, null, into);
+  if (centre === null || strength === 0 || l.name === 'C') return gathered(ripples.at[k], by, l, l.name === 'C' ? KEEP.room : KEEP.far, null, lent);
   const M = (CENTRE.mass * strength) / (l.cell * l.cell);
   const [nx, ny, nz] = l.dim;
   const soft = CENTRE.soft * CENTRE.soft;
@@ -66,11 +66,11 @@ export function gatherLattice(ripples: Ripples, k: number, minute: number, centr
       }
     }
   };
-  return gathered(ripples.at[k], by, l, KEEP.far, add, into);
+  return gathered(ripples.at[k], by, l, KEEP.far, add, lent);
 }
-/** `into`: a cloth that is done with, whose room is used again. */
-export function clothAt(ripples: Ripples, minute: number, centre: Centre | null, into: Cloth | null = null): Cloth {
-  const at = [0, 1].map((k) => gatherLattice(ripples, k, minute, centre, into?.at[k])) as [Gathered, Gathered];
+/** `lent`: good only until the next is asked for (`gathered`). */
+export function clothAt(ripples: Ripples, minute: number, centre: Centre | null, lent = false): Cloth {
+  const at = [0, 1].map((k) => gatherLattice(ripples, k, minute, centre, lent)) as [Gathered, Gathered];
   handOver(1, at[0], at[1]);
   live(at, minute);
   return { minute, at };
@@ -194,10 +194,13 @@ export function carry(q: readonly [number, number, number], minute: number, befo
 
 /** How much lies in each part of the whole box (1: even), by its own lattice: `COARSE` parts each way, twice as wide as its squares. */
 const COARSE = 128;
-export function liesOf({ off }: Gathered): Float32Array {
+export function liesOf(g: Gathered): Float32Array {
   const l = LATTICES[0];
+  const { off } = g;
   const [nx, ny, nz] = l.dim;
   const n = COARSE;
+  const quick = liesLent(g, l, nx / n);
+  if (quick !== null) return quick;
   const out = new Float32Array(n * n * n);
   const by = n / nx;
   const much = by * by * by;
@@ -222,7 +225,6 @@ const WAYS = 700;
 export function chooseCentre(ripples: Ripples): Centre {
   const l = { from: LATTICES[0].from, cell: SIDE / COARSE };
   const n = COARSE;
-  const early = gatherLattice(ripples, 0, 27, null);
   const run = (lies: Float32Array): Float32Array => {
     let now = lies;
     for (const s of [1, n, n * n]) {
@@ -236,8 +238,10 @@ export function chooseCentre(ripples: Ripples): Centre {
     }
     return now;
   };
+  const ending = run(liesOf(gatherLattice(ripples, 0, 50, null, true)));
+  // (Lent, and so gathered last: it is asked again at the end.)
+  const early = gatherLattice(ripples, 0, 27, null, true);
   const lies = run(liesOf(early));
-  const ending = run(liesOf(gatherLattice(ripples, 0, 50, null)));
   const id = (x: number, y: number, z: number): number => (fold(z, n) * n + fold(y, n)) * n + fold(x, n);
   const knots: { x: number; y: number; z: number; v: number; end: number; score: number; threads: number }[] = [];
   for (let z = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) {

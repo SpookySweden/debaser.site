@@ -2,7 +2,7 @@
 'use strict';
 const view = require('../THE-VIEW/load.cjs'), fs = require('node:fs'), v8 = require('node:v8'), path = require('node:path'), crypto = require('node:crypto');
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, APP = path.join(__dirname, '../../app/lib/backdrops/cyclical'), KEPT = path.join(__dirname, '../WEB-DEPTH/kept');
-const FILES = ['web-ripples.ts', 'block-fields.ts', 'web-hull.ts', 'web-cloth.ts', 'web-points.ts', 'web-points-fast.ts', 'web-points-kernel.ts', 'out-gather.ts', 'out-gather-kernel.ts', 'web-moment.ts', 'web-places.ts', 'web-births.ts', 'web-galaxies.ts'];
+const FILES = ['web-ripples.ts', 'block-fields.ts', 'web-hull.ts', 'web-cloth.ts', 'web-points.ts', 'web-points-fast.ts', 'web-points-kernel.ts', 'web-gather.ts', 'web-gather-kernel.ts', 'web-helper-kernels.ts', 'web-moment.ts', 'web-places.ts', 'web-births.ts', 'web-galaxies.ts'];
 /** `n`, `minute`: the moment it begins at; `cycle`: minutes to an hour; `planted`: a fault, (file, source) => source; `slow`: how many times slower the helper is than this machine; `door`: through the page's own door (`web-door.ts`), files fetched and all. */
 function page({ n = 480, minute = 27, cycle = 60, w = 480, h = 270, planted = null, slow = 1, seed = 7, still = false, detail = 'high' } = {}) {
   const e = view.engine(planted), lib = (f) => e.lib(`cyclical/${f}`), T = lib('web-thread.ts'), J = lib('out-journey.ts'), words = lib('web-words.ts');

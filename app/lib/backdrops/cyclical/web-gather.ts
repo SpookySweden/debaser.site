@@ -1,6 +1,6 @@
-import { GATHER_KERNEL } from './web-gather-kernel';
+import { helperKernels, roomTo, sixteenth } from './web-helper-kernels';
 import { FINE, gatherAtOnce, type Gathered } from './web-hull';
-import type { Lattice } from './web-ripples';
+import { LATTICES, sizeOf, type Lattice } from './web-ripples';
 
 /**
  * THE WEB IN DEPTH, a lattice of it gathered: first in one step (`web-hull.ts`), then DRAWN TOGETHER in small ones, each piece up the slope of what lies near by. No farther gathered than the map is, the cloth
@@ -100,52 +100,50 @@ export function togetherPlain(g: Gathered, l: Lattice): void {
   }
 }
 
-type Kernel = {
-  together: (off: number, lies: number, other: number, nx: number, ny: number, nz: number, round: number, reach: number, part: number, far: number, from: number, over: number) => void;
-  gather: (T: number, hull: number, off: number, hot: number, nx: number, ny: number, nz: number, round: number, R: number, keep: number) => number;
-  __heap_base: WebAssembly.Global;
-};
-let had: { its: Kernel; memory: WebAssembly.Memory } | null | undefined;
-function kernel(): { its: Kernel; memory: WebAssembly.Memory } | null {
-  if (had !== undefined) return had;
-  try {
-    const code = Uint8Array.from(atob(GATHER_KERNEL), (c) => c.charCodeAt(0));
-    const memory = new WebAssembly.Memory({ initial: 16 });
-    had = { memory, its: new WebAssembly.Instance(new WebAssembly.Module(code), { env: { memory } }).exports as unknown as Kernel };
-  } catch {
-    had = null;
-  }
-  return had;
+/** How much lies in each part of a lattice that goes round, `wide` squares each way to a part (1: even), as the kernel counts it: for places that are lent. Else null. */
+export function liesLent({ off }: Gathered, l: Lattice, wide: number): Float32Array | null {
+  const got = helperKernels();
+  if (got === null || off.buffer !== got.memory.buffer) return null;
+  got.gathers.lies(off.byteOffset, got.from, l.dim[0], l.dim[1], l.dim[2], 1, wide);
+  const much = 1 / (wide * wide * wide);
+  return Float32Array.from(new Float32Array(got.memory.buffer, got.from, sizeOf(l) * much), (v) => v * much);
 }
-/** `T0` times `by`: the potential in squares², a growth in it. `add`: puts what else pulls on top (the centre's mass). `keep`: the share of its way past its thread a dot still goes. `into`: arrays to write in, of a moment that is done with. */
-export function gathered(T0: Float32Array, by: number, l: Lattice, keep: number, add: ((T: Float32Array) => void) | null = null, into: Gathered | null = null): Gathered {
+/** Where a lattice's lists lie in the helper's memory: first room to work in for the greatest one (the potential and the hull; for the steps, what lies where; for the reading, its points), then each one's places and what it gave up. */
+function layout(l: Lattice, from: number): { places: number; hot: number; end: number } {
+  let at = from + sixteenth(8 * Math.max(...LATTICES.map(sizeOf)));
+  let its = { places: 0, hot: 0 };
+  for (const one of LATTICES) {
+    const hot = at + sixteenth(sizeOf(one) * 6 + 16);
+    if (one === l) its = { places: at, hot };
+    at = hot + sixteenth(sizeOf(one) * 2);
+  }
+  return { ...its, end: at };
+}
+/**
+ * `T0` times `by`: the potential in squares², a growth in it. `add`: puts what else pulls on top (the centre's mass). `keep`: the share of its way past its thread a dot still goes.
+ * `lent`: the lists are the helper's own memory, good until the same lattice is gathered again or anything that isn't lent is asked for; else they are the asker's to keep.
+ */
+export function gathered(T0: Float32Array, by: number, l: Lattice, keep: number, add: ((T: Float32Array) => void) | null = null, lent = false): Gathered {
   const [nx, ny, nz] = l.dim;
   const n = nx * ny * nz;
-  const got = kernel();
+  const got = helperKernels();
   if (got === null) {
     let extra: Float32Array | null = null;
     if (add !== null) add((extra = new Float32Array(n)));
-    const g = gatherAtOnce(T0, by, l, l.reach, keep, extra, into);
+    const g = gatherAtOnce(T0, by, l, l.reach, keep, extra);
     togetherPlain(g, l);
     return g;
   }
-  const { its, memory } = got;
-  // (One after the other: the potential, the hull, the places, what was given up. For the steps after it the first two are room for what lies where.)
-  const T = Math.ceil((its.__heap_base.value as number) / 16) * 16;
-  const [hull, off] = [T + n * 4, T + n * 8];
-  const hot = off + Math.ceil((n * 6) / 16) * 16;
-  const short = hot + n * 2 + 16 - memory.buffer.byteLength;
-  if (short > 0) memory.grow(Math.ceil(short / 65536));
-  const its1 = new Float32Array(memory.buffer, T, n);
-  for (let i = 0; i < n; i += 1) its1[i] = T0[i] * by;
-  add?.(its1);
+  const { gathers, memory, from: T } = got;
+  const hull = T + n * 4;
+  const { places, hot, end } = lent ? layout(l, T) : { places: T + n * 8, hot: T + n * 8 + sixteenth(n * 6 + 16), end: T + n * 8 + sixteenth(n * 6 + 16) + n * 2 };
+  roomTo(got, end);
+  const its = new Float32Array(memory.buffer, T, n);
+  for (let i = 0; i < n; i += 1) its[i] = T0[i] * by;
+  add?.(its);
   const round = l.round ? 1 : 0;
-  const far = its.gather(T, hull, off, hot, nx, ny, nz, round, l.reach, keep);
-  for (const reach of TOGETHER.reach) its.together(off, T, hull, nx, ny, nz, round, reach, (TOGETHER.part * reach * reach) / 2, TOGETHER.most * reach, TOGETHER.from, TOGETHER.over);
-  const out: Gathered = into ?? { off: new Int16Array(n * 3), hot: new Uint16Array(n), far };
-  out.off.set(new Int16Array(memory.buffer, off, n * 3));
-  out.hot.set(new Uint16Array(memory.buffer, hot, n));
-  out.far = far;
-  delete out.lit;
-  return out;
+  const far = gathers.gather(T, hull, places, hot, nx, ny, nz, round, l.reach, keep);
+  for (const reach of TOGETHER.reach) gathers.together(places, T, nx, ny, nz, round, reach, (TOGETHER.part * reach * reach) / 2, TOGETHER.most * reach, TOGETHER.from, TOGETHER.over);
+  const [a, b] = [new Int16Array(memory.buffer, places, n * 3), new Uint16Array(memory.buffer, hot, n)];
+  return lent ? { off: a, hot: b, far } : { off: a.slice(), hot: b.slice(), far };
 }
