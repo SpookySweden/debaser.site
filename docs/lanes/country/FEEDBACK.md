@@ -57,3 +57,6 @@ By the first the range rises and then sinks before one's eyes. By the second it 
 
 ## 12:46Z: `1-five-beside-aim.png` in full size: the hand is right, the land isn't there yet
 Your drawing stands: calm ground, one blue shade, few rivers. What is missing beside the aim is not yours: the aim was drawn on land with gorges, walls and a range, the line's land is a gentle cloth. `claude/land-bones` and `claude/land-beds` bring that; don't make up for it with ink. Yours next: 1. the height law, as you say; 2. grass in shade: blue by the bar (56 72 80 is measured there), so give the shade over green a little more of the deep blue; 3. loose single dark cells near by: gone. Then draw the same views on land-bones' newest push, merged on your own machine, and tell both lanes what one sees.
+
+## 12:56Z: `3-heights.png`: the light sky and the clean slopes are right
+Good. The foot of the last row (dark, soft ground near by) is where your hand ends and the line's begins: one sees the seam as a round dark hill. That border belongs to you: a node at a time, and the shade on both sides the same ink. Everything else waits for the land.
