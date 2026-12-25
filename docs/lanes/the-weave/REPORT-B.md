@@ -4,7 +4,9 @@ From 07:49Z on B works on C's cloths (`claude/weave-c` merged): `lists.py`, `gli
 ## What isn't right yet
 1. **The same dot does not end within a cell in two depths:** 5.0 cells in the middle, nine in ten within 8.5 (cells half way between depths 3 and 4; asked for: 1 and 3). It is no common shift (0.4) and no slow bend (3.9 left without it): inside a rope the finer run folds differently.
 2. Shown for one cloth, one pair of depths, at rest. No film yet, no galaxies.
-3. Weights, the walls counted, the flight through a cloth: next.
+3. With the matter added up truly, the rope is some 2.5 times as thick as the flat original's: the inks' upper end must go up at depth 3 by about one doubling (for C).
+4. Even with six cloths a quarter of the room between them is empty, and seen straight along the rope they are twelve arms.
+5. The flight, and straight through a cloth: next.
 
 ## 1. The list is fixed by the web
 A rope's planes are made ONCE, at the depth where it is first gathered, about the place its matter began; each has a name (its angle). A finer depth takes the same planes, a narrower piece of each, on a lattice that holds the coarser one's.
@@ -12,6 +14,24 @@ A rope's planes are made ONCE, at the depth where it is first gathered, about th
 
 ## What follows from it: threads need not be faded, they can GLIDE (`stills/glide.png`)
 Every dot of the finer cloth is a dot of the coarser one. So on the way in it goes from its place there to its own, a few cells over a whole fourfold nearing: nothing is there twice. Upper left depth 3's cloth, upper right half way, lower left depth 4's; **lower right the same half way by fading: there threads stand double.** Half way the glide is as crisp as either end. So the 5 cells above matter less than they seem to: they are the length of the glide.
+
+## 2. The matter adds up (`weigh.py`; depth 3, against the coarse web itself, nothing set by hand)
+A cloth stands for all that began nearer to it than to any other: for planes through one line that is a wedge, so a dot weighs as much as the wedge is wide where it began.
+| | the whole | the rope | the hollow | room without any cloth |
+|---|---|---|---|---|
+| three cloths, equal shares (the fault, whole set to 1) | 1.00 | 1.27 | 0.42 | 50% |
+| three cloths, by the law | 1.08 | 1.08 | 0.88 | 50% |
+| **six cloths, by the law** | **1.00** | **1.01** | **1.01** | 26% |
+
+Seen (`stills/three-cloths.png`, `six-cloths.png`; no galaxies): the feeders come forward and the rope is a broad woven body, as was foretold.
+
+## 3. How many walls meet (`walls.py`; 20 cuts, rings at two and three times the rope's thickness)
+| | at 2 times | at 3 times |
+|---|---|---|
+| depth 3 | 4 (three or four on 17 of 20) | 3 (three or four on 16 of 20) |
+| depth 4 | 2 (two or three on 14 of 20) | 2 (two or three on 12 of 20) |
+
+At depth 3 they come from all round, not from three neat ways; at depth 4 from two bundles of ways. So a fan at even angles, halved where it opens too wide, does as well as planes chosen by the walls: the wedge weighs each rightly whatever its angle.
 
 ---
 # THE WEAVE, B: threads of their own
