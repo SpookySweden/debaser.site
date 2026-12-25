@@ -1,5 +1,5 @@
-// THE JOURNEY's film: the way in, as a hand rolls it, at real pace (docs/lanes/journey/FEEDBACK.md, 20:42Z).
-//   node Temp/JOURNEY/ride.cjs --build && node Temp/JOURNEY/film.cjs <folder> [--most 999]        makes <folder>/film.mp4 (1,920 x 1,080), film.mkv (every cell as it was), film.json (where each roll, rest and wait is)
+// THE JOURNEY's film: the way in and, since ride 5, out again, as a hand rolls it, at real pace (docs/lanes/journey/FEEDBACK.md, 20:42Z).
+//   node Temp/JOURNEY/ride.cjs --build && node Temp/JOURNEY/film.cjs <folder> [--most 999]        makes <folder>/film-in.mp4 and film-out.mp4 (1,920 x 1,080; two, for one file would be too large to keep), film.mkv (every cell as it was), film.json (where each roll, rest and wait is)
 // EACH PICTURE HAS ITS OWN MOMENT: the page's clocks go on by a thirtieth of a second a picture, however long this machine takes over it, so the film runs at the pace of a page that keeps up. Two rolls a second, three seconds' rest at the places in `RESTS`.
 // WAITS ARE CUT OUT, AND NOTHING ELSE: where the page's helpers still owe something for this place, the moment stands (the page goes on drawing it with no time gone) till they have answered, `CAP` seconds at the most. Each such wait is told in film.json with the film's second.
 const { spawn } = require('node:child_process');
@@ -23,7 +23,7 @@ const RESTS = [
   const site = spawn(process.execPath, [NEXT, 'start', '-p', String(PORT)], { cwd: COPY, env, stdio: 'ignore' });
   for (let n = 0; n < 60 && !(await fetch(`http://localhost:${PORT}/forum`).then((r) => r.ok, () => false)); n += 1) await sleep(500);
   const browser = await require('playwright-core').chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio'] });
-  let n = 0, tape = null;
+  let n = 0, turn = 0, tape = null;
   try {
     const context = await browser.newContext({ viewport: { width: W * CELL, height: H * CELL } });
     await context.addInitScript(({ at, minutes }) => {
@@ -120,6 +120,25 @@ const RESTS = [
       const a = now.sky?.away; same = now.sky?.away != null && was !== null && a > was * 0.9999999 ? same + 1 : 0; was = a ?? null;
     }
     await rest('the bank', 4);
+    // OUT AGAIN, without a stop but at the galaxy whole and at the end.
+    turn = told.turn = n;
+    await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
+    let whole = false;
+    for (let roll = 1, land = true; roll <= Math.min(most, 220); roll += 1) {
+      const l = await says();
+      await hide();
+      told.rolls.push({ roll: -roll, at: Number((n / FPS).toFixed(1)) });
+      await page.mouse.wheel(0, 100);
+      await sleep(40);
+      await frames(4); await hold(!l.inside && !l.outside && l.z > 75 ? CAP.galaxy : CAP.plain); await frames(A_ROLL - 4);
+      const now = await says(), on = now.sky?.away != null && now.inside;
+      if (land && !on) told.rests.push({ at: Number((n / FPS).toFixed(1)), name: 'out: the land is left' });
+      land = on;
+      if (!whole && !now.inside) { whole = true; told.rests.push({ at: Number((n / FPS).toFixed(1)), name: 'out: out of the galaxy' }); }
+      if (roll % 10 === 0) log(`out, roll ${roll}`, `${(n / FPS).toFixed(1)} s of film`, `z ${now.z.toFixed(1)}`, `shown ${now.shown.toFixed(1)}`, `away ${now.sky?.away}`);
+      if (now.out !== null && now.out.k >= now.out.far * 0.995) break;
+    }
+    await rest('out: the whole, in the dark', 3);
   } catch (e) { errors.push(e.stack.slice(0, 600)); }
   const failed = await Promise.race([browser.contexts()[0]?.pages()[0]?.evaluate(() => window.__failed ?? null).catch(() => null), sleep(4000)]);
   if (failed) errors.push(`the sky's thread failed: ${failed}`);
@@ -129,6 +148,8 @@ const RESTS = [
   fs.writeFileSync(path.join(out, 'film.json'), JSON.stringify({ frames: n, errors, ...told }, null, 1));
   log(`${n} pictures, ${(n / FPS).toFixed(1)} s; ${errors.length} errors`, errors[0] ?? '');
   // (The page's cells, four of the screen's to each, as the page lays them.)
-  if (n > 0) await new Promise((go) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(out, 'film.mkv'), '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-maxrate', '6M', '-bufsize', '12M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, 'film.mp4')], { stdio: 'inherit' }).on('close', go));
+  const cut = (name, from, many) => new Promise((go) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(from / FPS), '-i', path.join(out, 'film.mkv'), '-frames:v', String(many), '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-maxrate', '5M', '-bufsize', '10M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, name)], { stdio: 'inherit' }).on('close', go));
+  if (n > 0) await cut('film-in.mp4', 0, turn || n);
+  if (turn > 0) await cut('film-out.mp4', turn, n - turn);
   process.exit(errors.length > 0 ? 1 : 0);
 })();
