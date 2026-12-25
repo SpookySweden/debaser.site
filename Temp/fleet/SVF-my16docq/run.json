@@ -1,0 +1,16 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51526086951",
+ "sha": "b933a158dbaba9e7303dcfd7d0ca6fd83cd7e673",
+ "jobs": [
+  {
+   "name": "npm run -s checks -- --names check-cyclical-nbody.cjs",
+   "conclusion": "success",
+   "seconds": 73
+  },
+  {
+   "name": "(command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq f",
+   "conclusion": "failure",
+   "seconds": 167
+  }
+ ]
+}

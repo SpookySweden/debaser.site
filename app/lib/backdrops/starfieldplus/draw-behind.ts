@@ -32,6 +32,8 @@ import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { gulfAsks } from './last-gulf-draw';
 import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
+import { HEARTH } from './hearth';
+import { hearthNow } from './hearth-live';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -250,6 +252,9 @@ function farDrawn(list: readonly Far[], by: number): Far[] {
   return drawnFar;
 }
 
+/** The age at which its suns are as old as they get (`cyclical/phase-layer.ts`'s own number). */
+const RED_AGE = 0.85;
+
 /** How often the far stars' sky has changed (`drawField`), and whose it is. */
 const skyAsked = { of: null as Sky | null, times: 0 };
 
@@ -354,6 +359,9 @@ export function* drawBehind(f: OpenFrame) {
   let grandHole: Hole | null = null;
   let mainHole: Hole | null = null;
   let mainSize = 0;
+  // HEARTH (`./hearth-live.ts`): how much of the galaxy is drawn as one seen from outside.
+  let hearth = 0;
+  let cloudsLeft = 1;
   // (A galaxy of gas too: its hole's look fades by 1 - wave where it is drawn, as a lit one's does.)
   if (grandly(state) && wave < 1) {
     if (heartShare > 0) for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
@@ -417,7 +425,7 @@ export function* drawBehind(f: OpenFrame) {
     }
   };
   // (WEIGHT: no light comes from behind, so none is worked out; what follows still needs to know the holes.)
-  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false };
+  if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false, hearth, cloudsLeft };
   // INSIDE A STORM: not a cell of what follows would be seen (`inside.ts`): not worked out. (What goes on by itself does.)
   const shut = farSkyShut(state);
   const web = farSky.list;
@@ -450,19 +458,25 @@ export function* drawBehind(f: OpenFrame) {
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || sunHere(state, k)?.light === 0 || (k >= suns && state.sb.pins[k] !== 1) || gone(state.sb, k) ? 0 : state.sb.how[k] === DWARF && sunHere(state, k) === null ? white : sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k);
     yield;
     const close = closeShare(followedRadii(state, size, realCamera));
+    // HEARTH: seen from outside in its own light, today's body is what is left of it.
+    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer }) : null;
+    hearth = asked?.by ?? 0;
+    cloudsLeft = asked?.clouds ?? 1;
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
-    const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along);
+    // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
+    const body = asked?.body ?? 1;
+    const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     // THE LAST GULF: on the way to the hole some of its grains go for the suns that come, and those behind the hole stand aside.
     const { stay, aside } = gulfAsks(f, gcam);
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
-    drawBody(pixels, w, h, camera, portrait, {
+    if (body > 0) drawBody(pixels, w, h, camera, portrait, {
       count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept * stay),
       stands: 1 / kept / stay,
       aside,
       leaving: Math.min(1500, (1 - stay) * 20000),
-      haze: 1 - NIGHT_BODY.haze * along,
+      haze: body * (1 - NIGHT_BODY.haze * along),
       sun: state.outer.sun,
-      light: (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
+      light: (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
       bend: 1 - wave,
       outside: wave,
@@ -476,7 +490,10 @@ export function* drawBehind(f: OpenFrame) {
       suns: bodySuns,
       tones: gasBody ? GAS_TONES : undefined,
       care: still ? 1 : state.care.share,
+      tints: asked?.tints ?? undefined,
+      tinted: hearth,
     });
+    asked?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
     if (jetsOf !== undefined) {
       const was = jetsOf.truly === undefined ? jetsOf : { ...jetsOf, truly: undefined };
@@ -489,6 +506,7 @@ export function* drawBehind(f: OpenFrame) {
         drawJets(pixels, w, h, camera, { ...jets, light: beside, away: heartGear(jetsOf), unit: 1 / heartGear(jetsOf) });
       }
     }
+    asked?.last();
   }
 
   yield;
@@ -565,7 +583,7 @@ export function* drawBehind(f: OpenFrame) {
       white,
     });
   }
-  return { galaxy, grandHole, from, holed, drawWhole, shut };
+  return { galaxy, grandHole, from, holed, drawWhole, shut, hearth, cloudsLeft };
 }
 /** What the picture has so far: everything the stages up to this one hand on. */
 export type DrawBehind = OpenFrame & Made<typeof drawBehind>;

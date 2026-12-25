@@ -199,6 +199,36 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-decoration: underline;
 }
 
+/* HEARTH (WayName.tsx): a way of seeing's name as it comes, two seconds, large at the foot of the sky, on the player's own black field as the corner's words are:
+   readable over any window and any picture. */
+.way-name {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bottom-bar, 3.5rem) + var(--spacing) * 24);
+  display: flex;
+  justify-content: center;
+  padding: 0 calc(var(--spacing) * 4);
+  text-align: center;
+  color: var(--color-ink-bar);
+  pointer-events: none;
+  user-select: none;
+}
+
+.way-name-field {
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 6);
+}
+
+.way-name-large {
+  font-size: var(--text-show-line);
+  line-height: 1.15;
+}
+
+.way-name-line {
+  font-size: var(--text-show-card);
+  line-height: 1.3;
+}
+
 /* An open key on this black field (WHAT IS REAL while its card is up): the site's pill for an open key, filled with the key's ink,
    the field's own colour for its words. */
 button.seen-in[aria-expanded='true']:not(:active) {
