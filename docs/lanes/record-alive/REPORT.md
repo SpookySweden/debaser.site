@@ -6,7 +6,7 @@ On `claude/record-alive`, over `claude/the-line-waiting` (the keeper had joined 
 2. **Such a ball doesn't stand within 2 seconds.** With the two helpers, in Node, all 102 squares stand 5 s after the coarse land on a sea world, 8 on a green one, 15 on a desert. Half goes into REGION's land, which it has to read: from the coarse land alone it was off nearly twice as far. Until then the page draws today's ball.
 3. **Land comes slower than one falls.** A view's 224 squares (levels 4 to 7) take the two helpers some 41 to 47 s, half of them about 25. Growing the land is the greater part (some 80 ms a piece), a square itself 90 to 180 ms warm. The fall must wait for its land, as `fly-the-land` lets it. Level 2 is the slowest: its coasts ask the level below, some seconds a square.
 4. **No real card and no weak machine has run it.** All browser pictures come from a processor imitating a card, which takes the cores the helpers want: there the first other ball took 50 s.
-5. **It isn't switched on in the page.** The lines that do so are `fly-the-land`'s. They are written and tried: `for-fly-the-land.patch` (fits their dd490386d), with a note in `docs/lanes/fly-the-land/FROM-RECORD-ALIVE.md`.
+5. **It isn't switched on by this branch.** `claude/fly-the-land` (eb0e9a626) has taken it in: its page reads the two files, and what its packed squares lack the helpers make. To do without them, see P3 below. (`for-fly-the-land.patch` was for their older page and is done with.)
 6. From space 48, from 700 km 135 of 193,800 cells differ from the bench's: rivers' places are rounded in the file.
 7. A step can last 35 ms, and telling a face of a new ball half a second or more. Only the helper waits, never the page.
 8. **Memory, reckoned and not measured:** some 60 MB of land in each helper, 15 of METRE's pieces, 15 of shares and heights; while a new ball is told 50 more; 60 on the page.
@@ -14,13 +14,29 @@ On `claude/record-alive`, over `claude/the-line-waiting` (the keeper had joined 
 10. The door for events (dug, felled) isn't carried over: the bench has it, the helper not.
 11. `Temp/check-land-record.cjs` shows two reds here that its lane didn't have: SUMS 1 parent of 370,951, GREEN 68 in 100 straw on cool dry land where 70 is asked. Neither its law nor its sums has changed on this branch; it reads whatever squares lie on the machine, and here lie others. EVENTS, ORDER and ROCK of it were not run.
 
+## Asked at 15:40Z: the page with the two files against the page with its packed squares
+Joined with `claude/round-ground` as it stands (4ef79fa20), no clash, `verify` passes. The real page in a browser, twice: as `fly-the-land` has it, and with nothing but levels 0 and 1 of `ball.bin` and the two files, so that levels 2 to 8 are the helpers' (`Temp/record-alive/real-page.cjs`; `stills/packed-and-made.png`: packed, made, difference).
+
+| Land cells of 100 other than... | the packed page | the bench's: packed page | the bench's: made page |
+|---|---|---|---|
+| 400 km (sky counted in) | 0.37 | - | - |
+| 40 km | 16.5 | 1.47 | **0.33** |
+| 4 km | 2.95 | 2.10 | **0.12** |
+| 160 m | 3.34 | - | - |
+
+**So they aren't the same, and the made one is the truer.** The bench, drawing at each page's own eye and light, is the judge (`judge.cjs`): packed squares are rounded, made ones are not. At 160 m the bench wasn't asked, for it would need the page's near things. The 16.5 at 40 km is the eye: it stands 120 m aside, for the ground right under one isn't in the picture, so nobody asks for its fine square and the page stands on a coarser one. If that is to be mended, the page asks for the square under its eye itself. (The white shapes in the still's sky are clouds that went on between the two runs.)
+
+**How long the first land takes on four cores.** The ball is there with the files, nothing is made for it. In Node, the helpers alone on the machine: the coarse world after some 1.5 s; all 87 squares of levels 2 and 3 of a view after 23 s; all 224 of levels 4 to 7 after 41 to 51 s. In the browser a processor imitates the card and takes the same cores, so these say little: first land after 35 s either way (packed 34 to 41), nearly all of it programs being translated; 400 km whole after 124 s (packed 111), 4 km 45 s (27 to 31), 160 m 88 to 117 s (41 to 75).
+
+**For P3:** nothing packed with the record need go to `main`. `ball.bin` with levels 0 and 1 alone would be 0.60 MB, `paper.bin` and `shares.bin` 1.01. **The price is the wait above;** packed squares of levels 2 and 3 would take away its slowest part. The near things (`things.bin`, 22 MB there) are `things-anywhere`'s.
+
 ## Kept
 Heights, inks, looks and every law. The bench's squares to the byte. Without the key: no file, no thread, nothing held.
 
 ## Better
 - **The map and the country are no longer pictures.** On the page's own thread, in a browser, the land from level 2 down came from the helpers alone (`stills/real-page.png`: 8,900, 400 and 40 km up), and a world nobody prepared has its map and rivers (`stills/another-world.png`).
 - **Two files, 1.01 MB,** for the prepared world: `paper.bin` (inks and great rivers, 443 KB, for the page) and `shares.bin` (564 KB, for the helpers).
-- **Level 8 too,** by the record, with METRE's layers. With the patch, `fly-the-land`'s own growers go (they knew no record), so there are no more threads than before, and 22 MB of packed land could go if one accepts the wait.
+- **Level 8 too,** by the record, with METRE's layers. `fly-the-land` has put these helpers in the place of its own growers (which knew no record), so there are no more threads than before.
 
 ## Proved: `node Temp/check-record-alive.cjs` (five minutes; `--plants` for the faults, each seen red)
 | Claim | Found |

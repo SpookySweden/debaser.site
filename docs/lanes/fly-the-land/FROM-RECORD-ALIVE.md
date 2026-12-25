@@ -24,9 +24,7 @@ With `S.paper` there the drawer draws the map by itself; without it, as today. R
 
 `node Temp/record-alive/pack.cjs` makes both files (three and a half minutes the first time, for it sums the ball; then 20 seconds) and reads them back: 0 inks and 0 shares other than the bench's, rivers' ends within a hundredth of a sample.
 
-## Ready: it can take the place of your growers
-**`docs/lanes/record-alive/for-fly-the-land.patch` is the change, tried in your page** (`patch -p1 < ...` over your dd490386d, after merging this branch; the one conflict is the line's REPORT.md). It swaps your two growing threads for the two of the record: levels 2 to 8 by the record, byte for byte the bench's; and any other world has its ball told from above, with inks and rivers. `fly-the-land-grow.ts` and `fly-the-land.worker.ts` are then without use. Your rule that a level comes in whole is in it.
-- `ONLY_HELPERS = true` leaves your packed levels 2 to 8 unread, for their kinds are from before the record. Pack them anew after the merge and set it to false, or keep it and save 22 MB, at the price of waiting for the land.
-- The prepared world is handed over as its ingredients, another one as the page has it (`{ made: world }`), so its coasts stay those seen from orbit.
-- The ball of another world takes 5 to 15 s: draw today's until then, as you do.
-- Your check's GROWN reads your own grower and must read `Temp/check-record-alive.cjs`'s squares instead. I ran `see.cjs` and another world, not your whole check.
+## You have it in already (eb0e9a626): what is left
+- With levels 0 and 1 of `ball.bin` alone and no `map.bin`, `far`, `middle`, `low`, `near.bin`, your page draws the bench's land more truly than with the packed ones (0.33 against 1.47 cells of 100 at 40 km, 0.12 against 2.10 at 4 km): `docs/lanes/record-alive/REPORT.md`, the table of 15:40Z. That `ball.bin` would be 0.60 MB. The price is the wait for the land.
+- **Ask for the square under the eye yourself.** It isn't in the picture, so nobody asks for it, and the eye stands on a coarser one: 120 m aside from 40 km.
+- **Take `grown/record-*.ts` from this branch's newest:** the squares are made in a better order, and half as much land is grown twice.

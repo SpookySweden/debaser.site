@@ -58,7 +58,7 @@ const PLANTS = [
 ];
 (async () => {
   let red = 0; const want = (n) => !only || only.includes(n), t0 = Date.now();
-  if (!args.includes('--plants')) for (const group of [['LOST', 'PAGE', 'OFF'], ['FILE'], ['SAME'], ['ORDER'], ['DIES', 'DEAD'], ['WASTE'], ['NEW']]) await Promise.all(group.filter(want).map(async (n) => { let r; try { r = await CLAIMS[n](); } catch (e) { r = [false, String(e.stack).slice(0, 400)]; } if (!r[0]) red += 1; console.log(`${r[0] ? 'holds' : 'RED  '} ${n}: ${r[1]}`); }));
+  if (!args.includes('--plants')) for (const group of [['PAGE'], ['LOST', 'OFF'], ['FILE'], ['SAME'], ['ORDER'], ['DIES', 'DEAD'], ['WASTE'], ['NEW']]) await Promise.all(group.filter(want).map(async (n) => { let r; try { r = await CLAIMS[n](); } catch (e) { r = [false, String(e.stack).slice(0, 400)]; } if (!r[0]) red += 1; console.log(`${r[0] ? 'holds' : 'RED  '} ${n}: ${r[1]}`); }));
   else for (const p of PLANTS.filter((v) => want(v.red))) { let r; try { r = await CLAIMS[p.red](p.plant); } catch (e) { r = [null, String(e).slice(0, 300)]; } const seen = r[0] === false; if (!seen) red += 1; console.log(`${seen ? 'seen red' : 'NOT SEEN'} ${p.red}, ${p.what}: ${r[1].slice(0, 300)}`); }
   console.log(red ? `${red} not as it must be` : 'all as it must be', `(${((Date.now() - t0) / 1000).toFixed(0)} s)`); process.exit(red ? 1 : 0);
 })();
