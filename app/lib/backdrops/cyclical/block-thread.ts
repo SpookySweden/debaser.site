@@ -80,6 +80,8 @@ function ordered(places: BlockPlaces, then: BlockPlaces): { places: BlockPlaces;
   const { which, order } = orderOf(count, places.y, places.z, (i) => Math.imul(places.cell[i], 0x9e3779b1) >>> 24);
   const out = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, inOrder(list, which)])) as typeof lists;
   const go = movesOf(places, then, places.who, then.who, count, then.count);
+  // (One that falls into a hole on the other side of the first cut is dark while it goes through it, `placesAt`: it stands till the next answer has it beyond.)
+  for (let i = 0; i < count; i += 1) if (Math.abs(places.z[i]) < D / 4 && places.z[i] * (places.z[i] + go.z[i]) <= 0) go.x[i] = go.y[i] = go.z[i] = 0;
   // (A hole born or gone meanwhile: then they stand till the next answer.)
   const holeMoves = new Float32Array(holes.length);
   if (then.holes.length === holes.length) for (let k = 0; k < holes.length; k += HOLE_STRIDE) [W, H, D].forEach((span, j) => (holeMoves[k + j] = nearer(then.holes[k + j] - holes[k + j], span)));

@@ -236,7 +236,7 @@ part('look', () => {
   const numbers = new Map(map.slots);
   const { cycle } = cosmos;
   const before = run.draw();
-  run.at(0.4526);
+  run.at(0.4531);
   run.step(6, 0);
   let kept = 0;
   let moved = 0;
