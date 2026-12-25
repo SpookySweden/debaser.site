@@ -225,13 +225,17 @@ export function crowns(all: readonly Tree[], t: Tree): [number, number, number, 
 /* ---- THE GROUND AS IT IS DRAWN, asked where the dice fall. */
 /** A sample of METRE at a face's middle, metres: the net's own measure. */
 export const UNIT = ((2 / 65536) * RADIUS) / CORE;
+/** The last place looked at, and of which square (what was found there stands in `AT`, which all squares share). */
+let whose: Layers | null = null, lu = NaN, lv = NaN, found = false;
 /** The bend between four samples (`finer.ts`, W): the land between METRE's samples as the drawer lays it. */
 const bend = (a: number, b: number, c: number, d: number, t: number): number => (((-t + 2) * t - 1) * t * 0.5) * a + (((3 * t - 5) * t * t + 2) * 0.5) * b + (((-3 * t + 4) * t + 1) * t * 0.5) * c + ((t - 1) * t * t * 0.5) * d;
 /**
  * The land of one square of level 8. `fine`: the drawer's own square of a finer level that a place lies in, whose ground is read instead where it is there (what lies at one's feet has to lie on the ground to the centimetre).
  * `middle`: whose east, north and up the rows are told in, a unit way.
  */
-export type Drawn = Land & { /** The finer squares, where they are to be asked. */ fine: ((i: number, j: number) => Square | null) | null };
+/** Running water's face as rows of seven corners, ten numbers each (`near.ts`, Things.water), and its stretches: first row, steps, box. */
+export type Flow = { body: Float32Array; parts: number[][] };
+export type Drawn = Land & { /** The water of all lines whose knots lie in a square of the net. */ streams(B: Box): Flow; /** The finer squares, where they are to be asked. */ fine: ((i: number, j: number) => Square | null) | null };
 export function drawnLand(S: Square, middle: Three, fine: Drawn['fine'] = null, level = 10): Drawn {
   const N = S.layers as Layers, T = S.stands as Stands, F = FACES[S.f], X0 = S.i * CORE, Y0 = S.j * CORE, { along, skew, over, knots } = N, seed = (T.seed + S.f * 7907) | 0;
   const l = Math.hypot(middle[0], middle[2]), e: Three = [middle[2] / l, 0, -middle[0] / l], n: Three = [middle[1] * e[2], middle[2] * e[0] - middle[0] * e[2], -middle[1] * e[0]], more = 4 ** (level - 8), last = SIDE - 1.001;
@@ -253,7 +257,7 @@ export function drawnLand(S: Square, middle: Three, fine: Drawn['fine'] = null, 
     for (let k = 0; k * 12 < knots.length; k += 1) { const o = k * 12; if (knots[o + 8] < 0) continue; const q = knots[o + 8] * 12, ux = along * (knots[q] - knots[o]) + skew * (knots[q + 1] - knots[o + 1]), uy = over * (knots[q + 1] - knots[o + 1]), px = along * (x - knots[o]) + skew * (y - knots[o + 1]), py = over * (y - knots[o + 1]), m = ux * ux + uy * uy, t = m > 1e-9 ? clamp((px * ux + py * uy) / m) : 0, wide = knots[q + 9] === k ? knots[q + 3] - knots[o + 3] : 0, d = Math.hypot(px - ux * t, py - uy * t) - (knots[o + 3] + wide * t), steep = (1 + (m > 1e-9 ? Math.abs(wide) / Math.sqrt(m) : 0)) * HALF * 1.0001 + 1e-6; if (d - steep > 6) continue; low.push(d - steep); who.push(k); if (d + steep < least) least = d + steep; }
     const list = who.filter((_, k) => low[k] <= least); short.set(key, list); return list;
   };
-  let lu = NaN, lv = NaN, found = false; const near = (u: number, v: number): boolean => { if (u === lu && v === lv) return found; lu = u; lv = v; if (dry[clamp(Math.round(v + EDGE), 0, SIDE - 1) * SIDE + clamp(Math.round(u + EDGE), 0, SIDE - 1)] === 1) return (found = false); const list = shortList(Math.floor(u), Math.floor(v)); return (found = list.length > 0 && among(N, knots, u + 16, v + 16, list)); };
+  const near = (u: number, v: number): boolean => { if (N === whose && u === lu && v === lv) return found; whose = N; lu = u; lv = v; if (dry[clamp(Math.round(v + EDGE), 0, SIDE - 1) * SIDE + clamp(Math.round(u + EDGE), 0, SIDE - 1)] === 1) return (found = false); const list = shortList(Math.floor(u), Math.floor(v)); return (found = list.length > 0 && among(N, knots, u + 16, v + 16, list)); };
   const near8 = (A: Float32Array, u: number, v: number): number => A[clamp(Math.round(v + EDGE), 0, SIDE - 1) * SIDE + clamp(Math.round(u + EDGE), 0, SIDE - 1)];
   // WHAT NEEDN'T BE ASKED: samples with no line within a sample's way round them; samples whose neighbours are all worn by a river, or none.
   const dry = new Uint8Array(SIDE * SIDE), same = new Uint8Array(SIDE * SIDE).fill(2), up = S.up as Float32Array; for (let r = 2; r < SIDE - 2; r += 1) for (let c = 2; c < SIDE - 2; c += 1) { const k = r * SIDE + c; let none = true, all = 0; for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) { const q = k + b * SIDE + a; if (up[q] !== 9) none = false; if (N.worn[q] > 0.5) all += 1; } dry[k] = none ? 1 : 0; same[k] = all === 0 ? 0 : all === 25 ? 1 : 2; }
@@ -270,6 +274,30 @@ export function drawnLand(S: Square, middle: Three, fine: Drawn['fine'] = null, 
     beside(x: number, y: number, east: number, north: number): void { TO[0] = x + (eu * east + nu * north) * UNIT; TO[1] = y + (ev * east + nv * north) * UNIT; },
     out(x: number, y: number): void { frame(x / UNIT - X0, y / UNIT - Y0); }, into(east: number, north: number): void { sample(east, north); TO[0] = (TO[0] + X0) * UNIT; TO[1] = (TO[1] + Y0) * UNIT; },
     rolled: [], trees: [],
+    streams(B: Box): Flow {
+      const rows: number[] = [], parts: number[][] = [], K = knots.length / 12, on = (k: number): number => knots[k * 12 + 8], main = (k: number): boolean => on(k) >= 0 && knots[on(k) * 12 + 9] === k, wayOf = (a: number, b: number): [number, number] => { const dx = knots[b * 12] - knots[a * 12], dy = knots[b * 12 + 1] - knots[a * 12 + 1]; return [along * dx + skew * dy, over * dy]; };
+      const wet = (u: number, v: number): number => (near(u, v) ? AT.level - bedAt(AT) : 0), heightAt = (u: number, v: number): number => L.ground((u + X0) * UNIT, (v + Y0) * UNIT, H).z;
+      for (let k0 = 0; k0 < K; k0 += 1) {
+        if (on(k0) < 0 || (knots[k0 * 12 + 9] >= 0 && main(knots[k0 * 12 + 9]))) continue; let s = 0, k = k0, was: [number, number] | null = null, first = -1, steps = 0, box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; const end = (): void => { if (first >= 0) { if (steps > 0) parts.push([first, steps, ...box]); else rows.length = first * 70; } first = -1; steps = 0; box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; };
+        // Down the line, knot by knot; a stretch belongs to the square its upper knot lies in, and its last row is the next one's first.
+        for (let guard = 0; k >= 0 && on(k) >= 0 && guard < K; guard += 1) {
+          const q = on(k), o = k * 12, p = q * 12, own = main(k), here_ = wayOf(k, q), long = Math.hypot(here_[0], here_[1]), next = own && on(q) >= 0 ? wayOf(q, on(q)) : here_, n = Math.max(1, Math.round(long / (knots[o + 3] > 1 ? 1 : 1.6))), one = (w: [number, number]): [number, number] => { const m = Math.hypot(w[0], w[1]) || 1; return [w[0] / m, w[1] / m]; }, mid = (a: [number, number], b: [number, number]): [number, number] => { const [x, y] = [one(a), one(b)]; return one([x[0] + y[0], x[1] + y[1]]); }, from = was === null ? one(here_) : mid(was, here_), to = mid(here_, next), mine = inside(B, (knots[o] - 16 + X0) * UNIT, (knots[o + 1] - 16 + Y0) * UNIT);
+          if (!mine) end(); else for (let r = 0; r <= n; r += 1) {
+            const t = r / n, mix = (w: number): number => (own ? knots[o + w] + (knots[p + w] - knots[o + w]) * t : knots[o + w]), half = mix(3), deep = mix(4), ws = knots[o + 2] + (knots[p + 2] - knots[o + 2]) * t, u = knots[o] - 16 + (knots[p] - knots[o]) * t, v = knots[o + 1] - 16 + (knots[p + 1] - knots[o + 1]) * t, [wx, wy] = one([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]);
+            // (Aside of the line by so many metres, in samples.)
+            const dv = wx / over, du = (-wy - skew * dv) / along, w = half + (half > 2 ? 1.6 : 0.5), aside = (m: number): [number, number] => [u + du * m, v + dv * m];
+            // Where it runs in a greater one's water already it has no face of its own; nor where the ground has no bed for it, or it would hang in the air.
+            let hangs = near(u, v) && AT.half > half * 1.3 && Math.abs(AT.aside) < AT.half; if (!hangs && half <= 2.2) { const g = heightAt(u, v); hangs = g > ws - 0.01 || g < ws - deep - 0.25; if (!hangs && [2 * (half + 0.35), -2 * (half + 0.35)].some((m) => near(...aside(m)) && AT.half > 2.2)) hangs = Math.min(heightAt(...aside(half + 0.35)), heightAt(...aside(-half - 0.35))) < ws - 0.12; }
+            if (hangs) { end(); continue; } if (r === 0 && first >= 0) continue; if (steps === 32) { const keep = rows.slice(rows.length - 70); end(); first = rows.length / 70; rows.push(...keep); for (let c = 0; c < 7; c += 1) for (let a = 0; a < 3; a += 1) { box[a] = Math.min(box[a], keep[c * 10 + a]); box[a + 3] = Math.max(box[a + 3], keep[c * 10 + a]); } }
+            const edge = (side: number): number => { for (let m = w; m > 0; m -= w / 24) if (wet(...aside(m * side)) > 0.02) return m; return w; }, eL = edge(-1), eR = edge(1); if (first < 0) first = rows.length / 70; else steps += 1;
+            for (let m = 0; m < 7; m += 1) { const e = m / 3 - 1, a = e * w, far = e < 0 ? -e * -eL : e * eR; frame(...aside(far)); const [fx, fy] = TO; frame(...aside(a)); const [x, y] = TO; rows.push(x, y, ws, s + long * t, a, knots[o + 6] + (knots[p + 6] - knots[o + 6]) * t, Math.max(0.02, wet(...aside(far))), 0, fx - x, fy - y); box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.min(box[2], ws); box[3] = Math.max(box[3], x); box[4] = Math.max(box[4], y); box[5] = Math.max(box[5], ws); }
+          }
+          s += long; was = here_; k = own ? q : -1;
+        }
+        end();
+      }
+      return { body: Float32Array.from(rows), parts };
+    },
     bank(k: number, s: number, up: number, side: number): boolean {
       const [a, b] = ends[k], o = a * 12, q = b * 12, t = reaches[k].long > 0 ? s / reaches[k].long : 0, own = knots[q + 9] === a, mix = (w: number): number => (own ? knots[o + w] + (knots[q + w] - knots[o + w]) * t : knots[o + w]); C.half = mix(3); C.deep = mix(4); C.turn = mix(5); C.level = knots[o + 2] + (knots[q + 2] - knots[o + 2]) * t; const z = C.level + up; let lo = C.half * 0.9, high = C.half + 1.7;
       C.aside = high * side; if (bedAt(C) < z) return false; for (let m = 0; m < 9; m += 1) { const h = (lo + high) / 2; C.aside = h * side; if (bedAt(C) < z) lo = h; else high = h; }
@@ -288,13 +316,13 @@ export function drawnLand(S: Square, middle: Three, fine: Drawn['fine'] = null, 
  * What is made together, by how far off it is told (metres, for 400 cells to a radian: `reach`), and in which squares: `level` 8 some 190 m, 9 some 48, 10 some 12 (at a face's middle; less toward its corners). In the order it is wanted: trees and great
  * stones first, tufts and pebbles last.
  */
-export const CLASSES = { A: { level: 8, reach: 640 }, B: { level: 9, reach: 128 }, C: { level: 9, reach: 215 }, D: { level: 9, reach: 118 }, E: { level: 9, reach: 62 }, F: { level: 10, reach: 32 } } as const;
+export const CLASSES = { A: { level: 8, reach: 640 }, B: { level: 9, reach: 128 }, C: { level: 9, reach: 215 }, D: { level: 9, reach: 118 }, E: { level: 9, reach: 62 }, F: { level: 10, reach: 32 }, /** Running water. */ W: { level: 8, reach: 300 } } as const;
 export type Class = keyof typeof CLASSES;
 /** `T`, its class, its square: `TA8/f/i/j`. */
 export const thingsName = (c: Class, f: number, i: number, j: number): string => `T${c}${CLASSES[c].level}/${f}/${i}/${j}`;
 /** What of the sky its leaves and grass take, over a sheet of samples fixed to the frame (`roof.ts`): sums, spread already, so whole squares can be added up and taken away again. Only samples that have any: where each is (x and y, 16 bits each, from `x`, `y`), and its sums, `each` of them: three of leaves, or one of grass. */
 export type Patch = { x: number; y: number; at: Uint32Array; sums: Float32Array; each: 1 | 3 };
-export type Things1 = { name: string; parts: Part[]; cut: Cut; roof: Patch | null };
+export type Things1 = { name: string; parts: Part[]; cut: Cut; roof: Patch | null; water?: Flow };
 export const SHEET = { step: 0.625, spread: 2 } as const;
 const BLADE = [0, 0, 0, 0, 0, 0.18, 0.154, 0.338, 0.2, 0.156, 0, 0, 0.14], LEAFY = 16 * 3 * 0.0033;
 
@@ -316,6 +344,10 @@ export function* makeThings(name: string, land: Drawn, from: Three, at: Three, b
   };
   const pile = function* (k: number, cell: number): Generator<undefined, void> { const R = new Rows(); yield* stones(land, k, B, R); put('stone', R, cell, { most: SIZES[k] * 1.4 }); }, grass = function* (r: number): Generator<undefined, void> { const R = new Rows(); yield* tufts(land, r, B, R); put('tuft', R, 4 * 2 ** r, { rank: r }); };
   const wood = function* (thin: boolean): Generator<undefined, void> { const W = new Rows(), F = new Rows(); for (const t of land.trees) { land.into(t.x, t.y); if (!inside(B, TO[0], TO[1])) continue; const own = t.own ?? t.no; let g = kept.get(own); if (g === undefined) { g = grow(t, crowns(land.trees, t)); kept.set(own, g); if (kept.size > 500) kept.delete(kept.keys().next().value as number); } treeRows(land, t, g, thin, W, F); yield; } put('wood', W, 0, { thin: thin ? 1 : 0 }); put('leaf', F, 0, { thin: thin ? 1 : 0 }); };
+  if (c === 'W') { // (Its corners into the other frame, and how far their true edge lies with them.)
+    const F = land.streams(B); yield; const R = new Rows(), { body } = F; R.a = new Float32Array((body.length / 10) * 16); for (let k = 0, o = 0; k < body.length; k += 10, o += 16) { R.a[o] = body[k]; R.a[o + 1] = body[k + 1]; R.a[o + 8] = body[k] + body[k + 8]; R.a[o + 9] = body[k + 1] + body[k + 9]; } R.n = R.a.length; carry(R, 'tuft', from, at); for (let k = 0, o = 0; k < body.length; k += 10, o += 16) { body[k] = R.a[o]; body[k + 1] = R.a[o + 1]; body[k + 8] = R.a[o + 8] - R.a[o]; body[k + 9] = R.a[o + 9] - R.a[o + 1]; }
+    for (const p of F.parts) { p[2] = p[3] = 1e9; p[5] = p[6] = -1e9; for (let k = p[0] * 70, e = (p[0] + p[1] + 1) * 70; k < e; k += 10) { p[2] = Math.min(p[2], body[k]); p[3] = Math.min(p[3], body[k + 1]); p[5] = Math.max(p[5], body[k]); p[6] = Math.max(p[6], body[k + 1]); } } return { name, parts: [], cut: cutTiles({ parts: [], body: new ArrayBuffer(0) }), roof: null, water: F };
+  }
   let roof: Patch | null = null;
   if (c === 'A') { yield* wood(true); const R = new Rows(); rolled(land, B, R); put('stone', R, 32, { most: 6 }); yield* pile(5, 32); }
   else if (c === 'B') yield* wood(false);

@@ -68,7 +68,7 @@ export class LandHand {
         }
         if (this.doing !== null) { let r = this.doing.steps.next(); while (r.done !== true && performance.now() < till) r = this.doing.steps.next(); if (r.done !== true) return true; made = r.value; }
       } catch { made = { name, parts: [], cut: cutTiles({ parts: [], body: new ArrayBuffer(0) }), roof: null }; }
-      this.doing = null; if (made === null) continue; this.many += 1; this.ended.push(name); if (this.ended.length > 64) this.ended.shift(); const c = made.cut; this.say({ name, things: made }, [c.rows, c.reach, c.whose, c.box, c.from, c.big, c.part, c.first, ...(made.roof === null ? [] : [made.roof.at, made.roof.sums])].map((v) => v.buffer as ArrayBuffer));
+      this.doing = null; if (made === null) continue; this.many += 1; this.ended.push(name); if (this.ended.length > 64) this.ended.shift(); const c = made.cut; this.say({ name, things: made }, [c.rows, c.reach, c.whose, c.box, c.from, c.big, c.part, c.first, ...(made.water === undefined ? [] : [made.water.body]), ...(made.roof === null ? [] : [made.roof.at, made.roof.sums])].map((v) => v.buffer as ArrayBuffer));
     }
     return T.want.length > 0 || this.doing !== null;
   }
