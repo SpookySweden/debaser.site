@@ -1,4 +1,4 @@
-# THE FLEET: GitHub's own computers run our tests (public repo: free, 20 at once, 4 processors and 16 GB each).
+# THE FLEET: GitHub's own computers run our tests (public repo: free, 40 at once, 4 processors and 16 GB each).
 # scripts/fleet.cjs pushes a throwaway branch fleet/<group>-<time> whose .github/fleet.json lists the commands, one job each.
 # No secret is ever used here, and the logs are public: never add one.
 name: fleet
