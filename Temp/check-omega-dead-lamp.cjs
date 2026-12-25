@@ -24,6 +24,8 @@
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
 const LIB = 'app/lib/backdrops/', V = `${LIB}starfieldplus/nebula/volume.ts`, LIVE = `${LIB}starfieldplus/nebula/live.ts`, H = `${LIB}starfieldplus/nebula/helper.ts`, M = `${LIB}starfieldplus/nebula/march.ts`, KEPT = `${LIB}starfieldplus/nebula/kept.ts`, D = `${LIB}cyclical/dead-lamps.ts`;
 const PLANTS = {
+  strips: ['STRIPES', 'app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const COARSE = { finer: 1 };', 'export const COARSE = { finer: 0 };'],
+  grey: ['STRIPES', 'app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const fair = (k * 40503 + does * 25717) & 0xffff;', 'const fair = 32768;'],
   everyend: ['BOOK', D, 'if (end !== END.ring && end !== END.bared) return 0;', 'if (end === 99) return 0;'],
   atonce: ['BOOK', D, '* rises *', '* 1 *'],
   eats: ['BIT', V, '  const lamps = guests.length === 0 ? v.lamps : [...v.lamps, ...guests];', '  const lamps = [...v.lamps, { x: 0.9, y: 0, z: 0, heat: 1, power: 1e-6 }];'],
@@ -106,6 +108,15 @@ if (process.argv.includes('--plants')) {
       for (const to of [0.03, 0.05, 0.11, 0.2, 0.21, 0.5, 0.62, 0.97, 1]) { KP.turnSlowly(a, b, 8, at, to, 0); at = to; const want = 240 - 192 * to; let sum = 0; const slant = new Map(); a.over.forEach((c, o) => { const v = c & 255; sum += v; far = Math.max(far, Math.abs(v - want)); const q = ((o % w) * 7 + Math.floor(o / w) * 3) >> 3; for (const line of [q, `r${Math.floor(o / w)}`, `c${o % w}`]) { const s = slant.get(line) ?? [0, 0]; s[0] += v; s[1] += 1; slant.set(line, s); } }); for (const [, [s, n]] of slant) if (n > 40) lines = Math.max(lines, Math.abs(s / n - sum / (w * h))); }
       const done = a.under.every((c, o) => c === b.under[o]) && a.over.every((c, o) => c === b.over[o]); good &&= done && far < 192 / 8 + 3 && lines < 10; said.push(`${w} by ${h}: a dot ${far.toFixed(0)} from where it should be at most, a line ${lines.toFixed(1)}${done ? '' : ', NOT THERE AT THE END'}`); }
     claim('EVEN', good, `from 240 to 48 in eight rounds, unevenly told: ${said.join('; ')} (27 and 10 at most, and all of it there at the end)`);
+  }
+  if (wants('STRIPES')) {
+    // (A coarse picture's dots are some five cells wide: turned in runs side by side they were level bars, and in small steps rounded one way the gas went grey: NEBULA LOOK, 2026-12-25.)
+    const KP = L.of('starfieldplus/nebula/kept.ts'), [w, h] = [40, 40], ink = ([r, g, b]) => (0xff << 24) | (b << 16) | (g << 8) | r, [A, B] = [[60, 20, 30], [20, 12, 10]], tile = (c) => ({ w, h, under: new Int32Array(w * h).fill(ink(c)), over: new Int32Array(w * h).fill(ink(c)) }), a = tile(A), b = tile(B), said = []; let [at, good] = [0, true];
+    // (A little in every picture, as the page does it: told in one go no step is small.)
+    for (const to of [0.19, 0.45, 0.7]) { while (at < to) { const next = Math.min(to, at + 1 / 400); KP.turnSlowly(a, b, 8, at, next, 0); at = next; } const v = Array.from(a.over, (c) => c & 255), mean = [0, 8, 16].map((q) => a.over.reduce((z, c) => z + ((c >>> q) & 255), 0) / (w * h)), off = Math.max(...mean.map((m, k) => Math.abs(m - (A[k] + (B[k] - A[k]) * to)))); let [side, down] = [0, 0];
+      for (let y = 0; y < h - 1; y += 1) for (let x = 0; x < w - 1; x += 1) { side += Math.abs(v[y * w + x + 1] - v[y * w + x]); down += Math.abs(v[(y + 1) * w + x] - v[y * w + x]); }
+      const like = down > 0 ? side / down : 0; good &&= off < 1.5 && like > 0.7 && like < 1.4; said.push(`at ${to}: ${off.toFixed(2)} from its colour, ${like.toFixed(2)} times as unlike sideways as downward`); }
+    claim('STRIPES', good, `a coarse picture on its way from one light to another: ${said.join('; ')} (1.5 at most; 0.7 to 1.4)`);
   }
   if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY', 'ENDS', 'RESTS', 'SPREAD', 'BENT', 'CLICKS'].some(wants)) {
     // (`star`: the guest stands there, and the cloud's own suns are out.)
