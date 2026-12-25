@@ -6,7 +6,7 @@ import { LETTER, wordCells, wordWidth } from './map-words';
 import { KIND_IDS, patchIndexOf, PLACE_IDS, placesOf } from './places';
 import { H, W } from './rails';
 import { lyWords } from './readout';
-import { holesShown, UNIVERSE_LY, type CyclicalState } from './sim';
+import { CYCLICAL_CLOCK, holesShown, UNIVERSE_LY, type CyclicalState } from './sim';
 import { distanceShare } from './width-words';
 
 /**
@@ -14,6 +14,7 @@ import { distanceShare } from './width-words';
  * the web had a black screen and nothing to say where to go. So HOME's dotted line at the screen's edge points to the nearest lit
  * galaxy instead, with what it is and how far beside it; before any is lit, to the nearest thread. It stands while nothing lit is on
  * the screen, and goes when something is. A dotted line and type, in the theme's moon-ink: no drawing (art.md).
+ * It never flashes up (`STAYS`): it comes once it has been right for half a second, and then stands a second at least.
  *
  * Luke has poor eyesight: the letters are never under `WORDS.tall` (but in a window too narrow for them), and they keep off the screen's middle, the pointer and what
  * the hover says beside it, the black holes, the bars, the ruler, and the corner's label.
@@ -116,11 +117,44 @@ function between(env: EngineEnv): Rect {
 /** Where the words may stand by the line, best first: which side, and how far along it from its middle, as a share of it. */
 const PLACES = [0, 0.5, -0.5, 1, -1].flatMap((on) => [[1, on], [-1, on]]);
 
-/** Which of them they stood at last. */
+/** Which of them they stood at last: tried first, so that they don't hop. At rest it is forgotten at each whole second of the clock (`named`), so that how one came doesn't matter. */
 const STOOD = new WeakMap<CyclicalState, (typeof PLACES)[number]>();
 
-/** The line and its words now, or null. `cell`: how many screen pixels a cell is. */
-export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): LightWay | null {
+/**
+ * Milliseconds of the page's clock: how long a galaxy must have been the one to point at before its name comes, how long a name stands at least,
+ * and after how long without a picture (a page that was hidden) all this begins again. A second after the last change nothing is left of what was before.
+ */
+export const STAYS = { right: 500, least: 1000, lost: 1000 };
+/** `dot`: the galaxy named since `came` (-1: none). `next`: the one to point at since `since`. `tick`: the step it was last asked in, at the moment `at`. `x`, `y`, `z`: the view it had. */
+type Stays = { cycle: CyclicalState['cycle']; tick: number; at: number; dot: number; came: number; next: number; since: number; x: number; y: number; z: number };
+const NAMED = new WeakMap<CyclicalState, Stays>();
+/** The galaxy named now, `to` being the one to point at: it still, or the one before it for a moment more, or none yet. */
+function named(state: CyclicalState, env: EngineEnv, to: ReturnType<typeof wayTo>): ReturnType<typeof wayTo> {
+  const { cycle, rails, tick } = state;
+  const { cam } = state.root;
+  const now = CYCLICAL_CLOCK.now();
+  const next = to?.dot ?? -1;
+  let own = NAMED.get(state);
+  if (own === undefined || own.cycle !== cycle || now < own.at || now - own.at > STAYS.lost) NAMED.set(state, (own = { cycle, tick: -1, at: now, dot: -1, came: 0, next, since: now, x: cam.x, y: cam.y, z: cam.z }));
+  // (One step drawn twice is the same picture twice.)
+  if (own.tick !== tick) {
+    if (own.next !== next) Object.assign(own, { next, since: now });
+    if (own.dot !== next && (own.dot < 0 || now - own.came >= STAYS.least)) {
+      if (next < 0) own.dot = -1;
+      else if (now - own.since >= STAYS.right) Object.assign(own, { dot: next, came: now });
+    }
+    // (Half a cell is no movement.)
+    if (Math.hypot(nearOn(cam.x - own.x, W), nearOn(cam.y - own.y, H)) * cam.z * env.w > 0.5 || Math.abs(cam.z / own.z - 1) * env.w > 1) Object.assign(own, { x: cam.x, y: cam.y, z: cam.z });
+    else if (Math.floor(now / STAYS.least) !== Math.floor(own.at / STAYS.least)) STOOD.delete(state);
+    Object.assign(own, { tick, at: now });
+  }
+  const { dot } = own;
+  if (dot < 0 || dot === next) return dot < 0 ? null : to;
+  return { dot, lit: cycle.ignite[dot] <= rails.f, dx: nearOn(rails.matterX[dot] - cam.x, W), dy: nearOn(rails.matterY[dot] - cam.y, H) };
+}
+
+/** The line and its words, or null. `cell`: how many screen pixels a cell is. `stays`: as drawn, never for a moment only (else as it is right now). */
+export function lightWay(state: CyclicalState, env: EngineEnv, cell: number, stays = false): LightWay | null {
   const { w, h } = env;
   const open = between(env);
   const cells = (px: number): number => Math.ceil(px / cell);
@@ -135,7 +169,8 @@ export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): Li
   const label = sandbox ? { x0: 0, y0: 0, x1: cells(CLEAR.wide), y1: room.y0 } : { x0: 0, y0: room.y1, x1: cells(CLEAR.wide), y1: h };
   // (Under SANDBOX's strip nothing is seen.)
   if (sandbox) open.y1 = room.y1;
-  const to = wayTo(state, env, open, room, label);
+  const right = wayTo(state, env, open, room, label);
+  const to = stays ? named(state, env, right) : right;
   if (to === null) return null;
   const far = Math.hypot(to.dx, to.dy) || 1;
   const [ux, uy] = [to.dx / far, to.dy / far];
@@ -230,7 +265,8 @@ function clearOfLine(box: Rect, way: { x: number; y: number; ux: number; uy: num
 
 /** Drawn over the web (`map-marks.ts` `drawMapMarks`), each cell with a dark edge where the ground is bright. */
 export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number): void {
-  const way = lightWay(state, env, cell);
+  // (Motion off, the picture is one still after another: each says what is right in it.)
+  const way = lightWay(state, env, cell, env.still !== true);
   if (way === null) return;
   const { w, h } = env;
   const ink = dye(palette, 'moon-ink');

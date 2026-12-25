@@ -7,7 +7,10 @@
  *      middle, of the pointer and its hover label, and of the bars;
  *   3. it goes when something lit is on the screen: on the whole web, and on that galaxy once you get there;
  *   4. before any galaxy is lit it points at the nearest thread instead, and says so; at the hour's end, with nothing left, it is gone;
- *   5. with HOME switched on there is none (HOME's own line has the edge).
+ *   5. with HOME switched on there is none (HOME's own line has the edge);
+ *   6. it never flashes up: in a slow drag where it is right for one to three pictures only, and then on into a void, every line drawn stands a second at least
+ *      and comes only where it has been right for half a second; one step drawn twice is the same picture twice; and of two who come at different moments
+ *      both see the same line a second after arriving, once the view rests.
  * Pictures are read, not the code's own answers: every cell the marks change, by colour.
  * Seen red: `--plants` turns, drops or misplaces it, one plant at a time, and each must fail. (The first red was the code before it was
  * written.)
@@ -33,6 +36,10 @@ const PLANTS = {
   'under the corner\'s label': ['label: 232', 'label: 60'],
   'gone while it is hidden': ['&& !within(label, x, y)', ''],
   'little windows forgotten': ['if (best !== null) {', 'if (false) {'],
+  'flashing up': ['const to = stays ? named(state, env, right) : right;', 'const to = right;'],
+  'words where they were': [' STOOD.delete(state);', ';'],
+  'gone too soon': ['now - own.came >= STAYS.least', 'true'],
+  'each drawing by itself': ['if (own.tick !== tick) {', 'if (true) {'],
   'words small': ['WORDS.tall / (LETTER.h * cell)', '1 / (LETTER.h * cell)'],
 };
 const plantAt = process.argv.indexOf('--plant');
@@ -146,6 +153,16 @@ function rollIn(state, place) {
 }
 /** What the marks put on the picture: the line's cells and the words', by their colours. */
 function marks(state, env) {
+  // (A name comes once it has been right for half a second: so this moment is drawn as if in three pictures before it, the web standing still.)
+  const { root } = state.cosmos;
+  const [cam, moment] = [{ ...root.cam }, now];
+  for (const before of [1200, 600, 0]) {
+    engine.step(state, VALUES, env);
+    [root.cam, root.camTo] = [{ ...cam }, { ...cam }];
+    now = moment - before;
+    engine.render(state, VALUES, new Uint32Array(w * h), PALETTE, env);
+    now = moment;
+  }
   const px = new Uint32Array(w * h);
   engine.render(state, VALUES, px, PALETTE, env);
   MM.MAP_MARKS.on = false;
@@ -339,6 +356,67 @@ if (holed < 3) throw new Error(`2: only ${holed} views had a black hole in them:
   if (LW.lightWay(state.cosmos, newEnv(), CELL) !== null) throw new Error('2: that galaxy is not in view');
   const way = LW.lightWay(state.cosmos, newEnv({ solids: [...BARS, box] }), CELL);
   claim(3, way !== null && way.words.every((t) => !hits(box, { x0: t.x, y0: t.y, x1: t.x + MW.wordWidth(t.text) * way.size, y1: t.y + 5 * way.size })), 'a lit galaxy under an open window: the line stands, and no words are behind the window');
+}
+// 6. Never for a moment only. The hand's place goes by the clock, so that everybody who comes has the same view at the same moment.
+{
+  const LW = mod('cyclical/light-way');
+  // (Three cells every sixtieth of a second: two seconds in, nothing lit is on the screen for one picture. `INTO`: then on into a void, and at rest there from 4.5 s. `PAST`: then over a void that is passed in 1.3 s.)
+  const INTO = { x: 0.6085, y: 0.3, z: 14, rests: 4.5 };
+  const PAST = { x: 0.5506, y: 0.38, z: 10, rests: Infinity };
+  const cam = ({ x, y, z, rests }, s) => ({ x: (x + ((Math.min(s, rests) - 2) * 180) / (w * z) + 1) % 1, y, z, lift: 0 });
+  const env = newEnv({ solids: [] });
+  const began = C.CYCLE_EPOCH + CYCLE * 3_600_000 + 31 * 60_000;
+  const inkOf = (cosmos, how) => E.mix(cosmos.ground === 0 ? E.pixel(0, 0, 0) : cosmos.ground, E.dye(PALETTE, 'moon-ink'), how);
+  const picture = (state) => { const px = new Uint32Array(w * h); engine.render(state, VALUES, px, PALETTE, env); return px; };
+  /** Somebody who comes `from` seconds in and stays until `to`: at each picture whether the line is right just then, and the cells it and its words are drawn on. */
+  const visit = (drag, from, to, fps, twice = false) => {
+    now = began + from * 1000;
+    const state = engine.init(env, VALUES);
+    const { cosmos } = state;
+    const seen = [];
+    let others = 0;
+    for (let k = 0; from + k / fps <= to + 1e-9; k += 1) {
+      const s = from + k / fps;
+      now = began + s * 1000;
+      cosmos.root.cam = cam(drag, s);
+      cosmos.root.camTo = cam(drag, s);
+      engine.step(state, VALUES, env);
+      cosmos.root.cam = cam(drag, s);
+      const px = picture(state);
+      const [ink, wordInk] = [inkOf(cosmos, MM.MARK_INK.edge), inkOf(cosmos, MM.MARK_INK.home)];
+      const line = [];
+      const words = [];
+      for (let c = 0; c < px.length; c += 1) if (px[c] === ink) line.push(c); else if (px[c] === wordInk) words.push(c);
+      seen.push({ s, dot: LW.lightWay(cosmos, env, CELL)?.dot ?? -1, line: line.length >= 12 ? `${line} ${words}` : '' });
+      // (The same step a little later: only the line is asked, the rest of the sky has checks of its own.)
+      if (twice) { now += 100; if (picture(state).some((p, c) => (p === ink) !== (px[c] === ink))) others += 1; }
+    }
+    return { seen, others };
+  };
+  const runsOf = (list, on) => { const out = []; let first = null; for (const one of list) { if (on(one)) first ??= one.s; else if (first !== null) { out.push({ from: first, long: one.s - first }); first = null; } } return out; };
+  for (const [name, drag, fps] of [['into a void', INTO, 60], ['into a void', INTO, 24], ['past a void', PAST, 60]]) {
+    const what = `dragged ${name}, ${fps} pictures a second`;
+    const { seen, others } = visit(drag, 0, 7, fps, true);
+    const right = runsOf(seen, (one) => one.dot >= 0);
+    const drawn = runsOf(seen, (one) => one.line !== '');
+    if (fps === 60) claim(6, right.some((r) => r.long < 0.06), `${what}: there is a place where it is right for a moment only (${right.map((r) => r.long.toFixed(2)).join(', ')} s)`);
+    if (drag === PAST) claim(6, drawn.length > 0, `${what}: a line comes, and goes`);
+    claim(6, drawn.every((r) => r.long >= 0.98), `${what}: every line stands a second at least (${drawn.map((r) => r.long.toFixed(2)).join(', ') || 'none went'})`);
+    const early = seen.filter((one, k) => one.line !== '' && (k === 0 || seen[k - 1].line === '') && seen.some((was) => was.s <= one.s && was.s >= one.s - 0.45 && was.dot < 0));
+    claim(6, early.length === 0, `${what}: none comes before it has been right for half a second (${early.map((one) => one.s.toFixed(2)).join(', ')})`);
+    claim(6, others === 0, `${what}: one step drawn twice is the same line twice (${others} are not)`);
+    if (drag !== INTO) continue;
+    claim(6, seen.at(-1).line !== '', `${what}: at rest in the void the line stands`);
+    // (Arriving at eight moments of the drag and after it, beside the one who was there all along: a second later, and never sooner than a second after the view came to rest.)
+    const apart = [];
+    for (const from of [0, 1.9, 2.5, 3.2, 3.7, 4.2, 4.6, 5.3]) {
+      const at = Math.max(from + 1, drag.rests + 1);
+      const mine = visit(drag, from, at, fps).seen.at(-1);
+      const theirs = seen.reduce((a, b) => (Math.abs(b.s - at) < Math.abs(a.s - at) ? b : a));
+      if (mine.line !== theirs.line) apart.push(`${from}: ${mine.line === '' ? 'none' : 'a line'} against ${theirs.line === '' ? 'none' : 'a line'}`);
+    }
+    claim(6, apart.length === 0, `${what}: a second after arriving everybody has the same line (${apart.join('; ')})`);
+  }
 }
 // 5. HOME on: asked of the same code in a run of its own.
 if (plantAt < 0 && red === 0) {
