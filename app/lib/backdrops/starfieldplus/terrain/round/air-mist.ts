@@ -44,7 +44,7 @@ void main() {
   }
   float much = 1.0 - exp(-1.15 * all); /* (Laid on in the screen's own steps, where half of a light looks like less than half.) */ vec3 ink = all > 0.0 ? pow(light / all, vec3(1.0 / 2.2)) : vec3(0); oC = vec4(ink * much, much);
   /* THE PLAIN VEIL: so much of it as hangs in shade has the sky's blue alone. */
-  if (!sky && off > 1000.0 && dark > 0.0) { w = inLand(way * end); float sea = -uFarBase - dot(w.xy, w.xy) / ${f1(2 * RADIUS)}; vec3 e = inLand(vec3(0)), v = oneVeil(max(0.0, e.z + uFarBase) * 0.001, max(0.0, w.z - sea) * 0.001, off * 0.001), up = normalize(uGz.xyz); float across = 1.0 - dot(way, up) * dot(way, up), a = dot(v, vec3(0.3333)) * dark * min(1.0, end / off) * smoothstep(1000.0, 1800.0, off) * uShadeOn_; oC = oC + (1.0 - oC.a) * a * vec4(mix(uRound, uThere, across * across) * vec3(0.5, 0.58, 0.72), 1); }
+  if (!sky && off > 1000.0 && dark > 0.0) { w = inLand(way * end); float sea = -uFarBase - dot(w.xy, w.xy) / ${f1(2 * RADIUS)}; vec3 e = inLand(vec3(0)), v = oneVeil(max(0.0, e.z + uFarBase) * 0.001, max(0.0, w.z - sea) * 0.001, off * 0.001), up = normalize(uGz.xyz); float across = 1.0 - dot(way, up) * dot(way, up), a = dot(v, vec3(0.3333)) * dark * min(1.0, end / off) * smoothstep(1000.0, 1800.0, off) * uShadeOn_; oC = oC + (1.0 - oC.a) * a * vec4(mix(uRound, uThere, across * across) * vec3(0.72, 0.8, 0.95), 1); }
 }`.replace('uniform float uMuch;', 'uniform float uMuch, uShadeOn_;');
 /** Laid on the picture: of the four told round a cell those count that are as far off as it is, so no mist lies over a near slope's edge. */
 const LAYF = `${HEAD}uniform sampler2D uAir, uDepth; out vec4 oC;

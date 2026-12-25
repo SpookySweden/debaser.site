@@ -2,12 +2,12 @@
  * THE GREAT SHADOW (docs/lanes/great-shadow/BRIEF.md): how far the eye opens to what lies in shade.
  *
  * Who stands in a hill's shade sees into it, for his eye has opened; who stands on lit ground sees the same shade darker. So the sky's light on the land counts for more, the more of the land round the eye lies in shade: `SHADED` times where all of it
- * does, `LIT` where none does. Where the sun falls the sky gets `LIT` in any case, and the sun's own light a share, `GOLD`, of what the sky was spared: else the sky's blue would wash the low sun's gold off the lit half (`opened` in shade-words.ts). The edge between the two stays where it is. One number a picture. (1.88 and not the 1.6 that level open shade would want: in a valley the land itself hides a part of the sky.) Which places lie in shade is told here on the thread, by walking the ladder's own heights toward the sun: nothing is asked of the card.
+ * does, `LIT` where none does. Where the sun falls the sky gets `LIT` in any case, and the sun's own light a share, `GOLD`, of what the sky was spared: else the sky's blue would wash the low sun's gold off the lit half (`opened` in shade-words.ts). The edge between the two stays where it is. One number a picture. (1.92 and not the 1.6 that level open shade would want: in a valley the land itself hides a part of the sky.) Which places lie in shade is told here on the thread, by walking the ladder's own heights toward the sun: nothing is asked of the card.
  */
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Square, type Three } from './squares';
 
-export const SHADED = 1.88, LIT = 1.1;
-export const GOLD = 0.4;
+export const SHADED = 1.92, LIT = 1.1;
+export const GOLD = 0.3;
 /** Places asked, how far round the eye they lie (metres; from higher up as far as it is high), how many of them in a picture; seconds the eye takes. */
 const PLACES = 16, ROUND = 500, TURN = 2, SECONDS = 1;
 /** The levels a walk reads its heights from: near the place, and farther along. */
