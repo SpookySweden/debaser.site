@@ -34,10 +34,11 @@ export const CONSTITUTIONS: readonly Constitution[] = [
 ];
 
 /**
- * What a browser with no choice stored gets, and what an unknown stored id falls back to: LIQUID GLASS since 2026-12-01 (R1201-34;
+ * What a browser with no choice stored gets, and what an unknown stored id falls back to: ORIGINAL since 2026-12-25 (Luke, 2026-12-25: "make my accounts 'sweden' site preferances the default now";
+ * a material somebody picked stays theirs). LIQUID GLASS from 2026-12-01 (R1201-34;
  * Luke, of his own settings: "default them for all users", "The look only", "Everyone once"). ORIGINAL before.
  */
-export const DEFAULT_CONSTITUTION: ConstitutionId = 'glass';
+export const DEFAULT_CONSTITUTION: ConstitutionId = 'original';
 
 /** What a browser that can't wear a material shows whatever is chosen (`constitutionFallback`): the site as it was made. */
 export const PLAIN_CONSTITUTION: ConstitutionId = 'original';

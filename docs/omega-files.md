@@ -216,6 +216,24 @@ river's low banks and reeds lie, `grown/fire-grown.ts` lets the fire's helper th
 **With five more (LANDS TOGETHER 2, 2026-12-24, off):** seas that shrink, beds and cuts, ice, deltas, reefs. The order of causes and who asks whom: `docs/lanes/lands-together-2/CAUSES.md`, one table, each line with a claim in `Temp/check-lands-together-2.cjs`.
 **Whoever wants to know the land at a place asks `terrain/land-at.ts`** (`landAt`: height, slope, kind, water, ice, river; `heightOf`: the height alone; `rockAt`, `inkOfBed`: the bed of its rock) and nothing under it. It is the tiles' own reading (`readPlace` in `tiles.ts`), so it says what is drawn.
 
+## Into a gas world (2026-12-25)
+
+One switch, off: `GAS_WAY.on` in `starfieldplus/gas/way.ts` (off: today's striped disc, cloud tops and stop, cell for cell). On, a gas world has one drawer from the ball seen whole to where no light is left. The facts it
+goes by: `docs/lanes/gas-world/FACTS.md`; what isn't right yet: `REPORT.md` beside it.
+
+| File in `starfieldplus/gas/` | What it does |
+|---|---|
+| `way.ts` | the switch; how high the camera stands for a roll (`heightAt`), how deep the way is (`DEEP`) |
+| `grow.ts`, `curls.ts` | pure: a world's air grown (its belts by its turning, `beltsOf`; its storms by whirls eating each other), and the square of stirred air that makes its edges finer. No built-in sines: the same in every browser |
+| `helper.ts`, `boot.ts`, `hand.ts`, `gas.worker.ts` | the helper thread that grows it (5 to 8 s), its page side, and the thread's own |
+| `skin.ts` | the air at every nearness: the whole map, and ten windows round the camera, each twice as fine, filled a few rows a picture; how high each square stands (two sheets, a step between, the towers' heads: `TOWER_GRID`) and the sun on it, long shadows and all, worked out once a square (`lightRow`) |
+| `looks.ts` | which clouds a world has: by its warmth (`cyclical/variety.ts` `warmthAt`, the EDIT card's own) and its size; and those in the world's own colour, the page's ink for it (`dyedBy`) |
+| `draw.ts` | the drawer: the ball and its tops, its haze, its ring and that one's shadow (`ringLets`), its lightning; every cell of a picture, by a small painter for each kind of block (keep them small: in one piece the browser kept throwing its quick version away) |
+| `near.ts` | the clouds round one: heaps of round heads seen once as a ring of columns, looked up as the camera moves (`lookAll`), one ring passing into the next; a cloud's folds, round swellings on swellings (`heapOf`) |
+| `live.ts` | what the page asks: `drawGasWorld` (`draw-bodies.ts`), `gasDistance` and `goesIn` (`step-visit.ts`, `framing.ts`), `gasSaid` (the corner's words: `readout.ts` `GAS_WORDS`) |
+
+Proof: `Temp/check-omega-gas-way.cjs` (`--plants`); its times in a browser `Temp/gas-way/browser.cjs`, one stretch rolled over and over `rolling.cjs`; before and after `beside.cjs`, the page's own worlds `worlds.cjs`; the bench `bench.cjs`, the page in stills `page.cjs`, the film `film.cjs`, all there.
+
 ## Galaxies meeting on the map (2026-12-23)
 
 The hour's great collisions, drawn where they happen, true to size. One switch: `MEET.on` in `cyclical/pair-map.ts` (off: the map as it was, cell for cell). What the
@@ -278,7 +296,7 @@ From a point to the map one world: over 40 cells of radius the card draws the ba
 | File | What it does |
 |---|---|
 | `starfieldplus/terrain/round/afar.ts` | the small sheet (`smallSheet`: level 0 halved by its shares to 64, 32, 16, 8 a face) and the small ball (`drawAfar`); inks, lights and air read out of `paper.ts` and `one-air.ts` |
-| `fly-the-land-on.ts` | `afar` (who draws, and the card's ball read back into the page's cells at its turn), `small`, `ink` (a point's colour), `litOver` (for which place the light is told), levels 0 to 3 with the map's inks |
+| `fly-the-land-on.ts` | `afar` (who draws, and the card's ball read back into the page's cells at its turn), `small`, `ink` (a point's colour), `litOver` (for which place the light is told), any other living world wholly by the record's helpers |
 | `public/land/small.bin`, `inks.bin` | the prepared world's small sheet (19 KB, fetched first); the inks of its squares of levels 2 and 3 on the way down (189 KB). Made by `Temp/fly-the-land/pack.cjs --small`, `--inks` |
 
 Hooks: `terrain/globe.ts` `drawOnce` (one question at its head), `draw-bodies.ts` (which world, from 2.5 cells on), `own-ink.ts`, `draw-open.ts`, `draw-worlds.ts` (the point's colour).

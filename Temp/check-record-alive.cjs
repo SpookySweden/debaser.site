@@ -5,6 +5,8 @@
  *   DIES     one helper dies half way: the other brings all of them, the same
  *   LOST     both gone: what was there stays, the rest is null (the parent is drawn), nothing throws; one gone: the other is told
  *   DEAD     from 5 km, with helpers that never answer: cell for cell the parents' picture, no hole
+ *   NEW      the ball of a world that has no file: all 102 squares come, none twice, and by two helpers they are to the last bit what one alone tells
+ *   WASTE    the 224 squares of a view, levels 4 to 7: hardly any land is let go and grown again (some 440 pieces are needed; 650 at the most)
  *   FILE     the prepared world's two files give back every ink and every share, and are not over 1.1 MB
  *   PAGE     the page's own part: under 1 ms a picture in 999 of 1,000, with 60 squares wanted and one coming in every tenth picture (six a second, more than two helpers make)
  *   OFF      nothing of it is reached by a plain import from the helper or the page: without the key no file more, no line opened, nothing held
@@ -26,6 +28,8 @@ const CLAIMS = {
     a.all[0].onerror({}); ok(a.all[0].ended && L.failed === null, 'one gone: it goes on'); ok(a.all[1].said.some((m) => m.type === 'record-alone'), 'the other is told'); L.ask(['4/0/4/4', '5/0/16/16']); ok(a.all[1].said.at(-1).type === 'record-want' && a.all[1].said.at(-1).got[0] === Infinity, 'and asked on'); a.all[1].onmessage({ data: { type: 'record-failed', why: 'an error' } }); ok(L.failed === 'an error', 'both gone: it says why'); L.ask(['4/0/4/4']); ok(L.get(3, 0, 1, 1) === S && L.get(4, 0, 4, 4) === null, 'what was there stays, the rest is null'); return [bad.length === 0, bad.length ? `not so: ${bad.join('; ')}` : 'one gone, both gone: nothing throws, nothing empty is handed out'];
   },
   async DEAD(plant) { return run('dead.cjs', plant ? ['--empty'] : []); },
+  async NEW(plant) { const a = plant ? ['--plant', plant] : [], [p, q] = await Promise.all([run('ball-new.cjs', ['ocean:1', ...a]), run('ball-new.cjs', ['ocean:1', '--one'])]), w = (t) => t.trim().split(' ').pop(); return [p[0] && q[0] && w(p[1]) === w(q[1]), `${p[1]} || one alone: ${w(q[1])}`]; },
+  async WASTE(plant) { const [ok, t] = await run('view.cjs', ['4567', ...(plant ? ['--plant', plant] : [])]), n = +(/(\d+) pieces grown/.exec(t)?.[1] ?? 1e9), all = /(\d+) of (\d+) squares/.exec(t); return [ok && n <= 650 && all !== null && all[1] === all[2], t]; },
   async FILE(plant) { const [ok, t] = await run('pack.cjs', ['--look', ...(plant ? ['--plant', plant] : [])]), kb = [...t.matchAll(/(\d+) KB/g)].reduce((s, m) => s + +m[1], 0); const size = ['paper.bin', 'shares.bin'].reduce((s, f) => s + fs.statSync(path.join(ROOT, 'public/land', f)).size, 0) / 1e6; void kb; return [ok && size < 1.1, `${size.toFixed(2)} MB; ${t.split(' | ').pop()}`]; },
   async PAGE(plant) { const all = [CLAIMS.page(plant), CLAIMS.page(plant), CLAIMS.page(plant)], at = [0, 1, 2].map((k) => Math.min(...all.map((v) => v[k]))); /* (The quietest of three: another program beside it only ever adds.) */ return [at[2] < 1, `${at[0].toFixed(3)} ms a picture in the middle, ${at[1].toFixed(3)} one in twenty, ${at[2].toFixed(3)} one in a thousand`]; },
   page(plant) {
@@ -46,13 +50,15 @@ const PLANTS = [
   { red: 'DIES', what: 'what the dead one had in hand is waited for', plant: "record-helper.ts|||{ mate = null; theirs.clear(); }|||{ mate = null; }" },
   { red: 'LOST', what: 'the other is not told', plant: "for (const o of left) o.postMessage({ type: 'record-alone' });|||" },
   { red: 'DEAD', what: 'an empty square handed out before it is made', plant: 'empty' },
+  { red: 'NEW', what: 'a face handed over without its rivers', plant: 'record-helper.ts|||made.takeFace(m.face, m.told, m.courses)|||made.takeFace(m.face, m.told, new Float32Array(0))' },
+  { red: 'WASTE', what: 'made in whatever order they are asked for', plant: 'record-helper.ts|||goals = inTurn(m.names.filter((n) => !sent.has(n)));|||void inTurn; goals = m.names.filter((n) => !sent.has(n));' },
   { red: 'FILE', what: 'the rim two neighbours tell apart forgotten', plant: 'odd[k * 3] === mine|||odd[k * 3] === -1' },
   { red: 'PAGE', what: 'a copy handed out at every asking', plant: 'this.squares.set(name, S); return S;|||this.squares.set(name, S); return structuredClone(S);' },
   { red: 'OFF', what: 'a plain import in the helper', plant: "import type { ToRecord } from './record-helper';|||import { makeRecordHand, type ToRecord } from './record-helper'; export const kept = makeRecordHand;" },
 ];
 (async () => {
   let red = 0; const want = (n) => !only || only.includes(n), t0 = Date.now();
-  if (!args.includes('--plants')) for (const group of [['LOST', 'PAGE', 'OFF'], ['FILE'], ['SAME'], ['ORDER'], ['DIES', 'DEAD']]) await Promise.all(group.filter(want).map(async (n) => { let r; try { r = await CLAIMS[n](); } catch (e) { r = [false, String(e.stack).slice(0, 400)]; } if (!r[0]) red += 1; console.log(`${r[0] ? 'holds' : 'RED  '} ${n}: ${r[1]}`); }));
+  if (!args.includes('--plants')) for (const group of [['LOST', 'PAGE', 'OFF'], ['FILE'], ['SAME'], ['ORDER'], ['DIES', 'DEAD'], ['WASTE'], ['NEW']]) await Promise.all(group.filter(want).map(async (n) => { let r; try { r = await CLAIMS[n](); } catch (e) { r = [false, String(e.stack).slice(0, 400)]; } if (!r[0]) red += 1; console.log(`${r[0] ? 'holds' : 'RED  '} ${n}: ${r[1]}`); }));
   else for (const p of PLANTS.filter((v) => want(v.red))) { let r; try { r = await CLAIMS[p.red](p.plant); } catch (e) { r = [null, String(e).slice(0, 300)]; } const seen = r[0] === false; if (!seen) red += 1; console.log(`${seen ? 'seen red' : 'NOT SEEN'} ${p.red}, ${p.what}: ${r[1].slice(0, 300)}`); }
   console.log(red ? `${red} not as it must be` : 'all as it must be', `(${((Date.now() - t0) / 1000).toFixed(0)} s)`); process.exit(red ? 1 : 0);
 })();

@@ -490,6 +490,9 @@ export function drawBodies(f: AddBodies) {
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
     // (INSIDE A STORM: a giant under thick cloud is drawn a row in eight: `veil.ts`. Not while one rung ripples over another.)
     const veil = INSIDE.on && deck === GAS_DECK && state.features.omega && (entry === null || rippleOf(entry, state.clock) >= 1) ? veilOf(state.storms, w, h, state.clock) : null;
+    // (A WORLD FROM AFAR: with FLY THE LAND's key a world whose land it draws is its small ball from 2.5 cells on, followed or not.)
+    const its = LAND.hand === null || s.kind[n] !== 1 || s.system[n] < 0 ? null : state.terrain.worlds.get(`${s.system[n]}:${(s.which[n] - 1) % 16}:-1`);
+    const afar = !terraHere && !!its && LAND.hand?.small(its, { r, away, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: spun, tilt: s.tilt[n], frame, palette: landPalette(palette) }) === true;
     // INTO A GAS WORLD (`gas/`, `GAS_WAY.on`): one drawer from ball to deep, in place of the disc, its night, its weather, its cloud tops and its air.
     let gassy = false;
     const drawPlanet = (close: boolean) => {
@@ -512,9 +515,7 @@ export function drawBodies(f: AddBodies) {
       // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
       // disc, night side, ground and clouds, from tiles), in place of the four draws below. Gas giants and anomalies keep
       // today's (`terrainWorld` gives none for them), as does every planet with the gate off.
-      // (A WORLD FROM AFAR: with FLY THE LAND's key a world whose land it draws is its small ball from 2.5 cells on, followed or not.)
-      const its = LAND.hand === null || s.kind[n] !== 1 || s.system[n] < 0 ? null : state.terrain.worlds.get(`${s.system[n]}:${(s.which[n] - 1) % 16}:-1`);
-      const world = !terraHere && its && LAND.hand?.small(its, { r, away, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: spun, tilt: s.tilt[n], frame, palette: landPalette(palette) }) ? its : close && (state.features.terrain || TERRAIN.on) && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
+      const world = afar && its ? its : close && (state.features.terrain || TERRAIN.on) && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
       if (world !== null) {
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
@@ -587,7 +588,8 @@ export function drawBodies(f: AddBodies) {
       if (ringDots) drawRing(pixels, state, n, ring, size, false, close);
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);
-    if (terraHere) drawPlanet(true);
+    // (A WORLD FROM AFAR: nothing changes on the way to such a world, so no ripple with its pale front runs over it.)
+    if (terraHere || afar) drawPlanet(true);
     else if (GAS_WAY.on && part < 1 && entry !== null && entry.from >= 1 && level >= 1 && own && s.bands[n] > 0) drawPlanet(true); // (No seam runs over a world whose look hasn't changed.)
     else if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
     else drawPlanet(level >= 1);

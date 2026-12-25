@@ -24,7 +24,7 @@ const VIEWS = {
 for (const n of [1, 2, 3]) for (const [v, up] of [['high', 160], ['low', 17]]) VIEWS[v + n] = (C, q) => F.eyeAt(C, { ...q, yaw: q.yaw + n * 90 * D }, up); // (The same two, turned: for SAME only.)
 const FOUR = ['high', 'low', 'bank', 'river'], ROUND = Object.keys(VIEWS).filter((v) => !['bank', 'river'].includes(v));
 const MASK = [ ['round.ts', 'Math.min(this.knobs.looks, gl.getParameter(gl.MAX_SAMPLES) as number)', '0'],
-  ['round/words.ts', 'layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD;', 'layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD; int WHICH = 0; float STEEP = 0.0, WETS = 0.0;'],
+  ['round/words.ts', 'layout(location = 0) out highp uvec4 oU;', 'layout(location = 0) out highp uvec4 oU; int WHICH = 0; float STEEP = 0.0, WETS = 0.0;'],
   ['round/words.ts', 'calmInk(calmPatch(s))', 'calmInk(WHICH = calmPatch(s))'],
   ['round/words.ts', 'calmInk(k_.on != 7', 'calmInk(WHICH = k_.on != 7'],
   ['round/words.ts', '  bool water = kind >= 13 && kind <= 16;', '  STEEP = length(g); WETS = ${close ? "texelFetch(uLay1, s + 4, 0).y" : "wet"}; bool water = kind >= 13 && kind <= 16;'],
@@ -35,10 +35,10 @@ const MASK = [ ['round.ts', 'Math.min(this.knobs.looks, gl.getParameter(gl.MAX_S
 const WHERE = [MASK[0], MASK[1], ['round/words.ts', 'oA = vec4(own_ * 0.4, clamp(shade, 0.0, 1.0));', '{ ivec2 n = ((s + uBase) >> (uStep > 0.7 ? 0 : uStep > 0.2 ? 2 : uStep > 0.05 ? 4 : 6)) & 2047; oA = vec4(float(n.x & 255), float((n.x >> 8) | (uStep > 0.7 ? 0 : 8) | ((n.y & 15) << 4)), float(n.y >> 4), 255.0) / 255.0; }'], MASK[6]];
 const FAULTS = {
   KEPT: ['the meadow calmed at every height', [['round.ts', 'this.calm = calmFrom(eye.up ?? 0);', 'this.calm = 1;']]],
-  CALM: ['straw up to half wet', [['round/calm-words.ts', 'wet > 0.36 - sure ? 5 : 6;', 'wet > 0.5 ? 5 : 6;']]],
-  PATCH: ['no smallest patch', [['round/calm-words.ts', 'int patchKind(int kind, int straw[9], int wet[9]) {', 'int patchKind(int kind, int straw[9], int wet[9]) { if (kind > 0) return kind;']]],
-  WET: ['straw and sedge dealt out by chance, not by wetness', [['round/calm-words.ts', 'int meadowKind(float wet, float sure) { return', 'int meadowKind(float wet, float sure) { wet = fract(wet * 37.0); return']]],
-  SAME: ['another border in the coarser squares', [['round/words.ts', 'int kind = meadowKind(w, SURE); if (i == 4', 'int kind = meadowKind(w - (uStep > 0.7 ? 0.08 : 0.0), SURE); if (i == 4']]],
+  CALM: ['straw up to half wet', [['round/calm-kinds.ts', 'wet > 0.36 - SURE ? 5 : 6);', 'wet > 0.5 ? 5 : 6);']]],
+  PATCH: ['no smallest patch', [['round/calm-kinds.ts', 'let kind = own[k]; if (!whole)', 'let kind = own[k]; if (false)']]],
+  WET: ['straw and sedge dealt out by chance, not by wetness', [['round/calm-kinds.ts', 'own[k] = kindAt(w[k]);', 'own[k] = kindAt((w[k] * 37) % 1);']]],
+  SAME: ['another border in the coarser squares', [['round/calm-kinds.ts', 'own[k] = kindAt(w[k]);', 'own[k] = kindAt(w[k] - (step > 0.7 ? 0.08 : 0));']]],
   MEAN: ['straw as the calm ink', [['round/calm-words.ts', ': uInk[0]; }', ': uGrown[1]; }']]],
 };
 /** The drawer as it was: every place of the calm out of the programs again. */

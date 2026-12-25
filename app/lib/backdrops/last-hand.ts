@@ -27,6 +27,10 @@ export const CARE = {
   get waits(): boolean {
     return card !== null;
   },
+  /** ...and the card itself, where there is one. */
+  get card(): WebGL2RenderingContext | null {
+    return card?.gl ?? null;
+  },
   lost: (): boolean => card?.gl.isContextLost() ?? true,
 };
 
