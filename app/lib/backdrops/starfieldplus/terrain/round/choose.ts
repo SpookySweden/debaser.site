@@ -70,7 +70,7 @@ export class Choice {
   prepare(gl: WebGL2RenderingContext, eye: Eye, dt: number, most: number): void {
     const { R } = this, began = this.clock(), whole = most > R.knobs.skins, still = this.moved(eye, dt); R.frame += 1; R.told.made = R.told.corners = 0;
     if (still && !whole && !R.fresh && this.calm > 8 && !this.busy) { this.told.still += 1; for (let k = 0; k < R.drawn.length; k += 1) this.touch(R.drawn[k].node); this.seen(eye); return; }
-    const step = R.step, faint = R.faint; let kept = !whole && !R.fresh && !(this.came && this.turn === 0) && R.frame - this.at === 1 && this.good(eye);
+    const step = R.step, faint = R.faint; let kept = !whole && !R.fresh && !(this.came && this.turn === 0) && R.frame - this.at === 1 && this.good(eye); this.came = false;
     if (kept) { this.told.kept += 1; this.sight(eye); while (this.over(eye) && R.faint < FAINT[1]) R.faint = Math.min(FAINT[1], R.faint + 0.01); if (this.over(eye)) kept = false; }
     if (!kept) { this.told.chosen += 1; this.choose(eye, whole ? 0 : WIDER); this.at = R.frame; } else this.at = -9;
     for (let k = 0; k < R.drawn.length; k += 1) this.touch(R.drawn[k].node);
