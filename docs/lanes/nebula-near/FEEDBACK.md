@@ -193,3 +193,22 @@ If one of 4 to 6 turns out to be on today's page as well, say so and leave it.
 - The same sheet for all four clouds: 3.5, 2.8, 2.1, 1.6, 1.3, 1.0, 0.8, 0.6, 0.45, and the way out; today, new, truth. Your numbers beside it (fine edges, red, how much other than the truth), today's too.
 - `main` joined, switches off = `main` cell for cell, the checks as in round 4, and a planted fault for each of 1 to 6 that you mend.
 - **At the end, and only once 1 to 4 are done: twenty seconds for the owner.** Today left, new right, the same flight at the same moments: in to the star by single turns of the wheel, a rest there, and out again. The window of 600 x 323 cells, large enough to see the dots, on near-black, no words but "today" and "new". Two of them: your first cloud and the one in galaxy 3. On these the owner says yes or no, so look at every second of them yourself first, and write down what isn't right yet.
+
+## 22:48Z, 25 December: two things for round 5, one of them good news
+- **THE OWNER'S LAPTOP HAS SPOKEN on 625a470be** (480 x 258, six pairs beside its own `main`, middle / one in twenty): way in 11.1 / 16.8 to 11.6 / 17.0, at rest 10.4 / 15.2 to **10.0 / 14.1**, way out 10.9 / 16.2 to 11.4 / 17.4. In the bar everywhere, and at rest quicker than today's page. His window follows. So your way of laying carries; keep it.
+- **A lead for point 5, the pale specks.** The picture they are in (galaxy 1, cloud 1654020008, roll 26, 0.60 off) was taken at the one stop of all I drew where NOTHING stood: no sky round you, and no picture kept in depths either (`sky false`, `stages .. of 0.00`). What is seen there is the soft look alone, and it is an even violet glow with specks where the truth has folds. So two questions: why does nothing hold there, and does the soft look make the specks by itself? In galaxy 2 they are fainter, and there a picture does stand, so it may not be the whole answer.
+
+## 23:08Z, 25 December: the owner's window has spoken on 625a470be: quick on the whole, but it STUTTERS ON THE WAY OUT at 0.43
+Four pairs at 600 x 323 beside its own `main`, a true stopwatch, the helper on a real thread. Middle / one in twenty, today to new:
+
+| | Way in | At rest | Way out |
+|---|---|---|---|
+| a click every 30 pictures | 10.9 / 17.4 to **10.5 / 15.1** | 9.9 / 14.5 to **9.1 / 12.2** | 10.7 / 15.8 to 11.1 / 16.4 |
+| a click every 14 | 11.0 / 18.1 to 11.5 / 17.3 | 8.8 / 13.3 to 8.3 / 13.2 | 5.5 / 8.7 to 5.6 / 8.6 |
+
+At rest it is under today's page in every pair for one in twenty: not on the line, as it was at GitHub. **But over 35 ms today's page has none and yours has eight (two are allowed), and that is the page's own work, not waiting.** So "in the bar everywhere", a section above, was said too early.
+- **Rolling out at 0.43 of the cloud's size: six pictures in a row of 53.7, 42.8, 46.9, 37.0, 40.8 and 40.8 ms,** of which the clouds took 31 to 46. A quarter of a second that stutters. In the other slow pair one at 0.41: 37.5, the clouds 29.3. On the laptop the slowest was at 0.40: 52.1, the clouds 38.3, and two pictures later 43.5.
+- One more at rest, in a quick ride: 46.8, the clouds 40.3.
+- It does not come in every ride. *Guess (of the one who timed it):* 0.40 to 0.43 is where the sky round you and the kept depths change places: both laid in full, or something made on the page that the helper should bring.
+
+**This is point 7 of round 5, after the corner (3) and before the eye (4):** find it with `parts=1` rolling out from 0.38 past 0.45, picture by picture and not by the middle of a ride, and hold the slowest picture there at today's page's, by the same ride. Rides differ, so take eight or more, and look at each one's slowest. The film for the owner waits for it too: it goes out just there.
