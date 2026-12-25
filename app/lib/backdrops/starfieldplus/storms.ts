@@ -484,6 +484,8 @@ export type StormView = {
   aim: { x: number; y: number; r: number };
   /** Where the windows are: no name is written over one. */
   solids: readonly Box[];
+  /** A ring too great for its dots (there are at most so many) goes, dot by dot fainter: far apart they were black specks on the clouds of a gas world. */
+  fades?: boolean;
 };
 
 export const seen = { x: 0, y: 0 };
@@ -577,6 +579,7 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
     if (middle) for (let n = 0; n < 8; n += 1) if (spot((n * Math.PI) / 4)) reach = Math.max(reach, Math.hypot(seen.x - mx, seen.y - my));
     // A dot every few cells (in twelves, so the count hardly ever changes as it grows).
     const dots = Math.min(96, Math.max(12, Math.round((reach * Math.PI * 2) / 4.5 / 12) * 12));
+    const told = view.fades === true ? Math.min(1, Math.max(0, 2 - (reach * Math.PI * 2) / dots / 6)) : 1;
     let [tagX, tagY, best] = [NaN, NaN, -Infinity];
     const marked: number[] = [];
     for (let n = 0; n < dots; n += 1) {
@@ -588,10 +591,11 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
       // (A light dot with a dark one at its foot: it reads on the night side and on the brightest cloud, dithered or not.)
       // (The brighter what lies there the less it is darkened: on white cloud, where the light ones are lost, it is a dark shade of the cloud and no black speck.)
       // (The dark one on the planet only, never on the sky past its edge: no speck there darker than the page, `on-page.ts`.)
-      pixels[i] = laidOn(pixels[i], mix(pixels[i], white, 0.9 * s.light));
+      if (told <= 0) { marked.push(i, pixels[i]); continue; }
+      pixels[i] = laidOn(pixels[i], mix(pixels[i], white, 0.9 * s.light * told));
       const foot = i + w + 1;
       const onPlanet = view.camera !== null || Math.hypot(x + 1.5 - view.cx, y + 1.5 - view.cy) <= view.r - 1;
-      if (x + 1 < w && y + 1 < h && onPlanet && pixels[foot] !== 0) pixels[foot] = mix(pixels[foot], black, (0.9 - (0.27 * Math.max(pixels[foot] & 255, (pixels[foot] >>> 8) & 255, (pixels[foot] >>> 16) & 255)) / 255) * s.light);
+      if (x + 1 < w && y + 1 < h && onPlanet && pixels[foot] !== 0) pixels[foot] = mix(pixels[foot], black, (0.9 - (0.27 * Math.max(pixels[foot] & 255, (pixels[foot] >>> 8) & 255, (pixels[foot] >>> 16) & 255)) / 255) * s.light * told);
       marked.push(i, pixels[i]);
     }
     storms.marked.set(s.name, marked);
