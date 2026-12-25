@@ -74,7 +74,7 @@ For 2 and 3 together: types and lint are green, and "all switches off is `main`"
 
 **Checks over the line.** Two rounds on GitHub's computers, 320 and 330 checks, before and after the arms came in; seven more can only be judged at home (`check-cyclical-dive`, `check-build-trace`, `check-cyclical-true-colour`, `check-floating-player`, `check-owed-renders`, `check-starfieldplus-grand`, `check-starfieldplus-omega`). Types, lint, build and tokens are green. What was red, and whose:
 - Mended here: `check-structure` (a name `any` in the near ways' `road.ts` read as a type), `check-specimen` (the map's letters weren't on the specimen page), `check-omega-hearth` (it took light-stays to be on), and lines the near ways or true worlds rewrote, which `check-omega-true-sun`, `-glare`, `-readable-sky` and `-true-moons` look for by their text. Each planted fault is caught again.
-- On `main` as well: `check-omega-chart-hookup` and `check-omega-sorts-hookup` crash before their first claim.
+- **On `main` as well, five checks test nothing at all:** `check-cyclical`, `check-cyclical-sandbox`, `check-omega-lanes`, `check-omega-chart-hookup` and `check-omega-sorts-hookup` crash before their first claim. Their compiled files land one folder deeper now (`Temp/...-out/backdrops/...`) than they look for them, so something they compile reaches out of `app/lib/backdrops`; which file wasn't found. Not mended here.
 - The lanes' own: light-stays' claim 2 (5 above), the suns' claim 1, `check-omega-posts` (8 above).
 - **The second round isn't over as this is pushed;** what it still brings is written here after it.
 
