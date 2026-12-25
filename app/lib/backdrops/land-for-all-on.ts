@@ -6,8 +6,6 @@
  *    back the same way, and at once where the card is gone.
  *  - Everything but the small sheet can be let go (`drop`) and taken again (`take`).
  */
-// (Before all others: what it says is read as they are.)
-import './land-for-all-anywhere';
 import { CARE, lastHand } from './last-hand';
 import type { LandHand } from './fly-the-land';
 import { opened } from './fly-the-land-file';

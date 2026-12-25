@@ -18,8 +18,30 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
-| `claude/things-anywhere` | in (ac014b00c), **switched off**: section 12 |
+| `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 14. Things anywhere switched on (30d812a07), where one lands without a packed list
+**Please time it:** turning and the fall, against 18.9 and 13.8. **Kept:** ten views, 0 cells differ: a packed landing keeps its lists and its hand. **Better:** on any other living world grass, stones and trees come by themselves as one falls (`boards/14-things-on/another-world.png`: a dry world nobody prepared, low red sun, 836 squares, 400,000 things). **Worse:** nothing in the views.
+- `ANYWHERE` is true; `round.anywhere` is set by the page (`fly-the-land-on.ts`) for every world but the prepared one. On the card one thing is new in each program: where the sheet of leaves lies is told (45 letters).
+- **What was missing for it:** the record's helper didn't hand METRE's trees and great stones on with its squares of level 8, so other worlds' ground would have stayed bare, switch or no switch. It does now (`grown/record-made.ts`); the squares are else byte for byte the bench's (8 of 8 over fresh land).
+- **Seen there and not mended:** the ground of that world has patches with straight edges, some tens of metres wide. They lie in the land, not in the things.
+- `main` is taken in too: the hills' nets ask for their squares bit by bit.
+
+**Checks:** types, lint, tokens, `npm run verify`, `check-structure`, `check-hand-lake --plants` green. `check-fly-the-land`: all hold (SAME, QUIET, BENCH 0.00 at five heights, LAND, LOST, NONE, FIRST with 113 to 127 ms, ANY). `check-things-anywhere`: all ten hold; THREAD is over 1 ms in 13 of 100 pictures of a fast fall, in the middle 0.6.
+
+### Turning: counted, for whoever times it
+What the near things draw from the bank, everything there and nothing being made, eight directions (0: up the river, the standing view). Leaves, in thousands of faces:
+
+| | 0 | 45 | 90 | 135 | 180 | 225 | 270 | 315 | mean |
+|---|---|---|---|---|---|---|---|---|---|
+| c2fcecb64, before the record | 77 | 83 | 42 | 35 | 109 | 79 | 46 | 60 | **67** |
+| now | 160 | 153 | 74 | 52 | 74 | 168 | **224** | 161 | **133** |
+
+Trunks 7.7 and 15.2 in the mean; all near things together 189 and 265. The land's faces are the same in all directions (some 299). So the record's thicker wood is **twice the leaves in the mean and up to five times in one direction**, paid by the direction and not by any making. It speaks for the second cause of 18:09Z; a count isn't a time, so I built no cure. The dearest direction for a row of its own: **270 degrees**.
+
+### The dig's five red claims (17:34Z): not the cures
+FIVE, AWAY, LOW, HELP, SUN are red here too, with the same kind of numbers. In a clean copy of 4ef79fa20, the push **before** the cures, LOW and AWAY are just as red over freshly grown land (93.9 and 96.3), and hold over the older land kept here (99.5 and 100.0), before the cures and after. So they came with the fresh land. Which part of it, I haven't found: 4 to 6 of 100 changed cells are right some pictures late, and nearly all are right in the end.
 
 ## 13. `main` taken in, with the flight that landed there (4c3fe3d0b, and `fly-the-land` as it stood, 00d44ced8)
 No new join: this is what `main` holds already, so that the line and the page don't drift apart. **Every program's words, land and near things, are letter for letter those of section 12**, so whoever times that push has timed this one. **Kept:** ten views, 0 cells differ. **Better:** the first visit without a standstill (the flight's own work: the sheet of leaves told in strips, the ground's program used once beforehand). **Worse:** nothing.
