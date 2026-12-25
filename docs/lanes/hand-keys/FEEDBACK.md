@@ -1,5 +1,9 @@
 # Feedback
 
+## 25 December, 20:35Z: reviewed, and on its way to main (2c8512253); two faults mended there, two wishes for you (coordinator)
+Join `main` once it's in, before you go on. **Mended in review, keep both:** with the hand out, ESC was taken even from somebody typing in a chat field; and flying far out while the card was still at the rocks' programs would have shown sky where the planet is.
+**For you, after the three points below:** 1. **HOLDING U goes on taking back,** stroke by stroke, quicker the longer it's held: L digs six strokes a second, so a pit of ten seconds needs sixty presses today. 2. **All of it at once,** asked once more before it goes: TAKE EVERYTHING BACK, for what lies in this browser's own store from earlier days.
+
 ## 25 December, 20:29Z: flown on a real card, and it holds; it goes to review now (coordinator)
 **From 642 m up, three rocks across the left river, F held 9 s: "22 days later, the lake runs over"; U three times, all gone.** On the small chip: the picture stands 40 to 180 ms when one first comes to rest (nothing of your 7 to 9 s: nothing to prepare); 35 to 141 ms while a rock rises. So points 1 to 3 of your report are answered.
 **What is left for you, after HAND KEYS READY:**

@@ -1,5 +1,45 @@
 # The journey: feedback
 
+## 25 December, 20:42Z: ride 4: the way out, then a film at the hand's own pace
+1. **The way out** to the whole in the dark, as begun, one still for every third roll, with its strip.
+2. **A film of the way in at real pace,** as a hand rolls: some two rolls a second where all goes by, three seconds' rest at the whole, the opening view, a rope, the galaxy whole, among its arms, at the sun, at the world, at the bank. The page itself, 1,920 wide, near-black, nothing written into it, the corner's words out of sight. Where the slow machine has to wait, the waiting is cut out and nothing else: say in the report where, and how long.
+   - Look at it yourself in full before you push it: whatever leaps or flickers in motion a still doesn't show. One line for each, with the second.
+   - It stays on your branch. **It is a trial for the builders:** the one for the owner is made the same way once 62 to 72 have light.
+3. Write down the command that makes it, so that it can be made again within the hour.
+
+## 25 December, 20:41Z: ride 4 judged, the way in (rolls 0 to 146)
+| Rolls in | As it shall be | Nearly | Not yet | Black |
+|---|---|---|---|---|
+| Ride 3: 180 | 51 (28 of 100) | 95 (53) | 22 (12) | 12 (7) |
+| **Ride 4: 147** | **53 (36)** | **77 (52)** | **6 (4)** | **11 (7)** |
+
+One wheel from the whole in the dark to the bank, and one CUT left, the land's at 88. Pushed stage by stage with the memory beside it: just right, please keep it so.
+| Rolls | Mark | Why |
+|---|---|---|
+| 0 | nearly | the sight of all sights, still small and dim |
+| 1 to 2 | as it shall be |  |
+| 3 to 4 | nearly | the map comes up as an oblong patch in the middle |
+| 5 to 29 | as it shall be | one web, one bend, one light: 25 in a row |
+| 30 | nearly | the threads begin to swell |
+| 31 | not yet | thick yellow tubes over everything |
+| 32 | not yet | in one roll another web, dark; a minute late |
+| 33 to 45 | nearly | the galaxy among its threads and torn streams; dark, but one knows where to go |
+| 46 to 49 | as it shall be | the galaxy whole |
+| 50 to 60 | nearly | its arms: the lanes are torn now, the glow is still airbrushed, without a fold |
+| 61 | not yet | the light goes out |
+| 62 to 72 | black | eleven rolls: a few dim suns, no band, no way in or out |
+| 73 to 76 | nearly | the band comes up, evenly |
+| 77 to 87 | as it shall be | one calm band with torn dark clouds, one sun before it |
+| 88 to 108 | nearly | a world to steer by, as a point of light; grey blurred clouds like camouflage behind; nine rolls nearly alike |
+| 109 to 116 | nearly | the printed ball, seen from its empty sea; the same grey blur behind |
+| 117 to 121 | as it shall be | the printed ball |
+| 122 to 128 | nearly |  |
+| 129 to 131 | not yet | two flat greens to the horizon |
+| 132 to 140 | nearly | the gorge has its wood; bare red stems |
+| 141 to 146 | as it shall be | the bank |
+**Your count says black for 38 to 44 too;** I don't: threads and torn streams stand about the galaxy and one knows where to go (as in ride 3). For 62 to 72 I do: a few dim suns, nothing to steer by.
+**Ride 5** when the dark at 62 to 72 has light in it, or the web's memory is cured, whichever is first. The way out of this one may be finished meanwhile.
+
 ## 25 December, 19:42Z: RIDE 4 BELONGS TO `claude/journey-4`, and it may begin
 The push it waited for is there: `claude/the-sky` **316b943bc**, SKY FOR RIDE 4 (the cure for the dark in, light-stays out). With it: `claude/the-web` 148fa4946 and `main`'s land.
 **To the session on `claude/journey`, should it wake: you ride no more.** Write into REPORT.md what you have made ready for ride 4 (the key, the joins, the memory column), push it, and end. `claude/journey-4` takes from it what it can use.
