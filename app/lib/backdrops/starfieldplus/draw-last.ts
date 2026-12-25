@@ -4,6 +4,7 @@ import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
+import { staysCells } from './light-stays';
 import { drawGlow, fillGlow, laySky, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen } from './zoomfx';
@@ -56,6 +57,8 @@ export function drawLast(f: DrawBodies): void {
   // The far stages' cells are kept out of the glow: a twinkle or a hand-over fading leaves nothing behind (R1201-11).
   drawBracket(f, (x, y, ink) => farCell(farCells, pixels, w, h, x, y, ink));
   hideFar(farCells, pixels);
+  // (THE LIGHT STAYS: the galaxy's own suns, too: `light-stays.ts`.)
+  hideFar(staysCells, pixels);
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.
   // (OMEGA's is smooth and quick; STARFIELDPLUS, frozen, keeps its steps.)
@@ -64,6 +67,7 @@ export function drawLast(f: DrawBodies): void {
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   // (HEARTH: none from outside a galaxy, whose bright births would drag red shadows after them at every roll.)
   keepGlow(state, values, pixels, airy * (1 - f.hearth), farGround);
+  showFar(staysCells, pixels);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k));
   // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW

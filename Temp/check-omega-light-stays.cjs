@@ -6,6 +6,7 @@
  *   4 every sun is in its own place: from the same place the same dots, whatever was drawn between, and on a slow way past a hundred places the same as if each were looked at first (its suns are kept from picture to picture); and from a hair aside nearly all of them within a cell of where they were
  *   5 a sun never darkens what it stands before
  *   6 there are as many from near as from far: looked at from half as far, a place has no fewer than three fifths of its light
+ *   7 gliding on, no sun drags a dash behind it: with AFTERGLOW on, not one of their cells is in what it keeps
  * Run: node Temp/check-omega-light-stays.cjs [--only 2,3]    node Temp/check-omega-light-stays.cjs --plants (each planted fault must be caught)    What it costs: Temp/light-stays/browser.cjs
  */
 'use strict';
@@ -19,6 +20,7 @@ const PLANTS = {
   swims: [STAYS, 'let turn = Math.imul(cx + 4099,', 'let turn = Math.imul(cx + Math.floor(ox * 1e5) + 4099,', '4'],
   stale: [STAYS, 'const SLACK = 0.06;', 'const SLACK = 0.06;\nconst KEEPS = 9;', '4', ' / (SLACK * far);', ' / (KEEPS * SLACK * far);'],
   darkens: [STAYS, '((B > o ? B : o) << 16)', '(B << 16)', '5'],
+  rain: ['starfieldplus/draw-last.ts', '  hideFar(staysCells, pixels);', '  void staysCells;', '7'],
   spent: [STAYS, '  sizes: 9,', '  sizes: 1,', '6'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3), ...(PLANTS[plant].length > 4 ? [[PLANTS[plant][0], PLANTS[plant][4], PLANTS[plant][5]]] : [])] : [], hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
@@ -67,6 +69,11 @@ const test = {
   6() {
     const a = alone(), said = []; let before = null; for (const y of [0.8, 0.4, 0.2, 0.1]) { const l = lightOf(a.draw(a.from(0.45, y, 0, 0, -1.5))).mean; if (before !== null) assert.ok(l > 0.6 * before, `from ${y} there is ${l.toFixed(1)} of light where from twice as far there was ${before.toFixed(1)}`); said.push(l.toFixed(1)); before = l; } return `the light from 0.8, 0.4, 0.2 and 0.1 over an arm: ${said.join(', ')}`;
   },
+  7() {
+    let [own, streaks] = [0, 0];
+    ride({ age: 'grown', w: 384, h: 216, rolls: 16, marks: false, plants, set: (me) => { const G = me.L('starfieldplus/draw-glow.ts'), T = me.L(STAYS), was = G.keepGlow; G.keepGlow = (state, values, pixels, ...rest) => { const c = T.staysCells; for (let n = 0; n < c.count; n += 1) { own += 1; if (pixels[c.at[n]] === c.colour[n]) streaks += 1; } return was(state, values, pixels, ...rest); }; } });
+    assert.ok(own > 10000, `only ${own} cells of theirs`); assert.equal(streaks, 0, `${streaks} of ${own} cells are kept in the afterglow`); return `${own} cells, none kept`;
+  },
 };
 if (argv.includes('--plants')) {
   let bad = 0; const names = Object.keys(PLANTS), go = () => { const name = names.shift(); if (!name) return Promise.resolve(); return new Promise((done) => { let text = ''; const it = spawn(process.execPath, [__filename, '--plant', name, '--only', PLANTS[name][3], ...(name === 'today' ? ['--ages', 'young'] : [])]); it.stdout.on('data', (d) => (text += d)); it.stderr.on('data', (d) => (text += d)); it.on('close', () => { const caught = new RegExp(`^RED ${PLANTS[name][3]}:`, 'm').test(text); if (!caught) bad += 1; console.log(`${caught ? 'caught' : 'MISSED'} ${name}: ${text.split('\n').find((l) => /^(RED|ok|.*Error)/.test(l))}`); done(); }); }).then(go); };
@@ -75,6 +82,6 @@ if (argv.includes('--plants')) {
   let bad = 0; for (const n of only ?? Object.keys(test)) try { console.log(`ok ${n}: ${test[n]()}`); } catch (e) { bad += 1; console.log(`RED ${n}: ${e.message.split('\n')[0]}`); } process.exit(bad ? 1 : 0);
 } else {
   // (Each by itself, three at a time: under a minute.)
-  let bad = 0; const jobs = [['2', '--ages', 'young'], ['2', '--ages', 'grown'], ['2', '--ages', 'old'], ['1'], ['3'], ['4,5,6']], go = () => { const job = jobs.shift(); if (!job) return Promise.resolve(); return new Promise((done) => { const it = spawn(process.execPath, [__filename, '--only', ...job], { stdio: ['ignore', 'pipe', 'inherit'] }); it.stdout.pipe(process.stdout, { end: false }); it.on('close', (code) => { if (code !== 0) bad += 1; done(); }); }).then(go); };
+  let bad = 0; const jobs = [['2', '--ages', 'young'], ['2', '--ages', 'grown'], ['2', '--ages', 'old'], ['1'], ['3'], ['4,5,6'], ['7']], go = () => { const job = jobs.shift(); if (!job) return Promise.resolve(); return new Promise((done) => { const it = spawn(process.execPath, [__filename, '--only', ...job], { stdio: ['ignore', 'pipe', 'inherit'] }); it.stdout.pipe(process.stdout, { end: false }); it.on('close', (code) => { if (code !== 0) bad += 1; done(); }); }).then(go); };
   Promise.all([go(), go(), go()]).then(() => { console.log(bad ? `${bad} not as they should be` : 'PASS'); process.exit(bad ? 1 : 0); });
 }
