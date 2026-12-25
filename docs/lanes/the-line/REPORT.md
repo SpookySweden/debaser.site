@@ -31,13 +31,15 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | cells changed against before, in 100: ball / map / 15 km / 3 km | | 0.39 / 0.18 / 3.99 / 4.81 | **0 / 0.01 / 2.53 / 2.96** |
 | ... 700 m / 160 m / 17 m / bank / river | | 6.37 / 5.22 / 4.23 / 3.64 / 0.63 | **4.04 / 3.34 / 3.24 / 2.82 / 0.37** |
 | dig HEAP, cells left wrong | 0 | 20, red | **0** |
-| dig FALL, right in the sixth picture (99 asked) | 99.3 | 98.8, red | **99.1** |
+| dig FALL, three runs each: right in the first picture / in the sixth (99 asked) | 98.8 / 99.3 | 98.1 / 98.6 to 99.1 | 98.0 / 98.8 to 99.1, **red two times in three** |
 | places between corners over half a cell off (4 allowed) | 4.5 | 4.8 | **4.4** |
 | skins made in 5 s of turning | 432 | 329 | 329 |
 
 **The ten views:** looked at in full size against the line before the cure: ball and map the same to the cell, the other eight the same pictures. None worse.
 **Taken in:** the second keeper's `check-call-up` (951cda571): BESIDE, DIG, PEBBLES and SHADOWS are held against today's own drawer and no longer against one from before the shadows. (FEEDBACK 16:54Z, point 2.)
-**Checks:** `npm run verify`, tokens, `check-structure`; `check-call-up`: all nine claims hold; `check-choose-land` CHOICE, FALLING (middle 54,557 cells late against the old way's 69,664), FAST, TURNING, PICTURE hold; dig HEAP and FALL hold.
+**Checks:** `npm run verify`, tokens, `check-structure`; `check-call-up`: all nine claims hold; `check-choose-land` CHOICE, FALLING (middle 54,557 cells late against the old way's 69,664), FAST, TURNING, PICTURE hold; dig HEAP holds, FALL doesn't (below).
+**Corrected 21:40Z: FALL is NOT mended,** though this push's subject says the dig holds: that came of one lucky run. Of 10,108 cells that change some 80 more are wrong in the first picture than before the cure, and it isn't the machine: the number is the same in all three runs. My reading, not proved: just past each step the ground is a level coarser than before, and a fresh stroke is told there on the coarser skin. All is right 25 to 30 pictures on (3 cells). It is the price of the cure, and the limit stays where it is.
+**ANY** (`check-fly-the-land`, a world nobody prepared) is unsteady under load: three at once on one machine, and up to 23 of 272 pictures lacked land or it had a hole at the foot; alone it holds. For `land-for-all`: a slow machine will look like that.
 **Red, and whose:** PLACES as above, less than before the cure. Over the fresh land the dig's FIVE, AWAY, HELP, BACK and FILL are red with and without the cure (BACK and FILL run on 445adec1a too, over the same land: the same numbers). `check-hand-lake` NOBODY, for it holds the programs' text against e75454e3e, and the cure changes two lines of it: it gets this push as its new measure with the next.
 
 ### Point 3, counted: a list of its own is worth it for the cuts, not for the rivers
