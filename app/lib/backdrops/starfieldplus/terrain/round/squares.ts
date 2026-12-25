@@ -187,6 +187,6 @@ export function meshIndex(): Uint16Array {
   for (let k = 0; k < 4; k += 1) for (let r = k & 2 ? 9 : 0; r < (k & 2 ? CORNERS - 1 : 9); r += 1) for (let c = k & 1 ? 9 : 0; c < (k & 1 ? CORNERS - 1 : 9); c += 1) { if ((r === 0 || r === CORNERS - 2) && (c === 0 || c === CORNERS - 2)) continue; const a = r * CORNERS + c; out.push(a, a + 1, a + CORNERS, a + 1, a + CORNERS + 1, a + CORNERS); }
   return Uint16Array.from(out);
 }
-/** Which of the three a node is drawn with, so far off: the coarsest that is nowhere wrong by over `FAINT` cells. */
-export const FAINT = 0.3;
+/** Which of the three a node is drawn with, so far off: the coarsest that has no corner wrong by over `FAINT` cells (the most, seen square on; in the middle it is a tenth of that). */
+export const FAINT = 0.8;
 export const meshFor = ({ node: n, far, part }: Pick, eye: Eye): number => { if (part >= 0) return 3 + part; const room = (FAINT * far * eye.cell) / eye.tall; return n.off[1] < room ? 2 : n.off[0] < room ? 1 : 0; };

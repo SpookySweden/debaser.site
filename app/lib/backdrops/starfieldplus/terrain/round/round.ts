@@ -16,8 +16,8 @@ export type Knobs = { stepCells: number; deepest: number; faces: number; skins: 
 /** The most a picture may hold: this lane's budget (BRIEF, 1). */
 export const BUDGET = { faces: 180_000, skinLooks: 33_000 };
 /** A step of the mesh is this many cells wide at the most (half that at the least), and wider only where `faces` would be passed; skins made new in a picture; seconds a square takes to rise. */
-export const KNOBS: Knobs = { stepCells: 8, deepest: 11, faces: BUDGET.faces, skins: 1, ease: 0.6 };
-const SLOTS = 1024, LAYERS = 320, NEAR = 0.04, FAR = 2e8, CORNERS_A_PICTURE = 24;
+export const KNOBS: Knobs = { stepCells: 8, deepest: 11, faces: BUDGET.faces, skins: 2, ease: 0.6 };
+const SLOTS = 2048, LAYERS = 320, NEAR = 0.04, FAR = 2e8, CORNERS_A_PICTURE = 32;
 
 type Skin = { layer: number; seen: number; sun: Three; name: string };
 type Program = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
@@ -35,6 +35,8 @@ export class Round {
   private free: number[] = [];
   private slots: (Node | null)[] = [];
   private base = new Float32Array(SLOTS);
+  /** Nothing has been seen yet (the first pictures, a card given back, an eye that was put elsewhere): what comes needn't rise. */
+  fresh = true;
   private frame = 0;
   /** How many cells wide a step may be in this picture. */
   private step = KNOBS.stepCells;
@@ -47,7 +49,7 @@ export class Round {
   lost(): void {
     this.card = null; this.skins.clear(); this.free = []; this.slots = [];
     const clear = (n: Node): void => { n.slot = -1; n.risen = 0; n.kids?.forEach(clear); };
-    this.roots.forEach(clear);
+    this.roots.forEach(clear); this.fresh = true;
   }
 
   private start(gl: WebGL2RenderingContext): NonNullable<Round['card']> {
@@ -142,7 +144,7 @@ export class Round {
       if (!this.skins.has(n.square) && skins > 0) { if (n.l > 0 && !this.skins.has(nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2))) continue; const layer = this.layerFor(); if (layer < 0) continue; this.bake(gl, S, n.square, layer, false); skins -= 1; }
       if (n.slot < 0 && corners > 0) {
         const A = up === null ? null : get(up.l, up.f, up.si, up.sj); if (up !== null && A === null) continue;
-        n.seen = this.frame; const slot = this.slotFor(); if (slot < 0) continue; this.base[slot] = cornersOf(n, S, A, this.row); this.slots[slot] = n; n.slot = slot; n.risen = up === null ? 1 : 0; corners -= 1; this.told.corners += 1;
+        n.seen = this.frame; const slot = this.slotFor(); if (slot < 0) continue; this.base[slot] = cornersOf(n, S, A, this.row); this.slots[slot] = n; n.slot = slot; n.risen = up === null || this.fresh ? 1 : 0; corners -= 1; this.told.corners += 1;
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot, CORNER_TEXELS, 1, gl.RGBA, gl.FLOAT, this.row);
       }
     }
@@ -165,6 +167,7 @@ export class Round {
     for (const p of this.drawn) this.touch(p.node);
     this.fetch(gl, most);
     for (const { node: n, part } of this.drawn) if (part < 0 && !this.held.has(n)) n.risen = Math.min(1, n.risen + dt / this.knobs.ease);
+    if (this.fresh && this.told.waiting === 0 && this.drawn.length > 0) this.fresh = false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
   }
 

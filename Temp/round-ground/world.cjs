@@ -47,8 +47,8 @@ function make(name) {
     const xa = Math.min(SIDE - 2, Math.max(1, x)), ya = Math.min(SIDE - 2, Math.max(1, y)), c = ya * SIDE + xa, g = Math.hypot(h[c + 1] - h[c - 1], h[c + SIDE] - h[c - SIDE]) / (2 * step), warm = soft(ch, x, y) , rain = soft(cw, x, y), sl = soft(cs, x, y);
     const w1 = R / 9000, w2 = R / 1500, n = noise(hn, px * w1, py * w1, pz * w1), n2 = step < 700 ? noise(hn, px * w2, py * w2, pz * w2) : 0; const low = { stream: 1, lake: 0, sea: 0, up: up[k] / 6100 * 8, run: () => 1, fp: Math.max(side / CORE, 2.4e-4) };
     const heat = warm - 6.5 * Math.max(0, h[k]) / 1000; let who = HERE[life.lives(W.w, px, py, pz, heat + 0.6 * n2, rain, (sl * 0.2454) / (life.SLOPE_ ?? 0.19583) * (W.w.eight ? 3 : 1), low)] ?? 'GRASS';
-    if (heat < -9 + 3 * n) who = 'SNOW'; if (g > steepest * (1 + 0.25 * n2)) who = who === 'SNOW' && g < steepest * 1.5 ? 'SNOW' : 'ROCK'; else if (who === 'GRASS' && g + 0.1 * n + 0.08 * n2 > 0.3) who = 'BROAD'; else if ((who === 'BROAD' || who === 'NEEDLE') && (flat[k] < 0.8 + 0.3 * n2 + 0.25 * n || n + 0.6 * n2 > 0.3)) who = 'GRASS'; if (who === 'GRASS' && flat[k] < 0.3 && n2 > 0.34 + 0.8 * flat[k]) who = 'MARSH';
-    kind[k] = LAND[who]; const s = Math.min(1, g), hollow = 1 - smooth(1, 26, up[k]); wet[k] = Math.round(255 * Math.min(1, Math.max(0, 0.52 - 0.45 * s + 0.42 * hollow * (1 - s) + 0.1 * n + 0.08 * n2)));
+    if (heat < -9 + 3 * n) who = 'SNOW'; if (g > steepest * (1 + 0.25 * n2)) who = who === 'SNOW' && g < steepest * 1.5 ? 'SNOW' : 'ROCK'; else if (who === 'GRASS' && g + 0.1 * n + 0.08 * n2 > 0.3) who = 'BROAD'; else if ((who === 'BROAD' || who === 'NEEDLE') && (flat[k] < 0.8 + 0.3 * n2 + 0.25 * n || n + 0.6 * n2 > 0.3)) who = 'GRASS'; if (who === 'GRASS' && flat[k] < 0.16 && n2 > 0.64 + 0.8 * flat[k]) who = 'MARSH';
+    kind[k] = LAND[who]; const s = Math.min(1, g), hollow = 1 - smooth(1, 26, up[k]); wet[k] = Math.round(255 * Math.min(1, Math.max(0, 0.5 - 0.5 * s + 0.2 * hollow * (1 - s) + 0.1 * n + 0.08 * n2)));
   }
   return { l, f, i, j, h, kind, wet, lines };
 }

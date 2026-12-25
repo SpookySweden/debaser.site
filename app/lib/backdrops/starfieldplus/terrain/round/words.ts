@@ -43,7 +43,7 @@ float even(ivec2 p, int s) { return float(hash(p, s)) / 4294967296.0; }
 float noise(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * (3.0 - 2.0 * f); return mix(mix(even(i, s), even(i + ivec2(1, 0), s), f.x), mix(even(i + ivec2(0, 1), s), even(i + ivec2(1, 1), s), f.x), f.y); }
 /* What grows in a meadow by its wetness: straw where it is dry, sedge in the hollows (one-ink.ts, measured there). Close by each place is one of them, and far off the mean of them. */
 vec3 meadow(float wet, ivec2 s) {
-  float dry = 0.8 * (1.0 - smoothstep(0.15, 0.42, wet)) + 0.05, sedge = 0.55 * smoothstep(0.62, 0.92, wet) + 0.03, heath = 0.02, grass = max(0.0, 1.0 - dry - sedge - heath);
+  float dry = 0.8 * (1.0 - smoothstep(0.15, 0.42, wet)) + 0.05, sedge = 0.4 * smoothstep(0.66, 0.95, wet) + 0.03, heath = 0.02, grass = max(0.0, 1.0 - dry - sedge - heath);
   vec3 mean = uGrown[0] * grass + uGrown[1] * dry + uGrown[2] * heath + uGrown[3] * sedge;
   if (uFrom[0] <= 0.0) return mean;
   float n = 0.0, all = 0.0, amp = 1.0; for (int o = 0; o < 4; o += 1) { if (uFrom[o] <= 0.0) break; n += amp * uFrom[o] * noise(uLattice[o] + vec2(s) * uEvery[o], 90 + o); all += amp * uFrom[o]; amp *= 0.62; }
@@ -73,7 +73,7 @@ void main() {
     for (int t = 0; t < 26; t += 1) {
       vec2 p; for (int e = 0; e < ${ABOVE + 1}; e += 1) { p = uPlace[n].xy + (vec2(s) + dir * q) * uPlace[n].z; if (n + 1 < uMany && (q * uPlace[n].z > 40.0 || min(p.x, p.y) < -3.0 || max(p.x, p.y) > 130.0)) n += 1; else break; }
       if (min(p.x, p.y) < -3.0 || max(p.x, p.y) > 130.0) break;
-      float over = z + q * rise + q * q * uStep * uStep / 12742000.0 - high(n, p); if (over > 26000.0 - z) break;
+      float over = z + river * 0.5 * uStep + q * rise + q * q * uStep * uStep / 12742000.0 - high(n, p); if (over > 26000.0 - z) break;
       shade = min(shade, 0.5 + over / max(0.04 * q * uStep / uSun.w, 1e-4)); if (shade <= 0.0) { shade = 0.0; break; }
       q *= 1.34;
     }

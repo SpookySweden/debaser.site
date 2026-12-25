@@ -15,6 +15,7 @@ function behind(eye, q, H) {
   const fade = H.thick > 0 ? Math.exp(-Math.max(0, up - 6) / 14) : 0;
   for (let y = 0; y < eye.h; y += 1) for (let x = 0; x < eye.w; x += 1) {
     const a = (x + 0.5 - eye.w / 2) * eye.cell, b = (y + 0.5 - eye.h / 2) * eye.cell, d = [0, 1, 2].map((c) => eye.ahead[c] + a * eye.right[c] + b * eye.down[c]), l = Math.hypot(...d), v = d.map((c) => c / l), t = Math.asin(Math.max(-1, Math.min(1, v[0] * eyeUp[0] + v[1] * eyeUp[1] + v[2] * eyeUp[2]))) + dip, w = into(v), k = (y * eye.w + x) * 4;
+    if (t < -0.002) { px[k + 3] = 255; continue; } // (The ball itself lies there.)
     const z = Math.max(0, Math.sin(Math.max(0, t))), f = Math.hypot(w[0], w[1]) || 1, m = Math.sqrt(1 - z * z), c = s.at((w[0] / f) * m, (w[1] / f) * m, z, s.screenBayer(x, y), NaN, NaN), e2 = t - dip, tang = (re * Math.cos(Math.min(0, e2))) / 6371000 - 1, rim = H.thick > 0 && fade < 1 ? Math.exp(-Math.max(0, tang * 6371) / 12) * (1 - fade) : 0;
     for (let q2 = 0; q2 < 3; q2 += 1) px[k + q2] = ((c >>> (q2 * 8)) & 255) * fade + (H.look.round[q2] * 255 * 0.9) * Math.min(1, rim); px[k + 3] = 255;
   }
