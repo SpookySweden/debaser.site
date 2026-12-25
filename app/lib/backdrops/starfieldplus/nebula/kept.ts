@@ -397,6 +397,8 @@ export const shareOf = (far: number, layer: number): number => {
 export const DEPTHS_WITHIN = 0.6;
 const part = nothing();
 const LAYERS = DEPTHS.length + 1;
+/** So much brighter, at the most, is the red of a depth made for what the dust before it takes (`paintDeep`): more, and it blazed as soon as that dust had moved off it. */
+const REDS_BACK = 1.8;
 /** Numbers a dot has while it is painted: the whole's light and what it hides; then each depth's own. */
 const WHOLE = 4;
 const NUMBERS = WHOLE + LAYERS * 4;
@@ -507,8 +509,13 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
     for (let k = 0; k < 3; k += 1) {
       let sum = 0;
       for (let n = 0; n < LAYERS; n += 1) sum = sum * (1 - dots[at + WHOLE + n * 4 + 3]) + dots[at + WHOLE + n * 4 + k];
-      const by = sum > 1e-6 ? Math.min(3, dots[at + k] / sum) : 0;
-      for (let n = 0; n < LAYERS; n += 1) dots[at + WHOLE + n * 4 + k] *= by;
+      const by = sum > 1e-6 ? Math.min(k === 0 ? REDS_BACK : 3, dots[at + k] / sum) : 0;
+      sum = 0;
+      for (let n = 0; n < LAYERS; n += 1) { const o = at + WHOLE + n * 4; dots[o + k] = Math.min(1, dots[o + k] * by); sum = sum * (1 - dots[o + 3]) + dots[o + k]; }
+      if (k > 0) continue;
+      // (DUST LETS MORE RED THROUGH THAN GREEN, and a depth lets through of all three what it does of green: the red of what glows behind it was lost, however bright that was made, and a dark red heart lay there grey and brown, 2026-12-25. So what is short of it goes with the dust it comes through: the nearest depth that has any.)
+      let short = dots[at] - sum;
+      for (let n = LAYERS - 1; n >= 0 && short > 1e-3; n -= 1) { const o = at + WHOLE + n * 4; if (n > 0 && dots[o + 3] < 0.12) { short /= 1 - dots[o + 3]; continue; } dots[o] = Math.min(1, dots[o] + short); break; }
     }
   };
   if (fires !== undefined) {

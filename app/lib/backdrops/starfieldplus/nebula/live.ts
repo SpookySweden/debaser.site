@@ -1242,10 +1242,13 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   // (First of all the picture for here; then the first of its fine fire, for that is what one stands and looks at; then the next stop, and then the rest of it.)
   if (slow && (stops === null || nth > 1)) {
     const s = c.stands.to ?? c.stands.on;
+  // (Nothing more to do for the way in: the stop you came from, for the way out begins there, and with none ready the first of it was fog.)
+  const back = (): Ahead | null => { const p = rested && !beats && held_.stride < 1 ? stop(-1, STAGES.waits) : null; return p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, STAGES.rests) ? null : stop(-1, STAGES.waits + Math.min(2, (0.5 * STAGES.stands[0]) / Math.max(0.01, Math.abs(turns_)))); };
     if ((stops === null || s?.fire === null) && firesFor(c, all, thread, now)) return true;
     if (stops === null || (s?.firing === true && s.fire === null)) return false;
   }
   if (stops !== null) first = 0;
+    if (stops === null && !(s?.firing ?? false)) stops = back();
   const from = stops ?? path(first);
   if (first >= STAGES.soon || Math.hypot(from.x, from.y, from.z) > STAGES.begins) return false;
   let long = 0.1;
