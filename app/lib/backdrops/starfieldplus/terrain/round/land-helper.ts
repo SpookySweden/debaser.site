@@ -57,20 +57,22 @@ export class LandHand {
   /** The last that were finished, and how many ever. */
   private ended: string[] = [];
   private many = 0;
-  private hear(m: ThingsAsked): void { const was = this.things; this.things = m; if (this.doing !== null && (was === null || was.at.some((v, c) => v !== m.at[c]) || !m.want.includes(this.doing.name))) this.doing = null; const way = this.many - m.got; if (way > 0) { const out = this.ended.slice(-way); m.want = m.want.filter((n) => !out.includes(n)); } if (this.doing !== null) { const { name } = this.doing; m.want = m.want.filter((n) => n !== name); } }
+  /** Milliseconds spent on what is being made. */
+  private took = 0;
+  private hear(m: ThingsAsked): void { const was = this.things; this.things = m; /* (What is begun is finished, though others are wanted more by now: dropped half done it would be begun again and again.) */ if (was === null || was.at.some((v, c) => v !== m.at[c])) { this.doing = null; this.took = 0; this.ended.length = 0; /* (What was made for the last frame is no use in this one, on its way or not.) */ } const way = this.many - m.got; if (way > 0) { const out = this.ended.slice(-way); m.want = m.want.filter((n) => !out.includes(n)); } if (this.doing !== null) { const { name } = this.doing; m.want = m.want.filter((n) => n !== name); } }
   /** So many milliseconds of what stands there. False: nothing is left. A job that fails gives none: the ground stays bare there. */
   private stand(most: number): boolean {
     const T = this.things; if (T === null) return false; const till = performance.now() + most;
     while (performance.now() < till) {
-      const name = this.doing?.name ?? T.want.shift(); if (name === undefined) return false; let made: Things1 | null = null;
+      const began = performance.now(), name = this.doing?.name ?? T.want.shift(); if (name === undefined) return false; let made: Things1 | null = null;
       try {
         if (this.doing === null) {
           const [l, f, i, j] = placeOf(name.slice(2)), root = rootOf(l, f, i, j), [, , a, b] = placeOf(root), S = this.square(GROWN, f, a, b); if (S === null) continue; if (S.layers === undefined || S.stands === undefined) { made = { name, parts: [], cut: cutTiles({ parts: [], body: new ArrayBuffer(0) }), roof: null }; }
-          else { let L = this.lands.get(root); if (L === undefined || L.of !== S) { const middle = middleOf(f, a, b); L = { of: S, land: drawnLand(S, middle), middle }; this.lands.set(root, L); if (this.lands.size > 12) this.lands.delete(this.lands.keys().next().value as string); } this.doing = { name, steps: makeThings(name, L.land, L.middle, T.at, T.base, (x, y) => this.square(10, f, x, y), this.trees) }; }
+          else { let L = this.lands.get(root); if (L === undefined || L.of !== S) { const middle = middleOf(f, a, b); L = { of: S, land: drawnLand(S, middle), middle }; this.lands.set(root, L); if (this.lands.size > 40) this.lands.delete(this.lands.keys().next().value as string); } this.doing = { name, steps: makeThings(name, L.land, L.middle, T.at, T.base, (x, y) => this.square(10, f, x, y), this.trees) }; }
         }
-        if (this.doing !== null) { let r = this.doing.steps.next(); while (r.done !== true && performance.now() < till) r = this.doing.steps.next(); if (r.done !== true) return true; made = r.value; }
+        if (this.doing !== null) { let r = this.doing.steps.next(); while (r.done !== true && performance.now() < till) r = this.doing.steps.next(); if (r.done !== true) { this.took += performance.now() - began; return true; } made = r.value; }
       } catch { made = { name, parts: [], cut: cutTiles({ parts: [], body: new ArrayBuffer(0) }), roof: null }; }
-      this.doing = null; if (made === null) continue; this.many += 1; this.ended.push(name); if (this.ended.length > 64) this.ended.shift(); const c = made.cut; this.say({ name, things: made }, [c.rows, c.reach, c.whose, c.box, c.from, c.big, c.part, c.first, ...(made.water === undefined ? [] : [made.water.body]), ...(made.roof === null ? [] : [made.roof.at, made.roof.sums])].map((v) => v.buffer as ArrayBuffer));
+      this.doing = null; if (made === null) continue; made.ms = this.took + performance.now() - began; made.at = T.at; this.took = 0; this.many += 1; this.ended.push(name); if (this.ended.length > 64) this.ended.shift(); const c = made.cut; this.say({ name, things: made }, [c.rows, c.reach, c.whose, c.box, c.from, c.big, c.part, c.first, ...(made.water === undefined ? [] : [made.water.body]), ...(made.roof === null ? [] : [made.roof.at, made.roof.sums])].map((v) => v.buffer as ArrayBuffer));
     }
     return T.want.length > 0 || this.doing !== null;
   }
@@ -137,11 +139,11 @@ export class LandHelpers implements Source {
   onThings: ((t: Things1) => void) | null = null;
   private got: number[] = [];
   private saidThings: string[] = [];
-  /** What is wanted, the first the most; each helper gets the first few that are its own (fields of a chessboard, a square of level 9 each, so both have work near by). */
+  /** What is wanted, the first the most; each helper gets the first few that are its own (fields of a chessboard: a square of level 9 each, so both have work near by; for trees one of level 8, so that no tree is grown by both, and the other helper has the stones and tufts round them). */
   wishThings(at: Three, base: number, names: readonly string[], few = 4): void {
     if (this.threads.length === 0) return; // (They are gone: what lies there stays, the rest stays bare.)
     const by = this.threads.map((): string[] => []); let gift = 1; const lack: string[] = [];
-    for (const n of names) { const [l, f, i, j] = placeOf(n.slice(2)), d = 4 ** Math.max(0, l - 9), k = (Math.floor(i / d) + Math.floor(j / d)) % by.length; if (by[k].length >= few) { if (by.every((b) => b.length >= few)) break; continue; } const r = rootOf(l, f, i, j); if (!this.has[k].has(r)) { const [a, b, c, e] = placeOf(r), S = gift > 0 ? this.grown.get(a, b, c, e) : null; if (S === null) { if (gift > 0 && lack.length < 24 && !lack.includes(r)) lack.push(r); continue; } gift -= 1; this.threads[k].postMessage({ give: S }); this.has[k].add(r); } by[k].push(n); }
+    for (const n of names) { const [l, f, i, j] = placeOf(n.slice(2)), trees = 'ABGH'.includes(n[1]), d = 4 ** Math.max(0, l - (trees || 'CD'.includes(n[1]) ? 8 : 9)), k = (Math.floor(i / d) + Math.floor(j / d) + (trees ? 0 : 1)) % by.length; if (by[k].length >= few) { if (by.every((b) => b.length >= few)) break; continue; } const r = rootOf(l, f, i, j); if (!this.has[k].has(r)) { const [a, b, c, e] = placeOf(r), S = gift > 0 ? this.grown.get(a, b, c, e) : null; if (S === null) { if (gift > 0 && lack.length < 24 && !lack.includes(r)) lack.push(r); continue; } gift -= 1; this.threads[k].postMessage({ give: S }); this.has[k].add(r); } by[k].push(n); }
     if (lack.length > 0) this.grown.ask(lack); by.forEach((want, k) => { const said = `${at}|${want.join()}`; if (said === this.saidThings[k]) return; this.saidThings[k] = said; this.threads[k].postMessage({ things: { at, base, want, got: this.got[k] ?? 0 } }); });
   }
   private hear(m: LandMade, k: number): void {

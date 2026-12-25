@@ -6,6 +6,7 @@
  * ALL IN STEPS (a generator), so that whoever runs it can hear a message in between. A step gives nothing, or the names of pieces of land it can't go on without: they must be there before the next step is asked for. The same square whoever asks, in
  * whatever order: what is remembered here is only what would be reckoned again.
  */
+import { smallSheet, type Face } from '../round/afar';
 import { between } from '../metre/field';
 import { LAYER, layersFor, leadsOfMetre, serves } from '../metre/by-record';
 import type { Metre } from '../metre/make';
@@ -73,6 +74,8 @@ type Known = { o: Causes; water: Uint8Array; rain: Float32Array; sl: Float32Arra
 type Place = { l: number; f: number; i: number; j: number; side: number; a0: number; b0: number; step: number };
 const placeOf = (l: number, f: number, i: number, j: number): Place => { const side = 2 / 4 ** l; return { l, f, i, j, side, a0: -1 + i * side, b0: -1 + j * side, step: (side * R) / CORE }; };
 
+/** The square of level 0 the small sheet comes with. */
+const LAST = nameOf(0, 5, 0, 0);
 /** How many rows of samples are one step. */
 const ROWS = 12;
 /** So many squares' shares, and so many squares' land, are remembered for their children: 0.28 and 0.12 MB each. */
@@ -94,6 +97,8 @@ export class RecordMade {
   /* ---- THE BALL FROM ABOVE: levels 0 and 1 of a world that has no file. */
   private readonly tops = new Map<string, Uint8Array>();
   private readonly rolls: (((l: number, f: number, i: number, j: number) => Float32Array) | undefined)[] = [];
+  /** (Level 0 as it was made here, until the small sheet is made of it.) */
+  private readonly lows = new Map<number, Face>();
   private readonly faces = new Set<number>();
   hasFace(f: number): boolean { return this.faces.has(f); }
   /** A face that has been told (`tellFace`), here or by the other helper, and its great rivers. */
@@ -132,7 +137,10 @@ export class RecordMade {
       z /= e * e; h[k] = u[o + K.SEA] > 0 ? Math.min(z, -2) : Math.max(z, 2); const q = leader(u, o); kind[k] = AS[q]; if (q < K.FRESH) cover[k] = Math.round((127 * (u[o + K.BROAD] + u[o + K.NEEDLE])) / WHOLE) + (u[o + K.NEEDLE] > 0 && u[o + K.NEEDLE] >= u[o + K.BROAD] ? 128 : 0);
     }
     yield; const courses = this.rolls[f]?.(l, f, i, j) ?? new Float32Array(0); yield;
-    return { l, f, i, j, h, kind, wet: new Uint8Array(N), cover, lines: new Float32Array(0), courses, paper: paperOf(u, h, courses, p.step) };
+    const S: Square = { l, f, i, j, h, kind, wet: new Uint8Array(N), cover, lines: new Float32Array(0), courses, paper: paperOf(u, h, courses, p.step) };
+    // A WORLD FROM AFAR: with the last of level 0 comes the world's small sheet, out of all six by their shares (`round/afar.ts`).
+    if (l === 0) this.lows.set(f, { shares: u, h: h.slice() }); if (name === LAST) { yield; for (let g = 0; g < 6; g += 1) if (!this.lows.has(g)) yield* this.ball(nameOf(0, g, 0, 0)); S.small = smallSheet([0, 1, 2, 3, 4, 5].map((g) => this.lows.get(g) as Face)); this.lows.clear(); }
+    return S;
   }
 
   /** What another helper has reckoned already, and what this one has: a square's shares and its land. */

@@ -1,0 +1,142 @@
+{
+ "was": "779ef86dc7a91740a6c80ec8be7d4b9be6780759",
+ "now": "69dc60959ee4280b4439757bc34b144b84952c21",
+ "views": {
+  "ball": {
+   "was": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 7
+   },
+   "now": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 7
+   }
+  },
+  "map": {
+   "was": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   },
+   "now": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   }
+  },
+  "coast": {
+   "was": {
+    "crisp": 80,
+    "range": 219,
+    "shapes": 11
+   },
+   "now": {
+    "crisp": 80,
+    "range": 219,
+    "shapes": 11
+   }
+  },
+  "country": {
+   "was": {
+    "crisp": 63,
+    "range": 86,
+    "shapes": 10
+   },
+   "now": {
+    "crisp": 63,
+    "range": 86,
+    "shapes": 10
+   }
+  },
+  "three": {
+   "was": {
+    "crisp": 59,
+    "range": 93,
+    "shapes": 20
+   },
+   "now": {
+    "crisp": 59,
+    "range": 93,
+    "shapes": 20
+   }
+  },
+  "mountains": {
+   "was": {
+    "crisp": 52,
+    "range": 124,
+    "shapes": 16
+   },
+   "now": {
+    "crisp": 52,
+    "range": 124,
+    "shapes": 16
+   }
+  },
+  "valley": {
+   "was": {
+    "crisp": 52,
+    "range": 129,
+    "shapes": 23
+   },
+   "now": {
+    "crisp": 52,
+    "range": 129,
+    "shapes": 23
+   }
+  },
+  "seventeen": {
+   "was": {
+    "crisp": 51,
+    "range": 118,
+    "shapes": 26
+   },
+   "now": {
+    "crisp": 51,
+    "range": 118,
+    "shapes": 26
+   }
+  },
+  "bank": {
+   "was": {
+    "crisp": 48,
+    "range": 151,
+    "shapes": 38
+   },
+   "now": {
+    "crisp": 48,
+    "range": 151,
+    "shapes": 38
+   }
+  },
+  "river": {
+   "was": {
+    "crisp": 45,
+    "range": 160,
+    "shapes": 15
+   },
+   "now": {
+    "crisp": 45,
+    "range": 160,
+    "shapes": 15
+   }
+  }
+ },
+ "changed": {
+  "ball": 0,
+  "map": 0,
+  "coast": 0,
+  "country": 0,
+  "three": 0,
+  "mountains": 0,
+  "valley": 0,
+  "seventeen": 0,
+  "bank": 0,
+  "river": 0
+ },
+ "sameLand": [
+  null,
+  null
+ ]
+}
