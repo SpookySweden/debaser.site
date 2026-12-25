@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb|beside|veil|wax|coast|toosoon|tilted]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb|beside|veil|wax|coast|toosoon|tilted|boxes|builds|atonce]    each plant must turn it red
  * @serial (several claims read a clock: beside other checks on a shared machine it was red once, 24 Dec 2026, at half the speed; alone green 4 of 4)
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
@@ -22,8 +22,11 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', DARKER, DARKER.replace('ground & 0xffffff', '0')],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
-  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lent) * outs * stays(blackThere(near)) : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
+  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lent) * outs * stays(blackThere(near)) : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN * outs * blackThere(near) : 1;"],
   wax: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const BENDS = { aside: [0.26, 0.42], near: [1.25, 1.08], within: [0.35, 0.6] };', 'export const BENDS = { aside: [1e9, 2e9], near: [0, -1], within: [1e9, 2e9] };'],
+  boxes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const STEEP = { most: 0.5 };', 'export const STEEP = { most: 1e9 };'],
+  builds: [LIVE, 'tiles.map((t) => new Piece(t))', 'tiles'],
+  atonce: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'this.levels = near === t.near ? t.levels : undefined;', 'this.levels = undefined;'],
   tilted: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', ' && last.rx === c.rx && last.ry === c.ry && last.ux === c.ux && last.uy === c.uy && last.focal === c.focal', ''],
   coast: [LIVE, ': Math.min(v.took, COASTS);', ': Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast));'],
   toosoon: [LIVE, 'const AT_HOME = 0.6;', 'const AT_HOME = 9;'],
@@ -41,7 +44,7 @@ const PLANTS = {
   behind: [LIVE, 'now.now - v.seenAt > FORGET ? 0 : 1', '1'],
   passed: [LIVE, 'const QUICKER = 4;', 'const QUICKER = 0;'],
   // (A hole in the first, rough picture of the sky round you: one tile of its every nine is bare.)
-  gaps: [LIVE, '    shot.tiles = tiles;', '    shot.tiles = rough && round ? tiles.map((t, n) => (n % 9 === 4 ? { ...t, under: new Int32Array(t.under.length), over: new Int32Array(t.over.length) } : t)) : tiles;'],
+  gaps: [LIVE, '    shot.tiles = tiles.map((t) => new Piece(t));', '    shot.tiles = tiles.map((t, n) => new Piece(rough && round && n % 9 === 4 ? { ...t, under: new Int32Array(t.under.length), over: new Int32Array(t.over.length) } : t));'],
   dropped: [LIVE, '  if (!round.here && round.risen <= 0) forget(round);', '  if (round.members.length > 0 && round.members[0].off > 0.9) forget(round);'],
   edited: ['app/lib/backdrops/cyclical/nebula-hookup.ts', 'crowdAt(n, k) || (!gone(sky.sb, k)', 'crowdAt(n, k) || (how[k] !== 1'],
   slows: [LIVE, 'bands > 0 ? Array', 'false ? Array'],
@@ -50,7 +53,7 @@ const PLANTS = {
   holes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const keeps = 256 - (second >>> 24);', 'const keeps = veil === 0 ? 256 : 0;'],
   stale: [LIVE, 'return c === undefined ? 1 : Math.min(1, by(c.off) / by(shot.off));', 'return 1;'],
   undimmed: [LIVE, '  for (const d of held.dusty) {', '  for (const d of [] as Dusty[]) {'],
-  frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'full: how.full === true });\n  const flat = tiles[0].plane === 0;', 'full: how.full === true, Dx: 0, Dy: 0, Dz: 0 });\n  const flat = tiles[0].plane === 0;'],
+  frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'fly(c, ex, ey, ez, how.full === true);\n  const flat = tiles[0].plane === 0;', 'fly(c, c.x, c.y, c.z, how.full === true);\n  const flat = tiles[0].plane === 0;'],
 };
 if (plant !== null) {
   const [file, from, to] = PLANTS[plant];
@@ -361,6 +364,28 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   const own = frames.map((f, k) => ({ ...f, near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(3600).fill(k + 1), under: new Int32Array(3600).fill(k + 1) })), cam = { ...c, x: 0, y: 0, z: 0 }; T.lay(sheet, W, H, cam, own, 0, 0, 0, 0, 256);
   for (let y = 3; y < H; y += 7) for (let x = 3; x < W; x += 7) { const k = (sheet[y * W + x] & 0xffffff) - 1; if (k < 0) continue; n += 1; asked += Number(Math.abs(T.hiddenAt(W, H, cam, frames, 0, 0, 0, x + 0.5, y + 0.5) * 255 - (k * 4 + 7)) < 0.01); drawn2 += 1; }
   ok(n > 100 && asked / drawn2 > 0.97, `from within, what is asked for a sun is the tile it is seen through: ${asked} of ${drawn2} places`);
+}
+{ // AND IN EVERY CORNER IT KEEPS ITS SHAPE: made from afar or from close by, and a third of a radian round it; as you come in, from nearly two sizes off to within its skin (where SHIPPER's flights 1, 2, 5 and 9 had gas in boxes with bright rims).
+  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), HP = p.L.of('starfieldplus/nebula/helper.ts'), { shape } = require('./NEBULA-LOOK/whole.cjs'), got = []; let said = null, id = 0;
+  const helper = HP.makeHelper((m) => { if (m.tiles !== undefined) said = m; }, () => 0), from = (far, round) => [far * Math.sin(round) * Math.sqrt(1 - 0.0144), far * 0.12, -far * Math.cos(round) * Math.sqrt(1 - 0.0144)];
+  const eye = (at) => { const l = Math.hypot(...at), [fx, fy, fz] = at.map((v) => -v / l), r = Math.hypot(fx, fz), [rx, rz] = [fz / r, -fx / r]; return { x: at[0], y: at[1], z: at[2], fx, fy, fz, rx, ry: 0, rz, ux: fy * rz, uy: fz * rx - fx * rz, uz: -fy * rx, focal: 170 }; };
+  for (const seed of [3, 27]) for (const [made, seen] of [[5, [1.94, 1.3, 0.91]], [1.7, [1.3, 1.08, 0.91]]]) {
+    const at = from(made, 0.35), block = { name: `corner${seed}`, side: 56, making: { kind: 'birth', seed, along: 0.5, long: 1.5, thick: 0.5, dusty: 1, lamps: [{ x: 0.1, y: 0.25, z: 0, heat: 0.95, power: 1 }, { x: -0.3, y: -0.1, z: 0.2, heat: 0.8, power: 0.7 }] } };
+    said = null; helper.take({ type: 'look', id: (id += 1), parts: [{ block, age: 0.4, on: [true, true], x: at[0], y: at[1], z: at[2], size: 1 }], frames: [T.outside(...at, 200)], inks: { eye: p.how.eye, ground: p.how.ground ?? 0, expose: 1 }, long: 1 }); for (let k = 0; k < 1e6 && said === null; k += 1) helper.goOn();
+    for (const off of seen) got.push([made, off, shape(T, 300, 162, eye(from(off, 0)), said.tiles, at, off < 1)]);
+  }
+  ok(got.length === 12 && got.every(([, , bad]) => bad < 0.05), `a cloud's picture from outside keeps its shape in every corner as you come in: in the worst one ${got.map(([made, off, bad]) => `${(bad * 100).toFixed(0)}% (made ${made} off, seen ${off})`).join(', ')} is out of shape (5 allowed)`);
+}
+{ // ONE BUILD: whatever is laid on a way in, from outside and round you, bent or not, is an eye and tiles of one build each (one of another, and the browser throws the quick code for all of it away in the middle of a picture).
+  const S = 150, p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), was = T.lay, seen = { out: 0, round: 0, eyes: new Set(), tiles: new Set() }; p.how = { ...p.how, to: { x: 0.12 * S, y: 0.03 * S, z: 0.15 * S } };
+  // (And what bending needs of a picture is made by the helper, and none of it on the page.)
+  let most = 0; const step = () => { const had = T.LEVELS.made; p.draw(1 / 20); most = Math.max(most, T.LEVELS.made - had); p.serve(); };
+  p.settle(); T.lay = (sheet, w, h, c, tiles, ...more) => { seen[tiles.length > 1 ? 'round' : 'out'] += 1; seen.eyes.add(`${c.constructor.name} ${Object.keys(c).join(',')}`); for (const t of tiles) seen.tiles.add(`${t.constructor.name} ${Object.keys(t).join(',')}`); return was(sheet, w, h, c, tiles, ...more); };
+  for (let off = 3; off > 0.4; off -= 0.02) { p.camera = { ...p.camera, x: 0, y: 0, z: -off * S }; step(); }
+  for (let k = 0; k < 400; k += 1) step(); for (let off = 0.4; off < 3; off += 0.02) { p.camera = { ...p.camera, z: -off * S }; step(); } T.lay = was;
+  // (Five for each picture from outside, and there are at least two on this way.)
+  ok(most === 0 && T.LEVELS.made >= 10, `on a way in, a rest and the way out at the most ${most} levels of a picture's depths are made in one drawing (none: they come with the picture, ${T.LEVELS.made} of them made by the helper)`);
+  ok(seen.out > 20 && seen.round > 5 && seen.eyes.size === 1 && seen.tiles.size === 1, `all that is laid on a way in is of one build: ${seen.eyes.size} of eyes, ${seen.tiles.size} of tiles, in ${seen.out} layings from outside and ${seen.round} from within (1 and 1)`);
 }
 { // A picture bent less than your way asks is worked out once for all its rows: but you are one object filled anew each picture, and it has to follow a tilt and a window made larger on the spot too (it kept the old ones till you moved: SHIPPER read it, 2026-12-25).
   const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), got = [];

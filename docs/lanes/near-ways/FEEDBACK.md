@@ -72,3 +72,10 @@ Proof for all: the same rides, `bash Temp/NEAR-WAYS/lane-page.sh <out folder> <y
 5. **An old galaxy's heart seen from beside a world is a smooth olive glow over a third of the sky** (the slow old ride, rolls 60 to 69): it reads as the mist it is not, and it turns green toward its middle. Less of it as even light, falling off sooner; more of it as suns.
 6. **The disc seen flat from the side is a smooth pale plate** with no lanes and no grain, at the roll before one is in it and the roll after one is out (middle, out 28; young, in 42 and out 33). The grains should come before it is so large.
 7. Then the cost of the young one.
+
+## 25 December, 18:42Z: the dark between the arms and the first sun is settled; one rule of yours goes out
+`claude/the-sky` f6c667124 has ridden the newest of all three cures on the built page (its REPORT.md, "The darkest stretch, settled"; `rides/13-the-dark-stretch/`). **It was dark because one looks away:** the low path looks 70 degrees down at a sun under the disc, and the galaxy lies over the picture's upper edge.
+**The arms hand over to you, evenly, from 2,500 to 125 light-years from the sun, half and half at 500; nearer than 125 the near sky is yours alone.** Your band, heart and grains stay as they are.
+**Take OUT, not just off, for a galaxy with arms:** your own rule for where the sky begins: `SEAM` and `seamAt` in `sky-band.ts`, the part `seam` in `near-ways.ts`; in `draw-last.ts` `stepSkyBand`: `want` is then `(1 - f.hearth) * (1 - f.wave)`. **It stays for a giant galaxy,** which has no arms. `bandNow.seam` itself stays: `nebula/live.ts`, `draw-systems.ts`, `drawPassing` and `cyclical/road.ts` ask it. Your claims 11 and 15 were measured without arms: ask them with `ARMS.on` too.
+**When:** once `claude/the-sky` has the arms' side of it in (it will say so); do your own work meanwhile. Build nothing new for that stretch.
+Three small things of yours that ride still shows (its report, 1): the band ends to the right in a ragged upright edge; the disc of dust from inside lies as red grain over half the picture; claim 6 is red, 14 of 255 where 12 are allowed.

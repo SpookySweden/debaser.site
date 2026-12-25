@@ -97,7 +97,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     }
   }
   const making = (b: Block): Generator<void, Volume, void> => makeNebula({ ...b.making, kind: ownWord(b.making.kind), side: b.side });
-  const answer = (id: number, tiles: Tile[]): void => say({ type: 'seen', id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer, ...(t.later === undefined ? [] : [t.later.under.buffer as ArrayBuffer, t.later.over.buffer as ArrayBuffer])]));
+  const answer = (id: number, tiles: Tile[]): void => say({ type: 'seen', id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer, ...(t.levels ?? []).flatMap((l, n) => (n === 0 ? [l.steep.buffer as ArrayBuffer] : [l.near.buffer as ArrayBuffer, l.steep.buffer as ArrayBuffer])), ...(t.later === undefined ? [] : [t.later.under.buffer as ArrayBuffer, t.later.over.buffer as ArrayBuffer])]));
   /** The blocks of a look, there and lit. (Of one look at a time to its end: two lightings would write over each other.) */
   function* readied(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Seen[], void> {
     yield* grainBySlices();
