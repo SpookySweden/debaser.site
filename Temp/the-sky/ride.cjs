@@ -16,6 +16,7 @@ const SWITCHES = {
   near: [[`${SFP}near-ways.ts`, 'on: false as boolean', 'on: true as boolean']],
   gas: [[`${SFP}gas/way.ts`, 'GAS_WAY = { on: false }', 'GAS_WAY = { on: true }']],
   worlds: [[`${SFP}true-worlds.ts`, 'on: false as boolean', 'on: true as boolean']],
+  arms: [[`${SFP}arms.ts`, 'ARMS = { on: false as boolean }', 'ARMS = { on: true as boolean }'], [`${SFP}posts.ts`, 'POSTS = { on: false as boolean }', 'POSTS = { on: true as boolean }']],
   map: [[`${SFP}posts.ts`, 'GALAXY_MAP = { on: false as boolean }', 'GALAXY_MAP = { on: true as boolean }']],
   stays: [[`${SFP}light-stays.ts`, 'on: false as boolean', 'on: true as boolean']],
   cloud: [
