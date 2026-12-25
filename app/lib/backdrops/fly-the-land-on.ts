@@ -28,7 +28,8 @@ import { globeFrame } from './starfieldplus/terrain/globe';
 import { AFAR, SAMPLES, cellsOf, drawAfar, fromDisc, type From } from './starfieldplus/terrain/round/afar';
 import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
 import { finerOf } from './starfieldplus/terrain/round/finer';
-import { readPaper, type PaperHead } from './starfieldplus/terrain/grown/record-file';
+import { readPaper, type PaperHead, type SharesHead } from './starfieldplus/terrain/grown/record-file';
+import { RecordLand } from './starfieldplus/terrain/grown/record-live';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
 import { lookOf } from './starfieldplus/terrain/round/look';
 import { Near, type Part } from './starfieldplus/terrain/round/near';
@@ -113,15 +114,33 @@ export class Files implements Source {
   whole = false;
   /** A WORLD FROM AFAR: the map's inks and great rivers of levels 0 and 1 (`paper.bin`, THE RECORD, ALIVE), so the ball is the paper one. */
   papers: ReturnType<typeof readPaper> | null = null;
+  /** ...and levels 2 and 3 with theirs, made as they are asked for (`record-live.ts`): a map is drawn on a map, never one without inks beside it. Until one is there its parent is drawn. */
+  record: RecordLand | null = null;
+  /** (Those on the way down have their land in the files, and their inks in `inks.bin`: they are there at once.) */
+  inks: { at: Map<string, number>; body: Uint8Array } | null = null;
+  private wanted: string[] = [];
+  private ahead: string[] | null = null;
+  /** WHERE ONE WILL COME DOWN is known: its squares of levels 2 and 3, and those beside them, are made before one is there (after whatever is wanted now), or the fall would wait for them. */
+  sent(place?: Three): void {
+    const R = this.record; if (R === null) return;
+    if (this.ahead === null && place !== undefined) {
+      let f = 0, top = -1; FACES.forEach((F, k) => { const d = dot(place, F.slice(0, 3)); if (d > top) { top = d; f = k; } }); const F = FACES[f], on = [2, 3].flatMap((l) => { const t = 4 ** l, i = Math.floor(((dot(place, F.slice(3, 6)) / top + 1) / 2) * t), j = Math.floor(((dot(place, F.slice(6, 9)) / top + 1) / 2) * t), all: { n: string; far: number }[] = []; for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) if (i + a >= 0 && j + b >= 0 && i + a < t && j + b < t) all.push({ n: nameOf(l, f, i + a, j + b), far: Math.abs(a) + Math.abs(b) }); return all; });
+      this.ahead = on.sort((p, q) => p.far - q.far).map((v) => v.n);
+    }
+    if (this.ahead !== null && this.ahead.length > 0) this.ahead = this.ahead.filter((n) => { const [l, f, i, j] = n.split('/').map(Number); return this.get(l, f, i, j) === null; });
+    R.ask(this.ahead === null || this.ahead.length === 0 ? this.wanted : [...new Set([...this.wanted, ...this.ahead])]);
+  }
+  private readonly mapped = (l: number): boolean => this.papers !== null && (l === 2 || l === 3);
   add(more: Map<string, () => Square>): void { for (const [n, f] of more) this.packed.set(n, f); }
-  end(): void { this.gone = true; for (const t of this.threads) t.terminate(); this.threads = []; }
+  end(): void { this.gone = true; this.record?.end(); for (const t of this.threads) t.terminate(); this.threads = []; }
   get(l: number, f: number, i: number, j: number): Square | null {
-    const name = nameOf(l, f, i, j), had = this.made.get(name);
+    const name = nameOf(l, f, i, j), mine = this.mapped(l) ? this.inks?.at.get(name) : 0; if (mine === undefined || !this.packed.has(name) && this.mapped(l)) return this.record?.get(l, f, i, j) ?? null;
+    const had = this.made.get(name);
     if (had !== undefined) { this.made.delete(name); this.made.set(name, had); return had; }
     let S: Square | null = null;
     if (l <= 8) {
       const g = this.grown.get(name); if (g !== undefined) { this.grown.delete(name); this.grown.set(name, g); return g; }
-      S = this.packed.get(name)?.() ?? null; if (S !== null && l < 2 && this.papers !== null) Object.assign(S, this.papers(l, f, i, j));
+      S = this.packed.get(name)?.() ?? null; if (S !== null && l < 2 && this.papers !== null) Object.assign(S, this.papers(l, f, i, j)); if (S !== null && this.inks !== null && this.mapped(l)) { const n = S.lines.length / 6, courses = new Float32Array(n * 5); for (let k = 0; k < n; k += 1) { for (let c = 0; c < 4; c += 1) courses[k * 5 + c] = S.lines[k * 6 + c]; courses[k * 5 + 4] = S.lines[k * 6 + 5]; } S.paper = this.inks.body.slice(mine * N, (mine + 1) * N); S.courses = courses; }
     } else { const up = this.get(l - 1, f, i >> 2, j >> 2); if (up !== null) S = finerOf(up, i, j); }
     if (S === null) return null;
     this.made.set(name, S);
@@ -130,11 +149,12 @@ export class Files implements Source {
   }
   /** What is wanted now, the first the most: shared out by the stretch it lies in, so that what one has grown serves what lies under it. */
   ask(names: readonly string[]): void {
+    this.wanted = names.filter((n) => this.mapped(Number(n[0])) && n[1] === '/' && !(this.packed.has(n) && this.inks?.at.has(n))); this.sent();
     if (this.gone || !this.whole || boot === null) return;
     const by: string[][] = Array.from({ length: GROWERS }, () => []), seen = new Set<string>(); let least = 99;
     for (const n of names) {
       const at = n.split('/').map(Number), f = at[1]; let [l, , i, j] = at; while (l > 8) { l -= 1; i >>= 2; j >>= 2; }
-      const name = nameOf(l, f, i, j); if (seen.has(name) || this.packed.has(name) || this.grown.has(name)) continue;
+      const name = nameOf(l, f, i, j); if (this.mapped(l) || seen.has(name) || this.packed.has(name) || this.grown.has(name)) continue;
       seen.add(name); if (this.held.has(name)) continue;
       least = Math.min(least, l); const t = 4 ** Math.max(0, l - 3), list = by[(Math.floor(i / t) + Math.floor(j / t) + f) % GROWERS]; if (list.length < ASKED) list.push(name);
     }
@@ -155,7 +175,8 @@ export class Files implements Source {
     let f = 0, top = -1;
     FACES.forEach((F, k) => { const d = dot(p, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
     const F = FACES[f], x = (dot(p, F.slice(3, 6)) / top + 1) / 2, y = (dot(p, F.slice(6, 9)) / top + 1) / 2;
-    for (let l = 8; l > 0; l -= 1) { const t = 4 ** l, name = nameOf(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))); if (this.packed.has(name) || this.grown.has(name)) return l; }
+    let top_ = 8; for (const l of [3, 2]) { const t = 4 ** l; if (this.mapped(l) && this.get(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))) == null) top_ = l - 1; }
+    for (let l = top_; l > 0; l -= 1) { const t = 4 ** l, name = nameOf(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))); if (this.packed.has(name) || this.grown.has(name)) return l; }
     return 0;
   }
   /** How high the ground is at a way from the middle (metres), by the finest square there of level `most` or coarser. */
@@ -236,10 +257,12 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     say('THE NEW GROUND IS COMING');
     const small = await file('small.bin'); if (small.body.byteLength !== SAMPLES * 2) throw new Error('small.bin is another sheet');
     sheet = new Uint16Array(small.body); place = (JSON.parse(small.head) as { place: Place }).place;
-    const [first, inks] = await Promise.all([file('ball.bin'), file('paper.bin')]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string };
+    const [first, inks, way] = await Promise.all([file('ball.bin'), file('paper.bin'), file('inks.bin')]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string };
     const { body, sun, seed, age } = told.place.world, all = (files = new Files({ type: 'prepared', body, sun, seed, age }));
+    all.inks = { at: new Map((JSON.parse(way.head) as { names: string[] }).names.map((n, k) => [n, k])), body: new Uint8Array(way.body) };
     all.papers = readPaper(JSON.parse(inks.head) as PaperHead, inks.body); all.add(squaresIn(told.heads, first.body));
     void import('./fly-the-land-boot').then((its) => { boot = its; }, () => undefined); // (no threads: what is in the files, and no other world)
+    void Promise.all([file('shares.bin'), import('./starfieldplus/terrain/grown/record-boot')]).then(([s, its]) => { if (!dead) all.record = new RecordLand({ body, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body }, { get: () => null, ask: () => undefined }, its.startGrower); }, () => undefined); // (without them the ball stays as it is from 8,000 km: plainer)
     for (const name of told.more) { const f = await file(name); all.add(squaresIn((JSON.parse(f.head) as { heads: Head[] }).heads, f.body)); }
     all.whole = true;
     const t = await file(told.things), list = JSON.parse(t.head) as { at: Three; parts: Part[]; rows: number; water?: { parts: number[][]; reach: number; level: number } }, cut = list.rows * 32;
@@ -322,10 +345,10 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   };
   /**
    * For which place the light is told, so many radii off: near, the one under one (there the evening is the evening). From afar one sees a world, not a place: then for one the sun stands well over, on the way from there toward the sun,
-   * or a ball seen from its evening side would lie in the evening's light all over. From one to the other evenly, between where the terrain camera lets go and twice as far.
+   * or a ball seen from its evening side would lie in the evening's light all over. From one to the other evenly, by how high one is: from 1,500 km on, wholly at 9,000.
    */
   const litOver = (g: Three, sun: Three, away: number): Three => {
-    const x = Math.min(1, Math.max(0, Math.log(away / CAMERA_FROM) / Math.log(2))), s = dot(g, sun), to = s + (Math.max(s, NOON[2]) - s) * x * x * (3 - 2 * x); if (to <= s) return g;
+    const x = Math.min(1, Math.max(0, Math.log(((away - 1) * RADIUS) / 1.5e6) / Math.log(6))), s = dot(g, sun), to = s + (Math.max(s, NOON[2]) - s) * x * x * (3 - 2 * x); if (to <= s) return g;
     const aside = [0, 1, 2].map((c) => g[c] - s * sun[c]) as Three, l = Math.hypot(...aside) || 1, k = Math.sqrt(1 - to * to) / l; return [0, 1, 2].map((c) => sun[c] * to + aside[c] * k) as Three;
   };
   /** How the ball stood when it was last drawn, and the colour it is a point of then; how large it is drawn out of sight for that. */
@@ -379,7 +402,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     afar(world, view, pixels, w, h) {
       if (dead || sheet === null || prepared === null || world !== prepared || (view.camera !== undefined && ready)) return false;
       stood = view; point = null; const d = before(view), r = cellsOf(d), g = unit(d.at); if (view.camera !== undefined && r > STANDS_IN) return false;
-      const look = lookNow(litOver(g, d.sun, view.camera !== undefined ? 0 : Math.hypot(...d.at)), d.sun, d.ahead, view.palette, heat, world.thick); Object.assign(SEEN, { afar: { d, r, look }, look });
+      const look = lookNow(litOver(g, d.sun, Math.hypot(...d.at)), d.sun, d.ahead, view.palette, heat, world.thick); Object.assign(SEEN, { afar: { d, r, look }, look });
       // (The camera's own way brings the land in, `takes`; until it is there this stands for it.)
       if (view.camera !== undefined) this.takes(world, view, w, h); else if (r > AFAR.from && byCard(d, look, r, pixels, w, h)) return true;
       if (dead) return false;
@@ -388,6 +411,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     step(state, values, env) {
       clock.begin();
       if (dead || place === null) return state;
+      if (on === prepared) files?.sent(place.at);
       if (!opened) { opened = true; try { return open(values, env, place); } catch (e) { give(`THE PREPARED WORLD COULD NOT BE REACHED (${e instanceof Error ? e.message : String(e)})`); return state; } }
       const t = (state as OmegaState).galaxy?.visit?.terrain ?? null; if (t === null || prepared === null) { over = null; return state; }
       if (over !== t) { over = t; steered = false; if (!landed) { landed = true; overLanding(t, sunWay ?? [1, 0, 0], place); } }
@@ -421,7 +445,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-dt / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
       const r = RADIUS + ground * tall + up;
       eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: turned(turn, b.rx, b.ry, b.rz), down: turned(turn, b.dx, b.dy, b.dz), ahead: turned(turn, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up };
-      const S = turned(turn, ...sun), look = lookNow(g, S, eye.ahead, view.palette, warm, world.thick);
+      const S = turned(turn, ...sun), look = lookNow(litOver(g, S, away), S, eye.ahead, view.palette, warm, world.thick);
       if (world !== on || round === null) round = over_(world, look);
       if (round.helpers === null && boot !== null && source !== null) round.helpers = new LandHelpers(source, boot.startLand);
       round.look = look;

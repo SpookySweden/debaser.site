@@ -10,6 +10,9 @@ const placed = (q) => { const L = require('../world-ladder/lib.cjs').open(), got
 /** A WORLD FROM AFAR: its small sheet, a file of its own that comes before all others (`--small`: this one alone; needs level 0 and its shares, which Temp/record-alive/pack.cjs makes). */
 const small = (q, laid) => { const A = require('../world-afar/lib.cjs'), t = A.afar().smallSheet(A.faces()); return put('small.bin', { place: laid ?? placed(q) }, zlib.gzipSync(Buffer.from(t.buffer), { level: 9 })); };
 if (process.argv.includes('--small')) { /* (the site's own place, as ball.bin has it: a clean copy lands some metres aside) */ const b = fs.readFileSync(path.join(OUT, 'ball.bin')); console.log(small(W.river(), JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))).place), 'bytes'); process.exit(0); }
+/** The map's inks of the squares of levels 2 and 3 that lie in the files, a square after another (`--inks`: this one alone; it makes those squares first, two minutes once). */
+const inks = async () => { const heads = (n) => { const b = fs.readFileSync(path.join(OUT, n)); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))).heads.map((h) => h[0]); }, names = [...heads('ball.bin'), ...heads('far.bin')].filter((n) => n[0] === '2' || n[0] === '3'); await W.many(names); W.rest(); void W.RECORD.S; const X = W.code(), { coursesOf } = require('../ball-map/courses.cjs'); return put('inks.bin', { names }, zlib.gzipSync(Buffer.concat(names.map((n) => { const s = W.read(n); return Buffer.from(X.paperOf(W.RECORD.seen(n), s.h, coursesOf(W, n, s.lines), (2 * 6371000) / 128 / 4 ** +n[0])); })), { level: 9 })); };
+if (process.argv.includes('--inks')) { inks().then((n) => { console.log(n, 'bytes'); process.exit(0); }, (e) => { console.error(e); process.exit(1); }); return; }
 (async () => {
   const t0 = Date.now(), C = W.code(), q = W.river(), names = new Set(await need(C, all(C, q), { say: console.log })); fs.mkdirSync(OUT, { recursive: true });
   for (let f = 0; f < 6; f += 1) { names.add(`0/${f}/0/0`); for (let i = 0; i < 4; i += 1) for (let j = 0; j < 4; j += 1) names.add(`1/${f}/${i}/${j}`); }
@@ -17,6 +20,6 @@ if (process.argv.includes('--small')) { /* (the site's own place, as ball.bin ha
   const place = placed(q); small(q, place);
   const first = P.pack(of(0, 2)); put('ball.bin', { place, heads: first.heads, more: ['far.bin', 'middle.bin', 'low.bin', 'near.bin'], things: 'things.bin' }, first.body);
   for (const [name, a, b] of [['far.bin', 3, 4], ['middle.bin', 5, 6], ['low.bin', 7, 7], ['near.bin', 8, 8]]) { const p = P.pack(of(a, b)); put(name, { heads: p.heads }, p.body); }
-  const n = things(q);
+  await inks(); const n = things(q);
   console.log([...names].length, 'squares,', n, 'things,', (fs.readdirSync(OUT).reduce((a, f) => a + fs.statSync(path.join(OUT, f)).size, 0) / 1e6).toFixed(1), 'MB in all,', Date.now() - t0, 'ms', JSON.stringify(place.world)); process.exit(0);
 })();
