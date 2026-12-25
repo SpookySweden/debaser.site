@@ -3,6 +3,9 @@ import { mix } from '../engine';
 import type { Values } from '../knobs';
 import { planetFrame, rollOf as poleRoll } from './turns';
 import { isBanded, skyAir } from './edits';
+import { NEAR_WAYS } from './near-ways';
+import { farCell } from './stages';
+import { farCells } from './draw-lists';
 import { BEACONS, DISC_FULL } from './beacons';
 import type { Companion } from '../cyclical/variety';
 import { nightShare } from '../seeing/looking';
@@ -148,6 +151,12 @@ export function drawWorlds({
     // SCALE STRETCH L1, the BEACON (OMEGA): a world too small to draw is one cell in its own ink, never its dim night side and
     // never under BEACON_FLOOR, so it never vanishes when small; it hands over to its disc as it grows (`beacons.ts`).
     if (BEACONS.on && state.features.omega && rad < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], rad, k * 16 + p + 1);
+    // (NEAR WAYS: in the system one is in, a world too small for a disc is a point of its own colour with a little cross: one finds it, and knows it again.)
+    if (NEAR_WAYS.on && NEAR_WAYS.dust && k === visiting && near && rad < 1.6 && !terra) {
+      const gx = Math.floor(where.sx), gy = Math.floor(where.sy);
+      const arm = mix(black, col, 0.5 * (1.6 - rad) / 1.6);
+      farCell(farCells, pixels, w, h, gx - 1, gy, arm); farCell(farCells, pixels, w, h, gx + 1, gy, arm); farCell(farCells, pixels, w, h, gx, gy - 1, arm); farCell(farCells, pixels, w, h, gx, gy + 1, arm);
+    }
     if (away < LIMB_FROM) {
       // Close up its disc is drawn as if looked at straight on, so its sun is too: in the frame facing the planet, not the
       // camera's (which SKYLINE tips up). A sun just over its edge then lights the air along it.

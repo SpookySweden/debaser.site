@@ -8,7 +8,7 @@ import { drawGlow, fillGlow, laySky, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen } from './zoomfx';
 import { stepGovernor } from './skydial';
-import { heatSeen } from './sun-now';
+import { heatSeen, livedBy } from './sun-now';
 import { farCell, hideFar, showFar } from './stages';
 import { drawFlashes, drawSparks } from './draw-added';
 import type { DrawBodies } from './draw-bodies';
@@ -19,7 +19,7 @@ import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 import { flashing } from './inside';
-import { NEAR_WAYS, bandInto, bandStep, dustInto, faintSheet, layFaint, newBand, newDust, spreadFaint, type Band, type Dust, type Faint } from './near-ways';
+import { NEAR_WAYS, bandGrains, bandInto, bandStep, dustInto, dustLeft, faintSheet, layFaint, newBand, newDust, spreadFaint, type Band, type Dust, type Faint } from './near-ways';
 import type { StarState } from './state';
 import { gearOfSystem, sunIn } from './whereabouts';
 
@@ -96,10 +96,12 @@ export function drawLast(f: DrawBodies): void {
         const camera = f.realCamera;
         const heat = heatSeen(state, k, system.heat);
         const full = sunIn(state);
-        dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, full), camera, w, h, system.x + off[k * 3] - camera.x, system.y + off[k * 3 + 1] - camera.y, system.z + off[k * 3 + 2] - camera.z, 1 - 0.7 * Math.min(1, old * 1.3), mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5));
+        const lived = livedBy(state);
+        dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, full), camera, w, h, system.x + off[k * 3] - camera.x, system.y + off[k * 3 + 1] - camera.y, system.z + off[k * 3 + 2] - camera.z, dustLeft(lived === null || lived.book.born[k] < 0 ? old * 200 : lived.f * 1200 - lived.book.born[k]), mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5));
       }
       spreadFaint(coarse, sheet);
       layFaint(pixels, w, h, sheet, airy, isKept);
+      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) bandGrains(pixels, w, h, kept.band, gcam, farNow.along * airy * (1 - 0.35 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), isKept);
     }
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);

@@ -29,7 +29,7 @@ import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, r
 import { overPage } from './on-page';
 import { GLIDE, endSeen, noEnds } from './draw-ends';
 import { SUNS_LIVE, heatSeen, sunHere } from './sun-now';
-import { NEAR_WAYS, glareAt } from './near-ways';
+import { HAZE, NEAR_WAYS, glareAt, raysAt, raysOf } from './near-ways';
 import { UNITS } from '../cyclical/edit-model';
 
 /**
@@ -193,7 +193,8 @@ export function drawSystems(f: DrawGas) {
     // (NEAR WAYS: its veil by the light that comes, as one is alone with it.)
     const ahead = NEAR_WAYS.on && NEAR_WAYS.light && state.features.omega && !rush && depth > NEAR_PLANE ? Math.min(1, farNow.along * 2.5) : 0;
     const outBy = about / SUN_ABOUT;
-    const veiled = ahead <= 0 ? 0 : (glareAt(lightOfSun((state.rushing ? system.radius : system.radius / state.span) * wideNow, kelvinOf(heatNow)), (outBy / sunIn(state)) * UNITS.auPerUnit, w) * outBy) / (focal * 0.55);
+    const veil3 = ahead <= 0 ? 0 : glareAt(lightOfSun((state.rushing ? system.radius : system.radius / state.span) * wideNow, kelvinOf(heatNow)), (outBy / sunIn(state)) * UNITS.auPerUnit, w);
+    const veiled = (veil3 * HAZE * outBy) / (focal * 0.55);
     if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, ahead <= 0 ? wide * offBy : Math.exp(Math.log(wide * offBy) * (1 - ahead) + Math.log(Math.max(1e-9, veiled)) * ahead), system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
@@ -325,6 +326,13 @@ export function drawSystems(f: DrawGas) {
       const keep = ownCrossWeight(disc) * shown;
       if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));
       for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));
+    }
+    if (ahead > 0 && own > 0.3 && sunInFront && !dead && (radiusNow * size * focal) / depth < 9) {
+      // (NEAR WAYS: a hard point and its rays.)
+      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
+      const hot = mix(signature, white, 0.75);
+      farCell(farCells, pixels, w, h, gx, gy, mix(farGround, hot, ahead));
+      raysOf(raysAt(veil3) * own, (dx, dy, share) => farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, 0.5 * share), share * ahead * fade)));
     }
     if (halo > 0.02) {
       // The HALO: each planet one cell of its colour where it is on its orbit, at least a cell out from the sun.
