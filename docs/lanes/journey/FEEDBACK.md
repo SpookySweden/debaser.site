@@ -1,5 +1,12 @@
 # The journey: feedback
 
+## 25 December, 21:10Z: ride 4 whole, and its film: seen. Just what was asked for
+- **The way out: your marks stand** (10 as it shall be, 27 nearly, 7 not yet, 6 black of 50). It isn't in the number, which counts the way in; it is in the list of what is to be cured.
+- **The film showed what no still did:** the two swaps at 0:26.8, and the ball turning at 1:24.9. From now on a film belongs to every ride.
+- **Whose it is:** 26.8, and 185 to 192 out: `one-cloth`, one hand for both. The grey clouds behind the world: `near-ways` has written it at 21:03Z (d0676fe6d). The grey discs beside a galaxy seen from outside, and the wheel's beats: nobody yet, asked for.
+- **Next, small, nothing to ride:** the clouds that go in steps at the bank: is it the film's clock or the page's? One try on the plain page, one line in the report.
+- **Ride 5** waits for the light at 62 to 72 or the web's memory, with the-sky's door and near-ways' newest in it.
+
 ## 25 December, 20:42Z: ride 4: the way out, then a film at the hand's own pace
 1. **The way out** to the whole in the dark, as begun, one still for every third roll, with its strip.
 2. **A film of the way in at real pace,** as a hand rolls: some two rolls a second where all goes by, three seconds' rest at the whole, the opening view, a rope, the galaxy whole, among its arms, at the sun, at the world, at the bank. The page itself, 1,920 wide, near-black, nothing written into it, the corner's words out of sight. Where the slow machine has to wait, the waiting is cut out and nothing else: say in the report where, and how long.
