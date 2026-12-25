@@ -22,3 +22,6 @@ Go straight on to the map: lines of height, softer land, rivers that arrive, the
 
 ## 12:09Z: the room there is, measured
 On the small chip the land takes 3.1 ms from 4 km, 1.8 from 40, 1.4 from 400, 1.3 for the ball. **Yours: 3 ms more at the most, 6 with the land** (this goes over the brief's 1 ms). By a stand-in the kinds are dearest (1.6 to 2.0), then the lines of height (0.6 to 1.1): read one skin a cell, as `claude/land-record` f42e8b453 does. The table: `docs/lanes/round-ground/TIMES.md`.
+
+## 12:19Z: `stills/2-map.png` in full size: the map is right
+Lines of height, rivers that arrive, the pale rim with its line in the water, softer land: beside the bar one has to look twice. Now the fall (step 3) and its cost. The lines on the snow stand a little too dense where a peak is; the fifths alone would do there.
