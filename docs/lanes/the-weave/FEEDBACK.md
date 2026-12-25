@@ -56,3 +56,7 @@ That was the greatest risk. Left: at depth 5 the ordinary place is a white cloud
 
 ## 08:49Z: the owner has seen it: clearly getting there, keep going; two gaps
 The originals of depth 4 (above all) and 3 are not reached: one broad ribbon that opens like a fan, warm copper between its threads, a gold rim, quiet all round. A lane of its own takes exactly that: `docs/lanes/weave-ribbon/BRIEF.md` with `gap.png`. **C:** your newest depth 4 (6c02d48b2) is much nearer than what he saw. Leave ribbon, body and rim to that lane; you go on with knots at depth 5, with depths 1 and 2, and with ten places by dice. **B:** what you know about walls that meet a rope belongs into its hour of causes: write it into your REPORT where it can find it.
+
+## 09:23Z: GROWTH IS 2, NOT 1, for the whole web: this goes over every earlier word on it
+Found by weave-page, and it's a fault of the briefs: every picture and film of the woven web that the owner has seen and wants (clearly getting there, keep going) was made at growth 2; the page held 1. **At growth 1 the great ropes he asks for do not exist** (`Temp/WEAVE-PAGE/stills/same-place-growth-1-depth-4.png` on `claude/weave-page`: the same place, one web beside the other). Growth 1 had been taken because the map's galaxies then lie 3 cells from the nearest thread instead of 5. That is the smaller good: the bend of `claude/into-the-rope` brings them together at either.
+So: `GROW` is 2 in the shared code, one number for all, unless a later word here says otherwise.
