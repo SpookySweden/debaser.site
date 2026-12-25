@@ -85,6 +85,22 @@ export const dustShown = (cycle: Cycle, i: number, f: number): number =>
 /** A hole's disc across the map, half of it, by its mass, while space is at its first width. */
 export const discAcross = (mass: number): number => (0.8 + 1.1 * Math.sqrt(mass)) / 512;
 
+/** The most a disc may take of the screen's height (DEPTH: a black screen is a dead end), reached slowly from `DISC.from`. */
+export const DISC = { from: 0.25, most: 0.36, soft: 0.2 };
+
+/**
+ * A black hole's disc, in cells, from its mass, at this view (the same size on any screen). With the screen's height `h`, past
+ * a quarter of it the disc keeps growing but eases toward 0.36 of it and never passes: it is the drawn disc, and what is
+ * pointed at and what the dive reaches for follow it.
+ */
+export function discOf(mass: number, s: number, h = 0): number {
+  const raw = discAcross(mass) * s;
+  if (!(h > 0)) return raw;
+  const top = DISC.from * h;
+  if (raw <= top) return raw;
+  return top + (DISC.most - DISC.from) * h * (1 - Math.exp(-(raw - top) / (DISC.soft * h)));
+}
+
 /**
  * When each hole of a cycle goes from the picture: as the edge reaches it. Never the heaviest, whose dark it is; nor its twin, a hole that
  * ends within their two discs of it: that is drawn with it. Null: none goes. (By patches, so the same at every DETAIL: the galaxies are

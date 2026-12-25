@@ -5,6 +5,7 @@ import { massMiddle } from './drawing-out';
 import { soft as softly, type Hole } from './one-hole';
 import { behindsOf, bodiesOf, bodyAt, farOf, shownNow, type Behinds, type Body, type Great, type HolesAsk, type Shown } from './one-hole-map';
 import { H, W, type Cycle, type HolePlaces } from './rails';
+import { DISC, discOf } from './rim-look';
 
 /**
  * THE DRAWING OUT's holes: where they are on a picture, how the edge of the dark draws them in, what is left where one went in, and the law at one moment (`Now`). How it all looks: `mass-draw.ts`, whose head says what is meant. In a file
@@ -50,6 +51,13 @@ export const greatDark = (mass: number): number => GREAT_DARK.least + GREAT_DARK
 /** How far a hole has grown from its size at the turn to a great dark's, 0 to 1. */
 export const darkGrown = (f: number): number => c01(((f - WIDTH.turn) * 60) / GREAT_DARK.grown);
 
+/** A hole's disc then, growing evenly from what it was at the turn (`share` of it) to a great dark's, which goes by the map's width on the screen: `s` is the size zoom's cells, the places' are `far` times as many. */
+export function greatDisc(f: number, mass: number, share: number, s: number, h: number, far: number): number {
+  const was = discOf(mass, s, h) * share;
+  const great = greatDark(mass) * s * far;
+  const most = h > 0 ? h * DISC.most : Infinity;
+  return was + (Math.min(most, great) - was) * darkGrown(f);
+}
 /** The window onto the map: cells a unit, and how many of them left of and above the picture's corner the map begins. */
 export type MassView = { s: number; ox: number; oy: number };
 /** One moment of the law on one picture. */
@@ -153,6 +161,13 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
 }
 
 export let line = new Float32Array(0);
+/** The dark's edge on the picture at `now`, in every row (`layLine`); whether it is on it at all. */
+export function layLineOf(now: Now, h: number, darks: readonly Dark[], marks: readonly Mark[]): boolean {
+  const ex = now.edge * now.s + now.at;
+  const there = now.edge > 0.02 && ex > -Math.max(8, ...darks.map((d) => d.r * 1.3));
+  layLine(h, ex, there, darks, marks);
+  return there;
+}
 /** The dark's edge in every row of the picture (`ex`, and bulging). */
 export function layLine(h: number, ex: number, there: boolean, darks: readonly Dark[], marks: readonly Mark[]): Float32Array {
   if (line.length !== h) line = new Float32Array(h);

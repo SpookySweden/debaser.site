@@ -631,14 +631,14 @@ export function layBehinds(pixels: Uint32Array, ask: HolesAsk, b: Behinds): void
   }
 }
 
-/** The holes and all that is theirs: of each what is behind it, its disc, what is before it; the smallest first. */
-export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: HolesAsk, shown: readonly Shown[]): void {
+/** The holes and all that is theirs: of each what is behind it, its disc, what is before it; the smallest first. `ready`: lays a body's ring as it was made ahead (`mass-rings-helper.ts`), where it was. */
+export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: HolesAsk, shown: readonly Shown[], ready: ((id: number) => boolean) | null = null): void {
   if (!ONE_HOLE.on) return;
   const { w, h } = ask;
   for (const one of [...shown].sort((a, b) => a.mass - b.mass)) {
     DOTS.n = 0;
     Object.assign(CLIP, ask.ws === 0 && ask.hs === 0 ? { w, h } : { w: 0, h: 0 });
-    for (const ring of one.rings) ringOf(cycle, ask, ring);
+    if (ready === null || !ready(one.id)) for (const ring of one.rings) ringOf(cycle, ask, ring);
     CLIP.w = 0;
     const { x, y, r } = one.discs[0];
     // (As far as anything of it reaches: its beams, and what is falling to it.)

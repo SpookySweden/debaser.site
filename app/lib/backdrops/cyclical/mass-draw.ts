@@ -2,17 +2,19 @@ import { bendSky } from '../starfieldplus/lensing';
 import { dye, mix, pixel, type Palette } from '../engine';
 import { WIDTH } from './cosmology';
 import { ease, STILL_FROM } from './cycle';
-import { BY_HOLE, fallen, MASS, massDate, massFar } from './drawing-in';
+import { BY_HOLE, DRAWN, fallen, MASS, massDate, massFar } from './drawing-in';
 import { dotsBy, dustBy, type DustAsk } from './mass-dust';
 import { toneOf } from './mass-dust-hand';
 import { askDust, dustFree, dustReady } from './mass-dust-helper';
+import { markOf } from './mass-rings-hand';
+import { askRings, ringsFree, ringsReady, type RingsReady } from './mass-rings-helper';
 import { tiltOfHole } from './hole-look';
 import { ONE_HOLE } from './one-hole';
 import { addBehind, bendRound, drawBodies, fallingAt, isBehind, layBehinds, type HolesAsk } from './one-hole-map';
-import { BAND_OUT, GREAT_DARK, COPIES, c01, soft, luck, slide, nowOf, through, onesOf, layLine, line, type MassView, type Now, type Dark, type Mark, type Ones } from './mass-holes';
-import { H, LAST_SWALLOW, W, type Cycle, type HolePlaces, type RailState } from './rails';
+import { BAND_OUT, GREAT_DARK, COPIES, c01, soft, luck, slide, nowOf, through, onesOf, layLineOf, line, type MassView, type Now, type Dark, type Mark, type Ones } from './mass-holes';
+import { H, LAST_SWALLOW, W, type Cycle, type CycleOptions, type HolePlaces, type RailState } from './rails';
 
-export { BAND_OUT, darkGrown, GREAT, GREAT_DARK, greatDark, layLine, nowOf, onesOf, type MassView, type Now, type Ones } from './mass-holes';
+export { BAND_OUT, darkGrown, GREAT, GREAT_DARK, greatDark, greatDisc, layLine, nowOf, onesOf, type MassView, type Now, type Ones } from './mass-holes';
 
 /**
  * THE DRAWING OUT, how it looks (the law: `drawing-in.ts` `MASS`; where things stand: `drawing-out.ts`; docs/lanes/drawing-out/BRIEF.md, MAP.png and
@@ -52,7 +54,9 @@ function fed(cycle: Cycle, k: number, f: number): number {
 /** What the map's own drawing says of its galaxies: the ink of each now, and where one in a meeting is drawn (cells off its own place), or null; `own`: the map's own galaxies out of the band are drawn by the web itself (a view near enough for their shapes). */
 export type MassAsk = { ink: (i: number) => number; off: (i: number) => { x: number; y: number } | null; one: (i: number) => boolean; disc: (k: number, mass: number) => number; meal: (k: number) => number; own: boolean;
   /** ONE BLACK HOLE (`one-hole-map.ts`), when it is on. */
-  holes?: HolesAsk | null };
+  holes?: HolesAsk | null;
+  /** For the helper that works the rings out: how the cycle was made, and what a hole's disc goes by (`greatDisc`). */
+  helped?: { made: CycleOptions; cells: number; apart: number } };
 
 /** Where every distance falls to now, read at even steps (`fallen`, for a hundred thousand grains a picture). */
 const STEPS = 2048;
@@ -371,13 +375,50 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     if (nw > 0) blur(near, nearTmp, nw, h, Math.max(2, Math.round(3 * zoom)));
     drawBand(w, h, now, cycle, rails, ask, inks, zoom, lay, nx0, nw);
   }
-  drawHoles(pixels, w, h, now, cycle, rails, ask, inks, zoom, lay, ones);
+  const rings = ones !== null && !still ? ringsAhead(cycle, now, w, h, view, ask, zoom, ground) : null;
+  drawHoles(pixels, w, h, now, cycle, rails, ask, inks, zoom, lay, ones, rings);
 
   // The end: the last of the dust goes, and at POINT B there is nothing.
   if (f > LAST_SWALLOW) {
     const gone = ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW));
     for (let i = 0; i < w * h; i += 1) if (pixels[i] !== 0) pixels[i] = mix(pixels[i], ground, gone);
   }
+}
+
+/** Every galaxy's ink at `f`, for the helper: all of them at first and after a leap in time (more than a dozen pictures, `goes` each), then a sixteenth of them a picture (they change little by little). */
+const INKS = { of: null as Cycle | null, f: -1, list: new Uint32Array(0), part: 0 };
+function inkList(cycle: Cycle, ink: (i: number) => number, f: number, goes: number): Uint32Array {
+  const all = INKS.of !== cycle || Math.abs(f - INKS.f) > 12 * goes;
+  if (INKS.of !== cycle) Object.assign(INKS, { of: cycle, list: new Uint32Array(cycle.matter.n), part: 0 });
+  INKS.f = f;
+  for (let i = all ? 0 : INKS.part; i < cycle.matter.n; i += all ? 1 : 16) INKS.list[i] = ink(i);
+  INKS.part = (INKS.part + 1) % 16;
+  return INKS.list;
+}
+/** The rings of the picture before, by its moment and its look: from what the next one's is told. */
+const RINGS = { of: null as Cycle | null, f: -1, key: '' };
+/**
+ * The rings of this picture as the second helper thread made them while the last one was drawn (`mass-rings-helper.ts`), or null: then they are worked out here. And the next picture's are asked for. Only of the whole map, where every
+ * galaxy is as big as the others (near by they have shapes of their own), and while time goes on evenly.
+ */
+function ringsAhead(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, view: MassView, ask: MassAsk, zoom: number, ground: number): RingsReady | null {
+  if (ask.own || ask.holes == null || ask.helped === undefined) return null;
+  const { holes, helped } = ask;
+  const key = [w, h, view.s, view.ox, view.oy, ground, zoom, helped.cells, helped.apart].join(' ');
+  const goes = RINGS.of === cycle && RINGS.key === key ? now.f - RINGS.f : 0;
+  Object.assign(RINGS, { of: cycle, f: now.f, key });
+  const far = 60 * 0.6 * now.s;
+  if (!(goes > 0) || goes * far > 4) return null;
+  const next = now.f + goes;
+  if (next < LAST_SWALLOW && ringsFree()) {
+    const one: number[] = [];
+    for (let i = 0; i < cycle.matter.n; i += 1) if (holes.one(i)) one.push(i);
+    askRings(cycle, key, {
+      u: cycle.u, n: cycle.n, made: helped.made, laws: { mass: { ...MASS }, drawn: { ...DRAWN } }, mark: markOf(cycle), f: next, w, h, view, zoom, minutes: holes.minutes, ground, cells: helped.cells, apart: helped.apart,
+      size: holes.size(0), one: Int32Array.from(one), inks: inkList(cycle, holes.ink, now.f, goes),
+    });
+  }
+  return ringsReady(cycle, key, now.f, NEAR_ENOUGH / far);
 }
 
 type Lay = (x: number, y: number, ink: number, a?: number) => void;
@@ -508,11 +549,9 @@ function joined(a: number, b: number, k: number): number {
 }
 
 /** What the holes do to the light behind them, the holes, what they eat, and the dark: none of it has a line. */
-function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, ones: Ones | null = null): void {
+function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: Cycle & HolePlaces, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, ones: Ones | null = null, rings: RingsReady | null = null): void {
   const { darks, marks } = ones ?? darksOf(cycle, now, w, h, rails.holeX, rails.holeY, ask, zoom);
-  const ex = now.edge * now.s + now.at;
-  const there = now.edge > 0.02 && ex > -Math.max(8, ...darks.map((d) => d.r * 1.3));
-  layLine(h, ex, there, darks, marks);
+  const there = layLineOf(now, h, darks, marks);
   // What stands AT a hole is hidden by it; only what stands behind is bent. So its place is emptied first, and no ray that comes close by its middle finds anything there.
   const across = (d: Dark): number => (now.side === 1 ? d.x : w - d.x);
   const bends = darks.filter((d) => d.u < 0.5 && d.r >= 1);
@@ -541,7 +580,7 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
       if (all <= 0) lay(x, y, BLACK);
     }
   }
-  if (ones !== null) drawBodies(pixels, cycle, ones.ask, ones.shown);
+  if (ones !== null) drawBodies(pixels, cycle, ones.ask, ones.shown, rings);
   else if (GREAT_DARK.glow > 0) for (const d of darks) if (d.meal > 0) eats(d);
 
   // The records: pale dust where a hole went in, fewer and fewer of its grains left.

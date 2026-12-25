@@ -19,11 +19,11 @@ import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots,
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, massFrom } from './drawing-in';
-import { COMES, darkGrown, drawMass, GREAT, greatDark } from './mass-draw';
+import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
 import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, giveWay, givingWay, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
-import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
+import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, SHEET, wayOn } from './sheet';
@@ -42,6 +42,7 @@ import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
 import { burstInk, drawPairs, besideRide, inMeeting, lensFor, lensOf, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
 import { clickedTo, forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
+export { DISC, discOf } from './rim-look';
 /**
  * CYCLICAL OMEGA's picture (SPEC-starfield-2.md, push 2): the rails (`./rails.ts`) moved on by the real clock and drawn. The
  * goo (the dark matter, his "cosmic information goo") as faint dithered density per cell; the matter as dots whose colour is
@@ -771,22 +772,6 @@ export function viewOf(w: number, h: number): { s: number; ox: number; oy: numbe
   return { s, ox: (W * s - w) / 2, oy: (H * s - h) / 2 };
 }
 
-/** The most a disc may take of the screen's height (DEPTH: a black screen is a dead end), reached slowly from `DISC.from`. */
-export const DISC = { from: 0.25, most: 0.36, soft: 0.2 };
-
-/**
- * A black hole's disc, in cells, from its mass, at this view (the same size on any screen). With the screen's height `h`, past
- * a quarter of it the disc keeps growing but eases toward 0.36 of it and never passes: it is the drawn disc, and what is
- * pointed at and what the dive reaches for follow it.
- */
-export function discOf(mass: number, s: number, h = 0): number {
-  const raw = discAcross(mass) * s;
-  if (!(h > 0)) return raw;
-  const top = DISC.from * h;
-  if (raw <= top) return raw;
-  return top + (DISC.most - DISC.from) * h * (1 - Math.exp(-(raw - top) / (DISC.soft * h)));
-}
-
 /**
  * NOTHING POPS: a hole on the web comes from nothing when it is born, over the first of these shares of the cycle, and grows to its full disc by the
  * law its words and its galaxy's heart go by (`heartShareAt`: a seed, then grown some minutes later). Everything of a hole's goes by this disc:
@@ -832,13 +817,7 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
 const holeDisc = (cycle: Cycle & HolePlaces, rails: SeenRails, k: number, s: number, h = 0): number => (rails.flat === true ? darkDisc(cycle, rails, k, rails.holeMass[k], s, h) : discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k));
 /** THE DRAWING OUT: a hole's disc grows evenly from what it was at the turn to a great dark's (`mass-draw.ts`), which goes by the map's width on the screen: `s` is the size zoom's cells, the places' are `MASS_K` times as many. */
 function darkDisc(cycle: Cycle & HolePlaces, rails: SeenRails, k: number, mass: number, s: number, h: number): number {
-  return greatDisc(rails.f, mass, heartShareAt(rails.f, cycle.holes[k].born, cycle.holes[k].id, cycle.n), s, h);
-}
-function greatDisc(f: number, mass: number, share: number, s: number, h: number): number {
-  const was = discOf(mass, s, h) * share;
-  const great = greatDark(mass) * s * MASS_K.is;
-  const most = h > 0 ? h * DISC.most : Infinity;
-  return was + (Math.min(most, great) - was) * darkGrown(f);
+  return greatDisc(rails.f, mass, heartShareAt(rails.f, cycle.holes[k].born, cycle.holes[k].id, cycle.n), s, h, MASS_K.is);
 }
 /** How much further apart the places are drawn than at the size zoom, in the pane being drawn (one of PARALLEL's: 1). */
 const MASS_K = { is: 1 };
@@ -2314,7 +2293,8 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     },
     disc: (k, mass) => darkDisc(cycle, rails, k, mass, low.s / MASS_K.is, h),
     meal: (k) => holeInksOf(state, holeLookOf(cycle, k, rails.t, rails.f), 0, 0).meal,
-    holes: ONE_HOLE.on ? { ...holesAsk(state, view, low, w, h), disc: (mass, grown) => greatDisc(rails.f, mass, grown, low.s / MASS_K.is, h), grown: null, ink: (i) => inkOf(state, i, heat, 0, dwarfs) } : null,
+    holes: ONE_HOLE.on ? { ...holesAsk(state, view, low, w, h), disc: (mass, grown) => greatDisc(rails.f, mass, grown, low.s / MASS_K.is, h, MASS_K.is), grown: null, ink: (i) => inkOf(state, i, heat, 0, dwarfs) } : null,
+    helped: { made: { detail: state.detail, share: state.share, spread: state.spread }, cells: low.s / MASS_K.is, apart: MASS_K.is },
     own: shaped,
   }, palette, state.ground, env.still === true, own);
   // Your black holes (POINTER's BLACK HOLE), as ever.
