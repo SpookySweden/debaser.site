@@ -21,7 +21,8 @@ const VIEWS = [
   { key: 'mountains', name: 'MOUNTAINS, 700 M', up: 700 },
   { key: 'valley', name: 'VALLEY, 160 M', up: 160 },
   { key: 'seventeen', name: 'FROM 17 M', up: 17 },
-  { key: 'bank', name: 'THE BANK, UP THE RIVER', up: 1.7 },
+  // Moved once, on 25 December 2026, two metres on along the bank: the land's record had grown a tree in front of the bend. All rounds were drawn anew from here. Not to be moved again.
+  { key: 'bank', name: 'THE BANK, UP THE RIVER', up: 1.7, at: [-0.5178648985166218, -0.42616296600046355, -0.74175539990893], height: 677.7467336612285 },
   { key: 'river', name: 'THE RIVER, CLOSE BY', up: 1.7, turn: 35, pitch: -26 },
 ];
 module.exports = { WORLD, HOUR, W, H, LANDING, VIEWS, SECONDS, FPS, eyeOf, heightAt };

@@ -1,8 +1,8 @@
 # THE LAND'S BOARD: report
 
 ## What isn't right
-1. **Round 2 must not go into the line as it is: four of ten views got worse** (3 km, 700 m, 160 m, 17 m), all by one fault: the gorge has lost its rock and its dark wood and is one yellow slope. The gain, hard edges from the ball down to 15 km, is great. The record's own feedback on `main` names the cause.
-2. **Round 1 made one view worse, the river close by** (row 10), and round 2 doesn't mend it. (I had called the valley worse as well; the one who guards the bars says better, and why: 12:25Z in `FEEDBACK.md`. The board follows that word.)
+1. **Round 3, the newest, is worth having and not ready yet: six of ten views better, one worse:** from 3 km the gorge has lost its lit rock face. (Round 2, the same lane an hour earlier, had lost the wall altogether.)
+2. **Round 1 made one view worse, the river close by** (row 10), and neither round 2 nor 3 mends it. (I had called the valley worse as well; the one who guards the bars says better, and why: 12:25Z in `FEEDBACK.md`. The board follows that word.)
 3. **Nothing in any round comes near the bar in views 4 to 6:** no mountain higher than the eye, no hard shade, no range beyond.
 4. **Milliseconds are by software, on four shared cores:** good for telling twice as dear from as dear, for nothing finer. The river took 351 and then 251 for all but the same picture. A card says something else.
 5. **"Shapes" is my own measure** (what the picture falls into at 30 by 16 cells, counted by weight). It holds still between pictures one can't tell apart (within some 8 in 100), which three earlier tries did not. Its scale isn't the one the bars were judged by: the bar for the valley has 7, for the river 22, ours 42 and 16. Compare a view with its own bar, never one view with another.
@@ -10,7 +10,27 @@
 7. **The film shows near things coming in as they do at 15 pictures a second;** they need some fifty pictures, so they lag behind more than at 60. The ten views wait until all is there.
 8. Row 11 (the town, last hour) isn't there: the line can't draw land without a prepared landing yet.
 
-**What there is:** `boards/0-1/` and `boards/1-2/`, each with the board in two pictures, the fall side by side (`fall.mp4`, twenty seconds) and `numbers.json`; `stills/<round>/` with the ten views in their own size.
+**What there is:** `boards/0-1/`, `boards/1-2/` and `boards/1-3/`, each with the board in two pictures, the fall side by side (`fall.mp4`, twenty seconds) and `numbers.json`; `stills/<round>/` with the ten views in their own size.
+
+## Round 3: round 1 with the land's record as of d43effe90 (the gorge's wall back, the woods by the landing thinned), joined on this machine only: `boards/1-3/`
+Held against round 1, for that is where the line stands. The join script took the newer version without a change.
+**Kept:** heights, rivers, coasts, the ground at the landing to the last bit; ball, map and coast as good as in round 2. **Better:** ball, map, coast, country, mountains, valley. **Worse:** 3 km.
+
+| View | Than round 1 | What changed | To the bar |
+|---|---|---|---|
+| 1 to 3 | **better** | as in round 2 below | as in round 2 below |
+| 4 Country, 15 km | **better** | woods follow the streams: a reason one can see. Lost: the great near wood, its rest is shreds | nothing stands up, no hard shade, no range beyond |
+| 5 From 3 km | **worse** | the gorge is found at a glance by its wood; but its lit rock face is a flat dark green now, and one wall lit, one dark was its form. A close call | rock must come through on the lit side |
+| 6 Mountains, 700 m | **better** | three clear pieces: pale meadow, dark wooded gorge, river | nothing is higher than the eye |
+| 7 Valley, 160 m | **better** | wood and meadow have edges, and lie by reason; the wall lost most of its rock | no great shadow, no scree; the wood is a dark flat ground with too few trees on it |
+| 8 From 17 m | same | won: a wood to look into. Lost: the hill's rock; many trees are leaves without a trunk | (no bar) grass a stretched smear |
+| 9 Bank | same | grass as full as before, more trees and their shade; the hill lost its rock and is one green | no sand band, a green hill where the bar's is warm |
+| 10 River, close by | same | a tree's shadow on the water | the stones in the shade still flat |
+
+**One mend and it can go in, by the rule "one worse and the push waits":** rock on the lit side of the gorge, from 3 km down to 17 m. It would help rows 5 to 9 at once.
+**To keep an eye on:** an hour earlier (8bd202ba7) four times as many pieces of tree stood round the landing, and the bank's grass went thin: when a picture passes its budget of faces, `near.ts` makes everything coarser alike, the grass at one's feet too. Thinning the trees cured it here. In a real wood it will come back: the grass at one's feet needs a share that trees can't take.
+
+**For the record lane, on its red claim DOOR** ("one picture drawn twice from 1.7 m differs"): I met the same in round 1, without the record. Near things come in over some fifty pictures. Draw until nothing changes, then compare; so drawn, two pictures here are the same to the last cell.
 
 ## Round 2: round 1 with the land's record (f42e8b453) joined on this machine only: `boards/1-2/`
 **Kept:** heights, rivers and coasts, and the ground at the landing to the last bit. **Better:** ball, map, coast. **Worse:** 3 km, mountains, valley, 17 m.
@@ -25,7 +45,7 @@
 | 6 Mountains, 700 m | **worse** | the rock wall is a yellow meadow (its folds do read better) | nothing higher than the eye |
 | 7 Valley, 160 m | **worse** | calmer, and a real wood by the river: good; the wall is lemon yellow, its rock a few scraps in rows | no great shadow, no scree, a soft floor |
 | 8 From 17 m | **worse** | the hill's rock gone; more trees, at the right only leaves in the air | (no bar) grass a stretched smear |
-| 9 Bank | same | the hill is warm, as the bar asks, but lemon; a young tree in mid view | no sand band, one gravel on both banks |
+| 9 Bank | same | the hill is warm, as the bar asks, but lemon; more trees on both banks | no sand band, one gravel on both banks |
 | 10 River, close by | same | a tree's shadow on the water: good | one even depth, no white, no sand; the stones in the shade still flat |
 
 ### What clashes, for the ground lane
@@ -90,7 +110,7 @@ The two joins that were worst, 944 to 367 m and 367 to 143 m, are all but mended
 
 ## How the board is made
 `node Temp/land-board/board.cjs <branch or commit> --against <commit>`: takes both states out of git into a folder of its own and draws them with their own code.
-- **The ten stands** (`Temp/land-board/views.cjs`): the world, the landing, the hour and the way down of `Temp/round-ground/fall.cjs`. The coast is in sight from 160 km on the same way (a river's mouth), so no other stand was needed. The river close by is the bank's own spot, the head turned 35 degrees to the left and 26 down. Never to be changed.
+- **The ten stands** (`Temp/land-board/views.cjs`): the world, the landing, the hour and the way down of `Temp/round-ground/fall.cjs`. The coast is in sight from 160 km on the same way (a river's mouth), so no other stand was needed. The river close by is the bank's own spot, the head turned 35 degrees to the left and 26 down. Never to be changed, but for once: the bank was moved two metres on along the river on 25 December, for a tree of round 2 stood in front of the bend (asked at 12:41Z). All rounds' stills of it were drawn anew; its milliseconds and the films are from the old spot in rounds 0 to 2.
 - **`--quick`** the views and the board only. **`--words`** the verdicts, a small file as in `Temp/land-board/words/`. A round is drawn once, land that is the same is grown once (`LAND_BOARD_KEPT` says where).
 - **A push names what it changes** with a line `Views: map, coast` in a commit's words (or `--named`). A view that changed by more than 5 cells in 10,000 without being named: the board ends with an error.
 - **`node Temp/land-board/check.cjs <round>`** is the check's own proof: one round drawn twice is the same to the last cell; planted, a patch of 30 by 12 cells, a wrong name, a blur: all seen. It failed the first time, rightly: near things take some fifty pictures to come in, and my first board had round 1 half arrived. Each view now has a stage of its own and is drawn until nothing changes.

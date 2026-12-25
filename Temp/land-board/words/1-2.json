@@ -7,6 +7,6 @@
  "mountains": { "verdict": "worse", "line": "The wall was rock and dark wood; now it is a yellow meadow. (Its folds do read better.)", "to": "No mountain at all: nothing is higher than the eye, no paler range beyond." },
  "valley": { "verdict": "worse", "line": "Calmer, a real wood stands by the river: good. But the rock wall is a lemon yellow slope.", "to": "No great shadow, no rock, no scree: the wall has no size. The floor is still a soft blur." },
  "seventeen": { "verdict": "worse", "line": "The hill behind lost its rock. More trees by the water, but at the right they are leaves in the air.", "to": "Grass is a stretched smear; trees need trunks and branches one can see." },
- "bank": { "verdict": "same", "line": "The hill is warm now, as the bar asks, but lemon. A young tree stands in the middle of the view.", "to": "No sand band, the same gravel on both banks; the tree's leaves hang beside its stem." },
+ "bank": { "verdict": "same", "line": "The hill is warm now, as the bar asks, but lemon. More trees stand on both banks.", "to": "No sand band, the same gravel on both banks; the tree's leaves are paper cut-outs." },
  "river": { "verdict": "same", "line": "A tree's shadow lies on the water: good. The stones under the near bank are as flat as last round.", "to": "One even depth: no dark pool, hardly any white, no tongue of sand." }
 }

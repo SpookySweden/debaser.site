@@ -117,14 +117,14 @@
   "bank": {
    "was": {
     "crisp": 49,
-    "range": 142,
-    "shapes": 33,
+    "range": 145,
+    "shapes": 34,
     "ms": 490
    },
    "now": {
     "crisp": 49,
-    "range": 185,
-    "shapes": 35,
+    "range": 189,
+    "shapes": 30,
     "ms": 553
    }
   },
@@ -152,7 +152,7 @@
   "mountains": 69.63,
   "valley": 57.12,
   "seventeen": 45.72,
-  "bank": 35.83,
+  "bank": 31.6,
   "river": 4.86
  },
  "sameLand": [
