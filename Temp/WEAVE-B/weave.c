@@ -65,6 +65,8 @@ static V drawn(V q, float e, float *far, V *step) {
   for (int i = 0; i < 12; i++) v = unitv((V){ xx * v[0] + xy * v[1] + zx * v[2], xy * v[0] + yy * v[1] + yz * v[2], zx * v[0] + yz * v[1] + zz * v[2], 0 });
   *step = d[0] * v[0] + d[1] * v[1] + d[2] * v[2]; *far = sqrtf(dot3(*step, *step)); return v;
 }
+/** How much of the fine net's own falling together a thread goes along with: its kinks. */
+static float kinks;
 static void threads(float pace, float length, int want, float smooth, u32 seed, float reach) {
   const int most = (int)(length / pace); size_t all_ = (size_t)nx * ny * nz; int *some = malloc(all_ * 4), have = 0;
   for (size_t i = 0; i < all_; i++) { const V p = *(V *)(cloth + i * 4); if (p[0] > 1e5f) continue; const V d = p - look; if (dot3(d, d) < reach * reach) some[have++] = (int)i; }
@@ -73,7 +75,7 @@ static void threads(float pace, float length, int want, float smooth, u32 seed, 
   for (int i = 0; i < want; i++) {
     const int s = some[(int)(unit(dice(i, seed)) * have)]; V q0 = { s % nx + unit(dice(i, seed + 1)) - 0.5f, s / nx % ny + unit(dice(i, seed + 2)) - 0.5f, s / nx / ny + unit(dice(i, seed + 3)) - 0.5f, 0 };
     V way[2][most]; V wq[2][most]; int got[2] = { 0, 0 }; const float own = length * (0.35f + 0.65f * unit(dice(i, seed + 4)));
-    for (int side = 0; side < 2; side++) { V q = q0, last = all(0); for (int k = 0; k < (int)(own / pace / 2) && got[side] < most / 2; k++) { float f; V st; const V v = drawn(q, smooth, &f, &st); if (f <= 0) break; float s1 = k ? (dot3(v, last) < 0 ? -1 : 1) : side ? -1 : 1; if (k) last = unitv(last * 0.5f + v * s1); else last = v * s1; const V p = borne(q); if (p[0] > 1e5f) break; way[side][got[side]] = p; wq[side][got[side]++] = q; float dq = pace / f; if (dq > 0.7f) dq = 0.7f; q += last * dq; } }
+    for (int side = 0; side < 2; side++) { V q = q0, last = all(0); for (int k = 0; k < (int)(own / pace / 2) && got[side] < most / 2; k++) { float f; V st; const V v = drawn(q, smooth, &f, &st); if (f <= 0) break; float s1 = k ? (dot3(v, last) < 0 ? -1 : 1) : side ? -1 : 1; if (k) last = unitv(last * 0.5f + v * s1); else last = v * s1; const V p = borne(kinks ? q + (gone(q) - q) * kinks : q); if (p[0] > 1e5f) break; way[side][got[side]] = p; wq[side][got[side]++] = q; float dq = pace / f; if (dq > 0.7f) dq = 0.7f; q += last * dq; } }
     const int n = got[0] + got[1] - 1; if (n < 12) continue; int o = 0; for (int k = got[1] - 1; k > 0; k--) { p1[(size_t)i * most + o] = way[1][k]; q1[(size_t)i * most + o++] = wq[1][k]; } for (int k = 0; k < got[0]; k++) { p1[(size_t)i * most + o] = way[0][k]; q1[(size_t)i * most + o++] = wq[0][k]; } n1[i] = o;
   }
   for (int i = 0; i < want; i++) nodes += n1[i];
@@ -170,7 +172,7 @@ int main(int argc, char **argv) {
     const float t = num("round", 0) * M_PI / 180, end = num("end", 0) * M_PI / 180, roll = num("roll", 25) * M_PI / 180; V out = side * cosf(t) + up * sinf(t), over = up * cosf(t) - side * sinf(t); ahead_ = out * cosf(end) + along * sinf(end); const V r = along * cosf(end) - out * sinf(end); right_ = r * cosf(roll) + over * sinf(roll); down_ = over * cosf(roll) - r * sinf(roll); }
   look += right_ * (float)num("aside", 0) + down_ * (float)num("below", 0) + ahead_ * (float)num("beyond", 0); zoom = num("zoom", 1); eye = look - ahead_ * far_; half_ = num("half", 0.1); per = (float)w * w * zoom * zoom / (1.5f * half_); lit = calloc(SIZE, 4);
   const float cells = 1.0f / w; const float share = num("share", 0.6); const int want = num("lines", 16000);
-  if (want > 0) { threads(num("pace", 1.3) * cells, num("length", 1.0), want, num("smooth", 0.5), num("seed", 11), num("reach", 0.8)); S = num("mesh", 256); cell_ = num("box", 1.1) / S; mesh = aligned_alloc(64, (size_t)S * S * S * 4); gather(num("rounds", 10), num("across", 2.5) * cells, num("pull", 0.8), num("along", 14)); drawThreads(share); crowd = num("crowd", 60); tired = num("tired", 0.6); if (num("stars", deep > 3)) drawStars(num("every", 2e-6), num("bright", deep == 4 ? 0.55 : 1.3), 1); }
+  kinks = num("kinks", 0); if (want > 0) { threads(num("pace", 1.3) * cells, num("length", 1.0), want, num("smooth", 0.5), num("seed", 11), num("reach", 0.8)); S = num("mesh", 256); cell_ = num("box", 1.1) / S; mesh = aligned_alloc(64, (size_t)S * S * S * 4); gather(num("rounds", 10), num("across", 2.5) * cells, num("pull", 0.8), num("along", 14)); drawThreads(share); crowd = num("crowd", 60); tired = num("tired", 0.6); if (num("stars", deep > 3)) drawStars(num("every", 2e-6), num("bright", deep == 4 ? 0.55 : 1.3), 1); }
   if (share < 1 || want == 0) drawCloth(want > 0 ? 1 - share : 1, num("cut", deep < 3 ? 4 : deep == 3 ? 5 : deep == 4 ? 7 : 6));
   FILE *out = fopen(word("out", "/tmp/out.lit"), "wb"); fwrite(lit, 4, SIZE, out); if (!star) star = calloc((size_t)w * h * 2, 4); fwrite(star, 8, (size_t)w * h, out); fclose(out); say("done"); return 0;
 }
