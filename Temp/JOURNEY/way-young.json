@@ -1,0 +1,19 @@
+{
+  "": "THE STRETCH FROM THE ARMS TO THE FIRST SUN in a young galaxy (ride 5, `--part stretch --way` this file): the hour of way.json, another minute. Found once with --choose, never changed.",
+  "cycle": 500,
+  "minute": 18,
+  "minutes": 60,
+  "step": 1,
+  "wants": {
+    "kind": "spiral",
+    "stage": [
+      "young",
+      "burning"
+    ],
+    "worlds": [
+      "temperate",
+      "ocean"
+    ]
+  },
+  "went": null
+}

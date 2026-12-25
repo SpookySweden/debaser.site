@@ -4,12 +4,13 @@
 // HOW TWO RIDES ARE MADE COMPARABLE (FEEDBACK.md, 15:03Z): 1. the sky's clock stands still but for `step` seconds of the hour at each roll, so how long a machine takes changes nothing of the hour; 2. each still waits till the page has nothing left to make for
 // that place (`makes` below asks each stretch; the threads that help are listened to), 60 s at the most, and then says LATE and what was still missing; 3. in the web in depth the pointer is on one fixed place at every roll (`way.json`, `web.aim`; `--choose-web` once).
 //   --part all: since the web is one cloth the whole way is one part and one wheel: from the whole in the dark to the bank and out to the whole again.
+//   --part stretch --way Temp/JOURNEY/way-young.json: from a galaxy whole to its sun alone, in another galaxy than the one way's (ride 5: a young and an old one).
 //   --tree <folder>: another tree than this one, built beside itself (ride 3b: `--part top`, the one cloth from the shape in the dark to one galaxy whole and back, by one wheel).
 // Which universe, hour, galaxy, sun and world: `way.json`, never here. `--choose` (once) finds them and writes them there.
 const { spawn, spawnSync, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
-const ROOT = path.resolve(arg('--tree', path.join(__dirname, '..', '..'))), COPY = path.join(ROOT, '..', 'journey-built'), LIB = 'app/lib/backdrops/', WAY = path.join(__dirname, 'way.json');
+const ROOT = path.resolve(arg('--tree', path.join(__dirname, '..', '..'))), COPY = path.join(ROOT, '..', 'journey-built'), LIB = 'app/lib/backdrops/', WAY = path.resolve(arg('--way', path.join(__dirname, 'way.json')));
 const [CELL, W, H] = [4, 600, 323];
 
 /* ---- The copy: hard links, and the files with probes written anew (so the tree itself is never touched). */
@@ -171,7 +172,7 @@ function build() {
 }
 
 /* ---- One part. */
-const PARTS = { in: ['?journey=1&land=soft', 4591], out: ['?journey=1&land=soft&web=out', 4592], under: ['?journey=1&land=soft&web=under', 4593], top: ['?journey=cloth', 4594], all: ['?journey=1&land=soft', 4595] };
+const PARTS = { in: ['?journey=1&land=soft', 4591], out: ['?journey=1&land=soft&web=out', 4592], under: ['?journey=1&land=soft&web=under', 4593], top: ['?journey=cloth', 4594], all: ['?journey=1&land=soft', 4595], stretch: ['?journey=1&land=soft', 4596] };
 async function ride(part) {
   const [search, P0] = PARTS[part], PORT = P0 + Number(arg('--port', 0)), way = JSON.parse(fs.readFileSync(WAY, 'utf8')), choose = process.argv.includes('--choose'), most = Number(arg('--most', 999)), LIMIT = Number(arg('--minutes', 170)) * 60_000;
   const out = path.join(path.resolve(arg('--to', path.join(ROOT, 'Temp/shots/journey'))), part), started = Date.now();
@@ -390,9 +391,9 @@ async function ride(part) {
       await inside((i) => { self.__want = i; }, way.went.galaxy);
       await sleep(400);
       if (part === 'all') { await toTheWhole(); roll = 0; }
-      await still('down');
+      if (part !== 'stretch') await still('down');
       let rolled = 0;
-      for (; rolled < Math.min(most, 140) && !(await inGalaxy()); rolled += 1) { const now = await look(); if (outside(now)) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); else await point(now.map); await wheel('in', 15_000); await still('down'); }
+      for (; rolled < Math.min(most, 140) && !(await inGalaxy()); rolled += 1) { const now = await look(); if (outside(now)) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); else await point(now.map); await wheel('in', 15_000); if (part !== 'stretch') await still('down'); else await made(6000); }
       if (!(await inGalaxy())) throw new Error(rolled >= most ? 'as many rolls as asked' : 'the wheel never went in');
       await sleep(1500);
       await still('down');
@@ -430,10 +431,12 @@ async function ride(part) {
         const a = now.sky?.away ?? now.sky?.visit?.shown;
         same = was !== null && a > was * 0.9999999 ? same + 1 : 0;
         was = a;
+        if (part === 'stretch' && now.sky?.visit?.system === sun && now.sky.visit.shown < 3) break;
       }
       log('at the end of the way down');
       let shownWas = true;
-      for (let n = 1; n < 260; n += 1) {
+      if (part === 'stretch') why = 'at its sun';
+      for (let n = 1; n < 260 && part !== 'stretch'; n += 1) {
         await wheel('out', 7000);
         const now = await look(), galaxy = await inGalaxy();
         const land = now.sky?.away !== null && galaxy;
@@ -442,8 +445,8 @@ async function ride(part) {
         shownWas = land;
         if (part === 'all' ? whole(now) : !galaxy && now.map.to < 1.01) break;
       }
-      await still('out');
-      why = part === 'all' ? 'out at the whole in the dark again' : 'out at the whole map again';
+      if (part !== 'stretch') await still('out');
+      if (part !== 'stretch') why = part === 'all' ? 'out at the whole in the dark again' : 'out at the whole map again';
     }
   } catch (e) { why = e.message.split('\n')[0]; if (!(e instanceof Over)) errors.push(`the ride: ${e.stack.slice(0, 500)}`); }
   const failed = await Promise.race([browser?.contexts()[0]?.pages()[0]?.evaluate(() => window.__failed ?? null).catch(() => null), sleep(4000)]);
