@@ -1,0 +1,113 @@
+// A SECOND SUN IN THE SKY OF VISITORS' GROUND (READ off), 2026-12-25. Till then a second sun lit neither the sky nor the land there: the first one's setting was night with the other still up.
+// Files it reads and plants on: app/lib/backdrops/starfieldplus/terrain/globe.ts, two.ts. (The same on the new ground: check-terrain-two-suns.cjs.)
+//   LIVE    the first sun down and a second one up is day in the sky and on the land, brighter toward it and in its colour
+//   ONE     a second sun with no light is one sun's picture, cell for cell
+//   ADDED   two suns' sky is in no colour darker than either one's alone, and brighter than the brighter one's; a dim one beside a bright one adds little
+//   PATH    its path of light on the sea is by its own height and in its own colour, whether the first is up or down
+//   SHADOW  in a cloud's shadow the light left is the other sun's: redder under a red second sun; under one sun, or two as bright, nobody's
+// Run: npm run checks -- --names check-terrain-second-sky.cjs   (or: node Temp/check-terrain-second-sky.cjs; --plants runs every plant, four at a time)
+'use strict';
+const { spawn } = require('node:child_process');
+const { load, fly } = require('./terrain-readable/lib.cjs');
+const [G, T] = ['globe.ts', 'two.ts'];
+const PLANTS = [
+  { n: 1, red: 'LIVE', what: 'the second sun only on the new ground, as it was', at: [[G, 'const second = v.second !== undefined && twoLit', 'const second = read && v.second !== undefined && twoLit']] },
+  { n: 2, red: 'ONE', what: 'a sun with no light is taken for one', at: [[G, 'const second = v.second !== undefined && twoLit(v.second)', 'const second = v.second !== undefined']] },
+  { n: 3, red: 'ADDED', what: "the stronger one's light alone", at: [[T, 'Math.min(1, (e1 ** LIGHT_POWER + e2 ** LIGHT_POWER) ** (1 / LIGHT_POWER))', 'Math.max(e1, e2)']] },
+  { n: 4, red: 'ADDED', what: 'added as numbers, not as light', at: [[T, 'const LIGHT_POWER = 2.2;', 'const LIGHT_POWER = 1;']] },
+  { n: 5, red: 'ADDED', what: "the two's colours painted over one another", at: [[T, '(1 / LIGHT_POWER) / by));', '(1 / LIGHT_POWER) / (a + b)));']] },
+  { n: 6, red: 'PATH', what: "the second's path in the first one's colour", at: [[G, '    [paths2[0], paths2[1], paths2[2]] = ', '    void ']] },
+  { n: 7, red: 'PATH', what: "the second's path by the first one's height", at: [[G, 'through(second.ink, (1 + 0.8 * low) / (Math.max(0, mu2 - dip) + 0.025)', 'through(second.ink, (1 + 0.8 * low) / (Math.max(0, mu1 - dip) + 0.025)']] },
+  { n: 8, red: 'SHADOW', what: 'a shadow only darkens', at: [[G, 'return shade > SHADOW_FROM && sMu[s] > 0 ?', 'return shade > 99 ?']] },
+  { n: 9, red: 'SHADOW', what: "the shadow takes the dimmer one's light", at: [[T, 'const [a, b] = lit1 >= lit2 ? [(1 - side) * left, side]', 'const [a, b] = lit1 < lit2 ? [(1 - side) * left, side]']] },
+];
+const PLANT = Number(process.env.SKY_PLANT ?? 0);
+if (process.argv.includes('--plants')) {
+  (async () => {
+    let [bad, next] = [0, 0];
+    const one = (p) => new Promise((done) => {
+      const c = spawn(process.execPath, [__filename], { env: { ...process.env, SKY_PLANT: String(p.n), SKY_ONLY: p.red } });
+      let out = '';
+      c.stdout.on('data', (d) => (out += d));
+      c.stderr.on('data', (d) => (out += d));
+      c.on('close', () => {
+        const red = out.split('\n').filter((l) => l.startsWith(`FAIL ${p.red}`));
+        if (red.length === 0) bad += 1;
+        console.log(`PLANT ${p.n} (${p.what}): ${red.length > 0 ? 'red as wanted' : 'NOT RED'}\n    ${(red[0] ?? out.trim().split('\n').pop() ?? '').slice(0, 260)}`);
+        done();
+      });
+    });
+    await Promise.all(Array.from({ length: 4 }, async () => { while (next < PLANTS.length) await one(PLANTS[next++]); }));
+    console.log(bad === 0 ? 'check-terrain-second-sky --plants: every plant turned its claim red' : `${bad} plant(s) did not`);
+    process.exit(bad === 0 ? 0 : 1);
+  })();
+} else {
+  let failed = 0;
+  const claim = (name, ok, said) => { if (!ok) failed += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}  ${said}`); };
+  const wants = (name) => process.env.SKY_ONLY === undefined || process.env.SKY_ONLY === name;
+  const L = load({ plants: PLANT === 0 ? [] : PLANTS.find((p) => p.n === PLANT).at });
+  L.FIN.READ.on = false;
+  L.T.SKYCOVER.depth = 0.7;
+  const [W, H, rad] = [256, 150, Math.PI / 180];
+  const [WHITE, RED] = [{ ink: L.E.pixel(255, 244, 214), heat: 0.5 }, { ink: L.E.pixel(255, 142, 84), heat: 0.1 }];
+  /** A picture: the first sun `[up, az]` in degrees and what it is, the second likewise with its light. */
+  const shot = (first, second, more = {}) => {
+    const way = (at, [up, az]) => at.g.map((v, i) => v * Math.sin(up * rad) + (at.t[i] * Math.cos(az * rad) + at.right[i] * Math.sin(az * rad)) * Math.cos(up * rad));
+    let px = null;
+    const suns = (_n, at) => { const f = { first: way(at, first.at) }; if (second === null) return f; const [x, y, z] = way(at, second.at); return { ...f, second: { x, y, z, lit1: second.lit1 ?? 1, lit2: second.lit, ink: second.of.ink, heats: [first.of.heat, second.of.heat] } }; };
+    fly(L, { kind: 'temperate', path: 'still', away: 1.004, frames: 12, W, H, clouds: false, user: 0.3, sunInk: first.of.ink, suns, ...more }, (at) => { px = at.px.slice(); });
+    return px;
+  };
+  const mean = (px, x0, x1, y0, y1) => { const s = [0, 0, 0]; let n = 0; for (let y = Math.floor(y0 * H); y < y1 * H; y += 1) for (let x = Math.floor(x0 * W); x < x1 * W; x += 1) { for (let k = 0; k < 3; k += 1) s[k] += (px[y * W + x] >>> (8 * k)) & 255; n += 1; } return s.map((v) => v / n); };
+  const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], say = (c) => c.map((v) => v.toFixed(0)).join('/');
+  const [high, left, right, land] = [[0, 1, 0, 0.2], [0, 0.4, 0.35, 0.5], [0.6, 1, 0.35, 0.5], [0, 1, 0.8, 1]];
+  const at = (px, r) => mean(px, ...r);
+  if (wants('LIVE')) {
+    const one = shot({ at: [-7, -26], of: WHITE }, null), two = shot({ at: [-7, -26], of: WHITE }, { at: [7, 30], of: RED, lit: 0.5 });
+    const [a, b, g1, g2, l, r] = [at(one, high), at(two, high), at(one, land), at(two, land), at(two, left), at(two, right)];
+    claim('LIVE', lum(b) > 2.5 * lum(a) && r[0] - r[2] > 40 && lum(r) > lum(l) + 10 && Math.abs(lum(g2) - lum(g1)) + Math.abs(g2[0] - g1[0]) > 8, `the first down, a red one 7 degrees up: overhead ${say(a)} by one sun, ${say(b)} by two; low toward it ${say(r)}, away from it ${say(l)}; the land ${say(g1)} and ${say(g2)}`);
+  }
+  if (wants('ONE')) {
+    let off = 0;
+    for (const up of [30, 3, -20]) { const [a, b] = [shot({ at: [up, -26], of: WHITE }, null), shot({ at: [up, -26], of: WHITE }, { at: [20, 30], of: RED, lit: 0.0005 })]; for (let i = 0; i < W * H; i += 1) if (a[i] !== b[i]) off += 1; }
+    claim('ONE', off === 0, `a second sun with no light changes ${off} cells of three pictures (0)`);
+  }
+  if (wants('ADDED')) {
+    const [A, B] = [{ at: [30, -26], of: WHITE }, { at: [44, 30], of: RED, lit: 0.5 }];
+    const [first, his, both, faint] = [shot(A, null), shot({ at: [-60, -26], of: WHITE }, B), shot(A, B), shot(A, { ...B, lit: 0.004 })];
+    for (const [name, r] of [['overhead', high], ['low', left]]) {
+      const [a, b, c, d] = [first, his, both, faint].map((p) => at(p, r));
+      claim('ADDED', c.every((v, k) => v > Math.max(a[k], b[k]) - 1.5) && lum(c) > lum(a) + 5 && lum(c) < 0.9 * (lum(a) + lum(b)) && Math.abs(lum(d) - lum(a)) < 0.35 * (lum(c) - lum(a)) + 1, `${name}: the first alone ${say(a)}, the second alone ${say(b)}, both ${say(c)}, the first and a faint one ${say(d)}`);
+    }
+  }
+  if (wants('PATH')) {
+    // (The light on the water under it: the brightest cells there.)
+    const path = (px) => { const c = []; for (let y = Math.floor(0.68 * H); y < H; y += 1) for (let x = Math.floor(0.72 * W); x < 0.9 * W; x += 1) { const p = [0, 8, 16].map((k) => (px[y * W + x] >>> k) & 255); c.push(p); } return c.sort((a, b) => lum(b) - lum(a)).slice(0, 25).reduce((s, p) => s.map((v, k) => v + p[k] / 25), [0, 0, 0]); };
+    const low = { at: [4, 30], of: RED, lit: 0.5 };
+    const [down, up, white] = [path(shot({ at: [-7, -26], of: WHITE }, low)), path(shot({ at: [30, -100], of: WHITE }, low)), path(shot({ at: [-7, -26], of: RED }, { at: [18, 30], of: WHITE, lit: 0.5 }))];
+    claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}`);
+  }
+  if (wants('SHADOW')) {
+    const id = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    const share = (lit1, lit2, side) => { L.Two.twoFrame(id, [0, 1, 0], { x: 1, y: 0, z: 0, lit1, lit2, ink: RED.ink }, WHITE.ink, true); return L.Two.shadedSide(side, 1); };
+    const [more, less, none, even] = [share(1, 0.6, 0.4), share(0.6, 1, 0.4), share(1, 0.6, 0), share(1, 1, 0.4)];
+    claim('SHADOW', more > 0.6 && less < 0.2 && none === 0 && Math.abs(even - 0.4) < 1e-6, `the second's share of the light, 0.4 in the open: ${more.toFixed(2)} in the brighter first's shadow, ${less.toFixed(2)} in its own; ${none} where it has none, ${even.toFixed(2)} by two as bright`);
+    // In the picture, from higher up: the cells a cloud's shadow is on against the same ground under a clear sky.
+    const from = { away: 1.12, user: 0 }, A = { at: [50, -26], of: WHITE }, B = { at: [40, 30], of: RED, lit: 0.6 };
+    const hue = (second) => {
+      const [clear, cloudy] = [shot(A, second, from), shot(A, second, { ...from, clouds: true })], sum = [0, 0, 0, 0];
+      let n = 0;
+      for (let i = 0; i < W * H; i += 1) {
+        const [p, q] = [clear[i], cloudy[i]].map((c) => [0, 8, 16].map((k) => (c >>> k) & 255));
+        const k = lum(q) / Math.max(1, lum(p));
+        if (lum(p) < 60 || k > 0.8 || k < 0.5) continue;
+        n += 1; sum[0] += p[0]; sum[1] += p[2]; sum[2] += q[0]; sum[3] += q[2];
+      }
+      return { n, by: (sum[2] / sum[3]) / (sum[0] / sum[1]) };
+    };
+    const [one, two] = [hue(null), hue(B)];
+    claim('SHADOW', one.n > 150 && two.n > 150 && two.by > one.by + 0.04, `red against blue in the clouds' shadows, over the same in the open: ${one.by.toFixed(3)} by one sun (${one.n} cells), ${two.by.toFixed(3)} by two (${two.n})`);
+  }
+  console.log(failed === 0 ? 'check-terrain-second-sky: ok' : `check-terrain-second-sky: ${failed} failed`);
+  process.exit(failed === 0 ? 0 : 1);
+}
