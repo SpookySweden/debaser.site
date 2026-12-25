@@ -56,3 +56,13 @@ In motion it changes nothing (23.7 before, 23.6 after, 2,500 to 1,000).
 In bold: under the bar. No picture took over 35 ms after; before, up to 28 in a thousand did.
 
 **Tried and thrown away:** the heart's wisps left alone while none is drawn (0.5 ms): they light some ten cells of the heart's veils from as near as one flies.
+
+## 7 to 9. One question a square; paths nobody sees; rows that end
+| | What | By itself, ms | The picture |
+|---|---|---|---|
+| 7 | A sun behind a cloud is turned away by one question to its square of dots | arms' suns 1.2 to 0.8 | cell for cell |
+| 8 | The great hole's bent paths of light aren't laid while it is so far off that nothing is bent (it was a billionth of a dot) | 0.2 | cell for cell |
+| 8 | The wisps, which nobody sees beside the new clouds, are moved in every fourth picture; they light the slow veils round the great hole | 0.8 to 0.2 | some nine cells a picture near the hole |
+| 9 | A cloud's rows are gone along only where it can be | clouds 1 to 6 in 100 less | cell for cell |
+
+**Tried and thrown away:** every second row where a cloud can take little, stricter than before (4 to 8 in 100 of the clouds' time, and up to 16 cells in 100 other); fewer small folds (no gain); the march's own rounding (no gain).

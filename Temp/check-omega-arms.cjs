@@ -25,7 +25,7 @@ const PLANTS = {
   away: [POSTS, '(y * (ARMS.on ? evenly(0.1, 0.9, away) : 1) + side', '(y + side', '3'],
   swims: ['C', 't = MAX(t, zero);', 't = MAX(tm, zero);', '4'],
   drifts: ['C', 'c->s[0] = q[8];', 'c->s[0] = q[8] + P[0] * 6;', '5'],
-  veiled: [CLOUDS, 'Object.assign(seam, { w, h, veil, veilFar: far });', 'Object.assign(seam, { w, h, veil: new Float32Array(w * h).fill(1), veilFar: far });', '6'],
+  veiled: [CLOUDS, 'Object.assign(seam, { w, h, veil, veilFar: far, square });', 'Object.assign(seam, { w, h, veil: new Float32Array(w * h).fill(1), veilFar: far, square: null });', '6'],
   blued: ['C', 'through[3] = {MUL(F(0.5f), ADD(t, wasm_f32x4_sqrt(t))), t, MUL(F(0.5f), ADD(t, MUL(t, t)))}', 'through[3] = {MUL(F(0.5f), ADD(t, MUL(t, t))), t, MUL(F(0.5f), ADD(t, wasm_f32x4_sqrt(t)))}', '6'],
   fades: ['starfieldplus/hearth-live.ts', '  look.tells = way.away === undefined ? 0 : ', '  look.tells = 0 * ', '9'],
   steep: [POSTS, '[0.13, 0.026], [0.07, 0.016], [0.035, 0.007]', '[0.13, 0.026], [0.07, 0.045], [0.035, 0.026]', '9'],
