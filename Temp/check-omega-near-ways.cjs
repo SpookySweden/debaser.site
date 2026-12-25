@@ -21,6 +21,7 @@ const CLAIMS = {
   12: ['the dust has no holes in it: seen low, no row of dark beads runs along its band', [`${SP}system-dust.ts`, 'const STEEP = 16;', 'const STEEP = 0;', 'n < 3; n += 1', 'n < 1; n += 1']],
   15: ['no dark roll: from among the arms into the gulf no roll has less than seven tenths of the light of the darker end, the sun one goes to keeps seven tenths of its own, and a quarter of the band and more is there before the gulf begins', [`${SP}sky-band.ts`, 'export const seamAt = (off: number): number => ', 'export const seamAt = (off: number): number => 0 * ']],
   16: ['a hand rolling at the sun ahead, some cells off its middle, is not carried off to another; one pointing right at another, clear of it, goes there', ['cyclical/road.ts', '  if (keepsSun(galaxy, visit, values, x, y)) return;', '']],
+  14: ['down to a world and up again by the wheel it stays day: no more than 3 rolls of 100 by night, and time does not jump where the ground\'s camera takes over', [`${SP}step-ground.ts`, "return nearly('way') ? Math.max(", 'return false ? Math.max(', "nearly('way') ? KEEP_CALM", 'false ? KEEP_CALM']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -97,6 +98,11 @@ function one(c, planted) {
     for (const r of [24, 40, 64, 100]) { const read = (t) => { const x = (w / 2 + r * Math.cos(t)) / sheet.tile, y = (h / 2 + r * Math.sin(t)) / sheet.tile, i = x | 0, j = y | 0, u = x - i, v = y - j, n = j * sheet.across + i; return (sheet.r[n] * (1 - u) + sheet.r[n + 1] * u) * (1 - v) + (sheet.r[n + sheet.across] * (1 - u) + sheet.r[n + sheet.across + 1] * u) * v; }; let last = read(0); const each = 2 / r; for (let t = each; t < Math.PI * 2; t += each) { const v = read(t); step = Math.max(step, Math.abs(v - last)); last = v; } }
     let lit = 0; for (const v of sheet.r) if (v > bright * 0.15) lit += 1;
     say(bright > 10 && step / bright < 0.1 && lit / sheet.r.length > 0.1, `the largest step between neighbours, two cells apart, on four circles: ${(100 * step / bright).toFixed(1)} of 100 of its brightest; ${(100 * lit / sheet.r.length).toFixed(0)} of 100 of the picture has dust in it`);
+  }
+  if (c === '14') {
+    // Four quick worlds, where it was night most often (a fifth of the rolls before the mend): `near-ways/night.cjs`.
+    const a = require('./near-ways/night.cjs').nights('middle', { many: 4, first: 63, plant, say: () => {} });
+    say(a.worlds === 4 && a.rolls > 250 && a.night <= a.rolls * 0.03 && a.jump < 0.01 && a.slide < 5, `${a.worlds} worlds (${a.arrived} come to by night): ${a.night} of ${a.rolls} rolls by night; time's pace ${(100 * a.jump).toFixed(2)}% in a step at the hand-over; the ground slides by ${a.slide.toFixed(1)} heights a second at the most`);
   }
   /** At this case's sun, looking along the galaxy's plane past its heart, so far out in its gulf. */
   const inGulf = (T, zoom, pitch = -0.05, rest = 150) => { const { g, who } = T; T.atSun(who.sun); const s = g.systems[who.sun]; Object.assign(g.visit, { yaw: Math.atan2(-s.x, -s.z), pitch, zoom, shown: zoom }); T.go(rest, 1); };
