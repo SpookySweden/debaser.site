@@ -22,7 +22,7 @@ const PLANTS = {
   'one fall again, exp(-x)': ['cyclical/fate.ts', 'export const leftAt = (x: number): number => onCurve(LEFT, x);', 'export const leftAt = (x: number): number => Math.exp(-Math.max(0, x));'],
   'the age stands still inside': ['cyclical/dive.ts', '  const f = shareNow(cosmos, values);\n  stageIntoBuf(phase.place, life.fate, f);', '  const f = ((phase as unknown as { came?: number }).came ??= shareNow(cosmos, values));\n  stageIntoBuf(phase.place, life.fate, f);'],
   'it ages once a second at a stroke': ['cyclical/dive.ts', 'export const AGE_EVERY = 15;', 'export const AGE_EVERY = 60;'],
-  'HOME is never taken': ['cyclical/dive.ts', 'fate: fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate()), n:', 'fate: ((fate) => { if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) fate[2] = Infinity; return fate; })(fateAt(cosmos.cycle, lifeDotOf(cosmos, dot), newFate())), n:'],
+  'HOME is never taken': ['cyclical/dive.ts', 'fate: fateAt(cycle, own, newFate()), n,', 'fate: ((fate) => { if (galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) === HOME_SEED) fate[2] = Infinity; return fate; })(fateAt(cycle, own, newFate())), n,'],
   'HOME says nothing of its stage': ['cyclical/sim.ts', 'const stage = ` · ${stageWord(', "const stage = home ? '' : ` · ${stageWord("],
   'HOME says nothing of its end': ['cyclical/sim.ts', 'const great = greatLine(', 'const great = home ? null : greatLine('],
   'HOME has no stream': ['cyclical/sim.ts', 'pixel(255, 250, 235));', 'pixel(255, 250, 235), (i) => i === homeDotOf(cycle));'],
@@ -72,7 +72,7 @@ const ok = (yes, what) => { assert.ok(yes, what); claims += 1; };
 const rgb = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
 
 /* 1. No galaxy goes dark by itself, at any DETAIL. */
-for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48], 2000], ['medium', [28, 36, 44], 500], ['low', [28, 36, 44], 100]]) {
+for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44], 2000], ['medium', [28, 36, 44], 500], ['low', [28, 36, 44], 100]]) {
   const N = 2520;
   const values = { ...HIGH, detail };
   now = moment(N, 0.3);
@@ -86,6 +86,8 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
     let [lit, grey, cold, first] = [0, 0, 0, ''];
     for (let i = 0; i < cycle.matter.n; i += 1) {
       if (rails.matterIn[i] === 1 || !(cycle.ignite[i] <= rails.t)) continue;
+      // (One the edge of the dark is coming for goes out before it, THE DRAWING IN: check-omega-drawn-fates; by minute 48 that is all of them.)
+      if (cycle.by[i] === 1 && rails.t > cycle.swallow[i] - 0.075) continue;
       lit += 1;
       const [r, g, b] = rgb(S.webInkOf(cosmos, i));
       const most = Math.max(r, g, b);
@@ -118,7 +120,7 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
       const line = S.galaxyLine(state.cosmos, dot);
       // (HOME by name only while the site has one; without it, it is a galaxy like the rest.)
       ok(/^(HOME · )?GALAXY · SPIRAL · .+ · YOUNG · /.test(line), `under the pointer HOME says its stage (${line.split('\n')[0]})`);
-      ok(/TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+$/.test(line) && (!line.startsWith('HOME') || !/MEETS|MEETING|MET /.test(line)), `and when it is taken (${line.split('\n').at(-1)})`);
+      ok(/TAKEN( BY KNOT \d+'S HOLE)? AT MINUTE \d+$/.test(line) && (!line.startsWith('HOME') || !/MEETS|MEETING|MET /.test(line)), `and when it is taken (${line.split('\n').at(-1)})`);
     }
     D.dive(state, dot, values, env);
     const go = (k) => { for (let j = 0; j < k; j += 1) { now += 1000 / 60; D.omegaEngine.step(state, values, env); } };
@@ -185,6 +187,8 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
   const home = S.homeDotOf(cycle);
   now = moment(N, cycle.swallow[home] - 0.02);
   const cosmos = S.cyclicalEngine.init(env, values);
+  // (In this cycle the edge of the dark would take it, with no stream, THE DRAWING IN: given to its hole, as every galaxy a hole takes.)
+  cosmos.cycle.by.fill(0);
   S.cyclicalEngine.step(cosmos, values, env);
   const cam = S.camForDot(cosmos, home, 6, w / 2, h / 2, env);
   Object.assign(cosmos.root.cam, cam);
@@ -279,7 +283,14 @@ for (const [detail, minutes, least] of [['high', [20, 24, 28, 32, 36, 40, 44, 48
   for (let k = 0; k < 3; k += 1) S.cyclicalEngine.step(cosmos, two, env);
   ok(cosmos.panes.length === 1, `PARALLEL 2: two universes on the screen (${cosmos.panes.length + 1})`);
   const pane = cosmos.panes[0];
+  // (GALAXIES MEET, on since 2026-12-24: a universe's meetings are asked for as it is first drawn, and its bursts made then. So it is drawn once, and what was made is held to be
+  // the very bursts of its own meetings, before each is made afresh to be listened to.)
+  px.fill(0);
+  S.cyclicalEngine.render(cosmos, two, px, palette, env);
+  const drawnWith = [cosmos.cycle, pane.cycle].map((c) => BLUE.lastBlueOf(c));
   const lists = [cosmos.cycle, pane.cycle].map((c) => BLUE.makeLastBlue(c, G.meetingsOf(c)));
+  const same = (a, b) => a !== null && ['from', 'start', 'bright'].every((key) => Buffer.compare(Buffer.from(a[key].buffer), Buffer.from(b[key].buffer)) === 0);
+  ok(lists.every((list, k) => list.start.length > 100 && same(drawnWith[k], list)) && !same(lists[0], lists[1]), `as each is drawn its bursts are made, of its own meetings (${lists.map((list, k) => `${list.start.length} ${same(drawnWith[k], list) ? 'the same' : 'NOT the same'}`).join(', ')})`);
   // (What each galaxy drawn asks, heard at the door: whose bursts, and how many galaxies.)
   const real = BLUE.blueAt;
   const asked = new Map();

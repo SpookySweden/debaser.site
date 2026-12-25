@@ -3,7 +3,8 @@ import { bodyColours } from './body';
 import { glowColours } from './galaxy';
 import { LENS, lensReach, rimReach } from './lensing';
 import { HEART_LEAST, HEART_MOST, HEART_REACH } from './heart';
-import { grand, grandRadius } from './grand';
+import { grand } from './grand';
+import { darkOf } from './hole-far';
 import { MOST_HOLES, NEAR_PLANE, project } from './universe';
 import { HOLE } from './powers';
 import { type DrawBehind, holeAway, holeLight } from './draw-behind';
@@ -85,7 +86,8 @@ export function listHoles(f: DrawBehind) {
       // In sight at all: its middle or its disc (near by, that is everywhere you look).
       const g = giantSeen;
       // (NIGHT SKY: drawn away to nothing, it is not there to be found, drawn or bent round.)
-      if (holeLight(hole, grandRadius(hole.r) * heartShare, camera) <= 0) continue;
+      // (THE HOLE IS FAR: too small to see, it is still where its galaxy's bright middle stands, seen from outside.)
+      if (holeLight(hole, darkOf(hole) * heartShare, camera) <= 0 && (hole.truly === undefined || wave <= 0)) continue;
       grandLens = g.reach;
       if (grandLens < Infinity && (!g.front || g.hx < -grandLens || g.hx > w + grandLens || g.hy < -grandLens || g.hy > h + grandLens)) continue;
       grand.drawn = true;
@@ -108,7 +110,7 @@ export function listHoles(f: DrawBehind) {
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
     // Its true size: SIZE swells the suns and planets, so they can be seen; a heart is big enough.
-    let rad = Math.min((hole.r * (hole.giant === true ? heartShare : 1) * focal) / where.depth, h * (state.visit?.heart === hole ? HEART_NEAREST : HEART_MOST));
+    let rad = Math.min(((hole.truly === undefined ? hole.r : darkOf(hole)) * (hole.giant === true ? heartShare : 1) * focal) / where.depth, h * (state.visit?.heart === hole ? HEART_NEAREST : HEART_MOST));
     // In RUSH, where only the nearest repeat of anything is drawn, it grows out of nothing at the edge instead of popping in.
     if (rush) rad *= Math.min(1, Math.max(0, (far - where.depth) / (far * 0.4)));
     if (rad <= 0) continue;
@@ -161,7 +163,7 @@ export function listHoles(f: DrawBehind) {
       bend(hole.x, hole.y, hole.z, hole.r / holeAway(hole, camera), true, loose ? k : -1);
     }
     for (const b of state.sb.free) {
-      if (b.kind !== HOLE) continue;
+      if (b.kind !== HOLE || values.showing === true) continue;
       if (state.ruler.of < 0 || state.ruler.g === 1) {
         bend(b.x, b.y, b.z, b.r, false);
         continue;

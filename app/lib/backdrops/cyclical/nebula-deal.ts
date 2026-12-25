@@ -18,7 +18,9 @@
  */
 import { BORN_IN, BRIGHT, EATEN, HOT } from '../starfieldplus/nebula/makers';
 import type { NebulaKind } from '../starfieldplus/nebula/volume';
+import { GREAT_CROWD } from './book';
 import { gatherings, shapeAt, uphill, type Gas } from './gas-there';
+import { END } from './sun-fate';
 import type { Lives } from './sun-lives';
 
 /** The way something goes round a sun: how far off, and its plane (two unit ways at right angles). */
@@ -65,6 +67,9 @@ export const HEAVY = 2.75;
 /** The least gas that makes a cloud thick enough to be dark. */
 const GATHERED = 0.12;
 
+/** How many times wider than the gathering of gas it stands in a star-birth cloud is, cold walls and all: what its sun has torn is hot, and pushes the rest out before it (and so it fills the sky of the stars beside it, as a great nebula does). */
+export const BIRTH = { wide: 1.3 };
+
 const hold = (v: number, least: number, most: number): number => Math.max(least, Math.min(most, v));
 
 /** What a sun of this heat gives, 1 at the hottest. */
@@ -99,23 +104,32 @@ export function allOf(suns: readonly DealSun[], gas: Gas, seed: number, lives: L
   const made: Standing[] = [];
   const own = (a: number, b: number): number => (Math.imul(seed ^ 0x3b9ac9ff, 31) + Math.imul(a + 1, 0x9e3779b1) + Math.imul(b, 0x27d4eb2f)) >>> 0;
   const plain = { waist: 0, axis: [0, 1, 0] as const };
-  suns.forEach((s, k) => {
+  // (By THE BOOK it is the crowd a sun was born with that lights a cloud, not the one listed sun: so in the order they were born, and one born inside a cloud that stands joins it.)
+  const { crowd, end } = lives;
+  const order = suns.map((_, k) => k);
+  if (crowd !== undefined) order.sort((a, b) => (lives.of(a)[0]?.born ?? 9) - (lives.of(b)[0]?.born ?? 9) || a - b);
+  const joins = (s: DealSun, at: number): boolean => made.some((m) => m.kind === 'birth' && m.from <= at && at < m.to && Math.hypot(s.x - m.x, s.y - m.y, s.z - m.z) < (0.95 * m.size) / BIRTH.wide);
+  order.forEach((k) => {
+    const s = suns[k];
     lives.of(k).forEach((life, n) => {
-      const there = gas.cold(s.x, s.y, s.z, life.born);
-      const kind = s.heat >= HOT && there >= BORN_IN.hot ? 'birth' : s.heat >= BRIGHT && s.heat < HOT && there >= BORN_IN.bright ? 'reflection' : null;
+      const there = crowd === undefined ? gas.cold(s.x, s.y, s.z, life.born) : crowd(k);
+      const kind = crowd !== undefined ? (there >= GREAT_CROWD / 1000 && !joins(s, life.born) ? 'birth' : null) : s.heat >= HOT && there >= BORN_IN.hot ? 'birth' : s.heat >= BRIGHT && s.heat < HOT && there >= BORN_IN.bright ? 'reflection' : null;
       if (kind !== null) {
         // Its cloud is the gas it stands in: as big as that reaches, its middle up the slope from the sun, toward the thick of it.
         const shape = shapeAt(gas, s.x, s.z, life.born);
         const reach = Math.sqrt(shape.long * shape.wide);
-        const size = kind === 'birth' ? hold(1.15 * reach, 90, 180) : hold(0.62 * reach, 50, 100);
+        const size = kind === 'birth' ? BIRTH.wide * hold(1.15 * reach, 90, 180) : hold(0.62 * reach, 50, 100);
         const middle = uphill(gas, s.x, s.z, life.born, size * 0.4);
         const thick = Math.min(1, gas.cold(middle.x, 0, middle.z, life.born));
         // (A sun that dies first leaves off: nothing lights its cloud any more.) How long it takes to eat: all the gas there is, by the light there is to eat it.
-        const lasts = STANDS.eaten * hold(((thick / 0.4) * (size / 130) ** 3 * 0.6) / lightOf(s.heat), 0.4, EATEN.most);
-        made.push({ kind, seed: own(k, n), sun: k, x: middle.x, y: s.y * 0.7, z: middle.z, size, along: shape.along, long: shape.long / shape.wide, thick, ...plain, from: life.born, to: Math.min(life.born + lasts, life.dies), lasts });
+        const lasts = crowd !== undefined ? STANDS.eaten * hold(thick / Math.max(0.05, there), 0.4, EATEN.most) : STANDS.eaten * hold(((thick / 0.4) * (size / BIRTH.wide / 130) ** 3 * 0.6) / lightOf(s.heat), 0.4, EATEN.most);
+        made.push({ kind, seed: own(k, n), sun: k, x: middle.x, y: s.y * 0.7, z: middle.z, size, along: shape.along, long: shape.long / shape.wide, thick, ...plain, from: life.born, to: crowd !== undefined ? life.born + lasts : Math.min(life.born + lasts, life.dies), lasts });
       }
       if (!Number.isFinite(life.dies)) return;
-      const heavy = s.mass >= HEAVY;
+      // (By the book: only what sheds a shell that is lit, or blows up, leaves a cloud.)
+      const ends = end?.(k);
+      if (ends === END.outlives || ends === END.fades || ends === END.dark) return;
+      const heavy = ends === undefined ? s.mass >= HEAVY : ends === END.blast || ends === END.bare;
       const thin = gas.cold(s.x, s.y, s.z, life.dies);
       // (A blast runs the farther the thinner the gas; a sun breathes out the more the heavier it was.)
       const size = heavy ? hold(56 * (0.3 / (0.04 + thin)) ** 0.25, 48, 100) : 20 + 20 * hold((s.mass - 0.6) / 2.1, 0, 1);

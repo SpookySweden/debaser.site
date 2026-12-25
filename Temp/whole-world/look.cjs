@@ -25,9 +25,9 @@ module.exports = function look(levels, kindAt, cam, sun, { W = 600, H = 323, ss 
       const nx = -(height(x + w, y, f) - height(x - w, y, f)) / (2 * w), ny = -(height(x, y + w, f) - height(x, y - w, f)) / (2 * w), sl = Math.sqrt(nx * nx + ny * ny); const up = T.norm([x, y, R]), flat = up[0] * S[0] + up[1] * S[1] + up[2] * S[2];
       if (z <= 0) { const far = clamp(-height(x, y, f) / tall / 1500); c = flat < 0 ? LIT.SEA[0] : far > 0.4 ? LIT.DEEP[1] : LIT.SEA[1]; } else {
         const le = Math.hypot(up[0], up[2]), ee = [up[2] / le, 0, -up[0] / le], nn = [up[1] * ee[2], up[2] * ee[0] - up[0] * ee[2], -up[1] * ee[0]]; if (nn[1] < 0) nn.forEach((_, q) => { nn[q] = -nn[q]; });
-        const m = T.norm([0, 1, 2].map((q) => up[q] + nx * ee[q] + ny * nn[q])), li = m[0] * S[0] + m[1] * S[1] + m[2] * S[2]; let by = li < flat * 0.6 ? 0 : li > flat * 1.14 ? 2 : 1;
+        const m = T.norm([0, 1, 2].map((q) => up[q] + nx * ee[q] + ny * nn[q])), li = m[0] * S[0] + m[1] * S[1] + m[2] * S[2]; let by = clamp((li / Math.max(0.05, flat) - 0.45) / 0.45, 0, 2);
         if (by > 0) { const sx = S[0] * ee[0] + S[1] * ee[1] + S[2] * ee[2], sy2 = S[0] * nn[0] + S[1] * nn[1] + S[2] * nn[2]; let q = f * 2; for (let s = 0; s < 26; s += 1) { const hz = z + q * flat + 0.02 * f; if (hz > TOP) break; if (height(x + sx * q, y + sy2 * q, Math.max(f, q * 0.06)) > hz + 0.6 * f) { by = 0; break; } q *= 1.32; } }
-        const kind = kindAt(x, y, f, sl / tall); c = LIT[NAMES[kind]][by];
+        const kind = kindAt(x, y, f, sl / tall); const ink = LIT[NAMES[kind]], n0 = by >= 1 ? 1 : 0; c = [0, 1, 2].map((q) => lerp(ink[n0][q], ink[n0 + 1][q], by - n0 < 0.12 ? 0 : by - n0 > 0.88 ? 1 : (by - n0 - 0.12) / 0.76));
       }
     } else { deep[k] = 1e12; c = [6, 8, 14]; }
     const air = airOn(d, 0, hit ? t : 1e9), v = 1 - Math.exp(-air / CLEAR); for (let q = 0; q < 3; q += 1) out[k * 3 + q] = lerp(c[q], AIR[q], Math.min(1, v * (hit ? 1 : 1.15)));

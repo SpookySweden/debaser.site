@@ -155,10 +155,10 @@ function check() {
   const pause = (state) => setClock(state, B.togglePause(clockOf(state), real));
   const paceClock = (pace) => B.setPace(B.openSlow(B.SHARED, real, MINUTES), real, pace, MINUTES);
   const multiple = (speed) => B.setSpeed(B.openSlow(B.SHARED, real, MINUTES), real, speed);
-  const dotOf = (state, stages, from = 0) => {
+  const dotOf = (state, stages, from = 0, stays = 0.1) => {
     for (let i = from; i < state.cosmos.cycle.matter.n; i += 1) {
       // (One that lasts the part out: you are put out of a galaxy as its hole takes it, `way-out.ts`.)
-      if (state.cosmos.rails.matterIn[i] === 1 || state.cosmos.cycle.swallow[i] < state.cosmos.rails.f + 0.1) continue;
+      if (state.cosmos.rails.matterIn[i] === 1 || state.cosmos.cycle.swallow[i] < state.cosmos.rails.f + stays) continue;
       if (stages.includes(O.dotPlace(state.cosmos, i, values).stage)) return i;
     }
     return -1;
@@ -167,7 +167,8 @@ function check() {
   /* ------------------------------------------------------------------ 1. PAUSE */
   if (part(1)) {
     const state = open(0.45);
-    into(state, dotOf(state, ['young', 'burning']));
+    // (LIVE x1K takes it a quarter of a cycle on: on the map that gathers gently the first there is was gone by then.)
+    into(state, dotOf(state, ['young', 'burning'], 0, 0.3));
     const galaxy = state.galaxy;
     const k = galaxy.systems.findIndex((s, i) => galaxy.sb.how[i] === PW.WHOLE && i < 60 && s.planets.length > 1 && s.planets.some((p) => p.moons.length > 0));
     ok(k >= 0, 'a system with a moon');
@@ -264,9 +265,12 @@ function check() {
   }
 
   /* ------------------------------------------------------------------ 2. RESET */
-  if (part(2)) {
+  // (With every sun as it was, a galaxy's age putting some out; and with each living its own life by its galaxy's book.)
+  if (part(2)) for (const lives of [false, true]) {
+    need('starfieldplus/sun-now.js').SUNS_LIVE.on = lives;
     const state = open(0.72);
     into(state, dotOf(state, ['fading', 'spent', 'burning']));
+    frames(state, 60); // (SUNS LIVE AND DIE: its book is read a little a step; which suns are out is told by that.)
     const galaxy = state.galaxy;
     const { sb, systems } = galaxy;
     setClock(state, paceClock(B.HOUR_S));
@@ -321,6 +325,7 @@ function check() {
       assert.deepEqual(weigh(k), before, `${what}: RESET twice, and two seconds on, the same`);
       sb.grown[k] = 1;
     }
+    if (lives) { console.log(`  2. RESET, suns living by their book: ${cases.map(([what]) => what).join(', ')}: the same`); continue; }
     // A dwarf its galaxy's age no longer makes one (time dragged back while it was loose) comes back whole.
     const k = dwarfs[0];
     openCard(k);

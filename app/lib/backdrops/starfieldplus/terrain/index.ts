@@ -10,7 +10,7 @@
  * T3, THE CAMERA: `timeEase` (`time.ts`), how much slower time runs close in (CYCLICAL owns the rate and its readout).
  */
 export { RELIEF, OUT, fibonacci, footprintOf, kindOf, lightOf, makeWorld, radiiOf, sample, type World, type WorldKind } from './planet';
-export { BIOME, BIOMES, BIOME_NAMES, CLIMATE, LAPSE, MEAN_LAT, MEAN_LON, biomeAt, climateAt, isSea, lightsCanBe, meansOf, slopeOfOut, BIOME_FOOTPRINT, type Biome, type Means } from './biome';
+export { BIOME, BIOMES, BIOME_NAMES, CLIMATE, LAPSE, MEAN_LAT, MEAN_LON, biomeAt, climateAt, frozenAt, isSea, lightsCanBe, meansOf, slopeOfOut, BIOME_FOOTPRINT, type Biome, type Means } from './biome';
 export { EYE, eyeHeat, eyeMu, eyeSky, eyeWet, isEyeBody, isEyed } from './eye';
 export { GLOWS, LAND_COLOURS, TONES, huedPaletteOf, paletteOf, type Inks } from './palette';
 export { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';
@@ -25,7 +25,7 @@ export { BAYER4, groundBayer, screenBayer } from './dither';
 export { COVER, SKYCOVER, airDepth, lumOf, showsThrough } from './skycover';
 export { RAYCAST_FROM, RAYCAST_FULL, rayLast } from './globe';
 export { RAY_MOST, RAY_STEP, makeRayGrid, raycastGrid, type HeightAt, type RayGrid } from './raycast';
-export { BAKE_MS, FOG_DAWN, FOG_DEEP, FOG_FP, FOG_LIT, FOG_MOST, FOG_NOON, FOG_UP, STRIDE, cloudAt, detailOf, fogOf, globeFrame, makeTerrainState, terrainDraw, terrainWorld, townLight, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
+export { BAKE_MS, FOG_DAWN, FOG_DEEP, FOG_FP, FOG_LIT, FOG_MOST, FOG_NOON, FOG_UP, STRIDE, cloudAt, detailOf, fogOf, globeFrame, makeTerrainState, practise, terrainDraw, terrainWorld, townLight, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
 export { EASE_BOTTOM, EASE_FLOOR, EASE_FROM, terrainEase, timeEase } from './time';
 export {
   CAMERA_FROM,

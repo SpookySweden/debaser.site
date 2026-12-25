@@ -27,6 +27,7 @@ const K = at('knobs.js');
 const SC = at('cyclical/structure.js');
 const P = at('cyclical/places.js');
 const SR = at('starfieldplus/stretch.js');
+const HF = at('starfieldplus/hole-far.js');
 
 // (All of it drawn, however slow the machine: what it sheds is tried below.)
 G.CARE.on = false;
@@ -68,7 +69,7 @@ const away = (state) => {
 const light = (p) => (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);
 /** How big its dark looks from there, in cells from its middle (its true edge; 999 for past a right angle). */
 const darkOf = (state) => {
-  const far = away(state) / (G.grandRadius(heartOf(state).r) / (Math.sqrt(27) / 2));
+  const far = away(state) / (HF.darkOf(heartOf(state)) / (Math.sqrt(27) / 2));
   const edge = Math.asin(Math.min(1, (Math.sqrt(27) / 2 / far) * Math.sqrt(1 - 1 / far)));
   return edge < 1.4 ? state.camera.focal * Math.tan(edge) : 999;
 };
@@ -96,10 +97,12 @@ const court = home.structure.court[0];
     // (On till it is in: a far flight takes up to 9 s, GRAND 7.)
     for (let n = 0; n < 300 && state.visit.arrive < 1; n += 1) step(state, 1);
   };
-  toward(far);
-  ok(darkOf(state) >= 12, `FAR: from ${gap(far).toFixed(0)} its dark is ${darkOf(state).toFixed(1)} cells in radius (at least 12)`);
-  toward(court);
-  ok(darkOf(state) >= H * 0.15, `COURT: from the system beside it, ${darkOf(state).toFixed(0)} cells`);
+  // (THE HOLE IS FAR, 2026-12-24: it is as big as its mass makes it, so from no sun, the court's either, is there anything of it: no dark, no disc, no bend. It was 12 cells and 54.)
+  for (const [k, name] of [[far, 'FAR'], [court, 'COURT']]) {
+    toward(k);
+    picture(state);
+    ok(darkOf(state) < 0.01 && !G.grand.on && !G.grand.drawn, `${name}: from ${gap(k).toFixed(0)} its dark is ${darkOf(state).toFixed(4)} cells in radius, and nothing of it is drawn or bent (bent ${G.grand.on}, drawn ${G.grand.drawn})`);
+  }
 
   // From right beside it: on in, never back out first.
   {
@@ -119,6 +122,8 @@ const court = home.structure.court[0];
   ok(arrived >= H * 0.13 && arrived < H * 0.3, `ARRIVE: huge already, and room to grow (${arrived.toFixed(0)} cells)`);
   ok(Math.abs(drawnOf(picture(state, V, false)) - arrived) <= 3, `ARRIVE: drawn as big as it truly looks (${drawnOf(picture(state, V, false))} for ${arrived.toFixed(0)})`);
   let rolls = 0;
+  let uneven = 0;
+  let off = away(state);
   let shrank = 0;
   let idle = 0;
   let was = arrived;
@@ -130,6 +135,9 @@ const court = home.structure.court[0];
     rolls += 1;
     step(state, 60);
     const now = darkOf(state);
+    // (Each a fifth of the way in, but for the last, which ends at the nearest it goes.)
+    if (off / away(state) > 1.2501 || (off / away(state) < 1.2499 && state.visit.zoom > ST.zoomLeast(state, state.visit, V) * 1.0001)) uneven += 1;
+    off = away(state);
     if (now < was - 0.01) shrank += 1;
     if (now - was < 1 && now < 999) idle += 1;
     if (fills === 0 && now > H / 2) fills = rolls;
@@ -139,7 +147,8 @@ const court = home.structure.court[0];
     }
     was = now;
   }
-  ok(rolls >= 15 && rolls <= 17, `ROLLS: ${rolls} from arriving to the nearest (15 to 17)`);
+  // (THE HOLE IS FAR: the wheel's 1.25 a roll all the way, as on the long way there; it went by half steps here, 15 to 17 of them.)
+  ok(rolls >= 7 && rolls <= 9 && uneven === 0, `ROLLS: ${rolls} from arriving to the nearest (7 to 9), each 1.25 times nearer (${uneven} not)`);
   ok(shrank === 0 && idle === 0, `ROLLS: every one of them brings it nearer (${shrank} shrank it, ${idle} did nothing)`);
   ok(fills > 0 && fills <= rolls - 3, `ROLLS: it fills the height of the screen by roll ${fills}, with rolls still to go`);
   ok(state.visit !== null && state.visit.heart !== undefined, 'ROLLS: still at the heart');
@@ -326,7 +335,7 @@ const ahead = (far) => {
     for (let y = Math.floor(g.hy - e); y < g.hy + e; y += 1) for (let x = Math.floor(e * 1.1); x < e * 3; x += 1) all += lit(of[y * W + Math.floor(g.hx + side * x)]);
     return all;
   });
-  const [left, right] = sides(more, (p) => p);
+  // (Seen from eight sides, all at one moment: its streams are uneven, and from one side alone the two can come out near even, 1.1 to 1, whichever way one came.)
   // (Its own light under the dark against over it: the galaxy's haze is no part of it.)
   const ownOf = (x0, x1, y0, y1) => {
     let all = 0;
@@ -336,7 +345,28 @@ const ahead = (far) => {
   const [ownOver, ownUnder] = [ownOf(g.hx - e * 0.6, g.hx + e * 0.6, g.hy - e * 2, g.hy - e * 1.05), ownOf(g.hx - e * 0.6, g.hx + e * 0.6, g.hy + e * 0.5, g.hy + e * 1.6)];
   // (Not "its own light under is half of what is over": that red stood on BODY's own branch (e2fa6a66: 3042 against 31982) and the same measure on main (6e3ee990) gives 3744 against 20298. The front of the disc is faint under the dark at this tilt, always; what rose is the lifted far half (+58%). Its own light there is not nothing: over a twentieth of the lifted half.)
   ok(ownUnder > ownOver * 0.05, `DISC: and it goes by in front and under (${ownUnder} of its own light there, ${ownOver} over the top; ${under} in all, ${over} over it`+')');
-  ok(Math.max(left, right) > Math.min(left, right) * 2, `DISC: the side coming toward you is far brighter (${left} and ${right})`);
+  {
+    const [yaw, clock] = [state.visit.yaw, state.clock];
+    const all = [0, 0];
+    BLOOM.on = false;
+    for (let n = 0; n < 8; n += 1) {
+      state.visit.yaw = (n * Math.PI) / 4;
+      step(state, 1);
+      Object.assign(state.visit, { yaw: (n * Math.PI) / 4 });
+      state.clock = 60;
+      const lit = picture(state, V, false);
+      G.drawGrand = () => {};
+      const none = picture(state, V, false);
+      G.drawGrand = drawGrand;
+      sides(lit.map((p, i) => Math.max(0, light(p) - light(none[i]))), (p) => p).forEach((v, side) => (all[side] += v));
+    }
+    BLOOM.on = true;
+    state.visit.yaw = yaw;
+    step(state, 1);
+    state.visit.yaw = yaw;
+    state.clock = clock;
+    ok(all[0] > all[1] * 3, `DISC: the side coming toward you is far brighter (${all}, from eight sides)`);
+  }
   // It goes round; held still (reduced motion), it does not.
   const was = picture(state);
   const clock = state.clock;
@@ -627,16 +657,19 @@ const ahead = (far) => {
     const most = ST.zoomMost(s, s.visit, V);
     /** How bright a cell is, all in all, round its dark (which is smaller the farther out), as far out as twice its width again. */
     const bright = (p) => {
-      const zoom = ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** p;
+      // (In the galaxy's own numbers: by the sun's, since TRUE BODIES, 2026-12-22, this never left the sun, and the edge was not passed at all.)
+      const first = SR.RATIOS.STARS * ST.ZOOM_SYSTEM;
+      const zoom = first * (most / first) ** p;
       Object.assign(s.visit, { zoom, shown: zoom, swing: 0 });
       step(s, 1);
       s.clock = 3;
       const px = picture(s);
-      const [c, g] = [s.camera, heartOf(s)];
+      const [c, g] = [ST.galaxyCameraOf(s), heartOf(s)];
       const d = [g.x - c.x, g.y - c.y, g.z - c.z];
       const deep = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz;
       const [x, y] = [W / 2 + ((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) / deep) * c.focal, H / 2 - ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) / deep) * c.focal];
-      const edge = c.focal * Math.tan(G.grand.edge);
+      // (THE HOLE IS FAR: out here its dark is no cell wide; what may not jump is the bright middle it stands in, as wide as its dark was drawn before.)
+      const edge = c.focal * Math.tan(Math.asin(Math.min(0.99, G.grandRadius(g.r) / Math.hypot(...d))));
       let [sum, cells] = [0, 0];
       for (let j = Math.floor(y - edge * 3); j <= y + edge * 3; j += 1) {
         for (let i = Math.floor(x - edge * 3); i <= x + edge * 3; i += 1) {
@@ -650,8 +683,10 @@ const ahead = (far) => {
     // (Every step as fine as those at the edge, since 2026-12-23: the glow round the heart climbs steeply and evenly from 0.26 on, by up to a fifth in 0.01 before that
     // day as after it, and the last steps here were 0.02 and 0.03 wide. A jump is as big in a small step as in a wide one.)
     const way = Array.from({ length: 25 }, (_, n) => (36 + n) / 200);
-    const lit = way.map(bright);
+    const outs = [];
+    const lit = way.map((p) => { const v = bright(p); outs.push(s.outer.p); return v; });
     const jump = Math.max(...lit.slice(1).map((v, n) => Math.abs(v / lit[n] - 1)));
+    ok(PO.waveOf(outs[0]) < 1e-6 && PO.waveOf(outs.at(-1)) > 0.2, `OUT: the edge is passed on the way (${outs[0].toFixed(2)} to ${outs.at(-1).toFixed(2)} of the way out)`);
     ok(PO.waveOf(0.2) < 1e-6 && PO.waveOf(0.21) > 0 && jump < 0.15, `OUT: the galaxy's edge passed, its look does not jump (by ${(jump * 100).toFixed(0)} in a hundred at most)`);
   }
   // On a machine that is slow with it, it sheds its detail, a little at a time, and takes it back.
@@ -793,7 +828,8 @@ const ahead = (far) => {
   ok(pair({ features: { omega: false } }) === 0, 'STARFIELDPLUS: not a cell of it');
   ok(pair({ holes: home.holes.filter((hole) => hole.giant !== true) }) === 0, 'A GALAXY WITH NO HEART: not a cell of it');
   const look = (one) => ST.goTo(one, court, V);
-  ok(pair({}, look) > 500, 'OMEGA: there is something of it to see');
+  ok(pair({}, look) === 0, `OMEGA: from the system beside it, not a cell of it (THE HOLE IS FAR; ${pair({}, look)})`);
+  ok(pair({}, (one) => { ST.goToHeart(one, court, V); step(one, 700); }) > 5000, 'OMEGA: come to, there is something of it to see');
   ok(pair({ features: { omega: false } }, (one) => ST.goToHeart(one, court, V)) === 0, 'STARFIELDPLUS: nor at a heart');
 }
 
@@ -878,7 +914,7 @@ const ahead = (far) => {
   const built = SC.buildGalaxy(4242, { kind: 'giant', heart: { r: 47, suns: 6e9 } });
   const giant = ST.newStars(W, H, { systems: built.systems, holes: built.holes, span: built.span, portrait: built.portrait, atlas: null });
   const g = heartOf(giant);
-  const radii = () => away(giant) / G.radiiOff(G.grandRadius(g.r), 1);
+  const radii = () => away(giant) / G.radiiOff(HF.darkOf(g), 1);
   const roll = (inward) => {
     if (!(inward ? RD.roadIn(giant, V, null, 0) : RD.roadOut(giant, V))) engine.action(giant, inward ? 'wheel-in' : 'wheel-out', V, env);
     step(giant, 7);
@@ -907,7 +943,8 @@ const ahead = (far) => {
   const shares = zooms.slice(1).map((z, n) => z / zooms[n]);
   const ways = zooms.slice(1).map((z, n) => z - zooms[n]);
   const most = Math.max(...ways.slice(1).map((d, n) => Math.max(d / ways[n], ways[n] / d)));
-  ok(nearest < 3.2 && radii() > 0 && out >= 25 && out <= 40, `THE WHEEL: from ${nearest.toFixed(1)} radii out to 300 in ${out} notches (25 to 40)`);
+  // (THE HOLE IS FAR: 1.25 a notch right from the nearest, with no half steps close in: ln(300 / 2.9) / ln 1.25 is 21; it was 33.)
+  ok(nearest < 3.2 && radii() > 0 && out >= 20 && out <= 24, `THE WHEEL: from ${nearest.toFixed(1)} radii out to 300 in ${out} notches (20 to 24)`);
   ok(Math.min(...shares) > 1.08 && Math.max(...shares) < 1.26, `THE WHEEL: each notch out a like share of the way (${Math.min(...shares).toFixed(3)} to ${Math.max(...shares).toFixed(3)})`);
   ok(most <= 1.5, `THE WHEEL: no notch covers more than 1.5 times the way of the one before (${most.toFixed(2)})`);
   ok(Math.abs(back / start - 1) < 0.03, `THE WHEEL: as many notches back in come back where it began (${start.toFixed(3)} -> ${back.toFixed(3)})`);
@@ -920,7 +957,7 @@ const ahead = (far) => {
     if (by > jump.by) jump = { by, at: b.at };
   }
   console.log(`  the heart's wheel: ${out} notches, the biggest change between two ${jump.by.toFixed(2)}x at ${jump.at.toFixed(0)} radii`);
-  ok(looks.length >= 20 && jump.by <= LOOK_JUMP, `THE LOOK: no notch from ${nearest.toFixed(1)} to 100 radii changes the light or the hole's own by more than ${LOOK_JUMP}x (${jump.by.toFixed(2)}x at ${jump.at.toFixed(0)} radii; ${looks.length} notches)`);
+  ok(looks.length >= 15 && jump.by <= LOOK_JUMP, `THE LOOK: no notch from ${nearest.toFixed(1)} to 100 radii changes the light or the hole's own by more than ${LOOK_JUMP}x (${jump.by.toFixed(2)}x at ${jump.at.toFixed(0)} radii; ${looks.length} notches)`);
 }
 
 if (bad.length > 0) assert.fail(`${bad.length} of ${count} failed:\n${bad.join('\n')}`);

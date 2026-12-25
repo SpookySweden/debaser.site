@@ -1,3 +1,4 @@
+import { allOf, type Steps } from '../shared/slices';
 import type { Engine, EngineEnv, Palette } from '../engine';
 import type { Values } from '../knobs';
 import { MOST_SYSTEMS } from './universe';
@@ -9,6 +10,7 @@ import { scratch } from './draw-lists';
 import { drawWell } from './draw-added';
 import { skySoundMeters, spaceSoundMeters } from './draw-dust';
 import { drawGas } from './draw-gas';
+import { farSkyDrawn } from './inside';
 import { listHoles } from './draw-holes';
 import { drawBracket, drawLast } from './draw-last';
 import { drawSparkle } from './draw-sparkle';
@@ -20,6 +22,7 @@ import { newStars } from './new-stars';
 import { type StarState, num } from './state';
 import { stepStars } from './step';
 import { IN_FRAME } from './whereabouts';
+import { practise } from './terrain';
 import { SEEING } from '../seeing/layers';
 import { weighGalaxy } from '../seeing/weigh';
 
@@ -51,7 +54,7 @@ export {
 export { HEART_NEAREST, heartStep, ZOOM_SYSTEM, PULL_FAR, BRACKET, MOONS_FRAME, zoomMoons, zoomMost, outOf, SKYLINE, zoomLeast } from './framing';
 export { flightSeconds, goTo, goToHeart, leaveVisit } from './flights';
 export { actOn } from './keys';
-export { keptAt } from './step-visit';
+export { keptAt, stillSettling } from './step-visit';
 export { THROW, setOnOrbit } from './hands';
 export { deadSuns, heartVeils, unlitOff, unlitSeen, NOVAS_IN_GAS } from './draw-gas';
 export { FAR_PICK, heartAt, farStarsDrawn, pairDrawn, moonsDrawn, MOST_DOTS } from './draw-lists';
@@ -62,8 +65,35 @@ export { skySoundMeters, spaceSoundMeters } from './draw-dust';
 export function renderStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): void {
   // G1: the galaxy's layers are drawn with `state.camera` set to the galaxy camera; whatever happens, it is the camera again after.
   const own = state.camera;
+  PICTURES.n += 1;
   try {
-    drawStars(state, values, pixels, palette, env);
+    allOf(drawStars(state, values, pixels, palette, env));
+  } finally {
+    state.camera = own;
+    IN_FRAME.on = false;
+  }
+}
+/** How many pictures have been drawn: one drawn in pieces (`renderSteps`) is let go if another came between. */
+export const PICTURES = { n: 0 };
+
+/**
+ * NO HITCH: the same picture a stage at a time, for one nobody sees (`dive.ts` `warming`): the stages leave what they made where the next finds it, so it is
+ * given up as soon as any other sky is drawn between two of them.
+ */
+export function* renderSteps(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): Steps<void> {
+  const own = state.camera;
+  const { n } = PICTURES;
+  try {
+    for (const _ of drawStars(state, values, pixels, palette, env)) {
+      const inside = IN_FRAME.on;
+      const seen = state.camera;
+      IN_FRAME.on = false;
+      state.camera = own;
+      yield _;
+      if (PICTURES.n !== n) return;
+      IN_FRAME.on = inside;
+      state.camera = seen;
+    }
   } finally {
     state.camera = own;
     IN_FRAME.on = false;
@@ -71,16 +101,24 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
 }
 
 /** One picture, stage by stage: each reads what those before it made, and hands on what it makes (docs/omega-files.md). */
-function drawStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): void {
+function* drawStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): Steps<void> {
+  // (SOFT LANDING: the ground's drawing practised out of sight, on the way to a world: `terrain/globe.ts`.)
+  const { visit } = state;
+  if (visit !== null && state.features.terrain) practise(state.terrain, palette, state.w, state.h, visit.arrive >= 1 && (!!visit.terrain || visit.zoom < visit.shown * 0.995));
   const open = openFrame(state, values, pixels, palette, env);
-  const behind = { ...open, ...drawBehind(open) };
+  yield;
+  const behind = { ...open, ...(yield* drawBehind(open)) };
+  yield;
   const holed = { ...behind, ...listHoles(behind) };
   const ready = { ...holed, ...openSystems(holed) };
-  const gassed = { ...ready, ...drawGas(ready) };
+  const gassed = { ...ready, ...(yield* drawGas(ready)) };
+  yield;
+  farSkyDrawn(state, pixels);
   // (Light, and marked as such: none of it in WEIGHT.)
   if (SEEING.layer !== 'weight') drawSparkle(gassed);
   const listed = { ...gassed, ...drawSystems(gassed) };
   const all = { ...listed, ...addBodies(listed) };
+  yield;
   // FOUR WAYS OF SEEING: WEIGHT has no light in it: a chart of what weighs, from the places just listed.
   if (SEEING.layer === 'weight') {
     // (As the bodies are drawn: the picture's own camera, not the galaxy's, for whatever asks the state for it.)
@@ -94,6 +132,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     return;
   }
   const drawn = { ...all, ...drawBodies(all) };
+  yield;
   drawLast(drawn);
 }
 

@@ -39,7 +39,7 @@ function countryRivers(B, half, least) {
 const readZ = (P, x, y) => curve(P.Z, P.n, (x - P.x0) / P.cell, (y - P.y0) / P.cell);
 /** Lines (a, b pairs) softened and set out a `step` apart, with a bend of their own fixed to the place. */
 function bentLines(pairs, step, wide, seed, bend = 0.55) {
-  const next = new Map(), into = new Map(), key = (p) => `${Math.round(p[0] / 40)},${Math.round(p[1] / 40)}`;
+  const next = new Map(), into = new Map(), near = step > 1000 ? 40 : 2, key = (p) => `${Math.round(p[0] / near)},${Math.round(p[1] / near)}`; // (The ball's own pieces overlap: the same place is told by two of them a hair apart.)
   for (const [a, b] of pairs) { next.set(key(a), [a, b]); const k = key(b), was = into.get(k); if (!was || was[2] < a[2]) into.set(k, a); }
   const out = [];
   for (const [a] of pairs) {
@@ -111,12 +111,12 @@ function fit(P, X) {
   all.sort((p, q) => p - q); worst = all[Math.floor(all.length * 0.99)];
   let mean = 0; { let t = 0, u = 0; for (const v of low) { t += v; u += v * v; } mean = Math.sqrt(Math.max(0, u / low.length - (t / low.length) ** 2)); }
   // Rivers: every step of a bed handed down, how far to the nearest water of the finer with at least half its water; and whether the bed only falls.
-  const off = []; let [lost, uphill, steps] = [0, 0, 0];
-  for (const Q of X.beds) for (let q = 0; q < Q.length; q += 3) { const p = Q[q]; if (!covers(X, p[0], p[1], 14 * X.cell)) continue; steps += 1; const i0 = Math.round((p[0] - X.x0) / X.cell), j0 = Math.round((p[1] - X.y0) / X.cell); let best = 99; for (let b = -8; b <= 8; b += 1) for (let a = -8; a <= 8; a += 1) { const i = i0 + a, j = j0 + b; if (i < 0 || j < 0 || i >= n || j >= n) continue; if (X.area[j * n + i] >= p[2] * 0.5) best = Math.min(best, Math.hypot(a, b)); } if (best > 8) lost += 1; else off.push(best); }
+  const off = []; let [lost, uphill, steps, great, greatLost] = [0, 0, 0, 0, 0];
+  for (const Q of X.beds) for (let q = Math.ceil((3 * c) / 0.7); q < Q.length; q += 3) { const p = Q[q], big = p[2] > 160 * (c * X.cell) ** 2; if (!covers(X, p[0], p[1], 14 * X.cell)) continue; steps += 1; if (big) great += 1; const i0 = Math.round((p[0] - X.x0) / X.cell), j0 = Math.round((p[1] - X.y0) / X.cell); let best = 99; for (let b = -8; b <= 8; b += 1) for (let a = -8; a <= 8; a += 1) { const i = i0 + a, j = j0 + b; if (i < 0 || j < 0 || i >= n || j >= n) continue; if (X.area[j * n + i] >= p[2] * 0.5) best = Math.min(best, Math.hypot(a, b)); } if (best > 8) { lost += 1; if (big) greatLost += 1; } else off.push(best); }
   for (const [a, b] of X.rivers) if (b[3] > a[3] + 1e-6) uphill += 1;
   off.sort((p, q) => p - q); let g = 0, g1 = 0; const sl = []; for (let j = 2; j < n - 2; j += 3) for (let i = 2; i < n - 2; i += 3) { const k = j * n + i; if (Z[k] <= 0) continue; const gx = (Z[k + 1] - Z[k - 1]) / (2 * X.cell), gy = (Z[k + n] - Z[k - n]) / (2 * X.cell), l = Math.sqrt(gx * gx + gy * gy); sl.push(l); g += l * l; g1 += 1; }
   sl.sort((p, q) => p - q);
-  return { level: X.name, sample_m: X.cell, across_km: rnd1((n * X.cell) / 1000, 10), took_ms: X.took, heights: { off_m: rnd1(Math.sqrt(s / many)), one_in_100_m: rnd1(worst), shift_m: rnd1(sum / many), of_the_lands_own_spread: rnd1(Math.sqrt(s / many) / Math.max(1e-6, mean), 1e4) }, rivers: { handed_down_places: steps, lost, off_in_coarse_samples: { middle: rnd1((off[off.length >> 1] ?? 0) / c), one_in_100: rnd1((off[Math.floor(off.length * 0.99)] ?? 0) / c) }, uphill, own: X.rivers.length }, slope: { rms: rnd1(Math.sqrt(g / Math.max(1, g1))), one_in_20: rnd1(sl[Math.floor(sl.length * 0.95)] ?? 0) } };
+  return { level: X.name, sample_m: X.cell, across_km: rnd1((n * X.cell) / 1000, 10), took_ms: X.took, heights: { off_m: rnd1(Math.sqrt(s / many)), one_in_100_m: rnd1(worst), shift_m: rnd1(sum / many), of_the_lands_own_spread: rnd1(Math.sqrt(s / many) / Math.max(1e-6, mean), 1e4) }, rivers: { handed_down_places: steps, lost, of_the_great: great, great_lost: greatLost, off_in_coarse_samples: { middle: rnd1((off[off.length >> 1] ?? 0) / c), one_in_100: rnd1((off[Math.floor(off.length * 0.99)] ?? 0) / c) }, uphill, own: X.rivers.length }, slope: { rms: rnd1(Math.sqrt(g / Math.max(1, g1))), one_in_20: rnd1(sl[Math.floor(sl.length * 0.95)] ?? 0) } };
 }
 /** Rivers as lines for the eye: softened, no bend added. */
 const linesOf = (pairs, step) => bentLines(pairs, step, step * 4, 0, 0);

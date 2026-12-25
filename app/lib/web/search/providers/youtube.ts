@@ -256,7 +256,7 @@ export const youtubeSearch: SearchProvider = {
         const found = deps.live
           ? await innertubeSearch(words, continuation, deps.liveFetch ?? deps.fetch, fetchedAt, LIVE_ONLY)
           : await innertubeSearch(words, continuation, deps.fetch, fetchedAt, order === 'popular' ? VIDEOS_BY_VIEWS : undefined);
-        return { items: found.items, next: found.next === null ? null : `${INNERTUBE_PAGE}${found.next}` };
+        return { ...found, next: found.next === null ? null : `${INNERTUBE_PAGE}${found.next}` };
       } catch {
         // InnerTube failed (changed, blocked or slow). A next page of it cannot be asked of the Data API.
         if (continuation !== null) throw new SearchProblemError('NO ANSWER');

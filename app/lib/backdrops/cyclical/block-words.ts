@@ -23,6 +23,8 @@ export const BLOCK_FADES: ReadonlySet<string> = new Set([BLOCK.turn, BLOCK.turnB
 
 /** How many cuts the whole depth is. */
 export const CUTS = 12;
+/** With more than so many let in the strip says that it draws slower. */
+export const SLOWER = 3;
 
 /** What the block says of itself, for the page's words. */
 export type BlockSays = {
@@ -57,5 +59,7 @@ export function blockLines(says: BlockSays | null): [string, string] {
   const turned = says.angle === 0 ? 'NOT TURNED' : `TURNED ${Math.abs(says.angle)}°${says.angle < 0 ? ' BACK' : ''}`;
   // (Whole cuts: the last only once all are in.)
   const cuts = Math.min(CUTS - 1, Math.round(says.cuts));
-  return [turned, says.cuts >= CUTS ? `ALL ${CUTS} CUTS LET IN` : `${cuts} CUT${cuts === 1 ? '' : 'S'} OF ${CUTS} LET IN`];
+  // (With much let in a picture takes longer than a sixtieth of a second on most machines: said, so that nobody takes it for a fault.)
+  const slower = cuts > SLOWER ? ' · DRAWS SLOWER' : '';
+  return [turned, `${says.cuts >= CUTS ? `ALL ${CUTS} CUTS` : `${cuts} CUT${cuts === 1 ? '' : 'S'} OF ${CUTS}`} LET IN${slower}`];
 }

@@ -12,13 +12,14 @@
  * is drawn, and a finer one dissolves in from its middle when it arrives (`born`). Least-used tiles are let go past
  * MOST_TILES.
  */
-import { BIOME, BIOME_FOOTPRINT, biomeAt, isSea } from './biome';
+import { BIOME, BIOMES, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
+import { tidy } from './grown/life';
+import { waterAt } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
-import type { Sheet } from './paper-sheet';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
@@ -59,18 +60,6 @@ export type Tile = {
   biomeSlope: Float32Array;
   /** TERRAIN READABLE: the kinds between its samples worked out once, KINDS_FINE a step each way (globe.ts `fineOf`; null until they are asked for). */
   kinds: Uint8Array | null;
-  /** PAPER LAND: the smooth ground its sheets are cut from (paper-sheet.ts; null until it is asked for). */
-  sheet: Sheet | null;
-  /** ...how steep its ground is at each (heights a radian). */
-  rise: Float32Array | null;
-  /** ...and how high the shadow of the land toward the sun stands at each sample (paper-shadow.ts), the sun it was worked out for, whether some of that land was not there in full yet, when it was first worked out and last. */
-  cast: Float32Array | null;
-  castSun: number[] | null;
-  castRough: boolean;
-  castAny: boolean;
-  castTries: number;
-  castBorn: number;
-  castAt: number;
   parent: Tile | null;
   children: (Tile | null)[];
   /** The clock when it was baked (it dissolves in over DISSOLVE), and the frame it was last drawn. */
@@ -94,10 +83,10 @@ export type WorldTiles = {
    */
   rivers: RiverNet;
   stale: Tile[];
-  /** How many times all of it has been put down to be baked again (`bakeAgain`). */
-  again?: number;
   /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
-  hand?: BakeHand | null;
+  hand: BakeHand | null | undefined;
+  /** SOFT LANDING: not a world's own tiles but the practice ground (`practiceTiles`): a tile asked for is there at once, made of these. */
+  practice: { sets: Pick<Tile, 'height' | 'slope' | 'raw' | 'biome' | 'biomeSlope'>[]; /** When every other of its tiles was "baked" (so some are dissolving in). */ born: number } | undefined;
 };
 
 /**
@@ -128,9 +117,13 @@ const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 
 /** Water biomes: a river or lake reads as shallow water (its glint and haze for free), frozen where the land is ice. */
 /** How steep (heights a radian) is too steep for a frozen stream to show on. */
 const FROZEN_STEEP = 80;
-const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);
 /** The dry biomes a river's valley greens (TERRAIN T5, river nearness: the Nile's green strip): to grass, savanna to forest. */
 const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA]);
+
+/** The kinds of ground grown/life.ts settles. */
+const LIVING: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, BIOME.TUNDRA]);
+/** (On a grown world only its dunes and pans, which life was never asked about: elsewhere grown/life.ts has said who lives by the water.) */
+const banked = (w: World, biome: number): boolean => BANKS.has(biome) && (!w.grown || biome === BIOME.DUNES || biome === BIOME.SALT);
 
 /** A point of a face (a, b in -1..1) on the unit sphere, into P. */
 export function facePoint(face: number, a: number, b: number, P: Float64Array): void {
@@ -191,15 +184,6 @@ export function makeTile(face: number, level: number, i: number, j: number, pare
     biome: new Uint8Array(n),
     biomeSlope: new Float32Array(n),
     kinds: null,
-    sheet: null,
-    rise: null,
-    cast: null,
-    castSun: null,
-    castRough: false,
-    castAny: false,
-    castTries: 0,
-    castBorn: 0,
-    castAt: 0,
     parent,
     children: [null, null, null, null],
     born: -Infinity,
@@ -332,8 +316,8 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       // (TERRAIN READABLE: no dither at all. Tied to the ground as it was, it drew each edge as a net of single dots that came and went as the picture's
       // own cells passed over them; globe.ts `kindIn` runs the edge smoothly between the samples instead.)
       const jitter = w.read ? 0.5 : w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
-      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter);
-      if (w.eight && !w.read) {
+      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter, waterAt(w, net, P[0], P[1], P[2], h, fp));
+      if (w.eight && !w.read && !w.grown) {
         const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
         if (GREEN.has(biome) && GREEN.has(full)) biome = full;
       }
@@ -370,17 +354,17 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         const ground = t.height[k];
         const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
         // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
-        const sunk = water > jitter && RO.lake <= 0.5 && FROZEN.has(t.biome[k]) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
+        const sunk = water > jitter && RO.lake <= 0.5 && frozenAt(w, t.biome[k], P[0], P[1], P[2], h) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
         // (Round eight: no river or stream drawn on bare rock, nor on snow and ice but on an ice world; lakes stay.)
         if (RO.lake > 0.5 && w.kind === 'eye' && SCORCHED.has(t.biome[k])) {
           if (ground < RO.level) t.biome[k] = BIOME.SALT;
         } else if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && noWater(w, t.biome[k]))) {
-          t.biome[k] = FROZEN.has(t.biome[k]) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
+          t.biome[k] = frozenAt(w, t.biome[k], P[0], P[1], P[2], h) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
           if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
           t.slope[k * 3] = 0;
           t.slope[k * 3 + 1] = 0;
           t.slope[k * 3 + 2] = 0;
-        } else if (RO.carve > 0 && BANKS.has(t.biome[k])) {
+        } else if (RO.carve > 0 && banked(w, t.biome[k])) {
           // Green banks: the valley's share of its deepest (1 at the channel, 0 at the valley's rim), dithered.
           const depth = Math.min(CARVE_MAX, CARVE_K * Math.sqrt(RO.flow));
           if (depth > 0 && RO.carve / depth > jitter) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
@@ -389,13 +373,16 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
     }
   }
   if (fine) streams(t, net);
+  if (w.grown) tidy(t.biome, TILE, LIVING);
   t.kinds = null;
-  t.sheet = null;
-  t.rise = null;
-  t.castSun = null;
-  t.castTries = 0;
   t.born = clock;
   t.asked = false;
+}
+
+/** Whether a stream over a baked sample is ice. */
+function iced(t: Tile, a: number, b: number, k: number, w: World): boolean {
+  facePoint(t.face, a, b, P);
+  return frozenAt(w, t.biome[k], P[0], P[1], P[2], t.height[k]);
 }
 
 /**
@@ -450,11 +437,11 @@ function streams(t: Tile, net: RiverNet): void {
     // (The deeper of the two valleys, not both.)
     if (SO.carve > MOVES[o + 4]) t.height[k] -= SO.carve - MOVES[o + 4];
     if (SO.river > jitter && !(net.world.eight && noWater(net.world, biome))) {
-      t.biome[k] = FROZEN.has(biome) || net.world.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
+      t.biome[k] = iced(t, a, b, k, net.world) || net.world.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
       t.slope[k * 3] = 0;
       t.slope[k * 3 + 1] = 0;
       t.slope[k * 3 + 2] = 0;
-    } else if (SO.bank > jitter && BANKS.has(biome)) t.biome[k] = biome === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+    } else if (SO.bank > jitter && banked(net.world, biome)) t.biome[k] = biome === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
   }
 }
 
@@ -485,7 +472,7 @@ export function* tilesSteps(w: World, riversAtOnce = false, riversOff = false): 
     bakeTile(w, t, -Infinity, rivers);
     roots.push(t);
   }
-  return { world: w, roots, wanted: [], count: 6, rivers, stale: [] };
+  return { world: w, roots, wanted: [], count: 6, rivers, stale: [], hand: undefined, practice: undefined };
 }
 
 /**
@@ -501,6 +488,7 @@ export function finest(wt: WorldTiles, face: number, a: number, b: number, level
     const cj = b >= t.b0 + half ? 1 : 0;
     const c = ci + cj * 2;
     let child = t.children[c];
+    if (child === null && wt.practice !== undefined) child = t.children[c] = practised(wt.practice, t, ci, cj);
     if (child === null) {
       child = makeTile(t.face, t.level + 1, t.i * 2 + ci, t.j * 2 + cj, t, wt.world.eight);
       child.asked = true;
@@ -517,6 +505,46 @@ export function finest(wt: WorldTiles, face: number, a: number, b: number, level
 }
 
 /**
+ * SOFT LANDING: a ground nobody sees, for globe.ts `warmUp` to draw its small pictures of: in patches of a few samples every kind of land and
+ * water there is, level to upright, down to the deepest level, so that a dozen pictures run what a whole fall over a real world will. Four sets of
+ * samples made once and shared by all its tiles: no noise, nothing asked of the helpers.
+ */
+export function practiceTiles(w: World, born: number): WorldTiles {
+  const n = TILE * TILE;
+  const sets = [0, 1, 2, 3].map((set) => {
+    const s = { height: new Float32Array(n), slope: new Float32Array(n * 3), raw: w.eight ? new Float32Array(n * 3) : NO_RAW, biome: new Uint8Array(n), biomeSlope: new Float32Array(n) };
+    for (let k = 0; k < n; k += 1) {
+      // (Patches of three samples: one in six water, the others the kinds of land in turn, each time round on another slope.)
+      const patch = Math.floor((k % TILE) / 3) + Math.floor(k / TILE / 3) * 6 + set * 36;
+      const land = patch - Math.floor(patch / 6) - 1;
+      const kinds = BIOMES - 4;
+      const biome = patch % 6 === 0 ? (patch / 6) % 4 : 4 + (land % kinds);
+      const steep = biome < 4 ? 0 : PRACTICE_STEEP[(Math.floor(land / kinds) + biome) % PRACTICE_STEEP.length];
+      s.biome[k] = biome;
+      s.height[k] = biome < 4 ? -0.02 : 0.02 + 0.03 * ((patch * 5) % 7) + steep * 0.001;
+      s.biomeSlope[k] = steep * RELIEF;
+      for (let i = 0; i < 3; i += 1) {
+        s.slope[k * 3 + i] = steep * Math.sin(patch * 2.1 + i * 2.4);
+        if (w.eight) s.raw[k * 3 + i] = steep * Math.sin(patch * 1.7 + i * 2.1 + k);
+      }
+    }
+    return s;
+  });
+  const wt: WorldTiles = { world: w, roots: [], wanted: [], count: 0, rivers: { baked: true } as RiverNet, stale: [], hand: null, practice: { sets, born } };
+  for (let face = 0; face < 6; face += 1) wt.roots.push(Object.assign(makeTile(face, 0, 0, 0, null, w.eight), sets[face & 3]));
+  return wt;
+}
+/** (Heights a radian. Near the ground `RELIEF` x 5 of it: 107 is where stones begin on snow, 150 bare rock.) */
+const PRACTICE_STEEP = [0, 60, 8, 110, 25, 180];
+function practised(practice: NonNullable<WorldTiles['practice']>, parent: Tile, ci: number, cj: number): Tile {
+  const [i, j] = [parent.i * 2 + ci, parent.j * 2 + cj];
+  // (Of the very shape a true tile has, or the quick code made for these is thrown away at the first true one.)
+  const t = Object.assign(makeTile(parent.face, parent.level + 1, i, j, parent, false), practice.sets[(i + 2 * j + parent.level) & 3]);
+  if ((i + j) % 2 === 1) t.born = practice.born;
+  return t;
+}
+
+/**
  * Every tile baked so far waits in `stale` to be baked again, coarsest first, in `bakeSome`'s slices: when the rivers are
  * done (T5), and when the world's turning was edited and its climate made again (TURNS T5, globe.ts `retuned`).
  */
@@ -529,7 +557,6 @@ export function bakeAgain(wt: WorldTiles): void {
   for (const r of wt.roots) walk(r);
   all.sort((p, q) => p.level - q.level);
   wt.stale = all;
-  wt.again = (wt.again ?? 0) + 1;
 }
 
 /** The helpers for this world, asked for the first time a tile is wanted once its rivers are baked (null: none, or one has failed). */

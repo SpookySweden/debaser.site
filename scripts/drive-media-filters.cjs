@@ -17,7 +17,8 @@
  *   7. (first theme only) a reader who has searched before (RECENT seeded) sees nothing above the pressed key move, at 1440 and 1280, with the pane at its top:
  *      [ + FILTERS ] then [ - FILTERS ]; PRESETS VIDEO then ALL; WHAT KIND VIDEO then ALL; [ KINO ] then ALL; NEWEST FIRST then BEST MATCH (the key and the top row within 1px);
  *   8. (first theme only) KEPT IN BROWSER with seeded pages: one KEEP PAGE page (private, no copy) and one OWN WEB page for SEE ANN: it reads 1 and draws exactly one card;
- *   9. (first theme only) coming back to a long FROM YOUR BROWSING list keeps the scroll place (a slow read does not lose it).
+ *   9. (first theme only) coming back to a long FROM YOUR BROWSING list keeps the scroll place (a slow read does not lose it);
+ *  10. (first theme only) FILTERS, VIEW or ORDER left open when OPTIONS folds keeps its own key (and no other); folded, that key goes too.
  * `--shots` keeps pictures in Temp/l2/shots/ (filters-<theme>-<state>.png).
  */
 const { mkdirSync } = require('node:fs');
@@ -547,6 +548,65 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       const now = await paneTop();
       check(count >= 12 && was > 200, `the browsing list is long enough to scroll (${count} cards, scrolled to ${was})`);
       check(Math.abs(now - was) <= 12, `coming back puts the scroll place back (was ${was}, now ${now})`);
+      await close(session);
+    }
+
+    // 10. an open panel keeps its own key (Luke, 2026-12-23: "i think the filter button should stay", "only if engaged")
+    if (!ONLY9) {
+      console.log('open panel, OPTIONS folded:');
+      const session = await open({ size: [1440, 1000], reducedMotion: true });
+      const { page } = session;
+      await routeOutside(page, true);
+      await page.addInitScript(themeScript, theme);
+      await visit(page, `${BASE}/media`, 4000);
+      const KEYS = [
+        ['FILTERS', '[data-filters-key]', '#media-filters-panel'],
+        ['VIEW', '[data-view-toggle]', '#media-view-panel'],
+        ['ORDER', '[data-order-toggle]', '#media-order-panel'],
+      ];
+      const drawn = (sel) => page.$$eval(sel, (nodes) => nodes.some((n) => n.getClientRects().length > 0));
+      const press = async (sel) => {
+        await page.click(sel);
+        await page.waitForTimeout(300);
+      };
+      const keysDrawn = async () => {
+        const names = [];
+        for (const [name, key] of KEYS) if (await drawn(key)) names.push(name);
+        return names.join(',') || 'none';
+      };
+      // A key that is not drawn cannot be pressed: it is reached through OPTIONS, so one miss does not stop the step.
+      const fold = async (key) => {
+        const through = !(await drawn(key));
+        if (through) await press('[data-options-key]');
+        await press(key);
+        if (through) await press('[data-options-key]');
+      };
+      check(!(await drawn('#media-options-panel')), `nothing open, OPTIONS folded: no second row (keys drawn: ${await keysDrawn()})`);
+      for (const [name, key, panel] of KEYS) {
+        await press('[data-options-key]');
+        await press(key);
+        await press('[data-options-key]');
+        const shown = await keysDrawn();
+        check((await drawn(panel)) && shown === name && (await page.$eval(key, (n) => n.getAttribute('aria-expanded') === 'true')), `${name} open, OPTIONS folded: the panel stays and only its own key stays with it (keys drawn: ${shown})`);
+        if (SHOTS && name === 'FILTERS') await page.screenshot({ path: join(SHOTS, `filters-${theme}-key-kept.png`) });
+        await fold(key);
+        check(!(await drawn(panel)) && !(await drawn('#media-options-panel')), `${name} folded: its key goes with OPTIONS (keys drawn: ${await keysDrawn()})`);
+      }
+      await press('[data-options-key]');
+      for (const [, key] of KEYS) await press(key);
+      await press('[data-options-key]');
+      check((await keysDrawn()) === 'FILTERS,VIEW,ORDER', `all three open, OPTIONS folded: all three keys stay (${await keysDrawn()})`);
+      await visit(page, `${BASE}/media`, 4000);
+      check((await keysDrawn()) === 'FILTERS,VIEW,ORDER', `and after a reload (${await keysDrawn()})`);
+      for (const [, key] of KEYS) await fold(key);
+      check(!(await drawn('#media-options-panel')), `all folded: the second row is gone (keys drawn: ${await keysDrawn()})`);
+      // SHAPE BY KIND is in the same row and has no panel of its own: it goes with OPTIONS, whatever is open.
+      await visit(page, `${BASE}/media?q=type:audio&view=grid`, 4000);
+      await press('[data-options-key]');
+      check(await drawn('[data-shapes-key]'), 'one kind searched, OPTIONS open: SHAPE BY KIND is there');
+      await press('[data-filters-key]');
+      await press('[data-options-key]');
+      check(!(await drawn('[data-shapes-key]')), 'OPTIONS folded with FILTERS open: SHAPE BY KIND goes');
       await close(session);
     }
   }

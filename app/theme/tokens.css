@@ -263,6 +263,11 @@
   --text-display: calc(20px * var(--scale-type));
   /* A lore page's first heading. */
   --text-headline: calc(24px * var(--scale-type));
+  /* SHOW VIEW, read from four metres (globals.css): the act's name, its line, the corner's facts and its small line, each no wider than the screen allows. */
+  --text-show-name: min(calc(96px * var(--scale-type)), 5vw);
+  --text-show-line: min(calc(48px * var(--scale-type)), 2.5vw);
+  --text-show-corner: min(calc(40px * var(--scale-type)), 2.1vw);
+  --text-show-card: min(calc(28px * var(--scale-type)), 1.45vw);
   /* The steps below carry their own line spacing (Tailwind's `text-sm` and friends): mostly the phone's
      size for a key, and the page headings. */
   --text-sm: calc(0.875rem * var(--scale-type));
@@ -322,8 +327,11 @@
      ----------------------------------------------------------------------------------------------------- */
   /* The AQUARIUM background: under the page itself, over nothing but the canvas. */
   --z-index-backdrop: -1;
-  /* The storms' names on CYCLICAL OMEGA's planets: over the sky and the page's own ground, under every menu, window and corner word. */
-  --z-index-sky-name: 60;
+  /* CYCLICAL OMEGA's words in the sky: over the sky and the empty desk (so a key among them takes a press), under every menu and window,
+     the page's own included: that one is positioned (`[data-site-window='frame']`, globals.css) and comes later in the page, so on this same
+     layer it lies over them. The storms' names and the crash marks, mounted before the corner's words, lie under those. */
+  --z-index-sky-name: 0;
+  --z-index-sky-corner: 0;
   --z-index-menu: 70;
   /* The side panel out of its spot (PANEL-1): stuck to the window's edge, just over it; floating or carried, under every window
      (the docked windows start at 90), the cues drawn while it is carried between the two. */
@@ -334,8 +342,8 @@
   /* The side panel's SETTINGS list, open: over a docked window that overlaps the panel (ARCADE), as a menu should be
      (R1130-21; Luke, 2026-11-30: "Fix it now"). A docked window brought to the front reaches 98 at most. */
   --z-index-panel-menu: 99;
-  /* CYCLICAL OMEGA's corner label (push 4b; Luke: "3b", above the windows): over the docked windows, which reach 98. The
-     same number as the panel menu and the floating video, and mounted earlier in the page, so those stay over it. */
+  /* CYCLICAL OMEGA's own controls and cards (SANDBOX's strip, the EDIT card, SHOW, WHAT IS REAL): over the docked windows, which reach 98.
+     The same number as the panel menu and the floating video, and mounted earlier in the page, so those stay over them. */
   --z-index-sky-label: 99;
   /* The floating video: over the docked windows and the banner, under a dialogue. */
   --z-index-float: 99;

@@ -22,6 +22,7 @@ import { TWITCH_LOGIN } from '../../hosts';
 import { normaliseLanguage } from '../../language';
 import { SafeFetchError, safeFetchJson, type FetchLike } from '../../safe-fetch';
 import { plausibleIsoDate, sanitiseText } from '../../sanitise';
+import { noteFacts, twitchFacts } from './facts';
 import { buildUrl } from '../../urls';
 import type { WebItem } from '../../types';
 import { SearchProblemError, type ProviderPage, type SearchDeps, type SearchKind, type SearchPage, type SearchProvider } from '../types';
@@ -54,6 +55,8 @@ export type TwitchStream = {
   language?: string;
   startedAt?: string;
   viewers?: number;
+  /** The broadcaster's own picture (providers/facts.ts). */
+  avatar?: string;
   /** Twitch labels it for certain audiences, so its embedded player asks a signed-out viewer to log in. */
   gated?: boolean;
 };
@@ -197,6 +200,7 @@ function fromHelix(entry: unknown): TwitchStream | null {
     language: str(doc.language) ?? str(doc.broadcaster_language),
     startedAt: str(doc.started_at),
     viewers: num(doc.viewer_count),
+    avatar: str(doc.thumbnail_url),
     gated: doc.is_mature === true || list(doc.content_classification_labels).length > 0,
   };
 }
@@ -205,7 +209,7 @@ function fromHelix(entry: unknown): TwitchStream | null {
 
 // contentClassificationLabels: Twitch's labels for certain audiences; any label means its embed asks to log in (2026-11-18).
 const STREAM_FIELDS = 'title createdAt viewersCount game{ displayName } freeformTags{ name } contentClassificationLabels{ id }';
-const CHANNEL_FIELDS = `login displayName broadcastSettings{ language } stream{ ${STREAM_FIELDS} }`;
+const CHANNEL_FIELDS = `login displayName profileImageURL(width: 70) broadcastSettings{ language } stream{ ${STREAM_FIELDS} }`;
 
 /** One question to Twitch's own site API; the words go as a variable, never into the question itself. */
 async function site(query: string, variables: Record<string, unknown>, deps: SearchDeps): Promise<Record<string, unknown>> {
@@ -236,6 +240,7 @@ function fromSiteChannel(entry: unknown): TwitchStream | null {
     language: str(record(channel.broadcastSettings)?.language),
     startedAt: str(stream.createdAt),
     viewers: num(stream.viewersCount),
+    avatar: str(channel.profileImageURL),
     gated: list(stream.contentClassificationLabels).length > 0,
   };
 }
@@ -394,7 +399,10 @@ export const twitchSearch: SearchProvider = {
     } catch (error) {
       throw new SearchProblemError(error instanceof SafeFetchError && error.status === undefined ? 'NO ANSWER' : 'COULD NOT READ');
     }
-    return { items: items(ordered(found.streams, deps), fetchedAt), next: found.next === null ? null : `${way}${found.next}` };
+    const shown = ordered(found.streams, deps);
+    const answer: SearchPage = { items: items(shown, fetchedAt), next: found.next === null ? null : `${way}${found.next}` };
+    for (const stream of shown) noteFacts(answer, `twitch:${stream.login.toLowerCase()}`, twitchFacts(stream.viewers, stream.avatar));
+    return answer;
   },
   // A live is over in hours: nothing of Twitch's is saved into the stream.
   async fetchOne(): Promise<WebItem | null> {

@@ -1,14 +1,14 @@
 /*
  * WHOLE (SURVEY in the code: `cyclical/survey.ts`), run through OMEGA's own engine in plain node:
- *  1. the whole universe is on the screen: every place of it, at every window shape;
- *  2. in every act of the cycle, the picture inside the chart is the whole web's own, dot for dot, and the strips are it going round;
+ *  1. the whole universe is on the screen, every place of it, at every window shape where no more than 12 in 100 is then there twice; at others it is as much nearer (NO BARS 2: `check-omega-no-bars-2.cjs`);
+ *  2. in every act of the cycle, the picture inside the chart is the whole web's own, dot for dot, and round it, to the window's edges, it goes on in the same light;
  *  3. back is the same place: from inside a galaxy (its picture dot for dot), from the web zoomed in (the same camera), and with a
  *     galaxy picked (on the same cell though its thread has moved it);
  *  4. the chart does not move while you look, as the universe spreads and draws in;
  *  5. rolling out past the furthest zoom comes here; a roll in leaves it for that place; ESC goes back;
  *  6. rolled in or clicked, it goes to that very place; other galaxies by then (DETAIL, a new cycle) and SANDBOX leave you where you were;
  *  7. reduced motion: one press, one still picture; the page has the key and the engine.
- *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump, sink, older, blank
+ *   --plant <name>: a fault put in on purpose (each is caught): fill, touch, spread, round, edge, seen, bars, jump, sink, older, blank, gone, out, early
  */
 'use strict';
 const assert = require('node:assert/strict');
@@ -19,15 +19,18 @@ const { REPO, engine, random } = require('./THE-VIEW/load.cjs');
 const PLANTS = {
   // Come back to a galaxy of another age; and the way back into it without the picture that was left.
   older: [/  SURVEYS\.delete\(state\);\n  if \(same/, '  SURVEYS.delete(state);\n  if (state.galaxy !== null) state.galaxy.age = (state.galaxy.age ?? 1) * 0.8;\n  if (same'],
+  // A sun put out on the way back that its book has living; and suns that go on ending while you look at the chart.
+  out: [/  SURVEYS\.delete\(state\);\n  if \(same/, '  SURVEYS.delete(state);\n  if (state.galaxy !== null) state.galaxy.sb.how[state.galaxy.sb.how.indexOf(0)] = 2;\n  if (same'],
+  early: [/  if \(survey\.mode === 'on'\) \{\n    settle\(survey, cosmos\);/, "  if (survey.mode === 'on') {\n    if (state.galaxy !== null) state.galaxy.sb.how[state.galaxy.sb.how.indexOf(0)] = 2;\n    settle(survey, cosmos);"],
   blank: [/\(survey\.mode === 'out' \|\| state\.rung === 'galaxy'\)\) drawShot/, "survey.mode === 'out') drawShot"],
   // The box filled, not fitted; the root you were on looked through; the zoom not following the spread; the strips not the map going round; what crosses the edge cut off there.
-  sink: [/\* \(scale < 1 \? edgeAt\(cosmos\.rails\.f, share\) : 1\)/, '* 1'],
+  sink: [/\* \(scale < 1 \? edgeAt\(laid, share\) : 1\)/, '* 1'],
   jump: [/y: fold\(cam\.y - off/, 'y: fold(cam.y + 0 * off'],
   bars: [/else if \(each\.y1 >= height/, 'else if (each.y1 > height'],
   fill: [/const tall = w \/ W <= h \/ H;/, 'const tall = w / W > h / H;'],
   touch: [/const own: Root = \{ \.\.\.newRoot\(\)/, 'const own: Root = Object.assign(left, newRoot()) && { ...newRoot()'],
   spread: [/const z = 1 \/ spreadNow\(cosmos\);/, 'const z = 1;'],
-  round: [/const from = fold\(y - y0, bh\) \* bw;/, 'const from = Math.min(bh - 1, Math.max(0, y - y0)) * bw;'],
+  round: [/const from = fold\(y - down\.from, down\.span\) \* across\.span;/, 'const from = Math.min(down.span - 1, Math.max(0, y - down.from)) * across.span;'],
   seen: [/  seen\(state, values, pixels, env, \(\) => \{/, '  ((_a: unknown, _b: unknown, _c: unknown, _d: unknown, run: () => void) => run())(state, values, pixels, env, () => {'],
   edge: [/x: HOME_CAM\.x \+ 1e-9/, 'x: HOME_CAM.x'],
   // (Its last picture grown back out of the chart, its universe gone.)
@@ -108,12 +111,28 @@ const same = (a, b) => {
   return off;
 };
 
+/** The cells where a black hole stands, or would (it is there once, so its two places differ), or HOME's ring and word. */
+function spare({ state, env }) {
+  const { w, h } = env;
+  const { x0, y0, bw, bh } = V.fitBox(w, h, env.solids);
+  const out = new Uint8Array(w * h);
+  const inside = { ...env, w: bw, h: bh };
+  const home = S.dotAt(state.cosmos, S.homeDotOf(state.cosmos.cycle), inside);
+  for (const t of [...S.holesWhole(state.cosmos, inside).map((t) => ({ ...t, tall: t.reach })), { ...home, reach: 50, tall: 16 }]) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) {
+    const [cx, cy] = [t.x + x0 + i * bw, t.y + y0 + j * bh];
+    for (let y = Math.max(0, Math.floor(cy - t.tall - 1)); y < Math.min(h, cy + t.tall + 1); y += 1) for (let x = Math.max(0, Math.floor(cx - t.reach - 1)); x < Math.min(w, cx + t.reach + 1); x += 1) out[y * w + x] = 1;
+  }
+  return out;
+}
+
 /* ---------------------------------------------------------------- 1. every shape of window */
 part('shapes', () => {
 for (const [w, h] of [[600, 323], [480, 270], [860, 360], [320, 320], [98, 211], [161, 90], [1000, 200], [301, 160]]) {
   const { x0, y0, bw, bh } = V.fitBox(w, h);
-  ok(x0 >= 0 && y0 >= 0 && x0 + bw <= w && y0 + bh <= h, `${w} by ${h}: the chart is on the screen (${x0}, ${y0}, ${bw} by ${bh})`);
-  ok(bw === w || bh === h, `${w} by ${h}: as big as it goes`);
+  // (Never less than fits, and where that leaves more than 12 in 100 of a side for the web to go round in, just so much bigger.)
+  const [most, tall] = [Math.max(Math.min(w, 2 * h), 0.88 * w, 1.76 * h), w <= 2 * h];
+  ok(Math.abs(bw - most) <= 2, `${w} by ${h}: as big as it goes, and as is asked (${x0}, ${y0}, ${bw} by ${bh})`);
+  if (most === Math.min(w, 2 * h)) ok(x0 >= 0 && y0 >= 0 && x0 + bw <= w && y0 + bh <= h && (tall ? bw === w : bh === h), `${w} by ${h}: all of it is on the screen`);
   const view = S.viewAt(bw, bh, { x: W / 2, y: H / 2, z: 1 }, 1);
   ok(view.ws - bw <= 1.01 && view.hs - bh <= 1.01, `${w} by ${h}: all of it, within a cell (${view.ws.toFixed(1)} by ${view.hs.toFixed(1)} in ${bw} by ${bh})`);
 }
@@ -124,8 +143,9 @@ part('bars', () => {
   for (const [w, h, bar] of [[480, 270, 23], [600, 323, 23], [320, 320, 30]]) {
     const solids = [{ x0: 0, y0: h - bar, x1: w, y1: h }, { x0: 180, y0: h - bar - 20, x1: 300, y1: h - bar }];
     const { y0, bw, bh } = V.fitBox(w, h, solids);
+    // (A square window: nearer, past its two sides, but never behind the bar.)
     ok(y0 >= 0 && y0 + bh <= h - bar, `${w} by ${h}: the whole chart is above the bar (rows ${y0} to ${y0 + bh} of ${h - bar})`);
-    ok(bw === w || bh === h - bar, 'as big as that leaves room for');
+    ok(bw === w || bh === h - bar || (bw > w && Math.abs(bh - 0.88 * (h - bar)) <= 1), 'as big as that leaves room for');
   }
   const run = sky(0.5, 240, 135);
   run.env.solids = [{ x0: 0, y0: 123, x1: 240, y1: 135 }];
@@ -133,8 +153,9 @@ part('bars', () => {
   const { y0, bw, bh } = V.fitBox(240, 135, run.env.solids);
   const a = run.draw();
   let wrong = 0;
-  for (let y = 0; y + bh < 135; y += 1) for (let x = (240 - bw) >> 1; x < ((240 - bw) >> 1) + bw; x += 1) if (y !== y0 - 1 && y + bh !== y0 + bh && (a[y * 240 + x] === 0) !== (a[(y + bh) * 240 + x] === 0)) wrong += 1;
-  ok(wrong === 0, `drawn there (${wrong} cells are not)`);
+  const once = spare(run);
+  for (let y = 0; y + bh < 135; y += 1) for (let x = 0; x < 240; x += 1) if (once[y * 240 + x] === 0 && a[y * 240 + x] !== a[(y + bh) * 240 + x]) wrong += 1;
+  ok(wrong === 0 && y0 + bh <= 123, `drawn there, and it goes on behind the bar (${wrong} cells are not)`);
   // The crunch takes over from the chart with no jump: the last picture before it and the first of it.
   clock.now = e.moment(N, 0.9199);
   run.step(2);
@@ -185,18 +206,20 @@ for (const f of ACTS) {
     if (at.x < -1 || at.y < -1 || at.x > bw + 1 || at.y > bh + 1) out += 1;
   }
   ok(out === 0, `f ${f}: every galaxy is on the chart (${out} off it)`);
-  // The strips: the box's far rows, dimmer, never something of their own.
+  // Round it: the box's far rows, in their own light (NO BARS 2; until 2026-12-24 dimmed, with a line), never something of their own.
+  const once = spare(run);
   let wrong = 0;
   let lit = 0;
-  for (let y = 0; y < y0 - 1; y += 1) {
+  for (let y = 0; y < y0; y += 1) {
     for (let x = 0; x < 240; x += 1) {
       const strip = shown[y * 240 + x];
       const there = shown[(y + bh) * 240 + x];
       if (strip !== 0) lit += 1;
-      if (y + bh >= y0 && y + bh < y0 + bh && (strip === 0) !== (there === 0)) wrong += 1;
+      if (y + bh >= y0 && y + bh < y0 + bh && once[y * 240 + x] === 0 && strip !== there) wrong += 1;
     }
   }
-  ok(wrong === 0, `f ${f}: the strips are the map going round (${wrong} cells are not)`);
+  // (The opening's glowing places are there once too, till the pour is everywhere: `check-omega-no-bars-2.cjs`.)
+  ok(f < 0.03 || wrong === 0, `f ${f}: the web goes round to the window's edges in one light (${wrong} cells are not)`);
   if (f > 0.02 && f < 0.7) ok(lit > 0, `f ${f}: and they show`);
 }
 });
@@ -204,7 +227,8 @@ for (const f of ACTS) {
 /* ---------------------------------------------------------------- the crunch: whole without a box, and at the end the picture it always was */
 part('shrink', () => {
 for (const [w, h] of [[240, 129], [240, 135], [98, 211]]) {
-  const share = Math.min(w / W, h / H) / Math.max(w / W, h / H);
+  const { bw, bh } = V.fitBox(w, h);
+  const share = Math.min(1, Math.max(bw / W, bh / H) / Math.max(w / W, h / H));
   for (let f = 0.92; f < 0.9999; f += 0.0007) {
     const scale = C.scaleAt(f);
     const size = scale * V.shrinkZoom(share, scale);
@@ -238,8 +262,10 @@ for (const calm of [false, true]) part('galaxy', () => {
   const home = S.homeDotOf(cosmos.cycle);
   const P = e.lib('cyclical/places.ts');
   const { kind } = P.placesOf(cosmos.cycle);
+  // (And one that isn't taken while the chart is looked at: the first there is has fifteen seconds left on the map that gathers gently.)
+  const stays = (i) => cosmos.cycle.swallow[i] > cosmos.rails.f + 2 / 60;
   const still = (i) => kind[P.patchIndexOf(cosmos.cycle.matter.qx[i], cosmos.cycle.matter.qy[i])] === 0 && ['burning', 'fading'].includes(O.dotPlace(cosmos, i, values).stage);
-  O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== home && cosmos.rails.matterIn[i] !== 1 && (!calm || still(i))), values, env);
+  O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== home && cosmos.rails.matterIn[i] !== 1 && stays(i) && (!calm || still(i))), values, env);
   for (let k = 0; k < 60 && state.rung !== 'galaxy'; k += 1) run.step();
   for (let k = 0; k < 14; k += 1) {
     run.act('zoom-in');
@@ -256,12 +282,16 @@ for (const calm of [false, true]) part('galaxy', () => {
   const root = state.cosmos.root;
   const before = run.draw();
   const { system, planet, zoom, shown } = galaxy.visit;
-  const life = { stage: state.phase.place.stage, age: galaxy.age, dead: Array.from(galaxy.sb.how).join('') };
+  const { livedBy } = e.lib('starfieldplus/sun-now.ts');
+  /** The step its suns' book is at (none: its suns go by its age alone). */
+  const stepOf = () => Math.floor((livedBy(galaxy)?.f ?? Number.NaN) * 1200);
+  const life = { stage: state.phase.place.stage, age: galaxy.age, dead: Array.from(galaxy.sb.how), step: stepOf() };
   run.survey();
   ok(V.surveying(state) && state.galaxy === galaxy, 'surveying, the galaxy kept');
   ok(V.surveyEngine.meters(state, values, env).some((m) => m.id === 'survey' && m.value === 1), 'the page is told');
   run.step(600);
   const drawn = galaxy.clock;
+  ok(life.dead.every((how, k) => galaxy.sb.how[k] === how) && Object.is(stepOf(), life.step), 'while you look at the chart it stands still: no sun of it goes out');
   run.act('survey');
   // The last picture of the way back, before the galaxy goes on.
   let last = null;
@@ -275,7 +305,13 @@ for (const calm of [false, true]) part('galaxy', () => {
   ok(v.system === system && v.planet === planet && v.zoom === zoom, 'at the same sun, at the same zoom');
   ok(Math.abs(v.shown / shown - 1) < 0.01, `the picture as near as it was (${shown} to ${v.shown})`);
   // (It stood still while you looked at the chart; it may be a step of its age on by the first picture back in it.)
-  ok(state.phase.place.stage === life.stage && Math.abs((galaxy.age ?? 0) - (life.age ?? 0)) <= O.AGE_STEP && (galaxy.age !== life.age || Array.from(galaxy.sb.how).join('') === life.dead), `the galaxy as old as it was left, with the same suns out (${life.stage} ${life.age?.toFixed(3)}, ${state.phase.place.stage} ${galaxy.age?.toFixed(3)})`);
+  ok(state.phase.place.stage === life.stage && Math.abs((galaxy.age ?? 0) - (life.age ?? 0)) <= O.AGE_STEP, `the galaxy as old as it was left (${life.stage} ${life.age?.toFixed(3)}, ${state.phase.place.stage} ${galaxy.age?.toFixed(3)})`);
+  // (The universe went on. SUNS LIVE AND DIE: a sun ends at its book's own step, for everyone alike, not with a step of its galaxy's age: those that did meanwhile are out, and no other. No book: by its age alone.)
+  const others = life.dead.map((how, k) => k).filter((k) => galaxy.sb.how[k] !== life.dead[k]);
+  const book = livedBy(galaxy)?.book, now = stepOf(), meanwhile = (step) => step > life.step && step <= now;
+  const wrong = book === undefined ? (galaxy.age === life.age ? others : []) : others.filter((k) => !meanwhile(book.dies[k]) && !meanwhile(book.late[k]));
+  const missed = book === undefined ? [] : life.dead.map((_, k) => k).filter((k) => life.dead[k] === 0 && meanwhile(book.dies[k]) && !others.includes(k)); // (One a crash had put out before cannot go out again.)
+  ok(wrong.length === 0 && missed.length === 0, `the same suns out, and those that ended meanwhile: step ${life.step} to ${now}, ${others.length} more (${others.map((k) => `sun ${k} at ${book?.dies[k]}`).join(', ')}); not by their book: ${wrong.join(', ') || 'none'}; ended and not out: ${missed.join(', ') || 'none'}`);
   if (calm) ok(last !== null && before.filter((p) => p !== 0).length > 1000 && same(last, before) / before.length < 0.02, `the last of the way back is the picture left (${same(last, before)} of ${before.length} cells differ, ${((100 * same(last, before)) / before.length).toFixed(1)}%)`);
 });
 part('web', () => {
@@ -510,8 +546,8 @@ part('calm', () => {
 });
 const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
 // (By way of the block's engine, `check-omega-block.cjs`: with its switch off, WHOLE's own.)
-ok(/cyclical: blockEngine/.test(read('app/lib/backdrops/backdrop.worker.ts')) && /\.\.\.surveyEngine,/.test(read('app/lib/backdrops/cyclical/block.ts')), 'the thread runs it');
-ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{blockEngine\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
+ok(/cyclical: omegaDoor/.test(read('app/lib/backdrops/backdrop.worker.ts')) && ['block', 'block-door'].every((name) => /\.\.\.surveyEngine,/.test(read(`app/lib/backdrops/cyclical/${name}.ts`))), 'the thread runs it');
+ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{omegaDoor\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
 ok(/w: 'survey', W: 'survey'/.test(read('app/components/backdrops/CanvasBackdrop.tsx')), 'W is its key');
 ok(e.lib('cyclical/def.ts').CYCLICAL_DEF.actions.some((a) => a.id === V.SURVEY_ACTION && a.label === 'WHOLE'), 'and it is in the settings window, by the name Luke gave it');
 

@@ -12,7 +12,9 @@
  *      the thunder heard is the flash seen;
  *   6. from orbit: by day not a cell changes; on the night side a flash shows;
  *   7. steady: rain and flashes aside, at most SPARE more of the picture changes from one to the next than today, and never all at once;
- *   8. paused, it stands; what falls is the world's own.
+ *   8. paused, it stands; what falls is the world's own;
+ *   9. the work a picture (STORM FAST, docs/lanes/storm-fast/): counted, not timed, so it holds on any machine: how much of the grid is worked out, how often the cloud's
+ *      noise is read; the sky far behind left out while none of it is seen, with no cell changed for it, and back at once; a clear sky only glanced over.
  *
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/omega-inside-storm-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
@@ -23,7 +25,7 @@ const path = require('node:path');
 const { loadOf, sceneAt, sky } = require('./weather/place.cjs');
 
 // (In parts, side by side: each is its own process and its own sky, none waits for another.)
-const PARTS = ['law:0', 'law:1', 'eye', 'flash:0', 'flash:1', 'flash:2', 'glow', 'orbit', 'steady:0', 'steady:1', 'steady:2', 'paused'];
+const PARTS = ['law:0', 'law:1', 'eye', 'flash:0', 'flash:1', 'flash:2', 'glow', 'orbit', 'steady:0', 'steady:1', 'steady:2', 'paused', 'work:0', 'work:1'];
 const part = process.argv[3] ?? null;
 if (part === null) {
   const { spawn } = require('node:child_process');
@@ -52,7 +54,7 @@ if (part === null) {
       console.error(`${all.faults.length} of ${all.passed + all.faults.length} failed:\n- ${all.faults.join('\n- ')}`);
       process.exit(1);
     }
-    console.log(`ok: ${all.passed} assertions (inside a storm: the light, the closeness, the eye, the lightning, from orbit, steady, paused)`);
+    console.log(`ok: ${all.passed} assertions (inside a storm: the light, the closeness, the eye, the lightning, from orbit, steady, paused, the work a picture)`);
   });
   return;
 }
@@ -72,12 +74,19 @@ const [W, H] = [env.w, env.h];
 /** The share more of the picture that may change from one to the next than today, and the most in any one picture. */
 const SPARE = 0.05;
 const AT_ONCE = 0.2;
+/** The most a stormy picture may work out: shares of the grid's places looked along and worked out whole, and reads of the cloud's noise a place. As it was before STORM FAST: 1, 1 and over 9. */
+const LOOKS = 0.45;
+const WHOLE = 0.8;
+const NOISES = 3.5;
+/** Shared among pictures: how much of the grid is worked at a picture; and how many places' shadows are looked for in any one. */
+const MADE = 0.55;
+const SHADOWS = 0.16;
 
 let passed = 0;
 const faults = [];
 const said = [];
 const ok = (condition, message) => { said.push(`${condition ? 'ok ' : 'BAD'} ${message}`); if (condition) passed += 1; else faults.push(message); };
-ok(INSIDE.on === false, 'it ships switched off');
+ok(INSIDE.on === true, 'it ships switched on (Luke, 2026-12-23)');
 
 /** Every look through a storm, as `draw-bodies.ts` asks for it. */
 let last = null;
@@ -151,10 +160,18 @@ for (const [word, where] of doing === 'law' ? [[['a water world', ROUGH], ['a gi
   const { ride } = s.galaxy.storms;
   const ridden = last;
   const a = through(ridden, 0xffc08040);
+  // (With the sky far behind drawn in both. STORM FAST leaves it out of most pictures, and a few faint stars that shine through the cloud go with it: that is no
+  // work of the ride's, and the WORK part below holds how little of it may be told. It was in the first picture here and not in the second: all of the 0.091% this claim
+  // was let off, and of the 0.109% once THE HOLE IS FAR stood more faint stars behind that storm. Drawn in both, not a cell may differ.)
+  const { far } = s.galaxy.storms.inside;
+  const withSky = () => { Object.assign(far, { shut: 0, wait: 99, at: s.galaxy.clock }); const p = draw(s); if (!far.drawn) throw new Error('the sky far behind was left out'); return p; };
+  withSky(); // (The cloud's net is laid anew over the first pictures of a standstill.)
+  withSky();
+  const riding_ = withSky();
   s.galaxy.storms.ride = null;
-  const free = draw(s);
+  const free = withSky();
   // (The water world's own ground goes on being made from picture to picture: there the storm alone is compared.)
-  ok(changed(a, through(ridden, 0xffc08040)) === 0 && (where === ROUGH || changed(dark, free, 2) < 0.001), `${word}: let go of, the very same storm (${(changed(dark, free, 2) * 100).toFixed(3)}% of it)`);
+  ok(changed(a, through(ridden, 0xffc08040)) === 0 && (where === ROUGH || changed(riding_, free) === 0), `${word}: let go of, the very same storm (${changed(riding_, free) * W * H} cells differ)`);
   s.galaxy.storms.ride = ride;
   const args = last;
   // (As if it had no eye, and it alone: the law of its depth.)
@@ -332,6 +349,116 @@ for (const [word, where] of doing === 'steady' ? [[['a water world', ROUGH], ['i
   const hop = changed(before, look(view.clock + 1 / 60), 12);
   ok(hop < 0.12, `${word}: a storm that hops with the weather's step glides on the picture (${(hop * 100).toFixed(1)}% at once)`);
   ok(share[1][0] <= share[0][0] + SPARE && share[1][1] <= share[0][1] + AT_ONCE, `${word}: steady, ${(share[1][0] * 100).toFixed(1)}% of it changes a picture (today ${(share[0][0] * 100).toFixed(1)}%; the most ${(share[1][1] * 100).toFixed(1)}% and ${(share[0][1] * 100).toFixed(1)}%)`);
+}
+/* ------------------------------------------------------------------ 9. the work */
+for (const [word, where] of doing === 'work' ? [[['a water world', ROUGH], ['a giant', GIANT]][which]] : []) {
+  Object.assign(INSIDE, { on: true, falls: true, flashes: false });
+  const s = riding(where);
+  const places = (Math.ceil(W / 4) + 1) * (Math.ceil(H / 4) + 1);
+  const { WORK } = IN;
+  const { far } = s.galaxy.storms.inside;
+  const count = (n) => {
+    for (const key of Object.keys(WORK)) WORK[key] = 0;
+    let [shut, all, most] = [0, 0, 0];
+    for (let k = 0; k < n; k += 1) { const was = WORK.looks + WORK.whole; run(s, 1); draw(s); if (!far.drawn) shut += 1; all = WORK.looks + WORK.whole - was; most = Math.max(most, all); }
+    return { most, ...Object.fromEntries(Object.entries(WORK).map(([key, v]) => [key, v / n])), shut: shut / n };
+  };
+  IN.SHARED.most = 1;
+  const now = count(120);
+  IN.SHARED.most = 4;
+  const share = (v) => `${((v / places) * 100).toFixed(0)}%`;
+  ok(now.whole > places * 0.1 && now.looks < places * LOOKS && now.whole < places * WHOLE, `${word}, the work: of ${places} places on the grid ${share(now.looks)} are looked along and ${share(now.whole)} worked out whole (at most ${LOOKS * 100}% and ${WHOLE * 100}%)`);
+  ok(now.noise < places * NOISES, `${word}, the work: the cloud's noise is read ${(now.noise / places).toFixed(1)} times a place (at most ${NOISES})`);
+  ok(now.shut > 0.8, `${word}, the work: the sky far behind, which nobody sees, is left out of ${(now.shut * 100).toFixed(0)}% of the pictures`);
+  // A giant under thick cloud is drawn a row in eight there: nothing of that can be told.
+  if (where === GIANT) {
+    run(s, 1);
+    draw(s);
+    const V = require(path.join(OUT, 'starfieldplus/veil.js'));
+    const squares = V.VEIL.is.mask.reduce((n, v) => n + v, 0);
+    // (The very same moment, with the mask and without.)
+    const again = (on) => { V.VEIL.any = on; return draw(s); };
+    const mask = V.VEIL.is.mask.slice();
+    const a = again(true);
+    V.VEIL.is.mask.set(mask);
+    const b = again(false);
+    const apart = a.reduce((n, c, i) => n + Math.abs(lum(c) - lum(b[i])), 0) / a.length;
+    ok(squares > 60 && apart < 0.6 && changed(a, b, 12) < 0.004, `${word}, the work: under thick cloud it is drawn a row in eight (${squares} squares of it), and it cannot be told (${apart.toFixed(2)} of 255 between them, ${(changed(a, b, 12) * 100).toFixed(2)}% by more than 12)`);
+  }
+  // The very same moment with that sky and without.
+  const again = (shut) => { Object.assign(far, { shut: shut ? 9 : 0, wait: 99, at: s.galaxy.clock }); return draw(s); };
+  const [without, withIt] = [again(true), again(false)];
+  ok(changed(without, withIt, 12) < 0.0015, `${word}, the work: without that sky the picture is the same (${(changed(without, withIt, 12) * 100).toFixed(3)}% of it told apart)`);
+  Object.assign(far, { shut: 30, at: s.galaxy.clock - 1 });
+  ok(IN.farSkyShut(s.galaxy) === false && far.shut === 0, `${word}, the work: it is back in the first picture not looked at through a storm`);
+  // The same storm with every place looked at for itself, and as it is: with a flash near and with none.
+  const soft = { ...IN.SOFT };
+  const apartBy = (flash) => {
+    const args = [...last];
+    const { inside } = args[0];
+    const kept = { ...inside };
+    // (A flash in its first moment, over the ground before you.)
+    const f = last[5].camera ?? { px: last[5].rays.eye[0], py: last[5].rays.eye[1], pz: last[5].rays.eye[2] };
+    const l = Math.hypot(f.px, f.py, f.pz);
+    if (flash) Object.assign(inside, { age: 0, real: last[5].real, clock: last[5].clock, flash: { ...inside.flash, x: f.px / l, y: f.py / l, z: f.pz / l, power: 1, bolt: false } });
+    INSIDE.flashes = flash;
+    const [as, whole] = [1, 0].map((on) => { IN.SOFT.fine = on ? soft.fine : -1; return through(args, 0xff607060); });
+    INSIDE.flashes = false;
+    IN.SOFT.fine = soft.fine;
+    Object.assign(inside, kept);
+    return [as.reduce((n, c, i) => n + Math.abs(lum(c) - lum(whole[i])), 0) / as.length, meanOf(as)];
+  };
+  const [calm, lit] = [apartBy(false), apartBy(true)];
+  ok(calm[0] < 0.4 && lit[0] < 0.4 && lit[1] > calm[1] + 1, `${word}, the work: the picture is as if every place were worked out (${calm[0].toFixed(2)} of 255 between them; by lightning ${lit[0].toFixed(2)}, the light ${calm[1].toFixed(0)} to ${lit[1].toFixed(0)})`);
+  // Shared out: riding, no one picture makes a net on its own; and the lightning's shadows are ready before it strikes, a part in each picture.
+  {
+    INSIDE.flashes = true;
+    const { inside } = s.galaxy.storms;
+    let [most, sum, shadows, kept, strikes] = [0, 0, 0, 0, inside.count];
+    for (let n = 0; n < 600; n += 1) {
+      for (const key of Object.keys(WORK)) WORK[key] = 0;
+      run(s, 1);
+      draw(s);
+      const made = WORK.looks + WORK.whole;
+      most = Math.max(most, made);
+      sum += made / 600;
+      shadows = Math.max(shadows, WORK.struck);
+      if (made < now.most * 0.6) kept += 1 / 600;
+    }
+    strikes = inside.count - strikes;
+    // (And one over the ground before you, about to strike.)
+    const c = last[5].camera;
+    if (c !== null) {
+      const l = Math.hypot(c.px, c.py, c.pz);
+      const to = [c.px / l + c.fx * 0.02, c.py / l + c.fy * 0.02, c.pz / l + c.fz * 0.02];
+      const m = Math.hypot(...to);
+      Object.assign(inside, { age: -0.075, flash: { slot: 1e6, x: to[0] / m, y: to[1] / m, z: to[2] / m, bolt: true, power: 1 } });
+      for (let n = 0; n < 12; n += 1) { WORK.struck = 0; run(s, 1); draw(s); shadows = Math.max(shadows, WORK.struck); }
+    }
+    INSIDE.flashes = false;
+    ok(strikes > 0 && sum < places * MADE && kept > (where === GIANT ? 0.6 : 0.4), `${word}, the work: a net of the cloud is shared among pictures (${share(sum)} of the grid worked at a picture, lightning and all, at most ${Math.round(MADE * 100)}%; ${(kept * 100).toFixed(0)}% of the pictures do no more than part of one)`);
+    ok(where !== ROUGH || (shadows > 0 && shadows < places * SHADOWS), `${word}, the work: the lightning's shadows on the hills are looked for a part at a time (at most ${share(shadows)} of the places in any picture of ${strikes} strikes)`);
+  }
+  // On the far side of the world from every storm that is still in the list; the first picture finds none, the next ones only glance.
+  const args = last;
+  const [storms, grid, , w, h, view] = args;
+  const mine = { ...storms, list: storms.list.map((o) => ({ ...o })), inside: { ...structuredClone(storms.inside), shown: new Map() } };
+  const glance = () => { WORK.looks = WORK.whole = 0; const p = new Uint32Array(w * h).fill(0xffc08040); drawInside(mine, grid, p, w, h, view); return [WORK.looks, p.every((c) => c === 0xffc08040)]; };
+  const { ride } = s.galaxy.storms;
+  // (Just over the horizon: near enough to be asked after, too far to be seen.)
+  const own = mine.list.find((o) => o.name === ride.storm.name);
+  mine.list = [own];
+  const start = { x: own.x, z: own.z };
+  let found = null;
+  // (A giant has no hills, and what is asked after there is what can be seen.)
+  for (let turn = 0.05; where === ROUGH && turn < 3 && found === null; turn += 0.004) {
+    Object.assign(own, { x: start.x * Math.cos(turn) - start.z * Math.sin(turn), z: start.x * Math.sin(turn) + start.z * Math.cos(turn) });
+    mine.inside.shown = new Map();
+    mine.inside.none = 0;
+    const first = glance();
+    if (first[1] && first[0] > 0 && WORK.whole === 0) found = [first, glance(), glance(), glance(), glance()];
+  }
+  if (where === ROUGH) ok(found !== null && found.slice(1).every(([looks, same]) => same && looks > 0 && looks < places * 0.3), `${word}, the work: with a storm over the horizon the sky is only glanced over (${found?.map(([looks]) => looks)} looks)`);
 }
 if (doing === 'paused') {
   // At REAL TIME (the air 3,600 times slower) a flash is as short as ever.

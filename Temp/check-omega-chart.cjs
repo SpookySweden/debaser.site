@@ -188,14 +188,14 @@ const linesAt = (chart, k) => chart.first[k + 1] - chart.first[k];
     if (rb === null) { const s = gb.next(); if (s.done) rb = s.value; }
   }
   ok(sameChart(plain, ra) && sameChart(C.chartOf(b.layout, b.skeleton), rb), 'pieces: chartSteps taken turn by turn with another galaxy\'s is the chart chartOf makes');
-  ok(pieces === 3, `pieces: a galaxy with no extra suns pauses three times (${pieces})`);
-  // Twenty extra suns: three pauses, then one after every 16 extras (one here, between the 16th and the 17th).
+  ok(pieces >= 3, `pieces: a galaxy with no extra suns pauses three times at least (${pieces}; NO HITCH put more of them in)`);
+  // Twenty extra suns: the galaxy's own pauses, then one after every 16 extras (one here, between the 16th and the 17th).
   const many = make([[0, 0], [300, 0], [150, 250], ...Array.from({ length: 20 }, (_, i) => [60 * i - 300, 700 + 30 * (i % 3)])]);
   many.layout.core = 3;
-  const g = C.chartSteps(many.layout, many.skeleton);
-  let seen = 0;
-  for (let s = g.next(); !s.done; s = g.next()) seen += 1;
-  ok(seen === 4, `pieces: 20 extra suns make three pauses and one after the first 16 (${seen})`);
+  const pauses = (m) => { let seen = 0; const g = C.chartSteps(m.layout, m.skeleton); for (let s = g.next(); !s.done; s = g.next()) seen += 1; return seen; };
+  const alone = pauses(make([[0, 0], [300, 0], [150, 250]]));
+  const seen = pauses(many);
+  ok(alone >= 3 && seen === alone + 1, `pieces: 20 extra suns make one pause more than their galaxy has without them (${alone}), after the first 16 (${seen})`);
 }
 {
   // Repair 1: no charted anchor and no charted seat (the only seat lies inside the uncharted part): the start is the largest group of suns joined by lanes.

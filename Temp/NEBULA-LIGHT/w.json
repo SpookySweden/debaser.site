@@ -1,0 +1,2 @@
+{"base":"seed=21 age=0.45 from=1.75,0.25,0 lamps=0.1,0.2,0,0.95,1;-0.35,-0.1,0.2,0.85,0.7;0.3,-0.2,-0.1,0.8,0.5 size=400x300 big=2 focal=1.15",
+"all":[["w1","set=look.fingers:0.12"],["w2","set=look.fingers:0.22"],["w3","set=look.fingers:0.35"],["w4","set=look.fingers:0.5"]]}

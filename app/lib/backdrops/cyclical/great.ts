@@ -1,7 +1,7 @@
 import { widthAt } from './cosmology';
 import { placesOf, PLACE_IDS, type PlaceId } from './places';
 import { SURROUND } from './surroundings';
-import { H, W, hash, patchesAt, patchRailsOf, type Cycle, type HolePlaces } from './rails';
+import { H, W, gentleFrom, hash, patchesAt, patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
 /**
  * GL2b THE GREAT MEETINGS (GALAXY-LIFE.md sections 12 and 18; the finder is held to `Temp/cyclical/gl2/count2.cjs`, GL2a2).
@@ -44,6 +44,9 @@ export const GREAT = {
    *  the worst is 37 at once, the median 25, at minute 23 to 28 (Temp/cyclical/gl2/thin-share2.cjs). Gas is the stand-in
    *  "lit under ten minutes" until UV1c; when FORM's gas comes in, this share is set again. */
   thin: 0.2,
+  /** The same for a cycle that gathers gently (`rails.ts` GENTLE): side by side in their threads, three times as many galaxies light as they meet
+   *  (the B's), so this share of them comes to today's number, about 40 an hour (Temp/gentle-map/meetings.cjs, nine cycles). */
+  thinGentle: 0.06,
   /** Steps a cycle (four a minute); the span searched, from THE SPREAD's end to POINT B. */
   steps: 240,
   from: 0.08,
@@ -399,18 +402,21 @@ function isIn(start: Int32Array, list: Int32Array, a: number, b: number): boolea
   return false;
 }
 
+/** The share that thins cycle `n`'s great meetings. */
+export const thinOf = (n: number): number => (gentleFrom(n) ? GREAT.thinGentle : GREAT.thin);
+
 /**
  * Which meetings the hour shows. 'all' keeps them all; 'early' keeps each with a chance that is 1 until `GREAT.fallFrom` and
  * falls to `GREAT.lateWeight` at POINT B (the chance is a hash of the pair, so the same every time); a number keeps that
  * many (a cycle's worth), the ones whose hash is lowest, so they spread over the hour as the whole does. Sorted by start.
  */
-export function keptOf(meetings: readonly Meeting[], policy: KeepPolicy = GREAT.keep): readonly Meeting[] {
+export function keptOf(meetings: readonly Meeting[], policy: KeepPolicy = GREAT.keep, thin: number = GREAT.thin): readonly Meeting[] {
   if (policy === 'all') return meetings;
   const luck = (m: Meeting): number => hash(m.i, m.j, Math.round(m.start * 1e6), 71) / 4294967296;
   if (policy === 'gassy') {
     const gassy = (m: Meeting): boolean => m.tally === 'A' && m.lighter >= 1 && m.youngest < GREAT.gas;
     // GALAXY-LIFE 19: the B's are thinned with the rest; HOME's meeting is by decree, outside the share (not in this list).
-    return meetings.filter((m) => (m.tally === 'B' || gassy(m)) && luck(m) < GREAT.thin);
+    return meetings.filter((m) => (m.tally === 'B' || gassy(m)) && luck(m) < thin);
   }
   if (policy === 'early') {
     const weight = (f: number): number =>
@@ -440,7 +446,7 @@ export function meetingWords(
   minutes: number,
   kindOf: (patch: number) => string,
   takenAt: number,
-  hole: string,
+  hole: string | null,
 ): string {
   const minute = (x: number): number => Math.floor(x * minutes);
   let pick: Meeting | null = null;
@@ -455,6 +461,6 @@ export function meetingWords(
     const said = f < pick.start ? `MEETS ${other} AT MINUTE ${minute(pick.start)}` : f < pick.end ? `MEETING ${other} SINCE MINUTE ${minute(pick.start)}` : `MET ${other} AT MINUTE ${minute(pick.start)}`;
     parts.push(said, kept.has(pick) ? 'A GREAT COLLISION' : 'A QUIET JOIN');
   }
-  if (f < takenAt) parts.push(`TAKEN BY ${hole} AT MINUTE ${minute(takenAt)}`);
+  if (f < takenAt) parts.push(`TAKEN${hole === null ? '' : ` BY ${hole}`} AT MINUTE ${minute(takenAt)}`);
   return parts.join(' · ');
 }

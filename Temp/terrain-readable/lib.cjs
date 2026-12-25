@@ -19,15 +19,15 @@ const PROBE_FROM = '  let drawn = 0;\n  const perSN = 1 / SN;';
 
 /**
  * The ground's code, loaded: `rev` a commit to read terrain/ from (undefined: the files as they are), `plants` [[file, from, to], ...] put in
- * in memory (each must be found). `bare`: without paper.ts's own notes for its checks, which cost it a few tenths of a millisecond (for timing). `styles`: with GROUND STYLES' looks (Temp/ground-styles/hook.cjs).
+ * in memory (each must be found).
  */
-function load({ rev, plants = [], bare = false, styles = false } = {}) {
+function load({ rev, plants = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'readable-'));
   const over = {};
-  // (A commit's own files, which may not be here any more.)
-  const names = new Set(fs.readdirSync(TERRAIN));
-  if (rev !== undefined) for (const n of execFileSync('git', ['ls-tree', '--name-only', `${rev}:${REL}/terrain`], { cwd: ROOT, encoding: 'utf8' }).split('\n')) names.add(n);
-  for (const f of [...names].filter((n) => n.endsWith('.ts'))) {
+  // (And the folder beside them: WHO LIVES WHERE's law, terrain/grown/.)
+  const files = ['', 'grown/'].flatMap((d) => fs.readdirSync(path.join(TERRAIN, d)).filter((n) => n.endsWith('.ts')).map((n) => d + n));
+  fs.mkdirSync(path.join(dir, 'grown'));
+  for (const f of files) {
     let t;
     try {
       t = rev === undefined ? text(path.join(TERRAIN, f)) : execFileSync('git', ['show', `${rev}:${REL}/terrain/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] }).replace(/\r\n/g, '\n');
@@ -39,34 +39,7 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
       if (!t.includes(from)) throw new Error(`plant not found in ${f}: ${from.slice(0, 70)}`);
       t = t.split(from).join(to);
     }
-    // (PAPER LAND: which cells are an edge, for its checks: noted as they are painted, in memory only.)
-    if (!bare && f === 'paper.ts' && t.includes('const MEMO_AT')) {
-      // (PAPER FAST: its sheets' own painter, and the water's.)
-      const swap = (from, to) => { if (!t.includes('function sheetsBlock')) return; if (t.split(from).length !== 2) throw new Error(`paper.ts: the probe: ${from.slice(0, 60)}`); t = t.replace(from, () => to); };
-      swap("        pixels[i] = MEMO_AT[bed & 15] ===", "        EDGE[i] = bed % 3;\n        SHADED[i] = K.dark > 0 ? shaded : 0;\n        pixels[i] = MEMO_AT[bed & 15] ===");
-      swap("(k % PARTS), mine);\n      pixels[i] = c;", "(k % PARTS), mine);\n      EDGE[i] = k % 3;\n      SHADED[i] = K.dark > 0 ? shaded : 0;\n      pixels[i] = c; //");
-      swap("      pixels[i] = MEMO_AT[m] ===", "      EDGE[i] = at % 3;\n      SHADED[i] = K.dark > 0 ? ((at % PARTS) / 3) | 0 : 0;\n      pixels[i] = MEMO_AT[m] ===");
-      swap("        const at = (B[ys * width + xs] * TINTS + tintOf(low)) * PARTS;", "        if (dark > 0) for (let y = ys; y <= ye; y += 1) SHADED.fill(shade, y * width + xs, y * width + xe + 1);\n        const at = (B[ys * width + xs] * TINTS + tintOf(low)) * PARTS;");
-      t = t.replace(/      pixels\[i\] = c;\n(      if \(standing\) cEdge[^\n]*\n)?    \}\n  \}/g, '      EDGE[i] = at % 3;\n      SHADED[i] = dark > 0 ? ((at % PARTS) / 3) | 0 : 0;\n      pixels[i] = c;\n$1    }\n  }').replace('  INK.fill(0);\n', '  INK.fill(0);\n  EDGE.fill(0);\n  SHADED.fill(0);\n');
-      // (...and set down with their sheets, where walls stand: `paperStand` moves the picture's cells, so these go with them.)
-      if (t.includes('export function paperStand')) {
-        const was = t;
-        t = t.replace('      pixels[to * width + x] = c;\n      bottom[x] = to;', '      EDGE[to * width + x] = EDGE[i];\n      SHADED[to * width + x] = SHADED[i];\n      pixels[to * width + x] = c;\n      bottom[x] = to;')
-          .replace('r < end; r += 1, k += width) pixels[k] = c;', 'r < end; r += 1, k += width) { pixels[k] = c; EDGE[k] = EDGE[i]; SHADED[k] = SHADED[i]; }')
-          .replace(/( +)cWall\[k\] = STOOD;/, '$1cWall[k] = STOOD;\n      EDGE[k] = 1;\n      SHADED[k] = 0;');
-        if (t.split('EDGE[').length < was.split('EDGE[').length + 5) throw new Error('paper.ts: the walls\' probe');
-      }
-      // (PAPER FAST: each wall as it is drawn: the cell its edge lies on, its ink, its rows.)
-      if (t.includes('export function paperStand')) {
-        const own = '  const low = beds < end ? shade(ink, 0.86) : ink;\n';
-        const at = t.includes(own) ? [own] : t.match(/\n    const ink = wInk\[n\] === 0 \?[^\n]*\n/);
-        if (at === null) throw new Error('paper.ts: the walls\' inks');
-        t = t.replace(at[0], () => `${at[0]}    DRAWN_WALLS.push(i, ink, to, end);\n`).replace('  WALLS = 0;\n', '  WALLS = 0;\n  DRAWN_WALLS.length = 0;\n') + '\nconst DRAWN_WALLS: number[] = [];\nexport const drawnWalls = (): number[] => DRAWN_WALLS;\n';
-      }
-      t += '\nconst EDGE = new Uint8Array(1 << 18);\nconst SHADED = new Uint8Array(1 << 18);\nexport const edgeCells = () => EDGE;\nexport const shadeCells = () => SHADED;\n/** The heights of the edges between two heights, for a step whose logarithm is l. */\nexport const cutsAt = (l: number, from: number, to: number) => { const w = Math.floor(l); const thin = POWER[w + 20]; const t = split(l - w); const out: number[] = []; for (let n = 0; n * 2 * thin < to; n += 1) { for (const h of t > 0 ? [n * 2 * thin, n * 2 * thin + t * thin] : [n * 2 * thin]) if (h >= from && h < to) out.push(+h.toFixed(6)); } return out; };\n';
-    }
     if (f === 'globe.ts') {
-      if (styles) t = require('../ground-styles/hook.cjs').hooked(t);
       if (!t.includes(PROBE_FROM)) throw new Error('globe.ts: nowhere for the probe');
       t = t.replace(PROBE_FROM, `  if (!warming) Object.assign(PROBE_AT, { GW, SN, k: camK, lift: rayLift, cx, cy, r });\n${PROBE_FROM}`) + PROBE;
       // (The site draws small pictures out of sight on a world's first frames, to warm its code up; they would be in the samples when the probe reads them.)
@@ -77,26 +50,28 @@ function load({ rev, plants = [], bare = false, styles = false } = {}) {
     fs.writeFileSync(at, t);
     over[path.join(TERRAIN, f)] = at;
   }
-  if (styles) for (const [f, t] of require('../ground-styles/hook.cjs').files()) {
-    fs.writeFileSync(path.join(dir, f), t);
-    over[path.join(TERRAIN, f)] = path.join(dir, f);
-  }
   const get = makeLoader(over);
   const G = get(path.join(TERRAIN, 'globe.ts'));
   const L = {
-    PAPERS: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')) : null,
-    SHADOW: fs.existsSync(path.join(dir, 'paper-shadow.ts')) ? get(path.join(TERRAIN, 'paper-shadow.ts')) : null,
-    PAPER: fs.existsSync(path.join(dir, 'paper.ts')) ? get(path.join(TERRAIN, 'paper.ts')).PAPER : { on: false },
     T: get(path.join(TERRAIN, 'index.ts')), G, TL: get(path.join(TERRAIN, 'tiles.ts')), FIN: get(path.join(TERRAIN, 'finish.ts')),
     Bo: get(path.join(SF, 'bodies.ts')), U: get(path.join(SF, 'universe.ts')), C: get(path.join(SF, 'climate.ts')),
+    LIFE: get(path.join(TERRAIN, 'grown', 'life.ts')), WATER: get(path.join(TERRAIN, 'grown', 'water.ts')), R: get(path.join(TERRAIN, 'rivers.ts')), BAKE: get(path.join(TERRAIN, 'bake-thread.ts')),
     E: get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), themes: get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts')),
     G_BIOME: get(path.join(TERRAIN, 'biome.ts')).BIOME, dyes: get(path.join(SF, 'draw-marks.ts')),
-    style: styles ? get(path.join(TERRAIN, 'ground-style.ts')) : null,
-    looks: styles ? get(path.join(TERRAIN, 'ground-looks.ts')).LOOKS : null,
   };
   // (The light of two suns; not in the ground as it was before them.)
   if (over[path.join(TERRAIN, 'two.ts')] !== undefined) L.Two = get(path.join(TERRAIN, 'two.ts'));
+  // (What air does to a sun, the same.)
+  if (over[path.join(TERRAIN, 'sunair.ts')] !== undefined) L.Air = get(path.join(TERRAIN, 'sunair.ts'));
+  // (The light that is left, the same.)
+  if (over[path.join(TERRAIN, 'nightlight.ts')] !== undefined) L.Night = get(path.join(TERRAIN, 'nightlight.ts'));
+  // (The sea at dusk, the same.)
+  if (over[path.join(TERRAIN, 'seaglass.ts')] !== undefined) L.Glass = get(path.join(TERRAIN, 'seaglass.ts'));
   fs.rmSync(dir, { recursive: true, force: true });
+  // (The readable ground is switched off for visitors since 2026-12-23: this bench is of it.)
+  if (L.FIN.READ !== undefined) L.FIN.READ.on = true;
+  // (And of the evening sky that goes with it, which waits for Luke: EVENING in sunair.ts.)
+  if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = true;
   L.TL.bakeHand.start = null;
   L.systems = L.U.makeUniverse();
   return L;
@@ -162,7 +137,7 @@ function placeOf(L, w) {
  * A flight over a world: `path` 'down' (from orbit to the ground), 'drag' (slowly, low over the land), 'still' (nothing moves but the clouds
  * and the sun), 'orbit' (from out in space, the world turning). `each(frame)` is handed every picture.
  */
-function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null }, each) {
+function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 480, H = 270, away = 1.012, skip = 0, white = true, clouds = true, sunHigh = 0.62, air = true, pace = 1, step = 0, every = 1, speed = 1, upto = Infinity, over = null, noon = false, sky = null, turn = null, lights = false, airs = null, suns = null, user = 0, sunInk = null, turned = null }, each) {
   const { w: made, system, planet, body } = worldOf(L, kind, nth);
   // (`turn`: the world as an EDIT of its SPIN or AXIS leaves it, from this picture on: [picture, { spin, axis }].)
   let w = made;
@@ -172,8 +147,10 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
   const focal = Math.max(W, H) * 0.55;
   const fov = Math.atan(H / 2 / focal);
   const top = 2.35;
-  const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' || way === 'trip' ? top : away, 0.003);
+  const cam = L.T.makeCamera(...place.g, ...place.t, way === 'down' ? top : away, 0.003);
   cam.idle = -1e9;
+  // (`user`: the view tilted up by so much, as a hand on it does.)
+  cam.user = cam.userAim = user;
   const right = cross(place.t, place.g);
   // The sun to the left and a little behind, `sunHigh` its sine over the place: slopes read by it.
   const flat = Math.sqrt(1 - sunHigh * sunHigh);
@@ -202,8 +179,8 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     const both = suns === null ? null : suns(shown, { g: place.g, t: place.t, right, px, W, H });
     if (both !== null) [sun[0], sun[1], sun[2]] = both.first;
     return {
-      ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }),
-      cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: [1, 0, 0, 0, 1, 0, 0, 0, 1], colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: pick(L.dyes.SUN_HEAT, heat),
+      ...(both?.second === undefined ? {} : { second: both.second }), ...(both?.sun === undefined ? {} : { sunDisc: both.sun }), ...(both?.nights === undefined ? {} : { nightLights: both.nights }),
+      cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: sun[0], ly: sun[1], lz: sun[2], spin: 0, tilt: 0, frame: turned === null ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : turned(shown), colour: pick(L.dyes.PLANET_DYES, tone % 1), sun: sunInk ?? pick(L.dyes.SUN_HEAT, heat),
       airHeight: air ? body.air : 0, palette, clock, ...(airs === null ? {} : { airClock: airs(shown) }), manmade: lights, fovHalf: fov, camera: { ...basis }, bakeMs: 1e6, now: () => 0, crispStep: step,
       weather: grid === null ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt },
     };
@@ -222,13 +199,6 @@ function fly(L, { kind = 'ice', nth = 0, path: way = 'drag', frames = 60, W = 48
     if (way === 'down') {
       const f = Math.min(1, n / (frames + skip - 1));
       cam.lhAim = Math.log(top - 1) + (Math.log(away - 1) - Math.log(top - 1)) * f;
-    } else if (way === 'trip') {
-      // (Down from orbit, a slow slide low over the land, and up again: PAPER LAND's film.)
-      const f = n / (frames + skip - 1);
-      const ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
-      const down = ease(f / 0.42) - ease((f - 0.6) / 0.4);
-      cam.lhAim = Math.log(top - 1) + (Math.log(away - 1) - Math.log(top - 1)) * down;
-      if (f > 0.36 && f < 0.66) L.T.cameraPan(cam, 0, 0.0022 * pace);
     } else if (way === 'drag') L.T.cameraPan(cam, 0, 0.0022 * pace);
     L.T.cameraStep(cam, 1 / 60, fov);
     cam.idle = -1e9;

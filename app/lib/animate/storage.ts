@@ -214,10 +214,11 @@ export async function readFile(projectId: string, file: string): Promise<Blob | 
 }
 
 /** What's in one of a project's folders. Older versions live in private files only. */
+/** The names in one folder of a project; '' for the project's own, where the planes' pictures are. */
 export async function listFiles(projectId: string, folder: string): Promise<string[]> {
   try {
     let dir = await navigator.storage.getDirectory();
-    for (const part of [ROOT, projectId, folder]) dir = await dir.getDirectoryHandle(part);
+    for (const part of [ROOT, projectId, folder].filter((name) => name !== '')) dir = await dir.getDirectoryHandle(part);
     const names: string[] = [];
     for await (const name of (dir as unknown as { keys: () => AsyncIterable<string> }).keys()) names.push(name);
     return names;

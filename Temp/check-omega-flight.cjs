@@ -22,7 +22,15 @@ const COUNTED = {
   'lines of sight': ['starfieldplus/grand.ts', 'LAID.lines += 1;'],
 };
 /** The most of each, a picture. Between what it takes and what it took. */
+// (THE HOLE IS FAR, 2026-12-24: past the heart nothing is bent now but in the few pictures right beside the hole, so of what is worked out for the bend there is next to
+// nothing: 0 things placed and 0 lines of sight, where it was 5,853 and 1,844. With the short cuts out it is 27 and 74, and 12 and 132: the limits stand between. As much of it as
+// there was is flown too, `OLD`: the same flights by a hole at its old size, under the limits that were.)
 const LIMITS = {
+  'spiral heart': { grains: 12000, 'far stars': 5000, 'faint stars': 6000, 'map reads': 850, 'light paths': 1.1, 'things round the hole': 10, 'lines of sight': 30 },
+  'round long': { grains: 12000, 'far stars': 5000, 'faint stars': 5000, 'map reads': 600, 'light paths': 1.1, 'things round the hole': 5, 'lines of sight': 50 },
+};
+const OLD = ['starfieldplus/hole-far.ts', '  on: true,', '  on: false,'];
+const OLD_LIMITS = {
   'spiral heart': { grains: 12000, 'far stars': 5000, 'faint stars': 6000, 'map reads': 850, 'light paths': 1.1, 'things round the hole': 6700 },
   'round long': { grains: 12000, 'far stars': 5000, 'faint stars': 5000, 'map reads': 600, 'light paths': 1.1, 'things round the hole': 2800, 'lines of sight': 680 },
 };
@@ -47,7 +55,8 @@ if (process.argv[2] === '--one') {
   const all = JSON.parse(changes), done = new Set();
   const C = (globalThis.__flightWork = Object.fromEntries(Object.keys(COUNTED).map((k) => [k, 0])));
   const p = home(loader(root, (file, code) => {
-    let text = code;
+    // (The limits were measured with every sun there: which are out decides from how near the hole a flight begins. So they are held still.)
+    let text = code.replace('SUNS_LIVE = { on: true', 'SUNS_LIVE = { on: false');
     for (const [n, [of, was, now]] of all.entries()) if (of === file && text.includes(was)) { text = text.replace(was, now); done.add(n); }
     for (const [what, [of, line]] of Object.entries(COUNTED)) if (of === file) { if (!text.includes(line)) throw new Error(`the line that counts ${what} is gone from ${file}`); text = text.replace(line, `globalThis.__flightWork[${JSON.stringify(what)}] += 1; ${line}`); }
     return text;
@@ -66,19 +75,28 @@ if (process.argv[2] === '--one') {
   const play = (name, changes = [], tree = root) => new Promise((done) => { const c = spawn(process.execPath, ['--max-old-space-size=3000', __filename, '--one', tree, name, JSON.stringify(changes)]); let o = '', e = ''; c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (e += d)); c.on('close', (code) => done(code === 0 ? JSON.parse(o) : { error: e.split('\n').find((l) => /Error/.test(l)) ?? 'stopped' })); });
   let bad = 0;
   const say = (ok, text) => { if (!ok) bad += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); };
-  const over = (name, work) => Object.entries(LIMITS[name]).filter(([k, most]) => !(work[k] <= most)).map(([k, most]) => `${k} ${work[k]} (at most ${most})`);
+  const over = (name, work, limits = LIMITS) => Object.entries(limits[name]).filter(([k, most]) => !(work[k] <= most)).map(([k, most]) => `${k} ${work[k]} (at most ${most})`);
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   (async () => {
     const names = Object.keys(LIMITS);
     if (process.argv.includes('--plants')) {
       for (const [what, change] of Object.entries(WHOLE)) {
-        const got = await Promise.all(names.map((n) => play(n, [change])));
-        const red = names.flatMap((n, i) => (got[i].error ? [] : over(n, got[i].work).map((r) => `${n}: ${r}`)));
+        const got = await Promise.all([...names.map((n) => play(n, [change])), ...names.map((n) => play(n, [OLD, change]))]);
+        const red = names.flatMap((n, i) => [[got[i], LIMITS, ''], [got[i + names.length], OLD_LIMITS, ', the hole at its old size']].flatMap(([g, limits, how]) => (g.error ? [] : over(n, g.work, limits).map((r) => `${n}${how}: ${r}`))));
         say(red.length > 0, `taken out, ${what}: ${red.join('; ') || got.map((g) => g.error ?? 'nothing goes red').join('; ')}`);
       }
     } else {
       const cuts = at >= 0 ? [] : Object.values(WHOLE);
-      const [now, was, wrong] = await Promise.all([Promise.all(names.map((n) => play(n))), Promise.all(at >= 0 ? [] : names.map((n) => play(n, cuts))), Promise.all(at >= 0 ? [] : Object.values(WRONG).map((c) => play('spiral heart', [c])))]);
+      const [now, was, wrong] = await Promise.all([Promise.all(names.map((n) => play(n))), Promise.all(at >= 0 ? [] : names.map((n) => play(n, cuts))), Promise.all(at >= 0 ? [] : Object.values(WRONG).map((c) => play('spiral heart', [OLD, c])))]);
+      // (By a hole at its old size, whose bend fills the sky there: the limits that were, each passed with the short cuts out, and the pictures the same.)
+      const [then, thenWas] = at >= 0 ? [[], []] : await Promise.all([Promise.all(names.map((n) => play(n, [OLD]))), Promise.all(names.map((n) => play(n, [OLD, ...cuts])))]);
+      then.forEach((got, i) => {
+        const n = names[i];
+        if (got.error || thenWas[i].error) return say(false, `${n}, the hole at its old size: ${got.error ?? thenWas[i].error}`);
+        const red = over(n, got.work, OLD_LIMITS);
+        say(red.length === 0 && over(n, thenWas[i].work, OLD_LIMITS).length === Object.keys(OLD_LIMITS[n]).length, `${n}, the hole at its old size: under the limits that were, and past each with the short cuts out ${red.join(', ')} ${JSON.stringify(got.work)}`);
+        say(same(got.prints, thenWas[i].prints), `${n}, the hole at its old size: the same pictures either way, cell for cell`);
+      });
       names.forEach((n, i) => {
         if (now[i].error) return say(false, `${n}: ${now[i].error}`);
         const red = over(n, now[i].work);
@@ -88,7 +106,7 @@ if (process.argv[2] === '--one') {
         say(over(n, was[i].work).length === Object.keys(LIMITS[n]).length, `${n}: with every short cut taken out every limit is passed ${JSON.stringify(was[i].work)}`);
         say(new Set(now[i].prints).size > 100 && same(now[i].prints, was[i].prints), `${n}: the same ${now[i].prints.length} pictures either way, cell for cell`);
       });
-      Object.keys(WRONG).forEach((what, i) => at < 0 && say(!wrong[i].error && !same(wrong[i].prints, now[0].prints), `${what}: ${wrong[i].error ?? 'the pictures say so'}`));
+      Object.keys(WRONG).forEach((what, i) => at < 0 && say(!wrong[i].error && !same(wrong[i].prints, then[0].prints), `${what}: ${wrong[i].error ?? 'the pictures say so'}`));
     }
     console.log(bad === 0 ? 'ALL OK' : `${bad} FAILED`);
     process.exit(bad === 0 ? 0 : 1);

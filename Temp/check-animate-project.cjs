@@ -82,6 +82,16 @@ const T = require('./animate-project-out/animate/tags.js');
   assert.deepEqual(P.playRange(ranged), { start: 3, end: 10 });
   ranged = { ...ranged, range: { in: 40, out: 100 } };
   assert.deepEqual(P.playRange(ranged), { start: 40, end: 47 }, 'a range past the end is cut to the shot');
+  // With no range it plays what is drawn, not the empty frames after it (Luke's drawing was on screen for 1 frame in 12).
+  const single = P.addDrawing(P.createProject('one'), 'n_1', 0, 1).project;
+  assert.equal(single.frames, 48);
+  assert.deepEqual(P.playRange(single), { start: 0, end: 0 }, 'one drawing plays as itself');
+  assert.deepEqual(P.playRange(P.addDrawing(single, 'n_1', 5, 2).project), { start: 0, end: 6 }, 'to the end of the last drawing, held');
+  assert.deepEqual(P.playRange(P.createProject('none')), { start: 0, end: 0 }, 'no drawings: one frame');
+  assert.deepEqual(P.playRange(single, 30), { start: 0, end: 29 }, 'a sound that runs longer plays to its end');
+  assert.deepEqual(P.playRange(P.addDrawing(single, 'n_1', 40, 1).project, 30), { start: 0, end: 40 }, 'and a shorter one cuts nothing');
+  assert.deepEqual(P.playRange({ ...single, range: { in: 2, out: 9 } }, 30), { start: 2, end: 9 }, 'a range set by hand is kept, empty or not');
+  assert.equal(P.createPixelProject('px', 'PX', 16, 16).frames, 1, 'a new pixel project is one frame');
 
   // ── Onion ──────────────────────────────────────────────────────────────────────────────
   let o = P.createProject('o');

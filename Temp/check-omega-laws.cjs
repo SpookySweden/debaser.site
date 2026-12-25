@@ -52,7 +52,7 @@ const LAWS = {
   still: { word: 'STILL MEANS STILL', what: "SANDBOX at 1 HOUR/S, PAUSED, hands off, TWINKLE, DUST, MOMENTS and DRIFT at 0: the share of the cells that differ four seconds later", unit: '% of the cells', most: 0.5, why: 'half a cell in a hundred: a far sun going out' },
   steady: { word: 'STEADY', what: "the ground dragged slowly: the share of its cells that change colour though the same ground is under them (TERRAIN READABLE's meter)", unit: '% of the ground', most: 5, why: "the meter's own zero is 1.3" },
   jump: { word: 'NO JUMP', what: "rolling in and out by the wheel: how much farther a thing goes in one picture than in any of the seven before and after", unit: 'cells', most: 15, why: 'the start of a turn away from a world is up to 12 (it has no easing in); what LOOK AT IT saw is 20 and more' },
-  end: { word: 'THE END', what: "stayed on in a galaxy from 0.80 of the hour and touching nothing: from 0.85, the most cells its own engine draws; at 0.93 and at 0.002 of the next cycle, the web camera's zoom, less 1", unit: 'over', most: 0, why: 'the end is seen whole, from outside' },
+  end: { word: 'THE END', what: "stayed on in a galaxy from 0.80 of the hour and touching nothing: from 0.85, the most cells its own engine draws; at 0.93, the web camera's zoom, less 1; at 0.002 of the next cycle, 1 unless you are inside its first galaxy (OPENING FROM INSIDE, Luke's yes, 2026-12-23)", unit: 'over', most: 0, why: 'the end is seen whole, from outside; the opening from inside' },
   cut: { word: 'NO CUT', what: 'down to a world\'s ground by the wheel and up again: how much more of the picture changes at once than in any of the seven pictures before and after', unit: '% of the cells', most: 40, why: "the boiling ground (STEADY's) reaches 31 today; the cut LOOK AT IT saw was 45" },
   marked: { word: 'THE BARS OF THEN', what: "the same drag back: moments whose F bar isn't marked as belonging to that moment", unit: 'moments', most: 0, why: 'a bar says which moment it is of' },
   replay: { word: 'REPLAY', what: "SANDBOX's strip dragged back from 0.30 of the hour past its own left end: moments that show the cycle before", unit: 'moments', most: 0, why: 'time run back never leaves this universe' },
@@ -118,7 +118,9 @@ function disagreements({ n, f, words, is, truth }) {
   if (truth === 'swallowed') say('you are inside a galaxy the map says is gone');
   else if (is.stage !== truth) say(`this galaxy is ${WORD[truth]}, it is shown ${WORD[is.stage]}`);
   if (words.galaxy === null) say('the corner says nothing of this galaxy');
-  if (words.galaxy !== null && !words.galaxy.includes(WORD[truth])) say(`the corner says ${words.galaxy}, the map ${WORD[truth]}`);
+  // (One not lit yet says when it does.)
+  const unlit = truth === 'unlit' && /^NO GALAXY HERE YET · ONE LIGHTS AT [\d:]+$/.test(words.galaxy ?? '');
+  if (words.galaxy !== null && !unlit && !words.galaxy.includes(WORD[truth])) say(`the corner says ${words.galaxy}, the map ${WORD[truth]}`);
   if (Math.abs((is.laidAge ?? 0) - (is.drawnAge ?? 0)) > 0.03) say(`its suns are drawn at age ${is.drawnAge}, it is ${is.laidAge}`);
   const own = yearsOf(words.galaxy);
   const all = yearsOf(/AGE ([^·]*)/.exec(words.clock ?? '')?.[1]);
@@ -249,8 +251,8 @@ async function trip(sky, one, tellAll) {
       tell('steady', cells < 1000 ? 0 : percent, !inside ? 'you are out on the web' : cells < 1000 ? 'no ground is drawn: no sun is lit yet' : '');
     });
     await ask('still', async () => {
-      const { percent } = await L.still(3600);
-      tell('still', percent, '');
+      const { percent, came } = await L.still(3600, 240, LAWS.still.most);
+      tell('still', percent, came);
     });
     await ask('dark', async () => {
       const { cells, share } = await L.dark(PAGE);
@@ -321,7 +323,7 @@ async function trip(sky, one, tellAll) {
     say({ name: nameOf(one, '0.85', 'end'), value: gone.cells, note: `in ${gone.drew} of ${gone.pictures} pictures you are still inside` });
     say({ name: nameOf(one, '0.93', 'end'), value: +(gone.zoom - 1).toFixed(3), note: gone.rung === 'galaxy' ? 'and you are still inside' : '' });
     const next = await L.stay(CYCLE + 1, 0.002, CYCLE + 1);
-    say({ name: nameOf(one, 'next', 'end'), value: +(next.zoom - 1).toFixed(3), note: `${next.rung === 'galaxy' ? 'you are still inside, ' : ''}the web is cycle ${next.n}'s, it is ${CYCLE + 1}` });
+    say({ name: nameOf(one, 'next', 'end'), value: next.rung === 'galaxy' && next.n === CYCLE + 1 ? 0 : 1, note: `${next.rung === 'galaxy' ? 'you are inside, ' : 'you are on the map, '}the web is cycle ${next.n}'s, it is ${CYCLE + 1}` });
     return;
   }
 

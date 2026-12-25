@@ -1,6 +1,7 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|dropped|edited]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt]    each plant must turn it red
+ * @serial (several claims read a clock: beside other checks on a shared machine it was red once, 24 Dec 2026, at half the speed; alone green 4 of 4)
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -8,19 +9,31 @@ const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
 let ROOT = path.join(__dirname, '..');
 const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
 const LIVE = 'app/lib/backdrops/starfieldplus/nebula/live.ts';
+const DARKER = '  const { ground, big } = how;\n  const scattered = how.scattered === true;\n  const page = ground & 0xffffff;';
 const PLANTS = {
-  jump: [LIVE, 'const SWAP = 0.7;', 'const SWAP = 0.0001;'],
-  wait: [LIVE, "    if (v.shown === null || v.risen <= 0 || (v !== round && !v.members[0].ahead)) continue;", "    if (v !== round && v.shown === null) return false;\n    if (v.shown === null || v.risen <= 0) continue;"],
-  own: [LIVE, '(Math.floor(tick / ahead) + 1) * ahead;', 'tick + ahead;'],
+  zips: [LIVE, 'c.off = off / stood.size;', 'c.off = (off / stood.size) * (1 + 3 * (how.night ?? 0)); c.e.x *= 1 + 3 * (how.night ?? 0); c.e.y *= 1 + 3 * (how.night ?? 0); c.e.z *= 1 + 3 * (how.night ?? 0);'],
+  jump: [LIVE, 'const SWAP = 0.85;', 'const SWAP = 0.0001;'],
+  wait: [LIVE, '  const seen = views.filter((v) => v !== round && v.shown !== null', '  if (views.some((v) => v !== round && v.shown === null)) return false;\n  const seen = views.filter((v) => v !== round && v.shown !== null'],
+  own: [LIVE, '(Math.floor(tick / ahead) + 1) * ahead;', 'tick + ahead * 1.07;'],
   still: [LIVE, 'if (want >= 1) newer(v, b);', 'pair.part = want;'],
   twice: [LIVE, 'const part = (end - least) / 256;', 'const part = 1;'],
-  double: [LIVE, 'const [least, end] = v === round ? [0, 256] : leftBy(round, v.members[0].stood.name);', 'const [least, end] = [0, 256];'],
-  blink: [LIVE, 'v.moved = v.of === v.shown.a ? Math.abs(out - v.out) : v.moved;', 'v.moved = Math.abs(out - v.out);'],
-  darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const page = ground & 0xffffff;', 'const page = 0;'],
+  double: [LIVE, 'const inRound = seen.filter((v) => up > 0 && (has(roundNow, v) || has(roundWas, v)));', 'const inRound = seen.filter(() => false);'],
+  blink: [LIVE, 'v.moved = v.of === v.shown.a ? Math.abs(out - v.out) / STALE : v.moved;', 'v.moved = Math.abs(out - v.out) / STALE;'],
+  darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', DARKER, DARKER.replace('ground & 0xffffff', '0')],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
+  stripes: [LIVE, 'const begun = held.row + 1 < held.turns;', 'const begun = false;'],
+  silent: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '    misses += 1;\n    level =', '    failed = true;\n    misses += 1;\n    level ='],
+  hand: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '      byHand = true;\n', '      failed = true;\n'],
+  impatient: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', "if (said.type === 'busy') return;", "if (said.type === 'busy') return lost('busy');"],
+  halt: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'folded ??= yield* foldsBySlices();', 'folded ??= foldsTable();'],
+  blackout: [LIVE, 'if (c === undefined || c.off >= 1.6 || holdsGoal(c)) return 1;', 'return 1;'],
+  again: [LIVE, '&& asMade(c, shot) &&', '&& faces(c, shot) &&'],
+  wiped: [LIVE, 'if (!kept && (how.now - v.seenAt > FORGET ||', 'if ((how.now - v.seenAt > FORGET ||'],
   behind: [LIVE, 'now.now - v.seenAt > FORGET ? 0 : 1', '1'],
-  passed: [LIVE, 'const QUICKER = 5;', 'const QUICKER = 0;'],
+  passed: [LIVE, 'const QUICKER = 4;', 'const QUICKER = 0;'],
+  // (A hole in the first, rough picture of the sky round you: one tile of its every nine is bare.)
+  gaps: [LIVE, '    shot.tiles = tiles;', '    shot.tiles = rough && round ? tiles.map((t, n) => (n % 9 === 4 ? { ...t, under: new Int32Array(t.under.length), over: new Int32Array(t.over.length) } : t)) : tiles;'],
   dropped: [LIVE, '  if (!round.here && round.risen <= 0) forget(round);', '  if (round.members.length > 0 && round.members[0].off > 0.9) forget(round);'],
   edited: ['app/lib/backdrops/cyclical/nebula-hookup.ts', '!gone(sky.sb, k)', 'how[k] !== 1'],
   slows: [LIVE, 'bands > 0 ? Array', 'false ? Array'],
@@ -29,7 +42,7 @@ const PLANTS = {
   holes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const keeps = 256 - (second >>> 24);', 'const keeps = veil === 0 ? 256 : 0;'],
   stale: [LIVE, 'return c === undefined ? 1 : Math.min(1, by(c.off) / by(shot.off));', 'return 1;'],
   undimmed: [LIVE, '  for (const d of held.dusty) {', '  for (const d of [] as Dusty[]) {'],
-  frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'shiftP += (dx * t.rx + dy * t.ry + dz * t.rz) / t.plane;', ''],
+  frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'full: how.full === true });\n  const flat = tiles[0].plane === 0;', 'full: how.full === true, Dx: 0, Dy: 0, Dz: 0 });\n  const flat = tiles[0].plane === 0;'],
 };
 if (plant !== null) {
   const [file, from, to] = PLANTS[plant];
@@ -45,6 +58,9 @@ if (plant !== null) {
 let bad = 0;
 const ok = (good, said) => { if (!good) bad += 1; console.log(`${good ? 'ok  ' : 'FAIL'} ${said}`); };
 const [W, H] = [160, 90];
+/** The clock the site's code reads: the loader's own, or while `at` is told (ms) that hour, going on as the real one does from when it was told. */
+const real = performance, CLOCK = { at: null, told: 0, tell(ms) { CLOCK.at = ms; CLOCK.told = real.now(); } };
+globalThis.__clockOfCheck = () => (CLOCK.at === null ? undefined : CLOCK.at + real.now() - CLOCK.told);
 /** A page of its own: the site's code loaded afresh, its helper answering when `serve` is called. */
 function page() {
   const L = loader(ROOT), Y = L.of('starfieldplus/nebula/live.ts'), HP = L.of('starfieldplus/nebula/helper.ts'), E = L.of('engine.ts'), LY = L.of('seeing/layers.ts');
@@ -69,7 +85,10 @@ function page() {
   Y.standNebulae(p.sky, () => ({ f: p.f, clouds: p.stood }));
   p.how = { eye, inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false };
   p.px = new Uint32Array(W * H);
-  p.draw = (dt = 1 / 60) => { p.now += dt; const was = p.px; p.px = new Uint32Array(W * H); p.said = Y.drawNebulae(p.sky, p.px, W, H, p.camera, { ...p.how, now: p.now }); let n = 0; for (let k = 0; k < was.length; k += 1) if (was[k] !== p.px[k]) n += 1; return n / (W * H); };
+  // (How much of the picture is another than a picture ago: a cell that goes over to another ink counts whole, from `WHOLE` of 765 up; one that is a little brighter or darker, by how much. Till 2026-12-23 any change at all
+  // counted whole: right while a picture gave way cell by cell, each at once; now it does so in brightness, and every lit cell of the rows gone over changes by a hair. By this the same pictures come to a sixth of what they did, so the limits are a third to a fifth of what they were.)
+  const WHOLE = 60, much = (a, b) => (a === b ? 0 : Math.min(1, (Math.abs((a & 255) - (b & 255)) + Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)) + Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255))) / WHOLE));
+  p.draw = (dt = 1 / 60) => { p.now += dt; const was = p.px; p.px = new Uint32Array(W * H); p.said = Y.drawNebulae(p.sky, p.px, W, H, p.camera, { ...p.how, now: p.now }); let n = 0; for (let k = 0; k < was.length; k += 1) n += much(was[k], p.px[k]); return n / (W * H); };
   /** Drawn, the helper answering, till nothing more is asked. */
   p.settle = () => { let most = 0; for (let k = 0; k < 900; k += 1) { most = Math.max(most, p.draw()); p.serve(); } return most; };
   p.lit = () => p.px.reduce((n, c) => n + Number(c !== 0), 0) / (W * H);
@@ -78,12 +97,59 @@ function page() {
 { const p = page(); p.Y.NEBULAE.on = false; p.draw(); ok(p.said === false && p.starts === 0 && p.lit() === 0, 'switched off: it draws nothing, starts no helper, and says so'); ok(/export const NEBULAE = \{ on: (true|false)( as boolean)? \};/.test(fs.readFileSync(path.join(ROOT, LIVE), 'utf8')), 'one switch'); }
 const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 { const p = on(); p.HP.nebulaThread.start = null; p.draw(); ok(p.said === false, 'no helper on this machine: it says so, and the old clouds are drawn'); }
-{ const p = on(); p.broken = true; p.draw(); p.draw(); const first = p.said; p.broken = false; p.draw(); ok(first === false && p.said === false, 'a helper that fails: the old clouds, for good'); }
+/** The page for so many seconds, by a helper so many times slower than this machine (`slow`; 0: it takes what it is told and never says a word), from the hour `heals` on as quick as this one. */
+function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
+  const before = p.HP.nebulaThread.start; let hand = null;
+  p.HP.nebulaThread.start = () => {
+    p.starts += 1;
+    let free = p.now * 1000, begun = real.now(); const line = [], said = [], by = () => (p.now >= heals ? 1 : slow);
+    const helper = p.HP.makeHelper((m) => (p.busy = (p.busy ?? 0) + Number(m.type === 'busy')) >= 0 && said.push({ m, at: free + (real.now() - begun) * by() }), () => free + (real.now() - begun) * by());
+    const it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => line.push(structuredClone(m)), terminate() { if (hand === mine) hand = null; it.onmessage = null; } };
+    // (It works in its own time: what it is told while it is at a piece it hears after that; what it says is heard when it has said it.)
+    const mine = () => { const now = p.now * 1000; if (by() === 0) return; free = Math.max(free, now - 17); while (free < now && (line.length > 0 || helper.more())) { begun = real.now(); if (line.length > 0) helper.take(line.shift()); else helper.goOn(); free += (real.now() - begun) * by(); } while (said.length > 0 && said[0].at <= now) it.onmessage?.({ data: said.shift().m }); };
+    hand = mine; return it;
+  };
+  const seen = { old: 0, first: null, most: 0, longest: 0 }, from = p.now;
+  while (p.now - from < seconds) {
+    CLOCK.tell((p.now + 1 / 60) * 1000); const t = real.now(), most = p.draw(); seen.longest = Math.max(seen.longest, real.now() - t); seen.most = Math.max(seen.most, most);
+    if (p.said === false) seen.old += 1; if (seen.first === null && p.lit() > 0.02) seen.first = p.now - from;
+    hand?.(); each(p);
+  }
+  CLOCK.at = null; p.HP.nebulaThread.start = before; return seen;
+}
+{ // A helper that is only slow is never taken for a dead one: ten times as slow, and thirty, your clouds come, and not one picture has the old ones (cycle 463 of SHIPPER's ride, 2026-12-24: the old ones for three minutes).
+  // (`soon`: twice what it takes on a machine that has nothing else to do; this one may be at three other checks.)
+  for (const [slow, soon] of [[10, 14], [30, 40]]) { const p = on(), s = lived(p, 90, { slow }); ok(s.old === 0 && s.first !== null && s.first < soon && p.starts === 1 && (slow < 30 || p.busy > 0), `a helper ${slow} times as slow as this machine: the cloud is there after ${s.first?.toFixed(1)} s (${soon} allowed), ${s.old} pictures of the old ones in a minute and a half, ${p.starts} helper started, ${p.busy} times it said it was at it still; asked for ${p.Y.NEBULAE_SEEN.less} of the dots by then`); }
+}
+{ // One that never says a word: asked again after a pause, and again, then the page's own hand, a slice of each picture; and once helpers are well again, one of them.
+  const p = on(), whys = []; let last = ''; const s = lived(p, 330, { slow: 0, heals: p.now + 150, each: () => { const { why } = p.Y.NEBULAE_SEEN; if (why !== last) whys.push([p.now, (last = why)]); } });
+  ok(s.old === 0 && s.first !== null && s.first < 120, `a helper that never says a word: ${s.old} pictures of the old clouds; the page's own is up after ${s.first?.toFixed(1)} s (120 allowed), by itself and small`);
+  ok(/^a helper again/.test(last) && p.Y.NEBULAE_SEEN.less > 0.25 && p.starts >= 4, `once helpers are well again it is asked again: ${p.starts} started in all; ${whys.map(([at, why]) => `${(at - 100).toFixed(0)} s "${why}"`).join('; ')}`);
+}
+{ // How long a slice of the page's own hand is (it should end at 2 ms, and can only end where a piece of the work does): on a fresh page, with nothing made and nothing of the code made fast.
+  // (Up to three times, and the best counts: what is slow of itself is slow every time, a pause of the machine is not. SHIPPER, 2026-12-24: alone on a machine it was red by one such pause.)
+  const once = () => {
+    const p = on(), K = p.L.of('starfieldplus/nebula/kept.ts'), t = []; let tiles = null;
+    const mine = p.HP.makeHelper((m) => { if (m.type === 'seen') tiles = m.tiles; }, () => performance.now(), true);
+    mine.take({ type: 'look', id: 1, parts: [{ block: { name: 'a', side: 32, making: p.stood[0].making }, age: 0.4, on: [true], x: 0, y: 0.13, z: -1.73, size: 1 }], frames: [K.outside(0, 0.13, -1.73, 45)], inks: { eye: p.how.eye, ground: p.how.ground, expose: 1 }, long: 1 });
+    CLOCK.tell(1e6); while (mine.more()) { const a = real.now(); mine.goOn(2); t.push(real.now() - a); } CLOCK.at = null;
+    const order = [...t].sort((a, b) => a - b), near = order[Math.floor(t.length * 0.95)] ?? 0, most = order.at(-1) ?? 0;
+    return { good: tiles !== null && t.length > 20 && near < 4 && most < 12, said: `${t.length} slices, nineteen in twenty within ${near.toFixed(1)} ms, the longest ${most.toFixed(1)} (the ${t.indexOf(most) + 1}th)` };
+  };
+  const tries = [once()]; while (tries.length < 3 && !tries.at(-1).good) tries.push(once());
+  ok(tries.at(-1).good, `the page's own hand, from nothing: a cloud made and looked at in slices (2 ms asked; nineteen in twenty within 4 and the longest 12 allowed, in one of three tries): ${tries.map((q) => q.said).join('; again: ')}`);
+}
+{ // One that cannot even be told anything: the page's own hand, the same.
+  const p = on(); p.broken = true; const s = lived(p, 1, { slow: 1 }); ok(s.old === 0, 'a second with a quick helper: no old clouds');
+  const q = on(); q.HP.nebulaThread.start = () => { q.starts += 1; throw new Error('gone'); }; const start = q.HP.nebulaThread.start; let [old, first] = [0, null]; const from = q.now;
+  while (q.now - from < 40) { CLOCK.tell((q.now + 1 / 60) * 1000); q.HP.nebulaThread.start = start; q.draw(); if (q.said === false) old += 1; if (first === null && q.lit() > 0.02) first = q.now - from; }
+  CLOCK.at = null; ok(old === 0 && first !== null && first < 30 && q.starts === 3, `a helper that cannot be started: ${q.starts} times tried, no old clouds, the page's own up after ${first?.toFixed(1)} s (30 allowed)`);
+}
 { // Nothing waits.
   const p = on(); let still = true; for (let k = 0; k < 120; k += 1) { p.draw(); still &&= p.said === true && p.lit() === 0; }
   ok(still && p.posted > 0 && p.posted <= 3, `a helper that has not answered yet: the page goes on, and has asked ${p.posted} times, not every picture`);
-  p.serve(1); const most = Math.max(...Array.from({ length: 120 }, () => p.draw())); ok(p.lit() > 0.1 && most < 0.06, `then it comes up: ${(p.lit() * 100).toFixed(0)}% of the cells, never more than ${(most * 100).toFixed(1)}% new in a picture`);
-  const later = p.settle(); ok(later < 0.06, `and sharpens, never more than ${(later * 100).toFixed(1)}% in a picture`);
+  p.serve(1); const most = Math.max(...Array.from({ length: 120 }, () => p.draw())); ok(p.lit() > 0.1 && most < 0.02, `then it comes up: ${(p.lit() * 100).toFixed(0)}% of the cells, never more than ${(most * 100).toFixed(1)}% new in a picture`);
+  const later = p.settle(); ok(later < 0.02, `and sharpens, never more than ${(later * 100).toFixed(1)}% in a picture`);
   // Against every cell looked at afresh, from the same place.
   const V = p.L.of('starfieldplus/nebula/volume.ts'), M = p.L.of('starfieldplus/nebula/makers.ts'), D = p.L.of('../../../Temp/NEBULAE/place.ts');
   const { stood: [s] } = p, v = V.finish(M.makeNebula({ ...s.making, side: 96 })); V.finish(V.lightVolume(v, p.f));
@@ -94,18 +160,27 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   p.camera = { ...p.camera, x: 14 }; p.draw(); const moved = apart(p.px, fresh()), out = apart(p.px, (() => { const q = p.camera; p.camera = { ...q, x: 0 }; const f = fresh(); p.camera = q; return f; })());
   ok(moved < 0.3 && moved < out, `a step aside, before a new one has come: ${(moved * 100).toFixed(1)}% from the truth there (unmoved it would be ${(out * 100).toFixed(1)}%)`);
   // (After a quick move the new one comes five times as fast, in a seventh of a second: an eighth of its cells a picture at the most.)
-  const rest = p.draw(), swap = p.settle(); ok(rest < 0.12 && swap < 0.1 && apart(p.px, fresh()) < 0.12, `come to rest, its big dots are fine ones again (${(rest * 100).toFixed(1)}% of the cells, once), and the new one takes its place, never more than ${(swap * 100).toFixed(1)}% in a picture`);
-  const posted = p.posted; for (let k = 0; k < 300; k += 1) p.draw(); ok(p.posted === posted, 'standing still, nothing more is asked');
+  const rest = p.draw(), swap = p.settle(); ok(rest < 0.05 && swap < 0.05 && apart(p.px, fresh()) < 0.12, `come to rest, its big dots are fine ones again (${(rest * 100).toFixed(1)}% of the cells, once), and no more than ${(swap * 100).toFixed(1)}% in a picture after`);
+  const posted = p.posted; let rests = 0; for (let k = 0; k < 300; k += 1) { p.draw(); rests = Math.max(rests, p.Y.NEBULAE_SEEN.cells); }
+  ok(p.posted === posted, 'standing still, nothing more is asked');
+  // A longer step: now a new picture does come. (The first ten pictures are the big dots made fine again. The new one was seen from elsewhere: it has not moved on the screen. Taken for a move, every row was gone over
+  // at once: a blink while each cell changed whole; since they change in brightness, four times the work of a picture at rest, just as it has two to draw. Till 2026-12-23 this was asked after the short step, where none comes.)
+  const { looks } = p.Y.NEBULAE_SEEN; p.camera = { ...p.camera, x: 44 }; for (let k = 0; k < 10; k += 1) { p.draw(); p.serve(); }
+  let [much_, laid] = [0, 0]; for (let k = 0; k < 600; k += 1) { much_ = Math.max(much_, p.draw()); laid = Math.max(laid, p.Y.NEBULAE_SEEN.cells); p.serve(); }
+  const came = p.Y.NEBULAE_SEEN.looks - looks, off = apart(p.px, fresh());
+  ok(came > 0 && much_ < 0.05 && off < 0.12, `a longer step: ${came} new pictures come, never more than ${(much_ * 100).toFixed(1)}% of the picture new at once, and then it is ${(off * 100).toFixed(1)}% from the truth there`);
+  ok(laid < rests * 3, `and never more than ${(laid / rests).toFixed(1)} times the cells gone over that are at rest (3 allowed: two pictures, a quarter of the rows of each)`);
 }
 { // It changes while you watch, as smoothly at any pace of pictures, and the same for everyone.
   const run = (fps, lag, seconds, goes = 0.3) => { const p = on(); p.settle(); const first = p.px; let most = 0; let waits = []; const steps = Math.round(seconds * fps); for (let k = 1; k <= steps; k += 1) { p.f = 0.4 + (goes * k) / steps; most = Math.max(most, p.draw(1 / fps)); if (p.line.length > 0 && waits.length === 0) waits = [k + lag * fps]; if (waits[0] <= k) { p.serve(1); waits = []; } } const share = most; p.f = 0.4 + goes; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); } let n = 0; for (let k = 0; k < first.length; k += 1) n += Number(first[k] !== p.px[k]); return { p, most: share, changed: n / first.length }; };
   const a = run(60, 0.05, 20), b = run(25, 0.4, 20);
-  ok(a.changed > 0.1 && a.most < 0.05, `a third of its life in 20 s: ${(a.changed * 100).toFixed(0)}% of the cells are others by the end, never more than ${(a.most * 100).toFixed(1)}% in a picture`);
-  ok(b.most < 0.12, `on a machine with 25 pictures a second and a helper that takes 0.4 s: never more than ${(b.most * 100).toFixed(1)}%`);
+  ok(a.changed > 0.1 && a.most < 0.01, `a third of its life in 20 s: ${(a.changed * 100).toFixed(0)}% of the cells are others by the end, never more than ${(a.most * 100).toFixed(1)}% in a picture`);
+  ok(b.most < 0.02, `on a machine with 25 pictures a second and a helper that takes 0.4 s: never more than ${(b.most * 100).toFixed(1)}%`);
   // (As fast as it goes at CYCLE 10; the slow one goes by twos: stopped at a tick they share, 216, and between two.)
   const apartAt = (tick) => { const [c, d] = [run(60, 0.05, 13, tick / 512 - 0.4), run(25, 0.4, 13, tick / 512 - 0.4)]; let n = 0; for (let k = 0; k < c.p.px.length; k += 1) n += Number(c.p.px[k] !== d.p.px[k]); return [n, c.changed]; };
+  // (13% between two since NEBULA LOOK, 10 before: a cloud now covers more of the view, so more cells can be on their way from one tick to the next.)
   const [shared, between] = [apartAt(216), apartAt(214.5)];
-  ok(shared[0] === 0 && shared[1] > 0.01 && between[0] < 0.1 * W * H, `at CYCLE 10's pace a quick machine and a slow one show the same picture: ${shared[0]} cells differ at a tick they share, ${((100 * between[0]) / (W * H)).toFixed(1)}% between two`);
+  ok(shared[0] === 0 && shared[1] > 0.01 && between[0] < 0.13 * W * H, `at CYCLE 10's pace a quick machine and a slow one show the same picture: ${shared[0]} cells differ at a tick they share, ${((100 * between[0]) / (W * H)).toFixed(1)}% between two`);
 }
 { // Motion off.
   const p = on(); p.how.still = true; p.settle(); let [n, frames] = [0, 0]; for (let k = 1; k <= 180; k += 1) { p.f = 0.4 + (k * 3) / 180 / p.Y.TICKS; if (p.draw() > 0) n += 1; frames += 1; p.serve(); } ok(n === 0, `motion off: three steps of its life go by and ${n} of ${frames} pictures differ from the last`);
@@ -113,18 +188,26 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 }
 { // A tab that slept an hour; a cloud that goes.
   const p = on(); p.settle(); const posted = p.posted; p.now += 3600; p.f = 0.8; const back = p.draw(); ok(p.posted - posted <= 2 && back < 0.03, `back after an hour asleep: ${p.posted - posted} asked, ${(back * 100).toFixed(1)}% changed in the first picture`);
-  p.settle(); p.stood = []; let most = 0; for (let k = 0; k < 200; k += 1) most = Math.max(most, p.draw()); ok(p.lit() === 0 && most < 0.06, `a cloud that is gone goes softly: never more than ${(most * 100).toFixed(1)}% in a picture`); }
+  p.settle(); p.stood = []; let most = 0; for (let k = 0; k < 200; k += 1) most = Math.max(most, p.draw()); ok(p.lit() === 0 && most < 0.03, `a cloud that is gone goes softly: never more than ${(most * 100).toFixed(1)}% in a picture`); }
 { // From outside to within.
   const p = on(); p.settle(); let [most, least] = [0, 1]; for (let k = 0; k < 480; k += 1) { p.camera = { ...p.camera, z: -260 + k * 0.5 }; most = Math.max(most, p.draw()); least = Math.min(least, p.lit()); if (k % 6 === 0) p.serve(1); } p.settle(); ok(least > 0.1 && p.lit() > 0.3, `flown into in 8 s: there all the way (never under ${(least * 100).toFixed(0)}% of the cells)`); }
 { // Flown right into before the sky round you has come: the flat picture from outside lies behind you, and what is still left to it is bare; so that is soon over.
-  const p = on(); p.camera = { ...p.camera, y: 0 }; p.settle(); p.camera = { ...p.camera, z: 40 }; for (let k = 0; k < 10; k += 1) p.draw(); const bare = p.lit(), shares = [];
-  for (let k = 0; k < 200; k += 1) { p.draw(); if (k % 10 === 0) p.serve(1); shares.push(p.lit()); } p.settle(); const whole = p.lit(), from = shares.findIndex((l) => l > bare + 0.02), to = shares.findIndex((l) => l > whole * 0.95);
-  ok(p.Y.NEBULAE_SEEN.within === 1 && bare < whole * 0.5 && from >= 0 && to - from <= 24, `past the picture from outside, the sky round you is whole ${to - from} pictures after it begins to come (from ${(bare * 100).toFixed(0)}% of the cells to ${(whole * 100).toFixed(0)}%)`);
+  // (Asked by patches of five cells, not by counting lit cells: the first picture is a rough one, and a fine one shows faint cells it has not. What it must have is the finished one's shape, with no hole.)
+  const into = () => { const p = on(); p.camera = { ...p.camera, y: 0 }; p.settle(); p.camera = { ...p.camera, z: 40 }; for (let k = 0; k < 10; k += 1) p.draw(); return { p, bare: p.lit() }; };
+  const patches = (px) => { const out = []; for (let y = 0; y < H; y += 5) for (let x = 0; x < W; x += 5) { let n = 0; for (let j = 0; j < 5; j += 1) for (let i = 0; i < 5; i += 1) n += Number(px[(y + j) * W + x + i] !== 0); out.push(n / 25); } return out; };
+  // The first picture alone: nothing more is answered once it begins to come.
+  const one = into(); let [from, answers] = [-1, 0]; for (let k = 0; k < 200; k += 1) { one.p.draw(); if (from < 0 && one.p.lit() > one.bare + 0.02) from = k; if (from < 0 && k % 10 === 0) { one.p.serve(1); answers += 1; } }
+  const first = patches(one.p.px), clear = first.filter((n) => n >= 0.3).length, two = into(); let to = -1;
+  for (let k = 0; k < 200; k += 1) { two.p.draw(); if (k % 10 === 0 && answers > 0) { two.p.serve(1); answers -= 1; } const now = patches(two.p.px); if (to < 0 && first.every((n, at) => n < 0.3 || now[at] >= n * 0.6)) to = k; }
+// (Asked of each patch with the eight round it: an edge may lie a little elsewhere in a rough picture, and a hole is bare all over.)
+  one.p.settle(); const wide = W / 5, round = (of) => of.map((_, at) => { let [n, m] = [0, 0]; for (const p of [-1, 0, 1]) for (const q of [-1, 0, 1]) { const [x, y] = [(at % wide) + p, Math.floor(at / wide) + q]; if (x >= 0 && x < wide && y >= 0 && y < H / 5) { n += of[y * wide + x]; m += 1; } } return n / m; }), done = round(patches(one.p.px)), rough = round(first), full = done.filter((n) => n >= 0.25).length, holes = done.filter((n, at) => n >= 0.25 && rough[at] < n * 0.3).length;
+  ok(one.p.Y.NEBULAE_SEEN.within === 1 && one.bare < 0.5 * one.p.lit() && clear > 40 && from >= 0 && to >= from && to - from <= 24, `past the picture from outside, the first of the sky round you is all there ${to - from} pictures after it begins to come (${clear} patches of it)`);
+  ok(full > 60 && holes === 0, `and it has the finished one's shape: ${holes} of the ${full} places that are lit when it is done are bare in it`);
 }
 { // A flight out of a cloud and away, and one in, the helper slow: from one picture to the next its light changes no more than the camera's own move makes it, every line of sight worked out afresh at both places.
   const V = loader(ROOT), VO = V.of('starfieldplus/nebula/volume.ts'), MA = V.of('starfieldplus/nebula/makers.ts'), PL = V.of('../../../Temp/NEBULAE/place.ts');
-  const excess = (z0, z1) => {
-    const p = on(); p.camera = { ...p.camera, y: 6, z: z0 }; p.settle(); const { stood: [s] } = p, v = VO.finish(MA.makeNebula({ ...s.making, side: 56 })); VO.finish(VO.lightVolume(v, p.f));
+  const excess = (z0, z1, to) => {
+    const p = on(); p.how.to = to; p.camera = { ...p.camera, y: 6, z: z0 }; p.settle(); const { stood: [s] } = p, v = VO.finish(MA.makeNebula({ ...s.making, side: 56 })); VO.finish(VO.lightVolume(v, p.f));
     const patches = (px) => { const q = new Float32Array(20 * 11); for (let y = 0; y < 88; y += 1) for (let x = 0; x < W; x += 1) { const c = px[y * W + x]; q[(y >> 3) * 20 + (x >> 3)] += ((c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) / 64; } return q; }, far = (a, b) => a.reduce((sum, c, n) => sum + Math.abs(c - b[n]), 0) / a.length;
     let [kept, fresh, most, due, whole] = [null, null, 0, -1, 0];
     for (let k = 0; k <= 100; k += 1) {
@@ -135,53 +218,81 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
     return most / whole;
   };
   const [out, into] = [excess(-40, -520), excess(-520, -40)]; ok(out < 0.065 && into < 0.065, `a flight out of a cloud and one into it: a picture changes by at the most ${(out * 100).toFixed(1)}% and ${(into * 100).toFixed(1)}% of the cloud's light more than the camera's own move makes it`);
+  // (The page always says which star you go to, `draw-gas.ts`, and pictures are made ready along the line to it: the flight above is of a page that does not know.)
+  const star = { x: 0, y: 6, z: -36 }, [from, toward] = [excess(-40, -520, star), excess(-520, -40, star)]; ok(from < 0.065 && toward < 0.065, `the same flights from and to a star the page has named: by at the most ${(from * 100).toFixed(1)}% and ${(toward * 100).toFixed(1)}%`);
 }
-{ // Flown into faster than the helper can look: what was seen from outside dims as you come in, whole, before anything new has come.
+{ // NIGHT (Luke, 2026-12-23: "they are really buggy and zip around as you zoom"): as you near a star no cloud moves and none shrinks: it is the same outline, only fainter.
+  const p = on(); p.settle(); const sum = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), day = p.px, lightOf = (px) => px.reduce((n, c) => n + sum(c), 0); let [most, was] = [0, lightOf(day)];
+  for (let k = 1; k <= 60; k += 1) { p.how.night = k / 60; p.draw(); const now = lightOf(p.px); most = Math.max(most, Math.abs(now - was) / lightOf(day)); was = now; } p.settle();
+  let [other, all] = [0, 0]; for (let k = 0; k < day.length; k += 1) { const [a, b] = [day[k] !== 0, p.px[k] !== 0]; all += Number(a); other += Number(a !== b); }
+  ok(all > 1000 && other < all * 0.01 && was < lightOf(day) * 0.75 && most < 0.03, `night comes at a star: the cloud keeps its place and its size (${other} of its ${all} cells come or go), and ${((100 * was) / lightOf(day)).toFixed(0)}% of its light, never more than ${(most * 100).toFixed(1)}% less in a picture`);
+}
+{ // Flown into faster than the helper can look: what was seen from outside dims as you come in, whole, before anything new has come. (To under 0.8 since NEBULA LOOK, 0.6 before: a cloud is hardly dimmer inside now.)
   const p = on(); p.camera = { ...p.camera, z: -400 }; p.settle(); const ground = p.how.ground & 255, lit = () => { let [n, sum] = [0, 0]; for (const c of p.px) if (c !== 0) { n += 1; sum += Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255); } return [n / p.px.length, sum / Math.max(1, n)]; };
-  const [, before] = lit(); p.camera = { ...p.camera, z: -150 }; const looks = p.Y.NEBULAE_SEEN.looks; p.draw(); const [cells, after] = lit(); ok(p.Y.NEBULAE_SEEN.looks === looks && after < before * 0.6 && after > ground && cells > 0.5, `at its skin with only the picture from far off: ${((100 * after) / before).toFixed(0)}% as bright a cell as it was, and whole (${(100 * cells).toFixed(0)}% of the cells)`);
+  const [, before] = lit(); p.camera = { ...p.camera, z: -150 }; const looks = p.Y.NEBULAE_SEEN.looks; p.draw(); const [cells, after] = lit(); ok(p.Y.NEBULAE_SEEN.looks === looks && after < before * 0.8 && after > ground && cells > 0.5, `at its skin with only the picture from far off: ${((100 * after) / before).toFixed(0)}% as bright a cell as it was, and whole (${(100 * cells).toFixed(0)}% of the cells)`);
 }
 { // The machine sleeps with a look out, and its timer wakes before the answer.
   const p = on(); let ran = null; const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms) => { ran = f; return real(() => {}, 0); }; let got = 0;
   try { const h = p.HP.createHelper(p.worker, { now: () => 0 }); h.deal({ field: { kind: 'spiral', seed: 1, radius: 900, stage: 'young' }, suns: [], from: 0.2, to: 0.6, lives: [], seed: 1 }, () => { got += 1; }); ran(); p.serve(); } finally { globalThis.setTimeout = real; }
   ok(got === 1, `an answer still out when the helper would have been let go: ${got} of 1 came`);
 }
+{ // At rest at a star just outside a cloud, looking along its side, and then with your back to it: its two pictures for the way out are made once, and not over and over (a review found both, 2026-12-23).
+  const asks = (turn) => { const p = on(); p.how.to = { x: 0, y: 0, z: -180 }; const [s, c] = [Math.sin(turn), Math.cos(turn)]; p.camera = { ...p.camera, x: 0, y: 0, z: -180, fx: s, fz: c, rx: c, rz: -s }; for (let k = 0; k < 1500; k += 1) { p.draw(1 / 20); p.serve(); } const { posted } = p; for (let k = 0; k < 600; k += 1) { p.draw(1 / 20); p.serve(); } return p.posted - posted; };
+  const [side, back] = [asks(Math.PI / 2), asks(Math.PI)]; ok(side <= 2 && back <= 2, `half a minute more at rest beside a cloud: ${side} pictures asked looking along its side, ${back} with your back to it`);
+}
 { // Come into a dark cloud: while its own picture gives way to the sky round you, a sun behind it is never dimmed twice.
   const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, y: 0, z: -205 }; p.settle();
   const all = () => { let sum = 0; for (let y = 5; y < H; y += 6) for (let x = 5; x < W; x += 6) sum += p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 900); return sum; };
-  p.camera = { ...p.camera, z: -190 }; let least = Infinity; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); least = Math.min(least, all()); } const then = all(); ok(p.Y.NEBULAE_SEEN.within === 1 && least > then * 0.9, `as a cloud becomes the sky round you, the suns behind it keep at the least ${((100 * least) / then).toFixed(0)}% of what they have after`);
+  // (And after it about what its own picture alone leaves them from the same place: that picture stays ready beside the sky round you, and one that went on dimming would dim all through the change and after it alike.)
+  p.camera = { ...p.camera, z: -190 }; p.draw(); const first = all(); let least = Infinity; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); least = Math.min(least, all()); } const then = all(); ok(p.Y.NEBULAE_SEEN.within === 1 && least > then * 0.9 && then > first * 0.85, `as a cloud becomes the sky round you, the suns behind it keep at the least ${((100 * least) / then).toFixed(0)}% of what they have after, and after it ${((100 * then) / first).toFixed(0)}% of what its own picture alone left them there`);
 }
 { // Come into a bright cloud from its skin: while one picture of it gives way to the other it is never brighter than before or after.
   const p = on(); p.camera = { ...p.camera, y: 0, z: -205 }; p.settle(); const light = () => p.px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0);
   const before = light(); p.camera = { ...p.camera, z: -190 }; let most = 0; for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); most = Math.max(most, light()); } const after = light(); ok(p.Y.NEBULAE_SEEN.within === 1 && most < Math.max(before, after) * 1.12, `as a cloud becomes the sky round you it is at the most ${((100 * most) / Math.max(before, after)).toFixed(0)}% as bright as before or after`);
 }
 { // In it, a quick turn that slows: its big dots give way to fine ones, and no one picture is darker or brighter than those before and after it.
-  const p = on(); p.camera = { ...p.camera, x: 20, y: 0, z: -40 }; p.settle(); const light = () => p.px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0);
+  // (Asked of a picture that is all dots of two tones, as they all were till NEBULA LOOK: of its clear steps hardly any light hangs on which rows are gone over.)
+  const p = on(); Object.assign(p.L.of('starfieldplus/nebula/kept.ts').INK, { tones: 10, clear: 0 }); p.camera = { ...p.camera, x: 20, y: 0, z: -40 }; p.settle(); const light = () => p.px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0);
   const look = (yaw, pitch) => { const [s, c, u, d] = [Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch)]; p.camera = { ...p.camera, fx: s * d, fy: u, fz: c * d, rx: c, ry: 0, rz: -s, ux: -s * u, uy: d, uz: -c * u }; };
   let [pitch, most, slowed, was, lights] = [0, 0, 0, 0, [light(), light()]];
   for (let k = 0; k < 480; k += 1) { const by = 2.4 * Math.cos(k / 14); slowed += Number(was > 1.4 && Math.abs(by) <= 1.4); was = Math.abs(by); pitch += by / p.camera.focal; look(0.4, pitch); p.draw(); if (k % 9 === 0) p.serve(1); lights = [...lights.slice(-2), light()]; if (k > 1) most = Math.max(most, Math.abs(lights[1] - (lights[0] + lights[2]) / 2) / lights[1]); }
-  ok(p.Y.NEBULAE_SEEN.within === 1 && slowed >= 10 && most < 0.03, `inside, a quick turn slows ${slowed} times: no picture is out by more than ${(most * 100).toFixed(1)}% of its light from the two beside it`);
+  ok(p.Y.NEBULAE_SEEN.within === 1 && slowed >= 10 && most < 0.015, `inside, a quick turn slows ${slowed} times: no picture is out by more than ${(most * 100).toFixed(1)}% of its light from the two beside it`);
 }
 { // The making rests while it is told to, and goes on after.
   const p = on(), said = [], h = p.HP.makeHelper((m) => said.push(m.type), () => 0); h.take({ type: 'make', id: 1, block: { name: 'q', side: 16, making: p.stood[0].making } }); h.take({ type: 'hush', on: true }); const idle = !h.more(); for (let k = 0; k < 50; k += 1) h.goOn(); const none = said.length; h.take({ type: 'hush', on: false }); for (let k = 0; k < 400 && h.more(); k += 1) h.goOn();
   ok(idle && none === 0 && said.join() === 'made', `told to rest, the helper makes nothing (${none} made), and then goes on (${said.join()})`);
 }
-{ // A sun behind the dust is dimmed by it, one before it is not.
-  const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, z: -420, y: 0 }; p.settle();
-  let [behind, front, edge] = [1, 1, 1]; for (let y = 10; y < H - 10; y += 2) for (let x = 20; x < W - 20; x += 2) { behind = Math.min(behind, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 900)); front = Math.min(front, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 100)); edge = Math.min(edge, p.Y.throughNebulae(p.sky, W, H, 1, y + 0.5, 900)); }
+{ // Turning at a pace just between two of the paces its rows are gone over at, quicker and slower by turns: every row is still gone over (every sixth was not, and stood there as level stripes: SHIPPER, 2026-12-24).
+  const p = on(); p.camera = { ...p.camera, y: 0 }; p.settle(); let turn = 0; const face = () => { const [s, c] = [Math.sin(turn), Math.cos(turn)]; p.camera = { ...p.camera, fx: s, fz: c, rx: c, rz: -s }; };
+  for (let k = 0; k < 90; k += 1) { turn += (k % 2 === 0 ? 0.42 : 0.56) / p.camera.focal; face(); p.draw(); }
+  const seen = p.px; p.draw(0.2); const whole = p.px; let [worst, lit] = [0, 0];
+  for (let y = 0; y < H; y += 1) { let [apart, all] = [0, 0]; for (let x = 0; x < W; x += 1) { const [a, b] = [seen[y * W + x], whole[y * W + x]]; if (a === 0 && b === 0) continue; all += 1; apart += Number((a === 0) !== (b === 0)); } if (all > 8) { lit += 1; worst = Math.max(worst, apart / all); } }
+  ok(lit > 30 && worst < 0.35, `turning between two paces for a second and a half, no row is left behind: in the worst of ${lit} rows ${(worst * 100).toFixed(0)}% of the cloud's cells are lit where it is not any more, or not yet (35 allowed)`);
+}
+{ // Through a dark cloud on your way to a star far beyond it, with only its picture from outside: what is behind you hides nothing, and what is right before your eye next to nothing.
+  const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.how.to = { x: 0, y: 0, z: 4000 }; p.camera = { ...p.camera, y: 0, z: -400 }; p.settle();
+  const seen = () => { p.draw(); let [sum, n] = [0, 0]; for (let y = 5; y < H; y += 6) for (let x = 5; x < W; x += 6) { sum += p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 4000); n += 1; } return sum / n; };
+  p.camera = { ...p.camera, z: -170 }; const before = seen(); let amid = 1; for (const z of [-90, -75, -60]) { p.camera = { ...p.camera, z }; amid = Math.min(amid, seen()); }
+  // (Asked where its picture is still before you: past its middle it is behind you, and nothing is laid.)
+  ok(p.Y.NEBULAE_SEEN.sky === false && before < 0.75 && amid > before * 1.1, `through a dark cloud to a star beyond it: the sky before you keeps ${(before * 100).toFixed(0)}% of its light just outside it, and no less than ${(amid * 100).toFixed(0)}% on the way to its middle`);
+}
+{ // A sun behind the dust is dimmed by it, one before it is not. (From six of its sizes off, 2.8 till 2026-12-24: a dark cloud you stand close to you see into, so it is paler there.)
+  const p = on(); p.stood = p.stood.map((s) => ({ ...s, making: { ...s.making, kind: 'dark', lamps: [] }, on: [], changes: false })); p.camera = { ...p.camera, z: -900, y: 0 }; p.settle();
+  let [behind, front, edge] = [1, 1, 1]; for (let y = 10; y < H - 10; y += 2) for (let x = 20; x < W - 20; x += 2) { behind = Math.min(behind, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 1800)); front = Math.min(front, p.Y.throughNebulae(p.sky, W, H, x + 0.5, y + 0.5, 100)); edge = Math.min(edge, p.Y.throughNebulae(p.sky, W, H, 1, y + 0.5, 1800)); }
   ok(behind < 0.2 && front === 1 && edge === 1, `a sun behind a dark cloud keeps ${(behind * 100).toFixed(0)}% of its light at the least, one before it ${front * 100}%, one beside it ${edge * 100}%`);
   // From within, the one sky round you: asked of it is what is drawn from it.
-  p.camera = { ...p.camera, z: -60 }; let [asked, drawn2, n] = [0, 0, 0]; const T = p.L.of('starfieldplus/nebula/kept.ts'), c = p.camera, frames = T.within(() => 60).map((f, k) => ({ ...f, over: new Int32Array(3600).fill(((k * 4 + 7) << 24) | 1), under: new Int32Array(3600) })), sheet = new Int32Array(W * H);
-  const own = frames.map((f, k) => ({ ...f, over: new Int32Array(3600).fill(k + 1), under: new Int32Array(3600).fill(k + 1) })), cam = { ...c, x: 0, y: 0, z: 0 }; T.lay(sheet, W, H, cam, own, 0, 0, 0, 0, 256);
+  p.camera = { ...p.camera, z: -60 }; let [asked, drawn2, n] = [0, 0, 0]; const T = p.L.of('starfieldplus/nebula/kept.ts'), c = p.camera, frames = T.within(() => 60).map((f, k) => ({ ...f, near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(f.w * f.h).fill(((k * 4 + 7) << 24) | 1), under: new Int32Array(f.w * f.h) })), sheet = new Int32Array(W * H);
+  const own = frames.map((f, k) => ({ ...f, near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(3600).fill(k + 1), under: new Int32Array(3600).fill(k + 1) })), cam = { ...c, x: 0, y: 0, z: 0 }; T.lay(sheet, W, H, cam, own, 0, 0, 0, 0, 256);
   for (let y = 3; y < H; y += 7) for (let x = 3; x < W; x += 7) { const k = (sheet[y * W + x] & 0xffffff) - 1; if (k < 0) continue; n += 1; asked += Number(Math.abs(T.hiddenAt(W, H, cam, frames, 0, 0, 0, x + 0.5, y + 0.5) * 255 - (k * 4 + 7)) < 0.01); drawn2 += 1; }
   ok(n > 100 && asked / drawn2 > 0.97, `from within, what is asked for a sun is the tile it is seen through: ${asked} of ${drawn2} places`);
 }
 { // Thin dust before a bright cloud: it dims it, and leaves no black specks in it.
-  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), over: new Int32Array(1600).fill(over) }), sheet = new Int32Array(W * H);
+  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(1600).fill(over) }), sheet = new Int32Array(W * H);
   const light = (hides) => { sheet.fill(0); T.lay(sheet, W, H, cam, [put(0x6040c0, 0x6040c0)], 0, 0, -3, 0, 256); T.lay(sheet, W, H, cam, [put(0, hides << 24)], 0, 0, -3, 0, 256); const lit = Array.from(sheet, (c) => c & 255).filter((_, n) => Math.abs((n % W) - W / 2) < 18 && Math.abs(Math.floor(n / W) - H / 2) < 18); return [Math.min(...lit), Math.max(...lit)]; };
   const [[a, b], [c, d]] = [light(26), light(200)]; ok(a === b && c === d && a > 160 && a < 192 && c < 60 && c > 20, `dust that hides a tenth leaves a bright cloud behind it at ${a} to ${b} of 192 everywhere, dust that hides most at ${c} to ${d}`);
 }
 { // The same on a page with a colour of its own: what is seen through the dust is never darker than the page, in any of its colours.
-  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), page = 0x201410, cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), over: new Int32Array(1600).fill(over) }), how = { light: 1, hides: 1, ground: page, big: 0 };
+  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), page = 0x201410, cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(1600).fill(over) }), how = { light: 1, hides: 1, ground: page, big: 0 };
   let [under, cells] = [0, 0]; const px = new Uint32Array(W * H);
   for (const hides of [30, 120, 180, 250]) for (const [low, high] of [[0, 0], [0, 0x241816], [0x241816, 0x4a2830]]) { const sheet = new Int32Array(W * H); for (const tile of [put(0x2a1a18, 0x2a1a18), put(low | (128 << 24), high | (hides << 24))]) T.lay(sheet, W, H, cam, [tile], 0, 0, -3, 0, 256, 0, 1, how); px.fill(0); T.putSheet(px, sheet); for (const c of px) if ((c & 0xffffff) !== 0) { cells += 1; if ([0, 8, 16].some((s) => ((c >>> s) & 255) < ((page >>> s) & 255))) under += 1; } }
   // (The theme just changed: both pictures still a black page's.)
@@ -190,7 +301,8 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
 }
 { // Paused between two ticks, and flown a step aside: a picture from there is still asked for, once.
   const p = on(); p.settle(); for (let k = 1; k <= 90; k += 1) { p.f = 0.4 + (k * 0.006) / 512 * 3; p.draw(); p.serve(); } for (let k = 0; k < 400; k += 1) { p.draw(); p.serve(); }
-  const before = p.Y.NEBULAE_SEEN.looks; p.camera = { ...p.camera, x: 14 }; for (let k = 0; k < 900; k += 1) { p.draw(); p.serve(); } const after = p.Y.NEBULAE_SEEN.looks; for (let k = 0; k < 600; k += 1) { p.draw(); p.serve(); }
+  // (Farther than before NEBULA BODY's way of laying: a small step needs no new picture now.)
+  const before = p.Y.NEBULAE_SEEN.looks; p.camera = { ...p.camera, x: 50 }; for (let k = 0; k < 900; k += 1) { p.draw(); p.serve(); } const after = p.Y.NEBULAE_SEEN.looks; for (let k = 0; k < 600; k += 1) { p.draw(); p.serve(); }
   ok(after > before && after - before <= 4 && p.Y.NEBULAE_SEEN.looks === after, `paused between two ticks and moved aside: ${after - before} new pictures, and then ${p.Y.NEBULAE_SEEN.looks - after}`);
 }
 { // A cloud behind you is let go after a while, and not asked for again and again while your back is to it.
@@ -206,7 +318,7 @@ const on = () => { const p = page(); p.Y.NEBULAE.on = true; return p; };
   const p = on(), { L } = p, S = L.of('cyclical/structure.ts'), P = L.of('cyclical/places.ts'), SL = L.of('cyclical/sun-lives.ts'), GT = L.of('cyclical/gas-there.ts'), N = L.of('cyclical/nebula-deal.ts');
   const g = S.homeBuilt(P.HOME_HEART), lives = SL.standInLives(g.systems, g.portrait.field, 0.25, 0.42); let all = null;
   const { kind, seed, radius } = g.portrait.field;
-  const h = p.HP.createHelper(p.worker, { now: () => 0 }); h.deal({ field: { kind, seed, radius, stage: 'young' }, suns: g.systems.map(({ x, y, z, heat, mass }) => ({ x, y, z, heat, mass })), from: lives.from, to: lives.to, lives: g.systems.map((_, k) => lives.of(k)), seed }, (d) => { all = d; }); p.serve();
+  const h = p.HP.createHelper(p.worker, { now: () => 0 }); h.deal({ field: { kind, seed, radius, stage: 'young' }, suns: g.systems.map(({ x, y, z, heat, mass }) => ({ x, y, z, heat, mass })), from: lives.from, to: lives.to, lives: g.systems.map((_, k) => lives.of(k)), seed }, (d) => { all = d; }); const began = real.now(); p.serve(); console.log(`     (a galaxy's clouds dealt, in one go: ${(real.now() - began).toFixed(0)} ms)`);
   const F = L.of('cyclical/field.ts').fieldFor(kind, seed, radius, 'young'), at = (l) => JSON.stringify(l.filter((n) => ['birth', 'dark', 'reflection'].includes(n.kind)));
   const gas = GT.standInGas(F, lives, g.systems.length); ok(all !== null && at(N.standingAt(all, g.systems, gas, 0.4)) === at(N.nebulaeAt(g.systems, gas, seed, lives, 0.4)), 'which clouds stand, worked out by the helper, is what the page would work out itself');
 }

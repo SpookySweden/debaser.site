@@ -119,6 +119,19 @@ const ANCHORS = HOT
   assert.equal(K.ACTS[0].from, 0, 'the acts start at the bounce');
   for (let k = 1; k < K.ACTS.length; k += 1) assert.ok(K.ACTS[k].from > K.ACTS[k - 1].from && K.ACTS[k].from < 1, `in order (${K.ACTS[k].id})`);
   for (const act of K.ACTS) assert.ok(act.line.length <= 64 && act.line.startsWith(act.name), `${act.id}'s line is its own and short (${act.line.length})`);
+  // (THE BLACK ENDING, 2026-12-23: a cycle that is drawn in has no holes left at POINT B, so it says another line there, as long at most, under the same name; every other act as ever.)
+  {
+    const { DRAWN } = require(path.join(OUT, 'cyclical/drawing-in.js'));
+    assert.ok(DRAWN.on, 'THE DRAWING IN is on');
+    for (const act of K.ACTS) {
+      const now = act.id === 'point-b' ? 'POINT B: ONE HORIZON HOLDS EVERYTHING' : act.line;
+      assert.equal(K.lineOf(act, DRAWN.from - 1), act.line, `${act.id}, the cycle before it`);
+      assert.equal(K.lineOf(act, DRAWN.from), now, `${act.id}, the first cycle that is drawn in`);
+      assert.ok(now.length <= 64 && now.startsWith(act.name), `${act.id}'s new line is short and its own`);
+    }
+    assert.equal(K.lineAt({ n: DRAWN.from, f: 0.8499 }, { n: DRAWN.from, f: 0.8501 }), 'POINT B: ONE HORIZON HOLDS EVERYTHING', 'said once as it begins');
+    assert.equal(K.lineAt({ n: DRAWN.from, f: 0.8501 }, { n: DRAWN.from, f: 0.8503 }), null, 'and not again');
+  }
   assert.equal(K.actAt(0.01).id, 'infant');
   assert.equal(K.actAt(0.05).id, 'dispersal');
   assert.equal(K.actAt(0.999).id, 'pinch');
@@ -154,8 +167,8 @@ const ANCHORS = HOT
   assert.equal(K.lineAt({ n: 7, f: 0.9995 }, { n: 8, f: 0.0005 }), K.ACTS[0].line, 'across the turn: the bounce');
   assert.equal(K.lineAt({ n: 7, f: 0.9995 }, { n: 9, f: 0.0005 }), null, 'a whole cycle skipped: a scrub');
   const standing = { line: K.actAt(0.03).line, at: 1000 };
-  assert.ok(K.lineStands(standing, 12_999, 0.03) && !K.lineStands(standing, 13_000, 0.03), 'a line stands its 12 seconds');
-  assert.ok(!K.lineStands(standing, 2_000, 0.12) && !K.lineStands(standing, 2_000, 0.01), 'and never under another act\'s title (a scrub)');
+  assert.ok(K.lineStands(standing, 12_999, { n: 7, f: 0.03 }) && !K.lineStands(standing, 13_000, { n: 7, f: 0.03 }), 'a line stands its 12 seconds');
+  assert.ok(!K.lineStands(standing, 2_000, { n: 7, f: 0.12 }) && !K.lineStands(standing, 2_000, { n: 7, f: 0.01 }), 'and never under another act\'s title (a scrub)');
   assert.deepEqual([K.LINES.shown, K.LINES.fade], [12_000, 500], 'shown 12 seconds, half a second in and out');
   // The words: the act in the title, the age on the clock line.
   const at = (f) => O.readoutAt(CYCLE_EPOCH + 30 * 3_600_000 + Math.round(f * 3_600_000), 60, null);

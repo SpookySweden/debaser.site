@@ -1,5 +1,10 @@
+import { allOf, type Steps } from '../shared/slices';
 import { seeded } from '../starfieldplus/universe';
-import { armAngle, armsOf, RADIUS, type Arms, type Kind } from './layout';
+import { grandRadius } from '../starfieldplus/grand';
+import { darkOf, drawnIn, HOLE_FAR } from '../starfieldplus/hole-far';
+import { thickOf } from '../starfieldplus/portrait';
+import { armAngle, armsOf, gulfOf, LY_PER_UNIT, RADIUS, type Arms, type Kind } from './layout';
+import { darkOfSuns, sunsOfRadius } from './places';
 
 /**
  * OMEGA-STRUCTURE GALAXY-VIEW V1 GRAINS, made the galaxy's whole body by OMEGA GRAND part 2 (`GRAND.md`): a galaxy's systems are
@@ -42,6 +47,14 @@ export const SURROUND = 47;
 export const UNDER = 0.3;
 const CROWD_PAST = 1;
 /**
+ * THE HOLE IS FAR: of the stars crowded round the heart (but for those seen from outside) this share lies right up to the hole, thicker and thicker: of the
+ * `SURROUND` radii's and as far again, those within a share `s` of the way are `s ** (1 / CUSP)` of them all, so each roll nearer leaves about one in twelve of those
+ * ahead behind. (A true middle's thin faster than that toward the hole, by about a quarter a roll: drawn so, few would be left after ten rolls.) They are moved there once
+ * the galaxy is dealt, by dice of their own: every other grain is where it always was.
+ */
+const CUSP = 2.5;
+const CUSP_SHARE = 0.6;
+/**
  * From far outside the galaxy shows so many of them, no clusters and no crowd: crisp single stars, even along the arms, dark
  * between (Luke, 2026-12-11, of the galaxy as it was first drawn: "i do also like the left galaxy a lot").
  */
@@ -80,6 +93,8 @@ export type Grains = {
   readonly glow?: Uint8Array;
   /** The grains the galaxy shows from far outside (`FAR_COUNT`): 1, or 2 for one between a spiral's arms, 3 for one on them; 0: seen only from within. */
   readonly far?: Uint8Array;
+  /** THE HOLE IS FAR: how tall it is for its width (`thickOf`, `portrait.ts`) as it was dealt, before its crowd was moved: the camera's far end goes by it. */
+  readonly thick?: number;
 };
 
 const PHI = 0.6180339887498949;
@@ -131,8 +146,8 @@ type Cluster = { x: number; y: number; z: number; wide: number; heat: number; to
  * Galaxy `seed`'s grains. `radius`: the shape's radius as built (`layout.ts`'s `radius`, grown a little where the count did not
  * fit); `heartR` the heart's radius (0: none, a dwarf's).
  */
-export function makeGrains(kind: Kind, seed: number, radius: number, heartR: number): Grains {
-  const steps = grainSteps(kind, seed, radius, heartR);
+export function makeGrains(kind: Kind, seed: number, radius: number, heartR: number, suns?: number): Grains {
+  const steps = grainSteps(kind, seed, radius, heartR, suns);
   for (;;) {
     const step = steps.next();
     if (step.done === true) return step.value;
@@ -140,10 +155,10 @@ export function makeGrains(kind: Kind, seed: number, radius: number, heartR: num
 }
 
 /** How many grains are made at a time, where they are made over frames. */
-const AT_A_TIME = 3000;
+const AT_A_TIME = 300;
 
 /** The same, a small piece at a time (a galaxy is made ahead, over frames). */
-export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: number): Generator<void, Grains, void> {
+export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: number, suns = sunsOfRadius(heartR)): Generator<void, Grains, void> {
   const n = GRAIN_COUNT[kind];
   const random = seeded((seed ^ 0x6b43a9b5) >>> 0);
   const normal = (): number => {
@@ -233,7 +248,9 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   // The clusters: where a kind's stars are, only fewer and bigger. Most are small; a few hold a great many.
   const clusters: Cluster[] = [];
   let total = 0;
+  let tried = 0;
   while (clusters.length < CLUSTERS[kind]) {
+    if ((tried += 1) % 100 === 0) yield;
     let at: [number, number, number] | null;
     let heat: number;
     if (kind === 'giant') {
@@ -279,6 +296,8 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   inFar.arms = (ARMS - BULGE) * (1 - CLUSTERED.spiral);
   inFar.between = 1 - ARMS;
   inFar.crowd = kind === 'giant' ? CROWD_GIANT : BULGE * CROWD_BULGE;
+  /** THE HOLE IS FAR: the grains dealt to the crowd. */
+  const crowd: number[] = [];
   /** Its last try: a grain is never left out. */
   let sure = false;
   const put = (i: number, x: number, y: number, z: number, heat: number): boolean => {
@@ -317,7 +336,10 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
         if (clear > 0 && part >= 1 - CROWD_GIANT) {
           out.far[i] = farOf(i, FAR_CROWD * inFar.crowd, inFar.crowd);
           const [x, y, z] = inCrowd(out.far[i] > 0);
-          if (put(i, x, y, z, 0.12 + 0.33 * h)) break;
+          if (put(i, x, y, z, 0.12 + 0.33 * h)) {
+            if (out.far[i] === 0) crowd.push(i);
+            break;
+          }
           continue;
         }
         if (part < SHELLED) {
@@ -358,7 +380,10 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
         if (clear > 0 && frac(u * 37) < CROWD_BULGE) {
           out.far[i] = farOf(i, FAR_CROWD * inFar.crowd, inFar.crowd);
           const [x, y, z] = inCrowd(out.far[i] > 0);
-          if (put(i, x, y, z, 0.12 + 0.33 * h)) break;
+          if (put(i, x, y, z, 0.12 + 0.33 * h)) {
+            if (out.far[i] === 0) crowd.push(i);
+            break;
+          }
           continue;
         }
         out.far[i] = farOf(i, FAR_BULGE, inFar.bulge);
@@ -388,12 +413,34 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
       }
     }
   }
-  if (kind !== 'spiral') return out;
+  const thick = HOLE_FAR.on && crowd.length > 0 ? thickOf({ grains: out }) : undefined;
+  if (thick !== undefined) {
+    const own = seeded((seed ^ 0x2f6e2b1) >>> 0);
+    const gulf = gulfOf(heartR);
+    // (None in the hole's dark or the hot matter's inner edge: as many of its dark's radii clear of it as `HEART_CLEAR` ever was, by the dark its mass gives it.)
+    const least = (clear / grandRadius(heartR)) * darkOf({ r: heartR, truly: { dark: darkOfSuns(suns, LY_PER_UNIT), gulf } });
+    for (const i of crowd) {
+      if (own() >= CUSP_SHARE) continue;
+      const up = own() * 2 - 1;
+      const turn = own() * Math.PI * 2;
+      const flat = Math.sqrt(1 - up * up);
+      const r = drawnIn(full * (1 + CROWD_PAST) * own() ** CUSP, gulf);
+      const [x, z] = [flat * Math.cos(turn) * r, flat * Math.sin(turn) * r];
+      // (One that would stand in an arm's dark lane, or in the hole, stays where it was dealt.)
+      if (r < least || inLane(x, z)) continue;
+      out.x[i] = x;
+      out.y[i] = up * r * 0.6;
+      out.z[i] = z;
+      out.rank[i] = Math.round(Math.min(1, r / radius) * 255);
+    }
+  }
+  if (kind !== 'spiral') return thick === undefined ? out : { ...out, thick };
 
   // The dust: clouds drawn out along the lanes inside the arms, and round the bulge; all close to the middle of the disc.
   const many = (LANE_CLOUDS + DISC_CLOUDS) * CLOUD_POINTS;
   const dust = { n: many, x: new Float32Array(many), y: new Float32Array(many), z: new Float32Array(many), size: new Float32Array(many) };
   for (let c = 0; c < LANE_CLOUDS + DISC_CLOUDS; c += 1) {
+    if (c % 16 === 0) yield;
     const lane = c < LANE_CLOUDS;
     const way = lane ? 0.24 + 0.7 * random() ** 1.2 : 0.2 + 0.34 * random();
     const r0 = radius * way;
@@ -413,7 +460,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
       dust.size[k] = (16 + 26 * random()) * g;
     }
   }
-  return { ...out, dust };
+  return thick === undefined ? { ...out, dust } : { ...out, dust, thick };
 }
 
 /** PART 9, COLOUR CARRIED OUTWARD: how far a sun's colour reaches the grains round it, in the galaxy's units. */
@@ -421,7 +468,13 @@ export const LIT_REACH = 300;
 export const NO_SUN = 0xffff;
 
 /** The grains, each knowing the system nearest it and how near (`Grains.sun`, `glow`): once a galaxy. */
-export function lightGrains(grains: Grains, systems: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>): Grains {
+export function lightGrains(grains: Grains, systems: Suns): Grains {
+  return allOf(lightSteps(grains, systems));
+}
+type Suns = ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>;
+
+/** The same, a few suns at a time (NO HITCH). */
+export function* lightSteps(grains: Grains, systems: Suns): Steps<Grains> {
   const { n, x, y, z } = grains;
   const sun = new Uint16Array(n).fill(NO_SUN);
   const glow = new Uint8Array(n);
@@ -439,10 +492,12 @@ export function lightGrains(grains: Grains, systems: ReadonlyArray<{ readonly x:
     start[of[i] + 1] += 1;
   }
   for (let c = 0; c < wide ** 3; c += 1) start[c + 1] += start[c];
+  yield;
   const next = start.slice(0, wide ** 3);
   const list = new Int32Array(n);
   for (let i = 0; i < n; i += 1) list[next[of[i]]++] = i;
   for (let k = 0; k < systems.length && k < NO_SUN; k += 1) {
+    if (k % 8 === 0) yield;
     const { x: kx, y: ky, z: kz } = systems[k];
     const [cx, cy, cz] = [cell(kx), cell(ky), cell(kz)];
     for (let a = Math.max(0, cx - 1); a <= cx + 1 && a < wide; a += 1) {
@@ -461,6 +516,7 @@ export function lightGrains(grains: Grains, systems: ReadonlyArray<{ readonly x:
       }
     }
   }
+  yield;
   for (let i = 0; i < n; i += 1) if (sun[i] !== NO_SUN) glow[i] = Math.min(4, Math.ceil(5 * (1 - Math.sqrt(best[i]) / LIT_REACH) ** 2));
   return { ...grains, sun, glow };
 }

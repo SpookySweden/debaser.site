@@ -89,17 +89,17 @@ function ok(cond, message) {
     let own = 0;
     for (let h = 0; h < cycle.holes.length; h += 1) if (places.seatPatch[h] === P.patchIndexOf(cycle.holes[h].qx, cycle.holes[h].qy)) own += 1;
     assert.ok(own >= cycle.holes.length - 1, `cycle ${n}: seats are the holes' own patches (${own} of ${cycle.holes.length})`);
-    // 4. the dots' own rails
+    // 4. the dots' own rails (read from the ripples where each starts, as `makeSpecies` does: on the map that gathers gently its `d1` and `d2` say where its way ends)
     const m = cycle.matter;
     for (let i = 0; i < m.n; i += 1) {
       const got = P.placeAt(places, m.qx[i], m.qy[i]);
       dots += 1;
       if (got.place === 'knot') {
         knotDots += 1;
-        if (Number.isFinite(m.d2[i])) knotFinite += 1;
+        if (Number.isFinite(R.foldsAt(cycle, m.qx[i], m.qy[i]).d2)) knotFinite += 1;
       } else if (got.place === 'thread') {
         threadDots += 1;
-        if (Number.isFinite(m.d1[i])) threadFinite += 1;
+        if (Number.isFinite(R.foldsAt(cycle, m.qx[i], m.qy[i]).d1)) threadFinite += 1;
       }
     }
   }

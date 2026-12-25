@@ -36,10 +36,10 @@ fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(SRC, 'app', 'lib'), { recursi
     lines.splice(after ? at + 1 : at, 0, line);
     fs.writeFileSync(f, lines.join('\n'));
   };
-  // A sun listed to be drawn (kind 0), and the giant hole drawn GRAND at its size (`grandRadius(...) * heartShare` is the size it is drawn at).
+  // A sun listed to be drawn (kind 0), and the giant hole drawn GRAND at its size (`darkOf(...) * heartShare` is the size it is drawn at).
   probe('if (near && sunInFront && drawn < MOST_DRAWN) {', `      ${P}('sun');`);
   // (Drawn GRAND: its size in the world; drawn small, far off: minus its radius in cells.)
-  probe('    if (s.kind[n] === 4) {', `      ${P}('heart', grand.drawn && grandHole !== null ? grandRadius(grandHole.r) * heartShare : -s.rad[n]);`);
+  probe('    if (s.kind[n] === 4) {', `      ${P}('heart', grand.drawn && grandHole !== null ? darkOf(grandHole) * heartShare : -s.rad[n]);`);
   // A clump (none before C8: the plant has no such line, and draws none).
   probe('for (let c = 0; c < CLUMP_X.length; c += 1)', `        ${P}('clump');`, false, false);
 }
@@ -52,6 +52,8 @@ const O = require(OUT + '/cyclical/dive.js'), S = require(OUT + '/cyclical/sim.j
 // GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
 // zoom, aim and picture claims are at today's distances, so the spread is off here.
 require(OUT + '/cyclical/cosmology.js').SPREAD.on = false;
+// (SUNS LIVE AND DIE: at an hour like this most suns are not born yet, lit or not; what is asked here is the galaxy's own light, with every sun there.)
+require(OUT + '/starfieldplus/sun-now.js').SUNS_LIVE.on = false;
 const E = require(OUT + '/engine.js');
 const SIM = require(OUT + '/starfieldplus/sim.js');
 const U = require(OUT + '/starfieldplus/universe.js');
@@ -92,11 +94,12 @@ const frame = () => {
 };
 require(OUT + '/cyclical/darkmatter.js').pourOf(s.cosmos.cycle, 1e9);
 // An unlit galaxy with a heart to be (a giant, Luke's case; else a spiral): dwarfs have none. Found by its hover line, as
-// check-cyclical-aim-oval finds its own.
+// check-cyclical-aim-oval finds its own. (By its own kind, the line's first words: a line may also name the giant or the spiral it will MEET,
+// and on the map that gathers gently the first such was a dwarf.)
 for (let j = 0; j < 2; j += 1) frame();
 const unlitOnes = [];
-for (let d = 0; d < s.cosmos.cycle.matter.n; d += 1) if (s.cosmos.rails.matterIn[d] !== 1) { const line = S.galaxyLine(s.cosmos, d); if (/UNLIT/.test(line) && /GIANT|SPIRAL/.test(line)) unlitOnes.push({ d, line }); }
-const chosen = unlitOnes.find((x) => /GIANT/.test(x.line)) ?? unlitOnes[0];
+for (let d = 0; d < s.cosmos.cycle.matter.n; d += 1) if (s.cosmos.rails.matterIn[d] !== 1) { const line = S.galaxyLine(s.cosmos, d); if (/UNLIT/.test(line) && /^(HOME · )?GALAXY · (GIANT|SPIRAL)/.test(line)) unlitOnes.push({ d, line }); }
+const chosen = unlitOnes.find((x) => /^(HOME · )?GALAXY · GIANT/.test(x.line)) ?? unlitOnes[0];
 assert.ok(chosen !== undefined, 'an unlit giant or spiral to go into');
 const DOT = chosen.d;
 console.log(`  going into dot ${DOT}: ${chosen.line}`);
@@ -118,7 +121,7 @@ const laid = O.galaxyValues(s, v);
 assert.equal(laid.starless, true, `dot ${DOT} is unlit at this time (the phase layer says starless: ${laid.starless})`);
 const giant = g.holes.find((hole) => hole.giant === true);
 assert.ok(giant !== undefined, 'the galaxy has a giant hole (its heart to be)');
-const full = G.grandRadius(giant.r);
+const full = require(OUT + '/starfieldplus/hole-far.js').darkOf(giant); // (THE HOLE IS FAR: as big as its mass makes it, so the place that sees it is right beside it.)
 // A place that sees its heart: off its middle by 4 times its full size, looking at it (drawn GRAND).
 const cam = g.camera;
 const off = full * 4;

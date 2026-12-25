@@ -25,6 +25,7 @@ let closeCard: (() => void) | null = null;
  */
 function escape(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || closeCard === null) return;
+  if (document.documentElement.hasAttribute('data-omega-show')) return; // (SHOW VIEW is up: all this is out of sight, and ESC is SHOW's.)
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
   if (target !== document.body && target.closest('[data-omega-inspect]') === null) return;
@@ -55,7 +56,7 @@ function inside(at: { x: number; y: number }, holder: HTMLElement): { x: number;
 
 /**
  * CYCLICAL OMEGA's EDIT card on the screen (SPEC-starfield-3 push 5, Luke's D6): the body pressed inside a galaxy, every row
- * set live. It sits at the right edge, over the sky and under the menus (`z-sky-label`, as the corner label), absolutely
+ * set live. It sits at the right edge, over the sky and under the menus (`z-sky-label`, as SANDBOX's strip), absolutely
  * placed so it moves nothing; its height stops short of SANDBOX's strip (globals.css), its rows scrolling in it. Its title
  * line drags it elsewhere, never past an edge (two presses dock it again). Every key goes back to the sky as a one-press
  * action word (`edit-words.ts`); the numbers it shows are the sky's own, sent after the steps that changed them. There is

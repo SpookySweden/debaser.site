@@ -5,7 +5,7 @@
  * the thing is. Space opens the more the farther it reaches: what is near draws off a little, what is far a great deal.
  *
  * A thing drawn `away` times farther in the same direction keeps its place in the sky and is `away` times smaller: so the great
- * hole, the other galaxies and the clouds draw off and shrink, and what is a point stays a point where it was. One rule for
+ * hole and the other galaxies draw off and shrink (but no cloud: `NIGHT`), and what is a point stays a point where it was. One rule for
  * everything far. So from most stars the galaxy's hole is too far to be seen, and from the few near it, it hangs in the sky,
  * the larger the nearer (Luke, 2026-12-22: "for systems that are close enough to the black hole for it to be relavant it would apply that you can see it").
  *
@@ -50,13 +50,26 @@ export function awayAlong(far: number, arrival: number, heart: number): number {
 /** How many times farther a thing `off` units away is drawn (Infinity: outside the galaxy): the same share more every roll in. */
 export const awayBy = (along: number, off: number): number => (along <= 0 ? 1 : Math.max(1, Math.min(AWAY.most, AWAY.near * (off / AWAY.at) ** AWAY.grows)) ** along);
 
+/**
+ * NIGHT DIMS A CLOUD AND NEVER MOVES IT (Luke, 2026-12-23: "they are really buggy and zip around as you zoom"): one is as large from a planet as it is, only fainter to the eye. It
+ * begins once you are really at a star (`from` of the way, so not for one only passed) and leaves `keeps` of its light. (`nebulae.ts` has the same two for today's clouds.)
+ */
+export const NIGHT = { from: 0.5, keeps: 0.4 };
+/** How far on that night is, by how far along the drawing away is (0: none, 1: whole). */
+export const nightOf = (along: number): number => {
+  const t = Math.max(0, Math.min(1, (along - NIGHT.from) / (1 - NIGHT.from)));
+  return t * t * (3 - 2 * t);
+};
+
 /** What this picture is drawn with: how far along (0 to 1). Set once a picture, before anything far is drawn. */
 export const farNow = { along: 0, /** ...and how near each star is by the same reckoning, and the nearest: whose glow is "your own sun's" (`ownSun`). */ each: new Float32Array(0), nearest: 0 };
 /**
  * How many times farther off than it is a hole is drawn: by its distance, and by the size it was born with (`born`). An old galaxy's hole has grown to 2.5
  * times that, and out in the galaxy it is drawn so; in a night sky it stays a small thing far off, no larger than from the same star when it was young.
  */
-export function holeOff(hole: { x: number; y: number; z: number; r?: number; born?: number }, camera: { x: number; y: number; z: number }): number {
+export function holeOff(hole: { x: number; y: number; z: number; r?: number; born?: number; truly?: object }, camera: { x: number; y: number; z: number }): number {
+  // (THE HOLE IS FAR: one at its true size is drawn at its true distance, from everywhere.)
+  if (hole.truly !== undefined) return 1;
   const grown = hole.r === undefined || hole.born === undefined ? 1 : hole.r / hole.born;
   return awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z)) * grown ** farNow.along;
 }

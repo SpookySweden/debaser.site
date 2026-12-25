@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import GoLiveWindow from './GoLiveWindow';
+import { keptAccountOf, recall, remember } from '../lib/kept/kept';
 import { useCatalogue } from '../lib/media/catalogue';
 import { PLATE, PLATE_MAIN, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { useNow } from '../lib/ui/use-now';
@@ -341,7 +342,8 @@ function Canvases() {
 /** Of the live rooms, the ones with an open canvas (one read per live room: there are only ever a few). */
 function useOpenCanvases(rooms: LiveStreamRow[] | null): LiveStreamRow[] | null {
   const key = rooms === null ? null : rooms.map((room) => room.roomId).join(',');
-  const [found, setFound] = useState<{ key: string; rooms: LiveStreamRow[] } | null>(null);
+  const account = keptAccountOf(useAuth().user?.id);
+  const [found, setFound] = useState<{ key: string; rooms: LiveStreamRow[] } | null>(() => recall(account, 'open-canvases'));
   const roomsNow = useRef(rooms);
   useEffect(() => {
     roomsNow.current = rooms;
@@ -352,12 +354,15 @@ function useOpenCanvases(rooms: LiveStreamRow[] | null): LiveStreamRow[] | null 
     let alive = true;
     const shown = listed.slice(0, OPEN_CANVAS_ROOMS);
     void Promise.all(shown.map((room) => getCanvasRepository().findOpenCanvas(room.roomId).catch(() => null))).then((canvases) => {
-      if (alive) setFound({ key, rooms: shown.filter((_, index) => canvases[index] !== null) });
+      if (!alive) return;
+      const next = { key, rooms: shown.filter((_, index) => canvases[index] !== null) };
+      remember(account, 'open-canvases', next);
+      setFound(next);
     });
     return () => {
       alive = false;
     };
-  }, [key]);
+  }, [account, key]);
   if (key === null) return null;
   return found?.key === key ? found.rooms : null;
 }

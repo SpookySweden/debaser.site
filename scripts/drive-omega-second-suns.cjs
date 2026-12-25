@@ -2,7 +2,7 @@
 /**
  * SECOND SUNS (docs/lanes/second-suns/BRIEF.md) in a real browser on mock data, in ordinary galaxies (never HOME): the galaxies of the
  * page's own cycle are looked through here with the engine's own code, one with a PASS and one with a CAUGHT sun chosen, and for each a
- * page opened just before its moment: the wheel in to the galaxy, its red mark hovered and clicked, then
+ * page opened just before its moment: into the galaxy as a visitor goes (a click flies to it, a second goes in), its red mark hovered and clicked, then
  *   PASS: the camera goes to its system and keeps both suns in the picture through the whole of its three minutes, brightening
  *   from nothing and gone at the end;
  *   CAUGHT: once it is on its orbit, its words; taken hold of and pulled out, and let go: it leaves, and is stopped; the page loaded
@@ -45,6 +45,8 @@ if (!F.BRIEF.pass || !F.BRIEF.caught) {
 }
 const VALUES = { ...CYCLICAL_DEF.defaults, detail: 'high' };
 const [WIDE, TALL, CYCLE_MS] = [1920, 1080, 60 * 60_000];
+const CELL = D.omegaEngine.cell(VALUES);
+const ENV = { w: Math.ceil(WIDE / CELL), h: Math.ceil(TALL / CELL), pointer: null, solids: [], random: () => 0.5, ground: 0 };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const shiftClock = (by) => {
   const real = Date.now.bind(Date);
@@ -61,7 +63,7 @@ const say = (right, text) => {
 /** The galaxy of dot `dot` gone into at `ms`, as the page makes it; null when it cannot be. */
 function into(ms, dot) {
   clockBy = ms - Date.now();
-  const env = { w: 228, h: 128, pointer: null, solids: [], random: Math.random, ground: 0 };
+  const env = { ...ENV };
   const v = K.parseValues(CYCLICAL_DEF, { ...VALUES, twinkle: 0, crowd: 0 });
   const state = D.omegaEngine.init(env, v);
   D.omegaEngine.step(state, v, env);
@@ -83,11 +85,13 @@ const momentOf = (e) => C.CYCLE_EPOCH + (n + e.at) * CYCLE_MS;
 function choose(kind) {
   const ms = C.CYCLE_EPOCH + (n + 0.45) * CYCLE_MS;
   const { matter, state } = into(ms, -1);
-  // (Only what a reader can point at: on the page's first view of the web, clear of its edges and of the bars.)
-  const page = { w: WIDE / 4, h: TALL / 4 };
+  // (Only what a reader can point at: on the page's first view of the web, clear of its edges, of the bars and of every other galaxy.)
+  const page = { ...ENV };
+  const places = Array.from({ length: matter.n }, (_, dot) => (state.cosmos.rails.matterIn[dot] === 1 ? null : S.dotAt(state.cosmos, dot, page)));
+  const alone = (p, dot) => places.every((q, k) => k === dot || q === null || Math.hypot(p.x - q.x, p.y - q.y) > 6);
   const shown = Array.from({ length: matter.n }, (_, dot) => dot).filter((dot) => {
-    const p = S.dotAt(state.cosmos, dot, page);
-    return p.x > page.w * 0.15 && p.x < page.w * 0.85 && p.y > page.h * 0.2 && p.y < page.h * 0.75;
+    const p = places[dot];
+    return p !== null && p.x > page.w * 0.2 && p.x < page.w * 0.8 && p.y > page.h * 0.25 && p.y < page.h * 0.7 && alone(p, dot);
   });
   for (const dot of shown.slice(0, 200)) {
     const g = into(ms, dot);
@@ -110,16 +114,15 @@ async function drive(browser, kind) {
     localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high' }));
   });
+  // (The sky's thread opens OMEGA at its first message, so that waits until its clock is moved too: `drive-omega-home-off.cjs`.)
   await context.addInitScript(() => {
-    window.__drawn = 0;
-    const Real = window.Worker;
-    window.Worker = class extends Real {
-      constructor(...args) {
-        super(...args);
-        this.addEventListener('message', (event) => {
-          if (event.data?.type === 'drawn') window.__drawn += 1;
-        });
-      }
+    const post = Worker.prototype.postMessage;
+    const made = new WeakMap();
+    Worker.prototype.postMessage = function (...args) {
+      if (!made.has(this)) made.set(this, performance.now());
+      const left = made.get(this) + 1500 - performance.now();
+      if (left > 0) setTimeout(() => post.apply(this, args), left);
+      else post.apply(this, args);
     };
   });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
@@ -129,39 +132,39 @@ async function drive(browser, kind) {
     clockBy = moment - lead - Date.now();
     const page = await context.newPage();
     await page.addInitScript(shiftClock, clockBy);
+    await page.addInitScript(() => void (globalThis.__debaserFatedSeen = {}));
     page.on('pageerror', (error) => errors.push(String(error)));
     page.on('worker', (worker) => worker.evaluate(shiftClock, clockBy).then(() => worker.evaluate(() => void (globalThis.__debaserFatedSeen = {}))).catch(() => {}));
     await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
     await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
-    const cell = Number(await page.evaluate(() => document.querySelector('.backdrop-canvas')?.dataset.cell)) || 3;
-    const env = { w: Math.ceil(WIDE / cell), h: Math.ceil(TALL / cell), pointer: null, solids: [], random: Math.random };
-    await page.mouse.move(WIDE / 2, TALL / 2);
+    const cell = Number(await page.evaluate(() => document.querySelector('.backdrop-canvas')?.dataset.cell)) || CELL;
+    await page.waitForFunction(() => /CLICK A GALAXY/.test(document.querySelector('[data-cyclical-way]')?.textContent ?? ''), null, { polling: 100, timeout: 40000 }).catch(() => {});
+    await page.mouse.move(WIDE / 2, 30);
     await sleep(3000);
     const words = () => page.evaluate(() => ['title', 'galaxy', 'where'].map((x) => document.querySelector(`[data-cyclical-${x}]`)?.textContent).filter(Boolean).join(' | '));
-    const inside = async () => (await words()).split(' | ')[0].split(' · ').pop() !== 'COSMOS';
-    // (The copy here rolls with the page's, so the pointer is on the dot whichever way the web is rolled.)
-    const cosmos = S.cyclicalEngine.init(env, VALUES);
-    const roll = async () => {
-      S.cyclicalEngine.step(cosmos, VALUES, env);
-      cosmos.root.cam = { ...cosmos.root.camTo };
-      const p = S.dotAt(cosmos, dot, env);
-      await page.mouse.move(p.x * cell, p.y * cell);
-      const was = await page.evaluate(() => window.__drawn);
-      await page.waitForFunction((k) => window.__drawn >= k + 3, was, { polling: 30, timeout: 10000 });
-      await page.mouse.wheel(0, -100);
-      S.cyclicalEngine.action(cosmos, 'wheel-in', VALUES, { ...env, pointer: { ...p, down: false } });
-      await sleep(60);
-    };
-    while (cosmos.root.camTo.z < S.ZOOM.most * 0.999) await roll();
-    for (let k = 0; k < 4 && !(await inside()); k += 1) {
-      await roll();
-      await sleep(2200);
-    }
+    const scale = async () => (await words()).split(' | ')[0].split(' · ').pop();
+    const inside = async () => /^(GALAXY|SYSTEM)$/.test(await scale());
+    for (let k = 0; k < 100 && (await scale()) !== 'COSMOS'; k += 1) await sleep(200);
+    // As a visitor goes in: a click on it flies there, and it stands in the middle; a second goes in. Its place is worked out on the page's own web as it is on opening.
+    const web = D.omegaEngine.init(ENV, VALUES);
+    D.omegaEngine.step(web, VALUES, ENV);
+    const p = S.dotAt(web.cosmos, dot, ENV);
+    await page.mouse.move(p.x * cell, p.y * cell);
+    await sleep(1200);
+    await page.screenshot({ path: path.join(SHOTS, `${kind}-0-the-web.png`) });
+    await page.mouse.click(p.x * cell, p.y * cell);
+    await sleep(3500);
+    await page.screenshot({ path: path.join(SHOTS, `${kind}-0-flown-to.png`) });
+    await page.mouse.click(WIDE / 2, TALL / 2);
+    for (let k = 0; k < 80 && !(await inside()); k += 1) await sleep(200);
+    // (The first click may have brought it all the way in: the second then marks a star, and the view is still flying there as the FATED mark is clicked.)
+    await sleep(2500);
     const seen = async () => {
-      for (const worker of page.workers()) {
-        const value = await worker.evaluate(() => globalThis.__debaserFatedSeen ?? null).catch(() => null);
+      // (The sky is drawn in a thread of its own, or on the page itself where that can't be had.)
+      for (const place of [...page.workers(), page]) {
+        const value = await place.evaluate(() => globalThis.__debaserFatedSeen ?? null).catch(() => null);
         if (value?.list !== undefined) return value;
       }
       return null;
@@ -193,26 +196,35 @@ async function drive(browser, kind) {
     while (view.since() < sec) await sleep(100);
   };
   const view = await enter(kind === 'pass' ? 75_000 : -150_000);
-  const found = await mark(view);
+  // (Its mark may take a moment to come up after the way in: looked for as long as a visitor would.)
+  let found = await mark(view);
+  for (let k = 0; k < 8 && found === null; k += 1) {
+    await sleep(1000);
+    found = await mark(view);
+  }
   say(found !== null, `its mark: ${found?.said ?? 'none found'}`);
   if (found !== null) await view.page.mouse.click(found.box.x + found.box.width / 2, found.box.y + found.box.height / 2);
   await view.page.mouse.move(40, TALL - 40);
   if (kind === 'pass') {
     say(view.since() < 0, `the mark was there before it came (${(-view.since()).toFixed(0)} s)`);
     let [last, step, kept, looks] = [0, 0, 0, 0];
+    const missed = [];
     const at2 = [15, 40, 90, 140, 170];
     while (view.since() < 176) {
       const sun = await sunOf(view);
       if (sun !== null) {
         step = Math.max(step, Math.abs(sun.light - last));
         last = sun.light;
-        if (view.since() > 12) [looks, kept] = [looks + 1, kept + (inView(sun, view) ? 1 : 0)];
+        if (view.since() > 12) {
+          [looks, kept] = [looks + 1, kept + (inView(sun, view) ? 1 : 0)];
+          if (!inView(sun, view)) missed.push(`${view.since().toFixed(0)}s ${sun.at === null ? 'behind' : `${sun.at.x.toFixed(0)},${sun.at.y.toFixed(0)}`} light ${sun.light.toFixed(2)}`);
+        }
       }
       if (at2.length > 0 && view.since() > at2[0]) await shot(view, `at-${at2.shift()}`);
       await sleep(250);
     }
     say(step > 0 && step < 0.12, `it brightens and fades, never switched on (${step.toFixed(3)} at most between two looks)`);
-    say(looks > 50 && kept >= looks * 0.98, `the view from its mark keeps it in the picture through the whole of it (${kept} of ${looks} looks)`);
+    say(looks > 50 && kept >= looks * 0.98, `the view from its mark keeps it in the picture through the whole of it (${kept} of ${looks} looks${missed.length > 0 ? `; missed at ${missed[0]} to ${missed[missed.length - 1]}` : ''})`);
     await until(view, 186);
     say((await sunOf(view)) === null, 'and it is gone after its three minutes');
     await shot(view, 'after');

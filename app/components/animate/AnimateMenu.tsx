@@ -45,7 +45,7 @@ const MENU_WORDS: Record<string, [string, string]> = {
   'ui.bigger': ["Makes the studio's keys and panels a size bigger.", 'For reading them more easily.'],
   'ui.smaller': ["Makes the studio's keys and panels a size smaller.", 'For more room for the sheet.'],
   'settings.panel': ['Opens the settings: pen, smarts, drawings, size, saving and keys.', 'For setting the studio up your way.'],
-  'file.projects': ['Opens your projects: start, open or delete one.', 'Projects are kept in this browser.'],
+  'file.projects': ['Opens your projects: start, open or delete one.', 'The projects in this browser. Signed in, the ones you work on are kept on the server too.'],
   'file.server': ["Shows this project's versions on the server, keeps one for good, and opens your other server projects.", 'Signed in, ANIMATE keeps your work on the server as you go; the browser copy stays too.'],
   'file.save': ['Saves this project to a file where you choose.', 'A star by its name means the file is behind your latest work.'],
   'file.open': ['Opens a project file, or an Aseprite file (.aseprite, .ase), from your computer.', 'For work saved to a file before. It opens as a project of its own.'],
@@ -119,6 +119,7 @@ export default function AnimateMenu() {
   const saveState = useStudio((state) => state.saveState);
   const fileDirty = useStudio((state) => state.fileDirty);
   const zoomPercent = useStudio((state) => state.zoomPercent);
+  const pixel = useStudio((state) => state.project.pixel !== undefined);
   const uiScale = useStudio((state) => state.settings.uiScale);
   // OUTLINE's two rows say how they are set, so the menu draws again when that changes.
   useStudio((state) => state.settings.pixelTools);
@@ -136,7 +137,7 @@ export default function AnimateMenu() {
           className="frame w-56 max-w-full bg-paper px-1 py-0.5 font-mono text-title text-ink outline-none focus:outline-2 focus:outline-dotted focus:outline-focus-ring"
         />
         <span role="status">{saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? 'SAVED HERE' : 'SAVING SOON'}</span>
-        <span>{`SHEET ${zoomPercent}%`}</span>
+        <span>{pixel ? `SHEET ${zoomPercent / 100}X` : `SHEET ${zoomPercent}%`}</span>
         <span>{`INTERFACE ${Math.round(uiScale * 100)}%`}</span>
       </div>
       <p className="mb-2 text-title">HOLD SPACE OR THE MIDDLE BUTTON TO PAN. WHEEL TO ZOOM. SHIFT + WHEEL TO TURN. ALT + PEN PICKS A COLOUR. THE RIGHT BUTTON OPENS THE TOOLS, AND DROPS A STROKE MID-LINE.</p>

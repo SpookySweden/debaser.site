@@ -209,6 +209,7 @@ function load(root) {
     // (RIVERS tests the sliced way on its own state).
     T: (() => {
       const T = require(path.join(dir, 'terrain', 'index.js'));
+      T.EVENING_SKY = require(path.join(dir, 'terrain', 'sunair.js')).EVENING;
       return { ...T, makeTerrainState: () => Object.assign(T.makeTerrainState(), { riversAtOnce: true }), slicedState: T.makeTerrainState };
     })(),
     B: require(path.join(dir, 'bodies.js')),
@@ -1562,10 +1563,13 @@ function claims(L) {
       claim('NIGHT', share(thinNight.lowShown, thinNight.lowMid) > share(deepNight.lowShown, deepNight.lowMid), `near the horizon at night thin air kept ${(share(thinNight.lowShown, thinNight.lowMid) * 100).toFixed(1)}%, deep ${(share(deepNight.lowShown, deepNight.lowMid) * 100).toFixed(1)}% (wanted thin more)`);
       // SUNSET: the sun goes down over one place, a third of a degree at a time: the sky dims with no flash. (Until 2026-12-23 it had dimmed to 18 of 255 just before
       // the sun touched the horizon, and jumped to 54 the moment it was under.)
+      // THE NEW EVENING SKY (`EVENING.on`; asked here only once it ships on: under deep air it brightens by 29.9, 24 December 2026, and whether that is meant is being looked at): a low sun's glow, all there from 6 degrees down, is brighter than the old arch under thin air (8.2): 10 with it on, and never brightest after the sun has set (in deep air the glow begins higher up, so no more is asked); the old limits are held with it off.
       {
         const g = rig(EQ);
         const wasDepth = SC.depth;
-        for (const depth of [0.4, 1]) {
+        const wasEvening = T.EVENING_SKY.on;
+        for (const evening of wasEvening ? [false, true] : [false]) for (const depth of [0.4, 1]) {
+          T.EVENING_SKY.on = evening;
           SC.depth = depth;
           const s = T.makeTerrainState();
           const pix = new Uint32Array(W * H);
@@ -1587,9 +1591,11 @@ function claims(L) {
             was = light;
           }
           if (process.env.TERM_DEBUG) console.log('SUNSET', depth, rise.toFixed(1), at.toFixed(3), least.toFixed(1), 'step', step.toFixed(2));
-          claim('SUNSET', step < 3 && rise < 5, `one sun setting under air ${depth} deep: the sky brightens by ${step.toFixed(1)} of 255 at most in a third of a degree (wanted under 3: no flash) and by ${rise.toFixed(1)} in all (under 5: its glow as it nears the horizon), the sun ${((at * 180) / Math.PI).toFixed(1)} degrees up`);
+          const high = (at * 180) / Math.PI;
+          claim('SUNSET', step < 3 && rise < (evening ? 10 : 5) && (!evening || rise < 1 || high >= 0), `the new evening ${evening ? 'on' : 'off'}, one sun setting under air ${depth} deep: the sky brightens by ${step.toFixed(1)} of 255 at most in a third of a degree (wanted under 3: no flash) and by ${rise.toFixed(1)} in all (under ${evening ? 10 : 5}: its glow as it nears the horizon), the sun ${high.toFixed(1)} degrees up${evening ? ' (never after it has set)' : ''}`);
         }
         SC.depth = wasDepth;
+        T.EVENING_SKY.on = wasEvening;
       }
       // AURORA: the frames with the aurora on and off, cell by cell.
       const auroraCells = (upP, el) => {
@@ -2978,9 +2984,9 @@ const MUTATIONS = [
   { name: 'the tiles never baked again once the rivers are done (they stay dry)', file: 'tiles.js', from: /wt\.stale = all;/, to: '', red: ['RIVERS'] },
   { name: 'no valleys (the carve ignored)', file: 'tiles.js', from: /if \(RO\.carve > 0\)\s*t\.height\[k\] -= RO\.carve;/, to: '', red: ['RIVERS'] },
   { name: "a lake not lying at its level", file: 'tiles.js', from: /if \(RO\.lake > 0\.5 && ground < RO\.level\)\s*t\.height\[k\] = RO\.level;/, to: '', red: ['RIVERS'] },
-  { name: 'rivers never frozen', file: 'tiles.js', from: /FROZEN\.has\(t\.biome\[k\]\) \|\| w\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE : biome_1\.BIOME\.SHELF/, to: 'biome_1.BIOME.SHELF', red: ['RIVERS'] },
+  { name: 'rivers never frozen', file: 'tiles.js', from: /\(0, biome_1\.frozenAt\)\(w, t\.biome\[k\], P\[0\], P\[1\], P\[2\], h\) \|\| w\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE : biome_1\.BIOME\.SHELF/, to: 'biome_1.BIOME.SHELF', red: ['RIVERS'] },
   { name: 'no green banks (river nearness ignored)', file: 'tiles.js', from: /if \(depth > 0 && RO\.carve \/ depth > jitter\)\s*t\.biome\[k\] = [^;]*;/, to: '', red: ['RIVERS'] },
-  { name: 'green banks outside the valleys (dry ground greened anywhere)', file: 'tiles.js', from: /else if \(RO\.carve > 0 && BANKS\.has\(t\.biome\[k\]\)\) \{([\s\S]*?)RO\.carve \/ depth > jitter/, to: 'else if (BANKS.has(t.biome[k])) {$1 1 > jitter', red: ['RIVERS'] },
+  { name: 'green banks outside the valleys (dry ground greened anywhere)', file: 'tiles.js', from: /else if \(RO\.carve > 0 && banked\(w, t\.biome\[k\]\)\) \{([\s\S]*?)RO\.carve \/ depth > jitter/, to: 'else if (BANKS.has(t.biome[k])) {$1 1 > jitter', red: ['RIVERS'] },
   { name: "the raycast's heights read in the wrong frame (M, not its transpose)", file: 'globe.js', from: /M\[0\] \* x \+ M\[1\] \* y \+ M\[2\] \* z, M\[3\] \* x \+ M\[4\] \* y \+ M\[5\] \* z, M\[6\] \* x \+ M\[7\] \* y \+ M\[8\] \* z/, to: 'M[0] * x + M[3] * y + M[6] * z, M[1] * x + M[4] * y + M[7] * z, M[2] * x + M[5] * y + M[8] * z', red: ['COASTMATCH'] },
   { name: 'no morph between tile levels (heights.ts)', file: 'heights.js', from: /const m = smooth\(1 - exports\.MORPH, 1, level - l0\);/, to: 'const m = 0;', red: ['LODSEAM'] },
   // T4b: the dunes (no fade; along the wind; sand everywhere; no slip face; the bend left out of the slope).
@@ -3037,7 +3043,7 @@ const MUTATIONS = [
   { name: "a stream's valley cut as well as the river's", file: 'tiles.js', from: /SO\.carve - MOVES\[o \+ 4\]/, to: 'SO.carve', red: ['STREAMS'] },
   { name: 'a tile gathering its streams from too near', file: 'tiles.js', from: /Math\.sqrt\(far\)/, to: 'Math.sqrt(far) * 0.3', red: ['STREAMS'] },
   { name: 'streams down faces too steep to hold one', file: 'tiles.js', from: /if \(sx \* sx \+ sy \* sy \+ sz \* sz > FROZEN_STEEP \* FROZEN_STEEP\)\s*continue;/, to: '', red: ['STREAMS'] },
-  { name: 'streams never frozen', file: 'tiles.js', from: /FROZEN\.has\(biome\) \|\| net\.world\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE/, to: 'false ? biome_1.BIOME.SEA_ICE', red: ['STREAMS'] },
+  { name: 'streams never frozen', file: 'tiles.js', from: /iced\(t, a, b, k, net\.world\) \|\| net\.world\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE/, to: 'false ? biome_1.BIOME.SEA_ICE', red: ['STREAMS'] },
   { name: "only a cell's own streams looked for (a seam where its tree reaches past it)", file: 'subrivers.js', from: /for \(let d = 0; d < 8; d \+= 1\) \{\s*const to = /, to: 'for (let d = 0; d < 0; d += 1) { const to = ', red: ['STREAMS'] },
   // T7 CRISP and WISPS: rock and snow a cell at a time; the far clouds broken up.
   { name: 'rock and snow close in shaded smoothly again', file: 'globe.js', from: /if \(crisp > 0 && clear && day &&/, to: 'if (false && clear && day &&', red: ['CRISP'] },
@@ -3057,6 +3063,8 @@ const MUTATIONS = [
   { name: 'no dimming toward the horizon', file: 'skycover.js', from: /EXT_OF\[k\] = Math\.exp\(/, to: 'EXT_OF[k] = 1 || Math.exp(', red: ['NIGHT'] },
   { name: 'no dusk glow (the stars out at once after sunset)', file: 'globe.js', from: /Math\.max\(lightAt\(air, mu\), duskAt\(mu\)\)/, to: 'lightAt(air, mu)', red: ['COVER'] },
   { name: 'the sky flashes as its one sun sets', file: 'globe.js', from: /mu >= 0 \? 0\.5 :/, to: 'mu >= 0 ? 0 :', red: ['SUNSET'] },
+  { name: 'the new evening glows twice as strong', evening: true, file: 'sunair.js', from: /lift: grown\(0, 0\.04 \+ 0\.26 \* soft, 0\.05 \* soft\), wide: grown\(0,/, to: 'lift: 2 * grown(0, 0.04 + 0.26 * soft, 0.05 * soft), wide: 2 * grown(0,', red: ['SUNSET'] },
+  { name: 'the new evening is brightest when the sun has set', evening: true, file: 'sunair.js', from: /const lit = f\.within \* s\.lit \* \(over >= 0 \? 1 :/, to: 'const lit = f.within * s.lit * (over >= 0 ? 0.5 :', red: ['SUNSET'] },
   { name: 'the moon weighed as a star (never by day)', file: 'skycover.js', from: /const BIG = 4;/, to: 'const BIG = 1;', red: ['COVER'] },
   { name: 'thin air as strong as deep', file: 'skycover.js', from: /const depthStrength = \(depth\) => 0\.25 \+ 0\.75 \* depth;/, to: 'const depthStrength = (depth) => 1;', red: ['COVER'] },
   { name: 'the aurora by day too', file: 'globe.js', from: /const aurNight = muCam >= -0\.08 \? 0/, to: 'const aurNight = false ? 0', red: ['AURORA'] },
@@ -3096,6 +3104,7 @@ if (MUTANTS) {
   MUTATIONS.forEach((m, n) => {
     if (only && !only.some((s) => m.name.includes(s))) return;
     if (n + 1 < plants[0] || n + 1 > plants[1]) return;
+    if (m.evening && !require(path.join(ROOT_OUT, 'backdrops', 'starfieldplus', 'terrain', 'sunair.js')).EVENING.on) return void console.log(`  mutant ${n + 1} "${m.name}": not asked, the evening ships off`);
     ran += 1;
     const copy = path.join(__dirname, 'starfield-terrain-mutants', String(n));
     copyDir(ROOT_OUT, copy);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
-import { blockHere, endBlockHere } from '../../lib/backdrops/cyclical/block';
+import { blockHere, endBlockHere } from '../../lib/backdrops/cyclical/block-door';
 import { BLOCK, blockAsked, blockLines, type BlockSays } from '../../lib/backdrops/cyclical/block-words';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { setProbe } from '../../lib/backdrops/probe';
@@ -125,6 +125,7 @@ function Strip({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     const ours = (event: KeyboardEvent) => event.target === document.body || (event.target instanceof Element && strip.current?.contains(event.target) === true);
     const down = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && document.documentElement.hasAttribute('data-omega-show')) return; // (SHOW VIEW is up: all this is out of sight, and ESC is SHOW's.)
       if (event.key === 'Escape' && !event.defaultPrevented) {
         event.preventDefault();
         // (In a field of the sky's own cards it is the field's; the windows leave a key that is used alone.)

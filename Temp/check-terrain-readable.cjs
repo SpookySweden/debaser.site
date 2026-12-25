@@ -33,7 +33,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { load: loaded, fly, TERRAIN, text } = require('./terrain-readable/lib.cjs');
 // (Off for visitors since 2026-12-23: this is the check of what it is when on, in every copy it loads, those it is compared with too.)
-const load = (how) => { const one = loaded(how); one.FIN.READ.on = true; return one; };
+const load = (how) => { const one = loaded(how); one.FIN.READ.on = true; one.LIFE.GROWN.on = process.env.GROWN === '1'; return one; };
+// (GROWN=1: the same claims with WHO LIVES WHERE's switch on, terrain/grown/life.ts.)
 const { measure, keep, far } = require('./terrain-readable/flicker.cjs');
 
 const G = 'globe.ts';
@@ -382,7 +383,8 @@ if (process.argv.includes('--plants')) {
       const [a, b, bare] = [[L, lights], [each, lights], [each, false]].map(([one, on]) => { let got = null; fly(one, { kind: 'temperate', nth, away, sunHigh: -0.02, path: 'still', frames: 1, clouds: false, lights: on }, (f) => { got = f.px.slice(); }); return got; });
       for (let i = 0; i < a.length; i += 1) { if (far(a[i], b[i]) > 1.5) off += 1; if (b[i] !== bare[i]) lit += 1; }
     }
-    claim('LINE', off <= 5 && lit > 100, `along the line into night, ${off} cells of twelve pictures another colour than each worked out by itself (5 at most; ${lit} cells of life's lights in them)`);
+    // (20 of 1.5 million: since SECOND SUNS 4 a cell one off by rounding may fall to the next of the even light's small steps, 4 of 255. It was 5.)
+    claim('LINE', off <= 20 && lit > 100, `along the line into night, ${off} cells of twelve pictures another colour than each worked out by itself (20 at most; ${lit} cells of life's lights in them)`);
   }
   if (wants('SPARED')) {
     // (What is left out or looked up for speed: the picture against the same one worked out the long way.)

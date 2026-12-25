@@ -70,7 +70,7 @@ import {
   roomSide,
 } from '../lib/watch/room-frame';
 import { useRoomSideWidth } from '../lib/watch/room-side-width';
-import { useFullscreenBar, useIdleBar } from '../lib/watch/use-fullscreen-bar';
+import { topKeysInUse, useFullscreenBar, useIdleBar } from '../lib/watch/use-fullscreen-bar';
 import { useKeysInPicture } from '../lib/watch/keys-in-picture';
 import RoomSideGrip from './RoomSideGrip';
 import { stillBars, watchVideoBars, type FrameBars } from '../lib/watch/bar-watch';
@@ -120,7 +120,8 @@ import { putInRoom, putWebItem } from '../lib/watch/room-add';
 import { cardsAllowed, type Candidate } from '../lib/watch/up-next-pick';
 import { barEnded, barRanOut, barRanOutAt } from '../lib/watch/up-next-bar';
 import { noteRoomRanOut, roomRanOutAt } from '../lib/watch/use-up-next-auto';
-import { useUpNext } from '../lib/watch/use-up-next';
+import { autoFallback, autoPlayed } from '../lib/watch/up-next-auto';
+import { useUpNext, useUpNextAhead } from '../lib/watch/use-up-next';
 import type { WatchLink, WatchMember, WatchMessage, WatchQueueEntry, WatchRoomRead } from '../lib/watch/types';
 import { nextVersion } from '../lib/playlists/play-versions';
 import { previousPlay, registerRoomReplay } from '../lib/watch/room-transport';
@@ -194,6 +195,7 @@ import SongCoverCard from './SongCoverCard';
 import SpeechAudioKey from './SpeechAudioKey';
 import { noteHistory } from '../lib/recommender/history';
 import { notePlayEnded } from '../lib/history/plays';
+import { noteLinkFinished } from '../lib/watch-later/finished';
 import { useCompanionScene } from '../lib/companion/use-companion-scene';
 import { explain, NOTE } from '../lib/ui/explain';
 
@@ -400,6 +402,19 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     return shareRoomScreen(player.roomAudioElement(), link);
   }, [song, link, player]);
   const [clock, setClock] = useState({ seconds: 0, duration: Number.NaN, paused: true });
+  // UP NEXT asks ahead (Luke, 2026-12-24): what is on is learnt while it plays, and near its end the next are looked for.
+  useUpNextAhead({
+    read,
+    userId: user?.id ?? null,
+    itemsById,
+    shelf: player.queue.slice(0, player.shelfSize),
+    on: entry ?? null,
+    // A stopped clock is the last video's, not this one's: nothing is asked ahead off it.
+    seconds: clock.paused ? 0 : clock.seconds,
+    duration: clock.duration,
+    allowed: cardsAllowed({ radio: radio.on, loop: player.roomLoop, following: follow.hostId !== null }),
+    ready: !catalogue.loading,
+  });
   // The room's own sound is remembered in this browser (its own key, not the music bar's): a muted room stays muted on the next join.
   const [volume, setVolume] = useState(() => readRoomSound().volume);
   const [muted, setMuted] = useState(() => readRoomSound().muted);
@@ -907,6 +922,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const fileEnded = useEffectEvent(() => {
     // HISTORY: this row was played to its end (UP NEXT and the feed learn from that).
     if (entry !== undefined) notePlayEnded(entry.id);
+    // WATCH LATER: a saved video played to its end moves to DONE (nothing happens for one that is not on the list).
+    if (entry?.link) noteLinkFinished(entry.link.url);
     moveOn(false);
   });
 
@@ -1694,6 +1711,29 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     const timer = window.setTimeout(() => putOnNextBest(nextBest), 0);
     return () => window.clearTimeout(timer);
   }, [nextBest]);
+  /**
+   * What AUTOPLAY put on will not play (Luke, 2026-12-24): the next pick goes into the queue and the room moves to it. Only
+   * from the device that hosts, and only with nothing else waiting.
+   */
+  const [fallingBack, setFallingBack] = useState(false);
+  const fallBack = () => {
+    if (!amHost || !live || entry === undefined || upcoming(read.queue).length > 0) return;
+    const next = autoFallback(entry);
+    if (next === null) return;
+    setFallingBack(true);
+    void pressCard(next).catch(() => setFallingBack(false));
+  };
+  const moveToFallBack = useEffectEvent(() => {
+    setFallingBack(false);
+    setNotice(`SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
+    moveOn(true);
+  });
+  const waitingNow = upcoming(read.queue).length;
+  useEffect(() => {
+    if (!fallingBack || waitingNow === 0) return;
+    const timer = window.setTimeout(() => moveToFallBack(), 0);
+    return () => window.clearTimeout(timer);
+  }, [fallingBack, waitingNow]);
   const skipDead = useEffectEvent(() => {
     if (upcoming(read.queue).length === 0) return;
     setNotice(offlineChannel !== null ? `SKIPPED: ${offlineChannel.toUpperCase()} IS OFFLINE` : `SKIPPED: ${(entryTitle ?? '').toUpperCase()} WOULDN'T PLAY`);
@@ -2110,6 +2150,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const remoteOn = screen === 'screen';
   const remoteFull = staged && remoteOn;
   const barAwake = useFullscreenBar(stageRef, barRef, fullscreen && !remoteFull);
+  // The keys along the top (VIS, CANVAS, REMOTE, BKG, the remote view's own) go by the same clock, in any fullscreen of the
+  // room's, the floating picture's too (Luke, 2026-12-23). The pointer goes once both they and the bar are gone; over the
+  // REMOTE view it stays, as before (it is how that screen is watched and worked).
+  const topAwake = useIdleBar(stageRef, null, staged, topKeysInUse);
+  const pointerAway = staged && !remoteOn && !topAwake && !(fullscreen && barAwake);
   // `[ KEYS IN THE PICTURE ]` (ROOMBARS, Luke 2026-11-21; `keys-in-picture.ts`): the playback keys along the foot of the picture
   // as well. Not over a fullscreen stage, where the bar itself already lies over the picture's foot.
   const keysInPicture = useKeysInPicture(user?.id ?? null);
@@ -2502,8 +2547,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   const stage = (
     <div className={ROOM_STAGE}>
       {/* The picture with its bar under it: the two go fullscreen together. */}
-      {/* Fullscreen, the pointer goes with the bar while it is still, as most players do (ROOMBARS). */}
-      <div ref={stageRef} className={`${ROOM_SCREEN} ${look === null ? '' : `frame ${lookLines} ${NO_FRAME_FULLSCREEN}`} ${fullscreen && !barAwake ? 'cursor-none' : ''}`}>
+      {/* Fullscreen, the pointer goes with the bar and the top keys while it is still, as most players do (ROOMBARS). */}
+      <div ref={stageRef} className={`${ROOM_SCREEN} ${look === null ? '' : `frame ${lookLines} ${NO_FRAME_FULLSCREEN}`} ${pointerAway ? 'cursor-none' : ''}`} data-room-top-awake={staged ? (topAwake ? 'awake' : 'asleep') : undefined}>
       {/* Floating, the box leaves the folded window's invisible frame by staying in it: `visible` and `fixed`. Its top is kept for
           its title strip, deeper on a phone where the strip's keys are the tap size, so nothing sits over the picture (2026-11-08). */}
       <div ref={pictureBox} onDoubleClick={fullOnDoublePress} {...(pictureFloats ? floatDrag.picture : {})} className={`${pictureFloats ? `fixed visible frame bg-ink-plate pt-10 max-sm:pt-14 [&:fullscreen]:pt-0 ${NO_FRAME_FULLSCREEN} select-none` : 'relative'} ${ROOM_PICTURE_BOX} ${dressed ? 'stage-surround' : ''}`} data-room-picture={pictureFloats ? 'floating' : 'in-room'} data-backdrop-press={dressed ? '' : undefined} data-companion-avoid={pictureFloats ? '' : undefined}>
@@ -2565,7 +2610,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             }}
             onTime={onTime}
             onBlocked={blockedByPlayer}
-            onPlaying={() => setNeedsPress(false)}
+            onPlaying={() => {
+              setNeedsPress(false);
+              // It plays, so it was no pick that would not (up-next-auto.ts).
+              if (entry !== undefined) autoPlayed(entry);
+            }}
           />
         ) : link !== null && isEmbedKind(link.kind) ? (
           <EmbedStage
@@ -2582,6 +2631,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             onTime={onTime}
             onPlaying={(player) => {
               setNeedsPress(false);
+              if (entry !== undefined) autoPlayed(entry);
               setLiveEntry(player.isLive ? entryId : null);
               // It plays after all (the site's own RELOAD, a slow start): the room no longer calls it dead, so nothing skips it.
               setDeadEntry((dead) => (dead === entryId ? null : dead));
@@ -2592,6 +2642,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
               setOfflineEntry(why === 'offline' ? entryId : null);
               setYoutubeError(code === null ? null : { entry: entryId, code });
               setDeadEntry(entryId);
+              fallBack();
             }}
             onBlocked={blockedByPlayer}
             role={amHost ? 'host' : 'viewer'}
@@ -2618,7 +2669,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
             onPlay={onTime}
             onPause={onTime}
             // Playing again (the next file after one that would not start) clears the JOIN PLAYBACK key.
-            onPlaying={() => setNeedsPress(false)}
+            onPlaying={() => {
+              setNeedsPress(false);
+              // It plays, so it was no pick that would not (up-next-auto.ts).
+              if (entry !== undefined) autoPlayed(entry);
+            }}
             onError={(event) => {
               // A host that turned down being asked so the sound could be heard: load it again plainly, and on, before
               // calling it dead.
@@ -2631,7 +2686,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
                 if (live && room.isPlaying) void element.play().catch((error: Error) => (error.name === 'NotSupportedError' ? undefined : refusedPlay(error)));
                 return;
               }
-              if (link !== null && !offerNextBest(link)) setDeadEntry(entryId);
+              if (link !== null && offerNextBest(link)) return;
+              if (link !== null) setDeadEntry(entryId);
+              fallBack();
             }}
             className={`object-contain ${videoFit}`}
             // Its bars trimmed: the element is the shape of what is left and shows only that part of its picture.
@@ -3033,6 +3090,16 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
 
 /* --- the chat ------------------------------------------------------------------------------------ */
 
+/** How long the open chat must be in sight before what it shows counts as read. */
+const SEEN_AFTER_MS = 60;
+
+/** Whether the chat's list can be seen right now: the page is the visible one and the list is drawn (not `display: none`, not `visibility: hidden`). */
+function chatInSight(list: HTMLElement | null): boolean {
+  if (list === null || document.visibilityState !== 'visible') return false;
+  const check = (list as HTMLElement & { checkVisibility?: (options?: { visibilityProperty?: boolean }) => boolean }).checkVisibility;
+  return typeof check === 'function' ? check.call(list, { visibilityProperty: true }) : list.getClientRects().length > 0 && getComputedStyle(list).visibility === 'visible';
+}
+
 function ChatPanel({
   read,
   item,
@@ -3146,15 +3213,43 @@ function ChatPanel({
   // What others say while the chat is folded away, counted for `[ CHAT 2 ]` on the title line: every line after the newest one
   // this browser has had in sight, but your own (said from another device). The browser's own choice is what is asked, not
   // `folded`, which is also false for the moment the window takes to be drawn: that moment must not count as having looked.
-  const putAway = useRoomChatFolded();
+  // And only where the CHAT key is, as `chatFolded` (WatchRoom's own) has it: the phone's room has no key to bring the chat back, so
+  // it shows the chat whatever the desktop chose, and lines read there are seen (2026-12-22: they used to come back as new).
+  const titleTarget = useRoomTitleTarget();
+  const putAway = useRoomChatFolded() && titleTarget !== null;
   const seen = useRoomChatSeen(read.room.id);
+  // In sight is more than not folded: the page must be the one on screen (not a tab in the background) and the room's window must be
+  // drawn (a folded window is `visibility: hidden`). Lines that arrive otherwise are not read, and are counted if the chat is then folded.
+  const [inSight, setInSight] = useState(false);
+  // The chat unfolded by a press is in sight at once, not at the next look: folded again a moment later, what it showed is read.
+  useLayoutEffect(() => {
+    setInSight(chatInSight(listRef.current));
+  }, [putAway]);
+  useEffect(() => {
+    const look = () => setInSight(chatInSight(listRef.current));
+    look();
+    document.addEventListener('visibilitychange', look);
+    // A window folded or shown again sends the page no event of its own.
+    const timer = window.setInterval(look, 500);
+    return () => {
+      document.removeEventListener('visibilitychange', look);
+      window.clearInterval(timer);
+    };
+  }, []);
   const newest = read.messages.reduce((latest, message) => (message.createdAt > latest ? message.createdAt : latest), '');
   const speaker = identity?.id ?? null;
   const unseen = !putAway || seen === null ? 0 : read.messages.filter((message) => message.createdAt > seen && message.authorId !== speaker && shows('room_line', message.id, message.authorId, message.hidden)).length;
   useEffect(() => {
     // A room first met with its chat folded: what was said before you came is not new.
-    if (!putAway || seen === null) noteRoomChatSeen(read.room.id, newest);
-  }, [putAway, seen, newest, read.room.id]);
+    if (putAway) {
+      if (seen === null) noteRoomChatSeen(read.room.id, newest);
+      return;
+    }
+    // Open: read once it has been in sight for a moment (the moment a window takes to be drawn, with its CHAT key not yet set, is not looking).
+    if (!inSight || (seen !== null && newest <= seen)) return;
+    const timer = window.setTimeout(() => noteRoomChatSeen(read.room.id, newest), SEEN_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [putAway, inSight, seen, newest, read.room.id]);
   useEffect(() => setRoomChatNew(unseen), [unseen]);
   useEffect(() => () => setRoomChatNew(0), []);
 
@@ -3207,7 +3302,7 @@ function ChatPanel({
 
   return (
     <div className={ROOM_SIDE_BODY}>
-      <ol ref={listRef} onScroll={noteFoot} onLoadCapture={keepFoot} className="max-h-72 min-h-24 overflow-y-auto text-prose text-ink sm:max-h-none sm:min-h-0 sm:flex-1" aria-label="Chat" aria-live="polite">
+      <ol ref={listRef} data-chat-in-sight={inSight ? 'yes' : 'no'} onScroll={noteFoot} onLoadCapture={keepFoot} className="max-h-72 min-h-24 overflow-y-auto text-prose text-ink sm:max-h-none sm:min-h-0 sm:flex-1" aria-label="Chat" aria-live="polite">
         {count === 0 ? <li className="text-label text-ink-quiet">NOTHING SAID YET.</li> : null}
         {lines.map((line) =>
           line.message !== null ? (

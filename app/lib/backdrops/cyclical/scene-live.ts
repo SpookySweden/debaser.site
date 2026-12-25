@@ -1,4 +1,5 @@
 import { STAGES, type Place, type Stage } from './fate';
+import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import type { SavedBody } from './scenes';
 import { LAYOUT_VERSION } from './layout';
 import { DWARF, HOLE, MOST_FREE_EVER, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
@@ -89,7 +90,7 @@ export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, h
   const systems: number[][] = [];
   for (let k = 0; k < galaxy.systems.length; k += 1) {
     // A sun its age made a dwarf is the age's, made again with it.
-    const how = sb.how[k] === DWARF && galaxy.agedDwarf[k] === 1 ? WHOLE : sb.how[k];
+    const how = (sb.how[k] === DWARF || SUNS_LIVE.on) && galaxy.agedDwarf[k] === 1 ? WHOLE : sb.how[k]; // (Ended by itself: whoever opens the scene finds it as its hour has it.)
     const row = [k, sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2], sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2], how, sb.grown[k]];
     if (row.every(isNum) && (how !== WHOLE || sb.grown[k] !== 1 || row.slice(1, 7).some((v) => v !== 0))) systems.push(row);
   }
@@ -100,7 +101,7 @@ export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, h
     along: galaxy.along,
     dot,
     place: place === null ? null : { stage: place.stage, age: place.age, years: place.years },
-    visit: visit === null ? null : { system: visit.system, planet: visit.planet, yaw: visit.yaw, pitch: visit.pitch, zoom: visit.zoom },
+    visit: visit === null ? null : { system: visit.system, planet: visit.planet, yaw: visit.yaw, pitch: visit.pitch, zoom: visit.heart?.truly === undefined ? visit.zoom : 1 }, // (THE HOLE IS FAR: a scene opens beside the sun, as it did; the hole's own zoom says nothing there.)
     hold,
     systems,
     moving: sb.moving.slice(),

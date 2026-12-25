@@ -8,12 +8,12 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | Loads | ≈ tokens |
 |---|---|---|
-| `.claude/rules/art.md` | when a file in its area is opened | 2144 |
+| `.claude/rules/art.md` | when a file in its area is opened | 2338 |
 | `.claude/rules/backend.md` | when a file in its area is opened | 389 |
 | `.claude/rules/browser.md` | when a file in its area is opened | 2619 |
-| `.claude/rules/core.md` | every session | 3705 |
+| `.claude/rules/core.md` | every session | 3763 |
 | `.claude/rules/frontend.md` | when a file in its area is opened | 954 |
-| `.claude/rules/media.md` | when a file in its area is opened | 3404 |
+| `.claude/rules/media.md` | when a file in its area is opened | 3528 |
 
 ## Skills
 
@@ -95,8 +95,8 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-profile-characters.md` | characters living on profile pages (Luke, 2026-11-13) | 1576 |
 | `SPEC-simple-figures.md` | Simple figures (5-shape characters, node-anchored placement, sag) | 1883 |
 | `SPEC.md` | Character creator overhaul ("canvas window") | 1265 |
-| `docs/animate-credits.md` | ANIMATE: credits | 942 |
-| `docs/animate-pen-list.md` | ANIMATE: try this with the pen | 1569 |
+| `docs/animate-credits.md` | ANIMATE: credits | 1112 |
+| `docs/animate-pen-list.md` | ANIMATE: try this with the pen | 1576 |
 | `docs/character-figures.md` | Character workbench: simple figures | 1497 |
 | `docs/character-render.md` | Character workbench: the live pixel render | 1065 |
 | `docs/companion.md` | The companion | 5327 |
@@ -106,7 +106,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 
 | File | What | ≈ tokens |
 |---|---|---|
-| `SPEC-bring-your-history.md` | your real YouTube and browser history, and WATCH LATER, on the site (Luke, 2026-12-17, Lane 2) | 2370 |
+| `SPEC-bring-your-history.md` | your real YouTube and browser history, and WATCH LATER, on the site (Luke, 2026-12-17, Lane 2) | 2464 |
 | `SPEC-comic.md` | COMIC, the comic reader, lore links and the ARG (2026-11-20) | 5511 |
 | `SPEC-forum-search.md` | Forum: HOT sort and Discord-style search | 1867 |
 | `SPEC-forum-v2.md` | Forum v2, the board's keys working together (2026-11-17) | 2339 |
@@ -160,12 +160,12 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 |---|---|---|
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
-| `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8997 |
-| `docs/STATE.md` | State of the site (the one current picture) | 60839 |
+| `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 9161 |
+| `docs/STATE.md` | State of the site (the one current picture) | 70410 |
 | `docs/commands.md` | Commands | 5835 |
-| `docs/decisions.md` | Luke's standing decisions | 9772 |
+| `docs/decisions.md` | Luke's standing decisions | 9941 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 19673 |
+| `docs/sessions.md` | How sessions are run | 21095 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER
@@ -178,24 +178,27 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 5028 |
 | `SPEC-cardbot.md` | CARDBOT (card-game tool; first section HEARTHSTONE: decks and a live match tracker; card R1206-03; 2026-12-06) | 11875 |
 | `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2800 |
-| `SPEC-dock.md` | THE DOCK (modular buttons along the bottom, curated windows, pop-out window keys) (Luke, 2026-12-02) | 5159 |
+| `SPEC-dock.md` | THE DOCK (modular buttons along the bottom, curated windows, pop-out window keys) (Luke, 2026-12-02) | 5241 |
 | `SPEC-download-my-things.md` | DOWNLOAD MY THINGS (R1130-69) | 2496 |
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 9220 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 6037 |
 | `SPEC-listen-offline.md` | SPEC-listen-offline.md: keep songs and videos to play with no connection (card R1205-23) | 7582 |
-| `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 8831 |
-| `SPEC-player-bars.md` | movable player bars, two bars, drag-to-bar, the personal video window (Luke, 2026-12-16 and 2026-12-17, Lane 2) | 2685 |
+| `SPEC-new-projects.md` | NEW PROJECTS (members make their own projects) | 884 |
+| `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 8854 |
+| `SPEC-player-bars.md` | movable player bars, two bars, drag-to-bar, the personal video window (Luke, 2026-12-16 and 2026-12-17, Lane 2) | 3137 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-playlist-versions.md` | SPEC-playlist-versions.md: an imported song's other versions, shown neatly, the best one playing (card R1206-06) | 3467 |
 | `SPEC-profile-pages.md` | profile pages (R1205-11, PROFILE PAGES) | 6915 |
-| `SPEC-starfield-2.md` | CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK | 9423 |
+| `SPEC-search-everything.md` | SEARCH, EVERYTHING (the SEARCH window grows: sites, details, logos, tabs, preview) | 1200 |
+| `SPEC-starfield-2.md` | CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK | 9522 |
 | `SPEC-starfield-3.md` | CYCLICAL OMEGA, ONE UNIVERSE (STARFIELD-3, R1206-08) (drafted by the STARFIELD-3 scout, committed by coordinator-1206 2026-12-06) | 22989 |
 | `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 4193 |
 | `SPEC-starfield-terrain.md` | STARFIELD TERRAIN (R1206-09): real planets, orbit to surface, in Luke's LOD stages | 14443 |
-| `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
+| `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5768 |
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
+| `docs/cosmology.md` | The cosmology behind CYCLICAL OMEGA, for builders | 1806 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1522 |
-| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 1038 |
+| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 4229 |
 | `docs/phone.md` | The phone layout (`/m`) | 25486 |
 | `docs/theming.md` | Theming: how the look is changed | 3585 |
 

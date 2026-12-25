@@ -318,6 +318,16 @@ export function createSupabaseWebRepository(getClient: GetClient): WebRepository
         return item === null ? [] : [item];
       });
     },
+    async serverTitles(max) {
+      const client = getClient();
+      if (!client) throw new Error(READ_FAILED);
+      const { data, error } = await client.from(WEB_MEDIA_TITLES_TABLE).select(WEB_MEDIA_COLUMNS).order('published_at', { ascending: false }).limit(max);
+      if (error) throw new Error(READ_FAILED);
+      return ((data ?? []) as unknown as WebMediaRow[]).flatMap((row) => {
+        const item = mediaRowToItem(row);
+        return item === null ? [] : [item];
+      });
+    },
     async getItemByExternal(platform, externalId) {
       const client = getClient();
       if (!client) throw new Error(READ_FAILED);

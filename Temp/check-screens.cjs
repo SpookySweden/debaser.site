@@ -864,7 +864,9 @@ async function main() {
   // owner's tabs send "here I am" (check-remote-hint.cjs). It is a server component; the plain id never reaches a page.
   // (2026-12-22) Two more server routes, added to the site this week: MEDIA CURATE's (the same owner check, admin/curate) and
   // the picture finder's, which takes only the capped body reader (web/picture). Neither is a browser file.
-  same(importers.sort(), ['app/api/admin/curate/route.ts', 'app/api/admin/ops/route.ts', 'app/api/screens/host/route.ts', 'app/api/screens/offer/route.ts', 'app/api/screens/settings/route.ts', 'app/api/web/picture/route.ts', 'app/layout.tsx', 'app/lib/screens/device-mail.ts', 'app/lib/screens/rdp-server.ts', 'app/lib/screens/relay-server.ts', 'app/lib/screens/site-way-server.ts', 'app/lib/seeing/server/gate.ts', 'app/lib/seeing/server/open.ts'], 'only the three routes, the devices\' mailbox, the Remote Desktop rules and the way through the site (each only for its own routes) import the server file');
+  // (2026-12-24) The logo finder's route (web/icon, SPEC-search-everything.md): the capped body reader, and the owner check by
+  // BROWSER's gate. A server file.
+  same(importers.sort(), ['app/api/admin/curate/route.ts', 'app/api/admin/ops/route.ts', 'app/api/screens/host/route.ts', 'app/api/screens/offer/route.ts', 'app/api/screens/settings/route.ts', 'app/api/web/icon/route.ts', 'app/api/web/picture/route.ts', 'app/layout.tsx', 'app/lib/screens/device-mail.ts', 'app/lib/screens/rdp-server.ts', 'app/lib/screens/relay-server.ts', 'app/lib/screens/site-way-server.ts', 'app/lib/seeing/server/gate.ts', 'app/lib/seeing/server/open.ts'], 'only the three routes, the devices\' mailbox, the Remote Desktop rules and the way through the site (each only for its own routes) import the server file');
   const naming = files.filter(({ text }) => /SCREENS_(OWNER_ID|ENGINE_URL|DEV_OPEN)/.test(text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''))).map(({ file }) => file);
   same(naming, ['app/lib/screens/host-server.ts'], 'and the settings are read in that file alone');
   ok(!files.some(({ text }) => /NEXT_PUBLIC_SCREENS/.test(text)), 'none of it is a NEXT_PUBLIC value');

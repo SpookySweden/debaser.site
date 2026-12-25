@@ -52,8 +52,7 @@ const nearest = (v: number, span: number): number => v - span * Math.round(v / s
  * `i`; `ovalOf(i, zoom)`: dot `i`'s oval as the web draws it at that zoom (long half in cells, short against long, tilt).
  * Holes of the web are not in it.
  */
-export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, camera: SkyCamera, inkOf: (i: number) => number, ovalOf: (i: number, zoom: number) => { half: number; flat: number; lean: number }): SkyGalaxy[] {
-  const { lift } = liftsOf(cycle);
+export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, camera: SkyCamera, inkOf: (i: number) => number, ovalOf: (i: number, zoom: number) => { half: number; flat: number; lean: number }, lift: Float32Array = liftsOf(cycle).lift): SkyGalaxy[] {
   const { matterX, matterY, matterIn } = rails;
   const count = Math.min(lift.length, matterX.length);
   if (dot < 0 || dot >= count) return [];
@@ -76,12 +75,20 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
   r = [r[0] / rl, 0, r[2] / rl];
   const d = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
   // The nearest `most`, by how far each is from the galaxy entered in that frame.
-  const near: { i: number; gap: number }[] = [];
+  // (NO HITCH: how far the last of them is is found first, among bare numbers, and only those as near as that are put in order: 16,000 were.)
+  const gaps = new Float64Array(count).fill(Infinity);
+  let there = 0;
   for (let i = 0; i < count; i += 1) {
     if (i === dot || matterIn[i] === 1) continue;
-    const [x, y, z] = at(i);
-    near.push({ i, gap: (x - gx) ** 2 + (y - gy) ** 2 + (z - gz) ** 2 });
+    const x = nearest(matterX[i] - web.x, W) * scale;
+    const y = nearest(matterY[i] - web.y, H) * scale;
+    const z = web.height - open * lift[i];
+    gaps[i] = (x - gx) ** 2 + (y - gy) ** 2 + (z - gz) ** 2;
+    there += 1;
   }
+  const last = there === 0 ? -1 : gaps.slice().sort()[Math.min(there, WEBSKY.most) - 1];
+  const near: { i: number; gap: number }[] = [];
+  for (let i = 0; i < count; i += 1) if (gaps[i] <= last && i !== dot && matterIn[i] !== 1) near.push({ i, gap: gaps[i] });
   near.sort((a, b) => a.gap - b.gap);
   const out: SkyGalaxy[] = [];
   const halves: number[] = [];

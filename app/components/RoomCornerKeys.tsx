@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ROOM_CORNER_KEYS_AWAKE_MS } from '../lib/watch/room-frame';
+import { ROOM_CORNER_KEYS_AWAKE_MS, ROOM_TOP_KEYS_ASLEEP } from '../lib/watch/room-frame';
 
 /**
  * The visualiser and canvas keys in the picture's top corner (Luke, 2026-11-17: "ensure that they are not intrusive on the
@@ -10,6 +10,8 @@ import { ROOM_CORNER_KEYS_AWAKE_MS } from '../lib/watch/room-frame';
  * "Feel"). Gone, they keep their place, so the pointer coming back over the picture shows them where they were, and a key
  * reached by the keyboard shows them both (`:focus-visible`, never `:focus-within`). No black bar behind them (Luke,
  * 2026-11-17: "vis and canvas buttons need the black bar behind them gone"), as before ROOMPOLISH: each key is its own plate.
+ * In a fullscreen room the pointer is always over the picture, so there they also go with the pointer at rest, after 3 s
+ * (Luke, 2026-12-23; `ROOM_TOP_KEYS_ASLEEP`).
  */
 export default function RoomCornerKeys({ box, children }: { box: RefObject<HTMLElement | null>; children: ReactNode }) {
   const [awake, setAwake] = useState(true);
@@ -49,8 +51,9 @@ export default function RoomCornerKeys({ box, children }: { box: RefObject<HTMLE
   return (
     <div
       // Gone, they take no press either: a touch on the corner shows them first, and the next one presses.
-      className={`absolute right-1 top-1 z-30 flex gap-1 ${awake ? '' : 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100'}`}
+      className={`absolute right-1 top-1 z-30 flex gap-1 ${awake ? '' : 'pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100'} ${ROOM_TOP_KEYS_ASLEEP}`}
       data-room-corner-keys={awake ? 'shown' : 'hidden'}
+      data-room-top-keys=""
     >
       {children}
     </div>

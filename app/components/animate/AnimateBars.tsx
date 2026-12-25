@@ -1,12 +1,12 @@
 'use client';
 
-import { toggleFramesMenu, toggleMenu, toggleTools } from '../../lib/animate/actions';
+import { allActions, keyLabel, keyOf, toggleFramesMenu, toggleFull, toggleMenu, toggleTools } from '../../lib/animate/actions';
 import { BRUSH_LABELS } from '../../lib/animate/brushes';
 import { getEngine } from '../../lib/animate/engine';
 import { togglePlaying } from '../../lib/animate/playback';
 import { importPicture } from '../../lib/animate/picture';
 import { FILE_EXTENSION } from '../../lib/animate/project-file';
-import { serverWords } from '../../lib/animate/server-keeper';
+import { serverKeeper, serverWords } from '../../lib/animate/server-keeper';
 import { makeSmart } from '../../lib/animate/smart';
 import { updateSettings, useStudio, type ToolId } from '../../lib/animate/store';
 import { snapBack } from '../../lib/animate/trace';
@@ -57,9 +57,25 @@ export function StatusWords() {
         {saveState === 'failed' ? 'NOT SAVING' : saveState === 'saved' ? 'SAVED HERE' : ''}
       </span>
       {(saveState === 'saved' || saveState === 'failed') && serverWords(serverState, serverKeptAt) !== '' && <span aria-hidden="true">·</span>}
-      <span className={serverState === 'full' || serverState === 'failed' ? 'bg-bubble-pale px-1 text-ink-bar' : 'text-ink'} data-animate-server-status={serverState}>
+      <span className={serverState === 'full' || serverState === 'failed' || serverState === 'newer' ? 'bg-bubble-pale px-1 text-ink-bar' : 'text-ink'} data-animate-server-status={serverState}>
         {serverWords(serverState, serverKeptAt)}
       </span>
+    </span>
+  );
+}
+
+/** Another browser has kept newer work on this drawing: the two ways on. Nothing is sent to the server until one is pressed. */
+export function NewerKeys() {
+  const newer = useStudio((state) => state.serverState === 'newer');
+  if (!newer) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-1 bg-paper" data-animate-newer>
+      <button type="button" className={PLATE_MEDIUM} onClick={() => void serverKeeper.openNewer()} {...explain('Opens the newer work from the server in place of what is here.', 'If what is here is different, it is kept on the server as an older version first.')}>
+        [ OPEN IT ]
+      </button>
+      <button type="button" className={PLATE_MEDIUM} onClick={() => void serverKeeper.stayHere()} {...explain('Carries on with what is here, which becomes the newest on the server.', 'The other version is kept there and never falls out: MENU, ON THE SERVER.')}>
+        [ STAY HERE ]
+      </button>
     </span>
   );
 }
@@ -91,9 +107,21 @@ export function FramesKey() {
   );
 }
 
+/** The key an action answers to now, as it reads on screen: it is different in a pixel project, and after a remap. '' for none. */
+export function useActionKey(id: string): string {
+  useStudio((state) => state.settings.shortcuts);
+  useStudio((state) => state.project.pixel !== undefined);
+  const action = allActions().find((candidate) => candidate.id === id);
+  return action === undefined ? '' : keyLabel(keyOf(action));
+}
+
+/** A key's name in brackets after what it does, or nothing where it has none. */
+const inBrackets = (key: string) => (key === '' ? '' : ` (${key})`);
+
 export function ToolsKey() {
+  const key = useActionKey('tools.popup');
   return (
-    <button type="button" className={PLATE_MEDIUM} title="X, OR THE PEN'S RIGHT BUTTON" onClick={toggleTools} data-animate-tools-key {...explain('Opens the tool pop-up: tools, undo, colours and brush size (X).', "The pen's right button opens it too, where the pen is.")}>
+    <button type="button" className={PLATE_MEDIUM} title={`${key === '' ? '' : `${key}, OR `}THE PEN'S RIGHT BUTTON`} onClick={toggleTools} data-animate-tools-key {...explain(`Opens the tool pop-up: tools, undo, colours and brush size${inBrackets(key)}.`, "The pen's right button opens it too, where the pen is.")}>
       [ TOOLS ]
     </button>
   );
@@ -101,8 +129,9 @@ export function ToolsKey() {
 
 export function LayersKey() {
   const shown = useStudio((state) => state.settings.showLayers);
+  const key = useActionKey('layer.panel');
   return (
-    <button type="button" className={shown ? PLATE_PRESSED : PLATE_MEDIUM} aria-pressed={shown} title="L" onClick={() => updateSettings({ showLayers: !shown })} data-animate-layers-key {...explain(shown ? 'Hides the layer list (L).' : 'Shows the layer list (L).', 'For more room to draw, or for working with layers.')}>
+    <button type="button" className={shown ? PLATE_PRESSED : PLATE_MEDIUM} aria-pressed={shown} title={key === '' ? undefined : key} onClick={() => updateSettings({ showLayers: !shown })} data-animate-layers-key {...explain(`${shown ? 'Hides' : 'Shows'} the layer list${inBrackets(key)}.`, 'For more room to draw, or for working with layers.')}>
       [ LAYERS ]
     </button>
   );
@@ -112,6 +141,15 @@ export function MenuKey() {
   return (
     <button type="button" className={PLATE_MEDIUM} title="?" onClick={toggleMenu} data-animate-menu-key {...explain('Opens or closes the menu of everything the studio can do, with its keys (?).', 'For finding anything that has no key of its own on screen.')}>
       [ MENU ]
+    </button>
+  );
+}
+
+/** The way out of full screen, the one key that stands over the sheet there. */
+export function LeaveFullKey() {
+  return (
+    <button type="button" className={PLATE_MEDIUM} title="`" onClick={toggleFull} data-animate-leave-full {...explain('Leaves full screen and brings the keys back (`).', 'Full screen is just the sheet and the timeline.')}>
+      [ LEAVE FULL ]
     </button>
   );
 }

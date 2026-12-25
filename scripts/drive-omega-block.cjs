@@ -51,12 +51,21 @@ async function open(browser, address, options = {}) {
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage();
   const errors = [];
+  // The code files it fetched, the sky's thread's too, that hold the block (0xb10c stands in `block-cut.ts` and in no other file).
+  const holds = [];
+  let files = 0;
+  context.on('response', async (response) => {
+    if (!/\.js(\?|$)/.test(response.url())) return;
+    const text = await response.text().catch(() => '');
+    files += 1;
+    if (/0xb10c|\b45324\b/.test(text)) holds.push(response.url().split('/').pop());
+  });
   page.on('worker', (worker) => worker.evaluate(shiftClock, clockBy).catch(() => {}));
   page.on('pageerror', (error) => errors.push(String(error)));
   await page.goto(`${BASE}${address}`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
-  return { context, page, errors };
+  return { context, page, errors, fetched: () => ({ files, holds }) };
 }
 const words = (page) => page.locator('[data-block-words]').innerText().then((text) => text.replace(/\s+/g, ' ').trim());
 /** The words once they match, or as they are after `ms`. */
@@ -79,13 +88,16 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   await sleep(4000);
   say((await plain.page.locator('[data-omega-block]').count()) === 0 && (await plain.page.evaluate(() => document.documentElement.getAttribute('data-sandbox'))) === null, 'without the ending of the address there is nothing of it');
   await plain.page.evaluate(() => document.activeElement?.blur?.());
+  const none = plain.fetched();
+  say(none.files > 5 && none.holds.length === 0, `and none of its code is fetched (${none.files} files, with the block in ${none.holds.length})`);
   await plain.context.close();
 
-  const { page, errors, context } = await open(browser, '/forum?block=1');
+  const { page, errors, context, fetched } = await open(browser, '/forum?block=1');
   await page.waitForSelector('[data-block-words]', { timeout: 60000 });
   const first = await until(page, /YOUR MAP NOT TURNED/);
   say(/YOUR MAP NOT TURNED/.test(first), `the address alone opens it, made and ready: ${first}`);
   await sleep(1500);
+  say(fetched().holds.length > 0, `asked for, it is (${fetched().holds.length} of ${fetched().files} files)`);
   await shot(page, '1-map');
   const box = await page.locator('[data-omega-block]').boundingBox();
   const size = await page.locator('[data-block-words] span').first().evaluate((el) => getComputedStyle(el).fontSize);
@@ -146,6 +158,31 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   say((await page.locator('[data-omega-block]').count()) === 0 && left.every((each) => each === null), 'LEAVE puts the windows back, and nothing of it is remembered');
   say(errors.length === 0, `no page errors${errors.length > 0 ? `: ${errors[0]}` : ''}`);
   await context.close();
+
+  // In a narrow window (Luke's, 2026-12-24) every word and key is whole, and the strip is no taller with the longest words than without: the chart stays put.
+  const slim = await open(browser, '/forum?block=1', { viewport: { width: 920, height: 890 } });
+  await slim.page.waitForSelector('[data-block-words]', { timeout: 60000 });
+  await until(slim.page, /YOUR MAP NOT TURNED/);
+  const laid = () => slim.page.evaluate(() => {
+    const out = [...document.querySelectorAll('[data-block-words] span, [data-omega-block] button')].filter((el) => {
+      const box = el.getBoundingClientRect();
+      return box.left < 0 || box.right > window.innerWidth || box.bottom > window.innerHeight;
+    });
+    return { out: out.map((el) => el.textContent.trim()), tall: Math.round(document.querySelector('[data-omega-block]').getBoundingClientRect().height), size: getComputedStyle(document.querySelector('[data-block-words]')).fontSize };
+  });
+  const bare = await laid();
+  await slim.page.keyboard.down('m');
+  await sleep(3000);
+  await slim.page.keyboard.up('m');
+  await slim.page.keyboard.down('t');
+  await sleep(1500);
+  await slim.page.keyboard.up('t');
+  await sleep(900);
+  const full = await laid();
+  const long = await words(slim.page);
+  await shot(slim.page, 'narrow');
+  say(/DRAWS SLOWER/.test(long) && bare.out.length === 0 && full.out.length === 0 && full.tall === bare.tall && parseFloat(full.size) >= 26, `in a window 920 wide nothing is cut off: ${long} (${full.size}, strip ${bare.tall} and ${full.tall} high${full.out.length > 0 ? `, CUT: ${full.out.join(' ; ')}` : ''})`);
+  await slim.context.close();
 
   const calm = await open(browser, '/forum?block=1', { reducedMotion: 'reduce' });
   await calm.page.waitForSelector('[data-block-words]', { timeout: 60000 });

@@ -44,6 +44,7 @@ const Y = require(OUT + '/cyclical/cosmology.js');
 const K = require(OUT + '/knobs.js');
 const E = require(OUT + '/engine.js');
 const { CYCLICAL_DEF } = require(OUT + '/cyclical/def.js');
+const { inMeeting } = require(OUT + '/cyclical/pair-map.js');
 S.AUTO.on = false;
 
 // 1. The number.
@@ -92,6 +93,8 @@ for (const share of [0.6, 20 / 60]) {
   const cam = { x: cosmos.root.cam.x, y: cosmos.root.cam.y, z: 4 };
   let n = 0;
   for (let i = 0; i < cosmos.rails.matterX.length; i += 7) {
+    // (Two that are meeting are drawn by their pass, true to size, not by their own places: `pair-map.ts`.)
+    if (inMeeting(cosmos, i)) continue;
     const on = S.dotAt(cosmos, i, env, cam);
     const off = withSpread(false, () => S.dotAt(cosmos, i, env, cam));
     assert.ok(Math.abs(on.x - env.w / 2 - k * (off.x - env.w / 2)) < 1e-6 && Math.abs(on.y - env.h / 2 - k * (off.y - env.h / 2)) < 1e-6, `dot ${i} drawn k times as far from the middle`);
@@ -112,8 +115,9 @@ for (const zoom of [1.5, 6]) {
   const k = Y.spreadAt(cosmos.rails.f);
   let tried = 0;
   let same = 0;
-  for (let px = 20; px < env.w - 20; px += 9)
-    for (let py = 12; py < env.h - 12; py += 9) {
+  // (Close together: the middle of the map can be a hollow.)
+  for (let px = 20; px < env.w - 20; px += 4)
+    for (let py = 12; py < env.h - 12; py += 4) {
       const off = withSpread(false, () => S.dotUnder(cosmos, px, py, env, 3));
       if (off < 0) continue;
       const qx = env.w / 2 + (px - env.w / 2) * k;
@@ -142,15 +146,30 @@ for (const zoom of [1.5, 6]) {
   console.log(`4. the floor: 1/3 at minute 36, the whole at home; ${cosmos.root.cam.z.toFixed(3)} by minute 45 (k ${k})`);
 }
 
-// 5. Outside OUT AND BACK, today's picture.
+// 5. Outside OUT AND BACK, today's picture. (Since THE HOT SOUP, 2026-12-23, a page that opens at 3:00 gets that picture ready over its first ones, some sixty of them,
+// and then stands: so what is held alike is the picture each comes to, one that has not changed for sixty in a row, and that each does come to one.)
 {
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   for (const share of [54 / 60, 3 / 60]) {
     const frame = (on) =>
       withSpread(on, () => {
         const { state, env } = open(share);
-        const pixels = new Uint32Array(env.w * env.h);
-        O.omegaEngine.render(state, values, pixels, palette, env);
+        const { perf } = S.CYCLICAL_CLOCK;
+        let ms = 1e6;
+        S.CYCLICAL_CLOCK.perf = () => ms;
+        let pixels = new Uint32Array(env.w * env.h);
+        let stood = 0;
+        let n = 0;
+        for (; stood < 60 && n < 900; n += 1) {
+          const next = new Uint32Array(env.w * env.h);
+          ms += 1000 / 60;
+          O.omegaEngine.step(state, values, env);
+          O.omegaEngine.render(state, values, next, palette, env);
+          stood = n > 0 && next.every((c, k) => c === pixels[k]) ? stood + 1 : 0;
+          pixels = next;
+        }
+        S.CYCLICAL_CLOCK.perf = perf;
+        assert.equal(stood, 60, `minute ${share * 60}: the page comes to a picture and stays at it (after ${n})`);
         return pixels;
       });
     const a = frame(true);
@@ -159,7 +178,7 @@ for (const zoom of [1.5, 6]) {
     for (let n = 0; n < a.length; n += 1) if (a[n] !== b[n]) diff += 1;
     assert.equal(diff, 0, `minute ${share * 60}: the same frame, spread on or off`);
   }
-  console.log('5. minutes 54 and 3: pixel for pixel today\'s');
+  console.log('5. minutes 54 and 3: pixel for pixel today\'s, each once its page stands');
 }
 // 6. A CLICK'S GLIDE at minute 18 (k about 2.2): a galaxy drawn at the pointer (camForDot reads the place zoom, so it is
 // there), a quick click there picks it (goDotAt) and the map glides it to the middle, at least GO's zoom close; it is within k
@@ -356,10 +375,11 @@ for (const zoom of [1.5, 6]) {
     const view3 = { ...S.viewAt(w, h, { x: v0.cx, y: v0.cy, z: 1 }, 3), seen: 1, tick: v0.tick };
     const [gridAt3] = D.threadGrid(view3);
     const [, , , cycle0, rails0, ...after] = cap.rest;
+    // (Sixty pictures: a clear web has more light along its threads to pair, and thirty are not always enough.)
     // (past a turn of the threads (a 500th) from the frame drawn, and short of the moment's end)
     const [lo, hi] = [rails0.f + 1 / 500 + 1e-6, (Math.floor(rails0.f * 400) + 1) / 400];
     assert.ok(hi - lo > 2e-4, `the moment has room past a turn (${rails0.f})`);
-    for (let n = 0; n < 30; n += 1) real(Uint32Array.from(cap.before), w, h, view3, cycle0, { ...rails0, f: lo + ((hi - lo) * n) / 31 }, ...after);
+    for (let n = 0; n < 60; n += 1) real(Uint32Array.from(cap.before), w, h, view3, cycle0, { ...rails0, f: lo + ((hi - lo) * n) / 61 }, ...after);
     assert.ok(D.DREW.grid === D.DREW.keeps && Math.abs(D.DREW.keeps / gridAt3 - 1) < 0.125, `within one moment the threads go in on the grid kept, an eighth of the screen's at most (${D.DREW.grid} shown, ${D.DREW.keeps} kept, the screen's ${gridAt3})`);
     console.log(`11. on to k 3 (${across.length} steps, the threads' grid an eighth off on the way): ${(worst * 100).toFixed(1)}% at worst; shown on grid ${D.DREW.grid} for ${gridAt3}`);
   } finally {
@@ -458,7 +478,10 @@ for (const on of [true, false])
       u.step(0);
       const cosmos = (u.cosmos = u.s.cosmos);
       u.dot = 5000;
-      while (cosmos.rails.matterIn[u.dot] === 1) u.dot += 1;
+      // (One whose own rail takes it well across the screen in the two minutes: on the map that gathers gently most only creep along their threads.)
+      const later = R.stateAt(cosmos.cycle, cosmos.rails.f + 2 / 60);
+      const goes = (i) => { const near = (d, span) => d - span * Math.round(d / span); return Math.hypot(near(later.matterX[i] - cosmos.rails.matterX[i], R.W), near(later.matterY[i] - cosmos.rails.matterY[i], R.H)) * 4 * w; };
+      while (cosmos.rails.matterIn[u.dot] === 1 || later.matterIn[u.dot] === 1 || goes(u.dot) < 7) u.dot += 1;
       const cam = S.camForDot(cosmos, u.dot, 4, P.x, P.y, u.env);
       cosmos.root.cam = { ...cam };
       cosmos.root.camTo = { ...cam };

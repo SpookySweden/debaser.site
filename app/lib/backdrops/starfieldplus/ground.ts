@@ -15,6 +15,7 @@
  * Everything comes from the planet's own map and seed and the sky's steady clock: the same moment, the same ground.
  * Gated by `GROUND.on` (as AIR.on, WEATHER.on and SKY.on): off, the picture is as push 6 left it.
  */
+import { type Veil, under } from './veil';
 import { mix, pixel } from '../engine';
 import { groundAt } from './closeup';
 
@@ -104,7 +105,7 @@ function dayTones(colour: number, white: number): number[] {
  * `which`), each cell it left in the flat `night` colour takes its own patch's or band's tone at `NIGHT_KEEP` of the way from
  * night, read just as bandedDisc reads its day side. The map is read once for each 2 x 2 block (each dot keeps its own dither).
  */
-export function nightTexture(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number): void {
+export function nightTexture(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number, veil: Veil | null = null): void {
   if (r < 4) return;
   const day = dayTones(colour, white);
   const tones = day.map((tone) => mix(night, tone, NIGHT_KEEP));
@@ -117,6 +118,7 @@ export function nightTexture(pixels: Uint32Array, w: number, h: number, cx: numb
   const y1 = Math.min(h - 1, Math.ceil(cy + r));
   for (let by = y0; by <= y1; by += 2) {
     for (let bx = x0; bx <= x1; bx += 2) {
+      if (veil !== null && (by & 7) > 1 && under(veil, bx, by)) continue;
       // Only blocks with a night cell in them.
       let any = false;
       for (let y = by; y <= Math.min(y1, by + 1) && !any; y += 1) for (let x = bx; x <= Math.min(x1, bx + 1); x += 1) if (pixels[y * w + x] === night) any = true;
