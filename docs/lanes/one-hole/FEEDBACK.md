@@ -212,3 +212,13 @@ The owner sees jolts, and a middle doesn't show them. So for `HOLES READY`, old 
 - The scenes stay: the map at rest (33:00), near a hole (32:00), today's ending (44:00, 47:00, 49:00); 384 x 216, 480 x 258, 600 x 323; with helper threads and without; DETAIL HIGH, a cycle of 10 minutes.
 - You measure the engine in plain node, so call it the engine's memory and time. The page itself is measured afterwards in a browser at the owner's own machine; give the commit and the command line for that.
 Where a picture took over 35 ms with the new holes and not with the old, say which one and what it was doing.
+
+## 19:12Z, 25 December: 3e43984f0 read and checked. The first landing is right; two things of the trade, then `HOLES READY`
+A clear and honest report. Checked by me: both switches off, ten pictures of two universes are the same as the main you stand on, to the last cell; the tiny rings now take turns (the twelve I measured are spread over all three pictures); the owner's film has no steps.
+**The cost:** over all fifteen scenes together 68 pictures over 35 ms with the new holes and 69 without, of 9,000 a side: no more jolts than today. At rest they cost 0.6 to 2.8 ms more at the middle. Leave it; the owner's own machine decides.
+**Left:**
+1. **Main is some 940 commits ahead of you.** Join it now. When I tried it, only `docs/omega-files.md` clashed; keep both sides' lines. Then the check of the four states once more, for main has moved under you.
+2. **`npm run verify` and the checks your files can affect, on the joined code.** Your report doesn't name them. Say which are red and whether main has the same.
+Then the commit **`HOLES READY`**, both switches off. The joined code changes no picture, so no new films.
+
+After that the second landing: its cost at 46:00 (22 ms with both helpers) is the first thing there. Don't begin it before `HOLES READY` is pushed.

@@ -622,7 +622,7 @@ function nearAt(t: Tile, u: number, v: number): number {
 /** The place of a cell in the kept picture, as `placed` leaves it: which tile (-1: none), and how far across and up it, in dots. */
 let putK = -1;
 /**
- * NO LOOSE NUMBERS. Every fraction handed from one of these to another, or kept in a name of the file, was a small object of its own: a gigabyte of them in the seventeen seconds of one way out of a cloud, and clearing them away held up single pictures by 10 to 40 ms
+ * NO LOOSE NUMBERS. Every fraction handed from one of these to another, or kept in a name of the file, was a small object of its own: a gigabyte of them in the seventeen seconds of one way out of a cloud (by the engine's own count in Node; in a browser clearing them away was no more than a hundredth of the long pictures' time, so it is no cure for those)
  * (the engine's own count, 2026-12-25). So they lie in these: `PUT`: how far across and up it is, in dots; `AT`: the cell asked for, from the middle of the screen; `WAY`: the way looked; `LINE`: where a run begins in its tile, and how far it goes a cell.
  */
 const PUT = new Float64Array(2);
