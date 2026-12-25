@@ -9,9 +9,16 @@ const PLAN = require('../one-land/plan.cjs'), { view, placeOf } = require('../on
 (async () => {
   fs.mkdirSync(OUT, { recursive: true }); const dir = path.join(__dirname, '..', 'paper-fits', 'out', opt('place', 'town')), land = PLAN.open(dir), C = W.code(), q = placeOf(land); q.sun = opt('sun', '28,10').split(',').map(Number);
   for (const [name, S] of Object.entries(JSON.parse(args[0]))) {
-    const t = Date.now(), v = view(C, land, { ...q, yaw: S.yaw * D }, 'country', { peak: false, back: 0, up: S.up, pitch: S.pitch, shift: S.at, v: { riverLeast: 60, levelTo: 0.05, steeper: 1, ...(S.v ?? {}) } });
+    // THE PRINT HAND (three lights, no law of air): the paper map's own, carried down to the country. The land stands `tall` times its height, and the sun as much higher that every shadow falls where it truly falls.
+    const T = S.tall ?? 3.5, high = Math.atan(T * Math.tan(q.sun[1] * D)) / D, t = Date.now(), v = view(C, land, { ...q, yaw: S.yaw * D, sun: [q.sun[0], high] }, 'country', { peak: false, back: 0, up: S.up, pitch: S.pitch, shift: S.at, v: { way: 'print', riverLeast: 90, tidy: 20, broad: 3, veil: 0, shadows: true, shelf: 260, ...(S.v ?? {}) } });
     // HOW TALL: the land so many times its height, the eye as far over it as before.
-    if (S.tall) { const E = v.eye.at, l = Math.hypot(...E), u = E.map((c) => c / l), g = Math.max(0, land.height(u[0], u[1], u[2], 100)); v.eye = { ...v.eye, tall: S.tall, at: u.map((c) => c * (R + g * S.tall + S.up)) }; }
-    const P = await draw({ ...v, ss: Number(opt('ss', 2)) }, dir, 4); png(path.join(OUT, `${opt('run', 'k2')}-${name}.png`), P.px, v.eye.w, v.eye.h); console.log(name, 'tall', v.eye.tall, 'the eye', Math.round(Math.hypot(...v.eye.at) - R), 'm', Date.now() - t, 'ms');
+    { const E = v.eye.at, l = Math.hypot(...E), u = E.map((c) => c / l), g = Math.max(0, land.height(u[0], u[1], u[2], 100)); v.eye = { ...v.eye, tall: T, at: u.map((c) => c * (R + g * T + S.up)) }; }
+    const P0 = v.eye, w = P0.w, h = P0.h, B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((c) => (c + 0.5) / 16), unit = (a) => { const l = Math.hypot(...a); return a.map((c) => c / l); }, up = unit(P0.at), far = S.clear ?? 130000;
+    const P = await draw({ ...v, ss: Number(opt('ss', 2)) }, dir, 4);
+    // AIR: far land paler and bluer, evenly, never in dots; the SKY from pale at the rim to deep over one, in steps with a dither.
+    const hE = Math.hypot(...P0.at) - R, dip = Math.acos(R / (R + Math.max(1, hE))); for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const k = (y * w + x) * 3, a = (x + 0.5 - w / 2) * P0.cell, b = (y + 0.5 - h / 2) * P0.cell, d = unit([0, 1, 2].map((c) => P0.ahead[c] + a * P0.right[c] + b * P0.down[c])), e = Math.asin(d.reduce((s, c, i) => s + c * up[i], 0)) + dip;
+      if (P.Ks[y * w + x] < 0) { const s = Math.min(1, Math.max(0, e / 0.5)) ** 0.62, n = Math.min(1, Math.floor(s * 12 + B[(y & 3) * 4 + (x & 3)]) / 12), lo = [186, 206, 234], hi = [62, 82, 136]; for (let c = 0; c < 3; c += 1) P.px[k + c] = lo[c] + (hi[c] - lo[c]) * n; }
+      else { const m = 0.82 * (1 - Math.exp(-((P.Ds[y * w + x] / far) ** 1.35))), A = [168, 192, 226]; for (let c = 0; c < 3; c += 1) P.px[k + c] = P.px[k + c] + (A[c] - P.px[k + c]) * m; } }
+    png(path.join(OUT, `${opt('run', 'k2')}-${name}.png`), P.px, v.eye.w, v.eye.h); console.log(name, 'tall', v.eye.tall, 'the eye', Math.round(Math.hypot(...v.eye.at) - R), 'm', Date.now() - t, 'ms');
   } process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
