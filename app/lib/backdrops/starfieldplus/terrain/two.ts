@@ -168,9 +168,14 @@ export function levelLit(x: number, y: number, z: number): number {
   // (Where only the dimmer one shines it is a dimmer day, never a darker one than the night; none of it by night, which is as dark as it was: it goes with the night's own colours.)
   const d1 = dawnOf(u1);
   const d2 = dawnOf(u2);
-  const l1 = d1 * (lit1 > LEAST_DAY ? lit1 : LEAST_DAY);
-  const l2 = d2 * (lit2 > LEAST_DAY ? lit2 : LEAST_DAY);
-  LIT.light = 1 - (d1 > d2 ? d1 : d2) + (l1 > l2 ? l1 : l2);
+  const l1 = lit1 > LEAST_DAY ? lit1 : LEAST_DAY;
+  const l2 = lit2 > LEAST_DAY ? lit2 : LEAST_DAY;
+  // (As the brighter one goes down beside the other, its brightness goes as slowly as its colour: gone in a third of a degree, all the land grew darker from one picture to the next.)
+  const c1 = lit1 > 0 ? g1 / lit1 : 0;
+  const c2 = lit2 > 0 ? g2 / lit2 : 0;
+  const most = l1 >= l2 ? l2 + (l1 - l2) * (c1 > 1 - c2 ? c1 : 1 - c2) : l1 + (l2 - l1) * (c2 > 1 - c1 ? c2 : 1 - c1);
+  const day = d1 > d2 ? d1 : d2;
+  LIT.light = 1 - day + day * most;
   return u1 > u2 ? u1 : u2;
 }
 /**

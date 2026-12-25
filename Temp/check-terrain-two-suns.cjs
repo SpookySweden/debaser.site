@@ -29,7 +29,7 @@ const PLANTS = [
   { n: 2, red: 'ONE', what: 'a sun with no light lifts the night', at: [[T, 'UNDER + ((mu - UNDER) * lit) / WHOLE_LIT', 'mu']] },
   { n: 3, red: 'HALVES', what: 'the ground goes by its first sun alone', at: [[T, 'return u1 > u2 ? u1 : u2;', 'return m1;']] },
   { n: 4, red: 'OWN', what: "the second's light in no colour", at: [[T, '(HUE[i] - 1) * groundTint', '(HUE[i] - 1) * 0']] },
-  { n: 5, red: 'DIM', what: 'a dim sun as bright as the first', at: [[T, 'LIT.light = 1 - (d1 > d2 ? d1 : d2) + (l1 > l2 ? l1 : l2);', 'LIT.light = 1;']] },
+  { n: 5, red: 'DIM', what: 'a dim sun as bright as the first', at: [[T, 'LIT.light = 1 - day + day * most;', 'LIT.light = 1;']] },
   { n: 6, red: 'DIM', what: 'a dim sun lights its ground as dim as a disc far off', at: [[T, 'Math.max(0, lit) ** 0.35 * t', 'Math.max(0, lit) * t']] },
   { n: 7, red: 'SLOPES', what: 'every slope in the level ground’s colour', at: [[G, 'sSide[s] = LIT.side * bare;', 'sSide[s] = LIT.level * bare;']] },
   { n: 8, red: 'SEA', what: 'one path of light', at: [[G, 'if (gl2 > gl) {', 'if (false) {']] },
