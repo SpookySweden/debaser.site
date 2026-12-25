@@ -28,7 +28,9 @@ export const airsAt = (up: number): number => { const x = Math.min(1, Math.max(0
 /** A river is drawn where the root of its land is so many cells. */
 const RIVER = 90;
 /** The finest clump of a wood is so many cells wide. */
-const CLUMP = 4.4;
+const CLUMP = 3.4;
+/** Up to this share of the ground wood is little: told by clumps that add up to it. */
+export const LITTLE = 0.2;
 
 const lin = (v: number): number => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
 const un = (v: number): number => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055);
@@ -51,9 +53,9 @@ export function countryOf(shares: ArrayLike<number>, paper: ArrayLike<number>, l
   const N = SIDE * SIDE, out = new Uint8Array(N * 4), across = new Float32Array(N * MANY), one = new Float32Array(MANY), ground = new Uint8Array(N);
   for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) for (let d = -2; d <= 2; d += 1) { const from = (y * SIDE + Math.min(SIDE - 1, Math.max(0, x + d))) * MANY, to = (y * SIDE + x) * MANY, w = WIDE[d + 2]; for (let q = 0; q < FRESH; q += 1) across[to + q] += w * shares[from + q]; }
   for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
-    const k = y * SIDE + x, o = k * MANY; let land = 0; for (let q = 0; q < FRESH; q += 1) land += shares[o + q];
-    const wood = shares[o + BROAD] + shares[o + NEEDLE]; out[k * 4] = land > 0 ? Math.round((255 * wood) / land) : 0;
+    const k = y * SIDE + x;
     one.fill(0); for (let d = -2; d <= 2; d += 1) { const from = (Math.min(SIDE - 1, Math.max(0, y + d)) * SIDE + x) * MANY, w = WIDE[d + 2]; for (let q = 0; q < FRESH; q += 1) one[q] += w * across[from + q]; }
+    let land = 0; for (let q = 0; q < FRESH; q += 1) land += one[q]; out[k * 4] = land > 0 ? Math.round((255 * (one[BROAD] + one[NEEDLE])) / land) : 0; // (Read as broad as the ground: dealt sample by sample a wood is streaks; its sum stays, and a look sets it as clumps.)
     out[k * 4 + 1] = one[NEEDLE] > one[BROAD] ? 255 : 0; one[BROAD] = one[NEEDLE] = one[FRESH] = one[SEA] = 0; let rest = 0; for (let q = 0; q < FRESH; q += 1) rest += one[q]; if (rest === 0) one[5] = 1; // (Nothing but wood: its floor is meadow.)
     ground[k] = paper[k] >= fresh ? paper[k] : lead(one, 0);
   }
@@ -106,18 +108,20 @@ uniform sampler2DArray uLand; uniform vec3 uWoods[2]; uniform float uAirWay, uAi
 vec3 dayOf(float high) { return mix(uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, high)) + min(0.6822, max(0.0, high) * 1.22) * smoothstep(-0.03, 0.06, high) * uSunInk, mix(vec3(0.05, 0.06, 0.09), vec3(1), smoothstep(-0.12, 0.1, high)), uAirs); }
 vec3 airOver(vec3 c, vec3 to, vec3 veil) { float across = 1.0 - vDown * vDown; return mix(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), veil), mix(c, ${v3(AIR.ink)} * (0.06 + 0.94 * smoothstep(-0.12, 0.1, vSun.z)), ${AIR.most} * (1.0 - exp(-pow(length(to) * 0.001 / uAirWay, ${AIR.bend})))), uAirs); }
 /* One size of patch, as paper's own patches: how far from the middle, and how much it may stray there (between its corners a patch strays less). */
-vec2 strayAt(vec2 local, int j, int n) { float size = exp2(float(j)); ivec2 base = j >= 0 ? (vSquare.xy * ${CORE}) >> j : (vSquare.xy * ${CORE}) << -j; vec2 p = (local + (j > 7 ? vec2((vSquare.xy * ${CORE}) & ((1 << j) - 1)) : vec2(0))) / size + vec2(3.37, 7.71), f = floor(p), t = p - f; t = t * t * (3.0 - 2.0 * t); vec2 v = t * t + (1.0 - t) * (1.0 - t); return vec2(textureLod(uChances, (vec2((ivec2(f) + base + ivec2(n * 37, n * 101)) & 255) + t + 0.5) / 256.0, 0.0).r - 0.5, v.x * v.y / 12.0); }
-/* WHERE A WOOD STANDS: a number from 0 to 1, as often one as any other, fixed to the ground; clumps from ${CLUMP} cells wide to some eight times that. px: samples to a cell. */
-float clumpAt(vec2 local, float px) { float want = log2(max(px, 1e-3) * ${CLUMP}), first = ceil(want), come = first - want, sum = 0.0, all = 0.0; for (int o = 0; o < 4; o += 1) { int j = int(first) + o; if (j > 12) break; float k = o == 0 ? come : o == 1 ? 1.0 : o == 2 ? 0.8 : 0.6 * (1.0 - come); vec2 a = strayAt(local, j, 2 * vSquare.z - j + 57); sum += k * a.x; all += k * k * a.y; }
+vec2 strayAt(vec2 local, int j, int n, vec2 aside) { float size = exp2(float(j)); ivec2 base = j >= 0 ? (vSquare.xy * ${CORE}) >> j : (vSquare.xy * ${CORE}) << -j; vec2 p = (local + (j > 7 ? vec2((vSquare.xy * ${CORE}) & ((1 << j) - 1)) : vec2(0))) / size + aside, f = floor(p), t = p - f; t = t * t * (3.0 - 2.0 * t); vec2 v = t * t + (1.0 - t) * (1.0 - t); return vec2(textureLod(uChances, (vec2((ivec2(f) + base + ivec2(n * 37, n * 101)) & 255) + t + 0.5) / 256.0, 0.0).r - 0.5, v.x * v.y / 12.0); }
+/* WHERE A WOOD STANDS: a number from 0 to 1, as often one as any other, fixed to the ground. Little wood (calm 0) is small clumps, some ${CLUMP} to five cells wide; the more of it there is (calm 1), the larger its pieces, up to some sixteen times. px: samples to a cell; aside: in patches, never in samples, or it would lie elsewhere at every level. */
+float clumpAt(vec2 local, float px, vec2 aside, float calm) { float want = log2(max(px, 1e-3) * ${CLUMP}), first = ceil(want), come = first - want, sum = 0.0, all = 0.0; for (int o = 0; o < 5; o += 1) { int j = int(first) + o; if (j > 12) break; float k = o == 0 ? come * mix(1.0, 0.25, calm) : o == 1 ? mix(1.0 - 0.75 * come, 0.25 + 0.2 * (1.0 - come), calm) : o == 2 ? mix(0.25 * (1.0 - come), 0.7, calm) : o == 3 ? calm : 0.9 * calm * (1.0 - come); if (k <= 0.0) continue; vec2 a = strayAt(local, j, 2 * vSquare.z - j + 57, aside); sum += k * a.x; all += k * k * a.y; }
   float t = sum / sqrt(max(all, 1e-6)), x = abs(t) * 0.70711, e = 1.0 - pow(1.0 + x * (0.278393 + x * (0.230389 + x * (0.000972 + x * 0.078108))), -4.0); return 0.5 + 0.5 * sign(t) * e; }
+/* Where there is little wood its clumps add up to its share; where it nears the half, the kind that leads takes the ground, or half-wooded land is all streaks. */
+float woodOf(float share) { return mix(share, smoothstep(0.3, 0.62, share), smoothstep(${LITTLE}, ${LITTLE} + 0.15, share)); }
 /* The calm ground's four samples round a place. */
 void under(vec3 at, vec2 move, out vec4 inks, out vec4 w) { vec2 p = clamp(at.xy * ${skin}.0 - 0.5 + move, vec2(0.0), vec2(${skin - 1}.0) - 0.001), f = floor(p), t = p - f; ivec3 i = ivec3(ivec2(f), int(at.z + 0.5)); inks = floor(255.0 * vec4(texelFetch(uLand, i, 0).a, texelFetch(uLand, i + ivec3(1, 0, 0), 0).a, texelFetch(uLand, i + ivec3(0, 1, 0), 0).a, texelFetch(uLand, i + ivec3(1, 1, 0), 0).a) + 0.5); w = vec4((1.0 - t.x) * (1.0 - t.y), t.x * (1.0 - t.y), (1.0 - t.x) * t.y, t.x * t.y); }
 /* ink, sea, lie: what the map says of this cell. s: how far the country is itself; between it and the map a patch is one of the two, never half of both. */
 vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, float stepIs, vec2 move, float mine) {
   vec2 local = vUV.xy * ${skin}.0 - 1.5; float s = 1.0 - smoothstep(${Math.log2(COUNTRY.whole).toFixed(3)}, ${Math.log2(COUNTRY.from).toFixed(3)}, log2(metres)); vec4 told = mine >= 1.0 ? textureLod(uLand, vUV, 0.0) : mix(textureLod(uLand, vWas, 0.0), textureLod(uLand, vUV, 0.0), mine);
-  vec3 a = uInks[${many} + int(ink)]; float at = clumpAt(local, px);
+  vec3 a = uInks[${many} + int(ink)]; float at = clumpAt(local, px, vec2(3.37, 7.71), 0.0);
   if (ink < ${numbers.FRESH}.0 && at < s) { vec4 b, wb; if (at < mine) under(vUV, move, b, wb); else under(vWas, move * 0.25, b, wb); /* (one of the two squares a patch, never both weighed: where a whole field is one kind above and another below, it would all turn over in one picture) */ ink = leader(b, b, wb, vec4(0), false); a = uInks[${many} + int(ink)];
-    if (ink != ${numbers.FRESH}.0 && clumpAt(local + vec2(311.0, 173.0), px) < told.r) { ink = told.b > 0.5 ? ${numbers.NEEDLE}.0 : ${numbers.BROAD}.0; a = uWoods[told.b > 0.5 ? 0 : 1]; } }
+    if (ink != ${numbers.FRESH}.0 && clumpAt(local, px, vec2(41.37, 23.71), smoothstep(${LITTLE}, ${LITTLE} + 0.2, told.r)) < woodOf(told.r)) { ink = told.b > 0.5 ? ${numbers.NEEDLE}.0 : ${numbers.BROAD}.0; a = uWoods[told.b > 0.5 ? 0 : 1]; } }
   /* A river: few and sure; one that is wide is as wide as it is. */
   bool wet = ink >= ${numbers.FRESH}.0;
   if (!sea) { vec4 q = textureLod(uWays, vUV, 0.0); vec2 v = (q.xy - 0.5) * ${2 * reach}.0; float far = q.a * ${reach}.0, r = q.b; bool own = q.a < 0.97; if (vSquare.z >= ${COUNTRY.brooks[0]}) r -= ${(Math.log2(COUNTRY.brooks[1]) / root[1]).toFixed(5)}; if (mine < 1.0) { vec4 p = textureLod(uWays, vWas, 0.0); if (p.a < 0.97) { if (vSquare.z > ${COUNTRY.brooks[0]}) p.b -= ${(Math.log2(COUNTRY.brooks[1]) / root[1]).toFixed(5)}; float t = own ? mine : 0.0; v = mix((p.xy - 0.5) * ${2 * reach * 4}.0, v, t); far = mix(p.a * ${reach * 4}.0, far, t); r = mix(p.b, r, t); own = true; } }
