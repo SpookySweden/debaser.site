@@ -1,0 +1,35 @@
+// The same answers, sooner: the river's bed a block of samples at a time, and what hides behind what without making rubbish. As plants into the lane's own files, switched by two flags, so that old and new can be held together.
+const BED = `
+/** Which stretches of line can be the nearest to ANY sample of a block: told from its middle, each stretch's distance less its half width can change by no more than \`steep\` for a metre's way. What can't win anywhere in the block is left out; the order stays, so the winner is the same one. */
+function digBlocks(N: Layers, side: number, edge: number, h: Float32Array, cut: Float32Array, up: Float32Array): void {
+  h.set(N.top); cut.fill(0); up.fill(9); const L = N.knots; if (L.length === 0) return; lineAt(N, N.x0, N.y0); const net = nets.get(L) as Map<number, number[]>, B = 8, w = (B - 1) / 2 * N.per, room = Math.hypot(N.along * w + Math.abs(N.skew) * w, N.over * w) + 1e-6, near: number[] = [], low: number[] = [];
+  for (let r0 = 0; r0 < side; r0 += B) for (let c0 = 0; c0 < side; c0 += B) {
+    const xa = N.x0 + (c0 - edge) * N.per, ya = N.y0 + (r0 - edge) * N.per, xb = xa + 2 * w, yb = ya + 2 * w, x = xa + w, y = ya + w; near.length = low.length = 0; let least = 1e9;
+    for (let b = Math.floor(ya / SQ); b <= Math.floor(yb / SQ); b += 1) for (let a = Math.floor(xa / SQ); a <= Math.floor(xb / SQ); a += 1) { const s = net.get(key(a, b)); if (s !== undefined) for (const k of s) if (!near.includes(k)) near.push(k); }
+    if (near.length === 0) continue; near.sort((p, q) => p - q);
+    for (const k of near) { const o = k * KNOT, q = L[o + 8] * KNOT, ux = N.along * (L[q] - L[o]) + N.skew * (L[q + 1] - L[o + 1]), uy = N.over * (L[q + 1] - L[o + 1]), px = N.along * (x - L[o]) + N.skew * (y - L[o + 1]), py = N.over * (y - L[o + 1]), l = ux * ux + uy * uy, t = l > 1e-9 ? Math.min(1, Math.max(0, (px * ux + py * uy) / l)) : 0, wide = L[q + 9] === k ? L[q + 3] - L[o + 3] : 0, v = Math.hypot(px - ux * t, py - uy * t) - (L[o + 3] + wide * t), steep = (1 + (l > 1e-9 ? Math.abs(wide) / Math.sqrt(l) : 0)) * room * 1.0001 + 1e-6; low.push(v - steep); if (v + steep < least) least = v + steep; }
+    let n = 0; const most = Math.min(least, MOST); for (let k = 0; k < near.length; k += 1) if (low[k] <= most) near[n++] = near[k]; near.length = n; if (n === 0) continue;
+    for (let r = r0; r < Math.min(side, r0 + B); r += 1) for (let c = c0; c < Math.min(side, c0 + B); c += 1) { const k = r * side + c, top = N.top[k]; if (!among(N, L, N.x0 + (c - edge) * N.per, N.y0 + (r - edge) * N.per, near)) continue; const bed = bedAt(AT); if (bed < top) { h[k] = bed; cut[k] = top - bed; } up[k] = h[k] - AT.level; }
+  }
+}
+export function dig(`;
+const HID = `
+/** \`unhidden\` with the same sums in the same order, and nothing new made for a node. */
+function unhiddenLean(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {
+  shown.length = 0; const at = eye.at, R = eye.right, re = Math.sqrt(dot(at, at)), u0 = at[0] / re, u1 = at[1] / re, u2 = at[2] / re, up: Three = [u0, u1, u2], steep = dot(eye.ahead, up); if (!(Math.abs(dot(R, up)) < 1e-6 && Math.abs(steep) < 0.8)) { for (let k = 0; k < drawn.length; k += 1) shown.push(drawn[k]); return; }
+  const lie = Math.sqrt(1 - steep ** 2), o0 = (eye.ahead[0] - u0 * steep) / lie, o1 = (eye.ahead[1] - u1 * steep) / lie, o2 = (eye.ahead[2] - u2 * steep) / lie, side = (eye.w / 2) * eye.cell * 1.35 / Math.max(0.5, lie), a0 = at[0], a1 = at[1], a2 = at[2], r0 = R[0], r1 = R[1], r2 = R[2], tall = eye.tall; risen.fill(-1e9);
+  for (let i = 0; i < drawn.length; i += 1) { const p = drawn[i], n = p.node, m = n.mid, A = n.ea, B = n.eb, hx = n.hx, hy = n.hy, flat = (hx * hx + hy * hy) / (2 * RADIUS), hi = RADIUS + n.high * tall, lo = RADIUS + (n.low * tall - flat); let x0 = 1e9, x1 = -1e9, top = -1e9, sure = 1e9, near = 1e9, s0_ = 0, s1_ = 0, s2_ = 0, s3_ = 0;
+    for (let k = 0; k < 4; k += 1) { const a = k & 1 ? hx : -hx, b = k & 2 ? hy : -hy; let v0 = m[0] * hi + A[0] * a + B[0] * b - a0, v1 = m[1] * hi + A[1] * a + B[1] * b - a1, v2 = m[2] * hi + A[2] * a + B[2] * b - a2, z = v0 * o0 + v1 * o1 + v2 * o2; if (z < near) near = z; let q = z > 1e-3 ? z : 1e-3; const x = (v0 * r0 + v1 * r1 + v2 * r2) / q, y = (v0 * u0 + v1 * u1 + v2 * u2) / q; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y > top) top = y; if (k === 0) s0_ = x; else if (k === 1) s1_ = x; else if (k === 2) s2_ = x; else s3_ = x;
+      v0 = m[0] * lo + A[0] * a + B[0] * b - a0; v1 = m[1] * lo + A[1] * a + B[1] * b - a1; v2 = m[2] * lo + A[2] * a + B[2] * b - a2; z = v0 * o0 + v1 * o1 + v2 * o2; if (z < near) near = z; q = z > 1e-3 ? z : 1e-3; const y2 = (v0 * u0 + v1 * u1 + v2 * u2) / q; if (y2 < sure) sure = y2; }
+    if (near <= Math.max(hx, hy) * 0.05) { shown.push(p); continue; }
+    const c0 = Math.max(0, Math.floor(((x0 / side + 1) / 2) * COLUMNS)), c1 = Math.min(COLUMNS - 1, Math.floor(((x1 / side + 1) / 2) * COLUMNS)); let seen = c0 > c1; for (let c = c0; c <= c1 && !seen; c += 1) if (top > risen[c]) seen = true; if (seen) shown.push(p); if (p.part >= 0) continue;
+    /* (the second and third of four) */ let t; if (s0_ > s1_) { t = s0_; s0_ = s1_; s1_ = t; } if (s2_ > s3_) { t = s2_; s2_ = s3_; s3_ = t; } const second = Math.min(Math.max(s0_, s2_), Math.min(s1_, s3_)), third = Math.max(Math.max(s0_, s2_), Math.min(s1_, s3_)); const e0 = Math.max(0, Math.ceil(((second / side + 1) / 2) * COLUMNS)), e1 = Math.min(COLUMNS - 1, Math.floor(((third / side + 1) / 2) * COLUMNS) - 1); for (let c = e0; c <= e1; c += 1) if (sure > risen[c]) risen[c] = sure; }
+}
+export function unhidden(`;
+module.exports = [
+  ['bed.ts', '/** Into `h` the ground as it is seen,', "function among(N: Layers, L: Float64Array, x: number, y: number, s: readonly number[]): boolean {\n  /*AMONG*/\n}\n/** Into `h` the ground as it is seen,"],
+  ['bed.ts', 'export function dig(N: Layers, side: number, edge: number, h: Float32Array, cut: Float32Array, up: Float32Array): void {', `${BED}N: Layers, side: number, edge: number, h: Float32Array, cut: Float32Array, up: Float32Array): void {\n  if ((globalThis as unknown as { SWIFT_BED?: boolean }).SWIFT_BED) { digBlocks(N, side, edge, h, cut, up); return; }`],
+  ['squares.ts', 'export function unhidden(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {', `${HID}drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {\n  if ((globalThis as unknown as { SWIFT_HID?: boolean }).SWIFT_HID) { unhiddenLean(drawn, eye, shown); return; }`],
+];
+// The search itself is the lane's own text, taken over as it stands today: it throws when that text has gone.
+const fs = require('node:fs'), path = require('node:path'), t = fs.readFileSync(path.join(__dirname, '../../app/lib/backdrops/starfieldplus/terrain/round/bed.ts'), 'utf8').replace(/\r\n/g, '\n'), a = t.indexOf('  let best = MOST, bk = -1'), b = t.indexOf('  return true;\n}', a); if (a < 0 || b < 0) throw new Error("the lane's search has changed"); module.exports[0][2] = module.exports[0][2].replace('/*AMONG*/', () => t.slice(a, b) + '  return true;');
