@@ -1,5 +1,14 @@
 # Feedback
 
+## 25 December, 23:06Z: round 11: three joins, in this order, and none of them clashes (tried just now)
+You only join, as before. Every switch stays off.
+1. **`claude/the-seam` ba6152188, as it stands.** It isn't READY, but it holds one-cloth's beginning of the seam and most of `web-memory`, with their clashes solved. The other way round `toward-pane.ts` clashes.
+2. **`claude/one-cloth` b264a9d00** (ONE CLOTH 2 READY).
+3. **The newest `claude/web-memory`** (455348d8b), then `main`.
+4. **Push that,** with types, lint, off is `main`, and the board. Then once more the last push of the-seam (its word: SEAM FILM or READY) and of web-memory (READY), when they come. Don't wait for them with the first push.
+**What to look at yourself:** (a) web-memory has left the threads' data the same to the byte, but its finished pictures have other numbers: are they the same as before it, cell for cell, on your line? (b) `check-omega-under` (`hangs`, `full`, `leaps`) and `check-omega-toward` (`way`) are red in one-cloth's report, not looked into: does the seam cure the second?
+**One call, last, when all that stands:** `claude/even-wheel`'s REPORT ends with the lines for `out-journey.ts` and the way to one galaxy, so that the web goes by the one law of the wheel. Only once that branch is on `main`.
+
 ## 25 December, 20:04Z: the map's width has no switch, and it must follow the web's (the coordinator)
 Found today: in your line `UNIVERSE_LY` in `cyclical/sim.ts` is 2e9 for everybody (`MAP_LY`, from `rope-to-galaxy`), on `main` it is 93e9. The corner's distances are worked out from it. So with every switch off the page would no longer say what `main` says.
 **Decided: the width goes with the web.** Web off: 93e9, and every word is `main`'s. Web on, by the switch or by the address (`?journey=cloth`): 2e9. The new width has its sense only where one can roll on to the whole.
