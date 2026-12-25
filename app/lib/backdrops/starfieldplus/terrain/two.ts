@@ -91,9 +91,9 @@ export function inTwo(c: number, k: number, light = 1): number {
   const at = (v: number, i: number): number => Math.min(255, Math.round((v & 255) * light * (1 + (HUE[i] - 1) * k)));
   return pixel(at(c, 0), at(c >>> 8, 1), at(c >>> 16, 2));
 }
-/** A colour that is the second sun's own already, made ready for `TWO_INK` to lay that sun's light over it: what comes out is the colour itself. */
-export function beforeTwo(c: number): number {
-  const at = (n: number, i: number): number => Math.min(255, Math.round(((c >>> n) & 255) / (1 + (HUE[i] - 1) * groundTint)));
+/** A colour that is the second sun's own already, made ready for `TWO_INK` to lay `side` of that sun's light over it: what comes out is the colour itself. */
+export function beforeTwo(c: number, side: number): number {
+  const at = (n: number, i: number): number => Math.min(255, Math.round(((c >>> n) & 255) / (1 + (HUE[i] - 1) * groundTint * side)));
   return pixel(at(0, 0), at(8, 1), at(16, 2));
 }
 export const skyInTwo = (c: number, k: number): number => inTwo(c, k * SKY_TINT);
@@ -209,4 +209,14 @@ export function glowWay(x: number, y: number, z: number, T1: number, T2: number)
 }
 /** Which way the brighter sun is, for the clouds' shadows; how much of one it throws (`mu` its height): none as the two change places, so none jumps (within some 6% of each other's light: `lit1` and `lit2` are what the eye makes of it). */
 export const mainSun = (): readonly [number, number, number] => (lit1 >= lit2 ? [ax, ay, az] : [bx, by, bz]);
+/**
+ * THE SHADOW'S COLOUR: a cloud before the brighter of two suns takes that one's light from the ground under it, and what is left there is the other's (and the sky's). `side` the second's share
+ * of the light in the open, `shade` how deep the shadow is, 0 to 1: its share in the shadow. Under one sun, or with the other down, the light is of one colour in it and out of it.
+ */
+const SHADOW_TAKES = 0.75;
+export function shadedSide(side: number, shade: number): number {
+  const left = 1 - SHADOW_TAKES * shade * mainShare();
+  const [a, b] = lit1 >= lit2 ? [(1 - side) * left, side] : [1 - side, side * left];
+  return b / (a + b + 1e-9);
+}
 export const mainShare = (): number => Math.min(1, Math.abs(lit1 - lit2) / 0.005);

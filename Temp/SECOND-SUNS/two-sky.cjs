@@ -2,7 +2,7 @@
  * TWO SUNS IN THE SKY OF THE LIVE GROUND (READ off), five hours: a white-gold sun to the left goes down, a redder and dimmer one to the right follows it 14 degrees behind.
  *   node Temp/SECOND-SUNS/two-sky.cjs row <out.png> <this | commit | try:commit>    five pictures abreast, and what the sky is in each. `try`: that commit's, with the live ground given both suns
  *   node Temp/SECOND-SUNS/two-sky.cjs join <out.png> <row.png> <row.png> ...  one above the other
- * KIND=temperate DEPTH=0.7 LIT2=0.5 CLOUDS=1 ONLY1=1 (the first sun alone) REDFIRST=1 (the red one goes down first)
+ * KIND=temperate DEPTH=0.7 LIT2=0.5 CLOUDS=1 ONLY1=1 (the first sun alone) AWAY=1.06 USER_UP=0 (from higher, for the clouds' shadows) REDFIRST=1 (the red one goes down first)
  */
 'use strict';
 const sharp = require('sharp');
@@ -18,7 +18,7 @@ const row = async (which) => {
     const way = (at, up, az) => at.g.map((v, i) => v * Math.sin(up * rad) + (at.t[i] * Math.cos(az * rad) + at.right[i] * Math.sin(az * rad)) * Math.cos(up * rad));
     let px = null;
     const suns = (_n, at) => { const b = way(at, up2, AZ[1]), first = way(at, up1, AZ[0]); return process.env.ONLY1 === '1' ? { first } : { first, second: { x: b[0], y: b[1], z: b[2], lit1: 1, lit2: Number(process.env.LIT2 ?? 0.5), ink: INK2, heats } }; };
-    fly(L, { kind: process.env.KIND ?? 'temperate', path: 'still', away: 1.004, frames: 12, W, H, clouds: process.env.CLOUDS === '1', user: 0.3, sunInk: INK1, suns }, (at) => { px = at.px.slice(); });
+    fly(L, { kind: process.env.KIND ?? 'temperate', path: 'still', away: Number(process.env.AWAY ?? 1.004), frames: 12, W, H, clouds: process.env.CLOUDS === '1', user: Number(process.env.USER_UP ?? 0.3), sunInk: INK1, suns }, (at) => { px = at.px.slice(); });
     const raw = Buffer.alloc(W * H * 3), sum = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], many = [0, 0, 0, 0];
     for (let i = 0; i < W * H; i += 1) {
       const [x, y] = [i % W, (i / W) | 0], part = y < H * 0.2 ? 0 : y >= H * 0.9 ? 3 : y > H * 0.35 && y < H * 0.5 ? (x < W / 2 ? 1 : 2) : -1;
