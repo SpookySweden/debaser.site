@@ -1,0 +1,2 @@
+// Reads a built page's last script for slips before it is given to the chip: node check.cjs proof1
+const fs = require('node:fs'), path = require('node:path'); for (const n of process.argv.slice(2)) { const t = fs.readFileSync(path.join(__dirname, 'out', `${n}.html`), 'utf8'), a = t.lastIndexOf('<script>') + 8, b = t.lastIndexOf('</script>'); try { new (require('node:vm').Script)(t.slice(a, b), { filename: n }); console.log(n, 'reads well'); } catch (e) { console.log(n, e.stack.split('\n').slice(0, 5).map((l) => l.slice(0, 400)).join('\n')); process.exitCode = 1; } }
