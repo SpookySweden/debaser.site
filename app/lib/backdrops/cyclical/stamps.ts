@@ -26,6 +26,8 @@ export const STAMPS = {
 };
 
 export type Look = 'spiral' | 'elliptical' | 'dwarf';
+const LOOKS: readonly Look[] = ['spiral', 'elliptical', 'dwarf'];
+const KINDS: readonly Kind[] = ['spiral', 'giant', 'dwarf'];
 
 /** What a galaxy of this kind looks like from middle distance. (A galaxy in a collision, a ragged dwarf: UV1d.) */
 export const lookOf = (kind: Kind): Look => (kind === 'spiral' ? 'spiral' : kind === 'giant' ? 'elliptical' : 'dwarf');
@@ -185,12 +187,28 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
  * and has its own a picture or two later; one that has none yet gets its smallest. A size far off goes before. `whole`: made now, whatever it takes.
  */
 export function makeCache(): { begin(cells: number): void; get(look: Look, kind: Kind, seed: number, cells: number, flat: number, tilt: number, whole?: boolean): Stamp; size(): number } {
-  const kept = new Map<string, Stamp>();
-  /** Each galaxy's last one, of whatever size. */
-  const last = new Map<number, Stamp>();
+  // (By number, and a galaxy that wants what it had last is answered at once: hundreds ask in every picture, and nothing is to be left over for the computer to clear away.)
+  const kept = new Map<number, Stamp>();
+  /** Each galaxy's last one, of whatever size, and what it is kept by. */
+  const last = new Map<number, { key: number; stamp: Stamp }>();
   let spare = Infinity;
-  const letGo = (map: Map<string | number, Stamp>): void => {
-    if (map.size > STAMPS.cache) map.delete(map.keys().next().value as string | number);
+  const letGo = (map: Map<number, unknown>): void => {
+    if (map.size > STAMPS.cache) map.delete(map.keys().next().value as number);
+  };
+  /** Size, tilt, flatness, look and kind in nineteen bits, under the galaxy's thirty-two. */
+  const keyOf = (look: Look, kind: Kind, seed: number, half: number, tiltStep: number, flatStep: number): number => (seed >>> 0) * 524288 + ((((half << 5) | tiltStep) << 5) | flatStep) * 16 + LOOKS.indexOf(look) * 4 + KINDS.indexOf(kind);
+  const find = (look: Look, kind: Kind, seed: number, half: number, tiltStep: number, flatStep: number): Stamp => {
+    const key = keyOf(look, kind, seed, half, tiltStep, flatStep);
+    const had = kept.get(key);
+    if (had !== undefined) kept.delete(key);
+    else spare -= costOf(half, flatStep / 20);
+    const stamp = had ?? makeStamp(look, kind, seed, half, flatStep / 20, (tiltStep * Math.PI) / 32);
+    kept.set(key, stamp);
+    letGo(kept);
+    last.delete(seed);
+    last.set(seed, { key, stamp });
+    letGo(last);
+    return stamp;
   };
   return {
     begin(cells) {
@@ -199,24 +217,14 @@ export function makeCache(): { begin(cells: number): void; get(look: Look, kind:
     get(look, kind, seed, cells, flat, tilt, whole = false) {
       const tiltStep = ((Math.round((tilt * 32) / Math.PI) % 32) + 32) % 32;
       const flatStep = Math.round(flat * 20);
-      const find = (half: number): Stamp => {
-        const key = `${look}|${kind}|${seed}|${half}|${tiltStep}|${flatStep}`;
-        const had = kept.get(key);
-        kept.delete(key);
-        const one = had ?? makeStamp(look, kind, seed, half, flatStep / 20, (tiltStep * Math.PI) / 32);
-        kept.set(key, one);
-        if (had === undefined) spare -= costOf(half, flat);
-        letGo(kept as Map<string | number, Stamp>);
-        last.delete(seed);
-        last.set(seed, one);
-        letGo(last as Map<string | number, Stamp>);
-        return one;
-      };
       const half = Math.max(STAMPS.least, Math.min(STAMPS.half, Math.round(cells)));
-      if (whole || spare >= costOf(half, flat) || kept.has(`${look}|${kind}|${seed}|${half}|${tiltStep}|${flatStep}`)) return find(half);
-      const near = last.get(seed) ?? find(STAMPS.least);
+      const key = keyOf(look, kind, seed, half, tiltStep, flatStep);
+      const now = last.get(seed);
+      if (now?.key === key) return now.stamp;
+      if (whole || spare >= costOf(half, flat) || kept.has(key)) return find(look, kind, seed, half, tiltStep, flatStep);
+      const near = now?.stamp ?? find(look, kind, seed, STAMPS.least, tiltStep, flatStep);
       const far = Math.max(half / near.half, near.half / half) > 1.25;
-      return far && spare + STAMPS.more >= costOf(half, flat) ? find(half) : near;
+      return far && spare + STAMPS.more >= costOf(half, flat) ? find(look, kind, seed, half, tiltStep, flatStep) : near;
     },
     size: () => kept.size,
   };
