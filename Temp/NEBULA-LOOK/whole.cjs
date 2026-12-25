@@ -20,4 +20,20 @@ function whole(T, w, h, c, tiles, made, full) {
   const mid = cells.map((q) => q[1]).sort((a, b) => a - b)[cells.length >> 1];
   return { back: cells.filter(([turn]) => turn > 0.02 * mid * mid).length / cells.length, torn: cells.filter(([, d]) => d > 6 * mid).length / cells.length };
 }
-module.exports = { whole };
+/**
+ * DOES IT KEEP ITS SHAPE IN EVERY CORNER? (A share of the whole screen let gas in boxes with round bright rims through, and SHIPPER's count of straight edges did as well: flights 1, 2, 5 and 9 of 2026-12-25.) How far apart the dots of two cells side by side are,
+ * beside the same picture laid with no depth in it: over 3 times as far, under a third both ways, or the other way round, and it is out of shape there. The share in the worst block of 50 x 54 cells. For a picture from outside (one tile).
+ */
+function shape(T, w, h, c, tiles, made, full) {
+  const dots = tiles.map((t) => { const code = Int32Array.from({ length: t.w * t.h }, (_, n) => n + 1); return { ...t, under: code, over: code }; }), middling = tiles[0].near.reduce((s, v) => s + v, 0) / tiles[0].near.length;
+  const at = (own) => { const sheet = new Int32Array(w * h); T.lay(sheet, w, h, c, own, made[0], made[1], made[2], 0, 256, 0, 1, { light: 1, hides: 1, scattered: false, ground: 0, big: 0, full }); return (x, y) => { const code = sheet[y * w + x] & 0xffffff; return code === 0 ? null : [(code - 1) % tiles[0].w, Math.floor((code - 1) / tiles[0].w)]; }; };
+  const [now, flat] = [at(dots), at(dots.map((t) => ({ ...t, near: new Float32Array(t.near.length).fill(middling) })))], G = 6, blocks = new Map(), far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), over = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  for (let y = 0; y + G < h; y += 2) for (let x = 0; x + G < w; x += 2) {
+    const [p, q, r, a, b, d] = [now(x, y), now(x + G, y), now(x, y + G), flat(x, y), flat(x + G, y), flat(x, y + G)];
+    if ([p, q, r, a, b, d].includes(null)) continue;
+    const [i, j] = [far(p, q) / Math.max(0.5, far(a, b)), far(p, r) / Math.max(0.5, far(a, d))], k = Math.floor(x / 50) + 100 * Math.floor(y / 54), s = blocks.get(k) ?? [0, 0];
+    s[0] += Number(i > 3 || j > 3 || (i < 1 / 3 && j < 1 / 3) || over(p, q, r) * over(a, b, d) < 0); s[1] += 1; blocks.set(k, s);
+  }
+  return Math.max(0, ...[...blocks.values()].filter((s) => s[1] > 200).map((s) => s[0] / s[1]));
+}
+module.exports = { whole, shape };
