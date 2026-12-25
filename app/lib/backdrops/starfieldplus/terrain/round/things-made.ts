@@ -167,6 +167,7 @@ export class Trees {
   private readonly all = new Map<number, Grown>(); bytes = 0;
   constructor(readonly most: number) {}
   get size(): number { return this.all.size; }
+  has(own: number): boolean { return this.all.has(own); }
   get(own: number): Grown | undefined { const g = this.all.get(own); if (g !== undefined) { this.all.delete(own); this.all.set(own, g); } return g; }
   set(own: number, g: Grown): void { this.all.set(own, g); this.bytes += g.wood.byteLength + g.leaves.byteLength; for (const [k, o] of this.all) { if (this.bytes <= this.most || k === own) break; this.all.delete(k); this.bytes -= o.wood.byteLength + o.leaves.byteLength; } }
 }
@@ -353,7 +354,7 @@ function carry(R: Rows, what: Part['what'], from: Three, to: Three): void {
 }
 const TWIG = [0.12, 0.06, 0.03, 0.015, 0.0075];
 /** `land`: the square of level 8 it lies in, in a frame of its own middle `from`; `at`: whose frame the rows are wanted in; `base`: the height the sheet is told from. `kept`: trees grown before (of one square there are two lists, for near by and for far off). */
-export function* makeThings(name: string, land: Drawn, from: Three, at: Three, base: number, fine: Drawn['fine'], kept: { get(own: number): Grown | undefined; set(own: number, g: Grown): unknown }): Generator<undefined, Things1> {
+export function* makeThings(name: string, land: Drawn, from: Three, at: Three, base: number, fine: Drawn['fine'], kept: { has(own: number): boolean; get(own: number): Grown | undefined; set(own: number, g: Grown): unknown }): Generator<undefined, Things1> {
   const c = name[1] as Class, [l, , i, j] = name.slice(2).split('/').map(Number), side = (CORE * UNIT) / 4 ** (l - 8), B: Box = { x0: i * side, y0: j * side, x1: (i + 1) * side, y1: (j + 1) * side }, parts: Part[] = [], rows: Float32Array[] = []; let all = 0; land.fine = c === 'F' || c === 'I' ? fine : null;
   /** Rows into lots of so many metres, so that only the nearest need their full shape. */
   const put = (what: Part['what'], R: Rows, cell: number, more: Partial<Part> = {}): void => {
