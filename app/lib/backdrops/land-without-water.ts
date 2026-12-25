@@ -26,7 +26,8 @@ export function watchDead(given: unknown): void {
   const state = given as OmegaState, galaxy = state.cosmos !== undefined && state.rung !== 'cosmos' ? state.galaxy : null, visit = galaxy?.visit ?? null;
   const w = visit === null ? null : (galaxy?.terrain.worlds.get(`${visit.system}:${visit.planet}:-1`) ?? null), there = w !== null && isDead(w);
   if (hand !== null) {
-    if (hand.over_) { none = true; if (LAND.hand === hand) LAND.hand = null; hand = null; return; }
+    // (Not before it has let go: its land gives way by the patch, and its threads and squares with it.)
+    if (hand.over_ && !hand.holds) { none = true; if (LAND.hand === hand) LAND.hand = null; hand = null; return; }
     if (there && LAND.hand === null) LAND.hand = hand;
     // (At a living world the place is free for whoever has land for that.)
     else if (!there && LAND.hand === hand && (w !== null || !hand.holds)) { hand.drop(); LAND.hand = null; }
