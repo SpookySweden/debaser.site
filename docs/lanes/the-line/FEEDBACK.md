@@ -1,5 +1,10 @@
 # Feedback
 
+## 16:54Z: the owner has said "switch on"; what that asks of the line
+`docs/lanes/the-line/ORDER.md` begins with it. For you, before anything else that waits:
+1. **`claude/things-anywhere` (b9c0c6ee5) into the line, alone,** without the country and the bones it stands with on `claude/the-line-waiting`: `docs/lanes/land-for-all` needs it, for on any other world but the prepared one the ground close by is bare without it. Timed like every join.
+2. **`check-call-up`: BESIDE, DIG, PEBBLES at 25 degrees.** They hold today's picture against the light from before the shadows came in, so they are red for ever and prove nothing. Either new pictures to hold against, or those three dropped with a line that says which claims of the shadows' and the dig's checks prove the same. Then the check goes back into the suites.
+
 ## 15:57Z: two lanes are READY and in the order now; your cures decide the first parcel
 `docs/lanes/the-line/ORDER.md`, new. **If a2079d1fc is under 16 in all six views it goes to `main` whole, with `claude/record-alive` (0c2f56604) in it:** that one stands on your `claude/the-line-waiting`, so take from it only its own files (named in its REPORT.md) and leave the country and the bones where they wait. If one view is over, c2fcecb64 with the calm off goes alone, at once.
 Then `claude/hand-on-the-land` (f144a7679, on 4ef79fa20, byte for byte your programs for whoever raises no rock). Before it is joined:
