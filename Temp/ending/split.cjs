@@ -1,0 +1,26 @@
+/*
+ * THE DRAWN-OUT ENDING: what it costs and where. Skies of one process by turns, a cycle of 10 minutes, DETAIL HIGH: the ending that is live, drawn out, and drawn out with one hole.
+ *   node Temp/ending/split.cjs --sweep [--size 600x323]                  middle / 95th in 100 at each minute from 42:15 to 51:30
+ *   node Temp/ending/split.cjs --lines [--moment 46] [--side out|one]    a profile: each part with all it calls, and by itself; the dearest lines, with their text
+ */
+'use strict';
+const path = require('node:path'), { Session } = require('node:inspector/promises'), { engine, random } = require(path.join(process.cwd(), 'Temp/THE-VIEW/load.cjs')), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
+const [w, h] = opt('size', '600x323').split('x').map(Number), N = Number(opt('pictures', 60)), cpu = require('node:os').cpus()[0].model.trim(), sources = new Map(), ts = require('typescript');
+const side = (kind, m) => {
+  const e = engine((file, text) => { sources.set(path.basename(file), text); return `${text}\n;/* */\n//# sourceURL=${path.basename(file)}`; }), law = e.lib('cyclical/drawing-in.ts'); law.DRAWN.from = 0; law.MASS.on = kind !== 'live'; e.lib('cyclical/one-hole.ts').ONE_HOLE.on = kind === 'one';
+  const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) }, values = e.values({ minutes: 10 }), px = new Uint32Array(w * h); e.clock.now = e.moment(456, m / 60, 10); const state = e.V.surveyEngine.init(env, values); e.V.surveyEngine.action(state, 'survey', values, { ...env, still: true });
+  return { px, e, took: [], go: () => { e.clock.now += 1000 / 60; const t = performance.now(); e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); return performance.now() - t; } };
+};
+const at = (l, q = 0.5) => [...l].sort((a, b) => a - b)[Math.floor(l.length * q)].toFixed(1), clock = (m) => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`;
+module.exports = { side, at, clock, cpu, w, h, N };
+if (require.main === module) (async () => {
+  if (process.argv.includes('--sweep')) for (const m of [42.25, 43, 44, 45, 46, 47, 47.8, 49, 50.2, 51, 51.5]) { const kinds = ['live', 'out', 'one'], sides = kinds.map((k) => side(k, m)); for (let k = 0; k < 30 + N; k += 1) for (let j = 0; j < 3; j += 1) { const s = sides[(j + k) % 3], ms = s.go(); if (k >= 30) s.took.push(ms); } console.log(`END ${cpu}, ${w} x ${h}, ${clock(m)} | live ${at(sides[0].took)} / ${at(sides[0].took, 0.95)} | drawn out ${at(sides[1].took)} / ${at(sides[1].took, 0.95)} | with one hole ${at(sides[2].took)} / ${at(sides[2].took, 0.95)}`); }
+  if (!process.argv.includes('--lines')) return;
+  const m = Number(opt('moment', 46)), kind = opt('side', 'out'), me = side(kind, m), tag = `END ${clock(m)} ${kind}`; for (let k = 0; k < 40; k += 1) me.go();
+  const s = new Session(); s.connect(); await s.post('Profiler.enable'); await s.post('Profiler.setSamplingInterval', { interval: 120 }); await s.post('Profiler.start'); for (let k = 0; k < N * 2; k += 1) me.took.push(me.go()); const { profile: p } = await s.post('Profiler.stop'), n2 = N * 2; console.log(`${tag}: ${cpu}, ${w} x ${h}, ${at(me.took)} / ${at(me.took, 0.95)}`);
+  const by = new Map(p.nodes.map((n) => [n.id, n])), up = new Map(), own = new Map(), self = new Map(), all = new Map(), name = (id) => { const { functionName: f, url, lineNumber } = by.get(id).callFrame; return `${f || `- line ${lineNumber}`} ${url.startsWith('wasm') ? 'KERNEL' : url.split(/[\\/]/).pop()}`; }; for (const n of p.nodes) for (const c of n.children ?? []) up.set(c, n.id); p.samples.forEach((id, i) => own.set(id, (own.get(id) ?? 0) + p.timeDeltas[i] / 1e3 / n2));
+  for (const [id, v] of own) { self.set(name(id), (self.get(name(id)) ?? 0) + v); const met = new Set(); for (let k = id; k !== undefined; k = up.get(k)) met.add(name(k)); for (const q of met) all.set(q, (all.get(q) ?? 0) + v); }
+  for (const [q, v] of [...all].sort((a, b) => b[1] - a[1]).filter(([q]) => /\.ts|KERNEL|garbage/.test(q)).slice(0, 34)) console.log(`${tag} | ${v.toFixed(2).padStart(6)} all, ${(self.get(q) ?? 0).toFixed(2).padStart(6)} itself | ${q}`);
+  const lines = new Map(), js = new Map(); for (const n of p.nodes) { const f = n.callFrame.url.split(/[\\/]/).pop(); if (!n.positionTicks || !sources.has(f)) continue; const sum = n.positionTicks.reduce((q, x) => q + x.ticks, 0); for (const { line, ticks } of n.positionTicks) { const k = `${f}:${line}`; lines.set(k, (lines.get(k) ?? 0) + ((own.get(n.id) ?? 0) * ticks) / sum); } }
+  const text = (k) => { const [f, l] = k.split(':'); if (!js.has(f)) js.set(f, ts.transpileModule(sources.get(f), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText.split('\n')); return (js.get(f)[Number(l) - 3] ?? '?').trim(); }; for (const [k, v] of [...lines].sort((a, b) => b[1] - a[1]).slice(0, 46)) console.log(`${tag} line ${v.toFixed(2).padStart(6)} ${k}  ${text(k).slice(0, 130)}`);
+})().catch((e) => { console.log(`END failed: ${e.stack.split('\n').slice(0, 3).join(' | ')}`); process.exit(1); });
