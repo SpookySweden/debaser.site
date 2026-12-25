@@ -11,12 +11,14 @@
  */
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
-import { EDGE, FINEST, GROWS as N, KEEPS, PAD, WHO, whoAt, type Where } from './ball';
-import { clamp, read, smooth } from './grid';
+import { facePoint } from '../tiles';
+import { BAND, CORE, EDGE, FINEST, GROWS as N, KEEPS, PAD, WHO, pieceAt, whereIs, whoAt, type Where } from './ball';
+import { calm as evened, clamp, read, smooth } from './grid';
 
 export { GROWN } from './pile-switch';
 
 const RADIUS = 6_371_000;
+const P = new Float64Array(3);
 
 /* ------------------------------------------------------------------ the pile */
 
@@ -64,12 +66,14 @@ function find(p: Pile, z: number): void {
 }
 
 /** How the rock stands at a place: how steep its walls and its loose stone are against the land there, and how much of its wall each bed has (`whole`, by the bed). */
-type Stands = { wall: number; stone: number; whole: Float64Array };
+type Stands = { wall: number; stone: number; whole: (k: number) => number };
 /** What a bed's curve lies under the height itself, on the whole: given back, or the land would sink. */
 function lackOf(b: Bed, s: Stands, k: number): number {
-  const wall = b.wall * s.whole[k];
-  const stone = b.stone * s.whole[k];
-  const [aw, as] = [wall / s.wall, stone / s.stone];
+  const much = s.whole(k);
+  const wall = b.wall * much;
+  const stone = b.stone * much;
+  const aw = wall / s.wall;
+  const as = stone / s.stone;
   // (From the bed's foot: so far the curve has fallen behind when the stone begins, and when the wall does.)
   const x = stone - as + wall - aw;
   const y = wall - aw;
@@ -81,9 +85,11 @@ function drawnUp(p: Pile, z: number, s: Stands): number {
   const { k, foot } = IN;
   const b = p.beds[k];
   const r = z - foot - b.z;
-  const wall = b.wall * s.whole[k];
-  const stone = b.stone * s.whole[k];
-  const [aw, as] = [wall / s.wall, stone / s.stone];
+  const much = s.whole(k);
+  const wall = b.wall * much;
+  const stone = b.stone * much;
+  const aw = wall / s.wall;
+  const as = stone / s.stone;
   const soft = b.thick - aw - as;
   let v = b.thick - wall - stone;
   if (r <= soft) v *= r / soft;
@@ -138,6 +144,11 @@ export const GREAT = 1.2e7;
 /** A wall is cut back unevenly: waves so long (metres), and how far each moves it (metres aside). */
 const LONG = [5200, 2100, 870, 390];
 const ASIDE = [420, 230, 110, 45];
+const NONE = new Float64Array(0);
+/** So far to either side a sample takes the ground in (samples). */
+const TAKES = 0.8;
+/** So many samples long a wave is slow. */
+const SLOW = 80;
 /** Where a bed thins out: over such a length (metres). */
 const THINS = 11000;
 
@@ -151,6 +162,22 @@ const BREAK_LONG = 260_000;
 const BREAK_DEEP = 620;
 /** A break is so wide (of its noise, which runs over from line to line: some 700 metres). */
 const BREAK_WIDE = 0.009;
+/** At one place: into `PARTS`, first how far it lies under, then for each break its line and how deep it goes. */
+const PARTS = new Float64Array(1 + 2 * BREAKS);
+function leanParts(w: World, x: number, y: number, z: number): void {
+  PARTS[0] = 0;
+  for (let m = 0; m < LEANS.length; m += 1) {
+    const [long, deep] = LEANS[m];
+    PARTS[0] += deep * snoise(m === 1 ? w.warpNoise : w.contNoise, x / long + 13.7 * m, y / long - 5.1, z / long + 2.9 * m);
+  }
+  const s = 1 / BREAK_LONG;
+  for (let m = 0; m < BREAKS; m += 1) {
+    PARTS[1 + 2 * m] = snoise(w.ridgeNoise, x * s + 31.3 * m, y * s + 8.8, z * s - 17.9 * m) + 0.05 * snoise(w.hillNoise, x * s * 9, y * s * 9 + 4.4 * m, z * s * 9);
+    // (Most of a line is no break at all: it begins, runs some tens of kilometres and dies out.)
+    const d = snoise(w.warpNoise, x * s * 1.7 - 6.6 * m, y * s * 1.7, z * s * 1.7 + 21.5);
+    PARTS[2 + 2 * m] = BREAK_DEEP * (d < 0 ? -1 : 1) * smooth(0.15, 0.75, d < 0 ? -d : d);
+  }
+}
 type Lean = { by: Float32Array; line: Float32Array[]; deep: Float32Array[] };
 function leanOf(w: World, at: Float64Array): Lean {
   const net = (): Float32Array => new Float32Array(FEWS * FEWS);
@@ -158,17 +185,11 @@ function leanOf(w: World, at: Float64Array): Lean {
   for (let j = 0; j < FEWS; j += 1) for (let i = 0; i < FEWS; i += 1) {
     const k = j * FEWS + i;
     const c = Math.min(N - 1, j * FEW + PAD - EDGE) * N + Math.min(N - 1, i * FEW + PAD - EDGE);
-    const [x, y, z] = [at[c * 3] * RADIUS, at[c * 3 + 1] * RADIUS, at[c * 3 + 2] * RADIUS];
-    for (let m = 0; m < LEANS.length; m += 1) {
-      const [long, deep] = LEANS[m];
-      out.by[k] += deep * snoise(m === 1 ? w.warpNoise : w.contNoise, x / long + 13.7 * m, y / long - 5.1, z / long + 2.9 * m);
-    }
+    leanParts(w, at[c * 3] * RADIUS, at[c * 3 + 1] * RADIUS, at[c * 3 + 2] * RADIUS);
+    out.by[k] = PARTS[0];
     for (let m = 0; m < BREAKS; m += 1) {
-      const s = 1 / BREAK_LONG;
-      out.line[m][k] = snoise(w.ridgeNoise, x * s + 31.3 * m, y * s + 8.8, z * s - 17.9 * m) + 0.05 * snoise(w.hillNoise, x * s * 9, y * s * 9 + 4.4 * m, z * s * 9);
-      // (Most of a line is no break at all: it begins, runs some tens of kilometres and dies out.)
-      const d = snoise(w.warpNoise, x * s * 1.7 - 6.6 * m, y * s * 1.7, z * s * 1.7 + 21.5);
-      out.deep[m][k] = BREAK_DEEP * (d < 0 ? -1 : 1) * smooth(0.15, 0.75, d < 0 ? -d : d);
+      out.line[m][k] = PARTS[1 + 2 * m];
+      out.deep[m][k] = PARTS[2 + 2 * m];
     }
   }
   return out;
@@ -177,6 +198,32 @@ function leansAt(l: Lean, u: number, v: number): number {
   let z = read(l.by, FEWS, u, v);
   for (let m = 0; m < BREAKS; m += 1) z += read(l.deep[m], FEWS, u, v) * smooth(-BREAK_WIDE, BREAK_WIDE, read(l.line[m], FEWS, u, v));
   return z;
+}
+
+/** How far the pile lies under where it would, at a unit point (metres). */
+export function leanAt(w: World, x: number, y: number, z: number): number {
+  leanParts(w, x * RADIUS, y * RADIUS, z * RADIUS);
+  let v = PARTS[0];
+  for (let m = 0; m < BREAKS; m += 1) v += PARTS[2 + 2 * m] * smooth(-BREAK_WIDE, BREAK_WIDE, PARTS[1 + 2 * m]);
+  return v;
+}
+/** What rock lies at a place of the finished land (a unit point; `h` metres over the sea, with what the beds took there added: `Shown.takes`), for whoever draws it: its bed's number from below; 2 in its hard wall, 1 in the loose stone at that one's foot, 0 in the soft rock under both. */
+export const ROCK = { bed: 0, kind: 0 };
+export function rockAt(w: World, x: number, y: number, z: number, h: number): void {
+  const v = h + UNDER + leanAt(w, x, y, z);
+  const p = pileOf(w);
+  find(p, v);
+  const b = p.beds[IN.k];
+  const up = b.z + b.thick - (v - IN.foot);
+  const f = RADIUS / THINS;
+  const much = wholeOf(w, b, IN.k, x * f, y * f, z * f);
+  ROCK.bed = IN.k;
+  ROCK.kind = up < b.wall * much ? 2 : up < (b.wall + b.stone) * much ? 1 : 0;
+}
+/** How whole a bed is at a place: a thin one is gone here and there, a great one never. */
+function wholeOf(w: World, b: Bed, k: number, x: number, y: number, z: number): number {
+  const n = snoise(w.contNoise, x + 7.7 * k, y - 3.1 * k, z);
+  return b.wall < 100 ? smooth(-0.22, 0.1, n) : 0.25 + 0.75 * smooth(-0.62, 0.1, n);
 }
 
 /** What a piece's parents hand down, read at a place. */
@@ -221,7 +268,10 @@ function slowly(o: Where, h: Float32Array, rain: (x: number, y: number) => numbe
 /** How far each sample lies from the nearest great river's floor (metres): twice over the piece, the way back the other way round. */
 function farFrom(great: (c: number) => boolean, cell: number): Float32Array {
   const d = new Float32Array(N * N);
-  for (let c = 0; c < N * N; c += 1) d[c] = great(c) ? 0 : FAR;
+  let some = false;
+  for (let c = 0; c < N * N; c += 1) if (great(c)) some = true;
+  else d[c] = FAR;
+  if (!some) return d;
   const [one, two, three] = [cell, cell * 1.41421356, cell * 2.23606798];
   const near = (c: number, x: number, y: number, a: number, b: number, by: number): void => {
     if (x + a < 0 || y + b < 0 || x + a >= N || y + b >= N) return;
@@ -246,8 +296,20 @@ function farFrom(great: (c: number) => boolean, cell: number): Float32Array {
 /** Each sample the mean of those within `BROAD` of it. */
 function broadly(g: Float32Array): Float32Array<ArrayBuffer> {
   const [a, b] = [new Float32Array(N * N), new Float32Array(N * N)];
-  for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) for (let q = -BROAD; q <= BROAD; q += 1) a[y * N + x] += g[y * N + clamp(x + q, 0, N - 1)] / (2 * BROAD + 1);
-  for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) for (let q = -BROAD; q <= BROAD; q += 1) b[y * N + x] += a[clamp(y + q, 0, N - 1) * N + x] / (2 * BROAD + 1);
+  const many = 2 * BROAD + 1;
+  const rows = (from: Float32Array, to: Float32Array, step: number, next: number): void => {
+    for (let q = 0; q < N; q += 1) {
+      const o = q * next;
+      let sum = from[o] * (BROAD + 1);
+      for (let k = 1; k <= BROAD; k += 1) sum += from[o + k * step];
+      for (let k = 0; k < N; k += 1) {
+        to[o + k * step] = sum / many;
+        sum += from[o + Math.min(N - 1, k + BROAD + 1) * step] - from[o + Math.max(0, k - BROAD) * step];
+      }
+    }
+  };
+  rows(g, a, 1, N);
+  rows(a, b, N, 1);
   return b;
 }
 
@@ -262,8 +324,10 @@ export function beddedIn(w: World, o: Where, h: Float32Array, from: Float32Array
   const lean = leanOf(w, at);
   const cut = PAD - EDGE;
   const calm = new Float32Array(N * N);
-  const stands: Stands = { wall: 1, stone: 1, whole: new Float64Array(MANY) };
-  // (How whole each bed is, asked for at every sixteenth sample or so: it changes over kilometres. Kept for the four corners about.)
+  let [w00, w10, w01, w11]: Float64Array[] = [NONE, NONE, NONE, NONE];
+  let [k00, k10, k01, k11] = [0, 0, 0, 0];
+  const stands: Stands = { wall: 1, stone: 1, whole: (k) => w00[k] * k00 + w10[k] * k10 + w01[k] * k01 + w11[k] * k11 };
+  // (How whole each bed is, asked for at every eighth sample: it changes over kilometres. Kept for the four corners about.)
   const step = FEW;
   const nets = Math.floor((N - 1) / step) + 2;
   const wholes = new Map<number, Float64Array>();
@@ -274,19 +338,37 @@ export function beddedIn(w: World, o: Where, h: Float32Array, from: Float32Array
       v = new Float64Array(MANY);
       const c = Math.min(N - 1, j * step) * N + Math.min(N - 1, i * step);
       const f = RADIUS / THINS;
-      for (let k = 0; k < MANY; k += 1) v[k] = smooth(-0.62 + 0.4 * (pile.beds[k].wall < 100 ? 1 : 0), 0.1, snoise(w.contNoise, at[c * 3] * f + 7.7 * k, at[c * 3 + 1] * f - 3.1 * k, at[c * 3 + 2] * f)) * (pile.beds[k].wall < 100 ? 1 : 0.75) + (pile.beds[k].wall < 100 ? 0 : 0.25);
+      for (let k = 0; k < MANY; k += 1) v[k] = wholeOf(w, pile.beds[k], k, at[c * 3] * f, at[c * 3 + 1] * f, at[c * 3 + 2] * f);
       wholes.set(key, v);
     }
     return v;
   };
   const steeps = new Float32Array(N * N);
   const told = new Float32Array(N * N);
+  /** What the first level's beds did there (for the second). */
+  const before = new Float32Array(o.l === FIRST + 1 ? N * N : 0);
+  // (The parent our middle lies in has the only say well inside it.)
+  facePoint(o.f, o.a0 + o.side / 2, o.b0 + o.side / 2, P);
+  const its = pieceAt(o.l - 1, P[0], P[1], P[2]);
+  const main = whereIs(its);
+  const [u0, v0, du] = [((o.a0 - (PAD / CORE) * o.side - main.a0) / main.side) * CORE + EDGE, ((o.b0 - (PAD / CORE) * o.side - main.b0) / main.side) * CORE + EDGE, o.side / main.side];
   for (let c = 0; c < N * N; c += 1) {
     calm[c] = h[c];
     if (o.l === FIRST) continue;
-    const m = whoAt(o.l - 1, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]);
+    const [pu, pv] = [u0 + (c % N) * du, v0 + Math.floor(c / N) * du];
+    let m = 1;
+    if (pu > EDGE + BAND && pv > EDGE + BAND && pu < EDGE + CORE - BAND && pv < EDGE + CORE - BAND) {
+      WHO.name[0] = its;
+      WHO.x[0] = pu;
+      WHO.y[0] = pv;
+      WHO.k[0] = 1;
+    } else m = whoAt(o.l - 1, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]);
     let sum = 0;
     let off = 0;
+    if (o.l === FIRST + 1) for (let q = 0; q < m; q += 1) {
+      const s = over.get(WHO.name[q])?.lifts;
+      if (s !== undefined) before[c] += WHO.k[q] * read(s, KEEPS, WHO.x[q], WHO.y[q]);
+    }
     for (let q = 0; q < m; q += 1) {
       const s = over.get(WHO.name[q])?.shown;
       off += WHO.k[q] * (s === undefined ? FAR : read(s.far, KEEPS, WHO.x[q], WHO.y[q]));
@@ -299,6 +381,9 @@ export function beddedIn(w: World, o: Where, h: Float32Array, from: Float32Array
   const far = farFrom((c) => great(c) || calm[c] - base[c] < FLOOR, cell);
   // (Past what a piece sees for itself: as its parents have it.)
   if (o.l > FIRST) for (let c = 0; c < N * N; c += 1) far[c] += (told[c] - far[c]) * smooth(SEES / 2, SEES, far[c] / cell);
+  // (Evened a little: it runs in steps of a sample, and a gorge's wall would have them.)
+  evened(far, told, out, N);
+  far.set(told);
   // (How steep the calm land is over some 800 metres: as the last level tells that has samples enough for it.)
   if (o.l <= SLOPES) {
     const r = o.l === SLOPES ? 4 : 1;
@@ -316,10 +401,29 @@ export function beddedIn(w: World, o: Where, h: Float32Array, from: Float32Array
     const most = far[c] * (SIDE[0] + (SIDE[1] - SIDE[0]) * dry);
     out[c] = Math.max(h[c] + clamp(by[c] * (want[c] - takes), -most, most), base[c] + 0.1 * Math.max(0, h[c] - base[c]));
   };
-  for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
+  // (Waves far longer than a sample are asked for on the net of every eighth.)
+  const waveAt = (k: number, c: number): number => {
+    const f = RADIUS / LONG[k];
+    return ASIDE[k] * snoise(k % 2 === 0 ? w.hillNoise : w.warpNoise, at[c * 3] * f + 5.1 * k, at[c * 3 + 1] * f, at[c * 3 + 2] * f - 9.3 * k);
+  };
+  const ragAt = (c: number): number => 0.5 + 0.9 * snoise(w.contNoise, at[c * 3] * (RADIUS / 9000), at[c * 3 + 1] * (RADIUS / 9000) + 4.4, at[c * 3 + 2] * (RADIUS / 9000));
+  const onNet = (g: (c: number) => number): Float32Array => {
+    const k = new Float32Array(FEWS * FEWS);
+    for (let j = 0; j < FEWS; j += 1) for (let i = 0; i < FEWS; i += 1) k[j * FEWS + i] = g((j * FEW + cut) * N + i * FEW + cut);
+    return k;
+  };
+  const ragged = 9000 >= SLOW * cell ? onNet(ragAt) : null;
+  const slowAside = LONG[0] >= SLOW * cell ? onNet((c) => {
+    let a = 0;
+    for (let k = 0; k < LONG.length; k += 1) if (LONG[k] >= SLOW * cell) a += waveAt(k, c);
+    return a;
+  }) : null;
+  // (The two first levels are looked at broadly, the others only where they are kept.)
+  const rim = o.l > FIRST + 1 ? cut : 0;
+  out.set(h);
+  for (let y = rim; y < N - rim; y += 1) for (let x = rim; x < N - rim; x += 1) {
     const c = y * N + x;
     const quiet = calm[c];
-    out[c] = h[c];
     const [u, v] = [(x - cut) / FEW, (y - cut) / FEW];
     const much = read(slow.much, FEWS, u, v);
     if (much <= 0.002 || still(c) || h[c] <= 0) continue;
@@ -330,23 +434,31 @@ export function beddedIn(w: World, o: Where, h: Float32Array, from: Float32Array
     stands.stone = clamp(STONE / steep, 1, stands.wall * 0.7);
     const [i, j] = [Math.floor(x / step), Math.floor(y / step)];
     const [s, t] = [x / step - i, y / step - j];
-    const [w00, w10, w01, w11] = [wholeAt(i, j), wholeAt(i + 1, j), wholeAt(i, j + 1), wholeAt(i + 1, j + 1)];
-    for (let k = 0; k < MANY; k += 1) stands.whole[k] = (w00[k] * (1 - s) + w10[k] * s) * (1 - t) + (w01[k] * (1 - s) + w11[k] * s) * t;
+    w00 = wholeAt(i, j);
+    w10 = wholeAt(i + 1, j);
+    w01 = wholeAt(i, j + 1);
+    w11 = wholeAt(i + 1, j + 1);
+    k00 = (1 - s) * (1 - t);
+    k10 = s * (1 - t);
+    k01 = (1 - s) * t;
+    k11 = s * t;
     // Cut back unevenly: here far, there hardly at all.
-    let aside = 0;
-    for (let k = 0; k < LONG.length; k += 1) {
-      if (LONG[k] < 3 * cell) break;
-      const f = RADIUS / LONG[k];
-      aside += ASIDE[k] * snoise(k % 2 === 0 ? w.hillNoise : w.warpNoise, at[c * 3] * f + 5.1 * k, at[c * 3 + 1] * f, at[c * 3 + 2] * f - 9.3 * k);
-    }
-    const rag = 0.5 + 0.9 * snoise(w.contNoise, (at[c * 3] * RADIUS) / 9000, (at[c * 3 + 1] * RADIUS) / 9000 + 4.4, (at[c * 3 + 2] * RADIUS) / 9000);
+    let aside = slowAside === null ? 0 : read(slowAside, FEWS, u, v);
+    for (let k = 0; k < LONG.length; k += 1) if (LONG[k] >= 3 * cell && LONG[k] < SLOW * cell) aside += waveAt(k, c);
+    const rag = ragged === null ? ragAt(c) : read(ragged, FEWS, u, v);
     const under = UNDER + leansAt(lean, u, v);
     const z = quiet + under + aside * steep * clamp(rag, 0.08, 1.4);
-    // A sample is the mean of the ground in it.
-    const wide = (steep * cell) / 2;
+    // A sample is the mean of the ground in it and a little about it, by how the land falls just there: or a wall narrower than a sample would run in steps from one to the next.
+    const [a, b] = [x < 1 ? c : x > N - 2 ? c - 1 : c, y < 1 ? 0 : y > N - 2 ? -N : 0];
+    const [gx, gy] = [calm[a + b + 1] - calm[a + b - (x < 1 ? 0 : 1)], calm[a + b + N] - calm[a + b - (y < 1 ? 0 : N)]];
+    const there = Math.sqrt(gx * gx + gy * gy) / 2;
+    const wide = TAKES * Math.max(steep * cell, there);
     let up = 0;
     if (wide < 5) up = drawnUp(pile, z, stands);
-    else for (let q = -2; q <= 2; q += 1) up += drawnUp(pile, z + (q * wide) / 2, stands) / 5;
+    else {
+      const parts = wide < 25 ? 1 : 2;
+      for (let q = -parts; q <= parts; q += 1) up += drawnUp(pile, z + (q * wide) / parts, stands) / (2 * parts + 1);
+    }
     const ribs = RIBS[0] + (RIBS[1] - RIBS[0]) * dry;
     const to = up - under + ribs * (h[c] - quiet);
     want[c] = to - h[c];
@@ -360,13 +472,7 @@ export function beddedIn(w: World, o: Where, h: Float32Array, from: Float32Array
     for (let c = 0; c < N * N; c += 1) {
       const first = read(slow.takes, FEWS, ((c % N) - cut) / FEW, (Math.floor(c / N) - cut) / FEW);
       if (by[c] > 0) settle(c, first, drys[c]);
-      const m = whoAt(o.l - 1, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]);
-      let before = 0;
-      for (let q = 0; q < m; q += 1) {
-        const s = over.get(WHO.name[q])?.lifts;
-        if (s !== undefined) before += WHO.k[q] * read(s, KEEPS, WHO.x[q], WHO.y[q]);
-      }
-      g[c] = out[c] - h[c] - before;
+      g[c] = out[c] - h[c] - before[c];
     }
     g = broadly(broadly(g));
     for (let j = 0; j < FEWS; j += 1) for (let i = 0; i < FEWS; i += 1) slow.takes[j * FEWS + i] += g[clamp(j * FEW + cut, 0, N - 1) * N + clamp(i * FEW + cut, 0, N - 1)];

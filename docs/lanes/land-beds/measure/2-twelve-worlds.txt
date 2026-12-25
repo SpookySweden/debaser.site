@@ -1,0 +1,17 @@
+ok   UNEVEN  280 stretches of wall (6.2 and 1.9 km): 17 with a peak that chance gives less than once in twenty; the middle peak 0.00 (spurs), 0.00 (folds), the highest 0.74 
+ok   LEVEL   45 walls over 40 m tall (the middle one 263, the tallest 634): along a kilometre the lip goes up and down by 0.19 of the wall's height in the middle one; 9 by more than half of it 
+ok   MEAN    88 windows of 25 km: moved by 0.19 in 100 of the land's spread in the middle one, 1.9 at one in ten, 6.9 at the worst
+ok   RIVERS  1203683 stretches by walls: 0 climb, 397 go on higher than the one before ended (without beds 610), 343 hang more than 3 m over all the ground round them (without beds 0)
+ok   FLAT    132 DISTRICT pieces anywhere: 39 in 100 of their ground is flat, 0.02 in 100 of that moved by more than 2 m; of all ground 8 in 100 moved by more than 10 m
+ok   UNDER   120 pieces, 120 with beds: 0 other than the land without
+ok   JOINTS  15600 places on joints: two pieces apart by 0.000, 0.011, 0.120 of a sample (the middle one, one in twenty, one in a hundred); without beds 0.000, 0.010, 0.065
+191 s
+
+With a fault planted (--plants; UNEVEN's own was made anew and is in the report):
+seen red LEVEL   the pile leans by one in three | 3 walls over 40 m tall (the middle one 289, the tallest 355): along a kilometre the lip goes up and down by 0.16 of the wall's height in the middle one; 1 by more than half of it
+seen red MEAN    nothing given back | 4 windows of 25 km: moved by 24.96 in 100 of the land's spread in the middle one, 30.6 at one in ten, 30.6 at the worst
+seen red RIVERS  a river keeps its height from before the beds | 90760 stretches by walls: 0 climb, 17 go on higher than the one before ended (without beds 39), 20285 hang more than 3 m over all the ground round them (without beds 0)
+seen red FLAT    beds everywhere | 12 DISTRICT pieces anywhere: 49 in 100 of their ground is flat, 38.31 in 100 of that moved by more than 2 m; of all ground 16 in 100 moved by more than 10 m
+seen red UNDER   finer land grows from the beds | 10 pieces, 10 with beds: 8 other than the land without
+seen red JOINTS  each piece deals a pile of its own | 1300 places on joints: two pieces apart by 0.043, 3.445, 45.734 of a sample (the middle one, one in twenty, one in a hundred); without beds 0.000, 0.002, 0.088
+45 s
