@@ -1,12 +1,13 @@
 import { dye, mix, type EngineEnv, type Palette } from '../engine';
 import { measuresAt, spreadAt } from './cosmology';
-import { heightOf, LIFT, liftsOf, zoomOf } from './lift';
+import { heightOf, LIFT, liftsOf } from './lift';
+import { placeAt, shareNow } from './toward-door';
 import { EDGE, edged, MARK_INK } from './map-marks';
 import { LETTER, wordCells, wordWidth } from './map-words';
 import { KIND_IDS, patchIndexOf, PLACE_IDS, placesOf } from './places';
 import { H, W } from './rails';
 import { lyWords } from './readout';
-import { holesShown, UNIVERSE_LY, type CyclicalState } from './sim';
+import { holesShown, MAP_LY, type CyclicalState } from './sim';
 import { distanceShare } from './width-words';
 
 /**
@@ -71,8 +72,8 @@ export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Re
     const lit = cycle.ignite[i] <= f;
     if (!lit && (anyLit || place[patchIndexOf(cycle.matter.qx[i], cycle.matter.qy[i])] !== THREAD)) continue;
     if (lit && !anyLit) [anyLit, best, bestD] = [true, -1, Infinity];
-    const zoom = zoomOf(height, lift[i]);
-    if (zoom <= 0 || zoom > GONE_BY) continue;
+    const zoom = placeAt(state, i, height, lift[i]);
+    if (zoom <= 0 || zoom * shareNow(state, i) > GONE_BY) continue;
     const dx = nearOn(matterX[i] - cam.x, W);
     const dy = nearOn(matterY[i] - cam.y, H);
     const x = env.w / 2 + dx * s * zoom;
@@ -143,7 +144,7 @@ export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): Li
   const q = state.cycle.matter;
   const says = [to.lit ? `${KIND_IDS[placesOf(state.cycle).kind[patchIndexOf(q.qx[to.dot], q.qy[to.dot])]]} galaxy`.toUpperCase() : 'NEAREST THREAD'];
   // (Measured as the hover's distances are; nothing where there is nothing to measure against.)
-  if (measuresAt(f).size) says.push(lyWords(far * UNIVERSE_LY * distanceShare(f)));
+  if (measuresAt(f).size) says.push(lyWords(far * MAP_LY * distanceShare(f)));
 
   const gap = cells(WORDS.gap);
   const wide = (size: number): number => Math.max(...says.map(wordWidth)) * size;

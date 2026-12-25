@@ -16,8 +16,8 @@ import { FLIGHT_TO, measuresAt, NO_MEASURE, spreadAt, WIDTH, widthAt } from './c
  * The words change at those f's and nowhere else.
  *
  * Size: `POINT_B_LY` is the width AT POINT B, 31 billion light-years (the thinker's number, COSMOLOGY / GALAXY-LIFE 6.2);
- * widest it is `WIDTH.widest` times that, 93 billion. NOTE: `sim.ts`'s `UNIVERSE_LY` (93e9) is the box's size, the widest
- * the universe gets; the two are different numbers and this file keeps its own.
+ * widest it is `WIDTH.widest` times that, 93 billion: the whole that one can see. NOTE: `sim.ts`'s `MAP_LY` is the map's
+ * width at its widest, a piece of that; the two are different numbers and this file keeps its own.
  */
 export const POINT_B_LY = 31e9;
 
@@ -52,9 +52,9 @@ export function widthLy(f: number): number {
 }
 
 /**
- * What the sky's cosmos distances (`view-ly`, `home-ly`) are multiplied by to be measured as WIDTH is: they come on a box that is
- * always as wide as at THE TURN, with the galaxies' drawn spread (`spreadAt`) left out of the view and put into the distance; the
- * box's true width is `widthLy`. So the whole universe on the screen reads the same as WIDTH.
+ * What the sky's cosmos distances (`view-ly`, `home-ly`) are multiplied by to be measured as WIDTH is: they come on a map that is
+ * always as wide as at THE TURN (`MAP_LY`), with the galaxies' drawn spread (`spreadAt`) left out of the view and put into the distance.
+ * The map is the same share of WIDTH at every moment, so it widens and draws in as WIDTH does.
  */
 export function trueShare(f: number): number {
   const g = clamp01(f);
@@ -62,8 +62,8 @@ export function trueShare(f: number): number {
 }
 
 /**
- * What a distance between galaxies is multiplied by to be measured at the moment, as WIDTH is: it comes on the box at the universe's
- * widest (`near-galaxy-ly`, the hover's), and everything in the box is as much nearer as the box is smaller.
+ * What a distance between galaxies is multiplied by to be measured at the moment, as WIDTH is: it comes on the map at its
+ * widest (`near-galaxy-ly`, the hover's), and everything in the map is as much nearer as the map is smaller.
  */
 export const distanceShare = (f: number): number => widthLy(f) / (POINT_B_LY * WIDTH.widest);
 
@@ -85,8 +85,9 @@ export function widthLine(f: number): string {
 
 /**
  * The corner's one line for how much of the universe is in view (`viewLy`: the `view-ly` reading), so no two widths stand on the
- * screen unexplained: `IN VIEW 31 OF 93 BILLION LIGHT-YEARS · AT ITS WIDEST`, `IN VIEW 640 MILLION OF 93 BILLION LIGHT-YEARS · ...`,
- * and `ALL 31 BILLION LIGHT-YEARS IN VIEW · POINT B`. Never more in view than there is.
+ * screen unexplained: `IN VIEW 2.0 OF 93 BILLION LIGHT-YEARS · AT ITS WIDEST` with the whole map on the screen, `IN VIEW 14 MILLION OF
+ * 93 BILLION LIGHT-YEARS · ...` close in, and `ALL 31 BILLION LIGHT-YEARS IN VIEW · POINT B` for a view as wide as all there is (the map
+ * never is). Never more in view than there is.
  */
 const ALL_FROM = 0.985;
 export function viewWidthLine(f: number, viewLy: number): string {

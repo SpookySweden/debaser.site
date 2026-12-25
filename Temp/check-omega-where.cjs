@@ -84,7 +84,9 @@ const ok = (cond, msg) => {
   assert.ok(cond, msg);
   held += 1;
 };
-const LY = 93e9;
+// (The map's width, read where it stands: this check compiles only the surroundings and the words.)
+const LY = Number(/export const MAP_LY = ([\d.e]+);/.exec(fs.readFileSync(path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical', 'sim.ts'), 'utf8'))?.[1]);
+ok(LY > 0, 'the width of the map is found in sim.ts');
 const N = rails.LATTICES.high.matter[0] * rails.LATTICES.high.matter[1];
 const sample = (k) => Array.from({ length: k }, (_, j) => Math.floor(((j + 0.5) / k) * N));
 const flat = (s) => JSON.stringify(s);
@@ -213,6 +215,7 @@ ok(readout.nearWords(4.1e6, 0.1, 4) === 'NEAREST GALAXY 4.1 MILLION LY' && reado
   const line = readout.whereLine([...base, ...sur.surroundingsReadings(s, LY)]);
   ok(line.startsWith(`${before} · `) && line.includes(readout.placeWords(['void', 'thread', 'knot'].indexOf(s.place), s.count)), `7: inside a galaxy: ${line}`);
   ok(/ · NEAREST GALAXY [\d.,]+ (MILLION |BILLION )?LY/.test(line), `7: the nearest galaxy said: ${line}`);
+  ok(line.includes(` · NEAREST GALAXY ${readout.lyWords(s.nearest[0].distance * LY)}`), `7: as far as it is on a map ${LY} light-years wide: ${line}`);
 }
 // HOME reads it too.
 {
