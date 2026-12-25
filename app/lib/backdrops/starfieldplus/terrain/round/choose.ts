@@ -5,7 +5,7 @@
  * WHO WALKS sees new land ahead (the ring just outside the distance at which a piece is wanted). WHO TURNS sees new land at one edge: there it is asked for as far past the edge as one turns while it is made, and room for it is
  * made by giving up what one turns away from.
  */
-import { FAINT, MESHES, PASTS, RADIUS, SIDE, STEPS, cornersOf, dot, edgesOf, facePoint, meshFor, nameOf, pick, splitAt, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
+import { FAINT, MESHES, PASTS, RADIUS, SIDE, STEPS, cornersOf, dot, drawnHigh, edgesOf, facePoint, meshFor, nameOf, pick, splitAt, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 import type { Row } from './land-helper';
 import type { Round } from './round';
 
@@ -35,7 +35,7 @@ export class Choice {
   private readonly under: Pick[] = [];
   private readonly edges = new Float64Array(12);
   private readonly asked = new Set<string>();
-  /** All that a choice is made by, as it was in the picture before: the eye's at, ahead, right; the sun; the picture's size, how tall the land is drawn, and the knobs. */
+  /** All that a choice is made by, as it was in the picture before: the eye's at, ahead, right; the sun; the picture's size, the broad height of the land, and the knobs. */
   private readonly was = new Float64Array(19);
   /** The eye the choice was made for, and its picture's size. */
   private readonly from = new Float64Array(12);
@@ -89,7 +89,7 @@ export class Choice {
     const w = this.was, { sun } = this.R.look, a = eye.ahead; let still = true;
     const side = a[0] * w[6] + a[1] * w[7] + a[2] * w[8], fast = side / Math.max(0.004, dt); if (this.R.frame > 0 && Math.abs(fast) > TURNS && Math.abs(side) < 0.5) { this.turn += (Math.max(-3, Math.min(3, fast)) - this.turn) * (this.turned > 0 && fast * this.turn > 0 ? 0.4 : 1); this.turned = REMEMBERED; } else { this.turned = Math.max(0, this.turned - dt); if (this.turned === 0) this.turn = 0; }
     for (let k = 0; k < 3; k += 1) { if (w[k] !== eye.at[k] || w[k + 3] !== a[k] || w[k + 6] !== eye.right[k] || w[k + 9] !== sun[k]) still = false; w[k] = eye.at[k]; w[k + 3] = a[k]; w[k + 6] = eye.right[k]; w[k + 9] = sun[k]; }
-    const { knobs } = this.R, same = (k: number, v: number): void => { if (w[k] !== v) still = false; w[k] = v; }; same(12, eye.w); same(13, eye.h); same(14, eye.cell); same(15, eye.tall); same(16, knobs.deepest); same(17, knobs.faces); same(18, knobs.stepCells);
+    const { knobs } = this.R, same = (k: number, v: number): void => { if (w[k] !== v) still = false; w[k] = v; }; same(12, eye.w); same(13, eye.h); same(14, eye.cell); same(15, eye.rest); same(16, knobs.deepest); same(17, knobs.faces); same(18, knobs.stepCells);
     return still;
   }
   /** Is the choice of a picture ago still good for this eye? How far it has turned, its middle or its right side, whichever more; and how far it has gone, against how near the nearest land is. */
@@ -150,7 +150,7 @@ export class Choice {
   private readonly spot: Three = [0, 0, 0];
   /** How gladly the skin of a square is given up: how far past the edge it lies (radians), farther counting on the side one turns away from; how far out of the distance at which it is wanted; and one whose finer ones are wanted goes last, for it is all that would stand there. */
   private leave(mid: Three, high: number, wide: number, eye: Eye): number {
-    const { R } = this, e = eye.at, g = RADIUS + high * eye.tall, x = mid[0] * g - e[0], y = mid[1] * g - e[1], z = mid[2] * g - e[2], len = Math.sqrt(x * x + y * y + z * z) + 1e-3, a = eye.ahead, q = eye.right, want = wide / STEPS / (R.step * eye.cell), far = Math.max(0, len - wide * 0.7);
+    const { R } = this, e = eye.at, g = RADIUS + drawnHigh(mid, high, eye), x = mid[0] * g - e[0], y = mid[1] * g - e[1], z = mid[2] * g - e[2], len = Math.sqrt(x * x + y * y + z * z) + 1e-3, a = eye.ahead, q = eye.right, want = wide / STEPS / (R.step * eye.cell), far = Math.max(0, len - wide * 0.7);
     const angle = Math.max(0, Math.acos(Math.min(1, Math.max(-1, (x * a[0] + y * a[1] + z * a[2]) / len))) - Math.asin(Math.min(1, (wide * 0.7) / len)) - Math.atan((eye.w / 2) * eye.cell)), side = (x * q[0] + y * q[1] + z * q[2]) * this.turn;
     return angle * (side < 0 ? AWAY : 1) + FAR_OFF * Math.max(0, far / want - 1) - (far < want / 4 ? STAND_IN : 0);
   }
