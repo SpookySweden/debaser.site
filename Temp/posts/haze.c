@@ -92,6 +92,10 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
 #ifndef GROUP
 #define GROUP 1
 #endif
+#ifndef FROM_
+#define FROM_ 0.08f
+#define FULL_ 0.42f
+#endif
 #ifndef FADES
 #define FADES 3.2
 #endif
@@ -151,7 +155,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       }
       // (No gas right at the eye: one stands in a small clear place.)
       const V clear = clamp01(MUL(SUB(mid, F(0.02)), F(14)));
-      const V gas = MUL(MUL(MUL(mG, cG), lump), clear), young = MUL(MUL(mY, cY), MUL(lit, clear)), fire = MUL(MUL(mF, cY), MUL(MUL(lit, lit), clear)), d = MUL(gas, thickness), T1 = expOf(wasm_f32x4_neg(ADD(tau, d))), Tm = MUL(ADD(T, T1), half);
+      const V gas = MUL(MUL(MUL(mG, cG), lump), clear), far_ = clamp01(MUL(SUB(mid, F(FROM_)), F(1 / (FULL_ - FROM_)))) /* (Near by, the light of births and young suns is in the lit clouds, which have folds: here it would be a field without any.) */, young = MUL(MUL(mY, cY), MUL(lit, MUL(clear, ADD(F(0.12f), MUL(F(0.88f), far_))))), fire = MUL(MUL(mF, cY), MUL(MUL(lit, lit), MUL(clear, MUL(far_, far_)))), d = MUL(gas, thickness), T1 = expOf(wasm_f32x4_neg(ADD(tau, d))), Tm = MUL(ADD(T, T1), half);
       sO = ADD(sO, MUL(MUL(mO, cO), Tm)); sM = ADD(sM, MUL(MUL(mM, cY), Tm)); sY = ADD(sY, MUL(young, Tm)); sF = ADD(sF, MUL(fire, Tm)); sG = ADD(sG, MUL(MUL(gas, mC), Tm)); sD = ADD(sD, MUL(gas, Tm));
       { const V step_ = DIV(d, MAX(long_, F(1e-6)));
 #define UPTO_(u, at) u = ADD(u, MUL(step_, MAX(zero, MIN(long_, SUB(F(at), t)))))
