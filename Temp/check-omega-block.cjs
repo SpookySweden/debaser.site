@@ -651,11 +651,15 @@ part('let', () => {
     root.cam = { ...root.cam, x: root.cam.x + 0.09, y: root.cam.y + 0.04 };
     root.camTo = { ...root.cam };
     const moved = one.draw();
+    // (Then the hand rests: it is laid behind what is shown, in seven pictures.)
+    for (let k = 0; k < 8; k += 1) one.draw();
+    const rested = one.draw();
     one.b.sheet = M.newSheet();
     one.b.sheetOf = '';
     const anew = one.draw();
     // (Four or five in a thousand are another while it slides: `slideList` says which.)
     ok(off(moved, anew) <= lit(anew) / 200, `the map slid, what is let in is at once as if it were looked for there (${off(moved, anew)} cells differ, of ${lit(anew)} lit)`);
+    ok(one.b.sheet.sliding === false && off(rested, anew) === 0, `and when the hand rests it is soon the very same (${off(rested, anew)} cells differ)`);
     // And it is the block's own: the same as the room paints, looked for galaxy by galaxy.
     const [w, h] = [one.env.w, one.env.h];
     const bare = new Uint32Array(w * h);

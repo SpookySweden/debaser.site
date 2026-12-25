@@ -3,7 +3,7 @@ import type { Values } from '../knobs';
 import { fillCut, makeCut, metersOf, type CutMap } from './block-cut';
 import { D } from './block-fields';
 import { HALF_CUT } from './block-life';
-import { clearStrips, depthOf, growSheet, layHoles, layRoom, laySheet, newRoom, newSheet, onWay, openWith, paintRoom, seatAt, sheetLaid, makeReady, type Bears, type Chart, type Look, type Room, type Sheet, type Things } from './block-room';
+import { clearStrips, growSheet, layHoles, layRoom, laySheet, newRoom, newSheet, onWay, openWith, paintRoom, readDepth, seatAt, sheetLaid, makeReady, type Bears, type Chart, type DepthRead, type Look, type Room, type Sheet, type Things } from './block-room';
 import type { Turn } from './block-slice';
 import { blockStarter, startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
 import { BLOCK, CUTS, type BlockSays } from './block-words';
@@ -27,7 +27,7 @@ import { charted, fitBox, letGalaxyGo, SURVEY_ACTION, surveyEngine, surveying } 
  * - AT REST ON ANOTHER CUT, what lies on that cut is made into a map of its own (`block-cut.ts`) and put in the universe's place
  *   (`takeCut`): WHOLE draws it, names what is pointed at, goes into what is clicked. The room stays behind it, faint. Turned
  *   again, or taken home, the universe is put back first (`giveBack`), so nothing of the first cut ever changes.
- * - DEPTH COMES BY ITSELF, as much as the picture bears (`depthOf`): a gentle amount at rest, more while it turns, less where it is crowded. The map, or the cut
+ * - DEPTH COMES BY ITSELF, as much as the picture bears (`readDepth`): a gentle amount at rest, more while it turns, less where it is crowded. The map, or the cut
  *   that is one, stays as it is and in the hand; what is let in comes up under it, where it has nothing (the sheet), slowly. WHAT IS LIT STAYS WHERE IT IS, IN ITS
  *   OWN COLOUR.
  *
@@ -117,8 +117,10 @@ export type Block = {
   sheetAt: Places | null;
   /** What the sheet in the making is of: the same from its first part to its last. */
   sheetIs: { things: Things; places: Places } | null;
-  /** The sheet is new, and the picture not yet read by it (`depthOf`). */
+  /** The sheet is new, and the picture not yet read by it (`readDepth`). */
   unread: boolean;
+  /** ... or being read, a little a picture. */
+  read: DepthRead | null;
   /** The words as last sent, and the marks they went with. */
   told: string;
   marks: object;
@@ -148,7 +150,7 @@ const flat = (b: Block): boolean => b.angle === 0 && Math.abs(b.middle.z) < 1e-9
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: false, bears: null, stirred: 0, turn: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, coming: null, warm: 0, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, line: 0, pressed: null, room: { room: newRoom(), of: '' }, sheet: newSheet(), sheetOf: '', sheetAt: null, sheetIs: null, unread: false, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, coming: null, warm: 0, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, line: 0, pressed: null, room: { room: newRoom(), of: '' }, sheet: newSheet(), sheetOf: '', sheetAt: null, sheetIs: null, unread: false, read: null, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -600,6 +602,7 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
   if (of !== b.sheetOf) {
     b.sheetOf = of;
     Object.assign(b.sheet, { part: 0, ready: false });
+    b.read = null;
   }
   const seat = seatAt(cosmos, look.x, look.y, chart);
   // (Made for the end of each answer's way, while the last one still goes over: all else about it is the same as before. For another place or angle at once, for now,
@@ -622,16 +625,17 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
   if (env.still === true && b.unread && b.sheet.ready) {
     // (With motion off there is one picture: laid once to be read, and then as it is to be.)
     laySheet(b.sheet, seat, 0, 0, pixels, env, chart, !first, f);
-    b.bears = depthOf(b.sheet, pixels, env, most);
+    b.bears = readDepth(null, b.sheet, pixels, env, most, true).bears;
     b.unread = false;
     b.cuts = aimOf(b, turnable(cosmos.rails.f));
     laySheet(b.sheet, seat, halfOf(b.cuts) - HALF_CUT, openWith((turn.a * 180) / Math.PI, b.cuts, turn.z), pixels, env, chart, !first, f);
     return;
   }
   // (How much the picture bears: read when the sheet is new, and wholly laid; not in a picture that has had enough to do.)
-  if (b.unread && !b.sheet.busy && sheetLaid(b.sheet, first)) {
-    b.bears = depthOf(b.sheet, pixels, env, most);
-    b.unread = false;
+  if (!sheetLaid(b.sheet, first)) b.read = null;
+  else if (b.unread && !b.sheet.busy) {
+    b.read = readDepth(b.read, b.sheet, pixels, env, most, false);
+    if (b.read.bears !== null) Object.assign(b, { bears: b.read.bears, unread: false, read: null });
   }
   laySheet(b.sheet, seat, thicker, look.open, pixels, env, chart, !first, f);
 }

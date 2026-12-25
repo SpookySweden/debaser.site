@@ -635,10 +635,10 @@ export const onWay = (now: number, f: number, to: number): number => (to > f ? M
  * while that is the same (`laidOf`), and what they were mixed by (`dyes`). Of the first cut: `list` as last made, `next` in the making, `seat` where the cut
  * lay when it was laid, `wants`: the goal is still to be laid.
  */
-export type Sheet = { w: number; h: number; is: Layer; goal: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string; dyes: Dyes; over: Over; list: List; /** As found, and in order. */ found: List; next: List; /** While it is slid: what was found to be seen, by sixths, and which is next. */ slid: Slid | null; sliding: boolean; sixth: number; seat: Seat | null; /** It was just laid, or set going over: enough for one picture. */ busy: boolean; /** Of colours that change little by little half the cells are done a picture: which half is next, and what the last was done for. */ half: number; halfOf: string; wants: boolean; /** ... and how many sixths of it are laid, for where on their way (`goalOn`). */ laidGoal: number; goalOn: number; /** By how much let in the last of those laid can be seen. */ upTo: number };
+export type Sheet = { w: number; h: number; is: Layer; goal: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string; dyes: Dyes; over: Over; list: List; /** As found, and in order. */ found: List; next: List; /** While it is slid: what was found to be seen, by sixths, and which is next. */ slid: Slid | null; sliding: boolean; sixth: number; /** The hand has let go: how much of it is laid since. */ resting: number; seat: Seat | null; /** It was just laid, or set going over: enough for one picture. */ busy: boolean; /** Of colours that change little by little half the cells are done a picture: which half is next, and what the last was done for. */ half: number; halfOf: string; wants: boolean; /** ... and how many sixths of it are laid, for where on their way (`goalOn`). */ laidGoal: number; goalOn: number; /** By how much let in the last of those laid can be seen. */ upTo: number };
 export const newSheet = (): Sheet => ({
   w: 0, h: 0, is: newLayer(0), goal: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '', dyes: { lights: new Float32Array(2 * DEPTHS + 1), thicker: 0, open: 0, floor: 0, strips: false },
-  over: { on: false, cells: new Int32Array(0), from: new Int32Array(257), done: 0, start: 0, end: 0 }, list: newList(0), found: newList(0), next: newList(0), slid: null, sliding: false, sixth: 0, seat: null, laidGoal: 0, goalOn: 1, busy: false, half: 0, halfOf: '', wants: false, upTo: 0,
+  over: { on: false, cells: new Int32Array(0), from: new Int32Array(257), done: 0, start: 0, end: 0 }, list: newList(0), found: newList(0), next: newList(0), slid: null, sliding: false, sixth: 0, resting: 0, seat: null, laidGoal: 0, goalOn: 1, busy: false, half: 0, halfOf: '', wants: false, upTo: 0,
 });
 
 /** From `now` on the sheet goes over to its goal, cell by cell, in `span`. */
@@ -713,7 +713,7 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
   if (whole) sheet.part = 0;
   // (Made, and waiting for the last one to have gone over.)
   const parts = first ? SHEET.parts + SHEET.sorts : SHEET.parts;
-  if (sheet.part === parts) return !sheet.over.on && !sheet.wants && takeNext(sheet, things, now, false, first);
+  if (sheet.part === parts) return !sheet.over.on && !sheet.wants && sheet.resting === 0 && takeNext(sheet, things, now, false, first);
   reaches(ROOM.light);
   const ground = env.ground ?? 0;
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
@@ -764,7 +764,7 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
       stars.when[i] = mist.when[i];
     }
   }
-  return !sheet.over.on && !sheet.wants && takeNext(sheet, things, now, whole || !sheet.ready, first);
+  return !sheet.over.on && !sheet.wants && sheet.resting === 0 && takeNext(sheet, things, now, whole || !sheet.ready, first);
 }
 /** The sheet just made is what is shown, at once, or what it goes over to. */
 function takeNext(sheet: Sheet, things: Things, now: number, atOnce: boolean, first: boolean): boolean {
@@ -966,14 +966,67 @@ function dyeCell({ deep, ink, luck, much }: Layer, i: number, { lights, open, fl
  */
 export type Bears = { rest: number; turn: number };
 export const MEASURE = { tile: 12, /** Thicknesses tried: so many to a cut. */ tries: 4, depths: 96, lucks: 16, /** Another cut must bring so much more (a share), or it is enough; `ahead`: or two must bring twice that, or three: a small dip is no end. */ pays: 0.01, ahead: 3 };
-export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Array, env: EngineEnv, most: number): Bears {
+/** The reading of it, a little in every picture (it is asked for once in two seconds, and all at once it would be the longest picture of them): `row`, `step`: how far; `bears`: what came out, once it is done. */
+export type DepthRead = { row: number; step: number; tiles: Float64Array; side: Int8Array | null; light: [number, number]; bright: Float64Array; curve: { thicker: number; apart: number; black: number }[]; bears: Bears | null };
+const READ = { /** Rows of tiles in a picture. */ rows: 3, /** Thicknesses in a picture. */ steps: 6 };
+export function readDepth(had: DepthRead | null, { is: { deep, ink, luck, much } }: Sheet, map: Uint32Array, env: EngineEnv, most: number, whole: boolean): DepthRead {
   const { w, h } = env;
-  const { tile, tries, depths, lucks, pays, ahead } = MEASURE;
+  const { tile, tries, depths, lucks } = MEASURE;
   const steps = Math.round(most / HALF_CUT) * tries + 1;
   const [cols, rows] = [Math.floor(w / tile), Math.floor(h / tile)];
   const floor = lightOf(env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground);
-  const tiles = new Float64Array(cols * rows);
-  for (let y = 0; y < rows * tile; y += 1) for (let x = 0; x < cols * tile; x += 1) if (map[y * w + x] !== 0) tiles[Math.floor(y / tile) * cols + Math.floor(x / tile)] += Math.max(0, lightOf(map[y * w + x]) - floor);
+  const read: DepthRead = had ?? { row: 0, step: 0, tiles: new Float64Array(cols * rows), side: null, light: [0, 0], bright: new Float64Array(2 * (2 * depths + 1) * lucks), curve: [], bears: null };
+  const { tiles, light, bright, curve } = read;
+  do {
+    if (read.row < rows) {
+      // First: how much light the map has in each tile.
+      const end = Math.min(rows, read.row + READ.rows);
+      for (; read.row < end; read.row += 1) for (let y = read.row * tile; y < (read.row + 1) * tile; y += 1) for (let x = 0, i = y * w; x < cols * tile; x += 1, i += 1) if (map[i] !== 0) tiles[read.row * cols + ((x / tile) | 0)] += Math.max(0, lightOf(map[i]) - floor);
+    } else if (read.side === null) {
+      read.side = sidesOf(tiles, cols, rows);
+      if (read.side === null) read.bears = { rest: 0, turn: 0 };
+    } else if (read.row < 2 * rows) {
+      // Then what each side has by the map, and what could be let in there, by its depth and its luck.
+      const { side } = read;
+      const end = Math.min(2 * rows, read.row + READ.rows);
+      for (; read.row < end; read.row += 1) {
+        const its = read.row - rows;
+        for (let y = its * tile; y < (its + 1) * tile; y += 1) for (let x = 0, i = y * w; x < cols * tile; x += 1, i += 1) {
+          const s: number = side[its * cols + ((x / tile) | 0)];
+          if (s < 0) continue;
+          if (map[i] !== 0) light[s] += Math.max(0, lightOf(map[i]) - floor);
+          else if (deep[i] !== Infinity && deep[i] !== 0) {
+            const at = (s * (2 * depths + 1) + Math.round((deep[i] / SHEET.depth) * depths) + depths) * lucks + ((luck[i] * lucks) >> 8);
+            bright[at] += Math.max(0, lightOf(ink[i]) - floor) * (much[i] / 255);
+          }
+        }
+      }
+    } else if (read.step < steps) {
+      // Then how both would stand with so much let in, for every thickness.
+      const cells = ((cols * rows) >> 2) * tile * tile;
+      for (const end = Math.min(steps, read.step + READ.steps); read.step < end; read.step += 1) {
+        const thicker = (most * read.step) / (steps - 1);
+        const sum = [light[0], light[1]];
+        if (read.step > 0) for (let d = -depths; d <= depths; d += 1) {
+          const shown = lightAt((d / depths) * SHEET.depth, thicker, 1);
+          if (d === 0 || shown <= LEAST) continue;
+          for (let q = 0; q < lucks; q += 1) {
+            if (shown < 1 && (q + 0.5) * (256 / lucks) >= shown * (256 * SPARE)) break;
+            for (let s = 0; s < 2; s += 1) sum[s] += bright[(s * (2 * depths + 1) + d + depths) * lucks + q] * shown;
+          }
+        }
+        const apart = (sum[1] - sum[0]) / cells;
+        curve.push({ thicker, apart, black: (apart * apart) / Math.max(1e-6, sum[1] / cells) });
+      }
+    } else {
+      const turn = topOf(curve, (one) => one.apart);
+      read.bears = { rest: Math.min(turn, topOf(curve, (one) => one.black)), turn };
+    }
+  } while (whole && read.bears === null);
+  return read;
+}
+/** Which tiles are threads (1), the brightest quarter, and which hollows (0), the darkest; the rest neither (-1). None: there are too few of them. */
+function sidesOf(tiles: Float64Array, cols: number, rows: number): Int8Array | null {
   // (Softened over their neighbours: a thread is more than a tile.)
   const soft = tiles.map((_, i) => {
     let [sum, by] = [0, 0];
@@ -988,54 +1041,24 @@ export function depthOf({ is: { deep, ink, luck, much } }: Sheet, map: Uint32Arr
   });
   const order = Array.from(soft.keys()).sort((a, b) => soft[a] - soft[b]);
   const quarter = order.length >> 2;
-  if (quarter === 0) return { rest: 0, turn: 0 };
+  if (quarter === 0) return null;
   const side = new Int8Array(cols * rows).fill(-1);
   for (let k = 0; k < quarter; k += 1) {
     side[order[k]] = 0;
     side[order[order.length - 1 - k]] = 1;
   }
-  // What each side has by the map, and what could be let in there, by its depth and its luck.
-  const light = [0, 0];
-  const bright = new Float64Array(2 * (2 * depths + 1) * lucks);
-  for (let y = 0; y < rows * tile; y += 1) for (let x = 0; x < cols * tile; x += 1) {
-    const s = side[Math.floor(y / tile) * cols + Math.floor(x / tile)];
-    if (s < 0) continue;
-    const i = y * w + x;
-    if (map[i] !== 0) light[s] += Math.max(0, lightOf(map[i]) - floor);
-    else if (deep[i] !== Infinity && deep[i] !== 0) {
-      const at = (s * (2 * depths + 1) + Math.round((deep[i] / SHEET.depth) * depths) + depths) * lucks + ((luck[i] * lucks) >> 8);
-      bright[at] += Math.max(0, lightOf(ink[i]) - floor) * (much[i] / 255);
-    }
-  }
-  const cells = quarter * tile * tile;
-  const curve = Array.from({ length: steps }, (_, k) => {
-    const thicker = (most * k) / (steps - 1);
-    const sum = [light[0], light[1]];
-    if (k > 0) for (let d = -depths; d <= depths; d += 1) {
-      const shown = lightAt((d / depths) * SHEET.depth, thicker, 1);
-      if (d === 0 || shown <= LEAST) continue;
-      for (let q = 0; q < lucks; q += 1) {
-        if (shown < 1 && (q + 0.5) * (256 / lucks) >= shown * (256 * SPARE)) break;
-        for (let s = 0; s < 2; s += 1) {
-          sum[s] += bright[(s * (2 * depths + 1) + d + depths) * lucks + q] * shown;
-        }
-      }
-    }
-    const apart = (sum[1] - sum[0]) / cells;
-    return { thicker, apart, black: (apart * apart) / Math.max(1e-6, sum[1] / cells) };
-  });
-  const top = (of: (one: (typeof curve)[number]) => number): number => {
-    // (The first place where it no longer pays, not the best of all: late in the hour it creeps on upwards for ever, by next to nothing.)
-    const goesOn = (k: number): boolean => {
-      for (let j = 1; j <= ahead && k + j * tries < steps; j += 1) if (of(curve[k + j * tries]) > of(curve[k]) * (1 + j * pays)) return true;
-      return false;
-    };
-    let k = 0;
-    while (goesOn(k)) k += 1;
-    return curve[k].thicker;
+  return side;
+}
+/** The least thickness from which another cut no longer pays. (The first such place, not the best of all: late in the hour it creeps on upwards for ever, by next to nothing.) */
+function topOf(curve: DepthRead['curve'], of: (one: DepthRead['curve'][number]) => number): number {
+  const { tries, pays, ahead } = MEASURE;
+  const goesOn = (k: number): boolean => {
+    for (let j = 1; j <= ahead && k + j * tries < curve.length; j += 1) if (of(curve[k + j * tries]) > of(curve[k]) * (1 + j * pays)) return true;
+    return false;
   };
-  const turn = top((one) => one.apart);
-  return { rest: Math.min(turn, top((one) => one.black)), turn };
+  let k = 0;
+  while (goesOn(k)) k += 1;
+  return curve[k].thicker;
 }
 /** Whether every cell of the sheet has what it is to have, now that it is made. (`first`: of the first cut it is laid by the picture after, and not all while the map is slid.) */
 export const sheetLaid = (sheet: Sheet, first: boolean): boolean => sheet.ready && (!first || (sheet.seat !== null && sheet.upTo === Infinity));
@@ -1054,7 +1077,7 @@ export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number
     const on = onWay(now, list.f, list.to);
     if (moved) {
       // (Slid: each is laid where it is at this moment. Once the hand rests, all of them, and the goal in the next picture.)
-      Object.assign(sheet, { seat, laidOf: '', upTo: 0, wants: false });
+      Object.assign(sheet, { seat, laidOf: '', upTo: 0, wants: false, resting: 0 });
       sheet.over.on = false;
       // (Nothing is let in.)
       if (thicker <= 0 && open <= 0) {
@@ -1076,6 +1099,19 @@ export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number
       Object.assign(sheet, { slid: room, sliding: true, sixth: (sheet.sixth + 1) % SIXTHS });
       const { x0, y0, bw, bh } = chart;
       return placeFound(room, pixels, { w: env.w, h: env.h, ws: seat.ws, hs: seat.hs, ax: seat.ox + bw / 2, ay: seat.oy + bh / 2, cx: bw / 2 + x0, cy: bh / 2 + y0 });
+    }
+    if (sheet.sliding && sheet.slid !== null && stillMine(sheet.slid) && sheet.seat !== null && sheet.upTo !== Infinity && env.still !== true) {
+      // (The hand has just let go. All of it in one picture would be the longest of them: it is laid in sixths, then coloured, and till then what was found is placed as before.)
+      const { x0, y0, bw, bh } = chart;
+      if (sheet.resting === 0) sheet.goalOn = on;
+      if (sheet.resting < SIXTHS) layList(sheet, is, seat, chart, sheet.goalOn, sheet.resting);
+      else {
+        setDyes(sheet, thicker, open, ground, strips);
+        dyeSheet(sheet);
+        Object.assign(sheet, { laidOf: of, halfOf: of, upTo: Infinity, wants: true, laidGoal: 0, sliding: false, busy: true });
+      }
+      sheet.resting = sheet.sliding ? sheet.resting + 1 : 0;
+      return placeFound(sheet.slid, pixels, { w: env.w, h: env.h, ws: seat.ws, hs: seat.hs, ax: seat.ox + bw / 2, ay: seat.oy + bh / 2, cx: bw / 2 + x0, cy: bh / 2 + y0 });
     }
     sheet.sliding = false;
     if (sheet.seat === null || sheet.upTo !== Infinity) {
