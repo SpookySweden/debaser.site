@@ -1,0 +1,41 @@
+/**
+ * ROUND GROUND: the squares under FIELD (6 m a sample), four times finer each, made from the one above alone. Every fourth sample IS its parent's; between them the land bends smoothly and has a roughness of its own that is
+ * nothing at the parent's samples. So whatever is known of a place at 6 m stays true to the last centimetre.
+ */
+import { CORE, EDGE, RADIUS, SIDE, type Square } from './squares';
+
+/** What a sample can be: `KINDS` of one-ink.ts, by number. */
+export const LAND = { GRASS: 0, STRAW: 1, MOSS: 2, MARSH: 3, BROAD: 4, NEEDLE: 5, CRUST: 6, SOIL: 7, ROCK: 8, SAND: 9, SNOW: 10, ICE: 11, SALT: 12, FRESH: 13, SHALLOWS: 14, SEA: 15, DEEP: 16 } as const;
+const isWater = (k: number): boolean => k >= LAND.FRESH;
+/** How rough each is between two samples, as a share of their distance. */
+const ROUGH = [0.03, 0.035, 0.045, 0.02, 0.05, 0.05, 0.04, 0.045, 0.11, 0.03, 0.012, 0.03, 0.004, 0, 0, 0, 0];
+
+/** An even draw from three whole numbers, -1 to 1. */
+function draw(x: number, y: number, s: number): number {
+  let h = Math.imul((x | 0) ^ 0x9e3779b9, 0x85ebca6b); h = Math.imul(h ^ (h >>> 13) ^ (y | 0), 0xc2b2ae35); h = Math.imul(h ^ (h >>> 16) ^ Math.imul(s, 0x27d4eb2f), 0x165667b1);
+  return ((h ^ (h >>> 15)) >>> 0) / 2147483648 - 1;
+}
+const W = [0, 0.25, 0.5, 0.75].map((t) => [((-t + 2) * t - 1) * t * 0.5, ((3 * t - 5) * t * t + 2) * 0.5, ((-3 * t + 4) * t + 1) * t * 0.5, ((t - 1) * t * t) * 0.5]);
+
+export function finerOf(P: Square, i: number, j: number): Square {
+  const l = P.l + 1, h = new Float32Array(SIDE * SIDE), kind = new Uint8Array(SIDE * SIDE), wet = new Uint8Array(SIDE * SIDE), x0 = (i & 3) * (CORE / 4), y0 = (j & 3) * (CORE / 4), step = ((2 / 4 ** P.l) * RADIUS) / CORE;
+  const row = new Float64Array(SIDE * 40), gx = P.i * CORE, gy = P.j * CORE;
+  // (First along x, on the parent's rows that count; then along y.)
+  for (let r = 0; r < 40; r += 1) { const py = y0 - 2 + r + EDGE; if (py < 0 || py >= SIDE) continue; for (let c = 0; c < SIDE; c += 1) { const x = c - EDGE, q = Math.floor(x / 4), w = W[x - q * 4], k = py * SIDE + x0 + q + EDGE; row[r * SIDE + c] = w[0] * P.h[k - 1] + w[1] * P.h[k] + w[2] * P.h[k + 1] + w[3] * P.h[k + 2]; } }
+  for (let r = 0; r < SIDE; r += 1) {
+    const y = r - EDGE, q = Math.floor(y / 4), v = y - q * 4, w = W[v], o = (q + 1) * SIDE;
+    for (let c = 0; c < SIDE; c += 1) {
+      const x = c - EDGE, p = Math.floor(x / 4), u = x - p * 4, k = r * SIDE + c, near = (y0 + EDGE + q) * SIDE + x0 + EDGE + p;
+      let z = w[0] * row[o + c] + w[1] * row[o + SIDE + c] + w[2] * row[o + 2 * SIDE + c] + w[3] * row[o + 3 * SIDE + c];
+      // What lies there: the parent's nearest, its edges bent a little, the same for whoever asks.
+      const X = (gx + x0) * 4 + x, Y = (gy + y0) * 4 + y, bx = u / 4 + 0.32 * draw(X, Y, l * 7 + 1), by = v / 4 + 0.32 * draw(X, Y, l * 7 + 2), at = near + (u !== 0 && bx > 0.5 ? 1 : 0) + (v !== 0 && by > 0.5 ? SIDE : 0), own = P.kind[at];
+      kind[k] = own; wet[k] = P.wet[at];
+      if ((u !== 0 || v !== 0) && !isWater(own) && !isWater(P.kind[near]) && !isWater(P.kind[near + 1]) && !isWater(P.kind[near + SIDE]) && !isWater(P.kind[near + SIDE + 1])) z += draw(X, Y, l * 7) * step * ROUGH[own] * (u === 2 || v === 2 ? 0.5 : 0.36);
+      h[k] = z;
+    }
+  }
+  // (Rivers go on as the lines they are.)
+  const lines: number[] = [], L = P.lines;
+  for (let k = 0; k < L.length; k += 6) { const a = [(L[k] - x0) * 4, (L[k + 1] - y0) * 4, (L[k + 2] - x0) * 4, (L[k + 3] - y0) * 4], half = ((0.00105 * Math.sqrt(L[k + 5])) / step) * 4 + 4; if (Math.max(a[0], a[2]) < -half || Math.max(a[1], a[3]) < -half || Math.min(a[0], a[2]) > CORE + half || Math.min(a[1], a[3]) > CORE + half) continue; lines.push(...a, L[k + 4], L[k + 5]); }
+  return { l, f: P.f, i, j, h, kind, wet, lines: Float32Array.from(lines) };
+}

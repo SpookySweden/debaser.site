@@ -1,0 +1,120 @@
+/**
+ * ROUND GROUND: what the card is told, in its own language. Three programs: a square's rivers (`river`), its skin (`skin`, then `half` for the skin made smaller), and the land (`land`), which only reads the skins.
+ */
+import { VEIL_FOR_CARD } from '../one-air';
+import { CORE, CORNERS, EDGE, SIDE } from './squares';
+
+/** Texels along a skin: the square's samples from one before its first to one after its last. */
+export const SKIN = CORE + 4;
+export const INKS = 17;
+/** Squares a hill's shadow is looked for in: the square itself and so many above it. */
+export const ABOVE = 4;
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler2D;
+`;
+/** A slope kept in one of eight bits: finer where it is small. */
+const SLOPES = `
+vec2 packed(vec2 g) { vec2 s = sqrt(min(abs(g), 2.0) * 0.5); return (sign(g) * s * 127.0 + 128.0) / 255.0; }
+vec2 slopeOf(vec2 p) { vec2 x = (p * 255.0 - 128.0) / 127.0; return x * abs(x) * 2.0; }
+`;
+
+const FULL = `${HEAD}void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }`;
+
+/** RIVERS: each stretch a bar with round ends; how much of a texel is water. */
+const riverV = `${HEAD}
+layout(location = 0) in vec4 aLine; layout(location = 1) in vec2 aWide; // (x0, y0, x1, y1 in samples; half as wide as it is, and how strong)
+out vec2 vP; flat out vec4 vLine; flat out vec2 vWide;
+void main() { vec2 a = aLine.xy, b = aLine.zw, d = b - a; float l = length(d); d = l > 1e-5 ? d / l : vec2(1, 0); float r = aWide.x + 1.0; vec2 s = vec2(-d.y, d.x), p = (gl_VertexID & 1) == 0 ? a - d * r : b + d * r; p += s * r * ((gl_VertexID & 2) == 0 ? -1.0 : 1.0);
+  vP = p; vLine = aLine; vWide = aWide; gl_Position = vec4((p + 1.5) / ${SKIN}.0 * 2.0 - 1.0, 0, 1); }`;
+const riverF = `${HEAD}
+in vec2 vP; flat in vec4 vLine; flat in vec2 vWide; out vec4 oC;
+void main() { vec2 d = vLine.zw - vLine.xy, q = vP - vLine.xy; float t = clamp(dot(q, d) / max(1e-6, dot(d, d)), 0.0, 1.0), far = length(q - d * t); oC = vec4(vWide.y * clamp(vWide.x + 0.5 - far, 0.0, 1.0)); }`;
+
+/** THE SKIN, drawn once: the ink, how much sun the hills leave it, its slope and its parent's, and what its parent shows there. */
+const skinF = `${HEAD}${SLOPES}
+uniform sampler2DArray uH; uniform sampler2D uKind, uRiver; uniform sampler2DArray uA, uB; // (heights; what lies there and how wet; how much river; the parent's skins)
+uniform int uMany; uniform float uLayer[${ABOVE + 1}]; uniform vec3 uPlace[${ABOVE + 1}]; // (the square and those above it: their layer; where sample (0, 0) of this one lies there, and how long one step of it is there)
+uniform float uStep; uniform vec3 uAt; uniform vec4 uParent; uniform vec4 uSun; uniform vec3 uInk[${INKS}]; uniform vec3 uGrown[5]; uniform vec2 uLattice[4]; uniform float uFrom[4], uEvery[4]; uniform vec4 uRight, uUp, uOut;
+layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oC;
+float high(int n, vec2 s) { return texture(uH, vec3((s + ${EDGE}.5) / ${SIDE}.0, uLayer[n])).r; }
+float own(ivec2 s) { return texelFetch(uH, ivec3(s + ${EDGE}, int(uLayer[0])), 0).r; }
+uint hash(ivec2 p, int s) { uint h = (uint(p.x) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(p.y)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(s) * 0x27d4eb2fu)) * 0x165667b1u; return h ^ (h >> 15); }
+float even(ivec2 p, int s) { return float(hash(p, s)) / 4294967296.0; }
+float noise(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * (3.0 - 2.0 * f); return mix(mix(even(i, s), even(i + ivec2(1, 0), s), f.x), mix(even(i + ivec2(0, 1), s), even(i + ivec2(1, 1), s), f.x), f.y); }
+/* What grows in a meadow by its wetness: straw where it is dry, sedge in the hollows (one-ink.ts, measured there). Close by each place is one of them, and far off the mean of them. */
+vec3 meadow(float wet, ivec2 s) {
+  float dry = 0.8 * (1.0 - smoothstep(0.15, 0.42, wet)) + 0.05, sedge = 0.55 * smoothstep(0.62, 0.92, wet) + 0.03, heath = 0.02, grass = max(0.0, 1.0 - dry - sedge - heath);
+  vec3 mean = uGrown[0] * grass + uGrown[1] * dry + uGrown[2] * heath + uGrown[3] * sedge;
+  if (uFrom[0] <= 0.0) return mean;
+  float n = 0.0, all = 0.0, amp = 1.0; for (int o = 0; o < 4; o += 1) { if (uFrom[o] <= 0.0) break; n += amp * uFrom[o] * noise(uLattice[o] + vec2(s) * uEvery[o], 90 + o); all += amp * uFrom[o]; amp *= 0.62; }
+  n = clamp((n / all - 0.5) * 1.75 + 0.5, 0.0, 0.9999);
+  vec3 one = n < dry ? uGrown[1] : n < dry + heath ? uGrown[2] : n < 1.0 - sedge ? uGrown[0] : uGrown[3];
+  return mix(mean, one, clamp(uFrom[0], 0.0, 1.0) * 0.8);
+}
+void main() {
+  ivec2 s = ivec2(gl_FragCoord.xy) - 1; vec4 k = texelFetch(uKind, s + ${EDGE}, 0); int kind = int(k.r * 255.0 + 0.5); float wet = k.g, river = texelFetch(uRiver, ivec2(gl_FragCoord.xy), 0).r, z = own(s);
+  /* Its slope in metres to a metre, east-like and north-like: along the face's right (made level) and what stands square to that. */
+  vec2 ab = uAt.xy + vec2(s) * uAt.z; float m = 1.0 + dot(ab, ab), w = sqrt(m);
+  float da = (own(s + ivec2(1, 0)) - own(s - ivec2(1, 0))) * 0.5 / uStep, db = (own(s + ivec2(0, 1)) - own(s - ivec2(0, 1))) * 0.5 / uStep;
+  /* d(place)/da has length sqrt(1 + b b) / m of a step, and leans on d(place)/db by -a b / (m m). */
+  float la = sqrt(1.0 + ab.y * ab.y) / m, lean = -ab.x * ab.y / (m * m) / la, lb = sqrt(max(1e-6, (1.0 + ab.x * ab.x) / (m * m) - lean * lean));
+  vec2 g; g.x = da / la; g.y = (db - g.x * lean) / lb;
+  bool water = kind >= 13; if (water) g = vec2(0);
+  vec3 ink = kind == 0 ? meadow(wet, s) : uInk[kind];
+  if (kind == 15) ink = mix(uInk[14], uInk[15], smoothstep(-8.0, -160.0, z)); if (kind == 15 || kind == 16) ink = mix(ink, uInk[16], smoothstep(-900.0, -3200.0, z));
+  if (kind == 8) ink *= 0.94 + 0.12 * even(s + ivec2(uLattice[3]), 5);
+  if (!water && river > 0.0) { ink = mix(ink, uInk[13], river); g *= 1.0 - river; }
+  /* The sun behind a hill: along the way to it, in the square itself and, farther on, in those above it. */
+  vec3 up = normalize(uOut.xyz + ab.x * uRight.xyz + ab.y * uUp.xyz), ea = normalize(uRight.xyz - up * dot(uRight.xyz, up)), eb = cross(up, ea); if (dot(eb, uUp.xyz) < 0.0) eb = -eb;
+  float sup = dot(uSun.xyz, up), shade = 1.0; vec2 to = vec2(dot(uSun.xyz, ea), dot(uSun.xyz, eb));
+  float flatly = length(to);
+  if (sup > 0.004 && flatly > 1e-3) {
+    to /= flatly; vec2 dir; dir.y = to.y / lb; dir.x = (to.x - dir.y * lean) / la; float rise = sup / flatly * uStep / uSun.w, q = 1.5; int n = 0; /* (samples for a metre's worth of a step; the land stands uSun.w times too tall) */
+    for (int t = 0; t < 26; t += 1) {
+      vec2 p; for (int e = 0; e < ${ABOVE + 1}; e += 1) { p = uPlace[n].xy + (vec2(s) + dir * q) * uPlace[n].z; if (n + 1 < uMany && (q * uPlace[n].z > 40.0 || min(p.x, p.y) < -3.0 || max(p.x, p.y) > 130.0)) n += 1; else break; }
+      if (min(p.x, p.y) < -3.0 || max(p.x, p.y) > 130.0) break;
+      float over = z + q * rise + q * q * uStep * uStep / 12742000.0 - high(n, p); if (over > 26000.0 - z) break;
+      shade = min(shade, 0.5 + over / max(0.04 * q * uStep / uSun.w, 1e-4)); if (shade <= 0.0) { shade = 0.0; break; }
+      q *= 1.34;
+    }
+  }
+  vec4 above = vec4(ink, 1); vec2 theirs = g;
+  if (uParent.w >= 0.0) { vec3 at = vec3((uParent.xy + vec2(s) * 0.25 + 1.5) / ${SKIN}.0, uParent.w); above = textureLod(uA, at, 0.0); theirs = slopeOf(textureLod(uB, at, 0.0).xy); }
+  oA = vec4(ink, clamp(shade, 0.0, 1.0)); oB = vec4(packed(g), packed(theirs)); oC = above;
+}`;
+const halfF = `${HEAD}uniform sampler2D uP0, uP1, uP2; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oC;
+vec4 four(sampler2D t) { ivec2 p = ivec2(gl_FragCoord.xy) * 2; return (texelFetch(t, p, 0) + texelFetch(t, p + ivec2(1, 0), 0) + texelFetch(t, p + ivec2(0, 1), 0) + texelFetch(t, p + ivec2(1, 1), 0)) * 0.25; }
+void main() { oA = four(uP0); oB = four(uP1); oC = four(uP2); }`;
+
+/** THE LAND. Everything told from the eye: a node's middle worked out in doubles, its corners from there. */
+const landV = `${HEAD}${VEIL_FOR_CARD}
+layout(location = 0) in vec4 iMid; layout(location = 1) in vec4 iUp; layout(location = 2) in vec4 iSkin; layout(location = 3) in vec4 iHow; layout(location = 4) in float aBase;
+/* iMid: from the eye to its middle (metres), its slot. iUp: the middle's own up; from how far on it is its parent's shape. iSkin: layer, first corner's sample, a step in samples. iHow: how far risen, how much of its own skin at the most, face, 1 / 0 whether its skin goes over with distance. */
+uniform sampler2D uCorners; uniform mat3 uLook; uniform vec4 uLens; uniform vec4 uEye; uniform vec3 uSun; uniform vec3 uRights[6]; uniform vec3 uFaceUps[6];
+/* uLens: 2 / (cells across times a cell), the same down, the logarithm's two numbers. uEye: the eye's height (km), how many times too tall, metres one skirt hangs down for each of its width. */
+out vec3 vUV; out vec2 vHow; out vec3 vSun; out vec3 vVeil; out float vDown;
+void main() {
+  int slot = int(iMid.w); vec4 a = texelFetch(uCorners, ivec2(gl_VertexID * 2, slot), 0), b = texelFetch(uCorners, ivec2(gl_VertexID * 2 + 1, slot), 0);
+  vec3 up = normalize(iUp.xyz + a.xyz / 6371000.0); float far = length(iMid.xyz + a.xyz + up * b.x * uEye.y);
+  float rise = min(iHow.x, 1.0 - smoothstep(0.72, 0.96, far / iUp.w)), h = mix(b.x, a.w, rise);
+  vec3 r = iMid.xyz + a.xyz + up * (h * uEye.y); float d = length(r); r -= up * b.y * uEye.z * iUp.w; /* (the skirt) */
+  vec3 v = uLook * r; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, (log2(max(v.z, 1e-6)) * uLens.z + uLens.w) * v.z, v.z);
+  vUV = vec3((iSkin.yz + b.zw * iSkin.w + 1.5) / ${SKIN}.0, iSkin.x);
+  vHow = vec2(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.55, 0.96, far / iUp.w)) : 1.0, 0);
+  int f = int(iHow.z); vec3 R = uRights[f], ea = normalize(R - up * dot(R, up)), eb = cross(up, ea); if (dot(eb, uFaceUps[f]) < 0.0) eb = -eb;
+  vSun = vec3(dot(uSun, ea), dot(uSun, eb), dot(uSun, up));
+  float down = dot(r, up) / max(d, 1e-3); vDown = down;
+  /* (The air reads true heights: what stands too tall stands in no thinner air.) */
+  vVeil = oneVeil(uEye.x, max(0.0, (aBase + h) * 0.001), d * 0.001);
+}`;
+const landF = (counts: boolean) => `${HEAD}${SLOPES}
+in vec3 vUV; in vec2 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uC; uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC;
+void main() {
+  vec4 a = mix(texture(uC, vUV), texture(uA, vUV), vHow.x), b = texture(uB, vUV); vec2 g = mix(slopeOf(b.zw), slopeOf(b.xy), vHow.x) * uTall;
+  float up = 1.0 / sqrt(1.0 + dot(g, g)), facing = (vSun.z - dot(g, vSun.xy)) * up, day = smoothstep(-0.03, 0.06, vSun.z);
+  vec3 c = a.rgb * ((0.55 + 0.45 * up) * uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing) * 1.22) * a.a * day * uSunInk);
+  float across = 1.0 - vDown * vDown; oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), 1);
+  ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
+}`;
+export const PROGRAMS = { river: [riverV, riverF], skin: [FULL, skinF], half: [FULL, halfF], land: [landV, landF(false)], count: [landV, landF(true)] } as const;
+export const CORNER_TEXELS = CORNERS * CORNERS * 2;
