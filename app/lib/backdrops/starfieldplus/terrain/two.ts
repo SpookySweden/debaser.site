@@ -91,6 +91,11 @@ export function inTwo(c: number, k: number, light = 1): number {
   const at = (v: number, i: number): number => Math.min(255, Math.round((v & 255) * light * (1 + (HUE[i] - 1) * k)));
   return pixel(at(c, 0), at(c >>> 8, 1), at(c >>> 16, 2));
 }
+/** A colour that is the second sun's own already, made ready for `TWO_INK` to lay that sun's light over it: what comes out is the colour itself. */
+export function beforeTwo(c: number): number {
+  const at = (n: number, i: number): number => Math.min(255, Math.round(((c >>> n) & 255) / (1 + (HUE[i] - 1) * groundTint)));
+  return pixel(at(0, 0), at(8, 1), at(16, 2));
+}
 export const skyInTwo = (c: number, k: number): number => inTwo(c, k * SKY_TINT);
 /**
  * TWO LIGHTS IN ONE AIR ARE ADDED (light, not paint): what each sun makes the sky is so strong as the eye has it (`e1`, `e2`, 0 to 1), and the eye's scale is no scale of light, so both are

@@ -44,7 +44,7 @@ import { ozoneOf } from './ozone';
 import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
-import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothInk, bothLit, bothStrong, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
+import { LIGHTS, LIT, SIDES, TWO_INK, beforeTwo, bothHigh, bothInk, bothLit, bothStrong, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, practiceTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -2049,6 +2049,16 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     glintSoft = mix(glint, pal[BIOME.SEA * TONES + 3], 0.45);
     glintFaint = mix(glint, pal[BIOME.SEA * TONES + 3], 0.8);
   }
+  // SECOND SUNS: the second one's path of light, by its own height and its own colour (it had the first one's: white under a red sun while the first was up, red under a white one once it was down).
+  const glints2 = [glint, glintSoft, glintFaint];
+  if (second !== undefined && !evening && v.inks === undefined) {
+    const low = evenings() ? (1 - Math.min(1, Math.max(0, (mu2 - dip) / 0.42))) * skyS : 0;
+    const own = mix(mix(white, second.ink, 0.3), mix(through(second.ink, (1 + 0.8 * low) / (Math.max(0, mu2 - dip) + 0.025), depth), white, 0.35 - 0.3 * low), low);
+    const sea = pal[BIOME.SEA * TONES + 3];
+    [own, mix(own, sea, 0.45), mix(own, sea, 0.8)].forEach((c, i) => { glints2[i] = beforeTwo(c); });
+  }
+  /** Whether the light on the sea at a sample is the second sun's: the more of its side is that one's than level water there has. */
+  const secondPath = (s: number): boolean => two && sSide[s] > sLevel[s] + (1 - sLevel[s]) * 0.15;
   // SECOND SUNS 4: the light that is left as the suns sink (`nightlight.ts`): asked for once any ground in the picture may be in it.
   const darkens = read && covered && v.inks === undefined && muCam < EVEN_FROM + 0.2;
   // (SECOND SUNS 7: under the evening's sky the live ground's slopes have a side by night only from a light that stands there: how much of that is in.)
@@ -3509,9 +3519,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
     const hazed = part >= 0.04;
     const sky = hazeAt(s00, (mu00 + mu10 + mu01 + mu11) * 0.25, part);
-    const bright = hazed ? veil(glint, sky, part) : glint;
-    const soft = hazed ? veil(glintSoft, sky, part) : glintSoft;
-    const faint = hazed ? veil(glintFaint, sky, part) : glintFaint;
+    const [ink0, ink1, ink2] = two && (secondPath(s00) || secondPath(s10) || secondPath(s01) || secondPath(s11)) ? glints2 : [glint, glintSoft, glintFaint];
+    const bright = hazed ? veil(ink0, sky, part) : ink0;
+    const soft = hazed ? veil(ink1, sky, part) : ink1;
+    const faint = hazed ? veil(ink2, sky, part) : ink2;
     // The ripples' size here: the whole halving about RIPPLE_WIDE cells across.
     const dx = sQx[s10] - sQx[s00], dy = sQy[s10] - sQy[s00], dz = sQz[s10] - sQz[s00];
     const want = SN / (RIPPLE_WIDE * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-12);
@@ -3567,6 +3578,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const glintOn = (c: number, s00: number, fu: number, fv: number, g: number): number => {
     const turned = turnedAt(s00, fu, fv);
     if (turned >= g * GLINT_SHEEN) return c;
+    if (secondPath(s00)) return glints2[turned < g ? (turned < g * g * GLINT_BRIGHT ? 0 : 1) : 2];
     return turned < g ? (turned < g * g * GLINT_BRIGHT ? glint : glintSoft) : glintFaint;
   };
   /** ...and how much of the light is on a cell of its path, 0 to 1. */
