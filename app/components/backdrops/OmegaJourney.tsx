@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { endWebHere, webHere } from '../../lib/backdrops/cyclical/web-door';
+import { towardWaits } from '../../lib/backdrops/cyclical/toward-door';
 import { TOWARD_SAYS, towardAsked } from '../../lib/backdrops/cyclical/toward-words';
 import { underWaits } from '../../lib/backdrops/cyclical/under-door';
 import { SAYS, underAsked } from '../../lib/backdrops/cyclical/under-words';
@@ -73,7 +74,7 @@ function TowardOne() {
   useEffect(() => {
     let said = 0;
     const tick = () => {
-      if (isStill() ? said < 4 : said < 6 || said % 8 === 0) send(TOWARD_SAYS.on);
+      if (isStill() ? said < 4 || towardWaits() : said < 6 || said % 8 === 0) send(TOWARD_SAYS.on);
       said += 1;
     };
     tick();
