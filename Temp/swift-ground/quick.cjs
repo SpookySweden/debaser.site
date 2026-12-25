@@ -27,6 +27,9 @@ function unhiddenLean(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {
 }
 export function unhidden(`;
 module.exports = [
+  ['round.ts', 'const s = this.skins.get(n.square), a = n.l === 0 ? s : this.skins.get(nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2));', 'const C_ = (globalThis as unknown as { CHOOSE?: { skinOf(n: Node): Skin | undefined; skinUp(n: Node): Skin | undefined } }).CHOOSE, s = C_ ? C_.skinOf(n) : this.skins.get(n.square), a = n.l === 0 ? s : C_ ? C_.skinUp(n) : this.skins.get(nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2));'],
+  ['round.ts', 'if (meshFor(pick, eye, this.faint) !== m) continue;', 'if (m === 0) (pick as unknown as { mesh: number }).mesh = meshFor(pick, eye, this.faint); if ((pick as unknown as { mesh: number }).mesh !== m) continue;'],
+  ['round.ts', 'this.empty.gl === gl && gl.isTexture(this.empty.t)', 'this.empty.gl === gl'],
   ['round.ts', 'const both = new Uint8Array(SIDE * SIDE * 4); for (let k = 0; k < SIDE * SIDE; k += 1) {', 'const made_ = S as unknown as { both?: Uint8Array; lay0?: Float32Array; lay1?: Float32Array }, both = made_.both ?? new Uint8Array(SIDE * SIDE * 4); if (made_.both === undefined) for (let k = 0; k < SIDE * SIDE; k += 1) {'],
   ['round.ts', 'A = new Float32Array(SIDE * SIDE * 4), B = new Float32Array(SIDE * SIDE * 4), net = 8192; for (let k = 0, o = 0; k < SIDE * SIDE; k += 1, o += 4) {', 'A = made_.lay0 ?? new Float32Array(SIDE * SIDE * 4), B = made_.lay1 ?? new Float32Array(SIDE * SIDE * 4), net = 8192; if (made_.lay0 === undefined) for (let k = 0, o = 0; k < SIDE * SIDE; k += 1, o += 4) {'],
   ['bed.ts', '/** Into `h` the ground as it is seen,', "function among(N: Layers, L: Float64Array, x: number, y: number, s: readonly number[]): boolean {\n  /*AMONG*/\n}\n/** Into `h` the ground as it is seen,"],
