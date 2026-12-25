@@ -437,9 +437,9 @@ const EASE = 0.15;
 export const ramp = (a: number, b: number, x: number): number => { const t = (x - a) / (b - a); return t <= 0 ? 0 : t >= 1 ? 1 : t < EASE ? (t * t) / (2 * EASE * (1 - EASE)) : t > 1 - EASE ? 1 - ((1 - t) * (1 - t)) / (2 * EASE * (1 - EASE)) : (t - EASE / 2) / (1 - EASE); };
 export const rampSlope = (a: number, b: number, x: number): number => { const t = (x - a) / (b - a); return t <= 0 || t >= 1 ? 0 : (t < EASE ? t / EASE : t > 1 - EASE ? (1 - t) / EASE : 1) / ((1 - EASE) * (b - a)); };
 /** LOOSE ROCK LIES AT SOME 25 DEGREES (0.466; the walls of the Moon's craters and of Mercury's scarps: 20 to 35, m): so many radians wide is a wall of so many heights. (0.0012: planet.ts `RELIEF`.) */
-const LIES = 0.0012 / (0.466 * (1 - EASE));
+export const LIES = 0.0012 / (0.466 * (1 - EASE));
 /** No wall is drawn narrower than so many samples, or its shade twists like a cord. */
-const DRAWN = 2.5;
+export const DRAWN = 2.5;
 
 /**
  * NO TWO CROSS-SECTIONS OF A WALL ARE ALIKE: how much of its height stands at a place, VARIES[0] (a third to the whole, over some 200 km), how much more or less its brow alone stands, VARIES[8] (over 70 km
@@ -512,17 +512,17 @@ export function piecesOf(e: Happening): Float64Array {
 }
 
 /** What a scarp makes of a place: [0] height, [1..3] how it changes. `s`: how far aside of its line, `gs` how that changes; `u` along it (-1 to 1), changing by `t`. */
-const S = new Float64Array(4);
+export const S = new Float64Array(4);
 /** (Its line bends as it goes, so aside of it is mostly aslant of the wall: it is so much wider told that way.) */
 const ASLANT = 1.3 * LIES;
 /** How far a scarp's line follows the wandering that every rim here has. */
-const BENT = 0.45;
+export const BENT = 0.45;
 const BACK = 0.11;
 /** How far ground is pushed over the ground before it, for each height its wall has: some four times what a wall of loose rock is wide (a thrust as flat as 10 to 15 degrees moves four to five times what it lifts, m). */
-const PUSHED = 4 * 0.0012 / 0.466;
-const SLID = new Float64Array(4);
+export const PUSHED = 4 * 0.0012 / 0.466;
+export const SLID = new Float64Array(4);
 /** Where a wall has slid (0 to 1): SLID[0], and how that changes. `f`: how many such places to a radian. */
-function slid(p: Past, x: number, y: number, z: number, f: number, fp: number, slope: boolean): void {
+export function slid(p: Past, x: number, y: number, z: number, f: number, fp: number, slope: boolean): void {
   SLID.fill(0);
   const k = f * fp;
   if (k >= 0.4) return;
@@ -531,7 +531,7 @@ function slid(p: Past, x: number, y: number, z: number, f: number, fp: number, s
   SLID[0] = step(0.15, 0.5, n);
   if (slope && SLID[0] > 0) { const d = stepSlope(0.15, 0.5, n) * f * shown; for (let c = 0; c < 3; c += 1) SLID[c + 1] = d * GRAD[c]; }
 }
-function scarp(p: Past, e: Happening, x: number, y: number, z: number, s: number, gs: readonly number[], u: number, t: readonly number[], fp: number, slope: boolean): void {
+export function scarp(p: Past, e: Happening, x: number, y: number, z: number, s: number, gs: readonly number[], u: number, t: readonly number[], fp: number, slope: boolean): void {
   S.fill(0);
   const least = Math.min(0.03, DRAWN * fp);
   const widest = Math.max(e.deep * ASLANT, least);
@@ -586,11 +586,11 @@ const MOST_THROWN = 12;
 const THROWN_AT = new Int32Array(MOST_THROWN);
 const THROWN = new Float64Array(MOST_THROWN * 4);
 /** Small craters' height and slope, by how many of the things that reach here came before each. */
-const SMALL = new Float64Array((MOST + 1) * 4);
+export const SMALL = new Float64Array((MOST + 1) * 4);
 
-const SMALL_FROM = 6.6;
-const SMALL_STEP = 1.9;
-const SMALL_LAYERS = 14;
+export const SMALL_FROM = 6.6;
+export const SMALL_STEP = 1.9;
+export const SMALL_LAYERS = 14;
 
 /** The ground at a place, with all that happened to it. `h`: its own height. */
 export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: number, slope: boolean): number {
@@ -764,8 +764,8 @@ export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: 
   return h;
 }
 /** No rim is a compass' circle and no wall a ruler's line: how far each is off its way here (a share of its width), and how that changes (x, y, z). From lobes half a sea wide down to gullies, as fine as is looked. */
-const W = new Float64Array(4);
-function wander(p: Past, x: number, y: number, z: number, fp: number, slope: boolean): void {
+export const W = new Float64Array(4);
+export function wander(p: Past, x: number, y: number, z: number, fp: number, slope: boolean): void {
   W[0] = 0.05 * snoise(p.lobes, x * 7, y * 7, z * 7, slope);
   for (let n = 0; n < 3; n += 1) W[n + 1] = 0.35 * GRAD[n];
   let f = 12.7;
@@ -780,24 +780,24 @@ function wander(p: Past, x: number, y: number, z: number, fp: number, slope: boo
   }
 }
 /** A wall of loose rock stands at some 30 degrees and no steeper (lunar crater walls: 25 to 35): so wide is one this high (heights), or as wide as one can see from here. (0.0012: planet.ts `RELIEF`.) */
-const wallOf = (high: number, fp: number): number => { const w = (high * 0.0012) / 0.6; const least = DRAWN * fp; return w > least ? w : least; };
-const DROWNED = 0.05;
-const GONE = 0.86;
+export const wallOf = (high: number, fp: number): number => { const w = (high * 0.0012) / 0.6; const least = DRAWN * fp; return w > least ? w : least; };
+export const DROWNED = 0.05;
+export const GONE = 0.86;
 
 /** A hit's own shape at `q` of its radius: [0] height over the ground it fell on, [1] its slope by q; [2] how much of what was there it has done away with, [3] that one's slope; [4] how its height goes with `wob` itself. */
-const B = new Float64Array(6);
+export const B = new Float64Array(6);
 /** ...[5] how q as it is asked goes with q; and in E what goes with the place itself: [0..2] height, by where the ground lay; [3..5] q, by where it lies; [6..8] height, by where it lies. */
-const E = new Float64Array(9);
+export const E = new Float64Array(9);
 const ASIDE = [0, 1, 2, 6, 7, 8];
 /** The steps' shares of the climb at a place, and how those change. */
 const EACH = 19;
 const STEP = new Float64Array(3 * EACH);
 /** How far a worn rim stands up and down as it goes round, by the same lobes its way has. */
-const BROKEN = 13;
+export const BROKEN = 13;
 /** What is left of a hit's depth and of its rim (heights): the rim goes before the depth does. */
 export const deepNow = (e: Happening): number => e.deep * (1 - 0.6 * e.soft);
 export const rimNow = (e: Happening): number => e.deep * RIM * (1 - e.soft) * (1 - 0.4 * e.soft);
-function basin(p: Past, e: Happening, x: number, y: number, z: number, rx: number, ry: number, rz: number, q: number, fp: number, wob: number, slope: boolean): void {
+export function basin(p: Past, e: Happening, x: number, y: number, z: number, rx: number, ry: number, rz: number, q: number, fp: number, wob: number, slope: boolean): void {
   const { size, soft } = e;
   const deep = deepNow(e);
   const rim = rimNow(e);
@@ -934,7 +934,7 @@ function basin(p: Past, e: Happening, x: number, y: number, z: number, rx: numbe
   if (size > 0.32) ring(p, e, rx, ry, rz, 2, 1.42, 0.09, rim * 0.75, q, slope);
 }
 /** A RING STANDS IN ARCS: seven tenths of it round a young basin, four tenths round the oldest; the rest has sunk or was thrown over. `n`: which of its rings. */
-function ring(p: Past, e: Happening, rx: number, ry: number, rz: number, n: number, at: number, wide: number, high: number, q: number, slope: boolean): void {
+export function ring(p: Past, e: Happening, rx: number, ry: number, rz: number, n: number, at: number, wide: number, high: number, q: number, slope: boolean): void {
   const t = (q - at) / wide;
   if (t <= -1 || t >= 1) return;
   const f = 2.6 / e.size;
@@ -949,7 +949,7 @@ function ring(p: Past, e: Happening, rx: number, ry: number, rz: number, n: numb
 }
 
 /** A mountain of lava, or a swelling, at `q` of its foot; into B as `basin` does. */
-function dome(e: Happening, q: number, fp: number): void {
+export function dome(e: Happening, q: number, fp: number): void {
   B[0] = 0; B[1] = 0; B[2] = 0; B[3] = 0;
   if (e.what === 'swell') {
     if (q >= 1) return;
@@ -971,9 +971,9 @@ function dome(e: Happening, q: number, fp: number): void {
   if (q < 0.15) { B[0] -= e.deep * 0.2 * (1 - step(0.09, 0.15, q)); B[1] += e.deep * 0.2 * stepSlope(0.09, 0.15, q); }
 }
 /** What lava that ran down a mountain left on its flank: ribs and gullies from under the pit to the foot, a few hundredths of its height. [0] height, [1..3] how it changes, [4] rib or gully here (-1 to 1). */
-const FLOWS = new Float64Array(5);
-const GULLY = 0.034;
-function gullies(p: Past, e: Happening, x: number, y: number, z: number, far: number, f: number, fp: number, slope: boolean): void {
+export const FLOWS = new Float64Array(5);
+export const GULLY = 0.034;
+export function gullies(p: Past, e: Happening, x: number, y: number, z: number, far: number, f: number, fp: number, slope: boolean): void {
   FLOWS.fill(0);
   if (far < 1e-6 || f >= 1) return;
   const [tx, ty, tz] = [(x - e.x) / far, (y - e.y) / far, (z - e.z) / far];
@@ -1000,7 +1000,7 @@ function gullies(p: Past, e: Happening, x: number, y: number, z: number, far: nu
   }
 }
 /** What runs along a line, `s` aside of it (radians) and `on` of its full strength there: B[0] height, B[1] its slope by s, B[2] by `on`. */
-function line(e: Happening, s: number, on: number, fp: number): void {
+export function line(e: Happening, s: number, on: number, fp: number): void {
   B[0] = 0; B[1] = 0; B[2] = 0;
   {
     const half = e.own * (0.35 + 0.65 * on);
@@ -1017,7 +1017,7 @@ function line(e: Happening, s: number, on: number, fp: number): void {
 }
 
 /** The small craters round a place, into SMALL, each by how many of the `many` things that reach here are older than it. As many of a size as the law has them: each layer 1.9 times finer has 1.9^2 times more. */
-function smalls(p: Past, many: number, x: number, y: number, z: number, fp: number, slope: boolean): void {
+export function smalls(p: Past, many: number, x: number, y: number, z: number, fp: number, slope: boolean): void {
   for (let n = 0; n < (many + 1) * 4; n += 1) SMALL[n] = 0;
   let s = SMALL_FROM;
   for (let layer = 0; layer < SMALL_LAYERS; layer += 1, s *= SMALL_STEP) {
