@@ -38,18 +38,18 @@ At depth 4 threads can be followed twice as far as in the original. The two rule
 ## Ten places by dice
 Dots of all the matter there is, thrown once, none left out; then steered as somebody does who goes for the thickest he sees (`dice.py`). One cloth each, the one that faces the eye.
 - **Depth 3: all ten stand:** ropes of gold strands, knots with their glow, a closed net. Threads in ten cells 0.59 to 1.09 (original 0.93), white 0.01 to 0.14 in 100 (0.14).
-- **Depth 4: seven of ten.** At places 1, 5 and 9, the greatest ropes, **the cloth runs out:** ragged edges and black beside them. What lies there came from farther than the cloth was wide (4.4 pictures, the same everywhere). The page needs a width that goes by where the matter came from; `frame` in `cloths.py` already tells it (`far`), it isn't used yet.
+- **Depth 4: seven of ten.** At places 1, 5 and 9, the greatest ropes, **the cloth runs out:** ragged edges and black beside them. What lies there came from farther than the cloth was wide (4.4 pictures, the same everywhere). Counted: of the cloth's long edges 0.55, 0.55 and 0.77 lie inside the picture there, and 0.00 at the other seven; that is a test the page can make as well. It needs a width that goes by where the matter came from; `frame` in `cloths.py` already tells it (`far`), it isn't used yet.
 
 ## The film
-480 pictures, drawn one by one. `jumps.py` (lane B's check): the change from one picture to the next is never more than 1.03 times its neighbours'; the whole light's biggest step is 0.85 of 255. A planted flash gives a step of 17.8 and is found at its picture. It found a real one: the galaxies came on within a few pictures at depth 3.2 (steps of 1.4 on end). Now they grow as things do that come nearer, by the square of the distance.
-0.9 cells in 100 flash for a single picture (2.1 at most): the galaxies are single cells and hop from cell to cell as one moves. Not tested: a flight straight through a cloth.
+480 pictures, drawn one by one. `jumps.py` (lane B's check): the change from one picture to the next is never more than 1.04 times its neighbours'; the whole light's biggest step is 0.91 of 255. A planted flash gives a step of 17.2 and is found at its picture. It found a real one: the galaxies came on within a few pictures at depth 3.2 (steps of 1.4 on end). Now they grow as things do that come nearer, by the square of the distance.
+0.8 cells in 100 flash for a single picture (1.9 at most): the galaxies are single cells and hop from cell to cell as one moves. Not tested: a flight straight through a cloth.
 
 ## What it costs
-Two passes each, one thread, while another check ran beside it: so rather too much than too little. 76 million dots in all cloths.
+The better of two passes, one thread, nothing beside it (`costs.py`). 76 million dots in all cloths.
 | ms a picture | depth 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| 384 cells wide | 730 | 940 | 2,460 | 6,160 | 5,230 |
-| 600 | 900 | 1,300 | 3,090 | 8,130 | 9,110 |
+| 384 cells wide | 670 | 520 | 1,480 | 2,110 | 3,210 |
+| 600 | 1,060 | 1,140 | 2,460 | 3,400 | 5,390 |
 
 The page can bear 12. Gathering a cloth: 18 s (depth 1) to 100 s (depth 5) with three at a time on four cores. Lane A's kernel has it at 3.1 s on one core.
 
