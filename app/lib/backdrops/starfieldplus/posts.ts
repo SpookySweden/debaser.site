@@ -130,7 +130,7 @@ export function wayBack(state: StarState, visit: Visit, away: number): number | 
  * WHOSE HAND DRAWS IT (NATURAL, a lit spiral): `whole`: how much of the galaxy is drawn as one, by the flat disc and the march together (the rest is today's body and clouds, near a sun); `deep`: how much of that is the
  * march's: by how near the gas is, or by how flat one looks along the disc, where a flat sheet is no galaxy any more.
  */
-export const HAND = { near: [0.4, 0.24], flat: [12, 9], leaves: [0.075, 0.15], heart: [0.16, 0.28] } as const;
+export const HAND = { near: [0.4, 0.24], flat: [12, 9], leaves: [0.075, 0.15], heart: [0.12, 0.2] } as const;
 export function deepNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
   const [rho, high] = [Math.hypot(camera.x, camera.z) / r, Math.abs(camera.y) / r];
   const near = Math.hypot(Math.max(0, rho - 1), high);
