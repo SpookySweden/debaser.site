@@ -185,6 +185,8 @@ const STEP = (() => {
   }
   return a;
 })();
+/** (The way down through a disc has the same pattern: `posts-haze.ts`.) */
+export const STEP_OF = STEP;
 
 /** Where a line that goes on as `a + b x` and `l0 + 2 l1 x + l2 x x` (its square) comes nearer than allowed: from, to; none: from is to. */
 const span = { from: 0, to: 0 };

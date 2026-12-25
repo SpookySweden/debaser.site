@@ -3,6 +3,7 @@ import { bodyUnder } from '../starfieldplus/hands-picks';
 import { darkOf, HOLE_FAR } from '../starfieldplus/hole-far';
 import { gone } from '../starfieldplus/loose';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
+import { wayKept } from '../starfieldplus/posts';
 import { galaxyCameraOf, heartStep, keptAt, outOf, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type Projected, type Vec } from '../starfieldplus/universe';
 
@@ -20,7 +21,7 @@ import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type
  *   heart, 800 off, was passed in one picture on the way to a star 2,600 off (SMOOTH ROLLS, 2026-12-22).
  * - One step, in and out (`ROAD.step`); the galaxy's way back to how the web draws it comes back by depth alone (`roadPitch`).
  */
-export const ROAD = { step: 1.25, sun: 6, reach: 40, near: 900, hold: 1000, moved: 2, rim: 1.2, heart: 0.08, /** THE HOLE IS FAR: the pointer this near the heart (cells) goes to it; and nearer it than this share of the way to its nearest sun, wherever the pointer is. */ far: 8, within: 0.7 };
+export const ROAD = { step: 1.25, sun: 6, reach: 40, near: 900, hold: 1000, moved: 2, rim: 1.2, heart: 0.08, /** THE HOLE IS FAR: the pointer this near the heart (cells) goes to it; and nearer it than this share of the way to its nearest sun, wherever the pointer is. */ far: 8, within: 0.7, /** THE POSTS: how many times as far as the place gone to, or as near, a sun by the pointer may be. */ beyond: 1.25 };
 
 const seen: Projected = { sx: 0, sy: 0, depth: 0 };
 /**
@@ -349,6 +350,7 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   if (heart === undefined) delete visit.heart;
   else visit.heart = heart;
   [visit.ox, visit.oy, visit.oz] = [0, 0, 0];
+  const was = { pitch: visit.pitch, low: visit.low };
   visit.yaw = Math.atan2(lx, lz);
   visit.pitch = Math.atan2(ly, Math.hypot(lx, lz));
   // How far round the view of it is turned, against one with no turn.
@@ -365,6 +367,8 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   visit.shown = (far * away) / farEnd(portrait, camera.focal);
   visit.zoom = visit.shown * asked;
   visit.turned = settled(galaxy.outer.p);
+  // (THE POSTS: on the way down through the disc its own slant is what it was, and the way out is the way in.)
+  wayKept(galaxy, visit, was, visit.pitch, away, to.y);
   visit.off = off;
   visit.trail = trail;
   delete visit.held;
@@ -452,7 +456,9 @@ function choose(galaxy: StarState, visit: Visit, values: Values, x: number, y: n
 
 /** Near the spot, what is followed becomes a sun: the one nearest the pointer, or nearest the spot. */
 function land(galaxy: StarState, visit: Visit, values: Values, spot: Vec, at: { x: number; y: number } | null): boolean {
-  const near = at === null ? -1 : sunUnder(galaxy, values, at.x, at.y, ROAD.reach);
+  let near = at === null ? -1 : sunUnder(galaxy, values, at.x, at.y, ROAD.reach);
+  // (THE POSTS: down in the disc nearly every sun is seen near the horizon, those beyond the heart too: only one about as near as the place gone to is what is meant.)
+  if (near >= 0 && visit.low !== undefined && Math.abs(Math.log(awayFrom(galaxy, sunAt(galaxy, near)) / awayFrom(galaxy, spot))) > Math.log(ROAD.beyond)) near = -1;
   const sun = near >= 0 ? near : sunNearest(galaxy, values, spot);
   // (The one still coming to the middle goes on coming.)
   if (sun === visit.system && visit.spot === undefined && visit.off === undefined && comingRound(visit)) return true;
@@ -471,7 +477,7 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
   visit = onRoad(galaxy);
   if (visit === null) return false;
   const held = visit.pick;
-  if (at !== null && held !== undefined && Math.hypot(at.x - held.x, at.y - held.y) <= ROAD.moved && now - held.at <= ROAD.hold) held.at = now;
+  if (at !== null && held !== undefined && Math.hypot(at.x - held.x, at.y - held.y) <= ROAD.moved && (now - held.at <= ROAD.hold || visit.low !== undefined)) held.at = now; // (THE POSTS: on the way down a hand that rests goes on to what it pointed at, however slowly it rolls.)
   else if (at !== null) {
     choose(galaxy, visit, values, at.x, at.y);
     visit.pick = { x: at.x, y: at.y, at: now };
