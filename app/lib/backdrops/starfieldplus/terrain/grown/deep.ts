@@ -9,6 +9,7 @@ import { facePoint } from '../tiles';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { ACROSS, BAND, CORE, DEEPEST, EDGE, FINEST, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, onFace, pieceAt, whereIs, whoAt, type Where } from './ball';
+import { GROWN as BONES, LEANS, boned, cutInto, depthOf, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
 import { DX, DY, clamp, read, smooth } from './grid';
 import { LAKE, lakeAt } from './lakes';
 import { EVERY, SKIES, UPS, parentsOf, pieceSteps, type Land, type Piece } from './pieces';
@@ -29,7 +30,7 @@ export const SKY_SIDE = 5;
 export const SKY_EVERY = 40;
 
 /** One piece, KEEPS samples a side: PIECE.md, 4. */
-export type Deep = { name: number; h: Float32Array; water: Float32Array; rec: Uint8Array; ground: Uint8Array; up: Uint16Array; heat: Float32Array; wet: Float32Array };
+export type Deep = { name: number; h: Float32Array; water: Float32Array; rec: Uint8Array; ground: Uint8Array; up: Uint16Array; heat: Float32Array; wet: Float32Array; /** THE LAND'S BONES (`bones.ts`; none: the switch is off): a river's own height, metres (where none runs: `h`); and how deep it lies in the land beside it, decimetres (0: no river). `h` is then the mean of the ground in a sample, its bed and its slopes. */ line?: Float32Array; deep?: Uint16Array };
 
 /** The first level whose samples are no wider than so many metres, on a world of this radius (metres). */
 export function deepestFor(radius: number, sample: number): number {
@@ -44,7 +45,7 @@ const DEW = 0.08;
 /* ------------------------------------------------------------------ the level above */
 
 /** A parent as a child reads it, COUNTRY or one of these. */
-export type Above = { name: number; h: Float32Array; water: Float32Array; rec: Uint8Array; ground: Uint8Array | null; /** COUNTRY's ice, if it has any. */ ice: Float32Array | null; up: Uint16Array; /** Metres to one of `up`. */ upTo: number; wet: Float32Array; side: number; every: number };
+export type Above = { name: number; h: Float32Array; water: Float32Array; rec: Uint8Array; ground: Uint8Array | null; /** COUNTRY's ice, if it has any. */ ice: Float32Array | null; up: Uint16Array; /** Metres to one of `up`. */ upTo: number; wet: Float32Array; side: number; every: number; /** THE LAND'S BONES: as in `Deep` (null: none). */ line: Float32Array | null; deep: Uint16Array | null };
 const countries = new WeakMap<Piece, Above>();
 function ofCountry(p: Piece): Above {
   const had = countries.get(p);
@@ -55,11 +56,15 @@ function ofCountry(p: Piece): Above {
     h[k] = ((p.top ?? p.h)[k] - (p.cut === undefined ? 0 : p.cut[k])) * METRES;
     water[k] = p.area[k] * RADIUS * RADIUS;
   }
-  const made: Above = { name: p.name, h, water, rec: p.rec, ground: null, ice: p.ice ?? null, up: p.up, upTo: METRES / UPS, wet: p.wet, side: SKIES, every: EVERY };
+  const made: Above = { name: p.name, h, water, rec: p.rec, ground: null, ice: p.ice ?? null, up: p.up, upTo: METRES / UPS, wet: p.wet, side: SKIES, every: EVERY, line: null, deep: null };
+  if (p.sunk !== undefined) {
+    const o = whereIs(p.name);
+    Object.assign(made, boned(p.name, h, water, p.rec, p.sunk, (k) => HANDED * oneAt(made, o, k % KEEPS, Math.floor(k / KEEPS))));
+  }
   countries.set(p, made);
   return made;
 }
-const ofDeep = (p: Deep): Above => ({ ...p, ice: null, upTo: 0.1, side: SKY_SIDE, every: SKY_EVERY });
+const ofDeep = (p: Deep): Above => ({ ...p, ice: null, upTo: 0.1, side: SKY_SIDE, every: SKY_EVERY, line: p.line ?? null, deep: p.deep ?? null });
 export function aboveOf(land: Land, name: number): Above | undefined {
   if (whereIs(name).l <= FINEST) {
     const p = land.kept.get(name);
@@ -94,7 +99,7 @@ function oneAt(p: Above, o: Where, x: number, y: number): number {
  * water soon finds it: small water goes over to the greatest that runs a sample or two aside and lies lower, any other only to one many times its size. So they branch like twigs, and are fewer and deeper farther
  * down. It is told by the samples round a place alone: whoever reads them has the same rivers.
  */
-type Net = { /** The next sample down (-1: none); its water; whether a river of `HANDED` samples or more runs there. */ to: Int32Array; water: Float32Array; runs: Uint8Array };
+type Net = { /** The next sample down (-1: none); its water; whether a river of `HANDED` samples or more runs there. */ to: Int32Array; water: Float32Array; runs: Uint8Array; /** THE LAND'S BONES: its rivers' own heights, falling all the way (null: none). */ line: Float32Array | null };
 /** Small water is under so many samples of land; and what is many times. */
 const SMALL = 24;
 const TIMES = 6;
@@ -173,7 +178,14 @@ function netOf(p: Above, o: Where): Net {
     comes[n] = 1;
     if (water[n] < water[k]) water[n] = water[k];
   }
-  const made = { to, water, runs };
+  let line: Float32Array | null = null;
+  if (p.line !== null) {
+    line = p.line.slice();
+    // (Where a river goes over dry ground, or water smaller than itself, that lies no higher than it does.)
+    for (const k of some) if (runs[k] === 1 && to[k] >= 0 && line[to[k]] > line[k] && p.water[to[k]] < 2 * water[k]) line[to[k]] = line[k];
+    for (let q = some.length - 1; q >= 0; q -= 1) if (runs[some[q]] === 1 && to[some[q]] >= 0 && line[some[q]] < line[to[some[q]]]) line[some[q]] = line[to[some[q]]];
+  }
+  const made = { to, water, runs, line };
   nets.set(p.h, made);
   return made;
 }
@@ -227,6 +239,67 @@ function heightIn(all: ReadonlyMap<number, Above>, p: Above, o: Where, k: number
   P[2] = c;
   return sum;
 }
+/** THE LAND'S BONES: a river's own height at a parent's sample. Near a joint it goes over into what the piece beyond tells of the same river. (`P` is left alone.) */
+function lineIn(all: ReadonlyMap<number, Above> | null, p: Above, o: Where, net: Net, k: number): number {
+  const own = (net.line as Float32Array)[k];
+  const x = k % KEEPS;
+  const y = Math.floor(k / KEEPS);
+  if (all === null || isSea(p, k) || !nearJoint(x, y)) return own;
+  const [a, b, c] = P;
+  placeAt(o, x, y);
+  const n = whoAt(o.l, P[0], P[1], P[2]);
+  P[0] = a;
+  P[1] = b;
+  P[2] = c;
+  let sum = 0;
+  let share = 0;
+  for (let m = 0; m < n; m += 1) {
+    const q = all.get(WHO.name[m]);
+    if (q === undefined || q.line === null) continue;
+    let its = q === p ? own : NaN;
+    if (q !== p) {
+      const u = Math.round(WHO.x[m]);
+      const v = Math.round(WHO.y[m]);
+      let near = 9;
+      for (let j = Math.max(0, v - 1); j <= Math.min(KEEPS - 1, v + 1); j += 1) for (let i = Math.max(0, u - 1); i <= Math.min(KEEPS - 1, u + 1); i += 1) {
+        const g = j * KEEPS + i;
+        const d = (i - WHO.x[m]) * (i - WHO.x[m]) + (j - WHO.y[m]) * (j - WHO.y[m]);
+        if (d >= near || q.water[g] < 0.5 * p.water[k] || q.water[g] > 2 * p.water[k]) continue;
+        near = d;
+        its = q.line[g];
+      }
+    }
+    if (its !== its) continue;
+    sum += WHO.k[m] * its;
+    share += WHO.k[m];
+  }
+  return share > 0 ? sum / share : own;
+}
+/** So many samples down its way a knot may lie. */
+const DOWN = 7;
+/** THE LAND'S BONES: a river's own height where a knot of its line lies: at the place of its way, from sample `k` down, that is nearest to it. So every level has the river at the same height at the same place. */
+function heightOn(all: ReadonlyMap<number, Above> | null, p: Above, o: Where, net: Net, k: number, at: Knot): number {
+  onFace(o.f, at.x, at.y, at.z);
+  const x = ((ON[0] - o.a0) / o.side) * CORE + EDGE;
+  const y = ((ON[1] - o.b0) / o.side) * CORE + EDGE;
+  let [near, from, share] = [1e9, k, 0];
+  for (let n = k, m = 0; m < DOWN; m += 1) {
+    const e = net.to[n];
+    if (e < 0) break;
+    const [ax, ay] = [n % KEEPS, Math.floor(n / KEEPS)];
+    const [dx, dy] = [(e % KEEPS) - ax, Math.floor(e / KEEPS) - ay];
+    const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1);
+    const [ex, ey] = [x - ax - dx * t, y - ay - dy * t];
+    if (ex * ex + ey * ey < near) {
+      near = ex * ex + ey * ey;
+      from = n;
+      share = t;
+    }
+    n = e;
+  }
+  const z = lineIn(all, p, o, net, from);
+  return share <= 0 ? z : z + (lineIn(all, p, o, net, net.to[from]) - z) * share;
+}
 /** The river's line at sample `k`, into `to` (`all`: the parents, where they are all there): half of the way there, the rest farther down, and a bend. */
 function knot(land: Land, p: Above, o: Where, net: Net, k: number, to: Knot, all: ReadonlyMap<number, Above> | null): void {
   const { w } = land;
@@ -247,9 +320,10 @@ function knot(land: Land, p: Above, o: Where, net: Net, k: number, to: Knot, all
   }
   placeAt(o, px, py);
   [to.x, to.y, to.z] = P;
-  to.h = sea ? 0 : Math.max(LEAST, all === null ? p.h[next] : heightIn(all, p, o, next));
+  if (net.line === null) to.h = sea ? 0 : Math.max(LEAST, all === null ? p.h[next] : heightIn(all, p, o, next));
   to.swing = 0;
   to.wide = CHANNEL * Math.sqrt(water[k]);
+  if (net.line !== null) to.h = sea ? 0 : Math.max(LEAST, lineIn(all, p, o, net, k));
   if (d < 0) return;
   let ahead = next;
   let far = 1;
@@ -267,6 +341,7 @@ function knot(land: Land, p: Above, o: Where, net: Net, k: number, to: Knot, all
   to.x += much * snoise(w.warpNoise, a, b, c);
   to.y += much * snoise(w.contNoise, a, b, c);
   to.z += much * snoise(w.ridgeNoise, a, b, c);
+  if (net.line !== null) to.h = Math.max(LEAST, heightOn(all, p, o, net, k, to));
   // THE GREAT BENDS: a river on the floor it has worn swings from side to side. The level under the one that laid that floor decides it, inside the floor; every finer one takes the line over.
   if (o.l <= FINEST || p.ground === null || half < cell || flat <= 0) return;
   const kept = o.l === FINEST + 1 ? 1 : smooth(4 * cell, 3.4 * cell, half);
@@ -324,6 +399,7 @@ function stretchOf(land: Land, p: Above, o: Where, net: Net, k: number, d: numbe
   const [a, b] = KNOTS;
   knot(land, p, o, net, k, a, all);
   knot(land, p, o, net, d, b, all);
+  if (net.line !== null && b.h > a.h) b.h = a.h;
   const swings = a.swing > 0 || b.swing > 0;
   // (Six points to a sample of the piece's own: the shortest wave has five of the next level's.)
   const n = swings ? 6 : 1;
@@ -381,9 +457,18 @@ export const floorOf = (land: Land, water: number, x: number, y: number, z: numb
   return Math.sqrt(water) * FLOOR * (1 + 0.4 * snoise(land.w.hillNoise, x * k, y * k, z * k));
 };
 
+/** THE LAND'S BONES: a river that lies in a cut has little room for a floor: the less the deeper it lies (metres). */
+const NARROW = 90;
+const floorIn = (land: Land, p: Above, k: number, water: number): number => floorOf(land, water, LINE[0], LINE[1], LINE[2]) * (p.deep === null ? 1 : NARROW / (NARROW + p.deep[k] / 10));
+/** THE LAND'S BONES: for each stretch of `riversOf`, in its order, two numbers: how deep it lies in the land beside it, and how wide that cut is from edge to edge (metres; both 0 where nobody tells). Told once, by the level that first hands the river down. */
+export function cutsOf(land: Land, name: number, least = HANDED): Float64Array {
+  const out: number[] = [];
+  riversOf(land, name, least, out);
+  return Float64Array.from(out);
+}
 /** A piece's rivers as lines (PIECE.md, 5): x0, y0, z0, x1, y1, z1, water, floor; every one with at least so many samples of land. */
 export const STRETCH = 8;
-export function riversOf(land: Land, name: number, least = HANDED): Float64Array {
+export function riversOf(land: Land, name: number, least = HANDED, cuts: number[] | null = null): Float64Array {
   const p = aboveOf(land, name);
   if (p === undefined) return new Float64Array(0);
   const o = whereIs(name);
@@ -401,9 +486,12 @@ export function riversOf(land: Land, name: number, least = HANDED): Float64Array
     const d = net.to[k];
     if (d < 0 || net.runs[k] === 0 || (least > HANDED && net.water[k] < least * oneAt(p, o, k % KEEPS, Math.floor(k / KEEPS)))) continue;
     stretchOf(land, p, o, net, k, d);
-    const floor = floorOf(land, net.water[k], LINE[0], LINE[1], LINE[2]);
+    const floor = floorIn(land, p, k, net.water[k]);
     line(LINE, net.water[k], floor);
     if (DRAWN.arm) line(SIDE, net.water[k] * ARM_WATER, floor);
+    if (cuts === null) continue;
+    const deep = p.deep === null ? 0 : p.deep[k] / 10;
+    for (let q = 1; q < DRAWN.points * (DRAWN.arm ? 2 : 1); q += 1) if (q !== DRAWN.points) cuts.push(deep, p.deep === null ? 0 : 2 * (floor + deep / LEANS));
   }
   return Float64Array.from(out);
 }
@@ -560,7 +648,7 @@ const JOINS = 12;
 /** ...and so soon that what lay between is no river of its own any more. */
 const SOON = 5;
 
-type Stretch = { x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; /** Its line: x, y, height a point. */ line: Float64Array; water: number; id: number; next: number; floor: number; sea: boolean };
+type Stretch = { x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; /** Its line: x, y, height a point. */ line: Float64Array; water: number; id: number; next: number; floor: number; sea: boolean; /** How deep it lies (`Deep.deep`). */ deep: number };
 
 /** What the last piece was told and what became of it (for the checks and the bench). */
 export const TOLD = { stretches: 0, strays: 0, strayWater: 0, /** Rivers that end on dry land. */ ends: 0 };
@@ -579,6 +667,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   }
   const above = new Map(names.map((n) => [n, aboveOf(land, n) as Above]));
   const { w } = land;
+  const bones = BONES.bones;
   const W = spare.pop() ?? makeWork();
   const { h, from, old, full, floor, bed, area, to, order, own, fixed, flat, like, at } = W;
 
@@ -768,7 +857,8 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       }
       stretchOf(land, p, o, net, k, d, above);
       const sea = isSea(p, d);
-      const floor = floorOf(land, net.water[k], LINE[0], LINE[1], LINE[2]);
+      const floor = floorIn(land, p, k, net.water[k]);
+      const deep = p.deep === null ? 0 : p.deep[k];
       const add = (g: Float64Array, water: number, id: number, next: number): void => {
         const n = DRAWN.points;
         const line = new Float64Array(n * 3);
@@ -780,7 +870,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
           line[q * 3 + 2] = Math.max(LEAST, g[q * 4 + 3]);
         }
         byId.set(id, list.length);
-        list.push({ x0: line[0], y0: line[1], z0: line[2], x1: line[n * 3 - 3], y1: line[n * 3 - 2], z1: line[n * 3 - 1], line, water, id, next, floor, sea });
+        list.push({ x0: line[0], y0: line[1], z0: line[2], x1: line[n * 3 - 3], y1: line[n * 3 - 2], z1: line[n * 3 - 1], line, water, id, next, floor, sea, deep });
       };
       add(LINE, net.water[k], idOf(o, k), idOf(o, d));
       // (An arm is told of by numbers under nought. It goes on in the next stretch's arm, or ends at the river.)
@@ -825,7 +915,14 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
         if ((c === was && c >= 0) || steps >= path.length) continue;
         was = c;
         path[steps] = c;
-        tall[steps] = line[m + 2] + (line[m + 5] - line[m + 2]) * t;
+        let its = t;
+        // (THE LAND'S BONES: as high as the line is beside this very sample.)
+        if (bones) {
+          const [dx, dy] = [line[m + 3] - line[m], line[m + 4] - line[m + 1]];
+          const long = dx * dx + dy * dy;
+          its = long < 1e-9 ? 0 : clamp(((x - line[m]) * dx + (y - line[m + 1]) * dy) / long, 0, 1);
+        }
+        tall[steps] = line[m + 2] + (line[m + 5] - line[m + 2]) * its;
         steps += 1;
       }
     }
@@ -871,7 +968,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       own[c] = n;
       to[c] = next;
       const lake = fixed[c] === GROUND.LAKE;
-      bed[c] = lake ? h[c] : z < from[c] ? z : from[c];
+      bed[c] = lake ? h[c] : bones || z < from[c] ? z : from[c];
       if (!lake) fixed[c] = GROUND.BED;
       area[c] = r.water;
     }
@@ -1098,11 +1195,27 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) if (fixed[y * N + x] === GROUND.SEA || fixed[y * N + x] === GROUND.LAKE || fixed[y * N + x] === GROUND.ICE || flat[y * N + x] === 1 || floor[y * N + x] < from[y * N + x]) loose[(y >> 2) * BLOCKS + (x >> 2)] = 0;
   const hold = (much: number): void => {
     means(h, gave);
+    // (THE LAND'S BONES: a bed's sample is counted with the slopes that stand in it.)
+    if (bones) for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) {
+      const c = y * N + x;
+      if (fixed[c] === GROUND.BED) gave[(y >> 2) * BLOCKS + (x >> 2)] += swell(h, c, STEP, h[c]) / (STEPS * STEPS);
+    }
     for (let k = 0; k < gave.length; k += 1) gave[k] = loose[k] === 0 ? 0 : (((says[k] - gave[k]) * STEPS * STEPS) / Math.max(5, loose[k])) * much;
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
       const c = y * N + x;
       if (fixed[c] !== 0 || flat[c] === 1) continue;
       h[c] = Math.max(LEAST, h[c] + read(gave, BLOCKS, (x - 1.5) / STEPS, (y - 1.5) / STEPS));
+    }
+  };
+  const stand = (many: number): void => {
+    for (let k = 0; k < many; k += 1) {
+      const c = order[k];
+      const n = to[c];
+      if (n < 0) continue;
+      let d = 0;
+      while (d < 7 && STEP[d] !== n - c) d += 1;
+      const most = Math.max(0, h[n]) + STEEP[l] * far[d];
+      if (h[c] > most) h[c] = most;
     }
   };
   const gather = (got: number): void => {
@@ -1139,8 +1252,11 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     settle();
     yield;
   }
+  // (THE LAND'S BONES: and all the while no ground stands steeper than it can.)
+  const got0 = bones ? flow(W, far) : 0;
   for (let k = 0; k < 8; k += 1) {
     hold(1);
+    if (bones) stand(got0);
     settle();
   }
   yield;
@@ -1150,6 +1266,44 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   for (let k = 0; k < got; k += 1) if (full[order[k]] > h[order[k]]) h[order[k]] = full[order[k]];
   gather(got);
   yield;
+
+  /** THE LAND'S BONES: the lines of this level's own rivers, those it hands down for the first time, from the beds and seas they run to upward (`bones.ts`); and `h` made the means that the next level is held to. */
+  const linesIn = (many: number): Float32Array => {
+    const line = h.slice();
+    const river = new Uint8Array(N * N);
+    const free = new Uint8Array(N * N);
+    let shore = false;
+    for (let c = 0; c < N * N; c += 1) {
+      if (fixed[c] === 0) free[c] = 1;
+      else if (fixed[c] === GROUND.BED) river[c] = 2;
+      else shore = true;
+    }
+    // (By a shore nothing moves.)
+    if (shore) for (let c = 0; c < N * N; c += 1) {
+      if (fixed[c] === 0 || fixed[c] === GROUND.BED) continue;
+      const x = c % N;
+      const y = (c - x) / N;
+      for (let b = Math.max(0, y - 2); b <= Math.min(N - 1, y + 2); b += 1) for (let a = Math.max(0, x - 2); a <= Math.min(N - 1, x + 2); a += 1) free[b * N + a] = 0;
+    }
+    const sunk = full;
+    for (let c = 0; c < N * N; c += 1) sunk[c] = Math.max(0, h[c]);
+    for (let k = 0; k < many; k += 1) {
+      const c = order[k];
+      const n = to[c];
+      if (n < 0 || free[c] === 0 || area[c] < HANDED * ground * rainAt(c) * 0.95) continue;
+      let d = 0;
+      while (d < 7 && STEP[d] !== n - c) d += 1;
+      const low = sunk[n] + gradeOf(area[c]) * far[d];
+      river[c] = 1;
+      if (low >= h[c]) continue;
+      sunk[c] = low;
+      line[c] = h[c] - sinks(h[c] - low, cell);
+    }
+    const way = Int32Array.from(to, (n, c) => (fixed[c] === 0 || own[c] >= 0 ? n : -1));
+    cutInto(N, h, line, river, free, way, runOf(way));
+    for (let c = 0; c < N * N; c += 1) if (river[c] === 0) line[c] = h[c];
+    return line;
+  };
 
   /* 7. kept */
   const p: Deep = { name, h: new Float32Array(K2), water: new Float32Array(K2), rec: new Uint8Array(K2), ground: new Uint8Array(K2), up: new Uint16Array(K2), heat, wet };
@@ -1168,10 +1322,23 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     }
   }
   const cut = PAD - EDGE;
+  const up = (c: number): number => clamp(Math.floor((h[c] - base[c]) * 10 + 0.5), 0, 65535);
+  let line: Float32Array | null = null;
+  if (bones) {
+    for (let y = 0; y < KEEPS; y += 1) for (let x = 0; x < KEEPS; x += 1) p.up[y * KEEPS + x] = up((y + cut) * N + x + cut);
+    line = linesIn(got);
+    p.line = new Float32Array(K2);
+    p.deep = new Uint16Array(K2);
+    yield;
+  }
   for (let y = 0; y < KEEPS; y += 1) for (let x = 0; x < KEEPS; x += 1) {
     const c = (y + cut) * N + x + cut;
     const k = y * KEEPS + x;
     p.h[k] = h[c];
+    if (line !== null && p.line !== undefined && p.deep !== undefined) {
+      p.line[k] = line[c];
+      p.deep[k] = own[c] >= 0 ? list[own[c]].deep : area[c] >= HANDED * ground * rainAt(c) * 0.95 && fixed[c] === 0 ? depthOf(h, c, STEP, N, line[c]) : 0;
+    }
     p.water[k] = area[c];
     const n = to[c];
     let d = 8;
@@ -1184,7 +1351,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     }
     p.rec[k] = d;
     p.ground[k] = fixed[c] !== 0 ? fixed[c] : flat[c] !== 0 ? GROUND.FLOOR : area[c] >= brook * rainAt(c) ? GROUND.BROOK : GROUND.SLOPE;
-    p.up[k] = clamp(Math.floor((h[c] - base[c]) * 10 + 0.5), 0, 65535);
+    if (line === null) p.up[k] = up(c);
   }
   spare.push(W);
   store.set(name, p);

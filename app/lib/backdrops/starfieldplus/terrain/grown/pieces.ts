@@ -12,6 +12,7 @@ import { DX, DY, calm, clamp, read, smooth } from './grid';
 import { BAND, CORE, EDGE, FINEST, GROWS as N, KEEPS, NET, PAD, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { GROWN as BEDS } from './bedded';
 import { bankIn, bedsIn, heldIn } from './beds';
+import { GROWN as BONES, sunkOf } from './bones';
 import { cutIn } from './canyon';
 import { coarseOf, type Coarse } from './coarse';
 import type { Deep } from './deep';
@@ -69,7 +70,7 @@ export type WorldIce = { ice: Float32Array; bal: Float32Array; iceQ: Float32Arra
 export const EVERY = 8;
 export const SKIES = KEEPS / EVERY + 1;
 /** One piece, KEEPS samples a side. `up` how high over its water (UPS to a height), `rec` which of the eight ways its water goes (8: out), `line` and `great` how far inside a river (LINES to a sample), `broad` how wide it is there; `heat`, `wet` SKIES a side. */
-export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number; /** CANYONS IN BEDS: how far each sample is cut under `h` (`canyon.ts`; none: nowhere). No rain and no finer piece reads it. */ cut?: Float32Array; /** ...and how much of its beds it shows (`strata.ts`; COUNTRY only). */ shown?: Float32Array } & Partial<PieceIce>;
+export type Piece = { name: number; h: Float32Array; area: Float32Array; up: Uint16Array; rec: Uint8Array; line: Int8Array; great: Int8Array; broad: Uint8Array; heat: Float32Array; wet: Float32Array; doors: number; /** CANYONS IN BEDS: how far each sample is cut under `h` (`canyon.ts`; none: nowhere). No rain and no finer piece reads it. */ cut?: Float32Array; /** ...and how much of its beds it shows (`strata.ts`; COUNTRY only). */ shown?: Float32Array; /** THE LAND'S BONES: how deep each sample's water would cut, in metres (`bones.ts`; none: the switch is off). Nothing but the ladder reads it. */ sunk?: Float32Array } & Partial<PieceIce>;
 /** ICE: the ground as it is seen, ice and all (`h` is the ground before it); how thick it lies; what a place wins or loses; a lake's height on it and on its rim (0: none near). REGION has besides, for its children: how far ice has let it down, how deep its lakes are (and less than 0 how high their shores), and what runs and ran. */
 export type PieceIce = { pool: Float32Array; top: Float32Array; ice: Float32Array; bal: Float32Array; level: Float32Array; drop: Float32Array; iceQ: Float32Array; iceWas: Float32Array };
 export const UPS = 16384;
@@ -79,7 +80,7 @@ export const BROADS = 32;
 export const PIECE_BYTES = KEEPS * KEEPS * (4 + 4 + 2 + 1 + 1 + 1 + 1) + SKIES * SKIES * 8;
 /** What ICE adds to one, REGION and COUNTRY alike at the most. */
 export const ICE_BYTES = KEEPS * KEEPS * 4 * 4;
-export const bytesOf = (land: Land): number => PIECE_BYTES + (land.world?.tilt === undefined ? 0 : KEEPS * KEEPS * 8) + (land.world?.sky === undefined ? 0 : ICE_BYTES);
+export const bytesOf = (land: Land): number => PIECE_BYTES + (land.world?.tilt === undefined ? 0 : KEEPS * KEEPS * 8) + (land.world?.sky === undefined ? 0 : ICE_BYTES) + (BONES.bones ? KEEPS * KEEPS * 4 : 0);
 
 /** A world's land as far as it is grown. */
 export type Land = { w: World; /** THE LAND'S RECORD: how much of a place (a unit way) is wood by the level above METRE, 0 to 1, over 1: as much needle wood (1 is taken off). None: METRE's trees come up by themselves. */ wood?: (x: number, y: number, z: number) => number; world: WorldLand | null; kept: Map<number, Piece>; /** WORLD LADDER: the land under COUNTRY (`deep.ts`; none: its switch is off, or nothing of it is grown). */ deep?: Map<number, Deep>; /** Work arrays not in use. */ spare: Work[] };
@@ -605,6 +606,16 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     const left = smooth(ICE_TOUCHES, 0, by < 0 ? -by : by);
     if (p.cut !== undefined) p.cut[k] *= left;
     if (p.shown !== undefined) p.shown[k] *= left;
+  }
+  if (BONES.bones) {
+    yield;
+    const tall = new Float32Array(K2);
+    const water = new Float32Array(K2);
+    for (let k = 0; k < K2; k += 1) {
+      tall[k] = ((p.top ?? p.h)[k] - (p.cut === undefined ? 0 : p.cut[k])) * 6100;
+      water[k] = p.area[k] * 6_371_000 * 6_371_000;
+    }
+    p.sunk = sunkOf(w, world.lakes, name, tall, water, p.rec, p.ice ?? null, l === 1 ? null : kept);
   }
   land.spare.push(work);
   kept.set(name, p);
