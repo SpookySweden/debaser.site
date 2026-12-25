@@ -8,6 +8,7 @@ import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/pho
 import { starfieldplusEngine } from './starfieldplus/sim';
 import { landFiles } from './starfieldplus/terrain/grown/switch';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
+import { openAll, overGround, type JourneyKey } from './journey-key';
 import type { Values } from './knobs';
 
 /**
@@ -25,7 +26,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** THE JOURNEY's key (`./journey-key.ts`), only when the address has it. */ journey?: JourneyKey }
   | {
       type: 'step';
       steps: number;
@@ -89,6 +90,12 @@ loudness.current = () => loud;
 let shot: Shot | null = null;
 
 const say = (message: FromBackdropThread) => self.postMessage(message);
+/** FLY THE LAND's files, asked for and not yet sent for. */
+let landWaits: (() => void) | null = null;
+function sendNow(): void {
+  landWaits?.();
+  landWaits = null;
+}
 
 // PHOTO makes the picture here, from the canvas as last drawn (what is on the screen), and posts the file to the page.
 photographer.current = () => {
@@ -127,6 +134,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         canvas = message.canvas;
         context = canvas.getContext('2d');
       }
+      if (message.journey !== undefined) openAll();
       const was = engine;
       engine = ENGINES[message.engine] ?? null;
       if (engine === null || canvas === null || context === null) throw new Error(`no background "${message.engine}" here`);
@@ -147,7 +155,12 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
-      if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
+      if (message.land !== undefined) {
+        const key = message.land;
+        landWaits = () => sendForLand(key, (words) => say({ type: 'land', words }));
+        // (THE JOURNEY sends for it only once one is over ground: at a step.)
+        if (message.journey === undefined) sendNow();
+      }
       return;
     }
     if (engine === null || state === null) {
@@ -163,6 +176,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
+      if (landWaits !== null && overGround(state)) sendNow();
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env);
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);

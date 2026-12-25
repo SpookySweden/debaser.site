@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { landAsked } from '../../lib/backdrops/fly-the-land';
+import { journeyKey } from '../../lib/backdrops/journey-key';
 import { backdropState, subscribeToBackdrop, wearBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
 import Contained from '../Contained';
@@ -49,9 +50,9 @@ export function StageBackdrop() {
 }
 
 export default function Backdrops() {
-  // FLY THE LAND: with its key in the address OMEGA is worn (never saved) for as long as this page is open.
+  // FLY THE LAND, and THE JOURNEY: with its key in the address OMEGA is worn (never saved) for as long as this page is open.
   useEffect(() => {
-    if (landAsked(window.location.search) !== null) wearBackdrop('cyclical');
+    if (landAsked(window.location.search) !== null || journeyKey(window.location.search) !== null) wearBackdrop('cyclical');
   }, []);
   return (
     <>

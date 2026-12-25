@@ -6,6 +6,7 @@ import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
 import { landAsked } from '../../lib/backdrops/fly-the-land';
 import { autoDots } from '../../lib/backdrops/cyclical/auto-near';
+import { journeyKey, landWith, openAll } from '../../lib/backdrops/journey-key';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
 import { setBackdropCard } from '../../lib/backdrops/card';
@@ -166,6 +167,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     if (context !== null) drawnHere.add(element);
     if (thread === null && context === null) return;
 
+    // THE JOURNEY: `?journey=1` in the address opens every stretch of it, here and on the thread, before either has drawn.
+    const journey = engine.id === 'cyclical' ? journeyKey(window.location.search) : null;
+    if (journey !== null) openAll();
     const dyes = readPalette();
     let values = drawnValues(engine.id);
     // The theme's colours and ground, worked out again only when the theme or the THEME switch changes, never a frame.
@@ -220,7 +224,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       setProbe(text === null || at === null ? null : { text, x: at.x, y: at.y });
     };
     // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
-    const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
+    const land = engine.id === 'cyclical' && !stage ? (landAsked(window.location.search) ?? landWith(window.location.search)) : null;
     let line: HTMLElement | null = null;
     const landLine = (words: string) => {
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
@@ -278,7 +282,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }) }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }), ...(journey === null ? {} : { journey }) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;

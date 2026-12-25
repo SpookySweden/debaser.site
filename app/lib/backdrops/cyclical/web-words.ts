@@ -1,15 +1,17 @@
+import { webWay } from '../journey-key';
+
 /**
  * THE WEB IN DEPTH and the page: the words between them. One web, seen as a shape in black, as web behind web, and as a room one is in
  * (docs/lanes/web-in-depth/BRIEF.md). ONE SWITCH, `JOURNEY.on`: off, nothing of it is even fetched. An address ending in `?journey=1` turns it on for that tab.
  */
 export const JOURNEY = { on: false, out: false };
-export const journeyAsked = (search: string): boolean => JOURNEY.on || new URLSearchParams(search).get('journey') === '1';
+export const journeyAsked = (search: string): boolean => JOURNEY.on || webWay(search) === 'in';
 
 /**
  * ONE MORE ROLL OUT (`out-journey.ts`, docs/lanes/one-more-roll/BRIEF.md): past the whole map the view goes on out, into the same web, till it hangs in black as a shape; rolled in again it is the map as it was
  * left. `JOURNEY.out`: its one switch; an address ending in `?journey=out` turns it on for that tab. Whoever never rolls past the whole map never fetches a file of it.
  */
-export const outAsked = (search: string): boolean => !journeyAsked(search) && (JOURNEY.out || new URLSearchParams(search).get('journey') === 'out');
+export const outAsked = (search: string): boolean => !journeyAsked(search) && (JOURNEY.out || webWay(search) === 'out' || new URLSearchParams(search).get('journey') === 'out');
 export const ROLL = { on: 'journey-out-on', off: 'journey-out-off', look: 'journey-look', hold: 'journey-hold', turn: 'journey-turn', slide: 'journey-slide', let: 'journey-let' } as const;
 /** Whoever is out there at this minute of the hour is brought home, so as to be there before `HOUR.to`. */
 export const HOMEWARD = 35 + 40 / 60;
