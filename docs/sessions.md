@@ -222,7 +222,7 @@ long file or a failed log; `fm_summarise` for long text. Without those tools, or
 typecheck, lint, tokens and a full build, 19 of 19 jobs green in 508 s; three browser drives side by side in 166 s.
 - `node scripts/fleet.cjs <GROUP> --checks changed --shards 6 -- "npm run typecheck" "npm run lint" "npm run -s tokens" "npm run build && node Temp/check-build-trace.cjs"`
   is the whole proof of a change, 2 to 5 minutes. On a COMMITTED sha with nothing uncommitted it is a clean copy, so it
-  counts as `verify:clean`. `--checks all` is the whole suite, spread over 24 computers by what each check took last time (`--learn` renews that list).
+  counts as `verify:clean`. `--checks all` is the whole suite, spread over 24 computers by what each check took last time (`--learn` renews that list): 11 minutes on 2026-12-25, 32 the evening before with 12.
 - Browser drives: `--os windows -- "node Temp/run-mock-drive.cjs scripts/drive-x.cjs"`, one job per drive, `--keep Temp/shots`
   for its pictures. Chrome is there; there is no graphics card (software drawing), so OMEGA looks go to the gaming PC.
 - It sends HEAD plus changes to tracked files; a new file only when `--also` names it. **The branch and its logs are public**:
