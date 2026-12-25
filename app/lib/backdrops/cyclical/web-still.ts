@@ -1,5 +1,6 @@
 import type { Palette } from '../engine';
 import { newCaster, type Caster } from './web-cast';
+import { strandsIn, type Strands } from './out-seats';
 import { strandBy } from './under-strand';
 import type { Look } from './web-paint';
 import { laidOut, type Cloth, type Net } from './web-net';
@@ -71,7 +72,7 @@ const NONE = new Float32Array(0);
 /** (There are no points in it.) */
 const NO_LOOK: Look = { about: [0, 0, 0], open: 1, near: 0, clear: 1e-3, haze: 1, from: 1, cap: 8, cut: null };
 export type Strand = { dot: number; off: readonly [number, number]; /** How far behind the plane one looks at it lies (picture widths). */ behind: number };
-export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null } | null {
+export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null; strands?: Strands } | null {
   const leaves = new Map<number, { held: Held; there: boolean[] }>();
   let loose: WeaveRoom | null = null;
   let room: Room | null = null;
@@ -119,7 +120,7 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
       inker.paint(ink, w, h, 0, { at: [0, 0, 0], right: [1, 0, 0], down: [0, 1, 0], ahead: [0, 0, 1], lens: view.lens }, NO_LOOK, { light: 1 }, palette, ground, minute, 0, Object.assign([], { depth: view.square === true ? Math.min(INKED, view.depth) : view.depth, rests: [rest] }), null);
       const { dot } = view;
       const found = dot?.x === undefined || dot.y === undefined ? null : strandBy(bright, w, h, dot.x, dot.y);
-      return { lit: NONE, far: NONE, ms: performance.now() - t1, deep, least, strand: dot === undefined || found === null ? null : { dot: dot.is, off: found, behind: behindAt(bright, off, w, h, (dot.x as number) + found[0], (dot.y as number) + found[1]) * 2 * deep }, ink, deeps: Uint8Array.from(off, (v) => Math.max(0, Math.min(255, v * 255))) };
+      return { lit: NONE, far: NONE, ms: performance.now() - t1, deep, least, strand: dot === undefined || found === null ? null : { dot: dot.is, off: found, behind: behindAt(bright, off, w, h, (dot.x as number) + found[0], (dot.y as number) + found[1]) * 2 * deep }, ink, deeps: Uint8Array.from(off, (v) => Math.max(0, Math.min(255, v * 255))), /* (Past the map, and at it by that camera: where the map's galaxies have their seats.) */ strands: view.square === false ? strandsIn(bright, w, h) : undefined };
     }
     if (view === undefined || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
     const t0 = performance.now();
