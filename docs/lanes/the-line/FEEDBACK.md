@@ -18,3 +18,6 @@ Measured on the small chip (`docs/lanes/round-ground/TIMES.md`): the line holds 
 
 ## 13:14Z: f19615870 is what was wanted; now faster
 choose-land and dig joined, ten views the same: good. Waiting for you, all looked at by the coordinator: `claude/calm-meadow` READY 48f9ebef1 (calm, yes), `claude/land-record` READY 989818ace (the wall is back; the land's judge has the last word, today), `claude/ball-and-map` READY 174205052 (the fall from space to 230 km is right; it stands on land-record), `claude/great-shadow` points 1 to 3 with the gold. **Prepare them at the same time, each in a subagent on a copy of the line,** and put them in one after another as they turn green: don't begin the next one only when the last is in. Every hour the line stands still, seven others wait.
+
+## 13:33Z: next in, and why it hurries
+`claude/land-record`, then `claude/ball-and-map`, now: `claude/fly-the-land` flies on the real page since 13:26Z, and its upper half is still the old look. `claude/calm-meadow` READY and `claude/great-shadow` point 4 right behind. The lit rock on steep ground (slope over 0.6) is the one thing LOOKS misses in the record: take the record in all the same, the rock follows.
