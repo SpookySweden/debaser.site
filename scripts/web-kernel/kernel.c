@@ -18,6 +18,8 @@ typedef struct {
   /** How many cells in a row a point of a strand lies in at most. */ int row;
   /** A cell is no warmer than `lone` with no light about it, as warm as it will with `crowd` times its own in the eight beside it (`LONE` in web-cast.ts); 0: as warm as it is. */
   float lone, crowd;
+  /** THE GLIDE (web-glide.ts): four numbers a place, places each way, where the first lies and so many to a map width, how far on their way the points are; `strays`: the farthest any goes. 0: they stand. */
+  const float *glide; int gx, gy, gz; float from[3], per, glides, strays;
 } All;
 #define OUT __attribute__((visibility("default")))
 static inline float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -36,7 +38,7 @@ OUT int look(All *a) {
   int n = 0; double sum = 0;
   u32 *bins = a->bins; for (int i = 0; i < 65537; i++) bins[i] = 0;
   for (int k = 0; k < a->readings; k++) {
-    Reading *g = &a->r[k]; const float half = g->brick / 2, round = half * 1.7320508f + g->wide;
+    Reading *g = &a->r[k]; const float half = g->brick / 2, round = half * 1.7320508f + g->wide + a->strays;
     for (u32 b = 0; b < g->boxes; b++) {
       if (g->fall && a->open <= 0) { float *f = g->fall + b * 4; if (f[0] + maxf(0, f[1]) + maxf(0, f[2]) + maxf(0, f[3]) <= 0) continue; }
       const float *o = g->box + b * 3;
@@ -60,6 +62,20 @@ OUT int look(All *a) {
   return n;
 }
 
+/** How far each corner of a box goes by the glide's field, made ready to be read anywhere in the box: neighbours share their corners, so nothing tears between them. */
+static void field_in(const All *a, const float *o, float brick, float half, v128_t out[8][3]) {
+  const int n[3] = { a->gx, a->gy, a->gz }; int i0[3][2]; float t[3][2], c[8][3]; const float by = a->glides * 1024 / brick;
+  for (int q = 0; q < 3; q++) for (int e = 0; e < 2; e++) {
+    // (Where it lies among the field's places, by the shortest way round to their middle.)
+    float u = (nearest(o[q] + half - a->from[q] - (n[q] - 1) * 0.5f / a->per, a->side) - half + e * brick) * a->per + (n[q] - 1) * 0.5f;
+    u = u < 0 ? 0 : u > n[q] - 1.001f ? n[q] - 1.001f : u; i0[q][e] = (int)u; t[q][e] = u - i0[q][e];
+  }
+  for (int k = 0; k < 8; k++) { const int x = k & 1, y = (k >> 1) & 1, z = k >> 2; const float *f = a->glide + ((i0[2][z] * n[1] + i0[1][y]) * n[0] + i0[0][x]) * 4;
+    for (int q = 0; q < 3; q++) { c[k][q] = 0; for (int e = 0; e < 8; e++) c[k][q] += f[(((e >> 2) * n[1] + ((e >> 1) & 1)) * n[0] + (e & 1)) * 4 + q] * (e & 1 ? t[0][x] : 1 - t[0][x]) * (e & 2 ? t[1][y] : 1 - t[1][y]) * (e & 4 ? t[2][z] : 1 - t[2][z]); }
+  }
+  for (int s = 1; s < 8; s *= 2) for (int k = 0; k < 8; k++) if (k & s) for (int q = 0; q < 3; q++) c[k][q] -= c[k ^ s][q];
+  for (int k = 0; k < 8; k++) { const float share = by * ((k & 1 ? 1 / 1024.0f : 1) * (k & 2 ? 1 / 1024.0f : 1) * (k & 4 ? 1 / 1024.0f : 1)); for (int q = 0; q < 3; q++) out[k][q] = wasm_f32x4_splat(c[k][q] * share); }
+}
 /** The points, each into one cell; from near to far, each by what still comes through there. */
 OUT int lay(All *a) {
   int drawn = 0; const int w = a->w + 2; const float wu = a->w, wv = a->h, *worth = a->worth, *inks = a->ink, *glows = a->glow, *fade = a->fade, *cool = a->cool, *there = a->there; float *net = a->net;
@@ -88,9 +104,15 @@ OUT int lay(All *a) {
     if (e > 0) { if (e > 6) e = 6; const int r = (int)e; next = 1 - (e - r); whole = 6 - r; worthy = (float)(2 << r) / (1 + next); }
     const float gain = a->gain * worthy;
     const u32 from = g->first[b * 7], own1 = g->first[b * 7 + whole], to = next > 0 ? g->first[b * 7 + whole + 1] : own1; const u32 *places = g->at, *goes = g->go, *ways = g->way; const v128_t runs = wasm_f32x4_splat(g->runs * 8), none512 = wasm_f32x4_splat(512); const u8 *much = g->much, *folds = g->fold;
+    // The field at the box's eight corners, and so between them for each point: x, y, z and what goes by two and by all three of them (in the points' own steps, 0 to 1024).
+    v128_t W8[8][3]; if (a->glide) field_in(a, o, g->brick, half, W8);
     for (u32 i4 = from; i4 < to; i4 += 4) {
       const v128_t q = wasm_v128_load(places + i4), low = wasm_i32x4_splat(1023); v128_t x = wasm_f32x4_convert_i32x4(wasm_v128_and(q, low)), y = wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(q, 10), low)), z = wasm_f32x4_convert_i32x4(wasm_u32x4_shr(q, 20));
       if (goes) { const v128_t p = wasm_v128_load(goes + i4); x = wasm_f32x4_add(x, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_v128_and(p, low)), none512))); y = wasm_f32x4_add(y, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(p, 10), low)), none512))); z = wasm_f32x4_add(z, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_u32x4_shr(p, 20)), none512))); }
+      if (a->glide) {
+        #define WAY1(c) wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_add(wasm_f32x4_mul(W8[7][c], z), W8[3][c]), y), wasm_f32x4_add(wasm_f32x4_mul(W8[5][c], z), W8[1][c])), x), wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_add(wasm_f32x4_mul(W8[6][c], z), W8[2][c]), y), wasm_f32x4_add(wasm_f32x4_mul(W8[4][c], z), W8[0][c])))
+        const v128_t dx = WAY1(0), dy = WAY1(1), dz = WAY1(2); x = wasm_f32x4_add(x, dx); y = wasm_f32x4_add(y, dy); z = wasm_f32x4_add(z, dz);
+      }
       #define ALONG(o, p, q1, r) wasm_f32x4_add(wasm_f32x4_add(o, wasm_f32x4_mul(x, p)), wasm_f32x4_add(wasm_f32x4_mul(y, q1), wasm_f32x4_mul(z, r)))
       const v128_t far = ALONG(ahead0, aheadx, aheady, aheadz), iz = wasm_f32x4_div(one, far), u = wasm_f32x4_add(wasm_f32x4_mul(ALONG(right0, rightx, righty, rightz), iz), MU), v = wasm_f32x4_add(wasm_f32x4_mul(ALONG(down0, downx, downy, downz), iz), MV), m = ALONG(M0, M1, M2, M3);
       v128_t in = wasm_v128_and(wasm_v128_and(wasm_v128_and(wasm_f32x4_ge(u, none), wasm_f32x4_lt(u, WU)), wasm_v128_and(wasm_f32x4_ge(v, none), wasm_f32x4_lt(v, WV))), wasm_v128_and(wasm_f32x4_ge(far, least1), wasm_f32x4_gt(m, none)));

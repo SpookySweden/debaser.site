@@ -1,9 +1,52 @@
 # THE WEAVE ON THE PAGE: report
+**The third round is first; the second and how it is all made stand below it.** The switch is off; `?journey=1` shows it. Growth is 2.
+**Look at, in `Temp/WEAVE-PAGE-3/stills/`** (they stay on `claude/weave-page`): **`board-dice3-knot4-knot5-before-after.png`** and **`board-d3-d4-d5-before-after.png`** (the line's own places: left its round 4, right now) · `ribbon-original-beside-page.png`, `ribbon-fans-body-before-after.png` · `a-fan-by-the-rule-before-after.png` · `merged-knot-2-before-after.png` (the hand-over) · `film-3.mp4` (from before the join: in to depth 4.4 and out, by the wheel).
+
+## The third round, by the feedback of 15:07Z
+It stands on `claude/one-cloth` (4a4436815, by the word of 16:33Z) and the line's round 6 (c2e99be72), with the lane's own second round (a3ba58c68) joined in; the crumbs (2a8293736) are out. Not in it: one-cloth's step 3 (0059967fa), pushed meanwhile; it clashes in `web-near.ts`, `web-throw.ts`, `web-weave.ts` and the made kernel.
+| Point | Now | What was found |
+|---|---|---|
+| 1. The great knot from near (`knot5`, `knot4`) | strands run into the middle and can be followed; dark between them | **Too little is held there, not much behind much:** ONE leaf alone is brown already. In a great heap a leaf is torn both ways (its neighbours lie many cells apart), and what lay between them was laid evenly over the gap. Of fourteen numbers of the gathering tried on one leaf none cured it |
+| 2. A rope has a way along, a knot a middle | the rope's strands at `d5` run through the picture | **One law for both** (`web-strands.ts`): at every place the web's own tide presses least one way. In a rope that is along it, about a knot towards its middle. Where the web lies 30 times as thick as even matter and more, a leaf's matter draws together ACROSS that way, never along it. It is the same for all leaves, nothing goes by the view, no rope and no middle is looked for |
+| Seen on the way | a smaller rope beside a great one keeps its place | the tide is coarse and knows only the greatest; what runs another way was combed over into it. Now it keeps its own way |
+| 3. The hand-over at depth 2 | on `?journey=1` the powder glides to where the woven web has the same matter, and only then gives way: the knot one steers at and its ropes go over into threads (`merged-knot-2-before-after.png`) | The two webs fall by two laws. Of the twelve thickest knots the middle one lay 0.0258 of a map from its own matter in the woven web, now 0.0039 (`web-glide.ts`). One-cloth's way in (`?journey=cloth`) has no powder any more, there it isn't needed |
+| 4. The ribbon | the fan's body is warm and closed at depth 4 | from depth 4 on leaves count by the fourth power of how squarely they face one, not the tenth. The lane's lesser slowing (1, 2) was tried at its fan and at `d4` and is worse on the page: loose gold beads. Its true weights the page had already |
+
+## What isn't right
+1. **The ribbon isn't the original yet:** no one bright line along its two edges, its threads are beaded where the original's run smooth, and other ropes lie close round it. Fans are taken by the ribbon lane's rule (`fans.json`, its first and second), so no place was picked by eye.
+2. **In the great knot at depth 5** a few strands are square at the upper left (the tide is read on a coarse mesh), a few end in the open, and the ground between them is dark plum and not black.
+3. **A leaf through a great knot costs more to cut:** in the greatest knot 9 s where it was 5 (18 to gather it as before), in a rope at depth 5 2.6 where it was 0.7; in a hollow nothing. This machine, one core.
+4. In the thinner half of the room about a great knot lies 7 in 100 less matter than before, in the thickest cells 3 to 4 more; none is lost (`adds.cjs`).
+5. **The hand-over isn't one web to the last thread:** at depth 2 knots still lie 15 to 45 of 384 cells off their threads in the stills, for one field can't take pieces that go several ways; the powder stands about two seconds longer than before, till all leaves of one way are woven; the map's galaxies outside the patch don't glide; at one place the older thick cloth flashes over the woven web for a moment after it.
+6. While rolling quickly a picture now and then shows broken threads for a moment (`film-3-in-stills.png`, third row, the third), as before this round.
+7. **When a new patch comes in under one's eyes the strands jump a little** (the first red claim below).
+8. The journey's own place (its rolls 31 to 37) is not on this board: that ride's page isn't on this branch. `knot5` stands for it.
+
+## Proved in the third round
+- `npm run verify` passes on 50a76b8f2: lint, tokens, types, build.
+- `check-omega-web-depth`: all 83 claims hold (882999a53, before the hand-over came in; of the merged hand-over 29 were run and hold). `check-omega-out`: all of it holds. The board's four outer views: cell for cell the line's round 4 before the join; the hand-over changes none of them.
+- `bends.cjs`: the tide is bent as its leaves are; its fault is red.
+- **Red claims. Each was run on one-cloth alone (4a4436815) as well, and two are this lane's doing:**
+| Claim | here | one-cloth alone | with the strands out |
+|---|---|---|---|
+| `check-omega-under`, `leaps`: no leap while patches come in | **red:** 6,653 cells at once beside 3,030, 8,151 beside 3,561 | holds | holds |
+| `check-omega-cloth`, `way`: no picture's light leaps by over 40 in 100 | **42** at 0.061 of a map wide | 39, same place | 40, holds |
+| `check-omega-under`, `leaps`: none while the hour runs on | 5,027 cells | 5,163 | 5,019 |
+| `check-omega-under`, `full`: no roll emptier by over 10 in 100 cells | 11 | 11 | |
+| `check-omega-under`, `hangs27`, `hangs34`: the galaxy steered at within 3 cells of a strand | 66 of 72 rolls, 74 of 75 | (being run) | 67 of 72 |
+**The first two come from the strands** (`web-strands.ts`; the veil has no part in either). Where a new patch's picture is laid over the last at once, the same matter has drawn together into strands elsewhere by a little, and sharp strands show it where a wash didn't. That is my reading and not proved. What to try: each patch lays its mesh from its own middle; laid from the map's, the same matter would come to the same strands in both. The hard change of pictures itself is one-cloth's: on a ride straight in from the map (`leap.cjs`) one-cloth alone leaps by 72 in 100 at 0.011 wide, and so does this. The strands stay in, for without them the great knot is a brown field; whoever wants the claims green first sets `DRAWN.on` to 0.
+- `check-omega-under`, `early`, `still`, `hands`: hold (6 claims).
+- **Not proved:** Chrome against node at depth 4 (`same.cjs --deep 4`: Chrome's page ran out of memory here, twice); a browser at all; the page's times with the hand-over in.
+
+## The bench
+`node Temp/WEAVE-PAGE-3/lab.cjs knot5 out.png -- "now|" "a|DRAWN.from=20"`: tries at a view of the line's board, side by side, in half a minute once a place is known. With nothing set its picture is the board's to the byte. `probe.cjs`: what a picture is made of, one leaf, a thin layer, without the haze.
+
+# The second round
 **Look at, in `Temp/WEAVE-PAGE/stills/`** (they stay on `claude/weave-page`), before beside after:
 **`line-board-4-crumbs-now.png`** (the line's places d5, knot4, knot5: left its round 4, middle the crumbs, right now) · **`film-2.mp4`** (46 s, out of the engine by the wheel) · **`in-chrome-2.png`** (the page itself) · `torn-before-after.png` · `depth-5-original-C-before-after.png`, `depth-1-original-C-before-after.png` · `painted-before-after.png`, `going-over-before-after.png`. (`crumbs-before-after-4.png`, `inside-heaps-4.png`, `-5.png` show steps on the way, not the last state.)
 The switch is off; `?journey=1` shows it. Growth is 2.
 
-## The second round, by the feedback of 12:19Z and 13:14Z
+## By the feedback of 12:19Z and 13:14Z
 | Point | Now | The cause |
 |---|---|---|
 | 1. Inside the greatest ropes and knots | strands instead of a wash, and at the ropes one core with golden threads running into it | **Time, not points:** in one of the web's 14 steps a dot in a heap flew half a picture, across the whole heap, and came down anywhere (`leaf.cjs`: two neighbours lay 12 cells apart, now 2). Such a step now goes in up to four parts. Four times the dots, or a finer mesh, hardly helped. The crumbs: each leaf came to rest about a middle of its own |
@@ -20,8 +63,8 @@ The switch is off; `?journey=1` shows it. Growth is 2.
 | 3. The hand-over at depth 2 | the knot one steers at stays | the two webs are one but fall by two laws, 0.027 of a map apart at the knots (`one-web.cjs`). The slide that lays them over one another went by likeness all about and slid the greatest knot away: 26 times the even there, 3 after; now 36 |
 | Found on the way | no torn pictures while rolling | a dimmed cell didn't keep its depth: in the haze since the first round |
 
-## What isn't right
-1. **In the greatest knot at depth 5 one can't follow the strands to the middle:** they are flecks in a row. The leaf itself has no longer threads there; a law of light can't give it any. Next to try: gather such a leaf by neighbours in the fabric, or fewer and wider folds in a heap.
+## What wasn't right then
+1. (Cured in the third round.) **In the greatest knot at depth 5 one can't follow the strands to the middle:** they are flecks in a row. The leaf itself has no longer threads there; a law of light can't give it any. Next to try: gather such a leaf by neighbours in the fabric, or fewer and wider folds in a heap.
 2. **At the hand-over only the place one steers at is laid on its own;** knots farther off still jump, for one slide can't bring two laws together (0.02 of a map is left at the middle one of twelve knots). To be one web the page's points must be drawn from the woven web's own run.
 3. **The thickest cells of a great knot held 1.47 of the web's matter** (against a web that takes three steps for each of the page's; the whole 1.01, the hollow 0.94; weighed before the 15:07Z step, not since). Before this round it was 0.67 in the ropes and 1.24 in the hollow. The web's own coarse run takes the same long steps in a heap; that isn't touched.
 4. **Rolling in quickly the hand waits for the coarse patches,** 3 to 4 s each on this machine: rolled to depth 5 in 26 s without a rest, 14 of those are more than a quarter of a depth behind. The state before this round does the same on the same ride (14.4 and 13.8 s). The "0 to 0.7 s" of the first report was one ride with rests; of the same ride with rests this state had 10.8 s, for the hand picked another rope half way.
@@ -67,7 +110,7 @@ That check and the film found three more faults, all mended: a crash when depth 
 ## Changes in others' files
 First round: `web-cloth.ts` (`GROW` 2, by the word of 09:23Z), `web-zoom.ts`, `web-hairs.ts`, `web-still.ts`, `web-thread.ts`, `web-near.ts`, `web-cast.ts`, `kernel.c`, `cloth.c` (one name), `build.cjs`. Second: `kernel.c` (quicker, the same picture to 0.001 of 255), `web-near.ts` (its galaxies gone through a tenth at a time; when the web gives way to the woven one), `web-cast.ts` (the woven web's inks at depths 1 and 5), `web-still.ts` (one word).
 
-## Proved at the end
+## Proved at the end of the second round
 - `npm run verify:clean` on the last code commit (c5c8be3): passes.
 - `Temp/check-omega-web-depth.cjs`: all 81 claims hold. `Temp/check-omega-seeing.cjs`: 92 claims and 53 planted faults, all as they should be (run before the 15:07Z step, not since). `same.cjs`: Chrome's worker, an engine with other sines and node alike, byte for byte.
 - `?journey=1` in Chrome on mock data, down to 5 million light-years across and turned: no error (`in-chrome-2.png`). (Taken before the last mend, of the depth of dimmed cells.) It showed one fault my benches could not: galaxies on dotted lines beside every thread; mended, looked at again.
