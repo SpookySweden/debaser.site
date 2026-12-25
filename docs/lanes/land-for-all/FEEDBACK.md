@@ -1,6 +1,20 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 21:32Z: WHAT ONE WORLD COSTS NOW (b83facaa7), measured on GitHub's computers; and a store of lands in place of 144 a day
+| universe | cores, helpers | choosing | making and packing | in all | processor time | most memory over before | files |
+|---|---|---|---|---|---|---|---|
+| 525, 60 min, desert | 4, 4 | 3.3 min | 6.4 | **9.7** | 15.5 min | 5.4 GB | 10.7 MB, first 2.93 |
+| 526, 60 min, green | held to 2, 2 | 6.4 | 8.2 | **14.7** | 13.7 | 3.2 GB | 11.3 MB, first 1.60 |
+| 3100, 10 min, lean, desert | 4, 4 | 5.2 | 10.3 | **15.4** | 24.1 | 4.9 GB | 6.4 MB, first 2.93 |
+
+One run each, on computers that aren't all alike. No browser and no graphics card anywhere. **HOURS.md says 2 to 2.5 and 3.6 to 4.6 minutes: that was before the kinds were dealt; please put it right.** An hour's day is some 6 hours of processor time in all; a day of the short ones 40 to 60, where you had 17 hours of a computer.
+**So 144 made anew each day is too dear. Look at a STORE instead:** you wrote that 504, 507 and 509 would all have had the same world, because land hangs on the body's own number. Then a land made once can serve every universe in which that body turns up with a good sun, and only its small file is new (galaxy, system, from, until). To find out, in this order:
+1. Is the land truly the same to the last number, climate and all, when galaxy, sun and age differ? If the sun's warmth moves it: for how many bodies does it stay the same?
+2. Over a week of short universes (1,008): how many different bodies would be needed if each universe took the best one in the store? If it's some 150 to 300, they are made once, over a few days, and after that a day costs the choosing alone; and choosing gets cheap, for it only asks which stored body is there and has its sun.
+3. The files then lie by land and not by universe (`<at>/lands/<name>/`), and the small file names them. Today's form stays as it is until 1 and 2 are answered.
+The rule "no land twice within a day" stays; from one day to the next a land may come back, under another sun.
+
 ## 25 December, 21:22Z: run on GitHub's computers from b83facaa7: FITS holds with its fault; OFF IS RED, by its list
 - **FITS: green, and red with its fault.** No file, one of another hour, length, form or galaxy, a missing entry, another body, a file cut short or changed: refused, nothing kept, no thread, no word, today's ground.
 - **OFF: red.** Nothing asked for, no hand, no thread of the land's; but its code holds two files more than the claim lists: `fly-the-land-send.ts` and `land-for-all-send.ts`, the small ones that send for the rest. They came in after the claim was written. **Settle it before anything is READY:** if they may be there with the switch off, name them in the claim with a bound for their size; if not, let them come only behind the switch. Don't loosen the claim to "whatever begins with land".
@@ -75,3 +89,23 @@ So among an hour's candidates a landing with 2.5 and more wins over one without,
 - **Small machines keep today's ground until there is a lighter land for them** (a laptop with some 1.2 GB free can't hold this one). So rule 5, who can't, doesn't, takes the memory in: by what the page can know, the card's name and what it grants, `deviceMemory` where a browser tells it, and pictures that stay over 25 ms.
 - **The lighter land is only on paper so far:** the ground's coats at half their size beyond the near ring, and near things to a shorter distance. Not less for everybody. Nothing of it is built before 1.0 stands.
 - **For whoever builds here:** squares go into the one store with its limit in bytes (`terrain/round/kept.ts`, with that branch), never into a second one beside it; and each MB on the card counts two to three times on a small chip (`docs/lanes/fly-the-land/FEEDBACK.md`).
+
+## 22:30Z, 25 December: A LIGHTER LAND FOR SMALL MACHINES, ON PAPER (nothing of it is built or measured)
+**For 1.2 GB free. By these sums it needs some 450 MB over the page without the land; today's land needs 1.56 GB at the bank, once at rest.** With the page itself (some 410 MB) that makes about 860 of the 1,200. How far a card of another make goes over what is asked of it isn't known; the sums take 2.2 to 3.3 times, as measured on one small Intel chip.
+
+| On the card, MB asked for | today | lighter |
+|---|---|---|
+| coats, heights, rivers, cuts | 173 (400 places in full, 442 KB each) | 43 (48 near ones in full; 200 beyond at half size, 111 KB each) |
+| the map's three | 39 | 7 (half size; let go near the ground) |
+| corners of the pieces | 45 | 11 (half as many, 16 bits) |
+| near things' rows | 46 | 12 (to a shorter distance, 16 bits) |
+| shadows, far nets, roof | 80 | 36 (half as fine, one far net less, no roof) |
+| **together; really, at 2.2 to 3.3 times** | **383; 840 to 1,260** | **108; 240 to 360** |
+
+In the tab the land holds some 420 MB today; lighter it would be about 175 (the sky's store 45 for 90 MB, one helper with 40 for two with 85, half the things). That one is a guess, not a sum.
+
+**What one would see:** ground beyond the near ring half as finely coated, softer shadows, small things ending sooner, no shade under the leaves' roof. Heights, rivers, causes and what stands where stay the same: it is the same world.
+
+**Who gets it:** by what the page can know: the card's name and what it grants, `deviceMemory`, pictures over 25 ms. Until it exists, small machines keep today's ground.
+
+**The same sums for everybody's land,** at 2.5 times what is asked: the map's sheets let go near the ground 98 MB; corners in 16 bits 56; near things' rows in 16 bits 58; rivers and cuts only where there is water some 45; 360 places for 400 43; heights in 16 bits 32. Together some 330: from 1.56 to about **1.2 GB** over the page. The aim of 1.0 needs some 200 more, out of the tab or the shadows.
