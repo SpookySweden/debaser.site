@@ -1,4 +1,45 @@
-# ONE CLOTH: report
+# ONE CLOTH 2: report (second session, 25 December)
+Branch `claude/one-cloth`. Every switch is off; an address ending in `?journey=cloth` shows it for one tab. Look first at `film/the-whole-way.mp4` (38 s, by the wheel alone) and `stills/rolls-0-to-6-out.png`, `rolls-0-to-6-in.png`. The first session's report stands below; where the two differ, this one is right.
+
+## What isn't right
+1. **One picture in twenty: 18.6 ms on the final code, 19.1 to 20.5 in seven runs shortly before; the bar of 18 is NOT met.** Today's map alone, with all of this off, had 17.3 right after, 17.4 to 20.6 before. The middle is 10.0 (bar 14). 40 of the 57 slowest pictures are on the way in, where they are the map's own drawing and stepping; the cloth has 2.6 ms of 25 in them. More can only come from the map's side. The machine itself wanders by some 2 ms from run to run.
+2. **Rolling out at about 1.7 maps wide (roll 4) the strands still look torn for some pictures** (feedback of 20:08Z): shorter than in the film that went to the owner, not gone. In the still, second row, right.
+3. **The whole can't be a third larger:** it fills the window from top to bottom. It is 2 in 100 larger; more would cut it (tried: at 5 in 100 its upper edge is cut).
+4. **RED, not looked into again:** `check-omega-under` (`hangs`, `full`, `leaps`) and `check-omega-toward` (`way`), as the first session left them. Of the second only `off` was run; both have changed under the seam's work.
+5. **Not seen in a browser,** nor on the live site: the page's own code in plain node, the helpers' times set and not measured.
+6. `npm run verify` was not run: types over the whole and lint over the files touched hold. The fleet was not used.
+7. **The memory** is `claude/web-memory`'s; it hasn't said READY, so it isn't joined. This lane now also keeps for each picture past the map where its strands are (some 180 KB at 600 x 323), and 2.6 MB of seats.
+
+## What one sees now, and why
+| Asked | Now | The cause |
+|---|---|---|
+| The map's points at rolls 2 to 4 | each on its own strand at every width, over the whole picture, no frame; the greatest strands' last to go and first to come | the points stood where the map strews them, and only the map's own showed. The helper that makes a picture also says where the nearest strand is from every place in it; each point glides to its own and stays by it (`out-seats.ts`). Beyond the map's faces the map shown again has seats of its own |
+| The light's claim, 42 in 100 (bar 40) | 23 and 25 at two beats of the ride, both in the check | a picture came in at one pace however far off it was made, and could overtake the one beneath; of four the one that fills the window was left out; leaves already seen jumped back when the last of them came |
+| The whole in the dark | half as bright again | the ink of depth 0 (`WOVEN.thick`) |
+| Cost of carrying the pictures | half: 5.8 ms for three at once, now 2.3 to 3.1; the longest picture on the way out 24 ms, 56 before | `carried` in `kernel.c` reckons rows and columns once: cell for cell the same picture. Two long jobs are done while one stands at the map |
+| The seam to one galaxy | begun here and handed over | `THE-SEAM.md` |
+
+**The stopwatch** (`Temp/ONE-CLOTH/speed.cjs`) now gives the page this machine's own clock and stops it while a helper works. Before, a picture's own time ran on while helpers worked in the same process, and the map's budgets went by a clock that only counted calls.
+
+## For the keeper of the line
+Touched beside `out-*.ts`: `web-near.ts` (`takes`, `EVEN`, `stays`, `openedTo`), `web-cast.ts` (`Dots.lifts`, `blackIn`, `HARDLY`, depth 0's ink), `web-still.ts` and `web-thread.ts` (`strands` handed through, no more), `kernel.c` (`carried` has one argument more, `turned` is new; `web-kernel.ts` is built from it). `web-thread.ts` is being written anew by `claude/web-memory`: the five places are the word `strands`.
+
+## Proof
+| | |
+|---|---|
+| `check-omega-cloth` | all claims hold on the final code: `off` (0 cells apart), `there`, `steered`, `way`, `later`, `seam`, `fast`, `points`. **One number in it was changed:** `way` asked that the whole be seen more than 2.4 maps wide; it is nearer now on purpose (2.38), so it asks for 2.35. No other bar was moved |
+| its planted faults | seen: `strewn`, `framed`, `shuts` on the final code; `cuts`, `sooner`, `torn` before the last changes past the map. `dusted`, `alone`, `round`, `unbent` not run again |
+| `check-omega-web-depth` | 18 of 18, on the final code |
+| `check-omega-out` | every claim, before the last change to how pictures past the map come in |
+| `check-omega-toward` | `off` holds; the rest not run |
+| types, lint | hold |
+
+Benches in `Temp/ONE-CLOTH/`: `rolls.cjs` (rolls 0 to 6), `seam.cjs`, `whole.cjs`, `speed.cjs`, `way.cjs` with `film.sh`.
+
+---
+
+# The first session's report
+
 Branch `claude/one-cloth`. The switch is off (`JOURNEY.cloth` in `web-words.ts`); an address ending in `?journey=cloth` shows it for one tab. Look first at `film/the-whole-way.mp4` (38 s, out of the engine, by the wheel alone, no key and no address) and `stills/the-whole-way.png` (twelve pictures of it).
 
 ## What isn't right

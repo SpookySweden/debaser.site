@@ -388,9 +388,9 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
       const seen = rest.made.filter(({ much }) => much >= 1).at(-1) ?? rest.made[0];
       const others = under !== undefined && (under.patch !== patch || under.turn !== turn || Math.abs(Math.log(under.stand.size / to.size)) > 0.12);
       const it: Made = { ...made, patch, stand: to, runs, depth, by: patch.by ?? [0, 0, 0], slid: patch.slid ?? [0, 0, 0], lens, much: 1e-6, fine, turn, whole, takes: under === undefined || seen === undefined ? undefined : told?.square !== false ? Math.max(NEAR.inked[others ? 1 : 0], Math.min(WAITS.under, afterOf(under, 0))) : takesFor(under, Math.abs(Math.log(seen.stand.size / to.size)), under.patch !== patch || under.turn !== turn), other: others, slow: under === undefined || under.woven !== made.woven || (still && made.woven && (under.turn !== turn || under.patch !== patch)) || (!made.woven && (apart(asBy(under.stand, to, w, h), to, w, h) < 0.02 && under.patch === patch)) };
-      // (One of another light comes by even shares of that.)
+      // (One of another light comes by even shares of that; past the map `takesFor` has the word, or too many would lie over one another.)
       it.light = lightOf(it.ink);
-      if (seen?.light !== undefined && it.light !== undefined) it.takes = Math.max(it.takes ?? 0, Math.min(EVEN.most, Math.abs(Math.log((it.light + EVEN.least) / (seen.light + EVEN.least))) / EVEN.by));
+      if (told?.square !== false && seen?.light !== undefined && it.light !== undefined) it.takes = Math.max(it.takes ?? 0, Math.min(EVEN.most, Math.abs(Math.log((it.light + EVEN.least) / (seen.light + EVEN.least))) / EVEN.by));
       came(it, now);
     });
   };
