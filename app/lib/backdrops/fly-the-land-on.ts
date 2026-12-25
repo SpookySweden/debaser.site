@@ -8,7 +8,7 @@
 import { omegaDoor } from './cyclical/block-door';
 import { galaxyMade, galaxySeed, makeAhead, rememberGalaxy, specOfDot, workAhead } from './cyclical/galaxies';
 import { dive, galaxyValues, type OmegaState } from './cyclical/dive';
-import { mix, pixel, type EngineEnv, type Palette } from './engine';
+import { pixel, type EngineEnv, type Palette } from './engine';
 import { CARE, lastHand } from './last-hand';
 import type { LandHand, LandKey } from './fly-the-land';
 import { file, things as thingsOf } from './fly-the-land-file';
@@ -22,7 +22,6 @@ import { simTime, type StarState, type TerrainView } from './starfieldplus/state
 import { dressSteps, globeFrame, type GlobeView } from './starfieldplus/terrain/globe';
 import { AFAR, SAMPLES, cellsOf, drawAfar, fromDisc, type From } from './starfieldplus/terrain/round/afar';
 import { sunHere } from './starfieldplus/sun-now';
-import { AIR_BINS, AIR_LOW, airBin, makeAir } from './starfieldplus/terrain/atmosphere';
 import { CAMERA_FROM, type TerrainCamera } from './starfieldplus/terrain/camera';
 import { makeWorld, worldBasics, type World } from './starfieldplus/terrain/planet';
 import { isGrown } from './starfieldplus/terrain/grown/pieces';
@@ -32,12 +31,10 @@ import { RecordLand } from './starfieldplus/terrain/grown/record-live';
 import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
 import { finerOf } from './starfieldplus/terrain/round/finer';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
-import { lookOf } from './starfieldplus/terrain/round/look';
+import { LightNow, frameAt, lightsOf, litOver, type Lights } from './starfieldplus/terrain/round/light-now';
 import { Near, type Things } from './starfieldplus/terrain/round/near';
 import { Round, tallAt, type Look, type Source } from './starfieldplus/terrain/round/round';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
-import { inLight, whiteUnder } from './starfieldplus/terrain/sun-hue';
-import { HERE, STEPS, SUNLIGHT, airFrame, glowAt, glows, lit, sunlightAt } from './starfieldplus/terrain/sunair';
 import { turnBody } from './starfieldplus/turns';
 
 const N = SIDE * SIDE;
@@ -171,40 +168,6 @@ export class Files implements Source {
   }
 }
 
-/* ---- Its light: the bench's own reading of the site's sky and evening (`Temp/round-ground/sky.cjs`, `hour.cjs`). */
-const DEPTH = 0.85, clamp = (v: number): number => Math.min(1, Math.max(0, v)), lerp = (a: number, b: number, t: number): number => a + (b - a) * t, parts = (c: number): Three => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
-const lum = (c: number): number => { const [r, g, b] = parts(c); return 0.3 * r + 0.59 * g + 0.11 * b; };
-const asBright = (c: number, like: number): number => { const k = lum(like) / Math.max(1, lum(c)), [r, g, b] = parts(c).map((v) => Math.min(255, Math.round(v * k))); return pixel(r, g, b); };
-/** The light with the sun toward `sun` (east, north, up), and the sky low down toward a way round. */
-function light(palette: Palette, sun: Three, heat: number, thick: number) {
-  const pure = palette.white ?? pixel(255, 255, 255), black = pixel(0, 0, 0), white = whiteUnder(pure, heat), ink = inLight(pixel(255, 244, 226), heat), air = makeAir(palette, pixel(112, 158, 66), ink, Math.max(0.02, thick), 0.02, 'temperate'), mu = sun[2];
-  const bin = (a: ArrayLike<number>): number => a[Math.max(0, Math.min(AIR_BINS - 1, (((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1)) | 0))], colour = bin(air.colour), own = air.sky[airBin(mu)], strong = 0.25 + 0.75 * DEPTH;
-  const topInk = mix(colour, air.night, 0.2), plain = mix(mix(colour, own, 0.6), white, 0.4), lowInk = mix(plain, asBright(own, plain), 0.4 * clamp(mu * 4)), day = Math.max(bin(air.light), mu >= 0 ? 0.5 : 0), lift = 0.06 + 0.14 * DEPTH, bright = lift + (1 - lift) * day, pale = 0.4 * bin(air.light), twilight = Math.max(0.02, thick) * Math.max(0, 1 - Math.abs(mu) / 0.3);
-  airFrame({ suns: [{ x: sun[0], y: sun[1], z: sun[2], ink, lit: 1 }], up: [0, 0, 1], pole: [0, 1, 0], dip: 0, cam: [0, 0, 0, 0, -1, 0, 0, 0, -1, 1, 0, 0], camK: 0.4, depth: DEPTH, dusty: false, within: 1, seed: 1, sky: air.sky[AIR_BINS - 1], dusk: air.dusk, white, plain: false, unseen: false });
-  const there = { ink: 0, strength: 0, red: 0 };
-  sunlightAt(SUNLIGHT[0], mu, there);
-  const at = (x: number, y: number, z: number, dither: number): number => {
-    const down = (1 - z) ** 3, sd = x * sun[0] + y * sun[1] + z * sun[2], to = sd > 0 ? sd * sd * down : 0, f = Math.min(STEPS, Math.floor(strong * (bright * (0.55 + 0.45 * down) + pale * down + twilight * to * 1.2) * STEPS + dither));
-    if (f <= 0) return black;
-    let c = mix(topInk, lowInk, down); const warm = Math.min(1, twilight * to * 1.6);
-    if (warm > 0.02) c = mix(c, air.dusk, warm);
-    if (f < STEPS) c = mix(black, c, f / STEPS);
-    HERE[0] = glows() > 0 ? glowAt(0, x, y, z) : 0;
-    return lit(c, dither);
-  };
-  const low = (w: number): Three => { const o: Three = [0, 0, 0]; for (let m = 0; m < 16; m += 1) parts(at(Math.cos(w) * 0.9995, Math.sin(w) * 0.9995, 0.03, (m + 0.5) / 16)).forEach((v, c) => { o[c] += v / 255 / 16; }); return o; };
-  const mid = [0, 1, 2].map((c) => lerp(parts(topInk)[c], parts(lowInk)[c], 0.5) / 255), top = Math.max(...mid);
-  return { low, light: { sun: 0.9 * there.strength, sky: lerp(0.44, 0.45, clamp(mu / 0.35)) * (thick > 0 ? 1 : 0.35), sunInk: (thick > 0 ? parts(there.ink).map((v) => v / 255) : [1, 1, 1]) as Three, skyInk: mid.map((v) => lerp(1, v / top, 0.55)) as Three } };
-}
-const NOON: Three = [Math.sin(215 * (Math.PI / 180)) * Math.cos(34 * (Math.PI / 180)), Math.cos(215 * (Math.PI / 180)) * Math.cos(34 * (Math.PI / 180)), Math.sin(34 * (Math.PI / 180))];
-/** East and north at a place, as the drawer has them. */
-export const frameAt = (q: Three): [Three, Three] => { const l = Math.hypot(q[0], q[2]) || 1e-9, e: Three = [q[2] / l, 0, -q[0] / l]; return [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]]]; };
-export function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number, thick: number): Look {
-  const [e, n] = frameAt(q), noon = light(palette, NOON, heat, thick).light, now = light(palette, [dot(sun, e), dot(sun, n), dot(sun, q)], heat, thick), none: Three = [0, 0, 0], round: Three = [0, 0, 0];
-  for (let k = 0; k < 24; k += 1) now.low((k / 24) * 2 * Math.PI).forEach((v, c) => { round[c] += v / 24; });
-  return lookOf({ heat, sun, light: now.light, noon, there: thick > 0 ? now.low(Math.atan2(dot(way, n), dot(way, e))) : none, round: thick > 0 ? round : none, air: { thick } });
-}
-
 /* ---- The hand. */
 /** Milliseconds of a picture that may go to finding the prepared world. */
 const SLICE = 12;
@@ -229,14 +192,10 @@ export const before = (view: Pick<GlobeView, 'cx' | 'cy' | 'r' | 'away' | 'lx' |
   const T = new Float64Array(9); for (let c = 0; c < 3; c += 1) turned(Q, M[c], M[3 + c], M[6 + c]).forEach((v, r) => { T[r * 3 + c] = v; });
   return fromDisc(view.cx, view.cy, view.r, view.away, T, sun);
 };
-/**
- * For which place the light is told, so many radii off: near, the one under one (there the evening is the evening). From afar one sees a world, not a place: then for one the sun stands well over, on the way from there toward the sun,
- * or a ball seen from its evening side would lie in the evening's light all over. From one to the other evenly, by how high one is: from 1,500 km on, wholly at 9,000.
- */
-export const litOver = (g: Three, sun: Three, away: number): Three => {
-  const x = Math.min(1, Math.max(0, Math.log(((away - 1) * RADIUS) / 1.5e6) / Math.log(6))), s = dot(g, sun), to = s + (Math.max(s, NOON[2]) - s) * x * x * (3 - 2 * x); if (to <= s) return g;
-  const aside = [0, 1, 2].map((c) => g[c] - s * sun[c]) as Three, l = Math.hypot(...aside) || 1, k = Math.sqrt(1 - to * to) / l; return [0, 1, 2].map((c) => sun[c] * to + aside[c] * k) as Three;
-};
+/** The suns and the night's lights of a view, in the land's own frame. `sun`: its first one there. */
+export function lightsIn(view: Pick<GlobeView, 'spin' | 'tilt' | 'frame' | 'second' | 'nightLights'>, sun: Three, Q: Turn): Lights {
+  const M = view.frame ?? globeFrame(view.spin, view.tilt, own); return lightsOf(view, sun, (x, y, z) => turned(Q, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z));
+}
 
 export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   CARE.soft = key === 'soft';
@@ -254,7 +213,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let files: Files | null = null, place: Place | null = null, prepared: World | null = null, Q: Turn = SAME, landed = false, dead = false, opened = false;
   // The world whose land the card draws, its land and its drawer: one at a time. (The one before is let go; the prepared one's files are kept.)
   let on: World | null = null, source: Files | null = null, round: Round | null = null, since = 0;
-  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, asked = NaN, lookFor: { sun: Three; at: Three; way: Three; look: Look } | null = null, heat = 0.4;
+  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, asked = NaN, heat = 0.4; const hours = new LightNow();
   const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round?.helpers?.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
   /** A WORLD FROM AFAR: the small sheet of the prepared world (`small.bin`: it comes first, some 20 KB, and the page opens with it). */
   let sheet: Uint16Array | null = null;
@@ -350,13 +309,10 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   };
 
   /* ---- A WORLD FROM AFAR (`terrain/round/afar.ts`): how it stands before one, and who draws it. */
-  /** Its light as the card has it, for the place under one. (A look is made anew only where it would be another.) */
-  const lookNow = (g: Three, sun: Three, way: Three, palette: Palette, warm: number, thick: number): Look => {
-    const k = lookFor; if (k !== null && dot(k.sun, sun) >= 0.9999995 && dot(k.at, g) >= 0.99999 && dot(k.way, way) >= 0.9998) return k.look;
-    lookFor = { sun, at: g, way, look: lookAt(palette, g, sun, way, warm, thick) }; return lookFor.look;
-  };
+  /** Its light as the card has it, for the place under one (`round/light-now.ts`). `L`: its suns and what lights its night, as the view has them. */
+  const lookNow = (g: Three, L: Lights, way: Three, palette: Palette, warm: number, thick: number): Look => hours.now(g, way, palette, L.heat ?? warm, thick, L);
   /** How the ball stood when it was last drawn, and the colour it is a point of then; how large it is drawn out of sight for that. */
-  const stands = new WeakMap<World, { stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>; point: number | null }>(), POINT = 3; // (as large as it was last seen as a ball)
+  const points = new LightNow(), stands = new WeakMap<World, { stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>; point: number | null }>(), POINT = 3; // (as large as it was last seen as a ball)
   let empty: ImageData | null = null, bytes = new Uint8Array(0);
   /** THE CARD'S OWN BALL, at its turn among the things of the page: what the card has drawn is read back into the page's cells, so what lies before it is drawn over it. False: there is no card, or its land isn't laid yet. */
   const byCard = (world: World, d: From, look: Look, r: number, pixels: Uint32Array, w: number, h: number): boolean => {
@@ -400,7 +356,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       const { lx, ly, lz } = stood, l = Math.hypot(lx, ly, lz) || 1, side = 2 * POINT + 4, cells = new Uint32Array(side * side), sum = [0, 0, 0]; let many = 0;
       for (let k = 0; k < 9; k += 1) {
         const cx = POINT + 1.5 + (k % 3) / 3, cy = POINT + 1.5 + Math.floor(k / 3) / 3, d = before({ ...stood, cx, cy, r: POINT, away: Math.max(60, stood.away), camera: undefined }, turnOf(world)); cells.fill(0);
-        drawAfar(cells, side, side, own, lookNow(litOver(unit(d.at), d.sun, 60), d.sun, d.ahead, stood.palette, warmOf(world), world.thick), d);
+        drawAfar(cells, side, side, own, points.now(litOver(unit(d.at), d.sun, 60), d.ahead, stood.palette, warmOf(world), world.thick, { sun: d.sun, heat: null, two: null, nights: [] }), d);
         for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) {
           const c = cells[y * side + x], u = (x + 0.5 - cx) / POINT, v = (y + 0.5 - cy) / POINT, deep = 1 - u * u - v * v; if (c === 0 || deep <= 0 || u * lx + v * ly - Math.sqrt(deep) * lz < 0.13 * l) continue;
           sum[0] += c & 255; sum[1] += (c >>> 8) & 255; sum[2] += (c >>> 16) & 255; many += 1;
@@ -411,8 +367,8 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     afar(world, view, pixels, w, h) {
       if (dead || prepared === null || (world !== prepared && (boot === null || !isGrown(world))) || (view.camera !== undefined && ready && come >= 1 && world === on)) return false;
       // (The world one follows is told how far off it is. No other is ever sent for, nor drawn by the card: it has one land at a time.)
-      const followed = view.camera !== undefined || (Number.isFinite(view.away) && w > 64), d = before(view, turnOf(world)), r = cellsOf(d), g = unit(d.at), warm = warmOf(world);
-      const look = lookNow(litOver(g, d.sun, Math.hypot(...d.at)), d.sun, d.ahead, view.palette, warm, world.thick);
+      const followed = view.camera !== undefined || (Number.isFinite(view.away) && w > 64), d = before(view, turnOf(world)), r = cellsOf(d), g = unit(d.at), warm = warmOf(world), L = lightsIn(view, d.sun, turnOf(world)); d.sun = L.sun;
+      const look = lookNow(litOver(g, d.sun, Math.hypot(...d.at)), L, d.ahead, view.palette, warm, world.thick);
       if (followed && world !== prepared) {
         // ANY LIVING WORLD: as soon as one goes to it its helpers begin, and with its level 0 comes its small sheet. Until then it is today's ball.
         if (view.camera === undefined && (world !== on || round === null)) round = over_(world, look);
@@ -459,7 +415,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (world === prepared && files === null) return null; // (Its land is still on the way: A WORLD FROM AFAR's small ball stands there.)
       // (Its own land under its own sky; only the prepared one is turned, to its prepared hour.)
       const turn = world === prepared ? Q : SAME, warm = world === prepared ? heat : (world.sunHeat ?? 0.4);
-      if (world !== on) lookFor = null;
+      if (world !== on) hours.anew();
       const away = Math.hypot(b.px, b.py, b.pz), g = turned(turn, b.px / away, b.py / away, b.pz / away), up = Math.max(STAND * 0.5, (away - 1) * RADIUS), tall = tallAt(up);
       // (The ground under one, over the sea its floor: so deep the drawer lays the water. By a square about as fine as one can tell from there; it is ridden softly, for finer land comes in under one's feet.)
       const land = world === on ? source : world === prepared ? files : null, want = land === null ? 0 : land.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, up / 60)) / Math.log(4)))));
@@ -467,7 +423,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-dt / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
       const r = RADIUS + ground * tall + up;
       eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: turned(turn, b.rx, b.ry, b.rz), down: turned(turn, b.dx, b.dy, b.dz), ahead: turned(turn, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up };
-      const S = turned(turn, ...sun), look = lookNow(litOver(g, S, away), S, eye.ahead, view.palette, warm, world.thick);
+      const L = lightsIn(view, turned(turn, ...sun), turn), S = L.sun, look = lookNow(litOver(g, S, away), L, eye.ahead, view.palette, warm, world.thick);
       if (world !== on || round === null) round = over_(world, look);
       if (round.helpers === null && boot !== null && source !== null) round.helpers = new LandHelpers(source, boot.startLand);
       round.look = look;

@@ -10,6 +10,7 @@ import { linked, told, type Program } from './programs';
 import { FEW, Shade, places, thrownBack, type Drawn, type Way } from './shade';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look, Source } from './round';
+import { tellNight } from './light-words';
 import type { Hand } from './hand';
 import type { Trees } from './fell';
 import type { Held } from './things-held';
@@ -150,7 +151,7 @@ export class Near {
     gl.useProgram(o.p); const f3 = (n: string, v: ArrayLike<number>): void => { if (at[n]) gl.uniform3f(at[n], v[0], v[1], v[2]); };
     f3('uTile', [-E[0], -E[1], -E[2]]); f3('uRight', this.into(eye.right)); f3('uDown', this.into(eye.down)); f3('uAhead', this.into(eye.ahead)); f3('uSun', S.to); f3('uSU', S.su); f3('uSV', S.sv); gl.uniform4f(at.uLens, lens[0], lens[1], lens[2], lens[3]); gl.uniform4f(at.uS, ...(this.fromEye()), S.one); gl.uniform2f(at.uPx, px, size / 2); gl.uniform1f(at.uDeep, way?.deep ?? 1); gl.uniform1f(at.uEven, even); gl.uniform1f(at.uLight, light); gl.uniform1f(at.uTell, even > 0 ? 1e9 : Math.min(1.5, this.fine) * (name === 'pebble' ? this.pebbles : 1)); gl.uniform1f(at.uSoft, name === 'pebble' ? this.pebbles : 1); gl.uniform1f(at.uHigh, E[2]);
     gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
-    if (light === 0) { f3('uSunInk', look.sunInk); f3('uSkyInk', look.skyInk); f3('uThere', look.there); f3('uRound', look.round); gl.uniform3fv(at.uInk, look.matters); if (this.shade !== null) this.shade.tell(gl, at, false, this.back(look)); else { places(gl, at); gl.uniform4f(at.uShadeOn, 0, 0, 0, 0); gl.uniform1f(at.uOpens, 1); } }
+    if (light === 0) { tellNight(gl, at, look, this.into); f3('uSunInk', look.sunInk); f3('uSkyInk', look.skyInk); f3('uThere', look.there); f3('uRound', look.round); gl.uniform3fv(at.uInk, look.matters); if (this.shade !== null) this.shade.tell(gl, at, false, this.back(look)); else { places(gl, at); gl.uniform4f(at.uShadeOn, 0, 0, 0, 0); gl.uniform1f(at.uOpens, 1); } }
     gl.uniform2f(at.uFull, RUNG.full * this.fine, RUNG.last * Math.min(1.35, 0.5 + 0.5 * this.fine)); gl.uniform1f(at.uLeaf, RUNG.leaf / (this.fine * this.fine)); gl.uniform1f(at.uWind, this.wind); gl.uniform1f(at.uTime, this.time); if (at.uStrokes) { if (this.hand === null) gl.uniform1i(at.uStrokes, 0); else this.hand.tell(gl, at, null); } if (at.uFall && this.hand?.fell) this.hand.fell.tell(gl, at); return o;
   }
   /** Rows of the water's pool, changed, to the card. */

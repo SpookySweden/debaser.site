@@ -1,5 +1,5 @@
 // A STAND-IN for the maker's files (choose.cjs, make.cjs), to drive the page by until there are real ones, and to spoil in the check: a living world that is in that universe by itself, with the PREPARED world's land (public/land) laid as if it were its own. Only the body's numbers in the heads are this body's.
-//   node Temp/land-for-all/stand-in.cjs [--minutes 10] [--n 145] [--f 0.4] [--out Temp/land-for-all/out/stand-in]        writes <out>/<minutes>/index.json and <out>/<minutes>/<n>/
+//   node Temp/land-for-all/stand-in.cjs [--minutes 10] [--n 145] [--f 0.4] [--out Temp/land-for-all/out/stand-in]        writes <out>/<minutes>/<n>.json and <out>/<minutes>/<n>/
 const fs = require('node:fs'), path = require('node:path'), { createHash } = require('node:crypto'), S = require('../SPLIT-OMEGA/same-sky.cjs'), ROOT = path.join(__dirname, '../..');
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 /** The living worlds of some galaxies of a universe, their suns alight. */
@@ -22,7 +22,7 @@ function lay(one, { minutes, n, out }) {
     const long = b.readUInt32LE(0), head = JSON.parse(b.subarray(4, 4 + long)); at = head.place.at; head.place.world = { body: { id, kind, radius, air, spin, axis, starDistance }, sun: { heat: one.heat }, seed: 1998, age: 0.5 };
     const h = Buffer.from(JSON.stringify(head)), l = Buffer.alloc(4); l.writeUInt32LE(h.length); put(name, Buffer.concat([l, h, b.subarray(4 + long)]));
   }
-  const entry = { n, patch: one.patch, galaxy: one.galaxy, system: one.system, planet: one.planet, id: one.id, kind: one.kind, at, files }; fs.writeFileSync(path.join(out, String(minutes), 'index.json'), JSON.stringify({ v: 1, minutes, worlds: [entry] })); return entry;
+  const entry = { v: 1, minutes, n, patch: one.patch, galaxy: one.galaxy, system: one.system, planet: one.planet, id: one.id, kind: one.kind, at, files }; fs.writeFileSync(path.join(out, String(minutes), `${n}.json`), JSON.stringify(entry)); return entry;
 }
 module.exports = { living, lay };
 if (require.main === module) { const minutes = +opt('minutes', 10), n = +opt('n', 145), f = +opt('f', 0.4), out = path.resolve(opt('out', path.join(__dirname, 'out/stand-in'))), all = living({ minutes, n, f }); for (const w of all) console.log(w.galaxy, 'dot', w.dot, 's', w.system, 'p', w.planet, 'heat', w.heat.toFixed(2), 'air', w.thick.toFixed(2), 'spin', w.body.spin.toFixed(3), 'out', w.body.starDistance.toFixed(1)); const best = all.sort((a, b) => Math.abs(a.thick - 0.8) + Math.abs(a.heat - 0.4) - Math.abs(b.thick - 0.8) - Math.abs(b.heat - 0.4))[0]; console.log('laid', JSON.stringify({ ...lay(best, { minutes, n, out }), files: undefined })); }
