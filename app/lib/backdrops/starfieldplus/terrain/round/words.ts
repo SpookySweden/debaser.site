@@ -2,6 +2,7 @@
  * ROUND GROUND: what the card is told, in its own language. Three programs: a square's rivers (`river`), its skin (`skin`, then `half` for the skin made smaller), and the land (`land`), which only reads the skins.
  */
 import { VEIL_FOR_CARD } from '../one-air';
+import { GROUND_WORDS } from './ground-words';
 import { CORE, CORNERS, EDGE, SIDE } from './squares';
 
 /** Texels along a skin: the square's samples from one before its first to one after its last. */
@@ -14,8 +15,8 @@ precision highp float; precision highp int; precision highp sampler2DArray; prec
 `;
 /** A slope kept in one of eight bits: finer where it is small. */
 const SLOPES = `
-vec2 packed(vec2 g) { vec2 s = sqrt(min(abs(g), 2.0) * 0.5); return (sign(g) * s * 127.0 + 128.0) / 255.0; }
-vec2 slopeOf(vec2 p) { vec2 x = (p * 255.0 - 128.0) / 127.0; return x * abs(x) * 2.0; }
+vec2 packed(vec2 g) { vec2 s = sqrt(min(abs(g), 4.0) * 0.25); return (sign(g) * s * 127.0 + 128.0) / 255.0; }
+vec2 slopeOf(vec2 p) { vec2 x = (p * 255.0 - 128.0) / 127.0; return x * abs(x) * 4.0; }
 `;
 
 const FULL = `${HEAD}void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }`;
@@ -31,7 +32,8 @@ in vec2 vP; flat in vec4 vLine; flat in vec2 vWide; out vec4 oC;
 void main() { vec2 d = vLine.zw - vLine.xy, q = vP - vLine.xy; float t = clamp(dot(q, d) / max(1e-6, dot(d, d)), 0.0, 1.0), in_ = vWide.x - length(q - d * t); if (in_ < -2.0) discard; oC = vec4(0.5 + in_ * 0.25, min(1.0, vWide.x * 0.5), vWide.y, 1); }`;
 
 /** THE SKIN, drawn once: the ink, how much sun the hills leave it, its slope and its parent's. */
-const skinF = `${HEAD}${SLOPES}
+const skinF = (close: boolean) => `${HEAD}${SLOPES}${close ? GROUND_WORDS : ''}
+${close ? 'uniform highp sampler2D uLay0, uLay1; uniform vec4 uPlaceIn; /* METRE\'s layers: soil, sand, gravel, how deep a bed is cut; sun, wetness, whether a river made it, how high over the water. uPlaceIn: where sample 0 lies in the ground\'s own net, metres; a step of it */' : ''}
 uniform sampler2DArray uH; uniform sampler2D uKind, uRiver; uniform sampler2DArray uB; // (heights; what lies there and how wet; how much river; the parent's slopes)
 uniform int uMany; uniform float uLayer[${ABOVE + 1}]; uniform vec3 uPlace[${ABOVE + 1}]; // (the square and those above it: their layer; where sample (0, 0) of this one lies there, and how long one step of it is there)
 uniform float uStep; uniform vec3 uAt; uniform vec4 uParent; uniform vec4 uSun; uniform vec3 uInk[${INKS}]; uniform vec3 uGrown[5]; uniform vec2 uLattice[4]; uniform float uFrom[4], uEvery[4]; uniform ivec2 uBase; uniform float uGrain; /* from METRE down: 1 */ uniform vec4 uRight, uUp, uOut;
@@ -40,7 +42,7 @@ float high(int n, vec2 s) { return texture(uH, vec3((s + ${EDGE}.5) / ${SIDE}.0,
 float own(ivec2 s) { return texelFetch(uH, ivec3(s + ${EDGE}, int(uLayer[0])), 0).r; }
 uint hash(ivec2 p, int s) { uint h = (uint(p.x) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(p.y)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(s) * 0x27d4eb2fu)) * 0x165667b1u; return h ^ (h >> 15); }
 float even(ivec2 p, int s) { return float(hash(p, s)) / 4294967296.0; }
-float noise(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * (3.0 - 2.0 * f); return mix(mix(even(i, s), even(i + ivec2(1, 0), s), f.x), mix(even(i + ivec2(0, 1), s), even(i + ivec2(1, 1), s), f.x), f.y); }
+${close ? '' : `float noise(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * (3.0 - 2.0 * f); return mix(mix(even(i, s), even(i + ivec2(1, 0), s), f.x), mix(even(i + ivec2(0, 1), s), even(i + ivec2(1, 1), s), f.x), f.y); }`}
 /* What grows in a meadow by its wetness: straw where it is dry, sedge in the hollows (one-ink.ts, measured there). Close by each place is one of them, and far off the mean of them. */
 vec3 meadow(float wet, ivec2 s) {
   float dry = 0.8 * (1.0 - smoothstep(0.15, 0.42, wet)) + 0.05, sedge = 0.4 * smoothstep(0.66, 0.95, wet) + 0.03, heath = 0.02, grass = max(0.0, 1.0 - dry - sedge - heath);
@@ -66,6 +68,14 @@ void main() {
   float wood = floor(k.b * 255.0 + 0.5); int which = 4; if (wood >= 128.0) { wood -= 128.0; which = 5; } if (!water) ink = mix(ink, uInk[which], wood / 127.0);
   if (kind == 15) ink = mix(uInk[14], uInk[15], max(0.25 + 0.75 * smoothstep(-2.0, -45.0, z), 0.92 * smoothstep(150.0, 1200.0, uStep))); if (kind == 15 || kind == 16) ink = mix(ink, uInk[16], smoothstep(-900.0, -3200.0, z));
   ink *= grain; if (kind == 8 && uGrain <= 0.0) ink *= 0.94 + 0.12 * even(s + ivec2(uLattice[3]), 5);
+  /* BEDS OF ROCK: rock lies in beds, level all over a hillside, hard ones pale and standing out, soft ones dark; on a steep slope they come through the turf, and what breaks off them lies below. Told by height alone, so every square says the same; where a bed is narrower than two texels only their mean is left. */
+  if (!water && uGrain <= 0.0 && kind != 10 && kind != 11) { float steep = length(g), bare = kind == 8 ? 1.0 : 0.75 * smoothstep(0.42, 0.75, steep);
+    if (bare > 0.0) { float sum = 0.0, all = 0.0; for (int o = 0; o < 2; o += 1) { float thick = o == 0 ? 34.0 : 11.0, seen = smoothstep(1.2, 3.0, thick / max(0.05, steep) / uStep); if (seen <= 0.0) break; float t = z / thick + 0.35 * sin(z * 0.013 + float(o)), i = floor(t), f = t - i, a_ = even(ivec2(int(i), o), 61), b_ = even(ivec2(int(i) + 1, o), 61); sum += seen * (mix(a_, b_, smoothstep(0.82, 1.0, f)) - 0.5) * (o == 0 ? 1.0 : 0.7); all = max(all, seen); }
+      if (kind == 8) ink *= 1.0 + 0.62 * sum; else { float out_ = bare * all * smoothstep(0.10, 0.26, sum); ink = mix(ink, uInk[8] * (0.95 + 0.5 * sum), out_); ink = mix(ink, uInk[18], 0.45 * bare * all * (1.0 - out_) * smoothstep(-0.05, -0.3, sum)); } } }
+${close ? `
+  /* CLOSE BY the valley's own sums say what lies there, stone by stone, and how it is turned. */
+  { vec4 a = texelFetch(uLay0, s + ${EDGE}, 0), b = texelFetch(uLay1, s + ${EDGE}, 0); uM = Matter(a.x, a.y, a.z, b.y, b.x, 0.0, 1.0, b.z > 0.5, 0); vec3 n = normalize(vec3(-g, 1.0));
+    Skin k_ = skinOf(uPlaceIn.xy + vec2(s) * uPlaceIn.zw, z, n.xy, a.w, b.w, uStep * 0.9, 0.0, 0.0); ink = k_.ink * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5); g = -k_.n / sqrt(max(0.03, 1.0 - dot(k_.n, k_.n))); river = 0.0; }` : ''}
   /* The sun behind a hill: along the way to it, in the square itself and, farther on, in those above it. */
   vec3 up = normalize(uOut.xyz + ab.x * uRight.xyz + ab.y * uUp.xyz), ea = normalize(uRight.xyz - up * dot(uRight.xyz, up)), eb = cross(up, ea); if (dot(eb, uUp.xyz) < 0.0) eb = -eb;
   float sup = dot(uSun.xyz, up), shade = 1.0; vec2 to = vec2(dot(uSun.xyz, ea), dot(uSun.xyz, eb));
@@ -118,11 +128,11 @@ void main() {
   vVeil = oneVeil(from, max(0.0, (aBase + h) * 0.001), way);
 }`;
 const landF = (counts: boolean) => `${HEAD}${SLOPES}
-in vec3 vUV; in vec3 vWas; in vec3 vR; uniform highp sampler2DShadow uShade; uniform vec3 uSU, uSV, uTo; uniform vec4 uS; /* (what stands on the land throws its shadow there: near.ts) */ in vec2 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW; uniform vec3 uWater, uShallow, uSea; uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC;
+in vec3 vUV; in vec3 vWas; in vec3 vR; uniform highp sampler2DShadow uShade; uniform vec3 uSU, uSV, uTo; uniform vec4 uS; /* (what stands on the land throws its shadow there: near.ts) */ in vec2 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW; uniform vec3 uWater, uShallow, uSea; uniform vec4 uFace; /* where water has a face of its own (near.ts): the middle, from the eye, and how far round it */ uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC;
 /* How much of this look is river: its edge found here, never thinner than a cell; and how much is sea. px: samples to a cell. */
 vec2 waterAt(vec3 at, float px) { px = min(px, 3.8); /* (Two samples to either side is all the line knows.) */ vec4 r = texture(uW, at); float in_ = (r.x - 0.5) * 4.0, half_ = r.y * 2.0; return vec2(r.z * clamp((in_ + max(0.0, 0.55 * px - half_)) / px + 0.5, 0.0, 1.0) * step(0.01, r.x), clamp((0.5 - r.w) * 4.0 / px + 0.5, 0.0, 1.0) * smoothstep(0.02, 0.12, r.w)); }
 void main() {
-  float px = max(1e-4, length(fwidth(vUV.xy)) * ${SKIN}.0 * 0.7071); vec2 wets = mix(waterAt(vWas, px * 0.25), waterAt(vUV, px), vHow.x); float wetNow = max(wets.x, wets.y);
+  float px = max(1e-4, length(fwidth(vUV.xy)) * ${SKIN}.0 * 0.7071); vec2 wets = mix(waterAt(vWas, px * 0.25), waterAt(vUV, px), vHow.x); if (uFace.w > 0.0) wets.x *= max(smoothstep(0.85, 1.0, length(vR - uFace.xyz) / uFace.w), smoothstep(250.0, 500.0, length(vR))); float wetNow = max(wets.x, wets.y);
   vec4 a = mix(texture(uA, vWas), texture(uA, vUV), vHow.x), b = texture(uB, vUV); vec2 g = mix(slopeOf(b.zw), slopeOf(b.xy), vHow.x) * uTall * (1.0 - wetNow); a = mix(a, vec4(wets.x > wets.y ? uWater : mix(uShallow, uSea, 0.92 * vHow.y), max(a.a, 0.75)), wetNow);
   float up = 1.0 / sqrt(1.0 + dot(g, g)), facing_ = (vSun.z - dot(g, vSun.xy)) * up, day = smoothstep(-0.03, 0.06, vSun.z);
   if (uS.w > 0.0) { vec3 p = vec3((dot(vR, uSU) - uS.x) * uS.w, (dot(vR, uSV) - uS.y) * uS.w, -(dot(vR, uTo) - uS.z) / 160.0); float in_ = smoothstep(1.0, 0.9, max(abs(p.x), abs(p.y))); if (in_ > 0.0) a.a *= mix(1.0, texture(uShade, p * 0.5 + 0.5 - vec3(0, 0, 0.0004)), in_); }
@@ -135,5 +145,5 @@ void main() {
 /** THE LAST STEP: the land's own picture laid on what is there, by how much of a cell it covers (its colours hold that share already). While the eye is still no cell goes more than `uMost` toward what it is to be, so a ridge that rises by a cell comes softly. */
 const layF = `${HEAD}uniform sampler2D uNow, uWas; uniform float uMost; out vec4 oC;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0); if (uMost < 1.0) { vec4 b = texelFetch(uWas, p, 0); a = b + clamp(a - b, -uMost, uMost); } oC = a; }`;
-export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF], half: [FULL, halfF], land: [landV, landF(false)], count: [landV, landF(true)] } as const;
+export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], land: [landV, landF(false)], count: [landV, landF(true)] } as const;
 export const CORNER_TEXELS = CORNERS * CORNERS * 2;

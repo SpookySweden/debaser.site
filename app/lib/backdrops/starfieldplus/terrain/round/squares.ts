@@ -5,6 +5,8 @@
  * depth `g` cuts a face into 2^g by 2^g, so a square is four nodes (g = 2l + 1, a step is four samples) or, nearer, sixteen (g = 2l + 2, a step is two).
  * Which node: by its distance alone. A step is never wider than `stepCells` cells, and from half that on it is the coarser node's turn: with steps of eight a square comes in where its sample is one cell wide.
  */
+import type { Layers } from './bed';
+
 export type Three = [number, number, number];
 export const RADIUS = 6_371_000;
 /** Samples along a square; how many more to its left and below, and right and above (its last sample is the next one's first). */
@@ -29,7 +31,7 @@ export function facePoint(f: number, a: number, b: number, out: Three): Three {
 
 export const nameOf = (l: number, f: number, i: number, j: number): string => `${l}/${f}/${i}/${j}`;
 /** One square's land, SIDE samples a side, sample (0, 0) being the fourth before the square's own first. `lines`: its rivers, six to a stretch: x0, y0, x1, y1 (samples of the square's own), half as wide as it is (metres), water (square metres). `cover`: how much wood stands there, 0 to 127, and 128 more where it is needle wood. */
-export type Square = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; lines: Float32Array };
+export type Square = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; lines: Float32Array; /** From METRE down, where its layers are known. */ layers?: Layers; /** How deep a bed goes under the old ground, and how high it lies over the water (`bed.ts` dig). */ cut?: Float32Array; up?: Float32Array };
 
 export type Node = {
   g: number; f: number; i: number; j: number; name: string; /** Its square: name, level, place. */ square: string; l: number; si: number; sj: number; parent: Node | null; kids: Node[] | null;
@@ -67,7 +69,7 @@ export type Pick = { node: Node; far: number; part: number };
  * Which nodes are drawn, near ones first, and which are missing. `ready(node)`: its corners and its skin are on the card. A node gives way to its kids once it has itself wholly risen, and stands in, quarter by quarter, for
  * those that aren't ready. So what comes late is coarse for a moment, and nothing round it changes. `held`: kids beside one that is still missing; they wait with rising. What lies just past the picture's edge is asked for too.
  */
-const PAST = 0.12;
+const PAST = 0.2;
 export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepest: number, ready: (n: Node) => boolean, drawn: Pick[], missing: Pick[], held: Set<Node> | null = null): void {
   drawn.length = 0; missing.length = 0; held?.clear(); let past = -1;
   const re = Math.sqrt(dot(eye.at, eye.at)), halfW = (eye.w / 2) * eye.cell, halfH = (eye.h / 2) * eye.cell, base = RADIUS - 12000;
@@ -79,17 +81,23 @@ export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepes
     const tall = eye.tall, flat = (n.hx * n.hx + n.hy * n.hy) / (2 * RADIUS), low = n.low * tall - flat, hz = (n.high * tall - low) / 2, r = RADIUS + low + hz;
     for (let c = 0; c < 3; c += 1) V[c] = n.mid[c] * r - eye.at[c];
     past = -1; let out = 0; for (const p of planes) out = Math.max(out, -dot(V, p) - (n.hx * Math.abs(dot(n.ea, p)) + n.hy * Math.abs(dot(n.eb, p)) + hz * Math.abs(dot(n.mid, p))));
-    if (out > 0 && out > PAST * (Math.sqrt(dot(V, V)) - n.wide)) return -1;
+    if (out > 0 && out > PAST * Math.max(Math.sqrt(dot(V, V)), n.wide)) return -1;
     if (n.g > 1) { const over = Math.acos(Math.min(1, Math.max(-1, dot(n.mid, eye.at) / re))) - Math.sqrt(n.hx * n.hx + n.hy * n.hy) / RADIUS, top = Math.acos(Math.min(1, base / (RADIUS + Math.max(0, n.high) * tall))); if (over > eyeSees + top) return -1; }
     const x = Math.max(0, Math.abs(dot(V, n.ea)) - n.hx), y = Math.max(0, Math.abs(dot(V, n.eb)) - n.hy), z = Math.max(0, Math.abs(dot(V, n.mid)) - hz);
     const far = Math.sqrt(x * x + y * y + z * z);
     if (out > 0) { past = far; return -1; }
     return far;
   };
+  /** What lies just past the edge is asked for as deep as it will be wanted, so that it is whole when it comes into the picture. */
+  const beyond = (n: Node): void => {
+    if (n.g >= deepest * 2 + 2 || missing.length > 400) return; nearest(n); if (past < 0 || past >= splitAt(n.wide, eye.cell, stepCells)) return;
+    for (const k of kidsOf(n)) { const far = nearest(k); if (ready(k)) { if (far < 0) beyond(k); } else if (far >= 0 || past >= 0) missing.push({ node: k, far: (far >= 0 ? far : past) + 1e9, part: -1 }); }
+  };
   const walk = (n: Node, far: number): void => {
     if (n.g < deepest * 2 + 2 && far < splitAt(n.wide, eye.cell, stepCells)) {
       const kids = kidsOf(n), at = [0, 0, 0, 0]; let lack = false;
       for (let k = 0; k < 4; k += 1) { at[k] = nearest(kids[k]); if (ready(kids[k])) continue; if (at[k] >= 0) { missing.push({ node: kids[k], far: at[k], part: -1 }); lack = true; } else if (past >= 0) missing.push({ node: kids[k], far: past + 1e9, part: -1 }); }
+      for (let k = 0; k < 4; k += 1) if (at[k] < 0 && ready(kids[k])) beyond(kids[k]);
       if (n.risen >= 1) { for (let k = 0; k < 4; k += 1) if (at[k] >= 0) { if (!ready(kids[k])) drawn.push({ node: n, far, part: k }); else { if (lack) held?.add(kids[k]); walk(kids[k], at[k]); } } return; }
     }
     drawn.push({ node: n, far, part: -1 });
