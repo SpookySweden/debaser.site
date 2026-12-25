@@ -8,7 +8,7 @@
 import { ABOVE, CHANCE, CORNER_TEXELS, PROGRAMS, SKIN, chancePairs, lakePrograms } from './words';
 import { Choice } from './choose';
 import { sideOf, type LandHelpers } from './land-helper';
-import { Ahead, Programs, type Program, type Use } from './programs';
+import { Ahead, Bites, Programs, type Program, type Use } from './programs';
 import type { Near } from './near';
 import type { Drawer, Hand } from './hand';
 import { PAPER_FROM, PAPER_LEVELS, RIVERS, paleOf, through, toLine } from './paper';
@@ -209,7 +209,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   private laid: number | null = 0;
 
   /** Asks the programs still out whether they are done. False: some without which no land can be drawn aren't. */
-  private awake(): boolean { const c = this.card; if (c === null) return false; c.programs.look(); this.lay(c); this.tryClose(c.gl); if (this.rocky?.ready === false) this.rocky.look(this.usedAt); else this.near?.rocks?.look((name) => (c.own === null ? null : (this.near as Near).usedAt(name, { into: c.own.m, w: c.own.w, h: c.own.h }))); return c.programs.has(NEEDED); }
+  private awake(): boolean { const c = this.card; if (c === null) return false; c.programs.look(); this.lay(c); this.tryClose(c.gl); this.bites.picture(); this.bites.uses = this.closeReady; if (this.laid !== null || typeof this.closeAt === 'object') { /* (the stores first, and nothing while the card is at the first use of `close`) */ } else if (this.rocky?.ready === false) this.rocky.look(this.usedAt); else this.near?.rocks?.look((name) => (c.own === null ? null : (this.near as Near).usedAt(name, { into: c.own.m, w: c.own.w, h: c.own.h }))); return c.programs.has(NEEDED); }
   /**
    * THE FIRST USE OF `close` COUNTS AS WELL as its making: a card may put a program together only when it is drawn with. So it draws one cell of nothing as soon as it is there, and no ground is made with it before the card says that this is done.
    * (A card that can't say when a program is ready is waited for as ever: there it counts at once.)
@@ -229,17 +229,17 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   get ready(): boolean { return this.card !== null && this.card.programs.has(NEEDED); }
   /** Can a square's skin be made just now? (The ground at one's feet has the longest program: until it is done such a square waits, and the one over it is drawn, as for any that is late.) */
   bakes(S: Square): boolean { return this.card !== null && (S.layers === undefined ? this.card.P.skin !== undefined : this.closeReady); }
-  /** The second programs (`lake-words.ts`), for land that a rock or a lake touches: asked for when the first rock rises, or beforehand by whoever takes the rock in hand; they come in the background like all others (`programs.ts`). Until one is there such a piece is drawn by the dig's or the plain one: the rock stands, its blocks and the lake's water come with it. */
+  /** The second programs (`lake-words.ts`), for land that a rock or a lake touches: asked for in orbit already by whoever has the hand's keys, or when the first rock rises; they come in the background like all others, a bite at a time (`programs.ts`). Until one is there such a piece is drawn by the dig's or the plain one: the rock stands, its blocks and the lake's water come with it. */
   private rocky: Ahead | null = null;
-  readyRocks(gl: WebGL2RenderingContext): void { if (this.rocky === null || this.rocky.gl !== gl) { const { land, cast, paper } = lakePrograms(); this.rocky = new Ahead(gl, 'rocks', { land, cast, paper }, ['dug', 'castDug'], (name) => this.card?.P[name]); } this.near?.readyRocks(gl); }
+  /** What is made beforehand for the hand, here and in `hand-keys.ts`, a bite in so many pictures. */
+  readonly bites = new Bites(LAYS);
+  readyRocks(gl: WebGL2RenderingContext): void { if (this.rocky === null || this.rocky.gl !== gl) { const { land, cast, paper } = lakePrograms(); this.rocky = new Ahead(gl, 'rocks', { land, cast, paper }, this.bites, ['dug', 'castDug'], (name) => this.card?.P[name]); } this.near?.readyRocks(gl, this.bites); }
   /** Where each of them will be drawn with: the picture itself, the map's (no edges smoothed), the sun's square. */
-  private readonly usedAt = (name: string): Use | null => { const c = this.card, own = c?.own ?? null; if (c === null || own === null) return null; const { gl } = c, go = (): void => gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1), sun = name.startsWith('cast'); if (sun) { const S = this.near?.shade ?? null; return S === null ? { into: own.m, w: own.w, h: own.h, corners: c.mesh, go } : S.usedAt(c.mesh, go); } return { into: name === 'paper' ? own.u.f : own.m, w: own.w, h: own.h, corners: c.mesh, go }; };
-  /** Is the card just putting one of these together? Then no picture can come, and whoever shows them keeps the last. */
-  busyWithRocks(): boolean { return this.rocky?.through() === true || this.near?.rocks?.through() === true; }
+  private readonly usedAt = (name: string): Use | null => { const c = this.card, own = c?.own ?? null; if (c === null || own === null) return null; const { gl } = c, go = (): void => gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1), sun = name.startsWith('cast'); if (sun) { const S = this.near?.shade ?? null; if (S === null && this.near !== null && this.near.shadows) return null; /* (There will be a square: until then this one waits.) */ return S === null ? { into: own.m, w: own.w, h: own.h, corners: c.mesh, go } : S.usedAt(c.mesh, go, gl); } return { into: name === 'paper' ? own.u.f : own.m, w: own.w, h: own.h, corners: c.mesh, go }; };
   /** The dig's own two for a piece with rock in it, until the rocks' are there: only once they have been drawn with. */
   private dugFor(name: 'dug' | 'castDug', laked: boolean): Program | undefined { const P = this.card?.P[name]; return this.rocky === null || this.rocky.done[name] !== undefined ? P : laked ? undefined : P; }
-  /** Is all of it there? (For whoever watches; nobody has to wait.) */
-  get rocksReady(): boolean { return this.rocky?.ready === true && this.near?.rocks?.ready !== false; }
+  /** Is all of it there? Whoever says that a rock can be raised asks this first. */
+  get rocksReady(): boolean { return this.rocky?.ready === true && (this.near === null || this.near.rocks?.ready === true); }
   /** One of them, if it is done. */
   private rock(gl: WebGL2RenderingContext, name: 'land' | 'cast' | 'count' | 'paper'): Program | undefined { this.readyRocks(gl); if (name === 'count') { this.counts ??= new Programs(gl, 'rocks', [['count', lakePrograms().count]]); this.counts.look(); return this.counts.done.count; } return (this.rocky as Ahead).done[name]; }
   /** (Only the bench counts looks.) */

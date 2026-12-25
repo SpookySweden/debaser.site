@@ -6,7 +6,7 @@
 import { BALLS, CallUp, cutTiles, LEAVES, margin, PEBBLES, SLOTS, TUFTS, TWIGS, WOOD, type Cut, type Lot, type Rung, type Sight } from './call-up';
 import { BALL, BLADES, LEAF, NEAR_PROGRAMS, drained, drowned } from './near-words';
 import type { Far } from './far';
-import { Ahead, linked, told, type Program, type Use } from './programs';
+import { Ahead, linked, told, type Bites, type Program, type Use } from './programs';
 import { FEW, Shade, places, thrownBack, type Drawn, type Way } from './shade';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look, Source } from './round';
@@ -154,10 +154,10 @@ export class Near {
   wets(eye: Eye): boolean { const f = this.face(eye); return f !== null && Math.hypot(f[0], f[1], f[2]) < f[3] + 500; }
   /** The programs for a river that a rock holds back and for trees that stand in a lake: asked for with the land's own (`Round.readyRocks`), in the background. Until one is there the river, or the tree, is drawn as ever. */
   rocks: Ahead | null = null;
-  readyRocks(gl: WebGL2RenderingContext): void { if (this.rocks === null || this.rocks.gl !== gl) this.rocks = new Ahead(gl, 'near', { held: drained(), ...drowned() }); }
+  readyRocks(gl: WebGL2RenderingContext, bites: Bites): void { if (this.rocks === null || this.rocks.gl !== gl) this.rocks = new Ahead(gl, 'near', { held: drained(), ...drowned() }, bites); }
   /** Where each of them will be drawn with. */
-  usedAt(name: string, own: Pick<Use, 'into' | 'w' | 'h'>): Use | null { const c = this.card; if (c === null) return null; const { gl } = c, leaf = name.startsWith('leaf'), corners = name === 'held' ? c.face : leaf ? c.leaves : c.plain, go = name === 'held' ? (): void => gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0) : leaf ? (): void => gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1) : (): void => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1); return name.endsWith('SD') ? (this.shade?.usedAt(corners, go) ?? null) : { ...own, corners, go }; }
-  private held(gl: WebGL2RenderingContext, name = 'held'): boolean { this.readyRocks(gl); const p = (this.rocks as Ahead).done[name]; if (p === undefined) return false; (this.card as NonNullable<Near['card']>).P[name] = p; return true; }
+  usedAt(name: string, own: Pick<Use, 'into' | 'w' | 'h'>): Use | null { const c = this.card; if (c === null) return null; const { gl } = c, leaf = name.startsWith('leaf'), corners = name === 'held' ? c.face : leaf ? c.leaves : c.plain, go = name === 'held' ? (): void => gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, 0) : leaf ? (): void => gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1) : (): void => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1); return name.endsWith('SD') ? (this.shade?.usedAt(corners, go, gl) ?? null) : { ...own, corners, go }; }
+  private held(gl: WebGL2RenderingContext, name = 'held'): boolean { const p = this.rocks?.gl === gl ? this.rocks.done[name] : undefined; if (p === undefined) return false; (this.card as NonNullable<Near['card']>).P[name] = p; return true; }
   /** ...drawn over the picture so far, `under` (its cells, its depth). */
   water(gl: WebGL2RenderingContext, eye: Eye, look: Look, under: readonly WebGLTexture[]): void {
     const c = this.card, w = this.things.water; if (c === null || w === undefined || c.faces === null) return; const lakes = this.hand?.lakes ?? null; const back = lakes !== null && this.held(gl); const o = this.use(gl, back ? 'held' : 'water', eye, look, 0); if (back) lakes.tell(gl, o.at, null, 4); const E = this.eyeHere;

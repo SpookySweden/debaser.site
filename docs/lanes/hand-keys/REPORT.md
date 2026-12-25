@@ -4,10 +4,38 @@
 
 **Kept:** the page without the key, cell for cell and file for file; the flight, the bank, the walk. **Better:** the hand's keys are called. Whoever knows nothing finds them, and a rock across a river makes a lake that one watches grow and finds again from seven kilometres up.
 
+## FIRST ROCK (second session, 25 December): no standstill as the words come. For whoever flies it
+**What was wrong, and is now so:**
+| | Before (02df50821) | Now |
+|---|---|---|
+| The ring's program | made at its first drawing and asked at once: 407 to 648 ms on the small chip | made in the background like all others, asked nothing before the card says that it is done |
+| The rocks' programs | asked for all together as one came to rest, the picture left out until each was through | from orbit on, a bite in every six pictures: one handed over, or one used for the first time. **No picture is left out for them any more** |
+| The words | came at rest, whether R worked or not | come when ring and rocks can both be drawn: R raises in the very next picture |
+| R before that | swallowed | kept: the rock comes as soon as it can, for as long as R was held. So does an R pressed and let go between two pictures |
+
+**In what order:** the ground's stores (main's), the land's own longest program (`close`) to its end, then `dug` and `castDug` (made with the land, never drawn with), the ring, the rocks' three, the near things' five. First uses wait for `close`: the card had no hands free for two. Handed over they are meanwhile.
+**If somebody is quicker than that** (straight down in the first seconds) the bites go on in the fall and at rest, and the words come later. That is the price of point 1; an early R is kept.
+**What could not be used early before:** what throws shadows needs the sun's squares, which were laid out only low down. They are laid out for it now. The near things come some 80 pictures after the land; whoever needs them waits until then. On another living world than the prepared one the ring alone is made only when one is low.
+
+**Proved** (`node Temp/check-hand-keys.cjs`, `node Temp/check-fly-the-land.cjs`), straight down from a page just opened, on a card that is lent the words for "done":
+| Claim | Now | The files of 02df50821 | Planted |
+|---|---|---|---|
+| WORDS: all is there as the words come, R raises | in the next picture; 0 of 130 pictures left out | R never raises; 13 of 37 left out | the words not waiting: red |
+| EARLY: R let go before the words; then between two pictures | 1 rock; 2 | 0; 0 | an early R not kept: 0 |
+| HAND (with FIRST in `check-fly-the-land`): questions to a program not yet done, the hand at rest | 0 of 31 programs | 2, both the ring's | |
+| FIRST (`check-hand-keys`), three goes | R held 103 to 109 ms, let go 154 to 236; coming to rest 748 to 796 (it was 6 to 14 s) | | asked for at the first rock only: no words, no rock |
+| FIRST (`check-fly-the-land`), three goes | 117 to 133 ms until 3 s after the land is there | | |
+| PAGE, the real page, mouse and keyboard | holds; an R tapped while one still walks gives its rock | | the keys' one call left out: 0 rocks |
+
+LINE, LAKE, SAME and QUIET (without the key: main's, cell for cell and file for file) were still running over this commit as it was pushed; the next push says how they came out. Types and lint pass.
+
+**Not known here, only a real card can say:** how long a bite is. On the card this container imitates the first use of the rocks' `land` alone holds a picture for some 5 s, five others 0.3 to 0.6, `dug` 1.3; and that of `close`, which is `main`'s and older than all this, some 15 s in orbit (FIRST doesn't count it: its clock ends inside it). An imitated card puts a program together on the processor, so none of it says anything about the small chip, where the first uses were measured at 16 to 80 ms (`dug` 859 once in three, and `close` may then have been in its way).
+**Where to look if a flight is red:** the one constant is `LAYS` in `round.ts` (pictures between two bites); which program it was, by the lengths in `FEEDBACK.md` (the ring's is the short one with `uInk`).
+
 ## What isn't right
-1. **NO REAL CARD HAS DRAWN THIS.** Please time, on the small chip: how long the picture stands as one comes to rest for the first time (point 2), and a picture with three rocks and their lake (the lake's own lane has a measuring page).
-2. **As one first comes to rest low down the last picture stays until the card has the programs for rocks:** 7 to 9 seconds on the card this container imitates. The page itself goes on and hears the keys; only the picture, clouds too, stands. A real card should be far quicker, but that is not measured. It comes once, and not at the first rock. Whoever flies on in that moment sees the flight only when it is over. For one who comes back to rocks of the day before, it comes on the way down.
-3. **Just after a rock is let go single pictures stood for 222 to 267 ms** (the bar was 200); while it rises 120 to 174. The imitated card draws every picture in 75 to 170 of these; what is the page's own work is 38 ms at the most.
+1. **Not timed by me on a real card; the coordinator flew it on the small chip** (`FEEDBACK.md` on `main`, 20:29Z): the picture stands 40 to 180 ms as one first comes to rest and 35 to 141 while a rock rises. So points 2 and 3 are the imitated card's alone. **Open there: three rocks cost the card 6 to 11 ms a picture,** as much as all other ground together; asked for is 1.5.
+2. **The words may come a little late** for whoever flies straight down from a page just opened: they wait until R works (FIRST ROCK, above).
+3. **Just after a rock is let go single pictures stood for 184 to 226 ms** (the bar was 200); while it rises 121 to 168. The imitated card draws every picture in 75 to 170 of these; what is the page's own work is 30 ms at the most.
 4. **A long flat valley holds little:** where one lands, three rocks from 60 m up make puddles. From 450 to 650 m up, across one of the two rivers ahead, they make 25 to 35 m of water. The line doesn't say so.
 5. **Only the water goes by the faster time.** The day stands still at the prepared hour, as before; clouds and sky go on at their own pace.
 6. **The hurried time isn't kept.** After the page is shut the rocks are there again, and the water has gone on by the real clock from the moment the last rock was raised.
@@ -15,6 +43,9 @@
 8. **L lowers the ground** (a pit, sixty metres wide at the most). It works, but the line doesn't name it: one line, three things. It wasn't looked at anew here.
 9. The stream over the wall runs in corners where it leaves the rock, as in the lake's own lane.
 10. Under a phone's width there is no line (desktop first), and with motion switched off there is no such land at all.
+
+## Asked for next (`FEEDBACK.md` on `main`), not begun
+The rocks' cost · the words say where the lake is · the line of numbers at the top only when asked for · holding U goes on taking back · TAKE EVERYTHING BACK. And join `main` first: two faults of mine were mended there in review and are not in this branch: with the hand out ESC was taken from somebody typing in a field, and flying far out while the card was at the rocks' programs could show sky where the planet is.
 
 ## How it behaves
 | | |
@@ -41,17 +72,19 @@ On a card that makes its programs in the background, and that is every real one,
 |---|---|---|
 | PAGE: real page, real mouse and keyboard, rocks counted in the browser's own store | R: 1 rock; by the mouse: 2, wider by the wheel; U: 1; the wheel and ESC fly nowhere with the hand out; T and M do nothing; walking hides the line | the one call left out: 0 rocks, by R and by the mouse |
 | LINE | not from 20 km, there at rest, 0 of 10 looks in flight | everything counts as rest: 10 of 10 |
-| LAKE, on a card that says when a program is done | water in 8 of 100 cells of the valley on the first day, 88 after twenty | the fault above: 1 |
-| FIRST, three goes | R held: 128, 120, 174 ms; let go: 267, 222, 245 | programs asked for at the first rock: over 1,200 |
+| LAKE, on a card that says when a program is done | water in 9 of 100 cells of the valley on the first day, 88 after twenty | the fault above: 1 |
+| FIRST, three goes | R held: 150, 168, 121 ms; let go: 219, 226, 184 (its bar there is 300, not 200: point 3) | programs asked for at the first rock: 879 |
 
 | Off is `main` | |
 |---|---|
 | SAME (`check-fly-the-land.cjs`) | 1,008 pictures of six journeys, 0 differ in any cell; planted: 154 of 168 |
-| QUIET | the one switch file, no thread, no hand; planted: 42 files |
+| QUIET | the switch and its sender alone, no thread, no hand; planted: 44 files |
 
+**The neighbours' checks, over the join with `main` (5c3b8493a):** The flight's (`check-fly-the-land.cjs`): FIRST (167, 162, 155 ms) and LAND with its faults hold; BENCH holds at all five heights (0.00 cells of 100; the hand there, its ring not drawn). The lake's (`check-hand-lake.cjs`): seven of nine hold; RIVER (10 m, known) and NOBODY (its count of two pits) are red, and as red without my change. The dig's (`check-dig.cjs`, before that join): PIT, HEAP, SAME, HELPED and LONG hold; AWAY and SUN are red with the very same numbers on `main`; TREE can't run in this container (a file of the bench's trees is missing), on `main` neither. FIVE, FALL, LOW, HELP, BACK, DRY, FILL, TREE2 and LOST weren't run, nor the board's ten views.
+`npm run verify` passes on the fleet, over that same join.
 
-## The pictures (on the branch claude/hand-keys only)
-`films/hand-keys.mp4`, some 26 seconds: down by the wheel, three rocks by R, F held for eight seconds until the lake runs over, up to seven kilometres, and U three times. `stills/strip.png`: its moments. By `Temp/hand-keys/film.cjs`: the real page, a real mouse and keyboard; paced, for the machine is slow (one picture is let go when the last has been taken). The strip was looked at by the shipper (2026-12-25).
+## The pictures (on this branch only)
+`films/hand-keys.mp4`, 25.7 seconds: down by the wheel, three rocks by R, F held for eight seconds and a half until the lake runs over, up to seven kilometres, and U three times. `stills/strip.png`: its moments. By `Temp/hand-keys/film.cjs`: the real page, a real mouse and keyboard; paced, for the machine is slow (one picture is let go when the last has been taken). Looked at in full size: the frames of the file at 3, 4, 13.5, 17.5 and 25.6 seconds and single pictures before it; not every one of the 772.
 
 ## Lines in the line's own files (`terrain/round/`), for its keeper
 | File | What | Why |

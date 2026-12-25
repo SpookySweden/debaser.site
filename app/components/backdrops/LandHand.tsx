@@ -38,7 +38,9 @@ export default function LandHand() {
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       const what = LETTERS[event.key.toLowerCase()];
-      if (what === undefined || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !handLine().shown) return;
+      if (what === undefined || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      // (R pressed before the words are there isn't lost: the rock comes as soon as it can.)
+      if (!handLine().shown && !(handLine().waits && what === 'raise')) return;
       if (event.target !== document.body && !(event.target instanceof Element && strip.current?.contains(event.target) === true)) return;
       // (Whoever else on the page wanted this letter has it: the beat box plays on some. Asked once everybody has heard it.)
       let up = false;

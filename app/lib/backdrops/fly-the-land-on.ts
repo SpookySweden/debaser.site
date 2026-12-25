@@ -231,11 +231,11 @@ export function makeHand(key: LandKey, say: (words: string) => void, line: (says
   const hands = (SEEN.hands = new LandKeys(line, () => boot?.startWater ?? null)); let pointer: { x: number; y: number } | null = null, where: HandPlace | null = null;
   const drawn = (gl: WebGL2RenderingContext, drawer: Round, it: Eye): void => {
     const own = on === prepared; if (where === null && source !== null) where = own ? (place === null ? null : { at: place.at, high: place.height, name: 'the prepared world' }) : (it.up ?? 0) < REACH ? handPlace(source, it) : null;
+    // (WHAT ROCKS ARE DRAWN WITH IS MADE FROM ORBIT ON, a bite at a time: as soon as the land lies there, and long before anybody comes to rest over it.)
+    if (ready && come >= 1) drawer.readyRocks(gl);
     if (ready && source !== null && where !== null) hands.step(gl, drawer, source, it, gone, where, !own || drawer.near !== null, pointer);
-    drawer.prepare(gl, it, gone); if (ready && come >= 1 && drawer.busyWithRocks()) { stays = true; return; } drawer.draw(gl, it); if (ready) hands.draw(gl, it);
+    drawer.prepare(gl, it, gone); drawer.draw(gl, it); if (ready) hands.draw(gl, it);
   };
-  /** The card has just been given a program for rocks to put together: this picture isn't made, the last one stays. */
-  let stays = false;
   const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   /** The new land comes over today's by the patch: how much of it there is (0 to 1), and which cells go first. */
   /**
@@ -385,7 +385,6 @@ export function makeHand(key: LandKey, say: (words: string) => void, line: (says
     const picture = lastHand(empty, (gl) => { its = gl; try { clock.card(gl, () => drawn(gl, drawer, it)); } catch (e) { failed = e instanceof Error ? e.message : String(e); } }, null), gl = its as WebGL2RenderingContext | null;
     if (picture === null && !CARE.waits) give('NO GRAPHICS CARD FOR THE NEW GROUND'); else if (failed !== null) give(`THE CARD WOULD NOT DRAW THE NEW GROUND (${String(failed).slice(0, 60)})`);
     if (dead || picture === null || gl === null) return false;
-    if (stays) { stays = false; return false; } // (The card was at a program for rocks and has drawn nothing: the small ball, not a hole in the sky.)
     if (!ready) { drew(drawer); return false; } come = SEEN.come = 1; // (The small ball is the same one: from it to the card's nothing need come by the patch.)
     if (bytes.length < wide * tall * 4) bytes = new Uint8Array(wide * tall * 4);
     clock.read(() => gl.readPixels(x0, h - y1, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, bytes));
@@ -498,14 +497,11 @@ export function makeHand(key: LandKey, say: (words: string) => void, line: (says
       const it = eye, drawer = round, owed = owes; eye = null; owes = false;
       if (dead || it === null || drawer === null) return owed ? 'again' : 'old';
       if (!owed && !ready && !rested()) return 'old';
-      // (THE CARD IS AT A PROGRAM FOR ROCKS, asked for as one came to rest: the last picture stays, for the next would only wait behind it, and this thread with it. Keys are heard all the while.)
-      if (owed && drawer.busyWithRocks()) return 'shown';
-      let failed: string | null = null; stays = false;
+      let failed: string | null = null;
       const picture = lastHand(image, (gl) => { try { clock.card(gl, () => drawn(gl, drawer, it)); } catch (e) { failed = e instanceof Error ? e.message : String(e); } }, null);
       // (No card is told by the door's own silence; one still making its first program is waited for.)
       if (picture === null && !CARE.waits) give(SEEN.land ? 'THE GRAPHICS CARD WAS LOST' : 'NO GRAPHICS CARD FOR THE NEW GROUND'); else if (failed !== null) give(`THE CARD WOULD NOT DRAW THE NEW GROUND (${String(failed).slice(0, 60)})`);
       if (dead || picture === null) return owed ? 'again' : 'old';
-      if (stays && owed) return 'shown';
       if (!owed && !ready) { drew(drawer); return 'old'; }
       // (BY THE PATCH: what stood there, and over it the cells of the new one whose turn has come.)
       if (!owed) { SEEN.come = come = Math.min(1, come + gone / COMES); context.putImageData(image, 0, 0); patches.lay(context, picture, come); SEEN.land = true; SEEN.pictures += 1; return 'shown'; }

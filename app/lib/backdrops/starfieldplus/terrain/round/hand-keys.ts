@@ -7,6 +7,7 @@ import { Hand, type Stroke } from './hand';
 import { rounded, type HandStore } from './hand-store';
 import { Lakes } from './lakes';
 import { ROCK } from './raise';
+import { Ahead } from './programs';
 import type { Round } from './round';
 import { RADIUS, dot, type Eye, type Square, type Three } from './squares';
 
@@ -20,6 +21,7 @@ const RING = 96;
 /** A pit is dug a stroke at a time, so many a second, each so deep against its width. */
 const PITS = 6, PIT = 0.06;
 const HEAD = '#version 300 es\nprecision highp float;\n';
+const RINGS = { ring: [`${HEAD}layout(location = 0) in vec3 a; uniform mat3 uLook; uniform vec2 uLens; void main() { vec3 v = uLook * a; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, 0, v.z); }`, `${HEAD}uniform vec3 uInk; out vec4 o; void main() { o = vec4(uInk, 1); }`] } as const;
 
 export class HandKeys {
   /** The hand is out: only then does anything here cost anything. */
@@ -34,7 +36,7 @@ export class HandKeys {
   private rising: { x: number; y: number; up: number } | null = null;
   private wait = 0;
   private now = 0;
-  private ring: { gl: WebGL2RenderingContext; p: WebGLProgram; at: Record<string, WebGLUniformLocation | null>; v: WebGLVertexArrayObject; b: WebGLBuffer } | null = null;
+  private ring: { gl: WebGL2RenderingContext; made: Ahead; v: WebGLVertexArrayObject; b: WebGLBuffer } | null = null;
   /** `raw`: the land as nobody touched it. `store`, `place`: where strokes are kept, and under what name (`hand-store.ts`). */
   private readonly raw: (l: number, f: number, i: number, j: number) => Square | null;
   constructor(private readonly round: Round, raw: (l: number, f: number, i: number, j: number) => Square | null, private readonly at: Three, private readonly high: number, private readonly store: HandStore | null = null, private readonly place = '') { this.raw = (l, f, i, j) => (l > 8 ? null : raw(l, f, i, j)); /* (To point, land of 1.5 m a sample is fine enough; finer squares would be made for it all along the way.) */ }
@@ -81,14 +83,19 @@ export class HandKeys {
     if (!this.on) return ''; const wide = Math.round(this.half * 2), s = this.rising, says = this.lake(), lake = says === '' ? '' : ` · ${says}`;
     return `${name.raise} RAISE ROCK${s === null ? '' : ` ${s.up.toFixed(0)} M`} · ${name.lower} LOWER · ${name.back} TAKE BACK · ${name.hurry} HURRY THE CLOCK · WHEEL ${wide} M WIDE${lake}`;
   }
+  /**
+   * THE RING'S PROGRAM IS MADE LIKE ALL OTHERS (`programs.ts`), beforehand and a bite at a time, and nothing is asked of it before the card says that it is done: asked at its first drawing, it held the page up for two thirds of a second.
+   * Once a picture, before that is made ready. True: it can be drawn. Until then there is no ring.
+   */
+  ready(gl: WebGL2RenderingContext): boolean {
+    if (gl.isContextLost()) return false;
+    if (this.ring === null || this.ring.gl !== gl) { const v = gl.createVertexArray() as WebGLVertexArrayObject, b = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(RING * 3), gl.STREAM_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); gl.bindVertexArray(null); this.ring = { gl, made: new Ahead(gl, 'hand', RINGS, this.round.bites), v, b }; }
+    const { made, v } = this.ring; if (!made.ready) made.look(() => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { into: null, w: 1, h: 1, corners: v, go: () => gl.drawArrays(gl.LINES, 0, 2) }; }); return made.ready;
+  }
   /** The ring, over the picture that is there. */
   draw(gl: WebGL2RenderingContext, eye: Eye): void {
-    if (!this.on || this.aim === null || gl.isContextLost()) return; const hand = this.hand(), [e, n, u] = hand.frame, c = this.rising ?? this.aim, V = new Float32Array(RING * 3); let z = this.aim.z;
+    if (!this.on || this.aim === null || !this.ready(gl) || this.ring === null) return; const hand = this.hand(), [e, n, u] = hand.frame, c = this.rising ?? this.aim, V = new Float32Array(RING * 3); let z = this.aim.z;
     for (let k = 0; k < RING; k += 1) { const a = (k / RING) * 2 * Math.PI, x = c.x + this.half * Math.cos(a), y = c.y + this.half * Math.sin(a), g = hand.heightAt(x, y, this.raw, POINTS); if (g !== null) z = g.z; const p = [0, 1, 2].map((i) => u[i] + (x * e[i] + y * n[i]) / RADIUS), l = Math.hypot(...p), r = RADIUS + (z + 0.25) * eye.tall; for (let i = 0; i < 3; i += 1) V[k * 3 + i] = (p[i] / l) * r - eye.at[i]; }
-    if (this.ring === null || this.ring.gl !== gl) {
-      const p = gl.createProgram() as WebGLProgram; for (const [kind, text] of [[gl.VERTEX_SHADER, `${HEAD}layout(location = 0) in vec3 a; uniform mat3 uLook; uniform vec2 uLens; void main() { vec3 v = uLook * a; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, 0, v.z); }`], [gl.FRAGMENT_SHADER, `${HEAD}uniform vec3 uInk; out vec4 o; void main() { o = vec4(uInk, 1); }`]] as const) { const s = gl.createShader(kind) as WebGLShader; gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
-      gl.linkProgram(p); const v = gl.createVertexArray() as WebGLVertexArrayObject, b = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); this.ring = { gl, p, v, b, at: Object.fromEntries(['uLook', 'uLens', 'uInk'].map((q) => [q, gl.getUniformLocation(p, q)])) };
-    }
-    const { p, v, b, at } = this.ring, { right: R, down: D, ahead: A } = eye, busy = this.rising !== null; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(p); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, V, gl.STREAM_DRAW); gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], A[0], R[1], D[1], A[1], R[2], D[2], A[2]]); gl.uniform2f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell)); gl.uniform3f(at.uInk, busy ? 1 : 0.96, busy ? 0.78 : 0.94, busy ? 0.3 : 0.86); gl.drawArrays(busy ? gl.LINE_LOOP : gl.LINES, 0, RING); gl.bindVertexArray(null);
+    const { made, v, b } = this.ring, { p, at } = made.done.ring, { right: R, down: D, ahead: A } = eye, busy = this.rising !== null; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(p); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, V, gl.STREAM_DRAW); gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], A[0], R[1], D[1], A[1], R[2], D[2], A[2]]); gl.uniform2f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell)); gl.uniform3f(at.uInk, busy ? 1 : 0.96, busy ? 0.78 : 0.94, busy ? 0.3 : 0.86); gl.drawArrays(busy ? gl.LINE_LOOP : gl.LINES, 0, RING); gl.bindVertexArray(null);
   }
 }

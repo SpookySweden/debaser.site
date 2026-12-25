@@ -158,8 +158,8 @@ export class Shade {
     }
     [c.shade[0], c.shade[1], c.shade[0], c.shade[1]].forEach((t, k) => { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.bindSampler(8 + k, k < 2 ? c.compare : c.raw); }); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.roof.texture); gl.activeTexture(gl.TEXTURE0);
   }
-  /** Where a program that throws a shadow is drawn with (`programs.ts`, Use): the near square's own spare layer, with nothing but depth. Null: there are no squares yet. */
-  usedAt(corners: WebGLVertexArrayObject, go: () => void): Use | null { const c = this.card; if (c === null) return null; const { gl } = c, layer = [0, 1, 2].find((l) => l !== this.near.now?.layer && l !== this.near.was?.layer) ?? 0; gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, c.shade[0], 0, layer); return { into: c.frame, w: this.near.size, h: this.near.size, corners, go }; }
+  /** Where a program that throws a shadow is drawn with (`programs.ts`, Use): the near square's own spare layer, with nothing but depth. (They are laid out for it, if nobody has come near yet.) */
+  usedAt(corners: WebGLVertexArrayObject, go: () => void, gl: WebGL2RenderingContext): Use { const c = this.start(gl), layer = [0, 1, 2].find((l) => l !== this.near.now?.layer && l !== this.near.was?.layer) ?? 0; gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, c.shade[0], 0, layer); return { into: c.frame, w: this.near.size, h: this.near.size, corners, go }; }
   /** Nothing of it is left bound. */
   clear(gl: WebGL2RenderingContext): void { for (let k = 0; k < 6; k += 1) { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(k < 5 ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, null); gl.bindSampler(8 + k, null); } gl.activeTexture(gl.TEXTURE0); }
 }
