@@ -23,8 +23,10 @@ function seen({ w, h, bins, vol }, { glow = 2, takes = 0, of = 8, more = 1, shea
   return { w, h, mass, heat, left };
 }
 const at = (list, k) => { const s = Float32Array.from(list).sort(); return k.map((q) => s[Math.min(s.length - 1, Math.floor(q * s.length))]); };
-function paint(depth, slices, how = {}) {
-  const { w, h, mass, heat, left } = seen(slices, how), cells = w * h, thin = how.thin ?? run(THIN, depth), thick = how.thick ?? run(THICK, depth), px = new Float32Array(cells * 3), by = how.by ?? 1; for (let i = 0; i < cells; i++) mass[i] *= by;
+/** A picture's matter and heat inked as the originals were. */
+const ink = (depth, p, how = {}) => paint(depth, { gal: [], bins: 1 }, how, { ...p, left: new Float32Array(p.w * p.h).fill(1) });
+function paint(depth, slices, how = {}, was = null) {
+  const { w, h, mass, heat, left } = was ?? seen(slices, how), cells = w * h, thin = how.thin ?? run(THIN, depth), thick = how.thick ?? run(THICK, depth), px = new Float32Array(cells * 3), by = how.by ?? 1; for (let i = 0; i < cells; i++) mass[i] *= by;
   const dim = run(DIM, depth), shine = depth < 3 ? 0 : run(SHINE, depth), about = soft(mass, w, h, 1), [cold, hot, tops] = how.heats ?? at(heat, [0.25, 0.997, 0.9995]).map((v) => Math.log2(v + 1e-12)), top = 2 ** tops, gas = new Float32Array(cells);
   for (const [a, b, r] of [[0.015, 0.06, 0.0022], [0.06, 0.25, 0.0055], [0.25, 1e9, 0.013]]) { const part = soft(mass.map((m, i) => (heat[i] >= a * top && heat[i] < b * top ? m : 0)), w, h, Math.round(r * w)); for (let i = 0; i < cells; i++) gas[i] += part[i]; }
   for (let i = 0; i < cells; i++) {
@@ -36,4 +38,4 @@ function paint(depth, slices, how = {}) {
   if (shine > 0) for (let j = 0; j < slices.gal.length; j += 5) { const i = slices.gal[j], T = (how.hide ?? 0) > 0 ? left[i * slices.bins + slices.gal[j + 1]] ** how.hide : 1, lit = clamp(0.1 * (slices.gal[j + 2] + 1e-5) ** -0.8 * shine) * T * slices.gal[j + 4]; if (lit < 0.004) continue; const old = 1 - clamp((how.burns ?? (depth <= 4 ? 0.45 : 0.45 + 0.21 * (depth - 4))) * (0.4 + 1.2 * slices.gal[j + 3]) / 0.9), ink = old < 0.35 ? mixed(BLUE, PALE, old / 0.35) : old < 0.7 ? mixed(PALE, AMBER, (old - 0.35) / 0.35) : mixed(AMBER, ROSE, (old - 0.7) / 0.3); for (let c = 0; c < 3; c++) px[i * 3 + c] = Math.min(255, px[i * 3 + c] + (ink[c] - 0.4 * px[i * 3 + c]) * lit); }
   return { w, h, d: Buffer.from(Uint8Array.from(px, Math.round)), mass, heats: { cold, hot, top: tops } };
 }
-module.exports = { seen, paint, soft, at };
+module.exports = { seen, ink, paint, soft, at };
