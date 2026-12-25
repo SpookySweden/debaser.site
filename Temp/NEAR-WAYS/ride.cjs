@@ -58,6 +58,9 @@ function cast() {
     const dot = fit[(n * 7919) % fit.length], state = enter(dot), g = state.galaxy;
     g.systems.slice(0, 320).forEach((s, k) => {
       if (s.planets.length < 3 || g.sb.how[k] !== 0) return;
+      // (Only one that is drawn now: so many of a galaxy's suns are lit at its age.)
+      const many = Number(D.galaxyValues(state, values).systems);
+      if (!K.at('starfieldplus/state').sunOn(g, k, Math.min(many, g.systems.length))) return;
       const clear = Math.min(1e9, ...g.holesBorn.map((o) => Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) / Math.max(1, o.r)));
       if (clear < 60) return;
       const sun = K.at('starfieldplus/sun-now').sunHere(g, k);
