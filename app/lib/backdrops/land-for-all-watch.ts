@@ -53,21 +53,24 @@ export function makeWatch(): LandWatch {
   /** The list as it came, and for which length of a universe; the last universe it was asked for; since when that length stands. */
   let list: unknown = null, minutes = 0, askedFor = NaN, since = 0;
   let one: HourWorld | null = null, first: Record<string, ArrayBuffer> | null = null, coming = false, refused = false, lastNear = 0;
-  let hand: AllHand | null = null, sent = false;
-  const none = mayNot();
-  const refuse = (why: string): void => { refused = true; WATCHED.refused = why; first = null; hand?.drop(); };
+  let hand: AllHand | null = null, sent = false, none = mayNot();
+  /** Today's ground for this universe; `forGood`: for every other as well. */
+  const refuse = (why: string, forGood = false): void => { refused = true; none ||= forGood; WATCHED.refused = why; first = null; hand?.drop(); };
   /** All of it let go; `sheet`: that too, for it is another universe's. */
   const letGo = (sheet: boolean): void => { first = null; WATCHED.held = false; hand?.drop(); if (sheet && hand !== null) { if (LAND.hand === hand) LAND.hand = null; hand = null; } };
   const fetchList = (n: number): void => {
     askedFor = n; const its = minutes; WATCHED.asked.push('index.json');
     fetch(indexAt(its)).then((r) => (r.ok ? r.json() : null)).then((got: unknown) => { if (its === minutes) list = got; }, () => undefined);
   };
-  /** The four files, once (and once more after they have been let go). */
+  /** The four files, once (and once more after they have been let go); none of them where there is no card to draw them with. */
   const fetchFirst = (its: HourWorld): void => {
-    coming = true; WATCHED.asked.push(...FIRST);
-    Promise.all(FIRST.map(async (f) => [f, await bytesOf(minutes, its, f)] as const)).then(
+    coming = true;
+    import('./last-hand').then(({ CARE }) => {
+      if (!CARE.here()) { refuse('no card', true); throw new Error('no card'); }
+      WATCHED.asked.push(...FIRST); return Promise.all(FIRST.map(async (f) => [f, await bytesOf(minutes, its, f)] as const));
+    }).then(
       (got) => { coming = false; if (one === its && !refused) { first = Object.fromEntries(got); WATCHED.held = true; } },
-      (e: unknown) => { coming = false; if (one === its) refuse(String(e)); },
+      (e: unknown) => { coming = false; if (one === its && !refused) refuse(String(e)); },
     );
   };
   const fetchMore = (its: HourWorld) => (name: string): Promise<ArrayBuffer> => { WATCHED.asked.push(name); return bytesOf(minutes, its, name); };
@@ -91,7 +94,7 @@ export function makeWatch(): LandWatch {
         if (LENGTHS.includes(minutes) && cosmos.u === 0 && now - since >= RULES.stood && askedFor !== n) fetchList(n);
         return;
       }
-      if (refused) return;
+      if (refused || hand?.wants === false) return;
       const near = (WATCHED.near = nearTo(state, one));
       // (Two minutes: from having been there; in its galaxy alone the four files wait as they came, and no longer once one has gone from that.)
       if (near === 'there' || (near === 'chosen' && hand?.holds !== true)) lastNear = now;

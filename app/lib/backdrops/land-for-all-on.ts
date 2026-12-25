@@ -32,13 +32,15 @@ export type AllHand = LandHand & {
   take: (first: Record<string, ArrayBuffer>) => void;
   /** Everything but the small sheet let go: threads, squares, all that lies on the card. */
   drop: () => void;
+  /** False: the card or a helper is gone, or the pictures were too slow on this visit: nothing is to be taken. */
+  readonly wants: boolean;
   /** Whether there is anything but that sheet. */
   readonly holds: boolean;
 };
 const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 /** Under the terrain camera the small ball stands in for land that has been let go and is on its way again, down to here (metres). */
 const STANDS_IN = 1.6e6;
-/** ONE COMES DOWN AT THE LANDING: over the land one is taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no lower than so much of the way that is left. */
+/** ONE COMES DOWN AT THE LANDING: over the land one is taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no lower than so much of the way that is left (and never so high that the orbit takes one back). */
 const GLIDES = 1.5, LOOKS_ROUND = 0.8, OFF = 0.7;
 /** How often the pictures were too slow in this session, over all worlds. */
 let slowVisits = 0;
@@ -58,7 +60,7 @@ const turnedBy = (v: ArrayLike<number>, a: Three, w: number): Three => {
 const cross = (a: ArrayLike<number>, b: ArrayLike<number>): Three => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const apart = (a: ArrayLike<number>, b: ArrayLike<number>): number => Math.atan2(Math.hypot(...cross(a, b)), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
 
-export function makeAllHand(one: HourWorld, more: (name: string) => Promise<ArrayBuffer>, refuse: (why: string) => void): AllHand {
+export function makeAllHand(one: HourWorld, more: (name: string) => Promise<ArrayBuffer>, refuse: (why: string, forGood?: boolean) => void): AllHand {
   const patches = makePatches();
   let boot: Awaited<ReturnType<typeof bootUp>> = null;
   /** What stays; and what can be let go and come again. `turn`: which taking this is (what comes late from one that was let go is thrown away). */
@@ -73,12 +75,12 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
 
   /* ---- Taking and letting go. */
   const drop = (): void => {
-    turn += 1; round?.helpers?.end(); files?.end(); if (round !== null) { round.lost(); CARE.end(); }
+    turn += 1; if (over_ !== null) giveBack(over_.c); round?.helpers?.end(); files?.end(); if (round !== null) { round.lost(); CARE.end(); }
     files = null; round = null; things = null; rest = null; ready = false; fence = null; over = 0; eye = null; owes = false; lookFor = null; ground = NaN; SHOWN.land = null; held = null;
     Object.assign(SEEN, { eye: null, look: null, round: null, files: null, camera: null, land: false, come: 0, afar: null });
   };
-  /** Nothing more of it, for this visit or for good; what it had is let go when nothing of it is in the picture any more. */
-  const stop = (because: string, now: boolean): void => { SEEN.failed = because; if (now) { dead = true; share = 0; SHOWN.land = null; drop(); } };
+  /** Nothing more of it, from this very picture on. `forGood`: of no other world either. */
+  const stop = (because: string, forGood = true): void => { SEEN.failed = because; dead = true; share = 0; drop(); refuse(because, forGood); };
   const take = (first: Record<string, ArrayBuffer>): void => {
     const its = (turn += 1), late = (): boolean => its !== turn; files = new Files(); const own = files;
     const load = async (): Promise<void> => {
@@ -125,7 +127,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
   const byCard = (behind: ImageData, it: Eye, its: Round): { picture: OffscreenCanvas; gl: WebGL2RenderingContext } | null => {
     let gl: WebGL2RenderingContext | null = null, failed = false;
     const picture = lastHand(behind, (on) => { gl = on; try { its.prepare(on, it, gone); files?.asked(); its.draw(on, it); } catch { failed = true; } }, null);
-    if (picture === null && !CARE.waits) stop('no card', true); else if (failed) stop('the card would not draw', true); else if (picture !== null && CARE.lost()) stop('the card was lost', true);
+    if (picture === null && !CARE.waits) stop('no card'); else if (failed) stop('the card would not draw'); else if (picture !== null && CARE.lost()) stop('the card was lost');
     return dead || picture === null || gl === null ? null : { picture, gl };
   };
 
@@ -142,7 +144,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
     const got = byCard(empty, it, its); if (got === null) return false;
     if (!ready || to === null) { if (!ready) drew(its); return false; }
     const { gl } = got; if (bytes.length < wide * tall * 4) bytes = new Uint8Array(wide * tall * 4); gl.readPixels(x0, h - y1, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-    if (CARE.lost()) { stop('the card was lost', true); return false; }
+    if (CARE.lost()) { stop('the card was lost'); return false; }
     for (let y = 0; y < tall; y += 1) for (let x = 0, o = (tall - 1 - y) * wide * 4, k = (y0 + y) * w + x0; x < wide; x += 1, o += 4, k += 1) {
       const a = bytes[o + 3]; if (a === 0) continue;
       const was = to[k], left = (255 - a) / 255; to[k] = pixel(Math.min(255, Math.round(bytes[o] + (was & 255) * left)), Math.min(255, Math.round(bytes[o + 1] + ((was >>> 8) & 255) * left)), Math.min(255, Math.round(bytes[o + 2] + ((was >>> 16) & 255) * left)));
@@ -174,7 +176,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       if (left < h * 2) { const [e, n] = frameAt(p.at), to = [0, 1, 2].map((k) => Math.cos(p.yaw) * e[k] + Math.sin(p.yaw) * n[k]) as Three, g = [...c.gAim] as unknown as Three, w = apart(c.tAim, to), s = Math.sign(dot(cross(c.tAim, to), g)) || 1; if (w > 1e-9) c.tAim.set(turnedBy(c.tAim, g, s * Math.min(w, LOOKS_ROUND * dt))); }
       held = placeOf(c);
     }
-    const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, least = Math.max(c.floor, land, going ? OFF * left : 0);
+    const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, least = Math.max(c.floor, land, going ? Math.min(1.2, OFF * left) : 0);
     asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); files?.waitsFor(asked < aimed ? under : null);
     c.idle = Math.min(c.idle, 1);
     if (up < FOOT && c.held === null) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; if (going) held = placeOf(c); } }
@@ -193,6 +195,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
   const hand: AllHand = {
     take, drop,
     get holds() { return files !== null; },
+    get wants() { return !dead && !tired; },
     small(world, view) {
       if (dead || sheet === null || !world || world !== mine || share < 1) return false;
       if (view.r < AFAR.point) stands.set(world, { stood: view, point: null });
@@ -213,15 +216,15 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       const now = performance.now(), dt = SEEN.dt ?? Math.min(0.1, Math.max(0, (now - last) / 1000)); if (SEEN.dt === null) last = now; gone = dt;
       const state = given as OmegaState, galaxy = state.seed === one.galaxy && state.rung !== 'cosmos' ? state.galaxy : null; mine = galaxy?.terrain.worlds.get(`${one.system}:${one.planet}:-1`) ?? null;
       const visit = galaxy?.visit ?? null, followed = visit !== null && visit.system === one.system && visit.planet === one.planet, t = followed ? (visit.terrain ?? null) : null; up = t === null ? Infinity : Math.exp(t.c.lh) * RADIUS;
-      if (dead) { if (over_ !== null && t === over_) giveBack(over_.c); return given; }
-      if (mine !== null && place !== null && fitted !== mine) { if (galaxy === null || !fits(one, place, mine, galaxy)) { stop('another body', true); refuse('the body in the sky is another'); return given; } fitted = mine; }
+      if (dead) return given;
+      if (mine !== null && place !== null && fitted !== mine) { if (galaxy === null || !fits(one, place, mine, galaxy)) { stop('another body', false); return given; } fitted = mine; }
       if (!followed && tired && slowVisits < RULES.visits) tired = false; // (a new visit)
       if (files?.failed || round?.helpers?.failed === true) { tired = true; slowVisits = RULES.visits; SEEN.failed = 'a helper ended'; }
       // How much of it is over today's.
       const falls = t === null ? 0 : (t.c.lhAim - t.c.lh) * (1 - Math.exp(-(COMES * 2) / 0.35)), high = t === null || (up >= RULES.from && up * Math.exp(Math.min(0, falls)) >= RULES.from);
       const lies = ready || (came && sheet !== null && (t === null || up > STANDS_IN)), can = !tired && lies;
       if (drawn && galaxy !== null) { if (can && high) rises = true; if (!can) rises = false; if (rises) share = Math.min(1, share + gone / COMES); else if (!can) share = Math.max(0, share - gone / COMES); if (share >= 1) came = true; }
-      drawn = false; SEEN.come = share; if (tired && share <= 0 && files !== null) { if (over_ !== null) giveBack(over_.c); drop(); }
+      drawn = false; SEEN.come = share; if (tired && share <= 0 && files !== null) drop();
       if (t !== null && t !== over_) { over_ = t; floor = t.c.floor; aimed = NaN; }
       if (t === null) { over_ = null; eye = null; }
       const shown = t !== null && share >= 1 && ready && place !== null;
@@ -233,7 +236,9 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
     },
     afar(world, view, pixels, w, h) {
       if (beside !== null) beside.on = false;
-      if (dead || world !== mine || !Number.isFinite(view.away) || w <= 64) return false;
+      if (dead || world !== mine) return false;
+      // (Not the one that is followed, or drawn out of sight for its colour: its small sheet once the new land has been over it, else as ever.)
+      if (!Number.isFinite(view.away) || w <= 64) { if (sheet === null || share < 1) return false; const d = before(view, SAME); drawAfar(pixels, w, h, sheet, lookNow(litOver(unit(d.at), d.sun, Math.hypot(...d.at)), d.sun, d.ahead, view.palette, world), d); return true; }
       drawn = true; if (view.camera !== undefined && (ready || !came)) return false; // (the terrain camera's own way: `takes`)
       if (sheet === null || (files === null && !came)) return false;
       const d = before(view, SAME), r = cellsOf(d), look = lookNow(litOver(unit(d.at), d.sun, Math.hypot(...d.at)), d.sun, d.ahead, view.palette, world); Object.assign(SEEN, { afar: { d, r, look }, look });
@@ -276,7 +281,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       pace();
       if (!owed) { if (share <= 0) return 'old'; context.putImageData(image, 0, 0); patches.lay(context, got.picture, share); SEEN.pictures += 1; return 'shown'; }
       context.globalCompositeOperation = 'copy'; context.imageSmoothingEnabled = false; context.drawImage(got.picture, 0, 0); context.globalCompositeOperation = 'source-over';
-      if (CARE.lost()) { stop('the card was lost', true); return 'again'; }
+      if (CARE.lost()) { stop('the card was lost'); return 'again'; }
       SEEN.land = true; SEEN.pictures += 1; return 'shown';
     },
   };
