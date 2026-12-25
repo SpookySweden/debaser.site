@@ -813,9 +813,9 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   const dimmed = floor <= 0 ? lit : (ink: number): number => overFloor(lit(ink), floor);
   const all = least <= 0 && most >= 256;
   const across = Math.ceil(w / RUN) + 1;
-  // (One seen from outside covers a circle and no more: only that is gone over.)
+  // (One seen from outside covers a circle and no more: only that is gone over. Not one that was made ahead: other clouds may stand in it, and larger ones.)
   let [n0, n1, j0, j1] = [0, across - 1, 0, h - 1];
-  if (!flat) {
+  if (!flat && !(stack !== null && how.full === true)) {
     const ahead = -(c.x * c.fx + c.y * c.fy + c.z * c.fz);
     if (ahead < -1) return 0;
     if (ahead > 1.05) {

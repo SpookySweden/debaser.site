@@ -1,6 +1,6 @@
 /*
  * A CLOUD IN THREE WAYS (`starfieldplus/nebula/march.ts` Phase, `kept.ts` paintDeep, `live.ts` MET): afar as ever, before you a body that moves as one, round you full; no cut on the way; no light without a sun.
- *   node Temp/check-omega-nebula-near.cjs [--plant afar|gaps|flat|cut|lamp|more|torn|sliver|twice|stays|held|fog|plain|floor|discs|alone]     each plant must turn it red
+ *   node Temp/check-omega-nebula-near.cjs [--plant afar|gaps|flat|cut|lamp|more|torn|sliver|twice|stays|held|fog|plain|floor|discs|alone|pops]     each plant must turn it red
  */
 const path = require('node:path'), { spawnSync } = require('node:child_process'), { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
@@ -13,13 +13,14 @@ const PLANTS = {
   discs: ['starfieldplus/nebula/air.ts', 'if (w !== walkedW || h !== walkedH || sx < 0', 'if (sx < 0'],
   // (Only one of the clouds a star stands in made ahead.)
   alone: ['starfieldplus/nebula/live.ts', 'const withIt = (c: Cloud, clouds: readonly Cloud[]): Cloud[] => [...clouds.filter((q) => q !== c', 'const withIt = (c: Cloud, clouds: readonly Cloud[]): Cloud[] => [...clouds.filter((q) => q === null'],
+  pops: ['starfieldplus/nebula/live.ts', '* dt) / (STAGES.turned * (0.12', '* dt) / (0.01 * (0.12'],
   // (The old picture held on to till 0.6, as it was; and nothing made ahead, only the soft look, as it was on 2026-12-25 at 09:14.)
   held: ['starfieldplus/nebula/live.ts', 'const goesIn = (c: Cloud): boolean => (', 'const goesIn = (c: Cloud): boolean => c.off < 0.6 && ('],
   fog: ['starfieldplus/nebula/live.ts', '  if (path === null) return false;', '  if (path !== null) return false;'],
 };
 if (plant !== null && !(plant in PLANTS)) throw new Error(`no plant ${plant}`);
 // (A plant is only shown to the part that must see it.)
-const SEES = { afar: ['afar'], gaps: ['full'], flat: ['moves'], torn: ['moves'], lamp: ['suns'], more: ['suns'], sliver: ['sliver'], twice: ['round'], stays: ['round'], held: ['way0', 'way1'], fog: ['way0', 'way1'], discs: ['round'], alone: ['among'], plain: ['dark'], floor: ['dark'], cut: ['cut1', 'cut2'] };
+const SEES = { afar: ['afar'], gaps: ['full'], flat: ['moves'], torn: ['moves'], lamp: ['suns'], more: ['suns'], sliver: ['sliver'], twice: ['round'], stays: ['round'], held: ['way0', 'way1'], fog: ['way0', 'way1'], discs: ['round'], alone: ['among'], pops: ['among'], plain: ['dark'], floor: ['dark'], cut: ['cut1', 'cut2'] };
 const PARTS = plant !== null ? SEES[plant] : ['way0', 'way1', 'among', 'dark', 'round', 'afar', 'full', 'moves', 'suns', 'sliver', 'cut0', 'cut1', 'cut2', 'cut3', 'cut4', 'cut5'];
 if (isMainThread) {
   const { told } = require('./nebula-near/cloud.cjs'), said = told(), all = {}, todo = [...PARTS];
@@ -142,10 +143,12 @@ if (isMainThread) {
     },
     among: () => {
       // To a star that stands in three clouds at once, right after a flight (`nebula-body/film.cjs`): all of them in each picture made ahead, and those up all the way.
-      const run = spawnSync(process.execPath, [path.join(__dirname, 'nebula-body', 'film.cjs'), path.join(__dirname, 'shots', 'near'), 'name=among', 'on=1', 'pick=new', 'stars=in', 'stand=0.5', 'every=14', 'cell=10', 'lag=laptop', 'steady=1', 'which=0', 'minute=24', 'cycle=60', 'met=near,inside', 'watch=1', ...(plant !== null ? [`swap=${encodeURIComponent(JSON.stringify(PLANTS[plant]))}`] : [])], { encoding: 'utf8', maxBuffer: 1e8 });
+      const run = spawnSync(process.execPath, [path.join(__dirname, 'nebula-body', 'film.cjs'), path.join(__dirname, 'shots', 'near'), 'name=among', 'on=1', 'pick=new', 'stars=in', 'stand=0.5', 'every=14', 'cell=4', 'lag=laptop', 'steady=1', 'which=0', 'minute=24', 'cycle=60', 'met=near,inside', 'watch=1', 'jumps=1', ...(plant !== null ? [`swap=${encodeURIComponent(JSON.stringify(PLANTS[plant]))}`] : [])], { encoding: 'utf8', maxBuffer: 1e8 });
       if (run.status !== 0) return [{ ok: false, say: `the page's own film: ${run.stderr.slice(0, 300)}` }];
       const lines = run.stdout.split('\n'), asked = lines.filter((l) => /asked look stage/.test(l)).map((l) => Number(/ (\d+) [\d.]+ s, \d+ before/.exec(l)[1])), up = lines.filter((l) => /film \d+:/.test(l)).map((l) => [Number(/film (\d+):/.exec(l)[1]), Number(/ of ([\d.]+) within/.exec(l)[1]), Number(/within (\d+)/.exec(l)[1])]).filter(([n, , w_]) => n < 330 && w_ > 0), held = up.filter((q) => q[1] >= 0.9).length;
-      return [{ ok: asked.length > 3 && Math.min(...asked.slice(1)) >= 2, say: `where a star stands in several clouds each picture made ahead has them all: ${asked.join(', ')} in each` }, { ok: up.length > 5 && held >= up.length * 0.85, say: `and right after a flight they are up all the way: ${held} of ${up.length} times looked at in them (85% wanted)` }];
+      // (A roll of the wheel every seventh picture, from the first on, moves everything, and that dies away evenly: a jump is light that leaps up again in between. How quickly one picture gives way to the next in a quick roll, up to 1.6 to 2.3 times, is not counted here.)
+      const light = (lines.find((l) => l.startsWith('LIGHT')) ?? '').split(' ').slice(1).map(Number), jumps = light.map((q, n) => [n, q]).filter(([n, q]) => n > 30 && n < 330 && (n - 1) % 7 >= 2 && q > 12 && q > 2.5 * light[n - 1]);
+      return [{ ok: light.length > 330 && jumps.length === 0, say: `and none of them comes with a jump: between two rolls of the wheel in no picture does the light of any part leap to over 2.5 times what it changed by just before: ${jumps.length} do${jumps.slice(0, 5).map(([n, q]) => ` (${n}: ${q})`).join('')} (0 allowed)` }, { ok: asked.length > 3 && Math.min(...asked.slice(1)) >= 2, say: `where a star stands in several clouds each picture made ahead has them all: ${asked.join(', ')} in each` }, { ok: up.length > 5 && held >= up.length * 0.85, say: `and right after a flight they are up all the way: ${held} of ${up.length} times looked at in them (85% wanted)` }];
     },
     dark: () => {
       // Through a dark cloud by the wheel (`nebula-near/ride.cjs`, with the road's own switch): in it never plain black for long, stars go out in it and come back, and all of its light is the galaxy's.
