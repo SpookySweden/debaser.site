@@ -39,7 +39,8 @@ export function waterBy(rain: number, warmth: number): number {
 }
 /** How dry a land is by it, 0 to 1; and how far it is soaked, so that its slopes are soil. */
 export const dryBy = (rain: number, warmth: number): number => smooth(0.46, 0.38, waterBy(rain, warmth));
-export const soakedBy = (rain: number, warmth: number): number => smooth(0.46, 0.56, waterBy(rain, warmth));
+/** (Where the year is frozen there is no soil to soak: the heights of a mountain are rock, however little warmth there is to drink the snow.) */
+export const soakedBy = (rain: number, warmth: number): number => smooth(0.46, 0.56, waterBy(rain, warmth)) * smooth(-7, 2, warmth);
 /** How deep a river lies in the end that would cut so deep, at a level whose samples are so wide: all of it while it is far from the bound, never over it. */
 export function sinks(cut: number, cell: number, dry = 0): number {
   if (cut <= 0) return 0;
