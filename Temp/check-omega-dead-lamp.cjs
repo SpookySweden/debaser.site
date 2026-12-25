@@ -20,7 +20,8 @@ const PLANTS = {
   leaps: ['SOFT', V, 'const [low, lowPale] = l < own_ ?', 'const [low, lowPale] = l < 99 ?'],
   stayslit: ['GOES', LIVE, "${stood.guests ?? ''}", ''],
   notasked: ['GOES', H, "${(guests ?? []).map((g) => `/${g.x},${g.y},${g.z},${g.heat},${g.power}`).join('')}", ''],
-  pales: ['NEAR', LIVE, '** (2.6 - 1.6 * lent(near, now))', '** 2.6'],
+  pales: ['NEAR', LIVE, '** strengthOf(lentBy(near?.stood.guestsAt?.(now.tick / TICKS)))', '** 2.6'],
+  farside: ['GOES', M, 'const falls = ownLeft * stops', 'const falls = stops'],
   oldair: ['GOES', M, '/${v.lightings ?? 0}`', '`'],
 };
 let ROOT = path.join(__dirname, '..'); const name = process.env.LAMP_PLANT;
@@ -63,15 +64,15 @@ if (process.argv.includes('--plants')) {
       HP.nebulaThread.start = () => { const answers = [], helper = HP.makeHelper((m) => answers.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); }) }; return it; };
       const [WW, HH] = [160, 90], palette = Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), sky = {}, p = { f: 0.4, now: 100, power: () => 0, px: null, camera: { x: 0, y: 0, z: -600, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 88 } };
       Y.standNebulae(sky, () => { const has = p.power(p.f) > 0; return { f: p.f, clouds: [{ name: 'a', made: '8', making, x: 0, y: 0, z: 0, size: 150, ageAt: () => 0.03, changes: has, on: making.lamps.map(() => true), guests: has ? '+7' : '', guestsAt: (f) => (p.power(f) > 0 ? [GUEST(p.power(f))] : []) }] }; });
-      p.draw = (dt = 1 / 60) => { p.now += dt; p.px = new Uint32Array(WW * HH); Y.drawNebulae(sky, p.px, WW, HH, p.camera, { eye: LY.eyeOf('natural', palette), inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false, now: p.now, to: p.to ?? { x: 0, y: 0, z: 0 } }); let s = 0; for (const c of p.px) s += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); return s / (3 * WW * HH); };
+      p.draw = (dt = 1 / 60) => { p.now += dt; p.px = new Uint32Array(WW * HH); Y.drawNebulae(sky, p.px, WW, HH, p.camera, { eye: LY.eyeOf('natural', palette), inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false, now: p.now, to: p.to ?? { x: 0, y: 0, z: 0 } }); let s = 0; for (const c of p.px) s += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); p.sides = [0, 0]; for (let i = 0; i < p.px.length; i += 1) p.sides[i % WW < WW * 0.42 ? 0 : i % WW > WW * 0.58 ? 1 : 0] += i % WW >= WW * 0.42 && i % WW <= WW * 0.58 ? 0 : (p.px[i] & 255) + ((p.px[i] >>> 8) & 255) + ((p.px[i] >>> 16) & 255); return s / (3 * WW * HH); };
       p.settle = (n = 420) => { let l = 0; for (let k = 0; k < n; k += 1) { l = p.draw(); while (line.length > 0) line.shift()(); } return l; }; return p;
     };
     if (wants('GOES')) {
-      const p = page(DARK); p.camera.z = -330; const before = p.settle(); p.power = (f) => Math.max(0, 1 - Math.abs(f - (0.4 + 13 * TICK)) / (12 * TICK)); let top = 0, jump = 0, last = before;
+      const p = page(DARK); p.camera.z = -330; const before = p.settle(), bare = p.sides; p.power = (f) => Math.max(0, 1 - Math.abs(f - (0.4 + 13 * TICK)) / (12 * TICK)); let top = 0, jump = 0, last = before;
       for (let k = 0; k <= 26 * 40; k += 1) { p.f = 0.4 + (k / 40) * TICK; const l = p.settle(1); top = Math.max(top, l); jump = Math.max(jump, Math.abs(l - last)); last = l; } const after = p.settle();
       // (And past its end at one go, as a hand on the time does.)
-      p.f = 0.4 + 13 * TICK; const high = p.settle(); p.f = 0.6; const leapt = p.settle();
-      claim('GOES', high > 1.15 * before && Math.abs(leapt - before) < 0.01 * before && top > 1.2 * before && Math.abs(after - before) < 0.01 * before && jump < 0.12 * (top - before), `a dark cloud's picture is ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at its height, ${after.toFixed(2)} after it has gone (as before); ${high.toFixed(2)} and then past its end at one go ${leapt.toFixed(2)}; from a picture to the next ${jump.toFixed(3)} at most (${(0.12 * (top - before)).toFixed(3)})`);
+      p.f = 0.4 + 13 * TICK; const high = p.settle(), lit2 = p.sides; p.f = 0.6; const leapt = p.settle();
+      claim('GOES', lit2[1] > 1.3 * bare[1] && Math.abs(lit2[0] - bare[0]) < 0.12 * bare[0] && Math.abs(leapt - before) < 0.01 * before && Math.abs(after - before) < 0.01 * before && jump < 0.12 * (top - before), `a dark cloud's picture is ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at its height (the side it stands on ${(lit2[1] / bare[1]).toFixed(2)} times as bright, over 1.3; the far one ${(lit2[0] / bare[0]).toFixed(2)}, within 0.12 of what it was), ${after.toFixed(2)} after it has gone (as before); ${high.toFixed(2)} and then past its end at one go ${leapt.toFixed(2)}; from a picture to the next ${jump.toFixed(3)} at most (${(0.12 * (top - before)).toFixed(3)})`);
     }
     if (wants('NEAR')) {
       const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; let bright = null;

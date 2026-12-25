@@ -85,6 +85,18 @@ const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math
  * (`warm`, and `blue` from 7500 to 11500 kelvin). From far off (`far`, in its own sizes: from the one on, from the other altogether) all its dust has the same light, `plain`, and more of it the farther it lies toward where most of the starlight comes from (`sided`), never less: on a small one the bright rim was a pale line drawn round a flat patch, and with one light for all of it (till 2026-12-24) a flat patch still.
  */
 export const SKYLIT = { much: 2000, heart: 0.28, born: 0.34, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66, far: [2.5, 5.5], plain: 0.38, sided: 1.6 };
+/** How dark a dark cloud is, by how far off you are (its own sizes): what you stand close to you see into, so a large near one is paler than a small far one. */
+export const paleAt = (off: number): number => {
+  const t = Math.max(0, Math.min(1, (off - 1) / 4));
+  return 0.62 + 0.38 * t * t * (3 - 2 * t);
+};
+/**
+ * A dark one's own light is its dust's and goes with it as you come near, more than the dust does (`OWN`, a power of `paleAt`); what a sun beside you throws on that dust goes only as the dust itself does. The page lays a picture
+ * with one strength (`live.ts`), so with a guest it is laid with the lent light's, by how much is `lent`, and here its own light is taken down by the rest, for where the picture is seen from.
+ */
+export const OWN = 2.6;
+export const lentBy = (guests: readonly { readonly power: number }[] | undefined): number => Math.min(1, (guests ?? []).reduce((sum, g) => sum + g.power, 0) / 0.5);
+export const strengthOf = (lent: number): number => OWN - (OWN - 1) * lent;
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
@@ -231,6 +243,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const to = -b + half;
   if (to <= from) return out;
   const { n, cells, m: side, age, dust, kind, bare, cubes, sky } = v;
+  const guests = v.guests;
+  const ownLeft = kind !== 'dark' || guests === undefined || guests.length === 0 ? 1 : paleAt(Math.sqrt(ox * ox + oy * oy + oz * oz)) ** (OWN - strengthOf(lentBy(guests)));
   const air = airOf(v, on);
   // (A cloud made from so few numbers is far off: its small threads would be finer than a dot.)
   const threads = n > 40 ? 1 : 0;
@@ -401,7 +415,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light;
       if (sky !== undefined) {
         // (In a cloud where suns are born only on what is cold still, and as faint as in a dark one's heart: what they light and what glows has its own. In both its thick lumps have less than what lies between them, so it has folds and is no flat patch.)
-        const falls = stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]) + leans * Math.max(0, x * sky[0] + y * sky[1] + z * sky[2]));
+        const falls = ownLeft * stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]) + leans * Math.max(0, x * sky[0] + y * sky[1] + z * sky[2]));
         sLit += falls;
         sBy += falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * smooth(7500, 11500, sky[3]));
       }
