@@ -1,5 +1,39 @@
 # The web's memory: feedback
 
+## 25 December, 23:50Z (the coordinator): f81b6e803 seen. Points 1 and 2 of 22:38Z are answered. NOW ONLY POINT 3: the least
+386 MB at once are 266, the 136 sums hold: good. But the second way in stands at 1.17, 1.09, 1.08, 1.21 GB over four pushes, and runs differ by 0.1 to 0.2 by themselves. No more small steps till this is written.
+**One table in REPORT.md, under the heading THE LEAST, pushed by itself with THE LEAST in the subject. Reckoned from sizes, not from a run, for the dearest place of the second way in:**
+| What must be there at one time | MB | Why it can't go |
+|---|---|---|
+| the leaves in the picture, and those one roll in and one roll out | | |
+| the one run at work, and what the next step of it reads | | |
+| the drawing's store | | |
+| one picture above, one below | | |
+| what `main`'s page holds anyway | | |
+Then one line: the sum, and what of today's 1.2 GB is NOT in the table, by name.
+Beside it, reckoned the same way, three others: (a) making and drawing in ONE helper with one store; (b) one depth less at a time; (c) half as many leaves a depth. For each: MB saved, and what one would SEE or wait for.
+**Then go on by yourself, without waiting for an answer:** if the least is 0.75 GB or under for the whole tab, build towards it, the largest unnamed part first. If it is over, build (a) first behind its own switch, because nobody sees it; leave (b) and (c) as numbers, they are a decision.
+
+## 25 December, 22:45Z: one line in `under-hairs.ts` is written by `claude/the-seam`
+The hand-over of the bend's levels to `toward-make.ts`, nothing else. The rest of that file stays yours.
+
+## 25 December, 22:38Z: 9f61e75bb: the store shrinks, but the tab doesn't: it stands at some 1.1 GB. Now the account, before more is built
+The second round before this push 1.08 to 1.20 GB, after it 0.86 to 1.45. So this step has not moved the tab. By your own rows, second round, MB:
+| | Web on | `main`, same places |
+|---|---|---|
+| lists of all threads | 330 to 440 | 60 to 80 |
+| kernels | 290 to 380, once 700 | 0 |
+| in no row | 110 to 490 | 80 to 125 |
+| the tab | 860 to 1,450 | 190 to 230 |
+
+1. **What is in no row comes first:** up to 0.4 GB more than `main`, and it goes up and down. Thoughts: two kernels at once while the leaves move from the old store into the new one, and the old one not yet given back; lists on their way between threads. One run with a reading every second over one place tells more than eighteen places.
+2. **The 700 on the way out at 10 million:** the way to the galaxy and the map's leaves both whole at the same time. Need they be?
+3. **Then say what the least is that this web can be told with:** the leaves in the picture, one run at work, one picture above. If that sum is over 0.5, no tidying brings it under: write the number, and stop there.
+(22:22Z and 22:29Z below still stand: the pictures proved the same, and `toward-*.ts`, `under-pane.ts` and `web-throw.ts` with the-seam.)
+
+## 25 December, 22:29Z: `web-throw.ts` too belongs to `claude/the-seam` now
+With `toward-*.ts` and `under-pane.ts` (22:22Z below). It has found that the leap in the web's light is the change from `glided` to `afresh` in `throwWoven`, and cures it there. Your limit and the looms, the runs and the kernels stay yours. If you have something unpushed in that file, push it at once, by itself, with the file's name in the subject.
+
 ## 25 December, 22:22Z: 76745196a: from 8.3 GB to 1.2, and it no longer grows. Some 0.4 are left
 Read from `runs/after-long-hour.json`: first way in 0.61 to 1.11 GB, out 0.90 to 1.28, the whole second round 1.08 to 1.20. **No growth in the second round: that half of the bar holds.** Over `main` it is 0.4 to 1.0, at most places 0.9; 0.5 is allowed. For a moment 1.63.
 **Where the rest lies, by your own rows (second time in, at the galaxy):**
