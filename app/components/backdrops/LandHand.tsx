@@ -137,7 +137,7 @@ export default function LandHand() {
         ) : high ? null : out ? (
           <>
             <span>HOLD THE MOUSE ON THE LAND. WHEEL: HOW WIDE</span>
-            <button type="button" className={KEY_ON} aria-pressed="true" onClick={() => askHand({ out: false })} data-land-key="away">
+            <button type="button" className={KEY_ON} aria-pressed="true" onClick={() => askHand({ out: false })} data-land-key="away" data-explain="PUTS THE HAND AWAY: THE MOUSE SLIDES THE LAND AND THE WHEEL FLIES AGAIN. YOUR ROCKS STAY. THE ESC KEY DOES IT TOO">
               [ ESC PUT THE HAND AWAY ]
             </button>
           </>
