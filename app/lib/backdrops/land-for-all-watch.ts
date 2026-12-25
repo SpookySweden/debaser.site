@@ -10,7 +10,7 @@ import { clickedTo } from './cyclical/click-go';
 import type { OmegaState } from './cyclical/dive';
 import { galaxySeed } from './cyclical/galaxies';
 import { LAND } from './fly-the-land';
-import { LENGTHS, FIRST, LAND_WATCH, RULES, fileAt, indexAt, worldFor, type HourWorld, type LandWatch } from './land-for-all';
+import { LENGTHS, FIRST, LAND_NOW, LAND_WATCH, RULES, fileAt, indexAt, worldFor, type HourWorld, type LandWatch } from './land-for-all';
 import type { AllHand } from './land-for-all-on';
 import { drawnBy, scratch } from './starfieldplus/draw-lists';
 
@@ -82,12 +82,12 @@ export function makeWatch(): LandWatch {
     );
   };
   return {
-    end() { letGo(true); one = null; first = null; came = null; minutes = 0; LAND_WATCH.now = null; },
+    end() { LAND_NOW.one = null; letGo(true); one = null; first = null; came = null; minutes = 0; LAND_WATCH.now = null; },
     step(given) {
       const state = given as OmegaState, { cosmos } = state, now = performance.now();
-      if (none || cosmos === undefined) return;
+      if (none || cosmos === undefined) { LAND_NOW.one = null; return; }
       if (cosmos.minutes !== minutes) { minutes = cosmos.minutes; since = now; came = null; askedFor = NaN; }
-      const n = cosmos.n, its = LENGTHS.includes(minutes) && cosmos.u === 0 ? worldFor(came, minutes, n) : null;
+      LAND_NOW.one = null; const n = cosmos.n, its = LENGTHS.includes(minutes) && cosmos.u === 0 ? worldFor(came, minutes, n) : null;
       if (its !== one) { letGo(true); one = its; refused = false; Object.assign(WATCHED, { one, refused: null }); }
       if (one === null) {
         WATCHED.near = 'no';
@@ -95,7 +95,7 @@ export function makeWatch(): LandWatch {
         return;
       }
       if (refused || hand?.wants === false) return;
-      const near = (WATCHED.near = nearTo(state, one));
+      const near = (WATCHED.near = nearTo(state, one)); LAND_NOW.one = one; LAND_NOW.there = near === 'there';
       // (Two minutes: from having been there; in its galaxy alone the four files wait as they came, and no longer once one has gone from that.)
       if (near === 'there' || (near === 'chosen' && hand?.holds !== true)) lastNear = now;
       // (Two minutes are long: come to another world before that, one has left this one.)
