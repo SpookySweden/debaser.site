@@ -14,7 +14,7 @@ import { askKinoSources, type KinoWatch } from '../lib/web/kino-sources-client';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
 import { startingEmbed } from '../lib/web/row-addresses';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
-import { VidSrcKey, useVidsrcAvailable } from './VidSrcKeys';
+import { VidSrcKey, FallbackEmbedKeys, useVidsrcAvailable } from './VidSrcKeys';
 
 /**
  * A title's `[ WATCH ]` list (SPEC-kino-sources.md, Luke 2026-11-06): one key that opens every way to watch it. Friends' servers
@@ -175,7 +175,8 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, sta
   const services = offeredServices(sources?.watch);
   const vidsrcAvailable = useVidsrcAvailable(vidsrc?.kinoTitle ?? null);
   const vidsrcCount = vidsrcAvailable ? 1 : 0;
-  const total = serverCount + copies.length + services.length + vidsrcCount;
+  const fallbackCount = !vidsrcAvailable && vidsrc ? 4 : 0;
+  const total = serverCount + copies.length + services.length + vidsrcCount + fallbackCount;
   if (total === 0) return beside ? <div className="mt-2 flex flex-wrap items-center gap-2">{beside}</div> : null;
   return (
     <div className="mt-2 flex flex-col items-start gap-2" data-watch>
@@ -189,6 +190,9 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, sta
       {open ? servers : null}
       {vidsrcAvailable && vidsrc ? (
         <VidSrcKey kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
+      ) : null}
+      {!vidsrcAvailable && vidsrc ? (
+        <FallbackEmbedKeys kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} />
       ) : null}
       {copies.map((copy) => (
         <FreeCopyKeys key={`${copy.platform}:${copy.id}`} copy={copy} title={title} audio={audio} open={open} only={total === 1} />

@@ -739,6 +739,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   cell in its own colour (never its dim night side, never under 55%), so nothing vanishes when small; a world too small to draw
   its moons shows them as cells round it (MOON HALO). BEACONS.on in starfieldplus/beacons.ts; STARFIELDPLUS untouched. The
   GLARE's numbers are written, not drawn: they wait on G0's stretch.ts. Check: check-starfieldplus-beacons (76 claims, 6 plants).
+  THE SKY STRAIGHT OVERHEAD AS A SUN GOES DOWN, AND OZONE FROM LIFE (one switch: `HIGH_AIR.on`, `starfieldplus/terrain/overhead.ts`; on `main` and ON since 2026-12-25; Luke, 2026-12-25, of the picture: "Yes, put it live"): from a sun 25 degrees up down to 12 under, the sky overhead goes by the light that still
+  reaches the high air (a table per world, by its air and its ozone), so it stays blue while the ground is in dusk; by day and by night not one cell is another. Each of two suns lights it for itself. The blue is ozone's, and ozone
+  comes from life (`terrain/ozone.ts`: how much of a world lives, by its ground, times how far its galaxy's age has come): a dead world's dusk overhead is paler. Its place is taken by the ladder of life when that comes. Left out: light
+  scattered twice (the last 4 degrees); under a red sun the high air should be a little less blue (with the new ground). Checks: check-terrain-overhead (9 plants), check-terrain-ozone (7 plants).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.

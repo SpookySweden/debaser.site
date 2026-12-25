@@ -153,7 +153,8 @@ const apart = (a, b) => (a === null || b === null ? 0 : Math.max(...a.map((x, i)
 
 function look({ w, plant }) {
   if (w === null) return nightsOf(plant);
-  const now = load({ plants: plant === null ? [] : PLANTS[plant][2] });
+  // (The gold's own law: without the blue overhead, which has check-terrain-overhead.)
+  const now = load({ plants: [...(plant === null ? [] : PLANTS[plant][2]), ['overhead.ts', 'HIGH_AIR = { on: true', 'HIGH_AIR = { on: false']] });
   const was = load({ rev: WAS });
   const said = [];
   const bad = [];
