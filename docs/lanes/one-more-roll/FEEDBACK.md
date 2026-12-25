@@ -94,3 +94,11 @@ So: `GROW` is 2 in the shared code, one number for all, unless a later word here
 ## 10:42Z: looked at six.png of e39ce0036 in full size
 The last two stills are the best the whole web has looked: fine, one ink, true black. Your question: at growth 2 try it WITHOUT drawing together: frayed threads that run longer are what is wanted, and it saves 2 s a moment. Put both side by side at three hours; if knots stay knots, take it out.
 Then: (1) the map's own galaxies still stand there in another ink, with rings round the brightest: one list for all, one ink, no rings; (2) the first wait of 24 s: show the coarse cloth meanwhile, crisp, and let the finer one take over; (3) the wall behind: nothing over 16.7 ms stays the bar.
+
+## 11:17Z: not drawn together: right, leave it out
+Looked at `undrawn.png`, `undrawn-near.png` and the new `six.png` in full size. **Drawing together was a cure for growth 1; at 2 it only smooths over what is truly there.** Without it one sees strands in the ropes, the great knots stand, and it is cheaper. Less gold is right too: gold belongs to the few great knots. That it isn't longer (46 against 50) is no loss to the eye.
+1. **The shape's centre moved in cycle 480 because the cloth is read otherwise.** It must not hang on how finely one reads: whoever comes back tomorrow would find another middle. Choose it from the long waves alone (what a lattice of 128 holds), once a cycle. *Claim:* the same centre from 128 and from 256, in ten cycles. *Fault:* chosen from the finest cloth.
+2. **The weakest of the six are now 1.4 and 2:** loose powder, and at 1.4 orange specks strewn over it. There are too few points for so much room. That is where a woven cloth of depth 1 belongs (`claude/weave-page`); till it is there: more points between 1.3 and 2.2 out of the same budget, and no warm ink for a point that stands alone.
+
+## 13:31Z: how wide the map is (for whoever goes on here)
+**THE MAP'S WIDTH IS DECIDED: 2 billion light-years at its widest, a piece of what there is.** It stands in one place, `UNIVERSE_LY` in `app/lib/backdrops/cyclical/sim.ts` (93e9 today, to be 2e9); read it from there and write it nowhere else. `claude/rope-to-galaxy` makes the change; no galaxy moves by it. **For the way out:** the map is a piece, so what lies round it is truly there. The shape stays a model with no number said.

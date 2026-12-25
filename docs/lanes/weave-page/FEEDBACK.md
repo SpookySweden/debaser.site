@@ -28,3 +28,16 @@ Rows 1 and 2: the rope and its feeders are there. Then:
 3. **Depth 5 is mud** (22 to 32): brown ground, points strewn, no hair. C's depth 5 at the same growth is the bar: same place, side by side, before anything else.
 4. White specks still strewn evenly between the threads at depths 3 and 4: galaxies sit ON threads.
 First ONE still at each depth at rest beside C's of the same place, each right; only then the rolling. And `claude/weave-c` is ready (6fd7ceb01): merge it.
+
+## 12:19Z: `beside-C-2-to-5.png` and the film's stills in full size: threads, out of the engine
+A great step. Depths 2, 3 and 4 stand beside lane C's as the same hand; depth 3 is better than C's. What is left, for the session that carries on:
+1. **Inside the greatest ropes and knots** (depths 4 and 5) it is a wash with worms. Find the cause at ONE leaf, for one leaf alone shows it: too few points a cell where all of them fall together? Then more generations there, or gather by neighbours in the fabric and not by cells of the picture.
+2. **Depth 5** dimmer and browner than C's: the ground between the threads black, not brown.
+3. **Depth 1:** the great golden rope; take C's calmer ripples for the block.
+4. **Speed:** 21.5 ms one in twenty, the bar is 18.
+
+## 13:14Z: `inside-heaps-4.png`: the wash is gone
+Strands in the great knots now: a real cure. What is left there: short thick golden crumbs in the very middle, like bits of straw. They should be the ends of threads that run on. Then 2, 3, 4 as they stand.
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.

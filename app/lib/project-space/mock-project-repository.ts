@@ -1,6 +1,7 @@
 import { createLocalId } from '../forum/ids';
 import { MOCK_MODERATION_KEY } from '../moderation/mock-moderation-repository';
-import { picturePath, pictureRefusal } from './files';
+import { picturePath, pictureRefusal, soundPath, soundRefusal } from './files';
+import { isLane } from './order';
 import { LIMITS, PICTURE_SHELVES, canEditShelf, canManage, canRead, canReadShelf, canRemove, cleanItem, cleanPerson, cleanProject, projectAddress, roleFor } from './rules';
 import type { ItemInput, OpenProject, Project, ProjectInput, ProjectItem, ProjectPerson, ProjectRepository, ProjectViewer, ShelfId } from './types';
 
@@ -22,7 +23,7 @@ function read(): Store {
   try {
     const saved = JSON.parse(window.localStorage.getItem(MOCK_PROJECTS_KEY) ?? 'null') as Partial<Store> | null;
     if (saved === null) return { projects: [], people: [], items: [] };
-    return { projects: saved.projects ?? [], people: saved.people ?? [], items: saved.items ?? [] };
+    return { projects: saved.projects ?? [], people: saved.people ?? [], items: (saved.items ?? []).map((item) => ({ ...item, lane: item.lane ?? null, assignee: item.assignee ?? null, date: item.date ?? null, dateWords: item.dateWords ?? '', seconds: item.seconds ?? null })) };
   } catch {
     return { projects: [], people: [], items: [] };
   }
@@ -49,7 +50,7 @@ function writeFiles(files: Record<string, string>): void {
   try {
     window.localStorage.setItem(MOCK_FILES_KEY, JSON.stringify(files));
   } catch {
-    throw new Error('THIS BROWSER COULD NOT KEEP THE PICTURE.');
+    throw new Error('THIS BROWSER COULD NOT KEEP THE FILE.');
   }
 }
 
@@ -96,6 +97,11 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
     const held = seen(store, projectId);
     if (held === null || !canEditShelf(held.project, held.person, viewer, shelf)) throw refuse();
     return held;
+  }
+
+  /** A card is for somebody on the project (the database's own guard says the same). */
+  function onProject(store: Store, projectId: string, personId: string): boolean {
+    return store.projects.some((row) => row.id === projectId && row.ownerId === personId) || store.people.some((row) => row.projectId === projectId && row.personId === personId);
   }
 
   return {
@@ -176,6 +182,16 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       return { file, thumb };
     },
 
+    async fileSound(projectId, sound) {
+      const held = seen(read(), projectId);
+      if (held === null || !canEditShelf(held.project, held.person, viewer, 'music')) throw refuse();
+      const why = soundRefusal(sound);
+      if (why !== null) throw refuse(why);
+      const file = soundPath(projectId, sound.type);
+      writeFiles({ ...readFiles(), [file]: await dataAddress(sound) });
+      return file;
+    },
+
     pictureUrl(path) {
       return readFiles()[path] ?? '';
     },
@@ -241,7 +257,8 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       const store = read();
       const held = seen(store, projectId);
       if (held === null || !canReadShelf(held.project, held.role, viewer, shelf)) return [];
-      return store.items.filter((item) => item.projectId === projectId && item.shelf === shelf).sort((a, b) => a.position - b.position);
+      const rows = store.items.filter((item) => item.projectId === projectId && item.shelf === shelf).sort((a, b) => a.position - b.position);
+      return viewer === null ? rows.map((row) => ({ ...row, assignee: null })) : rows;
     },
 
     async addItem(projectId, shelf, input: ItemInput) {
@@ -250,6 +267,11 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       const clean = cleanItem(shelf, input);
       if (!clean.ok) throw refuse(clean.why);
       const picture = input.picture;
+      const sound = input.sound;
+      if ((shelf === 'music') !== (sound !== undefined)) throw refuse('CHOOSE A SOUND FILE.');
+      if (sound !== undefined && !sound.file.startsWith(`${projectId}/music/`)) throw refuse();
+      const assignee = clean.value.assignee ?? null;
+      if (assignee !== null && !onProject(store, projectId, assignee)) throw refuse('THAT PERSON IS NOT ON THE PROJECT.');
       if (PICTURE_SHELVES.includes(shelf) !== (picture !== undefined)) throw refuse('CHOOSE A PICTURE.');
       if (picture !== undefined && ![picture.file, picture.thumb].every((path) => path.startsWith(`${projectId}/${shelf}/`))) throw refuse();
       const rows = store.items.filter((item) => item.projectId === projectId);
@@ -259,8 +281,15 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
         id: createLocalId('item'),
         projectId,
         shelf,
-        ...clean.value,
-        file: picture?.file ?? null,
+        title: clean.value.title,
+        body: clean.value.body,
+        url: clean.value.url,
+        lane: shelf === 'board' ? (clean.value.lane ?? 'todo') : null,
+        assignee,
+        date: clean.value.date ?? null,
+        dateWords: clean.value.dateWords ?? '',
+        seconds: sound?.seconds ?? null,
+        file: picture?.file ?? sound?.file ?? null,
         thumb: picture?.thumb ?? null,
         position: rows.reduce((most, row) => Math.max(most, row.position), 0) + 1,
         addedById: viewer!.id,
@@ -279,9 +308,23 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       editable(store, row.projectId, row.shelf);
       const clean = cleanItem(row.shelf, input);
       if (!clean.ok) throw refuse(clean.why);
+      const whom = clean.value.assignee;
+      if (whom !== undefined && whom !== null && whom !== row.assignee && !onProject(store, row.projectId, whom)) throw refuse('THAT PERSON IS NOT ON THE PROJECT.');
       const item: ProjectItem = { ...row, ...clean.value, updatedAt: now() };
       write({ ...store, items: store.items.map((held) => (held.id === id ? item : held)) });
       return item;
+    },
+
+    async moveItem(id, to) {
+      const store = read();
+      const row = store.items.find((item) => item.id === id);
+      if (row === undefined) throw refuse('THAT ROW IS GONE.');
+      editable(store, row.projectId, row.shelf);
+      // A card always has a column and an event never does.
+      const fits = row.shelf === 'board' ? isLane(to.lane) : row.shelf === 'timeline' && to.lane === undefined;
+      if (!fits || !Number.isFinite(to.position)) throw refuse();
+      const lane = to.lane ?? null;
+      write({ ...store, items: store.items.map((held) => (held.id === id ? { ...held, lane, position: to.position, updatedAt: now() } : held)) });
     },
 
     async removeItem(id) {

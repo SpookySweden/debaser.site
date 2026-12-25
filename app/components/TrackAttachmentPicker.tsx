@@ -5,6 +5,7 @@ import { SOURCE_LABEL } from '../lib/audio/archive-tree';
 import { trackFromLink, uploadPostTrack } from '../lib/audio/attach';
 import { MAX_TRACK_BYTES, MUSIC_ACCEPT } from '../lib/audio/catalogue';
 import { forumTrackFromArchive } from '../lib/audio/forum-tracks';
+import { isProjectSong } from '../lib/audio/project-song';
 import type { AudioTrack } from '../lib/audio/tracks';
 import type { ForumAuthor, ForumTrack } from '../lib/forum/types';
 import { FIELD, PLATE, PLATE_LARGE } from '../lib/ui/controls';
@@ -48,7 +49,9 @@ function ArchivePicker({ id, onPick }: { id: string; onPick: (track: AudioTrack)
     .split(/\s+/)
     .filter((word) => word.length > 0);
 
-  const found = player.queue.filter((track) => {
+  // A post is public: a project's song that has been played sits in the queue and is not offered here.
+  const shelf = player.queue.filter((track) => !isProjectSong(track.src));
+  const found = shelf.filter((track) => {
     const text = `${track.title} ${track.credit}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
@@ -57,7 +60,7 @@ function ArchivePicker({ id, onPick }: { id: string; onPick: (track: AudioTrack)
   return (
     <div className="mt-2">
       <label htmlFor={`${id}-archive`} className="block text-label font-bold text-ink">
-        FIND A TRACK ({player.loading ? 'READING...' : `${found.length} OF ${player.queue.length}`})
+        FIND A TRACK ({player.loading ? 'READING...' : `${found.length} OF ${shelf.length}`})
       </label>
       <input
         id={`${id}-archive`}

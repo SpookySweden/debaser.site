@@ -1,3 +1,4 @@
+import { refuseProjectSongInPost } from '../audio/project-song';
 import { AUTO_FILED_BODY, autoThreadTitle } from './anchors';
 import { locallyBannedAccountIds } from '../auth/mock-auth';
 import { isSiteAccount } from '../auth/builtin-account';
@@ -276,6 +277,7 @@ class MockForumRepository implements ForumRepository {
 
   async createThread(input: CreateThreadInput): Promise<ForumThread> {
     assertNotBanned(input.author);
+    refuseProjectSongInPost(input);
 
     const existing = ensureState();
     // The database's stamp: a record is as private as its room was when it was filed, whatever the room does later.
@@ -305,6 +307,7 @@ class MockForumRepository implements ForumRepository {
 
   async addComment(input: CreateCommentInput): Promise<AddCommentResult> {
     assertNotBanned(input.author);
+    refuseProjectSongInPost(input);
 
     const threads = ensureState();
     // The database's `forum_thread_may_reply`: nobody outside replies under a private record.
