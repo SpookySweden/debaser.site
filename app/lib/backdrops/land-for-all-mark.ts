@@ -21,8 +21,6 @@ import { NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected } from '
 
 /** The word; the ring's least radius (cells), so that a point too wears one. */
 export const SAYS = 'LAND', LEAST = 6;
-/** Less than this and it is not said how far (light years): one is in its system, where that is no measure. */
-const NEAR_LY = 0.01;
 
 /** Which dot of the web its galaxy is, looked for once a cycle: -1, none any more. */
 const DOTS = new WeakMap<object, { galaxy: number; dot: number }>();
@@ -63,6 +61,7 @@ export function drawLandMark(state: OmegaState, pixels: Uint32Array, palette: Pa
     mark(cosmos, pixels, palette, env, cell, ground, { dot, x: p.x, y: p.y, r: Math.max(LEAST, ringRadius(cosmos, dot, RING.home)), bold: dotZoom(cosmos, dot) < 8, shown: true, dx, dy, says: measuresAt(f).size ? [SAYS, lyWords(far * UNIVERSE_LY * distanceShare(f))] : [SAYS] }); return;
   }
   if (state.seed !== one.galaxy) return;
+  // (In its own system light years are no measure: the word alone.)
   const its = inGalaxy(galaxy, one, env); if (its === null) return;
-  mark(cosmos, pixels, palette, env, cell, ground, { dot: state.dot, x: its.sx, y: its.sy, r: Math.max(LEAST, its.r + 3), bold: false, shown: its.seen, dx: its.dx, dy: its.dy, says: its.ly >= NEAR_LY ? [SAYS, lyWords(its.ly)] : [SAYS] });
+  mark(cosmos, pixels, palette, env, cell, ground, { dot: state.dot, x: its.sx, y: its.sy, r: Math.max(LEAST, its.r + 3), bold: false, shown: its.seen, dx: its.dx, dy: its.dy, says: galaxy.visit?.system === one.system ? [SAYS] : [SAYS, lyWords(its.ly)] });
 }
