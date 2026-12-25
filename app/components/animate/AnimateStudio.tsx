@@ -126,7 +126,7 @@ export default function AnimateStudio() {
           {/* Full screen is the sheet, the timeline and one key out. Otherwise, the few keys float in the corners, over the grey round the sheet. */}
           {!full && (
             <>
-              <div className="absolute left-1 top-1 z-20 flex max-w-[60%] flex-wrap items-center gap-1" style={{ zoom: uiScale }}>
+              <div data-animate-corner="left" className="absolute left-1 top-1 z-20 flex max-w-[60%] flex-wrap items-center gap-1" style={{ zoom: uiScale }}>
                 <span className="bg-paper">
                   <MenuKey />
                 </span>
@@ -138,13 +138,13 @@ export default function AnimateStudio() {
                 </span>
                 <NewerKeys />
               </div>
-              <div className="absolute right-1 top-1 z-20 bg-paper" style={{ zoom: uiScale }}>
+              <div data-animate-corner="right" className="absolute right-1 top-1 z-20 bg-paper" style={{ zoom: uiScale }}>
                 <LayersKey />
               </div>
             </>
           )}
           {full && (
-            <div className="absolute right-1 top-1 z-20 bg-paper" style={{ zoom: uiScale }}>
+            <div data-animate-corner="right" className="absolute right-1 top-1 z-20 bg-paper" style={{ zoom: uiScale }}>
               <LeaveFullKey />
             </div>
           )}

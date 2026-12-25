@@ -2,7 +2,7 @@
  * The tool pop-up's box: opened, closed and remembered. Once open it stays open while the person draws and picks (Luke, 2026-12-25: "tool
  * selector stays open unless closed and can be resized"); its size and place are kept with the other settings.
  */
-import { updateSettings, useStudio, type ToolsBox } from './store';
+import { toolsPlace, updateSettings, useStudio, type ToolsBox } from './store';
 
 export function keepToolsBox(change: Partial<ToolsBox>): void {
   updateSettings({ tools: { ...useStudio.getState().settings.tools, ...change } });
@@ -15,11 +15,9 @@ export function openToolsAt(x: number, y: number): void {
   keepToolsBox({ open: true });
 }
 
-/** From its key: where it last stood; the first time, at the pen, or at the side of the sheet with no pen over it. Any panel shuts, so the tools are in front. */
-export function openTools(pen: { x: number; y: number } | null): void {
-  const { x, y } = useStudio.getState().settings.tools;
-  const place = x !== null && y !== null ? { x, y } : pen !== null ? { ...pen, pen: true } : { x: 4, y: 44 };
-  useStudio.setState({ popup: { ...place, focus: true }, panel: 'none' });
+/** From its key: where it last stood; until it has been put somewhere, against the side of the sheet, off the drawing. Any panel shuts, so the tools are in front. */
+export function openTools(): void {
+  useStudio.setState({ popup: { ...toolsPlace(useStudio.getState().settings.tools), focus: true }, panel: 'none' });
   updateSettings({ hintSeen: true });
   keepToolsBox({ open: true });
 }

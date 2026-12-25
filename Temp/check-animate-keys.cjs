@@ -15,6 +15,7 @@ global.localStorage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, 
 const { allActions, keyOf, actionFor, toolKeyWords } = load('actions');
 const { useStudio, updateSettings, loadStoredSettings, DEFAULT_SETTINGS } = load('store');
 const { getEngine } = load('engine');
+const { openToolsAt } = load('tools-box');
 for (const name of ['layers', 'timeline', 'selection', 'smart', 'sound', 'trace', 'picture', 'pixel-tools', 'pixel-select']) load(name);
 load('pixel-effects').installPixelEffects();
 
@@ -102,6 +103,20 @@ assert.equal(useStudio.getState().popup, null, 'and the tools are not opened for
 kept.set('debaser.animate.settings', JSON.stringify({ tools: { open: true, x: 20, y: 60, w: 340, h: null } }));
 loadStoredSettings();
 assert.deepEqual(useStudio.getState().popup, { x: 20, y: 60 }, 'left open, they are open again where they stood');
+useStudio.setState({ popup: null });
+press('f');
+assert.deepEqual(useStudio.getState().popup, { x: 20, y: 60, focus: true }, 'their key opens them there too');
+press('f');
+assert.deepEqual([useStudio.getState().popup, useStudio.getState().settings.tools.open], [null, false], 'and closes them');
+// Never put anywhere: at the side of the sheet, whatever size they were given, and a reload finds them there.
+updateSettings({ tools: { ...DEFAULT_SETTINGS.tools, w: 300 } });
+press('f');
+assert.equal(useStudio.getState().popup.side, true, 'the first time they open at the side of the sheet');
+assert.deepEqual([useStudio.getState().settings.tools.x, useStudio.getState().settings.tools.w], [null, 300], 'which is not a place somebody chose');
+loadStoredSettings();
+assert.equal(useStudio.getState().popup.side, true, 'open there after a reload');
+openToolsAt(100, 120);
+assert.deepEqual(useStudio.getState().popup, { x: 100, y: 120, pen: true }, 'the right button brings them to the pen');
 useStudio.setState({ popup: null });
 remap({});
 

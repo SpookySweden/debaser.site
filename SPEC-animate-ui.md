@@ -48,6 +48,8 @@ buttons with the three buttons". It changes some of what is above: the pop-up no
 - **The tools** stay open while drawing and picking, until their close key, their key or ESC (which drops a stroke under the pen first). Moved
   by the title, sized by the corner, both with the arrows too; one column at the least. Size, place and open or not are kept with the settings.
   The right button brings them to the pen; their key opens them where they last stood.
+  Until they have been put somewhere, it opens them against the right edge of the sheet (left, LEFT-HANDED) under the keys in that corner, two
+  columns wide, so the drawing is not covered; on a phone's width they take the whole of it.
 - **The keys, in a drawing project.** A shared key takes up the tool last used from it, and pressed again the next one.
 
 | Key | Does | It did |

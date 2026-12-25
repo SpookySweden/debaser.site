@@ -71,7 +71,7 @@ export function swapColours(): void {
 /** The tools, opened or closed (`tools-box.ts`). */
 export function toggleTools(): void {
   if (useStudio.getState().popup !== null) closeTools();
-  else openTools(getEngine().hoverScreen);
+  else openTools();
 }
 
 export function toggleMenu(): void {

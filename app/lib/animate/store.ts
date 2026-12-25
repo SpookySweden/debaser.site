@@ -46,6 +46,8 @@ export const DEFAULT_PIXEL_TOOLS: PixelToolSettings = { size: 1, shape: 'square'
 /** The tool pop-up's box, kept with the settings: open or not, where its corner stands on the stage, and its size. Null: not chosen yet. */
 export type ToolsBox = { open: boolean; x: number | null; y: number | null; w: number | null; h: number | null };
 export const DEFAULT_TOOLS_BOX: ToolsBox = { open: false, x: null, y: null, w: null, h: null };
+/** Where the tools open without the pen: where they were put, or at the side of the sheet, which the box works out from its room. */
+export const toolsPlace = ({ x, y }: ToolsBox): { x: number; y: number; side?: boolean } => (x !== null && y !== null ? { x, y } : { x: 4, y: 44, side: true });
 
 export type Settings = {
   uiScale: number;
@@ -172,7 +174,7 @@ export type StudioState = {
   /** Strokes picked by the selection, for MAKE SMART. */
   selectedStrokes: number;
   /** The tool pop-up, and where its corner stands on the stage. `pen`: beside the pen at that point, until it has settled. `focus`: opened from a key, so the keyboard starts in it. */
-  popup: { x: number; y: number; pen?: boolean; focus?: boolean } | null;
+  popup: { x: number; y: number; pen?: boolean; side?: boolean; focus?: boolean } | null;
   /** A key held down that lends the pen another tool: Alt picks a colour, Space drags the sheet. */
   held: 'pick' | 'hand' | null;
   shiftTraceOn: boolean;
@@ -236,8 +238,7 @@ export function startShown(state: StudioState): boolean {
 export function loadStoredSettings(): void {
   const settings = loadSettings();
   // The tools stay open until they are closed, a reload included.
-  const { open, x, y } = settings.tools;
-  useStudio.setState({ settings, popup: open ? { x: x ?? 4, y: y ?? 44 } : null });
+  useStudio.setState({ settings, popup: settings.tools.open ? toolsPlace(settings.tools) : null });
 }
 
 export function updateSettings(change: Partial<Settings>): void {

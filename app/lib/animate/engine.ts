@@ -821,13 +821,6 @@ export class AnimateEngine {
   /** Told where the pen is on the stage, so the badge can sit beside it. */
   onHoverMove: ((screen: { x: number; y: number } | null) => void) | null = null;
 
-  /** Where the pen is on the stage, or null. */
-  get hoverScreen(): { x: number; y: number } | null {
-    if (this.hover === null) return null;
-    const p = this.viewMatrix(false).transformPoint(new DOMPoint(this.hover.x, this.hover.y));
-    return { x: p.x, y: p.y };
-  }
-
   setHover(point: { x: number; y: number } | null): void {
     this.hover = point;
     if (this.onHoverMove !== null) {

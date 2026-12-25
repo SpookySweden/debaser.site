@@ -158,6 +158,65 @@ const check = (name, ok, detail = '') => {
   await wait(200);
   check('the browser resized and back: undo as before', (await marks()) === 2);
 
+  console.log('Where the tools stand the first time');
+  // The sheet as it is seen: the whole of it lies inside the stage when it is fitted.
+  const sheetBox = async () => {
+    const [a, b] = [await onPage(0, 0), await onPage(1920, 1080)];
+    return { x: a.x, y: a.y, right: b.x, bottom: b.y, w: b.x - a.x, h: b.y - a.y };
+  };
+  for (const [w, h] of [[1906, 1025], [1366, 768]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await wait(600);
+    await page.keyboard.press('Control+0');
+    await page.keyboard.press('f');
+    await page.locator(TOOLS).waitFor();
+    await wait(300);
+    const at = await box(TOOLS);
+    const over = await box(STAGE);
+    const sheet = await sheetBox();
+    const key = await box('[data-animate-layers-key]');
+    check(`${w}x${h}: against the right edge, under LAYERS, two columns at most`, near(at.right, over.right - 4) && at.y >= key.bottom && at.bottom <= over.bottom && at.w <= 350, JSON.stringify(at));
+    const covered = (Math.max(0, Math.min(at.right, sheet.right) - Math.max(at.x, sheet.x)) * Math.max(0, Math.min(at.bottom, sheet.bottom) - Math.max(at.y, sheet.y))) / (sheet.w * sheet.h);
+    check(`${w}x${h}: the middle of the sheet is clear, and most of the rest`, at.x > sheet.x + sheet.w * 0.6 && covered < 0.3, `${Math.round(covered * 100)}% covered`);
+    await shot(`tools-first-${w}`);
+    await page.locator('[data-animate-layers-key]').click();
+    await wait(400);
+    const layers = await box('[data-animate-layers-fold]');
+    const beside = await box(TOOLS);
+    check(`${w}x${h}: LAYERS open, they stand beside it`, beside.right <= layers.x + 1, `${Math.round(beside.right)} against ${Math.round(layers.x)}`);
+    await shot(`tools-first-layers-${w}`);
+    await page.locator('[data-animate-layers-key]').click();
+    await page.keyboard.press('f');
+    await wait(300);
+  }
+  check('and none of that is kept as a place somebody chose', (await kept()).tools.x === null);
+  await page.evaluate(() => window.__animate.autosave());
+  const handed = async (leftHanded) => {
+    await page.evaluate((on) => {
+      const settings = JSON.parse(localStorage.getItem('debaser.animate.settings'));
+      localStorage.setItem('debaser.animate.settings', JSON.stringify({ ...settings, leftHanded: on }));
+    }, leftHanded);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await ready();
+  };
+  await handed(true);
+  await page.keyboard.press('f');
+  await wait(300);
+  const left = await box(TOOLS);
+  const corner = await box('[data-animate-corner="left"]');
+  check('LEFT-HANDED: against the left edge, under the keys there', near(left.x, (await box(STAGE)).x + 4) && left.y >= corner.bottom, JSON.stringify(left));
+  await shot('tools-first-left');
+  await page.keyboard.press('f');
+  await handed(false);
+  // From the right edge the corner makes them wider all the same.
+  await page.keyboard.press('f');
+  await wait(300);
+  const narrower = await box(TOOLS);
+  await drag('[data-animate-tools-size]', 60, 0);
+  const wider = await box(TOOLS);
+  check('sized there, they grow away from the edge', near(wider.w, narrower.w + 60, 3) && near(wider.right, narrower.right), `${Math.round(narrower.w)} to ${Math.round(wider.w)}`);
+  await page.keyboard.press('f');
+
   console.log('The tools stay open');
   const viewBefore = await view();
   await page.keyboard.press('f');

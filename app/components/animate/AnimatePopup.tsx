@@ -259,8 +259,9 @@ function PixelSteps({ columns }: { columns: number }) {
 
 /** Wide enough for one column of words and a stepper's two keys, tall enough for a few of them. */
 const LEAST = { w: 220, h: 168 };
-/** Until someone sizes it: three columns, everything in a drawing's tools in sight without scrolling. */
-const START_COLUMNS = 3;
+/** Until someone sizes it: two columns, so most of the sheet stays clear beside it. A sheet too narrow for three (a phone's) gives it all its width. */
+const START_COLUMNS = 2;
+const WIDE_COLUMNS = 3;
 /** The box's own frame, the room round the words and a scroll bar. */
 const AROUND = 34;
 /** Between the box and the edge of the sheet. */
@@ -342,8 +343,8 @@ function ToolsPopup({ popup }: { popup: NonNullable<ReturnType<typeof useStudio.
   useStudio((state) => state.settings.shortcuts);
   const layer = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  /** The room over the sheet and how tall the box is drawn, once measured. */
-  const [room, setRoom] = useState<{ w: number; h: number; tall: number } | null>(null);
+  /** The room over the sheet, how tall the box is drawn and where the keys in the corner on its side end, once measured. */
+  const [room, setRoom] = useState<{ w: number; h: number; tall: number; under: number } | null>(null);
   /** Under the pointer: where it would be put down. */
   const [moving, setMoving] = useState<Partial<Place> | null>(null);
 
@@ -352,21 +353,30 @@ function ToolsPopup({ popup }: { popup: NonNullable<ReturnType<typeof useStudio.
     const el = box.current;
     if (sheet === null || el === null) return undefined;
     // In whole page pixels: a press that adds rows (SYMMETRY's mirror lines, a pattern's MIX) makes it taller, and it moves up so its foot stays in view.
-    const watch = new ResizeObserver(() => setRoom({ w: sheet.clientWidth, h: sheet.clientHeight, tall: el.offsetHeight }));
+    // The keys in the corner on its side (LAYERS, or LEAVE FULL; left-handed, MENU, TOOLS and the line beside them).
+    const corner = sheet.parentElement?.querySelector(`[data-animate-corner="${leftHanded ? 'left' : 'right'}"]`) ?? null;
+    const watch = new ResizeObserver(() => setRoom({ w: sheet.clientWidth, h: sheet.clientHeight, tall: el.offsetHeight, under: corner === null ? 0 : corner.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top }));
     watch.observe(sheet);
     watch.observe(el);
+    if (corner !== null) watch.observe(corner);
     return () => watch.disconnect();
-  }, []);
+  }, [leftHanded, full]);
 
   // Kept fully on the sheet, however near an edge the pen was and however small the window has got; what was chosen is not forgotten for it.
   const most = { w: room === null ? Infinity : Math.max(1, room.w - EDGE * 2), h: room === null ? Infinity : Math.max(1, room.h - EDGE * 2) };
   const least = { w: Math.min(most.w, LEAST.w * uiScale), h: Math.min(most.h, LEAST.h * uiScale) };
-  const w = between(moving?.w ?? kept.w ?? (START_COLUMNS * TILE_WIDTH + (START_COLUMNS - 1) * TILE_GAP + AROUND) * uiScale, least.w, most.w);
+  const wide = (count: number) => (count * TILE_WIDTH + (count - 1) * TILE_GAP + AROUND) * uiScale;
+  const narrow = most.w <= wide(WIDE_COLUMNS);
+  const w = between(moving?.w ?? kept.w ?? wide(narrow ? WIDE_COLUMNS : START_COLUMNS), least.w, most.w);
+  // Not put anywhere yet: against the side of the sheet, under the keys in that corner, so the drawing is not covered.
+  const atSide = popup.side === true && moving === null && !narrow;
+  const under = (room?.under ?? 0) + EDGE;
   const wantH = moving?.h ?? kept.h;
-  const h = wantH === null ? null : between(wantH, least.h, most.h);
+  const tallest = atSide && room !== null ? Math.max(least.h, room.h - under - EDGE) : most.h;
+  const h = wantH === null ? null : between(wantH, least.h, tallest);
   const tall = h ?? room?.tall ?? 0;
-  const wantX = moving?.x ?? (popup.pen === true ? (leftHanded ? popup.x - w - 12 : popup.x + 12) : popup.x);
-  const wantY = moving?.y ?? (popup.pen === true ? popup.y - 12 : popup.y);
+  const wantX = moving?.x ?? (atSide ? (leftHanded ? EDGE : most.w) : popup.pen === true ? (leftHanded ? popup.x - w - 12 : popup.x + 12) : popup.x);
+  const wantY = moving?.y ?? (atSide ? under : popup.pen === true ? popup.y - 12 : popup.y);
   const x = room === null ? 0 : between(wantX, EDGE, Math.max(EDGE, room.w - w - EDGE));
   const y = room === null ? 0 : between(wantY, EDGE, Math.max(EDGE, room.h - tall - EDGE));
   const columns = between(Math.floor((w / uiScale - AROUND + TILE_GAP) / (TILE_WIDTH + TILE_GAP)), 1, 8);
@@ -387,19 +397,26 @@ function ToolsPopup({ popup }: { popup: NonNullable<ReturnType<typeof useStudio.
     (el?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ?? el?.querySelector('button'))?.focus({ preventScroll: true });
   }, [fromKey]);
 
+  const across = (from: Place, dx: number): { x: number; w: number } => {
+    const right = (room?.w ?? Infinity) - EDGE;
+    const atEdge = from.x + from.w >= right - 1;
+    const next = between(from.w + dx, least.w, atEdge ? most.w : Math.max(least.w, right - from.x));
+    return { x: atEdge ? Math.min(from.x, right - next) : from.x, w: next };
+  };
   const put = (place: Partial<Place>) => {
     const at = { x: place.x ?? x, y: place.y ?? y };
     useStudio.setState({ popup: at });
     keepToolsBox({ ...at, ...(place.w === undefined ? {} : { w: place.w }), ...(place.h === undefined ? {} : { h: place.h }) });
   };
-  /** Bigger only as far as the sheet's edge, so sizing never slides it along. */
+  /** Bigger as far as the sheet's edge, so sizing never slides it along; standing against the right edge, where it starts, it grows the other way. */
   const sized = (from: Place, dx: number, dy: number): Place => ({
     ...from,
-    w: between(from.w + dx, least.w, Math.max(least.w, (room?.w ?? Infinity) - from.x - EDGE)),
+    ...across(from, dx),
     h: between(from.h + dy, least.h, Math.max(least.h, (room?.h ?? Infinity) - from.y - EDGE)),
   });
-  // Only its place: untouched, its height stays what its words give it.
+  // Only its place: untouched, its height stays what its words give it. Taken from the side of the sheet, it stays as tall as it stood there.
   const moved = (from: Place, dx: number, dy: number): Partial<Place> => ({
+    ...(popup.side === true && !narrow ? { h: from.h } : {}),
     x: between(from.x + dx, EDGE, Math.max(EDGE, (room?.w ?? Infinity) - from.w - EDGE)),
     y: between(from.y + dy, EDGE, Math.max(EDGE, (room?.h ?? Infinity) - from.h - EDGE)),
   });
@@ -444,7 +461,7 @@ function ToolsPopup({ popup }: { popup: NonNullable<ReturnType<typeof useStudio.
         aria-label="Tools"
         data-animate-popup
         className="pointer-events-auto absolute left-0 top-0 flex flex-col frame bg-paper text-ink"
-        style={{ width: w, height: h ?? undefined, maxHeight: room === null ? undefined : most.h, transform: `translate(${x}px, ${y}px)`, opacity: room === null ? 0 : 1 }}
+        style={{ width: w, height: h ?? undefined, maxHeight: room === null ? undefined : tallest, transform: `translate(${x}px, ${y}px)`, opacity: room === null ? 0 : 1 }}
       >
         <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 text-key" style={{ zoom: uiScale }}>
           <DragKey
