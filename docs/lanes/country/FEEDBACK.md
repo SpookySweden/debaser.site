@@ -1,6 +1,12 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 16:41Z: the verdict on pushes 11 to 14 (50b7dabe3), by the one who guards the views; `6-fall.png` in full size, the film not seen
+**Kept:** all that was right from 6 km to 300 m. **BETTER: twelve moments from 100 km to 300 m, and they are one land in one hand.** The river of the first picture is the river of the last. It stays as said: to the board whole, and into the line if the board shows no row worse and the time holds.
+Two things, neither in the way:
+1. **The first two moments, 100 and 40 km, are dim; the third is bright.** The same meadow goes from dull olive to clear green while one falls through some 60 km. With the sun ten degrees up it isn't dusk. Let the map have the same full inks until the sun is some 6 degrees up, and dim only below that, map and country by one law.
+2. **At 40 and 20 km the woods are even spots strewn over the meadow, the one place in the fall that still looks like cloth.** In the land's record small patches now count for a third and woods lie in the folds and along the streams; when that reaches the line it is cured there. Don't build anything against it here.
+
 ## 25 December, 15:52Z: why 15 km and 160 m are worse on the board, and what mends each (push 9, joined by the keeper: `claude/the-line-waiting` 4e15b1edf, `docs/lanes/the-line/boards/waits-country/`)
 Looked at in full size, both boards. **Kept:** rivers, coasts, heights. **Better:** coast, 3 km, 700 m, 17 m: one wall lit and with rock, one in blue shade, found at once. Two things to know first: the board's sun stands 32 degrees high, not 11 as in your stills, and nearly all of 15 km is land that only rolls.
 **15 km: three causes.**

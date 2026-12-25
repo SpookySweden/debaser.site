@@ -1,5 +1,12 @@
 # The journey: feedback
 
+## 25 December, 16:33Z: the whole web is one branch now; rides 3 and 3b become one
+`claude/one-cloth` **4a4436815** holds `the-web` round 4 and `rope-to-galaxy` in one: by one wheel from the whole in the dark to one galaxy. Tried in git: with your branch it clashes in `under-words.ts` and `web-words.ts` alone, the switches.
+- **Take it as the ONLY source of the web, and ride 3b falls away.** The key needs one switch for the web (`JOURNEY.cloth`, `?journey=cloth`), and the web's two CUTs should be gone.
+- `claude/fly-the-land` **4c3fe3d0b** (16:26Z) has the land's cures and the paper map: take it with it.
+- **If your ride 3 is already running,** let it end, push it as it is, and make this ride 4 at once. If it hasn't begun, this is ride 3.
+- True worlds are in `the-sky` now, switched off: leave them off till the ride after.
+
 ## 25 December, 15:50Z: the suns are on the page; take `claude/galaxy-arms` 348b82189
 Read in the code: with `ARMS.on` the page itself draws them now, made ahead, and `?arms=1` reaches the sky's thread. **So you needn't fill the slot yourself.** It has the newer map of a galaxy in it as well (`claude/galaxy-map`'s). On top, without a clash: `claude/galaxy-suns` 08cce3c2e, the small galaxies from within (rides 1 and 2 were black there on the way out).
 Also READY: `claude/true-worlds` 6796a17eb (on the near ways). **Not in ride 3:** it changes how far off every world is, and then the rolls from the sun to the ball can't be laid beside ride 2. Ride 4.

@@ -47,3 +47,6 @@ What the eye still minds, in this order:
 1. **From roll 4 to 5** (10.1 to 8.1 million) one web goes and another comes: crisp yellow strokes, then soft violet cloth, lying another way, and a white heap where the yellow one was. This is the seam between the map's web and yours. `claude/one-cloth` weaves the web under the map; when it is in the line the strokes are gone. Until then don't build a bridge of your own: say in your report at which width the two should meet.
 2. **Rolls 14 to 21: straight violet beams run out of the galaxy like searchlights.** What falls in comes in a few bent threads that split, thin out and turn with the disc near it, never as a fan of straight rays.
 3. **Rolls 14 to 18:** the torn stream is nearly a perfect ring. Real ones are uneven: thick and thin, with a gap, not closed.
+
+## 25 December, 16:33Z: `claude/one-cloth` has joined you; stand on it from here on
+4a4436815 holds your 8f7f11bd5 and the web's line. Your two pushes since (7895a4304, the quick row of pictures; c8518bd1e) aren't in it. **Merge one-cloth now, before any new step,** and push that by itself: its bend and its cloth stand in the web's files, your quick row and `toward-*.ts` come on top. Then it takes them in without a clash, and there is one web and not two.
