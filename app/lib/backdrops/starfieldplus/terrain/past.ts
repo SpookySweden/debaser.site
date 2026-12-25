@@ -10,12 +10,19 @@
 import { GRAD, hash32, snoise, stream, type Noise } from './noise';
 
 /** The switch. Off: every world as it was, to the last bit. `wet`, of its own and only beside `on`: worlds with water too, where their crust never moved. */
-export const PASTS = { on: false as boolean, wet: false as boolean };
+export const PASTS = { on: false as boolean, wet: false as boolean, /** Beside `on`: a world with air and not a drop has a past too, only worn; and whoever draws on paper may ask `noSea`. */ dry: false as boolean };
 /**
  * Whether a world's crust stands still, so that its ground is old and keeps its past: water is what lets plates slide (m: Regenauer-Lieb, Yuen & Branlund 2001), and it has to be water, not ice. A crust that moves is made new
  * every few hundred million years: of an Earth's great basins none is left.
  */
 export const standsStill = (water: number, light: number): boolean => water < 0.2 || light < 0.33;
+
+/**
+ * WHETHER A WORLD HAS NO SEA TO SPEAK OF, so that it belongs on paper, under any air (round/paper-dead.ts): `water` its share of sea, `global` how warm it is as a mean (degrees; unknown: not frozen).
+ * - Under a tenth of the ball: too little for rain that would feed rivers, or for a coast that leads the eye. What there is of it is a lake in the lowest basin.
+ * - Under a fifth, and frozen through: that ice is ground like any other, and its crust stands still (`standsStill`).
+ */
+export const noSea = (water: number, global = 0): boolean => water < 0.1 || (water < 0.2 && global < -40);
 
 export type Cause = 'hit' | 'heat' | 'lid' | 'cooling' | 'pull' | 'cold';
 export type What = 'basin' | 'flood' | 'mountain' | 'swell' | 'crack' | 'scarp' | 'frost';
@@ -58,6 +65,8 @@ export type Past = {
   belts: number;
   /** How far its sea stands from where it stood before the first hit (heights): it has no more water than it was given, so it runs together in what is deepest now. */
   sea: number;
+  /** How high half its ground lies (heights over its sea): what is called high there. A dead world's is 0, as its ground is counted from there. */
+  mid: number;
   list: Happening[];
   /** The young hits whose rays still show, oldest first. */
   rays: Rays[];
@@ -203,7 +212,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
   const earths = c.radius / EARTH;
   const crust = Math.min(crustOf(earths), age * 0.6);
   const all = hitsTo(crust, age);
-  const past: Past = { age, crust, thick: c.thick, frost: 0, far: false, dead: !(c.water !== undefined && c.water > 0), iron: c.iron === true, belts: c.thick > 0.004 ? beltsOf(c.spin ?? 0.08) : 0, sea: 0, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint16Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
+  const past: Past = { age, crust, thick: c.thick, frost: 0, far: false, dead: !(c.water !== undefined && c.water > 0), iron: c.iron === true, belts: c.thick > 0.004 ? beltsOf(c.spin ?? 0.08) : 0, sea: 0, mid: 0, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint16Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
   { const l = stream(hash32(seed, 5)); const p = new Uint8Array(256); for (let n = 0; n < 256; n += 1) p[n] = n; for (let n = 255; n > 0; n -= 1) { const k = Math.floor(l() * (n + 1)); const t = p[n]; p[n] = p[k]; p[k] = t; } for (let n = 0; n < 512; n += 1) { past.lobes.perm[n] = p[n & 255]; past.lobes.grad[n] = p[n & 255] % 12; } }
   const spot = (): [number, number, number] => {
     for (;;) {
@@ -401,6 +410,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
     for (let n = 0; n < N; n += 1) { const y = 1 - (2 * (n + 0.5)) / N; const q = Math.sqrt(1 - y * y); const [u, v] = golden(n); low[n] = pastAt(past, q * u, y, q * v, 0.03, ground(q * u, y, q * v, 0.03), false); }
     low.sort();
     past.sea = low[Math.floor((c.water ?? 0) * N)];
+    past.mid = low[N >> 1] - past.sea;
   }
   return past;
 }
@@ -420,6 +430,150 @@ const golden = (n: number): [number, number] => {
   return TURNS[n];
 };
 
+/* ------------------------------------------------------------------ walls as they stand */
+
+/** Up at one even slope, its foot and its brow a little rounded: 0 to 1 between `a` and `b`. */
+const EASE = 0.15;
+export const ramp = (a: number, b: number, x: number): number => { const t = (x - a) / (b - a); return t <= 0 ? 0 : t >= 1 ? 1 : t < EASE ? (t * t) / (2 * EASE * (1 - EASE)) : t > 1 - EASE ? 1 - ((1 - t) * (1 - t)) / (2 * EASE * (1 - EASE)) : (t - EASE / 2) / (1 - EASE); };
+export const rampSlope = (a: number, b: number, x: number): number => { const t = (x - a) / (b - a); return t <= 0 || t >= 1 ? 0 : (t < EASE ? t / EASE : t > 1 - EASE ? (1 - t) / EASE : 1) / ((1 - EASE) * (b - a)); };
+/** LOOSE ROCK LIES AT SOME 25 DEGREES (0.466; the walls of the Moon's craters and of Mercury's scarps: 20 to 35, m): so many radians wide is a wall of so many heights. (0.0012: planet.ts `RELIEF`.) */
+export const LIES = 0.0012 / (0.466 * (1 - EASE));
+/** No wall is drawn narrower than so many samples, or its shade twists like a cord. */
+export const DRAWN = 2.5;
+
+/**
+ * NO TWO CROSS-SECTIONS OF A WALL ARE ALIKE: how much of its height stands at a place, VARIES[0] (a third to the whole, over some 200 km), how much more or less its brow alone stands, VARIES[8] (over 70 km
+ * down to some 5: the ground behind it knows nothing of that), how much wider it is than loose rock at 25 degrees, VARIES[4] (0.75 to
+ * 2: it lies at 33 to 12 degrees), and how both change. `n`: which wall, where several stand one behind the other.
+ */
+export const VARIES = new Float64Array(12);
+export function varies(p: Past, x: number, y: number, z: number, n: number, fp: number, slope: boolean): void {
+  VARIES.fill(0);
+  VARIES[0] = 0.68;
+  VARIES[4] = 1.36;
+  let f = 31;
+  let a = 0.31;
+  for (let o = 0; o < 4; o += 1, f *= 3.1, a = o === 0 ? 0.21 : a * 0.52) {
+    const k = f * fp;
+    if (k >= 0.4) break;
+    const shown = (k <= 0.2 ? 1 : 2 - 5 * k) * a;
+    const at = o === 0 ? 0 : 8;
+    VARIES[at] += shown * snoise(p.lobes, x * f + 2.2 + 13 * n, y * f - 5.1, z * f + 8.7 - 7 * n, slope);
+    if (slope) for (let c = 0; c < 3; c += 1) VARIES[at + c + 1] += shown * f * GRAD[c];
+  }
+  const k = 150 * fp;
+  if (k >= 0.4) return;
+  const shown = (k <= 0.2 ? 1 : 2 - 5 * k) * 0.62;
+  VARIES[4] += shown * snoise(p.lobes, x * 150 - 1.7, y * 150 + 6.3 + 11 * n, z * 150 + 3.9, slope);
+  if (slope) for (let c = 0; c < 3; c += 1) VARIES[c + 5] = shown * 150 * GRAD[c];
+}
+
+/**
+ * SPURS AND GULLIES: how far a wall stands forward or back at a place, `SPUR[0]` (some -1 to 1) and how that changes; one every four kilometres, smaller ones between down to some 700 m, each only as fine as one looks.
+ */
+export const SPUR = new Float64Array(4);
+export function spurs(p: Past, x: number, y: number, z: number, fp: number, slope: boolean): void {
+  SPUR.fill(0);
+  let f = 1700;
+  let a = 0.8;
+  for (let o = 0; o < 3; o += 1, f *= 2.6, a *= 0.38) {
+    const k = f * fp;
+    // (No finer than some four samples from spur to spur: less is a speckle.)
+    if (k >= 0.4) return;
+    const shown = (k <= 0.2 ? 1 : 2 - 5 * k) * a;
+    SPUR[0] += shown * snoise(p.lobes, x * f + 3.1, y * f - 7.7, z * f + 1.9, slope);
+    if (slope) for (let n = 0; n < 3; n += 1) SPUR[n + 1] += shown * f * GRAD[n];
+  }
+}
+/** ...by how many radians: a quarter of the wall's width, and never so far that a spur's side is steeper than the wall. */
+export const spurOf = (wide: number): number => Math.min(0.25 * wide, 0.0002);
+
+/** The pieces a scarp stands in: where along it each has its middle (-1 to 1), half its length, how far aside it stands (radians), how high (of the whole). Out of the scarp's own numbers, so whoever asks gets the same. */
+const PIECES = new WeakMap<Happening, Float64Array>();
+export function piecesOf(e: Happening): Float64Array {
+  let made = PIECES.get(e);
+  if (made !== undefined) return made;
+  const random = stream(hash32(Math.floor(e.x * 1e8), Math.floor(e.y * 1e8), Math.floor(e.at * 1e6)));
+  const many = 3 + Math.floor(random() * 4);
+  made = new Float64Array(many * 4);
+  // (Of unlike lengths, laid one after the other over the whole way; each overlaps the next by a quarter or so of itself.)
+  const long = Array.from({ length: many }, () => 0.6 + 0.8 * random());
+  const sum = long.reduce((a, b) => a + b, 0);
+  let from = -1;
+  const tall = Math.floor(random() * many);
+  for (let n = 0; n < many; n += 1) {
+    const l = (2 * long[n]) / sum;
+    const side = n % 2 === 0 ? 1 : -1;
+    made.set([from + l / 2, Math.min(1, l * (0.62 + 0.14 * random())), side * (0.002 + 0.005 * random()), n === tall ? 1 : 0.45 + 0.5 * random()], n * 4);
+    from += l;
+  }
+  PIECES.set(e, made);
+  return made;
+}
+
+/** What a scarp makes of a place: [0] height, [1..3] how it changes. `s`: how far aside of its line, `gs` how that changes; `u` along it (-1 to 1), changing by `t`. */
+export const S = new Float64Array(4);
+/** (Its line bends as it goes, so aside of it is mostly aslant of the wall: it is so much wider told that way.) */
+const ASLANT = 1.3 * LIES;
+/** How far a scarp's line follows the wandering that every rim here has. */
+export const BENT = 0.45;
+const BACK = 0.11;
+/** How far ground is pushed over the ground before it, for each height its wall has: some four times what a wall of loose rock is wide (a thrust as flat as 10 to 15 degrees moves four to five times what it lifts, m). */
+export const PUSHED = 4 * 0.0012 / 0.466;
+export const SLID = new Float64Array(4);
+/** Where a wall has slid (0 to 1): SLID[0], and how that changes. `f`: how many such places to a radian. */
+export function slid(p: Past, x: number, y: number, z: number, f: number, fp: number, slope: boolean): void {
+  SLID.fill(0);
+  const k = f * fp;
+  if (k >= 0.4) return;
+  const shown = k <= 0.2 ? 1 : 2 - 5 * k;
+  const n = snoise(p.lobes, x * f - 9.2, y * f + 4.4, z * f + 6.8, slope) * shown;
+  SLID[0] = step(0.15, 0.5, n);
+  if (slope && SLID[0] > 0) { const d = stepSlope(0.15, 0.5, n) * f * shown; for (let c = 0; c < 3; c += 1) SLID[c + 1] = d * GRAD[c]; }
+}
+export function scarp(p: Past, e: Happening, x: number, y: number, z: number, s: number, gs: readonly number[], u: number, t: readonly number[], fp: number, slope: boolean): void {
+  S.fill(0);
+  const least = Math.min(0.03, DRAWN * fp);
+  const widest = Math.max(e.deep * ASLANT, least);
+  if (s <= -0.012 - 2 * widest || s >= BACK + 0.012) return;
+  const pieces = piecesOf(e);
+  // Its height goes up and down along its way (VARIES), and here and there the wall has come down (SLID).
+  varies(p, x, y, z, 0, fp, slope);
+  const lies = ASLANT * VARIES[4];
+  const near = s < 0.012 + 2 * widest;
+  if (near) { spurs(p, x, y, z, fp, slope); slid(p, x, y, z, 380, fp, slope); } else { SPUR.fill(0); SLID.fill(0); }
+  for (let n = 0; n < pieces.length; n += 4) {
+    const v = (u - pieces[n]) / pieces[n + 1];
+    if (v <= -1 || v >= 1) continue;
+    const most = e.deep * pieces[n + 3];
+    const on = 1 - v * v;
+    const w0 = Math.max(most * ASLANT, least);
+    const shift = 0.8 * spurOf(w0);
+    const a = s - pieces[n + 2] - shift * SPUR[0] - 0.4 * w0 * SLID[0];
+    // (The brow's own ups and downs end some 25 km behind it.)
+    const lip = 1 - step(0.0005, 0.0045, a);
+    const stands = VARIES[0] + VARIES[8] * lip;
+    const high = most * on * stands;
+    // (As wide as it is high here: so one slope from end to end, and only lower.)
+    const thin = high * lies > least;
+    const w = thin ? high * lies : least;
+    const up = ramp(0, w, a);
+    const dup = rampSlope(0, w, a);
+    const down = 1 - step(widest, BACK, a);
+    const heap = 0.24 * SLID[0] * step(-1.3 * w0, 0, a) * (1 - step(0, w0, a));
+    S[0] += high * (up * down + heap);
+    if (!slope) continue;
+    const da = high * (dup * down - up * stepSlope(widest, BACK, a) + 0.24 * SLID[0] * (stepSlope(-1.3 * w0, 0, a) * (1 - step(0, w0, a)) - step(-1.3 * w0, 0, a) * stepSlope(0, w0, a)));
+    // (The wall's width goes with its height: a point on it lies lower on a wider one.)
+    const dh = up * down + heap - (thin ? high * down * dup * (a / w) * lies : 0);
+    const dl = thin ? -high * down * dup * (a / w) * high * ASLANT : 0;
+    const dv = (most * stands * -2 * v) / pieces[n + 1];
+    const da2 = da - dh * most * on * VARIES[8] * stepSlope(0.0005, 0.0045, a);
+    const slides = -0.4 * w0 * da2 + high * 0.24 * step(-1.3 * w0, 0, a) * (1 - step(0, w0, a));
+    for (let c = 0; c < 3; c += 1) S[c + 1] += da2 * (gs[c] - shift * SPUR[c + 1]) + dh * (dv * t[c] + most * on * (VARIES[c + 1] + VARIES[c + 9] * lip)) + dl * VARIES[c + 5] + slides * SLID[c + 1];
+  }
+}
+
 /* ------------------------------------------------------------------ the ground */
 
 /** What the last `pastAt` found, read straight after it: how the ground's own slope is to be multiplied and what is added to it; then 1 where lava lies on top; then the place itself. */
@@ -427,12 +581,16 @@ export const PAST = new Float64Array(8);
 const MOST = 96;
 const IN = new Int32Array(MOST);
 const FAR = new Float64Array(MOST);
+/** The scarps that reach here, in their order: each one's place in IN, its height and slope. */
+const MOST_THROWN = 12;
+const THROWN_AT = new Int32Array(MOST_THROWN);
+const THROWN = new Float64Array(MOST_THROWN * 4);
 /** Small craters' height and slope, by how many of the things that reach here came before each. */
-const SMALL = new Float64Array((MOST + 1) * 4);
+export const SMALL = new Float64Array((MOST + 1) * 4);
 
-const SMALL_FROM = 6.6;
-const SMALL_STEP = 1.9;
-const SMALL_LAYERS = 14;
+export const SMALL_FROM = 6.6;
+export const SMALL_STEP = 1.9;
+export const SMALL_LAYERS = 14;
 
 /** The ground at a place, with all that happened to it. `h`: its own height. */
 export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: number, slope: boolean): number {
@@ -459,6 +617,7 @@ export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: 
   }
   smalls(p, many, x, y, z, fp, slope);
   let m = 1;
+  let thrown = 0;
   let gx = 0;
   let gy = 0;
   let gz = 0;
@@ -469,6 +628,21 @@ export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: 
   let wx = 0;
   let wy = 0;
   let wz = 0;
+  // SCARPS, before all else: ground pushed over ground takes with it what lay on it, so every older hit is asked for where its ground came from.
+  for (let i = 0; i < many; i += 1) {
+    const e = p.list[IN[i]];
+    if (e.what !== 'scarp' || thrown === MOST_THROWN || x * e.x + y * e.y + z * e.z <= 0) continue;
+    const t = [(e.py * e.z - e.pz * e.y) / e.size, (e.pz * e.x - e.px * e.z) / e.size, (e.px * e.y - e.py * e.x) / e.size];
+    const u = x * t[0] + y * t[1] + z * t[2];
+    if (u <= -1 || u >= 1) continue;
+    if (wob === -9) { wander(p, x, y, z, fp, slope); wob = W[0]; wx = W[1]; wy = W[2]; wz = W[3]; }
+    scarp(p, e, x, y, z, x * e.px + y * e.py + z * e.pz + BENT * wob, [e.px + BENT * wx, e.py + BENT * wy, e.pz + BENT * wz], u, t, fp, slope);
+    if (S[0] === 0) continue;
+    THROWN_AT[thrown] = i;
+    THROWN.set(S, thrown * 4);
+    thrown += 1;
+  }
+  let next = 0;
   for (let i = 0; i < many; i += 1) {
     const e = p.list[IN[i]];
     if (e.what === 'flood') {
@@ -484,20 +658,42 @@ export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: 
       }
     } else if (e.what === 'basin') {
       if (wob === -9) { wander(p, x, y, z, fp, slope); wob = W[0]; wx = W[1]; wy = W[2]; wz = W[3]; }
-      const q = FAR[i] / e.size + wob;
-      basin(e, q, fp, wob);
+      // (Where this ground lay before the younger scarps moved it.)
+      let [rx, ry, rz] = [x - e.x, y - e.y, z - e.z];
+      let far = FAR[i];
+      if (next < thrown) {
+        for (let k = next; k < thrown; k += 1) { const by = PUSHED * THROWN[k * 4]; const o = p.list[IN[THROWN_AT[k]]]; rx += by * o.px; ry += by * o.py; rz += by * o.pz; }
+        far = Math.sqrt(rx * rx + ry * ry + rz * rz);
+      }
+      const q = far / e.size + wob;
+      basin(p, e, x, y, z, rx, ry, rz, q, fp, wob, slope);
       const keep = 1 - B[2];
       const old = h;
       h = h * keep + e.ground * B[2] + B[0];
       if (q < 0.93) lava = 0;
       if (slope) {
         const dq = B[1] - (old - e.ground) * B[3];
-        const k = FAR[i] > 1e-9 ? dq / (e.size * FAR[i]) : 0;
+        const k = far > 1e-9 ? (dq * B[5]) / (e.size * far) : 0;
         m *= keep;
-        const dw = dq + B[4];
-        gx = gx * keep + k * (x - e.x) + dw * wx;
-        gy = gy * keep + k * (y - e.y) + dw * wy;
-        gz = gz * keep + k * (z - e.z) + dw * wz;
+        const dw = dq * B[5] + B[4];
+        // What goes with where the ground lay, and what with where it lies.
+        const [ax, ay, az] = [k * rx + E[0], k * ry + E[1], k * rz + E[2]];
+        gx = gx * keep + ax + dw * wx + dq * E[3] + E[6];
+        gy = gy * keep + ay + dw * wy + dq * E[4] + E[7];
+        gz = gz * keep + az + dw * wz + dq * E[5] + E[8];
+        for (let n = next; n < thrown; n += 1) {
+          const o = p.list[IN[THROWN_AT[n]]];
+          const by = PUSHED * (ax * o.px + ay * o.py + az * o.pz);
+          gx += by * THROWN[n * 4 + 1];
+          gy += by * THROWN[n * 4 + 2];
+          gz += by * THROWN[n * 4 + 3];
+        }
+      }
+    } else if (e.what === 'scarp') {
+      if (next < thrown && THROWN_AT[next] === i) {
+        h += THROWN[next * 4];
+        if (slope) { gx += THROWN[next * 4 + 1]; gy += THROWN[next * 4 + 2]; gz += THROWN[next * 4 + 3]; }
+        next += 1;
       }
     }
     else {
@@ -533,7 +729,7 @@ export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: 
         const tz = e.px * e.y - e.py * e.x;
         const u = (x * tx + y * ty + z * tz) / e.size;
         if (u > -1 && u < 1) {
-          const bend = e.what === 'scarp' ? 0.7 : e.cause === 'lid' ? 0.5 : 0.35;
+          const bend = e.cause === 'lid' ? 0.36 : 0.35;
           const s = x * e.px + y * e.py + z * e.pz + bend * wob;
           line(e, s, 1 - u * u, fp);
           if (B[0] !== 0 || B[1] !== 0) {
@@ -568,37 +764,64 @@ export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: 
   return h;
 }
 /** No rim is a compass' circle and no wall a ruler's line: how far each is off its way here (a share of its width), and how that changes (x, y, z). From lobes half a sea wide down to gullies, as fine as is looked. */
-const W = new Float64Array(4);
-function wander(p: Past, x: number, y: number, z: number, fp: number, slope: boolean): void {
+export const W = new Float64Array(4);
+export function wander(p: Past, x: number, y: number, z: number, fp: number, slope: boolean): void {
   W[0] = 0.05 * snoise(p.lobes, x * 7, y * 7, z * 7, slope);
   for (let n = 0; n < 3; n += 1) W[n + 1] = 0.35 * GRAD[n];
-  let f = 23;
-  let calm = 0.4;
-  for (let o = 0; o < 7; o += 1, f *= 2.7, calm *= 0.62) {
+  let f = 12.7;
+  let calm = 0.2;
+  for (let o = 0; o < 8; o += 1, f *= o === 1 ? 23 / 12.7 : 2.7, calm = o === 1 ? 0.4 : calm * 0.68) {
     const k = f * fp;
-    if (k >= 2) return;
-    const a = ((k <= 1 ? 1 : 2 - k) * calm) / f;
+    // (No finer than three samples from bay to bay.)
+    if (k >= 0.8) return;
+    const a = ((k <= 0.4 ? 1 : 2 - 2.5 * k) * calm) / f;
     W[0] += a * snoise(p.lobes, x * f + 5, y * f, z * f - o, slope);
     if (slope) for (let n = 0; n < 3; n += 1) W[n + 1] += a * f * GRAD[n];
   }
 }
 /** A wall of loose rock stands at some 30 degrees and no steeper (lunar crater walls: 25 to 35): so wide is one this high (heights), or as wide as one can see from here. (0.0012: planet.ts `RELIEF`.) */
-const wallOf = (high: number, fp: number): number => { const w = (high * 0.0012) / 0.6; return w > fp ? w : fp; };
-const DROWNED = 0.05;
-const GONE = 0.86;
+export const wallOf = (high: number, fp: number): number => { const w = (high * 0.0012) / 0.6; const least = DRAWN * fp; return w > least ? w : least; };
+export const DROWNED = 0.05;
+export const GONE = 0.86;
 
 /** A hit's own shape at `q` of its radius: [0] height over the ground it fell on, [1] its slope by q; [2] how much of what was there it has done away with, [3] that one's slope; [4] how its height goes with `wob` itself. */
-const B = new Float64Array(5);
+export const B = new Float64Array(6);
+/** ...[5] how q as it is asked goes with q; and in E what goes with the place itself: [0..2] height, by where the ground lay; [3..5] q, by where it lies; [6..8] height, by where it lies. */
+export const E = new Float64Array(9);
+const ASIDE = [0, 1, 2, 6, 7, 8];
+/** The steps' shares of the climb at a place, and how those change. */
+const EACH = 19;
+const STEP = new Float64Array(3 * EACH);
 /** How far a worn rim stands up and down as it goes round, by the same lobes its way has. */
-const BROKEN = 13;
+export const BROKEN = 13;
 /** What is left of a hit's depth and of its rim (heights): the rim goes before the depth does. */
 export const deepNow = (e: Happening): number => e.deep * (1 - 0.6 * e.soft);
 export const rimNow = (e: Happening): number => e.deep * RIM * (1 - e.soft) * (1 - 0.4 * e.soft);
-function basin(e: Happening, q: number, fp: number, wob: number): void {
+export function basin(p: Past, e: Happening, x: number, y: number, z: number, rx: number, ry: number, rz: number, q: number, fp: number, wob: number, slope: boolean): void {
   const { size, soft } = e;
   const deep = deepNow(e);
   const rim = rimNow(e);
   const broken = 1 + BROKEN * soft * wob;
+  E.fill(0);
+  B[5] = 1;
+  const foot = (size < 0.03 ? 0.45 : size < 0.12 ? 0.68 : 0.76) * (1 - 0.75 * soft);
+  const steps = size < 0.03 ? 1 : size < 0.12 ? 2 : 3;
+  // One step's wall, as wide as it is high (radians), and whether one is near enough to see that it is no compass' work.
+  // (...and half as much again, for some of them stand twice as high as their share.)
+  const wall = Math.max(DRAWN * fp, ((deep + rim) / steps) * LIES);
+  const rough = Math.min(1, Math.max(0, 2 - (5 * fp) / (size * (1 - foot))));
+  // SPURS AND GULLIES: the whole wall stands forward here and back there.
+  if (rough > 0 && q > foot - 0.15 && q < 1.12 + wall / size) {
+    const end = 1 + wall / size;
+    const on = step(foot - 0.15, foot, q) * (1 - step(end, end + 0.12, q));
+    const by = (spurOf(wall) * (1 - 0.6 * soft)) / size;
+    spurs(p, x, y, z, fp, slope);
+    if (slope) {
+      B[5] = 1 + by * SPUR[0] * (stepSlope(foot - 0.15, foot, q) - stepSlope(end, end + 0.12, q));
+      for (let n = 0; n < 3; n += 1) E[n + 3] = by * on * SPUR[n + 1];
+    }
+    q += by * on * SPUR[0];
+  }
   // How much is gone: all inside, and under what was thrown out beyond the rim less and less.
   // (A seventh of the old land shows through its floor: none is a table.)
   B[2] = GONE * (1 - step(0.9, 1.7, q));
@@ -613,18 +836,77 @@ function basin(e: Happening, q: number, fp: number, wob: number): void {
     B[4] = rim * thin * end * BROKEN * soft;
   } else {
     // A flat floor, a wall in steps: one for a crater, two or three as they are wider (slumped terraces). In a worn one the steps are gone and the foot of the wall has crept in, till it is a hollow.
-    const foot = (size < 0.03 ? 0.45 : size < 0.12 ? 0.68 : 0.76) * (1 - 0.75 * soft);
     const t = q <= foot ? 0 : (q - foot) / (1 - foot);
-    const steps = size < 0.03 ? 1 : size < 0.12 ? 2 : 3;
-    // (Half its climb even, half in the steps.)
-    const k = Math.min(steps - 1, Math.floor(t * steps));
-    const u = t * steps - k;
-    // The step itself is a wall, its foot so far in from the step's edge.
-    const wide = Math.min(0.9, (wallOf(((deep + rim) * 0.65) / steps, fp) * steps) / (size * (1 - foot)));
-    const old = Math.min(1, 1.8 * soft);
-    const by = (1 - old) * (0.35 * t + (0.65 * (k + step(1 - wide, 1, u))) / steps) + old * t * t * (3 - 2 * t);
-    const dby = (1 - old) * (0.35 + 0.65 * stepSlope(1 - wide, 1, u)) + old * 6 * t * (1 - t);
     const climb = deep + rim * broken;
+    const old = Math.min(1, 1.8 * soft);
+    let by = 0;
+    let dby = 0;
+    if (t > 0) {
+      // Each step has a height of its own, and that goes up and down round the ring: where one runs out the others have the more. And each lies a little further in or out.
+      const wide = Math.min(0.9 / steps, wall / (size * (1 - foot)));
+      const f = 2.3 / size;
+      // A SLIDE has come down here and there: the step lies buried in its own rock, four times as wide and as much less steep, its brow bitten back and its foot out on the next one.
+      if (rough > 0 && size >= 0.03) slid(p, x, y, z, 260, fp, slope); else SLID.fill(0);
+      const buried = 1 + 3 * SLID[0];
+      let sum = 0;
+      for (let n = 0; n < steps; n += 1) {
+        const o = n * EACH;
+        STEP[o] = 1;
+        for (let c = 1; c < EACH; c += 1) STEP[o + c] = 0;
+        if (steps > 1) {
+          // (Round the whole ring by where the ground lay; from wall to wall by where it lies.)
+          const v = rough * snoise(p.lobes, rx * f + 31 * n + 7 * e.own, ry * f - 17 * n, rz * f + 5.5, slope);
+          if (slope) for (let c = 0; c < 3; c += 1) STEP[o + 1 + c] = 1.25 * rough * f * GRAD[c];
+          varies(p, x, y, z, n + 1, fp, slope);
+          STEP[o + 11] = 1.25 * v;
+          for (let c = 0; c < 3; c += 1) STEP[o + 12 + c] = STEP[o + 1 + c];
+          const w = 1 + 1.25 * v + 1.6 * rough * (VARIES[0] - 0.68);
+          for (let c = 0; c < 3; c += 1) STEP[o + 4 + c] = 1.6 * rough * VARIES[c + 1];
+          // (Never quite nothing: a step that has run out is a breath of one, and it runs out evenly.)
+          const out = w < 0.3 ? (w > -0.2 ? w + 0.2 : 0) : 0.5;
+          STEP[o] = w < 0.3 ? 0.05 + out * out : w;
+          for (let c = 1; c < 7; c += 1) STEP[o + c] *= 2 * out;
+        } else varies(p, x, y, z, 1, fp, slope);
+        const by = 1 + rough * (VARIES[4] - 1);
+        STEP[o + 7] = wide * by * buried;
+        for (let c = 0; c < 3; c += 1) STEP[o + 8 + c] = wide * (rough * VARIES[c + 5] * buried + 3 * by * SLID[c + 1]);
+        for (let c = 0; c < 4; c += 1) STEP[o + 15 + c] = rough * VARIES[c + 8];
+        sum += STEP[o];
+      }
+      let st = 0;
+      let dst = 0;
+      for (let n = 0; n < steps; n += 1) {
+        const o = n * EACH;
+        // (The top one's brow is the rim and stays.)
+        const lean = n === steps - 1 ? 0 : (0.22 * STEP[o + 11]) / steps;
+        const [mid, half] = n === steps - 1 ? [1, 1] : [(n + 1) / steps + lean - wide / 2, 0.5];
+        const lies = STEP[o + 7];
+        const r1 = ramp(mid - lies * half, mid - lies * half + lies, t);
+        const d1 = rampSlope(mid - lies * half, mid - lies * half + lies, t);
+        const share = STEP[o] / sum;
+        // (Its brow's own ups and downs end a few walls' widths behind it; the top one's go on over the rim, below.)
+        const [end0, end1] = [mid + lies * (1 - half), mid + lies * (4 - half)];
+        const lip = n === steps - 1 ? 0 : 1 - step(end0, end1, t);
+        const part = share * (1 + STEP[o + 15] * lip);
+        st += part * r1;
+        dst += part * d1 - (n === steps - 1 ? 0 : share * STEP[o + 15] * stepSlope(end0, end1, t) * r1);
+        if (!slope) continue;
+        const fall = n === steps - 1 ? 0 : share * STEP[o + 15] * stepSlope(end0, end1, t) * r1;
+        // (Told from `mid`, a wider one lies further out on both sides, and so does the end of its brow.)
+        const wider = -part * d1 * ((t - mid) / lies) + fall * (1 - half + (3 * (t - end0)) / (end1 - end0));
+        for (let c = 0; c < 3; c += 1) E[c + 6] += wider * STEP[o + 8 + c] + share * lip * r1 * STEP[o + 16 + c];
+        if (steps > 1) for (let c = 0; c < 6; c += 1) {
+          let all = 0;
+          for (let k = 0; k < steps; k += 1) all += STEP[k * EACH + 1 + c];
+          E[ASIDE[c]] += (r1 * (1 + STEP[o + 15] * lip) * (STEP[o + 1 + c] - share * all)) / sum - (c > 2 || n === steps - 1 ? 0 : ((part * d1 - fall) * 0.22 * STEP[o + 12 + c]) / steps);
+        }
+      }
+      const even = t * t * (3 - 2 * t);
+      const stands = 0.35 * t + 0.65 * st;
+      by = (1 - old) * stands + old * even;
+      dby = (1 - old) * (0.35 + 0.65 * dst) + old * 6 * t * (1 - t);
+      if (slope) for (const c of ASIDE) E[c] *= climb * (1 - old) * 0.65;
+    }
     B[0] = -deep + climb * by;
     B[1] = q <= foot ? 0 : (climb * dby) / (1 - foot);
     B[4] = rim * BROKEN * soft * by;
@@ -634,22 +916,40 @@ function basin(e: Happening, q: number, fp: number, wob: number): void {
       const c = 0.16;
       if (size >= 0.02 && q < c) { const v = 1 - (q * q) / (c * c); B[0] += left * 0.45 * v * v; B[1] -= (left * 0.45 * 4 * v * q) / (c * c); }
     } else {
-      ring(0.5, 0.055, left * 0.42, q);
-      if (size > 0.32) ring(0.71, 0.04, left * 0.3, q);
+      ring(p, e, rx, ry, rz, 0, 0.5, 0.055, left * 0.42, q, slope);
+      if (size > 0.32) ring(p, e, rx, ry, rz, 1, 0.71, 0.04, left * 0.3, q, slope);
     }
   }
-  if (size > 0.32) ring(1.42, 0.09, rim * 0.75, q);
+  // (The rim's own ups and downs along its way: up its wall, and gone a few walls' widths outside.)
+  const over = (1.3 * wall) / size;
+  if (rough > 0 && q > 1 - over && q < 1 + 4 * over) {
+    if (q >= 1 || steps > 1) varies(p, x, y, z, steps, fp, slope);
+    const high = ((deep + rim) * 0.5 * rough * (1 - soft)) / steps;
+    const inward = step(1 - over, 1, q);
+    const outward = 1 - step(1, 1 + 4 * over, q);
+    B[0] += high * VARIES[8] * inward * outward;
+    B[1] += high * VARIES[8] * (stepSlope(1 - over, 1, q) * outward - inward * stepSlope(1, 1 + 4 * over, q));
+    if (slope) for (let c = 0; c < 3; c += 1) E[c + 6] += high * inward * outward * VARIES[c + 9];
+  }
+  if (size > 0.32) ring(p, e, rx, ry, rz, 2, 1.42, 0.09, rim * 0.75, q, slope);
 }
-function ring(at: number, wide: number, high: number, q: number): void {
+/** A RING STANDS IN ARCS: seven tenths of it round a young basin, four tenths round the oldest; the rest has sunk or was thrown over. `n`: which of its rings. */
+export function ring(p: Past, e: Happening, rx: number, ry: number, rz: number, n: number, at: number, wide: number, high: number, q: number, slope: boolean): void {
   const t = (q - at) / wide;
   if (t <= -1 || t >= 1) return;
+  const f = 2.6 / e.size;
+  const from = -0.3 + 0.8 * Math.min(0.5, e.soft);
+  const lobe = snoise(p.lobes, rx * f - 23 * n + 5 * e.own, ry * f + 3.7, rz * f + 19 * n, slope);
+  const stands = step(from, from + 0.22, lobe);
+  if (stands === 0) return;
   const v = 1 - t * t;
-  B[0] += high * v * v;
-  B[1] -= (high * 4 * v * t) / wide;
+  B[0] += high * v * v * stands;
+  B[1] -= ((high * 4 * v * t) / wide) * stands;
+  if (slope) { const d = high * v * v * stepSlope(from, from + 0.22, lobe) * f; for (let c = 0; c < 3; c += 1) E[c] += d * GRAD[c]; }
 }
 
 /** A mountain of lava, or a swelling, at `q` of its foot; into B as `basin` does. */
-function dome(e: Happening, q: number, fp: number): void {
+export function dome(e: Happening, q: number, fp: number): void {
   B[0] = 0; B[1] = 0; B[2] = 0; B[3] = 0;
   if (e.what === 'swell') {
     if (q >= 1) return;
@@ -671,9 +971,9 @@ function dome(e: Happening, q: number, fp: number): void {
   if (q < 0.15) { B[0] -= e.deep * 0.2 * (1 - step(0.09, 0.15, q)); B[1] += e.deep * 0.2 * stepSlope(0.09, 0.15, q); }
 }
 /** What lava that ran down a mountain left on its flank: ribs and gullies from under the pit to the foot, a few hundredths of its height. [0] height, [1..3] how it changes, [4] rib or gully here (-1 to 1). */
-const FLOWS = new Float64Array(5);
-const GULLY = 0.034;
-function gullies(p: Past, e: Happening, x: number, y: number, z: number, far: number, f: number, fp: number, slope: boolean): void {
+export const FLOWS = new Float64Array(5);
+export const GULLY = 0.034;
+export function gullies(p: Past, e: Happening, x: number, y: number, z: number, far: number, f: number, fp: number, slope: boolean): void {
   FLOWS.fill(0);
   if (far < 1e-6 || f >= 1) return;
   const [tx, ty, tz] = [(x - e.x) / far, (y - e.y) / far, (z - e.z) / far];
@@ -700,9 +1000,9 @@ function gullies(p: Past, e: Happening, x: number, y: number, z: number, far: nu
   }
 }
 /** What runs along a line, `s` aside of it (radians) and `on` of its full strength there: B[0] height, B[1] its slope by s, B[2] by `on`. */
-function line(e: Happening, s: number, on: number, fp: number): void {
+export function line(e: Happening, s: number, on: number, fp: number): void {
   B[0] = 0; B[1] = 0; B[2] = 0;
-  if (e.what === 'crack') {
+  {
     const half = e.own * (0.35 + 0.65 * on);
     const a = s < 0 ? -s : s;
     if (a >= half * 1.5) return;
@@ -714,20 +1014,10 @@ function line(e: Happening, s: number, on: number, fp: number): void {
     B[1] = e.deep * on * stepSlope(from, half, a) * (s < 0 ? -1 : 1);
     return;
   }
-  // A scarp: up a wall, and evenly down behind it.
-  // (Its one edge is all there is of it: never narrower than a line one can follow, two samples.)
-  const w = Math.min(0.03, wallOf(e.deep * on, 2 * fp));
-  const back = 0.11;
-  if (s <= 0 || s >= back) return;
-  const up = step(0, w, s);
-  const down = 1 - step(w, back, s);
-  B[2] = e.deep * up * down;
-  B[0] = B[2] * on;
-  B[1] = e.deep * on * (stepSlope(0, w, s) * down - up * stepSlope(w, back, s));
 }
 
 /** The small craters round a place, into SMALL, each by how many of the `many` things that reach here are older than it. As many of a size as the law has them: each layer 1.9 times finer has 1.9^2 times more. */
-function smalls(p: Past, many: number, x: number, y: number, z: number, fp: number, slope: boolean): void {
+export function smalls(p: Past, many: number, x: number, y: number, z: number, fp: number, slope: boolean): void {
   for (let n = 0; n < (many + 1) * 4; n += 1) SMALL[n] = 0;
   let s = SMALL_FROM;
   for (let layer = 0; layer < SMALL_LAYERS; layer += 1, s *= SMALL_STEP) {
@@ -838,9 +1128,16 @@ export function lineAt(p: Past, x: number, y: number, z: number, least: number):
     if (u <= -0.97 || u >= 0.97) continue;
     wander(p, x, y, z, least, false);
     // (A scarp's wall climbs from its line on, not to both sides of it.)
-    const aside = gorge ? s + 0.5 * W[0] : s + 0.7 * W[0] - 1.3 * least;
-    const half = Math.max(least, gorge ? 0.6 * e.own * (0.35 + 0.65 * (1 - u * u)) : 0);
-    if (aside >= half || aside <= -half) continue;
+    if (gorge) {
+      const aside = s + 0.36 * W[0];
+      const half = Math.max(least, 0.6 * e.own * (0.35 + 0.65 * (1 - u * u)));
+      if (aside >= half || aside <= -half) continue;
+    } else {
+      const pieces = piecesOf(e);
+      let on = false;
+      for (let k = 0; k < pieces.length && !on; k += 4) { const v = (u - pieces[k]) / pieces[k + 1]; const aside = s + BENT * W[0] - pieces[k + 2] - 1.3 * least; on = v * v < 0.8 && aside < least && aside > -least; }
+      if (!on) continue;
+    }
     let cut = false;
     for (let m = n + 1; m < p.list.length && !cut; m += 1) {
       const h = p.list[m];
@@ -854,6 +1151,14 @@ export function lineAt(p: Past, x: number, y: number, z: number, least: number):
 }
 /** Half as long as this and longer (radians) a scarp is a line of its own from orbit: the few great ones, not the net of small. */
 const LONG = 0.26;
+
+/** The light's borders are torn as all others are: by how much more or less light a place counts as having (1: as much as it has), in patches fixed to the ground, from a hundredth of the ball down to four samples. Else light on a wide smooth thing changes along a ruled line. */
+export function tornLight(p: Past, x: number, y: number, z: number, fp: number): number {
+  let sum = 0;
+  let a = 0.075;
+  for (let f = 6; f * fp < 0.25; f *= 2.7, a *= 0.62) sum += a * snoise(p.lobes, x * f - 4.4, y * f + 7.1, z * f + 2.6);
+  return 1 + sum;
+}
 
 /** Whether the great mountain's own shade falls on a place: `h` the height there, `sun` a unit vector, `tall` how many radii a height of one counts for the light (the ball counts its land steeper than it is). One hard edge. */
 export function underMountain(p: Past, x: number, y: number, z: number, h: number, sun: ArrayLike<number>, tall: number): boolean {

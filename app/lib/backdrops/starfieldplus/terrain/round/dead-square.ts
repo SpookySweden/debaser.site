@@ -27,7 +27,7 @@ export const METRES = RELIEF * RADIUS;
 export type DeadLie = { h: Float64Array; kinds: Uint8Array };
 
 /** Which of the land's own kinds each of them is, from 700 m a sample down: bare ground all of them, and each with an ink of its own in the table (`dead-land.ts` deadLook). */
-export const AS: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: LAND.SOIL, [DEAD.HIGH]: LAND.GRAVEL, [DEAD.FLOOD]: LAND.SCREE, [DEAD.RAY]: LAND.SAND, [DEAD.FROST]: LAND.ICE, [DEAD.ROCK]: LAND.ROCK, [DEAD.GORGE]: LAND.HEATH };
+export const AS: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: LAND.SOIL, [DEAD.HIGH]: LAND.GRAVEL, [DEAD.FLOOD]: LAND.SCREE, [DEAD.RAY]: LAND.SAND, [DEAD.FROST]: LAND.ICE, [DEAD.ROCK]: LAND.ROCK, [DEAD.GORGE]: LAND.HEATH, /* (no dead world has these two) */ [DEAD.SEA]: LAND.SOIL, [DEAD.LIFE]: LAND.SOIL };
 
 /** WHAT LIES THERE IS DECIDED ONCE, at the map's finest level: a wall is bare rock where the ground at large is steep, seen with that level's samples. (Told by each level's own samples nearly all ground near by would be rock: the finer one looks the steeper it is.) */
 export const AT_LARGE = 2 / 4 ** MAPPED / CORE;

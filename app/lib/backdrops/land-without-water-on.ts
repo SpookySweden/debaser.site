@@ -49,8 +49,13 @@ const STANDS_IN = 1.6e6;
 /** ONE COMES DOWN AT THE FOOT OF A WALL (`dead-place.ts`), as over a prepared land at its landing: taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no
  * lower than so much of the way that is left. */
 const GLIDES = 1.5, LOOKS_ROUND = 0.8, OFF = 0.7;
-/** How far aside of where one falls a wall is looked for (radians), at first, while the ball is still small (so far that the day is in reach from the middle of its night), and once more from so many metres up; and how far on the sun will have gone till one stands there (radians): the world turns under one the slower the lower one is; and so much farther by the time one has looked round there. */
-const REACH = [1.35, 0.035] as const, AGAIN = 1.3e5, LATER = [0.22, 0.05] as const, STAYS = 0.3;
+/** WHERE ONE COMES DOWN IS ASKED FOUR TIMES, from under these heights (metres), each time so far about (radians) as one still can be taken: at first the day is in reach from the middle of the night. For from high up the world turns under one a hundred
+ * times as fast as when one stands there, and how far on its sun will be hangs on how fast one falls: so it is told out of how fast it turns now, for so many seconds more (`LEFT`), and told again. On the ground it goes on by `STAYS` while one looks round. */
+const ROUNDS = [Infinity, 2.5e6, 7e5, 1.3e5] as const, REACH = [1.35, 0.65, 0.19, 0.035] as const, LEFT = [1.6, 1.25, 0.7, 0.5] as const, MOST_LEFT = 1.3, STAYS = 0.3;
+/** A sun that has gone so far from one picture to the next (radians) hasn't turned: it was another view's, and what was asked for that one is asked anew. */
+const LEAP = 0.2;
+/** ...and it is believed once it has gone the same way so many times running: in the first pictures over a world its sun was still another's, and one was sent into the night by it. */
+const STEADY = 4;
 /** How often the pictures were too slow in this session, over all worlds. */
 let slowVisits = 0;
 
@@ -145,12 +150,13 @@ export function makeDeadHand(): DeadLandHand {
   /** The camera's own floor given back, and one who stood lower lifted to it. */
   const giveBack = (c: TerrainCamera): void => { if (floor > 0 && c.floor !== floor) { c.floor = floor; c.lhAim = Math.max(c.lhAim, Math.log(floor)); } };
   /** Where the fall goes: told by a helper for the sun as it will stand, and once more as one nears. */
-  let points_ = false, sunWas: Three | null = null, sunTurns: Three = [0, 0, 0];
+  let points_ = false, sunWas: Three | null = null, sunTurns: Three = [0, 0, 0], turning = 0, since = 0, steady = 0;
   const landing = (c: TerrainCamera): Stand | null => {
     const sun = SEEN.look?.sun; if (sun === undefined || files === null) return null;
-    if (sunWas !== null) { const a = cross(sunWas, sun), l = Math.hypot(...a); if (l > 1e-7) sunTurns = [a[0] / l, a[1] / l, a[2] / l]; } sunWas = [sun[0], sun[1], sun[2]];
-    if (Math.hypot(...sunTurns) === 0 && up > AGAIN) return null; // (two pictures are wanted to see which way it goes)
-    const nears = up < AGAIN ? 1 : 0; return files.fallsTo([c.g[0], c.g[1], c.g[2]], unit(turnedBy(sun, sunTurns, LATER[nears])), unit(turnedBy(sun, sunTurns, LATER[nears] + STAYS)), REACH[nears], nears) ?? null;
+    since += gone; if (sunWas !== null) { const a = cross(sunWas, sun), l = Math.hypot(...a); if (l > LEAP || dot(sunWas, sun) < 0) { sunWas = null; turning = steady = 0; files.fallsTo('anew'); } else if (l > 1e-7) { const to: Three = [a[0] / l, a[1] / l, a[2] / l]; steady = dot(to, sunTurns) > 0.95 ? steady + 1 : 1; sunTurns = to; turning = l / Math.max(since, 0.016); since = 0; } }
+    if (sunWas === null) since = 0; sunWas = [sun[0], sun[1], sun[2]];
+    if (steady < STEADY && up > ROUNDS[3]) return files.fallsTo(null);
+    let n = 0; while (n < 3 && up < ROUNDS[n + 1]) n += 1; const on = Math.min(MOST_LEFT, turning * LEFT[n]); return files.fallsTo({ at: [c.g[0], c.g[1], c.g[2]], sun: unit(turnedBy(sun, sunTurns, on)), later: unit(turnedBy(sun, sunTurns, on + STAYS)), wide: REACH[n], round: n });
   };
   const overLand = (t: TerrainView, p: Stand | null): void => {
     const c = t.c, h = Math.exp(c.lh), dt = Math.min(0.1, gone); SEEN.camera = c; c.floor = STAND / RADIUS;

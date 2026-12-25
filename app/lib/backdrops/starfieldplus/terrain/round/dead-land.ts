@@ -13,7 +13,7 @@ import { DEAD, deadInks, inLight } from './paper-dead';
 import { deadPaper, deadTable } from './paper-dead-card';
 import { LIGHTS, PAPER, SOFT } from './paper';
 import type { Look, Source } from './round';
-import { SIDE, nameOf, type Square, type Three } from './squares';
+import { SIDE, dot, nameOf, type Square, type Three } from './squares';
 
 /** Between which heights (metres, lifted) any such land lies: what is thought of a piece whose own bounds aren't known yet. */
 export const DEEP_AND_HIGH: [number, number] = [METRES, 5 * METRES];
@@ -49,6 +49,8 @@ const BYTES = 30e6, EACH = 0.11e6;
 /** What no such square has (water, wood) is the same nought for all of them: it isn't sent, and lies here once. */
 const NONE = new Uint8Array(SIDE * SIDE);
 const TO = FINEST;
+/** Where one falls, the sun as it will stand when one gets there and when one has looked round, how far about to look, and which round of asking it is. */
+export type Falls = { at: Three; sun: Three; later: Three; wide: number; round: number };
 /** Names a helper has before it: one it makes and one that waits, so that it never stands idle for a message, and what is no longer wanted is made at the most once. */
 const AHEAD = 2;
 
@@ -84,7 +86,7 @@ export class DeadLand implements Source {
   }
   private hear(m: FromDead, k: number): void {
     this.news = true; if ('small' in m) { const S = this.squares.get(FACES_[5]) ?? this.held.get(FACES_[5]); if (S !== undefined) S.small = m.small; return; }
-    if ('stand' in m) { this.stand = m.stand ?? this.stand ?? null; return; }
+    if ('stand' in m) { const had = this.stand ?? null; if (had === null || (m.stand !== null && (m.stand.lit === true || had.lit !== true))) this.stand = m.stand; return; } // (No place in the light is given up for one in the dark.)
     this.busy[k].delete(m.name); this.told.came += 1; this.told.ms += m.ms; m.square.wet = m.square.cover = NONE; this.held.set(m.name, m.square);
     // (The six coarsest are there: the small sheet, from what they are.)
     if (m.square.l === 0 && !this.sheet) { const all = FACES_.map((n) => this.squares.get(n) ?? this.held.get(n)); if (all.every((S) => S !== undefined)) { this.sheet = true; this.threads[k]?.postMessage({ faces: all.map((S) => ({ h: (S as Square).h, paper: (S as Square).paper as Uint8Array })) }); } }
@@ -92,10 +94,12 @@ export class DeadLand implements Source {
   }
   /** Where one who falls comes down (`dead-place.ts`): undefined, nobody has said yet; null, nowhere better than here. Asked for once from high up, and once more as one nears (`round_` 0, 1). */
   stand: Stand | null | undefined = undefined;
-  private asked = 9;
-  fallsTo(at: Three, sun: Three, later: Three, wide: number, round_: 0 | 1): Stand | null | undefined {
-    if (this.asked === 9 || (round_ === 1 && this.asked === 0)) { this.asked = round_; this.threads.find((t) => t !== null)?.postMessage({ fall: { at, sun, later, wide } }); }
-    return this.stand;
+  private asked = -1;
+  /** Once for each round, the first and whatever later one comes. Rounds after the second look about the place chosen already, if the day is still there. */
+  fallsTo(asks: Falls | 'anew' | null): Stand | null {
+    if (asks === 'anew') { this.asked = -1; this.stand = undefined; return null; }
+    if (asks !== null && asks.round > this.asked) { const had = this.stand; this.asked = asks.round; const { at, sun, later, wide } = asks; this.threads.find((t) => t !== null)?.postMessage({ fall: { at: asks.round > 1 && had && dot(had.at, sun) > 0.05 ? had.at : at, sun, later, wide } }); }
+    return this.stand ?? null;
   }
   /** The next names to whoever has fewest. */
   private send(): void {

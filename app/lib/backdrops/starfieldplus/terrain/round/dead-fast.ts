@@ -9,7 +9,7 @@
  * first square some places of it are held against `sample` itself (`fastHolds`), and a world for which they don't agree is made the plain way. Everybody asks the same places, so everybody makes the same land.
  */
 import { GRAD, hash32, snoise } from '../noise';
-import { deepNow, rimNow, type Happening, type Past } from '../past';
+import { B, BENT, DROWNED, E, FLOWS, PUSHED, S, basin, dome, gullies, line, scarp, type Happening, type Past } from '../past';
 import { OUT, RELIEF, sample, type World } from '../planet';
 import { ASIDE, MAPPED, TOO_STEEP, aside, atLarge, kindAt, lieOf, tornKinds, type DeadLie } from './dead-square';
 import { CORE, EDGE, FACES, SIDE, facePoint, type Three } from './squares';
@@ -86,69 +86,17 @@ function smoothAt(w: World, x: number, y: number, z: number, fp: number, top: nu
   AT[11] = H + kc * csum; AT[12] = (Gx + k * (Gx * J[0] + Gy * J[3] + Gz * J[6])) * dm + kc * cx; AT[13] = (Gy + k * (Gx * J[1] + Gy * J[4] + Gz * J[7])) * dm + kc * cy; AT[14] = (Gz + k * (Gx * J[2] + Gy * J[5] + Gz * J[8])) * dm + kc * cz;
 }
 
-/* ------------------------------------------------------------------ the past's shapes, as past.ts has them */
+/* ------------------------------------------------------------------ how a rim is off its way */
 
-/** How far a rim is off its way (past.ts `wander`): octaves `from` to `to` of the finer ones, added onto [0] and its slope [1..3]. */
+/** past.ts `wander`, an octave at a time: octaves `from` to `to` of the finer ones, added onto [0] and its slope [1..3]. The shapes themselves are past.ts's own. */
 const W = new Float64Array(4);
+/** The octaves' waves, and how much of each. */
+const WAVES: readonly number[] = (() => { const out = [12.7]; for (let o = 0; o < 7; o += 1) out.push((o === 0 ? 23 : out[o] * 2.7)); return out; })(), CALMS: readonly number[] = (() => { const out = [0.2]; for (let o = 0; o < 7; o += 1) out.push(o === 0 ? 0.4 : out[o] * 0.68); return out; })(), OCTAVES = WAVES.length;
 function wanderOn(p: Past, x: number, y: number, z: number, fp: number, from: number, to: number): void {
-  let f = 23, calm = 0.4;
-  for (let o = 0; o < to; o += 1, f *= 2.7, calm *= 0.62) {
-    if (o < from) continue; const k = f * fp; if (k >= 2) return;
-    const a = ((k <= 1 ? 1 : 2 - k) * calm) / f; W[0] += a * snoise(p.lobes, x * f + 5, y * f, z * f - o, true); W[1] += a * f * GRAD[0]; W[2] += a * f * GRAD[1]; W[3] += a * f * GRAD[2];
+  for (let o = from; o < to; o += 1) {
+    const f = WAVES[o], k = f * fp; if (k >= 0.8) return;
+    const a = ((k <= 0.4 ? 1 : 2 - 2.5 * k) * CALMS[o]) / f; W[0] += a * snoise(p.lobes, x * f + 5, y * f, z * f - o, true); W[1] += a * f * GRAD[0]; W[2] += a * f * GRAD[1]; W[3] += a * f * GRAD[2];
   }
-}
-const wallOf = (high: number, fp: number): number => { const w = (high * RELIEF) / 0.6; return w > fp ? w : fp; };
-const DROWNED = 0.05, GONE = 0.86, BROKEN = 13;
-const B = new Float64Array(5);
-function ring(at: number, wide: number, high: number, q: number): void { const t = (q - at) / wide; if (t <= -1 || t >= 1) return; const v = 1 - t * t; B[0] += high * v * v; B[1] -= (high * 4 * v * t) / wide; }
-function basin(e: Happening, q: number, fp: number, wob: number): void {
-  const { size, soft } = e, deep = deepNow(e), rim = rimNow(e), broken = 1 + BROKEN * soft * wob;
-  B[2] = GONE * (1 - smooth(0.9, 1.7, q)); B[3] = -GONE * smoothSlope(0.9, 1.7, q);
-  if (q >= 1) {
-    const t = q - 1, end = t >= 1 ? 0 : (1 - t) * (1 - t), thin = 1 / (q * q * q);
-    B[0] = rim * thin * end * broken; B[1] = t >= 1 ? 0 : rim * ((-3 * thin * end) / q - 2 * (1 - t) * thin) * broken; B[4] = rim * thin * end * BROKEN * soft;
-  } else {
-    const foot = (size < 0.03 ? 0.45 : size < 0.12 ? 0.68 : 0.76) * (1 - 0.75 * soft), t = q <= foot ? 0 : (q - foot) / (1 - foot), steps = size < 0.03 ? 1 : size < 0.12 ? 2 : 3, k = Math.min(steps - 1, Math.floor(t * steps)), u = t * steps - k;
-    const wide = Math.min(0.9, (wallOf(((deep + rim) * 0.65) / steps, fp) * steps) / (size * (1 - foot))), old = Math.min(1, 1.8 * soft);
-    const by = (1 - old) * (0.35 * t + (0.65 * (k + smooth(1 - wide, 1, u))) / steps) + old * t * t * (3 - 2 * t), dby = (1 - old) * (0.35 + 0.65 * smoothSlope(1 - wide, 1, u)) + old * 6 * t * (1 - t), climb = deep + rim * broken, left = e.deep * (1 - soft) * (1 - soft);
-    B[0] = -deep + climb * by; B[1] = q <= foot ? 0 : (climb * dby) / (1 - foot); B[4] = rim * BROKEN * soft * by;
-    if (size < 0.09) { const c = 0.16; if (size >= 0.02 && q < c) { const v = 1 - (q * q) / (c * c); B[0] += left * 0.45 * v * v; B[1] -= (left * 0.45 * 4 * v * q) / (c * c); } }
-    else { ring(0.5, 0.055, left * 0.42, q); if (size > 0.32) ring(0.71, 0.04, left * 0.3, q); }
-  }
-  if (size > 0.32) ring(1.42, 0.09, rim * 0.75, q);
-}
-function dome(e: Happening, q: number, fp: number): void {
-  B[0] = 0; B[1] = 0; B[2] = 0; B[3] = 0;
-  if (e.what === 'swell') { if (q >= 1) return; const v = 1 - q * q; B[0] = e.deep * v * v; B[1] = -4 * e.deep * v * q; return; }
-  if (q >= 1.1) return;
-  B[2] = 1 - smooth(1, 1.1, q); B[3] = -smoothSlope(1, 1.1, q);
-  const wide = Math.min(0.1, wallOf(e.deep * 0.24, fp) / e.size), cliff = 0.24 * (1 - smooth(1.02 - wide, 1.02, q)), dcliff = -0.24 * smoothSlope(1.02 - wide, 1.02, q), t = q < 1 ? 1 - q : 0;
-  B[0] = e.deep * (cliff + 0.76 * t * (0.45 + 0.55 * t)); B[1] = e.deep * (dcliff - (q < 1 ? 0.76 * (0.45 + 1.1 * t) : 0));
-  if (q < 0.15) { B[0] -= e.deep * 0.2 * (1 - smooth(0.09, 0.15, q)); B[1] += e.deep * 0.2 * smoothSlope(0.09, 0.15, q); }
-}
-/** What its flows left on a mountain's flank (past.ts `gullies`): [0] height, [1..3] how it changes, [4] rib or gully. */
-const FLOWS = new Float64Array(5), GULLY = 0.034;
-function gullies(p: Past, e: Happening, x: number, y: number, z: number, far: number, f: number, fp: number): void {
-  FLOWS.fill(0); if (far < 1e-6 || f >= 1) return;
-  const tx = (x - e.x) / far, ty = (y - e.y) / far, tz = (z - e.z) / far, on = 4 * f * (1 - f), don = (4 * (1 - 2 * f)) / e.size;
-  let k = 2.1, turn = 9, high = e.deep * GULLY, share = 0.7;
-  for (let o = 0; o < 4; o += 1, k *= 2.2, turn *= 2.2, high *= 0.3, share *= 0.4) {
-    const fine = (k / far + turn) * fp; if (fine >= 0.6) return;
-    const shown = fine <= 0.3 ? 1 : 2 - fine / 0.3, v = snoise(p.lobes, tx * k + x * turn, ty * k + y * turn, tz * k + z * turn, true) * shown, c = GRAD[0] * tx + GRAD[1] * ty + GRAD[2] * tz, m = high * shown * on, n = high * v * don;
-    FLOWS[4] += v * share; FLOWS[0] += high * on * v;
-    FLOWS[1] += m * ((k * (GRAD[0] - c * tx)) / far + turn * GRAD[0]) + n * tx; FLOWS[2] += m * ((k * (GRAD[1] - c * ty)) / far + turn * GRAD[1]) + n * ty; FLOWS[3] += m * ((k * (GRAD[2] - c * tz)) / far + turn * GRAD[2]) + n * tz;
-  }
-}
-function line(e: Happening, s: number, on: number, fp: number): void {
-  B[0] = 0; B[1] = 0; B[2] = 0;
-  if (e.what === 'crack') {
-    const half = e.own * (0.35 + 0.65 * on), a = s < 0 ? -s : s; if (a >= half * 1.5) return;
-    const from = half - Math.min(half * 0.6, wallOf(e.deep * on, fp)), v = smooth(from, half, a);
-    B[2] = -e.deep * (1 - v); B[0] = B[2] * on; B[1] = e.deep * on * smoothSlope(from, half, a) * (s < 0 ? -1 : 1); return;
-  }
-  const w = Math.min(0.03, wallOf(e.deep * on, 2 * fp)), back = 0.11; if (s <= 0 || s >= back) return;
-  const up = smooth(0, w, s), down = 1 - smooth(w, back, s);
-  B[2] = e.deep * up * down; B[0] = B[2] * on; B[1] = e.deep * on * (smoothSlope(0, w, s) * down - up * smoothSlope(w, back, s));
 }
 
 /* ------------------------------------------------------------------ the square */
@@ -245,6 +193,9 @@ function press(e: Small, F: readonly number[], a0: number, b0: number, step: num
 const BLOCK = 8, BLOCKS = SIDE / BLOCK;
 const MID = new Float64Array(BLOCKS * BLOCKS * 4);
 
+/** A scarp over a square: how high it stands at each sample, and that one's slope. */
+type Thrown = { n: number; e: Happening; at: Float64Array; blocks: Uint8Array };
+const POOL: Float64Array[] = [];
 /** Everything that happened, laid on H. `finer`: from which octave on the wandering is reckoned at each sample. */
 function lay(p: Past, f: number, a0: number, b0: number, step: number, finer: number): void {
   const F = FACES[f], span = (SIDE - 1) * step, smalls = smallsOf(p, f, a0, b0, a0 + span, b0 + span, step);
@@ -255,11 +206,34 @@ function lay(p: Past, f: number, a0: number, b0: number, step: number, finer: nu
     MID[c * 4] = X[k]; MID[c * 4 + 1] = Y[k]; MID[c * 4 + 2] = Z[k]; MID[c * 4 + 3] = Math.sqrt(r) * 1.02;
   }
   const by: Small[][] = p.list.map(() => []); by.push([]); for (const e of smalls) by[e.rank].push(e);
-  const W0 = FULL[15], W1 = FULL[16], W2 = FULL[17], W3 = FULL[18], done = finer < 7 ? new Uint8Array(N) : null;
+  const W0 = FULL[15], W1 = FULL[16], W2 = FULL[17], W3 = FULL[18], done = finer < OCTAVES ? new Uint8Array(N) : null;
+  /** How the rims wander at a sample, whole. */
+  const wandered = (k: number): void => { if (done === null || done[k] !== 0) return; done[k] = 1; W[0] = W0[k]; W[1] = W1[k]; W[2] = W2[k]; W[3] = W3[k]; wanderOn(p, X[k], Y[k], Z[k], step, finer, OCTAVES); W0[k] = W[0]; W1[k] = W[1]; W2[k] = W[2]; W3[k] = W[3]; };
+  const meets = (e: Happening, c: number): boolean => { const dx = MID[c * 4] - e.x, dy = MID[c * 4 + 1] - e.y, dz = MID[c * 4 + 2] - e.z, far = e.reach + MID[c * 4 + 3]; return dx * dx + dy * dy + dz * dz < far * far; };
+  // SCARPS BEFORE ALL ELSE (past.ts `pastAt`): ground pushed over ground takes with it what lay on it, so an older hit is asked for where its ground came from.
+  const thrown: Thrown[] = [], gs = [0, 0, 0], t3 = [0, 0, 0];
+  p.list.forEach((e, n) => {
+    if (e.what !== 'scarp') return; let one: Thrown | null = null; t3[0] = (e.py * e.z - e.pz * e.y) / e.size; t3[1] = (e.pz * e.x - e.px * e.z) / e.size; t3[2] = (e.px * e.y - e.py * e.x) / e.size;
+    for (let c = 0; c < BLOCKS * BLOCKS; c += 1) {
+      if (!meets(e, c)) continue; { const s = MID[c * 4] * e.px + MID[c * 4 + 1] * e.py + MID[c * 4 + 2] * e.pz, r = MID[c * 4 + 3]; if (s + r < -0.1 - 3 * step || s - r > 0.2 + 3 * step) continue; } // (It stands 0.11 wide on one side of its line, and that wanders by a tenth and less.)
+      const from = Math.floor(c / BLOCKS) * BLOCK * SIDE + (c % BLOCKS) * BLOCK;
+      for (let r = 0; r < BLOCK; r += 1) for (let k = from + r * SIDE, end = k + BLOCK; k < end; k += 1) {
+        const x = X[k], y = Y[k], z = Z[k], dx = x - e.x, dy = y - e.y, dz = z - e.z; if (dx * dx + dy * dy + dz * dz >= e.reach * e.reach || x * e.x + y * e.y + z * e.z <= 0) continue;
+        const u = x * t3[0] + y * t3[1] + z * t3[2]; if (u <= -1 || u >= 1) continue; wandered(k);
+        gs[0] = e.px + BENT * W1[k]; gs[1] = e.py + BENT * W2[k]; gs[2] = e.pz + BENT * W3[k]; scarp(p, e, x, y, z, x * e.px + y * e.py + z * e.pz + BENT * W0[k], gs, u, t3, step, true); if (S[0] === 0) continue;
+        if (one === null) { const at = POOL[thrown.length] ??= new Float64Array(N * 4); at.fill(0); one = { n, e, at, blocks: new Uint8Array(BLOCKS * BLOCKS) }; thrown.push(one); }
+        one.blocks[c] = 1; one.at.set(S, k * 4);
+      }
+    }
+  });
   for (let n = 0; n <= p.list.length; n += 1) {
     for (const e of by[n]) press(e, F, a0, b0, step);
     if (n === p.list.length) break;
     const e = p.list[n];
+    if (e.what === 'scarp') {
+      const one = thrown.find((q) => q.n === n); if (one !== undefined) for (let k = 0, o = 0; k < N; k += 1, o += 4) if (one.at[o] !== 0) { H[k] += one.at[o]; PX[k] += one.at[o + 1]; PY[k] += one.at[o + 2]; PZ[k] += one.at[o + 3]; }
+      continue;
+    }
     if (e.what === 'flood') {
       for (let k = 0; k < N; k += 1) {
         const level = e.deep + e.px * X[k] + e.py * Y[k] + e.pz * Z[k]; if (H[k] >= level) continue;
@@ -268,22 +242,30 @@ function lay(p: Past, f: number, a0: number, b0: number, step: number, finer: nu
       }
       continue;
     }
-    const hit = e.what === 'basin', cone = e.what === 'mountain', round = hit || cone || e.what === 'swell', tx = e.py * e.z - e.pz * e.y, ty = e.pz * e.x - e.px * e.z, tz = e.px * e.y - e.py * e.x, bend = e.what === 'scarp' ? 0.7 : e.cause === 'lid' ? 0.5 : 0.35, reach2 = e.reach * e.reach, aside1 = (e.what === 'crack' ? e.own * 1.5 : 0.11) + 0.1 * bend, aside0 = e.what === 'crack' ? -aside1 : -0.1 * bend;
+    const hit = e.what === 'basin', cone = e.what === 'mountain', round = hit || cone || e.what === 'swell', tx = e.py * e.z - e.pz * e.y, ty = e.pz * e.x - e.px * e.z, tz = e.px * e.y - e.py * e.x, bend = e.cause === 'lid' ? 0.36 : 0.35, reach2 = e.reach * e.reach, aside1 = e.own * 1.5 + 0.15 * bend, aside0 = -aside1, later = hit ? thrown.filter((q) => q.n > n) : [];
     for (let c = 0; c < BLOCKS * BLOCKS; c += 1) {
-      { const dx = MID[c * 4] - e.x, dy = MID[c * 4 + 1] - e.y, dz = MID[c * 4 + 2] - e.z, far = e.reach + MID[c * 4 + 3]; if (dx * dx + dy * dy + dz * dz >= far * far) continue; }
+      if (!meets(e, c)) continue; const moved = later.length > 0 && later.some((q) => q.blocks[c] === 1);
       const from = Math.floor(c / BLOCKS) * BLOCK * SIDE + (c % BLOCKS) * BLOCK;
       for (let r = 0; r < BLOCK; r += 1) for (let k = from + r * SIDE, end = k + BLOCK; k < end; k += 1) {
         const x = X[k], y = Y[k], z = Z[k], dx = x - e.x, dy = y - e.y, dz = z - e.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= reach2) continue;
         let u = 0;
-        if (!round) { if (x * e.x + y * e.y + z * e.z <= 0) continue; u = (x * tx + y * ty + z * tz) / e.size; if (u <= -1 || u >= 1) continue; const s = x * e.px + y * e.py + z * e.pz; /* (No rim wanders by a tenth.) */ if (s < aside0 || s > aside1) continue; }
-        if (done !== null && done[k] === 0) { done[k] = 1; W[0] = W0[k]; W[1] = W1[k]; W[2] = W2[k]; W[3] = W3[k]; wanderOn(p, x, y, z, step, finer, 7); W0[k] = W[0]; W1[k] = W[1]; W2[k] = W[2]; W3[k] = W[3]; }
-        const wob = W0[k];
-        if (round) {
-          const far = Math.sqrt(d2), t = far / e.size, by_ = hit ? 1 : cone ? 1.4 * smooth(0.5, 0.9, t) : 0, q = t + wob * by_, old = H[k];
-          if (hit) basin(e, q, step, wob); else dome(e, q, step);
-          const keep = 1 - B[2], dq = B[1] - (old - e.ground) * B[3], g = far > 1e-9 ? (dq * (cone ? 1 + (by_ > 0 ? 1.4 * wob * smoothSlope(0.5, 0.9, t) : 0) : 1)) / (e.size * far) : 0, v = hit ? dq + B[4] : dq * by_;
+        if (!round) { if (x * e.x + y * e.y + z * e.z <= 0) continue; u = (x * tx + y * ty + z * tz) / e.size; if (u <= -1 || u >= 1) continue; const s = x * e.px + y * e.py + z * e.pz; /* (No rim wanders by 0.15.) */ if (s < aside0 || s > aside1) continue; }
+        wandered(k); const wob = W0[k];
+        if (hit) {
+          // (Where this ground lay before the younger scarps moved it.)
+          let rx = dx, ry = dy, rz = dz, far = Math.sqrt(d2);
+          if (moved) { for (const q of later) { const by = PUSHED * q.at[k * 4]; rx += by * q.e.px; ry += by * q.e.py; rz += by * q.e.pz; } far = Math.sqrt(rx * rx + ry * ry + rz * rz); }
+          const q = far / e.size + wob, old = H[k]; basin(p, e, x, y, z, rx, ry, rz, q, step, wob, true);
+          const keep = 1 - B[2], dq = B[1] - (old - e.ground) * B[3], g = far > 1e-9 ? (dq * B[5]) / (e.size * far) : 0, v = dq * B[5] + B[4], ax = g * rx + E[0], ay = g * ry + E[1], az = g * rz + E[2];
+          H[k] = old * keep + e.ground * B[2] + B[0]; if (q < 0.93) LAVA[k] = 0;
+          M[k] *= keep; PX[k] = PX[k] * keep + ax + v * W1[k] + dq * E[3] + E[6]; PY[k] = PY[k] * keep + ay + v * W2[k] + dq * E[4] + E[7]; PZ[k] = PZ[k] * keep + az + v * W3[k] + dq * E[5] + E[8];
+          if (moved) for (const o of later) { const by = PUSHED * (ax * o.e.px + ay * o.e.py + az * o.e.pz); PX[k] += by * o.at[k * 4 + 1]; PY[k] += by * o.at[k * 4 + 2]; PZ[k] += by * o.at[k * 4 + 3]; }
+        } else if (round) {
+          const far = Math.sqrt(d2), t = far / e.size, by_ = cone ? 1.4 * smooth(0.5, 0.9, t) : 0, q = t + wob * by_, old = H[k];
+          dome(e, q, step);
+          const keep = 1 - B[2], dq = B[1] - (old - e.ground) * B[3], g = far > 1e-9 ? (dq * (cone ? 1 + (by_ > 0 ? 1.4 * wob * smoothSlope(0.5, 0.9, t) : 0) : 1)) / (e.size * far) : 0, v = dq * by_;
           H[k] = old * keep + e.ground * B[2] + B[0];
-          if (hit) { if (q < 0.93) LAVA[k] = 0; } else if (cone && q < 1.02) { gullies(p, e, x, y, z, far, t, step); H[k] += FLOWS[0]; LAVA[k] = t < 0.5 - 0.55 * FLOWS[4] ? 1 : 0; } else FLOWS.fill(0);
+          if (cone && q < 1.02) { gullies(p, e, x, y, z, far, t, step, true); H[k] += FLOWS[0]; LAVA[k] = t < 0.5 - 0.55 * FLOWS[4] ? 1 : 0; } else FLOWS.fill(0);
           M[k] *= keep; PX[k] = PX[k] * keep + g * dx + v * W1[k]; PY[k] = PY[k] * keep + g * dy + v * W2[k]; PZ[k] = PZ[k] * keep + g * dz + v * W3[k];
           if (cone) { PX[k] += FLOWS[1]; PY[k] += FLOWS[2]; PZ[k] += FLOWS[3]; }
         } else {
@@ -306,7 +288,7 @@ function reckon(w: World, l: number, f: number, i: number, j: number): DeadLie &
   // THE SMOOTH.
   const finest = every === 1 ? 4 / step : BENDS / (every * step), walls = every === 1 ? 4 / step : BENDS_WALL[Math.min(BENDS_WALL.length - 1, l)] / (every * step); let top = 0, finer = 0;
   while (top < 18 && w.hillFreq * 2 ** top <= finest) top += 1;
-  for (let q = 23; finer < 7 && q <= walls; q *= 2.7) finer += 1;
+  while (finer < OCTAVES && WAVES[finer] <= walls) finer += 1;
   const from = every === 1 ? 0 : -every, many = every === 1 ? SIDE : SIDE / every + 3, frays = 60 <= finest / 2;
   for (let r = 0, n = 0; r < many; r += 1) for (let c = 0; c < many; c += 1, n += 1) {
     facePoint(f, a0 + (from + c * every) * step, b0 + (from + r * every) * step, P); const [x, y, z] = P;

@@ -67,6 +67,8 @@ function shape(q: number, d: number, m: number, soft: number): number {
   const t = (q - 1) / 0.9; if (t >= 1) return 0; const v = 1 - t; return m * v * v * v;
 }
 
+/** How high blocks stand at each sample of the square in hand. */
+const PILED = new Float32Array(SIDE * SIDE);
 /** Lays them on a square's heights (metres): `was` is how wide the samples of the square were that these heights come from (0: they come from no square and have none yet). `rock`: called for each sample a block lies on. */
 export function pock(h: Float32Array, bare: Bare, l: number, f: number, i: number, j: number, was: number, rock: ((k: number) => void) | null = null): void {
   const side = 2 / 4 ** l, wide = side / CORE, a0 = -1 + i * side - EDGE * wide, b0 = -1 + j * side - EDGE * wide, F = FACES[f], P: Three = [0, 0, 0];
@@ -79,6 +81,7 @@ export function pock(h: Float32Array, bare: Bare, l: number, f: number, i: numbe
   const rough = (cu: number, cv: number, cm: number, s: number): number => { const x = (cu + 0.5) / s, y = (cv + 0.5) / s, z = (cm + 0.5) / s, a = RADIUS / FIELDS[0], b = RADIUS / FIELDS[1], n = 0.75 * snoise(noise, x * a + 3, y * a, z * a) + 0.55 * snoise(noise, x * b, y * b + 7, z * b), q = Math.min(1, Math.max(0, (n + 0.12) / 0.62)); return 0.03 + 1.47 * q * q * (3 - 2 * q); };
   const ends = (a: number, b: number): Three => { facePoint(f, a, b, P); return [P[0], P[1], P[2]]; };
   const A = a0 + (SIDE - 1) * wide, B = b0 + (SIDE - 1) * wide, corners = [ends(a0, b0), ends(A, b0), ends(a0, B), ends(A, B), ends((a0 + A) / 2, (b0 + B) / 2)];
+  if (rock !== null) PILED.fill(0);
   for (let layer = FIRST; layer <= LAST; layer += 1) {
     const s = PER[layer], most = (0.33 / s) * RADIUS; if (shows(most, metres) <= 0) break;
     if (was > 0 && shows(most / STEP, was) >= 1) continue; // (The parent has them all.)
@@ -104,6 +107,7 @@ export function pock(h: Float32Array, bare: Bare, l: number, f: number, i: numbe
       }
     }
   }
+  // (Where two blocks lie in one place the higher counts and not their sum, which stood up in peaks: so it's no matter either which comes first.)
   // BLOCKS THAT LIE ABOUT, from a house down to a fist: thrown from somewhere, by the same law of sizes, few of the great ones.
   if (rock !== null) for (let layer = 0; layer < STREWN; layer += 1) {
     const cell = HOUSE / PER[layer] * PER[0], s = RADIUS / cell; if (bears(cell * 0.2, metres) <= 0) break; if (was > 0 && bears(cell * 0.09, was) >= 1) continue;
@@ -154,7 +158,7 @@ export function pock(h: Float32Array, bare: Bare, l: number, f: number, i: numbe
         let one = 1 - tilt * (ga + 0.35) + cross * gb; for (let n = 0; n < faces; n += 1) { const side_ = (F_[n * 4 + 2] - (ga * F_[n * 4] + gb * F_[n * 4 + 1])) * F_[n * 4 + 3]; if (side_ < one) one = side_; }
         if (one > sunk) { const q = one - sunk; up += (q < 0.2 ? (q * q) / 0.4 : q - 0.1) / 4; } // (Its foot runs out into the dust.)
       }
-      if (up <= 0) return; h[k] += much * tall * up; if (much > 0.3) rock?.(k);
+      if (up <= 0) return; const v_ = much * tall * up, had = PILED[k]; if (v_ > had) { h[k] += v_ - had; PILED[k] = v_; } if (much > 0.3) rock?.(k);
     });
     if (!own) return;
     const beside = (n: number, off: number, small: number): void => { const h_ = hash32(g3, 83, n), A = EIGHT[h_ & 7], s_ = ((off * size) / RADIUS) * (0.8 + 0.5 * part(h_, 8)), size_ = size * small * (0.6 + 0.8 * part(h_, 16)), more = bears(size_, metres) - (was > 0 ? bears(size_, was) : 0); if (more <= 0) return; let X = x + (a[0] * A[0] + b[0] * A[1]) * s_, Y = y + (a[1] * A[0] + b[1] * A[1]) * s_, Z = z + (a[2] * A[0] + b[2] * A[1]) * s_; const len = Math.sqrt(X * X + Y * Y + Z * Z); X /= len; Y /= len; Z /= len; stone(h_, size_, more, X, Y, Z, false); };
