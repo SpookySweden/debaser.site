@@ -32,7 +32,7 @@ export const glareAt = (light: number, au: number, w: number): number => VEIL * 
 export const raysAt = (light: number, au: number, w: number): number => (w / WIDE) * Math.max(7, RAYS.first + RAYS.ten * (Math.log10(light / Math.max(1e-6, au * au)) + RAYS.from)) + 0.5 * glareAt(light, au, w);
 const RAYS = { first: 10, ten: 4.4, from: 10.2 };
 /** A sun is a hard point, never a ball of mist: its light in its own colour reaches so far round it, as a share of its rays. */
-export const HAZE = 0.42;
+export const HAZE = 0.22;
 /** For a check: the light that came from it in the last picture (Suns, the earth's distance), and how far its rays went. */
 export const SUN_TOLD = { light: 0, au: 0, rays: 0 };
 /** The rays of a sun at a cell: four long, four short between them, each fading outward. `put`: a cell from the sun's own, and how much of its light. */
@@ -137,7 +137,7 @@ const WAYS = 6 * SIDE * SIDE;
  * of every size, and an eye makes out those that are as wide as this from where it is), and how much flatter than wide they lie, as all the disc's gas does; how the sum becomes light. `most`: of the light of its
  * suns too close together to tell apart, so little, and only where they are thickest: the band is points. (Smooth light was a brown smoke before one.)
  */
-const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2.1, bend: 2.5, most: 26 };
+const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 30 };
 /** So many lines of sight a picture while it is being made. */
 const A_PICTURE = 700;
 /** ...and so many rows of the stirred block. */
@@ -150,7 +150,7 @@ const GRAINS = 640_000;
 const DEALT = 9_000;
 const BINS = 8;
 /** Looking away from the heart the sky is darker, and the eye opens: so many times at the most, and so quickly (of the way, a picture). */
-const OPENS = 3;
+const OPENS = 2.2;
 const OPENING = 0.025;
 type Sky = { old: Float32Array; young: Float32Array; eye: number; grains: Float32Array[] };
 export type Band = {
@@ -259,7 +259,8 @@ function grainsOf(band: Band, folds: Uint8Array, wide: number, many: number): vo
     }
     // (Few bright and many faint, as suns are.)
     const bin = (face * BINS + Math.min(BINS - 1, ((v + 1) / 2) * BINS | 0)) * BINS + Math.min(BINS - 1, ((u + 1) / 2) * BINS | 0);
-    band.bins[bin].push(x, y, z, 0.26 + 0.74 * dealt(k, 4) ** 3, band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
+    // (Each the brighter the more suns stand behind it: where they are few, faint points on black, not snow.)
+    band.bins[bin].push(x, y, z, (0.2 + 0.8 * dealt(k, 4) ** 3) * (0.42 + 0.58 * lightOfBand(seen * 1.4)), band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
   }
   band.next = end;
   // (The last sky's grains stand till all of this one's are dealt.)
@@ -356,7 +357,7 @@ export function bandInto(sheet: Faint, band: Band, camera: Camera, w: number, h:
     }
   }
   // (To what the light it sees comes from, on the whole; not to the one brightest corner.)
-  const want = Math.max(1, Math.min(OPENS, (0.62 * sky.eye * sum) / Math.max(1e-9, sum2)));
+  const want = Math.max(1, Math.min(OPENS, (0.55 * sky.eye * sum) / Math.max(1e-9, sum2)));
   band.open += (want - band.open) * OPENING;
 }
 
@@ -414,8 +415,8 @@ const DEEP = 2.6;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
 export const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
-const PLAIN = 2.4;
-const DARK = 14;
+const PLAIN = 2.8;
+const DARK = 20;
 /** For a check: what the last picture's dust was worked from. */
 export const DUST_TOLD = { open: 1, asked: 0, away: 0, far: 0, first: 0, high: 0, gear: 0, much: 0, sum: 0, fine: false };
 /**
