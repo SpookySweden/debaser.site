@@ -1,0 +1,7 @@
+/* WHERE A PICTURE OF A SHELL CLOSE BY SPENDS ITS TIME: `ends-time.cjs` under the profiler, the functions by their own share.   node Temp/SUNS-LIVES/ring-cost.cjs [place=0] [size=480x258] */
+'use strict';
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawnSync } = require('node:child_process'), [place, size] = [process.argv[2] || '0', process.argv[3] || '480x258'], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ring-cost-'));
+const r = spawnSync(process.execPath, ['--cpu-prof', `--cpu-prof-dir=${dir}`, path.join(__dirname, 'ends-time.cjs'), '--place', place, '--size', size, '--pictures', '600'], { encoding: 'utf8', maxBuffer: 1e9 }); console.log((r.stdout + r.stderr).split('\n').filter((l) => l.startsWith('TIME')).join('\n'));
+const p = JSON.parse(fs.readFileSync(path.join(dir, fs.readdirSync(dir)[0]), 'utf8')), own = new Map(), by = new Map(p.nodes.map((n) => [n.id, n])); const from = p.samples.length * 0.35; let all = 0;
+p.samples.forEach((id, k) => { if (k < from) return; const n = by.get(id), c = n.callFrame, key = `${c.functionName || '(no name)'} ${path.basename(c.url || '')}:${c.lineNumber + 1}`; own.set(key, (own.get(key) ?? 0) + p.timeDeltas[k]); all += p.timeDeltas[k]; });
+for (const [key, t] of [...own].sort((a, b) => b[1] - a[1]).slice(0, 26)) console.log(`OWN ${((100 * t) / all).toFixed(1).padStart(5)}%  ${key}`); process.exit(0);
