@@ -7,7 +7,7 @@
  */
 import { ABOVE, CORNER_TEXELS, PROGRAMS, SKIN } from './words';
 import type { Near } from './near';
-import type { Drawer, Hand } from './hand';
+import { numbersOf, type Drawer, type Hand } from './hand';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, pick, placeIn, splitAt, unhidden, type Eye, type Node, type Pick, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
@@ -41,7 +41,7 @@ export class Round {
   hand: Hand | null = null;
   private raw = (l: number, f: number, i: number, j: number): Square | null => this.source.get(l, f, i, j);
   private squareOf = (l: number, f: number, i: number, j: number): Square | null => (this.hand === null ? this.raw(l, f, i, j) : this.hand.square(l, f, i, j, this.raw));
-  private readonly drawer: Drawer = { roots: this.roots, has: (name) => this.skins.has(name), shown: this.shown, share: ({ node: n, far }) => { if (n.l === 0) return 0; const t = Math.min(1, Math.max(0, (((far + n.wide / 2) / splitAt(n.wide * 2, this.cell, this.step)) * (n.g === 2 * n.l + 1 ? 1 : 0.5) - 0.55) / 0.41)); return t * t * (3 - 2 * t); /* (as landV shares them out, vHow) */ }, skin: (S, name) => { if (this.card !== null) this.bake(this.card.gl, S, name, (this.skins.get(name) as Skin).layer, false); }, corners: (n, S, A) => { const c = this.card; if (c === null) return; const { gl } = c; this.base[n.slot] = cornersOf(n, S, A, this.row); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, n.slot, CORNER_TEXELS, 1, gl.RGBA, gl.FLOAT, this.row); } };
+  private readonly drawer: Drawer = { roots: this.roots, has: (name) => this.skins.has(name), shown: this.shown, share: ({ node: n, far }) => { if (n.l === 0) return 0; const t = Math.min(1, Math.max(0, (((far + n.wide / 2) / splitAt(n.wide * 2, this.cell, this.step)) * (n.g === 2 * n.l + 1 ? 1 : 0.5) - 0.55) / 0.41)); return t * t * (3 - 2 * t); /* (as landV shares them out, vHow) */ }, skin: (S, name) => { if (this.card !== null) this.bake(this.card.gl, S, name, (this.skins.get(name) as Skin).layer, false); }, corners: (n, S, A) => { const base = cornersOf(n, S, A, this.row); this.drawer.row(n, this.row, base); }, row: (n, row, base) => { const c = this.card; if (c === null) return; const { gl } = c; this.base[n.slot] = base; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, n.slot, CORNER_TEXELS, 1, gl.RGBA, gl.FLOAT, row); } };
   private skins = new Map<string, Skin>();
   private free: number[] = [];
   private slots: (Node | null)[] = [];
@@ -123,7 +123,7 @@ export class Round {
     const c = this.card as NonNullable<Round['card']>, step = ((2 / 4 ** S.l) * RADIUS) / CORE, { look } = this;
     gl.activeTexture(gl.TEXTURE0);
     if (!again) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.h); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, SIDE, SIDE, 1, gl.RED, gl.FLOAT, S.h); }
-    gl.bindTexture(gl.TEXTURE_2D, c.kind); const both = new Uint8Array(SIDE * SIDE * 4); for (let k = 0; k < SIDE * SIDE; k += 1) { both[k * 4] = S.kind[k]; both[k * 4 + 1] = S.wet[k]; both[k * 4 + 2] = S.cover[k]; }
+    gl.bindTexture(gl.TEXTURE_2D, c.kind); const made = S.ready ?? numbersOf(S), both = made.kind;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIDE, SIDE, gl.RGBA, gl.UNSIGNED_BYTE, both); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     // Its rivers: which are drawn, and how wide, by how many samples across their own land is, and so by nearness alone.
@@ -140,7 +140,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.uniform4f(at.uParent, many > 1 ? place[3] : 0, many > 1 ? place[4] : 0, 0, many > 1 ? layers[1] : -1);
     gl.uniform4f(at.uSun, look.sun[0], look.sun[1], look.sun[2], tallAt(splitAt(side * RADIUS, 0.0025, this.knobs.stepCells) * 0.5));
     if (S.layers !== undefined && S.cut !== undefined && S.up !== undefined) {
-      const N = S.layers, A = new Float32Array(SIDE * SIDE * 4), B = new Float32Array(SIDE * SIDE * 4), net = 8192; for (let k = 0, o = 0; k < SIDE * SIDE; k += 1, o += 4) { A[o] = N.soil[k]; A[o + 1] = N.sand[k]; A[o + 2] = N.gravel[k]; A[o + 3] = S.cut[k]; B[o] = N.sun[k]; B[o + 1] = N.wet[k]; B[o + 2] = N.worn[k]; B[o + 3] = S.up[k]; }
+      const N = S.layers, [A, B] = made.lays as [Float32Array, Float32Array], net = 8192;
       [[c.lays[0], A, 'uLay0'], [c.lays[1], B, 'uLay1']].forEach(([t, v, u], k) => { gl.activeTexture(gl.TEXTURE5 + k); gl.bindTexture(gl.TEXTURE_2D, t as WebGLTexture); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIDE, SIDE, gl.RGBA, gl.FLOAT, v as Float32Array); gl.uniform1i(at[u as string], 5 + k); });
       const a = N.along * N.per, b = N.over * N.per; gl.uniform4f(at.uPlaceIn, (S.i * CORE * a) % net, (S.j * CORE * b) % net, a, b);
       const I = new Float32Array(54); I.set(look.matters.subarray(0, 39)); for (let k = 13; k < 18; k += 1) I.set(look.ink.subarray(24, 27), k * 3); gl.uniform3fv(at.INKS, I); gl.activeTexture(gl.TEXTURE0);

@@ -7,7 +7,7 @@
  * THE SAME LAND FOR EVERYBODY: what is kept comes from the strokes in their order, by this file's sums, whichever way they were taken in. The card's own lowering is only for the eye and is never read back.
  */
 import type { CallUp } from './call-up';
-import { CORE, EDGE, FACES, RADIUS, SIDE, STEPS, dot, nameOf, type Node, type Pick, type Square, type Three } from './squares';
+import { CORE, EDGE, FACES, FLOATS, RADIUS, SIDE, STEPS, cornersOf, dot, makeNode, nameOf, type Node, type Pick, type Square, type Three } from './squares';
 
 /** Metres east and north of the hand's place, half as wide as it is, and how deep in its middle: the ground goes down by deep * (1 - (d / r)^2)^2. */
 export type Stroke = { x: number; y: number; r: number; deep: number };
@@ -69,8 +69,25 @@ vec2 dugLean(int n, vec2 s, vec3 ea, vec3 eb) { vec2 g = vec2(0); if (uStrokes >
 `;
 
 /** What the hand needs of the drawer: its skins by name, what is shown just now, how much of a node's colours come from the skin above its own (0 to 1), and how to make one, or a node's corners, anew. */
-export type Drawer = { has(name: string): boolean; readonly shown: readonly Pick[]; share(p: Pick): number; skin(S: Square, name: string): void; corners(n: Node, S: Square, parent: Square | null): void; roots: readonly Node[] };
+export type Drawer = { has(name: string): boolean; readonly shown: readonly Pick[]; share(p: Pick): number; skin(S: Square, name: string): void; corners(n: Node, S: Square, parent: Square | null): void; /** ...or its corners as they were made elsewhere, `base` the height they are told from. */ row(n: Node, row: Float32Array, base: number): void; roots: readonly Node[] };
 type Get = (l: number, f: number, i: number, j: number) => Square | null;
+/** What a skin's maker sends the card beside the heights: what lies there, how wet, what grows; and METRE's layers. */
+export function numbersOf(S: Square): NonNullable<Square['ready']> {
+  const n = SIDE * SIDE, kind = new Uint8Array(n * 4), N = S.layers, { cut, up } = S; for (let k = 0; k < n; k += 1) { kind[k * 4] = S.kind[k]; kind[k * 4 + 1] = S.wet[k]; kind[k * 4 + 2] = S.cover[k]; } if (N === undefined || cut === undefined || up === undefined) return { kind, lays: null };
+  const A = new Float32Array(n * 4), B = new Float32Array(n * 4); for (let k = 0, o = 0; k < n; k += 1, o += 4) { A[o] = N.soil[k]; A[o + 1] = N.sand[k]; A[o + 2] = N.gravel[k]; A[o + 3] = cut[k]; B[o] = N.sun[k]; B[o + 1] = N.wet[k]; B[o + 2] = N.worn[k]; B[o + 3] = up[k]; } return { kind, lays: [A, B] };
+}
+/** THE HELPER, the thread that makes the squares, keeps strokes too: it is told every stroke in its order and which skins and nodes (g, face, i, j) are wanted, and gives each back finished, with how many strokes are in it. */
+export type Wish = { strokes: Stroke[]; skins: string[]; nodes: [number, number, number, number][] };
+export type Made = { n: number; name: string; skin?: { h: Float32Array; ready: NonNullable<Square['ready']> }; node?: { row: Float32Array; base: number; low: number; high: number; off: [number, number] } };
+/** `raw`: the land as nobody dug it, the same as the page's. What comes of it is made by the hand's own sums, so it is the same land to the last bit whoever makes it. `give`: a finished piece, and what of it may be handed over whole. */
+export function helperOf(raw: Get, at: Three, high: number): (w: Wish, give: (m: Made, over: ArrayBuffer[]) => void) => void {
+  const H = new Hand(at, high), of = (l: number, f: number, i: number, j: number): Square | null => H.square(l, f, i, j, raw);
+  return (w, give) => {
+    for (const s of w.strokes) H.dig(s); const n = H.strokes.length;
+    for (const name of w.skins) { const [l, f, i, j] = name.split('/').map(Number), S = of(l, f, i, j); if (S === null) continue; const h = Float32Array.from(S.h), ready = numbersOf(S); give({ n, name, skin: { h, ready } }, [h.buffer, ready.kind.buffer, ...(ready.lays ?? []).map((v) => v.buffer)] as ArrayBuffer[]); }
+    for (const [g, f, i, j] of w.nodes) { const m = makeNode(g, f, i, j, g > 0 ? makeNode(g - 1, f, i >> 1, j >> 1, null) : null), p = m.parent, S = of(m.l, m.f, m.si, m.sj), A = p === null ? null : of(p.l, p.f, p.si, p.sj); if (S === null || (p !== null && A === null)) continue; const row = new Float32Array(FLOATS), base = cornersOf(m, S, A, row); give({ n, name: m.name, node: { row, base, low: m.low, high: m.high, off: m.off } }, [row.buffer as ArrayBuffer]); }
+  };
+}
 type Dug = { S: Square | null; from: Square; n: number; used: number };
 /** A piece that waits: a skin (by its name), a node's corners, a tile. `had`: how many strokes it has. `near`: how near the eye it lies, at the least. */
 type Piece = { kind: 0 | 1 | 2; rank: number; near: number; /** A skin in the picture: how much of the picture it is wrong in, about. */ seen: number; had: number; name: string; node: Node | null; tile: number };
@@ -98,6 +115,14 @@ export class Hand {
   /** (How much wider the frame is at the ground's height than at the sea's.) */
   private readonly wider: number;
   call: CallUp | null = null;
+  /** Who helps (`helperOf`, in a thread of its own); null: the page keeps all by itself. What it has made comes back through `got`. */
+  helper: ((w: Wish) => void) | null = null;
+  private readonly arrived = new Map<string, Made>();
+  private readonly asked = new Map<string, number>();
+  private sent = 0; private picture = 0; private before = 0;
+  got(m: Made): void { const key = m.skin === undefined ? `n${m.name}` : m.name; this.asked.delete(key); const had = this.arrived.get(key); if (had === undefined || had.n < m.n) this.arrived.set(key, m); }
+  /** How many strokes the skin has that is being made just now; -1: all there are. */
+  private making = -1;
   /** `at`: the place (a unit way) whose east and north the strokes are told in, the same as the near things'; `high`: about how high its ground is. */
   constructor(readonly at: Three, high: number) {
     const l = Math.hypot(at[0], at[2]), e: Three = [at[2] / l, 0, -at[0] / l]; this.F = [e, [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]], at]; this.wider = 1 + high / RADIUS;
@@ -155,7 +180,7 @@ export class Hand {
   skinAge(name: string): number { return this.age(this.tookSkin.get(name) ?? 0); }
   nodeAge(n: Node): number { return this.age(this.tookNode.get(n) ?? 0); }
   /** A skin or a node's corners were made just now, out of `square`: they have all there is. */
-  madeSkin(name: string): void { this.tookSkin.set(name, this.strokes.length); }
+  madeSkin(name: string): void { this.tookSkin.set(name, this.making < 0 ? this.strokes.length : this.making); }
   madeNode(n: Node): void { this.tookNode.set(n, this.strokes.length); }
   /** Another card, or none: everything will be made anew. (Tiles are the thread's own numbers and stay.) */
   lost(): void { this.tookSkin.clear(); this.tookNode = new WeakMap(); for (const q of this.queue) if (q.kind !== 2) this.waits.delete(this.keyOf(q)); this.queue = this.queue.filter((q) => q.kind === 2); }
@@ -172,7 +197,7 @@ export class Hand {
   }
   /** ...and whoever makes the skin of a square of level `l`; `names`: it and those above it. */
   tellSkin(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, S: Square, names: readonly string[]): void {
-    const n = S.l < COARSEST ? 0 : this.many, { F: [e, m, u] } = this; gl.uniform1i(at.uStrokes, n); if (n === 0) return; gl.uniform4fv(at.uStroke, this.told4(null), 0, n * 4); gl.uniform3fv(at.uEast, e); gl.uniform3fv(at.uNorth, m);
+    const n = S.l < COARSEST ? 0 : Math.max(0, Math.min(this.many, (this.making < 0 ? this.strokes.length : this.making) - this.first)), { F: [e, m, u] } = this; gl.uniform1i(at.uStrokes, n); if (n === 0) return; gl.uniform4fv(at.uStroke, this.told4(null), 0, n * 4); gl.uniform3fv(at.uEast, e); gl.uniform3fv(at.uNorth, m);
     const F = FACES[S.f], t = 4 ** S.l, P = [[0, 0], [CORE, 0], [0, CORE]].map(([x, y]) => { const a = -1 + (2 * (S.i + x / CORE)) / t, b = -1 + (2 * (S.j + y / CORE)) / t, p = [0, 1, 2].map((c) => F[c] + a * F[3 + c] + b * F[6 + c]), d = dot(p, u) / RADIUS; return [dot(p, e) / d, dot(p, m) / d]; });
     gl.uniform2fv(at.uNet, [P[0][0], P[0][1], (P[1][0] - P[0][0]) / CORE, (P[1][1] - P[0][1]) / CORE, (P[2][0] - P[0][0]) / CORE, (P[2][1] - P[0][1]) / CORE]); gl.uniform1iv(at.uHad, names.map((k, q) => (q === 0 ? n : this.skinAge(k))));
   }
@@ -184,13 +209,14 @@ export class Hand {
     const had = this.waits.get(key); if (had !== undefined) { had.near = Math.min(had.near, near); return; }
     const q: Piece = { kind, rank, near, seen: 0, had: i, name: kind === 0 ? (key as string) : '', node: kind === 1 ? (key as Node) : null, tile: kind === 2 ? (key as number) : -1 }; this.waits.set(key, q); this.queue.push(q);
   }
+  /** A stroke with the shade it throws, as one round place. */
+  private shaded(s: Stroke, sun: Three): Stroke { const flat = Math.hypot(sun[0], sun[1]), shade = sun[2] > 0.004 && flat > 1e-3 ? Math.min(60, (Math.abs(s.deep) * flat) / sun[2]) : 0, u = flat > 1e-3 ? sun[0] / flat : 0, v = flat > 1e-3 ? sun[1] / flat : 0; return { x: s.x - (u * shade) / 2, y: s.y - (v * shade) / 2, r: s.r + shade / 2, deep: 0 }; }
   /**
    * What the i-th stroke touches, found in its turn. What isn't waiting has every earlier stroke that touches it, so it lacks this one alone; unless it was made since, and has it already.
    * A skin holds the hills' shade too, so it is touched as far as the stroke's own shade falls: `sun` is the way to it, in the frame.
    */
   private find(s: Stroke, i: number, d: Drawer, eye: Three, sun: Three): void {
-    const near = Math.max(0, Math.hypot(s.x - eye[0], s.y - eye[1]) - s.r), flat = Math.hypot(sun[0], sun[1]), shade = sun[2] > 0.004 && flat > 1e-3 ? Math.min(60, (Math.abs(s.deep) * flat) / sun[2]) : 0, u = flat > 1e-3 ? sun[0] / flat : 0, v = flat > 1e-3 ? sun[1] / flat : 0;
-    const S2: Stroke = { x: s.x - (u * shade) / 2, y: s.y - (v * shade) / 2, r: s.r + shade / 2, deep: 0 };
+    const near = Math.max(0, Math.hypot(s.x - eye[0], s.y - eye[1]) - s.r), S2 = this.shaded(s, sun);
     const walk = (n: Node): void => {
       const p = this.spot(n.f, S2), k = 2 / 2 ** n.g; if (p === null) return; const m = (S2.r * 1.7) / RADIUS + k * 0.13 + 12 / 4 ** Math.max(COARSEST, n.l) / CORE, a = p[0] - n.i * k, b = p[1] - n.j * k; if (a < -m || a > k + m || b < -m || b > k + m) return;
       if (n.l >= COARSEST) { const q = this.spot(n.f, s) as readonly [number, number], w = (s.r * 1.7) / RADIUS + k * 0.13 + 12 / 4 ** n.l / CORE, x = q[0] - n.i * k, y = q[1] - n.j * k; if (n.slot >= 0 && x > -w && x < k + w && y > -w && y < k + w && (this.tookNode.get(n) ?? 0) <= i) { if (!this.waits.has(n)) this.tookNode.set(n, i); this.put(n, i, 1, 100 + n.g, near); }
@@ -240,17 +266,29 @@ export class Hand {
     const t0 = this.now(), { limit, strokes, told, F } = this, eye: Three = [dot(eyeAt, F[0]), dot(eyeAt, F[1]), 0], sun: Three = [dot(sunAt, F[0]), dot(sunAt, F[1]), dot(sunAt, F[2])], n = strokes.length; told.skins = told.pieces = 0; if (this.call !== null && this.tookTile.length !== this.call.cut.tiles) this.tookTile = new Uint32Array(this.call.cut.tiles);
     // (Six strokes a picture at the least are looked up, some 0.2 ms each: what nobody has found can't go first. And never fewer than the card's room asks.)
     for (let k = 0; this.scan < n && (k < 6 || this.scan < n - 6 - MOST / 2); k += 1) { this.find(strokes[this.scan], this.scan, d, eye, sun); this.scan += 1; }
-    if (n === this.scan && this.queue.length === 0) { this.warm(d, eye, sun); return; }
+    this.picture += 1; const fresh = this.before; this.before = n; if (n === this.scan && this.queue.length === 0) { this.first = n; told.waiting = told.active = 0; told.ms = this.now() - t0; this.arrived.clear(); this.warm(d, eye, sun); return; }
     const tight = n - this.first > MOST - 10; if (this.queue.length > 0) { this.weigh(d, eyeAt); for (const q of this.queue) { q.had = this.hadOf(q); q.seen = q.kind === 2 ? 0 : (this.wrong.get(q.kind === 0 ? q.name : (q.node as Node)) ?? 0); } this.queue.sort((a, b) => b.seen - a.seen || a.had - b.had || a.rank - b.rank || a.near - b.near); }
+    const helps = this.helper !== null, wish: Wish = { strokes: [], skins: [], nodes: [] };
     /** One piece; false: its land isn't here yet. */
     const one = (q: Piece): boolean => {
+      const key = q.kind === 2 ? '' : q.kind === 0 ? q.name : `n${(q.node as Node).name}`, m = key === '' ? undefined : this.arrived.get(key); if (m !== undefined) this.arrived.delete(key);
+      if (m !== undefined && m.n > this.hadOf(q)) {
+        // (Made elsewhere: only handed on. What was dug since then it lacks, and waits on for it if that touches it.)
+        if (m.skin !== undefined && d.has(q.name)) { const [l, f, i, j] = q.name.split('/').map(Number), from = raw(l, f, i, j); if (from === null) return false; this.making = m.n; d.skin({ ...from, ...m.skin }, q.name); this.making = -1; told.skins += 1; }
+        if (m.node !== undefined && (q.node as Node).slot >= 0) { const N = q.node as Node; d.row(N, m.node.row, m.node.base); N.low = m.node.low; N.high = m.node.high; N.off = m.node.off; this.tookNode.set(N, m.n); }
+        told.pieces += 1; let more = false; const [l, f, i, j] = (q.kind === 0 ? q.name : (q.node as Node).square).split('/').map(Number); for (let k = m.n; k < this.scan && !more; k += 1) more = this.touches(l, f, i, j, this.shaded(strokes[k], sun), 8); if (!more) this.waits.delete(this.keyOf(q)); return true;
+      }
       if (q.kind === 0) { if (d.has(q.name) && this.hadOf(q) < n) { const [l, f, i, j] = q.name.split('/').map(Number), S = this.square(l, f, i, j, raw); if (S === null) return false; d.skin(S, q.name); told.skins += 1; } }
       else if (q.kind === 1) { const m = q.node as Node; if (m.slot >= 0 && q.had < n) { const S = this.square(m.l, m.f, m.si, m.sj, raw), over = m.parent, A = over === null ? null : this.square(over.l, over.f, over.si, over.sj, raw); if (S === null || (over !== null && A === null)) return false; d.corners(m, S, A); this.madeNode(m); } }
       else if (q.had < n) this.tile(q.tile);
       this.waits.delete(this.keyOf(q)); told.pieces += 1; return true;
     };
     for (const q of this.queue) {
-      const must = q.had < n - MOST || (tight && q.had < this.first + 8); if (!must) { const full = told.pieces > 0 && this.now() - t0 > limit.ms; if (q.kind === 0 ? told.skins >= limit.skins || (full && q.seen === 0) : full) continue; } one(q); }
+      const must = q.had < n - MOST || (tight && q.had < this.first + 8); if (!must) { const full = told.pieces > 0 && this.now() - t0 > limit.ms; if (q.kind === 0 ? told.skins >= limit.skins || (full && q.seen === 0) : full) continue;
+        // (With a helper the page makes by itself only what must be right in this very picture: skins in it that were touched just now. All else is asked for, and made here after all if it doesn't come.)
+        if (helps && q.kind !== 2) { const key = q.kind === 0 ? q.name : `n${(q.node as Node).name}`; if (!this.arrived.has(key) && !(q.kind === 0 && q.seen > 0 && q.had >= fresh && n > fresh)) { const since = this.asked.get(key); if (since === undefined || this.picture - since < 12) { if (since === undefined && (q.kind === 0 ? wish.skins.length < 6 : wish.nodes.length < 40) && this.asked.size < 60) { this.asked.set(key, this.picture); if (q.kind === 0) wish.skins.push(q.name); else { const m = q.node as Node; wish.nodes.push([m.g, m.f, m.i, m.j]); } } continue; } this.asked.delete(key); } } }
+      one(q); }
+    if (helps && (wish.skins.length > 0 || wish.nodes.length > 0 || this.sent < n)) { wish.strokes = strokes.slice(this.sent); this.sent = n; (this.helper as NonNullable<Hand['helper']>)(wish); }
     const rest = this.queue.filter((q) => this.waits.has(this.keyOf(q))); this.queue = rest; let least = this.scan; for (const q of rest) least = Math.min(least, this.hadOf(q)); this.first = Math.max(this.first, least);
     told.waiting = rest.length + n - this.scan; told.active = n - this.first; if (told.active > MOST) told.over += 1; told.ms = this.now() - t0;
   }
