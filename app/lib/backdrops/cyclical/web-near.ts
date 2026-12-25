@@ -380,6 +380,7 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
   const { glare } = GALAXY;
   // (Among the finer runs all of them are shown dimmer (`STRAND.stars`): so more of them can't be told from none.)
   const seen0 = NONE_SEEN * (1 + near.rest.come * (1 / byDepth(STRAND.stars, depth) - 1));
+  const layer = LAYER.half * 2 * e.lens;
   const put = (px: number, py: number, pz: number, light: number, lives: Lives | undefined, lit: Float32Array, i: number, names: Float64Array): boolean => {
     const x = short(px - u0) + f0;
     const y = short(py - u1) + f1;
@@ -390,6 +391,11 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     if (l >= seen0) {
       if (far < 0.55) l *= ease((far - 0.12) / 0.43);
       if (far > 1.05) l *= Math.exp(-(far - 1.05) / deep);
+      // (And where the cloth is shown only in a layer about what one looks at, a galaxy before or behind it would stand beside every thread: it is dimmed as its cloth is.)
+      if (near.rest.come > 0) {
+        const off = Math.abs(far - 1) / layer;
+        l *= 1 - near.rest.come * (off < 1 ? off * off * off : 1);
+      }
       // (When it lights, and how it burns: last, for it is the dearest to look up.)
       if (l >= seen0 && lives !== undefined) l *= litAt(lives, i, minute);
     }

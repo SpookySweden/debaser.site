@@ -10,7 +10,7 @@ export type View = { /** In map widths: the eye's three ways. */ right: readonly
 /** A cloth in a view: which, how wide a picture its depth is made for, where the eye stands from its middle, how far on its way it is, and the ball it is drawn in, or beyond (`ball` less than nothing). */
 export type Piece = { id: number; width: number; at: readonly number[]; runs: number; middle: readonly number[]; ball: number };
 /** `half`: how deep the layer in full light is, before and behind, in widths of the picture. `gap`: a bright galaxy to a cube of even matter so wide (map widths). `shine`: how bright they are, by depth. `finest`: into how many places a width of even matter is cut. */
-export const LAYER = { half: 0.1, gap: 1 / 2500, shine: [0, 0, 0, 0, 0.8, 1.3, 1.3], finest: 220, less: 0.36, top: 16, most: 28, /** So many places are cut at the most at rest: where rope fills the picture, each piece is hidden among a hundred others and may be coarser. */ places: 7e6 };
+export const LAYER = { half: 0.1, gap: 1 / 2800, shine: [0, 0, 0, 0, 1.1, 2, 2], finest: 220, less: 0.36, top: 16, most: 28, /** So many places are cut at the most at rest: where rope fills the picture, each piece is hidden among a hundred others and may be coarser. */ places: 7e6 };
 /** Between two depths. */
 export const byDepth = (list: readonly number[], depth: number): number => {
   const d = Math.max(1, Math.min(list.length - 1, depth));
