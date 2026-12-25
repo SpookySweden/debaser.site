@@ -4990,6 +4990,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
             }
+            // (FLY THE LAND: whatever the card should leave uncovered under one is air, never space.)
+            else if (lift !== null && skyIn > 0) pixels[y * width + x] = skyLow;
           }
         }
         if (sky !== 0) {
