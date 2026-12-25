@@ -6,9 +6,40 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 |---|---|
 | `main` | in |
 | `claude/choose-land` | **in** (6871cd558, the lane without the record's fifth step) |
-| `claude/land-record` | **waits**: at 944, 367 and 143 m the gorge's left wall is bare yellow where dark wood and rock stand in the line. Its files are in, its land is switched off (below) |
+| `claude/land-record` | **in** (989818ace) |
 | `claude/dig` | **in** (87afffa7a) |
-| `claude/ball-and-map` | after it |
+| `claude/ball-and-map` | **in** (895e00423) |
+| `claude/calm-meadow` | **in**, switched on (6484ffb12) |
+| `claude/great-shadow` | point 1 is joined on this machine and drawn next |
+| `claude/land-bones` | step 2 joins without a clash, switched off; next |
+| `claude/things-anywhere` | no branch yet |
+
+## 3. Joined the land's record (989818ace, READY), the ball and the map (895e00423), the calm meadow (6484ffb12)
+In one push, for the map stands on the record. Views: all.
+**Kept:** heights, rivers and coasts; the water, the banks and their gravel. **Better:** seven views. **Worse:** nothing.
+
+| View | Than last round | What changed, and what is still wrong |
+|---|---|---|
+| 1 Ball | **better** | a printed map: hard edges, a pale rim, three seas. Woods in shade beside the snow go nearly black; light green specks in the woods |
+| 2 Map | **better** | lines of height, whole rivers. Crumbs at the left rim (its lane mends them) |
+| 3 Coast | **better** | crisp, pale rims in the far half. The dry land right by the lakes is still wrong; nearer than some 230 km the coast has no rim yet |
+| 4 Country, 15 km | same | won: edges. Lost: the great wood's rim (right) is torn to shreds, and the left half is one green |
+| 5 From 3 km | **better** | the gorge has a dark wooded wall and is found at once; before it was a yellow smear |
+| 6 Mountains, 700 m | **better** | few large shapes; the flecks on the floor are gone. The left wall shows a tenth of its former grey rock |
+| 7 Valley, 160 m | **better** | calm floor, crisp wood by the river, dark wall. The same loss of rock |
+| 8 From 17 m | **better** | the streaks are gone, one calm green with shadows one can read. At the right many trees; the hill behind has lost its rock |
+| 9 Bank | same | a young tree stands before the bend (the board's stand, as its feedback says) |
+| 10 River, close by | same | a tree's shadow on the water. The great stones by the near bank lie elsewhere now, and none is in sight |
+
+**Looked at and kept out before it was right:** the record as of 8bd202ba7 (17 m, bank and river worse); the map alone with the line's own land under it (a straight cut through the dry land at the coast, for the land itself changed there); the map with the record down to its next level (the country at 15 km lost its woods' edges).
+
+**How it was joined**
+- Shares, cuts, shadows, the choice, the hand, the map's sheets and the calm: all stand in one `round.ts` and `words.ts`. The map's early end for levels 0 and 1 and what is remembered of a skin go through `choose.ts` (`made`); a helper's square carries the map's inks, its rivers and the cuts too.
+- **The calm meadow is switched on.** Its eight places stand in `round.ts`, `squares.ts` and `choose.ts` (`calmed`), and `JOIN` is gone from its check. Only squares from 6 m a sample down are made again when the eye goes up or down: the coarser ones have no calm.
+- **One line mended while joining, for the record's lane to look at** (`words.ts`, `landF`): along a torn edge the kind was looked up a little aside and its ink wasn't, so two kinds were multiplied into a colour neither has: a lilac and orange hem along the pale sand on the far bank. Now both are read at the same place. **A faint hem one cell wide is left:** between two samples of different kinds the ink, kept as so many times its kind's, is still a mixture.
+- A clean copy makes the ball's sums by itself (`Temp/land-record/record.cjs`); before, every bench stopped there.
+
+**For the record's lane, in this order:** the rock on the gorge's wall (views 6 to 8: scraps where a grey face was); the great wood's torn rim at 15 km; dry land beside lakes.
 
 ## 2. Joined the dig (87afffa7a, READY)
 **Kept:** all ten views, to the cell: where nobody digs nothing has changed. **Better:** a stroke is in the very next picture, with its shadow; a tree falls when its ground is gone; water runs into a pit. **Worse:** nothing.
