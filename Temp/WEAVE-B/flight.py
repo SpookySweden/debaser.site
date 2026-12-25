@@ -4,8 +4,9 @@ import sys, os, json, ctypes, numpy as np, numba as nb
 sys.path.insert(0, '../WEAVE-C')
 import look as L, shot as S
 from scipy.ndimage import map_coordinates as mc
-F = np.ctypeslib.ndpointer('f4', flags='C'); lib = ctypes.CDLL(os.path.abspath('kept/lay.so')); I = ctypes.c_int; lib.lay.argtypes = [I]*3+[F]*7+[F, I, I, F, F]
+F = np.ctypeslib.ndpointer('f4', flags='C'); lib = ctypes.CDLL(os.path.abspath('kept/lay.so')); I = ctypes.c_int; lib.lay.argtypes = [I]*3+[F]*7+[F, I, I, F, F, I, F]
 ease = lambda t: (lambda u: u*u*(3-2*u))(min(1., max(0., t))); LAYER, FAR = .2, 1.7; WIDE = 3*LAYER          # so thick a layer of even matter is 1
+SLICES = 16          # through the layer, one behind another
 LOOK = json.load(open('flight-look.json')) if os.path.exists('flight-look.json') else {}
 come = lambda k, d: 1. if k <= 1 else ease(d-k+1)          # how far depth k's dots have come from their places in the coarser cloth
 @nb.njit(cache=True)
@@ -22,29 +23,30 @@ class Flight:
                 meta = np.load(f'{folder}/{k}-{a}-meta.npy'); c = {q: np.load(f'{folder}/{k}-{a}-{q}.npy', mmap_mode='c') for q in ('A', 'B', 'hA', 'hB', 'cov', 'inner', 't')}; c.update(k=k, a=a, gap=float(meta[0]), wedge=wedge/WIDE); c['w'] = (np.asarray(c.pop('t'))*c['wedge']).astype('f4'); o.all[k, a] = c
                 if float(a) == 0: o.es, o.et, o.en = meta[1:4], meta[4:7], meta[7:10]
         o.stars = [o.deal(a) for a in o.angles if (3, a) in o.all] if stars else []
-    def deal(o, a, near=1.3):
+    def deal(o, a, near=1.3, tell=False):
         """Galaxies by weight, dealt once on the beginning: one stands on the same dot of matter at every depth and from every side."""
         rng = np.random.default_rng(100+int(float(a))); c = o.all[3, a]; P = np.asarray(c['B']); n = rng.poisson((c['gap']/16)**2/(12/93000)**2*c['w'][:-1, :-1]*(np.linalg.norm(P[:-1, :-1], axis=-1) < near)); i, j = np.nonzero(n); r = np.repeat(np.arange(len(i)), n[i, j]); i, j = i[r]+rng.random(len(r)), j[r]+rng.random(len(r)); u, v = (i+.5-P.shape[0]/2)*c['gap']/16, (j+.5-P.shape[1]/2)*c['gap']/16; at, cov, thick = [], [], []
         for k in (3, 4, 5):
             if (k, a) not in o.all: at.append(at[-1]); cov.append(np.zeros(len(i), 'f4')); thick.append(thick[-1]); continue
             d = o.all[k, a]; q = d['gap']*4.**(1-k); B = np.asarray(d['B']); where = np.stack([u/q+B.shape[0]/2-.5, v/q+B.shape[1]/2-.5]); at.append(np.stack([mc(B[..., x], where, order=1, mode='nearest') for x in range(3)], -1)*np.float32(4.**(1-k))); cov.append(mc(np.asarray(d['cov']), where, order=1, mode='constant') if k > 3 else np.ones(len(i), 'f4'))
             area = np.linalg.norm(np.cross(np.diff(B, axis=0)[:, :-1], np.diff(B, axis=1)[:-1]), axis=-1); thick.append(mc((d['gap']**2/(area+d['gap']**2/400)).astype('f4'), where, order=1, mode='nearest'))
-        luck = np.maximum(1e-4, rng.random(len(i))); left = [np.clip(.66-.045*np.log2(t+.02), .32, .9) for t in thick]; return at, cov, luck, left
+        luck = np.maximum(1e-4, rng.random(len(i))); left = [np.clip(.66-.045*np.log2(t+.02), .32, .9) for t in thick]; return (at, cov, luck, left, u) if tell else (at, cov, luck, left)
     def see(o, d, right, down, ahead, at=(0, 0, 0), cells=384, stats=None, tell=None, stars=True, fade=False):
-        p = L.Pic(cells); wide = 4.**(1-d); e = np.zeros(18, 'f4'); e[:9] = np.concatenate([right, down, ahead]); e[10:12] = FAR, LAYER; m, mh = np.zeros((p.h, p.w), 'f4'), np.zeros((p.h, p.w), 'f4')
+        p = L.Pic(cells); wide = 4.**(1-d); e = np.zeros(18, 'f4'); e[:9] = np.concatenate([right, down, ahead]); e[10:12] = FAR, LAYER; m, mh, deep = np.zeros((p.h, p.w), 'f4'), np.zeros((p.h, p.w), 'f4'), np.zeros((SLICES, p.h, p.w), 'f4')
         for (k, a), c in o.all.items():
             if k > 1 and d <= k-1: continue
             s = 4.**(1-k)/wide; g = come(k, d); fin = 1. if d > k and o.taken(k, a) else 0.; e[9], e[12], e[13] = s, g, fin; e[15:] = at
             x = np.log2(.75/(c['gap']*s*cells)); s0 = max(0, int(np.floor(x))); f = min(1., max(0., (x-s0-.6)/.4)) if x > 0 else 0.; nt, ns = c['hA'].shape
             for st, part in ((2**s0, 1-f), (2**(s0+1), f)):
-                if part > 0: e[14] = c['gap']**2*part; lib.lay(nt, ns, st, c['A'], c['B'], c['hA'], c['hB'], c['w'], c['cov'], c['inner'], e, p.w, p.h, m, mh)
-        p.m, p.mm = m.astype('f8'), mh.astype('f8'); told = {}
+                if part > 0: e[14] = c['gap']**2*part; lib.lay(nt, ns, st, c['A'], c['B'], c['hA'], c['hB'], c['w'], c['cov'], c['inner'], e, p.w, p.h, m, mh, SLICES, deep)
+        shines = m if os.environ.get('PLAIN') else np.sqrt(np.einsum('kyx,kyx->yx', deep, deep)); p.m, p.mm = shines.astype('f8'), (mh/np.maximum(m, 1e-12)*shines).astype('f8')          # hot gas shines by the square of how thick it lies: one dense thread outshines thirty thin ones behind one another
+        told = {}
         if LOOK and stats is None: stats = {q: L.between(LOOK[q], d) for q in ('top', 'cold', 'hot')}; stats['top'] = 2.**stats['top']; stats['cold'] = max(stats['cold'], stats['hot']-5)
         px = L.paint(p, d, stars=False, stats=stats, tell=told if tell is None else tell).astype('f4'); full = ease((d-3.2)/.8)
         if stars and full > 0:
-            for (P3, P4, P5), (_, c4, c5), luck, left in o.stars:
+            for (P3, P4, P5), (_, c4, c5), luck, left, *keep in o.stars:
                 g4, g5 = (c4*come(4, d))[:, None], (c5*come(5, d))[:, None]; X = (P3+g4*(P4-P3)+g5*(P5-P4))/np.float32(wide)-np.asarray(at, 'f4'); z = X@np.asarray(ahead, 'f4'); near = FAR/np.maximum(z+FAR, .25*FAR); x, y = np.floor((X@np.asarray(right, 'f4'))*near*p.cw+p.cw/2), np.floor((X@np.asarray(down, 'f4'))*near*p.cw+p.ch/2); ok = (x >= 0) & (y >= 0) & (x < p.cw) & (y < p.ch) & (np.abs(z) < 2*LAYER) & (z > -.8*FAR)
-                lit = np.clip(.1*luck[ok]**-.8*(.55+.75*max(0, d-4)), 0, 1)*np.clip(2-np.abs(z[ok])/LAYER, 0, 1)*full*SHINE; lf = (left[0]+g4[:, 0]*(left[1]-left[0])+g5[:, 0]*(left[2]-left[1]))[ok]; old = 1-np.clip(lf/.9, 0, 1); D = L.D; mix = L.mix
+                lit = np.clip(.1*luck[ok]**-.8*(.55+.75*max(0, d-4)), 0, 1)*np.clip(2-np.abs(z[ok])/LAYER, 0, 1)*full*SHINE; lit = lit*(keep[0][0]+come(4, d)*(keep[0][1]-keep[0][0])+come(5, d)*(keep[0][2]-keep[0][1]))[ok] if keep else lit; lf = (left[0]+g4[:, 0]*(left[1]-left[0])+g5[:, 0]*(left[2]-left[1]))[ok]; old = 1-np.clip(lf/.9, 0, 1); D = L.D; mix = L.mix
                 ink = np.where((old < .35)[:, None], mix(D['blue'], D['pale'], (old/.35)[:, None]), np.where((old < .7)[:, None], mix(D['pale'], D['amber'], ((old-.35)/.35)[:, None]), mix(D['amber'], D['rose'], ((old-.7)/.3)[:, None]))).astype('f4'); light(px, x[ok].astype('i4'), y[ok].astype('i4'), *ink.T, lit.astype('f4'))
         return px.clip(0, 255).astype('u1'), p
     def taken(o, k, a): return (k+1, a) in o.all
