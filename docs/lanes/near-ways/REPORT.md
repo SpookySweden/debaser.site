@@ -1,6 +1,63 @@
 # The near ways: report
 
-Branch `claude/near-ways`. One switch, `NEAR_WAYS.on` in `app/lib/backdrops/starfieldplus/near-ways.ts`, **off**; a part for each row of the brief beside it (`way`, `long`, `light`, `band`, `pass`, `colour`, `dust`). Off, every picture is `main`'s, cell for cell. Which file does what: `docs/omega-files.md`, "The near ways".
+Branch `claude/near-ways`. One switch, `NEAR_WAYS.on` in `app/lib/backdrops/starfieldplus/near-ways.ts`, **off**; a part for each row beside it (`way`, `long`, `light`, `band`, `seam`, `pass`, `colour`, `dust`). Off, every picture is `main`'s, cell for cell. Which file does what: `docs/omega-files.md`, "The near ways".
+
+# Second round: the seam, the heart, the grains, the night
+
+## What is not right, or not known
+1. **The young case is still over the bar of 14 ms** at 600 x 323: 19.2 with the system whole (`main` is over by itself there: 15.1), 14.8 and 15.4 in the gulf. The new costs 1.6 to 4.1 ms there; it was up to 6.0. Middle and old are under 9.1 everywhere, 0.6 to 2.6 over today. One picture in twenty is over 18 ms at two places of the young one; none was over 35.
+2. **All times are a rented computer's.** Time it on a visitor's machine before it is switched on.
+3. **No hand has tried it.** The built page was ridden by a real wheel, at one pace (0.7 s a roll): the middle one and the old one in on the last code (in and out), the young one once, before the last mends to the heart and the wheel. That ride ended at its sun, not at a world, so the young case's last stretch was looked at in stills from the engine only. The fast rides were not repeated.
+4. **The nine tenths of the seam** hold in the check (0.91 middle, 1.00 old; young 1.00 before the last mends). In the page's middle ride two rolls, 6 and 15, have 15 where nine tenths would be 16.
+5. In the young case the light in a small square about the sun falls to 0.65 of its most. The band behind it is in that square and thins out; the sun's own rays grow. The check asks this of the middle and the old one only (0.86, 0.82).
+6. **The scalloped line** along the dust (point 5) was not seen in any still of this round, and claim 12 finds no holes; the ten-second films were not made anew, so it was not looked for in motion. The films in `films/` are the first round's.
+7. Night: 32 of the young case's 36 rolls by night are one world close to its sun. The camera has to stay clear of that sun, so it comes down at dusk.
+8. The dust's grains and crumbs are thin in the old case: there is hardly any dust left there.
+9. Two things stand as in the first round: the view does not roll with a steep system's plane, and with no helper thread the page makes the band by itself, slowly.
+
+## What was done, by the feedback's points
+| Point | What one sees now |
+|---|---|
+| The seam | The galaxy goes over into its own night sky in five rolls: the band comes by how near one is to the sun one goes to (from 0.21 of the galaxy's radius to 0.065), its body goes by as much, the other suns' glows fade where they are. The band's sky is made long before |
+| The sun shrinks before it grows | It keeps its glow, at one size, till its rays are as long |
+| The heart | HEARTH's own, in its place, behind the band's dust, with its 7,000 suns. **The brown mist of an old galaxy was the heart's:** one stands inside its halo, so some of it came from every side. That part is left out |
+| The band | As thin as the galaxy from outside, black over and under it, white with hot suns in a young one; there all the way to the world |
+| The dust from inside | 150,000 fixed grains, lit by how much light there is; a third of the even light under them; a faintest light an eye sees, so the sky between is black; the nearest crumbs go by. From outside brighter toward the sun |
+| Glare; a near world | What is faint is lost beside a sun's disc; over drawn ground only empty sky takes any of this |
+| Night | Rolls by night, down and up: middle 195 of 879, now 4 of 878; young 160 of 577, now 36; old 114 of 437, now 0 |
+| Carried off to another sun | 0 of 20 times (8 of 20 without the mend); pointing right at another still goes there |
+| A sun without light | A roll never means one. And an older fault: rolling at an empty place beside a wide system's sun the wheel stood still for good; mended behind the switch |
+| Cost | The dust's own work is a third less with the system whole, half nearer in. The band costs about half: its points are infinitely far off, so where they fall is kept while the view does not turn |
+
+## Look
+`stills/2-page-*.png`: the built page by a real wheel, every third roll. `2-seam-*.png`, `2-dust-*.png`, `2-night.png`: before and after. `2-to-a-world-*.png`: the way to a world. The seam, dust and world strips were made on the way, before the last mends to the heart and the band's strength; the page's are the last code.
+
+## Proof
+- `node Temp/check-omega-near-ways.cjs`: eighteen claims; six are new (13 to 18). With `--plants` every planted fault is caught. All were green on the last code; 17 had to be put right first: its rides in the old galaxy had tested nothing, for the engine had left that galaxy.
+- `npm run verify`: passes.
+- CHECKS_LINE
+
+## Times
+`node Temp/near-ways/bar.cjs <case> 600x323 30`: milliseconds a picture, the middle one (one in twenty; the longest). The two smaller windows were not timed again.
+```
+young 600x323 the gulf, far      today 13.2 (15.0, 17.2) new 14.8 (15.3, 15.9) ms
+young 600x323 the gulf, near     today 12.8 (13.9, 17.2) new 15.4 (19.9, 21.0) ms
+young 600x323 the system whole   today 15.1 (17.3, 22.2) new 19.2 (21.9, 29.1) ms
+young 600x323 in the dust        today 8.7 (11.0, 11.9) new 10.9 (13.0, 13.5) ms
+young 600x323 at the world       today 10.5 (11.6, 12.5) new 14.0 (16.5, 18.2) ms
+middle 600x323 the gulf, far      today 7.8 (8.4, 9.6) new 8.7 (9.5, 9.9) ms
+middle 600x323 the gulf, near     today 7.4 (8.0, 8.3) new 8.3 (9.1, 11.1) ms
+middle 600x323 the system whole   today 5.8 (6.4, 6.8) new 8.4 (9.0, 9.4) ms
+middle 600x323 in the dust        today 5.8 (8.9, 11.8) new 7.7 (9.1, 10.8) ms
+middle 600x323 at the world       today 7.3 (9.4, 11.0) new 9.0 (12.3, 15.3) ms
+old 600x323 the gulf, far      today 6.6 (9.7, 10.2) new 7.2 (8.0, 10.9) ms
+old 600x323 the gulf, near     today 6.0 (6.8, 8.6) new 6.6 (9.3, 9.5) ms
+old 600x323 the system whole   today 4.5 (5.1, 6.2) new 6.7 (7.9, 10.1) ms
+old 600x323 in the dust        today 3.9 (7.2, 9.9) new 6.1 (7.9, 11.7) ms
+old 600x323 at the world       today 6.3 (8.5, 11.1) new 7.8 (10.9, 12.6) ms
+```
+
+# First round
 
 ## What is not right, or not known
 1. **The young case is over the bar.** Its sun is dying and `main` is over 14 ms there itself (18.3 at 600 x 323, the system whole); the new one takes 22.7, where a twentieth more was allowed. At its world 16.9 against 10.9. The dust is nearly all of it. The way to less: the dust and the band laid in one pass, or a small kernel as the great hole's disc has one.
