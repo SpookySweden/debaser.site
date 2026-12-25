@@ -42,6 +42,25 @@ function joined(net: Float32Array, w: number, { at, ink, own, count, worth }: Do
     net[o + 1] += v * PAINT.thread;
   }
 }
+/**
+ * GOLD IS THE KNOTS', and a knot is a crowd: points of one that stand alone or in a loose handful, as they do near the eye, have the ink of a thread. So a cell is as warm as there is light about it: no warmer than `warm` with none, as warm as it
+ * will with `much` times its own in the eight beside it.
+ */
+export const LONE = { warm: 0.26, much: 5.5 };
+/** (The kernel does it as it inks: `ink` in `scripts/web-kernel/kernel.c`.) */
+function cooled(net: Float32Array, w: number, h: number): void {
+  const row = (w + 2) * 4;
+  for (let y = 1; y <= h; y += 1) for (let o = y * row + 4, end = o + w * 4; o < end; o += 4) {
+    const l = net[o];
+    if (l === 0) continue;
+    const warm = net[o + 1];
+    if (warm <= LONE.warm * l) continue;
+    const near = net[o - 4] + net[o + 4] + net[o - row - 4] + net[o - row] + net[o - row + 4] + net[o + row - 4] + net[o + row] + net[o + row + 4];
+    if (near >= LONE.much * l) continue;
+    const most = l * (LONE.warm + ((1 - LONE.warm) * near) / (LONE.much * l));
+    if (warm > most) net[o + 1] = most;
+  }
+}
 /** `net`: what was laid (four a cell, one cell more on every side): its third number says how much of what lies behind is hidden. */
 function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, ink, own, count }: Dots, veils: number): void {
   const veiled = net !== null && veils > 0;
@@ -101,6 +120,7 @@ export function plainCaster(): Caster {
       if (canvas === null || canvas.w !== w || canvas.h !== h) canvas = newCanvas(w, h);
       const drawn = lay(canvas, shown, turned, eye, look, scale);
       for (const list of joins) joined(canvas.at, w, list);
+      if (joins.length > 0) cooled(canvas.at, w, h);
       ink(canvas, pixels, palette, ground, minute, look.cap);
       return drawn;
     },
@@ -256,7 +276,7 @@ export function newCaster(): Caster {
   }
 
   /** One laying of points told to the kernel. `on`: over what lies there already. */
-  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], /** The web itself; a finer run as matter; or points with an ink of their own, over what lies there already. */ strand: 'web' | 'fine' | 'thread', measure = 1): void {
+  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], /** The web itself; a finer run as matter; or points with an ink of their own, over what lies there already. */ strand: 'web' | 'fine' | 'thread', measure = 1, lone = 0): void {
     fadesOf(look);
     const F = new Float32Array(memory.buffer);
     const I = new Int32Array(memory.buffer);
@@ -297,6 +317,7 @@ export function newCaster(): Caster {
       whole(g.way === undefined ? 0 : from + (g.go === undefined ? 0 : Math.ceil(g.go.byteLength / 16) * 16));
     }
     whole(fade, cool, there, worth, strand === 'thread' ? inked2 : inked, strand === 'thread' ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, strand === 'thread' ? 1 : 0, 6);
+    real(lone, LONE.much);
   }
 
   function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: Layers = [], stars: Stars | null = null, joins: readonly Dots[] = []): number {
@@ -316,7 +337,7 @@ export function newCaster(): Caster {
     const { full, gone } = PAINT.finer;
     let drawn = 0;
     // (The web itself gives way as the strands come: its points thin and dim together. Gone, it isn't even looked at.)
-    tell(base > 0 ? shown : [], w, h, turned, eye, look, scale.light * base, [full, gone, full, gone], 'web');
+    tell(base > 0 ? shown : [], w, h, turned, eye, look, scale.light * base, [full, gone, full, gone], 'web', 1, joins.length > 0 ? LONE.warm : 0);
     its.look(HEAD);
     drawn += its.lay(HEAD);
     // (Points with an ink of their own, as the web under the map has them, are laid in the web's own sum.)

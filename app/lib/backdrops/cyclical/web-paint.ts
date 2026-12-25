@@ -330,6 +330,11 @@ export function fallingOf(g: Grains, middle: readonly [number, number, number], 
   return out;
 }
 
+/** A cycle's own waves over the shape's end. */
+export const waveOf = (n: number): number => (n * 2.39996) % 6.28318;
+/** How much of the shape there is at each of a list of places (four numbers each). */
+export const fallsOf = (at: Float32Array, m: readonly [number, number, number], wave: number): Float32Array => Float32Array.from({ length: at.length / 4 }, (_, i) => fallingAt(nearest(at[i * 4] - m[0]), nearest(at[i * 4 + 1] - m[1]), nearest(at[i * 4 + 2] - m[2]), wave));
+
 /** An eye that looks at `to` from `away`, turned `turn` about the upright and `tip` over it (radians): it never leans. */
 export function eyeAt(to: readonly [number, number, number], away: number, turn: number, tip: number, lens: number): Eye {
   const [ct, st, cp, sp] = [Math.cos(turn), Math.sin(turn), Math.cos(tip), Math.sin(tip)];
