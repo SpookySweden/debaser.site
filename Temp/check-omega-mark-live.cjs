@@ -193,6 +193,8 @@ const bad = (what, said) => {
 const journey = (kind, { cell = 4, w = 480, h = 270, more = {}, skip = 0, dot: given = -1, drawn: draw = 0, hour = kind === 'spiral' ? 0.35 : 0.55 } = {}) => {
   // (A moment when a galaxy of this kind has its suns lit, and one its great hole doesn't take meanwhile: nobody is left inside that, `way-out.ts`.)
   let t = C.CYCLE_EPOCH + (24 * 6 + hour) * 600_000;
+  // (Nothing kept of the galaxy from the journey before: its dress is made a piece a picture, and few are drawn here.)
+  q('starfieldplus/hearth-live.js').forgetHearth();
   let seed = 5;
   S.CYCLICAL_CLOCK.now = () => t;
   const v = K.parseValues(CYCLICAL_DEF, { minutes: 10, cell, moments: 0, crowd: 0, ...more });
