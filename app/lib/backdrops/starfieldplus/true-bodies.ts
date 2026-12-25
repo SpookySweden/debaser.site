@@ -7,6 +7,7 @@
  */
 import { NEAR_AS_MADE, setNearPlane } from './universe';
 import { RATIOS } from './stretch';
+import { raysOf } from './one-light';
 import type { StarState } from './state';
 import { truly } from './true-worlds';
 
@@ -43,6 +44,23 @@ const CRESCENT = 0.1;
 const RAYS = { ten: 1.5, from: 12.7, most: 11, opens: 0.7 };
 export const worldRays = (light: number, sun: number, toward: number, w: number): number =>
   light <= 0 || sun <= 0 ? 0 : Math.min(1, daySeen(toward) / CRESCENT) * Math.max(0, Math.min(RAYS.most, RAYS.ten * (Math.log10(light) - RAYS.opens * Math.log10(sun) + RAYS.from))) * (w / 600);
+/** Before the band of a galaxy a cross alone is lost among its thousand suns, all fainter than a sunlit world: so as the suns' its light has a hot middle (so much of its rays' length across) and a thin veil round it. */
+const LIT = { core: 0.17, veil: 0.75, light: 0.5 };
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16 - 0.5);
+/** Its light round the cell it is in, its rays `long` cells: `put` a cell from there, how much of its ink, and how far toward white. */
+export function lightOfWorld(long: number, put: (dx: number, dy: number, part: number, hot: number) => void): void {
+  const core = long * LIT.core, reach = Math.max(1, long * LIT.veil), far = Math.ceil(reach);
+  for (let dy = -far; dy <= far; dy += 1) for (let dx = -far; dx <= far; dx += 1) {
+    const off = Math.sqrt(dx * dx + dy * dy);
+    if (off <= core) put(dx, dy, 1, 0.5);
+    else if (off < reach) {
+      // (In eight steps, their edges broken into dots.)
+      const part = Math.round(LIT.light * (1 - off / reach) ** 1.5 * 8 + BAYER[(dx & 3) + ((dy & 3) << 2)]) / 8;
+      if (part > 0) put(dx, dy, part, 0);
+    }
+  }
+  raysOf(long, (dx, dy, part) => { if (part > 0.04) put(dx, dy, Math.min(1, part * 1.3), 0.4 * part); });
+}
 /** How much of its rays a world drawn `disc` cells across its radius still has: its own disc takes over from them. */
 export const raysLeft = (disc: number): number => {
   const t = Math.max(0, Math.min(1, (disc - 6) / 7));

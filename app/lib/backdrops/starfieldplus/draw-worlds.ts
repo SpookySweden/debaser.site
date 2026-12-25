@@ -27,8 +27,7 @@ import { blastOn, scorched, skinOut, swallowsTo } from './draw-ends';
 import { deepOf } from './bloom';
 import { heatSeen, sunHere } from './sun-now';
 import { overPage } from './on-page';
-import { lightOff, raysLeft, worldRays, worldShare } from './true-bodies';
-import { raysOf } from './one-light';
+import { lightOff, lightOfWorld, raysLeft, worldRays, worldShare } from './true-bodies';
 import { trailInk } from './trails';
 
 /** One open system's worlds. */
@@ -167,7 +166,7 @@ export function drawWorlds({
       const toward = (tx * ex + ty * ey + tz * ez) / (length * off), light = lightOff(rad / focal, length * UNITS.auPerUnit, shines, toward);
       const long = worldRays(light, shines, toward, w) * left, ray = mix(trailInk(col), white, 0.4);
       const gx = Math.floor(where.sx), gy = Math.floor(where.sy);
-      if (long > 0.3) raysOf(long, (dx, dy, part) => { if (part > 0.04) farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(black, ray, part * left)); });
+      if (long > 0.3) lightOfWorld(long, (dx, dy, part, hot) => farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(black, hot > 0 ? mix(ray, white, hot) : ray, part * left)));
     }
     if (share === 1 && k === visiting && near && rad < 1.6 && !terra && state.features.omega && nearly('dust')) {
       const gx = Math.floor(where.sx), gy = Math.floor(where.sy), small = (1.6 - rad) / 1.6;

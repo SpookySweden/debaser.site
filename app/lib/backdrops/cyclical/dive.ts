@@ -3,9 +3,9 @@ import type { Values } from '../knobs';
 import { canVisit, gone, moonsRound } from '../starfieldplus/loose';
 import { MOST_FREE_EVER, WHOLE, type Free } from '../starfieldplus/powers';
 import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
-import { MOST_SYSTEMS } from '../starfieldplus/universe';
+import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
 import { worldShare } from '../starfieldplus/true-bodies';
-import { visitTarget } from '../starfieldplus/whereabouts'; // SKY
+import { visitTarget } from '../starfieldplus/whereabouts';
 import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { SEEING, seeThrough } from '../seeing/looking';

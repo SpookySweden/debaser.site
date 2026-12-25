@@ -17,7 +17,7 @@ const CLAIMS = {
   8: ['its light is its sun\'s: a quarter of it twice as far from that sun or twice as far from the eye, none from its night side', [`${SP}true-bodies.ts`, '/ Math.max(1e-6, au * au)', '/ Math.max(1e-6, au)', 'daySeen(toward) / CRESCENT', '1']],
   9: ['every world of twelve systems is taken up by the wheel once it stands clear of its sun, and come to', [`${SP}world-way.ts`, 'export const CLEAR_OF_SUN = 12;', 'export const CLEAR_OF_SUN = 1200;']],
   10: ['a trail is dots, never a line: close in as from afar two of it stand a dot and more apart, and none is missing', [`${SP}trails.ts`, 'const FINEST = 2 ** 26;', 'const FINEST = 2 ** 9;']],
-  11: ['no picture is dearer than the near ways\' at the same place by more than a twentieth (told by time, so run after the rest, with nothing beside it)', [`${SP}trails.ts`, 'layAll(on, n, round);', 'for (let again = 0; again < 60; again += 1) layAll(on, n, round);']],
+  11: ['the way to a world, four places of it together, is dearer than the near ways\' by no more than a twentieth (told by time, so run after the rest, with nothing beside it)', [`${SP}trails.ts`, 'layAll(on, n, round);', 'for (let again = 0; again < 60; again += 1) layAll(on, n, round);']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
