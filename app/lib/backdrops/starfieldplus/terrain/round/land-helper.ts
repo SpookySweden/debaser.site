@@ -62,9 +62,9 @@ export class LandHand {
       if (S !== null && (up === null || A !== null)) { const row = new Float32Array(FLOATS), base = cornersOf(n, S, A, row); this.say({ name, row: { row, base, low: n.low, high: n.high, off: [n.off[0], n.off[1]] } }, [row.buffer as ArrayBuffer]); }
     } else {
       const S = this.square(a, f, i, j); if (S !== null) {
-        const side = sideOf(S), h = S.h.slice(), lines = S.lines.slice(), L = S.layers, give = [side.both, h, lines, side.lay0, side.lay1].flatMap((v) => (v === null ? [] : [v.buffer as ArrayBuffer]));
+        const side = sideOf(S), h = S.h.slice(), lines = S.lines.slice(), cuts = S.cuts?.slice(), L = S.layers, give = [side.both, h, lines, cuts ?? null, side.lay0, side.lay1].flatMap((v) => (v === null ? [] : [v.buffer as ArrayBuffer]));
         // (Of the layers the page needs only how they lie; their numbers stand in `side`.)
-        const square: Square = { l: S.l, f: S.f, i: S.i, j: S.j, h, kind: NONE, wet: NONE, cover: NONE, lines, side }; if (S.cuts !== undefined) { square.cuts = S.cuts.slice(); give.push(square.cuts.buffer as ArrayBuffer); } if (S.paper !== undefined) square.paper = NONE; if (S.courses !== undefined) { square.courses = S.courses.slice(); give.push(square.courses.buffer as ArrayBuffer); } if (L !== undefined) { square.layers = { ...L, top: NOTHING, soil: NOTHING, sand: NOTHING, gravel: NOTHING, sun: NOTHING, wet: NOTHING, worn: NOTHING, knots: new Float64Array(0) }; square.cut = NOTHING; square.up = NOTHING; }
+        const square: Square = { l: S.l, f: S.f, i: S.i, j: S.j, h, kind: NONE, wet: NONE, cover: NONE, lines, side }; if (cuts !== undefined) square.cuts = cuts; if (S.paper !== undefined) square.paper = NONE; if (S.courses !== undefined) { square.courses = S.courses.slice(); give.push(square.courses.buffer as ArrayBuffer); } if (L !== undefined) { square.layers = { ...L, top: NOTHING, soil: NOTHING, sand: NOTHING, gravel: NOTHING, sun: NOTHING, wet: NOTHING, worn: NOTHING, knots: new Float64Array(0) }; square.cut = NOTHING; square.up = NOTHING; }
         this.say({ name, square }, give);
       }
     }
