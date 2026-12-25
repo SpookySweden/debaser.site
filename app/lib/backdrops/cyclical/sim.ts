@@ -1793,10 +1793,17 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   const edge = colour;
   const middle = shade(mix(colour, CORE, SMUDGE.middle), stroke?.light ?? 1);
   const h2 = halo * halo;
+  // (From where to where a row crosses it: a flat one lying aslant fills a small part of the square round it. A cell to spare at either end; each is asked all the same.)
+  const [ia, ib] = [1 / (a * a), 1 / (b * b)];
+  const [qa, qb, qc] = [cos * cos * ia + sin * sin * ib, cos * sin * (ia - ib), sin * sin * ia + cos * cos * ib];
   for (let y = y0; y <= y1; y += 1) {
     const dy = y + 0.5 - cy;
     const row = (y & 3) << 2;
-    for (let x = x0; x <= x1; x += 1) {
+    const wide = qb * qb * dy * dy - qa * (qc * dy * dy - h2);
+    if (wide <= -1e-9) continue;
+    const [middleX, halfX] = [cx - (qb * dy) / qa, Math.sqrt(Math.max(0, wide)) / qa];
+    const last = Math.min(x1, Math.ceil(middleX + halfX) + 1);
+    for (let x = Math.max(x0, Math.floor(middleX - halfX) - 2); x <= last; x += 1) {
       const dx = x + 0.5 - cx;
       const u = (dx * cos + dy * sin) / a;
       const v = (dy * cos - dx * sin) / b;

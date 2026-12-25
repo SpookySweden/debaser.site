@@ -32,7 +32,7 @@ export const lookOf = (kind: Kind): Look => (kind === 'spiral' ? 'spiral' : kind
  * (`flat`: short over long). `dens` is how thick the grains lie (0 none, 255 solid); `shift` how many steps older (+) or younger (-)
  * than the galaxy's own ink the cell is read: a spiral's core +2, its rim 0, young arm grains -1; an elliptical +1 all through. No colour.
  */
-export type Stamp = { look: Look; seed: number; n: number; half: number; flat: number; tilt: number; arms: number; bar: boolean; sense: number; dens: Uint8Array; shift: Int8Array; /** its cells are lit by a luck of their own, not the even dither: its edge thins out as grains do, not as a lattice (what a meeting leaves, `pair-make.ts`) */ loose?: boolean };
+export type Stamp = { look: Look; seed: number; n: number; half: number; flat: number; tilt: number; arms: number; bar: boolean; sense: number; dens: Uint8Array; shift: Int8Array; /** From where to where each of its rows has anything (two numbers a row; the first past the second: nothing). */ ends?: Int16Array; /** its cells are lit by a luck of their own, not the even dither: its edge thins out as grains do, not as a lattice (what a meeting leaves, `pair-make.ts`) */ loose?: boolean };
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 const smoothstep = (a: number, b: number, x: number): number => {
@@ -108,8 +108,17 @@ export function makeStamp(look: Look, kind: Kind, seed: number, cells: number, f
       shift[at] = dens[at] === 0 ? 0 : s;
     }
   }
+  const ends = new Int16Array(n * 2);
+  for (let j = 0; j < n; j += 1) {
+    let first = 0;
+    while (first < n && dens[j * n + first] === 0) first += 1;
+    let last = n - 1;
+    while (last >= first && dens[j * n + last] === 0) last -= 1;
+    ends[j * 2] = first;
+    ends[j * 2 + 1] = last;
+  }
   const sense = armAngle(arms, 0, 0.8 * RADIUS.spiral, 1) - armAngle(arms, 0, 0.4 * RADIUS.spiral, 1) >= 0 ? 1 : -1;
-  return { look, seed, n, half, flat, tilt, arms: spiral ? arms.arms : 0, bar: spiral && arms.bar > 0, sense: spiral ? sense : 0, dens, shift };
+  return { look, seed, n, half, flat, tilt, arms: spiral ? arms.arms : 0, bar: spiral && arms.bar > 0, sense: spiral ? sense : 0, dens, shift, ends };
 }
 
 /** The cells a galaxy's oval takes (what it spends of the frame's budget of shaped cells). */
@@ -153,7 +162,7 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   const x1 = Math.min(w - 1, Math.ceil(cx + ex));
   const y0 = Math.max(0, Math.floor(cy - ey));
   const y1 = Math.min(h - 1, Math.ceil(cy + ey));
-  const { n, half, dens, shift, seed } = stamp;
+  const { n, half, dens, shift, seed, ends } = stamp;
   const loose = stamp.loose === true;
   const [gx, gy] = [Math.floor(cx), Math.floor(cy)];
   let lit = 0;
@@ -162,7 +171,14 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
     const row = (y & 3) << 2;
     const j = Math.round(half + dy);
     if (j < 0 || j >= n) continue;
-    for (let x = x0; x <= x1; x += 1) {
+    // (Only where this row of it has anything, a cell to spare at either end.)
+    let [first, last] = [x0, x1];
+    if (!loose && ends !== undefined) {
+      if (ends[j * 2] > ends[j * 2 + 1]) continue;
+      first = Math.max(x0, Math.floor(cx + (ends[j * 2] - half - 0.5) / scale - 0.5) - 1);
+      last = Math.min(x1, Math.ceil(cx + (ends[j * 2 + 1] - half + 0.5) / scale - 0.5) + 1);
+    }
+    for (let x = first; x <= last; x += 1) {
       // (`loose`, drawn larger than its map: each cell reads the map up to half a step aside, so that no step of it shows as a square.)
       const i = Math.round(half + (x + 0.5 - cx) * scale + (loose ? grainOf(x - gx, y - gy, seed + 21) - 0.5 : 0));
       const row2 = loose ? Math.round(half + dy + grainOf(x - gx, y - gy, seed + 22) - 0.5) : j;
