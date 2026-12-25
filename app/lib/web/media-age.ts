@@ -17,3 +17,19 @@ export function ageWords(publishedAt: string, now: number = Date.now()): string 
   if (months < 12) return `${Math.max(1, months)} mo`;
   return `${Math.floor(days / 365.25)} yr`;
 }
+
+/**
+ * YouTube's "3 years ago" given back in its own units (a year of 365 days, a month of 30), which is how its dates are made
+ * (youtube-innertube.ts `relativeDate`): read in the calendar's units, "12 months ago" said 11 mo and "2 years ago" 1 yr.
+ */
+export function youtubeAge(publishedAt: string, now: number = Date.now()): string | null {
+  const days = Math.floor((now - Date.parse(publishedAt)) / 86_400_000);
+  if (days >= 365) return `${Math.floor(days / 365)} yr`;
+  if (days >= 30) return `${Math.floor(days / 30)} mo`;
+  return ageWords(publishedAt, now);
+}
+
+/** The age a result says, by where it is from: one rule for MEDIA's cards, the dock's and SEARCH's rows. */
+export function ageFor(platform: string, publishedAt: string, now: number = Date.now()): string | null {
+  return platform === 'youtube' ? youtubeAge(publishedAt, now) : ageWords(publishedAt, now);
+}

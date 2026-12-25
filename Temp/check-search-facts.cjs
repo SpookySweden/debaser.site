@@ -6,7 +6,8 @@
  *
  * Holds: facts come from answers already asked for; no item carries a count; without details=1 the search route answers as
  * before; odd values are dropped; a channel's picture only from a platform's picture host or the video's own server, and the
- * browser gets a code, never the address. Offline: a made-up outside.
+ * browser gets a code, never the address; words still being typed (`typing=1`) spend nobody's daily allowance. Offline: a
+ * made-up outside.
  */
 const assert = require('node:assert/strict');
 const { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
@@ -25,6 +26,8 @@ const MUTANTS = {
   retry: ['lib/web/icons/helper.js', "typeof held.next === 'number'", 'false'],
   odd: ['lib/web/source-facts.js', "facts.badge === '4K' ||", 'true ||'],
   thousands: ['lib/search/row-details.js', '[1e3, \'K\']', "[1e3, 'k']"],
+  typedkey: [ROUTE, 'typing ? undefined : process.env.YOUTUBE_API_KEY', 'process.env.YOUTUBE_API_KEY'],
+  typedbudget: [ROUTE, 'typing ? named.filter', 'false ? named.filter'],
 };
 
 if (process.argv.includes('--prove')) {
@@ -144,7 +147,24 @@ async function main() {
   assert.deepEqual(still(detailed.items), still(plain.items), 'the items are the same');
   assert.deepEqual(detailed.facts['internet_archive:night-film'], { count: { n: 135610, of: 'downloads' }, bytes: 1500000000 });
 
-  console.log('search facts: read from answers already sent, never on items, only with details=1, channel pictures by code - all pass');
+  /* As you type ---------------------------------------------------------------------------------------------- */
+  // A made-up key, shaped like one; YouTube's keyless search is down, so the keyed one is what a full search falls to.
+  process.env.YOUTUBE_API_KEY = 'k'.repeat(39);
+  const went = [];
+  globalThis.fetch = async (url) => {
+    const to = new URL(url instanceof Request ? url.url : url);
+    went.push(`${to.hostname}${to.pathname}`);
+    throw new TypeError('down');
+  };
+  const words = async (more) => {
+    went.length = 0;
+    await route.GET(new Request(`https://debaser.site/api/web/search?q=daylight${more}`, { headers: { 'cf-connecting-ip': '81.2.69.10' } }));
+    return { keyless: went.some((at) => at.startsWith('www.youtube.com/youtubei/')), keyed: went.some((at) => at.includes('/youtube/v3/')), openverse: went.some((at) => at.startsWith('api.openverse.org/')) };
+  };
+  assert.deepEqual(await words('&typing=1'), { keyless: true, keyed: false, openverse: false }, 'while typing: YouTube without its key, and no source with a daily allowance');
+  assert.deepEqual(await words(''), { keyless: true, keyed: true, openverse: true }, 'searched with Enter: everything is asked');
+
+  console.log('search facts: read from answers already sent, never on items, only with details=1, channel pictures by code, typing spends nothing - all pass');
 }
 main().catch((error) => {
   console.error(error);

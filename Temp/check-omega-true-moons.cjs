@@ -145,8 +145,11 @@ const scene = (X, gear, moons, [k, p], rails = true, out = true, sun = !!moons) 
     const engine = X.ST.starfieldplusEngine;
     const state = X.ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
     X.ST.goTo(state, k, V, p);
-    for (let n = 0; n < 4000 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);
-    for (let n = 0; n < 60; n += 1) engine.step(state, V, env, 1 / 60);
+    // (Every scene as long after it set off, whenever it arrived: a flight may take longer in one sky than in the other (ROLL JUMP, 2026-12-24: it waits for the
+    // view), and claim 1, cell for cell, would then hold two moments of the worlds' own clock against each other.)
+    let n = 0;
+    for (; n < 4000 && (n < 900 || state.visit.arrive < 1); n += 1) engine.step(state, V, env, 1 / 60);
+    assert.equal(n, 900, `every flight is over in 900 pictures (${n})`);
     if (out) {
       // (The arrival's framing is the world's alone, its moons far outside it: pulled back to take in the world and its moons.)
       const z = X.ST.zoomMost(state, state.visit, V);
