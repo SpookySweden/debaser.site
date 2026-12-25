@@ -19,6 +19,7 @@ const CLAIMS = {
   10: ['from one sun to another the band\'s light never falls under two thirds of what it was', [`${SP}sky-band.ts`, 'Object.assign(band, { field, x, y, z, work: null });', 'Object.assign(band, { field, x, y, z, work: null, now: null, shown: 0 });']],
   11: ['the band is there: rolled in at a hand\'s pace it is whole before the third roll of the gulf, and holds three times the light there was', [`${SP}band-helper.ts`, 'if (failed || (bandThread.start === null', 'if (true || (bandThread.start === null']],
   12: ['the dust has no holes in it: seen low, no row of dark beads runs along its band', [`${SP}system-dust.ts`, 'const STEEP = 16;', 'const STEEP = 0;', 'n < 3; n += 1', 'n < 1; n += 1']],
+  15: ['no dark roll: from among the arms into the gulf no roll has less than seven tenths of the light of the darker end, the sun one goes to keeps seven tenths of its own, and a quarter of the band and more is there before the gulf begins', [`${SP}sky-band.ts`, 'export const seamAt = (off: number): number => ', 'export const seamAt = (off: number): number => 0 * ']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -162,8 +163,8 @@ function one(c, planted) {
     const field = g.portrait.skyField(g.age), a = g.systems[who.sun], b = g.systems.find((s) => Math.hypot(s.x - a.x, s.y - a.y, s.z - a.z) > field.radius * 0.1), band = B.newBand(), U = T.K.at('starfieldplus/universe'), camera = U.newCamera(), px = new Uint32Array(300 * 162);
     camera.focal = 165; camera.yaw = Math.atan2(-a.x, -a.z); U.aimCamera(camera);
     const light = () => { px.fill(0); const by = B.bandComes(band, false); for (const [sky, part] of B.skiesOf(band)) B.bandGrains(px, 300, 162, band, sky, camera, part * by, 0xffffffff, 0xffffffff, null, null, 0); let s = 0; for (const q of px) s += q & 255; return s / px.length; };
-    B.bandStep(band, field, a.x, a.y, a.z, true); let was = 0; for (let k = 0; k < 60; k += 1) was = light();
-    let least = Infinity, last = 0; for (let k = 0; k < 420; k += 1) { B.bandStep(band, field, b.x, b.y, b.z, false); last = light(); least = Math.min(least, last); }
+    B.bandStep(band, field, a.x, a.y, a.z, true, g.age); let was = 0; for (let k = 0; k < 60; k += 1) was = light();
+    let least = Infinity, last = 0; for (let k = 0; k < 420; k += 1) { B.bandStep(band, field, b.x, b.y, b.z, false, g.age); last = light(); least = Math.min(least, last); }
     say(band.wait === null && band.work === null && least > Math.min(was, last) * (2 / 3), `${was.toFixed(1)} before, ${last.toFixed(1)} after, never under ${least.toFixed(1)} (420 pictures; the page makes it by itself here, the slow way)`);
   }
   if (c === '11') {
@@ -181,6 +182,26 @@ function one(c, planted) {
       light.push(best);
     }
     say(whole[2] > 0.95 && light[1] > light[0] * 3, `how much of it is there, by the gulf's rolls: ${whole.map((v) => v.toFixed(2)).join(' ')}; its strip has ${(light[1] / light[0]).toFixed(1)} times the light it had`);
+  }
+  if (c === '15') {
+    // Every case, by the wheel from a fifth of the galaxy's radius off its sun to a two-hundredth.
+    const told = []; let good = true;
+    for (const which of (process.env.CASE || 'middle,old').split(',')) {
+      const T = stand(which, small), { g, who, St, Wh } = T; St.goTo(g, who.sun, T.gv()); for (let q = 0; q < 700 && g.visit.arrive < 1; q += 60) T.go(60, 60);
+      const s = g.systems[who.sun], R = g.portrait.radius, off = () => { const c3 = St.galaxyCameraOf(g); return Math.hypot(c3.x - s.x, c3.y - s.y, c3.z - s.z) / R; }, stars = Wh.starsOf(g) / Wh.sunIn(g);
+      let zoom = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, T.gv()) / stars / St.ZOOM_SYSTEM) ** 0.6 * stars; const lights = [], suns = [], far = T.K.at('starfieldplus/faraway').farNow, band = T.K.at('starfieldplus/sky-band').bandNow; let before = 0;
+      for (let k = 0; k < 40; k += 1) { Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z), pitch: -0.3 }); T.go(1, 6); if (k < 30) zoom *= Math.min(2, Math.max(0.5, 0.2 / off())); }
+      T.point(null);
+      for (let roll = 0; roll < 30 && off() > 0.005; roll += 1) {
+        if (roll > 0) T.act('wheel-in'); T.go(24, 2); let l = 0, a = 0; const p = T.spot(who.sun, -1);
+        for (const q of T.pixels) l += most(q); lights.push(l / T.pixels.length); if (far.along < 0.02) before = Math.max(before, band.share);
+        for (let y = -13; y <= 13; y += 1) for (let x = -13; x <= 13; x += 1) a += most(T.pixels[Math.round(p.y + y) * T.w + Math.round(p.x + x)] ?? 0); suns.push(a / 729);
+      }
+      const dark = Math.min(...lights) / Math.min(lights[0], lights[lights.length - 1]), sun = Math.min(...suns.map((v, i) => v / Math.max(...suns.slice(0, i + 1))));
+      good = good && dark > 0.7 && sun > 0.7 && before > 0.25;
+      told.push(`${which}: ${lights.map((v) => v.toFixed(0)).join(' ')} (darkest ${dark.toFixed(2)}); its sun ${suns.map((v) => v.toFixed(0)).join(' ')} (${sun.toFixed(2)}); of the band ${before.toFixed(2)} there before the gulf`);
+    }
+    say(good, told.join('; '));
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;

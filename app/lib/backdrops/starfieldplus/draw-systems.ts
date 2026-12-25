@@ -31,6 +31,7 @@ import { GLIDE, endSeen, noEnds } from './draw-ends';
 import { bodyLeft } from './hearth-live';
 import { SUNS_LIVE, heatSeen, sunHere } from './sun-now';
 import { nearly } from './near-ways';
+import { bandNow } from './sky-band';
 import { HAZE, SUN_TOLD, raysAt, raysOf } from './one-light';
 import { UNITS } from '../cyclical/edit-model';
 
@@ -86,6 +87,8 @@ function rushRepeats(state: StarState, pixels: Uint32Array, count: number, far: 
 /** NIGHT SKY: how wide the glow of the sun you are at is, against how far off it is. */
 const SUN_ABOUT = 0.05;
 
+/** NEAR WAYS: how wide the glow is that the sun one goes to keeps from among the arms (cells, on a picture 600 wide). */
+const MIST = 26;
 /** Every system in view. */
 export function drawSystems(f: DrawGas) {
   const {
@@ -199,19 +202,26 @@ export function drawSystems(f: DrawGas) {
     const discBy = off + (1 - off) * own;
     const dimBy = 1 - (0.92 - 0.72 * own) * farNow.along;
     // (NEAR WAYS: its veil by the light that comes, as one is alone with it.)
-    const ahead = nearly('light') && state.features.omega && !rush && depth > NEAR_PLANE ? Math.min(1, farNow.along * 2.5) : 0;
+    const ahead = nearly('light') && state.features.omega && !rush && depth > NEAR_PLANE ? Math.max(bandNow.seam, Math.min(1, farNow.along * 2.5)) : 0;
+    // (On the way over the seam no sun is one's own by nearness yet: there it is the one gone to.)
+    const mine = ahead > 0 && k === bandNow.goal ? Math.max(own, bandNow.lit) : own;
     const outBy = about / SUN_ABOUT;
     const light3 = ahead <= 0 ? 0 : lightOfSun((state.rushing ? system.radius : system.radius / state.span) * wideNow, kelvinOf(heatNow)), au3 = (outBy / sunIn(state)) * UNITS.auPerUnit;
     const rays3 = ahead <= 0 ? 0 : raysAt(light3, au3, w);
     if (ahead > 0 && k === visiting) Object.assign(SUN_TOLD, { light: light3, au: au3, rays: rays3 });
     // (Only one's own has a glow on the plate: the others are points, or all together they are a red mist.)
-    const veiled = (rays3 * HAZE * own * outBy) / (focal * 0.55);
+    const veiled = (rays3 * HAZE * mine * outBy) / (focal * 0.55);
     const glowing = (reach: number, light: number): void => bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, reach, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * light * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
-    if (blooming && ahead > 0 && ahead < 1 && own > 0.3) {
-      // (The mist it had among the arms fades where it is, as its rays grow: drawn in to a point it looked as if the sun went away.)
-      glowing(wide * offBy, (1 - ahead) ** 1.5);
-      glowing(veiled, ahead);
-    } else if (blooming) glowing(ahead <= 0 ? wide * offBy : Math.exp(Math.log(wide * offBy) * (1 - ahead) + Math.log(Math.max(1e-9, veiled)) * ahead), 1);
+    if (blooming && ahead > 0) {
+      // (The mist each had among the arms fades where it is, as the band comes and one's own sun's rays grow: drawn in to a point it looked as if the suns went away, and the sky was dark for some rolls.)
+      if (ahead < 1) glowing(wide * offBy, (1 - ahead) ** 1.5 * (1 - mine));
+      if (mine > 0.02) {
+        // (One's own keeps it, no wider than it was, till its rays are as long: the sun gone to never gets smaller on the way.)
+        const mist = wide * offBy, held = Math.min(mist, (MIST * (w / 600) * outBy) / (focal * 0.55));
+        glowing(mist * (held / mist) ** ahead, mine * (1 - Math.min(1, farNow.along * 1.7)));
+        glowing(veiled, ahead);
+      }
+    } else if (blooming) glowing(wide * offBy, 1);
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
     // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.
@@ -343,14 +353,14 @@ export function drawSystems(f: DrawGas) {
       if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));
       for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));
     }
-    if (ahead > 0 && own > 0.3 && sunInFront && !dead && (radiusNow * size * focal) / depth < 9) {
+    if (ahead > 0 && mine > 0.02 && sunInFront && !dead && (radiusNow * size * focal) / depth < 9) {
       // (NEAR WAYS: a hard point and its rays.)
       const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
-      const come = Math.min(1, ahead * 1.6);
+      const come = Math.min(1, ahead * 1.6, mine * 2);
       // (White where the plate is full; round that its own colour, whole. Its middle is several cells from the first, and grows with every roll: nothing else in that sky is as bright.)
       const core = Math.min(4.5, 0.6 + rays3 * 0.085), far3 = Math.ceil(core + 1);
       for (let dy = -far3; dy <= far3; dy += 1) for (let dx = -far3; dx <= far3; dx += 1) { const off = Math.hypot(dx, dy); if (off <= core + 0.9) farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, off <= core * 0.5 ? 0.85 : 0.2), come * Math.min(1, core + 0.9 - off))); }
-      raysOf(rays3 * own, (dx, dy, share) => farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, 0.35 * share), share * come)));
+      raysOf(rays3 * mine, (dx, dy, share) => farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, 0.35 * share), share * come)));
     }
     if (halo > 0.02) {
       // The HALO: each planet one cell of its colour where it is on its orbit, at least a cell out from the sun.
