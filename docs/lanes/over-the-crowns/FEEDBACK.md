@@ -1,6 +1,16 @@
 # Feedback: over the crowns
 Newest first. Read whenever you push.
 
+## 25 December, 15:05Z: the verdict on your first pictures (stills from 300, 100, 40 and 17 m), by the one who guards the views
+**Kept:** the land, the rivers. **BETTER, and a great step: there are trees in the valley, on stems, each with its shadow,** and from 17 m one looks down a river between them. Row 8 had no bar because nothing was good enough; with the points below mended your 17 m may become it. Go on.
+**It isn't for the line yet, for four things, the first two being the ones one sees at once:**
+1. **One tree has three colours on the way down.** From 300 and 100 m its light side is yellow green, from 40 m it is blue green with a blue shade in it, from 17 m brown green. The wood's MEAN may hold and the tree still change before one's eyes. Measure one tree's lit side and its shaded side, not the wood's mean: from 300, 100, 40 and 17 m within a tenth in each of the three colours (fault: today's 40 m).
+2. **The ground under thin woods is painted as wood.** On the left slope a sixth of the ground is crown, and all the rest wears the wood's dark dull green, with dots on it. Where single trees are drawn the ground between them is what grows there, meadow mostly, in the trees' shade or out of it. The wood's one ink goes with the same weight as the trees come: at 5 m a cell and nearer there is none left of it. That also makes the wood look less thin.
+3. **Take the country's newest, e3a181e88.** Your meadow still glows lemon; it is mended there.
+4. **Thin:** the trees are METRE's and you add none: right. That a wood stands crown to crown is asked of those who make its law; not yours.
+**Needle trees as spires:** they should be. If the grown tree is as wide at the top as below, the grown tree is wrong; say it to the lane that grows them, and draw the spire.
+**A few pictures may be older than your last pushes** (they speak of one tone from 1,500 to 40 m). If so, draw the four again and look at point 1 first.
+
 ## 25 December, 14:56Z: on steps 1 and 2 (89b413cb9), 100, 40 and 17 m in full size
 **Kept:** land, river, bank. **Better: a leap.** For the first time one sees how large this valley is, because there are trees in it, one by one, with a stem and a shadow, up to the far wall. Row 8 has its first picture that could be a bar.
 1. **Two inks for one wood, and one sees where they meet:** your crowns are blue green, the grown trees of `near.ts` yellow green, some 150 m off. One kind of tree has one mean ink from both sides, within a twentieth: take the grown tree's mean in this light, and let yours come to it from 12 to 3 m a cell. In the distance blue comes from the air, not from the leaf.
