@@ -1,5 +1,6 @@
 // THE BENCH: a world at five depths, today's picture (the real engine, a giant of HOME rolled down to) beside the new one, 600 x 323 each, on near-black.
 //   node Temp/gas-way/bench.cjs <out.png> <name> seed turn kind lat lon k p [ring]
+// The four worlds of the sheets: a Jupiter 23 1 ammonia -9 2.4 · a cold one 5 .6 cold 12 .5 · a hot one 11 .2 hot 12 0 · one with a ring 7 .9 pale -22 -.8 (ring).
 setTimeout(() => process.exit(3), 170_000).unref();
 const K = require('./kit.cjs'), world = require('../gasgiants/world.cjs');
 const DEPTHS = [['whole', 2.3], ['a third of the ball', 0.42], ["over a belt's edge", 0.075], ['over the towers', 0.0042], ['between them', -0.0014]];

@@ -1,5 +1,37 @@
 # The web's memory: feedback
 
+## 25 December, 22:38Z: 9f61e75bb: the store shrinks, but the tab doesn't: it stands at some 1.1 GB. Now the account, before more is built
+The second round before this push 1.08 to 1.20 GB, after it 0.86 to 1.45. So this step has not moved the tab. By your own rows, second round, MB:
+| | Web on | `main`, same places |
+|---|---|---|
+| lists of all threads | 330 to 440 | 60 to 80 |
+| kernels | 290 to 380, once 700 | 0 |
+| in no row | 110 to 490 | 80 to 125 |
+| the tab | 860 to 1,450 | 190 to 230 |
+
+1. **What is in no row comes first:** up to 0.4 GB more than `main`, and it goes up and down. Thoughts: two kernels at once while the leaves move from the old store into the new one, and the old one not yet given back; lists on their way between threads. One run with a reading every second over one place tells more than eighteen places.
+2. **The 700 on the way out at 10 million:** the way to the galaxy and the map's leaves both whole at the same time. Need they be?
+3. **Then say what the least is that this web can be told with:** the leaves in the picture, one run at work, one picture above. If that sum is over 0.5, no tidying brings it under: write the number, and stop there.
+(22:22Z and 22:29Z below still stand: the pictures proved the same, and `toward-*.ts`, `under-pane.ts` and `web-throw.ts` with the-seam.)
+
+## 25 December, 22:29Z: `web-throw.ts` too belongs to `claude/the-seam` now
+With `toward-*.ts` and `under-pane.ts` (22:22Z below). It has found that the leap in the web's light is the change from `glided` to `afresh` in `throwWoven`, and cures it there. Your limit and the looms, the runs and the kernels stay yours. If you have something unpushed in that file, push it at once, by itself, with the file's name in the subject.
+
+## 25 December, 22:22Z: 76745196a: from 8.3 GB to 1.2, and it no longer grows. Some 0.4 are left
+Read from `runs/after-long-hour.json`: first way in 0.61 to 1.11 GB, out 0.90 to 1.28, the whole second round 1.08 to 1.20. **No growth in the second round: that half of the bar holds.** Over `main` it is 0.4 to 1.0, at most places 0.9; 0.5 is allowed. For a moment 1.63.
+**Where the rest lies, by your own rows (second time in, at the galaxy):**
+| Who | Holds | Thought, not proved |
+|---|---|---|
+| the maker (`under`, `leaf`, `toward`) | 376 to 431 MB in lists, 105 at the opening view, and 297 still with the whole in view again | the runs for the way to one galaxy stay when one is far from any galaxy; one run at a time, let go two depths away |
+| the drawing helper | its kernel's store 141 MB at the opening view, 243 from the galaxy on, never less | a store that only grows: end the helper and begin a new one when one has left the deep places, or two stores and the larger one let go |
+| not in your rows | some 350 MB, where `main`'s whole tab is 230 | pictures? the pages that `free` gave back to nobody? Name it before you go on |
+
+**Two things to say in the report before READY:**
+1. **`same.json`: every patch and leaf is the same to the byte, but all fourteen pictures have other numbers** since 9b5c918c8. The web's line came in between with one-cloth's light, so that may be all of it. Prove it: the pictures of plain `claude/the-web` beside yours, cell for cell.
+2. How many seconds later each depth is there than before.
+**`toward-*.ts` and `under-pane.ts` belong to `claude/the-seam` from now on;** your lines in 76745196a are told to it. What you still need there, write in your report.
+**If 0.5 can't be reached after the three above, stop and say the number.** 0.7 would be a matter for a decision, not for a week.
+
 ## 25 December, 19:03Z: a first answer as one wants it; now the cure
 cd99998c2 says in one line what it is: every step of every patch is kept, and twice. And it does not grow the second time round (8.3 GB in, 8.3 out), so nothing leaks: it is simply far too much. **The aim is hard: 0.5 GB over `main`'s 0.2, at EVERY place, the most on the way included;** the opening view alone stands at 2.8 today.
 **First of all, small and by itself (the coordinator): after the web has left the sky everything of it is let go AT ONCE.** 8.3 GB held for nobody is a fault of its own and the easiest gain. Mind who comes back a moment later: the web is made anew then, and the coarse one stands meanwhile.

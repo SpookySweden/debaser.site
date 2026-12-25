@@ -1,3 +1,11 @@
+# 21:56Z, 25 December: the seam is no longer yours: `claude/the-seam` writes it. You go on with the cloth
+**What stands below at 21:10Z (points 1 to 3) and at 20:41Z (point 1) goes to a hand of its own from 22:06Z.** It writes in `toward-*.ts` and `under-pane.ts`; please leave those two alone from now on. If you have begun on it already, push what you have at once and say so in the subject: it takes it over.
+**Yours, in this order:**
+1. **One picture in twenty: 19 to 21 ms in 96c2e02b9, 18 is the bar.** By what isn't seen first; no thread thinner and no gold paler for it.
+2. **Rolls 3 and 4: the map's points come up as an oblong patch in the middle.** If your points on their strands have cured it, one still for each roll is enough.
+3. Roll 0: the whole larger and brighter, as far as the window lets it.
+The light's 26 in 100 where 42 was: good, thank you. Then ONE CLOTH READY.
+
 # 21:10Z, 25 December: the film of ride 4: the seam is the hardest cut of the whole way, and on the way out the web is gone. Both yours, one hand
 `docs/lanes/journey/rides/2026-12-25-2004/` on `claude/journey-4` (3b1f75b49): `film.mp4`, `strip-5.png`, and its REPORT.
 1. **In, 0:26.8 to 0:26.9 (rolls 30 to 32):** picture by picture it is no swelling but two swaps: in one picture every thread turns thick and yellow and the ground violet, two pictures later another web lies there, dark and lying another way. **One cloth: the same threads before and after, each only finer.** The bar: from one picture to the next no thread moves by more than the wheel moves it, and the light changes by 10 in 100 at the most.

@@ -1,5 +1,13 @@
 # The journey: feedback
 
+## 25 December, 22:17Z: ride 5: all of it is there, begin now
+**If you are new here:** branch `claude/journey-5` from `claude/journey-4` 3b1f75b49 (its REPORT says how a ride is made, `Temp/JOURNEY/` holds the tools), and read this file from the top. If you are `journey-4` and still at work, go on where you are. One of the two rides, never both.
+1. **Take, in this order:** `claude/the-sky` 1bfb1e2bc or newer (SKY FOR RIDE 5: light all the way in a grown galaxy, the door that never stands, the grey discs gone); `claude/the-web` feefb8628 or newer (round 10); `main` (the land's memory is in it). `claude/the-seam` only if it says READY before you begin to ride; don't wait for it.
+2. **Where they meet:** `cyclical/dive.ts`, `cyclical/sim.ts`, `Backdrops.tsx`, `fly-the-land-on.ts`. In `starfieldplus/nebula/` the sky's side is right everywhere: it holds `main`'s. One line in `skyNow` needs both: the sky's REPORT, join 22, says how.
+3. **The same way, the same galaxy and sun as ride 4,** the whole in and out, a still a roll, pushed stage by stage with the memory beside it, then the film with its list of leaps.
+4. **Look at first:** rolls 58 to 77 (is there light?), 88 to 116 (are the grey clouds gone?), 176 to 183 (the discs).
+5. Last commit's subject: **JOURNEY 5 RIDDEN**.
+
 ## 25 December, 21:34Z: ride 5: at the push SKY FOR RIDE 5 of `claude/the-sky`
 **The dark has light now** (2a492b6bf): in a grown galaxy no roll under 5 cells of 100 on the way that was black in ride 4, by its own stills, and I have seen them. The sky takes in `main` and near-ways 3 next, in one push with that subject.
 1. **Take:** that push; the newest `claude/the-web` (46bb1908d or later, the map's width goes with its switch now); `claude/one-cloth` if it has the seam (rolls 30 to 32) by then, else without it; `main` with the land. `claude/web-memory` only if it says READY.
