@@ -218,7 +218,7 @@ export class Hand {
     if (key.slot < 0) return true; const over = key.parent, S = this.square(key.l, key.f, key.si, key.sj, raw), A = over === null ? null : this.square(over.l, over.f, over.si, over.sj, raw); if (S === null || (over !== null && A === null)) return false; d.corners(key, S, A); this.madeNode(key); return true;
   }
   /** What can be seen is chosen by how low and how high a node is: those under fresh strokes are told so before anything is chosen. */
-  sink(roots: readonly Node[]): void { if (this.live !== null && !this.livesIn) { this.livesIn = true; this.loosen(roots, this.live); } for (; this.sunk < this.strokes.length; this.sunk += 1) this.loosen(roots, this.strokes[this.sunk]); }
+  sink(roots: readonly Node[]): void { this.lakes?.lift(roots); if (this.live !== null && !this.livesIn) { this.livesIn = true; this.loosen(roots, this.live); } for (; this.sunk < this.strokes.length; this.sunk += 1) this.loosen(roots, this.strokes[this.sunk]); }
   private loosen(roots: readonly Node[], s: Stroke): void { // (...and drawn with as many corners as the stroke needs, about: a bowl between two corners bends by so much.)
     const walk = (n: Node): void => { const p = this.spot(n.f, s), k = 2 / 2 ** n.g; if (p === null) return; const m = (s.r * 1.7) / RADIUS + k * 0.13, a = p[0] - n.i * k, b = p[1] - n.j * k; if (a < -m || a > k + m || b < -m || b > k + m) return; if (n.l >= floorOf(s)) { if (s.deep > 0) n.low -= s.deep; else n.high -= s.deep; const r = s.r / RADIUS; if (a > -r && a < k + r && b > -r && b < k + r) for (let e = 0; e < 2; e += 1) { const h = (n.wide / STEPS) * (2 << e); n.off[e] = Math.max(n.off[e], 0.6 * Math.abs(s.deep) * Math.min(1, (h * h) / (2 * s.r * s.r))); } } if (n.kids !== null) for (const c of n.kids) walk(c); }; for (const n of roots) walk(n);
   }
@@ -273,7 +273,7 @@ export class Hand {
   nodeAge(n: Node): number { return this.age(this.tookNode.get(n) ?? 0); }
   /** A skin or a node's corners were made just now, out of `square`: they have all there is. */
   madeSkin(name: string): void { this.tookSkin.set(name, this.making < 0 ? this.count : this.making); }
-  madeNode(n: Node): void { this.tookNode.set(n, this.count); }
+  madeNode(n: Node): void { this.tookNode.set(n, this.count); this.lakes?.lifts(n); }
   /** Another card, or none: everything will be made anew. (Tiles are the thread's own numbers and stay.) */
   lost(): void { this.pool?.lost(); this.tookSkin.clear(); this.tookNode = new WeakMap(); for (const q of this.queue) if (q.kind !== 2) this.waits.delete(this.keyOf(q)); this.queue = this.queue.filter((q) => q.kind === 2); }
 
@@ -381,7 +381,7 @@ export class Hand {
       if (m !== undefined && m.n > this.hadOf(q)) {
         // (Made elsewhere: only handed on. What was dug since then it lacks, and waits on for it if that touches it.)
         if (m.skin !== undefined && d.has(q.name)) { const [l, f, i, j] = q.name.split('/').map(Number), from = raw(l, f, i, j); if (from === null) return false; this.making = m.n; d.skin({ ...from, ...m.skin }, q.name); this.making = -1; told.skins += 1; }
-        if (m.node !== undefined && (q.node as Node).slot >= 0) { const N = q.node as Node; d.row(N, m.node.row, m.node.base); N.low = m.node.low; N.high = m.node.high; N.off = m.node.off; this.tookNode.set(N, m.n); }
+        if (m.node !== undefined && (q.node as Node).slot >= 0) { const N = q.node as Node; d.row(N, m.node.row, m.node.base); N.low = m.node.low; N.high = m.node.high; N.off = m.node.off; this.tookNode.set(N, m.n); this.lakes?.lifts(N); }
         told.pieces += 1; let more = false; const [l, f, i, j] = (q.kind === 0 ? q.name : (q.node as Node).square).split('/').map(Number); for (let k = m.n; k < this.scan && !more; k += 1) more = this.touches(l, f, i, j, this.shaded(strokes[k], sun), 8); if (!more) this.waits.delete(this.keyOf(q)); return true;
       }
       if (q.kind === 0) { if (d.has(q.name) && this.hadOf(q) < n) { const [l, f, i, j] = q.name.split('/').map(Number), S = this.square(l, f, i, j, raw); if (S === null) return false; d.skin(S, q.name); told.skins += 1; } }

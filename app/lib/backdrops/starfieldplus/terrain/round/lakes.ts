@@ -150,6 +150,14 @@ export class Lakes {
   private dies(): void { const s = this.list.map((L) => { const q = standsAt(L, this.now - SEASON); return q.basin === null ? '' : Math.floor(q.level * 2); }).join(); if (s === this.died) return; this.died = s; for (const L of this.list) { const [a, b, c, d] = L.box; this.hand.moved.push([(a + c) / 2, (b + d) / 2, Math.min(300, Math.hypot(c - a, d - b) / 2), 'lies']); } }
   /** Has any lake stood for a season? */
   drowns(): boolean { return this.list.some((L) => standsAt(L, this.now - SEASON).basin !== null); }
+  /** A piece under a lake stands as high as the water may come: by its height it is told whether it lies in the picture. */
+  lifts(n: Node): void {
+    if (this.list.length === 0) return; const F = this.hand.frame, up = dot(n.mid, F[2]); if (up <= 0.5) return; const x = (dot(n.mid, F[0]) / up) * RADIUS, y = (dot(n.mid, F[1]) / up) * RADIUS, r = Math.hypot(n.hx, n.hy) * 1.15 + n.wide / 8;
+    for (const L of this.list) { const b = L.box; if (x + r < b[0] || x - r > b[2] || y + r < b[1] || y - r > b[3]) continue; for (const s of L.stages) if (s.basin !== null && n.low < s.basin.sill) n.high = Math.max(n.high, s.basin.sill + 1); }
+  }
+  private lifted: Table | null = null;
+  /** ...told to all there are, once a table has come (those made later are told as they are made). */
+  lift(roots: readonly Node[]): void { if (this.table === this.lifted) return; this.lifted = this.table; const walk = (n: Node): void => { this.lifts(n); n.kids?.forEach(walk); }; roots.forEach(walk); }
   /** Is a piece of land one that the second program is for? */
   touches(n: Node): boolean {
     const had = this.near.get(n); if (had !== undefined && had >> 1 === this.version) return (had & 1) === 1; const F = this.hand.frame, up = dot(n.mid, F[2]); let on = false;

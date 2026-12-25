@@ -1,39 +1,63 @@
 # A HAND ON THE LAND: report
 
-**Kept:** the land's own programs, word for word, for whoever raises no rock, and for every piece of land no rock or lake touches. **Better:** three rocks across the valley hold a lake that grows in twelve days to 22 hectares and 25 m deep, along its true shore; the river below falls dry, and comes back when it runs over. All of it is one number a picture: no skin and no corner is made while the water rises.
+**Kept:** the land's and the near things' own programs, byte for byte those of the line (989688ec0), for whoever raises no rock and for every piece of land no rock or lake touches. **Better:** somebody raises a rock across a river, and a lake grows behind it, from the bank to the map; the river below falls dry and comes back. A lake is one number a picture: while it rises no skin and no corner is made.
 
 ## What isn't right
-1. **One claim is red, by a hair: the river below is in two pieces once.** One rock, 0.74 hours in, 1,880 m down: 10 m count as dry between wet places for one moment of 436 (some 20 seconds), where the river leaves the 6 m map for the 24 m one. Some 4 in 100 of the water runs there on either side.
-2. Nobody has timed it on a real card.
-3. The basin takes 70 to 250 ms. A helper can make it (`hand.askLakes`, `lakes.ts` tableOf), but the bench has none running, so here the page does it.
-4. Taken back, two rocks and their lake leave 3 cells of 193,800 other than before, by at most 4 of 255; not yet the "last bit" that is asked. It takes some 40 pictures a rock.
-5. Trees that the water has reached stand in it as before. Where the rim is crossed the ground is only painted with a stream: it cuts no bed.
-6. The sill is as exact as a map of 6 m places: read a few metres aside it comes out 14 to 17 cm lower with one rock, up to 47 with three.
-7. This valley's floor is flat, so one rock less than some 200 m wide holds hardly anything: the water goes round. That is the land, not a fault.
-8. While a rock rises it is plain grey; its beds come a few pictures after it is let go. The film was drawn before the shore was kept from easing in, so in its fast part the shore is a little soft.
+1. **Not on the page yet (step 7).** `claude/fly-the-land` isn't in the line, and its feedback says to wait for that. The keys, the words, the ring and the clock are done and driven by a script (`hand-keys.ts`, `Temp/hand-on-the-land/keys.cjs`); "Joining it to the page" below has what the page must call.
+2. **Not timed on a real card.** The second program looks up small maps in every corner and look of the pieces a lake touches, and works out rock block by block; nobody knows what that costs on the small chip. By the line's own rule: nothing more is handed on by a corner than the dig's program already did.
+3. **Making that program stands still for a moment,** when the first rock rises, unless it was asked for before (`round.readyRocks(gl)`, best when the hand is taken up). How long, a real card must say.
+4. **One claim is red, by a hair:** with one rock, 10.76 hours in, 10 m of the river below count as dry between two wet places at one moment of 436, where it leaves the 6 m map for the 24 m one. Left as it is, as told.
+5. **A valley with a flat floor holds little.** One rock 220 m wide holds 3 hectares and 2 m of water here, three hold 20 hectares and 24 m: the water goes round a single one.
+6. **Running water close by (step 4) is for small rocks alone,** under 45 m across and near the prepared landing, where the river has a face of its own. A wall is told by its level from the first moment. That running water goes by our seconds and doesn't follow a hurried clock.
+7. **The stream over the sill is painted on the ground:** it cuts no bed, and it is a plain band up close.
+8. The sill is as exact as a map of 6 m places: read a few metres aside it came out up to half a metre lower.
+9. A hollow larger than 25 km from the rock isn't a lake: nothing is shown there, and nobody says so in words. Eight lakes at once; the ninth is left out.
+10. Lakes the land had already don't count as water that is there; a new lake that reaches one simply covers it.
+11. Taking back takes one to two seconds a rock, and new strokes wait for that.
+12. Rock in a coarse square is one mean for all rocks: within 2 in 100 on the whole, single ones up to 9 off.
+13. Tried on one world and one landing. No wind on the water, no waves.
 
-9. **Running water close by (step 4) is for small rocks alone,** under 45 m across and near the landing, where the river has a face of its own. A large wall is told by its level from the first moment. The brief had running water at every rock; about one of 200 m it would be some 250 tiles, over any budget.
-10. That running water takes 1.3 to 2.3 ms a tick here (30 ticks a second), over the page's 1 ms: it belongs into the helper. It runs by the page's own seconds and does not follow a hurried clock.
+## What is seen
+| Step | |
+|---|---|
+| 1. The rock | blocks broken along beds, rubble at its foot, each face wholly lit, plain or dark (`stills/9-three-inks-broken-rock.png`; `stills/1-*` show the first, smooth one) |
+| 2. The lake | four moments from 160 m and 3 km (`stills/2-*`), then in three inks: pale shallows, open water, a step darker over 12 m |
+| 3. Below | dry gravel, the overflow, the river back: `films/rock-and-lake.mp4`, ten seconds |
+| 4. Close by | a rock in the river at the landing, the water standing up behind it (`stills/4-*`) |
+| 5. Far off | from 40 and 110 km, and three cells on the paper map; the page shut and opened again gives the same lake, not one number of the picture different |
+| 6. Two and back | one lake above another, each fed by what truly reaches it (`stills/6-*`); taken back, the land is as before |
+| 7. Keys | RAISE ROCK, LOWER, TAKE BACK, HURRY THE CLOCK, the wheel for the width, a ring on the ground (`stills/7-*`) |
+| 8. Later | trees that stood in water for a season are bare and grey and throw no crown's shade; reed comes to a shore that stands still (`stills/8-*`) |
 
-## Proved: `node Temp/check-hand-lake.cjs`, `--plants` (20 s, no browser)
+## Proved
+`node Temp/check-hand-lake.cjs` (20 s, no browser) and `--plants`: all twelve planted faults seen red.
 | Claim | Found |
 |---|---|
-| What stands is what ran in | one rock within 0.28 in 100, three rocks 0.00, at ten moments, by a flood of the check's own |
-| No water over the sill, none beyond the rim | the same sill to the millimetre; 1 cm lower the river below is dry, 10 cm higher the lake runs over |
-| The same for everybody | 17 orders and late strokes, and the helper: to the last bit |
+| What stands is what ran in | within 0.01 in 100 at ten moments, by a flood of the check's own |
+| Nothing over the sill, nothing beyond the rim | the same sill to the millimetre; 1 cm under it the river below is dry, 10 cm over it the lake runs over |
+| The same for everybody | 17 orders and late strokes: to the last bit |
 | Time | backwards as forwards; the level never falls, also when a later rock comes |
-| A lake above another | within 1.31 in 100, for the upper one keeps back what is its own |
-| Fits at every level | stone within 4.25 in 100 from 1.5 m to 97 m a sample |
-| Nobody raised a rock | the land's and the near things' programs byte for byte those of the line (0f0eb9703), the squares the very same objects |
-| The river below never in two pieces | red, see 1 |
+| A lake above another | within 0.03 in 100 |
+| Taken back | 724 skins, nodes and tiles: to the last bit, in four cases |
+| Fits at every level | see 12 |
+| Nobody raised a rock | programs byte for byte, squares the very same objects, no lake's words put together |
+| The river never in two pieces | red, see 4 |
 
-All eleven planted faults were seen red.
+In a browser, drawn by software (`Temp/hand-on-the-land/`): `holes.cjs` no cell without land from five stands at three levels (with the fault 46,159); `keys.cjs`; `tomorrow.cjs`; `back.cjs`; `thread.cjs`: with the water in its thread the page pays 0.15 ms a picture in place of 3, at the most 1.1, and goes on alone if the thread fails.
+RESULTS
 
-## Lines in others' files
-- `hand.ts`: a stroke's `rock` and `at`; `floor` (how coarse a level is still told of strokes); `ownOf`, `parted` where rock rises in a square; `tellRocks`, `with`, `frame`, `width`.
-- `round.ts`: making a program is a function now (`programOf`); `readyRocks`; in `land` a second group of pieces with its own program, asked for only where `hand.lakes` is there.
-- `words.ts`: `lakePrograms`, a function: its text isn't even put together before it is asked for.
-- `near.ts`, `near-words.ts`: the river's own face once more (`held`, `drained`), made when a rock is.
-- `pool.ts`: `rock`, `again`, `letGo`, `steady`, 96 tiles for 64, dry cells passed over sooner; what the dig asks of it is unchanged.
-- `far.ts`, `shade.ts`, `fell.ts`: a word more (`rock`), so that every net of the far shade is told anew when a rock has come or gone, not the finest alone.
-- `Temp/round-ground/build.cjs`: five more files in the bench's bundle.
+## Joining it to the page
+Once the hand is taken up, and not before:
+- `K = new HandKeys(round, raw, at, high, browserHandStore(), place)`; `K.on = true`; `round.readyRocks(gl)`; `await K.back(clock)` when the world opens, for what was done before.
+- After the page's `round.hand` is there: `new WaterThread(hand, river, startWater).on()`; `river` is the near things' `water`, or null.
+- Keys: `K.down(key)`, `K.up(key)`; the window loses them: `K.drop()`. The wheel: if `K.wheel(steps)` says true it was the hand's.
+- Each picture: `now = K.step(gl, eye, dt, clock, px, py)` before `round.prepare`; `K.draw(gl, eye)` after `round.draw`; `K.words({ raise: 'R', ... })` into the panel. `now` is the world's time, hurried: whatever else goes by the clock should take it.
+
+## Files, and lines in others' files
+Mine: `raise.ts`, `lake.ts`, `lakes.ts`, `lake-words.ts`, `water-helper.ts` and its worker, `hand-store.ts`, `hand-keys.ts`.
+- `hand.ts`: a stroke's `rock` and `at`; `floor`; rock in `heightAt`, `lower`, `tile`; `live`, `rise`, `letGo`; `takeBack`, `haunt`, `unmake`, `count`, `standing`, `newest`; `tellRocks`, `with`, `frame`, `width`, `water`; `madeNode` and `sink` tell the lakes; `helperOf` may hand over a table and begin anew.
+- `round.ts`: `programOf`; `readyRocks`; in `prepare` the water before the hand's keeping; in `draw` a lake that moves isn't eased in; in `land` two parts more (a rock's or lake's pieces, and such pieces of the map), there only once `hand.lakes` is.
+- `words.ts`: `lakePrograms`, a function. `near.ts`, `near-words.ts`: `held`, `drained`, `drowned`, made when needed.
+- `pool.ts`: `rock`, `letGo`, `again`, `steady`, `fill`, `shown`, `see`; 96 tiles for 64; dry cells passed over sooner.
+- `far.ts`, `shade.ts`, `fell.ts`: the word `rock`: every net of the far shade is told anew, not the finest alone. `land-boot.ts`: `startWater`.
+- `Temp/round-ground/build.cjs`: more files in the bench's bundle.
