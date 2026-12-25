@@ -37,7 +37,7 @@ export type Sheet = {
   part: number;
   dots: Dots;
 };
-export const newSheet = (): Sheet => ({ w: 0, h: 0, chart: new Uint32Array(0), bare: new Uint32Array(0), ink: new Uint32Array(0), shows: new Uint8Array(0), crowd: new Float32Array(0), age: Infinity, part: 0, dots: { at: new Float32Array(0), ink: new Uint32Array(0), count: 0 } });
+export const newSheet = (): Sheet => ({ w: 0, h: 0, chart: new Uint32Array(0), bare: new Uint32Array(0), ink: new Uint32Array(0), shows: new Uint8Array(0), crowd: new Float32Array(0), age: Infinity, part: 0, dots: { at: new Float32Array(0), ink: new Uint32Array(0), who: new Int32Array(0), count: 0 } });
 
 /** Every place of the window where the map's galaxy at (x, y) stands on the chart. */
 function onChart(chart: Chart, x: number, y: number, w: number, h: number, each: (cell: number) => void): void {
@@ -93,7 +93,7 @@ export function takeApart(sheet: Sheet, state: OmegaState, chart: Chart, w: numb
  * FROM FAR THE MAP IS NO CARD: its plane ends at the block's faces, and what stands alone in its hollows would tell so by a sharp edge. So from far a galaxy keeps the more of its light the more stand about it,
  * and less near the block's faces. None goes out. It changes by little a time, as they move.
  */
-export const CROWD = { squares: 100, few: 14, many: 80, lone: 0.16, edge: 0.17, rim: 0.04 };
+export const CROWD = { squares: 100, few: 14, many: 80, lone: 0.16, edge: 0.17, rim: 0.04, least: 0.03 };
 function crowdAt(sheet: Sheet, { cosmos: { cycle, rails } }: OmegaState): void {
   const n = cycle.matter.n;
   const { squares: a } = CROWD;
@@ -200,20 +200,21 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   const n = cycle.matter.n;
   const { dots, ink, shows } = sheet;
   const most = n * 3;
-  if (dots.ink.length < most) Object.assign(dots, { at: new Float32Array(most * 4), ink: new Uint32Array(most) });
+  if (dots.ink.length < most) Object.assign(dots, { at: new Float32Array(most * 4), ink: new Uint32Array(most), who: new Int32Array(most) });
   const { right, down, ahead, lens } = eyeOf(stand, w, h);
   const focal = w / 2 / lens;
   const [X, Y, Z] = stand.at;
-  const light = dotAt(k);
+  // (Turned, their plane is seen from the side and they crowd together: each has as much less light, so the plane is no brighter for it.)
+  const light = dotAt(k) * Math.max(0.3, Math.abs(ahead[2]));
   const far = ease((k - 0.05) / 0.4);
   const { crowd } = sheet;
   // (One that something of the chart lies over comes as that goes.)
   const hidden = 1 - dustAt(k);
   let count = 0;
-  const { at, ink: inks } = dots;
+  const { at, ink: inks, who } = dots;
   const [r0, r1, d0, d1, a0, a1] = [right[0], right[1], down[0], down[1], ahead[0], ahead[1]];
   const [rz, dz, az] = [-Z * right[2], -Z * down[2], -Z * ahead[2]];
-  const put = (x: number, y: number, much: number, i: number): void => {
+  const put = (x: number, y: number, much: number, i: number, its: number): void => {
     const dx = x - X;
     const dy = y - Y;
     const d = dx * a0 + dy * a1 + az;
@@ -227,6 +228,7 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
     at[o + 2] = much;
     at[o + 3] = d;
     inks[count] = ink[i];
+    who[count] = its;
     count += 1;
   };
   // (The part of the map's plane that is in the window: of the map shown again only what lies in that is gone through.)
@@ -244,7 +246,8 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   const { matterX, matterY, matterIn } = rails;
   for (let i = 0; i < n; i += 1) {
     if (matterIn[i] === 1) continue;
-    const much = (shows[i] === 1 ? light : light * hidden) * (1 - far + far * crowd[i]);
+    // (Never less than can be seen of one: none goes out.)
+    const much = Math.max(shows[i] === 1 ? CROWD.least : 0, (shows[i] === 1 ? light : light * hidden) * (1 - far + far * crowd[i]));
     if (much <= 0) continue;
     const x = matterX[i];
     const y = matterY[i];
@@ -255,10 +258,10 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
         const px = x + a * W;
         if (px < x0 || px > x1 || (a === 0 && b === 0)) continue;
         const part = againAt(k, Math.max(-px, px - W, -py, py - H));
-        if (part > 0) put(px, py, much * part, i);
+        if (part > 0) put(px, py, much * part, i, -1 - i);
       }
     }
-    put(x, y, much, i);
+    put(x, y, much, i, i);
   }
   dots.count = count;
   return dots;

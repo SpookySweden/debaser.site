@@ -24,6 +24,8 @@ type Out = {
   pose: Pose;
   /** How far the hand has rolled (on the logarithm): the view goes there. */
   to: number;
+  /** How fast it goes there (a step). */
+  goes: number;
   /** On the way home by itself: from where, and how many steps in, of how many. */
   home: { from: number; at: number; steps: number } | null;
   held: boolean;
@@ -41,7 +43,7 @@ type Out = {
   /** A roll came before the web was there. */
   waits: boolean;
 };
-const newOut = (): Out => ({ web: null, sheet: newSheet(), pose: newPose(), to: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false });
+const newOut = (): Out => ({ web: null, sheet: newSheet(), pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false });
 const OUTS = new WeakMap<OmegaState, Out>();
 /** For the checks. */
 export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
@@ -74,14 +76,14 @@ function letGo(out: Out): void {
 function atHome(out: Out): void {
   if (away(out)) out.rests = 0;
   out.sheet.w = 0;
-  Object.assign(out, { pose: newPose(), to: 0, home: null, held: false, spin: null, waits: false, of: '' });
+  Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, waits: false, of: '' });
 }
 /** Sent home by itself. */
 function goHome(out: Out, still: boolean, far: number): void {
   if (still) return atHome(out);
   if (out.home !== null) return;
   out.home = { from: out.pose.k, at: 0, steps: Math.max(12, Math.round(ROLLS.home * Math.sqrt(Math.min(1, out.pose.k / far)))) };
-  Object.assign(out, { to: 0, held: false, spin: null, waits: false });
+  Object.assign(out, { to: 0, goes: 0, held: false, spin: null, waits: false });
 }
 
 function step(state: OmegaState, values: Values, env: EngineEnv): void {
@@ -124,9 +126,14 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
     const gives = Math.log(OUT.gives);
     const goal = ready ? Math.min(far, out.to) : Math.min(Math.max(k, gives), gives * (1 - Math.exp(-out.to / gives / 2)));
     out.waits = !ready;
+    // (It sets off softly and comes to rest softly, and never goes past: so notch after notch is one even way.)
     const left = goal - k;
-    k = still || Math.abs(left) < 1e-4 ? goal : k + Math.sign(left) * Math.min(ROLLS.most, Math.abs(left) * ROLLS.soft);
-    if (k <= 1e-4 && out.to <= 0) return atHome(out);
+    const { soft, most } = ROLLS;
+    const goes = Math.max(-most, Math.min(most, out.goes + soft * soft * left - 2 * soft * out.goes));
+    const there = still || (Math.abs(left) < 2e-4 && Math.abs(goes) < 2e-4);
+    out.goes = there ? 0 : goes;
+    k = there ? goal : Math.max(0, Math.min(far, k + goes));
+    if (k <= 2e-4 && out.to <= 0) return atHome(out);
   }
   if (k < out.pose.k) out.pose = rolledIn(out.pose, k);
   else out.pose = { ...out.pose, k };
@@ -159,6 +166,8 @@ export function viewNow(out: Out, w: number, h: number): { stand: Stand; look: L
   return { stand, middle, look: { ...lookOut(stand, out.pose.k, middle), budget: (REST.points + REST.percell * w * h) * (1 + (REST.more - 1) * ease((out.pose.k - Math.log(OUT.dust)) / 0.15)), gas: false, row: REST.row, dot: REST.dot } };
 }
 
+/** On the way in the chart is drawn this much before its dust shows. */
+const NEARS = 1.15;
 /** The chart drawn afresh and taken apart. (A picture of its own: nothing else is made for it, so none costs more than the rest.) */
 function drawApart(state: OmegaState, out: Out, values: Values, palette: Palette, env: EngineEnv): void {
   takeApart(out.sheet, state, out.chart, env.w, env.h, (into) => omegaDoor.render(state, values, into, palette, { ...env, pointer: null }));
@@ -166,7 +175,7 @@ function drawApart(state: OmegaState, out: Out, values: Values, palette: Palette
 /** Whether it is time for that: the map's own dust is to be seen (or is about to be), and what there is of it is none, or old. */
 function stale({ sheet, pose: { k }, to, of }: Out, still: boolean, w: number, h: number, now: string): boolean {
   if (sheet.w !== w || sheet.h !== h) return true;
-  if (k >= Math.log(OUT.dust * (to < k ? 1.15 : 1))) return false;
+  if (k >= Math.log(OUT.dust * (to < k ? NEARS : 1))) return false;
   return still || sheet.age >= REST.chart * (now === of ? 1 : 3);
 }
 
@@ -177,11 +186,9 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
   const pixels = out.picture;
   const { stand, look } = viewNow(out, w, h);
   // (While its own dust shows the map's galaxies have the inks it was drawn in; past that they are gone through a few a picture.)
-  if (k < Math.log(OUT.dust)) sheet.age += 1;
-  else {
-    sheet.age = Infinity;
-    inkSome(sheet, state);
-  }
+  if (k < Math.log(OUT.dust * NEARS)) sheet.age += 1;
+  else sheet.age = Infinity;
+  if (k >= Math.log(OUT.dust)) inkSome(sheet, state);
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const minute = minuteOf(state);
   if (web === null || web.before === null || !readyFor(web, state)) pixels.fill(BLACK);
@@ -277,7 +284,9 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
     // (Pulled across the whole window: half a round.)
     const spin = { turn: -a * Math.PI, tip: b * Math.PI * (env.h / env.w) };
     turnBy(out, spin.turn, spin.tip);
-    out.spin = spin;
+    // (It glides on as fast as it was let go, a hasty pull no faster than so much a step.)
+    const fast = Math.max(1, Math.hypot(spin.turn, spin.tip) / ROLLS.spin);
+    out.spin = { turn: spin.turn / fast, tip: spin.tip / fast };
   } else if (what === ROLL.slide && out.home === null) {
     const { right, down, lens } = eyeOf(viewNow(out, env.w, env.h).stand, env.w, env.h);
     const by = 2 * lens * viewNow(out, env.w, env.h).stand.size * freeAt(out.pose.k);

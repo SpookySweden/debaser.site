@@ -25,8 +25,8 @@ export const OUT = {
   /** How the shape hangs, if no hand has turned it. */
   turn: 0.35, tip: 0.21,
 };
-/** A step of the hand and how the view follows it: `notch` (as the wheel's own steps are), a share of what is left each step, at most so much a step. `home`: steps for the whole way back. */
-export const ROLLS = { notch: Math.log(1 / 0.8), soft: 0.12, most: 0.0135, home: 62, glide: 0.93, back: 0.965 };
+/** A step of the hand and how the view follows it: `notch` (as the wheel's own steps are), how soon (about four over `soft` steps), and at most so much a step. `home`: steps for the whole way back. */
+export const ROLLS = { notch: Math.log(1 / 0.8), soft: 0.075, most: 0.0135, home: 62, glide: 0.93, spin: 0.06, back: 0.965 };
 
 /** Where the chart stands: the map's place in the window's middle, and how many cells a map is wide. */
 export type Chart = { x: number; y: number; per: number };

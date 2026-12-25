@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { endWebHere, webHere } from '../../lib/backdrops/cyclical/web-door';
-import { acrossWords, journeyAsked, SAID, WEB, type WebSays } from '../../lib/backdrops/cyclical/web-words';
+import { acrossWords, journeyAsked, outAsked, ROLL, SAID, WEB, type WebSays } from '../../lib/backdrops/cyclical/web-words';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
@@ -11,11 +11,15 @@ import { siteHidden } from '../../lib/ui/site-hidden';
 /**
  * THE WEB IN DEPTH (`../../lib/backdrops/cyclical/web-journey.ts`) on the page: its switch, the right button, and its few words. Off, this is nothing at all.
  * The windows step aside as they do for the block. No keys, no counts: the one line at the shape, once, and how wide the picture is once one is in the room.
+ *
+ * And ONE MORE ROLL OUT (`out-journey.ts`), past the whole map: `OneMoreRoll` below. At the map it does nothing but say that it is wanted.
  */
 const send = (action: string) => fireBackdropAction('cyclical', action);
 const noAsk = () => () => undefined;
 let wantedOnce = false;
 const asked = () => (wantedOnce ||= journeyAsked(window.location.search));
+let outOnce = false;
+const askedOut = () => (outOnce ||= outAsked(window.location.search));
 const isStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** How often the switch is said again until the sky answers, and how long the line stands. */
 const AGAIN_MS = 700;
@@ -24,7 +28,97 @@ const LINE_MS = 6000;
 export default function OmegaJourney() {
   const wanted = useSyncExternalStore(noAsk, asked, () => false);
   const id = useSyncExternalStore(subscribeToBackdrop, backdropState, () => null)?.id ?? null;
-  return wanted && id === 'cyclical' ? <Journey /> : null;
+  const outs = useSyncExternalStore(noAsk, askedOut, () => false);
+  if (id !== 'cyclical') return null;
+  return wanted ? <Journey /> : outs ? <OneMoreRoll /> : null;
+}
+
+/** On the bare sky, and on nothing one could press. */
+const bare = (event: Event) => event.target === document.body || event.target === document.documentElement || (event.target instanceof Element && event.target.closest('button, a, input, textarea, select, [role="dialog"]') === null);
+
+/** Past the whole map the left button slides what one looks at and the right one turns it; the windows stay where they are, and the only words are the one line at the shape, once. */
+function OneMoreRoll() {
+  const marks = useSyncExternalStore(subscribeToMarks, marksNow, () => null);
+  const [here, setHere] = useState<WebSays | null>(null);
+  const says = marks?.web ?? here;
+  const away = says !== null;
+  useEffect(() => {
+    let said = 0;
+    const tick = () => {
+      // (The sky may still be starting, or start again: it is told again now and then. With motion off every word brings a picture, so only a few times.)
+      if (isStill() ? said < 4 : said < 6 || said % 8 === 0) send(ROLL.on);
+      said += 1;
+      if (!isStill()) return;
+      if (webHere()?.view === 'wait') send(ROLL.look);
+      setHere(webHere());
+    };
+    tick();
+    const timer = window.setInterval(tick, AGAIN_MS);
+    return () => {
+      window.clearInterval(timer);
+      send(ROLL.off);
+      endWebHere();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!away) return;
+    const root = document.documentElement;
+    // (The corner's words are the map's.)
+    root.setAttribute('data-web-depth', 'on');
+    let last: { x: number; y: number; id: number; turns: boolean } | null = null;
+    const down = (event: PointerEvent) => {
+      if ((event.button !== 0 && event.button !== 2) || last !== null || !bare(event)) return;
+      last = { x: event.clientX, y: event.clientY, id: event.pointerId, turns: event.button === 2 };
+      send(`${ROLL.hold} 0.5 0.5`);
+    };
+    const move = (event: PointerEvent) => {
+      if (last === null || event.pointerId !== last.id) return;
+      const dx = (event.clientX - last.x) / window.innerWidth;
+      const dy = (event.clientY - last.y) / window.innerHeight;
+      if (dx === 0 && dy === 0) return;
+      last = { ...last, x: event.clientX, y: event.clientY };
+      send(`${last.turns ? ROLL.turn : ROLL.slide} ${dx} ${dy}`);
+    };
+    const up = () => {
+      if (last !== null) send(ROLL.let);
+      last = null;
+    };
+    const menu = (event: Event) => {
+      if (bare(event)) event.preventDefault();
+    };
+    window.addEventListener('pointerdown', down);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    window.addEventListener('blur', up);
+    window.addEventListener('contextmenu', menu);
+    return () => {
+      up();
+      root.removeAttribute('data-web-depth');
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('blur', up);
+      window.removeEventListener('contextmenu', menu);
+    };
+  }, [away]);
+
+  const atShape = says?.view === 'shape';
+  const [line, setLine] = useState(0);
+  useEffect(() => {
+    if (!atShape || line >= SAID.length) return;
+    const timer = window.setTimeout(() => setLine((n) => n + 1), LINE_MS);
+    return () => window.clearTimeout(timer);
+  }, [atShape, line]);
+  const words = atShape && line < SAID.length ? SAID[line] : '';
+  // (Where one is, for a page that is looked at by a machine: it says nothing to anybody.)
+  return (
+    <div className="pointer-events-none fixed bottom-4 left-4 z-sky-label font-strong text-4xl text-ink-bar" data-omega-journey={says?.view ?? 'map'} data-sandbox-keep="" aria-live="polite">
+      {words}
+    </div>
+  );
 }
 
 function Journey() {
@@ -64,7 +158,6 @@ function Journey() {
   // The right button: held on the bare sky it turns what it took hold of, with SHIFT it moves the plane that cuts.
   useEffect(() => {
     let last: { x: number; y: number; id: number } | null = null;
-    const bare = (event: Event) => event.target === document.body || event.target === document.documentElement || (event.target instanceof Element && event.target.closest('button, a, input, textarea, select, [role="dialog"]') === null);
     const down = (event: PointerEvent) => {
       if (event.button !== 2 || !bare(event)) return;
       last = { x: event.clientX, y: event.clientY, id: event.pointerId };

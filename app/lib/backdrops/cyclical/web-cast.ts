@@ -19,8 +19,8 @@ export type Caster = {
   /** THE MAP'S OWN GALAXIES laid over the picture last painted (`out-map.ts`): each in one cell, in its own ink, with as much of its light as it is told. What stands before one takes at most `veils` of it, so none ever goes out. */
   dots: (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number) => void;
 };
-/** A list of the page's own dots: where (cells), how much of its light, how far off, four each; and its ink. */
-export type Dots = { at: Float32Array; ink: Uint32Array; count: number };
+/** A list of the page's own dots: where (cells), how much of its light, how far off, four each; its ink; and which of the page's it is (below 0: that one, shown again beside itself). */
+export type Dots = { at: Float32Array; ink: Uint32Array; who: Int32Array; count: number };
 /** `net`: what was laid (four a cell, one cell more on every side): its third number says how much of what lies behind is hidden. */
 function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, ink, count }: Dots, veils: number): void {
   const veiled = net !== null && veils > 0;
