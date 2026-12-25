@@ -24,3 +24,9 @@ A great step: one world from the ball to the deep, and the towers are clouds now
 3. The swirls on a near tower look painted on. A cloud's folds are its own bumps, smaller towards its edge.
 4. The world keeps its own colour through the switch: say in the report by what cause today's green one is brown now, or keep it green.
 5. Speed: one in twenty under 18 at 600 x 323 while rolling from 0.04 to 0.01.
+
+## 12:56Z: all four worlds in full size: this is nearly what it shall be
+The ring is right now, gap, shadow and all; the folds are a cloud's own; from the whole ball to among the towers it is one world. Before the owner sees it, two things:
+1. **Over a belt's edge** (and a third of the ball, lower half): small hard pimples and crusts strewn on a smooth sheet still say ROCK. From there no single tower should show at all but the few great ones: streets of cloud, long and soft-edged ALONG the wind, sheet over sheet. Look at it beside your own picture of the towers: the same matter from farther off.
+2. **"Between them", with the ring:** a patch of white and orange specks in the middle of the picture, where two clouds meet. Find the cause.
+Then the film anew: from the whole ball down between the towers and back, 25 seconds, new alone, at 1200 wide, and the measuring page for a real card.
