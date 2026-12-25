@@ -1086,3 +1086,6 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
 }
 /** Till when the helper rests. */
 let restTill = 0;
+/** What is up now, in a word (the clocks and the checks read it). */
+export const upNow = (): string => (held === null ? '' : [...held.clouds.values()].filter((c) => c.view.risen > 0 && c.view.shown !== null).map((c) => `I ${c.stood.name.slice(-3)} ${c.view.risen.toFixed(2)} of ${(held?.tick ?? 0).toFixed(1)} ${pairWord(c.view)}`).concat(held.round.shown === null ? [] : [`O ${held.round.risen.toFixed(2)} ${pairWord(held.round)}`]).join('; '));
+const pairWord = (v: View): string => `${v.shown?.a.tick}${v.shown?.b == null ? '' : `>${v.shown.b.tick} ${v.shown.part.toFixed(2)}`}${v.old === null ? '' : ` over ${v.old.a.tick} ${v.swapped.toFixed(2)}`}`;
