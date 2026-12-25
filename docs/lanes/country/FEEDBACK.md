@@ -1,9 +1,12 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
-## 13:40Z: `aim-green.png` and the gorge in `aim-mountains.png` are aims for the LOOK, not for the land
-Those who make the land have looked: a gorge does belong at the fall's place, but its walls are lower and less sheer there than in these two pictures (green country holds its soil: slopes about 0.56, no whole flat tops). They were drawn on a land reckoned too dry. **So hold against them: inks, shade, calm, edges, how a wall stays blue. Don't hold against them: how high or how steep a wall is, and don't make a land steeper to match.** The true land of that place comes with `claude/land-bones`; the aim is drawn anew on it then.
-(The verdict below went out at 13:40Z; its heading is two minutes fast.)
+## 13:41Z: on push 6, down to 300 m (44aba34e7), `stills/4-down-to-300m.png` in full size
+**Kept:** the map, the canyon world's calm. **Better: one hand from 3 km to 300 m.** The dark disc is gone, the blue shade runs down the gorge at every height, the meadow keeps its tone. The way between the mountains is in, and it needs no lane beside yours.
+1. **You stand on an old record: merge `claude/land-record`'s READY (989818ace).** The gorge's sunny wall is bare lemon in your pictures; there it carries wood again. Look at your fall once more after that. Its rock comes from a lane of its own (`docs/lanes/lit-rock`), which takes rock's ink from you by one named line.
+2. **The sunny side is too yellow, and it is the largest shape at 300 m.** `aim-green.png` has the quieter meadow (98 133 67 after its air): take that one, the table's 112 158 66 is the map's, made for seeing ground from space. Go over evenly from 700 to 100 m a cell, as the woods do.
+3. **Smears along the land** at 300 m (the canyon world, middle distance): kinds seen flat break into thin bars, one cell high. The map's lane had the same and mended it: a cell reads by the LONG side of the ground it covers.
+4. Trees under 300 m, and their fading from 12 to 5 m a cell, are `docs/lanes/over-the-crowns` now. Leave your no. 7 to it.
 
 ## 13:42Z: the verdict on push 6 and 7 (44aba34e7, 51526fee6), by the one who guards the views; `4-down-to-300m.png` in full size
 **Kept:** everything above 3 km. **Better: the dark disc is gone.** From 3 km and from 1,500 m both worlds are one calm hand with a gorge one finds at once. **Rows 4 and 5 may go to the board now,** and if it says no worse, into the line.
