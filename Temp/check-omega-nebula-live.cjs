@@ -22,7 +22,7 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', DARKER, DARKER.replace('ground & 0xffffff', '0')],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
-  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? (passedBy(near) * paleBy(near)) ** OWN : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
+  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? (passedBy(near) * paleBy(near)) ** OWN * outs * blackThere(near) : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN * outs * blackThere(near) : 1;"],
   wax: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const BENDS = { aside: [0.26, 0.42], near: [1.25, 1.08], within: [0.35, 0.6] };', 'export const BENDS = { aside: [1e9, 2e9], near: [0, -1], within: [1e9, 2e9] };'],
   boxes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const STEEP = { most: 0.5 };', 'export const STEEP = { most: 1e9 };'],
   builds: [LIVE, 'tiles.map((t) => new Piece(t))', 'tiles'],
