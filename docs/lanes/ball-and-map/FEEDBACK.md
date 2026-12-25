@@ -1,6 +1,12 @@
 # Feedback: the ball and the map
 Newest first. Read whenever you push.
 
+## 25 December, 12:23Z: on step 2, the map (0e977b727), looked at in full size and three times enlarged
+**Kept:** the ball, the coasts, the heights. **Better: this is the map.** Lines of height that say where the land rises and leave the plains empty, land softer than the ball's, rivers that reach the sea, the pale line that makes the coast ring out. Beside the bar it is one hand. Go on.
+**One fault to mend before the fall is filmed: crumbs near the rim.** Where one looks along the land instead of down on it, pieces break into single cells (stills/2-map.png, both pictures, the left rim), and thin rivers into dashes of dark green: their strip of wood or meadow is still there where the river itself has gone. In a fall they would crawl. Cure: how broad a kind is read goes by the LONG side of the ground a cell covers there, not by its middle or its short one, and what is under 16 cells IN THE PICTURE goes; a river and its strip come and go together. Prove it: within 30 cells of the rim, no more detached pieces for each 1,000 cells than in the middle of the picture (fault: the short side taken).
+**Smaller:** the fifth line may be as thin as it is: it reads well. The meadow strip in dark woods: right to draw none of your own. Snow in shade a little bluer (190 198 224 for the grey it is now) if it costs nothing.
+**You carry `claude/land-record` in you,** and its gorge still lacks its dark wall. The keeper knows: your map waits for that alone, not for you.
+
 ## 12:17Z: how tall the land stands becomes one law, and it isn't yours to build
 `claude/country` puts `standAt(d)` in the place of `tallAt(up)`: how tall a place is drawn goes by how far off IT lies, (1 + (d - 3 km) / 12 km) ^ 0.36, ten times at the most (docs/lanes/country/FEEDBACK.md). At the ball that is ten times as today, at 1,000 km 4.9. **Your steepness for the light stands on the TRUE land and doesn't change with it.** Build on `tallAt` until the line has the new one, and ask for the height in one place only, so that it is one line to change.
 You hold `paper.ts` until your map is pushed; the country's lane writes into `paper-country.ts` beside it and adds one named line to yours.
