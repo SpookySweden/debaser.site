@@ -274,7 +274,7 @@ const subsKey = (page) => page.locator(`${BAR} [data-watch-subs]`).first();
 async function subsList(page) {
   await subsKey(page).click();
   await page.waitForSelector('[data-watch-subs-menu]', { timeout: 10000 });
-  return page.evaluate(() => [...document.querySelectorAll('[data-watch-subs-menu] [data-subs-choice]')].map((row) => `${row.getAttribute('data-subs-choice')} ${[...row.querySelectorAll(':scope > span')].map((span) => span.textContent.trim()).filter(Boolean).join(' ') || row.textContent.trim()}`));
+  return page.evaluate(() => [...document.querySelectorAll('[data-watch-subs-menu] [data-subs-choice]')].map((row) => `${row.getAttribute('data-subs-choice')} ${[...row.querySelectorAll(':scope > span:not(.align-middle)')].map((span) => span.textContent.trim()).filter(Boolean).join(' ') || row.textContent.trim()}`));
 }
 async function pick(page, choice) {
   if ((await page.locator('[data-watch-subs-menu]').count()) === 0) await subsList(page);
@@ -348,7 +348,7 @@ async function standIns(context) {
       await run();
     } catch (error) {
       failed += 1;
-      console.log(`  FAIL ${what}: ${error.message.split('\n')[0]}`);
+      console.log(`  FAIL ${what}: ${error.message.split('\n').slice(0, 14).join(' | ')}`);
       await page.screenshot({ path: join(SHOTS, `fail-${failed}.png`) }).catch(() => undefined);
       await page.evaluate(() => document.fullscreenElement && document.exitFullscreen()).catch(() => undefined);
     }
@@ -428,6 +428,12 @@ async function standIns(context) {
       await filmUntil(page, 21, "the server's bar hidden", (now) => now.bar === false);
       pass("the film plays: the server's own bar is hidden");
       const rows = await subsList(page);
+      // Every row can really be pressed: nothing (the dock) lies over the list.
+      const covered = await page.evaluate(() => [...document.querySelectorAll('[data-watch-subs-menu] [data-subs-choice]')].filter((row) => {
+        const box = row.getBoundingClientRect();
+        return !row.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      }).map((row) => row.getAttribute('data-subs-choice')));
+      assert.deepEqual(covered, [], 'no row of the list is under anything');
       assert.deepEqual(rows.map((row) => row.replace(/\s+/g, ' ')), ['off OFF', '2 ENGLISH', '3 ENGLISH SDH', '4 ENGLISH FORCED', '6 FRENCH', '5 JAPANESE PICTURE']);
       await page.screenshot({ path: join(SHOTS, 'server-list.png') });
       await page.keyboard.press('Escape');

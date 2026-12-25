@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../lib/ui/controls';
 import { AUTO_QUALITY, type ListedSubtitle, type QualityControl, type ServerBarControl, type SubtitleControl } from '../lib/watch/playable';
 import { ROOM_QUALITY_MARK } from '../lib/watch/room-frame';
 import type { LanguageTag } from '../lib/web/language';
+import AboveAnchor from './AboveAnchor';
 import { audioLanguage, choiceOf, defaultSubtitle, orderSubtitles, subtitleName, trackForChoice, type SubtitleChoice } from '../lib/web/subtitles';
 import ArtMark from './ArtMark';
 import LanguageFlag from './LanguageFlag';
@@ -92,6 +93,23 @@ export function SpeakerKey({
 let preferredLabel: string | null = null;
 
 /**
+ * Whether a key is on the single bar along the foot, which lies under the dock: its list is then drawn on the page's top
+ * layer (AboveAnchor), or the dock covers it. Inside the two-bar foot's `...` panel it is up there already, and has to stay
+ * inside it, or a press on a row would count as a press outside and close the panel.
+ */
+const underDock = (key: Element) => key.closest('[data-watch-bar="music"]') !== null && key.closest('[data-bar-more-panel]') === null;
+
+/** A bar key's list, over the key, lifted to the top layer where `lifted` says so. */
+function KeyList({ anchor, lifted, children }: { anchor: RefObject<HTMLElement | null>; lifted: boolean; children: ReactNode }) {
+  if (!lifted) return children;
+  return (
+    <AboveAnchor anchor={anchor} side="right" className="frame bg-ink-plate p-1 text-label text-sun">
+      {children}
+    </AboveAnchor>
+  );
+}
+
+/**
  * QUALITY: what the player on the stage can be asked for (playable.ts), in a little list over the key. Not
  * drawn while there is nothing to choose - a plain file has one quality, and some sites will not let a video
  * be changed.
@@ -100,6 +118,8 @@ export function QualityKey({ source }: { source: QualityControl | null }) {
   const [, heard] = useState(0);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLSpanElement>(null);
+  const listRef = useRef<HTMLSpanElement>(null);
+  const [lifted, setLifted] = useState(false);
 
   useEffect(() => {
     if (source === null) return;
@@ -121,7 +141,8 @@ export function QualityKey({ source }: { source: QualityControl | null }) {
   useEffect(() => {
     if (!open) return;
     const away = (event: PointerEvent) => {
-      if (boxRef.current !== null && !boxRef.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (boxRef.current !== null && !boxRef.current.contains(target) && listRef.current?.contains(target) !== true) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
@@ -141,30 +162,32 @@ export function QualityKey({ source }: { source: QualityControl | null }) {
     <span ref={boxRef} className="relative shrink-0">
       {/* The mark most players wear (Luke, 2026-11-17: "pip should also by symbolised as well as the quality button"); the choice
           in force is said in its name and tooltip, and marked in the list. */}
-      <button type="button" className={PLATE_ON_BLACK} aria-haspopup="menu" aria-expanded={open} aria-label={`Quality: ${label}`} title={`Quality: ${label}`} {...explain('Opens the picture quality choices for this video.', 'Lower quality loads faster on a slow connection; AUTO picks for you. Only your screen changes.')} onClick={() => setOpen((value) => !value)} data-watch-quality={current}>
+      <button type="button" className={PLATE_ON_BLACK} aria-haspopup="menu" aria-expanded={open} aria-label={`Quality: ${label}`} title={`Quality: ${label}`} {...explain('Opens the picture quality choices for this video.', 'Lower quality loads faster on a slow connection; AUTO picks for you. Only your screen changes.')} onClick={(event) => { setLifted(underDock(event.currentTarget)); setOpen((value) => !value); }} data-watch-quality={current}>
         {`[ ${ROOM_QUALITY_MARK} ▴ ]`}
       </button>
       {open ? (
         // Over the key, so opening it moves nothing on the bar.
-        <span role="menu" aria-label="Quality" className="absolute bottom-full right-0 z-30 mb-1 flex min-w-24 flex-col frame bg-ink-plate p-1">
-          {choices.map((choice) => (
-            <button
-              key={choice.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={choice.id === current}
-              className={`${PLATE_ON_BLACK} text-left`}
-              {...explain(choice.id === AUTO_QUALITY ? 'Lets the player pick the quality for your connection.' : `Plays this video at ${choice.label}.`, 'Only your screen changes.')}
-              onClick={() => {
-                preferredLabel = choice.id === AUTO_QUALITY ? null : choice.label;
-                source.setQuality(choice.id);
-                setOpen(false);
-              }}
-            >
-              {choice.id === current ? `▶ ${choice.label}` : `  ${choice.label}`}
-            </button>
-          ))}
-        </span>
+        <KeyList anchor={boxRef} lifted={lifted}>
+          <span ref={listRef} role="menu" aria-label="Quality" className={lifted ? 'flex min-w-24 flex-col' : 'absolute bottom-full right-0 z-30 mb-1 flex min-w-24 flex-col frame bg-ink-plate p-1'}>
+            {choices.map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={choice.id === current}
+                className={`${PLATE_ON_BLACK} text-left`}
+                {...explain(choice.id === AUTO_QUALITY ? 'Lets the player pick the quality for your connection.' : `Plays this video at ${choice.label}.`, 'Only your screen changes.')}
+                onClick={() => {
+                  preferredLabel = choice.id === AUTO_QUALITY ? null : choice.label;
+                  source.setQuality(choice.id);
+                  setOpen(false);
+                }}
+              >
+                {choice.id === current ? `▶ ${choice.label}` : `  ${choice.label}`}
+              </button>
+            ))}
+          </span>
+        </KeyList>
       ) : null}
     </span>
   );
@@ -267,6 +290,8 @@ export function SubsKey({
   const [, heard] = useState(0);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLSpanElement>(null);
+  const listRef = useRef<HTMLSpanElement>(null);
+  const [lifted, setLifted] = useState(false);
 
   useEffect(() => {
     if (source === null) return;
@@ -280,7 +305,8 @@ export function SubsKey({
   useEffect(() => {
     if (!open) return;
     const away = (event: PointerEvent) => {
-      if (boxRef.current !== null && !boxRef.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (boxRef.current !== null && !boxRef.current.contains(target) && listRef.current?.contains(target) !== true) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
@@ -328,47 +354,53 @@ export function SubsKey({
         aria-label={`Subtitles: ${name}`}
         title="Subtitles"
         {...explain('Opens the subtitle choices for this video.', 'Each viewer picks their own; nothing is shared with the room.')}
-        onClick={() => setOpen((value) => !value)}
+        onClick={(event) => {
+          setLifted(underDock(event.currentTarget));
+          setOpen((value) => !value);
+        }}
         data-watch-subs={current ?? 'off'}
       >
         [ SUBS:{' '}
         {showing !== null && showing.language !== null ? <LanguageFlag tag={showing.language} subtitles onBar /> : <span>{showing === null ? 'OFF' : name}</span>} ▾ ]
       </button>
       {open ? (
-        <span
-          role="menu"
-          aria-label="Subtitles"
-          className="absolute bottom-full right-0 z-30 mb-1 flex max-h-72 min-w-48 flex-col overflow-y-auto frame bg-ink-plate p-1 max-sm:left-0 max-sm:max-h-[60vh]"
-          data-watch-subs-menu
-        >
-          {[null, ...tracks].map((track) => {
-            const on = (track?.id ?? null) === current;
-            return (
-              <button
-                key={track?.id ?? 'off'}
-                type="button"
-                role="menuitemradio"
-                aria-checked={on}
-                className={`${on ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} flex items-center gap-1.5 text-left max-sm:min-h-tap`}
-                onClick={() => pick(track)}
-                data-subs-choice={track?.id ?? 'off'}
-                {...explain(track === null ? 'Turns the subtitles off.' : `Shows the ${subtitleName(track)} subtitles.`, track?.picture === true ? 'These are pictures of words: the server may have to redraw the video for them, and it can stutter.' : 'Only on your screen.')}
-              >
-                {track === null ? (
-                  'OFF'
-                ) : (
-                  <>
-                    {track.language !== null ? <LanguageFlag tag={track.language} subtitles onBar={!on} /> : null}
-                    <span>{subtitleName(track)}</span>
-                    {/* A server's two in one language are told apart: SDH, FORCED, PICTURE, else the file's own title. */}
-                    {track.note ? <span>{track.note}</span> : track.picture !== undefined && tracks.filter((each) => subtitleName(each) === subtitleName(track)).length > 1 ? <span>{track.label.toUpperCase()}</span> : null}
-                    {track.auto ? <span>AUTO</span> : null}
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </span>
+        <KeyList anchor={boxRef} lifted={lifted}>
+          <span
+            ref={listRef}
+            role="menu"
+            aria-label="Subtitles"
+            className={lifted ? 'flex max-h-72 min-w-48 flex-col overflow-y-auto' : 'absolute bottom-full right-0 z-30 mb-1 flex max-h-72 min-w-48 flex-col overflow-y-auto frame bg-ink-plate p-1 max-sm:left-0 max-sm:max-h-[60vh]'}
+            data-watch-subs-menu
+          >
+            {[null, ...tracks].map((track) => {
+              const on = (track?.id ?? null) === current;
+              return (
+                <button
+                  key={track?.id ?? 'off'}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={on}
+                  className={`${on ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} flex items-center gap-1.5 text-left max-sm:min-h-tap`}
+                  onClick={() => pick(track)}
+                  data-subs-choice={track?.id ?? 'off'}
+                  {...explain(track === null ? 'Turns the subtitles off.' : `Shows the ${subtitleName(track)} subtitles.`, track?.picture === true ? 'These are pictures of words: the server may have to redraw the video for them, and it can stutter.' : 'Only on your screen.')}
+                >
+                  {track === null ? (
+                    'OFF'
+                  ) : (
+                    <>
+                      {track.language !== null ? <LanguageFlag tag={track.language} subtitles onBar={!on} /> : null}
+                      <span>{subtitleName(track)}</span>
+                      {/* A server's two in one language are told apart: SDH, FORCED, PICTURE, else the file's own title. */}
+                      {track.note ? <span>{track.note}</span> : track.picture !== undefined && tracks.filter((each) => subtitleName(each) === subtitleName(track)).length > 1 ? <span>{track.label.toUpperCase()}</span> : null}
+                      {track.auto ? <span>AUTO</span> : null}
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </span>
+        </KeyList>
       ) : null}
     </span>
   );
