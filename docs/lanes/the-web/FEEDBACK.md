@@ -1,5 +1,13 @@
 # Feedback
 
+## 25 December, 23:45Z: to the FIRST keeper: `same-for-all` comes to `main`: one join, and what the web at rest shows
+**1. The join.** `claude/same-for-all` 6b47ff202 (two people at one moment see one resting map, 0 cells apart) is READY and lands on `main` switched ON, if it proves. Against your round 11 it clashes in `cyclical/light-way.ts` and `cyclical/sim.ts` (tried dry). **As soon as it is on `main`, join `main`, once,** not before and not in pieces. Then `Temp/check-same-for-all.cjs` has to be green with the web's switch ON as well as off. In `sim.ts` its side is right for how a page at rest gets its view (`RESTS`, `restCam`), yours for everything the web draws.
+**2. The rule for the web at rest** (the coordinator): the view is **a true width in light-years, taken from the shared clock alone, never from the moment a page was opened.** So everybody sees the same piece, and sees it spread: the threads go past the edges while one watches, and come back. `RESTS` must not pull that view back to the whole. Where the web is off, `main`'s rule stays as it lands.
+**What that width is, isn't settled yet; don't write a number in.** 2 billion light-years can't be it: the map is that wide only at its widest, at minute 36 of the hour. By `spreadAt` it is 0.67 billion at minute 5, 1.14 at 12, 1.76 at 24, 0.81 at 48. A view of 2 billion would show 2.9 maps' width at minute 5, the whole hanging in the dark.
+So build it so: **the view is the smaller of two, the map as it is now and one width W** (one number in one place); both are functions of the clock alone. While the map is smaller than W one sees all of it, as today; from then on it grows past the edges.
+**For the choice,** once the join stands: stills at minutes 8, 12, 24, 36 and 48 for W = 0.67, 1.0 and 1.3 billion light-years, three columns, the web on, 1,200 wide. The coordinator says which.
+3. What rolls out, goes home or comes back goes to that same view: from W outward first the map, then the whole; the wheel's way in starts there. The words IN VIEW say it by themselves.
+
 ## 25 December, 23:16Z: TWO HANDS: read this first, it decides who you are (coordinator)
 The keeper of rounds 1 to 10 hasn't ended: at 23:10Z it pushed round 11's three joins (5ed724c29). **It stays the ONE hand that pushes `claude/the-web`.**
 **If you are the session that began at 23:16Z ("keeper 2"): you never push `claude/the-web`, whatever your first order says.** You check what the other joins, on a branch of your own, `claude/the-web-proof`, from 5ed724c29 and later from each of its newer pushes, and change no file of the site:
