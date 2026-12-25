@@ -1,0 +1,59 @@
+diff --git a/app/lib/backdrops/cyclical/dive.ts b/app/lib/backdrops/cyclical/dive.ts
+index a339c48da..425edf88f 100644
+--- a/app/lib/backdrops/cyclical/dive.ts
++++ b/app/lib/backdrops/cyclical/dive.ts
+@@ -11,7 +11,7 @@ import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrash
+ import { SEEING, seeThrough } from '../seeing/looking';
+ import { ON_WORLD_READING } from '../seeing/switch';
+ import { newPassage, passageBegins, passageFades, passageOver, type Passage } from '../seeing/passage';
+-import { hearthSeen } from '../starfieldplus/hearth-live';
++import { foldsAhead, hearthSeen } from '../starfieldplus/hearth-live';
+ import { seesNothing, wholeFrom } from '../starfieldplus/hearth-lens';
+ import { HEARTH } from '../starfieldplus/hearth';
+ import { waysAhead } from '../starfieldplus/ways-ahead';
+@@ -314,7 +314,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
+     resetPrefetch(a.pf);
+     a.px = Number.NaN;
+     // (NO HITCH: only the warm-up, once for the page, while the map is looked at: begun with the pointer's first touch, it all fell into the flight after the click.)
+-    if (!state.odd && env.still !== true && speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 0 && WARM.drawn < WARM.most) aheadNow(state, values, env, AHEAD_MS);
++    if (!state.odd && env.still !== true && speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 0 && (WARM.drawn < WARM.most || !foldsAhead())) aheadNow(state, values, env, AHEAD_MS);
+     return;
+   }
+   // Nothing is made ahead while the web is dragged or glides: those frames are all its own.
+@@ -362,7 +362,9 @@ const BESIDE = { own: 0, took: 0, most: 13, least: 2 };
+ /** The work of one picture that is not for it: what is asked for ahead, then the warm-up, for up to `ms`, less where the pictures themselves are heavy (NO HITCH). */
+ function aheadNow(state: OmegaState, values: Values, env: EngineEnv, ms: number, least = 1): void {
+   const from = CYCLICAL_CLOCK.perf();
+-  if (workAhead(Math.max(BESIDE.least, Math.min(ms, BESIDE.most - BESIDE.own)), CYCLICAL_CLOCK.perf, least)) warmUp(values, env, state.cosmos);
++  const done = workAhead(Math.max(BESIDE.least, Math.min(ms, BESIDE.most - BESIDE.own)), CYCLICAL_CLOCK.perf, least);
++  if (done) while (!foldsAhead() && CYCLICAL_CLOCK.perf() - from < ms);
++  if (done) warmUp(values, env, state.cosmos);
+   BESIDE.took += CYCLICAL_CLOCK.perf() - from;
+ }
+ /** Dot `dot`'s galaxy asked for ahead: its seed. */
+diff --git a/app/lib/backdrops/starfieldplus/hearth-live.ts b/app/lib/backdrops/starfieldplus/hearth-live.ts
+index 4278349ce..0b6563f2b 100644
+--- a/app/lib/backdrops/starfieldplus/hearth-live.ts
++++ b/app/lib/backdrops/starfieldplus/hearth-live.ts
+@@ -113,7 +113,6 @@ export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems:
+   look.map ??= withSuns(smooth, unitOf(kind, radius), made.systems);
+   waitsNow();
+   leavesNow();
+-  if (POSTS.on && kind === 'spiral') yield* readyFolds();
+   yield;
+   look.points ??= pointsOf(grains, unitOf(kind, radius));
+   if (!GLOW.on) return;
+@@ -121,6 +120,13 @@ export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems:
+   look.dots ??= dotsOf(grains, unitOf(kind, radius));
+ }
+ 
++let folding: Generator<void, void, void> | null = null, folded = false;
++/** GALAXY ARMS: the folds of its clouds, one pattern for the whole page, a piece of them: made while the map is looked at, never while a galaxy is waited for. Whether there is nothing left to make. */
++export function foldsAhead(): boolean {
++  if (!POSTS.on || folded || foldsMade() !== null) return true;
++  folded = (folding ??= readyFolds()).next().done === true;
++  return folded;
++}
+ /** Spiral `seed` is being made ahead: its gas may run. */
+ export function hearthAhead(kind: Kind, seed: number): void {
+   if (!HEARTH.on || kind !== 'spiral') return;

@@ -17,7 +17,7 @@ import { nothing } from '../../seeing/matter';
 import { onPage } from '../on-page';
 import { seeded } from '../universe';
 import { layAir, tonesOf, type Ball } from './air';
-import { laidByKernel, turning } from './laying';
+import { laidByKernel, readyLaying, turning } from './laying';
 import { AFAR, insideAt, look, nearAt as nearsAt, newTold, OWN, paleAt, type Phase } from './march';
 import type { Volume } from './volume';
 
@@ -46,6 +46,8 @@ export type Tile = Frame & {
   readonly deep?: true;
   /** (Of the first of a picture made ahead: where its fine fire is, `firesIn`, the most of it first.) */
   readonly burns?: Uint32Array;
+  /** (Of the first of a picture met by the law: how worn it is from so far, `wearOf`, worked out by the helper for a cloud of such a size.) */
+  readonly worn?: { readonly size: number; readonly by: Float64Array };
 };
 /** WHICH WAYS A CLOUD IS MET IN (`march.ts` `Phase`) a look is to know: `near`: as a landscape before you; `inside`: as haze round you. Left out: as a thing in the sky, from wherever it is looked at. */
 export type Law = { readonly near: boolean; readonly inside: boolean; /** ...and a dark cloud the same two ways, by the galaxy's light alone. */ readonly dark?: boolean; /** Which of the clouds is open (`march.ts` `BALL_ROUND`): the page looks through what is right round you itself. */ readonly open?: number; /** How wide a cell of the screen is (its tangent; left out: as a dot of the picture). */ readonly cell?: number };
@@ -733,34 +735,37 @@ const wears = new WeakMap<readonly Tile[], Float64Array>();
  */
 export function wornBy(tiles: readonly Tile[], gone: number, size = 1): number {
   let mine = wears.get(tiles);
-  if (mine === undefined) {
-    const sums = new Float64Array(WORN.many + 1);
-    let all = 0;
-    // (Three depths of one frame, the nearest last: what is behind counts by what comes through. The sky's tiles each by itself. And of a frame made with some to spare, what the screen takes in.)
-    const deep = tiles[0]?.deep === true && tiles[0].plane > 0;
-    for (const f of deep ? [tiles[0]] : tiles) {
-      const step = Math.max(1, Math.round(f.w / (tiles[0].plane > 0 ? ASKS : 5)));
-      const [x0, y0] = tiles[0].plane === DEPTHS_WITHIN ? [Math.round(f.w * 0.15), Math.round(f.h * 0.15)] : [step >> 1, step >> 1];
-      for (let y = y0; y < f.h - (y0 >> 1); y += step) for (let x = x0; x < f.w - (x0 >> 1); x += step) {
-        let left = 1;
-        const o = y * f.w + x;
-        for (let n = deep ? tiles.length - 1 : 0; n >= 0; n -= 1) {
-          const t = deep ? tiles[n] : f;
-          const [ink, hides] = [deep ? t.under[o] : t.over[o], (t.over[o] >>> 24) / 255];
-          const much = left * Math.max(hides, Math.max(ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255) / 255);
-          left *= 1 - hides;
-          if (much <= 0) continue;
-          all += much;
-          const near = nearAt(t, x, y) * size;
-          for (let q = 1; q <= WORN.many; q += 1) sums[q] += much * Math.min(1, q * WORN.step * near);
-        }
-      }
-    }
-    wears.set(tiles, (mine = all > 0 ? sums.map((v) => v / all) : sums.map((_, q) => Math.min(1, q * WORN.step))));
-  }
+  // (The helper sends it along: it is some milliseconds, and was worked out here in the very picture a new one came.)
+  if (mine === undefined) wears.set(tiles, (mine = tiles[0]?.worn?.size === size ? tiles[0].worn.by : wearOf(tiles, size)));
   const at = Math.min(WORN.many - 0.001, gone / WORN.step);
   const n = Math.floor(at);
   return mine[n] + (mine[n + 1] - mine[n]) * (at - n);
+}
+/** ...for every so long a way (`WORN`). */
+export function wearOf(tiles: readonly Tile[], size: number): Float64Array {
+  const sums = new Float64Array(WORN.many + 1);
+  let all = 0;
+  // (Three depths of one frame, the nearest last: what is behind counts by what comes through. The sky's tiles each by itself. And of a frame made with some to spare, what the screen takes in.)
+  const deep = tiles[0]?.deep === true && tiles[0].plane > 0;
+  for (const f of deep ? [tiles[0]] : tiles) {
+    const step = Math.max(1, Math.round(f.w / (tiles[0].plane > 0 ? ASKS : 5)));
+    const [x0, y0] = tiles[0].plane === DEPTHS_WITHIN ? [Math.round(f.w * 0.15), Math.round(f.h * 0.15)] : [step >> 1, step >> 1];
+    for (let y = y0; y < f.h - (y0 >> 1); y += step) for (let x = x0; x < f.w - (x0 >> 1); x += step) {
+      let left = 1;
+      const o = y * f.w + x;
+      for (let n = deep ? tiles.length - 1 : 0; n >= 0; n -= 1) {
+        const t = deep ? tiles[n] : f;
+        const [ink, hides] = [deep ? t.under[o] : t.over[o], (t.over[o] >>> 24) / 255];
+        const much = left * Math.max(hides, Math.max(ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255) / 255);
+        left *= 1 - hides;
+        if (much <= 0) continue;
+        all += much;
+        const near = nearAt(t, x, y) * size;
+        for (let q = 1; q <= WORN.many; q += 1) sums[q] += much * Math.min(1, q * WORN.step * near);
+      }
+    }
+  }
+  return all > 0 ? sums.map((v) => v / all) : sums.map((_, q) => Math.min(1, q * WORN.step));
 }
 /** The place of a cell in the kept picture, as `placed` leaves it: which tile (-1: none), and how far across and up it, in dots. */
 let putK = -1;
@@ -1220,6 +1225,8 @@ let others = new Int32Array(0);
 /** (`level` tones of a colour whose brightest part is `top`: by so much each of its parts, in 65536ths.) */
 const LIFTS = Float64Array.from({ length: (INK.tones + 1) * 256 }, (_, n) => ((n >> 8) * 255) / (INK.tones * Math.max(1, n & 255)));
 const SCATTER = { which: WHICH, asideX: ASIDE_X, asideY: ASIDE_Y, bayer: BAYER };
+/** The kernel that lays them, there before it is needed (`laying.ts` `readyLaying`): one thing a call, false once it is. */
+export const readyDepths = (w: number, h: number): boolean => readyLaying(w, h, SCATTER);
 /** A picture kept in depths, laid: each depth where its own gas is seen from here, the farthest first; and only what they come to is made into the page's tones, by the same dither as any picture. */
 const layDeep = (sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first: number, every: number, how: Laid): number => layBetween(sheet, w, h, c, { tiles, x: ex, y: ey, z: ez }, null, 0, least, most, first, every, how);
 /** The same of one on its way into another, `much` of it the other already: mixed while they are light still, and made into tones once. */

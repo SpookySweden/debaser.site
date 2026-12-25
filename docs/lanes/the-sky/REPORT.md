@@ -5,19 +5,39 @@ Branch `claude/the-sky`. It builds nothing of its own; it joins. Every switch is
 **One look at all of it:** `rides/12-near-ways-3-everything-on/`, every switch of the sky on, from the web to a river: 132 stills. (`rides/9-everything-on/` is the same ride before the near ways' third round.)
 
 ## First, what isn't right
-1. **The near ways' snow is gone; three small things are left of it** (ridden at `82af0d185`, `rides/12-near-ways-3-everything-on/`). Until then 59 to 100 cells of 100 were lit from the last suns to the world and some 40 of 255 changed at each roll; now it is 5 to 70, black between, and 1 to 15 change.
+1. **The near ways' snow is gone; two small things are left of it** (ridden at `82af0d185`, `rides/12-near-ways-3-everything-on/`). Until then 59 to 100 cells of 100 were lit from the last suns to the world and some 40 of 255 changed at each roll; now it is 5 to 70, black between, and 1 to 15 change.
    - Stills 86 to 97: the galaxy's band ends to the right in **a ragged, upright edge** (94 and 95 most), beyond which there is black sky.
    - Stills 81 to 91: the disc of dust seen from inside still lies as red grain over more than half of the picture.
-   - Its claim 6 is red on its own branch too, in the same numbers: a world's mean colour changes by 14 of 255 between 3 and 8 cells across, where 12 are allowed.
-   Not ridden again since: `rides/6-all-on-through-a-cloud/`, where the band's points stood in front of a cloud's thin places as yellow grain and the blue haze went in one roll (58 to 59). The lane has a new claim (24) for the first.
-2. **From the arms to the first sun nothing is black any more** (since join 14; it was 6 to 9 rolls). What is left there: a grown galaxy is dim from 5,100 to 2,000 light-years off (light 1.2 to 1.9 of 255, two rolls under two thirds of the one before: 0.52 and 0.63), and the young one has one roll at 0.64, 2,900 off: the sun's own height still counts for about half there, so one looks 35 to 41 degrees down. The arms' lane has a try for it (`evenly(0.06, 0.5, away)`), not made.
-3. **With the arms on, the door to a galaxy may hold.** The seventeen rides without them went in at the 24th roll, on a busy machine or an idle one. With them it is 25 to 27 rolls, up to two of them with nothing changing; with the torn galaxy on as well 31 once, six of them standing still, and 27 the next time. The torn galaxy alone goes in at the 24th, none standing still, so it is the arms: their clouds and suns are made before the galaxy opens. Nobody sees why the wheel does nothing. On a rented machine; on a quicker one it will be less.
+2. **The dark stretch from the arms to the first sun is cured** (below), but for a dip round 2,900 light-years off (young: 15.8, then 10.1), an old galaxy that is dim all the way (1 to 3 of 255), and **a small galaxy, where one still looks 76 degrees down** at a sun under it and has 0.6 to 1.7 of light. The lower path is a spiral's alone (`posts.ts` `hasWay`); the same law wants to hold there. The arms' lane.
+3. **With the arms on, the door to a galaxy holds, till one line is moved.** Found, and tried: "The door", below. The arms don't go on before it is written.
 4. **Without the near ways the ride doesn't end at the same world every time:** the wheel or the key takes up whichever world stands there in that second (a gas world, a yellow one, the sun itself). So only the stretch from the galaxy to the suns can be laid still by still beside the last; for the clouds a second ride was made, into a star-birth cloud.
 5. **In a gas world the ball changes its look before one's eyes:** its air takes some seconds to grow, so the first still at it (122) has today's stripes and the next the new belts. The lane says so itself.
 6. **Rolls 8 to 28 of the ride are nearly black** (0.3 to 2.4 cells of 100 lit): from the web to the galaxy. That is `main`.
-7. No speed was judged here: a rented machine. Both lanes' own reports say 600 x 323 is over the bar, `gas-world` and `near-ways` each by itself; nobody has timed them together.
+7. No speed is judged here for a visitor: a rented machine. One thing was timed, since the arms are now drawn some four rolls longer beside the band, in plain Node, in one thread (`Temp/the-sky/over-time.cjs`): (being timed as this is pushed)
+8. **Hidden faults the lanes' checks don't see:** the gas world's planted fault `leap` (its claim 6) isn't caught, on its own branch either. True worlds' first claim is red here since the near ways' third round: it holds the pictures against the near ways as they were at its joining, and they have moved on.
 
-## The darkest stretch, settled (feedback of 18:09Z)
+## The darkest stretch, settled (feedback of 18:09Z), and done
+**Done in this push:** the cure is in, by `claude/galaxy-judge-2-1225` (`f95b9264f`), and light-stays is out, by the list below; off is `main` after it (588 pictures). **For `near-ways`: its part `seam` may go now,** in a galaxy with arms, as listed.
+
+Ridden again on the joined line, light by light-years from the sun, the same suns (`rides/15-the-dark-stretch-cured/`):
+
+| Young | 4,560 | 2,920 | 1,870 | 1,190 | 760 | 570 | 380 | 235 | 147 | 57 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| | 18.5 | 10.1 | 20.0 | 17.1 | 16.0 | 14.5 | 12.1 | 9.5 | 7.6 | 7.3 |
+
+| | 5,100 | 3,200 | 2,000 | 1,250 | 780 | 490 | 305 | 190 | 120 | 56 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Grown | 1.9 | 1.2 | 1.5 | 2.3 | 3.0 | 3.2 | 3.3 | 3.6 | 3.7 | 3.9 |
+| Old | 2.0 | 1.1 | 1.3 | 1.9 | 2.3 | 2.5 | 2.5 | 2.9 | 3.1 | 3.2 |
+
+| Small | 5,760 | 4,000 | 2,510 | 1,570 | 980 | 610 | 380 | 240 | 150 | 93 | 61 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| | 1.6 | 1.4 | 1.2 | 1.2 | 1.2 | 1.3 | 1.4 | 1.7 | 1.5 | 0.9 | 0.6 |
+
+No black roll in the first three. Weaker than in the trial before the arms' five mends: the grown one's 1.9 at 5,100, where it had 5.4: its rose cloud there is fainter now.
+
+**What follows is the finding as it was written, before the cure went in.**
+
 **The arms have the picture, and hand it to the near sky. `claude/galaxy-arms` writes what is missing: four numbers and half a line. Light-stays goes out altogether; of the near ways only their own hand-over goes.**
 
 Ridden on the built page, a still each roll once it has come to rest, the newest of all three (`9c39a805e`, `320a43235`, `6682dd554`), the same suns each time. Light is the mean over the page's own ground, of 255. Pictures: `rides/13-the-dark-stretch/young.webp`, `grown.webp`, `old.webp` (above: as the line is, everything on; below: with the cure). Every roll in numbers: the `.txt` files beside them.
@@ -60,6 +80,47 @@ Ridden on the built page, a still each roll once it has come to rest, the newest
 - `sky-band.ts`: `SEAM` and `seamAt` (from 0.21 to 0.065 radii); `near-ways.ts`: the part `seam`; `draw-last.ts` `stepSkyBand`: `want` is then `(1 - f.hearth) * (1 - f.wave)`. With the arms on it is that already, at every roll ridden, in a spiral and in a small galaxy.
 - **It stays for a giant galaxy,** which has no arms and no other cure. Not ridden here.
 - What hangs on it: `bandNow.seam` itself stays, for these ask it: `nebula/live.ts` (`outOfTheWay`, `blackThere`), `draw-systems.ts` (the sun ahead), `drawPassing`, `cyclical/road.ts` (levelling off). `levelledAt` in `posts.ts` goes by `PATH_ARMS.out` and so moves inward with it, as tried. Its claims 11 and 15 are measured without arms and have to be asked with them on.
+
+## The door into a galaxy (feedback of 18:43Z, 2): found, and tried
+**It isn't the arms' clouds or suns that are waited for. It is one line in `hearth-live.ts` `hearthSteps`:** `if (POSTS.on && kind === 'spiral') yield* readyFolds();`. The folds are one pattern of noise for the whole page, the same for every galaxy. That line makes them inside the making of the first galaxy gone to, and the door (`dive.ts` `dueStep`, `madeFor`) opens only when a galaxy is made. So the first door of a page waits for them, and no later one: the second time in went at the 23rd roll in every run.
+
+| Rolled straight in, a roll every 350 ms | Work asked of the page for that galaxy | The web at its nearest, till the galaxy is there |
+|---|---|---|
+| Arms off | 230 ms | 0.06 to 0.10 s |
+| Arms on | 1,150 ms | 0.43 and 0.73 s |
+| Arms on, three other jobs beside it | | 1.07 s |
+| Every switch on | | 0.84 s |
+| **Tried:** the folds made while the map is looked at, arms on | | **0.06 s** (a roll every 120 ms: 0.11) |
+| the same, three jobs beside it | | **0.13 s** |
+| the same, every switch on; and three jobs beside that | | **0.12 and 0.10 s** |
+
+One run each, the built page here (`Temp/the-sky/door.cjs`). The clouds and suns are asked for only once one is in (`throughNow`), and today's galaxy stands meanwhile: that is as it should be.
+**`claude/galaxy-judge-2-1225` writes it** (`mends/the-door-folds-made-ahead.patch`, tried, NOT in the line's code): the line goes out of `hearthSteps`; a piece of the folds is made in `aheadNow`, when no galaxy is wanted. If they aren't ready in time `hazeReady` makes them inside, as it does today. The six rolls once seen standing were runs with other work beside them and are the same wait; the torn galaxy adds nothing of its own.
+Not done: the claim asked for (no picture for longer than 0.2 s the same while the hand rolls; planted: the line put back). It belongs to the same hand.
+
+## How large the page grows (feedback of 17:39Z)
+**Far under the bar: at the most 0.11 GB more than `main`, where 0.5 is allowed. Going in and out again adds some 60 MB the second time, then it stands.**
+The plain built page, a running clock, one tab, mock data, 600 x 323, by the wheel to the same galaxy, `main` (`5fb165cdd`) beside it on this machine; `Temp/the-sky/memory.cjs`, not the script of 18:15Z (the same three numbers, read the same way; `main` stands at 0.3 GB here, 0.4 there). After a full clearing-up, MB: **the whole tab from outside** (the page's heap / all workers' with their lists).
+
+| | `main` | `ARMS` | `NEAR_WAYS` | both |
+|---|---|---|---|---|
+| The map, first | 162 (30/66) | 157 (31/67) | 165 (31/68) | 158 (31/68) |
+| 1st time: the galaxy whole | 193 (31/119) | 205 (32/124) | 204 (32/125) | 215 (31/127) |
+| among its arms | 304 (31/187) | 279 (32/184) | 342 (32/214) | 284 (32/211) |
+| at its sun | 270 (31/204) | 317 (32/228) | 317 (32/250) | 293 (32/225) |
+| at a world | 306 (31/242) | 313 (32/223) | 323 (32/254) | 293 (32/223) |
+| out on the map | 297 (31/242) | 209 (32/209) | 316 (32/255) | 292 (32/227) |
+| 2nd time: the galaxy whole | 299 (31/235) | 224 (32/143) | 333 (32/263) | 304 (32/234) |
+| among its arms | 360 (31/248) | 340 (32/197) | 362 (32/289) | 348 (32/276) |
+| at its sun | 325 (31/252) | 334 (32/244) | 349 (32/286) | 355 (32/284) |
+| at a world | 325 (31/258) | 332 (32/246) | 362 (32/291) | 365 (32/289) |
+| out on the map | 306 (30/248) | 226 (32/154) | 389 (32/293) | 353 (32/289) |
+| 3rd time out | 291 (30/242) | | | 352 (32/286) |
+| 4th time out | 300 (30/247) | | | 367 (32/293) |
+
+- The most it held for a moment, before clearing up: `main` 488, arms 432, near ways 659, both 680 (on the way in among the arms, when the band's sky is made).
+- What grows the second time is in the workers and comes with the near ways: the sky's own thread keeps some 40 to 60 MB more (the band's skies, by the look of when). It is inside the bar; if anyone wants it back, it is `near-ways`' to look at.
+- Not in it: the other switches; the graphics process (18 to 24 MB, no difference); a machine with a graphics card. "At a world" is not the same world in all of them: without the near ways the wheel takes up another each time. This was `a9527c9f7`, before the cure for the dark.
 
 ## The joins
 **1. Joined `claude/gas-world` (`83b4e1ab1`, 3 READY).** `rides/1-gas-world/`, beside `rides/0-main/`.
@@ -129,23 +190,30 @@ For 2 and 3 together: types and lint are green, and "all switches off is `main`"
 - Worse: the black before it is two rolls longer ("The darkest stretch").
 - Taken before READY because each of its points answers one of this line's. 24 of its 25 claims hold over the join; the other is its own.
 
-**14. Joined `claude/galaxy-judge-2-1225` (`f95b9264f`): the arms with the one cure for the dark; `claude/light-stays` is OUT in the same push,** by the list under "The darkest stretch, settled". `rides/14-the-arms-in-light-stays-out/`: `young.webp`, `grown.webp` (each roll from 60,000 light-years in, looked at one by one), the numbers in the `.txt` beside them. Everything on, the same suns as in ride 13.
-- Better: the way from the arms to the sun has a sky in every roll. The arms stay over the picture's upper edge till the band stands there. Light at 1,200, 950, 750, 570, 380 light-years off: young 16.7, 16.9, 15.5, 13.9, 11.2 (0.2, 0.1, 0.2, 0.4, 0.6 before); grown at 1,250, 780, 490, 300: 2.2, 2.8, 2.9, 2.7 (0.3 at each before).
-- Weaker: nothing that was there. Not cured: point 2 at the top.
-- All switches off: 0 pictures other than the line's before the join, cell for cell. That was held against the line itself, not against `main`, which comes in with the next push.
-- Green: types over the whole tree, tokens, all eight claims of the arms, `-hearth`, `-hearth-ways`, `-glow`, and the near ways' 26. **The suns' own check has two reds:** its claim 2 (young: 22 of 34,015 suns change by more than a twentieth in one roll, 0.075 at the most; the last change to `arms-suns.ts` is `near`, 0.088 to 0.04, in 41bce3bed: not proved to be the cause) and its claim 6, a time (over in 8 of 12 rows, with much other work beside it).
-- **For the near ways' lane: its `seam` may go now** (`SEAM`, `seamAt`, the part `seam`, as listed above), but for a giant galaxy, which has no arms.
-- Light-stays' own words and pictures (`docs/lanes/light-stays/`) stay as a record; no code, check or tool of it is left. Its switch is gone from `ride.cjs`, `memory.cjs` and `stretch.cjs` too.
+**14. Joined `claude/near-ways`' newest (`320a43235`, `4b7630a8c`), `claude/nebula-near` (`81f19a3e4`, 3 READY, and `e57c3b217`) and `claude/gas-world` (`42ae0b5da`, 4 READY).** (The ride over all of it is being made as this is pushed.)
+- Better: the gas world, by far. Before, at 110 to 113, a white ball stood in flat stairs and became another, pink one in one roll (49 of 255 changed); now its air is there from afar and one comes down over it into towers (`rides/14-gas-world-4/`, before in `before/`). The near ways' claim 6 is green now, all 25 are.
+- Worse: nothing on the way to a world. A lightning flash lights the whole picture for one roll (127), as it is meant.
+- Its measuring page (5 MB) and its films stay on its own branch.
 
-**15. Joined the newest `main`** (448a99441 is words alone after it). No clash. The eleven cyclical checks run again and, with every switch off, all their claims are green but for two times. The octree's race (`-nbody`) was lost once with much other work beside it, and won alone. `check-cyclical` allows 6 ms a picture: side by side, nothing else running, plain `main` was over once (6.54) and under once, this line over once (6.41) and under once. So that time is this rented machine's edge and nothing of the line's; everything else in it holds.
+**15. Joined `claude/galaxy-judge-2-1225` (`f95b9264f`) and took light-stays out.** `rides/15-the-dark-stretch-cured/`.
+- Better: the way from the arms to the sun, as above. All eight of the arms' claims hold here, and `check-omega-hearth`, `-hearth-ways`, `-glow` without the line that put light-stays aside.
+- Worse: nothing seen, but for the fainter rose cloud named above.
+- A second session made this same join by itself (`316b943bc`): its engine code is this one's, line for line, and its own ride of the young and the grown galaxy says the same (`rides/14-the-arms-in-light-stays-out/`). Both are in.
+- Light-stays' words and pictures (`docs/lanes/light-stays/`) stay as a record; no code, check or tool of it is left.
+
+**16. Joined the newest `main`,** and in the same push the two histories of this branch (this session's `316b943bc` and the first one's last push, `65b3cf1d6`): the engine's code was the same line for line, so nothing was chosen there. One clash, in a tool: `Temp/nebula-body/world.cjs` has both stopwatches (the nebula lane's `watch`, and `main`'s for every loader).
+- **The eleven cyclical checks that `main` has mended, every switch off:** all their claims are green but for two times. The octree's race (`-nbody`) was lost once with much other work beside it, and won alone. `check-cyclical` allows 6 ms a picture: with nothing else running, plain `main` was over once (6.54) and under once, this line over once (6.41) and under once. So that time is this rented machine's edge, nothing of the line's.
+- Also green over join 15: types, tokens, the arms' eight claims, `-hearth`, `-hearth-ways`, `-glow`, the near ways' 26.
+- **The suns' own check (`check-omega-arms-suns`) has two reds, for the arms' lane:** its claim 2 (young: 22 of 34,015 suns change by more than a twentieth in one roll, 0.075 at the most) and its claim 6, a time (over in 8 of 12 rows, with much other work beside it; it asks for a quiet machine). The last change to `arms-suns.ts` is `near`, 0.088 to 0.04, in 41bce3bed; it isn't proved to be the cause.
 
 **Checks over the line.** Two rounds on GitHub's computers, 320 and 330 checks, before and after the arms came in; eleven more can only be judged at home (`check-cyclical-dive`, `-true-colour`, `check-last-hand`, `check-build-trace`, `check-floating-player`, `check-fly-the-land`, `check-land-in-the-picture`, `check-owed-renders`, `check-starfieldplus-grand`, `-omega`, `check-terrain-shattered`). Types, lint, build and tokens are green. What was red, and whose:
 - **Mended here:** `check-structure` (a name `any` in the near ways' `road.ts` read as a type), `check-specimen` (the map's letters weren't on the specimen page), `check-omega-hearth` (it took light-stays to be on), and lines the near ways or true worlds rewrote, which `check-omega-true-sun`, `-glare`, `-readable-sky` and `-true-moons` look for by their text. Each planted fault is caught again.
-- **On `main` eleven checks tested nothing at all** (they crashed before their first claim); mended there, and in this line since join 15. `check-terrain-blue-noon`, `check-terrain-soft-landing` and `check-metre` are red there too, in the same words, and `check-world-afar` crashes there.
-- **The lanes' own:** the near ways' claim 6 (1 at the top), the suns' claim 1, `check-omega-posts` (8 above). `check-omega-arms-suns` can't run on GitHub's computers (no `playwright` there).
+- **On `main` as well:** eleven checks (`check-cyclical` and others) tested nothing at all till this evening, for their compiled files lay a folder deeper than they looked; `main` has mended that, and they run and are green here. `check-world-afar` still crashes, on `main` too. `check-metre`, `check-terrain-blue-noon` and `check-terrain-soft-landing` were red in the same words as on `main`.
+- **The lanes' own:** the suns' claim 1, and `check-omega-posts` (8 above), which asks for the old map. `check-omega-arms-suns` can't run on GitHub's computers (no `playwright` there).
+- **The last round, over 15:** (running as this is pushed; the gas world, the near ways and the arms by themselves are green.)
 
 ## Waiting
-- `claude/gas-world` 4.7 (`440e54e38`, not called READY yet): its own eleven claims are green at last, joined on a copy, being ridden.
+- For `claude/galaxy-judge-2-1225`: the door, and a small galaxy's view (above). For `claude/near-ways`: `seam` out.
 - `claude/galaxies-meet-map-2`, `claude/true-sizes-2`: never, by the feedback.
 - The mend of the torn cloud on `claude/nebula-look-1223-ec32a9`: on `main` already, whole.
 
@@ -154,6 +222,9 @@ For 2 and 3 together: types and lint are green, and "all switches off is `main`"
 |---|---|---|
 | `starfieldplus/system-dust.ts` `layFaint` | gas-world, near-ways | No text clash, a fault with both on: the band and the dust shone through a gas world's black night, because a black cell was taken for sky before the world was asked for. Now it is asked first; a tenth claim in the gas world's check holds it |
 | `nebula/kept.ts` `lay`, `hiddenAt` | nebula-near, `main` | `main` bends a kept picture no farther than it stays whole. A picture kept in depths is made ahead for where one will be, and each of its depths would be bent by itself: they are laid as they are, all others by `main`'s bend |
+| `Temp/check-omega-gas-way.cjs` | gas-world, this line | Its new claims 12 and 13 keep their numbers, this line's (no dust on its night) is 14 |
+| `draw-last.ts` | gas-world, light-stays | No afterglow with a gas world large before one; light-stays' line beside it is gone |
+| `draw-bodies.ts`, `step-visit.ts` | gas-world, true-worlds, arms | Both: the gas world is told its sky's ground and is as large as it truly is; the soft setting off near its clouds beside the lower path's own rules |
 | `cyclical/road.ts` `roadIn`, a pointer at rest | near-ways, nebula-near, arms | All three: a pointer that hasn't moved means what it meant, on the way to a cloud, on the way down, and now to a sun |
 | `nebula/live.ts` `drawNebulae` | near-ways, nebula-near | Both: the clouds' sheet now also tells how much of the even light behind it each place takes; then the grains and wisps of the clouds' own insides are laid as before |
 | `cyclical/road.ts` `roadIn` | near-ways, nebula-near | Both: first the landing at a cloud, then the long roll, which never acts on the way to a cloud. A turn of the view begun in the gulf ends as one goes to a cloud |

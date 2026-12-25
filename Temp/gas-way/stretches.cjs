@@ -1,6 +1,6 @@
 // @serial: measures speed. ONE STRETCH OF THE WAY in Chromium with the windows' real thread (`gas/rows.ts`), rolled in and out: today's page, the way as another copy has it, the way as here, a roll each in turns, a picture to a screen's own beat.
 //   node Temp/gas-way/stretches.cjs <ball|belts|streets|towers|from-to> [k p] [--old <the other copy>] [--rounds 3] [--size 600x323] [--profile: by the browser's own profiler, this copy alone: where the ms go]
-// ms a picture (step and drawing), middle / one in twenty / worst: of every picture; and by the work: each picture of the ride by its middle over the rounds (what else the machine did falls out). Under a minute.
+// ms a picture (step and drawing), middle / one in twenty / worst, and how many took over 35: of every picture; and by the work: each picture of the ride by its middle over the rounds (what else the machine did falls out). Under a minute.
 'use strict';
 setTimeout(() => process.exit(3), 170_000).unref();
 const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright');
@@ -48,7 +48,7 @@ function begin({ dyes, size, from, k, p, names }) {
   if (!profile) {
     await ride(rounds, true);
     const out = await page.evaluate(() => window.SIDES.map(({ took, places }) => ({ took, each: Object.values(places).map((a) => a.sort((x, y) => x - y)[a.length >> 1]) }))); await browser.close();
-    for (const [n, s] of out.entries()) console.log(`${what.padEnd(8)} HOME ${k} ${p}  ${said[n].padEnd(16)} every picture ${say(s.took)}    by the work ${say(s.each)}`);
+    for (const [n, s] of out.entries()) console.log(`${what.padEnd(8)} HOME ${k} ${p}  ${said[n].padEnd(16)} every picture ${say(s.took)}    by the work ${say(s.each)}    over 35 ms: ${s.took.filter((ms) => ms > 35).length} of ${s.took.length}`);
     return;
   }
   const cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start'); await ride(2, true);

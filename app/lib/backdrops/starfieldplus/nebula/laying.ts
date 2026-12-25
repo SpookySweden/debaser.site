@@ -79,6 +79,17 @@ function roomFor(w: number, h: number, scatter: Scatter): Room | null {
   }
   return room;
 }
+/** The kernel and its room, before the first picture needs them: getting them took that one some ten milliseconds. One thing a call, so no picture has both; false: there is nothing left to do. */
+export function readyLaying(w: number, h: number, scatter: Scatter): boolean {
+  if (!LAYS.kernel || made === null || (room !== null && room.w === w && room.h === h)) return false;
+  if (made !== undefined) return roomFor(w, h, scatter) !== null;
+  try {
+    made = new WebAssembly.Module(Uint8Array.from(atob(LAYING), (c) => c.charCodeAt(0)));
+  } catch {
+    made = null;
+  }
+  return true;
+}
 const longOf = (t: Tile): number => ((t.w * t.h * 5 + 15) & ~15) + ((t.near.byteLength + 15) & ~15);
 /** A place in the pool. */
 function placeOf(r: Room, long: number): number {

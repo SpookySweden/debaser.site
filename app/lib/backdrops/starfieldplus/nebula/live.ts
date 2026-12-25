@@ -27,7 +27,7 @@ import { NIGHT, farNow } from '../faraway';
 import { bandNow } from '../sky-band';
 import { NEAR_WAYS } from '../near-ways';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, readyDepths, shownAt, TILE_REACH, turnInto, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { expOf, insideAt, nearAt, OWN, paleAt } from './march';
 import { grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
@@ -831,6 +831,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   shares.told = drawn > 0 && !held.bare && NEAR_WAYS.on && NEAR_WAYS.band;
   if (shares.told && shares.gone.length !== size) shares.gone = new Uint8Array(size);
   if (drawn > 0 && !held.bare) putSheet(pixels, sheet, shares.told ? shares.gone : null, w);
+  // (On the way to a cloud that is looked through: the kernel is made in pictures that have nothing of it to lay yet.)
+  if (anyMet() && [...clouds.values()].some((c) => goesIn(c) && (c.softly || c.soft !== null))) readyDepths(w, h);
   const about = round.shown?.a.open ?? null;
   if (MET.inside && about === null && warms < TIMES) for (const c of clouds.values()) if (c.air !== null) {
     warmed(c.air.air, (warms += 1), WHICH);
