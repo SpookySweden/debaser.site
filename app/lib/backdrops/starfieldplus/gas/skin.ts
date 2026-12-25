@@ -92,16 +92,19 @@ const OWN = [0, 0.4, 0.75, 1];
 /**
  * What tone the tops are at a place, seen from over them: a low sheet and a high one, each in streets along the wind (`streets.ts`), the high one closing evenly from a belt, where but a few
  * streets of it lie, to a calm zone, where but a few gaps are left. No step and no crust: a belt's edge is where the streets thin out. The streets are bent as the grown ice lies.
+ * (`s0`: the whole fields, `fieldAt`.)
  */
-function topOver(l: number, x: number, y: number, ice: number, thread: number): number {
+function topOver(l: number, x: number, y: number, ice: number, thread: number, s0: number): number {
   const { lie, heaps } = streets(), wy = y + (ice - 128) * 0.014;
   // (Three sizes, each from the halving that fits this level: whole fields where the high sheet closes or opens, a street some ten squares long, and the swellings it is heaped of.)
-  const s0 = street(lie, Math.max(0, 1 - l), x * 2.3 + 170, wy * 3.1 + 60) - 128, s1 = street(lie, Math.max(0, 3 - l), x * 9, wy * 12) - 128, s2 = street(heaps, Math.max(0, 5 - l), x * 34 + 91, wy * 56 + 37) - 128;
+  const s1 = street(lie, Math.max(0, 3 - l), x * 9, wy * 12) - 128, s2 = street(heaps, Math.max(0, 5 - l), x * 34 + 91, wy * 56 + 37) - 128;
   const c = Math.min(1, Math.max(0, ((ice - 122) * 0.95 + s0 * 0.75 + s1 * 0.8 + s2 * 0.3 + (thread - 128) * 0.5) / 170 + 0.5)), high = c * c * (3 - 2 * c);
   const low = 50 + ice * 0.2 + s0 * 0.16 + s1 * 0.2, top = 136 + ice * 0.3 + s2 * 0.3;
   const tone = low + (top - low) * high, own = OWN[Math.min(3, l)], out = tone * own + (ice * 0.86 + 14 + (thread - 128) * 0.42) * (1 - own);
   return out < 0 ? 0 : out > 255 ? 255 : out;
 }
+/** How far the high sheet closes over a whole field (128: neither way). Broad enough to be asked at every eighth square of a level. */
+const fieldAt = (x: number, y: number): number => street(streets().lie, 0, x * 2.3 + 170, y * 3.1 + 60) - 128;
 /** The streets at a place of their square (in its finest cells), from its halving `mip`, evenly between four of its cells. */
 function street(all: Uint8Array[], mip: number, x: number, y: number): number {
   const m = all[mip], n = STREET >> mip, k = 1 / (1 << mip), px = x * k - 0.5, py = y * k - 0.5, xi = Math.floor(px), yi = Math.floor(py), fx = px - xi, fy = py - yi, a = (yi & (n - 1)) * n, b = ((yi + 1) & (n - 1)) * n, l = xi & (n - 1), r = (xi + 1) & (n - 1);
@@ -123,6 +126,7 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
   const ja2 = (Math.floor(y * a1 * 3.1 + a * 0.37) & (a - 1)) * a, jb2 = (Math.floor(y * b1 * 1.2 + b * 0.61) & (b - 1)) * b;
   // (Its ice is grained as seen from afar; from near a deck is smooth, and only its edge curls.)
   const rough = l < 1 ? 0.24 : l < 2 ? 0.19 : 0.13;
+  let field = 0, fields = 0;
   for (let n = 0; n < many; n += 1) {
     const col = from + n;
     const x = (col + 0.5) * k - 0.5;
@@ -142,7 +146,10 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
     const dust = cells[p + 1] * w0 + cells[q + 1] * w1 + cells[p + down + 1] * w2 + cells[q + down + 1] * w3;
     const whirl = cells[p + 2] * w0 + cells[q + 2] * w1 + cells[p + down + 2] * w2 + cells[q + down + 2] * w3;
     const thread = cells[p + 3] * w0 + cells[q + 3] * w1 + cells[p + down + 3] * w2 + cells[q + down + 3] * w3;
-    if (tops !== null) tops[(at >> 2) + (col & mask)] = topOver(l, x, y, ice, thread);
+    if (tops !== null) {
+      if (n === 0 || (col & 7) === 0) { const c = col & ~7; field = fieldAt((c + 0.5) * k - 0.5, y); fields = (fieldAt((c + 8.5) * k - 0.5, y) - field) / 8; }
+      tops[(at >> 2) + (col & mask)] = topOver(l, x, y, ice, thread, field + fields * (col & 7));
+    }
     // (The finer the curl, the lower it stands; and calm ice is smoother than a belt that is torn open.)
     const torn = 0.55 + 0.45 * Math.max(0, 1 - Math.abs(ice - 120) / 130);
     // (And the great curls come in clumps, not all over.)

@@ -7,13 +7,15 @@
  *  5. IN AND OUT AGAIN is the same picture, the clock held.
  *  6. NO LEAP: rolled in and out ten rolls a second, no one picture changes by far more than those before and after it, and none by more than 36 of 255 on the whole (today 22; out through the cloud tops 32).
  *  7. THE SAME WORLD FOR EVERYBODY: the grown air has a fixed sum, and no built-in sine is in the files that grow it.
+ *  8. CLOUD, NOT ROCK: from over a belt's edge the light changes more across the wind than along it (streets), and no field of small hard spots stands there.
+ *  9. NO BRIGHT SPECKS where two clouds meet: light comes through a thin rim only where there is air behind it.
  * Run: npm run checks -- --only check-omega-gas-way     Plants: node Temp/check-omega-gas-way.cjs --plants
  */
 'use strict';
 setTimeout(() => process.exit(3), 6 * 60_000).unref();
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync, spawn } = require('node:child_process');
 const PLANT = process.env.GAS_PLANT ?? '', ROOT = path.join(__dirname, '..'), BASE = '3faef4abda6ecd6b7ee68d63eda46dd123bff69d';
-const PLANTS = { 1: 'off', 2: 'drawer', 3: 'stair', 4: 'belts', 5: 'back', 6: 'leap', 7: 'sine' };
+const PLANTS = { 1: 'off', 2: 'drawer', 3: 'stair', 4: 'belts', 5: 'back', 6: 'leap', 7: 'sine', 8: 'crust', 9: 'specks' };
 if (process.argv.includes('--plants')) {
   // (Side by side, four at a time.)
   const list = Object.entries(PLANTS); let bad = 0, at = 0;
@@ -68,7 +70,7 @@ if (wants(1)) {
 
 WAY.GAS_WAY.on = true;
 const w = P.open(W, H), state = world.follow(w, k, p), px = new Uint32Array(W * H);
-if (only !== '1' && only !== '4' && only !== '7') P.ready(state, k, p);
+if (!['1', '4', '7', '8', '9'].includes(only)) P.ready(state, k, p);
 const pics = (n) => { for (let i = 0; i < n; i += 1) { world.run(w, state, 1); P.draw(w, state, px); } };
 
 if (wants(2)) {
@@ -82,6 +84,30 @@ if (wants(2)) {
   for (const way of ['zoom-in', 'zoom-out']) for (let r = 0; r < 38; r += 1) { P.act(w, state, way); for (let i = 0; i < 5; i += 1) { if (PLANT === 'drawer' && r === 20) WAY.GAS_WAY.on = false; pics(1); WAY.GAS_WAY.on = true; pictures += 1; } if (state.visit.zoom >= 0.8 && way === 'zoom-out') break; }
   must(2, seen.length === 0 && ours === pictures, `one drawer from ball to dark and back: ours ${ours} times in ${pictures} pictures, others ${seen.length} (${[...new Set(seen)]})`);
   D.drawGas = was;
+}
+if (wants(8) || wants(9)) {
+  // (Planted: the files as they were before this was mended, `4f166b20b`.)
+  let kitOf = K;
+  if (PLANT === 'crust' || PLANT === 'specks') {
+    const dir = path.join(os.tmpdir(), 'gas-way-crust');
+    if (!fs.existsSync(path.join(dir, 'node_modules'))) { fs.mkdirSync(dir, { recursive: true }); execFileSync('bash', ['-c', `git -C "${ROOT}" archive 4f166b20b app/lib Temp/gas-way Temp/omega-crowd/portrait-kit.cjs | tar x -C "${dir}"`]); fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules')); }
+    kitOf = require(path.join(dir, 'Temp/gas-way/kit.cjs'));
+  }
+  const view = (seed, turn, kind, lat, lon, height, ring) => kitOf.still(600, 323, { seed, turn, kind, lat, at: kitOf.atLon(lat, lon), ...(ring ? { view: { ring: [1.45, 2.3] } } : {}) }, height).px;
+  if (wants(8)) for (const [name, ...one] of [['a Jupiter', 23, 1, 'ammonia', -9, 2.4, 0.075], ['one with a ring', 7, 0.9, 'pale', -22, -0.8, 0.075, true]]) {
+    const px = view(...one), even = (x, y) => { let s = 0; for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) s += lum(px[(y + j) * 600 + x + i]); return s / 16; };
+    // (Under the ball's edge, in fours: how much the light changes along the wind, against across it; and how many small dark or light spots stand out on both sides.)
+    let along = 0, across = 0, spots = 0;
+    for (let y = 176; y < 312; y += 4) for (let x = 8; x < 588; x += 4) { const c = even(x, y), l = even(x - 4, y), r = even(x + 4, y); along += Math.abs(r - c); across += Math.abs(even(x, y + 4) - c); if ((c - l > 14 && c - r > 14) || (l - c > 14 && r - c > 14)) spots += 1; }
+    must(8, across / along > 2.1 && spots < 45, `${name}, over a belt's edge: the light changes ${(across / along).toFixed(2)} times as much across the wind as along it, ${spots} hard spots`);
+    if (process.env.SAY) console.log(name, (across / along).toFixed(2), spots);
+  }
+  if (wants(9)) {
+    const px = view(7, 0.9, 'pale', -22, -0.8, -0.0014, true); let bright = 0;
+    for (let y = 30; y < 165; y += 1) for (let x = 120; x < 300; x += 1) if (lum(px[y * 600 + x]) > 190) bright += 1;
+    must(9, bright < 450, `where clouds meet, ${bright} cells as bright as the open sky's rim`);
+    if (process.env.SAY) console.log('bright', bright);
+  }
 }
 if (wants(3)) {
   /** The longest straight edge in the picture's middle: neighbours whose tone (evened over 4 cells along the edge) steps by as much, at the same place, one row after another. */

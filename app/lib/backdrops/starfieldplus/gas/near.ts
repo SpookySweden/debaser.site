@@ -86,7 +86,7 @@ export function tendRing(s: NearSight, from: number, to: number, share: number, 
     if (PASS.part < 1 && ring.of === s.skin && ring.focal === s.focal) return;
     PASS.part = 1;
   }
-  if (whole || ring.done < 0 || !holds(ring, s, from, to, r0, r1)) { ring.wide = swift ? 5 : 1; begin(s, round, tall, from, to, r0, r1); }
+  if (whole || ring.done < 0 || !holds(ring, s, from, to, r0, r1)) { ring.wide = swift ? 3 : 1; begin(s, round, tall, from, to, r0, r1); }
   let left = whole ? Infinity : Math.ceil(((ring.c1 - ring.c0 + 1) / share) * (shown.of === null ? 2.5 : 1));
   RING.made = 0;
   // (The heads first, a sixth of them a picture; then the columns.)
@@ -411,7 +411,7 @@ function column(at: number): void {
       li = pLit[p] * (0.4 + 0.24 * clamp01(0.5 + 0.5 * (v + bv)) + 0.68 * clamp01(0.3 + faces * 0.85));
       // Light goes through where it is thin: a bright rim toward the sun, a paler edge all round.
       // (Only where there is air behind it: before another cloud a thin edge lets nothing through but that one's own dimness. Lit all the same it stood as a patch of bright specks where two clouds meet.)
-      const rim = 1 - w, thin = rim * rim * rim * clamp01((back[row] - far - 0.35) * 0.7);
+      const rim = 1 - w, thin = rim * rim * rim * clamp01((back[row] - far - 1) * 0.6);
       li += pLit[p] * thin * (0.22 + 0.75 * clamp01(sunAway * 0.9 + 0.35 * v + 0.3 * u * sunRight));
       li *= 0.66 + 0.46 * fold;
       tone = pIce[p] + v * 16 + fold * 22 - 14; dust = pDust[p];
