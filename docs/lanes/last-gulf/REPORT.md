@@ -4,6 +4,8 @@
 **Switch:** `LAST_GULF.on` in `app/lib/backdrops/starfieldplus/last-gulf.ts`, **off**. It works with the whole way in (`HOLE_FAR.way` 1) and draws nothing at any other length.
 **To look at:** eight stills, the bench left and this right (`still-06` to `still-72`); two films, TODAY beside NEW, in and out (`film-spiral.mp4`, `film-giant.mp4`, 45 s each).
 
+**Not marked ready, for one reason:** the brief asks for no picture over 16.7 ms on the laptop, and that can't be timed from here. One run there settles it (first point under "What isn't right"). A second session answered the same feedback: `TWO-SESSIONS.md`.
+
 ## After the feedback of 25 December, in its order
 1. **The middle of the road.** The young suns are bigger and brighter, the last forty-two have half as long a trail again, in blue-white dots that never run together into a line, and the galaxy's own clouds lose three quarters of their light while one is among them. **The old films were wrong about this:** the bench drew the clouds a page falls back on when it has no helper thread, full and grey, right behind the last suns. It now has the clouds the site draws; films and stills are new.
 2. **The gas is the same drawing now.** Measured on the clouds round about (`Temp/last-gulf/texture.cjs`): in a square of a cloud a fifth, a half or two thirds of the cells are lit, a lit one is about as bright in all of them, the rest is dark. The gas and the gold glow go by that: thin gas few dots, thick gas many, sixteen steps, some cells dark in the thickest.
@@ -50,7 +52,7 @@ Hold: the great ring (100 by 60 parsecs, 326 by 196 light-years: Molinari 2011),
 | Switched off | all 27 scenes, 1,604 pictures, STARFIELDPLUS's among them, cell for cell what `main` draws (`Temp/hole-far/same.cjs`), after joining with today's `main` |
 | The page as it is served | `Temp/last-gulf/built.cjs`: built, flown by the key and rolled out again, the threads made the gas, no error |
 | `npm run verify` | passes (in a fresh clone the page types must be made first: `npx next typegen`) |
-| The sky's other checks | **not run**: only the 27 scenes, the gulf's own check and `verify` |
+| The sky's other checks | 34 that touch the changed files, switch off: 33 green. `starfieldplus-descent` is red here and in the same way on `main`. `starfieldplus-grand` was red once on `main` and green here. |
 
 **What pops,** every picture against the one before, a roll every 8 pictures, in and out, 1,183 pictures a ride (`Temp/last-gulf/pops.cjs`). A star that comes or goes with nothing near it that it can have come from, a picture:
 
