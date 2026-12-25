@@ -355,8 +355,11 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   const list = makeList();
   /** What it has in hand; null: nothing. */
   let weaves: Asks | null = null;
+  /** Which ways of which patches have been let go since the last leaves came. */
+  const went = new Set<string>();
   const may = (looked: Looked): ((name: number, way: number) => boolean) => rests?.room(looked, (name, way) => {
     list.forget(name, way);
+    went.add(`${name} ${way}`);
     if (weaves?.name === name && weaves.way === way) weaves = { ...weaves, name: NaN };
   }) ?? (() => true);
   const nothing = { id: 0, u: 0, n: 0, spread: 0, minute: 0 };
@@ -371,10 +374,15 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
     // (Its way was let go while it was woven: it is no part of anything.)
     const dropped = weaves !== null && Number.isNaN(weaves.name);
     weaves = null;
+    went.clear();
     if (!dropped) {
       for (const one of [told, ...(told.more ?? [])]) {
         const stage = list.told(one);
-        if (one.woven !== null) rests?.leaf(one, stage, { bytes: bytesOf(one.woven), got: one.at + 1 });
+        if (one.woven === null) continue;
+        rests?.leaf(one, stage, { bytes: bytesOf(one.woven), got: one.at + 1 });
+        // (Each is made room for as it comes, and not all together afterwards. Should this very way go for it, it begins again from its first leaf.)
+        if (looked !== null) may(looked);
+        if (went.has(`${one.name} ${one.way}`)) break;
       }
     }
     weave();

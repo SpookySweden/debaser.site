@@ -108,7 +108,7 @@ function bricked(f: Float32Array, hill: number, [nx, ny, nz]: Dim, on: Uint8Arra
   }
 }
 /** SO MUCH IS KEPT of all runs together (bytes): of those last read; the others are gone through again should they be asked for. */
-export const KEEPING = { most: 64e6 };
+export const KEEPING = { most: 40e6 };
 let lately: Low[][] = [];
 const bytesOf = (low: readonly Low[]): number => low.reduce((sum, { kept }) => sum + (kept?.at.byteLength ?? 0), 0);
 function used(low: Low[]): void {

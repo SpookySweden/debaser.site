@@ -21,7 +21,7 @@ function next(): void {
         next();
       }, BREATH);
     }
-    if (heavy(asked) || asked.still?.leaf !== undefined) rested(asked);
+    if (heavy(asked) || asked.still?.leaf !== undefined || asked.still?.goes !== undefined) rested(asked);
   }
 }
 scope.onmessage = (event) => {
