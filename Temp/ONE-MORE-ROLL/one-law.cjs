@@ -1,0 +1,12 @@
+/* THE SHAPE AND THE FILLED SCREEN at growth 1 beside 2 (and with the three small steps up the slope). node --max-old-space-size=6000 Temp/ONE-MORE-ROLL/one-law.cjs <out> [--n 480] [--minute 27] [--grow 1,2] [--w 600] */
+'use strict'; { const r = process.argv.indexOf('--reach'); if (r > 0) process.reach = process.argv[r + 1].split(':').map(Number); }
+const K = require('../WEB-DEPTH/kit.cjs'), { lib, png, opt } = K, out = process.argv[2], n = Number(opt('n', 480)), minute = Number(opt('minute', 27)), w = Number(opt('w', 600)), h = Math.round(w * 323 / 600);
+const { palette } = K.engine(), C = lib('cyclical/web-cloth.ts'), P = lib('cyclical/web-paint.ts'), E = lib('cyclical/web-eye.ts'), F = lib('cyclical/web-points-fast.ts'), M = lib('cyclical/web-moment.ts'), r = K.ripples(n), c = K.centre(n), px = new Uint32Array(w * h), ground = 0xff050703;
+/** `1+`: growth 1, then the three steps. */
+const clothOf = (g) => { if (!g.endsWith('+')) return C.clothAt(r, minute, c, null, Number(g)); const T = lib('cyclical/out-gather.ts'); if (process.reach) T.TOGETHER.reach = process.reach; const t = performance.now(), cloth = C.clothAt(r, minute, c, null, parseFloat(g)), t1 = performance.now(); cloth.at.forEach((a, k) => T.drawnTogether(a, lib('cyclical/web-ripples.ts').LATTICES[k])); console.log(`gathered in ${(t1 - t).toFixed(0)} ms, drawn together in ${(performance.now() - t1).toFixed(0)} ms`); return cloth; };
+const Q = lib('cyclical/web-points.ts'); for (const [k, v] of opt('set', '').split(',').filter(Boolean).map((x) => x.split('='))) [Q.FOLD, P.PAINT].find((o) => k in o)[k] = Number(v); const bright = Number(opt('light', 1)), tag = opt('tag', '');
+for (const g of opt('grow', '1,2').split(',')) {
+  const cloth = clothOf(g),  grains = F.pointsAll(cloth, g.endsWith('+') ? lib('cyclical/out-gather.ts').READINGS_OUT : undefined), caster = lib('cyclical/web-cast.ts').newCaster(); caster.hold(grains.map((x, level) => ({ grains: x, level, falling: P.fallingOf(x, c.middle, 1.3), late: false })));
+  const shape = E.atShape(c.middle, 0.35, 0.21), fill = { at: [0.5, 0.25, -0.5 / E.lensFor(w, h) - 0.001], turn: 0, tip: 0, size: 0.5 / E.lensFor(w, h) };
+  for (const [name, s] of [['shape', shape], ['fill', fill]]) { const d = caster.paint(px, w, h, 0, E.eyeOf(s, w, h), E.lookOf(s, null, c.middle), { light: M.scaleOf(r.amp).light * bright }, palette, ground, minute); png(`${out}/${name}-${g}${tag}.png`, px, w, h, 2); console.log(g, name, d, `size ${s.size.toFixed(2)}`); }
+}

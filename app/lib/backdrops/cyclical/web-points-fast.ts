@@ -54,7 +54,7 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
     for (const v of [l.cell / brick, l.cell / FINE / brick, ...[0, 1, 2].map((q) => l.from[q] / brick - from[q]), stroke / brick, even * coarse * coarse * coarse, l.edge / l.cell, wallAt(cloth.minute), FOLD.thin, FOLD_MOST / 255, LOOSE.along, LOOSE.about * reading.loose, LOOSE.knot * reading.loose, FOLD.bright]) reals[o++] = v;
   };
   say(0, 0, 0);
-  its.folds(HEAD, FOLD.knot, FOLD.wall, FOLD.from, FOLD.soft, reading.over);
+  its.folds(HEAD, FOLD.knot, FOLD.wall, FOLD.from, reading.soft ?? FOLD.soft, reading.over);
   new Uint32Array(memory.buffer, next, boxes * RANKS).fill(0);
   const count = its.points(HEAD, 0);
   // Where each box's points begin; the boxes with none are left out.
@@ -80,4 +80,4 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   });
   return out;
 }
-export const pointsAll = (cloth: Cloth): [Grains, Grains, Grains] => READINGS.map((reading) => pointsOf(cloth, reading)) as [Grains, Grains, Grains];
+export const pointsAll = (cloth: Cloth, readings = READINGS as readonly Reading[]): [Grains, Grains, Grains] => readings.map((reading) => pointsOf(cloth, reading)) as [Grains, Grains, Grains];

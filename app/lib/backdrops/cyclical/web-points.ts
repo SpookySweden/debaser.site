@@ -10,7 +10,7 @@ import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
  */
 
 /** One reading of the web: of which lattice, how far apart along a thread its points are (map widths), at most how many to a piece of cloth, and one in how many of the thin pieces is seen. `brick`: how wide its boxes are: nearer ones hide farther ones box by box. */
-export type Reading = { of: 0 | 1 | 2; /** Over how many dots each way its stretch is read (`foldsOf`): as many as a thread's steps are long, and no more than a thread is wide. */ over: number; stroke: number; most: number; thin: number; brick: number; /** What its points are worth against the coarsest's: finer cloth folds in more places, and the web must not grow lighter as the finer takes over. */ even: number; /** How loosely they stand about their thread and in their knot, a share of `LOOSE`: coarse cloth has wide squares. */ loose: number };
+export type Reading = { of: 0 | 1 | 2; /** Over how many dots each way its stretch is read (`foldsOf`): as many as a thread's steps are long, and no more than a thread is wide. */ over: number; stroke: number; most: number; thin: number; brick: number; /** What its points are worth against the coarsest's: finer cloth folds in more places, and the web must not grow lighter as the finer takes over. */ even: number; /** How loosely they stand about their thread and in their knot, a share of `LOOSE`: coarse cloth has wide squares. */ loose: number; /** How softly a direction counts as fallen in, where not `FOLD.soft` (`out-gather.ts`). */ soft?: number };
 /** A point's place in its box is kept in ten bits each way. */
 export const PLACES = 1024;
 export const READINGS: readonly [Reading, Reading, Reading] = [
@@ -42,12 +42,12 @@ export const FOLD = { wall: 0.012, knot: 2, from: 0.12, soft: 0.4, /** A knot is
 export const FOLD_MOST = FOLD.wall + 1 + FOLD.knot;
 /** Where a point stands between two planes of the grid, in squares of it: along its thread (1: from one plane to the next, so that no step is left), about it, and how loosely a knot's crowd stands. */
 export const LOOSE = { along: 1, about: 0.35, knot: 1.6 };
-export function foldsOf(off: Int16Array, [nx, ny, nz]: readonly [number, number, number], over: number): { fold: Uint8Array; way: Int8Array } {
+export function foldsOf(off: Int16Array, [nx, ny, nz]: readonly [number, number, number], over: number, soft = FOLD.soft): { fold: Uint8Array; way: Int8Array } {
   const fold = new Uint8Array(nx * ny * nz);
   const way = new Int8Array(nx * ny * nz * 4);
   const s = over;
   const by = 0.5 / FINE / s;
-  const fell = (v: number): number => 1 - ease((v - FOLD.from) / FOLD.soft);
+  const fell = (v: number): number => 1 - ease((v - FOLD.from) / soft);
   const round = (v: number, n: number): number => (v < 0 ? v + n : v >= n ? v - n : v);
   for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 1) {
     const [xu, xd] = [((z * ny + y) * nx + round(x + s, nx)) * 3, ((z * ny + y) * nx + round(x - s, nx)) * 3];
@@ -124,7 +124,7 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
   const l: Lattice = LATTICES[of];
   const { off, lit } = cloth.at[of];
   const [nx, ny, nz] = l.dim;
-  const { fold: folds, way: ways } = foldsOf(off, l.dim, reading.over);
+  const { fold: folds, way: ways } = foldsOf(off, l.dim, reading.over, reading.soft);
   const [from, [bx, by, bz]] = boundsOf(cloth, reading);
   const whole = of === 0;
   const wall = wallAt(cloth.minute);

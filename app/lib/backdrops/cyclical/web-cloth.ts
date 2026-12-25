@@ -14,8 +14,10 @@ import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from
 export const KEEP = { far: 0.12, room: 0.2 };
 /** How much farther this web gathers than the gentle map does: in three directions the cloth would else fold only once in most places, and there would be walls where the eye wants threads. One number for all three lattices: the whole is one web and one law. */
 export const GROW = 2;
-/** How far places have moved at a minute: the gentle map's own law (`movesAt` in `rails.ts`), `GROW` times; for every cycle, those before `GENTLE_FROM` too. */
-export const movesAt = (minute: number): number => GROW * GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(minute / 60));
+/** ONE MORE ROLL OUT (`out-*.ts`) has the map's own growth: there the map's galaxies lie on the web's threads as well as on the map's own (docs/lanes/one-more-roll/REPORT.md). */
+export const GROW_OUT = 1;
+/** How far places have moved at a minute: the gentle map's own law (`movesAt` in `rails.ts`), `grow` times; for every cycle, those before `GENTLE_FROM` too. */
+export const movesAt = (minute: number, grow = GROW): number => grow * GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(minute / 60));
 
 /** THE CENTRE: nothing tells it before `from`; then a mass gathers there, a part of it by `seen`, all of it by `full` (minutes). `mass`, `soft`, `wide` in map widths. */
 export const CENTRE = { from: 20, seen: 27, part: 0.1, full: 36, mass: 0.0025, soft: 0.05, wide: 0.08, /** No nearer the block than this: it lies far outside all that can be seen. */ off: 0.38, /** And no farther from its middle: the block lies inside the shape, off its middle. */ within: 0.84 };
@@ -36,9 +38,9 @@ export const nearest = (d: number): number => d - SIDE * Math.round(d / SIDE);
 export type Cloth = { minute: number; at: readonly [Gathered, Gathered, Gathered] };
 
 /** One lattice gathered; the centre's mass goes in before the cloth folds, so that the threads themselves turn to it. */
-export function gatherLattice(ripples: Ripples, k: number, minute: number, centre: Centre | null, into: Gathered | null = null): Gathered {
+export function gatherLattice(ripples: Ripples, k: number, minute: number, centre: Centre | null, into: Gathered | null = null, grow = GROW): Gathered {
   const l = LATTICES[k];
-  const by = (movesAt(minute) * ripples.amp) / (l.cell * l.cell);
+  const by = (movesAt(minute, grow) * ripples.amp) / (l.cell * l.cell);
   const strength = centre === null ? 0 : strengthAt(minute);
   // (The block's lattice lies too far from the centre to feel it: `off`, `wide`.)
   if (centre === null || strength === 0 || l.name === 'C') return gatherAtOnce(ripples.at[k], by, l, l.reach, l.name === 'C' ? KEEP.room : KEEP.far, null, into);
@@ -68,8 +70,8 @@ export function gatherLattice(ripples: Ripples, k: number, minute: number, centr
   return gatherAtOnce(ripples.at[k], by, l, l.reach, KEEP.far, extra, into);
 }
 /** `into`: a cloth that is done with, whose room is used again. */
-export function clothAt(ripples: Ripples, minute: number, centre: Centre | null, into: Cloth | null = null): Cloth {
-  const at = [0, 1, 2].map((k) => gatherLattice(ripples, k, minute, centre, into?.at[k])) as [Gathered, Gathered, Gathered];
+export function clothAt(ripples: Ripples, minute: number, centre: Centre | null, into: Cloth | null = null, grow = GROW): Cloth {
+  const at = [0, 1, 2].map((k) => gatherLattice(ripples, k, minute, centre, into?.at[k], grow)) as [Gathered, Gathered, Gathered];
   handOver(1, at[0], at[1]);
   handOver(2, at[1], at[2]);
   live(at, minute);
