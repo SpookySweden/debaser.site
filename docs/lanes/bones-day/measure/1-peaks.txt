@@ -5,4 +5,4 @@ temperate:6  highest 16807 -> 8256 m | under 5.5 km moved: 0 (finished: 131 plac
 ocean:1      highest 12859 -> 7924 m | under 5.5 km moved: 0 (finished: 93 places, by 252 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 162 | off, other than a2079d1fc: 0
 temperate:2  highest 6716 -> 6393 m | under 5.5 km moved: 0 (finished: 59 places, by 66 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 35 | off, other than a2079d1fc: 0
 desert:0     highest 5682 -> 5655 m | under 5.5 km moved: 0 (finished: 8 places, by 30 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 3 | off, other than a2079d1fc: 0
-holds 12117 ms
+holds 12128 ms
