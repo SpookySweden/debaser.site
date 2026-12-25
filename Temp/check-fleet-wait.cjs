@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { claim, done } = require('./claims.cjs').claims('the fleet waits');
-const { github, waitForRun } = require(path.join(__dirname, '..', 'scripts', 'fleet-wait.cjs'));
+const { github, waitForRun } = require(path.join(process.env.FLEET_SCRIPTS ?? path.join(__dirname, '..', 'scripts'), 'fleet-wait.cjs'));
 
 const TOKEN = 'made-up-sign-in-0000';
 const JOBS = [{ id: 1, name: 'plan', status: 'completed', conclusion: 'success' }, { id: 2, name: 'one', status: 'completed', conclusion: 'success' }];
@@ -20,28 +20,33 @@ const JOBS = [{ id: 1, name: 'plan', status: 'completed', conclusion: 'success' 
  * A pretend GitHub. The run appears at `appears` ms and is over at `ends` ms. `down(t)`: no connection at that moment.
  * `left`: the requests it says are left. Every call is written down.
  */
-function world({ appears = 0, ends = 100000, down = () => false, left = 4000, answer = null } = {}) {
+function world({ appears = 0, ends = 100000, down = () => false, left = 4000, answer = null, marks = false, jobs = null } = {}) {
   let t = 0;
   const calls = [];
+  const counted = { n: 0 };
   const said = [];
   const now = () => t;
   const sleep = async (ms) => { t += ms; };
   const reply = (status, body, headers = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: (name) => headers[name] ?? null }, json: async () => body, text: async () => String(body) });
   const fetch = async (url, options = {}) => {
-    calls.push({ t, url, auth: options.headers?.authorization ?? null });
+    calls.push({ t, url, auth: options.headers?.authorization ?? null, method: options.method ?? 'GET', known: options.headers?.['if-none-match'] ?? null });
     if (down(t)) throw new TypeError('fetch failed');
     if (url.startsWith('https://logs.example.test/')) return reply(200, 'the log');
     const rate = { 'x-ratelimit-remaining': String(left) };
     const forced = answer?.(url, t);
     if (forced) return reply(forced.status, forced.body, { ...rate, ...forced.headers });
     if (url.includes('/logs')) return reply(302, '', { location: 'https://logs.example.test/1' });
-    if (url.includes('/jobs?')) return reply(200, { jobs: JOBS }, rate);
+    if (url.includes('/jobs?')) return reply(200, { jobs: jobs ? jobs(t) : JOBS }, rate);
     if (url.includes('?branch=')) return reply(200, { workflow_runs: t >= appears ? [{ id: 7, html_url: 'https://example.test/7', status: 'queued' }] : [] }, rate);
-    return reply(200, { id: 7, status: t >= ends ? 'completed' : 'in_progress' }, rate);
+    const status = t >= ends ? 'completed' : 'in_progress';
+    if (options.method === 'POST') return reply(202, {}, rate);
+    if (marks && options.headers?.['if-none-match'] === status) return reply(304, null, { ...rate, etag: status });
+    if (marks && counted) counted.n += 1;
+    return reply(200, { id: 7, status }, marks ? { ...rate, etag: status } : rate);
   };
   const gh = github({ repo: 'someone/site', token: TOKEN, fetch, sleep, now, say: (line) => said.push(line) });
-  const wait = (minutes = 25) => waitForRun({ gh, branch: 'fleet/x', minutes, sleep, now });
-  return { gh, wait, calls, said, now };
+  const wait = (minutes = 25, ended = null) => waitForRun({ gh, branch: 'fleet/x', minutes, sleep, now, ended });
+  return { gh, wait, calls, said, now, counted };
 }
 const looks = (calls) => calls.filter((call) => /actions\/runs\/7$/.test(call.url)).map((call) => call.t);
 const jobAsks = (calls) => calls.filter((call) => call.url.includes('/jobs?'));
@@ -58,6 +63,34 @@ const gaps = (times) => times.slice(1).map((time, i) => time - times[i]);
     assert.ok(at.length < 30, `${at.length} looks in ten minutes`);
     assert.equal(jobAsks(w.calls).length, 1);
     assert.ok(jobAsks(w.calls)[0].t >= 600000, 'only once it had ended');
+  });
+
+  await claim('the same question is asked with the last answer\'s mark: "nothing new" stands for that answer, and only what is new is counted', async () => {
+    const w = world({ ends: 600000, marks: true });
+    const out = await w.wait();
+    assert.deepEqual([out.run.id, out.list.length, out.lost], [7, 2, false]);
+    assert.ok(looks(w.calls).length > 15, 'it did look');
+    assert.equal(w.counted.n, 2, `${w.counted.n} of ${looks(w.calls).length} looks counted: under way, and over`);
+  });
+
+  await claim('asked to, it tells each job as that ends, once, and looks for them no oftener than once a minute', async () => {
+    const over = { 1: 90000, 2: 250000, 3: 600000 };
+    const w = world({ ends: 600000, jobs: (t) => Object.entries(over).map(([id, at]) => ({ id: Number(id), name: `job ${id}`, status: t >= at ? 'completed' : 'in_progress', conclusion: 'success' })) });
+    const heard = [];
+    const out = await w.wait(25, async (job) => { heard.push([job.id, w.now()]); });
+    assert.deepEqual(heard.map(([id]) => id), [1, 2], 'the last one ends with the run: it is in the list');
+    for (const [id, at] of heard) assert.ok(at - over[id] >= 0 && at - over[id] <= 90000, `job ${id} ended at ${over[id]}, told at ${at}`);
+    assert.equal(out.list.length, 3);
+    assert.ok(gaps(jobAsks(w.calls).slice(0, -1).map((call) => call.t)).every((gap) => gap >= 60000));
+  });
+
+  await claim('a run is let go only while it is not over, and only by its own number', async () => {
+    const w = world({});
+    assert.equal(await w.gh.letGo('fleet/old-1'), true);
+    assert.deepEqual(w.calls.filter((call) => call.method === 'POST').map((call) => call.url.replace(/^.*site\//, '')), ['actions/runs/7/cancel']);
+    const over = world({ answer: (url) => (url.includes('?branch=') ? { status: 200, body: { workflow_runs: [{ id: 7, status: 'completed' }] } } : null) });
+    assert.equal(await over.gh.letGo('fleet/old-1'), false);
+    assert.ok(over.calls.every((call) => call.method === 'GET'));
   });
 
   await claim('a connection lost for two minutes, then back, ends as the run ended', async () => {

@@ -17,12 +17,20 @@
  * AND ITS LOGS ARE PUBLIC. Never a key: .env* is refused, and so is a change that looks like one.
  * Checks named in fleet-windows.json need Windows: they go together on one Windows computer, one of the --shards.
  * What must stay at home: the database, the live site, .env, Luke's own programs, and a verdict on speed.
+ * A check that is red is asked of main as well, at the commit you started from, by itself: RED ON MAIN TOO names those that are not yours (--no-main: don't ask). On 25 December one red of main's stopped 11 of 15 whole runs.
+ * Types, lint and plants go three to a computer, each in a copy of the tree of its own (scripts/fleet-pack.cjs); --pack does so with every step that can share: for steps that say yes or no, never for one that
+ * times something. --single: one step a computer, as before. A run has at most 16 computers at a time, so that a short one gets through.
+ * An older send of the same (this worktree, this GROUP, the same steps, a state this one is built on) is let go, and so is one whose waiter is gone (--beside: leave the older one running).
  * Exit: 0 all passed, 1 something failed, 2 refused or not run.
  */
 const { execFileSync, spawnSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
+const { markOf, notes, ownGroup, replaced } = require('./fleet-forgotten.cjs');
+const { apart, order, pack } = require('./fleet-pack.cjs');
+const { whose, why } = require('./fleet-main.cjs');
+const { readPlan, spread } = require('./fleet-spread.cjs');
 const { fill } = require('./fleet-index.cjs');
 
 const args = process.argv.slice(2);
@@ -52,9 +60,9 @@ let atHome = [];
 function shards(want, count) {
   const all = [...new Set(git(['ls-files', 'Temp', 'scripts']).split('\n').map((p) => p.split('/')).filter((p) => p.length === 2 && /^check-.*\.cjs$/.test(p[1])).map((p) => p[1]))];
   let asked = all;
+  // The runner's own pick, and who shares what with whom, asked here (it reads files and git and runs nothing), so that it can be spread out.
+  const said = spawnSync(process.execPath, ['scripts/run-checks.cjs', ...(want === 'changed' ? ['--changed'] : []), '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
   if (want === 'changed') {
-    // The runner's own pick, asked here (it reads git and runs nothing), so that it can be spread out.
-    const said = spawnSync(process.execPath, ['scripts/run-checks.cjs', '--changed', '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
     const from = said.indexOf('alone, after the rest:');
     asked = from === -1 ? [] : [...new Set(said.slice(from).match(/check-[\w-]+\.cjs/g) || [])];
     console.log(`fleet: ${(said.match(/^.*checks can be affected\./m) || ['the runner named no checks'])[0]}`);
@@ -76,20 +84,22 @@ function shards(want, count) {
   for (const name of inParts) if (names.length) count = Math.max(1, count - PARTS[name]);
   let times = {};
   try { times = JSON.parse(readFileSync(join(__dirname, 'fleet-times.json'), 'utf8')); } catch { /* none yet: all weigh the same */ }
-  const bins = Array.from({ length: Math.min(count, names.length) }, () => ({ s: 0, names: [] }));
-  for (const name of names.sort((a, b) => (times[b] ?? 5) - (times[a] ?? 5))) {
-    const bin = bins.reduce((a, b) => (b.s < a.s ? b : a));
-    bin.s += times[name] ?? 5;
-    bin.names.push(name);
-  }
+  // (Three times what it should take: a computer that hangs is let go, and doesn't hold the rest for the whole of --minutes.)
+  const most = (seconds) => Math.min(minutes, Math.max(12, Math.ceil((3 * seconds) / 60) + 5));
+  const bins = spread(names, count, { times, ...readPlan(said) });
+  if (bins.length) console.log(`fleet: ${names.length} checks over ${bins.length} computers, the last done after about ${Math.max(...bins.map((bin) => bin.seconds))} s of checks`);
   const run = (list) => `npm run -s checks -- --jobs 3 --names ${list.join(',')}`;
-  const spread = bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, command: run(bin.names) }));
-  if (onWindows.length) spread.push({ name: `checks on Windows (${onWindows.length})`, os: 'windows-latest', command: run(onWindows) });
-  for (const name of inParts) for (let n = 1; n <= PARTS[name]; n += 1) spread.push({ name: `${name.slice(6, -4)} ${n} of ${PARTS[name]}`, command: `node Temp/${name} --shard ${n}/${PARTS[name]}` });
-  return spread;
+  const jobs = bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, minutes: most(bin.seconds), command: run(bin.names) }));
+  if (onWindows.length) jobs.push({ name: `checks on Windows (${onWindows.length})`, os: 'windows-latest', command: run(onWindows) });
+  for (const name of inParts) for (let n = 1; n <= PARTS[name]; n += 1) jobs.push({ name: `${name.slice(6, -4)} ${n} of ${PARTS[name]}`, command: `node Temp/${name} --shard ${n}/${PARTS[name]}` });
+  return jobs;
 }
 
-const jobs = commands.map((command) => ({ name: command.slice(0, 90), command }));
+const packed = flags.includes('--single') || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
+const jobs = packed.map((list) => (list.length === 1 ? { name: commands[list[0]].slice(0, 90), command: commands[list[0]] } : { name: `${list.length} together: ${commands[list[0]].slice(0, 60)}`, command: order(list.map((i) => commands[i])) }));
+if (packed.length < commands.length) console.log(`fleet: ${commands.length} steps on ${packed.length} computers (three side by side where they can share; --single: one each)`);
+/** What was asked for, by the name of its job: several where they go together. */
+const stepsOf = new Map(jobs.map((job, k) => [job.name, packed[k].map((i) => commands[i])]));
 const wantChecks = opt('--checks', null);
 if (wantChecks) jobs.push(...shards(wantChecks, Math.max(1, Math.min(36, Number(opt('--shards', wantChecks === 'all' ? 24 : 4))))));
 const sayHome = () => { if (atHome.length) console.log(`fleet: NOT JUDGED HERE, run at home through heavy-step (${atHome.length}): ${atHome.join(',')}`); };
@@ -121,21 +131,127 @@ try {
   if (git(['diff', '--cached', '--name-only', 'HEAD'], { env }).split('\n').some((p) => /(^|\/)\.env/.test(p))) refuse('a .env file changed: it stays at home');
   const blob = git(['hash-object', '-w', '--stdin'], { env, input: JSON.stringify(plan) });
   git(['update-index', '--add', '--cacheinfo', `100644,${blob},.github/fleet.json`], { env });
-  sha = git(['commit-tree', git(['write-tree'], { env }), '-p', 'HEAD', '-m', `fleet run for ${group} (throwaway)`]);
+  sha = git(['commit-tree', git(['write-tree'], { env }), '-p', 'HEAD', '-m', `fleet run for ${group} (throwaway)\n\nfrom ${markOf(ROOT)}`]);
 } finally {
   rmSync(index, { force: true });
 }
 const pushed = spawnSync('git', ['push', '-q', 'origin', `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
 if (pushed.status !== 0) refuse(`the push was refused: ${pushed.stderr.trim().slice(0, 400)}`);
 
+/** What this send takes the place of, and what nobody waits for: read from git alone, no request. */
+function toLetGo() {
+  if (flags.includes('--beside')) return [];
+  const mark = markOf(ROOT);
+  const there = spawnSync('git', ['ls-remote', 'origin', `refs/heads/fleet/${group}-*`], { encoding: 'utf8' }).stdout || '';
+  const sent = [];
+  for (const [, at, name] of there.matchAll(/^([0-9a-f]{40})\trefs\/heads\/(fleet\/[\w-]+)$/gm)) {
+    if (name === branch || !ownGroup(name, group)) continue;
+    // (Only what was sent from here is in this repository: anybody else's is not looked at.)
+    const said = spawnSync('git', ['log', '-1', '--format=%P%n%B', at], { encoding: 'utf8' });
+    if (said.status !== 0) continue;
+    const [parent, ...words] = said.stdout.split('\n');
+    try {
+      const names = JSON.parse(git(['show', `${at}:.github/fleet.json`])).map((job) => job.name);
+      sent.push({ branch: name, mark: words.join('\n').match(/^from ([0-9a-f]{12})$/m)?.[1] ?? '', names, before: spawnSync('git', ['merge-base', '--is-ancestor', parent, 'HEAD']).status === 0 });
+    } catch { /* not one of these */ }
+  }
+  return replaced(sent, { mark, names: plan.map((job) => job.name) });
+}
+
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const giveUp = (why) => { console.error(`fleet: NOT RUN: ${why}`); process.exitCode = 2; };
 const gh = github({ repo: REPO, token, sleep });
 
+let bad = 0;
+/** Jobs that are red by their checks. */
+let redJobs = 0;
+/** The red checks at the commit this work started from: red there too, they are main's and not this work's. */
+async function askMain(reds) {
+  const names = [...reds.keys()];
+  const base = git(['merge-base', 'HEAD', 'origin/main']);
+  const there = names.filter((name) => spawnSync('git', ['cat-file', '-e', `${base}:Temp/${name}`]).status === 0);
+  if (there.length === 0) return console.log('fleet: main has none of the red checks yet: they are yours');
+  if (there.length > 12) return console.log(`fleet: ${there.length} red checks are too many to ask of main: look at the first`);
+  const jobs = there.map((name, i) => ({ id: `job-${i}`, os, minutes: 20, keep: '', name, command: `npm run -s checks -- --names ${name}` }));
+  const own = join(git(['rev-parse', '--absolute-git-dir']), `fleet-main-index-${process.pid}`);
+  const asked = `fleet/${group}-main-${Date.now().toString(36)}`;
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: own };
+    git(['read-tree', base], { env });
+    git(['update-index', '--add', '--cacheinfo', `100644,${git(['hash-object', '-w', '--stdin'], { env, input: JSON.stringify(jobs) })},.github/fleet.json`], { env });
+    const at = git(['commit-tree', git(['write-tree'], { env }), '-p', base, '-m', `fleet asks main for ${group} (throwaway)`]);
+    if (spawnSync('git', ['push', '-q', 'origin', `${at}:refs/heads/${asked}`]).status !== 0) return console.log('fleet: main could not be asked about the red checks (the push was refused)');
+  } finally {
+    rmSync(own, { force: true });
+  }
+  console.log(`fleet: asking main (${base.slice(0, 9)}) about ${there.join(', ')}`);
+  const { run, list, lost, denied } = await waitForRun({ gh, branch: asked, minutes: 20, sleep });
+  spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${asked}`]);
+  if (!run || lost || denied) return console.log('fleet: no answer about main: judge the red checks yourself');
+  const said = new Map();
+  for (const name of there) {
+    const job = list.find((one) => one.name === name);
+    // (A computer that never came to it says nothing.)
+    if (job?.conclusion === 'success') said.set(name, { ok: true });
+    else if (job?.conclusion === 'failure') said.set(name, { ok: false, text: (await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '') });
+  }
+  const { main, mine, other, unsure } = whose(new Map([...reds].filter(([name]) => there.includes(name))), said);
+  mine.push(...names.filter((name) => !there.includes(name)));
+  if (main.length) console.log(`fleet: RED ON MAIN TOO, in the same words, not yours: ${main.join(', ')}  ${run.html_url}`);
+  if (mine.length) console.log(`fleet: RED ONLY HERE, yours (or by chance: run it once more alone): ${mine.join(', ')}`);
+  if (other.length) console.log(`fleet: RED ON MAIN AS WELL, BUT FOR ANOTHER REASON: judge it yourself: ${other.join(', ')}  ${run.html_url}`);
+  if (unsure.length) console.log(`fleet: main did not get to: ${unsure.join(', ')}`);
+  if (main.length && !mine.length && !other.length && !unsure.length && bad === redJobs) console.log('fleet: NONE OF THE RED CHECKS IS YOURS');
+}
+
 (async () => {
 const began = Date.now();
+const waiting = notes();
+waiting.put(branch);
+for (const old of new Set([...toLetGo(), ...waiting.forgotten()])) {
+  if (await gh.letGo(old)) console.log(`fleet: ${old} is let go: nobody waits for it any more`);
+  spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${old}`], { encoding: 'utf8' });
+}
 console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
-const { run, list, reached, lost, denied } = await waitForRun({ gh, branch, minutes, sleep });
+const out = join(ROOT, 'Temp', 'fleet', branch.slice(6));
+mkdirSync(out, { recursive: true });
+const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000);
+const took = {};
+const reds = new Map();
+let asked = 0;
+const heard = new Set();
+/** One job that has ended: its log kept, its steps told. */
+async function hear(job, last = false) {
+  if (job.name === 'plan' || heard.has(job.id)) return;
+  const text = (await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
+  // (GitHub has a log only some moments after its job: asked again at the end. None then either: the job's own word stands.)
+  if (text === '' && !last) return;
+  heard.add(job.id);
+  const together = stepsOf.get(job.name) ?? [];
+  const parts = together.length > 1 && text !== '' ? apart(text, together).map((part, n) => ({ ...part, name: together[n].slice(0, 90) })) : [{ name: job.name, text, ok: job.conclusion === 'success', seconds: secs(job) }];
+  if (parts.length > 1) bad += parts.filter((part) => !part.ok).length;
+  else if (!parts[0].ok) bad += 1;
+  asked += parts.length;
+  for (const part of parts) tell(part, job);
+}
+function tell({ name: called, text, ok, seconds }, job) {
+  let file = join(out, `${called.replace(/[^\w-]+/g, '-').slice(0, 60)}.log`);
+  // (Two steps may begin alike: neither writes over the other.)
+  for (let n = 2; existsSync(file); n += 1) file = file.replace(/(-\d+)?\.log$/, `-${n}.log`);
+  writeFileSync(file, text);
+  for (const [, name, s] of (text.match(/^TIMES .*$/m)?.[0] ?? '').matchAll(/(check-[\w-]+\.cjs) (\d+)/g)) took[name] = Number(s);
+  if (!ok && /^FAIL check-/m.test(text)) redJobs += 1;
+  if (!ok) for (const [, name] of text.matchAll(/^FAIL (check-[\w-]+\.cjs)/gm)) reds.set(name, why(text, name));
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${called} (${seconds} s${ok ? '' : `, ${job.conclusion}`})${ok ? '' : `  log: ${relative(ROOT, file).replace(/\\/g, '/')}`}`);
+  if (!ok && job.conclusion !== 'cancelled') {
+    const at = text.lastIndexOf('##[error]Process completed');
+    const lines = text.slice(0, at === -1 ? undefined : at).trimEnd().split('\n');
+    const red = lines.filter((line) => /^(FAIL|RED|not ok|\s+FAIL)|error TS|✖ \d+ problem|checks passed|did not pass|failed:/i.test(line));
+    for (const line of (red.length ? red.slice(-25) : lines.slice(-15))) console.log(`     ${line.slice(0, 220)}`);
+  }
+}
+const { run, list, reached, lost, denied } = await waitForRun({ gh, branch, minutes, sleep, ended: hear });
+waiting.take(branch);
 spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${branch}`], { encoding: 'utf8' });
 // From here on no process.exit: after a fetch it can crash Node on Windows, with a code of its own. Not red either:
 // nothing is known about the run.
@@ -143,27 +259,10 @@ if (denied) return giveUp(`GitHub refused the sign-in (gh auth status says why):
 if (!run) return giveUp(reached ? 'GitHub never started the run (see the Actions page)' : 'GitHub could not be reached: what the run did is not known (see the Actions page)');
 if (lost) return giveUp(`GitHub could not be reached: what the run did is not known  ${run.html_url}`);
 
-const out = join(ROOT, 'Temp', 'fleet', branch.slice(6));
-mkdirSync(out, { recursive: true });
-const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000);
 const real = list.filter((job) => job.name !== 'plan');
-let bad = plan.length - real.length;
-const took = {};
-for (const job of real) {
-  const text = (await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
-  const file = join(out, `${job.name.replace(/[^\w-]+/g, '-').slice(0, 60)}.log`);
-  writeFileSync(file, text);
-  for (const [, name, s] of (text.match(/^TIMES .*$/m)?.[0] ?? '').matchAll(/(check-[\w-]+\.cjs) (\d+)/g)) took[name] = Number(s);
-  const ok = job.conclusion === 'success';
-  if (!ok) bad += 1;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${job.name} (${secs(job)} s${ok ? '' : `, ${job.conclusion}`})${ok ? '' : `  log: ${relative(ROOT, file).replace(/\\/g, '/')}`}`);
-  if (!ok) {
-    const at = text.lastIndexOf('##[error]Process completed');
-    const lines = text.slice(0, at === -1 ? undefined : at).trimEnd().split('\n');
-    const red = lines.filter((line) => /^(FAIL|RED|not ok|\s+FAIL)|error TS|✖ \d+ problem|checks passed|did not pass|failed:/i.test(line));
-    for (const line of (red.length ? red.slice(-25) : lines.slice(-15))) console.log(`     ${line.slice(0, 220)}`);
-  }
-}
+for (const job of real) await hear(job, true);
+bad += plan.length - real.length;
+asked += plan.length - real.length;
 if (existsSync(out)) writeFileSync(join(out, 'run.json'), JSON.stringify({ url: run.html_url, sha, jobs: real.map((job) => ({ name: job.name, conclusion: job.conclusion, seconds: secs(job) })) }, null, 1));
 if (flags.includes('--learn') && Object.keys(took).length) {
   const file = join(__dirname, 'fleet-times.json');
@@ -173,7 +272,10 @@ if (flags.includes('--learn') && Object.keys(took).length) {
   writeFileSync(file, `${JSON.stringify(Object.fromEntries(now), null, 1)}\n`);
   console.log(`fleet: learned the seconds of ${Object.keys(took).length} checks (scripts/fleet-times.json)`);
 }
+if (real.some((job) => job.conclusion === 'cancelled')) console.log('fleet: CANCELLED jobs say nothing: a newer send of the same took its place, or they took too long');
 sayHome();
-console.log(`fleet: ${real.length - bad >= 0 ? plan.length - bad : 0} of ${plan.length} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
+if (flags.includes('--pack')) console.log('fleet: steps shared their computers: times in these logs do not count');
+console.log(`fleet: ${asked - bad} of ${asked} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
 process.exitCode = bad === 0 ? 0 : 1;
+if (reds.size && !flags.includes('--no-main')) await askMain(reds);
 })().catch((error) => giveUp(`the waiting failed: ${error.message}`));

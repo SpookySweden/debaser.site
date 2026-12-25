@@ -26,6 +26,8 @@ jobs:
     needs: plan
     strategy:
       fail-fast: false
+      # (Of the 40 for everybody no run has more than 16 at a time: a short proof before a push gets through beside whole suites, 2026-12-25.)
+      max-parallel: 16
       matrix:
         include: ${{ fromJson(needs.plan.outputs.jobs) }}
     name: ${{ matrix.name }}
@@ -49,7 +51,9 @@ jobs:
         timeout-minutes: 4
         continue-on-error: true
         with:
+          # (The whole history, but of old commits no file until one is asked for: a check that reads one fetches it then. The second try takes everything, as before.)
           fetch-depth: 0
+          filter: blob:none
       - name: the code, a second try
         if: steps.code.outcome != 'success'
         uses: actions/checkout@v5
@@ -59,8 +63,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      # (Only looked for: main keeps them for everybody, fleet-packages.yml. What is kept on a throwaway branch nobody else ever sees.)
       - id: packages
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: packages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}

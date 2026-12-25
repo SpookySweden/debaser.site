@@ -249,7 +249,9 @@ function sharedWith(dir, name, steps, outDirs) {
   const text = readFileSync(join(dir, name), 'utf8');
   const keys = new Set();
   for (const step of steps) for (const m of step.matchAll(/--outDir\s+(\S+)/g)) keys.add(`out:${m[1].replace(/\\/g, '/').replace(/\/$/, '').replace(/^Temp\//, '')}`);
-  for (const out of outDirs) if (new RegExp(`(^|[^\\w-])${out.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w-]|$)`).test(text)) keys.add(`out:${out}`);
+  // (Every folder looked for in every check was 90 seconds on SERVER before a fleet run could be sent, 2026-12-25: the words of the text once, then only looked up. A name with a dot in it is no word: looked for as before.)
+  const words = new Set(text.match(/[\w-]+/g));
+  for (const out of outDirs) if (/^[\w-]+$/.test(out) ? words.has(out) : new RegExp(`(^|[^\\w-])${out.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w-]|$)`).test(text)) keys.add(`out:${out}`);
   for (const m of text.matchAll(/(?:localhost|127\.0\.0\.1):(\d{4,5})|\blisten\(\s*(\d{4,5})|\bPORT\s*=\s*(\d{4,5})/g)) keys.add(`port:${m[1] || m[2] || m[3]}`);
   if (/--env-file|\.env\.local|process\.env\.(NEXT_PUBLIC_)?SUPABASE|createClient\(|api\.debaser|\bdb\.cjs\b|npm(\.cmd)?\s+run\s+db\b|web:fetch/.test(text)) keys.add('database');
   if (/\.next[/\\'"]|\bnext\s+(build|dev|start)\b|npm(\.cmd)?\s+run\s+(build|dev)\b/.test(text)) keys.add('build');
