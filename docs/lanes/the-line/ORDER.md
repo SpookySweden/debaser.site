@@ -1,12 +1,13 @@
 # WHO JOINS NEXT, AND WHAT HE MUST HAVE READY
-One page, kept by the one who plans the line (25 December, 16:46Z). It goes over every order named elsewhere.
+One page, kept by the one who plans the line (25 December, 16:56Z). It goes over every order named elsewhere.
 **Since 15:36Z the new land is on `main`, behind its key (`?land=1`), as it stood right after the dig joined.** So: `main` is the ground everybody stands on. `claude/round-ground` is where pieces are joined, looked at and timed. **What is under 16 ms in all six views goes on to `main` by itself, small, at once,** never as one great heap. Without the key nothing may change; with it no view may get worse.
 
 # NOW: the owner has said "switch on the new land"
 | | What | Who |
 |---|---|---|
-| **A** | `claude/fly-the-land` 4c3fe3d0b on `main`, behind the key: the cures, the paper map, the record alive | being shipped |
-| **B** | **ON FOR EVERYBODY, without a key: `docs/lanes/land-for-all`.** The prepared world is in no ordinary universe, so what goes on is ANY LIVING WORLD, grown on the page, with no file fetched. It takes `claude/things-anywhere` with it, or the ground close by is bare. Hardest: how long a new world's land takes; and the light at every hour | the first of all lanes |
+| **A** | `claude/fly-the-land` 4c3fe3d0b, behind the key: the cures, the paper map, the record alive | **on `main` since 16:53Z** (a09234e88). The last packed land that goes there |
+| **B1** | **THE WORLD OF THE HOUR** (`docs/lanes/land-for-all`, step 1): each hour's universe is known beforehand, so one living world that is there by itself is chosen and its land made ahead, on the fleet; whoever flies to it finds it ready, at its own hour of the day. 3 MB until ball and map, the rest while one falls; never in the repository | the first of all lanes |
+| **B2** | **ANY LIVING WORLD** (step 2), grown on the page, no file at all. Hardest: how long that takes. Takes `claude/things-anywhere` with it | the same lane, after B1 |
 
 His yes holds for the look as it stands on the board, by day. Night, dawn, strange suns, the country, the crowns, the clouds: he sees each first.
 
