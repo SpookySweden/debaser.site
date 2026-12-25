@@ -868,7 +868,12 @@ const phoneNow = (p) =>
     const id = inSight ?? youtube[0];
     const title = await p.$eval(`${WIN} [data-media-card="${id}"] [data-media-card-title]`, (node) => node.textContent.trim());
     const at = await cardNow(p, id);
+    // Where you were is where the grid stands at the press itself: a card cut by an edge is first brought into view, and
+    // which card is wholly in sight depends on what heads the list (the parts, 2026-12-24).
+    await p.$eval(`${WIN} [data-media-window-scroll]`, (node) => node.addEventListener('click', () => { window.__gridAtPress = node.scrollTop; }, { capture: true, once: true }));
     await p.mouse.click(at.x, at.y);
+    const pressedAt = await p.evaluate(() => window.__gridAtPress ?? null);
+    check(pressedAt !== null && pressedAt > 0, 'the grid stood scrolled down when the card was pressed', `${scrollBefore} set, ${pressedAt} at the press`);
     const room = await roomShows(p, title);
     check(room.shows, 'the video plays in your room, as before', JSON.stringify(room));
     let view = null;
@@ -992,7 +997,7 @@ const phoneNow = (p) =>
     check(!back.watching, 'BACK: the grid again');
     check(back.typed === typed, 'the search kept', `${typed} -> ${back.typed}`);
     // Beside your room the window is narrower, so the grid may be shorter than where you were: then as far down as it goes.
-    check(Math.abs(back.scroll - Math.min(scrollBefore, back.most)) <= 40, 'the grid where you were (its scroll, or as far as it now goes)', `${scrollBefore} -> ${back.scroll} (most ${back.most}; moves ${(await p.evaluate(() => window.__gridScrolls ?? [])).join(' ')})`);
+    check(Math.abs(back.scroll - Math.min(pressedAt, back.most)) <= 40, 'the grid where you were (its scroll, or as far as it now goes)', `${pressedAt} -> ${back.scroll} (most ${back.most}; moves ${(await p.evaluate(() => window.__gridScrolls ?? [])).join(' ')})`);
     check(back.focused === id, 'focus back on the card you pressed', String(back.focused));
 
     // Enter on the focused card opens WATCHING again; Esc returns, the window still open.

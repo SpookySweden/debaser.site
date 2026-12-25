@@ -185,6 +185,8 @@ async function problem(work) {
     'app/lib/web/search/types.ts',
     'app/api/web/series/route.ts',
     'app/lib/web/series-files.ts',
+    // MOVIES and SHOWS (Luke, 2026-12-24): YouTube's films are checked with one videos.list a page before they are offered.
+    'app/api/web/films/route.ts',
     // Added on purpose 2026-11-06 (SPEC-kino-sources.md): checks a free copy's status and length; server only, never in an answer.
     'app/api/web/kino/sources/route.ts',
     // Added on purpose 2026-11-14 (Luke: YouTube's "watch next"; lib/web/youtube-next.ts): when InnerTube fails, the route

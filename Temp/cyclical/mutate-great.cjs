@@ -47,8 +47,8 @@ const PLANTS = [
   // and the search runs to 0.85, so a fitting meeting always reaches its length and closes before POINT B: none is ever open there.
   { name: "gassy takes dwarfs too", from: "m.lighter >= 1 && m.youngest < GREAT.gas", to: "m.lighter >= 0 && m.youngest < GREAT.gas" },
   { name: "gassy ignores the gas (any age)", from: "m.lighter >= 1 && m.youngest < GREAT.gas", to: "m.lighter >= 1" },
-  { name: "the B's all kept (not thinned, before section 19)", from: "(m.tally === 'B' || gassy(m)) && luck(m) < GREAT.thin", to: "m.tally === 'B' || (gassy(m) && luck(m) < GREAT.thin)" },
-  { name: "gassy not thinned (GREAT.thin ignored)", from: "(m.tally === 'B' || gassy(m)) && luck(m) < GREAT.thin", to: "m.tally === 'B' || gassy(m)" },
+  { name: "the B's all kept (not thinned, before section 19)", from: "(m.tally === 'B' || gassy(m)) && luck(m) < thin", to: "m.tally === 'B' || (gassy(m) && luck(m) < GREAT.thin)" },
+  { name: "gassy not thinned (GREAT.thin ignored)", from: "(m.tally === 'B' || gassy(m)) && luck(m) < thin", to: "m.tally === 'B' || gassy(m)" },
   { name: "thinned to half (about 95 at once at worst)", from: "  thin: 0.2,", to: "  thin: 0.5," },
   { name: "proof 5 at WIDEST 3: width read as 1 (no spread, so the rush comes early)", from: "const width = widthAt(f);", to: "const width = widthAt(f) * 0 + 1;" },
   { name: "proof 5 at WIDEST 1: the search starts at minute 27 (the early rush lost)", from: "const first = Math.ceil(GREAT.from * GREAT.steps);", to: "const first = Math.ceil(0.45 * GREAT.steps);" },
