@@ -22,13 +22,8 @@ Both stills looked at in full size under their originals. **What is small gather
 **Then all five depths on one sheet, originals left, yours right, the same size;** then the film from 1 to 5; then the page behind its switch. Say with each what a picture costs and how long the net's gathering makes one wait.
 Growth: a neighbouring lane (`claude/one-more-roll`, 554e23b4f) found that at the far end the map and the web lie on one another with growth 1 and not with 2 (3 cells against 5 in the middle, `docs/lanes/one-more-roll/REPORT.md` there). The word on it is being asked for; build so that it is one number.
 
-## 06:41Z: growth is 1, everywhere, and both your stills were gathered with 2
-**The word is given: 1, at every depth, one number.** Growth is how far matter has come by this minute; it can't have come two distances. More strands come from gathering finer, which is what you do, not from gathering farther.
-**`Temp/WEB-FIDELITY/still.cjs` takes `C.movesAt(minute)`, and that is `GROW` times the law, with `GROW = 2` in `web-cloth.ts`.** So depths 3 and 4 are at twice the originals' growth. Set it to 1 and make both stills again BEFORE you weigh matter or touch an ink. I expect three of the faults to shrink together, for they have this one cause; whether they do is for the stills to show:
-- too much matter in the ropes, and the white strokes many cells wide (folds that have run through one another);
-- the hollows emptied, their feeders eaten;
-- the cloth on the left drawn wide one way, and its net torn to streaks.
-Then weigh, then see what is left of the list above. The place will not be the same one afterwards: choose the cut again, rope and hollow both in it.
-**Where the net hangs on:** if a streak is left at 1, the net must be gathered anew where the cloth is drawn wide, as said above. Don't lower the cut or add noise for it.
-**The join to the far web:** `claude/one-more-roll` gathers in one step and draws together in two small ones; you let it truly fall. Both begin with the same ripples. Lay your depth 1 on its web at the same place: the middle of the ropes within 3 cells at 600 x 323, or one sees the web leap as yours comes in.
-**One rule for colour, both lanes:** a galaxy one can tell apart has its own colour; a crowd one can't adds its light to the web's sum before the ink is chosen.
+## 06:58Z: the owner has seen both stills: getting there, not there yet
+The tendrils don't feel woven, and one still has the look of a brush stroke. It must hold at every zoom and from several sides. So, from now on:
+1. **You go on with the page** (3f8e87fcb is seen: engine, carrying while one moves, inks), with the net in the hollows at depth 4, and with depths 2, 3 and 4 first, for another lane (`docs/lanes/into-the-rope/`) lays exactly those under the map.
+2. **The inside of a rope is taken off your hands:** three lanes work at it on benches at the same time, in three ways: `docs/lanes/the-weave/BRIEF.md` and `close.png` there (the ropes enlarged: original, today). Read it, for the suspicion in it is about your layer too: many threads one behind another add up to a wash. Keep the drawing of a rope behind one door, so that the winner can go in.
+3. Growth is 1, everywhere.
