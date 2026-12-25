@@ -10,13 +10,33 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/dig` | **in** (87afffa7a) |
 | `claude/ball-and-map` | **in** (174205052) |
 | `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
-| `claude/country` | joined and drawn on `claude/the-line-waiting` (61c7f5189): 3 km, 700 m, coast and 17 m better, **15 km and 160 m worse**. Waits, as all looks do, till the line is under 16 ms |
+| `claude/country` | 13 (00ee57ad6) joined and drawn on `claude/the-line-waiting`: only 15 km still a little worse (section 9). Waits, as all looks do, till the line is under 16 ms |
+| `claude/hand-on-the-land` | **in** (f144a7679) |
+| `claude/world-afar` | joined on a copy, being proved; next |
 | the keeper's cures (ORDER.md, row 0) | **in**, waiting to be timed |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | joined and proved on `claude/the-line-waiting` (82b22349f), ten views the same. Waits for the line to open |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 9. Joined a hand on the land (f144a7679, READY)
+**Kept:** all ten views, 0 cells differ; the programs for whoever raises no rock, byte for byte those of the push before (its check NOBODY). **Better:** a rock can be raised and a lake grows behind it (`Temp/hand-on-the-land/look.cjs`; on the page only once `fly-the-land` has its keys). **Worse:** nothing.
+The three things FEEDBACK 15:57Z asks before it:
+1. **Its shade:** a raised rock's dark sides and what lies in shade on it are the one shade now, 0.52 of 44 60 122 and 0.27 of its own ink (`lake-words.ts`; `boards/9-hand/rock-grey-and-blue.png`, left before, right now). What is lost by it: inside the shade one block no longer stands out from the next. The slopes round it are still the line's near black; they come with the country.
+2. **Its programs come in the background** (`readyRocks`, `round/programs.ts`), one output each. Until one is there the rock stands in the dig's or the plain program, and its water comes with it. So the first rock makes nobody wait.
+3. **Please time it:** no rock, one, three: `Temp/hand-on-the-land/measure.cjs` makes the page.
+
+**Checks:** types, lint, build green. `check-hand-lake` and its twelve faults: NOBODY, HELD, ABOVE, SILL, TIME, SAME, BACK, RIVER hold here; **FITS red by a hair**, one rock's mean in one level 6 square 10.5 in 100 off, over the older land kept here. On the fleet's fresh land FITS holds and **RIVER is red** (one rock, 17 of 436 moments with a dry piece between two wet ones, up to 280 m); its lane told of one such moment. In a browser: `holes.cjs` 0 cells without land, `back.cjs` 0 cells left of a rock taken back, `keys.cjs` all six hold.
+
+### What has come in on 6, 7 and 8 since
+- `check-record-alive`: all hold but two that hang on this machine: SAME finds 2 of 8 squares of level 8 the bench's here, 8 of 8 over freshly grown land (levels 2 to 7: 60 of 60 in both); WASTE ended without an answer here. All its faults are caught on the fleet.
+- `check-ground-shadows` on fresh land: BEYOND, DAY, HILLS, RUNS, SAME, SEAM, TREES 1/2 hold. **Red, all since the record's land came in: ARRIVE** (492,050 faces for the shadows in one picture; the wood is twice as thick), **FELLED, TREES 2/2** (250 m, sun at 6). ARRIVE is worth a look for the time, too: that is what a turn or a fall pays while shadows are laid.
+- P1 (`claude/the-line-p1`): `check-fly-the-land` all hold (without the key 1,008 pictures, 0 differ), `check-calm-meadow`, `check-choose-land` all hold, `check-dig` PIT, HEAP hold. **It can be taken.**
+
+### Tried and waiting
+- **`claude/country` 13 (00ee57ad6)** over this line, with things anywhere and the bones under it: joins with four small clashes, builds, drawn (`boards/waits-country/country-13-from-afar.png`, `-from-near.png`; left the line, right with it). **160 m: mended,** one meadow, no border; now better than the line (rock, one river). Coast, 3 km, 700 m, 17 m better. Bank, river, map, ball the same. **15 km: much nearer, still a little worse:** bright again, woods partly along the streams; but the folds are pale round stains in one band at the left middle, and the whole front third is one flat green where the line shows each valley. That is the one thing between it and the line. The page's eye (`fly-the-land-on.ts`) had to learn its height law; that is done in the join.
+- **`claude/world-afar` (d83d6cdbe)** over this: joins with two small clashes, `npm run verify` green, its own checks run.
 
 ## 8. Joined the record made as one flies (0c2f56604, READY), and the two mends for the ball (world-afar's f7c959501)
 **Kept:** nine views, 0 cells differ. **Better:** the ball's rim: a grey land that isn't there is gone from the sea on the left, and on the right one sees the land in place of a band of sea (1.2 cells in 100, all of them in the outermost ring; `boards/8-record-alive/rim.png`: before, after, where). **Worse:** nothing.
