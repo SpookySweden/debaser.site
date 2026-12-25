@@ -14,23 +14,31 @@ All by the site's own engine, universe 456, a cycle of 10 minutes; no browser.
 
 ## What isn't right
 
-1. **The ending still costs more than without:** 1.6 to 2.1 times at 46:00 (it was three and more), 1.3 to 1.6 at 47:48 and 50:12. The resting map 1.4 to 1.6 times. What is left: the stars on their way in, bending, and the arcs behind the holes. The knobs are as before: `STARS` in `one-hole-map.ts`, then how many holes bend.
-2. **At 46:00 many rings are still gold.** They differ now in width and warmth, but at that hour nearly every hole is feeding hard. From 47:00 on they differ plainly: white, gold, dull red, none.
-3. **Starved holes** are found by the threads that bow round them and the second images inside. Where nothing stands behind one, it is still only a dark disc.
-4. **The thin blue arcs** round some holes at 46:00 are single galaxies right behind. They now have gaps and fade at their ends, but side by side they still hint at a circle.
-5. **When a hole's bend grows a step** (a hundredth or so), what is bent round it moves by up to about half a cell at once, where it used to creep.
-6. **The beam** near a hole on the live map is a few lumps, far less than today's white jet: little goes in there at a time.
-7. **Pointing:** a falling galaxy is pointed at where the rails have it, not where its stream is; and in the ending two holes that are one are still pointed at as two places. On the live map one that has become one with another is found where it stands.
-8. **In THE BLOCK** a hole is now a bare disc, without a ring. In **WEIGHT** the live map draws its holes as before.
-9. **In a galaxy, from very near, `grand.ts` still draws the matter**, passing over gradually: there light goes by its true ways, which a flat picture can't do. The streams and shreds round that hole are as before and stand out more than the ring.
-10. **The bent thread's faint second picture** under a great hole (see `bench.mp4`) is a half circle. It is the thread's own light.
+1. **The ending is still far over the limit of 14 / 18 ms**, most of all because it is drawn out: that alone takes three to six times what is live (25 to 30 ms against 5 to 6 at 600 x 323). One hole adds a tenth to nearly a half to that (it was three times and more). The drawn-out ending needs work of its own.
+2. **The resting map costs a tenth to a fifth more than today** (1 to 2.3 ms), where it should cost nothing more. Near a hole it is a fifth to a half more, and that one swings much from run to run. What is left at rest: the stars on their way in, and looking up which dots stand behind a hole.
+3. **At 46:00 many rings are still gold.** They differ in width and warmth, but at that hour nearly every hole feeds hard. From 47:00 on they differ plainly: white, gold, dull red, none.
+4. **Starved holes** are found by the threads that part round them and the small ring of bent light close by. Where nothing stands behind one, it is still only a dark disc.
+5. **The thin blue arcs** round some holes at 46:00 are single galaxies right behind. They have gaps and fade at their ends, but side by side they still hint at a circle.
+6. **When a hole's bend grows a step** (a hundredth or so), what is bent round it moves by up to about half a cell at once, where it used to creep.
+7. **The beam** near a hole on the live map is a few lumps, far less than today's white jet: little goes in there at a time.
+8. **Pointing:** a falling galaxy is pointed at where the rails have it, not where its stream is; and in the ending two holes that are one are still pointed at as two places. On the live map one that has become one with another is found where it stands.
+9. **In THE BLOCK** a hole is now a bare disc, without a ring. In **WEIGHT** the live map draws its holes as before.
+10. **In a galaxy, from very near, `grand.ts` still draws the matter**, passing over gradually: there light goes by its true ways, which a flat picture can't do. The streams and shreds round that hole are as before and stand out more than the ring.
+11. **The bent thread's faint second picture** under a great hole (see `bench.mp4`) is a half circle. It is the thread's own light.
+
+## Since the feedback of 01:46Z and 03:10Z
+
+1. **Two small kernels, as `COST.md` advises,** for the ring's stars and for the dust: our own few sums, 7 kB together. The plain way stays beside each and draws the same cells (KERNELS in the check). The sources are `Temp/one-hole/kernel/stars.c` and `dust.c`.
+2. **The dust's kernel also draws the drawn-out ending when one hole is off.** It draws the same cells (SAME in the check). The live map does not use it.
+3. **Bending needed no kernel.** Every hole's push on a cell is added up, then each cell is looked up once, however many holes there are. That is also how light goes by several holes, and it looks better: threads now flow round a row of holes.
+4. **A hole's bend reaches less far** (2.6 of its rings, was 3.2), and a small hole's a little less again.
+5. **The stars' table** is 5 MB, not 30.
 
 ## Since the feedback of 23:07Z
 
-1. **Cost.** No small kernel (WebAssembly) was needed:
-   - where each cell round a hole has its light from is kept in a table, shared by all copies of a hole, and lasts many pictures;
+1. **Cost:**
    - stars settled in a ring go by a shorter way: the same dots to the last bit (SHORT WAY in the check);
-   - a ring gets its dots by the cells it covers: the flatter or thinner it is seen, the fewer. What is off the picture is passed over sooner;
+   - a ring gets its dots by the cells it covers: the flatter, thinner or smaller it is, the fewer. What is off the picture is passed over sooner;
    - a side sum that was done anew for every hole is done once.
 2. **Rings that differ, by one law:** what fell in lately, against the hole's own weight. One that has just taken much for its size is wide and nearly white; a hungry one thin, sparse and dull red.
 3. **Starved holes:** a second image is laid as bright as the eye would see it (the root of its light), so threads and dots behind a hole are seen doubled.
@@ -59,7 +67,7 @@ All by the site's own engine, universe 456, a cycle of 10 minutes; no browser.
 
 ## Proof
 
-`node Temp/check-omega-one-hole.cjs` (about 2 minutes): green, and its 17 planted faults red.
+`node Temp/check-omega-one-hole.cjs` (about 2 minutes): green, and its 19 planted faults red.
 
 - **Off** is main cell for cell with today's ending, and `claude/drawing-out` with that one: 72 pictures. In OMEGA's galaxies: 1,604 pictures in 27 scenes, against main (`Temp/SPLIT-OMEGA/same-sky.cjs`).
 - **Steps**, 44:00 to 50:36 at 30 pictures a second. The most from one to the next:
@@ -68,34 +76,34 @@ All by the site's own engine, universe 456, a cycle of 10 minutes; no browser.
 |---|---|---|
 | The edge of the dark, in any row | 1.65 cells | 10.13 |
 | A hole's place and size (cells by the root of its half width) | 1.14 | 25.06 |
-| The light of a ring wholly on the picture | 6.1 in 100 | not measured |
+| The light of a ring wholly on the picture | 6.5 in 100 | not measured |
 
   (film-2's code was asked for the first 42 seconds of each quarter only.)
 
 - The limits (2 cells; 1.5; 12 in 100) I set after the first measurement, not before. A hole with less than a cell still showing may go, and light counts from the least that is drawn. film-2's code is many times over the first two.
-- **The same for everybody:** in the two new files nothing that places a dot is a built-in sine, power or exponential. But what they stand on has them, as before this lane: the web's growth and the spread of the map, the fall of the ending (`** 1.5`), and the bulge of the edge.
+- **The same for everybody:** in the new files nothing that places a dot is a built-in sine, power or exponential. But what they stand on has them, as before this lane: the web's growth and the spread of the map, the fall of the ending (`** 1.5`), and the bulge of the edge.
 
 ## Cost
 
-Milliseconds a picture, middle / 95th in 100, with and without in turns, DETAIL HIGH, a cycle of 10 minutes, on this small 4-core machine. No verdict.
+Milliseconds a picture, middle / 95th in 100, all by turns, DETAIL HIGH, a cycle of 10 minutes, on this small 4-core machine. Compare along a row only. No verdict. "Live": both switches off, which draws what main draws.
 
-| Size | Moment | Without (middle / 95th) | With |
-|---|---|---|---|
-| 384 x 216 | the map, resting, 33:00 | 9.7 / 20.0 | 15.2 / 28.0 |
-| 384 x 216 | the map, nearer, 33:00 | 8.0 / 21.8 | 9.8 / 25.3 |
-| 384 x 216 | the ending, whole, 46:00 | 20.1 / 22.9 | 41.7 / 60.6 |
-| 384 x 216 | the ending, whole, 47:48 | 24.7 / 30.4 | 38.2 / 47.2 |
-| 384 x 216 | the ending, whole, 50:12 | 13.3 / 15.4 | 18.7 / 21.2 |
-| 480 x 258 | the map, resting, 33:00 | 10.2 / 26.2 | 16.7 / 31.0 |
-| 480 x 258 | the map, nearer, 33:00 | 8.8 / 24.0 | 10.2 / 22.3 |
-| 480 x 258 | the ending, whole, 46:00 | 22.2 / 23.4 | 41.9 / 49.5 |
-| 480 x 258 | the ending, whole, 47:48 | 18.7 / 20.7 | 27.6 / 31.0 |
-| 480 x 258 | the ending, whole, 50:12 | 14.2 / 15.6 | 19.8 / 24.6 |
-| 600 x 323 | the map, resting, 33:00 | 10.7 / 25.2 | 15.3 / 30.8 |
-| 600 x 323 | the map, nearer, 33:00 | 14.7 / 34.2 | 19.9 / 37.8 |
-| 600 x 323 | the ending, whole, 46:00 | 32.6 / 33.9 | 51.9 / 58.1 |
-| 600 x 323 | the ending, whole, 47:48 | 26.7 / 29.6 | 35.5 / 40.2 |
-| 600 x 323 | the ending, whole, 50:12 | 19.5 / 20.9 | 26.2 / 32.7 |
+| Size | Moment | Live | Drawn out, without one hole | With one hole |
+|---|---|---|---|---|
+| 384 x 216 | the map, resting, 33:00 | 9.7 / 27.8 | the same | 10.7 / 27.5 |
+| 384 x 216 | the map, nearer, 33:00 | 9.2 / 23.8 | the same | 11.1 / 30.7 |
+| 384 x 216 | the ending, whole, 46:00 | 5.0 / 9.1 | 17.6 / 20.7 | 25.2 / 27.5 |
+| 384 x 216 | the ending, whole, 47:48 | 4.0 / 9.8 | 17.3 / 20.1 | 21.7 / 23.8 |
+| 384 x 216 | the ending, whole, 50:12 | 2.8 / 5.3 | 13.3 / 15.7 | 17.3 / 20.1 |
+| 480 x 258 | the map, resting, 33:00 | 11.0 / 37.4 | the same | 12.3 / 34.8 |
+| 480 x 258 | the map, nearer, 33:00 | 13.5 / 36.9 | the same | 16.5 / 39.5 |
+| 480 x 258 | the ending, whole, 46:00 | 6.2 / 13.0 | 21.3 / 26.8 | 27.5 / 34.1 |
+| 480 x 258 | the ending, whole, 47:48 | 4.7 / 9.4 | 19.8 / 25.8 | 24.0 / 28.7 |
+| 480 x 258 | the ending, whole, 50:12 | 3.2 / 5.5 | 15.7 / 17.7 | 20.0 / 24.1 |
+| 600 x 323 | the map, resting, 33:00 | 11.4 / 36.9 | the same | 13.7 / 32.5 |
+| 600 x 323 | the map, nearer, 33:00 | 10.7 / 38.5 | the same | 17.3 / 40.9 |
+| 600 x 323 | the ending, whole, 46:00 | 6.4 / 20.0 | 29.9 / 42.1 | 34.2 / 50.1 |
+| 600 x 323 | the ending, whole, 47:48 | 5.3 / 10.3 | 25.3 / 28.9 | 28.4 / 32.6 |
+| 600 x 323 | the ending, whole, 50:12 | 4.2 / 7.0 | 21.2 / 37.3 | 26.3 / 49.4 |
 
 Finding out who meets whom (about 50 ms for the map, 240 for the ending) is done ahead, two steps a picture; whoever opens the page in the middle of a cycle has it at once.
 
