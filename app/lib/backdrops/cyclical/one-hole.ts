@@ -33,7 +33,23 @@ export const RING = { ring: 2.75, uneven: 0.6, inner: 1.5, turn: 8, life: 0.012,
  * comes in, against one of the body.
  * And galaxies are not alike: most are light, a few heavy (`light`, and up to `heavy` more, by the sixth power of its luck: the mean is 1).
  */
-export const PIECES = { share: 0.75, many: 2, off: 0.2, lives: 0.45, apart: 0.4, light: 0.2, heavy: 5.6 };
+export const PIECES = { share: 0.7, many: 2, off: 0.2, lives: 0.52, apart: 0.4, light: 0.2, heavy: 5.6 };
+/**
+ * A SMALL RING has to be round and quiet before anything can be followed in it: the smaller, the more of it is body (`share` of its stars go by their piece at the smallest), and dimmer than the pieces (by `dim`); and each star is a short stroke along
+ * its own way, `long` cells to either side of it: what goes round is drawn out so, its inner side being quicker, and a step on then changes only the stroke's ends. All of it at `full` cells of half width and under, none at `none`.
+ */
+export const SMALL = { full: 3, none: 16, share: 0.4, dim: 0.55, long: 2 };
+export const smallness = (r: number): number => soft((SMALL.none - r) / (SMALL.none - SMALL.full));
+/** How many of its stars go by their piece in a ring round a hole `r` cells half wide. */
+export const shareAt = (r: number): number => PIECES.share + (SMALL.share - PIECES.share) * smallness(r);
+/**
+ * How many stars a ring has room for, counting those already gone: `cells` for its half width squared, seen from above, `all` at most; by `strokes` fewer where each is a stroke, and `always` so many, or the smallest would have gaps.
+ */
+export const FULL = { cells: 37, all: 5200, strokes: 0.72, always: 75 };
+export function roomIn(r: number, plane: { ax: number; ay: number; bx: number; by: number }): number {
+  const across = r * roomAt(r);
+  return FULL.always + Math.min(FULL.all, FULL.cells * across * across * Math.abs(plane.ax * plane.by - plane.ay * plane.bx)) * (1 - FULL.strokes * smallness(r));
+}
 /** How many stars a galaxy has, against the mean. */
 export function weightOf(id: number): number {
   const l = luck(id, 78);
@@ -176,20 +192,20 @@ export function wayRound(D: number): number {
 /** How long, at the least, every star of a galaxy has been in the ring (seconds), `u` of its fall after that began; and what it threw out is gone too. */
 export const sinceAll = (u: number, fall: number, beam: number): number => (u - 1 - 1.2 * RING.lag) * fall - (beam > 0 ? BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed) : 0);
 /** Whether its star `q` is gone by then; whether any of the first `all` is left. */
-function isOver(id: number, q: number, least: number, stay: number, cycle: number): boolean {
-  const l = livesOf(id, q);
+function isOver(id: number, q: number, least: number, stay: number, cycle: number, share: number): boolean {
+  const l = luck(id, q, 14) < share ? livesOf(id, q) : luck(id, q, 6);
   return least > ((stay - q - luck(id, q, 8)) * 8 + 0.5 > 0 ? (RING.life + RING.longer * l * l) * cycle : 1.1 * RING.turn);
 }
-export function anyLeft(id: number, least: number, stay: number, all: number, cycle: number): boolean {
-  for (let q = 0; q < all; q += 1) if (!isOver(id, q, least, stay, cycle)) return true;
+export function anyLeft(id: number, least: number, stay: number, all: number, cycle: number, share: number): boolean {
+  for (let q = 0; q < all; q += 1) if (!isOver(id, q, least, stay, cycle, share)) return true;
   return false;
 }
 
 /** What is the same of a star at every moment (its lucks, its place in its galaxy), worked out once: for the first few stars of each of the map's galaxies. */
-export const SAME = { ids: 18432, each: 8, of: 8 };
+export const SAME = { ids: 18432, each: 8, of: 12 };
 let same: Float32Array = new Float32Array(0);
 let known = new Uint8Array(0);
-const ONE = new Float64Array(8);
+const ONE = new Float64Array(12);
 /** Which piece of its galaxy a star goes by; -1: none, it is of the ring's body. */
 const pieceOf = (id: number, q: number, l1: number): number => (luck(id, q, 14) >= PIECES.share ? -1 : q < SAME.each ? 0 : Math.floor(l1 * l1 * PIECES.many) * 2 + (luck(id, q, 2) < 0.5 ? 0 : 1));
 /** A star's luck in how long it goes round: its piece's, or its own. */
@@ -218,6 +234,10 @@ function starInto(into: Float64Array | Float32Array, at: number, id: number, q: 
   into[at + 5] = RING.uneven * (piece < 0 ? off : (luck(id, 100003 + piece, 4) + luck(id, 100003 + piece, 5) - 1) * (1 - PIECES.off) + PIECES.off * off);
   into[at + 6] = livesOf(id, q, piece);
   into[at + 7] = luck(id, q, 8);
+  // (What it is in a ring where it doesn't go by its piece; and which rings those are.)
+  into[at + 8] = luck(id, q, 14);
+  into[at + 9] = RING.uneven * off;
+  into[at + 10] = luck(id, q, 6);
   return at;
 }
 function sameOf(id: number): Float32Array {
@@ -289,7 +309,8 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
   const all = (u - 1 - 1.2 * RING.lag) * meal.fall > brief ? Math.min(meal.stars, Math.ceil(stay + 0.1)) : meal.stars;
   // (Those long gone, and what they threw out, are not worked out at all: most of what a hole has ever taken.)
   const least = sinceAll(u, meal.fall, meal.beam);
-  if (least > 0 && !anyLeft(meal.id, least, stay, all, cycle)) return;
+  const [share, small] = [shareAt(r), smallness(r)];
+  if (least > 0 && !anyLeft(meal.id, least, stay, all, cycle, share)) return;
   // How far round it is at each step of the fall: it takes up the ring's own pace as it comes near.
   // (Once all of it is in the ring only the sum of it counts, and that is read from a table.)
   const came = wayRound(D) * meal.fall;
@@ -304,7 +325,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
   const [lc, ls] = [cosTurn(lean), sinTurn(lean)];
   for (let q = 0; q < all; q += 1) {
     if (meal.comes !== undefined && meal.comes < 1 && luck(meal.id, q, 10) >= meal.comes) continue;
-    if (least > 0 && isOver(meal.id, q, least, stay, cycle)) continue;
+    if (least > 0 && isOver(meal.id, q, least, stay, cycle, share)) continue;
     const at = table === null ? starInto(ONE, 0, meal.id, q) : (meal.id * SAME.each + q) * SAME.of;
     const from = table ?? ONE;
     const [l1, l2, l3] = [from[at], from[at + 1], from[at + 2]];
@@ -314,7 +335,9 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
     // Ahead of its galaxy or behind it, by which side of it it is on.
     const ahead = -(ox * meal.dx + oy * meal.dy) / (Math.max(1e-6, meal.size) * D * r);
     const own = u + stretch * RING.lag * (0.8 * ahead + 0.4 * (l2 + l3 - 1));
-    const rho0 = RING.ring + from[at + 5];
+    const body = from[at + 8] >= share;
+    const rho0 = RING.ring + from[body ? at + 9 : at + 5];
+    let strokes = 0;
     let rho: number;
     let turns: number;
     let hot = 0;
@@ -329,7 +352,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       if (meal.own === true) light = soft(v * 2.5);
     } else {
       const age = (own - 1) * meal.fall;
-      const l = from[at + 6];
+      const l = from[body ? at + 10 : at + 6];
       // (Each its own share of being one that stays: few whole dots, never many faint ones.)
       const kept = c01((stay - q - from[at + 7]) * 8 + 0.5);
       const life = kept > 0 ? (RING.life + RING.longer * l * l) * cycle : brief * (0.5 + 0.5 * l);
@@ -350,50 +373,59 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       rho = RING.inner + (rho - RING.inner) * broad;
       light = soft((life - age) / (0.1 * life));
       if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
+      if (body) light *= 1 - SMALL.dim * small;
+      strokes = small * soft(age / (0.4 * RING.turn));
     }
-    const [c, s] = [cosTurn(turns), sinTurn(turns)];
-    const [a, b] = [rho * (c0 * c - s0 * s), rho * (s0 * c + c0 * s)];
-    const f = on >= 1 ? plane : on <= 0 ? sheet : between(sheet, plane, on);
-    // (Not quite flat: a little above the plane or under it.)
-    const lift = RING.thick * (l3 - 0.5) * rho * on;
-    const keep = 1 - soft(own * 1.15);
-    let x = a * f.ax + b * f.bx + (ox * keep) / r - lift * f.bx * 0.4 + hx * (1 - on);
-    let y = a * f.ay + b * f.by + (oy * keep) / r + lift + hy * (1 - on);
-    const z = a * f.az + b * f.bz;
-    let under = 0;
-    let [ux, uy] = [0, 0];
-    if (z < 0) {
-      const beta = Math.max(1e-4, Math.sqrt(x * x + y * y));
-      const [far, other] = bent(beta, -z);
-      if (own >= 1 && other < -ARC.clear) {
-        under = arcOf(from[at + 4], other, r);
-        ux = (x * other) / beta;
-        uy = (y * other) / beta;
+    // (Itself first, then the rest of its stroke, a cell apart.)
+    const apart = 1 / (6.283185307179586 * rho * r * room);
+    const [own1, many] = [light, strokes * light > 0.03 ? 2 * SMALL.long : 0];
+    for (let e = 0; e <= many; e += 1) {
+      const turned = e === 0 ? turns : turns + ((e + 1) >> 1) * ((e & 1) === 1 ? -apart : apart);
+      light = e === 0 ? own1 : own1 * strokes;
+      const [c, s] = [cosTurn(turned), sinTurn(turned)];
+      const [a, b] = [rho * (c0 * c - s0 * s), rho * (s0 * c + c0 * s)];
+      const f = on >= 1 ? plane : on <= 0 ? sheet : between(sheet, plane, on);
+      // (Not quite flat: a little above the plane or under it.)
+      const lift = RING.thick * (l3 - 0.5) * rho * on;
+      const keep = 1 - soft(own * 1.15);
+      let x = a * f.ax + b * f.bx + (ox * keep) / r - lift * f.bx * 0.4 + hx * (1 - on);
+      let y = a * f.ay + b * f.by + (oy * keep) / r + lift + hy * (1 - on);
+      const z = a * f.az + b * f.bz;
+      let under = 0;
+      let [ux, uy] = [0, 0];
+      if (z < 0) {
+        const beta = Math.max(1e-4, Math.sqrt(x * x + y * y));
+        const [far, other] = bent(beta, -z);
+        if (e === 0 && own >= 1 && other < -ARC.clear) {
+          under = arcOf(from[at + 4], other, r);
+          ux = (x * other) / beta;
+          uy = (y * other) / beta;
+        }
+        x *= far / beta;
+        y *= far / beta;
       }
-      x *= far / beta;
-      y *= far / beta;
-    }
-    x *= 1 + (room - 1) * on;
-    y *= 1 + (room - 1) * on;
-    // The side that comes toward us is brighter.
-    const toward = -(-s * (c0 * f.az + s0 * f.bz) + c * (c0 * f.bz - s0 * f.az));
-    light *= Math.min(1, meal.stars - q);
-    // (Coming toward us, a touch hotter to see as well as brighter.)
-    const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * toward) : 0;
-    light *= 1 + on * on * on * ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
-    SPOT.x = hole.x + x * r;
-    SPOT.y = hole.y + y * r;
-    const lit = light;
-    if (hole.pull != null) light *= hole.pull(SPOT);
-    const inks = typeof meal.inks === 'function' ? meal.inks() : meal.inks;
-    const ink = l1 < 0.22 ? inks[0] : l3 < 0.55 ? inks[1] : inks[2];
-    putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, light), meal.id);
-    if (under > 0) {
-      SPOT.x = hole.x + ux * r;
-      SPOT.y = hole.y + uy * r;
-      // (Pulled first: it moves the place.)
-      const again = lit * under * (hole.pull != null ? hole.pull(SPOT) : 1);
-      putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, again), meal.id);
+      x *= 1 + (room - 1) * on;
+      y *= 1 + (room - 1) * on;
+      // The side that comes toward us is brighter.
+      const toward = -(-s * (c0 * f.az + s0 * f.bz) + c * (c0 * f.bz - s0 * f.az));
+      light *= Math.min(1, meal.stars - q);
+      // (Coming toward us, a touch hotter to see as well as brighter.)
+      const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * toward) : 0;
+      light *= 1 + on * on * on * ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
+      SPOT.x = hole.x + x * r;
+      SPOT.y = hole.y + y * r;
+      const lit = light;
+      if (hole.pull != null) light *= hole.pull(SPOT);
+      const inks = typeof meal.inks === 'function' ? meal.inks() : meal.inks;
+      const ink = l1 < 0.22 ? inks[0] : l3 < 0.55 ? inks[1] : inks[2];
+      putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, light), meal.id);
+      if (under > 0) {
+        SPOT.x = hole.x + ux * r;
+        SPOT.y = hole.y + uy * r;
+        // (Pulled first: it moves the place.)
+        const again = lit * under * (hole.pull != null ? hole.pull(SPOT) : 1);
+        putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, again), meal.id);
+      }
     }
   }
 }
@@ -437,10 +469,12 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
   const p1 = Math.sqrt(RING.inner);
   const outer = RING.ring + RING.uneven;
   const e2 = BEND.ring * BEND.ring;
+  const [share, small] = [shareAt(r), smallness(r)];
   let came = -1;
   for (let q = 0; q < all; q += 1) {
     const at = (id * SAME.each + q) * SAME.of;
-    const l = from[at + 6];
+    const body = from[at + 8] >= share;
+    const l = from[body ? at + 10 : at + 6];
     const part = (stay - q - from[at + 7]) * 8 + 0.5;
     if (least > (part > 0 ? (RING.life + RING.longer * l * l) * cycle : brief)) continue;
     const l3 = from[at + 2];
@@ -458,7 +492,7 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
     }
     if (hole.off === true && age > 1.5) continue;
     if (came < 0) came = wayRound(D) * fall;
-    const rho0 = RING.ring + from[at + 5];
+    const rho0 = RING.ring + from[body ? at + 9 : at + 5];
     const p0 = Math.sqrt(rho0);
     const pace = (p0 - p1) / life;
     const p = p0 - pace * age;
@@ -468,53 +502,61 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
     const rho = RING.inner + (near - RING.inner) * broad;
     let light = soft((life - age) / (0.1 * life));
     if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
-    const c = cosTurn(turns);
-    const s = sinTurn(turns);
-    const a = rho * (c0 * c - s0 * s);
-    const b = rho * (s0 * c + c0 * s);
-    const lift = RING.thick * (l3 - 0.5) * rho;
-    let x = a * ax + b * bx - lift * bx * 0.4;
-    let y = a * ay + b * by + lift;
-    const z = a * az + b * bz;
-    let under = 0;
-    let [ux, uy] = [0, 0];
-    if (z < 0) {
-      const beta = Math.max(1e-4, Math.sqrt(x * x + y * y));
-      const root = Math.sqrt(beta * beta + 4 * (e2 * (-z / (-z + BEND.half))));
-      const other = (beta - root) / 2;
-      if (other < -ARC.clear) {
-        under = arcOf(from[at + 4], other, r);
-        ux = (x * other) / beta;
-        uy = (y * other) / beta;
+    if (body) light *= 1 - SMALL.dim * small;
+    const strokes = small * soft(age / (0.4 * RING.turn));
+    const apart = 1 / (6.283185307179586 * rho * r * room);
+    const [own1, many] = [light, strokes * light > 0.03 ? 2 * SMALL.long : 0];
+    for (let e = 0; e <= many; e += 1) {
+      const turned = e === 0 ? turns : turns + ((e + 1) >> 1) * ((e & 1) === 1 ? -apart : apart);
+      light = e === 0 ? own1 : own1 * strokes;
+      const c = cosTurn(turned);
+      const s = sinTurn(turned);
+      const a = rho * (c0 * c - s0 * s);
+      const b = rho * (s0 * c + c0 * s);
+      const lift = RING.thick * (l3 - 0.5) * rho;
+      let x = a * ax + b * bx - lift * bx * 0.4;
+      let y = a * ay + b * by + lift;
+      const z = a * az + b * bz;
+      let under = 0;
+      let [ux, uy] = [0, 0];
+      if (z < 0) {
+        const beta = Math.max(1e-4, Math.sqrt(x * x + y * y));
+        const root = Math.sqrt(beta * beta + 4 * (e2 * (-z / (-z + BEND.half))));
+        const other = (beta - root) / 2;
+        if (e === 0 && other < -ARC.clear) {
+          under = arcOf(from[at + 4], other, r);
+          ux = (x * other) / beta;
+          uy = (y * other) / beta;
+        }
+        const out = (beta + root) / 2 / beta;
+        x *= out;
+        y *= out;
       }
-      const out = (beta + root) / 2 / beta;
-      x *= out;
-      y *= out;
-    }
-    x *= room;
-    y *= room;
-    const toward = -(-s * (c0 * az + s0 * bz) + c * (c0 * bz - s0 * az));
-    light *= Math.min(1, stars - q);
-    const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * toward) : 0;
-    light *= 1 + ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
-    SPOT.x = hole.x + x * r;
-    SPOT.y = hole.y + y * r;
-    const lit = light;
-    if (hole.pull != null) light *= hole.pull(SPOT);
-    const off = !(light > 0.03) || (CLIP.w > 0 && (SPOT.x < 0 || SPOT.y < 0 || SPOT.x >= CLIP.w || SPOT.y >= CLIP.h));
-    if (off && under === 0) continue;
-    let ink = 0;
-    if (hot * 3.2 < 1) {
-      const inks = typeof meal.inks === 'function' ? meal.inks() : meal.inks;
-      ink = from[at] < 0.22 ? inks[0] : l3 < 0.55 ? inks[1] : inks[2];
-    }
-    if (!off) putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, light), id);
-    if (under > 0) {
-      SPOT.x = hole.x + ux * r;
-      SPOT.y = hole.y + uy * r;
-      // (Pulled first: it moves the place.)
-      const again = lit * under * (hole.pull != null ? hole.pull(SPOT) : 1);
-      putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, again), id);
+      x *= room;
+      y *= room;
+      const toward = -(-s * (c0 * az + s0 * bz) + c * (c0 * bz - s0 * az));
+      light *= Math.min(1, stars - q);
+      const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * toward) : 0;
+      light *= 1 + ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
+      SPOT.x = hole.x + x * r;
+      SPOT.y = hole.y + y * r;
+      const lit = light;
+      if (hole.pull != null) light *= hole.pull(SPOT);
+      const off = !(light > 0.03) || (CLIP.w > 0 && (SPOT.x < 0 || SPOT.y < 0 || SPOT.x >= CLIP.w || SPOT.y >= CLIP.h));
+      if (off && under === 0) continue;
+      let ink = 0;
+      if (hot * 3.2 < 1) {
+        const inks = typeof meal.inks === 'function' ? meal.inks() : meal.inks;
+        ink = from[at] < 0.22 ? inks[0] : l3 < 0.55 ? inks[1] : inks[2];
+      }
+      if (!off) putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, light), id);
+      if (under > 0) {
+        SPOT.x = hole.x + ux * r;
+        SPOT.y = hole.y + uy * r;
+        // (Pulled first: it moves the place.)
+        const again = lit * under * (hole.pull != null ? hole.pull(SPOT) : 1);
+        putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, again), id);
+      }
     }
   }
   return true;

@@ -1,4 +1,4 @@
-import { ARC, arcLight, BEAM, BEND, cosTurn, faintest, glowOf, heated, luck, putDot, RING, roomAt, SAME, sameInto, sinTurn, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
+import { ARC, arcLight, BEAM, BEND, cosTurn, faintest, glowOf, heated, luck, putDot, RING, roomAt, SAME, sameInto, shareAt, sinTurn, SMALL, smallness, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
 import { HOLE_STARS } from './one-hole-kernel';
 
 /**
@@ -19,7 +19,7 @@ function roomNow(): Room | null {
     const { buffer } = kernel.memory;
     const doubles = (k: number, n: number): Float64Array => new Float64Array(buffer, kernel.where(k), n);
     const whole = (k: number, n: number): Int32Array => new Int32Array(buffer, kernel.where(k), n);
-    const out = MANY * SAME.each * 2;
+    const out = MANY * SAME.each * 8;
     // (The stars' own lucks are kept there from now on, and what goes the plain way reads them there too: never twice.)
     sameInto(new Float32Array(buffer, kernel.where(0), SAME.ids * SAME.each * SAME.of));
     wayRound(1);
@@ -54,7 +54,7 @@ export function begin(of: Hole, like: Meal, at: number, seconds: number, w: numb
   const feast = of.feast ?? 0.7;
   k.num.set([of.x, of.y, r, p.ax, p.ay, p.az, p.bx, p.by, p.bz, (of.hx ?? 0) / r, (of.hy ?? 0) / r, at, like.fall, seconds, like.size, like.stars, stay,
     roomAt(r), Math.max(RING.away, faintest(r)), glowOf(feast), widthOf(feast), of.pull != null && of.still !== true ? 0 : w, h,
-    RING.ring, RING.uneven, RING.inner, RING.turn, RING.life, RING.longer, RING.lag, RING.thick, BEND.ring * BEND.ring, BEND.half, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, ARC.clear, arcLight(r), ARC.some]);
+    RING.ring, RING.uneven, RING.inner, RING.turn, RING.life, RING.longer, RING.lag, RING.thick, BEND.ring * BEND.ring, BEND.half, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, ARC.clear, arcLight(r), ARC.some, shareAt(r), smallness(r), SMALL.dim, SMALL.long]);
   return true;
 }
 /** One more galaxy: `many` stars, of which `stay` stay in the ring. */

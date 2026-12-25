@@ -393,10 +393,12 @@ claim('FLARE: it goes by how much comes together, and is the brightest thing the
     }
     cells.sort((a, b) => b[0] - a[0]);
     const q = (x) => 1 - ((x - ex) / now.s) / now.wide;
-    const bright = cells.slice(0, 200).filter(([, x]) => q(x) > -0.3 && q(x) < 0.32).length;
+    // (The band is narrower since 2026-12-25, 0.2 of the map's width where it was 0.32 then: as much smaller is the flare, and as many fewer cells are asked for; and more of the picture is the map as it was, whose single bright galaxies are among them.)
+    const most = Math.round(200 * Math.min(1, now.wide / 0.322));
+    const bright = cells.slice(0, most).filter(([, x]) => q(x) > -0.3 && q(x) < 0.32).length;
     if (process.env.LOOK_SAY) console.log(cells.slice(0, 200).map(([v, x]) => (q(x) > -0.3 && q(x) < 0.32 ? `${v.toFixed(0)}` : `[${v.toFixed(0)}]`)).join(' '));
-    assert.ok(bright >= 160, `at ${m.toFixed(2)}: only ${bright} of the 200 brightest cells are the flare's`);
-    said.push(`${like.toFixed(2)} over ${dim.length}, ${alone.length} by themselves, ${bright} of the 200 brightest`);
+    assert.ok(bright >= most * 0.7, `at ${m.toFixed(2)}: only ${bright} of the ${most} brightest cells are the flare's`);
+    said.push(`${like.toFixed(2)} over ${dim.length}, ${alone.length} by themselves, ${bright} of the ${most} brightest`);
   }
   return said.join('; ');
 });
@@ -435,7 +437,8 @@ claim('STEPS: gold, red, dull, fallen apart, one dot', () => {
     };
     const [strokes, specks] = [mean(0.46, 0.58), mean(0.7, 0.8)];
     assert.ok(strokes > 2 * specks && specks > 0 && specks < 2, `at ${m}: dull strokes ${strokes.toFixed(1)} long, specks ${specks.toFixed(1)}`);
-    const last = band.filter((g) => g.s > 0.9 && g.s < 1 && g.x > ex + 14 && g.x < w && g.y >= 0 && g.y < h && !darks.some((d) => Math.hypot(g.x - d.x, g.y - d.y) < d.r * 2.1 + 4));
+    // (The band's last tenth is ten cells wide here: only the edge's own cells are left out.)
+    const last = band.filter((g) => g.s > 0.86 && g.s < 1 && g.x > ex + 3 && g.x < w && g.y >= 0 && g.y < h && !darks.some((d) => Math.hypot(g.x - d.x, g.y - d.y) < d.r * 2.1 + 4));
     const there = last.filter((g) => rgb(px[cell(Math.floor(g.x), Math.floor(g.y))])[2] > 200).length;
     assert.ok(last.length > 10 && there >= last.length * 0.97, `at ${m}: ${there} of ${last.length} pale dots are at their own place`);
     said.push(`gold ${gold.toFixed(2)}, red ${red.toFixed(2)}, dull ${dull.toFixed(2)}, pale ${pale.toFixed(2)}; strokes ${strokes.toFixed(1)}, specks ${specks.toFixed(1)}; ${there} of ${last.length} dots`);

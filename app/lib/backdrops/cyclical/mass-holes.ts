@@ -12,8 +12,8 @@ import { DISC, discOf } from './rim-look';
  * of its own, for the helper thread works by it too (`mass-dust-hand.ts`): nothing here may lead to a file that starts a thread. Pure: no clock, no random.
  */
 export const BAND_OUT = {
-  /** How wide the band is, of how far the edge has come. */
-  wide: 0.18,
+  /** How wide the band is, in widths of the map, once it has grown in: as wide as fits into every view beside the dark (`VIEW`, `drawing-out.ts`), the whole way at once. */
+  wide: 0.2,
   /** How far each galaxy's own step may be from its neighbours', both ways together. */
   own: 0.11,
   /** Where each step begins: drawn long, reddened, its light gone, its form gone, what it was gone. */
@@ -67,7 +67,7 @@ export function nowOf(cycle: Pick<Cycle, 'u' | 'n'>, f: number, w: number, { s, 
   const side = massSide(cycle);
   const middle = massMiddle(t);
   const edge = massEdge(t);
-  return { f, t, side, shell: shellAt(t), edge, wide: BAND_OUT.wide * edge * c01(t * 60 - 9), at: side === 1 ? (W / 2 - middle) * s - ox : w + ox - (W / 2 + middle) * s, down: (H / 2) * s - oy, s };
+  return { f, t, side, shell: shellAt(t), edge, wide: BAND_OUT.wide * c01(t * 60 - 9), at: side === 1 ? (W / 2 - middle) * s - ox : w + ox - (W / 2 + middle) * s, down: (H / 2) * s - oy, s };
 }
 /** How far a thing `r` off is through the band: 0 at its outer side, 1 at the edge. */
 export const through = (now: Now, r: number): number => (now.wide > 0 ? 1 - (r - now.edge) / now.wide : -9);

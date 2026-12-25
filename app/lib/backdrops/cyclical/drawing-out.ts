@@ -8,17 +8,25 @@ import { H, W, type Cycle, type RailState } from './rails';
  * read by every picture of the map, by what is pointed at and by what is clicked and gone to, from the turn to POINT B: they are all handed the
  * rails as `seenRails` lays them, `flat` (no way round any more: `sheet.ts`), with the true ones kept in `raw`.
  *
- * The map keeps the scale it has at the turn. It is followed by its middle, until the edge of the dark stands `HOLDS` of its width in from its near
- * side; from then on the edge is held there, and what lies behind comes in to it.
+ * The map keeps the scale it has at the turn. It is followed by its middle, until the edge of the dark stands `VIEW.from` of its width in from its near
+ * side; from then on the view goes along with a part of the edge's way only, so the dark GROWS in the picture, up to `VIEW.to`: as far as the whole way
+ * into it (`BAND_OUT`, `mass-holes.ts`) still fits beside it, in the resting view as in the whole one. One place for the edge, the same for every view.
  *
  * Pure: no clock, no random, nothing drawn, and nothing read as the file loads.
  */
 
-/** How far from the middle of the picture the edge is held, in widths of the map: a third of a picture one map wide in from its side. */
-export const HOLDS = 1 / 6;
+/** How far in from the map's near side the edge stands on the picture (widths of the map), as it has come `out[0]` and `out[1]` far; and how gently the view goes over to that (widths: about 5 seconds of an hour). */
+export const VIEW = { from: 0.28, to: 0.425, out: [1.5, 3.25], eases: 0.05 };
 
-/** What the middle of the picture is over, `t` after the turn: how far off where the fall goes to. No jump at the change: the farther of the two. */
-export const massMiddle = (t: number): number => Math.max(fallen(MASS.far, t), massEdge(t) + HOLDS);
+/** What the middle of the picture is over, `t` after the turn: how far off where the fall goes to. The farther of the two, and no corner where they meet. */
+export function massMiddle(t: number): number {
+  const edge = massEdge(t);
+  const u = Math.min(1, Math.max(0, (edge - VIEW.out[0]) / (VIEW.out[1] - VIEW.out[0])));
+  const own = fallen(MASS.far, t);
+  const with_ = edge + 0.5 - (VIEW.from + (VIEW.to - VIEW.from) * u);
+  const near = Math.max(0, 1 - Math.abs(own - with_) / VIEW.eases);
+  return Math.max(own, with_) + (VIEW.eases / 4) * near * near;
+}
 
 /** Where place (`x`, `y`) of cycle `cycle`'s map is drawn at `f`: on the map's own measure, its middle at the middle. The place itself outside the drawing out. */
 export function massPlace(cycle: Pick<Cycle, 'u' | 'n'>, x: number, y: number, f: number): { x: number; y: number } {

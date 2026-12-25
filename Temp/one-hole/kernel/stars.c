@@ -7,7 +7,7 @@ typedef double F;
 #define PUT(name) __attribute__((export_name(name)))
 #define IDS 18432
 #define EACH 8
-#define OF 8
+#define OF 12
 #define MEALS 1024
 #define STEPS 32
 /* A star's lucks and place in its galaxy, as `starInto` has them (written outside, once asked for). */
@@ -16,7 +16,7 @@ static float same[IDS * EACH * OF];
 static F ways[24 * 24 + 2], num[48], at[MEALS], dx[MEALS], dy[MEALS], beam[MEALS], lean[MEALS * 2], manys[MEALS], stays1[MEALS]; /* (the last two: how many stars, how many of them stay) */
 static int who[MEALS];
 /* What comes back: place, how far toward us, light, heat, how pressed; which galaxy (its place in the list), which star, which of its inks (3: one to be thrown out, since `ox`). */
-#define OUT (MEALS * EACH * 2) /* (each star may be seen twice: the arc under the disc) */
+#define OUT (MEALS * EACH * 8) /* (each star may be a stroke of seven, and be seen a second time: the arc under the disc) */
 static F ox[OUT], oy[OUT];
 static float oz[OUT];
 static F ol[OUT];
@@ -48,6 +48,9 @@ PUT("stars") int stars(int n, int off) {
   N(RR, 23); N(UN, 24); N(IN, 25); N(TURN, 26); N(LIFE, 27); N(LONG, 28); N(LAG, 29); N(THICK, 30); N(B2, 31); N(HALF, 32); N(beamed, 33); N(flat, 34);
   /* ARC */
   N(clear, 35); N(faint, 36); N(some, 37);
+  /* SMALL */
+  N(share, 38); N(small, 39); N(dim, 40); N(longer, 41);
+  const int strokesMost = (int)(2 * longer);
   const F turn3 = RR * root(RR), brief = 1.1 * TURN, p1 = root(IN), outer = RR + UN;
 #define TURNING(rho) (turn3 / (TURN * (rho) * root(rho)))
   const F turn1 = TURNING(1.0);
@@ -65,7 +68,8 @@ PUT("stars") int stars(int n, int off) {
     F D = 0, c0 = 0, s0 = 0, came = 0, over = 0, stretch = 1;
     int known = 0;
     for (int q = 0; q < all; q += 1, from += OF) {
-      const F l = from[6], part = (stay - q - from[7]) * 8 + 0.5;
+      const int body = !((F)from[8] < share);
+      const F l = body ? from[10] : from[6], part = (stay - q - from[7]) * 8 + 0.5;
       const F stays = (LIFE + LONG * l * l) * cycle;
       if (least > 0 && least > (part > 0 ? stays : brief)) continue;
       if (!known) {
@@ -94,8 +98,8 @@ PUT("stars") int stars(int n, int off) {
       const F px = (gx * lc - gy * ls) * size, py = (gx * ls + gy * lc) * size;
       const F ahead = -(px * dx[m] + py * dy[m]) / over;
       const F own = falling ? u + stretch * LAG * (0.8 * ahead + 0.4 * (l2 + l3 - 1)) : u + LAG * (0.8 * ahead + 0.4 * (l2 + l3 - 1));
-      const F rho0 = RR + from[5];
-      F rho, turns, hot = 0, light = 1, x, y, z;
+      const F rho0 = RR + (body ? from[9] : from[5]);
+      F rho, turns, hot = 0, light = 1, strokes = 0, x, y, z;
       F a, b, c, s, fax = ax, fay = ay, faz = az, fbx = bx, fby = by, fbz = bz, on = 1;
       if (own < 1) {
         const F v = most(0, own);
@@ -119,8 +123,15 @@ PUT("stars") int stars(int n, int off) {
         rho = IN + (near - IN) * broad;
         light = soft((life - age) / (0.1 * life));
         if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
+        if (body) light *= 1 - dim * small;
+        strokes = small * soft(age / (0.4 * TURN));
       }
-      c = cosine(turns); s = sine(turns);
+      const F apart = 1 / (6.283185307179586 * rho * r * room), own1 = light;
+      const int most1 = strokes * light > 0.03 ? strokesMost : 0;
+      for (int e = 0; e <= most1; e += 1) {
+      const F turned = e == 0 ? turns : turns + ((e + 1) >> 1) * ((e & 1) == 1 ? -apart : apart);
+      light = e == 0 ? own1 : own1 * strokes;
+      c = cosine(turned); s = sine(turned);
       a = rho * (c0 * c - s0 * s); b = rho * (s0 * c + c0 * s);
       if (on < 1) {
         const F sy = by < 0 ? -1 : 1;
@@ -137,7 +148,7 @@ PUT("stars") int stars(int n, int off) {
         const F beta = most(1e-4, root(x * x + y * y));
         const F deep = root(beta * beta + 4 * (B2 * (-z / (-z + HALF))));
         const F other = (beta - deep) / 2;
-        if (own >= 1 && other < -clear) {
+        if (e == 0 && own >= 1 && other < -clear) {
           const F v = (F)from[4] * 97, lot = v - __builtin_floor(v);
           under = lot < some ? faint * soft((-other - clear) * 12) : 0;
           ux = (x * other) / beta; uy = (y * other) / beta;
@@ -159,6 +170,7 @@ PUT("stars") int stars(int n, int off) {
       if (under > 0) {
         const F UX = x0 + ux * r, UY = y0 + uy * r;
         if (!(wide > 0 && (UX < 0 || UY < 0 || UX >= wide || UY >= high))) LAID(UX, UY, light * under)
+      }
       }
     }
   }
