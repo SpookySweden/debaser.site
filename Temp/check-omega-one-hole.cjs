@@ -28,7 +28,7 @@ const { engine, random, REPO } = require('./THE-VIEW/load.cjs');
 
 const PLANTS = {
   'on when it is off': ['one-hole.ts', 'export const ONE_HOLE = { on: false };', 'export const ONE_HOLE = { on: true };', /SAME/],
-  'a dot by chance': ['one-hole.ts', 'const rho0 = RING.ring +', 'const rho0 = Math.random() * 0.01 + RING.ring +', /TWICE/],
+  'a dot by chance': ['one-hole.ts', 'const rho0 = RING.ring + from[at + 5];\n    let rho', 'const rho0 = Math.random() * 0.01 + RING.ring + from[at + 5];\n    let rho', /TWICE/],
   'a light round the disc': ['one-hole.ts', 'if (darkAt(x + 0.5, y + 0.5, discs, neck) <= 0) pixels[y * w + x] = BLACK;', 'if (darkAt(x + 0.5, y + 0.5, discs, neck) <= 0) pixels[y * w + x] = darkAt(x + 0.5, y + 0.5, discs, neck) > -1 ? 0xff888888 : BLACK;', /RUB OUT/],
   'gone as it touches the edge': ['mass-draw.ts', 'if (u >= 1) return null;', 'if (u > 0) return null;', /STEPS/],
   'one at once': ['one-hole-map.ts', 'if (!(f >= union.at && f < union.at + MEETS)) continue;', 'if (!(f >= union.at + MEETS / 2 && f < union.at + MEETS)) continue;', /STEPS/],
