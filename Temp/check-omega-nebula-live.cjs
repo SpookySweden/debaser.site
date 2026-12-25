@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb]    each plant must turn it red
  * @serial (several claims read a clock: beside other checks on a shared machine it was red once, 24 Dec 2026, at half the speed; alone green 4 of 4)
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
@@ -22,6 +22,7 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', DARKER, DARKER.replace('ground & 0xffffff', '0')],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
+  comb: [LIVE, 'c.off < ROUND ? (step', 'c.off < 1 ? (step'],
   stripes: [LIVE, 'const begun = held.row + 1 < held.turns;', 'const begun = false;'],
   silent: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '    misses += 1;\n    level =', '    failed = true;\n    misses += 1;\n    level ='],
   hand: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '      byHand = true;\n', '      failed = true;\n'],
@@ -271,6 +272,18 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   // (A row left behind is one that is out of step with those beside it. Loose dots at a frayed edge come and go in every row alike as it turns: by how much a row was apart by itself, 35 allowed, those were counted too, and since the clouds' edges are veils, 2026-12-24, that came to 47.)
   let lone = 0; for (let y = 2; y < rows.length - 2; y += 1) { const beside = [rows[y - 2], rows[y - 1], rows[y + 1], rows[y + 2]].filter((q) => q >= 0); if (rows[y] >= 0 && beside.length === 4) lone = Math.max(lone, rows[y] - [...beside].sort((a, b) => a - b)[2]); }
   ok(lit > 30 && lone < 0.25, `turning between two paces for a second and a half, no row is left behind: of ${lit} rows none is more than ${(lone * 100).toFixed(0)}% of its cells out of step with those beside it (25 allowed; the worst by itself ${(worst * 100).toFixed(0)}%)`);
+}
+{ // Straight in to its skin, where it is as wide as the picture and wider: it grows with every picture, and every row of it with it (as if it stood still they were gone over by turns, and it was combed in level hairs, 2026-12-25).
+  const S = 150, got = [], light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+  for (const to of [1.22, 1.14, 1.05]) {
+    const p = on(), at = (off) => { p.camera = { ...p.camera, x: 0, y: 0, z: -off * S }; }; at(to + 0.17); p.settle();
+    for (let k = 1; k <= 14; k += 1) { at(k === 14 ? to : to + 0.17 - 0.012 * k); p.draw(); }
+    // (Held against the same place come to in one leap, out and back: nothing in that is left of a picture before, and it is in the big dots of flying too.)
+    const seen = p.px; at(to + 0.3); p.draw(); at(to); p.draw(); const whole = p.px; let [apart, all] = [0, 0];
+    for (let k = 0; k < W * H; k += 1) { all += light(whole[k]); apart += Math.abs(light(seen[k]) - light(whole[k])); }
+    got.push(apart / Math.max(1, all));
+  }
+  ok(got.every((q) => q < 0.05), `straight in to its skin every row is where it belongs: at 1.22, 1.14 and 1.05 of its sizes ${got.map((q) => `${(q * 100).toFixed(1)}%`).join(', ')} of its light is not (5 allowed)`);
 }
 { // Off before both pictures for the way in are made: with the first of them there, from the right side, the cloud is a whole cloud all the way in, and no strip of an old picture from another side (cloud 284718271, 2026-12-25).
   // (Seen from one side; then you stand thirty of its sizes off on another; the helper answers so many times, then no more; and in you roll.)

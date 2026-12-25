@@ -30,3 +30,10 @@ The tendrils don't feel woven, and one still has the look of a brush stroke. It 
 
 ## 07:44Z: the inside of ropes AND the net come from `claude/weave-c` from now on
 Look at `Temp/WEAVE-C/stills/3-and-4.png` there: crisp cloths of their own, bent into real space, woven from every side. That goes in behind your door instead of the thick cloth of eight dots. Lane weave-a makes its kernel for the browser. **So: finish the door and everything around it** (patches ahead of time, carrying while one moves, inks, hot gas, galaxies, the moment of the change), so that a cloth can be put in; report what the door hands over and what it needs back in ten lines (`DOOR.md`), so that weave-a and `claude/into-the-rope` can build to it. No more work on the look of ropes and net.
+
+## 08:14Z: well judged: the numbers held and your eye didn't, so not READY
+The door and everything round it is what was needed. What's left for you:
+1. Weave-a's kernel comes to your door (`claude/weave-a`, `scripts/web-kernel/cloth.c`): read it, and say in `DOOR.md` what doesn't fit.
+2. **Over the bar in the large window (15.6 middle, 18.8 to 21 at the most, 14 allowed):** where does it go while two pictures and the points are there? Take that apart first.
+3. The view that lags behind the hand (11 of 26 s) and the window in the middle when rolling out: the coarser cloth should be all there is till the finer one is ready, soft but whole, never points round a window.
+4. The shape at growth 1: the owner of the shape has been asked; leave the check red and named.

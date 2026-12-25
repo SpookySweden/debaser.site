@@ -499,12 +499,12 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (dt > 0) for (const k of ['x', 'y', 'z'] as const) speed[k] += ((cut ? 0 : (camera[k] - was[k]) / dt) - speed[k]) * (cut ? 1 : Math.min(1, dt * 8));
   const swing = Math.max(Math.hypot(camera.fx - was.fx, camera.fy - was.fy, camera.fz - was.fz), Math.hypot(camera.rx - was.rx, camera.ry - was.ry, camera.rz - was.rz)) * focal;
   // (One you go straight toward is never out of place, and yet every row of it moves as it grows.)
-  // (And within one whose picture from outside is still up, by how far you have gone: its near side goes by you.)
+  // (And within one whose picture from outside is still up, by how far you have gone: its near side goes by you. So from `ROUND` on, where its size on the screen is told no greater: up to its skin it was held to stand still as it grew, and was combed in level hairs, 2026-12-25.)
   const step = Math.hypot(camera.x - was.x, camera.y - was.y, camera.z - was.z);
   const slid = (v: View): number => {
     const c = v.members[0];
     if (v === round || !c.ahead || c.before === 0) return v.moved;
-    return Math.max(v.moved, c.off < 1 ? (step / (0.35 * c.stood.size)) * focal : Math.abs(c.cells - c.before));
+    return Math.max(v.moved, c.off < ROUND ? (step / (0.35 * c.stood.size)) * focal : Math.abs(c.cells - c.before));
   };
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : slid(v)), 0);
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
