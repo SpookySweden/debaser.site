@@ -1,5 +1,11 @@
 # THE LAND'S RECORD: report
 
+## Step 4: METRE by the record (newest)
+- METRE's own sums say where; level 7's shares say how much. 121,108 parents on dry land, every one the exact sum of its sixteen at 1.5 m. Another kind in 3.7 of 100 places, 3.1 of them the river's own gravel and water, which aren't dealt.
+- Trees come up by the wood share of the level above, in METRE's own groves; along a bank METRE's own stay. The ground changes through its layers (soil, sand, gravel, wetness), so whoever draws from them draws the same land. `Temp/check-metre.cjs` holds, all seven claims.
+- Without `land.wood` (nobody on the site gives it) METRE is to the last bit what it was: nothing is switched on.
+- **The two joins near the ground are still open: 944 to 367 m 14, 367 to 143 m 31 in 100.** What lies there agrees now, kind and mean ink; what differs is pattern the skins paint on their own account. Taken out one at a time (367 to 143 m): the grain made at every look 7 to 8 points, the valley's flower and straw patches 4 to 5, the map's own meadow patches 6 to 7. That is step 5.
+
 ## What isn't right (after step 3)
 1. **The two joins near the ground are not cured: 944 to 367 m 14 in 100 (was 24), 367 to 143 m 34 (was 36).** From level 8 on METRE still chooses for itself (step 4), and its skin paints patches the square above knows nothing of (step 5).
 2. **A gorge can't be foretold by the 6 km land.** The measured sum gets the AMOUNT of rock right over many places (on the hills of four worlds it never saw 1.0 told against 1.2 grown, in 100), but not WHICH place: summed place by place it is off by 57 to 77 in 100 of the rock there is. Over all land it is within 2 in 100 of the ground in 96 to 97 places of 100; on the hills alone 89 to 94.

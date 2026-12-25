@@ -82,7 +82,7 @@ export const ICE_BYTES = KEEPS * KEEPS * 4 * 4;
 export const bytesOf = (land: Land): number => PIECE_BYTES + (land.world?.tilt === undefined ? 0 : KEEPS * KEEPS * 8) + (land.world?.sky === undefined ? 0 : ICE_BYTES);
 
 /** A world's land as far as it is grown. */
-export type Land = { w: World; world: WorldLand | null; kept: Map<number, Piece>; /** WORLD LADDER: the land under COUNTRY (`deep.ts`; none: its switch is off, or nothing of it is grown). */ deep?: Map<number, Deep>; /** Work arrays not in use. */ spare: Work[] };
+export type Land = { w: World; /** THE LAND'S RECORD: how much of a place (a unit way) is wood by the level above METRE, 0 to 1, over 1: as much needle wood (1 is taken off). None: METRE's trees come up by themselves. */ wood?: (x: number, y: number, z: number) => number; world: WorldLand | null; kept: Map<number, Piece>; /** WORLD LADDER: the land under COUNTRY (`deep.ts`; none: its switch is off, or nothing of it is grown). */ deep?: Map<number, Deep>; /** Work arrays not in use. */ spare: Work[] };
 export const makeLand = (w: World): Land => ({ w, world: null, kept: new Map(), spare: [] });
 
 /* ------------------------------------------------------------------ the whole world */
