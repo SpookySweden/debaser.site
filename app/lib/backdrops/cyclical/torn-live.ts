@@ -29,7 +29,7 @@ import { askTorn, tornAsked, tornFree } from './torn-helper';
  * Not made by `glide`: it goes as it always did. (A page opened after its date has it come up out of nothing in `COMES` steps.)
  */
 export const UNIT = 0.0005;
-export const HOUR = { ask: -54, glide: -30, over: 20, end: 620 };
+export const HOUR = { ask: -54, glide: -30, over: 26, end: 620 };
 /** How long after one the same hole's next may come: never more than two at a hole, the older of them a ring by then. */
 export const APART = 340;
 const COMES = 90;
@@ -225,8 +225,26 @@ function zoomFor(trait: number, half: number): number {
   return Math.sqrt(lo * hi);
 }
 
-/** The galaxies put where they are drawn, in a list of placed ones (`placeDots`): one on its way in, no longer one that is torn, and those that stir as it goes by. */
-export function tornInto(out: Lifted, state: CyclicalState, view: LiftView): void {
+type Seat = { x: number; y: number; zoom: number; light: number };
+/** One on its way in, kept back: the sky is bent round the holes after the galaxies are drawn, and its own stars, which take its place, are drawn after that. `way`: where it is then, `bend` as below. */
+export type Held = Seat & { dot: number; hole: number; way: (bend: ((away: number, r: number) => number) | null) => Seat };
+/** Where a galaxy from its seat on the web is on its way in, how near and how bright. `bend`: where the hole's bending shows what lies so far from it (it leaves its place from where it is seen). */
+function wayIn(fall: Fall, live: Live, t: number, hole: { x: number; y: number; r: number }, from: Seat, bend: ((away: number, r: number) => number) | null): Seat {
+  const by = ease((t - HOUR.glide) / (TORN.from - HOUR.glide)) * live.come;
+  const at = heartAt(Math.min(t, HOUR.over));
+  const seen = seenAt(at[0], at[1], at[2], fall);
+  let [dx, dy] = [from.x - hole.x, from.y - hole.y];
+  const away = Math.hypot(dx, dy);
+  if (bend !== null && away > 0.5) [dx, dy] = [(dx * bend(away, hole.r)) / away, (dy * bend(away, hole.r)) / away];
+  return {
+    x: hole.x + dx + (seen.x * hole.r - dx) * by,
+    y: hole.y + dy + (seen.y * hole.r - dy) * by,
+    zoom: from.zoom * Math.pow(zoomFor(fall.trait, fall.size * hole.r) / from.zoom, by),
+    light: (from.light + (Math.max(from.light, 1.25) - from.light) * by) * (1 - ease((t - TORN.from) / (HOUR.over - TORN.from)) * live.come),
+  };
+}
+/** The galaxies put where they are drawn, in a list of placed ones (`placeDots`): one on its way in, no longer one that is torn, and those that stir as it goes by. `hold`: those on their way in are put there instead, for the picture to draw them last. */
+export function tornInto(out: Lifted, state: CyclicalState, view: LiftView, hold: Held[] | null = null): void {
   const falls = fallsOf(state);
   if (falls.length === 0) return;
   const f = state.rails.f;
@@ -245,14 +263,11 @@ export function tornInto(out: Lifted, state: CyclicalState, view: LiftView): voi
     const own = moved.get(dot);
     if (own !== undefined && own.hole.r > 0) {
       const { fall, live, t, hole } = own;
-      const by = ease((t - HOUR.glide) / (TORN.from - HOUR.glide)) * live.come;
-      const at = heartAt(Math.min(t, HOUR.over));
-      const seen = seenAt(at[0], at[1], at[2], fall);
-      x += (hole.x + seen.x * hole.r - x) * by;
-      y += (hole.y + seen.y * hole.r - y) * by;
-      light += (Math.max(light, 1.25) - light) * by;
-      zoom *= Math.pow(zoomFor(fall.trait, fall.size * hole.r) / zoom, by);
-      light *= 1 - ease((t - TORN.from) / (HOUR.over - TORN.from)) * live.come;
+      if (hold !== null) {
+        hold.push({ dot, hole: fall.hole, x, y, zoom, light, way: (bend) => wayIn(fall, live, t, hole, { x, y, zoom, light }, bend) });
+        continue;
+      }
+      ({ x, y, zoom, light } = wayIn(fall, live, t, hole, { x, y, zoom, light }, null));
       if (light <= 0.02) continue;
     } else if (pulls.length > 0) {
       const by = stirred(pulls, x, y);
@@ -343,7 +358,7 @@ export function drawFalls(state: CyclicalState, px: Uint32Array, view: LiftView,
     const { x, y, r } = holeCell(state, fall.hole, view);
     // (What is thrown out the farthest is some twenty discs off; hardly any of it is past twelve.)
     if (!(r > 0) || x < -12 * r || y < -12 * r || x > view.w + 12 * r || y > view.h + 12 * r) continue;
-    const there = holeThere(state.cycle, f, fall.hole) * live.come * Math.min(1, (t - TORN.from) / 4);
+    const there = holeThere(state.cycle, f, fall.hole) * live.come * Math.min(1, (t - TORN.from) / 9);
     const at: TornView = { w: view.w, h: view.h, cx: x, cy: y, r, tilt: fall.tilt, turn: fall.turn };
     const light = there * live.body * (1 - ease((t - TORN.to) / (HOUR.end - TORN.to))) * (1 - ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW)));
     if (light > 0) {

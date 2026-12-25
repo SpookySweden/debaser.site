@@ -7,6 +7,7 @@
  *   5 the first suns are at the ring at the galaxy's own date
  *   6 not made in time, a galaxy goes as it always did, dot for dot, and nothing comes after it
  *   7 never more than two bodies in a picture, never two strokes at one hole
+ *   9 nothing jumps: it leaves its seat from where it is seen, moves by no more than two cells a picture, and is drawn where its own stars take its place
  *   8 what the helper thread loads never leads back to the file that starts it (the bundler goes round for ever)
  * Run: node Temp/check-omega-torn.cjs [--only 1,3]    node Temp/check-omega-torn.cjs --plants (each planted fault must be caught)
  */
@@ -15,7 +16,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), os = requ
 const { open, ROOT } = require('./TORN/kit.cjs'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
 const LIVE = 'cyclical/torn-live.ts', DRAW = 'cyclical/torn-draw.ts', MAKE = 'cyclical/torn.ts';
 const PLANTS = [
-  [1, 'a galaxy drawn by its stars before it is stretched', LIVE, 't < TORN.from) continue;\n    const { x, y, r }', 't < -20) continue;\n    const { x, y, r }', 'live.come * Math.min(1, (t - TORN.from) / 4)', 'live.come'],
+  [1, 'a galaxy drawn by its stars before it is stretched', LIVE, 't < TORN.from) continue;\n    const { x, y, r }', 't < -20) continue;\n    const { x, y, r }', 'live.come * Math.min(1, (t - TORN.from) / 9)', 'live.come'],
   [1, 'no ring after it', LIVE, 'if (much > (out?.much ?? 0))', 'if (much > 9)'],
   [1, 'stars that are not the galaxy\'s: strewn wide', MAKE, 'x[i] *= ask.size;', 'x[i] *= 4 * ask.size;'],
   [2, 'its light not bent, nor hidden, behind the hole', DRAW, 'const to = (b + Math.sqrt(b * b + 4 * bend * -deep)) / 2;\n      if (to < 1.02) continue;', 'const to = b;'],
@@ -24,14 +25,16 @@ const PLANTS = [
   [4, 'the switch not asked by the drawing', 'cyclical/sim.ts', 'tornHere = main && TORN.on;', 'tornHere = main; if (main) pixels[0] = 0xff0000ff;'],
   [5, 'a date missed by twenty seconds', LIVE, '(torn?.there ?? TORN.there) + (f - fall.date) / UNIT', '(torn?.there ?? TORN.there) + (f - fall.date) / UNIT + 11'],
   [6, 'one not made leaves its place all the same', LIVE, 'live.come === 0 && (live.torn === null || ', 'live.come === 0 && ('],
-  [6, 'one not made is gone from the map', LIVE, 'if (live.come === 0) continue;\n    const t', 'if (false) continue;\n    const t', '(HOUR.over - TORN.from)) * live.come;', '(HOUR.over - TORN.from));'],
+  [6, 'one not made is gone from the map', LIVE, 'if (live.come === 0) continue;\n    const t', 'if (false) continue;\n    const t', '(HOUR.over - TORN.from)) * live.come),', '(HOUR.over - TORN.from))),'],
+  [9, 'drawn before the sky is bent round the hole', 'cyclical/sim.ts', 'tornInto(placed, state, view, held)', 'tornInto(placed, state, view)'],
+  [9, 'its seat taken as the web has it, not as it is seen', 'cyclical/sim.ts', 'seenBent(away, r, lensUnit)', 'away'],
   [7, 'as many bodies as there are holes', LIVE, 'seen && bodies < NEAR.most ?', 'seen ?'],
 ];
 if (argv.includes('--plants')) {
   const only = opt('--plant', null);
   void (async () => { let missed = 0; const line = PLANTS.map((p, n) => [p, n]).filter(([, n]) => only === null || Number(only) === n); const one = async () => { for (;;) { const job = line.shift(); if (job === undefined) return; const [p, n] = job; const code = await new Promise((go) => { let said = ''; const c = spawn(process.execPath, [__filename, '--only', String(p[0]), '--planted', String(n)]); c.stdout.on('data', (d) => (said += d)); c.stderr.on('data', (d) => (said += d)); c.on('close', (q) => go(q !== 0 && /AssertionError/.test(said) ? 0 : (console.log(/plant text not found|once:/.test(said) ? 'THE PLANT DID NOT TAKE' : said.slice(-600)), 1))); }); console.log(`${code === 0 ? 'CAUGHT' : 'MISSED'}  ${p[0]}  ${p[1]}`); missed += code; } }; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, os.cpus().length - 1)) }, one)); console.log(missed === 0 ? 'every fault is caught' : `${missed} faults missed`); process.exit(missed === 0 ? 0 : 1); })();
 } else {
-  const n = opt('--planted', null), plant = n === null ? null : PLANTS[Number(n)].slice(2), only = opt('--only', '1,2,3,4,5,6,7,8').split(',').map(Number);
+  const n = opt('--planted', null), plant = n === null ? null : PLANTS[Number(n)].slice(2), only = opt('--only', '1,2,3,4,5,6,7,8,9').split(',').map(Number);
   const hashOf = (px) => createHash('sha1').update(Buffer.from(px.buffer, px.byteOffset, px.byteLength)).digest('hex');
   const O = open({ plant }), { L, T, S } = O, B = O.at('cyclical/torn-draw'), HL = O.at('cyclical/hole-look'), says = [];
   /** A map on fall `k` of a cycle, its hole `r` cells, a little before it. */
@@ -65,6 +68,12 @@ if (argv.includes('--plants')) {
       // (And one that comes too late: from its date on there is still nothing of it.)
       const late = on(O, 497, 3, 20), live = L.liveOf(late.c, late.fall), kept = live.torn, making = O.H.tornThread.here; live.torn = null; O.H.tornThread.here = null; for (let t = -40; t < 0; t += 2) { late.to(t); late.step(1); } live.torn = kept; for (let t = 0; t < 90; t += 2) { late.to(t); late.step(1); assert.equal(L.liveOf(late.c, late.fall).come, 0, `made too late, it comes all the same at ${t}`); } O.H.tornThread.here = making; says.push('not in time, as it always was'); },
     7() { let most = 0; for (const [cycle, f, z] of [[494, 0.55, 1], [497, 0.56, 1], [497, 0.6, 2], [494, 0.6, 3]]) { const m = O.sky(cycle, f), falls = m.falls(); m.at(f - 0.01); m.step(1); m.at(f); m.step(1); let holes = 0; const big = [...m.c.rails.holeMass].map((v, k) => [v, k]).sort((a, b) => b[0] - a[0])[0][1]; m.cam({ x: m.c.rails.holeX[big], y: m.c.rails.holeY[big], z: 1 }); void z; const near = L.NEAR.from; [L.NEAR.from, L.NEAR.full] = [0.5, 1]; m.at(f + 0.004); m.step(1); m.step(40); const got = L.drawFalls(m.c, new Uint32Array(O.w * O.h), viewOf(m), O.floor); [L.NEAR.from, L.NEAR.full] = [near, 8]; for (let k = 0; k < m.c.cycle.holes.length; k += 1) holes += Number(falls.some((q) => q.hole === k && L.liveOf(m.c, q)?.come > 0)); most = Math.max(most, holes); assert.ok(got.bodies <= 2, `${got.bodies} bodies in one picture`); assert.ok(got.strokes <= m.c.cycle.holes.length); } assert.ok(most > 3, 'too few falls at once to tell'); says.push(`two at most, of ${most} at once`); },
+    9() { const P = O.at('cyclical/lift'), Z = O.at('starfieldplus/lensing'), light = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+      for (const [cycle, k] of [[498, 0], [497, 12]]) { const m = on(O, cycle, k, 20), dot = L.liveOf(m.c, m.fall).dots[0], where = () => { const p = P.newLifted(), hold = [], v = viewOf(m); P.placeDots(p, m.c.cycle, m.c.rails, v, 92); L.tornInto(p, m.c, v, hold); const one = hold.find((q) => q.dot === dot); return one && { ...one.way((a, r) => Z.seenBent(a, r)), seat: one }; }, lit = (x, y) => { const px = m.draw(); let n2 = 0; for (let b = -3; b <= 3; b += 1) for (let a = -3; a <= 3; a += 1) if (light(px[(Math.floor(y) + b) * O.w + Math.floor(x) + a]) > 150) n2 += 1; return n2; }; let was = null;
+        for (let t = -29.95; t < 14; t += 0.25) { m.to(t); m.step(1); m.follow(); const at = where(); assert.ok(at, `not on its way at ${t}`); if (was !== null) assert.ok(Math.hypot(at.x - was.x, at.y - was.y) < 2, `it jumps at ${t}`); was = at; }
+        const hole = S.holesWhole(m.c, m.env).find((q) => q.id === m.fall.hole), h = T.heartAt(13.8), end = B.seenAt(h[0], h[1], h[2], m.fall); assert.ok(Math.hypot(was.x - (hole.x + end.x * hole.r), was.y - (hole.y + end.y * hole.r)) < 1.5, 'it does not end where its stars begin'); assert.ok(lit(was.x, was.y) >= 4, `it is not drawn where its stars take its place (${lit(was.x, was.y)} cells)`);
+        // (And as it leaves: the cells it is drawn in, the picture with it against the one without, are where the bent sky had it.)
+        m.to(-29.98); m.step(1); m.follow(); m.step(1); const at = where(), a = m.draw().slice(), into = L.tornInto; L.tornInto = (p, c, v, hold) => { into(p, c, v, hold); if (hold) hold.length = 0; }; const b = m.draw().slice(); L.tornInto = into; let [x, y, n2] = [0, 0, 0]; for (let c = 0; c < a.length; c += 1) if (a[c] !== b[c]) { x += c % O.w; y += Math.floor(c / O.w); n2 += 1; } assert.ok(n2 > 0, 'it is not drawn as it leaves'); const off = Math.hypot(x / n2 + 0.5 - at.x, y / n2 + 0.5 - at.y); assert.ok(off < 3, `leaving its seat it jumps ${off.toFixed(0)} cells`); } says.push('it leaves its seat, comes in and is torn without a jump'); },
     8() { const seen = new Set(), go = (f) => { if (seen.has(f)) return; seen.add(f); const text = fs.readFileSync(f, 'utf8'); for (const q of text.matchAll(/(?:from|import\()\s*'(\.[^']+)'/g)) { const b = path.resolve(path.dirname(f), q[1]); const to = [`${b}.ts`, path.join(b, 'index.ts')].find((x) => fs.existsSync(x)); if (to) go(to); } }; go(path.join(ROOT, 'app/lib/backdrops/cyclical/torn.worker.ts')); assert.ok(seen.size > 3 && ![...seen].some((f) => /torn-(boot|helper|live)\.ts$/.test(f)), 'the helper thread loads the file that starts it'); says.push(`the helper loads ${seen.size} files, none that starts it`); },
   };
   for (const c of only) { const t0 = performance.now(); claims[c](); console.log(`ok ${c}  ${says[says.length - 1]}  (${((performance.now() - t0) / 1000).toFixed(1)} s)`); }

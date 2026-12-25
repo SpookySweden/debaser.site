@@ -3,8 +3,8 @@ import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { TORN } from './torn';
-import { drawFalls, tornAway, tornInto, tornPlace, tornStep } from './torn-live';
-import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
+import { drawFalls, tornAway, tornInto, tornPlace, tornStep, type Held } from './torn-live';
+import { bendRim, bendSky, BIGGEST_DISC, lensReach, seenBent } from '../starfieldplus/lensing';
 import { ROLL_PACE } from '../starfieldplus/zoomfx';
 import { nearWords, placeWords } from './readout';
 import { placeCode, PULL_FROM, surroundingsOf } from './surroundings';
@@ -2086,7 +2086,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   // GALAXIES MEET: the two of a meeting where the pass has them; those with their grains are drawn after the crowd.
   const jobs = MEET.on ? pairJobs(state, view, skip, still) : [];
   if (MEET.on) pairsInto(placed, state, view, MARGIN * lens, 0, new Set(jobs.map((job) => job.meet)));
-  if (tornHere) tornInto(placed, state, view);
+  if (tornHere) tornInto(placed, state, view, held);
   const dwarfs = DWARFS.on ? dwarfsOf(state.cycle) : null;
   for (let n = 0; n < placed.n; n += 1) {
     const i = placed.dot[n];
@@ -2225,6 +2225,23 @@ export function endingAt(state: CyclicalState, env: EngineEnv): { black: boolean
 }
 /** Whether the map being drawn is the one universe on the screen, where galaxies are torn (`torn-live.ts`), and not the sky round one, or a pane. */
 let tornHere = false;
+/** Those on their way in to a hole, kept back by `drawDeep` till the sky is bent; and the crowd they are drawn as. */
+const held: Held[] = [];
+const fallers = newCrowd();
+function drawHeld(state: CyclicalState, pixels: Uint32Array, w: number, h: number, floor: number, bends: ReadonlySet<number>): void {
+  const traits = traitsOf(state.cycle);
+  fallers.n = 0;
+  fallers.stood = -1;
+  for (const one of held) {
+    const { x, y, zoom, light } = one.way(bends.has(one.hole) ? (away, r) => seenBent(away, r, lensUnit) : null);
+    if (light <= 0.02) continue;
+    const ink = litOf(inkOf(state, one.dot, null), light, floor);
+    const r = smudgeRadius(zoom, traits[one.dot]);
+    if (zoom >= SMUDGE.blend) crowdAdd(fallers, x, y, r, ink, traits[one.dot], zoom, one.dot, light);
+    else smudgeAt(pixels, w, h, x, y, r, ink);
+  }
+  crowdDraw(fallers, pixels, w, h, { state, heat: null, floor, whole: true });
+}
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
@@ -2343,6 +2360,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   tornHere = main && TORN.on;
+  held.length = 0;
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   tornHere = false;
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
@@ -2409,6 +2427,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   // A GALAXY TORN BY A HOLE: its own stars, over the hole they fall round (what is behind it goes round it).
+  if (main && held.length > 0) drawHeld(state, pixels, w, h, floor, new Set(lensed));
   if (main && TORN.on) drawFalls(state, pixels, liftView(w, h, cam.lift === undefined ? { ...cam, lift: view.lift } : cam, seen, view.k), floor);
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
   if (main && !dropsHidden) {
