@@ -383,7 +383,8 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   p.settle(); T.lay = (sheet, w, h, c, tiles, ...more) => { seen[tiles.length > 1 ? 'round' : 'out'] += 1; seen.eyes.add(`${c.constructor.name} ${Object.keys(c).join(',')}`); for (const t of tiles) seen.tiles.add(`${t.constructor.name} ${Object.keys(t).join(',')}`); return was(sheet, w, h, c, tiles, ...more); };
   for (let off = 3; off > 0.4; off -= 0.02) { p.camera = { ...p.camera, x: 0, y: 0, z: -off * S }; step(); }
   for (let k = 0; k < 400; k += 1) step(); for (let off = 0.4; off < 3; off += 0.02) { p.camera = { ...p.camera, z: -off * S }; step(); } T.lay = was;
-  ok(most === 0 && T.LEVELS.made > 20, `on a way in, a rest and the way out at the most ${most} levels of a picture's depths are made in one drawing (none: they come with the picture, ${T.LEVELS.made} of them made by the helper)`);
+  // (Five for each picture from outside, and there are at least two on this way.)
+  ok(most === 0 && T.LEVELS.made >= 10, `on a way in, a rest and the way out at the most ${most} levels of a picture's depths are made in one drawing (none: they come with the picture, ${T.LEVELS.made} of them made by the helper)`);
   ok(seen.out > 20 && seen.round > 5 && seen.eyes.size === 1 && seen.tiles.size === 1, `all that is laid on a way in is of one build: ${seen.eyes.size} of eyes, ${seen.tiles.size} of tiles, in ${seen.out} layings from outside and ${seen.round} from within (1 and 1)`);
 }
 { // A picture bent less than your way asks is worked out once for all its rows: but you are one object filled anew each picture, and it has to follow a tilt and a window made larger on the spot too (it kept the old ones till you moved: SHIPPER read it, 2026-12-25).
