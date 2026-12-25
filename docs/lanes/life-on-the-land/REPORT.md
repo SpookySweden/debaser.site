@@ -1,6 +1,6 @@
 # LIFE ON THE LAND: report
 
-**Kept:** the ten views, to the last cell, with the switch off (OFFPROOF). No ink was added, no figure drawn, nothing stored. **Better:** the land says who lives on it, and shows it at every height: a herd at the river, grazed ground pale beside tall grass, ways worn to the water, one mark a herd on the map, a swarm over its wood at dusk.
+**Kept:** the ten views, to the last cell, where the switch is off (all ten drawn with the line's own files at a2079d1fc and with these: 0 cells differ; `Temp/alive/off.cjs`). No ink was added, no figure drawn, nothing stored. **Better:** the land says who lives on it, and shows it at every height: a herd at the river, grazed ground pale beside tall grass, ways worn to the water, one mark a herd on the map, a swarm over its wood at dusk.
 
 ## Look at these first
 | | What it is |
@@ -19,12 +19,13 @@ Its grass feeds some 1,070 grazers: seventeen herds of 10 to 99. They drink at t
 1. **This world hardly has seasons** (it leans 7 degrees, lies at 25 degrees of latitude and is warm): grass grows all year. So the seasons are shown on the same land under another sky (leaning as Earth does, 45 degrees of latitude, 16 degrees at the sea). The laws hold there too; the picture is a trial and not this world.
 2. **Not on a page yet.** The door (`alive/ask.ts`) is there and the bench goes through it; who calls it on the site, in a helper's thread, is the joining (`round/land-helper.ts` makes a square's `alive`, `near.ts` is told each picture where the animals are, `CallUp.move`).
 3. **Not timed on a card.** Please time: the herd in sight near and far. Here only the processor's part, below.
-4. **The dots are 2 to 3 cells from 300 m and spheres near by.** They read as animals by how they stand and go, not by their shape. The empty places for the owner's drawings are in `alive/figures.ts` (grazer, young one, bird; from the side and from above); nothing reads them yet, so filling one changes nothing until the joining.
-5. **Not built:** dust behind a herd; a herd putting up the birds; young ones; the herd's shade ends some 100 m from the eye, as all near shades do.
-6. **The bank trodden down lowers the ground** (a ramp of 1 in 4, some 20 m wide). A wading herd stands on the river's bed and the water doesn't mind it.
-7. **A herd uses some 9 of the 50 grounds it has:** grass is back within weeks here, so the near ones always give the most for the walk.
-8. **Ours, not looked up:** mm of rain at the land's 1 (2,000), how many hooves make a way bare (900 in a season), from what warmth grass grows (5 degrees), 14 birds to a square kilometre of open ground. All other numbers have their source in `laws.ts` and `birds.ts`.
-9. Pieces don't know of each other: a herd never leaves its own 8 km, and ways end at the piece's edge.
+4. **The dots are 2 to 3 cells from 300 m and spheres near by.** They read as animals by how they stand and go, not by their shape. The empty places for the owner's drawings are in `alive/figures.ts` (grazer, young one, bird; from the side, from above); nothing reads them yet, so filling one changes nothing until the joining.
+5. **Dark flecks on moving bodies** (`films/grazing.mp4`): the near shade is made anew only now and then and lags behind who moves. It needs to be told that somebody went.
+6. **Not built:** dust behind a herd; a herd putting up the birds; young ones; the herd's shade ends some 100 m from the eye, as all near shades do.
+7. **The bank trodden down lowers the ground** (a ramp of 1 in 4, some 20 m wide). A wading herd stands on the river's bed and the water doesn't mind it.
+8. **A herd uses some 9 of the 50 grounds it has:** grass is back within weeks here, so the near ones always give the most for the walk.
+9. **Ours, not looked up:** mm of rain at the land's 1 (2,000), how many hooves make a way bare (900 in a season), from what warmth grass grows (5 degrees), 14 birds to a square kilometre of open ground. All other numbers have their source in `laws.ts` and `birds.ts`.
+10. Pieces don't know of each other: a herd never leaves its own 8 km, and ways end at the piece's edge.
 
 ## Changed against the brief, and why
 - **3.2 km from water at the most, not 5; 0.75 m a second on the way, not 1; shade and a second drink from 25 degrees at noon:** looked up.
@@ -42,4 +43,5 @@ The same year twice, in any order, sums nudged in their last digits · year 40 a
 A piece worked out once 260 ms, a herd's year 17 ms, all marks of a day 115 ms, one square marked 9 ms (all for a helper's thread); in a picture 99 animals 0.4 ms, 363 birds 0.4 ms.
 
 ## In the files of others
-`squares.ts` (a square may carry `alive`), `land-helper.ts` (into the free fourth byte), `round.ts` (one number told), `words.ts` (three lines: grass short, growing again or pressed, bare soil), `near-words.ts` (a stone that is a beast has one ink and is never under two cells), `call-up.ts` (`move`; how far off a beast is told).
+The line of 25 December, a2079d1fc, is merged in. Two of its files clashed and are joined: the calm's number and what beasts have done to a sample share one byte, four bits each.
+`squares.ts` (a square may carry `alive`), `land-helper.ts` (the fourth byte's upper half), `round.ts` (one number told), `words.ts` (three lines: grass short, growing again or pressed, bare soil), `near-words.ts` (a stone that is a beast has one ink and is never under two cells), `call-up.ts` (`move`; how far off a beast is told).
