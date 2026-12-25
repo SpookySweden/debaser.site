@@ -39,3 +39,6 @@ Looked at both pictures in full size: that is just what was wanted, and it says 
 1. **Bars:** row 4, the country at 15 km: `country-lake.png` and `country-scale.png` side by side in the bar's place. Row 5, 3 km: `long-shadows.png` and `country-scale.png`. Row 6, mountains: `mountains-scale.png`. Row 8, 17 m: no bar is better than a wrong one, so leave it empty.
 2. Under each row one plain word for people who don't read numbers: BETTER, SAME or WORSE than last round. The numbers small beside it.
 3. Row 10: crisp fell from 46 to 39 between the rounds. Say what was lost there; it is one of the views that may not get worse.
+
+## 11:59Z: a row 11, later
+THE TOWN, LAST HOUR, 160 M: stand, day and hour are in `docs/lanes/great-shadow/FEEDBACK.md` (with a small still to find it by). It joins the board when the line can draw land without a prepared landing (`claude/great-shadow`, point 1). Its bar: `valley-evening.png`. The ten rows stay as they are.
