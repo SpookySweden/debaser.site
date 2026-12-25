@@ -1,6 +1,6 @@
 /*
  * Members' projects (SPEC-new-projects.md), the rules and the mock store:
- *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/order.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/order.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts app/lib/audio/project-song.ts app/lib/audio/format.ts app/lib/audio/mock-music-repository.ts app/lib/watch/links.ts app/lib/watch/songs.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-project-space.cjs
  *
  *   1. every role against every action: see it, see a shelf, write on a shelf, change its settings, remove it;
@@ -14,7 +14,9 @@
  *      leaving, and nobody adding a person who blocked them;
  *   7. the board: the order by drag and by key, whom a card is for, who may move one, and two people moving
  *      different cards both landing;
- *   8. the timeline: a real day or own words, real days kept in order among events in words, by filing and by key.
+ *   8. the timeline: a real day or own words, real days kept in order among events in words, by filing and by key;
+ *   9. music: who may file a song, and a project's song kept out of the published queue, the listen log, playlists
+ *      and rooms' queues.
  *
  * The database's own rules (change A) are asked live when that lands.
  */
@@ -350,7 +352,56 @@ const person = (id, role, shelves = null) => ({ projectId: 'p', personId: id, pe
   const changedDay = await owner.updateItem(fall.id, { title: 'FALL', body: '', url: '', date: null, dateWords: 'LATER' });
   assert.deepEqual([changedDay.date, changedDay.dateWords], [null, 'LATER'], 'a real day can become words');
 
-  console.log('ok check-project-space: every role against every action, addresses, what may be written, the mock store, pictures, people, the board and the timeline');
+  // 9. Music.
+  const { isProjectSong, PROJECT_SONG_STAYS } = require('./project-space-out/audio/project-song.js');
+  const { queueRefusal } = require('./project-space-out/watch/links.js');
+  const { songLink } = require('./project-space-out/watch/songs.js');
+  const { getMockMusicRepository } = require('./project-space-out/audio/mock-music-repository.js');
+  const private_ = 'https://api.debaser.site/storage/v1/object/public/project-files/abc/music/x.mp3';
+  const theme = '/assets/audio/theme.mp3';
+  for (const yes of [private_, 'data:audio/wav;base64,AA', 'project:item-1']) assert.equal(isProjectSong(yes), true, yes);
+  for (const no of [theme, 'https://api.debaser.site/storage/v1/object/public/mp3/a.mp3', '', null, undefined]) assert.equal(isProjectSong(no), false, String(no));
+  assert.equal(queueRefusal(songLink({ src: private_, title: 't' })), PROJECT_SONG_STAYS, 'no room\'s queue takes it');
+  assert.equal(queueRefusal(songLink({ src: theme, title: 't' })), null, 'other songs still queue');
+
+  kept.clear();
+  const music = getMockMusicRepository();
+  const row1 = (trackId) => ({ userId: 'u', trackId, trackIndex: 0, trackTotal: 1, positionSeconds: 1, isPublic: true });
+  const everything = () => JSON.stringify([...kept]);
+  await music.logListen('u', private_);
+  await music.publishQueue(row1(private_));
+  assert.equal(await music.readOwnQueue('u'), null, 'nothing is published');
+  assert.equal(everything().includes('project-files'), false, 'no listen row and no queue row');
+  await music.logListen('u', theme);
+  await music.publishQueue(row1(theme));
+  assert.notEqual(await music.readOwnQueue('u'), null, 'another song publishes as before');
+  const entry = (trackId, link) => ({ trackId, addedAt: '2026-01-01T00:00:00.000Z', ...(link ? { link } : {}) });
+  const playlist = await music.savePlaylist({ ownerId: 'u', name: 'mine', items: [entry('a'), entry(private_), entry('b', songLink({ src: private_, title: 't' }))] });
+  assert.deepEqual(playlist.items.map((one) => one.trackId), ['a'], 'a saved list leaves a project\'s song out');
+  await assert.rejects(music.togglePlaylistTrack({ ownerId: 'u', playlistId: playlist.id, trackId: 'project:item-1' }), /STAYS IN ITS PROJECT/);
+
+  kept.clear();
+  const album = await owner.create({ ...input, visibility: 'public', shelves: ['music'] });
+  const wav = new Blob([new Uint8Array([82, 73, 70, 70])], { type: 'audio/wav' });
+  await assert.rejects(stranger.fileSound(album.id, wav), 'somebody not on it files nothing');
+  await assert.rejects(owner.fileSound(album.id, new Blob(['x'], { type: 'video/mp4' })), /MP3, M4A/);
+  assert.match(files.soundRefusal({ type: 'audio/mpeg', size: files.SOUND_MAX_BYTES + 1 }), /20 MB/);
+  const songFile = await owner.fileSound(album.id, wav);
+  assert.ok(songFile.startsWith(`${album.id}/music/`) && songFile.endsWith('.wav'));
+  const sound = { file: songFile, seconds: 4, bytes: 4 };
+  const add9 = (more) => owner.addItem(album.id, 'music', { title: 'T', body: 'SCORE', url: '', sound, ...more });
+  await assert.rejects(add9({ sound: undefined }), /CHOOSE A SOUND/);
+  await assert.rejects(add9({ body: 'REMIX' }), /SCORE OR A ROUGH MIX/);
+  await assert.rejects(add9({ title: ' ' }), /TITLE/);
+  await assert.rejects(owner.addItem(album.id, 'gallery', { title: '', body: '', url: '', sound }), 'only MUSIC takes a sound');
+  const song = await add9({});
+  assert.deepEqual([song.file, song.thumb, song.seconds, song.body], [songFile, null, 4, 'SCORE']);
+  assert.equal(isProjectSong(owner.pictureUrl(song.file)), true, 'the address it plays from is known for a project\'s');
+  assert.equal((await owner.updateItem(song.id, { title: 'T2', body: 'ROUGH MIX', url: '' })).file, songFile, 'new words keep the sound');
+  await owner.removeItem(song.id);
+  assert.deepEqual(filed(), [], 'removing the song removes its file');
+
+  console.log('ok check-project-space: every role against every action, addresses, what may be written, the mock store, pictures, people, the board, the timeline and music');
 })().catch((error) => {
   console.error(error);
   process.exit(1);

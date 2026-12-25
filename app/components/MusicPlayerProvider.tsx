@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { barrGate, barredSrcs, skipIndex, subscribeToBarrs } from '../lib/audio/barrs';
 import { clipRepeats } from '../lib/audio/clip-loop';
+import { isProjectSong } from '../lib/audio/project-song';
 import { enqueueTrack } from '../lib/audio/up-next';
 import { OPENING_PLACE, clampVolume, moveOnShelf, nextIndex, previousIndex, startIndexFor } from '../lib/audio/format';
 import { followState, isFollowing, stopFollowing, subscribeToFollow } from '../lib/audio/follow';
@@ -1306,11 +1307,13 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       stopFollowing('');
       hostingRoom();
       setAllowedSrc(null);
-      // The host picking a song off the shelf plays it in the room.
+      // The host picking a song off the shelf plays it in the room. A project's song stays on the host's own bar.
       if (hostingRoom()) {
         const picked = queue[Math.min(Math.max(target, 0), Math.max(queue.length - 1, 0))];
-        if (picked !== undefined) roomRef.current?.onPlay([picked]);
-        return;
+        if (!isProjectSong(picked?.src)) {
+          if (picked !== undefined) roomRef.current?.onPlay([picked]);
+          return;
+        }
       }
       pressedList.current = [];
       setIndex(Math.min(Math.max(target, 0), Math.max(queue.length - 1, 0)));
@@ -1379,7 +1382,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   // An off-queue play while hosting a room: it goes into the room's queue as playing (the room then cues it).
   const play = useCallback(
     (wanted: AudioTrack, origin?: PlayOrigin, start?: PlayStart) => {
-      if (start?.follow !== true && hostingRoom()) {
+      if (start?.follow !== true && !isProjectSong(wanted.src) && hostingRoom()) {
         roomRef.current?.onPlay([wanted]);
         return;
       }
@@ -1392,7 +1395,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     (tracks: AudioTrack[], origin?: PlayOrigin) => {
       const [first, ...rest] = tracks;
       if (first === undefined) return;
-      if (hostingRoom()) {
+      if (!isProjectSong(first.src) && hostingRoom()) {
         roomRef.current?.onPlay(tracks);
         return;
       }
