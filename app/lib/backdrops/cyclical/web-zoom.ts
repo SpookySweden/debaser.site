@@ -10,7 +10,7 @@ import { D, H, pow, tileOf, TILE, W, type Tile } from './web-zoom-law';
  */
 
 type V3 = readonly [number, number, number];
-export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'meets' | 'reread' | 'ripple' | 'cast' | 'spread' | 'weft' | 'sought' | 'sown' | 'carrier_size', (...a: number[]) => number>;
+export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'meets' | 'reread' | 'ripple' | 'cast' | 'between' | 'placed' | 'weft' | 'sought' | 'sown' | 'carrier_size', (...a: number[]) => number>;
 
 export type Room = { memory: WebAssembly.Memory; run: ZoomKernel; /** Room for so many bytes, at a sixteenth; and back to where it was. */ take: (bytes: number) => number; mark: () => number; back: (to: number) => void; most: () => number };
 export function newRoom(pages = 2048): Room {

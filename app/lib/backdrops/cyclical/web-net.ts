@@ -79,6 +79,21 @@ export type Cloth = { q: Int32Array; r: number; d: number; dots: Float32Array; o
 export const grownAt = (minute: number): number => Math.min(1, movesAt(minute) / movesAt(27));
 /** So many of a net's dots go across a picture: finer than that a thread would be thinner than a cell. */
 export const PER = 300;
+/** Where the net takes a place of a run's lattice (counted in the run's own dots, half a dot off its middle, as in `carriedBy`), added to `u`. As `netted` in the kernel. */
+export function netTo(at: Float32Array, scale: number, gain: number): (u: number[]) => void {
+  const [nx, ny, nz] = NET.dim;
+  return (u) => {
+    const e = u.map((v) => (v + 0.5) * scale - 0.5);
+    const f = e.map(Math.floor);
+    const add = [0, 0, 0];
+    for (let c = 0; c < 8; c += 1) {
+      const part = (c & 1 ? e[0] - f[0] : 1 - e[0] + f[0]) * ((c >> 1) & 1 ? e[1] - f[1] : 1 - e[1] + f[1]) * (c >> 2 ? e[2] - f[2] : 1 - e[2] + f[2]);
+      const o = ((((f[2] + (c >> 2)) & (nz - 1)) * ny + ((f[1] + ((c >> 1) & 1)) & (ny - 1))) * nx + ((f[0] + (c & 1)) & (nx - 1))) * 4;
+      for (let k = 0; k < 3; k += 1) add[k] += part * at[o + k];
+    }
+    for (let k = 0; k < 3; k += 1) u[k] += (add[k] * gain) / scale;
+  };
+}
 /** A cloth laid out in the kernel, ready to carry. `width`: of the picture its depth is made for (map widths). `share`: how far on its way from `dots` to `on`; `later`: laid out at both ends. */
 export type Laid = { carrier: number; all: number; later: number; q: number; parents: number };
 export function laidOut(room: Room, net: number, cloth: Cloth, width: number, share: number, both = false): Laid {
@@ -89,8 +104,7 @@ export function laidOut(room: Room, net: number, cloth: Cloth, width: number, sh
     lo[i % 3] = Math.min(lo[i % 3], q[i]);
     hi[i % 3] = Math.max(hi[i % 3], q[i]);
   }
-  const dim = lo.map((v, c) => (hi[c] - v + 1) * r);
-  const first = lo.map((v) => v * r);
+  const dim = lo.map((v, c) => hi[c] - v + 1);
   const put = (list: Float32Array | Int32Array): number => {
     const at = room.take(list.byteLength);
     new Uint8Array(room.memory.buffer, at, list.byteLength).set(new Uint8Array(list.buffer, list.byteOffset, list.byteLength));
@@ -98,18 +112,15 @@ export function laidOut(room: Room, net: number, cloth: Cloth, width: number, sh
   };
   const parents = q.length / 3;
   const list = put(q);
-  const [F, D] = [put(Int32Array.from(first)), put(Int32Array.from(dim))];
-  const cells = dim[0] * dim[1] * dim[2];
-  const all = room.take(cells * 16);
-  const later = both ? room.take(cells * 16) : 0;
+  const ids = room.take(dim[0] * dim[1] * dim[2] * 4);
+  const all = put(dots);
+  const later = both ? put(on) : 0;
   const mark = room.mark();
-  const a = put(dots);
-  const b = on === dots ? a : put(on);
-  room.run.spread(a, b, both ? 0 : share, list, parents, r, F, D, all);
-  if (both) room.run.spread(a, b, 1, list, parents, r, F, D, later);
+  room.run.placed(list, parents, put(Int32Array.from(lo)), put(Int32Array.from(dim)), ids);
+  if (!both && share !== 0 && on !== dots) room.run.between(all, put(on), share, dots.length / 4, all);
   room.back(mark);
   const carrier = room.take(room.run.carrier_size());
-  new Int32Array(room.memory.buffer, carrier, 12).set([all, net, ...first, ...dim, ...NET.dim, r]);
-  new Float32Array(room.memory.buffer, carrier + 48, 2).set([(d * PER) / width, grown[0] + (grown[1] - grown[0]) * share]);
+  new Int32Array(room.memory.buffer, carrier, 13).set([all, net, ids, ...lo, ...dim, ...NET.dim, r]);
+  new Float32Array(room.memory.buffer, carrier + 52, 2).set([(d * PER) / width, grown[0] + (grown[1] - grown[0]) * share]);
   return { carrier, all, later, q: list, parents };
 }

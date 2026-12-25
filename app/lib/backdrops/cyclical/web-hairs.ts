@@ -1,7 +1,7 @@
 import { gatherLattice, movesAt } from './web-cloth';
 import { FINE } from './web-hull';
 import { carriedBy, galaxiesIn, type Galaxies } from './web-galaxies';
-import { grownAt, laidOut, netOf, type Cloth, type Net } from './web-net';
+import { grownAt, laidOut, NET, netOf, netTo, PER, type Cloth, type Net } from './web-net';
 import { RANKS, rankOf, type Grains } from './web-points';
 import { CYCLICAL_SEED, hash } from './rails';
 import { LATTICES, type Ripples } from './web-ripples';
@@ -261,11 +261,12 @@ export function makeHairs(): (asked: Steered) => Patch {
     const parent = depth <= DEPTHS.first + 1 ? null : (its.runs[depth - 1] as Run);
     const had = parent === null ? clothOf(its.off) : carriedBy(parent);
     const less = parent === null ? mine.middle.map((v, c) => v + its.shift[c]) : mine.middle.map((v, c) => v - parent.middle[c]);
+    const threads = new Float32Array(room.memory.buffer, net, NET.dim[0] * NET.dim[1] * NET.dim[2] * 4);
     const galaxies = galaxiesIn(mine, depth, hash(CYCLICAL_SEED, 59, u, n), (x, y, z, out) => {
       if (!had(x, y, z, out)) return false;
       for (let c = 0; c < 3; c += 1) out[c] -= less[c];
       return true;
-    }, weigh, cycle.first, cycle.amp, moved);
+    }, weigh, cycle.first, cycle.amp, moved, [netTo(threads, (mine.d * PER) / wideOf(depth), cloth.grown[0]), netTo(threads, (mine.d * PER) / wideOf(depth), cloth.grown[1])]);
     return { n, u, minute, until, depth, middle: about.map((v, c) => v + its.shift[c]) as unknown as V3, ball, grains, galaxies, cloth, ...(tells && told !== undefined ? { net: told } : {}), ms: performance.now() - t0, dots: mine.count, room: room.most() };
   };
 }
