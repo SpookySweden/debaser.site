@@ -4,7 +4,7 @@ import { type Field, fieldFor } from '../cyclical/field';
 import { type Sky, skySteps } from './band-make';
 
 /** One sky: of which galaxy (as `fieldFor` takes it), and seen from where in it. */
-export type SkyOf = { readonly kind: Kind; readonly seed: number; readonly radius: number; readonly stage: Field['stage']; readonly x: number; readonly y: number; readonly z: number };
+export type SkyOf = { readonly kind: Kind; readonly seed: number; readonly radius: number; readonly stage: Field['stage']; /** How old its suns are (0 its first, 1 burnt out). */ readonly age: number; readonly x: number; readonly y: number; readonly z: number };
 export type SkyAsked = { readonly id: number; readonly of: SkyOf };
 export type SkyMade = { readonly id: number; readonly sky: Sky | null };
 
@@ -17,7 +17,7 @@ export function skyHand(say: (made: SkyMade) => void, now: () => number): { take
   let job: { id: number; work: Generator<void, Sky, void> } | null = null;
   return {
     take({ id, of }) {
-      job = { id, work: skySteps(fieldFor(own(of.kind), of.seed, of.radius, own(of.stage)), of.radius, of.x, of.y, of.z) };
+      job = { id, work: skySteps(fieldFor(own(of.kind), of.seed, of.radius, own(of.stage)), of.radius, of.x, of.y, of.z, of.age) };
     },
     goOn() {
       const until = now() + 12;
