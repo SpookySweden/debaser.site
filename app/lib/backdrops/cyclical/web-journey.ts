@@ -6,7 +6,7 @@ import { newCaster, type Caster } from './web-cast';
 import { atShape, eyeOf, focused, inAtLast, lensFor, lookOf, pointed, SIZES, turned, zoomed, type Stand, type V3 } from './web-eye';
 import { DEPTHS, type Patch } from './web-hairs';
 import type { Moment } from './web-moment';
-import { aged, alongWith, starsOf, depthOf, followed, following, layersOf, leastOf, NEAR, newNear, pointedNear, taken, untilOf, wanted, type Near } from './web-near';
+import { aged, alongWith, glidesOn, layered, starsOf, depthOf, followed, following, layersOf, leastOf, NEAR, newNear, pointedNear, taken, untilOf, wanted, type Near } from './web-near';
 import { nearest } from './web-cloth';
 import { CYCLICAL_SEED, hash } from './rails';
 import { fallingAt, fallingOf, type Look, type Shown } from './web-paint';
@@ -300,7 +300,11 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   if (stand === null || before === null) return;
   askHairs(web, state, env.still === true);
   // (What one looks at goes its way, and one goes along with it: only how it gathers is seen, not that all of it drifts.)
-  const along = env.still === true ? null : alongWith(web.hairs.near, stand, minute - ran, minute);
+  const drift = env.still === true ? null : alongWith(web.hairs.near, stand, minute - ran, minute);
+  // (And where it glides from the page's web to where the woven one has it, one goes with it too.)
+  const { ahead } = eyeOf(stand);
+  const glides = glidesOn(web.hairs.near, stand, web.held ?? web.to ?? (stand.at.map((v, q) => v + ahead[q] * stand.size) as unknown as V3));
+  const along = drift === null ? glides : glides === null ? drift : (drift.map((v, q) => v + glides[q]) as unknown as V3);
   if (along !== null) {
     const on = (p: V3): V3 => [p[0] + along[0], p[1] + along[1], p[2] + along[2]];
     web.stand = { ...stand, at: on(stand.at) };
@@ -346,7 +350,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     const look = lookOf(stand, web.cut, web.before.centre.middle);
     const [a, b] = [web.before.places, (web.after ?? web.before).places];
     const held = web.seats !== null && a?.id === web.seats.id && b?.id === web.seats.id ? { seats: web.seats, a: a.at, b: b.at, turned: web.after === null ? 0 : web.turned, falls: web.falls, lives: a.lives } : null;
-    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, web.before.scale, palette, BLACK, minute, base, over, starsOf(web.hairs.near, held, stand, w, h, look, minute, env.still === true || web.come < 1 ? Infinity : web.steps));
+    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), layered(look, stand, w, h, over.layer ?? 0), web.before.scale, palette, BLACK, minute, base, over, starsOf(web.hairs.near, held, stand, w, h, look, minute, env.still === true || web.come < 1 ? Infinity : web.steps));
     web.steps = 0;
     web.of = web.hairs.near.rising ? '' : of;
     web.age = 0;

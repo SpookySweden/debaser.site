@@ -47,7 +47,7 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
         bentLeaf(it.bend.levels, sheet.at, sheet.middle, it.bend.to, sheet.wide);
         sheet.middle = it.bend.to;
       }
-      const woven = partsOf(room, sheet, many);
+      const woven = partsOf(room, sheet, many, false, it);
       return { ...asks, woven, many, ranks, ms: performance.now() - t0 };
     },
   };

@@ -1,0 +1,2 @@
+// What it costs here, by software (no speeds of a card, only how the two stand to each other, and the page's own thread): node Temp/ground-shadows/time.cjs [view]
+const S = require('./stage.cjs'); (async () => { const v = process.argv[2] ?? 'river', st = await S.stage(), H = S.sunAt(32, S.AZ, v), e = S.eyeOf(v); console.log(JSON.stringify(await st.run('timed', S.lookFor(H), e), null, 1)); await st.close(); })();

@@ -6,6 +6,7 @@ import { RANKS, rankOf, type Grains } from './web-points';
 import { CYCLICAL_SEED, hash } from './rails';
 import { middleOf, type Sent, type Warp } from './web-loom';
 import { LATTICES, SIDE, type Ripples } from './web-ripples';
+import { glideOf } from './web-glide';
 import { D, H, pow, W } from './web-zoom-law';
 import { FALL, FLOWS, further, growths, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
 
@@ -20,7 +21,7 @@ type V3 = readonly [number, number, number];
 /** What one asks for: a depth, about a place. `first`: the block's ripples, once a cycle. */
 export type Steered = { /** The net all depths carry is wanted too (once). */ net?: boolean; u: number; n: number; minute: number; /** The minute it runs on to. */ until?: number; /** It goes on where the last one of its depth ends: the same dots, a step further. */ follows?: boolean; place: V3; depth: number; first?: Float32Array; amp?: number };
 /** One patch: its points, in boxes that are shares of the ball's width, counted from its middle; `middle`, `ball`: where that is, in map widths. */
-export type Patch = { n: number; u: number; minute: number; until: number; depth: number; middle: V3; /** How far it is moved with the galaxy it hangs on (`under-pane.ts`). */ by?: V3; /** And how much of that is the last few cells to its strand. */ slid?: V3; ball: number; grains: Grains; galaxies: Galaxies; /** Its cloth, for the pictures at rest, and the net (`web-still.ts`): the page hands both on to that helper and keeps neither. */ cloth?: Cloth; net?: Net; /** For the other looms (`web-loom.ts`). */ sent?: Sent; ms: number; dots: number; room: number };
+export type Patch = { n: number; u: number; minute: number; until: number; depth: number; middle: V3; /** How far it is moved with the galaxy it hangs on (`under-pane.ts`). */ by?: V3; /** And how much of that is the last few cells to its strand. */ slid?: V3; ball: number; grains: Grains; galaxies: Galaxies; /** Its cloth, for the pictures at rest, and the net (`web-still.ts`): the page hands both on to that helper and keeps neither. */ cloth?: Cloth; net?: Net; /** For the other looms (`web-loom.ts`). */ sent?: Sent; /** The first: how the page's own points come to where it has them (`web-glide.ts`). */ glide?: Float32Array; ms: number; dots: number; room: number };
 
 /** `dots`: how many a run may have; `points`: about how many it is shown by while one moves, `matter`: this share of them by their matter, all others by the room they stand for: so that a hollow has as many as a rope. `thin`: no hollow counts for thinner than this against even matter. `mesh`, `whole`: squares of a run's mesh, and dots along the block's. */
 export const HAIRS = { dots: 900_000, points: 900_000, matter: 0.3, thin: 0.12, box: 32, mesh: 128, whole: 128, /** So many steps a patch's dots go on, before others are dealt out about the place. */ goes: 10, /** Squares each way in which its thickness is read. */ seen: 128, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter; from so many times it on it would be lost among the others. */ lone: 1.5, crowd: 3 };
@@ -196,7 +197,7 @@ export function makeHairs(/** Told of every patch that leaves can be woven of (`
   let room: Room | null = null;
   let net = 0;
   /** All of one moment: the block, coarse; how far off the page's own web stands from it at the place; and the runs so far. */
-  let chain: { minute: number; whole: Run; at: V3; shift: V3; runs: (Run | undefined)[]; off: Int16Array; /** The steps all of them go, and until when. */ gs: number[]; until: number; /** How far the ball about each has gone along with what is in it. */ moved: number[][] } | null = null;
+  let chain: { minute: number; whole: Run; shift: V3 | null; /** The page's points' way to it. */ glide: Float32Array | null; runs: (Run | undefined)[]; off: Int16Array; /** The steps all of them go, and until when. */ gs: number[]; until: number; /** How far the ball about each has gone along with what is in it. */ moved: number[][] } | null = null;
   const within = (p: V3, q: V3, far: number): boolean => (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]) < far * far;
   return ({ net: tells = false, u, n, minute, until = minute, follows = false, place, depth, first, amp }) => {
     const t0 = performance.now();
@@ -228,18 +229,14 @@ export function makeHairs(/** Told of every patch that leaves can be woven of (`
       const last: typeof chain = chain;
       const { off } = gatherLattice({ n, u, amp: cycle.amp, at: [cycle.first, cycle.first] } satisfies Ripples, 1, minute, null);
       const gs = [...growths(top), ...(ahead > top ? [ahead] : [])];
-      chain = { minute, until, gs, moved: [], whole: wholeRun(cycle.law, gs, HAIRS.whole, [HAIRS.whole, HAIRS.whole / 2, HAIRS.whole / 2], ahead), at: [9, 9, 9], shift: [0, 0, 0], runs: [], off };
-      // (While it goes on about the same place it stays laid over the page's web as it was: laid anew it would leap.)
-      if (last !== null && minute > last.minute && minute - last.minute < 9 && within(place, last.at, 0.05)) Object.assign(chain, { at: last.at, shift: last.shift });
+      chain = { minute, until, gs, moved: [], whole: wholeRun(cycle.law, gs, HAIRS.whole, [HAIRS.whole, HAIRS.whole / 2, HAIRS.whole / 2], ahead), shift: null, glide: null, runs: [], off };
+      // (While it goes on it stays laid over the page's web as it was: laid anew it would leap.)
+      if (last !== null && minute > last.minute && minute - last.minute < 9) chain.shift = last.shift;
     }
     const its = chain;
-    // (The page's web and this one fall by two laws, and a rope stands up to a hundredth of a map elsewhere: so both are laid over one another at the place.)
-    if (!within(place, its.at, 0.05)) {
-      its.at = place;
-      its.shift = apartAt(its.whole, its.off, place);
-      its.runs = [];
-    }
-    const goal = place.map((v, c) => v - its.shift[c]) as unknown as V3;
+    // (The page's web and this one fall by two laws, and a rope stands up to a hundredth of a map elsewhere: so both are laid over one another at the first place asked for: by the same matter, not by what is alike. Everywhere else the page's points glide to this one (`web-glide.ts`), and from then on all is told in its own places: so it is never slid again.)
+    const shift = (its.shift ??= apartAt(its.whole, its.off, place));
+    const goal = place.map((v, c) => v - shift[c]) as unknown as V3;
     let above = its.whole;
     for (let k = DEPTHS.first + 1; k <= depth; k += 1) {
       let run = its.runs[k];
@@ -268,14 +265,16 @@ export function makeHairs(/** Told of every patch that leaves can be woven of (`
     const { grains, weigh } = strewn(room, net, cloth, ball, depth);
     const parent = depth <= DEPTHS.first + 1 ? null : (its.runs[depth - 1] as Run);
     const had = parent === null ? clothOf(its.off) : carriedBy(parent);
-    const less = parent === null ? mine.middle.map((v, c) => v + its.shift[c]) : mine.middle.map((v, c) => v - parent.middle[c]);
+    const less = parent === null ? mine.middle.map((v, c) => v + shift[c]) : mine.middle.map((v, c) => v - parent.middle[c]);
     const threads = new Float32Array(room.memory.buffer, net, NET.dim[0] * NET.dim[1] * NET.dim[2] * 4);
     const galaxies = galaxiesIn(mine, depth, hash(CYCLICAL_SEED, 59, u, n), (x, y, z, out) => {
       if (!had(x, y, z, out)) return false;
       for (let c = 0; c < 3; c += 1) out[c] -= less[c];
       return true;
     }, weigh, cycle.first, cycle.amp, moved, [netTo(threads, (mine.d * PER) / wideOf(depth), cloth.grown[0]), netTo(threads, (mine.d * PER) / wideOf(depth), cloth.grown[1])]);
-    return { n, u, minute, until, depth, middle: about.map((v, c) => v + its.shift[c]) as unknown as V3, ball, grains, galaxies, cloth, ...(tells && told !== undefined ? { net: told } : {}), ms: performance.now() - t0, dots: mine.count, room: room.most() };
+    // (Read where the chain begins, and kept while it goes on: both webs run on alike.)
+    if (depth === DEPTHS.first) its.glide ??= glideOf(its.whole, its.off, shift);
+    return { n, u, minute, until, depth, ...(depth === DEPTHS.first && its.glide !== null ? { glide: its.glide.slice() } : {}), middle: about.map((v, c) => v + shift[c]) as unknown as V3, ball, grains, galaxies, cloth, ...(tells && told !== undefined ? { net: told } : {}), ms: performance.now() - t0, dots: mine.count, room: room.most() };
   };
 }
 
@@ -328,8 +327,8 @@ export function apartAt(whole: Run, off: Int16Array, place: V3): V3 {
   }
   return all === 0 ? [0, 0, 0] : overlaid(whole, off, place, [sum[0] / all, sum[1] / all, sum[2] / all]);
 }
-/** How far the two are slid over one another: squares each way about the place, the farthest slide, and what a square of slide costs (so that where nothing tells, the pieces of cloth decide). `knot`: how much it counts that as much lies at the very place, `core` squares about it, as in the page's web: else what is alike all about can win, and the knot one steers at goes out as it opens. */
-export const SLIDE = { half: 9, far: 6, cost: 0.004, on: 1, knot: 0.5, core: 2.6 };
+/** How far the two are slid over one another: squares each way about the place, the farthest slide, and what a square of slide costs (so that where nothing tells, the pieces of cloth decide). `knot`: how much it counts that as much lies at the very place, `core` squares about it, as in the page's web: else what is alike all about can win, and the knot one steers at goes out as it opens. `on`: 0 since the points glide: what is alike is often another rope (at the greatest knot 0.047 of a map off), and the same matter must come to the same place. */
+export const SLIDE = { half: 9, far: 6, cost: 0.004, on: 0, knot: 0.5, core: 2.6 };
 /** And from there, slid until thread lies on thread and knot on knot: where what lies about the place in the one is most like the other. So what one steers at is still there when it opens. */
 function overlaid(whole: Run, off: Int16Array, place: V3, from: V3): V3 {
   if (SLIDE.on === 0) return from;

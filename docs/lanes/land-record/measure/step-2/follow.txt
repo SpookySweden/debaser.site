@@ -1,0 +1,280 @@
+
+== A great snow range   m
+0 8.29e+3 km  (282,159)  l1 SNOW slope 0.06 h 8211 no river ink 200,207,218 seen 253,254,253
+1 4.63e+3 km  (270,157)  l1 SNOW slope 0.06 h 8211 no river ink 210,217,232 seen 255,255,255
+2 1.81e+3 km  (235,152)  l2 SNOW slope 0.06 h 8689 river 9844 m off, 79.3 m = 0.01 c ink 210,217,232 seen 255,255,255
+3 703 km  (169,148)  l2 SNOW slope 0.06 h 8689 river 9844 m off, 79.3 m = 0.03 c ink 210,217,232 seen 245,249,255
+4 273 km  (41,142)  l3 SNOW slope 0.09 h 8574 river 5375 m off, 77.5 m = 0.04 c ink 210,217,232 seen 237,243,253
+5 106 km  out of the picture
+6 41.3 km  out of the picture
+7 16.1 km  out of the picture
+8 6.24 km  out of the picture
+9 2.43 km  out of the picture
+10 0.944 km  out of the picture
+11 0.367 km  out of the picture
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== B lake between the ranges   m
+0 8.29e+3 km  (288,147)  l1 SEA slope 0 h -916 no river ink 41,79,115 seen 52,94,141
+1 4.63e+3 km  (280,139)  l1 SEA slope 0 h -916 no river ink 34,70,135 seen 47,87,159
+2 1.81e+3 km  (260,124)  l2 SEA slope 0 h -922 river 99295 m off, 172.7 m = 0.03 c ink 34,69,134 seen 50,91,163
+3 703 km  (226,108)  l2 SEA slope 0 h -922 river 99295 m off, 172.7 m = 0.05 c ink 33,69,134 seen 57,99,171
+4 273 km  (178,92)  l2 SEA slope 0 h -922 river 99295 m off, 172.7 m = 0.08 c ink 34,69,135 seen 69,114,186
+5 106 km  (118,78)  l3 SEA slope 0 h -922 river 96652 m off, 36.8 m = 0.02 c ink 34,69,134 seen 91,137,204
+6 41.3 km  (49,53)  l3 SEA slope 0 h -922 river 96652 m off, 36.8 m = 0.03 c ink 34,69,134 seen 122,162,213
+7 16.1 km  (4,39) HIDDEN  l4 SEA slope 0 h -922 river 96652 m off, 36.8 m = 0.03 c ink 125,128,103 seen 132,148,173
+8 6.24 km  out of the picture
+9 2.43 km  out of the picture
+10 0.944 km  out of the picture
+11 0.367 km  out of the picture
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== C coast of the bay   m
+0 8.29e+3 km  (303,164)  l1 SEA slope 0 h -89 no river ink 45,84,98 seen 58,103,131
+1 4.63e+3 km  (305,166)  l1 SEA slope 0 h -89 no river ink 49,87,109 seen 62,106,141
+2 1.81e+3 km  (310,169)  l2 SEA slope 0.01 h -67 river 14711 m off, 90 m = 0.02 c ink 57,91,121 seen 71,110,154
+3 703 km  (321,175)  l2 SEA slope 0.01 h -67 river 14711 m off, 90 m = 0.03 c ink 45,80,138 seen 62,103,170
+4 273 km  (346,184)  l3 SEA slope 0.02 h -65 river 14365 m off, 91.5 m = 0.07 c ink 39,74,138 seen 59,101,173
+5 106 km  (410,206)  l3 SEA slope 0.02 h -65 river 14365 m off, 91.5 m = 0.16 c ink 35,72,138 seen 58,102,176
+6 41.3 km  out of the picture
+7 16.1 km  out of the picture
+8 6.24 km  out of the picture
+9 2.43 km  out of the picture
+10 0.944 km  out of the picture
+11 0.367 km  out of the picture
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== D snow on the near range   m
+0 8.29e+3 km  (298,154)  l1 MOSS slope 0.03 h 4598 no river ink 137,144,129 seen 149,156,143
+1 4.63e+3 km  (297,150)  l1 MOSS slope 0.03 h 4598 no river ink 167,173,170 seen 179,186,184
+2 1.81e+3 km  (294,140)  l2 MOSS slope 0.05 h 4702 river 46866 m off, 234.3 m = 0.04 c ink 162,168,163 seen 185,191,187
+3 703 km  (288,129)  l2 MOSS slope 0.05 h 4702 river 46866 m off, 234.3 m = 0.08 c ink 132,134,109 seen 157,160,141
+4 273 km  (278,114)  l3 MOSS slope 0.1 h 4876 river 13486 m off, 29.1 m = 0.02 c ink 139,141,117 seen 161,164,153
+5 106 km  (263,94)  l3 MOSS slope 0.1 h 4876 river 13486 m off, 29.1 m = 0.03 c ink 133,134,107 seen 155,160,156
+6 41.3 km  (238,57)  l3 MOSS slope 0.1 h 4876 river 13486 m off, 29.1 m = 0.05 c ink 133,134,106 seen 152,160,171
+7 16.1 km  (216,26)  l4 MOSS slope 0.07 h 4881 river 1554 m off, 10.7 m = 0.02 c ink 132,133,105 seen 146,160,190
+8 6.24 km  (203,12) HIDDEN  l4 MOSS slope 0.07 h 4881 river 1554 m off, 10.7 m = 0.03 c ink 101,114,93 seen 117,146,190
+9 2.43 km  (196,11) HIDDEN  l4 MOSS slope 0.07 h 4881 river 1554 m off, 10.7 m = 0.03 c ink 47,80,51 seen 88,133,181
+10 0.944 km  (194,17) HIDDEN  l5 MOSS slope 0.07 h 4881 river 1554 m off, 10.7 m = 0.03 c ink 84,127,71 seen 107,152,149
+11 0.367 km  (194,28) HIDDEN  l6 undefined slope null h null no river ink 91,134,81 seen 102,147,127
+12 0.143 km  (194,42) HIDDEN  l7 undefined slope null h null no river ink 116,119,100 seen 163,165,137
+13 0.0555 km  (196,63) HIDDEN  l7 undefined slope null h null no river ink 129,149,77 seen 153,179,95
+14 0.0216 km  (197,86) HIDDEN  l8 undefined slope null h null no river ink 103,138,63 seen 142,187,87
+15 0.00839 km  (198,100) HIDDEN  l8 undefined slope null h null no river ink 102,133,63 seen 79,126,59
+16 0.00328 km  (198,112) HIDDEN  l8 undefined slope null h null no river ink 113,132,69 seen 76,96,43
+17 0.00183 km  (198,119) HIDDEN  l8 undefined slope null h null no river ink 113,120,81 seen 106,119,93
+
+== E tan plain (desert) ahead   m
+0 8.29e+3 km  (302,177)  l1 STRAW slope 0 h 200 no river ink 117,123,60 seen 128,139,98
+1 4.63e+3 km  (304,187)  l1 STRAW slope 0 h 200 no river ink 151,139,70 seen 161,153,107
+2 1.81e+3 km  (309,212)  l2 STRAW slope 0 h 203 river 155397 m off, 131.3 m = 0.02 c ink 151,139,70 seen 161,154,110
+3 703 km  (322,260)  l2 STRAW slope 0 h 203 river 155397 m off, 131.3 m = 0.06 c ink 150,138,70 seen 161,154,112
+4 273 km  out of the picture
+5 106 km  out of the picture
+6 41.3 km  out of the picture
+7 16.1 km  out of the picture
+8 6.24 km  out of the picture
+9 2.43 km  out of the picture
+10 0.944 km  out of the picture
+11 0.367 km  out of the picture
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== F yellow ribbed land   m
+0 8.29e+3 km  (296,160)  l1 GRASS wood 98b slope 0.07 h 2678 no river ink 48,82,49 seen 65,107,76
+1 4.63e+3 km  (294,159)  l1 GRASS wood 98b slope 0.07 h 2678 no river ink 31,66,40 seen 46,92,68
+2 1.81e+3 km  (286,157)  l2 GRASS wood 94n slope 0.08 h 3157 river 94531 m off, 263.1 m = 0.05 c ink 35,67,42 seen 51,95,75
+3 703 km  (272,154)  l2 GRASS wood 94n slope 0.08 h 3157 river 94531 m off, 263.1 m = 0.09 c ink 27,56,41 seen 41,80,80
+4 273 km  (244,150)  l3 GRASS wood 94n slope 0.12 h 3526 river 22383 m off, 19.7 m = 0.01 c ink 28,57,42 seen 43,81,88
+5 106 km  (187,141)  l3 GRASS wood 94n slope 0.12 h 3526 river 22383 m off, 19.7 m = 0.03 c ink 16,44,39 seen 35,76,99
+6 41.3 km  (47,121)  l4 GRASS wood 100n slope 0.19 h 3390 river 1693 m off, 20.4 m = 0.06 c ink 15,43,39 seen 38,82,115
+7 16.1 km  out of the picture
+8 6.24 km  out of the picture
+9 2.43 km  out of the picture
+10 0.944 km  out of the picture
+11 0.367 km  out of the picture
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== G red-brown patch   m
+0 8.29e+3 km  (299,162)  l1 GRASS wood 14b slope 0.04 h 1302 no river ink 61,104,44 seen 80,131,80
+1 4.63e+3 km  (299,162)  l1 GRASS wood 14b slope 0.04 h 1302 no river ink 84,128,52 seen 112,164,91
+2 1.81e+3 km  (297,162)  l2 GRASS slope 0.05 h 704 river 16404 m off, 301.4 m = 0.05 c ink 91,132,55 seen 118,167,101
+3 703 km  (294,163)  l2 GRASS slope 0.05 h 704 river 16404 m off, 301.4 m = 0.11 c ink 118,147,64 seen 145,178,115
+4 273 km  (287,163)  l3 GRASS slope 0.06 h 822 river 16577 m off, 277 m = 0.2 c ink 117,150,64 seen 140,176,123
+5 106 km  (272,164)  l3 GRASS slope 0.06 h 822 river 16577 m off, 277 m = 0.43 c ink 116,150,64 seen 139,177,130
+6 41.3 km  (229,168)  l4 GRASS slope 0.06 h 873 river 1818 m off, 21.2 m = 0.08 c ink 117,151,65 seen 141,178,132
+7 16.1 km  (110,178)  l5 GRASS slope 0.09 h 871 river 1160 m off, 1.8 m = 0.02 c ink 119,152,66 seen 141,177,129
+8 6.24 km  out of the picture
+9 2.43 km  out of the picture
+10 0.944 km  out of the picture
+11 0.367 km  out of the picture
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== H the great river below   m
+0 8.29e+3 km  (300,163)  l1 GRASS wood 46b slope 0.01 h 101 no river ink 59,102,43 seen 77,127,82
+1 4.63e+3 km  (299,164)  l1 GRASS wood 46b slope 0.01 h 101 no river ink 68,112,46 seen 85,135,87
+2 1.81e+3 km  (299,166)  l2 GRASS wood 19b slope 0 h 72 river 197 m off, 158.7 m = 0.03 c ink 69,113,53 seen 84,132,100
+3 703 km  (297,169)  l2 GRASS wood 19b slope 0 h 72 river 197 m off, 158.7 m = 0.06 c ink 76,121,71 seen 89,137,121
+4 273 km  (294,174)  l3 GRASS slope 0 h 79 river 112 m off, 36.3 m = 0.03 c ink 66,113,93 seen 82,132,144
+5 106 km  (287,185)  l3 GRASS slope 0 h 79 river 112 m off, 36.3 m = 0.06 c ink 60,108,107 seen 79,129,156
+6 41.3 km  (263,228)  l4 GRASS slope 0 h 74 river 59 m off, 37.1 m = 0.18 c ink 69,117,114 seen 84,135,158
+7 16.1 km  out of the picture
+8 6.24 km  out of the picture
+9 2.43 km  out of the picture
+10 0.944 km  out of the picture
+11 0.367 km  out of the picture
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== I wood on the right   m
+0 8.29e+3 km  (300,161)  l1 GRASS wood 57b slope 0.02 h 1029 no river ink 55,98,41 seen 73,125,79
+1 4.63e+3 km  (301,161)  l1 GRASS wood 57b slope 0.02 h 1029 no river ink 66,110,46 seen 86,137,84
+2 1.81e+3 km  (301,161)  l2 GRASS wood 44b slope 0.03 h 983 river 31245 m off, 252.5 m = 0.04 c ink 63,106,44 seen 81,132,87
+3 703 km  (303,160)  l2 GRASS wood 44b slope 0.03 h 983 river 31245 m off, 252.5 m = 0.09 c ink 71,115,47 seen 87,136,97
+4 273 km  (306,160)  l3 GRASS wood 50b slope 0.03 h 995 river 14974 m off, 34.8 m = 0.03 c ink 66,110,46 seen 83,132,105
+5 106 km  (312,158)  l3 GRASS wood 50b slope 0.03 h 995 river 14974 m off, 34.8 m = 0.05 c ink 63,106,44 seen 81,130,114
+6 41.3 km  (329,155)  l4 GRASS wood 50b slope 0.03 h 969 river 5054 m off, 8 m = 0.03 c ink 62,106,44 seen 81,130,117
+7 16.1 km  (370,146)  l5 GRASS wood 19b slope 0.03 h 974 river 1045 m off, 4.2 m = 0.04 c ink 65,109,45 seen 83,132,116
+8 6.24 km  (459,129)  l5 GRASS wood 19b slope 0.03 h 974 river 1045 m off, 4.2 m = 0.08 c ink 67,110,46 seen 83,131,107
+9 2.43 km  out of the picture
+10 0.944 km  out of the picture
+11 0.367 km  out of the picture
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== J left wall of the gorge   m
+0 8.29e+3 km  (300,161)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 61,104,44 seen 80,131,80
+1 4.63e+3 km  (300,161)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 79,122,50 seen 102,154,88
+2 1.81e+3 km  (300,161)  l2 GRASS wood 6b slope 0.04 h 929 river 15695 m off, 252.5 m = 0.04 c ink 82,126,55 seen 102,151,98
+3 703 km  (300,161)  l2 GRASS wood 6b slope 0.04 h 929 river 15695 m off, 252.5 m = 0.09 c ink 99,142,58 seen 116,162,107
+4 273 km  (300,161)  l3 GRASS slope 0.09 h 848 river 1265 m off, 34.8 m = 0.03 c ink 102,143,59 seen 116,160,116
+5 106 km  (299,161)  l3 GRASS slope 0.09 h 848 river 1265 m off, 34.8 m = 0.05 c ink 100,140,59 seen 120,164,126
+6 41.3 km  (298,159)  l4 GRASS slope 0.04 h 869 river 756 m off, 26.1 m = 0.1 c ink 98,140,74 seen 123,169,141
+7 16.1 km  (296,158)  l5 GRASS slope 0.4 h 817 river 778 m off, 20.5 m = 0.19 c ink 106,147,61 seen 128,171,126
+8 6.24 km  (289,153)  l5 GRASS slope 0.4 h 817 river 778 m off, 20.5 m = 0.47 c ink 145,162,78 seen 197,215,138
+9 2.43 km  (274,148)  l6 GRASS slope 0.39 h 820 river 646 m off, 0.8 m = 0.04 c ink 137,158,78 seen 187,211,126
+10 0.944 km  (225,158)  l7 GRASS slope 0.4 h 820 river 41 m off, 0.1 m = 0.02 c ink 138,152,83 seen 188,203,119
+11 0.367 km  (96,138)  l7 GRASS slope 0.4 h 820 river 41 m off, 0.1 m = 0.05 c ink 122,141,99 seen 170,190,137
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== K right wall of the gorge   m
+0 8.29e+3 km  (300,161)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 55,98,41 seen 73,125,79
+1 4.63e+3 km  (300,161)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 66,110,46 seen 86,137,84
+2 1.81e+3 km  (300,161)  l2 GRASS wood 6b slope 0.03 h 748 river 17936 m off, 252.5 m = 0.04 c ink 76,119,50 seen 94,143,93
+3 703 km  (300,161)  l2 GRASS wood 6b slope 0.03 h 748 river 17936 m off, 252.5 m = 0.09 c ink 95,139,56 seen 111,157,105
+4 273 km  (301,161)  l3 GRASS wood 6b slope 0.08 h 838 river 1887 m off, 34.8 m = 0.03 c ink 94,136,56 seen 108,154,113
+5 106 km  (301,160)  l3 GRASS wood 6b slope 0.08 h 838 river 1887 m off, 34.8 m = 0.05 c ink 97,139,57 seen 106,150,122
+6 41.3 km  (303,159)  l4 GRASS wood 13b slope 0.09 h 805 river 414 m off, 17.8 m = 0.07 c ink 85,128,79 seen 89,132,134
+7 16.1 km  (307,157)  l5 GRASS slope 0.22 h 773 river 415 m off, 13.8 m = 0.13 c ink 99,140,60 seen 95,133,117
+8 6.24 km  (317,152)  l5 GRASS slope 0.22 h 773 river 415 m off, 13.8 m = 0.31 c ink 109,143,62 seen 81,111,96
+9 2.43 km  (341,145)  l6 GRASS slope 0.31 h 778 river 34 m off, 0.8 m = 0.04 c ink 109,143,72 seen 79,108,87
+10 0.944 km  (408,150)  l7 GRASS slope 0.91 h 772 river 35 m off, 1.1 m = 0.15 c ink 106,141,78 seen 78,106,76
+11 0.367 km  (547,127)  l7 GRASS slope 0.91 h 772 river 35 m off, 1.1 m = 0.3 c ink 105,105,96 seen 35,41,50
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== M the second river   m
+0 8.29e+3 km  (300,161)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 61,104,44 seen 80,131,80
+1 4.63e+3 km  (300,161)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 79,122,50 seen 102,154,88
+2 1.81e+3 km  (300,161)  l2 GRASS wood 6b slope 0.03 h 748 river 16268 m off, 252.5 m = 0.04 c ink 82,126,55 seen 102,151,98
+3 703 km  (300,161)  l2 GRASS wood 6b slope 0.03 h 748 river 16268 m off, 252.5 m = 0.09 c ink 99,142,58 seen 116,162,107
+4 273 km  (300,161)  l3 GRASS slope 0.09 h 848 river 566 m off, 34.8 m = 0.03 c ink 102,143,59 seen 116,160,116
+5 106 km  (300,161)  l3 GRASS slope 0.09 h 848 river 566 m off, 34.8 m = 0.05 c ink 100,140,59 seen 120,164,126
+6 41.3 km  (300,160)  l4 GRASS slope 0.25 h 780 river 55 m off, 26.5 m = 0.1 c ink 84,126,96 seen 104,150,153
+7 16.1 km  (299,160)  l5 GRASS slope 0.05 h 683 river 39 m off, 27 m = 0.25 c ink 96,134,89 seen 121,164,150
+8 6.24 km  (297,159)  l5 GRASS slope 0.05 h 683 river 39 m off, 27 m = 0.62 c ink 72,119,112 seen 87,136,149
+9 2.43 km  (294,162)  l6 GRASS slope 0.09 h 685 river 17 m off, 0.9 m = 0.05 c ink 83,130,97 seen 96,146,129
+10 0.944 km  (281,198)  l7 GRASS slope 0.11 h 684 river 17 m off, 0.5 m = 0.09 c ink 101,146,63 seen 120,170,85
+11 0.367 km  (236,257)  l8 STRAW slope 0.11 h 684 river 19 m off, 0.6 m = 0.31 c ink 99,143,56 seen 120,171,72
+12 0.143 km  (158,233)  l8 STRAW slope 0.11 h 684 river 19 m off, 0.6 m = 0.67 c ink 92,124,52 seen 115,153,65
+13 0.0555 km  (139,144)  l8 STRAW slope 0.11 h 684 river 19 m off, 0.6 m = 0.75 c ink 98,133,55 seen 118,160,67
+14 0.0216 km  (136,116)  l8 STRAW slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 110,145,59 seen 129,174,73
+15 0.00839 km  (136,111)  l8 STRAW slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 113,147,58 seen 122,162,69
+16 0.00328 km  (136,114)  l8 STRAW slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 99,132,53 seen 70,96,45
+17 0.00183 km  (136,119)  l8 STRAW slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 103,135,54 seen 115,152,65
+
+== N wood on the left slope   m
+0 8.29e+3 km  (300,161)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 61,104,44 seen 80,131,80
+1 4.63e+3 km  (300,161)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 79,122,50 seen 102,154,88
+2 1.81e+3 km  (300,161)  l2 GRASS wood 6b slope 0.03 h 748 river 15829 m off, 252.5 m = 0.04 c ink 82,126,55 seen 102,151,98
+3 703 km  (300,161)  l2 GRASS wood 6b slope 0.03 h 748 river 15829 m off, 252.5 m = 0.09 c ink 99,142,58 seen 116,162,107
+4 273 km  (300,161)  l3 GRASS slope 0.09 h 848 river 1032 m off, 34.8 m = 0.03 c ink 102,143,59 seen 116,160,116
+5 106 km  (299,161)  l3 GRASS slope 0.09 h 848 river 1032 m off, 34.8 m = 0.05 c ink 100,140,59 seen 120,164,126
+6 41.3 km  (299,160)  l4 GRASS slope 0.11 h 845 river 569 m off, 26.5 m = 0.1 c ink 98,140,74 seen 123,169,141
+7 16.1 km  (297,159)  l5 GRASS slope 0.29 h 742 river 568 m off, 20.5 m = 0.19 c ink 114,150,65 seen 141,181,133
+8 6.24 km  (291,156)  l5 GRASS slope 0.29 h 742 river 568 m off, 20.5 m = 0.47 c ink 135,158,74 seen 180,206,133
+9 2.43 km  (279,155)  l6 GRASS slope 0.26 h 749 river 361 m off, 0.6 m = 0.03 c ink 124,151,70 seen 164,196,116
+10 0.944 km  (237,176)  l7 GRASS slope 0.29 h 749 river 32 m off, 0.1 m = 0.02 c ink 125,152,70 seen 169,201,103
+11 0.367 km  (117,186)  l7 GRASS slope 0.29 h 749 river 32 m off, 0.1 m = 0.06 c ink 104,139,61 seen 139,183,85
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture
+
+== L the river one lands at   m
+0 8.29e+3 km  (300,162)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 61,104,44 seen 80,131,80
+1 4.63e+3 km  (300,162)  l1 GRASS wood 31b slope 0.03 h 649 no river ink 79,122,50 seen 102,154,88
+2 1.81e+3 km  (300,161)  l2 GRASS wood 6b slope 0.03 h 748 river 16397 m off, 252.5 m = 0.04 c ink 82,126,55 seen 102,151,98
+3 703 km  (300,161)  l2 GRASS wood 6b slope 0.03 h 748 river 16397 m off, 252.5 m = 0.09 c ink 99,142,58 seen 116,162,107
+4 273 km  (300,162)  l3 GRASS wood 6b slope 0.04 h 674 river 169 m off, 34.8 m = 0.03 c ink 102,143,59 seen 116,160,116
+5 106 km  (300,162)  l3 GRASS wood 6b slope 0.04 h 674 river 169 m off, 34.8 m = 0.05 c ink 106,145,61 seen 120,162,127
+6 41.3 km  (300,162)  l4 GRASS wood 6b slope 0.08 h 674 river 1 m off, 12.5 m = 0.05 c ink 85,126,102 seen 102,147,155
+7 16.1 km  (300,161)  l5 GRASS slope 0.05 h 679 river 1 m off, 3.1 m = 0.03 c ink 87,127,95 seen 100,144,144
+8 6.24 km  (300,161)  l5 GRASS slope 0.05 h 679 river 1 m off, 3.1 m = 0.07 c ink 68,115,119 seen 81,131,154
+9 2.43 km  (300,168)  l6 GRASS slope 0.02 h 678 river 3 m off, 9.3 m = 0.55 c ink 71,118,115 seen 83,132,140
+10 0.944 km  out of the picture
+11 0.367 km  out of the picture
+12 0.143 km  out of the picture
+13 0.0555 km  out of the picture
+14 0.0216 km  out of the picture
+15 0.00839 km  out of the picture
+16 0.00328 km  out of the picture
+17 0.00183 km  out of the picture

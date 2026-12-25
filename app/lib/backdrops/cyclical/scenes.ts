@@ -137,7 +137,7 @@ export function cleanScene(s: unknown): Scene | null {
     if (s.galaxy !== null && !isNum(s.galaxy)) return null;
     const sky = s.sky === undefined ? null : copyValue(s.sky, 0);
     if (sky === undefined) return null;
-    const pace = isNum(s.clock.pace) && s.clock.pace > 0 ? { pace: s.clock.pace } : {};
+    const pace: { pace?: number } = isNum(s.clock.pace) && s.clock.pace > 0 ? { pace: s.clock.pace as number } : {}; // (Said in full: the checks' own compiles are less strict, and took it for unknown.)
     return { v: 1, name, savedAt: s.savedAt, knobs, clock: { t: s.clock.t, rate: s.clock.rate, ...pace }, bodies, galaxy: s.galaxy, sky };
   } catch {
     return null;
