@@ -31,9 +31,23 @@ One sun throws one shadow now, from the blade to the mountain, and the shade has
 The truth is this lane's own reckoning, with its own law for leaves and blades, which the ground now shares: part of the gain is that the two agree on that law.
 
 ## What was proved: `node Temp/check-ground-shadows.cjs`, `--plants`
-PROOF
+All hold (five minutes on four cores), and each of twelve planted faults was seen.
 
-**The neighbours' checks:** NEIGHBOURS
+| Claim | Found | Its fault, planted |
+|---|---|---|
+| TREES: at 60 and 250 m, suns of 60, 32, 12 and 6 degrees, six trees each | the shadow lies where the sun's way puts it (2 to 72 m off); felled, none in the next picture | only the near square; nobody told; the square turned about |
+| HILLS: 1,500 places out to 9 km, five suns, beside a ray walked step by step | 0.4 to 3.7 in 100 otherwise | a ray too steep; a net that ends where it ends |
+| BEYOND: 6,000 places in the free air, out to 6 km | dark nowhere | a square whose rim counts for ever: 1,434 |
+| SEAM: the near square moved 5 m any way | up the river at the most 464 cells of 193,800, by the bank 1,008; bounds of my own, 700 and 1,500 | nothing beyond the near square: 1,249 up the river |
+| RUNS: a day in a minute | at the most 1,561 cells change in a picture where the running itself changes 2,001; half a degree behind | a new square shown at once: 3,000 |
+| FELLED: the very next picture | 30,860 cells change, none otherwise than told from the start | nobody told: 12,143 |
+| ARRIVE: down from 1,500 m | at the most 120,000 faces and 6 passes a picture | all in every picture: 905,378 |
+| DAY: black cells, four views, three suns | up to 266 of 193,800, up the river at 4 degrees | no light in the shade: 27,948 |
+| SAME: two who stand 24 m apart, 4,000 places | 52 otherwise, where one has the near square and the other the middle one | the middle by how far one stands: 99 |
+
+SEAM's bounds were 1,900 at first and let its fault through; so I drew them closer. RUNS measures cells that change, not how far an edge moves: "no shadow jumps more than a cell" is held by that only in this way.
+
+**The neighbours' checks:** the ground's DOOR, LOST, STILL and BUDGET hold; its other claims weren't run. The call-up's TILES, HOLDS, TURN, FALL, LOW, DRAWN and ARRIVE hold; the rest see above, 11. That check still wants `Temp/swift-ground/down-land.cjs` from `claude/think-swift-ground`. Not every one of these was run again after the last small changes: DOOR, LOST, LOW and DRAWN were. `npm run verify` passes.
 
 ## How it is made
 - `shade.ts`: the near square (18 m round one, 2 cm a sample, everything by its true shape and the drawn land with it) and the middle one (420 m, trees by one leaf in twenty, each as much larger; it never asks where the eye is). Three layers each: the last, the new, and the one being made, 120,000 faces a picture at the most. The new one fades in over the time the next takes. Felling wipes and redraws only the piece it touched.
