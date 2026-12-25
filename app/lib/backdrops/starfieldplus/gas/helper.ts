@@ -5,6 +5,7 @@
 import type { Curls } from './curls';
 import type { GasAsked, GasMade } from './hand';
 import { type Skin, makeSkin } from './skin';
+import { putStreets } from './streets';
 
 /** Where the thread is started from (`boot.ts` fills it in; a check puts its own there). */
 export const gasThread: { start: (() => Worker) | null } = { start: null };
@@ -69,6 +70,7 @@ export function skinOf(asked: GasAsked): Skin | null {
         out.delete(key);
         rest();
         curls = e.data.curls ?? curls;
+        if (e.data.streets !== undefined) putStreets(e.data.streets);
         if (air === null || whole === null || curls === null) return lost();
         keep(key, makeSkin(air, curls, whole));
       };

@@ -117,17 +117,7 @@ function atan2Fast(y: number, x: number): number {
 
 /** The net: at each point the light that comes along the line (red, green, blue), how much of what is behind is hidden, and where the clouds' own marks are read: the map's square, how fine, how strongly. */
 /** The sun's line over the map under the camera (its shadows drawn some twice as long as they are, or one wouldn't see them): one of the map's squares toward the sun, how fast it rises over that (both in the decks' measure), and how far a shadow can reach. */
-const LINE = { x: 0, y: 0, falls: 1, far: 1, calm: 0, deep: 0, x0: 0, y0: 0, narrow: 1, key: 0 };
-/** What ink a square's ice has: from afar its own, nearer that of its sheet (a low one, a high one, a step between, as `skin.ts` lays them). */
-const SHEET = new Uint8Array(256);
-function decks(calm: number): void {
-  if (LINE.calm === calm && SHEET[255] > 0) return;
-  LINE.calm = calm;
-  for (let n = 0; n < 256; n += 1) {
-    const step = ease((n - 92) / 46), flat = 66 + step * 112 + (n - 92 - step * 46) * 0.3;
-    SHEET[n] = Math.max(0, Math.min(255, Math.round(n + (flat - n) * calm)));
-  }
-}
+const LINE = { x: 0, y: 0, falls: 1, far: 1, deep: 0, x0: 0, y0: 0, narrow: 1, key: 0 };
 /** (Said here again as plain numbers: they are asked for at every cell.) */
 const SIDE: number = WINDOW, EDGE = SIDE - 1;
 /** How far a line has come over the map, toward the eye, for each step it is over the sheet; and how far apart it is asked what stands there (in three hops while the view moves, four at rest); and how much of a block is read from the finer of its two levels. */
@@ -192,7 +182,6 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   // (In steps, so that what is worked out by it holds for a while: a forty-eighth of a turn, a tenth of its height.)
   const turnS = Math.round((Math.atan2(sunN, sunE) / TAU) * 48), lowS = Math.round(Math.log(Math.max(0.3, (Math.max(0, sunUp) / Math.max(0.05, Math.hypot(sunE, sunN))) * 0.45)) / Math.log(1.1)), fallsS = 1.1 ** Math.min(10, lowS);
   Object.assign(LINE, { x: Math.cos((turnS / 48) * TAU) / cosLat, y: -Math.sin((turnS / 48) * TAU), falls: fallsS, far: 1 / fallsS, key: (turnS + 48) * 100 + Math.min(10, lowS) + 50, x0: camX, y0: camY, narrow: cosLat, deep: ease((0.6 - height) / 0.45) });
-  decks(Math.round(ease((0.42 - height) / 0.3) * 32) / 32);
   const clear = Math.max(height + 0.04 * DEEP, DEEP * 0.1);
   const want = Math.min(LEVELS, Math.max(0, Math.log2((texel * focal) / Math.max(1e-9, clear * 1.5))));
   // (While a ring of near clouds is being made the map's rows give way to it: an old ring shows, a map a little coarse hardly does.)
@@ -440,10 +429,10 @@ function fits(skin: Skin, l: number): boolean {
  */
 const PICTURE = {
   w: 1, inv: 1, step: 1, round: 1, tall: 1, black: 0, kr: 0, kg: 0, kb: 0, hr: 0.5, hg: 0.5, hb: 0.5, ink: new Float32Array(0) as Float32Array, mapW: 1, mapH: 1, now: ringShown(), was: ringWas(), quick: true, stale: 0.5, passing: false, passed: 0.5,
-  sure: 0.5, edge: 0.5, carve: 0.5, white: 0.5, streets: 0.5, pale: 4, ring: undefined as readonly [number, number] | undefined, blur: 0.5, dark0: 0.5, dark1: 0.5, near: 0.5, finest: 0.5, height: 0.5, dye: undefined as GasView['dye'],
+  sure: 0.5, edge: 0.5, carve: 0.5, ring: undefined as readonly [number, number] | undefined, blur: 0.5, dark0: 0.5, dark1: 0.5, near: 0.5, finest: 0.5, height: 0.5, dye: undefined as GasView['dye'],
 };
 const NOTHING: Uint8Array = new Uint8Array(0);
-const LEVEL = { cells1: NOTHING, cells2: NOTHING, high1: NOTHING, high2: NOTHING, lit1: NOTHING, lit2: NOTHING, stands1: NOTHING, stands2: NOTHING, tile1: 0, tile2: 0, k1: 1, k2: 1, fine1: false, fine2: false, stood: false };
+const LEVEL = { cells1: NOTHING, cells2: NOTHING, tops1: NOTHING, tops2: NOTHING, high1: NOTHING, high2: NOTHING, lit1: NOTHING, lit2: NOTHING, stands1: NOTHING, stands2: NOTHING, tile1: 0, tile2: 0, k1: 1, k2: 1, fine1: false, fine2: false, stood: false };
 /** A block with all four corners on near clouds: the ring's tones as they are. Says whether every cell was; should one look past them, the block is done another way. */
 function quickBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number): boolean {
   const { w, inv, round, tall, now, was, passing, passed } = PICTURE, { c0: rc0, c1: rc1, r0: rr0, r1: rr1 } = now;
@@ -497,7 +486,7 @@ function levelsOf(skin: Skin, g: number, g1: number, g2: number, g3: number): vo
   while (l2 > l1 && !fits(skin, l2)) l2 -= 1;
   const one = skin.levels[l1], next = skin.levels[l2];
   const k1 = 1 << l1, k2 = 1 << l2;
-  LEVEL.k1 = k1; LEVEL.k2 = k2; LEVEL.fine1 = l1 > 0; LEVEL.fine2 = l2 > 0; LEVEL.cells1 = one.cells; LEVEL.cells2 = next.cells; LEVEL.high1 = one.high; LEVEL.high2 = next.high; LEVEL.lit1 = one.lit; LEVEL.lit2 = next.lit;
+  LEVEL.k1 = k1; LEVEL.k2 = k2; LEVEL.fine1 = l1 > 0; LEVEL.fine2 = l2 > 0; LEVEL.cells1 = one.cells; LEVEL.cells2 = next.cells; LEVEL.tops1 = one.tops; LEVEL.tops2 = next.tops; LEVEL.high1 = one.high; LEVEL.high2 = next.high; LEVEL.lit1 = one.lit; LEVEL.lit2 = next.lit;
   LEVEL.stands1 = one.stands; LEVEL.stands2 = next.stands; LEVEL.tile1 = one.tile; LEVEL.tile2 = next.tile; LEVEL.stood = false;
   if (carve > 0) {
     // (Toward the eye over the map: far off as flat as the line is, but no flatter than a head can still be told.)
@@ -509,8 +498,8 @@ function levelsOf(skin: Skin, g: number, g1: number, g2: number, g3: number): vo
 }
 /** A block of nothing but the tops, with or without near clouds before them (most of a picture): their light is one for so small a block, only their marks are each cell's own. */
 function topsBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number, beside: boolean): void {
-  const { w, inv, round, tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, stale, passing, passed, sure, edge, carve, white, streets, pale, ring, blur, dark0, dark1 } = PICTURE;
-  const { cells1, cells2, high1, high2, lit1, lit2, stands1, stands2, tile1, tile2, k1, k2, fine1, fine2, stood } = LEVEL, share = V[3];
+  const { w, inv, round, tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, stale, passing, passed, sure, edge, carve, ring, blur, dark0, dark1 } = PICTURE;
+  const { cells1, cells2, tops1, tops2, high1, high2, lit1, lit2, stands1, stands2, tile1, tile2, k1, k2, fine1, fine2, stood } = LEVEL, share = V[3];
   const tt = (T[g] + T[g1] + T[g2] + T[g3]) / 4, own = 1 - tt, lr = (FR[g] + FR[g1] + FR[g2] + FR[g3]) / 4, lg = (FG[g] + FG[g1] + FG[g2] + FG[g3]) / 4, lb = (FB[g] + FB[g1] + FB[g2] + FB[g3]) / 4;
   // (Its light goes on evenly from corner to corner, and the ring's shadow is each cell's own.)
   const even = lg > 0.004 ? 1 / lg : 0, slopes = Math.abs(FG[g] - FG[g3]) + Math.abs(FG[g1] - FG[g2]) > lg * 0.03;
@@ -542,7 +531,7 @@ function topsBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yE
       let li = 1, o = 0;
       if (inWindow) { const q = stood && s >= 4 ? topsAt(second ? high2 : high1, second ? stands2 : stands1, second ? tile2 : tile1, mx, my, s, BAYER3[p]) : ((my | 0) & EDGE) * SIDE + ((mx | 0) & EDGE); o = q << 2; if (carve > 0) li = 1 + ((second ? lit2 : lit1)[q] * 0.0078125 - 1) * carve; }
       else o = ((my < 1048576 ? 0 : my >= 1048576 + mapH ? mapH - 1 : (my | 0) - 1048576) * mapW + ((mx | 0) & (mapW - 1))) << 2;
-      const t = cells[o + 3], ice = t > 40 && white > 0.5 ? 138 + t * 0.44 : SHEET[cells[o]] + t * 0.35 + (cells[o + 2] - 128) * streets, n = ((cells[o + 1] >> (t > 40 ? pale : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
+      const ice = inWindow ? (second ? tops2 : tops1)[o >> 2] : cells[o] + cells[o + 3] * 0.35, n = ((cells[o + 1] >> (inWindow && (second ? high2 : high1)[o >> 2] >= 100 ? 5 : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
       li *= day;
       if (shaded) li *= ringLets(met, ring, blur);
       const r = (ink[n] * br + ar) * li, gr = (ink[n + 1] * bg + ag) * li, b = (ink[n + 2] * bb + ab) * li;
@@ -556,8 +545,8 @@ function topsBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yE
 }
 /** Any other block: the ball's edge, lightning, thin air, a dye. */
 function anyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number, any: boolean, whole: boolean, lightning: boolean): void {
-  const { w, inv, round, tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, quick, stale, passing, passed, sure, edge, carve, white, streets, pale, ring, blur, dark0, dark1, near, dye } = PICTURE;
-  const { cells1, cells2, high1, high2, lit1, lit2, stands1, stands2, tile1, tile2, k1, k2, fine1, fine2, stood } = LEVEL, share = V[3], m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3];
+  const { w, inv, round, tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, quick, stale, passing, passed, sure, edge, carve, ring, blur, dark0, dark1, near, dye } = PICTURE;
+  const { cells1, cells2, tops1, tops2, high1, high2, lit1, lit2, stands1, stands2, tile1, tile2, k1, k2, fine1, fine2, stood } = LEVEL, share = V[3], m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3];
   for (let y = by; y <= yEnd; y += 1) {
     const ty = (y - by) * inv, uy = 1 - ty;
     // Along the row everything goes in even steps.
@@ -620,7 +609,7 @@ function anyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEn
         let li = ma, o = 0;
         if (inWindow) { const q = stood && s >= 4 ? topsAt(second ? high2 : high1, second ? stands2 : stands1, second ? tile2 : tile1, mx, my, s, BAYER3[p]) : ((my | 0) & EDGE) * SIDE + ((mx | 0) & EDGE); o = q << 2; if (carve > 0) li *= 1 + ((second ? lit2 : lit1)[q] * 0.0078125 - 1) * carve; }
         else o = ((my < 1048576 ? 0 : my >= 1048576 + mapH ? mapH - 1 : (my | 0) - 1048576) * mapW + ((mx | 0) & (mapW - 1))) << 2;
-        const t = cells[o + 3], ice = t > 40 && white > 0.5 ? 138 + t * 0.44 : SHEET[cells[o]] + t * 0.35 + (cells[o + 2] - 128) * streets, n = ((cells[o + 1] >> (t > 40 ? pale : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
+        const ice = inWindow ? (second ? tops2 : tops1)[o >> 2] : cells[o] + cells[o + 3] * 0.35, n = ((cells[o + 1] >> (inWindow && (second ? high2 : high1)[o >> 2] >= 100 ? 5 : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
         if (met > dark0 && met < dark1 && ring !== undefined) li *= ringLets(met, ring, blur);
         r += (ink[n] + (hr - ink[n]) * tt) * fr * li;
         gr += (ink[n + 1] + (hg - ink[n + 1]) * tt) * fg * li;
@@ -656,13 +645,10 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   const { w: mapW, h: mapH } = skin.air;
   // (How hard the clouds' own height throws light and shade: more the nearer, till the march takes over.)
   const carve = LINE.deep;
-  // (A head that stands high is fresh ice: whiter than the sheet, with little dust.)
-  // (And on the sheets lie streets of thicker and thinner cloud, along the wind.)
   V[2] = step > NET ? 80 : 60;
-  const white = LINE.calm, streets = 0.95 * LINE.calm, pale = LINE.calm > 0.5 ? 5 : 4;
   // The ring's shadow: how wide its edge is (the sun's width, over the way from the ring down to the clouds, aslant).
   const { ring } = v, blur = ((v.sunWide ?? SUN_WIDE) * 0.8) / Math.max(0.2, Math.abs(sun[1])), dark0 = ring === undefined ? 9 : ring[0] - blur, dark1 = ring === undefined ? 0 : ring[1] + blur;
-  Object.assign(PICTURE, { w, inv, step, round, tall: now.tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, quick, stale, passing, passed, sure, edge, carve, white, streets, pale, ring, blur, dark0, dark1, near, finest, height: v.height, dye });
+  Object.assign(PICTURE, { w, inv, step, round, tall: now.tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, quick, stale, passing, passed, sure, edge, carve, ring, blur, dark0, dark1, near, finest, height: v.height, dye });
   // (Downward block by block, not across: the rings of near clouds lie in memory column by column.)
   for (let bx = x0, i = 0; bx <= x1; bx += step, i += 1) {
     for (let by = y0, j = 0; by <= y1; by += step, j += 1) {

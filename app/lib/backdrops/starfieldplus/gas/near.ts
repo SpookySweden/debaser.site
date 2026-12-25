@@ -345,7 +345,8 @@ function heapOf(): Uint8Array {
 }
 /** How far round a ball a place on its disc lies, for its distance from the middle, squared (64 steps): what is on it crowds together toward its edge. */
 const BEND = Float32Array.from({ length: 66 }, (_, n) => { const d = Math.sqrt(Math.min(1, n / 64)); return d < 0.05 ? 1 : (Math.asin(d) / d) * (1 + 0.25 * d * d); });
-const near = new Float32Array(2600), who = new Int32Array(2600), side = new Float32Array(2600), over = new Float32Array(2600);
+/** (`back`: how far off the next cloud behind the nearest is.) */
+const near = new Float32Array(2600), back = new Float32Array(2600), who = new Int32Array(2600), side = new Float32Array(2600), over = new Float32Array(2600);
 /** How light each of the tones' steps is, 0 to 255; and how much is seen through so much air (of what one sees through at all), from a table. */
 const STEP_LIGHT = Float64Array.from({ length: TONES + 3 }, (_, n) => Math.min(1, n / TONES) ** 2 * 255);
 const THIN = Float32Array.from({ length: 1282 }, (_, n) => Math.exp(-((n / 256) ** 1.3)));
@@ -354,7 +355,7 @@ const thinned = (x: number): number => (x <= 0 ? 1 : x >= 5 ? 0 : THIN[(x * 256 
 function column(at: number): void {
   const s = seen, { look, ink, focal, height } = s, { step, low, light, part, round } = ring, out = ring.ink, top = ring.r0, tall = ring.r1;
   const col = (((ring.c0 + at) % round) + round) % round, base = col * ring.tall, camera = height / DEEP, tile = s.skin.curls[1], heaped = heapOf();
-  near.fill(1e9, top, tall);
+  near.fill(1e9, top, tall); back.fill(1e9, top, tall);
   const way = (col / round) * Math.PI * 2, east = Math.sin(way), north = Math.cos(way);
   for (let link = first[at]; link >= 0; link = chain[link]) {
     const p = owner[link], r = pWide[p], turn = ((pWay[p] - col - Math.round((pWay[p] - col) / round) * round) / round) * Math.PI * 2;
@@ -372,7 +373,11 @@ function column(at: number): void {
     // (What stands wholly behind another needn't be asked after.)
     const front = far - r * 1.2;
     for (let row = r0; row < r1; row += 1) {
-      if (front >= near[row]) continue;
+      if (front >= near[row]) {
+        // (But it may stand close behind the rim of what is nearest: then no light comes through there.)
+        if (front < back[row]) { const v = (mid - row) * per, d = 1 - u * u - v * v; if (d > 0) { const deep = far - Math.sqrt(d) * r * 0.9; if (deep < back[row]) back[row] = deep; } }
+        continue;
+      }
       const v = (mid - row) * per;
       // (Its edge isn't a circle: its swellings stand out there too, and the stirred air frays it.)
       const q = ((((v * 46 + 512 + (seed >> 8)) | 0) & 255) << 8) | (tu & 255), rough = (tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034;
@@ -381,7 +386,7 @@ function column(at: number): void {
       // (And it is thin there: some cells of it are seen past. A veil is all so.)
       if (d < soft * FRAY[((row * 7 + at * 3) & 7) * 8 + ((at * 5 + row) & 7)]) continue;
       const deep = far - Math.sqrt(d) * r * 0.9;
-      if (deep < near[row]) { near[row] = deep; who[row] = p; side[row] = u; over[row] = v; }
+      if (deep >= near[row]) { if (deep < back[row]) back[row] = deep; } else { back[row] = near[row]; near[row] = deep; who[row] = p; side[row] = u; over[row] = v; }
     }
   }
   const [sr, sg, sb] = s.sun, day = s.day, deepHere = Math.max(0, -camera), [hr, hg, hb] = look.haze;
@@ -405,7 +410,8 @@ function column(at: number): void {
       const faces = (u + bu) * sunRight + (v + bv) * sunUp - w * sunAway;
       li = pLit[p] * (0.4 + 0.24 * clamp01(0.5 + 0.5 * (v + bv)) + 0.68 * clamp01(0.3 + faces * 0.85));
       // Light goes through where it is thin: a bright rim toward the sun, a paler edge all round.
-      const rim = 1 - w, thin = rim * rim * rim;
+      // (Only where there is air behind it: before another cloud a thin edge lets nothing through but that one's own dimness. Lit all the same it stood as a patch of bright specks where two clouds meet.)
+      const rim = 1 - w, thin = rim * rim * rim * clamp01((back[row] - far - 0.35) * 0.7);
       li += pLit[p] * thin * (0.22 + 0.75 * clamp01(sunAway * 0.9 + 0.35 * v + 0.3 * u * sunRight));
       li *= 0.66 + 0.46 * fold;
       tone = pIce[p] + v * 16 + fold * 22 - 14; dust = pDust[p];
