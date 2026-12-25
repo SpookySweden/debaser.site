@@ -13,6 +13,7 @@ import { CARE, lastHand } from './last-hand';
 import type { LandHand, LandKey } from './fly-the-land';
 import { file, things as thingsOf } from './fly-the-land-file';
 import type { Values } from './knobs';
+import { bytesOf, type Room } from './land-for-all-memory';
 import { bodiesOf } from './starfieldplus/layers';
 import { goTo } from './starfieldplus/flights';
 import { radiusOf, visitDistance } from './starfieldplus/framing';
@@ -72,6 +73,8 @@ export function squaresIn(heads: readonly Head[], a: ArrayBuffer): Map<string, (
   }));
   return out;
 }
+/** A square still in its bytes, and how many they are where it has them for itself. */
+export type Packed = (() => Square) & { bytes?: number };
 /** What starts a thread, once it is known (`fly-the-land-boot.ts`; a Node check has none). */
 let boot: typeof import('./fly-the-land-boot') | null = null;
 /** The threads' starters sent for, once. (No threads: what is in the files, and no other world.) */
@@ -101,6 +104,14 @@ export function mapIn(heads: readonly MapHead[], a: ArrayBuffer): (name: string)
 
 /** The land as the drawer asks for it: out of the files, else grown, and under them made finer. How many it holds is bounded: the oldest go first, and are made again. */
 export class Files implements Source {
+  /**
+   * `room`: LAND FOR EVERYBODY's one limit (`./land-for-all-memory.ts`). Each square then lies in one place: made out of its bytes it leaves them, and what is over the page's part goes, the longest unseen first (but levels 0 and 1, which all else is
+   * drawn from); asked for again it is grown. Not told: the key's own way, a count.
+   */
+  constructor(private readonly room: Room | null = null) {}
+  private bytes = 0;
+  /** What its squares hold, made and still packed (bytes). */
+  get holds(): number { return this.bytes + (this.deep?.holds ?? 0); }
   private packed = new Map<string, () => Square>();
   private made = new Map<string, Square>();
   /** What isn't in the files: made as it is asked for, its record with it. A level comes in whole there. */
@@ -109,16 +120,22 @@ export class Files implements Source {
   private readonly lies: ((name: string) => OnMap | null)[] = [];
   get told(): { grown: number; asked: number } { return { grown: this.deep?.told.came ?? 0, asked: this.deep?.told.want ?? 0 }; }
   get failed(): string | null { return this.deep?.failed ?? null; }
-  add(more: Map<string, () => Square>): void { for (const [n, f] of more) this.packed.set(n, f); }
+  add(more: Map<string, () => Square>, bytes = 0): void { this.bytes += bytes; for (const [n, f] of more) this.packed.set(n, f); }
   map(of: (name: string) => OnMap | null): void { this.lies.push(of); }
   /** From now on the rest is grown, by two threads. `shares`: what the prepared world's own record begins with; null: told from above. */
-  grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord); }
-  end(): void { this.deep?.end(); this.deep = null; }
-  private keep(name: string, S: Square): Square { this.made.set(name, S); if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string); return S; }
+  grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord, 2, undefined, this.room === null ? undefined : { bytes: this.room.own * 0.3, helper: this.room.grows }); }
+  end(): void { this.deep?.end(); this.deep = null; this.packed.clear(); this.made.clear(); this.lies.length = 0; this.bytes = 0; }
+  private keep(name: string, S: Square): Square {
+    if (this.room === null) return this.count(name, S);
+    this.made.set(name, S); this.bytes += bytesOf(S);
+    if (this.holds > this.room.own) for (const [n, s] of this.made) { if (n === name || n[1] === '/' && n[0] < '2') continue; this.made.delete(n); this.bytes -= bytesOf(s); if (this.holds <= this.room.own) break; }
+    return S;
+  }
+  private count(name: string, S: Square): Square { this.made.set(name, S); if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string); return S; }
   private had(name: string): Square | null { const S = this.made.get(name); if (S === undefined) return null; this.made.delete(name); this.made.set(name, S); return S; }
   /** One of the files' own. */
   private filed(name: string): Square | null {
-    const had = this.had(name); if (had !== null) return had; const S = this.packed.get(name)?.() ?? null; if (S === null) return null;
+    const had = this.had(name); if (had !== null) return had; const own = this.packed.get(name), S = own?.() ?? null; if (S === null || own === undefined) return null; if (this.room !== null) { this.packed.delete(name); this.bytes -= (own as Packed).bytes ?? 0; }
     for (const of of this.lies) { const on = of(name); if (on !== null) Object.assign(S, on); }
     return this.keep(name, S);
   }
@@ -150,7 +167,7 @@ export class Files implements Source {
   }
   /** The finest level there is of a place. */
   finest(p: Three): number {
-    for (let l = 8; l > 0; l -= 1) { const name = this.under(p, l); if (this.packed.has(name) || this.deep?.has(name)) return l; }
+    for (let l = 8; l > 0; l -= 1) { const name = this.under(p, l); if (this.packed.has(name) || this.made.has(name) || this.deep?.has(name)) return l; }
     return 0;
   }
   /** How high the ground is at a way from the middle (metres), by the finest square there of level `most` or coarser. */

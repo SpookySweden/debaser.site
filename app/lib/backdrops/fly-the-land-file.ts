@@ -29,5 +29,6 @@ function sorted(a: ArrayBuffer, wide: number): ArrayBuffer {
 export async function things(from: string | ArrayBuffer): Promise<Things> {
   const t = await (typeof from === 'string' ? file(from) : opened(from)), list = JSON.parse(t.head) as { at: Three; parts: Part[]; rows: number; water?: { parts: number[][]; reach: number; level: number } }, cut = list.rows * 32;
   const all: Things = { at: list.at, parts: list.parts, body: sorted(t.body.slice(0, cut), 32), water: list.water && { ...list.water, body: sorted(t.body.slice(cut), 40) } };
-  return { ...all, cut: cutTiles(all) };
+  // (Given its bytes, `land-for-all-on.ts`: whatever draws has the tiles, so the rows they were cut from aren't handed on.)
+  return { ...all, cut: cutTiles(all), ...(typeof from === 'string' ? {} : { body: new ArrayBuffer(0) }) };
 }
