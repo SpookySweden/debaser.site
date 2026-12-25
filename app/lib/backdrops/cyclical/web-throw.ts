@@ -76,9 +76,9 @@ export function sharesOf(ahead: readonly number[], there: readonly boolean[] = [
   return own.map((v) => (all > 0 ? v / all : 0));
 }
 /** How deep the leaves of a patch are lit, before and behind (picture widths). `wide`: how wide their own picture is (map widths), `zoom`: that against this one's. Where they still lie on the coarser ones they are lit as those are. */
-export function halfOf(wide: number, zoom: number, gone: number): number {
+export function halfOf(wide: number, zoom: number, gone: number, /** No deeper than so. */ most = THROW.most): number {
   const at = (z: number, own: number): number => Math.min(THROW.most, (own > 0.5 ? THROW.first : THROW.half) * Math.max(1, z));
-  return at(4 * zoom, 4 * wide) * (1 - gone) + at(zoom, wide) * gone;
+  return Math.min(most, at(4 * zoom, 4 * wide) * (1 - gone) + at(zoom, wide) * gone);
 }
 /** Once a picture and patch: its leaves thrown, ADDED to `sliced` (`slicesOf`): so two patches of one picture lie in the same slices. `gone`: how far its parts have gone from the depth before to their own places. */
 export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room: WeaveRoom; at: number }, piece: Pick<Piece, 'at' | 'ball' | 'middle'>, view: View, gone: number, shares: readonly number[], /** The slices reach so far (picture widths). */ reaches = 2 * THROW.half): void {
@@ -108,7 +108,7 @@ export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room:
   // (In a picture of fewer cells every part is laid softly, for in a hollow they lie farther apart still.)
   const soft = view.fine === 0 ? 1 : Math.min(3, Math.floor(((zoom * w) / PARTS.cells) * 0.62));
   // (In a picture of fewer cells each would light a whole patch: there all are fainter.)
-  const thin = Math.min(1, (w / (1.12 * 384)) * (w / (1.12 * 384)));
+  const thin = (view.shine ?? 1) * Math.min(1, (w / (1.12 * 384)) * (w / (1.12 * 384)));
   const [low, high] = THROW.comes;
   const upto = depth >= high ? 1e9 : Math.exp(-3.4657 * ((high - depth) / (high - low)));
   for (const leaf of leaves) {
@@ -118,7 +118,7 @@ export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room:
     // (Even matter weighs 1 in a cell: a leaf stands for a layer a quarter of its own picture thick, or for as many of those as aren't there yet, and what is lit is one and a half times twice `half` deep.)
     const more = 4 >> stage[leaf.way];
     const stands = more * leaf.stands;
-    const half = halfOf(P, zoom * more, went);
+    const half = halfOf(P, zoom * more, went, view.half);
     const gain = (zoom * zoom * zoom * stands) / LEAF.per / (3 * half);
     floats(room).set([...right.map((v) => v * zoom), off(right), ...down.map((v) => v * zoom), off(down), ...ahead.map((v) => v * zoom), off(ahead) - size / width, size / width, w / 2, h / 2, w, half, gain * share, piece.ball / P, slices, went, soft, ...piece.middle.map((v) => v / P), reaches], e / 4);
     // (Much nearer than it was cut for it is drawn afresh, from its dots.)

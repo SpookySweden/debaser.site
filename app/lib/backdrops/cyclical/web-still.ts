@@ -8,7 +8,7 @@ import { newRoom, type Room } from './web-zoom';
  * a rope is woven. It takes a second or two; the page then goes over into it (`web-near.ts`), and at the first move back to its points.
  * What comes back is no picture yet but four numbers a cell, the same as the points lay down when one moves: matter (even matter is 1), heat times matter, and the galaxies' light and that times their dice. The page inks both alike.
  */
-export type View = { /** In map widths: the eye's three ways. */ right: readonly number[]; down: readonly number[]; ahead: readonly number[]; lens: number; /** How far off what one looks at is. */ size: number; w: number; h: number; /** How deep one looks (`depthOf`). */ depth: number; /** How finely (1: as at rest). */ fine: number };
+export type View = { /** In map widths: the eye's three ways. */ right: readonly number[]; down: readonly number[]; ahead: readonly number[]; lens: number; /** How far off what one looks at is. */ size: number; w: number; h: number; /** How deep one looks (`depthOf`). */ depth: number; /** How finely (1: as at rest). */ fine: number; /** The map's own eye (`under-pane.ts`): it looks straight ahead and never turns. */ square?: boolean; /** No deeper than so is anything lit, before and behind (picture widths). */ half?: number; /** So much of the leaves' own galaxies: the map has its own. */ shine?: number };
 /** A cloth in a view: which, how wide a picture its depth is made for, where the eye stands from its middle, how far on its way it is, and the ball it is drawn in, or beyond (`ball` less than nothing). */
 export type Piece = { id: number; width: number; at: readonly number[]; runs: number; middle: readonly number[]; ball: number };
 /** `half`: how deep the layer in full light is, before and behind, in widths of the picture. `gap`: a bright galaxy to a cube of even matter so wide (map widths). `shine`: how bright they are, by depth. `finest`: into how many places a width of even matter is cut. */
@@ -73,7 +73,7 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
       const into = slicesOf(loose, view.w, view.h);
       const [bright, off] = [new Float32Array(view.w * view.h * 4), new Float32Array(view.w * view.h)];
       const width = 2 * view.lens * view.size;
-      const deep = 2 * Math.max(THROW.half, ...pieces.map((piece, i) => halfOf(piece.width, (piece.width / width) * (4 >> Math.max(0, Math.min(...(leaves.get(piece.id)?.held.stage.filter((s) => s >= 0) ?? [2]), 2))), goneAt(view.depth, woven[i]))));
+      const deep = 2 * Math.max(THROW.half, ...pieces.map((piece, i) => halfOf(piece.width, (piece.width / width) * (4 >> Math.max(0, Math.min(...(leaves.get(piece.id)?.held.stage.filter((s) => s >= 0) ?? [2]), 2))), goneAt(view.depth, woven[i]), view.half)));
       pieces.forEach((piece, i) => {
         const its = leaves.get(piece.id);
         const before = leaves.get(pieces[i + 1]?.id ?? -1);

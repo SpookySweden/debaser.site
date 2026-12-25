@@ -1,0 +1,36 @@
+/* ONE CLOTH as the page runs it, in plain node: the page's own door (`web-door.ts`) with the map's web and the way out both on, its steps, its wheel, its helpers. These work here at once but are heard only after as long as they took
+   (`quick`: this machine against a quick one); what they made is kept beside (`kept/`, never committed), by everything a helper was told before it. */
+'use strict';
+const view = require('../THE-VIEW/load.cjs'), fs = require('node:fs'), v8 = require('node:v8'), path = require('node:path'), crypto = require('node:crypto');
+const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, APP = path.join(__dirname, '../../app/lib/backdrops/cyclical'), KEPT = path.join(__dirname, 'kept'), sha = (...of) => { const h = crypto.createHash('sha1'); for (const v of of) h.update(ArrayBuffer.isView(v) ? new Uint8Array(v.buffer, v.byteOffset, v.byteLength) : String(v)); return h.digest('hex').slice(0, 16); };
+/** What a moment, a patch and a leaf are made by. */
+const RIP = ['web-ripples.ts', 'block-fields.ts', 'rails.ts'], CLOTH = [...RIP, 'web-hull.ts', 'web-cloth.ts', 'under-bend.ts'], MOMENT = [...CLOTH, 'web-points.ts', 'web-points-fast.ts', 'web-points-kernel.ts', 'web-gather.ts', 'web-gather-kernel.ts', 'out-bend.ts', 'web-moment.ts', 'web-places.ts', 'web-births.ts', 'web-galaxies.ts'], PATCH = [...CLOTH, 'web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'under-cloth.ts', 'under-hairs.ts', 'web-hairs.ts'], LEAF = [...PATCH, 'web-leaves.ts', 'web-weave.ts', 'web-weave-kernel.ts', 'web-loom.ts'];
+async function page({ n = 480, minute = 27, cycle = 60, w = 600, h = 323, planted = null, quick = 2, seed = 7, still = false, detail = 'high', under = true, out = true, looms = 1 } = {}) {
+  const e = view.engine(planted), lib = (f) => e.lib(`cyclical/${f}`), T = lib('web-thread.ts'), D = lib('web-door.ts'), words = lib('web-words.ts'), unders = lib('under-words.ts'); fs.mkdirSync(KEPT, { recursive: true }); T.LOOMS.said = looms;
+  const sum = (files) => sha(...files.map((f) => { const at = path.join(APP, f), s = fs.readFileSync(at, 'utf8'); return planted === null ? s : planted(at, s); })), by = { moment: sum(MOMENT), patch: sum(PATCH), leaf: sum(LEAF) }, queue = [], helpers = [], names = new Map(); let now = 0, theirs = 0;
+  T.registerWebThread(() => { const handle = T.makeWebHelper(false), told = []; let so = 'new'; const its = { onmessage: null, dead: false, free: 0, kinds: {}, postMessage(m) {
+    const t0 = performance.now(), kind = m.still ? 'still' : m.leaf ? 'leaf' : m.sent ? 'sent' : m.under ? 'patch' : m.hairs ? 'patch' : m.block ? 'block' : 'moment'; let got = null, f = null; its.kinds[kind] = (its.kinds[kind] ?? 0) + 1;
+    if (kind === 'still') { const t = performance.now(), { reply } = handle(m); got = { reply, took: performance.now() - t }; } else {
+      if (kind === 'leaf') f = `leaf-${sha(by.leaf, names.get(m.leaf.name), m.leaf.way, m.leaf.at)}`; else if (kind === 'sent') { told.push(m); got = { reply: { type: 'taken' }, took: 20 }; } else {
+        const own = structuredClone(m), bare = (o) => o && Object.fromEntries(Object.entries(o).filter(([, v]) => !ArrayBuffer.isView(v) && typeof v !== 'object')); told.push(own); so = sha(so, JSON.stringify(bare({ ...own, id: 0 })), JSON.stringify(bare(own.under) ?? bare(own.hairs) ?? 0), String(own.under?.by), String(own.hairs?.place), own.under?.map ?? '', own.map ?? ''); f = `${kind}-${sha(kind === 'patch' ? by.patch : by.moment, so, own.share === true)}`; if (kind === 'patch') names.set(m.id, so); }
+      if (f !== null) { const file = path.join(KEPT, f); if (fs.existsSync(file)) try { got = v8.deserialize(fs.readFileSync(file)); } catch { got = null; }
+        if (got === null) { const t = performance.now(); if (kind === 'leaf') { for (const one of told.splice(0)) handle(one); const { reply } = handle(m); got = { reply, took: reply.told?.ms ?? 0 }; } else { let last = null; for (const one of told.splice(0)) { const t1 = performance.now(); last = handle(one); got = { reply: last.reply, took: performance.now() - t1 }; } }
+          void t; const one = `${file}.${process.pid}`; fs.writeFileSync(one, v8.serialize(got)); fs.renameSync(one, file); } } }
+    if (got.reply.type === 'failed') console.log('  a helper failed:', got.reply.message); page.asked.push({ at: now, kind, took: got.took, depth: m.under?.depth ?? m.leaf?.name, m: kind === 'still' ? { view: m.still.view, woven: m.still.woven } : kind === 'leaf' ? m.leaf : bareOf(m.under) });
+    its.free = Math.max(its.free, now) + (REAL ? got.took / quick : LONG[kind]) / 1000; queue.push({ at: its.free, its, reply: { ...got.reply, id: m.id } }); theirs += performance.now() - t0; }, terminate() { its.dead = true; } }; helpers.push(its); return its; });
+  const V = D.webDoor, values = e.values({ detail, minutes: cycle }), env = { w, h, pointer: null, solids: [], random: view.random(seed), ground: 0xff050703, still }; e.clock.now = e.moment(n, minute / 60, cycle);
+  const state = V.init(env, values), its = { e, lib, V, words, values, env, state, helpers, w, h, px: new Uint32Array(w * h), get now() { return now; }, get theirs() { return theirs; } };
+  its.draw = (into = its.px) => { V.render(state, values, into, e.palette, env); return into; };
+  its.tick = (k = 1, draws = 1) => { for (let i = 0; i < k; i += 1) { now += 1 / 60; e.clock.now += 1000 / 60; for (let q = 0; q < queue.length; q += 1) if (queue[q].at <= now) { const [g] = queue.splice(q, 1); q -= 1; if (!g.its.dead) g.its.onmessage?.({ data: g.reply }); } V.step(state, values, env); if (draws > 0 && (i === k - 1 || i % draws === 0)) its.draw(); } return its; };
+  its.act = (name) => V.action(state, name, values, env); its.cam = () => state.cosmos.root.cam; its.k = () => lib('sim.ts').spreadOf(state.cosmos); its.minute = () => state.cosmos.rails.f * 60; its.pane = () => lib('under-pane.ts');
+  its.k1 = () => lib('out-journey.ts').outOf(state)?.pose.k ?? 0;
+  /** How wide the picture is, in maps. */ its.wide = () => { const c = its.cam(), k = its.k1(); return (w / (Math.max(w, h * 2) * c.z * its.k())) * Math.exp(k); };
+  /** The page's word that both are wanted, said again as the page does. */ its.say = async () => { if (under) its.act(unders.SAYS.on); if (out) its.act(words.ROLL.on); for (let i = 0; i < 6; i += 1) await new Promise((go) => setTimeout(go, 0)); };
+  /** The pointer on one of the map's galaxies. */ its.point = (dot) => { const { rails } = state.cosmos, c = its.cam(), per = Math.max(w, h * 2) * c.z * its.k(), off = (d, s) => d - s * Math.round(d / s); env.pointer = { x: w / 2 + off(rails.matterX[dot] - c.x, 1) * per, y: h / 2 + off(rails.matterY[dot] - c.y, 0.5) * per, down: false }; return env.pointer; };
+  its.png = (file, b = 1, px = its.px) => view.png(file, px, w, h, b, 0xff050703); await its.say(); return its;
+}
+/** How long each takes its helper (ms), so that a ride is the same every time; `--real`: as long as it took here, `quick` times quicker. */
+const REAL = process.argv.includes('--real'), LONG = { block: 1000, patch: 4500, leaf: 650, sent: 20, still: 45, moment: 6000 };
+const bareOf = (o) => o && Object.fromEntries(Object.entries(o).filter(([, v]) => !ArrayBuffer.isView(v)));
+page.asked = [];
+module.exports = { page, opt, view, KEPT, sha };

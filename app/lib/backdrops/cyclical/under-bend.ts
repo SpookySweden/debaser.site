@@ -78,6 +78,15 @@ export function bent(levels: readonly Level[], p: Float64Array | Float32Array | 
   for (let k = 0; k < levels.length; k += 1) bentBy(levels[k], p, o);
 }
 
+/** A gathered leaf laid by it, in place: its dots are counted from `from` in pictures `wide` across, and afterwards from `to`, which is where the bend takes the patch's own middle. So the leaves go by the very field the galaxies' threads were found with. */
+export function bentLeaf(levels: readonly Level[], at: Float32Array, from: V3, to: V3, wide: number): void {
+  const p = new Float64Array(3);
+  for (let i = 0; i < at.length; i += 4) {
+    for (let c = 0; c < 3; c += 1) p[c] = at[i + c] * wide + from[c];
+    bent(levels, p);
+    for (let c = 0; c < 3; c += 1) at[i + c] = (p[c] - to[c]) / wide;
+  }
+}
 /** THE BEND'S DOOR, for whoever else lays the web on the map: a place of the web and a depth in (1: the whole map's level alone; 2 to 5: with those of the patches there), how far cloth is moved there out. */
 export function shiftAt(levels: readonly Level[], place: V3, depth = levels.length): V3 {
   const p = [place[0], place[1], place[2]];

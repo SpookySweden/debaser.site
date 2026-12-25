@@ -1,4 +1,5 @@
 import { leavesOf, rankOf, type Leaf, type V3 } from './web-leaves';
+import { bentLeaf, type Level } from './under-bend';
 import { gather, newWeaveRoom, partsOf, type Ground, type WeaveRoom, type Woven } from './web-weave';
 import type { Law, Low, Run } from './web-zoom';
 
@@ -6,8 +7,9 @@ import type { Law, Low, Run } from './web-zoom';
  * THE LOOMS: helpers that weave the leaves (`web-weave.ts`) of the patches there are, one after the other: the web's own while nobody asks it for a patch, and others beside it, each its share (`web-thread.ts`).
  * WHICH leaves there are is the web's own word and nobody else's (`web-leaves.ts`); only which come FIRST goes by what one looks at: those of the depth one sees, square to the eye; then the one before, from which they set out; then the next; then the ways one would turn to.
  */
-export type Warp = { /** The patch's own number. */ name: number; ground: Ground; /** The run whose dots say which leaves end here (at the first depth unrolled about the place). */ over: Pick<Run, 'q' | 'r' | 'd' | 'dots'> };
-export type Looked = { depth: number; ahead: readonly number[]; /** One rests: nobody will ask the web's own helper for a patch soon. */ rests: boolean };
+export type Bend = { levels: readonly Level[]; to: V3 };
+export type Warp = { /** The patch's own number. */ name: number; ground: Ground; /** The web under the map is bent to its galaxies (`under-bend.ts`): by these, and its middle lies there afterwards. */ bend?: Bend; /** The run whose dots say which leaves end here (at the first depth unrolled about the place). */ over: Pick<Run, 'q' | 'r' | 'd' | 'dots'> };
+export type Looked = { depth: number; ahead: readonly number[]; /** One rests: nobody will ask the web's own helper for a patch soon. */ rests: boolean; /** The eye never turns: only the leaves that face it are wanted. */ square?: boolean };
 /** One leaf asked for: of which patch, square to which way, and which of its list. */
 export type Asks = { name: number; way: number; at: number };
 /** `many`: so many leaves that way of the patch has. `ranks`: and so many are there up to each rank (`rankOf`). `woven`: null where there is no such leaf (any more). */
@@ -33,7 +35,12 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
       // (A new cycle has other ripples: the old ones go with their kernel.)
       if (room === null || law !== it.ground.law) room = newWeaveRoom(512);
       law = it.ground.law;
-      const woven = partsOf(room, gather(room, it.ground, leaves[asks.at]), many);
+      const sheet = gather(room, it.ground, leaves[asks.at]);
+      if (it.bend !== undefined) {
+        bentLeaf(it.bend.levels, sheet.at, sheet.middle, it.bend.to, sheet.wide);
+        sheet.middle = it.bend.to;
+      }
+      const woven = partsOf(room, sheet, many);
       return { ...asks, woven, many, ranks, ms: performance.now() - t0 };
     },
   };
@@ -44,9 +51,9 @@ export function makeList(): { patch: (name: number, depth: number) => void; next
   const there = new Map<number, { name: number; ways: Way[] }>();
   return {
     patch: (name, depth) => void there.set(depth, { name, ways: [0, 1, 2].map(() => ({ given: 0, got: new Set(), many: null })) }),
-    next: ({ depth, ahead }) => {
+    next: ({ depth, ahead, square }) => {
       const sees = seenAt(depth);
-      for (const [i, way] of waysFor(ahead).entries()) for (const k of i === 0 ? [sees, sees - 1, sees + 1] : [sees, sees - 1]) {
+      for (const [i, way] of waysFor(ahead).slice(0, square === true ? 1 : 3).entries()) for (const k of i === 0 ? [sees, sees - 1, sees + 1] : [sees, sees - 1]) {
         const it = there.get(k);
         if (it === undefined || it.ways[way].given >= (it.ways[way].many ?? 3)) continue;
         return { name: it.name, way, at: it.ways[way].given++ };
@@ -70,20 +77,20 @@ export const middleOf = (run: Run, moved: readonly number[]): V3 => run.middle.m
 
 /** A warp as it is sent to another loom: what the runs push with at every step, and no more. The coarser run is the one sent with the patch before (`far` its number), or, at the first two depths, the block itself. */
 type SentRun = { dim: Run['dim']; middle: V3; round: boolean; low: Low[] };
-export type Sent = { name: number; far: number | null; near: SentRun; whole: SentRun | null; over: Warp['over']; gs: readonly number[]; middle: V3; wide: number; depth: number };
+export type Sent = { name: number; far: number | null; near: SentRun; whole: SentRun | null; over: Warp['over']; bend?: Bend; gs: readonly number[]; middle: V3; wide: number; depth: number };
 const sentRun = ({ dim, middle, above, low }: Run, steps: number): SentRun => ({ dim, middle, round: above === null, low: low.slice(0, steps).map((it) => ({ ...it, at: it.at.slice(), ...(it.flow === undefined ? {} : { flow: { bricks: it.flow.bricks.slice(), at: it.flow.at.slice() } }) })) });
 /** (Copies: the web's helper goes on from its own.) `far`: the number of the patch that was made of the coarser run. */
-export function sentOf({ name, ground: { near, far, gs, middle, wide, depth }, over }: Warp, before: number | null): Sent {
+export function sentOf({ name, ground: { near, far, gs, middle, wide, depth }, over, bend }: Warp, before: number | null): Sent {
   const steps = gs.length - 1;
   const { q, r, d, dots } = over;
-  return { name, far: before, near: sentRun(near, steps), whole: before === null && far !== near ? sentRun(far, steps) : null, over: { q: q.slice(), r, d, dots: dots.slice() }, gs, middle, wide, depth };
+  return { name, far: before, near: sentRun(near, steps), whole: before === null && far !== near ? sentRun(far, steps) : null, over: { q: q.slice(), r, d, dots: dots.slice() }, bend, gs, middle, wide, depth };
 }
 export const sentLists = ({ near, whole, over }: Sent): ArrayBuffer[] => [...[near, whole].flatMap((run) => (run === null ? [] : run.low.flatMap(({ at, flow }) => [at.buffer, ...(flow === undefined ? [] : [flow.bricks.buffer, flow.at.buffer])]))), over.q.buffer, over.dots.buffer] as ArrayBuffer[];
 /** And taken in there. */
-export function takeSent(law: Law, had: Map<number, Run>, { name, far, near, whole, over, gs, middle, wide, depth }: Sent): Warp | null {
+export function takeSent(law: Law, had: Map<number, Run>, { name, far, near, whole, over, bend, gs, middle, wide, depth }: Sent): Warp | null {
   const runOf = ({ dim, middle: from, round, low }: SentRun): Run => ({ ...over, dim, middle: from, low, above: round ? null : true, count: 0, on: over.dots, go: null, steps: gs.length - 1, sure: 0, beside: null, ms: 0 });
   const own = runOf(near);
   const beyond = far !== null ? had.get(far) : whole !== null ? runOf(whole) : own;
   had.set(name, own);
-  return beyond === undefined ? null : { name, over, ground: { law, near: own, far: beyond, gs, middle, wide, depth } };
+  return beyond === undefined ? null : { name, over, bend, ground: { law, near: own, far: beyond, gs, middle, wide, depth } };
 }

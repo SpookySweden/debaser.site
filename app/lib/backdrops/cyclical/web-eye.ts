@@ -15,6 +15,8 @@ export type Stand = {
   tip: number;
   /** How large a piece one looks at: the distance, in map widths, at which the picture is `2 * LENS` of it wide. Only the wheel changes it. */
   size: number;
+  /** Another lens than the window's own: the map's (`under-pane.ts`). */
+  lens?: number;
 };
 export const LENS = 0.42;
 /** `LENS` is for a window of 16 by 9. Another shows as much from top to foot and more or less at its sides: so the shape fills the same part of the height in every window. (One taller than it is wide: the shape still has room.) */
@@ -28,7 +30,7 @@ const TIP = 1.45;
 const PIECE = [0.49, 0.24, 0.24];
 
 export const eyeOf = (s: Stand, w = 16, h = 9): Eye => {
-  const e = eyeAt([0, 0, 0], 0, s.turn, s.tip, lensFor(w, h));
+  const e = eyeAt([0, 0, 0], 0, s.turn, s.tip, s.lens ?? lensFor(w, h));
   return { ...e, at: s.at };
 };
 /** The shape, from without: its middle in the middle. */

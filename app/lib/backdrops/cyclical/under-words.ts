@@ -4,7 +4,7 @@
  */
 export const UNDER = { on: false };
 export const underAsked = (search: string): boolean => UNDER.on || new URLSearchParams(search).get('journey') === 'under';
-/** The patches under the map: its first is a quarter of a map wide (the other way in begins with a whole one, `web-hairs.ts`), for the map itself is there till then. `ball`: of its width, how far from its middle a patch reaches. */
-export const PATCHES = { first: 2, last: 5, ball: 0.66 };
+/** The patches under the map, from one as wide as the map itself. `ball`: of its width, how far from its middle a patch reaches. */
+export const PATCHES = { first: 1, last: 5, ball: 0.66 };
 /** What the page tells the sky's thread. */
 export const SAYS = { on: 'under-on', off: 'under-off' } as const;

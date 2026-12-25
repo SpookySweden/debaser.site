@@ -20,7 +20,7 @@ type V3 = readonly [number, number, number];
 /** What one asks for: a depth, about a place. `first`: the block's ripples, once a cycle. */
 export type Steered = { /** The net all depths carry is wanted too (once). */ net?: boolean; u: number; n: number; minute: number; /** The minute it runs on to. */ until?: number; /** It goes on where the last one of its depth ends: the same dots, a step further. */ follows?: boolean; place: V3; depth: number; first?: Float32Array; amp?: number };
 /** One patch: its points, in boxes that are shares of the ball's width, counted from its middle; `middle`, `ball`: where that is, in map widths. */
-export type Patch = { n: number; u: number; minute: number; until: number; depth: number; middle: V3; ball: number; grains: Grains; galaxies: Galaxies; /** Its cloth, for the pictures at rest, and the net (`web-still.ts`): the page hands both on to that helper and keeps neither. */ cloth?: Cloth; net?: Net; /** For the other looms (`web-loom.ts`). */ sent?: Sent; ms: number; dots: number; room: number };
+export type Patch = { n: number; u: number; minute: number; until: number; depth: number; middle: V3; /** How far it is moved with the galaxy it hangs on (`under-pane.ts`). */ by?: V3; /** And how much of that is the last few cells to its strand. */ slid?: V3; ball: number; grains: Grains; galaxies: Galaxies; /** Its cloth, for the pictures at rest, and the net (`web-still.ts`): the page hands both on to that helper and keeps neither. */ cloth?: Cloth; net?: Net; /** For the other looms (`web-loom.ts`). */ sent?: Sent; ms: number; dots: number; room: number };
 
 /** `dots`: how many a run may have; `points`: about how many it is shown by while one moves, `matter`: this share of them by their matter, all others by the room they stand for: so that a hollow has as many as a rope. `thin`: no hollow counts for thinner than this against even matter. `mesh`, `whole`: squares of a run's mesh, and dots along the block's. */
 export const HAIRS = { dots: 900_000, points: 900_000, matter: 0.3, thin: 0.12, box: 32, mesh: 128, whole: 128, /** So many steps a patch's dots go on, before others are dealt out about the place. */ goes: 10, /** Squares each way in which its thickness is read. */ seen: 128, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter; from so many times it on it would be lost among the others. */ lone: 1.5, crowd: 3 };
@@ -28,6 +28,8 @@ export const HAIRS = { dots: 900_000, points: 900_000, matter: 0.3, thin: 0.12, 
 export const BYTES = { much: { from: -26, steps: 14 }, heat: { from: -44, steps: 7 } };
 const byte = (v: number, { from, steps }: { from: number; steps: number }): number => Math.max(1, Math.min(255, Math.floor((Math.log2(v) - from) * steps + 0.5)));
 
+/** No points at all: a patch that is seen by its woven leaves alone (`under-hairs.ts`). */
+export const NOTHING = (): Grains => ({ brick: 1 / HAIRS.box, count: 0, at: new Uint32Array(0), much: new Uint8Array(0), fold: new Uint8Array(0), box: new Float32Array(0), first: new Uint32Array(1), held: new Float32Array(0) });
 /** A run made into points: each anywhere on its cloth, where the net has taken it. */
 export function strewn(room: Room, net: number, cloth: Cloth, ball: number, depth: number): { grains: Grains; weigh: (x: number, y: number, z: number) => number } {
   const mark = room.mark();
