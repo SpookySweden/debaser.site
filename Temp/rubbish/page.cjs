@@ -110,7 +110,7 @@ function read(buffer) {
 async function trace() {
   const total = { n: 0, long: 0, holds: 0, much: 0, ms: 0, saved: 0, gaps: 0, gapLong: 0, gapHolds: 0 }, rows = [];
   for (let round = 0; round < Number(opt.rounds ?? 2); round += 1) for (const [name, [way, act]] of Object.entries(STAGES)) {
-    if (opt.only && !name.includes(opt.only)) continue;
+    if (opt.only && !opt.only.split(',').some((one) => name.includes(one))) continue;
     const browser = await launch();
     try {
       const p = await open(browser);
@@ -174,20 +174,29 @@ function others(events, sky, stretches) {
   }
   return [...by].sort((a, b) => b[1] - a[1]);
 }
+/** The system's own account (Linux): processor seconds of every thread of every program, by name. It sees the threads the browser's trace doesn't name: those that draw in software where there is no graphics card. */
+function account() {
+  const by = new Map();
+  for (const pid of fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d))) { try { const args = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'), kind = /chrome/.test(args) ? `chrome ${args.match(/--type=([\w-]+)/)?.[1] ?? 'browser'}` : args.split('\0')[0].split('/').pop() || '(system)'; for (const tid of fs.readdirSync(`/proc/${pid}/task`)) { const s = fs.readFileSync(`/proc/${pid}/task/${tid}/stat`, 'utf8'), end = s.lastIndexOf(')'), v = s.slice(end + 2).split(' '), k = `${kind}: ${s.slice(s.indexOf('(') + 1, end).replace(/[\d/]+$/, '')}`; by.set(k, (by.get(k) ?? 0) + (Number(v[11]) + Number(v[12])) / 100); } } catch { /* gone meanwhile */ } }
+  return by;
+}
 async function why() {
   const causes = new Map(), hard = new Map(), all = { n: 0, long: 0, gc: 0, wait: 0, ms: 0 };
   for (let round = 0; round < Number(opt.rounds ?? 3); round += 1) for (const [name, [way, act]] of Object.entries(STAGES)) {
-    if (opt.only && !name.includes(opt.only)) continue;
+    if (opt.only && !opt.only.split(',').some((one) => name.includes(one))) continue;
     const browser = await launch();
     try {
       const p = await open(browser);
       await way(p);
       await browser.startTracing(p.page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.cpu_profiler', 'disabled-by-default-v8.compile', 'blink.user_timing', 'toplevel'] });
+      const had = account(), begun = Date.now();
       await act(p);
+      const has = account(), took = (Date.now() - begun) / 1000, users = [...has].map(([k, v]) => [k, (v - (had.get(k) ?? 0)) / took]).sort((a, b) => b[1] - a[1]);
       const buffer = await browser.stopTracing(), events = JSON.parse(buffer.toString()).traceEvents, sky = read(buffer).reduce((a, t) => (t.marks.length > (a?.marks.length ?? 0) ? t : a), null);
       console.log(`\n== ${name}, round ${round + 1} -> ${JSON.stringify(await p.see())}${p.errors.length ? ` ERRORS ${p.errors.slice(0, 2)}` : ''}`);
+      console.log(`  the ${require('node:os').cpus().length} processors by the system's own account: ${users.reduce((s, [, v]) => s + v, 0).toFixed(2)} busy: ${users.slice(0, 9).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}`);
       if (sky === null) { console.log('  no picture in the trace'); process.exitCode = 1; continue; }
-      const [pid, tid] = sky.k.split('/').map(Number), samples = samplesOf(events, pid, tid), builds = events.filter((e) => e.pid === pid && e.tid === tid && e.ph === 'X' && /^V8\.(?!GC)|^v8\.compile/.test(e.name) && !/background|concurrent/i.test(e.name)).map((e) => [e.ts, e.ts + (e.dur ?? 0)]);
+      const [pid, tid] = sky.k.split('/').map(Number), samples = samplesOf(events, pid, tid), builds = events.filter((e) => e.pid === pid && e.tid === tid && e.ph === 'X' && /^V8\.(?!GC)|^v8\.compile/.test(e.name) && !/background|concurrent/i.test(e.name)).map((e) => [e.ts, e.ts + (e.dur ?? 0), e.name]);
       const ranges = sky.clears.map((c) => [c.from, c.to]), held = (list, a, b) => union(list.filter(([x, y]) => y > a && x < b).map(([x, y]) => [Math.max(x, a), Math.min(y, b)])) / 1000;
       const pics = sky.marks.map((at) => sky.tasks.filter((e) => e.ts <= at && e.ts + e.dur >= at).sort((a, b) => b.dur - a.dur)[0]).filter(Boolean).map((t) => ({ from: t.ts, to: t.ts + t.dur, ms: t.dur / 1000, own: t.tdur === undefined ? null : t.tdur / 1000, gc: held(ranges, t.ts, t.ts + t.dur), jit: held(builds, t.ts, t.ts + t.dur), of: new Map(), self: new Map(), n: 0, ways: [] }));
       let k = 0;
@@ -200,6 +209,7 @@ async function why() {
       Object.assign(all, { worked: (all.worked ?? 0) + worked.length, shortMs: (all.shortMs ?? 0) + restless.reduce((s, q) => s + q.ms, 0), shortWait: (all.shortWait ?? 0) + restless.reduce((s, q) => s + q.ms - q.own, 0) });
       console.log(`  by their own work over ${LONG} ms: ${worked.length}; the others wait ${((100 * restless.reduce((s, q) => s + q.ms - q.own, 0)) / Math.max(1, restless.reduce((s, q) => s + q.ms, 0))).toFixed(0)}% of their time`);
       if (long.length === 0) continue;
+      for (const q of [...worked].sort((a, b) => b.own - a.own).slice(0, 3)) { const c = new Map(); for (const [a, b, n] of builds) if (b > q.from && a < q.to) { const v = c.get(n) ?? [0, 0]; v[0] += 1; v[1] += (Math.min(b, q.to) - Math.max(a, q.from)) / 1000; c.set(n, v); } console.log(`  the engine's own work in one of ${q.own.toFixed(0)} ms: ${[...c].sort((a, b) => b[1][1] - a[1][1]).slice(0, 8).map(([n, [k2, ms]]) => `${n} ${k2} times ${ms.toFixed(0)} ms`).join(', ')}`); }
       const span = long.reduce((s, q) => s + q.ms, 0); console.log(`  who else works in the long ones (processors, on average): the sky itself ${(long.reduce((s, q) => s + (q.own ?? q.ms), 0) / span).toFixed(2)}, ${others(events, sky.k, long.map((q) => [q.from, q.to])).slice(0, 8).map(([n, ms]) => `${n} ${(ms / span).toFixed(2)}`).join(', ')}`);
       // What the long ones have more of, by the time a function and all it calls take (ms a picture).
       const per = (q, one) => ((q.of.get(one) ?? 0) / q.n) * q.ms, names = new Set(long.flatMap((q) => [...q.of.keys()]));
@@ -247,7 +257,7 @@ async function fileOf(url, line) {
 async function heap() {
   const all = new Map(), said = [];
   for (const [name, [way, act]] of Object.entries(STAGES)) {
-    if (opt.only && !name.includes(opt.only)) continue;
+    if (opt.only && !opt.only.split(',').some((one) => name.includes(one))) continue;
     const browser = await launch([`--remote-debugging-port=${DEBUG}`]);
     try {
       const p = await open(browser);
