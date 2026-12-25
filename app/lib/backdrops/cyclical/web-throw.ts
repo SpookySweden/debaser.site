@@ -12,7 +12,7 @@ import { floats, KEEPS, newWeaveRoom, PARTS, put, putWhole, type WeaveRoom, type
  * `comes`: between which depths the many faint galaxies come up after the few bright ones.
  * `sets`: past a depth by so much the finer leaves set out from it, and by so much they have arrived: not before their ball nearly fills the picture, or it would be a window in the middle.
  */
-export const THROW = { half: 0.2, /** A leaf seen from so much nearer than its parts were cut for is drawn from its dots. */ afresh: 1.6, most: 0.5, haze: 60, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 1.3, 1.3], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
+export const THROW = { half: 0.2, /** And at the first depth: there the threads of many leaves behind one another would hide its few great ropes. */ first: 0.1, /** A leaf seen from so much nearer than its parts were cut for is drawn from its dots. */ afresh: 1.6, most: 0.5, haze: 60, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 6, 6], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
 /** How far the leaves of depth `k` have gone to their own places, seen from `depth`. */
 export function goneAt(depth: number, k: number): number {
   const t = Math.max(0, Math.min(1, (depth - (k - 1 + THROW.sets[0])) / (THROW.sets[1] - THROW.sets[0])));
@@ -75,10 +75,10 @@ export function sharesOf(ahead: readonly number[], there: readonly boolean[] = [
   const all = own[0] + own[1] + own[2];
   return own.map((v) => (all > 0 ? v / all : 0));
 }
-/** How deep the leaves of a patch are lit, before and behind (picture widths). `zoom`: their own picture's width against this one's. Where they still lie on the coarser ones they are lit as those are. */
-export function halfOf(zoom: number, gone: number): number {
-  const at = (z: number): number => Math.min(THROW.most, THROW.half * Math.max(1, z));
-  return at(4 * zoom) * (1 - gone) + at(zoom) * gone;
+/** How deep the leaves of a patch are lit, before and behind (picture widths). `wide`: how wide their own picture is (map widths), `zoom`: that against this one's. Where they still lie on the coarser ones they are lit as those are. */
+export function halfOf(wide: number, zoom: number, gone: number): number {
+  const at = (z: number, own: number): number => Math.min(THROW.most, (own > 0.5 ? THROW.first : THROW.half) * Math.max(1, z));
+  return at(4 * zoom, 4 * wide) * (1 - gone) + at(zoom, wide) * gone;
 }
 /** Once a picture and patch: its leaves thrown, ADDED to `sliced` (`slicesOf`): so two patches of one picture lie in the same slices. `gone`: how far its parts have gone from the depth before to their own places. */
 export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room: WeaveRoom; at: number }, piece: Pick<Piece, 'at' | 'ball' | 'middle'>, view: View, gone: number, shares: readonly number[], /** The slices reach so far (picture widths). */ reaches = 2 * THROW.half): void {
@@ -118,7 +118,7 @@ export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room:
     // (Even matter weighs 1 in a cell: a leaf stands for a layer a quarter of its own picture thick, or for as many of those as aren't there yet, and what is lit is one and a half times twice `half` deep.)
     const more = 4 >> stage[leaf.way];
     const stands = more * leaf.stands;
-    const half = halfOf(zoom * more, went);
+    const half = halfOf(P, zoom * more, went);
     const gain = (zoom * zoom * zoom * stands) / LEAF.per / (3 * half);
     floats(room).set([...right.map((v) => v * zoom), off(right), ...down.map((v) => v * zoom), off(down), ...ahead.map((v) => v * zoom), off(ahead) - size / width, size / width, w / 2, h / 2, w, half, gain * share, piece.ball / P, slices, went, soft, ...piece.middle.map((v) => v / P), reaches], e / 4);
     // (Much nearer than it was cut for it is drawn afresh, from its dots.)
