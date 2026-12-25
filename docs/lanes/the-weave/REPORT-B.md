@@ -1,3 +1,19 @@
+# THE WEAVE, B: the space and the motion
+From 07:49Z on B works on C's cloths (`claude/weave-c` merged): `lists.py`, `glide.py`, `apart.py` in `Temp/WEAVE-B/`. B's own way, threads as lines, is below as it was left.
+
+## What isn't right yet
+1. **The same dot does not end within a cell in two depths:** 5.0 cells in the middle, nine in ten within 8.5 (cells half way between depths 3 and 4; asked for: 1 and 3). It is no common shift (0.4) and no slow bend (3.9 left without it): inside a rope the finer run folds differently.
+2. Shown for one cloth, one pair of depths, at rest. No film yet, no galaxies.
+3. Weights, the walls counted, the flight through a cloth: next.
+
+## 1. The list is fixed by the web
+A rope's planes are made ONCE, at the depth where it is first gathered, about the place its matter began; each has a name (its angle). A finer depth takes the same planes, a narrower piece of each, on a lattice that holds the coarser one's.
+*The fault, measured:* chosen anew at depth 4, the way along turns by 43 degrees and the planes by 57 and 37. One would indeed fall into other cloths.
+
+## What follows from it: threads need not be faded, they can GLIDE (`stills/glide.png`)
+Every dot of the finer cloth is a dot of the coarser one. So on the way in it goes from its place there to its own, a few cells over a whole fourfold nearing: nothing is there twice. Upper left depth 3's cloth, upper right half way, lower left depth 4's; **lower right the same half way by fading: there threads stand double.** Half way the glide is as crisp as either end. So the 5 cells above matter less than they seem to: they are the length of the glide.
+
+---
 # THE WEAVE, B: threads of their own
 **Look at, in `Temp/WEAVE-B/stills/`:** `five.png` (all depths, original left, B right, each enlarged below), `3-and-4.png`, `sides.png` (one rope at depths 3 and 4 from 0, 30, 60, 90 degrees and from near its end), `film.mp4` (20 s: from depth 1 to 5, then once round), `film-moments.png`.
 
