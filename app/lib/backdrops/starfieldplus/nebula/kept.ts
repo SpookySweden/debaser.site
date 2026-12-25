@@ -542,11 +542,12 @@ const RUNS = ((): Uint16Array => {
   return Uint16Array.from(out);
 })();
 /**
- * ...BUT A COARSE PICTURE'S DOTS GO ONE BY ONE, and in finer steps. Its dots are some five cells wide, so a run of them was a level bar forty cells long, each at another light than the one above it: close to a dead sun the red gas stood in level bands (2026-12-25; neither the
- * bending nor the cloud's own shape). A tile of up to 64 dots lies whole in the quickest memory, so there is no waiting in any order; and it has so few dots that so many times the steps are still less work than a fine one's.
+ * ...BUT A COARSE PICTURE'S DOTS GO ONE BY ONE. Its dots are some five cells wide, so a run of them was a level bar forty cells long, each at another light than the one above it: close to a dead sun the red gas stood in level bands (2026-12-25; neither the
+ * bending nor the cloud's own shape). A tile of up to 64 dots lies whole in the quickest memory, so there is no waiting in any order.
  * In small steps a small change is less than half a tone each time: rounded, it stood still while the great ones went on, and the red gas went grey. So they are rounded up or down by chance, each as often as it takes (`fair`).
+ * `finer`: so many times the steps (0: in runs). No more than once: one kept ready catches up a fiftieth of its way in a picture, and with four times the steps that was 1.5 ms of the dearest pictures on the way in (NEBULA BODY, 2026-12-25).
  */
-export const COARSE = { finer: 2 };
+export const COARSE = { finer: 1 };
 /** (The order of its dots, for each size there is: only those it has, so nothing is passed over on the way.) */
 const orders = new Map<number, Uint16Array>();
 function dotsOf(w: number, h: number): Uint16Array {
@@ -571,14 +572,38 @@ function nearer(from: number, to: number, by: number, ground: number, half = 327
   const a = from >>> 24;
   return (r + ((((q & 255) - r) * by + half) >> 16)) | ((g + ((((q >>> 8) & 255) - g) * by + half >> 16)) << 8) | ((b + ((((q >>> 16) & 255) - b) * by + half >> 16)) << 16) | ((a + (((to >>> 24) - a) * by + half >> 16)) << 24);
 }
+/** `turnSlowly` for a coarse tile. (Those that have as many rounds behind them lie side by side in the order, in three stretches at most: what is the same for all of one is reckoned once.) */
+function dotByDot({ w, h, under, over }: Tile, { under: underTo, over: overTo }: Tile, rounds: number, from: number, to: number, ground: number): void {
+  const order = dotsOf(w, h);
+  const all = order.length;
+  const u = Math.floor(from * rounds * all);
+  const v = to >= 1 ? rounds * all : Math.floor(to * rounds * all);
+  const [was, is] = [u % all, v % all];
+  const [low, high] = [Math.min(was, is), Math.max(was, is)];
+  for (let part = 0; part < 3; part += 1) {
+    const first = part === 0 ? 0 : part === 1 ? low : high;
+    const last = part === 0 ? low : part === 1 ? high : all;
+    const did = Math.floor(u / all) + (first < was ? 1 : 0);
+    const does = Math.floor(v / all) + (first < is ? 1 : 0);
+    if (last <= first || does <= did) continue;
+    const by = Math.round((65536 * (does - did)) / (rounds - did));
+    for (let k = first; k < last; k += 1) {
+      const o = order[k];
+      const fair = (k * 40503 + does * 25717) & 0xffff;
+      under[o] = nearer(under[o], underTo[o], by, ground, fair);
+      over[o] = nearer(over[o], overTo[o], by, ground, fair);
+    }
+    PAINTED.turned += last - first;
+  }
+}
 /**
- * As `turnInto`, where the two are far apart (a dying sun's light, some ticks on): every dot goes there in `steps` steps (a coarse picture's in more, `COARSE`), one a round, and never all at once, or half a picture stood at the old light and half at the new, in stripes (2026-12-25).
+ * As `turnInto`, where the two are far apart (a dying sun's light, some ticks on): every dot goes there in `steps` steps, one a round, and never all at once, or half a picture stood at the old light and half at the new, in stripes (2026-12-25).
  * `from`, `to`: how much of all the rounds is done and is to be done, 0 to 1. What a dot has become is where it goes on from, so nothing is kept beside it, and it must be told truly how far it has come.
  */
 export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: number, ground: number): void {
-  const coarse = COARSE.finer > 0 && a.w <= SPREAD && a.h <= SPREAD;
-  const [order, rounds] = coarse ? [dotsOf(a.w, a.h), steps * COARSE.finer] : [RUNS, steps];
-  const all = order.length;
+  if (COARSE.finer > 0 && a.w <= SPREAD && a.h <= SPREAD) return dotByDot(a, b, steps * COARSE.finer, from, to, ground);
+  const rounds = steps;
+  const all = RUNS.length;
   const [u, v] = [Math.floor(from * rounds * all), to >= 1 ? rounds * all : Math.floor(to * rounds * all)];
   let turned = 0;
   const { w, h, under, over } = a;
@@ -589,15 +614,7 @@ export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: nu
     const [did, does] = [Math.max(0, Math.ceil((u - k) / all)), Math.max(0, Math.ceil((v - k) / all))];
     if (does <= did) continue;
     const by = Math.round((65536 * (does - did)) / (rounds - did));
-    if (coarse) {
-      const o = order[k];
-      const fair = (k * 40503 + does * 25717) & 0xffff;
-      under[o] = nearer(under[o], underTo[o], by, ground, fair);
-      over[o] = nearer(over[o], overTo[o], by, ground, fair);
-      turned += 1;
-      continue;
-    }
-    for (let y = Math.floor(order[k] / SPREAD); y < h; y += SPREAD) for (let x = order[k] % SPREAD; x < w; x += SPREAD) {
+    for (let y = Math.floor(RUNS[k] / SPREAD); y < h; y += SPREAD) for (let x = RUNS[k] % SPREAD; x < w; x += SPREAD) {
       const end = y * w + Math.min(w, x + RUN_OF);
       for (let o = y * w + x; o < end; o += 1) {
         under[o] = nearer(under[o], underTo[o], by, ground);

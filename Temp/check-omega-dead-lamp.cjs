@@ -24,7 +24,7 @@
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
 const LIB = 'app/lib/backdrops/', V = `${LIB}starfieldplus/nebula/volume.ts`, LIVE = `${LIB}starfieldplus/nebula/live.ts`, H = `${LIB}starfieldplus/nebula/helper.ts`, M = `${LIB}starfieldplus/nebula/march.ts`, KEPT = `${LIB}starfieldplus/nebula/kept.ts`, D = `${LIB}cyclical/dead-lamps.ts`;
 const PLANTS = {
-  strips: ['STRIPES', 'app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const COARSE = { finer: 2 };', 'export const COARSE = { finer: 0 };'],
+  strips: ['STRIPES', 'app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const COARSE = { finer: 1 };', 'export const COARSE = { finer: 0 };'],
   grey: ['STRIPES', 'app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const fair = (k * 40503 + does * 25717) & 0xffff;', 'const fair = 32768;'],
   everyend: ['BOOK', D, 'if (end !== END.ring && end !== END.bared) return 0;', 'if (end === 99) return 0;'],
   atonce: ['BOOK', D, '* rises *', '* 1 *'],
