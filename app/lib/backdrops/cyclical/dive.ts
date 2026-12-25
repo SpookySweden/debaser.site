@@ -1547,7 +1547,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       // (SAME FOR ALL: at the clock's own quarters of a second, not so long after you came in, or two people have two hours up to a second apart. Where the clock stands, by the steps.)
       const now = Math.floor((CYCLICAL_CLOCK.now() * 60) / 1000 + 1e-3);
       const was = phase.now ?? now;
-      const passed = (every: number): boolean => SAME_FOR_ALL.on && Math.floor(now / every) !== Math.floor(was / every);
+      // (Back from the chart, or a page that was hidden: as it was left in the first picture, and right by the next mark.)
+      const passed = (every: number): boolean => SAME_FOR_ALL.on && now - was <= PHASE_EVERY && Math.floor(now / every) !== Math.floor(was / every);
       phase.tick = now === was || !SAME_FOR_ALL.on ? phase.tick + 1 : 0;
       phase.now = now;
       if (passed(AGE_EVERY) || (phase.tick > 0 && phase.tick % AGE_EVERY === 0)) rephase(state, values, env, passed(PHASE_EVERY) || phase.tick >= PHASE_EVERY);
