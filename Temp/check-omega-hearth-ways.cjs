@@ -106,14 +106,16 @@ const test = {
   4() {
     const said = [], ways = part.split(',');
     const me = met('spiral', undefined, { plants, away: null }), g = me.g;
-    for (const way of ways) {
+    // (The clouds fade by the machine's own clock: here a sixtieth of a second to a picture, as on the page. By the real one they came in jumps on a crowded machine, and the claim was red over nothing, 2026-12-25.)
+    const own = performance.now, from = me.now, began = own.call(performance); performance.now = () => began + me.now - from;
+    try { for (const way of ways) {
     for (let k = 0; k < 40 && g.outer.p < 0.62; k += 1) { me.act('wheel-out'); for (let j = 0; j < 8; j += 1) me.step(); } see(me, way); for (let j = 0; j < 120; j += 1) { me.step(); me.draw(); }
     // How much the light of the whole picture changes in one picture, against all it has. (From a tenth on: before that it is today's own view that changes.)
     const light = (px) => { let s = 0; for (const p of px) s += 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255); return (s / px.length / 255) * 100; };
     let [was, most, both] = [light(me.draw()), 0, 0]; let where = 0; let [low, high] = [was, was];
     for (const [act, till] of [['wheel-in', () => g.outer.p > 0.12], ['wheel-out', () => g.outer.p < 0.62]]) for (let k = 0; k < 60 && till(); k += 1) { me.act(act); for (let j = 0; j < 9; j += 1) { me.step(); const l = light(me.draw()); [low, high] = [Math.min(low, l), Math.max(high, l)]; const d = Math.abs(l - was), whole = wholeOf(me); if (whole > 0 && whole < 1) both += 1; if (whole > 0.1 && d > most) [most, where] = [d, whole]; was = l; } }
     assert.ok(both > 20, `the hand-over was not met (${both})`); const share = most / (high - low); said.push(`${way} ${(100 * share).toFixed(0)}`); assert.ok(share <= 0.14, `${way}: in one picture the light goes ${(100 * share).toFixed(0)} in 100 of all the way it goes in and out (${where.toFixed(2)} whole)`);
-    }
+    } } finally { performance.now = own; }
     return `in one picture, in 100 of all the light changes in and out: ${said.join(', ')}`;
   },
   5() {
