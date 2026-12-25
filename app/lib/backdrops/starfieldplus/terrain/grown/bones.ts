@@ -257,20 +257,30 @@ export function comeDown(n: number, h: Float32Array, line: Float32Array, river: 
       const v = ARRIVES.down === 1 ? Math.max(h[a], h[b]) : Math.min(h[a], h[b]);
       if (v < bank) bank = v;
     }
-    const least = t < 0 || kept(k) ? line[k] : river[t] !== 0 ? Math.max(line[t], 0.02) : Math.max(h[t], 0.02);
+    const least = t < 0 || (river[k] === 2 && kept(k)) ? line[k] : river[t] !== 0 ? Math.max(line[t], 0.02) : Math.max(h[t], 0.02);
     const now = Math.max(least, Math.min(line[k], bank));
     if (now < line[k]) {
       h[k] = Math.max(now, h[k] - (line[k] - now), t < 0 ? now : h[t]);
       line[k] = now;
     }
     if (!ARRIVES.stand || bank >= line[k]) continue;
-    for (const d of [1, -1, n, -n, n + 1, -n - 1, n - 1, 1 - n]) if (river[k + d] === 0 && free[k + d] === 1 && h[k + d] < line[k]) h[k + d] = line[k];
+    // (The higher of two that face each other: then the water lies along a slope, no more on a dam.)
+    for (const d of [1, n, n + 1, n - 1]) {
+      const a = k + d;
+      const b = k - d;
+      if (river[a] !== 0 || river[b] !== 0 || a === t || b === t || h[a] >= line[k] || h[b] >= line[k]) continue;
+      const up = free[b] !== 1 || (free[a] === 1 && h[a] >= h[b]) ? a : b;
+      if (free[up] === 1) h[up] = line[k];
+    }
   }
   // (What a bank stood up under stands no lower than it.)
   if (ARRIVES.stand) for (let q = cells - 1; q >= 0; q -= 1) {
     const k = run[q];
     const t = to[k];
-    if (t >= 0 && free[k] === 1 && river[k] === 0 && h[k] < h[t]) h[k] = h[t];
+    if (t < 0 || h[k] >= h[t] || (free[k] !== 1 && river[k] !== 1 && river[k] !== 2)) continue;
+    h[k] = h[t];
+    if (river[k] !== 0 && river[t] === 0 && line[k] < h[t]) line[k] = h[t];
+    else if (river[k] !== 0 && river[t] !== 0 && line[k] < line[t]) line[k] = line[t];
   }
 }
 /** What the cuts take, given back on COUNTRY: no ground can stand higher over the lowest beside it than its rock holds; what is then still not given back lifts the rivers too: they lie the less deep the closer they run. */

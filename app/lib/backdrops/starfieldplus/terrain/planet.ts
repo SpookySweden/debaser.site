@@ -22,6 +22,7 @@
  * same seed (only `+ - * /`, `Math.floor`, `Math.sqrt` and integer hashes inside the noise).
  */
 import { GROWN } from './grown/life';
+import { CEILING } from './grown/bones-switch';
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
 import { R8, RAW, READ, REUSE, finishOver, scaleEight } from './finish';
@@ -518,8 +519,13 @@ function groundRaw(w: World, x: number, y: number, z: number, footprint: number,
   // Land is bent toward the sea (most land is lowland, peaks stay tall): height = lin^LAND_BEND, and its slope with it.
   const bent = lin >= 0 && w.hasSea;
   const by = torn ? YOUNG_BEND : LAND_BEND;
-  const h = bent ? Math.pow(lin, by) : lin;
-  const bend = bent && lin > 1e-9 ? by * Math.pow(lin, by - 1) : 1;
+  let h = bent ? Math.pow(lin, by) : lin;
+  let bend = bent && lin > 1e-9 ? by * Math.pow(lin, by - 1) : 1;
+  if (CEILING.on && h > CEILING.from) {
+    const less = 1 / (1 + (h - CEILING.from) / (CEILING.most - CEILING.from));
+    h = CEILING.from + (h - CEILING.from) * less;
+    bend *= less * less;
+  }
   OUT[0] = h;
   if (withSlope) {
     // Along the sphere only: the part of the gradient pointing out of the ground is taken away.
