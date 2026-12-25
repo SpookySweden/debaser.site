@@ -1,21 +1,46 @@
-# THE WEAVE ON THE PAGE: report (in work)
+# THE WEAVE ON THE PAGE: report
+**Look at, in `Temp/WEAVE-PAGE/stills/`:** `film.mp4` (50 s, out of the engine itself: by the wheel from the whole to depth 5, three seconds' rest at each depth, and back out), `beside-C-1-4-5.png` and `beside-C-1-2-3.png` (original, lane C, this: the same place from the same side, enlarged below each), `thirteen-by-dice-3.png`, `-4`, `-5`, `film-deep-and-back.png`.
+The switch is off; `?journey=1` shows it. Growth is 2.
+
 ## What isn't right
-1. **The bar was made at growth 2, the page holds growth 1.** Lanes A, B and C branched before `GROW` went to 1 (`web-cloth.ts`; `git show origin/claude/weave-c:...` says 2), so every still of theirs and the film show a web grown twice as far as the page's ever is: 0.38 at their minute 27, against 0.19 on the page then and 0.20 at the hour's end. Proof: `Temp/WEAVE-PAGE/stills/beside-C-growth-2-depth-3.png` and `-4.png` (original, C's, this): at growth 2 C's rope stands in this kernel too, at the same place and from the same side. `same-place-growth-1-depth-*.png`: the same place on the page's own web: there is no great rope there. I keep growth 1, as the brief says. Whoever wants ropes like the film's must decide about growth.
-2. Not on the page yet: only on the bench, by the site's own files.
+1. **Inside a great rope or knot, depths 4 and 5 are a wash,** not threads (`thirteen-by-dice-4.png` and `-5.png`, places 11 to 13): some twenty leaves lie behind one another there and even out. Lane B's rope planes (one cloth that holds the rope's own way) are the likely cure; they are not in. A thinning place by place was tried and was worse (loose points); it is out again.
+2. **At 600 x 323 one picture in twenty takes 21.5 ms,** the bar is 18.
+3. **One picture in a thousand leaps** (`leaps.cjs` on the film, at 11.8 s), where a finer patch takes over.
+4. **Depth 5** stands as threads now, but is dimmer and browner than lane C's, and its galaxies are few.
+5. **Depth 1** has more and thinner threads than the original and no great golden rope. Lane C's calmer ripples for the block are not taken over.
+6. **The hollow doesn't add up everywhere:** 0.64 to 1.32 of the coarse web's matter, against a tenth wanted. The whole and the rope do (below). Those numbers are from growth 1; at growth 2 they were not taken again.
+7. The leaves stand still while the minute runs on, until the next patch comes; then the picture goes over into it.
+8. While rolling quickly some pictures show broken threads for a moment, where near and far cloth lie in one cell.
+9. All times are from this machine (4 cores, a shared one) in node. In Chrome I looked at pictures and errors, not at times.
 
-## Steps 1 and 2: the list, and the matter
-`web-leaves.ts`: B's leaves, lined up with the box itself: a quarter of a picture apart, square to each of the box's three ways. So the list is a plain count, the same for everybody and all through a cycle; every fourth leaf of a depth IS one of the depth before; no rope is looked for. A way counts by how squarely it faces the eye (C's law), for seen along its plane a leaf is a false rope.
-`matter.cjs`, against the coarse web's own dots, nothing set by hand (one place, three ways):
-| depth | whole | rope | hollow |
-|---|---|---|---|
-| 3 | 0.96 to 0.98 | 0.99 to 1.00 | 0.81 to 0.95 |
-| 4 | 0.96 to 1.04 | 0.96 to 1.03 | 0.86 to 1.11 |
-| 5 | 0.97 to 1.00 | 0.97 to 1.04 | **0.64 to 0.92** |
+## How it is made
+- **The list** (`web-leaves.ts`): flat sheets a quarter of a picture apart, square to each of the box's three ways. A plain count: the same for everybody, from every side, all through a cycle; every fourth leaf of a depth IS one of the depth before. No rope is looked for, so every hollow has its leaves. This is lane B's leaves; its fan through a rope is not used.
+- **The gathering** (`web-weave.ts`, `web-weave-kernel.ts` from `scripts/web-kernel/weave.c` round lane A's `cloth.c`).
+- **A picture** (`web-throw.ts`): parts thrown, cut into eight slices of depth, light by the square of the thickness in each (lane B). In a heap what is near takes the light of what is behind (lane C's `HAZE`). A way of leaves counts by how squarely it faces the eye (lane C).
+- **From depth to depth:** every part knows where it stands on the coarser leaf and goes from there to its own place.
+- **Until the finer cloth is there** the coarser one is drawn afresh from its dots for where one stands: crisp threads, never a picture enlarged (`one-cloth-from-nearer.png`: depth 3's cloth seen from depths 3 to 5).
+- **The looms** (`web-loom.ts`, `web-thread.ts`): the web's helper and one more (two more where there are over four cores) weave by one list, what faces the eye first, every fourth leaf before the rest.
+- **Galaxies** shine on threads: on a piece of leaf that hasn't drawn together one is far fainter. Dealt by where on the even beginning they are.
 
-*Fault:* every second leaf left out: 0.47 to 0.53 of the whole. Not within a tenth: the hollow at depth 5, and one way at depths 3 and 4.
+## Measured
+| | wanted | now |
+|---|---|---|
+| a picture of the page while moving, middle and one in twenty, 384 x 216 | 14, 18 ms | SPEED384 |
+| 480 x 258 | 14, 18 | 9.1, 16.7 |
+| 600 x 323 | 14, 18 | 12.3, **21.5** |
+| the hand waits for the web (rolling in over 26 s) | | 0 s (20.2 before) |
+| the first woven picture after the first patch is asked for | 10 s | about 4 s (helpers reckoned twice as quick as here) |
+| a picture made by the helper, at 384, 480, 600 | | 57, 80, 117 ms |
 
-## Step 3: ten ordinary places by dice
-`Temp/WEAVE-PAGE/stills/ten-by-dice-3.png`, `-4.png`, `-5.png` (`ten.cjs`, one seed, none left out, nobody steers; the same ten at every depth, left to right and down: 1 to 5 anywhere in the matter, 6 to 8 anywhere in the room, 9 and 10 between two such). Growth 1, minute 27.
-**All thirty stand:** a net in every hollow, threads in every rope, no ragged end where a cloth runs out (a leaf reaches as far as its matter came from, by the coarse web's own word), no curtain. Cells with nothing in them: 0.2 to 4 in 100, but 12 at place 1 at depths 4 and 5. Gathering all leaves that face the eye: 2.8 to 7.5 s on one core, four such beside one another.
-**What isn't as good:** at depth 4 too many white specks in the hollows; few great ropes, for the dice seldom fall on one and growth 1 has fewer.
-**What it took:** light by the square of the thickness in eight slices through the layer (lane B's): without it six leaves behind one another are a wash. It is not the plain sum of matter any more; the matter itself is (step 2).
+Laying is far over lane A's 12 ms, because many leaves are laid and not three cloths. It no longer decides anything: the page carries the last picture meanwhile, and a new one is there every 0.15 to 0.3 s.
+
+**The matter** (`matter.cjs`, one place, three ways, growth 1): whole 0.96 to 1.04, rope 0.96 to 1.04, hollow 0.64 to 1.11. *Fault,* every second leaf left out: 0.47 to 0.53.
+**The join** (`glide.cjs`): where a finer patch takes over at depths 2, 3 and 4 a cell changes by 0.016, 0.025 and 0.033 doublings; *fault,* the finer leaves at their own places at once: 0.068 and 0.135 at 3 and 4.
+**The same in every browser** (`same.cjs`, depths 2 and 3): leaves, parts, galaxies and a whole picture in Chrome's worker and in an engine whose sines differ in the last digit are node's, byte for byte; a second loom that was only sent the patch weaves the same. *Fault,* an engine off by a millionth: red.
+That check and the film found three real faults, all mended: a crash when depth 2 followed depth 1, rows filled up with old memory, and pictures that no longer covered the window holding up the next.
+
+## Changes in others' files
+`web-cloth.ts` (`GROW` 2, by the word of 09:23Z), `web-zoom.ts` (hands over how its matter flows, only when asked), `web-hairs.ts`, `web-still.ts`, `web-thread.ts`, `web-near.ts`, `web-cast.ts`, `kernel.c` (a picture of fewer cells than the window is read softly; nothing uses that any more), `cloth.c` (one name), `build.cjs`.
+
+## Proved at the end
+VERIFY
