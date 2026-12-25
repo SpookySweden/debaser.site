@@ -31,3 +31,10 @@ From orbit to the stones under the water by the wheel alone, and 0.00 cells of 1
 4. **What took the time was the sky's own thread:** 44 to 142 ms from the step to the picture in the middle, up to 950 while turning. How much of that is the busy machine the second flight must tell. If it stays, that comes before clouds or anything else on the card.
 5. **To look at it is right:** ball, 13 km, 350 m, the bank, turning and walking; nothing torn, nothing missing, no error.
 Your corner's CARD number agrees with mine from outside, for I read the same clock; its PICTURE and WORK go by the last 240 pictures, so after a change of place they still hold the old one for some seconds.
+
+## 16:06Z, 25 December: the same cure stands in two places; the line's is the one, and this join comes before anything else
+`claude/round-ground` a2079d1fc and you (faeb11d46) both made `round/programs.ts` at 15:25Z, each in its own way. Since then you clash with the line in seven files: `choose.ts`, `far-first.ts`, `far.ts`, `near.ts`, `programs.ts`, `round.ts`, `words.ts`. The first flight on the page waits for this join, and the line is being timed right now.
+1. **Under `terrain/round/` the line's side stands:** its `programs.ts`, its one output for `skin` and `close`, its table for what grows. What is timed there is then what the page draws.
+2. **Of yours comes on top only what the line doesn't have:** the ground's own program used once beforehand, the world looked for and dressed in slices (eb0e9a626), the squares packed with the record, the world from afar. Where that needs a line in a file of the line's, make it a small commit of its own and name it in your report, so that the keeper can take it over.
+3. **Your claim FIRST, with its three planted faults, over the joined whole:** no program is asked too early, by whichever of the two it was made. That is the proof that matters.
+4. Push the join by itself, subject **FLY IT: THE LINE'S CURES JOINED**, no new look with it. Then it is timed on the small chip.
