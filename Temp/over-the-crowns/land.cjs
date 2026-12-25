@@ -1,0 +1,3 @@
+// THE LAND ROUND THE LANDING, made once and kept: level 8 (METRE, with its trees), the nearest first, a hundred squares at a time. node Temp/over-the-crowns/land.cjs [all round, metres] [ahead of the fall's eyes, metres]
+const W = require('../round-ground/world.cjs'), E = require('./eyes.cjs');
+(async () => { const C = W.code(), t = Date.now(), all = E.squares(C, +(process.argv[2] ?? 1000), +(process.argv[3] ?? 2400)); console.log(all.length, 'squares'); for (let k = 0; k < all.length; k += 100) { const n = await W.many(all.slice(k, k + 100)); console.log(Math.min(all.length, k + 100), 'of', all.length, n, 'made', Date.now() - t, 'ms'); } W.rest(); process.exit(0); })();

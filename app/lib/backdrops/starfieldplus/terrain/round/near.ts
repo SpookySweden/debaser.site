@@ -58,6 +58,10 @@ export class Near {
   hand: Hand | null = null;
   /** THINGS ANYWHERE: who brings what stands here, square by square (null: all of it was there from the first). */
   held: Held | null = null;
+  /** OVER THE CROWNS: whoever draws the trees farther off than `swap` (`crowns.ts`) is there: then the far-off list of leaves is drawn for the sun alone. */
+  crowned = false;
+  /** Within so many metres along the ground a tree is drawn as it has grown. */
+  swap(eye: Eye): number { return Math.sqrt((0.15 * 0.15 * 1.3 * 16) / this.rung.leaf) / eye.cell; }
   /** Which of the things will be seen (`call-up.ts`). */
   readonly call: CallUp;
   private readonly rung: Rung = { full: 0, last: 0, leaf: 0, ball: RUNG.ball };
@@ -125,7 +129,7 @@ export class Near {
   private pick(at: Three, whole: boolean, px: number, fine: number, out: Lots): number {
     out.n = 0; const last = RUNG.last * Math.min(1.35, 0.5 + 0.5 * fine), full = RUNG.full * fine, leaf = RUNG.leaf / (fine * fine), swap = Math.sqrt((0.15 * 0.15 * px * px * 1.3 * 16) / leaf), { great, parts } = this; let faces = 0, greats = 0;
     for (let k = 0; k < parts.length; k += 1) {
-      const p = parts[k]; if (!this.shows[p.what]) continue;
+      const p = parts[k]; if (!this.shows[p.what] || (this.crowned && !whole && p.thin === 1)) continue;
       const x0 = p.x - at[0], y0 = p.y - at[1], z0 = p.lo - at[2], x1 = x0 + p.size, y1 = y0 + p.size, z1 = p.hi - at[2], x = Math.max(x0, 0, -x1), y = Math.max(y0, 0, -y1), z = Math.max(z0, 0, -z1), far = Math.max(0.3, Math.sqrt(x * x + y * y + z * z));
       if (p.what === 'stone') { if ((p.most as number) * px * fine < 0.62 * far) continue; } else if (p.what === 'tuft') { if (far > last || full * 1.6 * 2 ** ((p.rank as number) + 1) < far) continue; } else if (p.thin === 1 ? Math.hypot(Math.max(Math.abs(x0), Math.abs(x1)), Math.max(Math.abs(y0), Math.abs(y1))) < swap : Math.hypot(x, y) > swap) continue;
       if (!whole && this.beside(x0 - 1, y0 - 1, z0 - 1, x1 + 1, y1 + 1, z1 + 1)) continue;

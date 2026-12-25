@@ -1,0 +1,17 @@
+// STILLS OVER THE WOOD. node Temp/over-the-crowns/still.cjs '{"300":{"up":300}}' [--name now] [--bare: no crowns] [--sun az,high] [--near: the grown trees and grass by the helpers too]   into Temp/over-the-crowns/out/<name>-<key>.png
+// PLANT='file|||from|||to&&&...': a change put in, in memory. The land is that of land.cjs, kept.
+const fs = require('node:fs'), path = require('node:path'), W = require('../round-ground/world.cjs'), { need } = require('../round-ground/need.cjs'), { open } = require('../things-anywhere/stage.cjs'), { hour, behind } = require('../round-ground/hour.cjs'), { png } = require('../world-ladder/lib.cjs'), E = require('./eyes.cjs');
+const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
+/** What one eye needs, worked out once and kept (Temp/over-the-crowns/out/need). */
+async function asked(C, e) { const d = path.join(OUT, 'need'), f = path.join(d, `${require('node:crypto').createHash('md5').update(JSON.stringify([W.WORLD, e])).digest('hex')}.json`); if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f)); const l = await need(C, [e]); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(f, JSON.stringify(l)); return l; }
+/** A stage with the wood's land in it. */
+async function begin(views, { sun = E.HOUR, plants = [], bare = false, near = false, reach = 2400, say = console.log } = {}) {
+  const C = W.code(), H = hour(E.LANDING.at, { yaw: E.LANDING.yaw, ...sun }), eyes = Object.fromEntries(Object.entries(views).map(([k, v]) => [k, E.eyeOf(C, v)])), t = Date.now(), list = [...new Set((await Promise.all(Object.values(eyes).map((e) => asked(C, e)))).flat())]; W.rest(); say('land', Date.now() - t, 'ms');
+  const wood = E.squares(C, near ? 700 : 250, reach).filter((n) => fs.existsSync(W.fileOf(n))), S = await open({ look: H.look, plants }); await S.all([...new Set([...list, ...(bare ? [] : wood)])]); if (!bare) await S.page.evaluate(() => { round.crowns = new ROUND.Crowns(); }); if (near) await S.made(E.LANDING.at, E.LANDING.height); say('stage', Date.now() - t, 'ms'); return { S, C, H, eyes };
+}
+async function stills(views, o = {}) {
+  const say = o.say ?? console.log, { S, H, eyes } = await begin(views, o), out = {}; try { for (const [k, eye] of Object.entries(eyes)) { const t = Date.now(), sky = behind(eye, E.LANDING.at, H); if (o.near) await S.settle(eye, 40); const r = await S.picture(eye, { whole: true, sky }), told = await S.page.evaluate(() => (round.crowns ? { ...round.crowns.told } : null)); out[k] = { ...r, eye }; png(path.join(OUT, `${o.name ?? 'now'}-${k}.png`), r.px, eye.w, eye.h); say(o.name ?? 'now', k, 'land faces', r.told.faces, 'crowns', JSON.stringify(told), Date.now() - t, 'ms', r.told.error || ''); } if (S.wrong.length) say(S.wrong.slice(0, 4).join('\n').slice(0, 3000)); } finally { await S.close(); } return out;
+}
+const planted = () => (process.env.PLANT ? process.env.PLANT.split('&&&').map((p) => p.split('|||')) : []);
+module.exports = { begin, stills, planted, asked, OUT };
+if (require.main === module) { const a = process.argv.slice(2), opt = (n) => { const i = a.indexOf(`--${n}`); return i < 0 ? undefined : a[i + 1]; }, s = opt('sun')?.split(',').map(Number); stills(JSON.parse(a[0]), { name: opt('name'), sun: s && { az: s[0], high: s[1] }, plants: planted(), bare: a.includes('--bare'), near: a.includes('--near') }).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); }); }

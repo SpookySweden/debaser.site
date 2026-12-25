@@ -7,12 +7,13 @@
  *  - SHADE IS AN INK, the same for a side turned away and for a shadow thrown. Shadows are thrown by the true land and the true sun, worked out once a square (`landF`).
  */
 import { litBy } from '../ground-inks';
+import { CROWN_SUN } from './crown-sun';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). */
 export const COUNTRY = { from: 700, whole: 380, to: 1.2, levels: 8 } as const;
-/** The two woods, a step lighter than the map's, or shade and wood were one dark. */
-const WOODS = { needle: [42, 92, 76], broad: [66, 116, 62] } as const;
+/** The two woods from afar: as dark as their trees make them close by (BETWEEN-THE-MOUNTAINS.md, OVER THE CROWNS), so that nothing changes its tone where trees begin to be told. */
+const WOODS = { needle: [40, 82, 68], broad: [62, 102, 62] } as const;
 /** Shade: so much of its ink and so much of the ground's own. Sunlit: so much of the ground's ink and so much of the sun's, never over `most`; snow is held by `snow`. Water in shade. Under and over what level ground gets. */
 export const SHADE = { much: 0.52, ink: [44, 60, 122], own: 0.27 } as const;
 export const SUNLIT = { own: 0.96, much: 0.2, ink: [255, 214, 160], most: [240, 214, 166], snow: [236, 240, 248] } as const;
@@ -109,6 +110,7 @@ void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uLaid, p, 0)
 const v3 = (c: readonly number[], by = 255): string => `vec3(${c.map((v) => (v / by).toFixed(4)).join(', ')})`;
 /** What the map's look (paper.ts) is told besides: `countryLook`, asked where a cell covers less than `COUNTRY.from`. `numbers`: the map's own (paper.ts NUMBER), `many`: how many inks a light has. It reads the map's words `patches`, `leader` and its uniforms. */
 export const countryWords = (numbers: Record<'NEEDLE' | 'BROAD' | 'SNOW' | 'ICE' | 'FRESH' | 'ROCK', number>, many: number, skin: number, reach: number, root: readonly [number, number], wide: string): string => `
+${CROWN_SUN}
 uniform sampler2DArray uLand; uniform vec3 uWoods[2]; uniform float uAirWay, uAirs; uniform sampler2DArray uFine, uW; /* the line's skins with their slopes; its rivers */
 float lightOf(vec2 g, float part) { const vec3 W = vec3(0.2126, 0.7152, 0.0722); float up = 1.0 / sqrt(1.0 + dot(g, g)); return (0.55 + 0.45 * up) * dot(uSkyInk, W) + part * min(1.25, max(0.0, (vSun.z - dot(g, vSun.xy)) * up) * 1.22) * dot(uSunInk, W); }
 /* TONE AND AIR go by the eye's height, never by the cell, or near and far ground would stand in two lights: from high up they are the map's, from 20 km down the country's (uAirs). By day an ink is itself, however low the sun stands: the shade says how low. */
@@ -142,6 +144,8 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
   if (wet) { if (dark) c = mix(a, a * vec3(${WET.join(', ')}), s); }
   else if (dark || l < ${DARK}) c = mix(l < ${DARK} ? uInks[int(ink)] : a, mix(${SHADE.much.toFixed(2)}, ${FORM.much.toFixed(2)}, near) * ${v3(SHADE.ink)} + mix(${SHADE.own.toFixed(2)}, ${FORM.own.toFixed(2)}, near) * a, s);
   else if (l > ${LIT}) { vec3 up = ${SUNLIT.own} * a + ${SUNLIT.much} * ${v3(SUNLIT.ink)}; c = mix(uInks[${2 * many} + int(ink)], min(up, ink == ${numbers.SNOW}.0 || ink == ${numbers.ICE}.0 ? ${v3(SUNLIT.snow)} : ${v3(SUNLIT.most)}), s); }
+  /* OVER THE CROWNS: a tree told by itself throws its shadow on the ground; it comes in as the trees do. */
+  float trees = smoothstep(1.0, 2.5, 4.4 / metres); if (trees > 0.0 && !wet && !dark && vSun.z > 0.02 && crownSun(vR) < 0.5) c = mix(c, mix(${SHADE.much.toFixed(2)}, ${FORM.much.toFixed(2)}, near) * ${v3(SHADE.ink)} + mix(${SHADE.own.toFixed(2)}, ${FORM.own.toFixed(2)}, near) * a, trees);
   /* FORM, on the way down, and only that: the line's own light by the fine slope against the same light by the broad one, so its mean is one and no place gets darker as a whole. */
   if (near > 0.0 && !wet) { vec4 b = textureLod(uFine, vec3(vUV.xy, layer), 0.0); vec2 x = (mix(b.zw, b.xy, mine) * 255.0 - 128.0) / 127.0, fine = x * abs(x) * 4.0; float part = dark ? 0.3 : 1.0; c *= mix(1.0, clamp(lightOf(fine * T, part) / max(0.02, lightOf(lie.xy * T, part)), ${FORM.least}, ${FORM.most}), near); }
   return airOver(c * dayOf(vSun.z), vR, vVeil);
