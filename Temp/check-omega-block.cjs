@@ -67,7 +67,7 @@ const PLANTS = {
   dull: ['block.ts', 'if (b.off >= 1) sparkleOn(things.cosmos, env);', ''],
   // LETTING GO CHANGES NOTHING: folded into the cut after all; the light of the turn gone with it; the room never giving way to somebody who goes in.
   folds: ['block.ts', 'const stays = REST.room &&', 'const stays = false &&'],
-  dims: ['block.ts', '(going || (REST.room && away) ? TURN.moves : -TURN.moves)));', '(going ? TURN.moves : -TURN.moves)));\n  if (!going) b.stirred = 0;'],
+  dims: ['block.ts', 'b.moving + (stays ? TURN.moves : -TURN.moves)', 'b.moving - TURN.moves'],
   stuck: ['block.ts', '    b.off = Math.max(0, b.off - 1 / TURN.leave);\n    if (!surveying(state)) cut.entered = true;', '    if (!surveying(state)) cut.entered = true;'],
   // (`dotted`: the line it turns about, drawn again.)
   dotted: ['block-room.ts', 'if (part >= 1) return pixels.set(inks);', 'if (part >= 1) { pixels.set(inks); for (let x = 0; x < env.w; x += 1) if (x % 6 < 2) pixels[(env.h >> 1) * env.w + x] = 0xff888888; return; }'],
