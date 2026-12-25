@@ -1338,7 +1338,8 @@ function gridFor(view: DarkView, f: number, bucket: number): [number, number] {
  */
 function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, f: number, finer: number, more: boolean): boolean {
   // (Come back from a galaxy the view is still too near for them: this moment's set is laid afresh meanwhile, a bite a picture, before any of it shows.)
-  const [hidden, came] = [wideAt(view.z) <= 0, FIELDS.get(cycle)?.came ?? -1];
+  const kept = FIELDS.get(cycle);
+  const [hidden, came, comes] = [wideAt(view.z) <= 0, kept?.came ?? -1, kept?.back === true || field.was !== null];
   if (hidden && !(glides > 0 && came >= 0 && f - came < 8 * glides)) return false;
   const [wide, tall] = gridFor(view, f, field.bucket);
   const first = own.shown.bucket < 0;
@@ -1348,12 +1349,12 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
   if ((first && !hidden) || (slept && !more && own.shown.bucket !== field.bucket)) {
     // At once the first time, and for a page that slept: it stands, till the one before it is there too.
     for (const _ of layThreads(own, own.shown, field, wide, tall)) void _;
-    Object.assign(own, { making: null, ready: -1, from: -1, over: TURN, glide: -1, back: true, afresh: false });
+    Object.assign(own, { making: null, ready: -1, from: -1, over: TURN, glide: -1, back: comes, afresh: false });
     own.next.bucket = own.was.bucket = -1;
     return true;
   }
   if (hidden && own.shown.bucket !== field.bucket && !own.back) {
-    Object.assign(own, { from: -1, over: TURN, glide: -1, ready: -1, back: true, making: layThreads(own, own.shown, field, wide, tall, finer), afresh: true });
+    Object.assign(own, { from: -1, over: TURN, glide: -1, ready: -1, back: comes, making: layThreads(own, own.shown, field, wide, tall, finer), afresh: true });
     own.next.bucket = own.was.bucket = -1;
   }
   if (own.afresh) {
@@ -1364,8 +1365,8 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
     return true;
   }
   if (own.back) {
-    // (As in `workOnField`: gone over altogether meanwhile, there is nothing to come from. No field before it: none is coming.)
-    if (own.shown.bucket !== field.bucket || turned(now, f) === 256) {
+    // (As in `workOnField`: gone over altogether meanwhile, there is nothing to come from. Nor is there with no field before it to come, or in a window that has changed.)
+    if (!comes || own.shown.bucket !== field.bucket || own.shown.wide !== wide || own.shown.tall !== tall || turned(now, f) === 256) {
       if (own.making !== null) Object.assign(own.shown, { pair: null, taken: null, ways: null });
       Object.assign(own, { back: false, making: null });
     } else if (own.making === null && field.was?.bucket === field.bucket - 1) {

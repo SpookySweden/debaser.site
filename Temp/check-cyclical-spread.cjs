@@ -368,8 +368,9 @@ for (const zoom of [1.5, 6]) {
       across.push(moved / Math.max(1, prev.size));
       prev = next;
     }
+    // (0.6, not 0.5, since SAME FOR ALL: the grid goes by steps that are everybody's, up to an eighth finer or coarser than this view's own; laid afresh it is over 1.)
     const worst = Math.max(...across);
-    assert.ok(across.length > 100 && worst < 0.5, `past an eighth the threads go in over the old, never laid afresh at once: ${(worst * 100).toFixed(1)}% of the cells at the worst of ${across.length} steps`);
+    assert.ok(across.length > 100 && worst < 0.6, `past an eighth the threads go in over the old, never laid afresh at once: ${(worst * 100).toFixed(1)}% of the cells at the worst of ${across.length} steps`);
     // (and, the review's gap: the clock moving on within the one moment the field is made for (a 400th of the cycle), the next set is
     // laid on the new grid and goes in, never the old drawn stretched past an eighth until the moment turns.)
     const view3 = { ...S.viewAt(w, h, { x: v0.cx, y: v0.cy, z: 1 }, 3), seen: 1, tick: v0.tick };
