@@ -34,6 +34,8 @@ export const PANE = {
   rests: 30,
   /** Nearer out than this (true width under one), what has moved is matched anew when it is off by so many cells. */
   anew: [12, 5] as readonly number[],
+  /** Where the map alone has taken this long for a picture (ms, with its step), the web takes as little as it can. */
+  dear: 9,
   /** For the benches: today's picture, with the web kept. */
   shut: false,
 };
@@ -52,7 +54,7 @@ export const underWeb = (): Uint32Array | null => pane?.web ?? null;
 export const underWaits = (): boolean => pane !== null && !pane.failed && pane.near.patches.length === 0;
 
 /** Something more is being made for what is looked at now. */
-export const underMakes = (): boolean => pane !== null && !pane.failed && (pane.asking !== null || pane.came.length > 0);
+export const underMakes = (): boolean => pane !== null && !pane.failed && (pane.asking !== null || pane.came.length > 0 || pane.near.rest.waits);
 
 const shortest = (d: number, span: number): number => d - span * Math.round(d / span);
 const clear = (v: number): number => Math.max(0, Math.min(1, v));
@@ -165,6 +167,9 @@ function mapOf(state: CyclicalState, its: Pane): Float32Array {
   return out;
 }
 
+/** When this picture's step began (`web-door.ts`). */
+const BEGUN = { at: 0 };
+export const underBegins = (): void => void (BEGUN.at = performance.now());
 /** THE WHOLE BOX THE MAP LIES IN (depth 0): whether it is wanted (`web-door.ts`: the way out is on), and the shape's middle, once it is known. */
 const WIDE: { wanted: boolean; centre: V3 | null } = { wanted: false, centre: null };
 export const wantWide = (yes: boolean): void => void (WIDE.wanted = yes);
@@ -192,8 +197,8 @@ function take(its: Pane, still: boolean): void {
  * strand of the picture is made up by the whole patch, little by little; on the way in it comes as the leaves go to their own places (`goneAt`), for till then they lie on the coarser ones.
  */
 /** Its share of what is left, a step. */
-const EASES = 0.03;
-type Slide = { now: V3; to: V3; /** For which galaxy it was last looked for, and with so many ways of leaves there. */ of: string };
+const EASES = 0.07;
+type Slide = { now: V3; to: V3; /** For which galaxy it was last looked for, with so many ways of leaves there, and how deep. */ of: string };
 const SLIDES = new WeakMap<Patch, Slide>();
 /** Whose strand is looked for: the one the wheel holds, or the one a patch hangs on. */
 const heldBy = ({ rails, root: { aim } }: CyclicalState, { pin }: UnderPatch): number => (aim !== null && aim.dot >= 0 && rails.matterIn[aim.dot] !== 1 ? aim.dot : pin);
@@ -205,7 +210,8 @@ function settle(near: Near, steps: number, state: CyclicalState): void {
     const its = SLIDES.get(made.patch);
     const pin = made.patch as UnderPatch;
     const dot = heldBy(state, pin);
-    const of = `${dot} ${made.turn}`;
+    // (And looked for again a quarter of a depth on: between two patches it is a little of each.)
+    const of = `${dot} ${made.turn} ${Math.round(-2 * Math.log2(2 * made.lens * made.stand.size))}`;
     if (its?.of !== of && goneAt(1 - Math.log2(2 * made.lens * made.stand.size) / 2, pin.depth) > (pin.depth === DEPTHS.first ? -1 : 0.5)) {
       const cell = (2 * made.lens * made.stand.size) / made.w;
       // (The picture was made of the patch as it lay then: how far it had slid by then.)
@@ -272,10 +278,11 @@ function tended(state: CyclicalState, env: EngineEnv, view: View): { its: Pane; 
   if (first === undefined) return null;
   // (Each patch goes with the galaxy it hangs on.)
   const deep = 1 + Math.log2(true1) / 2;
-  settle(near, still ? 60 : steps, state);
+  settle(near, still ? Infinity : steps, state);
   let last: V3 = [0, 0, 0];
   for (const { patch, goes } of near.patches) {
-    const own = SLIDES.get(patch)?.now ?? [0, 0, 0];
+    // (One whose own is not known yet goes with the coarser one's: from there its leaves set out.)
+    const own = SLIDES.get(patch)?.now ?? last;
     const gone = goneAt(deep, patch.depth);
     const slid = patch.depth <= DEPTHS.first ? own : (own.map((v, c) => last[c] + (v - last[c]) * gone) as unknown as V3);
     if (!goes && patch.depth > 0) last = slid;
@@ -301,7 +308,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const stand: Stand = { at: [eyeX, eyeY, -height], turn: 0, tip: 0, size: plane + height, lens: w / 2 / (baseOf(w, h) * smooth) };
   const ground = (state.ground === 0 ? 0xff000000 : state.ground) >>> 0;
   const steered = heldBy(state, finest);
-  const { over } = layersOf(near, stand, w, h, minute, { square: true, half: PANE.layer * true1, shine: PANE.shine, ink: { palette, ground, minute }, dot: steered < 0 ? undefined : { is: steered, at: [state.rails.matterX[steered], state.rails.matterY[steered]] } });
+  const { over } = layersOf(near, stand, w, h, minute, { square: true, half: PANE.layer * true1, shine: PANE.shine, ink: { palette, ground, minute }, atOnce: env.still === true, dot: steered < 0 ? undefined : { is: steered, at: [state.rails.matterX[steered], state.rails.matterY[steered]] } });
   const rests = over.rests ?? [];
   // (As much of the dust goes out as there is of the cloth.)
   const come = clear(near.rest.come);
@@ -310,7 +317,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const { web, had, caster } = its;
   return {
     lay: (pixels, dust) => {
-      caster.carry(web, w, h, rests, ground);
+      caster.carry(web, w, h, rests, ground, env.still !== true && performance.now() - BEGUN.at > PANE.dear);
       if (come >= 1) {
         for (let i = 0; i < web.length; i += 1) if (pixels[i] === 0) pixels[i] = web[i];
         return;

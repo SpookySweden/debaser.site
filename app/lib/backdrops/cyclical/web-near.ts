@@ -14,7 +14,7 @@ import { askStill, wovenTurn, type ClothOf } from './web-thread';
  * THE WEB'S STRANDS AND HAIRS on the page: which patches (`web-hairs.ts`) are there, how much of each is seen at the size one looks at, which is wanted next, and how far one may go in meanwhile. A finer patch
  * comes in by its points joining, inside its own ball, while the coarser one's thin there; nothing is put in another's place at once.
  */
-export const NEAR = { /** Of a depth, before its own size: from where on a patch comes in, and how long that takes. The first takes over from the web itself. */ from: 0.8, over: 0.6, first: 0.5, /** Beyond its own size it thins again, where the next has taken over. */ gone: 1.05, /** Asked for so long before its own size (depths). */ ahead: 1.9, /** The first: it is dear, and which rope is meant shows only near it. */ soon: 1.25, /** How far past the finest patch that is there one may go in. */ past: 0.4, /** Nearing that, one rolls slower and slower, from so many depths before it on. */ slows: 0.35, /** From how far off its middle (its widths) another is asked for. */ off: 0.24, /** Pictures it takes to come, once it is there. */ come: 110, /** And its galaxies: each goes over to its new place and light by itself, slowly. */ shine: 240, /** IT GATHERS UNDER ONE'S EYES: a patch runs on by so much growth and is then followed by the next, which goes on from there; no longer than so many minutes. */ grows: 0.006, longest: 8, /** So much past its end a patch runs on while the next is awaited (a share of its way). */ late: 0.25, /** THE CLOTH IN THE PICTURE: a view that changes by less than so much from one picture to the next (shares of its width) is at rest; steps it takes to go over into a picture made of the cloth, at rest and while one moves; how much wider than the window such a picture is made; how finely while one moves; and from how large a change of view on one is of no more use; and at rest, after how many pictures another is made. */ stands: 1.2e-3, ripens: 50, follows: 16, wider: 1.12, moving: 0.4, lost: 0.55, anew: 20, /** The same for a woven one, which is there at once: steps to go over, and how many lie over one another (each costs the page some 3 ms in a window of 600 by 323). */ wove: 5, over1: 2, /** And for one that is inked already. */ inked: 3 };
+export const NEAR = { /** Of a depth, before its own size: from where on a patch comes in, and how long that takes. The first takes over from the web itself. */ from: 0.8, over: 0.6, first: 0.5, /** Beyond its own size it thins again, where the next has taken over. */ gone: 1.05, /** Asked for so long before its own size (depths). */ ahead: 1.9, /** The first: it is dear, and which rope is meant shows only near it. */ soon: 1.25, /** How far past the finest patch that is there one may go in. */ past: 0.4, /** Nearing that, one rolls slower and slower, from so many depths before it on. */ slows: 0.35, /** From how far off its middle (its widths) another is asked for. */ off: 0.24, /** Pictures it takes to come, once it is there. */ come: 110, /** And its galaxies: each goes over to its new place and light by itself, slowly. */ shine: 240, /** IT GATHERS UNDER ONE'S EYES: a patch runs on by so much growth and is then followed by the next, which goes on from there; no longer than so many minutes. */ grows: 0.006, longest: 8, /** So much past its end a patch runs on while the next is awaited (a share of its way). */ late: 0.25, /** THE CLOTH IN THE PICTURE: a view that changes by less than so much from one picture to the next (shares of its width) is at rest; steps it takes to go over into a picture made of the cloth, at rest and while one moves; how much wider than the window such a picture is made; how finely while one moves; and from how large a change of view on one is of no more use; and at rest, after how many pictures another is made. */ stands: 1.2e-3, ripens: 50, follows: 16, wider: 1.12, moving: 0.4, lost: 0.55, anew: 20, /** The same for a woven one, which is there at once: steps to go over, and how many lie over one another (each costs the page some 3 ms in a window of 600 by 323). */ wove: 5, over1: 2, /** And for one that is inked already: of the same leaves as the last, and where finer ones have come. */ inked: [3, 15] };
 /** How deep one looks: 1 is a map across the picture, 2 a quarter of it. */
 export const depthOf = (size: number): number => 1 - Math.log2(2 * LENS * size) / 2;
 /** The same for a stand, by its own lens. */
@@ -23,7 +23,7 @@ export const sizeAt = (depth: number): number => wideOf(depth) / (2 * LENS);
 
 export type Near = { /** The depth of its widest patch, which takes over from what was there before any. */ first: number; /** Those there, coarse before fine. `age`: 0 to 1, how far it has come; `goes`: another has taken its place. */ patches: { patch: Patch; shown: Shown; drawn: Drawn; age: number; /** The same for its galaxies, which take longer. */ shine: number; goes: boolean; /** How much of it, and of its galaxies, there was when another took its place: from there it goes, and never comes again. */ left: number; dims: number }[]; /** Those to come when their minute does: each goes on where one that is there ends. */ next: Patch[]; /** The page's own galaxies: which they are, and which of them a patch has now. */ names: Map<number, number>; hers: Uint8Array; /** The light they were last shown with. */ lit: Float32Array; /** How much of it the eye let through (`GALAXY.eases`). */ dimmer: number; /** Some of them are still coming up. */ rising: boolean; rest: Resting };
 /** What is known of the pictures made of the cloth: the view last painted, those made (each lies over the one before it), whether one is awaited, and the steps since anything was asked. */
-type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; /** How far the patch had been moved with its galaxy then (`Patch.by`). */ by: V3; /** And of that by the galaxy steered at (`Patch.slid`); whether that has been looked for in it. */ slid: V3; looked?: boolean; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean; /** How deep its layer is, and how thick its thinnest tenth (`web-still.ts`). */ deep?: number; least?: number; /** And inked by its helper. */ ink?: Uint32Array; deeps?: Uint8Array; /** How far off the galaxy asked for its nearest strand lay in it (cells). */ strand?: Strand | null; /** Made of the woven leaves: quickly, so many follow one another; `turn`: with so many of them there. */ woven: boolean; turn: number };
+type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; /** How far the patch had been moved with its galaxy then (`Patch.by`). */ by: V3; /** And of that by the galaxy steered at (`Patch.slid`); whether that has been looked for in it. */ slid: V3; looked?: boolean; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean; /** How deep its layer is, and how thick its thinnest tenth (`web-still.ts`). */ deep?: number; least?: number; /** And inked by its helper. */ ink?: Uint32Array; deeps?: Uint8Array; /** Made of other leaves than the one before it. */ other?: boolean; /** How far off the galaxy asked for its nearest strand lay in it (cells). */ strand?: Strand | null; /** Made of the woven leaves: quickly, so many follow one another; `turn`: with so many of them there. */ woven: boolean; turn: number };
 type Resting = { last: Stand | null; /** The window it was in. */ w: number; h: number; made: Made[]; waits: boolean; since: number; /** How many pictures the helper takes for one, and how the view goes from picture to picture: what one looks at (3), turn, tip, size (on the logarithm). */ took: number; goings: number[]; /** How far the first of them has come: it takes over from the web itself. */ come: number; /** Something still goes over: the next picture is wanted at once. */ goes: boolean };
 export const newNear = (seats: Seats | null = null, first = DEPTHS.first): Near => ({ first, patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false, rest: { last: null, w: 0, h: 0, made: [], waits: false, since: 0, took: 30, goings: [0, 0, 0, 0, 0, 0], come: 0, goes: false } });
 const NONE = new Float32Array(0);
@@ -141,6 +141,13 @@ export function alongWith(near: Near, stand: Stand, from: number, to: number): V
   return by === 0 ? null : [drift[0] * by, drift[1] * by, drift[2] * by];
 }
 const DRIFTS = new WeakMap<Patch, V3>();
+/** Of that only what the helper needs. */
+function seenBy(told: Told | null): Partial<View> {
+  if (told === null) return {};
+  const { atOnce, ...rest } = told;
+  void atOnce;
+  return rest;
+}
 /** Where a place of the map is in a picture that looks straight at it. */
 function cellOf([x, y]: readonly [number, number], { at, size }: Stand, lens: number, w: number, h: number): { x: number; y: number } {
   const cell = (2 * lens * size) / w;
@@ -148,7 +155,7 @@ function cellOf([x, y]: readonly [number, number], { at, size }: Stand, lens: nu
   return { x: w / 2 + near(x - at[0], 1) / cell, y: h / 2 + near(y - at[1], 0.5) / cell };
 }
 /** What a picture made of the leaves is told beside its eye (`View` in `web-still.ts`). */
-export type Told = Pick<View, 'square' | 'half' | 'shine' | 'box' | 'ends' | 'ink' | 'dot'>;
+export type Told = Pick<View, 'square' | 'half' | 'shine' | 'box' | 'ends' | 'ink' | 'dot'> & { /** Motion is off: a picture that has come is there at once. */ atOnce?: boolean };
 /** What is laid over the web at this stand, and how much of the web itself is left. */
 export function layersOf(near: Near, stand: Stand, w: number, h: number, minute: number, /** Of the map's own eye: no points at all, and how the leaves are seen (`under-pane.ts`). */ told: Told | null = null): { base: number; over: Layers } {
   const depth = deepOf(stand);
@@ -246,7 +253,8 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   // (Each comes in over those under it; what lies under a whole one is let go, and what is too far from what one sees now goes.)
   // (One is let go only when a later one that is all there covers the window; one of no more use thins away.)
   // (And of woven ones that don't cover the window, as when one rolls out, the oldest under two later ones goes quickly: five at once cost as much as all the rest of the page.)
-  for (const [i, it] of rest.made.entries()) it.much = Math.max(0, Math.min(1, it.much + (it.woven && i < rest.made.length - NEAR.over1 && rest.made[i + 1].much >= 1 ? -1 / NEAR.wove : far(it.stand, stand, w, h) ? -1 / NEAR.follows : 1 / (it.slow && still ? NEAR.ripens : it.ink !== undefined ? NEAR.inked : it.woven ? NEAR.wove : NEAR.follows))));
+  for (const [i, it] of rest.made.entries()) it.much = Math.max(0, Math.min(1, it.much + (it.woven && i < rest.made.length - NEAR.over1 && rest.made[i + 1].much >= 1 ? -1 / NEAR.wove : far(it.stand, stand, w, h) ? -1 / NEAR.follows : 1 / (it.slow && still ? NEAR.ripens : it.ink !== undefined ? NEAR.inked[it.other === true ? 1 : 0] : it.woven ? NEAR.wove : NEAR.follows))));
+  if (told?.atOnce === true) for (const it of rest.made) it.much = 1;
   const covers = rest.made.reduce((at, it, i) => (it.much >= 1 && carriedTo(it, stand, w, h, minute).whole ? i : at), 0);
   rest.made = rest.made.slice(covers).filter((it) => it.much > 0);
   while (rest.made.length > 5) rest.made.shift();
@@ -261,7 +269,7 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   const to = wider === 1 ? goes : { ...goes, size: goes.size * wider, at: moreOf(goes, goes.size * wider) };
   const depth = deepOf(to);
   const patch = shows === null ? null : (near.patches.filter((it) => !it.goes && comes(depth, it.patch.depth) > 0.5 && holds(it.patch, to) >= 0.4).at(-1)?.patch ?? shows);
-  if (patch !== null && !rest.waits && (short || rest.made.length < (still ? 2 : newest?.woven === true ? NEAR.over1 : 4)) && !(still && newest !== undefined && newest.much < 1) && !(still && newest?.fine === 1 && newest.patch === patch && apart(asBy(newest.stand, stand, w, h), stand, w, h) < 0.004 && (newest.woven ? newest.turn === wovenTurn(patch) : rest.since < NEAR.anew))) {
+  if (patch !== null && !rest.waits && (short || rest.made.length < (still ? 2 : newest?.ink !== undefined ? 3 : newest?.woven === true ? NEAR.over1 : 4)) && !(still && newest !== undefined && newest.much < 1) && !(still && newest?.fine === 1 && newest.patch === patch && apart(asBy(newest.stand, stand, w, h), stand, w, h) < 0.004 && (newest.woven ? newest.turn === wovenTurn(patch) : rest.since < NEAR.anew))) {
     rest.since = 0;
     const [w1, h1] = [w, h].map((v) => 2 * Math.round((v * NEAR.wider) / 2));
     const eye = eyeOf(to, w, h);
@@ -277,13 +285,13 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
       last = under;
     }
     const turn = wovenTurn(patch);
-    rest.waits = askStill(cloths, { right: eye.right, down: eye.down, ahead: eye.ahead, lens, size: to.size, w: w1, h: h1, depth, fine, ...told, ...(told?.dot === undefined ? {} : { dot: { ...told.dot, ...cellOf(told.dot.at, to, lens, w1, h1) } }) }, (made) => {
+    rest.waits = askStill(cloths, { right: eye.right, down: eye.down, ahead: eye.ahead, lens, size: to.size, w: w1, h: h1, depth, fine, ...seenBy(told), ...(told?.dot === undefined ? {} : { dot: { ...told.dot, ...cellOf(told.dot.at, to, lens, w1, h1) } }) }, (made) => {
       rest.waits = false;
       rest.took += (Math.min(120, rest.since) - rest.took) * 0.4;
       const now = rest.last;
       if (made === null || now === null) return;
       const under = rest.made.at(-1);
-      const it: Made = { ...made, patch, stand: to, runs, by: patch.by ?? [0, 0, 0], slid: patch.slid ?? [0, 0, 0], lens, much: 1e-6, fine, turn, slow: under === undefined || under.woven !== made.woven || (still && made.woven && under.turn !== turn) || (!made.woven && (apart(asBy(under.stand, to, w, h), to, w, h) < 0.02 && under.patch === patch)) };
+      const it: Made = { ...made, patch, stand: to, runs, by: patch.by ?? [0, 0, 0], slid: patch.slid ?? [0, 0, 0], lens, much: 1e-6, fine, turn, other: under !== undefined && (under.patch !== patch || under.turn !== turn), slow: under === undefined || under.woven !== made.woven || (still && made.woven && under.turn !== turn) || (!made.woven && (apart(asBy(under.stand, to, w, h), to, w, h) < 0.02 && under.patch === patch)) };
       if (!far(to, now, w, h)) rest.made.push(it);
     });
   }

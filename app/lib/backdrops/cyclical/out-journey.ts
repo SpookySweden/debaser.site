@@ -228,10 +228,10 @@ function stale({ sheet, pose: { k }, to }: Out, still: boolean, w: number, h: nu
 }
 
 /** The cloth as this camera sees it, into `out.picture`; `joins`: whose light goes into it. */
-function clothInto(out: Out, { near, caster, centre }: Wide, state: OmegaState, palette: Palette, w: number, h: number, joins: readonly Dots[]): void {
+function clothInto(out: Out, { near, caster, centre }: Wide, state: OmegaState, palette: Palette, w: number, h: number, still: boolean, joins: readonly Dots[]): void {
   const { stand, look } = viewNow(out, w, h);
   const minute = minuteOf(state);
-  const { over } = layersOf(near, stand, w, h, minute, { square: false, ...clothLook(out.pose.k, look.open, centre), ink: { palette, ground: BLACK, minute } });
+  const { over } = layersOf(near, stand, w, h, minute, { square: false, ...clothLook(out.pose.k, look.open, centre), ink: { palette, ground: BLACK, minute }, atOnce: still });
   caster.carry(out.picture, w, h, over.rests ?? [], BLACK);
   for (const list of joins) joinedInked(out.picture, w, list, palette);
 }
@@ -253,7 +253,7 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
   const dots = dotsOf(sheet, state, out.chart, stand, k, w, h, look.open, joins);
   if (out.cloth !== null) {
     pixels.fill(BLACK);
-    clothInto(out, out.cloth, state, palette, w, h, [dots, dustOf(sheet, out.chart, stand, k, w, h, ground, joins)]);
+    clothInto(out, out.cloth, state, palette, w, h, env.still === true, [dots, dustOf(sheet, out.chart, stand, k, w, h, ground, joins)]);
   } else if (web === null || web.before === null || come <= 0) {
     pixels.fill(BLACK);
   } else {
@@ -287,7 +287,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     out.chart = chartOf(state, env);
     out.cloth = door.wideCloth(state.cosmos, env, viewAt(w, h, state.cosmos.root.cam, spreadOf(state.cosmos)));
     if (out.cloth === null) return;
-    clothInto(out, out.cloth, state, palette, w, h, []);
+    clothInto(out, out.cloth, state, palette, w, h, env.still === true, []);
     const ground = env.ground === undefined || env.ground === 0 ? 0 : env.ground;
     for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0 || pixels[i] === ground) pixels[i] = out.picture[i];
     // (The first pictures of the way out are the last one of the map.)

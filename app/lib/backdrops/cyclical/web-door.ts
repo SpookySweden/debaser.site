@@ -2,7 +2,7 @@ import type { Engine } from '../engine';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
 import { charted } from './survey';
-import { underSaid, underWide, wideAsked } from './under-door';
+import { underSaid, underStep, underWide, wideAsked } from './under-door';
 import { HOUR, ROLL, WEB, type WebSays } from './web-words';
 
 /**
@@ -56,6 +56,7 @@ const now = (): Engine<OmegaState> => far?.webEngine ?? (OUT.wanted ? outs?.outE
 export const webDoor: Engine<OmegaState> = {
   ...omegaDoor,
   step: (state, values, env) => {
+    underStep();
     if (OUT.wanted) {
       OUT.stood = charted(state) ? OUT.stood + 1 : 0;
       // (One cloth: what lies outside is made before anybody rolls out, and so are its files there.)

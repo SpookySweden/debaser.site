@@ -20,7 +20,7 @@ export type Caster = {
   paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: Layers, stars?: Stars | null, /** Lists of the page's own dots whose light joins the web's before the ink is chosen, but for their `own` part. */ joins?: readonly Dots[]) => number;
   kernel: boolean;
   /** Pictures that are inked already (`Rest.ink`), carried along and laid over one another; `none` where there is nothing of them. False: it can't. */
-  carry: (pixels: Uint32Array, w: number, h: number, rests: readonly Rest[], none: number) => boolean;
+  carry: (pixels: Uint32Array, w: number, h: number, rests: readonly Rest[], none: number, /** Only one of them: this picture has cost enough already. */ hurry?: boolean) => boolean;
   /** THE MAP'S OWN GALAXIES laid over the picture last painted (`out-map.ts`): each in one cell, in its own ink, with as much of its light as it is told. What stands before one takes at most `veils` of it, so none ever goes out. */
   dots: (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number) => void;
 };
@@ -120,7 +120,7 @@ export type Stars = { at: Float32Array; count: number };
 /** THE INKS OF THE FINER RUNS, out of the flat pictures they come from. By depth: from and to on the scale of thickness (doublings; even matter is 0), and how much of its own light the web has beside its galaxies. */
 export const STRAND = { thin: [-2, -2, -2.1, -1.6, -1.2, -4.5, -4.5], thick: [4.6, 4.6, 5.2, 7, 5, 6.9, 6.9], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.15, 0.15, 0.2, 0.7, 1, 1, 1], stars: [0.5, 0.5, 0.5, 0.5, 0.8, 1, 1], budget: 110_000 };
 /** The same for a picture woven of thin sheets: lane C's own scale (`Temp/WEAVE-C/look.py`), read off the flat pictures. */
-export const WOVEN = { /** (The first: the whole from outside, where all of its depth lies behind itself: what is thin there is nothing.) */ thin: [-0.6, -2.5, -3, -3.7, -4.4, -5, -5], thick: [3.4, 4.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 0.35, 0.35], /** (At the fifth so little of the hot gas: more is a brown veil between its threads.) And how much of its own light it has. */ glow: [1, 1, 1, 1, 0.75, 0.55, 0.55], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
+export const WOVEN = { /** (The first: the whole from outside, where all of its depth lies behind itself: what is thin there is nothing.) */ thin: [-0.6, -2.5, -3, -3.7, -4.4, -5, -5], thick: [2.6, 4.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 0.35, 0.35], /** (At the fifth so little of the hot gas: more is a brown veil between its threads.) And how much of its own light it has. */ glow: [1, 1, 1, 1, 0.75, 0.55, 0.55], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
 /** The inks of such a point by its byte, straight: 0 to 250 cold to hot; 255 a galaxy. */
 export const THREAD = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 45_000, hide: 0.02, dot: 1.6 };
 const HEATS = Float32Array.from({ length: 256 }, (_, i) => 2 ** (BYTES.heat.from + i / BYTES.heat.steps));
@@ -448,8 +448,12 @@ export function newCaster(/** How much of what has changed in the scale of its i
   /** Those in the kernel, each put there once; its room is another's when it is gone. */
   let inkeds: { of: Uint32Array | null; at: number; cells: number }[] = [];
   let carriedLast: Carried | null = null;
-  function carry(pixels: Uint32Array, w: number, h: number, rests: readonly Rest[], none: number): boolean {
+  function carry(pixels: Uint32Array, w: number, h: number, all: readonly Rest[], none: number, hurry = false): boolean {
     size(w, h);
+    // (Never more than three. In a hurry one: the newest, if it is more there than not and hides all, else what it comes over; they are of the same cloth, and the next picture has both again.)
+    const under = all.reduce((at, rest, i) => (rest.whole && rest.much >= 1 ? i : at), 0);
+    const last = all.at(-1);
+    const rests = hurry && last !== undefined && last.whole && last.much >= 0.5 ? [{ ...last, much: 1 }] : hurry && all[under]?.whole === true ? [all[under]] : all.slice(Math.max(under, all.length - 3));
     // (Nothing has moved by as much as a twentieth of a cell, and nothing has come: the same picture again.)
     const now = { w, h, none, rests: rests.map(({ ink, much, by: b }) => ({ ink, much, by: b })) };
     if (carriedLast !== null && carriedLast.none === none && carriedLast.w === w && carriedLast.h === h && carriedLast.rests.length === rests.length && now.rests.every((one, i) => sameAs(one, (carriedLast as Carried).rests[i], w, h))) {
@@ -458,14 +462,12 @@ export function newCaster(/** How much of what has changed in the scale of its i
     }
     carriedLast = now;
     new Uint32Array(memory.buffer, sized.pixels, w * h).fill(none);
-    // (What lies under one that hides everything isn't looked at.)
-    const from = rests.reduce((at, rest, i) => (rest.whole && rest.much >= 1 ? i : at), 0);
-    for (const { ink, deep, w: w0, h: h0, by: by0, much } of rests.slice(from)) {
+    for (const { ink, deep, w: w0, h: h0, by: by0, much } of rests) {
       if (ink === undefined || deep === undefined) continue;
       const cells = ink.length;
       let its1 = inkeds.find((it) => it.of === ink);
       if (its1 === undefined) {
-        for (const it of inkeds) if (!rests.some((rest) => rest.ink === it.of)) it.of = null;
+        for (const it of inkeds) if (!all.some((rest) => rest.ink === it.of)) it.of = null;
         its1 = inkeds.find((it) => it.of === null && it.cells >= cells) ?? { of: null, cells, at: room(cells * 5) };
         if (!inkeds.includes(its1)) inkeds = [...inkeds, its1];
         new Uint32Array(memory.buffer).set(ink, its1.at / 4);

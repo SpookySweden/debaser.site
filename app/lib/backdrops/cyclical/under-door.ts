@@ -35,6 +35,8 @@ export function underWide(yes: boolean): void {
 }
 /** That cloth, if both are on; null: the way out has a web of its own. */
 export const wideDoor = (): Pick<Far, 'wideCloth' | 'wideThere' | 'withoutWeb'> | null => (DOOR.wanted && DOOR.wide ? DOOR.far : null);
+/** A step begins: from here on what a picture costs is counted. */
+export const underStep = (): void => DOOR.far?.underBegins();
 /** Both are asked for, whether or not their files are there yet. */
 export const wideAsked = (): boolean => DOOR.wanted && DOOR.wide;
 /** What lies under the map in this picture. `dust`: lays the map's own dust over the galaxies in `pixels`, as ever. */
