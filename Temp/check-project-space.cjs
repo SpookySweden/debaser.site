@@ -297,11 +297,11 @@ const person = (id, role, shelves = null) => ({ projectId: 'p', personId: id, pe
   assert.deepEqual([scrap.lane, scrap.assignee], [null, null], 'only a card has a column');
   await assert.rejects(owner.moveItem(scrap.id, { lane: 'done', position: 1 }));
   // Two people, each with the board as it was before the other moved: both moves land.
-  const second = createMockProjectRepository(who('bee'));
+  const beeAgain = createMockProjectRepository(who('bee'));
   const mine = await owner.listItems(wall.id, 'board');
-  const theirs = await second.listItems(wall.id, 'board');
+  const theirs = await beeAgain.listItems(wall.id, 'board');
   for (const one of order.placeCard(mine, ink.id, 'done', 0)) await owner.moveItem(one.id, one);
-  for (const one of order.placeCard(theirs, letter.id, 'todo', 0)) await second.moveItem(one.id, one);
+  for (const one of order.placeCard(theirs, letter.id, 'todo', 0)) await beeAgain.moveItem(one.id, one);
   assert.deepEqual((await owner.listItems(wall.id, 'board')).map((one) => [one.title, one.lane]).sort(), [['INK', 'done'], ['LETTERS', 'todo']]);
 
   console.log('ok check-project-space: every role against every action, addresses, what may be written, the mock store, pictures, people and the board');
