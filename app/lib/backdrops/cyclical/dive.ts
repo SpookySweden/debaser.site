@@ -1549,7 +1549,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       const was = phase.now ?? now;
       // (Back from the chart, or a page that was hidden: as it was left in the first picture, and right by the next mark.)
       const passed = (every: number): boolean => SAME_FOR_ALL.on && now - was <= PHASE_EVERY && Math.floor(now / every) !== Math.floor(was / every);
-      phase.tick = now === was || !SAME_FOR_ALL.on ? phase.tick + 1 : 0;
+      phase.tick = now === was || !SAME_FOR_ALL.on ? phase.tick + 1 : now - was > PHASE_EVERY ? 1 : 0;
       phase.now = now;
       if (passed(AGE_EVERY) || (phase.tick > 0 && phase.tick % AGE_EVERY === 0)) rephase(state, values, env, passed(PHASE_EVERY) || phase.tick >= PHASE_EVERY);
       if (phase.tick >= PHASE_EVERY) phase.tick = 0;
