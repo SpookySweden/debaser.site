@@ -1,2 +1,4 @@
 // The light each depth is seen in (over.cjs): one law, the exposure alone goes by depth. `cut`: where the rope is enlarged, in the original and in ours.
-module.exports = { 3: { glow: 3, takes: 1, of: 1.5, sheath: 2, by: 3 }, 4: { glow: 3, takes: 1, of: 1.5, sheath: 1, by: 10 }, cut: { 3: [[177, 80, 120, 75], [135, 40, 120, 75]], 4: [[188, 72, 120, 75], [60, 100, 120, 75]] } };
+// glow 2: a gas shines by the square of how thick it lies (true). of: a slice so thick takes 1 - 1/e of what is behind it. sheath: so do the gas's skirts, a cell round it. hide: starlight is dimmed by hardly any of that.
+const law = { glow: 2, takes: 1, of: 1.5, sheath: 1, hide: 0.1 };
+module.exports = { 1: { ...law, by: 2 }, 2: { ...law, by: 2.5 }, 3: { ...law, by: 4 }, 4: { ...law, by: 11 }, 5: { ...law, by: 15 }, cut: { 1: [[100, 20, 120, 75], [132, 70, 120, 75]], 2: [[60, 70, 120, 75], [132, 70, 120, 75]], 3: [[177, 80, 120, 75], [132, 70, 120, 75]], 4: [[188, 72, 120, 75], [132, 70, 120, 75]], 5: [[120, 75, 120, 75], [132, 70, 120, 75]] } };
