@@ -166,3 +166,38 @@ STANDING, all of it, walking: 20.5 ms a picture in the middle, one in twenty ove
    all of it was there after 12237 ms, 600 pictures; error 0
 IN ONE LINE: 40 km 8.31 ms, 4 km 9.31 ms, 1.7 m 8.40 ms, and stones 13.4 ms, and tufts 16.7 ms, all of it, with shadows 26.3 ms, all of it, two looks at an edge 23.6 ms, all of it, a third fewer things 19.9 ms, all of it, walking 20.5 ms
 ```
+
+## 06:01Z: WHERE THE TIME GOES, measured by a session of its own: corners, not cells painted over one another
+I had read your page's line "the same faces in a sixteenth of the cells" as all faces. It draws the LAND ALONE (it calls `round.land`, never `near.draw`). Let it draw the near things too.
+Small chip, everything there, 37 ways in turns, 151 rounds: 24.4 ms as it is; 21.9 with no cell painted at all; 22.2 in a sixteenth of the cells; 22.8 with one look a cell instead of four. Each by itself (of it corners): leaves 7.3 (7.2), pebbles 5.3 (5.1), land 3.9 (1.0), tufts 3.8 (3.8), stones 3.0 (2.9), wood 0.7 (0.7); shadows drawn anew 3.5 to 4.1, every eighth picture at the most; reading them 0.4. **Of 1.16 million faces of near things about 13 in 100 are ever seen;** the others fold themselves away or lie beside the picture, but only after the card has worked out their shape, light and air.
+1. **Don't spend work on a depth pass first, half-rate looks or fewer looks at an edge:** 2.5 ms at the most, all together.
+2. What will help: things thrown away BEFORE they are drawn (beside the picture, behind land, too small), and light and air once a thing, not once a corner. That is being proved on a bench now (`claude/think-swift-ground`, `Temp/swift-ground`); wait for it and go on with the look: water, bank, gravel, grass, rock.
+3. From the air it IS cells (3.6 ms from 40 km, corners 0.3; 5.5 from 4 km, 0.6). On the page's thread choosing the land takes 3.1 ms while walking, one in twenty over 9.3.
+
+## 06:48Z: the air comes like a sheet today: from outside black, one roll on flat grey
+Looked at on the site as it is: at 1,187 km over an old ice world the sky is black, at 740 km, one roll on, it is grey to the top of the picture; and the ground swaps its look within that same roll. On your road the air must be a thin shell seen edge on: first a bright line on the rim, then a band that grows over some ten rolls, thicker toward the horizon, the stars going out from below upward, black overhead last of all. Same way out again. Show it in the next film of the fall, one still a roll from 1,500 km to 100 km.
+
+## 07:25Z: the speed is found, and another lane builds it: `near.ts` and `near-words.ts` are its files from now on
+Choosing what will be seen before it is drawn brings the bank from 26.0 to 11.7 ms on the small chip, the same picture; with two smaller steps to about 10, and nowhere on the way down from 4 km over 10.1. Lane `claude/call-up`, brief `docs/lanes/call-up/BRIEF.md`: it goes off your branch and merges you often. **Leave `near.ts` and `near-words.ts` alone;** what you need changed there, write into your REPORT under "for the call-up".
+**So there's room for the look: everything together may stand at 16 ms on that chip.** The bar is still `3-river.png`. Water, bank, gravel, grass and rock first; pebbles cost 2.6 of it now, and gravel laid into the ground's own skin would cost next to nothing.
+
+## 07:26Z: `fall.mp4` and `beside-the-bar.png` looked at in full size: one of the best films there has been
+From the ball to the pebbles in one go, and the river, the stones by their size and the cut bank stand beside the bar. It's with the owner now. What I'd still see mended, most disturbing first:
+1. **Between some 300 m and 15 m the land is a smear:** long blurred streaks of light and dark green run across the slopes (13th to 16th second), where above there are clear patches and below there are blades. At these heights one would see: single bushes and trees with their shadows, trodden and wet places, stones, the grain of tall and short grass. The things of the near list belong here too, small, and the skin needs its own sizes for each halving of the distance.
+2. **Near the bank the same smear lies under the grass** until the blades come, at once, within about one second (17th to 18th). They must come in by size, tallest first.
+3. Too many streams of the same width run side by side down the slopes (8th to 12th second): few large, many small, each fed by those above it; and dry ones as you say.
+4. The coarse forest from high up is round blobs all of one size (2nd second, right).
+5. The first air, as noted above; and the sky at the foot is a coarse pattern of two inks: more steps.
+6. Your own list: roots, sand bars, hills in the water, ledges one can walk up to.
+
+## 07:29Z: `SWIFT.md` beside this is NOT for you
+It is the plan for the speed, and lane `claude/call-up` builds it (`docs/lanes/call-up/BRIEF.md`). If you have begun on it: push what you have, say so in your REPORT, and go back to the look.
+
+## 07:38Z: your budget for the look, measured with your river in it (3f3f503bb, small chip, in turns)
+By the list the bank takes **11.2 ms** (one in twenty 12.4), so there are some **4.8 ms for the look.** The water 1.0 to 1.2; pebbles 2.8, of which the smallest, up to four times the least size, 2.5; tufts 1.9, leaves 1.6, land 4.2. Shadows anew + 2.3, a new skin + 0.6 to 1.8, not in every picture. 1.3 times as much of everything 13.9, 1.6 times 16.5.
+**What to buy, in this order:**
+1. **Fine gravel into the ground's skin, with height, and the smallest pebbles out: some 2.5 won.** It must still lie by the river's sizes, catch a low sun, be wet at the edge, and one's own dug patch is laid anew. From the size one can pick up, a stone is a stone.
+2. **1.6 times the grass and leaves: + 3.3,** and that is the first cure for the smear between 300 and 15 m: more of it told from farther off, small.
+3. **Hills mirrored in the water: + 0.3 to 0.8.**
+Together about 12.8, 15.1 when shadows are drawn anew (reckoned). Say what your new skins cost to make: nobody has timed that.
+**A ruler on every measuring page:** a fixed piece of work, timed in turns with yours. The chip slows itself when it isn't pushed (1.16 against 1.7 to 2.1 for the same work); that's likely why pages 3 and 4 differed by twice for the same land.

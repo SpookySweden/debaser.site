@@ -266,9 +266,11 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
 { // Turning at a pace just between two of the paces its rows are gone over at, quicker and slower by turns: every row is still gone over (every sixth was not, and stood there as level stripes: SHIPPER, 2026-12-24).
   const p = on(); p.camera = { ...p.camera, y: 0 }; p.settle(); let turn = 0; const face = () => { const [s, c] = [Math.sin(turn), Math.cos(turn)]; p.camera = { ...p.camera, fx: s, fz: c, rx: c, rz: -s }; };
   for (let k = 0; k < 90; k += 1) { turn += (k % 2 === 0 ? 0.42 : 0.56) / p.camera.focal; face(); p.draw(); }
-  const seen = p.px; p.draw(0.2); const whole = p.px; let [worst, lit] = [0, 0];
-  for (let y = 0; y < H; y += 1) { let [apart, all] = [0, 0]; for (let x = 0; x < W; x += 1) { const [a, b] = [seen[y * W + x], whole[y * W + x]]; if (a === 0 && b === 0) continue; all += 1; apart += Number((a === 0) !== (b === 0)); } if (all > 8) { lit += 1; worst = Math.max(worst, apart / all); } }
-  ok(lit > 30 && worst < 0.35, `turning between two paces for a second and a half, no row is left behind: in the worst of ${lit} rows ${(worst * 100).toFixed(0)}% of the cloud's cells are lit where it is not any more, or not yet (35 allowed)`);
+  const seen = p.px; p.draw(0.2); const whole = p.px, rows = []; let [worst, lit] = [0, 0];
+  for (let y = 0; y < H; y += 1) { let [apart, all] = [0, 0]; for (let x = 0; x < W; x += 1) { const [a, b] = [seen[y * W + x], whole[y * W + x]]; if (a === 0 && b === 0) continue; all += 1; apart += Number((a === 0) !== (b === 0)); } rows.push(all > 8 ? apart / all : -1); if (all > 8) { lit += 1; worst = Math.max(worst, apart / all); } }
+  // (A row left behind is one that is out of step with those beside it. Loose dots at a frayed edge come and go in every row alike as it turns: by how much a row was apart by itself, 35 allowed, those were counted too, and since the clouds' edges are veils, 2026-12-24, that came to 47.)
+  let lone = 0; for (let y = 2; y < rows.length - 2; y += 1) { const beside = [rows[y - 2], rows[y - 1], rows[y + 1], rows[y + 2]].filter((q) => q >= 0); if (rows[y] >= 0 && beside.length === 4) lone = Math.max(lone, rows[y] - [...beside].sort((a, b) => a - b)[2]); }
+  ok(lit > 30 && lone < 0.25, `turning between two paces for a second and a half, no row is left behind: of ${lit} rows none is more than ${(lone * 100).toFixed(0)}% of its cells out of step with those beside it (25 allowed; the worst by itself ${(worst * 100).toFixed(0)}%)`);
 }
 { // Off before both pictures for the way in are made: with the first of them there, from the right side, the cloud is a whole cloud all the way in, and no strip of an old picture from another side (cloud 284718271, 2026-12-25).
   // (Seen from one side; then you stand thirty of its sizes off on another; the helper answers so many times, then no more; and in you roll.)
