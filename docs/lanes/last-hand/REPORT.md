@@ -13,6 +13,8 @@
 - **Two pictures run together only without the helper threads** (ground and nebula bakes), whose work arrives when it likes. In the check they stay away. They don't touch the line that was changed.
 - **The site's other test for a card** (`probe` in `cyclical/gpu-gravity.ts`) takes a software card for a real one. Left as it is, as asked.
 - **Seen in passing, not looked into:** CYCLICAL OMEGA, some twelve steps after its start, gave no picture for the PHOTO action sent straight to its thread. That was so with the switch off as well. The photo claim is therefore proved on STARFIELDPLUS.
+- **Two older checks are red here, and just as red on main without this work:** `check-starfieldplus-descent` (the groundwork's pinned print) and `check-cyclical-dive` (a frame time over its 12 ms on this machine: 16.5 ms on main).
+- **Nothing was looked at on the live site,** and the whole suite was not run: only what this work can affect.
 
 ## What is there
 - `app/lib/backdrops/last-hand.ts`: the card's side. `show` lays a picture on the visible canvas; `lastHand(behind, land, front)` is the door.
@@ -30,6 +32,8 @@
 | PHOTO, a new size, a new theme | today's pictures and photos | last picture dropped: red |
 | No card; a software one; one that only its name gives away | today's way, no error | taken for a real one: red |
 | The door: sky, a flat triangle, a cloud | 193,800 cells, each one of the three | soft edges: 771 mixed cells |
+
+Besides: `npm run verify` passes. In the built site the card's side is a file of its own (3.7 KB), named only by the code that fetches it on demand. Of the 111 checks this work can affect 108 pass, the two above are red, and `check-build-trace` passed once there was a build to judge.
 
 ## What (c) would ask, should (b) be too dear
 A visible canvas that belongs to the card. Then:
