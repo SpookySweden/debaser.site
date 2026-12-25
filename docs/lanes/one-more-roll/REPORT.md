@@ -47,7 +47,7 @@ At a cycle of 10 minutes, 600 x 323: 1.02 to 3 cost 7.9 to 11.0 in the middle, 1
 - `Temp/check-omega-survey.cjs`, 133 claims.
 - **The film, picture by picture:** 0 leaps, no grain; it stands for 1.1 s, which is the map before the first roll.
 - `Temp/ONE-MORE-ROLL/drive.cjs`, the built page in Chrome on mock data: out, the line once, both buttons, W, ESC, no error; without the address none of its files. **The first roll waited 6.8 s there** (24 to 26 in the last report).
-- `npm run verify` here, and in a clean copy of the commit (`verify:clean`); Google's fonts by the repository's own stand-in.
+- `npm run verify` here, and in a clean copy of 7da67edfb (`verify:clean`; after it only this line); Google's fonts by the repository's own stand-in.
 
 ## Lines touched in the files into-the-rope and weave-page use
 - **`web-gather.ts`:** the head's words and `TOGETHER.reach` (no steps; the kernel can still take them); the last lines of `liesLent` (a list copied quicker, the same numbers).
