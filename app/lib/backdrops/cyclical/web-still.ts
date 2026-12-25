@@ -90,8 +90,8 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
         const its = leaves.get(piece.id);
         const before = leaves.get(pieces[i + 1]?.id ?? -1);
         if (its !== undefined && before !== undefined && its.held.leaves.some((it) => !it.joined)) join(its.held, before.held);
-        if (its !== undefined && woven[i] === 0) throwRound(its.held, into, piece, view, sharesOf(view.ahead, its.there), deep);
-        else if (its !== undefined) throwWoven(its.held, into, piece, view, goneAt(view.depth, woven[i]), sharesOf(view.ahead, its.there), deep);
+        if (its !== undefined && woven[i] === 0) throwRound(its.held, into, piece, view, sharesOf(view.ahead, its.there, view.depth), deep);
+        else if (its !== undefined) throwWoven(its.held, into, piece, view, goneAt(view.depth, woven[i]), sharesOf(view.ahead, its.there, view.depth), deep);
       });
       into.put(bright, off);
       for (let i = 0; i < off.length; i += 1) off[i] = bright[i * 4] > 0 ? off[i] / bright[i * 4] : 0.5;
