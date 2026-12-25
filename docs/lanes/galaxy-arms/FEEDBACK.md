@@ -50,3 +50,17 @@ In motion the disc no longer turns into another one: the dark clouds come up in 
 ## 25 December, 16:04Z: one real fault, before anything else: out of a grown galaxy into black
 On the way out the whole picture fades to black within a second at some 50,000 light-years from the sun one came from, and stays black: as if one had left the galaxy, but no map comes. To see it: `node Temp/arms/film.cjs <folder> --age grown --rolls 23` on `claude/galaxy-judge-1225` (abfa3f2ad), from 16.4 s on. The same galaxy ridden by `judge.cjs` (34 rolls in, 34 out, 12 pictures each) comes out as it should, and so does the young film. So it hangs on how one rolled.
 **What is different, and my suspicion (read, not proved):** on the way in the wheel took up another sun than the one begun with (the distance to the first stands still at 2,000 to 3,000 light-years). `wayBack` in `posts.ts` then takes up the first one again and sets the zoom to what it had; if that is farther out than the galaxy's own end, the engine lets one leave. Look there first, with the switch off as well.
+
+## 25 December, 16:07Z: one list, in order; it takes the place of the orders above
+**The suns' lane has ended. What is left of it is yours too** (`arms-suns.ts`, `arms-knots.ts`, their kernel `Temp/posts2/suns.c`; its REPORT.md first). Merge `claude/galaxy-suns` 08cce3c2e.
+**First the young galaxy, till it can be shown on the page:**
+1. Out of a grown galaxy into black (above).
+2. Join it in the page: `SUNS.in = sunsIn`; `?arms=1` through `armsAsked`, the way down with it; and `sunsReady(look)` once a picture while one is still outside, so that the suns are there in time.
+3. `HEART_HIGH = [0.3, 0.1]`.
+4. A third more small suns in places 3 to 5 (`LAW.small`, `many`): the black clouds look flat and empty where the aim has suns before them. Only as far as the time holds: the suns had 4.7 of their 5 ms at 600 x 323, the whole picture 15.8 of 18. Not tried here.
+5. The rose cloud of places 4 and 5 back to one great body; the colour step between disc and clouds; the violet plate for a quick hand (young 0, sun 174).
+**Then the old one.** Something to steer by in every place, and no two places alike:
+6. **Its dark clouds:** few, great and long, torn, before crowds of suns; brown-black, no blue in them. Your b2d087ae0 has the first of them (old 0, rolls 24 to 32): larger, and one near enough to pass in place 3.
+7. **Crowds and gaps by the galaxy's own flow:** the suns gather along its arms as the maps have them and thin out between, gaps a third of the picture wide, a stream of gold through the third place. Now their clumps come from a pattern of their own (`strong`), which reads as even sand.
+8. Its heart small, gold and seen; some ten great suns to choose from in place 4.
+**Proof stays as it is:** no more flashes and leaps than the dear truth and a tenth; 14 / 18 / 35 ms. Show 1 to 5 as soon as they are green; don't wait for the old one.
