@@ -21,6 +21,6 @@ export function deepFiles(): Promise<void> | null {
   return files.on;
 }
 
-/** The kinds of world whose rivers and coasts the ladder is made for. The others keep today's ground under COUNTRY: ice worlds (their tongues run on their own finer lines). */
-const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert']);
+/** The kinds of world the ladder is made for: all that have grown land (`pieces.ts` isGrown). */
+const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert', 'ice']);
 export const hasDeep = (w: World): boolean => GROWN.deep && KINDS.has(w.kind);
