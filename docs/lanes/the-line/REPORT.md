@@ -7,8 +7,17 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `main` | in |
 | `claude/choose-land` | **in** (6871cd558, the lane without the record's fifth step) |
 | `claude/land-record` | **waits**: at 944, 367 and 143 m the gorge's left wall is bare yellow where dark wood and rock stand in the line. Its files are in, its land is switched off (below) |
-| `claude/dig` | next |
+| `claude/dig` | **in** (87afffa7a) |
 | `claude/ball-and-map` | after it |
+
+## 2. Joined the dig (87afffa7a, READY)
+**Kept:** all ten views, to the cell: where nobody digs nothing has changed. **Better:** a stroke is in the very next picture, with its shadow; a tree falls when its ground is gone; water runs into a pit. **Worse:** nothing.
+
+**How it was joined**
+- **A trap, for whoever merges that branch elsewhere:** when it took `main` in, it kept `main`'s whole side of `globe.ts`, `read.ts` and `Temp/check-terrain-dusk-sea.cjs`. Merged plainly it takes 310 lines of the line's work out again without a word: the frost, the fire, the lands one stands on. Here those three files are the line's.
+- Choosing the land and the dig had both rewritten the same function. The choice stays the new one, and the hand hangs on it: a stroke wakes the choice (it changes how low and high a piece is), and every square and corner goes through the hand.
+- **Not proved, and dearer: the land's helpers while somebody digs.** A helper knows of no stroke, so from the first stroke on the page makes its land itself, as before there were helpers. On the site the page's source would then need the finer squares. To be built by whoever takes the dig to the site: tell the helpers the strokes (`hand.ts`, `helperOf`, has the sums already).
+- `Temp/round-ground/ways.cjs` draws the old ways past the dig's new numbers.
 
 ## 1. Joined `main` and choosing the land
 **Kept:** all ten views, to the cell: 0 of 100 cells changed in every row. **Better:** who turns sees nothing late, a walk makes 51 skins where it made 355, and the page's thread does a third to a half of its work (the lane's bench; the small chip hasn't timed it). **Worse:** nothing.
