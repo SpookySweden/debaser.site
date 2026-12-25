@@ -19,6 +19,7 @@ const waysFor = (ahead: readonly number[]): number[] => [0, 1, 2].sort((a, b) =>
 export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => Told } {
   const there = new Map<number, Warp & { ways: (Leaf[] | undefined)[] }>();
   let room: WeaveRoom | null = null;
+  let law: Law | null = null;
   return {
     warp: (warp) => void there.set(warp.ground.depth, { ...warp, ways: [] }),
     next: (asks) => {
@@ -29,7 +30,9 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
       const many = leaves.length;
       const ranks = [0, 1, 2].map((r) => leaves.filter(({ number, stands }) => rankOf(number, stands) <= r).length);
       if (asks.at >= many) return { ...asks, woven: null, many, ranks, ms: 0 };
-      room ??= newWeaveRoom(512);
+      // (A new cycle has other ripples: the old ones go with their kernel.)
+      if (room === null || law !== it.ground.law) room = newWeaveRoom(512);
+      law = it.ground.law;
       const woven = partsOf(room, gather(room, it.ground, leaves[asks.at]), many);
       return { ...asks, woven, many, ranks, ms: performance.now() - t0 };
     },

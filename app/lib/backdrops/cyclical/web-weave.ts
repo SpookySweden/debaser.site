@@ -10,7 +10,8 @@ import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
  * The sums are lane A's (`Temp/WEAVE-A/maker.cjs`, `door.cjs`), after lane C's (`Temp/WEAVE-C/cloth.py`).
  */
 type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'cut' | 'seated' | 'joined' | 'joinedstars' | 'glided' | 'sliced' | 'hazed' | 'starred', (...a: number[]) => number>;
-export type WeaveRoom = Omit<Room, 'run'> & { run: WeaveKernel };
+/** `stays`: what lies in it from one sheet to the next: the ripples, and room for the web's flow with the bricks last put there. */
+export type WeaveRoom = Omit<Room, 'run'> & { run: WeaveKernel; stays: { tiles: Map<Float32Array, number>; flow: { at: number; bricks: Int32Array } | null } };
 let code: WebAssembly.Module | null = null;
 export function newWeaveRoom(pages = 256): WeaveRoom {
   code ??= new WebAssembly.Module(Uint8Array.from(atob(WEAVE_KERNEL), (c) => c.charCodeAt(0)));
@@ -20,6 +21,7 @@ export function newWeaveRoom(pages = 256): WeaveRoom {
   let most = top;
   return {
     memory,
+    stays: { tiles: new Map(), flow: null },
     run: its,
     take: (bytes) => {
       const at = top;
@@ -46,8 +48,8 @@ export const putWhole = (room: WeaveRoom, list: ArrayLike<number>): number => {
   return at;
 };
 
-/** How it is gathered. `mesh`: a strip's squares at the end (picture widths; `early`: so much wider at the first step). `strip`: how wide a strip began (where the dots lie wider apart, by as much wider: such a leaf is pressed together as much); `lap`: what share of that two lie over one another. `fine`: how much stronger every finer tile of ripples is, `tame`: what lies thicker pulls by its logarithm. `calm`: ripples shorter than that are left out, by depth. */
-export const WEAVE = { mesh: 0.0018, early: 0.8, slack: 1.35, strip: 0.5, lap: 0.25, fine: 1.15, tame: 1.5, calm: [0.003, 0.003, 0.0018, 0, 0, 0], soft: 1.25, stick: 4, cool: 0.5 };
+/** How it is gathered. `mesh`: a strip's squares at the end (picture widths; `early`: so much wider at the first step). `strip`: how wide a strip began (where the dots lie wider apart, by as much wider: such a leaf is pressed together as much); `least`: so many squares each has at the least, on average; `fills`: its mesh has at the most so many squares to a dot; `lap`: what share of that two lie over one another. `fine`: how much stronger every finer tile of ripples is, `tame`: what lies thicker pulls by its logarithm. `calm`: ripples shorter than that are left out, by depth. */
+export const WEAVE = { mesh: 0.0018, early: 0.8, slack: 1.35, strip: 0.5, lap: 0.25, least: 60, fills: 5, fine: 1.15, tame: 1.5, calm: [0.003, 0.003, 0.0018, 0, 0, 0], soft: 1.25, stick: 4, cool: 0.5 };
 /** What the web hands a sheet: its finest run, the one round that (the same, where it is the block itself), and the law of its ripples. `ends`: how many of the steps lie before now. */
 export type Ground = { law: Law; near: Run; far: Run; gs: readonly number[]; /** The place it is all counted from, its picture's width (map widths). */ middle: V3; wide: number; depth: number };
 /** A gathered sheet: its dots, in squares: x y z heat, in picture widths from the ground's middle; and how they move, with what a dot weighs. */
@@ -78,12 +80,24 @@ const { side: SIDE } = LEAF;
 /** One sheet gathered. */
 export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide: P, depth }: Ground, leaf: Leaf): Sheet {
   const t0 = performance.now();
-  const { run, take } = room;
+  const { run, take, stays } = room;
+  // (What stays is put in once, below all else: so a small sheet doesn't cost as much to begin as a great one.)
+  const gap = leaf.step / LEAF.dots;
+  const holds = (k: number): boolean => k === 0 || TILE.cell(k) / P / gap >= 0.72;
+  for (let k = 0; holds(k); k += 1) {
+    const { slope } = tileAt(law, k);
+    if (!stays.tiles.has(slope)) stays.tiles.set(slope, put(room, slope));
+  }
+  if (stays.flow === null) {
+    const squares = near.dim[0] * near.dim[1] * near.dim[2] * 4;
+    stays.flow = { at: take(squares * 4), bricks: new Int32Array(0) };
+    floats(room).fill(0, stays.flow.at / 4, stays.flow.at / 4 + squares);
+  }
+  const flows = stays.flow;
   const start = room.mark();
   const F = (): Float32Array => floats(room);
   const { blocks: which, way, number, step: apart } = leaf;
   const [a, b] = waysOf(way);
-  const gap = apart / LEAF.dots;
   const unit = (c: number): number[] => [0, 1, 2].map((k) => (k === c ? 1 : 0));
   const [E1, E2, E3] = [a, b, way].map((c) => put(room, [...unit(c), 0]));
   // (Counted from the ground's middle, in picture widths: where the leaf's own first dot began.)
@@ -112,17 +126,15 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
   run.even(B0, blocks, put(room, first), DS, DT, put(room, new Float32Array(nt).fill(1)), at, go);
   // The ripples: every tile its dots can hold.
   const place = take(24);
-  for (let k = 0; k === 0 || TILE.cell(k) / P / gap >= 0.72; k += 1) {
+  for (let k = 0; holds(k); k += 1) {
     const { slope, tile } = tileAt(law, k);
-    const m = room.mark();
     const dots = tile.cell / P / gap;
-    const it = put(room, slope);
+    const it = stays.tiles.get(slope) as number;
     new Float64Array(room.memory.buffer, place, 3).set(mid);
     const calm = (WEAVE.calm[depth] * P) / tile.cell;
     let more = 1;
     for (let i = 0; i < k; i += 1) more *= WEAVE.fine;
     run.rippled(it, ...tile.dim, tile.cell, place, P, at, go, blocks, (law.amp / P) * more * (k > 0 ? Math.exp(-2 * calm * calm) : 1), dots > 24 ? 8 : dots > 12 ? 4 : dots > 6 ? 2 : 1, DS, DT);
-    room.back(m);
   }
   const boxOf = (r: Run, low: Low): [number, number] => {
     const c = low.cell / P;
@@ -134,19 +146,21 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
   /** The flow's bricks laid out on their mesh. */
   const flowIn = (r: Run, { flow }: Low): number => {
     if (flow === undefined || r.above === null) return 0;
-    const [nx, ny, nz] = r.dim;
-    const to = take(nx * ny * nz * 16);
+    const [nx, ny] = r.dim;
     const f = F();
-    f.fill(0, to / 4, to / 4 + nx * ny * nz * 4);
     const [bx, by] = [nx / 8, ny / 8];
-    flow.bricks.forEach((k, j) => {
+    const rows = (k: number, each: (at: number, q: number) => void): void => {
       const [x, y, z] = [(k % bx) * 8, (Math.floor(k / bx) % by) * 8, Math.floor(k / bx / by) * 8];
-      for (let q = 0; q < 64; q += 1) f.set(flow.at.subarray(j * 2048 + q * 32, j * 2048 + q * 32 + 32), to / 4 + (((z + (q >> 3)) * ny + y + (q & 7)) * nx + x) * 4);
-    });
-    return to;
+      for (let q = 0; q < 64; q += 1) each(flows.at / 4 + (((z + (q >> 3)) * ny + y + (q & 7)) * nx + x) * 4, q);
+    };
+    for (const k of flows.bricks) rows(k, (at) => f.fill(0, at, at + 32));
+    flow.bricks.forEach((k, j) => rows(k, (at, q) => f.set(flow.at.subarray(j * 2048 + q * 32, j * 2048 + q * 32 + 32), at)));
+    flows.bricks = flow.bricks;
+    return flows.at;
   };
   // The strips, side by side; where two lie over one another the squares of their shares sum to one.
-  const many = Math.max(1, Math.round((nt * gap) / (WEAVE.strip * apart)));
+  // (Never so many that one holds hardly anything: each costs a mesh of its own.)
+  const many = Math.max(1, Math.min(Math.round((nt * gap) / (WEAVE.strip * apart)), Math.ceil(blocks / WEAVE.least)));
   const step = nt / many;
   const half = (WEAVE.lap * step) / 2;
   const turn = (x: number): number => Math.max(0, Math.min(1, x));
@@ -190,7 +204,8 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
       const m1 = room.mark();
       run.spans(at, list, count, E1, E2, 0.003, lies);
       const [s0, s1, t1, t2] = F().slice(lies / 4, lies / 4 + 4);
-      const [cell, nx, ny] = meshOf(s1 - s0 + 2 * pad, t2 - t1 + 2 * pad, WEAVE.mesh * (1 + WEAVE.early * (1 - s / (steps - 1))));
+      const [ls, lt] = [s1 - s0 + 2 * pad, t2 - t1 + 2 * pad];
+      const [cell, nx, ny] = meshOf(ls, lt, Math.max(WEAVE.mesh * (1 + WEAVE.early * (1 - s / (steps - 1))), Math.sqrt((ls * lt) / (WEAVE.fills * count * SIDE * SIDE))));
       const q = nx * ny;
       const [m, re, im] = [0, 1, 2].map(() => take(q * 4));
       const f = take(q * 16);
