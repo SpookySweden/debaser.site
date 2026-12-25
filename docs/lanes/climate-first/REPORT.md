@@ -3,6 +3,14 @@
 ## The end of this lane
 What follows is decided and goes on in `claude/worlds-2`, which holds all of this branch's code (the last of it, f066e1b5, too). **Of what was asked here after the sheets were shown, only the ten lines below are done;** the frozen worlds, the streaks' lean, the crumbs of water and the true test are that lane's, and not begun here. All switches are off.
 
+### The last proof, on the final code
+- `Temp/check-climate-first.cjs`: 26 claims hold, 26 faults seen red. Types clean, lint without errors.
+- **Off is off:** besides that, the grown land and river nets of `temperate:3`, `desert:1` and `ocean:1` are the same bytes by the old code and by this one, with only the rain's switch on and with all the land's switches on.
+- **The land's drawer** (`check-round-ground`), claim by claim, one at a time: all hold but two, and both are red on the old code too, word for word: DOOR (it looks for a line `last-hand.ts` no longer has) and BEHIND 4/4 ("13.4 halvings behind, picture 185"). Run all at once on four cores the browser dies; that is this machine.
+- **It caught one of mine:** `makeAir` had got a seventh number of its own, and the bench already handed it one. Mended in 5d05ceb3, which `claude/worlds-2` has.
+- `check-omega-world-clock` and `check-terrain-bake2` were run again on it and pass.
+- Not done: nothing ran on the fleet, and nothing was looked at on the page itself.
+
 ### What dealing small planets would take (nothing changed)
 1. **Where:** one line in `universe.ts` `universeSteps`: `radius = 0.14 + ...`. 0.08 is an Earth, so today's smallest is 1.75 Earths wide.
 2. **How small:** by `airByCause`, of all 1,125 places where planets stand, a middling one 0.25 or 0.38 Earths wide has no air at any, 0.53 wide at 70 in 100, 0.7 at 26, 0.9 at none. So 0.02 to 0.06 (a quarter to three quarters of an Earth) gives dead ones, and thin air on the line between.
@@ -68,7 +76,7 @@ Measured with other work running beside, so the differences count and not the nu
 ### The switches, in the order I'd turn them on
 `seas` (alone, any time) · then `on`, `winds`, `storm` and `ice` together · `air` when the word comes. All off.
 
-**Proof:** `Temp/check-climate-first.cjs`: 26 claims, 26 faults planted and seen red. Types clean; lint without errors. Old checks run on this code: the ground's own (`check-starfield-terrain`), who lives where, ice, bake2, snow, ozone, lands together, eye, ground words, seeing, edit and its caches, turns, true colour, home arrival, clouds, storms, inside a storm, no hitch, reefs, dunes, dried sea, deltas: pass on it; the world clock and `bake2` passed before the last steps and were not run again. `check-terrain-shattered` and `-drowned-salt` hold in all but OTHERS, which was red before this lane with the same four worlds. Eight old planted faults pointed at lines that are written otherwise now, and are aimed anew.
+**Proof:** `Temp/check-climate-first.cjs`: 26 claims, 26 faults planted and seen red. Types clean; lint without errors. Old checks run on this code: the ground's own (`check-starfield-terrain`), who lives where, ice, bake2, snow, ozone, lands together, eye, ground words, seeing, edit and its caches, turns, true colour, home arrival, clouds, storms, inside a storm, no hitch, reefs, dunes, dried sea, deltas: pass; the world clock and `bake2` too. `check-terrain-shattered` and `-drowned-salt` hold in all but OTHERS, which was red before this lane with the same four worlds. Eight old planted faults pointed at lines that are written otherwise now, and are aimed anew.
 
 ## Push 3, FIFTY: clouds by the winds (`CLIMATE_FIRST.winds`), and one great storm (`CLIMATE_FIRST.storm`), both off
 **The sheet:** `pictures/fifty-clouds.png` (climate, seas, winds, storm on; air as dealt). Eight of them large: `pictures/clouds-large.png`. **9 of the fifty are kept worlds and can't change: 1 2 4 6 10 14 15 27 34.** Whoever counts how many are known again should know that.
