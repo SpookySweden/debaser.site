@@ -3,7 +3,7 @@
  * coarsest level says it by itself, and every level under it is dealt from it (`shares.ts`).
  *
  * WHAT IT READS. The whole world's grown land, its climate, the law of life, and the ball's REGION pieces (`pieces.ts`, level 1's own land, 96 of them and none where all is sea: a tenth of what COUNTRY costs). WORLD alone (133 km a cell) isn't
- * enough: who lives in a place hangs on how high it stands over its water, and at 133 km there are no valleys; told from WORLD the record was wrong in 8 to 9 of 100, twice as much as from REGION. The great rivers aren't on it either.
+ * enough: who lives in a place hangs on how high it stands over its water, and at 133 km there are no valleys; told from WORLD by the same way two worlds were off in 8 and 9 of 100, near twice as much as from REGION. The great rivers aren't on it either.
  *
  * HOW. At every sample of level 1: its height, by REGION's and by the hills COUNTRY will lay on it (the same noise, asked at the same place); then eight times the law of life, for the eighths of its ground from the lowest by the water to the
  * highest: how high each stands over its water, how high and how steep, was MEASURED on grown COUNTRY (`above-table.ts`), by what REGION says of the place. Level 0 is the sum of level 1. Its land and sea is COUNTRY's own coast, asked where the
@@ -13,9 +13,10 @@
  */
 import { snoise } from '../noise';
 import { facePoint } from '../tiles';
-import { ABOVE, LEANS } from './above-table';
+import { ABOVE, GUESS, LEANS } from './above-table';
 import { CORE, EDGE as MARGIN, KEEPS, ON, SIZE, nameOf, netAt, onFace, onNet, pieceAt, faceIn } from './ball';
 import { riversOf } from './deep';
+import { DX, DY } from './grid';
 import { smooth, strawOf, whiteWithin } from './leads';
 import { lives, type Water } from './life';
 import { UPS, pieceSteps, whole, type Land, type Piece, type WorldLand } from './pieces';
@@ -39,8 +40,8 @@ const STRONG = 0.32, STRONG_RANGE = 1.1, RIBS = 0.05, RIBS_RANGE = 0.15, SUNK = 
 
 /** One face as level 1 has it, GRID by GRID: how much of each land kind (LAND_KINDS a sample, of 65,535), the kind of water that fills a sample (0: land), and its middle height (metres; a by-product, no record hangs on it). */
 export type FaceAbove = { parts: Uint16Array; water: Uint8Array; h: Float32Array };
-/** What the measured sums are read by: the height (heights), how high over its water by REGION, how much of a range, the most water hard by (its logarithm), how steep and how hollow it lies among its neighbours. */
-export type ShapeAbove = { h: Float32Array; up: Float32Array; range: Float32Array; runs: Float32Array; steep: Float32Array; round: Float32Array; water: Uint8Array };
+/** What the measured sums are read by: the height (heights), how high over its water by REGION, how high over the nearest that COUNTRY would call a stream, how much of a range, its own water and the most hard by (logarithms), how steep and how hollow it lies among its neighbours. */
+export type ShapeAbove = { h: Float32Array; up: Float32Array; over: Float32Array; range: Float32Array; own: Float32Array; runs: Float32Array; steep: Float32Array; round: Float32Array; water: Uint8Array };
 
 /** Where level 1's sample (x, y) of a whole face lies: in the middle of its sixteen. */
 const place = (f: number, x: number, y: number, P: Float64Array): void => facePoint(f, -1 + (4 * x - 0.5) / 1024, -1 + (4 * y - 0.5) / 1024, P);
@@ -56,13 +57,32 @@ export function regionsAbove(land: Land, f: number): number[] {
   return out;
 }
 
+/** COUNTRY calls it a stream from so much water (`pieces.ts`: 390 over a sample's size squared), here in radians squared. */
+const STREAM = 390 * (2.35e-4 * 2.35e-4);
+/** How high each sample of a REGION piece stands over the stream its water comes to; where that lies outside the piece, by REGION's own word. */
+function overStreams(p: Piece): Float32Array {
+  const n = KEEPS * KEEPS, foot = new Float32Array(n).fill(NaN), way = new Int32Array(n);
+  for (let s = 0; s < n; s += 1) {
+    let c = s, many = 0, at = 0;
+    for (;;) {
+      if (!Number.isNaN(foot[c])) { at = foot[c]; break; }
+      const h = Math.max(0, p.h[c]), d = p.rec[c]; if (p.h[c] <= 0 || p.area[c] >= STREAM) { at = foot[c] = h; break; }
+      const x = d === 8 ? -1 : (c % KEEPS) + DX[d], y = d === 8 ? -1 : Math.floor(c / KEEPS) + DY[d]; if (x < 0 || y < 0 || x >= KEEPS || y >= KEEPS) { at = foot[c] = h - p.up[c] / UPS; break; }
+      way[many] = c; many += 1; c = y * KEEPS + x;
+    }
+    for (let k = 0; k < many; k += 1) foot[way[k]] = at;
+  }
+  for (let c = 0; c < n; c += 1) foot[c] = Math.max(0, p.h[c] - foot[c]);
+  return foot;
+}
+
 /** So near the sea's height COUNTRY's own coast is asked for; and so near its shore, at every second of COUNTRY's samples, as COUNTRY itself asks. */
-const COAST = 0.02;
+const COAST = 0.008;
 const SHORE = 0.004;
 /** The lie of a face's land. `leans`: `LEANS`, or nothing while it is being measured. */
 export function shapeAbove(land: Land, f: number, leans: readonly number[] = LEANS): ShapeAbove {
   const w = land.w, world = land.world as WorldLand, P = new Float64Array(3), field = (): Float32Array => new Float32Array(CELLS);
-  const out: ShapeAbove = { h: field(), up: field(), range: field(), runs: field(), steep: field(), round: field(), water: new Uint8Array(CELLS) }, { h, water } = out;
+  const out: ShapeAbove = { h: field(), up: field(), over: field(), range: field(), own: field(), runs: field(), steep: field(), round: field(), water: new Uint8Array(CELLS) }, { h, water } = out;
   const names = new Set(regionsAbove(land, f)); for (const n of names) if (!land.kept.has(n)) whole(pieceSteps(land, n));
   // (The world's own coast at every second sample of COUNTRY, three rows of it kept: neighbours ask for the same.)
   const LONG = 2 * GRID + 2, seen = new Float32Array(LONG * 3), rows = [-9, -9, -9];
@@ -80,7 +100,7 @@ export function shapeAbove(land: Land, f: number, leans: readonly number[] = LEA
   for (let J = 0; J < 4; J += 1) for (let I = 0; I < 4; I += 1) {
     const name = nameOf(1, f, I, J);
     if (!names.has(name)) { for (let y = 0; y < CORE; y += 1) { const o = (J * CORE + y) * GRID + I * CORE; water.fill(K.SEA, o, o + CORE); h.fill(-1, o, o + CORE); } continue; }
-    const p = land.kept.get(name) as Piece, H = p.h, U = p.up;
+    const p = land.kept.get(name) as Piece, H = p.h, U = p.up, over = overStreams(p);
     for (let y = 0; y < CORE; y += 1) for (let x = 0; x < CORE; x += 1) {
       // (A sample's sixteen have their middle an eighth of a REGION sample before its place.)
       const c = (y + MARGIN - 1) * KEEPS + x + MARGIN - 1, m = c + KEEPS + 1, X = I * CORE + x, Y = J * CORE + y, o = Y * GRID + X;
@@ -89,7 +109,8 @@ export function shapeAbove(land: Land, f: number, leans: readonly number[] = LEA
       place(f, X, Y, P); netAt(P[0], P[1], P[2]); const range = rangeOf(onNet(world.crest)), up = ((U[c] * 0.125 + U[c + 1] * 0.875) * 0.125 + (U[m - 1] * 0.125 + U[m] * 0.875) * 0.875) / UPS, low = Math.max(1e-4, g), fall = Math.hypot(H[m + 1] - H[m - 1], H[m + KEEPS] - H[m - KEEPS]) / 8;
       h[o] = Math.max(1e-4, low + hillsAt(w, P[0], P[1], P[2], 2, SIZE[2], low, up, STRONG + (STRONG_RANGE - STRONG) * range, fall * (RIBS + (RIBS_RANGE - RIBS) * range), SUNK * range));
       out.up[o] = up; out.range[o] = range;
-      if (range > 0) { let most = 0; for (let b = -KEEPS; b <= KEEPS; b += KEEPS) for (let a = -1; a <= 1; a += 1) most = Math.max(most, p.area[m + b + a]); out.runs[o] = Math.log(most * 1e5 + 1e-3); }
+      let most = 0, sum = 0; for (let b = -KEEPS; b <= KEEPS; b += KEEPS) for (let a = -1; a <= 1; a += 1) { most = Math.max(most, p.area[m + b + a]); sum += over[m + b + a]; }
+      out.runs[o] = Math.log(most * 1e5 + 1e-3); out.own[o] = Math.log(p.area[m] * 1e5 + 1e-3); out.over[o] = sum / 9;
     }
   }
   for (let y = 0; y < GRID; y += 1) for (let x = 0; x < GRID; x += 1) {
@@ -101,14 +122,28 @@ export function shapeAbove(land: Land, f: number, leans: readonly number[] = LEA
   return out;
 }
 
-/** THE MEASURED SUMS are read by how high over its water a place is by REGION, its height, how steep it lies (heights a sample of level 1) and how much it rains there; each by the nearest of these. */
-export const KNOTS: readonly (readonly number[])[] = [[0, 0.003, 0.007, 0.012, 0.02, 0.03, 0.045, 0.065, 0.1, 0.18], [0, 0.03, 0.15], [0, 0.008, 0.03, 0.07], [0, 0.08, 0.2, 0.45]];
+/** HOW MUCH OF A PLACE LIES LOW by its water, 0 to 1, as REGION lets one guess it: seven things it says of the place, each with nine numbers between which it is read (`GUESS`, measured), all added up. In this order: how high over its water, over the nearest stream, its height, how steep it lies (heights a sample of level 1), its rain, its own water, the most water hard by. */
+export const ASKS: readonly (readonly number[])[] = [[0, 0.0005, 0.004, 0.012, 0.027, 0.055, 0.11, 0.22, 0.45], [0, 0.0005, 0.0025, 0.007, 0.015, 0.03, 0.06, 0.13, 0.28], [0, 0.005, 0.015, 0.035, 0.07, 0.13, 0.24, 0.42, 0.75], [0, 0.0008, 0.0022, 0.0045, 0.008, 0.014, 0.025, 0.05, 0.1], [0, 0.02, 0.06, 0.12, 0.2, 0.32, 0.48, 0.7, 0.95], [-3.7, -2.5, -1.8, -1.2, -0.7, -0.1, 0.6, 1.6, 4.5], [-3, -1.3, -0.6, 0, 0.6, 1.2, 1.9, 4, 6.5]];
+/** For each of the seven the place among its numbers: into `to` (k, and how far on to the next). */
+export function asksAbove(shape: ShapeAbove, o: number, wet: number, to: Float64Array): void {
+  for (let n = 0; n < ASKS.length; n += 1) {
+    const A = ASKS[n], v = n === 0 ? shape.up[o] : n === 1 ? shape.over[o] : n === 2 ? shape.h[o] : n === 3 ? shape.steep[o] : n === 4 ? wet : n === 5 ? shape.own[o] : shape.runs[o];
+    let k = 0; while (k < A.length - 2 && v > A[k + 1]) k += 1; to[n] = k + Math.min(1, Math.max(0, (v - A[k]) / (A[k + 1] - A[k])));
+  }
+}
+const ASKED = new Float64Array(ASKS.length);
+export function lowAbove(shape: ShapeAbove, o: number, wet: number, guess: ArrayLike<number> = GUESS): number {
+  asksAbove(shape, o, wet, ASKED); let sum = 0; for (let n = 0; n < ASKS.length; n += 1) { const k = Math.min(ASKS[n].length - 2, Math.floor(ASKED[n])), t = ASKED[n] - k, a = n * ASKS[0].length + k; sum += guess[a] * (1 - t) + guess[a + 1] * t; }
+  return sum;
+}
+/** THE MEASURED SUMS are read by how much of a place lies low, its height, how steep it lies and how much it rains there; each by the nearest of these. */
+export const KNOTS: readonly (readonly number[])[] = [[0, 0.06, 0.13, 0.22, 0.32, 0.42, 0.54, 0.66, 0.78, 0.9], [0, 0.03, 0.15], [0, 0.008, 0.03, 0.07], [0, 0.08, 0.2, 0.45]];
 /** Each bin: eight times (an eighth of the ground each, by how high it stands over its water, the lowest first) that height (255: that or more), how much higher than the sample's middle it is, both in metres, and how steep, in ten thousandths; then how much of the ground is bare rock, bare soil, and a great river's flat, in ten thousandths. */
 export const EIGHTHS = 8;
 export const TELLS = 3 * EIGHTHS + 3;
 const nearest = (A: readonly number[], v: number): number => { let k = 0; while (k < A.length - 1 && v > (A[k] + A[k + 1]) / 2) k += 1; return k; };
 /** The line of the table a place reads: the bin it is nearest to. (Read evenly between its bins, a stream's bank and a ridge made two slopes, and a twentieth of the low ground was lost.) */
-export const binAbove = (up: number, h: number, steep: number, wet: number): number => ((nearest(KNOTS[3], wet) * KNOTS[2].length + nearest(KNOTS[2], steep)) * KNOTS[1].length + nearest(KNOTS[1], h)) * KNOTS[0].length + nearest(KNOTS[0], up);
+export const binAbove = (low: number, h: number, steep: number, wet: number): number => ((nearest(KNOTS[3], wet) * KNOTS[2].length + nearest(KNOTS[2], steep)) * KNOTS[1].length + nearest(KNOTS[1], h)) * KNOTS[0].length + nearest(KNOTS[0], low);
 
 const LOW: Water = { stream: 1, lake: 0, sea: 0, up: 0, run: () => 1, fp: 2 / 2048 };
 const ONE = new Float64Array(Q);
@@ -126,8 +161,8 @@ function lay(who: string, heat: number, rain: number, up: number, g: number, pat
   ONE[K.NEEDLE] += wood * needle; ONE[K.BROAD] += wood * (1 - needle); ONE[K.MEADOW] += left - wood;
 }
 
-/** A FACE TOLD, by itself: nothing of the other five is asked, so six threads can tell six. (`leans`, `table`, `shape`: for measuring only.) */
-export function tellFace(land: Land, f: number, table: ArrayLike<number> = ABOVE, leans: readonly number[] = LEANS, shape: ShapeAbove = shapeAbove(land, f, leans)): FaceAbove {
+/** A FACE TOLD, by itself: nothing of the other five is asked, so six threads can tell six. (`table`, `leans`, `guess`, `shape`: for measuring only.) */
+export function tellFace(land: Land, f: number, table: ArrayLike<number> = ABOVE, leans: readonly number[] = LEANS, guess: ArrayLike<number> = GUESS, shape: ShapeAbove = shapeAbove(land, f, leans)): FaceAbove {
   const { w } = land, { water } = shape, P = new Float64Array(3), parts = new Uint16Array(CELLS * Q), h = new Float32Array(CELLS);
   // (Warmth and rain change slowly: at every second sample, as COUNTRY's record asks them.)
   const S = GRID / 2 + 1, heat = new Float32Array(S * S), rain = new Float32Array(S * S);
@@ -138,11 +173,12 @@ export function tellFace(land: Land, f: number, table: ArrayLike<number> = ABOVE
     const o = y * GRID + x, tall = shape.h[o] * METRES; h[o] = tall; if (water[o] !== 0) continue;
     place(f, x, y, P); const px = P[0], py = P[1], pz = P[2], u = Math.max(0, x / 2 - 0.0625), v = Math.max(0, y / 2 - 0.0625), c = Math.floor(u), r = Math.floor(v), s = u - c, t = v - r, k = r * S + c;
     const warm = (heat[k] * (1 - s) + heat[k + 1] * s) * (1 - t) + (heat[k + S] * (1 - s) + heat[k + S + 1] * s) * t, wet = (rain[k] * (1 - s) + rain[k + 1] * s) * (1 - t) + (rain[k + S] * (1 - s) + rain[k + S + 1] * s) * t;
-    const at = binAbove(shape.up[o], shape.h[o], shape.steep[o], wet) * TELLS; let asks = false;
+    const at = binAbove(lowAbove(shape, o, wet, guess), shape.h[o], shape.steep[o], wet) * TELLS; let asks = false;
     for (let n = 0; n < EIGHTHS; n += 1) B[n] = warm - 0.0065 * Math.max(0, tall + table[at + n * 3 + 1]);
     const who = (n: number): string => { LOW.up = (table[at + n * 3] / METRES) * 8; return lives(w, px, py, pz, B[n], wet, table[at + n * 3 + 2] * times, LOW); };
-    // (Where the lowest eighth and the highest live alike, so do those between.)
-    WHO[0] = who(0); WHO[EIGHTHS - 1] = who(EIGHTHS - 1); for (let n = 1; n < EIGHTHS - 1; n += 1) WHO[n] = WHO[0] === WHO[EIGHTHS - 1] ? WHO[0] : who(n);
+    // (Where a lower eighth and a higher live alike, so do those between: halved till that is so.)
+    const between = (a: number, b: number): void => { if (WHO[a] === WHO[b]) { for (let n = a + 1; n < b; n += 1) WHO[n] = WHO[a]; return; } if (b - a < 2) return; const n = (a + b) >> 1; WHO[n] = who(n); between(a, n); between(n, b); };
+    WHO[0] = who(0); WHO[EIGHTHS - 1] = who(EIGHTHS - 1); between(0, EIGHTHS - 1);
     // (A patch of soil matters to woods and to where snow stays: on bare warm ground none is asked for.)
     for (let n = 0; n < EIGHTHS; n += 1) if (B[n] <= SNOWS + 5 || GROUND[WHO[n]] === undefined) asks = true;
     let patch = 0; if (asks) for (const q of HELD) patch += q.there * q.amp * snoise(hillNoise, px * q.f + 3.7 * q.o, py * q.f - 1.9 * q.o, pz * q.f + 0.6 * q.o);
