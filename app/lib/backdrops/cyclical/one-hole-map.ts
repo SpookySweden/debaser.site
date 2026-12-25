@@ -6,7 +6,7 @@ import { LIT_FROM } from './hole-look';
 import { FALL, fallFrom, H, LAST_SWALLOW, W, type Cycle, type HolePlaces } from './rails';
 import { discAcross } from './rim-look';
 import { add, begin, lay } from './one-hole-fast';
-import { anyLeft, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane } from './one-hole';
+import { anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane } from './one-hole';
 
 /**
  * ONE BLACK HOLE, on the map (the law of one hole: `one-hole.ts`; docs/lanes/one-hole/BRIEF.md): which holes there are at a moment, who has become one with
@@ -426,7 +426,8 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
   const { ax, ay, bx, by } = hole.plane;
   const [ringX, ringY] = [Math.sqrt(ax * ax + bx * bx), Math.sqrt(ay * ay + by * by)].map((v) => hole.r * roomAt(hole.r) * Math.max(2.4, 3.6 * v));
   const off = away > 0 && (-hole.x > ringX || hole.x - ask.w > ringX || -hole.y > ringY || hole.y - ask.h > ringY);
-  const beams = hole.r * 9.5;
+  // (Its beams go out along its axis alone: is their strip off the picture too, nothing it threw out can be on it.)
+  const dark = off && (away > hole.r * 9.5 || ((hole.pull == null || hole.still === true) && !beamsReach(hole, ask.w, ask.h)));
   // As many dots as a ring of its size has room for once it feeds well, and by what it has taken: little, a few; nothing for long, none.
   // (Counted over the longest a dot goes round: or, once it takes no more, each of the last ones would be given more and more dots.)
   let taken = 0;
@@ -451,7 +452,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
     }
     const fast = ask.near !== true && who.length > 0 && begin(own, MEAL, f * seconds, seconds, CLIP.w, CLIP.h);
     // (Its ring and its beams off the picture: only the last ones, still on their way, can be on it.)
-    for (let q = upTo(at, off && away > beams ? f - FALL * 0.5 : f - past); q < at.length && at[q] <= f + FALL; q += 1) {
+    for (let q = upTo(at, dark ? f - FALL * 0.5 : f - past); q < at.length && at[q] <= f + FALL; q += 1) {
       const t = at[q];
       if (off && beam[q] <= 0 && f - t > FALL * 0.5) continue;
       const i = who[q];
@@ -470,7 +471,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       const dy = fell[q * 2 + 1] * uy;
       const size = ask.size(i);
       // (Nor what never comes nearer to the picture than where it began.)
-      if (off && (beam[q] <= 0 || away > beams) && away > (Math.abs(dx) + Math.abs(dy)) * 1.2 + size + wide) continue;
+      if (off && (beam[q] <= 0 || dark) && away > (Math.abs(dx) + Math.abs(dy)) * 1.2 + size + wide) continue;
       if (fast) {
         add(i + 1, t * seconds, dx, dy, beam[q]);
         continue;
@@ -490,6 +491,14 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
     }
     if (fast) lay();
   }
+}
+/** Whether a picture `w` by `h` has a cell in the strip either way along a hole's axis where its beams can be: as far out and as wide as `thrown` ever puts a grain, and a cell more. */
+function beamsReach({ x, y, r, plane: p }: Hole, w: number, h: number): boolean {
+  const far = BEAM.far + 0.25 * (1 + BEAM.far * 0.12);
+  const wide = BEAM.foot + BEAM.wider * far + 0.12 / r;
+  const across = r * (Math.abs(p.ay * p.bz - p.az * p.by) * far + (Math.abs(p.ax) + Math.abs(p.bx)) * wide) + 1;
+  const up = r * (Math.abs(p.az * p.bx - p.ax * p.bz) * far + (Math.abs(p.ay) + Math.abs(p.by)) * wide) + 1;
+  return x + across >= 0 && x - across <= w && y + up >= 0 && y - up <= h;
 }
 /** A galaxy's three inks (heart, disc, arms) in the picture `ask` is of: worked out once for all the copies of its hole. */
 const INKS = { of: null as HolesAsk | null, is: new Map<number, [number, number, number]>() };
