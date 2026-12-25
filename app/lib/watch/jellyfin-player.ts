@@ -81,7 +81,8 @@ function asSubtitles(data: unknown): ServerSubtitles | null {
     const forced = one.forced === true;
     const sdh = one.sdh === true;
     const note = [sdh ? 'SDH' : '', forced ? 'FORCED' : '', picture ? 'PICTURE' : ''].filter(Boolean).join(' ');
-    tracks.push({ id: String(one.index), language, label: words(one.title, 120) || words(one.language, 40), auto: false, note, picture, forced, sdh });
+    // Its own title; with none, the server's word for a language the site can't read (a code we can name adds nothing).
+    tracks.push({ id: String(one.index), language, label: words(one.title, 120) || (language === null ? words(one.language, 40) : ''), auto: false, note, picture, forced, sdh });
   }
   tracks.sort((a, b) => rank(a) - rank(b));
   const series = words(said.series, 64);

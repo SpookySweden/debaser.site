@@ -392,7 +392,7 @@ export function SubsKey({
                       {track.language !== null ? <LanguageFlag tag={track.language} subtitles onBar={!on} /> : null}
                       <span>{subtitleName(track)}</span>
                       {/* A server's two in one language are told apart: SDH, FORCED, PICTURE, else the file's own title. */}
-                      {track.note ? <span>{track.note}</span> : track.picture !== undefined && tracks.filter((each) => subtitleName(each) === subtitleName(track)).length > 1 ? <span>{track.label.toUpperCase()}</span> : null}
+                      {track.note ? <span>{track.note}</span> : track.picture !== undefined && track.language !== null && track.label !== '' && tracks.filter((each) => subtitleName(each) === subtitleName(track)).length > 1 ? <span>{track.label.toUpperCase()}</span> : null}
                       {track.auto ? <span>AUTO</span> : null}
                     </>
                   )}
