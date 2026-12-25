@@ -9,13 +9,13 @@
  * Imports nothing of the terrain that runs: `planet.ts` reads this file for every height, and a file that led back to it would load in a ring and take the page down. The book itself
  * (`seas-book.ts`) is handed what it asks of the world for the same reason.
  */
+import { isRained } from '../by-cause';
 import type { World } from '../planet';
 
 /** The one switch. A world keeps what it was made with (`World.seas`). OFF: Luke sees a film first. */
 export const GROWN: { seas: boolean } = { seas: false };
 /** The kinds whose seas are judged: those with land of their own making. */
-const KINDS: ReadonlySet<World['kind']> = new Set(['temperate', 'ocean', 'desert']);
-export const canShrink = (w: World): boolean => w.hasSea && KINDS.has(w.kind);
+export const canShrink = (w: World): boolean => w.hasSea && isRained(w);
 
 /** The year's warmth (degrees, at the sea's height) and rain (0 to 1) at a place, by the climate of the OLD seas; and that climate made in small steps. Put here by `biome.ts` as it loads (it reads `planet.ts` while it does, so `planet.ts` can't import it). */
 export const CLIMATE_DOOR: { steps: ((w: World) => Generator<undefined, void>) | null; at: ((w: World, x: number, y: number, z: number) => readonly [heat: number, wet: number]) | null } = { steps: null, at: null };
