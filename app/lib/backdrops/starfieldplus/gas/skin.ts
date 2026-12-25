@@ -33,7 +33,7 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
   const A = curls[mipA], B = curls[mipB], C = curls[mipC], a = CURL >> mipA, b = CURL >> mipB, c = CURL >> mipC;
   const a1 = a / 64, b1 = b / 8, c1 = c;
   const ja = (Math.floor(y * a1 * 2.2) & (a - 1)) * a, jb = (Math.floor(y * b1 * 1.7 + 77) & (b - 1)) * b, jc = (Math.floor(y * c1 * 1.3 + 31) & (c - 1)) * c;
-  const ja2 = (Math.floor(y * a1 * 1.3 + a * 0.37) & (a - 1)) * a, jb2 = (Math.floor(y * b1 * 1.2 + b * 0.61) & (b - 1)) * b;
+  const ja2 = (Math.floor(y * a1 * 3.1 + a * 0.37) & (a - 1)) * a, jb2 = (Math.floor(y * b1 * 1.2 + b * 0.61) & (b - 1)) * b;
   for (let n = 0; n < many; n += 1) {
     const col = from + n;
     const x = (col + 0.5) * k - 0.5;
@@ -57,16 +57,19 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
     const torn = 0.55 + 0.45 * Math.max(0, 1 - Math.abs(ice - 120) / 130);
     // (And the great curls come in clumps, not all over.)
     const wild = 0.35 + 1.3 * Math.max(0, Math.min(1, (whirl2(cells, w, xi, yi) - 4) / 26));
-    const high = ice * 0.86 + 14 + (thread - 128) * 0.42 + (ay * 0.1 * wild + bx * 0.24 + cy * 0.12) * torn;
+    // (A great storm's edge is a wall: the air it turns away rises round it.)
+    const wall = whirl > 146 ? Math.max(0, 1 - Math.abs(whirl - 166) / 20) : 0;
+    const high = ice * 0.86 + 14 + wall * 46 + (thread - 128) * 0.42 + (ay * 0.1 * wild + bx * 0.24 + cy * 0.12) * torn;
     const o = at + ((col & mask) << 2);
     out[o] = high < 0 ? 0 : high > 255 ? 255 : high;
     const dirt = dust + (ax * 0.1 + by * 0.1) * wild + (thread - 128) * 0.2;
     out[o + 1] = dirt < 0 ? 0 : dirt > 255 ? 255 : dirt;
     const pd = (ja2 + (Math.floor(x * a1 + a * 0.5) & (a - 1))) * 2, pe = (jb2 + (Math.floor(x * b1 + b * 0.25) & (b - 1))) * 2;
-    const under = 128 + (A[pd] - 128) * 0.6 + (B[pe + 1] - 128) * 0.55 + cx * 0.2;
+    // (Gaps lie in streets, along the wind.)
+    const under = 128 + (A[pd] - 128) * 0.85 + (B[pe + 1] - 128) * 0.45 + cx * 0.15;
     out[o + 2] = under < 0 ? 0 : under > 255 ? 255 : under;
     // Thunder towers: where the air is torn open and whirls with the ball (a belt), in clumps; none in calm zones.
-    const tower = (B[pe] - 128) * 1.5 + (A[pd + 1] - 128) * 1.3 + cy * 0.1 - 118 - Math.max(0, whirl - 140) * 0.5 - Math.max(0, ice - 170) * 0.35;
+    const tower = (B[pe] - 128) * 1.5 + (A[pd + 1] - 128) * 1.3 + cy * 0.1 - 118 - Math.max(0, whirl - 176) * 0.8 - Math.max(0, ice - 170) * 0.35 + wall * 105;
     out[o + 3] = tower < 0 ? 0 : tower > 100 ? 255 : tower * 2.55;
   }
 }

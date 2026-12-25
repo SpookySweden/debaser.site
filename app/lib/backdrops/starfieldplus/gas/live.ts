@@ -11,7 +11,7 @@ import { drawGas, drawGasRing, type GasView } from './draw';
 import { type GasLook, gasOf } from './looks';
 import { skinOf } from './helper';
 import type { Skin } from './skin';
-import { DEEP, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart } from './way';
+import { DEEP, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
 
 type Known = { radius: number; look: GasLook; seed: number; turn: number; key: string };
 const known = new WeakMap<readonly StarSystem[], Map<number, Known | null>>();
@@ -118,11 +118,14 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
 function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView {
   const s = scratch, { n, mine, focal } = here;
   let [cx, cy, r] = [s.sx[n], s.sy[n], s.rad[n]];
-  let height = Math.sqrt(1 + (focal / r) ** 2) - 1;
+  let height = Math.sqrt(1 + (focal / r) ** 2) - 1, goes: number | undefined;
   const low = mine ? state.visit?.under : undefined;
   if (low !== undefined && low < 0.1) {
     // Nearer than SKYLINE: the height is the way's own, and the disc's top edge stays where the page has it.
     height = low;
+    // (`heightAt` turned round, the wheel's share of the way taken, and back.)
+    const visit = state.visit;
+    if (visit !== null) goes = heightAt(shareAt(low) * (visit.zoom / Math.max(1e-9, visit.shown)));
     const true_ = focal / Math.sqrt(Math.max(4e-5, (1 + low) ** 2 - 1));
     let [ex, ey] = [w / 2 - cx, h / 2 - cy];
     const el = Math.hypot(ex, ey) || 1;
@@ -155,7 +158,7 @@ function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView 
   }
   const two = here.second;
   return {
-    cx, cy, r, height, focal, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, clock: here.clock, still: here.still,
+    cx, cy, r, height, focal, ...(goes === undefined ? {} : { goes }), lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, clock: here.clock, still: here.still,
     sun: [1 - tint + (tint * sr) / most, 1 - tint + (tint * sg) / most, 1 - tint + (tint * sb) / most],
     ...(two === undefined ? {} : { two: { x: two.x, y: two.y, z: two.z, lit: two.lit2, sun: rgb(two.ink).map((c) => 0.5 + (0.5 * c) / 255) as [number, number, number] } }),
     ...(planet.ring ? { ring: [1.45, 2.3] as const } : {}), ...(moons.length > 0 ? { moons } : {}), ...(dye === undefined ? {} : { dye }),

@@ -12,6 +12,8 @@ export const SHARE_LEAST = 0.0025;
 
 /** The height over the clouds' middle top, in radii (under it: less than nothing), at a share `share` of SKYLINE's zoom. */
 export const heightAt = (share: number): number => (FROM + DEEP) * Math.max(SHARE_LEAST, Math.min(1, share)) - DEEP;
+/** The share of SKYLINE's zoom that puts the camera so high. */
+export const shareAt = (height: number): number => (height + DEEP) / (FROM + DEEP);
 /** How far down the decks one is: 0 over them, 1 where the light ends. */
 export const depthOf = (height: number): number => Math.min(1, Math.max(0, -height / DEEP));
 /** The nearest the rest of the page's camera (moons, stars, the ring's dots) comes: it can't look out from inside a ball. */

@@ -9,7 +9,7 @@ import { cosOf, sinOf, tanhOf } from '../../cyclical/hearth-sums';
 
 /** What a world's air is grown from. `turn`: how fast it turns against how big it is (1: as Jupiter); `seed`: its own number. */
 export type GasSeed = { readonly seed: number; readonly turn: number };
-/** The finished air, `GROWN.w` x `GROWN.h`, longitude across, north pole first; four numbers a square, 0 to 255: white ice (how high the cloud stands), brown dust, how it whirls (128: not), and the threads the wind has drawn (128: none). */
+/** The finished air, `GROWN.w` x `GROWN.h`, longitude across, north pole first; four numbers a square, 0 to 255: white ice (how high the cloud stands), brown dust, how much of a storm it is (over 128 one against the ball's turning), and the threads the wind has drawn (128: none). */
 export type GasAir = { readonly w: number; readonly h: number; readonly cells: Uint8Array; readonly belts: number };
 export const GROWN = { w: 1024, h: 512 };
 
@@ -60,7 +60,7 @@ class Ball {
     this.ts = new Float64Array(w / 2);
     for (let n = 0; n < w / 2; n += 1) [this.tc[n], this.ts[n]] = [cosOf((2 * PI * n) / w), sinOf((2 * PI * n) / w)];
     this.flip = new Uint16Array(w);
-    for (let n = 0, bits = Math.round(Math.log2(w)); n < w; n += 1) {
+    for (let n = 0, bits = (w === 256 ? 8 : w === 512 ? 9 : 10); n < w; n += 1) {
       let r = 0;
       for (let b = 0; b < bits; b += 1) if (n & (1 << b)) r |= 1 << (bits - 1 - b);
       this.flip[n] = r;
@@ -384,7 +384,15 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
   // Finest: the wind stands, and only draws out what it carries.
   const [fu, fv] = [finer(u, w, h), finer(v, w, h)];
   let [a, b] = [finer(ice, w, h), finer(dirt, w, h)];
-  const spin = finer(zeta.is, w, h), under = finer(psi, w, h);
+  // (How much each place's whirl is its own, over its belt's: a storm's mark.)
+  for (let j = 0; j < h; j += 1) {
+    let mean = 0;
+    for (let i = 0, at = j * w; i < w; i += 1, at += 1) mean += q[at];
+    mean /= w;
+    const north = (ball.sin[j] < 0 ? 1 : -1) / belts;
+    for (let i = 0, at = j * w; i < w; i += 1, at += 1) zeta.is[at] = (q[at] - mean) * north;
+  }
+  const own = finer(zeta.is, w, h);
   [w, h] = [w * 2, h * 2];
   for (let n = 0; n < fu.length; n += 1) { fu[n] *= 2; fv[n] *= 2; }
   const full = new Ball(w, h, 0);
@@ -416,7 +424,7 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
       const at = j * w + i;
       cells[at * 4] = put(a[at]);
       cells[at * 4 + 1] = put(b[at]);
-      cells[at * 4 + 2] = put(0.5 + ((spin[at] + hold * under[at]) / belts) * 0.1 * (full.sin[j] < 0 ? 1 : -1));
+      cells[at * 4 + 2] = put(0.5 + own[at] * 0.1);
       cells[at * 4 + 3] = put(0.5 + threads[at] * 0.3);
     }
   }
