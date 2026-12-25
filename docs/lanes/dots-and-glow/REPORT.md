@@ -64,7 +64,7 @@ heart's jet and a dying sun's cloud, which were there before. The rest is the hu
 - `check-starfieldplus`: a time limit, red three times and green once. It asks whether the dust light costs under 1 ms; that measure alone, on the code before this lane, says anything from -3.6 to 1.1. It touches nothing of this lane's.
 - `check-starfieldplus-grand` was red once with others at work, green twice alone. They ran before the last change to the dots (point 4 above); this lane's check and HEARTH's two ran again after it. **The whole suite was not run.**
 
-**Verify** in a fresh clone, with the newest main in: still running as this is written. (`npx next typegen` first.) With the glow off, as it is.
+**Verify** in a fresh clone, with the newest main in: green, and the site builds.(`npx next typegen` first.) With the glow off, as it is.
 
 ## Where I left the brief
 | Brief | Now | Why |
