@@ -7,6 +7,7 @@
  *   SAME     a piece is the same whoever asks for it, in whatever order, to the last bit; and the helpers' is the page's
  *   NAMES    a piece's name gives its place back, at every level, and a place its piece; the page (PIECE.md) and the code say the same numbers
  *   READ     the tiles read the ladder's land where it is in: its height, its river; and today's where it isn't
+ *   WANT     as one comes down the helpers ask for the ladder's pieces: coarse before fine, each after its parents, the nearest first, and with the switch off for none
  *   OFF      as it ships: nothing of it is loaded, and the land and its tiles are the branch's it began from, number for number
  *   node Temp/check-world-ladder.cjs [--only JOINTS,MEANS] [--plants]        side by side, about two minutes on four cores (--plants: one more)
  */
@@ -23,6 +24,7 @@ const PLANTS = [
   { red: 'SAME', what: 'a neighbour read that may not be there', at: [['grown/deep.ts', '  const cut = PAD - EDGE;\n', '  const cut = PAD - EDGE;\n  if ([...store.keys()].some((n) => n !== name && whereIs(n).l === l)) h[N * 90 + 90] += 0.01;\n']] },
   { red: 'NAMES', what: 'names that hold 4,096 pieces along a side', at: [['grown/ball.ts', 'const PLACES = 65536;', 'const PLACES = 4096;']] },
   { red: 'READ', what: "COUNTRY's river left where it was drawn", at: [['grown/deep-at.ts', 'if (t >= 0.5) riverAt(', 'if (t >= 5) riverAt(']] },
+  { red: 'WANT', what: 'the farthest first', at: [['grown/live.ts', 'whereIs(a).l - whereIs(b).l || (far.get(a) as number) - (far.get(b) as number) || a - b);\n}', 'whereIs(a).l - whereIs(b).l || (far.get(b) as number) - (far.get(a) as number) || a - b);\n}']] },
   { red: 'OFF', what: 'the ladder has a word though it is off', at: [['grown/ground.ts', '  RUNS.broad = 0;\n', '  RUNS.broad = 0;\n  UNDER[0] += 1e-6;\n']] },
 ];
 const say = (name, t) => console.log(`ok   ${name.padEnd(8)} ${t}`); const pct = (v) => `${(v * 100).toFixed(2)} %`;
@@ -60,6 +62,16 @@ const CLAIMS = {
         // (And a place far from every river of the ladder's is dry, though COUNTRY's line may run over it.)
         for (let y = 28; y < 132; y += 5) for (let x = 28; x < 132; x += 5) { let near = false; for (let k = 0; k < r.length && !near; k += 8) if (Math.hypot(r[k] - x, r[k + 1] - y) < 9) near = true; if (near || p.ground[y * 160 + x] !== 0) continue; L.ground.groundAt(W.land, ...X.placeOf(L, p.name, x, y), wide); if (U[16] <= 0 && U[0] > 0 && U[4] < Math.max(U[5], wide * L.TL.RIVER_LEAST)) { let own = false; const s = L.DEEP.riversOf(W.land, p.name, 40); for (let k = 0; k < s.length && !own; k += 8) if (Math.hypot(s[k] - x, s[k + 1] - y) < 3) own = true; if (!own) away += 1; } } } } }
     assert.ok(n > 1500 && rivers > 300 && high <= n * 0.01 && dry <= rivers * 0.01 && away === 0, `READ: of ${n} places ${high} have another height than the ladder's; of ${rivers} places on its rivers ${dry} are dry; ${away} are wet where none runs`); say('READ', `${n} places on three worlds as the tiles read them: ${high} not at the ladder's height; ${rivers} on its rivers, ${dry} dry; ${away} wet where none runs`);
+  },
+  WANT(plants) {
+    // Helpers of straw: each answers at once, with nothing but the name.
+    const go = (deep) => { const L = X.open({ plants, deep }); const W = X.world(L, 'temperate:3'), q = X.riverSpots(L, W.land, 1)[0]; let t = 0; const hand = L.live.makeLandHand(() => t), sent = []; const box = []; const raw = { postMessage: (m) => { if (m.type === 'land-grow') box.push(m); }, terminate() {}, onmessage: null }; hand.tap(raw).postMessage({ type: 'init', world: W.w }); L.TL.bakeHand.start = () => ({ alive: () => true, ready: () => true }); const wt = {};
+      const answer = () => { while (box.length > 0) { const m = box.shift(), land = hand.landOf(W.w); if (m.name >= 0) { for (const p of L.pieces.parentsOf(m.name)) assert.ok(land.kept.has(p) || land.deep?.has(p), `WANT: ${L.ball.NAMES[L.ball.whereIs(m.name).l]} asked for before its parents are in`); sent.push([m.name, high]); } raw.onmessage({ data: m.name < 0 ? { type: 'land-world', id: m.id, world: { ...W.land.world, mouths: null }, ms: 1 } : { type: 'land-piece', id: m.id, piece: { name: m.name }, ms: 1 } }); } };
+      let high = 3; for (let k = 0; k < 200; k += 1) { t += 100; hand.see(W.w, wt, { x: q[0], y: q[1], z: q[2], high }); answer(); } for (; high > 0.004; high *= 0.985) { t += 100; hand.see(W.w, wt, { x: q[0], y: q[1], z: q[2], high }); answer(); } for (let k = 0; k < 300; k += 1) { t += 100; hand.see(W.w, wt, { x: q[0], y: q[1], z: q[2], high }); answer(); } return { L, q, sent, hand, W }; };
+    const on = go(true), off = go(false); const { L, q, sent } = on, lev = (n) => L.ball.whereIs(n).l; assert.ok(off.sent.length > 5 && off.sent.every(([n]) => lev(n) <= 2) && off.hand.landOf(off.W.w).deep === undefined, 'WANT: with the switch off the ladder is asked for'); const by = [3, 4, 5, 6].map((l) => sent.filter(([n]) => lev(n) === l)); assert.ok(by.every((s) => s.length >= 4) && sent.every(([n]) => lev(n) <= L.live.DRAWN_TO), `WANT: ${by.map((s) => s.length)} asked for at the four levels a picture shows`);
+    // Among the first of each level is the piece he is over (near a joint it waits for more than one parent), and the levels begin one after another.
+    by.forEach((s, i) => assert.ok(s.slice(0, 4).some(([n]) => n === L.ball.pieceAt(3 + i, ...q)), `WANT: ${L.ball.NAMES[3 + i]} doesn't begin under him`)); const first = [3, 4, 5, 6].map((l) => sent.findIndex(([n]) => lev(n) === l)); assert.ok(first.every((v, i) => i === 0 || v > first[i - 1]), 'WANT: fine before coarse'); assert.ok((on.hand.landOf(on.W.w).deep?.size ?? 0) <= L.live.DEEP_MOST, 'WANT: too many kept');
+    say('WANT', `straight down from orbit: ${by.map((s, i) => `${s.length} ${L.ball.NAMES[3 + i]}`).join(', ')} asked for (the one under him among the first of each, from ${by.map((s) => `${Math.round(s[0][1] * 6371)}`).join(', ')} km up), each after its parents; with the switch off none`);
   },
   OFF(plants) {
     for (const [f, find] of [['deep-switch.ts', 'export const GROWN = { deep: false as boolean };']]) assert.ok(text(f).includes(find), `OFF: ${f} ships it on`); const loads = fs.readdirSync(GROWN).filter((f) => f.endsWith('.ts') && f !== 'deep-at.ts' && /^import (?!type)[^;]*from '\.\/(deep|deep-at)';/m.test(text(f))); assert.deepEqual(loads, [], `OFF: these load the ladder whatever its switch says: ${loads}`);

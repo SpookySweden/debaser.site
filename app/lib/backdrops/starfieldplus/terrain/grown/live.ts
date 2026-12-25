@@ -135,7 +135,8 @@ export function wantedAt(at: readonly [number, number, number], high: number, ro
   for (let l = 1; l <= most; l += 1) {
     if (high > HIGH[l]) break;
     // (Every piece that has a say anywhere in that round, its joints among them: asked at places closer together than two blends are wide.)
-    const r = ROUND[l] * round;
+    // (The ladder's no wider than what is seen: so many small ones would fill the memory of three threads.)
+    const r = ROUND[l] * (l > FINEST ? 1 : round);
     const step = Math.min(r / 2, (0.3 / ACROSS[l]));
     const many = Math.ceil(r / step);
     for (let v = -many; v <= many; v += 1) {
