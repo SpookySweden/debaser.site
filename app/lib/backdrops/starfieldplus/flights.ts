@@ -119,7 +119,7 @@ export const DAY_ASIDE = 0.62;
 const DAY_TURN = 0.45;
 
 /** The pitch that looks down the way the sun (`out` away, `sunward`) shines on a planet, from a little above it. */
-const dayPitch = (out: number): number => clampPitch(Math.max(-0.9, Math.min(0.9, Math.asin(Math.max(-1, Math.min(1, sunward.y / out))) * 0.85 - 0.16)));
+export const dayPitch = (out: number): number => clampPitch(Math.max(-0.9, Math.min(0.9, Math.asin(Math.max(-1, Math.min(1, sunward.y / out))) * 0.85 - 0.16)));
 
 /**
  * OMEGA: a planet is arrived at on its day side. The camera comes to rest between the planet and its sun, the sun behind it
