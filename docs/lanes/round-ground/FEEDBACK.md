@@ -210,3 +210,26 @@ Both together, walking: the land's part of the thread 5.8 -> 4.9 ms, one in twen
 Take them over from `claude/think-swift-ground`, `Temp/swift-ground/quick.cjs` (`digBlocks`, `unhiddenLean`); `quick.js` there is the test, bit for bit. 
 **Still dear after that:** a finer piece at 8 ms is half a picture. In the site a helper thread should make them; it is the same land wherever it is made.
 **Next to nothing, but every picture:** with the eye still, the choosing (3 to 4 ms) could be kept as it was; and `land()` asks `meshFor` seven times for every node where once would do. Not tried.
+
+## 08:46Z: the new fall looked at: the smear has become grain, the streams have sizes, the rim is a rim
+Much better at every height. What stands out now:
+1. **`claude/call-up` is READY (f6cd815c8): merge it now.** With it you've 4.8 ms to spend: more grass, bushes and trees told from farther off; that's what the land between 300 and 15 m still lacks (6th to 12th picture): it is grain of colour, not things standing there with shadows.
+2. As the water of the great rivers comes in (8th picture) they turn grey brown at the foot for a moment: bed before water. Water first.
+3. A bank of yellow dapple beside the river just before the blades (12th to 14th) is still the skin's pattern; its patches are far larger than the grass that takes its place.
+4. Then your own list (roots, sand bars, hills in the water, ledges).
+
+## 08:50Z: the owner has looked at the sheet of four (the bar; up the river; down the river; from above)
+1. **He likes the bar's sandy gradient:** the far bank there goes from water over gravel and coarse sand to pale fine sand and into the grass, broad and shallow. He guesses himself it may just be another place, and he's right: **that is the inside of a bend.** So it must come by the river's own law wherever a river bends: shallow and broad inside, sorted from coarse at the water to fine and pale above, damp and dark at the edge, first grass far up; cut and steep outside. Your two views show a nearly straight reach. Show a bend, from the inside and from the outside, beside the bar.
+2. **Up the river needs much better shadows:** a lane of its own builds them: `docs/lanes/ground-shadows/BRIEF.md`. Leave shadows and the light in the shade to it; it merges your newest often.
+3. **From above it reads messily** (17 m; he saw the film before your last one). The grain of fb2826c4a is better, but a view from above wants ORDER one can read: trees and bushes in groups where there's water and shelter, open meadow between, each with its shadow; wet ground darker, dry ridges paler, paths of water one can follow; no dark crumbs strewn evenly, and no pattern that is finer than what makes it. Take the views from 17, 60 and 200 m as pictures of their own and look at them as such: can one say in one second what is wood, meadow, rock, water?
+**So the order for you:** 3, then 1, then your own list.
+
+## 08:56Z: THE OWNER HAS JUDGED THE FALL. From now on you build the near ground only: up to about 160 m
+**The near ground is judged splendid; everything above it a step back from what there was:** another art style at every height (airbrushed blobs from far, even neon green with blue veins in the middle), and a geography that changes its mind (a flat plain turns into a gorge). The fault lies with the briefs, not with you: nobody gave you the looks for ball and map that he had already said yes to.
+A group of sessions makes the system for all heights now: one land, layers on one clock, a look for every height in one hand, and ways between them. Until its brief comes:
+1. **Don't change anything above some 160 m any more:** no new inks, no new grain there.
+2. **The bank and the valley are yours, and they're the bar for everything:** go on with bends (sand inside, cut bank outside), the view from 17 and 60 m that one can read, the merging of `claude/call-up`, and your own list.
+3. What you know about the drawer (skin, halvings, the rim, hand-over without a leap) will be needed: write in your REPORT in ten lines how a layer with a look of its own, handed over by a thing's size on the screen, could go into it.
+
+## 08:58Z: DON'T TAKE `digBlocks` (the quicker river's bed); if you have it, take it out
+It was handed on this morning as the same land to the last bit. That holds for single steps only: made from the top down by itself it breaks the river (some 82,000 of 193,800 cells wrong, green slabs over the water). `unhiddenLean` is right and stays. Any time you took with `digBlocks` on doesn't count. Word follows here when it is cured or withdrawn.
