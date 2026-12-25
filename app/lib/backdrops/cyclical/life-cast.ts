@@ -222,7 +222,7 @@ export function newLifeCaster(): LifeCaster {
       real(k, Math.cos(slide), Math.sin(slide), ...way);
       whole(moved ? 1 : 0);
       real(edge, moved ? (edge > 0 ? Math.cos(edge) : 2) : seen.full, moved ? 9 : seen.out);
-      real(CAST.gain * (view.light ?? 1) * (moved ? 1 : lightAt(minute)) * focal * focal * (1 / 65536) * (k / ROUND.radius) ** 2, CAST.dot, CAST.hide, view.third === undefined ? about * k : view.third * 0.75 * (view.haze ?? CAST.haze), view.from1 ?? far - about * k * 0.75, (view.budget ?? CAST.budget * Math.sqrt((w * h) / 193_800)) * (view.share ?? 1), spread, CAST.most);
+      real(CAST.gain * (view.light ?? 1) * lightAt(minute) * focal * focal * (1 / 65536) * (k / ROUND.radius) ** 2, CAST.dot, CAST.hide, view.third === undefined ? about * k : view.third * 0.75 * (view.haze ?? CAST.haze), view.from1 ?? far - about * k * 0.75, (view.budget ?? CAST.budget * Math.sqrt((w * h) / 193_800)) * (view.share ?? 1), spread, CAST.most);
       whole(rows, opens, worth, inked, glow, cool, mist, roll, table, INKS, PAINT.tones);
       real(PAINT.cap);
       view32.setUint32(o, ground, true);

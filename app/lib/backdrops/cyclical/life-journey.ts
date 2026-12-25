@@ -51,6 +51,8 @@ type Life = {
   rests: number;
   went: boolean;
   age: number;
+  /** There is a picture of out there that may stand once more. */
+  shown: boolean;
   from: string;
   picture: Uint32Array;
   chart: Chart;
@@ -61,7 +63,7 @@ type Life = {
   hot: { px: Uint32Array; of: string; age: number };
   dots: Dots;
 };
-const newLife = (): Life => ({ web: newLifeWeb(), sheet: newSheet(), pose: newPose(), to: 0, goes: 0, all: false, z: 0, into: 0, runs: 0, home: null, leaves: 0, held: false, spin: null, rests: 0, went: false, age: 0, from: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false, bars: null, hot: { px: new Uint32Array(0), of: '', age: 0 }, dots: { at: new Float32Array(0), ink: new Uint32Array(0), who: new Int32Array(0), own: new Float32Array(0), count: 0, worth: 1 } });
+const newLife = (): Life => ({ web: newLifeWeb(), sheet: newSheet(), pose: newPose(), to: 0, goes: 0, all: false, z: 0, into: 0, runs: 0, home: null, leaves: 0, held: false, spin: null, rests: 0, went: false, age: 0, shown: false, from: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false, bars: null, hot: { px: new Uint32Array(0), of: '', age: 0 }, dots: { at: new Float32Array(0), ink: new Uint32Array(0), who: new Int32Array(0), own: new Float32Array(0), count: 0, worth: 1 } });
 const LIVES = new WeakMap<OmegaState, Life>();
 /** For the checks. */
 export const lifeOf = (state: OmegaState): Life | undefined => LIVES.get(state);
@@ -94,7 +96,7 @@ function letGo(life: Life): void {
 function atHome(life: Life): void {
   if (away(life)) life.rests = 0;
   Object.assign(life.sheet, { w: 0, drawn: false, never: true });
-  Object.assign(life, { pose: newPose(), to: 0, goes: 0, all: false, z: 0, into: 0, runs: 0, home: null, leaves: 0, held: false, spin: null, waits: false, age: Infinity });
+  Object.assign(life, { pose: newPose(), to: 0, goes: 0, all: false, z: 0, into: 0, runs: 0, home: null, leaves: 0, held: false, spin: null, waits: false, age: 1e4, shown: false });
 }
 function goHome(life: Life, minute: number, still: boolean, far: number): void {
   if (still) return atHome(life);
@@ -393,12 +395,12 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     }
   }
   // (A cloth has just been taken in, which costs half a picture: the last one stands for this once.)
-  const taken = web.fresh && env.still !== true;
+  const taken = web.fresh && env.still !== true && life.age < 1e5 && life.shown;
   web.fresh = false;
-  if (due && taken) life.age = 1e6;
+  if (due && taken) life.age = 2e5;
   else if (due) {
     paint(state, life, values, palette, env);
-    life.age = 0;
+    Object.assign(life, { age: 0, shown: true });
   }
   pixels.set(life.picture);
   if (life.leaves === 0) return;

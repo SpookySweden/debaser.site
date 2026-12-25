@@ -1,6 +1,6 @@
 import { CAST, type LifeView } from './life-cast';
 import { fallenAt } from './life-dark';
-import { seenAt } from './life-look';
+import { lightAt, seenAt } from './life-look';
 import { eyeAt } from './web-paint';
 import { ease } from './web-ripples';
 
@@ -25,5 +25,5 @@ export function wayIn(z: number, minute: number, turn: number, tip: number): Lif
   const over = ease((z - 0.22) / 0.4);
   const { ahead } = eyeAt([0, 0, 0], 0, turn, tip, 1);
   const go = (a: number, b: number): number => a + (b - a) * over;
-  return { minute, turn, tip, per: 1, from: Math.PI - slide + off, slide, way: [-ahead[0], -ahead[1], -ahead[2]], lens: go(CAST.lens, WAY.lens), light: go(1, WAY.light), share: go(1, WAY.share), mist: go(CAST.mist, WAY.mist), haze: go(CAST.haze, WAY.haze) };
+  return { minute, turn, tip, per: 1, from: Math.PI - slide + off, slide, way: [-ahead[0], -ahead[1], -ahead[2]], lens: go(CAST.lens, WAY.lens), light: go(1, WAY.light / lightAt(minute)), share: go(1, WAY.share), mist: go(CAST.mist, WAY.mist), haze: go(CAST.haze, WAY.haze) };
 }
