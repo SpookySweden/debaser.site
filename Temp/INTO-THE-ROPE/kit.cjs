@@ -1,7 +1,7 @@
 /* What the benches of INTO THE ROPE share: a cycle's map at a minute, and the runs of the web about one of its galaxies, kept beside. */
 'use strict';
 const HK = require('../WEB-HAIRS/kit.cjs'), { lib, opt, Z, L, R, lawFor, keep } = HK, { ripples } = require('../WEB-DEPTH/kit.cjs'), Co = lib('cyclical/web-cloth.ts'), Ga = lib('cyclical/web-galaxies.ts');
-const n = Number(opt('n', 480)), minute = Number(opt('minute', 27)), grow = Number(opt('grow', 1)), W = 600, H = 323;
+const n = Number(opt('n', 480)), minute = Number(opt('minute', 27)), grow = Number(opt('grow', 2)), W = 600, H = 323;
 let room = null, law = null; const roomOf = () => (room ??= Z.newRoom(1024)), lawOf = () => (law ??= lawFor(n, roomOf()));
 const gs = () => Z.growths(Co.movesAt(minute, grow));
 const cycle = R.makeCycle(0, n), rails = R.stateAt(cycle, minute / 60);

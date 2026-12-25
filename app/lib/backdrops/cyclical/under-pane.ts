@@ -146,7 +146,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     const far = Math.max(Math.abs(shortest(middle[0] - patch.middle[0] - by[0], W)), Math.abs(shortest(middle[1] - patch.middle[1] - by[1], H)));
     if (far > (deep > k + 0.8 ? 0.5 : PANE.off) * wideOf(k)) return k === DEPTHS.first ? anew() : send({ depth: k, dot, at: middle, ...ends });
     // (Made for a neighbour, before the wheel took hold of this one: it hangs on this one's thread from here on. Far past a patch's own size the finer ones say where.)
-    if (patch.minute !== first.minute || (held && patch.pin !== dot && deep < k + 0.8)) return send({ depth: k, dot, at: middle, ...ends });
+    if (patch.minute !== first.minute || (held && patch.pin !== dot && deep < k + 0.8)) return k === DEPTHS.first ? anew() : send({ depth: k, dot, at: middle, ...ends });
   }
   if (true1 < 1.05) return;
   const next = following(near, minute, takes, HOUR.to) as UnderPatch | null;

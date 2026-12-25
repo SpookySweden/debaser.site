@@ -6,16 +6,17 @@ type V3 = readonly [number, number, number];
 const BLOCK = [1, 0.5, 0.5];
 const near = (v: number, span: number): number => v - span * Math.round(v / span);
 
-/** `middle`: of the squares; `many`: points to a piece of cloth; `bend`: where a point goes first (in place), and by how much at most. The whole block's goes round. */
-export function liesOf(run: Run, middle: V3, dim: readonly [number, number, number], cell: number, many: number, bend: ((p: Float64Array) => void) | null, most = 0): Lies {
+/** `middle`: of the squares; `many`: points to a piece of cloth; `bend`: where a point goes first (in place), and `before`: where the middle's own piece lies before that: the cloth is looked for about there. The whole block's goes round. */
+export function liesOf(run: Run, middle: V3, dim: readonly [number, number, number], cell: number, many: number, bend: ((p: Float64Array) => void) | null, before: V3 = middle): Lies {
   run.beside ??= besideOf(run.q);
   const { dots, r, beside, q } = run;
   const round = run.above === null;
   const [nx, ny, nz] = dim;
   const at = new Float32Array(nx * ny * nz);
   const from = [0, 1, 2].map((c) => middle[c] - (dim[c] * cell) / 2) as unknown as V3;
-  const half = dim.map((n) => (n * cell) / 2 + most + 2 * run.d);
-  const m = run.middle.map((v, c) => v - middle[c]);
+  // (The bend presses cloth together by a quarter at most: so much more of it may come in.)
+  const half = dim.map((n) => ((n * cell) / 2) * (bend === null ? 1 : 1.4) + 2 * run.d);
+  const m = run.middle.map((v, c) => v - before[c]);
   const rrr = r * r * r;
   const c = new Int32Array(8);
   const p = new Float64Array(3);
@@ -57,7 +58,7 @@ export function liesOf(run: Run, middle: V3, dim: readonly [number, number, numb
         const [g, h] = [box[12 + k] + (box[15 + k] - box[12 + k]) * u, box[18 + k] + (box[21 + k] - box[18 + k]) * u];
         const [lo, hi] = [e + (f - e) * v, g + (h - g) * v];
         const at1 = lo + (hi - lo) * w + dots[c[0] + k] + m[k];
-        p[k] = (round ? near(at1, BLOCK[k]) : at1) + middle[k];
+        p[k] = (round ? near(at1, BLOCK[k]) : at1) + before[k];
       }
       if (bend !== null) bend(p);
       const [X, Y, Z] = [(p[0] - from[0]) / cell - 0.5, (p[1] - from[1]) / cell - 0.5, (p[2] - from[2]) / cell - 0.5];

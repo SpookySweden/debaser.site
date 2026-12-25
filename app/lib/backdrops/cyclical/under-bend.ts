@@ -11,9 +11,11 @@ type V3 = readonly [number, number, number];
 export const BEND = {
   /** Nowhere is cloth drawn or pressed by more than this through all levels together; each level's own share of it. */
   steep: 0.25,
-  share: [0, 0.1, 0.12, 0.12, 0.12, 0.12] as readonly number[],
+  share: [0, 0.1, 0.11, 0.11, 0.11, 0.11] as readonly number[],
+  /** And at a level's own edges by no more than this. */
+  edges: 0.11,
   /** Looked for in so many rounds: how far off a thread may lie, and how wide the ways are run together, in cells of the depth's own picture (600 to its width). */
-  rounds: [[[9, 26], [7, 16], [5, 10], [4, 7]], [[26, 60], [22, 40], [16, 26], [11, 16], [8, 12]]] as readonly (readonly (readonly [number, number])[])[],
+  rounds: [[[18, 45], [13, 30], [9, 20], [6, 12], [4, 7]], [[26, 60], [22, 40], [16, 26], [11, 16], [8, 12]]] as readonly (readonly (readonly [number, number])[])[],
   /** The one steered at is brought all the way: what is left over for it goes with a hump about it, so many times as wide as that is long, and no narrower than so many cells. */
   pin: [13, 60] as readonly number[],
   /** The one steered at looks so many times farther, and thickness counts so many times more to it. */
@@ -121,7 +123,7 @@ function tamed({ way, nx, ny, cell, round }: Level, share: number): void {
   for (let turn = 0; turn < 400; turn += 1) {
     let hot = new Uint8Array(n);
     let any = false;
-    for (let i = 0; i < n; i += 1) if ((look === null || look[i] === 1) && (steep(e[i], i) > most || steep(s[i], i) > most)) {
+    for (let i = 0; i < n; i += 1) if ((look === null || look[i] === 1) && steep(e[i], i) + steep(s[i], i) > most) {
       any = true;
       hot[i] = hot[e[i]] = hot[s[i]] = 1;
     }
@@ -140,8 +142,22 @@ function tamed({ way, nx, ny, cell, round }: Level, share: number): void {
   }
   // (Never reached so far; if ever: less of all of it.)
   let worst = 0;
-  for (let i = 0; i < n; i += 1) worst = Math.max(worst, steep(e[i], i), steep(s[i], i));
+  for (let i = 0; i < n; i += 1) worst = Math.max(worst, steep(e[i], i) + steep(s[i], i));
   if (worst > most) for (let i = 0; i < way.length; i += 1) way[i] *= Math.sqrt(most / worst);
+}
+
+/** A long way that dies away towards a patch's rim, or with depth, is steep by that alone: then all of the level is made so much shorter that it isn't (`BEND.edges`). */
+function gentle({ way, nx, ny, cell, from, middle, deep, ball }: Level): void {
+  let worst = 0;
+  for (let i = 0; i < nx * ny; i += 1) {
+    const long = Math.sqrt(way[i * 3] * way[i * 3] + way[i * 3 + 1] * way[i * 3 + 1] + way[i * 3 + 2] * way[i * 3 + 2]);
+    worst = Math.max(worst, (1.5 * long) / deep);
+    if (ball <= 0) continue;
+    const [x, y] = [from[0] + (i % nx) * cell - middle[0], from[1] + Math.floor(i / nx) * cell - middle[1]];
+    const t = Math.max(0, Math.min(1, (Math.sqrt(x * x + y * y) / ball - 0.1) / 0.9));
+    worst = Math.max(worst, (long * 6 * t * (1 - t)) / (0.9 * ball));
+  }
+  if (worst > BEND.edges) for (let i = 0; i < way.length; i += 1) way[i] *= BEND.edges / worst;
 }
 
 /** One who looks for its thread: where the map has it (depth: what it was given, NaN: it takes its thread's), and how much it counts. */
@@ -279,9 +295,10 @@ export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: 
   const { nx, ny, cell, from, round } = level;
   const one = width / 600;
   const there = threadsIn(lies, leastOf(lies, share));
+  let thin: Threads | null = null;
   const threads = new Float64Array(seekers.length * 3).fill(NaN);
   const got = new Float64Array(3);
-  const deep = k === 1 ? 8 : 20;
+  const deep = k === 1 ? 12 : 20;
   for (const [far, wide] of BEND.rounds[k === 1 ? 0 : 1]) {
     const lists = [0, 1, 2, 3].map(() => new Float64Array(nx * ny));
     seekers.forEach(({ at, much, pin }, i) => {
@@ -294,7 +311,8 @@ export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: 
       }
       // (The one steered at looks farther, and more for a thick one: one goes all the way in along it.)
       const [wider, bold] = pin === true ? BEND.steered : [1, 1];
-      if (!threadBy(there, back, wider * far * one, wider * deep * one, got, bold)) return void threads.fill(NaN, i * 3, i * 3 + 3);
+      // (Nothing thick in reach: then a thinner one.)
+      if (!threadBy(there, back, wider * far * one, wider * deep * one, got, bold) && !(pin === true && !round && threadBy((thin ??= threadsIn(lies, leastOf(lies, 0.8))), back, wider * far * one, wider * deep * one, got, bold))) return void threads.fill(NaN, i * 3, i * 3 + 3);
       threads.set(got, i * 3);
       const way = [0, 1, 2].map((c) => (Number.isNaN(at[c]) ? 0 : at[c] - got[c]));
       if (round) for (const [c, span] of [[0, nx * cell], [1, ny * cell]]) way[c] -= span * Math.round(way[c] / span);
@@ -323,12 +341,14 @@ export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: 
       for (let turn = 0; turn < 6; turn += 1) {
         const now = [...its];
         bentBy(level, now);
-        const left = [0, 1, 2].map((c) => at[c] - now[c]);
+        const left = [0, 1, 2].map((c) => (Number.isNaN(at[c]) ? 0 : at[c] - now[c]));
+        if (round) for (const [c, span] of [[0, nx * cell], [1, ny * cell]]) left[c] -= span * Math.round(left[c] / span);
         const long = Math.sqrt(left[0] * left[0] + left[1] * left[1] + left[2] * left[2]);
         if (long < 0.3 * one) break;
         const hump = Math.max(BEND.pin[1] * one, BEND.pin[0] * long) * (1 + 0.4 * turn);
         for (let j = 0; j < nx * ny; j += 1) {
-          const [x, y] = [from[0] + (j % nx) * cell - its[0], from[1] + Math.floor(j / nx) * cell - its[1]];
+          let [x, y] = [from[0] + (j % nx) * cell - its[0], from[1] + Math.floor(j / nx) * cell - its[1]];
+          if (round) [x, y] = [x - nx * cell * Math.round(x / nx / cell), y - ny * cell * Math.round(y / ny / cell)];
           const part = Math.exp((-2 * (x * x + y * y)) / (hump * hump));
           for (let c = 0; c < 3; c += 1) level.way[j * 3 + c] += part * left[c];
         }
@@ -336,5 +356,6 @@ export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: 
       }
     });
   }
+  gentle(level);
   return { level, threads };
 }

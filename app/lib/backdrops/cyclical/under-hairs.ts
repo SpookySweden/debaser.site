@@ -1,4 +1,4 @@
-import { GROW_OUT, movesAt } from './web-cloth';
+import { GROW, movesAt } from './web-cloth';
 import { DEPTHS, HAIRS, strewn, wideOf, type Patch } from './web-hairs';
 import { bent, levelOf, softened, stoodOut, type Level, type Seeker } from './under-bend';
 import { liesOf } from './under-cloth';
@@ -111,17 +111,27 @@ function goesBy(run: Run, place: V3): V3 {
 }
 
 /** Level 1, the whole map's: and how deep each galaxy's thread lies, for those that aren't told a depth yet. */
-function wholeLevel(chain: Chain): void {
+function wholeLevel(chain: Chain, pin: number): void {
   const { map, on, whole } = chain;
   const cell = 1 / 512;
   const lies = liesOf(whole, [0.5, 0.25, 0], [512, 256, 32], cell, 6, null);
   const who: number[] = [];
   for (let i = 0; i < on.length; i += 1) if (on[i] === 1) who.push(i);
-  const seekers: Seeker[] = who.map((i) => ({ at: [map[i * 3], map[i * 3 + 1], map[i * 3 + 2]], much: 1 }));
-  const { level, threads } = levelOf(1, lies, seekers, { from: [0, 0], cell: 1 / 256, nx: 256, ny: 128, round: true, middle: [0.5, 0.25, 0], deep: 0.12, ball: 0 }, 1, 0.45);
+  // (The one steered at comes to its rope here already, gently and from far: a patch can't move cloth so far within its own rim. One that stands loose too, if there is a rope within reach; else it waits for its hair.)
+  if (on[pin] === 0) who.push(pin);
+  // (How deep its rope lies is free: the page lays the web in the plane one looks at.)
+  const was = map[pin * 3 + 2];
+  map[pin * 3 + 2] = NaN;
+  const seekers: Seeker[] = who.map((i) => ({ at: [map[i * 3], map[i * 3 + 1], map[i * 3 + 2]], much: i === pin ? 4 : 1, pin: i === pin }));
+  const { level, threads } = levelOf(1, lies, seekers, { from: [0, 0], cell: 1 / 256, nx: 256, ny: 128, round: true, middle: [0.5, 0.25, 0], deep: 0.5, ball: 0 }, 1, 0.45);
   chain.levels = [level];
+  if (on[pin] === 0 && !Number.isNaN(threads[(who.length - 1) * 3])) on[pin] = 1;
   const { depths } = chain;
-  if (depths === null) return;
+  const its = threads[who.indexOf(pin) * 3 + 2];
+  if (depths === null) {
+    map[pin * 3 + 2] = Number.isNaN(its) ? was : its;
+    return;
+  }
   // (A loose one lies as deep as the threads round it: on squares of a fiftieth of a map, run together.)
   const [nx, ny] = [50, 25];
   let [sum, all] = [new Float64Array(nx * ny), new Float64Array(nx * ny).fill(1e-9)];
@@ -146,7 +156,7 @@ export function makeUnder(): (asked: UnderAsked) => UnderPatch {
   let cycle: { key: string; law: Law; light: number } | null = null;
   let room: Room | null = null;
   let chain: Chain | null = null;
-  const top = (minute: number): number => movesAt(minute, GROW_OUT);
+  const top = (minute: number): number => movesAt(minute, GROW);
   return ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp }) => {
     const t0 = performance.now();
     room ??= newRoom(1024);
@@ -172,7 +182,7 @@ export function makeUnder(): (asked: UnderAsked) => UnderPatch {
       let asks = false;
       for (let i = 0; i < its.length && !asks; i += 3) asks = !Number.isNaN(its[i]) && Number.isNaN(its[i + 2]);
       chain = { minute, until, gs, whole: wholeRun(law, gs, HAIRS.whole, [HAIRS.whole, HAIRS.whole / 2, HAIRS.whole / 2], top(until)), map: its, on: onThreads(its), depths: asks ? new Float32Array(its.length / 3).fill(NaN) : null, levels: [], runs: [], pins: [] };
-      wholeLevel(chain);
+      wholeLevel(chain, pin);
       told = asks;
     }
     const its = chain;
@@ -231,7 +241,7 @@ function bentDots(dots: Float32Array, middle: V3, levels: readonly Level[]): Flo
 function newLevel({ levels, map, on }: Chain, run: Run, k: number, pin: number, at: V3, by: readonly [number, number]): Level {
   const wide = wideOf(k);
   const cell = wide / 384;
-  const laid = softened(softened(liesOf(run, at, [440, 260, 64], cell, 3, (p) => bent(levels, p), 0.02 * wide)));
+  const laid = softened(softened(liesOf(run, at, [440, 260, 64], cell, 3, (p) => bent(levels, p), unbent(levels, at))));
   // (First which rope: by how thick it is alone. Finer, and for one in a hollow from the start: which strand, by how far it stands out.)
   const lies = k === DEPTHS.first && on[pin] === 1 ? laid : stoodOut(laid);
   const seekers: Seeker[] = [];
@@ -243,5 +253,5 @@ function newLevel({ levels, map, on }: Chain, run: Run, k: number, pin: number, 
   }
   // (Nothing is left of it at the patch's own edge.)
   const ball = DEPTHS.ball * wide - Math.sqrt(by[0] * by[0] + by[1] * by[1]);
-  return levelOf(k, lies, seekers, { from: [at[0] - 0.7 * wide, at[1] - 0.7 * wide], cell: wide / 80, nx: 113, ny: 113, round: false, middle: at, deep: 0.9 * wide, ball: Math.max(0.3 * wide, ball) }, wide, 0.4).level;
+  return levelOf(k, lies, seekers, { from: [at[0] - 0.7 * wide, at[1] - 0.7 * wide], cell: wide / 80, nx: 113, ny: 113, round: false, middle: at, deep: 1.4 * wide, ball: Math.max(0.3 * wide, ball) }, wide, 0.4).level;
 }
