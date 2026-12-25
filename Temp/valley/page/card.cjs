@@ -3,13 +3,13 @@
 const { programs, ball } = require('./shaders.cjs'), { TILE, STONE, TUFT } = require('./lists.cjs');
 const SM = 2048;
 
-module.exports = function card(canvas, seed) {
+module.exports = function card(canvas, seed, W) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   if (!gl) return null;
   gl.getExtension('OES_texture_float_linear'); const halfs = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); void halfs;
   const name = (() => { const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); })(), clock = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   // ---- Programs, all sent off at once and asked for only when they are ready, so that nothing waits on them.
-  const P = {}, texts = programs(seed), late = gl.getExtension('KHR_parallel_shader_compile');
+  const P = {}, texts = programs(seed, W), late = gl.getExtension('KHR_parallel_shader_compile');
   for (const [k, [v, f]] of Object.entries(texts)) { const make = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, a = make(gl.VERTEX_SHADER, v), b = make(gl.FRAGMENT_SHADER, f), p = gl.createProgram(); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); P[k] = { p, a, b, u: null }; }
   const ready = () => { for (const [k, q] of Object.entries(P)) { if (q.u) continue; if (late && !gl.getProgramParameter(q.p, late.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) throw new Error(`${k}: ${gl.getShaderInfoLog(q.a) || ''}${gl.getShaderInfoLog(q.b) || ''}${gl.getProgramInfoLog(q.p) || ''}`); q.u = {}; const n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i += 1) { const s = gl.getActiveUniform(q.p, i).name.replace('[0]', ''); q.u[s] = gl.getUniformLocation(q.p, s); } } return true; };
 
@@ -71,9 +71,9 @@ module.exports = function card(canvas, seed) {
     on = P[k]; on.k = `${k}${light || ''}`; gl.useProgram(on.p);
     set.f3('uEye', ...e.at); set.f3('uRight', ...e.right); set.f3('uDown', ...e.down); set.f3('uAhead', ...e.ahead); set.f3('uSun', ...e.sun); const foc = (F.w / 2) / e.half; set.f4('uLens', 1 / e.half, (F.w / F.h) / e.half, e.near, foc); set.f1('uTime', e.time); set.f1('uTime2', e.time); set.f1('uMist', e.mist); set.f1('uCell', F.looks); set.f1('uWind', e.wind); set.i1('uMode', e.mode); set.f1('uLight', light); set.f1('uOver', e.over);
     for (const n of [0, 1]) set.f4(`uS${n}`, ...e.squares[n]); set.f3('uSU', ...e.su); set.f3('uSV', ...e.sv);
-    set.f4('uLand', ...e.land); set.f3('uSunInk', ...e.sunInk); set.f3('uSkyInk', ...e.skyInk); set.f4('uGlow', e.sunK * (e.plant ? 0.75 : 1), e.skyK * (e.plant ? 0.75 : 1), e.far, e.day);
+    set.f4('uLand', ...e.land); set.f3('uSunInk', ...e.sunInk); set.f3('uSunInk2', ...e.sunInk); set.f3('uSkyInk', ...e.skyInk); set.f4('uGlow', e.sunK * (e.plant ? 0.75 : 1), e.skyK * (e.plant ? 0.75 : 1), e.far, e.day);
     for (const u of units) set.i1(u, UNIT[u]); set.i1('uUnder', 14); set.i1('uPic', 14); set.i1('uDepth', 15); set.f2('uSize', F.w, F.h); set.i1('uLooks', F.looks); set.f2('uCells', F.W, F.H);
-    const s = e.sky; if (on.u.uSkyK) { set.f4('uSkyK', ...s.k); set.f3('uTopInk', ...s.top); set.f3('uLowInk', ...s.low); set.f3('uDusk', ...s.dusk); set.f4('uCore', ...s.core); gl.uniform3fv(on.u.uRamp, s.ramp); }
+    const s = e.sky; if (on.u.uSkyK) { set.f4('uSkyK', ...s.k); set.f3('uTopInk', ...s.top); set.f3('uLowInk', ...s.low); set.f3('uDusk', ...s.dusk); set.f4('uCore', ...s.core); gl.uniform3fv(on.u.uRamp, s.ramp); } if (on.u.uPlanet && s.planet) set.f4('uPlanet', ...s.planet);
     if (on.u.uV12) gl.uniform3fv(on.u.uV12, v12); set.f2('uFull', ...e.full);
   }
   const counts = { draws: 0, tris: 0, by: {} }, tri = (n, many = 1) => { counts.draws += 1; counts.tris += (n / 3) * many; const b = counts.by[on.k] ??= [0, 0]; b[0] += 1; b[1] += Math.round((n / 3) * many); };

@@ -1,6 +1,6 @@
 // ONE VALLEY, made the quick way: make.cjs' own causes in make.cjs' own order, its long sums done by quick/sums.c. make.cjs says what is done and why; this says it again for speed, and law.cjs asks that the two make the
 // same valley to the last bit. Whoever changes one changes the other.
-const { sq, rnd, clamp, smooth, lerp, noise, line } = require('../num.cjs'), { bedsOf, soften, pace, WIDE, WD, FINE } = require('../make.cjs'), CODE = require('./sums.wasm.cjs');
+const { sq, rnd, clamp, smooth, lerp, noise, line } = require('../num.cjs'), { ended, evenLevel, bedsOf, soften, pace, WIDE, WD, FINE } = require('../make.cjs'), CODE = require('./sums.wasm.cjs'), { HOME } = require('../worlds.cjs'), other = require('../other.cjs');
 const HALF = 512, HD = 24, MID = 1280, MD = 2;
 /** The sums, and room to put their numbers in: `at` where a row lies (for them), `a` the row itself (for us). Room is asked for in one go, for a row's own view goes stale when the room grows. */
 function sums() {
@@ -8,10 +8,11 @@ function sums() {
   const row = (T) => (count) => { const at = X.room(count * T.BYTES_PER_ELEMENT); const a = new T(X.memory.buffer, at, count); a.fill(0); return { at, a }; }, was = X.memory.buffer.byteLength, K = { X, f32: row(Float32Array), f64: row(Float64Array), i32: row(Int32Array), u8: row(Uint8Array), here: () => X.mark(), back: (at) => { X.back(at); if (X.memory.buffer.byteLength !== was) throw new Error('more room was asked for than there is'); } };
   K.put = (A) => { const r = row(A.constructor)(A.length); r.a.set(A); return r; }; return K;
 }
-function make(seed = 1, say = () => {}) {
+function make(seed = 1, say = () => {}, W = HOME) {
+  if (W.struck) return ended(other.struck(seed, W, say), W);
   let was = performance.now();
   const took = {}, tick = (name) => { const now = performance.now(); took[name] = Math.round(now - was); say(`${name}: ${took[name]} ms`); was = now; };
-  const rock = bedsOf(seed), K = sums(), X = K.X;
+  const rock = bedsOf(seed), K = sums(), X = K.X; X.knobs(W.cuts, W.stands);
 
   // 1. THE WIDE LAND.
   const span = WIDE * WD, n = WIDE, cell = WD, tx = rock.tx, ty = rock.ty, beds = K.put(Float64Array.from(rock.beds.flatMap((b) => [b.from, b.to, b.hard]))), count = rock.beds.length;
@@ -23,11 +24,11 @@ function make(seed = 1, say = () => {}) {
     X.manies(t1.at, N, 0, 0, c, 2600, seed + 5, 5); for (let k = 0; k < N * N; k += 1) { const y = ((k / N) | 0) * c; h.a[k] = 12 + y * 0.004 + 14 * t1.a[k]; }
     X.manies(t1.at, N, 0, 0, c, 3400, seed + 9, 3); for (let k = 0; k < N * N; k += 1) { const y = ((k / N) | 0) * c; lift.a[k] = 38 * (1 + 0.75 * t1.a[k]) * smooth((y / span) * 6 + 0.15); }
     F2.open.a.fill(1, 0, N);
-    for (let t = 0; t < 90; t += 1) { F2.again(h); F2.gather(c); net.told(h, F2.stone); F2.creep(h, 5, 0.16); X.soften(F2.soft.at, F2.steep.at, F2.area.at, F2.stone.at, N * N, 3e4, 1.6, 0.6, 0.5); X.wear(F2.order.at, F2.to.at, F2.full.at, h.at, F2.area.at, N, c, 0.12, lift.at, F2.soft.at, F2.steep.at, 0, 0); }
+    for (let t = 0; t < 90; t += 1) { F2.again(h); F2.gather(c); net.told(h, F2.stone); F2.creep(h, 5, 0.16); X.soften(F2.soft.at, F2.steep.at, F2.area.at, F2.stone.at, N * N, 3e4 * W.sheds, 1.6, 0.6, 0.5); X.wear(F2.order.at, F2.to.at, F2.full.at, h.at, F2.area.at, N, c, 0.12, lift.at, F2.soft.at, F2.steep.at, 0, 0); }
     tick('the wide land, 24 m');
     const liftW = K.f32(n * n), t2 = K.f64(n * n); X.spread(h.at, N, hW.at, n); X.spread(lift.at, N, liftW.at, n); X.manies(t2.at, n, 0, 0, 1, 9, seed + 13, 3); for (let k = 0; k < n * n; k += 1) hW.a[k] += 3 * t2.a[k];
     FW.open.a.fill(1, 0, n);
-    for (let t = 0; t < 9; t += 1) { FW.again(hW); FW.gather(WD); netW.told(hW, FW.stone); FW.creep(hW, 14, 0.16); X.soften(FW.soft.at, FW.steep.at, FW.area.at, FW.stone.at, n * n, 3e4, 1.6, 0.62, 0.9); X.wear(FW.order.at, FW.to.at, FW.full.at, hW.at, FW.area.at, n, WD, 0.1, liftW.at, FW.soft.at, FW.steep.at, 0, 0); }
+    for (let t = 0; t < 9; t += 1) { FW.again(hW); FW.gather(WD); netW.told(hW, FW.stone); FW.creep(hW, 14, 0.16); X.soften(FW.soft.at, FW.steep.at, FW.area.at, FW.stone.at, n * n, 3e4 * W.sheds, 1.6, 0.62, 0.9); X.wear(FW.order.at, FW.to.at, FW.full.at, hW.at, FW.area.at, n, WD, 0.1, liftW.at, FW.soft.at, FW.steep.at, 0, 0); }
     K.back(from); void from;
   }
   if (globalThis.TEST) globalThis.TEST('wide', hW.a);
@@ -66,7 +67,8 @@ function make(seed = 1, say = () => {}) {
   /** The floor: no higher than the river there and a little rise away from it. */
   const plane = (H, m, c, x0, y0, P, down) => { const from = K.here(), p = K.put(Float64Array.from(P.flatMap((v) => [v[0], v[1], v[3], wideAt(v)]))), low = K.f32(m * m); X.plane(H.at, m, c, x0, y0, p.at, P.length, down, low.at); K.back(from); };
   for (const P of [main, ...others]) plane(hW, n, WD, -ox, -oy, P, 0);
-  for (let t = 0; t < 2; t += 1) { FW.again(hW); netW.told(hW, null, FW.soft); for (let k = 0; k < n * n; k += 1) FW.steep.a[k] = 0.62 + 0.8 * FW.soft.a[k]; X.wear(FW.order.at, FW.to.at, FW.full.at, hW.at, FW.area.at, n, WD, 0, 0, 0, FW.steep.at, 0, 0); }
+  if (W.frozen) other.trough(hW.a, n, WD, -ox, -oy, [main, ...others], W);
+  for (let t = 0; t < 2; t += 1) { FW.again(hW); netW.told(hW, null, FW.soft); for (let k = 0; k < n * n; k += 1) FW.steep.a[k] = 0.62 + 0.8 * W.stands * FW.soft.a[k]; X.wear(FW.order.at, FW.to.at, FW.full.at, hW.at, FW.area.at, n, WD, 0, 0, 0, FW.steep.at, 0, 0); }
   tick('the rivers and their floors');
 
   // 4. THE VALLEY'S ROCK, 2 m a column: the same land, rougher, worn again where the small waters run; a hard bed stands as a face, soft stone lies back.
@@ -78,7 +80,7 @@ function make(seed = 1, say = () => {}) {
   const bring = new Map();
   for (let k = 0; k < n * n; k += 1) { const t = Fx.to[k]; const px = (k % n) * WD - ox, py = ((k / n) | 0) * WD - oy, qx = (t % n) * WD - ox, qy = ((t / n) | 0) * WD - oy; const H2 = FINE / 2 - 4; if (Math.max(Math.abs(px), Math.abs(py)) > H2 && Math.max(Math.abs(qx), Math.abs(qy)) <= H2) { const q = Math.round((qy - x0) / MD) * m + Math.round((qx - x0) / MD); bring.set(q, (bring.get(q) ?? 0) + area[k]); } }
   const brought = (a) => { for (const [q, v] of bring) a[q] += v; };
-  for (let t = 0; t < 7; t += 1) { if (t < 6) FMx.again(midA); else FMx.run(midA); FMx.gather(MD, brought); netM.told(midA, FMx.stone); X.soften(FMx.soft.at, FMx.steep.at, FMx.area.at, FMx.stone.at, m * m, 5e3, 2.2, 0, 0); X.wear(FMx.order.at, FMx.to.at, FMx.full.at, midA.at, FMx.area.at, m, MD, 0.06, 0, FMx.soft.at, 0, 1e9, fixedM.at); plane(midA, m, MD, x0, x0, reach, 3.2); FMx.creep(midA, 26, 0.045, MD); }
+  for (let t = 0; t < 7; t += 1) { if (t < 6) FMx.again(midA); else FMx.run(midA); FMx.gather(MD, brought); netM.told(midA, FMx.stone); X.soften(FMx.soft.at, FMx.steep.at, FMx.area.at, FMx.stone.at, m * m, 5e3 * W.sheds, 2.2, 0, 0); X.wear(FMx.order.at, FMx.to.at, FMx.full.at, midA.at, FMx.area.at, m, MD, 0.06, 0, FMx.soft.at, 0, 1e9, fixedM.at); plane(midA, m, MD, x0, x0, reach, 3.2); FMx.creep(midA, 26, 0.045, MD); }
   for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) { const k = j * m + i, rim = smooth((Math.min(i, j, m - 1 - i, m - 1 - j) - 4) / 60); mid[k] = lerp(base[k], mid[k], rim); }
   tick('the valley\'s own rock, 2 m');
 
@@ -100,6 +102,7 @@ function make(seed = 1, say = () => {}) {
   const levelA = K.f32(f * f), level = levelA.a, farA = K.f32(f * f), listA = K.i32(f * f), WIDEH = Math.max(3.6, Math.sqrt(best.a) * 0.00088); // (Half its width, bank to bank: by the root of its water.)
   let line0 = pace(reach.map((p) => p.slice()), 6);
   level.fill(-1e9); { const from = K.here(), p = K.put(Float64Array.from(line0.flatMap((v) => [v[0], v[1], v[3], wideAt(v)]))); X.levels(levelA.at, farA.at, f, x0, p.at, line0.length); K.back(from); } farA.a.fill(1e9);
+  evenLevel(level, f);
   const HB = 1.35; // (How deep its bed is cut into the floor: from low water to the brim.)
   const inside = (i, j) => i > 1 && j > 1 && i < f - 2 && j < f - 2;
   // (First what older rivers left: gravel over the rock floor, then sand and mud, uneven.)
@@ -209,7 +212,7 @@ function make(seed = 1, say = () => {}) {
   {
     const from = []; for (let k = 0; k < m * m; k += 1) if (face[k] && rnd(k, seed, 91) < 0.35) from.push(k);
     for (let q = 0; q < Math.min(5200, from.length); q += 1) {
-      const k = from[Math.floor(rnd(q, seed, 92) * from.length)], a = rnd(q, seed, 93), size = 0.45 + 2.3 * a * a * a * a;
+      const k = from[Math.floor(rnd(q, seed, 92) * from.length)], a = rnd(q, seed, 93), size = (0.45 + 2.3 * a * a * a * a) * W.blocks;
       let x = x0 + (k % m) * 2 + rnd(q, seed, 94) * 2, y = x0 + ((k / m) | 0) * 2 + rnd(q, seed, 95) * 2, vx = 0, vy = 0;
       for (let t = 0; t < 600; t += 1) {
         const u = clamp((x - x0), 3, f - 4), v = clamp((y - x0), 3, f - 4), gx = (line(Z, f, u + 1.5, v) - line(Z, f, u - 1.5, v)) / 3, gy = (line(Z, f, u, v + 1.5) - line(Z, f, u, v - 1.5)) / 3;
@@ -234,6 +237,7 @@ function make(seed = 1, say = () => {}) {
   tick('the wide land\'s skin');
   // (Its greatest face, for the checks: where the most rock stands steep.)
   let front = [0, 0, 0]; for (let j = 200; j < m - 200; j += 10) for (let i = 200; i < m - 200; i += 10) { let s = 0; for (let b = -12; b <= 12; b += 3) for (let a = -12; a <= 12; a += 3) s += face[(j + b) * m + i + a]; if (s > front[0]) front = [s, x0 + i * 2, x0 + j * 2]; }
-  return { face: [front[1], front[2]], seed, ox, oy, span, R: out(RA), G: out(GA), S: out(SA), Z: out(ZA), worn: out(wornA), wet: out(wetA), sun: out(sunA), snow: out(snowA), wide, reaches, rolled: Float64Array.from(rolled), arms: arms.length, took, water: best.a, floorZ: line0[line0.length >> 1][3] };
+  const L = other.after({ face: [front[1], front[2]], seed, ox, oy, span, R: out(RA), G: out(GA), S: out(SA), Z: out(ZA), worn: out(wornA), wet: out(wetA), sun: out(sunA), snow: out(snowA), wide, reaches, rolled: Float64Array.from(rolled), arms: arms.length, took, water: best.a, floorZ: line0[line0.length >> 1][3], main }, W); tick('what came over it');
+  return ended(L, W);
 }
 module.exports = { make };

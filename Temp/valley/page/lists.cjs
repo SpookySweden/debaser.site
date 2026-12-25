@@ -10,7 +10,7 @@ const SIZES = [0.035, 0.065, 0.12, 0.23, 0.45, 0.85], SCH = 64, SNET = SIZES.map
 const TNET = 0.2, TSQ = 4, RANKS = 5, TUFT = 7;
 /** The most of each size that lies on ground wholly grown over. */
 const GREEN = [0, 0.04, 0.06, 0.06, 0.05, 0.012];
-const LIES = { [ON.GRAVEL]: [0.75, 0.75, 0.6, 0.28, 0.05, 0.004], [ON.SCREE]: [0.8, 0.85, 0.8, 0.62, 0.34, 0.1], [ON.ROCK]: [0.12, 0.15, 0.12, 0.08, 0.03, 0.01], [ON.SAND]: [0.05, 0.04, 0.015, 0.004, 0, 0], [ON.SOIL]: [0.12, 0.09, 0.05, 0.02, 0.004, 0], [ON.HEATH]: [0, 0.02, 0.03, 0.03, 0.025, 0.006], [ON.DRY]: [0, 0, 0.008, 0.008, 0.007, 0.002], [ON.GRASS]: [0, 0, 0.001, 0.001, 0.0015, 0.0006], [ON.SEDGE]: [0, 0, 0, 0.001, 0.002, 0], [ON.REED]: [0, 0, 0, 0, 0, 0], [ON.SNOW]: [0, 0, 0, 0.004, 0.01, 0.01], [ON.MOSS]: [0, 0, 0, 0, 0, 0] };
+const LIES = { [ON.GRAVEL]: [0.75, 0.75, 0.6, 0.28, 0.05, 0.004], [ON.SCREE]: [0.8, 0.85, 0.8, 0.62, 0.34, 0.1], [ON.ROCK]: [0.12, 0.15, 0.12, 0.08, 0.03, 0.01], [ON.SAND]: [0.05, 0.04, 0.015, 0.004, 0, 0], [ON.SOIL]: [0.12, 0.09, 0.05, 0.02, 0.004, 0], [ON.HEATH]: [0, 0.02, 0.03, 0.03, 0.025, 0.006], [ON.DRY]: [0, 0, 0.008, 0.008, 0.007, 0.002], [ON.GRASS]: [0, 0, 0.001, 0.001, 0.0015, 0.0006], [ON.SEDGE]: [0, 0, 0, 0.001, 0.002, 0], [ON.REED]: [0, 0, 0, 0, 0, 0], [ON.SNOW]: [0, 0, 0, 0.004, 0.01, 0.01], [ON.MOSS]: [0, 0, 0, 0, 0, 0], [ON.ICE]: [0.004, 0.006, 0.008, 0.006, 0.004, 0.002], [ON.LAVA]: [0.3, 0.42, 0.45, 0.4, 0.26, 0.1], [ON.GLOW]: [0.1, 0.16, 0.2, 0.2, 0.14, 0.05], [ON.DUST]: [0.16, 0.1, 0.05, 0.022, 0.009, 0.003], [ON.MAT]: [0, 0.01, 0.02, 0.02, 0.02, 0.008] };
 /** What grows: how tall, how many of its places are taken. (Its blades, their width and how they lean: the card's, shaders.cjs, by the same number.) */
 const GROW = { [ON.GRASS]: { tall: 0.3, all: 1 }, [ON.DRY]: { tall: 0.38, all: 0.62 }, [ON.HEATH]: { tall: 0.34, all: 0.55 }, [ON.SEDGE]: { tall: 0.62, all: 0.75 }, [ON.REED]: { tall: 1.55, all: 0.7 } };
 
@@ -40,7 +40,7 @@ function lists(land) {
   }
 
   /** Whether a square can hold no small stone at all (deep soil everywhere, no water near): asked at a few places, before thousands are. */
-  function grownOver(x0, y0, size) { for (let b = 0; b <= 4; b += 1) for (let a = 0; a <= 4; a += 1) { const x = x0 + (a * size) / 4, y = y0 + (b * size) / 4; if (land.channel(x, y).reach >= 0) return false; land.matter(x, y, G); if (G.soil < 0.3 || (M.dug !== null && M.dug.has(x, y))) return false; } return true; }
+  function grownOver(x0, y0, size) { if (land.W.life < 2 || land.W.sand) return false; for (let b = 0; b <= 4; b += 1) for (let a = 0; a <= 4; a += 1) { const x = x0 + (a * size) / 4, y = y0 + (b * size) / 4; if (land.channel(x, y).reach >= 0) return false; land.matter(x, y, G); if (G.soil < 0.3 || (M.dug !== null && M.dug.has(x, y))) return false; } return true; }
   const out = (a) => ({ buf: Float32Array.from(a).buffer });
   const ints = new Float32Array(1), bits = new Uint32Array(ints.buffer), asFloat = (h) => h; void bits; void asFloat;
   /** A stone: x, y from its square's corner, z, how wide, its own number (24 bits, a whole number a float holds), the way of the ground. A round one's width is told with a minus. */
@@ -59,6 +59,9 @@ function lists(land) {
       if (steep > 1.3) continue;
       const on = land.top(G, x, y, cut, steep, 0.05, overOf(x, y, z));
       if (r > LIES[on][c] * lumps) continue;
+      if (land.W.sand && on === ON.SAND && G.sand > 0.35) continue; // (No stone lies on sand that the wind brought.)
+      if (land.W.lava && on === ON.GLOW && G.snow > 0.8) continue;
+      const fresh = land.W.struck ? 0.35 + 2.2 * G.wet : 1; if (r > LIES[on][c] * lumps * fresh) continue;
       const n = 1 / Math.sqrt(1 + gx * gx + gy * gy), round = on === ON.GRAVEL || (cut > 0.05 && G.worn > 0) ? 1 : 0;
       lay(a, x0, y0, x, y, z, size * (0.62 + 0.75 * rnd(I, J, seed + 340 + c)), round, hash(I, J, seed + 350 + c), -gx * n, -gy * n);
     } }
@@ -96,13 +99,14 @@ function lists(land) {
 
   /** A tuft: x, y from its square's corner, z, what it is, its rank (0 to 1), how tall, its own number. */
   function tufts(r, i, j) {
+    if (land.W.life < 2) return done(list());
     const sq = TSQ * 2 ** r, n = Math.round(sq / TNET), hi = 4 ** -r, low = r === RANKS - 1 ? 0 : hi / 4, a = list(), x0 = i * sq, y0 = j * sq;
     for (let b = 0; b < n; b += 1) for (let d = 0; d < n; d += 1) {
       const I = i * n + d, J = j * n + b, rank = rnd(I, J, seed + 405); if (rank >= hi || rank < low) continue;
       const x = (I + rnd(I, J, seed + 401)) * TNET, y = (J + rnd(I, J, seed + 402)) * TNET, taken = rnd(I, J, seed + 403);
       land.ground(x, y, G); const z = G.z, cut = G.cut, beside = land.channel(x, y), over = beside.reach === 0 ? z - beside.ws : 9;
       // (WHERE THE LAST FLOOD STOOD it left what floated on it: sticks and stalks, lying in a line along its edge, thickest in the bays.)
-      if (over > 0.62 && over < 1.5 && taken < 0.62 * smooth(1 - Math.abs(over - 1.02 - 0.1 * noise(x / 7, y / 7, seed + 411)) / 0.17) * clamp(0.35 + 1.3 * noise(x / 5, y / 5, seed + 412)) && !(M.dug !== null && M.dug.has(x, y))) { if (z < a.lo) a.lo = z; if (z + 0.4 > a.hi) a.hi = z + 0.4; a.push(x - x0, y - y0, z + 0.03, 12, rank, 0.10 + 0.16 * rnd(I, J, seed + 406), hash(I, J, seed + 408) & 0xffffff); continue; }
+      if (land.W.life > 2 && over > 0.62 && over < 1.5 && taken < 0.62 * smooth(1 - Math.abs(over - 1.02 - 0.1 * noise(x / 7, y / 7, seed + 411)) / 0.17) * clamp(0.35 + 1.3 * noise(x / 5, y / 5, seed + 412)) && !(M.dug !== null && M.dug.has(x, y))) { if (z < a.lo) a.lo = z; if (z + 0.4 > a.hi) a.hi = z + 0.4; a.push(x - x0, y - y0, z + 0.03, 12, rank, 0.10 + 0.16 * rnd(I, J, seed + 406), hash(I, J, seed + 408) & 0xffffff); continue; }
       const down = M.dug === null ? 0 : M.dug.turf(x, y); if (cut > 0.3 && down < 0.4) continue; land.matter(x, y, G); if (down >= 0.4) { G.loose = 0; }
       const { gx, gy } = steepAt(x, y, z), steep = Math.sqrt(gx * gx + gy * gy), on = down >= 0.4 ? (taken < 0.5 && steep < 1.1 ? ON.GRASS : -1) : land.top(G, x, y, cut, steep, 0.05), kind = GROW[on]; // (What came down with its bank goes on growing where it lies, bent over.)
       if (kind === undefined || taken > kind.all * clamp(1.05 + 0.5 * noise(x / 1.1, y / 1.1, seed + 404))) continue;

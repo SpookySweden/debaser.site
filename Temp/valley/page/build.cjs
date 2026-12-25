@@ -20,7 +20,7 @@ function bundle(entry) {
 function build() {
   const safe = (s) => s.replace(/<\/script/gi, '<\\/script'), html = fs.readFileSync(path.join(HERE, 'page.html'), 'utf8'), helper = bundle(path.join(HERE, 'helper.cjs')), main = bundle(path.join(HERE, 'main.cjs'));
   for (const code of [helper, main]) new Function(code); // (a slip of the pen is told here and not in the browser)
-  return html.replace('<!--CODE-->', () => `<script>window.STAMP = ${JSON.stringify(require('node:crypto').createHash('sha1').update(['num.cjs', 'make.cjs', 'quick/make.cjs', 'quick/sums.wasm.cjs'].map((f) => fs.readFileSync(path.join(HERE, '..', f), 'utf8')).join()).digest('hex').slice(0, 10))}; window.HELPER = ${safe(JSON.stringify(helper))};</script>\n<script>${safe(main)}</script>`);
+  return html.replace('<!--CODE-->', () => `<script>window.STAMP = ${JSON.stringify(require('node:crypto').createHash('sha1').update(['num.cjs', 'make.cjs', 'quick/make.cjs', 'quick/sums.wasm.cjs', 'worlds.cjs', 'other.cjs'].map((f) => fs.readFileSync(path.join(HERE, '..', f), 'utf8')).join()).digest('hex').slice(0, 10))}; window.HELPER = ${safe(JSON.stringify(helper))};</script>\n<script>${safe(main)}</script>`);
 }
 /** Written down as one file, which a browser opens by itself, without any server. */
 const write = (file = path.join(HERE, 'out', 'valley.html')) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const h = build(); fs.writeFileSync(file, h); return `${path.basename(file)}, ${Math.round(h.length / 1024)} kB`; };

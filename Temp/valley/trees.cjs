@@ -7,6 +7,7 @@ const NET = 4, WAYX = [1, 12 / 13, 4 / 5, 8 / 17, 0, -8 / 17, -4 / 5, -12 / 13, 
 const T = 9; // (numbers a tree: x, y, z, years, how high it will be, how wide its crown, its own number, 1 dead, water)
 
 function stand(land) {
+  if (land.W.life < 3) return new Float64Array(0);
   const { L } = land, seed = land.seed, HALF = 1180, n = Math.floor((2 * HALF) / NET), o = {}, at = new Map(), all = [];
   for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) {
     const r = rnd(i, j, seed + 701), x = -HALF + (i + 0.1 + 0.8 * rnd(i, j, seed + 702)) * NET, y = -HALF + (j + 0.1 + 0.8 * rnd(i, j, seed + 703)) * NET; if (r > 0.5) continue; // (Half the seeds never come up anywhere.)

@@ -2,7 +2,7 @@
 // ground; the wheel is the hour; 1 2 3 the size of a cell; L shows the five levels in plain colours; T the times.
 module.exports = function walk(P, V, Q) {
   const { L, land, S, stats, C } = P, { DEG, clamp, by, toSun } = V, $ = (id) => document.getElementById(id), canvas = $('ground'), keys = new Set();
-  const [x0, y0] = by(L, 1404, 7.8), cam = { x: x0, y: y0, z: land.ground(x0, y0).z + 1.7, yaw: 1.02, pitch: -0.14, wide: 74, t: 0 }; let up = null, hour = Number(Q.get('hour') ?? 13.5), held = false, digging = 0, tell = Q.has('times'), feet = cam.z;
+  const [x0, y0] = P.land.W.key === 'wet' ? by(L, 1404, 7.8) : by(L, Math.min(1404, (L.path ?? L.reaches[0].P).length >> 1), 7.8), cam = { x: x0, y: y0, z: land.ground(x0, y0).z + 1.7, yaw: 1.02, pitch: -0.14, wide: 74, t: 0 }; let up = null, hour = Number(Q.get('hour') ?? 13.5), held = false, digging = 0, tell = Q.has('times'), feet = cam.z;
   const CELLS = [[384, 216], [480, 258], [600, 323], [1200, 646]]; let size = Number(Q.get('cells') ?? 2);
   const fit = () => { const [W, H] = CELLS[size]; S.W = W; S.H = H; const k = Math.max(0.25, Math.min(innerWidth / W, innerHeight / H)), n = k >= 1 ? Math.floor(k * devicePixelRatio) / devicePixelRatio : k; canvas.style.width = `${W * n}px`; canvas.style.height = `${H * n}px`; };
   // (The sun over a day at such a latitude: low in the east at six, half way up at noon in the south, low in the west in the evening.)

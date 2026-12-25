@@ -6,6 +6,7 @@ extern u8 __heap_base; static u32 top = 0;
 OUT(room) u32 room(u32 bytes) { if (!top) top = ((u32)&__heap_base + 15) & ~15u; u32 at = top; top += (bytes + 15) & ~15u; u32 need = (top + 65535) >> 16, has = __builtin_wasm_memory_size(0); if (need > has) __builtin_wasm_memory_grow(0, need - has); return at; }
 OUT(mark) u32 mark(void) { return room(0); }
 OUT(back) void back(u32 at) { top = at; }
+static double CUTS = 1, STANDS = 1; OUT(knobs) void knobs(double cuts, double stands) { CUTS = cuts; STANDS = stands; }
 static double fl(double v) { return __builtin_floor(v); }
 static double rt(double v) { return __builtin_sqrt(v); }
 static double ab(double v) { return __builtin_fabs(v); }
@@ -82,11 +83,11 @@ OUT(runoff) int runoff(const float *h, double *full, int *order, int *to, u8 *in
 }
 OUT(gather) void gather(const int *order, const int *to, double *area, int N) { for (int o = N - 1; o >= 0; o--) { int k = order[o], t = to[k]; if (t != k) area[t] += area[k]; } }
 /* `soft` of a place: how readily water cuts it, by how much of it there is (`least`: under that it does not run) and by the stone. */
-OUT(soften) void soften(double *soft, double *steep, const double *area, const float *st, int N, double least, double hard, double a, double b) { for (int k = 0; k < N; k++) { double v = area[k], r = v < least ? (v / least) * (v / least) : 1; soft[k] = r / (0.75 + hard * st[k]); steep[k] = a + b * st[k]; } }
+OUT(soften) void soften(double *soft, double *steep, const double *area, const float *st, int N, double least, double hard, double a, double b) { for (int k = 0; k < N; k++) { double v = area[k], r = v < least ? (v / least) * (v / least) : 1; soft[k] = (r / (0.75 + hard * st[k])) * CUTS; steep[k] = a + b * STANDS * st[k]; } }
 OUT(wear) void wear(const int *order, const int *to, const double *full, float *h, const double *area, int n, double cell, double dt, const float *rise, const double *soft, const double *steep, double flat, const u8 *fixed) {
   for (int o = 0; o < n * n; o++) { int k = order[o], t = to[k]; if (t == k || (fixed && fixed[k])) continue; int e = k - t < 0 ? t - k : k - t; double far = e % n == 0 || e == 1 ? cell : cell * ROOT2, f = soft ? (dt * soft[k] * rt(area[k])) / far : (dt * 0 * rt(area[k])) / far, up = rise ? rise[k] : 0, v = (h[k] + up * dt + f * h[t]) / (1 + f); if (full[k] > h[k] + 0.01 && v < h[k]) v = h[k]; double most = h[t] + (steep ? steep[k] : flat) * far; h[k] = v > most ? most : v; }
 }
-static double stand(double a, double b, double cell) { double s = a > b ? a : b; return (s > 0.45 ? 0.62 + (s - 0.45) * 5 : 0.5 + 0.27 * s) * cell; }
+static double stand(double a, double b, double cell) { double s = a > b ? a : b; return (s > 0.45 ? 0.62 + (s - 0.45) * 5 * STANDS : 0.5 + 0.27 * s * STANDS) * cell; }
 static double over(double d, double l) { return d > l ? (d - l) * 0.17 : d < -l ? (d + l) * 0.17 : 0; }
 OUT(creep) void creep(float *h, const float *stone, int n, int times, double rate, double cell, float *ea, float *so, float *la, float *lo, float *up) {
   for (int k = 0; k < n * n; k++) ea[k] = so[k] = la[k] = lo[k] = 0;
@@ -142,4 +143,28 @@ OUT(skin) void skin(float *Z, const float *level, const u8 *worn, u8 *wet, u8 *s
   for (int j = 1; j < f - 1; j++) for (int i = 1; i < f - 1; i++) { int k = j * f + i; double x = x0 + i, y = x0 + j, u = i / 2.0, v = j / 2.0; int floor_ = level[k] > -1e8 && (double)Z[k] - level[k] < 2.4 && worn[k] > 0; double o = line(soil, m, u, v) * (0.8 + 0.5 * many(x / 9, y / 9, seed + 81, 3)); if (!floor_ && o > 0.02) Z[k] += o * 0.9;
     double ov = level[k] > -1e8 ? cl(1.15 - ((double)Z[k] - level[k]) / 1.25, 0, 1) : 0, s = line(sunM, m, u, v); sun[k] = (u8)rnd0(255 * s); wet[k] = (u8)rnd0(255 * cl(mx(line(wetM, m, u, v), ov * 0.95) + 0.34 - (s - 0.42) * 1.15 + 0.12 * many(x / 24, y / 24, seed + 83, 3), 0, 1));
     snow[k] = (u8)rnd0(100 * cl(((double)Z[k] - base - 215) / 90 + (0.42 - s) * 2.2 + line(blur, m, u, v) - line(g, m, u, v) - 1.1, 0, 1.5)); }
+}
+
+/* ---- Other worlds (other.cjs says why). Both makers call these, so they are written once. */
+/* Sand and wind: a handful at a time hops on by `hop` cells, comes to rest more readily on sand than on stones, lies still in the lee of what stands higher, and slides where it is too steep. */
+static float *DB, *DS; static int DN;
+static const float *WXF, *WYF;
+static int lee(int i, int j, float z, const float *fall) { float wx = WXF[j * DN + i], wy = WYF[j * DN + i]; for (int r = 0; r < 12; r++) { int x = (int)(i - wx * (r + 1) + 0.5f), y = (int)(j - wy * (r + 1) + 0.5f); if (x < 0 || y < 0 || x >= DN || y >= DN) return 0; int q = y * DN + x; if (DB[q] + DS[q] - z > fall[r]) return 1; } return 0; }
+static void slide(int i, int j, float rest, float slab) { static const int a[4] = { 1, -1, 0, 0 }, b[4] = { 0, 0, 1, -1 }; for (int t = 0; t < 16; t++) { int q = j * DN + i, to = -1; float z = DB[q] + DS[q], d = rest; for (int m = 0; m < 4; m++) { int x = i + a[m], y = j + b[m]; if (x < 1 || y < 1 || x > DN - 2 || y > DN - 2) continue; float e = z - DB[y * DN + x] - DS[y * DN + x]; if (e > d) { d = e; to = m; } } if (to < 0) return; float move = (d - rest) / 2 + 0.01f; if (move > slab) move = slab; if (move > DS[q]) move = DS[q]; if (move <= 0) return; DS[q] -= move; i += a[to]; j += b[to]; DS[j * DN + i] += move; } }
+OUT(wind) void wind(float *base, float *sand, int *list, int n, double c, const float *wxf, const float *wyf, double hop, double slab_, int rounds, int seed) {
+  DB = base; DS = sand; DN = n; WXF = wxf; WYF = wyf; int many_ = 0; float fall[12], slab = slab_, rest = 0.62 * c; for (int r = 0; r < 12; r++) fall[r] = (r + 1) * c * 0.268;
+  for (int t = 0; t < rounds; t++) { if (t % 4 == 0) { many_ = 0; for (int k = 0; k < n * n; k++) if (sand[k] >= 0.02f) list[many_++] = k; }
+    for (int p = 0; p < many_ / 2; p++) { u32 h = hash(p, t, seed + 821); int q0 = list[h % (u32)many_], i = q0 % n, j = q0 / n; if (sand[q0] < 0.02f || i < 3 || j < 3 || i > n - 4 || j > n - 4) continue; float z = base[q0] + sand[q0]; if (lee(i, j, z, fall)) continue; double wx = wxf[q0], wy = wyf[q0], fx = i, fy = j;
+      float take = sand[q0] < slab ? sand[q0] : slab; sand[q0] -= take; int x = i, y = j; for (int k = 1; k <= 24; k++) { u32 g = hash(p, k, t); double off = ((g & 255) / 255.0 - 0.5) * 1.5; fx += wx * hop - wy * off; fy += wy * hop + wx * off; int nx = (int)fl(fx + 0.5), ny = (int)fl(fy + 0.5); if (nx < 3 || ny < 3 || nx > n - 4 || ny > n - 4) { nx = nx < 3 ? nx + n - 7 : nx > n - 4 ? nx - n + 7 : nx; ny = ny < 3 ? ny + n - 7 : ny > n - 4 ? ny - n + 7 : ny; int q = ny * n + nx; float e = base[q] - base[q0]; if (e < 45 && e > -45 && sand[q] > 0) { x = nx; y = ny; } break; }
+          int q = ny * n + nx; if (base[q] - base[y * n + x] > hop * c * 0.34) break; /* (up a steep side it does not go) */ x = nx; y = ny; wx = wxf[q]; wy = wyf[q]; float e = base[q] + sand[q]; if (((g >> 8) & 1023) / 1023.0 < (sand[q] > 0.06f ? 0.6 : 0.3) || lee(x, y, e, fall)) break; }
+      sand[y * n + x] += take; slide(x, y, rest, slab); static const int a[4] = { 1, -1, 0, 0 }, b[4] = { 0, 0, 1, -1 }; for (int m = 0; m < 4; m++) { int q = (j + b[m]) * n + i + a[m]; if (sand[q] > 0.05f && base[q] + sand[q] - base[q0] - sand[q0] > rest) slide(i + a[m], j + b[m], rest, slab); } } }
+}
+/* Lava: it leaves a place only where its thickness times its slope is more than its strength over its weight (Y); what no longer moves cools and stiffens. */
+OUT(pour) void pour(const float *z, float *T, float *cold, float *ran, int n, double c, int vi, int vj, double each, int pours, int rest, double stiff) {
+  int i0 = vi - 2, j0 = vj - 2, i1 = vi + 2, j1 = vj + 2; const double far[2] = { 1 / c, 1 / (c * ROOT2) };
+  for (int t = 0; t < pours + rest; t++) { if (t < pours) for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) T[(vj + b) * n + vi + a] += each / 9; int back = t & 1, a0 = i0, b0 = j0, a1 = i1, b1 = j1;
+    for (int jj = j0; jj <= j1; jj++) for (int ii = i0; ii <= i1; ii++) { int j = back ? j0 + j1 - jj : jj, i = back ? i0 + i1 - ii : ii, k = j * n + i; double h = T[k]; if (h < 0.05) continue; if (i < 3 || j < 3 || i > n - 4 || j > n - 4) { T[k] = 0; continue; }
+      double me = z[k] + h, Y = stiff * (0.05 + 1.6 * cold[k] * cold[k]), sum = 0, most = 0, e[8]; for (int d = 0; d < 8; d++) { int q = k + DI[d] + DJ[d] * n; double drop = me - z[q] - T[q]; e[d] = drop * far[d & 1]; if (e[d] > 0 && h * e[d] > Y) { sum += e[d]; if (drop > most) most = drop; } else e[d] = 0; }
+      if (sum <= 0) { cold[k] = mn(1, cold[k] + 0.006); continue; } double go = mn(h * 0.6, most * 0.34); for (int d = 0; d < 8; d++) if (e[d] > 0) { int q = k + DI[d] + DJ[d] * n; double m = go * e[d] / sum; T[q] += m; ran[q] += m; } T[k] -= go; cold[k] = mx(0, cold[k] - go * 0.02); if (i < a0) a0 = i; if (i > a1) a1 = i; if (j < b0) b0 = j; if (j > b1) b1 = j; }
+    i0 = a0 > 3 ? a0 - 1 : 2; j0 = b0 > 3 ? b0 - 1 : 2; i1 = a1 < n - 4 ? a1 + 1 : n - 3; j1 = b1 < n - 4 ? b1 + 1 : n - 3; }
 }

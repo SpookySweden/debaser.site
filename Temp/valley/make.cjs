@@ -1,8 +1,8 @@
 // ONE VALLEY, made from a number, in the order of causes: rock, then water cutting it, then a river wandering and laying down what it carries, then what falls from the faces, then soil, then
 // where it is wet and how much sun it gets. Everything in metres. What decides a place uses only num.cjs' sums.
-//   node Temp/valley/make.cjs [number]      makes it and keeps it (Temp/valley/kept/, never committed); prints how long each cause took.
+//   node Temp/valley/make.cjs [number, or a place of worlds.cjs]      makes it and keeps it (Temp/valley/kept/, never committed); prints how long each cause took.
 const fs = require('node:fs'), path = require('node:path');
-const { sq, rnd, clamp, smooth, lerp, noise, many, line, curve } = require('./num.cjs');
+const { sq, rnd, clamp, smooth, lerp, noise, many, line, curve } = require('./num.cjs'), { HOME, PLACES, world } = require('./worlds.cjs'), other = require('./other.cjs');
 
 /** The wide land: 1024 x 1024 columns, 12 m each. The valley: 2560 x 2560, 1 m each (its middle 2 km are the valley, the rest its hem). */
 const WIDE = 1024, WD = 12, FINE = 2560, HEM = 160, HALF = 512, HD = 24, MID = 1280, MD = 2;
@@ -69,10 +69,10 @@ function wear(F, n, cell, h, area, dt, rise, soft, steep, fixed) {
   }
 }
 /** Ground creeps: every slope hands a little of itself down, soft ground readily, hard stone hardly. */
-function creep(h, stone, n, times, rate, cell = 0) { // (`cell`: ...and what is steeper than its stone can stand comes down, evenly to all sides.)
+function creep(h, stone, n, times, rate, cell = 0, stands = 1) { // (`cell`: ...and what is steeper than its stone can stand comes down, evenly to all sides.)
   const ea = new Float32Array(n * n), so = new Float32Array(n * n);
   for (let k = 0; k < n * n - n; k += 1) { ea[k] = rate * (1 - 0.96 * Math.max(stone[k], stone[k + 1])); so[k] = rate * (1 - 0.96 * Math.max(stone[k], stone[k + n])); }
-  const up = new Float32Array(n), stand = (a, b) => { const s = Math.max(a, b); return (s > 0.45 ? 0.62 + (s - 0.45) * 5 : 0.5 + 0.27 * s) * cell; }, la = new Float32Array(n * n), lo = new Float32Array(n * n);
+  const up = new Float32Array(n), stand = (a, b) => { const s = Math.max(a, b); return (s > 0.45 ? 0.62 + (s - 0.45) * 5 * stands : 0.5 + 0.27 * s * stands) * cell; }, la = new Float32Array(n * n), lo = new Float32Array(n * n);
   if (cell > 0) for (let k = 0; k < n * n - n; k += 1) { la[k] = stand(stone[k], stone[k + 1]); lo[k] = stand(stone[k], stone[k + n]); }
   const over = (d, l) => (d > l ? (d - l) * 0.17 : d < -l ? (d + l) * 0.17 : 0);
   for (let t = 0; t < times; t += 1) {
@@ -113,10 +113,10 @@ function pace(P, step) {
 }
 
 /** Water cuts only once enough of it has come together to run: about three hectares' worth. */
-const runs = (a) => (a < 3e4 ? (a / 3e4) * (a / 3e4) : 1);
+const runs = (a, least = 3e4) => (a < least ? (a / least) * (a / least) : 1);
 /** ...on the valley's own slopes, looked at closer: a hollow of half a hectare gathers rain enough to cut a gully. */
-const gully = (a) => (a < 5e3 ? (a / 5e3) * (a / 5e3) : 1);
-function wideLand(seed, rock, span) {
+const gully = (a, least = 5e3) => (a < least ? (a / least) * (a / least) : 1);
+function wideLand(seed, rock, span, W) {
   let n = HALF, cell = HD, h = new Float32Array(n * n);
   const hardOf = (H, m, c) => (k) => rock.hard((k % m) * c - span / 2, ((k / m) | 0) * c - span / 2, H[k]);
   for (let k = 0; k < n * n; k += 1) { const x = (k % n) * cell, y = ((k / n) | 0) * cell; h[k] = 12 + y * 0.004 + 14 * many(x / 2600, y / 2600, seed + 5, 5); }
@@ -127,7 +127,7 @@ function wideLand(seed, rock, span) {
     F.run(h, (k) => k < n); gather(F, n, cell, area);
     const st = told(h, hardOf(h, n, cell), n);
     creep(h, st, n, 5, 0.16);
-    wear(F, n, cell, h, area, 0.12, (k) => lift[k], (k) => runs(area[k]) / (0.75 + 1.6 * st[k]), (k) => 0.6 + 0.5 * st[k]);
+    wear(F, n, cell, h, area, 0.12, (k) => lift[k], (k) => (runs(area[k], 3e4 * W.sheds) / (0.75 + 1.6 * st[k])) * W.cuts, (k) => 0.6 + 0.5 * W.stands * st[k]);
   }
   h = spread(h, n, WIDE); const liftW = spread(lift, n, WIDE); n = WIDE; cell = WD; F = makeFlow(n); area = new Float64Array(n * n);
   for (let k = 0; k < n * n; k += 1) h[k] += 3 * many((k % n) / 9, ((k / n) | 0) / 9, seed + 13, 3);
@@ -135,20 +135,21 @@ function wideLand(seed, rock, span) {
     F.run(h, (k) => k < n); gather(F, n, cell, area);
     const st = told(h, hardOf(h, n, cell), n);
     creep(h, st, n, 14, 0.16);
-    wear(F, n, cell, h, area, 0.1, (k) => liftW[k], (k) => runs(area[k]) / (0.75 + 1.6 * st[k]), (k) => 0.62 + 0.9 * st[k]);
+    wear(F, n, cell, h, area, 0.1, (k) => liftW[k], (k) => (runs(area[k], 3e4 * W.sheds) / (0.75 + 1.6 * st[k])) * W.cuts, (k) => 0.62 + 0.9 * W.stands * st[k]);
   }
   return h;
 }
 const KEPT = path.join ? path.join(__dirname, 'kept') : '', /* (in the browser nothing is kept on a disk) */ stampOf = (...parts) => require('node:crypto').createHash('sha1').update(parts.map(String).join()).digest('hex').slice(0, 8);
-function make(seed = 1, say = () => {}) {
+function make(seed = 1, say = () => {}, W = HOME) {
+  if (W.struck) return ended(other.struck(seed, W, say), W);
   let was = performance.now();
   const took = {}, tick = (name) => { const now = performance.now(); took[name] = Math.round(now - was); say(`${name}: ${took[name]} ms`); was = now; };
   const rock = bedsOf(seed);
 
   // 1. THE WIDE LAND. Rock rises, unevenly; water cuts it, more where there is more of it and where the stone is soft. All of it runs off over the south edge.
-  const span = WIDE * WD, stamp = path.join(KEPT, `wide-${seed}-${stampOf(noise, rnd, bedsOf, makeFlow, creep, gather, wear, spread, runs, wideLand)}.bin`);
+  const span = WIDE * WD, stamp = path.join(KEPT, `wide-${seed}-${stampOf(noise, rnd, bedsOf, makeFlow, creep, gather, wear, spread, runs, wideLand, W.cuts, W.stands, W.sheds)}.bin`);
   let h; // (Kept by itself, for it is the longest piece and the last to change.)
-  if (fs.existsSync(stamp)) { const b = fs.readFileSync(stamp); h = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } else { h = wideLand(seed, rock, span); fs.mkdirSync(KEPT, { recursive: true }); fs.writeFileSync(stamp, Buffer.from(h.buffer)); }
+  if (fs.existsSync(stamp)) { const b = fs.readFileSync(stamp); h = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } else { h = wideLand(seed, rock, span, W); fs.mkdirSync(KEPT, { recursive: true }); fs.writeFileSync(stamp, Buffer.from(h.buffer)); }
   const n = WIDE, cell = WD, F = makeFlow(n), area = new Float64Array(n * n), hardOf = (H, m, c) => (k) => rock.hard((k % m) * c - span / 2, ((k / m) | 0) * c - span / 2, H[k]);
   F.run(h, (k) => k < n); gather(F, n, cell, area);
   tick('rock and its wearing down, 12 km');
@@ -196,7 +197,8 @@ function make(seed = 1, say = () => {}) {
     for (let k = 0; k < m * m; k += 1) if (low[k] < H[k]) { H[k] = low[k]; }
   };
   for (const P of [main, ...others]) plane(h, n, WD, -ox, -oy, P, 0);
-  for (let t = 0; t < 2; t += 1) { F.run(h, (k) => k < n); const hard = hardOf(h, n, cell); wear(F, n, cell, h, area, 0.0, () => 0, () => 0, (k) => 0.62 + 0.8 * hard(k)); }
+  if (W.frozen) other.trough(h, n, WD, -ox, -oy, [main, ...others], W);
+  for (let t = 0; t < 2; t += 1) { F.run(h, (k) => k < n); const hard = hardOf(h, n, cell); wear(F, n, cell, h, area, 0.0, () => 0, () => 0, (k) => 0.62 + 0.8 * W.stands * hard(k)); }
   tick('the rivers and their floors');
 
   // 4. THE VALLEY'S ROCK, 2 m a column: the same land, rougher, worn again where the small waters run; a hard bed stands as a face, soft stone lies back.
@@ -215,9 +217,9 @@ function make(seed = 1, say = () => {}) {
   for (let t = 0; t < 7; t += 1) {
     FM.run(mid, edge); gather(FM, m, MD, am, (a) => { for (const [q, v] of bring) a[q] += v; });
     const st = told(mid, stoneAt(mid), m);
-    wear(FM, m, MD, mid, am, 0.06, () => 0, (k) => gully(am[k]) / (0.75 + 2.2 * st[k]), () => 1e9, edge);
+    wear(FM, m, MD, mid, am, 0.06, () => 0, (k) => (gully(am[k], 5e3 * W.sheds) / (0.75 + 2.2 * st[k])) * W.cuts, () => 1e9, edge);
     plane(mid, m, MD, x0, x0, reach, 3.2); // (The rock floor lies some metres under the river: what it has laid down fills that.)
-    creep(mid, st, m, 26, 0.045, MD);
+    creep(mid, st, m, 26, 0.045, MD, W.stands);
   }
   for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) { const k = j * m + i, rim = smooth((Math.min(i, j, m - 1 - i, m - 1 - j) - 4) / 60); mid[k] = lerp(base[k], mid[k], rim); }
   tick('the valley\'s own rock, 2 m');
@@ -255,6 +257,7 @@ function make(seed = 1, say = () => {}) {
     const near = new Float32Array(f * f).fill(1e9); // (How high the river runs beside each place of the floor.)
     for (const p of line0) { const w = wideAt(p) + 26; const [ci, cj, r] = [p[0] - x0, p[1] - x0, Math.ceil(w)]; for (let j = Math.max(0, Math.floor(cj - r)); j < Math.min(f, cj + r); j += 1) for (let i = Math.max(0, Math.floor(ci - r)); i < Math.min(f, ci + r); i += 1) { const d = sq(i - ci) + sq(j - cj), k = j * f + i; if (d < w * w && d < near[k]) { near[k] = d; level[k] = p[3]; } } }
   }
+  evenLevel(level, f);
   const HB = 1.35; // (How deep its bed is cut into the floor: from low water to the brim.)
   const inside = (i, j) => i > 1 && j > 1 && i < f - 2 && j < f - 2;
   // (First what older rivers left: gravel over the rock floor, then sand and mud, uneven.)
@@ -406,7 +409,7 @@ function make(seed = 1, say = () => {}) {
   {
     const from = []; for (let k = 0; k < m * m; k += 1) if (face[k] && rnd(k, seed, 91) < 0.35) from.push(k);
     for (let q = 0; q < Math.min(5200, from.length); q += 1) {
-      const k = from[Math.floor(rnd(q, seed, 92) * from.length)], a = rnd(q, seed, 93), size = 0.45 + 2.3 * a * a * a * a;
+      const k = from[Math.floor(rnd(q, seed, 92) * from.length)], a = rnd(q, seed, 93), size = (0.45 + 2.3 * a * a * a * a) * W.blocks;
       let x = x0 + (k % m) * 2 + rnd(q, seed, 94) * 2, y = x0 + ((k / m) | 0) * 2 + rnd(q, seed, 95) * 2, vx = 0, vy = 0;
       for (let t = 0; t < 600; t += 1) {
         const u = clamp((x - x0), 3, f - 4), v = clamp((y - x0), 3, f - 4), gx = (line(Z, f, u + 1.5, v) - line(Z, f, u - 1.5, v)) / 3, gy = (line(Z, f, u, v + 1.5) - line(Z, f, u, v - 1.5)) / 3;
@@ -431,7 +434,17 @@ function make(seed = 1, say = () => {}) {
   tick('the wide land\'s skin');
   // (Its greatest face, for the checks: where the most rock stands steep.)
   let front = [0, 0, 0]; for (let j = 200; j < m - 200; j += 10) for (let i = 200; i < m - 200; i += 10) { let s = 0; for (let b = -12; b <= 12; b += 3) for (let a = -12; a <= 12; a += 3) s += face[(j + b) * m + i + a]; if (s > front[0]) front = [s, x0 + i * 2, x0 + j * 2]; }
-  return { face: [front[1], front[2]], seed, ox, oy, span, R, G, S, Z, worn, wet, sun, snow, wide, reaches, rolled: Float64Array.from(rolled), arms: arms.length, took, water: best.a, floorZ: line0[line0.length >> 1][3] };
+  const L = other.after({ face: [front[1], front[2]], seed, ox, oy, span, R, G, S, Z, worn, wet, sun, snow, wide, reaches, rolled: Float64Array.from(rolled), arms: arms.length, took, water: best.a, floorZ: line0[line0.length >> 1][3], main }, W); tick('what came over it');
+  return ended(L, W);
+}
+/** (A valley knows which world it is of.) */
+const ended = (L, W) => { delete L.main; L.knobs = Object.fromEntries(Object.keys(PLACES.wet).concat('planet').filter((k) => W[k] !== undefined).map((k) => [k, W[k]])); L.knobs.key = W.key; if (L.path === L.reaches[0]?.P) delete L.path; return L; };
+/** Where two stretches of the river are as near as each other, each would have the floor at its own height, and a step would cross the meadow: the height goes over from one to the other, over some sixty metres. */
+function evenLevel(level, f) {
+  const c = 8, n = f / c, A = new Float32Array(n * n).fill(-1e9); for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) { let [s, m] = [0, 0]; for (let b = 1; b < c; b += 3) for (let a = 1; a < c; a += 3) { const v = level[(j * c + b) * f + i * c + a]; if (v > -1e8) { s += v; m += 1; } } if (m) A[j * n + i] = s / m; }
+  // (First a rim of it round about, so the edge has something to be even with.)
+  for (let t = 0; t < 34; t += 1) { const B = A.slice(); for (let j = 1; j < n - 1; j += 1) for (let i = 1; i < n - 1; i += 1) { const k = j * n + i, own = B[k] > -1e8; if (!own && t > 1) continue; let [s, m] = own ? [B[k], 1] : [0, 0]; for (const o of [1, -1, n, -n]) if (B[k + o] > -1e8) { s += B[k + o]; m += 1; } if (m) A[k] = s / m; } }
+  for (let j = 0; j < f; j += 1) for (let i = 0; i < f; i += 1) { const k = j * f + i; if (level[k] < -1e8) continue; const x = clamp((i - 3.5) / c, 0, n - 1.01), y = clamp((j - 3.5) / c, 0, n - 1.01), a = x | 0, b = y | 0, q = b * n + a; if (Math.min(A[q], A[q + 1], A[q + n], A[q + n + 1]) > -1e8) level[k] = line(A, n, x, y); }
 }
 /** How far under the low water the bed lies, `e` across it (-1 its inner edge, 1 its outer) where it bends by `b` (0 to 1), before its depth: a bend is deep outside and rises to a bank of gravel inside. In metres, for a bed of its middle size. */
 function bedOf(e, b) {
@@ -441,30 +454,30 @@ function bedOf(e, b) {
 
 // ---- Kept on disk between runs (made from the number alone, so it may always be thrown away).
 /** Where a valley made by these very causes is kept; made first if it is not there. */
-const nameOf = (seed) => path.join(KEPT, `${seed}-${require('node:crypto').createHash('sha1').update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'num.cjs'))).update(fs.readFileSync(path.join(__dirname, 'quick', 'make.cjs'))).update(fs.readFileSync(path.join(__dirname, 'quick', 'sums.wasm.cjs'))).digest('hex').slice(0, 10)}.bin`);
-const keptFile = (seed) => { const f = nameOf(seed); if (!fs.existsSync(f)) kept(seed); return f; };
+const nameOf = (seed, W) => path.join(KEPT, `${seed}-${W.key || 'own'}-${require('node:crypto').createHash('sha1').update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, 'num.cjs'))).update(fs.readFileSync(path.join(__dirname, 'quick', 'make.cjs'))).update(fs.readFileSync(path.join(__dirname, 'quick', 'sums.wasm.cjs'))).update(fs.readFileSync(path.join(__dirname, 'other.cjs'))).update(JSON.stringify(W)).digest('hex').slice(0, 10)}.bin`);
+const keptFile = (seed, W = HOME) => { const f = nameOf(seed, W); if (!fs.existsSync(f)) kept(seed, undefined, W); return f; };
 /** A valley written down as one row of bytes. */
 function save(L, file) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const big = [L.R, L.G, L.S, L.Z, L.worn, L.wet, L.sun, L.snow, L.wide.Z, L.wide.soil, L.wide.wet, L.wide.sun, L.wide.snow], head = Buffer.from(JSON.stringify({ ...L, R: 0, G: 0, S: 0, Z: 0, worn: 0, wet: 0, sun: 0, snow: 0, wide: 0, rolled: [...L.rolled] }));
+    const big = [L.R, L.G, L.S, L.Z, L.worn, L.wet, L.sun, L.snow, L.stuff, L.wide.Z, L.wide.soil, L.wide.wet, L.wide.sun, L.wide.snow], head = Buffer.from(JSON.stringify({ ...L, R: 0, G: 0, S: 0, Z: 0, worn: 0, wet: 0, sun: 0, snow: 0, stuff: 0, wide: 0, rolled: [...L.rolled] }));
     const fd = fs.openSync(`${file}.part`, 'w'), len = Buffer.alloc(4); len.writeUInt32LE(head.length); fs.writeSync(fd, len); fs.writeSync(fd, head);
     for (const a of big) { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength); for (let at = 0; at < b.length;) at += fs.writeSync(fd, b, at, Math.min(1 << 26, b.length - at)); }
     fs.closeSync(fd); fs.renameSync(`${file}.part`, file);
 }
-function kept(seed = 1, say = () => {}) {
-  const file = nameOf(seed);
+function kept(seed = 1, say = () => {}, W = HOME) {
+  const file = nameOf(seed, W);
   if (!fs.existsSync(file)) {
-    const L = require('./quick/make.cjs').make(seed, say); save(L, file);
+    const L = require('./quick/make.cjs').make(seed, say, W); save(L, file);
     return L;
   }
   const fd = fs.openSync(file, 'r'), len = Buffer.alloc(4); fs.readSync(fd, len); const head = Buffer.alloc(len.readUInt32LE()); fs.readSync(fd, head);
   const L = JSON.parse(head), take = (type, count) => { const s = new SharedArrayBuffer(count * type.BYTES_PER_ELEMENT), b = Buffer.from(s); for (let at = 0; at < b.length;) at += fs.readSync(fd, b, at, Math.min(1 << 26, b.length - at)); return new type(s); };
   const f = FINE * FINE, n = WIDE * WIDE;
   for (const k of ['R', 'G', 'S', 'Z']) L[k] = take(Float32Array, f);
-  for (const k of ['worn', 'wet', 'sun', 'snow']) L[k] = take(Uint8Array, f);
+  for (const k of ['worn', 'wet', 'sun', 'snow', 'stuff']) L[k] = take(Uint8Array, f);
   L.wide = { Z: take(Float32Array, n) }; for (const k of ['soil', 'wet', 'sun', 'snow']) L.wide[k] = take(Uint8Array, n);
   L.rolled = Float64Array.from(L.rolled); fs.closeSync(fd);
   return L;
 }
-module.exports = { make, kept, keptFile, save, soften, pace, bedsOf, bedOf, makeFlow, WIDE, WD, FINE, HEM };
-if (typeof process !== 'undefined' && require.main === module) { const t = performance.now(), L = kept(Number(process.argv[2] ?? 1), console.log); console.log({ ox: L.ox, oy: L.oy, km2: (L.water / 1e6).toFixed(1), arms: L.arms, reaches: L.reaches.map((r) => `${r.name} ${r.half.toFixed(2)} ${r.P.length}`), rolled: L.rolled.length / 4, ms: Math.round(performance.now() - t) }); }
+module.exports = { make, ended, evenLevel, kept, keptFile, save, soften, pace, bedsOf, bedOf, makeFlow, WIDE, WD, FINE, HEM };
+if (typeof process !== 'undefined' && require.main === module) { const t = performance.now(), W = world(PLACES[process.argv[2]] ?? PLACES.wet), L = kept(PLACES[process.argv[2]] ? W.number : Number(process.argv[2] ?? 1), console.log, W); console.log({ ox: L.ox, oy: L.oy, km2: (L.water / 1e6).toFixed(1), arms: L.arms, reaches: L.reaches.map((r) => `${r.name} ${r.half.toFixed(2)} ${r.P.length}`), rolled: L.rolled.length / 4, ms: Math.round(performance.now() - t) }); }

@@ -1,5 +1,5 @@
 // THE VALLEY'S PAGE: a helper. Each has the same land before it (one memory, where the browser allows it) and answers what it is asked: a square of ground, a list of stones or tufts, a field. Whoever asks first, the answer is the same.
-const makeLand = require('../land.cjs'), { lists } = require('./lists.cjs'), fields = require('./fields.cjs');
+const makeLand = require('../land.cjs'), { lists } = require('./lists.cjs'), fields = require('./fields.cjs'), KN = require('../worlds.cjs');
 let land = null, G = null, tones = null;
 const buffers = (o, out = []) => { if (o instanceof ArrayBuffer) out.push(o); else if (ArrayBuffer.isView(o)) { if (o.buffer instanceof ArrayBuffer) out.push(o.buffer); } else if (o && typeof o === 'object') for (const v of Object.values(o)) buffers(v, out); return out; };
 // ---- Hands: one helper goes on with the ground that is being dug; the others are told what has become of it.
@@ -8,7 +8,7 @@ let plots = [], hands = null; const HM = require('../matter.cjs'); let making = 
 const all = { has: (x, y) => { for (const p of plots) if (p.has(x, y)) { all.p = p; return true; } return false; }, p: null, ground: (x, y, o) => { const r = all.p.ground(x, y, o); land.M.dug = all; return r; }, matter: (x, y, o) => { all.has(x, y); const r = all.p.matter(x, y, o); land.M.dug = all; return r; }, damp: (x, y, z) => plots.reduce((m, p) => Math.max(m, p.damp(x, y, z)), 0), turf: (x, y) => plots.reduce((m, p) => Math.max(m, p.turf(x, y)), 0), depth: (x, y) => plots.reduce((m, p) => Math.max(m, p.depth(x, y)), 0) };
 function face(m) { const v = []; let c = []; m.face((x, y, z, o, s, n, fall, deep, mud) => { c[o / 6] = [x, y, z, s, n, fall, Math.max(0.02, deep), mud, 0, 0]; return true; }, () => { for (const p of c) v.push(...p); }); return Float32Array.from(v); }
 const DO = {
-  make: async ({ seed }) => { const L = require('../quick/make.cjs').make(seed, (what) => self.postMessage({ say: what })); return { L }; },
+  make: async ({ seed, place }) => { const L = require('../quick/make.cjs').make(seed, (what) => self.postMessage({ say: what }), KN.world(KN.PLACES[place])); return { L }; },
   /** A plot (`spec`) of ground to be dug, known to all by its number. */
   plot: ({ no, spec }) => { land.M.dug = null; plots[no] = HM(land, spec); land.M.dug = all; return {}; },
   /** Its orders, and on with it to such a time of its own; what changed since, and where. */

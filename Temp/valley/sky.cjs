@@ -4,12 +4,13 @@ const { makeLoader, ROOT, TERRAIN } = require('../terrain-bake2/loader.cjs');
 const get = makeLoader({}), A = get(path.join(TERRAIN, 'atmosphere.ts')), S = get(path.join(TERRAIN, 'sunair.ts')), E = get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), D = get(path.join(TERRAIN, 'dither.ts')), themes = get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts'));
 const palette = {};
 for (const [name, hex] of Object.entries(themes.DYES)) { const n = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); if (E.DYES.includes(n)) palette[n] = E.pixelFromHex(hex); }
-const { mix, pixel } = E, STEPS = 5, DEPTH = 0.85, THICK = 0.8, white = palette.white ?? pixel(255, 255, 255), black = pixel(0, 0, 0);
+const { mix, pixel } = E, STEPS = 5, DEPTH = 0.85, white = palette.white ?? pixel(255, 255, 255), black = pixel(0, 0, 0);
 const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 const asBright = (c, like) => { const k = lum(like) / Math.max(1, lum(c)); return pixel(...[0, 8, 16].map((s) => Math.min(255, Math.round(((c >>> s) & 255) * k)))); };
 /** The sky over the valley with its sun toward `sun` (a unit way, z up), seen by `cam` (its right, down and ahead, and half a picture's height as a slope). */
-module.exports = function sky(sun, cam) {
-  const ink = pixel(255, 244, 226), air = A.makeAir(palette, pixel(112, 158, 66), ink, THICK, 0.02, 'temperate'), mu = sun[2];
+module.exports = function sky(sun, cam, W = null) {
+  const THICK = W ? W.thick : 0.8, KIND = W ? W.kind : 'temperate';
+  const ink = pixel(...(W ? W.sunInk : [255, 244, 226])), air = A.makeAir(palette, W && W.life < 2 ? pixel(150, 128, 104) : pixel(112, 158, 66), ink, THICK, 0.02, KIND), mu = sun[2];
   const bin = (a, m) => a[Math.max(0, Math.min(A.AIR_BINS - 1, ((m - A.AIR_LOW) / (1 - A.AIR_LOW)) * (A.AIR_BINS - 1) | 0))], colour = bin(air.colour, mu), own = air.sky[A.airBin(mu)];
   const strong = 0.25 + 0.75 * DEPTH, topInk = mix(colour, air.night, 0.2), plain = mix(mix(colour, own, 0.6), white, 0.4), lowInk = mix(plain, asBright(own, plain), 0.4 * Math.min(1, Math.max(0, mu * 4)));
   const day = Math.max(bin(air.light, mu), mu >= 0 ? 0.5 : 0), lift = 0.06 + 0.14 * DEPTH, lit = lift + (1 - lift) * day, pale = 0.4 * bin(air.light, mu), twilight = THICK * Math.max(0, 1 - Math.abs(mu) / 0.3), dusk = air.dusk;

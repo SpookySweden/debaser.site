@@ -4,7 +4,7 @@ function serve(port = 0, html = build()) {
   return new Promise((done) => { const s = http.createServer((q, r) => {
     const head = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cache-Control': 'no-store' }, file = q.url.split('?')[0]; // (with these two the browser lets all helpers share one memory)
     if (file === '/') { r.writeHead(200, { ...head, 'Content-Type': 'text/html; charset=utf-8' }); r.end(html); return; }
-    if (file === '/kept.bin') { const { keptFile } = require('../make.cjs'); const f = keptFile(3); r.writeHead(200, { ...head, 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f).size }); fs.createReadStream(f).pipe(r); return; }
+    if (file === '/kept.bin') { const { keptFile } = require('../make.cjs'); const KN = require('../worlds.cjs'), k = new URL(q.url, 'http://x').searchParams.get('place'), W = KN.world(KN.PLACES[k] ?? KN.PLACES.wet), f = keptFile(W.number, W); r.writeHead(200, { ...head, 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f).size }); fs.createReadStream(f).pipe(r); return; }
     r.writeHead(404, head); r.end(); }); s.listen(port, '127.0.0.1', () => done({ port: s.address().port, close: () => s.close() })); void path; });
 }
 module.exports = { serve };

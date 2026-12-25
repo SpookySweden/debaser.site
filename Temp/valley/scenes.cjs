@@ -3,7 +3,7 @@ const { clamp, smooth, lerp } = require('./num.cjs');
 const DEG = Math.PI / 180, toSun = (az, up) => [Math.sin(az * DEG) * Math.cos(up * DEG), Math.cos(az * DEG) * Math.cos(up * DEG), Math.sin(up * DEG)];
 const DITCH = { q: 2640, side: -1, end: 27, sun: [215, 42] };
 /** A place `q` metres down the river and `n` to the left of its middle. */
-const by = (L, q, n) => { const r = L.reaches[0].P, k = Math.round(q), a = r[k - 2], b = r[k + 2], l = Math.hypot(b.x - a.x, b.y - a.y); return [r[k].x - ((b.y - a.y) / l) * n, r[k].y + ((b.x - a.x) / l) * n]; };
+const by = (L, q, n) => { const r = L.path ?? L.reaches[0].P, k = Math.round(q), a = r[k - 2], b = r[k + 2], l = Math.hypot(b.x - a.x, b.y - a.y); return [r[k].x - ((b.y - a.y) / l) * n, r[k].y + ((b.x - a.x) / l) * n]; };
 /** A line walked: points a tenth of a metre apart, its corners rounded, and the ground under each evened over a step or two (as knees do). */
 function path(land, points, clear = [0.75, 0.35]) { // (`clear`: how far from a tree: so much, and so much of its crown's width.)
   let P = []; for (let n = 1; n < points.length; n += 1) { const [a, b] = [points[n - 1], points[n]], m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 10)); for (let k = 0; k < m; k += 1) P.push([lerp(a[0], b[0], k / m), lerp(a[1], b[1], k / m)]); }
