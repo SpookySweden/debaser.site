@@ -37,7 +37,7 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 
 **The ten views:** looked at in full size against the line before the cure: ball and map the same to the cell, the other eight the same pictures. None worse.
 **Taken in:** the second keeper's `check-call-up` (951cda571): BESIDE, DIG, PEBBLES and SHADOWS are held against today's own drawer and no longer against one from before the shadows. (FEEDBACK 16:54Z, point 2.)
-**Checks:** types; `check-choose-land` CHOICE, FALLING (middle 54,557 cells late against the old way's 69,664), FAST, TURNING, PICTURE hold; dig HEAP and FALL hold.
+**Checks:** `npm run verify`, tokens, `check-structure`; `check-call-up`: all nine claims hold; `check-choose-land` CHOICE, FALLING (middle 54,557 cells late against the old way's 69,664), FAST, TURNING, PICTURE hold; dig HEAP and FALL hold.
 **Red, and whose:** PLACES as above, less than before the cure. Over the fresh land the dig's FIVE, AWAY, HELP, BACK and FILL are red with and without the cure (BACK and FILL run on 445adec1a too, over the same land: the same numbers). `check-hand-lake` NOBODY, for it holds the programs' text against e75454e3e, and the cure changes two lines of it: it gets this push as its new measure with the next.
 
 ### Point 3, counted: a list of its own is worth it for the cuts, not for the rivers
