@@ -1,10 +1,10 @@
 /**
  * LAND FOR EVERYBODY, who watches (`./land-for-all.ts` sends for it, only with its switch on): which universe this is, whether it has a world whose land lies ready, whether one goes to that world, and so what is asked for, and when:
- *   the index               once OMEGA has stood for ten seconds, once a universe that isn't in the last one asked for
+ *   its universe's small file     once OMEGA has stood for ten seconds, and the next one's when the universe turns over
  *   the first four files    when one chooses that world or its galaxy, or its disc is wider than 40 cells
  *   the land's code, helpers and the card's programs     when that world itself is followed, or so wide
  *   the other files         as one falls (`./land-for-all-on.ts` asks for them)
- * Whatever doesn't come, or doesn't fit, is today's ground, and nobody is told. Two minutes after one has left the world all of it is let go but its small sheet.
+ * Whatever doesn't come, or doesn't fit, is today's ground, and nobody is told. Two minutes after one has left the world, or as soon as one has come to another, all of it is let go but its small sheet.
  */
 import { clickedTo } from './cyclical/click-go';
 import type { OmegaState } from './cyclical/dive';
@@ -50,24 +50,27 @@ export function nearTo(state: OmegaState, one: HourWorld): 'no' | 'chosen' | 'th
 }
 
 export function makeWatch(): LandWatch {
-  /** The list as it came, and for which length of a universe; the last universe it was asked for; since when that length stands. */
-  let list: unknown = null, minutes = 0, askedFor = NaN, since = 0;
+  /** The small file as it came, and for which length of a universe; the last universe it was asked for; since when that length stands. */
+  let came: unknown = null, minutes = 0, askedFor = NaN, since = 0;
   let one: HourWorld | null = null, first: Record<string, ArrayBuffer> | null = null, coming = false, refused = false, lastNear = 0;
-  let hand: AllHand | null = null, sent = false;
-  const none = mayNot();
-  const refuse = (why: string): void => { refused = true; WATCHED.refused = why; first = null; hand?.drop(); };
+  let hand: AllHand | null = null, sent = false, none = mayNot();
+  /** Today's ground for this universe; `forGood`: for every other as well. */
+  const refuse = (why: string, forGood = false): void => { refused = true; none ||= forGood; WATCHED.refused = why; first = null; hand?.drop(); };
   /** All of it let go; `sheet`: that too, for it is another universe's. */
   const letGo = (sheet: boolean): void => { first = null; WATCHED.held = false; hand?.drop(); if (sheet && hand !== null) { if (LAND.hand === hand) LAND.hand = null; hand = null; } };
-  const fetchList = (n: number): void => {
-    askedFor = n; const its = minutes; WATCHED.asked.push('index.json');
-    fetch(indexAt(its)).then((r) => (r.ok ? r.json() : null)).then((got: unknown) => { if (its === minutes) list = got; }, () => undefined);
+  const fetchOne = (n: number): void => {
+    askedFor = n; const its = minutes; WATCHED.asked.push(`${n}.json`);
+    fetch(indexAt(its, n)).then((r) => (r.ok ? r.json() : null)).then((got: unknown) => { if (its === minutes && n === askedFor) came = got; }, () => undefined);
   };
-  /** The four files, once (and once more after they have been let go). */
+  /** The four files, once (and once more after they have been let go); none of them where there is no card to draw them with. */
   const fetchFirst = (its: HourWorld): void => {
-    coming = true; WATCHED.asked.push(...FIRST);
-    Promise.all(FIRST.map(async (f) => [f, await bytesOf(minutes, its, f)] as const)).then(
+    coming = true;
+    import('./last-hand').then(({ CARE }) => {
+      if (!CARE.here()) { refuse('no card', true); throw new Error('no card'); }
+      WATCHED.asked.push(...FIRST); return Promise.all(FIRST.map(async (f) => [f, await bytesOf(minutes, its, f)] as const));
+    }).then(
       (got) => { coming = false; if (one === its && !refused) { first = Object.fromEntries(got); WATCHED.held = true; } },
-      (e: unknown) => { coming = false; if (one === its) refuse(String(e)); },
+      (e: unknown) => { coming = false; if (one === its && !refused) refuse(String(e)); },
     );
   };
   const fetchMore = (its: HourWorld) => (name: string): Promise<ArrayBuffer> => { WATCHED.asked.push(name); return bytesOf(minutes, its, name); };
@@ -79,23 +82,25 @@ export function makeWatch(): LandWatch {
     );
   };
   return {
-    end() { letGo(true); one = null; first = null; list = null; minutes = 0; LAND_WATCH.now = null; },
+    end() { letGo(true); one = null; first = null; came = null; minutes = 0; LAND_WATCH.now = null; },
     step(given) {
       const state = given as OmegaState, { cosmos } = state, now = performance.now();
       if (none || cosmos === undefined) return;
-      if (cosmos.minutes !== minutes) { minutes = cosmos.minutes; since = now; list = null; askedFor = NaN; }
-      const n = cosmos.n, its = LENGTHS.includes(minutes) && cosmos.u === 0 ? worldFor(list, minutes, n) : null;
+      if (cosmos.minutes !== minutes) { minutes = cosmos.minutes; since = now; came = null; askedFor = NaN; }
+      const n = cosmos.n, its = LENGTHS.includes(minutes) && cosmos.u === 0 ? worldFor(came, minutes, n) : null;
       if (its !== one) { letGo(true); one = its; refused = false; Object.assign(WATCHED, { one, refused: null }); }
       if (one === null) {
         WATCHED.near = 'no';
-        if (LENGTHS.includes(minutes) && cosmos.u === 0 && now - since >= RULES.stood && askedFor !== n) fetchList(n);
+        if (LENGTHS.includes(minutes) && cosmos.u === 0 && now - since >= RULES.stood && askedFor !== n) fetchOne(n);
         return;
       }
-      if (refused) return;
+      if (refused || hand?.wants === false) return;
       const near = (WATCHED.near = nearTo(state, one));
       // (Two minutes: from having been there; in its galaxy alone the four files wait as they came, and no longer once one has gone from that.)
       if (near === 'there' || (near === 'chosen' && hand?.holds !== true)) lastNear = now;
-      if (now - lastNear > RULES.left) { if (first !== null || hand?.holds === true) letGo(false); return; }
+      // (Two minutes are long: come to another world before that, one has left this one.)
+      const visit = near === 'there' ? null : (state.galaxy?.visit ?? null), elsewhere = visit !== null && visit.planet >= 0 && visit.arrive >= 1 && state.rung === 'galaxy';
+      if (elsewhere || now - lastNear > RULES.left) { if (hand?.holds === true || now - lastNear > RULES.left) if (first !== null || hand?.holds === true) letGo(false); return; }
       if (near === 'no' || (near === 'chosen' && hand !== null)) return;
       if (first === null && !coming && hand?.holds !== true) fetchFirst(one);
       if (near !== 'there') return;

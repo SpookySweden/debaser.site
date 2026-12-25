@@ -24,7 +24,7 @@ export type Ingredients = { body: Parameters<typeof makeWorld>[0]; sun: { heat: 
 export type Mate = { postMessage(m: Between, give?: Transferable[]): void; onmessage: ((e: { data: Between }) => void) | null; close(): void };
 export type ToRecord =
   /** `hand`: 0 or 1. `shares`: level 1's, out of the site's own file; null: the world has none, and its ball is told from above. */
-  | { type: 'record-init'; world: Ingredients; shares: { head: SharesHead; body: ArrayBuffer } | null; mate: Mate | null; hand: number }
+  | { type: 'record-init'; world: Ingredients; shares: { head: SharesHead; body: ArrayBuffer } | null; mate: Mate | null; hand: number; /** So many pieces of land it may keep, and of METRE's (LAND FOR EVERYBODY's one limit; never said: its own). */ most?: { pieces: number; metres: number } }
   /** The squares wanted now, the first the most. The newest list is the one that counts. `got`: the number of the last square that has come from each helper, for a list may name one that is still on its way: it isn't made again. */
   | { type: 'record-want'; names: string[]; got: number[] }
   /** The other one is gone. */
@@ -56,7 +56,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
   let goals: string[] = [], growing: { name: number; steps: Generator<undefined, unknown>; ms: number } | null = null;
   const open = new Map<string, Begun>(), theirs = new Set<string | number>(), read = new Map<number, number>(), sent = new Map<string, [hand: number, no: number]>();
   const grown: [number, number] = [0, 0];
-  let turn = 0, no = 0;
+  let turn = 0, no = 0, most = { pieces: PIECES, metres: METRES };
 
   const has = (n: number): boolean => land !== null && (n <= FACE_FROM ? made?.hasFace(faceOfName(n)) === true : levelOf(n) === NEAREST ? made?.metres.has(n) === true : levelOf(n) > FINEST ? land.deep?.has(n) === true : land.kept.has(n));
   /** What a piece is grown from, or a face of the ball told from. */
@@ -67,7 +67,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
   const needs = (lacks: readonly number[]): number[] => { const found = new Set<number>(), add = (n: number): void => { if (found.has(n) || has(n)) return; for (const p of parentsOf(n)) add(p); found.add(n); }; for (const n of lacks) add(n); return [...found]; };
   const limit = (): void => {
     if (land === null) return;
-    let over = land.kept.size + (land.deep?.size ?? 0) - PIECES, near = (made?.metres.size ?? 0) - METRES; if (over <= 0 && near <= 0) return;
+    let over = land.kept.size + (land.deep?.size ?? 0) - most.pieces, near = (made?.metres.size ?? 0) - most.metres; if (over <= 0 && near <= 0) return;
     const safe = new Set<number>(growing === null ? [] : parentsOf(growing.name)); for (const b of open.values()) { for (const n of b.holds) safe.add(n); for (const n of needs(b.lacks)) { safe.add(n); for (const p of parentsOf(n)) safe.add(p); } }
     for (const n of [...land.kept.keys(), ...(land.deep?.keys() ?? [])].filter((v) => !safe.has(v)).sort((a, b) => (read.get(a) ?? 0) - (read.get(b) ?? 0))) { if (over <= 0) break; land.kept.delete(n); land.deep?.delete(n); read.delete(n); over -= 1; }
     for (const n of [...(made?.metres.keys() ?? [])].filter((v) => !safe.has(v)).sort((a, b) => (read.get(a) ?? 0) - (read.get(b) ?? 0))) { if (near <= 0) break; made?.metres.delete(n); read.delete(n); near -= 1; }
@@ -149,7 +149,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
   return (m) => {
     if (m.type === 'record-init') {
       RAIN.rain = true; if (!('made' in m.world)) SEAS.seas = true;
-      land = makeLand('made' in m.world ? m.world.made : makeWorld(m.world.body, m.world.sun, m.world.seed, m.world.age)); land.deep = new Map(); made = new RecordMade(land, m.shares === null ? null : readShares(m.shares.head, m.shares.body)); mate = m.mate; hand = m.hand;
+      land = makeLand('made' in m.world ? m.world.made : makeWorld(m.world.body, m.world.sun, m.world.seed, m.world.age)); land.deep = new Map(); made = new RecordMade(land, m.shares === null ? null : readShares(m.shares.head, m.shares.body)); mate = m.mate; hand = m.hand; if (m.most !== undefined) most = m.most;
       if (mate !== null) mate.onmessage = (e) => hear(e.data);
     } else if (m.type === 'record-alone') { mate = null; theirs.clear(); }
     else { for (const [n, [whose, k]] of sent) if (k <= m.got[whose]) sent.delete(n); goals = inTurn(m.names.filter((n) => !sent.has(n))); const wanted = new Set(goals); for (const b of [...open.values()]) if (!wanted.has(b.name)) letGo(b); }
