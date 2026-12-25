@@ -507,7 +507,7 @@ function placeIn(w: World, t: Tile, of: Tile, k: number, fp: number, a: number, 
       t.raw[k * 3 + 2] += DUNE[3];
     }
   }
-  t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
+  t.biome[k] =w.kind === 'airless' && w.past === undefined && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
   // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
   // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
   if (grown) {

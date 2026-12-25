@@ -2,7 +2,7 @@
  * THE PAPER OF A WORLD WITHOUT WATER (docs/lanes/world-pasts/BRIEF.md, 3): six inks, all of the world's own colour at fixed steps of light, hard edges, three lights. There is no sea and no sheet of air to lead the
  * eye here: light and shade are the loudest thing, longest at the edge of night. Pure: numbers in, numbers out; whoever draws (the page's own drawer, the card, a bench) asks here.
  */
-import { rayAt, type Past } from '../past';
+import { frostAt, rayAt, type Past } from '../past';
 
 /** What lies there. */
 export const DEAD = { DUST: 0, HIGH: 1, FLOOD: 2, RAY: 3, FROST: 4, ROCK: 5 } as const;
@@ -12,11 +12,12 @@ export const DEAD_LIGHT: readonly number[] = [0.54, 0.65, 0.26, 0.86, 0.9, 0.4];
 const DEAD_COLOUR: readonly number[] = [1, 0.92, 1, 0.6, 0.3, 0.9];
 
 /** High ground begins here (heights), and rock where the land is this steep (radii a radian, as `slopeOfOut`). */
-const HIGH_FROM = 0.34;
+const HIGH_FROM = 0.2;
 const ROCK_FROM = 0.0105;
 
 /** The kind of ground at a place. `h` and `steep` as planet.ts found them there, `lava` whether a flood lies on top, `tear` a noise of the place (-1 to 1) that frays the edges. */
 export function deadKind(p: Past, x: number, y: number, z: number, h: number, steep: number, lava: boolean, tear: number): DeadKind {
+  if (frostAt(p, x, y, z, tear)) return DEAD.FROST;
   const ray = p.rays.length > 0 ? rayAt(p, x, y, z) : 0;
   if (steep > ROCK_FROM * (1 + 0.2 * tear) && ray !== 2) return DEAD.ROCK;
   if (ray > 0) return DEAD.RAY;

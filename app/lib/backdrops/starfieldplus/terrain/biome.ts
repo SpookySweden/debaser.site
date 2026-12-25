@@ -30,6 +30,8 @@ import { leftAt } from './grown/floor';
 import { CLIMATE_DOOR } from './grown/seas';
 import { OUT, RELIEF, sampleBefore, type World } from './planet';
 import { snoise } from './noise';
+import { PAST, type Past } from './past';
+import { deadKind } from './round/paper-dead';
 import { saltGround } from './salt';
 import { isBare, seamAt } from './shattered';
 
@@ -102,6 +104,10 @@ export const BIOME = {
   CRACK: 57,
   // Coral just under the water (grown/reefs.ts): water still, the palest of it.
   REEF: 58,
+  // What a world without water went through (past.ts, round/paper-dead.ts): its high ground, the pale dust a young hit threw, frost that never melts. (Its dust is REGOLITH, its floods MARE.)
+  UPLAND: 59,
+  RAY: 60,
+  FROST: 61,
 } as const;
 /** How many kinds of ground there are: counted, never written down. */
 export const BIOMES = Object.keys(BIOME).length;
@@ -417,6 +423,8 @@ const floesAt = (w: World, x: number, y: number, z: number): number =>
  * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point. `water`: grown/water.ts `waterAt` there. `fp`: how fine it is looked at (what a shrunken sea left has lines that come in as one comes nearer).
  */
 export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5, water: Water | null = null, fp = BIOME_FOOTPRINT): Biome {
+  // (WORLD PASTS: by what happened there, never by a name.)
+  if (w.past !== undefined) return DEAD_GROUND[pastKind(w, w.past, x, y, z, h, slope, fp)];
   // SALT WORLDS: three grounds, by the shape alone (before the climate, whose first reading samples other places).
   if (w.kind === 'salt') return BIOME[saltGround(w)];
   // (REEFS AND RINGS, grown/reefs.ts: what lies here, for the same reason.)
@@ -513,6 +521,15 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   if (wet < 0.42) return BIOME.SAVANNA;
   if (wet > 0.85 && h < 0.05 && slope < 0.08) return BIOME.WETLAND;
   return BIOME.JUNGLE;
+}
+
+/** round/paper-dead.ts's six kinds, as the tiles keep them. */
+const DEAD_GROUND: readonly Biome[] = [BIOME.REGOLITH, BIOME.UPLAND, BIOME.MARE, BIOME.RAY, BIOME.FROST, BIOME.ROCK];
+/** What lies at a place of a world with a past. (Whether lava does is the height's own word, `PAST`: asked again if another place was read since.) */
+function pastKind(w: World, past: Past, x: number, y: number, z: number, h: number, slope: number, fp: number): number {
+  if (PAST[5] !== x || PAST[6] !== y || PAST[7] !== z) sampleBefore(w, x, y, z, fp, false);
+  const lava = PAST[4] > 0;
+  return deadKind(past, x, y, z, h, w.eight ? slope / 3 : slope, lava, snoise(past.lobes, x * 60, y * 60, z * 60));
 }
 
 /** WHO LIVES WHERE on a sand world: its sand and its pans are bare whatever the rain, but where a river waters them (and has washed the salt out of its banks); there who lives there is asked as anywhere. Undefined: nobody, it stays as it is. */

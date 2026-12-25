@@ -6,11 +6,11 @@ function open(plants) { let P; let D; let S; const L = load({ plants, more: (get
 const grounds = (L) => L.all.flatMap((s) => s.bodies.filter((b) => b.kind !== 'gas' && b.kind !== 'anomaly' && b.moon === -1 && b.planet >= 0).map((b) => ({ b, sun: s.suns[0] })));
 const worldOf = (L, id, on = true) => { const g = grounds(L).find((o) => o.b.id === id); L.P.PASTS.on = on; const w = L.T.makeWorld(g.b, g.sun); L.P.PASTS.on = false; return Object.assign(w, { body: g.b, sun: g.sun }); };
 /** A world's own colour, as today's ground shows it: its highland's middle tone. */
-function colourOf(L, w) { const pal = paletteOf(L); const pick = (list, at) => pal[list[Math.min(list.length - 1, Math.floor(at * list.length))]]; const sys = L.systems[w.body.system]; const colour = pick(L.dyes.PLANET_DYES, sys.planets[w.body.planet].tone % 1); const all = L.PAL.huedPaletteOf(w, pal, { world: colour, sun: pick(L.dyes.SUN_HEAT, sys.heat) }); const c = all[(all.length > L.Biome.BIOMES * 5 ? L.Biome.BIOMES : 0) * 5 + L.Biome.BIOME.REGOLITH * 5 + 2]; return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255]; }
+function colourOf(L, w) { const past = w.past; w.past = undefined; const pal = paletteOf(L); const pick = (list, at) => pal[list[Math.min(list.length - 1, Math.floor(at * list.length))]]; const sys = L.systems[w.body.system]; const colour = pick(L.dyes.PLANET_DYES, sys.planets[w.body.planet].tone % 1); const all = L.PAL.huedPaletteOf(w, pal, { world: colour, sun: pick(L.dyes.SUN_HEAT, sys.heat) }); w.past = past; const c = all[(all.length > L.Biome.BIOMES * 5 ? L.Biome.BIOMES : 0) * 5 + L.Biome.BIOME.REGOLITH * 5 + 2]; return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255]; }
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }; const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** The ball from `away` radii off over place `g`, `S` cells across, the sun `sun` (a unit vector): S x S x 3 bytes. */
-function ball(L, w, { g, sun, S = 270, away = 1.8, fill = 0.735, ink, kinds = null }) {
-  const out = Buffer.alloc(S * S * 3); const right = unit(cross([0, 1, 0], g)); const up = cross(g, right); const inks = L.D.deadInks(...(ink ?? colourOf(L, w)));
+function ball(L, w, { g, sun, S = 270, away = 1.8, fill = 0.735, ink, kinds = null, up: top = null }) {
+  const out = Buffer.alloc(S * S * 3); const right = top ? cross(top, g) : unit(cross([0, 1, 0], g)); const up = top ?? cross(g, right); const inks = L.D.deadInks(...(ink ?? colourOf(L, w)));
   const limb = 1 / Math.sqrt(away * away - 1); const TALL = 60 * 0.0012; const far = [];
   for (let j = 0; j < S; j += 1) for (let i = 0; i < S; i += 1) {
     const u = (((i + 0.5) / S) * 2 - 1) / fill * limb; const v = -(((j + 0.5) / S) * 2 - 1) / fill * limb; const d = unit([0, 1, 2].map((n) => -g[n] + right[n] * u + up[n] * v)); const o = g.map((x) => x * away);
