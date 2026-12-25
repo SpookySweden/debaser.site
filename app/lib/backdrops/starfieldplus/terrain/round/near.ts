@@ -33,6 +33,8 @@ export class Near {
   /** What is drawn at all, and whether it throws shadows (to measure one by one). */
   shows: Record<Part['what'], boolean> = { stone: true, tuft: true, wood: true, leaf: true };
   shadows = true;
+  /** PEBBLES FROM TWICE THE SIZE ON: the ground's own skin tells gravel, the smallest are hardly seen over it. A share of how much is told, for their drawing and their list alike, so they still grow in softly; whole stones and the sun's square keep theirs. */
+  pebbles = 0.5;
   /** ...and how much of that just now (it comes back a hundredth a picture; a bench may set it outright). */
   fine = 0.8;
   private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; leaves: WebGLVertexArrayObject; face: WebGLVertexArrayObject; faces: WebGLBuffer | null; shade: WebGLTexture; frame: WebGLFramebuffer } | null = null;
@@ -47,22 +49,36 @@ export class Near {
   /** Which of the things will be seen (`call-up.ts`). */
   readonly call: CallUp;
   private readonly rung: Rung = { full: 0, last: 0, leaf: 0, ball: RUNG.ball };
-  private readonly sight: Sight = { ex: 0, ey: 0, ez: 0, px: 1, fine: 1, planes: new Float64Array(12), sun: { middle: this.sun.middle, su: this.sun.su, sv: this.sun.sv, to: this.sun.to, wide: WIDE, deep: DEEP } };
+  private readonly sight: Sight = { ex: 0, ey: 0, ez: 0, px: 1, fine: 1, pebbles: 1, planes: new Float64Array(12), sun: { middle: this.sun.middle, su: this.sun.su, sv: this.sun.sv, to: this.sun.to, wide: WIDE, deep: DEEP } };
   constructor(readonly things: Things) {
     const q = things.at, l = Math.hypot(q[0], q[2]), e: Three = [q[2] / l, 0, -q[0] / l];
     this.parts = things.parts.map((p) => ({ ...p })); this.call = new CallUp(things.cut ?? cutTiles(things), this.parts);
     this.F = [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]], q];
   }
-  lost(): void { this.card = null; this.call.lost(); this.shadeAt = ''; }
+  lost(): void { this.card = null; this.askedOf = null; this.asked.clear(); this.here = false; this.waited = 0; this.call.lost(); this.shadeAt = ''; }
   private into = (v: Three): Three => [dot(v, this.F[0]), dot(v, this.F[1]), dot(v, this.F[2])];
   private outOf = (v: Three): Three => [0, 1, 2].map((c) => v[0] * this.F[0][c] + v[1] * this.F[1][c] + v[2] * this.F[2][c]) as Three;
 
+  private asked = new Map<string, WebGLProgram>();
+  private askedOf: WebGL2RenderingContext | null = null;
+  /** Asks the card for the programs still missing, so many of them, and looks at none: a card makes them by itself, and whoever asks how they came out waits. */
+  private ask(gl: WebGL2RenderingContext, most: number): void {
+    if (this.askedOf !== gl) { this.askedOf = gl; this.asked.clear(); } let n = 0;
+    for (const [name, [v, f]] of Object.entries(NEAR_PROGRAMS)) {
+      if (this.asked.has(name)) continue; if (n >= most) return; n += 1; const p = gl.createProgram() as WebGLProgram; for (const [kind, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const s = gl.createShader(kind) as WebGLShader; gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); this.asked.set(name, p);
+    }
+  }
+  /** ALL MADE READY while one is still far off, a little each picture: one program asked for, then (where the card can say so without being waited for, when it says all are done) the rows and shapes handed over. */
+  private early(gl: WebGL2RenderingContext): void {
+    if (this.card !== null || gl.isContextLost()) return; const all = Object.keys(NEAR_PROGRAMS).length; if (this.askedOf !== gl || this.asked.size < all) { this.ask(gl, 1); return; }
+    const can = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null; if (can !== null) { for (const p of this.asked.values()) if (gl.getProgramParameter(p, can.COMPLETION_STATUS_KHR) !== true) return; } else if ((this.waited += 1) < 60) return; this.start(gl);
+  }
+  private waited = 0;
   private start(gl: WebGL2RenderingContext): NonNullable<Near['card']> {
     if (this.card !== null && this.card.gl === gl) return this.card;
-    const P: Record<string, Program> = {};
-    for (const [name, [v, f]] of Object.entries(NEAR_PROGRAMS)) {
-      const p = gl.createProgram() as WebGLProgram; for (const [kind, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const s = gl.createShader(kind) as WebGLShader; gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
-      gl.linkProgram(p); if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) throw new Error(`${name}: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`);
+    this.ask(gl, 99); const P: Record<string, Program> = {};
+    for (const [name, p] of this.asked) {
+      if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) throw new Error(`${name}: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`);
       const at: Program['at'] = {}; for (let k = 0, n = (gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number) || 0; k < n; k += 1) { const u = gl.getActiveUniform(p, k); if (u !== null) at[u.name.replace('[0]', '')] = gl.getUniformLocation(p, u.name); }
       P[name] = { p, at };
     }
@@ -74,11 +90,13 @@ export class Near {
     this.shadeAt = ''; this.drawnAt = -99; return (this.card = { gl, P, stones, blades, plain, leaves, face, faces, shade, frame });
   }
 
+  /** One has been near enough for any of it. (Until then the water has no face of its own, though all may lie ready.) */
+  private here = false;
   private warmed = 0;
   /** THE LIST WARMED UP while one is still far off: a browser makes fast code of what it has run some dozens of times, and the first lists took ten times as long. A few parts a picture, as if one stood there; nothing of it is drawn. */
   private warm(): void {
     if (this.warmed >= 80 || this.parts.length === 0) return; this.warmed += 1; const s = this.sight, g = this.rung, out = this.shadeLots, at: Three = [0, 0, this.parts[0].hi + 1.7], light = this.warmed % 8 === 0;
-    s.ex = s.ey = 0; s.ez = at[2]; s.px = 400; s.fine = 1; s.planes.fill(0); g.full = RUNG.full; g.last = RUNG.last; g.leaf = RUNG.leaf; s.sun.middle = at; this.pick(at, true, s.px, 1, out);
+    s.ex = s.ey = 0; s.ez = at[2]; s.px = 400; s.fine = s.pebbles = 1; s.planes.fill(0); g.full = RUNG.full; g.last = RUNG.last; g.leaf = RUNG.leaf; s.sun.middle = at; this.pick(at, true, s.px, 1, out);
     const n = Math.min(out.n, 60), step = Math.floor(out.n / Math.max(1, n)); for (let k = 0; k < n; k += 1) { const l = out.all[k], q = k * step; out.all[k] = out.all[q]; out.all[q] = l; } this.call.list(s, g, out.all, n, light); out.n = 0;
   }
   /** How many faces this picture's near things are, as they were picked. */
@@ -113,7 +131,7 @@ export class Near {
   private use(gl: WebGL2RenderingContext, name: string, eye: Eye, look: Look, light: number): Program {
     const o = (this.card as NonNullable<Near['card']>).P[name], { at } = o, E = this.eyeHere, px = 1 / eye.cell, S = this.sun, A = 2 / Math.log2(2e8 / 0.04), lens = [2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(0.04)];
     gl.useProgram(o.p); const f3 = (n: string, v: ArrayLike<number>): void => { if (at[n]) gl.uniform3f(at[n], v[0], v[1], v[2]); };
-    f3('uTile', [-E[0], -E[1], -E[2]]); f3('uRight', this.into(eye.right)); f3('uDown', this.into(eye.down)); f3('uAhead', this.into(eye.ahead)); f3('uSun', S.to); f3('uSU', S.su); f3('uSV', S.sv); gl.uniform4f(at.uLens, lens[0], lens[1], lens[2], lens[3]); gl.uniform4f(at.uS, ...(this.fromEye()), S.one); gl.uniform2f(at.uPx, px, SHADE / 2); gl.uniform1f(at.uLight, light); gl.uniform1f(at.uTell, Math.min(1.5, this.fine)); gl.uniform1f(at.uHigh, E[2]);
+    f3('uTile', [-E[0], -E[1], -E[2]]); f3('uRight', this.into(eye.right)); f3('uDown', this.into(eye.down)); f3('uAhead', this.into(eye.ahead)); f3('uSun', S.to); f3('uSU', S.su); f3('uSV', S.sv); gl.uniform4f(at.uLens, lens[0], lens[1], lens[2], lens[3]); gl.uniform4f(at.uS, ...(this.fromEye()), S.one); gl.uniform2f(at.uPx, px, SHADE / 2); gl.uniform1f(at.uLight, light); gl.uniform1f(at.uTell, Math.min(1.5, this.fine) * (name === 'pebble' ? this.pebbles : 1)); gl.uniform1f(at.uSoft, name === 'pebble' ? this.pebbles : 1); gl.uniform1f(at.uHigh, E[2]);
     gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
     if (light === 0) { f3('uSunInk', look.sunInk); f3('uSkyInk', look.skyInk); f3('uThere', look.there); f3('uRound', look.round); gl.uniform3fv(at.uInk, look.matters); gl.uniform1i(at.uShade, 4); }
     gl.uniform2f(at.uFull, RUNG.full * this.fine, RUNG.last * Math.min(1.35, 0.5 + 0.5 * this.fine)); gl.uniform1f(at.uLeaf, RUNG.leaf / (this.fine * this.fine)); gl.uniform1f(at.uWind, this.wind); gl.uniform1f(at.uTime, this.time); return o;
@@ -121,7 +139,7 @@ export class Near {
   /** Seconds, for what moves (water; blades and leaves by `wind`, 0 to 1). */
   time = 0; wind = 0;
   /** Where the water has a face of its own: for the land's program, which then paints none there. */
-  face(eye: Eye): [number, number, number, number] | null { const w = this.things.water; if (w === undefined || this.card === null) return null; const r = RADIUS + w.level; return [this.things.at[0] * r - eye.at[0], this.things.at[1] * r - eye.at[1], this.things.at[2] * r - eye.at[2], w.reach]; }
+  face(eye: Eye): [number, number, number, number] | null { const w = this.things.water; if (w === undefined || this.card === null || !this.here) return null; const r = RADIUS + w.level; return [this.things.at[0] * r - eye.at[0], this.things.at[1] * r - eye.at[1], this.things.at[2] * r - eye.at[2], w.reach]; }
   wets(eye: Eye): boolean { const f = this.face(eye); return f !== null && Math.hypot(f[0], f[1], f[2]) < f[3] + 500; }
   /** ...drawn over the picture so far, `under` (its cells, its depth). */
   water(gl: WebGL2RenderingContext, eye: Eye, look: Look, under: readonly WebGLTexture[]): void {
@@ -171,12 +189,12 @@ export class Near {
   /** Before the land is drawn: what is in sight, and the sun's square when it has moved (one picture in eight at the most). False: too far off for any of it. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, look: Look): boolean {
     this.frame += 1; this.told.faces = this.told.shade = this.told.draws = 0; this.told.by = {}; this.told.drewShade = false; this.lots.n = 0;
-    const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) { this.warm(); return false; }
+    const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) { this.warm(); this.early(gl); return false; }
     // (The frame is level where one landed; the ball bends away under it, which the card takes off again thing by thing.)
     E[2] = re - RADIUS; this.eyeHere = E;
-    const c = this.start(gl), px = 1 / eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), s = this.sight, g = this.rung; s.ex = E[0]; s.ey = E[1]; s.ez = E[2]; s.px = px;
+    const c = this.start(gl); this.here = true; const px = 1 / eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), s = this.sight, g = this.rung; s.ex = E[0]; s.ey = E[1]; s.ez = E[2]; s.px = px;
     // THE BUDGET: fewer things, all alike, while there are too many; and back again slowly.
-    const was = Math.min(this.most, this.fine), costs = (fine: number): number => { s.fine = fine; g.full = RUNG.full * fine; g.last = RUNG.last * Math.min(1.35, 0.5 + 0.5 * fine); g.leaf = RUNG.leaf / (fine * fine); this.sides(eye, R, D, A, margin(g.leaf)); return (this.costs = this.pick(E, false, px, fine, this.lots)); };
+    const was = Math.min(this.most, this.fine), costs = (fine: number): number => { s.fine = fine; s.pebbles = this.pebbles; g.full = RUNG.full * fine; g.last = RUNG.last * Math.min(1.35, 0.5 + 0.5 * fine); g.leaf = RUNG.leaf / (fine * fine); this.sides(eye, R, D, A, margin(g.leaf)); return (this.costs = this.pick(E, false, px, fine, this.lots)); };
     this.fine = Math.min(this.most, was * 1.01); if (costs(this.fine) > this.budget.faces) { this.fine = was; for (let t = 0; t < 60 && costs(this.fine) > this.budget.faces; t += 1) this.fine *= 0.97; }
     this.told.fine = this.fine; if (this.lots.n === 0) { this.sun.one = 0; return true; }
     const S = this.sun, to = this.into(look.sun), hl = Math.hypot(to[0], to[1]) || 1e-6; S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl];

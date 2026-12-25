@@ -95,7 +95,7 @@ export type Lot = { part: Part; at: number; far: number; n: number; mesh: number
  * Where one looks from, all in the frame of the place (east, north, up): the eye, cells to a radian, how much is told, and the four sides of the picture as planes through the eye, twelve numbers, looked at a little wider than the picture is
  * (`margin`). And the sun's square: its middle, its two ways and the way to the sun, half its width, and how far toward the sun and away from it a shadow is thrown at all.
  */
-export type Sight = { ex: number; ey: number; ez: number; px: number; fine: number; planes: Float64Array; sun: { middle: readonly number[]; su: readonly number[]; sv: readonly number[]; to: readonly number[]; wide: number; deep: number } };
+export type Sight = { ex: number; ey: number; ez: number; px: number; fine: number; /** From how many times the size pebbles are told, as a share: a half is twice. The sun's list tells them all. */ pebbles: number; planes: Float64Array; sun: { middle: readonly number[]; su: readonly number[]; sv: readonly number[]; to: readonly number[]; wide: number; deep: number } };
 /** How many cells beyond the picture's edge a thing may stand and still reach into it: far off, twigs and blades are kept a share of a cell wide, and the leaves that are left grow by those that went. */
 export const margin = (leaf: number): number => 1 + 1.05 * Math.sqrt(leaf);
 /** The valley's third rung (`near.ts`, RUNG) as the list needs it: how far tufts stand full and at the most, a leaf's size in cells, and how large a stone has its full shape. */
@@ -124,7 +124,7 @@ export class CallUp {
 
   /** THE LIST for one picture, or (`light`) for the sun's square, out of the first `lotsN` parts that near.ts has found. How many things it holds. */
   list(s: Sight, rung: Rung, lots: readonly Lot[], lotsN: number, light: boolean): number {
-    const { box, reach: R, rows: F, from, big, first } = this.cut, { ex, ey, ez, px, fine, planes: P } = s, { middle: m, su, sv, to, wide, deep } = s.sun, tell = Math.min(1.5, fine), { full, last, ball } = rung, leaf = light ? Math.max(6, rung.leaf) : rung.leaf, leafReach = Math.sqrt((0.0225 * 1.3) / leaf) * px, swap = Math.sqrt((0.0225 * 1.3 * 16) / rung.leaf) * px;
+    const { box, reach: R, rows: F, from, big, first } = this.cut, { ex, ey, ez, px, fine, pebbles, planes: P } = s, { middle: m, su, sv, to, wide, deep } = s.sun, tell = Math.min(1.5, fine), { full, last, ball } = rung, leaf = light ? Math.max(6, rung.leaf) : rung.leaf, leafReach = Math.sqrt((0.0225 * 1.3) / leaf) * px, swap = Math.sqrt((0.0225 * 1.3 * 16) / rung.leaf) * px;
     const p0 = P[0], p1 = P[1], p2 = P[2], p3 = P[3], p4 = P[4], p5 = P[5], p6 = P[6], p7 = P[7], p8 = P[8], p9 = P[9], p10 = P[10], p11 = P[11]; let looked = 0; this.runs = 0; this.count.fill(0);
     for (let q = 0; q < lotsN; q += 1) {
       const l = lots[q], w = l.part.what, thin = l.part.thin === 1; let slot = -1, balls = -1, least = 0;
@@ -146,7 +146,7 @@ export class CallUp {
         // (Trees have two lists, one for near by and one for far off: each piece is drawn out of one of them.)
         if (slot >= WOOD && (thin ? wide2 < swap * swap : flat2 > swap * swap)) continue;
         let need: number;
-        if (w === 'stone') need = (far > 0.3 ? far : 0.3) / (px * tell);
+        if (w === 'stone') need = (far > 0.3 ? far : 0.3) / (px * tell * (light || (balls >= 0 && fine < 0.5) ? 1 : pebbles)); // (Whole stones, nine cells wide and more, are told by either while enough is told at all.)
         else if (w === 'tuft') { let k = (last - far) / (last * 0.33); if (k <= 0) continue; if (k > 1) k = 1; need = (far > full ? far / full : 1) / Math.sqrt(k * k * (3 - 2 * k)); }
         else if (w === 'leaf') need = (far > 0.5 ? far : 0.5) / leafReach;
         else need = light ? least : (far > 0.5 ? far : 0.5) / px;

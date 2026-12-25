@@ -37,10 +37,10 @@ vec3 inked(vec3 ink, float sun, float up) { float day = smoothstep(-0.03, 0.06, 
 `;
 const PLAIN = `void main() { }`;
 
-const STONE = `uniform vec2 uSpan;
+const STONE = `uniform vec2 uSpan; uniform float uSoft; /* (over how much a stone grows in: always the same half a cell of its size) */
 struct Stone { vec3 r; float over, size, own, cells, round; int h; vec2 n; };
 Stone stoneOf() { Stone s; vec4 aS = row(0), aH = row(1); s.r = from(aS.xyz); s.round = aS.w < 0.0 ? 1.0 : 0.0; s.size = abs(aS.w); s.h = int(aH.x); s.n = aH.yz; s.over = aH.w; s.own = float((s.h >> 16) & 255) / 255.0; s.cells = s.size * uPx.x / max(0.3, length(s.r)); return s; }
-float come(Stone s) { return smooth1((s.cells * uTell - 0.62 - 0.42 * fract(s.own * 7.31)) / 0.55); }
+float come(Stone s) { return smooth1((s.cells * uTell - 0.62 - 0.42 * fract(s.own * 7.31)) / (0.55 * uSoft)); }
 `;
 const stoneV = `${HEAD}${EYE}${STONE}
 layout(location = 0) in vec3 aV; flat out float vRound, vOwn; out vec3 vR; out vec3 vNo; out vec3 vL; flat out float vBase; flat out int vH; out float vOver;
