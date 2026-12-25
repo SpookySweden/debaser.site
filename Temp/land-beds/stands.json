@@ -1,10 +1,10 @@
 [
- {"name": "table-15km", "at": "DRY", "x": 13, "y": -10, "up": 15000, "yaw": 45, "pitch": 34, "sun": 110},
+ {"name": "table-15km", "at": "DRY", "x": 8, "y": 1, "up": 15000, "yaw": 60, "pitch": 34, "sun": 110},
  {"name": "wall-15km", "at": "GREEN", "x": -13, "y": -10, "up": 15000, "yaw": 50, "pitch": 34, "sun": 100},
- {"name": "table-3km", "at": "DRY", "x": 21, "y": -2.3, "up": 3000, "yaw": 45, "pitch": 16, "sun": 110},
+ {"name": "table-3km", "at": "DRY", "x": 15.5, "y": 8.3, "up": 3000, "yaw": 75, "pitch": 16, "sun": 110},
  {"name": "wall-3km", "at": "GREEN", "x": -5, "y": -2.5, "up": 3000, "yaw": 65, "pitch": 16, "sun": 100},
- {"name": "table-300m", "at": "DRY", "x": 23.8, "y": 0.6, "up": 300, "yaw": 45, "pitch": 2, "sun": 110},
- {"name": "wall-300m", "at": "GREEN", "x": 0, "y": -1.2, "up": 300, "yaw": 75, "pitch": 0, "sun": 100},
- {"name": "table-foot", "at": "DRY", "x": 25.0, "y": 1.8, "up": 15, "yaw": 55, "pitch": -10, "sun": 95},
- {"name": "wall-foot", "at": "GREEN", "x": 1.1, "y": -0.9, "up": 15, "yaw": 70, "pitch": -12, "sun": 100}
+ {"name": "table-300m", "at": "DRY", "x": 19.0, "y": 9.4, "up": 300, "yaw": 75, "pitch": 2, "sun": 110},
+ {"name": "wall-300m", "at": "GREEN", "x": 0, "y": -0.6, "up": 300, "yaw": 75, "pitch": 0, "sun": 100},
+ {"name": "table-foot", "at": "DRY", "x": 20.2, "y": 9.8, "up": 15, "yaw": 85, "pitch": -10, "sun": 100},
+ {"name": "wall-foot", "at": "GREEN", "x": 1.1, "y": -0.1, "up": 15, "yaw": 70, "pitch": -12, "sun": 100}
 ]
