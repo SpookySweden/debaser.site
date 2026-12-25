@@ -80,6 +80,15 @@ OUT int glided(const u16 *in, int n, const int *first, const float *ball, int bo
 OUT void sliced(const float *in, int cells, int slices, float *lit, float *far) {
   const int page = (cells + 1) * 4; for (int i = 0; i < cells; i += 1) { float all = 0, hot = 0, deep = 0; const float *a = in + i * 4; lit[i * 4 + 2] += a[2]; lit[i * 4 + 3] += a[3]; for (int b = 0; b < slices; b += 1, a += page) { const float m = a[0]; if (m <= 0) continue; const float q = m * m; all += q; hot += a[1] * m; deep += q * (b + 0.5f); } if (all <= 0) continue; const float m = __builtin_sqrtf(all), by = 1 / m; lit[i * 4] += m; lit[i * 4 + 1] += hot * by; far[i] += deep * by / slices; }
 }
+/** IN A GREAT HEAP what is near takes the light of what is behind (lane C's law, `HAZE` in Temp/WEAVE-C/look.py): all light is divided by one and how thick matter lies on average `r` cells about, against `haze`. So the thickest keeps its drawing; where little lies nothing changes. `room`: two numbers a cell. */
+OUT void hazed(float *lit, int w, int h, int r, float haze, float *room) {
+  float *a = room, *b = room + w * h; for (int i = 0; i < w * h; i += 1) a[i] = lit[i * 4]; const float by = 1.0f / (2 * r + 1);
+  for (int pass = 0; pass < 2; pass += 1) {
+    for (int y = 0; y < h; y += 1) { const float *p = a + y * w; float *q = b + y * w, s = p[0] * (r + 1); for (int x = 1; x <= r; x += 1) s += p[x < w ? x : w - 1]; for (int x = 0; x < w; x += 1) { q[x] = s * by; s += p[x + r + 1 < w ? x + r + 1 : w - 1] - p[x - r > 0 ? x - r : 0]; } }
+    for (int x = 0; x < w; x += 1) { float s = b[x] * (r + 1); for (int y = 1; y <= r; y += 1) s += b[(y < h ? y : h - 1) * w + x]; for (int y = 0; y < h; y += 1) { a[y * w + x] = s * by; s += b[(y + r + 1 < h ? y + r + 1 : h - 1) * w + x] - b[(y - r > 0 ? y - r : 0) * w + x]; } }
+  }
+  for (int i = 0; i < w * h; i += 1) { const float m = a[i] > 0 ? a[i] : 0; PUT(lit + i * 4, MUL(GET(lit + i * 4), ALL(1 / (1 + m / haze)))); }
+}
 /** A leaf's galaxies: eight numbers each, its place, its luck, the place it comes from, its dice. The rest as `glided`; `bright`: how much, by depth; `upto`: only those with less luck than that are seen as yet (the brightest have least). */
 OUT void starred(const float *in, int n, const float *e, float bright, float upto, int w, int h, float *lit) {
   const float FAR = e[12], R2 = e[18] * e[18], t = e[20]; for (int i = 0; i < n; i += 1, in += 8) { float up = 2 * (1 - in[3] / upto); if (up <= 0) continue; if (up > 1) up = 1; const float x = in[4] + (in[0] - in[4]) * t, y = in[5] + (in[1] - in[5]) * t, z = in[6] + (in[2] - in[6]) * t, D = e[8] * x + e[9] * y + e[10] * z + e[11]; float l = 2 - __builtin_fabsf(D) / e[16]; if (l <= 0 || D + FAR < 0.1f) continue; if (l > 1) l = 1; const float f = FAR / (D + FAR) * e[15], u = (e[0] * x + e[1] * y + e[2] * z + e[3]) * f + e[13], v = (e[4] * x + e[5] * y + e[6] * z + e[7]) * f + e[14]; if (!(u >= 0 && v >= 0 && u < w && v < h)) continue;

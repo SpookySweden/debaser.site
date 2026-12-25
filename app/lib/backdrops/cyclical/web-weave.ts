@@ -1,6 +1,6 @@
 import { LEAF, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-leaves';
 import { WEAVE_KERNEL } from './web-weave-kernel';
-import { TILE } from './web-zoom-law';
+import { pow, TILE } from './web-zoom-law';
 import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
 
 /**
@@ -9,7 +9,7 @@ import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
  * Three steps: `gather` (dear, once a sheet), `partsOf` (once a sheet: cut into parts of ten bytes, in boxes), `layWoven` (`web-throw.ts`, once a picture: only throws them).
  * The sums are lane A's (`Temp/WEAVE-A/maker.cjs`, `door.cjs`), after lane C's (`Temp/WEAVE-C/cloth.py`).
  */
-type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'cut' | 'seated' | 'joined' | 'joinedstars' | 'glided' | 'sliced' | 'starred', (...a: number[]) => number>;
+type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'cut' | 'seated' | 'joined' | 'joinedstars' | 'glided' | 'sliced' | 'hazed' | 'starred', (...a: number[]) => number>;
 export type WeaveRoom = Omit<Room, 'run'> & { run: WeaveKernel };
 let code: WebAssembly.Module | null = null;
 export function newWeaveRoom(pages = 256): WeaveRoom {
@@ -46,7 +46,7 @@ export const putWhole = (room: WeaveRoom, list: ArrayLike<number>): number => {
   return at;
 };
 
-/** How it is gathered. `mesh`: a strip's squares at the end (picture widths; `early`: so much wider at the first step). `strip`: how wide a strip began; `lap`: what share of that two lie over one another. `fine`: how much stronger every finer tile of ripples is, `tame`: what lies thicker pulls by its logarithm. `calm`: ripples shorter than that are left out, by depth. */
+/** How it is gathered. `mesh`: a strip's squares at the end (picture widths; `early`: so much wider at the first step). `strip`: how wide a strip began (where the dots lie wider apart, by as much wider: such a leaf is pressed together as much); `lap`: what share of that two lie over one another. `fine`: how much stronger every finer tile of ripples is, `tame`: what lies thicker pulls by its logarithm. `calm`: ripples shorter than that are left out, by depth. */
 export const WEAVE = { mesh: 0.0018, early: 0.8, slack: 1.35, strip: 0.5, lap: 0.25, fine: 1.15, tame: 1.5, calm: [0.003, 0.003, 0.0018, 0, 0, 0], soft: 1.25, stick: 4, cool: 0.5 };
 /** What the web hands a sheet: its finest run, the one round that (the same, where it is the block itself), and the law of its ripples. `ends`: how many of the steps lie before now. */
 export type Ground = { law: Law; near: Run; far: Run; gs: readonly number[]; /** The place it is all counted from, its picture's width (map widths). */ middle: V3; wide: number; depth: number };
@@ -146,7 +146,7 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
     return to;
   };
   // The strips, side by side; where two lie over one another the squares of their shares sum to one.
-  const many = Math.max(1, Math.round((nt * gap) / WEAVE.strip));
+  const many = Math.max(1, Math.round((nt * gap) / (WEAVE.strip * apart)));
   const step = nt / many;
   const half = (WEAVE.lap * step) / 2;
   const turn = (x: number): number => Math.max(0, Math.min(1, x));
@@ -249,8 +249,8 @@ const firstOf = (which: Int32Array): readonly [number, number] => {
   return [u0, v0];
 };
 
-/** How a sheet is cut. `boxes`: so many a way over `reach` (picture widths) each way. `cells`: parts to a picture's width, `per`: so many at the most in one of a rope's cells, from three leaves together. `gap`: a galaxy to a cube of even matter so wide (map widths); `stars`: from which depth on they are dealt, and which: those of a `luck` from so much to so much (the brightest have least). A finer depth has all those of the ones before, and its own. */
-export const PARTS = { boxes: 24, reach: 0.8, cells: 380, per: 3, loose: 96, gap: 1 / 2000, stars: [{ depth: 3, luck: [0, 1 / 32] }, { depth: 4, luck: [1 / 32, 1] }] };
+/** How a sheet is cut. `boxes`: so many a way over `reach` (picture widths) each way. `cells`: parts to a picture's width, `per`: so many at the most in one of a rope's cells, from three leaves together. `gap`: a galaxy to a cube of even matter so wide (map widths); `stars`: from which depth on they are dealt, and which: those of a `luck` from so much to so much (the brightest have least). A finer depth has all those of the ones before, and its own. `on`: they shine where matter has drawn together: on a piece of leaf less than so many times as thick as it began one is as faint as one of so much more luck, by the power `by`; those with more than `none` aren't kept. */
+export const PARTS = { boxes: 24, reach: 0.8, cells: 380, per: 3, loose: 96, gap: 1 / 2000, stars: [{ depth: 3, luck: [0, 1 / 32] }, { depth: 4, luck: [1 / 32, 1] }], on: 5, by: 1.6, none: 6 };
 /** A sheet ready to be thrown: eight numbers a part, in boxes, with the balls those lie in; and its galaxies, eight numbers each (`weave.c`). */
 export type Woven = { /** Its rank, for how many leaves it stands and how far apart its dots lie (`web-leaves.ts`). */ rank: number; stands: number; step: number; depth: number; way: number; number: number; /** Where it is counted from, and its picture's width (map widths). */ middle: V3; wide: number; /** Its squares, and the first of them; its dots, if a finer one may set out from it. */ blocks: Int32Array; begins: readonly [number, number]; kept: Int16Array | null; count: number; first: Int32Array; balls: Float32Array; parts: Uint16Array; stars: Float32Array };
 const mixed = (a: number, b: number): number => {
@@ -301,8 +301,14 @@ function starsOf({ leaf: { depth, way, number, blocks: which, step }, at }: Shee
         const [fu, fv] = [u - x, v - y];
         const on = (c: number): number => (at[four[0] + c] * (1 - fu) + at[four[1] + c] * fu) * (1 - fv) + (at[four[2] + c] * (1 - fu) + at[four[3] + c] * fu) * fv;
         const p = [0, 1, 2].map(on);
+          // (How thick its own piece has become: by the ground it covers.)
+          const [e, f] = [1, 2].map((k) => [0, 1, 2].map((c) => at[four[k] + c] - at[four[0] + c]));
+          const across = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+          const lies = (step * step) / (LEAF.dots * LEAF.dots) / Math.max(1e-12, Math.sqrt(across[0] * across[0] + across[1] * across[1] + across[2] * across[2]));
+          const own1 = (luck[0] + dice[2] * (luck[1] - luck[0])) * (lies >= PARTS.on ? 1 : pow(PARTS.on / lies, PARTS.by));
+          if (own1 > PARTS.none) continue;
         if (p[0] * p[0] + p[1] * p[1] + p[2] * p[2] > PARTS.reach * PARTS.reach) continue;
-        out.push(...p, luck[0] + dice[2] * (luck[1] - luck[0]), u - u1 * SIDE, v - v1 * SIDE, 0, dice[3]);
+        out.push(...p, own1, u - u1 * SIDE, v - v1 * SIDE, 0, dice[3]);
       }
     }
   }

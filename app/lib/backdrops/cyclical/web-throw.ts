@@ -8,10 +8,11 @@ import { floats, KEEPS, newWeaveRoom, PARTS, put, putWhole, type WeaveRoom, type
  * `half`: how deep in full light, before and behind (picture widths); it dies away over as much again. `slices`: into so many the layer is cut, and light goes by the square of how thick matter lies in each. `shine`: how bright its galaxies are, by depth.
  * `few`: a way's leaves count by this power of how squarely they face the eye, all shares summing to one: along its own plane a leaf would be a false rope. `least`: a smaller share isn't drawn.
  `most`: a leaf is lit as deep as the room it stands for, so one seen from much nearer than its own picture is lit deeper, up to so much: else one would look through between two of them into nothing.
+ * `haze`: matter so thick on average takes half the light of what stands in it, over `about` cells to every side in a picture of 430.
  * `comes`: between which depths the many faint galaxies come up after the few bright ones.
  * `sets`: past a depth by so much the finer leaves set out from it, and by so much they have arrived: not before their ball nearly fills the picture, or it would be a window in the middle.
  */
-export const THROW = { half: 0.2, most: 0.5, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 1.3, 1.3], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
+export const THROW = { half: 0.2, most: 0.5, haze: 60, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 1.3, 1.3], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
 /** How far the leaves of depth `k` have gone to their own places, seen from `depth`. */
 export function goneAt(depth: number, k: number): number {
   const t = Math.max(0, Math.min(1, (depth - (k - 1 + THROW.sets[0])) / (THROW.sets[1] - THROW.sets[0])));
@@ -134,11 +135,12 @@ export function slicesOf(room: WeaveRoom, w: number, h: number): { room: WeaveRo
     room,
     at,
     put: (lit, far) => {
-      const [a, b] = [room.take(cells * 16), room.take(cells * 4)];
+      const [a, b, spare] = [room.take(cells * 16), room.take(cells * 4), room.take(cells * 8 + 64)];
       const f = floats(room);
       f.set(lit, a / 4);
       f.set(far, b / 4);
       room.run.sliced(at, cells, slices, a, b);
+      room.run.hazed(a, w, h, Math.max(1, Math.round((THROW.about * w) / 430)), THROW.haze, spare);
       lit.set(f.subarray(a / 4, a / 4 + cells * 4));
       far.set(f.subarray(b / 4, b / 4 + cells));
       room.back(start);

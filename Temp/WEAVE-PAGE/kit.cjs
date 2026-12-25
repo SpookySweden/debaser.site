@@ -3,9 +3,9 @@
 const fs = require('node:fs'), path = require('node:path'), v8 = require('node:v8'), crypto = require('node:crypto');
 const { lib, png, opt, ripples } = require('../WEB-DEPTH/kit.cjs'), { engine, borrow } = require('../THE-VIEW/load.cjs'), L = (n) => lib(`cyclical/${n}`);
 const APP = path.join(__dirname, '../../app/lib/backdrops/cyclical'), KEPT = path.join(__dirname, 'kept'), N = 456;
-/** `--grow 2`: the growth lanes A, B and C drew at, for comparing with their stills only. The page's is 1. */
-const GROW = +opt('grow', 1); if (GROW !== 1) { const t = fs.readFileSync(path.join(APP, 'web-cloth.ts'), 'utf8'), l = 'export const GROW = 1;'; if (!t.includes(l)) throw new Error('GROW has moved'); borrow('cyclical/web-cloth.ts', t.replace(l, `export const GROW = ${GROW};`)); }
-const sumOf = (files, more) => { const h = crypto.createHash('sha1'); for (const f of files) h.update(fs.readFileSync(path.join(APP, f))); return h.update(JSON.stringify(GROW === 1 ? more : [more, GROW])).digest('hex').slice(0, 14); };
+/** `--grow 1`: what the page held until 09:23Z on 25 December, for comparing only. */
+const GROW = +opt('grow', 2); if (GROW !== 2) { const t = fs.readFileSync(path.join(APP, 'web-cloth.ts'), 'utf8'), l = 'export const GROW = 2;'; if (!t.includes(l)) throw new Error('GROW has moved'); borrow('cyclical/web-cloth.ts', t.replace(l, `export const GROW = ${GROW};`)); }
+const sumOf = (files, more) => { const h = crypto.createHash('sha1'); for (const f of files) h.update(fs.readFileSync(path.join(APP, f))); return h.update(JSON.stringify([more, GROW])).digest('hex').slice(0, 14); };
 function kept(name, files, key, make) { fs.mkdirSync(KEPT, { recursive: true }); const f = path.join(KEPT, `${name}-${sumOf(files, key)}`); if (fs.existsSync(f)) return v8.deserialize(fs.readFileSync(f)); const got = make(); fs.writeFileSync(`${f}.${process.pid}`, v8.serialize(got)); fs.renameSync(`${f}.${process.pid}`, f); return got; }
 const ZOOM = ['web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'web-cloth.ts'], WOVE = [...ZOOM, 'web-leaves.ts', 'web-weave.ts'];
 /** (Of the kernel only what gathers and cuts: how a picture is thrown changes nothing that is kept.) */
@@ -33,12 +33,11 @@ function woven(places, depth, way, minute = 27, say = null) {
 /** The coarse run's own dots at a place (picture widths), and what one weighs in even matter. */
 function runDots(places, depth, minute = 27) { return kept('run', ZOOM, [places.slice(0, depth), depth, minute], () => { const c = chainNow(minute), key = JSON.stringify([places.slice(0, depth), minute]); if (last.key !== key) { L('web-zoom.ts').FLOWS.on = true; last = { key, runs: c.runs(places, depth) }; } const r = last.runs[depth], P = 4 ** (1 - depth); return { at: r.dots.map((v, i) => (i % 4 === 3 ? v : v / P)), mass: (r.d / P) ** 3 }; }); }
 const rooms = {}; let last = {}, chains = new Map(); const chainNow = (m) => chains.get(m) ?? chains.set(m, chain(m)).get(m); const unrolledFor = (r) => r;
-const mostOf = (lit) => { const m = Float32Array.from({ length: Math.floor(lit.length / 12) }, (_, i) => lit[i * 12]).sort(); return Math.log2(m[Math.floor(m.length * 0.9991)] + 0.02); };
 let caster = null, palette = null;
 /** A picture of what was laid, painted by the page's caster in the inks of a depth. */
 function paint({ lit, far, w1, h1 }, stand, w, h, depth, minute = 27) {
   const C = L('web-cast.ts'), E = L('web-eye.ts'); caster = C.newCaster(); palette ??= engine().palette; const e = E.eyeOf(stand, w, h), px = new Uint32Array(w * h).fill(0xff050703);
-  const over = Object.assign([], { depth, rests: [{ lit, far, w: w1, h: h1, much: 1, by: [0, 0, 1, 1, 0, -w / 2, 0, 1, -h / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true, most: mostOf(lit) }] });
+  const over = Object.assign([], { depth, rests: [{ lit, far, w: w1, h: h1, much: 1, by: [0, 0, 1, 1, 0, -w / 2, 0, 1, -h / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true }] });
   caster.paint(px, w, h, 0, e, E.lookOf(stand), { light: 1 }, palette, 0xff050703, minute, 0, over, null); return px;
 }
 /** The eye at a depth about a patch's own middle. */

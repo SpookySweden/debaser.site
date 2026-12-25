@@ -12,7 +12,7 @@ import { makeStills, type Piece, type StillAsked, type View } from './web-still'
 
 /** THE WEB IN DEPTH, made on a thread of its own: one question, one answer. The `new Worker(new URL(...))` line is in `web-boot.ts` and registers here, so that the checks, which compile these files for Node, never meet it. */
 export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** Only what is made once a cycle is wanted. */ once?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** A picture at rest is wanted, or what it needs is told (`web-still.ts`): by a helper that does nothing else either. */ still?: StillAsked; /** A leaf is wanted (`web-loom.ts`) of a patch this helper has made or was sent. */ leaf?: Asks; /** A patch another helper has made, for this one to weave at too; and once a cycle its ripples. */ sent?: Sent; ripples?: { u: number; n: number; first: Float32Array; amp: number }; /** What it makes is to be sent on so. */ share?: boolean };
-export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'leaf'; id: number; told: Told } | { type: 'taken'; id: number } | { type: 'still'; id: number; lit: Float32Array | null; far: Float32Array | null; ms: number; deep?: number; most?: number } | { type: 'failed'; id: number; message: string };
+export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'leaf'; id: number; told: Told } | { type: 'taken'; id: number } | { type: 'still'; id: number; lit: Float32Array | null; far: Float32Array | null; ms: number; deep?: number } | { type: 'failed'; id: number; message: string };
 
 const clothLists = ({ q, dots, on }: NonNullable<Patch['cloth']>): ArrayBuffer[] => [...new Set([q.buffer, dots.buffer, on.buffer])] as ArrayBuffer[];
 const leafLists = ({ first, balls, parts, stars, blocks, kept }: NonNullable<Told['woven']>): ArrayBuffer[] => [first, balls, parts, stars, blocks, ...(kept === null ? [] : [kept])].map((list) => list.buffer as ArrayBuffer);
@@ -46,7 +46,7 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
       if (still !== undefined) {
         stillOf ??= makeStills();
         const made = stillOf(still);
-        return { reply: { type: 'still', id, lit: made?.lit ?? null, far: made?.far ?? null, ms: made?.ms ?? 0, deep: made?.deep, most: made?.most }, transfer: made === null ? [] : [made.lit.buffer, made.far.buffer] as ArrayBuffer[] };
+        return { reply: { type: 'still', id, lit: made?.lit ?? null, far: made?.far ?? null, ms: made?.ms ?? 0, deep: made?.deep }, transfer: made === null ? [] : [made.lit.buffer, made.far.buffer] as ArrayBuffer[] };
       }
       if (hairs !== undefined) {
         loom ??= makeLoom();
@@ -155,7 +155,7 @@ export function startWebHelper(heard: (reply: FromWebThread) => void, told: (mad
 }
 
 export type HairsHelper = { ask: (asked: Steered) => void; busy: () => boolean; end: () => void };
-type Heard = (made: { lit: Float32Array; far: Float32Array; woven: boolean; /** Its cells: fewer than asked for where the leaves there are can't fill as many. */ w: number; h: number; /** How deep its `far` reaches, before and behind (its widths), and how thick its thickest is. */ deep?: number; most?: number } | null) => void;
+type Heard = (made: { lit: Float32Array; far: Float32Array; woven: boolean; /** Its cells: fewer than asked for where the leaves there are can't fill as many. */ w: number; h: number; /** How deep its `far` reaches, before and behind (its widths). */ deep?: number } | null) => void;
 /** Which patches a picture made of the cloth can be asked of, and of whom. */
 type Rests = { ask: (pieces: readonly ClothOf[], view: View, heard: Heard) => boolean; /** So many ways of patches have been woven whole: when it goes up, a finer picture can be had. */ turn: () => number };
 /** A patch's cloth in a view (`Piece`), before the helper's own names for them. */
@@ -187,7 +187,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
     if (waits === null || data.id !== waits.id) return;
     const { heard, woven, w, h } = waits;
     waits = null;
-    heard(data.type === 'still' && data.lit !== null && data.far !== null ? { lit: data.lit, far: data.far, woven, w, h, deep: data.deep, most: data.most } : null);
+    heard(data.type === 'still' && data.lit !== null && data.far !== null ? { lit: data.lit, far: data.far, woven, w, h, deep: data.deep } : null);
   };
   worker.onerror = (event: ErrorEvent) => {
     event.preventDefault?.();

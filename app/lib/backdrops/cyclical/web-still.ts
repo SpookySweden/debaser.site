@@ -39,14 +39,7 @@ export type Seen = { room: Room; /** The net, in the kernel. */ net: number; clo
 export type Weaver = { make?: (cloth: Cloth, room: Room, net: number) => unknown; lay: (seen: Seen) => void };
 export const WEAVER: { now: Weaver } = { now: { lay: (seen) => layThick(seen) } };
 export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; /** A leaf of a patch, woven (`web-loom.ts`); `stage`: so far that way of it has come (`web-loom.ts`). */ leaf?: { name: number; wide: number; woven: Woven; way: number; stage: number }; /** The pieces are to be drawn of their leaves; how deep each patch lies. */ woven?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
-/** How thick matter lies in the thickest cells of a picture, but for one in a thousand (doublings over even matter). */
-function thickest(lit: Float32Array): number {
-  const some = new Float32Array(Math.floor(lit.length / 12));
-  for (let i = 0; i < some.length; i += 1) some[i] = lit[i * 12];
-  some.sort();
-  return Math.log2((some[Math.floor(some.length * 0.9991)] ?? 0) + 0.02);
-}
-export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; most?: number } | null {
+export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number } | null {
   const leaves = new Map<number, { held: Held; there: boolean[] }>();
   let loose: WeaveRoom | null = null;
   let room: Room | null = null;
@@ -82,7 +75,7 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
       });
       into.put(bright, off);
       for (let i = 0; i < off.length; i += 1) off[i] = bright[i * 4] > 0 ? off[i] / bright[i * 4] : 0.5;
-      return { lit: bright, far: off, ms: performance.now() - t1, deep, most: thickest(bright) };
+      return { lit: bright, far: off, ms: performance.now() - t1, deep };
     }
     if (view === undefined || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
     const t0 = performance.now();
