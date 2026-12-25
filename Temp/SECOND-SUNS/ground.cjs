@@ -119,7 +119,8 @@ if (opt('find', '') !== '') {
     const flat = [0, 1].map((k) => { const d = hours[down[k]][k]; const h = dot(d, p); return unit(d.map((x, i) => x - p[i] * h)); });
     const mid = unit(flat[0].map((x, i) => x + flat[1][i]));
     const wide = deg(Math.acos(Math.max(-1, Math.min(1, dot(flat[0], flat[1])))));
-    if (wide > 55) continue;
+    // (`--wide 15`: at least so many degrees apart along the horizon.)
+    if (wide > 60 || wide < num('wide', 0)) continue;
     const e = unit(cross([0, 1, 0], p));
     const way = Math.round(((Math.atan2(dot(mid, cross(p, e)), dot(mid, e)) / (Math.PI * 2)) * 24 + 24)) % 24;
     const s = spotOf(n, way);
