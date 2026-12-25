@@ -1,76 +1,81 @@
 # A cloud in three ways: report
-All three ways stand on the page, behind two switches that are **off** (`MET` in `app/lib/backdrops/starfieldplus/nebula/live.ts`: `near` and `inside`). With them off the page is as it was, to the last dot.
+All of it stands on the page behind switches that are **off**: `MET` in `app/lib/backdrops/starfieldplus/nebula/live.ts` (`near`, `inside`, and new `dark`) and `CLOUD_ROAD` in `app/lib/backdrops/cyclical/road.ts` (the wheel's aim). `near` and `inside` are to be switched on together.
 
-**The brief does not hold in full yet, so the last commit does not say READY.** Open: the speed on the laptop, two places where the picture still jumps or folds, and some of the bench's own faults (all below).
+**The order of 06:49Z is done: into a star-birth cloud, the aim, the dark cloud. What is left is the speed: on the rented computer the new way in is over the bar (below), and only the laptop can say.**
 
-## The test for ROUND YOU
-What was asked: after a move of a tenth of the cloud, light 3 cells out of place in the middling line and 8 for one line in ten.
+## Which row is the page
+In `now/going-in-today-and-new.png` the first row is today's page, **the second is the new page, the third is the truth** (every cell looked at anew, some seconds a still). The feedback of 10:42Z praises "row 3": that is the truth, not the page. Please judge row 2 against it.
 
-| Way | Out of place | Time | |
-|---|---|---|---|
-| Three kept shells | 30 (52) | | no |
-| Near shell made anew without end | walls and threads 5.9 (15) | 318 ms a shell on the rented computer, about 100 allowed | **no, on both** |
-| Near gas looked at anew in each picture, one kept sky behind it | all light 2.6 (7.1) | see "What it costs" | **yes, built** |
+## 1. Into a star-birth cloud
+The fault was seen first, in today's page, on the ride named (cloud 2360775729): the picture made from 1.7 is drawn out till it tears.
 
-How it is built (`air.ts`):
-- The helper makes one lit block of the **whole** cloud, some 2 s of work on the rented computer. It holds from wherever one looks, so it is not made anew as one moves, only as the cloud ages.
-- A kept sky leaves out a ball of gas round the place it was made from. The page fills just that ball from the block, from where one is now. So no gas is missing, and none is there twice.
-- One kept sky behind the ball is enough. That is why it is one and not two.
-- Grains and wisps ask the same block for their light, and fade in and out one by one.
-- Skies round you are laid softly between their dots, so the squares are gone.
+| | |
+|---|---|
+| **Made ahead** | The wheel goes along one line and the view turns slowly (some 3 degrees a second) round what one goes to. So where one will be is known seconds before. The helper makes a sharp picture for the first moment at which none holds any more, in three depths, and then the next. Going out it works the same way |
+| **From one into the next** | By the place alone, not by time |
+| **What stands in** | If none is ready, the cloud is looked through anew: soft, but whole and in the right place. That was the fog of 09:14Z; it is now the exception |
 
-## Pictures (`docs/lanes/nebula-near/now/`)
-- `browser-round-you.png`: a real browser, on mock data, inside a cloud. No page errors. The sky was open 7 s after arriving, with 439 grains and wisps.
-- `page-slow-stopped-and-turned.mp4` (44 s): in, stopped, turned all the way round, out. `page-in-and-out.mp4` (26 s): another cloud. The sky never opens in it, because the stay is too short for a helper at the laptop's pace: one sees the soft rough sky.
-- `round-you-truth-and-page.png`: left the truth, right what the page makes of it, three places; every second row after a move of a tenth.
-- `three-rows.png`: bench, engine and kept pictures, one above the other. `engine-in-and-out.mp4`: ten seconds by the engine's law. Both are from before the block.
-- `others.png`: other clouds and ages. `browser-fold-to-mend.png`: a fault, see below.
+Seen on every roll at five a second, at one a second and at one every two seconds: from 1.9 of its sizes inward a picture made ahead was up each time. Exceptions: the first or second roll after turning back is partly soft, and a machine half as quick as a laptop, rolled without a stop, sees fog for about a second.
+
+- `now/going-in-today-and-new.png`, `now/going-in-without-a-stop.png` (the page above, the truth below)
+- **A real browser**, the built page, no page errors: `now/browser-in-and-out.jpg` beside `now/browser-today.jpg`
+
+The real browser showed a fault the engine alone did not: every sun behind the gas was a black disc. Mended, with a check.
+
+**The flat blue sheet** of the last still is a wall of dust in the shade, close by. It has its own folds now, but only gently: stronger, and the check "no cut" goes red.
+
+**Which commit cures today's melting by itself:** none that is small. It takes the pictures made ahead (`b7b93ba39`) and what they stand on (`31735f095`).
+
+## 2. The wheel's aim
+With no sun and not the heart under the pointer, a roll goes to the nearest cloud whose round is under it. It stays under the pointer. In a star-birth cloud the wheel then takes one of the cloud's own suns; through a dark one it goes straight on and out on the other side.
+- Suns still go first, as ordered. From far off there is nearly always one within 6 cells of the pointer, so a cloud is taken only once it is large enough to point past them.
+- While the pointer rests, the cloud stays what is meant, however long one waits between two rolls. That is new: else a sun drifting under the pointer took over.
+- A dark cloud that lies in front of a bright one is taken first.
+
+## 3. A dark cloud
+Before you black, with a thin rim; in it a faint haze, brown toward the side most of the galaxy's light comes from and bluer aside; stars go out and come back. All its light is the galaxy's: without that it is black. In it the eye opens 2.6 times.
+- `now/dark-today-and-new.png` (today, new, truth), `now/browser-through-a-dark-cloud.jpg`
+- The rim is brown or grey by the light that falls there: some galaxies' light is whiter.
 
 ## Checks
-`node Temp/check-omega-nebula-near.cjs`, 12 lines, all hold; ten planted faults were each seen red.
+`node Temp/check-omega-nebula-near.cjs`: 23 lines, all hold. `node Temp/check-omega-cloud-road.cjs`: 3 lines, all hold.
 
 | Asked | Found |
 |---|---|
-| 1. Afar the same | 18 of 18 pictures dot for dot; 15 of 15 against the old code |
-| 2. Full | longest empty gap 0.01 (0.1 allowed) |
-| 3. Moves as a body | before you 1.7 (6.8). Round you, after a move of a tenth: 5.8% other than the truth; kept whole it was 11.6% |
-| 4. No cut | the law: 1.54 times (1.6 allowed). **The page: not held, nor today.** Same flight, jumps by the feedback's measure: 18 today, 10 now; the largest 18,390 cells today, 14,096 now |
-| 5. Suns out | all out: black, and no grains. One out: only its own light goes |
-| 6. What must stay | see below |
+| No hole where there is gas, 2.2 to 0.4 | at the worst 3% of the bright gas missing (8 allowed) |
+| Nothing drawn out | against the truth; the old picture held on to till 0.6: 229% other, now 64% at the worst (80 allowed; the galaxy's own light, which the truth here lacks, is in that) |
+| No fog | threads and skins stand out 76% as much as they truly do (55 wanted); the soft look alone 40% |
+| The aim, ten clouds | 10 of 10 within 3 cells down to half their size; with the old landing 0 of 10 |
+| Dark | never plain black for more than 2 rolls on end; without the galaxy's light 0 |
 
-With **both switches on** the clouds' big check (`check-omega-nebula-live`) is all green: the bare place is gone, and the count of the 11-cell row is mended. In `check-omega-nebulae`, with the law forced on:
-- `near`: "the smoke before you is whole" is red at 8 and 9 in 100 loose dots, 6 allowed. The feedback allows 10; I left the limit alone, for the check looks at the clouds with the switch off.
-- `inside`: the flight-in claim is red, 63 where 12 are allowed. Near gas counts there, so passing a wall changes much at once. That claim has to change if `inside` goes on.
+**New planted faults, each seen red:** `held`, `fog`, `plain`, `floor`, `discs`; for the aim `lands`, `off`, `stuck`. Not measured by itself: "no cell drawn out to more than twice its size"; the comparison with the truth stands for it.
 
-`npm run verify` passes. Of the 137 checks the change could touch I ran the 26 that deal with clouds or their sky, before the block was built; two that time themselves were red, and just as red on untouched `main`. After it I ran the clouds' four again: green. The rest were not run.
+Also green: the clouds' other two checks, the roads' check (19,232 rolls at random, with the new aim off), `npm run verify`. The rest of the suite was not run. The clouds' two older checks were run with the switches off.
 
 ## What it costs
-The page, on the rented computer (**no verdict**), an hour a cycle, inside an open sky:
+The page's part, on the rented computer (**no verdict**), way in, inside and out, today and new in turns:
 
 | Window | today, middle picture | new | one in twenty | slowest |
 |---|---|---|---|---|
-| 384 x 216 | 9.2 ms | 11.4 | 13.6 | 25 |
-| 600 x 323 | 11.7 ms | 17.4 | 24.4 | 55 |
+| 384 x 216 | 9.8 ms | 13.5 | 23.7 (today 17.2) | 60 (58) |
+| 480 x 258 | 12.3 | 18.2 | 29.6 (22.2) | 65 (45) |
+| 600 x 323 | 13.5 | 17.9 | 35.7 (26.9) | 69 (58) |
 
-- **In the large window that is over the bar (14, 18 and 35 ms) on this computer; so is one in twenty of today's page on the way in and out.** Whether the laptop holds it has to be seen there.
-- An earlier version of this report said "0.2 to 0.8 ms slower". That was wrong: the cloud had died before I measured.
-- 480 x 258 was not measured.
-- At a cycle of ten minutes a cloud lives about a minute, and mostly dies before its block is ready. One then sees the soft kept sky.
+The bar is 14, 18 and 35 ms. **The new page misses it here in the two larger windows, and today's page misses the last two numbers as well.** The helper takes some 0.5 to 2 s for a picture made ahead, and works on in a roll, which today it does not: that makes a small machine's own pictures slower, and this tool does not count it.
 
-To be run at home, laptop alone, about seven minutes:
+To be run at home, laptop alone, about five minutes:
+`node Temp/nebula-near/ride-speed.cjs`
+and, with the helper really at work beside the page, about seven:
 `node Temp/NEBULAE/laptop.cjs -- ../nebula-near/speed.cjs which=1 cycle=60 say=1`
 
-## The torn sliver: two causes
-- **The other lane's cure** (merged) takes a picture that lies ready from the right side. On the flight I measured none lay ready: the sliver was still up in 462 pictures.
-- **Mine** (with `near`) covers that: the wrong picture goes at once, and one from the right side is asked for even in a roll. None left, with a helper three times slower too; but then no cloud is seen till the sky round you comes.
+## Not done, or not right
+- The very quickest rolls get coarser pictures, some five cells a dot.
+- Near walls inside are still mist without much of a face.
+- One galaxy and one star-birth cloud were ridden still by still; the aim was tried in four galaxies.
+- A cycle of ten minutes was not ridden: a cloud ages quickly there and pictures made ahead grow old.
+- `scripts/drive-omega-nebulae.cjs` never got into a galaxy on this computer; I did not look into it and used `Temp/nebula-near/browser.cjs` instead.
+- No new films: the ones in `now/` are from before this part.
+- Guest lamps (a dead sun's light on a cloud near it) are not on `main` yet, so they are not joined here.
 
-## What isn't right
-- **A fold with black holes** near a cloud's edge (`browser-fold-to-mend.png`), where a sky made elsewhere is stretched too far. My films show similar flat shapes with the switches off too; I have not proved it is the same thing.
-- **Single slow pictures** of 25 to 62 ms, some as the sky opens. The sums are warmed up beforehand, which did not take them all away.
-- Near walls inside are mist without a face. The dust wall that wipes past and the clearing without a sharp skin are as on the bench.
-- The haze is a little more violet than the truth where red gas and a blue sun meet.
-- On a quick way in, a picture made from 1.7 sizes off can show a little before the cloud takes 4.5 in 100 of the sky.
-- `inside` begins at 50 in 100 of the sky, not 42: in the last hundredth before its edge a cloud jumps from 43 to 50, and what began there came as a cut.
-- The slow first picture of a sky round you in today's `lay` is not mended; I did not run the hitch tool.
-
-A dark cloud, a dying sun's shell and a blast stay as they are. The dark cloud was black because my still lacked its galaxy's faint light; with it, the law hardly changes it from outside.
+## Tools
+`Temp/nebula-near/ride.cjs` (the ride without a browser, `truth=30,31` for what a still should be), `ride-look.cjs` (rides side by side), `stage.cjs` (what one picture made ahead costs), `worn.cjs` (how long a picture holds), `ride-speed.cjs`, `browser.cjs` (a real browser, in a throwaway copy only).

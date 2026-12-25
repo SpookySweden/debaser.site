@@ -127,7 +127,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   let lookedLast = 0;
   /** One frame of a look: one picture of it, or one for each of its depths. */
   function* painted(parts: Seen[], f: Frame, { inks, long, law, deep }: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
-    return deep === true ? yield* paintDeep(parts[0], f, inks, long, law) : [yield* paint(parts, f, inks, long, law)];
+    return deep === true ? yield* paintDeep(parts[parts.length - 1], f, inks, long, law, parts.slice(0, -1)) : [yield* paint(parts, f, inks, long, law)];
   }
   /** A patient look, row by row. (Another look in between may have lit the same block for another age: then it is lit again before the next row.) */
   function* patiently(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {

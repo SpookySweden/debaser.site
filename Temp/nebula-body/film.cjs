@@ -9,6 +9,8 @@ const { CURES, CURES3, ROOT, home, loader, lookAt } = require('./world.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('x').map((n) => Math.floor(Number(n) / cell)), on = opt.on === '1', every = Number(opt.every ?? 9);
 const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.airs === '1' ? [['nebula/live.ts', '  c.airs = true;\n', '  c.airs = true;\n  console.log(`AIR asked at ${now.now.toFixed(1)}: ${c.stood.name}`);\n'], ['nebula/live.ts', '    if (tiles === null || tiles.length === 0) return;\n', '    console.log(`AIR came: ${tiles === null ? "dropped" : tiles.length} at ${held?.at.toFixed(1)}`);\n    if (tiles === null || tiles.length === 0) return;\n'], ['nebula/live.ts', '  v.asked = true;\n  // (Every sky round', '  if (round) console.log(`SKY asked at ${now.now.toFixed(1)} ${v === held?.home ? "home" : "round"} dots ${dots} inside ${shot.inside.toFixed(2)} open ${shot.open !== null} air ${nearest.air !== null} kind ${nearest.stood.making.kind} last ${nearest.stood.name} made ${nearest.stood.made} on ${nearest.stood.on.map(Number).join("")} inks ${String(now.inks).slice(-24)} airword ${nearest.air?.word.slice(-60)} like ${like !== null} why ${why}`);\n  v.asked = true;\n  // (Every sky round']] : []).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : opt.whynot === '1' ? require('../NEBULA-LOOK/why-not.cjs') : [])
+  .concat(opt.swap === undefined ? [] : [JSON.parse(decodeURIComponent(opt.swap))])
+  // (`watch=1`: what the helper is asked, and what stands of a cloud; `swap`: one line of the code another, `world.cjs`.)
   // (`edge=1`: every cloud drawn from a picture made from over 60 degrees round, seen nearly edge on: which, how far round, how large on the screen.)
   .concat(opt.edge === '1' ? [['nebula/live.ts', '  drawn = seen.length + (up > 0 ? 1 : 0);', '  drawn = seen.length + (up > 0 ? 1 : 0);\n  (globalThis as any).__edge = seen.filter((v) => backOf(v.members[0], (v.shown as Pair).a)).map((v) => { const c = v.members[0], q = (v.shown as Pair).a; return `${c.stood.name} ${Math.round((Math.acos((q.x * c.e.x + q.y * c.e.y + q.z * c.e.z) / (Math.hypot(q.x, q.y, q.z) * c.off)) * 180) / Math.PI)} round, ${Math.round(c.cells)} cells, ${c.off.toFixed(2)} off, up ${v.risen.toFixed(2)}`; });']] : []));
 let edges = 0;
@@ -26,6 +28,7 @@ H.nebulaThread.start = () => {
     // (As the true one: a patient look is worked at only while nothing else waits, and a drop ends it at once.)
     if (m.type === 'drop') { for (let k = line.length - 1; k >= 0; k -= 1) if (line[k].patient) line.splice(k, 1); helper.take(m); return; }
     if (m.type === 'hush') { helper.take(m); return; }
+    if (opt.watch) console.log(`   ${(n / 60).toFixed(2)} s asked ${m.type}${m.stage ? ' stage' : ''}${m.air ? ' air ' + m.air : ''}${m.frames?.length > 1 ? ' sky' : ''} ${m.frames?.[0]?.w ?? ''}${m.patient ? ' patient' : ''} ${m.parts?.[0]?.block.name ?? m.block?.name ?? ''} ${m.parts?.length ?? ''} ${m.type === 'look' ? lagOf(m).toFixed(1) : ''} s, ${line.length} before`);
     line.push({ patient: m.patient === true, left: m.type === 'look' ? lagOf(m) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
   } };
   return it;
@@ -61,6 +64,7 @@ const frame = (keep = true) => {
   p.draw();
   n += 1;
   if (opt.edge === '1') for (const e of globalThis.__edge ?? []) { edges += 1; if (Number(/, (\d+) cells/.exec(e)[1]) >= 12 && n % 10 === 0) console.log(`EDGE ${keep ? 'film ' + kept : 'before the film'} ${e}`); }
+  if (opt.watch && n % 30 === 0) { const c = Y.standingNow().find((q) => q.name.endsWith(String(it?.c?.seed))), e = p.sky().camera; if (c) console.log(`${(n / 60).toFixed(1)} s ${keep ? 'film ' + kept : ''}: ${(Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z) / c.size).toFixed(2)} off, ${Y.stagesNow(c.name)} within ${Y.NEBULAE_SEEN.within}`); }
   if (!keep || n % 2 !== 0) return;
   if (stills.length > 0) {
     if (stills.includes(kept)) { cards.push(p.keep()); console.log(`${opt.name} ${kept}: ${JSON.stringify(Y.NEBULAE_SEEN)} ${Y.SAY?.() ?? ''}`); }

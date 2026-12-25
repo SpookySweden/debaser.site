@@ -131,6 +131,9 @@ const throws = new Float64Array(TURNS + 1);
 /** What each line came to: red, green, blue, and how much is let through. */
 let lines = new Float32Array(0);
 let across = 0;
+/** ...of a picture so large: there may have been none, or a tiny one nobody sees (`warmed`). */
+let walkedW = 0;
+let walkedH = 0;
 /** How light becomes a share of a full ink here, and back: for one eye. */
 type Tones = { readonly key: string; readonly to: Float32Array; readonly from: Float32Array };
 const MANY = 4096;
@@ -165,6 +168,8 @@ function walk(ball: Ball, w: number, h: number, c: From): void {
   const reach = all ? WHOLE_CLOUD : BALL_ROUND;
   const steps = all ? STEPS_ALL : STEPS;
   across = Math.ceil(w / APART) + 1;
+  walkedW = w;
+  walkedH = h;
   const down = Math.ceil(h / APART) + 1;
   if (lines.length < (across * (down + 1) + 2) * 4) lines = new Float32Array((across * (down + 1) + 2) * 4);
   const { n } = air;
@@ -427,7 +432,7 @@ export function warmed(air: Air, time: number, scatter: Uint8Array): void {
 const closeAt = (much: number): number => 0.62 + (NEARER.close - 0.62) * much;
 /** How much of what is behind the ball last walked through comes through it at a place of the screen (1: all). */
 export function throughAir(w: number, h: number, sx: number, sy: number): number {
-  if (lines.length === 0 || sx < 0 || sy < 0 || sx >= w || sy >= h) return 1;
+  if (w !== walkedW || h !== walkedH || sx < 0 || sy < 0 || sx >= w || sy >= h) return 1;
   return lines[(Math.round(sy / APART) * across + Math.round(sx / APART)) * 4 + 3];
 }
 

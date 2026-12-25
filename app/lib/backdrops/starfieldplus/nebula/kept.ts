@@ -313,7 +313,8 @@ const LAYERS = DEPTHS.length + 1;
 /** Numbers a dot has while it is painted: the whole's light and what it hides; then each depth's own. */
 const WHOLE = 4;
 const NUMBERS = WHOLE + LAYERS * 4;
-export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law): Generator<void, Tile[], void> {
+/** (`others`: clouds that lie into this one, seen with it: their gas among its own, each piece by how far off it is. Kept in one picture, and not one laid over the other: a star may stand in three of them.) */
+export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law, others: readonly Seen[] = []): Generator<void, Tile[], void> {
   const { w, h } = f;
   const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
   const how = metAt(law, c.v.kind, off, f.wide / w);
@@ -322,6 +323,29 @@ export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law): 
   const inner = how.inside;
   // (A dark one has but its two or three faintest tones: those only run into each other, or it lies in flat patches with an edge round each.)
   const [EVEN, CLEAR] = c.v.kind === 'dark' ? [INK_INSIDE.even, 0.2] : [INK.even + (INK_INSIDE.even - INK.even) * inner, INK.clear + (INK_INSIDE.clear - INK.clear) * inner];
+  const beside = others.map((o) => ({ o, told: newTold(), by: (o.size ?? 1) / (c.size ?? 1), how: metAt(law, o.v.kind, Math.sqrt(o.x * o.x + o.y * o.y + o.z * o.z), f.wide / w) }));
+  const slabs: (typeof told.slab)[number][] = [];
+  const ats: number[] = [];
+  let many = 0;
+  /** All that lies along one way, the nearest first. */
+  const gather = (dx: number, dy: number, dz: number): void => {
+    look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, 0, told, long, how);
+    many = told.n;
+    for (let q = 0; q < told.n; q += 1) [slabs[q], ats[q]] = [told.slab[q], told.at[q]];
+    for (const { o, told: its, by, how: met } of beside) {
+      look(o.v, o.on, o.x, o.y, o.z, dx, dy, dz, 0, its, long, met);
+      for (let q = 0; q < its.n; q += 1) {
+        const at = its.at[q] * by;
+        let k = many;
+        while (k > 0 && ats[k - 1] > at) {
+          [slabs[k], ats[k]] = [slabs[k - 1], ats[k - 1]];
+          k -= 1;
+        }
+        [slabs[k], ats[k]] = [its.slab[q], at];
+        many += 1;
+      }
+    }
+  };
   const eye = setFor(inks.eye);
   const dots = new Float32Array(w * h * NUMBERS);
   const [kw, kh] = [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];
@@ -337,15 +361,15 @@ export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law): 
     const b = f.low + ((j + 0.5) / h) * f.high;
     const unit = 1 / Math.sqrt(1 + a * a + b * b);
     const at = (j * w + i) * NUMBERS;
-    look(c.v, c.on, c.x, c.y, c.z, (f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit, 0, told, long, how);
+    gather((f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit);
     dots.fill(0, at, at + NUMBERS);
-    if (told.n === 0) return;
+    if (many === 0) return;
     eye.dusty.natural = DUSTY.natural + (DUSTY.far - DUSTY.natural) * drawnOff(off);
     const knot = Math.round(((j + 0.5) / h) * (kh - 1)) * kw + Math.round(((i + 0.5) / w) * (kw - 1));
     // (The whole, and as it is stacked: they must come to the same.)
     let [red, green, blue, pass] = [0, 0, 0, 1];
-    for (let q = told.n - 1; q >= 0; q -= 1) {
-      see(told.slab[q], eye, seen);
+    for (let q = many - 1; q >= 0; q -= 1) {
+      see(slabs[q], eye, seen);
       red = red * seen.passR + seen.r;
       green = green * seen.passG + seen.g;
       blue = blue * seen.passB + seen.b;
@@ -353,10 +377,10 @@ export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law): 
     }
     for (let layer = 0; layer < LAYERS; layer += 1) {
       let [r, g, b2, pg, nears, much] = [0, 0, 0, 1, 0, 0];
-      for (let q = told.n - 1; q >= 0; q -= 1) {
-        const mine = shareOf(told.at[q] - middle, layer);
+      for (let q = many - 1; q >= 0; q -= 1) {
+        const mine = shareOf(ats[q] - middle, layer);
         if (mine <= 0.001) continue;
-        const slab = told.slab[q];
+        const slab = slabs[q];
         Object.assign(part, slab, { glow: slab.glow * mine, dust: slab.dust * mine });
         see(part, eye, seen);
         r = r * seen.passR + seen.r;
@@ -364,7 +388,7 @@ export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law): 
         b2 = b2 * seen.passB + seen.b;
         pg *= seen.passG;
         const there = Math.max(seen.r, seen.g, seen.b) + 0.15 * (1 - seen.passG);
-        nears = nears * seen.passG + there / Math.max(0.02, told.at[q]);
+        nears = nears * seen.passG + there / Math.max(0.02, ats[q]);
         much = much * seen.passG + there;
       }
       const most = Math.max(r, g, b2);
@@ -815,7 +839,7 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   const run = (t: Tile, i0: number, i1: number, x0: number, y0: number, px: number, py: number, j: number): void => {
     const { under, over, w: tw, h: th } = t;
     const row = j * w;
-    const rim = tw >> 5;
+    const rim = tw >> 3;
     const tones = ((j >> big) & 3) << 2;
     const veils = (((j >> big) + 2) & 3) << 2;
     const noise = ((j >> big) & (SPREAD - 1)) * SPREAD;
@@ -840,13 +864,13 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
       }
       tx >>= 16;
       ty >>= 16;
-      // (One you stand in goes on past its edge as it is there: a cell or two of what was not looked at is no straight edge.)
+      // (One you stand in goes on past its edge as it is there, in ever fewer dots: what was not looked at has no straight edge.)
       if (tx >>> 0 >= tw) {
-        if (!flat && !(stack !== null && flight.full && tx > -rim && tx < tw + rim)) continue;
+        if (!flat && !(stack !== null && flight.full && (tx < 0 ? -tx : tx - tw) * 256 < rim * WHICH[pairs + ((many === 2 ? i >> 1 : i) & (SPREAD - 1))])) continue;
         tx = tx < 0 ? 0 : tw - 1;
       }
       if (ty >>> 0 >= th) {
-        if (!flat && !(stack !== null && flight.full && ty > -rim && ty < th + rim)) continue;
+        if (!flat && !(stack !== null && flight.full && (ty < 0 ? -ty : ty - th) * 256 < rim * WHICH[pairs + ((many === 2 ? i >> 1 : i) & (SPREAD - 1))])) continue;
         ty = ty < 0 ? 0 : th - 1;
       }
       const o = ty * tw + tx;
