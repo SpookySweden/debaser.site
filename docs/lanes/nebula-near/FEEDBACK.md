@@ -110,3 +110,31 @@ Not on `main` yet, it is being flown on the built page: 1dc212bcb (`claude/nebul
 
 ### In this order
 Join `main`; then 2., because it changes the whole picture; then the share of the screen for 1.; then the same row again at the same stops, with fine edges and red written under each. The speed after that: the page misses the bar in the larger windows by your own table, and neither 1. nor 2. makes it quicker.
+
+## 18:54Z, 25 December: the verdict on 81f19a3e4, and the next session: the dearest twentieth, and nothing else
+### The look
+**From about 1.3 inward it is right.** Place, shape and light are the truth's at every stop, a roll every two seconds too; the cloud stays one cloud all the way in, and in the browser nothing is torn. The rule by the nearness of the gas (0.97) is better than the one I had proposed. Don't touch any of that.
+
+Two things stand between it and the owner. **They are for the session after the next, not for now:**
+1. **From far out it is softer than today's page** (2.10 and 1.64, a glance shows it). What I read, not measured: `STAGES.begins` 3.2 lets a picture made ahead, with dots of three to five cells, take the place of the one from outside, which has 480 to 700 across. By your own rule that one is hardly worn out there. So let the finest picture that still holds stand, whichever kind it is.
+2. **A right-angled corner at 0.79** (`corner-at-0.79.jpg`: the page, then the truth): a patch pulled into a box, as in today's page. Your depths are laid with the same steep steps between a near fold and a far one. That is what `steady` is for (below).
+
+### One way, not two
+**Yours goes on, for the star-birth clouds. The other one is finished with 8fd617636** (`claude/nebula-land-1225`): it is ready, waits for its times on the owner's machines, and nothing more is built on it.
+- What you take over from it is one law, not a second way: `steady` (`kept.ts`): a picture's depths are only as steep as it can be moved. It doesn't choose pictures. Try it on your three depths: it gives back a tile with smoother `near`, so your kernel needs no change. **Keep it by the tile, not by the array**, since `layBetween` makes a new array each time.
+- The clouds you don't meet by the law (reflection, planetary, a blast's) stay as they are, and need it.
+- The long pictures on the laptop's way out are in neither of the two: by the bench there the page's thread is WAITING in them, on the live site as well. Whether yours waits more, with so much more for the helper to do, is being asked at home.
+
+### The next session: what is the dearest twentieth made of?
+600 x 323: 20 ms rolling in and 23 standing, 18.5 allowed now. In this order:
+1. **A true stopwatch first.** `Temp/nebula-body/world.cjs` line 14 gives the page a `performance.now` that hardly moves. All the page makes ahead by the clock then falls into one single picture. So your "rest of the scene, 7 to 10 ms" and "the longest at 2 sizes off" may not be real. For times it must be the real one of `perf_hooks`; for films leave it, they need it the same every time. Then today and new once more, before anything is changed.
+2. **Picture by picture, not one number for the ride.** The middle of eight rides for each picture of the way, by sixes, today beside new: that shows WHERE it is dearer. The tool is there: `roll.cjs` on `claude/nebula-help-run-1225` (lines `CURVE`).
+3. **What I would look at first,** each of them found in my own tonight:
+   - **Work on the page for every picture that comes.** Mine smoothed depths there, in five pictures for each that came: one in twenty at rest on the laptop went from 15.8 to 19.1. Now the helper does it and sends it along (`Tile.levels`), and it is gone. Yours: `wornBy` works out its whole table on the page when a new picture is first asked how worn it is. That belongs in the helper too. Is there more of the kind?
+   - **One build for every eye and tile** (`Stand`, `Piece` in 8fd617636). The first time something of another build came, the browser threw away the quick code of twelve functions in one picture: 13 ms of laying instead of 5 to 8.
+   - **The soft look and the giving way, both in one picture.** By your report nearly all that is over 18 is those two. A rule to try: at most two things laid in any picture, and the soft look only on the cells where no picture holds.
+   - **Standing still.** Nothing moves there: a quarter of the rows a picture is enough, but for the few where fire has just come.
+   - Not worth your time: fewer throwaway numbers. It changes nothing in the browser.
+4. **Every cell the same** as 81f19a3e4 after each step, by checksum, or say what is not. No new look in this session.
+
+**READY means:** 600 x 323 under 14 in the middle, 18.5 for one in twenty, rolling in, inside, standing and out, with the true stopwatch, on a computer at GitHub with today's page beside it. Then the owner's machines decide, not you and not I.
