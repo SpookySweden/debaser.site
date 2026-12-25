@@ -9,7 +9,7 @@ For whoever keeps `claude/round-ground` next, or this one after a break. What is
 
 ## Owed
 1. (Done: the country 17's ten views.)
-2. `check-choose-land` must learn the country's height law and inks before the country joins (its frozen old way and packed land know neither).
+2. (Done: `check-choose-land` knows the country. Its mended stand-in card must reach the line with the next push: `Temp/choose-land/sim.cjs`.)
 3. A raised rock and its lake aren't in the country's own drawing.
 4. `far.ts` asks for its squares all at once, as `far-first.ts` did: the same limit before the great shadow goes on.
 5. Not found: what in the fresh land makes five dig claims red (REPORT 14); the black strokes under the great shadow; straight-edged patches in another world's ground.
