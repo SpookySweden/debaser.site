@@ -217,10 +217,27 @@ static void turns(const float *a, float *b, int w, int h) {
 }
 /** All round: what comes out lies in `a`. `w`, `h`: eights. */
 static void soft(float *a, float *b, float *sum, int w, int h, int r) { downs(a, b, sum, w, h, r); turns(b, a, w, h); downs(a, b, sum, h, w, r); turns(b, a, h, w); }
+/** The same over two cells each way, written out: thirteen neighbours by their shares, down and then along; no turning, so for so small a reach it takes a third of the time. `from` stays; `row`: one row and sixteen more. */
+static void softly2(const float *from, float *to, float *row, int w, int h) {
+  const float s[7] = { 19 / 125.0f, 18 / 125.0f, 15 / 125.0f, 10 / 125.0f, 6 / 125.0f, 3 / 125.0f, 1 / 125.0f }; const v128_t S0 = SPLAT(s[0]), S1 = SPLAT(s[1]), S2 = SPLAT(s[2]), S3 = SPLAT(s[3]), S4 = SPLAT(s[4]), S5 = SPLAT(s[5]), S6 = SPLAT(s[6]);
+  for (int y = 0; y < h; y++) {
+    const float *u[13]; for (int k = 0; k < 13; k++) { const int j = y + k - 6; u[k] = from + (j < 0 ? 0 : j >= h ? h - 1 : j) * w; }
+    #define BOTH(k) ADD(LOAD(u[6 - k] + x), LOAD(u[6 + k] + x))
+    for (int x = 0; x < w; x += 4) STORE(row + 8 + x, ADD(ADD(ADD(MUL(LOAD(u[6] + x), S0), MUL(BOTH(1), S1)), ADD(MUL(BOTH(2), S2), MUL(BOTH(3), S3))), ADD(MUL(BOTH(4), S4), ADD(MUL(BOTH(5), S5), MUL(BOTH(6), S6)))));
+    for (int k = 0; k < 8; k++) { row[k] = row[8]; row[8 + w + k] = row[7 + w]; }
+    #define SIDES(k) ADD(LOAD(c - k), LOAD(c + k))
+    for (int x = 0; x < w; x += 4) { const float *c = row + 8 + x; STORE(to + y * w + x, ADD(ADD(ADD(MUL(LOAD(c), S0), MUL(SIDES(1), S1)), ADD(MUL(SIDES(2), S2), MUL(SIDES(3), S3))), ADD(MUL(SIDES(4), S4), ADD(MUL(SIDES(5), S5), MUL(SIDES(6), S6))))); }
+  }
+}
 /** The logarithm to two of four, and two to four; both good to a hundredth. */
 static inline v128_t logs(v128_t v) { const v128_t e = wasm_f32x4_convert_i32x4(wasm_i32x4_sub(wasm_u32x4_shr(v, 23), wasm_i32x4_splat(127))), m = wasm_v128_or(wasm_v128_and(v, wasm_i32x4_splat(0x7fffff)), wasm_i32x4_splat(0x3f800000)); return ADD(e, ADD(SPLAT(-2.1545013f), MUL(m, ADD(SPLAT(3.0445242f), MUL(m, ADD(SPLAT(-1.0464090f), MUL(m, SPLAT(0.1563861f)))))))); }
-static inline v128_t twos(v128_t x) { const v128_t f = SUB(x, wasm_f32x4_floor(x)); return wasm_i32x4_trunc_sat_f32x4(MUL(ADD(x, ADD(SPLAT(127), MUL(SPLAT(0.3437f), MUL(f, SUB(f, SPLAT(1)))))), SPLAT(8388608))); }
-static inline v128_t clamped(v128_t v) { return wasm_f32x4_max(SPLAT(0), wasm_f32x4_min(SPLAT(1), v)); }
+/* (The plain `min`, `max` and rounding of WebAssembly look after numbers that are none, and cost seven steps for one: here there are none such.) */
+#define LEAST(a, b) wasm_f32x4_pmin(a, b)
+#define MOST(a, b) wasm_f32x4_pmax(a, b)
+/** The whole part of what is 0 or more and under eight million. */
+#define WHOLE(v) wasm_v128_and(ADD(wasm_f32x4_floor(v), SPLAT(8388608)), wasm_i32x4_splat(0x7fffff))
+static inline v128_t twos(v128_t x) { const v128_t e = wasm_f32x4_floor(x), f = SUB(x, e); return MUL(wasm_i32x4_shl(ADD(e, SPLAT(8388608 + 127)), 23), ADD(ADD(SPLAT(1), f), MUL(SPLAT(0.3437f), MUL(f, SUB(f, SPLAT(1)))))); }
+static inline v128_t clamped(v128_t v) { return MOST(SPLAT(0), LEAST(SPLAT(1), v)); }
 /**
  * The inks of the originals. `lit`: four numbers a cell. `p`: from and to on the scale of thickness (doublings), how much of its own light the web has, how much of this there is over the picture that stands in `px` (0 to 1), three heats: cold, hot and the most; 0: read from this picture, which are written to `p` + 8 in any case; the minute of the hour, and at 11 how much of the hot gas is shown; by the minute its galaxies light up in the knots first, then along the ropes, last in the hollows.
  * `scale`: seven inks, `inks`: the skirt's two, a young galaxy's, a pale, an amber and a rose one, and the ground; three numbers each, in fours. `room`: for six pictures of rows and columns made full eights, sixteen columns, and 1,040 more.
@@ -232,7 +249,7 @@ OUT void woven(const float *lit, u32 *px, int w, int h, float *p, const float *s
   // (What a bit of its matter has of heat, on the logarithm.)
   float *hot = ramp + 260 * 4, *heats = hot; const v128_t least1 = SPLAT(1e-30f);
   for (int y = 0; y < H; y++) { const float *l = lit + (y < h ? y : h - 1) * w * 4; float *m = mass + y * W, *q = heats + y * W; int x = 0;
-    for (; x + 4 <= w; x += 4, l += 16) { const v128_t p0 = LOAD(l), p1 = LOAD(l + 4), p2 = LOAD(l + 8), p3 = LOAD(l + 12), lo = wasm_i32x4_shuffle(p0, p1, 0, 4, 1, 5), hi = wasm_i32x4_shuffle(p2, p3, 0, 4, 1, 5), m1 = wasm_i64x2_shuffle(lo, hi, 0, 2), q1 = wasm_i64x2_shuffle(lo, hi, 1, 3); STORE(m + x, m1); STORE(q + x, SUB(logs(wasm_f32x4_max(q1, least1)), logs(wasm_f32x4_max(m1, least1)))); }
+    for (; x + 4 <= w; x += 4, l += 16) { const v128_t p0 = LOAD(l), p1 = LOAD(l + 4), p2 = LOAD(l + 8), p3 = LOAD(l + 12), lo = wasm_i32x4_shuffle(p0, p1, 0, 4, 1, 5), hi = wasm_i32x4_shuffle(p2, p3, 0, 4, 1, 5), m1 = wasm_i64x2_shuffle(lo, hi, 0, 2), q1 = wasm_i64x2_shuffle(lo, hi, 1, 3); STORE(m + x, m1); STORE(q + x, SUB(logs(MOST(q1, least1)), logs(MOST(m1, least1)))); }
     for (; x < W; x++) { const float *c = lit + ((y < h ? y : h - 1) * w + (x < w ? x : w - 1)) * 4; m[x] = c[0]; q[x] = log2of(c[1] > 1e-30f ? c[1] : 1e-30f) - log2of(c[0] > 1e-30f ? c[0] : 1e-30f); }
     if (y < h) for (x = 0; x < w; x += 3) if (m[x] > 1e-20f) { const int b = (int)((q[x] + 60) * 8); bins[b < 0 ? 0 : b > 511 ? 511 : b]++; all++; }
   }
@@ -251,14 +268,14 @@ OUT void woven(const float *lit, u32 *px, int w, int h, float *p, const float *s
       for (int y = 0; y < H; y++) for (int x = 0; x < W; x += 8) { const v128_t v = LOAD(some + (y / 2) * W2 + x / 2); float *g = gas + y * W + x; STORE(g, ADD(LOAD(g), wasm_i32x4_shuffle(v, v, 0, 0, 1, 1))); STORE(g + 4, ADD(LOAD(g + 4), wasm_i32x4_shuffle(v, v, 2, 2, 3, 3))); }
     }
   }
-  __builtin_memcpy(about, mass, n * 4); soft(about, spare, sum, W, H, 2);
+  softly2(mass, about, spare, W, H);
   const v128_t THIN = SPLAT(thin), PER = SPLAT(1 / (p[1] - p[0])), COLD = SPLAT(cold), HEAT = SPLAT(1 / (p[5] - p[4] > 0.5f ? p[5] - p[4] : 0.5f)), one = SPLAT(1), tiny = SPLAT(0.02f), low = SPLAT(0), high = SPLAT(255), GR = SPLAT(inks[24]), GG = SPLAT(inks[25]), GB = SPLAT(inks[26]);
   const int stride = w; float edge[16];
   for (int y = 0; y < h; y++) { const v128_t dots = LOAD(BAYER + (y & 3) * 4); for (int x = 0; x < w; x += 4) {
-    const int i = y * W + x; u32 *to = px + y * stride + x; const v128_t own = logs(ADD(LOAD(mass + i), tiny)), wide = logs(ADD(LOAD(about + i), tiny)), t = clamped(MUL(SUB(own, THIN), PER)), lt = logs(wasm_f32x4_max(t, SPLAT(1e-4f))), fine = clamped(MUL(SUB(own, wide), SPLAT(0.3125f))), warmth = clamped(MUL(SUB(LOAD(hot + i), COLD), HEAT));
-    const v128_t skirt = clamped(MUL(logs(ADD(one, MUL(LOAD(gas + i), SPLAT(1.6f)))), SPLAT(wideness / 7))), at = clamped(ADD(MUL(SPLAT(0.2f), warmth), MUL(SPLAT(0.9f), twos(MUL(lt, SPLAT(1.55f)))))), part = wasm_f32x4_min(one, ADD(ADD(SPLAT(0.076f), MUL(SPLAT(1.02f), twos(MUL(lt, SPLAT(1.6f))))), MUL(MUL(SPLAT(0.3f), fine), SUB(one, t))));
-    const v128_t g = MUL(MUL(SPLAT(0.78f), twos(MUL(logs(wasm_f32x4_max(skirt, SPLAT(1e-4f))), SPLAT(1.7f)))), SUB(one, MUL(SPLAT(0.7f), part))), sum1 = MUL(SUB(one, MUL(SUB(one, part), SUB(one, g))), SPLAT(glow)), tone = wasm_f32x4_min(one, MUL(wasm_f32x4_floor(ADD(MUL(sum1, SPLAT(20)), dots)), SPLAT(0.05f)));
-    const v128_t k = wasm_i32x4_trunc_sat_f32x4(MUL(at, SPLAT(255))), r0 = LOAD(ramp + wasm_i32x4_extract_lane(k, 0) * 4), r1 = LOAD(ramp + wasm_i32x4_extract_lane(k, 1) * 4), r2 = LOAD(ramp + wasm_i32x4_extract_lane(k, 2) * 4), r3 = LOAD(ramp + wasm_i32x4_extract_lane(k, 3) * 4), a0 = wasm_i32x4_shuffle(r0, r1, 0, 4, 1, 5), a1 = wasm_i32x4_shuffle(r2, r3, 0, 4, 1, 5);
+    const int i = y * W + x; u32 *to = px + y * stride + x; const v128_t own = logs(ADD(LOAD(mass + i), tiny)), wide = logs(ADD(LOAD(about + i), tiny)), t = clamped(MUL(SUB(own, THIN), PER)), lt = logs(MOST(t, SPLAT(1e-4f))), fine = clamped(MUL(SUB(own, wide), SPLAT(0.3125f))), warmth = clamped(MUL(SUB(LOAD(hot + i), COLD), HEAT));
+    const v128_t skirt = clamped(MUL(logs(ADD(one, MUL(LOAD(gas + i), SPLAT(1.6f)))), SPLAT(wideness / 7))), at = clamped(ADD(MUL(SPLAT(0.2f), warmth), MUL(SPLAT(0.9f), twos(MUL(lt, SPLAT(1.55f)))))), part = LEAST(one, ADD(ADD(SPLAT(0.076f), MUL(SPLAT(1.02f), twos(MUL(lt, SPLAT(1.6f))))), MUL(MUL(SPLAT(0.3f), fine), SUB(one, t))));
+    const v128_t g = wasm_v128_any_true(skirt) ? MUL(MUL(SPLAT(0.78f), twos(MUL(logs(MOST(skirt, SPLAT(1e-4f))), SPLAT(1.7f)))), SUB(one, MUL(SPLAT(0.7f), part))) : low, sum1 = MUL(SUB(one, MUL(SUB(one, part), SUB(one, g))), SPLAT(glow)), tone = LEAST(one, MUL(wasm_f32x4_floor(ADD(MUL(sum1, SPLAT(20)), dots)), SPLAT(0.05f)));
+    const v128_t k = WHOLE(MUL(at, SPLAT(255))), r0 = LOAD(ramp + wasm_i32x4_extract_lane(k, 0) * 4), r1 = LOAD(ramp + wasm_i32x4_extract_lane(k, 1) * 4), r2 = LOAD(ramp + wasm_i32x4_extract_lane(k, 2) * 4), r3 = LOAD(ramp + wasm_i32x4_extract_lane(k, 3) * 4), a0 = wasm_i32x4_shuffle(r0, r1, 0, 4, 1, 5), a1 = wasm_i32x4_shuffle(r2, r3, 0, 4, 1, 5);
     const v128_t share = wasm_f32x4_div(g, ADD(g, part)), w9 = MUL(skirt, SPLAT(0.9f));
     #define HUE(ink, c, gr) ({ const v128_t i1 = ink, h1 = ADD(SPLAT(inks[c]), MUL(w9, SPLAT(inks[4 + c] - inks[c]))), v1 = ADD(i1, MUL(SUB(h1, i1), share)); ADD(gr, MUL(SUB(v1, gr), tone)); })
     v128_t R = HUE(wasm_i64x2_shuffle(a0, a1, 0, 2), 0, GR), G = HUE(wasm_i64x2_shuffle(a0, a1, 1, 3), 1, GG), B = HUE(wasm_i64x2_shuffle(wasm_i32x4_shuffle(r0, r1, 2, 6, 2, 6), wasm_i32x4_shuffle(r2, r3, 2, 6, 2, 6), 0, 2), 2, GB);
@@ -266,15 +283,15 @@ OUT void woven(const float *lit, u32 *px, int w, int h, float *p, const float *s
     { const float *c = lit + (y * w + x) * 4; if (x + 4 > w) { for (int j = 0; j < 16; j++) edge[j] = j < (w - x) * 4 ? c[j] : 0; c = edge; } const v128_t p0 = LOAD(c), p1 = LOAD(c + 4), p2 = LOAD(c + 8), p3 = LOAD(c + 12), l0 = wasm_i32x4_shuffle(p0, p1, 2, 6, 3, 7), l1 = wasm_i32x4_shuffle(p2, p3, 2, 6, 3, 7), S = wasm_i64x2_shuffle(l0, l1, 0, 2);
       if (wasm_v128_any_true(wasm_f32x4_gt(S, SPLAT(1e-3f)))) {
         const v128_t lies = clamped(MUL(ADD(wide, one), SPLAT(0.2f))), e1 = clamped(MUL(ADD(SPLAT(p[7] - 22), MUL(SPLAT(7), lies)), SPLAT(0.25f))), lights = MUL(MUL(e1, e1), SUB(SPLAT(3), ADD(e1, e1))), gone = SUB(one, twos(MUL(MUL(S, lights), SPLAT(-1.44269504f))));
-        const v128_t dice = wasm_f32x4_div(wasm_i64x2_shuffle(l0, l1, 1, 3), wasm_f32x4_max(S, SPLAT(1e-6f))), old = clamped(ADD(ADD(SPLAT(0.1f + 0.02f * (p[7] - 27)), MUL(SPLAT(0.42f), lies)), MUL(SPLAT(0.3f), SUB(dice, SPLAT(0.5f))))), u0 = clamped(MUL(old, SPLAT(1 / 0.35f))), u1 = clamped(MUL(SUB(old, SPLAT(0.35f)), SPLAT(1 / 0.35f))), u2 = clamped(MUL(SUB(old, SPLAT(0.7f)), SPLAT(1 / 0.3f)));
+        const v128_t dice = wasm_f32x4_div(wasm_i64x2_shuffle(l0, l1, 1, 3), MOST(S, SPLAT(1e-6f))), old = clamped(ADD(ADD(SPLAT(0.1f + 0.02f * (p[7] - 27)), MUL(SPLAT(0.42f), lies)), MUL(SPLAT(0.3f), SUB(dice, SPLAT(0.5f))))), u0 = clamped(MUL(old, SPLAT(1 / 0.35f))), u1 = clamped(MUL(SUB(old, SPLAT(0.35f)), SPLAT(1 / 0.35f))), u2 = clamped(MUL(SUB(old, SPLAT(0.7f)), SPLAT(1 / 0.3f)));
         #define STAR(v, c) v = ADD(v, MUL(SUB(MUL(SPLAT(2.5f), ADD(SPLAT(inks[8 + c]), ADD(MUL(u0, SPLAT(inks[12 + c] - inks[8 + c])), ADD(MUL(u1, SPLAT(inks[16 + c] - inks[12 + c])), MUL(u2, SPLAT(inks[20 + c] - inks[16 + c])))))), v), gone));
         STAR(R, 0) STAR(G, 1) STAR(B, 2)
       } }
-    R = wasm_f32x4_max(low, wasm_f32x4_min(high, R)); G = wasm_f32x4_max(low, wasm_f32x4_min(high, G)); B = wasm_f32x4_max(low, wasm_f32x4_min(high, B)); u32 last[4]; const int whole = x + 4 <= w;
+    R = MOST(low, LEAST(high, R)); G = MOST(low, LEAST(high, G)); B = MOST(low, LEAST(high, B)); u32 last[4]; const int whole = x + 4 <= w;
     if (much < 1) { v128_t was; if (whole) was = LOAD(to); else { for (int j = 0; j < 4; j++) last[j] = j < w - x ? to[j] : 0; was = LOAD(last); }
       #define UNDER(v, by) v = ({ const v128_t b1 = wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(was, by), wasm_i32x4_splat(255))); ADD(b1, MUL(SUB(v, b1), SPLAT(much))); });
       UNDER(R, 0) UNDER(G, 8) UNDER(B, 16) }
-    #define BYTE(v) wasm_i32x4_trunc_sat_f32x4(ADD(v, SPLAT(0.5f)))
+    #define BYTE(v) WHOLE(ADD(v, SPLAT(0.5f)))
     const v128_t out = wasm_v128_or(wasm_v128_or(wasm_i32x4_splat((int)0xff000000), BYTE(R)), wasm_v128_or(wasm_i32x4_shl(BYTE(G), 8), wasm_i32x4_shl(BYTE(B), 16)));
     if (whole) STORE(to, out); else { STORE(last, out); for (int j = 0; j < w - x; j++) to[j] = last[j]; }
   } }
@@ -291,11 +308,16 @@ OUT void over(float *lit, int w, int h, const float *rest, const float *far, int
     const v128_t d = wasm_f32x4_div(one, WAY(0)), r = MUL(WAY(3), d), s = MUL(WAY(6), d);
     #define FIND(q, u, v) const v128_t u##t = SUB(q, OZ), u##g = wasm_f32x4_div(F0, q), u = ADD(MUL(ADD(OX, MUL(u##t, r)), u##g), hw), v = ADD(MUL(ADD(OY, MUL(u##t, s)), u##g), hh);
     #define INSIDE(u, v) wasm_v128_and(wasm_v128_and(wasm_f32x4_ge(u, none), wasm_f32x4_lt(u, W0)), wasm_v128_and(wasm_f32x4_ge(v, none), wasm_f32x4_lt(v, H0)))
-    #define CELL(u, v) wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_trunc_sat_f32x4(v), wide), wasm_i32x4_trunc_sat_f32x4(u))
+    #define CELL(u, v) wasm_i32x4_add(wasm_i32x4_mul(WHOLE(v), wide), WHOLE(u))
     FIND(size, u0, v0) const v128_t in0 = INSIDE(u0, v0); if (!wasm_v128_any_true(in0)) continue; int A[4]; STORE(A, wasm_v128_and(CELL(u0, v0), in0));
     const v128_t deep = ADD(size, MUL(SUB(MUL(wasm_f32x4_make(far[A[0]], far[A[1]], far[A[2]], far[A[3]]), SPLAT(2)), one), half)); FIND(deep, u1, v1) const v128_t in = wasm_v128_and(in0, INSIDE(u1, v1)); if (!wasm_v128_any_true(in)) continue; STORE(A, wasm_v128_and(CELL(u1, v1), in));
-    const v128_t near = wasm_f32x4_min(wasm_f32x4_min(u1, SUB(SPLAT(w0), u1)), MUL(SPLAT(1.7778f), wasm_f32x4_min(v1, SUB(SPLAT(h0), v1)))); float part[4]; STORE(part, wasm_v128_and(in, MUL(SPLAT(much), wasm_f32x4_min(one, MUL(near, SPLAT(0.05f))))));
+    const v128_t near = LEAST(LEAST(u1, SUB(SPLAT(w0), u1)), MUL(SPLAT(1.7778f), LEAST(v1, SUB(SPLAT(h0), v1)))); float part[4]; STORE(part, wasm_v128_and(in, MUL(SPLAT(much), LEAST(one, MUL(near, SPLAT(0.05f))))));
     if (softly) { float U[4], T[4]; STORE(U, u1); STORE(T, v1); for (int j = 0; j < 4 && x + j < w; j++) if (part[j] > 0) { float fu = U[j] - 0.5f, fv = T[j] - 0.5f; fu = fu < 0 ? 0 : fu > w0 - 1.001f ? w0 - 1.001f : fu; fv = fv < 0 ? 0 : fv > h0 - 1.001f ? h0 - 1.001f : fv; const int a0 = (int)fu, b0 = (int)fv; const float p = fu - a0, q = fv - b0, *c = rest + (b0 * w0 + a0) * 4; float *to = lit + (x + j) * 4; const v128_t a = LOAD(to), it = ADD(MUL(ADD(MUL(LOAD(c), SPLAT(1 - p)), MUL(LOAD(c + 4), SPLAT(p))), SPLAT(1 - q)), MUL(ADD(MUL(LOAD(c + w0 * 4), SPLAT(1 - p)), MUL(LOAD(c + w0 * 4 + 4), SPLAT(p))), SPLAT(q))); STORE(to, ADD(a, MUL(SUB(it, a), SPLAT(part[j])))); } continue; }
+    // (Away from its edges all four count alike; and one that is all there is only taken over.)
+    if (x + 4 <= w && part[0] == much && part[1] == much && part[2] == much && part[3] == much) { float *to = lit + x * 4; const float *r0 = rest + A[0] * 4, *r1 = rest + A[1] * 4, *r2 = rest + A[2] * 4, *r3 = rest + A[3] * 4;
+      if (much >= 1) { STORE(to, LOAD(r0)); STORE(to + 4, LOAD(r1)); STORE(to + 8, LOAD(r2)); STORE(to + 12, LOAD(r3)); } else { const v128_t MU = SPLAT(much);
+        #define BLEND(o, q) { const v128_t a = LOAD(to + o); STORE(to + o, ADD(a, MUL(SUB(LOAD(q), a), MU))); }
+        BLEND(0, r0) BLEND(4, r1) BLEND(8, r2) BLEND(12, r3) } continue; }
     for (int j = 0; j < 4 && x + j < w; j++) if (part[j] > 0) { float *to = lit + (x + j) * 4; const v128_t a = LOAD(to); STORE(to, ADD(a, MUL(SUB(LOAD(rest + A[j] * 4), a), SPLAT(part[j])))); }
   }
 }
