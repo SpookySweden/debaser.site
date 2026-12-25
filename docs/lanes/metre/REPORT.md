@@ -34,7 +34,9 @@
 "The ground" in the joints is what one sees: where a bed is cut in, the bed.
 
 ## Speed: `node Temp/metre/time.cjs` (about a minute)
-On a rented machine, one thread: **56 ms a piece on the wet world (one in 20: 85), 40 in the desert.** Fourteen: 0.8 s. The longest single step 26 ms. A piece keeps about 340 kB. FIELD parents aren't in these times. A laptop wasn't measured.
+On a rented machine, one thread: **58 ms a piece on the wet world (one in 20: 93, the longest 110), 39 in the desert.** Fourteen: 0.8 s. The longest single step 29 ms. A piece keeps about 340 kB. FIELD parents aren't in these times. A laptop wasn't measured.
+
+`npm run verify` passes (lint, tokens, types, build); no page was changed, so none was looked at.
 
 ## How it differs from the valley's maker
 The river's line comes from the ladder, bends and side arms included; bank, gravel, sand and older beds follow from how sharply it bends. No floor of 6 m or more is laid; a brook's own narrow one is. Stones roll on FIELD's heights, at most 145 m, each from a place that has its own number. Rock's beds are one pile through the whole world. Every step reads only a few samples round it and counts along the whole face: that is why two neighbours on one face agree to the bit without knowing of each other.
