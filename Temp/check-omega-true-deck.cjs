@@ -21,7 +21,7 @@ require('./TRUE-SIZES/claims-kit.cjs')(__filename, {
   const want = (n) => only === undefined || only === String(n);
   const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
   const p = B.start(tree, { on: ['deck'] }).open(24), g = p.sky, { W, H } = p, of = p.L.of;
-  const it = over(p, want(7) && only ? { nth: 2, round: 0.9 } : { nth: 4 }), sky = p.sky;
+  const it = over(p, { nth: 4 }), sky = p.sky;
   void g;
   const rest = (n = 24) => { p.st.passage = undefined; for (let k = 0; k < n; k += 1) { p.skip(1); p.draw(); } };
   const grid = () => [...sky.weather.grids].find(([k]) => k === it.k * 16 + it.n)[1];
@@ -65,6 +65,15 @@ require('./TRUE-SIZES/claims-kit.cjs')(__filename, {
     claim(6, 'down to 0.0011 of its radius in the steps the wheel has always had, and up again', low < 0.00115 && low > 0.00105 && Math.abs(per - Math.round(per)) < 1e-6 && Math.abs(steps[3] - steps[0]) < 1e-9 && up > 0.002, `${low.toFixed(5)}; a press ${per.toFixed(2)} notches; up to ${up.toFixed(4)}`);
   }
   if (want(7)) {
-    const q = only ? it : null; if (q) { q.to(0.012, 0.9, 0, 0.45); rest(30); const F = of('starfieldplus/inside.ts').FELT, over_ = F.round; q.to(0.0012, 0.9, 0, 0.45); rest(30); const under = F.round; claim(7, 'over a storm one is out of it, under it in it', over_ < 0.02 && under > 0.05, `${over_.toFixed(3)} from 210 km, ${under.toFixed(3)} from 21`); }
+    // (Its storms gone to by name: one stood where the sun's height put the camera, by luck, and with `main`'s clock of 25 December it was no longer there.)
+    const F = of('starfieldplus/inside.ts').FELT, felt = (name, h) => {
+      const sun = of('starfieldplus/step-ground.ts').sunOver(sky, sky.visit.terrain), s = sky.storms.list.find((o) => o.name === name), on = of('starfieldplus/storms.ts').onGround(s.x, s.y, s.z, grid(), sun[0], sun[2], true), c = [on.x, on.y, on.z];
+      const side = Math.abs(c[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], u = [c[1] * side[2] - c[2] * side[1], c[2] * side[0] - c[0] * side[2], c[0] * side[1] - c[1] * side[0]], l = Math.hypot(...u), off = 0.04;
+      B.pose(p, c.map((v, i) => v * Math.cos(off) + (u[i] / l) * Math.sin(off)), c.map((v, i) => v * Math.sin(off) - (u[i] / l) * Math.cos(off)), h); rest(30); return F.round;
+    };
+    it.to(0.012, 0.82); rest(30);
+    let [under, over_, name] = [0, NaN, 'none'];
+    for (const s of sky.storms.list.slice().sort((a, b) => b.top - a.top)) { if (under > 0.05) break; under = felt(s.name, 0.0012); if (under > 0.05) [over_, name] = [felt(s.name, 0.012), s.name]; }
+    claim(7, 'over a storm one is out of it, under it in it', over_ < 0.02 && under > 0.05, `${name}: ${over_.toFixed(3)} from 210 km, ${under.toFixed(3)} from 21`);
   }
 });

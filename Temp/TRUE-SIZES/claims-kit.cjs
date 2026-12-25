@@ -1,4 +1,4 @@
-/* TRUE SIZES, how its checks run: the clean run, then a copy of the code per planted fault, each red on its own claim; four at a time. */
+/* TRUE SIZES, how its checks run: the clean run, then a copy of the code per planted fault, each red on its own claim; TS_LANES at a time (4). */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn } = require('node:child_process');
 const ROOT = path.join(__dirname, '..', '..');
 /** `plants`: name -> [file under app/lib/backdrops, the line, the fault, the claim it breaks (its number)]. `run(tree, claim)`: `claim(no, words, ok, what)`. */
@@ -27,7 +27,7 @@ module.exports = function check(file, plants, run) {
     got[name] = await go(tree, String(plant === null ? alone : plant[3]));
   } };
   const from = Date.now();
-  Promise.all([lane(), lane(), lane(), lane()]).then(() => {
+  Promise.all(Array.from({ length: Number(process.env.TS_LANES ?? 4) }, lane)).then(() => {
     fs.rmSync(tmp, { recursive: true, force: true });
     let missed = 0;
     for (const n of claims) { process.stdout.write(got[`clean ${n}`].o); if (got[`clean ${n}`].code !== 0 || !got[`clean ${n}`].o.includes(`  ok   ${n}.`)) missed += 1; }
