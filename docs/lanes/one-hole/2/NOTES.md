@@ -12,7 +12,7 @@
 
 | `ONE_HOLE` | `MASS` | |
 |---|---|---|
-| off | off | main, cell for cell: 36 pictures, resting and whole (`check-omega-one-hole.cjs`, SAME) |
+| off | off | main as it is now (6bb9f3827, joined), cell for cell: 36 pictures, resting and whole (`check-omega-one-hole.cjs`, SAME) |
 | **on** | **off** | `check-omega-holes-first.cjs`, all of it below |
 | off | on | the same cells as `claude/drawing-out` up to 46:00 and from 52:00 on. **From 47:00 to 51:00 not**: the band, the edge's place and the neck are changed by your own order, and they are the new ending's, not the holes' |
 | on | on | `check-omega-one-hole.cjs`, `check-omega-one-hole-dark.cjs` |
@@ -33,6 +33,24 @@
 1. In the resting view, while the map is shown once (before about 23:12), **a hole standing just past the map's border by its own count was missing altogether.**
 2. A ring shrank onto its going hole at full light, and was gone at once.
 3. A galaxy falling to a hole just off the picture was not drawn.
+
+## `npm run verify` and the checks, on the joined code
+
+Main (6bb9f3827) is joined: 954 commits, only docs clashed, both sides kept.
+
+- **`verify`: its four parts pass** (lint without an error, tokens, types, build). A fresh copy first needs `npx next typegen`, or the types stop at Next's own `PageProps`.
+- **The twelve checks of black holes and of the ending:** eleven green, one red: `ending-dust`, its last claim, for the reason just below; its other three claims hold. Two of my own were red at first and it was the checks: RUB OUT drew one picture while the tiny rings now take turns over three; and since the freeze is mended a plant no longer showed, so there is a claim of its own now (GOES OUT: at 0.03 cells a ring has at most 1.3 in 100 of its light left).
+- **173 more that read this engine:** 163 green in one run, ten red. Each red one was run again, here and on main:
+
+| Red here | On main | |
+|---|---|---|
+| `omega-afterglow`, `omega-around`, `omega-disc`, `omega-slide` | red, the same | "another kernel than the .c makes": this machine's compiler makes other bytes. `ending-dust` is red for the same reason; its files are untouched since `claude/ending-swift` |
+| `starfieldplus-descent` | red, the same | a pinned print of the ground |
+| `starfieldplus-grand`, `cyclical-dive`, `starfieldplus` | red | too slow for their limits on this machine: 18.0 ms here and 17.5 on main, 15.6 and 17.1; the third stops at another of its speed limits each time |
+| `omega-where` | green | green here too, alone |
+| `omega-laws` | not judged | its test server (`next dev`) does not answer here, alone either |
+
+- **Not run:** the 86 others the runner picks (the ground, ice, canyons, the forum, media): they read the same engine files or walk through `app/`, but nothing of the holes is in them.
 
 ## What it costs
 
