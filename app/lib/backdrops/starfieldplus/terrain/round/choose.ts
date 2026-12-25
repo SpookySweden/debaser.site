@@ -157,7 +157,7 @@ export class Choice {
   made(name: string, layer: number, S: Square): void {
     const { R } = this, { sun } = R.look, had = R.skins.get(name); if (had !== undefined) { had.sun = [sun[0], sun[1], sun[2]]; had.seen = R.frame; return; }
     const up = S.l === 0 ? null : (R.skins.get(nameOf(S.l - 1, S.f, S.i >> 2, S.j >> 2)) ?? null), side = 2 / 4 ** S.l; if (up !== null) up.kids += 1;
-    R.skins.set(name, { layer, seen: R.frame, sun: [sun[0], sun[1], sun[2]], name, mid: facePoint(S.f, -1 + (S.i + 0.5) * side, -1 + (S.j + 0.5) * side, [0, 0, 0]), high: S.h[(SIDE >> 1) * SIDE + (SIDE >> 1)], wide: side * RADIUS, up, kids: 0, gone: false });
+    R.skins.set(name, { map: S.paper !== undefined, layer, seen: R.frame, sun: [sun[0], sun[1], sun[2]], name, mid: facePoint(S.f, -1 + (S.i + 0.5) * side, -1 + (S.j + 0.5) * side, [0, 0, 0]), high: S.h[(SIDE >> 1) * SIDE + (SIDE >> 1)], wide: side * RADIUS, up, kids: 0, gone: false });
   }
 
   /** A node's corners onto the card. `r`: finished ones; null: worked out here. */

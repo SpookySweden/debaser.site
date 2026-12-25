@@ -19,7 +19,7 @@ const N = SIDE * SIDE;
 export type Side = { both: Uint8Array; lay0: Float32Array | null; lay1: Float32Array | null };
 export function sideOf(S: Square): Side {
   if (S.side !== undefined) return S.side;
-  const both = new Uint8Array(N * 4); for (let k = 0, o = 0; k < N; k += 1, o += 4) { both[o] = S.kind[k]; both[o + 1] = S.wet[k]; both[o + 2] = S.cover[k]; }
+  const both = new Uint8Array(N * 4); for (let k = 0, o = 0; k < N; k += 1, o += 4) { both[o] = S.kind[k]; both[o + 1] = S.wet[k]; both[o + 2] = S.cover[k]; if (S.paper !== undefined) both[o + 3] = S.paper[k]; }
   const L = S.layers, { cut, up } = S; if (L === undefined || cut === undefined || up === undefined) return { both, lay0: null, lay1: null };
   const A = new Float32Array(N * 4), B = new Float32Array(N * 4); for (let k = 0, o = 0; k < N; k += 1, o += 4) { A[o] = L.soil[k]; A[o + 1] = L.sand[k]; A[o + 2] = L.gravel[k]; A[o + 3] = cut[k]; B[o] = L.sun[k]; B[o + 1] = L.wet[k]; B[o + 2] = L.worn[k]; B[o + 3] = up[k]; }
   return { both, lay0: A, lay1: B };
@@ -64,7 +64,7 @@ export class LandHand {
       const S = this.square(a, f, i, j); if (S !== null) {
         const side = sideOf(S), h = S.h.slice(), lines = S.lines.slice(), L = S.layers, give = [side.both, h, lines, side.lay0, side.lay1].flatMap((v) => (v === null ? [] : [v.buffer as ArrayBuffer]));
         // (Of the layers the page needs only how they lie; their numbers stand in `side`.)
-        const square: Square = { l: S.l, f: S.f, i: S.i, j: S.j, h, kind: NONE, wet: NONE, cover: NONE, lines, side }; if (L !== undefined) { square.layers = { ...L, top: NOTHING, soil: NOTHING, sand: NOTHING, gravel: NOTHING, sun: NOTHING, wet: NOTHING, worn: NOTHING, knots: new Float64Array(0) }; square.cut = NOTHING; square.up = NOTHING; }
+        const square: Square = { l: S.l, f: S.f, i: S.i, j: S.j, h, kind: NONE, wet: NONE, cover: NONE, lines, side }; if (S.paper !== undefined) square.paper = NONE; if (S.courses !== undefined) { square.courses = S.courses.slice(); give.push(square.courses.buffer as ArrayBuffer); } if (L !== undefined) { square.layers = { ...L, top: NOTHING, soil: NOTHING, sand: NOTHING, gravel: NOTHING, sun: NOTHING, wet: NOTHING, worn: NOTHING, knots: new Float64Array(0) }; square.cut = NOTHING; square.up = NOTHING; }
         this.say({ name, square }, give);
       }
     }
