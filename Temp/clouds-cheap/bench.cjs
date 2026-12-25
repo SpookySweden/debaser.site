@@ -58,7 +58,8 @@ async function open({ was = path.join(HERE, opt('was', 'old')), now = opt('now')
   await S.all(JSON.parse(fs.readFileSync(path.join(HERE, 'out/squares.json')))); await S.page.evaluate((u) => twoSkies(u), `http://127.0.0.1:${server.address().port}/`);
   lap('land there');
   const hourOf = async (clock, more = 0) => { told.sky = CL.skyFor(clock, H.look.sun); told.sky.drift += more;  await S.page.evaluate(([a, b]) => tellBoth(a, b), [told.sky.sunLon, told.sky.drift]); lap('hour'); };
-  return { S, C, q, H, K, work, hourOf, close: async () => { server.close(); await S.close(); } };
+  const also = async (dirs) => { for (const d of dirs) K[d] = here(path.join(HERE, d)); return `http://127.0.0.1:${server.address().port}/`; };
+  return { also, S, C, q, H, K, work, hourOf, close: async () => { server.close(); await S.close(); } };
 }
 /** Two pictures against each other: cells over `most` steps apart, and how they lie. */
 function apart(a, b, w, h, most = 8) {
