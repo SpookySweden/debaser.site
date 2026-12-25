@@ -7,8 +7,11 @@ import type { Three } from './squares';
 
 /** uNight: the night sky's light on level ground, and 1 where any of this may be in the picture; uLampWay, uLamp: the strongest light of the night; uTwoWay, uTwo: the lesser sun, w how bright a day it makes; uNightAir: the air at night, w how many times lighter the far air is here than its place on the ball says. */
 export const LIGHT_UNIFORMS = 'const float SHEEN = 0.55; uniform vec4 uNight, uTwoWay, uNightAir; uniform vec3 uLampWay, uLamp, uTwo;';
+/** THE EYE OPENS TO A LOW SUN: how much of its light a face has that is turned to it by `f`, the sun `z` high there. From twenty degrees down level ground keeps what it had, and what faces the sun goes on toward the brightest there is, never past it; so long shades lie beside bright land. */
+const FALLS = `float sunFalls(float f, float z) { float y = min(1.25, max(0.0, f) * 1.22); if (uNight.w > 0.0 && z < 0.342) y = mix(y, 1.2 * (1.0 - exp(-max(0.0, f) * 0.5 / max(z, 0.03))), 1.0 - smoothstep(0.2, 0.342, z)); return y; }`;
 /** ...for the land and the map. `up`: straight up there; `sun_`: the sun's way there, east-like, north-like and up; `g`: how the ground leans, `level` its own up; `open`: how much of the sky it sees; `flat_`: how level one looks (vDown). */
 export const LIGHT_WORDS = `${LIGHT_UNIFORMS}
+${FALLS}
 /* A far body's way as the sun's is told there: by the sun's own two sides, so that no corner has to hand it on. */
 vec3 besides(vec3 way, vec3 up, vec3 sun_) { vec3 S = uSun - up * sun_.z; float l = max(1e-6, dot(sun_.xy, sun_.xy)); return vec3((sun_.xy * dot(way, S) + vec2(-sun_.y, sun_.x) * dot(way, cross(up, S))) / l, dot(way, up)); }
 void otherLight(inout vec3 c, inout vec3 far_, vec3 ink, float open, vec2 g, float level, float wet, float flat_, vec3 up, vec3 sun_, vec3 mirror) {
@@ -22,6 +25,7 @@ void otherLight(inout vec3 c, inout vec3 far_, vec3 ink, float open, vec2 g, flo
 `;
 /** ...and for what stands near, in the place's own ways: no slopes are known there, only how far a thing is turned up. */
 export const LIGHT_WORDS_NEAR = `${LIGHT_UNIFORMS}
+${FALLS}
 float darkHere() { return 1.0 - max(smoothstep(-0.2, 0.1, uSun.z), uTwoWay.w * smoothstep(-0.2, 0.1, uTwoWay.z)); }
 vec3 otherNear(vec3 c, vec3 ink, float up, float open) {
   float s = smoothstep(-0.2, 0.1, uSun.z), dark = 1.0 - s; if (uTwoWay.w > 0.0) { float s2 = uTwoWay.w * smoothstep(-0.2, 0.1, uTwoWay.z); c += ink * (domeOn(uSkyInk, up, open) * 0.95 * max(0.0, s2 - s) + (0.35 + 0.35 * up) * max(0.0, uTwoWay.z) * 1.22 * open * uTwo); dark = min(dark, 1.0 - s2); }

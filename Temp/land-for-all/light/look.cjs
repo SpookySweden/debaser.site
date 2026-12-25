@@ -2,7 +2,7 @@
 const B = require('./bench.cjs'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const up = (high, morning) => B.sunAt(B.when(high, morning));
 /** The nine. A moon stands in no night here but in `moon`: starlight alone must do. */
-const LIGHTS = { 3: () => B.hourOf(up(3)), am3: () => B.hourOf(up(3, true)), ...Object.fromEntries([60, 32, 11, 4, 0, -4, -30].map((h) => [String(h), () => B.hourOf(up(h))])), red: () => B.hourOf(up(32), { heat: 0.05 }), two: () => B.hourOf(up(32), { two: { way: up(6, true), heat: 0.08, ink: B.ENGINE.pixel(255, 150, 90), lit: 0.75 } }),
+const LIGHTS = { 15: () => B.hourOf(up(15)), '-12': () => B.hourOf(up(-12)), 3: () => B.hourOf(up(3)), am3: () => B.hourOf(up(3, true)), ...Object.fromEntries([60, 32, 11, 4, 0, -4, -30].map((h) => [String(h), () => B.hourOf(up(h))])), red: () => B.hourOf(up(32), { heat: 0.05 }), two: () => B.hourOf(up(32), { two: { way: up(6, true), heat: 0.08, ink: B.ENGINE.pixel(255, 150, 90), lit: 0.75 } }),
   moon: () => B.hourOf(up(-30), { nights: [{ way: up(40, true), ink: B.ENGINE.pixel(178, 198, 238), strength: 0.8 }] }), 8: () => B.hourOf(up(8)), 6: () => B.hourOf(up(6)), 2: () => B.hourOf(up(2)), 1: () => B.hourOf(up(1)), '-8': () => B.hourOf(up(-8)), am4: () => B.hourOf(up(4, true)), am1: () => B.hourOf(up(1, true)), twoset: () => B.hourOf(up(-12), { two: { way: up(14, true), heat: 0.08, ink: B.ENGINE.pixel(255, 150, 90), lit: 0.75 } }) };
 module.exports = { LIGHTS };
 if (require.main === module) (async () => {
