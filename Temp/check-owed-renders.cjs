@@ -1185,6 +1185,24 @@ test('WatchList: back with a free copy playing, it opens once; after that, shutt
     floating.closeFloating();
   }
 });
+// (2026-12-25: 92b732917 counted four embeds that may not have the title, so WATCH said 6 for a film with 2 servers.)
+test('WatchList: the number never counts an embed nobody knows to play, and does not jump while VidSrc is asked', () => {
+  const { WatchList } = require('./owed-render/components/KinoSources.js');
+  const list = (answer, serverCount) =>
+    visible(
+      draw(el(WatchList, { sources: null, title: 'A Film', audio: null, serverCount, vidsrc: { kinoTitle: { type: 'movie', tmdbId: 603 } } }), {
+        WatchList: (initial) => (initial === 'loading' ? answer : initial === false ? true : undefined),
+      }),
+    );
+  assert.ok(list('loading', 2).includes('[ WATCH · 2 '), 'still asking: the two servers');
+  assert.ok(!list('loading', 2).includes('VIDSRC') && !list('loading', 2).includes('2EMBED'), 'still asking: no embed offered yet');
+  assert.ok(list('unavailable', 2).includes('[ WATCH · 2 '), list('unavailable', 2));
+  assert.ok(list('unavailable', 2).includes('2EMBED'), 'VidSrc has not got it: the fallbacks are offered');
+  assert.ok(list('available', 2).includes('[ WATCH · 3 '), list('available', 2));
+  assert.ok(list('available', 2).includes('VIDSRC') && list('available', 2).includes('2EMBED'), 'VidSrc has it: it, and the fallbacks beside it');
+  assert.ok(!list('loading', 0).includes('WATCH'), 'nothing known yet: no key');
+  assert.ok(list('unavailable', 0).includes('[ WATCH · 4 '), 'only the fallbacks: the key has to be there');
+});
 test('WebMediaRow: third-party words are text, never markup', () => {
   const html = row({ ...FILM, title: '<img src=x onerror=alert(1)>' });
   assert.ok(!html.includes('<img src=x'));

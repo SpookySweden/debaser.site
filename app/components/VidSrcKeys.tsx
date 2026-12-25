@@ -19,19 +19,22 @@ import { WATCH_PLAYER_BOX, WATCH_PLAYING_LINE } from './KinoSources';
  * when VidSrc has the title. For TV shows, plays the picked season and episode.
  */
 
-export function useVidsrcAvailable(title: KinoTitle | null): boolean {
-  const [available, setAvailable] = useState(false);
+export type VidsrcState = 'loading' | 'available' | 'unavailable';
+
+export function useVidsrcAvailable(title: KinoTitle | null): VidsrcState {
+  const [state, setState] = useState<VidsrcState>('loading');
   const type = title?.type;
   const tmdbId = title?.tmdbId;
   useEffect(() => {
     if (type === undefined || tmdbId === undefined) return;
+    setState('loading');
     let current = true;
     void askVidsrc({ type, tmdbId }).then((result) => {
-      if (current) setAvailable(result?.available === true);
+      if (current) setState(result?.available === true ? 'available' : 'unavailable');
     });
     return () => { current = false; };
   }, [type, tmdbId]);
-  return available;
+  return state;
 }
 
 function vidsrcPlayId(tmdbId: number, season?: number, episode?: number): string {
@@ -197,7 +200,10 @@ function EmbedSourceButton({
   );
 }
 
-/** Fallback embed sources shown when VidSrc doesn't have the title. */
+const FALLBACKS = EMBED_SOURCES.filter((s) => s.id !== 'vidsrc');
+export const FALLBACK_COUNT = FALLBACKS.length;
+
+/** Fallback embed sources: shown alongside VidSrc (as alternatives for specific episodes) or alone when VidSrc is unavailable. */
 export function FallbackEmbedKeys({
   kinoTitle,
   title,
@@ -213,11 +219,10 @@ export function FallbackEmbedKeys({
 }) {
   if (!open) return null;
   const episodeLabel = season !== undefined && episode !== undefined ? ` S${season}E${episode}` : '';
-  const fallbacks = EMBED_SOURCES.filter((s) => s.id !== 'vidsrc');
 
   return (
     <>
-      {fallbacks.map((source) => {
+      {FALLBACKS.map((source) => {
         const embed = kinoTitle.type === 'movie'
           ? source.movieUrl(kinoTitle.tmdbId)
           : source.tvUrl(kinoTitle.tmdbId, season, episode);
