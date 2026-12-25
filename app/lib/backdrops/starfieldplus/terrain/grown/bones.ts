@@ -147,12 +147,15 @@ export function meansOf(n: number, h: Float32Array): Float32Array {
 
 /**
  * THE LAND ROUND ITS RIVERS, on a net `n` samples a side. `h` comes in as the ground's mean where no river had cut yet, and goes out as its mean with the cuts in it: what a cut takes (1 in `river`) goes to the ground beside it, within two samples.
- * 2 in `river`: a bed whose cut is in the land already; 3: one by a shore, whose line alone is laid. `says`: what every four by four are to mean (`evenOut`). `stands`: no ground is raised higher over the lowest beside it than this (metres). `swells`: nor a river's sample on the whole over its bed. `far`, `steep`: how long each of the eight ways is, and the steepest that ground stands over what it drains to (null: not asked); `cliff`, `cliffs`: in a hard bed so much steeper. `line` is the rivers' own height. `free`: ground that may rise. `to` the next sample (-1: none), `run` all samples, each after those that run into it. No mean climbs.
+ * 2 in `river`: a bed whose cut is in the land already; 3: one by a shore, whose line alone is laid. `says`: what every four by four are to mean (`evenOut`). `stands`: no ground is raised higher over the lowest beside it than this (metres). `swells`: nor a river's sample on the whole over its bed. `far`, `steep`: how long each of the eight ways is, and the steepest that ground stands over what it drains to (null: not asked); `holds`: against that, each sample's own. `line` is the rivers' own height. `free`: ground that may rise. `to` the next sample (-1: none), `run` all samples, each after those that run into it. No mean climbs.
  */
-export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, says: Float32Array, stands: number, swells: number, far: ArrayLike<number> | null = null, steep = 0, cliff: Float32Array | null = null, cliffs = 0): void {
+export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, says: Float32Array, stands: number, swells: number, far: ArrayLike<number> | null = null, steep = 0, holds: Float32Array | null = null): void {
   const step = n === KEEPS ? STEP : Int32Array.from(DX, (x, d) => x + DY[d] * n);
   const cells = n * n;
   const more = new Float32Array(cells);
+  const all = n !== KEEPS;
+  /** (COUNTRY's own ways climb where ice has worn the ground: what never fell is not made to fall here.) */
+  const before = all ? h : h.slice();
   let some = false;
   for (let k = 0; k < cells; k += 1) {
     if (river[k] === 0 || river[k] === 3) continue;
@@ -187,7 +190,6 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
     evenOut(n, h, says, river, free, 1);
   } else for (let k = 0; k < cells; k += 1) if (more[k] !== 0) h[k] += more[k];
   // (No river's sample stands higher on the whole than what runs into it, nor lower than what it runs into; its line falls all the way. That moves the means again: so by turns.)
-  const all = n !== KEEPS;
   for (let turn = 0; turn < (all ? 2 : TURNS); turn += 1) {
     if (stands >= 1e8) evenOut(n, h, says, river, free, turn === 0 ? 2 : 1);
     for (let q = 0; q < cells; q += 1) {
@@ -199,13 +201,13 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
     for (let q = cells - 1; q >= 0; q -= 1) {
       const k = run[q];
       const t = to[k];
-      if (t < 0) continue;
+      if (t < 0 || (!all && before[k] < before[t])) continue;
       if (river[k] !== 0 && river[t] !== 0 && line[k] < line[t]) line[k] = line[t];
       // (On COUNTRY only rivers are told of: which way the ground beside them drains is the next level's to find.)
       if (far !== null && river[k] === 0 && free[k] === 1) {
         let d = 0;
         while (d < 7 && step[d] !== t - k) d += 1;
-        const most = h[t] + steep * (cliff === null ? 1 : 1 + cliffs * cliff[k]) * far[d];
+        const most = h[t] + steep * (holds === null ? 1 : holds[k]) * far[d];
         if (h[k] > most) h[k] = most;
       }
       if (h[k] < h[t] && (all || river[k] !== 0) && (free[k] === 1 || river[k] === 1 || river[k] === 2)) h[k] = h[t];
@@ -244,7 +246,7 @@ function eased(n: number, g: Float32Array, free: Uint8Array, river: Uint8Array):
 const TURNS = 3;
 /** A sample of COUNTRY's between two rivers' stands no higher over them on the whole than this share of its width: a ridge half as steep again as that. */
 const RIDGE = 0.18;
-/** The steepest that ground stands on the whole of a DISTRICT's sample (`deep.ts`, where each finer level holds a third more). */
+/** The steepest that ground stands on the whole of a DISTRICT's sample (`deep.ts`, where each finer level holds two fifths more). */
 export const HELD = 0.4;
 /** A bed's sample stands no higher over the bed on the whole than so much of its width, a metre of that steepness: straight through its middle it would be a quarter. */
 export const BANKS = 0.2;
@@ -274,6 +276,9 @@ export function nextOf(rec: Uint8Array): Int32Array {
   });
 }
 
+/** No hollow is filled higher than this (metres): a way that climbs more is no river's, and ends. */
+const HOLLOW = 200;
+
 /** COUNTRY as the ladder reads it: its rivers' lines laid as deep as they lie, its heights the means with the cuts in them (`h` is changed). `handed`: from how much water on a sample is a river that is handed down; `ice`: whether a body of ice lies there, under which one ends. */
 export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number, ice: (k: number) => boolean): { line: Float32Array; deep: Uint16Array } {
   const cells = KEEPS * KEEPS;
@@ -296,7 +301,7 @@ export function boned(name: number, h: Float32Array, water: Float32Array, rec: U
   for (let q = cells - 1; q >= 0; q -= 1) {
     const k = run[q];
     const t = to[k];
-    if (t < 0 || line[k] >= line[t] || h[k] <= 0 || water[k] < handed(k) * 0.95 || ice(k) || ice(t)) continue;
+    if (t < 0 || line[k] >= line[t] || h[k] <= 0 || water[k] < handed(k) * 0.95 || ice(k) || ice(t) || line[t] - h[k] > HOLLOW) continue;
     line[k] = line[t];
     if (h[k] < line[k]) h[k] = line[k];
   }

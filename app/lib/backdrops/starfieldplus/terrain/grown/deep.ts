@@ -484,7 +484,7 @@ export const floorOf = (land: Land, water: number, x: number, y: number, z: numb
 /** THE LAND'S BONES: a river that lies in a cut has little room for a floor: the less the deeper it lies (metres). */
 const NARROW = 90;
 const floorIn = (land: Land, p: Above, k: number, water: number): number => floorOf(land, water, LINE[0], LINE[1], LINE[2]) * (p.deep === null ? 1 : NARROW / (NARROW + p.deep[k] / 10));
-/** THE LAND'S BONES: for each stretch of `riversOf`, in its order, two numbers: how deep it lies in the land beside it, and how wide that cut is from edge to edge (metres; both 0 where nobody tells). Told once, by the level that first hands the river down. */
+/** THE LAND'S BONES: for each stretch of `riversOf`, in its order, two numbers: how deep it lies in the land beside it, and how wide that cut is from edge to edge (metres; both 0 where nobody tells): the wall by the river, not the whole valley. Whoever draws water takes its height from the line (`riversOf`'s z), never from the ground's `h`, which is a mean. Told once, by the level that first hands the river down. */
 export function cutsOf(land: Land, name: number, least = HANDED): Float64Array {
   const out: number[] = [];
   riversOf(land, name, least, out);
@@ -681,6 +681,8 @@ const BLOCKS = N / STEPS;
 /** How rough the ground between two of the parent's samples is (a share of one's width): on the flat, and with the land's own steepness. */
 const ROUGH = 0.004;
 const ROUGH_STEEP = 0.42;
+/** (THE LAND'S BONES: on slopes as steep as theirs it laid a net of small pits over the gullies.) */
+const ROUGH_LESS = 0.1;
 /** Its waves (samples of the parent) and how high each is. */
 const WAVES = [1.6, 0.78];
 const TALL = [1, 0.55];
@@ -886,7 +888,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       const s = RADIUS / (WAVES[k] * SIZE[l - 1] * RADIUS);
       v += TALL[k] * snoise(k === 0 ? w.ridgeNoise : w.hillNoise, at[c * 3] * s + 7.3 * l, at[c * 3 + 1] * s, at[c * 3 + 2] * s);
     }
-    h[c] = Math.max(LEAST, from[c] + (ROUGH + ROUGH_STEEP * Math.min(steep, 0.5)) * wide * v * smooth(0, 0.01 * wide, from[c]) * (flat[c] === 2 ? 0.1 : 1));
+    h[c] = Math.max(LEAST, from[c] + (ROUGH + (bones ? ROUGH_LESS : ROUGH_STEEP) * Math.min(steep, 0.5)) * wide * v * smooth(0, 0.01 * wide, from[c]) * (flat[c] === 2 ? 0.1 : 1));
   }
   yield;
 
@@ -1302,8 +1304,38 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   };
   const dryness = wet.map((v, k) => smooth(DRY_FROM, DRY_FULL, v / clamp(0.6 + 0.04 * heat[k], 0.8, 2.2)));
   const dryAt = (c: number): number => read(dryness, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
-  /** How much of its cliffs' steepness each sample may have (0: ground like any other). */
+  /**
+   * How steeply each sample's ground stands, against `held`: by its water (rain makes soil, and soil gives way early; dry rock weathers slowly), by the waves of its slope (`ribs`), and three times as much in a hard bed's cliff.
+   */
+  const holds = new Float32Array(bones ? N * N : 0);
+  const byWater = heat.map((v, k) => {
+    const drinks = wet[k] / clamp(0.6 + 0.04 * v, 0.8, 2.2);
+    return SOIL + (1 - SOIL) * smooth(1, DRY_FROM, drinks) + (ROCK - 1) * smooth(DRY_FROM, DRY_FULL, drinks);
+  });
+  const soaked = Float32Array.from(holds, (_, c) => read(byWater, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY));
   const cliff = new Float32Array(bones ? N * N : 0);
+  /** Gullies and buttresses: how steep a slope stands goes in waves told at its FOOT, where its water comes to a river or its floor, and is the same up the whole of it: a gully narrow, the ground between two broad. (Once the water's ways are told: `order`, `to`.) */
+  const ribs = (many: number): void => {
+    const own2 = old;
+    for (let k = 0; k < many; k += 1) {
+      const c = order[k];
+      const n = to[c];
+      if (n >= 0 && fixed[n] === 0 && flat[n] === 0) own2[c] = own2[n];
+      else {
+        let g = 0;
+        for (let m = 0; m < RIBS.length; m += 1) {
+          const there = smooth(2.5, 6, RIBS[m] / cell);
+          if (there <= 0) continue;
+          const e = RADIUS / RIBS[m];
+          const v = snoise(w.ridgeNoise, at[c * 3] * e, at[c * 3 + 1] * e, at[c * 3 + 2] * e);
+          // (The finest wave is a level's own, that the one above knew nothing of: it does half as much, or the slopes could not hold what that says.)
+          g += (m === RIBS.length - 1 ? 0.5 : 1) * RIBBED * there * (v < 0 ? 1.4 * v : 0.8 * v);
+        }
+        own2[c] = g;
+      }
+      holds[c] = soaked[c] * (1 + own2[c]) * (1 + CLIFFS * cliff[c]);
+    }
+  };
   /** How far up the pile of beds the sea's level is at each sample on a slope (NaN: no bed shows). */
   const pile = new Float32Array(bones ? N * N : 0);
   const beds = bones && !BEDS.pile && BEDS.others && cell <= BEDS_FROM;
@@ -1356,15 +1388,15 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     }
   };
   const stand = (many: number): void => {
-    let least = held * far[0];
-    for (const v of far) least = Math.min(least, held * v);
+    let least = 1e9;
+    for (const v of far) least = Math.min(least, 0.4 * held * v);
     for (let k = 0; k < many; k += 1) {
       const c = order[k];
       const n = to[c];
       if (n < 0 || h[c] - h[n] <= least || coast[c] === 1) continue;
       let d = 0;
       while (d < 7 && STEP[d] !== n - c) d += 1;
-      const most = Math.max(0, h[n]) + held * (1 + CLIFFS * cliff[c]) * far[d];
+      const most = Math.max(0, h[n]) + held * holds[c] * far[d];
       if (h[c] > most) h[c] = most;
     }
   };
@@ -1384,6 +1416,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     ran = got;
     gather(got);
     yield;
+    if (bones) ribs(got);
     for (let k = 0; k < got; k += 1) {
       const c = order[k];
       const n = to[c];
@@ -1395,7 +1428,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       const cut = (still * CUTS * Math.sqrt(area[c]) * smooth(CUTS_FROM * ground, CUTS_FULL * ground, area[c])) / far[d];
       const base = Math.max(0, h[n]);
       const v = (Math.max(h[c], full[c]) + cut * base) / (1 + cut);
-      const most = base + (bones && coast[c] === 0 ? held * (1 + CLIFFS * cliff[c]) : STEEP[l]) * far[d];
+      const most = base + (bones && coast[c] === 0 ? held * holds[c] : STEEP[l]) * far[d];
       h[c] = Math.max(LEAST, v > most ? most : v);
     }
     old.set(h);
@@ -1463,7 +1496,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     }
     // (What ends at ice ends before it: that stands higher.)
     const way = Int32Array.from(to, (n, c) => ((fixed[c] === 0 || own[c] >= 0) && n >= 0 && fixed[n] !== GROUND.ICE ? n : -1));
-    cutInto(N, h, line, river, free, way, runOf(way), says.map((v, k) => (loose[k] === 0 ? NaN : v)), 1e9, BANKS * held * FINER * cell, far, held, cliff, CLIFFS);
+    cutInto(N, h, line, river, free, way, runOf(way), says.map((v, k) => (loose[k] === 0 ? NaN : v)), 1e9, BANKS * held * FINER * cell, far, held, holds);
     for (let c = 0; c < N * N; c += 1) if (river[c] === 0) line[c] = h[c];
     return line;
   };
@@ -1564,10 +1597,15 @@ const TABLES = 14e6;
 const WATERS = 5e6;
 /** So many samples from a sea or a lake on they speak. */
 const COASTAL = 10;
+/** ...how steeply ground stands under so much rain as its warmth can drink and more, and where it is all dry, against ground between; the waves of a slope (metres) and how much each does. */
+const SOIL = 0.8;
+const ROCK = 1.5;
+const RIBS = [830, 310, 130];
+const RIBBED = 0.2;
 /** A hard bed's cliff may stand so many times steeper again than other ground. */
 const CLIFFS = 2;
-/** THE LAND'S BONES: the same, on the whole of a sample. A ridge or a valley narrower than a sample is not seen in it, so a coarse level's ground can hold only so much less than the finer's: from here a third more at each level, or the finer land could not be as high as the coarser says. */
-const FINER = 1.3;
+/** THE LAND'S BONES: the same, on the whole of a sample. A ridge or a valley narrower than a sample is not seen in it, so a coarse level's ground can hold only so much less than the finer's: from here two fifths more at each level, or the finer land could not be as high as the coarser says. */
+const FINER = 1.4;
 /** The steepest that ground stands at each level (metres a metre): the finer the steeper. */
 const STEEP = ACROSS.map((_, l) => clamp(0.4 + 0.06 * (l - FINEST), 0.4, 0.7));
 
