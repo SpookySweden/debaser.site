@@ -13,7 +13,7 @@
 | The words | came at rest, whether R worked or not | come when ring and rocks can both be drawn: R raises in the very next picture |
 | R before that | swallowed | kept: the rock comes as soon as it can, for as long as R was held. So does an R pressed and let go between two pictures |
 
-**In what order:** the ground's stores (main's), the land's own longest program (`close`) to its end, then `dug` and `castDug` (made with the land, never drawn with), the ring, the rocks' three, the near things' five. First uses wait for `close`: the card had no hands free for two. Handed over they are meanwhile.
+**In what order:** the ground's stores (main's), the land's own longest program (`close`) to its end, then `dug` and `castDug` (made with the land, never drawn with), the ring, the rocks' four, the near things' five. First uses wait for `close`: the card had no hands free for two. Handed over they are meanwhile.
 **If somebody is quicker than that** (straight down in the first seconds) the bites go on in the fall and at rest, and the words come later. That is the price of point 1; an early R is kept.
 **What could not be used early before:** what throws shadows needs the sun's squares, which were laid out only low down. They are laid out for it now. The near things come some 80 pictures after the land; whoever needs them waits until then. On another living world than the prepared one the ring alone is made only when one is low.
 
@@ -23,7 +23,7 @@
 | WORDS: all is there as the words come, R raises | in the next picture; 0 of 130 pictures left out | R never raises; 13 of 37 left out | the words not waiting: red |
 | EARLY: R let go before the words; then between two pictures | 1 rock; 2 | 0; 0 | an early R not kept: 0 |
 | HAND (with FIRST in `check-fly-the-land`): questions to a program not yet done, the hand at rest | 0 of 31 programs | 2, both the ring's | |
-| FIRST (`check-hand-keys`), three goes | R held 103 to 109 ms, let go 154 to 236; coming to rest 748 to 796 (it was 6 to 14 s) | | asked for at the first rock only: no words, no rock |
+| FIRST (`check-hand-keys`), three goes | R held 93 to 102 ms, let go 136 to 151; coming to rest 664 to 721 (it was 6 to 14 s) | | asked for at the first rock only: no words, no rock |
 | FIRST (`check-fly-the-land`), three goes | 117 to 133 ms until 3 s after the land is there | | |
 | PAGE, the real page, mouse and keyboard | holds; an R tapped while one still walks gives its rock | | the keys' one call left out: 0 rocks |
 | SAME, without the key | 1,008 pictures of six journeys: 0 differ from main's in any cell | | the card asked for with no key: 154 of 168 differ |
@@ -51,11 +51,22 @@ LINE's check looked for the words at a fixed moment and was red on the first com
 | WHERE | said once, gone again, not a second time; from the wall's dry side "behind", looking away "back", from the lake's side nothing | said every time |
 | BACK (`check-hand-lake`): what is taken back never was, to the last bit, one or all | holds with the group | 32 tiles others |
 
-**What three rocks cost the card** is being taken apart on a copy of its own; it comes with the next push.
+## WHAT THREE ROCKS COST THE CARD: known now, and only partly mended
+**Why.** Not drawn finer than what is seen, and at rest no sun's square is made again. It is a program of their own, long, over every piece of land a rock, its lake or the river below touches: at 450 m 38 of 296 pieces, a third of the cells. Most of it is the look into the lake's map, up to sixteen a cell and all of them twice; the blocks of the rocks cost next to nothing.
+**Mended:** no look is made twice; and at rest, with no stroke new and no rock rising (nearly every picture), those pieces are drawn by a shorter program without the dig's words and the five bundles a corner hands on for them.
+| What rocks add to the land's own pass, in 100 (imitated card, the middle of 15 pairs) | Before | Now |
+|---|---|---|
+| 45 m up, first day / twentieth | 49 / 30 | 41 / 28 |
+| 450 m | 30 / 29 | 27 / 25 |
+| 1,500 m | 46 / 47 | 28 / 29 |
+
+0 of 57,600 cells differ in any of the six. **The aim of 1.5 ms for three is not shown, and by these numbers I don't expect it:** at 450 m only a tenth of the rocks' share went. What the five bundles save only a real card can say; the imitated one shows nothing for them. Please time three rocks at some 640 m again (6.0 to 11.0 ms before).
+**What would go farther:** the long program only over the cells of rock and water themselves, by a second pass over the plain land. That is another way of drawing, not a mend.
+`node Temp/hand-keys/cost.cjs [--up 450] [--days 20]` takes it apart; `--beside <commit>` holds a commit's files against these, cells and time. The shorter program is made with the others from orbit, and the words wait for it: nothing is left to be put together after them.
 ## What isn't right
 1. **Not timed by me on a real card; the coordinator flew it on the small chip** (`FEEDBACK.md` on `main`, 20:29Z): the picture stands 40 to 180 ms as one first comes to rest and 35 to 141 while a rock rises. So points 2 and 3 are the imitated card's alone. **Open there: three rocks cost the card 6 to 11 ms a picture,** as much as all other ground together; asked for is 1.5.
 2. **The words may come a little late** for whoever flies straight down from a page just opened: they wait until R works (FIRST ROCK, above).
-3. **Just after a rock is let go single pictures stood for 184 to 226 ms** (the bar was 200); while it rises 121 to 168. The imitated card draws every picture in 75 to 170 of these; what is the page's own work is 30 ms at the most.
+3. **Just after a rock is let go a single picture stands for 136 to 151 ms** on the imitated card, which draws every picture in 65 to 100 of these; what is the page's own work is 23 ms at the most.
 4. **A long flat valley holds little:** where one lands, three rocks from 60 m up make puddles. From 450 to 650 m up, across one of the two rivers ahead, they make 25 to 35 m of water. The line doesn't say so.
 5. **Only the water goes by the faster time.** The day stands still at the prepared hour, as before; clouds and sky go on at their own pace.
 6. **The hurried time isn't kept.** After the page is shut the rocks are there again, and the water has gone on by the real clock from the moment the last rock was raised.
