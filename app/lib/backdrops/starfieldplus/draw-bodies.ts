@@ -16,6 +16,7 @@ import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
 import { drawGasWorld } from './gas/live';
 import { INSIDE, stampDisc, type Felt, drawInside, groundSeen } from './inside';
+import { LAND } from '../fly-the-land';
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
 import { GAS_HEART } from './portrait';
 import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
@@ -511,7 +512,9 @@ export function drawBodies(f: AddBodies) {
       // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
       // disc, night side, ground and clouds, from tiles), in place of the four draws below. Gas giants and anomalies keep
       // today's (`terrainWorld` gives none for them), as does every planet with the gate off.
-      const world = close && (state.features.terrain || TERRAIN.on) && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
+      // (A WORLD FROM AFAR: with FLY THE LAND's key a world whose land it draws is its small ball from 2.5 cells on, followed or not.)
+      const its = LAND.hand === null || s.kind[n] !== 1 || s.system[n] < 0 ? null : state.terrain.worlds.get(`${s.system[n]}:${(s.which[n] - 1) % 16}:-1`);
+      const world = !terraHere && its && LAND.hand?.small(its, { r, away, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: spun, tilt: s.tilt[n], frame, palette: landPalette(palette) }) ? its : close && (state.features.terrain || TERRAIN.on) && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
       if (world !== null) {
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
