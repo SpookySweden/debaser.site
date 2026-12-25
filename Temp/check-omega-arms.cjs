@@ -20,7 +20,7 @@ const PLANTS = {
   on: [ARMSF, 'export const ARMS = { on: false as boolean };', 'export const ARMS = { on: true as boolean };', '1'],
   flat: [POSTS, 'if (was.low === undefined && share <= 0) {', 'if (share <= 0) {', '8'],
   hangs: ['C', 'WORK = TILES = DRAWN = 0; for', 'static i32 often_; often_ += 1; WORK = TILES = DRAWN = 0; P[0] += (often_ & 7) * 2e-4f; for', '2'],
-  lamp: [POSTS, 'const LEAVES_ARMS = [0.0025, 0.02] as const;', 'const LEAVES_ARMS = [0.0125, 0.0145] as const;', '3'],
+  lamp: [POSTS, 'const LEAVES_ARMS = [1.2e-5, 1e-4] as const;', 'const LEAVES_ARMS = [0.0125, 0.0145] as const;', '3'],
   swims: ['C', 't = MAX(t, zero);', 't = MAX(tm, zero);', '4'],
   drifts: ['C', 'c->s[0] = q[8];', 'c->s[0] = q[8] + P[0] * 6;', '5'],
   veiled: [CLOUDS, 'Object.assign(seam, { w, h, veil, veilFar: far });', 'Object.assign(seam, { w, h, veil: new Float32Array(w * h).fill(1), veilFar: far });', '6'],

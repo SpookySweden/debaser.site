@@ -157,10 +157,10 @@ export function cloudsNow(camera: { readonly x: number; readonly y: number; read
   return Math.max(deepNow(camera, r), evenly(CLOUDS_COME[0], CLOUDS_COME[1], Math.hypot(Math.max(0, Math.hypot(camera.x, camera.z) / r - 1), camera.y / r)));
 }
 const CLOUDS_COME = [1, 0.24] as const;
-/** ...with GALAXY ARMS the galaxy is seen whole till a thousand light-years from a sun, and goes over into today's sky by 130: some nine rolls, half of it gone at 350. (Over three it went out like a lamp.) */
+/** ...with GALAXY ARMS the galaxy is seen whole till five light-years from a sun, and is gone at half of one: its clouds stand thousands off, so nothing in it changes on that way. (Gone by 130, there were seventeen dark rolls.) */
 /** (...and the march comes in the flat disc's place over three rolls and more, not in one: in that one a galaxy turned into another.) */
 const HAND_ARMS = { near: [0.68, 0.2], flat: [9.5, 5] } as const;
-const LEAVES_ARMS = [0.0025, 0.02] as const;
+const LEAVES_ARMS = [1.2e-5, 1e-4] as const;
 /** (...and past the heart: its glow is small from among the arms, so the march need not go for it but right beside it. Gone at 0.2, a ride that passed it lost four fifths of the light.) */
 const HEART_ARMS = [0.025, 0.06] as const;
 export function deepNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
