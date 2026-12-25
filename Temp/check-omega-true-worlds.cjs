@@ -17,6 +17,7 @@ const CLAIMS = {
   8: ['its light is its sun\'s: a quarter of it twice as far from that sun or twice as far from the eye, none from its night side', [`${SP}true-bodies.ts`, '/ Math.max(1e-6, au * au)', '/ Math.max(1e-6, au)', 'daySeen(toward) / CRESCENT', '1']],
   9: ['every world of twelve systems is taken up by the wheel once it stands clear of its sun, and come to', [`${SP}world-way.ts`, 'export const CLEAR_OF_SUN = 12;', 'export const CLEAR_OF_SUN = 1200;']],
   10: ['a trail is dots, never a line: close in as from afar two of it stand a dot and more apart, and none is missing', [`${SP}trails.ts`, 'const FINEST = 2 ** 26;', 'const FINEST = 2 ** 9;']],
+  12: ['into a gas world (`GAS_WAY` on), from its ball to its deep: its picture is the one it was, to half a cell of the camera\'s aim', [`${SP}framing.ts`, 'radius * sizeOf(state, values) * worldShare(state);', 'radius * sizeOf(state, values);']],
   11: ['the way to a world, four places of it together, is dearer than the near ways\' by no more than a twentieth (told by time, so run after the rest, with nothing beside it)', [`${SP}trails.ts`, 'layAll(on, n, round);', 'for (let again = 0; again < 60; again += 1) layAll(on, n, round);']],
 };
 const which = opt('--claim');
@@ -145,6 +146,23 @@ function one(c, planted) {
       }
     }
     say(systems === 12 && worlds > 0 && came === worlds, `${came} of ${worlds} worlds of three of the systems ${seen.join(" ")} come to, by ${rolls} rolls at the most${missed.length > 0 ? `; not: ${missed.join(', ')}` : ''}`);
+  }
+  if (c === '12') {
+    let skin = null; const two = [];
+    for (const worlds of [false, true]) {
+      const T = stand('middle', { w: 240, h: 130, plant: worlds ? plant : null, worlds, fixed: true }), { g, St } = T, at2 = (f) => T.K.at(`starfieldplus/gas/${f}`), Li = at2('live'), H = at2('helper'), D = at2('draw'), list = [];
+      T.W.trails = false; T.N.band = T.N.dust = T.N.pass = false; at2('way').GAS_WAY.on = true; at2('helper').gasThread.start = null;
+      let k = 0, m = -1; for (k = 3; k < 240; k += 1) if (shining(T, k)) { m = g.systems[k].planets.findIndex((p, n) => Li.gasKnown(g.systems, k, n) !== null); if (m >= 0) break; }
+      const one = Li.gasKnown(g.systems, k, m);
+      if (skin === null) skin = require('./gas-way/kit.cjs').skinOf(one.seed, one.turn);
+      H.keep(one.key, skin); let view = null; const draw = D.drawGas; D.drawGas = (...a) => { if (a[1] === 240) view = a[3]; return draw(...a); };
+      St.goTo(g, k, T.gv(), m); g.visit.arrive = 1; g.visit.behind = false; T.go(260, 2);
+      for (const z of [1, 0.45, 0.2, 0.05]) { g.visit.zoom = g.visit.shown = g.visit.first * z; T.go(150, 2); list.push({ z, name: `${k}/${m} at ${z}`, view, q: T.spot(k, m), px: T.pixels.slice() }); }
+      two.push(list);
+    }
+    let bad = 0; const told = [], most2 = (a, b) => Math.max(Math.abs((a & 255) - (b & 255)), Math.abs(((a >>> 8) & 255) - ((b >>> 8) & 255)), Math.abs(((a >>> 16) & 255) - ((b >>> 16) & 255)));
+    two[0].forEach((x, n) => { const y = two[1][n]; if (x.view === null || y.view === null) { bad += 1; told.push(`${x.name}: not drawn by it`); return; } let all = 0, other = 0; for (let i = 0; i < x.px.length; i += 1) if (Math.hypot((i % 240) + 0.5 - x.view.cx, Math.floor(i / 240) + 0.5 - x.view.cy) <= x.view.r) { all += 1; other += most2(x.px[i], y.px[i]); } const slid = Math.hypot(x.view.cx - y.view.cx, x.view.cy - y.view.cy); if (slid > 0.5 || other / Math.max(1, all) > (slid > 0.05 ? 8 : 1)) bad += 1; /* (The camera's own aim is content within half a cell: where it stops there, a fine dither is another.) */ told.push(`${x.name} (${x.view.height.toFixed(3)} over it): ${(other / all).toFixed(2)} of 255 other, ${slid.toFixed(2)} cells aside`); });
+    say(bad === 0 && told.length === 4, told.join('; '));
   }
   if (c === '11') {
     // (A machine's own unrest is some hundredths: a case over the bar is timed a second time, and must be over it again.)
