@@ -9,7 +9,7 @@ import { facePoint } from '../tiles';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { ACROSS, BAND, CORE, DEEPEST, EDGE, FINEST, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, onFace, pieceAt, whereIs, whoAt, type Where } from './ball';
-import { BANKS, GROWN as BONES, HELD, LEANS, boned, cutInto, depthOf, dryBy, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
+import { ARRIVES, BANKS, GROWN as BONES, HELD, LEANS, boned, cutInto, depthOf, dryBy, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
 import { BEDS_FROM, UNDER, bedIn, pileOfParts, pileParts, wallIn } from './bones-beds';
 import { DX, DY, clamp, read, smooth } from './grid';
 import { LAKE, lakeAt } from './lakes';
@@ -691,7 +691,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   let held = STEEP[l];
   if (bones) {
     held = HELD;
-    for (let k = FINEST + 1; k < l; k += 1) held *= FINER;
+    for (let k = FINEST + 1; k < l; k += 1) held = Math.min(ARRIVES.most, held * FINER);
   }
   const W = spare.pop() ?? makeWork();
   const { h, from, old, full, floor, bed, area, to, order, own, fixed, flat, like, at } = W;
