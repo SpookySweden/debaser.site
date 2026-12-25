@@ -1,0 +1,21 @@
+/* THE WAY FROM THE WEB INTO ONE GALAXY BY ITSELF, timed: a giant, a dwarf, a spiral, rolled in from zoom 2 till one is well inside, another tree beside this one, picture by picture in turns. A picture is its step and its drawing together.
+     node Temp/ONE-LIGHT/way-one.cjs <size> --was <folder of another tree>      (GitHub or the gaming PC; numbers only) */
+'use strict';
+const path = require('node:path'), { load } = require('../SPARKLE/kit.cjs'), size = /^\d+x\d+$/.test(process.argv[2] || '') ? process.argv[2] : '600x323', [w, h] = size.split('x').map(Number), wi = process.argv.indexOf('--was'), LEN = 600_000, [CYCLE, F] = [480, 0.35];
+if (wi < 0) throw new Error('--was <folder> is needed');
+const trees = [['was', path.resolve(process.argv[wi + 1])], ['now', undefined]].map(([label, root]) => { const K = load(root, 'now'), { S, D, C, palette, ground } = K, t = { label, K, moment: 0, got: {} }, values = { ...K.at('cyclical/looks').OMEGA_DEFAULT, minutes: 10, detail: 'high', cell: 4, moments: 0, spin: 0, drift: 0, flybys: 0 }; S.CYCLICAL_CLOCK.now = () => t.moment; S.CYCLICAL_CLOCK.perf = () => t.moment;
+  t.open = () => { t.moment = C.CYCLE_EPOCH + (CYCLE + F) * LEN; let seed = 7; t.env = { w, h, pointer: null, solids: [], random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296), ground, still: false }; t.s = D.omegaEngine.init(t.env, values); t.px = new Uint32Array(w * h); for (let k = 0; k < 8; k += 1) t.frame(); };
+  t.frame = () => { t.moment += 1000 / 60; const t0 = process.hrtime.bigint(); D.omegaEngine.step(t.s, values, t.env); t.px.fill(0); D.omegaEngine.render(t.s, values, t.px, palette, t.env); return Number(process.hrtime.bigint() - t0) / 1e6; };
+  t.over = (dot) => { const { rails, root } = t.s.cosmos, cam = { ...root.cam, x: rails.matterX[dot], y: rails.matterY[dot], z: 2 }; Object.assign(root, { cam: { ...cam }, camTo: { ...cam }, glide: null, roamed: true }); };
+  t.wheel = () => D.omegaEngine.action(t.s, 'zoom-in', values, t.env); t.zoom = (dot) => (t.s.rung === 'cosmos' ? S.dotZoom(t.s.cosmos, dot) : t.s.galaxy === null ? 45 : K.at('cyclical/road').webZoom(t.s.galaxy, D.galaxyValues(t.s, values), S.ZOOM.most)); return t; });
+const now = trees[1]; now.open(); const { rails, cycle } = now.s.cosmos, traits = now.K.S.traitsOf(cycle), P = now.K.P;
+const free = (kind) => { const l = []; for (let i = 0; i < cycle.matter.n; i += 1) if (rails.matterIn[i] !== 1 && P.KIND_IDS[traits[i] & 3] === kind && rails.friction[i] > 0.01 && cycle.swallow[i] > F + 0.05) l.push(i); return l; };
+const ways = []; for (const [kind, many] of [['giant', 5], ['dwarf', 4], ['spiral', 3]]) { const l = free(kind); for (let q = 0; q < many && l.length > 0; q += 1) ways.push([kind, l[Math.floor(((q + 0.5) / many) * l.length)]]); }
+const part = (z) => (z < 11 ? '1 from a dot to a smudge' : z < 45 ? '2 its grains and its own sky' : '3 inside'), longest = [];
+// (The first way warms both sides up and is not counted.)
+for (const [n, [kind, dot]] of [ways[0], ...ways].entries()) { for (const t of trees) { t.open(); t.over(dot); for (let k = 0; k < 10; k += 1) t.frame(); }
+  for (let k = 0; k < 560; k += 1) { if (k % 20 === 0 && k < 440) for (const t of trees) if (t.zoom(dot) < 400) t.wheel(); for (const t of k % 2 ? trees : [...trees].reverse()) { const z = t.zoom(dot), ms = t.frame(); if (n === 0) continue; for (const key of [`${kind} | ${part(z)}`, `${kind} | the whole way`, 'ALL']) (t.got[key] ??= []).push(ms); longest.push([ms, `${t.label} ${kind} ${dot} picture ${k} zoom ${z.toFixed(1)} ${t.s.rung}`]); } }
+  if (n > 0) console.log(`WAY ${size} ${kind} ${dot}: ends at zoom ${trees.map((t) => `${t.label} ${t.zoom(dot).toFixed(0)} ${t.s.rung}`).join(', ')}`); }
+const at = (l, q) => { const s = [...l].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * q))].toFixed(1); };
+for (const key of Object.keys(now.got).sort()) console.log(`ONE ${size} ${key}: ${trees.map((t) => (t.got[key] ? `${t.label} ${at(t.got[key], 0.5)} / ${at(t.got[key], 0.95)} / ${at(t.got[key], 1)} (${t.got[key].length})` : `${t.label} -`)).join('  ->  ')}`);
+for (const [ms, where] of longest.sort((a, b) => b[0] - a[0]).slice(0, 8)) console.log(`LONG ${size} ${ms.toFixed(1)} ${where}`); process.exit(0);
