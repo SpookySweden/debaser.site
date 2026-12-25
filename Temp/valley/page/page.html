@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>One valley</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14161c; overflow: hidden; }
+  #ground { position: fixed; inset: 0; margin: auto; image-rendering: pixelated; cursor: crosshair; display: block; }
+  #say, #tell { position: fixed; left: 12px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #f0ead8; text-shadow: 0 1px 0 #000, 1px 0 0 #000; white-space: pre; }
+  #say { bottom: 12px; } #tell { top: 12px; }
+  #worlds { position: fixed; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+  #worlds button { font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #f0ead8; background: #14161ccc; border: 1px solid #f0ead855; padding: 5px 10px; text-align: left; cursor: pointer; }
+  #worlds button:hover, #worlds button:focus-visible { border-color: #f0ead8; outline: none; } #worlds button[aria-current] { background: #f0ead8; color: #14161c; } body.held #worlds { display: none; }
+</style></head>
+<body><canvas id="ground" width="600" height="323" aria-label="The valley"></canvas><nav id="worlds" aria-label="Worlds"></nav><div id="tell"></div><div id="say">The valley is being made.</div>
+<!--CODE--></body></html>

@@ -103,6 +103,14 @@ try {
 
   r = one("require('node:assert').ok(false, 'the hole is TypeError: round');\n");
   assert.ok(r.code === 1 && r.last === '0/1 checks passed; failed: check-zz-one.cjs' && !/CRASHED|TESTED NOTHING/.test(r.out), `a claim gone red is no crash (${said(r)})`);
+  // (Its own words, not the `throw new AssertionError(obj);` that Node prints above them and that is the same for every fault.)
+  assert.ok(/^FAIL check-zz-one\.cjs +AssertionError \[ERR_ASSERTION\]: the hole is TypeError: round$/m.test(r.out) && !/throw new/.test(r.out), `a red claim is told in its own words (${r.out.slice(0, 300)})`);
+
+  r = one("require('node:assert/strict').equal(1, 2);\n");
+  assert.ok(/^FAIL check-zz-one\.cjs +AssertionError \[ERR_ASSERTION\]: Expected values to be strictly equal: 1 !== 2$/m.test(r.out), `one without words of its own says what was found (${r.out.slice(0, 300)})`);
+
+  r = one("console.error('RED  3. the ring is not round');\nprocess.exit(1);\n");
+  assert.ok(/^FAIL check-zz-one\.cjs +RED {2}3\. the ring is not round/m.test(r.out), `one that says it without an error is told as before (${r.out.slice(0, 300)})`);
 
   r = one("throw new Error('4 of 9 are wrong');\n");
   assert.ok(r.code === 1 && !/CRASHED|TESTED NOTHING/.test(r.out), `a plain Error is a check's own red (${said(r)})`);
@@ -118,7 +126,7 @@ try {
   r = one("console.log('');\nconsole.log('the list holds');\n");
   assert.ok(r.code === 0 && /^ok +check-zz-one\.cjs +the list holds/m.test(r.out), `an empty first line hides nothing (${said(r)})`);
 
-  console.log('ok: a stale build is "not judged" (named, never passed) in a plain run, a failure right after a build; faults still fail; exit 3 needs its own line; a crash is no red claim and says TESTED NOTHING, one that skips everything is not passed (22 cases)');
+  console.log('ok: a stale build is "not judged" (named, never passed) in a plain run, a failure right after a build; faults still fail; exit 3 needs its own line; a crash is no red claim and says TESTED NOTHING, one that skips everything is not passed (25 cases)');
 } finally {
   fs.rmSync(base, { recursive: true, force: true });
 }

@@ -109,10 +109,12 @@ const stubWindow = { localStorage: { getItem: (k) => (memory.has(k) ? memory.get
 const pref = load('lib/backdrops/theme-pref.js');
 const bus = load('lib/settings/settings-bus.js');
 assert.equal(bus.SYNCED_KEYS.backdropTheme, pref.APPLY_THEME_KEY, 'the preference is a synced setting under its own key');
-assert.equal(pref.applyThemeToBackdrops(), true, 'on as it comes (no browser: the server reads it on)');
+assert.equal(pref.applyThemeToBackdrops(), false, 'off as it comes (Sweden\'s preferences, 2026-12-25; no browser: the server reads it off)');
 global.window = stubWindow;
-assert.equal(pref.applyThemeToBackdrops(), true, 'on as it comes in a browser with nothing stored');
-assert.equal(pref.applyThemeFrom('junk'), true, 'a junk stored value is on');
+assert.equal(pref.applyThemeToBackdrops(), false, 'off as it comes in a browser with nothing stored');
+assert.equal(pref.applyThemeFrom('junk'), false, 'a junk stored value is off');
+pref.setApplyThemeToBackdrops(true);
+assert.equal(memory.get(pref.APPLY_THEME_KEY), 'on', 'turned on, it is stored');
 let heard = 0;
 const stopHearing = pref.subscribeToApplyTheme(() => { heard += 1; });
 pref.setApplyThemeToBackdrops(false);

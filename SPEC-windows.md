@@ -38,6 +38,11 @@ corner. Each person's arrangement is saved to their account.
 4. **Double-click the title bar to maximise** (fill the area below the top bar). Double-click again to put
    it back where it was, including back into its group.
 5. Resize handles follow the reveal rule: they're always there and never move content.
+6. **Filled, the old size and spot are never lost** (Luke, 2026-12-25: "pressing the fullscreen button on it again once
+   fulslcreened should return it to the same size too"). A filled window has no resize handles (they lay along the screen's
+   edges, where a slip threw the old size away). Its title line dragged gives it its old size under the pointer. Brought
+   back on a smaller screen it is wholly on it; on another screen shape it stays filled, and the old size waits. The card or
+   row at the head of each list stays in view as the window fills and comes back (`app/lib/ui/hold-place.ts`).
 
 ## Remembering layouts
 1. **Per account**: sizes, positions, groups and which windows were open are saved to the person's account and

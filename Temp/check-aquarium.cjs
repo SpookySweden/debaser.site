@@ -36,9 +36,9 @@ const backdropFile = 'lib/ui/backdrop-slot.js';
 const slot = fresh(backdropFile);
 // Updated on purpose 2026-11-16 (Luke: "new defaults ... FLUID background", reset for everyone by the new .v2 key), and again
 // 2026-12-01 (R1201-34; Luke: "default them for all users", "The look only", "Everyone once"): STARFIELDPLUS, by the .v3 key.
-assert.equal(slot.DEFAULT_BACKDROP, 'starfieldplus', 'a browser with nothing stored gets STARFIELDPLUS');
+assert.equal(slot.DEFAULT_BACKDROP, 'cyclical', 'a browser with nothing stored gets CYCLICAL OMEGA (Sweden\'s preferences, 2026-12-25)');
 assert.deepEqual([slot.BACKDROPS[0].id, slot.BACKDROPS[slot.BACKDROPS.length - 1].id], ['aquarium', 'tile'], 'AQUARIUM first, TILE last, the simulated backgrounds between');
-assert.equal(slot.backdropState().id, 'starfieldplus', 'the store starts on the default');
+assert.equal(slot.backdropState().id, 'cyclical', 'the store starts on the default');
 
 // A browser: storage that keeps what it is given, and the document the choice is written onto.
 const stored = new Map();
@@ -59,14 +59,14 @@ const browser = () => ({
 global.window = browser();
 const root = { dataset: {} };
 const stop = slot.initBackdrop(root);
-assert.equal(root.dataset.backdrop, 'starfieldplus', 'nothing stored: STARFIELDPLUS goes on the document');
+assert.equal(root.dataset.backdrop, 'cyclical', 'nothing stored: CYCLICAL OMEGA goes on the document');
 slot.setBackdrop('tile');
 assert.equal(root.dataset.backdrop, 'tile', 'pressing TILE puts the tile on at once');
 assert.equal(stored.get('debaser.site.backdrop.v3'), 'tile', 'and remembers it');
 stop();
 assert.equal(fresh(backdropFile).backdropState().id, 'tile', 'a reload starts on the stored choice');
 stored.set('debaser.site.backdrop.v3', 'nonsense');
-assert.equal(fresh(backdropFile).backdropState().id, 'starfieldplus', 'a stored id that is no longer offered falls back to the default');
+assert.equal(fresh(backdropFile).backdropState().id, 'cyclical', 'a stored id that is no longer offered falls back to the default');
 stored.clear();
 delete global.window;
 
@@ -84,10 +84,10 @@ function boot(storedValue, storageThrows = false) {
   vm.runInNewContext(slot.backdropBootScript(), sandbox);
   return attrs['data-backdrop'];
 }
-assert.equal(boot(null), 'starfieldplus', 'boot: nothing stored writes STARFIELDPLUS');
+assert.equal(boot(null), 'cyclical', 'boot: nothing stored writes CYCLICAL OMEGA');
 assert.equal(boot('tile'), 'tile', 'boot: TILE stored writes the tile');
-assert.equal(boot('fishbowl'), 'starfieldplus', 'boot: junk writes the default');
-assert.equal(boot(null, true), 'starfieldplus', 'boot: storage that throws still writes the default');
+assert.equal(boot('fishbowl'), 'cyclical', 'boot: junk writes the default');
+assert.equal(boot(null, true), 'cyclical', 'boot: storage that throws still writes the default');
 const layout = fs.readFileSync('app/layout.tsx', 'utf8');
 assert.match(layout, /backdropBootScript\(\)/, 'the boot script is in the page head');
 assert.match(layout, /<Aquarium \/>/, 'the shell draws the aquarium once');
@@ -421,9 +421,9 @@ process.env.NEXT_PUBLIC_SUPABASE_URL = '';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
 process.env.NEXT_PUBLIC_AUTH_BACKEND = 'mock';
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-// The sea as the site holds it carries the [ THEME ] switch every background has, on as it comes (Luke, 2026-11-16;
-// Temp/check-backdrop-theme.cjs): the sea's own list (D) does not, so the store's default is D with the switch on.
-const HELD = { ...D, theme: true };
+// The sea as the site holds it carries the [ THEME ] switch every background has, off as it comes since 2026-12-25 (Sweden's preferences;
+// Temp/check-backdrop-theme.cjs): the sea's own list (D) does not, so the store's default is D with the switch off.
+const HELD = { ...D, theme: false };
 (async () => {
   global.window = browser();
   let store = fresh('lib/aquarium/settings-slot.js');
@@ -470,7 +470,7 @@ const HELD = { ...D, theme: true };
   await store.setAquariumAccount('person-b');
   assert.equal(JSON.parse(stored.get('debaser.aquarium.mock.v1'))['person-a'].size, 3, 'somebody else signing in here leaves the first account`s copy alone');
   assert.deepEqual(store.aquariumSettings(), HELD, 'and, having saved nothing, starts on the default sea rather than the first person`s');
-  assert.equal(require(path.join(OUT, backdropFile)).backdropState().id, 'starfieldplus', 'and the default background (STARFIELDPLUS since 2026-12-01, R1201-34; FLUID before, the aquarium before that)');
+  assert.equal(require(path.join(OUT, backdropFile)).backdropState().id, 'cyclical', 'and the default background (CYCLICAL OMEGA since 2026-12-25; STARFIELDPLUS, FLUID before, the aquarium before that)');
   assert.equal(JSON.parse(stored.get('debaser.aquarium.mock.v1'))['person-b'], undefined, 'nothing of the first person`s is saved as theirs');
   await store.setAquariumAccount(null);
   await store.setAquariumAccount('person-a');
@@ -529,7 +529,7 @@ const HELD = { ...D, theme: true };
   assert.equal(typeof windowModule.default, 'function', 'the AQUARIUM window is a component');
   const key = renderToString(React.createElement(windowModule.BackdropKey));
   assert.match(key, /class="aquarium-key /, 'the sea key is placed by the stylesheet');
-  assert.match(key.replace(/<!-- -->/g, ''), /\[ STARFIELDPLUS \]/, 'and says what it opens: the background that is on, STARFIELDPLUS by default since 2026-12-01 (Luke, R1201-34)');
+  assert.match(key.replace(/<!-- -->/g, ''), /\[ CYCLICAL OMEGA \]/, 'and says what it opens: the background that is on, CYCLICAL OMEGA by default since 2026-12-25 (Luke)');
   const knobs = renderToString(React.createElement(windowModule.BackdropKnobs, { id: 'aquarium' })).replace(/<!-- -->/g, '');
   // One sheet since 2026-11-17 (Luke: no scrolling to see all the settings): each of the four is a section with its title line, all in sight.
   for (const tab of S.TABS) assert.ok(knobs.includes(`data-backdrop-section="${tab.id}"`) && knobs.includes(`<span>${tab.label}</span>`), `the window has a ${tab.label} section`);
