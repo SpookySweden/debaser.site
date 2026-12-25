@@ -298,7 +298,7 @@ function clothOf(off: Int16Array): (x: number, y: number, z: number, out: Float6
   };
 }
 /** How far the page's web stands from the block's run about a place: by the very pieces of cloth that lie there. */
-function apartAt(whole: Run, off: Int16Array, place: V3): V3 {
+export function apartAt(whole: Run, off: Int16Array, place: V3): V3 {
   const l = LATTICES[1];
   const [nx, ny] = l.dim;
   const step = Math.round(whole.d / l.cell);
@@ -326,8 +326,8 @@ function apartAt(whole: Run, off: Int16Array, place: V3): V3 {
   }
   return all === 0 ? [0, 0, 0] : overlaid(whole, off, place, [sum[0] / all, sum[1] / all, sum[2] / all]);
 }
-/** How far the two are slid over one another: squares each way about the place, the farthest slide, and what a square of slide costs (so that where nothing tells, the pieces of cloth decide). */
-export const SLIDE = { half: 9, far: 6, cost: 0.004, on: 1 };
+/** How far the two are slid over one another: squares each way about the place, the farthest slide, and what a square of slide costs (so that where nothing tells, the pieces of cloth decide). `knot`: how much it counts that as much lies at the very place, `core` squares about it, as in the page's web: else what is alike all about can win, and the knot one steers at goes out as it opens. */
+export const SLIDE = { half: 9, far: 6, cost: 0.004, on: 1, knot: 0.5, core: 2.6 };
 /** And from there, slid until thread lies on thread and knot on knot: where what lies about the place in the one is most like the other. So what one steers at is still there when it opens. */
 function overlaid(whole: Run, off: Int16Array, place: V3, from: V3): V3 {
   if (SLIDE.on === 0) return from;
@@ -362,6 +362,12 @@ function overlaid(whole: Run, off: Int16Array, place: V3, from: V3): V3 {
     const d = [i % wide, Math.floor(i / wide) % wide, Math.floor(i / wide / wide)].reduce((sum, v) => sum + (v + 0.5 - SLIDE.half) * (v + 0.5 - SLIDE.half), 0);
     return Math.max(0, 1 - d / (SLIDE.half * SLIDE.half));
   });
+  // (How much lies at the place itself, in the one and in the other slid by so much.)
+  const core: number[][] = [];
+  for (let k = -3; k < 3; k += 1) for (let j = -3; j < 3; j += 1) for (let i = -3; i < 3; i += 1) if ((i + 0.5) * (i + 0.5) + (j + 0.5) * (j + 0.5) + (k + 0.5) * (k + 0.5) < SLIDE.core * SLIDE.core) core.push([i, j, k]);
+  const lies = (list: Float32Array, n: number, a: number, b: number, c: number): number => Math.log(1 + core.reduce((sum, [i, j, k]) => sum + Math.exp(list[((n / 2 + k - c) * n + n / 2 + j - b) * n + n / 2 + i - a]) - 1, 0) / core.length);
+  const own = lies(mine, wide, 0, 0, 0);
+  const held = (a: number, b: number, c: number): number => (own > 0.7 ? SLIDE.knot * Math.min(1, lies(hers, reach, a, b, c) / own) : 0);
   const alike = (a: number, b: number, c: number): number => {
     let [n, x, y, xx, yy, xy] = [0, 0, 0, 0, 0, 0];
     for (let k = 0, i = 0; k < wide; k += 1) for (let j = 0; j < wide; j += 1) {
@@ -378,7 +384,7 @@ function overlaid(whole: Run, off: Int16Array, place: V3, from: V3): V3 {
         xy += w * u * v;
       }
     }
-    return (xy - (x * y) / n) / Math.sqrt(Math.max(1e-9, (xx - (x * x) / n) * (yy - (y * y) / n))) - SLIDE.cost * Math.sqrt(a * a + b * b + c * c);
+    return (xy - (x * y) / n) / Math.sqrt(Math.max(1e-9, (xx - (x * x) / n) * (yy - (y * y) / n))) - SLIDE.cost * Math.sqrt(a * a + b * b + c * c) + held(a, b, c);
   };
   let best = [alike(0, 0, 0), 0, 0, 0];
   const far = SLIDE.far;

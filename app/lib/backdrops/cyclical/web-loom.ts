@@ -33,7 +33,7 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
       // (A new cycle has other ripples: the old ones go with their kernel.)
       if (room === null || law !== it.ground.law) room = newWeaveRoom(512);
       law = it.ground.law;
-      const woven = partsOf(room, gather(room, it.ground, leaves[asks.at]), many);
+      const woven = partsOf(room, gather(room, it.ground, leaves[asks.at]), many, it.ground);
       return { ...asks, woven, many, ranks, ms: performance.now() - t0 };
     },
   };

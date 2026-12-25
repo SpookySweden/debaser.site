@@ -143,14 +143,26 @@ OUT void afresh(const short *at, const int *ids, int nx, int ny, float keeps, fl
 OUT void sliced(const float *in, int cells, int slices, float *lit, float *far) {
   const int page = (cells + 1) * 4; for (int i = 0; i < cells; i += 1) { float all = 0, hot = 0, deep = 0; const float *a = in + i * 4; lit[i * 4 + 2] += a[2]; lit[i * 4 + 3] += a[3]; for (int b = 0; b < slices; b += 1, a += page) { const float m = a[0]; if (m <= 0) continue; const float q = m * m; all += q; hot += a[1] * m; deep += q * (b + 0.5f); } if (all <= 0) continue; const float m = __builtin_sqrtf(all), by = 1 / m; lit[i * 4] += m; lit[i * 4 + 1] += hot * by; far[i] += deep * by / slices; }
 }
-/** IN A GREAT HEAP what is near takes the light of what is behind (lane C's law, `HAZE` in Temp/WEAVE-C/look.py): all light is divided by one and how thick matter lies on average `r` cells about, against `haze`. So the thickest keeps its drawing; where little lies nothing changes. (The average is one of doublings: else one bright clot would stand in a dark hollow of its own making.) `room`: two numbers a cell. */
-OUT void hazed(float *lit, int w, int h, int r, float haze, float *room) {
+/** IN A GREAT HEAP what is near takes the light of what is behind (lane C's law, `HAZE` in Temp/WEAVE-C/look.py): all light is divided by one and how thick matter lies on average `r` cells about, against `haze`. So the thickest keeps its drawing; where little lies nothing changes. (The average is one of doublings: else one bright clot would stand in a dark hollow of its own making.) `far`: how deep each lies times its matter, so it goes with that: else a dimmed cell would seem to lie elsewhere, and a picture be torn when it is carried along. `room`: two numbers a cell. */
+OUT void hazed(float *lit, float *far, int w, int h, int r, float haze, float *room) {
   float *a = room, *b = room + w * h; for (int i = 0; i < w * h; i += 1) a[i] = lb_(1 + lit[i * 4] / haze); const float by = 1.0f / (2 * r + 1);
   for (int pass = 0; pass < 3; pass += 1) {
     for (int y = 0; y < h; y += 1) { const float *p = a + y * w; float *q = b + y * w, s = p[0] * (r + 1); for (int x = 1; x <= r; x += 1) s += p[x < w ? x : w - 1]; for (int x = 0; x < w; x += 1) { q[x] = s * by; s += p[x + r + 1 < w ? x + r + 1 : w - 1] - p[x - r > 0 ? x - r : 0]; } }
     for (int x = 0; x < w; x += 1) { float s = b[x] * (r + 1); for (int y = 1; y <= r; y += 1) s += b[(y < h ? y : h - 1) * w + x]; for (int y = 0; y < h; y += 1) { a[y * w + x] = s * by; s += b[(y + r + 1 < h ? y + r + 1 : h - 1) * w + x] - b[(y - r > 0 ? y - r : 0) * w + x]; } }
   }
-  for (int i = 0; i < w * h; i += 1) { const float m = a[i] > 0 ? a[i] : 0; PUT(lit + i * 4, MUL(GET(lit + i * 4), ALL(two_e(-0.69314718f * m)))); }
+  for (int i = 0; i < w * h; i += 1) { const float m = a[i] > 0 ? a[i] : 0; const float by1 = two_e(-0.69314718f * m); PUT(lit + i * 4, MUL(GET(lit + i * 4), ALL(by1))); far[i] *= by1; }
+}
+/** `a` run together over `r` cells to every side, `passes` times; `b`: as much room. */
+static void run_together(float *a, float *b, int w, int h, int r, int passes) { const float by = 1.0f / (2 * r + 1);
+  for (int pass = 0; pass < passes; pass += 1) {
+    for (int y = 0; y < h; y += 1) { const float *p = a + y * w; float *q = b + y * w, s = p[0] * (r + 1); for (int x = 1; x <= r; x += 1) s += p[x < w ? x : w - 1]; for (int x = 0; x < w; x += 1) { q[x] = s * by; s += p[x + r + 1 < w ? x + r + 1 : w - 1] - p[x - r > 0 ? x - r : 0]; } }
+    for (int x = 0; x < w; x += 1) { float s = b[x] * (r + 1); for (int y = 1; y <= r; y += 1) s += b[(y < h ? y : h - 1) * w + x]; for (int y = 0; y < h; y += 1) { a[y * w + x] = s * by; s += b[(y + r + 1 < h ? y + r + 1 : h - 1) * w + x] - b[(y - r > 0 ? y - r : 0) * w + x]; } }
+  } }
+/** THE VEIL. In a great heap a leaf has gone through itself many times over: folds without end, each of them thin, make one even glow, and the threads are lost in it. So in a heap the light goes by how far a place stands out from what lies about it (`r` cells to every side, by doublings): what is no thicker than that keeps `least` of its light, from `out` times as thick on it keeps all. How much of a heap it is: half, where `heap` lies on average. `far` as in `hazed`. `room`: three numbers a cell. */
+OUT void veiled(float *lit, float *far, int w, int h, int r, float heap, float out, float least, float *room) {
+  const int n = w * h; float *own = room, *about = room + n, *spare = room + 2 * n; float most = 0; for (int i = 0; i < n; i += 1) { own[i] = about[i] = lb_(1 + lit[i * 4]); if (lit[i * 4] > most) most = lit[i * 4]; } if (most < 0.25f * heap) return;
+  run_together(own, spare, w, h, 1, 1); run_together(about, spare, w, h, r, 2); const float top = lb_(out);
+  for (int i = 0; i < n; i += 1) { const float k = about[i], lies = two_e(k * 0.69314718f) - 1, share = lies * lies / (lies * lies + heap * heap); if (share < 0.004f) continue; float t = (own[i] - k) / top; t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t); const float by1 = 1 - share * (1 - least) * (1 - t); PUT(lit + i * 4, MUL(GET(lit + i * 4), ALL(by1))); far[i] *= by1; }
 }
 /** What lies side by side is carried side by side while one moves: how deep each cell lies (`far`, times its matter) is evened out over `r` cells to every side, by matter. `room`: three numbers a cell. */
 OUT void evened(const float *lit, float *far, int w, int h, int r, float *room) {
