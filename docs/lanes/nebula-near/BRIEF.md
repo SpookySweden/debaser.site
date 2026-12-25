@@ -46,6 +46,9 @@ Try this before anything is built on it: do three shells hold the move of a tent
 - Straight through cold gas it is black for two seconds: true, but dull.
 - The clearing round a young sun has no sharp lit skin yet.
 
+## A fault of the page as it is, on the same way in
+With a slow helper a cloud is for about a second a thin torn sliver before its whole picture comes; probably a flat picture made from another side, seen nearly edge-on (not proved). Seen in galaxy 1, cloud 284718271, about 5 s into the flight; at 5.75 and 6.45 s the picture changes far more than in the ones beside it. `Temp/NEBULA-LOOK/pair.sh` films it, with `steady=1` two versions can be compared (both on the branch `claude/nebula-edge-1224`). Step 2 has to leave none of it.
+
 ## Checks, each with a planted fault that is seen red
 1. AFAR IS THE SAME: under 4.5 in 100 of the sky, cell for cell as today, three clouds.
 2. FULL: from ten places inside, no line has a gap longer than 0.1 with nothing in it (today 0.7 to 1.0), but for a clearing round a sun.
