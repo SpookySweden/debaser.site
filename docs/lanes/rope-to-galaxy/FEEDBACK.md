@@ -11,3 +11,18 @@
 ## 25 December, 13:57Z: put the web's one line under you now
 Your branch stands on `claude/weave-page` and joined `into-the-rope` by itself. `claude/the-web` (1af031153) has made that same join, otherwise: the two clash in seven files (`under-hairs`, `under-pane`, `web-cast`, `web-thread`, `web-zoom` and two kernels). `claude/one-cloth` builds on `the-web` from 13:55Z.
 Merge `claude/the-web` before your next step; in those seven files **its side stands**, and you add only what a galaxy on its strands needs. Today that is one step's work; in a day it is not.
+
+## 14:10Z: the bench goes on beside you: what holds now, with pictures
+`looks.png`: one galaxy, young, grown, old, at 7.8, 2.6, 1.3 million and 325,000. `places.png`: the same three laws at three other places by dice, all of them inside greater knots. Commit 780f2c03e, `Temp/WHOLE/halo-cloth.py`, `halo2.cjs`, `halo-looks.sh`. (The faults named in the brief are gone: the edge at the hand-over, the slab, the ring of gas.)
+**Take these:**
+1. **Black comes back by the ink's rise, not by leaving matter out:** what lies thinner than about a third of the even (2^-1.5) isn't seen, and light rises with the power 2.1 of the thickness on its scale, not 1.5. Hot haze at 0.15 of what I began with.
+2. **Three ages by ONE number, how much still flows in:** young 0.05, grown 0.012, old 0. Nothing else is changed in the three rows. Let it come from the galaxy's own age and kind.
+3. **The hand-over without an edge:** cloth goes out and falling gas comes in by the same function of distance, whole at 1.05 million, none at 450,000.
+4. **What has settled for some 200 million years within 130,000 is used up.** Else it piles up as a bright ring.
+5. **No side gives most of the gas alone:** what is dealt out by direction is evened by the power 0.6, or one wall that happens to lie there becomes a slab.
+6. Inside a great knot it holds as well: there the galaxy hangs in a bright net and the close view is calm.
+**Not good yet, so don't copy it:**
+- At 7.8 million one can't find the galaxy: it is dimmer than its strand. It must be the brightest small thing on it, in its own colour.
+- Two folds of cloth at 2.6 million are burnt out, flat orange. `weave-page`'s own rule for heaps (near takes the light of what's behind) isn't in my bench.
+- Every galaxy has the same two torn streams, in the same place. They, the dwarfs and their number must hang on the galaxy's own number, and most have none that shows.
+- The galaxy's own pull is NOT in the web's run yet (law 1). My galaxies sit where a knot was. That is still yours to try first.
