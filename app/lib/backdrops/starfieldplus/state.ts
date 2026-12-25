@@ -381,6 +381,8 @@ export type Visit = {
   terrain?: TerrainView | null;
   /** OMEGA, a gas giant or an odd world (`giants.ts`): how far the camera is from its middle, in its radii. */
   deck?: number;
+  /** INTO A GAS WORLD (`gas/`): how high over the middle of its clouds the camera is, in its radii; under them, less than nothing. */
+  under?: number;
   /** OMEGA, a ringed giant rolled down to (`giants.ts` ringside): where the orbit goes so its ring stands open ahead. */
   ringside?: Ringside | null;
   /** The ESC climb remembered (`features.terrain` only): ESC in the air climbed to SKYLINE, so the next one leaves. */

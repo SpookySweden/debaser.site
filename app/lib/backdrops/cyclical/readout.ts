@@ -423,10 +423,23 @@ export function groundLine(of: (id: string) => number | null, measured = true): 
   return `${words} · ${GROUND_WORDS[thing][1]} ${measured ? `${kmSaid(km).toLocaleString('en-US')} KM` : 'TO THE'} ${way}`;
 }
 
+/** INTO A GAS WORLD (`starfieldplus/gas/`): what the corner says on the way in, by the deck one is in (`gas-deck`). THE WORDS ARE THE OWNER'S TO CHANGE: here and nowhere else. */
+export const GAS_WORDS = ['OVER THE CLOUDS', 'AMONG THE FIRST CLOUDS', 'BETWEEN THE CLOUDS', 'OVER THE LAST CLOUDS', 'IN THE LAST CLOUDS', 'TOO DEEP FOR ANY LIGHT'] as const;
+/** `AMONG THE FIRST CLOUDS · 1 BAR · -110 C`, from the `gas-` readings (sent only low over a gas world and in it), or null without them. */
+export function gasLine(of: (id: string) => number | null, measured = true): string | null {
+  const words = GAS_WORDS[of('gas-deck') ?? -1];
+  if (words === undefined) return null;
+  const [km, bar, warm] = [of('gas-km') ?? 0, of('gas-bar') ?? 0, of('gas-warm') ?? 0];
+  if (km > 0) return measured ? `${words} · ${kmSaid(km).toLocaleString('en-US')} KM UP` : words;
+  return `${words} · ${bar < 10 ? bar.toFixed(1) : Math.round(bar)} BAR · ${Math.round(warm / 5) * 5} C`;
+}
+
 /** The line for the scale in view, or null when a reading it needs has not come. At share `f` of the cycle its cosmos distances are measured as WIDTH is (`trueShare`), and the parts that are distances are left out while there is nothing to measure against. */
 export function whereLine(meters: readonly { id: string; value: number; label?: string }[], f?: number): string | null {
   const ground = groundLine((id) => meters.find((meter) => meter.id === id)?.value ?? null, f === undefined || measuresAt(f).size);
   if (ground !== null) return ground;
+  const gas = gasLine((id) => meters.find((meter) => meter.id === id)?.value ?? null, f === undefined || measuresAt(f).size);
+  if (gas !== null) return gas;
   const line = whereNow(meters, f === undefined ? 1 : trueShare(f), f === undefined ? 1 : distanceShare(f));
   if (line === null || f === undefined || measuresAt(f).size) return line;
   const kept = line.split(' · ').filter((part) => !/\d (?:(?:THOUSAND|MILLION|BILLION|TRILLION) )?(?:LY|AU)\b/.test(part));
