@@ -75,9 +75,9 @@
 12 0.143 km  (194,42) HIDDEN  l7 undefined slope null h null no river ink 29,68,31 seen 43,97,50
 13 0.0555 km  (196,63) HIDDEN  l7 undefined slope null h null no river ink 34,78,36 seen 44,97,51
 14 0.0216 km  (197,86) HIDDEN  l8 undefined slope null h null no river ink 30,71,31 seen 43,98,48
-15 0.00839 km  (198,100) HIDDEN  l8 undefined slope null h null no river ink 109,142,67 seen 113,146,64
-16 0.00328 km  (198,112) HIDDEN  l8 undefined slope null h null no river ink 112,137,66 seen 104,129,55
-17 0.00183 km  (198,119) HIDDEN  l8 undefined slope null h null no river ink 110,118,82 seen 58,77,36
+15 0.00839 km  (198,100) HIDDEN  l8 undefined slope null h null no river ink 109,142,67 seen 100,145,64
+16 0.00328 km  (198,112) HIDDEN  l8 undefined slope null h null no river ink 112,137,66 seen 87,110,48
+17 0.00183 km  (198,119) HIDDEN  l8 undefined slope null h null no river ink 110,118,82 seen 78,100,47
 
 == E tan plain (desert) ahead   m
 0 8.29e+3 km  (302,177)  l1 STRAW slope 0 h 200 no river ink 151,139,70 seen 162,154,107
@@ -231,13 +231,13 @@
 8 6.24 km  (297,159)  l5 GRASS wood 41b slope 0.05 h 683 river 39 m off, 27 m = 0.62 c ink 72,117,112 seen 85,133,149
 9 2.43 km  (294,162)  l6 GRASS wood 44b slope 0.09 h 685 river 17 m off, 0.9 m = 0.05 c ink 53,98,85 seen 67,117,119
 10 0.944 km  (281,198)  l7 GRASS wood 48b slope 0.11 h 684 river 17 m off, 0.5 m = 0.09 c ink 71,113,51 seen 86,135,74
-11 0.367 km  (236,257)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.31 c ink 104,139,58 seen 123,165,74
-12 0.143 km  (158,233)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.67 c ink 44,82,35 seen 60,106,47
+11 0.367 km  (236,257)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.31 c ink 104,139,58 seen 120,160,72
+12 0.143 km  (158,233)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.67 c ink 44,82,35 seen 62,107,48
 13 0.0555 km  (139,144)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.75 c ink 67,107,45 seen 78,116,55
-14 0.0216 km  (136,116)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 84,125,52 seen 78,119,57
-15 0.00839 km  (136,111)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 92,132,53 seen 123,160,67
-16 0.00328 km  (136,114)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 66,105,43 seen 58,76,35
-17 0.00183 km  (136,119)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 61,102,42 seen 66,81,53
+14 0.0216 km  (136,116)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 84,125,52 seen 97,140,62
+15 0.00839 km  (136,111)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 92,131,53 seen 112,149,66
+16 0.00328 km  (136,114)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 65,104,43 seen 57,74,34
+17 0.00183 km  (136,119)  l8 STRAW wood 98b slope 0.11 h 684 river 19 m off, 0.6 m = 0.76 c ink 60,102,42 seen 63,77,50
 
 == N wood on the left slope   m
 0 8.29e+3 km  (300,161)  l1 GRASS wood 16b slope 0.03 h 649 no river ink 105,145,60 seen 130,177,96
@@ -251,7 +251,7 @@
 8 6.24 km  (291,156)  l5 GRASS wood 57b slope 0.29 h 742 river 568 m off, 20.5 m = 0.47 c ink 51,92,41 seen 80,133,103
 9 2.43 km  (279,155)  l6 GRASS wood 88b slope 0.26 h 749 river 361 m off, 0.6 m = 0.03 c ink 30,73,32 seen 51,106,77
 10 0.944 km  (237,176)  l7 GRASS wood 96b slope 0.29 h 749 river 32 m off, 0.1 m = 0.02 c ink 31,74,33 seen 47,103,60
-11 0.367 km  (117,186)  l7 GRASS wood 96b slope 0.29 h 749 river 32 m off, 0.1 m = 0.06 c ink 29,70,31 seen 43,99,50
+11 0.367 km  (117,186)  l7 GRASS wood 96b slope 0.29 h 749 river 32 m off, 0.1 m = 0.06 c ink 29,70,31 seen 43,98,49
 12 0.143 km  out of the picture
 13 0.0555 km  out of the picture
 14 0.0216 km  out of the picture
