@@ -270,27 +270,50 @@ export const flareOf = (together: number): number => BAND_OUT.flare * soft((toge
 let near = new Float32Array(0);
 let nearTmp = new Float32Array(0);
 let downs = new Float64Array(0);
-/** A box blur of `reach` cells, twice over, in place. */
+/**
+ * A box blur of `reach` cells, twice over, in place. A running sum along each row, then one down each column, a row at a time: what comes in, what goes out, what is written, in that order and in every place alike, so that each sum is
+ * rounded as it always was. (What asks nothing in the middle of a row is taken out of it: that is most of the row.)
+ */
 function blur(buf: Float32Array, tmp: Float32Array, w: number, h: number, reach: number): void {
   const size = 1 / (2 * reach + 1);
+  if (downs.length < w) downs = new Float64Array(w);
+  const sums = downs;
+  // (Where a sum begins to have cells on both sides, and where it stops.)
+  const [first, last] = [Math.min(w, reach + 1), Math.max(Math.min(w, reach + 1), w - reach)];
   for (let pass = 0; pass < 2; pass += 1) {
     for (let y = 0; y < h; y += 1) {
       const row = y * w;
       let sum = 0;
-      for (let x = -reach; x < w; x += 1) {
+      for (let x = -reach; x < first; x += 1) {
         if (x + reach < w) sum += buf[row + x + reach];
-        if (x - reach - 1 >= 0) sum -= buf[row + x - reach - 1];
         if (x >= 0) tmp[row + x] = sum * size;
       }
+      for (let on = row + first + reach, off = row + first - reach - 1, i = row + first, end = row + last; i < end; i += 1, on += 1, off += 1) {
+        sum += buf[on];
+        sum -= buf[off];
+        tmp[i] = sum * size;
+      }
+      for (let x = last; x < w; x += 1) {
+        sum -= buf[row + x - reach - 1];
+        tmp[row + x] = sum * size;
+      }
     }
-    // (Down the picture a row at a time, each column with a sum of its own: the same sums, and no jumping about.)
-    if (downs.length < w) downs = new Float64Array(w);
-    downs.fill(0, 0, w);
+    sums.fill(0, 0, w);
     for (let y = -reach; y < h; y += 1) {
       const [on, off, to] = [(y + reach) * w, (y - reach - 1) * w, y * w];
-      if (y + reach < h) for (let x = 0; x < w; x += 1) downs[x] += tmp[on + x];
-      if (y - reach - 1 >= 0) for (let x = 0; x < w; x += 1) downs[x] -= tmp[off + x];
-      if (y >= 0) for (let x = 0; x < w; x += 1) buf[to + x] = downs[x] * size;
+      const [comes, goes, writes] = [y + reach < h, y - reach - 1 >= 0, y >= 0];
+      if (comes && goes && writes) {
+        for (let x = 0; x < w; x += 1) {
+          let sum = sums[x] + tmp[on + x];
+          sum -= tmp[off + x];
+          sums[x] = sum;
+          buf[to + x] = sum * size;
+        }
+        continue;
+      }
+      if (comes) for (let x = 0; x < w; x += 1) sums[x] += tmp[on + x];
+      if (goes) for (let x = 0; x < w; x += 1) sums[x] -= tmp[off + x];
+      if (writes) for (let x = 0; x < w; x += 1) buf[to + x] = sums[x] * size;
     }
   }
 }
@@ -445,14 +468,18 @@ export const bandSeen = (): { x: number; y: number; s: number; flare: number; i:
 const orderBits = new Uint32Array(1);
 const orderOf = new Float32Array(orderBits.buffer);
 /** The band's galaxies by how far through it they are, those equally far in their own order: each its step's bits and its number in one number, which a list of numbers sorts by itself. (No step is under 0, and there bits go up as the numbers do.) */
+let bandKeys = new Float64Array(0);
+let bandOrder = new Uint32Array(0);
 function byStep(): Uint32Array {
-  const keys = new Float64Array(bandN);
+  if (bandKeys.length < bandN) [bandKeys, bandOrder] = [new Float64Array(bandN * 2), new Uint32Array(bandN * 2)];
+  const keys = bandKeys.subarray(0, bandN);
   for (let n = 0; n < bandN; n += 1) {
     orderOf[0] = bandS[n] + 0;
     keys[n] = orderBits[0] * 2097152 + n;
   }
   keys.sort();
-  return Uint32Array.from(keys, (key) => key % 2097152);
+  for (let n = 0; n < bandN; n += 1) bandOrder[n] = keys[n] % 2097152;
+  return bandOrder;
 }
 /** The band: each galaxy as far through it as it is, those farthest from the edge first. */
 function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, nx0: number, nw: number): void {
@@ -460,7 +487,8 @@ function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState
   const order = byStep();
   const { long: L, red: R, light: D, form: F, was: P } = BAND_OUT;
   const big = zoom > 1.7;
-  for (const n of order) {
+  for (let turn = 0; turn < bandN; turn += 1) {
+    const n = order[turn];
     const [x, y, s, i] = [bandX[n], bandY[n], bandS[n], bandI[n]];
     const [a, b] = [Math.floor(x), Math.floor(y)];
     if (s >= P && soft((s - P) / 0.07) >= 0.5) {
