@@ -165,7 +165,8 @@ if (wants(5)) {
   // One view, drawn; gone down to the dark and come back to that very view: drawn again.
   const first = grab(), pic = () => { const q = new Uint32Array(W * H).fill(0xff080808); was(q, W, H, { ...first.v, still: true, clock: 1000 }, first.look2, first.skin, 1e9); return q; };
   const before = pic(); let deepest = 1;
-  for (const way of ['zoom-in', 'zoom-out']) for (let r = 0; r < 30; r += 1) { P.act(w, state, way); hold(4); P.draw(w, state, px); deepest = Math.min(deepest, state.visit.under ?? 1); }
+  // (Down there it rests till the view has come after the wheel: in such a flurry it glides behind.)
+  for (const way of ['zoom-in', 'zoom-out']) for (let r = 0; r < 30; r += 1) { P.act(w, state, way); hold(r === 29 && way === 'zoom-in' ? 60 : 4); P.draw(w, state, px); deepest = Math.min(deepest, state.visit.under ?? 1); }
   if (PLANT === 'back') first.v.height *= 0.93;
   const after = pic();
   must(5, deepest < -WAY.DEEP * 0.8 && differ(before, after) === 0 && Math.abs(Math.log(state.visit.zoom / zoom)) < 0.7, `down to ${(deepest / WAY.DEEP).toFixed(2)} of the way and out again: ${differ(before, after)} cells of the same view differ`);

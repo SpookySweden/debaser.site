@@ -289,6 +289,13 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
         if (li < 0.25) for (let n = 0; n < SPARKS.length; n += 1) { const p = SPARKS[n]; if (p.light > 0) { let ex = X[g] - p.far; ex -= Math.round(ex / air.w) * air.w; const ey = Y[g] - p.farY, s = p.light * less((ex * ex + ey * ey) / 26) * (1 - li * 4) * 1.6; fr += s * 0.8; fg += s * 0.86; fb += s; } }
         if (two !== undefined) { const l2 = dusk(clamp01(px * sun2[0] + py * sun2[1] + pz * sun2[2] + 0.1)) * two.lit; fr += l2 * two.sun[0]; fg += l2 * two.sun[1]; fb += l2 * two.sun[2]; }
         T[g] = Math.max(rim * 0.5, (1 - less((farTop * farTop) / (fogFar * fogFar))) * 0.45);
+        // (At the very horizon the line runs on through so much haze that the tops are the haze itself, in its own light: else its level top was a pale bar with a hard edge.)
+        const ends = slant < 0.17 && height < 0.5 ? ease((0.17 - slant) / 0.12) * clamp01((0.5 - height) / 0.3) : 0;
+        if (ends > 0) {
+          SKY[0] = 0; SKY[1] = b; SKY[2] = height; SKY[3] = hazeHigh; SKY[4] = px * sun[0] + py * sun[1] + pz * sun[2]; SKY[5] = 0; SKY[6] = inAir;
+          skyOf(look, v.sun);
+          T[g] += (1 - T[g]) * ends; fr += (skyC[0] / Math.max(1, look.haze[0]) - fr) * ends; fg += (skyC[1] / Math.max(1, look.haze[1]) - fg) * ends; fb += (skyC[2] / Math.max(1, look.haze[2]) - fb) * ends;
+        }
         M[g] = flatly;
         hidden = flatly;
         // (Kept apart from what is already light: the cell multiplies its own mark by it.)
