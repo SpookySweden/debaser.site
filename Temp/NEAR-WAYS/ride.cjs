@@ -176,6 +176,35 @@ function wayOut(stills, rolls = 200) {
 (async () => {
   const t0 = Date.now();
   if (way === 'cast') return;
+  if (way === 'time') {
+    // What the new parts cost: a picture with them and one without in turns, at five places of the way (one process, one machine: only the two beside each other mean anything).
+    const N = K.at('starfieldplus/near-ways').NEAR_WAYS;
+    const middle = (list, q) => [...list].sort((p, r) => p - r)[Math.floor(list.length * q)];
+    const place = (name) => {
+      const took = { off: [], on: [] };
+      for (let k = 0; k < 280; k += 1) {
+        N.on = k % 2 === 1;
+        now += 1000 / 60; D.omegaEngine.step(state, values, env);
+        pixels.fill(0);
+        const from = process.hrtime.bigint();
+        D.omegaEngine.render(state, values, pixels, K.palette, env);
+        if (k >= 80) took[N.on ? 'on' : 'off'].push(Number(process.hrtime.bigint() - from) / 1e6);
+        pump();
+      }
+      N.on = true;
+      console.log(`TIME ${which} ${name}: today ${middle(took.off, 0.5).toFixed(2)} ms (one in twenty over ${middle(took.off, 0.95).toFixed(2)}), new ${middle(took.on, 0.5).toFixed(2)} (${middle(took.on, 0.95).toFixed(2)})`);
+    };
+    N.on = true;
+    among(); for (let n = 0; n < 14; n += 1) roll(true, -1);
+    place('in the gulf');
+    for (let n = 0; n < 60 && g.visit.zoom > 1.01; n += 1) roll(true, -1);
+    place('the system whole');
+    roll(true, who.planet); for (let n = 0; n < 5; n += 1) roll(true, who.planet);
+    place('in the dust, on the way');
+    for (let n = 0; n < 30 && g.visit.zoom > 1.2; n += 1) roll(true, who.planet);
+    place('at the world');
+    return;
+  }
   if (way === 'film') {
     // node Temp/NEAR-WAYS/ride.cjs <folder> <case> film: ten seconds over the seam from a sun's system to its world, thirty pictures a second, the wheel turned as a hand turns it (FIRST: rolls gone before; EVERY: seconds between two).
     const secs = Number(process.env.SECS || 10), every = Math.round(Number(process.env.EVERY || 0.32) * 60), first = Number(process.env.FIRST || 34);

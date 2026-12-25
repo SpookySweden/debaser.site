@@ -27,7 +27,7 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
   const shift = (ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; };
   await context.addInitScript(shift, by);
   await context.addInitScript(() => {
-    localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+    localStorage.setItem('debaser.site.theme.v3', 'signal'); localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 60, detail: 'high', cell: 4, colours: 'true' }));
     const Real = window.Worker;
     window.Worker = class extends Real {
