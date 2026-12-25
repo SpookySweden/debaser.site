@@ -1,5 +1,7 @@
 # GALAXY SUNS: report
 
+(Both pieces were taken at 08cce3c2e; what is left is with GALAXY ARMS. Later work on clouds, gaps and great suns is a patch beside this, not in the code: `OFFER.md`.)
+
 ## SMALL GALAXIES: from within one (second piece)
 **What is not right yet**
 1. **Nothing of it is live.** It hangs on the same switch as the rest, `ARMS.on`, off. Off, 96 pictures into a small galaxy and out are dot for dot those of f8fccaf25.
