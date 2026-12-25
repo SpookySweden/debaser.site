@@ -15,13 +15,15 @@ import { LAYERS, dig, type Layers } from '../round/bed';
 import { LAND } from '../round/finer';
 import { paperOf } from '../round/paper';
 import { CORE, EDGE, FACES, RADIUS as R, SIDE, dot, facePoint, nameOf, type Square, type Three } from '../round/squares';
-import { ACROSS, EDGE as PIECE, KEEPS, SIZE, WHO, nameOf as pieceOf, whereIs, whoAt } from './ball';
+import { ACROSS, EDGE as PIECE, KEEPS, SIZE, WHO, nameOf as pieceOf, faceIn, onFace, ON, pieceAt, whereIs, whoAt } from './ball';
 import { GROUND as G, aboveOf, channelOf, riversOf, type Above } from './deep';
 import { read } from './grid';
 import { HALO, RAST, SOIL_BESIDE, BESIDE, WATERS, cutOf, digsAt, hangsWithin, leadsOf, smooth, soilWithin, steepWithin, strawOf, wallsOf, wetnessOf, whiteWithin, type Land as Causes } from './leads';
 import { lives } from './life';
 import type { Land } from './pieces';
 import { SKY, skyAt } from './rough';
+import { GRID, faceAbove, handOver, letGo, sharesAbove, type FaceAbove } from './record-above';
+import { coursesBy } from './record-file';
 import { ALL_OUTRIGHT, K, KINDS, LAND_KINDS as Q, MANY, REACH, WHOLE, WIDE, deal, leader, leadsOfParts, living, mixed, overlapped, toldNothing } from './shares';
 
 /** Warmth, rain and COUNTRY's slope are asked every eighth sample, so many a side. */
@@ -43,14 +45,30 @@ export const NEAREST = 8;
 const TREES_ROUND = 0.7;
 const sizeOf = (l: number): number => ((2 / 4 ** l) * R) / CORE;
 
-/** What a step asks for: pieces of land (their names in `ball.ts`) that must be there before the next. */
+/** THE BALL FROM ABOVE (`record-above.ts`): a face of it is asked for like a piece of land, by this name (0 to 5). */
+export const FACE_FROM = -10;
+export const faceName = (f: number): number => FACE_FROM - f;
+export const faceOfName = (n: number): number => FACE_FROM - n;
+/** What a step asks for: pieces of land (their names in `ball.ts`), or faces of the ball, that must be there before the next. */
 export type Asks = readonly number[] | undefined;
 type Steps<T> = Generator<Asks, T>;
 
+const BALL: readonly string[] = [0, 1, 2, 3, 4, 5].flatMap((f) => [nameOf(0, f, 0, 0), ...Array.from({ length: 16 }, (_, k) => nameOf(1, f, k >> 2, k & 3))]);
 /** A square's land HALO samples past itself on every side, so that two neighbours tell the same of their rim. `lines`: the rivers round it that count (five to a stretch: from, to, water). */
 type Wide = { h: Float32Array; up: Float32Array; ground: Uint8Array; water: Float32Array; cs: Float32Array; ch: Float32Array; cw: Float32Array; lines: Float32Array; /** Its own rivers as they are drawn, six to a stretch. */ own: Float32Array };
 /** ...of which its children ask only this. */
 export type Handed = { h: Float32Array; lines: Float32Array };
+/** The shares of level 1 kept for good, for all finer ground is dealt from them: a sample's kinds as two bytes, then how much of each but the last. (0.06 MB a square, laid out 0.28.) */
+function tight(u: Uint8Array): Uint8Array {
+  const out = new Uint8Array(N * (2 + Q)); let at = 0;
+  for (let o = 0; o < u.length; o += MANY) { let mask = 0, last = -1; const head = at; at += 2; for (let q = 0; q < MANY; q += 1) if (u[o + q] > 0) { mask |= 1 << q; if (last >= 0) out[at++] = u[o + last]; last = q; } out[head] = mask & 255; out[head + 1] = mask >> 8; }
+  return out.slice(0, at);
+}
+function loose(t: Uint8Array): Uint8Array {
+  const out = new Uint8Array(N * MANY); let at = 0;
+  for (let o = 0; o < out.length; o += MANY) { let mask = t[at] + t[at + 1] * 256, rest = WHOLE; at += 2; for (let q = 0; mask > 0; q += 1, mask >>= 1) if ((mask & 1) === 1) { const v = mask === 1 ? rest : t[at++]; out[o + q] = v; rest -= v; } }
+  return out;
+}
 type Known = { o: Causes; water: Uint8Array; rain: Float32Array; sl: Float32Array; n: Float32Array };
 type Place = { l: number; f: number; i: number; j: number; side: number; a0: number; b0: number; step: number };
 const placeOf = (l: number, f: number, i: number, j: number): Place => { const side = 2 / 4 ** l; return { l, f, i, j, side, a0: -1 + i * side, b0: -1 + j * side, step: (side * R) / CORE }; };
@@ -67,11 +85,55 @@ export class RecordMade {
   private readonly rivers = new Map<number, Float64Array>();
   /** The pieces the square in hand reads: whoever lets land go asks here first. (Whoever goes on with a square puts that one's set here before.) */
   holds = new Set<number>();
-  /** `top`: the shares of level 1, however they are known (`record-file.ts`, or told from above). */
-  constructor(readonly land: Land, private readonly top: (f: number, i: number, j: number) => Uint8Array) { land.wood = (x, y, z) => this.woodAt(x, y, z); }
+  /** `top`: the shares of level 1 out of the site's own file (`record-file.ts`); null: any other world, whose ball is told from above (`record-above.ts`). */
+  constructor(readonly land: Land, private readonly top: ((f: number, i: number, j: number) => Uint8Array) | null) { land.wood = (x, y, z) => this.woodAt(x, y, z); }
   /** METRE's pieces (whoever grows them puts them here, and lets them go), and level 7's shares for their trees. */
   readonly metres = new Map<number, Metre>();
   private readonly woods = new Map<string, Uint8Array>();
+
+  /* ---- THE BALL FROM ABOVE: levels 0 and 1 of a world that has no file. */
+  private readonly tops = new Map<string, Uint8Array>();
+  private readonly rolls: (((l: number, f: number, i: number, j: number) => Float32Array) | undefined)[] = [];
+  private readonly faces = new Set<number>();
+  hasFace(f: number): boolean { return this.faces.has(f); }
+  /** A face that has been told (`tellFace`), here or by the other helper, and its great rivers. */
+  takeFace(f: number, face: FaceAbove, courses: Float32Array): void { handOver(this.land, f, face); this.faces.add(f); this.rolls[f] ??= coursesBy(courses); }
+  /** The faces go, 8 MB each: once all of the ball is told and none of its squares is being made. (Asked for again, they are told again.) */
+  letFacesGo(): void { if (this.faces.size > 0) { letGo(this.land); this.faces.clear(); } }
+  /** The squares of the ball whose shares nobody has told yet; none where they came as a file. */
+  untold(): string[] { return this.top !== null || this.tops.size === BALL.length ? [] : BALL.filter((n) => !this.tops.has(n)); }
+  /** Only a square's shares: the ball told to its end while nothing else is wanted. */
+  *shared(name: string): Steps<null> { yield* this.ballShares(name); return null; }
+  hasTop(name: string): boolean { return this.tops.has(name); }
+  giveTop(name: string): Uint8Array { return this.tops.get(name) as Uint8Array; }
+  takeTop(name: string, t: Uint8Array): void { this.tops.set(name, t); }
+  /** Its own face, and those its rim reaches over to. */
+  private *facesRound(p: Place): Steps<void> {
+    const need = new Set([p.f]), P: Three = [0, 0, 0], a = REACH / CORE; for (let k = 0; k <= 16; k += 1) for (const [u, v] of [[k / 16, -a], [k / 16, 1 + a], [-a, k / 16], [1 + a, k / 16]]) { facePoint(p.f, p.a0 + u * p.side, p.b0 + v * p.side, P); need.add(faceIn(pieceAt(0, P[0], P[1], P[2]))); }
+    const lack = [...need].filter((f) => !this.faces.has(f)).map(faceName); if (lack.length > 0) yield lack;
+  }
+  private *ballShares(name: string): Steps<Uint8Array> {
+    const had = this.tops.get(name); if (had !== undefined) return loose(had);
+    const [l, f, i, j] = name.split('/').map(Number), up = l === 0 ? undefined : yield* this.ballShares(nameOf(0, f, 0, 0));
+    yield* this.facesRound(placeOf(l, f, i, j)); const u = sharesAbove(this.land, f, i, j, l as 0 | 1, up); this.takeTop(name, tight(u)); yield; return u;
+  }
+  /** A square of level 0 or 1, to be drawn as a map: heights, inks and the great rivers. (`wet` is empty: no map asks for it.) */
+  private *ball(name: string): Steps<Square> {
+    const [l, f, i, j] = name.split('/').map(Number), p = placeOf(l, f, i, j), u = yield* this.ballShares(name); yield* this.facesRound(p);
+    const h = new Float32Array(N), kind = new Uint8Array(N), cover = new Uint8Array(N), e = 4 ** (1 - l), half = e >> 1, P: Three = [0, 0, 0], own = faceAbove(this.land, f);
+    for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
+      const k = y * SIDE + x, o = k * MANY; let z = 0;
+      for (let v = 0; v < e; v += 1) for (let q = 0; q < e; q += 1) {
+        let X = (i * CORE + x - EDGE) * e + q - half, Y = (j * CORE + y - EDGE) * e + v - half, face: FaceAbove = own;
+        if (X < 0 || Y < 0 || X >= GRID || Y >= GRID) { facePoint(f, (X / GRID) * 2 - 1, (Y / GRID) * 2 - 1, P); const g = faceIn(pieceAt(0, P[0], P[1], P[2])); onFace(g, P[0], P[1], P[2]); X = Math.min(GRID - 1, Math.max(0, Math.round(((ON[0] + 1) / 2) * GRID))); Y = Math.min(GRID - 1, Math.max(0, Math.round(((ON[1] + 1) / 2) * GRID))); face = faceAbove(this.land, g); }
+        z += face.h[Y * GRID + X];
+      }
+      // (Land or sea is what the record says; the height goes with it.)
+      z /= e * e; h[k] = u[o + K.SEA] > 0 ? Math.min(z, -2) : Math.max(z, 2); const q = leader(u, o); kind[k] = AS[q]; if (q < K.FRESH) cover[k] = Math.round((127 * (u[o + K.BROAD] + u[o + K.NEEDLE])) / WHOLE) + (u[o + K.NEEDLE] > 0 && u[o + K.NEEDLE] >= u[o + K.BROAD] ? 128 : 0);
+    }
+    yield; const courses = this.rolls[f]?.(l, f, i, j) ?? new Float32Array(0); yield;
+    return { l, f, i, j, h, kind, wet: new Uint8Array(N), cover, lines: new Float32Array(0), courses, paper: paperOf(u, h, courses, p.step) };
+  }
 
   /** What another helper has reckoned already, and what this one has: a square's shares and its land. */
   knows(name: string): boolean { return this.told.has(name) && this.handed.has(name); }
@@ -223,7 +285,7 @@ export class RecordMade {
   /** A square's shares, its forefathers' first. */
   *shares(name: string): Steps<Uint8Array> {
     const had = this.told.get(name); if (had !== undefined) return this.keep(this.told, name, had, SHARES);
-    const [l, f, i, j] = name.split('/').map(Number); if (l === 1) return this.keep(this.told, name, this.top(f, i, j), SHARES);
+    const [l, f, i, j] = name.split('/').map(Number); if (l < 2) return this.top === null ? yield* this.ballShares(name) : this.keep(this.told, name, this.top(f, i, j), SHARES);
     const up = yield* this.shares(nameOf(l - 1, f, i >> 2, j >> 2)), p = placeOf(l, f, i, j), big = yield* this.wide(name), c = yield* this.causes(p, big); return yield* this.dealt(name, p, up, big, c);
   }
   private *dealt(name: string, p: Place, up: Uint8Array, big: Wide, c: Known): Steps<Uint8Array> {
@@ -232,9 +294,9 @@ export class RecordMade {
     else { const leads = leadsOf(c.o, mixed(up, x, y)); yield; const walls = wallsOf(c.o, living(up, x, y)); yield; out = deal(up, x, y, leads, c.water, told, undefined, walls); }
     yield; return this.keep(this.told, name, out, SHARES);
   }
-  /** THE SQUARE, levels 2 to 8: everything the drawer takes. */
+  /** THE SQUARE, levels 2 to 8 (and 0 and 1 where they are told from above): everything the drawer takes. */
   *square(name: string): Steps<Square> {
-    const [l, f, i, j] = name.split('/').map(Number); if (l === NEAREST) return yield* this.nearest(name);
+    const [l, f, i, j] = name.split('/').map(Number); if (l === NEAREST) return yield* this.nearest(name); if (l < 2) return yield* this.ball(name);
     const up = yield* this.shares(nameOf(l - 1, f, i >> 2, j >> 2)), p = placeOf(l, f, i, j), big = yield* this.wide(name), c = yield* this.causes(p, big), u = this.told.get(name) ?? (yield* this.dealt(name, p, up, big, c));
     const h = new Float32Array(N), kind = new Uint8Array(N), wet = new Uint8Array(N), cover = new Uint8Array(N), T: Three = [0, 0, 0], { pole } = c.o, S: Square = { l, f, i, j, h, kind, wet, cover, lines: big.own }, H = big.h, two = 2 * p.step;
     for (let y = 0; y < SIDE; y += 1) {
