@@ -2,6 +2,16 @@
 
 Branch `claude/journey`. **The key: `?journey=1`** (`app/lib/backdrops/journey-key.ts`; `&land=soft` without a real card). Newest ride on top.
 
+## Joined for ride 3, 25 December, 15:50Z (not ridden yet)
+**What went in:** `the-web` e731ed442 (round 4), `galaxy-suns` f8fccaf25 with `galaxy-arms` a779c403f, `world-afar` 0ac89665c, `fly-the-land` 35ab02d31, `near-ways` 3cd0d2dba, `main` as of 15:20Z. **Left out:** the newest `the-sky` (1e270bb31: `nebula-near` in it clashes with `near-ways` in three files; its keeper has a patch for just that, it goes in next), `rope-to-galaxy`, `galaxy-map`.
+
+- **The arms need three things on, and the key does all three:** `POSTS.on` (the way down), `ARMS.on` (the clouds), and the suns' drawer put in its place (`SUNS.in = sunsIn`), a line that is in neither lane yet. The older map of a galaxy stays off (`GALAXY_MAP`).
+- **Arms and near ways:** nobody gave way. The clashes in `marks.ts`, `draw-last.ts` and `step-visit.ts` were additions side by side: both kept. Which of the two turns the view is settled by the sky's own two mends (`docs/lanes/the-sky/mends/galaxy-arms/`), laid over it by hand where they had moved.
+- **`terrain/round/words.ts`:** one line, both wants kept: the dig only where somebody has dug, and the skirt with an end.
+- **The land comes earlier now** (`app/lib/backdrops/journey-land.ts`): when one is on the way to a world, mostly while that is still a point, and one stands as far off the prepared world as one stood off one's own. So the CUT should lie at a point, and from there to the bank it is one ball. It is still a jump into another galaxy, and it stays marked.
+- Without the key: 1,604 pictures in 27 scenes, none differs from `main`'s. The key's six claims and faults hold, with four switches. Types, lint, build green.
+- A ride with ride 2's joins and the web's round 3 was made at 15:05Z and is not kept: it was made the old way, and two such rides can't be laid beside each other.
+
 ## Ride 2, 25 December, 14:40Z: `rides/2026-12-25-1440/`, beside ride 1 in `beside-1.png` to `beside-10.png`
 **The way is whole now, out to the map again: 210 stills, 4 CUTs, 13 black (21 before).** Same way, nothing in `way.json` changed. Built from c1d5437b6.
 
