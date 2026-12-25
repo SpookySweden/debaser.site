@@ -4,7 +4,7 @@ const NAMES = ['SOIL', 'CRUST', 'MOSS', 'GRASS', 'NEEDLE', 'BROADLEAF', 'MARSH',
 const LIT = {}; for (const [k, c] of Object.entries(INKS)) LIT[k] = [0, 1, 2].map((b) => lit(c, b));
 const AIR = [150, 186, 232], THIN = 8000, CLEAR = 90000; // (The air's height, and how far one sees through it at the sea's level till two thirds are gone.)
 /** `levels`: coarsest first, each { n, cell, x0, y0, Z, lines }; `cam`: { at: [x, y], up (metres over it), yaw, pitch, wide }, looking at `at` unless `stand`. `tall`: how many times too tall. */
-module.exports = function look(levels, kindAt, cam, sun, { W = 600, H = 323, ss = 3, tall = 1, relief = null } = {}) {
+module.exports = function look(levels, kindAt, cam, sun, { W = 600, H = 323, ss = 3, tall = 1, relief = null, inks = null, sea = true } = {}) {
   const SW = W * ss, SH = H * ss, ang = (2 * Math.tan((cam.wide * Math.PI) / 360)) / W, pick = (f) => { let q = levels.length - 1; while (q > 0 && levels[q].cell * 2.2 < f) q -= 1; return q; };
   const height = (x, y, f) => { for (let q = pick(f); q >= 0; q -= 1) { const X = levels[q]; if (q === 0 || T.covers(X, x, y, 2 * X.cell)) return curve(X.Z, X.n, (x - X.x0) / X.cell, (y - X.y0) / X.cell) * tall; } return 0; };
   // The frame at the place one looks at: its middle on the ball, east, north, up.
@@ -23,11 +23,11 @@ module.exports = function look(levels, kindAt, cam, sun, { W = 600, H = 323, ss 
     let c; if (hit) {
       const p = here(on(d, t)), x = p.x, y = p.y, f = Math.max(ang * t, 0.4), z = height(x, y, f); deep[k] = t; const w = Math.max(f, levels[pick(f)].cell * 0.8);
       const nx = -(height(x + w, y, f) - height(x - w, y, f)) / (2 * w), ny = -(height(x, y + w, f) - height(x, y - w, f)) / (2 * w), sl = Math.sqrt(nx * nx + ny * ny); const up = T.norm([x, y, R]), flat = up[0] * S[0] + up[1] * S[1] + up[2] * S[2];
-      if (z <= 0) { const far = clamp(-height(x, y, f) / tall / 1500); c = flat < 0 ? LIT.SEA[0] : far > 0.4 ? LIT.DEEP[1] : LIT.SEA[1]; } else {
+      if (sea && z <= 0) { const far = clamp(-height(x, y, f) / tall / 1500); c = flat < 0 ? LIT.SEA[0] : far > 0.4 ? LIT.DEEP[1] : LIT.SEA[1]; } else {
         const le = Math.hypot(up[0], up[2]), ee = [up[2] / le, 0, -up[0] / le], nn = [up[1] * ee[2], up[2] * ee[0] - up[0] * ee[2], -up[1] * ee[0]]; if (nn[1] < 0) nn.forEach((_, q) => { nn[q] = -nn[q]; });
         const m = T.norm([0, 1, 2].map((q) => up[q] + nx * ee[q] + ny * nn[q])), li = m[0] * S[0] + m[1] * S[1] + m[2] * S[2]; let by = clamp((li / Math.max(0.05, flat) - 0.45) / 0.45, 0, 2);
         if (by > 0) { const sx = S[0] * ee[0] + S[1] * ee[1] + S[2] * ee[2], sy2 = S[0] * nn[0] + S[1] * nn[1] + S[2] * nn[2]; let q = f * 2; for (let s = 0; s < 26; s += 1) { const hz = z + q * flat + 0.02 * f; if (hz > TOP) break; if (height(x + sx * q, y + sy2 * q, Math.max(f, q * 0.06)) > hz + 0.6 * f) { by = 0; break; } q *= 1.32; } }
-        const kind = kindAt(x, y, f, sl / tall); const ink = LIT[NAMES[kind]], n0 = by >= 1 ? 1 : 0; c = [0, 1, 2].map((q) => lerp(ink[n0][q], ink[n0 + 1][q], by - n0 < 0.12 ? 0 : by - n0 > 0.88 ? 1 : (by - n0 - 0.12) / 0.76));
+        const kind = kindAt(x, y, f, sl / tall); const ink = inks ? inks[kind] : LIT[NAMES[kind]], n0 = by >= 1 ? 1 : 0; c = [0, 1, 2].map((q) => lerp(ink[n0][q], ink[n0 + 1][q], by - n0 < 0.12 ? 0 : by - n0 > 0.88 ? 1 : (by - n0 - 0.12) / 0.76));
       }
     } else { deep[k] = 1e12; c = [6, 8, 14]; }
     const air = airOn(d, 0, hit ? t : 1e9), v = 1 - Math.exp(-air / CLEAR); for (let q = 0; q < 3; q += 1) out[k * 3 + q] = lerp(c[q], AIR[q], Math.min(1, v * (hit ? 1 : 1.15)));
