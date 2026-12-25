@@ -9,7 +9,10 @@ For whoever keeps `claude/round-ground` next, or this one after a break. What is
 
 ## TWO KEEPERS AT ONCE (25 December, 20:00Z)
 A second session was started as keeper from 18:27Z on, told that the first had ended. It hadn't: 967d9326f is its push. So for an hour both did the same (the country 17's views, turning's first cure). **The first one keeps the line; the second pushes nothing there** and hands over on side branches:
+- The second session has ended (20:30Z); nothing of it runs any more.
 - `claude/the-line-nearer`: withdrawn, the line has that cure. Its one better number (a skin whole from 0.55 of the old distance on, `WANT.skin` 0.647) goes into the line with the next push.
+- **`claude/the-line-call-up`: check-call-up mended (FEEDBACK 16:54Z, point 2), straight onto 967d9326f, checks only: please take it in.** Its `docs/lanes/call-up/MENDED.md` also says that **967d9326f makes the dig's HEAP and FALL red**; look at that before it goes to `main`.
+- `claude/the-line-crowns`: over-the-crowns joined onto this branch at 14d0e5a1b behind `CROWNS_ON`, off; what is open stands in `docs/lanes/over-the-crowns/JOINED.md`. It waits with the country.
 - `TURNING.md` here: what turning makes the sun's near square do, counted, and a cure that made it worse. Its points 2 to 6 are neither built nor timed.
 - `claude/lit-rock` goes onto this branch by its own patch (`docs/lanes/lit-rock/for-country.patch`, `git apply --3way`) with ONE clash: in `paper-country.ts` keep `uDays` in the line of uniforms and put `${rockWords} /* (LIT ROCK) */` on the line after it. Types and lint green so; not drawn, and it has no switch of its own yet.
 
