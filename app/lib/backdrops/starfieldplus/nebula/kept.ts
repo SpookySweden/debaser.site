@@ -459,9 +459,10 @@ const flight = { Dx: 0, Dy: 0, Dz: 0, focal: 0, full: false };
 /**
  * A PICTURE IS BENT NO FARTHER THAN IT STAYS WHOLE. Laid as seen from too far off the place it was looked at from, its near folds run over its far ones, and what lay behind them it never saw: it ran like wax, and tore in straight-edged holes (live from 2026-12-24
  * till 25; SHIPPER). So past `from` it goes along less and less, and never past `to`: whole, and a little old, till a new one has come, however late that is. `aside`: of a cloud from outside, how far round it (radians); its place and its size on the
- * screen are right all the same. `within`: of the sky round you, how far off, as a share of how far off its gas is on the whole.
+ * screen are right all the same. `near`: how near its middle (its own
+ * sizes), and nearer than that it only grows: its near folds would pass you, and it knows nothing of what is behind them. `within`: of the sky round you, how far off, as a share of how far off its gas is on the whole.
  */
-export const BENDS = { aside: [0.26, 0.42], within: [0.35, 0.6] };
+export const BENDS = { aside: [0.26, 0.42], near: [1.25, 1.08], within: [0.35, 0.6] };
 const eased = (much: number, [from, to]: readonly number[]): number => (much <= from ? much : to - (to - from) * Math.exp(-(much - from) / (to - from)));
 /** How far off the gas of a picture round you is, on the whole. */
 const depths = new WeakMap<readonly Tile[], number>();
@@ -482,7 +483,8 @@ function asFrom(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: num
   Object.assign(last, { c, tiles, x: c.x, y: c.y, z: c.z, fx: c.fx, fy: c.fy, fz: c.fz, ex, ey, ez, as: bentAs(c, tiles, ex, ey, ez) });
   return last.as as unknown as From;
 }
-function bentAs(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): From {
+function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): From {
+  let c = at;
   if (tiles[0].plane === 0) {
     const [dx, dy, dz] = [c.x - ex, c.y - ey, c.z - ez];
     const off = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -491,8 +493,15 @@ function bentAs(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: num
     const by = (eased(off / deep, BENDS.within) * deep) / off;
     return { ...c, x: ex + dx * by, y: ey + dy * by, z: ez + dz * by };
   }
-  // (From outside: the cloud turned under your eye, so far as you have gone round it more than that.)
-  const [p, q] = [Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z), Math.sqrt(ex * ex + ey * ey + ez * ez)];
+  let p = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
+  const q = Math.sqrt(ex * ex + ey * ey + ez * ez);
+  const [far, least] = BENDS.near;
+  if (p < far && p > 1e-6) {
+    const as = least + (far - least) * Math.exp((p - far) / (far - least));
+    c = { ...c, x: (c.x * as) / p, y: (c.y * as) / p, z: (c.z * as) / p, focal: (c.focal * as) / p };
+    p = as;
+  }
+  // (The cloud turned under your eye, so far as you have gone round it more than that.)
   const round = Math.acos(Math.max(-1, Math.min(1, (c.x * ex + c.y * ey + c.z * ez) / Math.max(1e-9, p * q))));
   if (!(round > BENDS.aside[0])) return c;
   let [nx, ny, nz] = [c.y * ez - c.z * ey, c.z * ex - c.x * ez, c.x * ey - c.y * ex];
