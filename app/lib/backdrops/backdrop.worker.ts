@@ -4,6 +4,7 @@ import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
+import { openAll, type JourneyKey } from './journey-key';
 import type { Values } from './knobs';
 
 /**
@@ -21,7 +22,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** THE JOURNEY's key (`./journey-key.ts`), only when the address has it. */ journey?: JourneyKey }
   | {
       type: 'step';
       steps: number;
@@ -107,6 +108,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         canvas = message.canvas;
         context = canvas.getContext('2d');
       }
+      if (message.journey !== undefined) openAll();
       const was = engine;
       engine = ENGINES[message.engine] ?? null;
       if (engine === null || canvas === null || context === null) throw new Error(`no background "${message.engine}" here`);
