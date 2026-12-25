@@ -519,6 +519,7 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
     const { power } = lamps[l];
     const own = strong.indexOf(l) * m ** 3;
     const give = HARD.gives * power * strips(kelvin + 700);
+    // (A guest's light strips gas too, for a bare heart is the hottest thing there is: what is torn already glows by it. The skin of a cold wall doesn't: `falls` is counted by the block's own strong suns alone.)
     // (A guest's hard light comes up out of nothing: while it has less to give than keeps gas stripped, it counts from what an unlit place has, -1. From 0 at once, the line where stripped gas ends beside it would jump.)
     const [low, lowPale] = l < own_ ? [0, 0] : [1 - Math.min(1, give / HARD.last), 1 - Math.min(1, (give * harder(kelvin)) / HARD.last)];
     yield* shineFrom(lamps[l], v, left, give, give * harder(kelvin), (at, sum, red, pale, r2, x, y, z) => {

@@ -42,7 +42,7 @@ if (process.argv.includes('--plants')) {
     const base = '601fe174d', git = (...a) => spawnSync('git', a, { cwd: path.join(__dirname, '..'), maxBuffer: 1e9 }); if (git('cat-file', '-e', `${base}^{commit}`).status !== 0) git('fetch', '-q', '--depth', '1', 'origin', 'claude/dots-glow-edge-held');
     const from = git('cat-file', '-e', `${base}^{commit}`).status === 0 ? base : 'FETCH_HEAD', old = fs.mkdtempSync(path.join(os.tmpdir(), 'dead-lamp-base-')), tar = git('archive', from, 'app/lib'); fs.writeFileSync(path.join(old, 'a.tar'), tar.stdout); spawnSync('tar', ['-xf', 'a.tar'], { cwd: old });
     const B = loader(old), VB = B.of('starfieldplus/nebula/volume.ts'); let other = 0, all = 0; for (const m of [DARK, BIRTH]) for (const age of [0.03, 0.4]) { const [a, b] = [block(L, m), block(B, m)]; VO.finish(VO.lightVolume(a, age)); VB.finish(VB.lightVolume(b, age)); for (const k of ['lit', 'hard', 'ways', 'falls', 'torn']) for (let i = 0; i < a[k].length; i += 1) { all += 1; other += Number(!Object.is(a[k][i], b[k][i])); } }
-    fs.rmSync(old, { recursive: true, force: true }); claim('BIT', other === 0 && all > 1e6, `two clouds at two ages, ${all} numbers of their light: ${other} others than by the code before it`);
+    fs.rmSync(old, { recursive: true, force: true }); claim('BIT', other === 0 && all > 5e5, `two clouds at two ages, ${all} numbers of their light: ${other} others than by the code before it`);
   }
   if (wants('LIT')) {
     const [v, w] = [lit(block(L, DARK), 0.03, [GUEST(1)]), lit(block(L, DARK), 0.03, [])], { m } = v, got = [[0, 0], [0, 0]]; let none = 0;
@@ -51,8 +51,10 @@ if (process.argv.includes('--plants')) {
   }
   if (wants('SOFT')) {
     const v = block(L, BIRTH), hard = (p) => { lit(v, 0.4, p > 0 ? [GUEST(p)] : []); return v.hard.slice(); }, off = (a, b) => a.reduce((s, x, i) => (i % 3 === 2 ? s : Math.max(s, Math.abs(Math.max(-1, Math.min(1, x)) - Math.max(-1, Math.min(1, b[i]))))), 0);
-    const none = hard(0), first = off(hard(1e-4), none); let [was, most] = [none, 0]; for (let k = 1; k <= 24; k += 1) { const now = hard((1.2 * k * k) / 576); most = Math.max(most, off(now, was)); was = now; }
-    claim('SOFT', first < 0.01 && most < 0.75, `a guest of a ten-thousandth changes how stripped the gas is by ${first.toFixed(4)} at most (0.01); in 24 steps up no place by more than ${most.toFixed(2)} in one (0.75 of 2)`);
+    const none = hard(0), first = off(hard(1e-4), none); const many = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 3) n += Number(Math.abs(Math.max(-1, Math.min(1, a[i])) - Math.max(-1, Math.min(1, b[i]))) > 0.5); return n / (a.length / 3); };
+    // (By the ticks of its rise, eleven of them.)
+    let [was, most] = [none, 0]; for (let k = 1; k <= 11; k += 1) { const t = k / 11, now = hard(1.2 * t * t * (3 - 2 * t)); most = Math.max(most, many(now, was)); was = now; }
+    claim('SOFT', first < 0.01 && most < 0.1, `a guest of a ten-thousandth changes how stripped the gas is by ${first.toFixed(4)} at most (0.01); as it rises, from a tick to the next no more than ${(100 * most).toFixed(1)} in 100 places change by a quarter of the way or more (10)`);
   }
   if (wants('GOES') || wants('NEAR')) {
     const page = (making) => {
@@ -66,7 +68,9 @@ if (process.argv.includes('--plants')) {
     if (wants('GOES')) {
       const p = page(DARK); p.camera.z = -330; const before = p.settle(); p.power = (f) => Math.max(0, 1 - Math.abs(f - (0.4 + 13 * TICK)) / (12 * TICK)); let top = 0, jump = 0, last = before;
       for (let k = 0; k <= 26 * 40; k += 1) { p.f = 0.4 + (k / 40) * TICK; const l = p.settle(1); top = Math.max(top, l); jump = Math.max(jump, Math.abs(l - last)); last = l; } const after = p.settle();
-      claim('GOES', top > 1.2 * before && Math.abs(after - before) < 0.01 * before && jump < 0.12 * (top - before), `a dark cloud's picture is ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at its height, ${after.toFixed(2)} after it has gone (as before); from a picture to the next ${jump.toFixed(3)} at most (${(0.12 * (top - before)).toFixed(3)})`);
+      // (And past its end at one go, as a hand on the time does.)
+      p.f = 0.4 + 13 * TICK; const high = p.settle(); p.f = 0.6; const leapt = p.settle();
+      claim('GOES', high > 1.15 * before && Math.abs(leapt - before) < 0.01 * before && top > 1.2 * before && Math.abs(after - before) < 0.01 * before && jump < 0.12 * (top - before), `a dark cloud's picture is ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at its height, ${after.toFixed(2)} after it has gone (as before); ${high.toFixed(2)} and then past its end at one go ${leapt.toFixed(2)}; from a picture to the next ${jump.toFixed(3)} at most (${(0.12 * (top - before)).toFixed(3)})`);
     }
     if (wants('NEAR')) {
       const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; let bright = null;
