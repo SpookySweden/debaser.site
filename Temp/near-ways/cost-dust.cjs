@@ -1,5 +1,5 @@
 /** What each part of the dust takes at rolls of the way in and out, by itself (the quick fifth and the middle of so many pictures, ms): node Temp/near-ways/cost-dust.cjs <case> [another tree] (WORLDS=1) */
-const { stand } = require('./kit.cjs'), [which, root] = process.argv.slice(2), T = stand(which, { w: 600, h: 323, root }), { g, who } = T, Du = T.K.at('starfieldplus/system-dust'), Sp = T.K.at('starfieldplus/dust-specks'), Pa = T.K.at('starfieldplus/dust-passing');
+const { stand } = require('./kit.cjs'), [which, root] = process.argv.slice(2), T = stand(which, { told: false, w: 600, h: 323, root }), { g, who } = T, Du = T.K.at('starfieldplus/system-dust'), Sp = T.K.at('starfieldplus/dust-specks'), Pa = T.K.at('starfieldplus/dust-passing');
 let on = false; const now = {}, took = {};
 const wrap = (M, name, mine = () => true) => { const was = M[name]; M[name] = (...a) => { if (!on || !mine(a)) return was(...a); const t = process.hrtime.bigint(), r = was(...a); now[name] = (now[name] ?? 0) + Number(process.hrtime.bigint() - t) / 1e6; return r; }; };
 wrap(Du, 'dustInto'); wrap(Du, 'layFaint', (a) => a[3].ink !== 0); wrap(Du, 'dustGrains'); wrap(Sp, 'dustSpecks'); wrap(Pa, 'dustPassing');
