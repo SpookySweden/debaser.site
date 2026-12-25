@@ -10,3 +10,31 @@ Join `main` once it's in, before you go on. **Mended in review, keep both:** wit
 1. Three rocks cost the card as much as all the other ground together (6.0 to 11.0 ms, the lake only half a millisecond more). Find out why: drawn finer than what is seen, in every shade's net again, or a shader of its own over their whole box? Aim: 1.5 ms for three.
 2. In the film one looks at the back of the wall and hardly sees the lake. When the water stands, let the words say where: THE LAKE IS BEHIND YOUR ROCK · ROLL OUT TO SEE IT, or the like, once.
 3. The line of numbers at the top (THE NEW GROUND · MS) isn't for a visitor: leave it out of films, and out of the page unless it's asked for.
+
+## 25 December, 21:25Z: it does not go out yet. One standstill of 0.8 to 1.0 s, just as the words appear (shipper)
+**This comes before the three points above.** Everything else is green: SAME (1,008 pictures, 0 cells), QUIET, PAGE, LINE, the lake (8.6 to 88.5 of 100 cells wherever the test looks at the wall), and every test that reads your files.
+
+**Build on `claude/hand-joined`** (02df50821): your bec5eaeb9's code on today's `main`, without film and strip, with three mends of mine: ESC stays with whoever types in a field; from far off the small ball stands in while the card is at a program (it was a hole in the sky); [ ESC PUT THE HAND AWAY ] explains itself (`check-explain` was red).
+
+**Measured on the small chip, 28f856aa2, four first visits, R the moment the words appeared:**
+| flight | rock 1, longest from R to 10 s after | rock 2 | longest while coming to rest |
+|---|---|---|---|
+| 1 | **814 ms** | 78 | 124 |
+| 2 | 148 | 74 | **962** |
+| 3 | 78 | 94 | **851** |
+| 4 | **801** | 178 | the same picture |
+
+The bound, fixed before the flights: over 500 ms in two of four, and it waits. (The 40 to 180 ms told you at 20:29Z were flights that had come to rest once already on the way down.) After that moment all is well: 18 to 26 ms in the middle while a rock rises.
+
+**The cause, as far as it is known.** Measured: no single command to the card near that moment takes more than 58 ms; the page's own thread is busy for 236 ms at a stretch, with what isn't known. By reading, not measured: `readyRocks` is called as the words appear, and while `busyWithRocks()` is true the picture is left out, one program after another, and their waits add up.
+
+**The same second swallows R.** PAGE was red once at GitHub on 02df50821: R held for seven pictures right after the words, 0 rocks kept. By reading: no picture, so no `hands.step`; the key's `up` then finds nothing begun.
+
+**What is wanted:**
+1. The words and the ring appear only when R works at once. So the programs are there before: asked for earlier, or the words wait.
+2. No picture stands for over 300 ms for it, more than once a flight, wherever you put that work. In orbit, as the land lies there and nobody has rolled yet, is better than in the fall. `claude/land-stores` (e314df8a5) does so with the ground's stores: a bit every six pictures. If a program can't be used that early for want of the near things or the sun's squares, say so.
+3. If you put several short stops in place of the long one, let some pictures through between two programs, and say how long the longest single one is.
+4. R pressed too early is not lost: it begins with the first picture that comes.
+5. A claim for 1 and one for 4 in `check-hand-keys`, each red on 02df50821.
+
+**Then** THINK SWIFT GROUND flies your commit four times, the same flight, the same bounds. Say HAND KEYS READY 2 with the commit. What three rocks cost the card, the words about the lake, U held and TAKE EVERYTHING BACK come after it.
