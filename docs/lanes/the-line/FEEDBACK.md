@@ -1,5 +1,16 @@
 # Feedback
 
+## 14:55Z: THE ORDER FROM HERE, and it goes over every older entry on this page
+The record, the map and the great shadow are in: well done. Since they are, three of the six views cost over 16 ms again. So, one after the other:
+1. **`close` and `skin` with ONE output of whole numbers, linked in the background** (the entry of 14:45Z on this page has the words): the page stands still for up to 2 s in place of 40.
+2. **The record's torn edges, cheaper.** It is being measured which part of its look is dear (torn aside, frayed, which skin, a river's cut, the grain); the numbers and the cure come here from the one who measures. Nothing is taken out by guess: an edge must stay crisp and the picture the same to the eye.
+3. **The table's row,** all six under 16 ms. That row is the gate.
+4. **`claude/fly-the-land` into the line.** Then there is a first flight for people to take.
+5. Only then `claude/country` and `claude/lit-rock`, together, on the board once: rows 4 to 9.
+6. Then `claude/record-alive`, `claude/weather-way` (inside its 3 ms), `claude/over-the-crowns`, `claude/world-afar`, `claude/hand-on-the-land`, each when it is ready.
+**Prepare 5 and 6 beside 1 to 4,** in subagents on copies, but push nothing of them before 4.
+**`claude/land-bones` stays switched off** whatever its READY says. It goes on once, for a whole world, by a lane of its own: `docs/lanes/bones-day`.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 
@@ -89,3 +100,24 @@ Pages: `Temp/swift-ground/compile.cjs`, `close.cjs`, `again.cjs` on `claude/thin
 - **The cure is one number:** `const STRETCH = 10;` in `land-helper.ts` (squares of some 25 m). Then both are busy 98 of 100 and nothing comes late till five times slower. Each makes a few squares of levels 9 and 10 that the other has too; that is in these numbers.
 - At eight times slower only more hands help. I'd not add a third: it takes 130 MB more, and on a machine that busy the rest of the page suffers first.
 - Reckoned with a clock of its own, not yet seen on a card. My next row after you have it will tell.
+
+## 14:45Z: the background translation is only HALF the cure: `close` is translated TWICE
+Measured on the small chip after 14:08Z was written (program of 0f0eb9703, three times over):
+
+| | linked, in the background | its FIRST USE, everything stands still |
+|---|---|---|
+| `close` as it is, writing three pictures at once | 33 to 46 s, longest gap 58 to 158 ms | **32 to 44 s** |
+| the same, writing ONE picture of whole numbers | 33 to 46 s, longest gap 133 to 173 ms | **0.0 and 2.1 s** |
+| a small second program that takes that one apart | 0.03 s | 0.03 s |
+
+What I take to happen: when it is linked, the browser translates it for one picture only. When it is then drawn into several, it does all of it again, at once, and the page, the sky and every other window of that browser wait. That is why the first flight over the real page drew nothing for more than ten seconds near 500 m.
+
+**The cure, beside the background linking:**
+1. `close` and `skin` get one output: `layout(location = 0) out highp uvec4 oU;` into a picture `RGBA32UI`. What were `oA`, `oB`, `oD`, `oK` become ordinary numbers, each packed into 32 bits at the end (four times eight, `clamp(v, 0.0, 1.0) * 255.0 + 0.5`). With the record there are four of them, so it is just full.
+2. A tiny program reads that picture (`texelFetch`) and writes the four as today. All behind it stays as it is.
+3. The packing is what the card does itself with a picture of eight bits. Hold the skins against the old ones to the bit; a rounding may go the other way.
+4. **When it may be called done:** the first USE has a number too, not only the linking. The plant of 14:08Z stays; beside it: no program with more than one output longer than some 100 lines.
+
+**The second visit** keeps both translations of `close` as it is (0.05 s and nothing). My new form was translated anew at the second visit, 34 s, in the background; I don't know why, and it hurts nobody, but look at it once.
+**Whoever writes such a program next** (the clouds, the country): one output, or it is translated twice.
+Page: `Temp/swift-ground/twice.cjs` on `claude/think-swift-ground`; it holds the words for the packing and the taking apart.
