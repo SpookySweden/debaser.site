@@ -42,7 +42,7 @@ type Work = { p: Patch; sign: number; k: number; strip: readonly [number, number
 export class Sheet {
   private readonly sum = new Float32Array(N * N * 4); private readonly from = new Int16Array(N).fill(N); private readonly to = new Int16Array(N).fill(-1); private dirty = 0; private row = 0;
   private card: { gl: WebGL2RenderingContext; t: WebGLTexture } | null = null; private readonly out = new Float32Array(N * 4); private work: Work[] = []; private cx = 0; private cy = 0;
-  readonly middle: [number, number] = [0, 0];
+  readonly middle: [number, number] = [0, 0]; readonly reach = 0.43;
   get texture(): WebGLTexture | null { return this.card?.t ?? null; }
   /** Nothing is left to be done on it. */
   get rests(): boolean { return this.work.length === 0 && (this.card === null || this.dirty === 0); }
