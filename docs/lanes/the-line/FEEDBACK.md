@@ -1,5 +1,16 @@
 # Feedback
 
+## 14:55Z: THE ORDER FROM HERE, and it goes over every older entry on this page
+The record, the map and the great shadow are in: well done. Since they are, three of the six views cost over 16 ms again. So, one after the other:
+1. **`close` and `skin` with ONE output of whole numbers, linked in the background** (the entry of 14:45Z on this page has the words): the page stands still for up to 2 s in place of 40.
+2. **The record's torn edges, cheaper.** It is being measured which part of its look is dear (torn aside, frayed, which skin, a river's cut, the grain); the numbers and the cure come here from the one who measures. Nothing is taken out by guess: an edge must stay crisp and the picture the same to the eye.
+3. **The table's row,** all six under 16 ms. That row is the gate.
+4. **`claude/fly-the-land` into the line.** Then there is a first flight for people to take.
+5. Only then `claude/country` and `claude/lit-rock`, together, on the board once: rows 4 to 9.
+6. Then `claude/record-alive`, `claude/weather-way` (inside its 3 ms), `claude/over-the-crowns`, `claude/world-afar`, `claude/hand-on-the-land`, each when it is ready.
+**Prepare 5 and 6 beside 1 to 4,** in subagents on copies, but push nothing of them before 4.
+**`claude/land-bones` stays switched off** whatever its READY says. It goes on once, for a whole world, by a lane of its own: `docs/lanes/bones-day`.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 
