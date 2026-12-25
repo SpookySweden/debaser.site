@@ -70,12 +70,34 @@ The owner is shown only the finished look, so films go into `docs/lanes/one-hole
 
 ### 14:07Z, on the two pictures, seen in full size
 - **`TURNS.png`:** right, the pieces can be followed and the disc is neater. But the ring has lost its body: left, its bright side is a broad glowing sweep and its far side stands full. Keep that fullness (more of the light in the third that is only the body, or the pieces broader) and have the pieces on top of it. It shall look richer than today's, not thinner.
-- **`GROWS.png`:** the growing is right, but on a still the dark at the left looks like a picture that ends there: straight, empty, without an edge of its own. It has to be SEEN as one immense hole: its edge curved in the whole view, the light behind it heaped and drawn out along that edge as `bent` has it for the small ones, and what falls in going redder and slower as it nears. All of it by the law that is there, nothing laid over.
+- **`GROWS.png`:** the growing is right, but on a still the dark at the left looks like a picture that ends there: straight, empty, without an edge of its own. It has to be SEEN as one immense hole: its edge straight, as `ONE-DARK` has it (struck here: "curved"), the light behind it heaped and drawn out along that edge as `bent` has it for the small ones, and what falls in going redder and slower as it nears. All of it by the law that is there, nothing laid over.
 - Where the last dark lies, seen from inside the map and from outside the whole, is being settled in `docs/lanes/life-of-the-shape`. Points 1, 2 and 4 don't wait for it; look into this file again before point 3.
 
 ### 14:10Z: THE WAY INTO THE DARK is missing in `GROWS.png`, and it is the best of the whole ending. Before point 3
 The measure is `BAND.png` beside this file; its look has its yes. What goes into the dark goes by stages: as it was, one last gold flare, drawn long, red, brown without light, blue points, then a silver edge that waves and bulges, and only behind it black. In `GROWS.png`, right, the dark has pushed the gold and the red out of the picture, and the silver edge is a few loose points: what is left is blue points beside a black field.
 - **The whole way stays in the picture as long as there is matter to go it**, from the first dark to the last island: gold and red to be seen at 49:36 and 50:12, as in `BAND.png`'s lowest row. The dark may grow only as far as the way still fits beside it; if it doesn't fit, the way gets narrower, never cut off, or the dark ends at 40 or 45 in 100.
-- **The edge is one crisp, living line of light**, with bulges where holes join; not loose points.
-- At 50:36 little is left to fall: there it may be nearly empty, but the edge is whole.
+- **No line at the edge** (struck here: an order for one line of light; the ending without lines has the yes). `BAND.png` is the measure for the stages, not for its line.
+- At 50:36 little is left to fall: there it may be nearly empty.
 Stills at 48:24, 49:36, 50:12, 50:36 beside `BAND.png`, in the resting and in the whole view, before any film.
+
+## 14:21Z, 25 December: point 3 in numbers. They stand over the ones in point 3, and `GROWS.png` is new
+**One width for the band and one place for the edge, the same for every view, and every stage stays in the picture:** as it was, gold, drawn long, red, brown, blue points, black. `GROWS.png`: left the resting view, right the whole one; 48:24, 49:36, 50:12, 50:36.
+- **The band:** `wide: 0.2` of the map's width once it has grown in, instead of `0.18 * edge` (`nowOf` in `mass-holes.ts`). Today it goes from 0.30 to 0.67 as the edge goes out. The resting picture shows only 0.30 of the map's width, so the band has never fitted into it.
+- **The edge:** `massMiddle = max(fallen(far, t), e + 0.5 - (0.28 + 0.145 * u))`, `u` from 0 to 1 while the edge `e` goes from 1.5 to 3.25.
+
+| | Resting: the edge stands at | the band ends at | (today's band alone) | Whole: the edge | the band ends at | (today's band alone) |
+|---|---|---|---|---|---|---|
+| 48:24 | outside, 9 off | 58 | (124) | 34 | 52 | (33) |
+| 49:36 | 9 | 76 | (163) | 39 | 57 | (44) |
+| 50:12 | 23 | 90 | (193) | 43 | 61 | (52) |
+| 50:36 | 25 | 92 | (225) | 43 | 61 | (60) |
+
+All in hundredths of the picture's width. In the resting view the dark comes in at about 49:10 and reaches a quarter of the picture: more doesn't fit beside the whole way, and the way comes first. In the whole view it could go to 60, but the edge must be one place for all views, so it doesn't. After 50:36 there is nothing left to fall, and the dark takes the rest.
+**What it costs the look:** in the whole view the band is narrower than now, 18 in 100 of the picture instead of 33 to 60. If it looks pressed together there, 0.22 with an end at 0.42 instead of 0.425 is the most the resting view bears.
+**Smooth the `max`** over about 5 seconds of the hour; between 47:30 and 47:48 the edge comes in quickly, and that may stay so.
+**Checks:** from 48:00 to 50:36 the edge never goes back on the picture. At 49:36 and 50:12, in both views, there are galaxies in the picture in each fifth of the band, the gold one included. The same galaxy is at the same stage at the same moment in both views. Break each once.
+**The edge has no line.** The owner's yes went to `NO-LINE.png`, which came after `BAND.png`: from `BAND.png` take the stages, not its silver line. A horizon gives no light. One sees the edge by the blue points lying thickest right at it, by its bulges where a hole joins, and by the black behind. If it reads too loosely, let more of the matter that went in lie there; never draw it.
+**The edge stays straight**, in the whole view too: everything falls by its way along the fall alone, and the map's and the whole's dates agree only so. What makes it one immense hole to the eye is not a curve but what happens beside it: things go redder and slower, and their light lies thickest right at it. It is bent only where a hole joins.
+
+### And THE BLOCK
+With `MASS.on` there is no heaviest hole (`coast.heaviest` is -1), so `darkDateAt` in `block-dark.ts` gives Infinity: off its first cut THE BLOCK would have no dark at all, and what no hole takes would stay. There it must take the map's own date for its place along the fall (`edgeDateAt` with `coast.side`), the same at every depth, because the edge is straight. Check: with `MASS.on`, a place at depth 0.2 has the same date as the one at depth 0 (`x` 0.5: 47:57). Break it once.
