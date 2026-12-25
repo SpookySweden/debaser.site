@@ -1,0 +1,43 @@
+/** THE NEAR WAYS' kit: the real engine, in the galaxy, beside the sun and at the hour of one of the three casts (`Temp/NEAR-WAYS/cast/`: young, middle, old). `stand(which, { near, plant, w, h })`. */
+const fs = require('node:fs'), path = require('node:path');
+const { load } = require('../SPARKLE/kit.cjs');
+const MINUTE = { young: 21, middle: 28, old: 42 }, CYCLE = 420, MINUTES = 60;
+function stand(which, { near = true, plant = null, w = 384, h = 216, detail = 'high' } = {}) {
+  const K = load(undefined, 'now', plant), { S, C, D, E } = K;
+  const N = K.at('starfieldplus/near-ways').NEAR_WAYS;
+  N.on = near;
+  const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), Fr = K.at('starfieldplus/framing'), L = K.at('starfieldplus/draw-lists');
+  const who = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'NEAR-WAYS', 'cast', `${which}.json`), 'utf8'));
+  globalThis.__debaserDriveSeen = {};
+  let now = C.CYCLE_EPOCH + (CYCLE + MINUTE[which] / 60) * MINUTES * 60_000, seed = 7;
+  S.CYCLICAL_CLOCK.now = () => now;
+  const values = { ...K.at('cyclical/looks').OMEGA_DEFAULT, minutes: MINUTES, detail, cell: 4 };
+  const env = { w, h, pointer: null, solids: [], random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296), ground: E.pixel(0, 0, 0), still: false };
+  // The clouds' helper in this same thread, answering between two pictures.
+  const HL = K.at('starfieldplus/nebula/helper'), said = [], heard = []; let it = null, hand = null;
+  HL.nebulaThread.start = () => { hand = HL.makeHelper((m) => heard.push(m), () => Number(process.hrtime.bigint()) / 1e6); return (it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => said.push(structuredClone(m)), terminate: () => { said.length = 0; it = null; } }); };
+  const pump = () => { while (said.length > 0) hand.take(said.shift()); while (hand !== null && hand.more()) hand.goOn(); while (heard.length > 0 && it !== null) it.onmessage?.({ data: heard.shift() }); };
+  const pixels = new Uint32Array(w * h);
+  const state = D.omegaEngine.init(env, values);
+  D.omegaEngine.step(state, values, env);
+  D.dive(state, who.dot, values, env);
+  for (let k = 0; k < 2000 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, values, env);
+  if (state.rung !== 'galaxy') throw new Error('never in the galaxy');
+  const g = state.galaxy, gv = () => D.galaxyValues(state, values);
+  const T = {
+    K, N, St, Wh, Fr, D, g, gv, who, env, pixels, state, values, w, h,
+    draw() { pixels.fill(0); D.omegaEngine.render(state, values, pixels, K.palette, env); pump(); },
+    /** `n` steps of a sixtieth, a picture at every `each`th; `see` after each step. */
+    go(n, each = 2, see = null) { for (let k = 0; k < n; k += 1) { now += 1000 / 60; D.omegaEngine.step(state, values, env); if (k % each === each - 1 || k === n - 1) T.draw(); if (see !== null) see(k); } },
+    act: (name) => D.omegaEngine.action(state, name, values, env),
+    /** Where a body of a sun's is on the last picture. */
+    spot(sun, planet) { const s = L.scratch; for (let k = 0; k < L.drawnLast.is; k += 1) if (s.system[k] === sun && ((planet < 0 && s.kind[k] === 0) || (planet >= 0 && s.kind[k] === 1 && (s.which[k] - 1) % 16 === planet))) return { x: s.sx[k], y: s.sy[k], r: s.rad[k], depth: s.depth[k] }; return null; },
+    point(p) { env.pointer = p === null ? null : { x: Math.max(2, Math.min(w - 3, p.x)), y: Math.max(2, Math.min(h - 3, p.y)), down: false }; },
+    /** The camera from a world, and from its sun: how far. */
+    away(sun, planet) { const v = { ...g.visit, system: sun, planet, ox: 0, oy: 0, oz: 0, way: {} }; delete v.spot; delete v.heart; const p = Wh.visitTarget(g, v, { x: 0, y: 0, z: 0 }), c = g.camera; return { d: Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z), v: [c.x - p.x, c.y - p.y, c.z - p.z], f: [c.fx, c.fy, c.fz] }; },
+    /** At a sun, its whole system before one, at rest. */
+    atSun(sun, zoom = 1) { St.goTo(g, sun, gv()); for (let q = 0; q < 700 && g.visit.arrive < 1; q += 60) T.go(60, 60); Object.assign(g.visit, { zoom, shown: zoom }); T.go(20, 4); },
+  };
+  return T;
+}
+module.exports = { stand };

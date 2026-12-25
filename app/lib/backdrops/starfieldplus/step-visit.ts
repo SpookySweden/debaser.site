@@ -17,6 +17,8 @@ import {
   TERRAIN_FLOOR, angleOf, newBasis, placeFromTerrain, planetTurn, slowing, sunOver, terrainCanFollow, terrainStep, toPlanet,
 } from './step-ground';
 import { rideOrbit } from './storms';
+import { nearly } from './near-ways';
+import { flyToWorld, standOnWay, turnOnWay, wayTurns } from './world-way';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, orbitAt, projectNear,
   rulerAt, stretched, turnToward, visitAt, visitTarget,
@@ -41,7 +43,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     // (OMEGA: held and not moved, nothing turns. Come to from over a sun the view may look steeper than a hand may tip it, and a mere press threw it 7 degrees.)
     if (dy !== 0 || !state.features.omega) visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
     letEyeGo(visit);
-  } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
+  } else if (wayTurns(visit)) turnOnWay(state, visit, env.still === true);
+  else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
   else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
     visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck) * (state.turns ?? 1);
@@ -119,8 +122,10 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   if (k >= 1 && visit.heart?.truly !== undefined) [camera.x, camera.y, camera.z] = [target.x - fx * distance, target.y - fy * distance, target.z - fz * distance];
   if (k < 1 && state.features.omega) {
     if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
+    else if (visit.planet >= 0 && nearly('way') && !state.rushing) flyToWorld(state, visit, camera, target, [fx, fy, fz], distance);
     else if (visit.planet >= 0) roundSun(state, visit, camera, target, fx, fy, fz, distance);
   }
+  if (k >= 1 && visit.way !== undefined) standOnWay(state, visit, camera, target, distance);
   // (One held back on its way comes in by that same way to the last: put there as its time was up, it leapt the rest.)
   const held = WAYS.get(visit);
   const landing = k >= 1 && !there && held !== undefined && (held.slowed || held.onward);
