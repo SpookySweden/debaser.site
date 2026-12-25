@@ -297,21 +297,20 @@ export type Begun = { n: number; u: number; amp: number; free: boolean; dim: [nu
 /** `free`: the claims' planted fault, the free waves let into the block. `alone`: the block's own only (`at[1]`; `at[0]` is empty), for whoever stays within it (`under-hairs.ts`): a small part of the work. */
 export function makeRipples(cycle: Cycle & HolePlaces, { free = false, alone = false } = {}): Ripples {
   if (alone) {
-    const { u, n } = cycle;
-    const { cr, ci, c3, amp } = blockFine(cycle);
+    const { amp, c3, cr, ci } = ownWaves(cycle);
     fft3(cr, ci, ...c3, true);
-    return { n, u, amp, at: [new Float32Array(0), fromBack(cr)] };
+    return { n: cycle.n, u: cycle.u, amp, at: [new Float32Array(0), fromBack(cr)] };
   }
   return endRipples(beginRipples(cycle, free));
 }
 /** C: the block's waves, and the finer ones it was made without. */
-function blockFine(cycle: Cycle & HolePlaces): { cr: Float64Array; ci: Float64Array; c3: [number, number, number]; dim: [number, number, number]; amp: number } {
+function ownWaves(cycle: Cycle & HolePlaces): { dim: [number, number, number]; amp: number; c3: [number, number, number]; cr: Float64Array; ci: Float64Array } {
   const [, C] = LATTICES;
   const block = blockWaves(cycle);
   const c3 = [C.dim[0], C.dim[1], C.dim[2]] as [number, number, number];
   const [cr, ci] = into(block.re, block.im, block.dim, c3, BLOCK_SIZE, () => 1);
   deal(cr, ci, c3, BLOCK_SIZE, hash(CYCLICAL_SEED, 47, cycle.u, cycle.n, 3), (k2) => (1 - heldByBlock(k2)) * heldBy(k2, C.cell), Math.PI / C.cell);
-  return { cr, ci, c3, dim: block.dim, amp: block.amp };
+  return { dim: block.dim, amp: block.amp, c3, cr, ci };
 }
 /** (The block's grid begins at depth 0, the lattice at the block's back face, half the block before it.) */
 function fromBack(cr: Float64Array): Float32Array {
@@ -324,12 +323,12 @@ export function beginRipples(cycle: Cycle & HolePlaces, free: boolean): Begun {
   const [A] = LATTICES;
   const { u, n } = cycle;
   const seed = (k: number): number => hash(CYCLICAL_SEED, 47, u, n, k);
-  const { cr, ci, c3, ...block } = blockFine(cycle);
+  const { dim, amp, c3, cr, ci } = ownWaves(cycle);
   // The same as A can hold them, on the block's own grid, whose squares are A's.
   const whole = { re: Float64Array.from(cr), im: Float64Array.from(ci) };
-  const [hr, hi] = into(cr, ci, c3, block.dim, BLOCK_SIZE, (k2) => Math.sqrt(heldBy(k2, A.cell)));
+  const [hr, hi] = into(cr, ci, c3, dim, BLOCK_SIZE, (k2) => Math.sqrt(heldBy(k2, A.cell)));
   fft3(cr, ci, ...c3, true);
-  fft3(hr, hi, ...block.dim, true);
+  fft3(hr, hi, ...dim, true);
   const c = fromBack(cr);
 
   // A: the free waves. The longest first, on half as many squares each way, bent to the block's.
@@ -356,10 +355,10 @@ export function beginRipples(cycle: Cycle & HolePlaces, free: boolean): Begun {
   // These by themselves are the first cloth.
   const [fr, fi] = [Float64Array.from(lr), Float64Array.from(li)];
   fft3(fr, fi, ...l3, true);
-  const [br, bi] = into(whole.re, whole.im, c3, block.dim, BLOCK_SIZE, (k2) => Math.sqrt(heldBy(k2, HALF.cell)));
-  fft3(br, bi, ...block.dim, true);
-  const coarse: Ripples = { n, u, amp: block.amp, at: [laidOver(fr, br, block.dim, HALF, free), c] };
-  return { n, u, amp: block.amp, free, dim: block.dim, whole, own: hr, long: { re: lr, im: li }, c, seed, coarse };
+  const [br, bi] = into(whole.re, whole.im, c3, dim, BLOCK_SIZE, (k2) => Math.sqrt(heldBy(k2, HALF.cell)));
+  fft3(br, bi, ...dim, true);
+  const coarse: Ripples = { n, u, amp, at: [laidOver(fr, br, dim, HALF, free), c] };
+  return { n, u, amp, free, dim, whole, own: hr, long: { re: lr, im: li }, c, seed, coarse };
 }
 /** The rest. */
 export function endRipples({ n, u, amp, free, dim, whole, own: hr, long: { re: lr, im: li }, c, seed }: Begun): Ripples {

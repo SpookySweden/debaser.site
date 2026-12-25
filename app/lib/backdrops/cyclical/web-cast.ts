@@ -276,7 +276,7 @@ export function newCaster(): Caster {
   }
 
   /** One laying of points told to the kernel. `on`: over what lies there already. */
-  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], /** The web itself; a finer run as matter; or points with an ink of their own, over what lies there already. */ strand: 'web' | 'fine' | 'thread', measure = 1, lone = 0): void {
+  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], /** The web itself; a finer run as matter; or points with an ink of their own, over what lies there already. */ strand: 'web' | 'fine' | 'thread', measure = 1, /** (`LONE`; 0: as warm as it is.) */ lone = 0): void {
     fadesOf(look);
     const F = new Float32Array(memory.buffer);
     const I = new Int32Array(memory.buffer);
