@@ -28,7 +28,7 @@ export function livingOf(w: World): number {
     if (GREENS.has(kind)) green += count[kind];
   }
   const thawed = count[BIOME.DEEP] + count[BIOME.SEA] + count[BIOME.SHELF];
-  const land = all - thawed - count[BIOME.SEA_ICE] - count[BIOME.OLD_ICE] - count[BIOME.DUST_ICE];
+  const land = all - thawed - count[BIOME.SEA_ICE] - count[BIOME.OLD_ICE] - count[BIOME.DUST_ICE] - count[BIOME.DARK_ICE];
   return (green + thawed * (land < NO_LAND * all ? 1 : green / land)) / all;
 }
 

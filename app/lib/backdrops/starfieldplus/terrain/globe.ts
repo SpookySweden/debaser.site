@@ -1259,7 +1259,7 @@ const ICE_FALLS = 0.125;
 /** The sun's height (sine) from which level ice is lit as by day (whole at twice that). */
 const ICE_DUSK = 0.09;
 const COLD_OF = new Uint8Array(256);
-for (const b of [BIOME.SNOW, BIOME.ICE, BIOME.SEA_ICE, BIOME.OLD_ICE, BIOME.DUST_ICE]) COLD_OF[b] = COLD_OF[b + BIOMES] = 1;
+for (const b of [BIOME.SNOW, BIOME.ICE, BIOME.SEA_ICE, BIOME.OLD_ICE, BIOME.DUST_ICE, BIOME.DARK_ICE]) COLD_OF[b] = COLD_OF[b + BIOMES] = 1;
 /** Round eight: snow and ice, where its few dark stones lie. */
 const LOOSE_OF = new Uint8Array(256);
 for (const b of [BIOME.SNOW, BIOME.ICE]) LOOSE_OF[b] = LOOSE_OF[b + BIOMES] = 1;
@@ -1370,7 +1370,7 @@ const iceTorn = (tv: number, t: IceTear, face: number, a: number, b: number, x: 
 const iceTone = (tv: number): number => (tv < 1 ? tv : tv < 1.7 ? 1 + (tv - 1) / 0.7 : tv < 2.3 ? 2 + (tv - 1.7) / 0.6 : 3 + tv - 2.3);
 /** ...and its inks for that. */
 const stepIce = (pal: Uint32Array): void => {
-  for (const k of [BIOME.SEA_ICE, BIOME.OLD_ICE, BIOME.DUST_ICE].flatMap((b) => [b * TONES, (b + BIOMES) * TONES])) {
+  for (const k of [BIOME.SEA_ICE, BIOME.OLD_ICE, BIOME.DUST_ICE, BIOME.DARK_ICE].flatMap((b) => [b * TONES, (b + BIOMES) * TONES])) {
     pal[k + 3] = pal[k + 2];
     pal[k + 2] = mix(pal[k + 1], pal[k + 2], 0.5);
   }
@@ -3099,7 +3099,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
       // (Grown land: a river's own sample too, for its bank's sake: with none there the cells beside the water took the kind's plain ink, a fringe of bright dots.)
       if (read && graded && !plainInk && (SEA_OF[biome] === 0 || (GROWN.rain && sH[s] > 0))) sHued[s] = shareAt(hue, sH[s], mu);
-      sBiome[s] = read ? (sHued[s] > 0.5 ? biome + BIOMES : biome) : graded && !plainInk && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > gb ? biome + BIOMES : biome;
+      // (CLIMATE FIRST: where a graded world's own colour begins is a border, not dots: they strewed a cold desert with pink.)
+      sBiome[s] = read ? (sHued[s] > 0.5 ? biome + BIOMES : biome) : graded && !plainInk && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > (w.first !== undefined ? 0.5 : gb) ? biome + BIOMES : biome;
       if (read && sHued[s] > 0.5) sUnder[s] = biomeUnder(sUnder[s]);
       if (crisp > 0 || read) sSteep[s] = steepAt;
     }
