@@ -10,7 +10,7 @@ Measured on 25 December: times on GitHub's free computers (4 processors, four un
 
 `Temp/check-land-for-all-hours.cjs` (LENGTHS) holds this: it goes red if one of six of those files (not `book.ts` itself, whose word "minutes" is only in notes) is told how long a universe lasts.
 
-**One use of it, later:** hour-universe `n` is the one the short setting showed when its count stood at `n`. From about number 3,000 on, 104 days from now, each hour's universe has been a short one before. Its choice (2 KB) can be kept and used again: that saves the 2 to 2.5 minutes of choosing, if the light on that bank is asked anew.
+**One use of it, later:** hour-universe `n` is the one the short setting showed when its count stood at `n`. From about number 3,000 on, 104 days from now, each hour's universe has been a short one before. Its choice (2 KB) can be kept and used again: that saves the 3 to 5 minutes of choosing, if the light on that bank is asked anew.
 
 ## How long a sun shines
 No galaxy burns before about 0.27 of its universe's life, and all are gone by 0.85. **So at best somebody can stand by day on a prepared world for 26 to 32 minutes of 60, and 4 to 5.3 of 10.** Each entry says from when till when (`from`, `until`). A short universe's world must have a sun that shines 150 seconds or more (a flight there, a fall, a look round: my reckoning, not measured on the page), and the mark should go 150 seconds before `until`.
@@ -18,7 +18,7 @@ No galaxy burns before about 0.27 of its universe's life, and all are gone by 0.
 ## What one world costs
 | | time | size |
 |---|---|---|
-| Choosing | 2.0 to 2.5 min | 2 KB |
+| Choosing, by kinds (24 universes) | 172 to 309 s, 232 in the middle | 2 KB for the one taken |
 | Making, all of it | 3.6 to 4.6 min | 10.6 to 10.7 MB |
 | ...of that, till one sees ball and map (FIRST) | not told apart on those computers yet | 0.6 to 0.8 MB |
 | Lean: the way straight down, the finest land only at the bank (8 MB at the most) | not timed on a fresh computer | 6.2 and 7.0 MB (501 and 3010) |
@@ -28,12 +28,12 @@ No galaxy burns before about 0.27 of its universe's life, and all are gone by 0.
 ## A day of them
 | | how many | computer time | on the disk |
 |---|---|---|---|
-| 60 minutes, whole | 24 | some 2.8 h | 0.26 GB |
-| 10 minutes, whole | 144 | some 17 h | 1.5 GB |
-| 10 minutes, lean | 144 | under 17 h, how far isn't measured | some 1 GB (from two worlds) |
-| 10 minutes, FIRST alone | 144 | under 17 h, how far isn't measured | 0.1 GB |
+| 60 minutes, whole | 24 | some 3.2 h | 0.26 GB |
+| 10 minutes, whole | 144 | some 19 h | 1.5 GB |
+| 10 minutes, lean | 144 | under 19 h, how far isn't measured | some 1 GB (from two worlds) |
+| 10 minutes, FIRST alone | 144 | under 19 h, how far isn't measured | 0.1 GB |
 
-With 16 computers at a time 17 hours of work are a little over one hour on the clock, if all 16 are free.
+With 16 computers at a time 19 hours of work are some 70 minutes on the clock, if all 16 are free.
 
 ## What I recommend
 1. **60 minutes: whole.**
@@ -48,6 +48,11 @@ The site makes every World with one number for all galaxies, so land hangs on th
 - no land twice within 24 universes, 144 for the short ones;
 - no kind twice running where another has a good bank there;
 - of 24 no more than ten seas and at least four deserts, the rest green.
+
+**The day as dealt, 501 to 524:** 24 lands, no kind twice running.
+- 7 seas: 501, 503, 506, 513, 516, 518, 523
+- 9 deserts: 502, 504, 508, 510, 512, 515, 520, 522, 524
+- 8 green: 505, 507, 509, 511, 514, 517, 519, 521
 
 **Why the first dealing had 19 seas and no desert: the skyline was its first merit.** Deserts had suns and rivers enough, but the best tops of the six I asked stand 1.2 to 2.1 degrees over the middle, and four of five sea worlds had 3.8 to 6.7. Now a plain counts as much as a range: how far one sees, and how low the skyline lies.
 
