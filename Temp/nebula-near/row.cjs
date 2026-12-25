@@ -7,7 +7,7 @@
 const { spawn } = require('node:child_process'), { createHash } = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { ride, truthOf } = require('./ride.cjs'), { ROOT } = require('../nebula-body/world.cjs'), { png } = require('../NEBULAE/png.cjs');
 const [what, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
-const [n0, n1] = (opt.rolls ?? '27-38').split('-').map(Number), [W, H] = [600, 323], way = { told: '0', ...(opt.every ? { every: opt.every } : {}), ...(opt.cloud ? { cloud: opt.cloud } : {}), ...(opt.galaxy ? { galaxy: opt.galaxy } : {}), ...(opt.kind ? { kind: opt.kind } : {}), ...(opt.stop ? { stop: opt.stop } : {}) };
+const [n0, n1] = (opt.rolls ?? '27-38').split('-').map(Number), [W, H] = [600, 323], way = { told: '0', ...(opt.every ? { every: opt.every } : {}), ...(opt.cloud ? { cloud: opt.cloud } : {}), ...(opt.galaxy ? { galaxy: opt.galaxy } : {}), ...(opt.kind ? { kind: opt.kind } : {}), ...(opt.stop ? { stop: opt.stop } : {}), ...(opt.rest ? { rest: opt.rest, rests: 3 } : {}) };
 const ways = createHash('sha256').update(JSON.stringify([way, ...['march.ts', 'volume.ts', 'makers.ts', 'air.ts'].map((f) => fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/starfieldplus/nebula', f), 'utf8'))])).digest('hex').slice(0, 8);
 const OUT = path.join(ROOT, 'Temp', 'shots', 'near'), DIR = opt.truths ?? path.join(OUT, `truth-${ways}`);
 /** What a picture is by blocks, its fine edges and its red (shares of the cells). */
@@ -38,7 +38,7 @@ if (what === 'truth' && opt.part === undefined) {
   const rows = [], film = [];
   let was = null, from = Date.now();
   const took = [];
-  ride({ ...way, met: opt.met ?? 'near,inside', ...(opt.slow ? { slow: opt.slow } : {}), ...(opt.tree ? { tree: path.resolve(opt.tree) } : {}), swaps: opt.cure ? require(path.resolve(opt.cure)) : [], clock: (ms) => took.push(ms) }, (p, i) => {
+  ride({ ...way, thin: opt.thin ?? 5, ...(opt.last ? { rolls: opt.last } : {}), met: opt.met ?? 'near,inside', ...(opt.slow ? { slow: opt.slow } : {}), ...(opt.tree ? { tree: path.resolve(opt.tree) } : {}), swaps: opt.cure ? require(path.resolve(opt.cure)) : [], clock: (ms) => took.push(ms) }, (p, i) => {
     const f = path.join(DIR, `${i.n}.px`);
     if (!fs.existsSync(f)) return;
     const eye = p.eyeAt(), its = JSON.parse(fs.readFileSync(path.join(DIR, `${i.n}.json`), 'utf8')), px = Uint32Array.from(p.px, (q) => ((q & 0xffffff) === 0 ? p.env.ground : q)), [a, b] = [told(px), told(read(f))];

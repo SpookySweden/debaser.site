@@ -1,6 +1,6 @@
 /*
  * THE RIDE, WITHOUT A BROWSER: the page's own engine, rolled into a cloud by the wheel with the pointer on it, a still for every roll; the same moment, galaxy, cloud and sun as `Temp/WAYS/ride.cjs` (claude/the-ways-survey) `nebula-birth` and `nebula`. The helper's work is counted at the laptop's pace, by a counted clock, so two versions are met by the same pictures.
- *   node Temp/nebula-near/ride.cjs <out folder> name=today|new [met=near,inside] [kind=birth|dark] [cloud=<seed>|nth] [galaxy=0] [size=600x323] [rolls=60] [aim=sun|cloud] [rest=1.4] [stop=0.35 (ends once so near)] [every=8 (no rests: a roll every so many pictures)] [cure=<file with swaps>] [slow=1] [road=1 (the wheel's aim at a cloud on)] [dark=1] [hold=1 (from 8 of its sizes on the pointer rests on it)] [blind=1 (no cloud is looked at: only the way)] [from=3] [to=0]
+ *   node Temp/nebula-near/ride.cjs <out folder> name=today|new [met=near,inside] [kind=birth|dark] [cloud=<seed>|nth] [galaxy=0] [size=600x323] [rolls=60] [aim=sun|cloud] [rest=1.4] [rests=20 (only from so near on)] [stop=0.35 (ends once so near)] [every=8 (no rests: a roll every so many pictures)] [cure=<file with swaps>] [slow=1] [road=1 (the wheel's aim at a cloud on)] [dark=1] [hold=1 (from 8 of its sizes on the pointer rests on it)] [blind=1 (no cloud is looked at: only the way)] [from=3] [to=0]
  *   (`cure`: a file that gives `[file ending, text, text instead]`, `world.cjs`: a planted fault.)
  * `truth=30,31`: beside those rolls what they should be.
  * Writes <name>.ride.json (each still: how far off, what the clouds did) and <name>.ride.rgb; `ride-look.cjs` lays several side by side and counts.
@@ -21,7 +21,7 @@ function ride(opt, see, each = null) {
   // (What the laptop's helper takes, as `nebula-body/film.cjs` `lag=laptop`.)
   const line = [];
   let hand = null;
-  const lagOf = (m) => slow * (m.stage === true ? m.frames[0].w * m.frames[0].h * 3.2e-5 : m.parts.length === 0 ? 0.1 : m.air === 'soft' ? 1.8 : m.air === true ? 3 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w / 480) ** 2);
+  const lagOf = (m) => slow * (m.fires !== undefined ? m.fires.at.length * m.fires.k ** 2 * 6.8e-5 : m.stage === true ? m.frames[0].w * m.frames[0].h * 3.2e-5 : m.parts.length === 0 ? 0.1 : m.air === 'soft' ? 1.8 : m.air === true ? 3 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w / 480) ** 2);
   H.nebulaThread.start = () => {
     let ticks = 0;
     const answers = [], helper = H.makeHelper((m) => answers.push(m), () => (ticks += 0.02));
@@ -32,8 +32,8 @@ function ride(opt, see, each = null) {
       if (m.type === 'hush') { helper.take(m); return; }
       if (m.type === 'look') p.inks = m.inks;
       if (opt.blind === '1' && m.type !== 'deal') return;
-      if (opt.watch !== undefined) console.log(`   ${(clock.ms / 1000).toFixed(2)} s: asked ${m.type}${m.stage ? ' stage' : ''}${m.air ? ` air ${m.air}` : ''}${m.frames?.length > 1 ? ` sky ${m.frames.length}` : ''} ${m.frames?.[0]?.w ?? ''}${m.patient ? ' patient' : ''} ${m.parts?.[0]?.block.name ?? ''}, ${m.type === 'look' ? lagOf(m).toFixed(1) : 0} s; ${line.length} before it`);
-      line.push({ patient: m.patient === true, left: m.type === 'look' ? lagOf(m) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
+      if (opt.watch !== undefined) console.log(`   ${(clock.ms / 1000).toFixed(2)} s: asked ${m.type}${m.fires ? ` fires ${m.fires.at.length}` : m.stage ? ' stage' : ''}${m.air ? ` air ${m.air}` : ''}${m.frames?.length > 1 ? ` sky ${m.frames.length}` : ''} ${m.frames?.[0]?.w ?? ''}${m.patient ? ' patient' : ''} ${m.parts?.[0]?.block.name ?? ''}, ${m.type === 'look' ? lagOf(m).toFixed(1) : 0} s; ${line.length} before it`);
+      line.push({ patient: m.patient === true, fires: m.fires !== undefined, left: m.type === 'look' ? lagOf(m) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
     } };
     return it;
   };
@@ -50,7 +50,7 @@ function ride(opt, see, each = null) {
   const frame = () => {
     step();
     for (let time = 1 / 60; line.length > 0; ) {
-      const job = line.find((q) => !q.patient) ?? line[0], spent = Math.min(time, job.left);
+      const job = line.find((q) => !q.patient) ?? line.find((q) => q.fires) ?? line[0], spent = Math.min(time, job.left);
       job.left -= spent;
       time -= spent;
       if (job.left > 1e-9) break;
@@ -58,7 +58,9 @@ function ride(opt, see, each = null) {
       job.go();
     }
     hand?.();
-    if (opt.blind !== '1' || (count += 1) % 12 === 0) {
+    // (`thin=5`: farther off than so many of its sizes only every sixth picture is drawn: the way is the same, and the ride three times as quick.)
+    const far = opt.thin !== undefined && (p.it === undefined || p.cell(p.it).off > p.it.size * Number(opt.thin));
+    if ((opt.blind !== '1' && !far) || (count += 1) % (opt.blind === '1' ? 12 : 6) === 0) {
       const from = process.hrtime.bigint();
       draw();
       opt.clock?.(Number(process.hrtime.bigint() - from) / 1e6);
@@ -123,7 +125,7 @@ function ride(opt, see, each = null) {
     if (p.meant === undefined && (kind === 'birth' && opt.aim !== 'cloud' ? v0?.system !== heart || v0.shown > 3 : c.off > it.size * 0.35)) point(aim());
     O.omegaEngine.action(state, 'wheel-in', v, env);
     if (every > 0) for (let k = 0; k < every; k += 1) frame();
-    else { for (let k = 0; k < 156 && (k < 13 || (g.visit !== null && (Math.abs(Math.log(g.visit.shown / g.visit.zoom)) >= 0.02 || g.visit.arrive < 1))); k += 1) frame(); for (let k = 0; k < (c.off > it.size * 20 ? 0 : rest * 60); k += 1) frame(); }
+    else { for (let k = 0; k < 156 && (k < 13 || (g.visit !== null && (Math.abs(Math.log(g.visit.shown / g.visit.zoom)) >= 0.02 || g.visit.arrive < 1))); k += 1) frame(); for (let k = 0; k < (c.off > it.size * Number(opt.rests ?? 20) ? 0 : rest * 60); k += 1) frame(); }
     see(p, info(n));
   }
   if (opt.out !== undefined) for (let n = 1; n <= Number(opt.out); n += 1) { O.omegaEngine.action(state, 'wheel-out', v, env); for (let k = 0; k < (every || 60); k += 1) frame(); see(p, { ...info(n + 100), way: 'out' }); }
