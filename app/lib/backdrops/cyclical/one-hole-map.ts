@@ -409,9 +409,11 @@ const likeInks = (): readonly [number, number, number] => inksNow(LIKE.id - 1);
 /** What each galaxy weighs (`weightOf`), once asked for. */
 const WEIGHS = new Float64Array(SAME.ids);
 const weighs = (id: number): number => (id >= SAME.ids ? weightOf(id) : WEIGHS[id] > 0 ? WEIGHS[id] : (WEIGHS[id] = weightOf(id)));
-/** The dots of one ring into `DOTS`: every galaxy it has taken not long ago, and those falling. */
-export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }: { hole: Hole; body: Body }): void {
+/** The dots of one ring into `DOTS`: every galaxy it has taken not long ago, and those falling. `copy`: of this one copy of it on a map that goes round, so many cells off, and what of it is off the picture is not worked out. */
+export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, body }: { hole: Hole; body: Body }, copy: { dx: number; dy: number } | null = null): void {
   const { f, flat } = ask;
+  const hole = copy === null ? given : { ...given, x: given.x + copy.dx, y: given.y + copy.dy };
+  const [ws, hs] = copy === null ? [ask.ws, ask.hs] : [0, 0];
   inksOf(ask);
   const meals = mealsOf(cycle);
   const seconds = ask.minutes * 60;
@@ -420,9 +422,9 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
   const [ux, uy] = [unit.x - zero.x, unit.y - zero.y];
   const past = RING.life + RING.longer + RING.lag * FALL + 7 / seconds;
   const reach = hole.r * 11;
-  if (hole.x < -reach - ask.ws || hole.x > ask.w + reach + ask.ws || hole.y < -reach - ask.hs || hole.y > ask.h + reach + ask.hs) return;
+  if (copy === null && (hole.x < -reach - ws || hole.x > ask.w + reach + ws || hole.y < -reach - hs || hole.y > ask.h + reach + hs)) return;
   // (Its disc well off the picture: only what is on its way in, or thrown out, can still be on it.)
-  const away = ask.ws === 0 && ask.hs === 0 ? Math.max(-hole.x, hole.x - ask.w, -hole.y, hole.y - ask.h) : 0;
+  const away = ws === 0 && hs === 0 ? Math.max(-hole.x, hole.x - ask.w, -hole.y, hole.y - ask.h) : 0;
   const wide = hole.r * 3.8 * roomAt(hole.r);
   // (As far as the ring goes across and up, by how it leans and how flat it is seen; its far half is lifted a little.)
   const { ax, ay, bx, by } = hole.plane;
@@ -445,7 +447,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
     const [at, who, beam] = [meals.at[k], meals.who[k], meals.beam[k]];
     placeOf(cycle, body, n, f, flat !== null);
     const home = ask.cell(AT.x, AT.y);
-    const own = { ...hole, feast, off, hx: home.x - hole.x, hy: home.y - hole.y };
+    const own = { ...hole, feast, off, hx: home.x + (copy?.dx ?? 0) - hole.x, hy: home.y + (copy?.dy ?? 0) - hole.y };
     const fell = fellOf(body, n, at.length);
     // (All of them go in one call, but those still giving way to their own stars.)
     Object.assign(LIKE, MEAL, { inks: likeInks, fall: FALL * seconds, beam: 0, comes: 1 });
@@ -659,11 +661,27 @@ export function layBehinds(pixels: Uint32Array, ask: HolesAsk, b: Behinds): void
   }
 }
 
+/** So many times as large as the picture the map is, from where each copy of a hole is worked out by itself. */
+export const NEAR_BY = 1.5;
 /** The holes and all that is theirs: of each what is behind it, its disc, what is before it; the smallest first. `ready`: lays a body's ring as it was made ahead (`mass-rings-helper.ts`), where it was. */
 export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: HolesAsk, shown: readonly Shown[], ready: ((id: number) => Later | null) | null = null): void {
   if (!ONE_HOLE.on) return;
   const { w, h } = ask;
   for (const one of [...shown].sort((a, b) => a.mass - b.mass)) {
+    // Near by, where the map is far larger than the picture: each copy of it by itself, for next to nothing of it is on the picture. (A galaxy may come from half a map away: those falling are asked for as far.)
+    if (ask.ws > w * NEAR_BY && ask.hs > h * NEAR_BY && one.rings.every(({ hole }) => hole.pull == null)) {
+      const { x, y, r } = one.discs[0];
+      eachWay(x, y, r * 11 + 0.55 * ask.ws, ask, (dx, dy) => {
+        DOTS.n = 0;
+        Object.assign(CLIP, { w, h });
+        for (const ring of one.rings) ringOf(cycle, ask, ring, { dx, dy });
+        CLIP.w = 0;
+        layDots(pixels, w, h, ask.ground, false);
+        layDiscs(pixels, w, h, one.discs.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy })), one.neck);
+        layDots(pixels, w, h, ask.ground, true);
+      });
+      continue;
+    }
     DOTS.n = 0;
     Object.assign(CLIP, ask.ws === 0 && ask.hs === 0 ? { w, h } : { w: 0, h: 0 });
     const later = ready === null ? null : ready(one.id);
