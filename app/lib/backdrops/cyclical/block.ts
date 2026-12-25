@@ -31,6 +31,10 @@ import { charted, fitBox, letGalaxyGo, SURVEY_ACTION, surveyEngine, surveying } 
  *   that is one, stays as it is and in the hand; what is let in comes up under it, where it has nothing (the sheet), slowly. WHAT IS LIT STAYS WHERE IT IS, IN ITS
  *   OWN COLOUR.
  *
+ * LETTING GO CHANGES NOTHING (`REST`; Luke, 2026-12-24, of the turning: "it does still need a lot of work to make sense"). Turning and resting are one picture:
+ * the room, in the light and with the depth it had under the hand. The cut is still made into a map (`takeCut`), for it answers what is pointed at and clicked,
+ * but it is not drawn: only when somebody goes in from it does the room give way to it.
+ *
  * NOTHING HOPS WITH ALL THE OTHERS (Luke saw at once, 2026-12-24, that dots popped). The helper is asked where each thing is and where it will be when it is
  * asked again; in between each goes its way (`onWay`), and the next answer (`coming`) begins where the last one ended.
  *
@@ -52,6 +56,8 @@ export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, eve
 export const DEPTH = { slow: 1.6, quick: 0.55, off: 0.1, there: 0.002, up: 1.2, down: 5 };
 /** The next answer is made ready in so many pictures. */
 const WARM = 48;
+/** Whether a turned block stays the room when the hand lets go; false: it folds into the cut, drawn as a map, with the room faint behind it. */
+export const REST = { room: true };
 /** The shares of the block's galaxies each DETAIL shows. */
 const SHARE: Record<Detail, number> = { high: 1, medium: 0.5, low: 0.25 };
 
@@ -349,9 +355,11 @@ function aimOf(b: Block, may: boolean): number {
 }
 /** The depth a step nearer to its measure, slowly. */
 function grow(b: Block, dt: number, may: boolean): void {
-  b.stirred = Math.min(1, Math.max(0, b.stirred + (Math.abs(b.spin) > 0.5 ? dt / DEPTH.up : -dt / DEPTH.down)));
+  // (In the room there is as much depth at rest as in the turn.)
+  const stirs = REST.room ? !flat(b) : Math.abs(b.spin) > 0.5;
+  b.stirred = Math.min(1, Math.max(0, b.stirred + (stirs ? dt / DEPTH.up : -dt / DEPTH.down)));
   // (The turn over, it only sinks to its rest, whatever is read of the picture meanwhile.)
-  const sinks = b.stirred > 0 && Math.abs(b.spin) <= 0.5;
+  const sinks = b.stirred > 0 && !stirs;
   const aim = sinks ? Math.min(b.cuts, aimOf(b, may)) : aimOf(b, may);
   const away = Math.log(aim / b.cuts);
   if (Math.abs(away) > DEPTH.off) b.growing = true;
@@ -430,6 +438,8 @@ function stepCut(state: OmegaState, b: Block, values: Values, env: EngineEnv, ch
   const { first } = cut;
   if (Math.abs(first.rails.f - f) > 2e-5 || first.rails.f < 0) advance(first.cycle, first.rails, f);
   if (!chart) {
+    // (Gone in from it: the room gives way to the cut's own picture.)
+    b.off = Math.max(0, b.off - 1 / TURN.leave);
     if (!surveying(state)) cut.entered = true;
     if (!turnable(f) && state.rung === 'cosmos' && !surveying(state)) {
       giveBack(b, state, values, env);
@@ -459,13 +469,14 @@ function stepCut(state: OmegaState, b: Block, values: Values, env: EngineEnv, ch
   }
   if (cut.leaving) return false;
   grow(b, stepOf(b), turnable(f));
-  b.off = Math.max(0, b.off - 1 / TURN.leave);
-  b.moving = Math.max(0, b.moving - TURN.moves);
-  if (b.off > 0) {
+  const go = goOf(cosmos.root);
+  const stays = REST.room && env.still !== true && turnable(f) && !go.gliding && !go.inward;
+  b.off = Math.min(1, Math.max(0, b.off + (stays ? 1 : -1) / TURN.leave));
+  b.moving = Math.min(1, Math.max(0, b.moving + (stays ? TURN.moves : -TURN.moves)));
+  if (b.off > 0 && !REST.room) {
     settleOn(b, cosmos);
     surveyEngine.step(state, values, { ...env, pointer: null, trail: undefined });
   } else {
-    const go = goOf(cosmos.root);
     const heard = slicedOf(b, cosmos);
     if (!go.gliding && !go.inward) {
       if (heard !== null && heard.f !== cut.fresh) {
@@ -523,7 +534,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   const away = !flat(b);
   const going = moved(b);
-  b.moving = Math.min(1, Math.max(0, b.moving + (going ? TURN.moves : -TURN.moves)));
+  b.moving = Math.min(1, Math.max(0, b.moving + (going || (REST.room && away) ? TURN.moves : -TURN.moves)));
   b.rested = away && !going ? b.rested + 1 : 0;
   b.off = Math.min(1, Math.max(0, b.off + (away || b.cut !== null ? 1 : -1) / TURN.leave));
   // (The old picture has gone under the room: the universe is put back.)
@@ -722,7 +733,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   if (charted(state) && !flat(b)) {
     if (name === 'wide') return act(state, b, BLOCK.map, values, env);
     // (On a cut that is a map, a roll goes in as on any map.)
-    if (ROLLS.has(name)) return b.cut !== null && !b.cut.leaving && b.off <= 0 ? surveyEngine.action?.(state, name, values, inChart(b, state, env)) : undefined;
+    if (ROLLS.has(name)) return b.cut !== null && !b.cut.leaving && (b.off <= 0 || REST.room) ? surveyEngine.action?.(state, name, values, inChart(b, state, env)) : undefined;
     const arrow = ARROWS[name];
     if (arrow !== undefined) {
       b.glide = { vx: arrow[0] * env.w * 0.012, vy: arrow[1] * env.w * 0.012 };
