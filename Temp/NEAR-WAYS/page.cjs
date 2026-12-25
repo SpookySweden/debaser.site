@@ -54,7 +54,7 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
   let sky = null;
   for (let n = 0; n < 80 && sky === null; n += 1) { for (const w of page.workers()) if (await w.evaluate(() => globalThis.__near !== undefined).catch(() => false)) sky = w; await sleep(400); }
   if (sky === null) throw new Error('the sky never showed itself');
-  const see = () => sky.evaluate((p) => { const s = globalThis.__near.state, g = s.galaxy, v = g?.visit ?? null; return { rung: s.rung, off: (() => { const c = g?.camera, b = v !== null && v.planet >= 0 ? g.bodies?.[v.planet] : null; return c && b ? Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z) : null; })(), road: s.road?.k ?? s.road?.at ?? g?.road?.k ?? null, on: v === null ? null : v.planet, zoom: v?.zoom ?? null, shown: v?.shown ?? null, arrive: v?.arrive ?? null, ...((x0, y0) => { if (v === null) return { x: null, y: null }; const here = v.system === p[1] ? [p[0]] : g.systems[v.system].planets.map((_, i) => i); const i = here.find((q) => Number.isFinite(g.pickX[q]) && g.pickX[q] > 4 && g.pickX[q] < 596 && g.pickY[q] > 4 && g.pickY[q] < 319 && Math.hypot(g.pickX[q] - x0, g.pickY[q] - y0) > 14); return i === undefined ? { x: null, y: null } : { x: g.pickX[i], y: g.pickY[i] }; })(g?.lastX?.[v?.system] ?? -99, g?.lastY?.[v?.system] ?? -99) }; }, [who.planet, who.sun]);
+  const see = () => sky.evaluate((p) => { const s = globalThis.__near.state, g = s.galaxy, v = g?.visit ?? null; return { rung: s.rung, sys: v?.system ?? null, off: (() => { const c = g?.camera, b = v !== null && v.planet >= 0 ? g.bodies?.[v.planet] : null; return c && b ? Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z) : null; })(), road: s.road?.k ?? s.road?.at ?? g?.road?.k ?? null, on: v === null ? null : v.planet, zoom: v?.zoom ?? null, shown: v?.shown ?? null, arrive: v?.arrive ?? null, ...((x0, y0) => { if (v === null) return { x: null, y: null }; const here = v.system === p[1] ? [p[0]] : g.systems[v.system].planets.map((_, i) => i); const i = here.find((q) => Number.isFinite(g.pickX[q]) && g.pickX[q] > 4 && g.pickX[q] < 596 && g.pickY[q] > 4 && g.pickY[q] < 319 && Math.hypot(g.pickX[q] - x0, g.pickY[q] - y0) > 14); return i === undefined ? { x: null, y: null } : { x: g.pickX[i], y: g.pickY[i] }; })(g?.lastX?.[v?.system] ?? -99, g?.lastY?.[v?.system] ?? -99) }; }, [who.planet, who.sun]);
   await sky.evaluate((dot) => globalThis.__near.dive(dot), who.dot);
   for (let n = 0; n < 60 && (await see()).rung !== 'galaxy'; n += 1) await sleep(500);
   await sky.evaluate((k) => globalThis.__near.go(k, -1), who.sun);
@@ -71,6 +71,7 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
   await still('among the suns');
   for (let n = 0; n < 130; n += 1) {
     const s = await see();
+    console.log(`IN ${n} ${JSON.stringify({ sys: s.sys, on: s.on, zoom: s.zoom, shown: s.shown, arrive: s.arrive, rung: s.rung })}`);
     if (s.rung !== 'galaxy') break;
     if (s.on < 0 && s.zoom <= 1.3 && s.x !== null && s.x > 4 && s.x < 596 && s.y > 4 && s.y < 319) await page.mouse.move(s.x * 4, s.y * 4);
     else if (s.on >= 0 || s.zoom > 1.05) await page.mouse.move(1200, 646);
