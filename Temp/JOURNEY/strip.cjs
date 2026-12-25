@@ -7,7 +7,8 @@ const [from, to] = process.argv.slice(2), arg = (n, or) => (process.argv.include
 const [W, H] = [600, 323], ORDER = NAME === '' ? ['all', 'in', 'out', 'under'] : [NAME], STILLS = as('stills');
 const safe = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const raw = (f) => sharp(f).removeAlpha().raw().toBuffer();
-const lit = (a) => { let n = 0; for (let i = 0; i < a.length; i += 3) if (0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2] >= 8) n += 1; return (100 * n) / (W * H); };
+/** Cells of a hundred brighter than 24 of 255: a veil just over the ground is no light (FEEDBACK.md, 18:09Z; till ride 3 it was 8). Under 3 a still is `black`. */
+const lit = (a) => { let n = 0; for (let i = 0; i < a.length; i += 3) if (0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2] > 24) n += 1; return (100 * n) / (W * H); };
 /** Cells of a hundred that differ by more than 8 steps of 255 in any colour. */
 const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - b[i]) > 8 || Math.abs(a[i + 1] - b[i + 1]) > 8 || Math.abs(a[i + 2] - b[i + 2]) > 8) n += 1; return (100 * n) / (W * H); };
 const text = (w, h, inner) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" font-family="DejaVu Sans, Arial, sans-serif">${inner}</svg>`);
@@ -25,6 +26,8 @@ async function sheets(name, tiles, tw, th, across, rows) {
   fs.mkdirSync(path.join(to, STILLS), { recursive: true });
   const parts = ORDER.filter((p) => fs.existsSync(path.join(from, p, 'part.json'))).map((p) => JSON.parse(fs.readFileSync(path.join(from, p, 'part.json'), 'utf8')));
   const all = [];
+  // (Where the land had opened already at the still taken before it, the CUT lies there.)
+  for (const p of parts) for (const [i, s] of p.stills.entries()) if (s.cut === '' && s.now?.opened === true && p.stills[i + 1]?.cut === 'CUT' && p.stills[i + 1].roll === s.roll) [s.cut, p.stills[i + 1].cut] = ['CUT', ''];
   for (const p of parts) p.stills.forEach((s, i) => all.push({ ...s, cut: s.cut || (i === 0 && all.length > 0 ? 'CUT' : ''), cells: null }));
   /** The last ride's stills by what they are of: part, leg, roll (rides 1 and 2 had no numbers before them). */
   const olds = new Map(before === null ? [] : fs.readdirSync(path.join(before, 'stills')).map((f) => [f.replace(/^\d{3}-(?=[a-z])/, '').replace(/\.webp$/, ''), path.join(before, 'stills', f)])), ids = new Set();

@@ -409,7 +409,7 @@ async function ride(part) {
         await wheel('in', opened ? 15_000 : 7000);
         let now = await look();
         if (now.sent && !opened) {
-          await still('down'); // (this ground, before the land's own is there)
+          if (!now.opened) await still('down'); // (this ground, before the land's own is there; sometimes it is there already)
           const ok = await until((l) => l.opened, 90_000);
           opened = true;
           cut = 'CUT';
