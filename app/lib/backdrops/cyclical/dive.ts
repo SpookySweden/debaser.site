@@ -776,6 +776,8 @@ function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {
 }
 /** From this many times out from its sun (a visit's zoom) no world is to be seen, so a galaxy is set right at once. */
 const WORLDS_TO = 3 * 8;
+/** So near the shared moment (seconds, about a slow machine's longest picture) a world is put at it, not brought. */
+const AT_ONCE = 0.1;
 const outOfSight = (state: OmegaState, galaxy: StarState): boolean => state.rung !== 'galaxy' || (galaxy.visit !== null && galaxy.visit.planet < 0 && Math.min(galaxy.visit.zoom, galaxy.visit.shown) > WORLDS_TO);
 /**
  * SAME FOR ALL: what keeps its own pace (the twinkle, the wisps, a sun's face) is on the shared moment too, on the shared clock, so two people see one
@@ -797,16 +799,18 @@ function followLine(state: OmegaState, galaxy: StarState, values: Values): void 
   if (line === undefined || STEPPED.again > MORE_STEPS) return;
   const way = values.backwards === true ? -1 : 1;
   if (line.clock?.own === false && line.clock.glide === null && way > 0 && values.time === 1) keepOwn(galaxy, (line.real - line.start) / 1000 - 1 / 60);
-  if (STEPPED.moved === 'none') return;
+  // (Its worlds as near as this come to the moment itself, so that all have them in one place whatever their machine's pace.)
+  const plain = line.clock?.own === false && line.clock.glide === null && way > 0 && Math.abs(line.air - airClock(galaxy)) <= AT_ONCE && (galaxy.ease < 1 || Math.max(Math.abs(line.orbit - simTime(galaxy)), Math.abs(line.day - worldClock(galaxy))) <= AT_ONCE);
+  if (STEPPED.moved === 'none' && !plain) return;
   const free = STEPPED.moved === 'set' || outOfSight(state, galaxy);
   // (The air is never slowed by the ground, so it keeps to the line down there too: `airClock`.)
-  galaxy.heldAir -= follow(line.air - airClock(galaxy), way * (galaxy.airRate ?? galaxy.simRate ?? (values.time as number)), STEPPED.elapsed, free);
+  galaxy.heldAir -= follow(line.air - airClock(galaxy), way * (galaxy.airRate ?? galaxy.simRate ?? (values.time as number)), STEPPED.elapsed, free || plain);
   if (!free && galaxy.ease < 1) return;
   const at = hoursOf(galaxy);
   const orbits = way * (galaxy.simRate ?? (values.time as number)) * galaxy.ease;
   const days = Math.max(-TIME_MOST, Math.min(TIME_MOST, orbits));
-  const orbit = follow(line.orbit - at.orbit, orbits, STEPPED.elapsed, free);
-  shiftWorlds(galaxy, orbit, follow(line.day - at.day, days, STEPPED.elapsed, free));
+  const orbit = follow(line.orbit - at.orbit, orbits, STEPPED.elapsed, free || plain);
+  shiftWorlds(galaxy, orbit, follow(line.day - at.day, days, STEPPED.elapsed, free || plain));
   // (Set right by more than a step: a flight ahead worked out from before is of another hour.)
   if (free && Math.abs(orbit) > ASLEEP_S && state.foresee !== undefined) dropForesight(state.foresee);
   // (Moved by hand, not by the time that went by: a crash is as long ago as it was.)
