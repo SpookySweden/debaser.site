@@ -39,6 +39,8 @@ type Web = {
   pace: number;
   /** Motion off: whether a hand has asked for something since the last still. Else the web stands as it was shown, whatever the hour, though the page draws its still again. */
   asks: boolean;
+  /** Steps since the last picture. */
+  steps: number;
   /** The minute it is shown at. */
   at: number;
   /** Places to be told of with every moment (`web-places.ts`): none yet. */
@@ -88,7 +90,7 @@ export function endWebHere(): void {
   helping.clear();
   said = null;
 }
-const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, next: null, asked: 0, took: 0, minute: NaN, pace: 0, asks: true, at: NaN, places: null, turned: 0, shown: [], caster: null, stand: null, going: 0, to: null, held: null, spin: null, cut: null, come: 0, seats: null, falls: new Float32Array(0), hairs: { helper: null, none: false, first: null, told: '', near: newNear(), steps: 0, took: 0, ready: NaN, picked: NaN }, picture: new Uint32Array(0), of: '', age: 0, told: '', lens: lensFor(16, 9), marks: { mode: 'smart', now: 0, rate: 1, marks: [] } });
+const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, next: null, asked: 0, took: 0, minute: NaN, pace: 0, asks: true, steps: 0, at: NaN, places: null, turned: 0, shown: [], caster: null, stand: null, going: 0, to: null, held: null, spin: null, cut: null, come: 0, seats: null, falls: new Float32Array(0), hairs: { helper: null, none: false, first: null, told: '', near: newNear(), steps: 0, took: 0, ready: NaN, picked: NaN }, picture: new Uint32Array(0), of: '', age: 0, told: '', lens: lensFor(16, 9), marks: { mode: 'smart', now: 0, rate: 1, marks: [] } });
 
 const minuteOf = (state: OmegaState): number => state.cosmos.rails.f * 60;
 const inHour = (minute: number): boolean => minute >= HOUR.from && minute <= HOUR.to;
@@ -211,7 +213,7 @@ function askHairs(web: Web, state: OmegaState, still: boolean): void {
     web.of = '';
   }
   if (aged(hairs.near, still)) caster.strands(hairs.near.patches.map(({ shown }) => shown));
-  if (hairs.near.patches.some(({ age }) => age < 1)) web.of = '';
+  if (hairs.near.patches.some(({ shine }) => shine < 1)) web.of = '';
   if (hairs.helper?.busy() === true) {
     hairs.steps += 1;
     return;
@@ -253,6 +255,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   omegaDoor.step(state, values, web === undefined ? env : { ...env, pointer: null, trail: undefined });
   if (web === undefined) return;
   ask(web, state);
+  web.steps += 1;
   const minute = minuteOf(state);
   const ran = minute - web.minute;
   if (ran > 0 && ran < 1) web.pace = web.pace === 0 ? ran : web.pace + (ran - web.pace) * 0.1;
@@ -306,9 +309,11 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     const { base, over } = layersOf(web.hairs.near, stand, w, h);
     const look = lookOf(stand, web.cut, web.before.centre.middle);
     const [a, b] = [web.before.places, (web.after ?? web.before).places];
-    const held = web.seats !== null && a?.id === web.seats.id && b?.id === web.seats.id ? { seats: web.seats, a: a.at, b: b.at, turned: web.after === null ? 0 : web.turned, falls: web.falls } : null;
-    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, web.before.scale, palette, BLACK, Number.isNaN(web.at) ? minuteOf(state) : web.at, base, over, starsOf(web.hairs.near, held, stand, w, h, look));
-    web.of = of;
+    const held = web.seats !== null && a?.id === web.seats.id && b?.id === web.seats.id ? { seats: web.seats, a: a.at, b: b.at, turned: web.after === null ? 0 : web.turned, falls: web.falls, lives: a.lives } : null;
+    const minute = Number.isNaN(web.at) ? minuteOf(state) : web.at;
+    web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, web.before.scale, palette, BLACK, minute, base, over, starsOf(web.hairs.near, held, stand, w, h, look, minute, env.still === true || web.come < 1 ? Infinity : web.steps));
+    web.steps = 0;
+    web.of = web.hairs.near.rising ? '' : of;
     web.age = 0;
   }
   if (web.come >= 1) pixels.set(web.picture);

@@ -21,7 +21,7 @@ export type Steered = { u: number; n: number; minute: number; place: V3; depth: 
 export type Patch = { n: number; u: number; minute: number; depth: number; middle: V3; ball: number; grains: Grains; galaxies: Galaxies; ms: number; dots: number; room: number };
 
 /** `dots`: how many a run may have; `points`: about how many it is shown by. `box`: boxes across a ball. `thin`: how much fewer, `dim`: how much weaker they get as the cloth lies thicker.  `mesh`, `whole`: squares of a run's mesh, and dots along the block's. */
-export const HAIRS = { dots: 900_000, points: 900_000, box: 32, thin: 0.5, dim: 0.12, light: 260, /** The usual thickness of a patch's threads (`strewn`), and how far the light goes with them (0: not at all, 1: wholly). */ usual: [0, 0, 5, 40, 250, 500], adapts: 0.8, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter. */ lone: 0.7, /** How much a thread's standing out counts. */ stand: 0.8, /** So many times thicker than the patch's threads is a knot. */ heart: 3, /** Thinner than this (against even matter) is a hollow. */ bare: [0, 0, 1, 9, 26, 40], mesh: 128, whole: 128, /** Ink by how many doublings of the thickness: from, to. */ cold: [0, 0, -0.5, 1, 2, 3], hot: [0, 0, 8, 11, 12.5, 14.5] };
+export const HAIRS = { dots: 900_000, points: 900_000, box: 32, thin: 0.5, dim: 0.12, light: 260, /** The usual thickness of a patch's threads (`strewn`), and how far the light goes with them (0: not at all, 1: wholly). */ usual: [0, 0, 5, 40, 250, 500], adapts: 0.8, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter. */ lone: 1.5, /** How much a thread's standing out counts. */ stand: 0.8, /** So many times thicker than the patch's threads is a knot. */ heart: 3, /** Thinner than this (against even matter) is a hollow. */ bare: [0, 0, 1, 9, 26, 40], mesh: 128, whole: 128, /** Squares each way in which its thickness is read, for how it is seen. */ seen: 128, /** Ink by how many doublings of the thickness: from, to. */ cold: [0, 0, -0.5, 1, 2, 3], hot: [0, 0, 8, 11, 12.5, 14.5] };
 
 /** For the benches: how thick the last patch's threads lay. */
 export const THICK = { last: 0 };
@@ -55,7 +55,7 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
     new Uint8Array(room.memory.buffer, at, list.byteLength).set(new Uint8Array(list.buffer, list.byteOffset, list.byteLength));
     return at;
   };
-  const side = HAIRS.mesh;
+  const side = HAIRS.seen;
   const cell = (2.1 * ball) / side;
   const local = middle.map((v, c) => v - run.middle[c]);
   const mesh = room.take(32);
@@ -129,7 +129,7 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
     const v = near[(c1 * side + b1) * side + a1] / Math.max(1e-9, HAIRS.lone * steps[half]);
     // (In a knot they stand so close that each would be lost in the others: there they are fainter again.)
     const over = (v * HAIRS.lone) / HAIRS.heart;
-    return v < 1 ? v * v : over > 1 ? pow(over, -0.8) : 1;
+    return v < 1 ? pow(v, 3.5) : over > 1 ? pow(over, -0.8) : 1;
   };
   room.back(mark);
   return { grains, weigh };
@@ -163,7 +163,7 @@ export function makeHairs(): (asked: Steered) => Patch {
       its.runs = [];
     }
     const none: Grains = { brick: 1, count: 0, at: new Uint32Array(0), much: new Uint8Array(0), fold: new Uint8Array(0), box: new Float32Array(0), first: new Uint32Array(1), held: new Float32Array(0) };
-    if (depth < DEPTHS.first) return { n, u, minute, depth, middle: place, ball: 1, grains: none, galaxies: { name: new Float64Array(0), light: new Float32Array(0), was: new Float32Array(0), at: new Float32Array(0), weight: new Float32Array(0), known: new Uint8Array(0) }, ms: performance.now() - t0, dots: chain.whole.count, room: room.most() };
+    if (depth < DEPTHS.first) return { n, u, minute, depth, middle: place, ball: 1, grains: none, galaxies: { name: new Float64Array(0), light: new Float32Array(0), was: new Float32Array(0), at: new Float32Array(0), weight: new Float32Array(0), known: new Uint8Array(0), lives: new Float32Array(0) }, ms: performance.now() - t0, dots: chain.whole.count, room: room.most() };
     const goal = place.map((v, c) => v - its.shift[c]) as unknown as V3;
     let above = its.whole;
     for (let k = DEPTHS.first; k <= depth; k += 1) {
@@ -186,7 +186,7 @@ export function makeHairs(): (asked: Steered) => Patch {
       if (!had(x, y, z, out)) return false;
       for (let c = 0; c < 3; c += 1) out[c] -= less[c];
       return true;
-    }, weigh);
+    }, weigh, cycle.first, cycle.amp);
     return { n, u, minute, depth, middle: above.middle.map((v, c) => v + its.shift[c]) as unknown as V3, ball, grains, galaxies, ms: performance.now() - t0, dots: above.count, room: room.most() };
   };
 }
@@ -238,5 +238,70 @@ function apartAt(whole: Run, off: Int16Array, place: V3): V3 {
     for (let c = 0; c < 3; c += 1) sum[c] += w * d[c];
     all += w;
   }
-  return all === 0 ? [0, 0, 0] : [sum[0] / all, sum[1] / all, sum[2] / all];
+  return all === 0 ? [0, 0, 0] : overlaid(whole, off, place, [sum[0] / all, sum[1] / all, sum[2] / all]);
 }
+/** How far the two are slid over one another: squares each way about the place, the farthest slide, and what a square of slide costs (so that where nothing tells, the pieces of cloth decide). */
+export const SLIDE = { half: 9, far: 6, cost: 0.004, on: 1 };
+/** And from there, slid until thread lies on thread and knot on knot: where what lies about the place in the one is most like the other. So what one steers at is still there when it opens. */
+function overlaid(whole: Run, off: Int16Array, place: V3, from: V3): V3 {
+  if (SLIDE.on === 0) return from;
+  const l = LATTICES[2];
+  const [nx, ny, nz] = l.dim;
+  const box = [W, H, D];
+  const cell = 1 / 128;
+  const wide = SLIDE.half * 2;
+  const reach = wide + SLIDE.far * 2;
+  const laidIn = (n: number, each: (add: (x: number, y: number, z: number) => void) => void): Float32Array => {
+    const into = new Float32Array(n * n * n);
+    each((x, y, z) => {
+      const d = [x, y, z].map((v, c) => (v - box[c] * Math.round(v / box[c])) / cell + n / 2 - 0.5);
+      const f = d.map(Math.floor);
+      if (f[0] < 0 || f[1] < 0 || f[2] < 0 || f[0] >= n - 1 || f[1] >= n - 1 || f[2] >= n - 1) return;
+      for (let c = 0; c < 8; c += 1) into[((f[2] + (c >> 2)) * n + f[1] + ((c >> 1) & 1)) * n + f[0] + (c & 1)] += (c & 1 ? d[0] - f[0] : 1 - d[0] + f[0]) * ((c >> 1) & 1 ? d[1] - f[1] : 1 - d[1] + f[1]) * (c >> 2 ? d[2] - f[2] : 1 - d[2] + f[2]);
+    });
+    return into;
+  };
+  const step = l.cell / FINE;
+  const mine = laidIn(wide, (add) => {
+    for (let z = 0, j = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, j += 3) add(x * l.cell + off[j] * step - place[0], y * l.cell + off[j + 1] * step - place[1], (z - nz / 2) * l.cell + off[j + 2] * step - place[2]);
+  });
+  const hers = laidIn(reach, (add) => {
+    for (let o = 0; o < whole.dots.length; o += 4) add(whole.dots[o] + whole.middle[0] + from[0] - place[0], whole.dots[o + 1] + whole.middle[1] + from[1] - place[1], whole.dots[o + 2] + whole.middle[2] + from[2] - place[2]);
+  });
+  // (By the logarithm, near one in full and less farther off: else one great knot at the edge would decide.)
+  const per = whole.d / cell;
+  for (let i = 0; i < mine.length; i += 1) mine[i] = Math.log(1 + mine[i] / 8);
+  for (let i = 0; i < hers.length; i += 1) hers[i] = Math.log(1 + hers[i] * per * per * per);
+  const near = Float32Array.from(mine, (_, i) => {
+    const d = [i % wide, Math.floor(i / wide) % wide, Math.floor(i / wide / wide)].reduce((sum, v) => sum + (v + 0.5 - SLIDE.half) * (v + 0.5 - SLIDE.half), 0);
+    return Math.max(0, 1 - d / (SLIDE.half * SLIDE.half));
+  });
+  const alike = (a: number, b: number, c: number): number => {
+    let [n, x, y, xx, yy, xy] = [0, 0, 0, 0, 0, 0];
+    for (let k = 0, i = 0; k < wide; k += 1) for (let j = 0; j < wide; j += 1) {
+      const row = ((k + SLIDE.far - c) * reach + j + SLIDE.far - b) * reach + SLIDE.far - a;
+      for (let q = 0; q < wide; q += 1, i += 1) {
+        const w = near[i];
+        if (w === 0) continue;
+        const [u, v] = [mine[i], hers[row + q]];
+        n += w;
+        x += w * u;
+        y += w * v;
+        xx += w * u * u;
+        yy += w * v * v;
+        xy += w * u * v;
+      }
+    }
+    return (xy - (x * y) / n) / Math.sqrt(Math.max(1e-9, (xx - (x * x) / n) * (yy - (y * y) / n))) - SLIDE.cost * Math.sqrt(a * a + b * b + c * c);
+  };
+  let best = [alike(0, 0, 0), 0, 0, 0];
+  const far = SLIDE.far;
+  for (let c = -far; c <= far; c += 1) for (let b = -far; b <= far; b += 1) for (let a = -far; a <= far; a += 1) {
+    const v = alike(a, b, c);
+    if (v > best[0]) best = [v, a, b, c];
+  }
+  SLID.last = [alike(0, 0, 0), ...best];
+  return [from[0] + best[1] * cell, from[1] + best[2] * cell, from[2] + best[3] * cell];
+}
+/** For the benches: how alike they were as they lay, how alike slid, and by how many squares. */
+export const SLID: { last: number[] } = { last: [] };

@@ -1,6 +1,7 @@
 import { pow } from './web-zoom-law';
 import type { Run } from './web-zoom';
 import type { Asked } from './web-places';
+import { livesOf, type Lives } from './web-births';
 import { MIDDLE, SIDE } from './web-ripples';
 
 /**
@@ -13,7 +14,15 @@ export const GALAXY = {
   cell: 1 / 8,
   fainter: 5.66,
   /** Light at one map's width from the brightest. */
-  glare: 22,
+  glare: 110,
+  /** THE EYE TAKES TO THE LIGHT: where more than `eases` (all of it before one, each at most 1) comes from them, all are seen dimmer by this power of it. So when ten thousand come into the picture at once, or a knot, they don't all come up together, and among few the faint ones show. By the picture alone, never by the time. */
+  eases: 600,
+  /** And so many times more with each depth: each step nearer brings a few. */
+  more: 1.5,
+  by: 0.9,
+  /** NONE IS EVER SWITCHED ON: whatever brings it nearer, a galaxy is shown with at most so much more light a step, or this share more: a second and longer from hardly seen to plain. */
+  grows: 0.005,
+  growsBy: 0.02,
   /** The most one cell gets from one. */
   most: 2.4,
   /** Down to which class a patch has them, by its depth: a little fainter than can be seen before the next depth comes in. */
@@ -27,13 +36,14 @@ const mix = (a: number, b: number): number => {
 };
 const unit = (v: number): number => (v >>> 8) / 16777216;
 const LOG8 = Math.log(8);
-/** Where in its square a seat is (0 to 1, three), and how faint it is (classes), into `out`. The squares are counted round the block: a seat a whole block further is the same one. */
+/** Where in its square a seat is (0 to 1, three), how faint it is (classes), and its three dice for its life (`web-births.ts`), into `out`. The squares are counted round the block: a seat a whole block further is the same one. */
 function seat(k: number, x: number, y: number, z: number, seed: number, out: Float64Array): void {
   const h = mix(mix(mix(mix(seed, k + 1), x), y), z);
   out[0] = unit(mix(h, 1));
   out[1] = unit(mix(h, 2));
   out[2] = unit(mix(h, 3));
   out[3] = k + Math.log(1 + 7 * unit(mix(h, 4))) / LOG8;
+  for (let q = 0; q < 3; q += 1) out[4 + q] = unit(mix(h, 5 + q));
 }
 const lightOf = (faint: number): number => pow(GALAXY.fainter, -faint);
 /** One number for a seat. */
@@ -43,8 +53,8 @@ const turn = (v: number, n: number): number => ((v % n) + n) % n;
 /** Those the page has of its own, from the shape on: the giants of the whole box, the next about the block, and those after in it. Brightest first. */
 export type Seats = Asked & { name: Float64Array; light: Float32Array };
 export function seatsOf(id: number, seed: number): Seats {
-  const got: [number, number, number, number, number][] = [];
-  const s = new Float64Array(4);
+  const got: number[][] = [];
+  const s = new Float64Array(7);
   [[SIDE / 2, SIDE / 2, SIDE / 2], [1, 0.5, 0.5], [0.5, 0.25, 0.25]].forEach((half, k) => {
     const cell = GALAXY.cell / (1 << k);
     const [low, high] = [0, 1].map((e) => half.map((v, q) => Math.round((MIDDLE[q] + (e === 0 ? -v : v)) / cell)));
@@ -53,11 +63,11 @@ export function seatsOf(id: number, seed: number): Seats {
       const own = x >= 0 && y >= 0 && x < per[0] && y < per[1] && z >= -per[2] / 2 && z < per[2] / 2;
       // (Beside the block the web is another one, and so are they.)
       seat(k, x, y, own ? turn(z, per[2]) : z + 4096, seed, s);
-      got.push([own ? nameOf(k, x, y, turn(z, per[2])) : -1, (x + s[0]) * cell, (y + s[1]) * cell, (z + s[2]) * cell, s[3]]);
+      got.push([own ? nameOf(k, x, y, turn(z, per[2])) : -1, (x + s[0]) * cell, (y + s[1]) * cell, (z + s[2]) * cell, s[3], s[4], s[5], s[6]]);
     }
   });
   got.sort((a, b) => a[4] - b[4]);
-  return { id, weigh: true, q: Float32Array.from(got.flatMap((g) => [g[1], g[2], g[3]])), name: Float64Array.from(got, (g) => g[0]), light: Float32Array.from(got, (g) => lightOf(g[4])) };
+  return { id, weigh: true, dice: Float32Array.from(got.flatMap((g) => g.slice(5))), q: Float32Array.from(got.flatMap((g) => [g[1], g[2], g[3]])), name: Float64Array.from(got, (g) => g[0]), light: Float32Array.from(got, (g) => lightOf(g[4])) };
 }
 
 /** Where a run has carried the piece of cloth that began at a place, into `out` (from the run's own middle); false: it holds none there. */
@@ -107,14 +117,14 @@ export function carriedBy(run: Run): (x: number, y: number, z: number, out: Floa
 }
 
 /** A patch's galaxies, brightest first: which they are, their light, where the coarser web had them and where this one has them (map widths from the patch's middle), how thick it lies about each there (0 to 1); `known`: whether the coarser had them at all. */
-export type Galaxies = { name: Float64Array; light: Float32Array; was: Float32Array; at: Float32Array; weight: Float32Array; known: Uint8Array };
-export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: number, y: number, z: number, out: Float64Array) => boolean, weigh: (x: number, y: number, z: number) => number): Galaxies {
+export type Galaxies = { name: Float64Array; light: Float32Array; was: Float32Array; at: Float32Array; weight: Float32Array; known: Uint8Array; /** When each lights and how long it burns (`web-births.ts`). */ lives: Lives };
+export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: number, y: number, z: number, out: Float64Array) => boolean, weigh: (x: number, y: number, z: number) => number, first: Float32Array, amp: number): Galaxies {
   const now = carriedBy(run);
   const { q, r, d } = run;
   const wide = d * r;
   const down = GALAXY.down(depth);
   const got: number[][] = [];
-  const s = new Float64Array(4);
+  const s = new Float64Array(7);
   const [a, b] = [new Float64Array(3), new Float64Array(3)];
   for (let k = 0; k < down; k += 1) {
     const cell = GALAXY.cell / (1 << k);
@@ -131,20 +141,21 @@ export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: nu
         if (!now(px, py, pz, b)) continue;
         const had = before(px, py, pz, a);
         if (!had) a.set(b);
-        got.push([s[3], nameOf(k, X, Y, Zz), a[0], a[1], a[2], b[0], b[1], b[2], weigh(b[0], b[1], b[2]), had && s[3] < (depth === 2 ? 3 : GALAXY.down(depth - 1)) ? 1 : 0]);
+        got.push([s[3], nameOf(k, X, Y, Zz), a[0], a[1], a[2], b[0], b[1], b[2], weigh(b[0], b[1], b[2]), had && s[3] < (depth === 2 ? 3 : GALAXY.down(depth - 1)) ? 1 : 0, px, py, pz, s[4], s[5], s[6]]);
       }
     }
   }
   got.sort((p, o) => p[0] - o[0]);
-  return { name: Float64Array.from(got, (g) => g[1]), light: Float32Array.from(got, (g) => lightOf(g[0])), was: Float32Array.from(got.flatMap((g) => [g[2], g[3], g[4]])), at: Float32Array.from(got.flatMap((g) => [g[5], g[6], g[7]])), weight: Float32Array.from(got, (g) => g[8]), known: Uint8Array.from(got, (g) => g[9]) };
+  const own = { at: first, lattice: 2, amp } as const;
+  return { name: Float64Array.from(got, (g) => g[1]), light: Float32Array.from(got, (g) => lightOf(g[0])), was: Float32Array.from(got.flatMap((g) => [g[2], g[3], g[4]])), at: Float32Array.from(got.flatMap((g) => [g[5], g[6], g[7]])), weight: Float32Array.from(got, (g) => g[8]), known: Uint8Array.from(got, (g) => g[9]), lives: livesOf(() => own, Float32Array.from(got.flatMap((g) => g.slice(10, 13))), Float32Array.from(got.flatMap((g) => g.slice(13)))) };
 }
 
 /** A list of them as the page draws it: each goes from where it was (`from`) to where this list has it (`to`), and its light with it. `own`: where the page's own list has it, which moves with the hour; -1: nowhere. `hers`: a finer list has it now. */
-export type Drawn = { count: number; light: Float32Array; from: Float64Array; to: Float64Array; was: Float32Array; weight: Float32Array; own: Int32Array; hers: Uint8Array; names: Map<number, number> };
+export type Drawn = { count: number; light: Float32Array; lives: Lives; from: Float64Array; to: Float64Array; was: Float32Array; weight: Float32Array; own: Int32Array; hers: Uint8Array; /** Where each was last drawn, and how much of its light there was for what lies about it: from there it goes on when a finer list takes it over. */ now: Float64Array; /** The light it was last shown with. */ lit: Float32Array; names: Map<number, number> };
 /** `before`: the lists that may have had them (the older one of this depth, the coarser one). */
-export function drawnOf(g: Galaxies, middle: readonly [number, number, number], before: readonly Drawn[], own: Map<number, number>): Drawn {
+export function drawnOf(g: Galaxies, middle: readonly [number, number, number], before: readonly Drawn[], own: Map<number, number>, ownLit: Float32Array): Drawn {
   const n = g.name.length;
-  const out: Drawn = { count: n, light: g.light, from: new Float64Array(n * 3), to: new Float64Array(n * 3), was: new Float32Array(n), weight: g.weight, own: new Int32Array(n).fill(-1), hers: new Uint8Array(n), names: new Map() };
+  const out: Drawn = { count: n, light: g.light, lives: g.lives, from: new Float64Array(n * 3), to: new Float64Array(n * 3), was: new Float32Array(n), weight: g.weight, own: new Int32Array(n).fill(-1), hers: new Uint8Array(n), now: new Float64Array(n * 4).fill(NaN), lit: new Float32Array(n), names: new Map() };
   for (let i = 0; i < n; i += 1) {
     const name = g.name[i];
     out.names.set(name, i);
@@ -158,12 +169,15 @@ export function drawnOf(g: Galaxies, middle: readonly [number, number, number], 
       if (j === undefined) continue;
       // (The block goes round: one a whole block further is another picture of the same.)
       if (Math.abs(list.to[j * 3] - out.to[i * 3]) + Math.abs(list.to[j * 3 + 1] - out.to[i * 3 + 1]) + Math.abs(list.to[j * 3 + 2] - out.to[i * 3 + 2]) > 0.1) continue;
-      for (let c = 0; c < 3; c += 1) out.from[i * 3 + c] = list.to[j * 3 + c];
-      out.was[i] = list.weight[j];
+      const drawn = !Number.isNaN(list.now[j * 4]);
+      for (let c = 0; c < 3; c += 1) out.from[i * 3 + c] = drawn ? list.now[j * 4 + c] : list.to[j * 3 + c];
+      out.lit[i] = list.lit[j];
+      out.was[i] = drawn ? list.now[j * 4 + 3] : list.weight[j];
       found = true;
       break;
     }
     if (!found && g.known[i] === 1) out.own[i] = own.get(name) ?? -1;
+    if (out.own[i] >= 0) out.lit[i] = ownLit[out.own[i]];
   }
   return out;
 }

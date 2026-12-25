@@ -10,7 +10,7 @@ typedef struct { u32 *at; u8 *much, *fold; float *box; u32 *first; float *held, 
 typedef struct {
   float eye[3], right[3], down[3], ahead[3], about[3], cut[4];
   float focal, lens, lensY, sideX, sideY, near, last, open, side, steps;
-  float full0, gone0, full1, gone1, inks, turned, gain, dot, hide, cap, all[3], budget, fewer;
+  float full0, gone0, full1, gone1, inks, turned, gain, dot, hide, cap, all[3], budget, fewer, measure;
   int w, h, readings, has_cut, tones, count;
   Reading r[8];
   float *fade, *cool, *there, *worth, *ink, *glow, *thick; u32 *keys, *order, *bins; float *part; float *net; float *roll; u32 *table; u32 *pixels;
@@ -92,14 +92,14 @@ OUT int lay(All *a) {
       v128_t in = wasm_v128_and(wasm_v128_and(wasm_v128_and(wasm_f32x4_ge(u, none), wasm_f32x4_lt(u, WU)), wasm_v128_and(wasm_f32x4_ge(v, none), wasm_f32x4_lt(v, WV))), wasm_v128_and(wasm_f32x4_ge(far, least1), wasm_f32x4_gt(m, none)));
       if (cuts) in = wasm_v128_and(in, wasm_f32x4_le(ALONG(C0, C1, C2, C3), none));
       int left = wasm_i32x4_bitmask(in); if (to - i4 < 4) left &= (1 << (to - i4)) - 1; if (left == 0) continue;
-      int S[4], O[4]; float G[4], P[4];
+      int S[4], O[4]; float G[4], P[4], D[4]; wasm_v128_store(D, far);
       wasm_v128_store(S, wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_mul(far, steps))); wasm_v128_store(O, wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_trunc_sat_f32x4(v), across), wasm_i32x4_trunc_sat_f32x4(u)));
       wasm_v128_store(G, wasm_f32x4_mul(wasm_f32x4_mul(iz, iz), wasm_f32x4_splat(gain))); wasm_v128_store(P, wasm_f32x4_mul(wasm_f32x4_pmin(m, one), wasm_f32x4_splat(part)));
       do {
         const int e4 = __builtin_ctz(left); left &= left - 1; const u32 i = i4 + e4;
         float *t = net + (O[e4] + w + 1) * 4; const float through = 1 - t[2]; if (through <= 0) continue;
         const int s = S[e4]; const u32 f = folds[i]; float li = worth[much[i]] * G[e4]; if (li > a->dot) li = a->dot; li *= P[e4]; if (i >= own1) li *= next;
-        const float own = through * li * fade[s], warm = own * inks[f] * cool[s], glow = glows[f]; t[0] += own; t[1] += warm; t[2] += through * li * hide * there[s];
+        const float own = through * li * fade[s], warm = own * inks[f] * cool[s], glow = glows[f]; t[0] += own; t[1] += warm; t[3] += own * D[e4] * a->measure; t[2] += through * li * hide * there[s];
         // A knot's point gives the four cells beside it a little.
         if (glow > 0) { const float g0 = own * glow, g1 = warm * glow; t[-4] += g0; t[-3] += g1; t[4] += g0; t[5] += g1; t[-w * 4] += g0; t[1 - w * 4] += g1; t[w * 4] += g0; t[1 + w * 4] += g1; }
       } while (left);
@@ -107,6 +107,23 @@ OUT int lay(All *a) {
     drawn += to - from;
   }
   return drawn;
+}
+
+/** Galaxies light the gas near them: `stars` five each (where, light, age, how far off). `lit`: room for three numbers a cell. A cell's gas is as far off as its points are in the mean, by their light; what lies far before or behind a galaxy gets nothing. The gas's own light goes down to `dim` of it. No cell gets more than `most` by this alone. */
+#define REACH 8
+OUT void glow(All *a, const float *stars, int count, float *lit, float focal, float dim, float much, float most) {
+  const int w = a->w + 2, cells = w * (a->h + 2); float *net = a->net;
+  for (int i = 0; i < cells; i++) { const float g = net[i * 4]; lit[i * 3] = 0; lit[i * 3 + 1] = 0; const float r = __builtin_sqrtf(g < 1 ? g : 1); lit[i * 3 + 2] = r * __builtin_sqrtf(r); }
+  for (int s = 0; s < count; s++, stars += 5) {
+    const int x = (int)stars[0] + 1, y = (int)stars[1] + 1; const float per = focal / stars[4], light = stars[2] * much * maxf(0, 1 - net[(y * w + x) * 4 + 2]), age = stars[3], warm = 0.16f + 0.62f * age;
+    for (int v = -REACH; v <= REACH; v++) { if (y + v < 1 || y + v > a->h) continue; for (int u = -REACH; u <= REACH; u++) {
+      if (x + u < 1 || x + u > a->w) continue; const float flat = u * u + v * v; if (flat >= REACH * REACH) continue;
+      const int o = (y + v) * w + x + u; const float g = net[o * 4]; if (g <= 1e-6f) continue;
+      const float deep = (net[o * 4 + 3] / g - stars[4]) * per, d = flat + deep * deep; if (d >= REACH * REACH) continue;
+      const float end = 1 - d / (REACH * REACH), add = light * lit[o * 3 + 2] / (6 + d) * end * end; lit[o * 3] += add; lit[o * 3 + 1] += add * warm;
+    } }
+  }
+  for (int i = 0; i < cells; i++) { float *t = net + i * 4; const float l = lit[i * 3], by = l > 0 ? most * l / (most + l) / l : 0; t[0] = t[0] * dim + l * by; t[1] = t[1] * dim + lit[i * 3 + 1] * by; }
 }
 
 static const float BAYER[16] = { 0.03125f, 0.53125f, 0.15625f, 0.65625f, 0.78125f, 0.28125f, 0.90625f, 0.40625f, 0.21875f, 0.71875f, 0.09375f, 0.59375f, 0.96875f, 0.46875f, 0.84375f, 0.34375f };
