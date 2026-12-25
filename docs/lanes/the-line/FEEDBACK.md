@@ -152,3 +152,20 @@ On the small chip, with the chip to itself: 989688ec0 stands at 16.1, walks at 1
 3. **Nothing new joins before all six views are under 16 ms,** measured on the small chip: no country, no lit rock, no crowns, no clouds, no life. They go on on their own branches and join this line from time to time.
 4. **From then on one join a push, and each is timed before the next.** What costs more than its brief allows goes in switched off.
 The flight on the real page (`claude/fly-the-land`) takes the line without the great shadow.
+
+## 15:11Z, 989688ec0: ONE WORD wins back 2.6 to 4 ms; it goes in first of all
+**The row with the great shadow in:** standing 16.1, walking 16.2, turning 22.4, falling 40.7 (one in twenty 145), from 160 m 21.5, from 4 km 13.8. Five of six are over 16.
+
+**The word:** in `far.ts`, `farEdge`, `texture(uFar, ...)` becomes `textureLod(uFar, ..., 0.0)`. Timed in turns with the push as it is, ms by itself:
+
+| | from 4 km | from 160 m | standing |
+|---|---|---|---|
+| as pushed | 12.5 | 20.3 | 18.0 |
+| **nets asked for at level 0** (the land's program alone) | **8.9** | **16.2** | **15.4** |
+| the net found by arithmetic and not by the loop, too | 8.8 | 16.0 | 15.5 |
+| no land's shade at all | 6.9 | 14.3 | 15.0 |
+
+Why: a plain `texture` inside a loop or a branch needs its neighbours' places, so the translator lets every cell go through ALL nets, five now and each twice while one fades. With the level told it stops at the first that holds the place. The nets have one level only, so the numbers read are the same.
+The same word belongs into every reading of a picture with one level that stands in a loop or behind an `if`, in the near things' programs too: they ask through the same `farEdge`, so it reaches them by itself.
+
+**The jumps while falling aren't the nets:** laying and walking them takes the card 0.3 ms in the middle and 5 at the most. But the page's thread took 54 ms for it once, near the ground, and 27 at 254 m, when over 100 squares were laid in one picture. I'm looking for the 145 ms now.
