@@ -36,3 +36,14 @@ As soon as the film stands say GAS WORLD 3 READY: it is the next thing he sees.
 
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
+
+# 14:13Z, 25 December, on film.mp4 of 83b4e1ab1, picture by picture in full size: THE WAY BACK UP
+**Kept, and right:** down among the clouds (10 to 15 s) is the best there is: great soft swellings, light from above, blue going to black. The ring with its gap. The streets of cloud from high up. Don't touch their look.
+**Not finished, all of it while one moves, most of it on the way out:**
+1. **A ghost.** At 16.6 s the clouds that were near still hang in the sky over the horizon as a film of dots, in their old shapes. A cloud goes out of the picture because one leaves it behind, smaller and lower; it is never faded out where it stood.
+2. **Seams and columns.** At 15 to 17 s straight upright dark lines and columns three cells wide stand in the clouds (right of the middle; the one at the top left is a torn strip with white in it). At any speed of the hand a cloud keeps cloud's edges: rather fewer folds while one moves than any upright line.
+3. **White crumbs.** At 7.4 and 18.2 s a torn white line runs along the rims of the gaps, a cell or two wide. A thin rim is bright because light comes through: it goes over softly into the cloud behind it.
+4. **At 19 to 20 s** upright rows of single dots stand over the ball.
+5. **The ball at 2 to 4 s** goes flat and grey between "a world with belts" and "streets of cloud": its belts, folds and storms must stay to be read while they grow.
+**Speed:** 600 x 323 is 16.5 / 22.4 against 14 / 18. By causes: what one sees behind a near cloud isn't worked out; the far deck is kept while the view turns by little; two helpers share the picture. The ball with its ring and the belts first, as your table says.
+**Prove it on the film itself:** a claim that counts upright runs of more than 8 cells of one step in light, and one for dots of cloud above the horizon where no cloud stands; both seen red on today's film. Then the same 25 seconds anew.
