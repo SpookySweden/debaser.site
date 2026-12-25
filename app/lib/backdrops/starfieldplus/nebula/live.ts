@@ -102,8 +102,10 @@ const ASKEW = 0.6;
 const BACK_IN = 0.08;
 /** INTO A CLOUD LIT BY A DEAD SUN AND OUT OF IT IT GOES BY WHERE YOU ARE, and not by the clock: each turn of the wheel hands over its share of the dots, from the star's own sky to the one before it (all of it so many sizes from the star), and from that to the cloud's own picture from outside (`EDGE`: of its sizes from its middle; or `ROUND_STAR`, from your star, whichever leaves you more of it: a star may stand near the edge; but none of it outside its `RIM`). By the clock each was another sky within one turn, and the glow another patch (the coordinator, 2026-12-25). */
 const STAR_LEFT = 0.2;
-const EDGE = { from: 0.83, to: 1.06 };
-const ROUND_STAR = { from: 0.2, to: 0.42 };
+const EDGE = { from: 0.82, to: 1.1 };
+/** ...and longer where a turn of the wheel takes you farther: so much of how far you are from your star (each turn is a share of that). Going out right through the cloud one turn is a quarter of it, and it was all in one. */
+const TURNS = 0.6;
+const ROUND_STAR = { from: 0.2, to: 0.46 };
 const RIM = { from: 1.02, to: 1.16 };
 /** ...and at rest between the two it goes on to the second in so many seconds. */
 const CREEPS = 13;
@@ -372,7 +374,9 @@ function starLeft(v: View, now: Now): number | null {
 function shareIn(c: Cloud): number {
   if (!litNow(c)) return 1;
   const left = (at: number, { from, to }: { from: number; to: number }): number => Math.max(0, Math.min(1, (to - at) / (to - from)));
-  return Math.min(left(c.off, RIM), Math.max(left(c.off, EDGE), holdsGoal(c) && held !== null ? left(held.away / c.stood.size, ROUND_STAR) : 0));
+  const far = holdsGoal(c) && held !== null ? held.away / c.stood.size : null;
+  if (far === null) return left(c.off, EDGE);
+  return Math.min(left(c.off, RIM), Math.max(left(c.off, { from: Math.min(EDGE.from, EDGE.to - TURNS * far), to: EDGE.to }), left(far, ROUND_STAR)));
 }
 /** Whether the sky round you still shows a lit cloud you have come out of. (With only unlit ones left round you it had all the dots again: it rose once more, that cloud still in it, and lay as a red fog over half the picture to four sizes off; NEBULA LOOK, 2026-12-25.) */
 const showsLeft = (round: View): boolean => held !== null && [round.shown, round.old].some((p) => p !== null && p.a.names.some((n) => { const c = held?.clouds.get(n); return c !== undefined && litNow(c) && held?.left.has(n) === true; }));
@@ -581,7 +585,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const leaves = Math.max(1, ...[...clouds.values()].filter((c) => round.shown?.a.names.includes(c.stood.name) && c.off > 0.9).map((c) => outward(c) / LEISURE));
   const share = (held.share = shareOf(round));
   goOn(round, now, dt, round.here, share < round.risen || into === undefined ? GOES * leaves : into.view.shown === null || into.view.risen <= 0 ? 1 : 1 + QUICKER * Math.max(0, Math.min(1, (1 - into.off) / 0.3)), share);
-  if (round.risen <= 0 && (!round.here || showsLeft(round))) forget(round);
+  if (!round.here && round.risen <= 0) forget(round);
+  if (round.risen <= 0 && showsLeft(round)) forget(round);
   views.sort((p, q) => q.members[0].off * q.members[0].stood.size - p.members[0].off * p.members[0].stood.size);
   views.push(round);
   let [drawn, cells, bytes] = [0, 0, 0];
