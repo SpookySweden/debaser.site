@@ -16,6 +16,7 @@ import { starInks } from '../seeing/looking';
 import { POSTS, deepNow, hasWay, wholeNow } from './posts';
 import { drawGrainsIn, foldsMade, hazeNow, hazeReady, readyFolds } from './posts-haze';
 import { ARMS } from './arms';
+import { SUNS } from './arms-seam';
 import { cloudsOf, drawClouds } from './arms-clouds';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
@@ -606,22 +607,25 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
       }
       if (deep <= 0 || share <= 0) return;
       hazeNow(pixels, w, h, camera, unit, look.inks as Inks, look.heart, share * deep, ask.ground, way.deep, `${look.seed}|${look.inked}`, share * deep);
-      if (ARMS.on) drawArms(pixels, w, h, camera, unit, look, share * deep, ask);
+      if (ARMS.on && drawArms(pixels, w, h, camera, unit, look, share * deep, ask)) return;
       drawGrainsIn(pixels, w, h, camera, unit, portrait.grains, grainScale(ask.palette), share * deep, 1 - (look.mist?.glow ?? 1));
     },
   };
 }
 
-/** GALAXY ARMS (`arms.ts`): the clouds of its arms before the march, and what they hide left for the suns. */
-function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, share: number, ask: HearthAsk): void {
+/** GALAXY ARMS (`arms.ts`): the clouds of its arms before the march, and what they hide left for the suns. Whether the suns are drawn too (`SUNS`: else the galaxy's own grains are). */
+function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, share: number, ask: HearthAsk): boolean {
   const [map, folds] = [look.lit ?? look.map, foldsMade()];
-  if (map === null || folds === null) return;
+  if (map === null || folds === null) return false;
   const { gas, young } = leftNow(look, ask);
   const ink = (name: Parameters<typeof dye>[1]): [number, number, number] => {
     const c = dye(ask.palette, name);
     return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
   };
   drawClouds(pixels, w, h, camera, unit, cloudsOf(look.seed & 0xffff, map, gas, young), folds, { rose: ROSE, blue: ink('light-blue') }, share, ask.ground);
+  if (SUNS.in === null) return false;
+  SUNS.in(pixels, w, h, camera, unit, { seed: look.seed, map, gas, young, ground: ask.ground, dye: (name) => dye(ask.palette, name as Parameters<typeof dye>[1]) }, share);
+  return true;
 }
 /** A birth's rose, as HEARTH has it over the arms. */
 const ROSE: [number, number, number] = [255, 92, 150];
