@@ -110,3 +110,46 @@ Not on `main` yet, it is being flown on the built page: 1dc212bcb (`claude/nebul
 
 ### In this order
 Join `main`; then 2., because it changes the whole picture; then the share of the screen for 1.; then the same row again at the same stops, with fine edges and red written under each. The speed after that: the page misses the bar in the larger windows by your own table, and neither 1. nor 2. makes it quicker.
+
+## 18:54Z, 25 December: the verdict on 81f19a3e4, and the next session: the dearest twentieth, and nothing else
+### The look
+**From about 1.3 inward it is right.** Place, shape and light are the truth's at every stop, a roll every two seconds too; the cloud stays one cloud all the way in, and in the browser nothing is torn. The rule by the nearness of the gas (0.97) is better than the one I had proposed. Don't touch any of that.
+
+Two things stand between it and the owner. **They are for the session after the next, not for now:**
+1. **From far out it is softer than today's page** (2.10 and 1.64, a glance shows it). What I read, not measured: `STAGES.begins` 3.2 lets a picture made ahead, with dots of three to five cells, take the place of the one from outside, which has 480 to 700 across. By your own rule that one is hardly worn out there. So let the finest picture that still holds stand, whichever kind it is.
+2. **A right-angled corner at 0.79** (`corner-at-0.79.jpg` on `claude/nebula-near-verdict-1225`: the page, then the truth): a patch pulled into a box, as in today's page. Your depths are laid with the same steep steps between a near fold and a far one. That is what `steady` is for (below).
+
+### One way, not two
+**Yours goes on, for the star-birth clouds. The other one is finished with 8fd617636** (`claude/nebula-land-1225`): it is ready, waits for its times on the owner's machines, and nothing more is built on it.
+- What you take over from it is one law, not a second way: `steady` (`kept.ts`): a picture's depths are only as steep as it can be moved. It doesn't choose pictures. Try it on your three depths: it gives back a tile with smoother `near`, so your kernel needs no change. **Keep it by the tile, not by the array**, since `layBetween` makes a new array each time.
+- The clouds you don't meet by the law (reflection, planetary, a blast's) stay as they are, and need it.
+- The long pictures on the laptop's way out are in neither of the two: by the bench there the page's thread is WAITING in them, on the live site as well. Whether yours waits more, with so much more for the helper to do, is being asked at home.
+
+### The next session: what is the dearest twentieth made of?
+600 x 323: 20 ms rolling in and 23 standing, 18.5 allowed now. In this order:
+1. **A true stopwatch first.** `Temp/nebula-body/world.cjs` line 14 gives the page a `performance.now` that hardly moves. All the page makes ahead by the clock then falls into one single picture. So your "rest of the scene, 7 to 10 ms" and "the longest at 2 sizes off" may not be real. For times it must run truly WITHIN a picture and go on by the told time BETWEEN two of them (the ride's own 16 or 33 ms a picture): so the page sees how long its work takes, and the clouds still move as fast as they should. Only the real clock of `perf_hooks`, nothing told between, would be wrong as well: the flight would depend on how quick the computer is. In short: at the start of each picture remember the real time, and answer `told + (real now - real at its start)`. For films leave it as it is, they need it the same every time. Then today and new once more, before anything is changed.
+2. **Picture by picture, not one number for the ride.** The middle of eight rides for each picture of the way, by sixes, today beside new: that shows WHERE it is dearer. The tool is there: `roll.cjs` on `claude/nebula-help-run-1225` (lines `CURVE`).
+3. **What I would look at first,** each of them found in my own tonight:
+   - **Work on the page for every picture that comes.** Mine smoothed depths there, in five pictures for each that came: one in twenty at rest on the laptop went from 15.8 to 19.1. Now the helper does it and sends it along (`Tile.levels`), and it is gone. Yours: `wornBy` works out its whole table on the page when a new picture is first asked how worn it is. That belongs in the helper too. Is there more of the kind?
+   - **One build for every eye and tile** (`Stand`, `Piece` in 8fd617636). The first time something of another build came, the browser threw away the quick code of twelve functions in one picture: 13 ms of laying instead of 5 to 8.
+   - **The soft look and the giving way, both in one picture.** By your report nearly all that is over 18 is those two. A rule to try: at most two things laid in any picture, and the soft look only on the cells where no picture holds.
+   - **Standing still.** Nothing moves there: a quarter of the rows a picture is enough, but for the few where fire has just come.
+   - Not worth your time: fewer throwaway numbers. It changes nothing in the browser.
+4. **Every cell the same** as 81f19a3e4 after each step, by checksum, or say what is not. No new look in this session.
+
+**READY means:** 600 x 323 under 14 in the middle, 18.5 for one in twenty, rolling in, inside, standing and out, with the true stopwatch, on a computer at GitHub with today's page beside it. Then the owner's machines decide, not you and not I.
+
+## 19:58Z, 25 December: the owner's machines have spoken on 81f19a3e4 (`near` and `inside` on, beside its own `main`, a true stopwatch)
+Middle / one in twenty, ms; the bar is 14 / 18.5.
+
+| | Way in | At rest, eight seconds | Way out |
+|---|---|---|---|
+| Laptop, 480 x 258, slow: today | 10.5 / 17.0 | 10.1 / 14.8 | 10.4 / 15.7 |
+| the same: new | 13.7 / **20.2** | 11.3 / **19.0** | 13.2 / **19.3** |
+| Owner's window, 600 x 323, quick: today | 10.6 / 17.7 | 7.9 / 12.7 | not told there |
+| the same: new | 13.2 / **18.9** | 10.4 / 18.2 | |
+
+(One pair on the laptop, the first of two in the window.)
+- **It is work, not waiting.** In the pictures over 25 ms the page's thread worked 86 of 100 ms, today's page 84. So the helper, with all it has to do for you, holds nothing up: leave it as it is.
+- **It is the clouds' own part, and most of it at the dear end:** on the laptop 3.6 / 7.0 to 5.5 / 10.1 on the way in, 3.4 / 6.8 to 4.3 / 10.7 at rest, 3.8 / 7.5 to 5.3 / 10.6 on the way out. The middle is in the bar, close to it. So look at the pictures in which much comes together, not at the usual one; and at rest as much as in a roll: that is where the fine fire comes and the sky round you takes over.
+- **A bar you can test yourself.** Those machines take about twice as long as the ones at GitHub, and there is under 1 ms of room in the window. So at GitHub, on the same computer and by turns with today's page: **one in twenty no more than 0.5 ms over today's, the middle no more than 1.5**, on the way in, at rest and on the way out, at 600 x 323 and 480 x 258. By eight rides or more: single ones differ by a quarter, as you found.

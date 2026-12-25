@@ -11,6 +11,7 @@ UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: t
 | 25 Dec 14:37Z, 715a4ea52 (the land's record, the ball and the map) | 14.0 (14.0 / 16.8) | 13.8 (13.9 / 15.1) | **18.4 (18.7 / 21.6)** | **16.7 (16.8 / 26.1)** | **16.7 (16.5 / 19.9)** | 8.2 (10.3 / 11.6) | 1.0 to 1.3 times |
 | 25 Dec 14:59Z, 989688ec0 (the calm meadow, the great shadow) | **16.1 (16.2 / 17.4)** | **16.2 (16.2 / 18.8)** | **22.4 (22.6 / 27.7)** | **40.7 (18.3 / 145.0)** | **21.5 (19.6 / 23.2)** | 13.8 (14.1 / 14.9) | 1.0 times |
 | 25 Dec 15:33Z, 4ef79fa20 (the great shadow off; the far edge asked by its level) | 12.9 (13.3 / 14.4) | 13.7 (13.6 / 15.6) | **19.5 (19.8 / 23.7)** | **29.5 (15.6 / 105.9)** | 15.5 (14.5 / 18.0) | 6.4 (9.4 / 10.0) | 1.0 to 1.5 times |
+| 25 Dec 18:00Z, e44bbe57c (the cures: the calm told by the helper, cheaper edges, helpers with larger fields; a hand on the land; **from here on the package holds the inks, the courses and the cuts too**) | **12.1** (11.8 / 12.3) | **12.7** (12.4 / 14.0) | **18.9 (18.8 / 21.4)** | **13.8** (14.7 / 19.3) | **12.7** (11.7 / 15.2) | **4.5** (8.5 / 9.7) | 1.0 to 1.8 times |
 
 **The page's own thread, and what comes late** (measured on a machine with other work on it; ms)
 
@@ -34,10 +35,32 @@ UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: t
 | 25 Dec 15:33Z, 4ef79fa20 | thread, middle / one in twenty over | 4 / 6 | 6 / 9 | 8 / 12 | 5 / 12 | 4 / 6 | 2 / 3 |
 | | pictures over 34 ms after the last one | 3 of 822 | 1 of 840 | 7 of 644 | **159 of 796** | 13 of 780 | 0 of 841 |
 | | pieces of land still missing, one in twenty | 0 | 0 | 14 | 185 | 0 | 0 |
+| 25 Dec 18:00Z, e44bbe57c | thread, middle / one in twenty over | 3 / 4 | 5 / 8 | 8 / 23 | 6 / 14 | 4 / 7 | 2 / 3 |
+| | pictures over 34 ms after the last one | 0 of 799 | 0 of 798 | 15 of 682 | **8 of 1,555** | 1 of 799 | 0 of 806 |
+| | pieces of land still missing, one in twenty | 0 | 0 | 6 | 19 | 0 | 0 |
 
 ## The six
 All at the river landing of `temperate:3`, sun 32 degrees high. The eye 1.7 m up looks 5 degrees down, up the river.
 **Standing:** still, 14 s. **Walking:** 1.4 m a second, 14 s. **Turning:** once round in 14 s. **Falling:** twice from 4 km to the ground, 13 s each. **From 160 m** and **from 4 km:** swaying by 5 degrees. Standing comes first and the land was still arriving when it began, so its thread is dearer than it need be.
+
+## Where turning's time goes (e44bbe57c, 19:16Z)
+Each part of the picture on a clock of its own, ms by itself:
+
+| | all | ground made | shadows made | small things | the land | water | the rest |
+|---|---|---|---|---|---|---|---|
+| turning, first lap | 18.6 | 2.2 | 0.6 | 6.8 | 7.8 | 0.4 | 0.8 |
+| turning, second to fourth lap | 18.6 to 19.2 | 1.5 to 2.4 | 0.5 to 0.8 | 7.0 to 7.2 | 7.7 to 8.0 | 0.4 | 0.8 |
+| standing still, mean of 24 directions | 15.6 | 0 | 0 | 6.8 | 7.5 | 0.4 | 0.8 |
+| standing, up the river | 12.9 | 0 | 0 | 4.6 | 7.2 | 0.4 | 0.8 |
+
+- **Of the 5.9 ms over standing, 3.0 are making and 2.7 are dearer directions.**
+- **The ground is made again on every lap:** turning needs up to 377 pieces at once and there is room for 400, so what lies behind one is given away.
+- **The dearest directions:** the wood at 105 to 120 degrees (small things 9.4 ms, 232,000 faces of leaves), and the land itself at 270 to 285 (10 ms).
+- More room for pieces would cost memory, of which there is too little already (`docs/lanes/fly-the-land/FEEDBACK.md`). Lighter pieces would serve both.
+Page: `Temp/swift-ground/turning.cjs` on `claude/think-swift-ground`.
+
+## What the seventh row says (e44bbe57c)
+**Five of six are under 16, with the calm meadow on; only turning isn't.** A fall takes 13.8 ms where it took 29.5, and 8 of its 1,555 pictures come late where 159 of 796 did. The great shadow is off.
 
 ## What the fifth and sixth rows say (989688ec0, 4ef79fa20)
 **A fall hitches: one picture in twenty takes over 100 ms.** It is the calm meadow, worked out on the card while a piece of ground is made (`docs/lanes/the-line/FEEDBACK.md`, 15:22Z). The great shadow costs 3 ms standing, 6 from 160 m, 7 from 4 km. In turns on 4ef79fa20, ms by itself (in brackets one in twenty over, as measured):

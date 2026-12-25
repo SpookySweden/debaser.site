@@ -41,16 +41,3 @@ export type LandHand = {
   hand: (ask: HandAsk) => void;
 };
 export const LAND: { hand: LandHand | null } = { hand: null };
-
-let coming = false;
-/** The hand is sent for, once. `say`: a line of words for the page's corner. */
-export function sendForLand(key: LandKey, say: (words: string) => void, line: (says: HandSays) => void): void {
-  if (coming) return;
-  coming = true;
-  import('./fly-the-land-on').then(
-    (its) => {
-      LAND.hand = its.makeHand(key, say, line);
-    },
-    () => say("THE NEW GROUND'S FILES DID NOT COME: TODAY'S GROUND"),
-  );
-}

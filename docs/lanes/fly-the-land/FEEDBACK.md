@@ -46,3 +46,43 @@ Your corner's CARD number agrees with mine from outside, for I read the same clo
 You (9e37ef6a4) and the line (a2079d1fc) have both built the background translation, the cheaper edges and the larger squares, and they clash in some six files (far-first, far, near, programs, round, words). **The line's version counts,** for it has the calm meadow told by the helper, so the calm stays on. You do the joining, since you know the page: take the line's side in those files, and carry over only what the PAGE needs and the line doesn't have (no program asked too early, the ground's own used once beforehand, today's land standing until the new one is ready).
 Your 9e37ef6a4 is being timed on a real small chip meanwhile, first visit and second and the whole fall; don't wait for it. After the join: the same strip by the wheel, the standstill's check with its planted fault, then READY.
 Then, and not before: the living record's patch (FROM-RECORD-ALIVE.md on claude/record-alive), 1 MB for 35.
+
+## 17:34Z: the flight of the joined page on the small chip (00d44ced8, 17:05Z and 17:08Z)
+`/forum?land=1`, 1,200 x 646 dots, 300 x 162 cells, files from the same machine. **SERVER was at 100 of 100 throughout,** so the times between pictures aren't a verdict; a calm flight is still owed.
+
+| | first flight (dd490386d) | first visit now | second visit now |
+|---|---|---|---|
+| the first new ground in the picture | 53 s | **18.5 s** | 11.8 s |
+| the page's longest standstill till then | 34 s | **0.38 s** | 0.27 s |
+| the sky's thread's | 38 s | 1.0 s | 0.95 s |
+
+ms, middle / one in twenty over / longest, first visit:
+
+| | from picture to picture | the land on the card | by itself |
+|---|---|---|---|
+| orbit | 17.7 / 82 / 250 | 1.6 / 1.6 / 2.8 | 0.6 |
+| falling, four stretches | 22 to 29 / 64 to 124 / 82 to **942** | 3 to 15 / 7 to 23 / 10 to 338 | 1.4 to 8.4 |
+| the bank, standing | 17.3 / 31 / 91 | 12.2 / 14.0 / 19.6 | 7.7 |
+| the bank, turning | 19.6 / 44 / 101 | 13.1 / 18.0 / 32.4 | 7.7 |
+| the bank, walking | 22.1 / 45 / 123 | 14.2 / 19.7 / 77.7 | 7.2 |
+
+**The one long hitch in the fall is found.** It is the hills' shadow nets (`far-first.ts`): the first time one comes below 2,600 m all four ask for their squares in one picture, some 260 of them, and a square never asked for is opened where it is asked. 593 and 646 ms, four fifths of it for level 8. With the waiting kept to 4 ms a picture, tried on the built page in turns, the longest picture there fell from 736 to 82 ms and from 680 to 126. The cure is on its way to main as a commit of its own, with `Temp/check-hills-nets.cjs`.
+**What it wasn't:** not a program translated late, and not the near things' rows; those are on the card while one is still in orbit.
+**`far.ts` asks for its squares in the same way.** Whoever switches the great shadow on again should give it the same limit.
+Pages: `Temp/swift-ground/fly.cjs` on `claude/think-swift-ground`; `FLY_WHO=1` names whoever holds the thread for 15 ms and more.
+
+## 19:16Z: the land's memory: what it is, where it lies, and the limit for every lane
+The page as it went live at 18:09Z, small chip, 1,200 x 646, MB for the whole browser after clearing up. **The aim: at most 500 over the page without the land.**
+
+| | orbit | the bank | back in orbit | 2nd time back | from the 4th on |
+|---|---|---|---|---|---|
+| with the land | 1,339 | 2,048 | 2,063 | 2,515 | **2,600, and no more** |
+| without | 394 | 409 | 410 | 419 | |
+
+- **It is no leak:** it levels off. Five minutes of rest let nothing go.
+- **On the card, about 980 over the page without.** The drawer asks for 407 at the bank, but this chip really pays two to three times that for whatever is filled, in any shape and by any way of filling. It is real memory: the machine's free memory falls by as much.
+- **So for every lane: each MB on the card counts two to three times on a small machine.** Numbers of 16 bits where the thing bears it; nothing reserved that isn't used.
+- **In the tab:** the files unpacked 109, the things at the landing 46 (and a second copy of 46), squares up to 200, the four helpers 460 together.
+- **Stores have their limit in bytes, not in number** (`terrain/round/kept.ts`, on its way to main): a square is 0.1 to 1.3 MB.
+- **Whoever grows land for all takes the same store** and stays under the same limit.
+Pages: `Temp/swift-ground/memory.cjs`, `card-cost.cjs`, `card-shapes.cjs`, `card-ways.cjs`, `card-real.cjs` on `claude/think-swift-ground`.
