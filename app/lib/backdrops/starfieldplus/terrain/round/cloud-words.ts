@@ -89,8 +89,8 @@ void main() {
   }
   /* (Where the looks end while it brushes along a cloud, there is cloud: a hole there would be a crumb of land in the middle of it.) */
   if (on < 0.0 && looks == uLooks && vWas > -0.16 && t < 40000.0) { on = t; vOn = 1e-3; }
-  if (on < 0.0) discard; /* (The rim itself: four times nearer, by where it should lie between a look outside and one inside; from afar, or where that is the rim already, twice, and then there where it should lie. The map goes so evenly that round one place it is asked once.) */
-  for (int k = 0; k < 4; k += 1) { if (k > 1 && (on > 3000.0 || vOn < 0.003)) { on = mix(was, on, vWas / (vWas - vOn)); break; } float t2 = mix(was, on, clamp(vWas / (vWas - vOn), 0.15, 0.85)); vec3 o2 = d * t2; float v = inOn(o2, m, uCHow.w * t2); if (v > 0.0) { on = t2; vOn = v; } else { was = t2; vWas = v; } }
+  if (on < 0.0) discard; /* (The rim itself: four times nearer, by where it should lie between a look outside and one inside; from afar, or where that is the rim already, three times, and then there where it should lie. The map goes so evenly that round one place it is asked once.) */
+  for (int k = 0; k < 4; k += 1) { if (k > 2 && (on > 3000.0 || vOn < 0.003)) { on = mix(was, on, vWas / (vWas - vOn)); break; } float t2 = mix(was, on, clamp(vWas / (vWas - vOn), 0.15, 0.85)); vec3 o2 = d * t2; float v = inOn(o2, m, uCHow.w * t2); if (v > 0.0) { on = t2; vOn = v; } else { was = t2; vWas = v; } }
   vec3 o = d * on, up = normalize(uCEye + o), sun = uCTurn * uSun; float px = uCHow.w * on, q = min(300.0 * uCHow.z, max(px * 2.0, 75.0 - 50.0 * (1.0 - smoothstep(200.0, 900.0, on)))); /* (Never so far that it comes out over and under the whole cloud.) */
   /* By the side's own turn to the sun, and by how much cloud stands between: six looks, each a longer step, and no more of them once the light is the same whatever the rest say. */
   const vec2 T = vec2(1.0, -1.0); vec3 g = -(T.xyy * inOn(o + T.xyy * q, m, px) + T.yyx * inOn(o + T.yyx * q, m, px) + T.yxy * inOn(o + T.yxy * q, m, px) + T.xxx * inOn(o + T.xxx * q, m, px)); g = normalize(g + up * 1e-5);
