@@ -1,0 +1,96 @@
+// THE DEAR TRUTH, a picture of some minutes: the ground as BASE draws it, lit by reckoning. The sun is a disc (SUN looks at it), the sky a dome of SKY ways; for each way everything that can throw a shadow is drawn into three squares, solid things and leaves apart, by its true
+// width, and the land's own heights are walked to the horizon. Each cell is looked at in four places. What no sky reaches gets the light the lit ground and leaves about it throw back.
+const SUN = 12, SKY = 64, MAP = 2048, ANG = 0.2665 * rad;
+/** The base's texts, told to ask the truth. (Both programs read what falls on their own cell: uT0 the sky, a level's worth and its way; uT1 the sun.) */
+const TOLD = `uniform highp sampler2D uT0, uT1; uniform vec3 uBounce; vec3 gN = vec3(0, 0, 1);
+float skyE(vec3 n) { vec4 e = texelFetch(uT0, ivec2(gl_FragCoord.xy), 0); return max(0.0, e.x + dot(n, e.yzw)); }
+vec3 domeOf(vec3 n, vec3 skyInk) { float e = skyE(n); return skyInk * e + uBounce * max(0.0, 1.0 - e); }
+`;
+const swap = (t, a, b) => { if (t.split(a).length !== 2) throw new Error(`the truth finds not once: ${a}`); return t.replace(a, () => b); };
+function truthTexts() {
+  const N = {}, P = {}; for (const [k, [v, f]] of Object.entries(BASE.NEAR_PROGRAMS)) {
+    if (k.endsWith('S')) continue; let g = f; const at = g.indexOf('float nearLit(vec3 r) {'), e = g.indexOf('\n', at); g = `${g.slice(0, at)}${TOLD}float nearLit(vec3 r) { return texelFetch(uT1, ivec2(gl_FragCoord.xy), 0).x; }${g.slice(e)}`;
+    g = swap(g, '(0.55 + 0.45 * up) * uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, uSun.z))', 'domeOf(gN, uSkyInk) * (0.05 + 0.95 * smoothstep(-0.2, 0.1, uSun.z))');
+    if (k === 'stone' || k === 'pebble') g = swap(g, 'float nl = max(0.0, dot(n, uSun)); return', 'gN = n; float nl = max(0.0, dot(n, uSun)); return');
+    if (k === 'wood') g = swap(g, 'float nl = max(0.0, dot(n, uSun)), px', 'gN = n; float nl = max(0.0, dot(n, uSun)), px');
+    // A blade and a leaf are thin: the sun on the side one sees, or through it, yellower.
+    if (k === 'blade') { g = swap(g, '(vOn == 12 ? 1.0 : 0.68 + 0.42 * h + (o - 0.5) * 0.34)', '(vOn == 12 ? 1.0 : 0.98 + (o - 0.5) * 0.34)'); const a = g.indexOf('  oC = vec4(inked(ink * mix(vec3(1), vec3(1.12'); g = `${g.slice(0, a)}  vec2 way_ = length(vWay) > 0.1 ? normalize(vWay) : vec2(1, 0); vec3 n = normalize(vec3(way_, 0.25 + 0.7 * vUp)); float s = dot(n, uSun), through = s * dot(n, vR) > 0.0 ? 1.0 : 0.0; gN = normalize(vec3(n.xy * 0.5, 1.0));
+  oC = vec4(inked(ink * mix(vec3(0.86), vec3(0.98, 0.9, 0.56), through), lit * abs(s), 1.0), 1);\n}`; }
+    if (k === 'leaf') { g = swap(g, 'lit = 0.35 + 0.65 * nearLit(vR + uSun * 0.25);', 'lit = nearLit(vR);'); g = swap(g, 'ink *= mix(vec3(1), vec3(1.2, 1.12, 0.6), thr * 0.8);', 'float s = dot(vN, uSun), through = s * dot(vN, vR) > 0.0 ? 1.0 : 0.0; ink *= mix(vec3(1), vec3(1.25, 1.12, 0.55), through); gN = vN.z < 0.0 ? -vN : vN; gN = normalize(gN + vec3(0, 0, 0.6));'); const a = g.indexOf('inked(ink * (1.0 + vTip * 0.06)'), z = g.indexOf(', 1); }', a); g = `${g.slice(0, a)}inked(ink * (1.0 + vTip * 0.06), lit * abs(s), 1.0)${g.slice(z)}`; }
+    if (k === 'water') g = swap(g, 'li = uSkyInk + uSunInk * 0.5 * clamp(uSun.z * 1.4, 0.0, 1.0)', 'li = uSkyInk * skyE(vec3(0, 0, 1)) + uSunInk * 0.5 * clamp(uSun.z * 1.4, 0.0, 1.0) * nearLit(vR)');
+    N[k] = [v, g];
+  }
+  let [v, f] = BASE.PROGRAMS.land; v = swap(v, 'out vec3 vR;', 'out vec3 vR; uniform mat3 uF; out vec3 vEa; out vec3 vUp_;'); v = swap(v, 'float down = dot(r, up)', 'vEa = uF * ea; vUp_ = uF * up; float down = dot(r, up)');
+  f = swap(f, 'in vec3 vR;', `in vec3 vR; in vec3 vEa; in vec3 vUp_; ${TOLD}`); { const a = f.indexOf('  if (uS.w > 0.0) {'), e = f.indexOf('\n', a); f = `${f.slice(0, a)}  a.a = texelFetch(uT1, ivec2(gl_FragCoord.xy), 0).x; { vec3 U = normalize(vUp_), A = normalize(vEa - U * dot(vEa, U)), B = cross(U, A); gN = normalize(U - g.x * A - g.y * B); }${f.slice(e)}`; } f = swap(f, '(0.55 + 0.45 * up) * uSkyInk', 'domeOf(gN, uSkyInk)'); P.land = [v, f];
+  const cast = swap(BASE.PROGRAMS.land[0], 'gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, (log2(max(v.z, 1e-6)) * uLens.z + uLens.w) * v.z, v.z);', 'gl_Position = vec4((dot(r, uSU) - uS.x) * uS.w, (dot(r, uSV) - uS.y) * uS.w, -(dot(r, uTo) - uS.z) / 3000.0, 1);').replace('uniform sampler2D uCorners;', 'uniform vec3 uSU, uSV, uTo; uniform vec4 uS; uniform sampler2D uCorners;'); P.cast = [cast, '#version 300 es\nprecision highp float; void main() { }'];
+  return { N, P };
+}
+/** What of a cell the light of one way reaches. */
+const LOOK_ = `#version 300 es
+precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
+uniform sampler2D uDepth, uC0, uC1, uC2, uC1f, uC2f; uniform sampler2DShadow uM[3], uV[3]; uniform vec4 uLens, uSq[3], uAdd; uniform vec3 uRight, uDown, uAhead, uSU, uSV, uTo, uEyeAt; uniform vec3 uSteps; uniform float uN, uPass; out vec4 oC;
+vec3 at(ivec2 p) { float d = texelFetch(uDepth, p, 0).r, w = exp2((d * 2.0 - 1.0 - uLens.w) / uLens.z); vec2 q = (vec2(p) + 0.5) / vec2(textureSize(uDepth, 0)) * 2.0 - 1.0; return w * (uAhead + uRight * q.x / uLens.x - uDown * q.y / uLens.y); }
+float one(sampler2DShadow m, vec3 p) { return texture(m, p); }
+bool over(sampler2D c, vec3 w, float step_) { vec2 u = w.xy / step_ / uN + 0.5; if (min(u.x, u.y) < 0.002 || max(u.x, u.y) > 0.998) return true; return w.z > texture(c, u).r - 0.02 * step_; }
+bool holds(vec3 w, float step_) { vec2 u = abs(w.xy / step_ / uN); return max(u.x, u.y) < 0.4; }
+void main() { ivec2 p = ivec2(gl_FragCoord.xy); if (texelFetch(uDepth, p, 0).r >= 1.0) { oC = vec4(0); return; } vec3 r = at(p); float s = 1.0, l = 1.0;
+  vec3 a = at(p + ivec2(1, 0)) - r, b = at(p - ivec2(1, 0)) - r, c = at(p + ivec2(0, 1)) - r, d = at(p - ivec2(0, 1)) - r; if (dot(b, b) < dot(a, a)) a = -b; if (dot(d, d) < dot(c, c)) c = -d; vec3 n = normalize(cross(a, c)); float nl = abs(dot(n, uTo)), tilt = min(8.0, sqrt(1.0 - nl * nl) / max(nl, 0.05));
+  for (int k = 0; k < 3; k += 1) { vec4 q = uSq[k]; vec2 u = vec2(dot(r, uSU) - q.x, dot(r, uSV) - q.y) * q.w; if (max(abs(u.x), abs(u.y)) > 0.97) continue; float texel = 2.0 / q.w / float(textureSize(uM[0], 0).x), z = -(dot(r, uTo) + texel * (1.2 + 0.8 * min(tilt, k == 0 ? 3.0 : 8.0)) + 0.012 - q.z) / 3000.0; vec3 v = vec3(u, z) * 0.5 + 0.5;
+    if (k == 0) { s = one(uM[0], v); l = one(uV[0], v); } else if (k == 1) { s = one(uM[1], v); l = one(uV[1], v); } else { s = one(uM[2], v); l = one(uV[2], v); } break; }
+  vec3 w = r + uEyeAt; bool in0 = holds(w, uSteps.x), in1 = holds(w, uSteps.y);
+  if (!over(uC0, w, uSteps.x) || !(in0 ? over(uC1f, w, uSteps.y) : over(uC1, w, uSteps.y)) || !(in1 ? over(uC2f, w, uSteps.z) : over(uC2, w, uSteps.z))) s = 0.0;
+  oC = uAdd * (s * mix(uPass, 1.0, l)); }`;
+/** The heights walked toward the light, twice as far each step (shadow's upper edge over every place). */
+const WALK = '#version 300 es\nprecision highp float; precision highp sampler2D; uniform sampler2D uH; uniform vec2 uGo; uniform float uFall, uFirst; uniform float uN; out vec4 oC; float look(vec2 p) { return max(p.x, p.y) > 1.0 || min(p.x, p.y) < 0.0 ? -1e6 : texture(uH, p).r; } void main() { vec2 p = gl_FragCoord.xy / uN; float a = uFirst > 0.5 ? -1e6 : look(p); oC = vec4(max(a, look(p + uGo / uN) - uFall)); }';
+let T = null;
+async function truthReady(L, most) {
+  if (!T) {
+    const t = truthTexts(); T = { P: {}, N: {}, walk: program(FULL, WALK), look: program(FULL, LOOK_) }; for (const [k, v] of Object.entries(t.P)) T.P[k] = program(...v); for (const [k, v] of Object.entries(t.N)) T.N[k] = program(...v); gl.getExtension('EXT_color_buffer_float'); gl.getExtension('OES_texture_float_linear'); gl.getExtension('EXT_float_blend');
+    const depth = (n) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT32F, n, n); for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, x, 0); return { x, f, n }; };
+    T.maps = [0, 1, 2].map(() => [depth(MAP), depth(MAP)]); const N = FARS.N, all = new Float32Array(await (await fetch('/far')).arrayBuffer()), tex = (w, h, fmt, filter) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0); return { x, f }; };
+    gl.activeTexture(gl.TEXTURE0); T.H = [0, 1, 2].map((k) => { const t2 = tex(N, N, gl.R32F, gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, t2.x); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RED, gl.FLOAT, all.subarray(k * N * N, (k + 1) * N * N)); return t2; }); T.C = [0, 1, 2, 3, 4].map(() => tex(N, N, gl.R32F, gl.LINEAR)); T.spare = tex(N, N, gl.R32F, gl.LINEAR);
+    const view = (deep) => { const f = gl.createFramebuffer(), c = tex(W, H, gl.RGBA8, gl.NEAREST), d = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, d); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, W, H); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.x, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0); void deep; return { f, c: c.x, d }; };
+    // (Four places in a cell; what lies there without the water, and the water's own face.)
+    T.places = [[-0.375, -0.125], [0.125, -0.375], [0.375, 0.125], [-0.125, 0.375]].map((j) => ({ j, under: view(), over: view(), sky: [tex(W, H, gl.RGBA16F, gl.NEAREST), tex(W, H, gl.RGBA16F, gl.NEAREST)], sun: [tex(W, H, gl.RGBA16F, gl.NEAREST), tex(W, H, gl.RGBA16F, gl.NEAREST)] })); T.last = view();
+  }
+  return drawer('base', L, most);
+}
+const nudge = (e, [x, y]) => ({ ...e, right: e.right.map((v, c) => v - x * e.cell * e.ahead[c]), down: e.down.map((v, c) => v - y * e.cell * e.ahead[c]) });
+/** Walks all heights toward `to`. Two of them twice: from close by, and only from where the finer net ends. */
+function ceilings(to) {
+  const { N, steps } = FARS, flat = Math.hypot(to[0], to[1]), way = [to[0] / flat, to[1] / flat], tan = to[2] / flat, { p, at } = T.walk; gl.useProgram(p); gl.uniform1i(at.uH, 0); gl.uniform1f(at.uN, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.viewport(0, 0, N, N); gl.activeTexture(gl.TEXTURE0);
+  [[0, 2], [1, 2], [2, 2], [1, (steps[0] * N * 0.1) / steps[1]], [2, (steps[1] * N * 0.1) / steps[2]]].forEach(([k, q0], out) => { let from = T.H[k]; const step = steps[k]; let q = q0, first = 1; for (let n = 0; n < 11; n += 1) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.spare.f); gl.bindTexture(gl.TEXTURE_2D, from.x); gl.uniform2f(at.uGo, way[0] * q, way[1] * q); gl.uniform1f(at.uFall, q * step * tan); gl.uniform1f(at.uFirst, first); full(); const was = T.C[out]; T.C[out] = T.spare; T.spare = was; from = T.C[out]; q = first ? 1 : q * 2; first = 0; } });
+}
+/** One way's squares, and what of every cell they leave: added to `into`. */
+function light(r, e0, to, squares, eyes, pass, add, into) {
+  const n = r.near, S = n.sun, s = n.sight, look = r.look, hl = Math.hypot(to[0], to[1]) || 1e-6; S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl]; s.sun.to = to; s.sun.su = S.su; s.sun.sv = S.sv; s.sun.deep = 1400; const E = n.eyeHere, sq = [];
+  squares.forEach(([wide, middle], k) => { S.middle = s.sun.middle = middle; S.one = 1 / wide; s.sun.wide = wide; const l = n.throwers(E, s.px); n.call.list(s, n.rung, l.all, l.n, true); const many = n.call.many.slice(), dots = (v) => v[0] * (middle[0] - E[0]) + v[1] * (middle[1] - E[1]) + v[2] * (middle[2] - E[2]); sq.push([dots(S.su), dots(S.sv), dots(to), 1 / wide]);
+    for (const leaves of [0, 1]) { const m = T.maps[k][leaves]; for (let g = 0; g < n.call.many.length; g += 1) n.call.many[g] = (g >= BASE.LEAVES) === (leaves === 1) ? many[g] : 0; gl.bindFramebuffer(gl.FRAMEBUFFER, m.f); gl.viewport(0, 0, MAP, MAP); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); n.go(gl, e0, look, 1); if (!leaves) { const P = r.card.P, was = P.land; P.land = T.P.cast; r.land(gl, e0); P.land = was; } } });
+  ceilings(to); const { p, at } = T.look; gl.useProgram(p); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.viewport(0, 0, W, H); const f3 = (u, v) => gl.uniform3f(at[u], v[0], v[1], v[2]);
+  T.maps.forEach((m, k) => { for (const c of [0, 1]) { gl.activeTexture(gl.TEXTURE6 + k * 2 + c); gl.bindTexture(gl.TEXTURE_2D, m[c].x); } }); gl.uniform1iv(at.uM, [6, 8, 10]); gl.uniform1iv(at.uV, [7, 9, 11]); ['uC0', 'uC1', 'uC2', 'uC1f', 'uC2f'].forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D, T.C[k].x); gl.uniform1i(at[u], 1 + k); });
+  gl.uniform1i(at.uDepth, 0); gl.uniform4fv(at.uSq, sq.flat()); gl.uniform4f(at.uAdd, ...add); gl.uniform1f(at.uPass, pass); f3('uSU', S.su); f3('uSV', S.sv); f3('uTo', to); f3('uEyeAt', E); f3('uSteps', FARS.steps); gl.uniform1f(at.uN, FARS.N); const A = 2 / Math.log2(2e8 / 0.04); gl.uniform4f(at.uLens, 2 / (W * e0.cell), 2 / (H * e0.cell), A, -1 - A * Math.log2(0.04));
+  gl.activeTexture(gl.TEXTURE0); T.places.forEach((v, k) => { f3('uRight', n.into(eyes[k].right)); f3('uDown', n.into(eyes[k].down)); f3('uAhead', n.into(eyes[k].ahead)); [v.under, v.over].forEach((d, c) => { gl.bindTexture(gl.TEXTURE_2D, d.d); gl.bindFramebuffer(gl.FRAMEBUFFER, v[into][c].f); full(); }); }); gl.disable(gl.BLEND);
+  for (let k = 0; k < 12; k += 1) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, null); }
+}
+/** `suns`: a look and a sky each. One truth a sun; the sky's share is reckoned once. `up`: the eye's height. */
+async function truth(suns, eye, up, { most = 1, sunWays = SUN, skyWays = SKY } = {}) {
+  const r = await truthReady(lookOf(suns[0].look), most), n = r.near, out = []; r.look = lookOf(suns[0].look); r.lost(); await settled(r, eye); n.shadows = false; n.pebbles = 1; const own = { near: null, land: null }, eyes = T.places.map((p) => nudge(eye, p.j));
+  const clear = () => { gl.viewport(0, 0, W, H); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
+  n.prepare(gl, eye, r.look); own.near = n.card.P; own.land = r.card.P.land;
+  // What lies where, without any light.
+  T.places.forEach((v, k) => { n.prepare(gl, eyes[k], r.look); gl.bindFramebuffer(gl.FRAMEBUFFER, v.under.f); clear(); n.draw(gl, eyes[k], r.look); r.land(gl, eyes[k]); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, v.under.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, v.over.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); if (n.wets(eyes[k])) { gl.bindFramebuffer(gl.FRAMEBUFFER, v.over.f); n.water(gl, eyes[k], r.look, [v.under.c, v.under.d]); } for (const x of [...v.sky]) { gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } });
+  n.prepare(gl, eye, r.look); const E = n.eyeHere, A = n.into(eye.ahead), hl = Math.hypot(A[0], A[1]), base = Math.max(7, up * 1.1), ground = E[2] - up, squares = [base, base * 6, Math.max(420, base * 30)].map((w) => { const ahead = Math.min(w * 0.75, w < 400 ? 1e9 : 400); return [w, [E[0] + (A[0] / hl) * ahead, E[1] + (A[1] / hl) * ahead, ground]]; });
+  const t0 = performance.now(); for (let k = 0; k < skyWays; k += 1) { const z = (k + 0.5) / skyWays, a = k * 2.399963, f = Math.sqrt(1 - z * z), d = [f * Math.cos(a), f * Math.sin(a), z]; light(r, eye, d, squares, eyes, 0.2, [0.5 / skyWays, d[0] / skyWays, d[1] / skyWays, d[2] / skyWays], 'sky'); if (k % 16 === 15) { gl.finish(); console.log(`sky ${k + 1}, ${((performance.now() - t0) / 1000).toFixed(0)} s`); await new Promise((ok) => setTimeout(ok)); } }
+  for (const { look, px } of suns) {
+    const L = lookOf(look); r.look = L; const to = n.into(L.sun), hl2 = Math.hypot(to[0], to[1]), su = [-to[1] / hl2, to[0] / hl2, 0], sv = [(-to[0] * to[2]) / hl2, (-to[1] * to[2]) / hl2, hl2]; for (const v of T.places) for (const x of v.sun) { gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    for (let k = 0; k < sunWays; k += 1) { const q = Math.sqrt((k + 0.5) / sunWays) * ANG, a = k * 2.399963, d = to.map((v, c) => v + (su[c] * Math.cos(a) + sv[c] * Math.sin(a)) * q), l = Math.hypot(...d); light(r, eye, d.map((v) => v / l), squares, eyes, 0.12, [1 / sunWays, 0, 0, 1], 'sun'); }
+    // The picture, lit by it.
+    const sum = new Float32Array(W * H * 4), g = [0, 1, 2].map((c) => L.grown[c] * 0.7 + L.grown[3 + c] * 0.3), sz = Math.max(0, to[2]), bounce = g.map((v, c) => v * (L.skyInk[c] * 0.6 + L.sunInk[c] * 1.22 * sz * 0.55) * 1.4), F = [...n.F[0], ...n.F[1], ...n.F[2]], M = [F[0], F[3], F[6], F[1], F[4], F[7], F[2], F[5], F[8]];
+    const P = { ...own.near, ...T.N }; for (const o of [...Object.values(T.N), T.P.land]) { gl.useProgram(o.p); gl.uniform1i(o.at.uT0, 8); gl.uniform1i(o.at.uT1, 9); gl.uniform3f(o.at.uBounce, ...bounce); if (o.at.uF) gl.uniformMatrix3fv(o.at.uF, false, M); }
+    T.places.forEach((v, k) => { const tell = (c) => { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, v.sky[c].x); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, v.sun[c].x); }; n.prepare(gl, eyes[k], L); n.card.P = P; r.card.P.land = T.P.land; tell(0); const v2 = T.last; gl.bindFramebuffer(gl.FRAMEBUFFER, v2.f); clear(); sky(unpacked(px)); gl.depthMask(true); n.draw(gl, eyes[k], L); r.land(gl, eyes[k]);
+      if (n.wets(eyes[k])) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, v2.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, v.under.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, v2.f); tell(1); n.water(gl, eyes[k], L, [v.under.c, v.under.d]); } n.card.P = own.near; r.card.P.land = own.land;
+      const b = new Uint8Array(W * H * 4); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, v2.f); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); for (let i = 0; i < b.length; i += 1) sum[i] += b[i] / 4; });
+    const e = gl.getError(); if (e) throw new Error(`the card says ${e}`); const px2 = new Uint8Array(sum.length); for (let i = 0; i < sum.length; i += 1) px2[i] = Math.round(sum[i]); out.push(packed(px2)); console.log(`a sun, ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+  }
+  n.shadows = true; n.shadeAt = ''; return out;
+}
