@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const SCRIPTS = path.join(__dirname, '..', 'scripts');
-const { compare, learn } = require(path.join(SCRIPTS, 'claims.cjs'));
+const { compare, countIn, learn } = require(path.join(SCRIPTS, 'claims.cjs'));
 const { whose } = require(path.join(SCRIPTS, 'fleet-main.cjs'));
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'claims-check-'));
@@ -72,7 +72,7 @@ try {
 
   const names = compare({ 'check-a.cjs': 3, 'check-b.cjs': 4, 'check-new.cjs': 5 }, { 'check-a.cjs': 3, 'check-b.cjs': 4, 'check-gone.cjs': 9 });
   assert.equal(names.said, '3 tests asked 12 claims (the last green run: 7, for the 2 that were in it, which now asked 7)', 'only the same tests are compared');
-  assert.deepEqual(compare({ 'check-a.cjs': 353000, 'check-b.cjs': 100000, 'check-c.cjs': 11 }, { 'check-a.cjs': 353174, 'check-b.cjs': 353174, 'check-c.cjs': 12 }).fewer, ['check-b.cjs 100000 of 353174', 'check-c.cjs 11 of 12'], 'a loop that came by a little less often is no finding');
+  assert.deepEqual([countIn('ok (353174 held; close 9.4)'), countIn('107 passed, 0 failed'), countIn('within 2.4 cases')], [1000, 107, 0], 'its own count, a thousand at the most');
   assert.deepEqual([learn({ a: 5 }, { a: 3, b: 1 }), learn({ a: 5 }, { a: 3 }, true)], [{ a: 5, b: 1 }, { a: 3 }], 'fewer does not become the new measure by itself');
 
   // Not sorted in with "red on main too".

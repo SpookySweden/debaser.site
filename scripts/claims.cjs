@@ -47,8 +47,8 @@ if (process.env.CLAIMS_DIR && module.parent?.id === 'internal/preload') look(pro
 /** The lines in which a test says a claim of its own. */
 const linesOf = (said) => String(said).split('\n').filter((line) => /^\s*(?:ok|pass|fail|red|holds?|held|caught|not ok|✓|\d+[.)])(?:\b|\s|$)/i.test(line)).length;
 
-/** What a test counted itself: `16 held`, `341 claims`, `107 passed`, `13/13 checks passed`. */
-const countIn = (said) => Math.max(0, ...[...String(said).matchAll(/(?<![\d.,])(\d+) (?:held|passed|claims?|checks?|cases|tests?)\b/g)].map(([, n]) => Number(n)));
+/** What a test counted itself: `16 held`, `341 claims`, `107 passed`, `13/13 checks passed`. A thousand at the most: one that counts each round of a loop (353,174) would drown all the others in the sum. */
+const countIn = (said) => Math.max(0, ...[...String(said).matchAll(/(?<![\d.,])(\d+) (?:held|passed|claims?|checks?|cases|tests?)\b/g)].map(([, n]) => Math.min(1000, Number(n))));
 
 /**
  * A folder for one test's notes, what to start it with, and the count at its end: the places, or the lines if there are more of those. `broke`: what a crash said. A place it points to was only being got ready
@@ -74,8 +74,7 @@ function compare(now, before) {
   const names = Object.keys(now);
   const known = names.filter((name) => before[name] !== undefined);
   const sum = (from, list) => list.reduce((all, name) => all + from[name], 0);
-  // (Hundreds of thousands are what a loop came by, counted by the test itself: there a tenth is chance.)
-  const fewer = known.filter((name) => now[name] < before[name] * (before[name] > 1000 ? 0.9 : 1));
+  const fewer = known.filter((name) => now[name] < before[name]);
   const none = names.filter((name) => now[name] === 0);
   const said = [
     `${names.length} test${names.length === 1 ? '' : 's'} asked ${sum(now, names)} claims`,
