@@ -3,7 +3,7 @@
 **Look at, in `Temp/WEAVE-PAGE-3/stills/`** (they stay on `claude/weave-page`): **`board-dice3-knot4-knot5-before-after.png`** and **`board-d3-d4-d5-before-after.png`** (the line's own places: left its round 4, right now) · `ribbon-original-beside-page.png`, `ribbon-fans-body-before-after.png` · `a-fan-by-the-rule-before-after.png` · `merged-knot-2-before-after.png` (the hand-over) · `film-3.mp4` (from before the join: in to depth 4.4 and out, by the wheel).
 
 ## The third round, by the feedback of 15:07Z
-It stands on `claude/one-cloth` (4a4436815, by the word of 16:33Z), which holds the line's round 4, with the lane's own second round (a3ba58c68) joined in; the crumbs (2a8293736) are out. Not in it: the line's own round 5 (ca323568c), pushed meanwhile.
+It stands on `claude/one-cloth` (4a4436815, by the word of 16:33Z) and the line's round 6 (c2e99be72), with the lane's own second round (a3ba58c68) joined in; the crumbs (2a8293736) are out. Not in it: one-cloth's step 3 (0059967fa), pushed meanwhile; it clashes in `web-near.ts`, `web-throw.ts`, `web-weave.ts` and the made kernel.
 | Point | Now | What was found |
 |---|---|---|
 | 1. The great knot from near (`knot5`, `knot4`) | strands run into the middle and can be followed; dark between them | **Too little is held there, not much behind much:** ONE leaf alone is brown already. In a great heap a leaf is torn both ways (its neighbours lie many cells apart), and what lay between them was laid evenly over the gap. Of fourteen numbers of the gathering tried on one leaf none cured it |
@@ -22,11 +22,18 @@ It stands on `claude/one-cloth` (4a4436815, by the word of 16:33Z), which holds 
 7. The journey's own place (its rolls 31 to 37) is not on this board: that ride's page isn't on this branch. `knot5` stands for it.
 
 ## Proved in the third round
-- Types and lint: pass, with the hand-over in. `check-omega-web-depth.cjs`: all 83 claims hold on 882999a53, before the hand-over came in.
+- `npm run verify` passes on 50a76b8f2: lint, tokens, types, build.
+- `check-omega-web-depth`: all 83 claims hold (882999a53, before the hand-over came in; of the merged hand-over 29 were run and hold). `check-omega-out`: all of it holds. The board's four outer views: cell for cell the line's round 4 before the join; the hand-over changes none of them.
 - `bends.cjs`: the tide is bent as its leaves are; its fault is red.
-- **Open: `check-omega-cloth.cjs` has one red claim.** On one-cloth's way in a picture's light leaps by 42 in 100 at 0.061 of a map wide; 40 is allowed. One-cloth alone leaps there too, by 39. The cause of the 3 more is being looked for.
-- `check-omega-under.cjs`: no red claim, but one of its parts was killed for lack of memory; it runs again.
-- **Not proved:** Chrome against node at depth 4 (`same.cjs`: Chrome's page ran out of memory on this machine, twice); a browser; `npm run verify`.
+- **Three claims are red. Each was run on one-cloth alone (4a4436815) as well:**
+| Claim | here | one-cloth alone |
+|---|---|---|
+| `check-omega-cloth`, `way`: no picture's light leaps by over 40 in 100 | **42** at 0.061 of a map wide | 39 at the same place |
+| `check-omega-under`, `full`: no roll emptier by over 10 in 100 cells | 11 | 11 |
+| `check-omega-under`, `leaps`: no leap while patches come and the hour runs | 21,941 cells at most, 5,027 | (being run) |
+The first is a swap of one-cloth's own that my strands make 3 in 100 greater (without them it is 40; the veil has no part in it). I didn't bend a number to get under the limit: on a ride straight in from the map (`leap.cjs`) one-cloth alone leaps by 72 at 0.011 wide, from one picture to the next, and so does this. Where a picture is laid over the last at once, there is the cure. For `claude/one-cloth`.
+The other claims of `check-omega-under` (off, without, early, still, hands, hangs) are being run.
+- **Not proved:** Chrome against node at depth 4 (`same.cjs --deep 4`: Chrome's page ran out of memory here, twice); a browser at all; the page's times with the hand-over in.
 
 ## The bench
 `node Temp/WEAVE-PAGE-3/lab.cjs knot5 out.png -- "now|" "a|DRAWN.from=20"`: tries at a view of the line's board, side by side, in half a minute once a place is known. With nothing set its picture is the board's to the byte. `probe.cjs`: what a picture is made of, one leaf, a thin layer, without the haze.
