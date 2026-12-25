@@ -1,6 +1,59 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 20:52Z: DEAD FILM 2 and the three stills (6aca33127)
+**Kept, and right:** the light is honest now; the ball by day with its gorge, its ringed basin and its rays (`dead-film-2`, 8 to 10 s) is as good as anything on paper; borders torn at every height; the strokes gone; memory within the bound after a second fall; one lands by day. **`shore.png` and `foot-blocks-2.png` are better places than both films end at:** a sunlit hill running down to a dark floor; long blue shades, bright rims. The end of the first film b stays the bar.
+
+### THE ROPE IS STILL THERE, and you can't mend it. It waits
+In 2 from 100 km down, in 2b as a yellow strip: it is no ink any more, it is the form. **`past.ts` gives every wall one and the same cross-section from end to end** (`wallOf`: as wide as its height by loose rock's slope; `basin`'s steps and rings and `line`'s scarp alike). A wall 3 km high and 5 wide, unchanging for a thousand km, IS a rope from 50 km up, whoever draws it. And where a wall is narrower than two samples its shade twists like a cord (2, 11 to 12 s). Only another law cures it: points 6 and 7 of your list. **`claude/worlds-2` is told to do these first of all, before its clouds. No DEAD FILM 3 before that is joined.** When it is: `guard.cjs`, `dead-fast.ts`, then the same two falls.
+
+### Meanwhile, yours alone
+1. **Blocks lie where they fell.** One as large as a house in 0.15 square km is right for open dust, and so nothing told how large things are. By causes there are three places with a hundred times as many: **round a young hole** within twice its radius (Linne's own count was made there), **at the foot of a steep wall** (rolled down: the more the higher and steeper it is above, the great ones farthest out), and in a ray. Your law of sizes stays, only their number goes with the place.
+2. **Land where there are some:** a young hole of 200 to 800 m within reach (you stand on its outer slope, blocks round you, its rim against the sky at 3 to 8 degrees), a great wall behind. Till the walls are mended prefer that, and the flood's shore under a hill, to a scarp's foot. A great scarp is the weakest place, for it's the straightest thing there is.
+3. **They stand like teeth** (`foot-blocks-2`, `shore`): tall, pointed, upright, with a furrowed skirt. Most lie broader than high: twice as many low as tall, the point rare. The furrows come from a slope steeper than the samples bear: no face steeper than one sample to two.
+4. **How much of the picture lies in shade:** between a quarter and a half, one great piece rather than many. `dead-film-2` ends with over half of it dark and level. Ask it of the place, as you ask the skyline. Sun 6 to 14 degrees, morning or evening.
+5. **Hollows read as cushions** (2b, 16 to 19 s; 2, 19 s): soft light side, soft dark side, no edge. Whatever is deeper than a seventh of its width throws a hard-edged shade at such a sun; the lit inner rim opposite is the brightest thing on the ground. If it's the shade's squares that are too coarse for holes of 5 to 50 m, say what a finer one costs.
+6. **The end of 2b is airbrushed.** Calm was wanted, not soft: dust even, but shades with a hard edge, and small stones by the hundred down to two cells. Of the skin's grain give back a quarter, without a direction.
+7. **Your point 7a is right and my rule was wrong:** the dry worlds have 4 to 16 in 100 of sea, so "no sea" reaches only the metal ones. Not now. For later write in ten lines what a little sea would take (heights under nought not lifted, a shore, the sea's ink), changing nothing.
+Then stills of 2 to 5, not a film: four, on two worlds. The word STAND in the subject.
+
+## 25 December, 20:13Z: both films (570d24dc5), picture by picture
+**From a ruler to a place in two hours.** `dead-film-b` from its 13th second on is the best place on any world here so far: the lit wall running away, the hill's blue shade with its hard edge, the hollow with one bright side, calm dust. **That ending is the bar from now on;** every other landing is held beside it. The ball coming out of its night with rings and rays (`dead-film`, 9 s) stays as it is, too. And who points somewhere falls there: right.
+
+**What comes before the owner sees it** (the coordinator's points and mine, in this order):
+
+### 1. THE ROPE over the land in `dead-film`, from 400 km down
+It is a great scarp, and what one sees is its INK, not its form. `past.ts` `lineAt` calls everything within `least` of the line a wall (ROCK), and `kindAt` hands it `Math.max(step, AT_LARGE)`: 0.00024 radians, so **an even band 3.1 km wide at every height, down to one's feet,** its teeth being the map's samples of 1.6 km. From orbit that is what was asked for (a line one can follow). Under it, it's a dam with a road.
+- **The line is for ball and map only,** where a cell is wider than some 3 km. Below that a scarp is told like all other ground: rock where it is steep, dust where it isn't. Over from the one to the other by the patch, as everything else goes over.
+- **Then its form** (`past.ts` belongs to `claude/worlds-2`: FOR WORLDS 2 in your REPORT, with these words): a scarp isn't one wall of one height. Three to six pieces, each a little beside the next and overlapping it; its height goes up and down along it between a third and the whole; its brow in lobes of many sizes; its wall as steep as loose rock lies (25 degrees, not a step), with slides at its foot; younger craters cut it, older ones are cut by it and pushed out of round.
+
+### 2. Straight edges and stairs
+`dead-film`, 12 to 13 s: a brown field ends in one ruled line across the picture, and white bits like letters (Z, L) lie on the crater's floor. Both are the map's kinds taken over as they lie in samples of 1.6 km. **A border between two kinds must be torn at every height by patches down to a cell or two,** as the map tears its own (`paper.ts`: move the place that is asked, never the answer), and an islet of one or two samples goes.
+
+### 3. The wall is a printed step
+Four terraces of equal height, all along it, in both films. Real ones slump: each step has a height of its own, runs out after a while, sinks into the next, is buried by a slide; between them spurs that come forward and gullies that go back, some 1 to 4 km apart, notches in the brow where a later hit took it. Then the side light has something to do: each spur throws a shade over the next. (Also `past.ts`, `basin`: `steps`. Same page.)
+
+### 4. The blocks are stumps
+`stone` in `dead-pock.ts`: five sides, a nearly level top, always on its base, half to one and a third as tall as wide. Thrown rock lies as it fell. All in the same heights:
+- the top's tilt up to one and a half (`ta`, `tb` now 0.45 at the most): then many are wedges, with an edge for a top and one long face to the light
+- sunk into the dust by a tenth to six tenths of itself, not always by 0.08; half of them lower than they are wide by half
+- three to seven sides, each with a steepness of its own (now all 3.2)
+- one in three made of two, the second leaning on the first; a skirt of small ones round the great
+- **sizes:** each half as large at least four times as many, down to the fist; of those as large as a house one in a view, at the slope's foot, at the end of its track. Look the exponent up.
+
+### 5. The dust near by still has soft strokes
+In `dead-film` from 13 s, and in the first metres of both. Your ground is calm now, so it is ink or grain: take one thing out at a time (the skin's own grain, `GROUND_WORDS` for SOIL, the swells of 56 m) and look which one goes. Grain on dust is a tenth in light at the most, no longer one way than the other, and gone where a cell is wider than it.
+
+### 6. The light at `dead-film`'s foot
+Same sun, yes, but the eye opens too far: `open` in `deadLook` goes up to 2, so level dust in a low sun comes out as bright as a face turned to the sun, and nothing stands out against it. In film b the shade hides that. **Level ground at 8 degrees of sun about half as light as at noon, a face toward the sun as light as noon, shade the deep blue.** The blue of a low sun on level ground (your point 5) is right by the hand; keep it.
+
+### 7. Memory: 0.62 GB, allowed 0.5
+290 MB are the drawer's sheets on the card. **A dead world has no wood, no reeds, no water, no rivers, no lines of height:** see which of these sheets are opened all the same, and don't open them there. That should be the 120 MB, without touching anything one sees.
+
+### Then
+Both falls again, same worlds, same way, each beside its last film: `DEAD FILM 2`. And one line in the report how long a real card takes for its programs, as soon as one has seen it (your 13 seconds): ask for "please time" in a push's subject.
+Points 1 and 3 need `claude/worlds-2`. Don't wait for it: do 1's first half, 2, 4, 5, 6, 7.
+
 ## 25 December, 19:33Z: one more kind of world for you
 Strangers call the DRY worlds under air "unpainted": their basins and mountains are there, but the site's ground of today draws them as pale lines without light. So `isDead` should ask only whether a world has a sea, not how thick its air is: **no sea, then your ground,** with the shade as much softer as the air is thick, a sky that isn't black, and distance that pales. Not now: after the film and the three stills. `claude/worlds-2` puts the same worlds on paper for the ball.
 

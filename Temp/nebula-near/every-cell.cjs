@@ -12,6 +12,9 @@ const NEW = { met: 'near,inside', dark: '1' }, RIDES = {
   slow: { ...NEW, every: 20, out: 10, stop: 0.2, slow: 2 },
   dark: { ...NEW, kind: 'dark', road: '1', stop: 0, past: 5, every: 20, out: 10 },
   off: { every: 20, out: 14, stop: 0.2 },
+  // (All switches off, against `main`: at rest, and by a dark cloud.)
+  offrest: { rest: 3, rests: 3, stop: 0.2 },
+  offdark: { kind: 'dark', stop: 0, past: 5, every: 20, out: 10 },
 };
 const [tree, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 if (opt.one !== undefined) {
@@ -22,7 +25,7 @@ if (opt.one !== undefined) {
   fs.writeSync(1, `${JSON.stringify(said)}\n`);
   process.exit(0);
 }
-const names = (opt.rides ?? Object.keys(RIDES).join(',')).split(','), kept = path.join(path.resolve(tree), '.every-cell'), jobs = [], got = {};
+const names = (opt.rides ?? Object.keys(RIDES).filter((n) => !/^off./.test(n)).join(',')).split(','), kept = path.join(path.resolve(tree), '.every-cell'), jobs = [], got = {};
 fs.mkdirSync(kept, { recursive: true });
 for (const name of names) {
   const file = path.join(kept, `${name}.json`);

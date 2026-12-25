@@ -28,7 +28,9 @@ export type ToRecord =
   /** The squares wanted now, the first the most. The newest list is the one that counts. `got`: the number of the last square that has come from each helper, for a list may name one that is still on its way: it isn't made again. */
   | { type: 'record-want'; names: string[]; got: number[] }
   /** The other one is gone. */
-  | { type: 'record-alone' };
+  | { type: 'record-alone' }
+  /** The other one was started afresh: this is the new line to it. What the one before had in hand or had sent is nobody's now. */
+  | { type: 'record-mate'; mate: Mate };
 export type FromRecord =
   /** The whole world's coarse land stands. */
   | { type: 'record-ready'; ms: number }
@@ -152,6 +154,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
       land = makeLand('made' in m.world ? m.world.made : makeWorld(m.world.body, m.world.sun, m.world.seed, m.world.age)); land.deep = new Map(); made = new RecordMade(land, m.shares === null ? null : readShares(m.shares.head, m.shares.body)); mate = m.mate; hand = m.hand;
       if (mate !== null) mate.onmessage = (e) => hear(e.data);
     } else if (m.type === 'record-alone') { mate = null; theirs.clear(); }
+    else if (m.type === 'record-mate') { mate?.close(); mate = m.mate; mate.onmessage = (e) => hear(e.data); theirs.clear(); for (const [n, [whose]] of sent) if (whose !== hand) sent.delete(n); for (const n of open.keys()) say({ mine: n, on: true }); if (growing !== null) say({ mine: growing.name, on: true }); }
     else { for (const [n, [whose, k]] of sent) if (k <= m.got[whose]) sent.delete(n); goals = inTurn(m.names.filter((n) => !sent.has(n))); const wanted = new Set(goals); for (const b of [...open.values()]) if (!wanted.has(b.name)) letGo(b); }
     go();
   };
