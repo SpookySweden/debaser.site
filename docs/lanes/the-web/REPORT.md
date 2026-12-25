@@ -9,7 +9,7 @@ Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`);
 4. **Where the woven web takes over from the points (rolling in with `?journey=1`, about depth 2):** since round 8 the powder glides to where the woven web has the same matter and only then gives way. By that lane's own word knots still lie 15 to 45 of 384 cells off their threads there, and the powder stands some two seconds longer. The way with `?journey=cloth` has no powder and no such place.
 4b. **Strands jump a little when a new patch's picture is laid over the last** (weave-page's strands, its own word: 6,653 cells at once beside 3,030). For `claude/weave-page`; its idea: lay each patch's mesh from the map's middle, not from its own.
 4c. **The page needs up to 9.1 GB for one tab** (found by `claude/web-memory` on the line's round 7). That lane writes the cure; it comes here as one commit. **Until then this is not for switching on.**
-4d. **On the way back out, at about 1.03 to 1.06 maps wide, the wider web's thickest threads are still a little grey for a quarter of a second** (`stills/points-onto-strands-round-9.png`, second row; much more so in round 8). For `claude/one-cloth`.
+4d. **On the way back out the wider web's thickest threads are still a little grey for a moment at about 1.05 maps wide, and at 1.5 a few strands end in small curls** (`stills/the-way-out-round-10.png`). For `claude/one-cloth`.
 5. Rolling in, the hand waits for the woven web some 20 s of 26 on this machine, in weave-page alone as in the line.
 6. The bars for the four outer views are one-more-roll's own stills of 10:42Z, for no older original of them exists. Its web is centred elsewhere since, so compare the look and not the place.
 
@@ -80,3 +80,10 @@ Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`);
 - **A fault of the join since round 1, found and mended (46bb1908d): ten of `main`'s checks tested nothing on this branch.** The web's doors make `sim.ts` reach files outside its folder, so their compile lay one folder deeper and they stopped before their first claim. None of the lanes nor I had run them. They find it now, and all ten hold (801 claims): `cyclical`, `-depth`, `-sandbox`, `omega-chart-hookup`, `-clay`, `-darkmatter`, `-darkweb`, `-lanes`, `-sorts-hookup`, `-opening-motion`. (Their planted faults, kept in tools of their own, may still name the old folder: not run.)
 - **Worse on the board:** nothing: all thirteen views cell for cell round 8's. One-cloth's change is on the way by `?journey=cloth`, which the board of rest doesn't show: see the film.
 - **Film** (`film/round-9.mp4`, the same ride as round 8's): **better on the way out,** the map's points glide onto the strands and go out there, where they hung beside them as an oblong patch. The light changes by 24 in 100 at the most from picture to picture; never under 10.5 in 100 cells lit; 9.9 ms in the middle, 19.8 one in twenty at 480 x 270 (bar 18).
+
+### Round 10: `claude/one-cloth` (96c2e02b9), `main`
+- **Kept:** all of it.
+- **Better:** no picture's light leaps any more: 24 in 100 at the most, at both paces the check rides now (it was 42; the bar is 40). **`check-omega-cloth` holds whole, for the first time.** The map's points, out and in, sit on the strands.
+- **Worse:** nothing: all thirteen views cell for cell. (Nothing that weaves has changed; the leaves of the inner views came from round 9's store, the pictures were made anew.)
+- **Film** (`film/round-10.mp4`, 38 s; twenty moments in `stills/film-10-in-twenty.png`): 8.3 ms in the middle, 16.3 one in twenty at 480 x 270, under the bar of 18.
+- **Round 9's checks, before this join:** `npm run verify`, the web in depth, the way out and the way to one galaxy hold. They run again on this one now, with `check-omega-under` and 127 of `main`'s own checks that read the same files.
