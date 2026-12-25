@@ -68,8 +68,15 @@ export const kidsOf = (n: Node): Node[] => (n.kids ??= [0, 1, 2, 3].map((k) => m
 export type Eye = { at: Three; right: Three; down: Three; ahead: Three; cell: number; w: number; h: number; tall: number; /** How high it is over the ground it looks at (metres); not told: on the ground. */ up?: number };
 export const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/**
+ * WHEN A SQUARE IS ASKED FOR (docs/lanes/the-line/FEEDBACK.md, 25 December, 19:15Z): only from where it begins to show. `at`: from this share of the distance on at which one step of its mesh is as wide as `stepCells` cells; there its colours and its
+ * shape begin to come in over its parent's, and they are whole at `skin` and at `shape` of that same distance. (It was 1, 0.55 and 0.72, both beginning at 0.96: a fifth of all pieces in the picture were made and read, and hardly seen.)
+ */
+export const WANT = { at: 0.85, begins: 0.85, skin: 0.5, shape: 0.64 } as const;
 /** From how far on a node gives way to its four kids. */
-export const splitAt = (wide: number, cell: number, stepCells: number): number => wide / STEPS / (stepCells * cell);
+export const splitAt = (wide: number, cell: number, stepCells: number): number => (WANT.at * wide) / STEPS / (stepCells * cell);
+/** How far a square's colours have come in at `u` times the distance at which it is wanted (`landV` has the same): 0 nothing of its own, 1 whole. */
+export const comesIn = (u: number): number => { const t = Math.min(1, Math.max(0, (u * WANT.at - WANT.skin) / (WANT.begins - WANT.skin))); return 1 - t * t * (3 - 2 * t); };
 
 /** `part`: -1 the whole of it; 0 to 3 that quarter alone, in place of a kid that isn't there yet. */
 export type Pick = { node: Node; far: number; part: number; /** How far past the picture's edge, as a share of its distance (0: in sight, or in the strip beside it). */ out?: number };
@@ -104,7 +111,7 @@ const UNDERS = 160, WIDE = new Float64Array(12), TRUE = new Float64Array(12), ne
 /** What one sees first, coarse before fine; past the edge what comes into sight first: a piece at one's feet a hair beside the picture before the hills far round. (A piece never lies farther out than its kids.) */
 const nextIn = (a: Pick, b: Pick): number => Number(a.far >= 1e9) - Number(b.far >= 1e9) || (a.far >= 1e9 ? (a.out ?? 0) - (b.out ?? 0) : 0) || a.node.g - b.node.g || a.far - b.far;
 export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepest: number, ready: (n: Node) => boolean, drawn: Pick[], missing: Pick[], held: Set<Node> | null = null, how: How | null = null): void {
-  const H = how ?? AS_IT_WAS, rows = how === null ? [] : H.rows, { wider, soon, ahead, unseen } = H, strip = wider > 0, last = deepest * 2 + 2, unit = STEPS * stepCells * eye.cell, tall = eye.tall; let used = 0;
+  const H = how ?? AS_IT_WAS, rows = how === null ? [] : H.rows, { wider, soon, ahead, unseen } = H, strip = wider > 0, last = deepest * 2 + 2, unit = (STEPS * stepCells * eye.cell) / WANT.at, tall = eye.tall; let used = 0;
   drawn.length = missing.length = 0; held?.clear(); if (soon !== null) soon.length = 0; edgesOf(eye, wider, WIDE); if (strip) edgesOf(eye, 0, TRUE);
   const ex = eye.at[0], ey = eye.at[1], ez = eye.at[2], re = Math.sqrt(ex * ex + ey * ey + ez * ez), base = RADIUS - 12000, sees = re > base ? Math.acos(base / re) : 0; let past = -1, aside = 0;
   const row = (node: Node, far: number, part: number, out = 0): Pick => { let p = rows[used]; if (p === undefined) { p = { node, far, part, out }; rows.push(p); } else { p.node = node; p.far = far; p.part = part; p.out = out; } used += 1; return p; };

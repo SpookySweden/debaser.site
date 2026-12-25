@@ -5,7 +5,7 @@
  * WHO WALKS sees new land ahead (the ring just outside the distance at which a piece is wanted). WHO TURNS sees new land at one edge: there it is asked for as far past the edge as one turns while it is made, and room for it is
  * made by giving up what one turns away from.
  */
-import { FAINT, MESHES, PASTS, RADIUS, SIDE, STEPS, cornersOf, dot, edgesOf, facePoint, meshFor, nameOf, pick, splitAt, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
+import { FAINT, MESHES, PASTS, RADIUS, SIDE, cornersOf, dot, edgesOf, facePoint, meshFor, nameOf, pick, splitAt, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 import type { Row } from './land-helper';
 import type { Round } from './round';
 
@@ -150,7 +150,7 @@ export class Choice {
   private readonly spot: Three = [0, 0, 0];
   /** How gladly the skin of a square is given up: how far past the edge it lies (radians), farther counting on the side one turns away from; how far out of the distance at which it is wanted; and one whose finer ones are wanted goes last, for it is all that would stand there. */
   private leave(mid: Three, high: number, wide: number, eye: Eye): number {
-    const { R } = this, e = eye.at, g = RADIUS + high * eye.tall, x = mid[0] * g - e[0], y = mid[1] * g - e[1], z = mid[2] * g - e[2], len = Math.sqrt(x * x + y * y + z * z) + 1e-3, a = eye.ahead, q = eye.right, want = wide / STEPS / (R.step * eye.cell), far = Math.max(0, len - wide * 0.7);
+    const { R } = this, e = eye.at, g = RADIUS + high * eye.tall, x = mid[0] * g - e[0], y = mid[1] * g - e[1], z = mid[2] * g - e[2], len = Math.sqrt(x * x + y * y + z * z) + 1e-3, a = eye.ahead, q = eye.right, want = splitAt(wide, eye.cell, R.step), far = Math.max(0, len - wide * 0.7);
     const angle = Math.max(0, Math.acos(Math.min(1, Math.max(-1, (x * a[0] + y * a[1] + z * a[2]) / len))) - Math.asin(Math.min(1, (wide * 0.7) / len)) - Math.atan((eye.w / 2) * eye.cell)), side = (x * q[0] + y * q[1] + z * q[2]) * this.turn;
     return angle * (side < 0 ? AWAY : 1) + FAR_OFF * Math.max(0, far / want - 1) - (far < want / 4 ? STAND_IN : 0);
   }
