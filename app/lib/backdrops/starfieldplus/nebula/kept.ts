@@ -563,7 +563,9 @@ function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: nu
  * much smoother as that takes, and no more. Its dots stay as sharp as they are: only how they are moved is smoother. Seen from where it was made, it is what it was.
  */
 export const STEEP = { most: 0.5 };
-type Level = { near: Float32Array; /** How steep it is at each knot, by a tangent of 1. */ steep: Float32Array };
+type Level = { near: Float32Array; /** The steepest knot of each `PATCH` by `PATCH` of them: which one, and how steep it is there, by a tangent of 1. */ at: Int32Array; steep: Float32Array };
+/** (What draws a place out goes over a patch so evenly that its steepest knot stands for all of it. Every knot asked, some 15,000 of them five times a picture, it was 2 ms of the dearest pictures on the way in, 2026-12-25.) */
+const PATCH = 8;
 type Steadied = { levels: Level[]; x: number; y: number; z: number; tiles: readonly Tile[]; own: Tile[] };
 const steadied = new WeakMap<readonly Tile[], Steadied>();
 /** A picture's depths, each time twice as widely smoothed as the last (the first: as they are). */
@@ -582,35 +584,39 @@ function levelAt(t: Tile, levels: Level[], n: number): Level {
       near = new Float32Array(near.length);
       for (let j = 0; j < kh; j += 1) for (let i = 0; i < kw; i += 1) near[j * kw + i] = (across[Math.max(0, j - step) * kw + i] + 2 * across[j * kw + i] + across[Math.min(kh - 1, j + step) * kw + i]) / 4;
     }
-    const steep = new Float32Array(near.length);
+    const [pw, ph] = [Math.ceil(kw / PATCH), Math.ceil(kh / PATCH)];
+    const steep = new Float32Array(pw * ph);
+    const which = new Int32Array(pw * ph);
     const [a, b] = [(kw - 1) / t.wide, (kh - 1) / t.high];
     for (let j = 0; j < kh; j += 1) {
       for (let i = 0; i < kw; i += 1) {
         const at = j * kw + i;
         const right = (i < kw - 1 ? near[at + 1] - near[at] : near[at] - near[at - 1]) * a;
         const up = (j < kh - 1 ? near[at + kw] - near[at] : near[at] - near[at - kw]) * b;
-        steep[at] = Math.sqrt(right * right + up * up);
+        const much = Math.sqrt(right * right + up * up);
+        const p = ((j / PATCH) | 0) * pw + ((i / PATCH) | 0);
+        if (much > steep[p]) {
+          steep[p] = much;
+          which[p] = at;
+        }
       }
     }
-    levels.push({ near, steep });
+    levels.push({ near, at: which, steep });
   }
   return levels[n];
 }
 /** The most any place of it is drawn out, moved by (dx, dy, dz) in its own right, up and ahead. */
-function drawnOut(t: Tile, { near, steep }: Level, dx: number, dy: number, dz: number): number {
+function drawnOut(t: Tile, { near, at: which, steep }: Level, dx: number, dy: number, dz: number): number {
   const { kw, kh } = t;
   let most = 0;
-  for (let j = 0; j < kh; j += 1) {
-    const b = t.low + (j / (kh - 1)) * t.high;
-    for (let i = 0; i < kw; i += 1) {
-      const at = j * kw + i;
-      const n = near[at];
-      const left = 1 / Math.max(BY, 1 - dz * n);
-      const x = dz * (t.left + (i / (kw - 1)) * t.wide - dx * n) * left - dx;
-      const y = dz * (b - dy * n) * left - dy;
-      const much = steep[at] * steep[at] * (x * x + y * y);
-      if (much > most) most = much;
-    }
+  for (let p = 0; p < which.length; p += 1) {
+    const at = which[p];
+    const n = near[at];
+    const left = 1 / Math.max(BY, 1 - dz * n);
+    const x = dz * (t.left + ((at % kw) / (kw - 1)) * t.wide - dx * n) * left - dx;
+    const y = dz * (t.low + (((at / kw) | 0) / (kh - 1)) * t.high - dy * n) * left - dy;
+    const much = steep[p] * steep[p] * (x * x + y * y);
+    if (much > most) most = much;
   }
   return Math.sqrt(most);
 }
