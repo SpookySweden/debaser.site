@@ -17,14 +17,14 @@ Three switches, all off: `PASTS.on` (worlds without water, rock and metal), `PAS
 
 ## What isn't right, or not known
 1. **The site's drawer of today shows a past far worse than paper does.** From orbit it works in blocks three cells wide and tears each edge (sheet 4 beside sheet 5). The cure is the line's drawer. The table and the numbers for it are there (`round/paper-dead-card.ts`), and the bench draws with them; **who makes the line's squares for a world without water is not built** (`land-helper.ts` only knows grown land). On the page one sees sheet 4 until then.
-2. **The sheet's own count of twins hasn't fallen: 19 before, 18 to 26 after as I went, 21 and 19 now.** It weighs colours, and those stayed on purpose. Whether the worlds are known again only the two who look can say.
+2. **The sheet's own count of twins hasn't fallen: 19 before, 18 to 26 after as I went, 24 (sheet 4) and 19 (sheet 5) now.** It weighs colours, and those stayed on purpose. Whether the worlds are known again only the two who look can say.
 3. **Every world is seen from one side in the sheet.** A mountain or a gorge on the other side isn't in it: of its 15 worlds without water that aren't kept, 5 have a mountain and one of them faces us.
 4. **Heights are the land's own tall scale, not a true one.** By weight alone the walls of a world three Earths wide would be a few hundred metres; here its peaks are as tall for its size as an Earth's, and so are its walls (`deepOf`). A heavier world does have lower ones.
 5. **Not all sources are looked up.** Five were (named at the top of the numbers in `past.ts`); the rest are from memory and marked (m). One changed the numbers: my first count of the Moon's basins was some 1.4 times too low against the 43 over 300 km that a later paper counts in Neumann's list. So there are more hits now than in the first sheets.
 6. **Bright tails and belts of sand** have been seen only on worlds given thin air for the test: no world has any today without water. They wait for `claude/climate-first`.
 7. **Metal worlds keep their own inks** (METAL, MIRROR, RUST), not the paper's six; dry and icy worlds with water keep all theirs, and their old mountain ranges. On those only the ground's shape is new, and so where their sea lies.
 8. Frozen seas: I drew no cracks on them (climate-first has those). Trenches come only on worlds without water.
-9. On `s308p4` the camera ends some 28 km up, its lowest here, looking over the wall's top step: the gorge's film shows a wall better than the basin's.
+9. The bench's camera goes no lower than some 28 km over the ground here. From there the gorge's film ends at a wall 8.6 km high that fills the view; the basin's looks over the top step of its wall and shows less of it. Nobody has stood on such ground at eye height yet.
 10. No time from a real card. Colour from afar (`true-colour.ts`) still knows the six kinds only as one grey-lit dust: the same hue, so the dot in the sky stays right, but a much flooded world is darker near than far.
 11. **STRINGS OF SMALL CRATERS pointing home and blocks near a ray's crater are missing.** Rays are ink and kind, not height.
 
