@@ -42,7 +42,7 @@ const PLANTS = [
   { n: 7, red: 'SEAMS', file: 'terrain/biome.ts', from: 'seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter)', to: 'seamAt(w, x, y, z, OUT[4], true, jitter)' },
   { n: 8, red: 'NIGHT', file: 'terrain/palette.ts', from: 'b[k] = glow ? a[k]', to: 'b[k] = glow ? b[k]' },
   { n: 9, red: 'DRY', file: 'terrain/planet.ts', from: 'if (torn) lin = fillSeam(lin);', to: 'if (torn) fillSeam(lin);' },
-  { n: 10, red: 'DRY', file: 'terrain/rivers.ts', from: "'desert', 'eye']", to: "'desert', 'eye', 'shattered']" },
+  { n: 10, red: 'DRY', file: 'terrain/rivers.ts', from: "isFrozen(w) || w.kind === 'eye';", to: "isFrozen(w) || w.kind === 'eye' || w.kind === 'shattered';" },
   { n: 11, red: 'WHOLE', file: 'terrain/planet.ts', from: 'if (torn) tearSlope(w, a, n, DE, near * 3);', to: '' },
   { n: 12, red: 'WHOLE', file: 'terrain/planet.ts', from: 'cx = cx * FILLED[0] + FILLED[1] * RIFT[1];', to: 'cx = cx * FILLED[0];' },
   { n: 13, red: 'WHOLE', file: 'terrain/planet.ts', from: 'gx += dr * ROUGH[1];', to: '' },

@@ -53,7 +53,7 @@ Measured with other work running beside, so the differences count and not the nu
 ### The switches, in the order I'd turn them on
 `seas` (alone, any time) · then `on`, `winds`, `storm` and `ice` together · `air` when the word comes. All off.
 
-**Proof:** `Temp/check-climate-first.cjs`: 26 claims, 26 faults planted and seen red. Types clean; lint without errors.
+**Proof:** `Temp/check-climate-first.cjs`: 26 claims, 26 faults planted and seen red. Types clean; lint without errors. Old checks run on this code: the ground's own (`check-starfield-terrain`), who lives where, ice, bake2, snow, ozone, lands together, eye, ground words, seeing, edit and its caches, turns, true colour, home arrival, clouds, storms, inside a storm, no hitch, the world clock: pass. `check-terrain-shattered` and `-drowned-salt` hold in all but OTHERS, which was red before this lane with the same four worlds. Seven of their and others' planted faults pointed at lines that are written otherwise now, and are aimed anew.
 
 ## Push 3, FIFTY: clouds by the winds (`CLIMATE_FIRST.winds`), and one great storm (`CLIMATE_FIRST.storm`), both off
 **The sheet:** `pictures/fifty-clouds.png` (climate, seas, winds, storm on; air as dealt). Eight of them large: `pictures/clouds-large.png`. **9 of the fifty are kept worlds and can't change: 1 2 4 6 10 14 15 27 34.** Whoever counts how many are known again should know that.
