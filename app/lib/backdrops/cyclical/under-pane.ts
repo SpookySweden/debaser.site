@@ -24,6 +24,11 @@ export const PANE = {
   comes: [1.5, 4] as readonly number[],
   /** How the depth is seen, in shares of the way to what one steers at: nothing nearer than, all from, then to a third in, beginning at. */
   slab: [0.2, 0.7, 0.28, 1.12] as readonly number[],
+  /** At first only a layer about the map's own plane is seen, so that a thread of the web comes up where the map has one; so thick each way (maps), and so many times thicker by the end of `opens` (true zooms): then all of the depth is in. */
+  layer: [0.02, 10] as readonly number[],
+  opens: [2.4, 8] as readonly number[],
+  /** So many times the light while it is that thin: as much of the window is lit then as before and after. */
+  thin: 3.2,
   /** A finer patch is asked for so many depths before its own size. */
   ahead: 1.6,
   /** Its middle lies where the window's will be at so many times its own nearness; another is asked for when it is off by so much of its width. */
@@ -262,6 +267,10 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const eye: Eye = { ...still1, at: [0, 0, 0], lens: w / 2 / (baseOf(w, h) * smooth) };
   const { over } = layersOf(near, { at: [view.cx - own[0], view.cy - own[1], (finest.patch as UnderPatch).at[2] - size], turn: 0, tip: 0, size }, w, h, minute);
   const way = 1 / seen;
+  const opened = clear(Math.log(true1 / PANE.opens[0]) / Math.log(PANE.opens[1] / PANE.opens[0]));
+  // (How thick a layer is seen about the plane one looks at, in shares of the way to it.)
+  const thick = (PANE.layer[0] * Math.exp(Math.log(PANE.layer[1]) * opened)) / way;
+  const slab = true1 >= PANE.opens[1] ? PANE.slab : [Math.max(PANE.slab[0], 1 - 2 * thick), Math.max(PANE.slab[1], 1 - thick), Math.min(PANE.slab[2], 0.45 * thick), Math.min(PANE.slab[3], 1 + 0.6 * thick)];
   const shows = ({ much, there }: { much: number; there: number }): number => much * (1 - 0.6 * there);
   const all = over.reduce((sum, layer) => sum + shows(layer), 1e-6);
   const layers: Layer[] = over.map((layer) => {
@@ -269,8 +278,8 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
     const by = shiftOf(state, patch, minute, open);
     const one = 1 / (2 * patch.ball);
     const s = way * one;
-    const look: Look = { about: [0, 0, 0], open: 1, near: PANE.slab[0] * s, clear: PANE.slab[1] * s, haze: PANE.slab[2] * s, from: PANE.slab[3] * s, cap: 8, cut: null, budget: Math.max(2000, Math.min(PANE.budget[1], (PANE.budget[0] * shows(layer)) / all)) };
-    return { ...layer, light: layer.light * PANE.light * 2 ** (PANE.rises * Math.max(-0.3, Math.min(1, 1 + Math.log2(true1) / 2 - patch.depth))), much: layer.much * zooms, look, eye: { ...eye, at: [shortest(eyeX - by[0] - patch.middle[0], W) * one, shortest(eyeY - by[1] - patch.middle[1], H) * one, (-height - by[2] - patch.middle[2]) * one] } };
+    const look: Look = { about: [0, 0, 0], open: 1, near: slab[0] * s, clear: slab[1] * s, haze: slab[2] * s, from: slab[3] * s, cap: 8, cut: null, budget: Math.max(2000, Math.min(PANE.budget[1], (PANE.budget[0] * shows(layer)) / all)) };
+    return { ...layer, light: layer.light * PANE.light * PANE.thin ** (1 - opened) * 2 ** (PANE.rises * Math.max(-0.3, Math.min(1, 1 + Math.log2(true1) / 2 - patch.depth))), much: layer.much * zooms, look, eye: { ...eye, at: [shortest(eyeX - by[0] - patch.middle[0], W) * one, shortest(eyeY - by[1] - patch.middle[1], H) * one, (-height - by[2] - patch.middle[2]) * one] } };
   });
   if (layers.length === 0) return null;
   const ground = state.ground === 0 ? 0xff000000 : state.ground;
