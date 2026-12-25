@@ -31,7 +31,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-added.ts` | loose bodies, the crowd's dots, sparks, flashes | crashes |
 | `draw-bodies.ts` | every body, farthest first: suns, worlds, weather, rings, air, ground, the heart | STORMS; what a world's weather looks like |
 | `draw-last.ts` | the bracket, the eye's exposure, the order of glow, dust and bloom | the CHOSEN's breathing bracket (RT4) |
-| `draw-glow.ts`, `draw-dust.ts` | the afterglow; the near dust | |
+| `draw-glow.ts`, `packed.ts`, `draw-dust.ts` | the afterglow; its kernel (text in `packed-kernel.ts`); the near dust | |
 | `draw-marks.ts` | the small shapes the others use: a dot, a disc, a dotted ring | |
 | `draw-lists.ts` | the lists they share: the bodies in view, what can be picked | |
 
@@ -60,6 +60,17 @@ births; nearer, today's body (`body.ts`) takes its place, dot by dot. NATURAL on
 | `seeing/switch.ts` `LENSES`, `lineNow` | their names and lines; what is said nearer, and where there is nothing |
 | `seeing/passage.ts` `passageFades` | one way going over into the next, evenly, half a second; the old picture stands while the new dress is made |
 | `components/backdrops/WayName.tsx` | the name in large words for two seconds; the I key is `CyclicalReadout.tsx`'s, beside V |
+
+**How misty it is** (`docs/lanes/dots-and-glow/`): one switch, `GLOW.on` in `cyclical/glow.ts` (off: every picture as it was).
+
+| File | What it does |
+|---|---|
+| `cyclical/glow.ts` | pure: the law, a galaxy's `{ gas, dust, glow }` at a moment, by its patch (`glowOf`); its four estimates; `glowValues`, `glowIn`: how a galaxy's values carry them |
+| `starfieldplus/hearth-dots.ts` | its suns as dots: which, in what order (`dotsOf`), what they wear with a dress (`sow`), the drawing, and how bright, so that the light stays the same (`drawDots`) |
+| `cyclical/dive.ts` `mistAt` | asks the law for the galaxy one is at; `pair-map.ts` `passOf`: how a meeting's pass lies; `sim.ts` `allMeetings`; `surroundings.ts` `countAround` |
+| `hearth-live.ts` `misted`, `leftNow`, `sown` | the numbers on their way to what they are, a dress's steps of them, its dots made with it |
+
+Proof: `Temp/check-omega-glow.cjs` (`--plants`); what it costs `Temp/glow/paired.cjs`; the sheet and the film `Temp/glow/show.cjs`.
 
 Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/hearth/ways-browser.cjs`, the sheet and the film `Temp/hearth/ways-show.cjs`.
 

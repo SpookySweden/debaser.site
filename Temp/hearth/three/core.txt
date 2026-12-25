@@ -1,0 +1,10 @@
+(globalThis as any).__coming = (g: any) => {
+  const mark = (px: Uint32Array) => { let [a, b] = [0x811c9dc5, 0x1000193]; for (const p of px) { a = Math.imul(a ^ p, 0x01000193) >>> 0; b = (Math.imul(b, 0x85ebca6b) + p) >>> 0; } return `${a.toString(16)}${b.toString(16)}`; };
+  const d = newDress(SIDE); d.cells.set(g.cells); const hearts = Object.fromEntries(Object.entries(g.hearts).map(([k, v]: any) => [k, { ...v, a: Float32Array.from(v.a) }])) as any, out: any = { marks: [], plain: [], worst: 0, ways: {} };
+  for (const { w, h, by, what, cam } of g.views) {
+    const under = Uint32Array.from({ length: w * h }, (_, i) => (Math.imul(i + 7, 0x9e3779b1) >>> 29 === 0 ? 0xff406080 : 0)), draw = (on: boolean) => { const px = under.slice(); KERNEL.on = on; drawDisc(px, w, h, cam, 1, what === 'glow' ? null : d, what === 'bare' ? null : hearts[what], by, 0xff050703); out.ways[`${on ? 'asked' : 'not asked'}: ${KERNEL.last}`] = (out.ways[`${on ? 'asked' : 'not asked'}: ${KERNEL.last}`] ?? 0) + 1; return px; };
+    const [K, P] = [draw(true), draw(false)]; KERNEL.on = true; if (g.plant && out.marks.length % 10 === 3) for (let y = 24; y < 36; y += 1) for (let x = 24; x < 36; x += 1) K[y * w + x] ^= 0x303030; out.marks.push(mark(K)); out.plain.push(mark(P));
+    for (let Y = 0; Y + 12 <= h; Y += 12) for (let X = 0; X + 12 <= w; X += 12) for (const c of [0, 8, 16]) { let n = 0; for (let y = Y; y < Y + 12; y += 1) for (let x = X; x < X + 12; x += 1) n += ((K[y * w + x] >>> c) & 255) - ((P[y * w + x] >>> c) & 255); out.worst = Math.max(out.worst, Math.abs(n) / 144); }
+  }
+  return out;
+};

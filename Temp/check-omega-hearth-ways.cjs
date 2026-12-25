@@ -15,7 +15,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process'), { createHash } = require('node:crypto');
 const { NINE, see, met, near, side, dotOf, into, ROOT } = require('./hearth/ways-kit.cjs'), { loader } = require('./no-hitch/kit.cjs'), { dye } = require('./hearth/look.cjs');
 const argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
-const WAYS = 'starfieldplus/hearth-ways.ts', LIVE = 'starfieldplus/hearth-live.ts', BASE = opt('--base', 'f2394ccc2'), FIVE = NINE.slice(4);
+const WAYS = 'starfieldplus/hearth-ways.ts', LIVE = 'starfieldplus/hearth-live.ts', BASE = opt('--base', '9f0a1733a'), FIVE = NINE.slice(4);
 /** name: [file, what is there, what is put there, the claim that must catch it, its part] */
 const PLANTS = {
   tint: ['seeing/layers.ts', "gases: { hydrogen: 'daffodil+tangerine'", "gases: { hydrogen: 'daffodil+rose'", '1', 'gases'],
@@ -51,7 +51,7 @@ const test = {
     // (The clouds fade in by the machine's own clock: here it ticks the same for both.)
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, way, hearth, p) => {
-      tick = 1000; const me = side(root, { hearth, plants: p }), g = [], keep = () => { const px = me.draw(); g.push([hearth ? wholeOf(me) : 0, hash(px)]); };
+      tick = 1000; const me = side(root, { hearth, plants: p, before: (L) => { try { L('cyclical/glow.ts').GLOW.on = false; } catch { /* code from before it */ } } }), g = [], keep = () => { const px = me.draw(); g.push([hearth ? wholeOf(me) : 0, hash(px)]); };
       // (Asked for as the page does: the settings' own reader lets no `layer` by.)
       see(me, way); for (let k = 0; k < 4; k += 1) { me.step(); keep(); }
       into(me, dotOf(me, 'spiral', 1)); keep();
@@ -106,14 +106,16 @@ const test = {
   4() {
     const said = [], ways = part.split(',');
     const me = met('spiral', undefined, { plants, away: null }), g = me.g;
-    for (const way of ways) {
+    // (The clouds fade by the machine's own clock: here a sixtieth of a second to a picture, as on the page. By the real one they came in jumps on a crowded machine, and the claim was red over nothing, 2026-12-25.)
+    const own = performance.now, from = me.now, began = own.call(performance); performance.now = () => began + me.now - from;
+    try { for (const way of ways) {
     for (let k = 0; k < 40 && g.outer.p < 0.62; k += 1) { me.act('wheel-out'); for (let j = 0; j < 8; j += 1) me.step(); } see(me, way); for (let j = 0; j < 120; j += 1) { me.step(); me.draw(); }
     // How much the light of the whole picture changes in one picture, against all it has. (From a tenth on: before that it is today's own view that changes.)
     const light = (px) => { let s = 0; for (const p of px) s += 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255); return (s / px.length / 255) * 100; };
     let [was, most, both] = [light(me.draw()), 0, 0]; let where = 0; let [low, high] = [was, was];
     for (const [act, till] of [['wheel-in', () => g.outer.p > 0.12], ['wheel-out', () => g.outer.p < 0.62]]) for (let k = 0; k < 60 && till(); k += 1) { me.act(act); for (let j = 0; j < 9; j += 1) { me.step(); const l = light(me.draw()); [low, high] = [Math.min(low, l), Math.max(high, l)]; const d = Math.abs(l - was), whole = wholeOf(me); if (whole > 0 && whole < 1) both += 1; if (whole > 0.1 && d > most) [most, where] = [d, whole]; was = l; } }
     assert.ok(both > 20, `the hand-over was not met (${both})`); const share = most / (high - low); said.push(`${way} ${(100 * share).toFixed(0)}`); assert.ok(share <= 0.14, `${way}: in one picture the light goes ${(100 * share).toFixed(0)} in 100 of all the way it goes in and out (${where.toFixed(2)} whole)`);
-    }
+    } } finally { performance.now = own; }
     return `in one picture, in 100 of all the light changes in and out: ${said.join(', ')}`;
   },
   5() {
@@ -136,15 +138,18 @@ const test = {
     assert.deepEqual(dark, ['happening']); return `nine names, I and V, and what a round one hasn't: ${dark.join()}`;
   },
   7() {
+    // (The clouds' own clock, as in claim 1: it ticks the same for both.)
+    let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (on) => {
+      tick = 1000;
       const me = side(ROOT, { hearth: true, plants }), A = me.L('starfieldplus/ways-ahead.ts').WAYS_AHEAD, D = me.L('starfieldplus/draw-lists.ts'), g = []; A.on = on;
       const S = me.L('seeing/switch.ts'), H = me.L(LIVE); if (on) assert.deepEqual([...H.PRACTISED, 'natural', 'weight'].sort(), S.allWays().map((w) => w.id).sort(), 'a way of seeing is not practised');
       into(me, dotOf(me, 'spiral', 1)); let first = -1;
-      for (let k = 0; k < 420; k += 1) { me.step(); if (on && k > 5) assert.equal(D.drawnBy.is, me.state.galaxy, 'the list a click asks for is another'); me.draw(); if (k % 6 === 0) g.push(hash(me.px)); if (first < 0 && A.done > 0) first = k; }
+      for (let k = 0; k < 420; k += 1) { me.step(); if (on && k > 0) assert.ok(D.drawnBy.is === me.state.galaxy, 'the list a click asks for is another'); me.draw(); if (k % 6 === 0) g.push(hash(me.px)); if (first < 0 && A.done > 0) first = k; }
       const rested = A.pieces; if (on) { assert.ok(first >= 0, `not practised after 420 pictures (${rested} pieces)`); me.act('wheel-out'); let went = 0; for (let k = 0; k < 9; k += 1) { me.step(); went = Math.max(went, A.pieces - rested); me.draw(); } assert.equal(went, 0, 'practised again at once'); } else assert.equal(rested, 0);
       return { g, first, rested };
     };
-    const [a, b] = [film(false), film(true)], n = a.g.findIndex((x, k) => x !== b.g[k]); assert.equal(n, -1, `picture ${n} of ${a.g.length} is another for the practice`);
+    const [a, b] = [film(false), film(true)], n = a.g.findIndex((x, k) => x !== b.g[k]); performance.now = own; assert.equal(n, -1, `picture ${n} of ${a.g.length} is another for the practice`);
     return `eight ways practised in ${b.rested} pieces, by picture ${b.first}; ${a.g.length} pictures the same without it`;
   },
 };

@@ -53,14 +53,20 @@ export function waysAhead(state: StarState, values: Values, seconds: number, ms:
     if (seconds - last < WAYS_AHEAD.again) return;
     at = round(state, last === -Infinity ? WAYS_AHEAD.rounds : 1);
   }
-  for (const from = ms(); ;) {
-    WAYS_AHEAD.pieces += 1;
-    if (at.next().done === true) {
-      at = null;
-      last = seconds;
-      WAYS_AHEAD.done += 1;
-      return;
+  try {
+    for (const from = ms(); ;) {
+      WAYS_AHEAD.pieces += 1;
+      if (at.next().done === true) {
+        at = null;
+        last = seconds;
+        WAYS_AHEAD.done += 1;
+        return;
+      }
+      if (ms() - from > EACH) return;
     }
-    if (ms() - from > EACH) return;
+  } catch {
+    // (A practice that fails must not stop the sky: none from now on, and a first press is as slow as it was.)
+    WAYS_AHEAD.on = false;
+    at = null;
   }
 }

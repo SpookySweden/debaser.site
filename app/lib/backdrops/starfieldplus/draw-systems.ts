@@ -27,7 +27,7 @@ import { MOST_DRAWN, REPEAT, REPEAT_UP, type StarState, simTime, sunOn, sunTop, 
 import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
 import { overPage } from './on-page';
-import { endSeen, noEnds } from './draw-ends';
+import { GLIDE, endSeen, noEnds } from './draw-ends';
 import { SUNS_LIVE, heatSeen, sunHere } from './sun-now';
 
 /**
@@ -101,7 +101,7 @@ export function drawSystems(f: DrawGas) {
   const L = state.lastCamera;
   const lastCam = rf === null || rulerSun >= 0 ? L : { ...L, x: rf.x + (L.x - rf.x) * gearG, y: rf.y + (L.y - rf.y) * gearG, z: rf.z + (L.z - rf.z) * gearG };
   IN_FRAME.on = true;
-  if (SUNS_LIVE.on) noEnds();
+  if (SUNS_LIVE.on) noEnds(state);
   for (let k = 0; k < sunTop(state, count); k += 1) {
     if (!sunOn(state, k, count)) continue; // SKY
     const system = state.systems[k];
@@ -157,7 +157,8 @@ export function drawSystems(f: DrawGas) {
       if (!dead) sunArcs(pixels, w, h, gcam, gbx, gby, gbz, bent.x, bent.y, bent.spread, sunColour(heatNow, (system.heat * 7.3) % 1, k), black, gas ? emberOf(k < EMBERS, wave) : 1);
     }
     if (left && sun !== null) {
-      if (depth > NEAR_PLANE && gd <= farSys) endSeen(k, sun, depth, where.sx, where.sy, (gearOfSystem(state, k, sunIn(state)) * focal) / depth, 1 - wave, k === visiting);
+      // (What it let go of is seen from any distance, one drawing of it: `draw-ends.ts` GLIDE.)
+      if (depth > NEAR_PLANE && (gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0))) endSeen(k, sun, depth, where.sx, where.sy, (gearOfSystem(state, k, sunIn(state)) * focal) / depth, 1 - wave, k === visiting, k === visiting || !clouded ? 1 : throughNebulae(state, w, h, where.sx, where.sy, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)));
       if (gone(sb, k)) {
         state.lastX[k] = Number.NaN;
         continue;

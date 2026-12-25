@@ -35,6 +35,7 @@ const load = (name, grandText) => {
   fs.writeFileSync(path.join(dir, 'engine.js'), out(fs.readFileSync(path.join(LIB, 'engine.ts'), 'utf8')));
   fs.writeFileSync(path.join(dir, 'starfieldplus', 'grand.js'), out(grandText));
   fs.writeFileSync(path.join(dir, 'starfieldplus', 'on-page.js'), out(fs.readFileSync(path.join(LIB, 'starfieldplus', 'on-page.ts'), 'utf8'))); // (no light darker than the page: grand.ts's arcs ask it)
+  for (const file of ['disc', 'disc-kernel']) fs.writeFileSync(path.join(dir, 'starfieldplus', `${file}.js`), out(fs.readFileSync(path.join(LIB, 'starfieldplus', `${file}.ts`), 'utf8'))); // (the kernel of its disc: held here against the old copy as well)
   return { G: require(path.join(dir, 'starfieldplus', 'grand.js')), E: require(path.join(dir, 'engine.js')) };
 };
 const text = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
