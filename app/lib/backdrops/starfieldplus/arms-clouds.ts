@@ -23,7 +23,7 @@ export function cloudKernel(): Kernel | null {
 }
 
 /** How many there are in a galaxy with all its gas and young suns; how tall the dark ones stand when it is old; how bright the lit ones are; how large the great folds are drawn; from how large on (dots, half its length) one is asked every fourth dot, and every second; how much the smallest folds, seen from near by, tear it (`small`). */
-export const CLOUDS = { dark: 900, lit: 190, /** Of the dark ones, how many a galaxy with all its young suns has. */ young: 0.69, /** From so little gas on they go. */ least: 0.15, tall: 2.2, light: 0.7, folds: 1.7, small: 0.6, every: [120, 40] as [number, number], /** The dear truth (the checks): this many dots of the picture are one real one. */ fine: 1, /** How much coarser the folds are read than the dots are. */ soft: 1, always: false, /** ...and the dark ones, which are flat, by so many times. */ flat: 2.3 };
+export const CLOUDS = { dark: 900, lit: 190, /** Of the dark ones, how many a galaxy with all its young suns has. */ young: 0.69, /** From so little gas on they go. */ least: 0.15, tall: 2.2, light: 0.7, folds: 1.7, small: 0.6, every: [104, 32] as [number, number], /** The dear truth (the checks): this many dots of the picture are one real one. */ fine: 1, /** How much coarser the folds are read than the dots are. */ soft: 1, always: false, /** ...and the dark ones, which are flat, by so many times. */ flat: 2.3 };
 /** Numbers a cloud, as the kernel reads them. */
 const EACH = 16;
 type Dealt = { readonly list: Float32Array; readonly many: number; readonly map?: Float32Array; /** For what gas and young suns its list is written, and whether the kernel has it so. */ of?: string; fresh?: boolean };

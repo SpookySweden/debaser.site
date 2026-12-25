@@ -16,7 +16,7 @@ import { starInks } from '../seeing/looking';
 import { POSTS, cloudsNow, deepNow, hasWay, wholeNow } from './posts';
 import { drawGrainsIn, foldsMade, hazeNow, hazeReady, readyFolds } from './posts-haze';
 import { ARMS } from './arms';
-import { SUNS } from './arms-seam';
+import { SUNS, type ArmsLook } from './arms-seam';
 import { cloudsOf, cloudsReady, drawClouds } from './arms-clouds';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
@@ -627,9 +627,11 @@ function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, uni
   drawClouds(pixels, w, h, camera, unit, cloudsOf(look.seed & 0xffff, map, gas, young), folds, { rose: ROSE, blue: ink('light-blue') }, clouds * cloudsNow(camera, unit), ask.ground);
   if (share <= 0) return false;
   if (SUNS.in === null) return false;
-  SUNS.in(pixels, w, h, camera, unit, { seed: look.seed, map, gas, young, ground: ask.ground, dye: (name) => dye(ask.palette, name as Parameters<typeof dye>[1]) }, share);
+  SUNS.in(pixels, w, h, camera, unit, sunsLook(look, map, ask), share);
   return true;
 }
+/** What the suns are told of a galaxy. */
+const sunsLook = (look: Look, map: Float32Array, ask: HearthAsk): ArmsLook => ({ seed: look.seed, map, gas: fiftieth(ask.gas), young: fiftieth(ask.young), ground: ask.ground, dye: (name) => dye(ask.palette, name as Parameters<typeof dye>[1]) });
 /** A birth's rose, as HEARTH has it over the arms. */
 const ROSE: [number, number, number] = [255, 92, 150];
 /** What the checks ask: a galaxy's maps as they are drawn now. */
@@ -653,6 +655,7 @@ function throughNow(state: StarState, camera: Camera, unit: number, ask: HearthA
   const [whole, deep] = [wholeNow(away, ask.wave, Math.hypot(camera.x, camera.y, camera.z) / unit), deepNow(camera, unit)];
   if (!hazeReady(look.seed, map, leftNow(look, ask), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
   if (ARMS.on && !cloudsReady(look.seed & 0xffff, map, foldsMade(), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
+  if (ARMS.on && !(whole > 0 && deep > 0 && look.last > 0) && SUNS.ready?.(sunsLook(look, map, ask)) === false) return NO_WAY;
   let since = SINCE.get(look.seed);
   if (since === undefined || since > state.clock) SINCE.set(look.seed, (since = look.last > 0 && deep > 0 ? state.clock : state.clock - THERE));
   if (SINCE.size > KEPT) SINCE.delete(SINCE.keys().next().value as number);

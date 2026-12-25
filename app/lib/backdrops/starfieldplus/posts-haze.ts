@@ -259,7 +259,7 @@ const last = { from: new Float64Array(16), odd: 0, fresh: 0, of: '' };
 /** Moved by less than this share of a line's width, it stands. */
 const STANDS = 0.02;
 /** How many dots a line of sight stands for, each way: about as many lines whatever the window, for each asks often (`often`). (GALAXY ARMS: fewer, for what has an edge stands before it; and calmer so: 185 flashes on the bench's way, 273 before.) */
-export const everyOf = (cells: number): number => (cells > 150_000 ? 10 : cells > 100_000 ? 9 : 8) * (ARMS.on ? (cells > 150_000 ? 1.8 : 1.5) : 1);
+export const everyOf = (cells: number): number => (cells > 150_000 ? 10 : cells > 100_000 ? 9 : 8) * (ARMS.on ? (cells > 150_000 ? 2.2 : 1.5) : 1);
 /** One picture of it, as `drawHaze`, with what can be kept from the last one kept. `of`: whose, and in what light. */
 export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string, veil: number): boolean {
   const now = [camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.focal, near];
