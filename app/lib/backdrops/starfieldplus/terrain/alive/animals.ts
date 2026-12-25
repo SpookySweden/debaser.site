@@ -45,7 +45,7 @@ export class Herding {
   at(day: number, minute: number, n: number): Animal {
     // Its own day runs a little behind the herd's: at the head of the line none, at its end some minutes. (Which is where in the line changes from day to day in no way: the old ones lead.)
     let t = minute - (n * BEHIND) / LAWS.walk, d = day; if (t < 0) { if (d === 0) t = 0; else { d -= 1; t += 1440; } }
-    const plan = this.plan(d); let k = 0; while (k + 1 < plan.length && plan[k + 1].from <= t) k += 1; const s = plan[k], own = hash32(n, this.Y.herd.no, 77), cells = this.Y.days[d].cells;
+    const plan = this.plan(d); let k = 0; while (k + 1 < plan.length && plan[k + 1].from <= t) k += 1; const s = plan[k], own = hash32(n, this.Y.herd.no, 77);
     if (s.does === DOES.WAY) { const w = this.way(s.way), p = this.onWay(w, Math.min(1, (t - s.from) / s.lasts) * w.long), end = Math.min(1, (t - s.from) / s.lasts * 12, (1 - (t - s.from) / s.lasts) * 12), side = (((own % 3) - 1) * 0.95 + 0.25 * Math.sin(t * 2 + n)) * Math.max(0, end); return { x: p[0] - p[3] * side, y: p[1] + p[2] * side, wx: p[2], wy: p[3], does: s.does, up: true }; }
     // STAYING: it comes in by the way's end, goes from place to place, and is back at the way's beginning when the herd leaves. (Night is one stay over two days.)
     const [ax, ay] = this.door(s.way[0]), into = t - s.from, left = s.from + s.lasts - t, first = k === 0, last = k === plan.length - 1;

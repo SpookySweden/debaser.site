@@ -1,32 +1,45 @@
 # LIFE ON THE LAND: report
 
-## Step 1: a herd's year as plain sums, with its check
-**Kept:** nothing of the land or its pictures is touched yet; all of this is new files (`terrain/alive/`, `Temp/alive/`, `Temp/check-alive.cjs`). **Better:** the land says who lives on it.
+**Kept:** the ten views, to the last cell, with the switch off (OFFPROOF). No ink was added, no figure drawn, nothing stored. **Better:** the land says who lives on it, and shows it at every height: a herd at the river, grazed ground pale beside tall grass, ways worn to the water, one mark a herd on the map, a swarm over its wood at dusk.
 
-**What one sees** (`films/year.mp4`, 40 seconds, one herd of the board's own piece of land from straight above; `stills/map.png`, the whole piece on day 200): some eighty dots graze a meadow pale, go on when it no longer fills them, and come back weeks later when it is green. Their ways run together at the water and turn brown. Up at the left is the gorge with the river of the ten views.
-
-**What the land says there:** a piece 7.9 km across feeds some 1,080 grazers in twenty herds of 13 to 88. None was placed.
-
-**Two foolish things the first map showed, mended in the law:** herds that begin as far apart as they can sat in the land's corners (now each settles in the middle of what it grazes); ways over an even plain were ruler's lines (now a worn way is easier than the grass beside it, and no plain is wholly even).
-
-### Not right, or not known
-1. **This world hardly has seasons.** Its axis leans 7 degrees and the place lies at 25 degrees of latitude and 28 degrees of warmth at the sea: summer and winter differ by some 4 degrees. Grass grows all year, 332 days have a hot noon. That is the land's answer; spring and winter must be shown on another world.
-2. **Fewer grounds are used than there are** (some 9 of 50): grass is back in weeks here, so the near ones always win.
-3. **Numbers changed against the brief, each with its source in `laws.ts`:** 3.2 km from water at the most and not 5; 0.75 m a second on the way and not 1; shade and a second drink from 25 degrees at noon.
-4. **Ours and not looked up:** how many mm of rain the land's 0 to 1 stand for (2,000), how many animals make a path bare (900 in a season), from what warmth grass grows (5 degrees).
-5. **Time:** working a piece out once takes some 250 to 450 ms here, a herd's year after that 8 to 50 ms (the first ones slow, the later under 20). The first belongs in a helper thread; nothing of it is in a picture.
-6. The way is known to 31 m. That no animal stands in a trunk or a pool can only be held with METRE's land, in step 3.
-
-### The check: `node Temp/check-alive.cjs --faults`, some 35 seconds
-| Claim | Fault planted, and seen |
+## Look at these first
+| | What it is |
 |---|---|
-| The same year twice, in any order, every sum nudged in its last digits | sums not rounded where they decide |
-| Year 40 asked first is year 40; day 200 is day 200 | grass carried over |
-| No way through water over a metre, over 35 degrees, or past a cell | the bans taken out |
-| Under 2 m a second at every minute of a year, none jumps at midnight or New Year | the night's place changed at midnight |
-| Drinks every day, twice when hot, home by midnight | a drink left out |
-| Eats no more than has grown | grass that never ends |
-| No water, no herd; rock, no grazing | herds without water; rock counted as meadow |
+| `films/bank.mp4` | the evening bank is empty, they come down out of the bushes and stand side by side at the water (thirty times faster than life) |
+| `films/grazing.mp4` | a herd on its hill, each animal for itself (three times faster) |
+| `films/birds.mp4` | a swarm over its wood after sunset (three times faster) |
+| `films/year.mp4`, `stills/map.png` | one herd's year from straight above, dots only; the whole piece on day 200 |
+| `stills/map-6km.png`, `from-300m.png` | the same grazed grounds from 6 km and from 300 m |
+| `stills/seasons.png` | the same view in spring, high summer, autumn and winter, **on a trial sky** (see 1 below) |
 
-It found one real fault in the law: the green of the year's last month was eaten twice, once in each year.
-The nudged sums are the ones made here; the land's own heights are taken as they are given (every browser gets the same ones, that is the record's claim).
+## What the land says on the board's own piece (7.9 km across)
+Its grass feeds some 1,070 grazers: seventeen herds of 10 to 99. They drink at the plateau's brooks and on the river's floor lower down. Nobody was placed. **At the board's landing itself no herd comes down any more:** the first round had one there, but it walked down the gorge's wall. So the bank in the stills is the plateau's river, 4 km off, where a herd of 29 drinks.
+
+## Not right, or not known
+1. **This world hardly has seasons** (it leans 7 degrees, lies at 25 degrees of latitude and is warm): grass grows all year. So the seasons are shown on the same land under another sky (leaning as Earth does, 45 degrees of latitude, 16 degrees at the sea). The laws hold there too; the picture is a trial and not this world.
+2. **Not on a page yet.** The door (`alive/ask.ts`) is there and the bench goes through it; who calls it on the site, in a helper's thread, is the joining (`round/land-helper.ts` makes a square's `alive`, `near.ts` is told each picture where the animals are, `CallUp.move`).
+3. **Not timed on a card.** Please time: the herd in sight near and far. Here only the processor's part, below.
+4. **The dots are 2 to 3 cells from 300 m and spheres near by.** They read as animals by how they stand and go, not by their shape. The empty places for the owner's drawings are in `alive/figures.ts` (grazer, young one, bird; from the side and from above); nothing reads them yet, so filling one changes nothing until the joining.
+5. **Not built:** dust behind a herd; a herd putting up the birds; young ones; the herd's shade ends some 100 m from the eye, as all near shades do.
+6. **The bank trodden down lowers the ground** (a ramp of 1 in 4, some 20 m wide). A wading herd stands on the river's bed and the water doesn't mind it.
+7. **A herd uses some 9 of the 50 grounds it has:** grass is back within weeks here, so the near ones always give the most for the walk.
+8. **Ours, not looked up:** mm of rain at the land's 1 (2,000), how many hooves make a way bare (900 in a season), from what warmth grass grows (5 degrees), 14 birds to a square kilometre of open ground. All other numbers have their source in `laws.ts` and `birds.ts`.
+9. Pieces don't know of each other: a herd never leaves its own 8 km, and ways end at the piece's edge.
+
+## Changed against the brief, and why
+- **3.2 km from water at the most, not 5; 0.75 m a second on the way, not 1; shade and a second drink from 25 degrees at noon:** looked up.
+- **Slope over 45 in 100 counts as a wall, not over 70:** cells are 31 m wide, and METRE's own ground in them was up to twice as steep.
+- **Birds go by a sum too, not live:** then everybody sees the same swarm, and it costs less.
+
+## Laws that were wrong, found by looking or by the check
+Herds sat in the land's corners (now each settles in the middle of its ground) · ways were ruler's lines (a worn way is easier now, and no plain is wholly even) · green of the last month was eaten twice, once in each year · they waded over to drink on the far bank (each bank has its own place now) · they came down a gorge's wall · they stood across the river instead of along it · a drawer that makes the land taller from high up had buried them five metres deep.
+
+## The check: `node Temp/check-alive.cjs --faults`, every claim with its fault planted and seen
+The same year twice, in any order, sums nudged in their last digits · year 40 asked first, day 200 asked first · no way through water over a metre, over a wall or past a cell · under 2 m a second at every minute of a year and across New Year · drinks every day, twice when hot, home by midnight · eats no more than has grown · no water, no herd; rock, no grazing · each animal: none in a trunk, in deep water or in another; on over 35 degrees less than one moment in 500 (crags a metre wide), on a way one in 2,000 · no animal jumps, every five seconds of three days · short on the map is short at one's feet, 95 of 100 · no bird over 20 m a second.
+**What the nudging doesn't cover:** the land's own heights are taken as given; that every browser has the same is the record's claim.
+
+## What it costs the processor (this machine, with pictures being drawn beside it: so at the most)
+A piece worked out once 260 ms, a herd's year 17 ms, all marks of a day 115 ms, one square marked 9 ms (all for a helper's thread); in a picture 99 animals 0.4 ms, 363 birds 0.4 ms.
+
+## In the files of others
+`squares.ts` (a square may carry `alive`), `land-helper.ts` (into the free fourth byte), `round.ts` (one number told), `words.ts` (three lines: grass short, growing again or pressed, bare soil), `near-words.ts` (a stone that is a beast has one ink and is never under two cells), `call-up.ts` (`move`; how far off a beast is told).
