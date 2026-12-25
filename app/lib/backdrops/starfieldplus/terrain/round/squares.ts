@@ -136,7 +136,7 @@ export function unhidden(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void 
 /** A node's step in samples of its square, and its first corner there. */
 export const placeIn = (n: Node): { step: number; x: number; y: number } => { const k = 2 ** (n.g - 2 * n.l); return { step: 8 / k, x: ((n.i % k) * CORE) / k, y: ((n.j % k) * CORE) / k }; };
 /** A skirt hangs down, and reaches this much of a step under its neighbour: seen from straight above it would cover nothing if it only hung. */
-const UNDER = 0.2;
+const UNDER = 0.35;
 export const FLOATS = CORNERS * CORNERS * 8;
 /**
  * A node's corners, eight numbers each: where it lies on the ball from the node's middle there (metres; worked out in doubles), its height; its height on the parent's mesh, how far it hangs down (skirt), and two to spare.

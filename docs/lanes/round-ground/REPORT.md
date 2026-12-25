@@ -16,5 +16,5 @@
 - `stills/five.png`: the five heights, beside the bench's drawer with the same land, eye and inks. `films/fall.mp4`: the fall, 20 seconds.
 - `Temp/check-round-ground.cjs`: the claims, about a minute and a half on four cores; `--plants` sees each red.
 
-## `Temp/round-ground/measure.html`, page 2
-To be run again on the small chip, please: new since page 1 are four looks a cell at edges, the last easing, rivers cut at every look, and steps of 7 to 8 cells from 1.7 m. (The air was in page 1 already.)
+## `Temp/round-ground/measure.html`, page 3
+To be run on the small chip, please: about two and a half minutes. After the land from 40 km, 4 km and 1.7 m (now 300,000 faces of land there) one thing more each time: stones, tufts, trees, shadows, and all of it walking. 16.7 MB, for the near things are in it.

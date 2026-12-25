@@ -7,7 +7,8 @@ const light = (sun, heat, thick) => { const s = makeSky(sun, { right: [0, -1, 0]
 function hour(q, { az = 215, high = 34, heat = 0.4, thick = 0.8, yaw = 0 } = {}) {
   const local = wayOf(az, high), [e, n, u] = frameAt(q), sun = [0, 1, 2].map((c) => local[0] * e[c] + local[1] * n[c] + local[2] * u[c]), now = light(local, heat, thick), noon = light(wayOf(215, 34), heat, thick).light;
   const low = (w) => { const o = [0, 0, 0]; for (let m = 0; m < 16; m += 1) { const px = now.s.at(Math.cos(w) * 0.9995, Math.sin(w) * 0.9995, 0.03, (m + 0.5) / 16); for (let c = 0; c < 3; c += 1) o[c] += ((px >>> (c * 8)) & 255) / 255 / 16; } return o; }, round = [0, 0, 0]; for (let k = 0; k < 24; k += 1) low((k / 24) * 2 * Math.PI).forEach((v, c) => { round[c] += v / 24; });
-  return { look: K.lookOf({ heat, sun, light: now.light, noon, there: low(yaw), round, air: { thick } }), local, heat, thick };
+  const none = [0, 0, 0]; // (No air: no sky to veil anything with, nor for water to mirror.)
+  return { look: K.lookOf({ heat, sun, light: now.light, noon, there: thick > 0 ? low(yaw) : none, round: thick > 0 ? round : none, air: { thick } }), local, heat, thick };
 }
 /** The sky behind the land for an eye (round.ts eyeAt), as cells, bottom row last. High up it thins to black with a rim of air along the ball. */
 function behind(eye, q, H) {
@@ -15,7 +16,7 @@ function behind(eye, q, H) {
   const fade = H.thick > 0 ? Math.exp(-Math.max(0, up - 6) / 14) : 0;
   for (let y = 0; y < eye.h; y += 1) for (let x = 0; x < eye.w; x += 1) {
     const a = (x + 0.5 - eye.w / 2) * eye.cell, b = (y + 0.5 - eye.h / 2) * eye.cell, d = [0, 1, 2].map((c) => eye.ahead[c] + a * eye.right[c] + b * eye.down[c]), l = Math.hypot(...d), v = d.map((c) => c / l), t = Math.asin(Math.max(-1, Math.min(1, v[0] * eyeUp[0] + v[1] * eyeUp[1] + v[2] * eyeUp[2]))) + dip, w = into(v), k = (y * eye.w + x) * 4;
-    if (t < -0.002) { px[k + 3] = 255; continue; } // (The ball itself lies there.)
+    if (t < -3 * eye.cell) { px[k + 3] = 255; continue; } // (The ball itself lies there.)
     const z = Math.max(0, Math.sin(Math.max(0, t))), f = Math.hypot(w[0], w[1]) || 1, m = Math.sqrt(1 - z * z), c = s.at((w[0] / f) * m, (w[1] / f) * m, z, s.screenBayer(x, y), NaN, NaN), e2 = t - dip, tang = (re * Math.cos(Math.min(0, e2))) / 6371000 - 1, rim = H.thick > 0 && fade < 1 ? Math.exp(-Math.max(0, tang * 6371) / 12) * (1 - fade) : 0;
     for (let q2 = 0; q2 < 3; q2 += 1) px[k + q2] = ((c >>> (q2 * 8)) & 255) * fade + (H.look.round[q2] * 255 * 0.9) * Math.min(1, rim); px[k + 3] = 255;
   }

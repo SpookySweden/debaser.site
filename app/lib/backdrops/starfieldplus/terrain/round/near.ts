@@ -59,6 +59,8 @@ export class Near {
     this.shadeAt = ''; this.drawnAt = -99; return (this.card = { gl, P, rows, stones, blades, plain, shade, frame });
   }
 
+  /** How many faces this picture's near things are, as they were picked. */
+  costs = 0;
   private lots: Lot[] = [];
   /** What of all there is can be told from there, and how many faces it is. */
   private pick(at: Three, planes: readonly Three[], px: number, fine: number, out: Lot[]): number {
@@ -115,7 +117,7 @@ export class Near {
     E[2] = d - RADIUS + (E[0] * E[0] + E[1] * E[1]) / (2 * RADIUS); E[2] = re - RADIUS; this.eyeHere = E;
     const c = this.start(gl), px = 1 / eye.cell, hw = (eye.w / 2) * eye.cell, hh = (eye.h / 2) * eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), planes = ([[hw, 1, 0], [hw, -1, 0], [hh, 0, 1], [hh, 0, -1]] as const).map(([a, r, w]) => [0, 1, 2].map((k) => A[k] * a + R[k] * r + D[k] * w) as Three);
     // THE BUDGET: fewer things, all alike, while there are too many; and back again slowly.
-    this.fine = Math.min(this.most, this.fine * 1.01); for (let t = 0; t < 40; t += 1) { if (this.pick(E, planes, px, this.fine, this.lots) <= this.budget.faces) break; this.fine *= 0.94; }
+    this.fine = Math.min(this.most, this.fine * 1.01); for (let t = 0; t < 40; t += 1) { if ((this.costs = this.pick(E, planes, px, this.fine, this.lots)) <= this.budget.faces) break; this.fine *= 0.94; }
     this.told.fine = this.fine; if (this.lots.length === 0) { this.sun.one = 0; return true; }
     const S = this.sun, to = this.into(look.sun), hl = Math.hypot(to[0], to[1]) || 1e-6; S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl];
     const feet: Three = [E[0] + A[0] * WIDE * 0.45, E[1] + A[1] * WIDE * 0.45, Math.max(this.things.parts[0]?.lo ?? 0, E[2] - 40)], step = (2 * WIDE) / SHADE * 32, snap = (v: number): number => Math.floor(v / step) * step, abc = [snap(dot(feet, S.su)), snap(dot(feet, S.sv)), snap(dot(feet, S.to))], name = `${abc}|${to.map((v) => v.toFixed(3))}`;
