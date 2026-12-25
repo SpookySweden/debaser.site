@@ -2,7 +2,7 @@
 python3 nested.py <folder of webs n1..n5> <out folder> <depth> <angle>"""
 import sys, time, json, numpy as np
 import cloth as C, shot as S, cloths as K
-W, out, k, ang = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+W, out, k, ang = (sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]) if __name__ == '__main__' else ('', '', 0, 0)
 SIZE = {1: (1.3, 1.3, .0011), 2: (2.2, 2.2, .0018), 3: (2.6, 3.6, .002), 4: (2.6, 5., .0022), 5: (3.0, 6., .0025)}
 CALM = {1: .003, 2: .0018, 3: 0., 4: 0., 5: 0.}           # (the two widest: no ripple too small to be seen from there)
 ACROSS = {1: (1.3, 1.3, .0011), 2: (2.2, 2.2, .0018), 3: (3.4, 3.4, .0021), 4: (4.6, 4.6, .0027), 5: (5., 5., .003)}      # the fourth, straight across the rope (angle 'across')
