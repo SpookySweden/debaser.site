@@ -50,7 +50,7 @@ export type Node = {
   shown: number; due: number;
 };
 /** A square's colour on the card: which layer, last asked for in which picture, under which sun it was made, how many of the skins under it are there. `gone`: given up, or the card was lost; whoever remembers it sees so. */
-export type Skin = { /** It has a sheet for the map. */ map: boolean; /** How calm its meadows are drawn (`round.calm`). */ calm: number; layer: number; seen: number; sun: Three; name: string; /** Its middle on the ball, how high the land lies there, how wide it is; the skin it lies on. */ mid: Three; high: number; wide: number; up: Skin | null; kids: number; gone: boolean };
+export type Skin = { /** Where its map's sheet lies among the `MAPS` (round.ts); -1: it has none. */ map: number; /** How calm its meadows are drawn (`round.calm`). */ calm: number; layer: number; seen: number; sun: Three; name: string; /** Its middle on the ball, how high the land lies there, how wide it is; the skin it lies on. */ mid: Three; high: number; wide: number; up: Skin | null; kids: number; gone: boolean };
 export const levelOf = (g: number): number => (g === 0 ? 0 : (g - 1) >> 1);
 export function makeNode(g: number, f: number, i: number, j: number, parent: Node | null): Node {
   const n = 2 ** g, l = levelOf(g), k = 2 ** (g - 2 * l), si = Math.floor(i / k), sj = Math.floor(j / k), mid = facePoint(f, -1 + (2 * i + 1) / n, -1 + (2 * j + 1) / n, [0, 0, 0]);
