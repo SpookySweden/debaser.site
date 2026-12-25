@@ -33,7 +33,7 @@
 | No card; a software one; one that only its name gives away | today's way, no error | taken for a real one: red |
 | The door: sky, a flat triangle, a cloud | 193,800 cells, each one of the three | soft edges: 771 mixed cells |
 
-Besides: `npm run verify` passes. In the built site the card's side is a file of its own (3.7 KB), named only by the code that fetches it on demand. Of the 111 checks this work can affect 108 pass, the two above are red, and `check-build-trace` passed once there was a build to judge.
+Besides: `npm run verify` passes. In the built site the card's side is a file of its own (3.7 KB), named only by the code that fetches it on demand. Of the 111 checks this work can affect 109 pass and the two above are red.
 
 ## What (c) would ask, should (b) be too dear
 A visible canvas that belongs to the card. Then:
