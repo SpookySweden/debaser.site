@@ -11,6 +11,7 @@ const HOURS = [['AFTERNOON', 30, 44], ['THE FIRST IS LOW', 4, 18], ['THE FIRST I
 const row = async (which) => {
   const { load, fly } = require('../terrain-readable/lib.cjs');
   const L = load(which === 'this' ? {} : which === 'try' ? { plants: [['globe.ts', 'const second = read && v.second !== undefined', 'const second = v.second !== undefined']] } : { rev: which });
+  L.FIN.READ.on = process.env.NEW_GROUND === '1'; // (The page's own ground, unless asked for the new one.)
   L.T.SKYCOVER.depth = Number(process.env.DEPTH ?? 0.7);
   const [INK1, INK2] = [L.E.pixel(255, 244, 214), L.E.pixel(255, 142, 84)], tiles = [];
   for (const [n, [name, up1, up2]] of HOURS.entries()) {
