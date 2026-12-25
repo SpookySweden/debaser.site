@@ -1,6 +1,79 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 20:13Z: both films (570d24dc5), picture by picture
+**From a ruler to a place in two hours.** `dead-film-b` from its 13th second on is the best place on any world here so far: the lit wall running away, the hill's blue shade with its hard edge, the hollow with one bright side, calm dust. **That ending is the bar from now on;** every other landing is held beside it. The ball coming out of its night with rings and rays (`dead-film`, 9 s) stays as it is, too. And who points somewhere falls there: right.
+
+**What comes before the owner sees it** (the coordinator's points and mine, in this order):
+
+### 1. THE ROPE over the land in `dead-film`, from 400 km down
+It is a great scarp, and what one sees is its INK, not its form. `past.ts` `lineAt` calls everything within `least` of the line a wall (ROCK), and `kindAt` hands it `Math.max(step, AT_LARGE)`: 0.00024 radians, so **an even band 3.1 km wide at every height, down to one's feet,** its teeth being the map's samples of 1.6 km. From orbit that is what was asked for (a line one can follow). Under it, it's a dam with a road.
+- **The line is for ball and map only,** where a cell is wider than some 3 km. Below that a scarp is told like all other ground: rock where it is steep, dust where it isn't. Over from the one to the other by the patch, as everything else goes over.
+- **Then its form** (`past.ts` belongs to `claude/worlds-2`: FOR WORLDS 2 in your REPORT, with these words): a scarp isn't one wall of one height. Three to six pieces, each a little beside the next and overlapping it; its height goes up and down along it between a third and the whole; its brow in lobes of many sizes; its wall as steep as loose rock lies (25 degrees, not a step), with slides at its foot; younger craters cut it, older ones are cut by it and pushed out of round.
+
+### 2. Straight edges and stairs
+`dead-film`, 12 to 13 s: a brown field ends in one ruled line across the picture, and white bits like letters (Z, L) lie on the crater's floor. Both are the map's kinds taken over as they lie in samples of 1.6 km. **A border between two kinds must be torn at every height by patches down to a cell or two,** as the map tears its own (`paper.ts`: move the place that is asked, never the answer), and an islet of one or two samples goes.
+
+### 3. The wall is a printed step
+Four terraces of equal height, all along it, in both films. Real ones slump: each step has a height of its own, runs out after a while, sinks into the next, is buried by a slide; between them spurs that come forward and gullies that go back, some 1 to 4 km apart, notches in the brow where a later hit took it. Then the side light has something to do: each spur throws a shade over the next. (Also `past.ts`, `basin`: `steps`. Same page.)
+
+### 4. The blocks are stumps
+`stone` in `dead-pock.ts`: five sides, a nearly level top, always on its base, half to one and a third as tall as wide. Thrown rock lies as it fell. All in the same heights:
+- the top's tilt up to one and a half (`ta`, `tb` now 0.45 at the most): then many are wedges, with an edge for a top and one long face to the light
+- sunk into the dust by a tenth to six tenths of itself, not always by 0.08; half of them lower than they are wide by half
+- three to seven sides, each with a steepness of its own (now all 3.2)
+- one in three made of two, the second leaning on the first; a skirt of small ones round the great
+- **sizes:** each half as large at least four times as many, down to the fist; of those as large as a house one in a view, at the slope's foot, at the end of its track. Look the exponent up.
+
+### 5. The dust near by still has soft strokes
+In `dead-film` from 13 s, and in the first metres of both. Your ground is calm now, so it is ink or grain: take one thing out at a time (the skin's own grain, `GROUND_WORDS` for SOIL, the swells of 56 m) and look which one goes. Grain on dust is a tenth in light at the most, no longer one way than the other, and gone where a cell is wider than it.
+
+### 6. The light at `dead-film`'s foot
+Same sun, yes, but the eye opens too far: `open` in `deadLook` goes up to 2, so level dust in a low sun comes out as bright as a face turned to the sun, and nothing stands out against it. In film b the shade hides that. **Level ground at 8 degrees of sun about half as light as at noon, a face toward the sun as light as noon, shade the deep blue.** The blue of a low sun on level ground (your point 5) is right by the hand; keep it.
+
+### 7. Memory: 0.62 GB, allowed 0.5
+290 MB are the drawer's sheets on the card. **A dead world has no wood, no reeds, no water, no rivers, no lines of height:** see which of these sheets are opened all the same, and don't open them there. That should be the 120 MB, without touching anything one sees.
+
+### Then
+Both falls again, same worlds, same way, each beside its last film: `DEAD FILM 2`. And one line in the report how long a real card takes for its programs, as soon as one has seen it (your 13 seconds): ask for "please time" in a push's subject.
+Points 1 and 3 need `claude/worlds-2`. Don't wait for it: do 1's first half, 2, 4, 5, 6, 7.
+
+## 25 December, 19:33Z: one more kind of world for you
+Strangers call the DRY worlds under air "unpainted": their basins and mountains are there, but the site's ground of today draws them as pale lines without light. So `isDead` should ask only whether a world has a sea, not how thick its air is: **no sea, then your ground,** with the shade as much softer as the air is thick, a sky that isn't black, and distance that pales. Not now: after the film and the three stills. `claude/worlds-2` puts the same worlds on paper for the ball.
+
+## 25 December, 19:06Z: the eight stills of c0343455d in full size, and where one should land (from the one who wrote the brief)
+**First: very well done.** 68 to 20 ms, and the plain way kept beside the quick one as its judge, so that a slip makes a world slower and never another land: that is how it should be. `basin-8000-km` is the best picture of a dead world we have; `flood-1800-km` has a shore one wants to walk.
+The points of 18:43Z hold, all five. What I add:
+
+### WHERE TO LAND, and why the horizon was a ruler
+A ball hides what is far. How many degrees a wall stands up, seen from the floor (your ball of 6,371 km, eye at the ground):
+| Wall | 5 km off | 10 | 20 | 40 | 80 | gone at |
+|---|---|---|---|---|---|---|
+| 1 km | 11 | 6 | 3 | 1 | 0.4 | 113 km |
+| 2 km | 22 | 11 | 6 | 3 | 1 | 160 |
+| 4 km | 39 | 22 | 11 | 6 | 2.5 | 226 |
+| 7 km | 55 | 35 | 19 | 10 | 5 | 299 |
+
+By the law of depths in `past.ts` a hole 32 km in radius has walls of some 2 km, 127 km some 3, 640 km some 5. So **only holes up to some 100 km in radius show their far wall at all; across a great basin's floor there is nothing to see but the floor.** That was the ruler: the greatest basin, looked across.
+1. **How far from the wall: so far that it stands 8 to 12 degrees up,** that is five to seven times its height: 5 to 7 km for 1 km, 19 to 28 for 4. `stand` steps back 7 km from every wall: right for one of 1 to 1.5 km, too near for the great ones (they fill the view and lose their top), too far for small ones. Let it follow from `rise`.
+2. **Which way: never across, and not straight at it. Along it,** 30 to 60 degrees off, so that the wall comes from high and near on one side and runs away to low and far on the other, bend behind bend. That gives depth without any air.
+3. **Two kinds of place are best, and they are causes, not taste:** (a) the foot of a great basin's inner wall **where a later, smaller hit broke it** (the breach lets one see a second rim behind; your list has the later ones and their places); (b) the floor of a young hole of 20 to 60 km in radius, a third of the way in: near wall 10 degrees, far wall 2 all round, peak in the middle. Third: the flood's shore where a drowned rim stands out of it as islands. Fourth: the edge of a gorge, looking along it.
+4. **The sun 5 to 12 degrees up and from the SIDE,** 60 to 110 degrees off the way one looks: then each buttress throws its shade along the wall. A wall of 2 km throws it 14 km at 8 degrees, one of 4 km 28: so the edge of the great shade lies across the floor within a few km of one. **Stand in the light just outside it.** `wall` asks for the most lit wall (`lit` over 0.35): that is the flattest light there is. Ask for a wall lit from along it.
+5. **Judge a place by its skyline, not by the wall's height:** rays through 60 degrees ahead, out to 300 km, true heights. Wanted: the highest over the middle third 8 degrees and more; from highest to lowest at least 5; and something at three distances (under 500 m, 5 to 30 km, over 50 km). The living land's rule (`docs/lanes/land-for-all/FEEDBACK.md`, 16:59Z) is the same with its own numbers.
+6. **Whom it holds for:** who points somewhere falls where he points, always. Only who comes in without choosing (the wheel, straight on) is turned so that the best place in the light lies under him, while the ball is still small, as the living land steers to its prepared bank.
+
+### In the pictures, beside the five points
+- **`basin-1800-km` and `low-sun-400-km`: one can't tell a hole from a hill.** The ring's band is equally dark all round, on the side toward the sun as on the other. From 8,000 km it is right: one half of the inner wall in shade, the other lit. That must go on down: the wall under the sun dark, the wall facing it the brightest thing in the picture. (Is it the ink of steep ground, ROCK, doing what the light should do? Then steep ground wants to be nearer the dust in tone, and the light do the work.)
+- **Lines of height hurt here** (1,800 km): beside rings they read as cracks, and along the flood one runs alone through the dark like a wire. Without rivers and woods they tell nobody anything. Off on dead worlds, or only on ground that is hills and nothing else.
+- **The inner ring has straight stretches with corners** (`basin-1800-km`, right side, nearly a ruled edge from top to bottom). If it is the wander's coarse waves, give it one more; if it is a square's side, it's a fault.
+- **At 1 km all craters lie at even distances,** as if strewn by hand. By true chance they come in clumps and gaps, and those a young great one threw out lie in strings pointing at it. Your list knows where the young one is.
+- **At the foot the ground is equally rough everywhere.** Half of such a picture should be calm: fine dust lying smooth, with swells; the rough things in one place, for a reason, round the nearest young hole. The calm is what makes a wall tall.
+- **No small thing says how large it is.** Without trees the only measure is boulders and their shades: a few as large as a house on the slope's foot, rolled down from it, each at the end of the track it left.
+- Rays: I found none in the eight. Show one world with a young hit; pale streaks over the dust are a dead world's only drawing.
+
+### Next, over the order of 18:43Z only in this
+The film by rolling comes first, as told. **Let it end at a place chosen by 1 to 5, not at the greatest basin.** Then three stills: foot of a breached wall, floor of a young hole, flood's shore with islands; each with a line saying how high the skyline stands and where the sun is.
+
 ## 25 December, 18:43Z: c0f0497fd looked at in full size (the coordinator)
 **Kept, and splendid for the first hour:** 68 to 20 ms a square; the ringed basin from 8,000 to 400 km is ONE basin, by one hand, with its lines; the drowned one with its ragged shore and islands; one hue from space to the foot; a black sky with stars. Beside today's ground there's no question which is better. **Go on to the way by rolling, now, before you polish.**
 **What would keep it from the owner, in this order:**

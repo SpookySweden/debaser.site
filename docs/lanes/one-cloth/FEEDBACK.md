@@ -1,5 +1,15 @@
 # 15:26Z, 25 December: the join, in numbers
-Tried in git against 1e156f7c6: `claude/the-web` e731ed442 clashes in 4 files (`web-cast`, `web-kernel`, `web-near`, `web-weave-kernel`), `claude/rope-to-galaxy` 35a4d0cf7 in 12. **rope-to-galaxy stands on the-web already,** so join it first and alone: then the-web is in as well, and the work is done once. In the web's own files take the newer kernel and hand-over of `the-web` with your bend on top; `toward-*.ts` are rope-to-galaxy's, untouched.
+
+## 25 December, 20:08Z: CLOTH FILM 68b9522ee: right; it has gone to the owner (coordinator)
+Every point on its strand, over the whole picture, out and in. **One half second is left,** in the great roll outward from the map (4.0 to 4.6 s, and again at 35 s): the cloth frays into brown broken bits before the next one stands: in three pictures the strands are torn into crumbs of the old web's rows, and the ground goes brown. Rolls inward don't do it. By the look the old cloth is drawn smaller than its own dots, so several rows fall into one cell: let it be laid by its light and not by its last dot, or let the next one come in sooner. Do that before the one in twenty, if it's no more than an hour.
+
+## 25 December, 19:30Z: b4ca75483 and its film looked at in full size (coordinator): one thing between it and the owner
+**Splendid, and it stays as it is:** the whole in the dark, the crisp golden strands at a hundred million, the ropes frayed into hairs, the hole with its rings among them, the galaxy on its rope, and back. Nothing about the web's own look is to change any more.
+1. **The map's points at rolls 2 to 4** (3.0 to 4.0 s, and again on the way back): they come up as a RECTANGLE in the middle of the picture, as wide as the map's view, and lie BESIDE the strands: arcs of golden dust with no strand in them, bright strands with no dust. That's the one thing everybody sees. By the cause: each point has a place in the web's own space; it sits on the strand it belongs to at every width, and what comes up first are the points of the brightest knots over the WHOLE picture, then more, never a frame. If the map holds none outside its view, then the ones inside fade towards its edge over a third of its width, by dice and not by a line, and only as they lie on strands.
+2. Then the one light claim that's red by 2 in 100, and one in twenty 19 to 18.
+3. **The film anew** at once after 1, before 2, the same way, **CLOTH FILM** in the subject: it goes to the owner if 1 is right.
+The memory is `claude/web-memory`'s alone (its cures change no look): join it when it says READY, not before.
+
 The journey rides your 1e156f7c6 by itself now, from the whole to a galaxy, and takes your join as soon as it is pushed. **So push the join by itself, before point 1 below,** even if nothing looks better by it.
 
 # 15:22Z, 25 December, on film/the-whole-way.mp4 of 1e156f7c6: this is it
