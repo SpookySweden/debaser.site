@@ -32,7 +32,8 @@ async function open({ w = 320, h = 172, tree = 'mine', trees = {}, hours = path.
   return T;
 }
 module.exports = { open, OUT, indexIn };
-if (require.main === module) (async () => { const T = await open(process.argv.includes('--wide') ? { w: 600, h: 323 } : {}), t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(1)} s`, short = (s) => JSON.stringify({ ...s, words: undefined, asked: s.asked?.join(' ') });
+const opt = (n, d = null) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
+if (require.main === module) (async () => { const T = await open({ ...(process.argv.includes('--wide') ? { w: 600, h: 323 } : {}), ...(opt('hours') ? { hours: opt('hours'), minutes: +opt('minutes', 60), f: +opt('f', 0.4), one: indexIn(opt('hours'), +opt('minutes', 60)).find((o) => o.n === +opt('n', 501)) } : {}) }), t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(1)} s`, short = (s) => JSON.stringify({ ...s, words: undefined, asked: s.asked?.join(' ') });
   await T.ask('steps', { n: 3 }); await new Promise((r) => setTimeout(r, 500)); console.log(at(), short(await T.ask('steps', { n: 3, wait: 50 }))); console.log('galaxy', at(), short(await T.galaxy())); await T.still(path.join(OUT, 'try-galaxy.png'));
   console.log('world', at(), short(await (process.argv.includes('--near') ? T.near() : T.world()))); await T.still(path.join(OUT, 'try-world.png')); let s = null; for (let k = 0; k < 400; k += 1) { s = await T.ask('steps', { n: 1, each: 2, wait: 30 }); if (k % 20 === 0) console.log(' ', at(), short(s)); if (s.share >= 1 || s.why) break; } console.log('over', at(), short(s)); await T.still(path.join(OUT, 'try-over.png')); console.log(T.wrong.slice(0, 5), T.asked.hours.join(' '));
   console.log('the sun over the landing', await (process.argv.includes('--night') ? T.day(-0.8, -0.35) : T.day()));

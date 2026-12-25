@@ -33,6 +33,9 @@ export type HourWorld = {
   kind: string;
   /** Where one comes down: a way from the world's middle, in the land's own frame. */
   at: [number, number, number];
+  /** Between which shares of its universe there is anything to go to (its sun shines, its galaxy stands): not told, from first to last. */
+  from?: number;
+  until?: number;
   /** Each file's bytes, and the first 8 of its sha-256: it is asked for by what is in it. */
   files: Record<string, [bytes: number, sha: string]>;
 };
@@ -61,6 +64,11 @@ export const RULES = {
   slowFor: 3000,
   visits: 2,
 };
+
+/** The world of this universe, while it can be gone to (`land-for-all-watch.ts` says it): what the mark on the map reads (`land-for-all-mark.ts`). `there`: one follows it. */
+export const LAND_NOW: { one: HourWorld | null; there: boolean } = { one: null, there: false };
+/** Its mark on the web and in its galaxy, and its word: a switch of its own, OFF. `left`: with fewer minutes of its time than this there is none, for a fall and a look round are longer. */
+export const LAND_MARK: { on: boolean; left: number } = { on: false, left: 2.5 };
 
 /** What the page's thread asks once a step, while the switch is on (`./land-for-all-watch.ts`): what one is near, and what is to be asked for. `end`: another background is worn. */
 export type LandWatch = { step: (state: unknown) => void; end: () => void };
