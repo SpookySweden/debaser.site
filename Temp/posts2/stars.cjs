@@ -44,18 +44,25 @@ function drawStars(px, w, h, cam, unit, { map, side, box, maps, seed, young }, {
 }
 /** Dust with an edge: where a line has more than so much of it, what lies there goes toward black; between lines evenly, so the edge is as sharp as a cell. */
 function foldAt(F, x, y, z) { const n = 96, at = (a, b, c) => F[((((c % n) + n) % n) * n + (((b % n) + n) % n)) * n + (((a % n) + n) % n)], X = x * n, Y = y * n, Z = z * n, i = Math.floor(X), j = Math.floor(Y), k = Math.floor(Z), u = X - i, v = Y - j, w = Z - k, m = (p, q, s) => p + (q - p) * s; return m(m(m(at(i, j, k), at(i + 1, j, k), u), m(at(i, j + 1, k), at(i + 1, j + 1, k), u), v), m(m(at(i, j, k + 1), at(i + 1, j, k + 1), u), m(at(i, j + 1, k + 1), at(i + 1, j + 1, k + 1), u), v), w) / 255; }
-/** The rags of each depth: at four distances the folds of the gas there, great and small, that stand in space; a line's dust at each depth is torn by its own. So nothing wanders from one depth to another between two pictures. */
-const AT = [0.045, 0.13, 0.33, 0.8];
-function edgeOf(px, w, h, { upto: sky, W, H, by }, ground, [from, to], most, cam, unit, F, rags, wide = [5, 15]) {
-  const ox = cam.x / unit, oy = cam.y / unit, oz = cam.z / unit, one = 1 / cam.focal, t0 = performance.now(); let asks = 0;
-  for (let y = 0; y < h; y += 1) { const v = Math.max(0, Math.min(H - 1.001, (y + 0.5) / by - 0.5)), j = v | 0, b = v - j; for (let x = 0; x < w; x += 1) {
-    const u = Math.max(0, Math.min(W - 1.001, (x + 0.5) / by - 0.5)), i = u | 0, a = u - i, p = (j * W + i) * 4, q = p + W * 4; let was = 0, thick = 0, gone = 0, light = 0, A = 0, B = 0, X = 0, Y = 0, Z = 0;
-    for (let k = 0; k < 4; k += 1) { const up = (sky[p + k] * (1 - a) + sky[p + 4 + k] * a) * (1 - b) + (sky[q + k] * (1 - a) + sky[q + 4 + k] * a) * b, own = up - was; was = up; if (own < 0.04) continue;
-      if (A === 0) { A = (x + 0.5 - w / 2) * one; B = (h / 2 - y - 0.5) * one; X = cam.fx + A * cam.rx + B * cam.ux; Y = cam.fy + A * cam.ry + B * cam.uy; Z = cam.fz + A * cam.rz + B * cam.uz; }
-      const D = AT[k], X1 = ox + D * X, Y1 = oy + D * Y, Z1 = oz + D * Z, g1 = foldAt(F, X1 * wide[0], Y1 * wide[0] * 1.8, Z1 * wide[0]), g2 = foldAt(F, X1 * wide[1] + g1 * 0.4, Y1 * wide[1] * 1.5, Z1 * wide[1] - g1 * 0.4), g = 0.62 * g1 + 0.38 * g2, seen = Math.exp(-gone); asks += 2;
-      thick += own * Math.max(0, 1 + rags * (g - 0.55) * 2.6); light += Math.min(1, own * 1.5) * seen * (Math.min(1.9, (g / 0.55) ** 3) - 1); gone += own; if (gone > 3.5) break; }
-    if (was < 0.08) continue; const m = (1 - most * smooth(from, to, thick)) * Math.max(0.1, 1 + rags * Math.max(-0.95, Math.min(1.2, light))); if (Math.abs(m - 1) < 0.004) continue;
-    const n = y * w + x, c = px[n] || ground, to8 = (s) => Math.max(0, Math.min(255, Math.round(((c >>> s) & 255) * m + ((ground >>> s) & 255) * (1 - m)))); px[n] = (0xff000000 | (to8(16) << 16) | (to8(8) << 8) | to8(0)) >>> 0; } }
+/**
+ * The rags of the gas and the dust, at four depths: each depth has two surfaces that stand still in space, the one before it and the one behind; as one comes nearer the one goes and the next comes, evenly. What is painted on them never changes: it
+ * grows and slides by. Asked once for four cells and laid evenly between; the edge is cut from that cell by cell, so it is as sharp as a cell. `facing`: which way the surfaces look.
+ */
+const AT = [0.05, 0.14, 0.36, 0.9], GAP = 0.7, SIZE = [15, 6.5, 3, 1.5];
+let HALF = null, facing = null;
+const flatAt = (F, u, v, slice) => { const n = 96, X = u * n, Y = v * n, i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, i0 = ((i % n) + n) % n, i1 = (i0 + 1) % n, j0 = ((j % n) + n) % n, j1 = (j0 + 1) % n, S = slice * n * n, p = F[S + j0 * n + i0], q = F[S + j0 * n + i1], r = F[S + j1 * n + i0], s = F[S + j1 * n + i1]; return (p + (q - p) * a + (r + (s - r) * a - p - (q - p) * a) * b) / 255; };
+function edgeOf(px, w, h, { upto: sky, W, H, by }, ground, [from, to], most, cam, unit, F, rags, wide = 1) {
+  const ox = cam.x / unit, oy = cam.y / unit, oz = cam.z / unit, one = 1 / cam.focal, t0 = performance.now(), hw = (w >> 1) + 2, hh = (h >> 1) + 2; let asks = 0; if (!HALF || HALF.w !== hw || HALF.h !== hh) HALF = { w: hw, h: hh, own: new Float32Array(hw * hh * 4), g: new Float32Array(hw * hh * 4) }; const { own: OWN, g: G } = HALF;
+  if (facing === null) { const yaw = Math.round(Math.atan2(cam.fz, cam.fx) / (Math.PI / 4)) * (Math.PI / 4); facing = [Math.cos(yaw), Math.sin(yaw)]; } const [nx, nz] = facing, eN = ox * nx + oz * nz, eU = -ox * nz + oz * nx;
+  const set = AT.map((D, k) => { const gap = D * GAP, s = (eN + D) / gap + 4096, m = Math.floor(s), f = smooth(0, 1, s - m); return [0, 1].map((q) => ({ off: (m + q - 4096) * gap - eN, w: q ? f : 1 - f, slice: hash(m + q, k, 3, 9) % 96, shift: (hash(m + q, k, 5, 1) & 255) / 255, size: SIZE[k] * wide })); }), back = set.map((s) => 1 / Math.hypot(s[0].w, s[1].w));
+  for (let y = 0; y < hh; y += 1) { const cy = y * 2, v = Math.max(0, Math.min(H - 1.001, (cy + 0.5) / by - 0.5)), j = v | 0, b = v - j, B = (h / 2 - cy - 0.5) * one; for (let x = 0; x < hw; x += 1) {
+    const cx = x * 2, u = Math.max(0, Math.min(W - 1.001, (cx + 0.5) / by - 0.5)), i = u | 0, a = u - i, p = (j * W + i) * 4, q = p + W * 4, at = (y * hw + x) * 4, A = (cx + 0.5 - w / 2) * one, X = cam.fx + A * cam.rx + B * cam.ux, Y = cam.fy + A * cam.ry + B * cam.uy, Z = cam.fz + A * cam.rz + B * cam.uz, dn = Math.max(0.15, X * nx + Z * nz), du = -X * nz + Z * nx; let was = 0;
+    for (let k = 0; k < 4; k += 1) { const up = (sky[p + k] * (1 - a) + sky[p + 4 + k] * a) * (1 - b) + (sky[q + k] * (1 - a) + sky[q + 4 + k] * a) * b, o = up - was; was = up; OWN[at + k] = o; if (o < 0.03 || was - o > 3.5) { G[at + k] = 0.55; continue; }
+      let g = 0; for (const s of set[k]) { if (s.w < 0.02) continue; const far = s.off / dn, U = eU + far * du, V = oy + far * Y, g1 = flatAt(F, U * s.size + s.shift, V * s.size * 1.7, s.slice), g2 = flatAt(F, U * s.size * 3 + g1 * 0.5 + s.shift, V * s.size * 4.6 - g1 * 0.4, (s.slice + 31) % 96); g += s.w * (0.6 * g1 + 0.4 * g2 - 0.5); asks += 2; } G[at + k] = 0.5 + g * back[k]; } } }
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const hx = x >> 1, hy = y >> 1, a = (x & 1) * 0.5, b = (y & 1) * 0.5, p = (hy * hw + hx) * 4, q = p + hw * 4; let thick = 0, gone = 0, light = 0, all = 0;
+    for (let k = 0; k < 4; k += 1) { const o = (OWN[p + k] * (1 - a) + OWN[p + 4 + k] * a) * (1 - b) + (OWN[q + k] * (1 - a) + OWN[q + 4 + k] * a) * b; all += o; if (o < 0.03) continue; const g = (G[p + k] * (1 - a) + G[p + 4 + k] * a) * (1 - b) + (G[q + k] * (1 - a) + G[q + 4 + k] * a) * b, r = g / 0.5; thick += o * Math.max(0, 1 + rags * (g - 0.5) * 2.8); light += Math.min(1, o * 1.5) * Math.exp(-gone) * (Math.min(1.9, r * r * r) - 1); gone += o; }
+    if (all < 0.08) continue; const m = (1 - most * smooth(from, to, thick)) * Math.max(0.1, 1 + rags * Math.max(-0.95, Math.min(1.2, light))); if (Math.abs(m - 1) < 0.004) continue;
+    const n = y * w + x, c = px[n] || ground, to8 = (s) => Math.max(0, Math.min(255, Math.round(((c >>> s) & 255) * m + ((ground >>> s) & 255) * (1 - m)))); px[n] = (0xff000000 | (to8(16) << 16) | (to8(8) << 8) | to8(0)) >>> 0; }
   stat.rags.push([performance.now() - t0, asks]);
 }
 module.exports = { drawStars, edgeOf, stat };
