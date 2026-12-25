@@ -6,7 +6,7 @@
 const { spawn } = require('node:child_process'), fs = require('node:fs'), path = require('node:path');
 const { K, begin, roll } = require('./road.cjs');
 const opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; };
-const [, , what, out] = process.argv, how = { kind: opt('kind', 'spiral'), nth: +opt('nth', 3), ground: opt('ground', 'black'), middle: true };
+const [, , what, out] = process.argv, how = { kind: opt('kind', 'spiral'), nth: +opt('nth', 3), ground: opt('ground', 'black'), middle: opt('kind', 'spiral') !== 'giant', clouds: true };
 if (what === 'stills') {
   const { execFileSync } = require('node:child_process'), rolls = [6, 17, 25, 32, 41, 49, 59, 72], p = begin(how); fs.mkdirSync(out, { recursive: true });
   for (let r = 1; r <= 72; r += 1) { roll(p); if (!rolls.includes(r)) continue; p.step(4); p.draw(); const own = path.join(out, 'own.png'); K.png(own, p, [p.px], 2); execFileSync('convert', ['(', path.join(opt('bench'), `roll-${r}.png`), '-filter', 'point', '-resize', '200%', ')', own, '-background', '#404040', '+smush', '12', path.join(out, `still-${String(r).padStart(2, '0')}.png`)]); fs.rmSync(own); console.log(`still-${r}: ${p.ly().toPrecision(3)} light-years`); }

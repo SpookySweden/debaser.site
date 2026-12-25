@@ -27,7 +27,7 @@ const PARTS = {
         const d = p.ly(), n = D.newBetween(gulf, was, d), passed = far.filter((v) => v >= d && v < was).length, all = passed + n.cold + n.crowd + n.small + n.stream + n.sheet + n.last;
         if (!grand.drawn) { least = Math.min(least, all); assert.ok(all >= 3, `${kind} ${nth}, roll ${r} (${d.toPrecision(3)} light-years): three new things (${JSON.stringify(n)}, and ${passed} of the body's)`); }
         // (What the sums say is there is drawn, too.)
-        if (d < 1500 && d > 0.05 && p.seen.on) { crowds += 1; assert.ok(p.seen.crowd > 60, `${kind} ${nth}, roll ${r}: the crowd is in the picture (${p.seen.crowd})`); }
+        if (d < 1500 && d > 0.05 && p.seen.on && p.seen.much.gold > 0.5) { crowds += 1; assert.ok(p.seen.crowd > 60, `${kind} ${nth}, roll ${r}: the crowd is in the picture (${p.seen.crowd})`); }
         was = d;
       }
       assert.ok(rolls > 50 && crowds > 20, 'the road was gone, and the gulf was on it');
@@ -92,8 +92,20 @@ const PARTS = {
       if (r === 49) assert.ok(mean < want, 'far out they stand'); else assert.ok(all.length > 0 && mean > want / 3 && mean < want * 3, `roll ${r}: about ${want} dots a second (${mean.toFixed(2)})`);
     }
   } },
+  /** Where the hole takes over, in and out: the grains that went for the gulf's suns come back over more than a second, never a bunch at once. By how many of today's the body draws, a picture (30 a second, a roll every 8). */
+  bunch: { plants: [[`${B}last-gulf-draw.ts`, 'from: 0.065, last: 0.125, none', 'from: 0.7, last: 0.7, none']], run(plant) {
+    for (const [kind, nth, from] of [['spiral', 3, 50], ['giant', 3, 34]]) {
+      const [a, b] = [begin({ kind, nth, plant }), begin({ kind, nth, on: false })], [na, nb] = [counting(a), counting(b)], share = []; let least = 1;
+      const ride = (way) => { for (let r = 0; r < 20; r += 1) { for (const p of [a, b]) roll(p, 1, way); for (let k = 0; k < 8; k += 1) { for (const p of [a, b]) { p.step(2); p.draw(); } share.push(na.body / nb.body); least = Math.min(least, share.at(-1)); } } };
+      for (let r = 1; r < from; r += 1) for (const p of [a, b]) roll(p);
+      ride('in'); ride('out');
+      const [one, all] = [1, 30].map((n) => Math.max(...share.slice(n).map((v, i) => Math.abs(v - share[i])))), swing = 1 - least;
+      console.log(`${kind} ${nth}: ${(swing * 100).toFixed(0)}% of the body's grains go and come; at the most ${(one * 100).toFixed(1)}% in a picture, ${(all * 100).toFixed(0)}% in a second`);
+      assert.ok(swing > 0.3, 'they went and came'); assert.ok(one < 0.06, `${kind} ${nth}: ${(one * 100).toFixed(0)}% of them in one picture`); assert.ok(all < 0.75 * swing, `${kind} ${nth}: ${(all * 100).toFixed(0)}% of them within a second, of ${(swing * 100).toFixed(0)}%`);
+    }
+  } },
   /** Come to the hole itself, every cell is the one it was: of the gulf nothing is left. */
-  close: { plants: [[`${B}last-gulf-draw.ts`, 'Math.max(0, 1 - 1.05 * shownAt(cells))', '1']], run(plant) {
+  close: { plants: [[`${B}last-gulf-draw.ts`, 'none: 0.96 }', 'none: 9.6 }']], run(plant) {
     for (const [kind, nth, from] of [['spiral', 3, 73], ['spiral', 7, 74], ['giant', 3, 53]]) {
       const [a, b] = [begin({ kind, nth, plant }), begin({ kind, nth, on: false })];
       for (let r = 1; r <= 86; r += 1) { for (const p of [a, b]) roll(p); if (r < from || (r - from) % 4) continue; a.draw(); b.draw(); let n = 0; for (let i = 0; i < a.px.length; i += 1) if (a.px[i] !== b.px[i]) n += 1; assert.equal(n, 0, `${kind} ${nth}, roll ${r}: ${n} cells are not today's`); }

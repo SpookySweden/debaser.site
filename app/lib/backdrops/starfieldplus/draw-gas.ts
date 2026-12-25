@@ -11,6 +11,7 @@ import { WISPS, type Wisps, makeWisps, nearGas, stepWisps } from './wisps';
 import { UNLIT, type UnlitGas, gulfOf as unlitGulf, heatOf, newUnlitGas, ringOf, rippleOf as wellRipple, speedAt, stepUnlit } from './unlitgas';
 import { HEARTGAS } from './heartgas';
 import { darkOf } from './hole-far';
+import { gulfHush } from './last-gulf-draw';
 import { newDeadSuns, withShells } from './deadshells';
 import { type Hush as VeilHush, drawVeils, newVeils, stepVeils } from './heartveil';
 import { GASLIGHT, type Nova, type Shell, newNovas, shellsOf, startNova, stepNovas } from './gaslight';
@@ -277,7 +278,7 @@ export function* drawGas(f: OpenSystems) {
   glowOver.is = olden.length > 0 && !rush;
   // NEBULAE (`./nebula/live.ts`, one switch): clouds made and lit by the suns that are there, in place of the old coloured ones.
   const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
-  const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { to: state.systems[visiting], eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along) });
+  const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, pixels, w, h, camera, { to: state.systems[visiting], eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along), hush: gulfHush(f, camera) });
   const shown = made ? NO_CLOUDS : olden;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || sunHere(state, k)?.light === 0 || sunHere(state, k)?.state === 'ember' || !sunOn(state, k, count) || gone(sb, k) || sb.how[k] === DWARF ? 0 : sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1));

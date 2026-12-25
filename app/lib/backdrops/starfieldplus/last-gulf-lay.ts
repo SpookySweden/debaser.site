@@ -70,7 +70,7 @@ function fillTable(inks: GasInks, ground: number): void {
     const most = Math.max(1e-6, c[0], c[1], c[2]);
     const shows = shownOf(most);
     const ink = Math.max(DOTS.gold, shows);
-    goldMany[g] = shows < DOTS.black ? 0 : Math.min(DOTS.most, shows / ink) * 256;
+    goldMany[g] = Math.min(DOTS.most, shows / ink) * 256;
     goldInk[g] = inkOf(c[0], c[1], c[2], most, Math.min(TONES, Math.round(ink * TONES)), ground);
   }
 }
@@ -398,10 +398,13 @@ function glowing(pixels: Uint32Array, w: number, h: number, x0: number, y: numbe
     let gold = (g0 + (g2 - g0) * f) * by;
     const dg = ((g1 + (g3 - g1) * f) * by - gold) / WIDE;
     const line = ((y + j) & 3) << 2;
+    const noise = ((y + j) & 63) << 6;
     let cell = (y + j) * w + x0;
     for (let x = 0; x < wide; x += 1, gold += dg, cell += 1) {
       const g = gold >= GOLDS - 1 ? GOLDS - 1 : (gold + 0.5) | 0;
-      if (goldMany[g] <= BAYER256[line + ((x0 + x) & 3)]) continue;
+      // (A little by luck, or so even a light ended in rings.)
+      const many = goldMany[g];
+      if (many === 0 || many <= BAYER256[line + ((x0 + x) & 3)] + (ASIDE_X[noise + ((x0 + x) & 63)] >> 2)) continue;
       const ink = goldInk[g];
       const was = pixels[cell];
       pixels[cell] = was === 0 ? ink : brighter(was, ink);
@@ -423,6 +426,7 @@ let sampWide = 0;
 /** Which blocks have gas (this picture's number). */
 let blockIs = new Uint32Array(0);
 let picture = 0;
+const HALF_UP = 0.4987;
 /** A block with gas in it: its samples coloured. */
 function coloured(w: number, h: number, i: number, y: number, g0: number, g1: number, g2: number, g3: number, ground: number, violet: Ink, before: Uint8Array): void {
   blockIs[(y / DOWN) * across + i] = picture;
@@ -480,10 +484,10 @@ function coloured(w: number, h: number, i: number, y: number, g0: number, g1: nu
       const over = shows > 1 ? (shows - 1) * 0.6 : 0;
       const by = ((1 - over) * 255) / most;
       const up = over * 255;
-      // (No less than the page in any colour, `on-page.ts`. Rounded, not cut off: by a hair's turn of the view the brightest would be one less.)
-      const r8 = groundR + (r * by + up - groundR) * part + 0.5;
-      const g8 = groundG + (g * by + up - groundG) * part + 0.5;
-      const b8 = groundB + (b * by + up - groundB) * part + 0.5;
+      // (No less than the page in any colour, `on-page.ts`. Rounded, not cut off: by a hair's turn of the view the brightest would be one less; and a hair off the half, or an even tone, which falls on it, would go to and fro.)
+      const r8 = groundR + (r * by + up - groundR) * part + HALF_UP;
+      const g8 = groundG + (g * by + up - groundG) * part + HALF_UP;
+      const b8 = groundB + (b * by + up - groundB) * part + HALF_UP;
       sampInk[to] = (0xff000000 | ((b8 > groundB ? b8 : groundB) << 16) | ((g8 > groundG ? g8 : groundG) << 8) | (r8 > groundR ? r8 : groundR)) >>> 0;
     }
   }

@@ -6,7 +6,7 @@
  */
 const { K, begin } = require('./road.cjs');
 const opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; };
-const p = begin({ on: !process.argv.includes('--off'), kind: opt('kind', 'spiral'), nth: +opt('nth', 3) }), { w, h } = p, from = +opt('from', 1), to = +opt('to', 74), save = opt('save');
+const p = begin({ on: !process.argv.includes('--off'), kind: opt('kind', 'spiral'), nth: +opt('nth', 3), clouds: true }), { w, h } = p, from = +opt('from', 1), to = +opt('to', 74), save = opt('save');
 const lightOf = (px) => { const l = new Float32Array(w * h); for (let i = 0; i < l.length; i += 1) l[i] = px[i] === 0 ? 0 : ((px[i] & 255) + ((px[i] >>> 8) & 255) + ((px[i] >>> 16) & 255)) / 765; return l; };
 const stars = (l) => { const out = []; for (let y = 2; y < h - 2; y += 1) for (let x = 2; x < w - 2; x += 1) { const i = y * w + x, v = l[i]; if (v < 0.3) continue; let s = 0; for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) if (a || b) s += l[i + b * w + a]; if (v - s / 24 > 0.25) out.push([x, y, v]); } return out; };
 /** Stars of `a` with nothing in `b` they can have come from (`s`: how many times nearer). */

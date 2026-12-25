@@ -6,7 +6,8 @@ import { type Palette, dye, mix } from '../engine';
 import { coldGas, hotInk, looking, SEEING } from '../seeing/looking';
 import type { DrawGas } from './draw-gas';
 import { shareOf } from './draw-marks';
-import { darkOf, shownAt } from './hole-far';
+import type { OpenSystems } from './draw-open';
+import { darkOf } from './hole-far';
 import { byRolls, crowdShare, eachOfCrowd, gulfOn, LY, LY_PER_SUN, makeGulf, placeOf, rootOf, roundAt, SEEN, trailOf, type Gulf, type Round } from './last-gulf';
 import { dropGas, gasOf } from './last-gulf-help';
 import { layGas, sampleOf, type GasInks, type Ink, type Sight } from './last-gulf-lay';
@@ -53,10 +54,12 @@ function inksFor(f: DrawGas): Inks {
   const gas: GasInks = layer === null || layer === 'natural'
     ? { gold: parts(own ? mix(from(palette, 'tangerine', 'daffodil', 0.15), dye(palette, 'vellum'), 0.05) : f.fromSet(0.1)), pale: parts(mix(from(palette, 'tangerine', 'daffodil', 0.35), dye(palette, 'vellum'), 0.45)), red: parts(own ? from(palette, 'rose', 'light-red', 0.55) : f.fromSet(0.9)), blue: parts(own ? from(palette, 'royal-blue', 'light-blue', 0.8) : f.fromSet(0.6)), white: parts(tint('vellum', 0.5)), cold: parts(own ? deep : mix(f.fromSet(0.7), dye(palette, 'black'), 0.4)) }
     : { gold: parts(crowd[16]), pale: parts(crowd[31]), red: parts(hotInk(layer, palette)), blue: parts(young[0]), white: parts(white), cold: parts(coldGas(palette, deep)) };
-  return (inks = { gas, crowd, young, trail: young[2], white });
+  return (inks = { gas, crowd, young, trail: young[3], white });
 }
 
 /* ---- a sun on the screen */
+/** So little of a light is none. */
+const UNSEEN = 0.02;
 const seen = { x: 0, y: 0, x2: 0, y2: 0, twice: false, past: false };
 /** Where the place (light-years from the hole) is seen: light from behind the hole goes round it, so a sun there stands aside, and one all but behind it is seen on both sides. */
 function find(c: Sight, w: number, h: number, off: number, rs: number, bends: number, x: number, y: number, z: number): boolean {
@@ -98,7 +101,7 @@ function put(f: DrawGas, sx: number, sy: number, colour: number, light: number):
   const { w, h, pixels, farGround } = f;
   const x = Math.floor(sx);
   const y = Math.floor(sy);
-  if (x < 0 || y < 0 || x >= w || y >= h || light <= 0.02) return;
+  if (x < 0 || y < 0 || x >= w || y >= h || light <= UNSEEN) return;
   const i = y * w + x;
   pixels[i] = laidOn(pixels[i], overPage(farGround, colour, Math.min(1, light)));
 }
@@ -118,8 +121,27 @@ function sun(f: DrawGas, sx: number, sy: number, colour: number, light: number, 
 }
 const at = { x: 0, y: 0, z: 0 };
 
-/** How much of it all is left where the hole itself comes into sight, by its dark disc's cells: none a little before all of the hole is there. */
-const leftBeside = (cells: number): number => Math.max(0, 1 - 1.05 * shownAt(cells));
+/**
+ * How much of it all is left on the way to where the hole itself is seen, by its dark disc's cells: the crowd, the glow and the gas go over twelve rolls (`from`), the last suns over nine (`last`), evenly by the roll,
+ * and none is left when all of the hole is there. (It went in the last four, and the galaxy's own dots, two in three, were back within one of them: a bunch at once.)
+ */
+const GOES = { from: 0.065, last: 0.125, none: 0.96 };
+const goneBeside = (cells: number, from: number = GOES.from): number => (cells <= from ? 0 : cells >= GOES.none ? 1 : Math.log(cells / from) / Math.log(GOES.none / from));
+const leftBeside = (cells: number, from: number = GOES.from): number => 1 - byRise(goneBeside(cells, from));
+/** One of the suns by its own luck (0 to 1): each goes in a quarter of that way, one after another. */
+const ownLeft = (gone: number, luck: number): number => 1 - byRise((gone - 0.75 * luck) / 0.25);
+/**
+ * THE GALAXY'S OWN CLOUDS DIM round about while one is among the last suns, so those stand against the dark: an eye that has them before it is set by them. Evenly by the roll, and back as the hole comes. (`nebula/live.ts` `hush`; the dots stay where they are and only their ink goes down.)
+ */
+const HUSH = { from: 3.2, to: 0.5, most: 0.74 };
+export function gulfHush(f: Pick<OpenSystems, 'state' | 'rush' | 'starless' | 'portrait' | 'heartShare'>, camera: Camera): number {
+  const hole = gulfHole(f);
+  if (hole === null) return 0;
+  const off = Math.hypot(camera.x - hole.x, camera.y - hole.y, camera.z - hole.z) * LY;
+  if (off >= HUSH.from * 40) return 0;
+  const root = rootOf((darkOf(hole) * LY) / DARK / LY_PER_SUN);
+  return HUSH.most * byRolls(off, HUSH.from * Math.max(1, root / 4), HUSH.to * Math.max(1, root / 4)) * leftBeside((darkOf(hole) * LY * camera.focal) / off, GOES.last);
+}
 /** How much the hole's weight bends the way of light from far behind it, before its own look takes that over (`grand.ts` FADE_FROM, FADE_TO, in its own radii). */
 export const bendsAt = (far: number): number => Math.min(1, Math.max(0, (far - 500) / 600));
 
@@ -134,9 +156,9 @@ export function gulfAsks(f: Pick<DrawGas, 'state' | 'rush' | 'starless' | 'portr
   const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
   if (off >= STARTS) return NOTHING;
   const rs = (darkOf(hole) * LY) / DARK;
-  const left = leftBeside((darkOf(hole) * LY * camera.focal) / off);
+  const cells = (darkOf(hole) * LY * camera.focal) / off;
   const last = 2.6 * rootOf(rs / LY_PER_SUN);
-  const stay = 1 - Math.min(1, left * 12) * Math.min(PAYS.most, PAYS.crowd * crowdShare(off) + PAYS.last * byRolls(off, last, 0.38 * last));
+  const stay = 1 - Math.min(PAYS.most, PAYS.crowd * crowdShare(off) * leftBeside(cells) + PAYS.last * byRolls(off, last, 0.38 * last) * leftBeside(cells, GOES.last));
   const ahead = -(c.x * c.fx + c.y * c.fy + c.z * c.fz);
   const wide2 = ((2 * rs) / off) * camera.focal * camera.focal * bendsAt(off / rs);
   // (Under a tenth of a cell nothing moves.)
@@ -150,7 +172,7 @@ const DARK = Math.sqrt(27) / 2;
 const PAYS = { crowd: 0.5, last: 0.34, most: 0.66 };
 
 /** Whether there is any of it here: the great hole, one standing within the nearest suns of it, and the galaxy lit. */
-export function gulfHole(f: Pick<DrawGas, 'state' | 'rush' | 'starless' | 'portrait' | 'heartShare'>): Hole | null {
+export function gulfHole(f: Pick<OpenSystems, 'state' | 'rush' | 'starless' | 'portrait' | 'heartShare'>): Hole | null {
   if (!gulfOn() || f.rush || f.starless || f.portrait === null || f.heartShare < 1 || SEEING.layer === 'weight') return null;
   const { state } = f;
   return state.features.omega ? state.holes.find((hole) => hole.giant === true && hole.truly !== undefined) ?? null : null;
@@ -178,8 +200,10 @@ export function drawGulf(f: DrawGas): void {
   const now = performance.now() / 1000;
   const gas = gasOf(seed, gulf.root, now);
   GULF_SEEN.made = (gas.cold < Infinity ? 1 : 0) + (gas.small < Infinity ? 1 : 0);
-  const left = leftBeside((dark * camera.focal) / off);
-  if (off >= STARTS || left <= 0) return;
+  const gone = goneBeside((dark * camera.focal) / off);
+  const left = 1 - byRise(gone);
+  const later = goneBeside((dark * camera.focal) / off, GOES.last);
+  if (off >= STARTS || (left <= 0 && later >= 1)) return;
   const own = inksFor(f);
   if (before.length < w * h) before = new Uint8Array(w * h);
   before.fill(255);
@@ -198,47 +222,52 @@ export function drawGulf(f: DrawGas): void {
   const { rs } = gulf;
   // The crowd of old suns.
   eachOfCrowd(gulf, off, (x, y, z, warm, luck, light) => {
+    const tone = light * ownLeft(gone, (luck * 97) % 1) * (luck > 0.985 ? 1 : luck > 0.85 ? 0.85 : luck > 0.5 ? 0.62 : 0.42);
+    if (tone <= UNSEEN) return;
     if (!find(c, w, h, off, rs, bends, x, y, z)) return;
     GULF_SEEN.crowd += 1;
-    const tone = light * left * (luck > 0.985 ? 1 : luck > 0.85 ? 0.85 : luck > 0.5 ? 0.62 : 0.42);
     sun(f, seen.x, seen.y, own.crowd[(warm * 31) | 0], tone, luck > 0.985 ? 0.9 : 0, seen.past);
   });
   const day = simTime(state);
   // The young ones in their sheet, and the last.
   for (const o of gulf.sheet) {
-    const light = left * byRolls(off, o.from, o.from / 2.5);
-    if (light <= 0) continue;
+    const light = ownLeft(later, o.great) * byRolls(off, o.from, o.from / 2.5);
+    if (light <= UNSEEN) continue;
     placeOf(o, roundAt(o, day), at);
     if (!find(c, w, h, off, rs, bends, at.x, at.y, at.z)) continue;
     GULF_SEEN.sheet += 1;
-    sun(f, seen.x, seen.y, own.young[(o.great * 15) | 0], light * (0.6 + 0.4 * o.great), (1 + 1.3 * o.great ** 3) * byRolls(off, 24, 6), seen.past);
+    sun(f, seen.x, seen.y, own.young[(o.great * 15) | 0], light * (0.8 + 0.2 * o.great), (1.25 + 1.5 * o.great ** 3) * byRolls(off, 24, 6), seen.past);
   }
   for (const o of gulf.last) {
-    const light = left * byRolls(off, o.from, o.from / 1.9);
-    if (light > 0) round(f, c, o, day, light, off, rs, bends, own);
+    const light = ownLeft(later, o.great) * byRolls(off, o.from, o.from / 1.9);
+    if (light > UNSEEN) round(f, c, o, day, light, off, rs, bends, own);
   }
 }
 const byRise = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** Dots in a trail. */
-const TRAIL = 20;
+const TRAIL = 26;
 /** One of the last suns, and the dotted trail of the way it came. */
 function round(f: DrawGas, c: Sight, o: Round, day: number, light: number, off: number, rs: number, bends: number, own: Inks): void {
   const { w, h } = f;
   const here = roundAt(o, day);
   let from = roundAt(o, day - trailOf(o, off) * o.year);
   if (from > here) from -= Math.PI * 2;
+  // (Dots, never a line: where they would lie closer than two cells every second one is let go, by its light, and then every fourth.)
+  const apart = (trailOf(o, off) * Math.PI * 2 * o.a * c.focal) / off / TRAIL;
   for (let n = 1; n <= TRAIL; n += 1) {
+    const stays = n % 2 === 1 ? byRise((apart - 1.5) / 0.8) : n % 4 === 2 ? byRise((apart * 2 - 1.5) / 0.8) : 1;
+    if (light * stays <= UNSEEN) continue;
     const t = n / (TRAIL + 1);
     placeOf(o, from + (here - from) * t, at);
     if (!find(c, w, h, off, rs, bends, at.x, at.y, at.z)) continue;
     GULF_SEEN.trail += 1;
-    put(f, seen.x, seen.y, own.trail, light * 0.75 * t ** 1.3);
+    put(f, seen.x, seen.y, own.trail, light * stays * Math.min(1, 1.15 * t ** 0.9));
   }
   placeOf(o, here, at);
   if (!find(c, w, h, off, rs, bends, at.x, at.y, at.z)) return;
   GULF_SEEN.last += 1;
   const { x, y, x2, y2, twice, past } = seen;
-  const size = 0.3 + 0.8 * o.great + (0.7 + 0.5 * o.great) * byRolls(off, 0.05, 0.015);
+  const size = 0.6 + 0.9 * o.great + (0.7 + 0.5 * o.great) * byRolls(off, 0.05, 0.015);
   sun(f, x, y, own.young[(o.great * 15) | 0], light, size, past);
   if (twice) sun(f, x2, y2, own.young[(o.great * 15) | 0], light * 0.55, 0, false);
 }

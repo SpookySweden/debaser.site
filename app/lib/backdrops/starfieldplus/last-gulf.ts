@@ -138,8 +138,8 @@ export function placeOf(o: Round, e: number, out: { x: number; y: number; z: num
   out.y = p * o.p[1] + q * o.q[1];
   out.z = p * o.p[2] + q * o.q[2];
 }
-/** How much of its round a sun's trail shows, seen from `d` off: about a sixth of the way there long, a third of the round at the most. */
-export const trailOf = (o: Round, d: number): number => Math.min(0.35, (0.16 * d) / (Math.PI * 2 * o.a));
+/** How much of its round a sun's trail shows, seen from `d` off: about a quarter of the way there long, two fifths of the round at the most. */
+export const trailOf = (o: Round, d: number): number => Math.min(0.4, (0.24 * d) / (Math.PI * 2 * o.a));
 
 function shellOf(g: Gulf, k: number): Float32Array {
   const kept = g.shells.get(k);

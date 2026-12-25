@@ -5,7 +5,7 @@
  */
 const { ms, begin, roll } = require('./road.cjs');
 const opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; };
-const how = { kind: opt('kind', 'spiral'), nth: +opt('nth', 3), w: +opt('wide', 384), h: +opt('high', 216) }, every = +opt('every', 3), n = +opt('n', 40);
+const how = { kind: opt('kind', 'spiral'), nth: +opt('nth', 3), w: +opt('wide', 384), h: +opt('high', 216), clouds: true }, every = +opt('every', 3), n = +opt('n', 40);
 const both = [begin({ ...how, on: false }), begin({ ...how, on: true })];
 // (Warm: the engine makes its code fast first.)
 for (const p of both) for (let k = 0; k < 60; k += 1) { p.step(); p.draw(); }
