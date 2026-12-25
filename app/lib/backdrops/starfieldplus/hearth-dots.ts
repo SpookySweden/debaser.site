@@ -2,7 +2,7 @@
  * DOTS AND GLOW (docs/lanes/dots-and-glow/BRIEF.md): a galaxy's own suns as single dots on HEARTH's disc: the light that isn't glow. How misty it is is `../cyclical/glow.ts`'s to say.
  *
  *   once a galaxy:   `dotsOf`: its grains that show from far outside, the brightest first, where they stand. That order is for good: as the glow goes the next ones come, each fading in by itself
- *   once a dress:    `sow`: each dot's ink, and how much of it comes through the dust before and behind the disc's middle
+ *   once a dress:    `sow`: each dot's ink, and how much of it comes through the dust before and behind the disc's middle; and how much light the glow has lost (`lost`), which they share
  *   every picture:   `drawDots`: numbers in rows and nothing made, for there are thousands of them
  */
 import { mix, type Palette, dye } from '../engine';
@@ -18,31 +18,74 @@ export const DOTS = {
   fades: 0.05,
   edge: 0.1,
   /** How many there is room for, by the galaxy's radius on the screen squared: at full glow, and with none left. */
-  room: [0.06, 0.42] as readonly [number, number],
-  /** How much brighter the dots are than at full glow, with none left. */
-  gain: 1,
+  room: [0.06, 0.55] as readonly [number, number],
+  /** THE SAME LIGHT, ONLY GATHERED: what the glow has lost is shared among the dots there are, each so much brighter. No more than so many times (in a large window, near by, they are too few); and a little
+   *  more than the sum says, for dots that stand before one another or before the glow count once. */
+  brightest: 2.4,
+  over: 1.5,
   /** What an age of 1 takes of a sun's heat: the galaxy's body's own (`draw-behind.ts` ARMS.cool). */
   cool: 0.5,
 };
-export type Dots = { readonly n: number; readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly heat: Float32Array; readonly luck: Float32Array };
+export type Dots = { readonly n: number; /** Its places, three numbers a dot. */ readonly at: Float32Array; readonly heat: Float32Array; readonly luck: Float32Array };
 /** What each dot wears with a dress: its ink, and how much of it there is on this side of the disc and beyond it (0 to 255). */
-export type Sown = { readonly ink: Uint32Array; readonly near: Uint8Array; readonly past: Uint8Array };
-export const newSown = (n: number): Sown => ({ ink: new Uint32Array(n), near: new Uint8Array(n), past: new Uint8Array(n) });
+export type Sown = {
+  readonly ink: Uint32Array; readonly near: Uint8Array; readonly past: Uint8Array;
+  /** The light there would be to share if all of the glow were gone (as `lightOf` counts it; a full cell of white over the galaxy's radius squared is 255), and how much a dot gives at its own brightness, by how bright it is, in sixteen steps. */
+  lost: number; readonly gives: Float32Array;
+};
+export const newSown = (n: number): Sown => ({ ink: new Uint32Array(n), near: new Uint8Array(n), past: new Uint8Array(n), lost: 0, gives: new Float32Array(16) });
+
+const lum = (c: number): number => 0.3 * (c & 255) + 0.5 * ((c >>> 8) & 255) + 0.2 * ((c >>> 16) & 255);
+/** How much light a dress sends, seen from its slant: each place of it, times the ground it stands for (the galaxy's radius: 1). */
+export function lightOf(d: Dress, box: number, slant: number): number {
+  let s = 0;
+  for (let i = 0; i < d.cells.length; i += 1) s += lum(d.cells[i]);
+  return (s * (box / d.n) ** 2) / slant;
+}
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const luckOf = (n: number): number => ((Math.imul(n + 5, 0x9e3779b1) >>> 16) & 255) / 255;
 
+/** After the first of them, the shares in which a galaxy's next dots are taken: from its heart's crowd, from between a spiral's arms, from on them (`grains.ts` `far`: 1, 2, 3). By their number alone nearly all would lie on the arms, and the old suns between them, whose glow it was too, would be missed. */
+/** So many small places to the galaxy's radius, for telling where they crowd. */
+const PLACES = 50;
+const SHARES = [0, 0.25, 0.22, 0.53] as const;
 export function dotsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, unit: number): Dots {
   const { far, light } = grains;
-  const [many, of] = [new Int32Array(257), new Int32Array(grains.n)];
-  let all = 0;
+  const by: number[] = [];
   // (The brightest first; their own order among equals is a seeded shuffle.)
-  for (let i = 0; i < grains.n; i += 1) if (far === undefined || far[i] > 0) { many[256 - light[i]] += 1; all += 1; }
-  for (let l = 1; l <= 256; l += 1) many[l] += many[l - 1];
-  for (let i = 0; i < grains.n; i += 1) if (far === undefined || far[i] > 0) of[many[255 - light[i]]++] = i;
-  const n = Math.min(all, DOTS.most);
-  const row = (at: (i: number) => number): Float32Array => Float32Array.from({ length: n }, (_, k) => at(of[k]));
-  return { n, x: row((i) => grains.x[i] / unit), y: row((i) => grains.y[i] / unit), z: row((i) => grains.z[i] / unit), heat: row((i) => grains.heat[i] / 255), luck: row(luckOf) };
+  const rows: number[][] = Array.from({ length: 256 }, () => []);
+  for (let i = 0; i < grains.n; i += 1) if (far === undefined || far[i] > 0) rows[255 - light[i]].push(i);
+  for (const row of rows) for (const i of row) by.push(i);
+  const n = Math.min(by.length, DOTS.most);
+  const of = by.slice(0, Math.min(n, DOTS.least));
+  const sorts: number[][] = [[], [], [], []];
+  for (let k = of.length; k < by.length; k += 1) sorts[far === undefined ? 1 : Math.min(3, far[by[k]])].push(by[k]);
+  // (Spread before they crowd: the first of each small place come before the second of any, or an arm's inner end is one white band while the rest of it is bare.)
+  const held = new Map<number, number>();
+  const roundOf = new Map<number, number>();
+  const count = (i: number): void => {
+    const place = Math.round((grains.x[i] / unit) * PLACES) * 4096 + Math.round((grains.z[i] / unit) * PLACES);
+    const round = held.get(place) ?? 0;
+    held.set(place, round + 1);
+    roundOf.set(i, round);
+  };
+  for (const i of of) count(i);
+  for (const sort of sorts) {
+    for (const i of sort) count(i);
+    sort.sort((a, b) => (roundOf.get(a) as number) - (roundOf.get(b) as number));
+  }
+  const next = [0, 0, 0, 0];
+  while (of.length < n) {
+    // (The sort that is farthest behind its share.)
+    let best = 0;
+    for (let q = 1; q < 4; q += 1) if (next[q] < sorts[q].length && (best === 0 || (next[q] + 1) * SHARES[best] < (next[best] + 1) * SHARES[q])) best = q;
+    if (best === 0) break;
+    of.push(sorts[best][next[best]]);
+    next[best] += 1;
+  }
+  const row = (at: (i: number) => number): Float32Array => Float32Array.from(of, at);
+  return { n: of.length, at: Float32Array.from({ length: of.length * 3 }, (_, q) => [grains.x, grains.y, grains.z][q % 3][of[(q / 3) | 0]] / unit), heat: row((i) => grains.heat[i] / 255), luck: row(luckOf) };
 }
 
 /** The suns' inks by their heat, in so many steps, from the coolest. */
@@ -71,11 +114,12 @@ export function leftInks(left: Float32Array): Uint32Array {
 export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: number, glow: number, dwarf: boolean, out: Sown): void {
   const { cells, n: side } = d;
   const k = side / box;
+  const { gives } = out;
+  gives.fill(0);
   const cools = (1 - DOTS.cool * clamp01(age)) * (HEATS - 1);
-  const gain = 1 + (DOTS.gain - 1) * (1 - glow);
   for (let n = 0; n < dots.n; n += 1) {
-    const u = Math.round(dots.x[n] * k + side / 2 - 0.5);
-    const v = Math.round(dots.z[n] * k + side / 2 - 0.5);
+    const u = Math.round(dots.at[n * 3] * k + side / 2 - 0.5);
+    const v = Math.round(dots.at[n * 3 + 2] * k + side / 2 - 0.5);
     const c = u < 0 || v < 0 || u >= side || v >= side ? 0xff000000 : cells[v * side + u];
     // (Behind the dust it is dimmed by it; before it, hardly.)
     const comes = Math.max(0, ((c >>> 24) / 255 - 0.5) * 2);
@@ -84,19 +128,43 @@ export function sow(dots: Dots, d: Dress, box: number, inks: Uint32Array, age: n
     const soft = 0.32 + 0.6 * luck * luck * luck;
     const bold = luck > 0.985 ? 1 : luck > 0.85 ? 0.85 : luck > 0.5 ? 0.6 : 0.4;
     const thins = dwarf ? 1 - glow * (1 - Math.min(1, Math.max(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) / 40)) : 1;
-    const much = 255 * Math.min(1, gain * thins * (soft + (bold - soft) * (1 - glow)));
-    out.ink[n] = inks[(dots.heat[n] * cools + 0.5) | 0];
+    const much = 255 * thins * (soft + (bold - soft) * (1 - glow));
+    const ink = inks[(dots.heat[n] * cools + 0.5) | 0];
+    out.ink[n] = ink;
     out.near[n] = much * (0.5 + 0.5 * comes);
     out.past[n] = much * comes;
+    // (Half of them stand before the disc's middle, half behind.)
+    const mean = (out.near[n] + out.past[n]) / 2;
+    gives[(mean / 16) | 0] += lum(ink) / dots.n;
   }
 }
 /** Between two of them, `t` of the way (their inks go over half way: the two differ by a step of the age at most). */
 export function sownBetween(a: Sown, b: Sown, t: number, out: Sown): void {
   out.ink.set(t < 0.5 ? a.ink : b.ink);
+  out.lost = a.lost + (b.lost - a.lost) * t;
+  for (let i = 0; i < 16; i += 1) out.gives[i] = a.gives[i] + (b.gives[i] - a.gives[i]) * t;
   for (let n = 0; n < out.near.length; n += 1) {
     out.near[n] = a.near[n] + (b.near[n] - a.near[n]) * t;
     out.past[n] = a.past[n] + (b.past[n] - a.past[n]) * t;
   }
+}
+
+/** What so many dots give, each `gain` times as bright (none over all of its ink). */
+const given = (gives: Float32Array, gain: number): number => {
+  let s = 0;
+  for (let i = 0; i < 16; i += 1) s += gives[i] * Math.min(1, (gain * (i + 0.5)) / 16);
+  return s;
+};
+/** How many times as bright each of `n` dots has to be to give what is `wanted` of them all. */
+function gainFor(gives: Float32Array, wanted: number, n: number): number {
+  let [lo, hi] = [0.5, DOTS.brightest];
+  if (n <= 0 || given(gives, hi) * n <= wanted) return hi;
+  for (let k = 0; k < 12; k += 1) {
+    const mid = (lo + hi) / 2;
+    if (given(gives, mid) * n < wanted) lo = mid;
+    else hi = mid;
+  }
+  return hi;
 }
 
 /** The dots over the picture so far, `by` of them. `glow`: as it is now (not a dress's step of it): so many of them are there, and the next are on their way in. */
@@ -114,28 +182,40 @@ export function drawDots(pixels: Uint32Array, w: number, h: number, camera: Came
   const room = wide * wide * (DOTS.room[0] + (DOTS.room[1] - DOTS.room[0]) * bare);
   const last = Math.min(dots.n, Math.ceil(least + ends), Math.ceil(room));
   const fadeFrom = Math.min(least + whole, room * (1 - DOTS.edge));
-  const { x: X, y: Y, z: Z } = dots;
   const { ink, near, past } = sown;
-  const part = Math.round(by * 256);
-  for (let n = 0; n < last; n += 1) {
-    const x = X[n] - ox;
-    const y = Y[n] - oy;
-    const z = Z[n] - oz;
-    const depth = x * fx + y * fy + z * fz;
+  // (What HEARTH's own few gave at full glow, and what the glow has lost since; the dots on their way in counted by half.)
+  const seen = Math.max(1, Math.min(least + (whole + ends) / 2, room * (1 - DOTS.edge / 2), dots.n));
+  const own = given(sown.gives, 1) * Math.min(least, room * (1 - DOTS.edge / 2));
+  const gain = gainFor(sown.gives, own + DOTS.over * sown.lost * bare * wide * wide, seen);
+  const part = Math.round(by * 256 * gain);
+  const top = Math.round(by * 65280);
+  // (Where each stands on the screen: the camera's own sums, laid out once so that a dot takes nine products and one division.)
+  const [cx, cy] = [w / 2, h / 2];
+  const [f0, f1, f2, f3] = [fx, fy, fz, -(ox * fx + oy * fy + oz * fz)];
+  const [a0, a1, a2, a3] = [rx * focal + f0 * cx, ry * focal + f1 * cx, rz * focal + f2 * cx, -(ox * rx + oy * ry + oz * rz) * focal + f3 * cx];
+  const [b0, b1, b2, b3] = [f0 * cy - ux * focal, f1 * cy - uy * focal, f2 * cy - uz * focal, (ox * ux + oy * uy + oz * uz) * focal + f3 * cy];
+  const { at } = dots;
+  const above = oy > 0;
+  for (let n = 0, q = 0; n < last; n += 1, q += 3) {
+    const x = at[q];
+    const y = at[q + 1];
+    const z = at[q + 2];
+    const depth = x * f0 + y * f1 + z * f2 + f3;
     if (depth < 0.01) continue;
-    const k = focal / depth;
-    const sx = w / 2 + (x * rx + y * ry + z * rz) * k;
-    const sy = h / 2 - (x * ux + y * uy + z * uz) * k;
+    const k = 1 / depth;
+    const sx = (x * a0 + y * a1 + z * a2 + a3) * k;
+    const sy = (x * b0 + y * b1 + z * b2 + b3) * k;
     if (!(sx >= 0 && sy >= 0 && sx < w && sy < h)) continue;
-    let much = (Y[n] * oy > 0 ? near[n] : past[n]) * part;
+    let much = (y > 0 === above ? near[n] : past[n]) * part;
+    if (much > top) much = top;
     if (n > fadeFrom) {
-      const comes = Math.min(1, (bare - ((n - least) / Math.max(1, more)) * (1 - clear)) / clear, (room - n) / (room * DOTS.edge));
-      if (comes <= 0 && n >= least) continue;
-      much = (much * (n < least ? clamp01((room - n) / (room * DOTS.edge)) : comes)) | 0;
+      const edge = clamp01((room - n) / (room * DOTS.edge));
+      much = (much * (n < least ? edge : Math.min(edge, clamp01((bare - ((n - least) / Math.max(1, more)) * (1 - clear)) / clear)))) | 0;
     }
     if (much < 256) continue;
     const i = (sy | 0) * w + (sx | 0);
-    const under = pixels[i] === 0 ? ground : pixels[i];
+    const lies = pixels[i];
+    const under = lies === 0 ? ground : lies;
     const c = ink[n];
     // (The brighter of the two in each channel: a sun never darkens the light it stands before.)
     const r = under & 255;
@@ -144,6 +224,6 @@ export function drawDots(pixels: Uint32Array, w: number, h: number, camera: Came
     const R = (c & 255) - r;
     const G = ((c >>> 8) & 255) - g;
     const B = ((c >>> 16) & 255) - b;
-    pixels[i] = (0xff000000 | ((b + (B > 0 ? (B * much) >> 16 : 0)) << 16) | ((g + (G > 0 ? (G * much) >> 16 : 0)) << 8) | (r + (R > 0 ? (R * much) >> 16 : 0))) >>> 0;
+    pixels[i] = 0xff000000 | ((b + (B > 0 ? (B * much) >> 16 : 0)) << 16) | ((g + (G > 0 ? (G * much) >> 16 : 0)) << 8) | (r + (R > 0 ? (R * much) >> 16 : 0));
   }
 }

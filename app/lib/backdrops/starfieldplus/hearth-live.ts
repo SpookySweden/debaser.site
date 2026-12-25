@@ -10,11 +10,11 @@
 import { type Palette, dye, mix, pixel } from '../engine';
 import { coarseMap, coarseSteps, dwarfMap, dwarfSteps, unitOf, withSuns } from '../cyclical/hearth-map';
 import { askGas, gasAsked } from './hearth-helper';
-import { BOX, CLOUDS_GONE, HEARTH, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
+import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
 import { GLOW, type Glow } from '../cyclical/glow';
-import { dotsOf, drawDots, leftInks, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
+import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
 import type { Portrait, PortraitGrains } from './portrait';
 import type { StarState } from './state';
 import type { Camera } from './universe';
@@ -66,7 +66,8 @@ type Look = {
   way: Way; ways: WayInks | null; olds: { readonly of: Float32Array; readonly much: number; readonly middle: Float32Array } | null; lumps: Lump[] | null;
   points: Point[] | null; tints: Uint32Array | null;
   /** DOTS AND GLOW: its suns as dots, their inks, what they wear with each of its dresses (null: they are not looked at so); and its gas, dust and glow as they are drawn, on their way to what they are. */
-  dots: Dots | null; suns: Uint32Array | null; sown: WeakMap<Dress, Sown>; mist: { gas: number; dust: number; glow: number } | null;
+  few: { readonly of: Float32Array; readonly map: Float32Array } | null;
+  dots: Dots | null; suns: Uint32Array | null; sown: WeakMap<Dress, Sown>; /** From one dress's to the next's they go over some pictures (`TURNS`): what they wore, how many have gone by, and between the two. */ turn: { readonly from: Sown; gone: number } | null; mid: Sown | null; mist: { gas: number; dust: number; glow: number } | null;
   /** How much of it the last picture had. */
   last: number;
   /** What its first picture will need, a piece a picture (`readying`), and for which maps. */
@@ -82,7 +83,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, dots: null, suns: null, sown: new WeakMap(), mist: null, last: 0, readying: null, readyFor: null };
+  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -174,13 +175,15 @@ function sewn(job: { dress: Dress; readonly of: Fit; rows: number }, rows: numbe
   const to = Math.min(SIDE, job.rows + rows);
   if (job.of.in === null) dress(map, SIDE, slant, inks, left, job.dress, job.rows, to);
   else dressIn(job.of.in.way, map, SIDE, slant, job.of.in.inks, left, job.of.in.middle, job.dress, job.rows, to);
+  // (DOTS AND GLOW: its dots are sown in the picture after its last rows, so that no picture has both to make.)
+  const done = to === SIDE && (left.glow === undefined || job.rows === SIDE || rows === SIDE);
   job.rows = to;
-  return to === SIDE;
+  return done;
 }
 /** DOTS AND GLOW: its suns are dots where one sees them, in NATURAL and in what is left of them. */
 const dotted = (way: Way): boolean => way === 'natural' || way === 'left';
 /** How far a galaxy's gas, dust and glow may go in a picture: they are slow (minutes), but the meetings may come to be known while one looks, and then it goes there evenly, in seconds. */
-const MIST_STEP = 0.004;
+const MIST_STEP = 0.0015;
 /** The law's gas, as the cold gas shows it: whole while over five parts in eight are left. */
 const COLD = 1.6;
 /** Its gas, dust and glow brought on by a picture; (`at once`: there is no picture before this one). */
@@ -195,19 +198,50 @@ function misted(look: Look, law: Glow | null, atOnce: boolean): void {
   else [mist.gas, mist.dust, mist.glow] = [on(mist.gas, law.gas), on(mist.dust, law.dust), on(mist.glow, law.glow)];
 }
 const fiftieth = (v: number): number => Math.round(v * 50) / 50;
-/** How much of everything a dress is made with, in steps of a fiftieth. */
+/** So many pictures: fewer than the next dress takes to make, for it is made in the last one's place. (At once, a dot behind thick dust leapt by a seventh.) */
+const TURNS = 4;
+/** How much of everything a dress is made with, in steps of a fiftieth. (With a glow the young suns go by half steps: it takes from them too, and where both fell at once a birth leapt by a tenth.) */
 function leftNow({ mist }: Look, ask: HearthAsk): Left {
   const young = fiftieth(ask.young);
-  return mist === null ? { gas: fiftieth(ask.gas), young } : { gas: fiftieth(Math.min(1, COLD * mist.gas)), young, dust: fiftieth(mist.dust), glow: fiftieth(mist.glow) };
+  return mist === null ? { gas: fiftieth(ask.gas), young } : { gas: fiftieth(Math.min(1, COLD * mist.gas)), young: Math.round(ask.young * 100) / 100, dust: fiftieth(mist.dust), glow: fiftieth(mist.glow) };
+}
+/** A galaxy's maps by every fourth place, and a dress for them. */
+const FEW = SIDE / 4;
+const FULL = [newDress(FEW), newDress(FEW)] as const;
+function fewer(map: Float32Array): Float32Array {
+  const out = new Float32Array(FEW * FEW * MAPS);
+  for (let y = 0; y < FEW; y += 1) for (let x = 0; x < FEW; x += 1) for (let q = 0; q < MAPS; q += 1) out[(y * FEW + x) * MAPS + q] = map[((y * 4 + 2) * SIDE + x * 4 + 2) * MAPS + q];
+  return out;
+}
+/** How much light a heart sends, seen from a slant, as `lightOf` counts a disc's. */
+function heartOn({ a, reach, flat }: Heart, slant: number): number {
+  const many = a.length / 3;
+  let s = 0;
+  // (Its place in the table is the root of how near a line of sight passes.)
+  for (let i = 0; i < many; i += 1) s += (0.3 * a[i * 3] + 0.5 * a[i * 3 + 1] + 0.2 * a[i * 3 + 2]) * ((i + 1) ** 4 - i ** 4);
+  const down = 1 / (slant * slant);
+  return s * Math.PI * (reach / many ** 2) ** 2 * Math.sqrt(down + (1 - down) / (flat * flat));
 }
 /** What its dots wear with a dress (made with it, before it is worn). */
-function sown(look: Look, d: Dress, of: Pick<Fit, 'left' | 'in'>, age: number, portrait: Portrait, unit: number, palette: Palette): void {
+function sown(look: Look, d: Dress, of: Omit<Fit, 'name'>, age: number, portrait: Portrait, unit: number, palette: Palette): void {
   if (of.left.glow === undefined || !(of.in === null || dotted(of.in.way))) return;
   look.dots ??= dotsOf(portrait.grains, unit);
   look.suns ??= of.in === null ? sunInks(palette) : leftInks(of.in.inks.left);
   let own = look.sown.get(d);
   if (own === undefined) look.sown.set(d, (own = newSown(look.dots.n)));
   sow(look.dots, d, BOX, look.suns, age, of.left.glow, look.kind === 'dwarf', own);
+  // (What the glow loses as it goes, by every fourth place of the maps: the same dress with all of it, and with less; and the heart's. By a dress's own step of the glow it would jump with each new dress.)
+  if (look.few?.of !== of.map) look.few = { of: of.map, map: fewer(of.map) };
+  const less = Math.min(0.8, of.left.glow);
+  const [whole, dim] = [1, less].map((glow, k) => {
+    const left = { ...of.left, glow };
+    const small = (look.few as { readonly map: Float32Array }).map;
+    return lightOf(of.in === null ? dress(small, FEW, of.slant, of.inks, left, FULL[k]) : dressIn(of.in.way, small, FEW, of.slant, of.in.inks, left, of.in.middle, FULL[k]), BOX, of.slant);
+  });
+  own.lost = Math.max(0, whole - dim) / (1 - less);
+  if (of.in !== null || look.kind !== 'spiral') return;
+  const [all, some] = [1, HEART_KEEPS].map((much) => heartOn(heartTable(of.inks, 'disc', much), of.slant));
+  own.lost += Math.max(0, all - some);
 }
 
 /** DOTS AND GLOW: a spiral's heart keeps so much of its light whatever it has lost: it is a crowd of suns. */
@@ -228,6 +262,7 @@ function inked(look: Look, wants: string, age: number, gas: number, much: number
 /** The maps, the dress and the heart brought up to this picture. */
 function readied(look: Look, camera: Camera, clock: number, unit: number, state: StarState, portrait: Portrait, ask: HearthAsk): void {
   misted(look, ask.mist ?? null, ask.still || look.last === 0);
+  if (look.turn !== null && (ask.still || look.last === 0 || (look.turn.gone += 1) >= TURNS)) look.turn = null;
   const left = leftNow(look, ask);
   const { gas, young, dust, glow } = left;
   const age = fiftieth(ask.age);
@@ -311,6 +346,8 @@ function readied(look: Look, camera: Camera, clock: number, unit: number, state:
     return;
   }
   sown(look, look.next.dress, look.next.of, age, portrait, unit, ask.palette);
+  const from = wears ? look.sown.get(look.dress) : undefined;
+  look.turn = from === undefined ? null : { from, gone: 1 };
   [look.spare, look.dress, look.worn, look.next] = [look.dress, look.next.dress, look.next.of.name, null];
 }
 
@@ -379,7 +416,11 @@ function drawPoints(pixels: Uint32Array, w: number, h: number, camera: Camera, u
 function drawSuns(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, by: number, ground: number, palette: Palette): void {
   const own = look.dress === null || look.mist === null || look.dots === null || !dotted(look.way) ? undefined : look.sown.get(look.dress);
   if (own === undefined) drawPoints(pixels, w, h, camera, unit, look, by, ground, palette);
-  else drawDots(pixels, w, h, camera, unit, look.dots as Dots, own, (look.mist as Glow).glow, by, ground);
+  else {
+    let now = own;
+    if (look.turn !== null) sownBetween(look.turn.from, own, look.turn.gone / TURNS, (now = look.mid ??= newSown(own.ink.length)));
+    drawDots(pixels, w, h, camera, unit, look.dots as Dots, now, (look.mist as Glow).glow, by, ground);
+  }
 }
 
 /** The grains' inks while both are there: the disc's own where each stands (their colours hardly go by the slant: once for the maps it has). */
@@ -437,7 +478,7 @@ function* readying(look: Look, state: StarState, portrait: Portrait, unit: numbe
     dress(map, SIDE, 5.76, inks, look.mist === null ? { gas: ask.gas, young: ask.young } : left, like, row, row + ROWS / 2);
     yield;
   }
-  sown(look, like, { left, in: null }, age, portrait, unit, ask.palette);
+  sown(look, like, { map, slant: 5.76, inks, left, in: null }, age, portrait, unit, ask.palette);
   const { grains } = portrait;
   const tints = new Uint32Array(grains.n);
   for (let from = 0; from < grains.n; from += 3000) {
