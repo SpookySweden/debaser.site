@@ -144,7 +144,7 @@ export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: 
   const [near, far] = [GRAIN.near * unit, GRAIN.far * unit];
   const step = Math.max(1, Math.ceil(grains.n / (GRAIN.most * (1 + bare))));
   // (`bare`: how much of the galaxy's light is no glow: its suns have it, so more of them are bright.)
-  const [least, few] = [0.1 + 0.25 * bare, 5 - 3.5 * bare];
+  const [least, few, dim] = [0.1 + 0.25 * bare, 5 - 3.5 * bare, 0.3 + 0.5 * bare];
   for (let n = 0; n < grains.n; n += step) {
     const [x, y, z] = [grains.x[n] - cx, grains.y[n] - cy, grains.z[n] - cz];
     const d = x * fx + y * fy + z * fz;
@@ -155,7 +155,7 @@ export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: 
     const luck = ((Math.imul(n + 5, 0x9e3779b1) >>> 16) & 255) / 255;
     const tau = sky[(Math.min(H - 1, (Y / by) | 0) * W + Math.min(W - 1, (X / by) | 0)) * 4 + 3];
     // (It comes and goes softly where one passes it; a far one is fainter.)
-    const much = share * (least + (1 - least) * luck ** few) * Math.min(1, (d - near) / near) * Math.min(1, 0.3 + far / d) * Math.exp(-tau * Math.min(1, d / (GRAIN.behind * unit)));
+    const much = share * (least + (1 - least) * luck ** few) * Math.min(1, (d - near) / near) * Math.min(1, dim + far / d) * Math.exp(-tau * Math.min(1, d / (GRAIN.behind * unit)));
     if (much < 0.04) continue;
     const i = Y * w + X;
     const p = pixels[i];

@@ -28,6 +28,7 @@ const PLANTS = {
   sheets: [HAZE, 'LOOK.until], 34);', '[0.05, 0.15, 0.35, 0.8, 9].findLast((v) => v <= LOOK.until) ?? 0.01], 34);', '5'],
   black: [HAZE, 'old: [0.27, 0.12] as Two', 'old: [0.27, 0] as Two', '5'],
   unturned: ['cyclical/road.ts', '  turnFrom(camera, rayOf(camera, w, h, wantX, wantY),', '  if (visit.low === undefined) turnFrom(camera, rayOf(camera, w, h, wantX, wantY),', '6'],
+  ring: [POSTS, '(hasWay(state) ? 1 - evenly(1.02, 1.12, 1 + state.outer.p) : 1)', '1', '8'],
   moved: ['starfieldplus/draw-systems.ts', 'if (near && sunInFront && drawn < MOST_DRAWN) {\n      s.kind[drawn] = 0;\n      s.sx[drawn] = where.sx;', 'if (near && sunInFront && drawn < MOST_DRAWN) {\n      s.kind[drawn] = 0;\n      s.sx[drawn] = where.sx + (f.hearth >= 1 ? 3 : 0);', '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [];
@@ -39,7 +40,7 @@ const cellOf = (c, p, w, h) => { const [x, y, z] = [p.x - c.x, p.y - c.y, p.z - 
 
 const test = {
   1() {
-    const base = opt('--base', '53c7596d'), has = spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status === 0; if (!has) return `NOT PROVED HERE: this copy has no commit ${base}`;
+    const base = opt('--base', '0bbbb824'), has = spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status === 0; if (!has) return `NOT PROVED HERE: this copy has no commit ${base}`;
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, p) => {
       tick = 1000; const g = [], me = side(root, { hearth: true, plants: p }), keep = () => { me.draw(); g.push(hash(me.px)); };
@@ -99,7 +100,7 @@ const test = {
   5() {
     const said = [];
     for (const [nth, x, y] of [[3, 0.45, 0.62], [0, 0.62, 0.42]]) {
-      const me = open({ nth, plants }), { w, h } = me; me.point(x * w, y * h); rest(me, 90); let best = null; for (let n = 0; n < 10; n += 1) { me.roll(1, 40, (j) => j % 3 === 0 && me.draw()); for (let k = 0; k < 3; k += 1) { me.step(); me.draw(); } const high = me.cam().y / me.R; if (best === null || high < best.high) best = { high, px: me.px.slice(), cam: { ...me.cam() } }; }
+      const me = open({ nth, plants, before: (L) => { L('cyclical/glow.ts').glowIn = () => ({ gas: 1, dust: 1, glow: 1 }); } }), { w, h } = me; me.point(x * w, y * h); rest(me, 90); let best = null; for (let n = 0; n < 10; n += 1) { me.roll(1, 40, (j) => j % 3 === 0 && me.draw()); for (let k = 0; k < 3; k += 1) { me.step(); me.draw(); } const high = me.cam().y / me.R; if (best === null || high < best.high) best = { high, px: me.px.slice(), cam: { ...me.cam() } }; }
       let worst = 0; for (let Y = 0; Y + 12 <= h; Y += 12) for (let X = 0; X + 12 <= w; X += 12) { let bare = 0; for (let j = Y; j < Y + 12; j += 1) for (let i = X; i < X + 12; i += 1) { const p = best.px[j * w + i]; if (p === 0 || (p & 0xffffff) === (me.ground & 0xffffff)) bare += 1; } worst = Math.max(worst, bare / 144); } assert.ok(best.high < 0.016, `the lowest point is ${best.high.toFixed(3)} high`); assert.ok(worst <= 0.1, `at the lowest point a square has ${(worst * 100).toFixed(0)} in 100 of bare black`);
       // How much gas a line has met by so far off, in a disc of even gas, against its sum.
       const Z = me.L(HAZE), S = 256, even = new Float32Array(S * S * 5).fill(1), it = Z.hazeMaps(-1, even, { gas: 1, young: 1 }, me.L('starfieldplus/nebula/folds.ts').foldsTable()); while (!it.next().done); Object.assign(Z.LOOK, { dust: [0.85, 0.85], lumps: [0, 0] });
@@ -109,6 +110,13 @@ const test = {
       assert.ok(lines > 100, `only ${lines} lines asked`); assert.ok(wrong < 0.06, `along a line the gas is ${(wrong * 100).toFixed(0)} in 100 off its sum: a gap or a sheet (${where})`); said.push(`${best.high.toFixed(3)} high: ${(worst * 100).toFixed(0)} in 100 bare at most, ${lines} lines within ${(wrong * 100).toFixed(1)} in 100`);
     }
     return said.join('; ');
+  },
+  8() {
+    // A sun being born has a ring about it, and that is never small beside it: risen out of the galaxy it stood on the disc as wide as a neighbour galaxy. (The film's own road: in and out by the same rolls.)
+    const me = open({ nth: 3, post: 4, plants }), { w, h } = me; for (let k = 0; k < 9 && me.far() < 3.6; k += 1) me.roll(-1, 40); me.point(w / 2, h / 2); for (let k = 0; k < 240; k += 1) { me.step(); if (k % 4 === 0) me.draw(); }
+    const IN = [0.3, 0.6, 0.95, 1.35, ...Array.from({ length: 9 }, (_, n) => 8 + n * 1.08)], OUT = Array.from({ length: 9 }, (_, n) => 20 + n * 0.52), at = (l, f) => l.some((t) => Math.round(t * 30) === f); let most = 0, seen = 0;
+    for (let f = 0; f < 747; f += 1) { const go = Math.max(0, Math.min(1, (f / 30 - 6) / 0.8)); me.point(w * (0.5 - 0.05 * go), h * (0.5 + 0.12 * go)); if (at(IN, f)) me.act('wheel-in'); if (at(OUT, f)) me.act('wheel-out'); me.step(); me.step(); if (f % 5 !== 0) continue; me.draw(); if (me.g.outer.p < 0.3 || f < 600) continue; seen += 1; const v = me.g.visit, [sx, sy] = cellOf(me.cam(), followed(me), w, h); void v; let red = 0; for (let y = Math.max(0, sy - 14 | 0); y < Math.min(h, sy + 14); y += 1) for (let x = Math.max(0, sx - 8 | 0); x < Math.min(w, sx + 8); x += 1) { const p = me.px[y * w + x]; if ((p & 255) > 110 && ((p >>> 8) & 255) < 90 && ((p >>> 16) & 255) < 60) red += 1; } most = Math.max(most, red); }
+    assert.ok(seen > 10, 'never seen from outside'); assert.ok(most < 40, `${most} cells of a newborn sun's ring stand on the galaxy`); return `a newborn sun one follows, from outside: ${most} red cells round it at most`;
   },
   6() {
     let most = 0, where = ''; for (const [nth, x, y] of [[3, 0.45, 0.62], [0, 0.62, 0.42], [6, 0.35, 0.5]]) { const me = open({ nth, plants }), { w, h } = me; me.point(x * w, y * h); rest(me, 90); let had = null; const look = (n) => { const v = me.g.visit, c = me.cam(), [sx, sy] = cellOf(c, followed(me), w, h), what = v.spot ? 'spot' : v.system; if (had !== null && had.what === what && v.off !== undefined && (v.trail?.length ?? 0) === had.trail) { const d = Math.hypot(sx - had.x, sy - had.y); if (d > most) { most = d; where = `spiral ${nth}, roll ${n}`; } } else had = { what, x: sx, y: sy, trail: v.trail?.length ?? 0 }; }; me.roll(1, 40); for (let n = 1; n < 9; n += 1) me.roll(1, 24, () => look(n)); if (me.g.visit.low === undefined && !plant) throw new Error('it never went the lower way'); }
@@ -122,7 +130,7 @@ const test = {
     assert.ok(named > 100 && asked > 100, `only ${asked} to point at, ${named} named`); return `${asked} suns to point at in ten pictures, each in its place as before; ${named} say their names as before`;
   },
 };
-const JOBS = [['1'], ['2'], ['3', '--part', '0'], ['3', '--part', '1'], ['4'], ['4', '--nth', '0'], ['4', '--nth', '3', '--heart', '1'], ['5'], ['6'], ['7']];
+const JOBS = [['1'], ['2'], ['3', '--part', '0'], ['3', '--part', '1'], ['4'], ['4', '--nth', '0'], ['4', '--nth', '3', '--heart', '1'], ['5'], ['6'], ['7'], ['8']];
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done([code, out])); });
 async function all(jobs, each) { const line = [...jobs]; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, require('node:os').cpus().length)) }, async () => { while (line.length) await each(line.shift()); })); }
 (async () => {

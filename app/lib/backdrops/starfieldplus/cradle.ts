@@ -18,8 +18,8 @@ const smooth = (a: number, b: number, x: number): number => clamp((x - a) / (b -
 /** The light of its core as the sun comes out of it. */
 export const CORE = pixel(255, 222, 160);
 /** `half`: what lies behind the sun, before it, or all (there is no sun yet). `axis`: what its worlds go round, so its ring lies as their orbits do. */
-export function drawCradle(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, radius: number, ways: Ways, axis: readonly [number, number, number], seed: number, gathers: number, clears: number, clock: number, ground: number, half: 'back' | 'front' | 'all', near = true): void {
-  const r = near ? Math.max(CRADLE.least, radius) : radius;
+export function drawCradle(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, radius: number, ways: Ways, axis: readonly [number, number, number], seed: number, gathers: number, clears: number, clock: number, ground: number, half: 'back' | 'front' | 'all', near = true, least: number = CRADLE.least): void {
+  const r = near ? Math.max(least, radius) : radius;
   if (r * CRADLE.ring < 1.5) return;
   const lit = half === 'all' ? gathers : 1;
   const inks = [mix(ground, pixel(74, 26, 28), 0.7), pixel(92, 32, 30), pixel(134, 46, 34), pixel(184, 72, 40), pixel(230, 116, 58), pixel(255, 176, 96), pixel(255, 226, 168)];

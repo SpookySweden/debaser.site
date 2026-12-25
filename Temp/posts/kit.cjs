@@ -5,8 +5,8 @@
 'use strict';
 const { side, dotOf, into, png, ROOT } = require('../hearth/kit.cjs');
 const POST = 1.55, LOW = 0.22;
-function open({ on = true, kind = 'spiral', nth = 6, w = 384, h = 216, plants = [], over = {}, root = ROOT, at = null, post = POST, hour, still = false, hearth = true } = {}) {
-  const me = side(root, { hearth, plants, w, h, over, ...(hour === undefined ? {} : { hour }) }); let P = null; try { P = me.L('starfieldplus/posts.ts'); } catch (e) { if (on) throw e; } if (P !== null) P.POSTS.on = on; me.P = P; if (still) me.env.still = true;
+function open({ on = true, kind = 'spiral', nth = 6, w = 384, h = 216, plants = [], over = {}, root = ROOT, at = null, post = POST, hour, still = false, hearth = true, before } = {}) {
+  const me = side(root, { hearth, plants, w, h, over, ...(before === undefined ? {} : { before }), ...(hour === undefined ? {} : { hour }) }); let P = null; try { P = me.L('starfieldplus/posts.ts'); } catch (e) { if (on) throw e; } if (P !== null) P.POSTS.on = on; me.P = P; if (still) me.env.still = true;
   const g = into(me, dotOf(me, kind, nth)), W = me.L('starfieldplus/whereabouts.ts'); Object.assign(me, { g, W, w, h, R: g.portrait.radius });
   me.cam = () => W.galaxyCameraOf(g); me.far = () => { const c = me.cam(); return Math.hypot(c.x, c.y, c.z) / me.R; };
   me.point = (x, y) => (me.env.pointer = { x, y, down: false });
