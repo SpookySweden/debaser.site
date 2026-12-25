@@ -246,3 +246,6 @@ On the land as it is on main (from f19615870) the check drew: WALKING 51 skins, 
 - **Every claim asks that something is drawn at all,** say at least a tenth of the old way's skins. Then a picture without land can't be green again.
 - **Prove it** by a plant: programs that never come must turn every claim red.
 - Till then the check stays out of the suites. When it's mended, put the sha here.
+
+# 16:55Z: THE LINE IS STILL CLOSED. things-anywhere (3903a8742) came too early
+Nobody has opened it: all six views under 16 ms on the small chip first (a2079d1fc has no table yet), then one join a push, each timed before the next. Put things-anywhere behind its switch, off, as it stands, or take the join back by a commit; whichever leaves the picture and the time of a2079d1fc. Its turn is P5 in ORDER.md.
