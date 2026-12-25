@@ -301,7 +301,8 @@ function pullsOf(state: CyclicalState, view: LiftView): Pull[] {
 }
 function stirred(pulls: readonly Pull[], x: number, y: number): { x: number; y: number } {
   const by = { x: 0, y: 0 };
-  for (const { r, size, way, t } of pulls) {
+  for (const { x: hx, y: hy, r, size, way, t } of pulls) {
+    if (Math.abs(x - hx) > 11 * r || Math.abs(y - hy) > 11 * r) continue;
     let [best, near] = [0, Infinity];
     for (let k = 0; k < PASSES; k += 1) {
       const d = Math.hypot(way[k * 2] - x, way[k * 2 + 1] - y);
@@ -340,7 +341,8 @@ export function drawFalls(state: CyclicalState, px: Uint32Array, view: LiftView,
     const t = momentOfFall(fall, f, live.torn);
     if (live.torn === null || live.come === 0 || t < TORN.from) continue;
     const { x, y, r } = holeCell(state, fall.hole, view);
-    if (!(r > 0)) continue;
+    // (What is thrown out the farthest is some twenty discs off; hardly any of it is past twelve.)
+    if (!(r > 0) || x < -12 * r || y < -12 * r || x > view.w + 12 * r || y > view.h + 12 * r) continue;
     const there = holeThere(state.cycle, f, fall.hole) * live.come * Math.min(1, (t - TORN.from) / 4);
     const at: TornView = { w: view.w, h: view.h, cx: x, cy: y, r, tilt: fall.tilt, turn: fall.turn };
     const light = there * live.body * (1 - ease((t - TORN.to) / (HOUR.end - TORN.to))) * (1 - ease((f - LAST_SWALLOW) / (STILL_FROM - LAST_SWALLOW)));

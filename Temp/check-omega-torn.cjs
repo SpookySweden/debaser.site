@@ -18,8 +18,8 @@ const PLANTS = [
   [1, 'a galaxy drawn by its stars before it is stretched', LIVE, 't < TORN.from) continue;\n    const { x, y, r }', 't < -20) continue;\n    const { x, y, r }', 'live.come * Math.min(1, (t - TORN.from) / 4)', 'live.come'],
   [1, 'no ring after it', LIVE, 'if (much > (out?.much ?? 0))', 'if (much > 9)'],
   [1, 'stars that are not the galaxy\'s: strewn wide', MAKE, 'x[i] *= ask.size;', 'x[i] *= 4 * ask.size;'],
-  [2, 'its light not bent, nor hidden, behind the hole', DRAW, 'const to = (b + Math.sqrt(b * b + 4 * TORN_LOOK.bend * -deep)) / 2;\n      if (to < 1.02) continue;', 'const to = b;'],
-  [3, 'chance in the making', MAKE, '-0.33 * logOf(1 - 0.96 * next())));\n        turn', '-0.33 * logOf(1 - 0.96 * Math.random())));\n        turn'],
+  [2, 'its light not bent, nor hidden, behind the hole', DRAW, 'const to = (b + Math.sqrt(b * b + 4 * bend * -deep)) / 2;\n      if (to < 1.02) continue;', 'const to = b;'],
+  [3, 'chance in the making', MAKE, '-0.33 * logOf(1 - 0.96 * next()));\n        turn', '-0.33 * logOf(1 - 0.96 * Math.random()));\n        turn'],
   [3, 'a list that goes by the DETAIL', LIVE, 'for (let i = 0; i < lives.n; i += 1) {', 'for (let i = 0; i < Math.min(lives.n, cycle.matter.n); i += 1) {'],
   [4, 'the switch not asked by the drawing', 'cyclical/sim.ts', 'tornHere = main && TORN.on;', 'tornHere = main; if (main) pixels[0] = 0xff0000ff;'],
   [5, 'a date missed by twenty seconds', LIVE, '(torn?.there ?? TORN.there) + (f - fall.date) / UNIT', '(torn?.there ?? TORN.there) + (f - fall.date) / UNIT + 11'],
@@ -29,7 +29,7 @@ const PLANTS = [
 ];
 if (argv.includes('--plants')) {
   const only = opt('--plant', null);
-  void (async () => { let missed = 0; const line = PLANTS.map((p, n) => [p, n]).filter(([, n]) => only === null || Number(only) === n); const one = async () => { for (;;) { const job = line.shift(); if (job === undefined) return; const [p, n] = job; const code = await new Promise((go) => { let said = ''; const c = spawn(process.execPath, [__filename, '--only', String(p[0]), '--planted', String(n)]); c.stdout.on('data', (d) => (said += d)); c.stderr.on('data', (d) => (said += d)); c.on('close', (q) => go(q !== 0 && /AssertionError/.test(said) ? 0 : (console.log(said.slice(-600)), 1))); }); console.log(`${code === 0 ? 'CAUGHT' : 'MISSED'}  ${p[0]}  ${p[1]}`); missed += code; } }; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, os.cpus().length - 1)) }, one)); console.log(missed === 0 ? 'every fault is caught' : `${missed} faults missed`); process.exit(missed === 0 ? 0 : 1); })();
+  void (async () => { let missed = 0; const line = PLANTS.map((p, n) => [p, n]).filter(([, n]) => only === null || Number(only) === n); const one = async () => { for (;;) { const job = line.shift(); if (job === undefined) return; const [p, n] = job; const code = await new Promise((go) => { let said = ''; const c = spawn(process.execPath, [__filename, '--only', String(p[0]), '--planted', String(n)]); c.stdout.on('data', (d) => (said += d)); c.stderr.on('data', (d) => (said += d)); c.on('close', (q) => go(q !== 0 && /AssertionError/.test(said) ? 0 : (console.log(/plant text not found|once:/.test(said) ? 'THE PLANT DID NOT TAKE' : said.slice(-600)), 1))); }); console.log(`${code === 0 ? 'CAUGHT' : 'MISSED'}  ${p[0]}  ${p[1]}`); missed += code; } }; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, os.cpus().length - 1)) }, one)); console.log(missed === 0 ? 'every fault is caught' : `${missed} faults missed`); process.exit(missed === 0 ? 0 : 1); })();
 } else {
   const n = opt('--planted', null), plant = n === null ? null : PLANTS[Number(n)].slice(2), only = opt('--only', '1,2,3,4,5,6,7,8').split(',').map(Number);
   const hashOf = (px) => createHash('sha1').update(Buffer.from(px.buffer, px.byteOffset, px.byteLength)).digest('hex');

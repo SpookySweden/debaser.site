@@ -369,8 +369,8 @@ function turnsOf(torn: Torn): Float32Array {
   return all;
 }
 const MOMENTS = new Map<number, Float64Array>();
-/** The stars at moment `t` (held at the first and the last kept): a cubic between two moments. `up`, `flat`: the ring's lean toward the eye. */
-export function standAt(torn: Torn, t: number, up: number, flat: number): Stand {
+/** The stars at moment `t` (held at the first and the last kept): a cubic between two moments. `up`, `flat`: the ring's lean toward the eye. `only`: these stars and no others. */
+export function standAt(torn: Torn, t: number, up: number, flat: number, only: Int32Array | null = null): Stand {
   const { n, keys } = torn;
   let at = MOMENTS.get(keys);
   if (at === undefined) MOMENTS.set(keys, (at = momentsOf(keys)));
@@ -385,7 +385,8 @@ export function standAt(torn: Torn, t: number, up: number, flat: number): Stand 
   const w = weightsAt(at, k0, k, k3, u, h);
   const out: Stand = { t: now, rho: new Float32Array(n), turn: new Float32Array(n), z: new Float32Array(n), toward: new Float32Array(n), lost: new Uint8Array(n) };
   const [a0, a1, a2, a3] = [k0 * n, k * n, (k + 1) * n, k3 * n];
-  for (let i = 0; i < n; i += 1) {
+  for (let j = 0; j < (only?.length ?? n); j += 1) {
+    const i = only === null ? j : only[j];
     if (torn.gone[i] <= now) {
       out.lost[i] = 1;
       continue;

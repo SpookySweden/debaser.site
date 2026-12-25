@@ -35,6 +35,10 @@ const SINE = Float32Array.from({ length: STEPS + STEPS / 4 }, (_, n) => Math.sin
 /** How hot what is so far out is, 64 steps to a disc. */
 const HOTS = 1024;
 const HOT = Float32Array.from({ length: HOTS + 1 }, (_, n) => c01((2.15 / Math.max(1.4, n / 64)) ** 2.2));
+/** How bright so much light is, 0 to 1: by its logarithm, full at 22 (from a table: it is asked for every cell). */
+const TONES = 4096;
+const TONES_PER = (TONES * 1.6) / 22;
+const TONE = Float32Array.from({ length: TONES + 1 }, (_, n) => Math.log1p((n * 22) / TONES) / Math.log1p(22));
 const PER = STEPS / (2 * Math.PI);
 
 /** A galaxy's dots: whose clump each is of, the two it leans to, and how much. */
@@ -90,11 +94,9 @@ export type TornView = { w: number; h: number; cx: number; cy: number; r: number
 /** What it is drawn in: a star's ink by its age (0 to 1), its dust's, white, the page's floor. `light`: 0 to 1, how much of it there is (less of it is fewer dots, not dimmer ones). */
 export type TornInks = { ink: (age: number) => number; dust: number; white: number; floor: number; light: number; gain?: number };
 
+/** What has come to each cell: its light, that light's red, green and blue, its dust. (Side by side: a dot touches one place in the memory, not five.) */
+const EACH = 5;
 let sum = new Float32Array(0);
-let red = new Float32Array(0);
-let green = new Float32Array(0);
-let blue = new Float32Array(0);
-let dust = new Float32Array(0);
 let cells = new Int32Array(0);
 const AGES = 16;
 const INK = new Float32Array(AGES * 3);
@@ -103,7 +105,7 @@ const INK = new Float32Array(AGES * 3);
 export function drawTorn(px: Uint32Array, torn: Torn, t: number, view: TornView, inks: TornInks): number {
   const { w, h, cx, cy, r } = view;
   if (!(r > 0) || !(inks.light > 0)) return 0;
-  if (sum.length !== px.length) [sum, red, green, blue, dust, cells] = [new Float32Array(px.length), new Float32Array(px.length), new Float32Array(px.length), new Float32Array(px.length), new Float32Array(px.length), new Int32Array(px.length)];
+  if (cells.length < px.length) [sum, cells] = [new Float32Array(px.length * EACH), new Int32Array(px.length)];
   const stand = standAt(torn, t, UP, FLAT);
   const dots = dotsOf(torn);
   const many = Math.round(Math.max(TORN_LOOK.least, Math.min(TORN_LOOK.most, TORN_LOOK.dots * (r / TORN_LOOK.at) ** 2)));
@@ -117,21 +119,25 @@ export function drawTorn(px: Uint32Array, torn: Torn, t: number, view: TornView,
     for (let q = 0; q < 3; q += 1) INK[k * 3 + q] = (ink >>> (q * 8)) & 255;
   }
   const { rho, turn, z, toward, lost } = stand;
+  const { a: dotA, b: dotB, c: dotC, q: dotQ, s: dotS } = dots;
+  const { age: ages, gas } = torn;
+  const { bend, beam, hot: hotter, white: whiter } = TORN_LOOK;
+  const [acc, list, turned, nearest] = [sum, cells, view.turn, TORN.gone];
   let touched = 0;
   for (let k = 0; k < shown; k += 1) {
-    const i = dots.a[k];
+    const i = dotA[k];
     if (lost[i] === 1) continue;
-    let j = dots.b[k];
-    let m = dots.c[k];
+    let j = dotB[k];
+    let m = dotC[k];
     if (lost[j] === 1) j = i;
     if (lost[m] === 1) m = i;
-    const q = dots.q[k];
-    const s = dots.s[k];
+    const q = dotQ[k];
+    const s = dotS[k];
     const p = 1 - q - s;
     const out = rho[i] * p + rho[j] * q + rho[m] * s;
     // (Nearer in than anything lasts: a dot past the end of its clump, not matter.)
-    if (out < TORN.gone) continue;
-    const at = (turn[i] * p + turn[j] * q + turn[m] * s + view.turn) * PER;
+    if (out < nearest) continue;
+    const at = (turn[i] * p + turn[j] * q + turn[m] * s + turned) * PER;
     const step = Math.floor(at) & (STEPS - 1);
     const x = out * SINE[step + STEPS / 4];
     const y = out * SINE[step];
@@ -142,7 +148,7 @@ export function drawTorn(px: Uint32Array, torn: Torn, t: number, view: TornView,
     if (deep < 0) {
       // Behind the hole: its light comes round it, the ray's place on the sky that much farther out.
       const b = Math.max(1e-3, Math.sqrt(u * u + v * v));
-      const to = (b + Math.sqrt(b * b + 4 * TORN_LOOK.bend * -deep)) / 2;
+      const to = (b + Math.sqrt(b * b + 4 * bend * -deep)) / 2;
       if (to < 1.02) continue;
       u *= to / b;
       v *= to / b;
@@ -151,73 +157,76 @@ export function drawTorn(px: Uint32Array, torn: Torn, t: number, view: TornView,
     const Y = Math.floor(cy + u * sa + v * ca);
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
     const cell = Y * w + X;
-    if (sum[cell] === 0 && dust[cell] === 0) {
-      cells[touched] = cell;
+    const o = cell * EACH;
+    if (acc[o] === 0 && acc[o + 4] === 0) {
+      list[touched] = cell;
       touched += 1;
     }
-    const age = torn.age[i];
+    const age = ages[i];
     if (age < 0) {
-      dust[cell] += each;
+      acc[o + 4] += each;
       continue;
     }
-    const comes = Math.max(0.35, 1 + TORN_LOOK.beam * (toward[i] * p + toward[j] * q + toward[m] * s));
+    const comes = Math.max(0.35, 1 + beam * (toward[i] * p + toward[j] * q + toward[m] * s));
     const hot = HOT[Math.min(HOTS, Math.floor(Math.sqrt(out * out + high * high) * 64))];
-    const l = comes * comes * comes * (1 + TORN_LOOK.hot * hot) * (torn.gas[i] === 1 ? 1.25 : 1) * each;
-    const pale = TORN_LOOK.white * hot;
+    const l = comes * comes * comes * (1 + hotter * hot) * (gas[i] === 1 ? 1.25 : 1) * each;
+    const pale = whiter * hot;
     const ink = Math.min(AGES - 1, Math.floor(age * AGES)) * 3;
-    sum[cell] += l;
-    red[cell] += (INK[ink] + (wr - INK[ink]) * pale) * l;
-    green[cell] += (INK[ink + 1] + (wg - INK[ink + 1]) * pale) * l;
-    blue[cell] += (INK[ink + 2] + (wb - INK[ink + 2]) * pale) * l;
+    acc[o] += l;
+    acc[o + 1] += (INK[ink] + (wr - INK[ink]) * pale) * l;
+    acc[o + 2] += (INK[ink + 1] + (wg - INK[ink + 1]) * pale) * l;
+    acc[o + 3] += (INK[ink + 2] + (wb - INK[ink + 2]) * pale) * l;
   }
   let lit = 0;
   for (let k = 0; k < touched; k += 1) {
     const cell = cells[k];
+    const o = cell * EACH;
+    const dusty = sum[o + 4];
     const d = BAYER[((Math.floor(cell / w) & 3) << 2) + ((cell % w) & 3)];
-    if (dust[cell] > 0) {
-      const part = Math.floor(Math.min(1, dust[cell] * 0.5) * 3 + d * 0.9) / 3;
+    if (dusty > 0) {
+      const part = Math.floor(Math.min(1, dusty * 0.5) * 3 + d * 0.9) / 3;
       if (part > 0) px[cell] = mix(px[cell] === 0 ? inks.floor : px[cell], inks.dust, 0.55 * part);
     }
-    const l = sum[cell];
+    const l = sum[o];
     if (l > 0) {
-      const part = Math.min(1, Math.floor((Math.log1p(l * 1.6) / LOG_FULL) * TORN_LOOK.tones + d) / TORN_LOOK.tones);
+      const part = Math.min(1, Math.floor(TONE[Math.min(TONES, Math.floor(l * TONES_PER))] * TORN_LOOK.tones + d) / TORN_LOOK.tones);
       if (part > 0) {
         lit += 1;
-        const c = (0xff000000 | (Math.round(blue[cell] / l) << 16) | (Math.round(green[cell] / l) << 8) | Math.round(red[cell] / l)) >>> 0;
+        const c = (0xff000000 | (Math.round(sum[o + 3] / l) << 16) | (Math.round(sum[o + 2] / l) << 8) | Math.round(sum[o + 1] / l)) >>> 0;
         px[cell] = mix(px[cell] === 0 ? inks.floor : px[cell], part > 0.86 ? mix(c, inks.white, (part - 0.86) * 3) : c, 0.3 + 0.7 * part);
       }
     }
-    sum[cell] = red[cell] = green[cell] = blue[cell] = dust[cell] = 0;
+    sum[o] = sum[o + 1] = sum[o + 2] = sum[o + 3] = sum[o + 4] = 0;
   }
   return lit;
 }
-const LOG_FULL = Math.log1p(22);
 
 /** From far off: one short bright stroke, `STROKE` of its stars, along the way they are strewn. */
-export const STROKE = 8;
+export const STROKE = 10;
 const LINES = new WeakMap<Torn, Int32Array>();
 function lineOf(torn: Torn): Int32Array {
   let line = LINES.get(torn);
   if (line !== undefined) return line;
-  // (Of its suns, those a like share of the way along it apart, a while after the hole.)
+  // (Of its suns, those a like share of the way along it apart, a while after the hole; not its loose ends.)
   const { turn } = standAt(torn, 60, UP, FLAT);
   const suns = Array.from({ length: torn.n }, (_, i) => i).filter((i) => torn.age[i] >= 0).sort((a, b) => turn[a] - turn[b] || a - b);
-  line = Int32Array.from({ length: STROKE }, (_, k) => suns[Math.floor(((k + 0.5) / STROKE) * suns.length)]);
+  line = Int32Array.from({ length: STROKE }, (_, k) => suns[Math.floor((0.15 + (0.7 * (k + 0.5)) / STROKE) * suns.length)]);
   LINES.set(torn, line);
   return line;
 }
 export function drawStroke(px: Uint32Array, torn: Torn, t: number, view: TornView, inks: TornInks): number {
   const { w, h, cx, cy, r } = view;
-  const stand = standAt(torn, t, UP, FLAT);
+  const line = lineOf(torn);
+  const stand = standAt(torn, t, UP, FLAT, line);
   let lit = 0;
-  for (const i of lineOf(torn)) {
+  for (const i of line) {
     if (stand.lost[i] === 1) continue;
     const at = seenAt(stand.rho[i] * Math.cos(stand.turn[i]), stand.rho[i] * Math.sin(stand.turn[i]), stand.z[i], view);
     if (at.deep < 0 && Math.hypot(at.x, at.y) < 1.02) continue;
     const [x, y] = [Math.floor(cx + at.x * r), Math.floor(cy + at.y * r)];
     if (x < 0 || y < 0 || x >= w || y >= h) continue;
     const cell = y * w + x;
-    px[cell] = mix(px[cell] === 0 ? inks.floor : px[cell], mix(inks.ink(torn.age[i]), inks.white, 0.35), inks.light);
+    px[cell] = mix(px[cell] === 0 ? inks.floor : px[cell], mix(inks.ink(torn.age[i]), inks.white, 0.65), inks.light);
     lit += 1;
   }
   return lit;
