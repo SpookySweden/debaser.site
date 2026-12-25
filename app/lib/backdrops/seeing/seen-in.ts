@@ -1,4 +1,4 @@
-import { WAYS, type Way } from './switch';
+import { allWays, WAYS, type Way } from './switch';
 
 /**
  * FOUR WAYS OF SEEING, which one is on: the reader's own choice, kept in this browser and nowhere else (Luke, 2026-12-22: "design multiple switchable
@@ -12,7 +12,7 @@ const listeners = new Set<() => void>();
 /** The choice for this visit only, when this browser's storage can't be written. */
 let held: string | null = null;
 
-const known = (id: string | null): Way['id'] => WAYS.find((way) => way.id === id)?.id ?? WAYS[0].id;
+const known = (id: string | null): Way['id'] => allWays().find((way) => way.id === id)?.id ?? WAYS[0].id;
 
 /** What OMEGA is seen in: NATURAL till somebody chooses (and on the server, which has no storage). */
 export function seenInNow(): Way['id'] {

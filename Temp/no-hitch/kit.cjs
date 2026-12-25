@@ -33,6 +33,19 @@ function treeOf(root) {
   return tree;
 }
 
+/** TypeScript made JavaScript, kept by what it says (in the computer's own scratch folder): a check that starts ten engines makes each file once. */
+const COMPILED = path.join(require('node:os').tmpdir(), 'omega-compiled');
+function compiled(ts, code, how) {
+  const file = path.join(COMPILED, require('node:crypto').createHash('sha1').update(`${ts.version} ${JSON.stringify(how)} ${code}`).digest('hex'));
+  if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
+  const js = ts.transpileModule(code, how).outputText;
+  fs.mkdirSync(COMPILED, { recursive: true });
+  // (Whole or not at all: others may be reading.)
+  fs.writeFileSync(`${file}.${process.pid}`, js);
+  fs.renameSync(`${file}.${process.pid}`, file);
+  return js;
+}
+
 function loader(root, plants = []) {
   const tree = treeOf(root);
   const ts = require(path.join(__dirname, '..', '..', 'node_modules', 'typescript'));
@@ -47,7 +60,7 @@ function loader(root, plants = []) {
       text = text.replace(plant[1], () => plant[2]);
       plant.put = true;
     }
-    const js = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const js = compiled(ts, text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
     const mod = { exports: {} };
     cache.set(file, mod);
     const req = (spec) => {

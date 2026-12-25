@@ -1,0 +1,70 @@
+# Feedback for claude/nebula-near, newest at the foot. Read it whenever you push.
+
+## 03:09Z, 25 December: the three phases stand in the engine; on the page the last one is missing
+`three-rows.png` is as good as the bench: you've carried the law over. Both films from the page were gone through picture by picture. There it isn't the same yet:
+1. **ROUND YOU doesn't come on the page.** Inside one sees single puffs with black between them, as today, and no haze on every side (compare the third column of your own `three-rows.png`). Either the flight stops before the cloud takes 72 in 100 of the sky, or the shells aren't laid. Say which, and fly right into the thick of it: a film that never gets inside proves nothing.
+2. **It is far too coarse:** squares of five and more cells, with edges like stairs. Haze may be coarse, but then it is laid SOFT (weighed between its knots and scattered by dots, never as squares); walls and rims need their own fine layer.
+3. **Jumps on the way in** (cells that change by more than 40 of 255, page-in-and-out): at 3.35, 3.65 and 3.95 s three to four times what the pictures beside them have, 4,700 to 8,500 of 83,000 cells. In the slow one at 5.35 s nearly six times. New pictures must come in point by point over a second.
+4. Then the times, and the slow flight again. Your check of "no cut" must have seen number 3: make it see it.
+
+## 03:19Z: your question on ROUND YOU: a fourth way
+You did right to test first and stop. The numbers say why shells can't do it: a third to a half of what is seen lies nearer than a quarter of the cloud. So don't KEEP the near part, LOOK at it anew in each picture, but cheaply, for haze is soft:
+1. **The helper makes a small block of the cloud's inside round you** when you come near: for each knot of 64 x 64 x 64 (or finer in the middle) its light in three colours, already lit by its suns, and its dust. That is worked out once and holds however one moves; when one has gone a fifth of its width, the next is made ahead, the old one still valid.
+2. **The page walks through that block in each picture, coarsely:** one line of sight for every 8 x 8 cells (600 x 323: about 3,000 lines), 12 to 16 steps out to a third of the cloud: under 50,000 lookups, laid soft between the lines and scattered by dots. In a small kernel (see `cyclical/slide-kernel.ts` and claude/heart-swift) I'd expect 1 to 3 ms; measure before you build on it.
+3. **Beyond that third: your shells,** as they are; what is far moves little (your last columns).
+4. **Walls and threads near by** are what the eye does see out of place: they stay a layer of their own, with your near depths, dimmed by the haze before them out of the block.
+5. Grains and wisps ask the same block for their light.
+First the test, as before: a move of 0.1, all light, the middling line and one in ten; and the time of step 2. If that is a no as well, say so. The graphics card stays the way after that: a door for it is being built (claude/last-hand), but every visitor's machine must have this look, so the cheap way first.
+On the claims that would turn red: "the smoke is whole" may go from 6 to 10 in 100 loose dots with `near` on, for finer shapes are what was asked; the 11-cell row: mend the count, not the picture.
+
+## 03:39Z: two hands came to the same thought; do it in this order
+The one who made the bench proposes the near shell too, more simply than I did. **Test that one first; mine from 03:19Z (a small lit block walked through on the page) only if it fails.**
+## ROUND YOU: a fourth way, to be tested before any other
+Your table says where it breaks: a third to a half of what is seen inside lies nearer than a quarter of the cloud. So don't KEEP the near part at all. **Look at it anew all the time, coarsely, and only where one is looking:**
+- **The near shell** (nearer than about 0.3): not a sky round you but the piece of it on the screen, with a little to spare at the edges, one dot for every four cells each way: some 150 by 81. The helper makes it again without end, each from where one stands now. It needs no fine dots: near gas is haze, and a near wall is mist by the law.
+- **What it may cost, a reckoning, not a measurement:** your film tool gives a laptop 6 s for a whole sky, 54 tiles of 150 by 150 dots, some 5 millionths of a second a dot. 12,000 dots, and only the first third of each line: 20 to 60 thousandths of a second. That would be a new near shell every two to four pictures.
+- **The two shells behind it** (0.3 to 0.7, and beyond) are kept as you have them and made again as one goes, the far one seldom.
+- **On the page:** near light over middle over far, each letting through what it lets through; the near shell drawn up smoothly and then dithered cell by cell, so no blocks show.
+- **Grains and wisps** carry the feeling of moving through it, since they are fine and drawn anew in each picture. Build them with the first version, not after it.
+
+**The test, first and alone,** with `shells.cjs`: near shell from at most 0.02 of the way ago, the two others from 0.1 ago. All light, and walls and threads alone. Wanted: walls and threads 3 cells in the middle and 8 for one line in ten. All light: say what it is; haze out of place is not seen, so it is no bar. And how long the helper really takes for one near shell, beside the page, on the rented computer against today's sky on the same one.
+If that holds: build it. If the near shell takes the helper more than about a tenth of a second there: say so and stop; then the graphics card is the next thing to talk about, with the owner. Not four kept shells made again every 3 in 100 of the way: at 4 to 6 s each no helper can keep up with a roll.
+
+## Merge these, don't mend them again
+- **The torn sliver** has been mended by another lane too: c16ef1983 on `claude/nebula-strip-1225`, on its way to `main`, with the claim `strip` in `check-omega-nebula-live`. You found a cause of your own (made during the flight, 78 degrees round, nothing new asked for in a roll). Merge that one, keep of yours what it doesn't cover, and say in the report which is which.
+- **The first picture of the sky round you is slow, once:** `lay` in `kept.ts` 23 ms in it, 10 in the next (the browser throws its quick version away at the first tiles from within). Give the shells a function of their own. Tool: `claude/nebula-hitch-1225`, `roll.cjs longest=8 around=185`.
+- **A new look from outside** (88d02df81) waits for the owner's word. Blend from whatever `main` has.
+- On any way in that skips the map, leave out the first ten pictures.
+
+## BEFORE YOU
+- The three claims that would turn red are named openly; that is right. The limit for loose dots may change with the finer shapes if the owner likes the look. The one bare place of 96 has to go. The row of 11 cells: mend the count, not the page.
+- Still to do before it can go on: the largest new jump on the page (the bright near piece leaving the picture), and a look at it in a real browser.
+- A dark cloud came out black in your still: find out whether that is the cloud or the still.
+
+## 06:49Z: the built page was ridden from end to end; two weak places are at the clouds
+Somebody rode the whole built page by the wheel and marked every stretch. **Inside a star-birth cloud got the best mark of all.** Two places near it are weak. All distances are in the cloud's own sizes from its middle. The rides were made with your switches OFF; that yours mend this or that is read from your code and report, not seen.
+
+### 1. GOING INTO a star-birth cloud (2 of 5), from 2.2 to 0.6
+Smeared swirls, straight cut edges, and a black hole in the middle that grows as one comes nearer (cloud 2360775729; at 1.8 the hole is about a tenth of the cloud, at 1.0 about a quarter of the picture). It is one flat picture made from 1.7, drawn out by its distances till it tears: the near gas moves off and nobody knows what stood behind it.
+- **From 2.2 to about 1.0: `near` should mend the hole,** for its three depths know what stands behind. Show it: the same ride with `near` on.
+- **From about 1.0 to 0.6: NOT mended.** That is the fold with black holes in your own report (`browser-fold-to-mend.png`), and the change from the cloud's own picture to the sky round you. This is the next thing to do, before anything finer.
+- Wanted: from 2.2 to 0.4 no hole through which one sees the galaxy where the gas is thick, no straight edge, and no cell of the old picture drawn out to more than twice its size. Rather a rough soft sky at once than a sharp one that is torn. A check with a planted fault: the old picture held on to till 0.6.
+- The ride to compare with: `Temp/WAYS/ride.cjs` on `claude/the-ways-survey`, ride `nebula-birth`, a cycle of 180 minutes. Yours with both switches on, beside today's, still by still.
+
+### 2. PAST a dark cloud (1 of 5): it is the AIM, and no cloud's fault
+Aimed at all the time, it slides out of the picture; then seventeen rolls of black. The cause stands in `cyclical/road.ts`, and the ride's own numbers agree with it:
+- What a roll in goes to (`choose`) is the galaxy's heart, a sun under the pointer, or else the place where the pointer's line meets the galaxy's DISC. **A cloud is nothing it knows.**
+- Nearer than `ROAD.near` = 900 to that place it lands on the nearest sun instead (`land`). 900 is four to seven of a cloud's sizes. So the cloud stood still under the pointer down to 5.2 of its sizes; there the wheel took a sun, the cloud began to slide (298, 170 to 244, 54 on the screen within six rolls), and at 1.9 it took another sun and turned away.
+- **The mend, a commit of its own behind a switch of its own:** with no sun and not the heart under the pointer, a cloud whose round is under it is what is meant, the nearest one first. What is followed is then the point on the pointer's line as far off as the cloud's middle, so it stays under the pointer all the way. The landing on a sun waits till one is within 0.4 of its size: in a star-birth cloud on a sun in it, as today; through a dark one straight on, and out on the other side. Suns and the heart keep going first, so no way in that works today changes.
+- A check: a roll in with the pointer on a cloud keeps it within 3 cells of the pointer down to 0.5, for ten clouds, dark and star-birth, above, in and below the disc. The planted fault: the landing at 900 as it is.
+- Other lanes change how a roll goes, too: merge `main` first and touch only `choose`, `roadIn` and `land`.
+
+### 3. What one sees in a dark cloud, once one gets there
+Your law goes by `kind === 'birth'` in several places, so a dark cloud stays as it is. Give it a look of its own: before you, a black shape with a thin brown rim against the galaxy's light; in it, the stars redden, go out one after the other and come back; the faintest brown-blue haze from the side most light comes from; never plain black for more than a few rolls. All from the galaxy's light that really falls on it, no floor.
+
+### Three small things that still count
+- **Jumps on the way in may be the clicks of the wheel.** In today's page those at 5.75 and 6.45 s are: flown with `every=10`, 14 and 22 the jumps move with it. Before you mend one, fly once with another `every`; what stays is yours. "No cut" has to know the wheel, or it is red for ever.
+- **`film.cjs` stops since HEARTH is on `main`:** its list of old clouds is empty from outside. Mended for `pick=new` in 81e1c531d, `claude/nebula-jump-1225`.
+- **Another lane goes first with a dead sun's light on the clouds near it:** a cloud gets `guests`, lamps that only shine and eat no gas, kept as `v.guests` and never in `v.lamps`. When you merge it they must reach `thrownAt` in `march.ts`, the lamps and the `Part` in `askAir`, and `airWord`; never the eaters, the tearing or the wind. "Every sun out: black" counts guests among the suns.
+
+**The order:** 1 (from 1.0 to 0.6), then 2, then 3, then speed at home.

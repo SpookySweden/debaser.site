@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /*
- * THE FLEET: sends test steps to GitHub's own computers (public repo: free, 20 at once, 4 processors and 16 GB each), so
+ * THE FLEET: sends test steps to GitHub's own computers (public repo: free, 40 at once since Luke took GitHub Pro on 2026-12-24, 4 processors and 16 GB each), so
  * they never wait for SERVER or the gaming PC, and no game pauses them. One call, one answer: it waits by itself and prints
  * only what matters, so the session that asked spends nothing while it waits.
  *
  *   node scripts/fleet.cjs <GROUP> -- "npm run typecheck" "npm run lint"            one job each, side by side
- *   node scripts/fleet.cjs <GROUP> --checks all [--shards 12]                       every check, spread over 12 computers
+ *   node scripts/fleet.cjs <GROUP> --checks all [--shards 24]                       every check, spread over 24 computers
  *   node scripts/fleet.cjs <GROUP> --checks changed [--shards 4]                    the ones your change can affect
  *   node scripts/fleet.cjs <GROUP> --checks check-a.cjs,check-b.cjs [--shards 4]    these checks
  *   Both together in one call: --checks changed --shards 6 -- "npm run typecheck" "npm run lint" "npm run build"
  *   Browser drives: --os windows -- "node Temp/run-mock-drive.cjs scripts/drive-x.cjs"  (Chrome is there; no graphics card)
  *   options: --os windows | linux (linux)   --minutes 25   --also Temp/x.cjs,app/new.ts   --keep Temp/shots
+ *            --learn   writes how long each check took into scripts/fleet-times.json, by which the checks are spread
  *
  * What goes: HEAD plus the changes to files git already tracks. A new file goes only when --also names it, because THE REPO
  * AND ITS LOGS ARE PUBLIC. Never a key: .env* is refused, and so is a change that looks like one.
@@ -41,6 +42,8 @@ const minutes = Math.min(120, Number(opt('--minutes', 25)) || 25);
 const keep = opt('--keep', '');
 const also = String(opt('--also', '')).split(',').map((s) => s.trim()).filter(Boolean);
 
+/** Checks too long for one computer, that can run in parts (`--shard 1/4`): a computer to each part. */
+const PARTS = { 'check-omega-laws.cjs': 4 };
 /** Checks that were asked for but stay at home (scripts/fleet-home.json says why): named at the end, never counted as passed. */
 let atHome = [];
 
@@ -66,8 +69,10 @@ function shards(want, count) {
   atHome = asked.filter((name) => home[name]);
   // With --os windows every computer is a Windows one, so nothing needs setting apart.
   const onWindows = os === 'windows-latest' ? [] : asked.filter((name) => windows[name]);
-  const names = asked.filter((name) => !home[name] && !onWindows.includes(name));
+  const inParts = asked.filter((name) => PARTS[name] && !home[name] && !onWindows.includes(name));
+  const names = asked.filter((name) => !home[name] && !onWindows.includes(name) && !inParts.includes(name));
   if (onWindows.length && names.length) count = Math.max(1, count - 1);
+  for (const name of inParts) if (names.length) count = Math.max(1, count - PARTS[name]);
   let times = {};
   try { times = JSON.parse(readFileSync(join(__dirname, 'fleet-times.json'), 'utf8')); } catch { /* none yet: all weigh the same */ }
   const bins = Array.from({ length: Math.min(count, names.length) }, () => ({ s: 0, names: [] }));
@@ -79,12 +84,13 @@ function shards(want, count) {
   const run = (list) => `npm run -s checks -- --jobs 3 --names ${list.join(',')}`;
   const spread = bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, command: run(bin.names) }));
   if (onWindows.length) spread.push({ name: `checks on Windows (${onWindows.length})`, os: 'windows-latest', command: run(onWindows) });
+  for (const name of inParts) for (let n = 1; n <= PARTS[name]; n += 1) spread.push({ name: `${name.slice(6, -4)} ${n} of ${PARTS[name]}`, command: `node Temp/${name} --shard ${n}/${PARTS[name]}` });
   return spread;
 }
 
 const jobs = commands.map((command) => ({ name: command.slice(0, 90), command }));
 const wantChecks = opt('--checks', null);
-if (wantChecks) jobs.push(...shards(wantChecks, Math.max(1, Math.min(18, Number(opt('--shards', wantChecks === 'all' ? 12 : 4))))));
+if (wantChecks) jobs.push(...shards(wantChecks, Math.max(1, Math.min(36, Number(opt('--shards', wantChecks === 'all' ? 24 : 4))))));
 const sayHome = () => { if (atHome.length) console.log(`fleet: NOT JUDGED HERE, run at home through heavy-step (${atHome.length}): ${atHome.join(',')}`); };
 if (jobs.length === 0 && wantChecks) { sayHome(); console.log('fleet: no check to send'); process.exit(0); }
 if (jobs.length === 0) refuse('no command after -- and no --checks');
@@ -141,10 +147,12 @@ mkdirSync(out, { recursive: true });
 const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000);
 const real = list.filter((job) => job.name !== 'plan');
 let bad = plan.length - real.length;
+const took = {};
 for (const job of real) {
   const text = (await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
   const file = join(out, `${job.name.replace(/[^\w-]+/g, '-').slice(0, 60)}.log`);
   writeFileSync(file, text);
+  for (const [, name, s] of (text.match(/^TIMES .*$/m)?.[0] ?? '').matchAll(/(check-[\w-]+\.cjs) (\d+)/g)) took[name] = Number(s);
   const ok = job.conclusion === 'success';
   if (!ok) bad += 1;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${job.name} (${secs(job)} s${ok ? '' : `, ${job.conclusion}`})${ok ? '' : `  log: ${relative(ROOT, file).replace(/\\/g, '/')}`}`);
@@ -156,6 +164,14 @@ for (const job of real) {
   }
 }
 if (existsSync(out)) writeFileSync(join(out, 'run.json'), JSON.stringify({ url: run.html_url, sha, jobs: real.map((job) => ({ name: job.name, conclusion: job.conclusion, seconds: secs(job) })) }, null, 1));
+if (flags.includes('--learn') && Object.keys(took).length) {
+  const file = join(__dirname, 'fleet-times.json');
+  let known = {};
+  try { known = JSON.parse(readFileSync(file, 'utf8')); } catch { /* the first time */ }
+  const now = Object.entries({ ...known, ...took }).sort(([a], [b]) => (a < b ? -1 : 1));
+  writeFileSync(file, `${JSON.stringify(Object.fromEntries(now), null, 1)}\n`);
+  console.log(`fleet: learned the seconds of ${Object.keys(took).length} checks (scripts/fleet-times.json)`);
+}
 sayHome();
 console.log(`fleet: ${real.length - bad >= 0 ? plan.length - bad : 0} of ${plan.length} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
 process.exitCode = bad === 0 ? 0 : 1;
