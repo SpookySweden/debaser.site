@@ -1,0 +1,265 @@
+/**
+ * THE NEAR WAYS (docs/lanes/near-ways/BRIEF.md): parts 1 (one roll is one roll) and 3 (the dust of the worlds' plane). Each claim by the real engine; each has a planted fault that must turn it red.
+ *   node Temp/check-omega-near-ways.cjs [--only 2,3]     node Temp/check-omega-near-ways.cjs --plants
+ */
+const { spawn } = require('node:child_process');
+const args = process.argv.slice(2), opt = (name) => { const at = args.indexOf(name); return at < 0 ? null : args[at + 1]; };
+const SP = 'starfieldplus/';
+/** By claim: what it says; the plant, lines broken on purpose. */
+const CLAIMS = {
+  1: ['off: every picture as it was, cell for cell', [`${SP}draw-last.ts`, "if (nearly('dust')) drawSystemDust(", 'if (true) drawSystemDust(']],
+  2: ['by the wheel no roll brings the world nearer by more than 1.61', [`${SP}hands-picks.ts`, 'if (ways && pointer !== null && picked >= 0', 'if (false && pointer !== null && picked >= 0']],
+  3: ['rolled in and out again: the same zoom to a thousandth, the same sun followed', [`${SP}hands-picks.ts`, 'visit.way?.sun ?? sun.shown * outBy', 'sun.shown * outBy']],
+  4: ['on a click the world never grows by more than a third in a tenth of a second, nor does the flight pass by its sun', [`${SP}step-visit.ts`, "nearly('way') && !state.rushing) flyToWorld", 'false) flyToWorld']],
+  5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa >= 0) continue;', 'continue;']],
+  6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "nearly('colour') ? ownInk(state, k, p, far) : far", 'far']],
+  7: ['black stays black: out in the gulf, 60 degrees off the galaxy\'s plane, 95 of 100 cells are 0 but for the stars', [`${SP}sky-band.ts`, 'if (seen < 0.35) continue;', '', 'lit = Math.max(0, most * full * full - FAINT);', 'lit = most * 0.5;']],
+  8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'coarse : sheet, share * shines, kept', 'coarse : sheet, share, kept', 'ink, share * shines, kept', 'ink, share, kept']],
+  9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '** OWN * outs * blackThere(near)', '** OWN', '* outs * (v === round', '* (v === round', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
+  10: ['from one sun to another the band\'s light never falls under two thirds of what it was', [`${SP}sky-band.ts`, 'Object.assign(band, { field, x, y, z, work: null });', 'Object.assign(band, { field, x, y, z, work: null, now: null, shown: 0 });']],
+  11: ['the band is there: rolled in at a hand\'s pace it is whole before the third roll of the gulf, and holds three times the light there was', [`${SP}band-helper.ts`, 'if (failed || (bandThread.start === null', 'if (true || (bandThread.start === null']],
+  12: ['the dust has no holes in it: seen low, no row of dark beads runs along its band', [`${SP}system-dust.ts`, 'const STEEP = 16;', 'const STEEP = 0;', 'n < 3; n += 1', 'n < 1; n += 1']],
+  15: ['no dark roll: from among the arms into the gulf no roll has less than seven tenths of the light of the darker end, the sun one goes to keeps seven tenths of its own, and a quarter of the band and more is there before the gulf begins', [`${SP}sky-band.ts`, 'export const seamAt = (off: number): number => ', 'export const seamAt = (off: number): number => 0 * ']],
+  16: ['a hand rolling at the sun ahead, some cells off its middle, is not carried off to another; one pointing right at another, clear of it, goes there', ['cyclical/road.ts', '  if (keepsSun(galaxy, visit, values, x, y)) return;', '']],
+  14: ['down to a world and up again by the wheel it stays day: no more than 3 rolls of 100 by night, and time does not jump where the ground\'s camera takes over', [`${SP}step-ground.ts`, "return nearly('way') ? Math.max(", 'return false ? Math.max(', "nearly('way') ? KEEP_CALM", 'false ? KEEP_CALM']],
+  13: ['in the dust the sky off its plane is black, no haze all over; along the plane its band stands, and an eye that was shut opens to it', [`${SP}system-dust.ts`, 'const LEAST = { out: 0, within: 0.85 };', 'const LEAST = { out: 0, within: 0 };']],
+};
+const which = opt('--claim');
+if (which !== null) one(which, args.includes('--plant'));
+else {
+  const plants = args.includes('--plants'), only = opt('--only')?.split(',') ?? Object.keys(CLAIMS);
+  // Two at a time: each is an engine of its own.
+  const queue = [...only]; let bad = 0;
+  const next = () => new Promise((done) => {
+    const c = queue.shift(); if (c === undefined) return done();
+    const p = spawn(process.execPath, [__filename, '--claim', c, ...(plants ? ['--plant'] : [])]); let said = '';
+    p.stdout.on('data', (d) => (said += d)); p.stderr.on('data', (d) => (said += d));
+    p.on('close', (code) => {
+      const good = plants ? code === 1 && !/\n\s+at .+:\d+:\d+/.test(said) : code === 0; if (!good) bad += 1; // (A crash is no fault caught.)
+      console.log(`${good ? 'ok ' : 'RED'} ${c}. ${CLAIMS[c][0]}${plants ? (good ? ' (its planted fault is caught)' : ' (ITS PLANTED FAULT IS NOT CAUGHT)') : ''}\n      ${said.trim().split('\n').slice(-4).join('\n      ')}`);
+      next().then(done);
+    });
+  });
+  Promise.all([next(), next(), next()]).then(() => { console.log(bad === 0 ? 'near ways: all as they should be' : `near ways: ${bad} RED`); process.exit(bad === 0 ? 0 : 1); });
+}
+function one(c, planted) {
+  const { stand } = require('./near-ways/kit.cjs');
+  const plant = !planted ? null : CLAIMS[c][1];
+  const small = { w: 300, h: 162, plant };
+  const fail = (words) => { console.log(words); process.exitCode = 1; };
+  const say = (good, words) => (good ? console.log(words) : fail(words));
+  /** At this case's sun, the pointer on its world until it is taken up. */
+  const takeUp = (T, gap = 16, see = null) => { const { g, who } = T; let worst = 0, last = T.away(who.sun, who.planet).d; for (let n = 0; n < 60 && g.visit.planet < 0; n += 1) { const p = T.spot(who.sun, who.planet), s = T.spot(who.sun, -1); T.point(p); if (p !== null && p.x > 2 && p.x < T.w - 2 && p.y > 2 && p.y < T.h - 2 && (s === null || Math.hypot(p.x - s.x, p.y - s.y) > 14 + g.sunR)) T.act('wheel-in'); else if (g.visit.zoom > 0.9) { T.point(null); T.act('wheel-in'); } T.go(gap, 8, see); while (g.visit.arrive < 1) T.go(10, 5, see); const d = T.away(who.sun, who.planet).d; worst = Math.max(worst, last / d); last = d; } return worst; };
+  if (c === '1') {
+    // The same ride by the newest `main` in this branch, and by this one switched off.
+    const hash = (px) => { let h = 2166136261; for (let i = 0; i < px.length; i += 1) h = Math.imul(h ^ px[i], 16777619); return h >>> 0; };
+    const ride = (opts) => { const T = stand('middle', opts), { who, g } = T, list = []; const see = () => list.push(hash(T.pixels)); T.atSun(who.sun); see(); for (let n = 0; n < 4; n += 1) { T.act('wheel-out'); T.go(12, 6); see(); } for (let n = 0; n < 5; n += 1) { T.point(null); T.act('wheel-in'); T.go(12, 6); see(); } T.St.goTo(g, who.sun, T.gv(), who.planet); for (let n = 0; n < 12; n += 1) { T.go(20, 10); see(); } for (let n = 0; n < 6; n += 1) { T.act('wheel-out'); T.go(30, 10); see(); } return list; };
+    const before = beforeTree(); if (before === null) return console.log('not compared: main has the near ways already');
+    const a = ride({ w: 300, h: 162, near: false, fixed: true, root: before }), b = ride({ ...small, near: false, fixed: true });
+    const other = a.filter((v, i) => v !== b[i]).length;
+    say(other === 0, `${other} of ${a.length} pictures other than before the near ways (${new Set(a).size} different ones among them)`);
+  }
+  if (c === '2') {
+    const T = stand('middle', small), { g, who } = T; T.N.dust = false;
+    T.atSun(who.sun);
+    let worst = takeUp(T), last = T.away(who.sun, who.planet).d, n = 0;
+    for (; n < 60 && g.visit.zoom > (g.visit.first ?? 1) * 1.01; n += 1) { T.act('wheel-in'); T.go(16, 8); const d = T.away(who.sun, who.planet).d; worst = Math.max(worst, last / d); last = d; }
+    say(g.visit.planet === who.planet && worst < 1.61, `a roll brings it ${worst.toFixed(2)} times nearer at the most; followed: ${g.visit.planet === who.planet ? 'the world' : 'something else'}`);
+  }
+  if (c === '3') {
+    const T = stand('old', small), { g, who } = T; T.N.dust = false;
+    T.atSun(who.sun); for (let n = 0; n < 40 && g.visit.planet < 0; n += 1) { T.go(1, 1); const p = T.spot(who.sun, who.planet), s = T.spot(who.sun, -1); if (Math.hypot(p.x - s.x, p.y - s.y) < 14 + g.sunR) { T.point(s); T.act('wheel-in'); T.go(40, 20); continue; } break; }
+    const zoom = g.visit.zoom; let rolls = 0; T.point(T.spot(who.sun, who.planet));
+    for (; rolls < 25; rolls += 1) { T.act('wheel-in'); T.go(14, 7); if (rolls === 0 && g.visit.planet !== who.planet) return fail('the world was not taken up'); }
+    const deep = g.visit.zoom;
+    // (And through the gulf before the sun: so many rolls out from its system, and in.)
+    const gulf = () => { T.point(null); const z = g.visit.zoom; for (let n = 0; n < 24; n += 1) { T.act('wheel-out'); T.go(10, 5); } const far = g.visit.zoom; for (let n = 0; n < 24; n += 1) { T.act('wheel-in'); T.go(10, 5); } return [z, far, g.visit.zoom]; };
+    for (let n = 0; n < rolls; n += 1) { T.act('wheel-out'); T.go(14, 7); }
+    T.go(60, 20);
+    const back = g.visit.zoom, [z0, far, z1] = gulf();
+    say(Math.abs(z1 / z0 - 1) < 1e-3 && g.visit.system === who.sun && far > 50 && g.visit.planet === -1 && g.visit.system === who.sun && Math.abs(back / zoom - 1) < 1e-3, `${rolls} rolls in (to ${deep.toFixed(3)}) and out: zoom ${zoom.toFixed(5)} > ${back.toFixed(5)}; 24 rolls out to ${far.toFixed(0)} and in: ${z1.toFixed(5)}, on ${g.visit.planet < 0 ? 'the sun' : 'the world'}`);
+  }
+  if (c === '4') {
+    const T = stand('middle', small), { g, who } = T; T.N.dust = false;
+    T.atSun(who.sun);
+    const past = []; let grew = 0, sun = Infinity; const wide = g.systems[who.sun].radius;
+    T.St.goTo(g, who.sun, T.gv(), who.planet);
+    for (let k = 0; k < 720 && g.visit.arrive < 1; k += 1) { T.go(1, 1e9); const d = T.away(who.sun, who.planet).d; past.push(d); if (k >= 6) grew = Math.max(grew, past[k - 6] / d); sun = Math.min(sun, T.away(who.sun, -1).d / wide); }
+    say(g.visit.arrive >= 1 && grew < 4 / 3 && sun > 8, `there after ${(past.length / 60).toFixed(1)} s; ${grew.toFixed(3)} times nearer in a tenth of a second at the most; ${sun.toFixed(0)} of its sun's radii off it at the nearest`);
+  }
+  if (c === '5') {
+    const T = stand('old', small), Du = T.K.at('starfieldplus/system-dust'), U = T.K.at('starfieldplus/universe'), system = T.g.systems[T.who.sun];
+    // From inside, a little over the plane: circles about the sun on the picture. Its light may change along one (the band crosses it), never at once.
+    const dust = Du.newDust(), camera = U.newCamera(), w = 600, h = 324; camera.focal = 330;
+    const [nx, ny, nz] = planeOf(system.planets[0]), a = system.planets[1].a * 52, l = Math.hypot(nz, nx) || 1, ax = nz / l, az = -nx / l;
+    camera.x = ax * a + nx * a * 0.05; camera.y = ny * a * 0.05; camera.z = az * a + nz * a * 0.05;
+    const s = [-camera.x, -camera.y, -camera.z]; camera.yaw = Math.atan2(s[0], s[2]); camera.pitch = Math.atan2(s[1], Math.hypot(s[0], s[2])); U.aimCamera(camera);
+    let fine, coarse; for (let k = 0; k < 40; k += 1) { fine = Du.faintSheet(null, w, h); coarse = Du.faintSheet(null, w, h, 8); Du.dustInto(fine, coarse, dust, system, 52, camera, w, h, ...s, 0.4, 0xffffffff); }
+    const sheet = coarse.any ? coarse : fine; let step = 0, bright = 0; for (const v of sheet.r) bright = Math.max(bright, v);
+    for (const r of [24, 40, 64, 100]) { const read = (t) => { const x = (w / 2 + r * Math.cos(t)) / sheet.tile, y = (h / 2 + r * Math.sin(t)) / sheet.tile, i = x | 0, j = y | 0, u = x - i, v = y - j, n = j * sheet.across + i; return (sheet.r[n] * (1 - u) + sheet.r[n + 1] * u) * (1 - v) + (sheet.r[n + sheet.across] * (1 - u) + sheet.r[n + sheet.across + 1] * u) * v; }; let last = read(0); const each = 2 / r; for (let t = each; t < Math.PI * 2; t += each) { const v = read(t); step = Math.max(step, Math.abs(v - last)); last = v; } }
+    let lit = 0; for (const v of sheet.r) if (v > bright * 0.15) lit += 1;
+    say(bright > 10 && step / bright < 0.1 && lit / sheet.r.length > 0.1, `the largest step between neighbours, two cells apart, on four circles: ${(100 * step / bright).toFixed(1)} of 100 of its brightest; ${(100 * lit / sheet.r.length).toFixed(0)} of 100 of the picture has dust in it`);
+  }
+  if (c === '14') {
+    // Four quick worlds, where it was night most often (a fifth of the rolls before the mend): `near-ways/night.cjs`.
+    const a = require('./near-ways/night.cjs').nights('middle', { many: 4, first: 63, plant, say: () => {} });
+    say(a.worlds === 4 && a.rolls > 250 && a.night <= a.rolls * 0.03 && a.jump < 0.01 && a.slide < 5, `${a.worlds} worlds (${a.arrived} come to by night): ${a.night} of ${a.rolls} rolls by night; time's pace ${(100 * a.jump).toFixed(2)}% in a step at the hand-over; the ground slides by ${a.slide.toFixed(1)} heights a second at the most`);
+  }
+  /** At this case's sun, looking along the galaxy's plane past its heart, so far out in its gulf. */
+  const inGulf = (T, zoom, pitch = -0.05, rest = 150) => { const { g, who } = T; T.atSun(who.sun); const s = g.systems[who.sun]; Object.assign(g.visit, { yaw: Math.atan2(-s.x, -s.z), pitch, zoom, shown: zoom }); T.go(rest, 1); };
+  const most = (q) => Math.max(q & 255, (q >>> 8) & 255, (q >>> 16) & 255);
+  if (c === '12') {
+    // Each case's system from thirty low places in and out of it: a corner of the sheet far darker than both beside it, up and down and across and on both slants, is a hole.
+    const T = stand('middle', small), Du = T.K.at('starfieldplus/system-dust'), U = T.K.at('starfieldplus/universe'), fs = require('node:fs'), path = require('node:path'); let holes = 0, looked = 0, worst = '';
+    for (const which of ['young', 'middle', 'old']) {
+      const system = which === 'middle' ? T.g.systems[T.who.sun] : T.g.systems.filter((s) => s.planets.length > 2)[which === 'old' ? 7 : 12], dust = Du.newDust(), camera = U.newCamera(), w = 600, h = 324; camera.focal = 330;
+      const [nx, ny, nz] = planeOf(system.planets[0]), l = Math.hypot(nz, nx) || 1, far = system.planets[system.planets.length - 1].a * 52;
+      for (const out of [0.4, 0.7, 1, 1.4, 2]) for (const slant of [0.03, 0.06, 0.1, 0.16, 0.25, 0.4]) {
+        const a = far * out; camera.x = (nz / l + nx * slant) * a; camera.y = ny * slant * a; camera.z = (-nx / l + nz * slant) * a;
+        const s = [-camera.x, -camera.y, -camera.z]; camera.yaw = Math.atan2(s[0], s[2]); camera.pitch = Math.atan2(s[1], Math.hypot(s[0], s[2])); U.aimCamera(camera);
+        const fine = Du.faintSheet(null, w, h), coarse = Du.faintSheet(null, w, h, 8); Du.dustInto(fine, coarse, dust, system, 52, camera, w, h, ...s, 0.4, 0xffffffff);
+        const { r, across, down } = coarse.any ? coarse : fine; let top = 0, here = 0; for (const v of r) top = Math.max(top, v);
+        for (let y = 1; y < down - 1; y += 1) for (let x = 1; x < across - 1; x += 1) { const n = y * across + x, tile = coarse.any ? 8 : 4; if (Math.hypot(x * tile - w / 2, y * tile - h / 2) < ((system.planets[0].a * 0.65 * 52) / a) * 330 + tile) continue; /* (the bare place about its sun is meant) */ looked += 1; if ([1, across, across + 1, across - 1].every((d) => Math.min(r[n - d], r[n + d]) > top * 0.08 && r[n] < 0.45 * Math.min(r[n - d], r[n + d]))) here += 1; }
+        if (here > 0) worst += ` ${which} ${out}/${slant}: ${here}`; holes += here;
+      }
+    }
+    say(holes === 0, `${holes} holes in ${looked} places${worst}`);
+  }
+  if (c === '13') {
+    // In the middle case's dust, a little over its plane, at three places: straight up from the plane, and along it with the sun to one side; the eye shut at first, then two seconds and more to open.
+    const T = stand('middle', small), Du = T.K.at('starfieldplus/system-dust'), U = T.K.at('starfieldplus/universe'), system = T.g.systems[T.who.sun], n = planeOf(system.planets[T.who.planet]), w = 600, h = 324, told = [];
+    const l = Math.hypot(n[2], n[0]) || 1, a = [n[2] / l, 0, -n[0] / l], b = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]]; let haze = 0, band = Infinity;
+    for (const out of [0.2, 0.35, 0.6]) for (const way of ['up', 'along']) {
+      const dust = Du.newDust(), camera = U.newCamera(), d = way === 'up' ? n : b; camera.focal = 330; let sheet = null, s = [0, 0, 0];
+      const look = () => { const fine = Du.faintSheet(null, w, h), coarse = Du.faintSheet(null, w, h, 8); Du.dustInto(fine, coarse, dust, system, 52, camera, w, h, ...s, 0.03, 0xffffffff); sheet = coarse.any ? coarse : fine; };
+      look(); const p = a.map((v, i) => (v + n[i] * 0.02) * dust.far * out); s = p.map((v) => -v); [camera.x, camera.y, camera.z] = p; camera.yaw = Math.atan2(d[0], d[2]); camera.pitch = Math.asin(d[1]); U.aimCamera(camera);
+      dust.open = 1; for (let k = 0; k < 150; k += 1) look();
+      // (Lit: one cell in four has a dot, and more.)
+      const lit = sheet.r.filter((v) => v > 11 / 4).length / sheet.r.length, most = Math.max(...sheet.r);
+      if (way === 'up') haze = Math.max(haze, lit); else band = Math.min(band, most);
+      told.push(`${out} ${way}: ${(100 * lit).toFixed(0)} of 100 lit, ${(most / 11).toFixed(1)} steps`);
+    }
+    say(haze < 0.35 && band > 11 * 2, told.join('; '));
+  }
+  if (c === '7') {
+    const T = stand('middle', small); inGulf(T, 60, -Math.PI / 3);
+    // (Cell by cell where its line of sight goes: 60 degrees off and more; not round the sun one goes to. A star is a cell with four dark ones two off.)
+    const c3 = T.St.galaxyCameraOf(T.g), sun = T.spot(T.who.sun, -1); let all = 0, lit = 0, stars = 0;
+    for (let y = 2; y < T.h - 2; y += 1) for (let x = 2; x < T.w - 2; x += 1) {
+      const a = (x - T.w / 2) / c3.focal, b = (T.h / 2 - y) / c3.focal, up = (c3.fy + c3.ry * a + c3.uy * b) / Math.sqrt(1 + a * a + b * b);
+      if (Math.abs(up) < Math.sin(Math.PI / 3) || Math.hypot(x - sun.x, y - sun.y) < 45) continue;
+      all += 1; const i = y * T.w + x; if (most(T.pixels[i]) === 0) continue;
+      if ([-2, 2, -2 * T.w, 2 * T.w].filter((d) => most(T.pixels[i + d]) === 0).length >= 3) stars += 1; else lit += 1;
+    }
+    say(all > 5000 && lit / all < 0.05 && stars / all < 0.12, `of ${all} cells 60 degrees off the plane and more ${((100 * lit) / all).toFixed(1)} of 100 have light in them that is no star's, and ${((100 * stars) / all).toFixed(1)} a star's`);
+  }
+  if (c === '6') {
+    // Each case's world, then others of its system: come to by a click, and rolled out over the size where one drawing of it takes over from the other.
+    let worst = 0; const told = [];
+    for (const which of ['middle', 'old']) {
+      const T = stand(which, { ...small, w: 384, h: 216 }), { g, who } = T; T.N.dust = T.N.band = false; T.atSun(who.sun);
+      const list = [who.planet, ...g.systems[who.sun].planets.keys()].filter((p, i, a) => a.indexOf(p) === i && T.K.at('starfieldplus/terrain/index').terrainWorld(g.terrain, g.systems, who.sun, p) !== null).slice(0, 2);
+      for (const p of list) {
+        T.St.goTo(g, who.sun, T.gv(), p); for (let q = 0; q < 700 && g.visit.arrive < 1; q += 20) T.go(20, 10);
+        // (Near, far and near again: it turns meanwhile, and the far one is held against the two about it.)
+        const mean = {}, again = {};
+        for (const wide of [8, 3, 8.001]) {
+          for (let n = 0; n < 60 && Math.abs((T.spot(who.sun, p)?.r ?? 99) / wide - 1) > 0.02; n += 1) { const by = (T.spot(who.sun, p)?.r ?? 99) / wide; g.visit.zoom = g.visit.shown = g.visit.zoom * Math.max(0.5, Math.min(2, by)); T.go(2, 2); }
+          T.go(60, 2); const d = T.spot(who.sun, p); let n = 0; const s = [0, 0, 0];
+          for (let y = Math.floor(d.y - wide); y <= d.y + wide; y += 1) for (let x = Math.floor(d.x - wide); x <= d.x + wide; x += 1) { if (Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) > wide * 0.85) continue; const q = T.pixels[y * T.w + x]; if (most(q) < 60) continue; n += 1; s[0] += q & 255; s[1] += (q >>> 8) & 255; s[2] += (q >>> 16) & 255; }
+          (wide === 8.001 ? again : mean)[Math.round(wide)] = s.map((v) => v / Math.max(1, n));
+        }
+        mean[8] = mean[8].map((v, i) => (v + again[8][i]) / 2);
+        const off = Math.max(...mean[8].map((v, i) => Math.abs(v - mean[3][i]))); worst = Math.max(worst, off);
+        told.push(`${which} ${p}: ${mean[8].map(Math.round)} > ${mean[3].map(Math.round)}`);
+      }
+    }
+    say(worst < 12, `${worst.toFixed(0)} of 255 at the most; ${told.join('; ')}`);
+  }
+  if (c === '9') {
+    const T = stand('middle', { ...small, w: 600, h: 323 }), V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'); inGulf(T, 60);
+    const sheet = V.dustStands(T.w, T.h); if (sheet === null) return fail('no cloud was laid');
+    let under = 0, dim = 0; for (const q of sheet) if ((q & Ke.VEIL) !== 0) { under += 1; const l = most(q); if (l > 0 && l < 36) dim += 1; }
+    say(under > 200 && dim / under < Number(process.env.DIM || 0.1), `${dim} of ${under} cells under a cloud's dust have a faint light of their own`);
+  }
+  if (c === '10') {
+    const T = stand('middle', small), B = T.K.at('starfieldplus/sky-band'), H = T.K.at('starfieldplus/band-helper'), { g, who } = T; H.bandThread.start = null;
+    const field = g.portrait.skyField(g.age), a = g.systems[who.sun], b = g.systems.find((s) => Math.hypot(s.x - a.x, s.y - a.y, s.z - a.z) > field.radius * 0.1), band = B.newBand(), U = T.K.at('starfieldplus/universe'), camera = U.newCamera(), px = new Uint32Array(300 * 162);
+    camera.focal = 165; camera.yaw = Math.atan2(-a.x, -a.z); U.aimCamera(camera);
+    const light = () => { px.fill(0); const by = B.bandComes(band, false); for (const [sky, part] of B.skiesOf(band)) B.bandGrains(px, 300, 162, band, sky, camera, part * by, 0xffffffff, 0xffffffff, null, null, 0); let s = 0; for (const q of px) s += q & 255; return s / px.length; };
+    B.bandStep(band, field, a.x, a.y, a.z, true, g.age); let was = 0; for (let k = 0; k < 60; k += 1) was = light();
+    let least = Infinity, last = 0; for (let k = 0; k < 420; k += 1) { B.bandStep(band, field, b.x, b.y, b.z, false, g.age); last = light(); least = Math.min(least, last); }
+    say(band.wait === null && band.work === null && least > Math.min(was, last) * (2 / 3), `${was.toFixed(1)} before, ${last.toFixed(1)} after, never under ${least.toFixed(1)} (420 pictures; the page makes it by itself here, the slow way)`);
+  }
+  if (c === '11') {
+    const light = [], whole = [];
+    for (const near of [false, true]) {
+      const T = stand('middle', { ...small, near }), { g, who, St, Wh } = T, far = T.K.at('starfieldplus/faraway').farNow; let share = null; try { share = T.K.at('starfieldplus/sky-band').bandNow; } catch { /* none */ }
+      St.goTo(g, who.sun, T.gv()); for (let q = 0; q < 700 && g.visit.arrive < 1; q += 60) T.go(60, 60);
+      const s = g.systems[who.sun], stars = Wh.starsOf(g) / Wh.sunIn(g), zoom = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, T.gv()) / stars / St.ZOOM_SYSTEM) ** 0.42 * stars;
+      for (let k = 0; k < 30; k += 1) { Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z), pitch: -0.5 }); T.go(1, 6); }
+      T.point(null); let gulf = 0;
+      for (let roll = 0; roll < 40 && gulf < 8; roll += 1) { T.act('wheel-in'); T.go(18, 2); if (far.along > 0.02) { gulf += 1; if (near) whole.push(share.share); } }
+      // (Its area: a strip as high as a third of the picture, where the galaxy's plane crosses it: found by where the light is.)
+      const rows = Array.from({ length: T.h }, (_, y) => { let q = 0; for (let x = 0; x < T.w; x += 1) q += most(T.pixels[y * T.w + x]); return q / T.w; }), third = Math.floor(T.h / 3); let best = 0;
+      for (let y = 0; y + third < T.h; y += 1) best = Math.max(best, rows.slice(y, y + third).reduce((p, q) => p + q, 0) / third);
+      light.push(best);
+    }
+    say(whole[2] > 0.95 && light[1] > light[0] * 3, `how much of it is there, by the gulf's rolls: ${whole.map((v) => v.toFixed(2)).join(' ')}; its strip has ${(light[1] / light[0]).toFixed(1)} times the light it had`);
+  }
+  if (c === '15') {
+    // Every case, by the wheel from a fifth of the galaxy's radius off its sun to a two-hundredth.
+    const told = []; let good = true;
+    for (const which of (process.env.CASE || 'middle,old').split(',')) {
+      const T = stand(which, small), { g, who, St, Wh } = T; St.goTo(g, who.sun, T.gv()); for (let q = 0; q < 700 && g.visit.arrive < 1; q += 60) T.go(60, 60);
+      const s = g.systems[who.sun], R = g.portrait.radius, off = () => { const c3 = St.galaxyCameraOf(g); return Math.hypot(c3.x - s.x, c3.y - s.y, c3.z - s.z) / R; }, stars = Wh.starsOf(g) / Wh.sunIn(g);
+      let zoom = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, T.gv()) / stars / St.ZOOM_SYSTEM) ** 0.6 * stars; const lights = [], suns = [], far = T.K.at('starfieldplus/faraway').farNow, band = T.K.at('starfieldplus/sky-band').bandNow; let before = 0;
+      for (let k = 0; k < 40; k += 1) { Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z), pitch: -0.3 }); T.go(1, 6); if (k < 30) zoom *= Math.min(2, Math.max(0.5, 0.2 / off())); }
+      T.point(null);
+      for (let roll = 0; roll < 30 && off() > 0.005; roll += 1) {
+        if (roll > 0) T.act('wheel-in'); T.go(24, 2); let l = 0, a = 0; const p = T.spot(who.sun, -1);
+        for (const q of T.pixels) l += most(q); lights.push(l / T.pixels.length); if (far.along < 0.02) before = Math.max(before, band.share);
+        for (let y = -13; y <= 13; y += 1) for (let x = -13; x <= 13; x += 1) a += most(T.pixels[Math.round(p.y + y) * T.w + Math.round(p.x + x)] ?? 0); suns.push(a / 729);
+      }
+      const dark = Math.min(...lights) / Math.min(lights[0], lights[lights.length - 1]), sun = Math.min(...suns.map((v, i) => v / Math.max(...suns.slice(0, i + 1))));
+      good = good && dark > 0.7 && sun > 0.7 && before > 0.25;
+      told.push(`${which}: ${lights.map((v) => v.toFixed(0)).join(' ')} (darkest ${dark.toFixed(2)}); its sun ${suns.map((v) => v.toFixed(0)).join(' ')} (${sun.toFixed(2)}); of the band ${before.toFixed(2)} there before the gulf`);
+    }
+    say(good, told.join('; '));
+  }
+  if (c === '16') {
+    // At each of the places round the sun ahead: the first in the gulf at which another sun stands nearer the pointer than it does.
+    const T = stand('old', small), { g, who } = T, V = T.K.at('starfieldplus/state'); let asked = 0, away = 0, others = 0, went = 0; T.atSun(who.sun);
+    for (const zoom of [300, 200, 120, 60, 30]) for (let turn = 0; turn < 6; turn += 1) {
+      Object.assign(g.visit, { zoom, shown: zoom, yaw: turn * 1.05, pitch: -0.1 }); T.go(26, 1);
+      const p = T.spot(who.sun, -1), kept = { ...g.visit }; if (p === null) continue;
+      let near = null, clear = null; for (let k = 0; k < g.systems.length; k += 1) { if (k === who.sun || Number.isNaN(g.lastX[k]) || g.sb.how[k] !== 0 || !V.sunOn(g, k, Number(T.gv().systems))) continue; const d = Math.hypot(g.lastX[k] - p.x, g.lastY[k] - p.y); if (d > 3.5 && d < 9) near = k; if (d > 14 && d < 60 && g.lastX[k] > 9 && g.lastX[k] < T.w - 9 && g.lastY[k] > 9 && g.lastY[k] < T.h - 9) clear = k; }
+      const roll = (x, y) => { delete g.visit.pick; T.point({ x, y }); T.act('wheel-in'); const to = g.visit.system; g.visit = { ...kept }; T.go(2, 1); return to; };
+      if (near !== null) { const by = 4 / Math.hypot(g.lastX[near] - p.x, g.lastY[near] - p.y); asked += 1; if (roll(p.x + (g.lastX[near] - p.x) * by, p.y + (g.lastY[near] - p.y) * by) !== who.sun) away += 1; }
+      if (clear !== null) { others += 1; if (roll(g.lastX[clear], g.lastY[clear]) !== who.sun) went += 1; }
+    }
+    say(asked > 1 && away === 0 && others > 2 && went > others * 0.6, `with another sun close by, carried off ${away} of ${asked} times; pointing right at another, gone to it ${went} of ${others} times`);
+  }
+  if (c === '8') {
+    const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;
+    T.atSun(who.sun);
+    const light = () => { const l = {}; for (const on of [false, true]) { T.N.dust = on; T.draw(); let s = 0; if (!on) for (let n = 0; n < 40; n += 1) T.draw(); for (const q of T.pixels) s += (q & 255) + ((q >>> 8) & 255) + ((q >>> 16) & 255); l[on] = s / T.pixels.length; } return l.true - l.false; };
+    const shining = light(); let out = 0, dark = -1;
+    // (One whose sun is not lit yet, stood beside as one stands beside any.)
+    for (let k = 0; k < g.systems.length && dark < 0; k += 1) if (Sn.sunHere(g, k)?.state === 'unborn' && g.sb.how[k] === 0 && g.systems[k].planets.length > 2 && T.K.at('starfieldplus/state').sunOn(g, k, Number(T.gv().systems))) dark = k;
+    if (dark < 0) return fail('no system whose sun is out');
+    T.atSun(dark); out = light();
+    say(shining > 0.5 && Math.abs(out) < 0.3, `the dust adds ${shining.toFixed(2)} to a cell's light under a shining sun, ${out.toFixed(2)} under one that is out`);
+  }
+}
+function planeOf(p) { const [x, y, z] = [p.py * p.qz - p.pz * p.qy, p.pz * p.qx - p.px * p.qz, p.px * p.qy - p.py * p.qx], l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; }
+/** The site's backdrops without the near ways (the newest `main` in this branch), in a folder of its own; null once `main` has them. */
+function beforeTree() {
+  const { execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), root = path.join(__dirname, '..');
+  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1e9 }).trim();
+  const first = git('merge-base', 'HEAD', 'origin/main');
+  if (git('ls-tree', '--name-only', first, 'app/lib/backdrops/starfieldplus/near-ways.ts') !== '') return null;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'near-before-')); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+  const tar = path.join(dir, 'a.tar'); execFileSync('git', ['archive', '-o', tar, first, 'app/lib', 'app/theme/tokens.css'], { cwd: root }); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar);
+  return dir;
+}

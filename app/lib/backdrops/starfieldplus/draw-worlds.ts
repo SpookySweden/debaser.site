@@ -3,6 +3,10 @@ import { mix } from '../engine';
 import type { Values } from '../knobs';
 import { planetFrame, rollOf as poleRoll } from './turns';
 import { isBanded, skyAir } from './edits';
+import { nearly } from './near-ways';
+import { ownPart } from './own-ink';
+import { farCell } from './stages';
+import { farCells } from './draw-lists';
 import { BEACONS, DISC_FULL } from './beacons';
 import type { Companion } from '../cyclical/variety';
 import { nightShare } from '../seeing/looking';
@@ -131,7 +135,7 @@ export function drawWorlds({
     const length = Math.hypot(tx, ty, tz) || 1;
     // THE BLOOM: what its sun shines on takes a little of the sun's own colour (never its night).
     const hue = planetInk(k, p);
-    const plain = blooming ? mix(hue, sunCol, SUN_TINT + (itsSun === null ? 0 : 0.35 * itsSun.red)) : hue; // (a red sun lights nothing blue)
+    const plain = blooming ? mix(hue, sunCol, (SUN_TINT + (itsSun === null ? 0 : 0.35 * itsSun.red)) * (nearly('colour') ? 1 - ownPart(state, k, p) : 1)) : hue; // (a red sun lights nothing blue)
     const hot = skin > 0 ? scorched(skin, planet.a) : 0;
     const col = hot > 0 ? mix(plain, glowing, 0.8 * hot) : plain;
     s.kind[drawn] = 1;
@@ -148,6 +152,12 @@ export function drawWorlds({
     // SCALE STRETCH L1, the BEACON (OMEGA): a world too small to draw is one cell in its own ink, never its dim night side and
     // never under BEACON_FLOOR, so it never vanishes when small; it hands over to its disc as it grows (`beacons.ts`).
     if (BEACONS.on && state.features.omega && rad < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], rad, k * 16 + p + 1);
+    // (NEAR WAYS: in the system one is in, a world too small for a disc is a point of its own colour with a little cross: one finds it, and knows it again.)
+    if (k === visiting && near && rad < 1.6 && !terra && state.features.omega && nearly('dust')) {
+      const gx = Math.floor(where.sx), gy = Math.floor(where.sy), small = (1.6 - rad) / 1.6;
+      const side = mix(black, col, Math.min(1, 0.35 + small)), edge = mix(black, col, 0.55 * small), arm = mix(black, col, 0.4 * small);
+      for (const [dx, dy, ink] of [[-1, 0, side], [1, 0, side], [0, -1, side], [0, 1, side], [-1, -1, edge], [1, -1, edge], [-1, 1, edge], [1, 1, edge], [-2, 0, arm], [2, 0, arm], [0, -2, arm], [0, 2, arm]] as const) farCell(farCells, pixels, w, h, gx + dx, gy + dy, ink);
+    }
     if (away < LIMB_FROM) {
       // Close up its disc is drawn as if looked at straight on, so its sun is too: in the frame facing the planet, not the
       // camera's (which SKYLINE tips up). A sun just over its edge then lights the air along it.
