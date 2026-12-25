@@ -3,7 +3,8 @@
  * back from disk) and says of each long picture how long its thread ran, how long it was ready and got no processor (and who had them), and how long it waited, for what, and who ended the wait.
  *   node Temp/holdup/held.cjs [over=35] -- <command ...>
  * The command writes its pictures into the file named in HELD_FILE, one a line: {"from": ms since 1970, "to": ms, "own": ms of its thread's own processor time}. It only reads: the trace is switched on and off again, no
- * setting is changed. It needs administrator rights (it says so and ends) and leaves nothing behind.
+ * setting is changed. It needs administrator rights (it says so and ends) and leaves nothing behind; what a run left that was cut off, the next one clears away, and the trace stops by itself at 600 MB.
+ * The trace knows every program on the machine; it stays there and is deleted. Said by name are only Windows' own, browsers and ours; any other is "another program" (names=1: by name, only with the owner's word).
  */
 const { spawn, spawnSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const cut = process.argv.indexOf('--'), opt = Object.fromEntries(process.argv.slice(2, cut).map((a) => a.split('='))), command = process.argv.slice(cut + 1), OVER = Number(opt.over ?? 35);
@@ -12,14 +13,19 @@ const LOG = 'NT Kernel Logger', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hel
 const ask = (c, a) => { const r = spawnSync(c, a, { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }); return { ok: r.status === 0, said: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() }; };
 const end = (code) => { ask('logman', ['stop', LOG, '-ets']); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* a file still held: the system's own clearing takes it */ } process.exit(code); };
 const REASONS = ['Executive (the system, often the disk)', 'FreePage', 'PageIn (a page from disk)', 'PoolAllocation', 'DelayExecution (a sleep)', 'Suspended', 'UserRequest (an event or another thread)', 'Executive (the system, often the disk)', 'FreePage', 'PageIn (a page from disk)', 'PoolAllocation', 'DelayExecution (a sleep)', 'Suspended', 'UserRequest (an event or another thread)', 'EventPair', 'Queue (its next message)', 'LpcReceive', 'LpcReply (another program)', 'VirtualMemory', 'PageOut', 'Rendezvous', 'KeyedEvent (a lock)', 'Terminated', 'ProcessInSwap', 'CpuRateControl (held back by a limit)', 'CalloutStack', 'Kernel', 'Resource', 'PushLock (a lock in the system, often its memory)', 'Mutex', 'QuantumEnd', 'DispatchInt', 'Preempted', 'YieldExecution', 'FastMutex', 'GuardedMutex', 'Rundown', 'AlertByThreadId (a lock or Atomics.wait)', 'DeferredPreempt', 'PhysicalFault'];
+/** What may be said by name. */
+const OPEN = /^(node|chrome|msedge|msedgewebview2|firefox|System|Idle|Registry|MemCompression|MsMpEng|NisSrv|MpDefenderCoreService|dwm|csrss|smss|svchost|services|lsass|wininit|winlogon|explorer|conhost|audiodg|spoolsv|SearchIndexer|SearchHost|TiWorker|TrustedInstaller|WmiPrvSE|WMIADAP|CompatTelRunner|RuntimeBroker|sihost|taskhostw|dllhost|fontdrvhost|ntoskrnl|typeperf|logman|powershell|cmd|sshd|sshd-session|bash|git)(\.exe)?$/i;
 const middle = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * at))] ?? NaN;
 
 (async () => {
   console.log(`${os.cpus()[0].model.trim()}, ${os.cpus().length} processors, ${(os.freemem() / 1024 ** 3).toFixed(1)} of ${(os.totalmem() / 1024 ** 3).toFixed(1)} GB free; ${ask('powercfg', ['/getactivescheme']).said.replace(/^.*?\(/, '(')}; ${ask('powershell', ['-NoProfile', '-Command', "$b = Get-CimInstance Win32_Battery; if ($b) { \"battery $($b.EstimatedChargeRemaining)%, status $($b.BatteryStatus) (2: on mains)\" } else { 'no battery' }"]).said}`);
+  // What one of ours left that was cut off (its file lies in a folder held-*): switched off and cleared away. Anybody else's is let be.
+  if (/[\\/]held-\w+[\\/]k\.etl/i.test(ask('logman', ['query', LOG, '-ets']).said.replace(/\s*\n\s*/g, ''))) ask('logman', ['stop', LOG, '-ets']);
+  for (const old of fs.readdirSync(os.tmpdir())) if (/^held-\w{6}$/.test(old) && path.join(os.tmpdir(), old) !== dir && fs.existsSync(path.join(os.tmpdir(), old, 'k.etl'))) { try { fs.rmSync(path.join(os.tmpdir(), old), { recursive: true, force: true }); } catch { /* still held */ } }
   const running = ask('logman', ['query', LOG, '-ets']);
   if (running.ok) { console.log('NOTHING RAN: somebody else has the kernel trace on; it is left alone'); process.exit(3); }
   // process, thread, cswitch, dispatcher (who is made ready), hard page faults
-  const on = ask('logman', ['start', LOG, '-p', 'Windows Kernel Trace', '0x2813', '-o', etl, '-ets', '-bs', '1024', '-nb', '64', '320']);
+  const on = ask('logman', ['start', LOG, '-p', 'Windows Kernel Trace', '0x2813', '-o', etl, '-ets', '-bs', '1024', '-nb', '64', '320', '-max', '600']);
   if (!on.ok) { console.log(`NOTHING RAN: the trace could not be switched on (it needs administrator rights): ${on.said.slice(0, 300)}`); fs.rmSync(dir, { recursive: true, force: true }); process.exit(3); }
   for (const sign of ['SIGINT', 'SIGTERM']) process.on(sign, () => end(130));
   const perf = spawn('typeperf', ['\\Processor Information(_Total)\\% Processor Performance', '\\Memory\\Available MBytes', '\\Memory\\Pages Input/sec', '\\Processor Information(_Total)\\% Processor Time', '-si', '1'], { windowsHide: true }); let counted = ''; perf.stdout.on('data', (d) => { counted += d; }); perf.on('error', () => {});
@@ -39,12 +45,13 @@ const middle = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length -
     if (kind === 1) sw.push({ cpu, t, to: a, from: c, why: b.readInt8(o + 20), state: b.readInt8(o + 21), pri: b.readInt8(o + 22) }); else if (kind === 2) ready.push({ cpu, t, who: a }); else if (kind === 3) { if (a !== 0) procOf.set(c, a); } else if (kind === 4) faults.push({ t, tid: a });
   }
   sw.sort((x, y) => x.t - y.t); ready.sort((x, y) => x.t - y.t);
-  const called = (tid) => (tid === 0 ? 'Idle' : `${names.get(procOf.get(tid)) ?? `process ${procOf.get(tid) ?? '?'}`}${threadName.has(tid) ? ` "${threadName.get(tid)}"` : ''}`);
+  const called = (tid) => { if (tid === 0) return 'Idle'; const name = names.get(procOf.get(tid)); if (name === undefined || name === '?') return 'a program without a name'; if (opt.names !== '1' && !OPEN.test(name)) return 'another program'; return `${name}${threadName.has(tid) ? ` "${threadName.get(tid)}"` : ''}`; };
   // Every stretch a thread ran, by processor.
   const runs = new Map(), byCpu = new Map(), last = new Map();
   for (const s of sw) { const l = last.get(s.cpu); if (l !== undefined && l.tid !== 0) { const r = { tid: l.tid, cpu: s.cpu, from: l.t, to: s.t, why: s.why, state: s.state }; if (!runs.has(l.tid)) runs.set(l.tid, []); runs.get(l.tid).push(r); } if (l !== undefined) { if (!byCpu.has(s.cpu)) byCpu.set(s.cpu, []); byCpu.get(s.cpu).push({ tid: l.tid, from: l.t, to: s.t }); } last.set(s.cpu, { tid: s.to, t: s.t }); }
   const inside = (list, a, z, take) => { let [lo, hi] = [0, list.length]; while (lo < hi) { const m = (lo + hi) >> 1; if (list[m].to <= a) lo = m + 1; else hi = m; } for (; lo < list.length && list[lo].from < z; lo += 1) take(list[lo], Math.min(z, list[lo].to) - Math.max(a, list[lo].from)); };
   // The pictures' thread: of all that ran, the one whose time in them comes nearest to what they say of their own.
+  // (Windows counts a process's time in steps of 15.6 ms: one picture's own number says little, their sum is right.)
   const known = pics.filter((q) => q.own !== undefined && q.own !== null), want = known.reduce((s, q) => s + q.own, 0); let me = null;
   for (const [tid, list] of runs) { if (!/^node\.exe|chrome|msedge/i.test(names.get(procOf.get(tid)) ?? '')) continue; let sum = 0; for (const q of known) inside(list, q.from, q.to, (_, ms) => { sum += ms; }); const off = Math.abs(sum - want); if (sum > 0 && (me === null || off < me.off)) me = { tid, off, sum }; }
   if (me === null) { console.log('the pictures\' thread is not in the trace'); end(1); }
