@@ -25,6 +25,10 @@ import { lightVolume, type NebulaKind, type Volume } from './volume';
 import { airing, KNOTS, SOFT_KNOTS } from './air';
 import { eyeWithin, joined, paint, paintDeep, firesIn, wearOf, type Fires, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
 
+/** Every picture of one build, whichever way it was painted: the first time one of another came, the browser threw away the quick code it had made for laying them (`docs/lanes/nebula-near/FEEDBACK.md`, 18:54Z). */
+const oneBuild = (t: Tile, worn: Tile['worn']): Tile => ({
+  nx: t.nx, ny: t.ny, nz: t.nz, rx: t.rx, ry: t.ry, rz: t.rz, ux: t.ux, uy: t.uy, uz: t.uz, plane: t.plane, left: t.left, low: t.low, wide: t.wide, high: t.high, w: t.w, h: t.h, under: t.under, over: t.over, near: t.near, kw: t.kw, kh: t.kh, much: t.much, deep: t.deep, burns: t.burns, worn,
+});
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
 /** One cloud of a look: its block, its age, which of its suns burn, and where it is looked at from (in its own places). */
@@ -136,7 +140,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   /** ...and with it how worn it will be from so far off, for the page asks that of it in the first picture it is there (`kept.ts` `wornBy`). Only of what is met by the law. */
   const withWear = (tiles: Tile[], { law, fires, parts }: Extract<ToHelper, { type: 'look' }>): Tile[] => {
     const size = parts[parts.length - 1]?.size ?? 1;
-    return law === undefined || fires !== undefined || tiles.length === 0 ? tiles : [{ ...tiles[0], worn: { size, by: wearOf(tiles, size) } }, ...tiles.slice(1)];
+    return law === undefined || fires !== undefined || tiles.length === 0 ? tiles : tiles.map((t, n) => oneBuild(t, n === 0 ? { size, by: wearOf(tiles, size) } : undefined));
   };
   /** A patient look, row by row. (Another look in between may have lit the same block for another age: then it is lit again before the next row.) */
   function* patiently(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
