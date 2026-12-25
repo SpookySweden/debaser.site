@@ -21,14 +21,15 @@ const PLANTS = {
   beat: [LAW, '  if (gaps.length === 0) return LAW.beat;', '  if (gaps.length >= 0) return LAW.beat;', '1:suns'],
   stops: [LAW, "Math.max(it.size, 1e-6), LAW.over, most);", "Math.max(it.size, 1e-6), LAW.over, most); it.plan.v = 0;", '1:web'],
   seam: [VISIT, '(glidePace(visit) * distance) / (distance - radius)', '0', '1:seam'],
-  short: [LAW, '  if (t >= p.ends) return { x: p.goal, v: 0 };', '  if (t >= p.ends) return { x: p.x + (p.goal - p.x) * 0.99, v: 0 };', '2:suns'],
+  short: ['cyclical/sim.ts', 'const z = Math.exp(by ?? lz', 'const z = Math.exp(by !== null ? by * 0.999 : lz', '2:web'],
+  past: [LAW, '  let { ends } = it.plan, now = at(it.plan, CLOCK.now);', '  let { ends } = it.plan, now = at(it.plan, CLOCK.now); if (now.v > 0) now.x += 2;', '8:law'],
   lost: [VISIT, 'c.lhAim = Math.max(Math.log(c.floor), c.lh -', 'c.lhAim = Math.max(Math.log(c.floor), c.lh - 0 *', '2:seam'],
   dropped: [GROUND, "    if (EVEN_WHEEL.on && (terrain.over ?? 0) > 0) {", "    if (EVEN_WHEEL.on && (terrain.over ?? 0) > 1e9) {", '2:seam'],
   waits: [LAW, '  const s = Math.max(0, t - p.t), left', '  const s = Math.max(0, t - p.t - 0.05), left', '3:web'],
   long: [LAW, '  over: 0.59,', '  over: 0.7,', '3:web'],
   pictures: [LAW, '  CLOCK.now += CLOCK.told === null ? 1 / 60 : CLOCK.step;', '  CLOCK.now += 1 / 60;', '4:suns'],
   moment: [LAW, '  HAND.next = ms / 1000;\n', '', '4:web'],
-  jerk: [LAW, "const sets = v * way < 0 ? LAW.turns : LAW.sets,", "const sets = v * way < 0 ? 0.01 : LAW.sets,", '5:suns'],
+  jerk: [LAW, 'sets = v * (goal - x) < 0 ? LAW.turns', 'sets = v * (goal - x) < 0 ? 0.01', '5:suns'],
   leap: [LAW, '1.9 * CLOCK.usual, Math.min(gone, 1.75 * CLOCK.usual) + 0.15 * CLOCK.usual', 'Infinity', '6:suns'],
   dead: [VISIT, "glideFlies(visit, Math.log(was / now) * 60, MOST_ZOOM * 60);", '', '7:flight'],
   seen: ['cyclical/sim.ts', "glideSeen(root, 'near', lz, Math.log(z), lt);", "glideSeen(root, 'near', lz, lz, lt);", '7:web'],
@@ -71,6 +72,7 @@ const test = {
         const first = list.find((q) => q.stage === 'ground')?.t ?? 0; // (Over the ground a roll is another share: the pace it comes with goes over into that one's.)
         const P = on.filter((q) => part === null || (q.stage === part && (part === 'world' || q.t > first + 0.35))).map((q) => Math.abs(q.pace)), mean = P.reduce((x, y) => x + y, 0) / P.length;
         assert.ok(P.length > (seam ? 5 : 60), `1 ${stage}: there is something to measure (${P.length})`);
+        assert.ok(mean > 0.5, `1 ${stage}: the eye goes at all`);
         const [least, most] = [Math.min(...P) / mean, Math.max(...P) / mean];
         said.push(least, most);
         assert.ok(least >= 0.8 && most <= 1.25, `1 ${stage}${part ? ` (${part})` : ''} ${way}, ${a} rolls a second: the pace goes from ${(100 * least).toFixed(0)} to ${(100 * most).toFixed(0)} of 100 of its mean`);
@@ -160,7 +162,7 @@ const test = {
   7(what) {
     const me = at(what === 'web' ? 'web' : 'suns'), deep = () => Math.log(what === 'web' ? me.cosmos.root.cam.z : 1 / me.dist()) / K.ONE;
     let act;
-    if (what === 'web') { const { w, h } = me.env; me.click(w / 2, h / 2); me.picture(); me.picture(); me.up(); act = 'wheel-in'; }
+    if (what === 'web') { const { w, h } = me.env; me.click(w / 2, h / 2); me.picture(); me.picture(); me.up(); act = 'zoom-in'; } // (The + key: a roll of the wheel there goes in to the galaxy clicked, which is a flight still.)
     else {
       // To another sun by a click's flight: how far off it is, is read where the eye stands.
       const g = me.state.galaxy, W = me.L('starfieldplus/whereabouts.ts'), out = { x: 0, y: 0, z: 0 };
@@ -179,6 +181,22 @@ const test = {
     say(`ok 7  ${what}: a roll in the middle of a click's flight: ${paces[rolled].toFixed(2)} rolls a second before it, ${paces[rolled + 1].toFixed(2)} in the next picture`);
   },
   8(stage) {
+    if (stage === 'law') {
+      // The law by itself, asked anything at all: a number always, never past where it was sent by a roll the same way, and there at the end.
+      const W = require('./no-hitch/kit.cjs').loader(K.ROOT, PLANT === null ? [] : [PLANTS[PLANT].slice(0, 3)])(LAW), dice = (() => { let s = 9; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); })();
+      put += PLANT === null ? 0 : 1;
+      W.EVEN_WHEEL.on = true;
+      for (let n = 0; n < 400; n += 1) {
+        const who = {}; let x = 0, goal = 0, inward = dice() < 0.5, still = dice() < 0.3;
+        for (let k = 0; k < 260; k += 1) {
+          if (k < 160 && dice() < 0.12) { if (!still && dice() < 0.2) inward = !inward; W.wheelHeard(inward ? 'wheel-in' : 'wheel-out'); goal = Math.max(-3, Math.min(3, goal + (inward ? 1 : -1) * (dice() < 0.1 ? 0 : dice()))); if (dice() < 0.05) goal = x; }
+          W.wheelStep(); const to = W.glide(who, 'near', x, goal, dice() < 0.1 ? 4 : Infinity);
+          if (to !== null) x = to; assert.ok(Number.isFinite(x) && Math.abs(x) < 3.5, `8 the law gives ${x}`);
+        }
+        near(x, goal, 1e-6, '8 the law, asked anything: it ends where it was sent');
+      }
+      say('ok 8  the law by itself: 400 hands at random, each ends where it was sent'); return;
+    }
     const me = at(stage), W = me.L(LAW), who = () => (stage === 'web' ? me.cosmos.root : stage === 'ground' ? me.state.galaxy.visit.terrain.c : me.state.galaxy.visit);
     for (const n of [1, 2, 3]) { me.act('wheel-in'); for (let k = 0; k < 14; k += 1) me.picture(); void n; }
     const told = W.glideEnds(who()), soon = W.glideAt(who(), 0.1), u = () => K.read(me).u * K.ONE;
@@ -205,7 +223,7 @@ const test = {
     say(`ok 9  ${stage}: off, in and out: ${now.length} pictures, ${new Set(now).size} different ones among them, are ${base}'s, cell for cell`);
   },
 };
-const PARTS = { 1: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 2: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 3: ['web', 'suns', 'ground'], 4: ['web', 'suns', 'ground'], 5: ['web', 'suns', 'ground'], 6: ['suns', 'ground'], 7: ['web', 'flight'], 8: ['suns', 'ground'], 9: ['web', 'door', 'suns', 'way', 'ground'] };
+const PARTS = { 1: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 2: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 3: ['web', 'suns', 'ground'], 4: ['web', 'suns', 'ground'], 5: ['web', 'suns', 'ground'], 6: ['suns', 'ground'], 7: ['web', 'flight'], 8: ['suns', 'ground', 'law'], 9: ['web', 'door', 'suns', 'way', 'ground'] };
 
 const run = (args) => new Promise((done) => { const p = spawn(process.execPath, [__filename, ...args, ...(opt('--base') === null ? [] : ['--base', opt('--base')])]); let said = ''; p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
 async function all(jobs, each) { const left = [...jobs]; await Promise.all(Array.from({ length: Math.min(4, left.length) }, async () => { while (left.length > 0) { const job = left.shift(); await each(job); } })); }

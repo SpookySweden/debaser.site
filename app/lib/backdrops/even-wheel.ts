@@ -114,7 +114,10 @@ function planned(t: number, x: number, v: number, goal: number, size: number | n
   const rests = Math.min(LAW.rests, (LAW.over - T) / (1 - STILL_GOING)), late = (1 - STILL_GOING) * rests;
   const ramps = (sets + rests) / 2, togo = Math.abs(way) - (to * v * sets) / 2;
   // It would be past it before it had slowed down: straight to rest, just there.
-  if (togo <= 0) return { t, x, v, sets: (2 * way) / v, level: 0, rests: 0, ends: t + (2 * way) / v, goal };
+  if (togo <= 0) {
+    const soon = v === 0 ? 0 : (2 * way) / v;
+    return { t, x, v, sets: soon, level: 0, rests: 0, ends: t + soon, goal };
+  }
   // A roll: at the hand's pace; handed on: at the pace it has. The next roll must find it going, and it ends in time.
   const wanted = togo / Math.max(1e-9, size === null ? to * v : size / T) + ramps, next = size === null ? HAND.at + T - t : T;
   const long = Math.max(sets + rests, togo / most + ramps, next + late, Math.min(size === null ? within : LAW.over, wanted));
@@ -169,8 +172,15 @@ export function glide(who: object, kind: Kind, x: number, goal: number, most = I
   if (it.plan === null) {
     return x === goal ? x : null;
   }
-  const { ends } = it.plan, now = at(it.plan, CLOCK.now);
+  let { ends } = it.plan, now = at(it.plan, CLOCK.now);
   if (CLOCK.now >= ends) it.plan = null;
+  // (No faster than may be just here, whatever was planned where it might go faster: the rest of the way takes longer.)
+  if (Math.abs(now.x - x) > most * gone * 1.0001 + 1e-9) {
+    const v = Math.sign(now.x - x) * most;
+    now = { x: x + v * gone, v };
+    it.plan = planned(CLOCK.now, now.x, v, goal, null, Math.max(0.2, ends - CLOCK.now), most);
+    ({ ends } = it.plan);
+  }
   [it.x, it.v] = [now.x, now.v];
   Object.assign(LAST, { kind, v: now.v, size: it.size, on: CLOCK.now, ends });
   CLOCK.ends = Math.max(CLOCK.ends, ends);

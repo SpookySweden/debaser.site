@@ -23,7 +23,7 @@ import { inGulf } from './long-roll';
 import { nearly } from './near-ways';
 import { flyToWorld, standOnWay, turnOnWay, wayTurns } from './world-way';
 import {
-  NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, orbitAt, projectNear,
+  NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, galaxyCamera, orbitAt, projectNear,
   rulerAt, stretched, turnToward, visitAt, visitTarget,
 } from './whereabouts';
 
@@ -70,7 +70,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). In OMEGA (M1,
   // SCALE-STRETCH section 7): one easing of the zoom's logarithm with no overshoot, as the cosmos's own web follows its wheel,
   // and never more than MOST_ZOOM a frame however hard the wheel is flung (the rest follows on).
-  if (state.features.omega) easeZoom(visit, env.still === true, state.portrait === null || visit.planet >= 0 ? 0 : settled(state.outer.p));
+  if (state.features.omega) easeZoom(visit, env.still === true, state.portrait === null || visit.planet >= 0 ? 0 : settled(state.outer.p), EVEN_WHEEL.on ? pastHeart(state, visit) : Infinity);
   else springStep(visit, env.still === true);
   const target = visitTarget(state, visit, visitAt);
   camera.focal = Math.max(state.w, state.h) * 0.55;
@@ -249,8 +249,18 @@ const ROAD_EASE = 1 - Math.sqrt(0.7);
 const MOST_ZOOM = Math.log(1.2);
 /** ...and in one of the near ways' long rolls. */
 const CALM = 0.04;
+/**
+ * EVEN WHEEL: flung on past a galaxy's middle to something beyond it, its many rolls lie ahead yet, short ones beside the middle and long ones after (`stepOf` in `cyclical/road.ts`): one pace over all of them would go by the middle in a picture.
+ * So no step brings the middle nearer by more than HEART_STEP: how many times nearer the middle is than what is followed.
+ */
+const HEART_STEP = 0.09;
+function pastHeart(state: StarState, visit: Visit): number {
+  if (state.portrait === null || visit.planet >= 0 || visit.heart !== undefined) return Infinity;
+  const at = galaxyCamera(state), to = visitTarget(state, visit, visitAt), c = state.camera;
+  return Math.hypot(at.x, at.y, at.z) / Math.max(1e-9, Math.hypot(to.x - c.x, to.y - c.y, to.z - c.z) / state.ruler.g);
+}
 /** `out`: how far the view has settled to the galaxy's far end, 0 to 1: the pace goes to the web's with it (`ROLL_PACE`). */
-function easeZoom(visit: Visit, still: boolean, out: number): void {
+function easeZoom(visit: Visit, still: boolean, out: number, slow = Infinity): void {
   visit.swing = 0;
   if (still || !(visit.shown > 0)) {
     visit.shown = visit.zoom;
@@ -265,7 +275,7 @@ function easeZoom(visit: Visit, still: boolean, out: number): void {
   const top = long ? CALM : MOST_ZOOM;
   const most = top + (ROLL_PACE - top) * out;
   // (EVEN WHEEL: by the one law, where the wheel sent it.)
-  const by = EVEN_WHEEL.on ? glide(visit, 'near', -now, -goal, most * 60) : null;
+  const by = EVEN_WHEEL.on ? glide(visit, 'near', -now, -goal, Math.min(most, HEART_STEP * slow) * 60) : null;
   visit.shown = by === null ? Math.exp(now + Math.max(-most, Math.min(most, next - now))) : by === -goal ? visit.zoom : Math.exp(-by);
   if (EVEN_WHEEL.on && by === null) glideSeen(visit, 'near', -now, -Math.log(visit.shown), -goal);
 }

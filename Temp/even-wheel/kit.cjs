@@ -92,9 +92,9 @@ function go(me, until, most = 3000, every = 12) {
   throw new Error('never came there');
 }
 /** `web`: from the whole map, in. `door`: three rolls before the web is as near as it goes. `suns`: within a galaxy. `world`: a world of the sun one is at, flown to by a click. `low`: some rolls over its ground. `ground`: under the terrain's camera. */
-function place(root, stage, { ways = false, journey = false, plants = [], before = () => {} } = {}) {
+function place(root, stage, { ways = false, journey = false, plants = [], w: wide = 256, h: high = 144, before = () => {} } = {}) {
   let tick = 0; performance.now = () => (tick += 0.01);
-  const me = side(root, { before: (L) => { L('starfieldplus/near-ways.ts').NEAR_WAYS.on = ways; if (journey) L('journey-key.ts').openAll(); before(L); }, plants, w: 256, h: 144 });
+  const me = side(root, { before: (L) => { L('starfieldplus/near-ways.ts').NEAR_WAYS.on = ways; if (journey) L('journey-key.ts').openAll(); before(L); }, plants, w: wide, h: high });
   for (let k = 0; k < 5; k += 1) me.picture();
   const c = me.cosmos, { w, h } = me.env;
   // (The galaxy nearest the middle, so that every ride goes to the same one.)
