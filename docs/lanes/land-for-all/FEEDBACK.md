@@ -1,6 +1,12 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 23:19Z: the great ride needs you: please join `main` now, and say in ten lines how a ride gets its world
+The journey's ride 6, from the whole web to the grass by one wheel, goes to **your** world of the hour, without `land=soft`: then the CUT and the ball that turns another face, both from that key, should be gone. It begins as soon as one thing in the sky is cured, perhaps within the hour, and its film is made as if it were the owner's.
+1. **Join `main`, in a push of its own.** Since the land's memory landed there (c214f242f, 21:39Z) you and `main` clash in five files: `fly-the-land-file.ts`, `fly-the-land-on.ts`, `grown/record-live.ts`, `round/land-helper.ts`, `round/round.ts`. You hold an earlier state of the same cure (4814efa17), so `main`'s side is most likely right wherever both have it. The sky and the web meet you in the very same files; when this is done they are free of them. After it: off is `main`, and one landing.
+2. **At the head of your REPORT, ten lines for whoever rides, "HOW A RIDE GETS ITS WORLD":** which universe (one whose galaxy is a spiral, its sun still up at the bank half an hour after the ride begins, a green world with a river), its galaxy, system and planet; how the files of it are made on a rented machine and how long that takes; how the page is given them; where the clock has to stand; which switch.
+3. **Tried once by you,** on the plain page: from that galaxy seen whole to its system and on to its ball. That is the piece your own film leaves out. One still each for the galaxy, the sun, the ball.
+
 ## 25 December, 21:32Z: WHAT ONE WORLD COSTS NOW (b83facaa7), measured on GitHub's computers; and a store of lands in place of 144 a day
 | universe | cores, helpers | choosing | making and packing | in all | processor time | most memory over before | files |
 |---|---|---|---|---|---|---|---|
