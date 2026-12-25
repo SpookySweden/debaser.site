@@ -176,6 +176,8 @@ function level(skin: Skin, l: number, x: number, y: number, room: number): numbe
 export const topOf = (ice: number): number => -0.2 + (ice / 255) * 0.42;
 export const bodyOf = (ice: number, low: number): number => (ice - 96 + (140 - low) * 1.15) / 70;
 
+/** How far a head's swellings can stand out over its round, squared; and how far that is from its middle, in its own widths. (Asked less far, a head that swells there ended in a straight edge.) */
+const MOST_ROUGH = 0.68, STANDS = 1.297;
 /** The heads round one now: how far, which way (in columns), how wide, how high, how flat, and what they are made of. */
 const MOST = 9000;
 const pFar = new Float32Array(MOST), pWay = new Float32Array(MOST), pWide = new Float32Array(MOST), pHigh = new Float32Array(MOST), pFlat = new Float32Array(MOST), pHalf = new Float32Array(MOST), pSeed = new Float32Array(MOST);
@@ -200,7 +202,7 @@ function gather(s: NearSight, from: number, to: number): void {
     if (r < 0.05 || heads >= MOST) return;
     let way = Math.atan2(e, n) * perTurn - mid;
     way -= Math.round(way / round) * round;
-    const wide = far > r ? Math.asin(Math.min(1, (r * 1.2) / far)) * perTurn : round / 2;
+    const wide = far > r ? Math.asin(Math.min(1, (r * STANDS) / far)) * perTurn : round / 2;
     if (Math.abs(way) - wide > half) return;
     const p = heads;
     heads += 1;
@@ -345,6 +347,24 @@ const near = new Float32Array(2600), back = new Float32Array(2600), who = new In
 const STEP_LIGHT = Float64Array.from({ length: TONES + 3 }, (_, n) => Math.min(1, n / TONES) ** 2 * 255);
 const THIN = Float32Array.from({ length: 1282 }, (_, n) => Math.exp(-((n / 256) ** 1.3)));
 const thinned = (x: number): number => (x <= 0 ? 1 : x >= 5 ? 0 : THIN[(x * 256 + 0.5) | 0]);
+/** So many of its own widths off, at the most, a head is met truly. */
+const UNDERFOOT = 2;
+function underfoot(p: number, a: number, u: number, z: number, seed: number, tile: Uint8Array, heaped: Uint8Array, col: number): void {
+  const { focal } = seen, r = pWide[p], flat = 1 / (pFlat[p] * pFlat[p]), soft = pKind[p] === 5 ? 1.5 : 0.24, tu = ((u * 46 + 512) | 0) + (seed & 255), across = u * u * r * r, per = 1 / (r * pFlat[p]);
+  for (let row = rowA; row < rowB; row += 1) {
+    const slope = (UP * focal - row - 0.5) / focal, A = 1 + slope * slope * flat, half = (a + slope * z * flat) / A, deepest = half * half - (a * a + across + z * z * flat - r * r * (1 + MOST_ROUGH)) / A;
+    // (Even with its highest swellings the line goes by it.)
+    if (deepest <= 0) continue;
+    const at = half - Math.sqrt(deepest) * 0.8;
+    let v = (slope * at - z) * per;
+    const q = ((((v * 46 + 512 + (seed >> 8)) | 0) & 255) << 8) | (tu & 255), rough = (tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034, meets = deepest + (r * r * (rough - MOST_ROUGH)) / A;
+    if (meets <= 0 || (meets * A) / (r * r) < soft * FRAY[((row * 7 + col * 3) & 7) * 8 + ((col * 5 + row) & 7)]) continue;
+    const deep = half - Math.sqrt(meets);
+    if (deep <= 0.02) continue;
+    v = (slope * deep - z) * per;
+    if (deep >= near[row]) { if (deep < back[row]) back[row] = deep; } else { back[row] = near[row]; near[row] = deep; who[row] = p; side[row] = u; over[row] = v; }
+  }
+}
 /** One column of the stretch: the nearest head at each cell, then how each is lit. */
 export function column(at: number): void {
   const s = seen, { look, ink, focal, height } = s, { step, low, light, part } = into, out = into.ink, top = rowA, tall = rowB, round = ringRound(focal);
@@ -354,10 +374,12 @@ export function column(at: number): void {
   for (let link = first[at]; link >= 0; link = chain[link]) {
     const p = owner[link], r = pWide[p], turn = ((pWay[p] - col - Math.round((pWay[p] - col) / round) * round) / round) * Math.PI * 2;
     const far = pFar[p] * Math.cos(turn), aside = -pFar[p] * Math.sin(turn);
-    if (far <= 0.02) continue;
     const u = aside / r, z = pHigh[p] - camera - (pFar[p] * pFar[p] * DEEP) / 2, thin = pFlat[p], k = focal / far, seed = (pSeed[p] * 60000) | 0;
-    if (u > 1.2 || u < -1.2) continue;
-    const reach = r * thin * 1.16;
+    if (u > STANDS || u < -STANDS) continue;
+    // (Right over one or under one's feet: there it is no disc set up before the eye, which ended in a straight upright edge where the disc went by; it is met where the line meets it.)
+    if (pFar[p] < r * UNDERFOOT) { underfoot(p, far, u, z, seed, tile, heaped, col); continue; }
+    if (far <= 0.02) continue;
+    const reach = r * thin * STANDS;
     let r0 = Math.ceil(UP * focal - (z + reach) * k - 0.5), r1 = Math.ceil(UP * focal - (z - reach) * k - 0.5);
     if (r0 < top) r0 = top;
     if (r1 > tall) r1 = tall;

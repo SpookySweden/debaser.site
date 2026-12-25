@@ -96,6 +96,8 @@ export function tendRing(s: NearSight, v: InView): void {
   for (const job of arrived.splice(0)) LAG[job.depth] += (now - job.asked - LAG[job.depth]) * 0.2;
   [RING.lag] = LAG;
   if (shown !== null && (shown.ring.of !== s.skin || shown.light.focal !== s.focal)) { shown = null; forget(); last = null; }
+  // (Left long ago, or by a leap: it says nothing of this place.)
+  if (shown !== null && goneBy(s, s.height, s.x, s.y, shown.ring.height, shown.ring.x, shown.ring.y) > 90) { give(shown); shown = null; }
   // Of those that are here the one seen from nearest to this very place and moment; what was asked for before it goes.
   let best = shown, least = Infinity;
   for (const job of shown === null ? here : [shown, ...here]) { const off = goneBy(s, s.height, s.x, s.y, job.ring.height, job.ring.x, job.ring.y) + Math.abs(job.at - now) * 0.2; if (off <= least) [best, least] = [job, off]; }
