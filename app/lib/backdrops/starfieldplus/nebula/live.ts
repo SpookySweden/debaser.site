@@ -82,7 +82,7 @@ const ROUND = 1.32;
 const LET_GO = 1.42;
 /** ...or, while its own picture is not up yet, no farther than this: from there on the sky as it was within it is cut off at straight edges and full of holes, and no cloud at all is less wrong till its own comes. (Nor for one behind you.) */
 const HOLDS_ON = 1.5;
-/** THE WAY OUT: from `LEAVE` of a cloud's size its own picture from outside is asked for before all else, looked at from `LEAD` of it on your way; the sky round you lets the cloud go once that stands ready, from `OUTER` on; turned back by `BACK_IN`, it is taken in again. */
+/** THE WAY OUT: from `LEAVE` of a cloud's size its own picture from outside is asked for before all else, looked at from `LEAD` of it on your way; the sky round you lets the cloud go once that stands ready, from `TOO` on (from `OUTER` till 2026-12-25: a sky no longer bent out after you is too unlike it by then, and the light jumped); turned back by `BACK_IN`, it is taken in again. */
 const LEAVE = 0.72;
 const LEAD = 1.1;
 const OUTER = 0.98;
@@ -471,13 +471,13 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     c.ahead = Math.acos(Math.max(-1, Math.min(1, (x * camera.fx + y * camera.fy + z * camera.fz) / Math.max(1e-9, off)))) < now.cone + (c.off <= 1.02 ? Math.PI : Math.asin(1 / c.off));
   }
   // Those you are in and among are one sky round you, the farthest first; one that has just been left stays in it till it has a picture of its own again.
-  // (Going out, a cloud is let go of by the sky round you as soon as its own picture stands ready, from `OUTER` of its size: what was behind you comes before you there, and only that one has it. Turned back by `BACK_IN`, it is taken in again.)
+  // (Going out, a cloud is let go of by the sky round you as soon as its own picture stands ready, from `TOO` of its size: what was behind you comes before you there, and only that one has it. Turned back by `BACK_IN`, it is taken in again.)
   for (const [name, c] of clouds) {
     const most = gone.get(name);
     if (most !== undefined) {
       if (c.off < most - BACK_IN || c.view.shown === null) gone.delete(name);
       else gone.set(name, Math.max(most, c.off));
-    } else if (c.off >= (gone.size > 0 ? TOO : OUTER) && c.off > (offs.get(name) ?? c.off) + 1e-6 && c.view.shown !== null && c.view.risen >= 1 && round.members.includes(c)) gone.set(name, c.off);
+    } else if (c.off >= TOO && c.off > (offs.get(name) ?? c.off) + 1e-6 && c.view.shown !== null && c.view.risen >= 1 && round.members.includes(c)) gone.set(name, c.off);
   }
   // (Clouds lie into each other: coming into one with another just behind it, both are looked at together. The second was else still a flat sheet from outside when you stood in it, and you saw where the sheet ends.)
   const fast = Math.hypot(speed.x, speed.y, speed.z);
@@ -797,7 +797,9 @@ function homeReady(now: Now, any = false): Shot | null {
   const least = held.home.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
   return Math.hypot(a.x - x, a.y - y, a.z - z) < 0.05 * least && a.word === wordOf(held.home, now) && (Math.abs(a.tick - now.tick) <= OLD || (any && held.home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark'))) ? a : null;
 }
-/** THE SKY ROUND YOUR STAR IS ANOTHER ONE KEPT READY: made while you stand off, it is up the moment you come into the cloud, however slow the machine, and is no work in the roll. */
+/** How near your star you are when the sky made for it is taken (sizes of the smallest cloud round it): from farther off it is another sky than yours, and bent to where you are it ran like wax (till 2026-12-25 it was up as soon as you were past the cloud's skin). */
+const AT_HOME = 0.6;
+/** THE SKY ROUND YOUR STAR IS ANOTHER ONE KEPT READY: made while you stand off, it is up as soon as you are near enough to your star, however slow the machine, and is no work in the roll. */
 function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   if (held === null) return;
   const { home } = held;
@@ -806,14 +808,20 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   const ready = homeReady(now, true);
   // (At rest by your star, the one you stand in is that one, for when you come again.)
   if (has && round.shown !== null && !home.asked && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && homeReady(now) === null) home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
-  else if (!has && ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && c.off < OUTER)) newer(round, ready);
+  else if (ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && c.off < OUTER)) {
+    // (Nor another place's kept up when you are nearer to this one.)
+    const least = round.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
+    const far = (s: Shot): number => Math.hypot(s.x - now.camera.x, s.y - now.camera.y, s.z - now.camera.z) / least;
+    const from = far(ready);
+    if (from < AT_HOME && (!has || (round.shown !== null && round.shown.a !== ready && far(round.shown.a) > from + 0.15))) newer(round, ready);
+  }
 }
 /** The looks wanted most, asked for. */
 function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: Now): void {
   const offs = held?.offs ?? new Map<string, number>();
   // (Those you are on your way out of: their own pictures from outside before all else, or the sky round you, growing old, would stay up till they come.)
   // (Not one your star is in while you come nearer to that: past its middle you are coming still.)
-  const leaving = (c: Cloud): boolean => !(held?.nears === true && rolling(now) && holdsGoal(c)) && c.view.here && c.off > (offs.get(c.stood.name) ?? c.off) + 1e-6 && round.members.includes(c) && c.off >= Math.min(LEAVE, Math.max(SOONEST, OUTER - outward(c) * Math.max(round.took, c.view.took) * TILL));
+  const leaving = (c: Cloud): boolean => !(held?.nears === true && rolling(now) && holdsGoal(c)) && c.view.here && c.off > (offs.get(c.stood.name) ?? c.off) + 1e-6 && round.members.includes(c) && c.off >= Math.min(LEAVE, Math.max(SOONEST, TOO - outward(c) * Math.max(round.took, c.view.took) * TILL));
   const left = clouds.filter(leaving);
   const all = left.length > 0 && left.length === round.members.length;
   for (const c of clouds) offs.set(c.stood.name, c.off);
@@ -822,7 +830,7 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
     for (const { view } of left) if (thread.looks() < ASKED && view.shown === null && !view.asked) lookAt(view, false, thread, now, NEAR);
     // (Of the one round your star, if it was not ready as you set off: as you set off, and not once you are there. The same one piece of work, and in time.)
     if (FIRST_SKY && held !== null && held.nears && !round.here && !held.home.asked && thread.looks() < ASKED && homeReady(now) === null && held.home.members.some((c) => holdsGoal(c) && c.off < SOON_IN)) lookAt(held.home, true, thread, now, 0);
-    if (FIRST_SKY && !all && held?.home.asked === false && homeReady(now) === null && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && held?.nears === true && round.members.some(holdsGoal)) lookAt(round, true, thread, now, 0);
+    if (FIRST_SKY && !all && held?.home.asked === false && homeReady(now) === null && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && held?.nears === true && round.members.some(holdsGoal)) lookAt(held.home, true, thread, now, 0);
     // (And a first small picture, one at a time, for a cloud that has none at all, or one of its other side, from before you came to this star: next to no work, and without it one that had not had its turn as you set off was not there on your way in, and stood there on your way out.)
     // (Only once the two of the cloud your star is in are there. On the flight to a star, from which you see each of the others from every side in turn, those would wait behind them, and there are but a few seconds to make them in.)
     const own = clouds.filter(holdsGoal);
@@ -1014,6 +1022,8 @@ function dotsFor(v: View, round: boolean, { camera: { focal }, less }: Now, roug
   const all = (2 * BALL * focal) / Math.sqrt(Math.max(1.1, c.off) ** 2 - BALL * BALL);
   return Math.max(6, Math.round((rough ? Math.min(180, all * 0.6) : Math.min(MOST.outside, all)) * less.dots));
 }
+/** How long you coast once the wheel is still (seconds). */
+const COASTS = 0.12;
 function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): void {
   const c = v.members[0];
   const { camera } = now;
@@ -1025,7 +1035,8 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   // (The sky round you is looked at from where you will be when it comes.)
   const speed = held?.speed ?? { x: 0, y: 0, z: 0 };
   const fast = Math.hypot(speed.x, speed.y, speed.z);
-  const go = Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast));
+  // (Come to rest you go no farther than you still coast: by the speed of the last turn of the wheel you were in the cloud already, and stood at its skin in a picture from half a cloud farther in, bent back, till 2026-12-25.)
+  const go = rolling(now) ? Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast)) : Math.min(v.took, COASTS);
   // (On your way to a star in one of them: from that star, for there you will stand, however long it takes. Seen from the cloud's edge, it was another place's sky you stood in till a new one came.)
   const end = all && held !== null && (v === held.home || (held.nears && rolling(now))) && v.members.some(holdsGoal) ? held.goal : null;
   const soon = end ?? { x: camera.x + speed.x * go, y: camera.y + speed.y * go, z: camera.z + speed.z * go };

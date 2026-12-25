@@ -124,11 +124,11 @@ if (process.argv.includes('--plants')) {
       claim('TIMELY', worst < 0.2 && Math.abs(again - was) < 0.15 * (was - bare), `its helper silent, what a dying lamp adds to the picture, so many ticks on (and looked at anew then): at first ${(first - bare).toFixed(2)}; ${said.join('; ')}: ${(100 * worst).toFixed(0)} in 100 off at most (20); gone away from and come back to at the same hour ${(again - bare).toFixed(2)}, before ${(was - bare).toFixed(2)}`);
     }
     if (wants('RESTS')) {
-      const slow = (f) => 10 ** (-(f - 0.4) / (26 * TICK)), said = []; let good = true;
-      for (const [name, on, answers] of [['30 ticks at rest outside', 30, 30], ['the helper silent for the last 12 of them', 30, 18]]) { const p = page(DARK), q = page(DARK), none = page(DARK), star = { x: 30, y: 0, z: 0 }; p.power = q.power = slow; for (const k of [p, q, none]) k.to = star; p.camera.z = -420; p.settle(900);
-        for (let k = 1; k <= on * 20; k += 1) { p.f = 0.4 + (k / 20) * TICK; p.silent = k > answers * 20; p.settle(1); } p.silent = true; for (let k = 1; k <= 90; k += 1) { p.camera.x = (30 * k) / 90; p.camera.z = -420 + (360 * k) / 90; p.settle(1); } const l = p.settle(60);
-        for (const k of [q, none]) { k.f = p.f; k.camera.x = 30; k.camera.z = -60; } const [there, bare] = [q.settle(900), none.settle(900)]; good &&= l > 0.6 * bare && l < 1.25 * there; said.push(`${name}: ${l.toFixed(2)} of 255, looked at anew there ${there.toFixed(2)}, with no lamp ${bare.toFixed(2)}`); }
-      claim('RESTS', good, `then in, with no new look: ${said.join('; ')} (a sky round you, and no more than a quarter too bright)`);
+      const slow = (f) => 10 ** (-(f - 0.4) / (45 * TICK)), said = []; let good = true;
+      for (const [name, on, answers] of [['30 ticks at rest outside', 30, 30], ['the helper silent for the last 12 of them', 30, 18]]) { const p = page(DARK), q = page(DARK), none = page(DARK), star = { x: 108, y: 7.5, z: -52 }, [cx, cy, cz] = [108, 7.5, -97]; p.power = q.power = slow; for (const k of [p, q, none]) k.to = star; p.camera.z = -420; p.settle(900);
+        for (let k = 1; k <= on * 20; k += 1) { p.f = 0.4 + (k / 20) * TICK; p.silent = k > answers * 20; p.settle(1); } p.silent = true; for (let k = 1; k <= 90; k += 1) { Object.assign(p.camera, { x: (cx * k) / 90, y: (cy * k) / 90, z: -420 + ((420 + cz) * k) / 90 }); p.settle(1); } const l = p.settle(60);
+        for (const k of [q, none]) { k.f = p.f; Object.assign(k.camera, { x: cx, y: cy, z: cz }); } const [there, bare] = [q.settle(900), none.settle(900)]; good &&= l - bare > 0.4 * (there - bare) && l - bare < 1.6 * (there - bare); said.push(`${name}: ${l.toFixed(2)} of 255, looked at anew there ${there.toFixed(2)}, with no lamp ${bare.toFixed(2)}`); }
+      claim('RESTS', good, `then in, with no new look: ${said.join('; ')} (what the lamp adds between 0.4 and 1.6 times as much)`);
     }
     if (wants('ENDS')) {
       // (Seen from outside while the lamp is bright, then from within till it is next to out: its picture from outside has the light of then.)
