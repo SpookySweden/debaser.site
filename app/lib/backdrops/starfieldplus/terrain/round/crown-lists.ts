@@ -4,7 +4,7 @@
  */
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, facePoint, type Square, type Three } from './squares';
 
-/** Numbers a tree: east and north in the frame (metres), the ground's height there, how high it is; how wide (its crown's half), its kind (4 more: dead and standing), its own number (24 bits), how high the crown begins (a share). */
+/** Numbers a tree: east and north in the frame (metres), the ground's height there, how high it is; how wide (its crown's half), its kind (4 more: dead and standing; 8 more: the country calls the wood there needle wood), its own number (24 bits), how high the crown begins (a share). */
 export const EACH = 8;
 /** The frame all places are told in: a unit way and its east and north. Places are where the way to them goes through the plane there, in metres. */
 export type Frame = readonly [Three, Three, Three];
@@ -18,9 +18,11 @@ export function crownsOf(S: Square, F: Frame): Crowns {
   const T = S.stands?.trees, side = 2 / 4 ** S.l, P: Three = [0, 0, 0], own = FACES[S.f], out = new Float32Array(((T?.length ?? 0) / 10) * EACH); let n = 0, lo = 1e9, hi = -1e9, wide = 0;
   const at = (u: number, v: number): [number, number] => { const a = -1 + (S.i + u / CORE) * side, b = -1 + (S.j + v / CORE) * side; for (let c = 0; c < 3; c += 1) P[c] = own[c] + a * own[3 + c] + b * own[6 + c]; const d = dot(P, F[2]); return [(dot(P, F[0]) / d) * RADIUS, (dot(P, F[1]) / d) * RADIUS]; };
   const high = (u: number, v: number): number => { const x = Math.min(SIDE - 1.001, Math.max(0, u + EDGE)), y = Math.min(SIDE - 1.001, Math.max(0, v + EDGE)), c = x | 0, r = y | 0, s = x - c, t = y - r, k = r * SIDE + c; return (S.h[k] * (1 - s) + S.h[k + 1] * s) * (1 - t) + (S.h[k + SIDE] * (1 - s) + S.h[k + SIDE + 1] * s) * t; };
+  /** What the country calls the wood there (`countryOf`); where it says nothing, the tree itself. */
+  const { calm } = S, needle = (u: number, v: number, kind: number): boolean => (calm === undefined ? kind === 2 : calm[(Math.min(SIDE - 1, Math.round(v + EDGE)) * SIDE + Math.min(SIDE - 1, Math.round(u + EDGE))) * 4 + 1] > 127);
   if (T !== undefined) for (let k = 0; k < T.length; k += 10) {
     const u = T[k] - 16, v = T[k + 1] - 16; if (u < 0 || v < 0 || u >= CORE || v >= CORE || T[k + 7] === 2) continue; const [x, y] = at(u, v), z = high(u, v), o = n * EACH;
-    out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = T[k + 3]; out[o + 4] = T[k + 4]; out[o + 5] = T[k + 6] + (T[k + 7] > 0 ? 4 : 0); out[o + 6] = T[k + 9] % 16777213; out[o + 7] = FROM[T[k + 6]] ?? 0.3; n += 1; if (z < lo) lo = z; if (z + T[k + 3] > hi) hi = z + T[k + 3]; if (T[k + 4] > wide) wide = T[k + 4];
+    out[o] = x; out[o + 1] = y; out[o + 2] = z; out[o + 3] = T[k + 3]; out[o + 4] = T[k + 4]; out[o + 5] = T[k + 6] + (T[k + 7] > 0 ? 4 : 0) + (needle(u, v, T[k + 6]) ? 8 : 0); out[o + 6] = T[k + 9] % 16777213; out[o + 7] = FROM[T[k + 6]] ?? 0.3; n += 1; if (z < lo) lo = z; if (z + T[k + 3] > hi) hi = z + T[k + 3]; if (T[k + 4] > wide) wide = T[k + 4];
   }
   const [mx, my] = at(CORE / 2, CORE / 2), [cx, cy] = at(0, 0), [dx, dy] = at(CORE, 0); return { rows: out.subarray(0, n * EACH), n, x: mx, y: my, r: Math.max(Math.hypot(cx - mx, cy - my), Math.hypot(dx - mx, dy - my)) + wide, lo, hi, wide };
 }
