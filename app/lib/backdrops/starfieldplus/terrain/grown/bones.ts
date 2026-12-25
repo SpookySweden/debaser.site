@@ -317,7 +317,7 @@ export function boned(name: number, h: Float32Array, water: Float32Array, rec: U
   }
   const to = nextOf(rec);
   const run = runOf(to);
-  cutInto(KEEPS, h, line, river, free, to, run, meansOf(KEEPS, h), holds === null ? RIDGE * cell : Float32Array.from(h, (_, k) => RIDGE * cell * holds(k)), BANKS * HELD * cell);
+  cutInto(KEEPS, h, line, river, free, to, run, meansOf(KEEPS, h), holds === null ? RIDGE * cell : Float32Array.from(h, (_, k) => ARRIVES.ridge * cell * holds(k)), BANKS * HELD * cell);
   for (let k = 0; k < cells; k += 1) if (river[k] === 0) line[k] = h[k];
   // (Where ice has worn the ground COUNTRY's own rivers climb out of its hollows: there the water stands as high as it must to go on, or the river would end, and each finer level look for another way.)
   for (let q = cells - 1; q >= 0; q -= 1) {
