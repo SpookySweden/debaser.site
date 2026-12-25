@@ -16,7 +16,7 @@ UNDO=supabase/cleanup/20261225-undo-project-documents.sql
 db < Temp/db/project-rules-stub.sql
 db < Temp/db/project-docs-rules-stub.sql
 for f in 20261113022846_live_docs 20261113032500_doc_pictures_upload_rule 20261113133339_docs_rules_tightened \
-  20261130221032_lore_pages_by_moderators 20261224063129_member_projects; do db < $M/$f.sql; done
+  20261130221032_lore_pages_by_moderators 20261224063129_member_projects 20261225120000_docs_two_faults; do db < $M/$f.sql; done
 echo "select t.world();" | db
 echo "select t.ask_all('before');" | db
 shape() { show < Temp/db/project-docs-shape.sql; }

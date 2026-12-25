@@ -1,5 +1,6 @@
 -- Documents can belong to a member's project (SPEC-new-projects.md; the PROJECTS thinker's DESIGN.md, "Change B"). Stands on change A
--- (20261224063129_member_projects.sql) and the documents' rules (20261113022846_live_docs.sql, 20261113133339_docs_rules_tightened.sql).
+-- (20261224063129_member_projects.sql), the documents' rules (20261113022846_live_docs.sql, 20261113133339_docs_rules_tightened.sql)
+-- and the two faults' fix (20261225120000_docs_two_faults.sql), which its docs_guard carries on.
 -- Applied only after Luke's typed OK to this file and its dry run, with `npm run db:backup` first. THE SITE'S CODE THAT KNOWS THE WORD
 -- 'project' GOES LIVE FIRST: older code reads an unknown sharing level as ONLY ME and an unknown folder as one of your own.
 --
@@ -235,7 +236,7 @@ end;
 $$;
 revoke all on function public.doc_folders_guard() from public, anon, authenticated;
 
--- As it was, plus the four pieces marked "Project".
+-- As 20261225120000_docs_two_faults.sql left it (both fixes kept), plus the pieces marked "Project".
 create or replace function public.docs_guard()
 returns trigger
 language plpgsql
@@ -256,6 +257,16 @@ begin
     return new;
   end if;
 
+  -- FAULT 1 (20261225120000): somebody removes a shared folder holding another person's document. It goes to its owner's MY DOCS
+  -- and nothing else about it changes.
+  if tg_op = 'UPDATE' and me is not null and me is distinct from old.owner_id
+    and old.folder_id is not null and new.folder_id is null
+    and not exists (select 1 from public.doc_folders f where f.id = old.folder_id) then
+    new := old;
+    new.folder_id := null;
+    return new;
+  end if;
+
   if tg_op = 'INSERT' then
     if me is not null then
       new.owner_id := me;
@@ -271,8 +282,8 @@ begin
     end if;
   else
     new.id := old.id;
-    -- Project: the writer may go empty. That is the database itself, when their account is deleted (nobody can write this column).
-    if not (old.access = 'project' and new.owner_id is null) then
+    -- FAULT 2 (20261225120000): nobody changes whose it is. It goes empty only when the account itself is gone.
+    if not (new.owner_id is null and not exists (select 1 from auth.users u where u.id = old.owner_id)) then
       new.owner_id := old.owner_id;
     end if;
     new.owner_label := old.owner_label;

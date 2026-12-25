@@ -4,8 +4,8 @@
 -- then tell the migration list it is gone, or the next push believes it is still there:
 --   node scripts/db-cli.cjs migration repair --status reverted 20261225124232
 -- The one thing deleted is the project folders, which hold nothing when this is allowed to run.
--- Every rule and function put back is cut word for word from 20261113022846_live_docs.sql and
--- 20261113133339_docs_rules_tightened.sql (Temp/db/project-docs-undo.sh compares the database before and after). Re-runnable.
+-- Every rule and function put back is cut word for word from 20261113022846_live_docs.sql and, for docs_guard,
+-- 20261225120000_docs_two_faults.sql: the two faults stay fixed (Temp/db/project-docs-undo.sh compares the database before and after). Re-runnable.
 
 begin;
 
@@ -186,6 +186,17 @@ declare
   me uuid := auth.uid();
   target public.doc_folders%rowtype;
 begin
+  -- FAULT 1. Somebody removes a shared folder of theirs that holds another person's document: the database empties the
+  -- document's folder link, and this refused it. It goes to its owner's MY DOCS, and nothing else about it changes. Only
+  -- where the folder has really gone: nobody but the owner can move a document out of a folder that is there.
+  if tg_op = 'UPDATE' and me is not null and me is distinct from old.owner_id
+    and old.folder_id is not null and new.folder_id is null
+    and not exists (select 1 from public.doc_folders f where f.id = old.folder_id) then
+    new := old;
+    new.folder_id := null;
+    return new;
+  end if;
+
   if tg_op = 'INSERT' then
     if me is not null then
       new.owner_id := me;
@@ -201,7 +212,11 @@ begin
     end if;
   else
     new.id := old.id;
-    new.owner_id := old.owner_id;
+    -- FAULT 2. Nobody changes whose it is. It goes empty only when the account itself is gone: putting a deleted account
+    -- back made deleting one fail (docs_owner_id_fkey) where that person had also been the last to edit.
+    if not (new.owner_id is null and not exists (select 1 from auth.users u where u.id = old.owner_id)) then
+      new.owner_id := old.owner_id;
+    end if;
     new.owner_label := old.owner_label;
     new.slug := old.slug;
     new.created_at := old.created_at;
