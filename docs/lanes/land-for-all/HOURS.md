@@ -27,7 +27,7 @@ No galaxy burns before about 0.27 of its universe's life, and all are gone by 0.
 
 **A desert is nearly all land, and by the old order its FIRST came to 3.4 to 4.2 MB.** On 504: shares 1.82, ball 1.25, rivers and inks 0.85. They hardly pack smaller without loss: the best I tried (each sample's kinds by their rank, numbers told from their neighbours) saves some 0.1 MB. So level 0 is whole, and of level 1 as many squares as there is room for, those round the landing first: 11 of 96 on 504, FIRST 2.95 MB, all 11.50. The other 85 stand at the head of the way; till they come level 0 is drawn there.
 
-**Better, but the page's to change:** only the helpers read the shares, nobody sees them. Asked for after the ball stands, a desert's ball and map would need 1.6 to 2.4 MB with level 1 whole.
+**Better, but the page's to change:** only the helpers read the shares, nobody sees them. Asked for after the ball stands, a desert's ball and map would need 1.9 to 2.4 MB with level 1 whole.
 
 ## A day of them
 | | how many | computer time | on the disk |
