@@ -23,9 +23,9 @@ import type { Look } from './round';
 import { RADIUS, dot, type Three } from './squares';
 
 /** What else there is of light, for the card: the night sky's on level ground; the strongest light of the night; the lesser sun (`twoLit`: how bright a day it makes, 0 none); the air at night; how many times the far air is lighter than its place on the ball says. */
-export type Night = { sky: Three; lampWay: Three; lamp: Three; twoWay: Three; two: Three; twoLit: number; air: Three; haze: number };
+export type Night = { sky: Three; lampWay: Three; lamp: Three; twoWay: Three; two: Three; twoLit: number; air: Three; haze: number; /** How much of the sky's light comes from where the sun glows: a third in the evening, none where the sky is even. */ side: number; /** What hangs in that sky and is up, for the water: the way to it, its light (its ink times how strong it is), how wide it shows (radians). */ moons: readonly { way: Three; light: Three; wide: number }[] };
 /** The suns and the night's lights over a world, in the land's own frame. `sun`: the greater; `heat`: its own, where it is known. */
-export type Lights = { sun: Three; heat: number | null; two: { way: Three; ink: number; lit: number } | null; nights: readonly { way: Three; ink: number; strength: number }[] };
+export type Lights = { sun: Three; heat: number | null; two: { way: Three; ink: number; lit: number } | null; nights: readonly { way: Three; ink: number; strength: number; /** A galaxy's heart: broad and soft. */ heart?: boolean }[] };
 
 const DEPTH = 0.85, clamp = (v: number): number => Math.min(1, Math.max(0, v)), lerp = (a: number, b: number, t: number): number => a + (b - a) * t, parts = (c: number): Three => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -106,6 +106,10 @@ function evening(look: Look, mu: number, noon: Three): void {
   look.skyInk = look.skyInk.map((v, c) => lerp(v, blue[c], e) * open) as Three; look.there = tinted(look.there, EVENING.there); look.round = tinted(look.round, EVENING.round);
 }
 
+/** Half as wide as a moon and as a heart show in water (radians: larger than they are, for waves draw them out), and how many are told at the most. */
+const SHOWS = { moon: 0.016, heart: 0.09 } as const, MOONS = 4;
+const moonsAt = (q: Three, lights: Lights | null): Night['moons'] => (lights === null ? [] : lights.nights.map((l) => ({ way: l.way, light: parts(l.ink).map((v) => (v / 255) * Math.sqrt(l.strength) * upBy(dot(l.way, q))) as Three, wide: l.heart === true ? SHOWS.heart : SHOWS.moon })).filter((m) => Math.max(...m.light) > 0.02).sort((a, b) => Math.max(...b.light) - Math.max(...a.light)).slice(0, MOONS));
+
 /** All of it for a place, a sun and a way one looks. */
 export function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number, thick: number, lights: Lights | null = null): Look {
   const s = skiesOf(palette, heat, thick), [e, n] = frameAt(q), local = (v: Three): Three => [dot(v, e), dot(v, n), dot(v, q)], two = lights?.two ?? null;
@@ -117,13 +121,13 @@ export function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat:
   // (What the card multiplies an ink by is told against that noon: so is the lesser sun's light, by the greater's own share of it.)
   const own = now.light, ref = [0, 1, 2].map((c) => (plainSky[c] > 0 ? plainSky[c] / (own.sky * own.skyInk[c]) : 0)), falls = two === null ? null : sunFalls(dot(two.way, q), two.ink, two.lit);
   evening(look, stands, s.noon.skyInk as Three);
-  look.night = { ...nightAt(q, sun, lights ?? { sun, heat, two: null, nights: [] }, thick), twoWay: two?.way ?? [...NONE], two: falls === null ? [...NONE] : ([0, 1, 2].map((c) => 0.9 * falls.strength * (thick > 0 ? parts(falls.ink)[c] / 255 : 1) * ref[c]) as Three), twoLit: two?.lit ?? 0, air: s.night, haze: 1 / (0.04 + 0.96 * smooth(-0.15, 0.2, stands)) };
+  look.night = { ...nightAt(q, sun, lights ?? { sun, heat, two: null, nights: [] }, thick), twoWay: two?.way ?? [...NONE], two: falls === null ? [...NONE] : ([0, 1, 2].map((c) => 0.9 * falls.strength * (thick > 0 ? parts(falls.ink)[c] / 255 : 1) * ref[c]) as Three), twoLit: two?.lit ?? 0, air: s.night, haze: 1 / (0.04 + 0.96 * smooth(-0.15, 0.2, stands)), side: eveningAt(stands) / 3, moons: moonsAt(q, lights) };
   return look;
 }
 
 /** The suns and lights of a view (`GlobeView`), brought into the land's frame by `to`; `sun`: its first sun there. */
-export function lightsOf(view: { second?: SecondSun; nightLights?: readonly NightLight[] }, sun: Three, to: (x: number, y: number, z: number) => Three): Lights {
-  const nights = (view.nightLights ?? []).map((l) => ({ way: to(l.x, l.y, l.z), ink: l.ink, strength: l.strength })), s = view.second; if (s === undefined || !(s.lit2 > 0)) return { sun, heat: null, two: null, nights };
+export function lightsOf(view: { second?: SecondSun; nightLights?: readonly NightLight[]; nightFrom?: { x: number; y: number; z: number } }, sun: Three, to: (x: number, y: number, z: number) => Three): Lights {
+  const h = view.nightFrom, nights = (view.nightLights ?? []).map((l) => ({ way: to(l.x, l.y, l.z), ink: l.ink, strength: l.strength, heart: h !== undefined && (l.x * h.x + l.y * h.y + l.z * h.z) / (Math.hypot(h.x, h.y, h.z) || 1) > 0.99999 })), s = view.second; if (s === undefined || !(s.lit2 > 0)) return { sun, heat: null, two: null, nights };
   const l = Math.hypot(s.x, s.y, s.z) || 1, way = to(s.x / l, s.y / l, s.z / l), greater = s.lit2 > s.lit1;
   return greater ? { sun: way, heat: s.heats?.[1] ?? null, two: { way: sun, ink: WHITE, lit: eyeOf(s.lit1) }, nights } : { sun, heat: null, two: { way, ink: s.ink, lit: eyeOf(s.lit2) }, nights };
 }
@@ -151,12 +155,12 @@ export class LightNow {
     if (!this.done) { const t = clamp((clock - this.since) / EVERY); this.shown = t >= 1 ? this.to : between(this.from as Look, this.to as Look, t); this.done = t >= 1; }
     this.last = clock;
     // (The ways are this picture's own; the look stays the same one while no colour changes, for whoever keeps a table by it.)
-    const look = this.shown as Look; look.sun = sun; if (look.night !== undefined) { look.night.twoWay = L.two?.way ?? look.night.twoWay; if (this.done) { const n = nightAt(g, sun, L, thick); look.night.lampWay = n.lampWay; } } return look;
+    const look = this.shown as Look; look.sun = sun; if (look.night !== undefined) { look.night.twoWay = L.two?.way ?? look.night.twoWay; if (this.done) { const n = nightAt(g, sun, L, thick); look.night.lampWay = n.lampWay; } if (L.nights.length > 0) look.night.moons = moonsAt(g, L); } return look;
   }
 }
 const mid = (a: Three, b: Three, t: number): Three => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 function between(a: Look, b: Look, t: number): Look {
-  const m = a.night, n = b.night; return { ...b, sunInk: mid(a.sunInk, b.sunInk, t), skyInk: mid(a.skyInk, b.skyInk, t), there: mid(a.there, b.there, t), round: mid(a.round, b.round, t), night: m === undefined || n === undefined ? n : { sky: mid(m.sky, n.sky, t), lampWay: mid(m.lampWay, n.lampWay, t), lamp: mid(m.lamp, n.lamp, t), twoWay: n.twoWay, two: mid(m.two, n.two, t), twoLit: lerp(m.twoLit, n.twoLit, t), air: n.air, haze: lerp(m.haze, n.haze, t) } };
+  const m = a.night, n = b.night; return { ...b, sunInk: mid(a.sunInk, b.sunInk, t), skyInk: mid(a.skyInk, b.skyInk, t), there: mid(a.there, b.there, t), round: mid(a.round, b.round, t), night: m === undefined || n === undefined ? n : { sky: mid(m.sky, n.sky, t), lampWay: mid(m.lampWay, n.lampWay, t), lamp: mid(m.lamp, n.lamp, t), twoWay: n.twoWay, two: mid(m.two, n.two, t), twoLit: lerp(m.twoLit, n.twoLit, t), air: n.air, haze: lerp(m.haze, n.haze, t), side: lerp(m.side, n.side, t), moons: n.moons } };
 }
 
 /**
