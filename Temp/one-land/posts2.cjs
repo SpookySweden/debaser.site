@@ -1,11 +1,11 @@
 // The posts and ways over a place's record: node Temp/one-land/posts2.cjs <record folder> <post,...|all> [--ss 3] [--name a] [--set '{"country":{"up":9000,"turn":12}}'] [--yaw 40] [--cells 600x323]      into Temp/one-land/out/posts/
 const fs = require('node:fs'), path = require('node:path'), PLAN = require('./plan.cjs'), { draw } = require('./draw2.cjs'), W = require('../round-ground/world.cjs'), { sunFrom } = require('./light-for.cjs'), { png } = require('../world-ladder/lib.cjs'), R = 6371000, D = Math.PI / 180;
 const POSTS = {
-  ball: { up: 1.75 * R, pitch: -89.9, off: 35, v: { way: 'print', steeper: 1.5, broad: 3.5, riverLeast: 34, shelf: 420, tidy: 16, clouds: { base: 9000, thick: 14000, cover: 0.34, heap: 900000, system: 3600000, wide: 1.5 } } },
+  ball: { up: 1.75 * R, pitch: -89.9, off: 35, v: { way: 'print', steeper: 1.5, broad: 3.5, riverLeast: 34, shelf: 420, tidy: 16, clouds: { base: 9000, thick: 14000, cover: 0.34, heap: 700000, system: 3600000, wide: 1.4 } } },
   map: { up: 1000000, pitch: -50, back: 1, v: { way: 'map', steeper: 1.25, broad: 2.6, riverLeast: 26, lines: 700, shelf: 320, tidy: 16, shadows: true } },
-  air: { up: 100000, pitch: -24, back: 1, v: { way: 'map', steeper: 1.1, broad: 2.6, riverLeast: 26, lines: 500, shelf: 260, tidy: 14, shadows: true, rim: 16000, veil: 0.09, clouds: { base: 7000, thick: 4200, cover: 0.36, heap: 42000, system: 420000 } } },
-  country: { up: 11000, pitch: -19, back: 1, v: { way: 'land', sheet: 24, riverLeast: 30, tidy: 14, beds: 60, facet: 8, law: { finest: 40, reach: 260000, dust: 0.008, step: 0.24, clear: 0.2 } } },
-  weather: { up: 2600, pitch: -14, back: 1, v: { way: 'land', crowns: 3, riverLeast: 30, tidy: 10, beds: 40, law: { finest: 16, reach: 160000, dust: 0.02, step: 0.2, clear: 0.4 }, clouds: { over: 1500, thick: 1300, cover: 0.5, heap: 5200, system: 60000, wide: 0.5 } } },
+  air: { up: 110000, pitch: -13, back: 1, v: { way: 'map', steeper: 1.1, broad: 2.6, riverLeast: 26, lines: 700, lineRoom: 6, shelf: 260, tidy: 14, shadows: true, rim: 34000, veil: 0.07, clouds: { base: 8000, thick: 9000, cover: 0.33, heap: 46000, system: 520000, wide: 1.3 } } },
+  country: { up: 11000, pitch: -19, back: 1, v: { way: 'land', sheet: 24, riverLeast: 30, tidy: 14, beds: 60, facet: 8, law: { finest: 40, reach: 260000, dust: 0.006, step: 0.24, clear: 0.12 } } },
+  weather: { up: 3300, pitch: -17, back: 1, v: { way: 'land', crowns: 3, riverLeast: 30, tidy: 10, beds: 40, law: { finest: 16, reach: 160000, dust: 0.02, step: 0.2, clear: 0.3 }, clouds: { over: 2000, thick: 2600, cover: 0.52, heap: 5200, system: 60000, wide: 0.5 } } },
   mountains: { up: 900, pitch: -7, back: 1, v: { way: 'land', crowns: 5, riverLeast: 30, beds: 26, law: { finest: 10, reach: 120000, dust: 0.06, step: 0.18, clear: 0.7 } } },
   valley: { up: 230, pitch: -9, back: 1, v: { way: 'land', crowns: 7, riverLeast: 30, beds: 14, law: { finest: 5, reach: 90000, dust: 0.09, step: 0.16 } } },
   crowns: { up: 26, pitch: -4, back: 0, v: { way: 'land', crowns: 7, riverLeast: 40, beds: 9, law: { finest: 3, reach: 60000, dust: 0.09, step: 0.14 } } },
