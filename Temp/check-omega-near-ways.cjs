@@ -12,6 +12,7 @@ const CLAIMS = {
   3: ['rolled in and out again: the same zoom to a thousandth, the same sun followed', [`${SP}hands-picks.ts`, 'visit.way?.sun ?? sun.shown * outBy', 'sun.shown * outBy']],
   4: ['on a click the world never grows by more than a third in a tenth of a second, nor does the flight pass by its sun', [`${SP}step-visit.ts`, "nearly('way') && !state.rushing) flyToWorld", 'false) flyToWorld']],
   5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa < 0) light = along(dx, dy, dz, near, b, begin, end);', 'if (qa < 0) light = 0;']],
+  6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "nearly('colour') ? ownInk(state, k, p, far) : far", 'far']],
   7: ['black stays black: out in the gulf, 60 degrees off the galaxy\'s plane, 95 of 100 cells are 0 but for the stars', [`${SP}sky-band.ts`, 'if (seen < 0.35) continue;', '', 'lit = most * full * full;', 'lit = most * 0.5;']],
   8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'sheet, share * shines, kept', 'sheet, share, kept', 'ink, share * shines, kept', 'ink, share, kept']],
   9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '** OWN * outs * blackThere(near)', '** OWN', '* outs * (v === round', '* (v === round', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
@@ -105,6 +106,29 @@ function one(c, planted) {
       if ([-2, 2, -2 * T.w, 2 * T.w].filter((d) => most(T.pixels[i + d]) === 0).length >= 3) stars += 1; else lit += 1;
     }
     say(all > 5000 && lit / all < 0.05 && stars / all < 0.12, `of ${all} cells 60 degrees off the plane and more ${((100 * lit) / all).toFixed(1)} of 100 have light in them that is no star's, and ${((100 * stars) / all).toFixed(1)} a star's`);
+  }
+  if (c === '6') {
+    // Each case's world, then others of its system: come to by a click, and rolled out over the size where one drawing of it takes over from the other.
+    let worst = 0; const told = [];
+    for (const which of ['middle', 'old']) {
+      const T = stand(which, { ...small, w: 384, h: 216 }), { g, who } = T; T.N.dust = T.N.band = false; T.atSun(who.sun);
+      const list = [who.planet, ...g.systems[who.sun].planets.keys()].filter((p, i, a) => a.indexOf(p) === i && T.K.at('starfieldplus/terrain/index').terrainWorld(g.terrain, g.systems, who.sun, p) !== null).slice(0, 2);
+      for (const p of list) {
+        T.St.goTo(g, who.sun, T.gv(), p); for (let q = 0; q < 700 && g.visit.arrive < 1; q += 20) T.go(20, 10);
+        // (Near, far and near again: it turns meanwhile, and the far one is held against the two about it.)
+        const mean = {}, again = {};
+        for (const wide of [8, 3, 8.001]) {
+          for (let n = 0; n < 60 && Math.abs((T.spot(who.sun, p)?.r ?? 99) / wide - 1) > 0.02; n += 1) { const by = (T.spot(who.sun, p)?.r ?? 99) / wide; g.visit.zoom = g.visit.shown = g.visit.zoom * Math.max(0.5, Math.min(2, by)); T.go(2, 2); }
+          T.go(60, 2); const d = T.spot(who.sun, p); let n = 0; const s = [0, 0, 0];
+          for (let y = Math.floor(d.y - wide); y <= d.y + wide; y += 1) for (let x = Math.floor(d.x - wide); x <= d.x + wide; x += 1) { if (Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) > wide * 0.85) continue; const q = T.pixels[y * T.w + x]; if (most(q) < 60) continue; n += 1; s[0] += q & 255; s[1] += (q >>> 8) & 255; s[2] += (q >>> 16) & 255; }
+          (wide === 8.001 ? again : mean)[Math.round(wide)] = s.map((v) => v / Math.max(1, n));
+        }
+        mean[8] = mean[8].map((v, i) => (v + again[8][i]) / 2);
+        const off = Math.max(...mean[8].map((v, i) => Math.abs(v - mean[3][i]))); worst = Math.max(worst, off);
+        told.push(`${which} ${p}: ${mean[8].map(Math.round)} > ${mean[3].map(Math.round)}`);
+      }
+    }
+    say(worst < 12, `${worst.toFixed(0)} of 255 at the most; ${told.join('; ')}`);
   }
   if (c === '9') {
     const T = stand('middle', { ...small, w: 600, h: 323 }), V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'); inGulf(T, 60);

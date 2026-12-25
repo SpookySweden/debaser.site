@@ -4,6 +4,7 @@ import type { Values } from '../knobs';
 import { planetFrame, rollOf as poleRoll } from './turns';
 import { isBanded, skyAir } from './edits';
 import { nearly } from './near-ways';
+import { ownPart } from './own-ink';
 import { farCell } from './stages';
 import { farCells } from './draw-lists';
 import { BEACONS, DISC_FULL } from './beacons';
@@ -134,7 +135,7 @@ export function drawWorlds({
     const length = Math.hypot(tx, ty, tz) || 1;
     // THE BLOOM: what its sun shines on takes a little of the sun's own colour (never its night).
     const hue = planetInk(k, p);
-    const plain = blooming ? mix(hue, sunCol, SUN_TINT + (itsSun === null ? 0 : 0.35 * itsSun.red)) : hue; // (a red sun lights nothing blue)
+    const plain = blooming ? mix(hue, sunCol, (SUN_TINT + (itsSun === null ? 0 : 0.35 * itsSun.red)) * (nearly('colour') ? 1 - ownPart(state, k, p) : 1)) : hue; // (a red sun lights nothing blue)
     const hot = skin > 0 ? scorched(skin, planet.a) : 0;
     const col = hot > 0 ? mix(plain, glowing, 0.8 * hot) : plain;
     s.kind[drawn] = 1;
