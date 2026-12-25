@@ -584,6 +584,8 @@ const blackThere = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAY
 const FAINTEST = 36;
 /** The sheet of the picture drawn last: dust stands at a cell where it has `VEIL` (nothing: no cloud was laid). */
 export const dustStands = (w: number, h: number): Int32Array | null => (held === null || held.bare || held.sheet.length !== w * h ? null : held.sheet);
+/** ...where one of them is before you or round you: what a sun's glow is laid over softly (`../bloom.ts`). */
+export const hazeThere = (w: number, h: number): Int32Array | null => (anyMet() && held !== null && [...held.clouds.values()].some((c) => goesIn(c) && c.view.here && c.ahead && c.off < STAGES.begins) ? dustStands(w, h) : null);
 /** How much of a cloud is there yet (`Stood.shown`). */
 const thereYet = (c: Cloud | undefined): number => Math.max(0, Math.min(1, c?.stood.shown ?? 1));
 /** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
@@ -1200,8 +1202,6 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const holds = (p: Ahead, worn: number = STAGES.wants): boolean => { const f = turned(look_, p.by); return good.some((s) => isGood(s, p.x, p.y, p.z, f.x, f.y, f.z, worn)); };
   const [least, most] = STAGES.dots;
   const cells = 2 * across * camera.focal * STAGES.spare;
-  const timeOf = (share_: number): number => (share_ * cells) ** 2 * (up / across) * stageCost;
-  // (The first moment nothing holds; and how long one made for then will do.)
   // (Only as much of the screen as the clouds fill there is looked at (`kept.ts` `cutTo`), and so many the finer are its dots: for the same time, never finer than the cells.)
   const [right_, up_] = [{ x: e.rx, y: e.ry, z: e.rz }, { x: e.ux, y: e.uy, z: e.uz }];
   const lies = (p: Ahead): Lies[] => all.map((m) => { const by = 1 / c.stood.size; return { x: (m.stood.x - c.stood.x) * by - p.x, y: (m.stood.y - c.stood.y) * by - p.y, z: (m.stood.z - c.stood.z) * by - p.z, size: m.stood.size * by }; });
@@ -1210,6 +1210,8 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
     return cutTo(front({ ...e, fx: f.x, fy: f.y, fz: f.z, rx: r.x, ry: r.y, rz: r.z, ux: u.x, uy: u.y, uz: u.z }, across * wide, up * wide, STAGES.spare, Math.round(dots * wide)), lies(p));
   };
   let fills = 1;
+  const timeOf = (share_: number): number => (share_ * cells) ** 2 * (up / across) * stageCost;
+  // (The first moment nothing holds; and how long one made for then will do.)
   let first = timeOf(least) * now.less.dots ** 2;
   while (first < STAGES.soon && holds(path(first))) first += 0.1;
   /**
@@ -1226,9 +1228,9 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   };
   const slow = g !== null && Math.max(held_.every, now.now - held_.turned) > STAGES.quick;
   const rested = now.now - held_.turned > STAGES.waits;
+  // (For where you stand, one a little worn will do as long as at rest: made anew at every stop for that little, it left no time for the fine fire, and without that a ledge in the gas stood there in wide dots as a box with a right angle: 0.79 of its size off, 2026-12-25.)
   let stops: Ahead | null = null;
   // (While the wheel keeps its beat, and that is too quick for a picture of here and one of the next: only the next, or each would come as you leave.)
-  // (For where you stand, one a little worn will do as long as at rest: made anew at every stop for that little, it left no time for the fine fire, and without that a ledge in the gas stood there in wide dots as a box with a right angle: 0.79 of its size off, 2026-12-25.)
   const one = Math.max(STAGES.quick, timeOf(least) * now.less.dots ** 2);
   const beats = now.now - held_.turned < 1.2 * held_.every && held_.every < 2.2 * one + 0.3;
   const first_ = beats ? 1 : 0;
@@ -1240,15 +1242,15 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
     const round_ = Math.abs(turns_) * Math.hypot(p.x - (g?.x ?? 0), p.y - (g?.y ?? 0), p.z - (g?.z ?? 0));
     stops = stop(nth, till + Math.min(2, (0.7 * STAGES[rested ? 'stands' : 'looks'][0]) / Math.max(0.01, Math.abs(turns_)), ((rested ? 1.3 : 0.8) * willHold(Math.hypot(p.x, p.y, p.z))) / Math.max(0.001, round_)));
   }
-  // (First of all the picture for here; then the first of its fine fire, for that is what one stands and looks at; then the next stop, and then the rest of it.)
-  if (slow && (stops === null || nth > 1)) {
   // (Nothing more to do for the way in: the stop you came from, for the way out begins there, and with none ready the first of it was fog.)
   const back = (): Ahead | null => { const p = rested && !beats && held_.stride < 1 ? stop(-1, STAGES.waits) : null; return p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, STAGES.rests) ? null : stop(-1, STAGES.waits + Math.min(2, (0.5 * STAGES.stands[0]) / Math.max(0.01, Math.abs(turns_)))); };
+  // (First of all the picture for here; then the first of its fine fire, for that is what one stands and looks at; then the next stop, and then the rest of it.)
+  if (slow && (stops === null || nth > 1)) {
     const s = c.stands.to ?? c.stands.on;
     if ((stops === null || s?.fire === null) && firesFor(c, all, thread, now)) return true;
+    if (stops === null && !(s?.firing ?? false)) stops = back();
     if (stops === null || (s?.firing === true && s.fire === null)) return false;
   }
-    if (stops === null && !(s?.firing ?? false)) stops = back();
   if (stops !== null) first = 0;
   const from = stops ?? path(first);
   if (first >= STAGES.soon || Math.hypot(from.x, from.y, from.z) > STAGES.begins) return false;
