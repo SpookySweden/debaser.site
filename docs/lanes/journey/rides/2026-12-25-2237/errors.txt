@@ -1,0 +1,2 @@
+all (?journey=1&land=soft): 51 stills; 
+  no error
