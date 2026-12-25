@@ -39,6 +39,8 @@ const UNBORN = (old) => ['starfieldplus/draw-systems.ts', ...(old ? ['for (let c
 const GRAINS = (old) => (old ? ['cyclical/sim.ts', ' cells: 60_000,', ' cells: 1e12,', 'most: 64, keep: 8', 'most: 1e9, keep: 8', 'gliding: c.moving === true', 'gliding: false'] : ['cyclical/stamps.ts', '  made: 2500,', '  made: 1e12,']);
 /** (Nor the one sum of a galaxy's light and each giant's and dwarf's own shape, 2026-12-25, `check-omega-one-light.cjs`: off here.) */
 const ONE_LIGHT = ['cyclical/one-light.ts', '  on: true as boolean,', '  on: false as boolean,'];
+/** (Nor the galaxy's own light told sun by sun from among it, 2026-12-25, `check-omega-light-stays.cjs`: off here, whichever way its switch is shipped.) */
+const LIGHT_STAYS = ['starfieldplus/hearth-live.ts', "=> STAYS.on && way === 'natural';", '=> false;'];
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
 const steps = (it) => { let s; do s = it.next(); while (!s.done); return s.value; };
 
@@ -94,7 +96,7 @@ const test = {
   3() {
     const kinds = opt('--kind', 'spiral,dwarf,giant').split(','), said = [];
     for (const kind of kinds) {
-      const [plain, me] = [false, true].map((hearth) => side(ROOT, { hearth, plants: [...plants] })), [g0, g] = [plain, me].map((e) => into(e, dotOf(e, kind, Number(opt('--nth', 0))))), H = me.L(LIVE), W = me.L('starfieldplus/whereabouts.ts'), unit = me.L('cyclical/hearth-map.ts').unitOf(kind, g.portrait.radius), w = me.env.w, h = me.env.h;
+      const [plain, me] = [false, true].map((hearth) => side(ROOT, { hearth, plants: [...plants, LIGHT_STAYS] })), [g0, g] = [plain, me].map((e) => into(e, dotOf(e, kind, Number(opt('--nth', 0))))), H = me.L(LIVE), W = me.L('starfieldplus/whereabouts.ts'), unit = me.L('cyclical/hearth-map.ts').unitOf(kind, g.portrait.radius), w = me.env.w, h = me.env.h;
       const light = (px, lit = px.length) => { let s = 0; for (const p of px) s += 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255); return (s / lit / 255) * 100; }, both = (go) => { for (const e of [plain, me]) go(e); };
       const alone = (camera) => { const px = new Uint32Array(w * h), it = H.hearthNow(g, g.portrait, camera, px, w, h, { wave: 1, palette: me.palette, still: true, ground: me.ground, age: 0.3, gas: 1, young: 1 }); it.draw(); it.last(); let lit = 0; for (const p of px) if (p !== 0) lit += 1; return { px: hash(px), own: lit > 200 ? light(px, lit) : null, by: it.by }; };
       for (let k = 0; k < 60 && g.outer.p > 0; k += 1) both((e) => { e.act('wheel-in'); for (let j = 0; j < 6; j += 1) e.step(); }); both((e) => { for (let j = 0; j < 140; j += 1) e.step(); });
