@@ -3,9 +3,11 @@
  */
 import { GOLD, LIT } from './air-lit';
 import { FAR_WORDS } from './far';
+import { GREAT } from './great-switch';
 import { ROOF_WORDS } from './roof';
+import { FIRST_SHADE_WORDS } from './shade-words-first';
 
-export const SHADE_WORDS = `precision highp sampler2DArrayShadow; uniform sampler2DArrayShadow uShadeN, uShadeM; uniform highp sampler2DArray uShadeNz, uShadeMz; uniform vec4 uShadeOn, uSq[12], uSqLayer, uSqWide, uSqDeep, uFx, uFy, uFz; uniform vec2 uSqGlide; uniform vec3 uBack; uniform float uOpens;
+const GREAT_SHADE_WORDS = `precision highp sampler2DArrayShadow; uniform sampler2DArrayShadow uShadeN, uShadeM; uniform highp sampler2DArray uShadeNz, uShadeMz; uniform vec4 uShadeOn, uSq[12], uSqLayer, uSqWide, uSqDeep, uFx, uFy, uFz; uniform vec2 uSqGlide; uniform vec3 uBack; uniform float uOpens;
 /* uShadeOn: how much of all this there is (from high up: none), whether the sun is up, its half width as a slope, and how much there is of what stands near and round about (it goes out lower down than the land's own shade). uSq: four squares (near: the last, the new; middle: the same), three rows each: from a place to its sample and depth. uBack: what the lit ground throws back. uOpens: how far the eye has opened to the shade (air-lit.ts): the sky's light is taken times this. */
 ${FAR_WORDS}${ROOF_WORDS}
 vec3 inFrame(vec3 r) { return vec3(dot(uFx.xyz, r) + uFx.w, dot(uFy.xyz, r) + uFy.w, dot(uFz.xyz, r) + uFz.w); }
@@ -34,3 +36,4 @@ vec2 opened(float sun) { float sky = mix(uOpens, min(uOpens, ${LIT.toFixed(3)}),
 vec3 domeOver(vec3 sky, float up, float open, vec3 back) { float e = open * (0.5 + 0.5 * up); return sky * uOpens * e + back * (1.0 - e); }
 vec3 domeOn(vec3 sky, float up, float open) { return domeOver(sky, up, open, uBack); }
 `;
+export const SHADE_WORDS = GREAT ? GREAT_SHADE_WORDS : FIRST_SHADE_WORDS;
