@@ -9,7 +9,8 @@ import { facePoint } from '../tiles';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { ACROSS, BAND, CORE, DEEPEST, EDGE, FINEST, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, onFace, pieceAt, whereIs, whoAt, type Where } from './ball';
-import { GROWN as BONES, LEANS, boned, cutInto, depthOf, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
+import { BANKS, GROWN as BONES, HELD, LEANS, boned, cutInto, depthOf, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
+import { BEDS_FROM, UNDER, bedIn, pileOfParts, pileParts, wallIn } from './bones-beds';
 import { DX, DY, clamp, read, smooth } from './grid';
 import { LAKE, lakeAt } from './lakes';
 import { EVERY, SKIES, UPS, parentsOf, pieceSteps, type Land, type Piece } from './pieces';
@@ -183,7 +184,16 @@ function netOf(p: Above, o: Where): Net {
     line = p.line.slice();
     // (Where a river goes over dry ground, or water smaller than itself, that lies no higher than it does.)
     for (const k of some) if (runs[k] === 1 && to[k] >= 0 && line[to[k]] > line[k] && p.water[to[k]] < 2 * water[k]) line[to[k]] = line[k];
-    for (let q = some.length - 1; q >= 0; q -= 1) if (runs[some[q]] === 1 && to[some[q]] >= 0 && line[some[q]] < line[to[some[q]]]) line[some[q]] = line[to[some[q]]];
+    // (From the lowest up, again until nothing rises: where the ground is as high as the next sample's the order isn't told by it.)
+    for (let turn = 0, rises = true; rises && turn < 20; turn += 1) {
+      rises = false;
+      for (let q = some.length - 1; q >= 0; q -= 1) {
+        const k = some[q];
+        if (runs[k] !== 1 || to[k] < 0 || line[k] >= line[to[k]]) continue;
+        line[k] = line[to[k]];
+        rises = true;
+      }
+    }
   }
   const made = { to, water, runs, line };
   nets.set(p.h, made);
@@ -277,12 +287,12 @@ function lineIn(all: ReadonlyMap<number, Above> | null, p: Above, o: Where, net:
 }
 /** So many samples down its way a knot may lie. */
 const DOWN = 7;
-/** THE LAND'S BONES: a river's own height where a knot of its line lies: at the place of its way, from sample `k` down, that is nearest to it. So every level has the river at the same height at the same place. */
-function heightOn(all: ReadonlyMap<number, Above> | null, p: Above, o: Where, net: Net, k: number, at: Knot): number {
+/** THE LAND'S BONES: a river's own height where a knot of its line lies: at the place of its way, from sample `k` down, that is nearest to it. So every level has the river at the same height at the same place. But no farther down than a sample on from `least`: the next knot is looked for from there, and no river rises from one to the next. */
+function heightOn(all: ReadonlyMap<number, Above> | null, p: Above, o: Where, net: Net, k: number, at: Knot, least: number): number {
   onFace(o.f, at.x, at.y, at.z);
   const x = ((ON[0] - o.a0) / o.side) * CORE + EDGE;
   const y = ((ON[1] - o.b0) / o.side) * CORE + EDGE;
-  let [near, from, share] = [1e9, k, 0];
+  let [near, down] = [1e9, 0];
   for (let n = k, m = 0; m < DOWN; m += 1) {
     const e = net.to[n];
     if (e < 0) break;
@@ -292,11 +302,18 @@ function heightOn(all: ReadonlyMap<number, Above> | null, p: Above, o: Where, ne
     const [ex, ey] = [x - ax - dx * t, y - ay - dy * t];
     if (ex * ex + ey * ey < near) {
       near = ex * ex + ey * ey;
-      from = n;
-      share = t;
+      down = m + t;
     }
     n = e;
   }
+  down = clamp(down, least, least + 1);
+  let from = k;
+  let share = down;
+  while (share >= 1 && net.to[from] >= 0) {
+    from = net.to[from];
+    share -= 1;
+  }
+  if (net.to[from] < 0) share = 0;
   const z = lineIn(all, p, o, net, from);
   return share <= 0 ? z : z + (lineIn(all, p, o, net, net.to[from]) - z) * share;
 }
@@ -341,7 +358,7 @@ function knot(land: Land, p: Above, o: Where, net: Net, k: number, to: Knot, all
   to.x += much * snoise(w.warpNoise, a, b, c);
   to.y += much * snoise(w.contNoise, a, b, c);
   to.z += much * snoise(w.ridgeNoise, a, b, c);
-  if (net.line !== null) to.h = Math.max(LEAST, heightOn(all, p, o, net, k, to));
+  if (net.line !== null) to.h = Math.max(LEAST, heightOn(all, p, o, net, k, to, half < cell ? 0.3 : 1.25));
   // THE GREAT BENDS: a river on the floor it has worn swings from side to side. The level under the one that laid that floor decides it, inside the floor; every finer one takes the line over.
   if (o.l <= FINEST || p.ground === null || half < cell || flat <= 0) return;
   const kept = o.l === FINEST + 1 ? 1 : smooth(4 * cell, 3.4 * cell, half);
@@ -668,6 +685,11 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   const above = new Map(names.map((n) => [n, aboveOf(land, n) as Above]));
   const { w } = land;
   const bones = BONES.bones;
+  let held = STEEP[l];
+  if (bones) {
+    held = HELD;
+    for (let k = FINEST + 1; k < l; k += 1) held *= FINER;
+  }
   const W = spare.pop() ?? makeWork();
   const { h, from, old, full, floor, bed, area, to, order, own, fixed, flat, like, at } = W;
 
@@ -1198,7 +1220,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     // (THE LAND'S BONES: a bed's sample is counted with the slopes that stand in it.)
     if (bones) for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) {
       const c = y * N + x;
-      if (fixed[c] === GROUND.BED) gave[(y >> 2) * BLOCKS + (x >> 2)] += swell(h, c, STEP, h[c]) / (STEPS * STEPS);
+      if (fixed[c] === GROUND.BED) gave[(y >> 2) * BLOCKS + (x >> 2)] += Math.min(BANKS * held * FINER * cell, swell(h, c, STEP, h[c])) / (STEPS * STEPS);
     }
     for (let k = 0; k < gave.length; k += 1) gave[k] = loose[k] === 0 ? 0 : (((says[k] - gave[k]) * STEPS * STEPS) / Math.max(5, loose[k])) * much;
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
@@ -1207,14 +1229,80 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       h[c] = Math.max(LEAST, h[c] + read(gave, BLOCKS, (x - 1.5) / STEPS, (y - 1.5) / STEPS));
     }
   };
+  /** THE LAND'S BONES: how steeply the land above falls at a sample; and how dry it is there, 0 to 1 (rain against what the warmth drinks). */
+  const fallAt = (c: number): number => {
+    const x = clamp(c % N, 4, N - 5);
+    const y = clamp(Math.floor(c / N), 4, N - 5);
+    const q = y * N + x;
+    const gx = from[q + 4] - from[q - 4];
+    const gy = from[q + 4 * N] - from[q - 4 * N];
+    return Math.sqrt(gx * gx + gy * gy) / (8 * cell);
+  };
+  const dryness = wet.map((v, k) => smooth(DRY_FROM, DRY_FULL, v / clamp(0.6 + 0.04 * heat[k], 0.8, 2.2)));
+  const dryAt = (c: number): number => read(dryness, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
+  /** How much of its cliffs' steepness each sample may have (0: ground like any other). */
+  const cliff = new Float32Array(bones ? N * N : 0);
+  /** How far up the pile of beds the sea's level is at each sample on a slope (NaN: no bed shows). */
+  const pile = new Float32Array(bones ? N * N : 0);
+  const beds = bones && cell <= BEDS_FROM;
+  if (beds) {
+    const M = BLOCKS + 1;
+    const slow = new Float32Array(M * M);
+    const breaks = new Float32Array(M * M);
+    for (let y = 0; y < M; y += 1) for (let x = 0; x < M; x += 1) {
+      facePoint(f, a0 + ((x * STEPS - PAD) / CORE) * side, b0 + ((y * STEPS - PAD) / CORE) * side, P);
+      pileParts(w, P[0], P[1], P[2]);
+      slow[y * M + x] = UNDER[0];
+      breaks[y * M + x] = UNDER[1];
+    }
+    for (let c = 0; c < N * N; c += 1) {
+      const steep = fixed[c] === 0 && flat[c] === 0 ? fallAt(c) : 0;
+      pile[c] = NaN;
+      if (steep < 0.07) continue;
+      const x = (c % N) / STEPS;
+      const y = Math.floor(c / N) / STEPS;
+      pile[c] = pileOfParts(read(slow, M, x, y), read(breaks, M, x, y));
+      // (Under rain and soil a wall gives way sooner.)
+      cliff[c] = wallIn(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], h[c], pile[c], steep) * (0.3 + 0.7 * dryAt(c));
+    }
+    yield;
+  }
+  /** The beds laid in the finished ground (`bones-beds.ts`), each place by how far it stands over the water it goes to: one rising curve, so no water turns round. */
+  const layBeds = (many: number): void => {
+    const base = old;
+    for (let c = 0; c < N * N; c += 1) if (fixed[c] !== 0) base[c] = h[c];
+    const more = full;
+    more.fill(0);
+    for (let k = 0; k < many; k += 1) {
+      const c = order[k];
+      if (area[c] >= WATERS) base[c] = h[c];
+      else if (to[c] >= 0) base[c] = base[to[c]];
+      else {
+        // (Its way leaves the piece first: as the land above has it.)
+        whoAt(l - 1, at[c * 3], at[c * 3 + 1], at[c * 3 + 2]);
+        const o = above.get(WHO.name[0]) as Above;
+        base[c] = h[c] - read(o.up, KEEPS, WHO.x[0], WHO.y[0]) * o.upTo;
+      }
+      if (pile[c] === pile[c] && h[c] > 1) more[c] = bedIn(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], h[c], pile[c], fallAt(c), cell, h[c] - base[c], dryAt(c));
+    }
+    for (let k = 0; k < many; k += 1) {
+      const c = order[k];
+      const was = h[c];
+      h[c] = Math.max(LEAST, h[c] + more[c], to[c] < 0 ? 0 : h[to[c]]);
+      // (What each four by four is held to moves with them.)
+      says[(Math.floor(c / N) >> 2) * BLOCKS + ((c % N) >> 2)] += (h[c] - was) / (STEPS * STEPS);
+    }
+  };
   const stand = (many: number): void => {
+    let least = held * far[0];
+    for (const v of far) least = Math.min(least, held * v);
     for (let k = 0; k < many; k += 1) {
       const c = order[k];
       const n = to[c];
-      if (n < 0) continue;
+      if (n < 0 || h[c] - h[n] <= least) continue;
       let d = 0;
       while (d < 7 && STEP[d] !== n - c) d += 1;
-      const most = Math.max(0, h[n]) + STEEP[l] * far[d];
+      const most = Math.max(0, h[n]) + held * (1 + CLIFFS * cliff[c]) * far[d];
       if (h[c] > most) h[c] = most;
     }
   };
@@ -1226,8 +1314,12 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       if (n >= 0 && fixed[n] === 0) area[n] += area[c];
     }
   };
+  const dries = dryness.some((v) => v > 0);
+  /** How many places the last rain ran over, in `order`. */
+  let ran = 0;
   for (let round = 0; round < ROUNDS; round += 1) {
     const got = flow(W, far);
+    ran = got;
     gather(got);
     yield;
     for (let k = 0; k < got; k += 1) {
@@ -1236,10 +1328,12 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       if (n < 0) continue;
       let d = 0;
       while (STEP[d] !== n - c) d += 1;
-      const cut = (CUTS * Math.sqrt(area[c]) * smooth(CUTS_FROM * ground, CUTS_FULL * ground, area[c])) / far[d];
+      // (THE LAND'S BONES: on flat dry ground small brooks hardly run and cut nothing: tables stand whole between a few deep rivers.)
+      const still = bones && dries && area[c] < TABLES ? 1 - dryAt(c) * smooth(0.2, 0.05, fallAt(c)) : 1;
+      const cut = (still * CUTS * Math.sqrt(area[c]) * smooth(CUTS_FROM * ground, CUTS_FULL * ground, area[c])) / far[d];
       const base = Math.max(0, h[n]);
       const v = (Math.max(h[c], full[c]) + cut * base) / (1 + cut);
-      const most = base + STEEP[l] * far[d];
+      const most = base + (bones ? held * (1 + CLIFFS * cliff[c]) : held) * far[d];
       h[c] = Math.max(LEAST, v > most ? most : v);
     }
     old.set(h);
@@ -1252,11 +1346,10 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     settle();
     yield;
   }
-  // (THE LAND'S BONES: and all the while no ground stands steeper than it can.)
-  const got0 = bones ? flow(W, far) : 0;
-  for (let k = 0; k < 8; k += 1) {
+  // (THE LAND'S BONES: and all the while no ground stands steeper than it can, by the way its water ran last.)
+  for (let k = 0; k < (bones ? 4 : 8); k += 1) {
     hold(1);
-    if (bones) stand(got0);
+    if (bones) stand(ran);
     settle();
   }
   yield;
@@ -1266,6 +1359,10 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   for (let k = 0; k < got; k += 1) if (full[order[k]] > h[order[k]]) h[order[k]] = full[order[k]];
   gather(got);
   yield;
+  if (beds) {
+    layBeds(got);
+    yield;
+  }
 
   /** THE LAND'S BONES: the lines of this level's own rivers, those it hands down for the first time, from the beds and seas they run to upward (`bones.ts`); and `h` made the means that the next level is held to. */
   const linesIn = (many: number): Float32Array => {
@@ -1293,14 +1390,16 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       if (n < 0 || free[c] === 0 || area[c] < HANDED * ground * rainAt(c) * 0.95) continue;
       let d = 0;
       while (d < 7 && STEP[d] !== n - c) d += 1;
+      if (dries && area[c] < TABLES * dryAt(c) && fallAt(c) < 0.1) continue;
       const low = sunk[n] + gradeOf(area[c]) * far[d];
       river[c] = 1;
       if (low >= h[c]) continue;
       sunk[c] = low;
       line[c] = h[c] - sinks(h[c] - low, cell);
     }
-    const way = Int32Array.from(to, (n, c) => (fixed[c] === 0 || own[c] >= 0 ? n : -1));
-    cutInto(N, h, line, river, free, way, runOf(way));
+    // (What ends at ice ends before it: that stands higher.)
+    const way = Int32Array.from(to, (n, c) => ((fixed[c] === 0 || own[c] >= 0) && n >= 0 && fixed[n] !== GROUND.ICE ? n : -1));
+    cutInto(N, h, line, river, free, way, runOf(way), says.map((v, k) => (loose[k] === 0 ? NaN : v)), 1e9, BANKS * held * FINER * cell, far, held, cliff, CLIFFS);
     for (let c = 0; c < N * N; c += 1) if (river[c] === 0) line[c] = h[c];
     return line;
   };
@@ -1357,6 +1456,15 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   store.set(name, p);
   return p;
 }
+/** THE LAND'S BONES: from so little rain for its warmth on land is dry, and with so little all dry; from how much water on (square metres of full rain) a brook cuts into a dry table, and from how much it is water that the beds keep off. */
+const DRY_FROM = 0.3;
+const DRY_FULL = 0.13;
+const TABLES = 14e6;
+const WATERS = 5e6;
+/** A hard bed's cliff may stand so many times steeper again than other ground. */
+const CLIFFS = 2;
+/** THE LAND'S BONES: the same, on the whole of a sample. A ridge or a valley narrower than a sample is not seen in it, so a coarse level's ground can hold only so much less than the finer's: from here a third more at each level, or the finer land could not be as high as the coarser says. */
+const FINER = 1.3;
 /** The steepest that ground stands at each level (metres a metre): the finer the steeper. */
 const STEEP = ACROSS.map((_, l) => clamp(0.4 + 0.06 * (l - FINEST), 0.4, 0.7));
 
