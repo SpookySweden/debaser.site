@@ -102,10 +102,10 @@ const ASKEW = 0.6;
 const BACK_IN = 0.08;
 /** INTO A CLOUD LIT BY A DEAD SUN AND OUT OF IT IT GOES BY WHERE YOU ARE, and not by the clock: each turn of the wheel hands over its share of the dots, from the star's own sky to the one before it (all of it so many sizes from the star), and from that to the cloud's own picture from outside (`EDGE`: of its sizes from its middle; or `ROUND_STAR`, from your star, whichever leaves you more of it: a star may stand near the edge; but none of it outside its `RIM`). By the clock each was another sky within one turn, and the glow another patch (the coordinator, 2026-12-25). */
 const STAR_LEFT = 0.2;
-const EDGE = { from: 0.82, to: 1.1 };
+const EDGE = { from: 0.82, to: 1.16 };
 /** ...and longer where a turn of the wheel takes you farther: so much of how far you are from your star (each turn is a share of that). Going out right through the cloud one turn is a quarter of it, and it was all in one. */
 const TURNS = 0.6;
-const ROUND_STAR = { from: 0.2, to: 0.46 };
+const ROUND_STAR = { from: 0.2, to: 0.5 };
 const RIM = { from: 1.02, to: 1.16 };
 /** ...and at rest between the two it goes on to the second in so many seconds. */
 const CREEPS = 13;
@@ -480,7 +480,7 @@ function leftBy(round: View, name: string): [number, number] {
 }
 
 /** Whether a view shows a cloud wholly: it is in its picture, and in the older one still going out. */
-const holds = (v: View, name: string): boolean => v.shown !== null && v.risen >= 1 && v.shown.a.names.includes(name) && (v.old === null || v.old.a.names.includes(name));
+const holds = (v: View, name: string, share = 1): boolean => v.shown !== null && v.risen > 0 && v.risen >= share && v.shown.a.names.includes(name) && (v.old === null || v.old.a.names.includes(name));
 
 /**
  * Draws the sky's clouds over what lies behind them, the farthest first. False: there are none to draw here (switched off, no source, no
@@ -558,11 +558,14 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   round.here = round.members.length > 0;
   const views: View[] = [];
   bringOn(clouds, now, dt);
+  const due = round.members.some((c) => shareIn(c) < 1);
   for (const [name, c] of clouds) {
     const v = c.view;
     if (c.ahead) v.seenAt = how.now;
     // (Its own pictures go once the sky round you has it whole.)
-    const mine = v.here && c.cells > SPECK && !(round.members.includes(c) && c.off < LEAVE && holds(round, name));
+    const mine = v.here && c.cells > SPECK && !(round.members.includes(c) && c.off < LEAVE && !due && holds(round, name));
+    // (Or a share of it is due, `shareIn`: under the sky round you, which has it whole still, it is up at once.)
+    if (due && v.shown !== null && round.members.includes(c) && holds(round, name)) v.risen = 1;
     // (A dark one that comes to its end while you stand in it goes with the sky round you, and not by way of its own picture from outside: with a dead sun by it that has the light of an hour long gone, and flared up once more.)
     const within_ = !v.here && c.stood.making.kind === 'dark' && round.shown !== null && round.shown.a.names.includes(name);
     if (within_) v.risen = 0;
@@ -824,9 +827,10 @@ function takeReady(clouds: readonly Cloud[], round: View, now: Now): void {
     if (v.shown === null && !v.asked) newer(v, shot);
     if (v.shown === null || v.shown.a === shot) continue;
     const { a } = v.shown;
-    // (With a dead sun by it the one that was up as you came in still has the light of then, while the two kept ready are made again as it fades: going out it was half as bright again as the sky you had stood in. Changed while the sky round you hides it, and at once.)
-    if (litNow(c) && round.members.includes(c) && round.risen >= 1 && holds(round, c.stood.name) && ageOf(a, now) > ageOf(shot, now) + 1) {
-      Object.assign(v, { shown: { a: shot, b: null, part: 0, turned: 0 }, old: null, waits: null, swapped: 1 });
+    // (With a dead sun by it the one that was up as you came in still has the light of then, while the two kept ready are made again as it fades: going out it was half as bright again as the sky you had stood in. At once while the sky round you hides it.)
+    if (litNow(c) && round.members.includes(c) && v.swapped >= 1 && ageOf(a, now) > ageOf(shot, now) + 1) {
+      if (holds(round, c.stood.name)) Object.assign(v, { shown: { a: shot, b: null, part: 0, turned: 0 }, old: null, waits: null, swapped: 1 });
+      else newer(v, shot);
       continue;
     }
     if (v.swapped >= 1 && !round.members.includes(c) && (aside || (rolling(now) ? !faces(c, a) || bent(c, a) || a.dots < dotsFor(v, false, now, false) * 0.7 : a.dots >= shot.dots * 0.5 && !faces(c, a)))) newer(v, shot);
@@ -981,7 +985,7 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
       const [needs, for_] = needOf(v, v === round, now);
       if (needs * cells > most) [best, most, why, need] = [v, needs * cells, for_, needs];
     };
-    for (const c of clouds) if (c.off >= LEAVE && (!holds(round, c.stood.name) || c.off >= ROUND)) weigh(c.view, c.cells * wanted(c));
+    for (const c of clouds) if (c.off >= LEAVE && (!holds(round, c.stood.name, held?.share) || c.off >= ROUND)) weigh(c.view, c.cells * wanted(c));
     if (!all) weigh(round, now.camera.focal * 1.2);
     if (best === null) return;
     if (need < AT_ONCE && (thread.looks() > 0 || now.now < restTill)) return;
