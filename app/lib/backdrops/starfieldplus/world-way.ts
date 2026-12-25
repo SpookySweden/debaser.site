@@ -1,33 +1,45 @@
 /**
  * THE NEAR WAYS, 1: ONE ROLL IS ONE ROLL. The way from a sun's whole system to one of its worlds, and back out.
  *
- * By the wheel there is no flight: a world rolled at is followed from just where the camera stands, as far off as it is, one roll nearer. Straight at it; near it, round to its day side. Which way one looks at it from
- * is told by how far off one is (`turnOnWay`), so rolling out goes back the way one came, and where it was taken up its sun takes over again at the zoom it had then.
+ * By the wheel there is no flight: a world rolled at is followed from just where the camera stands, as far off as it is, one roll nearer. Straight at it; while it is still a point, round to its day side, and it stays there
+ * (`turnOnWay`), its own year slowed so far that the view can go round with it (`nearEase`). Rolling out goes back the way one came, and where it was taken up its sun takes over again at the zoom it had then.
  * A world goes round its sun meanwhile. Far off the camera stands still beside the SUN and only looks at the world (`standOnWay`); near it, it goes along with the world. So a quick world does not swing its whole system about.
  * By a click it is a flight, nearer (or farther from where one was) by the same share every moment, round its sun and never by it (`flyToWorld`).
  */
-import { topOf, visitDistance } from './framing';
+import { radiusOf, topOf, visitDistance } from './framing';
 import { DAY_ASIDE, dayPitch, goTo, sunward } from './flights';
 import { rolled, worldRoll } from './long-roll';
 import { nearly } from './near-ways';
 import type { StarState, Visit } from './state';
-import { simTime } from './state';
+import { num, simTime } from './state';
 import type { Values } from '../knobs';
+import { isEyeBody } from './terrain';
+import { turnBody } from './turns';
 import { levelOf } from './system-dust';
 import { type Vec, placeOnOrbit } from './universe';
-import { NO_MOON, clampPitch, stretched, visitTarget } from './whereabouts';
+import { NO_MOON, clampPitch, readableIn, stretched, visitTarget } from './whereabouts';
 
-/** One on the way to a world, or back from it. `top`: the zoom at which its sun takes over, and `sun`: the zoom that has then (as it was when the world was taken up). `yaw`, `pitch`: how it was looked at from there. `place`: where on its orbit it stood then. `x`, `y`: where the pointer was. */
-export type WorldWay = { top: number; sun?: number; yaw: number; pitch: number; place: Vec; x: number; y: number };
+/** One on the way to a world, or back from it. `top`: the zoom at which its sun takes over, and `sun`: the zoom that has then (as it was when the world was taken up). `yaw`, `pitch`: how it was looked at from there. `place`: where on its orbit it stood then. `x`, `y`: where the pointer was. `goes`: how fast the view turns now (radians a step); `day`: the line its day side was looked at along in the last step, `late`: how far the view was off it, over what it may be from so far, and `free`: how much of the way round is still left to it, 1 to 0. */
+export type WorldWay = { top: number; sun?: number; yaw: number; pitch: number; place: Vec; x: number; y: number; goes?: number; day?: Line; late?: number; free?: number };
 
 /** A world is taken up by the wheel only once it stands so many cells clear of its sun's edge. */
 export const CLEAR_OF_SUN = 12;
-/** So many of its arrival distances off (`Visit.first`) the view begins to come round to its day side, and by so many it is what keeps it (`keepDay`). */
-const DAY = { from: 12, whole: 7 };
+/**
+ * NIGHT ON THE WAY IN: the view is on a world's day side by the time its disc is 2 cells across its radius (`cells`: a little sooner), or so near that `keepDay` takes over (`whole`, in its arrival distances: `Visit.first`), and stays there. It
+ * begins to come round so many times as far off (`from`), while the world is only a point: from there on it may be ever less far off its day side, down to `rest` (radians). (It began at 12 arrival distances: by then the disc was
+ * there to be seen, black.)
+ */
+const DAY = { cells: 1.6, whole: 7, from: 16, rest: 0.4 };
+/**
+ * ...and half of all worlds go round their sun faster than the view can turn (22 degrees a second and up to 139, against `PACE`'s 26): the day went by under one every three rolls. So time slows as one comes to a world, as it does near its
+ * ground (`groundEase`), from the same way off: till it goes round by so much a second (radians), or by its own pace where that is less. `step`: how fast time's pace may change (its logarithm, a step).
+ */
+const YEAR = { most: 0.2, step: 0.015 };
 /** From where the world was taken up to so much of that way off the view comes level with the plane. */
 const LEVEL = { by: 0.22 };
-/** How fast the view may turn on the way (radians a step): `keepDay`'s own pace. */
+/** How fast the view may turn on the way (radians a step): `keepDay`'s own pace, over what the world itself goes round by; `hurry` times that where it is `late` by so much (radians: a quick hand), and by `eases` more a step. */
 const PACE = 0.45 / 60;
+const TURN = { hurry: 1.1, late: 0.5, eases: PACE / 10, most: 1.2 / 60 };
 /** The pointer may wander so far (cells) and still mean the world it took up. */
 const WANDERS = 6;
 
@@ -99,29 +111,90 @@ function round(a: Line, b: Line, part: number): Line {
 }
 const between = (a: Line, b: Line): number => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
 
+/** `a`, or where it is farther than `most` from `b`, the place that far from `b` toward it. */
+const within = (a: Line, b: Line, most: number): Line => {
+  const off = between(a, b);
+  return off <= most ? a : round(b, a, most / off);
+};
+
 /** How far off a world is, in its arrival distances. */
 const arrivals = (visit: Visit): number => visit.shown / (visit.first ?? 1);
 /** Whether the way has the view: farther off than its day side is kept from, and no hand has turned it. */
 export const wayTurns = (visit: Visit): boolean => visit.way !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch && arrivals(visit) > DAY.whole;
+/** How far off (in its arrival distances) a world is to be seen by day: where its disc is DAY.cells, or a little before `keepDay` has it. */
+const seenFrom = (state: StarState, visit: Visit, values: Values): number => Math.max(DAY.whole * 1.3, (radiusOf(state, visit, values) * state.camera.focal) / DAY.cells / Math.max(1e-12, visitDistance(state, visit, values, roomOf(state), visit.first ?? 1)));
 /** One step of the view on the way: toward how a world is looked at from so far off. `still`: there at once. */
-export function turnOnWay(state: StarState, visit: Visit, still: boolean): void {
+export function turnOnWay(state: StarState, visit: Visit, values: Values, still: boolean): void {
   const way = visit.way as WorldWay;
-  let want: Line = line(way.yaw, way.pitch);
+  const now = line(visit.yaw, visit.pitch), first = line(way.yaw, way.pitch);
+  // (Back the way one came only as one rolls out: on the way in nothing turns it but the day, and the plane.)
+  let want: Line = still || visit.zoom > visit.shown * 1.0005 ? first : now;
   // (Level with the plane its system's dust lies in as one comes into it: its band stands behind the world then, not over one's head.)
-  if (nearly('dust')) want = round(want, levelOf(state.systems[visit.system], visit.planet, want), 1 - smooth(Math.log(LEVEL.by), 0, Math.log(visit.shown / way.top)));
-  const day = 1 - smooth(Math.log(DAY.whole), Math.log(DAY.from), Math.log(arrivals(visit)));
-  if (day > 0) {
-    placeOnOrbit(state.systems[visit.system].planets[visit.planet], simTime(state), sunward);
-    const out = Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
-    want = round(want, line(Math.atan2(sunward.x, sunward.z) + (visit.aside ?? DAY_ASIDE), dayPitch(out)), day);
+  if (nearly('dust')) {
+    const flat = (it: Line): Line => levelOf(state.systems[visit.system], visit.planet, it);
+    want = within(want, flat(want), between(first, flat(first)) * smooth(Math.log(LEVEL.by), 0, Math.log(visit.shown / way.top)));
   }
-  const now = line(visit.yaw, visit.pitch);
-  const turn = between(now, want);
+  const side = visit.aside, day = dayLine(state, visit, now);
+  if (visit.aside !== side) way.day = undefined;
+  const off = arrivals(visit), near = seenFrom(state, visit, values), far = Math.max(near * 2, Math.min(way.top / (visit.first ?? 1), near * DAY.from));
+  way.free = Math.max(0, Math.min(1, Math.log(off / near) / Math.log(far / near)));
+  const may = off >= far ? Math.PI : off >= near ? DAY.rest + (Math.PI - DAY.rest) * way.free : DAY.rest * Math.max(0, Math.log(off / DAY.whole) / Math.log(near / DAY.whole));
+  want = within(want, day, may);
+  way.late = Math.max(0, between(now, day) - may);
+  // As fast as it goes round itself, and the view's own pace over that; set off softly.
+  const went = way.day === undefined || off >= far ? 0 : between(way.day, day), turn = between(now, want);
+  way.day = day;
+  const most = Math.min(TURN.most, went + PACE * (1 + TURN.hurry * Math.min(1, way.late / TURN.late)));
+  way.goes = Math.min(most, (way.goes ?? 0) + TURN.eases + went * 0.1, went + turn * 0.12);
   if (turn < 1e-7) return;
-  const [x, y, z] = still || turn <= PACE ? want : round(now, want, PACE / turn);
+  lookAlong(visit, still || turn <= way.goes ? want : round(now, want, way.goes / turn));
+}
+/** The view of a visit turned to a line, by no hand. */
+function lookAlong(visit: Visit, [x, y, z]: Line): void {
   const yaw = Math.atan2(x, z);
   visit.heading = visit.yaw += Math.atan2(Math.sin(yaw - visit.yaw), Math.cos(yaw - visit.yaw));
   visit.lean = visit.pitch = clampPitch(Math.asin(Math.max(-1, Math.min(1, y))));
+}
+/** The line a world's day side is looked at along: to the side of its sun's own (`Visit.aside`) that is the nearer way round from `now`, chosen afresh where that is far the nearer. */
+function dayLine(state: StarState, visit: Visit, now: Line): Line {
+  placeOnOrbit(state.systems[visit.system].planets[visit.planet], simTime(state), sunward);
+  const sun = Math.atan2(sunward.x, sunward.z), pitch = dayPitch(Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z))), aside = visit.aside ?? DAY_ASIDE;
+  const [day, other] = [line(sun + aside, pitch), line(sun - aside, pitch)];
+  if (between(now, other) + 0.2 >= between(now, day)) return day;
+  visit.aside = -aside;
+  return other;
+}
+/**
+ * NEAR WAYS: `keepDay`, by the straight way round. Come up from the ground one is on any side of the world, and by a yaw and a pitch turned each for itself, to the side of the sun one had come in on, one went over its night to get to its day.
+ */
+export function stayByDay(state: StarState, visit: Visit): void {
+  const now = line(visit.yaw, visit.pitch), day = dayLine(state, visit, now), turn = between(now, day);
+  if (turn > 1e-7) lookAlong(visit, turn <= PACE ? day : round(now, day, PACE / turn));
+}
+/** Whether that has it: come to, no EYE world (`keepEye` goes with it as closely as it can) and no ringed one (its rings stand open ahead, `ringside`). */
+export const byDay = (state: StarState, visit: Visit): boolean => nearly('way') && visit.arrive >= 1 && !state.rushing && readableIn(state) && visit.ringside == null && state.systems[visit.system].planets[visit.planet]?.ring !== true && !isEyeBody(turnBody(state.systems, visit.system, visit.planet));
+/** How much of a roll's own speed is left where the view is late to a world's day side: a quick hand's rolls play out a little after it, or it saw the night come up. */
+export const waysHold = (visit: Visit): number => (visit.zoom < visit.shown && wayTurns(visit) ? 1 / (1 + (visit.way?.late ?? 0) / HOLD) : 1);
+const HOLD = 0.35;
+
+/** Each sky's own pace of time by a world, as it was in the last step. */
+const EASES = new WeakMap<StarState, number>();
+/** How slow time runs for the world one is at, or coming to (`YEAR`): 1 far off. Never a step in it: it goes there, and back once it is left, over a second or two. */
+export function nearEase(state: StarState, values: Values): number {
+  if (!nearly('way')) return 1;
+  const { visit } = state;
+  let want = 0;
+  const planet = visit === null || visit.planet < 0 || visit.arrive < 1 || state.rushing || !readableIn(state) ? undefined : state.systems[visit.system].planets[visit.planet];
+  if (visit !== null && planet !== undefined) {
+    placeOnOrbit(planet, simTime(state), sunward);
+    // (As fast as it goes where it is now: a stretched orbit's world rushes by its sun.)
+    const goes = Math.abs(planet.n * (state.simRate ?? num(values, 'time'))) * (planet.a / Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z))) ** 2 * Math.sqrt(Math.max(0, 1 - planet.e * planet.e));
+    const near = seenFrom(state, visit, values);
+    want = Math.min(0, Math.log(YEAR.most / Math.max(1e-9, goes))) * (1 - smooth(Math.log(near), Math.log(near * DAY.from), Math.log(arrivals(visit))));
+  }
+  const is = Math.log(EASES.get(state) ?? 1), next = Math.exp(is + Math.max(-YEAR.step, Math.min(YEAR.step, want - is)));
+  EASES.set(state, next);
+  return next;
 }
 
 const was: Vec = { x: 0, y: 0, z: 0 };
@@ -132,6 +205,8 @@ function sunOf(state: StarState, visit: Visit): Vec {
   [sunAt.x, sunAt.y, sunAt.z] = [system.x + off[visit.system * 3] + visit.ox, system.y + off[visit.system * 3 + 1] + visit.oy, system.z + off[visit.system * 3 + 2] + visit.oz];
   return sunAt;
 }
+/** The most it is so held back by the sun, a share of how far off the world is. (At 0.8 a world on the far side of its sun from where it was taken up swung the view by five degrees in a step.) */
+const LAGS = 0.5;
 /**
  * Where the camera stands on the way: `distance` from the world, always, and on the side of it that keeps it still beside the sun while the world is far off (farther than it is from its sun), and that goes along with it once it is near.
  */
@@ -140,14 +215,15 @@ export function standOnWay(state: StarState, visit: Visit, camera: Vec, target: 
   const system = state.systems[visit.system], planet = system.planets[visit.planet];
   const sun = sunOf(state, visit);
   const out = Math.max(1e-9, Math.hypot(target.x - sun.x, target.y - sun.y, target.z - sun.z));
-  const far = smooth(0.35, 1.8, distance / out);
+  // (And with it, too, by so much as the view has come round to its day side: that is a side of the world's, not of its sun's.)
+  const far = Math.min(smooth(0.35, 1.8, distance / out), way.free ?? 1);
   if (far <= 0) {
     placeOnOrbit(planet, simTime(state), way.place);
     return;
   }
   stretched(state, system, planet, sun.x, sun.y, sun.z, way.place, NO_MOON, was);
   let [x, y, z] = [(was.x - target.x) * far, (was.y - target.y) * far, (was.z - target.z) * far];
-  const most = 0.8 * distance, gone = Math.hypot(x, y, z);
+  const most = LAGS * distance, gone = Math.hypot(x, y, z);
   if (gone > most) [x, y, z] = [(x / gone) * most, (y / gone) * most, (z / gone) * most];
   [x, y, z] = [camera.x + x - target.x, camera.y + y - target.y, camera.z + z - target.z];
   const by = distance / Math.max(1e-9, Math.hypot(x, y, z));
