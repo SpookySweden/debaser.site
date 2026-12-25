@@ -63,7 +63,12 @@ Down the second time it holds no more than the first. Two minutes after one has 
 6. The claims about the film look at some pictures of each second; a fault of a single picture can slip through.
 
 ## Proof of this round
-(Still running: the neighbours' checks. It comes with the last commit.)
+- `Temp/check-omega-gas-way.cjs`: all 13 claims green on the last code, off is off (cell for cell) among them, and all 13 planted faults seen red. New: 12, no dotted outline of a storm, while its name and its click stay; 13, no loose scrap of cloud in the sky round the thunder head (none now, 17 in the film before).
+- **Claim 6 (no leap) had stopped catching its own planted fault**, before this round already: its limit went by today's page, which leaps more. It is 6 of 255 now; the ride has 0.2, the planted leap 14.6.
+- `npm run verify` passes in a fresh clone of 390379c73. Since then only words and the measuring page were changed.
+- The 17 checks that name a file changed in this round, here and on untouched `main` side by side: all green on both (one, `check-omega-seeing`, ran into my time limit on both sides beside the other and passed here by itself).
+- **Not run to the end:** `checks:changed` picks 248 for this branch. I began the 168 of the galaxy and the worlds and stopped after half an hour, some way through; the runner says nothing of a run cut off, so it proves nothing. Nor was the whole suite run, and the fleet wasn't used.
+- The tools' own copies and the worktree for `main` were on this machine only.
 
 # The rounds before
 
