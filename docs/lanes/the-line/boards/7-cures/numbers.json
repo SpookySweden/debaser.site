@@ -1,0 +1,142 @@
+{
+ "was": "10111de6d8b60d70b31fed745d180fd5666e4e46",
+ "now": "985b6009b7ba51147d55e5011462a11faeeb91da",
+ "views": {
+  "ball": {
+   "was": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 6
+   },
+   "now": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 6
+   }
+  },
+  "map": {
+   "was": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   },
+   "now": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   }
+  },
+  "coast": {
+   "was": {
+    "crisp": 80,
+    "range": 219,
+    "shapes": 11
+   },
+   "now": {
+    "crisp": 80,
+    "range": 219,
+    "shapes": 11
+   }
+  },
+  "country": {
+   "was": {
+    "crisp": 60,
+    "range": 86,
+    "shapes": 9
+   },
+   "now": {
+    "crisp": 63,
+    "range": 86,
+    "shapes": 10
+   }
+  },
+  "three": {
+   "was": {
+    "crisp": 58,
+    "range": 94,
+    "shapes": 20
+   },
+   "now": {
+    "crisp": 59,
+    "range": 93,
+    "shapes": 20
+   }
+  },
+  "mountains": {
+   "was": {
+    "crisp": 50,
+    "range": 124,
+    "shapes": 16
+   },
+   "now": {
+    "crisp": 52,
+    "range": 124,
+    "shapes": 16
+   }
+  },
+  "valley": {
+   "was": {
+    "crisp": 51,
+    "range": 129,
+    "shapes": 22
+   },
+   "now": {
+    "crisp": 52,
+    "range": 129,
+    "shapes": 23
+   }
+  },
+  "seventeen": {
+   "was": {
+    "crisp": 51,
+    "range": 117,
+    "shapes": 25
+   },
+   "now": {
+    "crisp": 51,
+    "range": 118,
+    "shapes": 26
+   }
+  },
+  "bank": {
+   "was": {
+    "crisp": 48,
+    "range": 151,
+    "shapes": 38
+   },
+   "now": {
+    "crisp": 48,
+    "range": 151,
+    "shapes": 38
+   }
+  },
+  "river": {
+   "was": {
+    "crisp": 44,
+    "range": 160,
+    "shapes": 16
+   },
+   "now": {
+    "crisp": 45,
+    "range": 160,
+    "shapes": 15
+   }
+  }
+ },
+ "changed": {
+  "ball": 0,
+  "map": 0,
+  "coast": 1.42,
+  "country": 6.36,
+  "three": 8.63,
+  "mountains": 8.23,
+  "valley": 7.18,
+  "seventeen": 4.57,
+  "bank": 2.07,
+  "river": 1.51
+ },
+ "sameLand": [
+  null,
+  null
+ ]
+}

@@ -23,8 +23,8 @@ export function leadsOfMetre(p: { lies: Uint8Array; soil: Uint16Array; wet: Uint
     const w = y * WIDE + x, k = w * LAND_KINDS, o = (y - REACH + PIECE) * KEEPS + x - REACH + PIECE, own = kindOfTop(p.lies[o]), wet = p.wet[o] / 255, soil = p.soil[o] / 1000, f = fray[w];
     if (own === null) { water[w] = K.FRESH; continue; }
     // (Rock looks out where the soil is thinnest, first where METRE has it bare; the fray only bends the edge.)
-    leads[k + K.ROCK] = (own === K.ROCK ? 1.5 : -3.5 - 14 * Math.min(0.4, soil)) + f; leads[k + K.SCREE] = (own === K.SCREE ? 1.5 : -4 - 10 * Math.min(0.4, soil)) + f;
-    leads[k + K.SOIL] = (own === K.SOIL ? 1.5 : -3.5 - 8 * Math.min(0.4, soil)) - f; leads[k + K.SNOW] = own === K.SNOW ? 2 : -4 + f; leads[k + K.SAND] = own === K.SAND ? 3 : 0;
+    leads[k + K.ROCK] = (own === K.ROCK ? 1.2 : -1.5 - 12 * Math.min(0.4, soil)) + 1.8 * f; leads[k + K.SCREE] = (own === K.SCREE ? 1.5 : -4 - 10 * Math.min(0.4, soil)) + f;
+    leads[k + K.SOIL] = (own === K.SOIL ? 1.2 : -1.5 - 8 * Math.min(0.4, soil)) - 1.8 * f; leads[k + K.SNOW] = own === K.SNOW ? 2 : -4 + f; leads[k + K.SAND] = own === K.SAND ? 3 : 0;
     leads[k + K.STRAW] = 9 * (0.4 - wet) + 1.5 * f; leads[k + K.MARSH] = 14 * (wet - 0.7) + f; leads[k + K.MOSS] = 3 * (0.5 - soil) + 1.5 * f; leads[k + K.CRUST] = 6 * (0.35 - wet) - f;
     leads[k + K.BROAD] = leads[k + K.NEEDLE] = (crowns[o] ? 4 : -1) + 0.5 * f; leads[k + K.MEADOW] = own === K.MEADOW ? 1 : 0;
   }
