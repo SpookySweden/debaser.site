@@ -39,3 +39,11 @@ Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`);
 - **Worse:** nothing. The four outer views cell for cell, the eight others within one step of the dither (one cell in a thousand).
 - **Checks:** the web in depth 83 of 83, the way out, the map's web: all claims; `npm run verify` passes, the build too. Not run: a browser, the live site, the planted faults, the whole suite.
 - **Film:** `film/round-4.mp4`.
+
+### Round 5: `claude/rope-to-galaxy` (35a4d0cf7, with the map 2 billion light-years wide), the newest `claude/weave-page` (cb81c1ca5) and `main`
+- **Kept:** all three as they are; they stand on the line and joined without a clash. The crumbs stay out (`clots` 8). `TOWARD.on` is off; `?journey=toward` shows the way from the rope to one galaxy.
+- **Better:** from the rope every roll goes on to the galaxy whole, where it was black. The map says 2 billion light-years. Galaxies stand on woven threads.
+- **Worse on the board:** nothing: all twelve views cell for cell.
+- **RED, not mended yet:** `check-omega-under`, `leaps`: while the hour runs, the map's web changes 1,725 of 82,944 cells in one picture, twice in 15 s (628 beside it). It held in rounds 1 to 4, so it came with this one. Looked for next.
+- **The thirteenth view, `ride5`** (feedback of 15:06Z): the journey's cycle, minute, wheel and pointer, out of the engine (`Temp/THE-WEB/ride-place.cjs`); it ends at the ride's own 5.4 million light-years, but **not in the ride's own rope**: which one the wheel falls into hangs on when the helpers answer. Where mine ends there are threads on black, no wash. For `claude/journey`: write `web.stand` (at, turn, tip, size) into `rolls.tsv`, then the board can stand on the very spot.
+- **The page in Chrome, mock data (round 4):** the way out: every claim; the way in to 18 million light-years and turned: no error; under the map: no error, but at roll 15 the sky was no fuller than today (at 18 it was: 60 in 100 against 21), because the patches come late: 65 s for the four here in node, 70 on into-the-rope alone, so it isn't the join.

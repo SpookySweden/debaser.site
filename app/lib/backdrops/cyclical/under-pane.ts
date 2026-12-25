@@ -51,6 +51,8 @@ export const PANE = {
   least: 0.08,
   /** Steps with no use for it, and the helper is let go. */
   ends: 3600,
+  /** How much of this web is left where the way to one galaxy has taken over (`toward-pane.ts`); 1 without it. */
+  left: 1,
   /** For the benches: today's picture, with the web kept. */
   shut: false,
 };
@@ -66,6 +68,12 @@ export function endUnder(): void {
 /** For the benches: the web of the last picture by itself. */
 export const underWeb = (): Uint32Array | null => pane?.web ?? null;
 export const underWaits = (): boolean => pane !== null && !pane.failed && pane.near.patches.length === 0;
+
+/** For whoever goes on from here to one galaxy (`toward-pane.ts`): the helper, while nobody waits for it, and which galaxy its finest patch hangs on. */
+export const underGoes = (): { helper: UnderHelper; pin: number; idle: boolean } | null => {
+  const last = pane?.near.patches.filter((it) => !it.goes).at(-1)?.patch as UnderPatch | undefined;
+  return pane === null || pane.failed || pane.helper === null || last === undefined ? null : { helper: pane.helper, pin: last.pin, idle: pane.asking === null };
+};
 
 /** Something more is being made for what is looked at now. */
 export const underMakes = (): boolean => pane !== null && !pane.failed && (pane.asking !== null || pane.came.length > 0);
@@ -253,6 +261,8 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const [first] = near.patches.filter((it) => it.patch.depth === DEPTHS.first);
   const zooms = between(true1, PANE.comes);
   if (first === undefined || zooms <= 0) return null;
+  // (All of it taken over: nothing is laid, and no dust comes back either.)
+  if (PANE.left <= 0 && zooms >= 1) return { lay: () => undefined };
   // How much of the web there is in each part of the window: as far as its first patch reaches.
   const bases = near.patches.filter((it) => it.patch.depth === DEPTHS.first).map((it) => ({ much: it.goes ? it.left * (1 - Math.max(0, ...near.patches.filter((o) => o.patch.depth === DEPTHS.first && !o.goes).map((o) => o.age))) : it.age, patch: it.patch as UnderPatch, by: shiftOf(state, it.patch as UnderPatch, minute, plane) }));
   const per = baseOf(w, h) * true1;
@@ -293,7 +303,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
     const one = 1 / (2 * patch.ball);
     const s = way * one;
     const look: Look = { about: [0, 0, 0], open: 1, near: slab[0] * s, clear: slab[1] * s, haze: slab[2] * s, from: slab[3] * s, cap: 8, cut: null, budget: Math.max(2000, Math.min(PANE.budget[1], (PANE.budget[0] * shows(layer)) / all)) };
-    return { ...layer, light: PANE.lights[patch.depth] * PANE.light * PANE.thin ** (1 - opened) * 2 ** (PANE.rises * Math.max(-0.3, Math.min(1, 1 + Math.log2(true1) / 2 - patch.depth))), much: layer.much * zooms, look, eye: { ...eye, at: [shortest(eyeX - by[0] - patch.middle[0], W) * one, shortest(eyeY - by[1] - patch.middle[1], H) * one, (-height - by[2] - patch.middle[2]) * one] } };
+    return { ...layer, light: PANE.lights[patch.depth] * PANE.light * PANE.thin ** (1 - opened) * 2 ** (PANE.rises * Math.max(-0.3, Math.min(1, 1 + Math.log2(true1) / 2 - patch.depth))), much: layer.much * zooms * PANE.left, look, eye: { ...eye, at: [shortest(eyeX - by[0] - patch.middle[0], W) * one, shortest(eyeY - by[1] - patch.middle[1], H) * one, (-height - by[2] - patch.middle[2]) * one] } };
   });
   if (layers.length === 0) return null;
   const ground = state.ground === 0 ? 0xff000000 : state.ground;

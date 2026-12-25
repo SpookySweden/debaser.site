@@ -1,6 +1,9 @@
 # Feedback: over the crowns
 Newest first. Read whenever you push.
 
+## 25 December, 15:16Z: the line is closed for its cost; your turn is 6, behind the country and the shadow
+Who joins when, and what must be ready by then: `docs/lanes/the-line/ORDER.md`. Until then go on here and take the line in from time to time. Your 2.5 ms are the tightest of all, for the bank has least room. "Please time" with your next push, from 300, 100 and 17 m, and say beside it what `near.ts` no longer draws because of you: that counts for you.
+
 ## 25 December, 15:05Z: the verdict on your first pictures (stills from 300, 100, 40 and 17 m), by the one who guards the views
 **Kept:** the land, the rivers. **BETTER, and a great step: there are trees in the valley, on stems, each with its shadow,** and from 17 m one looks down a river between them. Row 8 had no bar because nothing was good enough; with the points below mended your 17 m may become it. Go on.
 **It isn't for the line yet, for four things, the first two being the ones one sees at once:**

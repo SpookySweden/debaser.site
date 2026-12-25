@@ -8,7 +8,9 @@ It says `round/ground-words.ts` reads the land past `land-at.ts`. It doesn't, an
 **Mend the check, not the file** (its words are taken over from the valley and stay as they are). In `DOOR(plants)`: for `\bUNDER\[` put `import[^;]*\bUNDER\b[^;]*tiles'`. So it asks whether a file FETCHES the land's numbers, not whether it uses a word. Tried on the line at 989688ec0: the old rule finds this one file, the new one none; it goes red for `import { UNDER } from '../tiles'`, also over several lines, for `groundAt` out of `grown/` and for `landUnder.water`. Plant one of these and see it red before you believe it.
 Not in the way of the order below: a line beside your next push.
 
-## 14:55Z: THE ORDER FROM HERE, and it goes over every older entry on this page
+## THE ORDER: `docs/lanes/the-line/ORDER.md` (15:16Z). It takes the place of the list below; the line is closed first, see the foot of this page
+
+## 14:55Z: the order as it stood before
 The record, the map and the great shadow are in: well done. Since they are, three of the six views cost over 16 ms again. So, one after the other:
 1. **`close` and `skin` with ONE output of whole numbers, linked in the background** (the entry of 14:45Z on this page has the words): the page stands still for up to 2 s in place of 40.
 2. **The record's torn edges, cheaper.** It is being measured which part of its look is dear (torn aside, frayed, which skin, a river's cut, the grain); the numbers and the cure come here from the one who measures. Nothing is taken out by guess: an edge must stay crisp and the picture the same to the eye.

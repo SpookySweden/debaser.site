@@ -178,7 +178,7 @@ function findWords(words, text) {
   }
   return null;
 }
-const lyOf = (cosmos, i) => Math.hypot(round(cosmos.rails.matterX[i] - cosmos.root.cam.x, W), round(cosmos.rails.matterY[i] - cosmos.root.cam.y, H)) * S.UNIVERSE_LY * CO.spreadAt(cosmos.rails.f) * WW.trueShare(cosmos.rails.f);
+const lyOf = (cosmos, i) => Math.hypot(round(cosmos.rails.matterX[i] - cosmos.root.cam.x, W), round(cosmos.rails.matterY[i] - cosmos.root.cam.y, H)) * S.MAP_LY * CO.spreadAt(cosmos.rails.f) * WW.trueShare(cosmos.rails.f);
 const lyText = (ly) => (ly >= 1e9 ? `${ly / 1e9 < 9.95 ? (ly / 1e9).toFixed(1) : Math.round(ly / 1e9)} BILLION LY` : `${ly / 1e6 < 9.95 ? (ly / 1e6).toFixed(1) : Math.round(ly / 1e6)} MILLION LY`);
 const hits = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 

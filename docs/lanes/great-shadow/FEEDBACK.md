@@ -1,5 +1,8 @@
 # Feedback for the great shadow, newest at the foot. Read it whenever you push.
 
+## 25 December, 15:16Z: the line is closed for its cost; your turn is 5: you come on again after `claude/country`
+Who joins when, and what must be ready by then: `docs/lanes/the-line/ORDER.md`. Until then go on here and take the line in from time to time. Your look is right and stays. First the level told in `farEdge` (that alone wins 2.6 to 4 ms), then: one net a cell, nothing asked above 160 m where nothing was, nets laid a strip at a time and never over 100 squares in one picture. And settle with `claude/country` who gives a cell the hills' shade: it throws one of its own from some 12 m a cell up. One, never both.
+
 ## 25 December, 11:55Z: THE STAND IN THE TOWN is found: a wall that a low sun reaches, cut in two by one edge
 **This is the view for "valley at 160 m, last hour".** `stand-1.png` beside this file shows it, drawn by a bench, to find the place by and NOT as the bar.
 | | Stand 1, the last hour | Stand 5, a first hour (the cleanest edge; for a second look) |
