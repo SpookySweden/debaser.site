@@ -28,3 +28,6 @@ Your report was read: a real way in, and the band on a thread of its own is bett
 
 # 13:55Z: a lane builds on you: TRUE WORLDS
 `claude/true-worlds` (docs/lanes/true-worlds/BRIEF.md) starts from your branch and takes over how BIG a world is drawn against its sun, and its trails. Leave those two to it; tell it in your report when you change `draw-worlds.ts`, `framing.ts` or `step-visit.ts`. All else stays yours.
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
