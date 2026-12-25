@@ -958,12 +958,13 @@ type Laid = { ways: Ways | null; stands: Ways | null; pair: Int32Array | null; t
 /**
  * SAME FOR ALL: `shown`, on the screen; `was`, the one before, which it takes the place of from the moment `from`, over so much of the cycle (`over`); `next`, the one being made, or made and waiting
  * for its own moment (`ready`: since when; -1: not yet). `on`: `Laid`'s, while one is laid. `back`: `Fields`'; `afresh`: `shown` itself is being laid, out of sight.
+ * `source`: the field the one being made is laid from, and the moment that was for: made into another's meanwhile (time jumped), what was laid from it is thrown away.
  */
-type Threads = { at: number; from: number; over: number; back: boolean; afresh: boolean; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array } & Glide;
+type Threads = { at: number; from: number; over: number; back: boolean; afresh: boolean; source: { field: Field; bucket: number } | null; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array } & Glide;
 /** Which of the far dyes it takes, by turns: fewer of the strongest blue, which so much of it would turn it all to. */
 const LAID_DYES = [1, 3, 0, 4, 3, 6, 8, 2];
 const newLaid = (): Laid => ({ ways: null, stands: null, pair: null, taken: null, bucket: -1, n: 0, wide: 0, tall: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), seenAs: '', cell: new Int32Array(0) });
-const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, back: false, afresh: false, as: 0, glide: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
+const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, back: false, afresh: false, source: null, as: 0, glide: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
 /** How much of it there is at this zoom: all at the widest, none from 4. */
 const wideAt = (z: number): number => 1 - ease(Math.log2(z) / 2);
 
@@ -1382,7 +1383,7 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
     }
   }
   const due = own.next.bucket / MOMENTS;
-  const waits = own.making === null && own.next.bucket >= 0 && own.next.pair !== null;
+  const waits = own.making === null && own.next.bucket >= 0 && own.ready >= 0;
   if (waits && f >= due && turned(own.from, f, own.over) === 256) {
     // (In its own moment; one that was late, from now on, and there by the moment of the next: from then on it is as everybody has it.)
     const late = own.ready > due || (own.from >= 0 && own.from + own.over > due + 1e-9) || own.next.bucket <= own.shown.bucket;
@@ -1393,12 +1394,19 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
     [own.was, own.shown, own.next, own.from] = [own.shown, own.next, own.was, late && !near ? f : due];
     own.next.bucket = -1;
   }
-  if (own.making === null && (own.next.bucket < 0 || own.next.pair === null)) {
+  if (own.making !== null && own.source !== null && own.source.field.bucket !== own.source.bucket) {
+    own.making = null;
+    own.next.bucket = -1;
+  }
+  if (own.making === null && (own.next.bucket < 0 || own.ready < 0)) {
     // The one for the next moment; where this moment's own is not there (time ran fast or back, the window changed), that first.
     const behind = own.shown.bucket !== field.bucket || own.shown.wide !== wide || own.shown.tall !== tall;
     const from = behind ? field : fieldNext(cycle, field.bucket);
     // (What is slid from is on the screen till then, and `next` has the room of the one before it.)
-    if (from !== null) own.making = nextThreads(own, own.next, own.shown, from, ...gridFor(view, f, from.bucket), finer);
+    if (from !== null) {
+      own.making = nextThreads(own, own.next, own.shown, from, ...gridFor(view, f, from.bucket), finer);
+      Object.assign(own, { ready: -1, source: { field: from, bucket: from.bucket } });
+    }
   }
   if (own.making === null) return false;
   if (own.making.next().done === true) Object.assign(own, { making: null, ready: f });
