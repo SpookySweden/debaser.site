@@ -18,6 +18,7 @@ const CLAIMS = {
   9: ['every world of twelve systems is taken up by the wheel once it stands clear of its sun, and come to', [`${SP}world-way.ts`, 'export const CLEAR_OF_SUN = 12;', 'export const CLEAR_OF_SUN = 1200;']],
   10: ['a trail is dots, never a line: close in as from afar two of it stand a dot and more apart, and none is missing', [`${SP}trails.ts`, 'const FINEST = 2 ** 26;', 'const FINEST = 2 ** 9;']],
   12: ['into a gas world (`GAS_WAY` on), from its ball to its deep: its picture is the one it was, to half a cell of the camera\'s aim', [`${SP}framing.ts`, 'radius * sizeOf(state, values) * worldShare(state);', 'radius * sizeOf(state, values);']],
+  13: ['a moon\'s way: none while its world is a point, coming in evenly as that opens into a disc; a third of a round at the most, and fainter than the faintest of a world\'s own', [`${SP}trails.ts`, 'soft(MOONS_WAY.from, MOONS_WAY.whole, disc);', '1;', '=> MOONS_WAY.light * Math.max(0, 1 - behind / MOONS_WAY.reach);', '=> trailLight(behind, false);']],
   11: ['the way to a world, four places of it together, is dearer than the near ways\' by no more than a twentieth (told by time, so run after the rest, with nothing beside it)', [`${SP}trails.ts`, 'layAll(on, n, round);', 'for (let again = 0; again < 60; again += 1) layAll(on, n, round);']],
 };
 const which = opt('--claim');
@@ -169,6 +170,19 @@ function one(c, planted) {
     const { spawnSync } = require('node:child_process'), told = []; let bad = 0;
     for (const which of ['middle', 'old']) for (let go = 0; go < 2; go += 1) { const r = spawnSync(process.execPath, [require('node:path').join(__dirname, 'true-worlds', 'bar.cjs'), which], { encoding: 'utf8', env: { ...process.env, BAR: '1', ...(planted ? { PLANT: JSON.stringify(plant) } : {}) } }); if (r.status === 0) { told.push(r.stdout.trim()); break; } if (go === 1) { bad += 1; told.push(r.stdout.trim() + r.stderr.slice(0, 300)); } }
     say(bad === 0, told.join('\n').split('\n').map((l) => l.replace(/ +/g, ' ')).join('; '));
+  }
+  if (c === '13') {
+    // The giant with ten moons, from where it is a point to where it is a disc: how bright the ways of its moons are told to be. Then one way by itself, looked straight down on: how much of its round has a dot, and how bright beside a world's.
+    const T = stand('young', { ...small, w: 600, h: 323 }), { g, who } = T, Tr = T.K.at('starfieldplus/trails'), U = T.K.at('starfieldplus/universe'); T.N.band = T.N.dust = T.N.pass = false;
+    let now = 0, on = false; const was = Tr.railTrail; Tr.railTrail = (o, ...a) => { if (on && o.world !== undefined) now = Math.max(now, o.light); return was(o, ...a); };
+    at(T, who.sun, who.planet); T.go(30, 10); const lights = [], sizes = [1, 2, 3, 4, 5, 6, 7, 8, 10, 14];
+    for (const r of sizes) { for (let n = 0; n < 14 && Math.abs((T.spot(who.sun, who.planet)?.r ?? 1) / r - 1) > 0.01; n += 1) { g.visit.zoom = g.visit.shown = g.visit.zoom * Math.max(0.2, Math.min(5, (T.spot(who.sun, who.planet)?.r ?? 1) / r)); T.go(2, 2); } now = 0; on = true; T.draw(); on = false; lights.push(now); }
+    const leap = Math.max(...lights.map((v, i) => (i === 0 ? 0 : v - lights[i - 1])));
+    const moon = g.systems[who.sun].planets[who.planet].moons[3], n = [moon.py * moon.qz - moon.pz * moon.qy, moon.pz * moon.qx - moon.px * moon.qz, moon.px * moon.qy - moon.py * moon.qx], cam = U.newCamera(), d = moon.a * 3; cam.focal = 330; [cam.x, cam.y, cam.z] = n.map((v) => v * d); cam.yaw = Math.atan2(-n[0], -n[2]); cam.pitch = Math.asin(-n[1] / Math.hypot(...n)); U.aimCamera(cam);
+    // (`depth` 0: none of it goes in among the bodies, all on this picture.)
+    const lay = (more) => { const px = new Uint32Array(600 * 323), turns = new Set(); let top = 0, least = 255; was({ pixels: px, w: 600, h: 323, camera: cam, black: 0xff000000, ink: 0xffffffff, light: 1, picked: false, bentX: 0, bentY: 0, farthest: Infinity, ...more }, moon, 1, 0, 0, 0, 1, 0, 110); px.forEach((q, i) => { const l = q & 255; if (l < 8) return; top = Math.max(top, l); least = Math.min(least, l); turns.add(Math.floor(((Math.atan2(Math.floor(i / 600) + 0.5 - 161.5, (i % 600) + 0.5 - 300) + Math.PI) / (Math.PI * 2)) * 72)); }); return { top, least, round: turns.size / 72 }; };
+    const its = lay({ world: { depth: 0, x: 0, y: 0, z: 0 } }), own = lay({}), faint = 255 * Tr.trailLight(1, false);
+    say(lights[0] < 0.02 && lights[1] < 0.02 && lights[lights.length - 1] > 0.5 && leap < 0.35 && its.round > 0.1 && its.round <= 0.35 && own.round > 0.9 && its.top <= faint, `by its world's radius in cells: ${sizes.map((r, i) => `${r}: ${lights[i].toFixed(2)}`).join(', ')}; of a round ${its.round.toFixed(2)} (a world's own ${own.round.toFixed(2)}), its brightest ${its.top} of 255 (a world's from ${own.top} to ${faint.toFixed(0)})`);
   }
   if (c === '10') {
     // One rail from ever nearer, its trail passing before the eye: the gap from each dot to the nearest other.

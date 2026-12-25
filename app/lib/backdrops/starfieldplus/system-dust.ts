@@ -263,7 +263,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   const bright = (24 * Math.max(ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)) / 255;
   const far2 = far * far, up1 = 1 / HIGH, rungs = RUNGS / far, core = (system.radius * 1.5) ** 2, edge2 = (DEEP * HIGH + dust.lean) ** 2, own2 = (DEEP * HIGH * 1.1) ** 2;
   // (Where its light is mostly grains a finer step of it is not to be seen: fewer corners are worked out.)
-  const alike = ALIKE * bright * (1 + 3 * grainedOf(dust, sx, sy, sz)), outside = smooth(0.6, 1.5, away / far), faintest = LEAST.within + (LEAST.out - LEAST.within) * outside;
+  const alike = ALIKE * bright * (1 + 0.8 * grainedOf(dust, sx, sy, sz)), outside = smooth(0.6, 1.5, away / far), faintest = LEAST.within + (LEAST.out - LEAST.within) * outside;
   // (Of every four by two corners the first is worked out, then those in the midst of four, but where the four are alike; the others are the mean of the ones beside them, more of the two that are more alike: along a lane, not
   // across it; but where those two ways say different things, a narrow lane goes by, and it is worked out too, or the lane was a row of beads. All in one piece, no function called for a line or a place on it: that was a third of what it cost.)
   let told = 0, most = 0;
