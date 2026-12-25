@@ -2,6 +2,42 @@
 
 Branch `claude/journey`. **The key: `?journey=1`** (`app/lib/backdrops/journey-key.ts`; `&land=soft` without a real card). Newest ride on top.
 
+## Ride 2, 25 December, 14:40Z: `rides/2026-12-25-1440/`, beside ride 1 in `beside-1.png` to `beside-10.png`
+**The way is whole now, out to the map again: 210 stills, 4 CUTs, 13 black (21 before).** Same way, nothing in `way.json` changed. Built from c1d5437b6.
+
+**What went in:** `the-web` 1ddc636d7 (round 2), `near-ways` db84b5f39, `gas-world` 83b4e1ab1, `round-ground` 989688ec0, `fly-the-land` dd490386d, `main` adfd17126. **Left out:** `rope-to-galaxy`, as before. `the-sky` pushed while this was ridden: the next ride takes it.
+
+| Stretch | Stills | Black (before) | Same | CUT |
+|---|---|---|---|---|
+| the whole web, web behind web | 8 | 0 (0) | 0 | 1 |
+| in the web | 31 | 0 (0) | 1 | |
+| past the map | 6 | 0 (0) | 0 | |
+| the map | 7 | 0 (0) | 0 | 1 |
+| into a rope | 10 | 0 (3) | 0 | |
+| to a galaxy | 6 | 0 (4) | 0 | |
+| among the arms | 38 | 4 (4) | 2 | |
+| its suns, one sun | 7 | 0 (0) | 0 | |
+| its worlds | 14 | 0 (0) | 0 | |
+| the ball | 15 | 0 (0) | 0 | 1 |
+| clouds, country, bank | 25 | 0 (0) | 0 | |
+| out again, every third roll | 43 | 9 (10) | | 1 |
+
+**The worst three seams now**
+1. **The galaxy falls apart (79 to 91).** A great disc at 78; two rolls on it is brown patches and dots, and at 91 a pale band of another making. *Nobody has built there yet: the arms' lanes.*
+2. **Out of the rope into nothing (67 to 68).** The thickest yellow strands stand round the galaxy, and one roll later there is one small disc in black, for four rolls. *Between `the-web` and the galaxy: `rope-to-galaxy`.*
+3. **The ball (135 to 136, CUT; out: 176 to 177).** One world becomes another; on the way out the picture is empty, then a third world stands at the edge of it. *`fly-the-land`.*
+
+**Next worst:** 50 to 51, the map's blue band turns at one roll into yellow and violet strands that lie another way (nothing is black there any more); 53 to 57, those strands fade out and others come; 11 to 12, points turn to strands at one roll and lie another way.
+
+**Better than before:** no black on the way into the rope; `near-ways`' dust between a sun and its world is grains now and no brown beam; the woods and bare rock on the land have edges.
+
+**How far two rides can be laid beside each other**
+- 181 of 210 stills differ by more than 1 cell in 10, but not all of that is the lanes' work. **Where the page waits for something to be made, the ride goes by the machine's pace:** ride 1 had other work beside it, this one had none. The three black rolls at the rope in ride 1 may have been that alone.
+- The web in depth and the galaxy's band are met at other places than in ride 1 for the same reason. From the ball down the two rides are the same way.
+- The first try at this ride broke off: the machine had run out of memory under my own checks. Nothing of it is kept.
+
+Page errors: none.
+
 ## Ride 1, 25 December, 14:10Z: `rides/2026-12-25-1410/`
 **One gets from the whole web to the grass on a bank and out again, in one strip: 213 stills, 4 CUTs, 21 of them black.** Built from commit d63549296.
 

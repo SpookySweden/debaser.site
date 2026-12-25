@@ -1,0 +1,8 @@
+in (?journey=1&land=soft): 38 stills; as deep as the web goes
+  no error
+
+out (?journey=1&land=soft&web=out): 7 stills; back at the map
+  no error
+
+under (?journey=1&land=soft&web=under): 165 stills; out at the whole map again
+  no error
