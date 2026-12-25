@@ -27,6 +27,8 @@ function unhiddenLean(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {
 }
 export function unhidden(`;
 module.exports = [
+  ['round.ts', 'const both = new Uint8Array(SIDE * SIDE * 4); for (let k = 0; k < SIDE * SIDE; k += 1) {', 'const made_ = S as unknown as { both?: Uint8Array; lay0?: Float32Array; lay1?: Float32Array }, both = made_.both ?? new Uint8Array(SIDE * SIDE * 4); if (made_.both === undefined) for (let k = 0; k < SIDE * SIDE; k += 1) {'],
+  ['round.ts', 'A = new Float32Array(SIDE * SIDE * 4), B = new Float32Array(SIDE * SIDE * 4), net = 8192; for (let k = 0, o = 0; k < SIDE * SIDE; k += 1, o += 4) {', 'A = made_.lay0 ?? new Float32Array(SIDE * SIDE * 4), B = made_.lay1 ?? new Float32Array(SIDE * SIDE * 4), net = 8192; if (made_.lay0 === undefined) for (let k = 0, o = 0; k < SIDE * SIDE; k += 1, o += 4) {'],
   ['bed.ts', '/** Into `h` the ground as it is seen,', "function among(N: Layers, L: Float64Array, x: number, y: number, s: readonly number[]): boolean {\n  /*AMONG*/\n}\n/** Into `h` the ground as it is seen,"],
   ['bed.ts', 'export function dig(N: Layers, side: number, edge: number, h: Float32Array, cut: Float32Array, up: Float32Array): void {', `${BED}N: Layers, side: number, edge: number, h: Float32Array, cut: Float32Array, up: Float32Array): void {\n  if ((globalThis as unknown as { SWIFT_BED?: boolean }).SWIFT_BED) { digBlocks(N, side, edge, h, cut, up); return; }`],
   ['squares.ts', 'export function unhidden(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {', `${HID}drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {\n  if ((globalThis as unknown as { SWIFT_HID?: boolean }).SWIFT_HID) { unhiddenLean(drawn, eye, shown); return; }`],
