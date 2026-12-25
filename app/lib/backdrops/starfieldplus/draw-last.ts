@@ -1,6 +1,6 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
-import { bloomDraw, bloomKeep, bloomKeepNone } from './bloom';
+import { bloomDraw, bloomKeep, bloomKeepNone, isKept } from './bloom';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
@@ -8,7 +8,7 @@ import { drawGlow, fillGlow, laySky, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen } from './zoomfx';
 import { stepGovernor } from './skydial';
-import { heatSeen } from './sun-now';
+import { heatSeen, livedBy, sunHere } from './sun-now';
 import { farCell, hideFar, showFar } from './stages';
 import { drawFlashes, drawSparks } from './draw-added';
 import type { DrawBodies } from './draw-bodies';
@@ -19,6 +19,37 @@ import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 import { flashing } from './inside';
+import { gone } from './loose';
+import { nearly } from './near-ways';
+import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust, spreadFaint } from './system-dust';
+import type { StarState } from './state';
+import { gearOfSystem, sunIn } from './whereabouts';
+
+/** NEAR WAYS: each sky's dust, and the sheets its light is summed on. */
+const DUSTS = new WeakMap<StarState, { sheet: Faint | null; coarse: Faint | null; dust: Dust }>();
+/** The dust of the system one is in, laid over what is behind it. `share`: how much of it is to be seen. */
+function drawSystemDust(f: DrawBodies, pixels: Uint32Array, share: number): void {
+  const { state, sb, w, h, sunColour, white } = f;
+  const k = f.visiting;
+  if (share <= 0 || k < 0 || k !== f.rulerSun || state.visit?.heart !== undefined || !state.features.omega || state.rushing) return;
+  // (No sun, no light: it is seen by its sun's alone.)
+  const sun = sunHere(state, k);
+  const shines = gone(sb, k) ? 0 : sun === null ? 1 : sun.state === 'unborn' ? 0 : Math.min(1, sun.light);
+  if (shines <= 0) return;
+  let kept = DUSTS.get(state);
+  if (kept === undefined) DUSTS.set(state, (kept = { sheet: null, coarse: null, dust: newDust() }));
+  const sheet = (kept.sheet = faintSheet(kept.sheet, w, h)), coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
+  const system = state.systems[k], { off } = sb, camera = f.realCamera;
+  const lived = livedBy(state);
+  const years = lived === null || lived.book.born[k] < 0 ? (state.age ?? 0) * 200 : lived.f * 1200 - lived.book.born[k];
+  const heat = heatSeen(state, k, system.heat);
+  const [sx, sy, sz] = [system.x + off[k * 3] - camera.x, system.y + off[k * 3 + 1] - camera.y, system.z + off[k * 3 + 2] - camera.z];
+  const ink = mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5);
+  dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, sunIn(state)), camera, w, h, sx, sy, sz, dustLeft(years), ink);
+  spreadFaint(coarse, sheet);
+  layFaint(pixels, w, h, sheet, share * shines, isKept);
+  dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, isKept);
+}
 
 /**
  * NEVER LOST: a small dotted bracket round the sun followed, fading in over the PULL-BACK's first stretch. Its four corners
@@ -73,6 +104,7 @@ export function drawLast(f: DrawBodies): void {
     // (A planet's or a moon's dot, however small, keeps its own colour: the glow lights only the sky and the faint stars, never a world: Luke, 2026-12-11, planets changing colour with distance.)
     for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && !notInFront(n) && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
     for (let n = 0; n < BLOOM_DOTS.length; n += 2) bloomKeep(w, h, BLOOM_DOTS[n] + 0.5, BLOOM_DOTS[n + 1] + 0.5, 0.8);
+    if (nearly('dust')) drawSystemDust(f, pixels, farNow.along * airy);
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);
   }

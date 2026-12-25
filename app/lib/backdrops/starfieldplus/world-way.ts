@@ -8,9 +8,11 @@
  */
 import { topOf, visitDistance } from './framing';
 import { DAY_ASIDE, dayPitch, goTo, sunward } from './flights';
+import { nearly } from './near-ways';
 import type { StarState, Visit } from './state';
 import { simTime } from './state';
 import type { Values } from '../knobs';
+import { levelOf } from './system-dust';
 import { type Vec, placeOnOrbit } from './universe';
 import { NO_MOON, clampPitch, stretched, visitTarget } from './whereabouts';
 
@@ -21,6 +23,8 @@ export type WorldWay = { top: number; sun?: number; yaw: number; pitch: number; 
 export const CLEAR_OF_SUN = 12;
 /** So many of its arrival distances off (`Visit.first`) the view begins to come round to its day side, and by so many it is what keeps it (`keepDay`). */
 const DAY = { from: 12, whole: 7 };
+/** From where the world was taken up to so much of that way off the view comes level with the plane. */
+const LEVEL = { by: 0.22 };
 /** How fast the view may turn on the way (radians a step): `keepDay`'s own pace. */
 const PACE = 0.45 / 60;
 /** The pointer may wander so far (cells) and still mean the world it took up. */
@@ -96,6 +100,8 @@ export const wayTurns = (visit: Visit): boolean => visit.way !== undefined && vi
 export function turnOnWay(state: StarState, visit: Visit, still: boolean): void {
   const way = visit.way as WorldWay;
   let want: Line = line(way.yaw, way.pitch);
+  // (Level with the plane its system's dust lies in as one comes into it: its band stands behind the world then, not over one's head.)
+  if (nearly('dust')) want = round(want, levelOf(state.systems[visit.system], want), 1 - smooth(Math.log(LEVEL.by), 0, Math.log(visit.shown / way.top)));
   const day = 1 - smooth(Math.log(DAY.whole), Math.log(DAY.from), Math.log(arrivals(visit)));
   if (day > 0) {
     placeOnOrbit(state.systems[visit.system].planets[visit.planet], simTime(state), sunward);

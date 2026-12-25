@@ -220,7 +220,7 @@ export function bloomKeep(w: number, h: number, cx: number, cy: number, r: numbe
   }
 }
 
-const isKept = (x: number, y: number): boolean => kept.length !== 0 && kept[y * keptW + x] === 1;
+export const isKept = (x: number, y: number): boolean => kept.length !== 0 && kept[y * keptW + x] === 1;
 
 /* ------------------------------------------------------------------ the halo round a sun close up */
 /** How bright a halo is from a sun's edge out (`LONG` places), its rays' own light, and each way round it (`WAYS`). */
