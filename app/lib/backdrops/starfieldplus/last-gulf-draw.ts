@@ -15,15 +15,15 @@ import { simTime } from './state';
 import type { Camera, Hole } from './universe';
 
 /** Seconds a part of the gas comes up in, once it is made. */
-const RISE = 1.2;
-/** From here in its making begins (light-years): beside the nearest suns, so it is there when the wheel sets off. */
+const RISE = 0.8;
+/** From here in its making begins (light-years): beside the nearest suns, so it is there when the wheel sets off. And wherever one is, as soon as one is on one's way to the hole: the key's flight is through the rings in two seconds. */
 const BEGINS = 5900;
 const STARTS = 5200;
 /** So much less gas than the most a galaxy has, and its rings are thinner. */
 const THIN = 0.35;
 
 /** What the last picture did (the checks and the timings read it). */
-export const GULF_SEEN = { on: false, off: 0, crowd: 0, sheet: 0, last: 0, trail: 0, much: { cold: 0, small: 0, gold: 0 } };
+export const GULF_SEEN = { on: false, off: 0, crowd: 0, sheet: 0, last: 0, trail: 0, /** Parts of the gas there are: none, the great ring, all. */ made: 0, much: { cold: 0, small: 0, gold: 0 } };
 
 let gulf: Gulf | null = null;
 let before = new Uint8Array(0);
@@ -164,7 +164,7 @@ export function drawGulf(f: DrawGas): void {
   if (hole === null || f.shut) return;
   const c = sightOf(camera, hole);
   const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
-  if (off > BEGINS) {
+  if (off > BEGINS && state.visit?.heart === undefined) {
     if (off > BEGINS * 1.5) {
       dropGas();
       gulf = null;
@@ -177,6 +177,7 @@ export function drawGulf(f: DrawGas): void {
   if (gulf === null || gulf.seed !== seed || gulf.suns !== suns) gulf = makeGulf(seed, suns);
   const now = performance.now() / 1000;
   const gas = gasOf(seed, gulf.root, now);
+  GULF_SEEN.made = (gas.cold < Infinity ? 1 : 0) + (gas.small < Infinity ? 1 : 0);
   const left = leftBeside((dark * camera.focal) / off);
   if (off >= STARTS || left <= 0) return;
   const own = inksFor(f);

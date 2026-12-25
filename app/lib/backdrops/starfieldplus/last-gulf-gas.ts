@@ -62,8 +62,12 @@ function coldRing(t: Uint8Array, seed: number): { gas: Gas; births: Omit<Knot, '
   const random = seeded((seed ^ 0x4c01d) >>> 0);
   const [oval, swing] = [random() * 6.283, random() * 6.283];
   const shift = random();
-  const middleAt = (turn: number): number => c.R * (1 + c.oval * Math.cos(2 * turn + oval));
-  const highAt = (turn: number): number => c.swing * Math.sin(2 * turn + swing);
+  // (Asked for every dot of every surface: kept by the dot.)
+  const middles = Float64Array.from({ length: ROUND }, (_, i) => c.R * (1 + c.oval * Math.cos((4 * Math.PI * (i + 0.5)) / ROUND + oval)));
+  const highs = Float64Array.from({ length: ROUND }, (_, i) => c.swing * Math.sin((4 * Math.PI * (i + 0.5)) / ROUND + swing));
+  const dotOf = (turn: number): number => ((turn * ROUND) / (Math.PI * 2)) & (ROUND - 1);
+  const middleAt = (turn: number): number => middles[dotOf(turn)];
+  const highAt = (turn: number): number => highs[dotOf(turn)];
   const births = Array.from({ length: c.births }, (_, k) => {
     const turn = ((k + 0.8 * random()) / c.births) * 6.283;
     const r = middleAt(turn);
@@ -72,8 +76,11 @@ function coldRing(t: Uint8Array, seed: number): { gas: Gas; births: Omit<Knot, '
   });
   const gas: Gas = (r, turn, y, out) => {
     out.gas = out.red = out.blue = 0;
-    const lane = Math.exp(-(((r - middleAt(turn)) / c.wide) ** 2) - ((y - highAt(turn)) / c.high) ** 2);
-    if (lane < 0.01) return;
+    // (Most places have none: told by two squares.)
+    const [a2, b2] = [(r - middleAt(turn)) / c.wide, (y - highAt(turn)) / c.high];
+    const q = a2 * a2 + b2 * b2;
+    if (q > 4.6) return;
+    const lane = Math.exp(-q);
     const [x, z] = [r * Math.cos(turn), r * Math.sin(turn)];
     const a = foldsAt(t, x / 230 + shift, y / 150, z / 230);
     const b = foldsAt(t, x / 74 + 0.3 * a, y / 52, z / 74 + shift);
@@ -89,8 +96,12 @@ function smallRing(t: Uint8Array, seed: number): Gas {
   const [shift, bend] = [random(), random() * 6.283];
   return (r, turn, y, out) => {
     out.gas = out.red = out.blue = 0;
-    const lane = Math.exp(-(((r - c.R) / c.wide) ** 2) - ((y - 0.5 * Math.sin(turn + bend)) / c.high) ** 2);
-    if (lane < 0.01) return;
+    const a2 = (r - c.R) / c.wide;
+    if (a2 * a2 > 4.6) return;
+    const b2 = (y - 0.5 * Math.sin(turn + bend)) / c.high;
+    const q = a2 * a2 + b2 * b2;
+    if (q > 4.6) return;
+    const lane = Math.exp(-q);
     const [x, z] = [r * Math.cos(turn), r * Math.sin(turn)];
     const a = foldsAt(t, x / 5.3 + shift, y / 4, z / 5.3);
     const b = foldsAt(t, x / 1.7 + 0.3 * a, y / 1.4, z / 1.7 + shift);
@@ -102,14 +113,22 @@ function smallRing(t: Uint8Array, seed: number): Gas {
 }
 /** One stream, in its own sheet (so all of its depth at once): from the ring's inner edge, winding in, narrower and brighter as it falls. */
 function stream(t: Uint8Array, from: number, to: number, at: number, round: number, shift: number): Gas {
+  // (Told a row at a time: so much of it hangs on how far out alone.)
+  let [row, middle, wide, share] = [0, 0, 1, 0];
   return (r, turn, _y, out) => {
     out.gas = out.red = out.blue = 0;
-    const f = Math.log(from / r) / Math.log(from / to);
-    let q = turn - (at - round * f * 1.6);
+    if (r !== row) {
+      row = r;
+      const f = Math.log(from / r) / Math.log(from / to);
+      middle = at - round * f * 1.6;
+      wide = (0.08 + 0.25 * r) / r;
+      share = clamp(f * 6 + 0.4) * clamp((1.05 - f) * 5);
+    }
+    let q = turn - middle;
     q -= 6.28319 * Math.round(q / 6.28319);
-    const wide = 0.08 + 0.25 * r;
-    const off = (r * q) / wide;
-    const much = Math.exp(-off * off) * clamp(f * 6 + 0.4) * clamp((1.05 - f) * 5);
+    const off2 = (q / wide) ** 2;
+    if (off2 > 4.6) return;
+    const much = Math.exp(-off2) * share;
     if (much < 0.01) return;
     // (Drawn out along the way it falls: shreds as long as it is wide, and longer; as fine near the end as at the start.)
     const long = Math.log(r) * 0.42;
@@ -149,16 +168,15 @@ function* drawn(gas: Gas, s: Omit<Surface, 'dots'>, parts: number): Generator<vo
 function* ring(gas: Gas, of: Belongs, axes: Axes, r: readonly [number, number, number], y: readonly [number, number], high: readonly [number, number]): Generator<void, Surface[], void> {
   const out: Surface[] = [];
   const [deepR, deepY] = [(r[1] - r[0]) / r[2], (2 * y[0]) / y[1]];
-  for (let k = 0; k < r[2]; k += 1) out.push(yield* drawn(gas, { of, kind: 'shell', at: r[0] + (k + 0.5) * deepR, from: -y[0], to: y[0], high: high[0], deep: deepR, ...axes }, 3));
-  for (let k = 0; k < y[1]; k += 1) out.push(yield* drawn(gas, { of, kind: 'sheet', at: -y[0] + (k + 0.5) * deepY, from: Math.log(r[0]), to: Math.log(r[1]), high: high[1], deep: deepY, ...axes }, 3));
+  for (let k = 0; k < r[2]; k += 1) out.push(yield* drawn(gas, { of, kind: 'shell', at: r[0] + (k + 0.5) * deepR, from: -y[0], to: y[0], high: high[0], deep: deepR, ...axes }, 2));
+  for (let k = 0; k < y[1]; k += 1) out.push(yield* drawn(gas, { of, kind: 'sheet', at: -y[0] + (k + 0.5) * deepY, from: Math.log(r[0]), to: Math.log(r[1]), high: high[1], deep: deepY, ...axes }, 2));
   return out;
 }
 
-/** All of a galaxy's gas, a row at a time: `say` is given the great ring as soon as that is done, then the rest. `root`: how the streams' ends grow (`rootOf`). */
-export function* gasBySlices(seed: number, root: number, say: (part: Gases) => void): Generator<void, void, void> {
+/** The great ring of a galaxy, a row at a time. */
+function* greatRing(seed: number): Generator<void, Gases, void> {
   const t = yield* foldsBySlices();
   const random = seeded((seed ^ 0x6a5) >>> 0);
-  const { small } = PLACES;
   const great = coldRing(t, seed);
   const flat = axesOf(0.05 * random(), random() * 6.283);
   const cold = yield* ring(great.gas, 'cold', flat, [195, 465, 7], [98, 5], [96, 144]);
@@ -173,7 +191,13 @@ export function* gasBySlices(seed: number, root: number, say: (part: Gases) => v
     const of = (n: 0 | 1 | 2): number => x * flat.x[n] + y * flat.n[n] + z * flat.z[n];
     knots.push({ x: of(0), y: of(1), z: of(2), size, folds });
   }
-  say({ surfaces: cold, knots });
+  return { surfaces: cold, knots };
+}
+/** Its small ring, and the streams. `root`: how their ends grow (`rootOf`). */
+function* smallOnes(seed: number, root: number): Generator<void, Gases, void> {
+  const t = yield* foldsBySlices();
+  const random = seeded((seed ^ 0x5c3a) >>> 0);
+  const { small } = PLACES;
   // (The small ring is tipped well out of the galaxy's plane, as ours is; each stream a little out of that again.)
   const [tip, turn] = [0.45 + 0.35 * random(), random() * 6.283];
   const little = yield* ring(smallRing(t, seed), 'small', axesOf(tip, turn), [2.6, 10.4, 5], [2.1, 4], [72, 224]);
@@ -188,5 +212,18 @@ export function* gasBySlices(seed: number, root: number, say: (part: Gases) => v
     const own = axesOf(tip + 0.25 * Math.cos(k * 2.09 + first), turn + 0.6 * Math.sin(k * 2.09 + first));
     streams.push(yield* drawn(gas, { of: 'stream', kind: 'sheet', at: 0, from: Math.log(end * 0.8), to: Math.log(from * 1.15), high: Math.ceil(170 * Math.log((from * 1.15) / (end * 0.8))), deep: 1, ...own }, 1));
   }
-  say({ surfaces: [...little, ...streams], knots: [] });
+  return { surfaces: [...little, ...streams], knots: [] };
+}
+/** All of a galaxy's gas, a row at a time: `say` is given the great ring as soon as that is done, then the rest (`only`: one of the two). */
+export function* gasBySlices(seed: number, root: number, say: (part: Gases) => void, only?: 'cold' | 'small'): Generator<void, void, void> {
+  if (only !== 'small') say(yield* greatRing(seed));
+  if (only !== 'cold') say(yield* smallOnes(seed, root));
+}
+
+/** What is asked of whoever makes it, and what is handed back. (Here, and not in `last-gulf-help.ts`: that starts the thread, and a thread whose own file led back to its start would be bundled for ever.) */
+export type AskGulf = { readonly only?: 'cold' | 'small'; readonly id: number; readonly seed: number; readonly root: number };
+export type PartOfGulf = Gases & { readonly id: number };
+/** The making, a row at a time; `say` is given each part as it is done. */
+export function* gulfHand(ask: AskGulf, say: (part: PartOfGulf) => void): Generator<void, void, void> {
+  yield* gasBySlices(ask.seed, ask.root, (part) => say({ ...part, id: ask.id }), ask.only);
 }

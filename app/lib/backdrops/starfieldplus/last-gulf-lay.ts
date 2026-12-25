@@ -21,8 +21,11 @@ export type Ink = readonly [number, number, number];
 const WIDE = 16;
 const DOWN = 8;
 const BAYER = Float64Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (v) => (v + 0.5) / 16);
-/** Tones an ink has. */
+/** Tones an ink has; and what share of it each shows (of 256). */
 const TONES = 20;
+const PART = Int32Array.from({ length: TONES + 1 }, (_, n) => Math.round((n / TONES) * 256));
+/** (In sixteenths.) */
+const BAYER16 = Int32Array.from(BAYER, (v) => Math.floor(v * 16));
 
 /* ---- light into ink, worked out once for the inks: by how much gold, red and blue there is (each in 32 steps, even by its root); and the gold alone, which most cells are, ready inked */
 const SIDE = 32;
@@ -198,8 +201,8 @@ const farOf = new Float64Array(64);
 
 /** Which of `before` a cell is told by. */
 export const sampleOf = (x: number, y: number, w: number): number => (y >> 1) * ((w + 1) >> 1) + (x >> 1);
-/** What the last picture did (the checks and the timings read it): blocks with gas in them, cells inked. */
-export const LAID_GULF = { blocks: 0, cells: 0 };
+/** What the last picture did (the checks and the timings read it): blocks with gas in them. */
+export const LAID_GULF = { blocks: 0 };
 
 /**
  * Lays it over the picture. `before`: for each four cells (`sampleOf`), how much of a light as far off as the hole comes through the gas before it (0 to 255; for the suns drawn after).
@@ -207,7 +210,7 @@ export const LAID_GULF = { blocks: 0, cells: 0 };
  */
 export function layGas(pixels: Uint32Array, w: number, h: number, c: Sight, { surfaces, knots }: Gases, much: Much, inks: GasInks, ground: number, before: Uint8Array): void {
   if (tableOf !== inks || tableGround !== ground) fillTable(inks, ground);
-  LAID_GULF.blocks = LAID_GULF.cells = 0;
+  LAID_GULF.blocks = 0;
   const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
   const { focal } = c;
   list = [];
@@ -256,7 +259,7 @@ export function layGas(pixels: Uint32Array, w: number, h: number, c: Sight, { su
   if (goldAt.length < across * 2) goldAt = new Float64Array(across * 2);
   sampWide = Math.ceil(w / 2);
   const samples = sampWide * Math.ceil(h / 2);
-  if (sampR.length < samples) [sampR, sampG, sampB, sampLit, sampPass] = [new Float32Array(samples), new Float32Array(samples), new Float32Array(samples), new Float32Array(samples), new Float32Array(samples)];
+  if (sampG.length < samples) [sampRB, sampG, sampLit, sampPass] = [new Int32Array(samples), new Int32Array(samples), new Int32Array(samples), new Int32Array(samples)];
   const blocks = across * Math.ceil(h / DOWN);
   if (blockIs.length < blocks) blockIs = new Uint32Array(blocks);
   picture += 1;
@@ -401,12 +404,11 @@ function brighter(a: number, b: number): number {
   const blue_ = (a & 0xff0000) > (b & 0xff0000) ? a & 0xff0000 : b & 0xff0000;
   return (0xff000000 | blue_ | green | red_) >>> 0;
 }
-/** The picture's samples: the colour at its fullest over the page's (a tone's step of it), how bright, how much comes through from behind. */
-let sampR = new Float32Array(0);
-let sampG = new Float32Array(0);
-let sampB = new Float32Array(0);
-let sampLit = new Float32Array(0);
-let sampPass = new Float32Array(0);
+/** The picture's samples: its colour at the fullest (red and blue in one number, green in the other, as pixels have them), how bright (sixteenths of a tone), how much comes through from behind (of 256). */
+let sampRB = new Int32Array(0);
+let sampG = new Int32Array(0);
+let sampLit = new Int32Array(0);
+let sampPass = new Int32Array(0);
 let sampWide = 0;
 /** Which blocks have gas (this picture's number). */
 let blockIs = new Uint32Array(0);
@@ -435,7 +437,7 @@ function coloured(w: number, h: number, i: number, y: number, g0: number, g1: nu
       const to = row * sampWide + column;
       const pass = thro[at];
       before[to] = half[at] * 255;
-      sampPass[to] = pass;
+      sampPass[to] = pass * 256;
       const dither = BAYER[((row & 3) << 2) + (column & 3)];
       // (Of the suns' glow half lies before the hole, half behind it.)
       let gi = (gold * Math.sqrt(0.06 + 0.47 * (pass + half[at])) * step + dither) | 0;
@@ -455,27 +457,30 @@ function coloured(w: number, h: number, i: number, y: number, g0: number, g1: nu
         if (b < 0.833) b += cb * cloth * (1 - 1.2 * b);
       }
       const most = r > g ? (r > b ? r : b) : g > b ? g : b;
-      sampLit[to] = most * TONES;
+      sampLit[to] = most * TONES * 16;
       const over = most > 1 ? Math.min(0.6, (most - 1) * 0.6) : 0;
       const by = most > 0 ? ((1 - over) * 255) / most : 0;
       const up = over * 255;
       // (No less than the page in any colour, `on-page.ts`.)
-      sampR[to] = Math.max(0, r * by + up - groundR) / TONES;
-      sampG[to] = Math.max(0, g * by + up - groundG) / TONES;
-      sampB[to] = Math.max(0, b * by + up - groundB) / TONES;
+      const r8 = r * by + up;
+      const g8 = g * by + up;
+      const b8 = b * by + up;
+      sampRB[to] = ((b8 > groundB ? b8 : groundB) << 16) | (r8 > groundR ? r8 : groundR);
+      sampG[to] = (g8 > groundG ? g8 : groundG) << 8;
     }
   }
 }
-/** The blocks with gas in them, cell by cell. */
+/** The blocks with gas in them, cell by cell. (Whole numbers all through: it is gone through for most of the screen.) */
 function inked(pixels: Uint32Array, w: number, h: number, ground: number): void {
-  const groundR = ground & 255;
-  const groundG = (ground >>> 8) & 255;
-  const groundB = (ground >>> 16) & 255;
+  const groundRB = ground & 0xff00ff;
+  const groundG = ground & 0xff00;
   const last = Math.ceil(h / 2) - 1;
+  const wide = sampWide;
   for (let y = 0; y < h; y += 1) {
-    const blocks = ((y / DOWN) | 0) * across;
+    const blocks = (y >> 3) * across;
     const line = (y & 3) << 2;
     const noise = (y & 63) << 6;
+    const own = (y >> 1) * wide;
     for (let i = 0; i < across - 1; i += 1) {
       if (blockIs[blocks + i] !== picture) continue;
       const end = Math.min(w, (i + 1) * WIDE);
@@ -484,31 +489,30 @@ function inked(pixels: Uint32Array, w: number, h: number, ground: number): void 
         let sx = (x * 128 + 64 + ASIDE_X[n]) >> 8;
         let sy = (y * 128 + 64 + ASIDE_Y[n]) >> 8;
         if (sx < 0) sx = 0;
-        else if (sx >= sampWide) sx = sampWide - 1;
+        else if (sx >= wide) sx = wide - 1;
         if (sy < 0) sy = 0;
         else if (sy > last) sy = last;
-        // (Beside a block with none its own stands.)
-        const s = blockIs[((sy / ROWS) | 0) * across + ((sx / HALF) | 0)] === picture ? sy * sampWide + sx : (y >> 1) * sampWide + (x >> 1);
-        let tone = (sampLit[s] + BAYER[line + (x & 3)]) | 0;
-        if (tone > TONES) tone = TONES;
+        // (Beside a block with none its own stands. A block is 8 samples by 4.)
+        const s = blockIs[(sy >> 2) * across + (sx >> 3)] === picture ? sy * wide + sx : own + (x >> 1);
+        let tone = (sampLit[s] + BAYER16[line + (x & 3)]) >> 4;
         const cell = y * w + x;
         const was = pixels[cell];
+        if (tone > TONES) tone = TONES;
+        if (tone <= 0 && (was === 0 || sampPass[s] >= 255)) continue;
+        const k = PART[tone];
+        const rb = ((Math.imul(groundRB, 256 - k) + Math.imul(sampRB[s], k)) >>> 8) & 0xff00ff;
+        const g = ((groundG * (256 - k) + sampG[s] * k) >>> 8) & 0xff00;
         if (was === 0) {
-          if (tone <= 0) continue;
-          pixels[cell] = (0xff000000 | ((groundB + sampB[s] * tone) << 16) | ((groundG + sampG[s] * tone) << 8) | (groundR + sampR[s] * tone)) >>> 0;
-        } else {
-          // (What shone there before, as much of it as comes through.)
-          const pass = sampPass[s];
-          if (tone <= 0 && pass >= 0.999) continue;
-          const r1 = ((was & 255) - groundR) * pass;
-          const g1 = (((was >>> 8) & 255) - groundG) * pass;
-          const b1 = (((was >>> 16) & 255) - groundB) * pass;
-          const r = sampR[s] * tone;
-          const g = sampG[s] * tone;
-          const b = sampB[s] * tone;
-          pixels[cell] = (0xff000000 | ((groundB + (b > b1 ? b : b1)) << 16) | ((groundG + (g > g1 ? g : g1)) << 8) | (groundR + (r > r1 ? r : r1))) >>> 0;
+          pixels[cell] = (0xff000000 | rb | g) >>> 0;
+          continue;
         }
-        LAID_GULF.cells += 1;
+        // (What shone there before, as much of it as comes through.)
+        const pass = sampPass[s];
+        const rb1 = ((Math.imul(groundRB, 256 - pass) + Math.imul(was & 0xff00ff, pass)) >>> 8) & 0xff00ff;
+        const g1 = ((groundG * (256 - pass) + (was & 0xff00) * pass) >>> 8) & 0xff00;
+        const red_ = (rb & 255) > (rb1 & 255) ? rb & 255 : rb1 & 255;
+        const blue_ = (rb & 0xff0000) > (rb1 & 0xff0000) ? rb & 0xff0000 : rb1 & 0xff0000;
+        pixels[cell] = (0xff000000 | blue_ | (g > g1 ? g : g1) | red_) >>> 0;
       }
     }
   }
