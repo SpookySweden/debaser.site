@@ -2,7 +2,7 @@ import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
-import { chartOf, dotsOf, dustOf, inkSome, layDust, newSheet, takeApart, type Sheet } from './out-map';
+import { chartOf, dotsOf, dustOf, fallSome, inkSome, layDust, listed, newSheet, takeApart, type Sheet } from './out-map';
 import { askWeb, clearSeats, endWeb, heldOf, inHour, minuteOf, newWeb, readyFor, turnWeb, type Web } from './out-web';
 import { deepAt, farOf, freeAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
 import { charted, SURVEY_ACTION } from './survey';
@@ -191,7 +191,7 @@ export function viewNow(out: Out, w: number, h: number): { stand: Stand; look: L
 const NEARS = 1.15;
 /** The chart drawn afresh and taken apart. (A picture of its own: nothing else is made for it, so none costs more than the rest.) */
 function drawApart(state: OmegaState, out: Out, values: Values, palette: Palette, env: EngineEnv): void {
-  takeApart(out.sheet, state, out.chart, env.w, env.h, (into) => omegaDoor.render(state, values, into, palette, { ...env, pointer: null }));
+  takeApart(out.sheet, state, out.chart, env.w, env.h, env, (into) => omegaDoor.render(state, values, into, palette, { ...env, pointer: null }));
 }
 /** Whether it is time for that: the map's own dust is to be seen (or is about to be), and what there is of it is none, or old. `rests`: the view stands; `due`: a picture is to be made anyway. */
 function stale({ sheet, pose: { k }, to }: Out, still: boolean, w: number, h: number, rests: boolean, due: boolean): boolean {
@@ -211,7 +211,8 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
   if (k >= Math.log(OUT.dust)) inkSome(sheet, state);
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const minute = minuteOf(state);
-  const dots = dotsOf(sheet, state, out.chart, stand, k, w, h);
+  if (look.open < 1 && out.web?.before != null) fallSome(sheet, state, out.web.before.centre.middle);
+  const dots = dotsOf(sheet, state, out.chart, stand, k, w, h, look.open);
   if (web === null || web.before === null || !readyFor(web, state)) {
     pixels.fill(BLACK);
     dots.own.fill(1, 0, dots.count);
@@ -225,7 +226,7 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
       const inLayer = Math.min(ease((d - look.near) / Math.max(1e-6, look.clear - look.near)), Math.exp(-Math.max(0, d - look.from) / look.haze));
       stars.at[i * 5 + 2] *= inLayer;
     }
-    web.caster.paint(pixels, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, { light: web.before.scale.light * lightAt(k) }, palette, BLACK, minute, 1, [], stars, k > 0 ? [dots, dustOf(sheet, out.chart, stand, k, w, h, ground)] : []);
+    web.caster.paint(pixels, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, { light: web.before.scale.light * lightAt(k) }, palette, BLACK, minute, 1, [], null, [listed(dots, stars), dustOf(sheet, out.chart, stand, k, w, h, ground)]);
   }
   layDust(sheet, pixels, out.chart, stand, k, w, h, ground, BLACK);
   if (web !== null) web.caster.dots(pixels, w, h, dots, REST.veils * deepAt(k));

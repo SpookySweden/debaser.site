@@ -16,6 +16,8 @@ export const OUT = {
   deep: 1.4,
   /** By here the map's own dust has given way to the web's threads. */
   dust: 1.4,
+  /** By here all that is of the map has the web's own ink, and nothing is left of the rings about its holes: within the first notch. */
+  ink: 1.16,
   /** By here nothing is left of the map shown again beside itself; and so far off it (map widths) it is thinner sooner. */
   again: 1.45, beside: 0.3,
   /** A dot of the map: how much of its light it keeps from ever farther off, and the least. */
@@ -77,6 +79,8 @@ export function lookOut(s: Stand, k: number, middle: V3 | null): Look {
 }
 /** The map's dust: how much of it is there still; the map shown again beside itself; and a dot's light. */
 export const dustAt = (k: number): number => 1 - ease(k / Math.log(OUT.dust));
+/** How far what is of the map has given up its own colour for the web's: one matter, one ink. */
+export const inkAt = (k: number): number => ease(k / Math.log(OUT.ink));
 export function againAt(k: number, off: number): number {
   const e = ease(k / Math.log(OUT.again));
   return Math.max(0, Math.min(1, (1.15 * (1 - e) - Math.min(1, off / OUT.beside) * Math.min(1, e * 6)) / 0.15));

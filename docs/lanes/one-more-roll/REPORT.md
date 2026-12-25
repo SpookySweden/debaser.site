@@ -7,7 +7,7 @@ Branch `claude/one-more-roll`, seen with `?journey=out` alone; the switch `JOURN
 3. **The wait has grown.** What is made once a cycle takes 19 to 24 s, 15 before: the far waves are dealt on eight times the squares, and the centre is looked for in a finer cloth. In Chrome the first roll had to hold for 24 to 26 s. Till then the map gives by a twentieth and holds; no words say why.
 4. **The bend halves the distance only for galaxies on threads** (4.1 to 2.0 cells in the middle at 27:00). Over all of them the middle one goes from 5.0-5.8 to 3.2-4.1; nine in ten stay at 18 to 23, for one in ten stands in the map's own hollows. Its cloth is drawn by 24 in 100 at most.
 5. **At a cycle of 10 minutes the web is bent to the map as it is when the moment is asked for,** up to a minute of the hour before it is shown.
-6. **Turned far to the side the map's ropes are softer than the web's** in the shape: a slice of dots, each in the web's ink now. The cure is one list for all galaxies (`clearSeats`).
+6. **Turned far to the side the map's ropes are softer than the web's** in the shape: a slice of dots. The block's own others, before and behind it, are not in the list yet.
 7. **Seen in passing, not mended:** in `?journey=1` the page never asks for the lives of its own galaxies.
 8. **Not seen** in Firefox or Safari, on a graphics card, on the live site, or by a person's own hand. The whole suite was not run.
 
@@ -38,9 +38,11 @@ Growth 2, fine lattice, made as light as each other. **It is out: knots stay kno
 A moment's gathering costs 1.8 to 4.6 s less (three at once: 3.9 to 4.7 s against 6.3 to 8.6). The web was a sixth dimmer for it; `even` gives that back.
 In the shared files: `web-gather.ts`, the head and `TOGETHER.reach` (no steps; the kernel can still take them); `web-cloth.ts`, one word of a comment; `web-points.ts`, `READINGS`, `even` 0.3 to 0.37 and 0.64 to 0.79.
 
-## One matter, one ink (06:41Z)
-A galaxy with four cells to the next keeps its colour, one with two or less gives its light to the web's sum before the ink is chosen; the map's dust goes the same way. Cells of equal light on the map's ropes and on the web's are at most 5 of 255 apart at 1.35, 2 and the shape (up to 32 with finished inks laid over one another). The map's galaxies stand as deep as the block has them from 1.4 on. The web's points are dots now, not strokes, so strands read as lines; the picture at 2 is no longer the dimmest.
-Chrome found what my benches had not: in a small window the map's crowd shone as a woolly patch. Its light goes by the room it has on the screen now, as the web's own does.
+## One list, one ink, no rings (10:42Z, 1): `stills/near.png` (1.03, 1.06, 1.2, 1.35), `stills/six.png`
+1. **One list:** the web's own galaxies stand behind the map's in it (`listed`, `out-map.ts`), and all of it gives its light to the web's sum before the ink is chosen. Nothing out there has a colour of its own any more, galaxies one can tell apart neither: that goes over the third line of 06:41Z.
+2. **One ink by 1.16 of the map,** within the first notch; it was 1.4. Cells of equal light on the map's galaxies and off them are at most 5 of 255 apart at 1.35, 2 and the shape.
+3. **No rings:** what the chart draws about its holes (ring, bent sky, bubbles) is the map's hand, not matter. It goes out by 1.16 and never into the web's sum.
+4. **The map's galaxies end where the shape ends,** by the shape's own falling off. In this cycle the map's slice stood out of its side otherwise: not drawn together, the web has another centre in cycle 480, and so the shape is seen about another middle than in the last `six.png`.
 
 ## The cost of a picture, here (4 slow processors, nothing beside it; ms, the middle picture; in brackets the longest of 24)
 | | the map | 1.02 | 1.2 | 1.35 | 1.45 | 1.6 | 2 | 3 |
