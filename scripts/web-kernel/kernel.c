@@ -15,6 +15,7 @@ typedef struct {
   Reading r[8];
   float *fade, *cool, *there, *worth, *ink, *glow, *thick; u32 *keys, *order, *bins; float *part; float *net; float *roll; u32 *table; u32 *pixels;
   /** 1: laid on what is there already (a finer run's points, each run in a measure of its own). */ int on;
+  /** How many cells in a row a point of a strand lies in at most. */ int row;
 } All;
 #define OUT __attribute__((visibility("default")))
 static inline float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -108,10 +109,10 @@ OUT int lay(All *a) {
         float *t = net + (O[e4] + w + 1) * 4; const float through = 1 - t[2]; if (through <= 0 && !ways) continue;
         const int s = S[e4]; const u32 f = folds[i]; float li = worth[much[i]] * G[e4]; if (li > a->dot) li = a->dot; li *= P[e4]; if (i >= own1) li *= next;
         if (ways) {
-          // A point of a strand is as long as the room it fills: up to six cells in a row, the same light in all.
-          const float du = DU[e4], dv = DV[e4], au = du < 0 ? -du : du, av = dv < 0 ? -dv : dv, long1 = au > av ? au : av; int k = (int)(2 * long1 + 0.5f); if (k > 6) k = 6;
+          // A point of a strand is as long as the room it fills: up to `row` cells in a row, the same light in all.
+          const float du = DU[e4], dv = DV[e4], au = du < 0 ? -du : du, av = dv < 0 ? -dv : dv, long1 = au > av ? au : av; int k = (int)(2 * long1 + 0.5f); if (k > a->row) k = a->row;
           if (k > 1) {
-            const float by = 1.0f / k, shrink = long1 > 3 ? 3 / long1 : 1; li *= by;
+            const float by = 1.0f / k, shrink = 2 * long1 > a->row ? a->row * 0.5f / long1 : 1; li *= by;
             const float own = li * fade[s]; const v128_t lays = wasm_f32x4_make(own, own * inks[f] * cool[s], li * hide * there[s], own * D[e4] * a->measure);
             const float sx = 2 * du * shrink * by, sy = 2 * dv * shrink * by; float x1 = U[e4] + du * shrink * (by - 1), y1 = VV[e4] + dv * shrink * (by - 1);
             for (int c = 0; c < k; c++, x1 += sx, y1 += sy) { if (!(x1 >= 0 && y1 >= 0 && x1 < wu && y1 < wv)) continue; float *t1 = net + (((int)y1 + 1) * w + (int)x1 + 1) * 4; const v128_t was = wasm_v128_load(t1); const float open1 = 1 - wasm_f32x4_extract_lane(was, 2); if (open1 > 0) wasm_v128_store(t1, wasm_f32x4_add(was, wasm_f32x4_mul(lays, wasm_f32x4_splat(open1)))); }

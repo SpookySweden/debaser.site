@@ -139,7 +139,7 @@ export function alongWith(near: Near, stand: Stand, from: number, to: number): V
 }
 const DRIFTS = new WeakMap<Patch, V3>();
 /** What is laid over the web at this stand, and how much of the web itself is left. */
-export function layersOf(near: Near, stand: Stand, w: number, h: number, minute: number): { base: number; over: Layers } {
+export function layersOf(near: Near, stand: Stand, w: number, h: number, minute: number, /** No: points alone, no picture made of a cloth (`under-pane.ts`). */ rested = true): { base: number; over: Layers } {
   const depth = depthOf(stand.size);
   const over: Layer[] = [];
   let base = 1;
@@ -158,6 +158,7 @@ export function layersOf(near: Near, stand: Stand, w: number, h: number, minute:
     shown.runs = runsAt(patch, minute);
     over.push({ shown, measure: 2 * patch.ball, eye: eyeOf(s, w, h), look: lookIn(s, w, h), much, there });
   }
+  if (!rested) return { base, over: over.reverse() };
   const finest = near.patches.filter((it) => !it.goes && comes(depth, it.patch.depth) > 0.5 && holds(it.patch, stand) >= 0.6).at(-1);
   const rests = restsOf(near, finest?.patch ?? null, stand, w, h, minute);
   // (The web itself stands until a picture made of the cloth is there to take over from it: points alone would be grain.)

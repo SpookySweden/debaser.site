@@ -10,13 +10,14 @@ import { ease, LATTICES, SIDE, type Lattice } from './web-ripples';
  */
 
 /** One reading of the web: of which lattice, how far apart along a thread its points are (map widths), at most how many to a piece of cloth, and one in how many of the thin pieces is seen. `brick`: how wide its boxes are: nearer ones hide farther ones box by box. */
-export type Reading = { of: 0 | 1 | 2; /** Over how many dots each way its stretch is read (`foldsOf`): as many as a thread's steps are long, and no more than a thread is wide. */ over: number; stroke: number; most: number; thin: number; brick: number; /** What its points are worth against the coarsest's: finer cloth folds in more places, and the web must not grow lighter as the finer takes over. */ even: number; /** How loosely they stand about their thread and in their knot, a share of `LOOSE`: coarse cloth has wide squares. */ loose: number };
+export type Reading = { of: 0 | 1; /** Over how many dots each way its stretch is read (`foldsOf`): as many as a thread's steps are long, and no more than a thread is wide. */ over: number; stroke: number; most: number; thin: number; /** And one in how many of those that have fallen in: a fine lattice has more of them than any picture shows. */ some: number; brick: number; /** What its points are worth where the cloth has fallen in: finer cloth folds in more places, and the web must not grow lighter for it. (Thin cloth is as much, however fine.) */ even: number; /** How loosely they stand about their thread and in their knot, a share of `LOOSE`: coarse cloth has wide squares. */ loose: number; };
 /** A point's place in its box is kept in ten bits each way. */
 export const PLACES = 1024;
-export const READINGS: readonly [Reading, Reading, Reading] = [
-  { of: 0, over: 1, stroke: 1 / 110, most: 4, thin: 14, brick: 1 / 8, even: 1, loose: 0.3 },
-  { of: 1, over: 2, stroke: 1 / 170, most: 3, thin: 30, brick: 1 / 8, even: 0.9, loose: 0.55 },
-  { of: 2, over: 3, stroke: 1 / 340, most: 3, thin: 48, brick: 1 / 16, even: 0.64, loose: 1 },
+/** What a piece of cloth is counted in: a square this wide (map widths). */
+export const PIECE = SIDE / 128;
+export const READINGS: readonly [Reading, Reading] = [
+  { of: 0, over: 1, stroke: 1 / 170, most: 4, thin: 100, some: 4, brick: 1 / 8, even: 0.37, loose: 0.55 },
+  { of: 1, over: 3, stroke: 1 / 340, most: 3, thin: 48, some: 1, brick: 1 / 16, even: 0.79, loose: 1 },
 ];
 
 /**
@@ -130,14 +131,15 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
   const wall = wallAt(cloth.minute);
   const cell = l.cell / FINE;
   /** A piece of this cloth against one of the coarsest. */
-  const share = even * (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell) * (l.cell / LATTICES[0].cell);
+  const share = (l.cell / PIECE) * (l.cell / PIECE) * (l.cell / PIECE);
   const boxes: { at: number[]; much: number[]; fold: number[] }[] = Array.from({ length: bx * by * bz * RANKS }, () => ({ at: [], much: [], fold: [] }));
   const P = new Float64Array(24);
   for (let z = 0; z < (whole ? nz : nz - 1); z += 1) for (let y = 0; y < (whole ? ny : ny - 1); y += 1) for (let x = 0; x < (whole ? nx : nx - 1); x += 1) {
     const i = (z * ny + y) * nx + x;
     const f = Math.max(wall, (folds[i] / 255) * FOLD_MOST);
     const few = f < FOLD.thin;
-    if (few && diceAt(i, 99) % thin !== 0) continue;
+    const stands = few ? thin : reading.some;
+    if (diceAt(i, 99) % stands !== 0) continue;
     const face = l.edge === 0 ? 1 : ease(Math.min(x + 0.5, nx - x - 0.5, y + 0.5, ny - y - 0.5, z + 0.5, nz - z - 0.5) / (l.edge / l.cell));
     const light = lit === undefined ? 1 : lit[i] / 255;
     if (face * light === 0) continue;
@@ -157,7 +159,7 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
       if (s > long) [long, way] = [s, q];
     }
     const n = few ? 1 : Math.max(1, Math.min(most, Math.ceil(long / stroke)));
-    const much = byteOf((Math.min(FOLD.bright, f) * share * face * light * (few ? thin : 1)) / n);
+    const much = byteOf((Math.min(FOLD.bright, f) * share * (few ? 1 : even) * face * light * stands) / n);
     for (let k = 0; k < n; k += 1) {
       const t = [0, 1, 2].map((q) => (q === way ? (k + (diceAt(i, k * 3 + q) >>> 8) / 16777216) / n : (diceAt(i, k * 3 + q) >>> 8) / 16777216));
       // Between the planes of the grid: along its thread, a little about it, and in a knot as a crowd stands, dense in the middle and loose at its edge.
@@ -202,10 +204,10 @@ export function pointsPlain(cloth: Cloth, reading: Reading): Grains {
   return out;
 }
 /** A box written down: its corner, and how much a finer reading says of it. */
-export function frameOf(out: Grains, j: number, i: number, from: readonly number[], [bx, by]: readonly [number, number], of: 0 | 1 | 2): void {
+export function frameOf(out: Grains, j: number, i: number, from: readonly number[], [bx, by]: readonly [number, number], of: 0 | 1): void {
   const { brick } = out;
   const corner = [(from[0] + (i % bx)) * brick, (from[1] + (Math.floor(i / bx) % by)) * brick, (from[2] + Math.floor(i / (bx * by))) * brick];
   out.box.set(corner, j * 3);
-  out.held[j] = of === 2 ? 0 : heldOf(LATTICES[of + 1], corner[0] + brick / 2, corner[1] + brick / 2, corner[2] + brick / 2);
+  out.held[j] = of === 1 ? 0 : heldOf(LATTICES[of + 1], corner[0] + brick / 2, corner[1] + brick / 2, corner[2] + brick / 2);
 }
 export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.fold, grains.box, grains.first, grains.held, ...(grains.go === undefined ? [] : [grains.go]), ...(grains.way === undefined ? [] : [grains.way])].map((list) => list.buffer as ArrayBuffer);
