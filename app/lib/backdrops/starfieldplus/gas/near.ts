@@ -307,11 +307,40 @@ export const TOWER_FROM = 40;
 
 /** Which cells of a thin edge are seen past: an even scatter, 8 by 8. */
 const FRAY = Float32Array.from({ length: 64 }, (_, n) => { const x = n & 7, y = n >> 3, a = x ^ y; return ((((a & 1) << 5) | ((y & 1) << 4) | ((a & 2) << 2) | ((y & 2) << 1) | ((a & 4) >> 1) | ((y & 4) >> 2)) + 0.5) / 64; });
+/**
+ * A cloud's own relief: round swellings of three sizes heaped on one another, a square of 256 that meets itself on every side. Three numbers a place: how it leans across and up (128: not at
+ * all), and how high it stands (0: a crease between two swellings).
+ */
+const HEAP = 256;
+let heap: Uint8Array | null = null;
+function heapOf(): Uint8Array {
+  if (heap !== null) return heap;
+  const high = new Float32Array(HEAP * HEAP);
+  for (const [k, [size, strong]] of ([[32, 1], [16, 0.5], [8, 0.26]] as const).entries()) {
+    const one = new Float32Array(HEAP * HEAP), many = HEAP / size;
+    for (let j = 0; j < many; j += 1) for (let i = 0; i < many; i += 1) for (let q = 0; q < 2; q += 1) {
+      const x = (i + draw(i, j, 500 + k * 9 + q)) * size, y = (j + draw(i, j, 520 + k * 9 + q)) * size, r = size * (0.5 + 0.42 * draw(i, j, 540 + k * 9 + q));
+      for (let b = Math.ceil(y - r); b <= y + r; b += 1) for (let a = Math.ceil(x - r); a <= x + r; a += 1) {
+        const d = 1 - ((a - x) * (a - x) + (b - y) * (b - y)) / (r * r), o = ((b & (HEAP - 1)) << 8) | (a & (HEAP - 1));
+        if (d > 0) { const z = Math.sqrt(d) * r; if (z > one[o]) one[o] = z; }
+      }
+    }
+    for (let n = 0; n < one.length; n += 1) high[n] += one[n] * (0.35 + 0.65 * strong);
+  }
+  const out = new Uint8Array(HEAP * HEAP * 3), byte = (v: number): number => Math.max(0, Math.min(255, Math.round(v)));
+  for (let b = 0; b < HEAP; b += 1) for (let a = 0; a < HEAP; a += 1) {
+    const at = (x: number, y: number): number => high[((y & (HEAP - 1)) << 8) | (x & (HEAP - 1))], o = ((b << 8) | a) * 3;
+    out[o] = byte(128 - (at(a + 1, b) - at(a - 1, b)) * 32); out[o + 1] = byte(128 - (at(a, b + 1) - at(a, b - 1)) * 32); out[o + 2] = byte((at(a, b) - 12) * 8);
+  }
+  return (heap = out);
+}
+/** How far round a ball a place on its disc lies, for its distance from the middle, squared (64 steps): what is on it crowds together toward its edge. */
+const BEND = Float32Array.from({ length: 66 }, (_, n) => { const d = Math.sqrt(Math.min(1, n / 64)); return d < 0.05 ? 1 : (Math.asin(d) / d) * (1 + 0.25 * d * d); });
 const near = new Float32Array(2600), who = new Int32Array(2600), side = new Float32Array(2600), over = new Float32Array(2600);
 /** One column of the ring: the nearest head at each cell, then how each is lit. */
 function column(at: number): void {
   const s = seen, { look, ink, focal, height } = s, { step, low, light, part, round } = ring, out = ring.ink, top = ring.r0, tall = ring.r1;
-  const col = (((ring.c0 + at) % round) + round) % round, base = col * ring.tall, camera = height / DEEP, tile = s.skin.curls[1], fine = s.skin.curls[2];
+  const col = (((ring.c0 + at) % round) + round) % round, base = col * ring.tall, camera = height / DEEP, tile = s.skin.curls[1], heaped = heapOf();
   near.fill(1e9, top, tall);
   const way = (col / round) * Math.PI * 2, east = Math.sin(way), north = Math.cos(way);
   for (let link = first[at]; link >= 0; link = chain[link]) {
@@ -329,8 +358,8 @@ function column(at: number): void {
     const tu = ((u * 46 + 512) | 0) + (seed & 255);
     for (let row = r0; row < r1; row += 1) {
       const v = (mid - row) * per;
-      // (Its edge isn't a circle: the stirred air frays it.)
-      const rough = (tile[((((v * 46 + 512 + (seed >> 8)) | 0) & 255) * 256 + (tu & 255)) << 1] - 128) * 0.0028;
+      // (Its edge isn't a circle: its swellings stand out there too, and the stirred air frays it.)
+      const q = ((((v * 46 + 512 + (seed >> 8)) | 0) & 255) << 8) | (tu & 255), rough = (tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034;
       const d = 1 + rough - u * u - v * v;
       if (d <= 0) continue;
       // (And it is thin there: some cells of it are seen past. A veil is all so.)
@@ -352,15 +381,18 @@ function column(at: number): void {
       p = who[row]; kind = pKind[p];
       const u = side[row], v = over[row], seed = (pSeed[p] * 60000) | 0, w = Math.sqrt(Math.max(0, 1 - u * u - v * v)), size = kind === 4 || kind === 1 || kind === 6 ? 1 : 0.6;
       z = camera + slope * far;
-      // Its skin, rough at two sizes finer than itself: each little swelling has its own lit side.
-      const a = ((((v * 70 + seed) | 0) & 255) * 256 + (((u * 70 + (seed >> 7)) | 0) & 255)) << 1, b = ((((v * 60 + (seed >> 3)) | 0) & 127) * 128 + (((u * 60 + w * 30 + seed) | 0) & 127)) << 1;
-      const bu = (tile[a] - 128) * 0.0036 * size + (fine[b] - 128) * 0.0032, bv = (tile[a + 1] - 128) * 0.0036 * size + (fine[b + 1] - 128) * 0.0032;
+      // Its folds are its own swellings, laid round the ball: smaller and closer toward its edge; and where one is near enough, theirs on them.
+      const bend = BEND[((1 - w * w) * 64) | 0] * 36, x = u * bend + (seed & 255), y = v * bend + (seed >> 8);
+      const a = (((y & 255) << 8) | (x & 255)) * 3, b = ((((y * 4.7 + x * 1.3) & 255) << 8) | ((x * 4.7 - y * 1.3) & 255)) * 3, close = clamp01(((focal * pWide[p]) / far - 45) / 90);
+      const bu = ((heaped[a] - 128) * 0.0082 + (heaped[b] - 128) * 0.0042 * close) * size, bv = ((heaped[a + 1] - 128) * 0.0082 + (heaped[b + 1] - 128) * 0.0042 * close) * size;
+      const fold = heaped[a + 2] * 0.0039;
       const faces = (u + bu) * sunRight + (v + bv) * sunUp - w * sunAway;
       li = pLit[p] * (0.4 + 0.24 * clamp01(0.5 + 0.5 * (v + bv)) + 0.68 * clamp01(0.3 + faces * 0.85));
       // Light goes through where it is thin: a bright rim toward the sun, a paler edge all round.
       const rim = 1 - w, thin = rim * rim * rim;
       li += pLit[p] * thin * (0.22 + 0.75 * clamp01(sunAway * 0.9 + 0.35 * v + 0.3 * u * sunRight));
-      tone = pIce[p] + bv * 30 + v * 16; dust = pDust[p];
+      li *= 0.66 + 0.46 * fold;
+      tone = pIce[p] + v * 16 + fold * 22 - 14; dust = pDust[p];
     } else {
       // Nothing there: under the last deck only the dark; over it, clear air.
       far = slope < -1e-4 ? (floorAt - camera) / slope : 1e9;

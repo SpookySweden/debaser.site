@@ -55,8 +55,8 @@ function towerAt(air: GasAir, curls: Curls, i: number, j: number): number {
   const wall = whirl > 146 ? Math.max(0, 1 - Math.abs(whirl - 166) / 20) : 0;
   const pd = ((Math.floor(y * a1 * 3.1 + CURL * 0.37) & (CURL - 1)) * CURL + (Math.floor(x * a1 + CURL * 0.5) & (CURL - 1))) * 2, pe = ((Math.floor(y * b1 * 1.2 + b * 0.61) & (b - 1)) * b + (Math.floor(x * b1 + b * 0.25) & (b - 1))) * 2;
   const tower = (B[pe] - 128) * 1.5 + (A[pd + 1] - 128) * 1.3 - 118 - Math.max(0, whirl - 176) * 0.8 - Math.max(0, ice - 170) * 0.35 + wall * 105;
-  // (Few rise all the way; most stop low.)
-  const luck = lot(i, j, 87), strong = tower <= 0 ? 0 : (tower > 100 ? 255 : tower * 2.55) * (0.22 + 0.78 * luck);
+  // (Not at every place there is air for one, and few rise all the way.)
+  const luck = lot(i, j, 87), strong = tower <= 0 ? 0 : (tower > 100 ? 255 : tower * 2.55) * (luck < 0.4 ? 0 : 0.35 + 0.65 * luck);
   known.set(key, strong);
   return strong;
 }
