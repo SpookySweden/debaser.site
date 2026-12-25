@@ -67,6 +67,7 @@ function readTide({ near, gs, middle, wide }: Ground, reach: number): Tide | nul
     }
     if (sum[3] > 0) for (let c = 0; c < 3; c += 1) on[c] = (sum[c] / sum[3]) * since;
   }
+  let holds = false;
   const raw = new Float32Array(n * n * n * 8);
   // (Read as one smooth hill, through three squares each way: read straight between them it has a kink at every square, and the second slope is made of those.)
   const read = (x: number, y: number, z: number): number => {
@@ -94,6 +95,7 @@ function readTide({ near, gs, middle, wide }: Ground, reach: number): Tide | nul
     let q = 0;
     for (let c = 0; c < 8; c += 1) q += flowAt(Math.floor(u[0]) + (c & 1), Math.floor(u[1]) + ((c >> 1) & 1), Math.floor(u[2]) + (c >> 2), 3) / 8;
     if (q <= DRAWN.from) continue;
+    holds = true;
     const m = read(x, y, z);
     const [xp, xm, yp, ym, zp, zm] = [read(x + s, y, z), read(x - s, y, z), read(x, y + s, z), read(x, y - s, z), read(x, y, z + s), read(x, y, z - s)];
     const cross = (a: number[], b: number[]): number => (read(x + s * (a[0] + b[0]), y + s * (a[1] + b[1]), z + s * (a[2] + b[2])) + read(x - s * (a[0] + b[0]), y - s * (a[1] + b[1]), z - s * (a[2] + b[2])) - read(x + s * (a[0] - b[0]), y + s * (a[1] - b[1]), z + s * (a[2] - b[2])) - read(x - s * (a[0] - b[0]), y - s * (a[1] - b[1]), z - s * (a[2] - b[2]))) / 4;
@@ -102,5 +104,6 @@ function readTide({ near, gs, middle, wide }: Ground, reach: number): Tide | nul
     const t = Math.min(1, (q - DRAWN.from) / (DRAWN.full - DRAWN.from)) * Math.min(1, v[3] / DRAWN.clear);
     raw.set([v[0] * v[0], v[1] * v[1], v[2] * v[2], v[0] * v[1], v[0] * v[2], v[1] * v[2], t * t * (3 - 2 * t), Math.max(0, Math.min(1, (q - DRAWN.full) / (DRAWN.torn - DRAWN.full)))], o);
   }
-  return { n, at: raw };
+  // (Nowhere a heap, as in most hollows: then nothing is drawn together, and nothing need be reckoned.)
+  return holds ? { n, at: raw } : null;
 }
