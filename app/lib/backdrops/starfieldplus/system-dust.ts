@@ -82,7 +82,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.max
  * The coarse grains, each a dot at its own fixed place: so many, strewn as the dust is thick (so its lanes are bare of them and they crowd toward the sun), so the smooth light under them can be faint and what one goes
  * through is matter. As many are drawn as the disc has room for: all once its reach is `room` cells wide.
  */
-const GRAINS = { many: 6000, room: 230, light: 190 };
+const GRAINS = { many: 6000, room: 230, light: 190, more: 0.8 };
 export const RUNGS = 512;
 const SOFTER = 5;
 export type Dust = { system: StarSystem | null; gear: number; /** How much there is of it, as the table was made. */ much: number; /** How far the eye has opened to it (1: not at all). */ open: number; far: number; thin: Float32Array; /** The same, each softer than the last by twice as much: for a disc so far off that a tile of the sheet is wider than its lanes (or they broke into dashes). */ soft: Float32Array[]; /** The plane it lies in at each rung (its normal): that of the worlds nearest there. */ plane: Float32Array; /** How far those lean from the middle one, at the most. */ lean: number; nx: number; ny: number; nz: number; /** Its grains (`GRAINS`), three places and a light each, in the numbers its table is told in. */ grains: Float32Array };
@@ -163,7 +163,7 @@ function strewn(dust: Dust): void {
   }
 }
 /** Its grains laid on what is behind them (never on a world: `kept`, a mark for every cell): lit by their sun, more by the light they throw on forward. (sx, sy, sz): the sun from the camera. */
-export function dustGrains(pixels: Uint32Array, w: number, h: number, dust: Dust, camera: Camera, sx: number, sy: number, sz: number, ink: number, share: number, kept: Uint8Array | null): void {
+export function dustGrains(pixels: Uint32Array, w: number, h: number, dust: Dust, camera: Camera, sx: number, sy: number, sz: number, ink: number, share: number, kept: Uint8Array | null, grained = 0): void {
   if (dust.system === null || share <= 0) return;
   const { grains, far } = dust;
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
@@ -184,9 +184,9 @@ export function dustGrains(pixels: Uint32Array, w: number, h: number, dust: Dust
     const at = py * w + px, was = pixels[at];
     if (kept !== null && kept[at] === 1) continue;
     const r = Math.sqrt(gx * gx + gy * gy + gz * gz), d = Math.sqrt(x * x + y * y + z * z);
-    const on = (gx * x + gy * y + gz * z) / (r * d);
+    const on = Math.max(0, (gx * x + gy * y + gz * z) / (r * d));
     // (The last few come in one by one, each of them slowly.)
-    const light = GRAINS.light * share * grains[i + 3] * Math.min(1, (many - k) * 0.01) * Math.min(1, 0.35 + 0.3 * (far * 0.25) / r) * (0.7 + 0.5 * Math.max(0, on) ** 3);
+    const light = GRAINS.light * (1 + GRAINS.more * grained) * share * grains[i + 3] * Math.min(1, (many - k) * 0.01) * Math.min(1, 0.35 + 0.3 * (far * 0.25) / r) * (0.7 + 0.5 * on * on * on);
     const most = Math.max(was & 255, (was >>> 8) & 255, (was >>> 16) & 255), rest = (light * (1 - most / 255)) / 255;
     pixels[at] = (0xff000000 | (Math.min(255, ((was >>> 16) & 255) + ib * rest) << 16) | (Math.min(255, ((was >>> 8) & 255) + ig * rest) << 8) | Math.min(255, (was & 255) + ir * rest)) >>> 0;
   }
@@ -212,18 +212,29 @@ const DEEP = 2.6;
 /** A line is a steep one whose slant (squared) is so many times the sheet's own; one lower is read at so many times as many places. */
 const STEEP = 16;
 const LOW = 2;
-/** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
-export const FINE = 1.1;
+/** From so far out (in its own reach) its lanes are read at every fourth cell; nearer its light is mostly grains (`GRAINED`), and inside all is smooth: every eighth. */
+const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
 const PLAIN = { out: 3.2, within: 3.2 };
 /** How much brighter the thickest is than by that, from outside. */
 const THICK = 1.4;
+/** ...by the 0.8th power of how near to that, in so many steps (told once: that power was a tenth of what the sheet cost). */
+const THICKER = Float32Array.from({ length: 513 }, (_, n) => THICK * (n / 512) ** 0.8);
 /** (In the dust itself an eye never opens so far: its sun is always near.) */
 const DARK = { out: 60, within: 20 };
 /** The faintest light an eye sees, in those steps: under it the sky is black. Within there is a little dust whichever way one looks, and it was a brown haze over everything in place of a band. */
 const LEAST = { out: 0, within: 0.85 };
 /** Four corners whose light is this near alike (in steps of the eye's) have nothing between them. */
 const ALIKE = 0.22;
+/** Its light goes over into grains as the disc grows on the picture: none from so many of its reaches off (so much farther where it is seen flat from the side, a plate), all from `whole` in. By the logarithm, as a roll goes. */
+const GRAINED = { from: 4, low: 0.6, whole: 1 };
+/** How much of the dust's light is grains, from (sx, sy, sz) off its sun. (Only from close outside, as it was, the disc seen flat from the side was a smooth pale plate at the roll before one was in it.) */
+export function grainedOf(dust: Dust, sx: number, sy: number, sz: number): number {
+  const away = Math.hypot(sx, sy, sz);
+  if (dust.far <= 0 || away <= dust.far * GRAINED.whole) return dust.far <= 0 ? 0 : 1;
+  const slant = Math.abs(sx * dust.nx + sy * dust.ny + sz * dust.nz) / away, from = GRAINED.from * (1 + GRAINED.low * (1 - smooth(0.1, 0.5, slant)));
+  return 1 - smooth(0, 1, Math.log(away / dust.far / GRAINED.whole) / Math.log(from / GRAINED.whole));
+}
 /** For a check: what the last picture's dust was worked from. */
 export const DUST_TOLD = { open: 1, asked: 0, away: 0, far: 0, first: 0, high: 0, gear: 0, much: 0, sum: 0, fine: false };
 /**
@@ -251,7 +262,8 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   const high = -(sx * nx + sy * ny + sz * nz); // (the camera over the plane)
   const bright = (24 * Math.max(ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)) / 255;
   const far2 = far * far, up1 = 1 / HIGH, rungs = RUNGS / far, core = (system.radius * 1.5) ** 2, edge2 = (DEEP * HIGH + dust.lean) ** 2, own2 = (DEEP * HIGH * 1.1) ** 2;
-  const alike = ALIKE * bright, outside = smooth(0.6, 1.5, away / far), faintest = LEAST.within + (LEAST.out - LEAST.within) * outside;
+  // (Where its light is mostly grains a finer step of it is not to be seen: fewer corners are worked out.)
+  const alike = ALIKE * bright * (1 + 3 * grainedOf(dust, sx, sy, sz)), outside = smooth(0.6, 1.5, away / far), faintest = LEAST.within + (LEAST.out - LEAST.within) * outside;
   // (Of every four by two corners the first is worked out, then those in the midst of four, but where the four are alike; the others are the mean of the ones beside them, more of the two that are more alike: along a lane, not
   // across it; but where those two ways say different things, a narrow lane goes by, and it is worked out too, or the lane was a row of beads. All in one piece, no function called for a line or a place on it: that was a third of what it cost.)
   let told = 0, most = 0;
@@ -360,7 +372,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       if (lit <= faintest) continue;
       told += lit - faintest;
       // (From outside the thick of it toward its sun stands out from the thin: by its logarithm alone the lanes were flat bands of one brown.)
-      red[n] = (lit - faintest) * bright * (1 + outside * (THICK * Math.min(1, lit / PLAIN.out) ** 0.8 - 1));
+      red[n] = (lit - faintest) * bright * (1 + outside * (THICKER[Math.min(512, (lit * (512 / PLAIN.out) + 0.5) | 0)] - 1));
     }
   }
   // (In the dark between the lanes the eye opens to what little there is; not farther than an eye can. By the light that comes, not by what is seen of it: or once all was under the faintest it stayed shut.)

@@ -32,7 +32,7 @@ import { passingSuns } from './one-light';
 import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, newBand, seamAt, skiesOf } from './sky-band';
 import { dustPassing } from './dust-passing';
 import { dustSpecks } from './dust-specks';
-import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust } from './system-dust';
+import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust, grainedOf } from './system-dust';
 import { RED_AGE } from './draw-behind';
 import type { StarState } from './state';
 import { gearOfSystem, sunIn, visitTarget } from './whereabouts';
@@ -129,10 +129,11 @@ function drawSystemDust(f: DrawBodies, pixels: Uint32Array, share: number, marks
   const ink = mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5);
   dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, sunIn(state)), camera, w, h, sx, sy, sz, dustLeft(years), ink);
   drownedBySuns(f, coarse.any ? coarse : sheet);
-  if (coarse.any) dustSpecks(pixels, w, h, coarse, kept.dust, camera, Math.hypot(sx, sy, sz), share * shines, f.still, mix(ink, white, 0.2), marks);
+  const { nx, ny, nz } = kept.dust, grained = grainedOf(kept.dust, sx, sy, sz);
+  dustSpecks(pixels, w, h, coarse.any ? coarse : sheet, kept.dust, camera, Math.hypot(sx, sy, sz), Math.abs(sx * nx + sy * ny + sz * nz), grained, share * shines, f.still, mix(ink, white, 0.2), marks);
   // (One of the two has it: the coarse one, from near and inside. All of one ink.)
   layFaint(pixels, w, h, coarse.any ? coarse : sheet, share * shines, marks);
-  dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, marks);
+  dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, marks, grained);
   // (And the nearest go by: on the scale of how far off the world is that one goes to, or the sun.)
   const { visit } = state, to = visit !== null && visit.planet >= 0 ? visitTarget(state, visit, goalAt) : null;
   dustPassing(pixels, w, h, kept.dust, camera, sx, sy, sz, to === null ? Math.hypot(sx, sy, sz) : Math.hypot(to.x - camera.x, to.y - camera.y, to.z - camera.z), share * shines, mix(ink, white, 0.3), marks);

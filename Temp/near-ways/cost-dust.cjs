@@ -1,0 +1,10 @@
+/** What each part of the dust takes at rolls of the way in and out, by itself (the quick fifth and the middle of so many pictures, ms): node Temp/near-ways/cost-dust.cjs <case> [another tree] (WORLDS=1) */
+const { stand } = require('./kit.cjs'), [which, root] = process.argv.slice(2), T = stand(which, { w: 600, h: 323, root }), { g, who } = T, Du = T.K.at('starfieldplus/system-dust'), Sp = T.K.at('starfieldplus/dust-specks'), Pa = T.K.at('starfieldplus/dust-passing');
+let on = false; const now = {}, took = {};
+const wrap = (M, name, mine = () => true) => { const was = M[name]; M[name] = (...a) => { if (!on || !mine(a)) return was(...a); const t = process.hrtime.bigint(), r = was(...a); now[name] = (now[name] ?? 0) + Number(process.hrtime.bigint() - t) / 1e6; return r; }; };
+wrap(Du, 'dustInto'); wrap(Du, 'layFaint', (a) => a[3].ink !== 0); wrap(Du, 'dustGrains'); wrap(Sp, 'dustSpecks'); wrap(Pa, 'dustPassing');
+const at = (l, q) => [...l].sort((a, b) => a - b)[Math.floor(l.length * q)];
+const place = (name) => { for (const k of Object.keys(took)) delete took[k]; for (let k = 0; k < 90; k += 1) { for (const n of Object.keys(now)) delete now[n]; on = true; T.go(1, 1); on = false; if (k < 20) continue; let all = 0; for (const [n, v] of Object.entries(now)) { (took[n] ??= []).push(v); all += v; } (took.all ??= []).push(all); } console.log(`${which} ${name} away ${(Du.DUST_TOLD.away / Du.DUST_TOLD.far).toFixed(2)}: ` + Object.entries(took).map(([n, l]) => `${n} ${at(l, 0.2).toFixed(2)} (${at(l, 0.5).toFixed(2)})`).join(', ')); };
+T.atSun(who.sun); T.go(60, 6); place('system whole');
+for (let n = 1; n < 16; n += 1) { const p = T.spot(who.sun, who.planet), s = T.spot(who.sun, -1), clear = p !== null && s !== null && p.x > 3 && p.x < 597 && p.y > 3 && p.y < 320 && Math.hypot(p.x - s.x, p.y - s.y) >= 13 + g.sunR; if (g.visit.planet < 0) T.point(clear ? p : s); T.act('wheel-in'); T.go(24, 6); if ([1, 2, 3, 5, 8, 12].includes(n)) place(`in ${n}`); }
+for (let n = 0; n < 17; n += 1) { T.act('wheel-out'); T.go(24, 6); if (n >= 10 && n % 2 === 0) place(`out ${n}`); }

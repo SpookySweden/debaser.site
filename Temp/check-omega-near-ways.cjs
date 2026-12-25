@@ -25,6 +25,7 @@ const CLAIMS = {
   13: ['in the dust the sky off its plane is black, no haze all over; along the plane its band stands, and an eye that was shut opens to it', [`${SP}system-dust.ts`, 'const LEAST = { out: 0, within: 0.85 };', 'const LEAST = { out: 0, within: 0 };']],
   17: ['rolled in at empty places among the suns one never ends at a sun without light, nor stands still', ['cyclical/road.ts', 'sun.light * (1 - sun.dust) < UNSEEN', 'false', "|| (nearly('way') && visit.spot !== undefined && visit.heart === undefined)", '']],
   18: ['the galaxy\'s heart is no mist: with one\'s back to it, inside its halo, nothing of it is in the sky', [`${SP}sky-band.ts`, 'const seen = (a[i] - ar) * through;', 'const seen = a[i] * through;', 'r[n] += (a[i] - ar) * through;', 'r[n] += a[i] * through;']],
+  25: ['the disc of dust seen flat from the side is grains at every roll through it, in and out, no smooth pale plate, and its light steps by less than half from one to the next', [`${SP}system-dust.ts`, 'const GRAINED = { from: 4, low: 0.6, whole: 1 };', 'const GRAINED = { from: 1.1, low: 0, whole: 1 };']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -266,6 +267,25 @@ function one(c, planted) {
     const heart = He.heartTable(He.inksAt((name) => E[name], 1), 'disc'), many = 6 * M.SIDE * M.SIDE, sky = { veil: new Float32Array(many).fill(1) }, camera = U.newCamera(); camera.focal = 330; camera.x = 0.19; camera.y = -0.06; const light = {};
     for (const [name, yaw] of [['to it', -Math.PI / 2], ['away', Math.PI / 2]]) { camera.yaw = yaw; camera.pitch = 0; U.aimCamera(camera); const sheet = Du.faintSheet(null, 600, 324, 8); B.heartInto(sheet, sky, heart, camera, 1, 600, 324, 0.42); light[name] = Math.max(...sheet.r); }
     say(light['to it'] > 40 && light.away < 1, `its light at the most (of 255): ${light['to it'].toFixed(0)} toward it, ${light.away.toFixed(0)} with one's back to it`);
+  }
+  if (c === '25') {
+    // From low over the plane (an eighth, and a quarter of the way off up), nearer by a roll at a time and out again: the picture with the dust and without it, and what lies between. Where nine by nine cells have light of it on the
+    // whole: by how much of that light a cell and the one beside it differ. (Even light in its few steps: a fifth and less; grains: as much as there is and more.)
+    const told = []; let grain = Infinity, step = 1, least = Infinity;
+    for (const [which, up] of [['middle', 0.25], ['middle', 0.12], ['young', 0.2]]) {
+      const T = stand(which, { ...small, w: 450, h: 243 }), { g, who } = T, Du = T.K.at('starfieldplus/system-dust').DUST_TOLD; T.N.band = T.N.pass = false; T.atSun(who.sun);
+      const n = planeOf(g.systems[who.sun].planets[1]), l = Math.hypot(n[2], n[0]) || 1, a = [n[2] / l, 0, -n[0] / l], d = a.map((v, i) => -v * Math.sqrt(1 - up * up) - n[i] * up), row = [];
+      const at = (out) => { for (let k = 0; k < 12; k += 1) { const by = out / (Du.away / Du.far); Object.assign(g.visit, { yaw: Math.atan2(d[0], d[2]), pitch: Math.asin(d[1]) }); g.visit.zoom = g.visit.shown = g.visit.zoom * Math.max(0.8, Math.min(1.25, by ** 0.7)); T.go(3, 3); } T.go(30, 3); };
+      for (const out of [2.2, 1.7, 1.3, 1.05, 0.85, 0.68, 0.85, 1.05, 1.3, 1.7, 2.2]) {
+        at(out); T.draw(); T.draw(); const lit = Float32Array.from(T.pixels, most); T.N.dust = false; T.draw(); const dust = lit.map((v, i) => Math.max(0, v - most(T.pixels[i]))); T.N.dust = true; T.draw();
+        let cells = 0, light = 0, differ = 0;
+        for (let y = 5; y < T.h - 5; y += 1) for (let x = 5; x < T.w - 5; x += 1) { let mean = 0; for (let v = -4; v <= 4; v += 1) for (let u = -4; u <= 4; u += 1) mean += dust[(y + v) * T.w + x + u]; mean /= 81; if (mean < 20) continue; const i = y * T.w + x; cells += 1; light += dust[i]; differ += Math.abs(dust[i] - dust[i + 1]); }
+        row.push({ out, cells, light: light / Math.max(1, cells), grain: differ / Math.max(1, light) });
+      }
+      for (const [k, one] of row.entries()) { grain = Math.min(grain, one.grain); least = Math.min(least, one.cells); if (k > 0) step = Math.max(step, Math.abs(Math.log(one.light / row[k - 1].light)) > Math.log(step) ? Math.max(one.light / row[k - 1].light, row[k - 1].light / one.light) : step); }
+      told.push(`${which} ${up}: ${row.map((v) => `${v.out} ${v.grain.toFixed(2)}/${v.light.toFixed(0)}/${v.cells}`).join(', ')}`);
+    }
+    say(least > 300 && grain > 0.5 && step < 1.5, `the least grain ${grain.toFixed(2)}, the largest step of its light ${step.toFixed(2)} times (so far off, how much two neighbours differ / its light / cells): ${told.join('; ')}`);
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;
