@@ -128,10 +128,12 @@ export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, 
 }
 const rgb = (palette: Palette, name: Parameters<typeof dye>[1]): [number, number, number] => [0, 8, 16].map((by) => (dye(palette, name) >>> by) & 255) as [number, number, number];
 const mixed = (a: readonly number[], b: readonly number[], t: number): [number, number, number] => a.map((v, i) => v + (b[i] - v) * t) as [number, number, number];
+/** How wide a picture is that this one covers (light-years), but for its last soft cells. */
+const reaches = (s: Station, w: number): number => (s.wide * (s.w - 40)) / w;
 /** How much of the way's own web stands in the picture (the rest is the web under the map). */
 export function towardShare(way: Way): number {
   if (pane === null) return 0;
-  const most = [...pane.there, ...pane.before].reduce((v, { station, age }) => (station.wide * STATIONS.wider >= way.wide && station.wide <= way.wide * 3 ? Math.max(v, pane?.before.some((it) => it.station === station) ? 1 : age) : v), 0);
+  const most = [...pane.there, ...pane.before].reduce((v, { station, age }) => (reaches(station, pane?.asked.w ?? 1) >= way.wide && station.wide < way.wide * 2.9 ? Math.max(v, pane?.before.some((it) => it.station === station) ? 1 : age) : v), 0);
   return between(way.wide, PANE.comes) * ease(most);
 }
 /** THE GALAXY STEERED AT, while it is a mark of a few cells: its own light, all of it in so few, so the brightest small thing on its strand: a warm heart in a disc as it lies. It goes as its own picture comes. */
@@ -214,9 +216,10 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   const at = [-(ox * c + oy * s1), -(oy * c - ox * s1)];
   // The next wider picture, whole; and over it the next narrower, the more the nearer one is to it. What was made before stands till those are there.
   const pick = (list: readonly There[]): { it: There; much: number }[] => {
-    const sorted = [...list].sort((a, b) => b.station.wide - a.station.wide);
+    // (Only those that cover the window from here, and aren't made for one who stands far off: laid alone a narrower one would show its edge. Till there is one of the new row the old one stands.)
+    const sorted = list.filter(({ station: s }) => reaches(s, w) >= way.wide && s.wide < way.wide * 2.9).sort((a, b) => b.station.wide - a.station.wide);
     const i = sorted.findLastIndex((it) => it.station.wide >= way.wide * 0.999);
-    const [far, near] = [sorted[Math.max(0, i)], sorted[Math.max(0, i) + 1]];
+    const [far, near] = i < 0 ? [sorted[0], undefined] : [sorted[i], sorted[i + 1]];
     if (far === undefined) return [];
     // (One hands over to the next in the middle third of the way between them; before and after that one alone is enough, and crisper.)
     const t = near === undefined || i < 0 ? 0 : Math.log(far.station.wide / way.wide) / Math.log(far.station.wide / near.station.wide);
