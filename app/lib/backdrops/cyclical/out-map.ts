@@ -2,7 +2,7 @@ import type { EngineEnv } from '../engine';
 import { DWARFS, dwarfsOf } from './dwarfs';
 import { standOf } from './block-life';
 import type { OmegaState } from './dive';
-import { seenAt, sitsAt, type Seated } from './out-seats';
+import { evenly, planeIn, seatsAt, sitsAt, upToAt, SEATS, type Seated } from './out-seats';
 import { againAt, dotAt, dustAt, inkAt, OUT, type Chart } from './out-view';
 import { H, W } from './rails';
 import { holesWhole, inkOf } from './sim';
@@ -63,6 +63,8 @@ const noDots = (): Dots => ({ at: new Float32Array(0), ink: new Uint32Array(0), 
 function roomIn(dots: Dots, most: number): void {
   if (dots.ink.length < most) Object.assign(dots, { at: new Float32Array(most * 4), ink: new Uint32Array(most), who: new Int32Array(most), own: new Float32Array(most) });
 }
+/** For `n` galaxies, each once in its place and as often again beside it as may be seen. */
+export const roomFor = ({ dots }: Sheet, n: number): void => roomIn(dots, n * 3);
 export const newSheet = (): Sheet => ({ w: 0, h: 0, chart: new Uint32Array(0), bare: new Uint32Array(0), ringed: new Uint8Array(0), cells: new Int32Array(0), grains: 0, drawn: false, never: true, stood: new Float32Array(0), ink: new Uint32Array(0), shows: new Uint8Array(0), crowd: new Float32Array(0), fall: new Float32Array(0), about: '', deep: new Float32Array(0), of: '', age: Infinity, part: 0, dots: noDots(), dust: noDots() });
 
 /** Every place of the window where the map's galaxy at (x, y) stands on the chart. */
@@ -328,22 +330,21 @@ export function dustOf(sheet: Sheet, chart: Chart, stand: Stand, k: number, w: n
   dust.count = count;
   return dust;
 }
-/** Where its galaxies have seats, between these (times the map's width) the map beside itself goes, and each in the map comes to the light its own crowd leaves it, less near the faces: until then all have one law, or the faces would show as a frame. */
-const ALONE = [1.8, 2.35] as const;
-const aloneAt = (k: number): number => ease((k - Math.log(ALONE[0])) / Math.log(ALONE[1] / ALONE[0]));
 /** The map's galaxies as that camera sees them: where (cells), how much of their light, how far off; five each as the web's own are. The map shown again beside itself thins away. */
 export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Stand, k: number, w: number, h: number, open = 1, joins = inkAt(k), /** On the woven cloth each sits on its own strand (`out-seats.ts`). */ seated: Seated | null = null): Dots {
+  if (seated !== null && seated.there && seatsAt(k)) return seatedDots(sheet, state, chart, stand, k, w, h, open, joins, seated);
   const { cycle, rails } = state.cosmos;
   const n = cycle.matter.n;
   const { dots, ink, shows } = sheet;
   const most = n * 3;
-  roomIn(dots, most);
+  roomFor(sheet, n);
+  dots.lifts = false;
   const { right, down, ahead, lens } = eyeOf(stand, w, h);
   const focal = w / 2 / lens;
   const [X, Y, Z] = stand.at;
   // (Turned, their plane is seen from the side and they crowd together: each has as much less light, so the plane is no brighter for it.)
   const light = dotAt(k) * Math.max(0.3, Math.abs(ahead[2]));
-  const far = seated?.there === true ? aloneAt(k) : ease((k - 0.05) / 0.4);
+  const far = ease((k - 0.05) / 0.4);
   const { crowd, fall } = sheet;
   // (What there is of the shape's own end by now, as the web has it.)
   const come = fall.length === n ? open * open : 1;
@@ -357,23 +358,10 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   const comes = ease(k / Math.log(OUT.deep));
   const [r0, r1, d0, d1, a0, a1] = [right[0], right[1], down[0], down[1], ahead[0], ahead[1]];
   const [r2, d2, a2] = [right[2], down[2], ahead[2]];
-  const seats = seated !== null && seated.there && seated.n === n ? seated.at : null;
-  dots.lifts = seats !== null;
-  const sits = sitsAt(k);
-  const seen = seenAt(k);
-  const put = (x: number, y: number, light1: number, i: number, its: number, /** Which of the nine it is, itself or beside itself. */ q = 4): void => {
-    let much = light1;
-    let [dx, dy, dz] = [x - X, y - Y, deep[i] * comes - Z];
-    if (seats !== null) {
-      const o = (i * 9 + q) * 4;
-      dx += seats[o] * sits;
-      dy += seats[o + 1] * sits;
-      dz += seats[o + 2] * sits;
-      much *= seen(seats[o + 3], i);
-      // (None of the map's own goes out.)
-      if (its >= 0) much = Math.max(much, Math.min(light1, CROWD.least));
-      else if (much <= 0.004) return;
-    }
+  const put = (x: number, y: number, much: number, i: number, its: number): void => {
+    const dx = x - X;
+    const dy = y - Y;
+    const dz = deep[i] * comes - Z;
     const d = dx * a0 + dy * a1 + dz * a2;
     if (d <= 0.05) return;
     const u = ((dx * r0 + dy * r1 + dz * r2) / d) * focal + w / 2;
@@ -390,10 +378,8 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
     count += 1;
   };
   // (The part of the map's plane that is in the window: of the map shown again only what lies in that is gone through.)
-  // (With seats those beside it stand on strands of their own, wherever in the picture: no farther off, no fewer; they go as all do, and at last wholly.)
-  const again = k < Math.log(seats === null ? OUT.again : ALONE[1]);
-  const goes = 1 - aloneAt(k);
-  const beside = seats === null ? againAt(k) : (): number => goes;
+  const again = k < Math.log(OUT.again);
+  const beside = againAt(k);
   let [x0, x1, y0, y1] = [0, 0, 0, 0];
   if (again) {
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => {
@@ -420,7 +406,7 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
         const px = x + a * W;
         if (px < x0 || px > x1 || (a === 0 && b === 0)) continue;
         const part = beside(Math.max(-px, px - W, -py, py - H));
-        if (part > 0) put(px, py, much * part, i, -1 - i, (b + 1) * 3 + a + 1);
+        if (part > 0) put(px, py, much * part, i, -1 - i);
       }
     }
     put(x, y, much, i, i);
@@ -428,6 +414,114 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   dots.count = count;
   dots.worth = (chart.per / JOINS.wide) * (chart.per / JOINS.wide);
   return dots;
+}
+
+/** Where its galaxies have seats, between these (times the map's width) the map beside itself goes, and each in the map comes to the light its own crowd leaves it, less near the faces: until then all have one law, or the faces would show as a frame. */
+const ALONE = [1.8, 2.35] as const;
+/** Out to here the map is seen again beside itself. */
+export const BESIDES = Math.log(ALONE[1]);
+/** All of them in one of the nine places, listed from `count` on; how many there are then. Lists of numbers alone go in, always of the same kinds: so the browser's quick way through it, once found, is never thrown away. */
+function placed(numbers: Float64Array, q: number, n: number, end: number, count: number, seats: Float32Array, greats: Float32Array, matterX: ArrayLike<number>, matterY: ArrayLike<number>, matterIn: ArrayLike<number>, shows: Uint8Array, crowd: Float32Array, fall: Float32Array, deep: Float32Array, ink: Uint32Array, at: Float32Array, inks: Uint32Array, who: Int32Array, own: Float32Array): number {
+  const [r0, r1, r2, d0, d1, d2, a0, a1, a2, X, Y, Z, focal, light, alone, comes, sits, upTo, back, joined, come, w, h, x0, x1, y0, y1] = numbers;
+  const most = inks.length;
+  const lost = back > 0 ? 1e9 : upTo + SEATS.dice / 2;
+  const by = 1 / SEATS.soft;
+  const wide = w / 2;
+  const high = h / 2;
+  const mine = q === 4;
+  const share = mine ? 1 : 1 - alone;
+  // (Of those beside it only what stands in the window.)
+  const [left, top] = [x0 - ((q % 3) - 1) * W, y0 - (Math.floor(q / 3) - 1) * H];
+  const [far, low] = [left + x1 - x0, top + y1 - y0];
+  if (!mine && (left > W || far < 0 || top > H || low < 0)) return count;
+  const ax = ((q % 3) - 1) * W - X;
+  const ay = (Math.floor(q / 3) - 1) * H - Y;
+  for (let i = 0, g = q * n; i < end; i += 1, g += 1) {
+    const great = greats[g];
+    if (matterIn[i] === 1 || (!mine && (great >= lost || matterX[i] < left || matterX[i] > far || matterY[i] < top || matterY[i] > low))) continue;
+    const all = shows[i] === 1 ? 1 : joined;
+    // (Never less than can be seen of one: none of the map's own goes out.)
+    const least = CROWD.least * all;
+    let much = light * all * (1 - alone + alone * crowd[i]) * (come >= 1 ? 1 : come + (1 - come) * fall[i]);
+    if (much < least) much = least;
+    let seen = 0;
+    if (great < lost) {
+      seen = (upTo - great - ((Math.imul(i + 1, 0x9e3779b1) >>> 0) / 4294967296 - 0.5) * SEATS.dice) * by;
+      seen = seen < 0 ? 0 : seen > 1 ? 1 : seen;
+      seen += (1 - seen) * back;
+    }
+    much *= seen * share;
+    if (mine ? much < least : much <= 0.004) {
+      if (!mine) continue;
+      much = least;
+    }
+    if (much <= 0) continue;
+    const o = g * 3;
+    const dx = matterX[i] + ax + seats[o] * sits;
+    const dy = matterY[i] + ay + seats[o + 1] * sits;
+    const dz = deep[i] * comes - Z + seats[o + 2] * sits;
+    const d = dx * a0 + dy * a1 + dz * a2;
+    if (d <= 0.05) continue;
+    const to = focal / d;
+    const u = (dx * r0 + dy * r1 + dz * r2) * to + wide;
+    if (!(u >= 0 && u < w)) continue;
+    const v = (dx * d0 + dy * d1 + dz * d2) * to + high;
+    if (!(v >= 0 && v < h) || count >= most) continue;
+    const c = count * 4;
+    at[c] = u;
+    at[c + 1] = v;
+    at[c + 2] = much;
+    at[c + 3] = d;
+    inks[count] = ink[i];
+    who[count] = mine ? i : -1 - i;
+    own[count] = 1 - joined;
+    count += 1;
+  }
+  return count;
+}
+/**
+ * The same with each on its own strand, and those beside the map on strands of their own, wherever in the picture: no farther off, no fewer. (One plain loop with nothing called in it, the nine places one after the other, for this is done for every picture of the way out:
+ * most of those beside the map sit on strands too thin to be seen by now, and that is all that is asked of them.)
+ */
+function seatedDots(sheet: Sheet, state: OmegaState, chart: Chart, stand: Stand, k: number, w: number, h: number, open: number, joins: number, { at: seats, great: greats }: Seated, /** Only so many of them. */ some = Infinity): Dots {
+  const { cycle, rails: { matterX, matterY, matterIn } } = state.cosmos;
+  const n = cycle.matter.n;
+  const { dots, ink, shows, crowd, fall, deep } = sheet;
+  roomFor(sheet, n);
+  const { at, ink: inks, who, own } = dots;
+  const { right, down, ahead, lens } = eyeOf(stand, w, h);
+  const come = fall.length === n ? open * open : 1;
+  // (Which are seen, by how great their strand is and by their dice: `SEATS`.)
+  const upto = upToAt(k);
+  const numbers = evenly(...right, ...down, ...ahead, ...stand.at, w / 2 / lens, dotAt(k) * Math.max(0.3, Math.abs(ahead[2])), ease((k - Math.log(ALONE[0])) / Math.log(ALONE[1] / ALONE[0])), ease(k / Math.log(OUT.deep)), sitsAt(k), upto.to, upto.back, joins);
+  numbers.set([come, w, h, ...planeIn(eyeOf(stand, w, h), stand, w, h)], 20);
+  let count = 0;
+  for (let turn = 0; turn < 9; turn += 1) {
+    // (Those beside it first, the map's own over them.)
+    const q = turn === 8 ? 4 : turn < 4 ? turn : turn + 1;
+    if (q === 4 || k < BESIDES) count = placed(numbers, q, n, Math.min(n, some), count, seats, greats, matterX, matterY, matterIn, shows, crowd, fall, deep, ink, at, inks, who, own);
+  }
+  dots.count = count;
+  dots.lifts = true;
+  dots.worth = (chart.per / JOINS.wide) * (chart.per / JOINS.wide);
+  return dots;
+}
+
+/**
+ * GONE THROUGH A LITTLE BEFOREHAND, while one stands at the map: the browser reckons a loop quickly only once it has met it some thousands of times, and at the first notch that cost ten pictures twice their time. A few hundred galaxies a picture, of a sheet that is nobody's.
+ */
+const PRACTISE = { pictures: 60, some: 1500, /** All widths by turns, or what is 1 at the first ones is reckoned as a whole number, and all of it done again at the first that isn't. */ turns: 7, far: 0.95 };
+let nobodys: Sheet | null = null;
+export function practiseDots(state: OmegaState, chart: Chart, stand: Stand, w: number, h: number, seated: Seated, picture: number): boolean {
+  if (picture >= PRACTISE.pictures || !seated.there) {
+    nobodys = null;
+    return false;
+  }
+  const n = state.cosmos.cycle.matter.n;
+  if (nobodys?.shows.length !== n) nobodys = { ...newSheet(), shows: new Uint8Array(n).fill(1), ink: new Uint32Array(n).fill(0xffffffff), crowd: new Float32Array(n).fill(0.5), fall: new Float32Array(n).fill(0.5), deep: new Float32Array(n).fill(0.01) };
+  const turn = (picture % PRACTISE.turns) / PRACTISE.turns;
+  seatedDots(nobodys, state, chart, stand, 0.02 + PRACTISE.far * turn, w, h, 1 - 0.3 * turn, 0.1 + 0.7 * turn, seated, PRACTISE.some);
+  return true;
 }
 
 /** ONE LIST FOR ALL: the web's own galaxies behind the map's, by the same law and in the same ink. (Those of the block that would stand where one of the map's does are left out before: `clearSeats`.) */
