@@ -44,7 +44,8 @@ vec3 cMap(vec3 at, float px) { vec4 m = textureLod(uCMap, vec3(at.xy, uCLay[int(
 float cIn(vec3 o, vec2 h, vec3 m, float px, bool fine) {
   float alt = h.x / uCHow.z, u = (alt - m.y) / m.z; if (u <= 0.0 || u >= 1.0 || m.x <= ${(1 - MOST).toFixed(3)}) return u <= 0.0 ? -0.6 : -0.3;
   float grown = 0.25 + 0.75 * min(1.0, m.x * 1.25), high = max(0.0, u / grown - 0.25);
-  return cLumps(o, alt * (uCHow.z - 1.0) / h.y, px, fine, 1.0 - m.x + ${THINS} * high * sqrt(high) + 0.5 * smoothstep(0.07, 0.0, u), 0.45 + 1.1 * min(1.0, u / grown)); }
+  float less = 1.0 - m.x + ${THINS} * high * sqrt(high) + 0.5 * smoothstep(0.07, 0.0, u); if (!fine && less >= ${MOST}) return ${MOST} - less; /* (No lump passes that: none is asked.) */
+  return cLumps(o, alt * (uCHow.z - 1.0) / h.y, px, fine, less, 0.45 + 1.1 * min(1.0, u / grown)); }
 float cBody(vec3 o, float px, bool fine) { vec2 h = cHigh(o); return cIn(o, h, cMap(cWhere(o, h.y), px), px, fine); }
 `;
 
@@ -83,23 +84,25 @@ void main() {
     cWide = px / max(0.02, abs(slope)); m = cMap(w, px); float u = (alt - m.y) / m.z, reach = min(1.0, m.x * 1.6 - 0.095); /* (No cloud reaches higher than that: a line over clouds.ts reachOf.) */
     if (slope < -0.05 && u > reach) { float next = min((u - reach) * m.z * uCHow.z / -slope, 2.0 / (uCHalf[on_map] * ${MAP}.0)); if (next > least) { t += next; was = max(was, t - 150.0); vWas = -0.2; continue; } }
     if (slope > 0.05 && u < 0.0) { t += min(-u * m.z * uCHow.z / slope + 5.0, 16.0 / (uCHalf[on_map] * ${MAP}.0)); was = max(was, t - 60.0); vWas = -0.2; continue; } /* (And from below up to its floor.) */
-    vec3 o = d * t; float v = cIn(o, h, m, px, true); if (t < 600.0) v -= opens(o, alt * (uCHow.z - 1.0) / r); looks += 1; if (v > 0.0) { on = t; vOn = v; break; } was = t; vWas = v; beside = v > -0.12;
-    t += min(max(max(uFine * t, uFine * 2500.0) * mix(1.0, 10.0, pow(float(looks) / float(uLooks), 3.0)) * clamp(-v * 10.0, 0.4, 1.5), min(-v - 0.06, 0.6) * ${HEAP * 0.35}.0), 500.0 * uCHow.z / max(1e-4, abs(slope)));
+    vec3 o = d * t; float v = cIn(o, h, m, px, true); if (t < 600.0) v -= opens(o, alt * (uCHow.z - 1.0) / r); looks += 1; if (v > 0.0) { on = t; vOn = v; break; } was = t; vWas = v; beside = v > -0.12; float late = float(looks) / float(uLooks);
+    t += min(max(max(uFine * t, uFine * 2500.0) * mix(1.0, 10.0, late * late * late) * clamp(-v * 10.0, 0.4, 1.5), min(-v - 0.06, 0.6) * ${HEAP * 0.35}.0), 500.0 * uCHow.z / max(1e-4, abs(slope)));
   }
   /* (Where the looks end while it brushes along a cloud, there is cloud: a hole there would be a crumb of land in the middle of it.) */
   if (on < 0.0 && looks == uLooks && vWas > -0.16 && t < 40000.0) { on = t; vOn = 1e-3; }
-  if (on < 0.0) discard; /* (The rim itself: four times nearer, by where it should lie between a look outside and one inside. The map goes so evenly that round one place it is asked once.) */
-  for (int k = 0; k < 4; k += 1) { float t2 = mix(was, on, clamp(vWas / (vWas - vOn), 0.15, 0.85)); vec3 o2 = d * t2; float v = inOn(o2, m, uCHow.w * t2); if (v > 0.0) { on = t2; vOn = v; } else { was = t2; vWas = v; } }
+  if (on < 0.0) discard; /* (The rim itself: four times nearer, by where it should lie between a look outside and one inside; from afar, or where that is the rim already, twice, and then there where it should lie. The map goes so evenly that round one place it is asked once.) */
+  for (int k = 0; k < 4; k += 1) { if (k > 1 && (on > 3000.0 || vOn < 0.003)) { on = mix(was, on, vWas / (vWas - vOn)); break; } float t2 = mix(was, on, clamp(vWas / (vWas - vOn), 0.15, 0.85)); vec3 o2 = d * t2; float v = inOn(o2, m, uCHow.w * t2); if (v > 0.0) { on = t2; vOn = v; } else { was = t2; vWas = v; } }
   vec3 o = d * on, up = normalize(uCEye + o), sun = uCTurn * uSun; float px = uCHow.w * on, q = min(300.0 * uCHow.z, max(px * 2.0, 75.0 - 50.0 * (1.0 - smoothstep(200.0, 900.0, on)))); /* (Never so far that it comes out over and under the whole cloud.) */
-  /* By the side's own turn to the sun, and by how much cloud stands between: six looks, each a longer step. */
+  /* By the side's own turn to the sun, and by how much cloud stands between: six looks, each a longer step, and no more of them once the light is the same whatever the rest say. */
   const vec2 T = vec2(1.0, -1.0); vec3 g = -(T.xyy * inOn(o + T.xyy * q, m, px) + T.yyx * inOn(o + T.yyx * q, m, px) + T.yxy * inOn(o + T.yxy * q, m, px) + T.xxx * inOn(o + T.xxx * q, m, px)); g = normalize(g + up * 1e-5);
-  float much = m.x, floor_ = m.y, dark = 0.0, top = uCShell.y * uCHow.z; for (int k = 1; k <= 6; k += 1) { vec3 o2 = o + sun * (${(HEAP * 0.025).toFixed(1)} * float(k * k) * uCHow.z); vec2 h = cHigh(o2); if (h.x > top) break; if (k > 4) m = cMap(cWhere(o2, h.y), px); dark += clamp(cIn(o2, h, m, max(px, 60.0), false) * 5.0, 0.0, 1.0) / 6.0; }
+  float dark = 0.0, top = uCShell.y * uCHow.z, high = cHigh(o).x / uCHow.z, day = dot(up, sun), level_ = 0.38 + 0.62 * max(0.05, day), sink = 0.125 * mix(0.45, 1.0, smoothstep(150.0, 900.0, on)); vec3 ends = vec3(0.13, 0.48, 0.9) * level_; /* (Where one light ends and the next begins, told against what lies level under this sun, so that they share a cloud as they do in the aim under any.) */
+  float f = 0.62 * max(0.0, dot(g, sun)) + 0.38 * (0.5 + 0.5 * dot(g, up)) - 1.6 * smoothstep(500.0, 2500.0, px) * max(0.0, 0.61 - m.x); /* (From where no lump is told any more the thin rim of a field is a light darker than its middle.) */
   /* To who looks up at it a floor lets the sun through where little cloud stands over it, and hangs unevenly: lower where the great lumps are heavy. */
-  float under = 0.0; if (dot(d, up) > 0.0 && dot(g, up) < 0.0 && cHigh(o).x / uCHow.z - floor_ < 440.0) { vec4 n = textureLod(uCLump, uCLumpAt + o / ${L}, 0.0); under = 0.34 * (1.0 - dark) + 0.8 * max(0.0, 0.47 - 0.6 * n.x - 0.4 * n.y); }
-  float f = 0.62 * max(0.0, dot(g, sun)) + 0.38 * (0.5 + 0.5 * dot(g, up)) - 0.75 * dark * mix(0.45, 1.0, smoothstep(150.0, 900.0, on)) - 1.6 * smoothstep(500.0, 2500.0, px) * max(0.0, 0.61 - much) + under, /* (From where no lump is told any more the thin rim of a field is a light darker than its middle.) */ day = dot(up, sun), level_ = 0.38 + 0.62 * max(0.05, day); int li = int(step(0.13 * level_, f) + step(0.48 * level_, f) + step(0.9 * level_, f)); /* (Where one light ends and the next begins, told against what lies level under this sun, so that they share a cloud as they do in the aim under any.) */
+  if (dot(d, up) > 0.0 && dot(g, up) < 0.0 && high - m.y < 440.0) { vec4 n = textureLod(uCLump, uCLumpAt + o / ${L}, 0.0); f += 0.34 + 0.8 * max(0.0, 0.47 - 0.6 * n.x - 0.4 * n.y); sink += 0.34 / 6.0; }
+  for (int k = 1; k <= 6; k += 1) { if (step(ends, vec3(f - sink * dark)) == step(ends, vec3(f - sink * (dark + float(7 - k))))) break; vec3 o2 = o + sun * (${(HEAP * 0.025).toFixed(1)} * float(k * k) * uCHow.z); vec2 h = cHigh(o2); if (h.x > top) break; if (k > 4) m = cMap(cWhere(o2, h.y), px); dark += clamp(cIn(o2, h, m, max(px, 60.0), false) * 5.0, 0.0, 1.0); }
+  vec3 lit = step(ends, vec3(f - sink * dark)); int li = int(lit.x + lit.y + lit.z);
   vec3 c = uCloud[li] * (0.05 + 0.95 * smoothstep(-0.12, 0.1, day));
   /* The air between, as it lies over the land (words.ts). */
-  float down = dot(d, up), from = max(0.0, uCHow.x * 0.001), way = on * 0.001; if (from > 90.0) { vec2 a = shell(90000.0); way = max(0.0, way - max(0.0, a.x * 0.001)); from = 90.0; } vec3 veil = oneVeil(from, cHigh(o).x / uCHow.z * 0.001, way); float across_ = 1.0 - down * down;
+  float down = dot(d, up), from = max(0.0, uCHow.x * 0.001), way = on * 0.001; if (from > 90.0) { vec2 a = shell(90000.0); way = max(0.0, way - max(0.0, a.x * 0.001)); from = 90.0; } vec3 veil = oneVeil(from, high * 0.001, way); float across_ = 1.0 - down * down;
   oC = vec4(mix(c, mix(uRound, uThere, across_ * across_) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, day)), veil), 1.0);
   /* (From high up a little nearer than it is: the land's skirts would show through it by a quarter of a cell.) */
   ${dome ? 'oFar = vec4(on);' : 'gl_FragDepth = clamp(0.5 + 0.5 * (log2(max(on * (1.0 - 0.03 * smoothstep(1.5e5, 4e5, on)) / l, 1e-6)) * uSee.z + uSee.w), 0.0, 1.0);'}
