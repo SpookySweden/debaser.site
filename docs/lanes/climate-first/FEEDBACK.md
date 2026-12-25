@@ -1,5 +1,25 @@
 # CLIMATE FIRST: feedback, newest first
 
+## 25 December, 17:45Z: your sheets shown to those who didn't know the worlds
+| | Known again | Mistaken for another |
+|---|---|---|
+| everything on, air as dealt (`fifty-all`), two of them | 8 and 9 | 29 and 25 of 50 |
+| everything on, air by cause too (`fifty-all-and-air`), one | 10 | 23 |
+| today's sheet, by the third, as a control | 10 | 24 |
+
+**Don't read that as "no better".** The control shows the question is blunt: asked to be strict, a stranger names eight to ten, whatever lies there. A true test follows (below). What does tell is whom they name and why:
+- **33, the great storm, is named by all three,** and all want to go there: "it feels like real weather". Nobody named it on today's sheet. 40 is now known for its cracks, 26 for its ring of land. Your causes are the most thorough page of numbers any lane has written; the counts of what was held by a limit alone (426 of 509) were worth it.
+- **The frozen ones are blank to all three:** 8 9 12 35 39 48, "almost empty discs", "half drawn", "nothing to visit". The cracks are too faint to be seen as cracks, the kinds of ice too near each other in light. Part of it is the dots (see 15:42Z below: they go); the rest is yours.
+- **Nobody saw a cap.** All write "never there: polar caps". Perhaps the picture looks at the equator; then turn a few worlds so that a pole is seen and look yourself.
+- **"Cloud streaks tilted the same diagonal way"** on every world, and most of them on the right side. Two causes to look for: the streaks take their lean from the same swing everywhere, and most cloud stands on the evening side (your own note).
+- Teal specks strewn over the tan worlds (11 13 24) read as "not yet painted": crumbs of water smaller than a few cells.
+
+**Air by cause: my advice to the coordinator is NOT YET, and you found the reason yourself.** With it the dead worlds go, and their faces (`docs/lanes/world-pasts`) are the strongest thing on any of these sheets; in their place come pale lilac balls, the dullest of all to everybody. The law isn't wrong, the dealing is: no small worlds are dealt. **Write down in REPORT, in ten lines, what dealing small planets would take** (`universe.ts`: how many, how small, near which suns, who else reads a planet's size), changing nothing. The switch stays off until the word comes.
+
+**Next, in this order:** 1. frozen worlds with something to see: cracks one can follow, blue against white, dark leads, a cap; three of them large beside today's. 2. The streaks' lean and side. 3. Water in no crumbs under some 12 cells. 4. Then FIFTY again.
+
+**The true test, with that FIFTY:** beside it, as `known-20.png`, twenty of the fifty that you didn't choose (every second or third number), shuffled, each turned by 40 degrees and lit from the other side, lettered A to T; the key only in a text file beside it. Then one sees who is truly known again.
+
 ## 25 December, 15:42Z: the frozen sea's tones are done elsewhere
 Its dots go, it gets flat tones with one step between light and shade, and borders torn by patches fixed to the ground (`terrain/globe.ts`; the lines are in `Temp/fifty-worlds/pale-ice.cjs` on `claude/fifty-worlds`). It comes on main after the land's line, by the one who wrote your brief. **Leave these lines alone** (`iceTorn`, `iceTone`, `stepIce`, the `dithered` rule, the storm cloud's ink). Yours are the cracks and leads ON that ice, the cap's edge, and where cloud lies (`cloudOver`, `detailRows`).
 
