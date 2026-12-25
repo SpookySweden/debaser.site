@@ -13,5 +13,6 @@ const run = (...a) => execFileSync(process.execPath, [G, '--dot', dot, '--sys', 
     for (let k = 0; k < 10; k += 1) tiles.push({ input: path.join(__dirname, '..', 'second-suns-shots', `s${n}-${k}.png`), left: (k % 5) * (W + GAP), top: (n * 2 + Math.floor(k / 5)) * (H + GAP) });
     console.log(`PLACE ${n}: --spot ${b.n},${b.way} --t ${t[0]} to ${t[9]}`);
   }
+  if (best.length === 0) return console.log('NO PLACE there with both going down in one view');
   await sharp({ create: { width: 5 * (W + GAP) - GAP, height: best.length * 2 * (H + GAP) - GAP, channels: 3, background: '#0a0a0c' } }).composite(tiles).png().toFile(out);
 })();

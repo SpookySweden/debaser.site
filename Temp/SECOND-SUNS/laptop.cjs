@@ -29,10 +29,8 @@ function build(rev, out) {
     cwd = path.join(TMP, `second-suns-src-${path.basename(out)}`);
     fs.rmSync(cwd, { recursive: true, force: true });
     fs.mkdirSync(cwd, { recursive: true });
-    const tar = path.join(cwd, 'app.tar');
-    execFileSync('git', ['archive', '-o', tar, rev === 'part5' ? 'HEAD' : rev === 'was' ? 'e6fb2f76' : rev, 'app', 'tsconfig.json', 'package.json'], { cwd: T.ROOT });
-    execFileSync('tar', ['-xf', 'app.tar'], { cwd });
-    fs.rmSync(tar);
+    // (Through an index of its own, so that this tree's is left alone. git alone: a worker has nothing else.)
+    execFileSync('git', [`--work-tree=${cwd}`, 'checkout', rev === 'part5' ? 'HEAD' : rev === 'was' ? 'e6fb2f76' : rev, '--', 'app', 'tsconfig.json', 'package.json'], { cwd: T.ROOT, env: { ...process.env, GIT_INDEX_FILE: path.join(cwd, 'index') } });
     if (rev === 'part5') for (const f of PART5.files) fs.writeFileSync(path.join(cwd, f), execFileSync('git', ['show', `${PART5.rev}:${f}`], { cwd: T.ROOT, maxBuffer: 1e8 }));
     fs.symlinkSync(path.join(T.ROOT, 'node_modules'), path.join(cwd, 'node_modules'), 'junction');
   }
