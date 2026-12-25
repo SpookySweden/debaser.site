@@ -10,7 +10,7 @@ import { STREET, streets } from './streets';
 
 export const WINDOW = 512;
 export const LEVELS = 10;
-type Level = { cells: Uint8Array; /** What tone its tops are from over them (`topRow`). */ tops: Uint8Array; /** How high each square stands (`heightOf`). */ high: Uint8Array; /** The sun on each square (128: as on a level one), for which sun it was worked out, and how far that has come. */ lit: Uint8Array; sun: number; next: number; /** Which stretches of 32 squares of each row still want their light. */ dim: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; /** Where anything stands (`standing`), by tiles of `1 << tile` squares a side: each row's own, and all rows' with their neighbours'. */ tile: number; row: Uint8Array; stands: Uint8Array };
+type Level = { cells: Uint8Array; /** What tone its tops are from over them (`topRow`). */ tops: Uint8Array; /** How high each square stands (`heightOf`). */ high: Uint8Array; /** The sun on each square (128: as on a level one), for which sun it was worked out, and how far that has come. */ lit: Uint8Array; sun: number; next: number; /** Which stretches of 32 squares of each row still want their light. */ dim: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; /** Where anything stands (`standing`), by tiles of `1 << tile` squares a side: each row's own, and all rows' with their neighbours'. */ tile: number; row: Uint8Array; stands: Uint8Array; /** Which rows have changed since the kernel last read them (`tops.ts`). */ fresh: Uint8Array };
 export type Skin = { readonly air: GasAir; readonly curls: Curls; readonly levels: Level[]; /** The finest level that may be read, going over from one to the next evenly. */ fine: number };
 
 /** The whole ball with its curls, level 0 (a twentieth of a second's work: the helper does it). */
@@ -26,7 +26,7 @@ export function wholeOf(air: GasAir, curls: Curls): Uint8Array {
 const GREAT = [255, 255, 255, 255, 255, 255, 214, 120, 40, 40, 40];
 const headOf = (tower: number): number => 100 + Math.round(155 * ((tower - 40) / 215));
 export function makeSkin(air: GasAir, curls: Curls, whole = wholeOf(air, curls)): Skin {
-  return { air, curls, levels: [{ cells: whole, tops: new Uint8Array(0), high: new Uint8Array(0), lit: new Uint8Array(0), sun: 0, next: WINDOW, dim: new Uint8Array(0), x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true, tile: 0, row: new Uint8Array(0), stands: new Uint8Array(0) }], fine: 0 };
+  return { air, curls, levels: [{ cells: whole, tops: new Uint8Array(0), high: new Uint8Array(0), lit: new Uint8Array(0), sun: 0, next: WINDOW, dim: new Uint8Array(0), x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true, tile: 0, row: new Uint8Array(0), stands: new Uint8Array(0), fresh: new Uint8Array(0) }], fine: 0 };
 }
 
 /** Thunder towers stand on a loose lattice, one to so many of the map's squares: the same ones from above (here, from level `HEADS_FROM` up) and among them (`near.ts`). */
@@ -181,7 +181,7 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
   let left = rows, lamp = Math.max(12, rows / 4);
   const top = Math.min(LEVELS, Math.ceil(want));
   for (let l = 1; l <= top; l += 1) {
-    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), tops: new Uint8Array(WINDOW * WINDOW), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, dim: new Uint8Array(WINDOW * (WINDOW >> 5)), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2) };
+    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), tops: new Uint8Array(WINDOW * WINDOW), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, dim: new Uint8Array(WINDOW * (WINDOW >> 5)), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2), fresh: new Uint8Array(WINDOW).fill(1) };
     const level = skin.levels[l];
     // (The corner goes in hops, so a slow drift asks for nothing most pictures.)
     const cx = Math.round((x * (1 << l) - WINDOW / 2) / 32) * 32, cy = Math.round((y * (1 << l) - WINDOW / 2) / 16) * 16;
@@ -211,7 +211,7 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
         else if (moved < 0 && moved > -WINDOW) fillRow(skin.air, skin.curls, l, cx, row, -moved, level.cells, r * WINDOW * 4, WINDOW - 1, level.tops);
         else fillRow(skin.air, skin.curls, l, cx, row, WINDOW, level.cells, r * WINDOW * 4, WINDOW - 1, level.tops);
         if (moved > 0) marks(level, l, r, moved < WINDOW ? level.rowX[r] + WINDOW : cx, Math.min(moved, WINDOW)); else marks(level, l, r, cx, moved > -WINDOW ? -moved : WINDOW);
-        level.rowX[r] = cx; level.rowY[r] = row;
+        level.rowX[r] = cx; level.rowY[r] = row; level.fresh[r] = 1;
         left -= Math.min(1, 0.01 + Math.abs(moved) / WINDOW);
       }
       if (whole) standing(level);
@@ -223,7 +223,7 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
           const r = row & (WINDOW - 1), fresh = row < y0 || row >= y1, over = row + ey < y0 || row + ey >= y1;
           for (let x = cx; x < cx + WINDOW; x += 32) {
             const c = x & (WINDOW - 1), here = fresh || x < x0 || x >= x1;
-            if (here) level.lit.fill(128, r * WINDOW + c, r * WINDOW + c + 32);
+            if (here) { level.lit.fill(128, r * WINDOW + c, r * WINDOW + c + 32); level.fresh[r] = 1; }
             if (here || over || x + ex < x0 || x + 31 + ex >= x1) level.dim[r * (WINDOW >> 5) + (c >> 5)] = 1;
           }
         }
@@ -274,7 +274,7 @@ function lightDim(level: Level, s: number, sun: SunLine, row: number, from: numb
   for (let x = from; x < from + WINDOW; x += 32) {
     const q = base + ((x & (WINDOW - 1)) >> 5);
     if (dim[q] === 0) continue;
-    dim[q] = 0; many += 1;
+    dim[q] = 0; many += 1; level.fresh[row & (WINDOW - 1)] = 1;
     lightRow(level, s, sun, row, x, x + 32);
   }
   return many / (WINDOW >> 5) + 0.01;

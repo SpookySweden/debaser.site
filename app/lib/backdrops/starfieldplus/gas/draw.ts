@@ -7,6 +7,7 @@ import { pixel } from '../../engine';
 import type { GasLook } from './looks';
 import { FAR, NONE, RING, TONES, less, PASS, lookAll, ringRound, ringShown, ringWas, tendRing } from './near';
 import { LEVELS, WINDOW, type Skin, calm, ready, tend } from './skin';
+import { type Room, levelsTo, roomFor } from './tops';
 import { DEEP } from './way';
 
 export type GasView = {
@@ -649,6 +650,9 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   // The ring's shadow: how wide its edge is (the sun's width, over the way from the ring down to the clouds, aslant).
   const { ring } = v, blur = ((v.sunWide ?? SUN_WIDE) * 0.8) / Math.max(0.2, Math.abs(sun[1])), dark0 = ring === undefined ? 9 : ring[0] - blur, dark1 = ring === undefined ? 0 : ring[1] + blur;
   Object.assign(PICTURE, { w, inv, step, round, tall: now.tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, quick, stale, passing, passed, sure, edge, carve, ring, blur, dark0, dark1, near, finest, height: v.height, dye });
+  // (What is far tops or sky alone is but listed here, the tops from the front, the sky from the back, and painted all at one go: `tops.ts`.)
+  const nodes = cols * (Math.floor((y1 - y0) / step) + 2), room = quick ? roomFor(skin, pixels.length, nodes) : null, list = room === null ? NO_BLOCKS : room.list;
+  let tops = 0, skies = nodes;
   // (Downward block by block, not across: the rings of near clouds lie in memory column by column.)
   for (let bx = x0, i = 0; bx <= x1; bx += step, i += 1) {
     for (let by = y0, j = 0; by <= y1; by += step, j += 1) {
@@ -659,12 +663,31 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
       if (quick && !lightning && near > 0 && stale === 0 && allNear(FA, g, g1, g2, g3, sure) && (!passing || allNear(FA2, g, g1, g2, g3, sure)) && quickBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3)) continue;
       const m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3], any = m0 + m1 + m2 + m3 > 0.004;
       const beside = near > 0 && (FA[g] > 0 || FA[g1] > 0 || FA[g2] > 0 || FA[g3] > 0 || (passing && (FA2[g] > 0 || FA2[g1] > 0 || FA2[g2] > 0 || FA2[g3] > 0)));
-      if (!any && quick && !beside && !(E[g] > 0 || E[g1] > 0 || E[g2] > 0 || E[g3] > 0)) { skyBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3); continue; }
+      if (!any && quick && !beside && !(E[g] > 0 || E[g1] > 0 || E[g2] > 0 || E[g3] > 0)) { if (room !== null) list[(skies -= 1)] = g; else skyBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3); continue; }
+      if (room !== null && !beside && m0 === 1 && m1 === 1 && m2 === 1 && m3 === 1) { list[tops] = g; tops += 1; continue; }
       if (any) levelsOf(skin, g, g1, g2, g3);
       if (quick && m0 === 1 && m1 === 1 && m2 === 1 && m3 === 1 && !(beside && lightning)) topsBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3, beside);
       else anyBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3, any, m0 > 0 && m1 > 0 && m2 > 0 && m3 > 0, lightning);
     }
   }
+  if (room !== null && tops + nodes - skies > 0) laid(pixels, room, skin, ink, nodes, tops, skies, [w, step, inv, x0, x1, y0, y1, cols, black, hr, hg, hb, mapW, mapH, carve, finest, v.height, LINE.x0, LINE.y0, LINE.narrow, DEEP, V[2], ring === undefined ? 0 : 1, ring?.[0] ?? 0, ring?.[1] ?? 0, blur, dark0, dark1, TONES], v.ringOf ?? 0);
+}
+const NO_BLOCKS = new Int32Array(0);
+/** The listed blocks painted by the kernel: all it reads laid into its memory (`asks`: in the order of `tops.c`), the picture carried in and out. */
+function laid(pixels: Uint32Array, room: Room, skin: Skin, ink: Float32Array, nodes: number, tops: number, skies: number, asks: readonly number[], which: number): void {
+  const { nets, nodes: each } = room, lay = (n: number, of: Float32Array): void => nets.set(of.subarray(0, nodes), n * each);
+  room.asks.set(asks);
+  if (tops > 0) {
+    for (const [n, of] of [X, Y, L, T, Q, FR, FG, FB].entries()) lay(n, of);
+    if (room.ink !== ink) { room.ink = ink; for (let n = 0; n < 1024; n += 1) for (let c = 0; c < 3; c += 1) room.inks[n * 4 + c] = ink[n * 3 + c]; }
+    if (room.ring !== which && which === ringletsOf) { room.ring = which; room.ringlets.set(ringlet); room.sums.set(ringSum); }
+    levelsTo(room, skin, Math.ceil(PICTURE.finest) + 1);
+  }
+  if (skies < nodes) for (const [n, of] of [R, G, B, A].entries()) lay(8 + n, of);
+  room.px.set(pixels);
+  if (tops > 0) room.k.tops(tops);
+  if (skies < nodes) room.k.skies(skies, nodes - skies);
+  pixels.set(pixels.length === room.px.length ? room.px : room.px.subarray(0, pixels.length));
 }
 const allNear = (far: Float32Array, g: number, g1: number, g2: number, g3: number, sure: number): boolean => far[g] > 0 && far[g1] > 0 && far[g2] > 0 && far[g3] > 0 && far[g] < sure && far[g1] < sure && far[g2] < sure && far[g3] < sure;
 
