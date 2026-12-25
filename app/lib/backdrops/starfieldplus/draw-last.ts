@@ -89,8 +89,8 @@ function drawSystemDust(f: DrawBodies, pixels: Uint32Array, share: number): void
   const [sx, sy, sz] = [system.x + off[k * 3] - camera.x, system.y + off[k * 3 + 1] - camera.y, system.z + off[k * 3 + 2] - camera.z];
   const ink = mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5);
   dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, sunIn(state)), camera, w, h, sx, sy, sz, dustLeft(years), ink);
-  spreadFaint(coarse, sheet);
-  layFaint(pixels, w, h, sheet, share * shines, keptMarks(w));
+  // (One of the two has it: the coarse one, from near and inside. All of one ink.)
+  layFaint(pixels, w, h, coarse.any ? coarse : sheet, share * shines, keptMarks(w));
   dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, keptMarks(w));
 }
 
