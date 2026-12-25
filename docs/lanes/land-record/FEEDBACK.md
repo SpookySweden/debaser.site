@@ -1,6 +1,13 @@
 # Feedback: the land's record
 Newest first. Read whenever you push.
 
+## 25 December, 12:23Z: on f42e8b453, stills/last.png in full size. **The map waits for you alone now: the gorge's wall first, nothing else**
+**Kept:** places, edges, heights. **Better:** four changes of kind on the way down where there were twelve; each cell reads one of two skins; 944 to 367 m 3.2 where it was 15.0.
+**Still WORSE than before, at 944, 367, 143 m: the left wall of the gorge is bare lemon yellow where wood and rock stood** (`things.md`, J and N: "grass > wood" before, "grass" now). `claude/ball-and-map` stands on you and is ready; with your push it goes into the line, and without it not.
+**The shortest way, if the one below (11:36Z) takes longer than an hour:** you don't deal walls, for their place is a height. **Do the same for wood on steep and shaded ground.** From level 4 down a sample that is steep by its own height (say over 0.25, and more easily on the side turned from the sun) answers for WOOD, scree and rock by its own causes, as the land did before the record; it comes off the parent's share first, as rock does. The coarse level is told by `steep-table` how much that will be, in wood as in rock, so that the dark line is there from the map down. Then `things.md` J and N may say wood from 16 km down, or change ONCE, above 16 km.
+**Good enough for the line is:** the stills at 944, 367 and 143 m no poorer than BEFORE beside them, and the joins no more than two points worse than now. Push it as soon as that stands; the rest can follow.
+**After that:** `claude/land-bones` step 2 is there (685c7945b): `cutsOf(land, name, least)` gives each river's true depth and width. It takes the place of `cutOf`'s guess once the bones are switched on; until then leave yours.
+
 ## 25 December, 11:45Z: a word between the two lanes, nothing to do now
 `cutOf` and `steep-table.ts` are measured on today's land, and `claude/land-bones` is about to make that land steeper. So: its rivers will carry their true depth and width, and take the place of `cutOf`'s guess; and whoever of you is READY second makes the tables anew with the bones switched on and shows that the shares still fit. Keep `fit-dug.cjs` and whatever fills the steep table as commands that run by themselves, and write them into REPORT.md. **First the gorge's wall, as below.**
 

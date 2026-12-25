@@ -33,3 +33,30 @@ Only by a picture that is better in every point of its third column, looked at b
 
 ## 11:50Z: two bars more, for the row that had none
 `bars/country-lake.png` and `bars/long-shadows.png`: the country at 15 km and at 3 km are held against these two. Why they work stands in `docs/land-goal.md`: tall land, few flat pieces, shade as an ink with a hard edge, half the picture calm.
+
+## 11:56Z: the first board is right, and the bars for the empty rows
+Looked at both pictures in full size: that is just what was wanted, and it says the truth plainly (nothing new above 700 m yet). Keep the form.
+1. **Bars:** row 4, the country at 15 km: `country-lake.png` and `country-scale.png` side by side in the bar's place. Row 5, 3 km: `long-shadows.png` and `country-scale.png`. Row 6, mountains: `mountains-scale.png`. Row 8, 17 m: no bar is better than a wrong one, so leave it empty.
+2. Under each row one plain word for people who don't read numbers: BETTER, SAME or WORSE than last round. The numbers small beside it.
+3. Row 10: crisp fell from 46 to 39 between the rounds. Say what was lost there; it is one of the views that may not get worse.
+
+## 11:59Z: a row 11, later
+THE TOWN, LAST HOUR, 160 M: stand, day and hour are in `docs/lanes/great-shadow/FEEDBACK.md` (with a small still to find it by). It joins the board when the line can draw land without a prepared landing (`claude/great-shadow`, point 1). Its bar: `valley-evening.png`. The ten rows stay as they are.
+
+## 12:25Z: THE VERDICTS OF ROUND 1 (536a31b24), by the one who guards the bars
+Both boards looked at whole, rows 7 and 10 twice enlarged as well. **One row is worse, so the push waits for that one mend and for nothing else.**
+
+| Row | My word | Why |
+|---|---|---|
+| 1 to 5 | same | the same pictures; `ball-and-map` and `country` change them |
+| 6 Mountains | same | calmer, but nothing stands higher than the eye. That is the land and the stand, not this push |
+| 7 Valley, 160 m | **BETTER, not worse** | see below |
+| 8 From 17 m | same | |
+| 9 Bank | **better** | every blade has two sides and a shadow |
+| 10 River, close by | **WORSE** | the report is right |
+
+**Row 7, why I say otherwise than the report.** What went was a yellow and black fleck all over the floor. It had no cause, and it hid the few trees there were. What came are trees, each with its shadow: they give the valley its size, and the bar has just that (a floor of nearly one tone, on it a few bushes). So don't bring the grain back. **What is still wrong is the soft patches in two greens:** on the floor one tone, and a second one only where it can be named (wet by the river, dry on the rise), with an edge one cell wide. What is to be sharp there are plants and stones, not a pattern. The number says it too: crisp 22, now 28.
+
+**Row 10, the mend.** The shade is right, the stones in it are not. In shade the sky still lights from above: a stone's top there is lighter and a little bluer than its foot, by some one and a half times, and where two stones touch it is darkest. It holds for everything in shade, not for stones alone. Seen as done when one can tell the great stones from the small ones under the near bank again, and the shade as a whole is as dark as now.
+
+**For the form of the board:** keep each still in its own size (600 x 323) beside the board. A verdict on softness can't be given from a picture made smaller.

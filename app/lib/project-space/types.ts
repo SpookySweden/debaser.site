@@ -57,7 +57,10 @@ export type ProjectPerson = {
   shelves: ShelfId[] | null;
 };
 
-/** One row of a list shelf (NOTES and LINKS today; CONCEPTS, GALLERY, MUSIC, BOARD and TIMELINE later). */
+/** A column of a project's BOARD. */
+export type Lane = 'todo' | 'doing' | 'done';
+
+/** One row of a list shelf (NOTES, LINKS, CONCEPTS, GALLERY and BOARD today; MUSIC and TIMELINE later). */
 export type ProjectItem = {
   id: string;
   projectId: string;
@@ -71,6 +74,9 @@ export type ProjectItem = {
   thumb: string | null;
   /** Its place in the order: smaller comes first. */
   position: number;
+  /** A BOARD card's column and whom it is for; null on every other shelf (and whom is null for a visitor). */
+  lane: Lane | null;
+  assignee: string | null;
   addedById: string;
   addedByName: string;
   createdAt: string;
@@ -95,7 +101,6 @@ export type ProjectInput = {
   shelves: ShelfId[];
 };
 
-/** A row's words, and on a picture shelf the picture it is filed with (given when it is added, never changed after). */
 /** What the owner or a manager says about somebody. `shelves` counts for an EDITOR only: null is all of them. */
 export type PersonInput = { role: ProjectPerson['role']; credit: string; shelves: ShelfId[] | null };
 
@@ -105,7 +110,9 @@ export type ProjectCrew = {
   people: (Omit<ProjectPerson, 'personId'> & { personId: string | null })[];
 };
 
-export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture };
+/** A row's words, and on a picture shelf the picture it is filed with (given when it is added, never changed after). */
+/** `lane` is given when a card is made (a move changes it afterwards); `assignee` left out keeps whom it is for. */
+export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture; lane?: Lane | null; assignee?: string | null };
 
 /** A picture already filed under the project: where it and its small copy are. */
 export type FiledPicture = { file: string; thumb: string };
@@ -147,5 +154,7 @@ export interface ProjectRepository {
   listItems(projectId: string, shelf: ShelfId): Promise<ProjectItem[]>;
   addItem(projectId: string, shelf: ShelfId, input: ItemInput): Promise<ProjectItem>;
   updateItem(id: string, input: ItemInput): Promise<ProjectItem>;
+  /** A BOARD card to a column and a place in it (`order.ts`). One card, one row written. */
+  moveItem(id: string, to: { lane: Lane; position: number }): Promise<void>;
   removeItem(id: string): Promise<void>;
 }

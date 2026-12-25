@@ -1,6 +1,7 @@
 import { createLocalId } from '../forum/ids';
 import { MOCK_MODERATION_KEY } from '../moderation/mock-moderation-repository';
 import { picturePath, pictureRefusal } from './files';
+import { isLane } from './order';
 import { LIMITS, PICTURE_SHELVES, canEditShelf, canManage, canRead, canReadShelf, canRemove, cleanItem, cleanPerson, cleanProject, projectAddress, roleFor } from './rules';
 import type { ItemInput, OpenProject, Project, ProjectInput, ProjectItem, ProjectPerson, ProjectRepository, ProjectViewer, ShelfId } from './types';
 
@@ -22,7 +23,7 @@ function read(): Store {
   try {
     const saved = JSON.parse(window.localStorage.getItem(MOCK_PROJECTS_KEY) ?? 'null') as Partial<Store> | null;
     if (saved === null) return { projects: [], people: [], items: [] };
-    return { projects: saved.projects ?? [], people: saved.people ?? [], items: saved.items ?? [] };
+    return { projects: saved.projects ?? [], people: saved.people ?? [], items: (saved.items ?? []).map((item) => ({ ...item, lane: item.lane ?? null, assignee: item.assignee ?? null })) };
   } catch {
     return { projects: [], people: [], items: [] };
   }
@@ -96,6 +97,11 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
     const held = seen(store, projectId);
     if (held === null || !canEditShelf(held.project, held.person, viewer, shelf)) throw refuse();
     return held;
+  }
+
+  /** A card is for somebody on the project (the database's own guard says the same). */
+  function onProject(store: Store, projectId: string, personId: string): boolean {
+    return store.projects.some((row) => row.id === projectId && row.ownerId === personId) || store.people.some((row) => row.projectId === projectId && row.personId === personId);
   }
 
   return {
@@ -241,7 +247,8 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       const store = read();
       const held = seen(store, projectId);
       if (held === null || !canReadShelf(held.project, held.role, viewer, shelf)) return [];
-      return store.items.filter((item) => item.projectId === projectId && item.shelf === shelf).sort((a, b) => a.position - b.position);
+      const rows = store.items.filter((item) => item.projectId === projectId && item.shelf === shelf).sort((a, b) => a.position - b.position);
+      return viewer === null ? rows.map((row) => ({ ...row, assignee: null })) : rows;
     },
 
     async addItem(projectId, shelf, input: ItemInput) {
@@ -250,6 +257,8 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       const clean = cleanItem(shelf, input);
       if (!clean.ok) throw refuse(clean.why);
       const picture = input.picture;
+      const assignee = clean.value.assignee ?? null;
+      if (assignee !== null && !onProject(store, projectId, assignee)) throw refuse('THAT PERSON IS NOT ON THE PROJECT.');
       if (PICTURE_SHELVES.includes(shelf) !== (picture !== undefined)) throw refuse('CHOOSE A PICTURE.');
       if (picture !== undefined && ![picture.file, picture.thumb].every((path) => path.startsWith(`${projectId}/${shelf}/`))) throw refuse();
       const rows = store.items.filter((item) => item.projectId === projectId);
@@ -259,7 +268,11 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
         id: createLocalId('item'),
         projectId,
         shelf,
-        ...clean.value,
+        title: clean.value.title,
+        body: clean.value.body,
+        url: clean.value.url,
+        lane: shelf === 'board' ? (clean.value.lane ?? 'todo') : null,
+        assignee,
         file: picture?.file ?? null,
         thumb: picture?.thumb ?? null,
         position: rows.reduce((most, row) => Math.max(most, row.position), 0) + 1,
@@ -279,9 +292,20 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       editable(store, row.projectId, row.shelf);
       const clean = cleanItem(row.shelf, input);
       if (!clean.ok) throw refuse(clean.why);
+      const whom = clean.value.assignee;
+      if (whom !== undefined && whom !== null && whom !== row.assignee && !onProject(store, row.projectId, whom)) throw refuse('THAT PERSON IS NOT ON THE PROJECT.');
       const item: ProjectItem = { ...row, ...clean.value, updatedAt: now() };
       write({ ...store, items: store.items.map((held) => (held.id === id ? item : held)) });
       return item;
+    },
+
+    async moveItem(id, to) {
+      const store = read();
+      const row = store.items.find((item) => item.id === id);
+      if (row === undefined) throw refuse('THAT ROW IS GONE.');
+      editable(store, row.projectId, row.shelf);
+      if (row.shelf !== 'board' || !isLane(to.lane) || !Number.isFinite(to.position)) throw refuse();
+      write({ ...store, items: store.items.map((held) => (held.id === id ? { ...held, lane: to.lane, position: to.position, updatedAt: now() } : held)) });
     },
 
     async removeItem(id) {
