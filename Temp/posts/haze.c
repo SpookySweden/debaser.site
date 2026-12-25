@@ -161,7 +161,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
 __attribute__((export_name("mend"))) void mend(i32 W, i32 H, i32 from, f32 turned, f32 gone) {
   const V half = F(0.5f); const f32 high = __builtin_fabsf(P[1]) + 0.02f;
   for (i32 y = 1 - from; y < H; y += 2) {
-    const f32 up = H * 0.5f - y - 0.5f, down = __builtin_fabsf(P[4] + up * P[10]); f32 away = high / (down < 0.01f ? 0.01f : down); away = away < 0.05f ? 0.05f : away; const f32 much = (turned + gone / away - 0.3f) * (1 / 0.45f); if (much <= 0) continue; const V M = F(much > 1 ? 1 : much);
+    const f32 up = H * 0.5f - y - 0.5f, down = __builtin_fabsf(P[4] + up * P[10]); f32 away = high / (down < 0.01f ? 0.01f : down); away = away < 0.05f ? 0.05f : away; const f32 much = (turned + gone / away - 0.9f) * (1 / 0.2f); if (much <= 0) continue; const V M = F(much > 1 ? 1 : much);
     f32 *row = SKY + y * W * 4; const f32 *a = y > 0 ? row - W * 4 : row + W * 4, *b = y < H - 1 ? row + W * 4 : row - W * 4; for (i32 i = 0; i < W * 4; i += 4) { const V was = wasm_v128_load(row + i), now = MUL(ADD(wasm_v128_load(a + i), wasm_v128_load(b + i)), half); wasm_v128_store(row + i, ADD(was, MUL(SUB(now, was), M))); }
   }
 }
@@ -190,6 +190,12 @@ __attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by,
       const V top = MAX(R, MAX(G, B)), level = wasm_i32x4_min(wasm_i32x4_trunc_sat_f32x4(MUL(top, F(share))), wasm_i32x4_const_splat(LEVELS - 1));
       const V step = wasm_f32x4_make(pattern[wasm_i32x4_extract_lane(level, 0) * 16], pattern[wasm_i32x4_extract_lane(level, 1) * 16 + 1], pattern[wasm_i32x4_extract_lane(level, 2) * 16 + 2], pattern[wasm_i32x4_extract_lane(level, 3) * 16 + 3]);
       V shows = wasm_f32x4_gt(step, F(0)); if (x0 + 4 > w) shows = wasm_v128_and(shows, wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0))); if (veil > 0) { shows = wasm_i32x4_const_splat(-1); if (x0 + 4 > w) shows = wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0)); } else if (!wasm_v128_any_true(shows)) continue;
+      if (veil >= 1 && x0 + 4 <= w) { /* (The march is all there is: nothing under it to be read or mixed. The same sums, without what comes to nought.) */
+        const V laid = MUL(step, Share), page = SUB(F(1), MIN(F(1), MUL(MUL(top, laid), F(1 / 255.0))));
+#define ALONE(C, shift) wasm_i32x4_min(low, wasm_i32x4_trunc_sat_f32x4(ADD(MUL(F(ground >> shift & 255), page), MUL(C, laid))))
+        const V o = wasm_v128_or(wasm_v128_or(full, ALONE(R, 0)), wasm_v128_or(wasm_i32x4_shl(ALONE(G, 8), 8), wasm_i32x4_shl(ALONE(B, 16), 16)));
+        const V was = wasm_v128_load(row + x0); wasm_v128_store(row + x0, SEL(o, was, wasm_v128_andnot(wasm_i32x4_const_splat(-1), wasm_v128_and(wasm_i32x4_eq(was, F(0)), wasm_f32x4_le(step, F(0)))))); continue;
+      }
       const V was = wasm_v128_load(row + x0), under = SEL(Ground, was, wasm_i32x4_eq(was, F(0))), laid = MUL(step, Share), cover = MIN(F(1), MUL(MUL(top, laid), F(1 / 255.0))), rest = SUB(F(1), MAX(cover, F(veil))), page = MAX(F(0), SUB(F(veil), cover));
 #define MIXED(C, shift) wasm_i32x4_min(low, wasm_i32x4_trunc_sat_f32x4(ADD(ADD(MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(under, shift), low)), rest), MUL(F(ground >> shift & 255), page)), MUL(C, laid))))
       const V o = wasm_v128_or(wasm_v128_or(full, MIXED(R, 0)), wasm_v128_or(wasm_i32x4_shl(MIXED(G, 8), 8), wasm_i32x4_shl(MIXED(B, 16), 16))); wasm_v128_store(row + x0, SEL(o, was, veil > 0 ? wasm_v128_andnot(shows, wasm_v128_and(wasm_i32x4_eq(was, F(0)), wasm_f32x4_le(step, F(0)))) : shows));

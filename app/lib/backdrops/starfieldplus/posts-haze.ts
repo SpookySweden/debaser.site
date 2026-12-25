@@ -15,7 +15,7 @@ type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many
  * is: a share of the way so far (`grow`), or to the next of a few heights over the disc and under it (`thin`, and 1.8 and 4 times `rise`). `sure`: folds no stretch is short enough for are left out, the sooner the greater it is, or they would swim (from high over the disc, and in the gas; `low`: from so high the one, so low the other). `until`: no line goes farther than this (the checks).
  */
 type Two = readonly [number, number];
-export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [24, 14] as Two, low: [0.1, 0.035] as Two, until: 9 };
+export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [48, 14] as Two, low: [0.1, 0.035] as Two, until: 9 };
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
 let rooms = { many: 0, cells: 0 };
@@ -145,18 +145,24 @@ export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: 
   const step = Math.max(1, Math.ceil(grains.n / (GRAIN.most * (1 + bare))));
   // (`bare`: how much of the galaxy's light is no glow: its suns have it, so more of them are bright.)
   const [least, few, dim] = [0.1 + 0.25 * bare, 5 - 3.5 * bare, 0.3 + 0.5 * bare];
+  // (How bright each may be, by its luck, once: most are too faint to show, and are asked nothing more.)
+  for (let l = 0; l < 256; l += 1) lucky[l] = share * (least + (1 - least) * (l / 255) ** few);
+  const { x: gx, y: gy, z: gz } = grains;
   for (let n = 0; n < grains.n; n += step) {
-    const [x, y, z] = [grains.x[n] - cx, grains.y[n] - cy, grains.z[n] - cz];
+    const most = lucky[(Math.imul(n + 5, 0x9e3779b1) >>> 16) & 255];
+    if (most < FAINT) continue;
+    const x = gx[n] - cx;
+    const y = gy[n] - cy;
+    const z = gz[n] - cz;
     const d = x * fx + y * fy + z * fz;
-    if (d < near) continue;
+    if (d < near || most * Math.min(1, dim + far / d) < FAINT) continue;
     const X = (w / 2 + ((x * rx + y * ry + z * rz) * focal) / d) | 0;
     const Y = (h / 2 - ((x * ux + y * uy + z * uz) * focal) / d) | 0;
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-    const luck = ((Math.imul(n + 5, 0x9e3779b1) >>> 16) & 255) / 255;
     const tau = sky[(Math.min(H - 1, (Y / by) | 0) * W + Math.min(W - 1, (X / by) | 0)) * 4 + 3];
     // (It comes and goes softly where one passes it; a far one is fainter.)
-    const much = share * (least + (1 - least) * luck ** few) * Math.min(1, (d - near) / near) * Math.min(1, dim + far / d) * Math.exp(-tau * Math.min(1, d / (GRAIN.behind * unit)));
-    if (much < 0.04) continue;
+    const much = most * Math.min(1, (d - near) / near) * Math.min(1, dim + far / d) * Math.exp(-tau * Math.min(1, d / (GRAIN.behind * unit)));
+    if (much < FAINT) continue;
     const i = Y * w + X;
     const p = pixels[i];
     const ink = inks[grains.heat[n]];
@@ -165,6 +171,8 @@ export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: 
   }
 }
 /** The most of them; none nearer than so much of the galaxy's radius; full so near; and all the gas of a line is before those so far off. */
+const FAINT = 0.04;
+const lucky = new Float32Array(256);
 const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 
 /** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
@@ -225,7 +233,7 @@ const last = { from: new Float64Array(16), odd: 0, fresh: 0, of: '' };
 /** Moved by less than this share of a line's width, it stands. */
 const STANDS = 0.02;
 /** How many dots a line of sight stands for: one more, each way, on a large window. */
-export const everyOf = (cells: number): number => (cells > 150_000 ? 5 : 4);
+export const everyOf = (cells: number): number => (cells > 110_000 ? 5 : 4);
 /** One picture of it, as `drawHaze`, with what can be kept from the last one kept. `of`: whose, and in what light. */
 export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string, veil: number): boolean {
   const now = [camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.focal, near];
