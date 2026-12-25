@@ -19,7 +19,6 @@ const SWITCHES = {
   torn: [[`${CYC}torn.ts`, '  on: false as boolean,', '  on: true as boolean,']],
   arms: [[`${SFP}arms.ts`, 'ARMS = { on: false as boolean }', 'ARMS = { on: true as boolean }'], [`${SFP}posts.ts`, 'POSTS = { on: false as boolean }', 'POSTS = { on: true as boolean }']],
   map: [[`${SFP}posts.ts`, 'GALAXY_MAP = { on: false as boolean }', 'GALAXY_MAP = { on: true as boolean }']],
-  stays: [[`${SFP}light-stays.ts`, 'on: false as boolean', 'on: true as boolean']],
   cloud: [
     [`${SFP}nebula/live.ts`, 'near: false as boolean, inside: false as boolean', 'near: true as boolean, inside: true as boolean'],
     [`${SFP}nebula/live.ts`, 'dark: false as boolean', 'dark: true as boolean'],

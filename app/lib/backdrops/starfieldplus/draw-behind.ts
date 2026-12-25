@@ -34,7 +34,7 @@ import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
-import { amongShare, drawAmong, hearthNow } from './hearth-live';
+import { hearthNow } from './hearth-live';
 import { glowIn } from '../cyclical/glow';
 import { smallNow } from './arms-small';
 
@@ -234,8 +234,6 @@ export function holeLight(hole: Hole, own: number, camera: Camera): number {
 /** How much of the galaxy's own body goes as it draws away: of its suns, of their light, of its haze (it is left as the faint river a night sky has). */
 const NIGHT_BODY = { count: 0.45, light: 0.4, haze: 1 };
 
-/** THE LIGHT STAYS (`./light-stays.ts`): so much of this body's suns go as the galaxy's own light is told round one. */
-const BODY_LENT = 0.75;
 /** How much of its gas's light goes in a galaxy with no sun lit yet. */
 const UNLIT_LESS = 0.6;
 /** The least share of the river's dots that stays close by a world. */
@@ -465,11 +463,7 @@ export function* drawBehind(f: OpenFrame) {
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
     const body = Math.min(asked?.body ?? 1, 1 - (small?.there ?? 0));
-    // (THE LIGHT STAYS: nor are they drawn twice, as this body's and as the galaxy's own light.)
-    // (...nor by GALAXY SUNS and by this: where those come this goes.)
-    const among = ask === null ? 0 : amongShare(portrait, ask, asked?.by ?? 0, along) * (1 - (small?.there ?? 0));
-    const twice = 1 - BODY_LENT * among;
-    const kept = twice * Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
+    const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {
       // (NEAR WAYS: the band is this galaxy's own suns, seen from inside: as it comes this body goes, or they are there twice.)
@@ -495,8 +489,6 @@ export function* drawBehind(f: OpenFrame) {
       tinted: asked?.by ?? 0,
     });
     asked?.draw();
-    // THE LIGHT STAYS: what is not drawn from outside any more is its suns round one.
-    if (ask !== null) drawAmong(portrait, camera, pixels, w, h, ask, among);
     small?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
     if (jetsOf !== undefined) {
