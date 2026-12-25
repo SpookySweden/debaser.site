@@ -1,0 +1,142 @@
+{
+ "was": "36930d6ca9c7ccc2f9daaf08ca96d0d9bfd69a1c",
+ "now": "ce3b3c115921caf4546a9900daebeeb509f1fb04",
+ "views": {
+  "ball": {
+   "was": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 6
+   },
+   "now": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 6
+   }
+  },
+  "map": {
+   "was": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   },
+   "now": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   }
+  },
+  "coast": {
+   "was": {
+    "crisp": 80,
+    "range": 219,
+    "shapes": 11
+   },
+   "now": {
+    "crisp": 90,
+    "range": 223,
+    "shapes": 11
+   }
+  },
+  "country": {
+   "was": {
+    "crisp": 59,
+    "range": 86,
+    "shapes": 9
+   },
+   "now": {
+    "crisp": 95,
+    "range": 88,
+    "shapes": 21
+   }
+  },
+  "three": {
+   "was": {
+    "crisp": 57,
+    "range": 94,
+    "shapes": 21
+   },
+   "now": {
+    "crisp": 88,
+    "range": 103,
+    "shapes": 28
+   }
+  },
+  "mountains": {
+   "was": {
+    "crisp": 51,
+    "range": 125,
+    "shapes": 17
+   },
+   "now": {
+    "crisp": 71,
+    "range": 117,
+    "shapes": 26
+   }
+  },
+  "valley": {
+   "was": {
+    "crisp": 51,
+    "range": 132,
+    "shapes": 22
+   },
+   "now": {
+    "crisp": 54,
+    "range": 133,
+    "shapes": 25
+   }
+  },
+  "seventeen": {
+   "was": {
+    "crisp": 51,
+    "range": 119,
+    "shapes": 26
+   },
+   "now": {
+    "crisp": 51,
+    "range": 118,
+    "shapes": 20
+   }
+  },
+  "bank": {
+   "was": {
+    "crisp": 49,
+    "range": 151,
+    "shapes": 39
+   },
+   "now": {
+    "crisp": 49,
+    "range": 142,
+    "shapes": 32
+   }
+  },
+  "river": {
+   "was": {
+    "crisp": 43,
+    "range": 161,
+    "shapes": 17
+   },
+   "now": {
+    "crisp": 42,
+    "range": 150,
+    "shapes": 18
+   }
+  }
+ },
+ "changed": {
+  "ball": 0.19,
+  "map": 4.01,
+  "coast": 56.57,
+  "country": 100,
+  "three": 99.96,
+  "mountains": 98.88,
+  "valley": 91.61,
+  "seventeen": 89.39,
+  "bank": 73.13,
+  "river": 77.74
+ },
+ "sameLand": [
+  null,
+  null
+ ]
+}

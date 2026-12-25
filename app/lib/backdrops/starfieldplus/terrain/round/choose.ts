@@ -157,7 +157,7 @@ export class Choice {
   private gone(s: Skin): void { s.gone = true; if (s.up !== null) s.up.kids -= 1; this.R.skins.delete(s.name); if (s.map >= 0) this.R.freeMaps.push(s.map); }
   /** Is there room for one more map's sheet? If not, the one longest unseen that nothing lies on gives its place. */
   private roomForMap(): boolean {
-    const { R } = this; if (R.freeMaps.length > 0) return true; let old: Skin | null = null; for (const s of R.skins.values()) if (s.map >= 0 && s.kids === 0 && s.seen < R.frame - 1 && (old === null || s.seen < old.seen)) old = s;
+    const { R } = this; if (R.freeMaps.length > 0) return true; let old: Skin | null = null, least = 1e9; /* (A fine piece counts as unseen longer by thirty pictures a level, and the coarsest three stay: a whole land would stand on nothing for a picture.) */ for (const s of R.skins.values()) { const l = s.name.charCodeAt(0) - 48, age = s.seen - 30 * l; if (s.map >= 0 && s.kids === 0 && l > 2 && s.seen < R.frame - 1 && age < least) { old = s; least = age; } }
     if (old === null) return false; if (old === this.least) this.least = null; this.gone(old); R.free.push(old.layer); return true;
   }
   /** A skin has been made (`round.bake`), or the same again under another sun. */

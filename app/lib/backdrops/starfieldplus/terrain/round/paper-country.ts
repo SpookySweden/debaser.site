@@ -40,6 +40,8 @@ export const AIR = { most: 0.82, way: 78, bend: 1.35, ink: [168, 192, 226] } as 
 export const airWay = (up: number): number => { const h = Math.max(0.01, up / 1000); return (AIR.way * 0.73) / ((8 / h) * (1 - Math.exp(-h / 8))); };
 /** How far tone and air are the country's for an eye so high (1), and how far the map's (0): from 20 to 110 km. */
 export const airsAt = (up: number): number => { if (!COUNTRY_ON) return 0; const x = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 20000) / Math.log(5.5))); return 1 - x * x * (3 - 2 * x); };
+/** SQUARES THAT MAY HAVE A SHEET AT ONCE, their ways to water and the country's own with it (68 KB each of the three). Of 400 pieces held at most 173 show one in any picture of a fall (Temp/country/count.cjs); what is over that is for the ring about them. With the country off the line's own 200, and none of the country's. */
+export const SHEETS = COUNTRY_ON ? 256 : 200;
 /** ONE LAW OF DAY for the map and the country: full inks until the sun is some six degrees up, and dim only under that. From 160 km up it goes over to the ball's own light, which has to be round (none of it from 1,800 km). */
 export const daysAt = (up: number): number => { if (!COUNTRY_ON) return 0; const x = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 160000) / Math.log(11.25))); return 1 - x * x * (3 - 2 * x); };
 /** A river is drawn where the root of its land is so many cells. */
