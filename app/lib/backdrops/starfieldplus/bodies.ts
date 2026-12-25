@@ -9,7 +9,7 @@
  * simulator can write it later, and from a seed stream of its own, so the systems, their places and the black holes are
  * exactly as they were. Where the sky already draws something (a planet's size, ring, air, axis), the data says the same.
  */
-import { tideOf } from './terrain/past';
+import { moonTideOf, tideOf } from './terrain/past';
 import { airOf } from './closeup';
 import { oddTurn, turnSeed } from './turns';
 import { orbitOf, seeded, tipped, UNIVERSE_SEED, type Orbit, type StarSystem } from './universe';
@@ -157,7 +157,9 @@ export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): Sy
       if (tide > 0.05) body.tide = tide;
       bodies.push(body);
       for (const [m, moon] of planet.moons.entries()) {
+        const pull = moonTideOf(planet, m);
         bodies.push({
+          ...(pull > 0.05 ? { tide: pull } : {}),
           id: `${body.id}m${m}`,
           system: k,
           planet: p,

@@ -64,7 +64,7 @@ export type Past = {
   seed: number;
   /** Which of the list reach into each square of the ball: `from[c]` to `from[c + 1]` of `of`. */
   from: Int32Array;
-  of: Uint8Array;
+  of: Uint16Array;
   lobes: Noise;
 };
 /** What is known of a world before its past. `tide`: how hard it is kneaded (0: not). */
@@ -165,7 +165,7 @@ function netOver(list: readonly Happening[], past: Past): void {
   }
   from[6 * NET * NET] = of.length;
   past.from = from;
-  past.of = Uint8Array.from(of);
+  past.of = Uint16Array.from(of);
 }
 
 /** Everywhere (the ball is 2 across). */
@@ -180,8 +180,8 @@ export const beltsOf = (spin: number): number => Math.max(1, Math.min(6, Math.fl
 export const ageOf = (c: Causes): number => c.age * YEARS;
 /** The larger a world, the longer till its crust stands: the Moon's 0.15, an Earth's first grains 0.1 to 0.15 (m: Wilde et al. 2001); four and a half Earths wide 0.28. */
 const crustOf = (earths: number): number => 0.1 + 0.04 * earths;
-/** The share of ground that lava floods when all of it is out: the Moon 17 in 100, Mercury 27, Venus 80 (m). Past an Earth and a half less and less melts, for the weight on it (Dorn, Noack & Rozel 2018: most at two to three Earths' weight, nothing past seven). */
-const floodAll = (earths: number): number => Math.min(0.75, 0.55 * power(1.5 / Math.max(1.5, earths), 1.5));
+/** The share of ground that lava floods when all of it is out: the Moon 17 in 100, Mercury 27, Venus 80 (m); so up to an Earth and a half the larger the more. Past that and a half less and less melts, for the weight on it (Dorn, Noack & Rozel 2018: most at two to three Earths' weight, nothing past seven). */
+const floodAll = (earths: number): number => (earths < 1.5 ? Math.max(0.05, 0.17 + 0.31 * (earths - 0.27)) : 0.55 * power(1.5 / earths, 1.5));
 
 /** Reads the ground before it had a past, seen with so wide a sample. */
 type Ground = (x: number, y: number, z: number, footprint: number) => number;
@@ -194,7 +194,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
   const earths = c.radius / EARTH;
   const crust = Math.min(crustOf(earths), age * 0.6);
   const all = hitsTo(crust, age);
-  const past: Past = { age, crust, thick: c.thick, frost: 0, far: false, dead: !(c.water !== undefined && c.water > 0), iron: c.iron === true, belts: c.thick > 0.004 ? beltsOf(c.spin ?? 0.08) : 0, sea: 0, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint8Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
+  const past: Past = { age, crust, thick: c.thick, frost: 0, far: false, dead: !(c.water !== undefined && c.water > 0), iron: c.iron === true, belts: c.thick > 0.004 ? beltsOf(c.spin ?? 0.08) : 0, sea: 0, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint16Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
   { const l = stream(hash32(seed, 5)); const p = new Uint8Array(256); for (let n = 0; n < 256; n += 1) p[n] = n; for (let n = 255; n > 0; n -= 1) { const k = Math.floor(l() * (n + 1)); const t = p[n]; p[n] = p[k]; p[k] = t; } for (let n = 0; n < 512; n += 1) { past.lobes.perm[n] = p[n & 255]; past.lobes.grad[n] = p[n & 255] % 12; } }
   const spot = (): [number, number, number] => {
     for (;;) {
@@ -246,12 +246,15 @@ export function pastOf(c: Causes, ground: Ground): Past {
     if (size >= LISTED) continue;
     // (The greater hit's last longer.)
     const long = Math.min(1.7, RAY_REACH * size) * (1 - (0.55 * (age - at)) / lasts);
-    if (past.dead && age - at < lasts && long > 0.25 && past.rays.length < 6) past.rays.push({ x, y, z, size, long, at, own });
+    if (past.dead && age - at < lasts && long > 0.25) past.rays.push({ x, y, z, size, long, at, own });
     const worn = 1 / (1 + c.thick * 2.5 * (age - at) * (LISTED / size) * (LISTED / size));
     if (worn > 0.1) hits.push({ what: 'basin', cause: 'hit', at, share: shareAt(at), x, y, z, px: 0, py: 0, pz: 0, size, reach: size * 2.1, deep: deepOf(size, earths) * worn, ground: 0, own });
   }
-  past.rays.sort((a, b) => a.at - b.at);
-  for (const h of hits) if (past.dead && h.at > age - lasts && h.size >= LISTED && past.rays.length < 6) past.rays.push({ x: h.x, y: h.y, z: h.z, size: h.size, long: Math.min(1.7, RAY_REACH * h.size) * (1 - (0.55 * (age - h.at)) / lasts), at: h.at, own: h.own });
+  for (const h of hits) if (past.dead && h.at > age - lasts && h.size >= LISTED) past.rays.push({ x: h.x, y: h.y, z: h.z, size: h.size, long: Math.min(1.7, RAY_REACH * h.size) * (1 - (0.55 * (age - h.at)) / lasts), at: h.at, own: h.own });
+  // (Six at the most, the longest; then the youngest last, for it lies over the others.)
+  past.rays.sort((a, b) => b.long - a.long || a.own - b.own);
+  past.rays.length = Math.min(6, past.rays.length);
+  past.rays.sort((a, b) => a.at - b.at || a.own - b.own);
 
   // (What is older lies under what is younger: the list is laid down in the order it happened.)
   hits.sort((a, b) => a.at - b.at || a.own - b.own);
@@ -275,11 +278,13 @@ export function pastOf(c: Causes, ground: Ground): Past {
   if (cold) {
     const m = spot();
     const at = crust + out * (0.25 + 0.2 * random());
+    // (A small ball has gone cold by then, and nothing comes: some 3 thousand million years of heat for each Earth it is wide (m: the Moon's great floods ended after one, Mars' fires are hardly out).)
+    const warm = at < 3 * earths;
     // (How tall a cone may stand goes by the pull on it: the lighter world builds the cone, the heavier one only swells up and tears.)
     const cone = earths < 2.25;
     const wide = 0.6 + 0.2 * random();
-    add('swell', 'lid', at, m, m, wide, wide, cone ? 0.3 : 0.55, 0);
-    if (cone) { const size = 0.2 * power(2.25 / earths, 1.5) * (0.85 + 0.3 * random()); add('mountain', 'lid', at + 0.3 * (age - at), m, m, size, size * 1.15, 1.15 * power(1.75 / earths, 0.6), random()); } else {
+    if (warm) add('swell', 'lid', at, m, m, wide, wide, cone ? 0.3 : 0.55, 0);
+    if (warm && cone) { const wide2 = Math.max(1.75, earths); /* (No wider on a small ball, a moon: it has the less lava to build with.) */ const size = 0.2 * power(2.25 / wide2, 1.5) * (0.85 + 0.3 * random()); add('mountain', 'lid', at + 0.3 * (age - at), m, m, size, size * 1.15, 1.15 * power(1.75 / wide2, 0.6), random()); } else if (warm) {
       const pole = poleOf(m, random() - 0.5, random() - 0.5);
       // (It tears from the top of the swelling outward, a fifth to a quarter of the way round.)
       add('crack', 'lid', at + 0.1 * (age - at), off(m, pole, 0.45), pole, 0.62 + 0.18 * random(), 0.9, 0.5, 0.042);
@@ -307,7 +312,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
     }
   }
   // COOLING: the whole ball shrinks, and its skin is pushed over itself. A larger one is still hot.
-  const scarps = Math.floor(SCARPS * Math.min(1.4, Math.sqrt(out / 4.5)) * power(1.75 / earths, 1.3) + random());
+  const scarps = Math.floor(SCARPS * Math.min(1.4, Math.sqrt(out / 4.5)) * Math.min(1.8, power(1.75 / earths, 1.3)) + random());
   for (let n = 0; n < scarps; n += 1) {
     const m = spot();
     // (Its lengths fall as faults' do, few long ones.)
@@ -826,4 +831,16 @@ export function tideOf(planets: readonly Pulled[], n: number, mass: number): num
     sum += mass * near * near * near * Math.min(1, big * big);
   }
   return Math.min(1, sum);
+}
+/** ...and a moon by its planet (Io, Europa): only one another moon is in step with, or its way has long gone round; six of the planet's radii off, as Io is, wholly. */
+export function moonTideOf(planet: Pulled, n: number): number {
+  const b = planet.moons[n];
+  const near = (6 * planet.radius) / b.a;
+  for (const o of planet.moons) {
+    if (o === b) continue;
+    const q = o.a > b.a ? o.a / b.a : b.a / o.a;
+    const turns = q * Math.sqrt(q);
+    if (Math.abs(turns - 2) < 0.09 || Math.abs(turns - 1.5) < 0.07) return Math.min(1, near * near * near);
+  }
+  return 0;
 }

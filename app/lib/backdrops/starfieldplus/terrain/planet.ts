@@ -347,6 +347,8 @@ export function* worldSteps(
     world.landScale *= STILL;
     world.seaScale *= STILL;
   }
+  // (Before its seas shrink or reefs grow: those are worked out on the ground as it has become.)
+  if (!kept) world.past = pastOf({ seed, radius: body.radius, light, thick, age: hueAge(world), axis: body.axis, locked: body.locked === true, tide: body.tide ?? 0, water, iron: body.kind === 'metal', spin: body.spin }, (x, y, z, fp) => sampleRaw(world, x, y, z, fp, false));
   if (kind === 'salt' && DRIED.dry) world.dry = yield* drySteps(world, pansOf(world), askPans, fibonacci(9000));
   if (SHRUNK.seas && canShrink(world)) world.worn = true;
   if (world.worn === true) world.seas = yield* bookSteps(world, (w, x, y, z, fp) => sampleBefore(w, x, y, z, fp, false));
@@ -358,7 +360,6 @@ export function* worldSteps(
     });
     if (reefs !== undefined) world.reefs = reefs;
   }
-  if (!kept) world.past = pastOf({ seed, radius: body.radius, light, thick, age: hueAge(world), axis: body.axis, locked: body.locked === true, tide: body.tide ?? 0, water, iron: body.kind === 'metal', spin: body.spin }, (x, y, z, fp) => sampleRaw(world, x, y, z, fp, false));
   if (BUILT.deltas && canBuild(world)) world.deltas = { fans: [] };
   return world;
 }
