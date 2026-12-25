@@ -36,7 +36,7 @@ import { hiddenShortNow } from '../lib/web/use-hidden-short';
 import { useReaderSettings } from '../lib/web/use-reader-settings';
 import { useVideoPlaying } from '../lib/web/use-video-playing';
 import { moreResultsLabel } from '../lib/web/live-merge';
-import { authorsOf, formatWebSearch, parseWebSearch, searchAddress, withFilter, type FilterKey } from '../lib/web/web-filters';
+import { authorsOf, formatWebSearch, hasFilters, parseWebSearch, searchAddress, withFilter, withoutFilters, type FilterKey } from '../lib/web/web-filters';
 import type { SortChoice } from '../lib/web/web-sort';
 import type { MediaInfo } from '../lib/web/media-titles';
 import DidYouMean from './DidYouMean';
@@ -44,6 +44,9 @@ import DockWindow from './DockWindow';
 import FilterSuggestions from './FilterSuggestions';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import MediaGridCard from './MediaGridCard';
+import FilmSections from './FilmSections';
+import MediaParts from './MediaParts';
+import { isFilmPart, partAddress, partBox, partOfSource, partWords, type FilmPart, type PartId } from '../lib/web/media-parts';
 import MediaWindowLive from './MediaWindowLive';
 import StreamArtShelf from './StreamArtShelf';
 import { attributesOf, hasAttributes, impossibleWords, MORE_TO_READ, READING_ON, SKIP_PAGES } from '../lib/web/attribute-filters';
@@ -219,9 +222,13 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     setArt(true);
   };
 
+  // MOVIES or SHOWS (media-parts.ts): each source under its own heading, in the grid's place, and the words searched within it.
+  const [films, setFilms] = useState<FilmPart | null>(null);
+  const [filmWords, setFilmWords] = useState('');
   /** A new search from anywhere in the window (the box, a filter key, a suggestion, DID YOU MEAN): a new grid, from its top, even from WATCHING. */
   const fresh = (box: string) => {
     setRan(box.trim());
+    setFilms(null);
     setWatched(null);
     setTitled(null);
     setArt(false);
@@ -234,15 +241,30 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     fresh(typed);
     feed.restart(typed);
   };
+  /** SEARCH within MOVIES or SHOWS while one is on. */
   const onSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    runSearch(feed.draft);
+    if (films === null) runSearch(feed.draft);
+    else showFilms(films, partWords(feed.draft));
   };
   /** A box a key made (a filter, DID YOU MEAN): written in and searched, unless it is what already shows (the page's `applyBox`). */
   const searchBox = (next: string) => {
     // A key already on (the same search showing) runs nothing, so it leaves the grid, its scroll and WATCHING as they are.
     if (JSON.stringify(requestFor(next)) !== JSON.stringify(feed.shown)) fresh(next);
     feed.applyBox(next);
+  };
+
+  /** MOVIES or SHOWS, from the top, the box keeping the words alone. */
+  const showFilms = (part: FilmPart, words: string) => {
+    setFilms(part);
+    setFilmWords(words);
+    feed.setDraft(words);
+    setWatched(null);
+    setTitled(null);
+    setArt(false);
+    setYoursOpen(false);
+    leftGrid.current = null;
+    scroller.current?.scrollTo(0, 0);
   };
 
   // FILTERS (stage 3): one key beside SEARCH that says how many are on, folding open the page's filter rows under the box.
@@ -303,8 +325,10 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
 
   /** `keepScroll`: BACK, which has put the scroll back itself; otherwise the card is brought into view as it is focused. */
   const focusCard = (id: string | null, keepScroll = false) => {
-    const keys = [...(grid.current?.querySelectorAll<HTMLElement>('[data-media-card-title-key]') ?? [])];
-    const wanted = id === null ? undefined : keys.find((key) => key.closest('[data-media-card]')?.getAttribute('data-media-card') === id);
+    // MOVIES and SHOWS: their posters and cards are not the grid's.
+    const where = films === null ? grid.current : scroller.current;
+    const keys = [...(where?.querySelectorAll<HTMLElement>('[data-media-card-title-key], [data-film-tile] button') ?? [])];
+    const wanted = id === null ? undefined : keys.find((key) => key.closest('[data-media-card]')?.getAttribute('data-media-card') === id || key.closest('[data-film-tile]')?.getAttribute('data-film-tile') === id);
     (wanted ?? keys[0])?.focus({ preventScroll: keepScroll });
   };
 
@@ -351,7 +375,26 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     keys[next]?.focus();
   };
 
-  const osHref = ran.length > 0 ? searchAddress(parseWebSearch(ran)) : '/media';
+  // OPEN IN OS: the page with this part, or this search.
+  const osHref = films !== null ? partAddress(films, filmWords) : ran.length > 0 ? searchAddress(parseWebSearch(ran)) : '/media';
+  /** ALL: nothing narrows the window. */
+  const allOn = films === null && !art && !hasFilters(boxSearch);
+  const sourcePart = films === null && !art ? partOfSource(boxSearch.source) : null;
+  const partNow: PartId | null = films ?? (allOn ? 'all' : sourcePart === 'all' ? null : sourcePart);
+  /** A part's key: that part; pressed again (or ALL), everything. */
+  const choosePart = (part: PartId) => {
+    setWatched(null);
+    setTitled(null);
+    setArt(false);
+    setYoursOpen(false);
+    if (isFilmPart(part) && part !== partNow) {
+      showFilms(part, partWords(feed.draft));
+      return;
+    }
+    const next = part === 'all' || part === partNow ? withoutFilters(feed.draft) : partBox(part, feed.draft);
+    setFilms(null);
+    searchBox(next);
+  };
   const searching = feed.shown.kind !== 'stream' && !feed.browsing;
   /** The site's files show first: in hand before the cards, pressed from the heading's row, or with no heading to wait in. */
   const siteShown = !searching || (sitePlaced?.key === siteKey ? sitePlaced.first : rows.length === 0) || siteOpened === siteKey;
@@ -482,6 +525,24 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         className="dock-gap-foot min-h-32 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4"
         data-media-window-scroll
       >
+        {/* The parts head the list and scroll with it, as on the page: a row of their own above took height WATCHING and FILTERS need. */}
+        <div className="pb-2">
+          <MediaParts on={partNow} onPart={choosePart} compact />
+        </div>
+        {films === null ? null : (
+          <FilmSections
+            part={films}
+            words={filmWords}
+            // As a press on a card here: a title's TITLE view, anything else plays in your room.
+            onPick={(item) => {
+              const row = { ...item, alsoOn: [] } as WebStreamItem;
+              if (row.media !== undefined) openTitle(row);
+              else watch(row);
+            }}
+          />
+        )}
+        {/* The feed and the search stay as they were under MOVIES and SHOWS. */}
+        <div hidden={films !== null} data-media-window-list>
         {/* What was searched, even when nothing was found (the line under it says so). */}
         {searching ? (
           <div className="flex items-center justify-between gap-2 pb-1">
@@ -578,6 +639,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
             )}
           />
         ) : null}
+        </div>
       </div>
     </div>
   );

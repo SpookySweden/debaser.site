@@ -161,7 +161,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 9161 |
-| `docs/STATE.md` | State of the site (the one current picture) | 69470 |
+| `docs/STATE.md` | State of the site (the one current picture) | 70410 |
 | `docs/commands.md` | Commands | 5835 |
 | `docs/decisions.md` | Luke's standing decisions | 9941 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
@@ -198,7 +198,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
 | `docs/cosmology.md` | The cosmology behind CYCLICAL OMEGA, for builders | 1806 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1522 |
-| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 4077 |
+| `docs/omega-files.md` | OMEGA's galaxy: which file for what | 4229 |
 | `docs/phone.md` | The phone layout (`/m`) | 25486 |
 | `docs/theming.md` | Theming: how the look is changed | 3585 |
 

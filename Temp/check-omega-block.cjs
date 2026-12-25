@@ -99,7 +99,12 @@ part('exact', () => {
   const { seeded } = e.lib('starfieldplus/universe.ts');
   const cycle = R.makeCycle(0, 424);
   const fields = F.makeFields(cycle, { half: false, exact: true });
-  const m = cycle.matter;
+  // (THE MAP GATHERS GENTLY: there a galaxy's folds are of its way, which ends at a thread. The ripples, the push and the folds the lights are read from are asked of the
+  // same cycle without it; which hole takes each, and strangers, below, of the cycle as it is.)
+  const was = R.GENTLE.on;
+  R.GENTLE.on = false;
+  const m = R.makeCycle(0, 424).matter;
+  R.GENTLE.on = was;
   const rails = F.newRails3(m.n, true);
   // (Where each starts, as `makeSpecies` works it out before it is kept in 32 bits.)
   const random = seeded(R.hash(R.CYCLICAL_SEED, 9, 0, 424));
@@ -112,7 +117,8 @@ part('exact', () => {
     F.railAt(fields, rails, i, x, y, 0);
   }
   /** The map's own rule (`rails.ts` webAt). */
-  const onMap = (i, g, m = cycle.matter) => {
+  const onMap = (i, g, by = m) => {
+    const m = by;
     const first = Math.min(g, m.d1[i]);
     const along = Math.max(0, Math.min(g, m.d2[i]) - m.d1[i]) * m.slide[i];
     return [m.qx[i] + first * m.px[i] + along * m.ex[i], m.qy[i] + first * m.py[i] + along * m.ey[i]];
@@ -143,7 +149,8 @@ part('exact', () => {
   // Which hole takes each, with every hole of the block pulling. (A dot lives the life of its patch's galaxy, K1 ONE LIFE 2026-12-22: asked where that one stands, not the dot.)
   const patches = R.patchRailsOf(cycle);
   const life = L.makeLife(cycle);
-  const g = C.growthAt(C.STILL_FROM - R.LAG);
+  const g = R.carriedAt(424, C.STILL_FROM - R.LAG);
+  const whole = R.movesAt(424, C.STILL_FROM);
   for (const detail of ['high', 'medium', 'low']) {
     const shown = detail === 'high' ? cycle : R.makeCycle(0, 424, { detail });
     let taken = 0;
@@ -151,7 +158,7 @@ part('exact', () => {
       const [x, y] = onMap(R.lifePatchOf(R.patchAt(shown.matter.qx[i], shown.matter.qy[i])), g, patches);
       let [best, most] = [-1, -1];
       life.holes.forEach((hole, k) => {
-        const pull = hole.pull / (near(hole.x + hole.px - x, W) ** 2 + near(hole.y + hole.py - y, H) ** 2 + near(hole.z + hole.pz, F.D) ** 2 + 1e-5);
+        const pull = hole.pull / (near(hole.x + whole * hole.px - x, W) ** 2 + near(hole.y + whole * hole.py - y, H) ** 2 + near(hole.z + whole * hole.pz, F.D) ** 2 + 1e-5);
         if (pull > most) [best, most] = [k, pull];
       });
       if (best !== shown.owner[i]) taken += 1;
