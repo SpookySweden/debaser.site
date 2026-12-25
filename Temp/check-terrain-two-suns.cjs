@@ -177,9 +177,11 @@ if (process.argv.includes('--plants')) {
       const conf = { kind: 'ocean', away: 1.006, clouds: true, sunInk: inkAt(h1) };
       const s = shot(conf, [0.09, -25], [0.37, 25], { ink: inkAt(h2), heats: [h1, h2] });
       const alone = shot(conf, [0.09, -25]);
+      // (Two lights in one air are added since 2026-12-25: a colour the second one's own sky has there, with the first well down, may be in it; one that neither has may not.)
+      const his = shot(conf, [-0.95, -25], [0.37, 25], { ink: inkAt(h2), heats: [h1, h2] });
       const ground = groundOf(s);
       let [n, sky] = [0, 0];
-      for (let i = 0; i < W * H; i += 1) if (!ground[i]) { sky += 1; if (by(rgb(s.px[i])) > 12 && by(rgb(alone.px[i])) <= 12) n += 1; }
+      for (let i = 0; i < W * H; i += 1) if (!ground[i]) { sky += 1; if (by(rgb(s.px[i])) > 12 && by(rgb(alone.px[i])) <= 12 && by(rgb(his.px[i])) <= 12) n += 1; }
       return [n, sky];
     });
     claim('STARS', cast.every(([n, sky]) => sky > 5000 && n < 0.01 * sky), `cells of the sky and its clouds gone green under a red sun and a yellow one: ${cast[0].join(' of ')}; gone blue under a yellow one and a red: ${cast[1].join(' of ')} (under one in a hundred)`);

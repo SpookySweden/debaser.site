@@ -4,8 +4,8 @@
 //   ONE     a second sun with no light is one sun's picture, cell for cell
 //   ADDED   two suns' sky is in no colour darker than either one's alone, and brighter than the brighter one's; a dim one beside a bright one adds little
 //   PATH    its path of light on the sea is by its own height and in its own colour, whether the first is up or down
-//   RINGS   no flat band round a low sun: going out from it, every few cells of the way there are cells of two tones and more
-//   SHADOW  in a cloud's shadow the light left is the other sun's: redder under a red second sun; under one sun, or two as bright, nobody's
+//   RINGS   no flat band round a low sun: going out from it, the light falls off all the way, not in steps with level pieces between
+//   SHADOW  in a cloud's shadow (the new ground's only: visitors' has none, asked for here with READ on) the light left is the other sun's: redder under a red second sun; under one sun, or two as bright, nobody's
 // Run: npm run checks -- --names check-terrain-second-sky.cjs   (or: node Temp/check-terrain-second-sky.cjs; --plants runs every plant, four at a time)
 'use strict';
 const { spawn } = require('node:child_process');
@@ -98,13 +98,15 @@ if (process.argv.includes('--plants')) {
     const px = shot({ at: [7, 0], of: WHITE }, null);
     let [cx, cy, top] = [0, 0, 0];
     for (let y = 2; y < 0.5 * H; y += 1) for (let x = 2; x < W - 2; x += 1) { let l = 0; for (let j = -2; j <= 2; j += 1) for (let i = -2; i <= 2; i += 1) l += lum([0, 8, 16].map((k) => (px[(y + j) * W + x + i] >>> k) & 255)); if (l > top) [cx, cy, top] = [x, y, l]; }
-    let [flat, all] = [0, 0];
-    for (let y = cy - 12; y <= cy + 8; y += 4) for (let x = cx + 14; x < cx + 80 && x + 4 < W; x += 1) {
-      const tones = new Set();
-      for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) tones.add(px[(y + j) * W + x + i]);
-      all += 1; if (tones.size <= 2) flat += 1;
+    // (A piece's light, the dots evened out: four cells by four, wherever they begin. How even its fall is: the most and the least of it over every four cells, against sixteen about them.)
+    const piece = (x, y) => { let l = 0; for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) l += lum([0, 8, 16].map((k) => (px[(y + j) * W + x + i] >>> k) & 255)) / 16; return l; };
+    let [level, all] = [0, 0];
+    for (const side of [1, -1]) for (let y = cy - 14; y <= cy + 6; y += 4) for (let d = 14; d < 76; d += 1) {
+      const p = (n) => piece(cx + side * (d + n), y), slope = (p(-6) - p(10)) / 4;
+      if (slope < 2) continue;
+      all += 1; if (p(0) - p(4) < 0.4 * slope) level += 1;
     }
-    claim('RINGS', all > 200 && flat < 0.05 * all, `out from a sun at ${cx},${cy}: ${flat} of ${all} pieces are flat (under one in twenty)`);
+    claim('RINGS', all > 200 && level < 0.12 * all, `out from a sun at ${cx},${cy}: the light stands still over ${level} of ${all} pieces of its fall (${((100 * level) / all).toFixed(1)}%, under 12)`);
   }
   if (wants('SHADOW')) {
     const id = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -124,7 +126,9 @@ if (process.argv.includes('--plants')) {
       }
       return { n, by: (sum[2] / sum[3]) / (sum[0] / sum[1]) };
     };
+    L.FIN.READ.on = true;
     const [one, two] = [hue(null), hue(B)];
+    L.FIN.READ.on = false;
     claim('SHADOW', one.n > 150 && two.n > 150 && two.by > one.by + 0.04, `red against blue in the clouds' shadows, over the same in the open: ${one.by.toFixed(3)} by one sun (${one.n} cells), ${two.by.toFixed(3)} by two (${two.n})`);
   }
   console.log(failed === 0 ? 'check-terrain-second-sky: ok' : `check-terrain-second-sky: ${failed} failed`);

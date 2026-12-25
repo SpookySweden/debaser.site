@@ -3615,7 +3615,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const sideAt = (s: number): number => {
     if (weather === null) return sSide[s];
     if (sCloud[s] > 0) return sLevel[s];
-    // (In a cloud's shadow what is left is the other sun's.)
+    // (In a cloud's shadow what is left is the other sun's. Visitors' ground has none: `cast`.)
+    if (cast === null) return sSide[s];
     const shade = sShade[s];
     return shade > SHADOW_FROM && sMu[s] > 0 ? shadedSide(sSide[s], shade >= SHADOW_WHOLE ? 1 : (shade - SHADOW_FROM) / (SHADOW_WHOLE - SHADOW_FROM)) : sSide[s];
   };
