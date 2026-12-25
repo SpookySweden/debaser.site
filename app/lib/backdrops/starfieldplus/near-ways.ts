@@ -213,9 +213,10 @@ function dustOf(dust: Dust, system: StarSystem, gear: number): void {
 /** How high it lies, as a share of how far out; how strongly its grains throw light on forward. */
 const HIGH = 0.055;
 const ON = 0.62;
-/** Past the plane, this many places on each side, in heights. */
-const ACROSS = [-1.9, -1.1, -0.45, 0, 0.45, 1.1, 1.9];
-const ROUND = 12;
+/** So many places on a stretch of a line of sight. */
+const ROUND = 9;
+/** So many heights over its plane the sheet is done. */
+const DEEP = 2.6;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
 export const FINE = 1.1;
 /**
@@ -236,7 +237,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   const eye = 26 * first * (Math.max(first, Math.min(far, away)) / first) ** 1.7;
   const high = -(sx * nx + sy * ny + sz * nz); // (the camera over the plane)
   const ir = (much * 24 * (ink & 255)) / 255, ig = (much * 24 * ((ink >>> 8) & 255)) / 255, ib = (much * 24 * ((ink >>> 16) & 255)) / 255;
-  const far2 = far * far, up1 = 1 / HIGH, rungs = RUNGS / far, on2 = 1 + ON * ON, on1 = 1 - ON * ON, core = (system.radius * 1.5) ** 2;
+  const far2 = far * far, up1 = 1 / HIGH, rungs = RUNGS / far, on2 = 1 + ON * ON, on1 = 1 - ON * ON, core = (system.radius * 1.5) ** 2, edge2 = (DEEP * HIGH) ** 2;
   /** The light one place sends this way, `t` along the line (dx, dy, dz): how thick, how near its sun, how forward. */
   const place = (dx: number, dy: number, dz: number, t: number): number => {
     const px = dx * t - sx, py = dy * t - sy, pz = dz * t - sz;
@@ -254,6 +255,21 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     bell *= bell; bell *= bell; bell *= bell;
     return ((thin[n] + (thin[n + 1] - thin[n]) * (at - n)) * bell * (0.45 + on1 / (q * Math.sqrt(q)))) / r2;
   };
+  /** The light of a stretch of the line: evenly by the angle seen from the sun, where its light is evenly strewn. */
+  const along = (dx: number, dy: number, dz: number, near: number, b: number, t0: number, t1: number): number => {
+    if (t1 <= t0) return 0;
+    const from = Math.atan((t0 - near) / b);
+    const step = (Math.atan((t1 - near) / b) - from) / ROUND;
+    // (The tangent of each angle from the last one's: no other function in here.)
+    const turn = Math.tan(step);
+    let tan = Math.tan(from + step / 2);
+    let sum = 0;
+    for (let k = 0; k < ROUND; k += 1) {
+      sum += place(dx, dy, dz, near + b * tan) * (1 + tan * tan);
+      tan = (tan + turn) / (1 - tan * turn);
+    }
+    return sum * step * b;
+  };
   for (let ty = 0, n = 0; ty < down; ty += 1) {
     const upward = (h / 2 - ty * tile) / camera.focal;
     for (let tx = 0; tx < across; tx += 1, n += 1) {
@@ -264,33 +280,23 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       const b2 = Math.max(1e-6, away2 - near * near);
       if (b2 > far2 || (near < 0 && away2 > far2)) continue;
       const tilt = dx * nx + dy * ny + dz * nz;
-      const flat = tilt < 1e-6 && tilt > -1e-6;
-      const slope = Math.abs(tilt);
-      const cross = flat ? 0 : -high / tilt;
-      const cx = dx * cross - sx, cy = dy * cross - sy, cz = dz * cross - sz;
-      const reach = flat ? Infinity : (Math.sqrt(cx * cx + cy * cy + cz * cz) * HIGH) / slope;
+      // Where the line lies in the sheet, solved: its height over the plane is under DEEP heights where (high + t tilt)^2 < edge2 (t^2 - 2 t near + away2). Between the two places, when it goes
+      // through steeply; before the first and after the second, when it runs along. (Places strewn over the whole line missed the thin sheet, and drew round rings about the sun.)
+      const b = Math.sqrt(b2 + core);
+      const out = Math.sqrt(far2 - b2);
+      const begin = Math.max(0, near - out), end = near + out;
+      if (end <= begin) continue;
+      const qa = tilt * tilt - edge2, qb = high * tilt + edge2 * near, qc = high * high - edge2 * away2;
+      const root2 = qb * qb - qa * qc;
       let light = 0;
-      if (cross > 0 && reach < 0.3 * cross) {
-        // Through the sheet: a few places about where it is crossed.
-        for (let k = 0; k < ACROSS.length; k += 1) light += place(dx, dy, dz, cross + ACROSS[k] * reach) * (k === 0 || k === ACROSS.length - 1 ? 0.8 : 0.65);
-        light *= reach;
+      if (root2 <= 0) {
+        if (qa < 0) light = along(dx, dy, dz, near, b, begin, end);
       } else {
-        // Along it: evenly by the angle seen from the sun, where its light is evenly strewn, and only where the sheet lies (spread over the whole line the places missed it, and drew rings about the sun).
-        const b = Math.sqrt(b2 + core);
-        const out = Math.sqrt(far2 - b2);
-        const deep = flat ? Infinity : (2.7 * HIGH * Math.min(far, Math.max(first, away, b))) / slope;
-        const t0 = Math.max(0, near - out, cross - deep), t1 = Math.min(near + out, cross + deep);
-        if (t1 <= t0) continue;
-        const from = Math.atan((t0 - near) / b);
-        const step = (Math.atan((t1 - near) / b) - from) / ROUND;
-        // (The tangent of each angle from the last one's: no other function in here.)
-        const turn = Math.tan(step);
-        let tan = Math.tan(from + step / 2);
-        for (let k = 0; k < ROUND; k += 1) {
-          light += place(dx, dy, dz, near + b * tan) * (1 + tan * tan);
-          tan = (tan + turn) / (1 - tan * turn);
-        }
-        light *= step * b;
+        const root = Math.sqrt(root2);
+        const one = (-qb - root) / qa, two = (-qb + root) / qa;
+        if (qa > 0) light = along(dx, dy, dz, near, b, Math.max(begin, one), Math.min(end, two));
+        // (One of the two is on the line's other half, behind the sun's side of it: then there is one stretch only.)
+        else light = along(dx, dy, dz, near, b, begin, Math.min(end, two)) + along(dx, dy, dz, near, b, Math.max(begin, one), end);
       }
       if (light <= 0) continue;
       // (An eye tells shares of light, not amounts: ten times as much is a step more.)
