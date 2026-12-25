@@ -7,6 +7,7 @@ import { darkOf, heartGear } from './hole-far';
 import { RISE_FROM, farEnd, outwards } from './portrait';
 import { sunRadiusOf } from './powers';
 import type { Planet } from './universe';
+import { NEAR_WAYS, nearly } from './near-ways';
 import { type StarState, type Visit, num } from './state';
 import { BACK_SECONDS, ease, galaxyCamera, moonScaleOf, moonsOut, readableIn, sizeOf, starsOf, sunIn } from './whereabouts';
 
@@ -94,7 +95,15 @@ export function zoomMoons(state: StarState, visit: Visit, values: Values): numbe
   return away / Math.max(1e-6, visitDistance(state, visit, values, room, 1));
 }
 /** How far out a planet's own visit goes: ZOOM_SYSTEM; at true sizes to its moons' framing, when that is farther (the wheel stops there, and steps out to its sun from there). */
-export const planetMost = (state: StarState, visit: Visit, values: Values): number => Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0);
+export const planetMost = (state: StarState, visit: Visit, values: Values): number => Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0, NEAR_WAYS.on && waysOut(state, visit) ? topOf(state, visit, values) : 0);
+/** NEAR WAYS: whether a world is rolled out from to its sun by the way one came (`world-way.ts`). */
+export const waysOut = (state: StarState, visit: Visit): boolean => nearly('way') && readableIn(state) && !state.rushing && visit.planet >= 0 && visit.heart === undefined;
+/** NEAR WAYS: the zoom at which its sun takes over from a world: where the world was taken up, or else where it is as far off as its whole system is seen from. */
+export function topOf(state: StarState, visit: Visit, values: Values): number {
+  if (visit.way !== undefined) return visit.way.top;
+  const room = Math.max(8, Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r);
+  return (state.systems[visit.system].reach * sunIn(state) * 1.1 * state.camera.focal) / room / Math.max(1e-9, visitDistance(state, visit, values, room, 1));
+}
 
 /** How far out the wheel may take this visit: `planetMost` for a planet, the PULL-BACK's end for a sun. */
 export function zoomMost(state: StarState, visit: Visit, values: Values): number {

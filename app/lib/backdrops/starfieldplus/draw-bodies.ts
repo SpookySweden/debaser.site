@@ -36,6 +36,11 @@ import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
 import { PLANET_SPIN, type StarState, airClock, gasTime, holeTime, simTime, worldClock } from './state';
 import { terrainAway } from './step-ground';
+import { skyAir } from './edits';
+import { gone } from './loose';
+import { nearly } from './near-ways';
+import { learnInks } from './own-ink';
+import { SEEING } from '../seeing/looking';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
 import { type NightLight, moonlight } from './terrain/nightlight';
@@ -325,6 +330,21 @@ export function drawBodies(f: AddBodies) {
     // (HEARTH: from outside, the heart's light stands round its hole, not behind it: bent, it was hollow.)
     else if (holesShown > 0 && f.hearth < 0.5) bendRim(pixels, w, h, lensX[k], lensY[k], lensDisc[k], bandGlow);
   };
+  // (NEAR WAYS: the worlds' own colours learnt, out of sight, while none is near enough to show its land.)
+  if (nearly('colour') && state.features.omega && state.features.terrain && SEEING.layer === 'natural' && visiting >= 0 && state.visit?.heart === undefined && f.rulerSun === visiting && terrainNow === null && !gone(sb, visiting) && !(followedAway < 40)) {
+    const system = state.systems[visiting], itsHeat = heatSeen(state, visiting, system.heat);
+    const itsInk = landSun(palette, state.sb.how[visiting] === DWARF ? white : sunColour(itsHeat, (system.heat * 7.3) % 1, visiting));
+    learnInks(state, visiting, followedPlanet, state.visit !== null && Math.abs(state.visit.zoom / state.visit.shown - 1) < 0.01, still, (p) => {
+      const planet = system.planets[p], climate = WEATHER.on ? weatherOf(state, visiting, p) : null;
+      return {
+        colour: planetColour(planet.tone, visiting, planet.a), sun: itsInk, airHeight: skyAir(planet), palette: landPalette(palette), inks: groundInks(palette), clock: state.clock,
+        airClock: airClock(state), manmade: false, weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
+      };
+    }, (p) => {
+      for (let n = 0; n < drawn; n += 1) if (s.kind[n] === 1 && s.system[n] === visiting && (s.which[n] - 1) % 16 === p) return { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: s.spun[n], tilt: s.tilt[n], frame: s.frame.slice(n * 9, n * 9 + 9) };
+      return null;
+    });
+  }
   let lensNext = 0;
   // OMEGA's burning sun is not drawn where the planet followed will cover it (but whole if a hole between bends it).
   let front = -1;

@@ -410,10 +410,10 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
-export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
+export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
-const VEIL = 0x01000000;
+export const VEIL = 0x01000000;
 const REDS = 0x02000000;
 const MARKS = VEIL | REDS;
 /* ------------------------------------------------------------------ laid as a body: every dot where its own gas is */
@@ -588,9 +588,18 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   const page = ground & 0xffffff;
   const light = Math.round(how.light * 256);
   const dust = Math.round(how.hides * 256);
-  const dims = light < 256 || dust < 256;
+  const floor = how.floor ?? 0;
+  const dims = light < 256 || dust < 256 || floor > 0;
   const [groundRB, groundG] = [(ground & 0xff00ff) * (256 - light), (ground & 0xff00) * (256 - light)];
-  const dimmed = (ink: number): number => (ink === 0 ? 0 : ((((ink & 0xff00ff) * light + groundRB) >>> 8) & 0xff00ff) | ((((ink & 0xff00) * light + groundG) >>> 8) & 0xff00));
+  const lit = (ink: number): number => (ink === 0 ? 0 : ((((ink & 0xff00ff) * light + groundRB) >>> 8) & 0xff00ff) | ((((ink & 0xff00) * light + groundG) >>> 8) & 0xff00));
+  const dimmed = floor <= 0 ? lit : (ink: number): number => {
+    const all3 = lit(ink);
+    const most3 = Math.max(all3 & 255, (all3 >>> 8) & 255, all3 >>> 16);
+    if (most3 >= floor * 2) return all3;
+    if (most3 <= floor) return 0;
+    const by = most3 / floor - 1;
+    return (((all3 & 255) * by) & 255) | ((((all3 >>> 8) & 255) * by & 255) << 8) | (((all3 >>> 16) * by & 255) << 16);
+  };
   const all = least <= 0 && most >= 256;
   const across = Math.ceil(w / RUN) + 1;
   // (One seen from outside covers a circle and no more: only that is gone over.)
