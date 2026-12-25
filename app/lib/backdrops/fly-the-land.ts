@@ -32,6 +32,8 @@ export type LandHand = {
   ink: (world: World | null | undefined) => number | null;
   /** LAND FOR EVERYBODY: today's ball has just been drawn into the cells; what of the new one has come over it already is laid on it. */
   over?: (world: World, pixels: Uint32Array, w: number, h: number) => void;
+  /** ...and whether the new land is all that is seen of this world: then today's clouds aren't, and no storm of theirs has its mark. */
+  bare?: (world: World | null | undefined) => boolean;
   /** The picture with its land onto the canvas. 'old': put it there as ever; 'again': the card failed under a picture that has no ground, so it is drawn once more with today's. */
   show: (context: OffscreenCanvasRenderingContext2D, image: ImageData) => 'shown' | 'old' | 'again';
 };

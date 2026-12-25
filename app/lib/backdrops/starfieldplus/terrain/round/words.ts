@@ -10,7 +10,7 @@ import { lakedF, lakedPaper, lakedV } from './lake-words';
 import { GREAT } from './great-switch';
 import { LIGHT_WORDS } from './light-words';
 import { SHADE_WORDS } from './shade-words';
-import { CORE, CORNERS, EDGE, SIDE } from './squares';
+import { CORE, CORNERS, EDGE, SIDE, WANT } from './squares';
 
 /** Texels along a skin: the square's samples from one before its first to one after its last. */
 export const SKIN = CORE + 4;
@@ -144,11 +144,11 @@ out vec3 vUV; out vec3 vWas; out vec3 vR; out vec3 vHow; out vec3 vSun; out vec3
 ${dug ? DUGV : ''}void main() {
   int slot = int(iMid.w) & 4095, skin_ = int(iSkin.x), parent_ = int(iFrom.y), put_ = int(iHow.z + 0.5); vec4 a = texelFetch(uCorners, ivec2(gl_VertexID * 2, slot), 0), b = texelFetch(uCorners, ivec2(gl_VertexID * 2 + 1, slot), 0);
   vec3 up = normalize(iUp.xyz + a.xyz / 6371000.0); a.xyz *= 1.0 + aBase * uEye.y / 6371000.0; /* (so high up the ball is that much wider) */ float far = length(iMid.xyz + a.xyz + up * b.x * uEye.y);
-  float rise = min(iHow.x, 1.0 - smoothstep(0.72, 0.96, far / iUp.w)), h = mix(b.x, a.w, rise);
+  float rise = min(iHow.x, 1.0 - smoothstep(${WANT.shape}, 1.0, far / iUp.w)), h = mix(b.x, a.w, rise);
   vec3 r = iMid.xyz + a.xyz + up * (h * uEye.y); ${dug ? 'r -= up * dugAt(r, int(iMid.w) >> 12); ' : ''}float d = length(r); r -= up * b.y * uEye.z * min(iUp.w, 1e8); /* (the skirt; a whole face has no parent and so no distance: its skirt hung out past the ball) */
   vR = r; vec3 v = uLook * r; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, (log2(max(v.z, 1e-6)) * uLens.z + uLens.w) * v.z, v.z);
   vUV = vec3((iSkin.yz + b.zw * iSkin.w + 1.5) / ${SKIN}.0, float(skin_ & 511)); vWas = vec3((iFrom.zw + (iSkin.yz + b.zw * iSkin.w) * 0.25 + 1.5) / ${SKIN}.0, float(parent_ & 511));
-  vHow = vec3(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.55, 0.96, far / iUp.w)) : iHow.w < -0.5 ? 1.0 : 1.0 - smoothstep(0.55, 0.96, far / iUp.w * 0.5), smoothstep(3e4, 2e5, d), fract(iMid.w)); /* (third: how far the sun has gone on since its skin was made; second: how far off, for the shallows, which are some hundred metres wide and no more) */ /* (Its nearer nodes go by the square's own reach, twice theirs.) */
+  vHow = vec3(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(${WANT.skin}, 1.0, far / iUp.w)) : iHow.w < -0.5 ? 1.0 : 1.0 - smoothstep(${WANT.skin}, 1.0, far / iUp.w * 0.5), smoothstep(3e4, 2e5, d), fract(iMid.w)); /* (third: how far the sun has gone on since its skin was made; second: how far off, for the shallows, which are some hundred metres wide and no more) */ /* (Its nearer nodes go by the square's own reach, twice theirs.) */
   int f = put_ & 7; vec3 R = uRights[f], ea = normalize(R - up * dot(R, up)), eb = cross(up, ea); if (dot(eb, uFaceUps[f]) < 0.0) eb = -eb;
   vSun = vec3(dot(uSun, ea), dot(uSun, eb), dot(uSun, up));
 ${dug ? '  dugTell(skin_ >> 9, put_ >> 3, parent_, up, ea, eb, R, uFaceUps[f]);\n' : ''}  float down = dot(r, up) / max(d, 1e-3); vDown = down;
@@ -210,7 +210,7 @@ ${dug ? `  if (uStrokes > 0) { vec3 k = dugLook(vUV.xy * ${SKIN}.0 - 1.5, slopeO
 ${GREAT ? `  vec3 sky = (0.55 + 0.45 * up) * uSkyInk; vec2 eye = vec2(1); if (uShadeOn.x > 0.0) { vec3 out_ = normalize(uGz.xyz), w = inFrame(vR); float own = mix(mix(a.a, min(1.0, a.a * 2.0), uShadeOn.x * (1.0 - smoothstep(6e4, 9e4, length(vR)))), 1.0, vHow.z * uShadeOn.x); /* (A skin's edge is as wide as a sun eight times ours would make it; from its middle on up the far reach, which knows better, speaks alone. It reaches some 90 km.) */ float s = own > 0.004 && facing_ > 0.0 ? sunOn(vR, out_ * 0.02, out_ * 0.35) : farLit(inLand(vR)); a.a = min(s, own); eye = opened(max(0.0, facing_) * a.a); vec2 over = roofOver(w); /* (Grass darkens its floor as far as its tufts are told there; from farther off the ground's own ink holds it.) */ vec3 back = mix(vec3(dot(uBack, vec3(0.3, 0.6, 0.1))), uBack, smoothstep(1.0, 1.2, a.g / max(0.01, a.r))); /* (By green ground green is thrown back, by rock grey.) */ sky = mix(sky, domeOver(uSkyInk * eye.x, up, over.x * min(1.0, farOpen / (0.5 + 0.5 * up)) * exp(-0.9 * min(2.0, over.y) * min(1.0, 81.0 / dot(vR, vR))), back), uShadeOn.x * (1.0 - wetNow)); }` : `  vec3 sky = (0.55 + 0.45 * up) * uSkyInk; if (uShadeOn.x > 0.0) { vec3 out_ = normalize(uFz.xyz), w = inFrame(vR); float own = mix(a.a, 1.0, vHow.z * uShadeOn.x); float s = own > 0.004 && facing_ > 0.0 ? sunOn(vR, out_ * 0.02, out_ * 0.35) : farLit(w); a.a = min(s, own); vec2 over = roofOver(w); /* (Grass darkens its floor as far as its tufts are told there; from farther off the ground's own ink holds it.) */ sky = mix(sky, domeOn(uSkyInk, up, over.x * min(1.0, farOpen / (0.5 + 0.5 * up)) * exp(-0.9 * min(2.0, over.y) * min(1.0, 81.0 / dot(vR, vR)))), uShadeOn.x * (1.0 - wetNow)); }`}
   /* (Water gives the sky back, the more the flatter one looks at it.) */
   if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));
-${GREAT ? `  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * eye.y * day * uSunInk);` : `  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);`}
+${GREAT ? `  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + sunFalls(facing_, vSun.z) * a.a * eye.y * day * uSunInk);` : `  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + sunFalls(facing_, vSun.z) * a.a * day * uSunInk);`}
   float across = 1.0 - vDown * vDown; vec3 far_ = mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)); if (uNight.w > 0.0) otherLight(c, far_, ink_, dot(sky, vec3(1)) / max(1e-4, dot(uSkyInk, vec3(1))), g, up, wetNow, vDown, normalize(uFrom * 1000.0 + vR), vSun, uThere * 0.85); oC = vec4(mix(c, far_, vVeil), 1);
   ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
 }`;

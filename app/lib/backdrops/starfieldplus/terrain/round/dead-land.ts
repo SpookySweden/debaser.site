@@ -149,6 +149,8 @@ const PALEST = 0.3;
 const MOST_SHADE = 0.9, shadeOf = (six: ArrayLike<number>): number[] => { const dust: [number, number, number] = [six[0], six[1], six[2]]; return inLight(dust, 0).map((v, c) => Math.min(MOST_SHADE, v / Math.max(1, dust[c]))); };
 /** The sun at noon as the inks have it (34 degrees: one-ink.ts NOON_UP): its sine. */
 const NOON = 0.5592;
+/** What the sun gives where no air takes any of it, one for each channel, against noon on level ground (light-now.ts had this for a world without air, at every height over five degrees). */
+const SUN = 1.465;
 /** A look with a dead world's own inks in it: the map's table, and the same six for the ground close by. `own`: the world's own colour (red, green, blue of 255). `high`: the sine of how high the sun stands where one looks. */
 const made = new WeakMap<Look, { high: number; look: Look }>(), tables = new Map<Own, { ink: Float32Array; paper: number[]; shade: number[] }>();
 export function deadLook(look: Look, own: Own, high: number): Look {
@@ -163,6 +165,7 @@ export function deadLook(look: Look, own: Own, high: number): Look {
   // THE LIGHT: noon on level ground is 1 in each channel, so what the shade has more of blue the sun has less of. The sun is as strong at evening as at noon, for there is no air: what faces it is as light as ever, level ground at 8 degrees
   // some two fifths as light, and shade, lit by nothing but the ground that lies in the sun, sinks to half as that does. (The night has its own light: light-now.ts.)
   const rise = Math.min(1, Math.max(0, high) / NOON), fill = 0.5 + 0.5 * rise;
-  const skyInk = look.skyInk.slice() as Look['skyInk'], sunInk = look.sunInk.slice() as Look['sunInk']; for (let c = 0; c < 3; c += 1) { sunInk[c] *= (1 - T.shade[c]) / (1 - Math.min(0.9, skyInk[c])); skyInk[c] = T.shade[c] * fill; }
+  // (Its sun is told here and not taken from `look`: that one has the evening's gold, which is air's.)
+  const t = Math.min(1, Math.max(0, (high + 0.01) / 0.1)), sun = SUN * t * t * (3 - 2 * t), skyInk = T.shade.map((v) => v * fill) as unknown as Look['skyInk'], sunInk = T.shade.map((v) => sun * (1 - v)) as unknown as Look['sunInk'];
   const out: Look = { ...look, dead: true, ink: T.ink, skyInk, sunInk, paper: T.paper }; made.set(look, { high, look: out }); return out;
 }

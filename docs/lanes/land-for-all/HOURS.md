@@ -23,6 +23,8 @@ No galaxy burns before about 0.27 of its universe's life, and all are gone by 0.
 | ...of that, till one sees ball and map (FIRST) | not told apart on those computers yet | 0.6 to 0.8 MB |
 | Lean: the way straight down, the finest land only at the bank (8 MB at the most) | not timed on a fresh computer | 6.2 and 7.0 MB (501 and 3010) |
 
+**From the trial day (21 of 24 made):** 10.45 to 11.70 MB each. FIRST is 0.57 to 0.89 MB for a sea world and **1.49 to 2.82 MB for a green one**, close under the 3 MB: there is more land to tell. No desert has been made yet.
+
 ## A day of them
 | | how many | computer time | on the disk |
 |---|---|---|---|
@@ -39,10 +41,30 @@ With 16 computers at a time 17 hours of work are a little over one hour on the c
 3. **Not: the way down made on the site's machine when the mark is clicked.** It takes a minute and more on four processors with nothing beside it, and a short universe leaves 4 to 5 minutes of day in all.
 4. If a day of the short ones gets too dear, make FIRST alone for them (0.1 GB). Then ball and map are there at once and the page grows the whole way down itself, which `record-alive` counted at 41 to 47 s for a view.
 
-## Another land for each universe
-The site makes every World with one number for all galaxies, so land hangs on the body's own number: 504, 507 and 509 would all have had the same world. So `choose.cjs` tells its best eight and `day.cjs` deals them out: no land twice within 24 universes, 144 for the short ones.
+**By the new dealing** (ten seas at most, four deserts at least): FIRST for all 24 is some 37 MB, against some 17 for a day of seas; the day whole stays at 0.25 to 0.28 GB, for what isn't in FIRST is filled up to the same bound. That is reckoned with a desert taken as heavy as a green world.
 
-## Why mostly sea worlds, and no desert
-**It is the skyline.** Of the thirty worlds with the longest days in universes 504 and 510 together 43 of 60 were green, 12 deserts, 5 seas; so neither length of day nor lack of rivers keeps deserts out (the six I asked had 280 to 320 river stretches each). But the best tops of those six stand 1.2 to 2.1 degrees over the middle, mountains begin at 2.5, while four of the five sea worlds had 3.8 to 6.7: their land is steep ranges standing out of the sea. Five of the 24 universes 501 to 524 got a green world, 19 a sea world. No rule was bent for this.
+## Another land for each universe, and another kind
+The site makes every World with one number for all galaxies, so land hangs on the body's own number: 504, 507 and 509 would all have had the same world. `choose.cjs` tells the best three of each kind, and `day.cjs` deals them:
+- no land twice within 24 universes, 144 for the short ones;
+- no kind twice running where another has a good bank there;
+- of 24 no more than ten seas and at least four deserts, the rest green.
+
+**Why the first dealing had 19 seas and no desert: the skyline was its first merit.** Deserts had suns and rivers enough, but the best tops of the six I asked stand 1.2 to 2.1 degrees over the middle, and four of five sea worlds had 3.8 to 6.7. Now a plain counts as much as a range: how far one sees, and how low the skyline lies.
+
+**Wood:** from 160 m no more than half of what one sees may be wood, until crowns are drawn. It is told by the record's own law before the ball is summed, so it is an estimate: 0.34 where the made land has 0.43 (501), 0.98 where it has 0.90 (3010). By it 502 has 0.99 and would be refused today, 503 has 0.26.
+
+## For the keeper of the line: three things found in made hours
+None comes from this lane's files, and none was mended here.
+
+**1. The ruled edge in 3010** (`bench-10-3010-3000.png`, `page-10-3010-ruled-edge.png`). Needle wood ends at broad wood in a straight upright line some 18 km long.
+- **Where:** square `4/4/37/62`, columns 60 to 63, rows 0 to 47; beside it `5/4/149/248`, columns 116 to 127, and `5/4/150/248`.
+- **It is no rim.** Neighbours agree there to the last number: of 1,035 rims at levels 2 to 7 not one differs, neither in shares nor in what is drawn.
+- **What it is:** the share of needle in the wood glides, 0.38 at column 60, 0.57 at 62, 0.76 at 64, 0.95 at 68, over 3 km. But a sample is drawn as wholly one or the other: `cover`'s bit 128 is set where needle is as much as broad (`record.cjs`, `needle >= broad`). So the dark begins at once: in 0 of 48 rows at column 60, in 44 at column 62.
+- **Why it is straight:** it follows the foot of a slope that rises 330 m a sample of level 2 (squares `2/4/2/3`, columns 42 to 47, rows 110 to 116), and there one sample of 6 km says 0.19 needle and the next but one 1.0.
+- **What would cure it:** let the bit follow the share (as many samples dark as there is needle, by a dice of the place), or draw the mix as a mix.
+
+**2. A bank that comes up at once in 520.** Beside a river 125 m wide METRE lays the ground level (781 m) and cuts the bank upright (up to 806 m within a few metres), square `8/1/64861/27082`. The square above, `7/1/16215/6770`, slopes evenly from 782 to 809 there. So the ground sinks by 11 m on the whole, 30 at the most, as the finest level comes in. The rims of the fine squares meet to the last bit.
+
+**3. Tops of 34 to 37 km on real worlds** (512, 516, 523, by COUNTRY's own land). None stands at a landing: the highest within 95 km is 9.4 to 11.4 km, and the ranges themselves are 700 to 8,600 km off. They are seen from space alone.
 
 **Not settled:** how the files get from GitHub's computers to the site's machine. This container can't fetch them; that is the lane's that brings them there.

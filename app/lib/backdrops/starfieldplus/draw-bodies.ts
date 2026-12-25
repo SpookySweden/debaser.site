@@ -632,7 +632,8 @@ export function drawBodies(f: AddBodies) {
         });
       }
     };
-    if (gassy ? followedAway > 1.03 : !INSIDE.on || !overAir) rings();
+    // (LAND FOR EVERYBODY: none over the new land, for it has no clouds yet that they could belong to.)
+    if ((gassy ? followedAway > 1.03 : !INSIDE.on || !overAir) && LAND.hand?.bare?.(its) !== true) rings();
     if (gassy && overAir) hearAir(f, n);
     if (terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting && r >= 0.25 && r < 3) neighbourStar(pixels, w, h, s.sx[n], s.sy[n], r, mix(s.colour[n], white, 0.35), white);
     // INTO THE AIR (DESCENT push 4): under SKYLINE, the sky over the followed planet's horizon fills with its air (over what
