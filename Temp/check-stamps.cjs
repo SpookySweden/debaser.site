@@ -243,18 +243,12 @@ facts.push('3: inside the oval, out to its edge, long axis = tilt, short/long = 
 
 // 6. PLAIN OVALS STAY.
 {
-  const calm = { gliding: false, left: 60000 };
-  must(ST.stampable('spiral', 12, 0.5, calm) === true, '6: a plain spiral at 12 cells is not stamped');
-  must(ST.stampable('elliptical', 12, 1, calm) === true, '6: a giant is not stamped');
-  must(ST.stampable('spiral', 12, 0.2, calm) === false, '6: an edge-on disc is stamped');
-  must(ST.stampable('spiral', 2, 0.5, calm) === false, '6: a stamp too small to read is stamped');
-  must(ST.stampable('spiral', 12, 0.5, { gliding: true, left: 60000 }) === false, '6: a gliding view is stamped');
-  const cost = ST.costOf(12, 0.5);
-  must(cost > 100 && cost < 700, `6: cost of a 12-cell spiral is ${cost}`);
-  must(ST.stampable('spiral', 12, 0.5, { gliding: false, left: cost - 1 }) === false, '6: past the budget a galaxy is still stamped');
-  must(ST.stampable('spiral', 12, 0.5, { gliding: false, left: cost }) === true, '6: a galaxy that fits the budget exactly is refused');
-  must(ST.stampable('spiral', 12, 0.5, { gliding: false, left: 0 }) === false, '6: with no budget left a galaxy is stamped');
-  facts.push(`6: plain for edge-on (<0.3), under ${ST.STAMPS.least} cells, gliding, and past the budget (a 12-cell spiral costs ${cost})`);
+  must(ST.stampable('spiral', 12, 0.5) === true, '6: a plain spiral at 12 cells is not stamped');
+  must(ST.stampable('elliptical', 12, 1) === true, '6: a giant is not stamped');
+  must(ST.stampable('spiral', 12, 0.2) === false, '6: an edge-on disc is stamped');
+  must(ST.stampable('spiral', 2, 0.5) === false, '6: a stamp too small to read is stamped');
+  must(ST.stampable.length === 3, '6: it is asked of the galaxy alone: not how many others there are, nor how fast the view goes');
+  facts.push(`6: plain for edge-on (<0.3), and under ${ST.STAMPS.least} cells, and for nothing else`);
 }
 
 // 7. STEADY, and the cache.

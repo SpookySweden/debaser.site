@@ -5,7 +5,7 @@ const text = fs.readFileSync(SRC, 'utf8').replace(/\r\n/g, '\n');
 const plants = [
   ['a stamp with the wrong arm count', (t) => t.replace('for (let k = 0; k < arms.arms; k += 1) {\n            const look', 'for (let k = 0; k < arms.arms + 1; k += 1) {\n            const look = arms.each[k % arms.arms]; void 0;\n            const _look')],
   ['a stamp whose colour is baked in', (t) => t.replace('pixels[y * w + x] = ink(d >= 180 ? 3 : d >= 90 ? 2 : 1, s);', 'pixels[y * w + x] = d >= 180 ? 0xffd0a060 : ink(d >= 90 ? 2 : 1, s);')],
-  ['the cap passed (budget ignored)', (t) => t.replace('return now.left >= costOf(cells, flat);', 'return true;')],
+  ['the small ones stamped too', (t) => t.replace('return STAMPS.on && cells >= STAMPS.least && ', 'return STAMPS.on && ')],
   ['arms wind the other way (mirrored)', (t) => t.replace('const v = (dy * cos - dx * sin) / b;', 'const v = -(dy * cos - dx * sin) / b;')],
   ['the bar is left out', (t) => t.replace('+ 1.2 * bar)', '+ 0 * bar)')],
   ['the tilt is ignored', (t) => t.replace('const cos = Math.cos(tilt);\n  const sin = Math.sin(tilt);\n  const spiral', 'const cos = 1;\n  const sin = 0;\n  const spiral')],

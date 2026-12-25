@@ -14,17 +14,15 @@ const PLANTS = {
   'the colour baked in': [SIM, '    const base = litOf(inkOf(state, i, heat, s), light, floor);', '    const base = litOf(pixel(170, 190, 255), light, floor);'],
   'the ink never aged': [SIM, '    const base = litOf(inkOf(state, i, heat, s), light, floor);', '    const base = litOf(inkOf(state, i, heat, 0), light, floor);'],
   'the ink not lit': [SIM, '    const base = litOf(inkOf(state, i, heat, s), light, floor);', '    const base = inkOf(state, i, heat, s);'],
-  'stamped while gliding': [SIM, 'gliding: c.moving === true', 'gliding: false'],
-  'the deep view never pans': [SIM, '  crowd.moving = pannedFast(pixels, true, view.height, view.x, view.y, baseOf(w, h) * view.seen * (view.k ?? 1));', '  crowd.moving = false;'],
+  'ones too small to read': [STAMPS, 'STAMPS.on && cells >= STAMPS.least && !(look', 'STAMPS.on && !(look'],
   'the part dropped': [SIM, 'STAMP_NOW.ink, STAMP_NOW.young, shown);', 'STAMP_NOW.ink, STAMP_NOW.young);'],
   'the body drawn under the stamp': [SIM, '      if (!body) continue;\n', ''],
   'no core on a stamp': [SIM, '        coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, shown);\n', ''],
   'no halo round a stamp': [SIM, '        shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, longOf(zoom), shown, false);\n', ''],
-  'no most a frame': [SIM, '  const kept = STAMP_LOOK.most + STAMP_LOOK.keep;\n  for (let q = 0; q < Math.min(kept, shaped.length); q += 1) {\n    if (q < STAMP_LOOK.most || (last !== undefined && last.has(c.dot[shaped[q]]))) ALLOWED[shaped[q]] = 1;\n  }', '  for (let q = 0; q < shaped.length; q += 1) ALLOWED[shaped[q]] = 1;'],
-  'the smallest stamped first': [SIM, '  if (shaped.length > STAMP_LOOK.most) shaped.sort((a, b) => sizeOf(b) - sizeOf(a));', '  if (shaped.length > STAMP_LOOK.most) shaped.sort((a, b) => sizeOf(a) - sizeOf(b));'],
-  'the cap with no memory': [SIM, '    if (q < STAMP_LOOK.most || (last !== undefined && last.has(c.dot[shaped[q]]))) ALLOWED[shaped[q]] = 1;', '    if (q < STAMP_LOOK.most) ALLOWED[shaped[q]] = 1;'],
-  'STAMPS.on ignored': [STAMPS, '  if (!STAMPS.on || now.gliding) return false;', '  if (now.gliding) return false;'],
-  // (No plant of stampable's `left`: a galaxy is shaped only inside SMUDGE.cells, so here that test never binds and the plant changes no cell.)
+  'the sixty-four first ones alone': [SIM, 'const stamp = ink === null ? null : stampFor(c, j, ink);', 'const stamp = ink === null || c.stamped >= 64 ? null : stampFor(c, j, ink);'],
+  'past so many cells no more': [SIM, 'const stamp = ink === null ? null : stampFor(c, j, ink);', 'const stamp = ink === null || drawn > 6000 ? null : stampFor(c, j, ink);'],
+  'the larger ones back to ovals': [SIM, 'const stamp = ink === null ? null : stampFor(c, j, ink);', 'const stamp = ink === null || c.r[j] > 9 ? null : stampFor(c, j, ink);'],
+  'STAMPS.on ignored': [STAMPS, '  return STAMPS.on && cells', '  return cells'],
   'the stamps\' part ignored': [STAMPS, '      if (part < 1 && grainOf(i, j, seed + 3) >= part) continue;\n', ''],
 };
 const only = process.argv[2];

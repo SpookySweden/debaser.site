@@ -512,7 +512,6 @@ const readsFor = (cells: number): number => Math.min(800, Math.round(60 + 8 * ce
 function fill(c: Crowd, state: CyclicalState, view: LiftView, meet: Meet, heat: Float32Array | null, floor: number, shown: boolean): void {
   const traits = traitsOf(state.cycle);
   c.n = 0;
-  c.moving = false;
   c.stood = -1;
   c.left = state.standIn?.left;
   for (const who of [0, 1] as const) {
@@ -524,14 +523,14 @@ function fill(c: Crowd, state: CyclicalState, view: LiftView, meet: Meet, heat: 
     const light = seen === 0 ? 0 : lightOf(zoom, view.seen);
     const at = seatOf(state, meet, who, view);
     if (shown && dot === state.standIn?.dot) c.stood = c.n;
-    crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]) * lensOf(state), litOf(inkOf(state, dot, heat), light, floor), traits[dot], 0, zoom, dot, light);
+    crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]) * lensOf(state), litOf(inkOf(state, dot, heat), light, floor), traits[dot], zoom, dot, light);
   }
 }
 
 /** The one galaxy that is left: its halo, the stamp the meeting left, its core. */
 function drawOne(state: CyclicalState, pixels: Uint32Array, w: number, h: number, meet: Meet, heat: Float32Array | null, floor: number): void {
   const c = two;
-  stampFor(c, 0, { state, heat, floor }, Infinity, true);
+  stampFor(c, 0, { state, heat, floor }, true);
   shapeAt(pixels, w, h, c.x[0], c.y[0], c.r[0], c.colour[0], c.trait[0], c.zoom[0], longOf(c.zoom[0]), 1, false);
   drawLeft(pixels, w, h, meet.left as Left, { x: c.x[0], y: c.y[0] }, STAMP_NOW.cells, STAMP_NOW.tones);
   coreAt(pixels, w, h, c.x[0], c.y[0], c.colour[0], c.trait[0], c.zoom[0], STAMP_NOW.cells, 1);
@@ -548,7 +547,7 @@ function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const young: number[] = [];
   for (const g of [0, 1]) {
     at.push({ x: c.x[g], y: c.y[g] });
-    stamps.push(stampFor(c, g, { state, heat, floor }, Infinity, true) as Stamp);
+    stamps.push(stampFor(c, g, { state, heat, floor }, true) as Stamp);
     inks.push(STAMP_NOW.tones.slice());
     cells.push(STAMP_NOW.cells);
     young.push(STAMP_NOW.young);
@@ -576,7 +575,7 @@ export function drawPairs(state: CyclicalState, pixels: Uint32Array, view: LiftV
     SCRATCH.set(pixels);
     draw(SCRATCH, job);
     fill(plain, state, view, job.meet, heat, floor, true);
-    crowdDraw(plain, pixels, w, h, { state, heat, floor }, false);
+    crowdDraw(plain, pixels, w, h, { state, heat, floor });
     for (let n = 0; n < pixels.length; n += 1) if (LUCK[n] < job.part) pixels[n] = SCRATCH[n];
   }
 }

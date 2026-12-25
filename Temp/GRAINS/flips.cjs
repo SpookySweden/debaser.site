@@ -5,7 +5,7 @@ const { load } = require('../SPARKLE/kit.cjs'), size = /^\d+x\d+$/.test(process.
 const K = load(), { S, C, D, R, palette, ground } = K, ST = K.at('cyclical/stamps'); if (old) R.GENTLE.on = false;
 const MIN = walk ? 60 : 10, LEN = MIN * 60_000, values = { ...K.at('cyclical/looks').OMEGA_DEFAULT, minutes: MIN, detail: 'high', cell: 4, moments: 0, spin: 0, drift: 0, flybys: 0 };
 let moment = 0; S.CYCLICAL_CLOCK.now = () => moment; S.CYCLICAL_CLOCK.perf = () => moment;
-const long = (c, j) => ((c.trait[j] & 3) === 1 ? c.r[j] * S.longOf(c.zoom[j]) : c.r[j]), SM = S.SMUDGE, LK = S.STAMP_LOOK;
+const long = (c, j) => ((c.trait[j] & 3) === 1 ? c.r[j] * S.longOf(c.zoom[j]) : c.r[j]), SM = S.SMUDGE, LK = { most: Infinity, ...S.STAMP_LOOK }; SM.cells ??= Infinity;
 /** What decided for each galaxy of the crowd as it was last drawn, by the drawing's own rules. */
 function told(c, state) {
   const cellsOf = (j) => { const r = c.r[j] * S.longOf(c.zoom[j]) * SM.halo, a = Math.min(w, c.x[j] + r) - Math.max(0, c.x[j] - r), d = Math.min(h, c.y[j] + r) - Math.max(0, c.y[j] - r), l = S.longOf(c.zoom[j]), kind = c.trait[j] & 3; return a <= 0 || d <= 0 ? 0 : (Math.PI * c.r[j] ** 2 * (kind === 1 ? SM.flat * l : 1) * (kind === 0 ? 1 : SM.halo ** 2) + 1) * Math.min(1, (a * d) / (4 * r * r)); };
