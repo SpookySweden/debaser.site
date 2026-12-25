@@ -96,9 +96,10 @@ function lists(land) {
   }
   const rolledIn = new Map(); for (let q = 0; q < L.rolled.length; q += 4) { const k = `${Math.floor(L.rolled[q] / 128)},${Math.floor(L.rolled[q + 1] / 128)}`; if (!rolledIn.has(k)) rolledIn.set(k, []); rolledIn.get(k).push(q); }
   function rolled(i, j) {
-    const a = list();
-    for (const q of rolledIn.get(`${i},${j}`) ?? []) { const [x, y, size, no] = L.rolled.subarray(q, q + 4); land.ground(x, y, G); const z = G.z, { gx, gy } = steepAt(x, y, z), n = 1 / Math.sqrt(1 + gx * gx + gy * gy); lay(a, i * 128, j * 128, x, y, z, size, 0, hash(no, 7, seed), -gx * n * 0.6, -gy * n * 0.6); }
-    return done(a);
+    // (In sixteen lots, as the small ones: so only those near by need their full shape.)
+    const a = list(), lots = [0], mine = rolledIn.get(`${i},${j}`) ?? [], lotOf = (q) => Math.min(3, Math.floor((L.rolled[q] - i * 128) / 32)) + 4 * Math.min(3, Math.floor((L.rolled[q + 1] - j * 128) / 32));
+    for (let lot = 0; lot < 16; lot += 1, lots.push(a.length / STONE)) for (const q of mine) if (lotOf(q) === lot) { const [x, y, size, no] = L.rolled.subarray(q, q + 4); land.ground(x, y, G); const z = G.z, { gx, gy } = steepAt(x, y, z), n = 1 / Math.sqrt(1 + gx * gx + gy * gy); lay(a, i * 128, j * 128, x, y, z, size, 0, hash(no, 7, seed), -gx * n * 0.6, -gy * n * 0.6); }
+    return { ...done(a), lots };
   }
 
   /** A tuft: x, y from its square's corner, z, what it is, its rank (0 to 1), how tall, its own number. */

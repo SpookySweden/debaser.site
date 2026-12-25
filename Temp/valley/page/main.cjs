@@ -18,7 +18,7 @@ if (!Q.has('film')) { for (const k of KEYS) { const b = document.createElement('
   const say = (t) => { $('say').textContent = t; }, t0 = performance.now();
   try {
     const L = await valley(say), t1 = performance.now(); say('The valley is made. One goes in.');
-    const P = await V.open(L, startHelper, { helpers: Q.has('helpers') ? Number(Q.get('helpers')) : undefined }); if (!P) { say('This browser gives the page no graphics card (WebGL2 is off), so there is nothing it could draw with.'); return; }
+    const P = await V.open(L, startHelper, { count: Q.has('count'), helpers: Q.has('helpers') ? Number(Q.get('helpers')) : undefined }); if (!P) { say('This browser gives the page no graphics card (WebGL2 is off), so there is nothing it could draw with.'); return; }
     P.made = t1 - t0; P.begun = t0; window.valley = P; window.V = V; say(''); if (Q.has('film')) return; require('./walk.cjs')(P, V, Q);
   } catch (e) { say(`It stopped: ${e.message}`); throw e; }
 })();
