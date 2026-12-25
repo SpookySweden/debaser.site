@@ -1202,7 +1202,7 @@ function skyNow(state: OmegaState, env: EngineEnv): SkyGalaxy[] | null {
   const web = { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? liftsOf(cosmos.cycle).lift[dot] ?? 0), k: spreadAt(cosmos.rails.f) };
   // (GALAXIES MEET: the two of a meeting where they were drawn.)
   const seen = MEET.on ? railsSeen(cosmos, { ...web, seen: cam.z }) : null;
-  const sky = skyOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom), seen?.lift);
+  const sky = skyOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom), seen?.lift, POSTS.on ? galaxyCameraOf(galaxy) : null);
   return sky.length === 0 ? null : skyIn(sky, webSeenIn(cosmos));
 }
 

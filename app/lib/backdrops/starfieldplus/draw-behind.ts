@@ -34,6 +34,7 @@ import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
+import { POSTS } from './posts';
 import { amongShare, drawAmong, hearthNow } from './hearth-live';
 import { glowIn } from '../cyclical/glow';
 import { smallNow } from './arms-small';
@@ -251,7 +252,7 @@ const FAR_DYES: readonly DyeName[] = ['vellum', 'salmon', 'light-blue', 'candy',
 const drawnFar: Far[] = [];
 function farDrawn(list: readonly Far[], by: number): Far[] {
   drawnFar.length = list.length;
-  for (let n = 0; n < list.length; n += 1) drawnFar[n] = Object.assign(drawnFar[n] ?? {}, list[n], { size: list[n].size / by, ink: list[n].ink });
+  for (let n = 0; n < list.length; n += 1) drawnFar[n] = Object.assign(drawnFar[n] ?? {}, list[n], { at: list[n].at, size: list[n].size / by, ink: list[n].ink });
   return drawnFar;
 }
 
@@ -426,6 +427,7 @@ export function* drawBehind(f: OpenFrame) {
   const web = farSky.list;
   // (A galaxy put back from a saved scene has no list of the web's: the painted ones it falls back to draw off like any.)
   if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));
+  farSky.from = POSTS.on && portrait !== null ? { x: gcam.x, y: gcam.y, z: gcam.z, r: portrait.radius } : null;
   if (!shut) drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : 0, 1 - FAR_DIM * wave);
   farSky.list = web;
   yield;
