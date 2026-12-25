@@ -1,0 +1,88 @@
+/**
+ * THE RECORD, ALIVE (docs/lanes/record-alive/BRIEF.md, 1): the prepared world's two coarsest levels as files of the site's own. Levels 0 and 1 are sums over the whole ball (50 seconds on four cores, and 35 more for its great rivers), so for that one
+ * world they are made beforehand (`Temp/record-alive/pack.cjs`) and fetched, only with the key. Two files, for two readers:
+ *   `paper.bin`   for whoever draws: each sample's ink (`Square.paper`) and the great rivers (`Square.courses`) of the 102 squares of levels 0 and 1
+ *   `shares.bin`  for the helper alone: what level 1 holds of each kind, which level 2 is dealt from. To the last part, for sixteen children must add up to their parent.
+ * Each is laid as the land's other files are: a number (how long its head is), the head as text, a gzipped body. Here only the body's numbers are read: no fetching, no page.
+ */
+import { CORE, EDGE, RADIUS, SIDE } from '../round/squares';
+import { K, LAND_KINDS, MANY, WHOLE } from './shares';
+
+/** Squares along a face of level 1; samples along it with the rim of its outermost ones; a square's samples. */
+const FOUR = 4;
+const ALONG = FOUR * CORE + 2 * EDGE;
+const N = SIDE * SIDE;
+/** A river's places are kept to a sixteenth of COUNTRY's sample (a 64th of level 1's), its water to an eighth of a doubling. */
+export const PER = 16;
+export const WATER_STEPS = 8;
+
+/** The order squares lie in: level 0's six, then level 1's by face, across, up. */
+export const placeIn = (l: number, f: number, i: number, j: number): number => (l === 0 ? f : 6 + (f * FOUR + i) * FOUR + j);
+
+export type PaperHead = { /** Stretches, and how many begin a river (or go on where the last one didn't end). */ stretches: number; starts: number };
+export type Coarse = { paper: Uint8Array; courses: Float32Array };
+/** `body`: inks (afar times sixteen, and near: as `paperOf` has them), a square after another; then the rivers. Gives a square of level 0 or 1 what it needs to be drawn as a map. */
+export function readPaper(head: PaperHead, body: ArrayBuffer): (l: number, f: number, i: number, j: number) => Coarse {
+  const b = new Uint8Array(body), { stretches: n, starts: m } = head;
+  let at = 102 * N;
+  const take = (many: number): Uint8Array => { const a = b.subarray(at, at + many); at += many; return a; };
+  const begins = take(n), dx = take(n), dy = take(n), more = take(n), face = take(m), x0 = take(m), x1 = take(m), y0 = take(m), y1 = take(m), water = take(m);
+  // Six numbers a stretch: face, from, to (COUNTRY's samples along the whole face), the land it drains.
+  const all = new Float32Array(n * 6);
+  for (let k = 0, s = -1, x = 0, y = 0, w = 0; k < n; k += 1) {
+    if (begins[k] === 1) { s += 1; x = x0[s] + x1[s] * 256 - 64; y = y0[s] + y1[s] * 256 - 64; w = water[s]; }
+    all[k * 6] = face[s]; all[k * 6 + 1] = x / PER; all[k * 6 + 2] = y / PER;
+    x += dx[k] - 128; y += dy[k] - 128; w += more[k] - 128;
+    all[k * 6 + 3] = x / PER; all[k * 6 + 4] = y / PER; all[k * 6 + 5] = 2 ** (w / WATER_STEPS);
+  }
+  const of = coursesBy(all);
+  return (l, f, i, j) => { const o = placeIn(l, f, i, j) * N; return { paper: b.slice(o, o + N), courses: of(l, f, i, j) }; };
+}
+/** Past a square's edge its rivers are still told, so many of its samples. */
+const OVER = 5;
+/** Level 0 draws no river that drains less (square metres: `paper.ts` RIVERS.from, an eighth of it in samples of 99.5 km); all the others would be handed over for nothing. */
+const GREATEST = (((2 * RADIUS) / CORE) * 2) ** 2;
+/** The whole ball's rivers (six numbers a stretch, as above) sorted by square once, so that a square's are found without looking through all: x0, y0, x1, y1 (its own samples), water. */
+export function coursesBy(all: ArrayLike<number>): (l: number, f: number, i: number, j: number) => Float32Array {
+  const lists: number[][] = Array.from({ length: 102 }, () => []), inside = (v: number): number => Math.min(FOUR - 1, Math.max(0, Math.floor(v)));
+  for (let k = 0; k < all.length; k += 6) for (let l = 0; l < 2; l += 1) {
+    const e = 4 ** (2 - l) * CORE, m = (OVER + 0.1) / CORE, a = Math.min(all[k + 1], all[k + 3]) / e - m, b = Math.max(all[k + 1], all[k + 3]) / e + m, c = Math.min(all[k + 2], all[k + 4]) / e - m, d = Math.max(all[k + 2], all[k + 4]) / e + m;
+    if (l === 0) { if (all[k + 5] >= GREATEST) lists[all[k]].push(k); continue; }
+    for (let i = inside(a); i <= inside(b); i += 1) for (let j = inside(c); j <= inside(d); j += 1) lists[placeIn(1, all[k], i, j)].push(k);
+  }
+  return (l, f, i, j) => {
+    const e = 4 ** (2 - l), x = i * CORE, y = j * CORE, out: number[] = [];
+    for (const k of lists[placeIn(l, f, i, j)]) {
+      const a = all[k + 1] / e - x, b = all[k + 2] / e - y, c = all[k + 3] / e - x, d = all[k + 4] / e - y;
+      if (Math.max(a, c) < -OVER || Math.max(b, d) < -OVER || Math.min(a, c) > CORE + OVER || Math.min(b, d) > CORE + OVER) continue;
+      out.push(a, b, c, d, all[k + 5]);
+    }
+    return Float32Array.from(out);
+  };
+}
+
+export type SharesHead = { /** Samples of dry land; how many numbers each kind has; rim samples two neighbours tell apart. */ dry: number; many: number[]; odd: number };
+/**
+ * `body`: for every sample of the six faces (ALONG a side, the outer rim with them), then for every odd one, whether it is land (0), lake (1) or sea (2); for each dry one which kinds it holds (two bytes, their lower halves first); for each kind
+ * how much, but for a sample's last kind, which is what is left of the whole. Gives level 1's shares as `shares.ts` deals from them.
+ */
+export function readShares(head: SharesHead, body: ArrayBuffer): (f: number, i: number, j: number) => Uint8Array {
+  const b = new Uint8Array(body), all = 6 * ALONG * ALONG + head.odd, whole = new Uint8Array(all * MANY);
+  let at = 0;
+  const take = (many: number): Uint8Array => { const a = b.subarray(at, at + many); at += many; return a; };
+  const odd = take(head.odd * 3), wet = take(all), low = take(head.dry), high = take(head.dry), own = head.many.map((m) => take(m)), next = new Int32Array(LAND_KINDS);
+  for (let k = 0, d = 0; k < all; k += 1) {
+    const o = k * MANY;
+    if (wet[k] !== 0) { whole[o + (wet[k] === 1 ? K.FRESH : K.SEA)] = WHOLE; continue; }
+    let left = low[d] + high[d] * 256, rest = WHOLE;
+    d += 1;
+    for (let q = 0; left > 0; q += 1, left >>= 1) if ((left & 1) === 1) { const v = left === 1 ? rest : own[q][next[q]++]; whole[o + q] = v; rest -= v; }
+  }
+  return (f, i, j) => {
+    const out = new Uint8Array(N * MANY), mine = (f * FOUR + i) * FOUR + j;
+    for (let y = 0; y < SIDE; y += 1) { const from = ((f * ALONG + j * CORE + y) * ALONG + i * CORE) * MANY; out.set(whole.subarray(from, from + SIDE * MANY), y * SIDE * MANY); }
+    // (Of the rim between two squares either has its own; the file holds the first one's, and where the other's is another it stands here.)
+    for (let k = 0; k < head.odd; k += 1) if (odd[k * 3] === mine) { const from = (6 * ALONG * ALONG + k) * MANY; out.set(whole.subarray(from, from + MANY), (odd[k * 3 + 1] + odd[k * 3 + 2] * 256) * MANY); }
+    return out;
+  };
+}
