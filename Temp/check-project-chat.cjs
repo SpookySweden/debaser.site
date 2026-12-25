@@ -1,13 +1,15 @@
 /*
  * A project's CHAT (SPEC-new-projects.md), the rules and the browser-only store:
- *   npx tsc app/lib/project-chat/types.ts app/lib/project-chat/rules.ts app/lib/project-chat/switch.ts app/lib/project-chat/mock-chat-repository.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts --outDir Temp/project-chat-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/project-chat/types.ts app/lib/project-chat/rules.ts app/lib/project-chat/switch.ts app/lib/project-chat/mock-chat-repository.ts app/lib/project-chat/supabase-chat-repository.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts --outDir Temp/project-chat-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-project-chat.cjs
  *
  *   1. who sees the chat and who talks: anyone signed in who can see the project (Luke), never a visitor;
  *   2. channel names and lines;
  *   3. the store: a private project's chat is closed to others, channels are the owner's and managers', a line is
  *      edited by its writer and removed by its writer, those who run the project or a moderator; new lines are counted
- *      until read; fifty lines at a time; a shelf that is off.
+ *      until read; fifty lines at a time; a shelf that is off;
+ *   4. the database store, against a stand-in: it writes only the columns change C lets an account write, reads a page
+ *      newest last, and says so when a change touched nothing.
  */
 const assert = require('node:assert/strict');
 
@@ -123,7 +125,41 @@ const who = (id, more = {}) => ({ id, name: id.toUpperCase(), ...more });
   assert.equal((await owner.lines(general.id)).lines.length, 50);
   await assert.rejects(owner.send(general.id, 'x', null), /CAN'T TALK/);
 
-  console.log('ok check-project-chat: who sees and talks, channels, lines, unread, paging and the shelf off');
+  // 4. The database store.
+  const wrote = [];
+  let answer = { data: [], error: null };
+  const chain = () => new Proxy({}, {
+    get: (_, name) => {
+      if (name === 'then') return (done) => done(answer);
+      return (...args) => {
+        if (name === 'insert' || name === 'update') wrote.push([name, Object.keys(args[0]).sort().join(',')]);
+        return chain();
+      };
+    },
+  });
+  const clientFile = require.resolve('./project-chat-out/supabase/client.js');
+  require.cache[clientFile] = { id: clientFile, filename: clientFile, loaded: true, exports: { __esModule: true, isSupabaseConfigured: true, getSupabaseBrowserClient: () => ({ from: () => chain(), rpc: () => chain() }) } };
+  const { createSupabaseChatRepository } = require('./project-chat-out/project-chat/supabase-chat-repository.js');
+  const real = createSupabaseChatRepository();
+  const lineRow = (n) => ({ id: `l${n}`, channel: 'c', project: 'p', author_id: 'a', author_label: 'A', body: `${n}`, reply_to: null, created_at: `2026-01-01T00:00:${String(n).padStart(2, '0')}Z`, edited_at: null });
+  answer = { data: Array.from({ length: 51 }, (_, n) => lineRow(59 - n)), error: null };
+  const paged = await real.lines('c');
+  assert.deepEqual([paged.lines.length, paged.more, paged.lines[0].body, paged.lines.at(-1).body], [50, true, '10', '59']);
+  answer = { data: lineRow(1), error: null };
+  await real.send('c', ' hi ', null);
+  answer = { data: { id: 'x', project: 'p', name: 'side', line: '', position: 2 }, error: null };
+  await real.addChannel('p', { name: 'Side', line: '' });
+  answer = { data: [{ id: 'x' }], error: null };
+  await real.updateChannel('x', { name: 'side', line: '' });
+  await real.edit('l1', 'new');
+  assert.deepEqual(wrote, [['insert', 'body,channel,reply_to'], ['insert', 'line,name,project'], ['update', 'line,name'], ['update', 'body']], 'only what an account may write');
+  answer = { data: [], error: null };
+  await assert.rejects(real.edit('l1', 'x'), /ONLY ITS WRITER/);
+  await assert.rejects(real.remove('l1'), /CAN'T REMOVE/);
+  answer = { data: null, error: { message: 'a project keeps at least one channel' } };
+  await assert.rejects(real.removeChannel('x'), /A PROJECT KEEPS AT LEAST ONE CHANNEL/);
+
+  console.log('ok check-project-chat: who sees and talks, channels, lines, unread, paging, the shelf off and the database store');
 })().catch((error) => {
   console.error(error);
   process.exit(1);

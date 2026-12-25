@@ -10,7 +10,7 @@
 export type ModTargetKind = 'thread' | 'reply' | 'profile_comment' | 'room_line';
 
 /** Where a report can start from: those four, or a message in COMMS (which a moderator can't hide, only read the copied line). */
-export type ReportContextKind = ModTargetKind | 'message';
+export type ReportContextKind = ModTargetKind | 'message' | 'project_line';
 
 export type ReportReason = 'spam' | 'harassment' | 'nasty' | 'other';
 
