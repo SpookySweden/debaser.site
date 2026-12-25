@@ -37,3 +37,9 @@ Bench: `claude/think-swift-ground`, `Temp/swift-ground/`. Read the files there b
 **5. Numbers with the river in it** (ground lane's 3f3f503bb): 11.2 ms at the bank by the list, one in twenty 12.4. Of it land 4.2, pebbles 2.8, tufts 1.9, leaves 1.6, water 1.0.
 
 **Not settled: the dig by four numbers.** Still being proved; leave the upper eight bits of a thing's number free for it.
+
+## 07:51Z: 1.9 ms more for nothing; and shaders made ready ahead
+**1. Pebbles from twice the size on.** Since the ground's skins tell gravel themselves, the smallest pebbles are hardly seen: told from twice the size on, 1,400 to 1,500 of 193,800 cells differ clearly and by eye I can't tell the pictures apart; 11.2 -> 9.3 ms at the bank with the river. From four times on (8.7 ms) gravel bars and bed grow visibly thin: don't.
+How: give the pebbles' program HALF of `uTell`, and ask the list with half of it too. So they still grow in softly by the shaders' own rule (`come`), later; nothing pops. Great stones keep theirs, and the sun's list keeps all.
+**2. Shaders are waited for.** On the bench page, which makes many, the thread stood 17 s at the start waiting for them (`getProgramParameter`). Make them while one is still high up, and ask `KHR_parallel_shader_compile` whether they are ready before you ask anything else of them. How long yours alone take isn't measured.
+**3. All of it alive** (small chip, one picture at a time, river, list, pebbles from twice): standing 10.9 to 12.2 ms, walking 11.2 (one in twenty 13.1), the sun running a day in a minute 10.9 (12.7), walking while digging twenty strokes a second with the sun running 14.8 (17.6). Shadows drawn anew are 3.3 to 4.9 more in their picture. The dig's rightness is still being proved.

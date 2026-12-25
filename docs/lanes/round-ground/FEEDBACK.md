@@ -201,3 +201,12 @@ By the list the bank takes **11.2 ms** (one in twenty 12.4), so there are some *
 3. **Hills mirrored in the water: + 0.3 to 0.8.**
 Together about 12.8, 15.1 when shadows are drawn anew (reckoned). Say what your new skins cost to make: nobody has timed that.
 **A ruler on every measuring page:** a fixed piece of work, timed in turns with yours. The chip slows itself when it isn't pushed (1.16 against 1.7 to 2.1 for the same work); that's likely why pages 3 and 4 differed by twice for the same land.
+
+## 07:51Z: a hitch while walking, found and cured: the river's bed (yours: `bed.ts`, `squares.ts`)
+Walking, one picture in twenty kept the page's thread 39 to 47 ms. Nearly all of it is `lineAt`: every finer piece asks every stretch of river near it for each of its 18,496 samples.
+**The cure, the same land to the last bit:** ask once for a block of 8 by 8 samples which stretches can be the nearest to ANY of them (told from the block's middle, with a bound that never throws a winner away, the order kept), then ask those alone. 232 pieces of a walk, 146 with a bed: 0 of 12.9 million numbers differ; a piece 27.6 -> 7.9 ms, the dearest 68 -> 20.
+**And `unhidden` without new arrays in it:** the same nodes in 400 looks, 0.83 -> 0.20 ms.
+Both together, walking: the land's part of the thread 5.8 -> 4.9 ms, one in twenty 39 -> 16, one in a hundred 78 -> 26.
+Take them over from `claude/think-swift-ground`, `Temp/swift-ground/quick.cjs` (`digBlocks`, `unhiddenLean`); `quick.js` there is the test, bit for bit. 
+**Still dear after that:** a finer piece at 8 ms is half a picture. In the site a helper thread should make them; it is the same land wherever it is made.
+**Next to nothing, but every picture:** with the eye still, the choosing (3 to 4 ms) could be kept as it was; and `land()` asks `meshFor` seven times for every node where once would do. Not tried.
