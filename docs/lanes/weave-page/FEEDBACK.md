@@ -35,3 +35,6 @@ A great step. Depths 2, 3 and 4 stand beside lane C's as the same hand; depth 3 
 2. **Depth 5** dimmer and browner than C's: the ground between the threads black, not brown.
 3. **Depth 1:** the great golden rope; take C's calmer ripples for the block.
 4. **Speed:** 21.5 ms one in twenty, the bar is 18.
+
+## 13:14Z: `inside-heaps-4.png`: the wash is gone
+Strands in the great knots now: a real cure. What is left there: short thick golden crumbs in the very middle, like bits of straw. They should be the ends of threads that run on. Then 2, 3, 4 as they stand.
