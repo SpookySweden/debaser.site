@@ -2,16 +2,17 @@
 const fs = require('node:fs'), path = require('node:path'), W = require('../round-ground/world.cjs'), { need } = require('../round-ground/need.cjs'), { draw } = require('./draw.cjs'), { png } = require('../world-ladder/lib.cjs'), { wayOf, frameAt } = require('../round-ground/hour.cjs');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }, OUT = path.join(__dirname, 'out', 'posts'), D = Math.PI / 180; fs.mkdirSync(OUT, { recursive: true });
 /** Height over the ground, how far down one looks, whether one stands back so that the place is in the middle; and the way of drawing. */
+const DAY = { clear: 60000, high: 6000, ink: [168, 190, 218], zenith: [58, 96, 168] }, HAZE = { clear: 9000, high: 900, ink: [186, 200, 216], zenith: [70, 112, 178] };
 const POSTS = {
-  ball: { up: 1.45 * 6371000, pitch: -80, back: false, v: { way: 'ball', woods: false, shadows: false, steeper: 1.6, broad: 4, riverLeast: 40, dark: 0.66, light: 1.16, shelf: 420 } },
-  map: { up: 1100000, pitch: -52, back: true, v: { way: 'map', woods: false, shadows: false, steeper: 1.3, broad: 3, riverLeast: 26, lines: 1000, dark: 0.68, light: 1.16, shelf: 320 } },
-  air: { up: 220000, pitch: -33, back: true, v: { way: 'map', woods: false, shadows: true, steeper: 1.15, broad: 3, riverLeast: 26, lines: 500, shelf: 260 } },
-  country: { up: 16000, pitch: -24, back: true, v: { way: 'country', woods: true, sheet: 22, shadows: true, facet: 9, steps: 6, riverLeast: 26, banks: 1.2, sheets: 7 } },
-  weather: { up: 4200, pitch: -20, back: true, v: { way: 'country', woods: true, crowns: 5, shadows: true, facet: 8, steps: 6, riverLeast: 26, banks: 1.4, sheets: 7 } },
-  valley: { up: 420, pitch: -13, back: true, v: { way: 'valley', woods: true, crowns: 6, shadows: true, broad: 2.5, steps: 7, riverLeast: 26, banks: 2, sheets: 9 } },
-  crowns: { up: 45, pitch: -9, back: false, v: { way: 'valley', woods: true, crowns: 6, shadows: true, broad: 2.5, steps: 8, riverLeast: 26, banks: 3, sheets: 9 } },
+  ball: { up: 1.9 * 6371000, pitch: -89.9, back: false, v: { way: 'ball', woods: false, shadows: false, steeper: 1.6, broad: 4, riverLeast: 40, dark: 0.66, light: 1.16, shelf: 420, clouds: { base: 9000, thick: 9000, cover: 0.36, heap: 260000, system: 2600000, wide: 1.5 } } },
+  map: { up: 1100000, pitch: -52, back: true, v: { way: 'map', woods: false, shadows: false, steeper: 1.3, broad: 3, riverLeast: 26, lines: 1000, lineRoom: 5, dark: 0.68, light: 1.16, shelf: 320 } },
+  air: { up: 220000, pitch: -33, back: true, v: { way: 'map', woods: false, shadows: true, steeper: 1.15, broad: 3, riverLeast: 26, lines: 700, lineRoom: 5, shelf: 260, clouds: { base: 5000, thick: 5000, cover: 0.34, heap: 60000, system: 900000 } } },
+  country: { up: 14000, pitch: -21, back: true, v: { way: 'country', woods: true, sheet: 26, shadows: true, facet: 10, steps: 5, riverLeast: 40, sheets: 8, opens: true, beds: 60, air: DAY } },
+  weather: { up: 3600, pitch: -15, back: true, v: { way: 'country', woods: true, crowns: 4, shadows: true, facet: 9, steps: 5, riverLeast: 40, banks: 1.2, sheets: 8, opens: true, beds: 40, air: DAY, clouds: { base: 2100, thick: 900, cover: 0.42, heap: 3600, system: 60000, wide: 0.6 } } },
+  valley: { up: 330, pitch: -10, back: true, v: { way: 'valley', woods: true, crowns: 6, shadows: true, broad: 2.5, steps: 7, riverLeast: 40, banks: 2, sheets: 10, opens: true, beds: 12, air: HAZE } },
+  crowns: { up: 40, pitch: -8, back: false, v: { way: 'valley', woods: true, crowns: 6, shadows: true, broad: 2.5, steps: 8, riverLeast: 60, banks: 3, sheets: 10, opens: true, beds: 9, air: HAZE } },
 };
-const SUN = { left: +opt('left', 72), high: +opt('high', 24) };
+const SUN = { left: +opt('left', 60), high: +opt('high', 15) };
 function view(C, q, name, more = {}) { const p = { ...POSTS[name], ...(more.up ? { up: more.up } : {}), ...(more.pitch ? { pitch: more.pitch } : {}) }, pitch = p.pitch * D, eye = C.eyeAt(q.at, q.height, p.up, q.yaw + (more.turn ?? 0) * D, pitch, more.wide ?? 74, 600, 323, p.back ? p.up / Math.tan(-pitch) : 0), [e, n, u] = frameAt(q.at), w = wayOf(90 - q.yaw / D - SUN.left, SUN.high), sun = [0, 1, 2].map((c) => w[0] * e[c] + w[1] * n[c] + w[2] * u[c]); return { ...p.v, ...more, eye, sun, sunUp: Math.sin(SUN.high * D), name }; }
 module.exports = { POSTS, view, SUN };
 if (require.main === module) (async () => {
