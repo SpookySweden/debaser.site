@@ -16,7 +16,7 @@ static float same[IDS * EACH * OF];
 static F ways[24 * 24 + 2], num[64], at[MEALS], dx[MEALS], dy[MEALS], beam[MEALS], lean[MEALS * 2], manys[MEALS], stays1[MEALS], sizes[MEALS]; /* (the last three: how many stars, how many of them stay, how big it was) */
 static int who[MEALS];
 /* What comes back: place, how far toward us, light, heat, how pressed; which galaxy (its place in the list), which star, which of its inks (3: one to be thrown out, since `ox`). */
-#define OUT (MEALS * EACH * 8) /* (each star may be a stroke of five, and be seen a second time: the arc under the disc) */
+#define OUT (MEALS * EACH * 8) /* (each star may be a stroke of five) */
 static F ox[OUT], oy[OUT];
 static float oz[OUT];
 static F ol[OUT];
@@ -80,8 +80,6 @@ PUT("stars") int stars(int n, int off) {
   N(room, 17); N(away, 18); N(glow, 19); N(broad, 20); N(wide, 21); N(high, 22);
   /* RING, BEND, BEAM */
   N(RR, 23); N(UN, 24); N(IN, 25); N(TURN, 26); N(LIFE, 27); N(LONG, 28); N(LAG, 29); N(THICK, 30); N(B2, 31); N(HALF, 32); N(beamed, 33); N(flat, 34);
-  /* ARC */
-  N(clear, 35); N(faint, 36); N(some, 37);
   /* SMALL */
   N(share, 38); N(small, 39); N(dim, 40); N(sone, 41); N(stwo, 42); N(leastStroke, 43);
   const F turn3 = RR * root(RR), brief = 1.1 * TURN, p1 = root(IN), outer = RR + UN;
@@ -180,36 +178,22 @@ PUT("stars") int stars(int n, int off) {
       x = a * fax + b * fbx + (px * keep) / r - lift * fbx * 0.4 + hx * (1 - on);
       y = a * fay + b * fby + (py * keep) / r + lift + hy * (1 - on);
       z = a * faz + b * fbz;
-      F under = 0, ux = 0, uy = 0;
       if (z < 0) {
         const F beta = most(1e-4, root(x * x + y * y));
         const F deep = root(beta * beta + 4 * (B2 * (-z / (-z + HALF))));
-        const F other = (beta - deep) / 2;
-        if (e == 0 && own >= 1 && other < -clear) {
-          const F v = (F)from[4] * 97, lot = v - __builtin_floor(v);
-          under = !body && lot < some ? faint * soft((-other - clear) * 12) : 0;
-          ux = (x * other) / beta; uy = (y * other) / beta;
-        }
         const F far = (beta + deep) / 2 / beta;
         x *= far; y *= far;
       }
       x *= 1 + (room - 1) * on; y *= 1 + (room - 1) * on;
       const F X = x0 + x * r, Y = y0 + y * r;
-      const int here = !(wide > 0 && (X < 0 || Y < 0 || X >= wide || Y >= high));
-      if (!here && !(under > 0)) continue;
+      if (wide > 0 && (X < 0 || Y < 0 || X >= wide || Y >= high)) continue;
       const F toward = -(-s * (c0 * faz + s0 * fbz) + c * (c0 * fbz - s0 * faz));
-      const F side = 0.5 - 0.5 * toward;
       light *= least2(1, many - q);
       const F glows = hot > 0 ? hot * glow * (1.08 - 0.2 * toward) : 0;
       light *= 1 + on * on * on * ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
       if (!(light > 0.03)) continue;
 #define LAID(px, py, pl) { ox[out] = px; oy[out] = py; oz[out] = (float)z; ol[out] = pl; oh[out] = glows; op[out] = hot; om[out] = m; oq[out] = q; ok[out] = l1 < 0.22 ? 0 : l3 < 0.55 ? 1 : 2; out += 1; }
-      if (here) LAID(X, Y, light)
-      const F lit = light;
-      if (under > 0) {
-        const F UX = x0 + ux * r, UY = y0 + uy * r;
-        if (!(wide > 0 && (UX < 0 || UY < 0 || UX >= wide || UY >= high))) LAID(UX, UY, lit * under * side * side)
-      }
+      LAID(X, Y, light)
       }
     }
   }

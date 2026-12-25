@@ -1,4 +1,4 @@
-import { ARC, arcLight, BEAM, BEND, cosTurn, faintest, glowOf, heated, luck, putDot, RING, roomAt, SAME, sameInto, shareAt, sinTurn, SMALL, smallness, strokeOne, strokeTwo, LEAST_STROKE, PIECES, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
+import { BEAM, BEND, cosTurn, faintest, glowOf, heated, innerAt, luck, putDot, RING, roomAt, SAME, sameInto, shareAt, sinTurn, SMALL, smallness, strokeOne, strokeTwo, LEAST_STROKE, PIECES, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
 import { HOLE_STARS } from './one-hole-kernel';
 
 /**
@@ -55,13 +55,13 @@ export function begin(of: Hole, like: Meal, at: number, seconds: number, w: numb
   const feast = of.feast ?? 0.7;
   k.num.set([of.x, of.y, r, p.ax, p.ay, p.az, p.bx, p.by, p.bz, (of.hx ?? 0) / r, (of.hy ?? 0) / r, at, like.fall, seconds, like.size, like.stars, stay,
     roomAt(r), Math.max(RING.away, faintest(r)), glowOf(feast), widthOf(feast), of.pull != null && of.still !== true ? 0 : w, h,
-    RING.ring, RING.uneven, RING.inner, RING.turn, RING.life, RING.longer, RING.lag, RING.thick, BEND.ring * BEND.ring, BEND.half, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, ARC.clear, arcLight(r), ARC.some, shareAt(r), smallness(r), SMALL.dim, strokeOne(r), strokeTwo(r), LEAST_STROKE, 0, 0, 0, 0, PIECES.share, PIECES.many, PIECES.off, Math.sqrt(PIECES.lives), PIECES.apart]);
+    RING.ring, RING.uneven, innerAt(r), RING.turn, RING.life, RING.longer, RING.lag, RING.thick, BEND.ring * BEND.ring, BEND.half, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, 0, 0, 0, shareAt(r), smallness(r), SMALL.dim, strokeOne(r), strokeTwo(r), LEAST_STROKE, 0, 0, 0, 0, PIECES.share, PIECES.many, PIECES.off, Math.sqrt(PIECES.lives), PIECES.apart]);
   return true;
 }
 /** One more galaxy: `many` stars, of which `stay` stay in the ring; `size` cells big as it began to fall. */
 export function add(id: number, at: number, dx: number, dy: number, beam: number, many: number, stay: number, size: number): void {
   const k = room as Room;
-  // (Each may be a stroke of five and be seen a second time.)
+  // (Each may be a stroke of five.)
   const takes = 6 * (Math.ceil(Math.max(many, stay)) + 1);
   if (used + takes > MANY * SAME.each * 8) lay();
   used += takes;

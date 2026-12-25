@@ -85,6 +85,8 @@ export type Ones = { ask: HolesAsk; shown: Shown[]; bents: Behinds; darks: Dark[
 const DRAWS = 5.5;
 /** The edge comes on so many half widths of a hole while that goes in by about two. */
 const SLOWER = 8;
+/** From when to when, against the moment the edge is at a hole (minutes of an hour), what stands behind the hole comes back to its place: over two seconds in a cycle of ten minutes. */
+export const LETS_GO = { before: 0.17, after: 0.06 };
 const inTo = (free: number): number => (free >= 1 ? free : 1 - (2.1 * (1 - free)) / (1 + SLOWER));
 export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, given: HolesAsk, zoom: number): Ones {
   const { s, t, edge, at, down, f, side } = now;
@@ -93,7 +95,7 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
   const [darks, marks]: [Dark[], Mark[]] = [[], []];
   const real = (x: number): number => (side === 1 ? x : w - x);
   const held = (body: Body, place: { x: number; y: number }, r: number): ReturnType<NonNullable<HolesAsk['edge']>> => {
-    if (!(edge > 0.2)) return { ...place, r, near: 0, pull: undefined, still: true, shown: 1 };
+    if (!(edge > 0.2)) return { ...place, r, near: 0, bend: 1, pull: undefined, still: true, shown: 1 };
     const X = farOf(cycle, body, f);
     const since = (t - massDate(X)) / minute;
     // Where it is against the edge, in its own half widths, and nothing else, says how far in it is: so it never leaps to it. (Once they touch it goes in
@@ -106,6 +108,8 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
     // (Where it went in, it stays: it goes no farther along the edge.)
     const y = since >= 0 ? bodyAt(cycle, body, WIDTH.turn + massDate(X), true, null, true).y * s + down : place.y;
     const near = soft((2.6 - middle) / 1.6);
+    // (What it bends it lets go of by the clock, not by how near the edge is: that comes on in a fifth of a second. `LETS_GO`.)
+    const bend = 1 - soft((since + LETS_GO.before) / (LETS_GO.before + LETS_GO.after));
     darks.push({ x, y, r, k: body.lead, near, u, meal: 0 });
     const drawn = soft((DRAWS - middle) / (DRAWS - 1.4));
     const gone = 1 - soft(u * 1.15);
@@ -123,7 +127,7 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
       const over = drew + ex - (line.length === h ? line[row] : ex);
       return (1 - drawn + drawn * softly(over / (1.1 * r))) * gone * (over > 0 ? 1 : 0);
     };
-    return { x: real(x), y, r, near, pull, still: drawn <= 0, shown: 1 };
+    return { x: real(x), y, r, near, bend, pull, still: drawn <= 0, shown: 1 };
   };
   const ask: HolesAsk = { ...given, near: false, w, h, f, s, flat: GREAT, ws: 0, hs: 0, cell: (x, y) => ({ x: real(x * s + at), y: y * s + down }), edge: held };
   const shown = shownNow(cycle, ask);

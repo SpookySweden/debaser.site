@@ -5,6 +5,7 @@ import { EDGE, edged, MARK_INK } from './map-marks';
 import { LETTER, wordCells, wordWidth } from './map-words';
 import { KIND_IDS, patchIndexOf, PLACE_IDS, placesOf } from './places';
 import { H, W } from './rails';
+import { massAt } from './drawing-in';
 import { mapSpread } from './drawing-out';
 import { wayOn } from './sheet';
 import { lyWords } from './readout';
@@ -232,6 +233,8 @@ function clearOfLine(box: Rect, way: { x: number; y: number; ux: number; uy: num
 
 /** Drawn over the web (`map-marks.ts` `drawMapMarks`), each cell with a dark edge where the ground is bright. */
 export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number): void {
+  // (While the map is drawn out into the dark the lit ones pass through the picture by themselves: a name came up for three pictures and was gone.)
+  if (massAt(state.cycle.n, state.rails.f)) return;
   const way = lightWay(state, env, cell);
   if (way === null) return;
   const { w, h } = env;

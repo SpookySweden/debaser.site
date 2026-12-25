@@ -1,12 +1,14 @@
 /**
- * ONE BLACK HOLE, the carry-on (docs/lanes/one-hole/FEEDBACK.md, 25 December): the ring's pieces, the arc under the disc, the great dark that grows, and THE BLOCK. Universe 456, by the site's own code:
+ * ONE BLACK HOLE, the carry-on (docs/lanes/one-hole/FEEDBACK.md, 25 December): the ring's pieces, small rings, the great dark that grows, and THE BLOCK. Universe 456, by the site's own code:
  *   TURNS: the ring is SEEN to turn: what moves in its light, against its light, is well over what it was before the pieces (0.27 at 60 cells; at 18 it was 0.37, but that was single dots blinking), and it is as full;
  *   SMALL: at 6 and 18 cells a ring has light all round it at every moment (36 parts: 80 and 90 in 100), and is quiet: far fewer of its lit cells come or go in one picture than single dots had (36 and 66 in 100);
  *   PIECES: a piece that comes in and one that ends: no galaxy's light changes by more than a set share of its most from one picture to the next (30 a second);
- *   ARC: under the disc, weaker than the ring, with gaps; and it does not go at once as its hole is taken by another or by the dark;
  *   GROWS: from 48:00 to 50:36 the edge never goes back on the picture, never leaps, and there is no corner where the view goes over to it;
  *   THE WAY: at 49:36 and 50:12, in the resting view and the whole one, galaxies are on the picture in each fifth of the band, the gold one too;
  *   ONE STAGE: the same galaxy is at the same stage at the same moment in both views;
+ *   LETS GO: what a hole bends comes back to its place over more than a second as the dark takes the hole, never at once;
+ *   NECK: where a hole goes in the dark swells out round, with no ruled piece (no more than 30 rows one above the other at 49:36, resting);
+ *   NO NAME: while the map is drawn out no name comes up by itself;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole-dark.cjs
  */
@@ -19,14 +21,15 @@ const PLANTS = {
   'single dots again': ['one-hole.ts', 'const LEAST_STROKE = 0.12', 'const LEAST_STROKE = 9', /SMALL/],
   'as few as there were': ['one-hole.ts', 'strokes: 0.45, always: 100', 'strokes: 0.9, always: 10', /SMALL/],
   'gone at once': ['one-hole.ts', 'light = soft((life - age) / (0.1 * life));', 'light = 1;', /PIECES/],
-  'the arc at once': ['one-hole.ts', '? ARC.light * soft', '&& Math.floor(r * 8) % 2 === 0 ? ARC.light * soft', /ARC/, 'one-hole.ts', 'lot < ARC.some ? arcLight(r) * soft(', 'lot < ARC.some && (Math.floor(r * 20) & 1) === 0 ? arcLight(r) * soft('],
   'the edge is held': ['drawing-out.ts', 'to: 0.425', 'to: 0.2', /GROWS/],
   'the band as it was': ['mass-holes.ts', 'wide: BAND_OUT.wide * c01', 'wide: 0.9 * BAND_OUT.wide * edge * c01', /THE WAY/],
   'a band for each view': ['mass-holes.ts', 'wide: BAND_OUT.wide * c01', 'wide: (300 / s) * BAND_OUT.wide * c01', /ONE STAGE/],
+  'the bend by nearness': ['mass-holes.ts', 'const bend = 1 - soft((since + LETS_GO.before) / (LETS_GO.before + LETS_GO.after));', 'const bend = 1 - 0.8 * near;', /LETS GO/],
+  'the neck cut off': ['mass-draw.ts', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells)', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1)', /NECK/],
+  'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;', '', /NO NAME/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-PLANTS['the arc at once'].splice(0, 3, ...PLANTS['the arc at once'].splice(4, 3));
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'ARC', 'GROWS', 'THE WAY', 'ONE STAGE', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -143,49 +146,6 @@ claim('PIECES: they come and end little by little', () => {
   return `at the most ${(worst * 100).toFixed(1)} in 100 of a galaxy's light in one picture (a second for all of it: 3.3), ${meals.length} heavy ones from their first to their last`;
 });
 
-claim('ARC: weaker than the ring, with gaps, and never gone at once', () => {
-  const plane = O.planeOf(11);
-  const all = (hole, meals, t) => { const dots = ring(hole, meals, t); let sum = 0; for (let n = 0; n < dots.n; n += 1) sum += dots.light[n]; return sum; };
-  const arcOf = (hole, meals, t) => { const with_ = all(hole, meals, t); const some = O.ARC.some; O.ARC.some = 0; const without = all(hole, meals, t); O.ARC.some = some; return [with_ - without, without]; };
-  const meals = steady(30, 200);
-  const [arc, own] = arcOf({ x: 0, y: 0, r: 30, plane }, meals, 3);
-  assert.ok(arc > own * 0.0005 && arc < own * 0.1, `its light is ${(arc / own).toFixed(4)} of the ring's`);
-  // As two become one, from their first round to the one they are; and drawn into the dark.
-  const [a, b] = [{ x: 0, y: 0, r: 30, plane }, { x: 100, y: 14, r: 22, plane: O.planeOf(5) }];
-  let [was, worst] = [null, 0];
-  for (let left = O.MEET_HOLES.circle; left > -4.4; left -= 1 / 30) {
-    const met = O.meet({ a, b, whole: 37, left, pace: 1 }, 100, 14);
-    const [is] = arcOf(met.a, meals, 3 - left);
-    if (was !== null) worst = Math.max(worst, Math.abs(is - was) / arc);
-    was = is;
-  }
-  assert.ok(worst < 0.15, `as two become one ${(worst * 100).toFixed(0)} in 100 of it in one picture`);
-  let dark = 0;
-  was = null;
-  const cycle = R.makeCycle(0, N, { detail: 'low' });
-  const [w, h] = [480, 270];
-  const f0 = 47.9 / 60;
-  let id = -1;
-  for (let k = 0; k < 90; k += 1) {
-    const f = f0 + k / 30 / 600;
-    const now = X.nowOf(cycle, f, w, { s: w, ox: 0, oy: -15 });
-    const ones = X.onesOf(cycle, now, w, h, { w, h, f, minutes: 10, ground: 0xff000000, s: w, flat: null, disc: (mass) => X.greatDark(mass) * w, grown: null, ink: () => 0xffc0c0ff, size: () => 0.6, one: () => false, ws: 0, hs: 0, cell: null }, 1);
-    X.layLineOf(now, h, ones.darks, ones.marks);
-    // (The largest that the edge is about to have.)
-    if (id < 0) id = ones.shown.filter((s) => s.near > 0.05 && s.rings.length === 1).sort((p, q) => q.discs[0].r - p.discs[0].r)[0]?.id ?? -1;
-    const one = ones.shown.find((s) => s.id === id);
-    if (one === undefined) { if (was !== null) dark = Math.max(dark, was / arc); break; }
-    const { hole } = one.rings[0];
-    const mine = steady(hole.r, 60).map((m) => ({ ...m, at: m.at - 3 }));
-    const [is] = arcOf({ ...hole }, mine, k / 30);
-    if (was !== null) dark = Math.max(dark, Math.abs(is - was) / arc);
-    was = is;
-  }
-  assert.ok(id >= 0, 'one that goes in is found');
-  assert.ok(dark < 0.1, `as the dark takes it ${(dark * 100).toFixed(0)} in 100 in one picture`);
-  return `${(arc / own * 100).toFixed(1)} in 100 of the ring's light; at the most ${(worst * 100).toFixed(1)} in 100 of it in one picture as two become one, ${(dark * 100).toFixed(1)} as the dark takes it`;
-});
-
 claim('GROWS: the dark only ever grows on the picture', () => {
   const at = (m) => 0.5 + D.massEdge((m - TURN) / 60) - V.massMiddle((m - TURN) / 60);
   const step = 1 / 300;
@@ -238,6 +198,70 @@ claim('ONE STAGE: in both views at once', () => {
     for (let r = a.edge; r < a.edge + 0.25; r += 0.01) { assert.ok(Math.abs(X.through(a, r) - X.through(b, r)) < 1e-12, `${clock(m)}: ${X.through(a, r).toFixed(2)} and ${X.through(b, r).toFixed(2)} of the way`); n += 1; }
   }
   return `${n} places alike`;
+});
+
+claim('LETS GO: the bend goes little by little', () => {
+  const cycle = R.makeCycle(0, N, { detail: 'low' });
+  const [w, h] = [600, 323];
+  let [worst, when, going, last] = [0, 0, 0, new Map()];
+  for (let m = 47.6; m < 50.55; m += 1 / 300) {
+    const f = m / 60;
+    const now = X.nowOf(cycle, f, w, lies(VIEWS.whole));
+    const { shown } = X.onesOf(cycle, now, w, h, { w, h, f, minutes: 10, ground: 0xff000000, s: w, flat: null, disc: (mass) => X.greatDark(mass) * w, grown: null, ink: () => 0xffc0c0ff, size: () => 0.6, one: () => false, ws: 0, hs: 0, cell: null }, 1);
+    const is = new Map(shown.filter((s) => s.rings.length === 1 && s.discs[0].r > 5).map((s) => [s.id, { bend: s.lenses[0].r / s.discs[0].r, near: s.near, y: s.discs[0].y }]));
+    for (const [id, was] of last) {
+      const one = is.get(id);
+      // (Off the picture, or one with another from now on: another matter.)
+      if (was.y < -60 || was.y > h + 60 || (one === undefined && was.near < 0.5)) continue;
+      const d = Math.abs((one?.bend ?? 0) - was.bend) / 1.1;
+      if (one !== undefined && one.near > 0) going += 1;
+      if (d > worst) [worst, when] = [d, m];
+    }
+    last = is;
+  }
+  assert.ok(going > 300, `${going} pictures of holes going in`);
+  assert.ok(worst < 1 / 30, `${(worst * 100).toFixed(1)} in 100 of a hole's bend in one picture at ${clock(when)}`);
+  return `at the most ${(worst * 100).toFixed(1)} in 100 of a hole's bend in one picture (a second for all of it: 3.3)`;
+});
+
+/** A picture of the ending by the site's own engine; `z`: how near (1: the resting view). */
+function picture(m, z) {
+  const [w, h] = [480, 270];
+  const env = { w, h, pointer: null, solids: [], random: random(7), ground: e.lib('theme.ts').themeGround('signal', true) };
+  const values = e.values({ minutes: 10 });
+  const px = new Uint32Array(w * h);
+  e.clock.now = e.moment(N, m / 60, 10);
+  const state = e.V.surveyEngine.init(env, values);
+  const { root } = state.cosmos;
+  root.cam = { x: 0.5, y: 0.25, z, lift: 0 };
+  root.camTo = { ...root.cam };
+  root.roamed = true;
+  const go = (at) => { e.clock.now = e.moment(N, at / 60, 10); e.V.surveyEngine.step(state, values, env); px.fill(0); e.V.surveyEngine.render(state, values, px, e.palette, env); };
+  go(m);
+  return { state, px, w, h, env, values, go };
+}
+claim('NECK: the dark swells out round to a hole that goes in', () => {
+  const { px, w, h } = picture(49.6, 1);
+  const edge = Array.from({ length: h }, (_, y) => { let x = 0; while (x < w && px[y * w + x] === 0xff000000) x += 1; return x; });
+  let [most, run, at] = [0, 1, 0];
+  for (let y = 1; y < h; y += 1) { run = edge[y] === edge[y - 1] && edge[y] > 0 && edge[y] < w ? run + 1 : 1; if (run > most) [most, at] = [run, y]; }
+  assert.ok(edge.some((x) => x > 10), 'the dark is on the picture');
+  assert.ok(most <= 30, `${most} rows one above the other, down to row ${at}`);
+  return `at the most ${most} rows one above the other`;
+});
+
+claim('NO NAME: none comes up by itself in the ending', () => {
+  const it = picture(47, 1);
+  const { drawLightWay } = e.lib('cyclical/light-way.ts');
+  let pictures = 0;
+  for (let m = 49.1; m < 49.25; m += 1 / 300) {
+    it.go(m);
+    const blank = new Uint32Array(it.w * it.h);
+    drawLightWay(it.state.cosmos, blank, e.palette, it.env, 4, 0xff000000);
+    assert.ok(blank.every((p) => p === 0), `a name at ${clock(m)}`);
+    pictures += 1;
+  }
+  return `${pictures} pictures round 49:11, where one flashed up`;
 });
 
 claim('BLOCK: the same date at every depth', () => {

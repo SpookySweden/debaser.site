@@ -41,7 +41,7 @@ const PLANTS = {
   'a full ring for all': ['one-hole-map.ts', '/ (taken + STARS.few)', '/ Math.max(1, taken)', /FED/],
   'one side only': ['one-hole.ts', 'if (bright < 0.05) continue;', 'continue;', /BEHIND/],
   'light made out of nothing': ['one-hole.ts', 'if (part < 1 && luck(x, y, 71) >= part) return NOTHING;', '', /CIRCLE/],
-  'as hot everywhere': ['one-hole.ts', 'hot = c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - RING.inner))', 'hot = c01(0.9)', /HEAT/],
+  'as hot everywhere': ['one-hole.ts', 'hot = c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - inner))', 'hot = c01(0.9)', /HEAT/],
   'the short way goes wrong': ['one-hole.ts', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5];\n    const p0', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5] * 0.999;\n    const p0', /SHORT WAY/],
   'all rings alike': ['one-hole-map.ts', 'return v * Math.sqrt(v);', 'return 0.7;', /DIFFER/],
   'an even arc': ['one-hole.ts', 'if (steps > 6 && luck(k, steps, Math.floor(hole.r * 4) + 83) < end * 0.7) continue;', '', /BEHIND/],

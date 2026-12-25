@@ -570,9 +570,7 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
   const bends = darks.filter((d) => d.u < 0.5 && d.r >= 1);
   if (ones !== null) {
     for (const one of ones.shown) for (const d of one.discs) clear(d.x, d.y, d.r + 0.7, (i) => (pixels[i] = 0));
-    // (Going into the dark, it bends less and less that is its own.)
-    const bend = ones.shown.map((one) => (one.near > 0 ? { ...one, lenses: one.lenses.map((l) => ({ ...l, r: l.r * (1 - 0.8 * one.near) })) } : one));
-    bendRound(pixels, ones.ask, bend);
+    bendRound(pixels, ones.ask, ones.shown);
     layBehinds(pixels, ones.ask, ones.bents);
   } else if (GREAT_DARK.bend > 0) {
     for (const d of bends) round(d, d.r + 0.7, (i) => (pixels[i] = 0));
@@ -583,7 +581,9 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
   if (ones === null) for (const d of darks) if (d.near === 0) round(d, d.r, (i) => (pixels[i] = BLACK));
   if (there) for (let y = 0; y < h; y += 1) {
     const row = darks.filter((d) => d.near > 0 && Math.abs(y + 0.5 - d.y) < d.r * 2.2 + 8);
-    const to = Math.min(w, Math.ceil(Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1));
+    // (As far as the neck can swell: a quarter of its width past the hole's own rim, for each of them.)
+    const swells = row.reduce((sum, d) => sum + Math.max(2, d.r * 0.9 * d.near) / 4, 0);
+    const to = Math.min(w, Math.ceil(Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells));
     // (Up to its edge it is all black; beyond, only a hole near by reaches into the picture.)
     const dark = Math.max(0, Math.min(w, Math.floor(line[y] + 0.5)));
     pixels.fill(BLACK, y * w + (now.side === 1 ? 0 : w - dark), y * w + (now.side === 1 ? dark : w));

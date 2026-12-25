@@ -324,14 +324,14 @@ export type HolesAsk = {
   /** Galaxies are near enough to have a shape: one gives way to its own stars little by little (`TAKES`). */
   near?: boolean;
   /** The edge of the dark's hold on a body: where it is drawn and how it is pulled (`mass-draw.ts`). Null: it is not to be drawn. */
-  edge?: (body: Body, at: { x: number; y: number }, r: number) => { x: number; y: number; r: number; near: number; pull: Hole['pull']; still: boolean; shown: number } | null;
+  edge?: (body: Body, at: { x: number; y: number }, r: number) => { x: number; y: number; r: number; near: number; bend: number; pull: Hole['pull']; still: boolean; shown: number } | null;
 };
 /** One hole on the picture, or two becoming one: its rings (with whose galaxies are in each), its discs, what bends. */
 export type Shown = { id: number; mass: number; rings: { hole: Hole; body: Body }[]; discs: Disc[]; neck: number; lenses: Lens[]; near: number };
 
 const WHITE = pixel(255, 255, 255);
 /** (A small hole's bend reaches farther for its size too, by half as much as its ring stands farther out.) */
-const lensOf = ({ x, y, r }: Lens): Lens => ({ x, y, r: r * (r > 0 ? 0.45 + 0.55 * roomAt(r) : 1) });
+const lensOf = ({ x, y, r }: Lens, bend = 1): Lens => ({ x, y, r: bend * r * (r > 0 ? 0.45 + 0.55 * roomAt(r) : 1) });
 /** What was asked last, and what there was: for the check. */
 export const LAST = { ask: null as HolesAsk | null, shown: [] as Shown[] };
 /** Every hole of the picture now. */
@@ -339,27 +339,27 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
   const { f, flat } = ask;
   const all = f < MEET_FROM ? aloneOf(cycle) : bodiesOf(cycle, flat);
   const out: Shown[] = [];
-  const one = (body: Body): { hole: Hole; at: BodyAt; near: number } | null => {
+  const one = (body: Body): { hole: Hole; at: BodyAt; near: number; bend: number } | null => {
     const at = bodyAt(cycle, body, f, flat !== null, ask.grown);
     let r = ask.disc(at.mass, at.grown);
     if (!(r > 0) || !(holesAt(cycle, f, flat !== null).mass[body.lead] > 0)) return null;
     let place = ask.cell(at.x, at.y);
-    let near = 0;
+    let [near, bend] = [0, 1];
     const hole: Hole = { x: 0, y: 0, r, plane: body.plane };
     if (ask.edge !== undefined) {
       const held = ask.edge(body, place, r);
       if (held === null) return null;
       place = held;
-      ({ near, r } = held);
+      ({ near, bend, r } = held);
       Object.assign(hole, { r, pull: held.pull, still: held.still, shown: held.shown });
     }
     Object.assign(hole, { x: place.x, y: place.y });
-    return { hole, at, near };
+    return { hole, at, near, bend };
   };
   for (const body of all.bodies) {
     if (!(f >= body.from && f < body.to)) continue;
     const it = one(body);
-    if (it !== null) out.push({ id: body.id, mass: it.at.mass, rings: [{ hole: it.hole, body }], discs: [discAt(it.hole.x, it.hole.y, it.hole.r)], neck: 0, lenses: [lensOf(it.hole)], near: it.near });
+    if (it !== null) out.push({ id: body.id, mass: it.at.mass, rings: [{ hole: it.hole, body }], discs: [discAt(it.hole.x, it.hole.y, it.hole.r)], neck: 0, lenses: [lensOf(it.hole, it.bend)], near: it.near });
   }
   for (const union of all.unions) {
     if (!(f >= union.at && f < union.at + MEETS)) continue;
@@ -367,14 +367,14 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
     // (One of a pair just born may not be there to see yet: the other goes on alone.)
     if (a === null || b === null) {
       const [it, body] = a !== null ? [a, union.a] : [b, union.b];
-      if (it !== null) out.push({ id: union.whole.id, mass: it.at.mass, rings: [{ hole: it.hole, body }], discs: [discAt(it.hole.x, it.hole.y, it.hole.r)], neck: 0, lenses: [lensOf(it.hole)], near: it.near });
+      if (it !== null) out.push({ id: union.whole.id, mass: it.at.mass, rings: [{ hole: it.hole, body }], discs: [discAt(it.hole.x, it.hole.y, it.hole.r)], neck: 0, lenses: [lensOf(it.hole, it.bend)], near: it.near });
       continue;
     }
     const mass = a.at.mass + b.at.mass;
     const share = b.at.mass / mass;
     const [g0, g1] = [ask.cell(0, 0), ask.cell(union.gx, union.gy)];
     const met = meet({ a: a.hole, b: b.hole, whole: ask.disc(mass, a.at.grown * (1 - share) + b.at.grown * share), left: (CIRCLES - (f - union.at)) * 600, pace: 1, share }, g1.x - g0.x, g1.y - g0.y);
-    out.push({ id: union.whole.id, mass, rings: [{ hole: met.a, body: union.a }, { hole: met.b, body: union.b }], discs: met.discs, neck: met.neck, lenses: met.lenses.map(lensOf), near: Math.max(a.near, b.near) });
+    out.push({ id: union.whole.id, mass, rings: [{ hole: met.a, body: union.a }, { hole: met.b, body: union.b }], discs: met.discs, neck: met.neck, lenses: met.lenses.map((l) => lensOf(l, Math.min(a.bend, b.bend))), near: Math.max(a.near, b.near) });
   }
   Object.assign(LAST, { ask, shown: out });
   return out;
