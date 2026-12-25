@@ -243,6 +243,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         // FLY THE LAND: its line in the corner (made here, and only once it has something to say).
         if (reply.type === 'land') {
           landLine(reply.words);
+          // (OMEGA's words are of the picture's hour, not of the clock on the wall.)
+          setPictureAt(reply.by === 0 ? null : Date.now() + reply.by);
           return;
         }
         // The hover label's answer (CYCLICAL OMEGA): kept only if the pointer has not moved since it was asked. Not a step's reply.
@@ -691,6 +693,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('keydown', releaseAnywhere, { capture: true });
       window.removeEventListener('resize', build);
       setBackdropMeters([]);
+      if (line !== null) setPictureAt(null);
       line?.remove();
       if (engine.probe !== undefined) setProbe(null);
       if (engine.card !== undefined) setBackdropCard(null);

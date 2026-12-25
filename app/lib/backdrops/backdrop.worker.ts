@@ -56,7 +56,7 @@ export type FromBackdropThread =
   | { type: 'picture'; blob: Blob }
   | { type: 'probed'; id: number; text: string | null }
   /** FLY THE LAND's line for the corner. */
-  | { type: 'land'; words: string };
+  | { type: 'land'; words: string; by: number };
 
 // TERRAIN BAKE2: in a real worker, the terrain's bake helpers (two more threads) are registered; a Node check has no WorkerGlobalScope.
 if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot').catch(() => {}); // (a chunk that fails to load: the terrain bakes alone, as it always did)
@@ -147,7 +147,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
-      if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
+      if (message.land !== undefined) sendForLand(message.land, (words, by) => say({ type: 'land', words, by }));
       return;
     }
     if (engine === null || state === null) {

@@ -1889,6 +1889,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const frame = ts.frame;
   // (FLY THE LAND: null but with its key: how far the camera is lifted where the card draws the ground, and here only the sky is.)
   const lift = LAND.hand === null || warming ? null : LAND.hand.takes(w, now, width, height);
+  // (No clouds then: those under one belonged to today's ground, and a sky that has them only from below is worse than a clear one.)
+  if (lift !== null) now = { ...now, weather: null };
   const seen = seenOf(ts, w, now);
   const wt = seen.tiles;
   const { air, detail, read } = seen;
@@ -2478,11 +2480,14 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           continue;
         }
         if (lift !== null) {
-          // (FLY THE LAND: the ground is the card's; each cell here asks for itself whether it is sky.)
+          // (FLY THE LAND: the ground is the card's. Near the ball's edge each cell asks for itself whether it is sky; between four samples on it there is none, for its outline has no dents: 5 each, which no sum of the others comes to.)
           sBiome[s] = OFF;
-          sHit[s] = 0;
+          sHit[s] = met ? 5 : 0;
           continue;
         }
+      } else if (lift !== null) {
+        sBiome[s] = OFF;
+        continue;
       }
       sHit[s] = met ? 1 : 0;
       const bayer = screenBayer(x, y);
@@ -4935,6 +4940,10 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (thirst && !off && sBand[s00] !== bandsNow) {
         bandsFor(sBand[s00]);
         ({ pal, nightPal, starPal } = blockNumbers);
+      }
+      if (lift !== null && viaCam && sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 20) {
+        if (skyIn > 0) for (let y = ys; y <= ye; y += 1) pixels.fill(skyLow, y * width + xs, y * width + xe + 1);
+        continue;
       }
       const inside = !off && (viaCam ? sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4 : qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1);
       if (off && viaCam && b00 === OFF && sBiome[s10] === OFF && sBiome[s01] === OFF && sBiome[s11] === OFF && sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4) {

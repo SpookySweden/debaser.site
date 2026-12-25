@@ -33,11 +33,14 @@ async function same() {
 /** The site's thread file out of a tree, module by module as the browser asks. */
 const compiled = new Map(), code = (root, name) => { const file = path.join(root, 'app/lib', name.replace(/\.js$/, '.ts')); if (!name || !fs.existsSync(file)) return null; if (!compiled.has(file)) compiled.set(file, ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/((?:from|import)\s*\(?\s*)(['"])(\.[^'"]*)\2/g, (_, a, q, to) => `${a}${q}${to}${fs.existsSync(path.join(path.dirname(file), `${to}.ts`)) ? '' : '/index'}.js${q}`).replace(/(new URL\((['"])[^'"]*)\.ts\2/g, '$1.js$2').replace(/new Worker\((new URL\([^)]*\))\)/g, "new Worker($1, { type: 'module' })")); return compiled.get(file); };
 async function serve(trees) {
-  const asked = {}; const server = http.createServer((q, a) => {
+  const asked = {}, busy = new Set(); const server = http.createServer((q, a) => {
     const [, tree, ...rest] = q.url.split('?')[0].split('/'), name = rest.join('/'); let body = null, type = 'text/javascript';
     if (tree === '') { body = '<!doctype html><title>fly</title>'; type = 'text/html'; } else if (tree === 'land') { const f = path.join(ROOT, 'public/land', name); body = fs.existsSync(f) ? fs.readFileSync(f) : null; type = 'application/octet-stream'; (asked.land ??= []).push(name); }
     else if (name === 'thread.js' || name === 'on.js') body = fs.readFileSync(path.join(__dirname, 'fly-the-land', name)); else { (asked[tree] ??= []).push(name); body = code(trees[tree] ?? ROOT, name); }
-    a.writeHead(body === null ? 404 : 200, { 'content-type': type }); a.end(body ?? ''); });
+    a.writeHead(body === null ? 404 : 200, { 'content-type': type });
+    // (FLY_MBIT: the land's files come over one line of so many megabits, as they would to somebody's house.)
+    if (tree === 'land' && process.env.FLY_MBIT && body !== null) { const each = (+process.env.FLY_MBIT * 1e6) / 8 / 50; let at = 0; const more = () => { const share = Math.max(1, busy.size); if (at >= body.length) { busy.delete(a); a.end(); return; } a.write(body.subarray(at, at + each / share)); at += each / share; setTimeout(more, 20); }; busy.add(a); more(); return; }
+    a.end(body ?? ''); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); return { url: `http://127.0.0.1:${server.address().port}/`, asked, close: () => server.close() };
 }
 const browser = async () => require('playwright').chromium.launch({ executablePath: findChrome(), args: [...GL_ARGS, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -85,7 +88,11 @@ const ON = 'fly-the-land-on.ts', see = (o) => require('./fly-the-land/see.cjs').
 async function fallOne(o = {}) { const T = await see(o); try { await T.ask('ready'); return { ...(await wheel(T, 27)), T }; } catch (e) { await T.close(); throw e; } }
 const lose = async (T) => { await T.ask('kinds'); await T.ask('lose'); const after = await T.ask('steps', { n: 3, each: 1 }), kinds = await T.ask('kinds'), px = await T.cells(); let lit = 0; for (let i = 240 * 100 * 3; i < px.length; i += 3) if (px[i] + px[i + 1] + px[i + 2] > 0) lit += 1; return { after, kinds, lit: (100 * lit) / (240 * 35) }; };
 const fine = (f) => f.bare === 0 && f.holes === 0 && f.kinds.every((k) => k === 'shown');
+/** From orbit nothing of the land stands out into the sky, from the first picture with land on: cells of it more than a cell outside the ball. */
+async function rays(o = {}) { const T = await see({ w: 320, h: 180, ...o }); try { await T.ask('ready'); await T.ask('watch'); let most = 0; for (let k = 0; k < 30; k += 1) { await T.ask('steps', { n: 1, each: 2 }); const c = await T.cells(), s = await T.cells('behind'); let n = 0; for (let y = 0; y < 180; y += 1) for (let x = 0; x < 320; x += 1) { const i = (y * 320 + x) * 3; if (Math.hypot(x + 0.5 - 160, y + 0.5 - 90) > 86 && (c[i] !== s[i] || c[i + 1] !== s[i + 1] || c[i + 2] !== s[i + 2])) n += 1; } most = Math.max(most, n); } return most; } finally { await T.close(); } }
 async function fall() {
+  const coarse = PLANTS ? planted('rays', 'drawer.drawn.length > 0 && drawer.drawn.every((d) => d.node.g > 0)', 'drawer.drawn.length > 0') : null; if (coarse) { const f = path.join(coarse.trees.bad, 'app/lib/backdrops', ON), t = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, t.replace('const steps = Math.min(KNOBS.stepCells, ', 'const steps = Math.max(40, ')); }
+  const [r0, r1] = await Promise.all([rays(), coarse ? rays(coarse) : null]); claim(r0 === 0, `RIM: 30 pictures from orbit, the first with land on: ${r0} cells of land outside the ball`); if (r1 !== null) claim(r1 > 0, `  planted, a whole face of the ball drawn at once: ${r1} cells`);
   const f = await fallOne(); claim(fine(f) && f.low.up < 3, `LAND: a fall by the wheel in ${f.seen} pictures, to ${f.low.up?.toFixed(1)} m: ${f.bare} without land, ${f.holes} with a hole at the foot, ${f.kinds.filter((k) => k !== 'shown').length} not by the card`);
   const l = await lose(f.T); await f.T.close(); claim(l.kinds[0] === 'again' && l.after.words.at(-1) === "THE GRAPHICS CARD WAS LOST: TODAY'S GROUND" && l.after.failed.length === 0 && l.lit > 90, `LOST: the card taken away at the foot: that very picture is drawn again with today's ground (${l.lit.toFixed(0)} of 100 cells at the foot), and says "${l.after.words.at(-1)}"`);
   const none = async (o) => { const N = await see({ land: 'card', ...o }); try { return await N.ask('ready', { most: 30000 }); } finally { await N.close(); } }, r = await none(); claim(!r.land && r.words.at(-1).startsWith('NO GRAPHICS CARD') && r.failed.length === 0, `NONE: only a card the processor imitates: "${r.words.at(-1)}", no error`);
