@@ -1,5 +1,5 @@
 // THE RIDE IN A REAL BROWSER, after `Temp/WAYS/ride.cjs` (claude/the-ways-survey): the built page rolled by the wheel into a cloud and out again, a still for every roll. It puts a probe into the files it stands in and throws its build away, so it runs in a THROWAWAY COPY only (a folder with no history of its own, `git archive HEAD | tar -x`), marked by a file `THROWAWAY`:
-//   node Temp/nebula-near/browser.cjs --ride nebula-birth|nebula [--new: with this lane's switches on] [--out Temp/shots] [--minutes 14]
+//   node Temp/nebula-near/browser.cjs --ride nebula-birth|nebula [--new: with this lane's switches on] [--out Temp/shots] [--minutes 14] [--memory: no stills, but what the page holds: before the cloud, in it, and two minutes after]
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 if (!fs.existsSync('THROWAWAY')) { console.log('only in a throwaway copy, with a file THROWAWAY in it: it changes the files it stands in'); process.exit(1); }
@@ -211,8 +211,27 @@ function count(px, was, soon) {
   const words = () => page.evaluate(() => ({ lines: (document.querySelector('[data-cyclical-readout]')?.innerText ?? '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6), ruler: Number(document.querySelector('[data-ruler-at]')?.getAttribute('data-ruler-at') ?? NaN), band: document.querySelector('[data-ruler-band]')?.getAttribute('data-ruler-band') ?? null }));
   const grab = async () => { const text = await page.evaluate(([w, h]) => { const c = document.createElement('canvas'); [c.width, c.height] = [w, h]; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.drawImage(document.querySelector('.backdrop-canvas'), 0, 0); const d = g.getImageData(0, 0, w, h).data; let s = ''; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(s); }, [W, H]); return Buffer.from(text, 'base64'); };
   let last = null, rolls = 0;
+  /** WHAT THE PAGE HOLDS, after a clean-up in each of its threads: their own heaps and the arrays beside them, and (all of it, the kernels' memories and the browser's own too) what its process has to itself, in millions of bytes. */
+  const MEMORY = process.argv.includes('--memory'), cdp = await context.newCDPSession(page), threads = new Map(), waits = new Map();
+  cdp.on('Target.attachedToTarget', (e) => threads.set(e.sessionId, e.targetInfo));
+  cdp.on('Target.detachedFromTarget', (e) => threads.delete(e.sessionId));
+  cdp.on('Target.receivedMessageFromTarget', (e) => { const m = JSON.parse(e.message); waits.get(m.id)?.(m.result ?? {}); waits.delete(m.id); });
+  if (MEMORY) await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: false });
+  let asked_ = 0;
+  const tell = (id, method) => Promise.race([new Promise((r) => { const n = (asked_ += 1); waits.set(n, r); cdp.send('Target.sendMessageToTarget', { sessionId: id, message: JSON.stringify({ id: n, method, params: {} }) }).catch(() => r({})); }), sleep(8000).then(() => ({}))]);
+  const memory = async (when) => {
+    if (!MEMORY) return;
+    let [heap, arrays] = [0, 0];
+    const each = [];
+    for (let turn = 0; turn < 2; turn += 1) { await cdp.send('HeapProfiler.collectGarbage'); for (const id of threads.keys()) await tell(id, 'HeapProfiler.collectGarbage'); await sleep(1000); }
+    for (const [name, use] of [['page', await cdp.send('Runtime.getHeapUsage')], ...(await Promise.all([...threads].map(async ([id, t]) => [t.url.split('/').pop().slice(0, 18), await tell(id, 'Runtime.getHeapUsage')])))]) { if (use.usedSize === undefined) { each.push(`${name} silent`); continue; } heap += use.usedSize; arrays += use.backingStorageSize ?? 0; each.push(`${name} ${(use.usedSize / 1e6).toFixed(0)}+${((use.backingStorageSize ?? 0) / 1e6).toFixed(0)}`); }
+    let own = 0;
+    for (const d of fs.readdirSync('/proc')) if (/^\d+$/.test(d)) try { if (fs.readFileSync(`/proc/${d}/cmdline`, 'utf8').includes('--type=renderer')) own = Math.max(own, Number(/Private_Dirty: +(\d+)/.exec(fs.readFileSync(`/proc/${d}/smaps_rollup`, 'utf8'))[1]) / 1e3); } catch { /* gone meanwhile */ }
+    console.log(`MEMORY ${process.argv.includes('--new') ? 'new ' : 'main'} ${when.padEnd(34)} heaps ${(heap / 1e6).toFixed(0)}, arrays ${(arrays / 1e6).toFixed(0)}, the whole process ${own.toFixed(0)} MB   (${each.join(', ')})`);
+  };
   /** One still, and what is counted in it. */
   const still = async (what, leg, quick = false) => {
+    if (MEMORY) return;
     const px = await grab();
     let soon = null;
     if (!quick) { await sleep(700); soon = await grab(); }
@@ -307,6 +326,7 @@ function count(px, was, soon) {
     if (heart) { WENT.sun = heart; console.log('to the sun in it', JSON.stringify(heart)); await inside((k) => { self.__wantSun = k; }, heart.k); }
     await inside((c) => { self.__cloud = c; }, best.name);
     await sleep(300);
+    if (MEMORY) { await sleep(20_000); await memory('in the galaxy, before the cloud'); }
     let least = Infinity, past = 0;
     for (let n = 0; n < (heart ? 60 : 46) && past < (heart ? 60 : 12); n += 1) {
       const { cloud: c, sun: s, visit: v } = (await look()).sky;
@@ -317,7 +337,13 @@ function count(px, was, soon) {
       if (n > 6) await sleep(1200);
       await still(`to a nebula: ${c === null ? '?' : (c.off / c.size).toFixed(2)} of its size off`, 'nebula-in');
     }
-    for (let n = 0; n < 50 && (await inGalaxy()); n += 1) { await roll('out'); await sleep(400); await still('out from the nebula', 'nebula-out', n % 2 === 1); }
+    await sleep(MEMORY ? 15_000 : 0);
+    await memory('in the cloud, at rest');
+    for (let n = 0; n < 50 && (await inGalaxy()); n += 1) {
+      const c = (await look()).sky?.cloud;
+      if (MEMORY && c && c.off > c.size * 6) { await memory('out again, just now'); await sleep(120_000); await memory('out again, two minutes on'); await browser.close(); done(errors.length > 0 ? 1 : 0, errors[0]); }
+      await roll('out'); await sleep(400); await still('out from the nebula', 'nebula-out', n % 2 === 1); }
+    if (MEMORY) { await memory('out on the map'); await browser.close(); done(1, 'the cloud was lost on the way out'); }
   } else {
     const dying = R.way === 'dying';
     let list = suns.filter((s) => !s.gone && seen(s) && (dying ? s.sun?.state === 'swelling' || (s.sun?.state === 'ember' && s.sun.shell >= 0) : s.sun?.state === 'shining' && s.worlds.some((w) => R.worlds.includes(w))));
