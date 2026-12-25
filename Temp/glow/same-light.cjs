@@ -5,6 +5,7 @@ const jobs = opt('of', '5979@38,5977@27,5974@20.5,4261@38,5989@23').split(',').f
 if (opt('one')) {
   const [o, win, away] = jobs[Number(opt('one'))], [patch, minute] = o.split('@').map(Number), [w, h] = win.split('x').map(Number), me = at(patch, minute, { w, h, up: 38, away: away || null, mist: { gas: 0.15, dust: 0.4, glow: 0.5 } }), H = me.L('starfieldplus/hearth-live.ts'), D = me.L('starfieldplus/hearth-dots.ts');
   if (opt('room')) D.DOTS.room = [0.06, Number(opt('room'))]; if (opt('brightest')) D.DOTS.brightest = Number(opt('brightest'));
+  if (opt('packed')) D.DOTS.packed = Number(opt('packed'));
   if (opt('gain')) D.DOTS.over = Number(opt('gain'));
   // (The galaxy alone, on the page's ground: what HEARTH draws of it.)
   const cam = { ...me.L('starfieldplus/whereabouts.ts').galaxyCameraOf(me.g) }, v = me.O.galaxyValues(me.state, me.v), one = (glow) => { H.forgetHearth(); const px = new Uint32Array(w * h), it = H.hearthNow(me.g, me.g.portrait, cam, px, w, h, { wave: 1, palette: me.palette, still: true, ground: me.ground, age: (me.g.age ?? 0) / 0.85, gas: 1, young: v.youngShare, mist: { gas: 0.15, dust: 0.4, glow } }); it.draw(); return light(px, me.ground) - light(new Uint32Array(1), me.ground); }, all = GLOWS.map(one), mid = all[3];

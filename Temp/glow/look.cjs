@@ -4,7 +4,7 @@ const fs = require('node:fs'), { spawn } = require('node:child_process'), { at, 
 const jobs = opt('of').split(',').flatMap((o) => opt('glow', 'law').split(',').map((g) => [o, g]));
 if (opt('one')) {
   const [o, g] = jobs[Number(opt('one'))], [patch, minute] = o.split('@').map(Number), m = Number(g), me = at(patch, minute, { w, h, n: Number(opt('n', 456)), up: Number(opt('up', 38)), glow: !process.argv.includes('--off'), mist: g === 'law' ? null : { gas: 0.1, dust: 0.3, glow: m }, away: opt('away') ? Number(opt('away')) : null });
-  const D = me.L('starfieldplus/hearth-dots.ts').DOTS; for (const k of ['over', 'brightest']) if (opt(k)) D[k] = Number(opt(k)); if (opt('room')) D.room = [0.06, Number(opt('room'))];
+  const D = me.L('starfieldplus/hearth-dots.ts').DOTS; for (const k of ['over', 'brightest', 'packed']) if (opt(k)) D[k] = Number(opt(k)); if (opt('room')) D.room = [0.06, Number(opt('room'))];
   if (opt('way')) { see(me, opt('way')); for (let k = 0; k < 50; k += 1) { me.step(); me.draw(); } }
   const px = me.draw(), l = lawOf(me); fs.writeFileSync(`${out}.${opt('one')}`, Buffer.from(px.buffer)); console.log(`${o} ${g}: ${me.kind}, law gas ${l.gas?.toFixed(3)} dust ${l.dust?.toFixed(3)} glow ${l.glow?.toFixed(3)}, light ${light(px, me.ground).toFixed(2)}, age ${(me.g.age ?? 0).toFixed(2)}`);
 } else (async () => {

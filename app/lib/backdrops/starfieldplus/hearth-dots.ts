@@ -19,14 +19,16 @@ export const DOTS = {
   edge: 0.1,
   /** How many there is room for, by the galaxy's radius on the screen squared: at full glow, and with none left. */
   room: [0.06, 0.55] as readonly [number, number],
+  /** Black between them: no more of a small place's cells (`PLACES`) are dots than this, however many suns lie there; the rest stand back till one is nearer. */
+  packed: 0.82,
   /** THE SAME LIGHT, ONLY GATHERED: what the glow has lost is shared among the dots there are, each so much brighter. No more than so many times (in a large window, near by, they are too few); and a little
    *  more than the sum says, for dots that stand before one another or before the glow count once. */
-  brightest: 2.4,
+  brightest: 3.2,
   over: 1.5,
   /** What an age of 1 takes of a sun's heat: the galaxy's body's own (`draw-behind.ts` ARMS.cool). */
   cool: 0.5,
 };
-export type Dots = { readonly n: number; /** Its places, three numbers a dot. */ readonly at: Float32Array; readonly heat: Float32Array; readonly luck: Float32Array };
+export type Dots = { readonly n: number; /** Its places, three numbers a dot. */ readonly at: Float32Array; /** How many of the others in its small place come before it; and what share of the dots is so far down. */ readonly round: Uint8Array; readonly rounds: Float32Array; readonly heat: Float32Array; readonly luck: Float32Array };
 /** What each dot wears with a dress: its ink, and how much of it there is on this side of the disc and beyond it (0 to 255). */
 export type Sown = {
   readonly ink: Uint32Array; readonly near: Uint8Array; readonly past: Uint8Array;
@@ -49,6 +51,9 @@ const luckOf = (n: number): number => ((Math.imul(n + 5, 0x9e3779b1) >>> 16) & 2
 /** After the first of them, the shares in which a galaxy's next dots are taken: from its heart's crowd, from between a spiral's arms, from on them (`grains.ts` `far`: 1, 2, 3). By their number alone nearly all would lie on the arms, and the old suns between them, whose glow it was too, would be missed. */
 /** So many small places to the galaxy's radius, for telling where they crowd. */
 const PLACES = 50;
+const ROUNDS = 64;
+/** How much of a dot so far down its small place's list is seen now. */
+const stands = new Float32Array(ROUNDS);
 const SHARES = [0, 0.25, 0.22, 0.53] as const;
 export function dotsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, unit: number): Dots {
   const { far, light } = grains;
@@ -85,7 +90,10 @@ export function dotsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, u
     next[best] += 1;
   }
   const row = (at: (i: number) => number): Float32Array => Float32Array.from(of, at);
-  return { n: of.length, at: Float32Array.from({ length: of.length * 3 }, (_, q) => [grains.x, grains.y, grains.z][q % 3][of[(q / 3) | 0]] / unit), heat: row((i) => grains.heat[i] / 255), luck: row(luckOf) };
+  const round = Uint8Array.from(of, (i) => Math.min(ROUNDS - 1, roundOf.get(i) as number));
+  const rounds = new Float32Array(ROUNDS);
+  for (const r of round) rounds[r] += 1 / of.length;
+  return { n: of.length, round, rounds, at: Float32Array.from({ length: of.length * 3 }, (_, q) => [grains.x, grains.y, grains.z][q % 3][of[(q / 3) | 0]] / unit), heat: row((i) => grains.heat[i] / 255), luck: row(luckOf) };
 }
 
 /** The suns' inks by their heat, in so many steps, from the coolest. */
@@ -184,7 +192,15 @@ export function drawDots(pixels: Uint32Array, w: number, h: number, camera: Came
   const fadeFrom = Math.min(least + whole, room * (1 - DOTS.edge));
   const { ink, near, past } = sown;
   // (What HEARTH's own few gave at full glow, and what the glow has lost since; the dots on their way in counted by half.)
-  const seen = Math.max(1, Math.min(least + (whole + ends) / 2, room * (1 - DOTS.edge / 2), dots.n));
+  // (A small place has so many cells of the screen: the flatter one looks, the fewer. With all of its glow a galaxy has its few dots as they were.)
+  const cells = ((wide / PLACES) ** 2 * Math.abs(oy)) / Math.max(1e-6, Math.sqrt(ox * ox + oy * oy + oz * oz));
+  const free = clamp01(1 - 4 * bare);
+  let standing = 0;
+  for (let r = 0; r < ROUNDS; r += 1) {
+    stands[r] = Math.max(free, clamp01(cells * DOTS.packed - r));
+    standing += stands[r] * dots.rounds[r];
+  }
+  const seen = Math.max(1, standing * Math.min(least + (whole + ends) / 2, room * (1 - DOTS.edge / 2), dots.n));
   const own = given(sown.gives, 1) * Math.min(least, room * (1 - DOTS.edge / 2));
   const gain = gainFor(sown.gives, own + DOTS.over * sown.lost * bare * wide * wide, seen);
   const part = Math.round(by * 256 * gain);
@@ -194,9 +210,11 @@ export function drawDots(pixels: Uint32Array, w: number, h: number, camera: Came
   const [f0, f1, f2, f3] = [fx, fy, fz, -(ox * fx + oy * fy + oz * fz)];
   const [a0, a1, a2, a3] = [rx * focal + f0 * cx, ry * focal + f1 * cx, rz * focal + f2 * cx, -(ox * rx + oy * ry + oz * rz) * focal + f3 * cx];
   const [b0, b1, b2, b3] = [f0 * cy - ux * focal, f1 * cy - uy * focal, f2 * cy - uz * focal, (ox * ux + oy * uy + oz * uz) * focal + f3 * cy];
-  const { at } = dots;
+  const { at, round } = dots;
   const above = oy > 0;
   for (let n = 0, q = 0; n < last; n += 1, q += 3) {
+    const here = stands[round[n]];
+    if (here <= 0) continue;
     const x = at[q];
     const y = at[q + 1];
     const z = at[q + 2];
@@ -208,6 +226,7 @@ export function drawDots(pixels: Uint32Array, w: number, h: number, camera: Came
     if (!(sx >= 0 && sy >= 0 && sx < w && sy < h)) continue;
     let much = (y > 0 === above ? near[n] : past[n]) * part;
     if (much > top) much = top;
+    if (here < 1) much = (much * here) | 0;
     if (n > fadeFrom) {
       const edge = clamp01((room - n) / (room * DOTS.edge));
       much = (much * (n < least ? edge : Math.min(edge, clamp01((bare - ((n - least) / Math.max(1, more)) * (1 - clear)) / clear)))) | 0;
