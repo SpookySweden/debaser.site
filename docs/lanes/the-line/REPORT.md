@@ -18,18 +18,18 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 ## 4. Joined the land's record (989818ace, READY) and the ball and the map (174205052, READY)
 **One view is worse, and it goes in all the same, by the coordinator's word (13:12Z) and not as a habit:** from 3 km the gorge has lost its lit rock face; one wall lit, one dark was its form. `claude/country` draws just that view anew and is the next big thing to go in; the rock itself is asked for in the record's lane.
 In one push, for the map stands on the record. Views: all.
-**Kept:** heights, rivers and coasts; the water, the banks and their gravel. **Better:** six views. **Worse:** from 3 km.
+**Kept:** heights, rivers and coasts; the water, the banks and their gravel. **Better:** ball, map, coast, mountains, valley. **Same:** country, 17 m, bank, river. **Worse:** 3 km. Drawn anew with both lanes' READY over the calm meadow, so "better" is against section 3.
 
 | View | Than last round | What changed, and what is still wrong |
 |---|---|---|
 | 1 Ball | **better** | a printed map: hard edges, a pale rim, three seas. Woods in shade beside the snow go nearly black; light green specks in the woods |
-| 2 Map | **better** | lines of height, whole rivers. Crumbs at the left rim (its lane mends them) |
+| 2 Map | **better** | lines of height, whole rivers, no crumbs at the rim any more. A light green speckle in the woods |
 | 3 Coast | **better** | crisp, pale rims in the far half. The dry land right by the lakes is still wrong; nearer than some 230 km the coast has no rim yet |
 | 4 Country, 15 km | same | won: edges. Lost: the great wood's rim (right) is torn to shreds, and the left half is one green |
 | 5 From 3 km | **WORSE** | the gorge is found at once by its wood; but its lit rock face is a flat dark green, like the wall opposite |
-| 6 Mountains, 700 m | **better** | few large shapes; the flecks on the floor are gone. The left wall shows a tenth of its former grey rock |
-| 7 Valley, 160 m | **better** | calm floor, crisp wood by the river, dark wall. The same loss of rock |
-| 8 From 17 m | **better** | the streaks are gone, one calm green with shadows one can read. At the right many trees; the hill behind has lost its rock |
+| 6 Mountains, 700 m | **better** | woods lie by the streams with whole edges, one sees why they are there. The left wall shows a tenth of its former grey rock |
+| 7 Valley, 160 m | **better** | a crisp wood by the river, a dark wall. The same loss of rock, and here it was the lit face |
+| 8 From 17 m | same | won: woods by the river. Lost: the pale rock of the hill behind |
 | 9 Bank | same | a young tree stands before the bend (the board's stand, as its feedback says) |
 | 10 River, close by | same | a tree's shadow on the water. The great stones by the near bank lie elsewhere now, and none is in sight |
 
