@@ -89,7 +89,7 @@ const OWN = 32;
  */
 export const landF = (head: string): string => `${head}
 uniform sampler2DArray uH; uniform sampler2D uGround; uniform int uMany; uniform float uLayer[${THROWERS + 1}]; uniform vec3 uPlace[${THROWERS + 1}]; uniform float uStep; uniform vec3 uAt, uSun, uOut, uRight, uUp; out vec4 oC;
-float high(int n, vec2 s) { return texture(uH, vec3((s + ${EDGE}.5) / ${SIDE}.0, uLayer[n])).r; }
+float high(int n, vec2 s) { return textureLod(uH, vec3((s + ${EDGE}.5) / ${SIDE}.0, uLayer[n]), 0.0).r; }
 void main() {
   ivec2 s = ivec2(gl_FragCoord.xy) - 1; vec4 k = texelFetch(uGround, s + ${EDGE}, 0); float z = max(0.0, texelFetch(uH, ivec3(s + ${EDGE}, int(uLayer[0])), 0).r); vec2 ab = uAt.xy + vec2(s) * uAt.z;
   float m = 1.0 + dot(ab, ab), la = sqrt(1.0 + ab.y * ab.y) / m, lean = -ab.x * ab.y / (m * m) / la, lb = sqrt(max(1e-6, (1.0 + ab.x * ab.x) / (m * m) - lean * lean));

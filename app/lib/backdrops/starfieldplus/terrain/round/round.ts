@@ -114,8 +114,8 @@ export class Round {
     for (let q: Node | null = n; q !== null && q.seen !== this.frame; q = q.parent) { q.seen = this.frame; const s = this.skins.get(q.square); if (s !== undefined) s.seen = this.frame; }
   }
   private slotFor(): number {
-    let best = -1, old = this.frame;
-    for (let k = 0; k < SLOTS; k += 1) { const n = this.slots[k]; if (n === null) return k; if (n.seen < old && n.kids?.some((c) => c.slot >= 0) !== true) { old = n.seen; best = k; } }
+    let best = -1, old = this.frame; // (The coarsest nodes some twenty seconds later than others, as their skins: `keptTill`.)
+    for (let k = 0; k < SLOTS; k += 1) { const n = this.slots[k]; if (n === null) return k; const seen = n.seen + (n.g < 6 ? 1200 : 0); if (n.seen < this.frame && (best < 0 || seen < old) && n.kids?.some((c) => c.slot >= 0) !== true) { old = seen; best = k; } }
     const n = best < 0 ? null : this.slots[best]; if (n !== null) { n.slot = -1; n.risen = 0; }
     return best;
   }
