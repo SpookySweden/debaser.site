@@ -8,6 +8,7 @@
  *  - THREE LIGHTS out of the slope read broad: sunlit, plain, shade. Each kind has its three inks in a table made beforehand, so nothing is mixed at a look.
  */
 import { at as inkAt, lightOf, litBy } from '../ground-inks';
+import { COUNTRY, countryWords } from './paper-country';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** The families, four numbers each. (SHALLOWS, SEA and DEEP are told by depth, lakes are FRESH.) */
@@ -146,6 +147,7 @@ float leader(vec4 a, vec4 b, vec4 wa, vec4 wb, bool sea) {
   vec4 fa = floor(a * 0.25), fb = floor(b * 0.25); float most = -1.0, one = a.x;
   for (int k = 0; k < 8; k += 1) { float v = k < 4 ? a[k] : b[k - 4], f = floor(v * 0.25), s = 8.0 * (dot(wa, vec4(equal(fa, vec4(f)))) + dot(wb, vec4(equal(fb, vec4(f))))) + dot(wa, vec4(equal(a, vec4(v)))) + dot(wb, vec4(equal(b, vec4(v)))); if (s > most) { most = s; one = v; } }
   return one; }
+${countryWords(NUMBER, PAPER.length, skin, REACH, ROOT, `${RIVERS.from}.0`)}
 void main() {
   uvec4 place = texelFetch(uPlaces, ivec2(int(vUV.z + 0.5), 0), 0); vSquare = ivec3(place.xyz);
   /* How many samples a cell covers, by how far off and how flat it is seen: no card's own differences here, for they jump from face to face, and two faces that meet in a cell would name two inks. */
@@ -153,6 +155,7 @@ void main() {
   vec4 a = vec4(0), b = vec4(0), wa = vec4(0), wb = vec4(0); vec3 lie = vec3(0); if (vHow.x > 0.0) ask(vUV, move, vHow.x, a, wa, lie, 1.0); if (vHow.x < 1.0) { ask(vWas, move * 0.25, 1.0 - vHow.x, b, wb, lie, 4.0); if (vHow.x <= 0.0) { a = b; wa = wb; wb = vec4(0); } }
   bool sea = lie.z > 0.0; float ink = leader(a, b, wa, wb, sea);
   if (sea && lie.z < min(2.7 * px, 2.8 * mix(4.0, 1.0, vHow.x))) ink = ${NUMBER.SHALLOWS}.0;
+  if (metres < ${COUNTRY.from}.0) { oC = vec4(countryLook(ink, sea, lie, metres, px, stepIs, move), 1); return; } /* (THE COUNTRY: paper-country.ts) */
   /* THREE LIGHTS, told as if the sun stood no higher than 40 degrees; the land counted steeper than it is drawn. */
   int light = 1; if (vSun.z > 0.01 && !sea) { float T = uTall * mix(${STEEP[0][1].toFixed(1)}, ${STEEP[1][1].toFixed(1)}, clamp(log2(metres / ${STEEP[0][0]}.0) / ${Math.log2(STEEP[1][0] / STEEP[0][0]).toFixed(4)}, 0.0, 1.0)), m = min(vSun.z, 0.64), level = sqrt(1.0 - m * m); vec2 g = lie.xy * T; float l = (m - dot(g, normalize(vSun.xy + 1e-5)) * level) / sqrt(1.0 + dot(g, g)) / m; light = l > ${LIGHTS.lit} ? 2 : l < ${LIGHTS.dark} ? 0 : 1; }
   int one = light * ${PAPER.length} + int(ink); vec3 a_ = uInks[one];
