@@ -33,7 +33,7 @@ type Ring = {
   /** How far off each cell is (`FAR`'s number; `NONE`: nothing near). */
   step: Uint8Array;
 };
-const newRing = (): Ring => ({ of: null, focal: 0, round: 0, tall: 0, height: 0, x: 0, y: 0, c0: 0, c1: -1, r0: 0, r1: 0, done: 0, ink: new Uint32Array(0), low: new Uint32Array(0), light: new Uint32Array(0), part: new Uint8Array(0), step: new Uint8Array(0) });
+const newRing = (): Ring => ({ of: null, focal: 0, round: 0, tall: 0, height: 0, x: 0, y: 0, c0: 0, c1: -1, r0: 0, r1: 0, done: -1, ink: new Uint32Array(0), low: new Uint32Array(0), light: new Uint32Array(0), part: new Uint8Array(0), step: new Uint8Array(0) });
 /** The one that is shown, and the one that is being made behind it. */
 let shown = newRing(), ring = newRing();
 export const ringShown = (): Readonly<Ring> => shown;
@@ -53,7 +53,7 @@ export type NearSight = {
 };
 
 /** Columns and rows to spare on every side of what is in view. */
-const ROOM = 40;
+const ROOM = 26;
 /** Whether the ring shown holds all that is in view (columns, and rows by their tangents). */
 const holds = (it: Ring, s: NearSight, from: number, to: number, r0: number, r1: number): boolean => it.of === s.skin && it.focal === s.focal && from >= it.c0 && to <= it.c1 && r0 >= it.r0 && r1 <= it.r1;
 /**
@@ -65,21 +65,30 @@ export function tendRing(s: NearSight, from: number, to: number, share: number, 
   const r0 = Math.max(0, Math.floor((UP - highest) * s.focal)), r1 = Math.min(tall, Math.ceil((UP - lowest) * s.focal) + 1);
   const lacks = !holds(shown, s, from, to, r0, r1);
   // (One that is being made for a view already left is begun again.)
-  if (whole || ring.done === 0 || !holds(ring, s, from, to, r0, r1)) begin(s, round, tall, from, to, r0, r1);
+  if (whole || ring.done < 0 || !holds(ring, s, from, to, r0, r1)) begin(s, round, tall, from, to, r0, r1);
   let left = whole ? Infinity : Math.ceil(((ring.c1 - ring.c0 + 1) / share) * (lacks ? 2.5 : 1));
   RING.made = 0;
+  // (The heads first, a sixth of them a picture; then the columns.)
+  if (setting !== null) {
+    let n = whole ? Infinity : lacks ? 8 : 3;
+    while (n > 0 && setting.next().done !== true) n -= 1;
+    if (n > 0) setting = null;
+    if (!whole) return;
+  }
   while (left > 0 && ring.done <= ring.c1 - ring.c0) { column(ring.done); ring.done += 1; left -= 1; RING.made += 1; }
   RING.columns = ring.c1 - ring.c0 + 1;
-  if (ring.done > ring.c1 - ring.c0) { [shown, ring] = [ring, shown]; ring.done = 0; RING.turns += 1; }
+  if (ring.done > ring.c1 - ring.c0) { [shown, ring] = [ring, shown]; ring.done = -1; RING.turns += 1; }
 }
 let seen: NearSight;
+/** The heads being set down for the ring that is made (null: they stand). */
+let setting: Generator<void, void, void> | null = null;
 function begin(s: NearSight, round: number, tall: number, from: number, to: number, r0: number, r1: number): void {
   if (ring.round !== round || ring.tall !== tall) { const n = round * tall; Object.assign(ring, { round, tall, ink: new Uint32Array(n), low: new Uint32Array(n), light: new Uint32Array(n), part: new Uint8Array(n), step: new Uint8Array(n) }); }
   let c0 = from - ROOM, c1 = to + ROOM;
   if (c1 - c0 >= round) { c0 = from; c1 = from + round - 1; }
   Object.assign(ring, { of: s.skin, focal: s.focal, height: s.height, x: s.x, y: s.y, c0, c1, r0: Math.max(0, r0 - ROOM), r1: Math.min(tall, r1 + ROOM), done: 0 });
   seen = { ...s };
-  gather(seen, c0, c1);
+  setting = gather(seen, c0, c1);
 }
 /** How many columns go round. */
 export const ringRound = (focal: number): number => Math.max(64, Math.round((Math.PI * 2 * focal) / 8) * 8);
@@ -142,8 +151,8 @@ const draw = (a: number, b: number, c: number): number => {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 };
 
-/** Sets down every head within sight, of the columns `from` to `to`. All lengths here are in DEEP, which is a square of the map. */
-function gather(s: NearSight, from: number, to: number): void {
+/** Sets down every head within sight, of the columns `from` to `to`, a stretch of ground at a time. All lengths here are in DEEP, which is a square of the map. */
+function* gather(s: NearSight, from: number, to: number): Generator<void, void, void> {
   heads = 0;
   const { skin } = s, kx = 1 / (s.perEast * DEEP), ky = 1 / (s.perNorth * DEEP);
   const mid = (from + to) / 2, half = (to - from) / 2 + 2, round = ringRound(s.focal), perTurn = round / (Math.PI * 2);
@@ -173,26 +182,31 @@ function gather(s: NearSight, from: number, to: number): void {
     }
     return most;
   };
-  const grid = (size: number, reach: number, salt: number, each: (x: number, y: number, e: number, n: number, i: number, j: number) => void): void => {
+  const l = Math.min(3, Math.floor(s.finest)), ends = NEAR_ENDS / DEEP;
+  let asked = 0;
+  const grid = function* (size: number, reach: number, salt: number, each: (x: number, y: number, e: number, n: number, i: number, j: number) => void): Generator<void, void, void> {
     const i0 = Math.floor((s.x - reach / kx) / size), i1 = Math.ceil((s.x + reach / kx) / size), j0 = Math.floor((s.y - reach / ky) / size), j1 = Math.ceil((s.y + reach / ky) / size);
-    for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
+    for (let j = j0; j <= j1; j += 1) {
+      asked += i1 - i0;
+      if (asked > 170) { asked = 0; yield; level(skin, l, s.x, s.y, 14); }
+      for (let i = i0; i <= i1; i += 1) {
       const x = (i + 0.15 + 0.7 * draw(i, j, salt)) * size, y = (j + 0.15 + 0.7 * draw(i, j, salt + 1)) * size;
       const e = (x - s.x) * kx, n = -(y - s.y) * ky;
       if (e * e + n * n < reach * reach) each(x, y, e, n, i, j);
+      }
     }
   };
-  const l = Math.min(3, Math.floor(s.finest)), ends = NEAR_ENDS / DEEP;
   level(skin, l, s.x, s.y, 14);
   // The last deck, and the second, as wide low heads side by side.
-  if (camera < 3) grid(1.25, Math.min(ends, 9), 11, (x, y, e, n, i, j) => { const o = read(x, y), low = cells[o + 2]; put(e, n, 1.1 + 0.35 * draw(i, j, 13), -1.12 + (low / 255) * 0.12, 0.3, 3, 255 - low, cells[o + 1], 0.75, draw(i, j, 14)); });
-  grid(0.92, ends, 21, (x, y, e, n, i, j) => {
+  if (camera < 3) yield* grid(1.25, Math.min(ends, 9), 11, (x, y, e, n, i, j) => { const o = read(x, y), low = cells[o + 2]; put(e, n, 1.1 + 0.35 * draw(i, j, 13), -1.12 + (low / 255) * 0.12, 0.3, 3, 255 - low, cells[o + 1], 0.75, draw(i, j, 14)); });
+  yield* grid(0.92, ends, 21, (x, y, e, n, i, j) => {
     const o = read(x, y), low = cells[o + 2];
     if (low < 84) return;
     const over = bodyOf(cells[o], low) > 0.2 ? 0.5 : 1, z = -0.66 + (low / 255) * 0.14;
     put(e, n, (0.5 + 0.35 * draw(i, j, 23)) * (0.7 + 0.3 * clamp01((low - 84) / 60)), z, 0.42, 2, low, cells[o + 1], over * (1 - 0.45 * shaded(x, y, z)), draw(i, j, 24));
   });
   // The first deck: great heads, and smaller ones on their shoulders where one is near enough to tell.
-  grid(0.74, ends, 31, (x, y, e, n, i, j) => {
+  yield* grid(0.74, ends, 31, (x, y, e, n, i, j) => {
     const o = read(x, y), ice = cells[o], body = bodyOf(ice, cells[o + 2]);
     if (body <= 0) return;
     const r = (0.36 + 0.3 * draw(i, j, 33)) * Math.sqrt(0.25 + 0.75 * Math.min(1, body)), z = topOf(ice) - r * 0.72 + 0.06 * draw(i, j, 34), lit = 1 - 0.5 * shaded(x, y, z);
@@ -204,7 +218,7 @@ function gather(s: NearSight, from: number, to: number): void {
     }
   });
   // Thunder towers, from the last deck up through the others, each heap leaning a little on the one under it, and spread out at the top where it can rise no higher.
-  grid(1.15, ends, 81, (x, y, e, n, i, j) => {
+  yield* grid(1.15, ends, 81, (x, y, e, n, i, j) => {
     const o = read(x, y), t = cells[o + 3];
     if (t <= TOWER_FROM) return;
     const strong = clamp01((t - TOWER_FROM) / (255 - TOWER_FROM)), top = 0.16 + 0.62 * strong + 0.16 * draw(i, j, 83), r0 = 0.36 + 0.22 * strong + 0.12 * draw(i, j, 84), dust = cells[o + 1] * 0.45;
@@ -221,6 +235,7 @@ function gather(s: NearSight, from: number, to: number): void {
       ce += Math.cos(a) * r * 0.16; cn += Math.sin(a) * r * 0.16;
     }
   });
+  yield;
   // Each column's own list.
   const many = to - from + 1;
   if (first.length < many) first = new Int32Array(many + 64);

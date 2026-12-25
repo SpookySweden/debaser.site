@@ -349,7 +349,7 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
     lanes.sort((a, b) => b.wide - a.wide || a.at - b.at);
     lanes.forEach((lane, order) => {
       const row = Math.floor(lane.at * h), way = Math.sign(laid[row]);
-      const many = order === 0 ? 3 : order === 1 ? 2 : random() < 0.6 ? 1 + Math.floor(random() * 4) : 0;
+      const many = order === 0 ? 3 : order === 1 ? 2 : 2 + Math.floor(random() * 5);
       let lon = random() * 2 * PI;
       for (let n = 0; n < many; n += 1) {
         const wide = Math.min(0.2, lane.wide) * (order === 0 ? 0.5 : 0.2 + 0.16 * random());
@@ -364,7 +364,7 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
             if (d < 9) { const k = 1 / (1 + d * d * d); q[j * w + i] += way * belts * TIMES.great * k; dirt[j * w + i] += (order % 2 === 0 ? 0.97 - dirt[j * w + i] : -dirt[j * w + i] * 0.8) * k; }
           }
         }
-        lon += (order === 0 ? (wide * 4.2) / ball.cos[row] : 0.5 + 1.6 * random());
+        lon += (order === 0 ? (wide * 4.2) / ball.cos[row] : 0.4 + 1.1 * random());
       }
     });
   };

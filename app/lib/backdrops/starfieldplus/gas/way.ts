@@ -16,5 +16,5 @@ export const heightAt = (share: number): number => (FROM + DEEP) * Math.max(SHAR
 export const depthOf = (height: number): number => Math.min(1, Math.max(0, -height / DEEP));
 /** The nearest the rest of the page's camera (moons, stars, the ring's dots) comes: it can't look out from inside a ball. */
 export const PAGE_LEAST = 1.004;
-/** How much of a ring is drawn as seen from low down (`draw.ts` drawGasRing); the rest is the ring as it is seen from outside. */
-export const ringPart = (height: number): number => Math.min(1, Math.max(0, (0.36 - height) / 0.16));
+/** How much of a ring is drawn as a band (`draw.ts` drawGasRing), by how many cells its world is across its radius; under that the page's own dots stand for it. */
+export const ringPart = (cells: number): number => Math.min(1, Math.max(0, (cells - 12) / 10));

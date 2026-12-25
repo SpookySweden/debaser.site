@@ -48,8 +48,9 @@ function still(w, h, one, height, more = {}) {
   const skin = skinOf(one.seed, one.turn);
   const look = LK.lookOf(one.kind);
   D.drawGas(px, w, h, v, look, skin, 1e9); px.fill(0xff0a0808);
-  if (v.ring) D.drawGasRing(px, w, h, v, look, one.seed, WAY.ringPart(height));
+  if (v.ring) D.drawGasRing(px, w, h, v, look, one.seed, 1);
   D.drawGas(px, w, h, v, look, skin, 1e9);
+  if (v.ring && height > 0.4) D.drawGasRing(px, w, h, v, look, one.seed, 1, true);
   return { px, v, look, skin, ms: () => { const t = []; for (let n = 0; n < 30; n += 1) { const a = performance.now(); D.drawGas(px, w, h, v, look, skin, 1e9); t.push(performance.now() - a); } return t.sort((a, b) => a - b)[15]; } };
 }
 Object.assign(module.exports, { S, C, D, LK, WAY, curlsOf, frameOf, framing, skinOf, still, unit });

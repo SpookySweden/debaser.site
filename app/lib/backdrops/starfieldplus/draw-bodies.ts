@@ -474,11 +474,12 @@ export function drawBodies(f: AddBodies) {
     const drawPlanet = (close: boolean) => {
       if (close && own && !terraHere && s.bands[n] > 0 && frame !== undefined) {
         const planet = state.systems[s.system[n]];
-        // (Its ring's dots as seen from outside, behind it and before it; from low down it is drawn with the sky.)
-        if (ring >= 0 && !(mine && followedAway < 1.2)) drawRing(pixels, state, n, ring, size, true, close);
+        // (Its ring is a band, and its own; so small that one can't tell, the dots every ring is.)
+        const dots = ring >= 0 && r < 22;
+        if (dots && GAS_WAY.on) drawRing(pixels, state, n, ring, size, true, close);
         gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => drawPlanetOld(close));
         if (gassy) {
-          if (ring >= 0 && !(mine && followedAway < 1.2)) drawRing(pixels, state, n, ring, size, false, close);
+          if (dots) drawRing(pixels, state, n, ring, size, false, close);
           return;
         }
       }
