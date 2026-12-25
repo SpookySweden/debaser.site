@@ -70,10 +70,10 @@ export const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] 
 
 /**
  * WHEN A SQUARE IS ASKED FOR (docs/lanes/the-line/FEEDBACK.md, 25 December, 19:15Z): only from where it begins to show. `land`: from this share of the distance on at which one step of its mesh is as wide as `stepCells` cells; `map`: the same for the
- * squares of the ball and the map (levels 0 to 3), which are few and hold all one sees of a world from afar. There its colours and its shape begin to come in over its parent's; at `skin` (the map's: `mapSkin`) and at `shape` of the distance at which it was asked for they are
- * whole, the colours so where they always were. (Every square was asked for at 1, began at 0.96 and was whole at 0.55: a fifth and more of all pieces were made and read, and hardly seen.)
+ * squares of the ball and the map (levels 0 to 3), which are few and hold all one sees of a world from afar. There its colours and its shape begin to come in over its parent's; at `skin` (the map's: `mapSkin`) and at `shape` (`mapShape`) of the distance at which it was asked for they are
+ * whole, where they always were (0.55 and 0.72 of the full distance). (Every square was asked for at 1, began at 0.96 and was whole at 0.55: a fifth and more of all pieces were made and read, and hardly seen.)
  */
-export const WANT = { land: 0.85, map: 0.96, skin: 0.647, mapSkin: 0.573, shape: 0.75 } as const;
+export const WANT = { land: 0.85, map: 0.96, skin: 0.647, mapSkin: 0.573, shape: 0.847, mapShape: 0.75 } as const;
 /** The least piece of the map's squares is some 100 km wide, the widest of the land's 50 (both pieces a square is drawn by must go by one law, or its colours break where they meet). */
 const MAPWIDE = 70_000;
 const share = (wide: number): number => (wide > MAPWIDE ? WANT.map : WANT.land);
