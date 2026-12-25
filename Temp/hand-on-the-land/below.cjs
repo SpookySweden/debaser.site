@@ -1,0 +1,3 @@
+// The river below a rock, by each level of the ladder: node Temp/hand-on-the-land/below.cjs "352,418,110,35"
+const { LAKE, F, raw, of, q } = require('./lib.cjs'), { rocksOf } = require('./look.cjs'), { Hand } = of('hand'), LK = of('lakes'); const S = rocksOf(process.argv[2]), hand = new Hand(q.at, q.height), G = new LAKE.Ground(F, raw);
+const L = LK.lakeOf(LK.walls(S)[0], G, (r) => { const H = hand.with(r); return new LAKE.Ground(F, (l, f, i, j) => H.square(l, f, i, j, raw)); }); for (const [l, C] of L.below) console.log(l, C.length, 'steps', Math.round(C.at(-1).along), 'm', C.filter((_, k) => k % Math.ceil(C.length / 14) === 0).map((p) => `${Math.round(p.x)},${Math.round(p.y)}@${Math.round(p.along)}/${Math.round(p.land / 1e6)}`).join('  '));

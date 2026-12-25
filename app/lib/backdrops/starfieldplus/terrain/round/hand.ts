@@ -8,11 +8,15 @@
  */
 import type { CallUp } from './call-up';
 import type { Fell } from './fell';
+import type { Lakes } from './lakes';
 import type { Pool } from './pool';
+import { ownOf, parted, reachOf, rockAt, rocked, seedOf } from './raise';
 import { CORE, EDGE, FACES, FLOATS, RADIUS, SIDE, STEPS, cornersOf, dot, makeNode, nameOf, type Node, type Pick, type Square, type Three } from './squares';
 
 /** Metres east and north of the hand's place, half as wide as it is, and how deep in its middle: the ground goes down by deep * (1 - (d / r)^2)^2. */
-export type Stroke = { x: number; y: number; r: number; deep: number };
+export type Stroke = { x: number; y: number; r: number; deep: number; /** Rock that rises (`raise.ts`), `deep` under nought by how high it is; not told: earth, dug or heaped. */ rock?: true; /** When it was done, by the world's clock (seconds); not told: always. */ at?: number };
+/** The coarsest level that rock is told in: 390 m a sample, as a mean. */
+const ROCKY = 4, floorOf = (s: Stroke): number => (s.rock === true ? ROCKY : COARSEST);
 /** The most strokes the card is told at once; how many skins and milliseconds of the thread a picture may take to keep them; the coarsest level that is dug (its samples are 6 m apart). */
 export const MOST = 32;
 export const LIMIT = { ms: 2, skins: 2 };
@@ -90,7 +94,7 @@ export function helperOf(raw: Get, at: Three, high: number): (w: Wish, give: (m:
     for (const [g, f, i, j] of w.nodes) { const m = makeNode(g, f, i, j, g > 0 ? makeNode(g - 1, f, i >> 1, j >> 1, null) : null), p = m.parent, S = of(m.l, m.f, m.si, m.sj), A = p === null ? null : of(p.l, p.f, p.si, p.sj); if (S === null || (p !== null && A === null)) continue; const row = new Float32Array(FLOATS), base = cornersOf(m, S, A, row); give({ n, name: m.name, node: { row, base, low: m.low, high: m.high, off: m.off } }, [row.buffer as ArrayBuffer]); }
   };
 }
-type Dug = { S: Square | null; from: Square; n: number; used: number };
+type Dug = { S: Square | null; from: Square; n: number; used: number; /** What lies there is its own too: rock has risen in it. */ own?: boolean };
 /** A piece that waits: a skin (by its name), a node's corners, a tile. `had`: how many strokes it has. `near`: how near the eye it lies, at the least. */
 type Piece = { kind: 0 | 1 | 2; rank: number; near: number; /** A skin in the picture: how much of the picture it is wrong in, about. */ seen: number; had: number; name: string; node: Node | null; tile: number };
 
@@ -121,6 +125,10 @@ export class Hand {
   fell: Fell | null = null;
   /** The water that runs into what is dug beside the river (`pool.ts`). */
   pool: Pool | null = null;
+  /** The rocks and the water they hold back (`lakes.ts`); null: nobody has raised any. */
+  lakes: Lakes | null = null;
+  /** The coarsest level a stroke is told in: lower once there is rock. */
+  floor = COARSEST;
   /** Who helps (`helperOf`, in a thread of its own); null: the page keeps all by itself. What it has made comes back through `got`. */
   helper: ((w: Wish) => void) | null = null;
   private readonly arrived = new Map<string, Made>();
@@ -130,14 +138,14 @@ export class Hand {
   /** How many strokes the skin has that is being made just now; -1: all there are. */
   private making = -1;
   /** `at`: the place (a unit way) whose east and north the strokes are told in, the same as the near things'; `high`: about how high its ground is. */
-  constructor(readonly at: Three, high: number) {
+  constructor(readonly at: Three, private readonly high: number) {
     const l = Math.hypot(at[0], at[2]), e: Three = [at[2] / l, 0, -at[0] / l]; this.F = [e, [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]], at]; this.wider = 1 + high / RADIUS;
   }
 
   /** A stroke: the card is told in this very picture. What can be seen is chosen by how high things are, so tiles and nodes there are loosened at once; they are taken up in their turn. */
   dig(s: Stroke): void {
-    const n = this.strokes.length; this.strokes.push(s); for (let b = Math.floor((s.y - s.r) / NET); b <= Math.floor((s.y + s.r) / NET); b += 1) for (let a = Math.floor((s.x - s.r) / NET); a <= Math.floor((s.x + s.r) / NET); a += 1) { const k = a * 1048576 + b, had = this.net.get(k); if (had === undefined) this.net.set(k, [n]); else had.push(n); }
-    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fell?.dug(s); this.pool?.dug(s); this.moved.push([s.x, s.y, s.r, 'dug']); this.fresh = true;
+    if (s.rock === true) this.floor = ROCKY; const n = this.strokes.length; this.strokes.push(s); for (let b = Math.floor((s.y - s.r) / NET); b <= Math.floor((s.y + s.r) / NET); b += 1) for (let a = Math.floor((s.x - s.r) / NET); a <= Math.floor((s.x + s.r) / NET); a += 1) { const k = a * 1048576 + b, had = this.net.get(k); if (had === undefined) this.net.set(k, [n]); else had.push(n); }
+    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fell?.dug(s); if (s.rock !== true) this.pool?.dug(s); this.lakes?.came(s, n); this.moved.push([s.x, s.y, s.r, 'dug']); this.fresh = true;
   }
   private sunk = 0;
   /** A moment goes by, before anything is drawn: what falls falls on, its shadow with it. */
@@ -148,12 +156,12 @@ export class Hand {
   heightAt(x: number, y: number, raw: Get): { z: number; was: number; fine: boolean } | null {
     const [e, n, u] = this.F, v: Three = [0, 1, 2].map((c) => u[c] + (x * e[c] + y * n[c]) / RADIUS) as Three; let f = 0, top = -1; FACES.forEach((F, k) => { const d = dot(v, F); if (d > top) { top = d; f = k; } }); const F = FACES[f], a = ((v[0] * F[3] + v[1] * F[4] + v[2] * F[5]) / top + 1) / 2, b = ((v[0] * F[6] + v[1] * F[7] + v[2] * F[8]) / top + 1) / 2;
     for (let l = 10; l >= COARSEST; l -= 1) { const t = 4 ** l, i = Math.floor(a * t), j = Math.floor(b * t), S = raw(l, f, i, j); if (S === null) continue; const p = (a * t - i) * CORE + EDGE, q = (b * t - j) * CORE + EDGE, c = Math.floor(p), r = Math.floor(q), s = p - c, w = q - r, k = r * SIDE + c, h = S.h; let z = (h[k] * (1 - s) + h[k + 1] * s) * (1 - w) + (h[k + SIDE] * (1 - s) + h[k + SIDE + 1] * s) * w; const was = z;
-      for (const g of this.net.get(Math.floor(x / NET) * 1048576 + Math.floor(y / NET)) ?? []) { const o = this.strokes[g], m = 1 - ((x - o.x) ** 2 + (y - o.y) ** 2) / (o.r * o.r); if (m > 0) z -= o.deep * m * m; } return { z, was, fine: l === 10 }; }
+      for (const g of this.net.get(Math.floor(x / NET) * 1048576 + Math.floor(y / NET)) ?? []) { const o = this.strokes[g]; if (o.rock === true) { z += rockAt(x - o.x, y - o.y, o.r, -o.deep, seedOf(o.x, o.y), 0); continue; } const m = 1 - ((x - o.x) ** 2 + (y - o.y) ** 2) / (o.r * o.r); if (m > 0) z -= o.deep * m * m; } return { z, was, fine: l === 10 }; }
     return null;
   }
   /** What can be seen is chosen by how low and how high a node is: those under fresh strokes are told so before anything is chosen. */
   sink(roots: readonly Node[]): void { // (...and drawn with as many corners as the stroke needs, about: a bowl between two corners bends by so much.)
-    for (; this.sunk < this.strokes.length; this.sunk += 1) { const s = this.strokes[this.sunk], walk = (n: Node): void => { const p = this.spot(n.f, s), k = 2 / 2 ** n.g; if (p === null) return; const m = (s.r * 1.7) / RADIUS + k * 0.13, a = p[0] - n.i * k, b = p[1] - n.j * k; if (a < -m || a > k + m || b < -m || b > k + m) return; if (n.l >= COARSEST) { if (s.deep > 0) n.low -= s.deep; else n.high -= s.deep; const r = s.r / RADIUS; if (a > -r && a < k + r && b > -r && b < k + r) for (let e = 0; e < 2; e += 1) { const h = (n.wide / STEPS) * (2 << e); n.off[e] = Math.max(n.off[e], 0.6 * Math.abs(s.deep) * Math.min(1, (h * h) / (2 * s.r * s.r))); } } if (n.kids !== null) for (const c of n.kids) walk(c); }; for (const n of roots) walk(n); }
+    for (; this.sunk < this.strokes.length; this.sunk += 1) { const s = this.strokes[this.sunk], walk = (n: Node): void => { const p = this.spot(n.f, s), k = 2 / 2 ** n.g; if (p === null) return; const m = (s.r * 1.7) / RADIUS + k * 0.13, a = p[0] - n.i * k, b = p[1] - n.j * k; if (a < -m || a > k + m || b < -m || b > k + m) return; if (n.l >= floorOf(s)) { if (s.deep > 0) n.low -= s.deep; else n.high -= s.deep; const r = s.r / RADIUS; if (a > -r && a < k + r && b > -r && b < k + r) for (let e = 0; e < 2; e += 1) { const h = (n.wide / STEPS) * (2 << e); n.off[e] = Math.max(n.off[e], 0.6 * Math.abs(s.deep) * Math.min(1, (h * h) / (2 * s.r * s.r))); } } if (n.kids !== null) for (const c of n.kids) walk(c); }; for (const n of roots) walk(n); }
   }
   /** Something was dug since the last picture, or falls. */
   fresh = false;
@@ -179,18 +187,20 @@ export class Hand {
   }
   /** A square with every stroke in it that there is: what was added since the last time is added to the same numbers, so it is the same land whenever it was asked for. */
   square(l: number, f: number, i: number, j: number, raw: Get): Square | null {
-    const from = raw(l, f, i, j); if (from === null || l < COARSEST || this.strokes.length === 0) return from;
+    const from = raw(l, f, i, j); if (from === null || l < this.floor || this.strokes.length === 0) return from;
     const name = nameOf(l, f, i, j); let q = this.dug.get(name); if (q === undefined || q.from !== from) { if (this.dug.size >= KEPT) { let old = '', at = 1e18; for (const [k, v] of this.dug) if (v.used < at) { at = v.used; old = k; } this.dug.delete(old); } this.dug.set(name, (q = { S: null, from, n: 0, used: 0 })); }
     q.used = this.clock += 1;
-    for (const s of this.on(l, f, i, j, q.n)) { if (q.S === null) q.S = { ...from, h: Float32Array.from(from.h) }; this.lower(q.S, s); }
+    for (const s of this.on(l, f, i, j, q.n)) { if (l < floorOf(s)) continue; if (s.rock === true && q.own !== true) { q.S = ownOf(q.S ?? from); q.own = true; } if (q.S === null) q.S = { ...from, h: Float32Array.from(from.h) }; this.lower(q.S, s); }
     q.n = this.strokes.length; return q.S ?? from;
   }
   private lower(S: Square, s: Stroke): void {
-    const p = this.spot(S.f, s); if (p === null) return; const t = 4 ** S.l, half = (t * CORE) / 2, F = FACES[S.f], [e, n, u] = this.F, m = (s.r / RADIUS) * half * 1.6 + 2, a0 = p[0] * half - S.i * CORE, b0 = p[1] * half - S.j * CORE, r2 = s.r * s.r;
+    const p = this.spot(S.f, s); if (p === null) return; const t = 4 ** S.l, half = (t * CORE) / 2, F = FACES[S.f], [e, n, u] = this.F, one = RADIUS / half, high = -s.deep, seed = seedOf(s.x, s.y), m = ((s.rock === true ? reachOf(s.r, one) : s.r) / RADIUS) * half * 1.6 + 2, a0 = p[0] * half - S.i * CORE, b0 = p[1] * half - S.j * CORE, r2 = s.r * s.r;
     const x0 = Math.max(-EDGE, Math.floor(a0 - m)), x1 = Math.min(SIDE - EDGE - 1, Math.ceil(a0 + m)), y0 = Math.max(-EDGE, Math.floor(b0 - m)), y1 = Math.min(SIDE - EDGE - 1, Math.ceil(b0 + m));
+    // (Where on it a sample lies, from the stroke's middle.)
+    const from = (x: number, y: number): [number, number] => { const a = -1 + (2 * (S.i + x / CORE)) / t, b = -1 + (2 * (S.j + y / CORE)) / t, P = [0, 1, 2].map((c) => F[c] + a * F[3 + c] + b * F[6 + c]), d = dot(P, u) / RADIUS; return [dot(P, e) / d - s.x, dot(P, n) / d - s.y]; }; if (s.rock === true) parted(S, (x, y) => { const [v, w] = from(x, y); return rockAt(v, w, s.r, high, seed, one); });
     for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
       const a = -1 + (2 * (S.i + x / CORE)) / t, b = -1 + (2 * (S.j + y / CORE)) / t, X = F[0] + a * F[3] + b * F[6], Y = F[1] + a * F[4] + b * F[7], Z = F[2] + a * F[5] + b * F[8], d = X * u[0] + Y * u[1] + Z * u[2];
-      const v = ((X * e[0] + Y * e[1] + Z * e[2]) / d) * RADIUS - s.x, w = ((X * n[0] + Y * n[1] + Z * n[2]) / d) * RADIUS - s.y, k = 1 - (v * v + w * w) / r2; if (k > 0) S.h[(y + EDGE) * SIDE + x + EDGE] -= s.deep * k * k;
+      const v = ((X * e[0] + Y * e[1] + Z * e[2]) / d) * RADIUS - s.x, w = ((X * n[0] + Y * n[1] + Z * n[2]) / d) * RADIUS - s.y; if (s.rock === true) { const q = rockAt(v, w, s.r, high, seed, one), at = (y + EDGE) * SIDE + x + EDGE; if (q > 0) { S.h[at] += q; rocked(S, at, q); } continue; } const k = 1 - (v * v + w * w) / r2; if (k > 0) S.h[(y + EDGE) * SIDE + x + EDGE] -= s.deep * k * k;
     }
   }
 
@@ -206,7 +216,7 @@ export class Hand {
 
   /** The strokes the card must know, from an eye (metres in the frame) or, for things, from the frame's own nought. */
   private told4(eye: Three | null): Float32Array {
-    const { rows, strokes, first } = this, n = this.many; for (let k = 0; k < n; k += 1) { const s = strokes[first + k], w = eye === null ? 1 : this.wider; rows[k * 4] = s.x * w - (eye === null ? 0 : eye[0]); rows[k * 4 + 1] = s.y * w - (eye === null ? 0 : eye[1]); rows[k * 4 + 2] = s.r; rows[k * 4 + 3] = s.deep; }
+    const { rows, strokes, first } = this, n = this.many; for (let k = 0; k < n; k += 1) { const s = strokes[first + k], w = eye === null ? 1 : this.wider; rows[k * 4] = s.x * w - (eye === null ? 0 : eye[0]); rows[k * 4 + 1] = s.y * w - (eye === null ? 0 : eye[1]); rows[k * 4 + 2] = s.r; rows[k * 4 + 3] = s.rock === true ? 0 : s.deep; }
     return rows;
   }
   get many(): number { return Math.min(MOST, this.strokes.length - this.first); }
@@ -214,6 +224,16 @@ export class Hand {
   tell(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, eye: Three | null): void {
     const n = this.many; gl.uniform1i(at.uStrokes, n); if (n > 0) gl.uniform4fv(at.uStroke, this.told4(eye === null ? null : [dot(eye, this.F[0]), dot(eye, this.F[1]), 0]), 0, n * 4); if (eye !== null) { gl.uniform3fv(at.uEast, this.F[0]); gl.uniform3fv(at.uNorth, this.F[1]); }
   }
+  /** The second program is told the rocks beside them, at the same numbers: where (from the eye), half how wide, how high; and their own numbers. */
+  tellRocks(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, eye: Three): void {
+    const { strokes, first } = this, n = this.many, R = new Float32Array(MOST * 4), I = new Int32Array(MOST), ex = dot(eye, this.F[0]), ey = dot(eye, this.F[1]); for (let k = 0; k < n; k += 1) { const s = strokes[first + k]; if (s.rock !== true) continue; R[k * 4] = s.x * this.wider - ex; R[k * 4 + 1] = s.y * this.wider - ey; R[k * 4 + 2] = s.r; R[k * 4 + 3] = -s.deep; I[k] = seedOf(s.x, s.y); }
+    gl.uniform4fv(at.uRock, R); gl.uniform1iv(at.uSeed, I);
+  }
+  /** The same hand with these strokes alone: for whoever asks how the land would be with them. */
+  with(strokes: readonly Stroke[]): Hand { const H = new Hand(this.at, this.high); for (const s of strokes) H.dig(s); return H; }
+  /** The hand's frame, for whoever reckons in it: east, north, up, and how much wider it is at its ground's height. */
+  get frame(): readonly [Three, Three, Three] { return this.F; }
+  get width(): number { return this.wider; }
   /** ...and whoever makes the skin of a square of level `l`; `names`: it and those above it. */
   tellSkin(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, S: Square, names: readonly string[]): void {
     const n = S.l < COARSEST ? 0 : Math.max(0, Math.min(this.many, (this.making < 0 ? this.strokes.length : this.making) - this.first)), { F: [e, m, u] } = this; gl.uniform1i(at.uStrokes, n); if (n === 0) return; gl.uniform4fv(at.uStroke, this.told4(null), 0, n * 4); gl.uniform3fv(at.uEast, e); gl.uniform3fv(at.uNorth, m);
@@ -237,8 +257,8 @@ export class Hand {
   private find(s: Stroke, i: number, d: Drawer, eye: Three, sun: Three): void {
     const near = Math.max(0, Math.hypot(s.x - eye[0], s.y - eye[1]) - s.r), S2 = this.shaded(s, sun);
     const walk = (n: Node): void => {
-      const p = this.spot(n.f, S2), k = 2 / 2 ** n.g; if (p === null) return; const m = (S2.r * 1.7) / RADIUS + k * 0.13 + 12 / 4 ** Math.max(COARSEST, n.l) / CORE, a = p[0] - n.i * k, b = p[1] - n.j * k; if (a < -m || a > k + m || b < -m || b > k + m) return;
-      if (n.l >= COARSEST) { const q = this.spot(n.f, s) as readonly [number, number], w = (s.r * 1.7) / RADIUS + k * 0.13 + 12 / 4 ** n.l / CORE, x = q[0] - n.i * k, y = q[1] - n.j * k; if (n.slot >= 0 && x > -w && x < k + w && y > -w && y < k + w && (this.tookNode.get(n) ?? 0) <= i) { if (!this.waits.has(n)) this.tookNode.set(n, i); this.put(n, i, 1, 100 + n.g, near); }
+      const p = this.spot(n.f, S2), k = 2 / 2 ** n.g; if (p === null) return; const m = (S2.r * 1.7) / RADIUS + k * 0.13 + 12 / 4 ** Math.max(floorOf(s), n.l) / CORE, a = p[0] - n.i * k, b = p[1] - n.j * k; if (a < -m || a > k + m || b < -m || b > k + m) return;
+      if (n.l >= floorOf(s)) { const q = this.spot(n.f, s) as readonly [number, number], w = (s.r * 1.7) / RADIUS + k * 0.13 + 12 / 4 ** n.l / CORE, x = q[0] - n.i * k, y = q[1] - n.j * k; if (n.slot >= 0 && x > -w && x < k + w && y > -w && y < k + w && (this.tookNode.get(n) ?? 0) <= i) { if (!this.waits.has(n)) this.tookNode.set(n, i); this.put(n, i, 1, 100 + n.g, near); }
         if (d.has(n.square) && (this.tookSkin.get(n.square) ?? 0) <= i && this.touches(n.l, n.f, n.si, n.sj, S2, 8)) { if (!this.waits.has(n.square)) this.tookSkin.set(n.square, i); this.put(n.square, i, 0, n.l, near); } }
       if (n.kids !== null) for (const c of n.kids) walk(c);
     };
@@ -254,7 +274,7 @@ export class Hand {
   private idle: Float32Array | null = null;
   /** One tile's things take the strokes they lack. */
   private tile(t: number): void {
-    const c = this.call as CallUp, { rows, from } = c.cut, n = this.strokes.length; for (let a = this.tookTile[t]; a < n; a += 1) { const s = this.strokes[a], r2 = s.r * s.r; for (let k = from[t]; k < from[t + 1]; k += 1) { const o = k * 8; if (rows[o + 2] < -1e8) continue; const u = 1 - ((rows[o] - s.x) ** 2 + (rows[o + 1] - s.y) ** 2) / r2; if (u > 0) rows[o + 2] -= s.deep * u * u; } }
+    const c = this.call as CallUp, { rows, from } = c.cut, n = this.strokes.length; for (let a = this.tookTile[t]; a < n; a += 1) { const s = this.strokes[a], r2 = s.r * s.r; for (let k = from[t]; k < from[t + 1]; k += 1) { const o = k * 8; if (rows[o + 2] < -1e8) continue; if (s.rock === true) { const up = rockAt(rows[o] - s.x, rows[o + 1] - s.y, s.r, -s.deep, seedOf(s.x, s.y), 0); if (up > 0.3) rows[o + 2] = -1e9; else rows[o + 2] += up; /* (What stood there is under the rock.) */ continue; } const u = 1 - ((rows[o] - s.x) ** 2 + (rows[o + 1] - s.y) ** 2) / r2; if (u > 0) rows[o + 2] -= s.deep * u * u; } }
     this.tookTile[t] = n; c.anew(t);
   }
   private hadOf(q: Piece): number { return q.kind === 0 ? (this.tookSkin.get(q.name) ?? 0) : q.kind === 1 ? (this.tookNode.get(q.node as Node) ?? 0) : this.tookTile[q.tile]; }
@@ -268,7 +288,7 @@ export class Hand {
     for (let k = this.first; k < strokes.length; k += 1) {
       const s = strokes[k], r = s.r / RADIUS; for (let f = 0; f < 6; f += 1) P[f] = this.spot(f, s);
       for (const pick of d.shown) {
-        const n = pick.node, p = P[n.f]; if (p === null || n.l < COARSEST) continue; const side = 2 / 2 ** n.g, x = p[0] - n.i * side, y = p[1] - n.j * side, w = Math.min(side, x + r) - Math.max(0, x - r); if (w <= 0) continue; const h = Math.min(side, y + r) - Math.max(0, y - r); if (h <= 0) continue;
+        const n = pick.node, p = P[n.f]; if (p === null || n.l < floorOf(s)) continue; const side = 2 / 2 ** n.g, x = p[0] - n.i * side, y = p[1] - n.j * side, w = Math.min(side, x + r) - Math.max(0, x - r); if (w <= 0) continue; const h = Math.min(side, y + r) - Math.max(0, y - r); if (h <= 0) continue;
         const X = (Math.min(side, Math.max(0, x)) - x) * RADIUS, Y = (Math.min(side, Math.max(0, y)) - y) * RADIUS, away = Math.max(up, Math.hypot(s.x + X - ex, s.y + Y - ey)), much = (w * h * RADIUS * RADIUS) / away ** 3, share = d.share(pick), above = share > 0 ? nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2) : '';
         // (Where a node's steps are wide beside the stroke, how many corners it is drawn with hangs on its true shape: a few such, they go before all.)
         if ((this.tookNode.get(n) ?? 0) <= k) wrong.set(n, (wrong.get(n) ?? 0) + much * (n.wide / STEPS > s.r / 16 ? 1e6 : 1e-6));

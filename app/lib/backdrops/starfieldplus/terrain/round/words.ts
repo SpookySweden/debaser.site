@@ -5,6 +5,7 @@ import { VEIL_FOR_CARD } from '../one-air';
 import { CALM_INK, CALM_PATCH, CALM_RULE, calmed } from './calm-words';
 import { GROUND_WORDS } from './ground-words';
 import { DUGF, DUGS, DUGV } from './hand';
+import { lakedF, lakedV } from './lake-words';
 import { SHADE_WORDS } from './shade-words';
 import { CORE, CORNERS, EDGE, SIDE } from './squares';
 
@@ -177,4 +178,6 @@ const castV = `${landV.slice(0, landV.indexOf('  vR = r; vec3 v = uLook * r;')).
 const layF = `${HEAD}uniform sampler2D uNow, uWas; uniform float uMost; out vec4 oC;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0); if (uMost < 1.0) { vec4 b = texelFetch(uWas, p, 0); a = b + clamp(a - b, -uMost, uMost); } oC = a; }`;
 export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], land: [landV, landF(false)], cast: [castV, `${HEAD}void main() { }`], count: [landV, landF(true)] } as const;
+/** The land's programs once more, with rocks and lakes in them (`lake-words.ts`): asked for when the first rock rises, and never before. */
+export const lakePrograms = () => ({ land: [lakedV(landV), lakedF(landF(false))], cast: [lakedV(castV), `${HEAD}void main() { }`], count: [lakedV(landV), lakedF(landF(true))] }) as const;
 export const CORNER_TEXELS = CORNERS * CORNERS * 2;
