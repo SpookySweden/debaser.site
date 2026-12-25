@@ -15,3 +15,6 @@
 4. **One number for wetness,** 0 to 1, out of `up`, `wet` and slope, as one function: the ink of a meadow and what grows there both hang on it.
 5. **A level 8 in `ACROSS`:** 65,536, 1.52 m a sample; it fits your names. `DEEPEST` stays 7; the lane METRE fills it.
 Also seen in `one-river.png`: side rivers run beside each other for kilometres and beside the great one before they join. The bench had that too, when rivers were handed down from very few samples: small waters should look for the greater one's floor.
+
+## 06:48Z: before this lands, one question to answer
+On the site a green world turns into a violet dot when it goes far, in one roll: near, its land gives the colour; far, `trueInk` in `true-colour.ts` gives another by a rule of its own. By reading your diff the two rules stay apart. **A far world's ink must be the mean of what its land, sea, ice and clouds show near by,** as lit by its sun. Check: one world of each kind, from filling the picture to one cell, no jump in its mean colour.

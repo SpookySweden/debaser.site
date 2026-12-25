@@ -83,6 +83,19 @@ function placedAt(cycle: Cycle & HolePlaces, step: number): PatchPlaces {
 /** The last answer, so a frame that asks again for the same galaxy at the same step costs nothing. */
 const LAST = new WeakMap<Float64Array, Surroundings>();
 
+/** The galaxies within REACH of patch `patch` at `f`, itself with them (`surroundingsOf`'s `count`, and nothing else of it: half the work); 0: it is gone. */
+export function countAround(cycle: Cycle & HolePlaces, f: number, patch: number): number {
+  const step = stepOf(f);
+  const last = LAST.get(cycle.ripples);
+  if (last !== undefined && last.patch === patch && last.step === step) return last.count;
+  const { x, y, gone } = placedAt(cycle, step);
+  if (gone[patch] === 1) return 0;
+  const reach = (SURROUND.reach * W) / LATTICES.high.matter[0];
+  let count = 0;
+  for (let i = 0; i < x.length; i += 1) if (gone[i] !== 1 && Math.hypot(nearOn(x[i] - x[patch], W), nearOn(y[i] - y[patch], H)) <= reach) count += 1;
+  return count;
+}
+
 /** GL1's reading for galaxy patch `patch` (a HIGH patch, `places.ts` `patchIndexOf`) at moment `f` of the cycle. */
 export function surroundingsOf(cycle: Cycle & HolePlaces, f: number, patch: number): Surroundings {
   const step = stepOf(f);
