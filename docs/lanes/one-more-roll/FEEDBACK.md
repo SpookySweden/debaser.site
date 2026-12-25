@@ -50,3 +50,23 @@ Measured on three cycles (456, 480, 253) with the claims of `Temp/check-omega-we
   - "enough of the cloth has fallen in twice", over 3: that was growth 2's number. Over 1.5 (1.8 to 2.5 here; the fault 0.2 to 0.3);
   - "they run on into one another" gets a claim beside it that sees what it misses: a thread runs on for at least 40 cells at 600 x 323 (ridges: a cell brighter by a third than both cells three away; how it is counted: `Temp/WHOLE/shape-crisp.cjs`, same branch). **It will be red. Leave it red and named till the cause is mended,** and don't make the number fit.
 - Don't turn the way out on before that: from the shape one would see less than what has been shown.
+
+## 08:46Z: the cause is found: the far lattice is too coarse. TWICE AS FINE, AND THE HARD READING STAYS
+**This changes point 2 of the entry before it: the softer reading does NOT go into the shared code.** It hid the lack; what was lacking can be had.
+Picture: `docs/lanes/one-more-roll/shape-fine.png` (two cycles). Bench: `Temp/WHOLE/shape-fine.cjs`, `claude/think-whole-1224-c49399`. Growth 1, the far lattice 256 squares each way in place of 128, the same long waves, and the finer ones of the same law that 128 couldn't hold; all as light as growth 2:
+| cycles 456 / 480 / 253 | a thread runs on, cells | light on ridges, in 100 | fallen in twice, in 100 |
+|---|---|---|---|
+| growth 2, coarse | 63 / 46 / 55 | 48 / 41 / 46 | 5.7 / 7.1 / 5.9 |
+| growth 1, coarse, softer reading, drawn together | 21 / 22 / 23 | 33 / 28 / 33 | 1.8 / 2.5 / 2.0 |
+| growth 1, fine, hard reading | 38 / 37 / 43 | 46 / 43 / 46 | 1.5 / 2.3 / 1.7 |
+| **growth 1, fine, hard, drawn together** | **44 / 48 / 42** | **48 / 44 / 47** | **2.6 / 3.8 / 2.9** |
+
+**Why:** by 27:00 at growth 1 a piece of cloth has gone about two squares of the coarse lattice. What has gathered by then is small, and that lattice hasn't got it. So the shape needs no more growth, but what is small in it.
+**What one sees:** crisp again, black between the threads, gold in the knots. It isn't growth 2's picture: more and shorter threads, more knots, fewer long sweeping ones. That is what this law makes, at this hour.
+**Yours, in place of the first point above:**
+1. **Lattice A: 256 each way** (`LATTICES`, `reach` 60). Its squares are then lattice B's, over the whole box: **B can go.** Two lattices, one hand-over less, and its 8 million dots pay for half of A's 17.
+2. `drawnTogether` goes into the shared code, `GROW` 1 for all. The softness goes (`soft` as it was). Reading A: as B's (`stroke` 1/170, one in 100 of the thin; I took `over` 1), each point worth an eighth.
+3. **The waves from `makeRipples` itself,** the finer ones bent to the block (`agree`) as B's are now. My bench dealt them freely, so the seam to the block and the map is not tried.
+4. **The cost, in plain node there:** gathering all three lattices 5.9 s, drawing together 1.6 to 2.2, reading 3 s, 2 to 2.5 million points in place of 0.7. That is too slow for a cycle of 10 minutes. What should pay for it: B gone; only the pieces that end in the shape are read (a ball, about a quarter of the box); the gathering's rows in the kernel. Say early what a moment takes then and how much memory; if it stays over 5 s in the helper, let moments lie farther apart before anything gets coarser.
+5. The claims as in the entry before: over 40 cells is met here (42 to 48; every coarse way stays at 34 or under), so that claim must turn GREEN. "Fallen in twice": over 2 for this lattice.
+6. Not tried: other hours, the shape turning, the whole check. First push: the shape at 15:00, 27:00 and 35:00 beside growth 2's.
