@@ -1,10 +1,14 @@
+import { LAND_FILES } from './fly-the-land-names';
 import type { Part, Things } from './starfieldplus/terrain/round/near';
 import { cutTiles } from './starfieldplus/terrain/round/call-up';
 import type { Three } from './starfieldplus/terrain/round/squares';
 
 /** FLY THE LAND: how its files lie (`public/land/`): a number (how long the head is), the head as text, a gzipped body. */
 export async function file(name: string): Promise<{ head: string; body: ArrayBuffer }> {
-  const got = await fetch(`/land/${name}`);
+  // (By what is in it: browsers and Cloudflare keep a file for hours under its name, and an old one beside new ones is no land.)
+  const sha = LAND_FILES[name];
+  if (sha === undefined) throw new Error(`${name}: not one of this build's files`);
+  const got = await fetch(`/land/${name}?v=${sha}`);
   if (!got.ok) throw new Error(`${name}: ${got.status}`);
   const all = await got.arrayBuffer(), long = new DataView(all).getUint32(0, true);
   const body = new Response(new Blob([new Uint8Array(all, 4 + long)]).stream().pipeThrough(new DecompressionStream('gzip')));
