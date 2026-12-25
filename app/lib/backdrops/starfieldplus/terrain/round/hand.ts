@@ -292,6 +292,8 @@ export class Hand {
     const F = FACES[S.f], t = 4 ** S.l, P = [[0, 0], [CORE, 0], [0, CORE]].map(([x, y]) => { const a = -1 + (2 * (S.i + x / CORE)) / t, b = -1 + (2 * (S.j + y / CORE)) / t, p = [0, 1, 2].map((c) => F[c] + a * F[3 + c] + b * F[6 + c]), d = dot(p, u) / RADIUS; return [dot(p, e) / d, dot(p, m) / d]; });
     gl.uniform2fv(at.uNet, [P[0][0], P[0][1], (P[1][0] - P[0][0]) / CORE, (P[1][1] - P[0][1]) / CORE, (P[2][0] - P[0][0]) / CORE, (P[2][1] - P[0][1]) / CORE]); gl.uniform1iv(at.uHad, names.map((k, q) => (q === 0 ? n : this.skinAge(k))));
   }
+  /** Every pit once more, for running water that begins again (`pool.ts`). */
+  poolAgain(): void { this.pool?.again(); for (let k = 0; k < this.count; k += 1) if (this.strokes[k].rock !== true) this.pool?.dug(this.strokes[k]); }
   /** The tiles' ages for the list (`call-up.ts`). */
   ages(): void { const c = this.call; if (c === null) return; if (this.tookTile.length !== c.cut.tiles) this.tookTile = new Uint32Array(c.cut.tiles); const { tookTile: T, first } = this, A = c.ages; for (let t = 0; t < A.length; t += 1) { const v = T[t] - first; A[t] = v <= 0 ? 0 : v > MOST ? MOST : v; } }
 

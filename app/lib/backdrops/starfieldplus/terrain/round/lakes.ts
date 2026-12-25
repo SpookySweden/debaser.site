@@ -41,6 +41,9 @@ function brookOf(way: readonly [number, number, number][], under: Course): { bro
 }
 /** A coarser line of the same river, told by the finer one's metres where the two go side by side, so that a place is as far down the river on either. */
 function paced(C: Course, fine: Course): Course { let k = 0, was = 0, off = 0; return C.map((p) => { let best = -1, by = 260; for (let q = k; q < Math.min(fine.length, k + 400); q += 1) { const d = Math.hypot(fine[q].x - p.x, fine[q].y - p.y); if (d < by) { by = d; best = q; } } if (best >= 0 && best < fine.length - 1) { k = best; was = Math.max(was, fine[best].along); off = was - p.along; return { ...p, along: was }; } was = Math.max(was, p.along + off); return { ...p, along: was }; }); }
+/** A wall less than this across is a rock in the river: running water (`pool.ts`) goes round it, or over the meadow. No map of 6 m places could tell it. */
+const BROAD = 45;
+export const isSmall = (w: readonly Stroke[]): boolean => Math.max(Math.max(...w.map((s) => s.x + s.r)) - Math.min(...w.map((s) => s.x - s.r)), Math.max(...w.map((s) => s.y + s.r)) - Math.min(...w.map((s) => s.y - s.r))) < BROAD;
 /** What one wall holds back. Null: it shuts no river. `G.lacks` says what ground is missing (then nothing it says counts). `within`: the ground as it is with only so many of the wall's rocks. */
 export function lakeOf(wall: readonly Stroke[], G: Ground, within: (rocks: readonly Stroke[]) => Ground, others: readonly Lake[] = []): Lake | null {
   const free = (p: { x: number; y: number }, more: number): boolean => wall.every((s) => Math.hypot(p.x - s.x, p.y - s.y) > s.r * 0.86 + more); let x = 0, y = 0; for (const s of wall) { x += s.x / wall.length; y += s.y / wall.length; }
@@ -67,7 +70,7 @@ export { heldAt };
 /** All a page needs of the rocks: the lakes, and the three maps painted out of them (`lake-words.ts` MAP says what a place holds), with where each begins. It is made at once, by a helper or by the page. `lacks`: ground that isn't here yet. */
 export type Table = { list: Lake[]; maps: Float32Array[]; at: [number, number, number][]; brooks: Float32Array; lacks: string[]; n: number };
 export function tableOf(hand: Hand, strokes: readonly Stroke[], raw: Get): Table {
-  const rest = strokes.filter((s) => s.rock !== true).sort((a, b) => a.x - b.x || a.y - b.y || a.r - b.r || a.deep - b.deep), of = (rocks: readonly Stroke[]): Get => { const H = hand.with([...rest, ...rocks]); return (l, f, i, j) => H.square(l, f, i, j, raw); }, W = walls(strokes), all = W.flat(), G = new Ground(hand.frame, raw), list: Lake[] = [], out: Table = { list, maps: [], at: [], brooks: new Float32Array(POINTS * AWAKE * 4), lacks: [], n: strokes.length };
+  const rest = strokes.filter((s) => s.rock !== true).sort((a, b) => a.x - b.x || a.y - b.y || a.r - b.r || a.deep - b.deep), of = (rocks: readonly Stroke[]): Get => { const H = hand.with([...rest, ...rocks]); return (l, f, i, j) => H.square(l, f, i, j, raw); }, every = walls(strokes), all = every.flat(), W = every.filter((w) => !isSmall(w)), G = new Ground(hand.frame, raw), list: Lake[] = [], out: Table = { list, maps: [], at: [], brooks: new Float32Array(POINTS * AWAKE * 4), lacks: [], n: strokes.length };
   // (The walls highest up a river first: what they keep back doesn't come to those below. How much land a river has says so.)
   const F = new Ground(hand.frame, raw), landOf = new Map(W.map((w) => { let most = 0; for (const o of stretches(F, 7, w[0].x, w[0].y, 1500, 2e6)) if (w.some((s) => Math.hypot(o[0] - s.x, o[1] - s.y) < s.r)) most = Math.max(most, o[5]); return [w, most]; })); if (F.lacks.size > 0) { out.lacks = [...F.lacks]; return out; } W.sort((a, b) => (landOf.get(a) as number) - (landOf.get(b) as number));
   for (const w of W) { const others = all.filter((s) => !w.includes(s)), L = lakeOf(w, G, (rocks) => new Ground(hand.frame, of([...others, ...rocks])), list); if (G.lacks.size > 0) { out.lacks = [...G.lacks]; return out; } if (L !== null && list.length < AWAKE) list.push(L); }
@@ -115,7 +118,7 @@ export class Lakes {
   ebbs(s: Stroke, left: number): void { for (const L of this.list) if (L.rocks.some((o) => o.x === s.x && o.y === s.y && o.r === s.r && o.deep === s.deep)) this.left.set(L, left); }
   private readonly left = new Map<Lake, number>();
   /** ...and it is gone. */
-  went(): void { this.stale = true; this.asked = -1; this.version += 1; if (!this.hand.strokes.some((o) => o.rock === true)) { this.list = []; this.table = null; this.boxes = []; this.left.clear(); this.stale = false; this.told.lakes = 0; } }
+  went(): void { this.stale = true; this.asked = -1; this.version += 1; if (!this.hand.strokes.some((o) => o.rock === true)) { this.list = []; this.table = null; this.boxes = []; this.left.clear(); this.told.lakes = 0; } }
   lost(): void { this.card = null; }
   /** Has water risen or gone since the picture before, or a river come or dried? Then it is shown at once, and not eased in as what only grows clearer is. */
   moves(): boolean { const s = this.list.map((L, k) => { const q = this.stands(k); return `${q.level.toFixed(3)} ${q.hollow} ${q.inIt.toFixed(3)} ${this.left.get(L) ?? 1} ${q.shut < 9e4 ? q.shut : 0} ${q.over < 9e4 ? q.over : 0}`; }).join(); if (s === this.said) return false; this.said = s; return true; }
@@ -124,10 +127,17 @@ export class Lakes {
 
   /** Once a picture: whoever helps is asked for the table of rocks that changed; without a helper the page makes it. `raw`: the land as nobody touched it. */
   work(raw: Get, ask: (names: readonly string[]) => void): void {
-    if (!this.stale) return; const { hand } = this; if (hand.helper !== null) { if (this.asked !== hand.strokes.length || (this.told.lacks > 0 && (this.waits += 1) % 30 === 0)) { this.asked = hand.strokes.length; hand.askLakes(); } return; }
-    const t0 = performance.now(), T = tableOf(hand, hand.strokes, raw); this.told.ms = performance.now() - t0; this.took(T, ask);
+    if (!this.stale) return; const poolDone = this.small(raw, ask), { hand } = this; if (hand.helper !== null) { if (this.asked !== hand.strokes.length || (this.told.lacks > 0 && (this.waits += 1) % 30 === 0)) { this.asked = hand.strokes.length; hand.askLakes(); } return; }
+    const t0 = performance.now(), T = tableOf(hand, hand.strokes, raw); this.told.ms = performance.now() - t0; this.took(T, ask); if (!poolDone) this.stale = true;
   }
   private waits = 0;
+  private readonly inPool = new Set<Stroke>();
+  /** Rocks in the river, near where water runs: `pool.ts` is told each once. */
+  private small(raw: Get, ask: (names: readonly string[]) => void): boolean {
+    const { pool, strokes, frame } = this.hand; if (pool === null) return true; for (const s of this.inPool) if (!strokes.includes(s)) { this.inPool.clear(); this.hand.poolAgain(); break; }
+    for (const w of walls(strokes)) { if (!isSmall(w)) continue; for (const s of w) { if (this.inPool.has(s)) continue; const G = new Ground(frame, raw), near = stretches(G, 7, s.x, s.y, 60, 2e6).filter((o) => Math.hypot(o[0] - s.x, o[1] - s.y) < s.r + 30); if (G.lacks.size > 0) { ask([...G.lacks]); return false; } this.inPool.add(s); const seed = seedOf(s.x, s.y); if (near.length > 0) pool.rock(s.x, s.y, s.r, Math.max(...near.map((o) => o[5])) * RUNS, (x, y) => rockAt(x - s.x, y - s.y, s.r, -s.deep, seed, 0)); } }
+    return true;
+  }
   /** The table has come. One that was made before the last stroke still counts until the next is here. */
   took(T: Table, ask: ((names: readonly string[]) => void) | null = null): void {
     this.told.lacks = T.lacks.length; if (T.lacks.length > 0) { ask?.(T.lacks); return; } const { hand } = this; this.table = T; this.list = T.list; this.left.clear(); this.told.lakes = T.list.length; if (T.n === hand.strokes.length) this.stale = false; this.sent.clear(); this.version += 1;
