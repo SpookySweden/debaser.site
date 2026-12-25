@@ -1,8 +1,8 @@
 /**
- * THE POSTS, POST 1 (docs/lanes/the-posts/BRIEF.md): a galaxy from outside, and its map. Rest there and it comes by itself; the first roll puts it out. No key, no mode.
- *   the bed    who stops within two rolls of the post's middle, coming to it, glides the rest of the way in half a second, under what he points at. Rolling away from it nobody is held.
- *   the map    what `skeleton.ts` and `chart.ts` have worked out for every galaxy: the great suns, the roads between them along the arms, the part nobody has charted and why, the arms' names, the heart, a ruler.
- * The dots of it are laid into the picture here, worked out once a stand, a little a picture, while one waits; the words go to the page (`../post-names.ts`, `PostNames.tsx`), each at its own thing.
+ * THE GALAXY'S MAP (docs/lanes/galaxy-map/BRIEF.md): rest at a galaxy, where all of it is in the picture, and its map comes by itself; the first roll puts it out. No key, no mode.
+ * What `skeleton.ts` and `chart.ts` have worked out for every galaxy: the heart, its great suns by name, the roads between them along the arms, two arms' names, the part nobody has charted and why, a ruler. What is there and shines, no more.
+ * While one rests the view's own slow turn stops, so the map lies on a picture that stands. Its dots are laid into the picture here, worked out once a stand, a little a picture, while one waits; its words go to the page
+ * (`../post-names.ts`, `PostNames.tsx`), each at its own thing. A great sun is ringed only if its name has room.
  */
 import { dye, mix, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
@@ -227,9 +227,9 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
     bare = [heart.x - a / 2 - letters * 0.6, heart.y + name.room - 1, heart.x + a / 2 + letters * 0.6, heart.y + name.room + b + letters * 0.5];
   }
   const forHeart = (x: number, y: number): boolean => x >= bare[0] && x <= bare[2] && y >= bare[1] && y <= bare[3];
-  // The part nobody has charted: hatched, a dotted border, less of its light. (Asked at every second cell; evenly between.)
-  const rough = new Float32Array((Math.floor(w / 2) + 2) * (Math.floor(h / 2) + 2));
-  const wide = Math.floor(w / 2) + 2;
+  // The part nobody has charted: hatched, a dotted border, less of its light. (Asked at every fourth cell; evenly between.)
+  const rough = new Float32Array((Math.floor(w / 4) + 2) * (Math.floor(h / 4) + 2));
+  const wide = Math.floor(w / 4) + 2;
   const [reach, inner] = [1.02 * unitOf(kind, r), kind === 'dwarf' ? 0 : 0.2 * r];
   let [sx, sz, many] = [0, 0, 0];
   // (Places in it for its name: any that has room will do.)
@@ -249,28 +249,30 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
       if (j % 4 === 3) yield;
       for (let i = 0; i < wide; i += 1) {
         if (ball !== null) {
-          const inside = 0.5 + (round - Math.hypot(i * 2 - ball.x, j * 2 - ball.y)) / 8;
+          const inside = 0.5 + (round - Math.hypot(i * 4 - ball.x, j * 4 - ball.y)) / 8;
           rough[j * wide + i] = Math.max(0, Math.min(1, inside));
           continue;
         }
-        const [a, b] = [(i * 2 - w / 2) / c.focal, (h / 2 - j * 2) / c.focal];
+        const [a, b] = [(i * 4 - w / 2) / c.focal, (h / 2 - j * 4) / c.focal];
         const [dx, dy, dz] = [c.fx + a * c.rx + b * c.ux, c.fy + a * c.ry + b * c.uy, c.fz + a * c.rz + b * c.uz];
         const t = -c.y / dy;
         if (!(t > 0)) continue;
         const [x, z] = [c.x + dx * t, c.z + dz * t];
         const out = Math.hypot(x, z);
-        if (out > reach || out < inner) continue;
-        const u = sk.roughAt(x, 0, z);
+        // (Its outer and inner ends fall evenly too, or the border there would go in steps.)
+        const ends = Math.min(1, 0.5 + (reach - out) / (0.1 * reach), 0.5 + (out - inner) / (0.1 * reach) + (inner > 0 ? 0 : 1));
+        if (ends <= 0) continue;
+        const u = sk.roughAt(x, 0, z) * ends;
         rough[j * wide + i] = u;
         if (u > 0.6) {
           [sx, sz, many] = [sx + x, sz + z, many + 1];
-          if (many % 97 === 1) inIt.push({ x: i * 2, y: j * 2 });
+          if (many % 3 === 1) inIt.push({ x: i * 4, y: j * 4 });
         }
       }
     }
     const at = (x: number, y: number): number => {
-      const [i, j] = [x >> 1, y >> 1];
-      const [p, q] = [(x & 1) / 2, (y & 1) / 2];
+      const [i, j] = [x >> 2, y >> 2];
+      const [p, q] = [(x & 3) / 4, (y & 3) / 4];
       const n = j * wide + i;
       return (rough[n] * (1 - p) + rough[n + 1] * p) * (1 - q) + (rough[n + wide] * (1 - p) + rough[n + wide + 1] * p) * q;
     };

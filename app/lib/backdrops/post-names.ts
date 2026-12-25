@@ -29,17 +29,29 @@ export function sizeOf(name: PostName, letters: number): { w: number; h: number 
   const said = name.text.split('\n');
   return { w: Math.max(...said.map((t) => t.length)) * letters * 0.6, h: said.length * letters * 1.1 };
 }
+/** The lines' dots by the row they are in, kept while there are no more of them: a word asks only the rows it is in. */
+const ROWS = new WeakMap<object, { many: number; rows: number[][] }>();
+function rowsOf(lines: number[]): number[][] {
+  const had = ROWS.get(lines);
+  if (had !== undefined && had.many === lines.length) return had.rows;
+  const rows: number[][] = [];
+  for (let n = 0; n < lines.length; n += 2) (rows[lines[n + 1]] ??= []).push(lines[n]);
+  ROWS.set(lines, { many: lines.length, rows });
+  return rows;
+}
+const NO_LINES: number[] = [];
 /** All that have room, in cells. `size`: a word's own (cells), `w`, `h`: the picture's, `foot`: how much of its foot is not to be written on, `kept`: what of the page's own stands over the sky (its corner words, its dock). */
 export function placeNames(says: PostSays, size: (name: PostName) => { w: number; h: number }, w: number, h: number, foot = 0, kept: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[] = []): Placed[] {
   const out: Placed[] = [];
-  const { heart, lines = [] } = says;
+  const { heart } = says;
+  const rows = rowsOf(says.lines ?? NO_LINES);
   const things = says.names.filter((n) => n.kind === 'sun');
   const free = (x: number, y: number, a: number, b: number, own: PostName): boolean => {
     const [gx, gy, off1] = [ROOM.x * line1(own, b), ROOM.y * line1(own, b), ROOM.line * line1(own, b)];
     if (x < gx || y < gy || x + a > w - gx || y + b > h - gy - foot) return false;
     if ([...out, ...kept].some((o) => x < o.x + o.w + gx && x + a + gx > o.x && y < o.y + o.h + gy && y + b + gy > o.y)) return false;
     // (Nor on a road or a border.)
-    for (let n = 0; n < lines.length; n += 2) if (lines[n] + 1 > x - off1 && lines[n] < x + a + off1 && lines[n + 1] + 1 > y - off1 && lines[n + 1] < y + b + off1) return false;
+    for (let j = Math.max(0, Math.floor(y - off1)); j < y + b + off1; j += 1) for (const i of rows[j] ?? NO_LINES) if (i + 1 > x - off1 && i < x + a + off1) return false;
     // (Not on the heart, nor on a great sun and its rings.)
     const off = (cx: number, cy: number, r: number): boolean => Math.hypot(Math.max(x - cx, 0, cx - x - a), Math.max(y - cy, 0, cy - y - b)) >= r;
     const gone = (t: PostName): number => Math.hypot(Math.max(x - t.x, 0, t.x - x - a), Math.max(y - t.y, 0, t.y - y - b));
@@ -54,7 +66,7 @@ export function placeNames(says: PostSays, size: (name: PostName) => { w: number
     const long = Math.hypot(tx - n.x, ty - n.y);
     for (let d = n.room - 1; d < long; d += 1) {
       const [px, py] = [n.x + ((tx - n.x) * d) / long, n.y + ((ty - n.y) * d) / long];
-      for (let q = 0; q < lines.length; q += 2) if (Math.abs(lines[q] + 0.5 - px) < 2 && Math.abs(lines[q + 1] + 0.5 - py) < 2) return false;
+      for (let j = Math.max(0, Math.floor(py - 2)); j <= py + 2; j += 1) for (const i of rows[j] ?? NO_LINES) if (Math.abs(i + 0.5 - px) < 2 && Math.abs(j + 0.5 - py) < 2) return false;
     }
     return true;
   };

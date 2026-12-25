@@ -18,11 +18,11 @@ const SWITCH = 'starfieldplus/posts.ts', MAP = 'cyclical/post-map.ts', NAMES = '
 const PLANTS = {
   on: [SWITCH, 'export const GALAXY_MAP = { on: false as boolean };', 'export const GALAXY_MAP = { get on() { return true; }, set on(v: boolean) { void v; } };', '1'],
   turning: [MAP, 'if (hold || post.held) galaxy.waits = hold;', '', '2'],
-  slow: [MAP, 'if (post !== undefined) post.rests = post.stands = 0;', '', '2'],
-  onway: [MAP, '&& Math.abs(rollsOff(asked.galaxy, asked.kind)) <= POST.rolls + 0.05 && allIn(', '&& (true || allIn)(', '2'],
+  slow: [MAP, 'post.suns = Math.max(0, post.suns - 1 / 60 / COMES.out);', 'post.suns = Math.max(0, post.suns - 1 / 60 / 0.6);', '2'],
+  onway: [MAP, 'onPost(asked) && Math.abs(rollsOff(asked.galaxy, asked.kind)) <= POST.rolls + 0.05 && allIn(asked.galaxy, asked.kind, galaxyCameraOf(asked.galaxy));', 'onPost(asked);', '2'],
   mirrored: [MAP, "kind: 'sun', star: k, x: p.x,", "kind: 'sun', star: k, x: w - p.x,", '3'],
   heaped: [NAMES, 'if ([...out, ...kept].some((o) =>', 'if (false && [...out, ...kept].some((o) =>', '3'],
-  crossed: [NAMES, 'if (lines[n] + 1 > x - off1', 'if (false && lines[n] + 1 > x - off1', '3'],
+  crossed: [NAMES, 'if (i + 1 > x - off1 &&', 'if (false && i + 1 > x - off1 &&', '3'],
   another: [NAMES, '|| gone(t) > gone(own) + line1(own, b) * 0.8);', '|| true);', '3'],
   held: [MAP, 'const hold = post.rests >= HOLDS.from;', 'const hold = GALAXY_MAP.on;', '4'],
   dead: [DIVE, "new Set(['unlit', 'spent', 'swallowed'])", 'new Set([])', '5'],
@@ -69,9 +69,9 @@ const test = {
     return `${began.toFixed(2)} s after the hand rests, the picture then moving ${most.toFixed(4)} of a cell at most; gone in ${(gone / 60).toFixed(2)} s`;
   },
   3() {
-    const said = [], all = [['spiral', 3], ['spiral', 0], ['spiral', 6], ['giant', 0], ['dwarf', 1]], sizes = [[384, 216], [480, 258], [600, 323]], part = Number(opt('--part', 0)); let least = 9;
-    for (const [kind, nth] of all) {
-      const [w, h] = sizes[part], me = open({ kind, nth, w, h, plants }), M = me.L(MAP); wait(me, M); const { says } = M.mapNow(me.g), at = `${kind} ${nth}, ${w}x${h}`; assert.ok(says !== null, `${at}: no map`); const c = me.cam(), placed = placedOf(me, says), suns = says.names.filter((n) => n.star !== undefined);
+    const said = [], all = [['spiral', 3], ['spiral', 0], ['spiral', 6], ['giant', 0], ['dwarf', 1], ...(argv.includes('--part') && opt('--part') === '1' ? [['spiral', 5, { f: 0.5, stages: ['fading'] }]] : [])], sizes = [[384, 216], [480, 258], [600, 323]], part = Number(opt('--part', 0)); let least = 9;
+    for (const [kind, nth, more = {}] of all) {
+      const [w, h] = sizes[part], me = open({ kind, nth, w, h, plants, ...more }), M = me.L(MAP); wait(me, M); const { says } = M.mapNow(me.g), at = `${kind} ${nth}, ${w}x${h}`; assert.ok(says !== null, `${at}: no map`); const c = me.cam(), placed = placedOf(me, says), suns = says.names.filter((n) => n.star !== undefined);
       for (const n of suns) { const s = me.g.systems[n.star], [x, y] = cellOf(c, s, w, h), off = Math.hypot(x - n.x, y - n.y); assert.equal(n.text, s.name); assert.ok(off < 1, `${at}: ${n.text} stands ${off.toFixed(0)} cells from its sun`); assert.ok(me.L('starfieldplus/sun-now.ts').sunHere(me.g, n.star)?.light !== 0, `${at}: ${n.text} does not shine`); assert.ok(placed.some((p) => p.name === n), `${at}: ${n.text} is ringed and not named`); }
       if (kind !== 'dwarf') { const [x, y] = cellOf(c, { x: 0, y: 0, z: 0 }, w, h), heart = placed.find((p) => p.name.kind === 'heart'); assert.ok(heart && Math.hypot(heart.name.x - x, heart.name.y - y) < 1, `${at}: the heart is not named, or elsewhere`); }
       const far = (p, x, y) => Math.hypot(Math.max(p.x - x, 0, x - p.x - p.w), Math.max(p.y - y, 0, y - p.y - p.h)), high = me.L(NAMES).lettersOf(w, 5) * 1.1;
