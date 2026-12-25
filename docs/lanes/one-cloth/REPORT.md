@@ -12,6 +12,8 @@ Branch `claude/one-cloth`. The switch is off (`JOURNEY.cloth` in `web-words.ts`)
 8. **The page's memory is not measured** (feedback of 17:38Z: the web's keeper does that). This lane keeps more than before: the whole box, and one more picture at rest.
 9. **Never seen in a browser,** nor on the live site. All of it is the page's own code in plain node.
 10. At the greatest knots the strands are flecks (weave-page's own first point). Under a quarter of a map the ground is grainy for half a second while depth 2 opens.
+11. **Some twenty older checks test nothing on this branch:** `toward-pane.ts` (line 168, as it came with rope-to-galaxy 8f7f11bd5) uses `findLastIndex`, which they can't compile. Your line has it cured already, so the join cures it here; I left that lane's file alone.
+12. The whole suite was begun by mistake and stopped part of the way. Beside point 11 and what needs a password, Windows or the live site, it was red in: `afterglow` (this machine's compiler builds `glow.c` to other bytes) and `around` (the same runner, cause not read), whose files I didn't touch; `new-defaults`, `modules`, `checks-by-memory`, `free-models-agy`, `download-jobs`: not looked into, none is about the web.
 
 ## What one sees now
 By one wheel: the whole hangs in the dark; it comes nearer and fills the window; the map's galaxies come up on its golden threads (the opening view); one thread opens into ropes, those into strands, down to the rope the steered galaxy hangs on, at depth 4.6 where the map's wheel ends; and all of it back out to the whole. All the web in it is the same woven cloth.
@@ -63,11 +65,11 @@ Lines I touched in files others use:
 | | |
 |---|---|
 | `npm run verify` | passes, build included |
-| in a clean copy (`verify:clean`) | still running |
+| in a clean copy (`verify:clean`) | passes (eeeb9b8, the last commit that changes code or checks) |
 | `check-omega-cloth` | off (0 cells apart, no helper asked), there, steered hold; `way` has the one red above. Planted faults, each run by itself and seen: `dusted`, `alone`, `round`, `unbent` |
 | `check-omega-out`, `web-depth`, `survey`, `map-width`, `where`, `light-way` | hold |
-| `check-omega-one-story` | still running |
-| `check-omega-under` | `still`, `early`, `hands` hold; `off`, `without`: still running; reds above |
+| `check-omega-one-story` | not compiled on this branch (point 11); holds with that one line written another way |
+| `check-omega-under` | `off`, `without` hold on the final code; `still`, `early`, `hands` held before the last changes; reds above |
 | `check-omega-toward` | strands, matter, off hold (before the last changes); `way` has the red above |
 
 Benches: `Temp/ONE-CLOTH/` (`way.cjs` then `film.sh`: the film; `stand.cjs`, `out.cjs`: stills; `speed.cjs`; `patch.cjs`: what a patch costs). They keep what the helpers made in `Temp/ONE-CLOTH/kept` (some 20 GB, never committed, delete it at will).

@@ -28,7 +28,7 @@ export type Caster = {
   dots: (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number) => void;
 };
 /** A list of the page's own dots: where (cells), how much of its light, how far off, four each; its ink; and which of the page's it is (below 0: that one, shown again beside itself). */
-export type Dots = { at: Float32Array; ink: Uint32Array; who: Int32Array; count: number; /** How much of its light has its own colour (0 to 1); the rest is the web's (`joined`), and there each is worth so much. */ own: Float32Array; worth: number };
+export type Dots = { at: Float32Array; ink: Uint32Array; who: Int32Array; count: number; /** How much of its light has its own colour (0 to 1); the rest is the web's (`joined`), and there each is worth so much. */ own: Float32Array; worth: number; /** On a cloth that is inked already: none makes its cell darker. */ lifts?: boolean };
 /**
  * ONE MATTER, ONE INK: a galaxy one can tell apart has its own colour; a crowd one can't has the web's. So what a dot has beyond its own part goes into the web's sum, light and warmth, BEFORE any ink is chosen, and a full
  * rope climbs from violet to rose to gold as the web's own do. (Finished inks laid over one another, gold and blue and rose, give a yellow grey no matter has.) `much`: a dot's light in the web's measure, where a map is `wide` cells across; in a smaller window it covers less, as the web's own points do, or many in one cell would shine as a patch.
@@ -83,8 +83,10 @@ export function joinedInked(pixels: Uint32Array, w: number, { at, ink, own, coun
     pixels[o] = (0xff000000 | (Math.max(b, b + (to[2] - b) * v) << 16) | (Math.max(g, g + (to[1] - g) * v) << 8) | Math.max(r, r + (to[0] - r) * v)) >>> 0;
   }
 }
+/** How bright an ink is to the eye. */
+const greyOf = (its: number): number => 3 * (its & 255) + 6 * ((its >>> 8) & 255) + ((its >>> 16) & 255);
 /** `net`: what was laid (four a cell, one cell more on every side): its third number says how much of what lies behind is hidden. */
-function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, ink, own, count }: Dots, veils: number): void {
+function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, ink, own, count, lifts }: Dots, veils: number): void {
   const veiled = net !== null && veils > 0;
   // (As numbers with a sign: those a browser reckons with quickly.)
   const on = new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length);
@@ -100,6 +102,10 @@ function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, 
       much *= 1 - veils * (veil < 1 ? veil : 1);
     }
     const its = inks[i];
+    if (lifts === true) {
+      const was = on[c];
+      if (greyOf(was) >= greyOf(its)) continue;
+    }
     if (much >= 1) {
       on[c] = its;
       continue;

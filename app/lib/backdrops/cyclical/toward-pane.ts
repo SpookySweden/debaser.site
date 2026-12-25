@@ -4,7 +4,8 @@ import { baseOf } from './lift';
 import { starsOver, type HaloEye } from './toward-draw';
 import { wideOf as haloWide, type Age, type Galaxy } from './toward-halo';
 import { STATIONS, type Station, type TowardAsked } from './toward-make';
-import { CYCLICAL_CLOCK, MAP_LY } from './sim';
+import { WEB_LY } from './map-width';
+import { CYCLICAL_CLOCK } from './sim';
 import { inLight, inMaps, MAP_WIDE } from './toward-pull';
 import type { Way } from './toward-way';
 import { PANE as UNDER, underGoes, underWeb } from './under-pane';
@@ -126,7 +127,7 @@ export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, 
     const galaxy: Galaxy = { seed: way.seed, suns, disc: way.size, up: upOf(way), age: ageAt(minute) };
     const key = `${name} ${minute.toFixed(3)} ${off.map(Math.round).join(' ')}`;
     const kept = pane !== null && pane.way === name ? (pane.there.length > 0 ? pane.there : pane.before) : [];
-    pane = { key, way: name, minute, off, asked: { key, ly: MAP_LY, palette: { ...palette }, ground, pin: way.dot, galaxy, scale: haloWide(suns) / 12, minute, until: minute, w, h, lens: lensOf(w, h), off, wides: widesFrom(way.wide) }, done: false, phase: 1, out: false, failed: 0, there: [], before: kept, stars: pane !== null && pane.way === name ? pane.stars : null, tick: now, caster: pane?.caster ?? newCaster() };
+    pane = { key, way: name, minute, off, asked: { key, ly: WEB_LY, palette: { ...palette }, ground, pin: way.dot, galaxy, scale: haloWide(suns) / 12, minute, until: minute, w, h, lens: lensOf(w, h), off, wides: widesFrom(way.wide) }, done: false, phase: 1, out: false, failed: 0, there: [], before: kept, stars: pane !== null && pane.way === name ? pane.stars : null, tick: now, caster: pane?.caster ?? newCaster() };
   }
   const its = pane;
   const steps = env.still === true ? 1000 : Math.max(0, Math.min(30, ((now - its.tick) * 60) / 1000));
@@ -215,7 +216,7 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   const { w, h } = env;
   if (pane === null) return;
   const its = pane;
-  MAP_WIDE.ly = MAP_LY;
+  MAP_WIDE.ly = WEB_LY;
   const share = towardShare(way);
   // (One web, not two: what this one has taken over the other no longer lays. This one comes up first, then the other goes: both half there at once the light would sag.)
   UNDER.left = 1 - ease(Math.max(0, Math.min(1, (share - 0.45) / 0.55)));

@@ -23,6 +23,7 @@ import { BY_EDGE } from './drawing-in';
 import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
+import { mapLy } from './map-width';
 import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
@@ -1976,6 +1977,14 @@ function setSparkle(state: CyclicalState, env: EngineEnv, real: number): void {
   SPARKLE.calm = env.still === true || speedNow(clock, real) > 1 || gliding(clock, real);
 }
 
+/** The sparkle's moment moved on in a picture that this file does not draw (`block.ts`, turning): else it would stand still, and leap when the map is back. */
+export function sparkleOn(state: CyclicalState, env: EngineEnv): void {
+  const { clock } = state.root.sandbox;
+  const real = CYCLICAL_CLOCK.now();
+  SPARKLE.moment = momentOf(state);
+  SPARKLE.calm = env.still === true || speedNow(clock, real) > 1 || gliding(clock, real);
+}
+
 /**
  * UV1a: what a stamp reads its colours from. `light`/`floor` are `drawDeep`'s (a galaxy's light against the floor), `heat` the stirring.
  */
@@ -2429,14 +2438,6 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (main && SEEING.layer === 'weight' && state.root.round?.kept === true) weighLight(state.root.round.bare, w, palette, state.ground);
 }
 
-/**
- * How wide the map (the box) is at its widest: 2 billion light-years, a piece of what there is, not all one can see (that is 93 billion at
- * ITS widest: `POINT_B_LY` in `width-words.ts`). Only for distances that are said: no place, zoom or picture may read it (`check-omega-map-width`).
- */
-export const MAP_LY = 2e9;
-/** Its name while the box was taken for the whole observable universe: for what still asks by it. */
-export const UNIVERSE_LY = MAP_LY;
-
 const HOME_DOTS = new WeakMap<object, number>();
 /**
  * Home's own matter dot, in every cycle at every DETAIL (the cycle's dots are the web's): of the dots that hold HOME (their
@@ -2487,6 +2488,9 @@ function knotNumber(cycle: Cycle, patch: number): number {
   return best + 1;
 }
 
+/** (The map's width with no web, for what asks by this file.) */
+export { UNIVERSE_LY } from './map-width';
+
 /**
  * The readings quiet readout reads from the cosmos (OMEGA-STRUCTURE part 5's `whereLine`; not meters of the window's): `view-ly`
  * the width of the view in light-years; `place` what the view's middle is in (0 VOID, 1 THREAD, 2 KNOT), `knot` its number
@@ -2504,7 +2508,7 @@ function whereReadings(state: CyclicalState): Reading[] {
   const aspect = state.countW > 0 && state.countH > 0 ? state.countW / state.countH : W / H;
   const out: Reading[] = [
     // (The web fills the screen, so on one narrower than it its sides are cut off: they are not in view.)
-    { id: 'view-ly', label: 'VIEW', value: (MAP_LY * Math.min(1, aspect / (W / H))) / cam.z, most: MAP_LY, quiet: true },
+    { id: 'view-ly', label: 'VIEW', value: (mapLy() * Math.min(1, aspect / (W / H))) / cam.z, most: mapLy(), quiet: true },
     { id: 'place', label: 'PLACE', value: places.place[patch], most: 2, quiet: true },
   ];
   if (places.place[patch] === 2) out.push({ id: 'knot', label: 'KNOT', value: knotNumber(state.cycle, patch), most: Math.max(1, state.cycle.holes.length), quiet: true });
@@ -2516,7 +2520,7 @@ function whereReadings(state: CyclicalState): Reading[] {
   const k = spreadOf(state);
   const halfW = aspect / (2 * base * cam.z * k);
   const halfH = 1 / (2 * base * cam.z * k);
-  out.push({ id: 'home-ly', label: 'HOME', value: Math.hypot(dx, dy) * MAP_LY * k, most: MAP_LY * k, quiet: true });
+  out.push({ id: 'home-ly', label: 'HOME', value: Math.hypot(dx, dy) * mapLy() * k, most: mapLy() * k, quiet: true });
   out.push({ id: 'home-in-view', label: 'HOME IN VIEW', value: Math.abs(dx) <= halfW && Math.abs(dy) <= halfH ? 1 : 0, most: 1, quiet: true });
   return out;
 }
@@ -3189,7 +3193,7 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   // GALAXY-LIFE GL1: the place with its crowd now (`IN A KNOT OF 31`), and a third line for the nearest galaxy and the pull.
   const here = surroundingsOf(cycle, state.rails.f, patch);
   const place = placeWords(placeCode(here), here.count) ?? PLACE_WORDS[PLACE_IDS[places.place[patch]]];
-  const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * MAP_LY * distanceShare(state.rails.f) : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
+  const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * mapLy() * distanceShare(state.rails.f) : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
   const stage = ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, lifeDotOf(state, dot), newFate()), state.rails.f).stage)}`;
   // MAP INTUITIVE N1: HOME's hover says so first.

@@ -4,6 +4,7 @@ import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
 import { chartOf, cutApart, dotsOf, drawnFor, dustOf, fallSome, inkSome, layDust, listed, newSheet, takeApart, type Sheet } from './out-map';
 import { askWeb, clearSeats, endWeb, heldOf, inHour, minuteOf, newWeb, PACE, readyFor, turnWeb, type Web } from './out-web';
+import { newSeated, seatSome, sitsAt, type Seated } from './out-seats';
 import { clothLook, deepAt, farOf, freeAt, inkAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
 import { spreadOf, viewAt } from './sim';
 import { charted, SURVEY_ACTION } from './survey';
@@ -28,6 +29,8 @@ type Out = {
   cloth: Wide | null;
   come: number;
   sheet: Sheet;
+  /** Where each galaxy sits on the cloth. */
+  seated: Seated;
   pose: Pose;
   /** How far the hand has rolled (on the logarithm): the view goes there. */
   to: number;
@@ -54,7 +57,7 @@ type Out = {
   /** THE BARS STEP ASIDE out there (`OmegaJourney.tsx`), and the chart keeps clear of them: so it is fitted as it was when one left, till they are back (`fitted`). `now`: what the page says of them now. */
   bars: { left: EngineEnv['solids']; now: EngineEnv['solids'] | null; steps: number } | null;
 };
-const newOut = (): Out => ({ web: null, cloth: null, come: 0, sheet: newSheet(), pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', from: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false, bars: null });
+const newOut = (): Out => ({ web: null, cloth: null, come: 0, sheet: newSheet(), seated: newSeated(), pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', from: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false, bars: null });
 const OUTS = new WeakMap<OmegaState, Out>();
 /** For the checks. */
 export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
@@ -235,6 +238,12 @@ function clothInto(out: Out, { near, caster, centre }: Wide, state: OmegaState, 
   caster.glide(out.picture, w, h, over.rests ?? [], BLACK);
   for (const list of joins) joinedInked(out.picture, w, list, palette);
 }
+/** Each galaxy to its own strand of the newest picture of the cloth: a share of them for every picture. */
+function seat({ cosmos: { u, n, cycle, rails } }: OmegaState, out: Out, stand: Stand): void {
+  const { deep } = out.sheet;
+  const comes = ease(out.pose.k / Math.log(OUT.deep));
+  seatSome(out.seated, `${u} ${n}`, cycle.matter.n, out.cloth?.near.rest.made ?? [], stand, rails.matterX, rails.matterY, rails.matterIn, (i) => (deep[i] ?? 0) * comes, Math.max(1, out.steps), sitsAt(out.pose.k) < 0.1);
+}
 function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): void {
   const { w, h } = env;
   const { sheet, web } = out;
@@ -250,7 +259,8 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
   if (look.open < 1 && about !== undefined) fallSome(sheet, state, about);
   const come = out.cloth !== null ? ease(out.come) : web === null || !readyFor(web, state) ? 0 : ease(web.come);
   const joins = inkAt(k, out.cloth !== null) * come;
-  const dots = dotsOf(sheet, state, out.chart, stand, k, w, h, look.open, joins);
+  if (out.cloth !== null) seat(state, out, stand);
+  const dots = dotsOf(sheet, state, out.chart, stand, k, w, h, look.open, joins, out.cloth === null ? null : out.seated);
   if (out.cloth !== null) {
     pixels.fill(BLACK);
     clothInto(out, out.cloth, state, palette, w, h, env.still === true, [dots, dustOf(sheet, out.chart, stand, k, w, h, ground, joins)]);

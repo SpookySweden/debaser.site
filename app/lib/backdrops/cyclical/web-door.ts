@@ -4,6 +4,7 @@ import type { OmegaState } from './dive';
 import { charted } from './survey';
 import { towardSaid } from './toward-door';
 import { underSaid, underStep, underWide, wideAsked } from './under-door';
+import { widthSaid } from './map-width';
 import { HOUR, ROLL, WEB, type WebSays } from './web-words';
 
 /**
@@ -71,6 +72,7 @@ export const webDoor: Engine<OmegaState> = {
   },
   render: (state, values, pixels, palette, env) => now().render(state, values, pixels, palette, env),
   action: (state, name, values, env) => {
+    widthSaid(name);
     if (underSaid(name) || towardSaid(name)) return;
     if (name === ROLL.on) {
       OUT.wanted = true;

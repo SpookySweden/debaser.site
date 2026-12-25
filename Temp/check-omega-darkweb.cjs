@@ -29,7 +29,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // DARKWEB_OUT: only for the plants, never set by `npm run checks`.
-const OUT = process.env.DARKWEB_OUT || path.join(__dirname, 'omega-darkweb-out');
+const OUT = require('./cyclical/out-dir.cjs').outDir(process.env.DARKWEB_OUT || path.join(__dirname, 'omega-darkweb-out'));
 const load = (f) => require(path.join(OUT, f));
 const [S, C, R, E, D, L] = ['cyclical/sim.js', 'cyclical/cycle.js', 'cyclical/rails.js', 'engine.js', 'cyclical/darkmatter.js', 'cyclical/darkweb.js'].map(load);
 const { spreadAt } = load('cyclical/cosmology.js');

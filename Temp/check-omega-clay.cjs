@@ -29,7 +29,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // CLAY_OUT: only for the plants, never set by `npm run checks`.
-const OUT = process.env.CLAY_OUT || path.join(__dirname, 'omega-clay-out');
+const OUT = require('./cyclical/out-dir.cjs').outDir(process.env.CLAY_OUT || path.join(__dirname, 'omega-clay-out'));
 const load = (f) => require(path.join(OUT, f));
 const [S, C, R, E, D, L, G, V] = ['cyclical/sim.js', 'cyclical/cycle.js', 'cyclical/rails.js', 'engine.js', 'cyclical/darkmatter.js', 'cyclical/darkweb.js', 'cyclical/darkweb-draw.js', 'seeing/layers.js'].map(load);
 const { spreadAt } = load('cyclical/cosmology.js');
