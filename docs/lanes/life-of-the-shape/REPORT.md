@@ -2,15 +2,17 @@
 Branch `claude/life-of-the-shape`, from `claude/the-web` (1af031153) with `main` and `claude/one-more-roll` (60cf1bbc4) joined in. Nothing on the page has changed yet: this is the bench. Look first: `stills/hour.png`.
 
 ## What isn't right
-1. **The middle of the whole is crowded at 27:00.** At a radius of 0.79 there are four times as many hollows as at the 0.5 of the first push, and finer ones. Far threads are dimmed for it; it is still busier than one-more-roll's shape.
+1. **At 46:30 the middle is crowded:** by then all of the far side is seen and the dark has not yet emptied the near.
 2. **From within, threads near the eye are loose points:** that is where the woven cloth belongs.
 3. **Nothing has been seen moving, and no cost measured on the page.** On the bench, in plain node: once a cycle about 45 s, a moment 17 s, a picture 0.4 s. None of it has been hurried yet.
 4. Not seen: other cycles, the soup and the opening, the way in.
 
 ## The stills (second push, by `ONE-DARK.md`)
 All six are ONE round web, not five of a box and one of a ball: so nothing changes web between 48:00 and 50:00. Cycle 480, growth 2, no head start, one eye, one side, one scale of light, 600 x 323.
-- **The size is the site's own true width,** so 48:00 and 50:00 are small. The eye doesn't come nearer.
-- **The outer edge ends by itself:** seen round the centre, what lies far round is spread ever thinner. No falling off is laid on. From 40:00 to 48:00 that outer skin is given more light, for by then it is all there is.
+- **How far round one sees** (14:37Z, 2; `life-look.ts`): all of it to 45 degrees, unevenly thinning to none at 70, till 40:00; then that end moves outward, slowly at first, and is past the last place at 47:00. No skin at 12:00, 27:00 and 40:00, and the ropes have their weight without an ink touched.
+- **How large:** by the root of the site's true width, and what is seen always fills that. A choice for the eye: it is seen to shrink, and the eye follows half the way.
+- **The eye opens at the end:** from 46:30 to 50:00 the light rises to 2.2 times, for by then there is little left. That is the one place where the light's scale is not the hour's.
+- **27:00 looks square from this one side only:** counted by direction over three cycles, corners hold 0.6 to 1.7 of even, ways along the axes 0.8 to 1.35: chance, not the charts.
 - **The dates are the map's:** its near edge, middle and far edge go in at 46:35, 47:57 and 49:11 (`ONE-DARK.md`: 46:32, 47:57, 49:11).
 
 ## How the round whole is made

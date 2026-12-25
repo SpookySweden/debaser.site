@@ -5,14 +5,14 @@ const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ?
 const FILES = ['life-ripples.ts', 'life-block.ts', 'life-cloth.ts', 'life-round-kernel.ts', 'web-ripples.ts', 'web-gather.ts', 'web-gather-kernel.ts', 'web-points.ts', 'web-points-fast.ts', 'web-points-kernel.ts', 'web-cloth.ts'];
 /** The bench on the site's own files. `set`: numbers of `ROUND` and `CHART` changed for a try. */
 function bench({ n = 480, set = {}, planted = null } = {}) {
-  const e = view.engine(planted), lib = (f) => e.lib(`cyclical/${f}`), P = lib('life-ripples.ts'), C = lib('life-cloth.ts'), D = lib('life-dark.ts'), B = lib('life-block.ts'), W = lib('web-paint.ts'); Object.assign(P.ROUND, set.round); Object.assign(C.CHART, set.chart);
+  const e = view.engine(planted), lib = (f) => e.lib(`cyclical/${f}`), P = lib('life-ripples.ts'), C = lib('life-cloth.ts'), D = lib('life-dark.ts'), B = lib('life-block.ts'), K = lib('life-look.ts'), W = lib('web-paint.ts'); Object.assign(P.ROUND, set.round); Object.assign(C.CHART, set.chart);
   fs.mkdirSync(KEPT, { recursive: true }); const key = crypto.createHash('sha1').update(FILES.map((f) => { const at = path.join(APP, f), s = fs.readFileSync(at, 'utf8'); return planted === null ? s : planted(at, s); }).join() + JSON.stringify([n, P.ROUND, C.CHART])).digest('hex').slice(0, 10);
   const kept = (what, make) => { const f = path.join(KEPT, `${key}-${what}`); if (fs.existsSync(f)) return v8.deserialize(fs.readFileSync(f)); const t = Date.now(), got = make(); fs.writeFileSync(`${f}.${process.pid}`, v8.serialize(got)); fs.renameSync(`${f}.${process.pid}`, f); say(`${what} made in ${((Date.now() - t) / 1000).toFixed(1)} s`); return got; };
   let round = null; const amp = () => kept('amp', () => lib('block-fields.ts').makeFields(lib('rails.ts').makeCycle(0, n, { detail: 'low' })).amp);
   /** The ripples, turned so that the heaviest great knot at 27:00 is the pole. */
   const ripples = () => { if (round !== null) return round; const r = P.makeRound({ u: 0, n, amp: amp() }, P.ROUND.radius * 0.0105); say('ripples'); const c = kept('centre', () => centreOf(C, P, r)); r.rot = P.turnedTo(c.place); r.mass = c.mass; const cyc = lib('rails.ts').makeCycle(0, n, { detail: 'low' }), own = kept('block', () => { const its = lib('web-ripples.ts').makeRipples(cyc, { alone: true }).at[1]; return B.calmBlock(its, [256, 128, 128]); }); B.blockSide(lib('life-dark.ts').sideOf(cyc)); const said = B.layIn(r, { a: own, dim: [256, 128, 128], level: 0 }, c.place, view.random(n)); say(`the block laid in: unlike ${said.unlike.map((v) => v.toFixed(2)).join(', then ')}`); const pushes = C.pushesOf(r); say('pushes'); return (round = { r, pushes }); };
   const points = (minute, more = {}, name = '') => kept(`points-${minute}${name}`, () => { const { r, pushes } = ripples(); return C.roundCloth(r, pushes, minute, more); });
-  return { e, lib, P, C, D, B, W, ripples, points, kept, key };
+  return { e, lib, P, C, D, B, K, W, n, ripples, points, kept, key };
 }
 /** The heaviest great knot, weighed over a good tenth of a map; and where in the cloth what lies there began. */
 function centreOf(C, P, r) {
