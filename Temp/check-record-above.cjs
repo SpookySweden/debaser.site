@@ -3,7 +3,7 @@
  *   ORDER   the same squares and rivers, to the last bit, whatever is asked for first: backwards, on another land, with COUNTRY grown before
  *   RIMS    two squares side by side tell the same of the rim they share, but for one sample in a hundred
  *   SUMS    sixteen samples of level 1 on dry land add up to their parent, to the last of 240 parts
- *   UNSEEN  on two worlds the table never saw (a green one and a sea), level 0 lies otherwise than the sum of COUNTRY in no more than 6.8 and 6.3 in 100 of the land, level 1 in 11.5 and 10.2 (deserts, too slow for here, reach 9.5 and 14.5); no kind is more than 2.5 in 100 of the land too much or too little; land for sea in 0.8 of the ball      (Not the 3 in 100 the lane asked for: Temp/record-alive/ABOVE.md)
+ *   UNSEEN  on two worlds the table never saw (a green one and a sea), level 0 lies otherwise than the sum of COUNTRY in no more than 6 in 100 of the land, level 1 in 11 and 10.2 (deserts, too slow for here, reach 8.2 and 13.9); no kind is more than 2.5 in 100 of the land too much or too little; land for sea in 0.8 of the ball      (Not the 3 in 100 the lane asked for: Temp/record-alive/ABOVE.md)
  *   RIVERS  of the length of the rivers over 25,000 square km in the sum, 90 in 100 have one from above within 25 km, 98 within 100 km; and the other way round
  *   node Temp/check-record-above.cjs [--only UNSEEN,...] [--plants]        under a minute; with --plants some three.      UNSEEN and RIVERS need what COUNTRY says of their worlds (Temp/record-alive/below.cjs: grown the first time, a minute each, then kept)
  */
@@ -18,7 +18,7 @@ const PLANTS = [
   { red: 'RIVERS', what: 'rivers a third of a square aside', file: 'grown/record-above.ts', from: '(v - MARGIN + n * CORE) * 4', to: '(v - MARGIN + n * CORE + 6) * 4' },
 ];
 /** How far from the sum a world may be, level 0 and level 1: what was reached on it, and a tenth. */
-const MOST = { 'temperate:11': [6.8, 11.5], 'ocean:4': [6.3, 10.2] };
+const MOST = { 'temperate:11': [6, 11], 'ocean:4': [5.9, 10.2] };
 const same = (a, b) => a.length === b.length && Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0, ones = [0, 1, 2, 3, 4, 5].flatMap((f) => Array.from({ length: 16 }, (_, k) => [f, k & 3, k >> 2]));
 /** These run in a process of their own, for a plant is read when the land's files are opened. */
 const inside = {

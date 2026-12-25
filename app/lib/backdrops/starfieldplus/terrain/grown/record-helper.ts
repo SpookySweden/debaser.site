@@ -42,7 +42,7 @@ const SLICE = 6;
 /** Squares begun at once: while one waits for a piece the other helper has in hand, the next goes on. */
 const OPEN = 3;
 /** Pieces of land kept, 0.4 MB each; the longest unread go first, and none a square in hand still reads. */
-const PIECES = 100;
+const PIECES = 140;
 /** ...and of METRE's, 0.5 MB each. */
 const METRES = 30;
 
@@ -152,9 +152,17 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
       land = makeLand('made' in m.world ? m.world.made : makeWorld(m.world.body, m.world.sun, m.world.seed, m.world.age)); land.deep = new Map(); made = new RecordMade(land, m.shares === null ? null : readShares(m.shares.head, m.shares.body)); mate = m.mate; hand = m.hand;
       if (mate !== null) mate.onmessage = (e) => hear(e.data);
     } else if (m.type === 'record-alone') { mate = null; theirs.clear(); }
-    else { for (const [n, [whose, k]] of sent) if (k <= m.got[whose]) sent.delete(n); goals = m.names.filter((n) => !sent.has(n)); const wanted = new Set(goals); for (const b of [...open.values()]) if (!wanted.has(b.name)) letGo(b); }
+    else { for (const [n, [whose, k]] of sent) if (k <= m.got[whose]) sent.delete(n); goals = inTurn(m.names.filter((n) => !sent.has(n))); const wanted = new Set(goals); for (const b of [...open.values()]) if (!wanted.has(b.name)) letGo(b); }
     go();
   };
+}
+/**
+ * THE ORDER they are made in: the coarsest first, and in a level neighbours one after another, a quarter of a quarter at a time. A level comes in whole (`record-live.ts`), so nobody sees which of it was first; but neighbours are read from the same
+ * land, and taken as the list has them more than half of all land was grown twice, let go in between.
+ */
+function inTurn(names: readonly string[]): string[] {
+  const key = new Map(names.map((n) => { const [l, f, i, j] = n.split('/').map(Number); let k = l * 6 + f, bit = 2 ** Math.max(0, 2 * l - 1); for (let b = 0; b < 2 * l; b += 1, bit /= 2) k = k * 4 + (Math.floor(i / bit) & 1) + 2 * (Math.floor(j / bit) & 1); return [n, k]; }));
+  return [...names].sort((a, b) => (key.get(a) as number) - (key.get(b) as number));
 }
 const levelOf = (n: number): number => whereIs(n).l;
 /** The name of the square over one. */
