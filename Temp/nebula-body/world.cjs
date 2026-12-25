@@ -90,7 +90,7 @@ const CURES3 = {
 };
 
 /** A spiral of OMEGA's, reached as a visitor reaches it (as `NEBULAE/fly.cjs` `home`, from the web of galaxies in; `watch` sees each picture of the way). */
-function home(L, { ground = [3, 7, 5], w, h, minute = 24, cycle = 60, which = 0, changes = {}, watch = null, first = false }) {
+function home(L, { ground = [3, 7, 5], w, h, minute = 24, cycle = 60, which = 0, changes = {}, watch = null, first = false, practice = 0 }) {
   const E = L.of('engine.ts'), K = L.of('knobs.ts'), C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), P = L.of('starfieldplus/sim.ts');
   const def = L.of('cyclical/def.ts').CYCLICAL_DEF, engine = O.omegaEngine, clock = { ms: 0 };
   S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * cycle * 60_000 + Math.round((minute / 60) * cycle * 60_000) + clock.ms;
@@ -106,6 +106,9 @@ function home(L, { ground = [3, 7, 5], w, h, minute = 24, cycle = 60, which = 0,
   };
   p.draw();
   p.step();
+  // (`practice`: so many pictures on the map first, the pointer moving a little on it: there the page draws small pictures ahead of what is not seen yet, `dive.ts` `warming`.)
+  for (let k = 0; k < practice; k += 1) { if (k % 40 === 0) env.pointer = { x: Math.round(w / 3) + (k % 7) * 4, y: Math.round(h / 3), down: false }; p.step(1000 / 60); p.draw(); }
+  if (practice > 0) { env.pointer = null; process.stderr.write(`LONG practised on the map: ${O.WARM.drawn} small pictures in ${practice}\n`); }
   const G = L.of('cyclical/galaxies.ts'), F = L.of('cyclical/fate.ts'), m = state.cosmos.cycle.matter;
   let dot = -1, left = which;
   for (let i = 0; i < m.n && dot < 0; i += 1) {
