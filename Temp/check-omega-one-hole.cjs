@@ -49,14 +49,16 @@ const PLANTS = {
   'they stand still': ['one-hole.ts', 'let far = start * x8 * x8;', 'let far = start;', /MEETS/],
 };
 const plant = PLANTS[process.env.HOLE_PLANT ?? ''];
-const PARTS = 10;
+const PARTS = 11;
+/** (Claims that take long go by themselves: part 10.) */
+const APART = /^(?:SHORT WAY|DIFFER|TAKES OVER|MEETS)/;
 if (process.env.HOLE_CHILD !== '1') {
   const run = (name, part) => new Promise((done) => {
     execFile(process.execPath, [__filename], { env: { ...process.env, HOLE_CHILD: '1', HOLE_PLANT: name, HOLE_PART: String(part) }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, part, code: error ? 1 : 0, out: `${out}${err}` }));
   });
   (async () => {
-    // (Part 0: everything but SAME and STEPS; 1 to 4: SAME; 5 to 8: STEPS, a quarter of the way each; 9: KERNELS.)
-    const partOf = (want) => (want.test('SAME') ? 1 : want.test('STEPS') ? 6 : want.test('KERNELS') ? 9 : 0);
+    // (Part 0: everything but SAME and STEPS; 1 to 4: SAME; 5 to 8: STEPS, a quarter of the way each; 9: KERNELS; 10: SHORT WAY and what comes after it.)
+    const partOf = (want) => (want.test('SAME') ? 1 : want.test('STEPS') ? 6 : want.test('KERNELS') ? 9 : ['SHORT WAY', 'DIFFER', 'TAKES OVER', 'MEETS'].some((v) => want.test(v)) ? 10 : 0);
     // (Two holes become one on the picture itself in the first quarter.)
     const jobs = [...Array.from({ length: PARTS }, (_, k) => ['', k]), ...Object.entries(PLANTS).map(([name, p]) => [name, name === 'one at once' ? 5 : partOf(p[3])])];
     const all = [];
@@ -79,7 +81,7 @@ if (process.env.HOLE_CHILD !== '1') {
 let failed = 0;
 const claim = (name, fn) => {
   if (plant !== undefined && !plant[3].test(name)) return;
-  if ((Number(process.env.HOLE_PART) === 9) !== name.startsWith('KERNELS')) return;
+  if ((Number(process.env.HOLE_PART) === 9) !== name.startsWith('KERNELS') || (Number(process.env.HOLE_PART) === 10) !== APART.test(name)) return;
   try {
     const said = fn();
     console.log(`  ok   ${name}${said ? `: ${said}` : ''}`);
@@ -343,7 +345,7 @@ claim('TURNS: nearer is quicker, and at 6 cells it is a tilted ring that turns',
   const quick = O.turning(2) / O.turning(3);
   assert.ok(quick > 1.7 && quick < 2.1, `a third nearer: ${quick.toFixed(2)} times as quick`);
   const at = (t) => {
-    const { px, size } = cells(3, mealsFor(70, 3, 0.45), t);
+    const { px, size } = cells(3, mealsFor(70, 3, 1.1), t); // (As many as the map gives one of that size.)
     const on = new Set();
     let [n, over, xx, xy, yy] = [0, 0, 0, 0, 0];
     for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
@@ -459,7 +461,7 @@ claim('HEAT: hotter towards the inner edge, and where much falls in', () => {
     const r = 40;
     const hole = { x: 0, y: 0, r, plane: { ax: 1, ay: 0, az: 0, bx: 0, by: 1, bz: 0 }, feast };
     O.DOTS.n = 0;
-    for (const meal of mealsFor(60, r, 8)) O.starsOf(hole, { ...meal, inks: [0xffff8060, 0xffff8060, 0xffff8060] }, -4, CYCLE);
+    for (const meal of mealsFor(240, r, 8)) O.starsOf(hole, { ...meal, inks: [0xffff8060, 0xffff8060, 0xffff8060] }, -4, CYCLE);
     let [red, green, blue, n] = [0, 0, 0, 0];
     for (let k = 0; k < O.DOTS.n; k += 1) {
       const far = Math.hypot(O.DOTS.x[k], O.DOTS.y[k]) / r / O.roomAt(r);

@@ -1,4 +1,4 @@
-import { BEAM, BEND, cosTurn, faintest, glowOf, heated, luck, putDot, RING, roomAt, SAME, sameInto, sinTurn, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
+import { ARC, arcLight, BEAM, BEND, cosTurn, faintest, glowOf, heated, luck, putDot, RING, roomAt, SAME, sameInto, sinTurn, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
 import { HOLE_STARS } from './one-hole-kernel';
 
 /**
@@ -10,7 +10,7 @@ export const FAST = { on: true, last: 0 };
 const MANY = 1024;
 
 type Kernel = { readonly memory: WebAssembly.Memory; where(k: number): number; stars(n: number, off: number): number };
-type Room = { stars: Kernel['stars']; num: Float64Array; at: Float64Array; dx: Float64Array; dy: Float64Array; beam: Float64Array; lean: Float64Array; who: Int32Array; x: Float64Array; y: Float64Array; z: Float32Array; light: Float64Array; heat: Float64Array; pressed: Float64Array; meal: Int32Array; star: Int32Array; kind: Int32Array };
+type Room = { stars: Kernel['stars']; num: Float64Array; at: Float64Array; dx: Float64Array; dy: Float64Array; beam: Float64Array; lean: Float64Array; who: Int32Array; many: Float64Array; stay: Float64Array; x: Float64Array; y: Float64Array; z: Float32Array; light: Float64Array; heat: Float64Array; pressed: Float64Array; meal: Int32Array; star: Int32Array; kind: Int32Array };
 let room: Room | null | undefined;
 function roomNow(): Room | null {
   if (room !== undefined) return room;
@@ -19,15 +19,15 @@ function roomNow(): Room | null {
     const { buffer } = kernel.memory;
     const doubles = (k: number, n: number): Float64Array => new Float64Array(buffer, kernel.where(k), n);
     const whole = (k: number, n: number): Int32Array => new Int32Array(buffer, kernel.where(k), n);
-    const out = MANY * SAME.each;
+    const out = MANY * SAME.each * 2;
     // (The stars' own lucks are kept there from now on, and what goes the plain way reads them there too: never twice.)
     sameInto(new Float32Array(buffer, kernel.where(0), SAME.ids * SAME.each * SAME.of));
     wayRound(1);
     doubles(1, WAYS.at.length).set(WAYS.at);
     room = {
-      stars: kernel.stars, num: doubles(2, 40), at: doubles(3, MANY), dx: doubles(4, MANY), dy: doubles(5, MANY), beam: doubles(6, MANY), lean: doubles(7, MANY * 2), who: whole(8, MANY),
+      stars: kernel.stars, num: doubles(2, 48), at: doubles(3, MANY), dx: doubles(4, MANY), dy: doubles(5, MANY), beam: doubles(6, MANY), lean: doubles(7, MANY * 2), who: whole(8, MANY),
       x: doubles(9, out), y: doubles(10, out), z: new Float32Array(buffer, kernel.where(11), out), light: doubles(12, out), heat: doubles(13, out), pressed: doubles(14, out),
-      meal: whole(15, out), star: whole(16, out), kind: whole(17, out),
+      meal: whole(15, out), star: whole(16, out), kind: whole(17, out), many: doubles(18, MANY), stay: doubles(19, MANY),
     };
   } catch {
     // (No WebAssembly here, or not enough of it: the plain way.)
@@ -54,11 +54,11 @@ export function begin(of: Hole, like: Meal, at: number, seconds: number, w: numb
   const feast = of.feast ?? 0.7;
   k.num.set([of.x, of.y, r, p.ax, p.ay, p.az, p.bx, p.by, p.bz, (of.hx ?? 0) / r, (of.hy ?? 0) / r, at, like.fall, seconds, like.size, like.stars, stay,
     roomAt(r), Math.max(RING.away, faintest(r)), glowOf(feast), widthOf(feast), of.pull != null && of.still !== true ? 0 : w, h,
-    RING.ring, RING.uneven, RING.inner, RING.turn, RING.life, RING.longer, RING.lag, RING.thick, BEND.ring * BEND.ring, BEND.half, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat]);
+    RING.ring, RING.uneven, RING.inner, RING.turn, RING.life, RING.longer, RING.lag, RING.thick, BEND.ring * BEND.ring, BEND.half, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, ARC.clear, arcLight(r), ARC.some]);
   return true;
 }
-/** One more galaxy. */
-export function add(id: number, at: number, dx: number, dy: number, beam: number): void {
+/** One more galaxy: `many` stars, of which `stay` stay in the ring. */
+export function add(id: number, at: number, dx: number, dy: number, beam: number, many: number, stay: number): void {
   const k = room as Room;
   sameInto(null, id);
   k.who[n] = id;
@@ -66,6 +66,8 @@ export function add(id: number, at: number, dx: number, dy: number, beam: number
   k.dx[n] = dx;
   k.dy[n] = dy;
   k.beam[n] = beam;
+  k.many[n] = many;
+  k.stay[n] = stay;
   const lean = LEANS[id];
   k.lean[n * 2] = Number.isNaN(lean) ? (LEANS[id] = cosTurn(luck(id, 77))) : lean;
   k.lean[n * 2 + 1] = Number.isNaN(LEANT[id]) ? (LEANT[id] = sinTurn(luck(id, 77))) : LEANT[id];

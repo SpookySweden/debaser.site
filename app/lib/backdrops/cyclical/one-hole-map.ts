@@ -6,7 +6,7 @@ import { LIT_FROM } from './hole-look';
 import { FALL, fallFrom, H, LAST_SWALLOW, W, type Cycle, type HolePlaces } from './rails';
 import { discAcross } from './rim-look';
 import { add, begin, lay } from './one-hole-fast';
-import { anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
+import { anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, SAME, weightOf, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
 /**
  * ONE BLACK HOLE, on the map (the law of one hole: `one-hole.ts`; docs/lanes/one-hole/BRIEF.md): which holes there are at a moment, who has become one with
@@ -385,7 +385,7 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
  * How many dots a full ring has room for, counting those already gone: by the cells it covers (`cells`, for its half width squared, seen from above), so many for each of them, `thin` for the smallest,
  * and `thick` more for one that can be seen well; `all` at most; and how many galaxies make it half full (`few`).
  */
-const STARS = { least: 6, crowded: 1.6, crowd: 160, most: 1000, cells: 28, thin: 0.3, thick: 0.22, all: 3600, few: 36 };
+const STARS = { least: 6, crowded: 1.6, crowd: 160, most: 1000, cells: 28, thin: 0.75, thick: 0.56, all: 3600, few: 36 };
 /**
  * How a hole feeds, by one law: what fell in lately (`lately`, of a cycle; each meal comes on and dies away little by little, `on`), against its own weight, `full` galaxies for each
  * of it as hot as it gets. A great hole needs far more to glow as a small one does. (Heat goes by the power of three quarters of that.)
@@ -404,6 +404,12 @@ function feastOf(cycle: Cycle & HolePlaces, meals: Meals, body: Body, f: number,
 }
 /** The galaxy being laid: one of these for all of them, thousands a picture. */
 const MEAL = { id: 1, at: 0.5, fall: 0.5, dx: 0.5, dy: 0.5, size: 0.5, flat: 0.45, inks: (): readonly [number, number, number] => inksNow(MEAL.id - 1), stars: 0.5, stay: 0.5, beam: 0.5, comes: 0.5 };
+/** (And what all of a ring's have in common, for the quick way.) */
+const LIKE = { ...MEAL };
+const likeInks = (): readonly [number, number, number] => inksNow(LIKE.id - 1);
+/** What each galaxy weighs (`weightOf`), once asked for. */
+const WEIGHS = new Float64Array(SAME.ids);
+const weighs = (id: number): number => (id >= SAME.ids ? weightOf(id) : WEIGHS[id] > 0 ? WEIGHS[id] : (WEIGHS[id] = weightOf(id)));
 /** The dots of one ring into `DOTS`: every galaxy it has taken not long ago, and those falling. */
 export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }: { hole: Hole; body: Body }): void {
   const { f, flat } = ask;
@@ -432,8 +438,8 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
   // (Room by the cells it covers on the picture: the flatter it is seen, the fewer; and a thin ring has less than a wide one.)
   const feast = feastOf(cycle, meals, body, f, flat !== null);
   const across = hole.r * roomAt(hole.r);
-  const covers = STARS.cells * across * across * Math.abs(ax * by - ay * bx) * (0.4 + 0.6 * feast);
-  const stay = Math.min(STARS.all, covers * (STARS.thin + STARS.thick * soft((hole.r - 2) / 10))) / (taken + STARS.few);
+  const covers = STARS.cells * across * across * Math.abs(ax * by - ay * bx);
+  const stay = ((0.4 + 0.6 * feast) * Math.min(STARS.all, covers * (STARS.thin + STARS.thick * soft((hole.r - 2) / 10)))) / (taken + STARS.few);
   const each = STARS.crowded + (STARS.least - STARS.crowded) * Math.min(1, STARS.crowd / Math.max(1, taken));
   for (let n = 0; n < body.holes.length; n += 1) {
     const k = body.holes[n];
@@ -447,7 +453,8 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       const size = ask.size(0);
       Object.assign(MEAL, { fall: FALL * seconds, size, stay, stars: Math.max(stay + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1))), beam: 0, comes: 1 });
     }
-    const fast = ask.near !== true && who.length > 0 && begin(own, MEAL, f * seconds, seconds, CLIP.w, CLIP.h);
+    Object.assign(LIKE, MEAL, { inks: likeInks });
+    const fast = ask.near !== true && who.length > 0 && begin(own, LIKE, f * seconds, seconds, CLIP.w, CLIP.h);
     // (Its ring and its beams off the picture: only the last ones, still on their way, can be on it.)
     for (let q = upTo(at, dark ? f - FALL * 0.5 : f - past); q < at.length && at[q] <= f + FALL; q += 1) {
       const t = at[q];
@@ -457,8 +464,9 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       // (Most of them are gone long ago: asked first.)
       const least = sinceAll((f - t) / FALL + 1, FALL * seconds, beam[q]);
       // (Of a ring with room for less than a dot for each, most have none.)
-      if (stay < 0.9 && least > 1.1 * RING.turn && (stay - luck(i + 1, 0, 8)) * 8 + 0.5 <= 0) continue;
-      if (!fast && least > 1.1 * RING.turn && !anyLeft(i + 1, least, stay, Math.ceil(stay + 0.1), seconds)) continue;
+      const own1 = stay * weighs(i + 1);
+      if (own1 < 0.9 && least > 1.1 * RING.turn && (own1 - luck(i + 1, 0, 8)) * 8 + 0.5 <= 0) continue;
+      if (least > 1.1 * RING.turn && !anyLeft(i + 1, least, own1, Math.ceil(own1 + 0.1), seconds)) continue;
       if (Number.isNaN(fell[q * 2])) {
         const { x, y } = fellThere(cycle, meals, body, n, i, t - FALL, flat);
         fell[q * 2] = x;
@@ -469,11 +477,13 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       const size = ask.size(i);
       // (Nor what never comes nearer to the picture than where it began.)
       if (off && (beam[q] <= 0 || dark) && away > (Math.abs(dx) + Math.abs(dy)) * 1.2 + size + wide) continue;
-      if (fast) {
-        add(i + 1, t * seconds, dx, dy, beam[q]);
+      const stars = Math.max(own1 + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1)));
+      if (fast && stars <= SAME.each) {
+        add(i + 1, t * seconds, dx, dy, beam[q], stars, own1);
         continue;
       }
-      const stars = Math.max(stay + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1)));
+      // (One too heavy for the quick way: in its turn, by the plain one.)
+      if (fast) lay();
       MEAL.id = i + 1;
       MEAL.at = t * seconds;
       MEAL.fall = FALL * seconds;
@@ -481,10 +491,11 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       MEAL.dy = dy;
       MEAL.size = size;
       MEAL.stars = stars;
-      MEAL.stay = stay;
+      MEAL.stay = own1;
       MEAL.beam = beam[q];
       MEAL.comes = ask.near === true ? cameOver(f - t + FALL, seconds) : 1;
       starsOf(own, MEAL, f * seconds, seconds);
+      if (fast) begin(own, LIKE, f * seconds, seconds, CLIP.w, CLIP.h);
     }
     if (fast) lay();
   }
