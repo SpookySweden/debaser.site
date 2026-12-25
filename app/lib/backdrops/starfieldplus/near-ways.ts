@@ -137,7 +137,7 @@ const WAYS = 6 * SIDE * SIDE;
  * of every size, and an eye makes out those that are as wide as this from where it is), and how much flatter than wide they lie, as all the disc's gas does; how the sum becomes light. `most`: of the light of its
  * suns too close together to tell apart, so little, and only where they are thickest: the band is points. (Smooth light was a brown smoke before one.)
  */
-const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 30 };
+const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 38 };
 /** So many lines of sight a picture while it is being made. */
 const A_PICTURE = 700;
 /** ...and so many rows of the stirred block. */
@@ -145,9 +145,9 @@ const ROWS = 40;
 /** It comes in, and goes for the next sun's, in so many pictures. */
 const COMES = 50;
 /** The band is suns: so many ways round, each with its own turn at being lit and its own light; the dust before them puts them out. */
-const GRAINS = 640_000;
+const GRAINS = 800_000;
 /** So many of them are dealt a picture, and they are kept by the way they lie (so those behind one cost nothing). */
-const DEALT = 9_000;
+const DEALT = 11_000;
 const BINS = 8;
 /** Looking away from the heart the sky is darker, and the eye opens: so many times at the most, and so quickly (of the way, a picture). */
 const OPENS = 2.2;
@@ -260,7 +260,7 @@ function grainsOf(band: Band, folds: Uint8Array, wide: number, many: number): vo
     // (Few bright and many faint, as suns are.)
     const bin = (face * BINS + Math.min(BINS - 1, ((v + 1) / 2) * BINS | 0)) * BINS + Math.min(BINS - 1, ((u + 1) / 2) * BINS | 0);
     // (Each the brighter the more suns stand behind it: where they are few, faint points on black, not snow.)
-    band.bins[bin].push(x, y, z, (0.2 + 0.8 * dealt(k, 4) ** 3) * (0.42 + 0.58 * lightOfBand(seen * 1.4)), band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
+    band.bins[bin].push(x, y, z, (0.3 + 0.7 * dealt(k, 4) ** 3) * (0.45 + 0.55 * lightOfBand(seen * 1.6)), band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
   }
   band.next = end;
   // (The last sky's grains stand till all of this one's are dealt.)

@@ -95,7 +95,7 @@ export function drawLast(f: DrawBodies): void {
       const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
       const old = state.age ?? 0;
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
-        bandInto(coarse, kept.band, gcam, w, h, comes * Math.min(1, farNow.along * 3) * (1 - 0.3 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.35));
+        bandInto(coarse, kept.band, gcam, w, h, comes * Math.min(1, farNow.along * 3) * (1 - 0.3 * old), mix(sunColour(0.3, 0.2), white, 0.6), mix(sunColour(0.8, 0.7), white, 0.35));
       }
       const k = f.visiting;
       if (NEAR_WAYS.dust && k >= 0 && k === f.rulerSun && state.visit?.heart === undefined) {
