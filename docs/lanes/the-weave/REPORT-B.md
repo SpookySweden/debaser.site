@@ -54,10 +54,15 @@ One plane, nine cloths, 0.3 of a picture apart where matter was even. Each stand
 
 ## 4b. THE BEST OF BOTH: the fan in the rope, leaves in the hollows (`mixed.py`)
 Three planes through the rope's line, which glide from depth to depth; and beside the first of them three leaves to either side (0.6, 0.9, 1.2 pictures off), which come in as one nears. **Every bit of the beginning belongs to the cloth nearest to it:** as all of them hold the rope's way, that is one small sum in the plane across it (`shares`), and nothing is set by hand whatever cloths are in the list.
-| | the whole | the rope | the hollow |
-|---|---|---|---|
-| depth 3, nine cloths | 0.99 | 0.94 | 0.94 |
-| depth 4, nine cloths | 0.90 | 1.00 | **0.32** (its own cloths alone; what fell in from farther off lies in the coarser cloths, which are drawn too but not counted here) |
+**All that is drawn at a depth against the web's own matter** (`drawn.py`: its nine cloths, and the coarser ones where no finer piece holds the same matter):
+| | the whole | the rope | the hollow | room with web and nothing drawn |
+|---|---|---|---|---|
+| depth 2 | 1.05 | 1.09 | 1.14 | 39% |
+| depth 3 | 0.99 | 0.94 | 0.94 | 27% |
+| depth 4 | 0.92 | 1.00 | **0.67** | 23% |
+| depth 5 | 1.05 | 0.88 | 0.91 | 30% |
+
+(Room in pieces a tenth of a picture wide: a cloth is thin, so some stay without one. Whether the eye finds a gap is the flight's test, below.)
 
 And light by the square of how thick matter lies, in 16 slices through the layer (B's from the first round): one dense thread outshines the thin many behind one another.
 | Woven at depth 4 | the original | from 60 | from 0 | from 90 |
@@ -68,7 +73,8 @@ And light by the square of how thick matter lies, in 16 slices through the layer
 | followed | 11 | 14 | 15 | 13 |
 | white in 1,000 | 6.1 | 6.0 | 4.3 | 8.6 |
 
-**For A and C:** the list is then nine cloths a depth: name, plane, how far from the line; and a dot's weight is a table by how far along its cloth it began. The fan first, the leaves while one looks.
+## 4c. The list in TypeScript (`cloths.ts`), ready for the page
+`ropeOf` (a rope's line and its three ways out of the web's dots), `clothsOf` (all cloths of a depth: name, place, ways, size, gap), `sharesOf` and `thickAt` (what each dot stands for). No sines, no dice. `same.cjs` holds it against the bench: weights to the last digit, places and ways within 7e-8 of a map (a cell at depth 5 is 1e-5). A planted fault (a plane turned a little, another reach) goes red. The weights take some 90 ms, once. It lies in `Temp/` as this is a bench; no page uses it yet, and no second browser was asked.
 
 ## 5. The flight (`pack.py`, `lay.c`, `flight.py`)
 Every dot goes from its place in the coarser cloth to its own while one nears by one depth; its galaxies are fixed on the even beginning and go with it. One scale of heat for the whole way.
