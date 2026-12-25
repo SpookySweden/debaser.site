@@ -9,6 +9,9 @@ The rocks' programs, each from its first use until the card reported back, three
 1. The ring's program is made like all the others (`Programs`, in the background), and nothing is asked of it before the card says it is done. Until then there is no ring.
 2. The words and the ring come only when ring and rocks are ready: the words promise that R works. R held before that isn't lost: the rock begins with the first picture that comes.
 3. If `dug` still takes long after that, it needs a look of its own (859 ms once in three).
+4. **The test that should have caught it** (shipper): `check-fly-the-land` FIRST counts questions asked of a program before it was done, but never with the hand out. Count them with the hand at rest over the land too: red on 02df50821, green after the mend.
+
+**The programs by the length of their texts** (vertex + fragment, letters, on 28f856aa2; this is how a recorder tells them apart): rocks `land` 10802+31489, `cast` 9350+134, `count` 10802+31521, `paper` 5637+12418; land `dug` 7060+19765, `castDug` 5608+134, `close` 214+35927, `skin` 214+12756; near things `held` 3394+14747, `leafD` 5369+11875, `leafSD` 5369+1236, `woodD` 4595+11014, `woodSD` 4595+1236. Not seen waiting in three flights: rocks `land` and the five near things (under 5 ms, or not in that time).
 
 **Measured again** on the small chip when a commit is there: from a page just opened straight down to some 650 m, R as the words appear, ten seconds after letting go, twice; four flights. It passes with at most one picture over 300 ms a flight, and none over 500.
 
