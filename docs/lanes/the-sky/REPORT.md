@@ -126,6 +126,24 @@ One run each, the built page here (`Temp/the-sky/door.cjs`). The clouds and suns
 Not done: the claim asked for (no picture for longer than 0.2 s the same while the hand rolls; planted: the line put back). It belongs to the same hand.
 
 ## How large the page grows (feedback of 17:39Z)
+**Asked once more after the door, four times in and out, and two minutes after one has left** (one build of `4f8eb67bd` with all switches off beside `arms` and `near ways`, both at the same time on this machine; `memory.cjs run ... --turns 4 --rest 125`). The whole tab from outside, MB, off / both on:
+
+| | 1st time | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| the galaxy whole | 198 / 220 | 202 / 243 | 212 / 269 | 218 / 276 |
+| among its arms | 282 / 300 | 336 / 336 | 286 / 337 | 270 / 331 |
+| at its sun | 289 / 303 | 336 / 330 | 323 / 315 | 295 / 310 |
+| at a world | 368 / 340 | 336 / 333 | 292 / 316 | 272 / 341 |
+| out on the map | 295 / 301 | 295 / 324 | 204 / 310 | 204 / 297 |
+| **the map, 125 s after** | **185 / 222** | **197 / 258** | **205 / 253** | **203 / 256** |
+
+- **At the most 0.11 GB more than without them (0.5 allowed),** for a moment 0.58 in all where it is 0.45 without. No page error, no tab ended.
+- **Let go: yes.** The helpers end a minute after their last answer; two minutes after one has left some 60 to 80 MB are back.
+- **Growth: once, the second time, by 36 MB (12 without them), and then none:** 258, 253, 256. It is the sky's own thread that keeps it (its lists 121, then 151), as found below.
+- Not in it: the folds' helper of join 19, which lives for about a second as the page opens.
+
+**The four sides apart, as measured before the cure for the dark:**
+
 **Far under the bar: at the most 0.11 GB more than `main`, where 0.5 is allowed. Going in and out again adds some 60 MB the second time, then it stands.**
 The plain built page, a running clock, one tab, mock data, 600 x 323, by the wheel to the same galaxy, `main` (`5fb165cdd`) beside it on this machine; `Temp/the-sky/memory.cjs`, not the script of 18:15Z (the same three numbers, read the same way; `main` stands at 0.3 GB here, 0.4 there). After a full clearing-up, MB: **the whole tab from outside** (the page's heap / all workers' with their lists).
 
