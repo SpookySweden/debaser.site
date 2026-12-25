@@ -6,12 +6,13 @@
  *  - A WOOD LIES ON IT: how much wood there is stays a share, and a look sets it as clumps, as many as the share says, fixed to the ground.
  *  - SHADE IS AN INK, the same for a side turned away and for a shadow thrown. Shadows are thrown by the true land and the true sun, worked out once a square (`landF`).
  */
+import { COUNTRY_ON } from './country-switch';
 import { GREAT } from './great-switch';
 import { litBy } from '../ground-inks';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
-/** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). */
-export const COUNTRY = { from: 700, whole: 380, to: 1.2, levels: 8, wooded: 100, /** From how many metres a cell down the trees' own shadows fall on it; and how far out their crowns are still told, as a lot of darker cells. */ trees: 5, crowns: 12 } as const;
+/** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). (`country-switch.ts`: with the country off the line takes over where the map ends.) */
+export const COUNTRY = { from: 700, whole: 380, to: COUNTRY_ON ? 1.2 : 700, levels: COUNTRY_ON ? 8 : 5, wooded: 100, /** From how many metres a cell down the trees' own shadows fall on it; and how far out their crowns are still told, as a lot of darker cells. */ trees: 5, crowns: 12 } as const;
 /** The two woods, a step lighter than the map's, or shade and wood were one dark, and darker than a meadow, as a wood is close by. Their sunlit side is an eighth lighter and no more (`WOODLIT`), so a wood stays under a meadow and its hills keep their relief: all of it comes in evenly from `COUNTRY.from` metres a cell down to `wooded`. */
 const WOODS = { needle: [40, 82, 68], broad: [62, 102, 62], /** And its meadow, quieter than the map's, which was made to be seen from space: the very ink the line's own drawing has close by (one-ink.ts), so there is one meadow on both sides of the border. */ grass: [107, 142, 60] } as const;
 /** How many times steeper than it truly is the land is counted for its three lights, by how many metres a cell covers: small as it is seen from high up, no fold of rolling land would be told; close by a meadow stays one meadow. Even by the logarithm. */
@@ -38,7 +39,7 @@ export const AIR = { most: 0.82, way: 78, bend: 1.35, ink: [168, 192, 226] } as 
 /** That way for an eye so many metres up: the higher one stands, the thinner the air one looks through. */
 export const airWay = (up: number): number => { const h = Math.max(0.01, up / 1000); return (AIR.way * 0.73) / ((8 / h) * (1 - Math.exp(-h / 8))); };
 /** How far tone and air are the country's for an eye so high (1), and how far the map's (0): from 20 to 110 km. */
-export const airsAt = (up: number): number => { const x = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 20000) / Math.log(5.5))); return 1 - x * x * (3 - 2 * x); };
+export const airsAt = (up: number): number => { if (!COUNTRY_ON) return 0; const x = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 20000) / Math.log(5.5))); return 1 - x * x * (3 - 2 * x); };
 /** A river is drawn where the root of its land is so many cells. */
 const RIVER = 90, /** ...and near by only where it is truly a cell wide. */ BROOK = 470;
 /** The finest clump of a wood is so many cells wide. */
