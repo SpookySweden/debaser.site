@@ -3,20 +3,20 @@
 //   CHANGED  a cell whose red, green or blue is more than 12 of 255 off: at most 5 in 100 over the whole way.
 //   JUMPED   the biggest patch of such cells that hang together, more than 40 off: at most 14 cells (a thing that pops is a patch; what a blade does at its edge is a cell or two).
 //   TONE     from far to near: a place looked at from 260, 130, 65 and 32 m, the mean of what is seen in a patch of it: from one to the next at most 22 of 255 off.
-//   node Temp/valley/page/steady.cjs [--plant pop|tone] [--spots 12]      (about a minute; a plant is a fault put in on purpose: it has to be seen)
-const { openPage, take } = require('./shot.cjs'), args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }, W = 384, H = 216, plant = opt('plant', ''), SPOTS = Number(opt('spots', 12));
+//   node Temp/valley/page/steady.cjs [--plant pop|tone] [--spots 12] [--rung 2]      (about a minute; a plant is a fault put in on purpose: it has to be seen)
+const { openPage, take } = require('./shot.cjs'), args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }, W = 384, H = 216, plant = opt('plant', ''), SPOTS = Number(opt('spots', 12)), RUNG = Number(opt('rung', 0)), LK = RUNG ? 1 : 2, CX = RUNG ? 0.5 : 0.75, CY = RUNG ? 0.5 : 0.25;
 (async () => {
-  const { p, close } = await openPage(), set = { W, H, looks: 2, calm: true }, rows = [];
+  const { p, close } = await openPage(), set = { W, H, looks: 2, calm: true, rung: RUNG }, rows = [];
   await p.evaluate(async () => { const P = window.valley, { by } = window.V; await P.ready; const L = P.L, w = window.V.path(P.land, [by(L, 2392, -9), by(L, 2360, -9), by(L, 2330, -10), [40, -330], [10, -395], [40, -440], [66, -470], [92, -500]]); window.way = w; });
   const long = await p.evaluate(() => window.way.long);
   const camAt = (s) => p.evaluate((v) => { const w = window.way, [x, y] = w.xy(v), [a, b] = w.xy(v + 6), [c, d] = w.xy(v - 1); return { x, y, z: w.z(v) + 1.7, yaw: Math.atan2(b - d, a - c), pitch: -0.13 }; }, s);
   const shot = async (cam, mode, jump) => take(p, { cam, sun: '200,46', set: { ...set, mode, pop: jump } });
   for (let n = 0; n < SPOTS; n += 1) {
     const s = 4 + ((long - 14) * n) / (SPOTS - 1), a = await camAt(s), b = { ...a, ...(await camAt(s + 0.05)), yaw: a.yaw }, one = [await shot(a, 0, 0), await shot(a, 2, 0)], two = [await shot(b, 0, plant === 'pop' ? 1 : 0), await shot(b, 2, 0)];
-    const foc = W / 2 / Math.tan((74 * Math.PI) / 360), axes = (c) => { const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch); return { r: [sy, -cy, 0], f: [cy * cp, sy * cp, sp], d: [cy * sp, sy * sp, -cp] }; }, A = axes(a), num = (f, x, y) => { const F = new Float32Array(f.px.buffer), k = ((H - 1 - y) * 2 + 1) * W * 2 + x * 2 + 1; return [F[k * 4], F[k * 4 + 1]]; };
+    const foc = W / 2 / Math.tan((74 * Math.PI) / 360), axes = (c) => { const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch); return { r: [sy, -cy, 0], f: [cy * cp, sy * cp, sp], d: [cy * sp, sy * sp, -cp] }; }, A = axes(a), num = (f, x, y) => { const F = new Float32Array(f.px.buffer), k = ((H - 1 - y) * LK + LK - 1) * W * LK + x * LK + LK - 1; return [F[k * 4], F[k * 4 + 1]]; };
     const off = (x, y) => Math.max(Math.abs((x & 255) - (y & 255)), Math.abs(((x >>> 8) & 255) - ((y >>> 8) & 255)), Math.abs(((x >>> 16) & 255) - ((y >>> 16) & 255))); const bad = new Uint8Array(W * H); let [asked, changed] = [0, 0];
     for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) {
-      const [kind, d] = num(two[1], x, y); if (kind < 1 || kind > 5) continue; const u = (x + 0.75 - W / 2) / foc, v = (y + 0.25 - H / 2) / foc, w = [0, 1, 2].map((c) => A.f[c] + u * A.r[c] + v * A.d[c]), l = Math.hypot(...w), P = [0, 1, 2].map((c) => (w[c] / l) * d + [b.x - a.x, b.y - a.y, b.z - a.z][c]), dot = (q) => P[0] * q[0] + P[1] * q[1] + P[2] * q[2], deep = dot(A.f), X = W / 2 + (dot(A.r) / deep) * foc - 0.75, Y = H / 2 + (dot(A.d) / deep) * foc - 0.25, i = Math.round(X), j = Math.round(Y);
+      const [kind, d] = num(two[1], x, y); if (kind < 1 || kind > 5) continue; const u = (x + CX - W / 2) / foc, v = (y + CY - H / 2) / foc, w = [0, 1, 2].map((c) => A.f[c] + u * A.r[c] + v * A.d[c]), l = Math.hypot(...w), P = [0, 1, 2].map((c) => (w[c] / l) * d + [b.x - a.x, b.y - a.y, b.z - a.z][c]), dot = (q) => P[0] * q[0] + P[1] * q[1] + P[2] * q[2], deep = dot(A.f), X = W / 2 + (dot(A.r) / deep) * foc - CX, Y = H / 2 + (dot(A.d) / deep) * foc - CY, i = Math.round(X), j = Math.round(Y);
       if (i < 1 || j < 1 || i > W - 2 || j > H - 2 || Math.abs(X - i) > 0.15 || Math.abs(Y - j) > 0.15) continue; const [k0, d0] = num(one[1], i, j); if (k0 !== kind || Math.abs(d0 / Math.hypot(...P) - 1) > 0.02) continue;
       asked += 1; const o = off(one[0].px[j * W + i], two[0].px[y * W + x]); if (o > 12) changed += 1; if (o > 40) bad[y * W + x] = 1;
     }
