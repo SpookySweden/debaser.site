@@ -38,13 +38,13 @@
 | The same for everybody | 17 orders and late strokes: to the last bit |
 | Time | backwards as forwards; the level never falls, also when a later rock comes |
 | A lake above another | within 0.03 in 100 |
-| Taken back | 724 skins, nodes and tiles: to the last bit, in four cases |
+| Taken back | 724 skins, nodes and tiles: to the last bit, in four cases; in the browser 0 cells of 193,800 differ (`back.cjs`) |
 | Fits at every level | see 12 |
 | Nobody raised a rock | programs byte for byte, squares the very same objects, no lake's words put together |
 | The river never in two pieces | red, see 4 |
 
-In a browser, drawn by software (`Temp/hand-on-the-land/`): `holes.cjs` no cell without land from five stands at three levels (with the fault 46,159); `keys.cjs`; `tomorrow.cjs`; `back.cjs`; `thread.cjs`: with the water in its thread the page pays 0.15 ms a picture in place of 3, at the most 1.1, and goes on alone if the thread fails.
-RESULTS
+In a browser, drawn by software (`Temp/hand-on-the-land/`): `holes.cjs` no cell without land from five stands at three levels (with the fault 46,159); `keys.cjs`; `tomorrow.cjs`; `back.cjs`; `thread.cjs`: with the water in its thread the page pays 0.15 ms a picture in place of 3 (at the most 1.1, on a busy machine 3.4), and goes on alone if the thread fails.
+`npm run verify` passes. The dig's own check over the joined code (`check-dig`, on a clean copy): PIT, DRY, SAME, TREE and TREE2 hold. **FILL and HELP are red, and red with the very same numbers on the bare line (989688ec0):** they came with the new land, not with this lane. Run it from a clean copy: a folder that still has the packages of the older land mixes the two and goes red all over. AWAY, HEAP, LOW, SUN, FALL, FIVE, LONG, HELPED and BACK held before the last join and weren't run again; nor were the checks of the other lanes or the board's ten views.
 
 ## Joining it to the page
 Once the hand is taken up, and not before:
