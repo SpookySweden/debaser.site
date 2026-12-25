@@ -23,7 +23,8 @@
  */
 import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
-import { NIGHT } from '../faraway';
+import { NIGHT, farNow } from '../faraway';
+import { NEAR_WAYS } from '../near-ways';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
 import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
@@ -366,6 +367,11 @@ const paleBy = (c: Cloud | undefined): number => {
   const t = Math.max(0, Math.min(1, (c.off - 1) / 4));
   return 0.62 + 0.38 * t * t * (3 - 2 * t);
 };
+/**
+ * NEAR WAYS: in the gulf before a sun a far dark cloud gives way to the galaxy's band, which is dimmed by all the galaxy's dust, this cloud's too: seen from there it is one of the band's black threads,
+ * not a patch of its own before it. (One you stand by or in stays.)
+ */
+const outOfTheWay = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined || c.stood.making.kind !== 'dark' ? 1 : 1 - Math.min(1, farNow.along * 2.5) * Math.max(0, Math.min(1, c.off - 1.5)));
 /** How much of a cloud is there yet (`Stood.shown`). */
 const thereYet = (c: Cloud | undefined): number => Math.max(0, Math.min(1, c?.stood.shown ?? 1));
 /** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
@@ -556,8 +562,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
     // (A dark one's light is its dust's own, and goes with it: or one you fly past, by its first small picture, was a flat disc before you.)
-    const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** 2.6 : 1;
-    const how: Laid = { light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * (v === round ? 1 : passedBy(near)) * paleBy(near), scattered: true, ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
+    const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** 2.6 * outOfTheWay(near) : 1;
+    const how: Laid = { light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * outOfTheWay(near) * (v === round ? 1 : passedBy(near)) * paleBy(near), scattered: true, ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? camera : v.members[0].e, p, 0, 256, first, every, how);
   };
   /** `one`, going over into `two` by so much of it: each laid over what is on the sheet now. */

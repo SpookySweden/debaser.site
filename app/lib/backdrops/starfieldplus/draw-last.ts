@@ -19,7 +19,7 @@ import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 import { flashing } from './inside';
-import { NEAR_WAYS, bandGrains, bandInto, bandStep, dustInto, dustLeft, faintSheet, layFaint, newBand, newDust, spreadFaint, type Band, type Dust, type Faint } from './near-ways';
+import { NEAR_WAYS, bandGrains, bandInto, bandStep, dustInto, dustLeft, faintSheet, passingSuns, layFaint, newBand, newDust, spreadFaint, type Band, type Dust, type Faint } from './near-ways';
 import type { StarState } from './state';
 import { gearOfSystem, sunIn } from './whereabouts';
 
@@ -87,7 +87,7 @@ export function drawLast(f: DrawBodies): void {
       const old = state.age ?? 0;
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
         bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, gcam.x, gcam.y, gcam.z, still);
-        bandInto(coarse, kept.band, gcam, w, h, farNow.along * (1 - 0.45 * old), mix(sunColour(0.3, 0.2), white, 0.55), mix(sunColour(0.8, 0.7), white, 0.35));
+        bandInto(coarse, kept.band, gcam, w, h, Math.min(1, farNow.along * 3) * (1 - 0.3 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.35));
       }
       const k = f.visiting;
       if (NEAR_WAYS.dust && k >= 0 && k === f.rulerSun && state.visit?.heart === undefined) {
@@ -99,9 +99,16 @@ export function drawLast(f: DrawBodies): void {
         const lived = livedBy(state);
         dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, full), camera, w, h, system.x + off[k * 3] - camera.x, system.y + off[k * 3 + 1] - camera.y, system.z + off[k * 3 + 2] - camera.z, dustLeft(lived === null || lived.book.born[k] < 0 ? old * 200 : lived.f * 1200 - lived.book.born[k]), mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5));
       }
+      // (The suns one goes by on the way: over what is behind them.)
+      if (NEAR_WAYS.way && state.portrait.skyField !== undefined && state.visit !== null && state.visit.heart === undefined && k >= 0) {
+        const goal = state.systems[k];
+        const crowd = Math.min(0.85, state.portrait.skyField(state.age).at(gcam.x, gcam.y, gcam.z, undefined, 'sky').stars * 2.2 + 0.15);
+        const inks = old > 0.6 ? [sunColour(0.1, 0.3), sunColour(0.25, 0.5), mix(sunColour(0.35, 0.4), white, 0.5), sunColour(0.15, 0.7)] : [sunColour(0.9, 0.3), sunColour(0.25, 0.5), white, sunColour(0.12, 0.7), mix(sunColour(0.4, 0.4), white, 0.5), sunColour(0.75, 0.2)];
+        passingSuns(pixels, w, h, gcam, (state.portrait.field?.seed ?? 0) | 0, crowd, { x: goal.x + sb.off[k * 3], y: goal.y + sb.off[k * 3 + 1], z: goal.z + sb.off[k * 3 + 2] }, Math.min(1, farNow.along * 5) * airy, inks, isKept);
+      }
       spreadFaint(coarse, sheet);
       layFaint(pixels, w, h, sheet, airy, isKept);
-      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) bandGrains(pixels, w, h, kept.band, gcam, farNow.along * airy * (1 - 0.35 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), isKept);
+      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) bandGrains(pixels, w, h, kept.band, gcam, Math.min(1, farNow.along * 3) * airy * (1 - 0.25 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), isKept);
     }
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);

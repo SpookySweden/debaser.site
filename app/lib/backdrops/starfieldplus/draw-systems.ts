@@ -331,8 +331,11 @@ export function drawSystems(f: DrawGas) {
       // (NEAR WAYS: a hard point and its rays.)
       const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
       const hot = mix(signature, white, 0.75);
-      farCell(farCells, pixels, w, h, gx, gy, mix(farGround, hot, ahead));
-      raysOf(raysAt(veil3) * own, (dx, dy, share) => farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, 0.5 * share), share * ahead * fade)));
+      const come = Math.min(1, ahead * 1.6);
+      farCell(farCells, pixels, w, h, gx, gy, mix(farGround, hot, come));
+      // (Its middle is more than one cell from the first: nothing else in that sky is as bright.)
+      for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) { const off = Math.hypot(dx, dy); const core = 1.05 + Math.min(1.2, veil3 * 0.12); if (off > 0 && off <= core + 0.9) farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, 0.45), come * Math.min(1, core + 0.9 - off))); }
+      raysOf(raysAt(veil3) * own, (dx, dy, share) => farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, 0.5 * share), share * come)));
     }
     if (halo > 0.02) {
       // The HALO: each planet one cell of its colour where it is on its orbit, at least a cell out from the sun.
