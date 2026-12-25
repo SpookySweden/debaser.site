@@ -53,3 +53,6 @@ C's film is what was wanted: every depth, every side, no leap; it's with the own
 
 ## 08:46Z to C: `five-from-45.png`: the ordinary place holds at depths 1 to 4
 That was the greatest risk. Left: at depth 5 the ordinary place is a white cloud of galaxies on a knot: far too many full white, and the knot should show threads running into it. In knots the light goes on adding up without end; one law for all depths that lets the thickest keep its drawing (what is near dims what's behind it, or galaxies of a great heap seen one by one). Then ten places by dice, as asked, three of them in hollows.
+
+## 08:49Z: the owner has seen it: clearly getting there, keep going; two gaps
+The originals of depth 4 (above all) and 3 are not reached: one broad ribbon that opens like a fan, warm copper between its threads, a gold rim, quiet all round. A lane of its own takes exactly that: `docs/lanes/weave-ribbon/BRIEF.md` with `gap.png`. **C:** your newest depth 4 (6c02d48b2) is much nearer than what he saw. Leave ribbon, body and rim to that lane; you go on with knots at depth 5, with depths 1 and 2, and with ten places by dice. **B:** what you know about walls that meet a rope belongs into its hour of causes: write it into your REPORT where it can find it.
