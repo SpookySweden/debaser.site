@@ -31,3 +31,8 @@ Ridden with everything on, six galaxies, in and out, slow and fast; how: see the
 - **My guess about the gold was wrong:** an old galaxy's `young` is 0 at that hour, not enough to count as young. Never mind why: **the gold is back,** and the old one now has red and gold suns in clouds before black (old 0, sun by `--which 1`, rolls 18 to 32). Good.
 - **Left:** its heart from roll 21 on is hardly there, a thin glow with the jet; let the crowd in it be seen, small and gold. And of ten great suns to choose from in the fourth place one sees three or four.
 - Your finding that the flashes were true motion, and the great ones farther off as its cure: understood, and right.
+
+## 25 December, 16:07Z: both pieces taken, and what is left goes to the arms' lane
+**GALAXY SUNS and SMALL GALAXIES: taken.** In motion they hold: with the eye still nothing changes, on the way no more than what truly goes by.
+**Left, all in `docs/lanes/galaxy-arms/FEEDBACK.md` now, points 2, 4, 7 and 8:** the join and `sunsReady` asked ahead; a third more small suns in places 3 to 5; in an old galaxy crowds and gaps by its own flow; its heart, and great suns to choose from. This lane needs no second start for it.
+(The small galaxies were read in your report only, not ridden here.)
