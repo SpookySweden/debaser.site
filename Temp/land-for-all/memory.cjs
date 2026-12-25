@@ -1,7 +1,7 @@
 // WHAT IT HOLDS: every thread's heap and buffers by the browser's own word, what lies on the card as it was asked for, and the browser's processes as the machine sees them.
-//   node Temp/land-for-all/memory.cjs [--falls 1] [--away 60]      before · with the land, at the ground · so long after leaving
+//   node Temp/land-for-all/memory.cjs --hours <folder> --minutes 60 --n 501 [--falls 1] [--wide 600 --tall 323]      before · ball · 3 km · bank · half a minute there · let go
 //   (`measure(T)` for the check: MB of each kind, a clean-up of the heaps asked for first)
-const fs = require('node:fs'), { open } = require('./drive.cjs'), { findChrome, GL_ARGS } = require('../../scripts/browser.cjs'), MB = 1048576;
+const fs = require('node:fs'), path = require('node:path'), { open, indexIn } = require('./drive.cjs'), { findChrome, GL_ARGS } = require('../../scripts/browser.cjs'), MB = 1048576;
 const PORT = 9300 + (process.pid % 600), rest = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = () => require('../round-ground/player.cjs').chromium.launch({ executablePath: findChrome(), args: [...GL_ARGS, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', `--remote-debugging-port=${PORT}`] });
 /** The browser's protocol, with every thread of every thread in it. */
@@ -22,10 +22,11 @@ async function measure(T, W, clean = true) {
 const said = (m) => `${m.all.toFixed(0)} MB (heaps ${m.heap.toFixed(0)}, buffers ${m.buffers.toFixed(0)}, card ${m.card.toFixed(0)} in ${m.pieces} pieces) in ${m.threads} threads; the machine sees page ${m.machine.page.toFixed(0)}, card's process ${m.machine.card.toFixed(0)}\n      ${Object.entries(m.by).map(([n, l]) => `${n}: ${l.map((o) => `${o.heap.toFixed(0)}+${o.buffers.toFixed(0)}`).join(', ')}`).join(' · ')}`;
 module.exports = { browser, wire, measure, said };
 if (require.main === module) (async () => {
-  const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : +process.argv[i + 1]; }, B = await browser(), W = await wire(), T = await open({ B, rules: { left: 3000 } }), t0 = Date.now(), say = async (what) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${what}: ${said(await measure(T, W))}`);
-  await T.ask('steps', { n: 5 }); await rest(500); await T.near(3); await say('at the world, nothing over it yet');
-  for (let fall = 1; fall <= opt('falls', 1); fall += 1) {
-    if (fall > 1) await T.near(3); await T.until((s) => s.share >= 1, { most: 90 }); await say(`fall ${fall}, the ball`); await T.until((s) => s.up !== null && s.up < 3000, { most: 90, act: 'wheel-in', every: 3 }); await say('   3 km up'); await T.until((s) => s.up !== null && s.up < 1.8, { most: 120, act: 'wheel-in', every: 3 }); await T.until((s) => s.waiting === 0, { most: 30 }); await say('   at the bank');
-    await T.ask('planet', { system: 5, planet: -1 }); await T.ask('steps', { n: 30 }); await rest(3500); await T.ask('steps', { n: 10, wait: 20 }); await say('   left, let go');
+  const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, hours = path.resolve(opt('hours', path.join(__dirname, 'out/stand-in'))), minutes = +opt('minutes', 10), all = indexIn(hours, minutes), one = all.find((o) => o.n === +opt('n', all[0].n)), B = await browser(), W = await wire(), T = await open({ B, w: +opt('wide', 240), h: +opt('tall', 130), hours, minutes, one, rules: { left: 3000 } }), t0 = Date.now(); let first = null;
+  const say = async (what) => { const m = await measure(T, W); first ??= m.all; console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${what} (${(m.all - first).toFixed(0)} over the page): ${said(m)}`); };
+  await T.ask('steps', { n: 5 }); await rest(600); await T.galaxy(); await T.ask('planet', { system: one.system, planet: -1 }); await T.ask('steps', { n: 200, each: 3 }); await rest(1500); await T.ask('steps', { n: 10 }); await say('in its system, before');
+  for (let fall = 1; fall <= +opt('falls', 1); fall += 1) {
+    await T.near(3); await T.until((s) => s.share >= 1 && s.waiting === 0 && s.faces > 0, { most: 120 }); await say(`fall ${fall}: the ball`); await T.until((s) => s.up !== null && s.up < 3000, { most: 200, act: 'wheel-in', every: 3 }); await say('3 km up'); await T.until((s) => s.up !== null && s.up < 1.75, { most: 400, act: 'wheel-in', every: 3 }); for (let k = 0; k < 90; k += 1) await T.ask('steps', { n: 1, each: 2, wait: 150 }); await say('at the bank'); await rest(32000); for (let k = 0; k < 20; k += 1) await T.ask('steps', { n: 1, wait: 60 }); await say('at the bank, half a minute later');
+    await T.until((s) => s.up === null, { most: 90, act: 'wheel-out' }); await T.ask('planet', { system: one.system === 5 ? 6 : 5, planet: -1 }); await T.ask('steps', { n: 30 }); await rest(3500); await T.ask('steps', { n: 10, wait: 20 }); await say('left, let go');
   }
-  await rest(opt('away', 5) * 1000); await T.ask('steps', { n: 5 }); await say(`${opt('away', 5)} s later`); W.close(); await T.close(); await B.close(); process.exit(0); })().catch((e) => { console.error(e); process.exit(1); });
+  W.close(); await T.close(); await B.close(); process.exit(0); })().catch((e) => { console.error(e); process.exit(1); });
