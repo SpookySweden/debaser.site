@@ -75,14 +75,14 @@ export function boxedOf(p: RoundPoints, n: number): Boxed {
   return { minute: p.minute, count: p.count, points: new Uint8Array(memory.buffer, to, p.count * EACH).slice(), first: new Uint32Array(memory.buffer, first, boxes * 8).slice(), mid: new Float32Array(memory.buffer, mid, boxes * 8).slice() };
 }
 
-export type LifeView = { minute: number; turn: number; tip: number; /** How far the eye stands from the drawing's middle, and half the picture's width over the distance; none: as from outside. */ from?: number; lens?: number; /** How far round the drawing's middle has moved toward the last place, on the side `way`. */ slide?: number; way?: readonly [number, number, number]; /** Map widths to a radian of the drawing; none: as large as the minute has it. */ per?: number; light?: number; budget?: number; haze?: number; mist?: number; /** From the moment before to the one after. */ turned?: number; /** The dark at another minute than the look. */ fallen?: Fallen; /** The eye beside where it would stand (map widths), and how near it things are drawn. */ aside?: readonly [number, number, number]; near?: number; /** From here on all of what is there is drawn; and how far one sees: from where its light falls, and to a third in how much. */ clear?: number; from1?: number; third?: number; /** The drawing's middle moved: how far round it one sees (radians); none: to the end. */ round?: readonly [number, number]; /** 1: about its middle the drawing keeps angles, as the map's own block lies; 0: every place at its own distance. */ flat?: number; /** The page's own dots, laid into the sum of light before the ink is chosen. */ joins?: (net: Float32Array, veil: Float32Array) => void };
+export type LifeView = { minute: number; turn: number; tip: number; /** How far the eye stands from the drawing's middle, and half the picture's width over the distance; none: as from outside. */ from?: number; lens?: number; /** How far round the drawing's middle has moved toward the last place, on the side `way`. */ slide?: number; way?: readonly [number, number, number]; /** Map widths to a radian of the drawing; none: as large as the minute has it. */ per?: number; light?: number; budget?: number; /** Of the points a picture may have: so many. */ share?: number; haze?: number; mist?: number; /** From the moment before to the one after. */ turned?: number; /** The dark at another minute than the look. */ fallen?: Fallen; /** The eye beside where it would stand (map widths), and how near it things are drawn. */ aside?: readonly [number, number, number]; near?: number; /** From here on all of what is there is drawn; and how far one sees: from where its light falls, and to a third in how much. */ clear?: number; from1?: number; third?: number; /** The drawing's middle moved: how far round it one sees (radians); none: to the end. */ round?: readonly [number, number]; /** 1: about its middle the drawing keeps angles, as the map's own block lies; 0: every place at its own distance. */ flat?: number; /** The page's own dots, laid into the sum of light before the ink is chosen. */ joins?: (net: Float32Array, veil: Float32Array) => void };
 /** How far from the drawing's middle a place `r` round from it is drawn (radians): as the map's block has it where `flat` is 1. */
 export const drawnAt = (r: number, flat: number): number => r + flat * ((r < 0.8 ? 2 * Math.tan(r / 2) : 0.845587 + (r - 0.8) * 1.178749) - r);
 const openAt = (i: number, flat: number): number => {
   const r = 2 * Math.acos(i / 1023);
   return i === 0 ? 1600 : r < 1e-4 ? 1 : drawnAt(r, flat) / Math.sin(r);
 };
-export type LifeCaster = { hold: (slot: 0 | 1, moment: Boxed | null) => void; paint: (pixels: Uint32Array, w: number, h: number, view: LifeView, palette: Palette, ground: number) => { drawn: number; boxes: number } };
+export type LifeCaster = { /** Whether that one lies ready. */ has: (moment: Boxed) => boolean; hold: (slot: 0 | 1, moment: Boxed | null) => void; paint: (pixels: Uint32Array, w: number, h: number, view: LifeView, palette: Palette, ground: number) => { drawn: number; boxes: number } };
 export function newLifeCaster(): LifeCaster {
   const { its, memory, from } = made();
   const HEAD = from;
@@ -96,44 +96,52 @@ export function newLifeCaster(): LifeCaster {
   const order = up(keys + boxes * 8);
   const parts = up(order + (boxes + 4200) * 4);
   const shares = up(parts + boxes * 8);
-  const screen = up(shares + boxes * 4);
+  // Two places for cloths, one to be drawn and the one it goes over into: a cloth is copied once, when it comes, and stays where it lies whichever of the two it is (`hold`). The screen's own lists lie after them.
+  const lying = up(shares + boxes * 4);
+  const regions: { room: number; its: Boxed | null }[] = [{ room: 0, its: null }, { room: 0, its: null }];
+  const beginOf = (r: number): number => (r === 0 ? lying : lying + regions[0].room);
   const slots: [Boxed | null, Boxed | null] = [null, null];
-  const lies: [number, number] = [0, 0];
-  let [w0, h0, held] = [0, 0, false];
   const cells = (w: number, h: number): { net: number; net2: number; veil: number; pixels: number; end: number } => {
     const n = (w + 2) * (h + 2);
+    const screen = lying + regions[0].room + regions[1].room;
     const net2 = up(screen + n * 16);
     const veil = up(net2 + n * 8);
     const pixels = up(veil + (w * h + 4) * 4);
     return { net: screen, net2, veil, pixels, end: up(pixels + w * h * 4) };
   };
-  const place = (w: number, h: number): void => {
-    if (held && w === w0 && h === h0) return;
-    [w0, h0, held] = [w, h, true];
-    let at = cells(w, h).end;
-    slots.forEach((m, k) => {
-      if (m === null) return;
-      lies[k] = at;
-      const points = up(at + m.first.byteLength + m.mid.byteLength);
-      roomIn(memory, points + m.points.byteLength + 16);
-      new Uint32Array(memory.buffer, at, m.first.length).set(m.first);
-      new Float32Array(memory.buffer, at + m.first.byteLength, m.mid.length).set(m.mid);
-      new Uint8Array(memory.buffer, points, m.points.length).set(m.points);
-      at = up(points + m.points.byteLength);
-    });
+  const sizeOf = (m: Boxed): number => up(up(m.first.byteLength + m.mid.byteLength) + m.points.byteLength + 16);
+  const lay = (r: number): void => {
+    const { its: m } = regions[r];
+    if (m === null) return;
+    const at = beginOf(r);
+    roomIn(memory, at + sizeOf(m));
+    new Uint32Array(memory.buffer, at, m.first.length).set(m.first);
+    new Float32Array(memory.buffer, at + m.first.byteLength, m.mid.length).set(m.mid);
+    new Uint8Array(memory.buffer, up(at + m.first.byteLength + m.mid.byteLength), m.points.length).set(m.points);
   };
-  new Float32Array(memory.buffer.byteLength >= small ? memory.buffer : (roomIn(memory, screen + 64), memory.buffer), opens, 1024).set(Float32Array.from({ length: 1024 }, (_, i) => {
+  const regionOf = (m: Boxed): number => beginOf(regions[0].its === m ? 0 : 1);
+  new Float32Array(memory.buffer.byteLength >= small ? memory.buffer : (roomIn(memory, lying + 64), memory.buffer), opens, 1024).set(Float32Array.from({ length: 1024 }, (_, i) => {
     return openAt(i, 0);
   }));
   let flatNow = 0;
   return {
+    has: (moment) => regions.some((r) => r.its === moment),
     hold: (slot, moment) => {
       slots[slot] = moment;
-      held = false;
+      if (moment === null || regions.some((r) => r.its === moment)) return;
+      // (Into the place of the one nobody shows any more.)
+      const r = regions[0].its === null || !slots.includes(regions[0].its) ? 0 : 1;
+      const need = sizeOf(moment);
+      regions[r].its = moment;
+      if (need > regions[r].room) {
+        // (A little more than it needs: the next is about as large. The other moves up if this one lies before it.)
+        regions[r].room = up(need * 1.15);
+        if (r === 0) lay(1);
+      }
+      lay(r);
     },
     paint: (pixels, w, h, view, palette, ground) => {
       roomIn(memory, cells(w, h).end);
-      place(w, h);
       const { minute, slide = 0 } = view;
       const its2 = cells(w, h);
       const F = new Float32Array(memory.buffer);
@@ -203,7 +211,8 @@ export function newLifeCaster(): LifeCaster {
       let given = 0;
       slots.forEach((m, s) => {
         if (m === null) return;
-        whole(up(lies[s] + m.first.byteLength + m.mid.byteLength), lies[s], lies[s] + m.first.byteLength, m.first.length / 8, count === 1 ? 0 : s);
+        const at = regionOf(m);
+        whole(up(at + m.first.byteLength + m.mid.byteLength), at, at + m.first.byteLength, m.first.length / 8, count === 1 ? 0 : s);
         given += 1;
       });
       for (; given < 2; given += 1) whole(0, 0, 0, 0, 0);
@@ -213,7 +222,7 @@ export function newLifeCaster(): LifeCaster {
       real(k, Math.cos(slide), Math.sin(slide), ...way);
       whole(moved ? 1 : 0);
       real(edge, moved ? (edge > 0 ? Math.cos(edge) : 2) : seen.full, moved ? 9 : seen.out);
-      real(CAST.gain * (view.light ?? 1) * (moved ? 1 : lightAt(minute)) * focal * focal * (1 / 65536) * (k / ROUND.radius) ** 2, CAST.dot, CAST.hide, view.third === undefined ? about * k : view.third * 0.75 * (view.haze ?? CAST.haze), view.from1 ?? far - about * k * 0.75, view.budget ?? CAST.budget * Math.sqrt((w * h) / 193_800), spread, CAST.most);
+      real(CAST.gain * (view.light ?? 1) * (moved ? 1 : lightAt(minute)) * focal * focal * (1 / 65536) * (k / ROUND.radius) ** 2, CAST.dot, CAST.hide, view.third === undefined ? about * k : view.third * 0.75 * (view.haze ?? CAST.haze), view.from1 ?? far - about * k * 0.75, (view.budget ?? CAST.budget * Math.sqrt((w * h) / 193_800)) * (view.share ?? 1), spread, CAST.most);
       whole(rows, opens, worth, inked, glow, cool, mist, roll, table, INKS, PAINT.tones);
       real(PAINT.cap);
       view32.setUint32(o, ground, true);

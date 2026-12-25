@@ -10,8 +10,8 @@ import { startLifeHelper, type FromLife, type LifeHelper } from './life-thread';
 export const LIFE_PACE = { /** How far the web moves from one cloth to the next (`lifeMoves`), while one is out; and while one only stands at the map. */ grows: 0.0062, rests: 0.05, /** The first there is (minutes): the fog hides what comes before it. */ from: 4.6, /** From here on the next cycle's are made (minutes). */ next: 50.8, /** Steps in which one goes over into the next at least; and in which the web comes to one who waited. */ over: 90, comes: 45, wait: 900 };
 type Cloth = Extract<FromLife, { type: 'cloth' }>;
 type Of = { u: number; n: number; spread: number };
-export type LifeWeb = { helper: LifeHelper | null; of: string; waited: number; failed: boolean; before: Cloth | null; after: Cloth | null; next: Cloth | null; /** The next cycle's first. */ early: Cloth | null; turned: number; caster: LifeCaster; come: number; pace: number; minute: number; took: number };
-export const newLifeWeb = (): LifeWeb => ({ helper: null, of: '', waited: 0, failed: false, before: null, after: null, next: null, early: null, turned: 0, caster: newLifeCaster(), come: 0, pace: 0, minute: NaN, took: 0 });
+export type LifeWeb = { helper: LifeHelper | null; of: string; waited: number; failed: boolean; before: Cloth | null; after: Cloth | null; next: Cloth | null; /** The next cycle's first. */ early: Cloth | null; turned: number; caster: LifeCaster; come: number; /** Something new was taken in at this step: it costs half a picture. */ fresh: boolean; pace: number; minute: number; took: number };
+export const newLifeWeb = (): LifeWeb => ({ helper: null, of: '', waited: 0, failed: false, before: null, after: null, next: null, early: null, turned: 0, caster: newLifeCaster(), come: 0, fresh: false, pace: 0, minute: NaN, took: 0 });
 export function endLifeWeb(web: LifeWeb): void {
   web.helper?.end();
   web.helper = null;
@@ -38,8 +38,12 @@ export const readyOf = (web: LifeWeb, state: OmegaState): boolean => {
   return isOf(web.before, of) && isOf(last, of) && (last.minute >= STILL || lifeMoves(Math.min(STILL, minute)) - lifeMoves(last.minute) < LIFE_PACE.rests * 1.6);
 };
 function hold(web: LifeWeb): void {
-  web.caster.hold(0, web.before?.boxed ?? null);
-  web.caster.hold(1, web.after?.boxed ?? null);
+  // (First what is shown no longer, so that its place is free.)
+  const [a, b] = [web.before?.boxed ?? null, web.after?.boxed ?? null];
+  web.caster.hold(1, b === null || web.caster.has(b) ? b : null);
+  web.caster.hold(0, a);
+  web.caster.hold(1, b);
+  web.fresh = true;
 }
 function hear(web: LifeWeb, reply: FromLife): void {
   if (reply.type === 'failed') {

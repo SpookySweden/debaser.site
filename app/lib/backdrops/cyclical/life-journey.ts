@@ -331,7 +331,7 @@ function paint(state: OmegaState, life: Life, values: Values, palette: Palette, 
   const dots = flat ? dotsOf(sheet, state, chart, stand, k, w, h, 1, joins) : ridden(life, state, w, h);
   if (come > 0 && (!hot || f >= SOUP.clear[0]) && f < ENDS.rise) {
     const lists = flat ? [dots, dustOf(sheet, chart, stand, k, w, h, ground, joins)] : [dots];
-    web.caster.paint(pixels, w, h, { ...view, turned: web.after === null ? 0 : web.turned, light: (view.light ?? 1) * come, joins: (net, veil) => lists.forEach((list) => joined(net, w, before(list, veil, w))) }, palette, BLACK);
+    web.caster.paint(pixels, w, h, { ...view, turned: web.after === null ? 0 : web.turned, light: (view.light ?? 1) * come, joins: (net, veil) => lists.forEach((list) => joined(net, w, minute > DARK.from ? before(list, veil, w) : list)) }, palette, BLACK);
   }
   if (hot) {
     const radius = ((seenAt(minute).size * h) / 2) * HOT.round;
@@ -343,7 +343,9 @@ function paint(state: OmegaState, life: Life, values: Values, palette: Palette, 
       const { size, turned } = fallsIn(Math.max(0, (f - ENDING.from) / (ENDING.point - ENDING.from)));
       const kept = OPENED.get(life);
       const own1 = kept !== undefined && kept.of === state.cosmos.n;
-      drawHot(pixels, w, h, { ...base, sheet: own1 ? kept.px : sheetNow(life, state, values, palette, env), turn: stand.turn + turned, radius: Math.max(1.2, radius * size), cleared: 0, risen: own1 ? risenAt(f, ENDING.from) : 1 });
+      // (Asked for even where it isn't shown: the map makes the next opening on the way there, a little a picture.)
+      const its = sheetNow(life, state, values, palette, env);
+      drawHot(pixels, w, h, { ...base, sheet: own1 ? kept.px : its, turn: stand.turn + turned, radius: Math.max(1.2, radius * size), cleared: 0, risen: own1 ? risenAt(f, ENDING.from) : 1 });
     } else if (f < ENDING.out) pixels[(h >> 1) * w + (w >> 1)] = 0xffffffff;
   }
   if (!flat) return;
@@ -390,7 +392,11 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
       return;
     }
   }
-  if (due) {
+  // (A cloth has just been taken in, which costs half a picture: the last one stands for this once.)
+  const taken = web.fresh && env.still !== true;
+  web.fresh = false;
+  if (due && taken) life.age = 1e6;
+  else if (due) {
     paint(state, life, values, palette, env);
     life.age = 0;
   }

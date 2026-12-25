@@ -40,7 +40,9 @@ export function viewAt(stand: Stand, k: number, far: number, minute: number, sid
   const { ahead } = eyeOf(stand);
   const aside = [0, 1, 2].map((q) => stand.at[q] - MIDDLE[q] + ahead[q] * stand.size) as unknown as V3;
   const seen = seenAt(minute);
-  const common = { minute, turn: stand.turn, tip: stand.tip, per: ROUND.radius, from: stand.size, aside };
+  // (About the turn most of all is seen and most of it moves: a fifth fewer points.)
+  const share = 1 - 0.22 * ease((minute - 34) / 3) * (1 - ease((minute - 44) / 3));
+  const common = { share, minute, turn: stand.turn, tip: stand.tip, per: ROUND.radius, from: stand.size, aside };
   if (gone >= 1) return common;
   // (Beside the map only a layer as thin as the map is in; then more before and behind it.)
   const look = lookOut(stand, k, null);
@@ -48,7 +50,8 @@ export function viewAt(stand: Stand, k: number, far: number, minute: number, sid
   const wide = 1 + 0.6 * (1 - gone);
   const go = (a: number, b: number): number => a + (b - a) * gone;
   const about = seen.round * ROUND.radius;
-  return { ...common, slide: MAP_AT * (1 - gone), way: [side, 0, 0], flat: 1 - ease(gone * 2), round: [seen.full * wide, seen.out * wide], near: go(look.near, 0.02), clear: go(look.clear, 0.04), from1: go(look.from, stand.size - about * 0.75), third: go(look.haze, about / (0.75 * CAST.haze)), light: go(0.9 * mapLight(k) * (0.4 + 0.6 * deep), 1) };
+  // (On the way the map's own galaxies are gone through as well, one by one: the web has somewhat fewer points for it.)
+  return { ...common, share: share * (0.58 + 0.42 * gone ** 6), slide: MAP_AT * (1 - gone), way: [side, 0, 0], flat: 1 - ease(gone * 2), round: [seen.full * wide, seen.out * wide], near: go(look.near, 0.02), clear: go(look.clear, 0.04), from1: go(look.from, stand.size - about * 0.75), third: go(look.haze, about / (0.75 * CAST.haze)), light: go(0.9 * mapLight(k) * (0.4 + 0.6 * deep), 1) };
 }
 /** Where a place of the map's own room (as `Stand` has places) stands in that drawing, in that room's own numbers, and how far round from its middle (below 0: gone in): on it goes, round the skin, as the drawing's middle leaves the map. */
 export function rider(k: number, far: number, side: 1 | -1, { minute, edge, to }: Fallen): (x: number, y: number, z: number, out: Float64Array) => void {

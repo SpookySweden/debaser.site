@@ -13,10 +13,13 @@ type Four = readonly [number, number, number, number];
 /** The block's middle on the skin, and its three ways there. The centre is the pole (0, 0, 0, 1). */
 let side: 1 | -1 = 1;
 export const blockSide = (its: 1 | -1): void => void (side = its);
+let framed: { of: number; at: Four; x: Four } | null = null;
 function frame(): { at: Four; x: Four } {
+  if (framed !== null && framed.of === side) return framed;
   const [s, c] = [Math.sin(MAP_AT), Math.cos(MAP_AT)];
   // (The centre on its left, 1: then the block lies to the right of the centre.)
-  return { at: [side * s, 0, 0, c], x: [c, 0, 0, -side * s] };
+  framed = { of: side, at: [side * s, 0, 0, c], x: [c, 0, 0, -side * s] };
+  return framed;
 }
 /** A place of the block (map widths, from its middle) on the skin; and back. */
 export function onSkin(x: number, y: number, z: number, out: Float64Array | Float32Array, o = 0): void {
