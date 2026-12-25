@@ -1424,7 +1424,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   }
   // (THE LAND'S BONES: and all the while no ground stands steeper than it can, by the way its water ran last.)
   const shores = bones && coast.includes(1);
-  for (let k = 0; k < (bones && !shores ? 4 : 8); k += 1) {
+  for (let k = 0; k < (bones && !shores ? ARRIVES.turns : 8); k += 1) {
     hold(1);
     if (bones) stand(ran);
     settle();
