@@ -23,7 +23,7 @@ const INKS: Record<Name, { ink: readonly [number, number, number]; like: keyof R
 /** The pale line in the water round every coast, on the map: the shallows so many times lighter. */
 export const paleOf = (inks: readonly number[]): [number, number, number] => { const o = (PAPER.length + NUMBER.SHALLOWS) * 3, c = [inks[o] * 255, inks[o + 1] * 255, inks[o + 2] * 255] as [number, number, number], p = inkAt(c, Math.min(0.9, (lightOf(c) + 0.05) * 1.7 - 0.05)); return [p[0] / 255, p[1] / 255, p[2] / 255]; };
 /** The three lights: over `lit` of what level ground gets, under `dark`; how much lighter and darker as the eye counts it, and how far shade goes over to its own ink. */
-export const LIGHTS = { lit: 1.17, dark: 0.68, up: 1.5, down: 1.65, over: 0.14, shade: [30, 36, 84] } as const;
+export const LIGHTS = { /** No shade on the lit half of the world is darker than this. */ floor: [24, 36, 52], lit: 1.17, dark: 0.68, up: 1.5, down: 1.65, over: 0.14, shade: [30, 36, 84] } as const;
 const lin = (v: number): number => { const x = Math.min(255, Math.max(0, v)) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
 const un = (v: number): number => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055);
 /** THE MAP'S LAND IS SOFTER THAN THE BALL'S, where its lines of height are: each light so far back to the plain ink, then lighter (times and more), then so far toward cream. */
@@ -41,6 +41,8 @@ export function paperInks(heat: number): number[] {
     for (let c = 0; c < 3; c += 1) { out[k * 3 + c] = (water ? plain[c] : dark[c] + (LIGHTS.shade[c] - dark[c]) * LIGHTS.over) / 255; out[(PAPER.length + k) * 3 + c] = plain[c] / 255; out[(2 * PAPER.length + k) * 3 + c] = (water ? plain[c] : lit[c]) / 255; }
     for (let l = 0; l < 3; l += 1) { const o = (l * PAPER.length + k) * 3, own = [0, 1, 2].map((c) => (out[o + c] + (plain[c] / 255 - out[o + c]) * SOFT.back) * 255) as [number, number, number], up = inkAt(own, Math.min(0.9, lightOf(own) * SOFT.times + SOFT.more)); for (let c = 0; c < 3; c += 1) soft[o + c] = water ? out[o + c] : (up[c] + (SOFT.to[c] - up[c]) * SOFT.cream) / 255; }
   });
+  // (Snow in shade is bluer on the map; under another sun it turns as snow does.)
+  [190, 198, 224].forEach((v, c) => { soft[NUMBER.SNOW * 3 + c] = un((lin(v) * lin(now.snow[c])) / Math.max(1e-4, lin(ours.snow[c]))) / 255; });
   return [...out, ...soft];
 }
 
@@ -56,30 +58,47 @@ export function leadOf(shares: ArrayLike<number>, o: number): number {
   let one = family * 4; for (let k = one + 1; k < family * 4 + 4; k += 1) if (sum[k] > sum[one]) one = k;
   return one;
 }
-/** A detached piece of ground of so many samples or fewer goes into what lies round it; water and what it cuts off never do. */
-export const CRUMB = 4;
-/** A square's inks, a number a sample: `shares` fifteen to a sample, `h` its heights (metres). Sheets of the sea by depth. */
-export function paperOf(shares: ArrayLike<number>, h: ArrayLike<number>): Uint8Array {
-  const N = SIDE * SIDE, out = new Uint8Array(N), F = NUMBER.FRESH; for (let k = 0; k < N; k += 1) { const one = leadOf(shares, k * OF_SHARE.length); out[k] = one === NUMBER.SEA ? (h[k] > -DEPTHS[0] ? NUMBER.SHALLOWS : h[k] > -DEPTHS[1] ? NUMBER.SEA : NUMBER.DEEP) : one; }
-  const seen = new Uint8Array(N), mine: number[] = [];
+/** A detached piece of ground of so many samples or fewer goes into what lies round it; water and what it cuts off never do. Two answers are kept: for afar, where a sample is about a cell, and for near, where it is some four. */
+export const CRUMBS = [8, 2] as const;
+/** The sixteen inks in half a byte: PAPER's numbers with its gaps left out (and back, in the card's words: `inks20`). */
+const HALF = PAPER.map((_, k) => (k < 4 ? k : k < 16 ? k - 2 : k - 4));
+/** A square's inks, a number a sample (afar times sixteen, and near): `shares` fifteen to a sample, `h` its heights (metres). Sheets of the sea by depth. `courses`: its rivers (`Square.courses`), `step` metres to a sample: beside a river that is drawn a strip of meadow stays. */
+export function paperOf(shares: ArrayLike<number>, h: ArrayLike<number>, courses: ArrayLike<number> = [], step = 0): Uint8Array {
+  const N = SIDE * SIDE, near = new Uint8Array(N); for (let k = 0; k < N; k += 1) { const one = leadOf(shares, k * OF_SHARE.length); near[k] = one === NUMBER.SEA ? (h[k] > -DEPTHS[0] ? NUMBER.SHALLOWS : h[k] > -DEPTHS[1] ? NUMBER.SEA : NUMBER.DEEP) : one; }
+  const far = near.slice(); wooded(near, 1, courses, (16 * step) / 3.2); wooded(far, 2, courses, (16 * step) / 1.6); without(near, CRUMBS[1]); without(far, CRUMBS[0]); for (let k = 0; k < N; k += 1) near[k] = HALF[far[k]] * 16 + HALF[near[k]]; return near;
+}
+/**
+ * A COUNTRY OF WOOD IS ONE INK: open ground in it stays only where a round of `reach` samples to each side fits in (some eight cells across), or where water, another kind of ground or a drawn river lies within three samples.
+ * Told by what lies within four samples alone, so two squares that meet always say the same.
+ */
+function wooded(out: Uint8Array, reach: number, courses: ArrayLike<number>, least: number): void {
+  const N = SIDE * SIDE, wide = new Uint8Array(N), holds = new Uint8Array(N), river = new Uint8Array(N), was = out.slice(), open = (k: number): boolean => was[k] >> 2 === 1, near = (c: number, w: number, f: (k: number) => boolean): boolean => { const x = c % SIDE, y = (c / SIDE) | 0; for (let b = Math.max(0, y - w); b <= Math.min(SIDE - 1, y + w); b += 1) for (let a = Math.max(0, x - w); a <= Math.min(SIDE - 1, x + w); a += 1) if ((a - x) ** 2 + (b - y) ** 2 <= w * w + 1 && f(b * SIDE + a)) return true; return false; };
+  for (let k = 0; k < courses.length; k += 5) { if (Math.sqrt(courses[k + 4]) < least) continue; const x = Math.round((courses[k] + courses[k + 2]) / 2) + EDGE, y = Math.round((courses[k + 1] + courses[k + 3]) / 2) + EDGE; if (x >= 0 && y >= 0 && x < SIDE && y < SIDE) river[y * SIDE + x] = 1; }
+  for (let k = 0; k < N; k += 1) if (open(k) && !near(k, reach, (o) => !open(o))) wide[k] = 1;
+  for (let k = 0; k < N; k += 1) if (open(k) && near(k, reach, (o) => wide[o] === 1)) holds[k] = 1;
+  for (let k = 0; k < N; k += 1) { if (!open(k) || holds[k] === 1 || near(k, 3, (o) => was[o] >> 2 > 1 || river[o] === 1)) continue; let broad = 0, all = 0; near(k, 4, (o) => { if (was[o] >> 2 === 0) { all += 1; if (was[o] === NUMBER.BROAD) broad += 1; } return false; }); if (all > 0) out[k] = broad * 2 >= all ? NUMBER.BROAD : NUMBER.NEEDLE; }
+}
+/** (A piece that runs out of the square isn't seen whole: it goes only if what is seen of it is half as much.) */
+function without(out: Uint8Array, crumb: number): void {
+  const N = SIDE * SIDE, F = NUMBER.FRESH, seen = new Uint8Array(N), mine: number[] = [];
   for (let s = 0; s < N; s += 1) {
     if (seen[s] === 1) continue; const v = out[s]; seen[s] = 1; if (v === F) continue; mine.length = 0; mine.push(s); let rim = false; const beside = new Map<number, number>();
     for (let q = 0; q < mine.length; q += 1) { const c = mine[q], x = c % SIDE, y = (c / SIDE) | 0; if (x === 0 || y === 0 || x === SIDE - 1 || y === SIDE - 1) rim = true; for (const [on, o] of [[x > 0, c - 1], [x < SIDE - 1, c + 1], [y > 0, c - SIDE], [y < SIDE - 1, c + SIDE]] as const) { if (!on) continue; if (out[o] === v) { if (seen[o] === 0) { seen[o] = 1; mine.push(o); } } else beside.set(out[o], (beside.get(out[o]) ?? 0) + 1); } }
-    if (rim || mine.length > CRUMB) continue; let to = -1, most = 0; for (const [k, m] of beside) if (k >= F === v >= F && k !== F && m > most) { most = m; to = k; } // (Land goes into land, sea into sea: a coast stays where it is.)
+    if (mine.length > (rim ? crumb / 2 : crumb)) continue; let to = -1, most = 0; for (const [k, m] of beside) if (k >= F === v >= F && k !== F && m > most) { most = m; to = k; } // (Land goes into land, sea into sea: a coast stays where it is.)
     if (to >= 0) for (const c of mine) out[c] = to;
   }
-  return out;
 }
 
 /** A cell covers so many metres where a node goes over to the line's own drawing, and the finest level that has a sheet. */
 export const PAPER_FROM = 700, PAPER_LEVELS = 3;
-/** How many times steeper than it is drawn the land is counted for its light, by how many metres a cell covers. */
-const STEEP = [[600, 2.5], [20000, 6]] as const;
+/** HOW MANY TIMES STEEPER THAN IT TRULY IS the land is counted for its light, by how many metres a cell covers; under the first of them evenly over to what the line itself draws, whole at `STEEP_END`. */
+const STEEP = [[3500, 10], [5000, 12], [10000, 22], [20000, 52], [25000, 60]] as const, STEEP_END = 900;
+const steepWords = (): string => STEEP.slice(1).reduce((s, [m, v], k) => `mix(${s}, ${v.toFixed(1)}, clamp((lg - ${Math.log2(STEEP[k][0]).toFixed(4)}) / ${Math.log2(m / STEEP[k][0]).toFixed(4)}, 0.0, 1.0))`, `mix(uTall, ${STEEP[0][1].toFixed(1)}, clamp((lg - ${Math.log2(STEEP_END).toFixed(4)}) / ${Math.log2(STEEP[0][0] / STEEP_END).toFixed(4)}, 0.0, 1.0))`);
 
-/** LINES OF HEIGHT: where a cell covers so many metres (none, all; all, none again); one for so many metres, every fifth a heavy one; how much darker than the ink under them; they stand so many cells apart at the least. */
-export const LINES = { from: [3000, 4200, 9000, 13000], step: 1100, dark: [1.75, 2.3], apart: 4.5 } as const;
-/** RIVERS: drawn where the root of the land they drain is so many cells; so many cells wide there, more for each doubling, and at the most. */
-export const RIVERS = { from: 26, wide: 1.4, more: 0.5, most: 3 } as const;
+/** LINES OF HEIGHT: where a cell covers so many metres (none, all; all, none again); one for so many metres, every fifth a heavy one; how much darker than the ink under them; which stand is decided on the ground: a common one where its neighbour is so many metres off or more, a fifth where so many, none where over so many. */
+export const LINES = { from: [3500, 5700, 14000, 23000], step: 1100, dark: [1.75, 2.3], apart: [65000, 18000, 600000] } as const;
+/** RIVERS: drawn where the root of the land they drain, as it is rained on, is so many cells; so many cells wide there, `more` for `each` times that root, and at the most. */
+export const RIVERS = { from: 16, wide: 1.4, more: 0.5, each: 2.5, most: 3 } as const;
 /** ...how far off a river is still told, in samples; the roots a byte holds, from 2^13 m on, in doublings. */
 const REACH = 3, ROOT = [13, 10] as const;
 
@@ -95,7 +114,9 @@ export const broadF = (head: string): string => `${head}${SCALE}
 uniform sampler2DArray uH; uniform float uLayer, uStep; uniform vec3 uAt; out vec4 oC;
 void main() { ivec2 s = ivec2(gl_FragCoord.xy) - 1; float all = 0.0, h = 0.0; vec2 g = vec2(0); for (int b = -3; b <= 3; b += 1) for (int a = -3; a <= 3; a += 1) { float z = max(0.0, texelFetch(uH, ivec3(clamp(s + ivec2(a, b) + ${EDGE}, 0, ${SIDE - 1}), int(uLayer)), 0).r), w = exp(-float(a * a + b * b) / 4.5); all += w; h += w * z; g += w * z * vec2(a, b) / 2.25; } oC = vec4(h / all, leanOf(g / all / uStep, uAt.xy + vec2(s) * uAt.z), 1); }`;
 
-/** THE SHEET, a square's second skin (levels 0 to 3): which ink, its slope read broad (seven samples), and how far the coast is (samples; over a half: in the sea). `SLOPE`: its slopes go up to 0.3. */
+/** How broad a slope is read, in samples (a round weight, so wide to one side): some three cells to each side, for a sample is one to four and a half. Rounder than a square's mean, or the ribs break into crumbs. */
+const BROAD = 1.7;
+/** THE SHEET, a square's second skin (levels 0 to 3): which ink, its slope read broad (`BROAD`), and how far the coast is (samples; over a half: in the sea). `SLOPE`: its slopes go up to 0.3. */
 const SLOPE = `
 vec2 packedBroad(vec2 g) { vec2 s = sqrt(min(abs(g), 0.3) / 0.3); return (sign(g) * s * 127.0 + 128.0) / 255.0; }
 vec2 broadOf(vec2 p) { vec2 x = (p * 255.0 - 128.0) / 127.0; return x * abs(x) * 0.3; }
@@ -109,13 +130,13 @@ vec2 leanOf(vec2 d, vec2 ab) { vec3 w = waysAt(ab); float x = d.x / w.x; return 
 export const sheetF = (head: string): string => `${head}${SLOPE}${SCALE}
 uniform sampler2DArray uH; uniform sampler2D uKind; uniform float uLayer, uStep; uniform vec3 uAt; out vec4 oC;
 float at(ivec2 s) { return texelFetch(uH, ivec3(clamp(s + ${EDGE}, 0, ${SIDE - 1}), int(uLayer)), 0).r; }
-int inkOf(ivec2 s) { return int(texelFetch(uKind, clamp(s + ${EDGE}, 0, ${SIDE - 1}), 0).a * 255.0 + 0.5); }
+int inkOf(ivec2 s) { return int(texelFetch(uKind, clamp(s + ${EDGE}, 0, ${SIDE - 1}), 0).a * 255.0 + 0.5); } bool wet(int ink) { return (ink & 15) > ${HALF[NUMBER.FRESH]}; }
 void main() {
-  ivec2 s = ivec2(gl_FragCoord.xy) - 1; int ink = inkOf(s); bool sea = ink > ${NUMBER.FRESH};
-  /* (The mean height of three samples on, over seven across, against three samples back; under the sea the land goes on level.) */
-  float l = 0.0, r = 0.0, d = 0.0, u = 0.0, coast = 1e9;
-  for (int b = -3; b <= 3; b += 1) for (int a = -3; a <= 3; a += 1) { float z = max(0.0, at(s + ivec2(a, b))); if (a <= 0) l += z; if (a >= 0) r += z; if (b <= 0) d += z; if (b >= 0) u += z; if ((inkOf(s + ivec2(a, b)) > ${NUMBER.FRESH}) != sea) coast = min(coast, length(vec2(a, b))); }
-  float da = (r - l) / 28.0 / 3.0 / uStep, db = (u - d) / 28.0 / 3.0 / uStep;
+  ivec2 s = ivec2(gl_FragCoord.xy) - 1; int ink = inkOf(s); bool sea = wet(ink);
+  /* (How the ground leans all round, the nearest counting most; under the sea the land goes on level.) */
+  float all = 0.0, da = 0.0, db = 0.0, coast = 1e9;
+  for (int b = -3; b <= 3; b += 1) for (int a = -3; a <= 3; a += 1) { float z = max(0.0, at(s + ivec2(a, b))), w = exp(-float(a * a + b * b) / ${(2 * BROAD * BROAD).toFixed(3)}); all += w; da += w * z * float(a); db += w * z * float(b); if (wet(inkOf(s + ivec2(a, b))) != sea) coast = min(coast, length(vec2(a, b))); }
+  da /= all * ${(BROAD * BROAD).toFixed(3)} * uStep; db /= all * ${(BROAD * BROAD).toFixed(3)} * uStep;
   vec2 g = leanOf(vec2(da, db), uAt.xy + vec2(s) * uAt.z);
   oC = vec4(float(ink) / 255.0, packedBroad(g), clamp(0.5 + (sea ? 1.0 : -1.0) * (min(coast, 4.0) - 0.5) * 0.125, 0.0, 1.0));
 }`;
@@ -126,6 +147,8 @@ const LINE_OF: Record<Name, number> = { NEEDLE: 5, BROAD: 4, GRASS: 0, MARSH: 3,
 export const toLine = (paper: readonly number[], ink: ArrayLike<number>): number[] => PAPER.flatMap((n, k) => [0, 1, 2].map((c) => { if (n === '') return 1; const own = paper[(PAPER.length + k) * 3 + c], to = ink[LINE_OF[n] * 3 + c]; return (n === 'SHALLOWS' ? to + (ink[14 * 3 + c] - to) * 0.08 : to) / Math.max(0.01, own); }));
 /** Metres a cell from which on, and at which wholly, a map's inks are the line's. */
 const TURNS = [1700, 800] as const;
+/** HOW MUCH OF THAT THERE IS: 0, and the map keeps its own inks down to the handover (for the drawing that carries them on below). */
+export const TO_LINE = 1;
 /** One over what comes through a world's air straight down, from its `airForCard` numbers. */
 export const through = (air: { uAirClean: readonly number[]; uAirLow: readonly number[]; uAirBend: readonly number[] }): [number, number, number] => [0, 1, 2].map((c) => (air.uAirBend[1] < 0.5 ? 1 : Math.exp(air.uAirClean[c] * air.uAirClean[3] + air.uAirLow[c] * air.uAirLow[3]))) as [number, number, number];
 /** So many times sooner than the line's a finer square's own sheet leads. */
@@ -141,6 +164,8 @@ vec2 torn(vec2 local, float px, float own) {
   float want = log2(max(px, 1e-3) * 1.8), first = ceil(want), come = first - want, wide = mix(4.0, 1.0, own); vec2 sum = vec2(0);
   for (int o = 0; o < 3; o += 1) { int j = clamp(int(first) + o, -9, 7), n = 2 * vSquare.z - j; float size = exp2(float(j)), k = (o == 0 ? come : 1.0) * (1.0 - smoothstep(1.2, 2.6, size / wide)); if (k > 0.0) sum += k * size * (patches(local, j, n, vec2(0)) - 0.5); }
   return sum * 1.0; }
+/* Half a byte back to an ink's number. */
+vec4 inks20(vec4 n) { return n + 2.0 * step(2.0, n) + 2.0 * step(12.0, n); }
 /* Four samples round a place: their inks and their weights; the slope and the coast evenly between them. */
 void ask(vec3 at, vec2 move, float much, out vec4 inks, out vec4 w, inout vec3 lie, float wide) {
   vec2 p = clamp(at.xy * ${skin}.0 - 0.5 + move, vec2(0.0), vec2(${skin - 1}.0) - 0.001), f = floor(p), t = p - f; ivec3 i = ivec3(ivec2(f), int(at.z + 0.5));
@@ -148,40 +173,44 @@ void ask(vec3 at, vec2 move, float much, out vec4 inks, out vec4 w, inout vec3 l
   w = much * vec4((1.0 - t.x) * (1.0 - t.y), t.x * (1.0 - t.y), (1.0 - t.x) * t.y, t.x * t.y); inks = floor(vec4(a.r, b.r, c.r, d.r) * 255.0 + 0.5);
   lie.xy += w.x * broadOf(a.yz) + w.y * broadOf(b.yz) + w.z * broadOf(c.yz) + w.w * broadOf(d.yz); lie.z += (dot(w, vec4(a.a, b.a, c.a, d.a)) - 0.5 * much) * 8.0 * wide; }
 /* Which ink has most weight: its family first, then itself. Only samples on the right side of the coast are asked. */
-float leader(vec4 a, vec4 b, vec4 wa, vec4 wb, bool sea) {
+float leader(vec4 a, vec4 b, vec4 wa, vec4 wb, bool sea, out float share) { share = 1.0;
   wa *= vec4(equal(greaterThan(a, vec4(${NUMBER.FRESH}.5)), bvec4(sea))) + 1e-4; wb *= vec4(equal(greaterThan(b, vec4(${NUMBER.FRESH}.5)), bvec4(sea))) + 1e-4;
   if (all(equal(a, a.xxxx)) && (wb.x + wb.y + wb.z + wb.w <= 0.0 || all(equal(b, a.xxxx)))) return a.x;
   vec4 fa = floor(a * 0.25), fb = floor(b * 0.25); float most = -1.0, one = a.x;
   for (int k = 0; k < 8; k += 1) { float v = k < 4 ? a[k] : b[k - 4], f = floor(v * 0.25), s = 8.0 * (dot(wa, vec4(equal(fa, vec4(f)))) + dot(wb, vec4(equal(fb, vec4(f))))) + dot(wa, vec4(equal(a, vec4(v)))) + dot(wb, vec4(equal(b, vec4(v)))); if (s > most) { most = s; one = v; } }
-  return one; }
+  share = (dot(wa, vec4(equal(a, vec4(one)))) + dot(wb, vec4(equal(b, vec4(one))))) / max(1e-5, dot(wa, vec4(1)) + dot(wb, vec4(1))); return one; }
 void main() {
   float own_ = min(1.0, vHow.x * ${SOONER.toFixed(1)}); /* (its own sheet leads sooner than in the line's drawing: inks are never mixed, so nothing shows of it but a truer coast) */
   uvec4 place = texelFetch(uPlaces, ivec2(int(vUV.z + 0.5), 0), 0); vSquare = ivec3(place.xyz);
   /* How many samples a cell covers, by how far off and how flat it is seen: no card's own differences here, for they jump from face to face, and two faces that meet in a cell would name two inks. */
-  float metres = length(vR) * uCell, flat_ = 1.0 / clamp(abs(vDown), 0.12, 1.0), stepIs = ${(2 * RADIUS / CORE).toFixed(1)} * exp2(-2.0 * float(vSquare.z)), px = metres / stepIs * sqrt(0.5 + 0.5 * flat_ * flat_); vec2 move = torn(vUV.xy * ${skin}.0 - 1.5, px, own_);
+  float metres = length(vR) * uCell, flat_ = 1.0 / clamp(abs(vDown), 0.12, 1.0), stepIs = ${(2 * RADIUS / CORE).toFixed(1)} * exp2(-2.0 * float(vSquare.z)), px = metres / stepIs * sqrt(0.5 + 0.5 * flat_ * flat_), long_ = metres * flat_ / stepIs;
+  /* Toward the rim a cell covers a long piece of ground: what is read there goes by its LONG side, or kinds break into single cells. So the parent's wider samples lead again where one's own are under a cell of it. */
+  own_ *= 1.0 - smoothstep(0.9, 1.8, long_); vec2 move = torn(vUV.xy * ${skin}.0 - 1.5, long_, own_);
   vec4 a = vec4(0), b = vec4(0), wa = vec4(0), wb = vec4(0); vec3 lie = vec3(0); if (own_ > 0.0) ask(vUV, move, own_, a, wa, lie, 1.0); if (own_ < 1.0) { ask(vWas, move * 0.25, 1.0 - own_, b, wb, lie, 4.0); if (own_ <= 0.0) { a = b; wa = wb; wb = vec4(0); } }
-  bool sea = lie.z > 0.0; float ink = leader(a, b, wa, wb, sea);
+  /* Pieces under some sixteen cells aren't there: from afar the calm inks, then the near ones, an island from its middle outward. (And so the parent's, where it alone is read.) */
+  vec4 afar = inks20(floor(a / 16.0)), here = inks20(mod(a, 16.0)); b = inks20(mod(b, 16.0)); bool sea = lie.z > 0.0; float share, ink = leader(here, b, wa, wb, sea, share), wide = smoothstep(1.1, 2.4, (own_ <= 0.0 ? 4.0 : 1.0) / long_); if (share * wide < 0.5 && any(notEqual(afar, here))) ink = leader(afar, b, wa, wb, sea, share);
   if (sea && lie.z < min(2.7 * px, 2.8 * mix(4.0, 1.0, own_))) ink = ${NUMBER.SHALLOWS}.0;
   /* THREE LIGHTS, told as if the sun stood no higher than 40 degrees; the land counted steeper than it is drawn. */
-  int light = 1; if (vSun.z > 0.01 && !sea) { float T = uTall * mix(${STEEP[0][1].toFixed(1)}, ${STEEP[1][1].toFixed(1)}, clamp(log2(metres / ${STEEP[0][0]}.0) / ${Math.log2(STEEP[1][0] / STEEP[0][0]).toFixed(4)}, 0.0, 1.0)), m = min(vSun.z, 0.64), level = sqrt(1.0 - m * m); vec2 g = lie.xy * T; float l = (m - dot(g, normalize(vSun.xy + 1e-5)) * level) / sqrt(1.0 + dot(g, g)) / m; light = l > ${LIGHTS.lit} ? 2 : l < ${LIGHTS.dark} ? 0 : 1; }
+  int light = 1; if (vSun.z > 0.01 && !sea) { float lg = log2(metres), T = ${steepWords()}, m = min(vSun.z, 0.64), level = sqrt(1.0 - m * m); vec2 g = lie.xy * T; float l = (m - dot(g, normalize(vSun.xy + 1e-5)) * level) / sqrt(1.0 + dot(g, g)) / m; light = l > ${LIGHTS.lit} ? 2 : l < ${LIGHTS.dark} ? 0 : 1; }
   int one = light * ${PAPER.length} + int(ink); vec3 a_ = uInks[one];
+  if (light == 0) a_ = mix(a_, uInks[${PAPER.length} + int(ink)], 0.7 * (1.0 - smoothstep(0.08, 0.5, vSun.z))); /* (Toward night the shade gives way: dark is told once.) */
   /* THE MAP: how much of it there is here (by how much a cell covers, and by day), softer land, its lines, the pale line in the water. */
   float seen = clamp(abs(vDown), 0.12, 1.0), map = smoothstep(${LINES.from[0]}.0, ${LINES.from[1]}.0, metres) * (1.0 - smoothstep(${LINES.from[2]}.0, ${LINES.from[3]}.0, metres)) * smoothstep(0.0, 0.2, vSun.z); vec2 ahead = normalize(vLie + 1e-3);
   if (map > 0.0 && !sea) { a_ = mix(a_, uInks[${3 * PAPER.length} + one], map);
-    if (ink != ${NUMBER.FRESH}.0 && (vSquare.z == 1 || vSquare.z == 2)) { vec3 b = textureLod(uBroad, vec3(vSquare.z == 1 ? vUV.xy : vWas.xy, float(place.w)), 0.0).xyz; float per = length(vec2(dot(b.yz, ahead) / seen, dot(b.yz, vec2(-ahead.y, ahead.x)))) * metres / ${LINES.step}.0, h = b.x / ${LINES.step}.0, n = floor(h + 0.5); bool fifth = mod(n, 5.0) < 0.5;
+    if (ink != ${NUMBER.FRESH}.0 && (vSquare.z == 1 || vSquare.z == 2)) { vec3 b = textureLod(uBroad, vec3(vSquare.z == 1 ? vUV.xy : vWas.xy, float(place.w)), 0.0).xyz; float lean = max(1e-7, length(b.yz)), per = length(vec2(dot(b.yz, ahead) / seen, dot(b.yz, vec2(-ahead.y, ahead.x)))) * metres / ${LINES.step}.0, h = b.x / ${LINES.step}.0, n = floor(h + 0.5), apart = ${LINES.step}.0 / lean; bool fifth = mod(n, 5.0) < 0.5;
       /* (They come from the ranges outward: the higher first.) */
-      if (n >= 1.0 && per > 0.004 && per * ${LINES.apart} < (fifth ? 5.0 : 1.0) && abs(h - n) < 0.5 * per && n > 6.0 * (1.0 - map)) a_ = darker(a_, fifth ? ${LINES.dark[1]} : ${LINES.dark[0]}); } }
-  if (map > 0.0 && sea && ink == ${NUMBER.SHALLOWS}.0 && lie.z >= 2.0 * px && lie.z < 3.0 * px) a_ = mix(a_, uPale, map);
+      if (n >= 1.0 && apart < ${LINES.apart[2]}.0 && apart > (fifth ? ${LINES.apart[1]}.0 : ${LINES.apart[0]}.0) && abs(h - n) < 0.5 * per && n > 6.0 * (1.0 - map)) a_ = darker(a_, fifth ? ${LINES.dark[1]} : ${LINES.dark[0]}); } }
+  if (map > 0.0 && sea && lie.z >= 2.0 * px && lie.z < min(3.0 * px, 3.3 * mix(4.0, 1.0, own_))) a_ = mix(a_, ink == ${NUMBER.SHALLOWS}.0 ? uPale : darker(a_, 1.0 / 1.7), map);
   /* RIVERS: the way to the nearest, its own and the parent's; as wide as its land says, in cells of the picture. */
   if (!sea) { vec4 q = textureLod(uWays, vUV, 0.0), r = vec4(0); vec2 v = (q.xy - 0.5) * ${2 * REACH}.0; float far = q.a * ${REACH}.0, root = q.b; bool own = q.a < 0.97;
     if (own_ < 1.0) { r = textureLod(uWays, vWas, 0.0); if (r.a < 0.97) { vec2 u = (r.xy - 0.5) * ${2 * REACH * 4}.0; float t = own ? own_ : 0.0; v = mix(u, v, t); far = mix(r.a * ${REACH * 4}.0, far, t); root = mix(r.b, root, t); own = true; } }
     root = exp2(${ROOT[0]}.0 + ${ROOT[1]}.0 * root) / metres; float all = length(v);
-    if (own && root >= ${RIVERS.from}.0 && far - all < 0.8 * mix(4.0, 1.0, own_)) { float a = dot(v, ahead), b = dot(v, vec2(-ahead.y, ahead.x)), off = seen * all * all / max(1e-5, sqrt(b * b * seen * seen + a * a)) * stepIs / metres; if (off < 0.5 * min(${RIVERS.most}.0, ${RIVERS.wide} + ${RIVERS.more} * log2(root / ${RIVERS.from}.0))) { ink = ink == ${NUMBER.SNOW}.0 || ink == ${NUMBER.ICE}.0 ? ${NUMBER.ICE}.0 : ${NUMBER.FRESH}.0; a_ = mix(a_, uInks[${PAPER.length} + int(ink)], smoothstep(0.13, 0.4, abs(vDown))); } } }
-  float turn = 1.0 - smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(TURNS[0]).toFixed(3)}, log2(metres)); if (turn > 0.0) a_ *= mix(vec3(1), uTurn[int(ink)], turn);
+    if (own && root >= ${RIVERS.from}.0 && far - all < 0.8 * mix(4.0, 1.0, own_)) { float a = dot(v, ahead), b = dot(v, vec2(-ahead.y, ahead.x)), off = seen * all * all / max(1e-5, sqrt(b * b * seen * seen + a * a)) * stepIs / metres; if (off < 0.5 * min(${RIVERS.most}.0, ${RIVERS.wide} + ${(RIVERS.more / Math.log2(RIVERS.each)).toFixed(4)} * log2(root / ${RIVERS.from}.0))) { ink = ink == ${NUMBER.SNOW}.0 || ink == ${NUMBER.ICE}.0 ? ${NUMBER.ICE}.0 : ${NUMBER.FRESH}.0; a_ = mix(a_, uInks[${PAPER.length} + int(ink)], smoothstep(0.13, 0.4, abs(vDown))); } } }
+  float turn = ${TO_LINE.toFixed(1)} - ${TO_LINE.toFixed(1)} * smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(TURNS[0]).toFixed(3)}, log2(metres)); if (turn > 0.0) a_ *= mix(vec3(1), uTurn[int(ink)], turn);
   /* The round shading toward night and the thin air, as the line has them; an ink is itself wherever the sun stands as high as at noon (34 degrees) or higher. */
-  vec3 c = a_ * (uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(mix(0.6822, 1.25, turn), max(0.0, vSun.z) * 1.22) * smoothstep(-0.03, 0.06, vSun.z) * uSunInk);
+  vec3 c = a_ * (uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(mix(0.6822, 1.25, turn), max(0.0, vSun.z) * 1.22) * smoothstep(-0.03, 0.06, vSun.z) * uSunInk); if (!sea) c = max(c, vec3(${LIGHTS.floor.map((v) => (v / 255).toFixed(4)).join(', ')}) * smoothstep(0.0, 0.3, vSun.z));
   /* (A map is looked at through no air: what lies straight under one is taken off everywhere, so the rim keeps its own; it comes back evenly before the line's own drawing takes over.) */
   vec3 air = max(vec3(0), 1.0 - (1.0 - vVeil) * mix(vec3(1), uThrough, smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))));
-  float across = 1.0 - vDown * vDown; air *= mix(1.0, smoothstep(0.75, 1.0, across), smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))); oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), air), 1);
+  float across = 1.0 - vDown * vDown; air *= mix(1.0, smoothstep(0.95, 1.0, across), smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))); oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), air), 1);
   /*LAST*/
 }`;
