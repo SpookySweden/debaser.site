@@ -51,8 +51,9 @@ That check and the film found three more faults, all mended: a crash when depth 
 `web-cloth.ts` (`GROW` 2, by the word of 09:23Z), `web-zoom.ts` (hands over how its matter flows, only when asked), `web-hairs.ts`, `web-still.ts`, `web-thread.ts`, `web-near.ts`, `web-cast.ts`, `kernel.c` (a picture of fewer cells than the window is read softly; nothing uses that any more), `cloth.c` (one name), `build.cjs`.
 
 ## Proved at the end
-- `npm run verify`: passes, here and in a fresh clone (CLONE).
+- `npm run verify`: passes, here and in a fresh clone (after `npx next typegen`, as `verify:clean` does it; without that step any fresh clone fails its type check on pages this lane never touched).
 - `Temp/check-omega-web-depth.cjs`: all 81 claims hold; the six or seven that growth 1 had turned red are green again.
+- `Temp/check-omega-seeing.cjs`: 92 claims and 53 planted faults, all as they should be.
 - `?journey=1` in Chrome on mock data: down to 5 million light-years across and turned, no error in the page.
 - The switch is off in the last commit, and `off` in that check says it still gives main's picture and fetches no file.
 - Not done: nothing was run on the live site; the database was not touched.
