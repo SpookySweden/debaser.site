@@ -85,7 +85,8 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
     last = null; same = 0;
     for (let n = 0; n < 130; n += 1) {
       const s = await see();
-      if (s.rung !== 'galaxy' || (s.on < 0 && (s.zoom ?? 0) > 3000)) break;
+      console.log(`OUT ${n} ${JSON.stringify(s)}`);
+      if (s.rung !== 'galaxy' || (s.on !== null && s.on < 0 && (s.zoom ?? 0) > 3000)) break;
       await page.mouse.wheel(0, 100);
       await sleep(Number(process.env.WAIT || 700));
       if ((n + 1) % Number(every) === 0) await still(`roll ${n + 1} out`);
