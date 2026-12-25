@@ -1,17 +1,17 @@
 /*
  * HEARTH's proof 6, a real browser: the code before this lane beside HEARTH on, in turns, in Chromium: into a galaxy met for the first time, its gas run by a real helper thread and arriving,
  * whole, and rolled in and out. No more pictures may take over 16.7 ms than main's own do (the rolls flown five times, each picture by the least of its tries; the meeting three times, the quietest).
- *   node Temp/hearth/browser.cjs [--kind spiral] [--old 481d8d64] [--plant]   (`--plant`: a drawing thirty times over, which must be caught)
+ *   node Temp/hearth/browser.cjs [--kind spiral] [--old 481d8d64] [--glow 0.1: DOTS AND GLOW on, with so much of it; -1: by its law] [--plant]   (`--plant`: a drawing thirty times over, which must be caught)
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('./pack.cjs'), { chromium } = require('playwright');
 const opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; }, plant = process.argv.includes('--plant');
 const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), dyes = Object.fromEntries([...css.matchAll(/--dye-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
-async function inPage({ dyes, kind, code, plant }) {
+async function inPage({ dyes, kind, code, plant, glow }) {
   const make = (L, hearth) => {
     const [E, S, O, C, K] = ['engine.ts', 'cyclical/sim.ts', 'cyclical/dive.ts', 'cyclical/cycle.ts', 'knobs.ts'].map(L), D = L('cyclical/def.ts').CYCLICAL_DEF; S.AUTO.on = false; let now = C.CYCLE_EPOCH + 414.3 * 600000; S.CYCLICAL_CLOCK.now = () => now;
     const palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixelFromHex(dyes[n])])), v = K.parseValues(D, { ...D.defaults, cell: 5, detail: 'high', readout: 'off', minutes: 10 }), w = 384, h = 216, env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: E.pixel(3, 7, 5) }, px = new Uint32Array(w * h), st = O.omegaEngine.init(env, v);
-    if (hearth) { L('starfieldplus/hearth.ts').HEARTH.on = true; const url = URL.createObjectURL(new Blob([code, "\n;__new('starfieldplus/hearth.worker.ts');"], { type: 'text/javascript' })); L('starfieldplus/hearth-helper.ts').hearthThread.start = () => new Worker(url); if (plant) { const H = L('starfieldplus/hearth.ts'), was = H.drawDisc; H.drawDisc = (...a) => { for (let k = 0; k < 30; k += 1) was(...a); }; } }
+    if (hearth) { L('starfieldplus/hearth.ts').HEARTH.on = true; if (glow !== null) { const G = L('cyclical/glow.ts'); G.GLOW.on = true; if (glow >= 0) G.glowIn = () => ({ gas: glow / 2, dust: glow / 2, glow }); } const url = URL.createObjectURL(new Blob([code, "\n;__new('starfieldplus/hearth.worker.ts');"], { type: 'text/javascript' })); L('starfieldplus/hearth-helper.ts').hearthThread.start = () => new Worker(url); if (plant) { const H = L('starfieldplus/hearth.ts'), was = H.drawDisc; H.drawDisc = (...a) => { for (let k = 0; k < 30; k += 1) was(...a); }; } }
     const me = { st, O, L, act: (a) => O.omegaEngine.action(st, a, v, env), pic: () => { const t = performance.now(); now += 1000 / 60; O.omegaEngine.step(st, v, env); O.omegaEngine.render(st, v, px, palette, env); return performance.now() - t; } };
     for (let k = 0; k < 5; k += 1) me.pic();
     const m = st.cosmos.cycle.matter, G = L('cyclical/galaxies.ts'); let dot = -1; for (let i = Math.floor(m.n / 5); i < m.n && dot < 0; i += 1) { if (st.cosmos.rails.matterIn[i] === 1) continue; const p = O.dotPlace(st.cosmos, i, v); if (p.stage !== 'young' && p.stage !== 'burning') continue; const seed = G.galaxySeed(st.cosmos.u, st.cosmos.n, m, i); if (G.specOfDot(st.cosmos.cycle, m, i, seed).kind === kind) dot = i; }
@@ -43,7 +43,7 @@ async function inPage({ dyes, kind, code, plant }) {
   const browser = await chromium.launch(), page = await browser.newPage(), errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' })); await page.goto('http://localhost/');
   const code = pack(ROOT, '__new'); await page.addScriptTag({ content: pack(opt('old', '481d8d64'), '__old') }); await page.addScriptTag({ content: code });
-  const kind = opt('kind', 'spiral'), { legs, came } = await page.evaluate(inPage, { dyes, kind, code, plant }); await browser.close();
+  const kind = opt('kind', 'spiral'), { legs, came } = await page.evaluate(inPage, { dyes, kind, code, plant, glow: opt('glow') === undefined ? null : Number(opt('glow')) }); await browser.close();
   const say = (a) => { const s = [...a].sort((p, q) => p - q); return `${[s[s.length >> 1], s[Math.floor(s.length * 0.95)], s[s.length - 1]].map((v) => v.toFixed(1).padStart(5)).join(' /')} (${s.filter((v) => v > 16.7).length} of ${s.length})`; };
   console.log(`${kind}, Chromium ${browser.version()}, ${require('node:os').cpus()[0].model.trim()}, 384 x 216; its gas came ${kind === 'spiral' ? `after ${(came / 1000).toFixed(1)} s, from a thread of its own` : '(it has none to run)'}\n${''.padEnd(30)}${'before'.padEnd(36)}HEARTH`); let bad = 0;
   for (const [leg, [a, b]] of Object.entries(legs)) { console.log(`${leg.padEnd(30)}${say(a).padEnd(36)}${say(b)}`); if (/not counted/.test(leg)) continue; const over = (l) => l.filter((v) => v > 16.7).length; if (over(b) > over(a)) bad += 1; }

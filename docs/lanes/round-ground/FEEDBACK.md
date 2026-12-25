@@ -50,3 +50,154 @@ FROM 1.7 m: 4.84 ms a picture in the middle, one in twenty over 6.73
    all of it was there after 5930 ms, 348 pictures; error 0
 IN ONE LINE: 40 km 3.30 ms, 4 km 4.20 ms, 1.7 m 4.84 ms
 ```
+
+## 04:59Z: the fall ends on a bank. Splendid
+Film, bank and hours went to the owner. What the eye still minds, in this order:
+1. **The coast at 3 to 5 s:** square tatters of shallow water, where two depths of the ladder disagree. This is the one real fault left in the fall. Shore by its own line, as said.
+2. **Air lies thick on near trees:** some trees at 30 to 100 m are pure blue-green beside green ones. Air by true distance; between a tree at 30 m and one at 60 there's hardly any.
+3. **The river's banks close by are smooth as clay** (`bank.png`: grey and green without a grain) and the water a flat blue: METRE has gravel, layers and a bed one sees through the water. Bring them in.
+4. The bank's stones lie in a row like beads.
+5. Shallow seas from space are too light and too broad.
+6. The walk: from the landing on, ten seconds on foot along the river.
+Your third page is being run now.
+
+## 05:01Z: your third measuring page on the small chip (UHD 630), as it came
+```
+147 s | Done. Please copy the text below.
+ROUND GROUND, page 3: the land, then what stands on it, one thing more each time (the valley's middle rung). 2026-12-25T04:59Z
+card: ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E92) Direct3D11 vs_5_0 ps_5_0, D3D11)
+its own clock: yes; 600 x 323 cells
+FROM 40 km: 3.92 ms a picture in the middle, one in twenty over 5.85
+   56,192 faces (at the most 59,840), 347,638 looks, 142 nodes, finest 11
+   the same faces in a sixteenth of the cells: 1.37 ms (so the rest is looks); pictures that made a skin: 4.64 ms (12)
+   waited for: 6.40 ms; the thread's own work 1.40 ms, one in twenty over 3.40; from picture to picture 16.7 ms
+   all of it was there after 1950 ms, 22 pictures; error 0
+FROM 4 km: 5.43 ms a picture in the middle, one in twenty over 6.71
+   97,792 faces (at the most 101,632), 367,174 looks, 200 nodes, finest 14
+   the same faces in a sixteenth of the cells: 1.62 ms (so the rest is looks); pictures that made a skin: 6.48 ms (11)
+   waited for: 7.90 ms; the thread's own work 1.40 ms, one in twenty over 3.00; from picture to picture 16.7 ms
+   all of it was there after 565 ms, 33 pictures; error 0
+FROM 1.7 m: 7.16 ms a picture in the middle, one in twenty over 8.65
+   297,664 faces (at the most 299,968), 326,493 looks, 1082 nodes, finest 24
+   the same faces in a sixteenth of the cells: 1.86 ms (so the rest is looks); pictures that made a skin: 7.20 ms (46)
+   waited for: 11.9 ms; the thread's own work 4.20 ms, one in twenty over 7.60; from picture to picture 16.7 ms
+   all of it was there after 2470 ms, 143 pictures; error 0
+STANDING, and stones: 12.8 ms a picture in the middle, one in twenty over 14.8
+   843,602 faces (at the most 857,454), 326,694 looks, 1082 nodes, finest 24; near: 80 calls, fine 1.60, stones 228,720, pebbles 310,540
+   the same faces in a sixteenth of the cells: 1.28 ms (so the rest is looks); pictures that made a skin: 12.9 ms (1)
+   waited for: 18.9 ms; the thread's own work 5.50 ms, one in twenty over 9.30; from picture to picture 16.7 ms
+   all of it was there after 999 ms, 9 pictures; error 0
+STANDING, and tufts: 21.6 ms a picture in the middle, one in twenty over 25.2
+   1,260,689 faces (at the most 1,278,599), 335,227 looks, 1080 nodes, finest 24; near: 131 calls, fine 1.60, stones 228,720, pebbles 305,310, blades 398,575
+   the same faces in a sixteenth of the cells: 1.22 ms (so the rest is looks); pictures that made a skin: - ms (0)
+   waited for: 27.9 ms; the thread's own work 5.60 ms, one in twenty over 20.4; from picture to picture 16.7 ms
+   all of it was there after 167 ms, 9 pictures; error 0
+STANDING, and trees: 30.0 ms a picture in the middle, one in twenty over 32.5
+   1,685,585 faces (at the most 1,705,867), 323,828 looks, 1082 nodes, finest 24; near: 243 calls, fine 1.60, stones 228,720, pebbles 310,540, blades 398,575, wood 46,782, leaves 384,842
+   the same faces in a sixteenth of the cells: 1.01 ms (so the rest is looks); pictures that made a skin: - ms (0)
+   waited for: 35.9 ms; the thread's own work 6.20 ms, one in twenty over 31.3; from picture to picture 16.7 ms
+   all of it was there after 231 ms, 9 pictures; error 0
+STANDING, and shadows: all of it: 30.6 ms a picture in the middle, one in twenty over 34.7
+   1,684,627 faces (at the most 1,704,722), 336,985 looks, 1077 nodes, finest 24; near: 244 calls, fine 1.60, stones 228,720, pebbles 305,310, blades 398,575, wood 46,782, leaves 384,842
+   the same faces in a sixteenth of the cells: 1.12 ms (so the rest is looks); pictures that made a skin: - ms (0); that made the shadows: 35.8 ms (6, 0 faces)
+   waited for: 36.6 ms; the thread's own work 4.60 ms, one in twenty over 8.20; from picture to picture 16.7 ms
+   all of it was there after 247 ms, 9 pictures; error 0
+STANDING, all of it, walking: 24.5 ms a picture in the middle, one in twenty over 32.7
+   1,318,984 faces (at the most 1,721,412), 329,646 looks, 1084 nodes, finest 24; near: 234 calls, fine 1.60, stones 171,460, pebbles 276,720, blades 320,011, wood 39,314, leaves 225,206
+   the same faces in a sixteenth of the cells: 1.22 ms (so the rest is looks); pictures that made a skin: 25.3 ms (38); that made the shadows: 29.0 ms (11, 0 faces)
+   waited for: 30.4 ms; the thread's own work 4.90 ms, one in twenty over 8.40; from picture to picture 16.7 ms
+   all of it was there after 14850 ms, 600 pictures; error 0
+IN ONE LINE: 40 km 3.92 ms, 4 km 5.43 ms, 1.7 m 7.16 ms, and stones 12.8 ms, and tufts 21.6 ms, and trees 30.0 ms, and shadows: all of it 30.6 ms, all of it, walking 24.5 ms
+```
+
+## 05:43Z: THE BAR FOR THE GROUND, set by the owner
+Of the valley's second round, by the river (`docs/lanes/valley-2/stills/3-river.png` on `claude/valley-2`): this fidelity is just what is needed for what is planned on the ground. **So that picture is the measure for every bank one lands on,** not only for the valley: the river's bed seen through clear water with single stones and the light on its skin; the undercut bank with its layers and roots; blades with thickness at one's feet; gravel by its sizes; the scree and the beds of rock behind. Your `bank.png` beside it is still clay and flat blue. Lay the two side by side, same size, and close the gap thing by thing: 1. water (bed, depth, skin, its darker deep side), 2. the bank's matter, 3. gravel and sand, 4. grass at the feet, 5. rock.
+On a strong card all of it; a weak chip goes down the rungs, and the same place stays the same place. Then the walk along the river, and the fall ending there.
+
+## 05:51Z: your fourth measuring page on the small chip (UHD 630), as it came
+```
+ROUND GROUND, page 4: as page 3, but what stands is drawn before the land, near things first, and at the valley's middle rung (page 3 stood at 1.6 of it). 2026-12-25T05:48Z
+card: ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E92) Direct3D11 vs_5_0 ps_5_0, D3D11)
+its own clock: yes; 600 x 323 cells
+FROM 40 km: 8.31 ms a picture in the middle, one in twenty over 9.63
+   56,256 faces (at the most 59,840), 347,648 looks, 142 nodes, finest 11
+   the same faces in a sixteenth of the cells: 0.74 ms (so the rest is looks); pictures that made a skin: 6.18 ms (12)
+   waited for: 10.6 ms; the thread's own work 1.20 ms, one in twenty over 2.20; from picture to picture 16.7 ms
+   all of it was there after 1897 ms, 22 pictures; error 0
+FROM 4 km: 9.31 ms a picture in the middle, one in twenty over 11.3
+   97,856 faces (at the most 101,696), 367,174 looks, 200 nodes, finest 14
+   the same faces in a sixteenth of the cells: 0.97 ms (so the rest is looks); pictures that made a skin: 6.82 ms (11)
+   waited for: 12.7 ms; the thread's own work 1.50 ms, one in twenty over 2.60; from picture to picture 16.7 ms
+   all of it was there after 599 ms, 35 pictures; error 0
+FROM 1.7 m: 8.40 ms a picture in the middle, one in twenty over 11.5
+   299,008 faces (at the most 299,968), 326,734 looks, 1082 nodes, finest 24
+   the same faces in a sixteenth of the cells: 2.03 ms (so the rest is looks); pictures that made a skin: 8.59 ms (44)
+   waited for: 14.3 ms; the thread's own work 4.60 ms, one in twenty over 8.00; from picture to picture 16.7 ms
+   all of it was there after 2487 ms, 145 pictures; error 0
+STANDING, and stones: 13.4 ms a picture in the middle, one in twenty over 17.6
+   891,938 faces (at the most 917,686), 333,495 looks, 1085 nodes, finest 24; near: 86 calls, fine 1.00, stones 275,440, pebbles 300,322
+   the same faces in a sixteenth of the cells: 1.16 ms (so the rest is looks); pictures that made a skin: 16.2 ms (1)
+   waited for: 20.7 ms; the thread's own work 5.70 ms, one in twenty over 9.80; from picture to picture 16.7 ms
+   all of it was there after 1086 ms, 9 pictures; error 0
+STANDING, and tufts: 16.7 ms a picture in the middle, one in twenty over 21.5
+   1,092,449 faces (at the most 1,116,051), 330,974 looks, 1082 nodes, finest 24; near: 138 calls, fine 1.00, stones 275,440, pebbles 305,552, blades 199,604
+   the same faces in a sixteenth of the cells: 1.18 ms (so the rest is looks); pictures that made a skin: - ms (0)
+   waited for: 24.1 ms; the thread's own work 5.40 ms, one in twenty over 11.8; from picture to picture 16.7 ms
+   all of it was there after 207 ms, 9 pictures; error 0
+STANDING, all of it, with shadows: 26.3 ms a picture in the middle, one in twenty over 32.1
+   1,476,148 faces (at the most 1,502,943), 329,290 looks, 1097 nodes, finest 24; near: 225 calls, fine 1.00, stones 275,440, pebbles 300,322, blades 199,604, wood 43,870, leaves 343,214
+   the same faces in a sixteenth of the cells: 1.27 ms (so the rest is looks); pictures that made a skin: - ms (0); that made the shadows: 29.7 ms (7, 0 faces)
+   waited for: 32.6 ms; the thread's own work 4.50 ms, one in twenty over 8.30; from picture to picture 16.7 ms
+   all of it was there after 214 ms, 9 pictures; error 0
+STANDING, all of it, two looks at an edge: 23.6 ms a picture in the middle, one in twenty over 28.4
+   1,476,361 faces (at the most 1,503,135), 334,267 looks, 1085 nodes, finest 24; near: 225 calls, fine 1.00, stones 275,440, pebbles 300,322, blades 199,604, wood 43,870, leaves 343,214
+   the same faces in a sixteenth of the cells: 1.13 ms (so the rest is looks); pictures that made a skin: - ms (0); that made the shadows: 27.4 ms (7, 0 faces)
+   waited for: 28.4 ms; the thread's own work 3.90 ms, one in twenty over 7.10; from picture to picture 16.7 ms
+   all of it was there after 195 ms, 9 pictures; error 0
+STANDING, all of it, a third fewer things: 19.9 ms a picture in the middle, one in twenty over 23.9
+   1,216,391 faces (at the most 1,265,050), 327,743 looks, 1082 nodes, finest 24; near: 195 calls, fine 0.70, stones 193,840, pebbles 246,386, blades 114,987, wood 42,746, leaves 309,888
+   the same faces in a sixteenth of the cells: 1.18 ms (so the rest is looks); pictures that made a skin: - ms (0); that made the shadows: 23.5 ms (9, 0 faces)
+   waited for: 24.6 ms; the thread's own work 4.20 ms, one in twenty over 6.80; from picture to picture 16.7 ms
+   all of it was there after 192 ms, 9 pictures; error 0
+STANDING, all of it, walking: 20.5 ms a picture in the middle, one in twenty over 24.6
+   1,266,842 faces (at the most 1,517,517), 331,994 looks, 1085 nodes, finest 24; near: 228 calls, fine 1.00, stones 267,520, pebbles 272,714, blades 170,900, wood 37,308, leaves 219,414
+   the same faces in a sixteenth of the cells: 1.19 ms (so the rest is looks); pictures that made a skin: 21.1 ms (39); that made the shadows: 24.8 ms (16, 0 faces)
+   waited for: 25.6 ms; the thread's own work 4.20 ms, one in twenty over 8.30; from picture to picture 16.7 ms
+   all of it was there after 12237 ms, 600 pictures; error 0
+IN ONE LINE: 40 km 8.31 ms, 4 km 9.31 ms, 1.7 m 8.40 ms, and stones 13.4 ms, and tufts 16.7 ms, all of it, with shadows 26.3 ms, all of it, two looks at an edge 23.6 ms, all of it, a third fewer things 19.9 ms, all of it, walking 20.5 ms
+```
+
+## 06:01Z: WHERE THE TIME GOES, measured by a session of its own: corners, not cells painted over one another
+I had read your page's line "the same faces in a sixteenth of the cells" as all faces. It draws the LAND ALONE (it calls `round.land`, never `near.draw`). Let it draw the near things too.
+Small chip, everything there, 37 ways in turns, 151 rounds: 24.4 ms as it is; 21.9 with no cell painted at all; 22.2 in a sixteenth of the cells; 22.8 with one look a cell instead of four. Each by itself (of it corners): leaves 7.3 (7.2), pebbles 5.3 (5.1), land 3.9 (1.0), tufts 3.8 (3.8), stones 3.0 (2.9), wood 0.7 (0.7); shadows drawn anew 3.5 to 4.1, every eighth picture at the most; reading them 0.4. **Of 1.16 million faces of near things about 13 in 100 are ever seen;** the others fold themselves away or lie beside the picture, but only after the card has worked out their shape, light and air.
+1. **Don't spend work on a depth pass first, half-rate looks or fewer looks at an edge:** 2.5 ms at the most, all together.
+2. What will help: things thrown away BEFORE they are drawn (beside the picture, behind land, too small), and light and air once a thing, not once a corner. That is being proved on a bench now (`claude/think-swift-ground`, `Temp/swift-ground`); wait for it and go on with the look: water, bank, gravel, grass, rock.
+3. From the air it IS cells (3.6 ms from 40 km, corners 0.3; 5.5 from 4 km, 0.6). On the page's thread choosing the land takes 3.1 ms while walking, one in twenty over 9.3.
+
+## 06:48Z: the air comes like a sheet today: from outside black, one roll on flat grey
+Looked at on the site as it is: at 1,187 km over an old ice world the sky is black, at 740 km, one roll on, it is grey to the top of the picture; and the ground swaps its look within that same roll. On your road the air must be a thin shell seen edge on: first a bright line on the rim, then a band that grows over some ten rolls, thicker toward the horizon, the stars going out from below upward, black overhead last of all. Same way out again. Show it in the next film of the fall, one still a roll from 1,500 km to 100 km.
+
+## 07:25Z: the speed is found, and another lane builds it: `near.ts` and `near-words.ts` are its files from now on
+Choosing what will be seen before it is drawn brings the bank from 26.0 to 11.7 ms on the small chip, the same picture; with two smaller steps to about 10, and nowhere on the way down from 4 km over 10.1. Lane `claude/call-up`, brief `docs/lanes/call-up/BRIEF.md`: it goes off your branch and merges you often. **Leave `near.ts` and `near-words.ts` alone;** what you need changed there, write into your REPORT under "for the call-up".
+**So there's room for the look: everything together may stand at 16 ms on that chip.** The bar is still `3-river.png`. Water, bank, gravel, grass and rock first; pebbles cost 2.6 of it now, and gravel laid into the ground's own skin would cost next to nothing.
+
+## 07:26Z: `fall.mp4` and `beside-the-bar.png` looked at in full size: one of the best films there has been
+From the ball to the pebbles in one go, and the river, the stones by their size and the cut bank stand beside the bar. It's with the owner now. What I'd still see mended, most disturbing first:
+1. **Between some 300 m and 15 m the land is a smear:** long blurred streaks of light and dark green run across the slopes (13th to 16th second), where above there are clear patches and below there are blades. At these heights one would see: single bushes and trees with their shadows, trodden and wet places, stones, the grain of tall and short grass. The things of the near list belong here too, small, and the skin needs its own sizes for each halving of the distance.
+2. **Near the bank the same smear lies under the grass** until the blades come, at once, within about one second (17th to 18th). They must come in by size, tallest first.
+3. Too many streams of the same width run side by side down the slopes (8th to 12th second): few large, many small, each fed by those above it; and dry ones as you say.
+4. The coarse forest from high up is round blobs all of one size (2nd second, right).
+5. The first air, as noted above; and the sky at the foot is a coarse pattern of two inks: more steps.
+6. Your own list: roots, sand bars, hills in the water, ledges one can walk up to.
+
+## 07:29Z: `SWIFT.md` beside this is NOT for you
+It is the plan for the speed, and lane `claude/call-up` builds it (`docs/lanes/call-up/BRIEF.md`). If you have begun on it: push what you have, say so in your REPORT, and go back to the look.
+
+## 07:38Z: your budget for the look, measured with your river in it (3f3f503bb, small chip, in turns)
+By the list the bank takes **11.2 ms** (one in twenty 12.4), so there are some **4.8 ms for the look.** The water 1.0 to 1.2; pebbles 2.8, of which the smallest, up to four times the least size, 2.5; tufts 1.9, leaves 1.6, land 4.2. Shadows anew + 2.3, a new skin + 0.6 to 1.8, not in every picture. 1.3 times as much of everything 13.9, 1.6 times 16.5.
+**What to buy, in this order:**
+1. **Fine gravel into the ground's skin, with height, and the smallest pebbles out: some 2.5 won.** It must still lie by the river's sizes, catch a low sun, be wet at the edge, and one's own dug patch is laid anew. From the size one can pick up, a stone is a stone.
+2. **1.6 times the grass and leaves: + 3.3,** and that is the first cure for the smear between 300 and 15 m: more of it told from farther off, small.
+3. **Hills mirrored in the water: + 0.3 to 0.8.**
+Together about 12.8, 15.1 when shadows are drawn anew (reckoned). Say what your new skins cost to make: nobody has timed that.
+**A ruler on every measuring page:** a fixed piece of work, timed in turns with yours. The chip slows itself when it isn't pushed (1.16 against 1.7 to 2.1 for the same work); that's likely why pages 3 and 4 differed by twice for the same land.
