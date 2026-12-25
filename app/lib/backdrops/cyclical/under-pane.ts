@@ -51,8 +51,8 @@ export const PANE = {
 };
 type V3 = readonly [number, number, number];
 type Asking = { depth: number; next: boolean; minute: number; until: number; anew: boolean };
-type Pane = { key: string; helper: UnderHelper | null; failed: boolean; near: Near; caster: Caster; asking: Asking | null; /** What came, till the next picture. */ came: UnderPatch[]; tick: number; minute: number; pace: number; /** Steps the helper needs for a patch. */ takes: number; asked: number; rests: number; at: string; idle: number; pin: number; depths: Float32Array | null; ours: boolean; web: Uint32Array; had: Uint32Array; cover: Float32Array; held: number };
-const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, rests: 0, at: '', idle: 0, pin: -1, depths: null, ours: false, web: new Uint32Array(0), had: new Uint32Array(0), cover: new Float32Array(0), held: -1 });
+type Pane = { key: string; helper: UnderHelper | null; failed: boolean; near: Near; caster: Caster; asking: Asking | null; /** What came, till the next picture. */ came: UnderPatch[]; tick: number; minute: number; pace: number; /** Steps the helper needs for a patch. */ takes: number; asked: number; rests: number; at: string; idle: number; pin: number; depths: Float32Array | null; ours: boolean; web: Uint32Array; had: Uint32Array; cover: Float32Array; plane: number };
+const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, rests: 0, at: '', idle: 0, pin: -1, depths: null, ours: false, web: new Uint32Array(0), had: new Uint32Array(0), cover: new Float32Array(0), plane: NaN });
 let pane: Pane | null = null;
 export function endUnder(): void {
   pane?.helper?.end();
@@ -61,6 +61,9 @@ export function endUnder(): void {
 /** For the benches: the web of the last picture by itself. */
 export const underWeb = (): Uint32Array | null => pane?.web ?? null;
 export const underWaits = (): boolean => pane !== null && !pane.failed && pane.near.patches.length === 0;
+
+/** Something more is being made for what is looked at now. */
+export const underMakes = (): boolean => pane !== null && !pane.failed && (pane.asking !== null || pane.came.length > 0);
 
 const shortest = (d: number, span: number): number => d - span * Math.round(d / span);
 const clear = (v: number): number => Math.max(0, Math.min(1, v));
@@ -91,15 +94,15 @@ function middleFor(k: number, at: readonly [number, number], view: View, true1: 
   const most = 0.3 * wideOf(k);
   return [at[0] + Math.max(-most, Math.min(most, way[0])), at[1] + Math.max(-most, Math.min(most, way[1]))];
 }
-/** How far a patch has to be moved for its pinned galaxy to stand on its own piece of cloth. (`open`: how far the map's own depth is open.) */
-function shiftOf(state: CyclicalState, patch: UnderPatch, minute: number, open: number): V3 {
+/** How far a patch has to be moved for its pinned galaxy to stand on its own piece of cloth. `plane`: how deep that lies: in the plane one looks at, whichever galaxy the map reads its zoom from, or none. */
+function shiftOf(state: CyclicalState, patch: UnderPatch, minute: number, plane: number): V3 {
   const there = placeOf(state, patch.pin);
   const runs = runsAt(patch, minute);
-  return [shortest(there[0] - patch.at[0] - runs * patch.goes[0], W), shortest(there[1] - patch.at[1] - runs * patch.goes[1], H), open * there[2] - patch.at[2] - runs * patch.goes[2]];
+  return [shortest(there[0] - patch.at[0] - runs * patch.goes[0], W), shortest(there[1] - patch.at[1] - runs * patch.goes[1], H), plane - patch.at[2] - runs * patch.goes[2]];
 }
 
 /** What is made next, if anything is wanted and the helper is free. */
-function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1: number, minute: number, open: number): void {
+function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1: number, minute: number, plane: number): void {
   const { near } = its;
   if (its.failed || its.asking !== null || its.came.length > 0) return;
   const deep = 1 + Math.log2(true1) / 2;
@@ -131,7 +134,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   if (there.length === 0) return anew();
   const [first] = there;
   if (minute > first.until + 0.25 * (first.until - first.minute) || minute < first.minute - 0.01) return anew();
-  const off = shiftOf(state, first, minute, open);
+  const off = shiftOf(state, first, minute, plane);
   if (true1 < PANE.anew[0] && Math.max(Math.abs(off[0]), Math.abs(off[1])) * true1 * baseOf(env.w, env.h) > PANE.anew[1] && its.rests < 600) return anew();
   // (Asked for as finer as one is near; the coarser one first.)
   if (near.next.length === 0) for (let k = DEPTHS.first; k <= DEPTHS.last && deep >= k - PANE.ahead; k += 1) {
@@ -139,7 +142,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     const middle = middleFor(k, at, view, true1);
     const ends = { minute: first.minute, until: first.until };
     if (patch === undefined) return send({ depth: k, dot, at: middle, ...ends });
-    const by = shiftOf(state, patch, minute, open);
+    const by = shiftOf(state, patch, minute, plane);
     const far = Math.max(Math.abs(shortest(middle[0] - patch.middle[0] - by[0], W)), Math.abs(shortest(middle[1] - patch.middle[1] - by[1], H)));
     if (far > (deep > k + 0.8 ? 0.5 : PANE.off) * wideOf(k)) return k === DEPTHS.first ? anew() : send({ depth: k, dot, at: middle, ...ends });
     // (Made for a neighbour, before the wheel took hold of this one: it hangs on this one's thread from here on. Far past a patch's own size the finer ones say where.)
@@ -150,7 +153,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   if (next === null) return;
   const until = near.next[0]?.until ?? untilOf(first.until, takes * (there.length + 1), HOUR.to);
   if (until <= first.until) return;
-  const by = shiftOf(state, next, minute, open);
+  const by = shiftOf(state, next, minute, plane);
   send({ depth: next.depth, dot: next.pin, at: [next.middle[0] + by[0], next.middle[1] + by[1]], follows: true, minute: first.until, until });
 }
 /** The map as it is now, for a chain begun anew. */
@@ -215,6 +218,10 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   its.at = at;
   const still = env.still === true;
   if (still) its.rests = PANE.rests;
+  // (The map may read its zoom from a galaxy of another height from one picture to the next: not a cell of its own changes, and the web glides there.)
+  const goal = -open * view.lift;
+  its.plane = still || Number.isNaN(its.plane) || near.patches.length === 0 ? goal : its.plane + (goal - its.plane) * (1 - 0.94 ** steps);
+  const { plane } = its;
   let changed = take(its, still);
   // (How deep the threads lie goes to the map's own depth while that doesn't show.)
   if (its.depths !== null && !its.ours && open === 0 && openAt(heightOf(state.root.camTo.z, state.root.camTo.lift ?? 0)) === 0) {
@@ -231,7 +238,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   changed = followed(near, minute) || changed;
   for (let i = 0; i < Math.max(steps, still ? 1 : 0); i += 1) changed = aged(near, still) || changed;
   if (changed) its.caster.strands(near.patches.map((it) => it.shown));
-  ask(its, state, env, view, true1, minute, open);
+  ask(its, state, env, view, true1, minute, plane);
   its.idle = true1 > 1.05 ? 0 : its.idle + steps;
   if (its.idle > PANE.ends && its.asking === null && its.helper !== null) {
     endUnder();
@@ -242,7 +249,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const zooms = between(true1, PANE.comes);
   if (first === undefined || zooms <= 0) return null;
   // How much of the web there is in each part of the window: as far as its first patch reaches.
-  const bases = near.patches.filter((it) => it.patch.depth === DEPTHS.first).map((it) => ({ much: it.goes ? it.left * (1 - Math.max(0, ...near.patches.filter((o) => o.patch.depth === DEPTHS.first && !o.goes).map((o) => o.age))) : it.age, patch: it.patch as UnderPatch, by: shiftOf(state, it.patch as UnderPatch, minute, open) }));
+  const bases = near.patches.filter((it) => it.patch.depth === DEPTHS.first).map((it) => ({ much: it.goes ? it.left * (1 - Math.max(0, ...near.patches.filter((o) => o.patch.depth === DEPTHS.first && !o.goes).map((o) => o.age))) : it.age, patch: it.patch as UnderPatch, by: shiftOf(state, it.patch as UnderPatch, minute, plane) }));
   const per = baseOf(w, h) * true1;
   const cover = (x: number, y: number): number => {
     let sum = 0;
@@ -258,7 +265,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const size = sizeAt(Math.max(DEPTHS.first, 1 + Math.log2(true1) / 2));
   // (The stand of `web-near.ts`, in the space of the finest patch that is there: what one looks at.)
   const finest = near.patches.filter((it) => !it.goes).at(-1) ?? first;
-  const own = shiftOf(state, finest.patch as UnderPatch, minute, open);
+  const own = shiftOf(state, finest.patch as UnderPatch, minute, plane);
   // (The map spreads in steps of a 512th, which a crowd of dots doesn't show and a whole web does: it goes evenly, about the galaxy steered at. Never a fifth of a cell between the two.)
   const smooth = Math.abs(widthAt(state.rails.f) / view.k - 1) < 0.002 ? widthAt(state.rails.f) : view.k;
   const held1 = placeOf(state, (finest.patch as UnderPatch).pin);
@@ -275,7 +282,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const all = over.reduce((sum, layer) => sum + shows(layer), 1e-6);
   const layers: Layer[] = over.map((layer) => {
     const patch = near.patches.find((it) => it.shown === layer.shown)?.patch as UnderPatch;
-    const by = shiftOf(state, patch, minute, open);
+    const by = shiftOf(state, patch, minute, plane);
     const one = 1 / (2 * patch.ball);
     const s = way * one;
     const look: Look = { about: [0, 0, 0], open: 1, near: slab[0] * s, clear: slab[1] * s, haze: slab[2] * s, from: slab[3] * s, cap: 8, cut: null, budget: Math.max(2000, Math.min(PANE.budget[1], (PANE.budget[0] * shows(layer)) / all)) };

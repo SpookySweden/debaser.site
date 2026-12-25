@@ -31,5 +31,5 @@ export function underSaid(name: string): boolean {
 export type Under = { lay: (pixels: Uint32Array, dust: (into: Uint32Array) => void) => void };
 /** Null: the map alone, as it is without any of this. */
 export const underNow = (state: CyclicalState, env: EngineEnv, palette: Palette, view: View, seen: number): Under | null => (DOOR.wanted && DOOR.far !== null ? DOOR.far.underPane(state, env, palette, view, seen) : null);
-/** For the page, where it draws the sky itself: whether it still waits. */
-export const underWaits = (): boolean => DOOR.wanted && (DOOR.far === null || DOOR.far.underWaits());
+/** For the page, where it draws the sky itself: whether something is still to come, so that with motion off it asks for a picture again. */
+export const underWaits = (): boolean => DOOR.wanted && (DOOR.far === null || DOOR.far.underWaits() || DOOR.far.underMakes());
