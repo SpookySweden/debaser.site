@@ -368,7 +368,8 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
     const eye = { ...p.camera, x: 0, y: 0, z: -z }, from = [3 * Math.sin(aside), 0, -3 * Math.cos(aside)], dots = Int32Array.from({ length: 1600 }, (_, n) => (0xff000000 | (n + 1)) >> 0), tiles = [{ ...T.outside(...from, 40), under: dots, over: dots, near: new Float32Array(4), kw: 2, kh: 2 }];
     const laid = (c) => { const sheet = new Int32Array(W * H); T.lay(sheet, W, H, c, tiles, ...from, 0, 256); return sheet; }, unlike = (a, b) => a.reduce((n, q, k) => n + (q === b[k] ? 0 : 1), 0);
     const first = laid(eye), [s, k] = [Math.sin(0.4), Math.cos(0.4)], { rx, ry, rz, ux, uy, uz, focal } = eye, turns = [() => Object.assign(eye, { focal: focal * 1.3 }), () => Object.assign(eye, { focal, rx: rx * k + ux * s, ry: ry * k + uy * s, rz: rz * k + uz * s, ux: ux * k - rx * s, uy: uy * k - ry * s, uz: uz * k - rz * s })];
-    for (const turn of turns) { turn(); const now = laid(eye); got.push([name, unlike(now, laid({ ...eye })), unlike(now, first)]); }
+    // (Laid once before each turn: the one laid fresh to compare with has taken the kept one's place, and the turn after it was right by that alone.)
+    for (const turn of turns) { laid(eye); turn(); const now = laid(eye), fresh = laid({ ...eye }); got.push([name, unlike(now, fresh), unlike(fresh, first)]); }
   }
   ok(got.every(([, off, other]) => off === 0 && other > 500), `a bent picture follows a wider window and a tilted head on the spot: ${got.map(([name, off, other]) => `${name} ${off} cells wrong of ${other} that change`).join(', ')} (0 allowed)`);
 }
