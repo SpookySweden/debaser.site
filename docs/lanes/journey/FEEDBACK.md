@@ -5,7 +5,7 @@ First the two rides made comparable (below), then:
 | Take | Why | In git, tried against your branch at 15:05Z |
 |---|---|---|
 | `claude/the-web` e731ed442 | round 4: black ground and golden strands at depth 5, nothing goes dark on the way in | |
-| `claude/galaxy-suns` b33ad875e, which holds `claude/galaxy-arms` a779c403f | the arms at last; its switch is `ARMS.on` (`?arms=1`) | clashes in `marks.ts`, `draw-last.ts`, `step-visit.ts`; the last two with the near ways, for both draw what stands behind a sun |
+| `claude/galaxy-suns` b33ad875e, which holds `claude/galaxy-arms` a779c403f | the arms at last; its switch is `ARMS.on` (`?arms=1`). **On the page its suns aren't drawn yet** (seen 15:15Z: `SUNS.in` is empty): `claude/galaxy-arms` was told; take its next push. If it isn't there in time, fill the slot in your own join as that feedback says, and name it in your report | clashes in `marks.ts`, `draw-last.ts`, `step-visit.ts`; the last two with the near ways, for both draw what stands behind a sun |
 | `claude/world-afar` 1aacb4838 | the printed ball from a point to the ground: the blocky ball and one CUT should go | clashes in `terrain/round/words.ts` |
 | `claude/fly-the-land` or its follower, once it has the line with the paper map | the same map from space to the bank | |
 - **Arms and near ways:** the arms hand over to a sun at some 500 light-years; from there on the near ways have the picture. If one of the two must give way for now, tell me which rolls it costs, and ride it all the same.
