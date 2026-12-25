@@ -11,8 +11,9 @@
  *
  * Every sun hangs on its place in the galaxy and on nothing else: no clock, no chance, no step of the wheel. Lengths are in the galaxy's own one (`unitOf`).
  */
-import { seam, through } from './arms-seam';
+import { seam, through, VEIL_DEEP } from './arms-seam';
 import { BOX, HEARTS, MAPS, SIDE, type Dress, type Heart } from './hearth';
+import { STAYS_KERNEL } from './light-stays-kernel';
 import { newFarCells } from './stages';
 import type { Camera } from './universe';
 
@@ -172,18 +173,24 @@ export const staysSeen = { share: 0, asked: 0, drawn: 0, dealt: 0 };
  * A SIZE'S SUNS, KEPT. They stand still and only the eye moves: so they are dealt once with all that lie up to `SLACK` of the size's reach outside the picture, and dealt anew when the eye has gone or turned by so much.
  * Whether one is in the picture, how bright and behind how much dust, is asked in every picture: it is the same, to the dot, as if they were dealt for each (`Temp/check-omega-light-stays.cjs` 4).
  */
-type Kept = { n: number; at: Float32Array; luck: Float32Array; ink: Uint32Array; heat: Uint8Array; x: number; y: number; z: number; f: readonly number[] };
+type Kept = { n: number; at: Float32Array; luck: Float32Array; ink: Uint32Array; heat: Uint8Array; x: number; y: number; z: number; f: readonly number[]; loose: number };
 const SLACK = 0.06;
+/** A size whose slack would be used up so far by one picture's step alone is dealt anew in each picture whatever slack it has: with next to none, then, it has a quarter fewer to deal and to ask. (Next to: a sun's place is kept in short numbers.) */
+const RUNS = 0.5;
+const TIGHT = 0.002;
 /** Dealt ahead of time from so much of it on. */
 const EARLY = 0.4;
 const kept: Kept[] = [];
 let keptFor: { readonly crowds: Crowds; readonly focal: number; readonly w: number; readonly h: number; readonly many: number } | null = null;
-/** How much of its slack is used up, seen from (x, y, z) and looking so: under 1 it holds all there is to see from here. */
-function used(k: Kept, x: number, y: number, z: number, f: readonly number[], far: number): number {
+/** How far the eye has gone and turned from where it was at `k`, in shares of so far. */
+function gone(k: Eye, x: number, y: number, z: number, f: readonly number[], far: number): number {
   let turned = 0;
   for (let i = 0; i < 9; i += 3) turned = Math.max(turned, Math.sqrt((f[i] - k.f[i]) ** 2 + (f[i + 1] - k.f[i + 1]) ** 2 + (f[i + 2] - k.f[i + 2]) ** 2));
-  return (Math.sqrt((x - k.x) ** 2 + (y - k.y) ** 2 + (z - k.z) ** 2) + 1.1 * far * turned) / (SLACK * far);
+  return (Math.sqrt((x - k.x) ** 2 + (y - k.y) ** 2 + (z - k.z) ** 2) + 1.1 * far * turned) / far;
 }
+/** Where the eye was, and which way it looked, in the last picture. */
+type Eye = Pick<Kept, 'x' | 'y' | 'z' | 'f'>;
+let last: Eye = { x: Infinity, y: 0, z: 0, f: [0, 0, 0, 0, 0, 0, 0, 0, 0] };
 function put(k: Kept, x: number, y: number, z: number, luck: number, ink: number, heat: number): void {
   if (k.n === k.luck.length) {
     const more = Math.max(1024, k.n * 2);
@@ -203,9 +210,9 @@ function put(k: Kept, x: number, y: number, z: number, luck: number, ink: number
   k.heat[k.n] = heat;
   k.n += 1;
 }
-/** The suns of a size dealt: all in the picture from (ox, oy, oz), and as far outside it as `SLACK` says. `side`: how wide the largest size's squares are; `f`: the ways ahead, right and up. */
+/** The suns of a size dealt: all in the picture from (ox, oy, oz), and as far outside it as its slack says. `side`: how wide the largest size's squares are; `f`: the ways ahead, right and up. */
 function deal(out: Kept, size: number, side: number, crowds: Crowds, ox: number, oy: number, oz: number, f: readonly number[], tanW: number, tanH: number): void {
-  Object.assign(out, { n: 0, x: ox, y: oy, z: oz, f });
+  out.n = 0;
   const [fx, fy, fz, rx, ry, rz, ux, uy, uz] = f;
   const { many: likely, ink: worn } = crowds;
   const k = SIDE / BOX;
@@ -214,17 +221,23 @@ function deal(out: Kept, size: number, side: number, crowds: Crowds, ox: number,
   /** How far a column of suns reaches past the sides of the picture, and past its top or foot, for its height. */
   const [upW, upH] = [Math.abs(ry) + Math.abs(fy) * tanW, Math.abs(uy) + Math.abs(fy) * tanH];
   const s = side / 2 ** size;
-  const slack = (SLACK * STAYS.far) / 2 ** size;
+  const slack = (out.loose * STAYS.far) / 2 ** size;
   const thick0 = STAYS.far / 2 ** size;
   const far = thick0 + slack;
+  /**
+   * Which squares are gone to is asked with the most slack there is, whatever this one's is. (For who is there would hang on it: of the layered sizes, `most` and `tall` are counted from the disc's middle and not from the eye's height, so
+   * from higher over the disc than a size is seen from, some of its suns are left out, and with less slack more of them would be.)
+   */
+  const broad = (SLACK * STAYS.far) / 2 ** size;
+  const over = thick0 + broad;
   const far2 = far * far;
   const top0 = STAYS.high + STAYS.ball[0];
   const layered = size >= LAYERS_FROM;
   const wide0 = size <= 1;
-  const [l0, l1] = layered ? [Math.floor((oy - far) / thick0), Math.floor((oy + far) / thick0)] : [0, 0];
-  const reach = Math.sqrt(Math.max(0, far2 - Math.max(0, Math.abs(oy) - 3 * top0) ** 2));
-  const span = s * 0.71 + slack;
-  const most = layered ? 2 * far : 3 * top0;
+  const [l0, l1] = layered ? [Math.floor((oy - over) / thick0), Math.floor((oy + over) / thick0)] : [0, 0];
+  const reach = Math.sqrt(Math.max(0, over * over - Math.max(0, Math.abs(oy) - 3 * top0) ** 2));
+  const span = s * 0.71 + broad;
+  const most = layered ? 2 * over : 3 * top0;
   const [z0, z1] = [Math.floor(Math.max(-edge, oz - reach) / s), Math.floor(Math.min(edge, oz + reach) / s)];
   for (let cz = z0; cz <= z1; cz += 1) {
     const mz = (cz + 0.5) * s;
@@ -256,9 +269,9 @@ function deal(out: Kept, size: number, side: number, crowds: Crowds, ox: number,
       const bx = mx - ox;
       const stand = balls[Math.min(BALL, ((mx * mx + mz * mz) * (BALL / BALL_TO)) | 0)];
       // (All of its suns too high or too low to be seen from here; or the square wholly out of the picture.)
-      if (Math.abs(oy) - 3 * stand > far) continue;
+      if (Math.abs(oy) - 3 * stand > over) continue;
       const ahead = a0 + bx * fx;
-      const tall = layered ? 2 * far : 3 * stand;
+      const tall = layered ? 2 * over : 3 * stand;
       if (ahead < -span - tall * Math.abs(fy) || Math.abs(a1 + bx * rx) - ahead * tanW > span * outW + tall * upW || Math.abs(a2 + bx * ux) - ahead * tanH > span * outH + tall * upH) continue;
       // (The clouds they stand in: how thick here, between four corners.)
       const px = (cx * TURNED[0] - cz * TURNED[1]) / STAYS.cloud;
@@ -311,6 +324,68 @@ function deal(out: Kept, size: number, side: number, crowds: Crowds, ox: number,
 }
 
 /**
+ * THE SAME, FOUR AT A TIME (`light-stays-kernel.ts`, from `Temp/arms-swift/stays.c`): `deal` and all of `someSuns` that needs neither the picture nor the clouds' planes. Those lie in the page's own memory or in another kernel's, and
+ * a few thousand dots of them are asked: so it hands back a list of who is in the picture, and `layListed` lays them. The picture is the same, cell for cell: its sums are short ones, and
+ * where a short one could come out otherwise that sun is reckoned again in long ones, as here. Where there is no WebAssembly, `deal` and `someSuns` do it. Whoever changes these changes the kernel too.
+ */
+type Kernel = {
+  readonly memory: WebAssembly.Memory;
+  open(): number; room(slots: number, cap: number): number; at(what: number): number;
+  deal(slot: number, size: number, side: number, tanW: number, tanH: number, slack: number): number; begin(): void; asked(slot: number, far: number, lift: number): number; shade(veiled: number): number;
+};
+/** What the page reads and writes in the kernel's memory: looked at anew whenever that has grown. */
+type Views = { readonly say: Float64Array; readonly dim: Float32Array; readonly likely: Uint16Array; readonly worn: Uint32Array; readonly at: Int32Array; readonly ink: Uint32Array; readonly inks: Uint32Array; readonly by: Float32Array; readonly far: Float32Array };
+let kernel: Kernel | null | undefined;
+let views: Views | null = null;
+/** Room in it for so many suns of a size. (Doubled whenever there are more: a wide window's.) */
+let cap = 8192;
+function open(): Kernel | null {
+  if (kernel !== undefined) return kernel;
+  try {
+    kernel = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(STAYS_KERNEL), (c) => c.charCodeAt(0)))).exports as unknown as Kernel;
+    if (kernel.open() === 0) kernel = null;
+    else [stepAt, falls, dim, heights, balls, thins, LUCKS].forEach((table, n) => new Float32Array(kernel!.memory.buffer, kernel!.at(n + 1), table.length).set(table));
+  } catch {
+    kernel = null;
+  }
+  return kernel;
+}
+/** Whose suns by place stand in it. */
+let theirs: Crowds | null = null;
+/** The kernel told of this picture; null: there is none, and the page's own sums do it. */
+function told(w: number, h: number, crowds: Crowds, camera: Camera, ox: number, oy: number, oz: number, share: number): Kernel | null {
+  const k = open();
+  if (k === null) return null;
+  if (views === null && !roomFor(k, cap)) return null;
+  const v = views!;
+  if (theirs !== crowds) {
+    v.likely.set(crowds.many);
+    v.worn.set(crowds.ink);
+    theirs = crowds;
+  }
+  const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
+  v.say.set([ox, oy, oz, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, w, h, STAYS.near, STAYS.dust, share, ends[OUTS], STAYS.far, SLACK, BOX, STAYS.high, STAYS.ball[0], STAYS.ball[1], STAYS.cloud, STAYS.gaps, TURNED[0], TURNED[1]]);
+  v.dim.set(dim);
+  k.begin();
+  return k;
+}
+/** Room made for so many suns of each size: all that was kept there is gone. */
+function roomFor(k: Kernel, many: number): boolean {
+  if (k.room(STAYS.sizes, many) === 0) {
+    kernel = null;
+    return false;
+  }
+  const { buffer } = k.memory;
+  const all = many * STAYS.sizes;
+  views = {
+    say: new Float64Array(buffer, k.at(0), 32), dim: new Float32Array(buffer, k.at(3), dim.length), likely: new Uint16Array(buffer, k.at(8), SIDE * SIDE), worn: new Uint32Array(buffer, k.at(9), SIDE * SIDE),
+    inks: new Uint32Array(buffer, k.at(10), 256), at: new Int32Array(buffer, k.at(11), all), ink: new Uint32Array(buffer, k.at(12), all), by: new Float32Array(buffer, k.at(13), all), far: new Float32Array(buffer, k.at(14), all),
+  };
+  cap = many;
+  return true;
+}
+
+/**
  * The suns, `share` of their light. `crowds`: its suns by place; `inks`: suns by their heat, 64 of them from the coolest; `cools`: how far up those a galaxy of this age
  * still has; `own`: how much of its own heat's colour a sun has beside its place's.
  */
@@ -331,22 +406,43 @@ export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Cam
   const { near } = STAYS;
   // (As many of a size to a place that where one size hands on to the next there are `many` on the screen; the next has four times as many.)
   const side = Math.sqrt(TO_A_SQUARE / (STAYS.many * focal * focal)) * STAYS.far * 0.75;
-  let [next, due] = [EARLY, -1];
-  for (let size = 0; size < STAYS.sizes; size += 1) {
-    const far = STAYS.far / 2 ** size;
+  const k = told(w, h, crowds, camera, ox, oy, oz, share);
+  const dealt = (mine: Kept, size: number, loose: number): boolean => {
+    Object.assign(mine, { x: ox, y: oy, z: oz, f: ways, loose });
+    if (k === null) deal(mine, size, side, crowds, ox, oy, oz, ways, halfW / focal, halfH / focal);
+    else mine.n = k.deal(size, size, side, halfW / focal, halfH / focal, loose);
+    return mine.n >= 0;
+  };
+  let [next, due, sizes] = [EARLY, -1, 0];
+  for (; sizes < STAYS.sizes; sizes += 1) {
+    const far = STAYS.far / 2 ** sizes;
     if (Math.abs(oy) - 3 * (STAYS.high + STAYS.ball[0]) > far) break;
-    const mine = (kept[size] ??= { n: 0, at: new Float32Array(0), luck: new Float32Array(0), ink: new Uint32Array(0), heat: new Uint8Array(0), x: Infinity, y: 0, z: 0, f: ways });
-    const slack = used(mine, ox, oy, oz, ways, far);
-    if (slack > next) [next, due] = [slack, size];
-    if (!(slack < 1)) {
-      deal(mine, size, side, crowds, ox, oy, oz, ways, halfW / focal, halfH / focal);
-      staysSeen.dealt += 1;
+    const mine = (kept[sizes] ??= { n: 0, at: new Float32Array(0), luck: new Float32Array(0), ink: new Uint32Array(0), heat: new Uint8Array(0), x: Infinity, y: 0, z: 0, f: ways, loose: SLACK });
+    const runs = gone(last, ox, oy, oz, ways, far) > RUNS * SLACK;
+    const slack = gone(mine, ox, oy, oz, ways, far) / mine.loose;
+    if (!runs && slack > next) [next, due] = [slack, sizes];
+    if (slack < 1) continue;
+    if (!dealt(mine, sizes, runs ? TIGHT : SLACK)) {
+      // (More than there is room for: twice the room, and all of it again. With no more to be had the page's own sums do it.)
+      kept.length = 0;
+      if (!roomFor(k!, cap * 2)) kernel = null;
+      drawStays(pixels, w, h, camera, unit, crowds, inks, cools, own, share, ground);
+      return;
     }
-    staysSeen.asked += mine.n;
-    staysSeen.drawn += someSuns(pixels, w, h, mine, inks, cools, own, share, ground, ox, oy, oz, ways, focal, far, 1 / (far * (from - whole)), near, band);
+    staysSeen.dealt += 1;
   }
+  last = { x: ox, y: oy, z: oz, f: ways };
+  let listed = 0;
+  for (let size = 0; size < sizes; size += 1) {
+    const far = STAYS.far / 2 ** size;
+    const lift = 1 / (far * (from - whole));
+    staysSeen.asked += kept[size].n;
+    if (k === null) staysSeen.drawn += someSuns(pixels, w, h, kept[size], inks, cools, own, share, ground, ox, oy, oz, ways, focal, far, lift, near, band);
+    else listed = k.asked(size, far, lift);
+  }
+  if (k !== null && listed > 0) staysSeen.drawn = layListed(pixels, w, h, k, listed, inks, cools, own, ground);
   // (With none due in this picture, the one that will be first is dealt already: on the way in several would else fall due in the same one.)
-  if (staysSeen.dealt === 0 && due >= 0) deal(kept[due], due, side, crowds, ox, oy, oz, ways, halfW / focal, halfH / focal);
+  if (staysSeen.dealt === 0 && due >= 0 && !dealt(kept[due], due, SLACK)) kept.length = 0;
 }
 /** Those of a size that are in the picture; how many. (By itself, as `body.ts`'s `someGrains` is and for its reason.) */
 function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: Uint32Array, cools: number, own: number, share: number, ground: number, ox: number, oy: number, oz: number, ways: readonly number[], focal: number, far: number, lift: number, near: number, band: number): number {
@@ -414,5 +510,48 @@ function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: U
     }
     drawn += 1;
   }
+  return drawn;
+}
+/**
+ * Those the kernel says are in the picture, laid in their order, as `someSuns` lays them. How many. The planes and the picture are asked here, dot by dot, and all the sums between are the kernel's (`shade`); the brighter of a sun and what
+ * is there is found for all three channels at once and with no question asked: which of two is the brighter can't be foretold, and a wrong guess for each of ten thousand suns was half of this one's time.
+ */
+function layListed(pixels: Uint32Array, w: number, h: number, k: Kernel, listed: number, inks: Uint32Array, cools: number, own: number, ground: number): number {
+  const { say, at, ink, inks: dyes, by, far } = views!;
+  const { veil, veilFar } = seam;
+  const veiled = seam.w === w && seam.h === h;
+  if (veiled) for (let n = 0; n < listed; n += 1) {
+    const i = at[n];
+    by[n] = veil[i];
+    far[n] = veilFar[i];
+  }
+  dyes.set(inks);
+  say[29] = VEIL_DEEP;
+  say[30] = cools;
+  say[31] = own;
+  const drawn = k.shade(veiled ? 1 : 0);
+  const { at: cells, colour } = staysCells;
+  const room = Math.min(drawn, cells.length);
+  for (let n = 0; n < drawn; n += 1) {
+    const i = at[n];
+    const its = ink[n];
+    const was = pixels[i] | 0;
+    const lies = was === 0 ? ground | 0 : was;
+    // (Red and blue in one number with room between, and green in another: where it is not the lesser, the bit over a channel stays.)
+    const a = its & 0xff00ff;
+    const b = lies & 0xff00ff;
+    const c = its & 0xff00;
+    const d = lies & 0xff00;
+    const more = ((a | 0x1000100) - b) & 0x1000100;
+    const most = more - (more >>> 8);
+    const up = (c - d) >> 31;
+    const now = 0xff000000 | (a & most) | (b & ~most) | (c & ~up) | (d & up);
+    pixels[i] = now;
+    if (n < room) {
+      cells[n] = i;
+      colour[n] = now;
+    }
+  }
+  staysCells.count = room;
   return drawn;
 }
