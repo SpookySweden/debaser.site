@@ -484,67 +484,91 @@ const smooth = (a: number, b: number, x: number): number => {
   const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a);
   return t * t * (3 - 2 * t);
 };
-/** What hangs in one of those cubes, as it is found: where, how bright each colour, how thick the dust there; and a wisp's dots, off its middle. Worked out once, the first time one comes near it. */
-type Hangs = { readonly x: number; readonly y: number; readonly z: number; readonly r: number; readonly g: number; readonly b: number; readonly most: number; readonly dust: number; readonly own: number; readonly dots: Float32Array | null; readonly wide: number; /** No dot of a wisp is farther off its middle. */ readonly spread: number };
-/** What is known of the cubes of one air: `at`, for each cube its place in `list` and two more (1: nothing hangs in it, 0: not looked at yet); so many looked at. */
-const near = { air: null as Air | null, at: new Uint16Array(0), list: [] as Hangs[], looked: 0 };
+/**
+ * What hangs in one of those cubes: where, and its own part of the way it fades in; how bright each colour is and how thick the dust there, which are the air's, and looked up anew when another has come (`of`: in which `near.airs` that was; `there`: whether there is gas enough); and a wisp's dots.
+ * WHERE IT IS AND ITS SHAPE ARE THE CUBE'S OWN, whatever air there is: all of it was made anew with every new air, some thousand wisps in one picture, 13 to 20 ms.
+ */
+type Hangs = { readonly x: number; readonly y: number; readonly z: number; readonly own: number; of: number; there: boolean; r: number; g: number; b: number; most: number; dust: number; readonly wisp: Wisp | null };
+/** A wisp: its dots off its middle, `made` numbers of them so far, `asked` the next to be tried: only so many are made as it is ever large enough to show (from afar five). `spread`: no dot of it is farther off its middle. */
+type Wisp = { dots: Float32Array; made: number; asked: number; readonly shape: readonly number[]; readonly wide: number; readonly spread: number };
+/** What is known of the cubes: `at`, for each its place in `list` and two more (1: nothing hangs in it, 0: not looked at yet); so many looked at; and how many airs there have been. */
+const near = { air: null as Air | null, airs: 0, at: new Uint16Array(0), list: [] as Hangs[], looked: 0 };
 /** The most cubes kept in mind. */
 const MINDS = 60_000;
 /** Cubes a side of all there may be anything in (an air goes from -1 to 1, and half a knot more), and the middle one. */
 const SIDE = 80;
 const MID = SIDE / 2;
-function hangsIn(air: Air, a: number, b: number, d: number): Hangs | null {
-  const { n, cells, by } = air;
+function hangsIn(a: number, b: number, d: number): Hangs | null {
   const { wide, share, wisps } = GRAINS;
   if (hash(a, b, d, 1) > share) return null;
-  const x = (a + hash(a, b, d, 2)) * wide;
-  const y = (b + hash(a, b, d, 3)) * wide;
-  const z = (d + hash(a, b, d, 4)) * wide;
-  const gx = Math.round(((x + 1) * (n - 1)) / 2);
-  const gy = Math.round(((y + 1) * (n - 1)) / 2);
-  const gz = Math.round(((z + 1) * (n - 1)) / 2);
-  if (gx < 0 || gy < 0 || gz < 0 || gx >= n || gy >= n || gz >= n) return null;
+  return { x: (a + hash(a, b, d, 2)) * wide, y: (b + hash(a, b, d, 3)) * wide, z: (d + hash(a, b, d, 4)) * wide, own: hash(a, b, d, 6), of: -1, there: false, r: 0, g: 0, b: 0, most: 0, dust: 0, wisp: hash(a, b, d, 5) >= wisps ? null : wispIn(a, b, d) };
+}
+/** Its light, by the air there is now. */
+function litBy(it: Hangs, { n, cells, by }: Air, of: number): void {
+  it.of = of;
+  it.there = false;
+  const gx = Math.round(((it.x + 1) * (n - 1)) / 2);
+  const gy = Math.round(((it.y + 1) * (n - 1)) / 2);
+  const gz = Math.round(((it.z + 1) * (n - 1)) / 2);
+  if (gx < 0 || gy < 0 || gz < 0 || gx >= n || gy >= n || gz >= n) return;
   const o = ((gz * n + gy) * n + gx) * HAS;
   const r = cells[o] * by[0];
   const g = cells[o + 1] * by[1];
-  const bl = cells[o + 2] * by[2];
-  const top = Math.max(r, g, bl);
-  if (top * 0.0035 < 0.0006) return null;
+  const b = cells[o + 2] * by[2];
+  const top = Math.max(r, g, b);
+  if (top * 0.0035 < 0.0006) return;
   const most = (26 + 130 * Math.min(1, Math.sqrt(top * 0.0035) * 3.2)) / top;
-  const all = { x, y, z, r: r * most, g: g * most, b: bl * most, most: top * most, dust: cells[o + 3] * by[3], own: hash(a, b, d, 6) };
-  if (hash(a, b, d, 5) >= wisps) return { ...all, dots: null, wide: 0, spread: 0 };
-  // (A wisp: a streamer of thin gas, dense along its middle and thinning to nothing on every side: dots, no line.)
+  Object.assign(it, { there: true, r: r * most, g: g * most, b: b * most, most: top * most, dust: cells[o + 3] * by[3] });
+}
+/** (A streamer of thin gas, dense along its middle and thinning to nothing on every side: dots, no line.) */
+function wispIn(a: number, b: number, d: number): Wisp {
   let [vx, vy, vz] = [hash(a, b, d, 7) - 0.5, hash(a, b, d, 8) - 0.5, hash(a, b, d, 9) - 0.5];
   const unit = 1 / Math.sqrt(vx * vx + vy * vy + vz * vz + 1e-9);
   [vx, vy, vz] = [vx * unit, vy * unit, vz * unit];
   const flat = 1 / Math.sqrt(vx * vx + vy * vy + 0.09);
   const [mx, my, mz] = [vy * flat, -vx * flat, 0.3 * flat];
   const [long, broad, bow] = [0.03 + 0.05 * hash(a, b, d, 10), 0.0022 + 0.004 * hash(a, b, d, 14), hash(a, b, d, 11) - 0.5];
-  const dots: number[] = [];
-  for (let q = 0; q < GRAINS.dots; q += 1) {
+  // (The farthest a dot can be: half its length along, and across it its breadth both ways and its bow. Some more than any is.)
+  return { dots: new Float32Array(15), made: 0, asked: 0, shape: [a, b, d, vx, vy, vz, mx, my, mz, long, broad, bow], wide: long * broad * 0.16, spread: 0.64 * long + 3.3 * broad };
+}
+/** Makes its dots till there are so many numbers of them, or no more to be tried; says how many there are of those. */
+function dotsOf(it: Wisp, wanted: number): number {
+  if (it.made >= wanted) return wanted;
+  if (it.dots.length < wanted) {
+    const more = new Float32Array(Math.min(3 * GRAINS.dots, Math.max(wanted, 2 * it.dots.length)));
+    more.set(it.dots);
+    it.dots = more;
+  }
+  const [a, b, d, vx, vy, vz, mx, my, mz, long, broad, bow] = it.shape;
+  for (; it.asked < GRAINS.dots && it.made < wanted; it.asked += 1) {
+    const q = it.asked;
     const e = hash(a + q, b, d, 15) - 0.5;
     if (hash(a + q, b, d, 12) > (1 - 4 * e * e) * 0.95) continue;
     const r1 = (hash(a, b + q, d, 16) + hash(a, b, d + q, 17) - 1) * broad * 1.6 + (e * e - 0.08) * 1.6 * bow * long;
     const r2 = (hash(a + q, b, d + q, 19) + hash(a, b + q, d + q, 20) - 1) * broad * 1.6;
-    dots.push(vx * e * long + mx * r1 + (my * vz - mz * vy) * r2, vy * e * long + my * r1 + (mz * vx - mx * vz) * r2, vz * e * long + mz * r1 + (mx * vy - my * vx) * r2);
+    it.dots[it.made] = vx * e * long + mx * r1 + (my * vz - mz * vy) * r2;
+    it.dots[it.made + 1] = vy * e * long + my * r1 + (mz * vx - mx * vz) * r2;
+    it.dots[it.made + 2] = vz * e * long + mz * r1 + (mx * vy - my * vx) * r2;
+    it.made += 3;
   }
-  let spread = 0;
-  for (let q = 0; q < dots.length; q += 3) spread = Math.max(spread, dots[q] ** 2 + dots[q + 1] ** 2 + dots[q + 2] ** 2);
-  return { ...all, dots: Float32Array.from(dots), wide: long * broad * 0.16, spread: Math.sqrt(spread) * 1.001 };
+  return Math.min(wanted, it.made);
 }
 /** (No light is more than full.) */
 const toned = (v: number): number => (v > 255 ? 255 : v | 0);
 /** The grains and wisps near one who stands in a cloud, drawn into the picture itself: light added to what is there. Each fades in and out as it comes and goes. `much`: how far inside; `light`: how bright the cloud is laid. */
 export function grainsIn(pixels: Uint32Array, w: number, h: number, c: From, air: Air, much: number, light: number, ground: number): number {
   const { wide, far } = GRAINS;
-  if (near.air !== air || near.looked > MINDS) {
+  if (near.air !== air) {
     near.air = air;
+    near.airs += 1;
+  }
+  if (near.at.length === 0 || near.looked > MINDS) {
     if (near.at.length === 0) near.at = new Uint16Array(SIDE ** 3);
     else near.at.fill(0);
     near.list = [];
     near.looked = 0;
   }
-  const { at: places, list } = near;
+  const { at: places, list, airs } = near;
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = c;
   const ci = Math.floor(c.x / wide);
   const cj = Math.floor(c.y / wide);
@@ -603,12 +627,14 @@ export function grainsIn(pixels: Uint32Array, w: number, h: number, c: From, air
       if (lift > tall || lift < -tall) continue;
       let place = places[row + i];
       if (place === 0) {
-        const hangs = hangsIn(air, ci + i, cj + j, ck + k);
+        const hangs = hangsIn(ci + i, cj + j, ck + k);
         near.looked += 1;
         places[row + i] = place = hangs === null ? 1 : list.push(hangs) + 1;
       }
       if (place === 1) continue;
       const it = list[place - 2];
+      if (it.of !== airs) litBy(it, air, airs);
+      if (!it.there) continue;
       const px = it.x - c.x;
       const py = it.y - c.y;
       const pz = it.z - c.z;
@@ -620,8 +646,8 @@ export function grainsIn(pixels: Uint32Array, w: number, h: number, c: From, air
       if (bright * it.most < 5) continue;
       count += 1;
       const by = focal / deep;
-      const { dots } = it;
-      if (dots === null) {
+      const { wisp } = it;
+      if (wisp === null) {
         const sx = Math.round(middle + (px * rx + py * ry + pz * rz) * by);
         const sy = Math.round(level - (px * ux + py * uy + pz * uz) * by);
         const two = off < 0.05 ? 2 : 1;
@@ -630,8 +656,9 @@ export function grainsIn(pixels: Uint32Array, w: number, h: number, c: From, air
         continue;
       }
       // (All of it past one side of the screen: more than a quarter of all dots were worked out for nothing.)
-      if (past(px, py, pz, it.spread)) continue;
-      const steps = Math.min(dots.length, 3 * Math.max(5, Math.round(it.wide * by * by)));
+      if (past(px, py, pz, wisp.spread)) continue;
+      const steps = dotsOf(wisp, Math.min(3 * GRAINS.dots, 3 * Math.max(5, Math.round(wisp.wide * by * by))));
+      const { dots } = wisp;
       const dim = bright * 0.42;
       const rb = toned(it.r * dim) | (toned(it.b * dim) << 16);
       const g = toned(it.g * dim) << 8;

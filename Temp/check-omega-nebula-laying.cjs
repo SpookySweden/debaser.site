@@ -10,6 +10,8 @@
 const assert = require('node:assert/strict'), { execFile } = require('node:child_process'), { loader, ROOT } = require('./nebula-body/world.cjs');
 const LAYING = 'nebula/laying.ts', AIR = 'nebula/air.ts', KEPT = 'nebula/kept.ts';
 const PLANTS = {
+  blocks: [LAYING, 'if (held.turned) {', 'if (held.turned && t.w === 0) {'],
+  unlooked: [LAYING, 'lit === null ? 0 : lit.some', '0'],
   silent: [LAYING, 'Uint8Array.from(atob(LAYING)', 'Uint8Array.from(atob(LAYING.slice(4))'],
   stale: [LAYING, 'net.key.every((v, n) => v === asked[n])', 'true'],
   oldlines: [AIR, 'walked.key.every((v, n) => v === asked[n])', 'true'],

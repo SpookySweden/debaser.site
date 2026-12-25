@@ -22,7 +22,8 @@ const [RUN, BAND] = [16, 8];
 type Kernel = {
   readonly memory: WebAssembly.Memory; room(bytes: number): number; begin(): void; says(): number; which(): number; asideX(): number; asideY(): number; bayer(): number;
   wipe(stack: number, w: number, h: number, first: number, every: number): void;
-  depth(w: number, h: number, first: number, every: number, big: number, full: number, n0: number, n1: number, j0: number, j1: number, stack: number, clears: number, dots: number, hows: number, near: number, tw: number, th: number, kw: number, kh: number, have: number, on: number, x: number, y: number): number;
+  depth(w: number, h: number, first: number, every: number, big: number, full: number, n0: number, n1: number, j0: number, j1: number, stack: number, clears: number, dots: number, hows: number, near: number, tw: number, th: number, kw: number, kh: number, have: number, on: number, x: number, y: number, some: number, lits: number): number;
+  blocks(dots: number, w: number, h: number, out: number): void;
   fires(index: number, dots: number, hows: number, k: number, there: number, come: number): void;
   between(stack: number, clears: number, w: number, h: number, first: number, every: number): void;
   mix(a: number, b: number, w: number, i0: number, i1: number, from: number, j1: number, every: number, mine: number): void;
@@ -35,8 +36,8 @@ type Kernel = {
 /** Where every `RUN`th cell of every `BAND`th row reads a tile, each row worked out when it is first asked for, for one place of the camera: after a flight the rows of one picture are gone over in eight goes, and each went through all of it again. */
 type Net = { tile: Tile | null; readonly key: Float64Array; readonly have: Uint8Array; readonly on: number; readonly x: number; readonly y: number };
 /** A tile carried in: its dots (light, and what they hide), and how clear its tones are. */
-type Held = { readonly at: number; readonly dots: Int32Array; readonly hows: Uint8Array };
-type Room = { readonly w: number; readonly h: number; readonly k: Kernel; readonly says: Float64Array; readonly stacks: readonly [number, number]; readonly clears: number; readonly sheet: Int32Array; readonly nets: readonly Net[]; next: number; readonly pool: number; used: number; tiles: WeakMap<Tile, Held>; /** ...and the fine fire of a picture: which dot has a patch, and each depth's own dots. */ fires: WeakMap<Fire, { readonly at: number; readonly dots: readonly number[]; readonly many: number }> };
+type Held = { readonly at: number; readonly dots: Int32Array; readonly hows: Uint8Array; /** Where it has anything at all; and whether some of its dots were made others since that was looked up (`turnInto`). */ readonly some: number; turned: boolean };
+type Room = { readonly w: number; readonly h: number; readonly k: Kernel; readonly says: Float64Array; readonly stacks: readonly [number, number]; readonly clears: number; readonly sheet: Int32Array; readonly nets: readonly Net[]; next: number; readonly pool: number; used: number; tiles: WeakMap<Tile, Held>; /** ...and the fine fire of a picture: which dot has a patch, and each depth's own dots. */ fires: WeakMap<Fire, { readonly at: number; readonly dots: readonly number[]; readonly many: number; readonly some: number }> };
 /** What `kept.ts` scatters its cells by. */
 export type Scatter = { readonly which: Uint8Array; readonly asideX: Int8Array; readonly asideY: Int8Array; readonly bayer: Uint8Array };
 
@@ -91,7 +92,9 @@ export function readyLaying(w: number, h: number, scatter: Scatter): boolean {
   }
   return true;
 }
-const longOf = (t: Tile): number => ((t.w * t.h * 5 + 15) & ~15) + ((t.near.byteLength + 15) & ~15);
+/** (A byte for every four by four dots: where there is anything.) */
+const blocksOf = (w: number, h: number): number => (((w + 3) >> 2) * ((h + 3) >> 2) + 15) & ~15;
+const longOf = (t: Tile): number => ((t.w * t.h * 5 + 15) & ~15) + ((t.near.byteLength + 15) & ~15) + blocksOf(t.w, t.h);
 /** A place in the pool. */
 function placeOf(r: Room, long: number): number {
   if (r.used + long > ROOM) {
@@ -102,8 +105,8 @@ function placeOf(r: Room, long: number): number {
   r.used += long;
   return r.pool + r.used - long;
 }
-const longOfFire = (f: Fire): number => ((f.index.byteLength + 15) & ~15) + f.depths.reduce((sum, d) => sum + ((d.under.length * 5 + 15) & ~15), 0);
-function burning(r: Room, f: Fire): { readonly at: number; readonly dots: readonly number[]; readonly many: number } {
+const longOfFire = (f: Fire): number => ((f.index.byteLength + 15) & ~15) + f.depths.reduce((sum, d) => sum + ((d.under.length * 5 + 15) & ~15), 0) + blocksOf(4 * f.index.length, 4);
+function burning(r: Room, f: Fire, t: Tile): { readonly at: number; readonly dots: readonly number[]; readonly many: number; readonly some: number } {
   const had = r.fires.get(f);
   if (had !== undefined) return had;
   const at = placeOf(r, longOfFire(f));
@@ -121,7 +124,8 @@ function burning(r: Room, f: Fire): { readonly at: number; readonly dots: readon
     next += (all * 5 + 15) & ~15;
     return mine;
   });
-  const its = { at, dots, many: f.depths[0].under.length };
+  r.k.blocks(at, t.w, t.h, next);
+  const its = { at, dots, many: f.depths[0].under.length, some: next };
   r.fires.set(f, its);
   return its;
 }
@@ -139,12 +143,18 @@ function carried(r: Room, t: Tile): Held {
     hows[o] = over[o];
   }
   new Float32Array(buffer, at + ((all * 5 + 15) & ~15), t.near.length).set(t.near);
-  const mine = { at, dots, hows };
+  const some = at + long - blocksOf(t.w, t.h);
+  r.k.blocks(at, t.w, t.h, some);
+  const mine = { at, dots, hows, some, turned: false };
   r.tiles.set(t, mine);
   return mine;
 }
 /** (`kept.ts` `turnInto`: this dot of a tile is another now.) */
-export const turning = (t: Tile): Held | undefined => room?.tiles.get(t);
+export function turning(t: Tile): Held | undefined {
+  const mine = room?.tiles.get(t);
+  if (mine !== undefined) mine.turned = true;
+  return mine;
+}
 
 const KEY = 17;
 const asked = new Float64Array(KEY);
@@ -184,14 +194,18 @@ export function laidByKernel(sheet: Int32Array, w: number, h: number, c: From, o
     d.tiles.forEach((t, depth) => {
       carried(r, t);
       // (The pool may have been emptied for either: the tile, its fire, and the tile once more if that is gone.)
-      const lit = fire === null ? null : burning(r, fire);
+      const lit = fire === null ? null : burning(r, fire, t);
       const held = carried(r, t);
+      if (held.turned) {
+        k.blocks(held.at, t.w, t.h, held.some);
+        held.turned = false;
+      }
       if (fire === null || lit === null) k.fires(0, 0, 0, 0, 0, 0);
       else k.fires(lit.at, lit.dots[depth], lit.dots[depth] + lit.many * 4, fire.k, fire.there, Math.ceil(fire.come));
       const net = netOf(r, t, c, d, full);
       // (In the order `laying.c` names them.)
       says.set([c.x, c.y, c.z, c.fx, c.fy, c.fz, c.rx, c.ry, c.rz, c.ux, c.uy, c.uz, c.focal, c.x - d.x, c.y - d.y, c.z - d.z, t.nx, t.ny, t.nz, t.rx, t.ry, t.rz, t.ux, t.uy, t.uz, t.plane, t.left, t.low, t.wide, t.high]);
-      looked += k.depth(w, h, first, step, how.big, full ? 1 : 0, n0, n1, top, foot, r.stacks[n], r.clears, held.at, held.at + t.w * t.h * 4, held.at + ((t.w * t.h * 5 + 15) & ~15), t.w, t.h, t.kw, t.kh, net.have.byteOffset, net.on, net.x, net.y);
+      looked += k.depth(w, h, first, step, how.big, full ? 1 : 0, n0, n1, top, foot, r.stacks[n], r.clears, held.at, held.at + t.w * t.h * 4, held.at + ((t.w * t.h * 5 + 15) & ~15), t.w, t.h, t.kw, t.kh, net.have.byteOffset, net.on, net.x, net.y, held.some, lit === null ? 0 : lit.some);
     });
     if (between) k.between(r.stacks[n], r.clears, w, h, first, every);
   });

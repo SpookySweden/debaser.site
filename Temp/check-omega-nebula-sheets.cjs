@@ -19,6 +19,8 @@ const PLANTS = {
   block: [AIR, 'const SIDE = 80;', 'const SIDE = 60;'],
   past: [AIR, 'spread * sides[q + 3]', '0.3 * spread * sides[q + 3]'],
   full: [AIR, 'over - (over >>> 8)', 'over'],
+  airless: [AIR, 'if (it.of !== airs) litBy(', 'if (it.of < 0) litBy('],
+  few: [AIR, 'it.asked < GRAINS.dots && it.made < wanted', 'it.asked < 20 && it.made < wanted'],
   minds: [AIR, '    else near.at.fill(0);\n', ''],
 };
 if (process.argv.includes('--plants')) {
@@ -32,7 +34,7 @@ if (process.argv.includes('--plants')) {
   };
   for (let k = 0; k < 2; k += 1) next();
 } else {
-const at = process.argv.indexOf('--plant'), L = loader(ROOT, [[AIR, 'function hangsIn(', 'export function hangsIn('], ...(at < 0 ? [] : [PLANTS[process.argv[at + 1]]])]), of = (n) => L.of(`starfieldplus/nebula/${n}.ts`), K = of('kept'), S = of('sheets'), A = of('air');
+const at = process.argv.indexOf('--plant'), L = loader(ROOT, at < 0 ? [] : [PLANTS[process.argv[at + 1]]]), of = (n) => L.of(`starfieldplus/nebula/${n}.ts`), K = of('kept'), S = of('sheets'), A = of('air');
 let seed = 91;
 const luck = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296, between = (a, b) => a + luck() * (b - a), whole = (a, b) => Math.floor(between(a, b + 1)), pick = (...l) => l[Math.floor(luck() * l.length)];
 function test(name, f) { try { console.log(`ok   ${name}: ${f()}`); } catch (e) { console.log(`RED  ${name}: ${e.message.split('\n')[0]}`); process.exitCode = 1; } }
@@ -101,6 +103,44 @@ test('3 none is lost', () => {
 const unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const airOf = (n, k) => ({ n, cells: Uint16Array.from({ length: n ** 3 * 5 }, (_, o) => (luck() < 0.1 ? 0 : (0.5 + 0.5 * Math.sin(o * 0.0031 * k + (o % 5))) * 65535)), by: Float32Array.from([4e-5, 3e-5, 2e-5, 3e-5, 1.2e-5], (v) => v * k), lamps: [] });
 const smooth = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
+const hash = (a, b, c, k) => { let q = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647) + Math.imul(k, 1274126177)) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
+/** What hangs in a cube, all of it at once, as it was till 2026-12-25. */
+function hangsIn(air, a, b, d) {
+  const { n, cells, by } = air, HAS = 5, [wide, share, wisps, most_] = [0.03, 0.4, 0.4, 130];
+  if (hash(a, b, d, 1) > share) return null;
+  const x = (a + hash(a, b, d, 2)) * wide;
+  const y = (b + hash(a, b, d, 3)) * wide;
+  const z = (d + hash(a, b, d, 4)) * wide;
+  const gx = Math.round(((x + 1) * (n - 1)) / 2);
+  const gy = Math.round(((y + 1) * (n - 1)) / 2);
+  const gz = Math.round(((z + 1) * (n - 1)) / 2);
+  if (gx < 0 || gy < 0 || gz < 0 || gx >= n || gy >= n || gz >= n) return null;
+  const o = ((gz * n + gy) * n + gx) * HAS;
+  const r = cells[o] * by[0];
+  const g = cells[o + 1] * by[1];
+  const bl = cells[o + 2] * by[2];
+  const top = Math.max(r, g, bl);
+  if (top * 0.0035 < 0.0006) return null;
+  const most = (26 + 130 * Math.min(1, Math.sqrt(top * 0.0035) * 3.2)) / top;
+  const all = { x, y, z, r: r * most, g: g * most, b: bl * most, most: top * most, dust: cells[o + 3] * by[3], own: hash(a, b, d, 6) };
+  if (hash(a, b, d, 5) >= wisps) return { ...all, dots: null, wide: 0 };
+  // (A wisp: a streamer of thin gas, dense along its middle and thinning to nothing on every side: dots, no line.)
+  let [vx, vy, vz] = [hash(a, b, d, 7) - 0.5, hash(a, b, d, 8) - 0.5, hash(a, b, d, 9) - 0.5];
+  const unit = 1 / Math.sqrt(vx * vx + vy * vy + vz * vz + 1e-9);
+  [vx, vy, vz] = [vx * unit, vy * unit, vz * unit];
+  const flat = 1 / Math.sqrt(vx * vx + vy * vy + 0.09);
+  const [mx, my, mz] = [vy * flat, -vx * flat, 0.3 * flat];
+  const [long, broad, bow] = [0.03 + 0.05 * hash(a, b, d, 10), 0.0022 + 0.004 * hash(a, b, d, 14), hash(a, b, d, 11) - 0.5];
+  const dots = [];
+  for (let q = 0; q < most_; q += 1) {
+    const e = hash(a + q, b, d, 15) - 0.5;
+    if (hash(a + q, b, d, 12) > (1 - 4 * e * e) * 0.95) continue;
+    const r1 = (hash(a, b + q, d, 16) + hash(a, b, d + q, 17) - 1) * broad * 1.6 + (e * e - 0.08) * 1.6 * bow * long;
+    const r2 = (hash(a + q, b, d + q, 19) + hash(a, b + q, d + q, 20) - 1) * broad * 1.6;
+    dots.push(vx * e * long + mx * r1 + (my * vz - mz * vy) * r2, vy * e * long + my * r1 + (mz * vx - mx * vz) * r2, vz * e * long + mz * r1 + (mx * vy - my * vx) * r2);
+  }
+  return { ...all, dots: Float32Array.from(dots), wide: long * broad * 0.16 };
+}
 /** `grainsIn`, by its plain sums: every cube there is about you, and every dot. */
 function grains(pixels, w, h, c, air, much, ground, known) {
   const [wide, far] = [0.03, 12], reach = wide * far, { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = c, [ci, cj, ck] = [c.x, c.y, c.z].map((v) => Math.floor(v / wide)), half = w / 2 / focal, up = h / 2 / focal;
@@ -112,7 +152,7 @@ function grains(pixels, w, h, c, air, much, ground, known) {
     const [qx, qy, qz] = [(ci + i + 0.5) * wide - c.x, (cj + j + 0.5) * wide - c.y, (ck + k + 0.5) * wide - c.z], ahead = qx * fx + (qy * fy + qz * fz), side = qx * rx + (qy * ry + qz * rz), lift = qx * ux + (qy * uy + qz * uz), room = (ahead + 0.03) * half + 0.05, tall = (ahead + 0.03) * up + 0.05;
     if (ahead < -0.02 || side > room || side < -room || lift > tall || lift < -tall) continue;
     const key = `${ci + i} ${cj + j} ${ck + k}`;
-    if (!known.has(key)) known.set(key, A.hangsIn(air, ci + i, cj + j, ck + k));
+    if (!known.has(key)) known.set(key, hangsIn(air, ci + i, cj + j, ck + k));
     const it = known.get(key);
     if (it === null) continue;
     const [px, py, pz] = [it.x - c.x, it.y - c.y, it.z - c.z], deep = px * fx + py * fy + pz * fz, off = Math.sqrt(px * px + py * py + pz * pz);

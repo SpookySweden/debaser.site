@@ -201,6 +201,24 @@ static inline int patches(int x, int y, int sx, int sy, int many, int i0, int *o
   }
   return any;
 }
+/*
+ * WHERE THERE IS ANYTHING AT ALL: for every four by four dots whether any of them is lit or hides (and the same of the fine fire's patches). From outside most of a picture's depths is empty sky (55 to 87 in 100 of it), and each of its runs was gone through like any other.
+ */
+EX(blocks) void blocks(const u32 *d, int w, int h, u8 *out) {
+  const int across = (w + 3) >> 2;
+  for (int y = 0; y < h; y += 4, out += across) for (int b = 0; b < across; b++) {
+    u32 any = 0; for (int q = y; q < y + 4 && q < h; q++) for (int x = b * 4; x < b * 4 + 4 && x < w; x++) any |= d[q * w + x];
+    out[b] = any != 0;
+  }
+}
+static const u8 *some, *lits;
+static inline int bound(f64 v, int most) { return v < 0 ? 0 : v > most ? most : (int)v; }
+/* (all a run can read: the dot it is on and the next, half a dot aside at the most, and past the rim the last two there are) */
+static inline int bare(f64 x0, f64 y0, f64 x1, f64 y1) {
+  const int l = bound((x0 < x1 ? x0 : x1) - 0.6, tw - 2) >> 2, r = bound((x0 < x1 ? x1 : x0) + 1.6, tw - 1) >> 2, b = bound((y0 < y1 ? y0 : y1) - 0.6, th - 2) >> 2, t = bound((y0 < y1 ? y1 : y0) + 1.6, th - 1) >> 2, across = (tw + 3) >> 2;
+  for (int q = b; q <= t; q++) for (int p = l; p <= r; p++) if (some[q * across + p] | (lits ? lits[q * across + p] : 0)) return 0;
+  return 1;
+}
 /* one short run (`stackRun`) */
 static void run(int i0, int i1, f64 x0, f64 y0, f64 px, f64 py, int j, int big) {
   int x = whole(x0 * FINE), y = whole(y0 * FINE);
@@ -237,8 +255,8 @@ static void run(int i0, int i1, f64 x0, f64 y0, f64 px, f64 py, int j, int big) 
   else cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, blur > 60, 0, 0);
 }
 /* one depth over what is on the stack (`layDepth`). The net: `have` a row, `on`, `nx`, `ny` a place */
-EX(depth) int depth(int w, int h, int first, int every, int big, int full_, int n0, int n1, int j0, int j1, u32 *stack_, u8 *clears_, const u32 *dots_, const u8 *hows_, const f32 *near, int tw_, int th_, int kw_, int kh_, u8 *have, u8 *on, f64 *nx, f64 *ny) {
-  W = w; full = full_; stack = stack_; clears = clears_; dots = dots_; hows = hows_; near_ = near; tw = tw_; th = th_; kw = kw_; kh = kh_;
+EX(depth) int depth(int w, int h, int first, int every, int big, int full_, int n0, int n1, int j0, int j1, u32 *stack_, u8 *clears_, const u32 *dots_, const u8 *hows_, const f32 *near, int tw_, int th_, int kw_, int kh_, u8 *have, u8 *on, f64 *nx, f64 *ny, const u8 *some_, const u8 *lits_) {
+  some = some_; lits = lits_; W = w; full = full_; stack = stack_; clears = clears_; dots = dots_; hows = hows_; near_ = near; tw = tw_; th = th_; kw = kw_; kh = kh_;
   const int across = (w + RUN - 1) / RUN + 1; const f64 hw = w / 2.0, hh = h / 2.0; int looked = 0, j = first;
   if (j < j0) j += (j0 - first + every - 1) / every * every;
   for (; j <= j1; j += every) {
@@ -252,7 +270,7 @@ EX(depth) int depth(int w, int h, int first, int every, int big, int full_, int 
       if (many == 0) continue;
       if (many == 4) {
         const int on_ = ends == n; const f64 x0 = on_ ? xe : nx[p] + (nx[o] - nx[p]) * down, y0 = on_ ? ye : ny[p] + (ny[o] - ny[p]) * down, x1 = nx[p + 1] + (nx[o + 1] - nx[p + 1]) * down, y1 = ny[p + 1] + (ny[o + 1] - ny[p + 1]) * down;
-        looked += stop - start; run(start, stop, x0, y0, (x1 - x0) / RUN, (y1 - y0) / RUN, j, big); ends = n + 1; xe = x1; ye = y1;
+        looked += stop - start; if (!bare(x0, y0, x1, y1)) run(start, stop, x0, y0, (x1 - x0) / RUN, (y1 - y0) / RUN, j, big); ends = n + 1; xe = x1; ye = y1;
         continue;
       }
       int i = start, k0 = placed(i + 0.5 - hw, b); f64 x0 = putX, y0 = putY;
