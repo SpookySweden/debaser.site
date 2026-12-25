@@ -312,7 +312,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     if (source !== files) source?.end();
     on = w; ready = false; since = 0; come = 0; fence = null; ground = NaN; steered = w === prepared && steered;
     source = w === prepared ? files : new Files(); if (source !== null && source !== files) source.grow({ made: w }, null);
-    const made = new Round(source as Files, look); made.background = true;
+    const made = new Round(source as Files, look);
     if (boot !== null && source !== null) made.helpers = new LandHelpers(source, boot.startLand);
     if (w === prepared) waiting = things;
     return made;
@@ -428,7 +428,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (c.lhAim !== aimed) { if (steered) aimAt(c, place); } else if (steered && c.idle === 0 && Math.hypot(c.gAim[0] - back(Q, place.at)[0], c.gAim[1] - back(Q, place.at)[1], c.gAim[2] - back(Q, place.at)[2]) > 1e-12) steered = false;
       // (How low the hand has asked to be is kept, and gone to as the land comes in.)
       if (c.lhAim !== aimed) asked = c.lhAim > aimed ? c.lhAim : asked + c.lhAim - aimed;
-      const finest = Math.min(source?.finest(turned(on === prepared ? Q : SAME, c.g[0], c.g[1], c.g[2])) ?? 0, round?.closeReady === false ? 7 : 8), /* (while the card still translates what the ground close by is made with, no lower than the ground before it is good for) */ least = finest >= 8 ? c.floor : Math.max(c.floor, (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS);
+      const finest = Math.min(source?.finest(turned(on === prepared ? Q : SAME, c.g[0], c.g[1], c.g[2])) ?? 0, round === null || !round.closeReady ? 7 : 8), /* (while the card still translates what the ground close by is made with, no lower than the ground before it is good for) */ least = finest >= 8 ? c.floor : Math.max(c.floor, (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS);
       asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least));
       // (No drift by itself down here, and a key on foot is a step, not a leap.)
       c.idle = Math.min(c.idle, 1);

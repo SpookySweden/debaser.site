@@ -64,8 +64,6 @@ export class Shade {
   }
   lost(): void { this.card = null; this.near.lost(); this.middle.lost(); this.far.lost(); this.first?.lost(); this.roof.lost(); }
   /** The sheet of what stands over each place, told while one is still far off. */
-  /** The land's shade asks the card for its programs in the background, from now on (`round.background`). */
-  ask(gl: WebGL2RenderingContext): void { if (this.first === null) { this.far.background = true; return; } this.first.background = true; this.first.early(gl); }
   early(): boolean { return this.roof.early(); }
   /** Somebody dug, heaped or felled there. */
   /** The land close by lies still again. */

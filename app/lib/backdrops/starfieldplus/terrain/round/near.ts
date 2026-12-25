@@ -6,7 +6,7 @@
 import { BALLS, CallUp, cutTiles, LEAVES, margin, PEBBLES, SLOTS, TUFTS, TWIGS, WOOD, type Cut, type Lot, type Rung, type Sight } from './call-up';
 import { BALL, BLADES, LEAF, NEAR_PROGRAMS } from './near-words';
 import type { Far } from './far';
-import { done, opened, sayer, told, type Program } from './programs';
+import { linked, told, type Program } from './programs';
 import { FEW, Shade, places, thrownBack, type Drawn, type Way } from './shade';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look, Source } from './round';
@@ -77,24 +77,24 @@ export class Near {
   private ask(gl: WebGL2RenderingContext, most: number): void {
     if (this.askedOf !== gl) { this.askedOf = gl; this.asked.clear(); } let n = 0;
     for (const [name, [v, f]] of Object.entries(NEAR_PROGRAMS)) {
-      if (this.asked.has(name)) continue; if (n >= most) return; n += 1; this.asked.set(name, told(gl, v, f));
+      if (this.asked.has(name)) continue; if (n >= most) return; n += 1; this.asked.set(name, linked(gl, v, f));
     }
   }
   /** ALL MADE READY while one is still far off, a little each picture: one program asked for, then (where the card can say so without being waited for, when it says all are done) the rows and shapes handed over. */
   private early(gl: WebGL2RenderingContext): void {
-    if (this.background && !gl.isContextLost()) this.shade?.ask(gl);
     if (this.card !== null || gl.isContextLost()) return; const all = Object.keys(NEAR_PROGRAMS).length; if (this.askedOf !== gl || this.asked.size < all) { this.ask(gl, 1); return; }
-    for (const p of this.asked.values()) if (!done(gl, p)) return; if (sayer(gl) === null && (this.waited += 1) < 60) return; this.start(gl);
+    if (gl.getExtension('KHR_parallel_shader_compile') === null && (this.waited += 1) < 60) return; if (this.begun(gl)) this.start(gl);
+  }
+  /** All asked for, and done, as far as the card can say (`programs.ts`). False: there is nothing near to draw yet, and nobody waits for it. */
+  private begun(gl: WebGL2RenderingContext): boolean {
+    if (this.card !== null && this.card.gl === gl) return true; this.ask(gl, 99); const can = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null; if (can === null) return true;
+    for (const p of this.asked.values()) if (gl.getProgramParameter(p, can.COMPLETION_STATUS_KHR) !== true) return false; return true;
   }
   private waited = 0;
-  /** (As `round.background`: whoever is near before the card is ready sees the bare land until it is.) */
-  background = false;
   private start(gl: WebGL2RenderingContext): NonNullable<Near['card']> {
     if (this.card !== null && this.card.gl === gl) return this.card;
     this.ask(gl, 99); const P: Record<string, Program> = {};
-    for (const [name, p] of this.asked) {
-      P[name] = opened(gl, name, p);
-    }
+    for (const [name, p] of this.asked) P[name] = told(gl, p, `near ${name}`);
     const buffer = (target: number, data: ArrayBuffer | ArrayBufferView): WebGLBuffer => { const b = gl.createBuffer() as WebGLBuffer; gl.bindBuffer(target, b); gl.bufferData(target, data as ArrayBuffer, gl.STATIC_DRAW); return b; }, vao = (f: () => void): WebGLVertexArrayObject => { const v = gl.createVertexArray() as WebGLVertexArrayObject; gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; };
     const list = this.call.begin(gl), each = (): void => { gl.bindBuffer(gl.ARRAY_BUFFER, list); gl.enableVertexAttribArray(1); gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0); gl.vertexAttribDivisor(1, 1); };
     const stones = vao(() => { buffer(gl.ARRAY_BUFFER, BALL.corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BALL.index); }), blades = vao(() => { each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BLADES.index); }), plain = vao(each), leaves = vao(() => { each(); buffer(gl.ELEMENT_ARRAY_BUFFER, LEAF); }); let faces: WebGLBuffer | null = null; const face = vao(() => { if (this.things.water === undefined) return; faces = buffer(gl.ARRAY_BUFFER, this.things.water.body); for (const [k, n, from] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, gl.FLOAT, false, 40, from); } const { parts } = this.things.water, I = new Uint32Array(parts.reduce((n, p) => n + p[1] * 36, 0)); let i = 0; for (const [first, steps] of parts) for (let q = 0; q < steps; q += 1) for (let m = 0; m < 6; m += 1) { const a = first + q * 7 + m; for (const v of [a, a + 1, a + 7, a + 1, a + 8, a + 7]) I[i++] = v; } buffer(gl.ELEMENT_ARRAY_BUFFER, I); });
@@ -203,14 +203,14 @@ export class Near {
     const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) { this.warm(); this.early(gl); return false; }
     // (The frame is level where one landed; the ball bends away under it, which the card takes off again thing by thing.)
     E[2] = re - RADIUS; this.eyeHere = E; this.hand?.ages();
-    if (this.background && this.card === null) { this.early(gl); if (this.card === null) return false; } this.start(gl); this.here = this.told.near = true; const px = 1 / eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), s = this.sight, g = this.rung; s.ex = E[0]; s.ey = E[1]; s.ez = E[2]; s.px = px;
+    if (!this.begun(gl)) return false; this.start(gl); this.here = this.told.near = true; const px = 1 / eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), s = this.sight, g = this.rung; s.ex = E[0]; s.ey = E[1]; s.ez = E[2]; s.px = px;
     // THE BUDGET: fewer things, all alike, while there are too many; and back again slowly.
     const was = Math.min(this.most, this.fine), costs = (fine: number): number => { s.fine = fine; s.pebbles = this.pebbles; g.full = RUNG.full * fine; g.last = RUNG.last * Math.min(1.35, 0.5 + 0.5 * fine); g.leaf = RUNG.leaf / (fine * fine); this.sides(eye, R, D, A, margin(g.leaf)); return (this.costs = this.pick(E, false, px, fine, this.lots)); };
     this.fine = Math.min(this.most, was * 1.01); if (costs(this.fine) > this.budget.faces) { this.fine = was; for (let t = 0; t < 60 && costs(this.fine) > this.budget.faces; t += 1) this.fine *= 0.97; }
     this.told.fine = this.fine;
     const S = this.sun, to = this.into(look.sun), hl = Math.hypot(to[0], to[1]) || 1e-6; S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl];
     const floor = Math.max(this.parts[0]?.lo ?? 0, this.things.water?.level !== undefined ? Math.min(E[2] - 1, this.things.water.level) : E[2] - 40); S.one = 0; if (!this.shadows || this.land === null) { if (this.shade !== null) this.shade.on = false; return true; }
-    const shade = this.shaded(this.land); if (this.background) shade.ask(gl); shade.on = true; const px_ = px; if (this.hand !== null) { for (const [x, y, r, what] of this.hand.moved) shade.change(x, y, r, what); this.hand.moved.length = 0; } // (What is dug, and what falls, has its shadow in the same picture.)
+    const shade = this.shaded(this.land); shade.on = true; const px_ = px; if (this.hand !== null) { for (const [x, y, r, what] of this.hand.moved) shade.change(x, y, r, what); this.hand.moved.length = 0; } // (What is dug, and what falls, has its shadow in the same picture.)
     shade.prepare(gl, eye, E, A, floor, to, look.sun, (way) => { this.aim(way); const near = this.throwers(E, px_); s.sun.middle = way.middle; s.sun.su = way.su; s.sun.sv = way.sv; s.sun.to = way.to; s.sun.wide = way.wide; s.sun.deep = way.deep; return this.call.list(s, g, near.all, near.n, true); },
       (list, way, size, middle) => { const was = this.told.shade; this.aim(way); this.go(gl, eye, look, way, list, size, middle ? FEW : 0); return this.told.shade - was; }, this.cast);
     S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl]; S.one = 0; this.told.drewShade = shade.told.near || shade.told.middle;

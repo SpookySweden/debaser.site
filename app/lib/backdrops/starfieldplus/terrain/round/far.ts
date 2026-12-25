@@ -100,18 +100,15 @@ export class Far {
   /** Somebody dug or heaped close by: the finest net is read anew, and told in the next picture. */
   dug(): void { this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
   private fell = false;
-  lost(): void { this.card = null; this.asked = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
+  lost(): void { this.card = null; this.made = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
 
-  /** (As `round.background`: no shade of the land's until the card is ready for it.) */
-  background = false;
-  private asked: { gl: WebGL2RenderingContext; all: Programs } | null = null;
-  private programs(gl: WebGL2RenderingContext): Programs { if (this.asked === null || this.asked.gl !== gl) { this.asked = { gl, all: new Programs(gl, { walk: [FULLV, WALKF], put: [PUTV, PUTF], sky: [FULLV, OPENF] }) }; this.asked.all.want(['walk', 'put', 'sky']); } return this.asked.all; }
-  /** Told early, while one is still high up; true once they are there. */
-  early(gl: WebGL2RenderingContext): boolean { const all = this.programs(gl); all.look(false); return all.has(['walk', 'put', 'sky']); }
+  /** Its three programs, made in the background (`programs.ts`). False: not done yet, and there is no such shade until they are. */
+  private made: Programs | null = null;
+  private awake(gl: WebGL2RenderingContext): boolean { if (this.made === null || this.made.gl !== gl) this.made = new Programs(gl, 'far', [['put', [PUTV, PUTF]], ['walk', [FULLV, WALKF]], ['sky', [FULLV, OPENF]]]); return this.made.look(); }
   private start(gl: WebGL2RenderingContext): Card {
     if (this.card !== null && this.card.gl === gl) return this.card; if (this.card !== null) this.lost(); gl.getExtension('EXT_color_buffer_float');
     const T2 = gl.TEXTURE_2D, TA = gl.TEXTURE_2D_ARRAY, tex = (target: number, format: number, size: number, layers: number, filter: number): WebGLTexture => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(target, t); if (layers > 0) gl.texStorage3D(target, 1, format, size, size, layers); else gl.texStorage2D(target, 1, format, size, size); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(target, k, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(target, k, gl.CLAMP_TO_EDGE); return t; }, frame = (t: WebGLTexture): WebGLFramebuffer => { const f = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, t, 0); return f; };
-    gl.activeTexture(gl.TEXTURE0); const all = this.programs(gl); all.look(true); const { put: { p: put }, walk: { p: walk }, sky: { p: sky } } = all.P, at: Card['at'] = {}; for (const [p, names] of [[put, ['uNet', 'uH', 'uBase', 'uC', 'uWhere', 'uBare']], [walk, ['uFrom', 'uMore', 'uOpen', 'uGo', 'uOn', 'uHow', 'uWood', 'uAside', 'uWoods', 'uMet', 'uTeeth']], [sky, ['uWay']]] as const) for (const n of names) at[n] = gl.getUniformLocation(p, n);
+    gl.activeTexture(gl.TEXTURE0); const made = this.made as Programs, put = made.done.put.p, walk = made.done.walk.p, sky = made.done.sky.p, at: Card['at'] = {}; for (const [p, names] of [[put, ['uNet', 'uH', 'uBase', 'uC', 'uWhere', 'uBare']], [walk, ['uFrom', 'uMore', 'uOpen', 'uGo', 'uOn', 'uHow', 'uWood', 'uAside', 'uWoods', 'uMet', 'uTeeth']], [sky, ['uWay']]] as const) for (const n of names) at[n] = gl.getUniformLocation(p, n);
     const quad = gl.createVertexArray() as WebGLVertexArrayObject, corners = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     const heights = NETS.map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), open = NETS.map(() => tex(T2, gl.R8, N, 0, gl.LINEAR)), work = [0, 1].map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), out = tex(TA, gl.RGBA16F, N, NETS.length * 3, gl.LINEAR), h = tex(T2, gl.R32F, SIDE, 0, gl.NEAREST), wood = tex(T2, gl.R8UI, SIDE, 0, gl.NEAREST);
     this.nets = NETS.map(() => ({ x: 0, y: 0, heights: null, name: '', asked: false })); return (this.card = { gl, put, walk, sky, at, h, c: wood, quad, corners, none: gl.createVertexArray() as WebGLVertexArrayObject, heights, hf: heights.map(frame), open, ff: open.map(frame), work, wf: work.map(frame), out, of: gl.createFramebuffer() as WebGLFramebuffer });
@@ -166,8 +163,7 @@ export class Far {
   /** One picture's share. `at`: the eye, metres from the world's middle; `light`: toward the sun, in the ball's ways. `up`: metres over the ground; `tall`: how many times too tall the land is drawn. `whole`: if nothing is told yet, all of it now.
    * (From high up the land is drawn too tall, and its shade is that of tall land: so the sun is told lower by as much, and the heights stay the true ones.) */
   prepare(gl: WebGL2RenderingContext, at: Three, light: Three, up: number, tall: number, whole = false): void {
-    if (this.background && this.card === null && !gl.isContextLost() && !this.early(gl)) return;
-    this.strength = farStrength(up); this.tall = tall; this.light = [light[0], light[1], light[2]]; if (this.strength <= 0) return; this.from = [at[0], at[1], at[2]]; this.told.passes = 0; this.told.squares = 0; if (gl.isContextLost()) return; const c = this.start(gl), g = this.stand(at); if (g === null) return;
+    this.strength = farStrength(up); this.tall = tall; this.light = [light[0], light[1], light[2]]; if (this.strength <= 0) return; this.from = [at[0], at[1], at[2]]; this.told.passes = 0; this.told.squares = 0; if (gl.isContextLost()) return; if (!this.awake(gl)) return; const c = this.start(gl), g = this.stand(at); if (g === null) return;
     if (g !== this.frame) { this.frame = g; this.job = null; this.looked = 99; for (const n of this.nets) { n.heights = null; n.name = ''; } }
     const x = dot(at, g.F[0]), y = dot(at, g.F[1]), sun = lower([dot(light, g.F[0]), dot(light, g.F[1]), dot(light, g.F[2])], tall); this.opening.step(this.get, at, light, this.dt, up, tall); if (sun[2] < -0.06) return;
     // (`anew`: what is shown stands in another frame, or nothing is shown: all of it is told. A finer net whose land hasn't come is left out until it has.)

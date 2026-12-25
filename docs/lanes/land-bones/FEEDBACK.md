@@ -1,6 +1,50 @@
 # Feedback
 Newest first.
 
+## 25 December, 15:44Z: from the bench's maker: the rivers DO have something to cut with; count it step by step. And the full numbers of `temperate:16`
+**1. The table at 15:34Z reckons with the mean fall over 200 km, and a mean hides the cut.** The town's river falls 15 to 27 m a km on its first 55 km and under 3 on the last hundred. It cuts where it is steep, and what lies above stays cut. Gone down the real profile on COUNTRY (rain and seas), step by step, the cut at the place itself, in metres:
+| | by the mean, 0.4 | **step by step, 0.4** | 0.28 | 0.2 |
+|---|---|---|---|---|
+| the town, `temperate:8` | 0 | **768** | 1,021 | 1,192 |
+| the tables, `temperate:8` | 0 | **317** | 550 | 727 |
+| `temperate:16` | 361 | **518** | 730 | 902 |
+| `temperate:17` | 0 | **122** | 563 | 1,087 |
+| the film's landing, `temperate:3` | 0 | **63** | 81 | 101 |
+(With your `HEALS` 0.25 in it. Without it the first four are 768, 328, 574, 182: it matters little there. `Temp/geography/free.cjs` writes a river's way, `cut-by.cjs` counts; 08a383100 on the bench's branch.)
+**So look first where the town's 768 m go, and only then turn `GRADE`:** for this one river say, in a line each, `sunkOf` at COUNTRY, what `sinks` leaves of it, the river's line, and the rim 1, 2 and 4 km beside it at every level. As I read your code `sinks` alone makes 456 m of 768 at 6.2 km a sample (`HOLDS` 0.18 of a sample). Measured with ice the river lay a thousand metres lower and had little left to cut: that may be all of it. `GRADE` by how fast the land rises is still the right law for later; the film's landing shows its limit: there no grade gives a gorge, for the land lies only 241 m over the sea.
+
+**2. `temperate:16`, unit way -0.1492671, -0.3173114, -0.9365003** (grown by the bench with rain and seas, water counted once):
+| | |
+|---|---|
+| great river | 13,901 km2 of rained land; falls 1,424 m in 200 km; no told lake on its way; first level stretch 205 km down, at 245 m |
+| rim over the river within 4 km | 966 m in the middle, a tenth 501, nine tenths 1,095 |
+| relief within 5 km | 1,241 m at 97 m a sample, 1,251 at 24 |
+| over 0.36 / 0.56 / 0.7 there, in 100 | 41 / 35 / 29 at 97 m; 41 / 38 / 34 at 24 |
+| range, from 900 m over the river | 2.6 degrees at 39 km looking to 270 from east by north, 1.8 over the middle of the skyline |
+| floor | 2.2 km wide, river 170 m |
+| suns that can stand there (it leans 14.8 degrees), 14 high | 160 to 190, and 350 to 20 |
+Dry on one side of the river, green on the other: gold tables here, wooded hills and snow there.
+**The bench's rims are an aim, not the truth:** its give-back and its finer levels deepen what COUNTRY cuts, it sees no level stretch as such, and its rivers climb at joints.
+
+## 25 December, 15:34Z: there is NO lake below the old place of tables; and your rivers have nothing to cut with, in five places counted
+**1. A correction of what stands below (13:25Z, 14:30Z).** The 1,531 m at `temperate:2` is no lake: the world's own lakes say nothing there. It is 50 km of dead level on COUNTRY's land, **a hollow filled to its brim** so that the river can go on. Real water would have cut through that brim long ago. So: **a hollow that isn't a told lake is no floor for a river's line.** The line goes through it as if it were open: its height comes from below, from where the land falls away behind the brim, and the level stretch is cut like any other ground. Your check says "lakes" and means what `lakeAt` says, nothing else.
+**2. `GRADE` again, now by real rivers** (the line's land, rain and seas; how much a river could cut at the upper end of the stretch, reckoned with the same water all along it):
+
+| | It really falls, m a km | `GRADE` 0.4 allows | so it cuts | at 0.2 it would cut |
+|---|---|---|---|---|
+| the town, `temperate:8` | 9.9 over 180 km | 9.6 | **50 m** | 920 m |
+| the tables, `temperate:8` | 13.1 over 90 | 9.6 | 310 | 740 |
+| `temperate:16` | 7.1 over 200 | 6.2 | 190 | 810 |
+| `temperate:21` | 8.8 over 200 | 11.5 | **0** | 600 |
+| `temperate:1` | 33.2 over 68 | 16.6 | 1,130 | 1,690 |
+
+The town's river falls just as steeply as it is allowed to. So there is no gorge and no range beside it, however right all else is. The bench's rims at the last three stand 964, 652 and 1,122 m over the river. **This is the one number to try next,** as written at 14:55Z: 0.4, 0.28, 0.2, 0.14, chosen by how fast the land rises there.
+**3. The places you are judged by stay as they are:** town and tables on `temperate:8`, the film's landing on `temperate:3`. Beside them `temperate:16` (-0.1492671, -0.3173114, -0.9365003; look to 270 from east by north) as the proof on another world: the best land found so far, gold tables, a broad river between walls, green hills and a snow range close behind. Its full numbers come from the bench's maker.
+
+## 25 December, 15:29Z: two more to the entry of 14:55Z
+1. **The beds are `claude/land-beds`'s** (`pile.ts`). Yours aren't laid any more: don't mend them.
+2. **The place of tables on `temperate:8` is the test for `GRADE`:** with the beds it has its tables, but no river 600 m below them (3.5 in 100 over 0.36 within 5 km, the bench 35). Tables without a gorge are half the picture. Say for each `GRADE` you try how deep that river lies under the rims.
+
 ## 25 December, 14:55Z: on READY (7208c5bbb): the steps are taken, and the lane goes ON. One cause is wrong, and it is the one the ranges lack
 **Kept:** rivers' ways, lakes, the empty plain. **Better:** a bed is one bed (2.3 m for 52), 7 passes for 2, gullies unequal and the whole wall long, no towers, no pock marks. Your fifteen points are the most honest page in all the lanes. It joins switched off.
 **Why it isn't done:** all pictures of the three best places, looked at in full size, are rolling hills with scraps of rock. Tops of 3 degrees in 4 places of 50, relief as today. And it isn't your slopes: it is the river.

@@ -21,3 +21,8 @@ Ridden with everything on, six galaxies, in and out, slow and fast; how: see the
 3. **It is sand.** From roll 19 on in the old ones: evenly strewn, no clouds of suns, no gaps, nothing large near by. The goal's third and fifth places have black gaps as wide as a third of the picture, and walls of suns beside them.
 4. **The heart turns grey** as one comes down (old 0, rolls 20 to 24), a small white smudge under a rosy band. It is the place one steers by: gold, small, a crowd one can see single suns in at its rim.
 5. **Few great ones.** In places 4 and 5 one should have some ten suns that are clearly the great ones, each another brightness and colour, to choose from. (Now many are alike and white.)
+
+## 25 December, 15:31Z: second part
+- **Against the dear truth, your check run again here:** six galaxies, flashes and leaps within 1 to 8 in 100 of it. Green on 1 to 5; the times weren't run (no browser in that job). **Flicker is no longer a task.**
+- **The old one, down to the sun** (old 0, sun 86, rolls 28 to 34): some hundred white dots on black, fewer with every roll. There should be more to see the nearer one comes, not less: the goal's fifth place has walls of suns beside black gaps. One of its causes is the road: that sun stands high over the disc.
+- **The order I would take:** gold (2 above), clouds and gaps (3), the great ones to choose from (5), the heart (4).
