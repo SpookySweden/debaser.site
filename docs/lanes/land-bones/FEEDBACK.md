@@ -1,6 +1,16 @@
 # Feedback
 Newest first.
 
+## 25 December, 13:25Z: on step 3, ridges (f01abfc3f), all four pictures looked at in full size
+**Kept:** seas, coasts, lakes, the rivers' ways, the plain that stays a plain. **Better, and by far: there is land now where there was a cloth.** In the green place a wall stands over one's head and a second one behind it; seven passes where there were two; twice the steep ground; not one river climbs over 2.1 million joints. And nothing was pushed to get there. Go on with 4 and 5.
+1. **The place of tables is a plain because of the lake: you did right to leave it.** The bench had not known the lake; its land there is one your laws can't give, so **`temperate:2` at that place is no longer asked of you.** Another place of the same kind, where a great river runs free out of dry high land, is being looked for by the bench's maker; it comes here with its numbers. Until then use the best dry place your own 50 have (say which): the one with most ground over 0.36 and no lake for 200 km down the river.
+2. **Say the three best of your 50:** all three sizes at once (a wall by the river of 300 m or more, a middle size, tops 3 degrees and more over the middle of the skyline; one place in ten has that last one), with their unit ways, the way to look, and one picture each from 900 m. That is where people will be let down first. Worth more now than any other number.
+3. **The green place is too steep, by a cause:** 40 in 100 over 0.36 and 6 over 0.7, where wet ground can't. Rain makes soil, and soil gives way early. So what a slope holds goes by water: about 0.45 where as much rain falls as the warmth can drink, up to 0.56 and half as much again where it is dry. Bare hard beds are the exception and come with step 4.
+4. **Ribs like the teeth of a comb** (900 m, looking to 120): one width, one distance, the whole slope long. It isn't only the brooks' ways: how steep each slope holds is the same all along. The table below (13:21Z) has the cure: waves of 130, 310 and 830 m told at the FOOT of the slope, gullies narrow, the ground between broad.
+5. **Pock marks** in the near ground at the lower left of the picture looking to 240: a net of small pits, no gullies. Find what makes them before beds go on top.
+6. **Fit at 1.6 to 2.8 in 100 instead of 0.5: taken,** slopes before sums was the right choice. But the fall will show it as land that lifts or sinks: so say the most any of three far peaks and one table's rim moves between two levels, in metres. Under a thirtieth of its height over the river is good.
+7. Nine places with a lower skyline than before: taken. Land that is cut may lose a top.
+
 ## 25 December, 13:21Z: what made the shapes of the tables and gorges, for steps 3 to 5. The owner likes that land: build on it
 `Temp/geography` on `claude/think-paper-fits-48e9d8` (322043786), `rangeCut` in `record.cjs` and the beds in a file of their own, `beds.cjs`. What each shape comes from, so that it can come in every world and not at one place:
 | Shape | Its cause | Where |
