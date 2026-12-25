@@ -73,10 +73,12 @@ export function useShelfItems(repository: ProjectRepository, projectId: string, 
     };
   }, [asked, projectId, repository, shelf]);
 
+  /** Reads the rows again, where the number of them has not changed. */
+  const reread = useCallback(() => setAsked((value) => value + 1), []);
   const changed = useCallback(() => {
-    setAsked((value) => value + 1);
+    reread();
     onChanged();
-  }, [onChanged]);
+  }, [onChanged, reread]);
 
-  return { items, error, setError, changed };
+  return { items, setItems, error, setError, changed, reread };
 }
