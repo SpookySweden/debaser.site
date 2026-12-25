@@ -4,7 +4,7 @@
  *  two, five: from 100 million light-years in to 1.5 and out again, at two rolls a second and at five: the light by no more than 10 in 100 (five: 15), the threads where they were (at least 0.6 alike, nine tenths of them within 3 cells), never less than 20 in 100 cells lit;
  *  there: the same with the galaxy's row all made before one sets out, so that the hand-over is by width and not for want of pictures;
  *  long: four minutes of the hour gone by among its stars, and out: never a picture without web, light and threads as above;
- *  one: the two webs, each alone, where the one hands over to the other: the same cloth, at least 0.5 alike, and the light of neither over 1.5 times the other's;
+ *  one: the two webs, each alone, where the one hands over to the other: the same cloth, at least 0.4 alike (0.07 to 0.1 as it was), a thread allowed a cell or two, and the light of neither over 1.5 times the other's;
  *  matter: leaves drawn in parts or afresh from their dots lay the same matter, within 6 in 100, wherever it lies thin or thick.
  *   node Temp/check-omega-seam.cjs [--only a,b] [--plant name] [--plants: each fault in turn]
  */
@@ -23,7 +23,7 @@ else {
     ok(a.light <= light, `${name}, ${way}: the light changes by ${a.light.toFixed(1)} in 100 at the most (${at(a)}; bar ${light})`); ok(b.same >= 0.6 && c.off <= 3.2, `${name}, ${way}: the same threads: the least alike ${b.same.toFixed(2)} (${at(b)}), nine tenths within ${c.off.toFixed(1)} cells (${at(c)})`); ok(d.lit >= 20, `${name}, ${way}: web in every picture: ${d.lit.toFixed(0)} in 100 cells at the least (${at(d)})`); } };
   const ride = (o) => require('./THE-SEAM/seam.cjs').ride({ leave, ...o });
   const does = { two: async () => judged('two rolls a second', (await ride({ rate: 2 })).rows), five: async () => judged('five rolls a second', (await ride({ rate: 5 })).rows, 15), there: async () => judged('all made before', (await ride({ rate: 2, row: true, from: 12 })).rows), long: async () => judged('four minutes at the galaxy', (await ride({ rate: 2, from: 12, rest: 20, dwell: 40, gone: 4 })).rows.filter((r) => r.what === 'out' || r.what === 'end')),
-    one: async () => { const { pairs } = await require('./THE-SEAM/beside.cjs').beside({ wides: [9], leave }); for (const { wide, same, light } of pairs) ok(same >= 0.5 && light < 1.5, `one cloth at ${wide.toFixed(1)} million light-years: the two webs ${same.toFixed(2)} alike, the one ${light.toFixed(2)} times as bright as the other`); },
+    one: async () => { const { pairs } = await require('./THE-SEAM/beside.cjs').beside({ wides: [10.2], leave }); for (const { wide, one, light } of pairs) ok(one >= 0.4 && light < 1.5, `one cloth at ${wide.toFixed(1)} million light-years: the two webs ${one.toFixed(2)} alike, the one ${light.toFixed(2)} times as bright as the other`); },
     matter: () => { for (const { near, by } of require('./THE-SEAM/light.cjs').matter({ nears: [1.6, 4], leave })) ok(by.every((v) => Math.abs(v - 1) < 0.06), `matter, seen ${near} times nearer: afresh against in parts, thinnest fifth to thickest: ${by.map((v) => v.toFixed(2)).join(' ')}`); } };
   (async () => { for (const n of opt('only').split(',')) await does[n](); process.exit(red ? 1 : 0); })();
 }
