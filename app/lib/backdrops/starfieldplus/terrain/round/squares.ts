@@ -64,7 +64,7 @@ export function makeNode(g: number, f: number, i: number, j: number, parent: Nod
 export const kidsOf = (n: Node): Node[] => (n.kids ??= [0, 1, 2, 3].map((k) => makeNode(n.g + 1, n.f, n.i * 2 + (k & 1), n.j * 2 + (k >> 1), n)));
 
 /** An eye: where it is (metres from the world's middle, doubles), its three ways, how wide a cell is (radians), and how many times too tall the land is drawn. */
-export type Eye = { at: Three; right: Three; down: Three; ahead: Three; cell: number; w: number; h: number; tall: number };
+export type Eye = { at: Three; right: Three; down: Three; ahead: Three; cell: number; w: number; h: number; tall: number; /** How high it is over the ground it looks at (metres); not told: on the ground. */ up?: number };
 export const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** From how far on a node gives way to its four kids. */
