@@ -61,6 +61,8 @@ export type WebRepository = {
    * a listed server. Throws when the read itself fails.
    */
   mediaTitles(ids: readonly string[]): Promise<WebItem[]>;
+  /** The titles friends' servers list (MOVIES and SHOWS, JELLYFIN): newest arrival first, at most `max`. */
+  serverTitles(max: number): Promise<WebItem[]>;
   /** Claude's words for these items (`web_item_tags`), by item id. An item not tagged yet is simply absent. */
   itemWords(ids: readonly string[]): Promise<Map<string, string[]>>;
   /**

@@ -27,9 +27,9 @@ import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeTher
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, SHEET, wayOn } from './sheet';
-import { advance, CYCLICAL_SEED, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
-import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
+import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
 import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, keepBare, riseOf, shownScale as scaleAt, type Rise, type Round, type Thing } from './darkmatter';
 import { drawBent } from './darkweb';
@@ -37,7 +37,7 @@ import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
-import { webShows } from './soup';
+import { SOUP, webShows } from './soup';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
 import { burstInk, drawPairs, besideRide, inMeeting, lensFor, lensOf, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
 import { clickedTo, forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
@@ -3374,7 +3374,7 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
   const have = GREAT_LISTS.get(cycle.ripples);
   if (have) return have;
   const made = (all: readonly Meeting[]): { all: readonly Meeting[]; kept: ReadonlySet<Meeting> } => {
-    const list = { all, kept: new Set(keptOf(all)) };
+    const list = { all, kept: new Set(keptOf(all, undefined, thinOf(cycle.n))) };
     GREAT_LISTS.set(cycle.ripples, list);
     makeLastBlue(cycle, all);
     return list;
@@ -3541,6 +3541,9 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const next = view.z >= ZOOM.most * 0.999 ? dotUnder(state, x, y, env, Infinity) : -1;
     if (next >= 0) return `NEAREST · ${galaxyLine(state, next)}`;
   }
+  // (THE MAP GATHERS GENTLY: its threads stand from the first moment, where today's still had to grow; but what is on the screen till the soup has cleared is the opening and the
+  // hot soup, with no web in it to point at, so no knot is named there.)
+  if (gentleFrom(cycle.n) && rails.f < SOUP.to) return null;
   // A knot: enough matter round the pointer, against the even spread, to be one; numbered by the hole most of it will fall into.
   const reach = (KNOT.reach / view.s) * Math.sqrt(view.z);
   const owners = new Map<number, number>();
