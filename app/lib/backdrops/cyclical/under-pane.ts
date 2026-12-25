@@ -412,7 +412,8 @@ function keepSome(near: Near, stand: Stand, of: string, minute: number): void {
     if (it.much < 1 || it.ink === undefined || it.patch.depth < DEPTHS.first) continue;
     const k = rung(it.stand.size);
     const had = all.get(k);
-    if (had === it || (had !== undefined && had.whole && !it.whole && had.patch === it.patch)) continue;
+    // (The widest of its rung: rolling in the later ones are narrower.)
+    if (had !== undefined && had.patch === it.patch && (had.stand.size > it.stand.size * 1.001 || (had.whole && !it.whole))) continue;
     all.set(k, it);
     // (The farthest from where one is goes first.)
     if (all.size > PANE.keeps.most) all.delete([...all.keys()].sort((a, b) => Math.abs(b - k) - Math.abs(a - k))[0]);
@@ -429,7 +430,9 @@ function keepSome(near: Near, stand: Stand, of: string, minute: number): void {
   }
   const { base } = near.rest;
   if (base !== null && !MINE.has(base)) return;
-  const wider = [...all.values()].filter((it) => it.stand.size > stand.size * 1.02 && it.stand.size < stand.size * 2.4).sort((a, b) => a.stand.size - b.stand.size)[0];
+  const list = [...all.values()].filter((it) => it.stand.size > stand.size * 0.5 && it.stand.size < stand.size * 2.4).sort((a, b) => a.stand.size - b.stand.size);
+  // (None is wider: then the widest there is, for some web is better than none.)
+  const wider = list.find((it) => it.stand.size > stand.size * 1.02) ?? list.at(-1);
   if (wider === undefined) near.rest.base = null;
   else if (base === null || base.ink !== wider.ink || base.patch !== wider.patch) MINE.add((near.rest.base = { ...wider, much: 1 }));
 }

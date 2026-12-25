@@ -167,7 +167,7 @@ function wholeLevel(chain: Chain, pin: number): void {
 }
 
 /** What the web under the map hangs on now, for whoever goes on from it (`toward-make.ts`): its runs by depth, the galaxy steered at, and where that one's own piece of cloth is (unbent). `steps`: so many of `gs` lie before now. */
-export type UnderCloth = { law: Law; gs: readonly number[]; steps: number; runs: readonly (Run | undefined)[]; pin: number; at: V3 | null };
+export type UnderCloth = { law: Law; gs: readonly number[]; steps: number; runs: readonly (Run | undefined)[]; pin: number; at: V3 | null; /** The bend all of it is laid by, and where that takes this piece. */ levels: readonly Level[]; to: V3 | null };
 /** The helper's side: kept, what it has gathered. */
 export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its: Omit<Warp, 'name'>) => void) | null = null): { patch: (asked: UnderAsked) => UnderPatch; cloth: () => UnderCloth | null } {
   let cycle: { key: string; law: Law; light: number; box: { law: Law; centre: V3 } | null } | null = null;
@@ -178,7 +178,7 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     if (cycle === null || chain === null) return null;
     const { gs, minute, until, runs, whole, pins } = chain;
     const last = pins.filter((it) => it !== undefined).at(-1);
-    return { law: cycle.law, gs, steps: gs.length - (until > minute ? 2 : 1), runs: [undefined, whole, ...runs.slice(FINER)], pin: last?.dot ?? -1, at: last?.piece ?? null };
+    return { law: cycle.law, gs, steps: gs.length - (until > minute ? 2 : 1), runs: [undefined, whole, ...runs.slice(FINER)], pin: last?.dot ?? -1, at: last?.piece ?? null, levels: chain.levels.slice(), to: last === undefined ? null : bentAt(chain.levels, last.piece) };
   };
   const patch = ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp, box, slid = [0, 0, 0] }: UnderAsked): UnderPatch => {
     const t0 = performance.now();

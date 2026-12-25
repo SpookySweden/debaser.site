@@ -8,6 +8,8 @@ module.exports = {
   told: [SHARE],
   /** Nothing of the way to one galaxy is ever asked for: the web under the map alone. */
   way: [['toward-pane.ts', '  if (its.done || its.out || goes === null', '  if (its.done || its.out || goes !== undefined || goes === null']],
+  /** Leaves drawn afresh have twice the matter again, and all at once at 1.6 times. */
+  twice: [['web-throw.ts', 'KEEPS, (some * leaf.step * leaf.step)', 'KEEPS, (some * leaf.stands * leaf.step * leaf.step)'], ['web-throw.ts', 'afresh: [2.2, 3.2]', 'afresh: [1.599, 1.6]']],
   /** What that way keeps isn't taken off what the leaves may have. */
   hold: [['web-hold.ts', '(PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes', '0) * MB']],
   /** The leaves lie by the depth one is at, never earlier. */
@@ -19,10 +21,9 @@ module.exports = {
   /** The way's pictures as large as the map is at its widest, whatever the hour. */
   widest: [['toward-pane.ts', 'const by = WIDTH.widest / widthAt(f);', 'const by = 1 + 0 * f * WIDTH.widest * widthAt(f);']],
   /** Leaves are never drawn afresh from their dots, however near. */
-  afresh: [['web-throw.ts', 'afresh: 1.6', 'afresh: 1e9']],
-  /** (Not left out but put in: what `under-hairs.ts` has to hand over for the way's cloth to be laid by the map's bend.) */
-  bent: [
-    ['under-hairs.ts', 'pin: number; at: V3 | null };', 'pin: number; at: V3 | null; levels?: readonly Level[]; to?: V3 };'],
-    ['under-hairs.ts', 'at: last?.piece ?? null };', 'at: last?.piece ?? null, levels: chain.levels, to: last === undefined ? undefined : bentAt(chain.levels, last.piece) };'],
-  ],
+  afresh: [['web-throw.ts', 'afresh: [2.2, 3.2]', 'afresh: [1e8, 1e9]']],
+  /** The way's cloth isn't laid by the map's bend. */
+  bend: [['toward-make.ts', 'bend = !had.to ? null :', 'bend = had.to !== undefined ? null :']],
+  /** The galaxy pulls all it can at every width; and the way's own light and inks everywhere. */
+  own: [['toward-make.ts', 'near: [8e6, 1.8e6]', 'near: [8e9, 1.8e9]']],
 };
