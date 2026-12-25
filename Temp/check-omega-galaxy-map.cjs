@@ -47,7 +47,10 @@ const test = {
       for (const [kind, nth, inward] of [['spiral', 3, 14], ['dwarf', 0, 8]]) { if (g.length) { for (let k = 0; k < 40 && me.state.rung !== 'cosmos'; k += 1) { me.act('wheel-out'); for (let j = 0; j < 10; j += 1) me.step(); } } into(me, dotOf(me, kind, nth)); keep(); me.env.pointer = { x: 170, y: 130, down: false }; for (const [way, many] of [['wheel-in', inward], ['wheel-out', inward + 3]]) for (let k = 0; k < many; k += 1) { me.act(way); for (let j = 0; j < 8; j += 1) { me.step(); if (j === 4 && k % 3 === 0) keep(); } if (k % 6 === 2) { for (let j = 0; j < 90; j += 1) me.step(); keep(); } } keep(); }
       return g;
     };
-    const [a, b] = [film(base, []), film(ROOT, [...plants, ['starfieldplus/same-for-all.ts', 'on: true as boolean', 'on: false as boolean'] /* (SAME FOR ALL off, as it was drawn then) */])]; performance.now = own; assert.equal(a.length, b.length); const n = a.findIndex((x, k) => x !== b[k]); assert.equal(n, -1, `picture ${n} of ${a.length} is not the one ${base} draws`); return `${a.length} pictures, rests among them, cell for cell`;
+    // (Nor what SAME FOR ALL changed on the map, `check-same-for-all.cjs`: the dark matter left out on both sides, here the map's zoom and a feeding hole's ring as they were.)
+    const DARK_OUT = ['cyclical/darkmatter.ts', "DREW.vaults = 0;\n  if (DARK.look === 'goo') return;", 'DREW.vaults = 0;\n  if (rails.f >= 0) return;'];
+    const MAP_AS_WAS = [DARK_OUT, ['cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'], ['cyclical/hole-look.ts', 'const t = bucket * BUCKET;', 'const t = now;']];
+    const [a, b] = [film(base, [DARK_OUT]), film(ROOT, [...plants, ...MAP_AS_WAS, ['starfieldplus/same-for-all.ts', 'on: true as boolean', 'on: false as boolean'] /* (SAME FOR ALL off, as it was drawn then) */])]; performance.now = own; assert.equal(a.length, b.length); const n = a.findIndex((x, k) => x !== b[k]); assert.equal(n, -1, `picture ${n} of ${a.length} is not the one ${base} draws`); return `${a.length} pictures, rests among them, cell for cell`;
   },
   2() {
     const me = open({ nth: 3, plants }), M = me.L(MAP), now = () => M.mapNow(me.g), T = M.COMES; me.point(192, 108); me.roll(-1, 40); me.roll(1, 1);
