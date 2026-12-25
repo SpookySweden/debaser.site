@@ -18,11 +18,11 @@ export const FROM = 2200;
 /** Seconds a square takes to grow in; how much farther than it is told it is kept (a share, and metres). */
 const EASE = 0.9, KEPT = 1.5, MORE = 40;
 /** THE ORDER things are made in: trees and great stones first, tufts and pebbles last, and all that is told within a hundred metres before the far-off trees: for each class where it begins, and how much later its farthest square is than its nearest. */
-const ORDER: Record<Class, readonly [number, number]> = { A: [0, 3], B: [-0.25, 1], C: [0.15, 1.1], D: [0.3, 0.8], E: [0.45, 0.6], F: [0.6, 0.5], W: [-0.1, 1] };
+const ORDER: Record<Class, readonly [number, number]> = { A: [0, 3], B: [-0.25, 1], C: [0.15, 1.1], D: [0.3, 0.8], E: [0.45, 0.6], F: [0.6, 0.5], G: [0.2, 0.7], H: [0, 0.85], W: [-0.1, 1] };
 /** So much wider than it is told a class is asked for, so that a few steps need no new asking; so many names are handed on at a time. */
 const WIDER = 1.12, FEW = 40, EACH = 8;
 /** From higher than this (metres) a class isn't begun: one doesn't know yet where one will come down to a few metres. */
-const UNDER: Record<Class, number> = { A: 9e9, B: 9e9, C: 900, D: 450, E: 220, F: 110, W: 9e9 };
+const UNDER: Record<Class, number> = { A: 9e9, B: 9e9, C: 900, D: 450, E: 220, F: 110, G: 300, H: 900, W: 9e9 };
 
 /** Stretches of a row of places, taken and given back. */
 class Space {
@@ -46,7 +46,7 @@ export class Sheet {
   get texture(): WebGLTexture | null { return this.card?.t ?? null; }
   /** Nothing is left to be done on it. */
   get rests(): boolean { return this.work.length === 0 && (this.card === null || this.dirty === 0); }
-  lost(): void { this.card = null; } early(): void { /* (nothing to be told beforehand) */ } change(): void { /* (what a hand digs or fells: with the lane that brings it) */ }
+  lost(): void { this.card = null; } end(gl: WebGL2RenderingContext): void { if (this.card !== null) gl.deleteTexture(this.card.t); this.card = null; } early(): void { /* (nothing to be told beforehand) */ } change(): void { /* (what a hand digs or fells: with the lane that brings it) */ }
   put(p: Patch, sign: number): void { this.work.push({ p, sign, k: 0, strip: null }); }
   /** Goes along with whoever walks, a stride at a time, once all else is done. `lying`: all that is in it. */
   follow(x: number, y: number, lying: () => Patch[]): void {
@@ -79,11 +79,13 @@ export class Held {
   readonly near: Near; readonly roof = new Sheet();
   readonly told = { came: 0, laid: 0, gone: 0, waiting: 0, ms: 0, most: 0, things: 0, refused: 0 };
   /** Which classes are asked for at all (a bench may leave some out). */
-  classes: readonly Class[] = ['A', 'B', 'C', 'D', 'E', 'F', 'W'];
+  classes: readonly Class[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'W'];
   private readonly cut: Cut; private readonly lying = new Map<string, Lying>(); private readonly inbox: Things1[] = [];
   /** The water's own pool, in rows of seven corners; and how far round one all of it lies there, so that the land may leave its river to it. */
   private readonly water: { body: ArrayBuffer; index: Uint32Array; parts: number[][]; reach: number; level: number } | null; private readonly flows: Float32Array; private readonly rows = new Space(ROOM.water); private readonly dead: [number, number][] = []; private clear = 0; private readonly foot: Three = [0, 0, 0];
   private readonly things = new Space(Math.floor(ROOM.things / UNIT)); private readonly tiles = new Space(ROOM.tiles, 1); private readonly parts = new Space(ROOM.parts, 1);
+  /** WHERE THE POOL IS FULL: what counts for no more than the last that had to go, or was turned away, isn't asked for (`gladly`); it loosens only as room comes free. So who stands still in a thick wood comes to rest. */
+  private limit = 1e9;
   /** What each class wants round the place it was last worked out for, the nearest first; and what has a place in the pool but isn't all there. */
   private readonly wants = new Map<Class, { x: number; y: number; list: [string, number][] }>(); private readonly coming: Lying[] = []; private readonly growing = new Set<Lying>(); private readonly here = new Set<string>(); private centre = { x: 0, y: 0, high: true }; private next = 0; private lack = true;
   private readonly F: readonly [Three, Three, Three]; private frame = 0; private last: { x: number; y: number; z: number; t: number } | null = null; private speed: Three = [0, 0, 0]; private from = { x: 1e9, y: 1e9 };
@@ -91,7 +93,7 @@ export class Held {
   constructor(readonly helpers: LandHelpers, readonly at: Three, readonly height: number, water?: Things['water'], private readonly clock: () => number = () => performance.now()) {
     const tall = Math.ceil((ROOM.things * 2) / ACROSS); this.cut = { things: ROOM.things, tiles: 1, rows: new Float32Array(ACROSS * tall * 4), reach: new Float32Array(ROOM.things), whose: new Uint32Array(ROOM.things), box: new Float32Array(ROOM.tiles * 6), from: new Uint32Array(ROOM.tiles + 1), big: new Float32Array(ROOM.tiles), part: new Uint32Array(ROOM.tiles), first: new Uint32Array(ROOM.parts + 1) };
     this.water = water === undefined ? { body: new ArrayBuffer(ROOM.water * 280), index: new Uint32Array(ROOM.water * 36), parts: [], reach: CLASSES.W.reach, level: height } : null; this.flows = new Float32Array(this.water?.body ?? new ArrayBuffer(0)); if (this.water === null) this.classes = this.classes.filter((c) => c !== 'W');
-    for (let t = 0; t < ROOM.tiles; t += 1) this.empty(t); this.near = new Near({ at, parts: [{ ...NOTHING, lo: height, hi: height }], body: new ArrayBuffer(0), cut: this.cut, water: this.water ?? water }); this.near.held = this; helpers.onThings = (t) => { this.inbox.push(t); this.here.add(t.name); this.told.came += 1; };
+    for (let t = 0; t < ROOM.tiles; t += 1) this.empty(t); this.near = new Near({ at: [at[0], at[1], at[2]], parts: [{ ...NOTHING, lo: height, hi: height }], body: new ArrayBuffer(0), cut: this.cut, water: this.water ?? water }); this.near.held = this; helpers.onThings = (t) => { this.inbox.push(t); this.here.add(t.name); this.told.came += 1; };
     const l = Math.hypot(at[0], at[2]), e: Three = [at[2] / l, 0, -at[0] / l]; this.F = [e, [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]], at];
   }
   /** A tile with nothing in it: its box lies the wrong way round, so whoever looks passes it. */
@@ -110,6 +112,14 @@ export class Held {
   private dry(x: number, y: number): number { const w = this.wants.get('W'); if (w === undefined) return 0; const gone = Math.hypot(x - w.x, y - w.y); for (const [name, far] of w.list) { const s = this.lying.get(name); if (s === undefined || !s.shown) return Math.max(0, Math.min(CLASSES.W.reach, far - gone)); } return Math.max(0, CLASSES.W.reach - gone); }
   /** Where the land leaves its rivers to this water: round one's feet, told from the eye. */
   face(): [number, number, number, number] | null { return this.clear > 1 ? [this.foot[0], this.foot[1], this.foot[2], this.clear] : null; }
+  /**
+   * WHERE THE EYE IS IN THE FRAME, and which ways the frame's east, north and up are THERE (into `F`): only its counting of metres is the place's own. So one can go miles from where one landed, and what stands there stands as upright, and its shade lies as
+   * true, as at the landing. (In a frame that stays as it was, the ground eight kilometres off lies five metres too low.)
+   */
+  stand(eye: Eye, F: readonly [Three, Three, Three]): Three {
+    const re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, this.F[2]), p = eye.at, [e, n, u] = F, E = this.F[0]; let l = 0; for (let c = 0; c < 3; c += 1) u[c] = p[c] / re; const s = dot(E, u); for (let c = 0; c < 3; c += 1) { e[c] = E[c] - u[c] * s; l += e[c] * e[c]; } l = Math.sqrt(l); for (let c = 0; c < 3; c += 1) e[c] /= l;
+    n[0] = u[1] * e[2] - u[2] * e[1]; n[1] = u[2] * e[0] - u[0] * e[2]; n[2] = u[0] * e[1] - u[1] * e[0]; return [(dot(p, this.F[0]) / d) * RADIUS, (dot(p, this.F[1]) / d) * RADIUS, re - RADIUS];
+  }
   /** All that was wanted lies there. */
   get rests(): boolean { return !this.lack && this.inbox.length === 0 && this.coming.length === 0 && this.growing.size === 0 && this.roof.rests; }
   private come(dt: number): void { for (const s of this.growing) { s.come = Math.min(1, s.come + dt / EASE); const c = Math.max(0.02, s.come); for (const p of s.made.parts) p.come = c; if (s.come >= 1) this.growing.delete(s); } }
@@ -118,8 +128,9 @@ export class Held {
 
   /** WHERE ONE WILL COME DOWN, as one falls: there the squares are begun; else round one's feet. */
   private want(x: number, y: number, up: number): void {
-    const s = this.speed; let [cx, cy] = [x, y]; if (up > FROM) { if (this.centre.high) return; this.centre.high = true; this.wants.clear(); this.lack = false; for (const v of [...this.lying.values()]) this.go(v); this.helpers.wishThings(this.at, Math.round(this.height), []); return; } this.centre.high = false;
+    const s = this.speed; let [cx, cy] = [x, y]; if (up > FROM) { if (this.centre.high) { this.lack = false; return; } this.centre.high = true; this.wants.clear(); this.lack = false; for (const v of [...this.lying.values()]) this.go(v); this.helpers.wishThings(this.at, Math.round(this.height), []); return; } this.centre.high = false;
     if (s[2] < -1 && up > 4) { const t = Math.min(12, up / -s[2]), far = Math.min(1, (3 * up) / Math.max(1, Math.hypot(s[0], s[1]) * t)); cx += s[0] * t * far; cy += s[1] * t * far; } else { cx += s[0] * 1.5; cy += s[1] * 1.5; } this.centre.x = cx; this.centre.y = cy;
+    if (this.limit < 9 && this.frame % 20 === 0 && this.inbox.length === 0 && this.things.left > this.things.size * 0.12 && this.tiles.left > this.tiles.size * 0.12 && this.parts.left > this.parts.size * 0.12) this.limit += 0.04;
     if (this.frame % 2 === 1 && this.wants.size > 0) { this.wish(); return; }
     // (One class a picture, and only where one has gone a good part of one of its squares since.)
     for (let k = 0; k < this.classes.length; k += 1) {
@@ -132,7 +143,7 @@ export class Held {
   /** THE NEXT FEW, out of the six lists, each in its order: by how near it is against how far its class is told, and trees before tufts. */
   private wish(): void {
     const names: string[] = [], at = this.classes.map(() => 0), lists = this.classes.map((c) => this.wants.get(c)?.list ?? []); let all = this.wants.size === this.classes.length;
-    while (names.length < FEW) { let best = -1, least = 1e9; for (let k = 0; k < lists.length; k += 1) { const l = lists[k]; while (at[k] < l.length && this.here.has(l[at[k]][0])) at[k] += 1; if (at[k] >= l.length) continue; const c = this.classes[k], m = (l[at[k]][1] / CLASSES[c].reach) * ORDER[c][1] + ORDER[c][0]; if (m < least) { least = m; best = k; } } if (best < 0) break; names.push(lists[best][at[best]][0]); at[best] += 1; all = false; }
+    while (names.length < FEW) { let best = -1, least = 1e9; for (let k = 0; k < lists.length; k += 1) { const l = lists[k]; while (at[k] < l.length && this.here.has(l[at[k]][0])) at[k] += 1; if (at[k] >= l.length) continue; const c = this.classes[k], m = (l[at[k]][1] / CLASSES[c].reach) * ORDER[c][1] + ORDER[c][0]; if (m < least && m < this.limit) { least = m; best = k; } } if (best < 0) break; names.push(lists[best][at[best]][0]); at[best] += 1; all = false; }
     this.lack = !all; this.helpers.wishThings(this.at, Math.round(this.height), names, EACH); // (The sheet's heights are told from a whole metre, `shade.ts`, base.)
   }
   /** The squares of a class round a place of the frame, each with how near its nearest looked-at place is. Asked place by place, so that a cube's edge is nothing special. */
@@ -152,10 +163,10 @@ export class Held {
   /** A place in the pool; where there is none, what lies farthest beyond what it is told from goes for it. */
   private room(t: Things1): void {
     const c = t.name[1] as Class, units = Math.ceil(t.cut.things / UNIT), nt = t.cut.tiles + 1, np = t.parts.length + 1; let things = 0, tiles = 0, parts = 0; const mid = this.middle(t.name);
-    for (;;) { things = units === 0 ? 0 : this.things.take(units); tiles = this.tiles.take(nt); parts = this.parts.take(np); if (things >= 0 && tiles >= 0 && parts >= 0) break; if (units > 0 && things >= 0) this.things.give(things, units); if (tiles >= 0) this.tiles.give(tiles, nt); if (parts >= 0) this.parts.give(parts, np); let far: Lying | null = null, most = this.gladly(mid.x, mid.y, mid.r, c) + 0.15; for (const v of this.lying.values()) { const m = this.gladly(v.x, v.y, v.r, v.class); if (m > most) { most = m; far = v; } } if (far === null) { this.told.refused += 1; return; /* (It stays in `here`: whoever has no room for it now doesn't ask for it again at once.) */ } this.go(far); }
+    for (;;) { things = units === 0 ? 0 : this.things.take(units); tiles = this.tiles.take(nt); parts = this.parts.take(np); if (things >= 0 && tiles >= 0 && parts >= 0) break; if (units > 0 && things >= 0) this.things.give(things, units); if (tiles >= 0) this.tiles.give(tiles, nt); if (parts >= 0) this.parts.give(parts, np); let far: Lying | null = null, most = this.gladly(mid.x, mid.y, mid.r, c) + 0.05; for (const v of this.lying.values()) { const m = this.gladly(v.x, v.y, v.r, v.class); if (m > most) { most = m; far = v; } } if (far === null) { this.told.refused += 1; this.here.delete(t.name); this.limit = Math.min(this.limit, most - 0.05); return; } this.limit = Math.min(this.limit, most); this.go(far); }
     const s: Lying = { name: t.name, made: t, things, units, tiles, parts, sent: 0, come: 0, row: 0, many: 0, ...mid, class: c, shown: false }; this.lying.set(t.name, s); this.coming.push(s);
   }
-  private gladly(x: number, y: number, r: number, c: Class): number { return Math.max(0, Math.hypot(x - this.from.x, y - this.from.y) - r) / CLASSES[c].reach + ORDER[c][0] * 0.5; }
+  private gladly(x: number, y: number, r: number, c: Class): number { return (Math.max(0, Math.hypot(x - this.from.x, y - this.from.y) - r) / CLASSES[c].reach) * ORDER[c][1] + ORDER[c][0]; }
   private middle(name: string): { x: number; y: number; r: number } { const [l, f, i, j] = name.slice(2).split('/').map(Number), w = 2 / 4 ** l, F = FACES[f], a = -1 + (i + 0.5) * w, b = -1 + (j + 0.5) * w, p = [0, 1, 2].map((c) => F[c] + a * F[3 + c] + b * F[6 + c]) as Three, d = dot(p, this.F[2]), m = 1 + a * a + b * b; return { x: (dot(p, this.F[0]) / d) * RADIUS, y: (dot(p, this.F[1]) / d) * RADIUS, r: (w * RADIUS) / Math.sqrt(m) * 0.6 }; }
   /** Its rows are all on the card: from now on it is asked like all else. */
   private show(gl: WebGL2RenderingContext, s: Lying): void {
@@ -173,8 +184,18 @@ export class Held {
     if (s.many > 0 && this.water !== null) { this.rows.give(s.row, s.many); const w = this.water; let n = 0; for (const p of w.parts) if (p[0] < s.row || p[0] >= s.row + s.many) w.parts[n++] = p; w.parts.length = n; w.index.fill(0, s.row * 36, (s.row + s.many) * 36); this.dead.push([s.row, s.many]); }
     const { parts } = this.near; if (s.shown) { for (let k = 0; k <= s.made.parts.length; k += 1) parts[s.parts + k] = NOTHING; for (let t = 0; t <= s.made.cut.tiles; t += 1) this.empty(s.tiles + t); } if (s.units > 0) this.things.give(s.things, s.units); this.tiles.give(s.tiles, s.made.cut.tiles + 1); this.parts.give(s.parts, s.made.parts.length + 1); if (s.made.roof !== null && s.shown) this.roof.put(s.made.roof, -1); this.lying.delete(s.name); this.here.delete(s.name); this.growing.delete(s); const k = this.coming.indexOf(s); if (k >= 0) this.coming.splice(k, 1); this.told.gone += 1;
   }
+  /** Its places on the card are given back. */
+  end(gl: WebGL2RenderingContext): void { this.roof.end(gl); }
   /** (What lies there now, for a check.) */
   names(): string[] { return [...this.lying.values()].filter((s) => s.shown).map((s) => s.name); }
+}
+/** From so far off the middle of its frame (metres) a new one is begun: farther, floats and the level frame tell heights and ways too roughly. Only from higher up than anything near is told from, so nobody sees it. */
+const FRAME = 15_000;
+/** WHEREVER ONE COMES DOWN (`round.anywhere`): the near things of the place under one, a new frame where the last lies too far off. `now`: what there is; it is given back unchanged as long as it will do. */
+export function landHere(gl: WebGL2RenderingContext, now: Near | null, helpers: LandHelpers | null, eye: Eye): Near | null {
+  if (helpers === null || helpers.failed) return now; const re = Math.sqrt(dot(eye.at, eye.at)), up = eye.up ?? re - RADIUS; if (up > FROM * 2) return now;
+  const held = now?.held ?? null; if (held !== null) { const d = dot(eye.at, held.at); if (d > 0 && Math.sqrt(Math.max(0, re * re - d * d)) < FRAME) return now; if (up < FROM * 0.5) return now; }
+  const next = new Held(helpers, [eye.at[0] / re, eye.at[1] / re, eye.at[2] / re], re - RADIUS - up); if (now !== null) { next.near.takes(now); now.end(gl); } return next.near;
 }
 const NONE = new Float32Array(0);
 const ON = [0, 0];

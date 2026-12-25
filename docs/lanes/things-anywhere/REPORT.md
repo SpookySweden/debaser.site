@@ -1,12 +1,17 @@
 # THINGS ANYWHERE: report
-Steps: **1 the landing made by the helpers: done. 2 ten places by dice: done.** 3 walking and falling, 4 water, 5 three worlds: to come.
+**Kept:** the look of the near ground, its laws to the last bit, the land under it. **Better:** stones, grass, trees and water stand wherever one lands on a world with METRE's layers, not at one landing only; whoever comes back finds the same stone. The ten fixed views were not drawn: their page isn't in this line.
 
-## What isn't right yet
-1. The page's thread is not measured yet; single pictures of the first seconds took up to 14 ms. (Step 3.)
-2. Water is still the bench tool's one stretch round the landing. (Step 4.)
-3. Away from the landing the stones of a river's bed stand in flat blue paint until its water comes. (Step 4.)
-4. The dice are thrown anew on each face of the cube, so noise has a seam along a cube's edge. Nothing stands twice or is missing there.
-5. Worlds of ice, lava and without air get nothing: METRE lays no layers there.
+## What isn't right
+1. **After a fast fall it isn't all there.** From 4 km in 10 s everything within 100 m stands on arrival (36 cells of 193,800 unlike the finished picture), in 7 s not yet (611 cells; pebbles past 25 m, small stones past 60). Half a second to a second later it is.
+2. **The page's thread is over 1 ms in one falling picture of ten.** Middle 0.6 ms, one in twenty over 1.1 to 1.5, singles 5 to 9; a ruler (0.4 ms of fixed work) beside it had 0.7 to 0.9 and 6 to 17 on this full machine, so part of that is the machine. Walking 0.1, one in twenty 0.2 to 0.3. Not measured on the small chip. Not in these numbers: unpacking a helper's message, which a browser does outside the picture.
+3. **What stands nearer is dearer to draw than at the old landing only where more trees stand;** the budget of faces holds as before. No card has timed the pool (61 MB on the card, 86 MB in the page with its tiles and water; the packed landing had 46 and 46, and room for more here is a third over its things, as the brief allows).
+4. **A square that has just come shows its things one by one, the largest first, in 0.9 s, each at its full size.** The brief wants it to grow out of the land's mean. That needs a number in the things' shader, which is another lane's.
+5. **Along a cube's edge** the dice change over: nothing stands twice or is missing, but a patch of rank grass or of gravel can end there in a line. Not looked at in a picture.
+6. **At the border of two great squares (190 m) the ripples of a river begin anew**, a line across it. Bed, banks and level go on without a crack.
+7. **A tree that fell across such a border** lies by the ground up to 6 m beyond it, farther on straight.
+8. **The sea and lakes** stay the land's flat paint. Worlds of ice, lava and without air get nothing: METRE lays no layers there.
+9. **A hand's digging isn't remembered** when its square is given up and made again; nor does the roof's sheet hear of it. For DIG.
+10. Two of ROUND GROUND's claims are red on this joined code, PLACES (4.1 of 4 allowed) and DOOR (126 cells). `claude/choose-land`'s report names both as the land record's. I touched neither.
 
 ## Step 1: the one landing, square by square
 `stills/landing-1.7.png`, `landing-17.png`: left from the packed lists, right made by two helper threads.
@@ -22,41 +27,54 @@ Steps: **1 the landing made by the helpers: done. 2 ten places by dice: done.** 
 
 **Why the rest differs: the trees' crowns.** They are the same trees: 54 of 54 within 60 m, each grown alike. But the bench tool moved every leaf by how far the drawn ground lies off the valley's under that leaf (5 to 12 cm for one in ten), which bends a crown by a cell or two; here a tree stands as one piece.
 
-444 squares, 1.13 million things (packed: 1.43; the bound 1.9).
 
 ## Step 2: ten places by dice
-`stills/places.png`: each pair left as before (bare), right with what the helpers make; from 12 m up, no water yet.
-The land there changed in nothing. All ten came to rest: 440 to 451 squares, 0.5 to 1.5 million things, none refused by the pool's bound, no helper failed. **All of it, 640 m round, takes two helpers 10 to 15 s** (the nearest first; what is late when one falls is step 3's).
-Two bench faults on the way, neither in the squares: three crews growing land at once ate the machine's memory (now one crew grows, then two draw), and a still picture is eased by eight steps at a time, so the first sheet showed bare ground on both sides.
+`stills/places.png`: each pair left as before, right with what the helpers make, water and all; from 12 m up. The land there changed in nothing. All ten came to rest: 583 to 596 squares, 0.6 to 1.8 million things (bound 1.9), none refused, no helper failed. All of it, 640 m round, takes two helpers 10 to 15 s, the nearest first.
+
+## Step 3: what is late, in cells one sees
+Sixty pictures a second in real time with real threads; at eight moments what lay there was kept and drawn beside the finished picture from the same eye (over 8 steps of 255; of 193,800 cells).
+| | at each eighth of the way | on arrival |
+|---|---|---|
+| falling, 4 km in 7 s | 0, 0, 12,667, 16,361, 6,810, 4,661, 1,523 | **611** |
+| in 10 s | 0, 0, 12,540, 7,189, 3,743, 1,667, 270 | **36** |
+| in 13 s | 0, 0, 10,799, 4,740, 3,065, 709, 6 | **0** |
+| walking 20 s | 0, 0, 0, 0, 1, 0, 0 | **0** |
+
+RUNLINE
+
+What is late from some 200 m is far-off trees. **How it is kept:** squares are begun from 2.2 km down, where one WILL come down (told from how one falls), pebbles only from 110 m; all within a hundred metres before the far trees; one class looked round for in a picture.
+
+## Step 4: water
+Every line of METRE has its own face within 300 m: seven corners across, a row a metre, laid square by square into a pool of its own. **The land's river paint gives way only as far round as all water has come,** so a late square is flat paint and never a dry bed. A stream in a greater one's bed has no face of its own; a stretch without a bed in the ground as drawn has none, as before. At the landing it is the same river as the bench tool's (`stills/landing-17.png`).
+
+## Step 5: three other worlds
+WORLDS
 
 ## How it is made
-- `round/things-made.ts`: the valley's sums, asked of the ground as it is drawn (METRE's layers and the river's bed); one square's things as finished rows, tiles and roof.
+- `round/things-made.ts`: the valley's sums, asked of the ground as it is drawn (METRE's layers and the river's bed); one square's things as finished rows, tiles, roof and water.
 - `round/land-helper.ts`: the land's two helpers take these squares too, a slice between two pieces of land. No second set of threads.
-- `round/things-held.ts`: the page's side. What is wanted, in which order, where it lies in the pool, what goes.
-- Six classes, each in squares of its own size and as far as it is told: trees from far and great stones 640 m, whole trees 128, stones and tufts by size 215, 118, 62 and 32 m.
+- `round/things-held.ts`: the page's side: what is wanted, in which order, where it lies in the pool, what goes. `round.helpers = new LandHelpers(...)`, `round.anywhere = true`, and near things begin by themselves wherever one comes down, in a new frame if that is over 15 km off.
+- Seven classes, each in squares of its own size and as far as it is told: far-off trees and great stones 640 m, whole trees 128, stones and tufts by size 215, 118, 62 and 32 m, water 300.
+- **Whoever hands over a square of level 8 must hand METRE's trees and great stones with it** (`Square.stands`: two lists, life, dry, the world's number). Without them its ground stays bare.
 
 ## Lines touched in files of other lanes
-- `near.ts`: `Part.come`; the import of `Held`; the field `held`; first line of `prepare`; `shaded` (takes the roof of `held`).
-- `call-up.ts`: in `list` the line `need *= 0.9995` (over `come`); in `begin` an empty pool isn't sent; new `rowsLaid`.
-- `shade.ts`: `roof` is no longer readonly; in `tell` the roof's middle (`uRoofAt`).
+- `round.ts`: the import of `landHere`; the field `anywhere`; in `draw` one statement before `if (this.near !== null)`.
+- `near.ts`: `Part.come`; `Things.water.index`; the imports; the field `held`; `card.index`; `takes`, `end`, `flowed` new; first line of `prepare`; `shaded` (takes the roof of `held`); in `start` the two lines of the water's index; in `face` and `water` one condition each.
+- `call-up.ts`: in `list` the line `need *= 0.9995` (over `come`); in `begin` an empty pool isn't sent; `rowsLaid`, `end` new.
+- `shade.ts`: `roof` is no longer readonly; in `tell` the roof's middle (`uRoofAt`); `end` new.
 - `roof.ts`: the field `middle`; in `ROOF_WORDS` the uniform `uRoofAt` and the reach (0.43 of the sheet's width, was 0.498: 275 m instead of 319).
-- `bed.ts`: `among` is exported.
-- `squares.ts`: `Square.stands` and its import.
+- `bed.ts`: `among` is exported. `squares.ts`: `Square.stands` and its import.
 - `land-helper.ts`: the imports; `LandAsked.things`, `LandMade.things`; in `LandHand` all from `things` to `goOn` (what was `goOn` is `piece`); in `LandHelpers` `onThings`, `got`, `saidThings`, `wishThings`, two lines in `hear`.
-- Bench: `Temp/round-ground/world.cjs` and `stage.cjs` hand on METRE's trees and great stones with a square of level 8 (after all that was in its file before); `build.cjs` three files more, `stage.cjs` the script at `/code.js`.
-- `round.ts`: nothing yet.
+- Bench: `Temp/round-ground/world.cjs` and `stage.cjs` hand on METRE's trees and great stones (after all that was in the file before); `build.cjs` three files more, `stage.cjs` the script at `/code.js`.
 
 **Joined on the way:** `origin/main`, and `claude/choose-land` at `6871cd558` (its helpers, without the record's fifth step), for the helpers are not in the line yet. By hand: `globe.ts` (both imports), `read.ts` (`kindsSteps` counts with `sampleBare`, as the line does), two checks.
 
-## Proved: `node Temp/check-things-anywhere.cjs`, `--plants` (20 seconds each)
-| Claim | Found | Its fault, planted |
-|---|---|---|
-| PORT: the sums are the valley's | 40,905 things, 0 unlike | gravel by another size; a branch lets go later |
-| SAME: among others, all alone, in the other order: byte for byte; no neighbour asked | 29 squares, 139,658 things, 0 unlike | a tree shaded only by those grown before; two trees with one number; a neighbour read |
-| BORDER: a great square and its sixteen | 28,740 things, 0 twice, 0 lost | the far side counted in; a strip nobody's |
-| STANDS: each foot on the ground as drawn | 63,339 feet, 99 in 100 within 6 cm, 77 in the air, 0 in deep water, 0 on a wall | the river unheard of |
+## Proved: `node Temp/check-things-anywhere.cjs` (some two minutes), `--plants` (three)
+CLAIMS
 
-SAME found a real one: two different trees can have the same short number, and a helper that remembered grown trees by it gave one the other's crown, by the order they were asked in.
+SAME found a real fault: two different trees can have the same short number, and a helper that remembered grown trees by it gave one the other's crown, by the order they were asked in. LOST found another: with the helpers gone the page still spoke to them, and broke.
+`claude/choose-land`'s own check holds on this code, all 16 claims.
 
 ## To run it
 Once, some five minutes on four cores: `node -e "const W=require('./Temp/round-ground/world.cjs');require('./Temp/land-record/ball.cjs').ready(W).then(()=>process.exit())"`, `node Temp/round-ground/fall.cjs`, `node Temp/round-ground/things.cjs`. The pictures also want `Temp/round-ground/out/fall-squares.json`, the names of all squares made. Then `node Temp/things-anywhere/landing.cjs`.
+`late.cjs FALL10` (or FALL7, FALL13, WALK, RUN), `places.cjs`, `ROUND_WORLD=ocean:4 node Temp/things-anywhere/world.cjs`. One at a time: they are timed, and a crew that grows land takes the whole machine.

@@ -68,8 +68,11 @@ export class Near {
   constructor(readonly things: Things) {
     const q = things.at, l = Math.hypot(q[0], q[2]), e: Three = [q[2] / l, 0, -q[0] / l];
     this.parts = things.parts.map((p) => ({ ...p })); this.call = new CallUp(things.cut ?? cutTiles(things), this.parts);
-    this.F = [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]], q];
+    this.F = [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]], [q[0], q[1], q[2]]];
   }
+  /** THINGS ANYWHERE: the programs another one has had made already, for a new frame begins without waiting; and all its places on the card given back. */
+  takes(o: Near): void { this.asked = o.asked; this.askedOf = o.askedOf; this.fine = o.fine; this.most = o.most; this.budget = o.budget; this.pebbles = o.pebbles; this.time = o.time; this.wind = o.wind; this.shadows = o.shadows; }
+  end(gl: WebGL2RenderingContext): void { const c = this.card; if (c !== null && c.gl === gl) { for (const v of [c.stones, c.blades, c.plain, c.leaves, c.face]) gl.deleteVertexArray(v); gl.deleteBuffer(c.faces); gl.deleteBuffer(c.index); } this.call.end(gl); this.shade?.end(gl); this.held?.end(gl); this.card = null; }
   lost(): void { this.card = null; this.askedOf = null; this.asked.clear(); this.here = false; this.waited = 0; this.call.lost(); this.shade?.lost(); }
   private into = (v: Three): Three => [dot(v, this.F[0]), dot(v, this.F[1]), dot(v, this.F[2])];
   private outOf = (v: Three): Three => [0, 1, 2].map((c) => v[0] * this.F[0][c] + v[1] * this.F[1][c] + v[2] * this.F[2][c]) as Three;
@@ -199,13 +202,13 @@ export class Near {
     }
     out.n = n; return out;
   }
-  private shaded(land: Source): Shade { if (this.shade === null) { this.shade = new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names), this.far); if (this.held !== null) this.shade.roof = this.held.roof; } return this.shade; }
+  private shaded(land: Source): Shade { if (this.shade === null) { this.shade = new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names), this.far); if (this.held !== null) { this.shade.roof = this.held.roof; this.shade.axes = this.F; } } return this.shade; }
   private aim(way: Way): void { const S = this.sun; S.middle = way.middle; S.su = way.su; S.sv = way.sv; S.to = way.to; S.one = 1 / way.wide; }
   /** Before the land is drawn: what is in sight, and what is due of its shade. False: too far off for any of it. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, look: Look): boolean {
     this.held?.prepare(gl, eye);
     this.told.faces = this.told.shade = this.told.draws = 0; this.told.by = {}; this.told.drewShade = this.told.near = false; this.lots.n = 0;
-    const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) { this.warm(); this.early(gl); return false; }
+    const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = this.held !== null ? this.held.stand(eye, this.F) : [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) { this.warm(); this.early(gl); return false; }
     // (The frame is level where one landed; the ball bends away under it, which the card takes off again thing by thing.)
     E[2] = re - RADIUS; this.eyeHere = E; this.hand?.ages();
     this.start(gl); this.here = this.told.near = true; const px = 1 / eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), s = this.sight, g = this.rung; s.ex = E[0]; s.ey = E[1]; s.ez = E[2]; s.px = px;
