@@ -27,3 +27,45 @@ The tendrils don't feel woven, and one still has the look of a brush stroke. It 
 1. **You go on with the page** (3f8e87fcb is seen: engine, carrying while one moves, inks), with the net in the hollows at depth 4, and with depths 2, 3 and 4 first, for another lane (`docs/lanes/into-the-rope/`) lays exactly those under the map.
 2. **The inside of a rope is taken off your hands:** three lanes work at it on benches at the same time, in three ways: `docs/lanes/the-weave/BRIEF.md` and `close.png` there (the ropes enlarged: original, today). Read it, for the suspicion in it is about your layer too: many threads one behind another add up to a wash. Keep the drawing of a rope behind one door, so that the winner can go in.
 3. Growth is 1, everywhere.
+
+## 07:44Z: the inside of ropes AND the net come from `claude/weave-c` from now on
+Look at `Temp/WEAVE-C/stills/3-and-4.png` there: crisp cloths of their own, bent into real space, woven from every side. That goes in behind your door instead of the thick cloth of eight dots. Lane weave-a makes its kernel for the browser. **So: finish the door and everything around it** (patches ahead of time, carrying while one moves, inks, hot gas, galaxies, the moment of the change), so that a cloth can be put in; report what the door hands over and what it needs back in ten lines (`DOOR.md`), so that weave-a and `claude/into-the-rope` can build to it. No more work on the look of ropes and net.
+
+## 08:14Z: well judged: the numbers held and your eye didn't, so not READY
+The door and everything round it is what was needed. What's left for you:
+1. Weave-a's kernel comes to your door (`claude/weave-a`, `scripts/web-kernel/cloth.c`): read it, and say in `DOOR.md` what doesn't fit.
+2. **Over the bar in the large window (15.6 middle, 18.8 to 21 at the most, 14 allowed):** where does it go while two pictures and the points are there? Take that apart first.
+3. The view that lags behind the hand (11 of 26 s) and the window in the middle when rolling out: the coarser cloth should be all there is till the finer one is ready, soft but whole, never points round a window.
+4. The shape at growth 1: the owner of the shape has been asked; leave the check red and named.
+
+## 08:38Z: growth 1 and the shape: put the one reading into the shared code, but it is not the whole cure
+Measured on three cycles (456, 480, 253) with the claims of `Temp/check-omega-web-depth.cjs` that speak of the shape; picture: `docs/lanes/one-more-roll/shape-growth.png`. The bench: `Temp/WHOLE/shape-law.cjs` on `claude/think-whole-1224-c49399`.
+| at 27:00 | lit bits that are crumbs | largest piece | claims red | light on ridges | a thread runs on, cells at 600 x 323 |
+|---|---|---|---|---|---|
+| growth 2 | 1.5 to 2.8 in 100 | 92 to 97 | 0 or 1 | 41 to 48 | **46 to 63** |
+| growth 1 as it is | 19 to 42 | 16 to 25 | 5 to 7 | 46 to 48 (made as light as 2) | 25 to 34 |
+| 1, drawn together | 15 to 36 | 20 to 23 | 6 to 10 | 45 to 47 | 24 to 34 |
+| 1, softer reading | 2 to 4 | 90 to 95 | 1 or 2 | 30 to 34 | 21 to 23 |
+| **1, both** | 2 to 4 | 89 to 96 | **1** | 28 to 33 | **21 to 23** |
+| 1, truly falling in 16 steps, softer reading | 2 to 5 | 76 to 94 | 1 | 29 to 34 | 22 to 26 |
+
+**So:**
+1. **Growth 1 as it is: dust, and more light doesn't cure it.** web-fidelity saw rightly.
+2. **It is the softer reading that brings the web back; drawing together mends the coils.** Both belong together, and in the shared code: one web, read one way, whether one comes to the shape from the map or by the way in.
+3. **But by the eye it isn't the shape of before:** the threads are short and woolly. The check doesn't see it: it counts a cloud that hangs together as a thread that runs on.
+4. **It is not the shortcut's fault.** The far web truly fallen in small steps has threads just as short. What is left, and I am testing it now: at growth 1 a dot of the far lattice goes about two of its own squares. What has gathered by then is as small as the lattice is coarse, so it can't hold it. An answer follows here.
+**Yours:** nothing to build. `claude/one-more-roll` moves the reading into the shared files and takes over the check. Leave the claims red and named till you merge that. If your own coarse cloth is to be seen as far out as the shape, read it the same way.
+
+## 08:46Z: the cause is found: the far lattice is too coarse. TWICE AS FINE, AND THE HARD READING STAYS
+**This changes point 2 of the entry before it: the softer reading does NOT go into the shared code.** It hid the lack; what was lacking can be had.
+Picture: `docs/lanes/one-more-roll/shape-fine.png` (two cycles). Bench: `Temp/WHOLE/shape-fine.cjs`, `claude/think-whole-1224-c49399`. Growth 1, the far lattice 256 squares each way in place of 128, the same long waves, and the finer ones of the same law that 128 couldn't hold; all as light as growth 2:
+| cycles 456 / 480 / 253 | a thread runs on, cells | light on ridges, in 100 | fallen in twice, in 100 |
+|---|---|---|---|
+| growth 2, coarse | 63 / 46 / 55 | 48 / 41 / 46 | 5.7 / 7.1 / 5.9 |
+| growth 1, coarse, softer reading, drawn together | 21 / 22 / 23 | 33 / 28 / 33 | 1.8 / 2.5 / 2.0 |
+| growth 1, fine, hard reading | 38 / 37 / 43 | 46 / 43 / 46 | 1.5 / 2.3 / 1.7 |
+| **growth 1, fine, hard, drawn together** | **44 / 48 / 42** | **48 / 44 / 47** | **2.6 / 3.8 / 2.9** |
+
+**Why:** by 27:00 at growth 1 a piece of cloth has gone about two squares of the coarse lattice. What has gathered by then is small, and that lattice hasn't got it. So the shape needs no more growth, but what is small in it.
+**What one sees:** crisp again, black between the threads, gold in the knots. It isn't growth 2's picture: more and shorter threads, more knots, fewer long sweeping ones. That is what this law makes, at this hour.
+**Yours:** still nothing to build. The far web comes from `claude/one-more-roll`, twice as fine, one lattice fewer (B goes): look where your engine names lattice 1.
