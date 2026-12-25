@@ -28,3 +28,9 @@ MEM_KEY="arms=1" MEM_BARE="" MEM_READY="" MEM_WAIT=40 MEM_PLACES="the galaxy:30n
 ```
 `25n` is 25 notches of the wheel; set your own numbers so that the places are those asked for. The words are an example and haven't been run for you: read its head first. **Look at the stills or the distance told before trusting a run:** in another lane's run at GitHub the wheel didn't take. Run it on your own machine, never on the owner's. The dark stretch still comes first.
 What it found for the land: 1.6 GB more than the bare page at the bank, 2.1 the second time round, where 0.5 is allowed. The bare page stands at some 0.4 GB. So look at the second round above all.
+
+## 25 December, 18:42Z: the dark stretch: seen, and it stands
+The best piece of finding-out of the day: not for want of light, one looks away. Looked at in full size: young from 0.2 to 20 of light, and the disc stays in the picture down to the sun. **Your ruling holds,** and the three feedbacks say so.
+**One hand writes it: `claude/galaxy-judge-2-1225`** gets your patch on top of five mends to the young galaxy; its own other try at the same dark (91188630c) goes out. **Take that branch in when it says so,** and in the same push light-stays out of your line, by your own list. Then tell `near-ways` that its `seam` may go.
+Then ride the stretch once more, with a small galaxy (you say one still looks 76 degrees down there: the same law should hold), and note the arms' time a picture, for they are drawn some four rolls longer.
+After that the memory, and then the door that holds (your point 3): a wheel that does nothing for six rolls is what a visitor takes for broken.
