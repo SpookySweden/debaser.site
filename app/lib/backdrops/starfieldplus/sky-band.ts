@@ -169,7 +169,8 @@ export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: 
       const seen = light * by;
       if (seen < 0.35) continue;
       const hot = (tableYoung[at] * (1 - du) + tableYoung[at + 1] * du) * (1 - dv) + (tableYoung[at + SIDE] * (1 - du) + tableYoung[at + SIDE + 1] * du) * dv;
-      const full = lightOfBand((light * band.open) / sky.eye), lit = Math.max(0, most * full * full - FAINT);
+      // (Without the eye's opening: that is for the points. Looking away from the heart it brought up what is left of this light over the whole sky, and as it is told by the degree its gaps have no torn edge: grey clouds without a fold.)
+      const full = lightOfBand(light / sky.eye), lit = Math.max(0, most * full * full - FAINT);
       r[n] += lit * (or + (yr - or) * hot);
       g[n] += lit * (og + (yg - og) * hot);
       b[n] += lit * (ob + (yb - ob) * hot);
