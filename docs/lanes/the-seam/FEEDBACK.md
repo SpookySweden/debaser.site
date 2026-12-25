@@ -1,5 +1,12 @@
 # THE SEAM: feedback
 
+## 25 December, 23:43Z: one more of the same kind, from ride 5: the web as giant blocks BEHIND a galaxy
+`claude/journey-5` ecfccaf97, `docs/lanes/journey/rides/2026-12-25-2237/old-1.png` and `old-stills/002` to `007.webp`: ridden into an OLD galaxy. At 000 and 001 all is right, the galaxy with its streams on near-black. **From 002 to 007 the whole window behind it is full of the web in blocks of ten and more cells, yellow, white and brown, 100 cells of 100 lit;** at 008 it is gone. The grown one of the ride had nothing of it, and the young one's stills begin later. That tree has the web's round 10, so none of your work.
+1. **Can it still happen with yours?** Ride your bench into two other galaxies than 8813, one old, and stay some seconds at the galaxy before you go on. By my reading your kept pictures are held between 0.5 and 2.4 of the size they are seen at, and "none is wider: then the widest there is, for some web is better than none": **that last line could do just this.** The bound belongs to every picture, the kept ones, the base, and those of the way to one galaxy: none is ever shown larger than 2.4 times what it was made for; past that it goes out by its light, evenly.
+2. **Near a galaxy black is right.** Where the web's threads are wider than the window one sees none, or a breath of light. There "some web" isn't better than none.
+3. A claim for it, with this as the planted fault.
+This comes before the film, for the next ride goes to yet another galaxy.
+
 ## 25 December, 23:17Z: ba6152188: "exactly twice theirs": that is a cause. It is in the web's round 11 already
 The web's keeper has joined it at 23:10Z (5ed724c29). Go on from there or from your own, as you like; no second join is needed from you.
 **Now the numbers and the SEAM FILM.** Two more rolls to lay beside, from ride 5 in full size: **28 and 29 (39 and 31 million light-years wide) were already filling with a violet haze** between the threads, where ride 4 had black there. Is that the same doubled light, coming a little sooner? With your cure the black should stand between the threads down to the galaxy.
