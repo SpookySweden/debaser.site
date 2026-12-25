@@ -1544,6 +1544,8 @@ export const TRAIT_PLAIN = 1;
 const NO_TRAITS = new Uint16Array(0);
 const TRAITS = new WeakMap<object, Uint16Array>();
 
+/** The trait of the galaxy in patch `patch`, of kind `kind` (HOME's is its own: `traitsOf`). */
+export const traitOf = (kind: number, patch: number): number => kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, patch) & 7) << 8);
 /** Each matter dot's trait byte, from the place its patch holds (made once with the cycle: about 2 ms over 18,000 dots at HIGH). */
 export function traitsOf(cycle: Cycle): Uint16Array {
   const kept = TRAITS.get(cycle);
@@ -1555,12 +1557,7 @@ export function traitsOf(cycle: Cycle): Uint16Array {
   const home = 1 | (1 << 2) | ((hash(CYCLICAL_SEED, 32, patchIndexOf(W / 2, H / 2)) & 31) << 3);
   for (let i = 0; i < m.n; i += 1) {
     const patch = patchIndexOf(m.qx[i], m.qy[i]);
-    if (places.home[patch] === 1) {
-      out[i] = home;
-      continue;
-    }
-    const kind = places.kind[patch];
-    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, patch) & 7) << 8);
+    out[i] = places.home[patch] === 1 ? home : traitOf(places.kind[patch], patch);
   }
   TRAITS.set(cycle, out);
   return out;
@@ -3172,10 +3169,13 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
 }
 
 /** GALAXIES MEET: the meetings the hour shows, or null until the list is made (it is begun, never waited for; a check, in node, has it at once). */
-export function keptMeetings(cycle: Cycle & HolePlaces): ReadonlySet<Meeting> | null {
+export const keptMeetings = (cycle: Cycle & HolePlaces): ReadonlySet<Meeting> | null => greatReady(cycle)?.kept ?? null;
+/** DOTS AND GLOW: all of them, shown or not; or null, the same way. */
+export const allMeetings = (cycle: Cycle & HolePlaces): readonly Meeting[] | null => greatReady(cycle)?.all ?? null;
+function greatReady(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept: ReadonlySet<Meeting> } | null {
   const have = GREAT_LISTS.get(cycle.ripples);
-  if (have !== undefined) return have.kept;
-  if (inNode()) return greatListOf(cycle)?.kept ?? null;
+  if (have !== undefined) return have;
+  if (inNode()) return greatListOf(cycle);
   greatAhead(cycle);
   return null;
 }
