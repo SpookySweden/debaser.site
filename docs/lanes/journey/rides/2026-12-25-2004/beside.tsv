@@ -145,4 +145,55 @@ roll	stretch	distance	lit	counted	the last ride's roll	lit then	differ
 143	the bank	1.7 m up	99.8	same	175	100.0	99
 144	the bank	1.7 m up	99.8	same	175	100.0	99
 145	the bank	1.7 m up	99.8	same	175	100.0	99
-146	the bank	1.7 m up	99.8		175	100.0	99
+146	the bank	1.7 m up	99.8	same	175	100.0	99
+147	the bank	1.7 m up	99.8		175	100.0	99
+148	out: the bank	10.1 m up	100.0	LATE	180	100.0	96
+149	out: the bank	60.4 m up	99.9		181	100.0	95
+150	out: the country	0.4 km up	100.0		182	100.0	94
+151	out: the country	2.1 km up	100.0		183	100.0	92
+152	out: the clouds	13 km up	100.0		184	100.0	96
+153	out: the clouds	76 km up	100.0		185	100.0	84
+154	out: the ball	455 km up	84.4		186	85.3	62
+155	out: the ball	2713 km up	93.0		187	89.9	92
+156	out: the ball	2.2 radii off	32.7		188	10.1	59
+157	out: the ball	2.8 radii off	22.4	CUT	189	9.2	45
+158	out: the ball	4.7 radii off	28.0		190	7.8	55
+159	out: the ball	9.2 radii off	29.2		191	11.6	62
+160	out: its worlds	17.9 radii off	32.4		192	11.1	66
+161	out: its worlds	34.9 radii off	33.0		193	9.6	64
+162	out: its worlds	91.4 radii off	35.3		194	1.2	57
+163	out: its worlds	374.2 radii off	31.2		195	2.2	58
+164	out: its worlds	its world not yet a cell	21.6		196	6.3	45
+165	out: its worlds	its world not yet a cell	17.0		197	8.8	48
+166	out: its worlds	its world not yet a cell	18.4		197	8.8	49
+167	out: its worlds	its world not yet a cell	20.0		197	8.8	50
+168	out: one sun	1.78 x the system off	16.2		199	5.5	40
+169	out: one sun	3.80 x the system off	14.2		200	0.6	23
+170	out: its suns	14.78 x the system off	21.9		201	9.7	67
+171	out: among the arms	60.53 x the system off	21.0		202	7.9	55
+172	out: among the arms	247.82 x the system off	22.5		203	7.1	58
+173	out: among the arms	591.03 x the system off	30.9		204	7.9	61
+174	out: among the arms	995.84 x the system off	42.4		204	7.9	72
+175	out: among the arms	1308.86 x the system off	50.7		205	11.9	73
+176	out: among the arms	1714.19 x the system off	58.1		205	11.9	79
+177	out: among the arms	2406.70 x the system off	39.6		206	7.8	73
+178	out: among the arms	3707.08 x the system off	37.2		207	8.6	68
+179	out: among the arms	6219.97 x the system off	12.9		207	8.6	43
+180	out: among the arms	11114.14 x the system off	3.1		208	10.2	22
+181	out: among the arms	20665.97 x the system off	0.9	black	209	3.2	7
+182	out: among the arms	39318.28 x the system off	0.7	black	210	1.2	2
+183	out: among the arms	75735.30 x the system off	0.5	black	211	0.3	1
+184	out: among the arms	146836.76 x the system off	0.0	black	212	0.1	0
+185	out: to a galaxy	11 million ly wide	97.3	LATE	214	37.8	99
+186	out: to a galaxy	22 million ly wide	83.3		215	30.4	97
+187	out: to a galaxy	43 million ly wide	53.8		216	26.6	86
+188	out: to a galaxy	84 million ly wide	32.9		217	25.6	76
+189	out: into a rope	160 million ly wide	9.5		218	22.1	42
+190	out: into a rope	320 million ly wide	0.5	black	219	29.0	38
+191	out: into a rope	630 million ly wide	0.8	black	220	23.7	36
+192	out: into a rope	1.2 billion ly wide	5.5		221	24.5	39
+193	out: the map	the whole map	36.3		222	14.4	98
+194	out: the map	the whole map	36.4		223	14.4	98
+195	out: the map	the whole map	50.0		223	14.4	98
+196	out: past the map	1.95 maps wide	33.3				
+197	out: the whole web	2.85 maps wide	9.6				

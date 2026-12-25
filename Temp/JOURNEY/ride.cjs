@@ -4,6 +4,7 @@
 // HOW TWO RIDES ARE MADE COMPARABLE (FEEDBACK.md, 15:03Z): 1. the sky's clock stands still but for `step` seconds of the hour at each roll, so how long a machine takes changes nothing of the hour; 2. each still waits till the page has nothing left to make for
 // that place (`makes` below asks each stretch; the threads that help are listened to), 60 s at the most, and then says LATE and what was still missing; 3. in the web in depth the pointer is on one fixed place at every roll (`way.json`, `web.aim`; `--choose-web` once).
 //   --part all: since the web is one cloth the whole way is one part and one wheel: from the whole in the dark to the bank and out to the whole again.
+//   --film: the same way once more for the eye: each roll's own movement, recorded as the page shows it (1.2 s of it, at its true pace), and what the page needs to make things in between left out. film.webm in the part's folder; its pieces are laid end to end, so a jump between two is a wait that was cut.
 //   --tree <folder>: another tree than this one, built beside itself (ride 3b: `--part top`, the one cloth from the shape in the dark to one galaxy whole and back, by one wheel).
 // Which universe, hour, galaxy, sun and world: `way.json`, never here. `--choose` (once) finds them and writes them there.
 const { spawn, spawnSync, execFileSync } = require('node:child_process');
@@ -212,6 +213,21 @@ async function ride(part) {
     const inGalaxy = () => page.evaluate(() => document.querySelector('[data-cyclical-galaxy]') !== null);
     const grab = async () => Buffer.from(await page.evaluate(([w, h]) => { const c = document.createElement('canvas'); [c.width, c.height] = [w, h]; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.drawImage(document.querySelector('.backdrop-canvas'), 0, 0); const d = g.getImageData(0, 0, w, h).data; let s = ''; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(s); }, [W, H]), 'base64');
     let roll = 0, cut = '';
+    // THE FILM: the page's own canvas, copied at each of its pictures into one that is recorded; it stands still (paused) but for the movement of a roll.
+    const FILM = process.argv.includes('--film'), tape = path.join(out, 'film.webm');
+    if (FILM) {
+      await page.exposeFunction('__tape', (b64) => fs.appendFileSync(tape, Buffer.from(b64, 'base64')));
+      await page.evaluate(([w, h]) => {
+        const c = document.createElement('canvas'); [c.width, c.height] = [w, h];
+        const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+        const go = () => { if (window.__rolls) { g.drawImage(document.querySelector('.backdrop-canvas'), 0, 0, w, h); } requestAnimationFrame(go); };
+        const r = new MediaRecorder(c.captureStream(30), { mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 12_000_000 });
+        let last = Promise.resolve();
+        r.ondataavailable = (e) => { last = last.then(async () => { const u = new Uint8Array(await e.data.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); await window.__tape(btoa(t)); }); };
+        window.__film = { on: () => { window.__rolls = true; if (r.state === 'inactive') r.start(4000); else r.resume(); }, off: () => { window.__rolls = false; r.pause(); }, end: () => new Promise((d) => { r.onstop = () => setTimeout(() => last.then(d), 500); r.stop(); }) };
+        requestAnimationFrame(go);
+      }, [W * 2, H * 2]);
+    }
     const LY = (n) => (n >= 1e9 ? `${Number((n / 1e9).toPrecision(2))} billion ly` : n >= 1e6 ? `${Number((n / 1e6).toPrecision(2))} million ly` : `${Math.round(n)} ly`);
     /** Which stretch one is in, and how far off (or how wide the picture is). */
     const where = async (now) => {
@@ -315,7 +331,8 @@ async function ride(part) {
       return Math.abs(Math.log(v.shown / v.zoom)) < 0.02 && v.arrive >= 1;
     };
     // (The second of the hour passes at its true pace after a roll, and then the clock stands. Given in one jump the page took it for a hurrying hour, began the next moment's web too early, and while that waited for its minute nothing finer was made.)
-    const wheel = async (sense, longest = 6000) => { await page.mouse.wheel(0, sense === 'in' ? -100 : 100); roll += 1; for (const one of [page, thread]) await one.evaluate((ms) => { const from = self.__at, since = performance.now(); Object.defineProperty(self, '__at', { configurable: true, get: () => from + Math.min(ms, performance.now() - since) }); }, way.step * 1000); await sleep(250); await until(settled, longest); await sleep(200); };
+    const wheel = async (sense, longest = 6000) => { if (FILM && roll >= 0 && filming) { await page.evaluate(() => window.__film.on()); setTimeout(() => page.evaluate(() => window.__film.off()).catch(() => {}), 1200); } await page.mouse.wheel(0, sense === 'in' ? -100 : 100); roll += 1; for (const one of [page, thread]) await one.evaluate((ms) => { const from = self.__at, since = performance.now(); Object.defineProperty(self, '__at', { configurable: true, get: () => from + Math.min(ms, performance.now() - since) }); }, way.step * 1000); await sleep(FILM ? 1300 : 250); await until(settled, longest); await sleep(200); };
+    let filming = false;
     const point = async (at) => { if (at && Number.isFinite(at.x) && Number.isFinite(at.y) && (at.ahead === undefined || at.ahead > 0) && at.x > 3 && at.x < W - 3 && at.y > 3 && at.y < H - 3) { await page.mouse.move(at.x * CELL + 2, at.y * CELL + 2); return true; } return false; };
     await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
     const outside = ({ out: o }) => o !== null && (o.k > 0 || o.to > 0), whole = ({ out: o }) => o !== null && o.k >= o.far * 0.995;
@@ -381,6 +398,7 @@ async function ride(part) {
       await inside((i) => { self.__want = i; }, way.went.galaxy);
       await sleep(400);
       if (part === 'all') { await toTheWhole(); roll = 0; }
+      filming = true;
       await still('down');
       let rolled = 0;
       for (; rolled < Math.min(most, 140) && !(await inGalaxy()); rolled += 1) { const now = await look(); if (outside(now)) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); else await point(now.map); await wheel('in', 15_000); await still('down'); }
@@ -437,6 +455,7 @@ async function ride(part) {
       why = part === 'all' ? 'out at the whole in the dark again' : 'out at the whole map again';
     }
   } catch (e) { why = e.message.split('\n')[0]; if (!(e instanceof Over)) errors.push(`the ride: ${e.stack.slice(0, 500)}`); }
+  if (process.argv.includes('--film')) await Promise.race([browser?.contexts()[0]?.pages()[0]?.evaluate(() => window.__film.end()).catch((e) => errors.push(`the film: ${e}`)), sleep(15_000)]);
   const failed = await Promise.race([browser?.contexts()[0]?.pages()[0]?.evaluate(() => window.__failed ?? null).catch(() => null), sleep(4000)]);
   if (failed) errors.push(`the sky's thread failed: ${failed}`);
   over();
