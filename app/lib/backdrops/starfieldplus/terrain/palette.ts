@@ -11,12 +11,12 @@
  */
 import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
-import { BELTS, BIOME, BIOMES, isSea, isSeaIce, meansOf } from './biome';
+import { BELTS, BIOME, BIOMES, biomeAt, isSea, isSeaIce, meansOf } from './biome';
 import { GROWN, brineLives } from './grown/dry';
 import { rockOf } from './grown/frost';
-import type { HueWorld, World } from './planet';
+import { OUT, RELIEF, sample, type HueWorld, type World } from './planet';
 import { deadInks, inLight } from './round/paper-dead';
-import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
+import { contrastInk, hueOf, huesApart, shareAt, TO_SEA } from './hue';
 
 /** Q2's answer, Luke's (see the header). */
 export const LAND_COLOURS: { mode: 'natural' | 'world' | 'wild' } = { mode: 'natural' };
@@ -427,3 +427,40 @@ function deadTones(out: Uint32Array): void {
   }
 }
 
+/** Kinds that are no part of a world's bare ground: ice and snow lie on it, these grow on it. */
+const NOT_GROUND: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE, BIOME.WETLAND, ...BELTS.map(([b]) => b)]);
+const LAND_SEEN = 400;
+const asLight = (v: number): number => (v / 255) ** 2.2;
+/**
+ * THE COLOUR OF A DRY WORLD'S LAND, as its drawn ball has it: the mean, as light, of its bare ground (sea, ice and what grows left out; all of its land where there is hardly any bare), each kind by its share of the ball and in the
+ * half the hue rule gives it there (hue.ts `shareAt`, as globe.ts picks it). Out of this one colour come the inks of its paper (round/paper-dead.ts `deadInks`), so that it stays the world it is. `hued`: `huedPaletteOf` for it.
+ * Once a world. (A world without air has one ground: its colour is that ground's own, REGOLITH in the hued half.)
+ */
+export function landColour(w: World, hued: Uint32Array): [number, number, number] {
+  // (Its ground before anything fell on it: what lies there is told by its climate, not by its past.)
+  const past = w.past;
+  w.past = undefined;
+  try {
+    return landSeen(w, hued);
+  } finally {
+    w.past = past;
+  }
+}
+function landSeen(w: World, hued: Uint32Array): [number, number, number] {
+  const H = hueOf(w);
+  const sums = [new Float64Array(4), new Float64Array(4)];
+  for (let n = 0; n < LAND_SEEN; n += 1) {
+    const y = 1 - (2 * (n + 0.5)) / LAND_SEEN;
+    const q = Math.sqrt(1 - y * y);
+    const [x, z] = [q * Math.cos(n * 2.399963229728653), q * Math.sin(n * 2.399963229728653)];
+    const h = sample(w, x, y, z, 0.03, true);
+    const b = biomeAt(w, x, y, z, h, Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF);
+    if (isSea(b) || GLOWS.has(b)) continue;
+    const half = H.look === 'fully' || (H.look === 'graded' && shareAt(H, h, x) > 0.5) ? BIOMES : 0;
+    const c = hued[(b + half) * TONES + 2];
+    for (const sum of NOT_GROUND.has(b) ? [sums[1]] : sums) { for (let k = 0; k < 3; k += 1) sum[k] += asLight((c >>> (8 * k)) & 255); sum[3] += 1; }
+  }
+  const sum = sums[0][3] > LAND_SEEN * 0.05 ? sums[0] : sums[1];
+  if (sum[3] === 0) { const c = hued[(BIOMES + BIOME.REGOLITH) * TONES + 2]; return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255]; }
+  return [0, 1, 2].map((k) => 255 * (sum[k] / sum[3]) ** (1 / 2.2)) as [number, number, number];
+}
