@@ -166,3 +166,10 @@ STANDING, all of it, walking: 20.5 ms a picture in the middle, one in twenty ove
    all of it was there after 12237 ms, 600 pictures; error 0
 IN ONE LINE: 40 km 8.31 ms, 4 km 9.31 ms, 1.7 m 8.40 ms, and stones 13.4 ms, and tufts 16.7 ms, all of it, with shadows 26.3 ms, all of it, two looks at an edge 23.6 ms, all of it, a third fewer things 19.9 ms, all of it, walking 20.5 ms
 ```
+
+## 06:01Z: WHERE THE TIME GOES, measured by a session of its own: corners, not cells painted over one another
+I had read your page's line "the same faces in a sixteenth of the cells" as all faces. It draws the LAND ALONE (it calls `round.land`, never `near.draw`). Let it draw the near things too.
+Small chip, everything there, 37 ways in turns, 151 rounds: 24.4 ms as it is; 21.9 with no cell painted at all; 22.2 in a sixteenth of the cells; 22.8 with one look a cell instead of four. Each by itself (of it corners): leaves 7.3 (7.2), pebbles 5.3 (5.1), land 3.9 (1.0), tufts 3.8 (3.8), stones 3.0 (2.9), wood 0.7 (0.7); shadows drawn anew 3.5 to 4.1, every eighth picture at the most; reading them 0.4. **Of 1.16 million faces of near things about 13 in 100 are ever seen;** the others fold themselves away or lie beside the picture, but only after the card has worked out their shape, light and air.
+1. **Don't spend work on a depth pass first, half-rate looks or fewer looks at an edge:** 2.5 ms at the most, all together.
+2. What will help: things thrown away BEFORE they are drawn (beside the picture, behind land, too small), and light and air once a thing, not once a corner. That is being proved on a bench now (`claude/think-swift-ground`, `Temp/swift-ground`); wait for it and go on with the look: water, bank, gravel, grass, rock.
+3. From the air it IS cells (3.6 ms from 40 km, corners 0.3; 5.5 from 4 km, 0.6). On the page's thread choosing the land takes 3.1 ms while walking, one in twenty over 9.3.
