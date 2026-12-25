@@ -11,6 +11,7 @@ import { DAY_ASIDE, sunward } from './flights';
 import { bareSpot, radiusOf, visitDistance } from './framing';
 import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, skyNow, timeStands, worldClock } from './state';
 import { rideGround } from './storms';
+import { NEAR_WAYS } from './near-ways';
 import { clampPitch, ease, sizeOf, visitAt, visitTarget } from './whereabouts';
 
 /** As low as the camera goes, sunrise to sunrise takes this long (seconds; coordinator-1211: "in about ten minutes ... on every planet"). */
@@ -20,7 +21,7 @@ const GROUND_DAY = 600;
  * speed is the sun's round of its sky (its own turning with its year's taken off or added), or the stars' if that is
  * quicker. Never slower than TERRAIN's own ease.
  */
-export function slowing(face: TerrainView['face'], state: StarState, k: number, p: number): number {
+export function slowing(face: TerrainView['face'], state: StarState, k: number, p: number, told?: { day: number }): number {
   const planet = state.systems[k].planets[p];
   // TURNS (T6): its own turning, signed, and its own day at the floor: GROUND_DAY for a world of the middle day of its kind,
   // longer for a slower one (to 2.5 times), shorter for a faster (to half).
@@ -31,6 +32,7 @@ export function slowing(face: TerrainView['face'], state: StarState, k: number, 
   const turning = Math.sign(ax * (y0 * z1 - z0 * y1) + ay * (z0 * x1 - x0 * z1) + az * (x0 * y1 - y0 * x1)) * rate;
   const year = Math.sign(ax * (planet.py * planet.qz - planet.pz * planet.qy) + ay * (planet.pz * planet.qx - planet.px * planet.qz) + az * (planet.px * planet.qy - planet.py * planet.qx)) * planet.n;
   const day = (Math.PI * 2) / Math.max(1e-6, Math.abs(turning - year));
+  if (told !== undefined) told.day = day;
   const middle = (Math.PI * 2) / (body?.kind === 'gas' ? GAS_TURN : ROCK_TURN);
   const floor = GROUND_DAY * Math.min(2.5, Math.max(0.5, day / middle));
   return Math.min(1, Math.max(0, Math.log(day / floor) / Math.log(timeEase(1 + TERRAIN_FLOOR))));
@@ -104,6 +106,14 @@ export function sunOver(state: StarState, terrain: TerrainView): [number, number
 
 /** How fast the terrain camera goes round to the day on the way down, in radians a second. */
 const DOWN_TURN = 0.8;
+/** NEAR WAYS: kept nearly all the way down, for time is slow by then (`calmed`): let go only where the sun hardly moves any more. */
+const KEEP_CALM = { from: 0.1, gone: 0.015 };
+/**
+ * NEAR WAYS, TIME BY NEARNESS: what one is over slides by no faster than an eye can follow: a quarter of the view a second, and faster again the farther one stands off. The world's clock was back at seven tenths of its
+ * pace half a radius up, where a day is some ten seconds, while the camera kept to the ground: one rolled out of day into night in a roll. `x`: how high, in radii; `day`: how long its day is at full pace.
+ */
+export const calmed = (x: number, day: number): number => (SLIDES * x * (1 + (x / 0.8) ** 2) * day) / (Math.PI * 2);
+const SLIDES = 0.45;
 /** The heights (in radii over the ground) the day side is kept above: wholly from the first, not at all under the second. */
 const KEEP_DAY = { from: 0.5, gone: 0.04 };
 
@@ -122,7 +132,8 @@ function keepOver(state: StarState, visit: Visit, terrain: TerrainView, values: 
   }
   const was = terrain.sun;
   const sun = (terrain.sun = sunOver(state, terrain));
-  const high = Math.min(1, Math.max(0, (Math.log(awayOf(c) - 1) - Math.log(KEEP_DAY.gone)) / Math.log(KEEP_DAY.from / KEEP_DAY.gone)));
+  const keep = NEAR_WAYS.on && NEAR_WAYS.way ? KEEP_CALM : KEEP_DAY;
+  const high = Math.min(1, Math.max(0, (Math.log(awayOf(c) - 1) - Math.log(keep.gone)) / Math.log(keep.from / keep.gone)));
   const held = ease(high);
   const went = angleOf(was, sun);
   turnFrom(c, was, sun, went * held);

@@ -23,7 +23,8 @@ import { CLICK, clickSky, dragStep, panOpen } from './hands-picks';
 import { LOOP, placeCamera } from './new-stars';
 import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, num, rushMode, simTime, sunTop, timeStands, warpOf, worldClock, airClock } from './state';
 import { fly } from './step-fly';
-import { terrainAway, terrainCanFollow } from './step-ground';
+import { TERRAIN_FLOOR, calmed, terrainAway, terrainCanFollow } from './step-ground';
+import { NEAR_WAYS } from './near-ways';
 import { visitStep } from './step-visit';
 import { galaxyCamera, setGalaxyCamera, syncRuler, visitTarget } from './whereabouts';
 
@@ -84,7 +85,11 @@ const SANDBOX_MOST_STEP = 3 / 60;
 function easeNow(state: StarState): number {
   const away = terrainAway(state);
   // (Over a world with no ground, `giants.ts`: its own slowing, from SKYLINE down.)
-  return away === null ? deckEase(state.visit?.deck) : Math.pow(timeEase(away), state.visit?.terrain?.slowing ?? 1);
+  if (away === null) return deckEase(state.visit?.deck);
+  const { slowing = 1, day } = state.visit?.terrain ?? {};
+  const own = Math.pow(timeEase(away), slowing);
+  if (!NEAR_WAYS.on || !NEAR_WAYS.way || day === undefined) return own;
+  return Math.max(Math.pow(timeEase(1 + TERRAIN_FLOOR), slowing), Math.min(own, calmed(away - 1, day)));
 }
 
 /**
