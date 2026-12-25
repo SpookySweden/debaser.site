@@ -106,7 +106,7 @@ The benches (`bench-1` to `bench-4`) show the four kinds undyed, in the colours 
 ## Proof
 - `Temp/check-omega-gas-way.cjs`: seven claims, each with a planted fault seen red (`--plants`): off is off (68 pictures down a giant, no cell differs from the commit this lane began at) · one drawer · no stair (the longest
   straight edge is 12 cells, a chance run in the grain; the limit was to be some 6) · the belts' number follows the turning · in and out again is the same view · no leap · the same world in every browser (a fixed sum, no built-in sines).
-- `npm run verify` passes in a fresh clone of the commit before this one, which only adds this line (there `npx next typegen` first: without Next's own made types the typecheck is red, on `main` too).
-- Of the 27 checks that read a file changed here, 25 are green. Red on `main` as well on this machine: `check-starfieldplus-descent` (a pinned print) and `check-cyclical-dive` (a time: 12.8 ms here, 12.3 on `main`, limit 12). The whole suite
-  wasn't run.
+- `npm run verify` passes in a fresh clone of the commit before this one, which changes only this report (there `npx next typegen` first: without Next's own made types the typecheck is red, on `main` too).
+- Outside `starfieldplus/gas/` this second part changes one file, `draw-open.ts`, back to `main`'s own. Six checks that read it or a gas world's files are green (`check-starfieldplus` went red once beside others, by a time of its own for dust light, and is green alone).
+  The first part ran the 27 checks that read a file changed there: 25 green, two red on `main` as well on this machine (`check-starfieldplus-descent`, a pinned print; `check-cyclical-dive`, a time). Not run again, nor the whole suite.
 - The helper thread was run as a real one in Chromium: a world's air comes after 6 to 8 s, and no picture took over 50 ms meanwhile. It is in the built site. The page itself, with the switch on, in a browser with its windows and mouse, wasn't opened.
