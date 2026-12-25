@@ -20,7 +20,11 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 - **How it was joined:** the land's shade asks for its squares through the choice's helpers and through the hand, so a dug pit throws shade too. Where all of a picture is map none of it is made. Nothing more is handed on by a corner of the land.
 - **The lane's own list of what isn't right** is in its report: nothing is timed, and from 3 and 15 km one sees almost no difference.
 
-**Checks over the joined whole:** @@SHADOW@@
+**Checks over the joined whole:** types, lint, the build. `check-great-shadow`: GOES, OPENS, RAY and SEES hold.
+**Red, by the record's woods:** WOOD finds no place at the town any more that a far wood alone shades (its lane had 45, and 40 were asked): the woods lie along the streams now. HIGH: from 15 km 51 of 146 shaded places are missed, a third is allowed (its lane had 42 of 139). Both want another place to stand; the shade itself is the lane's.
+**LOST** (a card lost and given back) went red at first, 41 cells of 100: its first picture was taken before the land's shade had come to rest, for that is told over several pictures now. It waits for that now, and 0.00 of 100 differ.
+**Mended while joining:** what the land's helpers lend the page came without its wood, so on the page (not on the bench) far woods would have thrown the shade of whatever square was laid before. Now the wood goes along (`land-helper.ts`, `lend`).
+**What `claude/country` will meet here:** it takes `tall` out of the eye and puts `rest` in; the great shadow, the dig's strokes and the choice ask for `eye.tall` in `far.ts`, `shade.ts`, `near.ts`, `choose.ts` and `hand.ts`. And both bring a shade of the land over the same ground from 0.6 m a cell up: one of the two has to go there, or it is dark twice.
 
 ## 4. Joined the land's record (989818ace, READY) and the ball and the map (174205052, READY)
 **One view is worse, and it goes in all the same, by the coordinator's word (13:12Z) and not as a habit:** from 3 km the gorge has lost its lit rock face; one wall lit, one dark was its form. `claude/country` draws just that view anew and is the next big thing to go in; the rock itself is asked for in the record's lane.
