@@ -9,7 +9,7 @@ import { gasDistance, goesIn } from './gas/live';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
-import { MOST_ZOOM, ROAD_EASE, ROLL_PACE, softly, springStep } from './zoomfx';
+import { HEARD, MOST_ZOOM, ROAD_EASE, ROLL_PACE, softly, springStep } from './zoomfx';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
 import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, skylineZoom, visitDistance } from './framing';
@@ -247,9 +247,13 @@ function easeZoom(visit: Visit, still: boolean, out: number): void {
   visit.swing = 0;
   if (still || !(visit.shown > 0)) {
     visit.shown = visit.zoom;
+    visit.heard = undefined;
     return;
   }
-  const goal = Math.log(visit.zoom);
+  // (INTO A GAS WORLD, near its clouds: the view goes after what the wheel said `HEARD` steps ago, so where it will be is known by the time a picture of it is made.)
+  if (visit.under !== undefined && visit.under < SOFT_UNDER) (visit.heard ??= new Array<number>(HEARD).fill(visit.zoom)).push(visit.zoom);
+  else visit.heard = undefined;
+  const goal = Math.log(visit.heard?.shift() ?? visit.zoom);
   const now = Math.log(visit.shown);
   const was = now - goal;
   const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;

@@ -8,8 +8,8 @@ import { ROW_BYTES } from './rows-hand';
 import { askRows } from './rings';
 import { type Skin, type SunLine, WINDOW, newLevel, tend } from './skin';
 
-/** The switch (the checks: off, the page makes them itself), and how many rows the thread makes at an asking: as many as it can in a picture; among the clouds half, for it has a ring to make. */
-export const ROWS = { threaded: true, far: 112, near: 56 };
+/** The switch (the checks: off, the page makes them itself), and how many rows the thread makes at an asking: as many as it can in a picture; among the clouds a few, two milliseconds' worth: a ring asked for at a sudden roll must never wait behind them (it came a picture late, and that picture was torn). */
+export const ROWS = { threaded: true, far: 112, near: 14 };
 /** Whose windows it keeps; whether it was asked and hasn't answered; what came and isn't laid yet; the buffer that goes back and forth. */
 let serves: Skin | null = null, asked = false, came: RowsMade | null = null, room: ArrayBuffer | null = null;
 /** (Null: the thread is gone, or knows no such world.) */

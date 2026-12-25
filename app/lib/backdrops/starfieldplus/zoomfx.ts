@@ -38,11 +38,13 @@ const SETS_OFF = 0.006;
 /** ...and the most it moves in a step there: a flurry of rolls (ten a second) is a glide between the heads, a single roll hardly comes to it. */
 const GLIDES = 0.029;
 export const softly = (step: number, last: number): number => (step > 0 ? Math.min(step, Math.max(0, last) + SETS_OFF, GLIDES) : Math.max(step, Math.min(0, last) - SETS_OFF, -GLIDES));
-/** Where the zoom drawn will be in `steps` more, near those clouds, the wheel left as it is (`last`: its last step, the logarithm). */
-export function zoomIn(zoom: number, shown: number, last: number, steps: number): number {
-  let off = Math.log(shown / zoom), pace = last;
-  for (let n = 0; n < steps; n += 1) { pace = softly(Math.max(-MOST_ZOOM, Math.min(MOST_ZOOM, -off * ROAD_EASE)), pace); off += pace; }
-  return zoom * Math.exp(off);
+/** How many steps (sixtieths of a second) after the wheel the view sets off there: as long as it takes to work out what is near for the new place. Without it the first pictures of every roll were torn. */
+export const HEARD = 5;
+/** Where the zoom drawn will be in `steps` more, near those clouds, the wheel left as it is (`last`: its last step, the logarithm; `heard`: what the wheel said in the last `HEARD` steps, the next to be followed first). */
+export function zoomIn(zoom: number, shown: number, last: number, steps: number, heard: readonly number[] = []): number {
+  let at = Math.log(shown), pace = last;
+  for (let n = 0; n < steps; n += 1) { pace = softly(Math.max(-MOST_ZOOM, Math.min(MOST_ZOOM, (Math.log(heard[n] ?? zoom) - at) * ROAD_EASE)), pace); at += pace; }
+  return Math.exp(at);
 }
 
 /** The spring: how fast (radians a second) and how damped. One roll (x1.22) then overshoots 4% and settles in 0.6 s. */

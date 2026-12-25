@@ -140,9 +140,9 @@ function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView 
     // (`heightAt` turned round, the wheel's share of the way taken, and back.)
     const visit = state.visit;
     if (visit !== null) {
-      const share = shareAt(low) / Math.max(1e-9, visit.shown), { zoom, shown, swing } = visit;
+      const share = shareAt(low) / Math.max(1e-9, visit.shown), { zoom, shown, swing, heard } = visit;
       goes = heightAt(share * zoom);
-      later = (steps) => heightAt(share * zoomIn(zoom, shown, swing / 60, steps));
+      later = (steps) => heightAt(share * zoomIn(zoom, shown, swing / 60, steps, heard));
     }
     const true_ = focal / Math.sqrt(Math.max(4e-5, (1 + low) ** 2 - 1));
     let [ex, ey] = [w / 2 - cx, h / 2 - cy];

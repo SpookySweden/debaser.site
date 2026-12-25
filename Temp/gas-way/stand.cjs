@@ -3,20 +3,22 @@
 'use strict';
 /** Nanoseconds a cell, and what each ring takes beside that (ms: the message there and back, the clouds set down). */
 const CELL = 270, BESIDE = 3;
-/** And what an asking for rows of the page's windows takes (`gas/rows.ts`), ms. */
-const ROWS = 9;
-module.exports = (kit, cost = { cell: CELL, beside: BESIDE, rows: ROWS }) => {
+/** And what an asking for rows of the page's windows takes (`gas/rows.ts`), ms: by itself, and each row it made. */
+const ROWS = 0.6, ROW = 0.16;
+module.exports = (kit, cost = { cell: CELL, beside: BESIDE, rows: ROWS, row: ROW }) => {
   const R = kit.of('starfieldplus', 'gas', 'rings.ts'), H = kit.of('starfieldplus', 'gas', 'ring-hand.ts'), all = [];
   let clock = 0;
   R.ringThread.start = () => {
     const it = { onmessage: null, onerror: null, free: 0, line: [], terminate() { const n = all.indexOf(it); if (n >= 0) all.splice(n, 1); }, postMessage(said) {
       if ('air' in said) return void hand(said);
-      if ('rows' in said) { it.free = Math.max(clock, it.free) + (cost.rows * 60) / 1000; return void it.line.push({ said, ms: cost.rows, due: it.free }); }
+      // (Made at once, for what it takes goes by how much there was to make; said when it would be.)
+      if ('rows' in said) { kept = null; keeps = true; hand(said); keeps = false; const ms = cost.rows + cost.row * kept.levels.reduce((n, l) => n + l.rows.length, 0); it.free = Math.max(clock, it.free) + (ms * 60) / 1000; return void it.line.push({ made: kept, ms, due: it.free }); }
       const ms = cost.beside + (said.many * (said.r1 - said.r0) * cost.cell) / 1e6;
       it.free = Math.max(clock, it.free) + (ms * 60) / 1000; it.line.push({ said, ms, due: it.free });
     } };
-    const hand = H.ringHand((made) => it.onmessage?.({ data: { ...made, ms: it.ms } }));
-    it.hand = (one) => { it.ms = one.ms; hand(one.said); };
+    let kept = null, keeps = false;
+    const hand = H.ringHand((made) => { if (keeps) kept = made; else it.onmessage?.({ data: { ...made, ms: it.ms } }); });
+    it.hand = (one) => { it.ms = one.ms; if (one.made) it.onmessage?.({ data: { ...one.made, ms: one.ms } }); else hand(one.said); };
     all.push(it); return it;
   };
   /** Called before each picture: what is due by now is handed over. */
