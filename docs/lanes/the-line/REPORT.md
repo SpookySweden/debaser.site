@@ -12,8 +12,20 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
 | `claude/country` | next of the big ones, as soon as its lane says it may |
 | `claude/great-shadow` | points 1 to 4 **in** (68f6b2901), with the low sun's gold |
-| `claude/things-anywhere` | after it; it clashes with it in three files |
-| `claude/land-bones` | step 2 joins without a clash and is switched off; after that |
+| `claude/things-anywhere` | **in**, its five steps (82b22349f); it waits for `Round.anywhere` to be switched on |
+| `claude/land-bones` | **in** as far as it is (3bf23e224), switched off |
+
+## 6. Joined things anywhere, steps 1 to 5 (82b22349f), and the land's bones (3bf23e224, switched off)
+**Kept:** all ten views. Down to 700 m the same to the cell; from 160 m down trees, water, banks and shade stand where they stood, and single tufts and stones have been thrown anew (the dice are fixed to the ball now, no longer to the landing). **Better:** nothing on the board, for it stands at the prepared landing; with `Round.anywhere` the near ground begins by itself wherever one comes down. **Worse:** nothing.
+- **How it was joined:** the frame of the near things goes along with the eye now, and the great shadow keeps its own, fixed one; both are told apart. The page's land for things and shade goes through the hand, so a dug pit counts for them too.
+- **Three faults of the join, found by the lane's own claims LOST and BACK, and mended:** (1) the dig keeps for each tile how many strokes it has taken, in a list made when things begin; tiles that came later had no place in it, and every stone and leaf of them was drawn as thing nought: nothing stood there at all (`call-up.ts`). (2) The great shadow leaves closed crowns out where single trees stand, round the middle of the frame; after a fall that middle lies 8 km off, and meadows lay in the shade of a wood that isn't closed there. Now it goes by the eye (`far.ts`, `along`). (3) The shade's nets were laid out by the sea's height, 0.85 m aside of their ground at 8 km on land 700 m high (`far.ts`, `lay`).
+- **For the great shadow's lane:** a net is told anew after 40 of its samples, so the round without closed crowns may lie as far aside; and land without any things near still counts closed woods, by the record's small patches: close by one sees dark blots on a bare meadow.
+- **Not joined yet, and known:** what a hand dug isn't remembered when its square of things is given up and made again (the lane's no. 9).
+- The bones: the new land grown beside the old has every height and every river to the last bit. (What lies on 2 in 100 of the 1.5 m samples differs: the board's kept land was partly older than the record's last word. The new one is right.)
+
+**Checks over the joined whole:** types, lint, tokens, the build; `check-land-bones` and `check-world-ladder` whole; `check-choose-land` whole. Of `check-things-anywhere` PORT, SAME, BORDER, STANDS, WATER, LOST and BACK hold; `check-dig` PIT, HEAP, TREE and TREE2 (a pit is right in the first picture, a tree falls when its ground is gone); `check-round-ground` GRAIN, SQUARE, FLOWERS, FACES, GROUND, DOOR, LOST, AIR and BED.
+**Red, the lane's own and known there:** LATE (arriving, the nearest square lacks 21 m off, walking 32 m) and THREAD (one picture in twenty 1.2 to 1.4 ms, singles 3 to 5). Measured on a shared machine without a card; its report names both.
+**Red as before:** PLACES (4.5 in 100 between the corners, 4 allowed), WOOD and HIGH of the great shadow, STILL, and the three claims about shadows of twice as many trees.
 
 ## 5. Joined the great shadow, points 1 to 4 (68f6b2901)
 **Kept:** all ten views: ball, map, coast and 15 km to the cell; the six from 3 km down differ in 2 to 10 cells of 100 by a shade nobody sees without looking twice, and none is worse. **Better:** not on the board, for its sun stands high; on the lane's own stills. The land throws shade wherever one is on the ball, with one sharp edge, the eye opens to it, woods throw shade from afar, and the low sun is gold on the lit half. **Worse:** nothing.
