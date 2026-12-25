@@ -21,19 +21,28 @@ export type Ink = readonly [number, number, number];
 const WIDE = 16;
 const DOWN = 8;
 const BAYER = Float64Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (v) => (v + 0.5) / 16);
-/** Tones an ink has; and what share of it each shows (of 256). */
-const TONES = 20;
-const PART = Int32Array.from({ length: TONES + 1 }, (_, n) => Math.round((n / TONES) * 256));
-/** (In sixteenths.) */
-const BAYER16 = Int32Array.from(BAYER, (v) => Math.floor(v * 16));
+/** (Of 256.) */
+const BAYER256 = Int32Array.from(BAYER, (v) => Math.floor(v * 256));
+/**
+ * FROM LIGHT TO DOTS, as the clouds round about are drawn (`nebula/kept.ts` `INK`; measured on them by `Temp/last-gulf/texture.cjs`: a square of a cloud has a fifth, a half or two thirds of its cells
+ * lit, and a lit one is as bright in all of them, the rest is the page). So thin gas is few dots and thick gas many: how many are lit goes by the light, and only past `full` does the dot itself get brighter.
+ * `tones`: an ink's, as theirs. `most`: some stay dark in the thickest. `black`: what is fainter is the sky's own dark. `deep`, `gain`: how much darker the thin is made beside the thick.
+ */
+export const DOTS = { tones: 16, full: 0.42, gold: 0.34, most: 0.9, black: 0.035, deep: 1.35, gain: 0.72 };
+const TONES = DOTS.tones;
+/** How much light a place shows, of so much there. */
+const shownOf = (most: number): number => (most <= 0 ? 0 : Math.min(1.6, DOTS.gain * Math.pow(most, DOTS.deep)));
+/** ...worked out ahead, by the hundredth. */
+const SHOWN = Float64Array.from({ length: 401 }, (_, n) => shownOf(n / 100));
 
 /* ---- light into ink, worked out once for the inks: by how much gold, red and blue there is (each in 32 steps, even by its root); and the gold alone, which most cells are, ready inked */
 const SIDE = 32;
 const TOP = 7;
 const table = new Float32Array(SIDE ** 3 * 3);
 const GOLDS = 128;
-const goldMost = new Float32Array(GOLDS);
-const goldInk = new Uint32Array(GOLDS * (TONES + 1));
+/** How many cells of 256 it lights, and in which ink. */
+const goldMany = new Int32Array(GOLDS);
+const goldInk = new Uint32Array(GOLDS);
 let tableOf: GasInks | null = null;
 let tableGround = 0;
 /** What so much gold, red and blue comes to: red, green, blue (over 1: brighter than an ink can be). */
@@ -58,8 +67,11 @@ function fillTable(inks: GasInks, ground: number): void {
   for (let g = 0, at = 0; g < SIDE; g += 1) for (let r = 0; r < SIDE; r += 1) for (let b = 0; b < SIDE; b += 1, at += 3) table.set(lit(inks, (g / (SIDE - 1)) ** 2 * TOP, (r / (SIDE - 1)) ** 2 * TOP, (b / (SIDE - 1)) ** 2 * TOP), at);
   for (let g = 0; g < GOLDS; g += 1) {
     const c = lit(inks, (g / (GOLDS - 1)) ** 2 * TOP, 0, 0);
-    goldMost[g] = Math.max(c[0], c[1], c[2]);
-    for (let tone = 1; tone <= TONES; tone += 1) goldInk[g * (TONES + 1) + tone] = inkOf(c[0], c[1], c[2], Math.max(1e-6, goldMost[g]), tone, ground);
+    const most = Math.max(1e-6, c[0], c[1], c[2]);
+    const shows = shownOf(most);
+    const ink = Math.max(DOTS.gold, shows);
+    goldMany[g] = shows < DOTS.black ? 0 : Math.min(DOTS.most, shows / ink) * 256;
+    goldInk[g] = inkOf(c[0], c[1], c[2], most, Math.min(TONES, Math.round(ink * TONES)), ground);
   }
 }
 
@@ -259,7 +271,7 @@ export function layGas(pixels: Uint32Array, w: number, h: number, c: Sight, { su
   if (goldAt.length < across * 2) goldAt = new Float64Array(across * 2);
   sampWide = Math.ceil(w / 2);
   const samples = sampWide * Math.ceil(h / 2);
-  if (sampG.length < samples) [sampRB, sampG, sampLit, sampPass] = [new Int32Array(samples), new Int32Array(samples), new Int32Array(samples), new Int32Array(samples)];
+  if (sampLit.length < samples) [sampInk, sampLit, sampPass] = [new Uint32Array(samples), new Int32Array(samples), new Int32Array(samples)];
   const blocks = across * Math.ceil(h / DOWN);
   if (blockIs.length < blocks) blockIs = new Uint32Array(blocks);
   picture += 1;
@@ -389,9 +401,8 @@ function glowing(pixels: Uint32Array, w: number, h: number, x0: number, y: numbe
     let cell = (y + j) * w + x0;
     for (let x = 0; x < wide; x += 1, gold += dg, cell += 1) {
       const g = gold >= GOLDS - 1 ? GOLDS - 1 : (gold + 0.5) | 0;
-      const tone = (goldMost[g] * TONES + BAYER[line + ((x0 + x) & 3)]) | 0;
-      if (tone <= 0) continue;
-      const ink = goldInk[g * (TONES + 1) + (tone > TONES ? TONES : tone)];
+      if (goldMany[g] <= BAYER256[line + ((x0 + x) & 3)]) continue;
+      const ink = goldInk[g];
       const was = pixels[cell];
       pixels[cell] = was === 0 ? ink : brighter(was, ink);
     }
@@ -404,9 +415,8 @@ function brighter(a: number, b: number): number {
   const blue_ = (a & 0xff0000) > (b & 0xff0000) ? a & 0xff0000 : b & 0xff0000;
   return (0xff000000 | blue_ | green | red_) >>> 0;
 }
-/** The picture's samples: its colour at the fullest (red and blue in one number, green in the other, as pixels have them), how bright (sixteenths of a tone), how much comes through from behind (of 256). */
-let sampRB = new Int32Array(0);
-let sampG = new Int32Array(0);
+/** The picture's samples: the ink of its lit cells, how many of them are lit (of 256), how much comes through from behind (of 256). */
+let sampInk = new Uint32Array(0);
 let sampLit = new Int32Array(0);
 let sampPass = new Int32Array(0);
 let sampWide = 0;
@@ -457,24 +467,34 @@ function coloured(w: number, h: number, i: number, y: number, g0: number, g1: nu
         if (b < 0.833) b += cb * cloth * (1 - 1.2 * b);
       }
       const most = r > g ? (r > b ? r : b) : g > b ? g : b;
-      sampLit[to] = most * TONES * 16 + 0.5;
-      const over = most > 1 ? Math.min(0.6, (most - 1) * 0.6) : 0;
-      const by = most > 0 ? ((1 - over) * 255) / most : 0;
+      const shows = most >= 4 ? 1.6 : SHOWN[(most * 100) | 0];
+      if (shows < DOTS.black) {
+        sampLit[to] = 0;
+        continue;
+      }
+      // (Of its light so much in how many are lit, the rest in how bright each is.)
+      const ink = shows > DOTS.full ? shows : DOTS.full;
+      sampLit[to] = Math.min(DOTS.most, shows / ink) * 256;
+      const tone = (ink * TONES + dither) | 0;
+      const part = (tone > TONES ? TONES : tone) / TONES;
+      const over = shows > 1 ? (shows - 1) * 0.6 : 0;
+      const by = ((1 - over) * 255) / most;
       const up = over * 255;
-      // (No less than the page in any colour, `on-page.ts`.)
-      // (Rounded, not cut off: the brightest of the three is 255 to a hair, and by a hair's turn of the view it would be 254.)
-      const r8 = r * by + up + 0.5;
-      const g8 = g * by + up + 0.5;
-      const b8 = b * by + up + 0.5;
-      sampRB[to] = ((b8 > groundB ? b8 : groundB) << 16) | (r8 > groundR ? r8 : groundR);
-      sampG[to] = (g8 > groundG ? g8 : groundG) << 8;
+      // (No less than the page in any colour, `on-page.ts`. Rounded, not cut off: by a hair's turn of the view the brightest would be one less.)
+      const r8 = groundR + (r * by + up - groundR) * part + 0.5;
+      const g8 = groundG + (g * by + up - groundG) * part + 0.5;
+      const b8 = groundB + (b * by + up - groundB) * part + 0.5;
+      sampInk[to] = (0xff000000 | ((b8 > groundB ? b8 : groundB) << 16) | ((g8 > groundG ? g8 : groundG) << 8) | (r8 > groundR ? r8 : groundR)) >>> 0;
     }
   }
 }
+/** Light behind gas that is less than this over the page (its three colours together) is not seen any more. */
+const GONE = 40;
 /** The blocks with gas in them, cell by cell. (Whole numbers all through: it is gone through for most of the screen.) */
 function inked(pixels: Uint32Array, w: number, h: number, ground: number): void {
   const groundRB = ground & 0xff00ff;
   const groundG = ground & 0xff00;
+  const dark = (ground & 255) + ((ground >>> 8) & 255) + ((ground >>> 16) & 255) + GONE;
   const last = Math.ceil(h / 2) - 1;
   const wide = sampWide;
   for (let y = 0; y < h; y += 1) {
@@ -495,25 +515,22 @@ function inked(pixels: Uint32Array, w: number, h: number, ground: number): void 
         else if (sy > last) sy = last;
         // (Beside a block with none its own stands. A block is 8 samples by 4.)
         const s = blockIs[(sy >> 2) * across + (sx >> 3)] === picture ? sy * wide + sx : own + (x >> 1);
-        let tone = (sampLit[s] + BAYER16[line + (x & 3)]) >> 4;
+        const lit_ = sampLit[s] > BAYER256[line + (x & 3)];
         const cell = y * w + x;
         const was = pixels[cell];
-        if (tone > TONES) tone = TONES;
-        if (tone <= 0 && (was === 0 || sampPass[s] >= 255)) continue;
-        const k = PART[tone];
-        const rb = ((Math.imul(groundRB, 256 - k) + Math.imul(sampRB[s], k)) >>> 8) & 0xff00ff;
-        const g = ((groundG * (256 - k) + sampG[s] * k) >>> 8) & 0xff00;
         if (was === 0) {
-          pixels[cell] = (0xff000000 | rb | g) >>> 0;
+          if (lit_) pixels[cell] = sampInk[s];
           continue;
         }
-        // (What shone there before, as much of it as comes through.)
         const pass = sampPass[s];
-        const rb1 = ((Math.imul(groundRB, 256 - pass) + Math.imul(was & 0xff00ff, pass)) >>> 8) & 0xff00ff;
-        const g1 = ((groundG * (256 - pass) + (was & 0xff00) * pass) >>> 8) & 0xff00;
-        const red_ = (rb & 255) > (rb1 & 255) ? rb & 255 : rb1 & 255;
-        const blue_ = (rb & 0xff0000) > (rb1 & 0xff0000) ? rb & 0xff0000 : rb1 & 0xff0000;
-        pixels[cell] = (0xff000000 | blue_ | (g > g1 ? g : g1) | red_) >>> 0;
+        let behind = was;
+        if (pass < 255) {
+          // (What shone there before, as much of it as comes through: a star behind gas dims and does not blink. What is left of a faint one is the dark between the dots.)
+          const rb = ((Math.imul(groundRB, 256 - pass) + Math.imul(was & 0xff00ff, pass)) >>> 8) & 0xff00ff;
+          const g = ((groundG * (256 - pass) + (was & 0xff00) * pass) >>> 8) & 0xff00;
+          behind = (rb & 255) + (rb >>> 16) + (g >>> 8) < dark ? 0 : (0xff000000 | rb | g) >>> 0;
+        }
+        pixels[cell] = !lit_ ? behind : behind === 0 ? sampInk[s] : brighter(behind, sampInk[s]);
       }
     }
   }
