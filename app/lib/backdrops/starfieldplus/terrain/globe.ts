@@ -52,7 +52,7 @@ import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowW
 import { turnBody } from '../turns';
 import { LAND } from '../../fly-the-land';
 import { airOfWorld, isBurning, isDry, isMisty } from './by-cause';
-import { CLIMATE_FIRST } from './climate-first';
+import { CLIMATE_FIRST, cloudsGiven } from './climate-first';
 import { isKept } from './kept';
 import { GROWN as BEDS } from './grown/bedded';
 import { GROWN, growFor, landAwaited } from './grown/switch';
@@ -528,7 +528,7 @@ const WIND_FAR = 0.25;
  * south of it from the north-west to the south-east, and on a world that turns the other way both the other way round. The more so the faster it turns and the farther from the equator (nothing is turned aside on it); a slow
  * world's weather is hardly drawn out at all. `LEANS`: how far east a streak runs for each step north, at the most.
  */
-const LEANS = 2.2;
+const LEANS = 1.2;
 const LEAN_ROWS = 128;
 const LEANT = new Float64Array(LEAN_ROWS + 2);
 function leanRows(belts: number, spin: number): void {
@@ -538,7 +538,7 @@ function leanRows(belts: number, spin: number): void {
     LEANT[n] = sum;
     const lat = ((n + 0.5) / LEAN_ROWS) * 0.5 * Math.PI;
     // (Hardest in the middle of a belt, where its wind is; and none round the pole itself, where all ways are south.)
-    const wind = 0.55 + 0.45 * Math.abs(Math.sin(lat * 2 * belts));
+    const wind = (0.55 + 0.45 * Math.abs(Math.sin(lat * 2 * belts))) * (belts > 1 ? Math.min(1, Math.max(0, ((lat * 2 * belts) / Math.PI - 0.35) * 4)) : 1);
     const pole = Math.min(1, Math.max(0, (1.45 - lat) / 0.35));
     sum -= (LEANS * turning * Math.min(1, lat / 0.22) * wind * pole * (0.5 * Math.PI)) / LEAN_ROWS / Math.max(0.3, Math.cos(lat));
   }
@@ -556,16 +556,103 @@ const waveAt = (n: Noise, c: number, s: number, at: number): [number, number] =>
   const [ax, az] = [c * Math.cos(at), c * Math.sin(at)];
   return [snoise(n, ax * SWINGS + 7.3, s * SWINGS - 2.9, az * SWINGS + 4.1), snoise(n, ax * 1.3 - 5.7, s * 1.3 + 8.8, az * 1.3 + 1.6)];
 };
+/**
+ * FOUR MAKERS OF CLOUD, each in its place, by its cause (one shear for each latitude alone drew every cloud of half a ball the same way):
+ * 1. ON THE LINE, where air rises: HEAPS, round, of many sizes, in clusters. Nothing turns the air aside there, so nothing is drawn out.
+ * 2. WHERE IT SINKS: next to nothing; thin small flecks in rows (only where the weather still finds water: over sea).
+ * 3. IN THE MIDDLE LATITUDES: LOWS, three to seven round each half. Each is a whirl that winds the noise about itself; from it one long thin tail trails toward the line, behind the way it goes, and behind that lies a bay of
+ *    clear dry air. No two alike in size, slant or length.
+ * 4. The one great storm: `cloudOver`.
+ */
+const HEAPED = [0.42, 0.72] as const;
+const HEAPS = [0.52, 0.85] as const;
+const FLECKS = 0.55;
+const CARRIED = 2;
+const LOW_WINDS = 4.4;
+const LOW_HEAD = 0.75;
+const TAIL = 1.7;
+const BAY = 0.7;
+/** (`wet`: how much water it finds to make its cloud of, 0 to 1. It carries that along: its tail is cloud also where the belts are dry.) */
+type Low = { wet: number; lat: number; lon: number; wide: number; way: number; slant: number; bend: number; long: number; thin: number; reach: number };
+/** A world's lows, as its clouds' map has them: none on one whose winds have but one belt (a slow world), nor on the line. */
+export function lowsOf(w: Pick<World, 'seed' | 'spin' | 'first' | 'water'>): Low[] {
+  const belts = beltsOf(Math.abs(w.spin));
+  if (belts < 2) return [];
+  const many = Math.min(7, Math.max(3, 1 + belts));
+  const at = Math.min(0.98, Math.PI / belts);
+  const lows: Low[] = [];
+  const wet = Math.min(1, w.first === undefined ? w.water : 0.9 * cloudsGiven(w.first));
+  if (wet < 0.12) return lows;
+  for (const half of [1, -1]) {
+    for (let k = 0; k < many; k += 1) {
+      const u = (n: number): number => hash32(w.seed, half + 7, k * 10 + n) / 4294967296;
+      const wide = 0.15 + 0.2 * u(0) * u(1) + 0.07 * u(2);
+      const long = 0.28 + 0.4 * u(3);
+      const slant = 0.35 + 1.5 * u(4);
+      const bend = -0.6 + 2.4 * u(5);
+      lows.push({ wet: wet * (0.75 + 0.25 * u(9)), lat: half * (at + 0.02 - 0.24 * u(6)), lon: ((k + 0.72 * (u(7) - 0.5)) / many + (half > 0 ? 0.13 : 0.41)) * Math.PI * 2, wide, way: half * (w.spin < 0 ? -1 : 1), slant, bend, long, thin: 0.024 + 0.022 * u(8), reach: Math.max(wide, long * slant + Math.abs(bend) * long * long + 0.3) });
+    }
+  }
+  return lows;
+}
+/** What the lows make of a place (`up`, `lon`: its own): how far the noise is asked beside it, and how much more cloud there is. */
+const LOW = new Float64Array(3);
+function lowAt(lows: readonly Low[], many: number, spin: number, lat: number, c: number, lon: number): void {
+  LOW[0] = lat;
+  LOW[1] = lon;
+  LOW[2] = 0;
+  for (let k = 0; k < many; k += 1) {
+    const l = NEAR_LOWS[k];
+    let across = lon - l.lon;
+    across = (across - Math.round(across / (Math.PI * 2)) * Math.PI * 2) * c;
+    if (across > l.reach || across < -l.reach) continue;
+    const up = lat - l.lat;
+    const far = Math.sqrt(up * up + across * across) / l.wide;
+    if (far < 1) {
+      const by = 1 - far;
+      const wound = l.way * LOW_WINDS * by * by;
+      const [cs, sn] = [Math.cos(wound), Math.sin(wound)];
+      LOW[0] = l.lat + up * cs - across * sn;
+      LOW[1] = lon + (up * sn + across * cs - across) / Math.max(0.3, c);
+      // (One arm and a half: thick on the pole's side, thin where the dry air is drawn in.)
+      LOW[2] += l.wet * LOW_HEAD * Math.min(1, by * 3) * (0.35 + Math.cos(Math.atan2(up, across) + l.way * 2.6 * Math.log(far + 0.02) - l.way * 0.9));
+    }
+    // Its tail, from its middle toward the line, behind the way it goes.
+    const down = l.lat > 0 ? -up : up;
+    if (down < 0.25 * l.wide || down > l.long) continue;
+    const along = down / l.long;
+    const aside = (spin < 0 ? -1 : 1) * across + down * (l.slant + l.bend * down);
+    const ends = Math.min(1, (down - 0.25 * l.wide) * 14) * (1 - along) * (1 - along * along * 0.4);
+    const t = aside / (l.thin * (1.5 - along));
+    if (t > -9 && t < 3) LOW[2] += l.wet * TAIL * ends * Math.exp(-t * t);
+    if (aside < 0 && aside > -0.26) LOW[2] -= BAY * Math.sqrt(ends) * Math.min(1, -t * 0.4) * (1 + aside / 0.26);
+  }
+}
+const NEAR_LOWS: Low[] = [];
+/** A cosine out of a table (right to a millionth): a map asks some half a million of them. */
+const COSINES = 4096;
+const COSINE = Float64Array.from({ length: COSINES + 1 }, (_, n) => Math.cos((n / COSINES) * Math.PI * 2));
+const cosine = (a: number): number => {
+  const t = (a / (Math.PI * 2)) * COSINES;
+  const k = Math.floor(t);
+  const n = k & (COSINES - 1);
+  return COSINE[n] + (COSINE[n + 1] - COSINE[n]) * (t - k);
+};
 function windRows(w: World, n: Noise, out: Float32Array, from: number, to: number): void {
   const belts = beltsOf(Math.abs(w.spin));
   const first = PATCHES_A_BELT * belts;
   const octaves = first < 5 ? 5 : 4;
   leanRows(belts, w.spin);
+  const lows = lowsOf(w);
   for (let j = from; j < to; j += 1) {
     const lat = (0.5 - (j + 0.5) / DETAIL_H) * Math.PI;
+    NEAR_LOWS.length = 0;
+    for (const l of lows) if (l.lat * lat > 0 && Math.abs(lat) < Math.abs(l.lat) + l.wide && Math.abs(lat) > Math.abs(l.lat) - Math.max(l.wide, l.long)) NEAR_LOWS.push(l);
     const c = Math.cos(lat);
     const s = Math.sin(lat);
     const slow = Math.sqrt(c);
+    // (Toward the poles the map's cells lie closer and closer on the ground: there every second is asked, or every fourth, and the others stand evenly between. No coarser than on the line.)
+    const every = c < 0.25 ? 4 : c < 0.5 ? 2 : 1;
     let [swing, gust, swings, gusts] = [0, 0, 0, 0];
     for (let i = 0; i < DETAIL_W; i += 1) {
       const at = ((i + 0.5) / DETAIL_W) * Math.PI * 2;
@@ -580,25 +667,51 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
         swing += swings;
         gust += gusts;
       }
+      if ((i & (every - 1)) !== 0) continue;
       const belt = (Math.abs(lat) * 2 * belts) / Math.PI + SWING * swing;
       // (West in the first belt, east in the second: nought where one ends; and slower the nearer the pole, as the way round grows short.)
-      const row = Math.min(LEAN_ROWS, Math.max(0, ((Math.abs(lat) + 0.1 * swing * slow) * 2 * LEAN_ROWS) / Math.PI));
-      const lean = LEANT[row | 0] + (LEANT[(row | 0) + 1] - LEANT[row | 0]) * (row - (row | 0));
-      const lon = at + lean + (WIND_FAR / Math.sqrt(belts)) * Math.sin(belt * Math.PI) * slow * (0.8 + 0.35 * gust);
-      const up = Math.cos(belt * Math.PI);
+      const up = cosine(belt * Math.PI);
       const parts = belts > 1 && up < -0.5 ? (-0.5 - up) * 2 : 0;
-      const rises = RISING * (up * (belts > 1 ? 1 : 0.5) - 0.1) - PARTED * parts * parts * (0.8 + 0.4 * gust);
-      const x = c * Math.cos(lon);
-      const z = c * Math.sin(lon);
-      let v = rises;
-      let amp = 0.5;
-      let f = first;
-      for (let o = 0; o < octaves; o += 1) {
-        v += amp * snoise(n, x * f, s * f, z * f);
-        amp *= SMALLER;
-        f *= 2.1;
+      let v = RISING * (up * (belts > 1 ? 1 : 0.5) - 0.1) - PARTED * parts * parts * (0.8 + 0.4 * gust);
+      // (How much of the line's own there is here: all of it, none, or some of both.)
+      const line = belts < 2 ? 0 : belt <= HEAPED[0] ? 1 : belt >= HEAPED[1] ? 0 : (HEAPED[1] - belt) / (HEAPED[1] - HEAPED[0]);
+      if (line > 0) {
+        // Heaps: their clusters, then round ones of three sizes, each the top of its noise.
+        const [x, z] = [c * cosine(at), c * cosine(at - 0.5 * Math.PI)];
+        let heap = 0.5 * snoise(n, x * 3.1 + 4.4, s * 4.2, z * 3.1) + 0.2 * swing;
+        const [a, b] = [snoise(n, x * 8, s * 8 + 3.3, z * 8), snoise(n, x * 21 - 6.1, s * 21, z * 21)];
+        heap += HEAPS[0] * a + HEAPS[1] * (b > 0 ? b * b : 0) - 0.1;
+        v += line * heap;
       }
-      out[j * DETAIL_W + i] = Math.min(1, Math.max(0, 0.5 + v));
+      if (line < 1) {
+        lowAt(NEAR_LOWS, NEAR_LOWS.length, w.spin, lat, c, at);
+        const [asked, lonAsked, more] = [LOW[0], LOW[1], LOW[2]];
+        const row = Math.min(LEAN_ROWS, Math.max(0, ((Math.abs(asked) + 0.1 * swing * slow) * 2 * LEAN_ROWS) / Math.PI));
+        const lean = LEANT[row | 0] + (LEANT[(row | 0) + 1] - LEANT[row | 0]) * (row - (row | 0));
+        const lon = lonAsked + lean + (WIND_FAR / Math.sqrt(belts)) * cosine((belt - 0.5) * Math.PI) * slow * (0.8 + 0.35 * gust);
+        const [ca, sa] = asked === lat ? [c, s] : [Math.cos(asked), Math.sin(asked)];
+        const [x, z] = [ca * cosine(lon), ca * cosine(lon - 0.5 * Math.PI)];
+        let drawn = more;
+        let amp = 0.5;
+        let f = first;
+        for (let o = 0; o < octaves; o += 1) {
+          drawn += amp * snoise(n, x * f, sa * f, z * f);
+          amp *= SMALLER;
+          f *= 2.1;
+        }
+        // (Flecks: small, thin, side by side in rows along the wind.)
+        if (parts > 0) {
+          const fleck = snoise(n, x * 34, s * 60, z * 34);
+          if (fleck > 0.25) drawn += FLECKS * parts * (fleck - 0.25);
+        }
+        v += (1 - line) * drawn;
+      }
+      // (Over one: the cloud a low brings with it; `cloudOver` lets it stand where the belts have none.)
+      out[j * DETAIL_W + i] = Math.min(CARRIED, Math.max(0, 0.5 + v));
+    }
+    for (let i = 0; every > 1 && i < DETAIL_W; i += every) {
+      const [a, b] = [out[j * DETAIL_W + i], out[j * DETAIL_W + ((i + every) & (DETAIL_W - 1))]];
+      for (let k = 1; k < every; k += 1) out[j * DETAIL_W + i + k] = a + ((b - a) * k) / every;
     }
   }
   out[DETAIL_W * DETAIL_H] = 1;
@@ -5662,9 +5775,9 @@ const RAGGED = 0.3;
 /** ...and a great storm: its open eye (of its width), how far its air is wound (radians, at the middle), its arms: how many, how tightly, how strong; and the wall round the eye. */
 const EYE_OPEN = 0.075;
 const WOUND = 3.4;
-const ARMS_MANY = 2;
-const ARMS_WIND = 4.2;
-const ARMS = 0.4;
+const ARMS_MANY = 3;
+const ARMS_WIND = 5.6;
+const ARMS = 0.78;
 const WALL = 0.3;
 /** (It lifts its own air, wherever it stands: the dry lane between two belts stops at its rim.) */
 const LIFTS = 0.16;
@@ -5698,7 +5811,11 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
         const [cs, sn] = [Math.cos(wound), Math.sin(wound)];
         lat = e.north + up * cs - across * sn;
         lon += (up * sn + across * cs - across) / Math.cos(e.north);
-        more = (ARMS * Math.cos(ARMS_MANY * Math.atan2(up, across) + e.way * ARMS_WIND * Math.log(far)) + WALL * by * by) * Math.min(1, by * 3) + LIFTS * Math.min(1, by * 2.5);
+        // (ONE EYE: round it the cloud is whole, or the wound noise's own gaps stood there like a second one; from a third of its width outward lanes open between its arms, clear from half of it; their ends the noise frays.)
+        const arms = ARMS_MANY + (Math.floor(e.wide * 1000) & 1);
+        const body = far < 0.38 ? 1 - far / 0.38 : 0;
+        const open = Math.min(1, Math.max(0, (far - 0.22) / 0.22)) * Math.min(1, by * 4);
+        more = ARMS * open * (Math.cos(arms * Math.atan2(up, across) + e.way * ARMS_WIND * Math.log(far)) - 0.1) + (WALL + 0.6) * Math.sqrt(body) + LIFTS * Math.min(1, by * 2.5);
       }
     }
   }
@@ -5710,9 +5827,9 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
   STORM[2] = vv;
   const coarse = detailRead(detail, u, vv);
   const bend = detailRead(detail, u + DETAIL_W / 2, DETAIL_H - 1 - vv);
-  let row = (Math.PI / 2 - lat) * (g.rows / Math.PI) - 0.5 + (coarse - 0.5) * (winds ? BENDS : 4);
+  let row = (Math.PI / 2 - lat) * (g.rows / Math.PI) - 0.5 + ((coarse < 1 ? coarse : 1) - 0.5) * (winds ? BENDS : 4);
   row = row < 0 ? 0 : row > g.rows - 1 ? g.rows - 1 : row;
-  let col = (lon - sunLon + g.sunAt) * (g.cols / (Math.PI * 2)) - 0.5 + (bend - 0.5) * (winds ? BENDS : 4);
+  let col = (lon - sunLon + g.sunAt) * (g.cols / (Math.PI * 2)) - 0.5 + ((bend < 1 ? bend : 1) - 0.5) * (winds ? BENDS : 4);
   col -= Math.floor(col / g.cols) * g.cols;
   if (col >= g.cols) col = 0;
   const r0 = row | 0;
@@ -5725,7 +5842,7 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
   const st = g.storm;
   const cover = (cl[r0 * g.cols + c0] * (1 - fc) + cl[r0 * g.cols + c1] * fc) * (1 - fr) + (cl[r1 * g.cols + c0] * (1 - fc) + cl[r1 * g.cols + c1] * fc) * fr;
   STORM[0] = (st[r0 * g.cols + c0] * (1 - fc) + st[r0 * g.cols + c1] * fc) * (1 - fr) + (st[r1 * g.cols + c0] * (1 - fc) + st[r1 * g.cols + c1] * fc) * fr;
-  if (cover <= 0.02) return -1.5;
+  if (cover <= 0.02 && !(winds && coarse > 1.2)) return -1.5;
   // (Little by little less of it as the grid's cloud runs out: cut off where it ends, a cloud had the grid's own straight
   // sides and square corners.)
   const out = cover < CLOUD_OUT ? 1 - cover / CLOUD_OUT : 0;

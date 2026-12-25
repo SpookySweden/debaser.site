@@ -196,7 +196,7 @@ export function eyeAt(c: Conditions, tick: number): Eye | undefined {
   if (g === undefined) return undefined;
   const t = tick * CLIMATE_DT;
   const lon = g.goes === 0 ? g.lon + 0.1 * Math.sin(t * 0.021) : g.lon + g.goes * t;
-  return { north: g.north + 0.04 * Math.sin(t * 0.013), lon: lon - Math.floor(lon / (Math.PI * 2)) * Math.PI * 2, wide: g.wide, way: g.north > 0 ? 1 : -1 };
+  return { north: g.north + 0.04 * Math.sin(t * 0.013), lon: lon - Math.floor(lon / (Math.PI * 2)) * Math.PI * 2, wide: g.wide, way: g.north > 0 === c.spin >= 0 ? 1 : -1 };
 }
 /** What is left of the other storms on such a world. */
 const OTHERS = 0.6;
