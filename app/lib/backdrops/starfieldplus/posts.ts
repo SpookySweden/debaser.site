@@ -143,8 +143,15 @@ export function wayBack(state: StarState, visit: Visit, away: number): number | 
  * march's: by how near the gas is, or by how flat one looks along the disc, where a flat sheet is no galaxy any more.
  */
 export const HAND = { near: [0.4, 0.24], flat: [12, 9], leaves: [0.075, 0.15], heart: [0.12, 0.2] } as const;
+/** GALAXY ARMS: how much of its clouds are there, by how near the gas is: they come up over two or three rolls, over the flat disc already, or the light would fall by two fifths in the one roll in which the march comes. */
+export function cloudsNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
+  return evenly(CLOUDS_COME[0], CLOUDS_COME[1], Math.hypot(Math.max(0, Math.hypot(camera.x, camera.z) / r - 1), camera.y / r));
+}
+const CLOUDS_COME = [0.62, 0.24] as const;
 /** ...with GALAXY ARMS the galaxy is seen whole till some 500 light-years from a sun. */
 const LEAVES_ARMS = [0.004, 0.012] as const;
+/** (...and past the heart: its glow is small from among the arms, so the march need not go for it but right beside it. Gone at 0.2, a ride that passed it lost four fifths of the light.) */
+const HEART_ARMS = [0.025, 0.06] as const;
 export function deepNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
   const [rho, high] = [Math.hypot(camera.x, camera.z) / r, Math.abs(camera.y) / r];
   const near = Math.hypot(Math.max(0, rho - 1), high);
@@ -152,5 +159,5 @@ export function deepNow(camera: { readonly x: number; readonly y: number; readon
   return Math.max(evenly(HAND.near[0], HAND.near[1], near), ease(clamp01((steep - HAND.flat[0]) / (HAND.flat[1] - HAND.flat[0]))));
 }
 /** ...`away`: how far off what is followed is, in radii (none followed: undefined), `wave`: how far the view has risen out of the galaxy; `middle`: how far off the galaxy's middle one is: near it its crowd of suns is round one, and its light alone would be a glare. */
-export const wholeNow = (away: number | undefined, wave: number, middle: number): number => (away === undefined ? ease(clamp01(wave / 0.3)) : evenly((ARMS.on ? LEAVES_ARMS : HAND.leaves)[0], (ARMS.on ? LEAVES_ARMS : HAND.leaves)[1], away)) * evenly(HAND.heart[0], HAND.heart[1], middle);
+export const wholeNow = (away: number | undefined, wave: number, middle: number): number => (away === undefined ? ease(clamp01(wave / 0.3)) : evenly((ARMS.on ? LEAVES_ARMS : HAND.leaves)[0], (ARMS.on ? LEAVES_ARMS : HAND.leaves)[1], away)) * evenly((ARMS.on ? HEART_ARMS : HAND.heart)[0], (ARMS.on ? HEART_ARMS : HAND.heart)[1], middle);
 
