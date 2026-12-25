@@ -1,0 +1,173 @@
+roll	stretch	distance	lit	changes	counted	mark	still
+0	the whole web	3.05 maps wide	26.9	51.2			web-000.webp
+1	past the map	2.44 maps wide	60.8	72.7			web-001.webp
+2	past the map	1.95 maps wide	42.1	67.6			web-002.webp
+3	past the map	1.56 maps wide	41.1	73.1			web-003.webp
+4	past the map	1.25 maps wide	55.0	83.0			web-004.webp
+5	the map	the whole map	66.1	83.8			under-000.webp
+6	the map	the whole map	41.6	75.9			under-001.webp
+7	the map	the whole map	39.6	79.7			under-002.webp
+8	the map	the whole map	61.6	77.3			under-003.webp
+9	the map	the whole map	60.3	78.3			under-004.webp
+10	the map	1.7 billion ly wide	53.3	75.7			under-005.webp
+11	the map	1.4 billion ly wide	40.2	72.5			under-006.webp
+12	into a rope	1.1 billion ly wide	43.3	71.8			under-007.webp
+13	into a rope	890 million ly wide	45.6	71.5			under-008.webp
+14	into a rope	710 million ly wide	43.0	72.6			under-009.webp
+15	into a rope	570 million ly wide	53.7	73.2			under-010.webp
+16	into a rope	450 million ly wide	62.4	74.7			under-011.webp
+17	into a rope	360 million ly wide	63.3	73.7			under-012.webp
+18	into a rope	290 million ly wide	59.6	72.5			under-013.webp
+19	to a galaxy	230 million ly wide	53.2	71.0			under-014.webp
+20	to a galaxy	190 million ly wide	48.9	68.1			under-015.webp
+21	to a galaxy	150 million ly wide	43.7	63.3			under-016.webp
+22	to a galaxy	120 million ly wide	48.6	61.9	LATE		under-017.webp
+23	to a galaxy	95 million ly wide	36.4	66.3			under-018.webp
+24	to a galaxy	76 million ly wide	36.2	65.7			under-019.webp
+25	to a galaxy	61 million ly wide	31.2	59.2			under-020.webp
+26	to a galaxy	49 million ly wide	30.0	51.0			under-021.webp
+27	to a galaxy	39 million ly wide	51.9	40.3			under-022.webp
+28	to a galaxy	31 million ly wide	18.4	54.4			under-023.webp
+29	to a galaxy	25 million ly wide	40.9	68.2			under-024.webp
+30	to a galaxy	20 million ly wide	37.3	60.2			under-025.webp
+31	to a galaxy	16 million ly wide	43.9	58.3			under-026.webp
+32	to a galaxy	13 million ly wide	38.5	59.3			under-027.webp
+33	to a galaxy	10 million ly wide	42.1	51.7			under-028.webp
+34	to a galaxy	8.2 million ly wide	30.1	52.1			under-029.webp
+35	to a galaxy	6.6 million ly wide	37.9	39.2			under-030.webp
+36	to a galaxy	5.2 million ly wide	36.2	36.6			under-031.webp
+37	to a galaxy	4.2 million ly wide	37.1	43.7			under-032.webp
+38	among the arms	635.28 x the system off	33.4	38.9			under-033.webp
+39	among the arms	508.22 x the system off	41.6	40.5			under-034.webp
+40	among the arms	406.58 x the system off	44.1	45.7			under-035.webp
+41	among the arms	325.26 x the system off	38.0	42.5			under-036.webp
+42	among the arms	260.21 x the system off	32.8	46.4			under-037.webp
+43	among the arms	208.17 x the system off	52.8	45.8			under-038.webp
+44	among the arms	166.53 x the system off	17.0	46.8			under-039.webp
+45	among the arms	133.23 x the system off	20.4	51.3			under-040.webp
+46	among the arms	106.58 x the system off	30.1	69.3			under-041.webp
+47	among the arms	85.27 x the system off	53.8	54.7			under-042.webp
+48	among the arms	65276.05 x the system off	59.9	62.7			under-043.webp
+49	among the arms	55328.05 x the system off	66.2	64.9			under-044.webp
+50	among the arms	47230.54 x the system off	70.7	60.6			under-045.webp
+51	among the arms	40579.75 x the system off	74.2	56.6			under-046.webp
+52	among the arms	35045.12 x the system off	74.3	64.3			under-047.webp
+53	among the arms	30353.50 x the system off	74.6	72.4			under-048.webp
+54	among the arms	26276.39 x the system off	76.4	78.8			under-049.webp
+55	among the arms	22619.89 x the system off	80.3	72.7			under-050.webp
+56	among the arms	19216.36 x the system off	85.8	68.7			under-051.webp
+57	among the arms	15917.47 x the system off	48.3	74.1			under-052.webp
+58	among the arms	12733.98 x the system off	21.7	35.5			under-053.webp
+59	among the arms	10187.18 x the system off	62.3	53.4			under-054.webp
+60	among the arms	8149.74 x the system off	59.5	56.6			under-055.webp
+61	among the arms	6519.80 x the system off	45.5	59.5			under-056.webp
+62	among the arms	5215.84 x the system off	66.7	55.5			under-057.webp
+63	among the arms	4172.67 x the system off	71.7	57.6			under-058.webp
+64	among the arms	3338.14 x the system off	70.3	42.9			under-059.webp
+65	among the arms	2670.51 x the system off	29.2	39.8			under-060.webp
+66	among the arms	2136.41 x the system off	15.6	35.9			under-061.webp
+67	among the arms	1709.13 x the system off	39.5	34.6			under-062.webp
+68	among the arms	1367.30 x the system off	29.6	15.9			under-063.webp
+69	among the arms	1093.84 x the system off	20.4	13.6			under-064.webp
+70	among the arms	875.07 x the system off	12.3	9.0			under-065.webp
+71	among the arms	700.06 x the system off	8.5	8.0			under-066.webp
+72	among the arms	560.05 x the system off	6.4	8.2			under-067.webp
+73	among the arms	445.16 x the system off	4.5	7.7			under-068.webp
+74	among the arms	333.79 x the system off	3.8	13.7			under-069.webp
+75	among the arms	221.79 x the system off	8.9	28.3			under-070.webp
+76	among the arms	138.62 x the system off	17.4	22.7			under-071.webp
+77	among the arms	86.64 x the system off	18.8	32.6			under-072.webp
+78	among the arms	54.15 x the system off	21.4	39.8			under-073.webp
+79	its suns	33.84 x the system off	23.4	35.0			under-074.webp
+80	its suns	21.15 x the system off	25.6	33.0			under-075.webp
+81	its suns	13.22 x the system off	29.1	36.1			under-076.webp
+82	its suns	8.26 x the system off	34.4	32.7			under-077.webp
+83	its suns	5.16 x the system off	36.9	28.8			under-078.webp
+84	one sun	3.51 x the system off	40.3	25.1			under-079.webp
+85	one sun	2.65 x the system off	39.6	48.3			under-080.webp
+86	its worlds	its world not yet a cell	7.0	33.6	CUT		under-081.webp
+87	its worlds	its world not yet a cell	10.5	28.3			under-082.webp
+88	its worlds	its world not yet a cell	7.1	28.5			under-083.webp
+89	its worlds	its world not yet a cell	1.4	11.7	black		under-084.webp
+90	its worlds	its world not yet a cell	1.2	8.1	black		under-085.webp
+91	its worlds	636.3 radii off	1.0	3.1	black		under-086.webp
+92	its worlds	397.7 radii off	1.0	5.2	black		under-087.webp
+93	its worlds	248.6 radii off	1.2	4.4	black		under-088.webp
+94	its worlds	155.3 radii off	1.4	3.6	black		under-089.webp
+95	its worlds	97.1 radii off	1.5	2.9	black		under-090.webp
+96	its worlds	61.5 radii off	1.6	2.1	black		under-091.webp
+97	its worlds	43.9 radii off	1.7	1.6	black same		under-092.webp
+98	its worlds	34.3 radii off	1.8	1.6	black same		under-093.webp
+99	its worlds	27.5 radii off	1.9	1.6	black same		under-094.webp
+100	its worlds	22.0 radii off	2.1	1.5	black same		under-095.webp
+101	its worlds	17.6 radii off	2.3	1.5	black same		under-096.webp
+102	the ball	14.1 radii off	2.6	1.8	black same		under-097.webp
+103	the ball	11.2 radii off	3.1	2.1			under-098.webp
+104	the ball	9.0 radii off	3.9	2.9			under-099.webp
+105	the ball	7.2 radii off	5.0	3.9			under-100.webp
+106	the ball	5.8 radii off	6.9	5.6			under-101.webp
+107	the ball	4.6 radii off	9.8	8.7			under-102.webp
+108	the ball	3.6 radii off	14.7	15.2			under-103.webp
+109	the ball	2.8 radii off	24.2	57.0			under-104.webp
+110	the ball	8901 km up	39.6	69.1			under-105.webp
+111	the ball	4909 km up	69.7	81.0			under-106.webp
+112	the ball	2707 km up	93.0	77.9			under-107.webp
+113	the ball	1493 km up	78.1	63.5			under-108.webp
+114	the ball	823 km up	63.7	66.8			under-109.webp
+115	the ball	454 km up	84.6	84.2			under-110.webp
+116	the clouds	250 km up	100.0	87.4			under-111.webp
+117	the clouds	138 km up	100.0	67.9			under-112.webp
+118	the clouds	76 km up	100.0	72.5			under-113.webp
+119	the clouds	42 km up	100.0	67.8			under-114.webp
+120	the clouds	23 km up	100.0	60.1			under-115.webp
+121	the clouds	13 km up	100.0	60.7			under-116.webp
+122	the country	7.0 km up	100.0	65.5			under-117.webp
+123	the country	3.9 km up	100.0	64.3			under-118.webp
+124	the country	2.1 km up	100.0	64.4			under-119.webp
+125	the country	1.2 km up	100.0	68.7			under-120.webp
+126	the country	0.7 km up	100.0	76.8			under-121.webp
+127	the country	0.4 km up	100.0	81.3			under-122.webp
+128	the country	0.2 km up	100.0	86.3			under-123.webp
+129	the country	0.1 km up	100.0	76.5			under-124.webp
+130	the bank	60.3 m up	100.0	77.0			under-125.webp
+131	the bank	33.3 m up	100.0	79.4			under-126.webp
+132	the bank	18.3 m up	100.0	84.8			under-127.webp
+133	the bank	10.1 m up	100.0	86.0			under-128.webp
+134	the bank	5.6 m up	100.0	85.4			under-129.webp
+135	the bank	3.1 m up	100.0	85.2			under-130.webp
+136	the bank	1.7 m up	100.0	2.5			under-131.webp
+137	the bank	1.7 m up	100.0	4.4			under-132.webp
+138	the bank	1.7 m up	100.0	94.6			under-133.webp
+139	out: the bank	10.1 m up	100.0	88.7			under-136.webp
+140	out: the bank	60.4 m up	100.0	78.0			under-139.webp
+141	out: the country	0.4 km up	100.0	83.2			under-142.webp
+142	out: the country	2.1 km up	100.0	85.2			under-145.webp
+143	out: the clouds	13 km up	100.0	80.4			under-148.webp
+144	out: the clouds	76 km up	100.0	99.1			under-151.webp
+145	out: the ball	455 km up	84.4	92.3			under-154.webp
+146	out: the ball	2713 km up	92.7	90.7			under-157.webp
+147	out: the ball	2.8 radii off	23.2	40.9			under-160.webp
+148	out: the ball	5.9 radii off	6.2	25.1			under-163.webp
+149	out: the ball	11.4 radii off	2.8	23.6	black		under-166.webp
+150	out: its worlds	22.3 radii off	1.7	19.8	black		under-169.webp
+151	out: its worlds	44.9 radii off	1.4	20.3	black		under-172.webp
+152	out: its worlds	161.1 radii off	2.7	36.7	black		under-175.webp
+153	out: its worlds	its world not yet a cell	11.5	52.6			under-178.webp
+154	out: its worlds	its world not yet a cell	26.4	56.3			under-181.webp
+155	out: its worlds	its world not yet a cell	41.1	52.3			under-184.webp
+156	out: one sun	1.63 x the system off	36.3	58.4			under-187.webp
+157	out: one sun	3.32 x the system off	38.2	67.8			under-190.webp
+158	out: its suns	12.23 x the system off	55.9	51.5			under-193.webp
+159	out: among the arms	50.10 x the system off	49.3	47.0			under-196.webp
+160	out: among the arms	205.22 x the system off	38.5	46.0			under-199.webp
+161	out: among the arms	540.03 x the system off	39.1	45.4			under-202.webp
+162	out: among the arms	1054.75 x the system off	40.6	42.4			under-205.webp
+163	out: among the arms	2060.06 x the system off	42.8	49.9			under-208.webp
+164	out: among the arms	4023.56 x the system off	36.8	46.0			under-211.webp
+165	out: among the arms	7858.51 x the system off	9.3	11.6			under-214.webp
+166	out: among the arms	15348.66 x the system off	2.1	2.5	black		under-217.webp
+167	out: among the arms	29977.85 x the system off	0.2	0.2	black		under-220.webp
+168	out: among the arms	58550.49 x the system off	0.1	0.2	black		under-223.webp
+169	out: among the arms	114356.42 x the system off	0.1	0.1	black		under-226.webp
+170	out: among the arms	223352.39 x the system off	0.1	99.9	black		under-229.webp
+171	out: to a galaxy	11 million ly wide	99.9		LATE		under-232.webp

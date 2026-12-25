@@ -111,7 +111,7 @@ async function fresh(from, to) {
   }
   const { made, marks } = await strip(to, all);
   write(to, all, marks);
-  fs.writeFileSync(path.join(to, 'errors.txt'), [ride].map((p) => `${p.search}: ${p.stills.length} stills; ${p.why}\n${[...new Set(p.errors)].map((e) => `  ${e}`).join('\n') || '  no error'}\n${p.stills.filter((s) => s.late?.length > 0).map((s) => `  LATE ${s.file}: ${s.late.join('; ')}\n`).join('')}${[...new Set(p.stills.flatMap((s) => s.on ?? []))].map((n) => `  ${n}: asks on for ever, so it can't tell when it is done (${p.stills.filter((s) => s.on?.includes(n)).length} stills)\n`).join('')}`).join('\n'));
+  fs.writeFileSync(path.join(to, 'errors.txt'), [ride].map((p) => `${p.search}: ${p.stills.length} stills; ${p.why}\n${[...new Set(p.errors)].map((e) => `  ${e}`).join('\n') || '  no error'}\n${p.stills.filter((s) => s.late?.length > 0).map((s) => `  LATE ${s.name}: ${s.late.join('; ')}\n`).join('')}${[...new Set(p.stills.flatMap((s) => s.on ?? []))].map((n) => `  ${n}: asks on for ever, so it can't tell when it is done (${p.stills.filter((s) => s.on?.includes(n)).length} stills)\n`).join('')}`).join('\n'));
   console.log(made.join(' '));
   if (before !== null) {
     // (Each still beside the nearest of the last ride that is within half a roll of its place; the first two rides' map was 93 billion light-years wide.)
