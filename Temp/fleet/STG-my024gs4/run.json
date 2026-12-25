@@ -1,0 +1,11 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51322523226",
+ "sha": "34c057cf49051e547db80441646c13a5c605eb31",
+ "jobs": [
+  {
+   "name": "node Temp/ride-storm.cjs gas",
+   "conclusion": "success",
+   "seconds": 217
+  }
+ ]
+}

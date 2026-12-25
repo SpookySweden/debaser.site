@@ -1,0 +1,16 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51293373842",
+ "sha": "2df693918112c876931e6ae2d38683a0c0c24fd0",
+ "jobs": [
+  {
+   "name": "git checkout -q origin/main -- app && node Temp/switch-on.cjs SOUP cyclical/soup.ts 0.057",
+   "conclusion": "failure",
+   "seconds": 120
+  },
+  {
+   "name": "echo suns; node Temp/switch-on.cjs SUNS - 0.4",
+   "conclusion": "success",
+   "seconds": 137
+  }
+ ]
+}

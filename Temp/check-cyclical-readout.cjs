@@ -53,6 +53,10 @@ const withoutKey = (html) => {
   Object.assign(SEEN, { words: key[2], key: key[1], hidden: html.includes(opens) });
   return html.replace(key[0], '').replace(opens, '<div data-cyclical-title');
 };
+/** HEARTH's name of a way (WayName.tsx): its place stands ready and EMPTY all the time, so a screen reader hears the name as it comes. Only the empty one is
+ *  taken off here; a name standing there with nothing pressed stays in, and every line below goes red over it. */
+const EMPTY_NAME = '<div role="status" class="way-name z-sky-label max-sm:hidden" data-way-name=""></div>';
+const withoutEmptyName = (html) => html.replace(EMPTY_NAME, '');
 function shown(NOW) {
   const realState = React.useState;
   const realStore = React.useSyncExternalStore;
@@ -60,7 +64,7 @@ function shown(NOW) {
   React.useState = (initial) => (initial === null || initial === 0 ? [NOW, () => {}] : initial === undefined && world.said !== undefined ? [world.said, () => {}] : realState(initial));
   React.useSyncExternalStore = (subscribe, getSnapshot) => getSnapshot();
   try {
-    return withoutKey(renderToStaticMarkup(React.createElement(CyclicalReadout)));
+    return withoutKey(withoutEmptyName(renderToStaticMarkup(React.createElement(CyclicalReadout))));
   } finally {
     React.useState = realState;
     React.useSyncExternalStore = realStore;
