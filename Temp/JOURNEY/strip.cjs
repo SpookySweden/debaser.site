@@ -4,7 +4,7 @@
 // strip-1.png ... (still, number, stretch, how far off; under it room for one mark), rolls.tsv, errors.txt; with --before beside.png; the stills themselves are kept in stills/ (the next ride is laid beside them).
 const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp');
 const [from, to] = process.argv.slice(2), arg = (n, or) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : or), before = arg('--before', null), NAME = arg('--name', ''), as = (n) => (NAME === '' ? n : `${NAME}-${n}`);
-const [W, H] = [600, 323], ORDER = NAME === '' ? ['in', 'out', 'under'] : [NAME], STILLS = as('stills');
+const [W, H] = [600, 323], ORDER = NAME === '' ? ['all', 'in', 'out', 'under'] : [NAME], STILLS = as('stills');
 const safe = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const raw = (f) => sharp(f).removeAlpha().raw().toBuffer();
 const lit = (a) => { let n = 0; for (let i = 0; i < a.length; i += 3) if (0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2] >= 8) n += 1; return (100 * n) / (W * H); };

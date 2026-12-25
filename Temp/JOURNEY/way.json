@@ -21,5 +21,12 @@
     "sunName": "RACY-33",
     "world": 3,
     "landing": "the land's own prepared one (public/land/)"
+  },
+  "web": {
+    "aim": [
+      0.4965877,
+      0.4897878,
+      0.2032604
+    ]
   }
 }

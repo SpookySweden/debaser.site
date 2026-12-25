@@ -2,6 +2,28 @@
 
 Branch `claude/journey`. **The key: `?journey=1`** (`app/lib/backdrops/journey-key.ts`; `&land=soft` without a real card). Newest ride on top.
 
+## Ride 3b, 25 December, 17:35Z: the top alone, `rides/2026-12-25-1700/top-1.png` to `top-3.png`
+**By one wheel from the whole in the dark to one galaxy whole, and back out: 84 stills, no CUT, 2 black.** Told apart from ride 3 and not counted into it. Built from `claude/one-cloth` 5f53ed2a8 alone (the web's line up to round 6 is in it), `?journey=cloth`. That switch leaves the way to one galaxy off; in the ride's own copy it opens it as well, for the lane says that it goes on from it.
+
+| Stretch | Stills | Black | Same | CUT | LATE |
+|---|---|---|---|---|---|
+| the whole web, past the map | 5 | 0 | 0 | 0 | 0 |
+| the map | 8 | 0 | 0 | 0 | 0 |
+| into a rope | 10 | 0 | 0 | 0 | 0 |
+| to a galaxy | 16 | 0 | 0 | 0 | 0 |
+| the galaxy whole | 3 | 2 | 1 | 0 | 1 |
+| out again, every roll | 42 | 0 | 0 | 0 | 0 |
+
+**The worst three seams**
+1. **35 and 38: a coarse web swells up over the whole picture,** thick yellow bands and grey rags, for one roll each. At 35 two thirds of the picture changed again half a second after the still. Between them, and on the way out at the same widths (44, 47), all is fine: so a picture made for a far wider place is stretched to here before the right one is laid. *The way to one galaxy, `toward-*.ts`.*
+2. **39 and 40: black.** The galaxy alone; its threads and torn streams only come at 41, after a minute's wait, and from there on they stay (42 to 44). They are made too late, not missing.
+3. **31 to 32:** golden strands in one roll, brown powder in the next, another web about the galaxy. On the way out the same change is at 52 and 53, and 53 is dimmer than both beside it.
+
+**Smaller:** 2 to 4, the map's yellow points come up as an oblong patch in the middle of the cloth, before the map does; 78 to 79 the same the other way. 5 and 6 are nearly one picture.
+**Way out against way in:** from 44 to 77 they are the same places with the same strands. The feedback's old point (nothing on the way in, a rich net on the way out) is gone, but for 32 to 40.
+**The page grows large:** its one tab held 5.2 GB at the whole and 9.8 GB at the galaxy; twice it was ended by the machine (16 GB) with a second ride beside it. Whether some of that is the ride's doing (its clock stands, so the same rest is made over and over) isn't known. Somebody should measure it on the plain page before it goes on.
+Page errors: none.
+
 ## Joined for ride 3, 25 December, 15:50Z (not ridden yet)
 **What went in:** `the-web` e731ed442 (round 4), `galaxy-suns` f8fccaf25 with `galaxy-arms` a779c403f, `world-afar` 0ac89665c, `fly-the-land` 35ab02d31, `near-ways` 3cd0d2dba, `main` as of 15:20Z. **Left out:** the newest `the-sky` (1e270bb31: `nebula-near` in it clashes with `near-ways` in three files; its keeper has a patch for just that, it goes in next), `rope-to-galaxy`, `galaxy-map`.
 

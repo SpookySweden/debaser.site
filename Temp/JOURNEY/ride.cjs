@@ -3,6 +3,7 @@
 //   node Temp/JOURNEY/ride.cjs --part in|out|under --to <folder> [--minutes 16] [--most 999] [--choose]      one part; parts may run side by side
 // HOW TWO RIDES ARE MADE COMPARABLE (FEEDBACK.md, 15:03Z): 1. the sky's clock stands still but for `step` seconds of the hour at each roll, so how long a machine takes changes nothing of the hour; 2. each still waits till the page has nothing left to make for
 // that place (`makes` below asks each stretch; the threads that help are listened to), 60 s at the most, and then says LATE and what was still missing; 3. in the web in depth the pointer is on one fixed place at every roll (`way.json`, `web.aim`; `--choose-web` once).
+//   --part all: since the web is one cloth the whole way is one part and one wheel: from the whole in the dark to the bank and out to the whole again.
 //   --tree <folder>: another tree than this one, built beside itself (ride 3b: `--part top`, the one cloth from the shape in the dark to one galaxy whole and back, by one wheel).
 // Which universe, hour, galaxy, sun and world: `way.json`, never here. `--choose` (once) finds them and writes them there.
 const { spawn, spawnSync, execFileSync } = require('node:child_process');
@@ -39,6 +40,7 @@ const PROBES = [
   ['backdrop.worker.ts', "    if (done === 'shown') return;\n", "    if (done === 'shown') { const G = globalThis as { __shown?: number }; G.__shown = (G.__shown ?? 0) + 1; return; }\n"],
   ['fly-the-land-on.ts', '    visit.arrive = 1;\n', '    visit.arrive = 1;\n    (globalThis as { __opened?: boolean }).__opened = true;\n'],
   ['fly-the-land.ts', '  coming = true;\n', '  coming = true;\n  (globalThis as { __landSent?: boolean }).__landSent = true;\n'],
+  ['cyclical/web-journey.ts', "import { DEPTHS, type Patch } from './web-hairs';\n", "import { DEPTHS, type Patch } from './web-hairs';\nimport { holds as probeHolds } from './web-near';\n"],
   ['cyclical/web-journey.ts', 'function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {\n  const web = WEBS.get(state);\n', `/** Where the fixed place is in the picture. */
 function probeAim(stand: Stand | null, env: EngineEnv): object | null {
   const aim = (globalThis as { __aim?: number[] }).__aim;
@@ -49,13 +51,14 @@ function probeAim(stand: Stand | null, env: EngineEnv): object | null {
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const web = WEBS.get(state);
   if (web !== undefined) (globalThis as { __web?: object }).__web = { ...saysOf(state, web), size: web.stand?.size, going: web.going, least: web.stand === null ? 0 : leastOf(web.hairs.near, web.stand), rising: web.hairs.near.rising, none: web.hairs.none, stand: web.stand, strands: web.hairs.helper?.busy() === true && !web.hairs.follows, moment: web.after === null && web.helper?.busy() === true, comes: web.hairs.near.patches.some((it) => !it.goes && (it.age < 1 || it.shine < 1)),
-    cloth: web.hairs.near.rest.waits && web.hairs.near.rest.made.length === 0 || (web.hairs.near.rest.made.length > 0 && !web.hairs.near.rest.made.some((it) => it.much >= 1 && (it.woven || it.fine === 1) && Math.abs(Math.log(it.stand.size / (web.stand?.size ?? 1))) < 0.02)),
+    // (Whether a picture of the cloth is wanted here at all, and the fine one of this very place is there.)
+    cloth: web.stand !== null && web.hairs.near.patches.some(({ patch, goes }) => !goes && depthOf((web.stand as Stand).size) > patch.depth - (patch.depth === DEPTHS.first ? 0.25 : 0.5) && probeHolds(patch, web.stand as Stand) >= 0.6) && !web.hairs.near.rest.made.some((it) => it.much >= 1 && (it.woven || it.fine === 1) && Math.abs(Math.log(it.stand.size / (web.stand?.size ?? 1))) < 0.02),
     aim: probeAim(web.stand, env), depths: web.hairs.near.patches.map(({ patch }) => patch.depth) };
 `],
   ['cyclical/out-journey.ts', '  if (out === undefined || out.pose.k <= 0) return omegaDoor.render(', '  if (out !== undefined) (globalThis as { __out?: object }).__out = { k: out.pose.k, to: out.to, goes: out.goes, waits: out.waits, far: farOf(out.chart.per, env.w, env.h), view: saysOf(state, out, env)?.view };\n  if (out === undefined || out.pose.k <= 0) return omegaDoor.render('],
   // What the web under the map and the way to one galaxy still have to make. (The latter counts by the clock on the wall, which stands here: it gets a real one.)
   ['cyclical/under-pane.ts', "export const underWaits = ", "(globalThis as { __underSays?: () => object | null }).__underSays = () => (pane === null ? null : { failed: pane.failed, first: pane.near.patches.length === 0, asked: pane.asking !== null && !pane.asking.next, came: pane.came.length, comes: pane.near.patches.some((it) => !it.goes && (it.age < 1 || it.shine < 1)), cloth: pane.near.rest.made.length === 0 ? pane.near.rest.waits : !pane.near.rest.made.some((it) => it.much >= 1), depths: pane.near.patches.map(({ patch }) => patch.depth) });\nexport const underWaits = "],
-  ['cyclical/toward-pane.ts', "export const towardMakes = ", "const probed = { tick: -1, at: 0 };\n(globalThis as { __towardSays?: () => object | null }).__towardSays = () => (pane !== null && pane.tick !== probed.tick && Object.assign(probed, { tick: pane.tick, at: performance.now() }), pane === null ? null : { done: pane.done, fresh: performance.now() - probed.at < 700, failed: pane.failed, comes: pane.there.some((it) => it.age < 1), says: towardSays() });\nexport const towardMakes = "],
+  ['cyclical/toward-pane.ts', "export const towardMakes = ", "const probed = { tick: -1, at: 0 };\n(globalThis as { __towardSays?: () => object | null }).__towardSays = () => (pane !== null && pane.tick !== probed.tick && Object.assign(probed, { tick: pane.tick, at: performance.now() }), pane === null ? null : { done: pane.done, fresh: performance.now() - probed.at < 700, failed: pane.failed, comes: pane.there.some((it) => it.age < 1), says: `row ${(pane as { phase?: number }).phase ?? 2}: ${pane.there.map(({ station }) => (station.wide / 1e6).toFixed(2)).join(' ')}` });\nexport const towardMakes = "],
   ['cyclical/toward-pane.ts', '  const now = CYCLICAL_CLOCK.now();\n', '  const now = CYCLICAL_CLOCK.perf();\n'],
   ['fly-the-land-on.ts', '      if (CARE.lost()) { give(\'THE GRAPHICS CARD WAS LOST\'); return \'again\'; }\n', '      if (CARE.lost()) { give(\'THE GRAPHICS CARD WAS LOST\'); return \'again\'; }\n      (globalThis as { __land?: object }).__land = { waiting: drawer.told.waiting, corners: drawer.told.corners, finest: drawer.told.finest, at: performance.now() };\n'],
   ['cyclical/dive.ts', 'function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {\n', `function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
@@ -119,7 +122,10 @@ const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const NEXT = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 const TOP = process.argv.includes('--top'); // (ride 3b's tree: the one cloth's switch opens the way to one galaxy as well, for the lane says that it goes on from it)
-if (TOP) PROBES.push(['cyclical/out-journey.ts', '  const env = out === undefined ? page : fitted(out, page);\n  const { w, h } = env;\n', '  const env = out === undefined ? page : fitted(out, page);\n  const { w, h } = env;\n  if (out !== undefined) (globalThis as { __out?: object }).__out = { k: out.pose.k, to: out.to, goes: out.goes, waits: out.waits, far: farOf(out.chart.per, env.w, env.h), view: saysOf(state, out, env)?.view };\n'], ['cyclical/toward-words.ts', "new URLSearchParams(search).get('journey') === 'toward'", "['toward', 'cloth'].includes(new URLSearchParams(search).get('journey') ?? '')"]);
+// (With the one cloth in it `out-journey.ts` draws the whole map too, and is asked at another line.)
+const CLOTH = /fitted\(out, page\)/.test(fs.readFileSync(path.join(ROOT, LIB, 'cyclical/out-journey.ts'), 'utf8'));
+if (CLOTH) PROBES.splice(PROBES.findIndex(([file]) => file === 'cyclical/out-journey.ts'), 1, ['cyclical/out-journey.ts', '  const env = out === undefined ? page : fitted(out, page);\n  const { w, h } = env;\n', '  const env = out === undefined ? page : fitted(out, page);\n  const { w, h } = env;\n  if (out !== undefined) (globalThis as { __out?: object }).__out = { k: out.pose.k, to: out.to, goes: out.goes, waits: out.waits, far: farOf(out.chart.per, env.w, env.h), view: saysOf(state, out, env)?.view };\n']);
+if (TOP) PROBES.push(['cyclical/toward-words.ts', "new URLSearchParams(search).get('journey') === 'toward'", "['toward', 'cloth'].includes(new URLSearchParams(search).get('journey') ?? '')"]);
 const treeOf = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim() + '\n' + require('node:crypto').createHash('sha1').update(execFileSync('git', ['diff', 'HEAD', '--', 'app', 'public', 'package.json'], { cwd: ROOT, maxBuffer: 1e9 }) + JSON.stringify(PROBES)).digest('hex');
 function build() {
   const mark = path.join(COPY, '.journey'), tree = treeOf();
@@ -149,7 +155,7 @@ function build() {
 }
 
 /* ---- One part. */
-const PARTS = { in: ['?journey=1&land=soft', 4591], out: ['?journey=1&land=soft&web=out', 4592], under: ['?journey=1&land=soft&web=under', 4593], top: ['?journey=cloth', 4594] };
+const PARTS = { in: ['?journey=1&land=soft', 4591], out: ['?journey=1&land=soft&web=out', 4592], under: ['?journey=1&land=soft&web=under', 4593], top: ['?journey=cloth', 4594], all: ['?journey=1&land=soft', 4595] };
 async function ride(part) {
   const [search, P0] = PARTS[part], PORT = P0 + Number(arg('--port', 0)), way = JSON.parse(fs.readFileSync(WAY, 'utf8')), choose = process.argv.includes('--choose'), most = Number(arg('--most', 999)), LIMIT = Number(arg('--minutes', 170)) * 60_000;
   const out = path.join(path.resolve(arg('--to', path.join(ROOT, 'Temp/shots/journey'))), part), started = Date.now();
@@ -204,7 +210,7 @@ async function ride(part) {
     const where = async (now) => {
       const { map, sky, web, out: o } = now;
       if (part === 'in') return [web?.view === 'shape' ? 'the whole web' : web?.view === 'web' ? 'web behind web' : web?.view === 'room' ? 'in the web' : `web: ${web?.view}`, web?.across > 0 ? `${LY(web.across)} wide` : `${(web?.size ?? 0).toFixed(2)} of the box`];
-      if ((part === 'out' || part === 'top') && o !== null && o.k > 0) return [o.view === 'shape' ? 'the whole web' : 'past the map', `${Math.exp(o.k).toFixed(2)} maps wide`];
+      if (part !== 'under' && o !== null && o.k > 0) return [o.view === 'shape' ? 'the whole web' : 'past the map', `${Math.exp(o.k).toFixed(2)} maps wide`];
       if (!(await inGalaxy())) return [map.z < 1.5 ? 'the map' : map.z < 16 ? 'into a rope' : 'to a galaxy', map.z < 1 ? 'the whole map' : `${LY(2e9 / map.z)} wide`];
       const v = sky?.visit;
       if (v === null || v === undefined) return ['in a galaxy', ''];
@@ -224,11 +230,14 @@ async function ride(part) {
         if (web.strands) left.push('strands');
         if (web.moment) left.push('the moment');
         if (web.comes || web.rising) left.push('strands coming in');
-        if (web.cloth) left.push('the cloth');
+        // (Where a patch would end in the picture none is made of it: the points are the finished picture. Then its helper has nothing to do either.)
+        if (web.cloth && helpers.some((it) => /still|leaf|sent/.test(it.kind) && (it.owed > 0 || it.quiet < 1500))) left.push('the cloth');
+        // (Its leaves are woven one after another, and each makes the cloth a little finer: till the last.)
+        if (owes.some((it) => /leaf/.test(it.kind))) left.push('leaves');
         return left.join(', ');
       }
       if (!(await settled(now))) left.push('the camera');
-      if ((part === 'out' || part === 'top') && o?.waits) left.push('the web outside');
+      if (part !== 'under' && o !== null && (o.waits || (o.k > 0 && owes.length > 0))) left.push('the web outside');
       if (await inGalaxy()) {
         if (owes.length > 0) left.push(`helpers: ${owes.map((it) => it.kind).join(' + ')}`);
         if (land !== null && land.old < 3000 && land.waiting > 0) left.push('squares of land');
@@ -236,9 +245,24 @@ async function ride(part) {
         if (under !== null && !under.failed && (under.first || under.asked || under.came > 0)) left.push('the web under the map');
         if (under !== null && under.comes) left.push('its strands coming in');
         if (under !== null && under.cloth) left.push('its cloth');
-        if (toward !== null && toward.fresh && (!toward.done || toward.comes)) left.push('the way to one galaxy');
+        // (The way to one galaxy makes a whole row of pictures ahead, from 16 million light-years down, some minutes long here. For this place: the two about where one is, of the better row; the rest is for elsewhere.)
+        if (toward !== null && toward.fresh && 2e9 / map.z < 2e7) {
+          const wide = 2000 / map.z, [, row, list] = /row (\d): ([\d. ]*)/.exec(toward.says) ?? [, '2', ''], there = list.trim().split(' ').filter(Boolean).map(Number);
+          const has = (from, to) => there.some((v) => v >= from && v <= to);
+          const enough = row === '2' && (wide >= 16 ? has(15, 17) : has(wide * 0.98, wide * 1.45) && (wide < 0.15 || has(wide / 1.45, wide * 1.02)));
+          if (toward.comes || (!toward.done && !enough)) left.push('the way to one galaxy');
+        }
       }
       return left.join(', ');
+    };
+    /** How much of the picture changes in half a second (cells of a hundred), and the first of the two. */
+    const twice = async () => {
+      const px = await grab();
+      await sleep(500);
+      const later = await grab();
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - later[i]) > 8 || Math.abs(px[i + 1] - later[i + 1]) > 8 || Math.abs(px[i + 2] - later[i + 2]) > 8) n += 1;
+      return { px, moves: Number(((100 * n) / (W * H)).toFixed(1)) };
     };
     /** Till nothing is left to make through a dozen of its steps on end; 60 s at the most. What was still missing: LATE. */
     const made = async (most = 60_000) => {
@@ -248,22 +272,23 @@ async function ride(part) {
         const now = await look();
         left = await makes(now);
         if (left !== '') since = null; else since ??= now.ticks;
-        if (since !== null && now.ticks - since >= 12) return { waited: Date.now() - from, late: '' };
+        if (since !== null && now.ticks - since >= 12) {
+          // (Outside a galaxy nothing moves by itself while the clock stands: a picture that still changes isn't finished, whatever is said. In a galaxy worlds and suns go their way.)
+          const seen = await twice();
+          if ((await inGalaxy()) || seen.moves <= 0.5) return { waited: Date.now() - from, late: '', seen }; // (and that very picture is the still)
+          left = 'the picture still changes';
+          since = null;
+        }
         await sleep(200);
       }
       return { waited: Date.now() - from, late: left || 'steps' };
     };
     const still = async (leg) => {
       if ((await page.evaluate(() => document.documentElement.getAttribute('data-site-hidden'))) !== 'on') { await hide(); await sleep(300); }
-      const { waited, late } = await made();
-      const now = await look(), [stretch, far] = await where(now), px = await grab(), file = `${part}-${String(stills.length).padStart(3, '0')}.webp`;
-      // (And how much of the picture moves by itself, though nothing is left to make: cells of a hundred, half a second on.)
-      await sleep(500);
-      const later = await grab();
-      let moves = 0;
-      for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - later[i]) > 8 || Math.abs(px[i + 1] - later[i + 1]) > 8 || Math.abs(px[i + 2] - later[i + 2]) > 8) moves += 1;
+      const { waited, late, seen } = await made(stills.length === 0 ? 240_000 : 60_000); // (the first one: the page is still starting)
+      const now = await look(), [stretch, far] = await where(now), { px, moves } = seen ?? (await twice()), file = `${part}-${String(stills.length).padStart(3, '0')}.webp`;
       await sharp(px, { raw: { width: W, height: H, channels: 4 } }).webp({ lossless: true }).toFile(path.join(out, file));
-      stills.push({ file, part, leg, roll, stretch, far, cut, late, waited, moves: Number(((100 * moves) / (W * H)).toFixed(1)), now: { ...now, sky: now.sky && { ...now.sky, tick: undefined } } });
+      stills.push({ file, part, leg, roll, stretch, far, cut, late, waited, moves, now: { ...now, sky: now.sky && { ...now.sky, tick: undefined } } });
       cut = '';
       log(`${file} roll ${roll} ${stretch} | ${far} | ${(waited / 1000).toFixed(1)} s${late ? ` LATE: ${late}` : ''} | moves ${stills.at(-1).moves}`);
       save();
@@ -273,7 +298,7 @@ async function ride(part) {
     const until = async (rests, most) => { const from = Date.now(); while (Date.now() - from < most) { if (await rests(await look())) return true; await sleep(120); } log('  (still moving after', most, 'ms)'); return false; };
     const settled = async ({ map, sky, web, out: o }) => {
       if (part === 'in') return web !== null && web.view !== 'wait' && web.going === 0;
-      if ((part === 'out' || part === 'top') && o !== null && (o.k > 0 || o.to > 0)) return !o.waits && Math.abs(o.to - o.k) < 0.003 || (o.k >= o.far * 0.999);
+      if (part !== 'under' && o !== null && (o.k > 0 || o.to > 0)) return !o.waits && Math.abs(o.to - o.k) < 0.003 || (o.k >= o.far * 0.999);
       if (!(await inGalaxy())) return Math.abs(Math.log(map.z / map.to)) < 0.01;
       const v = sky?.visit;
       if (v === null || v === undefined) return true;
@@ -283,6 +308,12 @@ async function ride(part) {
     const wheel = async (sense, longest = 6000) => { await page.mouse.wheel(0, sense === 'in' ? -100 : 100); roll += 1; for (const one of [page, thread]) await one.evaluate((ms) => { if (self.__at !== undefined) self.__at += ms; }, way.step * 1000); await sleep(250); await until(settled, longest); await sleep(200); };
     const point = async (at) => { if (at && Number.isFinite(at.x) && Number.isFinite(at.y) && (at.ahead === undefined || at.ahead > 0) && at.x > 3 && at.x < W - 3 && at.y > 3 && at.y < H - 3) { await page.mouse.move(at.x * CELL + 2, at.y * CELL + 2); return true; } return false; };
     await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
+    const outside = ({ out: o }) => o !== null && (o.k > 0 || o.to > 0), whole = ({ out: o }) => o !== null && o.k >= o.far * 0.995;
+    const toTheWhole = async () => {
+      log('ready:', JSON.stringify(await made(180_000)));
+      for (let n = 0; n < 40 && !whole(await look()); n += 1) { await wheel('out', 20_000); await made(outside(await look()) ? 60_000 : 20_000); }
+      if (!whole(await look())) throw new Error('never came to the whole in the dark');
+    };
 
     if (part === 'in') {
       if (!(await until(({ web }) => web !== null && web.view !== 'wait' && web.view !== 'rest', 180_000))) throw new Error(`the web never came: ${JSON.stringify((await look()).web)}`);
@@ -305,10 +336,7 @@ async function ride(part) {
       const { map } = await look();
       if (map.u !== way.went.u || map.n !== way.went.n) throw new Error(`another universe: ${map.u} ${map.n}`);
       await inside((i) => { self.__want = i; }, way.went.galaxy);
-      const outside = ({ out: o }) => o !== null && (o.k > 0 || o.to > 0), whole = ({ out: o }) => o !== null && o.k >= o.far * 0.995;
-      log('ready:', JSON.stringify(await made(180_000)));
-      for (let n = 0; n < 40 && !whole(await look()); n += 1) { await wheel('out', 20_000); await made(outside(await look()) ? 60_000 : 20_000); }
-      if (!whole(await look())) throw new Error('never came to the whole in the dark');
+      await toTheWhole();
       roll = 0;
       await still('down');
       // (Outside the pointer is in the middle; on the map it is on the one galaxy, by its place there.)
@@ -341,9 +369,10 @@ async function ride(part) {
       } else { const { map } = await look(); if (map.u !== way.went.u || map.n !== way.went.n) throw new Error(`another universe: ${map.u} ${map.n}`); }
       await inside((i) => { self.__want = i; }, way.went.galaxy);
       await sleep(400);
+      if (part === 'all') { await toTheWhole(); roll = 0; }
       await still('down');
       let rolled = 0;
-      for (; rolled < Math.min(most, 140) && !(await inGalaxy()); rolled += 1) { await point((await look()).map); await wheel('in', 15_000); await still('down'); }
+      for (; rolled < Math.min(most, 140) && !(await inGalaxy()); rolled += 1) { const now = await look(); if (outside(now)) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); else await point(now.map); await wheel('in', 15_000); await still('down'); }
       if (!(await inGalaxy())) throw new Error(rolled >= most ? 'as many rolls as asked' : 'the wheel never went in');
       await sleep(1500);
       await still('down');
@@ -373,7 +402,7 @@ async function ride(part) {
           const ok = await until((l) => l.opened, 90_000);
           opened = true;
           cut = 'CUT';
-          if (ok) await until((l) => l.shown > 3, 120_000); else log('the land never opened');
+          if (!ok) log('the land never opened');
           log('the land:', await page.evaluate(() => [...document.querySelectorAll('p')].map((p) => p.textContent).find((t) => /GROUND/.test(t)) ?? 'no word'));
         }
         await still('down');
@@ -391,10 +420,10 @@ async function ride(part) {
         if (shownWas && !land && opened) cut = 'CUT';
         if (n % 3 === 0 || cut !== '') await still('out');
         shownWas = land;
-        if (!galaxy && now.map.to < 1.01) break;
+        if (part === 'all' ? whole(now) : !galaxy && now.map.to < 1.01) break;
       }
       await still('out');
-      why = 'out at the whole map again';
+      why = part === 'all' ? 'out at the whole in the dark again' : 'out at the whole map again';
     }
   } catch (e) { why = e.message.split('\n')[0]; if (!(e instanceof Over)) errors.push(`the ride: ${e.stack.slice(0, 500)}`); }
   const failed = await Promise.race([browser?.contexts()[0]?.pages()[0]?.evaluate(() => window.__failed ?? null).catch(() => null), sleep(4000)]);
