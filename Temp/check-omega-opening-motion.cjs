@@ -31,6 +31,7 @@ let OUT = process.env.OPENINGMOTION_OUT;
 if (!OUT) {
   OUT = path.join(__dirname, 'omega-opening-motion-out');
   const r = spawnSync(process.execPath, [TSC, 'app/lib/backdrops/cyclical/sim.ts', 'app/lib/backdrops/cyclical/def.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop'], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  OUT = require('./cyclical/out-dir.cjs').outDir(OUT);
   assert.ok(fs.existsSync(path.join(OUT, 'cyclical', 'darkmatter.js')), `the compile made nothing: ${(r.stdout || '') + (r.stderr || '')}`.slice(0, 600));
 }
 const S = require(path.join(OUT, 'cyclical/sim.js'));

@@ -16,8 +16,8 @@ import { FLIGHT_TO, measuresAt, NO_MEASURE, spreadAt, WIDTH, widthAt } from './c
  * The words change at those f's and nowhere else.
  *
  * Size: `POINT_B_LY` is the width AT POINT B, 31 billion light-years (the thinker's number, COSMOLOGY / GALAXY-LIFE 6.2);
- * widest it is `WIDTH.widest` times that, 93 billion: the whole that one can see. NOTE: `sim.ts`'s `MAP_LY` is the map's
- * width at its widest, a piece of that; the two are different numbers and this file keeps its own.
+ * widest it is `WIDTH.widest` times that, 93 billion: the whole that one can see. NOTE: `map-width.ts`'s `mapLy()` is the map's
+ * width at its widest: that much too, or with the web on a piece of it; the two are different numbers and this file keeps its own.
  */
 export const POINT_B_LY = 31e9;
 
@@ -53,7 +53,7 @@ export function widthLy(f: number): number {
 
 /**
  * What the sky's cosmos distances (`view-ly`, `home-ly`) are multiplied by to be measured as WIDTH is: they come on a map that is
- * always as wide as at THE TURN (`MAP_LY`), with the galaxies' drawn spread (`spreadAt`) left out of the view and put into the distance.
+ * always as wide as at THE TURN (`mapLy`), with the galaxies' drawn spread (`spreadAt`) left out of the view and put into the distance.
  * The map is the same share of WIDTH at every moment, so it widens and draws in as WIDTH does.
  */
 export function trueShare(f: number): number {

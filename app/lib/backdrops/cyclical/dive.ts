@@ -95,7 +95,8 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadBack, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState, MAP_LY, placeZoom } from './sim';
+import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState, placeZoom } from './sim';
+import { mapLy } from './map-width';
 import { beforeIt, deepestOf, lastRoll, mostNow, rulerShare, steerAt, steeredTo, towardOn, towardOver } from './toward-door';
 import { nightOf, shareAlight, skyLit } from './nightmap';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
@@ -2349,11 +2350,11 @@ function wayLeft(galaxy: StarState): number {
 
 function rulerReading(state: OmegaState, values: Values): Reading {
   const galaxy = state.galaxy;
-  if (state.rung !== 'galaxy' || galaxy === null) return { id: 'ruler-ly', label: 'RULER', value: (MAP_LY * rulerShare(state.cosmos)) / Math.max(1e-9, depthOf(state, values)), most: MAP_LY, quiet: true };
+  if (state.rung !== 'galaxy' || galaxy === null) return { id: 'ruler-ly', label: 'RULER', value: (mapLy() * rulerShare(state.cosmos)) / Math.max(1e-9, depthOf(state, values)), most: mapLy(), quiet: true };
   const { visit } = galaxy;
   if (visit?.heart?.truly !== undefined) {
     const at = galaxyCameraOf(galaxy, RULER_CAMERA);
-    return { id: 'ruler-ly', label: 'RULER', value: (galaxy.w / Math.max(1e-9, at.focal)) * trulyOff(Math.hypot(visit.heart.x - at.x, visit.heart.y - at.y, visit.heart.z - at.z), visit.heart.truly.gulf) * LY_PER_UNIT, most: MAP_LY, quiet: true };
+    return { id: 'ruler-ly', label: 'RULER', value: (galaxy.w / Math.max(1e-9, at.focal)) * trulyOff(Math.hypot(visit.heart.x - at.x, visit.heart.y - at.y, visit.heart.z - at.z), visit.heart.truly.gulf) * LY_PER_UNIT, most: mapLy(), quiet: true };
   }
   // (G1: inside a system its own numbers, today's AU; between suns the galaxy's, where the gulf is STARS times as far.)
   const camera = scaleOf(state) >= 2 ? galaxy.camera : galaxyCameraOf(galaxy, RULER_CAMERA);
@@ -2364,7 +2365,7 @@ function rulerReading(state: OmegaState, values: Values): Reading {
   // (TRUE BODIES: in a system's own ruler its orbits are drawn SUN times as wide as their numbers, so a unit there is that many times fewer AU; SUN 1: as it was.)
   const wide = galaxy.features.omega === true ? RATIOS.SUN : 1;
   const ly = scaleOf(state) >= 2 ? (units * RULER_AU_PER_UNIT) / wide / AU_PER_LY : units * LY_PER_UNIT;
-  return { id: 'ruler-ly', label: 'RULER', value: ly, most: MAP_LY, quiet: true };
+  return { id: 'ruler-ly', label: 'RULER', value: ly, most: mapLy(), quiet: true };
 }
 
 /** WHERE AM I, LOW OVER A WORLD (`ground-words.ts`): each galaxy's ground as the corner last had it, while the view is low over one. */
@@ -2463,7 +2464,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   if (state.dot >= 0 && (life === null || life === undefined || (life.n === n && state.cosmos.n === n))) {
     const cosmos = state.cosmos;
     const q = cosmos.cycle.matter;
-    out.push(...surroundingsReadings(surroundingsOf(cosmos.cycle, shareNow(cosmos, values), patchIndexOf(q.qx[state.dot], q.qy[state.dot])), MAP_LY));
+    out.push(...surroundingsReadings(surroundingsOf(cosmos.cycle, shareNow(cosmos, values), patchIndexOf(q.qx[state.dot], q.qy[state.dot])), mapLy()));
   }
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   // CROWD: the grains flying under real gravity now.

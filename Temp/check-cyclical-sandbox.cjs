@@ -27,7 +27,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 // CYCLICAL_SANDBOX_OUT: only for the plants (Temp/cyclical/mutate-sandbox.cjs), never set by `npm run checks`.
-const OUT = process.env.CYCLICAL_SANDBOX_OUT || path.join(__dirname, 'cyclical-sandbox-out');
+const OUT = require('./cyclical/out-dir.cjs').outDir(process.env.CYCLICAL_SANDBOX_OUT || path.join(__dirname, 'cyclical-sandbox-out'));
 const S = require(path.join(OUT, 'cyclical/sim.js'));
 // GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
 // zoom, aim and picture claims are at today's distances, so the spread is off here.

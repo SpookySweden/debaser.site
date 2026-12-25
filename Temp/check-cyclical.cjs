@@ -33,7 +33,7 @@ const { inTime } = require('./speed.cjs');
 const path = require('node:path');
 
 // CYCLICAL_OUT: only for showing the check red on a deliberately broken compile (the run through `npm run checks` never sets it).
-const OUT = process.env.CYCLICAL_OUT || path.join(__dirname, 'cyclical-out');
+const OUT = require('./cyclical/out-dir.cjs').outDir(process.env.CYCLICAL_OUT || path.join(__dirname, 'cyclical-out'));
 const R = require(path.join(OUT, 'cyclical/rails.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 

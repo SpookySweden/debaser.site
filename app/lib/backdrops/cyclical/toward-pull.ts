@@ -9,7 +9,7 @@ export type Pull = { at: V3; mass: number; core: number; top: number; reach: num
 /** `path`: where it stood at each step's middle (map widths). `core`: as soft as this run's squares let it be. */
 export type Pulled = { path: readonly V3[]; core: number };
 
-/** HOW WIDE THE MAP IS (light-years): the map's own number (`MAP_LY` in `sim.ts`), told by the page (`toward-pane.ts`) and by it to the helper, which knows nothing of the map. At 2,000 million a picture of the fifth depth is 7.8 million wide. */
+/** HOW WIDE THE MAP IS (light-years): the map's own number (`WEB_LY` in `map-width.ts`), told by the page (`toward-pane.ts`) and by it to the helper, which knows nothing of the map. At 2,000 million a picture of the fifth depth is 7.8 million wide. */
 export const MAP_WIDE = { ly: 0 };
 export const inMaps = (ly: number): number => ly / MAP_WIDE.ly;
 export const inLight = (maps: number): number => maps * MAP_WIDE.ly;

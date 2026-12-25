@@ -222,3 +222,11 @@ A clear and honest report. Checked by me: both switches off, ten pictures of two
 Then the commit **`HOLES READY`**, both switches off. The joined code changes no picture, so no new films.
 
 After that the second landing: its cost at 46:00 (22 ms with both helpers) is the first thing there. Don't begin it before `HOLES READY` is pushed.
+
+## 21:54Z, 25 December: for whoever takes this up. State 8c9579168: what is left to `HOLES READY`
+The holes are right in look and proof; the freeze round a hole that is all but gone is found and mended (well caught, and honestly said). Not one picture is to be changed any more. Left, in this order:
+1. **Join main again** (it is 188 commits on). One clash in code: `block-room.ts`. THE BLOCK was rewritten on main (`paintRoom` is gone, `seatAt` and `lensOf` are there), so take MAIN's side whole. Then put back the one thing this lane needs there: the room shows everything where it truly stands, so its rails are `trueRails(cosmos.rails)` and its `viewAt` runs inside `goingRound(...)`. Look through main's other new BLOCK files for the same (whoever reads `cosmos.rails` there). With `MASS.on` off this changes nothing; with it on THE BLOCK would else be drawn out as the map is.
+2. **The four states** once more on the joined code: `check-omega-one-hole.cjs` (off is main, cell for cell), `check-omega-holes-first.cjs`, `check-omega-one-hole-dark.cjs`, and THE BLOCK's own checks.
+3. **`npm run verify` and the checks your files can affect.** Say which are red and whether main has the same. Nothing about this stands in `2/NOTES.md` yet.
+4. The commit whose title begins **`HOLES READY`**, both switches off. If a step can't be done where you run, push what there is and say so in the title; don't wait in silence.
+Then the second landing: `2/NOTES.md`, "The second landing", the cost at 46:00 first.
