@@ -19,22 +19,6 @@ export function faintSheet(kept: Faint | null, w: number, h: number, tile = 4): 
   sheet.ink = 0;
   return sheet;
 }
-/** The coarse sheet added to the fine one, evenly between its corners. */
-export function spreadFaint(from: Faint, into: Faint): void {
-  if (!from.any) return;
-  into.any = true;
-  for (let c = 0; c < 3; c += 1) {
-    const a = c === 0 ? from.r : c === 1 ? from.g : from.b;
-    const o = c === 0 ? into.r : c === 1 ? into.g : into.b;
-    for (let y = 0, n = 0; y < into.down; y += 1) {
-      const top = (y >> 1) * from.across, low = top + (y & 1) * from.across;
-      for (let x = 0; x < into.across; x += 1, n += 1) {
-        const l = x >> 1, r = l + (x & 1);
-        o[n] += (a[top + l] + a[top + r] + a[low + l] + a[low + r]) * 0.25;
-      }
-    }
-  }
-}
 /** The sixteen cells of four by four in the order they are lit, as the light grows: `place` (down and across), and over what light each is. */
 const ORDER = Int32Array.from([0, 10, 2, 8, 5, 15, 7, 13, 1, 11, 3, 9, 4, 14, 6, 12]);
 /** The steps of light it is drawn in (of 255): few, so it is dots between two inks, as every glow here is. */

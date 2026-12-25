@@ -31,7 +31,8 @@ import { nearly } from './near-ways';
 import { passingSuns } from './one-light';
 import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, newBand, seamAt, skiesOf } from './sky-band';
 import { dustPassing } from './dust-passing';
-import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust, spreadFaint } from './system-dust';
+import { dustSpecks } from './dust-specks';
+import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust } from './system-dust';
 import { RED_AGE } from './draw-behind';
 import type { StarState } from './state';
 import { gearOfSystem, sunIn, visitTarget } from './whereabouts';
@@ -86,14 +87,13 @@ const kindOf = (f: DrawBodies): Kind | null => (f.state.portrait?.field as { rea
 /** The band's own faint light where its suns are thickest (behind the clouds before it: their dust hides it), and after the rest of what is faint its suns. */
 function drawBandLight(f: DrawBodies, pixels: Uint32Array, share: number, airy: number, marks: Uint8Array | null): void {
   const { state, w, h, gcam, sunColour, white, palette } = f, kept = nearOf(state);
-  const sheet = (kept.sheet = faintSheet(kept.sheet, w, h)), coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
+  const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
   for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * share * (1 - 0.5 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.35), mix(sunColour(0.8, 0.7), white, 0.35));
   // (And its heart, the one it has from outside: in the same place, behind this sky's dust.)
   const kind = kindOf(f), old = Math.min(1, (state.age ?? 0) / RED_AGE);
-  if (kind !== null && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(sheet, one, heartOfAge(palette, kind === 'giant', old), gcam, unitOf(kind, state.portrait?.radius ?? 1), w, h, part * share * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * old));
-  spreadFaint(coarse, sheet);
-  drownedBySuns(f, sheet);
-  layFaint(pixels, w, h, sheet, airy, marks, dustStands(w, h), VEIL);
+  if (kind !== null && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(coarse, one, heartOfAge(palette, kind === 'giant', old), gcam, unitOf(kind, state.portrait?.radius ?? 1), w, h, part * share * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * old));
+  drownedBySuns(f, coarse);
+  layFaint(pixels, w, h, coarse, airy, marks, dustStands(w, h), VEIL);
 }
 function drawBandSuns(f: DrawBodies, pixels: Uint32Array, share: number, marks: Uint8Array | null): void {
   const { state, w, h, gcam, sunColour, white, palette } = f, kept = nearOf(state);
@@ -131,6 +131,7 @@ function drawSystemDust(f: DrawBodies, pixels: Uint32Array, share: number, marks
   const ink = mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5);
   dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, sunIn(state)), camera, w, h, sx, sy, sz, dustLeft(years), ink);
   drownedBySuns(f, coarse.any ? coarse : sheet);
+  if (coarse.any) dustSpecks(pixels, w, h, coarse, kept.dust, camera, Math.hypot(sx, sy, sz), share * shines, f.still, mix(ink, white, 0.2), marks);
   // (One of the two has it: the coarse one, from near and inside. All of one ink.)
   layFaint(pixels, w, h, coarse.any ? coarse : sheet, share * shines, marks);
   dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, marks);
