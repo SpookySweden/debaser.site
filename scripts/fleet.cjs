@@ -210,27 +210,22 @@ for (const old of new Set([...toLetGo(), ...waiting.forgotten()])) {
   spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${old}`], { encoding: 'utf8' });
 }
 console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
-const { run, list, reached, lost, denied } = await waitForRun({ gh, branch, minutes, sleep });
-waiting.take(branch);
-spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${branch}`], { encoding: 'utf8' });
-// From here on no process.exit: after a fetch it can crash Node on Windows, with a code of its own. Not red either:
-// nothing is known about the run.
-if (denied) return giveUp(`GitHub refused the sign-in (gh auth status says why): what the run did is not known  ${run?.html_url ?? ''}`);
-if (!run) return giveUp(reached ? 'GitHub never started the run (see the Actions page)' : 'GitHub could not be reached: what the run did is not known (see the Actions page)');
-if (lost) return giveUp(`GitHub could not be reached: what the run did is not known  ${run.html_url}`);
-
 const out = join(ROOT, 'Temp', 'fleet', branch.slice(6));
 mkdirSync(out, { recursive: true });
 const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000);
-const real = list.filter((job) => job.name !== 'plan');
-bad = plan.length - real.length;
-let asked = plan.length - real.length;
 const took = {};
 const reds = [];
-for (const job of real) {
+let asked = 0;
+const heard = new Set();
+/** One job that has ended: its log kept, its steps told. */
+async function hear(job, last = false) {
+  if (job.name === 'plan' || heard.has(job.id)) return;
   const text = (await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '');
+  // (GitHub has a log only some moments after its job: asked again at the end. None then either: the job's own word stands.)
+  if (text === '' && !last) return;
+  heard.add(job.id);
   const together = stepsOf.get(job.name) ?? [];
-  const parts = together.length > 1 ? apart(text, together.length).map((part, n) => ({ ...part, name: together[n].slice(0, 90) })) : [{ name: job.name, text, ok: job.conclusion === 'success', seconds: secs(job) }];
+  const parts = together.length > 1 && text !== '' ? apart(text, together.length).map((part, n) => ({ ...part, name: together[n].slice(0, 90) })) : [{ name: job.name, text, ok: job.conclusion === 'success', seconds: secs(job) }];
   if (parts.length > 1) bad += parts.filter((part) => !part.ok).length;
   else if (!parts[0].ok) bad += 1;
   asked += parts.length;
@@ -252,6 +247,19 @@ function tell({ name: called, text, ok, seconds }, job) {
     for (const line of (red.length ? red.slice(-25) : lines.slice(-15))) console.log(`     ${line.slice(0, 220)}`);
   }
 }
+const { run, list, reached, lost, denied } = await waitForRun({ gh, branch, minutes, sleep, ended: hear });
+waiting.take(branch);
+spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${branch}`], { encoding: 'utf8' });
+// From here on no process.exit: after a fetch it can crash Node on Windows, with a code of its own. Not red either:
+// nothing is known about the run.
+if (denied) return giveUp(`GitHub refused the sign-in (gh auth status says why): what the run did is not known  ${run?.html_url ?? ''}`);
+if (!run) return giveUp(reached ? 'GitHub never started the run (see the Actions page)' : 'GitHub could not be reached: what the run did is not known (see the Actions page)');
+if (lost) return giveUp(`GitHub could not be reached: what the run did is not known  ${run.html_url}`);
+
+const real = list.filter((job) => job.name !== 'plan');
+for (const job of real) await hear(job, true);
+bad += plan.length - real.length;
+asked += plan.length - real.length;
 if (existsSync(out)) writeFileSync(join(out, 'run.json'), JSON.stringify({ url: run.html_url, sha, jobs: real.map((job) => ({ name: job.name, conclusion: job.conclusion, seconds: secs(job) })) }, null, 1));
 if (flags.includes('--learn') && Object.keys(took).length) {
   const file = join(__dirname, 'fleet-times.json');

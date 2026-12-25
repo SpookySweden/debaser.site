@@ -20,7 +20,7 @@ const JOBS = [{ id: 1, name: 'plan', status: 'completed', conclusion: 'success' 
  * A pretend GitHub. The run appears at `appears` ms and is over at `ends` ms. `down(t)`: no connection at that moment.
  * `left`: the requests it says are left. Every call is written down.
  */
-function world({ appears = 0, ends = 100000, down = () => false, left = 4000, answer = null, marks = false } = {}) {
+function world({ appears = 0, ends = 100000, down = () => false, left = 4000, answer = null, marks = false, jobs = null } = {}) {
   let t = 0;
   const calls = [];
   const counted = { n: 0 };
@@ -36,7 +36,7 @@ function world({ appears = 0, ends = 100000, down = () => false, left = 4000, an
     const forced = answer?.(url, t);
     if (forced) return reply(forced.status, forced.body, { ...rate, ...forced.headers });
     if (url.includes('/logs')) return reply(302, '', { location: 'https://logs.example.test/1' });
-    if (url.includes('/jobs?')) return reply(200, { jobs: JOBS }, rate);
+    if (url.includes('/jobs?')) return reply(200, { jobs: jobs ? jobs(t) : JOBS }, rate);
     if (url.includes('?branch=')) return reply(200, { workflow_runs: t >= appears ? [{ id: 7, html_url: 'https://example.test/7', status: 'queued' }] : [] }, rate);
     const status = t >= ends ? 'completed' : 'in_progress';
     if (options.method === 'POST') return reply(202, {}, rate);
@@ -45,7 +45,7 @@ function world({ appears = 0, ends = 100000, down = () => false, left = 4000, an
     return reply(200, { id: 7, status }, marks ? { ...rate, etag: status } : rate);
   };
   const gh = github({ repo: 'someone/site', token: TOKEN, fetch, sleep, now, say: (line) => said.push(line) });
-  const wait = (minutes = 25) => waitForRun({ gh, branch: 'fleet/x', minutes, sleep, now });
+  const wait = (minutes = 25, ended = null) => waitForRun({ gh, branch: 'fleet/x', minutes, sleep, now, ended });
   return { gh, wait, calls, said, now, counted };
 }
 const looks = (calls) => calls.filter((call) => /actions\/runs\/7$/.test(call.url)).map((call) => call.t);
@@ -71,6 +71,17 @@ const gaps = (times) => times.slice(1).map((time, i) => time - times[i]);
     assert.deepEqual([out.run.id, out.list.length, out.lost], [7, 2, false]);
     assert.ok(looks(w.calls).length > 15, 'it did look');
     assert.equal(w.counted.n, 2, `${w.counted.n} of ${looks(w.calls).length} looks counted: under way, and over`);
+  });
+
+  await claim('asked to, it tells each job as that ends, once, and looks for them no oftener than once a minute', async () => {
+    const over = { 1: 90000, 2: 250000, 3: 600000 };
+    const w = world({ ends: 600000, jobs: (t) => Object.entries(over).map(([id, at]) => ({ id: Number(id), name: `job ${id}`, status: t >= at ? 'completed' : 'in_progress', conclusion: 'success' })) });
+    const heard = [];
+    const out = await w.wait(25, async (job) => { heard.push([job.id, w.now()]); });
+    assert.deepEqual(heard.map(([id]) => id), [1, 2], 'the last one ends with the run: it is in the list');
+    for (const [id, at] of heard) assert.ok(at - over[id] >= 0 && at - over[id] <= 90000, `job ${id} ended at ${over[id]}, told at ${at}`);
+    assert.equal(out.list.length, 3);
+    assert.ok(gaps(jobAsks(w.calls).slice(0, -1).map((call) => call.t)).every((gap) => gap >= 60000));
   });
 
   await claim('a run is let go only while it is not over, and only by its own number', async () => {

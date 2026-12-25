@@ -109,12 +109,13 @@ function github({ repo, token, fetch = globalThis.fetch, sleep, now = Date.now, 
 }
 
 /**
- * Waits for the run that the push of `branch` started. The jobs are asked for only once the run is over, or time is up.
+ * Waits for the run that the push of `branch` started. The jobs are asked for only once the run is over, or time is up; with `ended`, once a minute as well, and it is told each job as that ends (SHIPPER,
+ * 2026-12-25: a run said nothing until its last job, and what was red after two minutes was read after twenty).
  * Returns { run, list, reached, lost, denied }: `run` null when none was found, `reached` false when GitHub never answered,
  * `lost` true when time ran out and how the run went is not known (no word for two minutes, or its jobs could not be read),
  * `denied` true when GitHub would not take the sign-in.
  */
-async function waitForRun({ gh, branch, minutes, sleep, now = Date.now }) {
+async function waitForRun({ gh, branch, minutes, sleep, now = Date.now, ended = null }) {
   const began = now();
   const deadline = began + (minutes + 45) * 60000;
   let run = null;
@@ -130,6 +131,15 @@ async function waitForRun({ gh, branch, minutes, sleep, now = Date.now }) {
   };
   const jobsOf = async () => (await look(`actions/runs/${run.id}/jobs?per_page=100`))?.jobs ?? null;
 
+  const told = new Set();
+  let asked = now();
+  const tell = async (list) => {
+    for (const job of list ?? []) if (job.status === 'completed' && !told.has(job.id)) {
+      told.add(job.id);
+      await ended(job);
+    }
+  };
+
   while (now() < deadline && !gh.denied()) {
     // The run is looked for a little sooner, unless GitHub or the few requests left say otherwise.
     const rest = gh.pause(run ? now() - began : 0);
@@ -142,7 +152,13 @@ async function waitForRun({ gh, branch, minutes, sleep, now = Date.now }) {
       continue;
     }
     const state = await look(`actions/runs/${run.id}`);
-    if (!state || state.status !== 'completed') continue;
+    if (!state || state.status !== 'completed') {
+      if (ended && state && now() - asked >= 60000) {
+        asked = now();
+        await tell(await jobsOf());
+      }
+      continue;
+    }
     const list = await jobsOf();
     if (list && list.every((job) => job.status === 'completed')) return { run, list, reached: true, lost: false, denied: false };
   }
