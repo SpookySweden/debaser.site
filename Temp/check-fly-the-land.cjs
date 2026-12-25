@@ -5,6 +5,7 @@
  *   BENCH   with it, over the prepared world: the page's picture and the bench's at the same eye, sun and moment differ in under 1 cell of 100 at five heights
  *   LAND    a fall by the wheel: no picture without land once it is in; the card lost: today's ground in that very picture; no card: words and today's ground
  *   FIRST   the first visit: no program is asked anything, nor used, before it says that it is done; none that is long writes more than one picture; `close` is drawn with once before any ground is; and until the new land lies over today's the sky's thread never stands still for 200 ms
+ *   FOOT    (with ANY) the fall gets down though the drawer never asks for the land under the eye: it stood still for ever at a level's own height, now and then
  *   ANY     another living world from orbit to the ground, its land and what lies on it made by the record's two helpers (their squares are held to the bench's in check-record-alive.cjs): no picture without land or with a hole
  * `--plants` spoils one line for each claim, in a copy, and wants it red. Main's own pictures are kept in the machine's temporary folder by their commit.
  */
@@ -73,12 +74,12 @@ async function bench() {
   if (PLANTS) claim(got.every((g) => g.bad >= 1), `  planted, the eye a hundredth of its height aside: ${got.map((g) => g.bad.toFixed(1)).join(', ')}`);
 }
 /** A fall by the wheel, land not waited for by the check. `bare`: pictures with next to no land; `holes`: with a cell at the foot that nothing of the land covers. */
-async function wheel(T, rolls, until = 0) {
+async function wheel(T, rolls, until = 0, least = 0.2) {
   await T.ask('watch'); await T.ask('kinds'); let bare = 0, holes = 0, seen = 0, low = null; const t = Date.now();
   for (let roll = 0; roll < rolls || (until > 0 && !(low?.up < 3) && Date.now() - t < until); roll += 1) for (let k = 0; k < 4; k += 1) {
     low = await T.ask('steps', { n: 1, each: 3, act: k === 0 && roll < rolls ? 'wheel-in' : null, hold: 0.05 }); const a = await T.cells(), s = await T.cells('behind'); let same = 0, hole = 0;
     for (let i = 0; i < a.length; i += 3) { const other = a[i] !== s[i] || a[i + 1] !== s[i + 1] || a[i + 2] !== s[i + 2]; if (!other && i / 3 >= 240 * 100) hole += 1; if (other) same += 1; } /* (what the page itself put there is seen: no land over it) */
-    seen += 1; if (same < 240 * 135 * 0.2) bare += 1; if (roll > 6 && hole > 0) holes += 1;
+    seen += 1; if (same < 240 * 135 * least) bare += 1; if (roll > 6 && hole > 0) holes += 1;
   }
   return { bare, holes, seen, low, kinds: await T.ask('kinds') };
 }
@@ -108,8 +109,10 @@ async function first() {
 }
 /** Another living world from orbit to the ground. */
 async function any() {
-  const one = async (o = {}) => { const T = await see(o); try { await T.ask('ready'); const w = await T.ask('visit', { kind: 'temperate', nth: 1 }), was = (await T.ask('say')).pictures; let r = null, laid = 0; await T.ask('watch'); void was; /* (Until its land lies there the small ball stands there, drawn by the page: rolled meanwhile, for the hand is not to wait.) */ for (let k = 0; k < 6; k += 1) await T.ask('steps', { n: 1, act: 'wheel-in', hold: 0.05 }); for (const t0 = Date.now(); laid < 5 && Date.now() - t0 < 60000;) { r = await T.ask('steps', { n: 1, hold: 0.05 }); laid += (await T.ask('kinds')).filter((q) => q === 'shown').length; } await T.ask('day'); await T.ask('steps', { n: 10 }); const f = await wheel(T, 26, 70000); return { ...f, w, grown: await T.ask('grown'), failed: r.failed }; } finally { await T.close(); } };
+  const one = async (o = {}) => { const T = await see(o); try { await T.ask('ready'); const w = await T.ask('visit', { kind: 'temperate', nth: 1 }), was = (await T.ask('say')).pictures; let r = null, laid = 0; await T.ask('watch'); void was; /* (Until its land lies there the small ball stands there, drawn by the page: rolled meanwhile, for the hand is not to wait.) */ for (let k = 0; k < 6; k += 1) await T.ask('steps', { n: 1, act: 'wheel-in', hold: 0.05 }); for (const t0 = Date.now(); laid < 5 && Date.now() - t0 < 60000;) { r = await T.ask('steps', { n: 1, hold: 0.05 }); laid += (await T.ask('kinds')).filter((q) => q === 'shown').length; } await T.ask('day'); await T.ask('steps', { n: 10 }); if (o.ahead) await T.ask('ahead'); const f = await wheel(T, 26, 70000, 0.02); /* (Of 100 cells 2 and not 20: open sea has one ink in the new land and in the ball behind it, and a flight that comes in over it differs in 7. Without its land a picture differs in none.) */ return { ...f, w, grown: await T.ask('grown'), failed: r.failed }; } finally { await T.close(); } };
   const f = await one(); claim(fine(f) && f.low.up < 3 && f.grown.grown > 50 && f.failed.length === 0, `ANY: another living world (${f.w.kind ?? 'temperate'}, its sun ${f.w.heat.toFixed(2)}), by the wheel to ${f.low.up?.toFixed(1)} m in ${f.seen} pictures: ${f.bare} without land, ${f.holes} with a hole at the foot; ${f.grown.grown} squares grown on the way`);
+  const a = await one({ ahead: true }); claim(fine(a) && a.low.up < 3, `FOOT: the same fall while the drawer never asks for the land under the eye: to ${a.low.up?.toFixed(1)} m in ${a.seen} pictures, ${a.bare} without land, ${a.holes} with a hole at the foot`);
+  if (PLANTS) { const c = await one({ ahead: true, ...planted('foot', 'if (l <= 8) this.foot = this.under(p, l);', '') }); claim(!(c.low.up < 3), `  planted, the fall not asking for it either: it stands at ${c.low.up?.toFixed(0)} m`); }
   if (PLANTS) { const b = await one(planted('any', 'const WAITS = 9;', 'const WAITS = 0;')); claim(!fine(b), `  planted, the fall not waiting for its land: ${b.holes} pictures with a hole at the foot`); }
 }
 module.exports = { serve, browser, thread, spoiled, claim, ROOT, many };
