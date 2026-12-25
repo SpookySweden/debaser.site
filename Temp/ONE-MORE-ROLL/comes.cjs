@@ -1,0 +1,5 @@
+/* WHAT A MOMENT OF THE WEB COSTS THE PAGE WHEN IT COMES: every step in which one is taken in or let go, beside the steps between. node --max-old-space-size=4000 Temp/ONE-MORE-ROLL/comes.cjs [--cycle 10] [--moments 6] */
+'use strict';
+const { page, opt } = require('./kit.cjs'), p = page({ w: 600, h: 323, cycle: Number(opt('cycle', 10)), slow: 0.3, minute: 22 }).stand(), web = p.out().web, rows = [], plain = [], many = Number(opt('moments', 6)); p.at(1.6);
+for (let i = 0; i < 9000 && rows.length < many * 2; i += 1) { const was = [web.before, web.after, web.next], t = performance.now(); p.tick(); const took = performance.now() - t; if (web.before !== was[0] || web.after !== was[1] || web.next !== was[2]) { rows.push(`${web.before !== was[0] ? 'goes on' : 'comes'} ${took.toFixed(1)}`); if (web.caster.busy) rows[rows.length - 1] += '*'; } else plain.push(took); if (i % 30 === 0) p.draw(); }
+plain.sort((a, b) => a - b); console.log(`steps with a moment (ms): ${rows.join(', ')}\nthe others: ${plain[plain.length >> 1].toFixed(1)} in the middle, ${plain[Math.floor(plain.length * 0.99)].toFixed(1)} one in a hundred, ${plain.at(-1).toFixed(1)} the longest`);
