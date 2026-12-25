@@ -19,7 +19,7 @@ import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 import { flashing } from './inside';
-import { NEAR_WAYS, bandGrains, bandInto, bandStep, dustInto, dustLeft, faintSheet, passingSuns, layFaint, newBand, newDust, spreadFaint, type Band, type Dust, type Faint } from './near-ways';
+import { NEAR_WAYS, bandComes, bandGrains, bandInto, bandStep, dustInto, dustLeft, faintSheet, passingSuns, layFaint, newBand, newDust, spreadFaint, type Band, type Dust, type Faint } from './near-ways';
 import type { StarState } from './state';
 import { gearOfSystem, sunIn } from './whereabouts';
 
@@ -79,6 +79,15 @@ export function drawLast(f: DrawBodies): void {
     for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && !notInFront(n) && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
     for (let n = 0; n < BLOOM_DOTS.length; n += 2) bloomKeep(w, h, BLOOM_DOTS[n] + 0.5, BLOOM_DOTS[n + 1] + 0.5, 0.8);
     // THE NEAR WAYS: the galaxy's band all round, and the dust of the worlds' plane, on empty sky alone.
+    // (NEAR WAYS: the sky of the sun one follows, made from when it is chosen, long before one is there: for the whole gulf it is that one sky.)
+    let comes = 0;
+    if (NEAR_WAYS.on && NEAR_WAYS.band && state.features.omega && !state.rushing && state.portrait?.skyField !== undefined && state.age !== undefined && state.visit !== null && state.visit.heart === undefined && state.visit.spot === undefined) {
+      let kept = NEAR.get(state);
+      if (kept === undefined) NEAR.set(state, (kept = { sheet: null, coarse: null, band: newBand(), dust: newDust() }));
+      const goal = state.systems[state.visit.system];
+      bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, goal.x, goal.y, goal.z, still);
+      if (farNow.along > 0) comes = bandComes(kept.band, still);
+    }
     if (NEAR_WAYS.on && state.features.omega && !state.rushing && farNow.along > 0 && airy > 0 && state.portrait !== null) {
       let kept = NEAR.get(state);
       if (kept === undefined) NEAR.set(state, (kept = { sheet: null, coarse: null, band: newBand(), dust: newDust() }));
@@ -86,8 +95,7 @@ export function drawLast(f: DrawBodies): void {
       const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
       const old = state.age ?? 0;
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
-        bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, gcam.x, gcam.y, gcam.z, still);
-        bandInto(coarse, kept.band, gcam, w, h, Math.min(1, farNow.along * 3) * (1 - 0.3 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.35));
+        bandInto(coarse, kept.band, gcam, w, h, comes * Math.min(1, farNow.along * 3) * (1 - 0.3 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.35));
       }
       const k = f.visiting;
       if (NEAR_WAYS.dust && k >= 0 && k === f.rulerSun && state.visit?.heart === undefined) {
@@ -108,7 +116,7 @@ export function drawLast(f: DrawBodies): void {
       }
       spreadFaint(coarse, sheet);
       layFaint(pixels, w, h, sheet, airy, isKept);
-      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) bandGrains(pixels, w, h, kept.band, gcam, Math.min(1, farNow.along * 3) * airy * (1 - 0.25 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), isKept);
+      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) bandGrains(pixels, w, h, kept.band, gcam, comes * Math.min(1, farNow.along * 3) * airy * (1 - 0.25 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), isKept);
     }
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);
@@ -131,4 +139,11 @@ export function drawLast(f: DrawBodies): void {
   if (holed.is && !still) careAfter(state.care, CARE.now() - from);
   // (In OMEGA with DETAIL on AUTO, what this comes to is AUTO's to let through: `cyclical/auto-near.ts` shedNear. A DETAIL picked: as it is.)
   if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60, groundNear, groundMs);
+}
+
+/** NEAR WAYS, for a check: how far the band's sky is (its block, its lines of sight, its grains, how far it has come in). */
+export function nearBand(state: StarState): string {
+  const band = NEAR.get(state)?.band;
+  if (band === undefined) return 'none';
+  return `${band.folds === null ? 'no block' : 'block'}/${band.at}/${band.next}/${band.now === null ? 'no sky' : `${band.now.grains.reduce((n, one) => n + one.length / 5, 0)} suns`}/${band.shown.toFixed(2)}`;
 }

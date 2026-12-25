@@ -83,8 +83,10 @@ console.log('CAST', which, JSON.stringify(who));
 
 const state = enter(who.dot), g = state.galaxy, gv = () => D.galaxyValues(state, values);
 const seenLast = { g: null };
+/** How far the band's sky is made, for the log: it stood unmade for three versions and nobody was told. */
+const bandTold = () => { const last = K.at('starfieldplus/draw-last'); return last.nearBand?.(g) ?? '-'; };
 /** `n` steps of a sixtieth, a picture at every second one (what follows a picture is made only when one is drawn). */
-function go(n, each = 4) {
+function go(n, each = 2) {
   for (let k = 0; k < n; k += 1) {
     now += 1000 / 60;
     D.omegaEngine.step(state, values, env);
@@ -125,7 +127,7 @@ function still(name) {
   const file = `${which}-${way}-${String(count).padStart(3, '0')}.png`;
   shots.push(require('sharp')(buf, { raw: { width: W, height: H, channels: 3 } }).png({ compressionLevel: 9 }).toFile(path.join(folder, file)));
   words.push({ ...t, file });
-  console.log(`${file} ${name} | on ${t.on} zoom ${t.zoom?.toExponential(3)} gear ${t.gear?.toFixed(2)} | sun ${t.sun ? `${t.sun.r.toFixed(2)} cells wide half` : '-'} | world ${t.world ? `${t.world.r.toFixed(2)}` : '-'} | ${t.far ? `${t.far.radii} radii, ${t.far.km} km` : ''} | lit ${t.lit}% bright ${t.bright}% inks ${t.inks}`);
+  console.log(`${file} ${name} | on ${t.on} zoom ${t.zoom?.toExponential(3)} gear ${t.gear?.toFixed(2)} | sun ${t.sun ? `${t.sun.r.toFixed(2)} cells wide half` : '-'} | world ${t.world ? `${t.world.r.toFixed(2)}` : '-'} | ${t.far ? `${t.far.radii} radii, ${t.far.km} km` : ''} | band ${bandTold()} light ${t.light} lit ${t.lit}% bright ${t.bright}% inks ${t.inks}`);
   count += 1;
   return t;
 }
@@ -266,6 +268,7 @@ function wayOut(stills, rolls = 200) {
         if (!ff.stdin.write(buf)) await new Promise((q) => ff.stdin.once('drain', q));
       }
     }
+    console.log(`BAND at the film's end: ${bandTold()}`);
     ff.stdin.end();
     await new Promise((q) => ff.on('close', q));
     console.log('LEAPS (second, share of the way to the world in one step, degrees turned, on):', [...moves].sort((p, q) => q[1] - p[1]).slice(0, 6).map((m) => `${m[0].toFixed(2)}s ${m[1].toFixed(3)} ${m[2].toFixed(1)} ${m[3]}`).join(' | '), '; most turned:', [...moves].sort((p, q) => q[2] - p[2]).slice(0, 3).map((m) => `${m[0].toFixed(2)}s ${m[2].toFixed(1)}`).join(' | '));
