@@ -1573,7 +1573,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     const even = bed;
     calm(low, even, area32, N);
     const out = floor;
-    const shown = beddedIn(w, here, h, from, cell, (x, y) => rainAt(y * N + x) - DEW, at, (c) => fixed[c] === GROUND.SEA || fixed[c] === GROUND.LAKE || fixed[c] === GROUND.ICE || area[c] >= GREAT, (c) => area[c] >= GREAT || fixed[c] === GROUND.LAKE || fixed[c] === GROUND.SEA, even, above, curved, out);
+    const shown = beddedIn(w, here, h, from, cell, (x, y) => dryAt(y * N + x), at, (c) => fixed[c] === GROUND.SEA || fixed[c] === GROUND.LAKE || fixed[c] === GROUND.ICE || area[c] >= GREAT, (c) => area[c] >= GREAT || fixed[c] === GROUND.LAKE || fixed[c] === GROUND.SEA, even, above, curved, out);
     if (shown !== null) {
       p.bare = p.h;
       p.h = new Float32Array(K2);
