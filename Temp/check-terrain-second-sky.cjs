@@ -95,13 +95,14 @@ if (process.argv.includes('--plants')) {
   }
   if (wants('RINGS')) {
     // (Alone in the sky, 7 degrees up: along a level line out from it, pieces four cells square, where the light still falls off: how many are in one tone of the glow, the sky's own two apart.)
-    const px = shot({ at: [7, 0], of: WHITE }, null);
+    // (At his window's size: smaller, a step is as narrow as the dots.)
+    const [W, H] = [600, 323], px = shot({ at: [7, 0], of: WHITE }, null, { W, H });
     let [cx, cy, top] = [0, 0, 0];
     for (let y = 2; y < 0.5 * H; y += 1) for (let x = 2; x < W - 2; x += 1) { let l = 0; for (let j = -2; j <= 2; j += 1) for (let i = -2; i <= 2; i += 1) l += lum([0, 8, 16].map((k) => (px[(y + j) * W + x + i] >>> k) & 255)); if (l > top) [cx, cy, top] = [x, y, l]; }
     // (A piece's light, the dots evened out: four cells by four, wherever they begin. How even its fall is: the most and the least of it over every four cells, against sixteen about them.)
     const piece = (x, y) => { let l = 0; for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) l += lum([0, 8, 16].map((k) => (px[(y + j) * W + x + i] >>> k) & 255)) / 16; return l; };
     let [level, all] = [0, 0];
-    for (const side of [1, -1]) for (let y = cy - 14; y <= cy + 6; y += 4) for (let d = 14; d < 76; d += 1) {
+    for (const side of [1, -1]) for (let y = cy - 14; y <= cy + 6; y += 4) for (let d = 30; d < 180; d += 1) {
       const p = (n) => piece(cx + side * (d + n), y), slope = (p(-6) - p(10)) / 4;
       if (slope < 2) continue;
       all += 1; if (p(0) - p(4) < 0.4 * slope) level += 1;

@@ -67,6 +67,9 @@ if (process.argv.includes('--plants')) {
   const before = () => (was ??= load({ rev: OLD }));
   let bare = null;
   const glowless = () => (bare ??= load({ rev: OLD, plants: [[G, 'airFrame({ suns: airSuns', 'airFrame({ suns: []']] }));
+  // (Two suns' day is this tree's own since 2026-12-25, their light added: it is asked against itself with no glow.)
+  let own = null;
+  const ownGlowless = () => (own ??= load({ plants: [[G, 'airFrame({ suns: airSuns', 'airFrame({ suns: []']] }));
   const WHITE = L.E.pixel(255, 250, 240);
   const RED = L.E.pixel(255, 120, 60);
   const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
@@ -230,7 +233,7 @@ if (process.argv.includes('--plants')) {
     const ROUND = 0.001;
     const said = []; let bad = 0;
     for (const [name, first, more] of [['open sea', [0.5, 30], {}], ['a coast, the sun lower', [0.43, 10], { kind: 'temperate', place: null }], ['open sea, two suns', [0.7, -20], { second: [0.6, 40] }], ['a coast under clouds', [0.6, 60], { kind: 'temperate', place: null, clouds: true }], ['from higher up', [0.75, 20], { kind: 'temperate', place: null, away: 1.05 }]]) {
-      const [[a], [b]] = [sea(L, first, more), sea(glowless(), first, more)];
+      const [[a], [b]] = [sea(L, first, more), sea(more.second === undefined ? glowless() : ownGlowless(), first, more)];
       let [off, sky] = [0, 0];
       a.px.forEach((c, i) => { if (c === b.px[i]) return; if (a.kind[i] === 255) sky += 1; else off += 1; });
       if (off > 0 || sky > ROUND * W * H) bad += 1;

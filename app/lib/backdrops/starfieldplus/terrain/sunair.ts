@@ -308,6 +308,13 @@ function thrown(c: number): number {
   return by > 0 ? by : 0;
 }
 
+/**
+ * The last trace of a glow, less than a fifth of its first step, is none: dithered with all the rest (`SOFT`) it lay as a dust of gold over the whole evening's sky and took the blue out of it.
+ * It goes out of the glow over the first step, never at a line.
+ */
+const TRACE = 0.22 / STEPS;
+const seen = (k: number): number => (k <= TRACE ? 0 : k >= 5 * TRACE ? k : (k - TRACE) * 1.25);
+
 /** How strong the glow of sun `g` is toward the unit way (x, y, z), `v` its height, 0 to 1, without the core; `streak` how much the haze's layers cut there. */
 function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: number): number {
   const c = x * g.x + y * g.y + z * g.z;
@@ -324,7 +331,7 @@ function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: num
   }
   const cut = g.low > 0 ? 1 - 0.62 * g.low * LOOK.soft * streak : 1;
   const lit = g.lit * thrown(c);
-  return 1 - (1 - lit * g.lift) * (1 - lit * g.wide * fall(Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * fall(Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
+  return seen(1 - (1 - lit * g.lift) * (1 - lit * g.wide * fall(Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * fall(Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut)));
 }
 /** ...of sun `n`, toward one way. */
 export function glowAt(n: number, x: number, y: number, z: number): number {
