@@ -484,8 +484,11 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     if (c.ahead) v.seenAt = how.now;
     // (Its own pictures go once the sky round you has it whole.)
     const mine = v.here && c.cells > SPECK && !(round.members.includes(c) && c.off < LEAVE && holds(round, name));
+    // (A dark one that comes to its end while you stand in it goes with the sky round you, and not by way of its own picture from outside: with a dead sun by it that has the light of an hour long gone, and flared up once more.)
+    const within_ = !v.here && c.stood.making.kind === 'dark' && round.shown !== null && round.shown.a.names.includes(name);
+    if (within_) v.risen = 0;
     goOn(v, now, dt, mine, round.members.includes(c) ? 30 : 1);
-    if (!v.here && v.risen <= 0) {
+    if (!v.here && v.risen <= 0 && !within_) {
       clouds.delete(name);
       offs.delete(name);
       gone.delete(name);

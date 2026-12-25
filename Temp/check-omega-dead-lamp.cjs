@@ -12,6 +12,7 @@
  *   FAR    on the way in from outside, from five of its sizes to one and a half, the side the guest does not shine on is as it is without one
  *   FORE   one look tells of its light at a later hour too, and that is the light of a look made then (from outside and from within)
  *   TIMELY while the helper is silent its light goes on fading as it would by a look at each hour; and a picture kept ready, taken twice at one hour, is the same both times (NEBULA LOOK's find)
+ *   ENDS   a dark cloud that comes to its end while you stand in it goes with the sky round you: its light does not flare up once more
  *   EVEN   one light goes over into the other in small steps, evenly over the picture: no dot and no line of dots far from the hour it is, and at the end all of it is there (stripes, seen 2026-12-25)
  * Plants (--plants, or LAMP_PLANT=name): each red at its own claim.   node Temp/check-omega-dead-lamp.cjs [--only LIT,SOFT]
  */
@@ -41,6 +42,7 @@ const PLANTS = {
   inlines: ['EVEN', KEPT, '.sort((p, q) => WHICH[p] - WHICH[q] || Math.imul(p + 1, 2654435761) - Math.imul(q + 1, 2654435761))', ''],
   forgets: ['TIMELY', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
   unlikes: ['TIMELY', LIVE, 'lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone', 'lentAt(p.a.tick)'],
+  flares: ['ENDS', LIVE, 'if (within_) v.risen = 0;', ''],
   stands: ['TIMELY', LIVE, 'if (v.shown.b === null && v.shown.a.later !== undefined', 'if (v.shown.b === undefined && v.shown.a.later !== undefined'],
   notold: ['TIMELY', LIVE, 'const then = now.still || now.pace < 0 ? null : laterFor(v.members, tick);', 'const then = null as ReturnType<typeof laterFor>;'],
   oldair: ['GOES', M, '/${v.lightings ?? 0}`', '`'],
@@ -95,12 +97,12 @@ if (process.argv.includes('--plants')) {
       const done = a.under.every((c, o) => c === b.under[o]) && a.over.every((c, o) => c === b.over[o]); good &&= done && far < 192 / 8 + 3 && lines < 10; said.push(`${w} by ${h}: a dot ${far.toFixed(0)} from where it should be at most, a line ${lines.toFixed(1)}${done ? '' : ', NOT THERE AT THE END'}`); }
     claim('EVEN', good, `from 240 to 48 in eight rounds, unevenly told: ${said.join('; ')} (27 and 10 at most, and all of it there at the end)`);
   }
-  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY'].some(wants)) {
+  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY', 'ENDS'].some(wants)) {
     const page = (making) => {
       const LL = loader(ROOT), Y = LL.of('starfieldplus/nebula/live.ts'), HP = LL.of('starfieldplus/nebula/helper.ts'), E = LL.of('engine.ts'), LY = LL.of('seeing/layers.ts'), line = []; Y.NEBULAE.on = true;
       HP.nebulaThread.start = () => { const answers = [], helper = HP.makeHelper((m) => answers.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); }) }; return it; };
       const [WW, HH] = [160, 90], palette = Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), sky = {}, p = { f: 0.4, now: 100, power: () => 0, px: null, camera: { x: 0, y: 0, z: -600, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 88 } };
-      Y.standNebulae(sky, () => { const has = p.power(p.f) > 0; return { f: p.f, clouds: [{ name: 'a', made: '8', making, x: 0, y: 0, z: 0, size: 150, ageAt: () => 0.03, changes: has, on: making.lamps.map(() => true), guests: has ? '+7' : '', guestsAt: (f) => (p.power(f) > 0 ? [GUEST(p.power(f))] : []) }] }; });
+      Y.standNebulae(sky, () => { const has = p.power(p.f) > 0; return { f: p.f, clouds: p.gone ? [] : [{ name: 'a', made: '8', making, x: 0, y: 0, z: 0, size: 150, ageAt: () => 0.03, changes: has, on: making.lamps.map(() => true), guests: has ? '+7' : '', guestsAt: (f) => (p.power(f) > 0 ? [GUEST(p.power(f))] : []) }] }; });
       p.draw = (dt = 1 / 60) => { p.now += dt; p.px = new Uint32Array(WW * HH); Y.drawNebulae(sky, p.px, WW, HH, p.camera, { eye: LY.eyeOf('natural', palette), inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false, now: p.now, to: p.to ?? { x: 0, y: 0, z: 0 } }); let s = 0; for (const c of p.px) s += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); p.sides = [0, 0]; for (let i = 0; i < p.px.length; i += 1) p.sides[i % WW < WW * 0.42 ? 0 : i % WW > WW * 0.58 ? 1 : 0] += i % WW >= WW * 0.42 && i % WW <= WW * 0.58 ? 0 : (p.px[i] & 255) + ((p.px[i] >>> 8) & 255) + ((p.px[i] >>> 16) & 255); return s / (3 * WW * HH); };
       p.settle = (n = 420) => { let l = 0; for (let k = 0; k < n; k += 1) { l = p.draw(); while (!p.silent && line.length > 0) line.shift()(); } return l; }; return p;
     };
@@ -117,6 +119,10 @@ if (process.argv.includes('--plants')) {
       // (Out to where the other of the two kept ready is up, and back, at one and the same hour.)
       const was = p.settle(90); p.camera.z = -900; p.settle(150); p.camera.z = -330; const again = p.settle(150);
       claim('TIMELY', worst < 0.2 && Math.abs(again - was) < 0.15 * (was - bare), `its helper silent, what a dying lamp adds to the picture, so many ticks on (and looked at anew then): at first ${(first - bare).toFixed(2)}; ${said.join('; ')}: ${(100 * worst).toFixed(0)} in 100 off at most (20); gone away from and come back to at the same hour ${(again - bare).toFixed(2)}, before ${(was - bare).toFixed(2)}`);
+    }
+    if (wants('ENDS')) {
+      const p = page(DARK); p.power = (f) => Math.max(0, 1 - (f - 0.4) / (4 * TICK)); p.camera.x = 30; p.camera.z = 0; let top = 0, stands = true; const st = p.settle(700); p.power = (f) => (f < 0.4 + 6 * TICK ? 0.6 * 10 ** (-(f - 0.4) / (3 * TICK)) : 0); p.settle(700); for (let k = 1; k <= 200; k += 1) { p.f = 0.4 + (k / 40) * TICK; p.settle(1); } const before = p.settle(40); p.gone = true; void st; void stands;
+      for (let k = 0; k < 240; k += 1) top = Math.max(top, p.settle(1)); const after = p.settle(60); claim('ENDS', top < 1.1 * before && after < 0.05 * before, `standing in a dark cloud that comes to its end, a dead sun's lamp by it long out: ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at the most as it goes (a tenth more), ${after.toFixed(2)} after`);
     }
     if (wants('WAITS')) {
       const p = page(DARK); p.camera.z = -330; p.power = (f) => (f > 0.4 + 2 * TICK ? 1 : 0); const before = p.settle(); p.silent = true; p.f = 0.4 + 6 * TICK; /* (it comes after the hour the picture that is up was painted for) */ const waits = p.settle(60); p.silent = false; const then = p.settle();
