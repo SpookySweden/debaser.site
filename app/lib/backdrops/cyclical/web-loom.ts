@@ -7,7 +7,7 @@ import type { Law, Low, Run } from './web-zoom';
  * WHICH leaves there are is the web's own word and nobody else's (`web-leaves.ts`); only which come FIRST goes by what one looks at: those of the depth one sees, square to the eye; then the one before, from which they set out; then the next; then the ways one would turn to.
  */
 export type Warp = { /** The patch's own number. */ name: number; ground: Ground; /** The run whose dots say which leaves end here (at the first depth unrolled about the place). */ over: Pick<Run, 'q' | 'r' | 'd' | 'dots'> };
-export type Looked = { depth: number; ahead: readonly number[] };
+export type Looked = { depth: number; ahead: readonly number[]; /** One rests: nobody will ask the web's own helper for a patch soon. */ rests: boolean };
 /** One leaf asked for: of which patch, square to which way, and which of its list. */
 export type Asks = { name: number; way: number; at: number };
 /** `many`: so many leaves that way of the patch has. `ranks`: and so many are there up to each rank (`rankOf`). `woven`: null where there is no such leaf (any more). */

@@ -108,6 +108,15 @@ OUT void hazed(float *lit, int w, int h, int r, float haze, float *room) {
   }
   for (int i = 0; i < w * h; i += 1) { const float m = a[i] > 0 ? a[i] : 0; PUT(lit + i * 4, MUL(GET(lit + i * 4), ALL(1 / (1 + m / haze)))); }
 }
+/** What lies side by side is carried side by side while one moves: how deep each cell lies (`far`, times its matter) is evened out over `r` cells to every side, by matter. `room`: three numbers a cell. */
+OUT void evened(const float *lit, float *far, int w, int h, int r, float *room) {
+  float *a = room, *b = room + w * h, *t = room + 2 * w * h; for (int i = 0; i < w * h; i += 1) { a[i] = lit[i * 4] + 1e-6f; b[i] = far[i] + 0.5e-6f; }
+  for (int k = 0; k < 2; k += 1) { float *g = k ? b : a;
+    for (int y = 0; y < h; y += 1) { const float *p = g + y * w; float *q = t + y * w, s = p[0] * (r + 1); for (int x = 1; x <= r; x += 1) s += p[x < w ? x : w - 1]; for (int x = 0; x < w; x += 1) { q[x] = s; s += p[x + r + 1 < w ? x + r + 1 : w - 1] - p[x - r > 0 ? x - r : 0]; } }
+    for (int x = 0; x < w; x += 1) { float s = t[x] * (r + 1); for (int y = 1; y <= r; y += 1) s += t[(y < h ? y : h - 1) * w + x]; for (int y = 0; y < h; y += 1) { g[y * w + x] = s; s += t[(y + r + 1 < h ? y + r + 1 : h - 1) * w + x] - t[(y - r > 0 ? y - r : 0) * w + x]; } }
+  }
+  for (int i = 0; i < w * h; i += 1) { const float v = a[i] > 0 ? b[i] / a[i] : 0.5f; far[i] = lit[i * 4] * (v < 0 ? 0 : v > 1 ? 1 : v); }
+}
 /** A leaf's galaxies: eight numbers each, its place, its luck, the place it comes from, its dice. The rest as `glided`; `bright`: how much, by depth; `upto`: only those with less luck than that are seen as yet (the brightest have least). */
 OUT void starred(const float *in, int n, const float *e, float bright, float upto, int w, int h, float *lit) {
   const float FAR = e[12], R2 = e[18] * e[18], t = e[20]; for (int i = 0; i < n; i += 1, in += 8) { float up = 2 * (1 - in[3] / upto); if (up <= 0) continue; if (up > 1) up = 1; const float x = in[4] + (in[0] - in[4]) * t, y = in[5] + (in[1] - in[5]) * t, z = in[6] + (in[2] - in[6]) * t, D = e[8] * x + e[9] * y + e[10] * z + e[11]; float l = 2 - __builtin_fabsf(D) / e[16]; if (l <= 0 || D + FAR < 0.1f) continue; if (l > 1) l = 1; const float f = FAR / (D + FAR) * e[15], u = (e[0] * x + e[1] * y + e[2] * z + e[3]) * f + e[13], v = (e[4] * x + e[5] * y + e[6] * z + e[7]) * f + e[14]; if (!(u >= 0 && v >= 0 && u < w && v < h)) continue;

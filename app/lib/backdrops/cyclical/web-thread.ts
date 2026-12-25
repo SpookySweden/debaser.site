@@ -220,7 +220,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
       send({ ...(net === undefined ? {} : { net }), cloth: { id: name, its: cloth }, live: live.map((it) => it.name) }, [...clothLists(cloth), ...(net === undefined ? [] : [net.at.buffer as ArrayBuffer])]);
     },
     ask: (asked, view, heard) => {
-      looks({ depth: view.depth, ahead: view.ahead });
+      looks({ depth: view.depth, ahead: view.ahead, rests: view.fine === 1 });
       if (gone || waits !== null || !names.has(asked[0].patch)) return false;
       id += 1;
       // WOVEN, as far as there are leaves: each patch's own or, till they are there, those of the one it took the place of; and till the finest has any, the coarser is all there is.
@@ -285,7 +285,8 @@ export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHel
   const nothing = { id: 0, u: 0, n: 0, spread: 0, minute: 0 };
   const weave = (): void => {
     for (const hand of [own, ...more]) {
-      if (looked === null || hand.weaves || (hand === own && out)) continue;
+      // (While one moves the web's own helper stays free for the next patch, if there is another loom.)
+      if (looked === null || hand.weaves || (hand === own && (out || (!looked.rests && more.length > 0)))) continue;
       const leaf = list.next(looked);
       if (leaf === null) return;
       hand.weaves = true;

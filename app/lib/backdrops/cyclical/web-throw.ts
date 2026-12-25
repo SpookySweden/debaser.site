@@ -143,12 +143,13 @@ export function slicesOf(room: WeaveRoom, w: number, h: number): { room: WeaveRo
     room,
     at,
     put: (lit, far) => {
-      const [a, b, spare] = [room.take(cells * 16), room.take(cells * 4), room.take(cells * 8 + 64)];
+      const [a, b, spare] = [room.take(cells * 16), room.take(cells * 4), room.take(cells * 12 + 64)];
       const f = floats(room);
       f.set(lit, a / 4);
       f.set(far, b / 4);
       room.run.sliced(at, cells, slices, a, b);
       room.run.hazed(a, w, h, Math.max(1, Math.round((THROW.about * w) / 430)), THROW.haze, spare);
+      room.run.evened(a, b, w, h, Math.max(2, Math.round((3 * w) / 430)), spare);
       lit.set(f.subarray(a / 4, a / 4 + cells * 4));
       far.set(f.subarray(b / 4, b / 4 + cells));
       room.back(start);
