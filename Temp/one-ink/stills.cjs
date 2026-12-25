@@ -7,7 +7,7 @@ const PITCH = { eye: -5, over: -20, four: -33, forty: -48, far: -58 };
 /** One picture. The ground's page where it has land, the map behind it where it has none, the site's sky over both. */
 function shot(name, page, o = {}) {
   const d = C.read(name), H = C.hour(d.sun, o.heat ?? 0.4, o.thick === 0 ? 0.02 : o.thick ?? 0.8), a = d[page] ? C.lay(d, page, { ...o, hour: H }) : null;
-  if (page === 'ground' && d.map) { const b = C.lay(d, 'map', { ...o, hour: H }); for (let i = 0; i < a.length; i += 3) if (a[i] < 0) { a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; } }
+  if (page === 'ground' && d.map) { const b = C.lay(d, 'map', { ...o, hour: H }); for (let i = 0; i < a.length; i += 3) if (a[i] < 0 && !(d.map.at[(i / 3) * 14] === 20 && d.map.at[(i / 3) * 14 + 4] < 3000)) { /* (The map's line of the river one stands at would fill the sky.) */ a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; } }
   const p = (PITCH[name.split('-')[1]] * Math.PI) / 180, foc = d.W / 2 / Math.tan((37 * Math.PI) / 180), yaw = d.yaw ?? 0, cp = Math.cos(p), sp = Math.sin(p), cy = Math.cos(yaw), sy = Math.sin(yaw);
   const sky = (x, y) => { if (o.air === 'none' || o.thick === 0) return [6, 8, 14]; const u = (x + 0.5 - d.W / 2) / foc, v = (y + 0.5 - d.H / 2) / foc, wx = cy * cp + u * sy + v * cy * sp, wy = sy * cp - u * cy + v * sy * sp, wz = sp - v * cp, l = 1 / Math.hypot(wx, wy, wz), px = H.sky.at(wx * l, wy * l, Math.max(0, wz * l), H.sky.screenBayer(x, y)); return [px & 255, (px >>> 8) & 255, (px >>> 16) & 255]; };
   return save(C.picture(d, a, sky), d);

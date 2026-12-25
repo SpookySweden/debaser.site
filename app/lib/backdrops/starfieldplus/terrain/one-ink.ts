@@ -40,7 +40,7 @@ export const ALIVE: readonly Kind[] = ['GRASS', 'STRAW', 'MOSS', 'MARSH', 'BROAD
 export const ALIVE_NEAR: readonly Matter[] = ['GRASS', 'DRY', 'HEATH', 'SEDGE', 'REED', 'MOSS', 'LEAF', 'NEEDLES'];
 /** How far water stands from all that lives, and woods from the meadow. */
 export const APART = 1.6;
-const ROOM = 1.63, STEP = 1.66;
+const ROOM = 1.63;
 
 export type Inks = { heat: number; way: number; /** The map's. */ kinds: Record<Kind, Ink>; /** The near ground's, before what stands on it shades it (`SEEN` times it is what one sees of it as a whole). */ matters: Record<Matter, Ink> };
 const three = (f: (c: number) => number): Ink => [f(0), f(1), f(2)];
@@ -102,9 +102,10 @@ export function inksFor(heat: number, way = WAY): Inks {
   let best = 0.022;
   for (let w = 0.022; w <= 0.5; w += 0.0005) { if (clear(w) > clear(best)) best = w; if (clear(w) >= ROOM) { best = w; break; } }
   kinds.FRESH = matters.WATER = at(map.FRESH, best);
-  // THE NEAR GROUND: sedge and reed go to the marsh's middle; the meadow's own plants move by one factor, till the mean is the map's. Then what stands too near the water steps aside, to the side it is on, and the rest makes up for it.
+  // THE NEAR GROUND: sedge and reed go to the marsh's lightness; the meadow's own plants move by one factor, till the mean is the map's. Then what stands too near the water steps aside, to the side it is on, and the rest makes up for it.
   const aside = (m: Matter, wet: boolean): void => { const s = asSeen(m, matters[m]), y = lightOf(s); const over = (best + 0.05) * ROOM - 0.05, under = (best + 0.05) / ROOM - 0.05; if (y >= over || y <= under) return; matters[m] = unseen(m, at(s, under > 0.004 && (wet || y < best * 0.8) ? under - 0.0005 : over + 0.0005)); };
-  { const own = meanOf('MARSH', matters); for (const m of WET) { matters[m] = three((c) => Math.min(255, (matters[m][c] * kinds.MARSH[c]) / Math.max(1, own[c]))); aside(m, true); } }
+  // (By lightness alone: by each colour the reeds came out brown.)
+  { const k = (lightOf(kinds.MARSH) + 0.05) / (lightOf(meanOf('MARSH', matters)) + 0.05); for (const m of WET) { matters[m] = unseen(m, times(asSeen(m, matters[m]), k)); aside(m, true); } }
   for (let n = 0; n < 24; n += 1) {
     const own = meanOf('GRASS', matters), open = three((c) => OPEN.reduce((s, m) => s + (SHARES.GRASS.of[m] ?? 0) * asSeen(m, matters[m])[c], 0));
     const g = three((c) => Math.max(0.2, 1 + (kinds.GRASS[c] - own[c]) / Math.max(1, open[c])));
@@ -121,7 +122,6 @@ export const WAY = 0.5;
 export const waterClear = (t: Inks): number => Math.min(...ALIVE.map((k) => contrast(t.kinds.FRESH as never, t.kinds[k] as never)), ...ALIVE_NEAR.map((m) => contrast(t.matters.WATER as never, asSeen(m, t.matters[m]) as never)));
 /** How far the woods lie under the meadow, as an eye counts it. */
 export const woodsUnder = (t: Inks): number => (lightOf(t.kinds.GRASS) + 0.05) / (lightOf(t.kinds.BROAD) + 0.05);
-void STEP;
 
 /** A light over the ground: how strong the sun is and the sky, and their inks (0 to 1), as the site's own evening gives them. */
 export type GroundLight = { sun: number; sky: number; sunInk: Ink; skyInk: Ink };

@@ -21,7 +21,7 @@ const OLD_MAP = { SOIL: [146, 98, 72], CRUST: [196, 176, 116], MOSS: [140, 142, 
 function lay(d, page, o = {}) {
   const heat = o.heat ?? 0.4, thick = o.thick ?? 0.8, src = d[page].at, step = page === 'ground' ? 12 : 14, H = o.hour ?? hour(d.sun, heat, thick || 0.02), noon = hour(NOON, heat, thick || 0.02).light, N = d[page].count ?? d.W * d.H * d.ss * d.ss;
   const T = I.inksFor(heat, o.way ?? I.WAY), air = A.airOf({ thick, wet: o.wet, dust: o.dust }), eye = d[page].eye / 1000, out = new Float32Array(N * 3).fill(-1), F = [0, 0, 0], V = [0, 0, 0], Q = [0, 0, 0], S = [0, 0, 0], flat = [0, 0, 0];
-  if (thick <= 0) { H.light.sky *= 0.35; } // (No air: hardly any sky to light the shade. Chosen: not the airs' law.)
+  if (thick <= 0) { H.light = { ...H.light, sky: H.light.sky * 0.35, sunInk: [1, 1, 1] }; } // (No air: hardly any sky to light the shade. Chosen: not the airs' law.)
   I.lightOn(H.light, noon, 1, I.sunOn(d.sun[2]), flat);
   const matters = (o.matters ? o.matters(T) : null) ?? T.matters, kinds = (o.kinds ? o.kinds(T) : null) ?? T.kinds;
   for (let i = 0, p = 0; i < N; i += 1, p += step) {
