@@ -308,7 +308,10 @@ function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: num
   const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
   if (body !== undefined) (ts.madeFrom ??= new Map()).set(`${system}:${planet}:${moon}`, madeFromOf(body, sys.suns[0]));
   if (body === undefined || body.kind === 'gas' || body.kind === 'anomaly') return null;
-  const world = yield* worldSteps(body, sys.suns[0]);
+  return yield* dressSteps(ts, yield* worldSteps(body, sys.suns[0]));
+}
+/** A world as it was worked out, and all that its first picture needs: its inks' ground, its ground's first tiles, its clouds. */
+export function* dressSteps(ts: TerrainState, world: World): Generator<undefined, World> {
   yield* meansSteps(world);
   // (What its ground is, for its inks and for how much of it lives (`ozone.ts`); and the sun's ways through the air over it (`overhead.ts`): both before anybody stands under its evening.)
   yield* kindsSteps(world);
@@ -1887,6 +1890,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
 function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
   const frame = ts.frame;
+  // (A WORLD FROM AFAR: with that key, whoever draws a world near says how it looks from afar.)
+  if (LAND.hand !== null && !warming && LAND.hand.afar(w, now, pixels, width, height)) return { cells: 0, baked: 0, tiles: 0, wanted: 0, deepest: 0, near: false };
   // (FLY THE LAND: null but with its key: how far the camera is lifted where the card draws the ground, and here only the sky is.)
   const lift = LAND.hand === null || warming ? null : LAND.hand.takes(w, now, width, height);
   const seen = seenOf(ts, w, now);
@@ -4990,6 +4995,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
             }
+            // (FLY THE LAND: whatever the card should leave uncovered under one is air, never space.)
+            else if (lift !== null && skyIn > 0) pixels[y * width + x] = skyLow;
           }
         }
         if (sky !== 0) {
