@@ -7,7 +7,7 @@
  *  - SHADE IS AN INK, the same for a side turned away and for a shadow thrown. Shadows are thrown by the true land and the true sun, worked out once a square (`landF`).
  */
 import { litBy } from '../ground-inks';
-import { rockWords } from './rock-words';
+import { rockWords, rubbleOr } from './rock-words';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). */
@@ -64,7 +64,7 @@ export function countryOf(shares: ArrayLike<number>, paper: ArrayLike<number>, l
     one.fill(0); for (let d = -2; d <= 2; d += 1) { const from = (Math.min(SIDE - 1, Math.max(0, y + d)) * SIDE + x) * MANY, w = WIDE[d + 2]; for (let q = 0; q < FRESH; q += 1) one[q] += w * across[from + q]; }
     let land = 0; for (let q = 0; q < FRESH; q += 1) land += one[q]; out[k * 4] = land > 0 ? Math.round((255 * (one[BROAD] + one[NEEDLE])) / land) : 0; // (Read as broad as the ground: dealt sample by sample a wood is streaks; its sum stays, and a look sets it as clumps.)
     out[k * 4 + 1] = one[NEEDLE] > one[BROAD] ? 255 : 0; one[BROAD] = one[NEEDLE] = one[FRESH] = one[SEA] = 0; let rest = 0; for (let q = 0; q < FRESH; q += 1) rest += one[q]; if (rest === 0) one[5] = 1; // (Nothing but wood: its floor is meadow.)
-    ground[k] = paper[k] >= fresh ? paper[k] : lead(one, 0);
+    ground[k] = paper[k] >= fresh ? paper[k] : rubbleOr(lead(one, 0), one); /* (LIT ROCK) */
   }
   const seen = new Uint8Array(N), mine: number[] = [];
   for (let s = 0; s < N; s += 1) {
@@ -139,7 +139,7 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
     /* (Water wider than that: the line's own rivers know their banks.) */
     if (!wet && mine > 0.0 && vSquare.z > 1) { vec4 w = textureLod(uW, vec3(vUV.xy, layer), 0.0); if (w.x > 0.5 && w.y * 4.0 * stepIs > 1.6 * metres) { ink = ${numbers.FRESH}.0; a = uInks[${many} + int(ink)]; wet = true; } } }
   /* THREE LIGHTS: what a slope gets against level ground, the land as tall as it is drawn and the sun as much higher. Then the shadows. */
-  if (ink == ${numbers.ROCK}.0) a = rockInk(a, metres); /* (LIT ROCK) */
+  if (ink == RUBBLE) { ink = ${numbers.ROCK}.0; a = rockInk(uInks[${many} + ${numbers.ROCK}], metres, true); } else if (ink == ${numbers.ROCK}.0) a = rockInk(a, metres, false); /* (LIT ROCK) */
   float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), g2 = dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { l = (1.0 - dot(lie.xy, vSun.xy) / vSun.z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = T, m = min(vSun.z, 0.64); l = mix((m - P * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
   if (s > 0.5 && g2 < ${LEANS * LEANS}) l = 1.0; bool dark = told.g < 0.5; vec3 c = a;
   if (wet) { if (dark) c = mix(a, a * vec3(${WET.join(', ')}), s); }
