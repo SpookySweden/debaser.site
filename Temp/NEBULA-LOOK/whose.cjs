@@ -11,7 +11,7 @@ const L = K.open({ on: true });
 const HP = L.of('starfieldplus/nebula/helper'), line = [], serve = () => { while (line.length > 0) line.shift()(); };
 HP.nebulaThread.start = () => { const said = [], helper = HP.makeHelper((m) => said.push(m), () => 0), it = { onmessage: null, onerror: null, onmessageerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (said.length > 0) it.onmessage?.({ data: said.shift() }); }) }; return it; };
 const Y = L.of('starfieldplus/nebula/live');
-const p = K.into(L, { cycle: Number(opt.cycle ?? 472), kind: 'giant', suns: 172e6, nth: 0, hour: 30, w, h });
+const p = K.into(L, { cycle: Number(opt.cycle ?? 472), kind: 'giant', suns: 172e6, nth: 0, hour: Number(opt.hour ?? 30), w, h });
 p.env.pointer = { x: Math.round((ax * w) / 480), y: Math.round((ay * h) / 270), down: false };
 const dir = path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'starfieldplus'), all = [];
 for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.ts'))) { let m; try { m = L.of(`starfieldplus/${f.replace('.ts', '')}`); } catch { continue; } for (const name of Object.keys(m)) if (typeof m[name] === 'function' && /^(draw|lay|bloomDraw|put|blit|glow|paint|shine)/.test(name)) all.push([`${f.replace('.ts', '')}.${name}`, m, name]); }
