@@ -48,7 +48,7 @@ Reckoned from the three above. **So 144 made anew each day is too dear.** A stor
 4. Once the store lies there, the 24 of an hour's day can come out of it too: then nothing is made daily at all.
 
 ## A store of lands: one land for many universes
-Counted, nothing made. 42 universes, every 24th of the 1,008 of a week (3000 to 3984), each with the twenty galaxies one could be sent to: 68,241 living worlds whose sun shines 150 seconds or more. They have 1,838 body numbers between them. The other 966 universes are not looked at.
+Counted by `Temp/land-for-all/store.cjs`, nothing made. 42 universes, every 24th of the 1,008 of a week (3000 to 3984), each with the twenty galaxies one could be sent to: 68,241 living worlds whose sun shines 150 seconds or more. They have 1,838 body numbers between them. The other 966 universes are not looked at.
 
 **(i) Is the land the same when galaxy, sun, size, distance and spin differ? Not always: it hangs on four things.**
 
