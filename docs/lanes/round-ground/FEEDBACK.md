@@ -223,3 +223,10 @@ Much better at every height. What stands out now:
 2. **Up the river needs much better shadows:** a lane of its own builds them: `docs/lanes/ground-shadows/BRIEF.md`. Leave shadows and the light in the shade to it; it merges your newest often.
 3. **From above it reads messily** (17 m; he saw the film before your last one). The grain of fb2826c4a is better, but a view from above wants ORDER one can read: trees and bushes in groups where there's water and shelter, open meadow between, each with its shadow; wet ground darker, dry ridges paler, paths of water one can follow; no dark crumbs strewn evenly, and no pattern that is finer than what makes it. Take the views from 17, 60 and 200 m as pictures of their own and look at them as such: can one say in one second what is wood, meadow, rock, water?
 **So the order for you:** 3, then 1, then your own list.
+
+## 08:56Z: THE OWNER HAS JUDGED THE FALL. From now on you build the near ground only: up to about 160 m
+**The near ground is judged splendid; everything above it a step back from what there was:** another art style at every height (airbrushed blobs from far, even neon green with blue veins in the middle), and a geography that changes its mind (a flat plain turns into a gorge). The fault lies with the briefs, not with you: nobody gave you the looks for ball and map that he had already said yes to.
+A group of sessions makes the system for all heights now: one land, layers on one clock, a look for every height in one hand, and ways between them. Until its brief comes:
+1. **Don't change anything above some 160 m any more:** no new inks, no new grain there.
+2. **The bank and the valley are yours, and they're the bar for everything:** go on with bends (sand inside, cut bank outside), the view from 17 and 60 m that one can read, the merging of `claude/call-up`, and your own list.
+3. What you know about the drawer (skin, halvings, the rim, hand-over without a leap) will be needed: write in your REPORT in ten lines how a layer with a look of its own, handed over by a thing's size on the screen, could go into it.
