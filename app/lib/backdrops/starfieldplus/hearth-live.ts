@@ -595,7 +595,8 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   return {
     by,
     body: bodyLeft(by),
-    clouds: cloudsLeft(by),
+    // (GALAXY ARMS: its clouds come from where they always came, or the one gone to is not there till the arms have gone, and then all at once.)
+    clouds: cloudsLeft(ARMS.on ? plain : by),
     shines: dwarf ? 1 : lifted(by),
     tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
     last: () => undefined,
