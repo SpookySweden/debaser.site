@@ -47,7 +47,7 @@ const PLANTS = {
   forgets: ['SPREAD', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
   unlikes: ['TIMELY', LIVE, 'lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone', 'lentAt(p.a.tick)'],
   fromthestar: ['CLICKS', LIVE, 'before.members = litByGuest(home) ? home.members : [];', 'before.members = [];'],
-  edgebyclock: ['CLICKS', LIVE, '  if (!litNow(c)) return 1;\n', '  if (!litNow(c) || c.off < 1) return 1;\n'],
+  edgebyclock: ['CLICKS', LIVE, '  if (!litNow(c)) return 1;\n', '  if (!litNow(c)) return 1;\n  if (c.off < 2) return c.off < 0.98 ? 1 : 0;\n'],
   starbyclock: ['CLICKS', LIVE, 'v.old === null || v.shown === null || held.nears ||', 'v !== null ||'],
   atthestar: ['CLICKS', LIVE, 'const BEFORE_STAR = 0.18;', 'const BEFORE_STAR = 0.02;'],
   bentstays: ['BENT', KEPT, 'this.under = t.under; this.over = t.over;', 'this.under = t.under.slice(); this.over = t.over.slice();'],
@@ -165,10 +165,10 @@ if (process.argv.includes('--plants')) {
     }
     if (wants('RESTS')) {
       const slow = (f) => 10 ** (-(f - 0.4) / (45 * TICK)), said = []; let good = true;
-      for (const [name, on, answers] of [['30 ticks at rest outside', 30, 30], ['the helper silent for the last 12 of them', 30, 18]]) { const p = page(DARK), q = page(DARK), none = page(DARK), star = { x: 108, y: 7.5, z: -52 }, [cx, cy, cz] = [108, 7.5, -79]; /* (where the sky before the star was looked at, and all you see is that) */ p.power = q.power = slow; for (const k of [p, q, none]) k.to = star; p.camera.z = -420; p.settle(900);
+      /* (A look tells of eight ticks to come: silent for twelve, the light is that of four ago, 1.23 times as bright by this lamp; and a tenth, or two, for how it is measured.) */ for (const [name, on, answers, most] of [['30 ticks at rest outside', 30, 30, 1.2], ['the helper silent for the last 12 of them', 30, 18, 1.35]]) { const p = page(DARK), q = page(DARK), none = page(DARK), star = { x: 108, y: 7.5, z: -52 }, [cx, cy, cz] = [108, 7.5, -79]; /* (where the sky before the star was looked at, and all you see is that) */ p.power = q.power = slow; for (const k of [p, q, none]) k.to = star; p.camera.z = -420; p.settle(900);
         for (let k = 1; k <= on * 20; k += 1) { p.f = 0.4 + (k / 20) * TICK; p.silent = k > answers * 20; p.settle(1); } p.silent = true; for (let k = 1; k <= 90; k += 1) { Object.assign(p.camera, { x: (cx * k) / 90, y: (cy * k) / 90, z: -420 + ((420 + cz) * k) / 90 }); p.settle(1); } const l = p.settle(60), up = p.Y.NEBULAE_SEEN.sky;
-        for (const k of [q, none]) { k.f = p.f; Object.assign(k.camera, { x: cx, y: cy, z: cz }); } const [there, bare] = [q.settle(900), none.settle(900)]; good &&= up && l - bare > 0.4 * (there - bare) && l - bare < 1.1 * (there - bare); said.push(`${name}: ${up ? '' : 'NO SKY ROUND YOU, '}${l.toFixed(2)} of 255, looked at anew there ${there.toFixed(2)}, with no lamp ${bare.toFixed(2)}`); }
-      claim('RESTS', good, `then in, with no new look: ${said.join('; ')} (what the lamp adds between 0.4 and 1.1 times as much, and the sky round you up)`);
+        for (const k of [q, none]) { k.f = p.f; Object.assign(k.camera, { x: cx, y: cy, z: cz }); } const [there, bare] = [q.settle(900), none.settle(900)]; good &&= up && l - bare > 0.4 * (there - bare) && l - bare < most * (there - bare); said.push(`${name}: ${up ? '' : 'NO SKY ROUND YOU, '}${l.toFixed(2)} of 255, looked at anew there ${there.toFixed(2)}, with no lamp ${bare.toFixed(2)}: ${((l - bare) / (there - bare)).toFixed(2)} times (${most})`); }
+      claim('RESTS', good, `then in, with no new look: ${said.join('; ')} (what the lamp adds, at least 0.4 times as much, and the sky round you up)`);
     }
     if (wants('ENDS')) {
       // (Seen from outside while the lamp is bright, then from within till it is next to out: its picture from outside has the light of then.)
