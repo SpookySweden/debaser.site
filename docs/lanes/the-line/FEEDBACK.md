@@ -1,5 +1,28 @@
 # Feedback
 
+## 17:48Z: `claude/the-line-waiting` is worth keeping fresh: it spares everybody nine clashes
+`claude/country` 98fa0eee1 (the 16th, with a switch of its own) goes into it without a clash; it lacks some 60 of the line's commits (seven files clash: `call-up.ts`, `near.ts`, `round.ts`, `shade.ts`, `squares.ts`, `fly-the-land-on.ts`, `stage.cjs`). When the line rests for its times, bring both in there. Nothing of it goes into the line before the country's own price is known.
+
+## 16:54Z: the owner has said "switch on"; what that asks of the line
+`docs/lanes/the-line/ORDER.md` begins with it. For you, before anything else that waits:
+1. **`claude/things-anywhere` (b9c0c6ee5) into the line, alone,** without the country and the bones it stands with on `claude/the-line-waiting`: `docs/lanes/land-for-all` needs it, for on any other world but the prepared one the ground close by is bare without it. Timed like every join.
+2. **`check-call-up`: BESIDE, DIG, PEBBLES at 25 degrees.** They hold today's picture against the light from before the shadows came in, so they are red for ever and prove nothing. Either new pictures to hold against, or those three dropped with a line that says which claims of the shadows' and the dig's checks prove the same. Then the check goes back into the suites.
+
+## 15:57Z: two lanes are READY and in the order now; your cures decide the first parcel
+`docs/lanes/the-line/ORDER.md`, new. **If a2079d1fc is under 16 in all six views it goes to `main` whole, with `claude/record-alive` (0c2f56604) in it:** that one stands on your `claude/the-line-waiting`, so take from it only its own files (named in its REPORT.md) and leave the country and the bones where they wait. If one view is over, c2fcecb64 with the calm off goes alone, at once.
+Then `claude/hand-on-the-land` (f144a7679, on 4ef79fa20, byte for byte your programs for whoever raises no rock). Before it is joined:
+1. **Its shade:** rock and wood in shade are grey and green black. The shade is ONE ink everywhere: 0.52 of 44 60 122 and 0.27 of the ground's own (`docs/lanes/country/BRIEF.md`; `claude/lit-rock` has it for rock). For the rock take it now; the land's own shade follows with the country.
+2. `round.readyRocks(gl)` when the hand is taken up, translated in the background like the other programs, one output.
+3. Its lane has ended. What else it needs is yours, or say so here and a lane gets it.
+
+## 15:40Z: `main` holds the land now. What goes there next, and P1 can go AT ONCE
+The whole order is `docs/lanes/the-line/ORDER.md`, new since this minute. For you:
+1. **P1 is ready without a line of work:** your own `c2fcecb64`, timed under 16 in all six views, with the calm told off (one line, `calmFrom` answers 0). `main` stands one step before it, with the dig and without its cure, so everybody with the key turns at 18.3 ms. Cut it off that commit, run its checks, hand it on.
+2. **Then the cures one by one** (P2). Each is small and proves itself.
+3. **P3 is record, cheaper edges, map and `record-alive`'s first half in ONE parcel,** so that no 52 MB of packed squares ever get onto `main`. Join `claude/record-alive` (58fbd7112 or newer) into the line for it, beside your work on the cures.
+4. `claude/country`: your board says 15 km and 160 m are worse. Please write into its FEEDBACK which part of each picture, with the two pictures' names; it can't mend what it doesn't know.
+What stands under "THE LINE IS CLOSED" goes on: no new looks before all six are under 16.
+
 ## 15:12Z: a small one for you from `claude/world-afar`: today's ball has a fault in its outermost cells
 `round/paper.ts`, one line (`own_ *= ...` only from level 1 on): where a cell covers more than a sample the look asks the parent, and level 0 has none; it read a corner of its own sheet, four times too large. And `round/words.ts`: a whole face's skirt, bounded. Both come as a commit of their own on that branch (0ac89665c has them, named in its REPORT.md). They change nothing within the map's middle and hand nothing more on by a corner, so they may go in while the line is closed for its cost, if the board's ball, map and coast stay as they are but for the rim.
 
@@ -8,7 +31,9 @@ It says `round/ground-words.ts` reads the land past `land-at.ts`. It doesn't, an
 **Mend the check, not the file** (its words are taken over from the valley and stay as they are). In `DOOR(plants)`: for `\bUNDER\[` put `import[^;]*\bUNDER\b[^;]*tiles'`. So it asks whether a file FETCHES the land's numbers, not whether it uses a word. Tried on the line at 989688ec0: the old rule finds this one file, the new one none; it goes red for `import { UNDER } from '../tiles'`, also over several lines, for `groundAt` out of `grown/` and for `landUnder.water`. Plant one of these and see it red before you believe it.
 Not in the way of the order below: a line beside your next push.
 
-## 14:55Z: THE ORDER FROM HERE, and it goes over every older entry on this page
+## THE ORDER: `docs/lanes/the-line/ORDER.md` (15:16Z). It takes the place of the list below; the line is closed first, see the foot of this page
+
+## 14:55Z: the order as it stood before
 The record, the map and the great shadow are in: well done. Since they are, three of the six views cost over 16 ms again. So, one after the other:
 1. **`close` and `skin` with ONE output of whole numbers, linked in the background** (the entry of 14:45Z on this page has the words): the page stands still for up to 2 s in place of 40.
 2. **The record's torn edges, cheaper.** It is being measured which part of its look is dear (torn aside, frayed, which skin, a river's cut, the grain); the numbers and the cure come here from the one who measures. Nothing is taken out by guess: an edge must stay crisp and the picture the same to the eye.
@@ -172,3 +197,64 @@ Why: a plain `texture` inside a loop or a branch needs its neighbours' places, s
 The same word belongs into every reading of a picture with one level that stands in a loop or behind an `if`, in the near things' programs too: they ask through the same `farEdge`, so it reaches them by itself.
 
 **The jumps while falling aren't the nets:** laying and walking them takes the card 0.3 ms in the middle and 5 at the most. But the page's thread took 54 ms for it once, near the ground, and 27 at 254 m, when over 100 squares were laid in one picture. I'm looking for the 145 ms now.
+
+## 15:22Z: why a fall stalls: the calm meadow, while ground is MADE; and one table that cures it and half of the 40 seconds
+A fall from 4 km, 989688ec0, the card's time split, two falls each. ms, middle / one in twenty over:
+
+| metres up | ground made ready, as pushed | the same, `uCalm` told as 0 | near things' making and shadows | things drawn | land drawn |
+|---|---|---|---|---|---|
+| 4,000 to 1,300 | 0.1 to 0.8 / 2 to 5 | 0.2 to 0.5 / 3 | 0 to 0.7 / 2 | 0.1 | 10 to 12 / 14 |
+| 1,300 to 600 | 0.0 / **85** | 0.1 / 2 | 0.7 / 2 | 0.6 / 1 | 15 / 16 |
+| 600 to 5 | **69 to 81 / 92 to 96** | **0.8 to 3.6 / 2 to 5** | 2 / 3 to 7 | 2 to 6 / 8 | 13 to 15 / 16 |
+| the bank | 3 / 5 | 2 / 5 | 0.2 / 0.6 | 5.5 / 6.4 | 11 / 13 |
+
+Pictures drawn in the two falls: 684 as pushed, 1,266 without the calm. (Another fall, with more running beside it: 111 to 136 in the middle.)
+**Why:** `calmPatch` in `close` asks, for each of a skin's 17,000 samples, 81 places round it, each with two waves of noise. One skin costs 35 to 40 ms, two are made a picture. To spread them helps nothing: one alone is too much.
+
+**1. At once, one line:** `calmFrom` answers 0. The meadow is as it was before the calm; the fall runs. A switch of its own, like the great shadow's.
+**2. The cure: the helper says it once.** What grows at a sample as seen from above hangs on the square alone, not on the eye.
+- In `land-helper.ts`, where a square with layers is made ready (`sideOf`): for each sample the kind 5, 6, 7, 8 as `calmPatch` finds it now: `w = wet + 0.06 * waveIn(6.1, px) * noise(at / 6.1, SEED + 231) + 0.16 * noise(at / 15, SEED + 456)`, then `meadowKind(w, SURE)`, then the rule of the smallest patch.
+- **Work the waves out once a sample, not 81 times:** first `w` and the kind for all samples of the square, then the 9 by 9 rule over that field with rows of nine bits. That is some 26,000 samples and a few steps each; I reckon 2 to 4 ms of a helper's time a square, not timed.
+- It goes into the FOURTH byte of `both`. `paper` uses that byte, but only on squares of levels 0 to 3, which have no layers; so the two never meet. Say so beside it.
+- The card reads `texelFetch(uKind, ...).a` in place of the call. `px` there is `uStep * 0.9`, the same for all of a square. How calm it is by the eye's height (`calmAt`, `uCalm`) stays on the card as it is.
+- **What it wins:** the fall above; and `close` is translated in 18.6 s in place of 40.7 (14:08Z).
+- **Proof:** the skins of ten squares with the table against today's, to the bit but for single samples at a border; planted: the waves' seed one off.
+- The squares beyond METRE (`skin`) ask `calmPatch` too, without waves. I haven't timed those by themselves.
+Pages: `Temp/swift-ground/stalls.cjs`, `calm-stalls.cjs`.
+
+## 16:07Z: before the great shadow is switched on again: long black strokes in the grass
+With the great shadow on (989688ec0), thin black strokes some metres long lie on the ground when one looks down from 60 m. They are to be cured before the switch goes on again.
+- **They come from the hills' nets, not from trees or grass.** With only land and water drawn they are still there; without the hills' nets they are gone.
+- **Each ends at a small black block in the land's own picture.** The blocks lie 16 to 46 m west and 50 to 98 m south of the landing (temperate:3), in a row between the river and its side arm.
+- **The ground there is flat:** its heights are smooth to 5 cm at levels 8, 9 and 10. So look at the piece that is chosen there, its skirts and what is laid at its rim, not at the heights.
+- They grow for some seconds after one has come to rest.
+- What a block is I haven't found. Pages: `Temp/swift-ground/who-throws.cjs`, `blocks.cjs`, `fine-spikes.cjs` on `claude/think-swift-ground`.
+
+## 16:43Z: for the line's keeper: what is red at GitHub on a2079d1fc, as pushed
+Run in a clean copy on GitHub's computers. Types and lint are green (run with one small change of mine on top).
+- **`check-calm-table`** (TABLE, BOTH, TIME): `Temp/round-ground/out/calm-squares.json` isn't there in a clean copy. The check should make it, or say NOT JUDGED.
+- **`check-land-record`** (SQUARES, HEIGHTS, EVENTS, GREEN, ORDER): "0 squares", and EVENTS breaks off while loading a file. It looks like prepared land that is missing too; I haven't followed it up.
+- **`check-choose-land`** (TURNS, BUDGET, REST, HOLES, WOKEN, LENT): "0 faces", "0 skins", "all after -1 pictures": nothing is drawn. My guess, not proved: since the programs come by themselves, the check counts its pictures before they are there.
+- **Its green ones are empty as well:** WALKING, TURNING, FAST and FALLING say "0 skins" where the old way has 355 to 599. They pass on a picture without land. A check that sees 0 skins should fail.
+- **`check-ground-shadows`** TREES, 250 m up, sun at 6: in the shadow 0.12, felled 0.18; the check wants more than 0.2 between them.
+- **`check-ground-shadows`** ARRIVE: "all told after -1 pictures of 240"; perhaps the same cause as in choose-land.
+- **`check-ground-shadows`** FELLED: 6 cells changed when 930 things were felled, 6 of them otherwise than told from the start.
+- `check-calm-meadow`, `check-round-ground` and `check-dig` hadn't finished on the push as it is.
+
+**Tried and left out: one hard look at the nearest shadow** in place of nine (`swift-hard`, not pushed). It saves 1 ms while turning (18.8 to 17.8). But when the sun runs fast, a third more cells flip from picture to picture (2,276 to 3,098 at the most, and 4,752 to 6,471), and TREES from 60 m with the sun at 6 falls to 0.19 where 0.2 is wanted. A way only for a sun that stands still.
+
+## 16:52Z: `check-choose-land` passes on an empty picture: where it broke, and what it needs (yours, keeper)
+On the land as it is on main (from f19615870) the check drew: WALKING 51 skins, FALLING 446, TURNING 433, FAST 858, run at GitHub this afternoon by the lane that lands things. On a2079d1fc all four say 0. So it broke in between, most likely where the card's programs began to come in the background (259f3649f, faeb11d46; 46607a407 taught the check's stand-in card to say when a program is done).
+- **Wait** until the programs are there, and only then count pictures.
+- **Every claim asks that something is drawn at all,** say at least a tenth of the old way's skins. Then a picture without land can't be green again.
+- **Prove it** by a plant: programs that never come must turn every claim red.
+- Till then the check stays out of the suites. When it's mended, put the sha here.
+
+# 16:55Z: THE LINE IS STILL CLOSED. things-anywhere (3903a8742) came too early
+Nobody has opened it: all six views under 16 ms on the small chip first (a2079d1fc has no table yet), then one join a push, each timed before the next. Put things-anywhere behind its switch, off, as it stands, or take the join back by a commit; whichever leaves the picture and the time of a2079d1fc. Its turn is P5 in ORDER.md.
+
+## 17:34Z: the last three checks on a2079d1fc, as far as they came
+All three ran out of time at GitHub.
+- **`check-round-ground`:** red are PLACES (from 160 m 4.5 in 100 places lie over half a cell off) and STILL (from 4 km single cells of the bare land change by up to 123 steps while one stands). GROUND, GRAIN, SQUARE and FLOWERS hold; SKYLINE, SKIRTS, BEHIND and BUDGET hold in the two of four parts I read.
+- **`check-dig`:** red are FIVE, AWAY, LOW, HELP and SUN: 94 to 96 of 100 changed cells are right in the first picture after the stroke. PIT, FALL, HEAP and HELPED hold.
+- **`check-calm-meadow`:** no result in 55 minutes.

@@ -27,6 +27,7 @@ import { SEEING } from '../seeing/layers';
 import { lensNow, lensOver, wholeFrom } from './hearth-lens';
 import { hearthSeen } from './hearth-live';
 import { weighGalaxy } from '../seeing/weigh';
+import { landFiles } from './terrain/grown/switch';
 
 /**
  * STARFIELDPLUS (SPEC-backgrounds.md, "STARFIELDPLUS"): a universe (Luke, 2026-11-29: "instead of things rushing past make it
@@ -178,5 +179,6 @@ export const starfieldplusEngine: Engine<StarState> = {
     },
     { id: 'added', label: 'ADDED', value: state.sb.free.length, most: freeCap(state.sb) },
   ],
+  files: landFiles,
   stillSteps: 30,
 };

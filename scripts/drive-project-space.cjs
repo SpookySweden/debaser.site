@@ -324,6 +324,30 @@ async function settings(page, change) {
     await boardIs(page, 'LETTER,COVER', 'INK', '', 'UP changes it back');
     pass('cards were added and moved by LEFT, RIGHT, UP and DOWN, the keyboard staying with them');
 
+    // A move that can't be saved: the card goes back, and the words saying so stay once the rows have been read again.
+    await page.evaluate(() => {
+      const real = Storage.prototype.setItem;
+      window.unbreak = () => { Storage.prototype.setItem = real; };
+      Storage.prototype.setItem = function (name, value) {
+        if (name === 'debaser.projects.mock.v1') throw new Error('full');
+        return real.call(this, name, value);
+      };
+    });
+    await key(page, 'MOVE RIGHT: LETTER').click();
+    await page.waitForTimeout(1500);
+    await boardIs(page, 'LETTER,COVER', 'INK', '', 'a move that was not saved is taken back');
+    const why = page.getByRole('alert').filter({ hasText: 'THIS BROWSER COULD NOT KEEP IT.' });
+    assert.equal(await why.count(), 1, 'and says why, for as long as nothing else is done');
+    await page.evaluate(() => window.unbreak());
+    await key(page, 'MOVE RIGHT: LETTER').click();
+    await boardIs(page, 'COVER', 'INK,LETTER', '', 'the next move is saved');
+    assert.equal(await why.count(), 0, 'and the words are gone');
+    await key(page, 'MOVE LEFT: LETTER').click();
+    await boardIs(page, 'COVER,LETTER', 'INK', '', 'back in its column');
+    await key(page, 'MOVE UP: LETTER').click();
+    await boardIs(page, 'LETTER,COVER', 'INK', '', 'and its place');
+    pass('a move that was not saved goes back and says why until the next one');
+
     // By dragging: onto a column, and onto a card.
     await closePrivacy(page);
     await cardOf(page, 'COVER').dragTo(page.locator('[data-lane="done"]'));
@@ -344,7 +368,10 @@ async function settings(page, change) {
     await key(page, 'MOVE RIGHT: COVER').click();
     await boardIs(page, 'LETTER', 'INK,COVER', '', 'the first tab moves COVER');
     await key(other, 'MOVE RIGHT: LETTER').click();
-    await boardIs(other, '', 'INK,COVER,LETTER', '', 'the second moves LETTER, and then reads both');
+    // Both cards were put just under INK, so they hold the same place, and the tie goes by the card's id (order.ts): either is first.
+    await other.waitForFunction(() => document.querySelectorAll('[data-lane="doing"] [data-card-title]').length === 3, undefined, { timeout: 30000 }).catch(() => {});
+    const both = (await boardNow(other)).doing;
+    assert.ok(['INK,COVER,LETTER', 'INK,LETTER,COVER'].includes(both), `the second moves LETTER, and then reads both (${both})`);
     assert.equal(await keptBoard(page), 'COVER:doing INK:doing LETTER:doing', 'both moves landed');
     await other.close();
     await at(page, '/projects/glass-comic/board');

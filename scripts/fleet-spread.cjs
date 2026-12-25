@@ -43,4 +43,21 @@ function readPlan(text) {
   return { chainOf, alone };
 }
 
-module.exports = { SIDE, UNKNOWN, readPlan, spread };
+/**
+ * The same, and never more on a computer than it can get done: `limit` seconds at the most, by as many computers more as that takes (`most` at the most). On 2026-12-25 three computers were asked for, the Windows checks and a
+ * check in four parts took theirs off, and 743 checks (9,164 s) lay on one with a limit of thirty minutes: cut off, and nothing known.
+ */
+function spreadWithin(names, count, how, limit, most = 36) {
+  const last = (bins) => Math.max(0, ...bins.map((bin) => bin.seconds));
+  let bins = spread(names, count, how);
+  while (last(bins) > limit && count < most) {
+    const more = Math.min(most, Math.max(count + 1, Math.ceil((count * last(bins)) / limit)));
+    const next = spread(names, more, how);
+    // (One long check, or a row that must go one after another: more computers don't help.)
+    if (last(next) >= last(bins)) break;
+    [bins, count] = [next, more];
+  }
+  return bins;
+}
+
+module.exports = { SIDE, UNKNOWN, readPlan, spread, spreadWithin };

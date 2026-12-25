@@ -11,7 +11,7 @@ for (const off of (process.env.OFF || '').split(',').filter(Boolean)) if (T.N) T
   for (let roll = 0; list.length < Number(stills) && roll < 90; roll += 1) {
     if (roll > 0) T.act('wheel-in');
     let i = 0; const took = []; T.go(18, 2); { const t = process.hrtime.bigint(); T.draw(); took.push(Number(process.hrtime.bigint() - t) / 1e6); }
-    if (roll < Number(first) || (roll - Number(first)) % Number(every) !== 0) continue;
+    if (process.env.UPTO && roll > Number(process.env.UPTO)) break; if (roll < Number(first) || (roll - Number(first)) % Number(every) !== 0) continue;
     const f = path.join(path.dirname(out), `gulf-${process.pid}-${list.length}.png`), b = Buffer.alloc(W * H * 3); let light = 0;
     for (; i < T.pixels.length; i += 1) { const q = T.pixels[i]; b[i * 3] = q & 255; b[i * 3 + 1] = (q >>> 8) & 255; b[i * 3 + 2] = (q >>> 16) & 255; light += Math.max(q & 255, (q >>> 8) & 255, (q >>> 16) & 255); }
     await require('sharp')(b, { raw: { width: W, height: H, channels: 3 } }).png().toFile(f);

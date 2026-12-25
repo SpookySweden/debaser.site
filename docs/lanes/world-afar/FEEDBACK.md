@@ -1,6 +1,9 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 15:16Z: the line is closed for its cost; your turn is 1, the first of all
+Who joins when, and what must be ready by then: `docs/lanes/the-line/ORDER.md`. Until then go on here and take the line in from time to time. It costs nothing in the six views. What is missing is the time of the read-back: "please time" in the next push, and the two mends as a commit of their own.
+
 ## 25 December, 15:12Z: on steps 1 to 4 (0ac89665c), all three stills in full size; the film not seen
 **Kept:** inks, lights, seas, rim; every picture without the key. **Better: one world from a point to the map, on the real page.** The small balls beside the counted ones are the same world at every size; and with 19 KB a world stands there two seconds after the page begins. That was the whole of what was asked.
 1. **Your count that lets an edge lie one cell aside is the right one: take it.** 1.3 to 3.8 of 100 holds. Write the other number beside it, as you do. 0.71 ms for 0.6 is taken too.

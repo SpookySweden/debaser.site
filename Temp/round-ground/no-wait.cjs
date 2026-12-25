@@ -1,0 +1,3 @@
+// THE BENCHES WAIT FOR THE CARD'S PROGRAMS, as they always did: a bench counts its pictures, and with programs translated in the background (`round/programs.ts`) the first few would be empty. So its page is told that the card can't say whether a program is done.
+// A page that wants to see them come (Temp/check-programs-come.cjs) is packed with BACKGROUND in its environment.
+module.exports = process.env.BACKGROUND ? '' : `if (typeof WebGL2RenderingContext !== 'undefined' && !WebGL2RenderingContext.prototype.waits) { const g = WebGL2RenderingContext.prototype, was = g.getExtension; g.waits = true; g.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? null : was.call(this, n); }; }\n`;

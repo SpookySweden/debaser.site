@@ -146,6 +146,75 @@ async function effectsOnTheEngine() {
   Fx.outline();
   assert.equal(useStudio.getState().notice.text, 'LAYER LOCKED');
   assert.deepEqual(bytes(), drawn, 'a locked layer refuses');
+
+  // ── settings that are no undo steps stay as they are through undo and redo (2026-12-25)
+  let fresh = P.createPixelProject('p_tweak', 'TWEAK', 8, 8);
+  const row = fresh.nodes[0].id;
+  fresh = P.addDrawing(fresh, row, 0, 1).project;
+  engine.swapProject(fresh);
+  const drawing = P.celAt(P.findNode(engine.project, row), 0).drawingId;
+  const picture = () => engine.planes.openNow(`${drawing}.line`).data;
+  const marks = () => engine.project.drawings[drawing].planes.line.length;
+  const stroke = (y) => Tools.commitMarks(engine, Tools.targetFor(engine, false), 'PENCIL', [{ colour: '#ff0000', runs: [y, 2, 4] }]);
+  const inRow = (y) => picture()[(y * 8 + 2) * 4 + 3] === 255;
+  const redo = async () => {
+    engine.redo();
+    await settle();
+  };
+  for (const y of [1, 3, 5]) stroke(y);
+  await undo();
+  assert.deepEqual([marks(), inRow(1), inRow(3), inRow(5)], [2, true, true, false], 'undo takes back the last of three strokes, and only that');
+  // One stroke undone and two done: a tweak now has to reach both sides.
+  const framesNow = engine.project.frames + 6;
+  engine.tweak((p) => P.updateNode(p, row, { opacity: 0.4 }));
+  engine.tweak((p) => ({ ...p, background: '#123456', fps: 7, name: 'KEPT', playMode: 'once', onion: { ...p.onion, on: !p.onion.on } }));
+  const onion = engine.project.onion.on;
+  engine.goToFrame(framesNow - 1);
+  useStudio.setState({ frame: 0 });
+  const settings = () => [P.findNode(engine.project, row).opacity, engine.project.background, engine.project.fps, engine.project.name, engine.project.playMode, engine.project.onion.on, engine.project.frames];
+  const keptAs = [0.4, '#123456', 7, 'KEPT', 'once', onion, framesNow];
+  assert.deepEqual(settings(), keptAs);
+  await redo();
+  assert.deepEqual([marks(), inRow(5)], [3, true], 'redo gives the stroke back');
+  assert.deepEqual(settings(), keptAs, 'and leaves every setting as it is now');
+  for (const left of [2, 1, 0]) {
+    await undo();
+    assert.deepEqual([marks(), inRow(1), inRow(3), inRow(5)], [left, left > 0, left > 1, false], `undo, ${left} left`);
+    assert.deepEqual(settings(), keptAs, 'every setting is kept');
+  }
+  for (let i = 0; i < 3; i += 1) await redo();
+  assert.deepEqual([marks(), settings()], [3, keptAs], 'and all the way forward again');
+
+  // Longer by a step, then undone past a tweak: a held project with more frames is never cut down.
+  engine.edit('LONGER', (p) => ({ ...p, frames: p.frames + 20 }));
+  await undo();
+  engine.goToFrame(framesNow + 1);
+  await redo();
+  assert.equal(engine.project.frames, framesNow + 20, 'a longer project is not shortened');
+  await undo();
+  assert.equal(engine.project.frames, framesNow + 2, 'and the frame gone to is still there');
+
+  // A layer some steps have not got.
+  let added = null;
+  engine.edit('NEW LAYER', (p) => {
+    const made = P.addNode(p, 'layer', row, 'SECOND');
+    added = made.id;
+    return made.project;
+  });
+  engine.tweak((p) => P.updateNode(p, added, { opacity: 0.2 }));
+  await undo();
+  assert.equal(P.findNode(engine.project, added), null, 'a tweak does not bring a layer back');
+  assert.deepEqual(engine.project.nodes.map((n) => n.opacity), [0.4], 'nor touch another');
+  await redo();
+  assert.equal(P.findNode(engine.project, added).opacity, 0.2, 'redo: the layer, as it was last set');
+
+  // Changed between a mark's start and its landing.
+  const from = engine.project;
+  engine.tweak((p) => ({ ...p, fps: 9 }));
+  engine.pushStep('LATE', from, { ...from, safeArea: !from.safeArea }, []);
+  assert.deepEqual([engine.project.fps, engine.project.safeArea], [9, !from.safeArea], 'a late step keeps it');
+  await undo();
+  assert.deepEqual([engine.project.fps, engine.project.safeArea], [9, from.safeArea]);
 }
 
 (async () => {

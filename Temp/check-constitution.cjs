@@ -76,19 +76,19 @@ install();
   const c = fresh('lib/ui/constitution-slot.js');
   // Updated on purpose 2026-12-01 (R1201-34; Luke: "default them for all users", "The look only", "Everyone once"): LIQUID GLASS
   // is the default; ORIGINAL stays the first option and what a browser that can't wear a material shows (section 7 below).
-  assert.equal(c.DEFAULT_CONSTITUTION, 'glass', 'LIQUID GLASS is the default');
+  assert.equal(c.DEFAULT_CONSTITUTION, 'original', 'ORIGINAL is the default (Sweden\'s preferences, 2026-12-25; LIQUID GLASS before)');
   assert.equal(c.PLAIN_CONSTITUTION, 'original', 'ORIGINAL is what a browser that can\'t wear one shows');
   assert.equal(c.CONSTITUTIONS[0].id, 'original', 'and the first option');
   assert.equal(c.CONSTITUTIONS[0].label, 'ORIGINAL');
   const doc = root();
   c.initConstitution(doc);
-  assert.equal(doc.dataset.constitution, 'glass', 'a new browser is LIQUID GLASS on <html>');
-  assert.equal(boot(c.constitutionBootScript()), 'glass', 'and in the boot script, before the first paint');
-  assert.equal(boot(c.constitutionBootScript(), true), 'glass', 'also when storage throws');
+  assert.equal(doc.dataset.constitution, 'original', 'a new browser is ORIGINAL on <html>');
+  assert.equal(boot(c.constitutionBootScript()), 'original', 'and in the boot script, before the first paint');
+  assert.equal(boot(c.constitutionBootScript(), true), 'original', 'also when storage throws');
   stored.set('debaser.site.constitution.v2', 'no-such-material');
-  assert.equal(boot(c.constitutionBootScript()), 'glass', 'an unknown stored id paints the default');
+  assert.equal(boot(c.constitutionBootScript()), 'original', 'an unknown stored id paints the default');
   c.initConstitution(doc);
-  assert.equal(doc.dataset.constitution, 'glass', 'and the store falls back to it too');
+  assert.equal(doc.dataset.constitution, 'original', 'and the store falls back to it too');
   stored.clear();
 }
 
@@ -111,7 +111,7 @@ install();
     assert.equal(boot(c.constitutionBootScript()), other.id, 'the next visit paints it before the first paint');
     c.setConstitution('original');
     assert.equal(doc.dataset.constitution, 'original', 'and ORIGINAL can be picked back');
-    // Back to the default (LIQUID GLASS since R1201-34), so the sections below start from a browser with nothing chosen.
+    // Back to the default (ORIGINAL since 2026-12-25), so the sections below start from a browser with nothing chosen.
     c.setConstitution(c.DEFAULT_CONSTITUTION);
     stored.clear();
   } else {
@@ -123,7 +123,7 @@ install();
     assert.equal(doc.dataset.constitution, 'probe', 'a choice is written onto <html> at once');
     assert.equal(stored.get('debaser.site.constitution.v2'), 'probe', 'and remembered');
     assert.deepEqual(heard, ['constitution2'], 'and handed to the account sync');
-    assert.equal(boot(c.constitutionBootScript()), 'glass', 'an id not offered still paints the default on the next visit');
+    assert.equal(boot(c.constitutionBootScript()), 'original', 'an id not offered still paints the default on the next visit');
     c.setConstitution('original');
     stored.clear();
   }
@@ -149,6 +149,9 @@ install();
   assert.equal(doc.dataset.constitutionChosen, undefined, 'and so does the page');
   c.setConstitution(c.DEFAULT_CONSTITUTION);
   assert.equal(stored.get('debaser.site.constitution.v2'), c.DEFAULT_CONSTITUTION, 'pressing the default already worn keeps it as a choice');
+  // Updated on purpose 2026-12-25: the default is ORIGINAL now, and the mark is about LIQUID GLASS.
+  assert.equal(doc.dataset.constitutionChosen, undefined, 'and ORIGINAL chosen does not mark LIQUID GLASS as chosen');
+  c.setConstitution('glass');
   assert.equal(doc.dataset.constitutionChosen, '', 'and <html> says so at once');
   assert.ok('data-constitution-chosen' in paint(), 'and before the first paint of the next visit');
   dispose();
@@ -329,7 +332,7 @@ install();
   const keys = [...html.matchAll(/<button[^>]*data-specimen-constitution="([^"]+)"[^>]*>/g)];
   assert.deepEqual(keys.map((k) => k[1]), CONSTITUTIONS.map((c) => c.id), 'one key per constitution, in order');
   const pressed = keys.filter((k) => /aria-pressed="true"/.test(k[0])).map((k) => k[1]);
-  assert.deepEqual(pressed, ['glass'], 'with nothing stored, LIQUID GLASS is the one worn');
+  assert.deepEqual(pressed, ['original'], 'with nothing stored, ORIGINAL is the one worn');
   assert.ok(keys.every((k) => /data-explain="[^"]+"/.test(k[0])), 'every key carries its explanation');
   console.log('  specimen   : a CONSTITUTIONS section that lists every one and saves nothing');
 }
