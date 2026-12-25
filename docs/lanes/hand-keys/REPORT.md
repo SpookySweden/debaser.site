@@ -95,7 +95,19 @@ LINE's check looked for the words at a fixed moment and was red on the first com
 ## A fault found on the way that no film shows
 On a card that makes its programs in the background, and that is every real one, the rocks' program was at first silently the plain land's: rock without blocks and **no lake at all**, while the numbers said it ran over. The imitated card can't make them in the background, so film and page looked right. It is mended, and LAKE below holds it.
 
-## Proved
+## THE LAST ROUND, over the join with `main` of 25 December, 23:40Z
+| | |
+|---|---|
+| `check-hand-keys`: PAGE, LINE, LAKE, FIRST, WORDS, EARLY, HOLD, ALL, WHERE | all hold, each with its fault seen red |
+| `check-fly-the-land`: SAME, QUIET, HAND, FIRST, LAND, AWAY | hold; SAME 0 of 1,008 |
+| BENCH, at 400 km, 40 km, 4 km, 160 m, 1.7 m | 0.00, 0.00, 0.00, 0.00, 0.02 cells of 100 (each height by itself: three side by side, and the page wasn't ready within its minute) |
+| `check-hand-lake`: BACK | holds, to the last bit. NOBODY is red by its count of two pits, as it was before this lane; its programs are the old ones byte for byte |
+| `npm run verify`, in this container | passes: lint, tokens, types, build |
+| Not run | ANY, GATE and CLOSED of `check-fly-the-land`; the other claims of `check-hand-lake`; `check-dig`; the board's other checks; the fleet |
+
+**Mended on the way:** `main` now lets the land go two minutes after one has left it. In the join the hand would have held on to the drawer and all its squares, and to the water's thread; it lets go too, and AWAY asks for it. LAKE was red by chance whenever late land turned the page away from the wall; it now counts only a picture that faces it.
+
+## Proved by the first session
 `node Temp/check-hand-keys.cjs --plants` (`--base` for a server that is up)
 | Claim | Found | Its fault, planted |
 |---|---|---|
@@ -118,9 +130,11 @@ On a card that makes its programs in the background, and that is every real one,
 ## Lines in the line's own files (`terrain/round/`), for its keeper
 | File | What | Why |
 |---|---|---|
-| `programs.ts` | `Ahead`, `Use` | programs made in the background and used once, just where they will be drawn with, before any is given out |
-| `round.ts`, `near.ts`, `shade.ts` | `readyRocks`, `usedAt`, `busyWithRocks`; the river's and the dead trees' programs too | nothing is made at the first rock any more (it was 5 to 7 s here) |
+| `programs.ts` | `Ahead`, `Use`, `Bites` | programs made in the background and used once, just where they will be drawn with, before any is given out; one piece of that work in six pictures |
+| `round.ts`, `near.ts`, `shade.ts` | `readyRocks`, `usedAt`, `bites`; the river's and the dead trees' programs too (`busyWithRocks` is gone: no picture is left out) | nothing is made at the first rock any more (it was 5 to 7 s here) |
 | `round.ts`, `choose.ts`, `hand.ts` | `byHand`, `bySelf`, `lies` | land no stroke lies on still comes from the helpers; before, one rock made the page grow all of it itself |
 | `hand.ts`, `shade.ts`, `far.ts`, `far-first.ts` | `Parts`, `rises`, `rolls` | a rising rock's shadow a part a picture, not all of it in each |
-| `hand-keys.ts` | `lake`, `rises`, coarser land to point by | |
+| `hand.ts` | the ghost is a group | all that wait to be taken back go together |
+| `lake-words.ts`, `words.ts` | `restingV`, `rest` | rocks at rest without the dig's words |
+| `hand-keys.ts` | `ready` (the ring), `takeAll`, `hides`, `lake`, `rises`, coarser land to point by | |
 | `lake-words.ts`, `near-words.ts` | `drownedBark` | the blue shade |
