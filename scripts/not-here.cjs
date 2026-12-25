@@ -5,12 +5,13 @@
  *   nothing uncommitted, and the commit on origin already     it goes to GitHub, and says so
  *   anything else                                             NOTHING RUNS; it says which files would become public and how to go on:
  *     -- --send     to GitHub all the same: these files become public (never .env or keys: scripts/fleet.cjs refuses them)
- *     -- --here     here, on SERVER (NOT_HERE=off for a whole shell)
+ *     -- --here     here, on SERVER, below normal priority (NOT_HERE=off for a whole shell)
  * What takes under a minute stays, and so does what must (scripts/fleet-home.json).
  *   node scripts/not-here.cjs tsc --noEmit      what `npm run typecheck` is: the tool itself everywhere else, and with words of your own after it (`npm run lint -- app/x.tsx`)
  */
 const { spawnSync } = require('node:child_process');
 const { existsSync, readFileSync } = require('node:fs');
+const os = require('node:os');
 const { join } = require('node:path');
 
 const SHORT = 60;
@@ -21,6 +22,9 @@ const STOPPED = 3;
 const kept = (env) => Boolean(env.HEAVY_STEP_TURN || env.HEAVY_STEP_HERE || env.FLEET === '1' || env.CI || env.NOT_HERE === 'off');
 /** (The site's host stands beside the repository there, and on no other machine.) */
 const isServer = () => process.platform === 'win32' && existsSync('C:/DRIVES/G/DEBASER-HOST/self-update.cjs');
+
+/** Here all the same: what it starts takes its priority over, and the site goes first. */
+const behind = () => { try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* as it is */ } };
 
 /** Which checks are GitHub's. `seconds`: how long each takes, as far as known; `home`: what must stay. None: they run where they are. */
 function decide({ onServer, env = {}, argv = [], names, seconds = {}, home = {} }) {
@@ -59,13 +63,13 @@ function openIn(root) {
 }
 
 /** Sends it, or says why nothing ran. `how`: the words that start it again. */
-function hand(what, how, root, words) {
-  const said = mayGo({ argv: process.argv, ...openIn(root) });
+function hand(what, how, root, words, argv = process.argv) {
+  const said = mayGo({ argv, ...openIn(root) });
   if (!said.go) {
     console.log(`${what}: NOTHING RAN. SERVER is for the site, and GitHub's computers are public:`);
     if (said.open.length) console.log(`  these files would become public: ${some(said.open)}`);
     if (said.fresh.length) console.log(`  git does not know these, GitHub would judge without them: ${some(said.fresh)}`);
-    console.log(`  to GitHub all the same: ${how} --send    here on SERVER: ${how} --here    (or commit and push first, then it goes by itself)`);
+    console.log(`  to GitHub all the same: ${how} --send    here on SERVER, behind the site: ${how} --here    (or commit and push first, then it goes by itself)`);
     return STOPPED;
   }
   console.log(`${what}: SERVER is for the site: this goes to GitHub's computers now. ${said.open.length ? `These files become public: ${some(said.open)}` : 'Nothing new becomes public.'} (here all the same: ${how} --here)`);
@@ -78,7 +82,10 @@ function sendAway(names, root) {
   const read = (file) => { try { return JSON.parse(readFileSync(join(root, 'scripts', file), 'utf8')); } catch { return {}; } };
   if (!isServer() || !existsSync(join(root, 'scripts', 'fleet.cjs'))) return null;
   const said = decide({ onServer: true, env: process.env, argv: process.argv, names, seconds: read('fleet-times.json'), home: read('fleet-home.json') });
-  if (!said.go.length) return null;
+  if (!said.go.length) {
+    if (process.argv.includes('--here') && !kept(process.env)) behind();
+    return null;
+  }
   console.log(`checks: ${said.go.length} for GitHub's computers (about ${said.took} s)${said.left.length ? `; these must stay at home, through heavy-step: ${said.left.join(', ')}` : ''}`);
   const how = `npm run checks -- ${process.argv.slice(2).filter((word) => word !== '--here' && word !== '--send').join(' ')}`.trim();
   return hand('checks', how, root, ['BARE', '--checks', said.go.join(','), '--shards', String(Math.max(1, Math.min(16, Math.ceil(said.took / 900))))]);
@@ -86,13 +93,14 @@ function sendAway(names, root) {
 
 /** Whole commands: the exit code, or null when they are to run here. */
 function sendCommands(what, commands) {
-  if (!isServer() || kept(process.env) || process.argv.includes('--here')) return null;
+  if (!isServer() || kept(process.env)) return null;
+  if (process.argv.includes('--here')) { behind(); return null; }
   const root = (spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).stdout || '').trim();
   if (!root || !existsSync(join(root, 'scripts', 'fleet.cjs'))) return null;
   return hand(what, `npm run ${what} --`, root, [`BARE-${what.toUpperCase()}`, '--', ...commands]);
 }
 
-module.exports = { SHORT, STOPPED, kept, decide, mayGo, openIn, sendAway, sendCommands };
+module.exports = { SHORT, STOPPED, kept, decide, mayGo, openIn, hand, sendAway, sendCommands };
 
 if (require.main === module) {
   // `npm run typecheck` and `npm run lint`.
