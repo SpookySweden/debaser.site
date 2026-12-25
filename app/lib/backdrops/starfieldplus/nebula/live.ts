@@ -375,11 +375,13 @@ function trust(shot: Shot, c: Cloud | undefined): number {
  * (Measured, 2026-12-25, `Temp/nebula-near/stage.cjs`: where it is made 3 in 100 other than the truth, a tenth on 7 to 13; looked through softly, as it was till then, 20 to 60, and a blur.)
  */
 const STAGES = { turns: 0.7, turned: 0.5, shows: 0.3, holds: [0.28, 0.42], wants: 0.7, last: 1.7, early: 1.8, looks: [0.16, 0.27], stands: [0.3, 0.42], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 3.2, soon: 6, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
+/** So much farther one holds the farther off the middle it was made; and deep in a cloud less far: a wall gone by, and all looks other than it did. */
+const holdsBy = (off: number): number => Math.max(0.6 + 0.4 * smooth(0.35, 0.8, off), (off - 0.35) * 1.25);
 /** How far one is off a place (the cloud's own sizes), as it counts; and how much it holds for one there who looks that way. */
 function offFrom(s: Stage, x: number, y: number, z: number): number {
   // (Not come to yet, it has nothing of the gas between you and its own place, and does not reach to the sides of the screen: so it counts for much farther off than one gone by.)
   const still = (s.x - x) * s.fx + (s.y - y) * s.fy + (s.z - z) * s.fz;
-  return Math.hypot(x - s.x, y - s.y, z - s.z) * (1 + STAGES.early * (1 - 0.55 * smooth(0.95, 1.35, s.off)) * smooth(-0.02, 0.05, still)) / Math.max(1, (s.off - 0.35) * 1.25);
+  return Math.hypot(x - s.x, y - s.y, z - s.z) * (1 + STAGES.early * (1 - 0.55 * smooth(0.95, 1.35, s.off)) * smooth(-0.02, 0.05, still)) / holdsBy(s.off);
 }
 function share(s: Stage, x: number, y: number, z: number, fx: number, fy: number, fz: number, by = 1): number {
   const aside = Math.acos(Math.max(-1, Math.min(1, s.fx * fx + s.fy * fy + s.fz * fz)));
@@ -1049,7 +1051,7 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const from = path(first);
   if (first >= STAGES.soon || Math.hypot(from.x, from.y, from.z) > STAGES.begins) return false;
   let long = 0.1;
-  const near = (p: Ahead): number => Math.max(Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) / (STAGES.holds[0] * 1.3 * Math.max(1, (Math.hypot(from.x, from.y, from.z) - 0.35) * 1.25)), Math.abs(p.by - from.by) / (STAGES.looks[0] * 1.6));
+  const near = (p: Ahead): number => Math.max(Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) / (STAGES.holds[0] * 1.3 * holdsBy(Math.hypot(from.x, from.y, from.z))), Math.abs(p.by - from.by) / (STAGES.looks[0] * 1.6));
   while (long < 4 && near(path(first + long)) < 1) long += 0.1;
   const share_ = Math.max(least, Math.min(most, Math.sqrt((0.45 * Math.max(long, first)) / timeOf(1))));
   const dots = Math.max(24, Math.round(cells * share_ * now.less.dots * (c.stood.making.kind === 'dark' ? 0.55 : 1)));
