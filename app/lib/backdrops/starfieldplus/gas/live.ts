@@ -13,7 +13,7 @@ import { skinOf } from './helper';
 import { zoomIn } from '../zoomfx';
 import { wakeRings } from './rings';
 import type { Skin } from './skin';
-import { DEEP, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
+import { DEEP, GAS_NEAR, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
 
 type Known = { radius: number; look: GasLook; seed: number; turn: number; key: string };
 const known = new WeakMap<readonly StarSystem[], Map<number, Known | null>>();
@@ -109,6 +109,7 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
     under.set(pixels);
   }
   // (On the way down, well over them: the near clouds' threads are to know this world before they are asked.)
+  if (here.mine) GAS_NEAR.part = Math.min(1, Math.max(0, (v.r - 20) / 30));
   if (here.mine && !here.still && v.height < WAKES) wakeRings(skin);
   const ringed = v.ring === undefined || v.height < 0 ? 0 : ringPart(v.r); // (Under the tops the air hides it.)
   if (ringed > 0) drawGasRing(pixels, w, h, v, look, s.which[n], ringed);
