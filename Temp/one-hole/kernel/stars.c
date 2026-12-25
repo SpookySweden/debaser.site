@@ -49,23 +49,31 @@ static inline F luck(int a, int b, int c) {
   h *= 2246822519u;
   return (F)(h ^ (h >> 13)) / 4294967296.0;
 }
-static void starInto(float *to, int id, int q) {
-  N(UN, 24); N(pshare, 48); N(pmany, 49); N(poff, 50); N(plives, 51); N(papart, 52);
+/* Whether it is gone by now is asked first: most are. (0: it is.) */
+static int starInto(float *to, int id, int q, F least, F stay, F brief, F cycle, F share) {
+  N(UN, 24); N(LIFE, 27); N(LONG, 28); N(pshare, 48); N(pmany, 49); N(poff, 50); N(plives, 51); N(papart, 52);
   const F l1 = luck(id, q, 1), role = luck(id, q, 14);
   F l2 = luck(id, q, 2), l3 = luck(id, q, 3);
   const int piece = role >= pshare ? -1 : (int)__builtin_floor(l1 * l1 * pmany) * 2 + (l2 < 0.5 ? 0 : 1);
+  const F l6 = luck(id, q, 6), l8 = luck(id, q, 8);
+  to[6] = (float)(piece < 0 ? l6 : plives * luck(id, 100003 + piece, 6));
+  to[7] = (float)l8; to[8] = (float)role; to[10] = (float)l6;
+  if (least > 0) {
+    const F l = !((F)to[8] < share) ? to[10] : to[6];
+    if (least > ((stay - q - to[7]) * 8 + 0.5 > 0 ? (LIFE + LONG * l * l) * cycle : brief)) return 0;
+  }
   if (piece >= 0) {
     l2 = l2 < 0.5 ? 0.25 + (l2 - 0.25) * papart : 0.75 + (l2 - 0.75) * papart;
     l3 = 0.55 + (l3 - 0.55) * papart;
   }
   const F out = l1 < 0.22 ? l1 * 0.9 : (l1 - 0.22) / 0.78;
   const F round = l1 < 0.22 ? l2 : (l2 < 0.5 ? 0 : 0.5) + 0.42 * out + 0.13 * (l3 - 0.5) + id * 0.37;
-  const F off = luck(id, q, 4) + luck(id, q, 5) - 1, l6 = luck(id, q, 6);
+  const F off = luck(id, q, 4) + luck(id, q, 5) - 1;
   to[0] = (float)l1; to[1] = (float)l2; to[2] = (float)l3;
   to[3] = (float)(out * cosine(round)); to[4] = (float)(out * sine(round));
   to[5] = (float)(UN * (piece < 0 ? off : (luck(id, 100003 + piece, 4) + luck(id, 100003 + piece, 5) - 1) * (1 - poff) + poff * off));
-  to[6] = (float)(piece < 0 ? l6 : plives * luck(id, 100003 + piece, 6));
-  to[7] = (float)luck(id, q, 8); to[8] = (float)role; to[9] = (float)(UN * off); to[10] = (float)l6;
+  to[9] = (float)(UN * off);
+  return 1;
 }
 PUT("stars") int stars(int n, int off) {
   N(x0, 0); N(y0, 1); N(r, 2); N(ax, 3); N(ay, 4); N(az, 5); N(bx, 6); N(by, 7); N(bz, 8); N(hx, 9); N(hy, 10); N(now, 11); N(fall, 12); N(cycle, 13);
@@ -95,7 +103,7 @@ PUT("stars") int stars(int n, int off) {
     int known = 0;
     for (int q = 0; q < all; q += 1) {
       const float *from = q < EACH ? kept + q * OF : made;
-      if (q >= EACH) starInto(made, who[m], q);
+      if (q >= EACH && !starInto(made, who[m], q, least, stay, brief, cycle, share)) continue;
       const int body = !((F)from[8] < share);
       const F l = body ? from[10] : from[6], part = (stay - q - from[7]) * 8 + 0.5;
       const F stays = (LIFE + LONG * l * l) * cycle;
@@ -154,12 +162,13 @@ PUT("stars") int stars(int n, int off) {
         if (body) light *= 1 - dim * small;
         strokes = soft(age / (0.4 * TURN));
       }
-      const F apart = 1 / (6.283185307179586 * rho * r * room), own1 = light, thin = strokes * light;
+      const F apart = 1 / (rho * r * room), c1 = cosine(turns), s1 = sine(turns), own1 = light, thin = strokes * light;
       const int most1 = thin * stwo > leastStroke ? 4 : thin * sone > leastStroke ? 2 : 0;
       for (int e = 0; e <= most1; e += 1) {
-      const F turned = e == 0 ? turns : turns + ((e + 1) >> 1) * ((e & 1) == 1 ? -apart : apart);
+      const F v = e == 0 ? 0 : (e & 1) == 1 ? -((e + 1) >> 1) * apart : ((e + 1) >> 1) * apart;
+      const F cv = 1 - v * v * (0.5 - (v * v) / 24), sv = v * (1 - (v * v) / 6);
       light = e == 0 ? own1 : thin * (e > 2 ? stwo : sone);
-      c = cosine(turned); s = sine(turned);
+      c = c1 * cv - s1 * sv; s = s1 * cv + c1 * sv;
       a = rho * (c0 * c - s0 * s); b = rho * (s0 * c + c0 * s);
       if (on < 1) {
         const F sy = by < 0 ? -1 : 1;

@@ -440,7 +440,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
   const feast = feastOf(cycle, meals, body, f, flat !== null);
   const share = shareAt(hole.r);
   // (As many whether it is hungry or fed: a hungry one is darker, not thinner.)
-  const stay = roomIn(hole.r, hole.plane) / (taken + STARS.few);
+  const stay = roomIn(hole.r, hole.plane, soft(ask.s / ask.w - 1.1)) / (taken + STARS.few);
   const each = STARS.crowded + (STARS.least - STARS.crowded) * Math.min(1, STARS.crowd / Math.max(1, taken));
   for (let n = 0; n < body.holes.length; n += 1) {
     const k = body.holes[n];
@@ -463,7 +463,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole: given, 
       // (Of a ring with room for less than a dot for each, most have none.)
       const own1 = stay * weighs(i + 1);
       if (own1 < 0.9 && least > 1.1 * RING.turn && (own1 - luck(i + 1, 0, 8)) * 8 + 0.5 <= 0) continue;
-      if (least > 1.1 * RING.turn && !anyLeft(i + 1, least, own1, Math.ceil(own1 + 0.1), seconds, share)) continue;
+      if (!fast && least > 1.1 * RING.turn && !anyLeft(i + 1, least, own1, Math.ceil(own1 + 0.1), seconds, share)) continue;
       if (Number.isNaN(fell[q * 2])) {
         const { x, y } = fellThere(cycle, meals, body, n, i, t - FALL, flat);
         fell[q * 2] = x;

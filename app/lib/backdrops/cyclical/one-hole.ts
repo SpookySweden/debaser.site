@@ -25,7 +25,7 @@ export const ONE_HOLE = { on: false };
  * long a dot goes round (a share of the cycle), the shortest and as much as is added by its luck; `lag`: how far ahead of the galaxy its nearest star is
  * on the path (a share of the fall); `away`: how bright the side that goes from us is, against the other.
  */
-export const RING = { ring: 2.75, uneven: 0.6, inner: 1.5, turn: 8, life: 0.012, longer: 0.13, lag: 0.3, thick: 0.05, away: 0.45 };
+export const RING = { ring: 2.75, uneven: 0.6, inner: 1.5, turn: 8, life: 0.012, longer: 0.09, lag: 0.3, thick: 0.05, away: 0.45 };
 /**
  * THE PIECES: a galaxy goes in in stretches of its own arms, and that is what one sees go round. `share` of its stars go by their piece: they have its distance (each `off` of the ring's unevenness from it) and its lifetime, so the
  * piece stays a lump, goes round, and is drawn out into an arc, for its inner side is quicker. Each is a stretch of ONE arm (what the two arms bring at one distance comes in on opposite sides of the ring), `many` to an arm, the first the heaviest;
@@ -33,7 +33,7 @@ export const RING = { ring: 2.75, uneven: 0.6, inner: 1.5, turn: 8, life: 0.012,
  * comes in, against one of the body.
  * And galaxies are not alike: most are light, a few heavy (`light`, and up to `heavy` more, by the sixth power of its luck: the mean is 1).
  */
-export const PIECES = { share: 0.7, many: 2, off: 0.2, lives: 0.52, apart: 0.4, light: 0.2, heavy: 5.6 };
+export const PIECES = { share: 0.7, many: 2, off: 0.2, lives: 0.75, apart: 0.4, light: 0.2, heavy: 5.6 };
 /**
  * A SMALL RING has to be round and quiet before anything can be followed in it: the smaller, the more of it is body (`share` of its stars go by their piece at the smallest), and dimmer than the pieces (by `dim`); and each star is a short stroke along
  * its own way, a cell to either side of it in rings under `one[1]` cells of half width, two under `two[1]` (all of that light at the first number and under): what goes round is drawn out so, its inner side being quicker, and a step on then changes only the stroke's ends. All of it at `full` cells of half width and under, none at `none`.
@@ -48,12 +48,12 @@ export const smallness = (r: number): number => soft((SMALL.none - r) / (SMALL.n
 /** How many of its stars go by their piece in a ring round a hole `r` cells half wide. */
 export const shareAt = (r: number): number => PIECES.share + (SMALL.share - PIECES.share) * smallness(r);
 /**
- * How many stars a ring has room for, counting those already gone: `cells` for its half width squared, seen from above, `all` at most; by `strokes` fewer where each is a stroke, and `always` so many, or the smallest would have gaps.
+ * How many stars a ring has room for, counting those already gone: `cells` for its half width squared, seen from above, `all` at most, the first where dozens of rings are on the picture, the second near by (`near`, 0 to 1); by `strokes` fewer where each is a stroke, and `always` so many, or the smallest would have gaps.
  */
-export const FULL = { cells: 22, all: 4200, strokes: 0.5, always: 75 };
-export function roomIn(r: number, plane: { ax: number; ay: number; bx: number; by: number }): number {
+export const FULL = { cells: [12, 24], all: [3000, 4400], strokes: 0.45, always: 100 };
+export function roomIn(r: number, plane: { ax: number; ay: number; bx: number; by: number }, near = 1): number {
   const across = r * roomAt(r);
-  return FULL.always + Math.min(FULL.all, FULL.cells * across * across * Math.abs(plane.ax * plane.by - plane.ay * plane.bx)) * (1 - FULL.strokes * smallness(r));
+  return FULL.always + Math.min(FULL.all[0] + (FULL.all[1] - FULL.all[0]) * near, (FULL.cells[0] + (FULL.cells[1] - FULL.cells[0]) * near) * across * across * Math.abs(plane.ax * plane.by - plane.ay * plane.bx)) * (1 - FULL.strokes * smallness(r));
 }
 /** How many stars a galaxy has, against the mean. */
 export function weightOf(id: number): number {
@@ -276,7 +276,8 @@ const HEAT = Uint32Array.from({ length: 65 }, (_, n) => {
 export function heated(ink: number, heat: number, pressed = heat): number {
   const step = Math.round(64 * c01(heat));
   const gives = soft(pressed * 3.2);
-  if (!LATER.on || gives >= 1) return mix(ink, HEAT[step], gives);
+  if (gives >= 1) return HEAT[step];
+  if (!LATER.on) return mix(ink, HEAT[step], gives);
   LATER.code.push(ink);
   LATER.heat.push(step);
   LATER.share.push(gives);
@@ -382,13 +383,16 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       strokes = soft(age / (0.4 * RING.turn));
     }
     // (Itself first, then the rest of its stroke, a cell apart.)
-    const apart = 1 / (6.283185307179586 * rho * r * room);
+    const apart = 1 / (rho * r * room);
     const [own1, thin] = [light, strokes * light];
+    const [c1, s1] = [cosTurn(turns), sinTurn(turns)];
     const many = thin * two > LEAST_STROKE ? 4 : thin * one > LEAST_STROKE ? 2 : 0;
     for (let e = 0; e <= many; e += 1) {
-      const turned = e === 0 ? turns : turns + ((e + 1) >> 1) * ((e & 1) === 1 ? -apart : apart);
+      // (The rest of a stroke by a small turn of the first: its sine and cosine from the angle itself.)
+      const v = e === 0 ? 0 : (e & 1) === 1 ? -((e + 1) >> 1) * apart : ((e + 1) >> 1) * apart;
+      const [cv, sv] = [1 - v * v * (0.5 - (v * v) / 24), v * (1 - (v * v) / 6)];
       light = e === 0 ? own1 : thin * (e > 2 ? two : one);
-      const [c, s] = [cosTurn(turned), sinTurn(turned)];
+      const [c, s] = [c1 * cv - s1 * sv, s1 * cv + c1 * sv];
       const [a, b] = [rho * (c0 * c - s0 * s), rho * (s0 * c + c0 * s)];
       const f = on >= 1 ? plane : on <= 0 ? sheet : between(sheet, plane, on);
       // (Not quite flat: a little above the plane or under it.)
@@ -511,14 +515,17 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
     if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
     if (body) light *= 1 - SMALL.dim * small;
     const strokes = soft(age / (0.4 * RING.turn));
-    const apart = 1 / (6.283185307179586 * rho * r * room);
+    const apart = 1 / (rho * r * room);
     const [own1, thin] = [light, strokes * light];
+    const [c1, s1] = [cosTurn(turns), sinTurn(turns)];
     const many = thin * two > LEAST_STROKE ? 4 : thin * one > LEAST_STROKE ? 2 : 0;
     for (let e = 0; e <= many; e += 1) {
-      const turned = e === 0 ? turns : turns + ((e + 1) >> 1) * ((e & 1) === 1 ? -apart : apart);
+      // (The rest of a stroke by a small turn of the first: its sine and cosine from the angle itself.)
+      const v = e === 0 ? 0 : (e & 1) === 1 ? -((e + 1) >> 1) * apart : ((e + 1) >> 1) * apart;
+      const [cv, sv] = [1 - v * v * (0.5 - (v * v) / 24), v * (1 - (v * v) / 6)];
       light = e === 0 ? own1 : thin * (e > 2 ? two : one);
-      const c = cosTurn(turned);
-      const s = sinTurn(turned);
+      const c = c1 * cv - s1 * sv;
+      const s = s1 * cv + c1 * sv;
       const a = rho * (c0 * c - s0 * s);
       const b = rho * (s0 * c + c0 * s);
       const lift = RING.thick * (l3 - 0.5) * rho;

@@ -49,7 +49,7 @@ const PLANTS = {
   'they stand still': ['one-hole.ts', 'let far = start * x8 * x8;', 'let far = start;', /MEETS/],
 };
 const plant = PLANTS[process.env.HOLE_PLANT ?? ''];
-const PARTS = 11;
+const PARTS = 12;
 /** (Claims that take long go by themselves: part 10.) */
 const APART = /^(?:SHORT WAY|DIFFER|TAKES OVER|MEETS)/;
 if (process.env.HOLE_CHILD !== '1') {
@@ -57,7 +57,7 @@ if (process.env.HOLE_CHILD !== '1') {
     execFile(process.execPath, [__filename], { env: { ...process.env, HOLE_CHILD: '1', HOLE_PLANT: name, HOLE_PART: String(part) }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, part, code: error ? 1 : 0, out: `${out}${err}` }));
   });
   (async () => {
-    // (Part 0: everything but SAME and STEPS; 1 to 4: SAME; 5 to 8: STEPS, a quarter of the way each; 9: KERNELS; 10: SHORT WAY and what comes after it.)
+    // (Part 0: everything but SAME and STEPS; 1 to 4: SAME; 5 to 8: STEPS, a quarter of the way each; 9 and 11: KERNELS, the map and the ending; 10: SHORT WAY and what comes after it.)
     const partOf = (want) => (want.test('SAME') ? 1 : want.test('STEPS') ? 6 : want.test('KERNELS') ? 9 : ['SHORT WAY', 'DIFFER', 'TAKES OVER', 'MEETS'].some((v) => want.test(v)) ? 10 : 0);
     // (Two holes become one on the picture itself in the first quarter.)
     const jobs = [...Array.from({ length: PARTS }, (_, k) => ['', k]), ...Object.entries(PLANTS).map(([name, p]) => [name, name === 'one at once' ? 5 : partOf(p[3])])];
@@ -81,7 +81,7 @@ if (process.env.HOLE_CHILD !== '1') {
 let failed = 0;
 const claim = (name, fn) => {
   if (plant !== undefined && !plant[3].test(name)) return;
-  if ((Number(process.env.HOLE_PART) === 9) !== name.startsWith('KERNELS') || (Number(process.env.HOLE_PART) === 10) !== APART.test(name)) return;
+  if ([9, 11].includes(Number(process.env.HOLE_PART)) !== name.startsWith('KERNELS') || (Number(process.env.HOLE_PART) === 10) !== APART.test(name)) return;
   try {
     const said = fn();
     console.log(`  ok   ${name}${said ? `: ${said}` : ''}`);
@@ -508,7 +508,8 @@ claim('SHORT WAY: the same dots', () => {
 claim('KERNELS: the same pictures without them', () => {
   let pictures = 0;
   let [stars, dusts] = [0, 0];
-  for (const [mass, m, w, h, near] of [[false, 33, 480, 270], [false, 33, 384, 216, { x: 0.359, y: 0.166, z: 5 }], [true, 46, 600, 323], [true, 47.8, 480, 270], [true, 49.5, 384, 216]]) {
+  // (The dust's kernel is the ending's: one picture of 49:30 is in either half.)
+  for (const [mass, m, w, h, near] of [[false, 33, 480, 270], [false, 33, 384, 216, { x: 0.359, y: 0.166, z: 5 }], [true, 46, 600, 323], [true, 47.8, 480, 270], [true, 49.5, 384, 216]].filter(([on, at]) => plant !== undefined || at === 49.5 || on === (PART === 11))) {
     const run = (on) => {
       const one = site(true, mass);
       const [fast, dust] = [one.lib('cyclical/one-hole-fast.ts').FAST, one.lib('cyclical/mass-dust.ts').DUST_FAST];
@@ -527,7 +528,7 @@ claim('KERNELS: the same pictures without them', () => {
       pictures += 1;
     });
   }
-  assert.ok(stars > 1000 && dusts === 3, `they were at work: ${stars} dots, dust ${dusts} times`);
+  assert.ok(stars > 1000 && dusts >= 1, `they were at work: ${stars} dots, dust ${dusts} times`);
   return `${pictures} pictures, ${stars} dots by the kernel`;
 });
 

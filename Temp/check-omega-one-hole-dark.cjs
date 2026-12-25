@@ -74,7 +74,7 @@ const ring = (hole, meals, t) => { O.DOTS.n = 0; for (const meal of meals) O.sta
 
 claim('TURNS: the ring is seen to turn, and is full', () => {
   const said = [];
-  for (const [r, stay, least, full] of [[30, 200, 0.47, 2300], [9, roomFor(9), 0.25, 200]]) {
+  for (const [r, stay, least, full] of [[30, 240, 0.47, 2300], [9, roomFor(9), 0.25, 200]]) {
     const [meals, plane, rows] = [steady(r, stay), O.planeOf(11), []];
     let lit = 0;
     for (let t = 2; t < 6; t += 0.1) {
