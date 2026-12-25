@@ -24,4 +24,6 @@ export function asFarAs(was: unknown, now: unknown, values: Values): void {
   if (visit === null || from === null || to === null || !(to > 0)) return;
   visit.zoom *= from / to;
   visit.shown = visit.zoom;
+  // (The land has drawn its first pictures ahead, close by, and the ground's camera took over there: it holds no longer, or one stood before the ball at one roll.)
+  visit.terrain = null;
 }

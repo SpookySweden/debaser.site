@@ -64,7 +64,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
 `],
   ['cyclical/out-journey.ts', '  if (out === undefined || out.pose.k <= 0) return omegaDoor.render(', '  if (out !== undefined) (globalThis as { __out?: object }).__out = { k: out.pose.k, to: out.to, goes: out.goes, waits: out.waits, far: farOf(out.chart.per, env.w, env.h), view: saysOf(state, out, env)?.view };\n  if (out === undefined || out.pose.k <= 0) return omegaDoor.render('],
   // What the web under the map and the way to one galaxy still have to make. (The latter counts by the clock on the wall, which stands here: it gets a real one.)
-  ['cyclical/under-pane.ts', "export const underWaits = ", "(globalThis as { __underSays?: () => object | null }).__underSays = () => (pane === null ? null : { failed: pane.failed, first: pane.near.patches.length === 0, asked: pane.asking !== null && !pane.asking.next, came: pane.came.length, comes: pane.near.patches.some((it) => !it.goes && (it.age < 1 || it.shine < 1)), cloth: pane.near.rest.made.length === 0 ? pane.near.rest.waits : !pane.near.rest.made.some((it) => it.much >= 1), depths: pane.near.patches.map(({ patch }) => patch.depth) });\nexport const underWaits = "],
+  ['cyclical/under-pane.ts', "export const underWaits = ", "(globalThis as { __underSays?: () => object | null }).__underSays = () => (pane === null ? null : { failed: pane.failed, first: pane.near.patches.length === 0, asked: pane.asking !== null && !pane.asking.next, came: pane.came.length, comes: pane.near.patches.some((it) => !it.goes && (it.age < 1 || it.shine < 1)), cloth: pane.near.rest.made.length === 0 ? pane.near.rest.waits : !pane.near.rest.made.some((it) => it.much >= 1), depths: pane.near.patches.map(({ patch }) => patch.depth), next: pane.near.next.map((it) => it.depth) });\nexport const underWaits = "],
   ['cyclical/toward-pane.ts', "export const towardMakes = ", "const probed = { tick: -1, at: 0 };\n(globalThis as { __towardSays?: () => object | null }).__towardSays = () => (pane !== null && pane.tick !== probed.tick && Object.assign(probed, { tick: pane.tick, at: performance.now() }), pane === null ? null : { done: pane.done, fresh: performance.now() - probed.at < 700, failed: pane.failed, comes: pane.there.some((it) => it.age < 1), says: `row ${(pane as { phase?: number }).phase ?? 2}: ${pane.there.map(({ station }) => (station.wide / 1e6).toFixed(2)).join(' ')}` });\nexport const towardMakes = "],
   ['cyclical/toward-pane.ts', '  const now = CYCLICAL_CLOCK.now();\n', '  const now = CYCLICAL_CLOCK.perf();\n'],
   ['fly-the-land-on.ts', '      if (CARE.lost()) { give(\'THE GRAPHICS CARD WAS LOST\'); return \'again\'; }\n', '      if (CARE.lost()) { give(\'THE GRAPHICS CARD WAS LOST\'); return \'again\'; }\n      (globalThis as { __land?: object }).__land = { waiting: drawer.told.waiting, corners: drawer.told.corners, finest: drawer.told.finest, at: performance.now() };\n'],
@@ -314,12 +314,14 @@ async function ride(part) {
       if (sky.ground !== null) return Math.abs(sky.ground.lh - sky.ground.aim) < 0.02;
       return Math.abs(Math.log(v.shown / v.zoom)) < 0.02 && v.arrive >= 1;
     };
-    const wheel = async (sense, longest = 6000) => { await page.mouse.wheel(0, sense === 'in' ? -100 : 100); roll += 1; for (const one of [page, thread]) await one.evaluate((ms) => { if (self.__at !== undefined) self.__at += ms; }, way.step * 1000); await sleep(250); await until(settled, longest); await sleep(200); };
+    // (The second of the hour passes at its true pace after a roll, and then the clock stands. Given in one jump the page took it for a hurrying hour, began the next moment's web too early, and while that waited for its minute nothing finer was made.)
+    const wheel = async (sense, longest = 6000) => { await page.mouse.wheel(0, sense === 'in' ? -100 : 100); roll += 1; for (const one of [page, thread]) await one.evaluate((ms) => { const from = self.__at, since = performance.now(); Object.defineProperty(self, '__at', { configurable: true, get: () => from + Math.min(ms, performance.now() - since) }); }, way.step * 1000); await sleep(250); await until(settled, longest); await sleep(200); };
     const point = async (at) => { if (at && Number.isFinite(at.x) && Number.isFinite(at.y) && (at.ahead === undefined || at.ahead > 0) && at.x > 3 && at.x < W - 3 && at.y > 3 && at.y < H - 3) { await page.mouse.move(at.x * CELL + 2, at.y * CELL + 2); return true; } return false; };
     await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
     const outside = ({ out: o }) => o !== null && (o.k > 0 || o.to > 0), whole = ({ out: o }) => o !== null && o.k >= o.far * 0.995;
     const toTheWhole = async () => {
-      log('ready:', JSON.stringify(await made(180_000)));
+      const { waited, late } = await made(180_000);
+      log(`ready after ${(waited / 1000).toFixed(0)} s ${late}`);
       for (let n = 0; n < 40 && !whole(await look()); n += 1) { await wheel('out', 20_000); await made(outside(await look()) ? 60_000 : 20_000); }
       if (!whole(await look())) throw new Error('never came to the whole in the dark');
     };
