@@ -261,10 +261,10 @@ export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: 
 }
 
 /** The part of the map's dust that has the web's ink by now: its cells one by one where the camera sees them, as light for the web's own sum. */
-export function dustOf(sheet: Sheet, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number): Dots {
+export function dustOf(sheet: Sheet, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number, joins = inkAt(k)): Dots {
   const { dust, bare, ringed } = sheet;
   dust.count = 0;
-  const much = dustAt(k) * inkAt(k) * Math.exp(-2 * k);
+  const much = dustAt(k) * joins * Math.exp(-2 * k);
   if (much <= 0 || sheet.w !== w || sheet.h !== h) return dust;
   roomIn(dust, w * h);
   const { right, down, ahead, lens } = eyeOf(stand, w, h);
@@ -294,7 +294,7 @@ export function dustOf(sheet: Sheet, chart: Chart, stand: Stand, k: number, w: n
   return dust;
 }
 /** The map's galaxies as that camera sees them: where (cells), how much of their light, how far off; five each as the web's own are. The map shown again beside itself thins away. */
-export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Stand, k: number, w: number, h: number, open = 1): Dots {
+export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Stand, k: number, w: number, h: number, open = 1, joins = inkAt(k)): Dots {
   const { cycle, rails } = state.cosmos;
   const n = cycle.matter.n;
   const { dots, ink, shows } = sheet;
@@ -310,11 +310,11 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   // (What there is of the shape's own end by now, as the web has it.)
   const come = fall.length === n ? open * open : 1;
   // (One that something of the chart lies over comes as that goes.)
-  const hidden = inkAt(k);
+  const hidden = joins;
   let count = 0;
   const { at, ink: inks, who, own } = dots;
   // (At the map itself, whose picture this still is, all its own colour; past it the web's.)
-  const its1 = 1 - inkAt(k);
+  const its1 = 1 - joins;
   const { deep } = sheet;
   const comes = ease(k / Math.log(OUT.deep));
   const [r0, r1, d0, d1, a0, a1] = [right[0], right[1], down[0], down[1], ahead[0], ahead[1]];
@@ -354,7 +354,7 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   for (let i = 0; i < n; i += 1) {
     if (matterIn[i] === 1) continue;
     // (Never less than can be seen of one: none goes out.)
-    const much = Math.max(shows[i] === 1 ? CROWD.least : 0, (shows[i] === 1 ? light : light * hidden) * (1 - far + far * crowd[i]) * (come >= 1 ? 1 : come + (1 - come) * fall[i]));
+    const much = Math.max(shows[i] === 1 ? CROWD.least : CROWD.least * hidden, (shows[i] === 1 ? light : light * hidden) * (1 - far + far * crowd[i]) * (come >= 1 ? 1 : come + (1 - come) * fall[i]));
     if (much <= 0) continue;
     const x = matterX[i];
     const y = matterY[i];

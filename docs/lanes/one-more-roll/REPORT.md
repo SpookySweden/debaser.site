@@ -4,7 +4,7 @@ Branch `claude/one-more-roll`, seen with `?journey=out` alone; the switch `JOURN
 ## What isn't right
 1. **Between 1.2 and 1.4 times the map a picture costs 1.8 to 2.1 times the map's own, not one and a half** (table below); none was over 16.7 ms. There the map's dust, its galaxies and the web are all in at once.
 2. **A moment takes 6.3 s in the helper, every other one 8** (then the bend is found anew): over the 5 s you named. Moments lie farther apart by themselves, nothing got coarser.
-3. **The wait has grown.** What is made once a cycle takes 19 to 24 s, 15 before: the far waves are dealt on eight times the squares, and the centre is looked for in a finer cloth. In Chrome the first roll had to hold for 24 to 26 s. Till then the map gives by a twentieth and holds; no words say why.
+3. **The first wait is 10 to 13 s** (then a crisp first cloth), if one rolls out in the very first second. Till then the map gives by a twentieth and holds; no words say why.
 4. **The bend halves the distance only for galaxies on threads** (4.1 to 2.0 cells in the middle at 27:00). Over all of them the middle one goes from 5.0-5.8 to 3.2-4.1; nine in ten stay at 18 to 23, for one in ten stands in the map's own hollows. Its cloth is drawn by 24 in 100 at most.
 5. **At a cycle of 10 minutes the web is bent to the map as it is when the moment is asked for,** up to a minute of the hour before it is shown.
 6. **Turned far to the side the map's ropes are softer than the web's** in the shape: a slice of dots. The block's own others, before and behind it, are not in the list yet.
@@ -43,6 +43,17 @@ In the shared files: `web-gather.ts`, the head and `TOGETHER.reach` (no steps; t
 2. **One ink by 1.16 of the map,** within the first notch; it was 1.4. Cells of equal light on the map's galaxies and off them are at most 5 of 255 apart at 1.35, 2 and the shape.
 3. **No rings:** what the chart draws about its holes (ring, bent sky, bubbles) is the map's hand, not matter. It goes out by 1.16 and never into the web's sum.
 4. **The map's galaxies end where the shape ends,** by the shape's own falling off. In this cycle the map's slice stood out of its side otherwise: not drawn together, the web has another centre in cycle 480, and so the shape is seen about another middle than in the last `six.png`.
+
+## The first wait (10:42Z, 2): `stills/first-cloth.png` (left the first cloth, right the fine one that takes over; 1.1, 1.6, the shape)
+1. **The first cloth is there after 10 to 13 s, the fine one after 21 to 27** (here, two runs; before today 29.5, measured the same way). The helper still sets off once the whole map has stood for a second, so most of it is over before a hand rolls.
+2. **It is the same web, not a stand-in:** the box's longest waves and the block's own, gathered on half as many squares each way. As crisp: 42 to 43 in 100 of its light on ridges, as the fine one; what is small is not in it yet.
+3. **The fine one takes over in 3 s,** box by box: at the shape at most 373 of 129,600 cells change from picture to picture.
+4. **The centre is chosen in the first cloth, for every way to the web,** `?journey=1` too. So the shape's middle doesn't move as the fine one comes, and it saves some 7 s for all. In some cycles it is another knot than before.
+5. **Waited for at the roll, the web comes in three quarters of a second,** not from one picture to the next.
+6. While the first cloth is gathered the other helper goes on with the rest: two at once, for about 5 s.
+
+What is left of the first wait: 6 to 8 s for the waves and the centre, 2.5 s to find the bend (into-the-rope's `under-bend.ts`, not touched).
+In the shared files: `web-ripples.ts`, `makeRipples` in two halves (`beginRipples`, `endRipples`; its numbers are the same to the last bit) and `within`; `web-moment.ts`, `web-thread.ts`, the first half and its moment, only if asked for; `web-points.ts`, `FIRST_READINGS`; `web-gather.ts`, the last three lines of `liesLent` (a list copied quicker, the same numbers).
 
 ## The cost of a picture, here (4 slow processors, nothing beside it; ms, the middle picture; in brackets the longest of 24)
 | | the map | 1.02 | 1.2 | 1.35 | 1.45 | 1.6 | 2 | 3 |

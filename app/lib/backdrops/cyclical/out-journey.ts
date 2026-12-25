@@ -3,8 +3,8 @@ import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
 import { chartOf, dotsOf, dustOf, fallSome, inkSome, layDust, listed, newSheet, takeApart, type Sheet } from './out-map';
-import { askWeb, clearSeats, endWeb, heldOf, inHour, minuteOf, newWeb, readyFor, turnWeb, type Web } from './out-web';
-import { deepAt, farOf, freeAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
+import { askWeb, clearSeats, endWeb, heldOf, inHour, minuteOf, newWeb, PACE, readyFor, turnWeb, type Web } from './out-web';
+import { deepAt, farOf, freeAt, inkAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
 import { charted, SURVEY_ACTION } from './survey';
 import { eyeOf, type Stand, type V3 } from './web-eye';
 import { starsOf } from './web-near';
@@ -130,6 +130,8 @@ function step(state: OmegaState, values: Values, page: EngineEnv): void {
   }
   const web = (out.web ??= newWeb());
   askWeb(web, state, !past);
+  // (It comes to one who has waited for it; to others it is there.)
+  web.come = web.before === null ? 0 : past && !still ? Math.min(1, web.come + 1 / PACE.comes) : 1;
   if (!past) return;
   out.steps += 1;
   turnWeb(web, minute, still);
@@ -212,10 +214,11 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const minute = minuteOf(state);
   if (look.open < 1 && out.web?.before != null) fallSome(sheet, state, out.web.before.centre.middle);
-  const dots = dotsOf(sheet, state, out.chart, stand, k, w, h, look.open);
-  if (web === null || web.before === null || !readyFor(web, state)) {
+  const come = web === null || !readyFor(web, state) ? 0 : ease(web.come);
+  const joins = inkAt(k) * come;
+  const dots = dotsOf(sheet, state, out.chart, stand, k, w, h, look.open, joins);
+  if (web === null || web.before === null || come <= 0) {
     pixels.fill(BLACK);
-    dots.own.fill(1, 0, dots.count);
   } else {
     clearSeats(web, state, out.chart.per);
     const stars = starsOf(web.near, heldOf(web), stand, w, h, look, minute, env.still === true || k < 0.1 ? Infinity : out.steps);
@@ -226,9 +229,9 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
       const inLayer = Math.min(ease((d - look.near) / Math.max(1e-6, look.clear - look.near)), Math.exp(-Math.max(0, d - look.from) / look.haze));
       stars.at[i * 5 + 2] *= inLayer;
     }
-    web.caster.paint(pixels, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, { light: web.before.scale.light * lightAt(k) }, palette, BLACK, minute, 1, [], null, [listed(dots, stars), dustOf(sheet, out.chart, stand, k, w, h, ground)]);
+    web.caster.paint(pixels, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, { light: web.before.scale.light * lightAt(k) * come }, palette, BLACK, minute, 1, [], null, [listed(dots, stars), dustOf(sheet, out.chart, stand, k, w, h, ground, joins)]);
   }
-  layDust(sheet, pixels, out.chart, stand, k, w, h, ground, BLACK);
+  layDust(sheet, pixels, out.chart, stand, k, w, h, ground, BLACK, joins);
   if (web !== null) web.caster.dots(pixels, w, h, dots, REST.veils * deepAt(k));
 }
 
@@ -260,7 +263,9 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     paint(state, out, palette, env);
     out.steps = 0;
     out.age = 0;
-    out.of = out.web?.near.rising === true ? '' : of;
+    // (While something comes, every picture anew: so it comes evenly.)
+    const { web } = out;
+    out.of = web !== null && (web.near.rising || web.come < 1 || (web.before?.first === true && web.after !== null)) ? '' : of;
   }
   pixels.set(out.picture);
 }

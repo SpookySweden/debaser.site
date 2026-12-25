@@ -14,7 +14,7 @@ import { HOUR } from './web-words';
  * strands.)
  */
 /** Minutes of the hour from one moment to the next while one only stands at the map (`rests`) and while one is out (`step`), the most between two that are run between, and in how many steps the one goes over into the next at least. */
-export const PACE = { rests: 2, step: 0.25, far: 4, over: 180, wait: 900 };
+export const PACE = { rests: 2, step: 0.25, far: 4, over: 180, wait: 900, /** Steps in which the web comes, if one had to wait for it at the roll. */ comes: 45 };
 export type Web = {
   helper: WebHelper | null;
   waited: number;
@@ -36,8 +36,10 @@ export type Web = {
   cleared: string;
   /** What it holds has changed since the last picture. */
   fresh: boolean;
+  /** How much of it is there: all, but for the second in which it comes to one who has waited for it. */
+  come: number;
 };
-export const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, next: null, turned: 0, asked: 0, took: 0, minute: NaN, pace: 0, shown: [], caster: newCaster(), seats: null, near: newNear(), falls: new Float32Array(0), cleared: '', fresh: false });
+export const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, next: null, turned: 0, asked: 0, took: 0, minute: NaN, pace: 0, shown: [], caster: newCaster(), seats: null, near: newNear(), falls: new Float32Array(0), cleared: '', fresh: false, come: 0 });
 export function endWeb(web: Web): void {
   web.helper?.end();
   web.helper = null;
@@ -70,8 +72,14 @@ function hear(web: Web, reply: FromWebThread): void {
   }
   if (reply.type !== 'moment') return;
   const m = reply.moment;
-  web.took = Math.max(0, web.asked - m.ms[0] * 0.06);
+  if (m.first !== true) web.took = Math.max(0, web.asked - m.ms[0] * 0.06);
   const last = web.after ?? web.before;
+  // (THE FINE CLOTH TAKES OVER from the first, box by box, where that stands: it is the same web.)
+  if (last?.first === true && last.n === m.n && last.u === m.u && last.spread === m.spread) {
+    Object.assign(web, { after: m, turned: 0 });
+    hold(web);
+    return;
+  }
   const goesOn = last !== null && last.n === m.n && last.u === m.u && last.spread === m.spread && m.minute > last.minute && m.minute - last.minute <= PACE.far;
   if (!goesOn) Object.assign(web, { before: m, after: null, next: null, turned: 0 });
   else if (web.after !== null) {
@@ -92,8 +100,13 @@ export function askWeb(web: Web, state: OmegaState, rests: boolean): void {
   if (ran > 0 && ran < 1) web.pace = web.pace === 0 ? ran : web.pace + (ran - web.pace) * 0.1;
   web.minute = minute;
   if (web.failed || !inHour(minute)) return;
+  // (Nobody sees the first cloth: the fine one stands in its place at once.)
+  if (rests && web.before?.first === true && web.after !== null) {
+    Object.assign(web, { before: web.after, after: null, next: null, turned: 0 });
+    hold(web);
+  }
   if (web.helper === null) {
-    web.helper = startWebHelper((reply) => hear(web, reply));
+    web.helper = startWebHelper((reply) => hear(web, reply), undefined, true);
     if (web.helper === null) {
       // (Where its thread is made may still be on its way.)
       web.waited += 1;
@@ -136,8 +149,8 @@ export function askWeb(web: Web, state: OmegaState, rests: boolean): void {
 /** A step of the way from one moment over into the next. */
 export function turnWeb(web: Web, minute: number, still: boolean): void {
   if (web.before === null || web.after === null) return;
-  const goal = Math.max(0, Math.min(1, (minute - web.before.minute) / (web.after.minute - web.before.minute)));
-  web.turned = Math.min(goal, still ? 1 : web.turned + Math.max(1 / PACE.over, (3 * web.pace) / (web.after.minute - web.before.minute)));
+  const goal = web.before.first === true ? 1 : Math.max(0, Math.min(1, (minute - web.before.minute) / (web.after.minute - web.before.minute)));
+  web.turned = Math.min(goal, still ? 1 : web.turned + (web.before.first === true ? 1 / PACE.over : Math.max(1 / PACE.over, (3 * web.pace) / (web.after.minute - web.before.minute))));
   if (web.turned < 1) return;
   Object.assign(web, { before: web.after, after: web.next, next: null, turned: 0 });
   hold(web);
