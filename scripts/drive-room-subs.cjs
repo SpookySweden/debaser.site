@@ -135,6 +135,8 @@ const pass = (what) => {
 
 const SEED = `(() => {
   try {
+    // [ KEYS IN THE PICTURE ] on, so the drive sees which players get our strip along the picture's foot.
+    localStorage.setItem('debaser.room.keys-in-picture.v1', '1');
     const kept = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[],"bannedIds":[]}');
     if (!kept.sessionUserId) {
       const user = { id: 'drive-user', email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: new Date().toISOString(), salt: '', secretHash: '', hidden: true };
@@ -235,6 +237,7 @@ async function shapes(page, name) {
 const CASES = [
   ['VidSrc', 'vidsrc', { url: 'https://vidsrc.sh/embed/movie/550', kind: 'embed', title: 'DRIVE VIDSRC FILM' }, 'in-player'],
   ['VidSrc, subtitles burned into the picture', 'vidsrc-burned', { url: 'https://vidsrc.sh/embed/movie/551', kind: 'embed', title: 'DRIVE FILM ENG SUB' }, 'in-picture'],
+  ['embed.su, one of the fallback sources', 'embedsu', { url: 'https://embed.su/embed/movie/550', kind: 'embed', title: 'DRIVE EMBEDSU FILM' }, 'in-player'],
   ['PeerTube', 'peertube', { url: 'https://framatube.org/videos/embed/9c9de5e8-0a1e-484a-b099-e80766180a6d', kind: 'embed', title: 'DRIVE PEERTUBE FILM' }, 'in-player'],
   ["the Archive's own player (no file ours can play)", 'archive-only', { url: 'https://archive.org/embed/drive-no-file', kind: 'embed', title: 'DRIVE ARCHIVE ONLY' }, 'in-player'],
   ["LUKE'S SERVER, not driven", 'server', { url: 'https://media.debaser.site/debaser/play/movie/10378', kind: 'embed', title: 'DRIVE SERVER FILM' }, 'in-player'],
@@ -310,6 +313,7 @@ async function standIns(context) {
   await context.route(/drive-media\.example\.org\/room-subs\//, media);
   await context.route(/archive\.org\/download\//, media);
   await context.route(/^https:\/\/vidsrc\.sh\//, (route) => html(route, plainPage('STAND-IN VIDSRC PLAYER')));
+  await context.route(/^https:\/\/embed\.su\//, (route) => html(route, plainPage('STAND-IN EMBED.SU PLAYER')));
   await context.route(/^https:\/\/framatube\.org\//, (route) => html(route, plainPage('STAND-IN PEERTUBE PLAYER')));
   await context.route(/^https:\/\/archive\.org\/embed\//, (route) => html(route, plainPage('STAND-IN ARCHIVE PLAYER')));
   await context.route(/^https:\/\/media\.debaser\.site\//, (route) => {
@@ -374,6 +378,34 @@ async function standIns(context) {
         pass(`${what}: ${expected === null ? 'no pointer' : expected === 'in-player' ? 'SUBS: IN THE PLAYER' : 'SUBS: IN PICTURE'} on all three shapes of the bar`);
       });
     }
+
+    console.log('KEYS IN THE PICTURE');
+    const strip = () => page.locator('[data-room-picture-keys]').count();
+    await step("no strip of ours over a player that keeps its own bar", async () => {
+      for (const [what, , link, expected] of CASES) {
+        await putOn(page, link);
+        const want = expected === null ? 1 : 0;
+        assert.equal(await strip(), want, `${what}: ${want === 1 ? 'our strip is on the picture' : 'no strip over its own bar'}`);
+      }
+      pass('the strip is on our players and the driven sites, and on no player that keeps its own bar');
+    });
+    await step("LUKE'S SERVER: the strip once its bar is away, none while it shows", async () => {
+      await alone(page);
+      await putOn(page, server(21));
+      await filmUntil(page, 21, 'the rule', (now) => now.on === 2);
+      assert.equal(await strip(), 0, 'its bar still there: no strip');
+      await frameOf(page, 21).evaluate(() => window.__start());
+      await filmUntil(page, 21, 'its bar hidden', (now) => now.bar === false);
+      await page.waitForSelector('[data-room-picture-keys]', { state: 'attached', timeout: 10000 });
+      const barKey = page.locator(`${BAR} [data-room-server-bar]`);
+      await barKey.click();
+      await filmUntil(page, 21, 'its bar back', (now) => now.bar);
+      await page.waitForSelector('[data-room-picture-keys]', { state: 'detached', timeout: 10000 });
+      await barKey.click();
+      await filmUntil(page, 21, 'its bar hidden again', (now) => now.bar === false);
+      await page.waitForSelector('[data-room-picture-keys]', { state: 'attached', timeout: 10000 });
+      pass("LUKE'S SERVER: our strip while its bar is away, none while its bar shows");
+    });
 
     console.log("LUKE'S SERVER'S SUBTITLES ON OUR KEY");
     // The two-bar foot with its "..." list shut: the key is not drawn, and the video still starts on English.

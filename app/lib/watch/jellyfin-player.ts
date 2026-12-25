@@ -198,6 +198,11 @@ export class JellyfinPlayable extends EmbedPlayer implements SubtitleControl, Se
     return this.film !== null;
   }
 
+  /** The frame says its bottom bar is away: the picture's foot is free. */
+  get barHidden(): boolean {
+    return this.film?.barHidden === true;
+  }
+
   get barShown(): boolean {
     return barWanted;
   }
