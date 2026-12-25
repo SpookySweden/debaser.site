@@ -40,6 +40,8 @@ const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plan
 const UNBORN = (old) => ['starfieldplus/draw-systems.ts', ...(old ? ['for (let c = 0; c < CLUMP_X.length; c += 1) farCell(', 'if (starless) for (let c = 0; c < CLUMP_X.length; c += 1) farCell('] : ['if (glows > 0.02) farCell(', 'if (glows > 9) farCell('])];
 /** (Nor the limits on the web's grains that the code before had, 2026-12-25, `check-cyclical-uv1a.cjs`: lifted there; and here every grain pattern made for the picture that asks.) */
 const GRAINS = (old) => (old ? ['cyclical/sim.ts', ' cells: 60_000,', ' cells: 1e12,', 'most: 64, keep: 8', 'most: 1e9, keep: 8', 'gliding: c.moving === true', 'gliding: false'] : ['cyclical/stamps.ts', '  made: 2500,', '  made: 1e12,']);
+/** (Nor the one sum of a galaxy's light and each giant's and dwarf's own shape, 2026-12-25, `check-omega-one-light.cjs`: off here.) */
+const ONE_LIGHT = ['cyclical/one-light.ts', '  on: true as boolean,', '  on: false as boolean,'];
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16), steps = (it) => { let s; do s = it.next(); while (!s.done); return s.value; };
 const wholeOf = (me) => { const g = me.state.galaxy, H = me.L(LIVE), W = me.L('starfieldplus/whereabouts.ts'); return g === null || g.outer.p <= 0 ? 0 : H.outsideNow(g.portrait.field.kind, W.galaxyCameraOf(g), me.L('cyclical/hearth-map.ts').unitOf(g.portrait.field.kind, g.portrait.radius)); };
 /** One spiral's maps, and a way's dress and heart of any maps. */
@@ -67,10 +69,10 @@ const test = {
     };
     const way = part ?? 'natural', said = []; let seen = 0;
     for (const hearth of [false, true]) {
-      const [a, b] = [film(BASE, way, hearth, [UNBORN(true), GRAINS(true)]), film(ROOT, way, hearth, [...plants, UNBORN(false), GRAINS(false)])]; assert.equal(a.length, b.length);
+      const [a, b] = [film(BASE, way, hearth, [UNBORN(true), GRAINS(true)]), film(ROOT, way, hearth, [...plants, UNBORN(false), GRAINS(false), ONE_LIGHT])]; assert.equal(a.length, b.length);
       a.forEach(([whole, x], k) => { if (hearth && whole > 0 && way !== 'natural' && (way !== 'weight' || (k >= 4 && k <= 6))) return; // (WEIGHT is as it was from outside too, but for the 0.7 seconds as one comes in from the map: pictures 4 to 6.)
         seen += 1; assert.equal(b[k][1], x, `${way}, HEARTH ${hearth ? 'on' : 'off'}: picture ${k} of ${a.length} is not the one before this lane`); });
-      if (!hearth && way === 'natural') { const five = film(ROOT, 'hot', false, [...plants, UNBORN(false), GRAINS(false)]); assert.deepEqual(five, a, 'HEARTH off, one of the five asked for is not plain NATURAL'); seen += five.length; }
+      if (!hearth && way === 'natural') { const five = film(ROOT, 'hot', false, [...plants, UNBORN(false), GRAINS(false), ONE_LIGHT]); assert.deepEqual(five, a, 'HEARTH off, one of the five asked for is not plain NATURAL'); seen += five.length; }
     }
     performance.now = own; assert.ok(seen > 16); return `${way} ${seen} pictures, cell for cell${said.join('')}`;
   },

@@ -1,6 +1,9 @@
 # Feedback
 Newest first.
 
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
+
 ## 25 December, 13:25Z: on step 3, ridges (f01abfc3f), all four pictures looked at in full size
 **Kept:** seas, coasts, lakes, the rivers' ways, the plain that stays a plain. **Better, and by far: there is land now where there was a cloth.** In the green place a wall stands over one's head and a second one behind it; seven passes where there were two; twice the steep ground; not one river climbs over 2.1 million joints. And nothing was pushed to get there. Go on with 4 and 5.
 1. **The place of tables is a plain because of the lake: you did right to leave it.** The bench had not known the lake; its land there is one your laws can't give, so **`temperate:2` at that place is no longer asked of you.** Another place of the same kind, where a great river runs free out of dry high land, is being looked for by the bench's maker; it comes here with its numbers. Until then use the best dry place your own 50 have (say which): the one with most ground over 0.36 and no lake for 200 km down the river.
