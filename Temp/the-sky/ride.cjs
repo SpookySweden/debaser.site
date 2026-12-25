@@ -42,5 +42,7 @@ const taken = /import \{[^}]*\} from '\.\/hearth-live';/.exec(fs.readFileSync(pa
 ride = ride.replaceAll("import { hearthNow } from './hearth-live';", () => taken);
 fs.mkdirSync(path.join(copy, 'Temp/WAYS'), { recursive: true });
 fs.writeFileSync(path.join(copy, 'Temp/WAYS/ride.cjs'), ride);
-const r = spawnSync(process.execPath, ['Temp/WAYS/ride.cjs', '--ride', arg('--ride', 'spiral-grown'), '--out', out, '--as', 'ride', '--minutes', '30'], { cwd: copy, stdio: 'inherit', env: { ...process.env, FLEET: '1' } });
+// (Google's answers for the site's faces, kept: now and then it gives one Next can't read, and nothing builds.)
+const fonts = [path.join(copy, 'Temp/google-fonts.cjs')].find((f) => fs.existsSync(f));
+const r = spawnSync(process.execPath, ['Temp/WAYS/ride.cjs', '--ride', arg('--ride', 'spiral-grown'), '--out', out, '--as', 'ride', '--minutes', '30'], { cwd: copy, stdio: 'inherit', env: { ...process.env, FLEET: '1', ...(fonts ? { NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fonts } : {}) } });
 process.exit(r.status ?? 1);
