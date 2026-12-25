@@ -17,6 +17,7 @@ import { LAND } from '../round/finer';
 import { paperOf } from '../round/paper';
 import { CORE, EDGE, FACES, RADIUS as R, SIDE, dot, facePoint, nameOf, type Square, type Three } from '../round/squares';
 import { ACROSS, EDGE as PIECE, KEEPS, SIZE, WHO, nameOf as pieceOf, faceIn, onFace, ON, pieceAt, whereIs, whoAt } from './ball';
+import { GROWN as BONES } from './bones-switch';
 import { GROUND as G, aboveOf, channelOf, riversOf, type Above } from './deep';
 import { read } from './grid';
 import { HALO, RAST, SOIL_BESIDE, BESIDE, WATERS, cutOf, digsAt, hangsWithin, leadsOf, smooth, soilWithin, steepWithin, strawOf, wallsOf, wetnessOf, whiteWithin, type Land as Causes } from './leads';
@@ -56,7 +57,7 @@ type Steps<T> = Generator<Asks, T>;
 
 const BALL: readonly string[] = [0, 1, 2, 3, 4, 5].flatMap((f) => [nameOf(0, f, 0, 0), ...Array.from({ length: 16 }, (_, k) => nameOf(1, f, k >> 2, k & 3))]);
 /** A square's land HALO samples past itself on every side, so that two neighbours tell the same of their rim. `lines`: the rivers round it that count (five to a stretch: from, to, water). */
-type Wide = { h: Float32Array; up: Float32Array; ground: Uint8Array; water: Float32Array; cs: Float32Array; ch: Float32Array; cw: Float32Array; lines: Float32Array; /** Its own rivers as they are drawn, six to a stretch. */ own: Float32Array };
+type Wide = { h: Float32Array; up: Float32Array; ground: Uint8Array; water: Float32Array; cs: Float32Array; ch: Float32Array; cw: Float32Array; lines: Float32Array; /** Its own rivers as they are drawn, six to a stretch. */ own: Float32Array; /** THE LAND'S BONES: how deep and how wide the cut of every river there and in the squares round it is, as the land itself tells it (`cutsOf`), five to a stretch: its middle (samples), its water, deep, wide (metres). Null: nobody tells it. */ told: Float32Array | null };
 /** ...of which its children ask only this. */
 export type Handed = { h: Float32Array; lines: Float32Array };
 /** The shares of level 1 kept for good, for all finer ground is dealt from them: a sample's kinds as two bytes, then how much of each but the last. (0.06 MB a square, laid out 0.28.) */
@@ -86,6 +87,7 @@ export class RecordMade {
   private readonly told = new Map<string, Uint8Array>();
   private readonly handed = new Map<string, Handed>();
   private readonly rivers = new Map<number, Float64Array>();
+  private readonly riverCuts = new Map<number, number[]>();
   /** The pieces the square in hand reads: whoever lets land go asks here first. (Whoever goes on with a square puts that one's set here before.) */
   holds = new Set<number>();
   /** `top`: the shares of level 1 out of the site's own file (`record-file.ts`); null: any other world, whose ball is told from above (`record-above.ts`). */
@@ -149,7 +151,7 @@ export class RecordMade {
   take(name: string, shares: Uint8Array, land: Handed): void { this.keep(this.told, name, shares, SHARES); this.keep(this.handed, name, land, WIDES); }
   private keep<N, T>(at: Map<N, T>, name: N, v: T, most: number): T { at.delete(name); at.set(name, v); if (at.size > most) at.delete(at.keys().next().value as N); return v; }
   private lacks(names: Iterable<number>): number[] { const out: number[] = []; for (const n of names) this.holds.add(n); for (const n of names) if (aboveOf(this.land, n) === undefined) out.push(n); return out; }
-  private riversIn(name: number): Float64Array { return this.rivers.get(name) ?? this.keep(this.rivers, name, riversOf(this.land, name, 30), 40); }
+  private riversIn(name: number): Float64Array { return this.rivers.get(name) ?? this.keep(this.rivers, name, riversOf(this.land, name, 30, BONES.bones ? this.keep(this.riverCuts, name, [], 40) : null), 40); }
 
   /** The pieces of level `l` that have a say round a square, `reach` samples past it: asked often enough to meet every joint. */
   private *here(p: Place, l: number, reach: number): Steps<Map<number, Above>> {
@@ -184,20 +186,21 @@ export class RecordMade {
     const at = (u: number, v: number): number => { facePoint(f, u, v, P); const many = whoAt(2, P[0], P[1], P[2]); let z = 0; for (let c = 0; c < many; c += 1) z += WHO.k[c] * read(this.piece(land2, WHO.name[c]).h, KEEPS, WHO.x[c], WHO.y[c]); return z; };
     for (let y = 0; y < M; y += 1) { for (let x = 0; x < M; x += 1) { const k = y * M + x, a = a0 + ((x * EIGHT - 16) / CORE) * side, b = b0 + ((y * EIGHT - 16) / CORE) * side; cs[k] = Math.hypot(at(a + far, b) - at(a - far, b), at(a, b + far) - at(a, b - far)) / (2 * far * R); facePoint(f, a, b, P); skyAt(land.w, P[0], P[1], P[2]); ch[k] = SKY[0]; cw[k] = SKY[1]; } if (y % 5 === 4) yield; }
     // Its rivers, out of every piece round it, each stretch from the piece its middle lies in.
-    const own: number[] = [], lines: number[] = [];
+    const own: number[] = [], lines: number[] = [], told: number[] = [];
     for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) {
       if (i + a < 0 || j + b < 0 || i + a >= t || j + b >= t) continue;
-      const r = this.riversIn(pieceOf(l, f, i + a, j + b)), lo = PIECE - 0.5, hi = PIECE + CORE + 0.5;
+      const near = pieceOf(l, f, i + a, j + b), r = this.riversIn(near), cuts = this.riverCuts.get(near), lo = PIECE - 0.5, hi = PIECE + CORE + 0.5;
       for (let k = 0; k < r.length; k += 8) {
         const mx = (r[k] + r[k + 3]) / 2, my = (r[k + 1] + r[k + 4]) / 2; if (mx < lo || my < lo || mx >= hi || my >= hi) continue;
         const x0 = r[k] - 16 + a * CORE, y0 = r[k + 1] - 16 + b * CORE, x1 = r[k + 3] - 16 + a * CORE, y1 = r[k + 4] - 16 + b * CORE, half = 3 + (0.00105 * Math.sqrt(r[k + 6])) / step;
+        if (cuts !== undefined) told.push((x0 + x1) / 2, (y0 + y1) / 2, r[k + 6], cuts[k / 4], cuts[k / 4 + 1]);
         if (r[k + 6] >= 4e7 && Math.max(x0, x1) >= -48 && Math.max(y0, y1) >= -48 && Math.min(x0, x1) <= CORE + 48 && Math.min(y0, y1) <= CORE + 48) lines.push(x0, y0, x1, y1, r[k + 6]);
         if (Math.max(x0, x1) < -half || Math.max(y0, y1) < -half || Math.min(x0, x1) > CORE + half || Math.min(y0, y1) > CORE + half) continue;
         facePoint(f, a0 + ((x0 + x1) / 2 / CORE) * side, b0 + ((y0 + y1) / 2 / CORE) * side, P); own.push(x0, y0, x1, y1, channelOf(land, r[k + 6], P[0], P[1], P[2]) / 2, r[k + 6]);
       }
       yield;
     }
-    const made: Wide = { h, up, ground, water, cs, ch, cw, lines: Float32Array.from(lines), own: Float32Array.from(own) };
+    const made: Wide = { h, up, ground, water, cs, ch, cw, lines: Float32Array.from(lines), own: Float32Array.from(own), told: BONES.bones ? Float32Array.from(told) : null };
     this.keep(this.handed, name, { h, lines: made.lines }, WIDES); return made;
   }
   /** ALONG A COAST COUNTRY asks DISTRICT whether a sample is land or sea (four places in it), or low land seen from afar goes under when one comes near. */
@@ -220,10 +223,16 @@ export class RecordMade {
   /** What a forefather hands down, reckoned if nobody has yet. */
   private *landOf(name: string): Steps<Handed> { const had = this.handed.get(name); if (had !== undefined) return this.keep(this.handed, name, had, WIDES); const w = yield* this.wide(name); return { h: w.h, lines: w.lines }; }
 
+  /** THE LAND'S BONES: how wide the cut of the river at a place of the square is, by the nearest stretch of that river; null where nobody tells it, and the measured guess (`cutOf`) serves. (The bench's `toldAt`, `Temp/land-record/record.cjs`.) */
+  private widthTold(t: Float32Array | null, x: number, y: number, water: number): number | null {
+    if (t === null) return null; let best = -1, far = 9;
+    for (let k = 0; k < t.length; k += 5) { if (t[k + 2] < 0.6 * water || t[k + 2] > 1.7 * water) continue; const d = (t[k] - x) ** 2 + (t[k + 1] - y) ** 2; if (d < far) { far = d; best = k; } }
+    return best < 0 || !(t[best + 4] > 0) ? null : t[best + 4];
+  }
   /** A river's cut, told once, by the level that digs it: how wide, and how much bare rock stands beside it. (x, y): a place of the square, in its samples. */
-  private *cutAt(p: Place, x: number, y: number, water: number): Steps<[wide: number, bare: number]> {
+  private *cutAt(p: Place, x: number, y: number, water: number, told: Float32Array | null): Steps<[wide: number, bare: number]> {
     const m = Math.min(p.l, digsAt(water, sizeOf)), t = 4 ** (p.l - m), I = Math.floor(p.i / t), J = Math.floor(p.j / t), name = nameOf(m, p.f, I, J), h = (this.handed.get(name) ?? (yield* this.landOf(name))).h, within = (v: number): number => Math.min(RAST - 3, Math.max(2, v));
-    const X = within(Math.round((p.i * CORE + x) / t - I * CORE) + HALO), Y = within(Math.round((p.j * CORE + y) / t - J * CORE) + HALO), k = Y * RAST + X, c = cutOf(m, Math.hypot(h[k + 1] - h[k - 1], h[k + RAST] - h[k - RAST]) / (2 * sizeOf(m))); return [c.wide, c.bare];
+    const X = within(Math.round((p.i * CORE + x) / t - I * CORE) + HALO), Y = within(Math.round((p.j * CORE + y) / t - J * CORE) + HALO), k = Y * RAST + X, c = cutOf(m, Math.hypot(h[k + 1] - h[k - 1], h[k + RAST] - h[k - RAST]) / (2 * sizeOf(m))); return [this.widthTold(told, x, y, water) ?? c.wide, c.bare];
   }
   /** Everything a level knows of its own land, on the shares' raster. */
   private *causes(p: Place, big: Wide): Steps<Known> {
@@ -247,7 +256,7 @@ export class RecordMade {
     for (let c = 0; c < B.length; c += 5) { const m = Math.max(1, Math.ceil(Math.hypot(B[c + 2] - B[c], B[c + 3] - B[c + 1]) * 2)), cut = B[c + 4] >= WATERS[2] ? 2 : B[c + 4] >= WATERS[1] ? 1 : 0; if (cut > 0) for (let t = 0; t <= m; t += 1) { const x = Math.round(B[c] + ((B[c + 2] - B[c]) * t) / m) + REACH, y = Math.round(B[c + 1] + ((B[c + 3] - B[c + 1]) * t) / m) + REACH; if (x >= 0 && y >= 0 && x < WIDE && y < WIDE) o.cut[y * WIDE + x] = Math.max(o.cut[y * WIDE + x], cut); } }
     // THE CUTS its rivers lie in, while a sample is wider than they are.
     if (l < 5) for (let c = 0; c < B.length; c += 5) {
-      const [wide, bare] = yield* this.cutAt(p, (B[c] + B[c + 2]) / 2, (B[c + 1] + B[c + 3]) / 2, B[c + 4]); if (wide >= step) continue;
+      const [wide, bare] = yield* this.cutAt(p, (B[c] + B[c + 2]) / 2, (B[c + 1] + B[c + 3]) / 2, B[c + 4], big.told); if (wide >= step) continue;
       const len = Math.hypot(B[c + 2] - B[c], B[c + 3] - B[c + 1]), m = Math.max(1, Math.ceil(len * 3));
       for (let t = 0; t < m; t += 1) { const x = Math.round(B[c] + ((B[c + 2] - B[c]) * (t + 0.5)) / m) + REACH, y = Math.round(B[c + 1] + ((B[c + 3] - B[c + 1]) * (t + 0.5)) / m) + REACH; if (x >= 0 && y >= 0 && x < WIDE && y < WIDE) o.gorge[y * WIDE + x] = Math.min(1, o.gorge[y * WIDE + x] + (len / m) * Math.min(1, (2 * BESIDE) / step) * bare); }
     }
@@ -317,7 +326,7 @@ export class RecordMade {
       if (y % (2 * ROWS) === 2 * ROWS - 1) yield;
     }
     const A = big.own;
-    if (l < 5) { const cuts = new Float32Array(A.length / 6); for (let k = 0; k < cuts.length; k += 1) { const x = (A[k * 6] + A[k * 6 + 2]) / 2, y = (A[k * 6 + 1] + A[k * 6 + 3]) / 2; if (x < -16 || y < -16 || x > 144 || y > 144) continue; const [wide] = yield* this.cutAt(p, x, y, A[k * 6 + 5]); cuts[k] = wide < p.step ? wide / 2 : 0; } S.cuts = cuts; }
+    if (l < 5) { const cuts = new Float32Array(A.length / 6); for (let k = 0; k < cuts.length; k += 1) { const x = (A[k * 6] + A[k * 6 + 2]) / 2, y = (A[k * 6 + 1] + A[k * 6 + 3]) / 2; if (x < -16 || y < -16 || x > 144 || y > 144) continue; const [wide] = yield* this.cutAt(p, x, y, A[k * 6 + 5], big.told); cuts[k] = wide < p.step ? wide / 2 : 0; } S.cuts = cuts; }
     if (l < 4) { const courses = new Float32Array((A.length / 6) * 5); for (let k = 0, o = 0; k < A.length; k += 6, o += 5) { courses[o] = A[k]; courses[o + 1] = A[k + 1]; courses[o + 2] = A[k + 2]; courses[o + 3] = A[k + 3]; courses[o + 4] = A[k + 5]; } S.courses = courses; yield; S.paper = paperOf(u, h, courses, p.step); }
     return S;
   }
