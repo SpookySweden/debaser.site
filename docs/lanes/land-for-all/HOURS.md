@@ -63,14 +63,17 @@ The site makes every World with one number for all galaxies, so land hangs on th
 **Wood:** from 160 m no more than half of what one sees may be wood, until crowns are drawn. It is told by the record's own law before the ball is summed, so it is an estimate: 0.34 where the made land has 0.43 (501), 0.98 where it has 0.90 (3010). By it 502 has 0.99 and would be refused today, 503 has 0.26.
 
 ## For the keeper of the line: three things found in made hours
-None comes from this lane's files, and none was mended here.
+None comes from this lane's files. The first is mended, the others are not.
 
 **1. The ruled edge in 3010** (`bench-10-3010-3000.png`, `page-10-3010-ruled-edge.png`). Needle wood ends at broad wood in a straight upright line some 18 km long.
 - **Where:** square `4/4/37/62`, columns 60 to 63, rows 0 to 47; beside it `5/4/149/248`, columns 116 to 127, and `5/4/150/248`.
 - **It is no rim.** Neighbours agree there to the last number: of 1,035 rims at levels 2 to 7 not one differs, neither in shares nor in what is drawn.
 - **What it is:** the share of needle in the wood glides, 0.38 at column 60, 0.57 at 62, 0.76 at 64, 0.95 at 68, over 3 km. But a sample is drawn as wholly one or the other: `cover`'s bit 128 is set where needle is as much as broad (`record.cjs`, `needle >= broad`). So the dark begins at once: in 0 of 48 rows at column 60, in 44 at column 62.
 - **Why it is straight:** it follows the foot of a slope that rises 330 m a sample of level 2 (squares `2/4/2/3`, columns 42 to 47, rows 110 to 116), and there one sample of 6 km says 0.19 needle and the next but one 1.0.
-- **What would cure it:** let the bit follow the share (as many samples dark as there is needle, by a dice of the place), or draw the mix as a mix.
+- **Cured (`grown/stands.ts`, asked by the page's record and by the bench alike), so the keeper finds it in the line:**
+  - Needle or broad goes by the place's own warmth, evenly from 8 to 12 degrees, in every climate zone, torn by the record's own patches. On the shady side needle climbs two degrees lower down (`leads.ts`).
+  - Where both grow, a sample is needle as often as the share says, by a dice of the place: stands of 4 km, 1 km and 250 m, each size told by the levels that can hold it. Counted at six levels: right to 1.3 in 100.
+  - Before and after: `bench-10-3010-3000.png`, `bench-10-3010-3000-woods.png`.
 
 **2. A bank that comes up at once in 520.** Beside a river 125 m wide METRE lays the ground level (781 m) and cuts the bank upright (up to 806 m within a few metres), square `8/1/64861/27082`. The square above, `7/1/16215/6770`, slopes evenly from 782 to 809 there. So the ground sinks by 11 m on the whole, 30 at the most, as the finest level comes in. The rims of the fine squares meet to the last bit.
 
