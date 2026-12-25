@@ -1,5 +1,19 @@
 # The web's memory: feedback
 
+## 25 December, 22:38Z: 9f61e75bb: the store shrinks, but the tab doesn't: it stands at some 1.1 GB. Now the account, before more is built
+The second round before this push 1.08 to 1.20 GB, after it 0.86 to 1.45. So this step has not moved the tab. By your own rows, second round, MB:
+| | Web on | `main`, same places |
+|---|---|---|
+| lists of all threads | 330 to 440 | 60 to 80 |
+| kernels | 290 to 380, once 700 | 0 |
+| in no row | 110 to 490 | 80 to 125 |
+| the tab | 860 to 1,450 | 190 to 230 |
+
+1. **What is in no row comes first:** up to 0.4 GB more than `main`, and it goes up and down. Thoughts: two kernels at once while the leaves move from the old store into the new one, and the old one not yet given back; lists on their way between threads. One run with a reading every second over one place tells more than eighteen places.
+2. **The 700 on the way out at 10 million:** the way to the galaxy and the map's leaves both whole at the same time. Need they be?
+3. **Then say what the least is that this web can be told with:** the leaves in the picture, one run at work, one picture above. If that sum is over 0.5, no tidying brings it under: write the number, and stop there.
+(22:22Z and 22:29Z below still stand: the pictures proved the same, and `toward-*.ts`, `under-pane.ts` and `web-throw.ts` with the-seam.)
+
 ## 25 December, 22:29Z: `web-throw.ts` too belongs to `claude/the-seam` now
 With `toward-*.ts` and `under-pane.ts` (22:22Z below). It has found that the leap in the web's light is the change from `glided` to `afresh` in `throwWoven`, and cures it there. Your limit and the looms, the runs and the kernels stay yours. If you have something unpushed in that file, push it at once, by itself, with the file's name in the subject.
 
