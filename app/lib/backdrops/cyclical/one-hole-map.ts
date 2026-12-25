@@ -682,22 +682,60 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
       });
       continue;
     }
+    if (laidAgain(cycle, ask, one)) {
+      layAll(pixels, ask, one);
+      continue;
+    }
     DOTS.n = 0;
     Object.assign(CLIP, ask.ws === 0 && ask.hs === 0 ? { w, h } : { w: 0, h: 0 });
     const later = ready === null ? null : ready(one.id);
     if (later !== null) inkLater(ask, later);
     else for (const ring of one.rings) ringOf(cycle, ask, ring);
     CLIP.w = 0;
-    const { x, y, r } = one.discs[0];
-    // (As far as anything of it reaches: its beams, and what is falling to it.)
-    let reach = r * 9;
-    for (let n = 0; n < DOTS.n; n += 1) reach = Math.max(reach, Math.abs(DOTS.x[n] - x) + 1, Math.abs(DOTS.y[n] - y) + 1);
-    eachWay(x, y, reach, ask, (dx, dy) => {
-      layDots(pixels, w, h, ask.ground, false, 1, dx, dy);
-      layDiscs(pixels, w, h, dx === 0 && dy === 0 ? one.discs : one.discs.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy })), one.neck);
-      layDots(pixels, w, h, ask.ground, true, 1, dx, dy);
-    });
+    keepTiny(cycle, ask, one);
+    layAll(pixels, ask, one);
   }
+}
+/**
+ * A TINY RING (under `TINY.under` cells of half width: nearly all of them on the resting map) turns by a sixth of a cell from one picture to the next. So each is worked out anew at every `TINY.each`th picture only, a third of them at a time, and laid as it
+ * was in between: never for longer than `TINY.within` seconds, nor on another view.
+ */
+export const TINY = { on: true, under: 3.2, each: 3, within: 0.07 };
+type Tiny = { f: number; view: string; left: number; n: number; x: Float64Array; y: Float64Array; z: Float32Array; light: Float32Array; ink: Uint32Array; who: Int32Array };
+const TINIES = new WeakMap<Cycle, Map<number, Tiny>>();
+const viewOf = (ask: HolesAsk): string => `${ask.w} ${ask.h} ${ask.s} ${ask.ws} ${ask.cell(0, 0).x} ${ask.cell(0, 0).y} ${ask.ground}`;
+const isTiny = (ask: HolesAsk, one: Shown): boolean => TINY.on && ask.flat === null && ask.near !== true && one.rings.length === 1 && one.discs[0].r < TINY.under && one.rings[0].hole.pull == null;
+function laidAgain(cycle: Cycle, ask: HolesAsk, one: Shown): boolean {
+  if (!isTiny(ask, one)) return false;
+  const kept = TINIES.get(cycle)?.get(one.id);
+  const since = kept === undefined ? -1 : (ask.f - kept.f) * ask.minutes * 60;
+  if (kept === undefined || kept.left <= 0 || !(since >= 0 && since < TINY.within) || kept.view !== viewOf(ask)) return false;
+  kept.left -= 1;
+  DOTS.n = kept.n;
+  for (const list of ['x', 'y', 'z', 'light', 'ink', 'who'] as const) DOTS[list].set(kept[list]);
+  return true;
+}
+function keepTiny(cycle: Cycle, ask: HolesAsk, one: Shown): void {
+  if (!isTiny(ask, one)) return;
+  let all = TINIES.get(cycle);
+  if (all === undefined) TINIES.set(cycle, (all = new Map()));
+  // (Not all of them at one picture: the first time each waits by its number.)
+  const left = all.has(one.id) ? TINY.each - 1 : one.id % TINY.each;
+  const { n } = DOTS;
+  all.set(one.id, { f: ask.f, view: viewOf(ask), left, n, x: DOTS.x.slice(0, n), y: DOTS.y.slice(0, n), z: DOTS.z.slice(0, n), light: DOTS.light.slice(0, n), ink: DOTS.ink.slice(0, n), who: DOTS.who.slice(0, n) });
+}
+/** What is in `DOTS`, the hole's disc between: at every copy that shows. */
+function layAll(pixels: Uint32Array, ask: HolesAsk, one: Shown): void {
+  const { w, h } = ask;
+  const { x, y, r } = one.discs[0];
+  // (As far as anything of it reaches: its beams, and what is falling to it.)
+  let reach = r * 9;
+  for (let n = 0; n < DOTS.n; n += 1) reach = Math.max(reach, Math.abs(DOTS.x[n] - x) + 1, Math.abs(DOTS.y[n] - y) + 1);
+  eachWay(x, y, reach, ask, (dx, dy) => {
+    layDots(pixels, w, h, ask.ground, false, 1, dx, dy);
+    layDiscs(pixels, w, h, dx === 0 && dy === 0 ? one.discs : one.discs.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy })), one.neck);
+    layDots(pixels, w, h, ask.ground, true, 1, dx, dy);
+  });
 }
 
 /** Which body hole `k` is of now, and where that stands: for what is pointed at. */

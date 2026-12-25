@@ -48,12 +48,12 @@ export const smallness = (r: number): number => soft((SMALL.none - r) / (SMALL.n
 /** How many of its stars go by their piece in a ring round a hole `r` cells half wide. */
 export const shareAt = (r: number): number => PIECES.share + (SMALL.share - PIECES.share) * smallness(r);
 /**
- * How many stars a ring has room for, counting those already gone: `cells` for its half width squared, seen from above, `all` at most, the first where dozens of rings are on the picture, the second near by (`near`, 0 to 1); by `strokes` fewer where each is a stroke, and `always` so many, or the smallest would have gaps.
+ * How many stars a ring has room for, counting those already gone: `cells` for its half width squared, seen from above, `all` at most, the first where dozens of rings are on the picture, the second near by (`near`, 0 to 1); by `strokes` fewer where each is a stroke, and `always` so many, or the small ones would have gaps (under three cells of half width fewer again: there is no more room).
  */
 export const FULL = { cells: [12, 24], all: [3000, 4400], strokes: 0.45, always: 100 };
 export function roomIn(r: number, plane: { ax: number; ay: number; bx: number; by: number }, near = 1): number {
   const across = r * roomAt(r);
-  return FULL.always + Math.min(FULL.all[0] + (FULL.all[1] - FULL.all[0]) * near, (FULL.cells[0] + (FULL.cells[1] - FULL.cells[0]) * near) * across * across * Math.abs(plane.ax * plane.by - plane.ay * plane.bx)) * (1 - FULL.strokes * smallness(r));
+  return FULL.always * Math.min(1, r / SMALL.full) + Math.min(FULL.all[0] + (FULL.all[1] - FULL.all[0]) * near, (FULL.cells[0] + (FULL.cells[1] - FULL.cells[0]) * near) * across * across * Math.abs(plane.ax * plane.by - plane.ay * plane.bx)) * (1 - FULL.strokes * smallness(r));
 }
 /** How many stars a galaxy has, against the mean. */
 export function weightOf(id: number): number {
@@ -729,8 +729,8 @@ export function bendCells(pixels: Uint32Array, w: number, h: number, cx: number,
   bendOne(w, h, cx, cy, ring, thins);
   bendAll(pixels, w, h);
 }
-/** How far off each cell of the picture has its light from, of all holes together (`wayAt`: added up), in the rows from `top` to `foot` and the columns from `left` to `right`. */
-const SUMS = { of: new Int32Array(0), top: 0, foot: 0, left: 0, right: 0 };
+/** How far off each cell of the picture has its light from, of all holes together (`wayAt`: added up); and the box each hole's bend is in, four numbers each (columns from and to, rows from and to). */
+const SUMS = { of: new Int32Array(0), boxes: [] as number[] };
 /**
  * One more hole that bends: how far it moves each cell is added to what the others do (so light goes by several holes in one plane), and `bendAll` then looks
  * each cell up once, however many holes there are.
@@ -749,8 +749,7 @@ export function bendOne(w: number, h: number, cx: number, cy: number, ring: numb
   const [b0, b1] = [Math.max(0, my - half), Math.min(h, my + half + 1)];
   if (a0 >= a1 || b0 >= b1) return;
   if (SUMS.of.length < w * h) SUMS.of = new Int32Array(w * h);
-  if (SUMS.foot === SUMS.top) Object.assign(SUMS, { top: b0, foot: b1, left: a0, right: a1 });
-  else Object.assign(SUMS, { top: Math.min(SUMS.top, b0), foot: Math.max(SUMS.foot, b1), left: Math.min(SUMS.left, a0), right: Math.max(SUMS.right, a1) });
+  SUMS.boxes.push(a0, a1, b0, b1);
   const sums = SUMS.of;
   for (let y = b0; y < b1; y += 1) {
     let j = (y - my + half) * wide + a0 - mx + half;
@@ -760,11 +759,12 @@ export function bendOne(w: number, h: number, cx: number, cy: number, ring: numb
   }
 }
 export function bendAll(pixels: Uint32Array, w: number, h: number): void {
-  const { of: sums, top, foot, left, right } = SUMS;
-  if (foot === top) return;
+  const { of: sums, boxes } = SUMS;
+  if (boxes.length === 0) return;
   if (sky.length < w * h) sky = new Uint32Array(w * h);
   sky.set(pixels.subarray(0, w * h));
-  for (let y = top; y < foot; y += 1) for (let x = left, i = y * w + left; x < right; x += 1, i += 1) {
+  // (Box by box: a cell that is in two is looked up the first time, and has no way left the second.)
+  for (let k = 0; k < boxes.length; k += 4) for (let y = boxes[k + 2]; y < boxes[k + 3]; y += 1) for (let x = boxes[k], i = y * w + x; x < boxes[k + 1]; x += 1, i += 1) {
     const v = sums[i];
     if (v === 0) continue;
     sums[i] = 0;
@@ -775,7 +775,7 @@ export function bendAll(pixels: Uint32Array, w: number, h: number): void {
     const sy = y + down;
     pixels[i] = up !== down || sx < 0 || sx >= w || sy < 0 || sy >= h ? 0 : sky[sy * w + sx];
   }
-  SUMS.foot = SUMS.top;
+  boxes.length = 0;
 }
 /** (Over what any sum of ways comes to: that cell has its light from nowhere, by one hole at the least.) */
 const NOTHING = 0x10000000;

@@ -9,6 +9,8 @@
  *   LETS GO: what a hole bends comes back to its place over more than a second as the dark takes the hole, never at once;
  *   NECK: where a hole goes in the dark swells out round, with no ruled piece (no more than 30 rows one above the other at 49:36, resting);
  *   NO NAME: while the map is drawn out no name comes up by itself;
+ *   AT REST: the tiny rings of the resting map, worked out every third picture, are never behind by more than what moves in two pictures, and on another view they are its own at once;
+ *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole-dark.cjs
  */
@@ -27,9 +29,11 @@ const PLANTS = {
   'the bend by nearness': ['mass-holes.ts', 'const bend = 1 - soft((since + LETS_GO.before) / (LETS_GO.before + LETS_GO.after));', 'const bend = 1 - 0.8 * near;', /LETS GO/],
   'the neck cut off': ['mass-draw.ts', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells)', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1)', /NECK/],
   'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;', '', /NO NAME/],
+  'tiny rings that stand still': ['one-hole-map.ts', 'each: 3, within: 0.07', 'each: 40, within: 9', /AT REST/],
+  'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'AT REST', 'BOXES', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -262,6 +266,46 @@ claim('NO NAME: none comes up by itself in the ending', () => {
     pictures += 1;
   }
   return `${pictures} pictures round 49:11, where one flashed up`;
+});
+
+/** Two skies of the live map or the ending side by side, `change` made to the second one's engine; `each` gets both pictures, one after another, 60 a second. */
+function besides(m, z, mass, change, pictures, each) {
+  const sides = [null, change].map((edit) => {
+    const own = engine(edit ?? ((file, source) => (plant !== undefined && file.replace(/\\/g, '/').endsWith(`cyclical/${plant[0]}`) ? source.split(plant[1]).join(plant[2]) : source)));
+    own.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
+    own.lib('cyclical/drawing-in.ts').MASS.on = mass;
+    own.lib('cyclical/one-hole.ts').ONE_HOLE.on = true;
+    const [w, h] = [480, 270];
+    const env = { w, h, pointer: null, solids: [], random: random(7), ground: own.lib('theme.ts').themeGround('signal', true) };
+    const values = own.values({ minutes: 10 });
+    const px = new Uint32Array(w * h);
+    own.clock.now = own.moment(N, m / 60, 10);
+    const state = own.V.surveyEngine.init(env, values);
+    const look = (to) => { const { root } = state.cosmos; root.cam = { x: 0.5, y: 0.25, z: to, lift: 0 }; root.camTo = { ...root.cam }; root.roamed = true; };
+    look(z);
+    return { px, look, go: () => { own.clock.now += 1000 / 60; own.V.surveyEngine.step(state, values, env); px.fill(0); own.V.surveyEngine.render(state, values, px, own.palette, env); } };
+  });
+  for (let k = 0; k < pictures; k += 1) { for (const side of sides) side.go(); each(sides[0], sides[1], k); }
+}
+const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
+claim('AT REST: tiny rings keep up', () => {
+  let [most, moves, was] = [0, 0, null];
+  besides(33, 0.36, false, (file, source) => (/one-hole-map\.ts$/.test(file) ? source.replace('export const TINY = { on: true', 'export const TINY = { on: false') : source), 40, (kept, own, k) => {
+    if (k === 30) { kept.look(0.4); own.look(0.4); }
+    if (k === 31) assert.equal(apart(kept.px, own.px), 0, 'on another view they are not its own');
+    if (k < 5 || k > 29) { was = own.px.slice(); return; }
+    moves = Math.max(moves, apart(was, own.px));
+    was = own.px.slice();
+    most = Math.max(most, apart(kept.px, own.px));
+  });
+  assert.ok(most > 0 && most < 1300 && most < moves, `${most} cells of 129,600 are behind, where ${moves} change from one picture to the next`);
+  return `at the most ${most} cells of 129,600 are another than without it; ${moves} change from one picture to the next in any case`;
+});
+
+claim('BOXES: the same picture', () => {
+  let cells = 0;
+  for (const [m, z, mass] of [[33, 0.36, false], [33, 3, false], [46, 0.34, true]]) besides(m, z, mass, (file, source) => (/one-hole\.ts$/.test(file) ? source.replace('if (boxes.length === 0) return;', 'if (boxes.length === 0) return;\n  boxes.splice(0, boxes.length, 0, w, 0, h);') : source), 3, (a, b) => { assert.equal(apart(a.px, b.px), 0, `${clock(m)}: ${apart(a.px, b.px)} cells differ`); cells += a.px.length; });
+  return `${cells} cells alike`;
 });
 
 claim('BLOCK: the same date at every depth', () => {
