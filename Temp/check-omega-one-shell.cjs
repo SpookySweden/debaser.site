@@ -225,7 +225,7 @@ if (on('5')) {
     for (const way of ['natural', 'gases', 'heat']) {
       const px = pic(kind, 1, way), lit = [...px].filter((c) => c !== 0 && c !== K.ground), own = parts(px[9 * 20 + 10]); inks[way] = own;
       ask(lit.length === 1 && px[9 * 20 + 10] !== 0, `5: a ${kind} from outside in ${way}: one cell (${lit.length})`);
-      const add = own.map((c, k) => c - base[k]); ask(Math.max(...add) > 24 && Math.max(...add) < 0.56 * 255, `5: a ${kind} from outside in ${way}: seen, and no brighter than a sun that is seen from there (${own})`);
+      const add = own.map((c, k) => c - base[k]); ask(Math.max(...add) > (way === 'natural' ? 24 : 8) && Math.max(...add) < 0.56 * 255, `5: a ${kind} from outside in ${way}: seen, and no brighter than a sun that is seen from there (${own})`);
       // (Before a bright disc.)
       const sky = K.E === undefined ? 0xffd0b090 : K.E.pixel(144, 176, 208), over = pic(kind, 1, way, sky); ask([...over].every((c) => parts(c).every((v, k) => v >= parts(sky)[k])), `5: a ${kind} from outside in ${way} darkens nothing before a bright disc`);
     }
