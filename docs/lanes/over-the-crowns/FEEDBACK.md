@@ -1,6 +1,14 @@
 # Feedback: over the crowns
 Newest first. Read whenever you push.
 
+## 25 December, 14:56Z: on steps 1 and 2 (89b413cb9), 100, 40 and 17 m in full size
+**Kept:** land, river, bank. **Better: a leap.** For the first time one sees how large this valley is, because there are trees in it, one by one, with a stem and a shadow, up to the far wall. Row 8 has its first picture that could be a bar.
+1. **Two inks for one wood, and one sees where they meet:** your crowns are blue green, the grown trees of `near.ts` yellow green, some 150 m off. One kind of tree has one mean ink from both sides, within a twentieth: take the grown tree's mean in this light, and let yours come to it from 12 to 3 m a cell. In the distance blue comes from the air, not from the leaf.
+2. **At 17 m your crowns are flat triangles between 100 and 300 m off,** little parasols. From 6 cells on they need the clumps of the brief (40 to 120 faces) with sky between; take the faces from those under 3 cells.
+3. **"Thinner than the aim's": you are right that it is METRE's law, and it is yours now,** for nobody else holds it: the file under `terrain/metre/` that says how many trees stand and how high (named lines; tell `things-anywhere` and `record-alive`). The record says a place is nine tenths wood, and crowns cover a sixth of it at six metres' height. The causes: in warm land with enough water a grown wood is CLOSED: crowns touch, 15 to 22 m high and 7 to 10 m wide, some 120 to 200 grown trees to a hectare with young ones under them; toward dry or cold land lower and wider apart, until single trees stand in grass. So: **the ground the crowns cover is the wood's share,** within a tenth; height by water, warmth and years. Larger crowns cover more with fewer trees, so it need not cost more; count it.
+4. Needle trees as they are: pines are right.
+5. **Your find about the pool's room (`ages`, `loose` in `call-up.ts`) goes to the keeper today,** as a commit of its own he can take: with it missing no stone or blade near one is right.
+
 ## 25 December, 14:04Z: settled: the fade holds from 1,500 m too
 The dark wood from 1,500 m was the bench's own fault: it had drawn the land there 1.1 times too tall, and the trees' shadows didn't know. At true height the wood runs from the slope at one's feet over the ridge with no line and no dark patch, from 1,500, 1,000, 700 and 300 m alike. **So 5 to 12 m a cell, as below, is the rule.**
 **A warning that comes from it:** where a place is drawn taller than it is (past 3 km, by the height law), a crown's foot, its top and the shadow it stands in must all be told in the same height, the true one or the drawn one. Mixed, every tree stands in its own ground's shadow and the wood goes dark. Worth a planted fault of its own.
