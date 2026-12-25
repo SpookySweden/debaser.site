@@ -51,38 +51,58 @@ const BIN = 0.18;
 /** So faint a light under its suns is none (a share of all there is). */
 const FAINT = 0.008;
 const corner = new Float64Array(3);
+/** Where a sky's grains fall on a picture, for as long as the view doesn't turn (they are infinitely far off: moving changes nothing): by cell, then how bright, how hot, how wide the eye must be open; those an eye sees first in each part before the rest. */
+export type Fallen = { w: number; h: number; view: Float64Array; many: number; cells: Uint32Array; told: Float32Array };
+const FALLEN = new WeakMap<Pick<Sky, 'grains'>, Fallen>();
+export function fallenOf(sky: Pick<Sky, 'grains'>, w: number, h: number, camera: Camera): Fallen {
+  const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera, view = [fx, fy, fz, rx, ry, rz, ux, uy, uz, focal];
+  let kept = FALLEN.get(sky);
+  if (kept !== undefined && kept.w === w && kept.h === h && view.every((v, n) => v === (kept as Fallen).view[n])) return kept;
+  if (kept === undefined) {
+    const all = sky.grains.reduce((n, one) => n + one.length / 6, 0);
+    FALLEN.set(sky, (kept = { w, h, view: new Float64Array(10), many: 0, cells: new Uint32Array(all), told: new Float32Array(all * 3) }));
+  }
+  Object.assign(kept, { w, h });
+  kept.view.set(view);
+  const { cells, told } = kept, side = w / 2 / focal, tall = h / 2 / focal, wideEnough = Math.cos(Math.atan(Math.hypot(w, h) / 2 / focal) + 0.16);
+  let many = 0;
+  for (let bin = 0; bin < sky.grains.length; bin += 1) {
+    const lit = sky.grains[bin];
+    if (lit.length === 0) continue;
+    binWay(bin, corner);
+    const ahead = corner[0] * fx + corner[1] * fy + corner[2] * fz;
+    if (ahead < wideEnough) continue;
+    // (Wholly past one side of the picture, or past its top or foot.)
+    if (Math.abs(corner[0] * rx + corner[1] * ry + corner[2] * rz) - side * ahead > BIN * Math.sqrt(1 + side * side) || Math.abs(corner[0] * ux + corner[1] * uy + corner[2] * uz) - tall * ahead > BIN * Math.sqrt(1 + tall * tall)) continue;
+    for (let i = 0; i < lit.length; i += 6) {
+      const x = lit[i], y = lit[i + 1], z = lit[i + 2], depth = x * fx + y * fy + z * fz;
+      if (depth < 0.2) continue;
+      const by = focal / depth, sx = (w / 2 + (x * rx + y * ry + z * rz) * by) | 0, sy = (h / 2 - (x * ux + y * uy + z * uz) * by) | 0;
+      if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+      cells[many] = sy * w + sx;
+      told[many * 3] = lit[i + 3];
+      told[many * 3 + 1] = lit[i + 4];
+      told[many * 3 + 2] = lit[i + 5];
+      many += 1;
+    }
+  }
+  kept.many = many;
+  return kept;
+}
 /** The band's grains, each its own cell, on empty sky and through thin gas (never on a world: `kept`). */
 export function bandGrains(pixels: Uint32Array, w: number, h: number, band: Band, sky: Sky, camera: Camera, share: number, old: number, young: number, kept: Uint8Array | null, hidden: Int32Array | null, mark: number): void {
   if (share <= 0) return;
-  const open = band.open;
-  const wideEnough = Math.cos(Math.atan(Math.hypot(w, h) / 2 / camera.focal) + 0.16);
-  const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
-  const side = w / 2 / focal, tall = h / 2 / focal;
+  const { open } = band, { many, cells, told } = fallenOf(sky, w, h, camera);
   const or = old & 255, og = (old >>> 8) & 255, ob = (old >>> 16) & 255, yr = young & 255, yg = (young >>> 8) & 255, yb = (young >>> 16) & 255;
-  for (let bin = 0; bin < sky.grains.length; bin += 1) {
-   const lit = sky.grains[bin];
-   if (lit.length === 0) continue;
-   binWay(bin, corner);
-   const ahead = corner[0] * fx + corner[1] * fy + corner[2] * fz;
-   if (ahead < wideEnough) continue;
-   // (Wholly past one side of the picture, or past its top or foot.)
-   if (Math.abs(corner[0] * rx + corner[1] * ry + corner[2] * rz) - side * ahead > BIN * Math.sqrt(1 + side * side) || Math.abs(corner[0] * ux + corner[1] * uy + corner[2] * uz) - tall * ahead > BIN * Math.sqrt(1 + tall * tall)) continue;
-   for (let i = 0; i < lit.length; i += 6) {
-    // (They lie by how wide open an eye they need: the rest are not lit yet to this one; and it comes up, not on, as the eye opens.)
-    const up = (open - lit[i + 5]) * 6;
-    if (up <= 0) break;
-    const x = lit[i], y = lit[i + 1], z = lit[i + 2];
-    const depth = x * fx + y * fy + z * fz;
-    if (depth < 0.2) continue;
-    const by = focal / depth;
-    const sx = (w / 2 + (x * rx + y * ry + z * rz) * by) | 0, sy = (h / 2 - (x * ux + y * uy + z * uz) * by) | 0;
-    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
-    const at = sy * w + sx, was = pixels[at];
+  for (let k = 0, i = 0; k < many; k += 1, i += 3) {
+    // (Not lit yet to an eye no wider open than this; and it comes up, not on, as the eye opens.)
+    const up = (open - told[i + 2]) * 6;
+    if (up <= 0) continue;
+    const at = cells[k], was = pixels[at];
     if ((was & 0x808080) !== 0 || (kept !== null && kept[at] === 1) || (hidden !== null && (hidden[at] & mark) !== 0)) continue;
-    const light = lit[i + 3] * share * (up < 1 ? up : 1), hot = lit[i + 4];
+    const light = told[i] * share * (up < 1 ? up : 1), hot = told[i + 1];
     const r = Math.max(was & 255, light * (or + (yr - or) * hot)), g = Math.max((was >>> 8) & 255, light * (og + (yg - og) * hot)), b = Math.max((was >>> 16) & 255, light * (ob + (yb - ob) * hot));
     pixels[at] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
-   }
   }
 }
 /** The middle of a part of the sky (64 to a face). */
@@ -198,7 +218,7 @@ const DIM_HEART = 14;
 /** ...and its crowd: so many suns for good, thickest at the middle (they carry a heart's light; the glow between them is only what is too small to tell apart). In the galaxy's one, five numbers each. */
 const CROWD = 7000;
 /** A sun's own numbers, the same everywhere: 0 to 1. */
-const dealt = (n: number, salt: number): number => {
+export const dealt = (n: number, salt: number): number => {
   let h = Math.imul(n + 1, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39);

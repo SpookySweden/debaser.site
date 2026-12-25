@@ -11,16 +11,18 @@ const CLAIMS = {
   2: ['by the wheel no roll brings the world nearer by more than 1.61', [`${SP}hands-picks.ts`, 'if (ways && pointer !== null && picked >= 0', 'if (false && pointer !== null && picked >= 0']],
   3: ['rolled in and out again: the same zoom to a thousandth, the same sun followed', [`${SP}hands-picks.ts`, 'visit.way?.sun ?? sun.shown * outBy', 'sun.shown * outBy']],
   4: ['on a click the world never grows by more than a third in a tenth of a second, nor does the flight pass by its sun', [`${SP}step-visit.ts`, "nearly('way') && !state.rushing) flyToWorld", 'false) flyToWorld']],
-  5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa < 0) { softness(Math.max(0, near), 1); light = along(dx, dy, dz, near, b, begin, half) + along(dx, dy, dz, near, b, half, end); }', '']],
+  5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa >= 0) continue;', 'continue;']],
   6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "nearly('colour') ? ownInk(state, k, p, far) : far", 'far']],
   7: ['black stays black: out in the gulf, 60 degrees off the galaxy\'s plane, 95 of 100 cells are 0 but for the stars', [`${SP}sky-band.ts`, 'if (seen < 0.35) continue;', '', 'lit = Math.max(0, most * full * full - FAINT);', 'lit = most * 0.5;']],
-  8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'sheet, share * shines, kept', 'sheet, share, kept', 'ink, share * shines, kept', 'ink, share, kept']],
+  8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'coarse : sheet, share * shines, kept', 'coarse : sheet, share, kept', 'ink, share * shines, kept', 'ink, share, kept']],
   9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '** OWN * outs * blackThere(near)', '** OWN', '* outs * (v === round', '* (v === round', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
   10: ['from one sun to another the band\'s light never falls under two thirds of what it was', [`${SP}sky-band.ts`, 'Object.assign(band, { field, x, y, z, work: null });', 'Object.assign(band, { field, x, y, z, work: null, now: null, shown: 0 });']],
   11: ['the band is there: rolled in at a hand\'s pace it is whole before the third roll of the gulf, and holds three times the light there was', [`${SP}band-helper.ts`, 'if (failed || (bandThread.start === null', 'if (true || (bandThread.start === null']],
   12: ['the dust has no holes in it: seen low, no row of dark beads runs along its band', [`${SP}system-dust.ts`, 'const STEEP = 16;', 'const STEEP = 0;', 'n < 3; n += 1', 'n < 1; n += 1']],
   15: ['no dark roll: from among the arms into the gulf no roll has less than seven tenths of the light of the darker end, the sun one goes to keeps seven tenths of its own, and a quarter of the band and more is there before the gulf begins', [`${SP}sky-band.ts`, 'export const seamAt = (off: number): number => ', 'export const seamAt = (off: number): number => 0 * ']],
   16: ['a hand rolling at the sun ahead, some cells off its middle, is not carried off to another; one pointing right at another, clear of it, goes there', ['cyclical/road.ts', '  if (keepsSun(galaxy, visit, values, x, y)) return;', '']],
+  14: ['down to a world and up again by the wheel it stays day: no more than 3 rolls of 100 by night, and time does not jump where the ground\'s camera takes over', [`${SP}step-ground.ts`, "return nearly('way') ? Math.max(", 'return false ? Math.max(', "nearly('way') ? KEEP_CALM", 'false ? KEEP_CALM']],
+  13: ['in the dust the sky off its plane is black, no haze all over; along the plane its band stands, and an eye that was shut opens to it', [`${SP}system-dust.ts`, 'const LEAST = { out: 0, within: 0.85 };', 'const LEAST = { out: 0, within: 0 };']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -98,6 +100,11 @@ function one(c, planted) {
     let lit = 0; for (const v of sheet.r) if (v > bright * 0.15) lit += 1;
     say(bright > 10 && step / bright < 0.1 && lit / sheet.r.length > 0.1, `the largest step between neighbours, two cells apart, on four circles: ${(100 * step / bright).toFixed(1)} of 100 of its brightest; ${(100 * lit / sheet.r.length).toFixed(0)} of 100 of the picture has dust in it`);
   }
+  if (c === '14') {
+    // Four quick worlds, where it was night most often (a fifth of the rolls before the mend): `near-ways/night.cjs`.
+    const a = require('./near-ways/night.cjs').nights('middle', { many: 4, first: 63, plant, say: () => {} });
+    say(a.worlds === 4 && a.rolls > 250 && a.night <= a.rolls * 0.03 && a.jump < 0.01 && a.slide < 5, `${a.worlds} worlds (${a.arrived} come to by night): ${a.night} of ${a.rolls} rolls by night; time's pace ${(100 * a.jump).toFixed(2)}% in a step at the hand-over; the ground slides by ${a.slide.toFixed(1)} heights a second at the most`);
+  }
   /** At this case's sun, looking along the galaxy's plane past its heart, so far out in its gulf. */
   const inGulf = (T, zoom, pitch = -0.05, rest = 150) => { const { g, who } = T; T.atSun(who.sun); const s = g.systems[who.sun]; Object.assign(g.visit, { yaw: Math.atan2(-s.x, -s.z), pitch, zoom, shown: zoom }); T.go(rest, 1); };
   const most = (q) => Math.max(q & 255, (q >>> 8) & 255, (q >>> 16) & 255);
@@ -117,6 +124,22 @@ function one(c, planted) {
       }
     }
     say(holes === 0, `${holes} holes in ${looked} places${worst}`);
+  }
+  if (c === '13') {
+    // In the middle case's dust, a little over its plane, at three places: straight up from the plane, and along it with the sun to one side; the eye shut at first, then two seconds and more to open.
+    const T = stand('middle', small), Du = T.K.at('starfieldplus/system-dust'), U = T.K.at('starfieldplus/universe'), system = T.g.systems[T.who.sun], n = planeOf(system.planets[T.who.planet]), w = 600, h = 324, told = [];
+    const l = Math.hypot(n[2], n[0]) || 1, a = [n[2] / l, 0, -n[0] / l], b = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]]; let haze = 0, band = Infinity;
+    for (const out of [0.2, 0.35, 0.6]) for (const way of ['up', 'along']) {
+      const dust = Du.newDust(), camera = U.newCamera(), d = way === 'up' ? n : b; camera.focal = 330; let sheet = null, s = [0, 0, 0];
+      const look = () => { const fine = Du.faintSheet(null, w, h), coarse = Du.faintSheet(null, w, h, 8); Du.dustInto(fine, coarse, dust, system, 52, camera, w, h, ...s, 0.03, 0xffffffff); sheet = coarse.any ? coarse : fine; };
+      look(); const p = a.map((v, i) => (v + n[i] * 0.02) * dust.far * out); s = p.map((v) => -v); [camera.x, camera.y, camera.z] = p; camera.yaw = Math.atan2(d[0], d[2]); camera.pitch = Math.asin(d[1]); U.aimCamera(camera);
+      dust.open = 1; for (let k = 0; k < 150; k += 1) look();
+      // (Lit: one cell in four has a dot, and more.)
+      const lit = sheet.r.filter((v) => v > 11 / 4).length / sheet.r.length, most = Math.max(...sheet.r);
+      if (way === 'up') haze = Math.max(haze, lit); else band = Math.min(band, most);
+      told.push(`${out} ${way}: ${(100 * lit).toFixed(0)} of 100 lit, ${(most / 11).toFixed(1)} steps`);
+    }
+    say(haze < 0.35 && band > 11 * 2, told.join('; '));
   }
   if (c === '7') {
     const T = stand('middle', small); inGulf(T, 60, -Math.PI / 3);
