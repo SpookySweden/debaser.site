@@ -81,7 +81,7 @@ export function drawLast(f: DrawBodies): void {
     let kept = NEAR.get(state);
     if (kept === undefined) NEAR.set(state, (kept = { sheet: null, coarse: null, band: newBand(), dust: newDust() }));
     const goal = state.systems[state.visit.system];
-    bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, goal.x, goal.y, goal.z, still);
+    bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, goal.x, goal.y, goal.z, still, state.age);
     if (isIn > 0) comes = bandComes(kept.band, still);
   }
   bandNow.share = 0;
@@ -98,9 +98,12 @@ export function drawLast(f: DrawBodies): void {
       const sheet = (kept.sheet = faintSheet(kept.sheet, w, h));
       const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
       const old = state.age ?? 0;
+      // (The heart's gold: an old sun's own colour, of the dyes there are; its suns between that and red.)
+      const gold = mix(mix(dye(palette, 'tangerine'), dye(palette, 'vellum'), 0.45), dye(palette, 'daffodil'), 0.22);
+      const warm = mix(gold, sunColour(0.2, 0.2), 0.3);
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
         // (Behind the clouds before it: their dust hides it, as it hides any light.)
-        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), mix(sunColour(0.3, 0.2), white, 0.35), mix(sunColour(0.8, 0.7), white, 0.35), mix(mix(dye(palette, 'tangerine'), dye(palette, 'vellum'), 0.45), dye(palette, 'daffodil'), 0.22));
+        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), warm, mix(sunColour(0.95, 0.7), white, 0.25), gold);
         spreadFaint(coarse, sheet);
         layFaint(pixels, w, h, sheet, airy, isKept, dustStands(w, h));
         faintSheet(sheet, w, h);
@@ -125,7 +128,7 @@ export function drawLast(f: DrawBodies): void {
       }
       spreadFaint(coarse, sheet);
       layFaint(pixels, w, h, sheet, airy, isKept);
-      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * comes * isIn * airy * (1 - 0.12 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), isKept, dustStands(w, h));
+      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * comes * isIn * airy * (1 - 0.12 * old), mix(warm, white, 0.25), mix(sunColour(0.95, 0.7), white, 0.25), isKept, dustStands(w, h));
     }
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);

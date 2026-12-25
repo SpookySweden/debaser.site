@@ -189,7 +189,9 @@ function threadsAt(folds: Uint8Array, x: number, y: number, z: number, t: number
 }
 const line = new Float64Array(3);
 /** Some more of the table, for a camera at (x, y, z) of the galaxy; begun again when it has gone a fiftieth of the radius. `all`: the whole of it now. */
-export function bandStep(band: Band, field: SkyField, radius: number, x: number, y: number, z: number, all: boolean): void {
+export function bandStep(band: Band, field: SkyField, radius: number, x: number, y: number, z: number, all: boolean, age = 0): void {
+  // (An old galaxy's dust is mostly gone into its suns: a third of it stands before its heart still, as it does in the way down to here.)
+  const hides = LINE.hides * (1 - 0.72 * smooth(0.45, 0.95, age));
   // (Its dust lies as stirred gas does: the block is made first, a slice a picture.)
   if (band.folds === null) {
     const making = (band.making ??= foldsBySlices());
@@ -216,15 +218,15 @@ export function bandStep(band: Band, field: SkyField, radius: number, x: number,
       young += light * at.young + gas * at.young * step * clear * 0.5;
       if (dust > 0.004) {
         // (Threads with thin gas between: as much on the whole as if it lay evenly.)
-        clear *= Math.exp(-LINE.hides * dust * step * threadsAt(band.folds, px * wide, py * wide, pz * wide, t + step / 2));
+        clear *= Math.exp(-hides * dust * step * threadsAt(band.folds, px * wide, py * wide, pz * wide, t + step / 2));
         dim += dust * step;
       }
       t += step;
       step *= LINE.growth;
     }
     band.old[band.at] = old;
-    band.dim[band.at] = dim * LINE.hides;
-    band.young[band.at] = Math.min(1, young / Math.max(1e-9, old) / 0.4);
+    band.dim[band.at] = dim * hides;
+    band.young[band.at] = Math.min(1, young / Math.max(1e-9, old) / 0.16);
     if (band.at === WAYS - 1) {
       band.eye = Float32Array.from(band.old).sort()[Math.floor(WAYS * 0.985)];
       band.next = 0;
