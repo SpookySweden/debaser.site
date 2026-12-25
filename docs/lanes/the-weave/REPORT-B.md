@@ -1,15 +1,17 @@
 # THE WEAVE, B: the space and the motion
-**To make it again:** `nest.sh` (cloths, long), `pack.py kept/nest kept/three 0` (60, 120), `flight.py`, `stack.py` (leaves), `through.py`.
+**To make it again:** `nest.sh` (cloths, long), `pack.py kept/nest kept/three 0` (60, 120), `stack.py gather` (leaves), `mixed.py film`, `mixed.py through`, `jumps.py`, `drawn.py`; the list: `same.py`, `same.cjs`.
 From 07:49Z on B works on C's cloths (`claude/weave-c` merged): `lists.py`, `glide.py`, `apart.py` in `Temp/WEAVE-B/`. B's own way, threads as lines, is below as it was left.
 
-**Look at, in `Temp/WEAVE-B/stills/`:** `leaves.png`, `through-leaves-and-fan.mp4`, `glide.png`, `film.mp4` and `film-moments.png`. B's older pictures lie in `stills/threads/`.
+**Look at, in `Temp/WEAVE-B/stills/`:** `film.mp4` (20 s: depth 1 to 5, then once round) and `film-moments.png`; `through.mp4` (straight through a cloth: left as it is now, right a fan of three alone); `fan-and-leaves.png`; `leaves.png`, `glide.png`. B's older pictures lie in `stills/threads/`.
 
 ## What isn't right yet
-1. **The leaves (4 below) stand at depth 3 only;** the film still flies through a fan of three planes. How leaves nest from depth to depth is not built.
-2. **The same dot does not end within a cell in two depths** (asked for: 1 in the middle, 3 for nine in ten). In the picture half way: 2 to 7 in the middle, 3 to 12 for nine in ten, more with every depth. The glide turns that into a slow movement, it doesn't take it away.
-3. The light of depth 3 is above its original's by up to a half in the middle tenths, and depth 5 looked at inside the rope is a broad rose ground: more matter than the flat sheet ever had. The inks are C's to set.
-4. In the film's round (depth 4.3) the hollow behind the rope is quite black for a moment: the fan has no cloth there.
-5. The heat leaves out how unlike the speeds in one cell are: only what was lost in meeting counts.
+1. **From depth 4.3 on the rope is rosier and softer than with the fan alone:** the leaves' matter and galaxies lie in it too. At depth 5 inside a rope it is a broad brown ground with few threads. C's inks have not been set to it.
+2. **Depth 4's hollow holds a third less matter than the web's** (0.67); all other sums are within some 14 in 100.
+3. **The same dot does not end within a cell in two depths** (asked for: 1 in the middle, 3 for nine in ten). In the picture half way: 2 to 7 in the middle, 3 to 12 for nine in ten, more with every depth. The glide makes a slow movement of it, it doesn't take it away.
+4. Leaves come in by growing lighter, they don't glide out of anything. Leaves that glide were tried (`packleaves.py`): half way they made a wash.
+5. Too much light in the middle tones at depths 3 and 4 against the originals; galaxies 1,100 to 1,200 against 1,700 at depth 4.
+6. The heat leaves out how unlike the speeds in one cell are: only what was lost in meeting counts.
+7. One place on one rope, one cycle, one minute. Nothing here is on the page.
 
 ## 1. The list is fixed by the web
 A rope's planes are made ONCE, at the depth where it is first gathered, about the place its matter began; each has a name (its angle). A finer depth takes the same planes, a narrower piece of each, on a lattice that holds the coarser one's.
@@ -76,11 +78,34 @@ And light by the square of how thick matter lies, in 16 slices through the layer
 ## 4c. The list in TypeScript (`cloths.ts`), ready for the page
 `ropeOf` (a rope's line and its three ways out of the web's dots), `clothsOf` (all cloths of a depth: name, place, ways, size, gap), `sharesOf` and `thickAt` (what each dot stands for). No sines, no dice. `same.cjs` holds it against the bench: weights to the last digit, places and ways within 7e-8 of a map (a cell at depth 5 is 1e-5). A planted fault (a plane turned a little, another reach) goes red. The weights take some 90 ms, once. It lies in `Temp/` as this is a bench; no page uses it yet, and no second browser was asked.
 
+## 4d. FOR THE RIBBON LANE: what is known of the walls that meet a rope (`ribbon.py`, `walls.py`, `drawn.py`; the coarse web itself, no cloths)
+350 thick places by dice, 70 in each of five webs about two places on one chain of ropes; round knots would be left out, broad places not.
+| | depth 3 | 4 | 5 |
+|---|---|---|---|
+| a cut's core is broader than thick: middle (one in ten, nine in ten) | 1.4 (1.2, 2.2) | 1.7 (1.2, 2.0) | 1.5 (1.2, 2.1) |
+| over 2 times as broad | 14% | 7% | 11% |
+| over 3 times | 3% | 1% | 0% |
+| walls on a ring about it, most often | 2 to 4 | 3 | 2 or 3 |
+| the strongest wall's share of what lies on the ring | 0.33 | 0.38 | 0.35 |
+| the two strongest together | 0.59 | 0.63 | 0.58 |
+
+What follows from it, **measured:**
+- **Ribbons are there, but they are the exception:** about one cut in ten is twice as broad as thick. The flat original could only make ribbons.
+- **A rope is fed by two walls above all:** they bring some six tenths of what lies about it. So planes at 0, 60 and 120 degrees give three walls equal rank where the web has two strong ones and some weak ones.
+- **Whose light:** by the law of matter the far feeders come up: at depth 3 the hollow gets 0.42 of its matter with equal shares and 0.88 to 1.01 by the law. That is true matter, and it is why the feeders are now nearly as bright as the rope. Weights can't mend that; a law of light can. The square of the thickness slice by slice (`lay.c`, `slices`) takes the middle tones down by a tenth to a third and leaves the brightest hundredth as it was (depth 4 from the front: half the cells under 2.0 instead of 2.5, the 99th in 100 at 160 both times).
+
+**Thought, not tested:**
+- Lay the first plane INTO the strongest wall and the next into the second, by the ring, once for the web (never by the view), and look at the rope from the broad side of the first. The weights stay right at any angle (`sharesOf` takes any list).
+- A rope whose two strongest walls lie nearly opposite one another should be the ribbon; where the third is strong, the round bundle.
+
+**Not known:** how it goes with age or with `stick`; whether the core is flatter in finer runs than these; other cycles. Cuts of one rope are not independent of one another, and these webs lie about two places only.
+
 ## 5. The flight (`pack.py`, `lay.c`, `flight.py`)
 Every dot goes from its place in the coarser cloth to its own while one nears by one depth; its galaxies are fixed on the even beginning and go with it. One scale of heat for the whole way.
 **The check found a true pop** (picture 84, where depth 3 takes over from 2: the light jumped by 16 of 255). Cause: the thickness of the layer a dot stands for was counted in its own depth's measure and not in the picture's, four times too much at each hand-over. C's `fall.py` has it right. Now, over each join (`joins.py`), a cell changes by 0.4 to 0.7 of 255; an ordinary step beside it by 5 to 10.
-**The film as it is now** (`jumps.py`, 500 pictures): the whole light goes from 26 to 50 of 255, never by more than 0.9 in one picture; its middle is never empty; at the median 0.8 cells in 100 flash for one picture (single galaxies passing from cell to cell), 2.2 at most. A planted flash is seen. That threads don't swim I have by eye from single pictures side by side, not by a number.
-What it costs on the bench: 0.4 to 1.4 s a picture on four cores. Speed is A's.
+**The film as it is now** (fan and leaves, `jumps.py`, all 500 pictures): no picture changes more than 1.02 times what its neighbours do, the whole light never by more than 0.9 of 255 in one step; a planted flash is seen. The hollows stay full in the turn. At the median 0.8 cells in 100 flash for one picture (single galaxies going from cell to cell), 2.3 at most. That threads don't swim I have by eye, from single pictures side by side, not by a number.
+**Straight through a cloth** (depth 3, 60 pictures): with an empty middle none; with the fan alone 27. No jump in the light (1.04).
+What it costs on this bench: some 2 to 7 s a picture, far from the page's; speed is not B's here.
 
 ---
 # THE WEAVE, B: threads of their own
