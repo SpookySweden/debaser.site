@@ -109,7 +109,7 @@ module.exports = function land(L) {
       const X = x + HALF, Y = y + HALF, i = clamp(X | 0, 0, f - 2), j = clamp(Y | 0, 0, f - 2), k = j * f + i, u = X - i, v = Y - j, a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v, q = k + f;
       const R = L.R[k] * a + L.R[k + 1] * b + L.R[q] * c + L.R[q + 1] * d, G = L.G[k] * a + L.G[k + 1] * b + L.G[q] * c + L.G[q + 1] * d, S = L.S[k] * a + L.S[k + 1] * b + L.S[q] * c + L.S[q + 1] * d, Z = L.Z[k] * a + L.Z[k + 1] * b + L.Z[q] * c + L.Z[q + 1] * d;
       o.gravel = G - R; o.sand = S - G; o.soil = Z - S;
-      o.wet = (L.wet[k] * a + L.wet[k + 1] * b + L.wet[q] * c + L.wet[q + 1] * d) / 255; o.sun = (L.sun[k] * a + L.sun[k + 1] * b + L.sun[q] * c + L.sun[q + 1] * d) / 255; o.snow = (L.snow[k] * a + L.snow[k + 1] * b + L.snow[q] * c + L.snow[q + 1] * d) / 100; o.worn = L.worn[k] > 0 ? 1 : 0;
+      o.wet = (L.wet[k] * a + L.wet[k + 1] * b + L.wet[q] * c + L.wet[q + 1] * d) / 255; o.sun = (L.sun[k] * a + L.sun[k + 1] * b + L.sun[q] * c + L.sun[q + 1] * d) / 255; o.snow = (L.snow[k] * a + L.snow[k + 1] * b + L.snow[q] * c + L.snow[q + 1] * d) / 100; o.worn = L.worn[clamp(Math.floor(Y + 0.85 * noise(x / 2.3 + 3, y / 2.3 + 9, seed + 943) + 0.35 * noise(x / 0.7 + 5, y / 0.7 + 5, seed + 945)), 0, f - 1) * f + clamp(Math.floor(X + 0.85 * noise(x / 2.3, y / 2.3, seed + 942) + 0.35 * noise(x / 0.7, y / 0.7, seed + 944)), 0, f - 1)] > 0 ? 1 : 0;
     } else { o.gravel = o.sand = o.soil = 0; o.wet = o.sun = o.snow = o.worn = 0; }
     if (s < 1) { const X = x / WD + offX, Y = y / WD + offY, r = 1 - s; o.soil = o.soil * s + (line(wide.soil, w, X, Y) / 255) * r; o.wet = o.wet * s + (line(wide.wet, w, X, Y) / 255) * r; o.sun = o.sun * s + (line(wide.sun, w, X, Y) / 255) * r; o.snow = o.snow * s + (line(wide.snow, w, X, Y) / 100) * r; o.gravel *= s; o.sand *= s; }
     return o;
@@ -118,8 +118,8 @@ module.exports = function land(L) {
   // (Between two kinds there is no border: where a place suits both, they stand mixed, tuft by tuft, each by its own number, the more of one the better it suits it. From far off one sees the mean of them: shaders.cjs, `meadow`.)
   function grows(o, x, y, fine) {
     if (KW.struck) return ON.DUST;
-    const i = Math.floor(x / 0.31), j = Math.floor(y / 0.31), r1 = rnd(i, j, seed + 237) - 0.5, r2 = rnd(i, j, seed + 238) - 0.5;
-    let e = 0.06 * noise(x / 6.1, y / 6.1, seed + 231);
+    const jx = fine < 0.2 ? 0.26 * noise(x / 0.23, y / 0.23, seed + 461) : 0, jy = fine < 0.2 ? 0.26 * noise(x / 0.23 + 4, y / 0.23 + 4, seed + 462) : 0, i = Math.floor((x + jx) / 0.31), j = Math.floor((y + jy) / 0.31), r1 = rnd(i, j, seed + 237) - 0.5, r2 = rnd(i, j, seed + 238) - 0.5;
+    let e = 0.06 * noise(x / 6.1, y / 6.1, seed + 231) + 0.16 * noise(x / 15, y / 15, seed + 456);
     if (fine < 1) e += 0.06 * noise(x / 1.6, y / 1.6, seed + 232);
     if (fine < 0.25) e += 0.07 * noise(x / 0.43, y / 0.43, seed + 233);
     const wt = o.wet + e + 0.3 * r1; if (KW.life < 2) return KW.life === 1 && o.wet + 1.6 * e + 0.1 * r1 > 0.5 ? ON.MAT : ON.SOIL; if (KW.sand && wt < 0.33) return ON.SOIL;

@@ -14,7 +14,7 @@ const wrong = (text) => { const code = text.replace(/\/\*[\s\S]*?\*\//g, '').rep
 // (The land and the ditch are asked in a process of their own, while the valleys are made.)
 if (has('--rest')) theRest(); else {
 const rest = new Promise((done) => execFile(process.execPath, [__filename, '--rest', ...process.argv.slice(2)], (e, out, err) => done({ out: out + err, bad: e ? (e.code >= 10 ? e.code - 10 : 9) : 0 })));
-const DECIDE = ['num.cjs', 'make.cjs', 'land.cjs', 'matter.cjs', 'quick/make.cjs', 'quick/sums.c'];
+const DECIDE = ['num.cjs', 'make.cjs', 'land.cjs', 'matter.cjs', 'quick/make.cjs', 'quick/sums.c', 'worlds.cjs', 'other.cjs', 'trees.cjs'];
 const sums = DECIDE.map((f) => [f, wrong(fs.readFileSync(here(f), 'utf8'))]); claim('SUMS', sums.every(([, w]) => w.length === 0), sums.map(([f, w]) => `${f} ${w.length ? w.join(' ') : 'clean'}`).join(', '));
 if (plants) claim('SUMS', wrong('const a = b ** 2 + Math.sin(c);').length === 0, 'planted: a power and a sine');
 const make = (n, plain) => new Promise((done, no) => execFile(process.execPath, [__filename, '--make', ...(plain ? ['--plain'] : []), String(n)], (e, out) => (e ? no(e) : done(out.trim()))));

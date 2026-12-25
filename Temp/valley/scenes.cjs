@@ -10,7 +10,7 @@ function path(land, points, clear = [0.75, 0.35]) { // (`clear`: how far from a 
   const even = (A, times) => { for (let t = 0; t < times; t += 1) A = A.map((v, n) => (n === 0 || n === A.length - 1 ? v : Array.isArray(v) ? v.map((c, k) => (A[n - 1][k] + 2 * c + A[n + 1][k]) / 4) : (A[n - 1] + 2 * v + A[n + 1]) / 4)); return A; };
   // (Round the great stones, not through them.)
   const R = land.L.rolled, near = []; for (let k = 0; k < R.length; k += 4) if (R[k + 2] > 0.55 && Math.hypot(R[k] - P[0][0], R[k + 1] - P[0][1]) < 80) near.push([R[k], R[k + 1], R[k + 2] * 0.55 + 0.6]);
-  const T = land.trees ?? []; for (let k = 0; k < T.length; k += 9) if (Math.hypot(T[k] - P[0][0], T[k + 1] - P[0][1]) < 120) near.push([T[k], T[k + 1], clear[0] + clear[1] * T[k + 5]]); // (...and round trees.)
+  const T = land.trees ?? []; for (let k = 0; k < T.length; k += 10) if (Math.hypot(T[k] - P[0][0], T[k + 1] - P[0][1]) < 120) near.push([T[k], T[k + 1], clear[0] + clear[1] * T[k + 5]]); // (...and round trees.)
   const apart = (p) => { for (const [x, y, r] of near) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < r) { const g = (r - d) / (d || 1); p[0] += (p[0] - x) * g; p[1] += (p[1] - y) * g; } } };
   for (let t = 0; t < 6; t += 1) { P = even(P, 120); for (let m = 0; m < 3; m += 1) P.forEach(apart); } P = even(P, 40);
   let close = 9; for (const p of P) for (const [x, y, r] of near) close = Math.min(close, Math.hypot(p[0] - x, p[1] - y) - r); if (close < -0.6) throw new Error(`the walk goes through a stone (${close.toFixed(2)})`);

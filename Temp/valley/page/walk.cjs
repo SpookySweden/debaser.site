@@ -14,8 +14,17 @@ module.exports = function walk(P, V, Q) {
   addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); keys.add(k); if (/^[1-4]$/.test(k)) { size = Number(k) - 1; fit(); } if (k === 'l') S.mode = S.mode === 1 ? 0 : 1; if (k === 't') tell = !tell; if (k === 'f') up = null; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); }); addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
   const HELP = 'Click: look round with the mouse, press to dig.  W A S D: walk, Shift: run.  Q, E: up and down, F: back to the ground.\nWheel: the hour.  1 to 4: how fine the cells are.  L: the five levels.  T: times.  Escape lets the mouse go.'; $('say').textContent = HELP; setTimeout(() => { if ($('say').textContent === HELP) $('say').textContent = ''; }, 14000);
   let weak = Q.has('strong') ? null : false, was = performance.now(), first = 0, slow = 0; const runs = [];
+  // THE PAGE RESTS whenever it can, for a card that draws as fast as it is able gets hot for nothing. Full speed only while the eye moves, hands dig, or land is still coming in; when nothing but grass and water moves, 30 pictures a second; when nothing at all
+  // can move (no wind, no water, nothing that glows), none; and when nobody looks (the tab is away, or another window has been in front for a while), none.
+  const alive = P.land.W.air > 0 && (P.land.W.life > 1 || P.land.W.flows || P.land.W.lava); let away = 0, last = '', drawnAt = 0, stillFor = 0; P.rest = { drawn: 0, asked: 0 };
+  addEventListener('blur', () => { away = performance.now(); }); for (const e of ['focus', 'mousemove', 'keydown', 'mousedown', 'wheel']) addEventListener(e, () => { away = 0; }, { passive: true }); document.addEventListener('visibilitychange', () => { was = performance.now(); });
+  /** Whether this picture is worth drawing. */
+  function worth(now) {
+    P.rest.asked += 1; if (document.hidden) return false; const seen = [cam.x, cam.y, cam.z, cam.yaw, cam.pitch].map((v) => v.toFixed(5)).join() + [S.W, S.looks, S.mode, hour, tell, keys.size, S.fine > 0.99].join(), moves = seen !== last || digging > 0 || stats.wait > 0 || C.waits() > 0 || P.helpers.waits() > 0 || Math.abs(feet - cam.z) > 0.001;
+    if (moves) stillFor = 0; else stillFor += 1; last = seen; if (moves || stillFor < 12) return true; if (away && now - away > 4000) return false; if (!alive) return false; return now - drawnAt > 31;
+  }
   function frame(now) {
-    requestAnimationFrame(frame); const dt = Math.min(0.1, (now - was) / 1000); was = now; cam.t += dt; runs.push(dt * 1000); if (runs.length > 240) runs.shift();
+    requestAnimationFrame(frame); if (!worth(now)) { if (now - was > 90) was = now - 33; return; } drawnAt = now; P.rest.drawn += 1; const dt = Math.min(0.1, (now - was) / 1000); was = now; cam.t += dt; runs.push(dt * 1000); if (runs.length > 240) runs.shift();
     const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0), r = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0), v = (keys.has('shift') ? 6 : 1.8) * (up === null ? 1 : 1 + up / 4) * dt, l = Math.hypot(f, r) || 1;
     if (f || r) { const nx = cam.x + ((Math.cos(cam.yaw) * f + Math.sin(cam.yaw) * r) / l) * v, ny = cam.y + ((Math.sin(cam.yaw) * f - Math.cos(cam.yaw) * r) / l) * v; const a = land.ground(cam.x, cam.y).z, b = land.ground(nx, ny).z; if (up !== null || b - a < v * 1.6 + 0.12) { cam.x = nx; cam.y = ny; } }
     const lift = (keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0); if (lift) up = Math.max(0, (up ?? 0) + lift * dt * (3 + (up ?? 0) * 0.9)); if (up !== null && up <= 0.01 && lift < 0) up = null;

@@ -201,6 +201,7 @@ function make(seed = 1, say = () => {}, W = HOME) {
   {
     const gA = K.f32(m * m), g = gA.a, soil = K.f32(m * m), sunM = K.f32(m * m), wetM = K.f32(m * m), blur = K.f32(m * m), b = K.f32(m * m); for (const v of [soil, sunM, wetM]) v.a.fill(0);
     for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) g[j * m + i] = Z[Math.min(f - 1, j * 2) * f + Math.min(f - 1, i * 2)];
+    other.rills(am, g, m, R, G, S, Z, W); for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) g[j * m + i] = Z[Math.min(f - 1, j * 2) * f + Math.min(f - 1, i * 2)];
     X.skinM(gA.at, blur.at, b.at, looseA.at, FMx.area.at, soil.at, sunM.at, wetM.at, m); X.skin(ZA.at, levelA.at, wornA.at, wetA.at, sunA.at, snowA.at, soil.at, sunM.at, wetM.at, blur.at, gA.at, f, m, x0, best.a > 0 ? line0[0][3] : 0, seed);
     // (A cut-off arm lies low and wet.)
     for (const a of arms) for (const p of a.P) for (let dj = -6; dj <= 6; dj += 1) for (let di = -6; di <= 6; di += 1) { const i = Math.round(p.x - x0) + di, j = Math.round(p.y - x0) + dj; if (inside(i, j) && di * di + dj * dj < 34) wet[j * f + i] = Math.max(wet[j * f + i], 215); }

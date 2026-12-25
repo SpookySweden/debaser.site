@@ -378,6 +378,7 @@ function make(seed = 1, say = () => {}, W = HOME) {
   {
     const g = new Float32Array(m * m);
     for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) g[j * m + i] = Z[Math.min(f - 1, j * 2) * f + Math.min(f - 1, i * 2)];
+    other.rills(am, g, m, R, G, S, Z, W); for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) g[j * m + i] = Z[Math.min(f - 1, j * 2) * f + Math.min(f - 1, i * 2)];
     const wetM = new Float32Array(m * m), soil = new Float32Array(m * m), sunM = new Float32Array(m * m), blur = g.slice();
     for (let t = 0; t < 8; t += 1) { const b = blur.slice(); for (let k = m + 1; k < m * m - m - 1; k += 1) blur[k] = (b[k] * 4 + b[k - 1] + b[k + 1] + b[k - m] + b[k + m]) / 8; }
     for (let j = 1; j < m - 1; j += 1) for (let i = 1; i < m - 1; i += 1) {

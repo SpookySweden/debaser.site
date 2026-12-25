@@ -120,6 +120,13 @@ function braid(L, W) {
   L.reaches = [...arms, ...rest.filter((r) => r.P.length > 24)]; L.path = M;
 }
 
+/** What rain does to a slope once it has run together a little: a furrow, deeper with every square metre that drains into it and the steeper it falls, until the soil and then the rock is cut. `area`, `Zm`: the net of 2 m the water was led over. */
+function rills(area, Zm, m, R, G, S, Z, W) {
+  const D = new Float32Array(m * m); for (let j = 2; j < m - 2; j += 1) for (let i = 2; i < m - 2; i += 1) { const k = j * m + i, a = area[k]; if (a < 90 || a > 2e5) continue; const gx = (Zm[k + 1] - Zm[k - 1]) / 4, gy = (Zm[k + m] - Zm[k - m]) / 4, s = Math.sqrt(gx * gx + gy * gy); if (s < 0.24) continue; D[k] = Math.min(2.6, 0.030 * Math.sqrt(a) * W.cuts) * smooth((s - 0.24) / 0.3); }
+  const B = D.slice(); for (let k = m + 1; k < m * m - m - 1; k += 1) D[k] = Math.max(B[k] * 0.8, (B[k] * 2 + B[k - 1] + B[k + 1] + B[k - m] + B[k + m]) / 6 * 1.25);
+  for (let j = 2; j < FINE - 2; j += 1) for (let i = 2; i < FINE - 2; i += 1) { const d = line(D, m, i / 2, j / 2); if (d < 0.04) continue; const k = j * FINE + i, z = Z[k] - d; Z[k] = z; if (S[k] > z) S[k] = z; if (G[k] > z) G[k] = z; if (R[k] > z) R[k] = z; }
+}
+
 /** Everything that came over the finished valley, by what kind of world it is. */
 function after(L, W) {
   const { R, G, S, Z, worn, wet, snow, seed } = L; L.stuff = mem(Uint8Array, F2); L.path = L.reaches[0].P; void R; void G;
@@ -173,4 +180,4 @@ function struck(seed, W, say = () => {}) {
   const rolled = []; for (const o of both) { if (o.r < 16 || o.age > 0.2) continue; const whole = 1 - o.age / 0.2, most = 0.1 * sq(root3(2 * o.r)) * W.blocks * 1.1, count = Math.min(5200, Math.round(whole * o.r * o.r * 0.055)); for (let q = 0; q < count; q += 1) { const a = rnd(q, o.no, seed + 891), u = 0.04 + 0.96 * rnd(q, o.no, seed + 892), size = Math.min(most, 0.42 * W.blocks / Math.sqrt(u) * (0.8 + 0.4 * a)), t = 0.55 + 0.42 / Math.sqrt(0.03 + 0.97 * rnd(q, o.no, seed + 893)) - 0.3 * rnd(q, o.no, seed + 894); let [dx, dy] = [rnd(q, o.no, seed + 895) * 2 - 1, rnd(q, o.no, seed + 896) * 2 - 1]; const l = Math.sqrt(dx * dx + dy * dy); if (l > 1 || l < 0.05) continue; dx = dx / l * t * o.r; dy = dy / l * t * o.r; const x = o.x + dx - L.ox, y = o.y + dy - L.oy; if (Math.abs(x) < HALF - 4 && Math.abs(y) < HALF - 4) rolled.push(x, y, size, rolled.length); } }
   L.rolled = Float64Array.from(rolled); L.floorZ = 200; L.face = [L.struckBy.x + c0.r * 0.8, L.struckBy.y]; L.path = Array.from({ length: 1200 }, (_, q) => ({ x: -600 + q, y: L.struckBy.y - c0.r * 1.05, ws: 200, turn: 0 })); delete L.main; took.all = Math.round(performance.now() - t0); return L;
 }
-module.exports = { trough, after, struck, middle, beside };
+module.exports = { rills, trough, after, struck, middle, beside };
