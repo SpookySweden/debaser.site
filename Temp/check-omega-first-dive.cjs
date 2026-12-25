@@ -1,10 +1,12 @@
 /**
  * THE FIRST DIVE AFTER A FRESH START (2026-12-25: 180 to 250 ms in one picture on two real machines): what a dive costs is spread over pictures, not over steps, for a page that is behind takes up to three steps in one.
- *   1 ONE COST A PICTURE: with one step a picture or three, no picture before the galaxy is shown has two of these: the galaxy finished, its sky made, a step of its sky, a piece of the practised drawing
- *   2 A DIVE TAKES THE SAME PICTURES ON EVERY MACHINE: from its sky made till it is shown, whatever the clock says and however many steps a picture takes
- *   3 the page's first galaxy is drawn unseen before it is shown, small and at its own size; the next one, and any once the warm-up is through, are not
- *   4 that changes nothing: practised in pieces or drawn as often at once, it looks the same from the same place, cell for cell, after as many steps of its sky
+ *   1 ONE COST A PICTURE: with one step a picture or three, no picture before the galaxy is shown has two of these: the galaxy finished, its sky made, a step of its sky
+ *   2 THE WAY IN IS NOT A STEP LONGER: from its sky made till it is shown as many pictures as once all is warm, whatever the clock says and however many steps a picture takes
+ *     (The first shape of this cure practised on the way in: 27 steps later than main, and twelve checks of other lanes went red.)
+ *   3 the page's first galaxy is not said to be made before the warm-up has drawn a few of its small pictures; one that is entered at once waits for nothing
+ *   4 that changes nothing: the pictures of the way in are the ones of a page that nobody touched till its own warm-up had drawn as often, cell for cell
  *   5 a galaxy's dots, laid out by rounds in pieces, are those the sort gave
+ *   6 A VERY SLOW MACHINE GETS IN: however long each look at the clock takes, so much is made in every picture that waits
  * Reads no real clock.   node Temp/check-omega-first-dive.cjs [--only 1,3]    --plants (each planted fault must be caught)
  * Its files: app/lib/backdrops/cyclical/dive.ts, cyclical/galaxies.ts, cyclical/hearth-map.ts, starfieldplus/hearth.ts, starfieldplus/hearth-live.ts, starfieldplus/hearth-dots.ts, starfieldplus/sim.ts, shared/slices.ts
  */
@@ -16,10 +18,10 @@ const DIVE = 'cyclical/dive.ts';
 const PLANTS = {
   late: [DIVE, 'PICTURE.late = PICTURE.steps > 1 && ', 'PICTURE.late = false && ', '1'],
   together: [DIVE, 'const finished = (): boolean => MADE.kept !== PICTURE.kept;', 'const finished = (): boolean => false;', '1'],
-  clocked: [DIVE, '  if (stand.first.next().done === true) {', '  let more = false;\n  do more = stand.first.next().done !== true;\n  while (more && CYCLICAL_CLOCK.perf() - from < WANTED_MS);\n  if (!more) {', '2'],
-  never: [DIVE, '    if (PRACTISED.done || WARM.drawn >= WARM.most) return true;', '    return true;', '3'],
-  again: [DIVE, '    PRACTISED.done = true;\n', '', '3'],
-  steps: [DIVE, 'const galaxy = waits ? null : state.galaxy;', 'const galaxy = state.galaxy;', '4'],
+  never: [DIVE, 'const FIRST_DRAWN = 4;', 'const FIRST_DRAWN = 0;', '3'],
+  atonce: ['cyclical/galaxies.ts', '  FIRST.steps = null;\n  const made', '  const made', '3'],
+  longer: [DIVE, 'const waits = state.rung === \'in\' && state.fade <= DIVE.unseen && PICTURE.late;', 'const waits = state.rung === \'in\' && state.fade <= DIVE.unseen && (PICTURE.late || (WARM.drawn < WARM.most && ((globalThis as any).HELD = ((globalThis as any).HELD ?? 0) + 1) < 9));', '2'],
+  stuck: [DIVE, 'if (n >= WAITED_LEAST && now >= until) break;', 'if (now >= until) break;', '6'],
   rounds: ['starfieldplus/hearth-dots.ts', 'sorts[q] = byRound.flat();', 'sorts[q] = byRound.reverse().flat();', '5'],
 };
 const opt = (name) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? null : process.argv[i + 1]; };
@@ -35,31 +37,31 @@ if (process.argv.includes('--plants')) {
   process.exit(missed === 0 ? 0 : 1);
 }
 const planted = opt('plant') === null ? [] : [PLANTS[opt('plant')].slice(0, 3)];
-const only = opt('only')?.split(',') ?? ['1', '2', '3', '4', '5'];
+const only = opt('only')?.split(',') ?? ['1', '2', '3', '4', '5', '6'];
 let [claims, bad] = [0, 0];
 const ok = (good, words) => { claims += 1; if (!good) { bad += 1; console.log(`  RED  ${words}`); } else if (process.argv.includes('--say')) console.log(`  ok   ${words}`); };
 const hash = (px) => { let s = 0; for (let i = 0; i < px.length; i += 1) s = (Math.imul(s, 31) + px[i]) | 0; return s; };
 
 /** A page just opened, its view as near as the web goes on a galaxy not made yet; the hour stands, and the clock goes on by `tick` ms each time it is asked. */
-function page({ tick = 0.02, warm = false } = {}) {
+function page({ tick = 0.02, warm = false, waited = false } = {}) {
   const me = side(ROOT, { plants: planted });
   const [D, G, F] = [me.O, me.L('cyclical/galaxies.ts'), me.L('starfieldplus/sim.ts')];
   let at = 0;
   me.S.CYCLICAL_CLOCK.perf = () => (at += tick);
   if (warm) D.WARM.drawn = D.WARM.most;
-  // (What is drawn in pieces at the window's own size, and small.)
-  const drawn = { small: 0, whole: 0, steps: new Map() };
-  const { renderSteps, starfieldplusEngine } = F;
-  F.renderSteps = (sky, values, px, ...rest) => { if (sky === me.state.stand?.galaxy) drawn[px.length === me.px.length ? 'whole' : 'small'] += 1; return renderSteps(sky, values, px, ...rest); };
+  // (How many steps each sky has had.)
+  const drawn = { steps: new Map() };
+  const { starfieldplusEngine } = F;
   const { step } = starfieldplusEngine;
   starfieldplusEngine.step = (sky, ...rest) => { drawn.steps.set(sky, (drawn.steps.get(sky) ?? 0) + 1); return step(sky, ...rest); };
   const picture = (steps = 1) => { for (let n = 0; n < steps; n += 1) me.engine.step(me.state, me.v, me.env); me.engine.render(me.state, me.v, me.px, me.palette, me.env); };
   me.engine = me.L('cyclical/survey.ts').surveyEngine;
-  for (let k = 0; k < 6; k += 1) picture();
+  // (`waited`: nobody touched it till the warm-up had drawn as many small pictures as the practice does.)
+  for (let k = 0; k < 6 || (waited && D.WARM.drawn < 4); k += 1) picture();
   return { me, D, G, F, drawn, picture };
 }
 /** Goes in to the `nth` galaxy from the middle, `steps` steps a picture: what each picture had to do, till it is shown. */
-function dive(p, steps, nth = 0, instead = null) {
+function dive(p, steps, nth = 0, most = 900, idle = 0) {
   const { me, G, drawn, picture } = p;
   const near = [];
   const { matter } = me.cosmos.cycle;
@@ -71,17 +73,17 @@ function dive(p, steps, nth = 0, instead = null) {
   me.cosmos.root.cam = { ...me.S.camForDot(me.cosmos, dot, me.S.ZOOM.most, 192, 108, me.env) };
   me.cosmos.root.camTo = { ...me.cosmos.root.cam };
   me.env.pointer = { x: 192, y: 108, down: false, shift: false };
+  for (let k = 0; k < idle; k += 1) picture();
   me.act('wheel-in');
   const rows = [];
-  for (let k = 0; k < 900; k += 1) {
-    const was = { kept: G.MADE.kept, sky: me.state.stand?.galaxy ?? null, first: me.state.stand?.first, steps: drawn.steps.get(me.state.stand?.galaxy) ?? 0 };
+  for (let k = 0; k < most; k += 1) {
+    const was = { kept: G.MADE.kept, sky: me.state.stand?.galaxy ?? null, steps: drawn.steps.get(me.state.stand?.galaxy) ?? 0 };
     picture(steps);
     const stand = me.state.stand ?? null;
-    if (stand === null) { if (me.state.rung === 'galaxy') { rows.push({ finished: 0, sky: 0, steps: 0, piece: 0, shown: true }); break; } rows.push({ finished: G.MADE.kept - was.kept, sky: 0, steps: 0, piece: 0 }); continue; }
+    if (stand === null) { if (me.state.rung === 'galaxy') { rows.push({ finished: 0, sky: 0, steps: 0, shown: true }); break; } rows.push({ finished: G.MADE.kept - was.kept, sky: 0, steps: 0 }); continue; }
     const shown = p.D.standShare(me.state) > 0;
-    rows.push({ finished: G.MADE.kept - was.kept, sky: stand.galaxy === was.sky ? 0 : 1, steps: (drawn.steps.get(stand.galaxy) ?? 0) - (stand.galaxy === was.sky ? was.steps : 0), piece: typeof stand.first === 'object' || (stand.first === 'done' && was.first !== 'done') ? 1 : 0, shown });
+    rows.push({ finished: G.MADE.kept - was.kept, sky: stand.galaxy === was.sky ? 0 : 1, steps: (drawn.steps.get(stand.galaxy) ?? 0) - (stand.galaxy === was.sky ? was.steps : 0), shown });
     if (shown) break;
-    if (instead !== null && stand.steps === p.D.DIVE.unseen - 1) { instead(stand); instead = null; }
   }
   return { rows, dot, stand: me.state.stand ?? null };
 }
@@ -91,58 +93,46 @@ if (only.includes('1')) for (const steps of [1, 2, 3]) {
   const p = page();
   const { rows } = dive(p, steps);
   const before = rows.filter((r) => !r.shown);
-  const cost = (r) => (r.finished > 0 ? 1 : 0) + r.sky + r.steps + r.piece;
+  const cost = (r) => (r.finished > 0 ? 1 : 0) + r.sky + r.steps;
   const two = before.findIndex((r) => cost(r) > 1);
   ok(rows.some((r) => r.shown) && rows.some((r) => r.sky === 1), `1 ${steps} a picture: the galaxy is made and shown (${rows.length} pictures)`);
-  ok(rows.some((r) => r.finished > 0) && rows.some((r) => r.piece === 1), `1 ${steps} a picture: it was not made before, and it is practised`);
+  ok(rows.some((r) => r.finished > 0), `1 ${steps} a picture: it was not made before`);
   ok(two < 0, `1 ${steps} a picture: no picture has two of a dive's costs (${two < 0 ? 'none' : `picture ${two + 1} of ${rows.length}: ${JSON.stringify(before[two])}`})`);
 }
 if (only.includes('2')) {
+  const warm = span(dive(page({ warm: true }), 1));
   const spans = [[1, 0.0001], [1, 0.02], [1, 7], [2, 0.02], [3, 0.02], [3, 7]].map(([steps, tick]) => span(dive(page({ tick }), steps)));
-  ok(spans[0] > 10 && spans[0] < 40, `2 from its sky to its being shown ${spans[0]} pictures: more than ten, less than forty`);
-  ok(spans.every((n) => n === spans[0]), `2 as many with a quick clock, a slow one, and one, two or three steps a picture (${spans.join(', ')})`);
+  ok(warm > 0 && warm < 8, `2 once all is warm it is ${warm} pictures from its sky to its being shown`);
+  ok(spans.every((n) => n === warm), `2 as many for a page just opened, with a quick clock, a slow one, and one, two or three steps a picture (${spans.join(', ')})`);
 }
 if (only.includes('3')) {
   const p = page();
-  dive(p, 1);
-  ok(p.drawn.small === 1 && p.drawn.whole === 1, `3 the page's first galaxy is drawn unseen, small and whole (${p.drawn.small}, ${p.drawn.whole})`);
-  const q = { ...p };
-  for (let k = 0; k < 200 && p.me.state.rung !== 'galaxy'; k += 1) p.picture();
-  for (let k = 0; k < 900 && p.me.state.rung !== 'cosmos'; k += 1) { if (k % 60 === 0) p.me.act('wide'); p.picture(); }
-  ok(p.me.state.rung === 'cosmos', '3 (out again on the web)');
-  const next = dive(q, 1, 3);
-  ok(next.rows.some((r) => r.shown) && p.drawn.small === 1 && p.drawn.whole === 1, `3 the next one is not (${p.drawn.small}, ${p.drawn.whole})`);
-  const w = page({ warm: true });
-  const third = dive(w, 1);
-  ok(third.rows.some((r) => r.shown) && w.drawn.small + w.drawn.whole === 0, `3 nor any once the warm-up is through (${w.drawn.small}, ${w.drawn.whole})`);
+  const { matter } = p.me.cosmos.cycle;
+  const seedOf = (i) => p.G.galaxySeed(p.me.cosmos.u, p.me.cosmos.n, matter, i);
+  const before = p.D.WARM.drawn;
+  const { rows, dot } = dive(p, 1);
+  ok(before === 0 && p.G.galaxyMade(seedOf(dot)) && p.D.WARM.drawn >= 4, `3 a page just opened: the warm-up had drawn ${before}, and ${p.D.WARM.drawn} when its first galaxy was made (${rows.length} pictures)`);
+  const q = page();
+  let at = 0;
+  while (q.me.cosmos.rails.matterIn[at] === 1 || q.G.galaxyMade(q.G.galaxySeed(q.me.cosmos.u, q.me.cosmos.n, q.me.cosmos.cycle.matter, at))) at += 1;
+  const had = q.D.WARM.drawn;
+  q.D.dive(q.me.state, at, q.me.v, q.me.env);
+  ok(q.me.state.rung === 'in' && q.D.WARM.drawn === had, `3 one entered at once is there at once, and nothing is practised for it (${q.me.state.rung}, ${had} and ${q.D.WARM.drawn})`);
 }
 if (only.includes('4')) {
-  // (The web rolls on while it is practised, so it is first seen from a little nearer: both are looked at from the one place.)
-  let from = null;
+  // (The hour stands, so the web is the same however long the galaxy takes to make; but it twinkles by its steps: the warm page, whose galaxy is made sooner, looks on for as many pictures first.)
+  const long = [false, true].map((warm) => dive(page({ waited: warm }), 1).rows.length);
   const seen = [false, true].map((warm) => {
-    const p = page({ warm });
-    // (Without the practice: drawn as often, at the same moment, each at once.)
-    const { stand } = dive(p, 1, 0, warm ? ({ galaxy, seed, laid }) => {
-      const { w, h, camera } = galaxy, { focal } = camera, small = [w >> 3, h >> 3], values = p.D.skyValues(galaxy, seed, laid), env = { ...p.me.env, pointer: null, solids: [] };
-      [galaxy.w, galaxy.h, camera.focal] = [...small, (focal * small[0]) / w];
-      p.F.starfieldplusEngine.render(galaxy, values, new Uint32Array(small[0] * small[1]), p.me.palette, { ...env, w: small[0], h: small[1] });
-      [galaxy.w, galaxy.h, camera.focal] = [w, h, focal];
-      p.F.starfieldplusEngine.render(galaxy, values, new Uint32Array(w * h), p.me.palette, env);
-    } : null);
-    const px = new Uint32Array(p.me.px.length);
-    const { galaxy } = stand;
-    from ??= { camera: { ...galaxy.camera }, visit: { ...galaxy.visit }, outer: { p: galaxy.outer.p, sun: galaxy.outer.sun } };
-    Object.assign(galaxy.camera, from.camera);
-    Object.assign(galaxy.visit, from.visit);
-    Object.assign(galaxy.outer, from.outer);
-    p.F.starfieldplusEngine.render(galaxy, p.D.skyValues(galaxy, stand.seed, stand.laid), px, p.me.palette, p.me.env);
-    return { hash: hash(px), lit: px.reduce((n, c) => n + (c === 0 ? 0 : 1), 0), steps: p.drawn.steps.get(galaxy), px };
+    const p = page({ waited: warm });
+    dive(p, 1, 0, 900, warm ? long[0] - long[1] : 0);
+    const list = [];
+    for (let k = 0; k < 40; k += 1) { list.push(p.me.px.slice()); p.picture(); }
+    return list;
   });
-  let off = 0;
-  for (let i = 0; i < seen[0].px.length; i += 1) if (seen[0].px[i] !== seen[1].px[i]) off += 1;
-  ok(seen[0].lit > 100, `4 (there is something to see: ${seen[0].lit} cells)`);
-  ok(seen[0].steps === seen[1].steps, `4 as many steps of its sky with the practice as without (${seen[0].steps}, ${seen[1].steps})`);
-  ok(off === 0, `4 from the same place it looks as it does when it was drawn as often at once (${off} cells of ${seen[0].lit} differ)`);
+  const off = seen[0].map((px, k) => px.reduce((n, c, i) => n + (c === seen[1][k][i] ? 0 : 1), 0));
+  if (process.argv.includes('--say')) console.log(`       (${long.join(' and ')} pictures to its being shown)`);
+  ok(seen[0].at(-1).some((c, i) => c !== seen[0][0][i]), '4 (it goes on in between)');
+  ok(off.every((n) => n === 0), `4 forty pictures from its being shown on: the same as where the page's own warm-up had drawn before anybody touched it (${off.findIndex((n) => n > 0) < 0 ? 'every cell' : `picture ${off.findIndex((n) => n > 0) + 1}: ${off.find((n) => n > 0)} cells differ`})`);
 }
 if (only.includes('5')) {
   const L = loader(ROOT, planted);
@@ -169,6 +159,11 @@ if (only.includes('5')) {
     for (let k = 0; k < of.length && off < 1e6; k += 1) if (dots.at[k * 3] !== Math.fround(g.x[of[k]] / unit) || dots.at[k * 3 + 1] !== Math.fround(g.y[of[k]] / unit) || dots.at[k * 3 + 2] !== Math.fround(g.z[of[k]] / unit) || dots.round[k] !== Math.min(63, round.get(of[k]))) off += 1;
     ok(of.length > 100 && off === 0, `5 a ${kind}'s ${of.length} dots are the ones the sort gave, in its order (${off} are not)`);
   }
+}
+if (only.includes('6')) for (const tick of [0.02, 12, 400]) {
+  const p = page({ tick });
+  const { rows } = dive(p, 1, 0, 400);
+  ok(rows.some((r) => r.shown), `6 each look at the clock ${tick} ms on: one is in after ${rows.length} pictures`);
 }
 console.log(`${claims} claims, ${bad} red`);
 process.exit(bad === 0 ? 0 : 1);
