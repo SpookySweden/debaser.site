@@ -119,6 +119,8 @@ export function drawLast(f: DrawBodies): void {
       if (kept === undefined) NEAR.set(state, (kept = { sheet: null, coarse: null, band: newBand(), dust: newDust() }));
       const sheet = (kept.sheet = faintSheet(kept.sheet, w, h));
       const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
+      // (Over a world so near that its ground is drawn, what is there stays as it is: only the empty sky takes any of this.)
+      const keeps = terrainNow === null ? isKept : () => true;
       const old = state.age ?? 0;
       const kind = (state.portrait.field as { readonly kind?: Kind } | undefined)?.kind;
       // (The heart's gold: an old sun's own colour, of the dyes there are; its suns between that and red.)
@@ -137,9 +139,9 @@ export function drawLast(f: DrawBodies): void {
         dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, full), camera, w, h, sx, sy, sz, dustLeft(lived === null || lived.book.born[k] < 0 ? old * 200 : lived.f * 1200 - lived.book.born[k]), sunInk);
         const away = Math.hypot(sx, sy, sz);
         // (From near and inside its even light goes over into its own grains, and the nearest go by.)
-        dustGrains(pixels, w, h, coarse, kept.dust, camera, away, airy, still, isKept);
+        dustGrains(pixels, w, h, coarse, kept.dust, camera, away, airy, still, keeps);
         const goal = state.visit !== null && state.visit.planet >= 0 ? visitTarget(state, state.visit, goalAt) : null;
-        if (NEAR_WAYS.way) dustPassing(pixels, w, h, kept.dust, camera, sx, sy, sz, goal === null ? away : Math.hypot(goal.x - camera.x, goal.y - camera.y, goal.z - camera.z), airy, mix(sunInk, white, 0.3), isKept);
+        if (NEAR_WAYS.way) dustPassing(pixels, w, h, kept.dust, camera, sx, sy, sz, goal === null ? away : Math.hypot(goal.x - camera.x, goal.y - camera.y, goal.z - camera.z), airy, mix(sunInk, white, 0.3), keeps);
       }
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
         // (Behind the clouds before it: their dust hides it, as it hides any light.)
@@ -152,15 +154,15 @@ export function drawLast(f: DrawBodies): void {
         const goal = state.systems[k];
         const crowd = Math.min(0.85, state.portrait.skyField(state.age).at(gcam.x, gcam.y, gcam.z, undefined, 'sky').stars * 2.2 + 0.15);
         const inks = old > 0.6 ? [sunColour(0.1, 0.3), sunColour(0.25, 0.5), mix(sunColour(0.35, 0.4), white, 0.5), sunColour(0.15, 0.7)] : [sunColour(0.9, 0.3), sunColour(0.25, 0.5), white, sunColour(0.12, 0.7), mix(sunColour(0.4, 0.4), white, 0.5), sunColour(0.75, 0.2)];
-        passingSuns(pixels, w, h, gcam, (state.portrait.field?.seed ?? 0) | 0, crowd, { x: goal.x + sb.off[k * 3], y: goal.y + sb.off[k * 3 + 1], z: goal.z + sb.off[k * 3 + 2] }, Math.min(1, farNow.along * 5) * airy, inks, isKept);
+        passingSuns(pixels, w, h, gcam, (state.portrait.field?.seed ?? 0) | 0, crowd, { x: goal.x + sb.off[k * 3], y: goal.y + sb.off[k * 3 + 1], z: goal.z + sb.off[k * 3 + 2] }, Math.min(1, farNow.along * 5) * airy, inks, keeps);
       }
       spreadFaint(coarse, sheet);
       for (let n = 0; n < drawn; n += 1) if (s.kind[n] === 0 && s.rad[n] > 1.5) drowned(sheet, s.sx[n], s.sy[n], s.rad[n]);
-      layFaint(pixels, w, h, sheet, airy, isKept);
-      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * comes * isIn * airy * (1 - 0.3 * old), mix(warm, white, 0.25), mix(sunColour(0.95, 0.7), white, 0.25), isKept, dustStands(w, h));
+      layFaint(pixels, w, h, sheet, airy, keeps);
+      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * comes * isIn * airy * (1 - 0.3 * old), mix(warm, white, 0.25), mix(sunColour(0.95, 0.7), white, 0.25), keeps, dustStands(w, h));
       if (NEAR_WAYS.band && kind === 'spiral') {
         const cream = mix(gold, white, 0.45), butter = mix(gold, dye(palette, 'daffodil'), 0.2);
-        for (const [one, part] of skiesOf(kept.band)) heartSuns(pixels, w, h, one, gcam, unitOf(kind, state.portrait.radius), part * comes * isIn * airy, [butter, cream, gold, dye(palette, 'tangerine'), white, dye(palette, 'light-red')], isKept, dustStands(w, h));
+        for (const [one, part] of skiesOf(kept.band)) heartSuns(pixels, w, h, one, gcam, unitOf(kind, state.portrait.radius), part * comes * isIn * airy, [butter, cream, gold, dye(palette, 'tangerine'), white, dye(palette, 'light-red')], keeps, dustStands(w, h));
       }
     }
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)

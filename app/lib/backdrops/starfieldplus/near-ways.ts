@@ -417,7 +417,8 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
       if (a[i] * through < 4) continue;
       r[n] += a[i] * through;
       g[n] += a[i + 1] * through;
-      b[n] += a[i + 2] * through;
+      // (A little less blue: so dim, its white was teal beside its gold.)
+      b[n] += a[i + 2] * through * 0.8;
       sheet.any = true;
     }
   }
