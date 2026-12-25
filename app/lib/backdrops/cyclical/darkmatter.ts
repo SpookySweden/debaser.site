@@ -8,7 +8,7 @@ import { SEEING } from '../seeing/layers';
 import { spreadAt } from './cosmology';
 import { drawSoup, SOUP, soupNeedsOpening, soupOf, turnOf, type SoupFrom } from './soup';
 import type { RoundView, SoupView } from './soup-grid';
-import { slideAll, standing, waysOf, type Ways } from './slide';
+import { inked, slideAll, standing, waysOf, type Ways } from './slide';
 
 /**
  * CYCLICAL OMEGA's dark matter, UNSEEN (Luke, 2026-12-11: "you cannot see dark matter in real life only its affect"; "it
@@ -1077,10 +1077,19 @@ function filled(pixels: Uint32Array, w: number, h: number): Uint8Array {
   }
   return full;
 }
-/** Each ink as it is at this light. */
+/**
+ * Each ink as it is at this light: so many whole tones down, and over the last `DIMS` of each tone from the one to the next. (Whole tones alone, all the threads of one ink went down in one picture:
+ * at 44:43 of one hour the light passes 0.6, and 6,000 cells dropped a tone at once. Of the cycle's own moment and the zoom, as `light` is.)
+ */
+const DIMS = 0.3;
 const litInks = new Uint32Array(FAR_DYES.length * TONES);
 function inksIn(inks: Inks, light: number): Uint32Array {
-  for (let ink = 0; ink < litInks.length; ink += 1) litInks[ink] = inks.far[ink - (ink % TONES) + Math.floor((ink % TONES) * light)];
+  for (let ink = 0; ink < litInks.length; ink += 1) {
+    const tone = (ink % TONES) * light;
+    const at = ink - (ink % TONES) + Math.floor(tone);
+    const part = (tone % 1) - 1 + DIMS;
+    litInks[ink] = part > 0 ? mix(inks.far[at], inks.far[at + 1], part / DIMS) : inks.far[at];
+  }
   return litInks;
 }
 
@@ -1146,7 +1155,7 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
     let cy = Math.floor((amp === 0 ? Y + 0.5 : Y + 0.5 + amp * (spot(i, 1) - 0.5)) * by - oy);
     if (cy < 0) cy += hs;
     if (cy < top || cy >= foot || no[(cy + 1) * w + cx] !== 0) continue;
-    put(cx, cy, ink[i], i);
+    put(cx, cy, j < 0 || inked(i, cut) ? ink[i] : was.ink[j], i);
   }
   const taken = now.taken as Uint8Array;
   const gone = ways?.gone ?? null;

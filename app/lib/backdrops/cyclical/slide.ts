@@ -7,13 +7,19 @@ import { SLIDE } from './slide-kernel';
 
 /** A set as `darkmatter.ts` has it: its cells, inks and lucks; `pair`: which of the older set's each is the same speck as (-1: none), `taken`: which of those are somebody's. */
 type Set = { readonly n: number; readonly wide: number; readonly tall: number; readonly x: Int16Array; readonly y: Int16Array; readonly luck: Uint8Array; readonly ink: Uint8Array; readonly pair: Int32Array | null; readonly taken: Uint8Array | null };
-/** How each speck slides: from `x`, `y`, and how far (`dx`, `dy`); `late`: its luck if it has no twin (-1: it has one). `gone`: those of the older set with no twin. */
-export type Ways = { readonly x: Int16Array; readonly dx: Int16Array; readonly y: Int16Array; readonly dy: Int16Array; readonly late: Int16Array; readonly gone: Int32Array };
+/** How each speck slides: from `x`, `y`, and how far (`dx`, `dy`); `late`: its luck if it has no twin (-1: it has one). `gone`: those of the older set with no twin; `had`: the ink its twin had (its own, if it has none). */
+export type Ways = { readonly x: Int16Array; readonly dx: Int16Array; readonly y: Int16Array; readonly dy: Int16Array; readonly late: Int16Array; readonly gone: Int32Array; readonly had: Uint8Array };
+/**
+ * Whether a speck has its own ink yet, `part` 256ths of its way (else its twin's): one after another, dealt by its number, so that the web's tones go over as its places do. All of them at once
+ * was a tick of the whole web each time a set took over (at 44:43 of one hour 6,300 of 15,400 lit cells in one picture).
+ */
+export const inked = (i: number, part: number): boolean => Math.imul(i + 1, 0x9e3779b1) >>> 24 < part;
 /** Only for two sets on one grid (nearly always): there every place on the way is a whole 256th. */
 export function waysOf(now: Set, was: Set): Ways | null {
   if (was.wide !== now.wide || was.tall !== now.tall || now.pair === null || now.taken === null) return null;
   const { n, wide, tall, pair, taken } = now;
   const [x, dx, y, dy, late] = [0, 1, 2, 3, 4].map(() => new Int16Array(n));
+  const had = now.ink.slice(0, n);
   for (let i = 0; i < n; i += 1) {
     const j = pair[i];
     if (j < 0) {
@@ -23,6 +29,7 @@ export function waysOf(now: Set, was: Set): Ways | null {
       continue;
     }
     late[i] = -1;
+    had[i] = was.ink[j];
     x[i] = was.x[j];
     y[i] = was.y[j];
     const across = now.x[i] - was.x[j];
@@ -34,13 +41,13 @@ export function waysOf(now: Set, was: Set): Ways | null {
   for (let j = 0; j < was.n; j += 1) many += 1 - taken[j];
   const gone = new Int32Array(many);
   for (let j = 0, k = 0; j < was.n; j += 1) if (taken[j] === 0) gone[k++] = j;
-  return { x, dx, y, dy, late, gone };
+  return { x, dx, y, dy, late, gone, had };
 }
 
 /** The ways of a set with none before it (the first of a sky, which may stand for many seconds): every speck where it is. */
 export function standing(now: Set): Ways {
   const { n } = now;
-  return { x: now.x.slice(0, n), dx: new Int16Array(n), y: now.y.slice(0, n), dy: new Int16Array(n), late: new Int16Array(n).fill(-1), gone: new Int32Array(0) };
+  return { x: now.x.slice(0, n), dx: new Int16Array(n), y: now.y.slice(0, n), dy: new Int16Array(n), late: new Int16Array(n).fill(-1), gone: new Int32Array(0), had: now.ink.slice(0, n) };
 }
 
 /** The screen a set is seen on: `by` cells of it to one of the set's, from (`ox`, `oy`), the whole of it `ws` by `hs` round. */
@@ -60,7 +67,7 @@ export function slideAll(pixels: Uint32Array, mark: Uint8Array, no: Uint8Array, 
   }
   SLIDING.last = 'plain';
   const { n, ink, luck, wide, tall } = laid;
-  const { x, dx, y, dy, late } = ways;
+  const { x, dx, y, dy, late, had } = ways;
   const { w, h, by, ox, oy, ws, hs } = seen;
   const [W256, H256] = [wide * 256, tall * 256];
   let drawn = 0;
@@ -82,7 +89,7 @@ export function slideAll(pixels: Uint32Array, mark: Uint8Array, no: Uint8Array, 
     if (no[at] !== 0) continue;
     no[at] = 1;
     mark[at - w] = 1;
-    pixels[at - w] = lit[ink[i]];
+    pixels[at - w] = lit[inked(i, part) ? ink[i] : had[i]];
     drawn += 1;
   }
   return drawn;
@@ -121,13 +128,15 @@ function byKernel(pixels: Uint32Array, mark: Uint8Array, no: Uint8Array, lit: Ui
     Object.assign(holds, { ways, cells: no.length, no: new Uint8Array(buffer, from + 11 * room, no.length), found: new Int32Array(buffer, from + 11 * room + spots, spots * 2) });
   }
   const { found } = holds;
+  const { had } = ways;
   holds.no.set(no);
   const many = k.slide(n, part, share, wide, tall, w, h, by, ox, oy, ws, hs);
   for (let q = 0; q < many; q += 1) {
     const at = found[q * 2];
+    const i = found[q * 2 + 1];
     no[at] = 1;
     mark[at - w] = 1;
-    pixels[at - w] = lit[ink[found[q * 2 + 1]]];
+    pixels[at - w] = lit[inked(i, part) ? ink[i] : had[i]];
   }
   return many;
 }

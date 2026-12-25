@@ -2,6 +2,7 @@
  * THE SLIDE of the web's specks (cyclical/slide.ts): the kernel draws what the plain version draws, to the last cell, and the plain one what the old sums drew.
  *   1 the kernel is there and is the one that draws; and with none to be had the plain one does      2 on made-up sets of every awkward size: kernel, plain and the sums as `darkmatter.ts` had them before
  *   3 on the map itself, sliding and standing: with the kernel and without it, picture by picture     4 the kernel in the page is what Temp/gentle-swift/slide.c makes (only where clang is; else it says so)
+ *   5 at rest late in a universe no picture steps: the tones of the threads go over a speck at a time as a set takes over, and by little as their light sinks (Temp/same-for-all/bench.cjs)
  * Run: node Temp/check-omega-slide.cjs [--plants] (each planted fault must be caught)
  */
 'use strict';
@@ -9,7 +10,9 @@ const assert = require('node:assert/strict'), path = require('node:path'), fs = 
 const ROOT = path.join(__dirname, '..'), SLIDE = 'cyclical/slide.ts';
 const PLANTS = {
   wrap: [SLIDE, 'across > wide / 2 ? across - wide', 'across > wide ? across - wide'],
-  order: [SLIDE, 'pixels[at - w] = lit[ink[found[q * 2 + 1]]];', 'pixels[at - w] = lit[ink[found[q * 2]]];'],
+  order: [SLIDE, 'const i = found[q * 2 + 1];', 'const i = found[q * 2];'],
+  tick: [SLIDE, '    had[i] = was.ink[j];\n', ''],
+  tones: ['cyclical/darkmatter.ts', 'const DIMS = 0.3;', 'const DIMS = 1e-9;'],
   tail: [SLIDE, "new Int16Array(buffer, from + 4 * room * 2, room).fill(0x7fff, n);", ''],
   stale: [SLIDE, 'if (holds.ways !== ways || holds.cells !== no.length) {', 'if (holds.ways === null || holds.cells !== no.length) {'],
   silent: [SLIDE, 'Uint8Array.from(atob(SLIDE)', 'Uint8Array.from(atob(SLIDE.slice(4))'],
@@ -39,9 +42,9 @@ const claims = {
         const by = k % 3 === 0 ? 1 : 0.4 + luck() * 2.4, [w, h] = [whole(5, 320), whole(5, 200)], [ws, hs] = [Math.round(wide * by), Math.round(tall * by)], seen = { w, h, by, ox: luck() * wide * by, oy: luck() * tall * by, ws, hs }, part = [0, 1, 255, 256][k] ?? whole(0, 256), share = k % 2 ? 256 : whole(0, 256);
         const no0 = Uint8Array.from({ length: w * (h + 2) }, () => Number(luck() < 0.5)), run = (kernel) => { S.SLIDING.kernel = kernel; const [px, mark, no] = [new Uint32Array(w * h), new Uint8Array(w * h), no0.slice()]; const n = S.slideAll(px, mark, no, lit, now, ways, part, share, seen); return { px, mark, no, n }; };
         const [K, P] = [run(true), run(false)];
-        // (The sums as they were: in the universe's own places, with fractions.)
+        // (The sums as they were: in the universe's own places, with fractions. A twin's ink goes over by the speck's own number.)
         const O = new Uint32Array(w * h), full = no0.slice(), e = part / 256, fold = (v, s) => v - s * Math.floor(v / s); let old = 0;
-        for (let i = 0; i < now.n; i += 1) { if (now.luck[i] >= share) continue; const j = now.pair[i]; let [X, Y] = [now.x[i], now.y[i]]; if (j >= 0) { let [dx, dy] = [X - was.x[j], Y - was.y[j]]; if (dx > wide / 2) dx -= wide; else if (dx < -wide / 2) dx += wide; if (dy > tall / 2) dy -= tall; else if (dy < -tall / 2) dy += tall; X = fold(was.x[j] + dx * e, wide); Y = fold(was.y[j] + dy * e, tall); } else if (now.luck[i] >= part) continue; let cx = Math.floor((X + 0.5) * by - seen.ox); if (cx < 0) cx += ws; let cy = Math.floor((Y + 0.5) * by - seen.oy); if (cy < 0) cy += hs; if (cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1 || full[(cy + 1) * w + cx]) continue; full[(cy + 1) * w + cx] = 1; O[cy * w + cx] = lit[now.ink[i]]; old += 1; }
+        for (let i = 0; i < now.n; i += 1) { if (now.luck[i] >= share) continue; const j = now.pair[i]; let [X, Y] = [now.x[i], now.y[i]]; if (j >= 0) { let [dx, dy] = [X - was.x[j], Y - was.y[j]]; if (dx > wide / 2) dx -= wide; else if (dx < -wide / 2) dx += wide; if (dy > tall / 2) dy -= tall; else if (dy < -tall / 2) dy += tall; X = fold(was.x[j] + dx * e, wide); Y = fold(was.y[j] + dy * e, tall); } else if (now.luck[i] >= part) continue; let cx = Math.floor((X + 0.5) * by - seen.ox); if (cx < 0) cx += ws; let cy = Math.floor((Y + 0.5) * by - seen.oy); if (cy < 0) cy += hs; if (cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1 || full[(cy + 1) * w + cx]) continue; full[(cy + 1) * w + cx] = 1; O[cy * w + cx] = lit[j >= 0 && (Math.imul(i + 1, 0x9e3779b1) >>> 24) >= part ? was.ink[j] : now.ink[i]]; old += 1; }
         const where = `case ${turn}.${k} (${wide} x ${tall} on ${w} x ${h}, part ${part})`; assert.ok(Buffer.from(P.px.buffer).equals(Buffer.from(O.buffer)), `${where}: the plain one is not the old one`); assert.equal(P.n, old); assert.equal(K.n, P.n, `${where}: ${K.n} by the kernel, ${P.n} one by one`);
         for (const q of ['px', 'mark']) assert.ok(Buffer.from(K[q].buffer).equals(Buffer.from(P[q].buffer)), `${where}: the kernel's ${q} are others`); assert.deepEqual(K.no.subarray(w), P.no.subarray(w)); drawn += old; cases += 1;
       }
@@ -59,6 +62,12 @@ const claims = {
     const file = path.join(ROOT, 'app/lib/backdrops/cyclical/slide-kernel.ts'), bytes = () => [...fs.readFileSync(file, 'utf8').matchAll(/'([A-Za-z0-9+/=]+)'/g)].map((m) => m[1]).join(''), was = bytes(), text = fs.readFileSync(file);
     try { const r = spawnSync('bash', [path.join(ROOT, 'Temp/gentle-swift/build.sh')], { cwd: ROOT, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); assert.equal(bytes(), was, 'the page has another kernel than slide.c makes'); } finally { fs.writeFileSync(file, text); }
     return `${Buffer.from(was, 'base64').length} bytes, made afresh the same`;
+  },
+  5() {
+    // (Eight seconds of a cycle of ten minutes, the map at rest: one set takes over at 44:30 and at 44:38.7, and the light passes 0.6 at 44:43.5. A cell counts when its light changes by 4 of 255 or more.)
+    const B = require('./same-for-all/bench.cjs'); let was = null, most = 0;
+    B.come({ t: B.moment(2484, 44.75), before: 5, plants, go: ({ px, back }) => { if (back < 2.7) { if (was !== null) { let n = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i] && Math.abs(B.lum(px[i]) - B.lum(was[i])) >= 4) n += 1; most = Math.max(most, n); } was = px.slice(); } } });
+    assert.ok(most < 1300, `${most} cells change their light in one picture (1,300 at most)`); return `at rest from 44:29 to 44:45 no picture changes the light of more than ${most} cells`;
   },
 };
 let red = 0; for (const [k, f] of Object.entries(claims)) try { console.log(`ok  ${k}: ${f()}`); } catch (e) { red += 1; console.log(`RED ${k}: ${e.message.split('\n')[0]}`); }
