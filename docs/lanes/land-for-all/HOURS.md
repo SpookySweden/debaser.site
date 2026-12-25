@@ -1,5 +1,5 @@
 # The two lengths of a universe: what is the same, and what a day of prepared worlds costs
-Measured on 25 December: times on GitHub's free computers (4 processors, four universes), sizes there and here. What is only reckoned says so.
+Measured on 25 December: times on GitHub's free computers, sizes there and here. What is only reckoned says so.
 
 ## What is the same
 **Universe n is the same universe whether it lives 60 minutes or 10.** All that makes it is asked by its number `n` and by shares of its life, never by minutes: its web, which galaxy each patch holds, their systems and bodies, when each sun is born and dies (`rails.ts`, `places.ts`, `galaxies.ts`, `fate.ts`, `book.ts`). So the land of its worlds is the same to the last number.
@@ -10,18 +10,21 @@ Measured on 25 December: times on GitHub's free computers (4 processors, four un
 
 `Temp/check-land-for-all-hours.cjs` (LENGTHS) holds this: it goes red if one of six of those files (not `book.ts` itself, whose word "minutes" is only in notes) is told how long a universe lasts.
 
-**One use of it, later:** hour-universe `n` is the one the short setting showed when its count stood at `n`. From about number 3,000 on, 104 days from now, each hour's universe has been a short one before. Its choice (2 KB) can be kept and used again: that saves the 3 to 5 minutes of choosing, if the light on that bank is asked anew.
+**One use of it, later:** hour-universe `n` is the one the short setting showed when its count stood at `n`. From about number 3,000 on, 104 days from now, each hour's universe has been a short one before. Its choice (2 KB) can be kept and used again: that saves the 3 to 6 minutes of choosing, if the light on that bank is asked anew.
 
 ## How long a sun shines
 No galaxy burns before about 0.27 of its universe's life, and all are gone by 0.85. **So at best somebody can stand by day on a prepared world for 26 to 32 minutes of 60, and 4 to 5.3 of 10.** Each entry says from when till when (`from`, `until`). A short universe's world must have a sun that shines 150 seconds or more (a flight there, a fall, a look round: my reckoning, not measured on the page), and the mark should go 150 seconds before `until`.
 
 ## What one world costs
-| | time | size |
-|---|---|---|
-| Choosing, by kinds (24 universes) | 172 to 309 s, 232 in the middle | 2 KB for the one taken |
-| Making, all of it | 3.6 to 4.6 min | 10.6 to 10.7 MB |
-| ...of that, till one sees ball and map (FIRST) | not told apart on those computers yet | 0.6 to 0.8 MB |
-| Lean: the way straight down, the finest land only at the bank (8 MB at the most) | not timed on a fresh computer | 6.2 and 7.0 MB (501 and 3010) |
+Counted on GitHub's free computers while three hours were chosen and made there:
+
+| universe | processors, helpers | choosing | making | together | processor time | memory at most | all / FIRST |
+|---|---|---|---|---|---|---|---|
+| 525, 60 minutes, desert | 4, 4 | 3.3 min | 6.4 min | 9.7 min | 15.5 min | 5.4 GB | 10.7 / 2.93 MB |
+| 526, 60 minutes, green | held to 2, 2 | 6.4 min | 8.2 min | 14.7 min | 13.7 min | 3.2 GB | 11.3 / 1.60 MB |
+| 3100, 10 minutes, lean, desert | 4, 4 | 5.2 min | 10.3 min | 15.4 min | 24.1 min | 4.9 GB | 6.4 / 2.93 MB |
+
+(These take the place of my first times, 3.6 to 4.6 minutes a making: those were sea worlds, by the older order. Lean saves disk, not time.)
 
 **From the trial day (21 of 24 made):** 10.45 to 11.70 MB each. FIRST is 0.57 to 0.89 MB for a sea world and **1.49 to 2.82 MB for a green one**, close under the 3 MB: there is more land to tell. 
 
@@ -30,20 +33,66 @@ No galaxy burns before about 0.27 of its universe's life, and all are gone by 0.
 **Better, but the page's to change:** only the helpers read the shares, nobody sees them. Asked for after the ball stands, a desert's ball and map would need 1.9 to 2.4 MB with level 1 whole.
 
 ## A day of them
-| | how many | computer time | on the disk |
+| | how many | processor time | on the disk |
 |---|---|---|---|
-| 60 minutes, whole | 24 | some 3.2 h | 0.26 GB |
-| 10 minutes, whole | 144 | some 19 h | 1.5 GB |
-| 10 minutes, lean | 144 | under 19 h, how far isn't measured | some 1 GB (from two worlds) |
-| 10 minutes, FIRST alone | 144 | under 19 h, how far isn't measured | 0.1 GB |
+| 60 minutes, whole | 24 | some 6 h | 0.26 GB |
+| 10 minutes, lean | 144 | 40 to 60 h | some 1 GB |
+| 10 minutes, whole | 144 | 40 to 60 h | 1.5 GB |
 
-With 16 computers at a time 19 hours of work are some 70 minutes on the clock, if all 16 are free.
+Reckoned from the three above. **So 144 made anew each day is too dear.** A store of lands takes its place, below.
 
 ## What I recommend
-1. **60 minutes: whole.**
-2. **10 minutes: lean, all of them, laid down a day ahead.** Nobody waits, and the disk holds two days in some 2 GB. The page grows what stands beside the way out of the same shares.
+1. **60 minutes: whole, each day anew,** as it is now.
+2. **10 minutes: no making each day. A store of some 200 lands, made once** (next chapter). Until it is there today's form stays: whatever is made of the short ones, lean and one file for each universe.
 3. **Not: the way down made on the site's machine when the mark is clicked.** It takes a minute and more on four processors with nothing beside it, and a short universe leaves 4 to 5 minutes of day in all.
-4. If a day of the short ones gets too dear, make FIRST alone for them (0.1 GB). Then ball and map are there at once and the page grows the whole way down itself, which `record-alive` counted at 41 to 47 s for a view.
+4. Once the store lies there, the 24 of an hour's day can come out of it too: then nothing is made daily at all.
+
+## A store of lands: one land for many universes
+Counted, nothing made. 42 universes, every 24th of the 1,008 of a week (3000 to 3984), each with the twenty galaxies one could be sent to: 68,241 living worlds whose sun shines 150 seconds or more. They have 1,838 body numbers between them. The other 966 universes are not looked at.
+
+**(i) Is the land the same when galaxy, sun, size, distance and spin differ? Not always: it hangs on four things.**
+
+One desert, one thing changed at a time (the pairs: from the 42 universes):
+
+| what differs, the number the same | what it does to the land |
+|---|---|
+| galaxy, size of the body | nothing |
+| kind (green, sea, desert), by sun and distance | another water level, so another land. Two worlds of one number are of one kind in 61 of 100 pairs |
+| spin | nothing, till the number of its wind belts changes (1 to 6): then rain and rivers, and the land by 14 m in the middle and over 300 m at one place in twenty. Kind and belts alike: 27 of 100 pairs |
+| light and tilt | warmth. A tenth further from its sun: 4.7 degrees, and up to 15 m of land; a tilt changed by 6 degrees: 0.3 degrees, under half a metre |
+
+- To the last number the climate is hardly ever the same, for no two have the same light.
+- **Kind and belts alike and everywhere within 1 degree: 9 of 100 pairs; within 2.5 degrees: 12.** Nine such pairs of real worlds at 1,500 places each: the bare ground alike to the centimetre, no coast moved, the grown land 0 to 0.5 m apart in the middle and 10 m at the most at one place in twenty, warmth less than 1 degree.
+- That can't be told apart by eye, but a helper that asks the ground and the files would find metres between them. **So the page would make the World of a stored land from the store's own numbers (`made`), and take only sun, sky and day from the universe.** Then land, record and helpers agree to the last number.
+
+Nine of a hundred is enough all the same, for a universe holds 1,011 to 2,279 such worlds, but only some 850 numbers.
+
+**(ii) How many lands does a week need?** One land serves a universe if a world of its number, kind and belts is there, everywhere within 1 degree, its sun shines 150 seconds and it is day at the landing (by the rule of `choose.cjs`).
+
+- **Only so that every one of the 21 has some land: a single one** (and 19 of the other 21 have it too). Eleven give each at least six to choose from. The need is therefore not what is there, but what one gets tired of: no land twice within a day.
+- The store was put together from 21 of the universes and asked in the other 21. A quarter deserts, four in ten seas, the rest green. A week of 1,008 was then dealt by "the one longest not seen":
+
+| lands in the store | there in one universe, least / middle | a land comes again after, at the soonest | on the disk, whole / lean |
+|---|---|---|---|
+| 100 | 21 / 29 | 79 universes (13 h) | 1.1 / 0.65 GB |
+| 150 | 24 / 37 | 122 (20 h) | 1.6 / 1.0 GB |
+| **200** | **29 / 41** | **153 (a day and 1 h)** | **2.1 / 1.3 GB** |
+| 300 | 32 / 49 | 195 (1 day 8 h) | 3.2 / 2.0 GB |
+| 400 | 35 / 55 | 237 (1 day 15 h) | 4.2 / 2.6 GB |
+
+This is the careful half of the count: only 40 of 100 numbers, drawn by lot, taken as having a good bank. Were all good, 200 lands would come again after 168 at the soonest and 150 after 132.
+
+**What it leans on:**
+- The week is dealt from the 21 universes over and over, not from 1,008 different ones.
+- The landing is one of 24 places spread between 53 degrees south and north, the best of them. A real bank lies where the rivers are, so a real land will serve fewer universes than here.
+- "No kind twice running" was not asked in the dealing.
+
+**Recommendation: 200 lands, made once.**
+- **Cost:** some 50 h of processor time, or 40 h of computers: with 16 at a time under three hours on the clock, over a few days as they are free. After that nothing but the dealing, which is light.
+- **Many are chosen already:** the choosing for 501 to 524 told 206 good lands with 177 different numbers.
+- **Choosing turned about:** for a store one asks first how many universes a number and a bank serve, and then how fine it is. `choose.cjs` asks only the second.
+- **Files by land, not by universe:** `<at>/lands/<name>/`, and each universe's small file names its land. The entry must also say which body the page flies to and that its World is made from `made`.
+- **A change of the land's laws makes the whole store stale at once.** So it is worth making when the laws have come to rest, not before.
 
 **By the new dealing** (ten seas at most, four deserts at least): FIRST for all 24 is some 37 MB, against some 17 for a day of seas; the day whole stays at 0.25 to 0.28 GB, for what isn't in FIRST is filled up to the same bound. That is reckoned with a desert taken as heavy as a green world.
 
