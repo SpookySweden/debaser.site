@@ -21,8 +21,8 @@ export const LAWS = {
   ground: { least: 30, most: 100, lean: 27, water: 3200 },
   /** A bank they go down to drink: no steeper (in 100). */
   bank: 25,
-  /** Land they never set foot on: steeper than 35 degrees (in 100), water deeper than this (decimetres). */
-  steepest: 70, deepest: 10,
+  /** Land they never set foot on: steeper than 35 degrees, water deeper than this (decimetres). Our cells are some 30 m wide, and METRE's own ground in them is up to twice as steep as they say (measured on a gorge's wall: cells of 65 in 100 held faces of 200): so a cell over 45 in 100 counts as a wall. */
+  steepest: 45, deepest: 10,
   /** Going from place to place, metres a minute: 44 on average, and 13 while grazing (Sensors 24/13, 4067, 2024). */
   walk: 45,
   /** Minutes at the water: the most in a day was 17 (Journal of Range Management, steers in Arizona, 1951 and 1952; there they drank 1.6 to 1.9 times a day). */

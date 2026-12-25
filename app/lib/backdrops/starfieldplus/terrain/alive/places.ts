@@ -46,7 +46,7 @@ export const middling = (P: Piece, share: number): number => whole((Math.max(0, 
 
 export function placesOf(P: Piece, share = 100): Places {
   const { deep, steep, meadow, wood, high, wet, area } = P, M = N * N, plain = stepCost(P), near = [1, N, -1, -N];
-  /* 1. DRINKING PLACES: beside water, the bank low. Everybody goes the easiest way to the easiest bank; where the most come the bank is trodden down, and what lies within some 600 m of such a place is left alone. */
+  /* 1. DRINKING PLACES: beside water, the bank low. Everybody goes the easiest way to the easiest bank; where the most come the bank is trodden down, and what lies within some 600 m of such a place, on its side of the water, is left alone. */
   const banks: number[] = [];
   for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) { const c = y * N + x; if (deep[c] === 0 && steep[c] <= LAWS.bank && near.some((o) => P.drinks[c + o] === 1)) banks.push(c); }
   const begins = (list: readonly number[]) => (k: number): number => 60 * steep[list[k]] + 10 * wood[list[k]];
@@ -54,8 +54,9 @@ export function placesOf(P: Piece, share = 100): Places {
   const come = new Int32Array(banks.length); for (let c = 0; c < M; c += 1) if (water.to[c] >= 0) come[water.to[c]] += meadow[c];
   const alone = whole(6000 / P.far[0]), taken = new Uint8Array(M), drinks: number[] = [];
   for (const k of banks.map((_, n) => n).filter((n) => come[n] > 0).sort((a, b) => come[b] - come[a] || a - b)) {
-    const c = banks[k], x = c % N, y = (c - x) / N; if (taken[c] === 1) continue; drinks.push(c);
-    for (let v = Math.max(0, y - alone); v <= Math.min(N - 1, y + alone); v += 1) for (let u = Math.max(0, x - alone); u <= Math.min(N - 1, x + alone); u += 1) if ((u - x) ** 2 + (v - y) ** 2 <= alone * alone) taken[v * N + u] = 1;
+    const c = banks[k]; if (taken[c] === 1) continue; drinks.push(c);
+    // (On dry feet: who grazes over there has a bank of their own to drink from.)
+    const x = c % N, y = (c - x) / N, walk = [c]; taken[c] = 1; for (let q = 0; q < walk.length; q += 1) for (const o of near) { const e = walk[q] + o; if (e < 0 || e >= M || taken[e] === 1 || deep[e] !== 0 || ((e % N) - x) ** 2 + (Math.floor(e / N) - y) ** 2 > alone * alone) continue; taken[e] = 1; walk.push(e); }
   }
   // A WORN WAY IS EASIER than the grass beside it: go once by the land alone, see where most came by, and go again. So ways run together toward the water, as real ones do.
   water = field(N, drinks, begins(drinks), plain); const by = new Int32Array(M), worn = new Uint8Array(M); for (let k = water.many - 1; k >= 0; k -= 1) { const c = water.order[k], q = water.next[c]; if (meadow[c] >= 60 && deep[c] === 0) by[c] += 1; if (q >= 0) by[q] += by[c]; } for (let c = 0; c < M; c += 1) worn[c] = by[c] > 60 ? 50 : by[c] > 15 ? 30 : 0;
@@ -88,7 +89,7 @@ export function placesOf(P: Piece, share = 100): Places {
   }
   const night = field(N, nights, (k) => beds[k], cost);
   /* 4. SHADE: the wood's edge. */
-  const edge: number[] = []; for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) { const c = y * N + x; if (wood[c] >= 50 && steep[c] <= 40 && near.some((o) => wood[c + o] < 30)) edge.push(c); }
+  const edge: number[] = []; for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) { const c = y * N + x; if (wood[c] >= 50 && steep[c] <= LAWS.bank && near.some((o) => wood[c + o] < 30)) edge.push(c); }
   const shade = field(N, edge, () => 0, cost, LAWS.shade * 30);
   /* 5. FROM ONE DRINKING PLACE TO ANOTHER: where the lands of two of them touch, the cheapest crossing. */
   const D = drinks.length, apart = new Int32Array(D * D).fill(0x1fffffff), via = new Int32Array(D * D).fill(-1), joins = new Map<number, readonly [number, number]>();

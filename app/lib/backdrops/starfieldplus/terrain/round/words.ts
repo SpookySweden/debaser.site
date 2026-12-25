@@ -45,7 +45,7 @@ const skinF = (close: boolean) => `${HEAD}${SLOPES}${CALM_RULE}${close ? calmed(
 ${close ? 'uniform highp sampler2D uLay0, uLay1; uniform vec4 uPlaceIn; /* METRE\'s layers: soil, sand, gravel, how deep a bed is cut; sun, wetness, whether a river made it, how high over the water. uPlaceIn: where sample 0 lies in the ground\'s own net, metres; a step of it */' : ''}
 uniform sampler2DArray uH; uniform sampler2D uKind, uRiver; uniform sampler2DArray uB; // (heights; what lies there and how wet; how much river; the parent's slopes)
 uniform int uMany; uniform float uLayer[${ABOVE + 1}]; uniform vec3 uPlace[${ABOVE + 1}]; // (the square and those above it: their layer; where sample (0, 0) of this one lies there, and how long one step of it is there)
-uniform float uStep; uniform vec3 uAt; uniform vec4 uParent; uniform vec4 uSun; uniform vec3 uInk[${INKS}]; uniform vec3 uGrown[5]; uniform vec2 uLattice[4]; uniform float uFrom[4], uEvery[4]; uniform ivec2 uBase; uniform float uGrain; /* from METRE down: 1 */ uniform vec4 uRight, uUp, uOut;
+uniform int uAlive; uniform float uStep; uniform vec3 uAt; uniform vec4 uParent; uniform vec4 uSun; uniform vec3 uInk[${INKS}]; uniform vec3 uGrown[5]; uniform vec2 uLattice[4]; uniform float uFrom[4], uEvery[4]; uniform ivec2 uBase; uniform float uGrain; /* from METRE down: 1 */ uniform vec4 uRight, uUp, uOut;
 layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD; layout(location = 3) out vec4 oK;
 ${DUGS(ABOVE + 1)}float high(int n, vec2 s) { return texture(uH, vec3((s + ${EDGE}.5) / ${SIDE}.0, uLayer[n])).r; }
 float own(ivec2 s) { return texelFetch(uH, ivec3(s + ${EDGE}, int(uLayer[0])), 0).r; }
@@ -90,6 +90,8 @@ ${close ? `
   /* CLOSE BY the valley's own sums say what lies there, stone by stone, and how it is turned. */
   { vec4 a = texelFetch(uLay0, s + ${EDGE}, 0), b = texelFetch(uLay1, s + ${EDGE}, 0); uM = Matter(a.x, a.y, a.z, b.y, b.x, 0.0, 1.0, b.z > 0.5, 0); vec3 n = normalize(vec3(-g, 1.0));
     Skin k_ = skinOf(uPlaceIn.xy + vec2(s) * uPlaceIn.zw, z, n.xy, a.w, b.w, uStep * 0.9, 0.0, 0.0); on_ = k_.on; ink = k_.ink * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5); if (k_.on >= 5 && k_.on <= 9) ink = mix(ink, (uGrown[0] * 0.6 + uGrown[1] * 0.25 + uGrown[3] * 0.15) * 0.92, 0.5 * smoothstep(0.08, 0.4, uStep)); /* (From above the patches of a meadow lie closer to each other than to one who stands in them; the grain comes at the look.) */ { float calm = calmAt(uStep * 0.9); if (calm > 0.0 && k_.on >= 5 && k_.on <= 9) ink = mix(ink, calmInk(k_.on != 7 ? calmPatch(s, uPlaceIn.xy + vec2(s) * uPlaceIn.zw, uStep * 0.9) : k_.on) * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5), calm); } g = -k_.n / sqrt(max(0.03, 1.0 - dot(k_.n, k_.n))); river = 0.0; }` : ''}
+  /* ALIVE: what grazing beasts have done to a meadow, a sample at a time (alive/ask.ts, MARK): half grown again, short, pressed, bare soil. Inks the land has already. */
+  bool trod = false; if (uAlive > 0 && !water && kind != 8 && kind != 9 && kind < 17) { int live = int(k.a * 255.0 + 0.5); trod = live == 4; if (trod) ink = uInk[7]; else if (live > 0) ink = live == 2 ? mix(ink, uGrown[1] * 1.3, 0.6) : live == 1 ? mix(ink, uGrown[0] * 1.05, 0.5) : ink * 0.82; }
   /* The sun behind a hill: along the way to it, in the square itself and, farther on, in those above it. */
   vec3 up = normalize(uOut.xyz + ab.x * uRight.xyz + ab.y * uUp.xyz), ea = normalize(uRight.xyz - up * dot(uRight.xyz, up)), eb = cross(up, ea); if (dot(eb, uUp.xyz) < 0.0) eb = -eb;
   float sup = dot(uSun.xyz, up), shade = 1.0; vec2 to = vec2(dot(uSun.xyz, ea), dot(uSun.xyz, eb));
@@ -114,6 +116,7 @@ ${close ? `
   /* THE LAND'S RECORD: WHAT LIES THERE AS SHARES, for the look to choose one from: wood, bare ground (rock, stones, soil, snow), dry ground (straw, sand, crust), standing water; what is left is meadow. The ink is told beside it, against the common ink of its own group (grass, broadleaf, rock, straw, fresh water: uKinds in round.ts; snow is some two times as bright as rock, so there is room for two and a half): so an edge between two groups can be sharp at any look and no ink is ever half of two. */
   float tree = wood / 127.0; int of_ = kind >= 13 && kind <= 16 ? 4 : kind == 7 || kind == 8 || kind == 10 || kind == 11 || kind == 17 || kind == 18 ? 2 : kind == 1 || kind == 6 || kind == 9 || kind == 12 ? 3 : 0;
 ${close ? '  if (of_ != 4) { of_ = on_ == 0 || on_ == 1 || on_ == 2 || on_ == 4 ? 2 : on_ == 3 ? 3 : 0; if (kind == 10 || kind == 11) { ink = uInk[kind]; of_ = 2; } else if (kind == 2) ink *= uInk[2] / uInk[0]; } tree *= smoothstep(0.2, 1.0, uStep); /* (Nearer than that a wood is its trees.) */' : ''}
+  if (trod) { of_ = 2; tree = 0.0; }
   vec3 own_ = ink / max(vec3(0.02), of_ == 4 ? uInk[13] : of_ == 2 ? uInk[8] : of_ == 3 ? uInk[1] : uInk[0]); own_ = mix(own_, uInk[which] / uInk[4], tree);
   oK = vec4(tree, vec3(of_ == 2, of_ == 3, of_ == 4) * (1.0 - tree));
   oA = vec4(own_ * 0.4, clamp(shade, 0.0, 1.0)); oB = vec4(packed(g), packed(theirs));
