@@ -27,6 +27,8 @@
 
 One hole that fills the view (32 cells) is 1.2 to 1.6 ms by itself. A making is 0.27 s, on the helper. The list of a cycle's falls is 45 ms, in 171 steps on the sky's own thread, the longest 4 ms.
 
+**The repo's own checks:** types clean, the production build passes, and of the 236 checks these files can touch 226 passed at once. The other ten: one was this branch's and is mended (`check-page-errors`: the switch's part stood outside the page's safety wrapper). `check-cyclical-prefetch` passes when run by itself. Eight fail the same on the code before this branch, on this computer: `check-cyclical-dive` (14 ms where 12 are allowed, on both), `check-omega-gentle-from`, `-afterglow`, `-around`, `-disc`, `-slide`, `check-owed-renders`, `check-starfieldplus-descent`.
+
 **What I don't know**
 - The film was made here and not on the fleet: the fleet pushes branches of its own, and this lane pushes to its own only. For the same reason the checks ran here.
 - Timed on this computer only, without a card.

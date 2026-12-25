@@ -59,7 +59,7 @@ export default function Backdrops() {
       <Contained name="the storms' names"><StormTags /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>
-      <OmegaTorn />
+      <Contained name="OMEGA's torn galaxy"><OmegaTorn /></Contained>
       <Contained name="the sky's sound"><SkySound /></Contained>
     </>
   );
