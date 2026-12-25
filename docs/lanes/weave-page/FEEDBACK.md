@@ -38,3 +38,6 @@ A great step. Depths 2, 3 and 4 stand beside lane C's as the same hand; depth 3 
 
 ## 13:14Z: `inside-heaps-4.png`: the wash is gone
 Strands in the great knots now: a real cure. What is left there: short thick golden crumbs in the very middle, like bits of straw. They should be the ends of threads that run on. Then 2, 3, 4 as they stand.
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
