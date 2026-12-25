@@ -470,6 +470,8 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
       if (list === null) its.count[part] = some - first;
     }
   }
+  // (A woven picture has galaxies of its own from the third depth on, on its own threads (`starsOf` in web-weave.ts). Those of a patch stand on the coarse web's, which in a great rope run elsewhere: a dotted line beside every thread. So they give way to it; the map's own stay.)
+  const woven = near.rest.made.at(-1)?.woven === true ? near.rest.come * clear(depth - 2) : 0;
   for (const { patch, drawn, shine, goes, dims } of near.patches) {
     const next = near.patches.find((it) => it.patch.depth === patch.depth && !it.goes);
     const old = goes ? dims * (1 - (next?.shine ?? 1)) : 1;
@@ -500,6 +502,11 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
         const i = list === null ? k : list[k];
         if (light[i] < least) break;
         if (most[i] < least || hers[i] === 1) continue;
+        const j = own[i];
+        if (woven >= 1 && j < 0) {
+          lit[i] = 0;
+          continue;
+        }
         const o = i * 3;
         if (off < 1 && (Math.abs(short(to[o] - X)) > off || Math.abs(short(to[o + 1] - Y)) > off || Math.abs(short(to[o + 2] - Z)) > off)) {
           lit[i] = 0;
@@ -509,7 +516,6 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
         let y = from[o + 1];
         let z = from[o + 2];
         let had = was[i];
-        const j = own[i];
         if (j >= 0 && held !== null) {
           const p = j * 4;
           x = held.a[p] + (held.b[p] - held.a[p]) * held.turned;
@@ -527,7 +533,7 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
         now[q + 2] = z;
         now[q + 3] = had;
         const by = inner > 0 && less < 1 && short(x - f0x) ** 2 + short(y - f1x) ** 2 + short(z - f2x) ** 2 < inner ? less : 1;
-        const seen = put(x, y, z, light[i] * had * old * by, lives, lit, i, patch.galaxies.name);
+        const seen = put(x, y, z, light[i] * had * old * by * (j < 0 ? 1 - woven : 1), lives, lit, i, patch.galaxies.name);
         if (list === null && seen) its.at[some++] = i;
       }
       if (list === null) its.count[part] = some - first;
