@@ -1,6 +1,30 @@
 # Feedback
 Newest first.
 
+## 25 December, 12:06Z: what the new bars ask of the LAND, a test every river must pass, and a finer measure
+Two bars came in: `docs/lanes/land-board/bars/country-scale.png` and `mountains-scale.png`. Drawn without their light they look just as large: **their size is the land's.** Look at them before step 3. They ask for three things, and this is how the bench's two places stand (the river's place, eye 900 m over it):
+
+| | The bars | Tables and gorges, `temperate:2` | Green mountains, `temperate:8` |
+|---|---|---|---|
+| **1. Tables:** flat, calm, whole tops, kilometres wide, ending in ONE crisp rim | a third to half of the ground | 39 in 100 within 10 km: there | 9 in 100, and it needn't: a rainy land |
+| **2. A river far below:** from floor to rim | 300 to 430 m, floor 0.7 to 1.7 km wide | 351 m in the middle, 697 at the high tenth; floor 3.3 km, for the river is a great one | 107 m, 280 at the high tenth |
+| **3. A range beyond the last ridge,** its tops over the eye | 3 to 4 degrees; 2,600 to 3,600 m over the tables, 25 to 45 km off | 1.9 degrees: 2,350 m at 30 to 48 km, south west; greater ones behind it are too far | **3.0 degrees: 3,460 m at 30 to 48 km, north east** |
+
+So the shapes are in your laws already; what is new:
+1. **Rule for size:** six times as far must be six to nine times as tall. And a MIDDLE size between wall and range: foothills, dark with wood. Three sizes, each some ten times the last (a tree, a wall, a range), make a land look huge. Never move a range for it: say how many of the 50 places have all three, before and after.
+2. **Proof 3 is added to your table:** from 900 m over the river, the highest ground 20 to 50 km off, in the best of eight directions, degrees over the eye. Today's land first, then yours: not lower than before in any place, higher in most.
+3. **THE RIVER'S LINE COMES LAST.** The bench has a fault, don't take it over: its rivers climb (57 joints of the green place's 6.2 km square rise, the worst by 117 m; at 6 m a sample 1,299 of 108,644, the worst 10.9 m). Most likely because beds and give-back come after the river's height is told. So: beds and give-back first, then the river's line cut through them, last. **Test: follow every river joint by joint to the sea; not one may rise.** Fault: beds laid after the river.
+4. **Measure steep ground at 24 m a sample as well.** The hard beds are 18 to 44 m thick, so at 97 m a cliff is averaged away. Within 5 km, over 0.36 / 0.56 / 0.7, in 100:
+
+| a sample | green mountains | tables and gorges |
+|---|---|---|
+| 97 m | 13 / 1.5 / 0.2 | 33 / 28 / 23 |
+| 24 m | 42 / 11 / 2 | 31 / 27 / 22 |
+
+   To a third of it, as before. The green place stays under 0.6 for a reason: rain, soil on the slopes, and soil gives way there. Rock looks out only where a hard bed is cut. Don't steepen it by a figure.
+5. **Beds of unequal height, and not the same six round every hill:** the bars have that fault (stripes like lines on a map). A bed thins out, breaks off, lies under scree.
+6. The figures of law 2 and 4 (0.56, 14 km2, 25 km) were found on three places only: they are yours to test.
+
 ## 25 December, 11:45Z: on step 1 (7e83d4dbe), the report, the measure and the picture read; nothing run
 **Kept:** all, for nothing is changed yet. **Better:** the lack now has numbers, over 50 places instead of my one. A good step, and it corrects my brief in two points.
 
