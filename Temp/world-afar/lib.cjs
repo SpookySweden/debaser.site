@@ -18,7 +18,7 @@ function placeAt(side = 0, tip = 0) { const [x, y, z] = W.river().at, a = side *
 /** The eye over a place, `r` cells of ball in a picture of w x h, with the page's usual lens told by `cell`. */
 const CELL = 2 * Math.tan(HALF) / 600; function eyeOver(p, r, w, h, cell = CELL) { const e = unit([p[2], 0, -p[0]]), n = cross(p, e), k = r * cell, away = Math.sqrt(1 + 1 / (k * k)); return { away, eye: { at: p.map((v) => v * away * C.RADIUS), right: e, down: n.map((v) => -v), ahead: p.map((v) => -v), cell, w, h, tall: C.tallAt((away - 1) * C.RADIUS), up: (away - 1) * C.RADIUS } }; }
 /** The small ball's disc for that eye. */
-const discOf = ({ away, eye }, r, sun) => ({ cx: eye.w / 2, cy: eye.h / 2, r, away, sun, frame: [0, 1, 2].flatMap((k) => [eye.right[k], eye.down[k], eye.ahead[k]]) });
+const discOf = ({ away, eye }, r, sun) => ({ at: eye.at.map((v) => v / C.RADIUS), right: eye.right, down: eye.down, ahead: eye.ahead, cell: eye.cell, cx: eye.w / 2, cy: eye.h / 2, sun });
 const rgb = (cells) => { const o = new Uint8Array(cells.length * 3); for (let k = 0; k < cells.length; k += 1) { o[k * 3] = cells[k] & 255; o[k * 3 + 1] = (cells[k] >>> 8) & 255; o[k * 3 + 2] = (cells[k] >>> 16) & 255; } return o; };
 /** Pictures (RGB) beside each other, each made `k` times larger, cell for cell. rows: [[{px, w, h, k}]] */
 function sheet(rows, file, gap = 12, ground = [10, 10, 14]) {

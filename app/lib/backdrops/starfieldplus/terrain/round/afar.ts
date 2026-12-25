@@ -125,8 +125,14 @@ function offOf(coast: Float64Array, face: number, i: number, j: number, w: numbe
 const BROAD = 1.7;
 
 /* ---- The drawing. */
-/** The disc: its middle and radius (cells), how far the eye is from the world's middle (radii), the way from the facing frame (right, down, away from one) to the land's own, a row after another; the sun in the land's frame. */
-export type Disc = { cx: number; cy: number; r: number; away: number; frame: ArrayLike<number>; sun: Three };
+/** An eye before the ball, all in the land's own frame: where it is (radii from the middle), its three ways, how wide a cell is (at one ahead), the cell that lies straight ahead, and the sun's way. */
+export type From = { at: Three; right: Three; down: Three; ahead: Three; cell: number; cx: number; cy: number; sun: Three };
+/** How many cells of radius the ball has for it. */
+export const cellsOf = (d: From): number => 1 / Math.sqrt(Math.max(1e-9, dot(d.at, d.at) - 1)) / d.cell;
+/** The ball as a disc: its middle and radius (cells), how far off the eye is (radii), the way from the facing frame (right, down, away from one) to the land's, a row after another. */
+export function fromDisc(cx: number, cy: number, r: number, away: number, M: ArrayLike<number>, sun: Three): From {
+  const D = Math.min(1e4, away), way = (k: number): Three => [M[k], M[3 + k], M[6 + k]], z = way(2); return { at: [-z[0] * D, -z[1] * D, -z[2] * D], right: way(0), down: way(1), ahead: z, cell: 1 / Math.sqrt(D * D - 1) / r, cx, cy, sun };
+}
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** What of the light goes by how high the sun stands, and what of the air by how flat one looks: told once for a look, read at every cell. */
 const SUNS = 1024, WAYS = 512;
@@ -154,17 +160,19 @@ const CHANCES = SIZES.map((n) => Float32Array.from({ length: 6 * n * n }, (_, k)
 const Q = new Uint16Array(4);
 
 /** THE SMALL BALL into the page's cells (as `pixel` packs them). How many cells it laid. */
-export function drawAfar(pixels: Uint32Array, w: number, h: number, sheet: Uint16Array, look: Look, d: Disc): number {
-  const { cx, cy, r, away, frame: M, sun: S } = d, T = tablesFor(look), { day, floor, fade, dusk, air, there } = T, P = look.paper, D = Math.min(away, 1e4), D2 = D * D - 1, kp = 1 / Math.sqrt(D2) / r;
+export function drawAfar(pixels: Uint32Array, w: number, h: number, sheet: Uint16Array, look: Look, d: From): number {
+  const { cx, cy, sun: S, at: O, right: E, down: G, ahead: H, cell: wide } = d, r = cellsOf(d), T = tablesFor(look), { day, floor, fade, dusk, air, there } = T, P = look.paper, [O0, O1, O2] = O, D2 = dot(O, O) - 1, e0_ = E[0] * wide, e1_ = E[1] * wide, e2_ = E[2] * wide, g0_ = G[0] * wide, g1_ = G[1] * wide, g2_ = G[2] * wide;
   // Which sizes: the ball's own, and how much of the finer one there still is.
   const lie = Math.min(3, Math.max(0, Math.log2(AFAR.from / r))), s = Math.min(2, Math.floor(lie)), finer = 1 - (lie - s), n = SIZES[s], m = n / 2, A = STARTS[s], B = STARTS[s + 1], luck = CHANCES[s + 1], half = n / 2, rim = BALL.rim * FINE, flattest = 1 - 0.95;
-  const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(w - 1, Math.ceil(cx + r)), y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(h - 1, Math.ceil(cy + r)); let laid = 0;
+  // (Where it lies in the picture: a ball aside of straight ahead is a little longer than wide, so by its middle and a fifth more than its radius there.)
+  const oz = -dot(O, H), mx = cx - dot(O, E) / oz / wide, my = cy - dot(O, G) / oz / wide, aside = Math.hypot(mx - cx, my - cy) * wide, reach = r * (1 + 1.5 * aside), x0 = Math.max(0, Math.floor(mx - reach)), x1 = Math.min(w - 1, Math.ceil(mx + reach)), y0 = Math.max(0, Math.floor(my - reach)), y1 = Math.min(h - 1, Math.ceil(my + reach)); let laid = 0;
+  if (!(oz > 0)) return 0;
   for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
     // A CELL TAKES THE INK MOST OF ITS FOUR QUARTERS HAVE (the first of them where two have as many), and how those lean.
     let many = 0, thin = 0, a0 = 0, a1 = 0, a2 = 0, X = 0, Y = 0, Z = 0, level = 0;
     for (let q = 0; q < 4; q += 1) {
-      const u = (x + 0.25 + (q & 1) * 0.5 - cx) * kp, v = (y + 0.25 + (q >> 1) * 0.5 - cy) * kp, l2 = 1 + u * u + v * v, in_ = D * D - l2 * D2; if (in_ <= 0) continue;
-      const deep = Math.sqrt(in_), t = (D - deep) / l2, a = t * u, b = t * v, c = t - D, x_ = M[0] * a + M[1] * b + M[2] * c, y_ = M[3] * a + M[4] * b + M[5] * c, z_ = M[6] * a + M[7] * b + M[8] * c, ax = x_ < 0 ? -x_ : x_, ay = y_ < 0 ? -y_ : y_, az = z_ < 0 ? -z_ : z_; X += x_; Y += y_; Z += z_;
+      const u = x + 0.25 + (q & 1) * 0.5 - cx, v = y + 0.25 + (q >> 1) * 0.5 - cy, d0 = H[0] + u * e0_ + v * g0_, d1 = H[1] + u * e1_ + v * g1_, d2 = H[2] + u * e2_ + v * g2_, l2 = d0 * d0 + d1 * d1 + d2 * d2, on = O0 * d0 + O1 * d1 + O2 * d2, in_ = on * on - l2 * D2; if (in_ <= 0) continue;
+      const deep = Math.sqrt(in_), t = (-on - deep) / l2, x_ = O0 + t * d0, y_ = O1 + t * d1, z_ = O2 + t * d2, ax = x_ < 0 ? -x_ : x_, ay = y_ < 0 ? -y_ : y_, az = z_ < 0 ? -z_ : z_; X += x_; Y += y_; Z += z_;
       let f: number, g: number, e: number; // (`FACES`, said out: outward, right, up)
       if (ax >= ay && ax >= az) { f = x_ > 0 ? 0 : 1; g = -z_ / x_; e = y_ / ax; } else if (ay >= az) { f = y_ > 0 ? 2 : 3; g = x_ / ay; e = -z_ / y_; } else { f = z_ > 0 ? 4 : 5; g = x_ / z_; e = y_ / az; }
       let i = ((g + 1) * half) | 0, j = ((e + 1) * half) | 0; if (i >= n) i = n - 1; if (j >= n) j = n - 1;
