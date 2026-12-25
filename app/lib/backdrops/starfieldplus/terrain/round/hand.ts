@@ -9,6 +9,7 @@
 import type { CallUp } from './call-up';
 import type { Fell } from './fell';
 import type { Lakes, Table } from './lakes';
+import type { WaterThread } from './water-helper';
 import type { Pool } from './pool';
 import { ownOf, parted, reachOf, rockAt, rocked, seedOf } from './raise';
 import { CORE, EDGE, FACES, FLOATS, RADIUS, SIDE, STEPS, cornersOf, dot, makeNode, nameOf, type Node, type Pick, type Square, type Three } from './squares';
@@ -131,6 +132,10 @@ export class Hand {
   pool: Pool | null = null;
   /** The rocks and the water they hold back (`lakes.ts`); null: nobody has raised any. */
   lakes: Lakes | null = null;
+  /** Who works out the water in a thread of its own (`water-helper.ts`); null: the page does. */
+  water: WaterThread | null = null;
+  /** The strokes that truly stand, in their order. */
+  get standing(): readonly Stroke[] { return this.ghost === null ? this.strokes : this.strokes.slice(0, -1); }
   /** The coarsest level a stroke is told in: lower once there is rock. */
   floor = COARSEST;
   /** Who helps (`helperOf`, in a thread of its own); null: the page keeps all by itself. What it has made comes back through `got`. */
@@ -138,13 +143,11 @@ export class Hand {
   private readonly arrived = new Map<string, Made>();
   private readonly asked = new Map<string, number>();
   private sent = 0; private picture = 0; private before = 0;
-  /** The table of the lakes is wanted, with every stroke there is. */
-  askLakes(): void { const n = this.count, strokes = this.strokes.slice(this.sent, n), wish: Wish = { strokes, skins: [], nodes: [], lakes: true }; if (this.anew) { wish.anew = true; this.anew = false; } this.sent = n; this.helper?.(wish); }
   got(m: Made): void { if (this.anew) return; /* (still of the strokes before one was taken back) */ if (m.lakes !== undefined) { this.lakes?.took(m.lakes); return; } const key = m.skin === undefined ? `n${m.name}` : m.name; this.asked.delete(key); const had = this.arrived.get(key); if (had === undefined || had.n < m.n) this.arrived.set(key, m); }
   /** How many strokes the skin has that is being made just now; -1: all there are. */
   private making = -1;
   /** `at`: the place (a unit way) whose east and north the strokes are told in, the same as the near things'; `high`: about how high its ground is. */
-  constructor(readonly at: Three, private readonly high: number) {
+  constructor(readonly at: Three, readonly high: number) {
     const l = Math.hypot(at[0], at[2]), e: Three = [at[2] / l, 0, -at[0] / l]; this.F = [e, [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]], at]; this.wider = 1 + high / RADIUS;
   }
 

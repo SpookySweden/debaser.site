@@ -101,9 +101,7 @@ export class Lakes {
   private stale = true;
   private version = 0;
   private card: { gl: WebGL2RenderingContext; map: WebGLTexture } | null = null;
-  private table: Table | null = null;
-  /** What the helper was asked with. */
-  private asked = -1;
+  table: Table | null = null;
   private readonly sent = new Set<number>();
   private near = new WeakMap<Node, number>();
   private readonly levels = new Float32Array(AWAKE);
@@ -120,7 +118,7 @@ export class Lakes {
   ebbs(s: Stroke, left: number): void { for (const L of this.list) if (L.rocks.some((o) => o.x === s.x && o.y === s.y && o.r === s.r && o.deep === s.deep)) this.left.set(L, left); }
   private readonly left = new Map<Lake, number>();
   /** ...and it is gone. */
-  went(): void { this.stale = true; this.asked = -1; this.version += 1; if (!this.hand.strokes.some((o) => o.rock === true)) { this.list = []; this.table = null; this.boxes = []; this.left.clear(); this.told.lakes = 0; } }
+  went(): void { this.stale = true; this.version += 1; if (!this.hand.strokes.some((o) => o.rock === true)) { this.list = []; this.table = null; this.boxes = []; this.left.clear(); this.told.lakes = 0; } }
   lost(): void { this.card = null; }
   /** Has water risen or gone since the picture before, or a river come or dried? Then it is shown at once, and not eased in as what only grows clearer is. */
   moves(): boolean { const s = this.list.map((L, k) => { const q = this.stands(k); return `${q.level.toFixed(3)} ${q.hollow} ${q.inIt.toFixed(3)} ${this.left.get(L) ?? 1} ${q.shut < 9e4 ? q.shut : 0} ${q.over < 9e4 ? q.over : 0}`; }).join(); if (s === this.said) return false; this.said = s; return true; }
@@ -129,10 +127,11 @@ export class Lakes {
 
   /** Once a picture: whoever helps is asked for the table of rocks that changed; without a helper the page makes it. `raw`: the land as nobody touched it. */
   work(raw: Get, ask: (names: readonly string[]) => void): void {
-    if (this.list.length > 0) this.dies(); if (!this.stale) return; const poolDone = this.small(raw, ask), { hand } = this; if (hand.helper !== null) { if (this.asked !== hand.strokes.length || (this.told.lacks > 0 && (this.waits += 1) % 30 === 0)) { this.asked = hand.strokes.length; hand.askLakes(); } return; }
+    if (this.list.length > 0) this.dies(); if (this.hand.water !== null || !this.stale) return; const poolDone = this.small(raw, ask), { hand } = this;
     const t0 = performance.now(), T = tableOf(hand, hand.strokes, raw); this.told.ms = performance.now() - t0; this.took(T, ask); if (!poolDone) this.stale = true;
   }
-  private waits = 0;
+  /** All of it is made anew. */
+  again(): void { this.stale = true; this.inPool.clear(); }
   private readonly inPool = new Set<Stroke>();
   /** Rocks in the river, near where water runs: `pool.ts` is told each once. */
   private small(raw: Get, ask: (names: readonly string[]) => void): boolean {
