@@ -358,7 +358,8 @@ function knot(land: Land, p: Above, o: Where, net: Net, k: number, to: Knot, all
   to.x += much * snoise(w.warpNoise, a, b, c);
   to.y += much * snoise(w.contNoise, a, b, c);
   to.z += much * snoise(w.ridgeNoise, a, b, c);
-  if (net.line !== null) to.h = Math.max(LEAST, heightOn(all, p, o, net, k, to, half < cell ? 0.3 : 1.25));
+  // (Its last sample before the sea lies at the sea's height, as the ladder has it: a mouth is drowned, and the coast there stays.)
+  if (net.line !== null) to.h = isSea(p, d) ? LEAST : Math.max(LEAST, heightOn(all, p, o, net, k, to, half < cell ? 0.3 : 1.25));
   // THE GREAT BENDS: a river on the floor it has worn swings from side to side. The level under the one that laid that floor decides it, inside the floor; every finer one takes the line over.
   if (o.l <= FINEST || p.ground === null || half < cell || flat <= 0) return;
   const kept = o.l === FINEST + 1 ? 1 : smooth(4 * cell, 3.4 * cell, half);
@@ -1211,6 +1212,23 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   yield;
 
   /* 5. rain on what is free, held all the while to what the land above says */
+  /** THE LAND'S BONES: 1 by a sea or a lake (`COASTAL` samples). There the ladder's own law stands as it was, or the coast, which the next level draws through these heights, would move. */
+  const coast = new Uint8Array(bones ? N * N : 0);
+  if (bones) {
+    let some = false;
+    for (let c = 0; c < N * N; c += 1) if (fixed[c] === GROUND.SEA || fixed[c] === GROUND.LAKE) {
+      coast[c] = COASTAL + 1;
+      some = true;
+    }
+    if (some) {
+      const from2 = (c: number, q: number): void => {
+        if (coast[q] > coast[c] + 1) coast[c] = coast[q] - 1;
+      };
+      for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) for (let d = 4; d < 8; d += 1) from2(y * N + x, y * N + x + STEP[d]);
+      for (let y = N - 2; y > 0; y -= 1) for (let x = N - 2; x > 0; x -= 1) for (let d = 0; d < 4; d += 1) from2(y * N + x, y * N + x + STEP[d]);
+      for (let c = 0; c < N * N; c += 1) if (coast[c] > 0) coast[c] = 1;
+    }
+  }
   /** How many samples of each block may move (0: a shore's, whose heights are given; and one where this level lays a floor: that is what it adds, and nothing beside it is heaped up for it). */
   const loose = new Uint8Array(BLOCKS * BLOCKS);
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) if (fixed[y * N + x] === 0) loose[(y >> 2) * BLOCKS + (x >> 2)] += 1;
@@ -1220,7 +1238,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     // (THE LAND'S BONES: a bed's sample is counted with the slopes that stand in it.)
     if (bones) for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) {
       const c = y * N + x;
-      if (fixed[c] === GROUND.BED) gave[(y >> 2) * BLOCKS + (x >> 2)] += Math.min(BANKS * held * FINER * cell, swell(h, c, STEP, h[c])) / (STEPS * STEPS);
+      if (fixed[c] === GROUND.BED && coast[c] === 0) gave[(y >> 2) * BLOCKS + (x >> 2)] += Math.min(BANKS * held * FINER * cell, swell(h, c, STEP, h[c])) / (STEPS * STEPS);
     }
     for (let k = 0; k < gave.length; k += 1) gave[k] = loose[k] === 0 ? 0 : (((says[k] - gave[k]) * STEPS * STEPS) / Math.max(5, loose[k])) * much;
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
@@ -1256,7 +1274,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       breaks[y * M + x] = UNDER[1];
     }
     for (let c = 0; c < N * N; c += 1) {
-      const steep = fixed[c] === 0 && flat[c] === 0 ? fallAt(c) : 0;
+      const steep = fixed[c] === 0 && flat[c] === 0 && coast[c] === 0 ? fallAt(c) : 0;
       pile[c] = NaN;
       if (steep < 0.07) continue;
       const x = (c % N) / STEPS;
@@ -1299,7 +1317,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     for (let k = 0; k < many; k += 1) {
       const c = order[k];
       const n = to[c];
-      if (n < 0 || h[c] - h[n] <= least) continue;
+      if (n < 0 || h[c] - h[n] <= least || coast[c] === 1) continue;
       let d = 0;
       while (d < 7 && STEP[d] !== n - c) d += 1;
       const most = Math.max(0, h[n]) + held * (1 + CLIFFS * cliff[c]) * far[d];
@@ -1329,11 +1347,11 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       let d = 0;
       while (STEP[d] !== n - c) d += 1;
       // (THE LAND'S BONES: on flat dry ground small brooks hardly run and cut nothing: tables stand whole between a few deep rivers.)
-      const still = bones && dries && area[c] < TABLES ? 1 - dryAt(c) * smooth(0.2, 0.05, fallAt(c)) : 1;
+      const still = bones && dries && coast[c] === 0 && area[c] < TABLES ? 1 - dryAt(c) * smooth(0.2, 0.05, fallAt(c)) : 1;
       const cut = (still * CUTS * Math.sqrt(area[c]) * smooth(CUTS_FROM * ground, CUTS_FULL * ground, area[c])) / far[d];
       const base = Math.max(0, h[n]);
       const v = (Math.max(h[c], full[c]) + cut * base) / (1 + cut);
-      const most = base + (bones ? held * (1 + CLIFFS * cliff[c]) : held) * far[d];
+      const most = base + (bones && coast[c] === 0 ? held * (1 + CLIFFS * cliff[c]) : STEEP[l]) * far[d];
       h[c] = Math.max(LEAST, v > most ? most : v);
     }
     old.set(h);
@@ -1347,7 +1365,8 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     yield;
   }
   // (THE LAND'S BONES: and all the while no ground stands steeper than it can, by the way its water ran last.)
-  for (let k = 0; k < (bones ? 4 : 8); k += 1) {
+  const shores = bones && coast.includes(1);
+  for (let k = 0; k < (bones && !shores ? 4 : 8); k += 1) {
     hold(1);
     if (bones) stand(ran);
     settle();
@@ -1371,6 +1390,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     const free = new Uint8Array(N * N);
     let shore = false;
     for (let c = 0; c < N * N; c += 1) {
+      if (coast[c] === 1) continue;
       if (fixed[c] === 0) free[c] = 1;
       else if (fixed[c] === GROUND.BED) river[c] = 2;
       else shore = true;
@@ -1461,6 +1481,8 @@ const DRY_FROM = 0.3;
 const DRY_FULL = 0.13;
 const TABLES = 14e6;
 const WATERS = 5e6;
+/** So many samples from a sea or a lake on they speak. */
+const COASTAL = 10;
 /** A hard bed's cliff may stand so many times steeper again than other ground. */
 const CLIFFS = 2;
 /** THE LAND'S BONES: the same, on the whole of a sample. A ridge or a valley narrower than a sample is not seen in it, so a coarse level's ground can hold only so much less than the finer's: from here a third more at each level, or the finer land could not be as high as the coarser says. */
