@@ -1,5 +1,6 @@
-import { smearTurnOf } from './field';
+import { heapsOf, THIN, type Heaps } from './grains';
 import type { Meeting } from './great';
+import { RADIUS } from './layout';
 import { KIND_IDS, placesOf } from './places';
 import { H, patchesAt, patchRailsOf, W, type Cycle, type HolePlaces, type PatchPlaces } from './rails';
 import { SURROUND } from './surroundings';
@@ -13,7 +14,7 @@ import { SURROUND } from './surroundings';
  *
  * Its suns stand at places of their own. The n-th is always the same one, at the same place in the galaxy: coming nearer they go apart and others show between them.
  *
- * A DWARF is a small bent smear, thick at one end and thin at the other (`layout.ts` lays its suns so, `field.ts` its gas): the map draws that very smear, seen from above.
+ * A DWARF is a heap of suns or two, each with a ragged edge of its own (`grains.ts` `heapsOf`): the map draws those very heaps, seen from above.
  *
  * PURE, and one place: whoever draws a giant can ask it (inside, a giant is a round ball still).
  */
@@ -189,27 +190,34 @@ export function sunAt(giant: Giant, seed: number, n: number, into: Float64Array)
   into[2] = out;
   into[3] = luck();
 }
-/** The same of a dwarf: as `layout.ts` lays its suns on their smear (its `smearAt`), `turn` how that is turned (`smearTurnOf`). The map looks down on it with its x to the right and its z up. */
-export function dwarfSunAt(turn: number, seed: number, n: number, into: Float64Array): void {
+/** The same of a dwarf: in its own heaps, as its suns near by are laid (`grains.ts` `heapsOf`). The map looks down on it with its x to the right and its z up. None there (past its ragged edge): how far out it is, is under 0. */
+export function dwarfSunAt({ clumps, wide, edge }: Heaps, seed: number, n: number, into: Float64Array): void {
   dealFor(seed, n);
-  const t = 1 - 2 * luck() ** 2.6;
-  // (Two lucks make one that lies near the middle, as many do.)
-  const aside = Math.max(-2, Math.min(2, Math.sqrt(-2 * Math.log(Math.max(1e-9, luck()))) * Math.cos(2 * Math.PI * luck())));
-  const u = 1.1 * t;
-  const v = aside * 0.33 * (1 - 0.35 * ((t + 1) / 2)) + 0.3 * t * t;
-  const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  into[0] = u * c - v * s;
-  into[1] = -(u * s + v * c);
-  into[2] = 1;
+  const heap = Math.floor(luck() * clumps.length) % clumps.length;
+  const way = 1.3 * Math.sqrt(luck());
+  const high = 2 * luck() - 1;
+  const turn = 2 * Math.PI * luck();
+  const out = Math.sqrt(1 - high * high) * way * (wide / RADIUS.dwarf);
+  const there = (1 - way / edge(heap, turn)) / THIN;
+  into[0] = clumps[heap][0] / RADIUS.dwarf + Math.cos(turn) * out;
+  into[1] = -(clumps[heap][1] / RADIUS.dwarf + Math.sin(turn) * out);
+  into[2] = there >= 1 || (there > 0 && luck() < there * Math.sqrt(there)) ? 1 : -1;
   into[3] = luck();
 }
-/** How much of the round about it a dwarf's smear covers. */
-const SMEAR = 0.42;
+/** How much of the round about it a dwarf's heaps cover. */
+const HEAPS = 0.85;
 export type Swarm = { readonly place: (n: number, into: Float64Array) => void; /** How much of the round about it it covers. */ readonly fills: number };
 export const giantSwarm = (giant: Giant, seed: number): Swarm => ({ place: (n, into) => sunAt(giant, seed, n, into), fills: giant.flat });
+/** (Kept: hundreds are asked for in every picture.) */
+const DWARFS_KEPT = new Map<number, Swarm>();
 export function dwarfSwarm(seed: number): Swarm {
-  const turn = smearTurnOf(seed);
-  return { place: (n, into) => dwarfSunAt(turn, seed, n, into), fills: SMEAR };
+  const known = DWARFS_KEPT.get(seed);
+  if (known !== undefined) return known;
+  const heaps = heapsOf(seed);
+  const swarm: Swarm = { place: (n, into) => dwarfSunAt(heaps, seed, n, into), fills: HEAPS };
+  if (DWARFS_KEPT.size >= 2000) DWARFS_KEPT.delete(DWARFS_KEPT.keys().next().value as number);
+  DWARFS_KEPT.set(seed, swarm);
+  return swarm;
 }
 /** A cell one of its suns has already, for the picture's one galaxy being drawn. */
 let taken = new Uint32Array(0);
@@ -232,6 +240,7 @@ export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   const full = most * Math.PI * cells * cells * swarm.fills * part;
   for (let n = 0; has < enough && lit < full && n < 4 * full + 40; n += 1) {
     swarm.place(n, spot);
+    if (spot[2] < 0) continue;
     const x = Math.floor(cx + spot[0] * cells);
     const y = Math.floor(cy + spot[1] * cells);
     const tone = spot[2] < 0.05 ? 3 : spot[2] < 0.12 ? 2 : 1;
