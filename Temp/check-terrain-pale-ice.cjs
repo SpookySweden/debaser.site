@@ -5,6 +5,7 @@
 //   DOTS    with it on, the frozen sea has no dots
 //   STEP    between its light and its shade lies one ink half way, and it never goes from one to the other without it
 //   TORN    the borders between its tones wander: longer than they were untorn
+//   CHEAP   from afar a sample of the frozen sea hardly asks the noise any more, once the ground has been looked at; the picture is as it would be with every patch asked for
 //   GROUND  the patches go with the ground: the ball turned, sun and all, the same place has the same tone
 //   STORM   with PALE.storm on, a storm's cloud isn't two inks dotted into one another
 //   NEAR    coming nearer a little, the borders stay where they are on the ground
@@ -16,9 +17,11 @@ const PLANTS = [
   { n: 2, red: 'OTHERS', what: 'the shade asked for beside the place on land and water too', from: 'if (ICE_TEAR !== null && biome === BIOME.SEA_ICE) tv =', to: 'if (ICE_TEAR !== null) tv =' },
   { n: 3, red: 'DOTS', what: 'the frozen sea dithered as water is', from: '(SEA_OF[b00] === 1 && (ICE_TEAR === null || b00 !== BIOME.SEA_ICE))', to: 'SEA_OF[b00] === 1' },
   { n: 4, red: 'STEP', what: 'no ink between', from: 'pal[k + 2] = mix(pal[k + 1], pal[k + 2], 0.5);', to: 'pal[k + 2] = pal[k + 1];' },
-  { n: 5, red: 'TORN', what: 'the borders not torn', from: 'const ICE_TORN = 0.3;', to: 'const ICE_TORN = 0;' },
-  { n: 6, red: 'GROUND', what: 'the patches tied to the picture', from: 'iceTorn(ICE_TEAR, qx, qy, qz, fp)', to: 'iceTorn(ICE_TEAR, hx, hy, hz, fp)' },
-  { n: 7, red: 'NEAR', what: 'the patches as large on the screen from every height', from: 'snoise(n, x * f, y * f, z * f);', to: 'snoise(n, (x * f) / (fp * 150), (y * f) / (fp * 150), (z * f) / (fp * 150));' },
+  { n: 5, red: 'TORN', what: 'the borders not torn', from: 'const ICE_TORN = 0.72;', to: 'const ICE_TORN = 0;' },
+  { n: 6, red: 'GROUND', what: 'the patches tied to the picture', from: 'iceTorn(tv, ICE_TEAR, face, a, b, qx, qy, qz, fp)', to: '(faceOf(hx, hy, hz), iceTorn(tv, ICE_TEAR, FA[0], FA[1], FA[2], hx, hy, hz, fp))' },
+  { n: 7, red: 'NEAR', what: 'the patches as large on the screen from every height', from: 'const u = (a + 1) * (ICE_NET / 2);', to: 'const u = (((a + 1) * fp * 90) % 2) * (ICE_NET / 2);' },
+  { n: 9, red: 'CHEAP', what: 'every patch asked for everywhere', from: 'if (off > left || off < -left) break;', to: 'if (off > 99) break;' },
+  { n: 10, red: 'CHEAP', what: 'the finer patches never asked for', from: 'if (off > left || off < -left) break;', to: 'break;' },
   { n: 8, red: 'STORM', what: 'a storm dotted as before', from: 'PALE.storm ? fury > STORM_DARK :', to: 'PALE.storm && fury > 9 ? true :' },
 ];
 if (process.env.PALE_PLANT === undefined) {
@@ -57,10 +60,10 @@ function draw(T, id, { ice = true, storm = false, turn = 0, r = 0.42, clouds = f
   const [lx, ly, lz] = [0, 1, 2].map((k) => frame[k] * g[0] + frame[3 + k] * g[1] + frame[6 + k] * g[2]);
   const pick = (list, at) => p[list[Math.min(list.length - 1, Math.floor(at * list.length))]] ?? 0xffffffff;
   const view = () => ({ cx: S / 2, cy: S / 2, r: S * r, away: 6, lx, ly, lz, spin: 0, tilt: 0, frame, colour: pick(T.dyes.PLANET_DYES, T.systems[system].planets[planet].tone % 1), sun: pick(T.dyes.SUN_HEAT, T.systems[system].heat), airHeight: body.air, palette: p, clock: 1000, manmade: false, bakeMs: 1e6, now: () => 0, crispStep: 0, weather: grid === null ? null : { cloud: grid.cloud, storm: grid.storm, rows: T.C.LAT, cols: T.C.LON, sunAt: grid.sunAt } });
-  for (let n = 0; n < 40; n += 1) { px.fill(0); const st = T.T.terrainDraw(ts, w, px, S, S, view()); if (st.wanted === 0 && n > 17) break; }
+  let rounds = 0; for (let n = 0; n < 40; n += 1) { px.fill(0); rounds += 1; const st = T.T.terrainDraw(ts, w, px, S, S, view()); if (st.wanted === 0 && n > 17) break; }
   const q = T.G.probe(); const GW = q.PROBE_AT.GW; const many = GW * Math.floor(q.sBiome.length / GW); const got = [];
   for (let k = 0; k < many; k += 1) got.push(q.sBiome[k] === T.G_BIOME.SEA_ICE && q.sMu[k] > 0.05 ? Math.min(3, Math.max(0, Math.floor(q.sTv[k]))) : -1);
-  return { px, tone: got, GW, at: (k) => [q.sQx[k], q.sQy[k], q.sQz[k]], keep: () => ({ tone: got, GW, x: q.sQx.slice(0, many), y: q.sQy.slice(0, many), z: q.sQz.slice(0, many) }), pal: ts.seen.get(w.key).pal };
+  return { px, rounds, tone: got, GW, at: (k) => [q.sQx[k], q.sQy[k], q.sQz[k]], keep: () => ({ tone: got, GW, x: q.sQx.slice(0, many), y: q.sQy.slice(0, many), z: q.sQz.slice(0, many) }), pal: ts.seen.get(w.key).pal };
 }
 const ICES = ['s69p3', 's236p3']; const light = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 // READY
@@ -74,7 +77,7 @@ const dotted = (id, ice) => { const { px, tone, GW } = draw(L, id, { ice }); con
 for (const id of ICES) { const was = dotted(id, false), now = dotted(id, true); claim('DOTS', now.n > 1500 && now.on <= now.n * 0.01 && was.on > was.n * 0.05, `${id}: ${now.on} dots in ${now.n} cells of frozen sea (10 in 1000 at the most; off: ${was.on})`); }
 // STEP and TORN
 const across = ({ tone, GW }) => { let all = 0, jumps = 0, borders = 0; const share = [0, 0, 0, 0]; for (let k = 0; k < tone.length - GW; k += 1) { if (tone[k] < 0) continue; share[tone[k]] += 1; for (const o of [k + 1, k + GW]) { if (tone[o] < 0 || (o === k + 1 && o % GW === 0)) continue; all += 1; const d = Math.abs(tone[o] - tone[k]); if (d > 0) borders += 1; if (d > 1) jumps += 1; } } const n = share.reduce((a, b) => a + b, 0); return { all, jumps, borders, share: share.map((v) => v / n) }; };
-const plainL = make(plant?.n === 5 ? [] : [[G, 'const ICE_TORN = 0.3;', 'const ICE_TORN = 0;']]);
+const plainL = make(plant?.n === 5 ? [] : [[G, 'const ICE_TORN = 0.72;', 'const ICE_TORN = 0;']]);
 for (const id of ICES) {
   const d = draw(L, id); const a = across(d); const k = L.G_BIOME.SEA_ICE * 5; const [one, two, three] = [1, 2, 3].map((n) => light(d.pal[k + n])); const mid = (two - one) / Math.max(1, three - one);
   claim('STEP', a.jumps <= a.all * 0.001 && a.share[2] > 0.06 && mid > 0.35 && mid < 0.65, `${id}: the step between is ${(mid * 100).toFixed(0)}% of the way from shade to light (35 to 65), lies on ${(a.share[2] * 100).toFixed(0)}% of the frozen sea, and ${a.jumps} of ${a.all} neighbours go past it`);
@@ -87,6 +90,11 @@ for (const id of ICES) {
   const A = draw(L, id).keep(); const T = agree(A, draw(L, id, { turn: 0.25 }).keep()); claim('GROUND', T.n > 400 && T.off <= T.n * 0.03, `${id}: the ball turned by 14 degrees, ${T.off} of ${T.n} places on the frozen sea have another tone (3 in 100 at the most)`);
   const N = agree(A, draw(L, id, { r: 0.45 }).keep()); claim('NEAR', N.n > 400 && N.off <= N.n * 0.03, `${id}: 7 in 100 nearer, ${N.off} of ${N.n} places have another tone (3 in 100 at the most)`);
 }
+// CHEAP: the noise counted while one picture is drawn the second time; and beside it the same picture with no patch left out.
+const CALLS = [G, 'at += amp * part * snoise(', 'globalThis.ICE_ASKED = (globalThis.ICE_ASKED ?? 0) + 1; at += amp * part * snoise('];
+{ const counted = make(plant === undefined || plant.n > 8 ? [CALLS] : []); const whole = make(plant?.n === 9 || plant?.n === 10 ? [[G, plant.to, 'if (off > 99) break;']] : [[G, 'if (off > left || off < -left) break;', 'if (off > 99) break;']]);
+  for (const id of ICES) { draw(counted, id); globalThis.ICE_ASKED = 0; const d = draw(counted, id); const asked = globalThis.ICE_ASKED; const sea = d.tone.filter((t) => t >= 0).length; const e = draw(whole, id); let off = 0; for (let k = 0; k < d.px.length; k += 1) if (d.px[k] !== e.px[k]) off += 1;
+    claim('CHEAP', asked <= sea * d.rounds * 0.15 && off <= d.px.length * 0.001, `${id}: ${(asked / d.rounds / Math.max(1, sea)).toFixed(2)} looks into the noise for a sample of frozen sea (0.15 at the most; it was 2 to 4); ${off} of ${d.px.length} cells other than with every patch asked for (1 in 1000)`); } }
 // STORM: along the rows of a storm's cloud, the cells standing off both their neighbours, those two alike: a dot.
 const stormy = (id, storm) => { draw(L, id, { clouds: true, storm }); const D = (globalThis.DARK = new Int8Array(S * S).fill(-1)); draw(L, id, { clouds: true, storm }); globalThis.DARK = undefined; let n = 0, on = 0, dark = 0; for (let i = 1; i < D.length - 1; i += 1) { if (D[i - 1] < 0 || D[i] < 0 || D[i + 1] < 0) continue; n += 1; dark += D[i]; if (D[i - 1] === D[i + 1] && D[i] !== D[i - 1]) on += 1; } return { n, on, dark }; };
 { const [was, now] = [false, true].map((storm) => ['s206p4', 's236p3', 's9p0', 's16p0', 's8p1', 's10p0', 's24p0', 's30p0', 's64p0'].map((id) => stormy(id, storm)).reduce((a, b) => ({ n: a.n + b.n, on: a.on + b.on, dark: a.dark + b.dark }))); claim('STORM', was.n > 300 && was.on > was.n * 0.05 && now.on <= now.n * 0.02, `nine worlds: ${now.on} dots in ${now.n} cells of storm cloud (2 in 100 at the most; off: ${was.on}); ${now.dark} of them dark (off: ${was.dark})`); }

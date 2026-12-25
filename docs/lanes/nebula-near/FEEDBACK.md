@@ -138,3 +138,29 @@ Two things stand between it and the owner. **They are for the session after the 
 4. **Every cell the same** as 81f19a3e4 after each step, by checksum, or say what is not. No new look in this session.
 
 **READY means:** 600 x 323 under 14 in the middle, 18.5 for one in twenty, rolling in, inside, standing and out, with the true stopwatch, on a computer at GitHub with today's page beside it. Then the owner's machines decide, not you and not I.
+
+## 19:58Z, 25 December: the owner's machines have spoken on 81f19a3e4 (`near` and `inside` on, beside its own `main`, a true stopwatch)
+Middle / one in twenty, ms; the bar is 14 / 18.5.
+
+| | Way in | At rest, eight seconds | Way out |
+|---|---|---|---|
+| Laptop, 480 x 258, slow: today | 10.5 / 17.0 | 10.1 / 14.8 | 10.4 / 15.7 |
+| the same: new | 13.7 / **20.2** | 11.3 / **19.0** | 13.2 / **19.3** |
+| Owner's window, 600 x 323, slow: today | 10.7 / 16.9 | 9.3 / 13.6 | 10.3 / 15.0 |
+| the same: new | 12.8 / **19.6** | 10.9 / 15.8 | 13.7 / **20.1** |
+| Owner's window, quick: today | 10.6 / 17.0 | 8.0 / 12.3 | (the cloud has lived out its life by then) |
+| the same: new | 12.9 / **19.3** | 10.4 / 18.2 | |
+
+(One even pair each. Over 35 ms in the window: today 3, new 2: no new long pictures.)
+- **THE WAY OUT FIRST:** there it has grown the most over today's, on both machines (one in twenty by 5.1 in the window and 3.6 on the laptop; the way in by 2.7 and 3.2). Some 2 ms are to be won back at the dear end; the way in needs a little less, at rest the window is in the bar and the laptop just over it.
+- **It is work, not waiting.** In the pictures over 25 ms the page's thread worked 86 of 100 ms, today's page 84. So the helper, with all it has to do for you, holds nothing up: leave it as it is.
+- **It is the clouds' own part, and most of it at the dear end:** on the laptop 3.6 / 7.0 to 5.5 / 10.1 on the way in, 3.4 / 6.8 to 4.3 / 10.7 at rest, 3.8 / 7.5 to 5.3 / 10.6 on the way out. The middle is in the bar, close to it. So look at the pictures in which much comes together, not at the usual one; and at rest as much as in a roll: that is where the fine fire comes and the sky round you takes over.
+- **A bar you can test yourself.** Those machines take about twice as long as the ones at GitHub, and there is under 1 ms of room in the window. So at GitHub, on the same computer and by turns with today's page: **one in twenty no more than 0.5 ms over today's, the middle no more than 1.5**, on the way in, at rest and on the way out, at 600 x 323 and 480 x 258. By eight rides or more: single ones differ by a quarter, as you found.
+
+## 20:40Z, 25 December: join `main` before you report: three changes meet yours
+Your branch starts from `main` of 19:45Z. Since then two things have landed in the files you work in (69edbb6ce, live), and a third is coming:
+1. **The cure for the drawn-out gas** (`steady`, `Tile.levels`, `Stand` and `Piece` in `kept.ts`). For a picture kept in depths, leave it out if it doesn't fit, as you did with `BENDS`. But the right-angled corner at 0.79 is just what it cures: try it there first.
+2. **A dead sun's light in a dark cloud** (`later`, `lent`, `paledBy` in `kept.ts`; `put` in `live.ts`). Pictures kept in depths must carry it too.
+3. **Coming, not on `main` yet:** that light goes out in one click between 1.03 and 0.94 of the cloud's size. Another session is mending it, in `paledBy`, `sight` or `put`. Don't mend it on your branch, and don't wait for it.
+
+After the join: `node Temp/check-omega-nebula-live.cjs` and `node Temp/check-omega-dead-lamp.cjs` with your switches off, and off must be `main` cell for cell again. Say in the report which `main` you joined. Your commits up to db3da9f15 have been seen but not judged: the verdict comes on the state you report.

@@ -15,12 +15,36 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/world-afar` | **in** (d83d6cdbe), behind its key |
 | `claude/fly-the-land` | **in**, by way of `main` (section 13) |
 | the keeper's cures (ORDER.md, row 0) | **in**, timed: 18.9 turning, the rest under 16 |
-| turning's cures (FEEDBACK 19:15Z) | the first **in** (section 15), waiting to be timed; four to come |
+| turning's cures (FEEDBACK 19:15Z) | the first **in** (sections 15, 16), waiting to be timed; drawing into the layer is ready; 360 layers next |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 16. The first cure mended: whole where it always was; and check-call-up holds again
+**Please time this push instead of 967d9326f,** turning and the fall, against 18.9 and 13.8: it asks for as many squares, only the look between them is set better. For the one who guards the views: `boards/15-turning/` is drawn anew (before left, now right).
+**Why:** 967d9326f made two claims of the dig red (HEAP, FALL), found by the second keeper (`docs/lanes/call-up/MENDED.md`). A square's colours were whole only from 0.5 of the full distance, its shape from 0.64; before they were from 0.55 and 0.72. Now both ends lie where they always did, and only the outer ring is gone. The map's squares keep theirs too (`WANT` in `squares.ts`: `skin`, `shape`, `mapSkin`, `mapShape`).
+
+| | before the cure (445adec1a) | 967d9326f | now |
+|---|---|---|---|
+| cells changed against before, in 100: ball / map / 15 km / 3 km | | 0.39 / 0.18 / 3.99 / 4.81 | **0 / 0.01 / 2.53 / 2.96** |
+| ... 700 m / 160 m / 17 m / bank / river | | 6.37 / 5.22 / 4.23 / 3.64 / 0.63 | **4.04 / 3.34 / 3.24 / 2.82 / 0.37** |
+| dig HEAP, cells left wrong | 0 | 20, red | **0** |
+| dig FALL, right in the sixth picture (99 asked) | 99.3 | 98.8, red | **99.1** |
+| places between corners over half a cell off (4 allowed) | 4.5 | 4.8 | **4.4** |
+| skins made in 5 s of turning | 432 | 329 | 329 |
+
+**The ten views:** looked at in full size against the line before the cure: ball and map the same to the cell, the other eight the same pictures. None worse.
+**Taken in:** the second keeper's `check-call-up` (951cda571): BESIDE, DIG, PEBBLES and SHADOWS are held against today's own drawer and no longer against one from before the shadows. (FEEDBACK 16:54Z, point 2.)
+**Checks:** `npm run verify`, tokens, `check-structure`; `check-call-up`: all nine claims hold; `check-choose-land` CHOICE, FALLING (middle 54,557 cells late against the old way's 69,664), FAST, TURNING, PICTURE hold; dig HEAP and FALL hold.
+**Red, and whose:** PLACES as above, less than before the cure. Over the fresh land the dig's FIVE, AWAY, HELP, BACK and FILL are red with and without the cure (BACK and FILL run on 445adec1a too, over the same land: the same numbers). `check-hand-lake` NOBODY, for it holds the programs' text against e75454e3e, and the cure changes two lines of it: it gets this push as its new measure with the next.
+
+### Point 3, counted: a list of its own is worth it for the cuts, not for the rivers
+Of the squares in use **81 to 86 in 100 have water** (walking 200 of 248, turning 244 of 290, falling 199 of 245), not some 160 of 400: a list for rivers saves 60 layers at the most. The cuts are only ever read on levels 2 to 4, and at most 63 such squares are in sight or lie under one that is, from any height: 128 layers would do for 400, 9 MB.
+
+### Ready and waiting outside: a skin drawn straight into its layer (point 5)
+Built and proved: nine copies fewer for each skin, ten where cuts lie; above level 4 cuts are no longer cleared, drawn and copied for nobody. **Ten views: 0 cells differ, not by one step.** It comes as the next push, when this one's two numbers are there.
 
 ## 15. Turning's first cure: a square is asked for from where it begins to show (FEEDBACK 19:15Z, point 1)
 **Please time it:** turning and the fall, against 18.9 and 13.8. This push also holds section 14's, which has no number of its own yet. **For the one who guards the views:** `boards/15-turning/`: 160 m, 17 m and the bank in full size, before left, now right.

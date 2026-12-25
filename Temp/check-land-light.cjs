@@ -1,4 +1,5 @@
 /* THE LIGHT AT EVERY HOUR (docs/lanes/land-for-all/BRIEF.md): the new land under a sun that goes round, over the prepared landing's own files, in the bench's page (an imitated card).
+ * @serial (whole pages with an imitated card, two trees of the site: nothing beside it)
  *   node Temp/check-land-light.cjs [--plants] [--only DAY,LOOK,NIGHT,DAWN,EVENING,SIDES,MOONS,RUNS,PACE,WORDS] [--from 0.5 --to 1]      each part about a minute, each alone in a process of its own; one after another
  *   DAY     the sun at 32 degrees, heat 0.4: every cell where the sun stands over 6 degrees is the cell it was before this work, at five heights (one look handed to both)
  *   LOOK    ...and the numbers of that look are the numbers it had, from 21 degrees up, by five heats
@@ -11,7 +12,7 @@
  *   PACE    no picture longer than 200 ms by this work, with the card's own time counted; told: the thread's ms a picture
  *   WORDS   the programs nobody sees until a rock rises or a switch is on are made with the new words too
  * Faults: the shade left in its skins till a whole new one comes, no night, the last two degrees left out, all skins at once. */
-const fs = require('node:fs'), path = require('node:path'), { spawnSync, execSync } = require('node:child_process'), ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'land-for-all/out'), OLD = path.join(OUT, 'before'), WAS = '445adec1a'; /* (the land's own line, without this light) */
+const fs = require('node:fs'), path = require('node:path'), { spawnSync, execSync } = require('node:child_process'), ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'land-for-all/out'), OLD = path.join(OUT, 'before'), WAS = '550d468d0'; /* (the land's own line, without this light) */
 const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; }, PLANTS = process.argv.includes('--plants'), ONLY = arg('--only')?.split(',') ?? null; let reds = 0; const claim = (ok, t) => { if (!ok) reds += 1; console.log(`${ok ? '  holds ' : '  RED   '} ${t}`); };
 const planted = (bad, t) => claim(bad, `planted, ${t}`);
 /** The tree as it was, beside: an archive, once. */

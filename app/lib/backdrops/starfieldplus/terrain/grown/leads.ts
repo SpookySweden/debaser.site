@@ -79,7 +79,7 @@ export function leadsOf(o: Land, where: Uint8Array | null = null): Float32Array 
     out[k + K.SNOW] = odds(white); out[k + K.ICE] = 0;
     // A wood keeps to slopes, hollows and shade, off the river's flat, and where the soil is better or no fire was; the more a level can hold, the plainer.
     wants[w] = 0.5 * smooth(0.05, 0.4, g) + 0.12 * low * (1 - smooth(0.02, 0.1, g)) - 0.75 * (1 - smooth(0.55, 1.05, flat)) + 0.12 * dip + 0.07 * shade * smooth(0.02, 0.15, g) + o.soil[w];
-    out[k + K.BROAD] = held(0.12 * (heat - 7), 2); out[k + K.NEEDLE] = -out[k + K.BROAD];
+    out[k + K.BROAD] = held(0.12 * (heat - 10) - 0.25 * shade * smooth(0.02, 0.15, g), 2); /* (stands.ts: about ten degrees one wood goes over into the other; on the shady side two degrees lower down) */ out[k + K.NEEDLE] = -out[k + K.BROAD];
     out[k + K.STRAW] = held(-0.9 * dip - 0.5 * shade - 0.8 * low - 1.2 * o.soil[w], 2);
     out[k + K.MARSH] = held(3 * (1 - smooth(0.05, 0.3, flat)) + 1.6 * low + 1.2 * dip - 12 * g, 5);
     out[k + K.MOSS] = held(-0.35 * (heat + 2), 3);

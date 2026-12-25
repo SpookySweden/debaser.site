@@ -26,7 +26,7 @@ void otherLight(inout vec3 c, inout vec3 far_, vec3 ink, float open, vec2 g, flo
   far_ *= min(1.0, air * uNightAir.w) / was; if (dark <= 0.0) return; far_ = max(far_, uNightAir.rgb * dark);
   /* (In failing light all colours leave together: nightlight.ts.) */
   vec3 m = besides(uLampWay, up, sun_), dull = mix(ink, vec3(dot(ink, vec3(0.3, 0.59, 0.11))), 0.7 * dark); c += dark * dull * (open * uNight.rgb + max(0.0, (m.z - dot(g, m.xy)) * level) * smoothstep(0.0, 0.1, m.z) * uLamp);
-  if (wet > 0.0) c = mix(c, mirror * min(1.0, air * uNightAir.w), dark * wet * 0.75 * pow(1.0 + min(0.0, flat_), 3.0)) + dark * wet * SHEEN * uNight.rgb + dark * wet * 0.6 * moonsIn(reflect(normalize(vR), up), up); /* (By night water is what gives the sky back: lighter and bluer than the ground beside it, from any side.) */
+  if (wet > 0.0) c = mix(c, mirror * min(1.0, air * uNightAir.w), dark * wet * 0.75 * pow(1.0 + min(0.0, flat_), 3.0)) + dark * wet * SHEEN * (uNight.rgb + 0.6 * max(0.0, m.z) * uLamp) + dark * wet * 0.6 * moonsIn(reflect(normalize(vR), up), up); /* (By night water is what gives the sky back: lighter and bluer than the ground beside it, from any side.) */
 }
 `;
 /** ...and for what stands near, in the place's own ways: no slopes are known there, only how far a thing is turned up. */

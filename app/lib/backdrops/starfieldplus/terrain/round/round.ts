@@ -74,7 +74,7 @@ export class Round {
   private readonly dugLand: Source = { get: (l, f, i, j) => this.squareOf(l, f, i, j), ask: (names) => (this.helped ?? this.source).ask(names) };
   private readonly drawer: Drawer = {
     roots: this.roots, has: (name) => this.skins.has(name), shown: this.shown,
-    share: ({ node: n, far }) => { if (n.l === 0) return 0; return 1 - comesIn(((far + n.wide / 2) / splitAt(n.wide * 2, this.cell, this.step)) * (n.g === 2 * n.l + 1 ? 1 : 0.5)); /* (as landV shares them out, vHow) */ },
+    share: ({ node: n, far }) => { if (n.l === 0) return 0; return 1 - comesIn(((far + n.wide / 2) / splitAt(n.wide * 2, this.cell, this.step)) * (n.g === 2 * n.l + 1 ? 1 : 0.5), n.l); /* (as landV shares them out, vHow) */ },
     skin: (S, name) => { if (this.card !== null) this.bake(this.card.gl, S, name, (this.skins.get(name) as Skin).layer, false); },
     corners: (n, S, A) => { const base = cornersOf(n, S, A, this.row); this.drawer.row(n, this.row, base); },
     row: (n, row, base) => { if (this.card === null) return; this.base[n.slot] = base; this.sendCorners(this.card.gl, n.slot, row); },
