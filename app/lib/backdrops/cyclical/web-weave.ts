@@ -450,16 +450,16 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9, ground: Ground 
   if (tide !== null) {
     rests = X.slice();
     const before = room.mark();
-    const [N, e] = [DRAWN.mesh, put(room, [DRAWN.turns, DRAWN.first, DRAWN.last, DRAWN.gain])];
+    const [N, e] = [DRAWN.mesh, put(room, [DRAWN.turns, DRAWN.first, DRAWN.last, DRAWN.gain, ...DRAWN.athwart])];
     const [m1, spare, its] = [take(N * N * N * 4), take(N * N * N * 4), put(room, tide.at)];
     run.heaped(parts, count, N, m1);
     run.softer(m1, N, DRAWN.soft, spare);
     run.combed(m1, N, its, tide.n, DRAWN.along, DRAWN.far, spare);
-    run.ridged(parts, where, count, boxes, spare, N, its, tide.n, e);
+    run.ridged(parts, where, count, boxes, spare, m1, N, its, tide.n, e);
     // (Its galaxies go with their matter, and so do the dots a finer leaf sets out from.)
     const along = (list: Float32Array, stride: number): void => {
       const its1 = put(room, list);
-      run.ridgedat(its1, Math.floor(list.length / stride), stride, reach, spare, N, its, tide.n, e);
+      run.ridgedat(its1, Math.floor(list.length / stride), stride, reach, spare, m1, N, its, tide.n, e);
       list.set(floats(room).subarray(its1 / 4, its1 / 4 + list.length));
     };
     along(stars, 8);

@@ -6,9 +6,9 @@ import type { Ground } from './web-weave';
  * a rope's strands run on with the rope, a knot's run into its middle, and between them it is black. One law for both, with nothing looked for: no rope is found and no middle chosen.
  * It is the same tide for all leaves of a patch, and nothing goes by the view.
  */
-/** `nodes`: the tide is read at so many places a way over `PARTS.reach` each way, over `apart` (picture widths). `mesh`: how thick matter lies, squares a way over the same; evened out `soft` times, and along the tide over `along` places before and behind, `far` squares apart: so a ridge is one that runs that way, and all leaves' run alike. `turns`: so many times each bit goes on towards the ridge beside it, `first` squares at the most to begin with and `last` at the end, `gain`: how soon so far. `from`, `full`: how thick the web must lie (even matter is 1): only in a true heap is a leaf torn; where less lies its own threads are right, and combing them would break them. `clear`: where the least pressed way is less than so much of the whole press apart from the next one, there is no way along, and the law holds the less. */
-export const DRAWN = { on: 1, nodes: 56, apart: 0.03, mesh: 160, soft: 2, turns: 30, first: 1, last: 0.15, gain: 4, along: 4, far: 2.5, from: 50, full: 150, clear: 0.25 };
-/** The way each place is pressed least, as six numbers (its products with itself: so that two that point against each other are the same), and how much of the law holds there; eight a place, the last empty. */
+/** `nodes`: the tide is read at so many places a way over `PARTS.reach` each way, over `apart` (picture widths). `mesh`: how thick matter lies, squares a way over the same; evened out `soft` times, and along the tide over `along` places before and behind, `far` squares apart: so a ridge is one that runs that way, and all leaves' run alike. `turns`: so many times each bit goes on towards the ridge beside it, `first` squares at the most to begin with and `last` at the end, `gain`: how soon so far. `athwart`: evened out along the tide a thread that runs another way is thinned to a fraction: under the first of these shares it lies athwart, over the second it doesn't; and such a one keeps its own way if it runs on, along any, with at least the third of what lies in it, wholly from the fourth on. What runs on nowhere is a clump, and is drawn out. From `full` to `torn` thick that ends: in the heart of a great heap a leaf is torn everywhere, and nothing there has a way of its own. (The web's tide is coarse and knows only the greatest rope there: without this a smaller one beside it was combed the wrong way and drawn over into it.) `from`, `full`: how thick the web must lie (even matter is 1): only in a true heap is a leaf torn; where less lies its own threads are right, and combing them would break them. `clear`: where the least pressed way is less than so much of the whole press apart from the next one, there is no way along, and the law holds the less. */
+export const DRAWN = { on: 1, nodes: 56, apart: 0.03, mesh: 160, soft: 2, turns: 30, first: 1, last: 0.15, gain: 4, athwart: [0.3, 0.6, 0.35, 0.6], along: 4, far: 2.5, from: 30, full: 90, torn: 400, clear: 0.25 };
+/** The way each place is pressed least, as six numbers (its products with itself: so that two that point against each other are the same), and how much of the law holds there; and how surely a leaf is torn there everywhere. */
 export type Tide = { n: number; at: Float32Array };
 
 const tides = new WeakMap<Ground, Tide | null>();
@@ -89,6 +89,8 @@ function readTide({ near, gs, middle, wide }: Ground, reach: number): Tide | nul
   for (let k = 0, o = 0; k < n; k += 1) for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1, o += 8) {
     const [x, y, z] = [i, j, k].map((v) => (v * gap - reach) * wide);
     const u = [x, y, z].map((v, c) => (v - on[c] + start[c]) / cell - 0.5);
+    // (Near where its mesh ends nothing can be read: there the law ends.)
+    if (u.some((v, c) => v < 6 + s / cell || v > near.dim[c] - 7 - s / cell)) continue;
     let q = 0;
     for (let c = 0; c < 8; c += 1) q += flowAt(Math.floor(u[0]) + (c & 1), Math.floor(u[1]) + ((c >> 1) & 1), Math.floor(u[2]) + (c >> 2), 3) / 8;
     if (q <= DRAWN.from) continue;
@@ -98,7 +100,7 @@ function readTide({ near, gs, middle, wide }: Ground, reach: number): Tide | nul
     const [X, Y, Z] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     const v = least([xp + xm - 2 * m, yp + ym - 2 * m, zp + zm - 2 * m, cross(X, Y), cross(X, Z), cross(Y, Z)]);
     const t = Math.min(1, (q - DRAWN.from) / (DRAWN.full - DRAWN.from)) * Math.min(1, v[3] / DRAWN.clear);
-    raw.set([v[0] * v[0], v[1] * v[1], v[2] * v[2], v[0] * v[1], v[0] * v[2], v[1] * v[2], t * t * (3 - 2 * t)], o);
+    raw.set([v[0] * v[0], v[1] * v[1], v[2] * v[2], v[0] * v[1], v[0] * v[2], v[1] * v[2], t * t * (3 - 2 * t), Math.max(0, Math.min(1, (q - DRAWN.full) / (DRAWN.torn - DRAWN.full)))], o);
   }
   return { n, at: raw };
 }
