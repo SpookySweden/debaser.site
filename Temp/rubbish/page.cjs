@@ -5,20 +5,23 @@
  *   node Temp/rubbish/page.cjs heap                 the engine's own sampler, with names kept in the build: MB a second by function, each thread by itself, what was thrown away counted as well
  *   node Temp/rubbish/page.cjs why [rounds=3]       what holds the pictures over 35 ms: the running function a thousand times a second, names kept: what they have more of than the stage's other pictures, whose work
  *                                                  it is, and how long the thread waited for a processor (by its own clock)
- * Only on GitHub's computers: it changes the files it stands in (a handle into the sky's thread, one mark a picture).
+ * At GitHub, or on a worker of the lane in the copy it is given there (heavy-step --alone), never on SERVER: it changes the files it stands in (a handle into the sky's thread, one mark a picture) and puts them back at the end.
  */
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
-if (process.env.FLEET !== '1') { console.log('only on GitHub: it changes the files it stands in'); process.exit(1); }
+if (process.env.FLEET !== '1' && require('node:os').hostname().toUpperCase() === 'SERVER') { console.log('never on SERVER: it changes the files it stands in, and nothing is timed there'); process.exit(1); }
 const [mode = 'trace', ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 const PORT = 4583, DEBUG = 9355, LONG = 35, CYCLE = 420, LENGTH = 600_000, SHARE = Number(opt.at ?? 0.45);
 const who = JSON.parse(fs.readFileSync('Temp/NEAR-WAYS/cast/middle.json', 'utf8'));
-const patch = (file, pairs) => { let t = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); for (const [a, b] of pairs) { if (t.split(a).length !== 2) throw new Error(`${file} has moved: ${a.slice(0, 80)} (${t.split(a).length - 1} times)`); t = t.replace(a, () => b); } fs.writeFileSync(file, t); };
+const WAS = new Map(), putBack = () => { for (const [file, text] of WAS) fs.writeFileSync(file, text); };
+process.on('exit', putBack);
+const patch = (file, pairs) => { WAS.set(file, fs.readFileSync(file)); let t = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); for (const [a, b] of pairs) { if (t.split(a).length !== 2) throw new Error(`${file} has moved: ${a.slice(0, 80)} (${t.split(a).length - 1} times)`); t = t.replace(a, () => b); } fs.writeFileSync(file, t); };
 const head = 'export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {';
 patch('app/lib/backdrops/cyclical/dive.ts', [[head, `${head}\n  if ((globalThis as unknown as { __h?: unknown }).__h === undefined) (globalThis as unknown as { __h?: unknown }).__h = { state, dive: (dot: number) => dive(state, dot, values, env), go: (k: number, p: number) => goTo(state.galaxy as StarState, k, galaxyValues(state, values), p), away: () => (state.galaxy === null || state.galaxy === undefined ? null : terrainAway(state.galaxy)) };`]]);
 patch('app/lib/backdrops/starfieldplus/nebula/live.ts', [['  NEBULAE_SEEN.less = now.less.dots;\n', '  NEBULAE_SEEN.less = now.less.dots;\n  (globalThis as unknown as { __clouds?: unknown }).__clouds = clouds;\n']]);
 patch('app/lib/backdrops/backdrop.worker.ts', [["      draw();\n      say({ type: 'drawn'", "      draw();\n      performance.mark('PICTURE');\n      say({ type: 'drawn'"]]);
 if (mode !== 'trace') {
+  WAS.set('next.config.ts', fs.readFileSync('next.config.ts'));
   const t = fs.readFileSync('next.config.ts', 'utf8');
   fs.writeFileSync('next.config.ts', /\n  experimental: \{/.test(t) ? t.replace(/\n  experimental: \{/, '\n  experimental: {\n    turbopackMinify: false,\n    turbopackScopeHoisting: false,') : t.replace('const nextConfig: NextConfig = {', 'const nextConfig: NextConfig = {\n  experimental: { turbopackMinify: false, turbopackScopeHoisting: false },'));
 }
@@ -27,7 +30,7 @@ for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY L
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 const built = spawnSync(process.execPath, [next, 'build'], { env, encoding: 'utf8', maxBuffer: 1e9 });
 if (built.status !== 0) { console.log((built.stdout + built.stderr).slice(-3500)); console.log('RED it does not build'); process.exit(1); }
-console.log('built');
+console.log(`built; ${require('node:os').cpus()[0].model.trim()}, ${require('node:os').cpus().length} processors, ${process.platform}`);
 const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env, stdio: 'ignore' });
 const mid = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * at))] ?? NaN;
 
@@ -82,7 +85,7 @@ const STAGES = {
   'falling to a world': [async (p) => { await inside(p); await p.go(who.sun, who.planet); await p.until((s) => s.on === who.planet && s.arrive >= 1); await sleep(2500); }, async (p) => { await p.roll(50, -100, 260); await sleep(1500); }],
   'standing there': [async (p) => { await inside(p); await p.go(who.sun, who.planet); await p.until((s) => s.on === who.planet && s.arrive >= 1); await sleep(1500); await p.roll(60, -100, 220); await sleep(6000); }, async () => { await sleep(14_000); }],
 };
-const launch = (args = []) => require('playwright-core').chromium.launch({ executablePath: ['/usr/bin/google-chrome', '/usr/bin/chromium'].find((c) => fs.existsSync(c)), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio', ...args] });
+const launch = (args = []) => require('playwright-core').chromium.launch({ executablePath: require('../../scripts/browser.cjs').findChrome(), args: [...(process.env.FLEET === '1' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--hide-scrollbars', '--mute-audio', ...args] });
 
 /* ---- the trace ---- */
 const union = (list) => { let [end, sum] = [-Infinity, 0]; for (const [a, b] of [...list].sort((x, y) => x[0] - y[0])) { if (b <= end) continue; sum += b - Math.max(a, end); end = b; } return sum; };
@@ -177,6 +180,7 @@ function others(events, sky, stretches) {
 /** The system's own account (Linux): processor seconds of every thread of every program, by name. It sees the threads the browser's trace doesn't name: those that draw in software where there is no graphics card. */
 function account() {
   const by = new Map();
+  if (process.platform !== 'linux') return by;
   for (const pid of fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d))) { try { const args = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'), kind = /chrome/.test(args) ? `chrome ${args.match(/--type=([\w-]+)/)?.[1] ?? 'browser'}` : args.split('\0')[0].split('/').pop() || '(system)'; for (const tid of fs.readdirSync(`/proc/${pid}/task`)) { const s = fs.readFileSync(`/proc/${pid}/task/${tid}/stat`, 'utf8'), end = s.lastIndexOf(')'), v = s.slice(end + 2).split(' '), k = `${kind}: ${s.slice(s.indexOf('(') + 1, end).replace(/[\d/]+$/, '')}`; by.set(k, (by.get(k) ?? 0) + (Number(v[11]) + Number(v[12])) / 100); } } catch { /* gone meanwhile */ } }
   return by;
 }
@@ -194,7 +198,7 @@ async function why() {
       const has = account(), took = (Date.now() - begun) / 1000, users = [...has].map(([k, v]) => [k, (v - (had.get(k) ?? 0)) / took]).sort((a, b) => b[1] - a[1]);
       const buffer = await browser.stopTracing(), events = JSON.parse(buffer.toString()).traceEvents, sky = read(buffer).reduce((a, t) => (t.marks.length > (a?.marks.length ?? 0) ? t : a), null);
       console.log(`\n== ${name}, round ${round + 1} -> ${JSON.stringify(await p.see())}${p.errors.length ? ` ERRORS ${p.errors.slice(0, 2)}` : ''}`);
-      console.log(`  the ${require('node:os').cpus().length} processors by the system's own account: ${users.reduce((s, [, v]) => s + v, 0).toFixed(2)} busy: ${users.slice(0, 9).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}`);
+      if (users.length) console.log(`  the ${require('node:os').cpus().length} processors by the system's own account: ${users.reduce((s, [, v]) => s + v, 0).toFixed(2)} busy: ${users.slice(0, 9).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}`);
       if (sky === null) { console.log('  no picture in the trace'); process.exitCode = 1; continue; }
       const [pid, tid] = sky.k.split('/').map(Number), samples = samplesOf(events, pid, tid), builds = events.filter((e) => e.pid === pid && e.tid === tid && e.ph === 'X' && /^V8\.(?!GC)|^v8\.compile/.test(e.name) && !/background|concurrent/i.test(e.name)).map((e) => [e.ts, e.ts + (e.dur ?? 0), e.name]);
       const ranges = sky.clears.map((c) => [c.from, c.to]), held = (list, a, b) => union(list.filter(([x, y]) => y > a && x < b).map(([x, y]) => [Math.max(x, a), Math.min(y, b)])) / 1000;
