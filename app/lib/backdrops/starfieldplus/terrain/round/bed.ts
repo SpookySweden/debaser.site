@@ -33,6 +33,10 @@ export function lineAt(N: Layers, x: number, y: number): boolean {
     nets.set(L, net);
   }
   const s = net.get(key(Math.floor(x / SQ), Math.floor(y / SQ))); if (s === undefined) return false;
+  return among(N, L, x, y, s);
+}
+/** ...the same among those stretches alone. */
+function among(N: Layers, L: Float64Array, x: number, y: number, s: readonly number[]): boolean {
   let best = MOST, bk = -1, bt = 0, bn = 0;
   for (const k of s) {
     const o = k * KNOT, q = L[o + 8] * KNOT, ux = N.along * (L[q] - L[o]) + N.skew * (L[q + 1] - L[o + 1]), uy = N.over * (L[q + 1] - L[o + 1]), px = N.along * (x - L[o]) + N.skew * (y - L[o + 1]), py = N.over * (y - L[o + 1]), l = ux * ux + uy * uy;
@@ -44,12 +48,17 @@ export function lineAt(N: Layers, x: number, y: number): boolean {
   AT.aside = bn; AT.half = mix(3); AT.deep = mix(4); AT.turn = mix(5); AT.level = L[o + 2] + (L[q + 2] - L[o + 2]) * bt;
   return true;
 }
-/** Into `h` the ground as it is seen, and into `cut` how deep a bed or bank goes under the old ground, `up` how high it lies over the water beside it (9: none there). */
+/**
+ * Into `h` the ground as it is seen, and into `cut` how deep a bed or bank goes under the old ground, `up` how high it lies over the water beside it (9: none there). A block of samples at a time:
+ * which stretches of line can be the nearest to ANY sample of a block: told from its middle, each stretch's distance less its half width can change by no more than `steep` for a metre's way. What can't win anywhere in the block is left out; the order stays, so the winner is the same one. */
 export function dig(N: Layers, side: number, edge: number, h: Float32Array, cut: Float32Array, up: Float32Array): void {
-  for (let r = 0; r < side; r += 1) for (let c = 0; c < side; c += 1) {
-    const k = r * side + c, top = N.top[k]; h[k] = top; cut[k] = 0; up[k] = 9;
-    if (N.knots.length === 0 || !lineAt(N, N.x0 + (c - edge) * N.per, N.y0 + (r - edge) * N.per)) continue;
-    const bed = bedAt(AT); if (bed < top) { h[k] = bed; cut[k] = top - bed; }
-    up[k] = h[k] - AT.level;
+  h.set(N.top); cut.fill(0); up.fill(9); const L = N.knots; if (L.length === 0) return; lineAt(N, N.x0, N.y0); const net = nets.get(L) as Map<number, number[]>, B = 8, w = (B - 1) / 2 * N.per, room = Math.hypot(N.along * w + Math.abs(N.skew) * w, N.over * w) + 1e-6, near: number[] = [], low: number[] = [];
+  for (let r0 = 0; r0 < side; r0 += B) for (let c0 = 0; c0 < side; c0 += B) {
+    const xa = N.x0 + (c0 - edge) * N.per, ya = N.y0 + (r0 - edge) * N.per, xb = xa + 2 * w, yb = ya + 2 * w, x = xa + w, y = ya + w; near.length = low.length = 0; let least = 1e9;
+    for (let b = Math.floor(ya / SQ); b <= Math.floor(yb / SQ); b += 1) for (let a = Math.floor(xa / SQ); a <= Math.floor(xb / SQ); a += 1) { const s = net.get(key(a, b)); if (s !== undefined) for (const k of s) if (!near.includes(k)) near.push(k); }
+    if (near.length === 0) continue; near.sort((p, q) => p - q);
+    for (const k of near) { const o = k * KNOT, q = L[o + 8] * KNOT, ux = N.along * (L[q] - L[o]) + N.skew * (L[q + 1] - L[o + 1]), uy = N.over * (L[q + 1] - L[o + 1]), px = N.along * (x - L[o]) + N.skew * (y - L[o + 1]), py = N.over * (y - L[o + 1]), l = ux * ux + uy * uy, t = l > 1e-9 ? Math.min(1, Math.max(0, (px * ux + py * uy) / l)) : 0, wide = L[q + 9] === k ? L[q + 3] - L[o + 3] : 0, v = Math.hypot(px - ux * t, py - uy * t) - (L[o + 3] + wide * t), steep = (1 + (l > 1e-9 ? Math.abs(wide) / Math.sqrt(l) : 0)) * room * 1.0001 + 1e-6; low.push(v - steep); if (v + steep < least) least = v + steep; }
+    let n = 0; const most = Math.min(least, MOST); for (let k = 0; k < near.length; k += 1) if (low[k] <= most) near[n++] = near[k]; near.length = n; if (n === 0) continue;
+    for (let r = r0; r < Math.min(side, r0 + B); r += 1) for (let c = c0; c < Math.min(side, c0 + B); c += 1) { const k = r * side + c, top = N.top[k]; if (!among(N, L, N.x0 + (c - edge) * N.per, N.y0 + (r - edge) * N.per, near)) continue; const bed = bedAt(AT); if (bed < top) { h[k] = bed; cut[k] = top - bed; } up[k] = h[k] - AT.level; }
   }
 }
