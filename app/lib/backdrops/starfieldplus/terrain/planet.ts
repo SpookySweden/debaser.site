@@ -33,6 +33,7 @@ import { GROWN as DRIED, drySteps } from './grown/dry';
 import { GROWN as BUILT, canBuild, fanAt, landed, type Deltas } from './grown/deltas';
 import { GROWN as SHRUNK, canShrink, fallAt, movedBy, type Seas } from './grown/seas';
 import { bookSteps } from './grown/seas-book';
+import { GROWN as BORNE } from './grown/peaks-switch';
 import { GROWN as REEFS, LAID, reefSteps, reefsAt, type Reefs } from './grown/reefs';
 import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
@@ -518,8 +519,14 @@ function groundRaw(w: World, x: number, y: number, z: number, footprint: number,
   // Land is bent toward the sea (most land is lowland, peaks stay tall): height = lin^LAND_BEND, and its slope with it.
   const bent = lin >= 0 && w.hasSea;
   const by = torn ? YOUNG_BEND : LAND_BEND;
-  const h = bent ? Math.pow(lin, by) : lin;
-  const bend = bent && lin > 1e-9 ? by * Math.pow(lin, by - 1) : 1;
+  let h = bent ? Math.pow(lin, by) : lin;
+  let bend = bent && lin > 1e-9 ? by * Math.pow(lin, by - 1) : 1;
+  // WHAT ROCK CAN BEAR (`BEARS`): over some 5.5 km a range spreads under its own weight. (Young, torn worlds keep their own law.)
+  if (BORNE.borne && bent && !torn && h > BEARS_FROM) {
+    const over = 1 + (h - BEARS_FROM) / (BEARS - BEARS_FROM);
+    h = BEARS_FROM + (h - BEARS_FROM) / over;
+    bend /= over * over;
+  }
   OUT[0] = h;
   if (withSlope) {
     // Along the sphere only: the part of the gradient pointing out of the ground is taken away.
@@ -569,6 +576,13 @@ const COAST_OCTAVES = 10;
 
 /** Land heights are bent by this power (over 1: wide lowlands by the sea, tall peaks kept); worlds with a sea only. */
 const LAND_BEND = 1.7;
+
+/**
+ * WHAT ROCK CAN BEAR (THE DAY OF THE BONES, `grown/peaks-switch.ts`). `landScale` is measured on the whole ball, sea and all, so on a world with little land its peaks began above the mark and LAND_BEND threw
+ * them up to 28 km. From `BEARS_FROM` on height is drawn in toward `BEARS`, which it never reaches (heights of 6,100 m: 5.5 and 9.2 km). No height overtakes another, and land lower than that isn't touched.
+ */
+const BEARS_FROM = 0.9;
+const BEARS = 1.5;
 
 /**
  * Round eight, speed T5: a second read at the SAME point with a coarser footprint (finish.ts's calm slope) uses the very
