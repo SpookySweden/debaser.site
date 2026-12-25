@@ -1148,16 +1148,39 @@ var __new = (() => {
                     }
                 return (heap = out);
             }
+            let relief = new Float32Array(0), reliefOf = null;
+            const LARGE = 46, FINER = 4, SIDE = HEAP * FINER, DEEPLY = 40000;
+            let smooth = new Int16Array(0);
+            function reliefFor(tile) {
+                if (reliefOf === tile)
+                    return relief;
+                const heaped = heapOf();
+                relief = Float32Array.from({ length: HEAP * HEAP }, (_, q) => (tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034);
+                smooth = new Int16Array(SIDE * SIDE);
+                for (let x = 0; x < SIDE; x += 1) {
+                    const fx = (x + 0.5) / FINER, a = Math.floor(fx) & 255, b = (a + 1) & 255, u = fx - Math.floor(fx);
+                    for (let y = 0; y < SIDE; y += 1) {
+                        const fy = (y + 0.5) / FINER, c = (Math.floor(fy) & 255) << 8, d = (c + 256) & 0xff00, v = fy - Math.floor(fy), up = relief[c | a] + (relief[c | b] - relief[c | a]) * u, down = relief[d | a] + (relief[d | b] - relief[d | a]) * u;
+                        smooth[x * SIDE + y] = Math.round((up + (down - up) * v) * DEEPLY);
+                    }
+                }
+                reliefOf = tile;
+                return relief;
+            }
+            const smoothly = (x, y) => smooth[(((x * FINER) | 0) & (SIDE - 1)) * SIDE + (((y * FINER) | 0) & (SIDE - 1))] / DEEPLY;
+            const RIM = 0.34;
             const BEND = Float32Array.from({ length: 66 }, (_, n) => { const d = Math.sqrt(Math.min(1, n / 64)); return d < 0.05 ? 1 : (Math.asin(d) / d) * (1 + 0.25 * d * d); });
             const near = new Float32Array(2600), who = new Int32Array(2600), side = new Float32Array(2600), over = new Float32Array(2600);
             const back = new Float32Array(2600), who2 = new Int32Array(2600), side2 = new Float32Array(2600), over2 = new Float32Array(2600);
             const much = new Float32Array(2600), edge = new Float32Array(2600), much2 = new Float32Array(2600), edge2 = new Float32Array(2600), last = new Float32Array(2600), shut = new Uint8Array(2600);
+            const inAll = new Float32Array(2600);
             const veil = new Float32Array(2600), whose = new Int32Array(2600), veils = new Float32Array(2600);
             const softOf = (cells) => (cells > 21 ? 0.24 : cells < 12.5 ? 0.4 : 5 / cells), glowOf = (cells) => (cells > 28 ? 0.45 : cells < 21 ? 0.6 : 12.6 / cells);
             const tornAt = (far) => (far > 1.4 ? 1 : far < 0.5 ? 0.36 : far / 1.4);
             function stands(row, p, deep, u, v, m, e, glow, fray) {
+                inAll[row] = m >= 1 ? 1 : 1 - (1 - inAll[row]) * (1 - m);
                 if (deep < near[row]) {
-                    if (much[row] >= fray) {
+                    if (much[row] >= fray || back[row] > 1e8) {
                         last[row] = back[row];
                         back[row] = near[row];
                         who2[row] = who[row];
@@ -1174,7 +1197,7 @@ var __new = (() => {
                     edge[row] = e;
                     shut[row] = m >= 1 && e >= glow ? 1 : 0;
                 }
-                else if (deep < back[row] && m >= fray && shut[row] === 0) {
+                else if (shut[row] === 0 && (back[row] > 1e8 || (m >= fray && (deep < back[row] || much2[row] < fray)))) {
                     last[row] = back[row];
                     back[row] = deep;
                     who2[row] = p;
@@ -1187,7 +1210,7 @@ var __new = (() => {
             const STEP_LIGHT = Float64Array.from({ length: exports.TONES + 3 }, (_, n) => Math.min(1, n / exports.TONES) ** 2 * 255);
             const THIN = Float32Array.from({ length: 1282 }, (_, n) => Math.exp(-((n / 256) ** 1.3)));
             const thinned = (x) => (x <= 0 ? 1 : x >= 5 ? 0 : THIN[(x * 256 + 0.5) | 0]);
-            function underfoot(p, a, u, z, seed, tile, heaped, col, truly) {
+            function underfoot(p, a, u, z, seed, skin, col, truly) {
                 const { focal } = seen, r = pWide[p], flat = 1 / (pFlat[p] * pFlat[p]), tu = ((u * 46 + 512) | 0) + (seed & 255), across = u * u * r * r, per = 1 / (r * pFlat[p]);
                 const wide = (1 + MOST_ROUGH) * r * r - across, high = wide / flat, A0 = a * a - wide, C0 = z * z - high, root = a * a * z * z - A0 * C0;
                 if (wide <= 0)
@@ -1208,10 +1231,10 @@ var __new = (() => {
                             lowest = Math.max(m1, m2);
                     }
                 }
-                const cells = (focal * r) / Math.max(0.1, pFar[p]), whole = 1.2 / softOf(cells), glow = glowOf(cells), torn = tornAt(pFar[p]);
+                const cells = (focal * r) / Math.max(0.1, pFar[p]), whole = 1.2 / softOf(cells), glow = glowOf(cells), torn = tornAt(pFar[p]), large = cells > LARGE, xu = u * 46 + 512 + (seed & 255), yv = 512 + (seed >> 8);
                 const top = Math.max(rowA, Math.ceil((UP - highest) * focal - 0.5)), end = Math.min(rowB, Math.ceil((UP - lowest) * focal - 0.5)), nearest = a - Math.sqrt(wide);
                 for (let row = top; row < end; row += 1) {
-                    if (nearest >= near[row] && (shut[row] === 1 || nearest >= back[row]))
+                    if (nearest >= near[row] && (shut[row] === 1 || (nearest >= back[row] && (much[row] >= 1 || much2[row] >= 1))))
                         continue;
                     const fray = FRAY[((row * 7 + col * 3) & 7) * 8 + ((col * 5 + row) & 7)];
                     if (fray >= truly)
@@ -1221,7 +1244,7 @@ var __new = (() => {
                         continue;
                     const at = half - Math.sqrt(deepest) * 0.8;
                     let v = (slope * at - z) * per;
-                    const q = ((((v * 46 + 512 + (seed >> 8)) | 0) & 255) << 8) | (tu & 255), rough = ((tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034) * torn, meets = deepest + (r * r * (rough - MOST_ROUGH)) / A;
+                    const rough = (large ? smoothly(xu, v * 46 + yv) : skin[((((v * 46 + yv) | 0) & 255) << 8) | (tu & 255)]) * torn, meets = deepest + (r * r * (rough - MOST_ROUGH)) / A;
                     if (meets <= 0)
                         continue;
                     const deep = half - Math.sqrt(meets);
@@ -1234,10 +1257,11 @@ var __new = (() => {
             }
             function column(at) {
                 const s = seen, { look, ink, focal, height } = s, { step, low, light, part } = into, out = into.ink, top = rowA, tall = rowB, round = (0, exports.ringRound)(focal);
-                const col = (((at0 + at) % round) + round) % round, base = at * (tall - top) - top, camera = height / way_1.DEEP, tile = s.skin.curls[1], heaped = heapOf();
+                const col = (((at0 + at) % round) + round) % round, base = at * (tall - top) - top, camera = height / way_1.DEEP, tile = s.skin.curls[1], heaped = heapOf(), skins = reliefFor(tile);
                 for (const list of [near, back, last, veil])
                     list.fill(1e9, top, tall);
                 much.fill(0, top, tall);
+                inAll.fill(0, top, tall);
                 veils.fill(0, top, tall);
                 shut.fill(0, top, tall);
                 const way = (col / round) * Math.PI * 2, east = Math.sin(way), north = Math.cos(way);
@@ -1249,7 +1273,7 @@ var __new = (() => {
                         continue;
                     const kind = pKind[p], truly = kind === 2 || kind === 3 ? (2 - pFar[p] / r) * 1.6 : kind === 5 ? (1.9 - pFar[p] / r) * 1.6 : (1.5 - pFar[p] / r) * 4;
                     if (truly > 0 && kind !== 5)
-                        underfoot(p, far, u, z, seed, tile, heaped, col, truly);
+                        underfoot(p, far, u, z, seed, skins, col, truly);
                     if (truly >= 1 || far <= 0.02)
                         continue;
                     const rises = 1.226 - u * u;
@@ -1262,7 +1286,7 @@ var __new = (() => {
                     if (r1 > tall)
                         r1 = tall;
                     const per = 1 / (k * r * thin), mid = (UP * focal - z * k - 0.5);
-                    const wide = k * r, whole = 1.2 / softOf(wide), glow = glowOf(wide), torn = tornAt(far);
+                    const wide = k * r, whole = 1.2 / softOf(wide), glow = glowOf(wide), torn = tornAt(far), large = wide > LARGE, xs = 512 + (seed & 255), ys = 512 + (seed >> 8);
                     const tu = ((u * 46 + 512) | 0) + (seed & 255);
                     const front = far - r * 1.2;
                     if (kind === 5) {
@@ -1284,7 +1308,7 @@ var __new = (() => {
                     }
                     for (let row = r0; row < r1; row += 1) {
                         const hidden = front >= near[row];
-                        if (hidden && (shut[row] === 1 || front >= back[row]))
+                        if (hidden && (shut[row] === 1 || (front >= back[row] && (much[row] >= 1 || much2[row] >= 1))))
                             continue;
                         const v = (mid - row) * per, e = 1 - u * u - v * v;
                         if (hidden && much[row] >= 1) {
@@ -1297,11 +1321,13 @@ var __new = (() => {
                             }
                             continue;
                         }
-                        const q = ((((v * 46 + 512 + (seed >> 8)) | 0) & 255) << 8) | (tu & 255), skin = (e < 0 ? e * 3 : e) + ((tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034) * torn, d = skin < e * 0.4 ? e * 0.4 : skin;
+                        const out = e < RIM ? Math.sqrt((1 - RIM) / (1 - e)) * 46 : 46, x = u * out + xs, y = v * out + ys;
+                        const skin = (e < 0 ? e * 3 : e) + (large ? smoothly(x, y) : skins[((y | 0) & 255) << 8 | ((x | 0) & 255)]) * torn, d = skin < e * 0.4 ? e * 0.4 : skin;
                         if (d <= 0)
                             continue;
                         if (truly <= 0 && much[row] === 0) {
                             const m = d * whole;
+                            inAll[row] = m >= 1 ? 1 : m;
                             near[row] = far - Math.sqrt(d) * r * 0.9;
                             who[row] = p;
                             side[row] = u;
@@ -1329,7 +1355,7 @@ var __new = (() => {
                     const slope = (UP * focal - row - 0.5) / focal, next = back[row];
                     const first = near[row] > gone && near[row] < 1e8 && pKind[who[row]] !== 6 ? 1e9 : near[row], cover = first < 1e8 ? much[row] : 0;
                     const floor = cover < 1 && slope < -1e-4 ? (floorAt - camera) / slope : 1e9, floored = floor > 0 && floor <= gone && height <= way_1.DEEP * 3;
-                    const past = cover > 0 && cover < 1 && (next < 1e8 || floored), full = cover >= 1 || past || floored ? 1 : cover;
+                    const past = cover > 0 && cover < 1 && (next < 1e8 || floored), full = cover >= 1 || floored || (past && floor < 1e8) ? 1 : cover > 0 ? inAll[row] : 0;
                     let laid = veil[row] > gone ? 0 : veils[row];
                     if (laid > 0 && veil[row] > first)
                         laid *= cover >= 1 ? 0 : (1 - cover) * (veil[row] > next ? 1 - Math.min(1, much2[row]) : 1);
@@ -47606,7 +47632,6 @@ var __new = (() => {
                             if (spot((n * Math.PI) / 4))
                                 reach = Math.max(reach, Math.hypot(exports.seen.x - mx, exports.seen.y - my));
                     const dots = Math.min(96, Math.max(12, Math.round((reach * Math.PI * 2) / 4.5 / 12) * 12));
-                    const told = view.fades === true ? Math.min(1, Math.max(0, 2 - (reach * Math.PI * 2) / dots / 6)) : 1;
                     let [tagX, tagY, best] = [NaN, NaN, -Infinity];
                     const marked = [];
                     for (let n = 0; n < dots; n += 1) {
@@ -47618,15 +47643,15 @@ var __new = (() => {
                         if (x < 0 || y < 0 || x >= w || y >= h)
                             continue;
                         const i = y * w + x;
-                        if (told <= 0) {
+                        if (view.bare === true) {
                             marked.push(i, pixels[i]);
                             continue;
                         }
-                        pixels[i] = (0, on_page_1.laidOn)(pixels[i], (0, engine_1.mix)(pixels[i], white, 0.9 * s.light * told));
+                        pixels[i] = (0, on_page_1.laidOn)(pixels[i], (0, engine_1.mix)(pixels[i], white, 0.9 * s.light));
                         const foot = i + w + 1;
                         const onPlanet = view.camera !== null || Math.hypot(x + 1.5 - view.cx, y + 1.5 - view.cy) <= view.r - 1;
                         if (x + 1 < w && y + 1 < h && onPlanet && pixels[foot] !== 0)
-                            pixels[foot] = (0, engine_1.mix)(pixels[foot], black, (0.9 - (0.27 * Math.max(pixels[foot] & 255, (pixels[foot] >>> 8) & 255, (pixels[foot] >>> 16) & 255)) / 255) * s.light * told);
+                            pixels[foot] = (0, engine_1.mix)(pixels[foot], black, (0.9 - (0.27 * Math.max(pixels[foot] & 255, (pixels[foot] >>> 8) & 255, (pixels[foot] >>> 16) & 255)) / 255) * s.light);
                         marked.push(i, pixels[i]);
                     }
                     storms.marked.set(s.name, marked);
@@ -51401,7 +51426,7 @@ var __new = (() => {
                 const topOf = (mu) => (0, engine_1.mix)(airAt(air, mu), air.night, 0.2);
                 const highOn = covered && sunair_1.EVENING.on && overhead_1.HIGH_AIR.on && v.inks === undefined;
                 if (highOn) {
-                    const ozone = (0, ozone_1.ozoneOf)(w, v.lived);
+                    const ozone = warming ? 1 : (0, ozone_1.ozoneOf)(w, v.lived);
                     if (HIGH === null || HIGH.depth !== depth || HIGH.ozone !== ozone)
                         HIGH = (0, overhead_1.highAirOf)(depth, ozone);
                 }
@@ -54665,6 +54690,15 @@ var __new = (() => {
             let standIn = null;
             const STAND_IN = { id: 'practice', kind: 'rocky', radius: 0.3, air: 0.012, spin: 0.1, axis: 0.3, starDistance: 6 };
             const STAND_IN_SUN = { heat: 0.3 };
+            const WAYS_AT_ONCE = 4;
+            function* standInSteps() {
+                const w = yield* (0, planet_1.worldSteps)(STAND_IN, STAND_IN_SUN);
+                let n = 0;
+                for (const _ of (0, overhead_1.waysSteps)())
+                    if ((n += 1) % WAYS_AT_ONCE === 0)
+                        yield;
+                return w;
+            }
             function practise(ts, palette, width, height, down) {
                 if (warmed >= WARMS || ts.whole === true || width * height <= EVERY_OTHER)
                     return;
@@ -54674,7 +54708,7 @@ var __new = (() => {
                 const every = !shown ? WARM_EVERY.there : !down ? WARM_EVERY.here : warmed < WARM_SLOW ? 2 : WARM_EVERY.down;
                 if (waited < every || midSet(ts))
                     return;
-                standIn ??= { steps: (0, planet_1.worldSteps)(STAND_IN, STAND_IN_SUN), w: null, ts: null, view: null, cells: new Uint32Array(WARM_W * WARM_H) };
+                standIn ??= { steps: standInSteps(), w: null, ts: null, view: null, cells: new Uint32Array(WARM_W * WARM_H) };
                 if (standIn.w === null) {
                     const step = standIn.steps.next();
                     if (step.done === true)
@@ -55504,7 +55538,7 @@ var __new = (() => {
                     for (let k = 0; k < n; k += 1) {
                         const patch = Math.floor((k % exports.TILE) / 3) + Math.floor(k / exports.TILE / 3) * 6 + set * 36;
                         const land = patch - Math.floor(patch / 6) - 1;
-                        const kinds = biome_1.BIOMES - 4;
+                        const kinds = PRACTISED - 4;
                         const biome = patch % 6 === 0 ? (patch / 6) % 4 : 4 + (land % kinds);
                         const steep = biome < 4 ? 0 : PRACTICE_STEEP[(Math.floor(land / kinds) + biome) % PRACTICE_STEEP.length];
                         s.biome[k] = biome;
@@ -55524,6 +55558,7 @@ var __new = (() => {
                 return wt;
             }
             const PRACTICE_STEEP = [0, 60, 8, 110, 25, 180];
+            const PRACTISED = biome_1.BIOME.SALT + 1;
             function practised(practice, parent, ci, cj) {
                 const [i, j] = [parent.i * 2 + ci, parent.j * 2 + cj];
                 const t = Object.assign(makeTile(parent.face, parent.level + 1, i, j, parent, false), practice.sets[(i + 2 * j + parent.level) & 3]);
@@ -57667,22 +57702,12 @@ var __new = (() => {
             Object.defineProperty(exports, "__esModule", { value: true });
             exports.LAND = exports.LAND_HOUR = void 0;
             exports.landAsked = landAsked;
-            exports.sendForLand = sendForLand;
             exports.LAND_HOUR = 503.45;
             function landAsked(search) {
                 const said = new URLSearchParams(search).get('land');
                 return said === '1' ? 'card' : said === 'soft' ? 'soft' : null;
             }
             exports.LAND = { hand: null };
-            let coming = false;
-            function sendForLand(key, say) {
-                if (coming)
-                    return;
-                coming = true;
-                Promise.resolve().then(() => require('./fly-the-land-on')).then((its) => {
-                    exports.LAND.hand = its.makeHand(key, say);
-                }, () => say("THE NEW GROUND'S FILES DID NOT COME: TODAY'S GROUND"));
-            }
         },
         "app/lib/backdrops/starfieldplus/terrain/two.ts": function (module, exports, require) {
             "use strict";
@@ -64563,6 +64588,21 @@ var __new = (() => {
                     SKY[6] = 1;
                     skyOf(look, v.sun);
                     [br, bg, bb] = [skyC[0] * 0.7, skyC[1] * 0.7, skyC[2] * 0.7];
+                    for (let n = 0; n < BEHIND; n += 1) {
+                        const t = n * BEHIND_STEP;
+                        SKY[0] = height;
+                        SKY[1] = t / Math.sqrt(1 + t * t);
+                        SKY[2] = height;
+                        SKY[3] = hazeHigh;
+                        SKY[4] = sunUp;
+                        SKY[5] = 0;
+                        SKY[6] = inAir;
+                        const a = skyOf(look, v.sun);
+                        behind[n * 4] = skyC[0] * a;
+                        behind[n * 4 + 1] = skyC[1] * a;
+                        behind[n * 4 + 2] = skyC[2] * a;
+                        behind[n * 4 + 3] = a;
+                    }
                 }
                 let nodes = 0;
                 for (let j = 0; j < lines; j += 1) {
@@ -64570,10 +64610,12 @@ var __new = (() => {
                         const g = j * cols + i;
                         if (relief > 0 && HID[g] === 1) {
                             M[g] = 0;
-                            A[g] = 1;
-                            R[g] = br;
-                            G[g] = bg;
-                            B[g] = bb;
+                            const sx = x0 + i * step + 0.5, sy = y0 + j * step + 0.5, dx = at0[0] + across[0] * sx + down[0] * sy, dy = at0[1] + across[1] * sx + down[1] * sy, dz = at0[2] + across[2] * sx + down[2] * sy, rise = dx * ux + dy * uy + dz * uz;
+                            const up = rise / Math.sqrt(Math.max(1e-9, dx * dx + dy * dy + dz * dz - rise * rise)), t = up <= 0 ? 0 : Math.min(BEHIND - 1.001, up / BEHIND_STEP), n = t | 0, f = t - n, o = n * 4, dim = up >= 0 ? 0 : Math.min(1, up * -8) * inAir;
+                            R[g] = (behind[o] + (behind[o + 4] - behind[o]) * f) * (1 - dim) + br * dim;
+                            G[g] = (behind[o + 1] + (behind[o + 5] - behind[o + 1]) * f) * (1 - dim) + bg * dim;
+                            B[g] = (behind[o + 2] + (behind[o + 6] - behind[o + 2]) * f) * (1 - dim) + bb * dim;
+                            A[g] = (behind[o + 3] + (behind[o + 7] - behind[o + 3]) * f) * (1 - dim) + dim;
                             continue;
                         }
                         const sx = x0 + i * step + 0.5, sy = y0 + j * step + 0.5;
@@ -64679,6 +64721,7 @@ var __new = (() => {
                 exports.DONE.looks = relief > 0 ? rings_1.RING.made : 0;
                 paint(pixels, w, v, look, skin, ink, x0, x1, y0, y1, cols, step, finest, relief > 0 ? FAR_OFF : 0, struck);
             }
+            const BEHIND = 11, BEHIND_STEP = 0.1, behind = new Float32Array(BEHIND * 4);
             let CO = new Float32Array(0), UP = new Float32Array(0), HS = new Float32Array(0), FA = new Float32Array(0), HID = new Uint8Array(0), OPEN = new Uint8Array(0), ROWS = new Uint8Array(0), EA = new Float32Array(0), NO = new Float32Array(0), NC = new Float32Array(0), NR = new Float32Array(0);
             let BENT = false, CO0 = new Float32Array(0), UP0 = new Float32Array(0);
             function findAll(it, many, round, x, y, perEast, perNorth, height, east, north, clears, struck) {
@@ -81984,7 +82027,7 @@ var __new = (() => {
                             const globe = (state.features.terrain || terrain_1.TERRAIN.on) && s.bands[n] === 0 && (0, terrain_1.terrainWorld)(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) !== null;
                             (0, storms_1.stormRings)(state.storms, state.weather, pixels, w, h, white, {
                                 cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe,
-                                camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids, ...(gassy ? { fades: true } : {}),
+                                camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids, ...((0, live_1.goesIn)(state, s.system[n], (s.which[n] - 1) % 16) ? { bare: true } : {}),
                             });
                         }
                     };
