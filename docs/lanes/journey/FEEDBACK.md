@@ -1,5 +1,16 @@
 # The journey: feedback
 
+## 25 December, 23:20Z: RIDE 6 GOES DOWN TO UNIVERSE 523 (60 minutes): where, when, and how you get its land
+**Why this one,** out of 24 made and looked at: golden ranges with ribs from 3 km, a green valley floor between dark walls at 160 m, and at the bank a clear river, trees, a wall of rock and snow behind it. Nobody put it there.
+- **Universe:** `n` 523, 60 minutes (it runs on 26 December from 19:00Z). **Its sun shines and its galaxy stands from 0.3143 to 0.6503 of its life:** be on the bank well before 0.65.
+- **Galaxy:** patch [100, 41], seed 34057613. **System 104, planet 1** (id 2791961686, a sea world with high land). **Landing:** -0.8778840, 0.4602776, 0.1321525 in the land's own frame; the page brings you there by itself.
+- **The files, made on your own machine,** four processors, some 5 to 10 minutes, no graphics card (what GitHub's computers made can't be fetched from a rented one):
+  `git fetch origin claude/land-for-all` and merge it, then `LAND_HANDS=4 node Temp/land-for-all/hour.cjs 523 --minutes 60`
+  The day has dealt 523 already, so nothing is chosen anew. It lies then in `Temp/land-for-all/out/hours/60/`: `523.json` and `523/`, 10.5 MB. Hand that folder `out/hours` to the page as `/land-hours` (`drive.cjs`, `serve`, does it).
+- **The switch:** `LAND_FOR_ALL.on` true for your ride alone, never committed; no `?land=` at all.
+- **The hour of the day:** `film.cjs` (its head says how) moves the page's clock by less than one of that world's days so that one arrives with the sun where one wants it. Ask for `--sun 0.55` or more: with a lower one the slope behind you lays half the bank in shade.
+- **To be judged there above all:** from that galaxy to its system and on to the ball without a cut; the map coming over the ball without a turn.
+
 ## 25 December, 23:17Z: ride 5 judged, the way in (rolls 0 to 146): no black roll any more
 | Rolls in | As it shall be | Nearly | Not yet | Black |
 |---|---|---|---|---|
