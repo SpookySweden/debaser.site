@@ -1,5 +1,14 @@
 # The journey: feedback
 
+## 25 December, 23:56Z: ride 6 can begin: the stones are cured
+**Branch `claude/journey-6` from `claude/journey-5`'s newest.** Whoever rides 5 finishes its way out and its film, and nothing more; ride 6 is another hand's.
+1. **Joins, tried dry just now:** `claude/the-web` ef155e7b4 or newer (round 11): no clash. `claude/the-sky` **a72950ddc** (NO MORE STONES): one file, `nebula/live.ts`, the sky's side. `main`. Then `claude/land-for-all`, the world of the hour: it has been asked to take in `main` first and to write HOW A RIDE GETS ITS WORLD at the head of its REPORT. **Not there yet when you come to it? Join it all the same:** it clashes in the land's files (`fly-the-land-file.ts`, `fly-the-land-on.ts`, `grown/record-live.ts`, `round/land-helper.ts`, `round/round.ts`, `shade.ts`, `backdrop.worker.ts`, `cyclical/light-way.ts`); for all that is the land's memory `main`'s side is the newer one (c214f242f), for the choosing of the world land-for-all's.
+2. **Just before you ride,** take `claude/the-seam`'s newest once more: it has a fault to cure that may show in your galaxy too (the web as giant blocks behind an old one, ride 5, `old-stills/002` to `007`).
+3. **No `land=soft`.** The galaxy is the entry's own, a spiral, the sun up at the bank. The stages and strides as ever; for each roll which one of ride 5's lies beside it.
+4. **Look at first:** 88 and 117: are the CUT and the ball's turn gone? 30 to 32: the seam. 51 to 58: the arms without stones. And what the new world shows at the ball, for its clouds from above are still missing (land-for-all's report, 7).
+5. **For the sky: a cloud under way isn't a reason to wait** once every cloud in sight has a picture (`NEBULAE_SEEN.waited` is 0): the three LATE at 61 to 63 were that.
+6. In stages, with the memory, as before; then the way out; then **the film as if it were the owner's:** near-black, no words, no key, `?wheel=1` if `even-wheel` is on `main`. Last subject: **JOURNEY 6 RIDDEN**.
+
 ## 25 December, 23:20Z: RIDE 6 GOES DOWN TO UNIVERSE 523 (60 minutes): where, when, and how you get its land
 **Why this one,** out of 24 made and looked at: golden ranges with ribs from 3 km, a green valley floor between dark walls at 160 m, and at the bank a clear river, trees, a wall of rock and snow behind it. Nobody put it there.
 - **Universe:** `n` 523, 60 minutes (it runs on 26 December from 19:00Z). **Its sun shines and its galaxy stands from 0.3143 to 0.6503 of its life:** be on the bank well before 0.65.
