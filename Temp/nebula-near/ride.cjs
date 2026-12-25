@@ -23,7 +23,8 @@ function ride(opt, see, each = null) {
   // (What the laptop's helper takes, as `nebula-body/film.cjs` `lag=laptop`.)
   const line = [];
   let hand = null;
-  const lagOf = (m) => slow * (m.fires !== undefined ? m.fires.at.length * m.fires.k ** 2 * 6.8e-5 : m.stage === true ? m.frames[0].w * m.frames[0].h * 3.2e-5 : m.parts.length === 0 ? 0.1 : m.air === 'soft' ? 1.8 : m.air === true ? 3 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w / 480) ** 2);
+  // (One from outside kept in depths takes five times what a flat one does: measured with `look-at.cjs`, 2026-12-25; till then the bench gave it for the flat one's price, and it stood there sooner than it can.)
+  const lagOf = (m) => slow * (m.fires !== undefined ? m.fires.at.length * m.fires.k ** 2 * 6.8e-5 : m.stage === true ? m.frames[0].w * m.frames[0].h * 3.2e-5 : m.parts.length === 0 ? 0.1 : m.air === 'soft' ? 1.8 : m.air === true ? 3 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : m.deep === true ? m.frames[0].w * m.frames[0].h * 1.5e-5 : 0.2 + (m.frames[0].w / 480) ** 2);
   H.nebulaThread.start = () => {
     let ticks = 0;
     const answers = [], helper = H.makeHelper((m) => answers.push(m), () => (ticks += 0.02));
@@ -145,6 +146,8 @@ function truthOf(p) {
   const f = c.focal, helper = H.makeHelper((m) => { if (m.type === 'seen') [tile] = m.tiles; }, () => 0);
   helper.take({ type: 'look', id: 1, parts: [{ block: { name: 'true', side: 96, making: it.making }, age: it.ageAt(p.hour()), on: [...it.on], x: c.x, y: c.y, z: c.z }], frames: [{ nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: 0, left: -w / 2 / f, low: -h / 2 / f, wide: w / f, high: h / f, w, h }], inks: p.inks, long: 1, law: { near: true, inside: true, dark: p.dark, cell: 1 / f } });
   const sheet = new Int32Array(w * h), stack = new Int32Array(w * h), off = Math.hypot(c.x, c.y, c.z);
+  // (How much it hides of what is behind it, by blocks of 6 cells: `four.cjs`.)
+  truthOf.hides = () => { const out = []; for (let j = 0; j + 6 <= h; j += 6) for (let i = 0; i + 6 <= w; i += 6) { let s = 0; for (let y = 0; y < 6; y += 1) for (let x = 0; x < 6; x += 1) s += (tile.over[(h - 1 - j - y) * w + i + x] >>> 24) / 255; out.push(+(s / 36).toFixed(3)); } return out; };
   for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { const at = (h - 1 - j) * w + i; stack[j * w + i] = tile.under[at] | ((tile.over[at] >>> 24) << 24); }
   A.layAir(sheet, stack, w, h, c, null, 0, 1, { tones: K.tonesFor(off, M.insideAt(off), p.inks.expose, it.making.kind === 'dark'), ground: p.env.ground & 0xffffff, light: 1, hides: 1, least: 0, most: 256, big: 0, levels: 16, scatter: K.WHICH, veil: 0x01000000, reds: 0x02000000 });
   return Uint32Array.from(sheet, (q) => ((q & 0xffffff) === 0 ? p.env.ground : (q & 0xffffff) | 0xff000000) >>> 0);

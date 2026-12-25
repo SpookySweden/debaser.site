@@ -32,6 +32,8 @@ export type Frame = {
   /** Its dots across and up. */
   readonly w: number;
   readonly h: number;
+  /** Made with some to spare all round the screen (`front`). */
+  readonly spare?: boolean;
 };
 export type Tile = Frame & {
   /** The two inks of each dot (their last eight bits: from which share on the second shows; how much is hidden behind it; whole numbers with a sign, which the page reads twice as fast). */
@@ -672,7 +674,39 @@ export function outside(ex: number, ey: number, ez: number, dots: number): Frame
  */
 export function front(c: From, wide: number, high: number, spare: number, dots: number): Frame {
   const [a, b] = [wide * spare, high * spare];
-  return { nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: DEPTHS_WITHIN, left: -a, low: -b, wide: 2 * a, high: 2 * b, w: dots, h: Math.max(2, Math.round((dots * b) / a)) };
+  return { nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: DEPTHS_WITHIN, left: -a, low: -b, wide: 2 * a, high: 2 * b, w: dots, h: Math.max(2, Math.round((dots * b) / a)), spare: true };
+}
+/** A cloud as a picture made ahead has it: where its middle is from the place that is looked at from, and how big it is. */
+export type Lies = { readonly x: number; readonly y: number; readonly z: number; readonly size: number };
+/**
+ * That frame CUT TO THE CLOUDS IN IT, with as many dots to a tangent: far off a cloud fills a third of the screen, and two dots of three were spent on the empty sky round it, so what was made ahead was softer than the picture it took the place of (2026-12-25). `whole`: nothing of them is left out, so it holds whichever way one looks.
+ * Its plane is where the middle of the last of them is, the one you go into: at `DEPTHS_WITHIN` it was behind you as soon as you had come nearer by that, and all of it gone.
+ */
+export function cutTo(f: Frame, clouds: readonly Lies[]): { frame: Frame; whole: boolean } {
+  const mine = clouds[clouds.length - 1];
+  const middle = mine === undefined ? 0 : mine.x * f.nx + mine.y * f.ny + mine.z * f.nz;
+  const far = Math.max(DEPTHS_WITHIN, middle);
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const { x, y, z, size } of clouds) {
+    const r = BALL * size;
+    const ahead = x * f.nx + y * f.ny + z * f.nz;
+    const edge = (aside: number): [number, number] => {
+      const off = Math.sqrt(aside * aside + ahead * ahead);
+      if (ahead < 1.05 * r) return [-Infinity, Infinity];
+      // (Where the two lines from the eye that just touch it meet the plane.)
+      const [s, c] = [r / off, Math.sqrt(1 - (r / off) * (r / off))];
+      const at = (by: number): number => { const down = ahead * c - aside * by; return down <= 1e-6 ? by * Infinity : (aside * c + ahead * by) / down; };
+      return [at(-s), at(s)];
+    };
+    const [a, b] = edge(x * f.rx + y * f.ry + z * f.rz);
+    const [d, e] = edge(x * f.ux + y * f.uy + z * f.uz);
+    [x0, x1, y0, y1] = [Math.min(x0, a), Math.max(x1, b), Math.min(y0, d), Math.max(y1, e)];
+  }
+  const [left, right, low, high] = [Math.max(f.left, x0), Math.min(f.left + f.wide, x1), Math.max(f.low, y0), Math.min(f.low + f.high, y1)];
+  const all = left === x0 && right === x1 && low === y0 && high === y1;
+  // (Hardly any less, or next to none of it on the screen: as it is.)
+  if (!(right - left > 0.05 * f.wide && high - low > 0.05 * f.high) || (right - left) * (high - low) > 0.9 * f.wide * f.high) return { frame: far === DEPTHS_WITHIN ? f : { ...f, plane: far }, whole: false };
+  return { frame: { ...f, spare: false, plane: far, left, low, wide: right - left, high: high - low, w: Math.max(8, Math.round((f.w * (right - left)) / f.wide)), h: Math.max(8, Math.round((f.h * (high - low)) / f.high)) }, whole: all };
 }
 /** How far from its middle anything of a nebula is (its block goes from -1 to 1). */
 export const BALL = 0.98;
@@ -923,7 +957,7 @@ export function wearOf(tiles: readonly Tile[], size: number): Float64Array {
   const deep = tiles[0]?.deep === true && tiles[0].plane > 0;
   for (const f of deep ? [tiles[0]] : tiles) {
     const step = Math.max(1, Math.round(f.w / (tiles[0].plane > 0 ? ASKS : 5)));
-    const [x0, y0] = tiles[0].plane === DEPTHS_WITHIN ? [Math.round(f.w * 0.15), Math.round(f.h * 0.15)] : [step >> 1, step >> 1];
+    const [x0, y0] = tiles[0].spare === true ? [Math.round(f.w * 0.15), Math.round(f.h * 0.15)] : [step >> 1, step >> 1];
     for (let y = y0; y < f.h - (y0 >> 1); y += step) for (let x = x0; x < f.w - (x0 >> 1); x += step) {
       let left = 1;
       const o = y * f.w + x;
