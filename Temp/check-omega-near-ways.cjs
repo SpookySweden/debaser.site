@@ -14,15 +14,17 @@ const CLAIMS = {
   5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa >= 0) continue;', 'continue;']],
   6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "nearly('colour') ? ownInk(state, k, p, far) : far", 'far']],
   7: ['black stays black: out in the gulf, 60 degrees off the galaxy\'s plane, 95 of 100 cells are 0 but for the stars', [`${SP}sky-band.ts`, 'if (seen < 0.35) continue;', '', 'lit = Math.max(0, most * full * full - FAINT);', 'lit = most * 0.5;']],
-  8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'coarse : sheet, share * shines, kept', 'coarse : sheet, share, kept', 'ink, share * shines, kept', 'ink, share, kept']],
+  8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'coarse : sheet, share * shines, marks', 'coarse : sheet, share, marks', 'ink, share * shines, marks', 'ink, share, marks']],
   9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '** OWN * outs * blackThere(near)', '** OWN', '* outs * (v === round', '* (v === round', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
   10: ['from one sun to another the band\'s light never falls under two thirds of what it was', [`${SP}sky-band.ts`, 'Object.assign(band, { field, x, y, z, work: null });', 'Object.assign(band, { field, x, y, z, work: null, now: null, shown: 0 });']],
   11: ['the band is there: rolled in at a hand\'s pace it is whole before the third roll of the gulf, and holds three times the light there was', [`${SP}band-helper.ts`, 'if (failed || (bandThread.start === null', 'if (true || (bandThread.start === null']],
   12: ['the dust has no holes in it: seen low, no row of dark beads runs along its band', [`${SP}system-dust.ts`, 'const STEEP = 16;', 'const STEEP = 0;', 'n < 3; n += 1', 'n < 1; n += 1']],
-  15: ['no dark roll: from among the arms into the gulf no roll has less than seven tenths of the light of the darker end, the sun one goes to keeps seven tenths of its own, and a quarter of the band and more is there before the gulf begins', [`${SP}sky-band.ts`, 'export const seamAt = (off: number): number => ', 'export const seamAt = (off: number): number => 0 * ']],
+  15: ['no dark roll: from among the arms into the gulf no roll has less than nine tenths of the light of the darker end, the sun one goes to keeps seven tenths of its own, and a quarter of the band and more is there before the gulf begins', [`${SP}sky-band.ts`, 'export const seamAt = (off: number): number => ', 'export const seamAt = (off: number): number => 0 * ']],
   16: ['a hand rolling at the sun ahead, some cells off its middle, is not carried off to another; one pointing right at another, clear of it, goes there', ['cyclical/road.ts', '  if (keepsSun(galaxy, visit, values, x, y)) return;', '']],
   14: ['down to a world and up again by the wheel it stays day: no more than 3 rolls of 100 by night, and time does not jump where the ground\'s camera takes over', [`${SP}step-ground.ts`, "return nearly('way') ? Math.max(", 'return false ? Math.max(', "nearly('way') ? KEEP_CALM", 'false ? KEEP_CALM']],
   13: ['in the dust the sky off its plane is black, no haze all over; along the plane its band stands, and an eye that was shut opens to it', [`${SP}system-dust.ts`, 'const LEAST = { out: 0, within: 0.85 };', 'const LEAST = { out: 0, within: 0 };']],
+  17: ['rolled in at empty places among the suns one never ends at a sun without light, nor stands still', ['cyclical/road.ts', 'sun.light * (1 - sun.dust) < UNSEEN', 'false', "|| (nearly('way') && visit.spot !== undefined && visit.heart === undefined)", '']],
+  18: ['the galaxy\'s heart is no mist: with one\'s back to it, inside its halo, nothing of it is in the sky', [`${SP}sky-band.ts`, 'const seen = (a[i] - ar) * through;', 'const seen = a[i] * through;', 'r[n] += (a[i] - ar) * through;', 'r[n] += a[i] * through;']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -222,7 +224,7 @@ function one(c, planted) {
         for (let y = -13; y <= 13; y += 1) for (let x = -13; x <= 13; x += 1) a += most(T.pixels[Math.round(p.y + y) * T.w + Math.round(p.x + x)] ?? 0); suns.push(a / 729);
       }
       const dark = Math.min(...lights) / Math.min(lights[0], lights[lights.length - 1]), sun = Math.min(...suns.map((v, i) => v / Math.max(...suns.slice(0, i + 1))));
-      good = good && dark > 0.7 && sun > 0.7 && before > 0.25;
+      good = good && dark >= 0.895 && sun > 0.7 && before > 0.25;
       told.push(`${which}: ${lights.map((v) => v.toFixed(0)).join(' ')} (darkest ${dark.toFixed(2)}); its sun ${suns.map((v) => v.toFixed(0)).join(' ')} (${sun.toFixed(2)}); of the band ${before.toFixed(2)} there before the gulf`);
     }
     say(good, told.join('; '));
@@ -239,6 +241,31 @@ function one(c, planted) {
       if (clear !== null) { others += 1; if (roll(g.lastX[clear], g.lastY[clear]) !== who.sun) went += 1; }
     }
     say(asked > 1 && away === 0 && others > 2 && went > others * 0.6, `with another sun close by, carried off ${away} of ${asked} times; pointing right at another, gone to it ${went} of ${others} times`);
+  }
+  if (c === '17') {
+    const told = []; let bad = 0;
+    for (const which of ['middle', 'old']) {
+      let T = null;
+      for (let ride = 0; ride < 6; ride += 1) {
+        // (Once out of its galaxy an engine stays out: a new one then.)
+        if (T === null || T.state.rung !== 'galaxy') T = stand(which, small);
+        const { g, who } = T, Sn = T.K.at('starfieldplus/sun-now');
+        T.atSun(who.sun); T.point({ x: 150, y: 81 }); for (let n = 0; n < 60 && g.visit.zoom < Math.min(9000, T.St.zoomMost(g, g.visit, T.gv()) * 0.45); n += 1) { T.act('wheel-out'); T.go(4, 4); }
+        g.visit.yaw += ride * 1.05; T.go(30, 30); T.point({ x: 60 + ride * 40, y: 40 + (ride % 3) * 40 });
+        for (let n = 0, last = 0, same = 0; n < 80 && g.visit.planet < 0 && same < 4 && (g.visit.spot !== undefined || g.visit.zoom >= 1.2); n += 1) { T.act('wheel-in'); T.go(40, 40); if (T.state.rung !== 'galaxy') break; same = g.visit.zoom === last ? same + 1 : 0; last = g.visit.zoom; }
+        // (Pointed at another galaxy in the sky: it is gone to, and this one left.)
+        if (T.state.rung !== 'galaxy') { told.push(`${which} away`); continue; }
+        const v = g.visit, sun = Sn.sunHere(g, v.system), still = v.spot !== undefined, dark = sun !== null && sun.light * (1 - sun.dust) < 0.05;
+        if (still || dark) bad += 1; told.push(`${which} ${v.system}${still ? ' STANDS STILL' : dark ? ' DARK' : ''}`);
+      }
+    }
+    say(bad === 0 && told.filter((w) => !w.endsWith('away')).length > 8, `${bad} of ${told.length} rides: ${told.join(', ')}`);
+  }
+  if (c === '18') {
+    const T = stand('old', small), B = T.K.at('starfieldplus/sky-band'), M = T.K.at('starfieldplus/band-make'), Du = T.K.at('starfieldplus/system-dust'), He = T.K.at('starfieldplus/hearth'), U = T.K.at('starfieldplus/universe'), E = T.K.palette;
+    const heart = He.heartTable(He.inksAt((name) => E[name], 1), 'disc'), many = 6 * M.SIDE * M.SIDE, sky = { veil: new Float32Array(many).fill(1) }, camera = U.newCamera(); camera.focal = 330; camera.x = 0.19; camera.y = -0.06; const light = {};
+    for (const [name, yaw] of [['to it', -Math.PI / 2], ['away', Math.PI / 2]]) { camera.yaw = yaw; camera.pitch = 0; U.aimCamera(camera); const sheet = Du.faintSheet(null, 600, 324, 8); B.heartInto(sheet, sky, heart, camera, 1, 600, 324, 0.42); light[name] = Math.max(...sheet.r); }
+    say(light['to it'] > 40 && light.away < 1, `its light at the most (of 255): ${light['to it'].toFixed(0)} toward it, ${light.away.toFixed(0)} with one's back to it`);
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;

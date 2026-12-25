@@ -12,7 +12,7 @@ import type { Camera } from './universe';
 /** How much of the band is there in the picture drawn last: so much less of the galaxy's old body is drawn (the same suns, twice). */
 export const bandNow = { share: 0, /** ...and how far one is over the seam: from the galaxy's own drawing (0) into its night sky (1). */ seam: 0, /** The sun that is the one light ahead, before any is one's own by nearness; and how much it is that. */ goal: -1, lit: 0 };
 /** THE SEAM: so far from the sun one goes to (in the galaxy's radii) its sky begins to come, and so near it is whole: some five rolls, over which the galaxy's own drawing goes. (Till then there were four dark rolls.) */
-const SEAM = { from: 0.17, whole: 0.05 };
+const SEAM = { from: 0.21, whole: 0.065 };
 /** ...how far over it one is, `off` radii from that sun: evenly by the roll. */
 export const seamAt = (off: number): number => smooth(0, 1, Math.log(SEAM.from / Math.max(1e-6, off)) / Math.log(SEAM.from / SEAM.whole));
 /** It comes in, and goes over into the next sun's, in so many pictures. */
@@ -190,6 +190,8 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
   if (share <= 0) return;
   const { tile, across, down, r, g, b } = sheet, F = heart.flat, a = heart.a, by = (share * 255) / BYTE, steps = HEARTS / Math.sqrt(heart.reach), { veil } = sky;
   const ox = camera.x / unit, oy = (camera.y / unit) * F, oz = camera.z / unit, far2 = ox * ox + oy * oy + oz * oz, reach2 = heart.reach * heart.reach;
+  // (One stands in its halo: so much of it comes from every side, and lay as a flat brown mist over the whole sky. What is all round is none of the heart.)
+  const all = far2 >= reach2 ? -1 : Math.min(HEARTS - 1, (Math.sqrt(Math.sqrt(far2)) * steps) | 0) * 3, ar = all < 0 ? 0 : a[all], ag = all < 0 ? 0 : a[all + 1], ab = all < 0 ? 0 : a[all + 2];
   for (let ty = 0, n = 0; ty < down; ty += 1) {
     const up = (h / 2 - ty * tile) / camera.focal;
     for (let tx = 0; tx < across; tx += 1, n += 1) {
@@ -203,18 +205,18 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
       const { at, du, dv } = ofTable;
       let through = by * ((veil[at] * (1 - du) + veil[at + 1] * du) * (1 - dv) + (veil[at + SIDE] * (1 - du) + veil[at + SIDE + 1] * du) * dv);
       // (So faint a light is none to an eye: or its last brown lay over half the sky, with an edge.)
-      const seen = a[i] * through;
+      const seen = (a[i] - ar) * through;
       if (seen <= DIM_HEART) continue;
-      through *= 1 - DIM_HEART / seen;
-      r[n] += a[i] * through;
-      g[n] += a[i + 1] * through;
+      through *= (1 - DIM_HEART / seen) ** 1.3;
+      r[n] += (a[i] - ar) * through;
+      g[n] += Math.max(0, a[i + 1] - ag) * through;
       // (A little less blue: so dim, its white was teal beside its gold.)
-      b[n] += a[i + 2] * through * 0.8;
+      b[n] += Math.max(0, a[i + 2] - ab) * through * 0.8;
       sheet.any = true;
     }
   }
 }
-const DIM_HEART = 14;
+const DIM_HEART = 10;
 /** ...and its crowd: so many suns for good, thickest at the middle (they carry a heart's light; the glow between them is only what is too small to tell apart). In the galaxy's one, five numbers each. */
 const CROWD = 7000;
 /** A sun's own numbers, the same everywhere: 0 to 1. */

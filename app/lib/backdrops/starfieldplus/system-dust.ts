@@ -216,6 +216,8 @@ const LOW = 2;
 export const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
 const PLAIN = { out: 3.2, within: 3.2 };
+/** How much brighter the thickest is than by that, from outside. */
+const THICK = 1.4;
 /** (In the dust itself an eye never opens so far: its sun is always near.) */
 const DARK = { out: 60, within: 20 };
 /** The faintest light an eye sees, in those steps: under it the sky is black. Within there is a little dust whichever way one looks, and it was a brown haze over everything in place of a band. */
@@ -357,7 +359,8 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       if (lit > most) most = lit;
       if (lit <= faintest) continue;
       told += lit - faintest;
-      red[n] = (lit - faintest) * bright;
+      // (From outside the thick of it toward its sun stands out from the thin: by its logarithm alone the lanes were flat bands of one brown.)
+      red[n] = (lit - faintest) * bright * (1 + outside * (THICK * Math.min(1, lit / PLAIN.out) ** 0.8 - 1));
     }
   }
   // (In the dark between the lanes the eye opens to what little there is; not farther than an eye can. By the light that comes, not by what is seen of it: or once all was under the faintest it stayed shut.)
