@@ -117,6 +117,32 @@ function fallsTo(X: number): number {
   const k = v | 0;
   return falls[k] + (falls[k + 1] - falls[k]) * (v - k);
 }
+/**
+ * Which copies can fall into the picture at all, `mx` and `my` cells round it counted in: of the first, the second and the third width of the map from `COPIES.from`, four numbers each: from how far off to
+ * how far, and from how far across to how far (none: from more than to). A little more than need be, never less: what it leaves out would have been found off the picture one by one.
+ */
+const COPIES_IN = new Float64Array(12);
+function copiesIn(now: Now, w: number, h: number, mx: number, my: number): Float64Array {
+  const [r0, r1] = [(-mx - now.at) / now.s, (w + mx - now.at) / now.s];
+  for (let c = 0; c < 3; c += 1) {
+    // (`falls` is read in straight lines from step to step, and so what falls how far for how far off is least at one of the steps.)
+    let [from, to, least] = [Infinity, -Infinity, Infinity];
+    for (let k = Math.max(0, Math.floor(c * perStep) - 1); k <= Math.min(STEPS + 1, Math.ceil((c + 1) * perStep) + 1); k += 1) {
+      if (falls[Math.min(STEPS + 1, k + 1)] < r0 || falls[Math.max(0, k - 1)] > r1) continue;
+      const X = COPIES.from + k / perStep;
+      from = Math.min(from, X);
+      to = Math.max(to, X);
+      least = Math.min(least, falls[k] / X);
+    }
+    const o = c * 4;
+    COPIES_IN[o] = from - 2 / perStep;
+    COPIES_IN[o + 1] = to + 2 / perStep;
+    const sure = least > 1e-4 && now.down >= 0 && now.down <= h;
+    COPIES_IN[o + 2] = from > to ? 1 : sure ? ((-my - now.down) / (now.s * least)) * 1.001 - 0.001 : -Infinity;
+    COPIES_IN[o + 3] = from > to ? -1 : sure ? ((h + my - now.down) / (now.s * least)) * 1.001 + 0.001 : Infinity;
+  }
+  return COPIES_IN;
+}
 /** How many rows of copies the picture can show above and below: from how far a row up or down still falls into it. */
 function rowsOf(now: Now, h: number): number {
   let most = 0;
@@ -151,7 +177,7 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   const counted = dustBy({
     n: goo.n, part: dust.part, parts: dust.parts, rows, right: now.side === 1, w, h, x: gooX, y: gooY, falls,
     no: (into) => { for (let i = 0; i < goo.n; i += 1) into[i] = gooIn[i] === 1 && gooBy[i] === BY_HOLE ? 1 : 0; },
-    num: [now.s, now.at, now.down, now.shell, now.edge, now.wide, H, W, MASS.far - 0.5, COPIES.from, MASS.end, THINS, perStep, COPIES.up, COPIES.down],
+    num: [now.s, now.at, now.down, now.shell, now.edge, now.wide, H, W, MASS.far - 0.5, COPIES.from, MASS.end, THINS, perStep, COPIES.up, COPIES.down, 0, ...copiesIn(now, w, h, 0, 0)],
   }, sum);
   if (!counted) for (let i = dust.part; i < goo.n; i += dust.parts) {
     if (gooIn[i] === 1 && cycle.gooBy[i] === BY_HOLE) continue;
@@ -305,6 +331,8 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
   const nw = now.wide > 0 ? Math.max(0, nx1 - nx0) : 0;
   if (near.length < nw * h) [near, nearTmp] = [new Float32Array(nw * h), new Float32Array(nw * h)];
   else near.fill(0, 0, nw * h);
+  const at4 = copiesIn(now, w, h, 13, 4);
+  const [low, high] = [Math.min(at4[2], at4[6], at4[10]), Math.max(at4[3], at4[7], at4[11])];
   for (let i = 0; i < cycle.matter.n; i += 1) {
     if ((matterIn[i] === 1 && cycle.by[i] === BY_HOLE) || ask.one(i) || (falling !== null && falling[i] === 1)) continue;
     const far = massFar(side, matterX[i]);
@@ -312,10 +340,12 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     let ink = 0;
     for (let row = -rows; row <= rows; row += 1) {
       const Y = matterY[i] - H / 2 + row * H;
+      // (One in a meeting is drawn off its place.)
+      if (off === null && (Y < low || Y > high)) continue;
       let X = far + slide(Y);
       X -= Math.floor(X - COPIES.from);
-      for (; X <= MASS.end; X += 1) {
-        if (X <= shell) continue;
+      for (let o = 0; X <= MASS.end; X += 1, o += 4) {
+        if (X <= shell || (off === null && (X < at4[o] || X > at4[o + 1] || Y < at4[o + 2] || Y > at4[o + 3]))) continue;
         if (!lasts(X, i, row)) continue;
         const r = fallsTo(X);
         let x = r * s + at;

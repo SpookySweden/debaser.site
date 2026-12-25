@@ -9,7 +9,7 @@ typedef unsigned int U;
 #define CELLS (1 << 20)
 static float gx[GRAINS], gy[GRAINS], falls[2050], sum[CELLS];
 static unsigned char no[GRAINS];
-static F num[20];
+static F num[40];
 PUT("where") void *where(int k) { void *all[] = {gx, gy, falls, sum, no, num}; return all[k]; }
 static inline F soft(F v) { F u = v < 0 ? 0 : v > 1 ? 1 : v; return u * u * (3 - 2 * u); }
 static inline F luck(int a, int b, int c) {
@@ -21,21 +21,21 @@ static inline F luck(int a, int b, int c) {
 }
 PUT("dust") void dust(int n, int part, int parts, int rows, int right, int w, int h) {
   const F s = num[0], at = num[1], down = num[2], shell = num[3], edge = num[4], wide = num[5], H = num[6], W = num[7], far0 = num[8], from = num[9], end = num[10], thins = num[11], per = num[12], up = num[13], under = num[14];
-  /* The first and the last distance that falls into the picture, a step to spare each way. */
-  const F r0 = (0 - at) / s, r1 = (w - at) / s;
-  int a = 0, b = 2049;
-  while (a < 2049 && falls[a + 1] < r0) a += 1;
-  while (b > 0 && falls[b - 1] > r1) b -= 1;
-  const F lo = from + (a - 1) / per, hi = from + (b + 1) / per;
+  /* Which copies can fall into the picture at all (`copiesIn`): of the first, second and third width of the map, from how far off to how far, and how far across. */
+  const F *in = num + 16;
+  F least = in[2], most = in[3];
+  for (int k = 1; k < 3; k += 1) { if (in[k * 4 + 2] < least) least = in[k * 4 + 2]; if (in[k * 4 + 3] > most) most = in[k * 4 + 3]; }
   for (int i = part; i < n; i += parts) {
     if (no[i]) continue;
     const F far = far0 + (right ? (F)gx[i] : W - (F)gx[i]);
     for (int row = -rows; row <= rows; row += 1) {
       const F Y = gy[i] - H / 2 + row * H;
+      if (Y < least || Y > most) continue;
       F X = far + (Y > H / 2 ? under * (Y - H / 2) : Y < -H / 2 ? up * (Y + H / 2) : 0);
       X -= __builtin_floor(X - from);
-      for (; X <= end; X += 1) {
-        if (X < lo || X > hi || X <= shell) continue;
+      const F *one = in;
+      for (; X <= end; X += 1, one += 4) {
+        if ((X < one[0]) | (X > one[1]) | (Y < one[2]) | (Y > one[3]) | (X <= shell)) continue;
         const F v = (X - from) * per;
         const int k = (int)v;
         const F r = falls[k] + ((F)falls[k + 1] - falls[k]) * (v - k);

@@ -12,7 +12,7 @@ function roomNow(): Room | null {
     const kernel = new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(MASS_DUST), (c) => c.charCodeAt(0)))).exports as unknown as Kernel;
     const { buffer } = kernel.memory;
     const floats = (k: number, n: number): Float32Array => new Float32Array(buffer, kernel.where(k), n);
-    room = { dust: kernel.dust, x: floats(0, ROOM.grains), y: floats(1, ROOM.grains), falls: floats(2, 2050), sum: floats(3, ROOM.cells), no: new Uint8Array(buffer, kernel.where(4), ROOM.grains), num: new Float64Array(buffer, kernel.where(5), 20) };
+    room = { dust: kernel.dust, x: floats(0, ROOM.grains), y: floats(1, ROOM.grains), falls: floats(2, 2050), sum: floats(3, ROOM.cells), no: new Uint8Array(buffer, kernel.where(4), ROOM.grains), num: new Float64Array(buffer, kernel.where(5), 40) };
   } catch {
     // (No WebAssembly here: the plain way.)
     room = null;
