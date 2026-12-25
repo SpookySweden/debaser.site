@@ -6,9 +6,9 @@ import { CYCLICAL_SEED, H, hash, power, W, type Cycle, type HolePlaces } from '.
  * `W` by `H` by `D`) in its middle, number for number. Whoever leaves the box on one side comes in on the other: that the whole closes
  * on itself is a working assumption (`docs/cosmology.md`), and `SIDE` with `round` in `LATTICES` below is the one place that says it.
  *
- * Three lattices, one inside the other. `A` is the whole box; `B` lies about the block; `C` is the block. Each holds the waves of the one
- * before and its own finer ones. Inside the block all three have the block's own potential; it goes over into the free waves within
- * `SEAM` of it. A place is in map widths, as the site has it: the map is x 0 to 1, y 0 to 0.5 at depth z = 0.
+ * Two lattices, one inside the other. `A` is the whole box; `C` is the block. It holds the waves of `A` and its own finer ones. (Until 25 December a third lay
+ * between them, as fine as `A` is now: at the map's own growth a piece of cloth goes about two of its old squares, and what is as small as that it hadn't got: crumbs, and no threads.)
+ * Inside the block both have the block's own potential; it goes over into the free waves within `SEAM` of it. A place is in map widths, as the site has it: the map is x 0 to 1, y 0 to 0.5 at depth z = 0.
  */
 
 /** The box, in map widths. (At 4 and at 3 the shape has so many hollows that it is a busy haze: looked at, 24 December.) */
@@ -19,12 +19,14 @@ export const MIDDLE = [W / 2, H / 2, 0] as const;
 export const SEAM = 0.07;
 
 /** `cell`: map widths to a square. `from`: where its first square is. `reach`: the farthest a dot may go, in squares (`web-hull.ts`; the claims look that none comes near it). `edge`: how far inside its faces it hands over to the coarser one. */
-export type Lattice = { name: 'A' | 'B' | 'C'; dim: readonly [number, number, number]; cell: number; from: readonly [number, number, number]; round: boolean; reach: number; edge: number };
-export const LATTICES: readonly [Lattice, Lattice, Lattice] = [
-  { name: 'A', dim: [128, 128, 128], cell: SIDE / 128, from: [MIDDLE[0] - SIDE / 2, MIDDLE[1] - SIDE / 2, MIDDLE[2] - SIDE / 2], round: true, reach: 30, edge: 0 },
-  { name: 'B', dim: [256, 128, 128], cell: 1 / 128, from: [MIDDLE[0] - 1, MIDDLE[1] - 0.5, MIDDLE[2] - 0.5], round: false, reach: 44, edge: 0.13 },
+export type Lattice = { name: 'A' | 'C'; dim: readonly [number, number, number]; cell: number; from: readonly [number, number, number]; round: boolean; reach: number; edge: number };
+export const LATTICES: readonly [Lattice, Lattice] = [
+  { name: 'A', dim: [256, 256, 256], cell: SIDE / 256, from: [MIDDLE[0] - SIDE / 2, MIDDLE[1] - SIDE / 2, MIDDLE[2] - SIDE / 2], round: true, reach: 60, edge: 0 },
   { name: 'C', dim: [256, 128, 128], cell: 1 / 256, from: [0, 0, -D / 2], round: true, reach: 72, edge: 0.05 },
 ];
+/** The squares the box's longest waves are dealt on; and the part of `A` about the block where its finer ones are bent to the block's (`edge`: squares inside its faces where that has died away). */
+const LONG = { dim: [128, 128, 128], cell: SIDE / 128 } as const;
+const NEAR = { dim: [256, 128, 128], from: [MIDDLE[0] - 1, MIDDLE[1] - 0.5, MIDDLE[2] - 0.5], edge: 12 } as const;
 export const sizeOf = ({ dim }: Lattice): number => dim[0] * dim[1] * dim[2];
 
 /** How strong the site's own blocks have each wave against the bare law `power(k) / k`, two steps to a doubling from one wave a map on (counted over cycles 456 to 463, `Temp/WEB-DEPTH/spectrum.cjs`); the block is calm below a fiftieth of a map, the law goes on. */
@@ -125,7 +127,7 @@ export function ownAt(x: number, y: number, z: number): number {
 }
 
 /** The potentials: for a growth of 1, in map widths² (their slope is the push). */
-export type Ripples = { n: number; u: number; amp: number; at: readonly [Float32Array, Float32Array, Float32Array] };
+export type Ripples = { n: number; u: number; amp: number; at: readonly [Float32Array, Float32Array] };
 
 const BLOCK_SIZE = [W, H, D] as const;
 const BOX_SIZE = [SIDE, SIDE, SIDE] as const;
@@ -252,43 +254,9 @@ function halved(re: Float64Array, im: Float64Array, dim: readonly [number, numbe
   return a;
 }
 
-/** A lattice's weights read four times as fine along each way, smoothly (cubic B-splines; the waves come divided by what these take away). */
-function finer(c: Float64Array, inner: Lattice): Float64Array {
-  const { dim, cell, from } = LATTICES[0];
-  const by = Math.round(cell / inner.cell);
-  const spline = (t: number): number[] => [(1 - t) * (1 - t) * (1 - t), 3 * t * t * t - 6 * t * t + 4, 3 * (1 - t) * (1 - t) * (1 - t) - 6 * (1 - t) * (1 - t) + 4, t * t * t].map((v) => v / 6);
-  const weights = Array.from({ length: by }, (_, i) => spline(i / by));
-  const wrap = (v: number, m: number): number => ((v % m) + m) % m;
-  const first = [0, 1, 2].map((q) => Math.round((inner.from[q] - from[q]) / inner.cell));
-  let now = c;
-  let shape: [number, number, number] = [dim[0], dim[1], dim[2]];
-  // (Depth first, so that the long rows are done last.)
-  for (const q of [2, 1, 0]) {
-    const next: [number, number, number] = [shape[0], shape[1], shape[2]];
-    next[q] = inner.dim[q];
-    const out = new Float64Array(next[0] * next[1] * next[2]);
-    const step = q === 0 ? 1 : q === 1 ? shape[0] : shape[0] * shape[1];
-    const [inside, outside] = q === 0 ? [1, next[1] * next[2]] : q === 1 ? [next[0], next[2]] : [next[0] * next[1], 1];
-    for (let o = 0; o < outside; o += 1) {
-      for (let i = 0; i < next[q]; i += 1) {
-        const at = first[q] + i;
-        const k = Math.floor(at / by);
-        const w = weights[wrap(at, by)];
-        const base = o * step * shape[q];
-        const [a, b, d, e] = [k - 1, k, k + 1, k + 2].map((v) => base + wrap(v, shape[q]) * step);
-        const to = (o * next[q] + i) * inside;
-        for (let j = 0; j < inside; j += 1) out[to + j] = now[a + j] * w[0] + now[b + j] * w[1] + now[d + j] * w[2] + now[e + j] * w[3];
-      }
-    }
-    now = out;
-    shape = next;
-  }
-  return now;
-}
-
-/** `free`: the claims' planted fault, the free waves let into the block. */
-export function makeRipples(cycle: Cycle & HolePlaces, { free = false } = {}): Ripples {
-  const [A, B, C] = LATTICES;
+/** `free`: the claims' planted fault, the free waves let into the block. `alone`: the block's own only (`at[1]`; `at[0]` is empty), for whoever stays within it (`under-hairs.ts`): a small part of the work. */
+export function makeRipples(cycle: Cycle & HolePlaces, { free = false, alone = false } = {}): Ripples {
+  const [A, C] = LATTICES;
   const { u, n } = cycle;
   const seed = (k: number): number => hash(CYCLICAL_SEED, 47, u, n, k);
   const block = blockWaves(cycle);
@@ -297,108 +265,91 @@ export function makeRipples(cycle: Cycle & HolePlaces, { free = false } = {}): R
   const c3 = [C.dim[0], C.dim[1], C.dim[2]] as [number, number, number];
   const [cr, ci] = into(block.re, block.im, block.dim, c3, BLOCK_SIZE, () => 1);
   deal(cr, ci, c3, BLOCK_SIZE, seed(3), (k2) => (1 - heldByBlock(k2)) * heldBy(k2, C.cell), Math.PI / C.cell);
-  // The same as B and A can hold them, on the block's own grid, whose squares are B's.
+  // (The block's grid begins at depth 0, the lattice at the block's back face, half the block before it.)
+  const ownBlock = (): Float32Array => {
+    const c = new Float32Array(cr.length);
+    const back = cr.length / 2;
+    for (let i = 0; i < cr.length; i += 1) c[i] = cr[(i + back) % cr.length];
+    return c;
+  };
+  if (alone) {
+    fft3(cr, ci, ...c3, true);
+    return { n, u, amp: block.amp, at: [new Float32Array(0), ownBlock()] };
+  }
+  // The same as A can hold them, on the block's own grid, whose squares are A's.
   const whole = { re: Float64Array.from(cr), im: Float64Array.from(ci) };
-  const [hr, hi] = into(cr, ci, c3, block.dim, BLOCK_SIZE, (k2) => Math.sqrt(heldBy(k2, B.cell)));
-  const [lr, li] = into(cr, ci, c3, block.dim, BLOCK_SIZE, (k2) => Math.sqrt(heldBy(k2, A.cell)));
+  const [hr, hi] = into(cr, ci, c3, block.dim, BLOCK_SIZE, (k2) => Math.sqrt(heldBy(k2, A.cell)));
   fft3(cr, ci, ...c3, true);
   fft3(hr, hi, ...block.dim, true);
-  fft3(lr, li, ...block.dim, true);
-  // (The block's grid begins at depth 0, the lattice at the block's back face, half the block before it.)
-  const c = new Float32Array(cr.length);
-  const back = cr.length / 2;
-  for (let i = 0; i < cr.length; i += 1) c[i] = cr[(i + back) % cr.length];
+  const c = ownBlock();
   const wrap = (v: number, m: number): number => ((v % m) + m) % m;
   /** The square of the block's grid at a place of the box. */
   const inBlock = (X: number, Y: number, Z: number): number => (wrap(Math.round(Z * B_IN), block.dim[2]) * block.dim[1] + wrap(Math.round(Y * B_IN), block.dim[1])) * block.dim[0] + wrap(Math.round(X * B_IN), block.dim[0]);
   const B_IN = block.dim[0] / W;
 
-  // A: the free waves, their longest bent to the block's.
-  const a3 = [A.dim[0], A.dim[1], A.dim[2]] as [number, number, number];
-  const count = sizeOf(A);
-  const ar = new Float64Array(count);
-  const ai = new Float64Array(count);
-  deal(ar, ai, a3, BOX_SIZE, seed(1), (k2) => heldBy(k2, A.cell), Math.PI / A.cell);
+  // A: the free waves. The longest first, on half as many squares each way, bent to the block's.
+  const l3 = [LONG.dim[0], LONG.dim[1], LONG.dim[2]] as [number, number, number];
+  const lr = new Float64Array(l3[0] * l3[1] * l3[2]);
+  const li = new Float64Array(lr.length);
+  deal(lr, li, l3, BOX_SIZE, seed(1), (k2) => heldBy(k2, LONG.cell), Math.PI / LONG.cell);
   // (Its real part alone is the field: made one here, so that the bend, which is real, adds up.)
-  fft3(ar, ai, ...a3, true);
-  ai.fill(0);
-  fft3(ar, ai, ...a3, false);
-  const aHalf = [A.dim[0] / 2, A.dim[1] / 2, A.dim[2] / 2] as const;
+  fft3(lr, li, ...l3, true);
+  li.fill(0);
+  fft3(lr, li, ...l3, false);
   if (!free) {
-    const have = halved(ar, ai, a3, BOX_SIZE);
-    const [wr, wi] = into(whole.re, whole.im, c3, block.dim, BLOCK_SIZE, () => 1);
-    const gap = blockOn({ re: wr, im: wi, dim: block.dim }, aHalf, A.cell * 2, A.from, (k2) => Math.sqrt(heldBy(k2, A.cell)) * (k2 < (Math.PI / A.cell / 2) * (Math.PI / A.cell / 2) ? 1 : 0));
+    const half = [l3[0] / 2, l3[1] / 2, l3[2] / 2] as const;
+    const have = halved(lr, li, l3, BOX_SIZE);
+    const gap = blockOn({ re: Float64Array.from(whole.re), im: whole.im, dim: c3 }, half, LONG.cell * 2, A.from, (k2) => Math.sqrt(heldBy(k2, LONG.cell)) * (k2 < (Math.PI / LONG.cell / 2) * (Math.PI / LONG.cell / 2) ? 1 : 0));
     for (let i = 0; i < gap.length; i += 1) gap[i] -= have[i];
-    const [r, m] = agree(gap, aHalf, BOX_SIZE, (k2) => strengthOf(Math.sqrt(k2)) * heldBy(k2, A.cell));
-    const [pr, pi] = into(r, m, aHalf, a3, BOX_SIZE, () => 1);
-    for (let i = 0; i < count; i += 1) {
-      ar[i] += pr[i];
-      ai[i] += pi[i];
+    const [r, m] = agree(gap, half, BOX_SIZE, (k2) => strengthOf(Math.sqrt(k2)) * heldBy(k2, LONG.cell));
+    const [pr, pi] = into(r, m, half, l3, BOX_SIZE, () => 1);
+    for (let i = 0; i < lr.length; i += 1) {
+      lr[i] += pr[i];
+      li[i] += pi[i];
     }
   }
-  // (Divided by what reading between the squares takes away, `finer`.)
-  const K = wavesOf(A.dim[0], SIDE).map((k) => (2 + Math.cos(k * A.cell)) / 3);
-  for (let z = 0, i = 0; z < a3[2]; z += 1) for (let y = 0; y < a3[1]; y += 1) for (let x = 0; x < a3[0]; x += 1, i += 1) {
-    const g = 1 / (K[x] * K[y] * K[z]);
-    ar[i] *= g;
-    ai[i] *= g;
-  }
+  // Then the finer ones, which only A's own squares hold, over all of the box.
+  const a3 = [A.dim[0], A.dim[1], A.dim[2]] as [number, number, number];
+  const [ar, ai] = into(lr, li, l3, a3, BOX_SIZE, () => 1);
+  deal(ar, ai, a3, BOX_SIZE, seed(9), (k2) => heldBy(k2, A.cell) - heldBy(k2, LONG.cell), Math.PI / A.cell);
   fft3(ar, ai, ...a3, true);
-
-  // B: A's, read finer, and its own.
-  const b3 = [B.dim[0], B.dim[1], B.dim[2]] as [number, number, number];
-  const bSize = [B.dim[0] * B.cell, B.dim[1] * B.cell, B.dim[2] * B.cell] as const;
-  const wide = finer(ar, B);
-  const br = new Float64Array(sizeOf(B));
-  const bi = new Float64Array(sizeOf(B));
-  deal(br, bi, b3, bSize, seed(2), (k2) => heldBy(k2, B.cell) - heldBy(k2, A.cell), Math.PI / B.cell);
-  fft3(br, bi, ...b3, true);
   if (!free) {
-    // (What A's waves leave over, made up by B's own in the same way, on half its squares.)
-    bi.fill(0);
-    const own = Float64Array.from(br);
-    fft3(own, bi, ...b3, false);
-    const bHalf = [B.dim[0] / 2, B.dim[1] / 2, B.dim[2] / 2] as const;
-    const have = halved(own, bi, b3, bSize);
-    const gap = blockOn({ re: Float64Array.from(whole.re), im: whole.im, dim: c3 }, bHalf, B.cell * 2, B.from, (k2) => Math.sqrt(heldBy(k2, B.cell)) * (k2 < (Math.PI / B.cell / 2) * (Math.PI / B.cell / 2) ? 1 : 0));
+    // (What all of them leave over is made up by the finer ones in the same way, on half the squares and near the block alone: they are short, and what is asked of them there is not felt far off.)
+    const b3 = [NEAR.dim[0], NEAR.dim[1], NEAR.dim[2]] as [number, number, number];
+    const first = [0, 1, 2].map((q) => Math.round((NEAR.from[q] - A.from[q]) / A.cell));
+    const inA = (x: number, y: number, z: number): number => ((z + first[2]) * a3[1] + y + first[1]) * a3[0] + x + first[0];
+    const size = [b3[0] * A.cell, b3[1] * A.cell, b3[2] * A.cell] as const;
+    const half = [b3[0] / 2, b3[1] / 2, b3[2] / 2] as const;
+    const gap = blockOn({ re: Float64Array.from(whole.re), im: whole.im, dim: c3 }, half, A.cell * 2, NEAR.from, (k2) => Math.sqrt(heldBy(k2, A.cell)) * (k2 < (Math.PI / A.cell / 2) * (Math.PI / A.cell / 2) ? 1 : 0));
     let [level, all] = [0, 0];
-    for (let z = 0, i = 0; z < bHalf[2]; z += 1) for (let y = 0; y < bHalf[1]; y += 1) for (let x = 0; x < bHalf[0]; x += 1, i += 1) {
+    for (let z = 0, i = 0; z < half[2]; z += 1) for (let y = 0; y < half[1]; y += 1) for (let x = 0; x < half[0]; x += 1, i += 1) {
       if (gap[i] !== gap[i]) continue;
-      gap[i] -= have[i] + wide[((z * 2 * b3[1]) + y * 2) * b3[0] + x * 2];
+      gap[i] -= ar[inA(x * 2, y * 2, z * 2)];
       level += gap[i];
       all += 1;
     }
     for (let i = 0; i < gap.length; i += 1) gap[i] -= level / all;
-    const [r, m] = agree(gap, bHalf, bSize, (k2) => strengthOf(Math.sqrt(k2)) * Math.max(0, heldBy(k2, B.cell) - heldBy(k2, A.cell)));
-    const [pr, pi] = into(r, m, bHalf, b3, bSize, () => 1);
+    const [r, m] = agree(gap, half, size, (k2) => strengthOf(Math.sqrt(k2)) * Math.max(0, heldBy(k2, A.cell) - heldBy(k2, LONG.cell)));
+    const [pr, pi] = into(r, m, half, b3, size, () => 1);
     fft3(pr, pi, ...b3, true);
-    for (let i = 0; i < br.length; i += 1) br[i] += pr[i];
+    for (let z = 0, i = 0; z < b3[2]; z += 1) for (let y = 0; y < b3[1]; y += 1) for (let x = 0; x < b3[0]; x += 1, i += 1) ar[inA(x, y, z)] += pr[i] * ease(Math.min(x, b3[0] - x, y, b3[1] - y, z, b3[2] - z) / NEAR.edge);
   }
 
-  // The block's own laid over the free ones, in both; its level is brought to theirs (a potential's level means nothing).
-  const plain = finer(ar, { ...A, name: 'B' });
-  const levels = (own: Float64Array, freeAt: (i: number) => number, l: Lattice): number => {
-    let [sum, all] = [0, 0];
-    for (let z = 0, i = 0; z < l.dim[2]; z += 1) for (let y = 0; y < l.dim[1]; y += 1) for (let x = 0; x < l.dim[0]; x += 1, i += 1) {
-      const [X, Y, Z] = [l.from[0] + x * l.cell, l.from[1] + y * l.cell, l.from[2] + z * l.cell];
-      const w = ownAt(X, Y, Z);
-      if (w <= 0 || w >= 1) continue;
-      sum += w * (freeAt(i) - own[inBlock(X, Y, Z)]);
-      all += w;
-    }
-    return sum / all;
-  };
-  const laid = (own: Float64Array, freeAt: (i: number) => number, l: Lattice): Float32Array => {
-    const level = levels(own, freeAt, l);
-    const out = new Float32Array(sizeOf(l));
-    for (let z = 0, i = 0; z < l.dim[2]; z += 1) for (let y = 0; y < l.dim[1]; y += 1) for (let x = 0; x < l.dim[0]; x += 1, i += 1) {
-      const [X, Y, Z] = [l.from[0] + x * l.cell, l.from[1] + y * l.cell, l.from[2] + z * l.cell];
-      const w = free ? 0 : ownAt(X, Y, Z);
-      out[i] = w === 0 ? freeAt(i) : w * (own[inBlock(X, Y, Z)] + level) + (1 - w) * freeAt(i);
-    }
-    return out;
-  };
-  const a = laid(lr, (i) => plain[i], A);
-  const b = laid(hr, (i) => wide[i] + br[i], B);
-  return { n, u, amp: block.amp, at: [a, b, c] };
+  // The block's own laid over the free ones; its level is brought to theirs (a potential's level means nothing).
+  const placeOf = (q: 0 | 1 | 2, i: number): number => A.from[q] + i * A.cell;
+  let [sum, all] = [0, 0];
+  for (let z = 0, i = 0; z < a3[2]; z += 1) for (let y = 0; y < a3[1]; y += 1) for (let x = 0; x < a3[0]; x += 1, i += 1) {
+    const [X, Y, Z] = [placeOf(0, x), placeOf(1, y), placeOf(2, z)];
+    const w = ownAt(X, Y, Z);
+    if (w <= 0 || w >= 1) continue;
+    sum += w * (ar[i] - hr[inBlock(X, Y, Z)]);
+    all += w;
+  }
+  const a = new Float32Array(sizeOf(A));
+  for (let z = 0, i = 0; z < a3[2]; z += 1) for (let y = 0; y < a3[1]; y += 1) for (let x = 0; x < a3[0]; x += 1, i += 1) {
+    const [X, Y, Z] = [placeOf(0, x), placeOf(1, y), placeOf(2, z)];
+    const w = free ? 0 : ownAt(X, Y, Z);
+    a[i] = w === 0 ? ar[i] : w * (hr[inBlock(X, Y, Z)] + sum / all) + (1 - w) * ar[i];
+  }
+  return { n, u, amp: block.amp, at: [a, c] };
 }

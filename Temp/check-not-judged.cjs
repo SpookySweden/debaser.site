@@ -8,6 +8,8 @@
  * (`node Temp/check-not-judged.cjs <dir with run-checks.cjs and check-build-trace.cjs>`), which is how the old ones were
  * shown to fail it.
  *
+ * And (2026-12-25): a check whose own code breaks says TESTED NOTHING, or after how many claims, and one that skips everything is not counted as passed.
+ *
  * Steps: none to compile.
  */
 const assert = require('node:assert/strict');
@@ -89,7 +91,34 @@ try {
   r = runChecks(project({ extra: { 'check-zz-marked.cjs': "console.log('NOT JUDGED: stale build: pretend');\nprocess.exit(3);\n" } }), 'check-zz', true);
   assert.ok(r.code === 1 && /failed: check-zz-marked\.cjs/.test(r.last), `the runner itself counts a "not judged" as failed right after a build (${said(r)})`);
 
-  console.log('ok: a stale build is "not judged" (named, never passed) in a plain run, a failure right after a build; faults still fail; exit 3 needs its own line (11 cases)');
+  const one = (text, name = 'check-zz-one.cjs') => runChecks(project({ extra: { [name]: text } }), 'check-zz', false);
+  r = one("console.log('  knots: 3');\nconst S = {};\nS.gone();\n");
+  assert.ok(r.code === 1 && /^FAIL check-zz-one\.cjs +TESTED NOTHING: .*TypeError: S\.gone is not a function/m.test(r.out) && r.last === '0/1 checks passed; 1 CRASHED, no red claim: check-zz-one.cjs (TESTED NOTHING); failed: check-zz-one.cjs', `a crash before any claim says TESTED NOTHING (${said(r)})`);
+
+  r = one("console.log('ok   1. first');\nconsole.log('ok   2. second');\nnull.x;\n");
+  assert.ok(r.code === 1 && /CRASHED after 2 claims: TypeError/.test(r.out) && !/TESTED NOTHING/.test(r.out), `a crash after two claims says so (${said(r)})`);
+
+  r = one("require('./no-such-file.cjs');\n");
+  assert.ok(r.code === 1 && /TESTED NOTHING: .*Cannot find module/.test(r.out), `a missing module is a crash (${said(r)})`);
+
+  r = one("require('node:assert').ok(false, 'the hole is TypeError: round');\n");
+  assert.ok(r.code === 1 && r.last === '0/1 checks passed; failed: check-zz-one.cjs' && !/CRASHED|TESTED NOTHING/.test(r.out), `a claim gone red is no crash (${said(r)})`);
+
+  r = one("throw new Error('4 of 9 are wrong');\n");
+  assert.ok(r.code === 1 && !/CRASHED|TESTED NOTHING/.test(r.out), `a plain Error is a check's own red (${said(r)})`);
+
+  for (const words of ['skip  no .env.test: the live probe needs two accounts', 'SKIP check-zz-one: Windows only', 'check-zz-one: skipped (no password)', 'no project here - the site runs on the mock stores, so there is nothing to check.']) {
+    r = one(`console.log(${JSON.stringify(words)});\n`);
+    assert.ok(r.code === 0 && /^skip check-zz-one\.cjs/m.test(r.out) && r.last === '0/1 checks passed; 1 skipped everything: check-zz-one.cjs', `"${words}" is skipped, not passed (${said(r)})`);
+  }
+
+  r = one("console.log('skip  the live part: no keys');\nconsole.log('ok   1. the rest holds');\n");
+  assert.ok(r.code === 0 && r.last === '1/1 checks passed' && /^ok /m.test(r.out), `one that skips a part and tests the rest is passed (${said(r)})`);
+
+  r = one("console.log('');\nconsole.log('the list holds');\n");
+  assert.ok(r.code === 0 && /^ok +check-zz-one\.cjs +the list holds/m.test(r.out), `an empty first line hides nothing (${said(r)})`);
+
+  console.log('ok: a stale build is "not judged" (named, never passed) in a plain run, a failure right after a build; faults still fail; exit 3 needs its own line; a crash is no red claim and says TESTED NOTHING, one that skips everything is not passed (22 cases)');
 } finally {
   fs.rmSync(base, { recursive: true, force: true });
 }

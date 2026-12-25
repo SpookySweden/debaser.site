@@ -110,6 +110,8 @@ const imageS = new Float32Array(IMAGES + 2);
 const imageA = new Float64Array(IMAGES + 2);
 const twinC = new Float32Array(IMAGES + 2);
 const twinS = new Float32Array(IMAGES + 2);
+/** (For the kernel of what is round it: `around-quick.ts`.) */
+export const BENT = { imageA, imageC, imageS, twinC, twinS };
 
 /** The hole bending the sky this frame: the way to it, how far off it is (world units, and its own radii), and its dark edge. */
 export type Grand = {

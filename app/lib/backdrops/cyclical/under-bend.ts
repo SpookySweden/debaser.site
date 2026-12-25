@@ -78,6 +78,13 @@ export function bent(levels: readonly Level[], p: Float64Array | Float32Array | 
   for (let k = 0; k < levels.length; k += 1) bentBy(levels[k], p, o);
 }
 
+/** THE BEND'S DOOR, for whoever else lays the web on the map: a place of the web and a depth in (1: the whole map's level alone; 2 to 5: with those of the patches there), how far cloth is moved there out. */
+export function shiftAt(levels: readonly Level[], place: V3, depth = levels.length): V3 {
+  const p = [place[0], place[1], place[2]];
+  for (let k = 0; k < Math.min(depth, levels.length); k += 1) bentBy(levels[k], p);
+  return [p[0] - place[0], p[1] - place[1], p[2] - place[2]];
+}
+
 /** A list run together with a bell `s` nodes wide, along both ways of the net. */
 function soft(list: Float64Array, nx: number, ny: number, s: number, round: boolean): Float64Array {
   const r = Math.ceil(2.6 * s);
@@ -288,9 +295,9 @@ export function leastOf({ at }: Lies, share: number): number {
 
 /**
  * One level made: `lies` is the cloth as the coarser levels have bent it already; `width`: how wide the depth's own picture is. Hands the level, and for each seeker its thread's place as it lies
- * then (three each; NaN where it found none).
+ * then (three each; NaN where it found none). `alone`: no finer level follows (`out-bend.ts`): its own rounds, and how much of `BEND.steep` it may take.
  */
-export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: Omit<Level, 'way'>, width: number, share: number): { level: Level; threads: Float64Array } {
+export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: Omit<Level, 'way'>, width: number, share: number, alone: { rounds: readonly (readonly [number, number])[]; steep: number } | null = null): { level: Level; threads: Float64Array } {
   const level: Level = { ...net, way: new Float32Array(net.nx * net.ny * 3) };
   const { nx, ny, cell, from, round } = level;
   const one = width / 600;
@@ -299,7 +306,8 @@ export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: 
   const threads = new Float64Array(seekers.length * 3).fill(NaN);
   const got = new Float64Array(3);
   const deep = k === 1 ? 12 : 20;
-  for (const [far, wide] of BEND.rounds[k === 1 ? 0 : 1]) {
+  const steep = alone?.steep ?? BEND.share[k];
+  for (const [far, wide] of alone?.rounds ?? BEND.rounds[k === 1 ? 0 : 1]) {
     const lists = [0, 1, 2, 3].map(() => new Float64Array(nx * ny));
     seekers.forEach(({ at, much, pin }, i) => {
       // (Where cloth would have to lie now to come to it: looked for from there.)
@@ -332,7 +340,7 @@ export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: 
     // (Where hardly anyone asks it is left as it lies.)
     const few = 0.15 / (2 * Math.PI * s * s);
     for (let i = 0; i < all.length; i += 1) [X, Y, Z].forEach((list, c) => void (level.way[i * 3 + c] = list[i] / (all[i] + few)));
-    tamed(level, BEND.share[k]);
+    tamed(level, steep);
     // (Made gentler it may stop short: then again, wider, till it is there.)
     seekers.forEach(({ at, pin }, i) => {
       if (pin !== true || Number.isNaN(threads[i * 3])) return;
@@ -352,10 +360,11 @@ export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: 
           const part = Math.exp((-2 * (x * x + y * y)) / (hump * hump));
           for (let c = 0; c < 3; c += 1) level.way[j * 3 + c] += part * left[c];
         }
-        tamed(level, BEND.share[k]);
+        tamed(level, steep);
       }
     });
   }
-  gentle(level);
+  // (Alone it says for itself how fast it dies away.)
+  if (alone === null) gentle(level);
   return { level, threads };
 }

@@ -32,6 +32,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-bodies.ts` | every body, farthest first: suns, worlds, weather, rings, air, ground, the heart | STORMS; what a world's weather looks like |
 | `draw-last.ts` | the bracket, the eye's exposure, the order of glow, dust and bloom | the CHOSEN's breathing bracket (RT4) |
 | `draw-glow.ts`, `packed.ts`, `draw-dust.ts` | the afterglow; its kernel (text in `packed-kernel.ts`); the near dust | |
+| `grand.ts`, `around.ts` | a galaxy's great hole and its disc; what is round it. Their kernels: `disc.ts`, `around-quick.ts` (text in `disc-kernel.ts`, `around-kernel.ts`) | |
 | `draw-marks.ts` | the small shapes the others use: a dot, a disc, a dotted ring | |
 | `draw-lists.ts` | the lists they share: the bodies in view, what can be picked | |
 
@@ -60,6 +61,17 @@ births; nearer, today's body (`body.ts`) takes its place, dot by dot. NATURAL on
 | `seeing/switch.ts` `LENSES`, `lineNow` | their names and lines; what is said nearer, and where there is nothing |
 | `seeing/passage.ts` `passageFades` | one way going over into the next, evenly, half a second; the old picture stands while the new dress is made |
 | `components/backdrops/WayName.tsx` | the name in large words for two seconds; the I key is `CyclicalReadout.tsx`'s, beside V |
+
+**How misty it is** (`docs/lanes/dots-and-glow/`): one switch, `GLOW.on` in `cyclical/glow.ts` (off: every picture as it was).
+
+| File | What it does |
+|---|---|
+| `cyclical/glow.ts` | pure: the law, a galaxy's `{ gas, dust, glow }` at a moment, by its patch (`glowOf`); its four estimates; `glowValues`, `glowIn`: how a galaxy's values carry them |
+| `starfieldplus/hearth-dots.ts` | its suns as dots: which, in what order (`dotsOf`), what they wear with a dress (`sow`), the drawing, and how bright, so that the light stays the same (`drawDots`) |
+| `cyclical/dive.ts` `mistAt` | asks the law for the galaxy one is at; `pair-map.ts` `passOf`: how a meeting's pass lies; `sim.ts` `allMeetings`; `surroundings.ts` `countAround` |
+| `hearth-live.ts` `misted`, `leftNow`, `sown` | the numbers on their way to what they are, a dress's steps of them, its dots made with it |
+
+Proof: `Temp/check-omega-glow.cjs` (`--plants`); what it costs `Temp/glow/paired.cjs`; the sheet and the film `Temp/glow/show.cjs`.
 
 Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/hearth/ways-browser.cjs`, the sheet and the film `Temp/hearth/ways-show.cjs`.
 
@@ -155,11 +167,12 @@ One web, seen as a shape in black, as web behind web, and as a room one is in. I
 | File | What it does |
 |---|---|
 | `web-door.ts`, `web-far.ts`, `web-boot.ts` | the way in: what the page and the sky's thread run (over `block-door.ts`) |
-| `web-ripples.ts` | the ripples: one box that goes round (`SIDE`: the one place that says how wide, and that the whole closes), three lattices one inside the other, the site's own block in it; the free waves are dealt so that they agree with the block (`agree`), or walls stand at its faces |
-| `web-hull.ts` | where it gathers, in one step ("what meets, sticks"): no gravity run |
-| `web-cloth.ts` | the cloth at a minute; `carry`: where any piece of it is (the galaxies go on it next); the centre: which knot it is, and its mass from 20:00 on |
+| `web-ripples.ts` | the ripples: one box that goes round (`SIDE`: the one place that says how wide, and that the whole closes), two lattices one inside the other (the far one 256 squares each way), the site's own block in it; the free waves are dealt so that they agree with the block (`agree`), or walls stand at its faces |
+| `web-hull.ts` | where it gathers, in one step ("what meets, sticks"): no gravity run. The sums as written |
+| `web-gather.ts`, `web-gather-kernel.ts`, `web-helper-kernels.ts` | a lattice gathered as the page does it: that one step, then what has met DRAWS TOGETHER in two small ones (`TOGETHER`), by a kernel (made from `scripts/web-kernel/gather.c`). It and the points' kernel work in one memory: the far lattice's places are read where they were written, and are gone when the next moment is asked for (`lent`) |
+| `web-cloth.ts` | the cloth at a minute; `GROW`: how far it gathers against the map, one number for all of it; `carry`: where any piece of it is (the galaxies go on it next); the centre: which knot it is, and its mass from 20:00 on |
 | `web-life.ts` | place and minute in, place and light out: all of the cloth goes through it. It changes nothing yet; the life of the shape and the ending come in here |
-| `web-points.ts` | that cloth as SINGLE POINTS, at three finenesses: each has a seat of its own in the cloth, the same at every moment; how far each piece of cloth has fallen in (wall, thread, knot) says how much it shines (`foldsOf`); in each box they come in ranks, so that from far the first few stand for all |
+| `web-points.ts` | that cloth as SINGLE POINTS, at two finenesses, one reading for every way to it (`READINGS`): each has a seat of its own in the cloth, the same at every moment; how far each piece of cloth has fallen in (wall, thread, knot) says how much it shines (`foldsOf`); in each box they come in ranks, so that from far the first few stand for all |
 | `web-points-fast.ts`, `web-points-kernel.ts` | the same sums by a kernel, for the helper (made from `scripts/web-kernel/points.c`) |
 | `web-places.ts` | the door for places: a list of where in the cloth things began, handed back with every moment; `placeOf` says where one is now, in step with the picture. For the galaxies to come: nothing is drawn by it yet |
 | `web-paint.ts` | a picture: every point into ONE cell however near it is (never a soft one), from near to far; the dyes, the shape's soft edge. Near things get more points, not bigger ones; `PAINT.budget`: about so many a picture. What is meant is written here |
@@ -196,12 +209,12 @@ At the whole map (W, or rolled out as far as it goes) one more roll takes the vi
 |---|---|
 | `web-door.ts`, `out-far.ts` | the way in: the files are fetched once the chart has stood for a second, or at the roll itself; then `outEngine` is what runs |
 | `out-view.ts` | the way, pure: everything goes by `k` alone, how many times larger the view is than the map (its logarithm). The camera, how much of the depth is in, how much of the map's dust, of its dots' light, of the web's. The numbers to turn are here (`OUT`, `ROLLS`) |
-| `out-map.ts` | the map's own part: the chart taken apart into its galaxies and all the rest (`takeApart`), the rest laid in the map's plane (`layDust`), and the galaxies as that camera sees them (`dotsOf`). At `k` = 0 the two are the chart |
+| `out-map.ts` | the map's own part: the chart taken apart into its galaxies and all the rest (`takeApart`), the rest laid in the map's plane (`layDust`), and the galaxies as that camera sees them, each as deep as it stands in the block (`dotsOf`). At `k` = 0 the two are the chart. ONE MATTER, ONE INK: a galaxy one can tell apart keeps its own colour, a crowd one can't has the web's; so has the dust that is going over (`dustOf`): their light joins the web's before its ink is chosen (`joined` in `web-cast.ts`) |
 | `out-web.ts` | the web's moments asked of the helper, one ahead of the other; `clearSeats`: where one list for all galaxies is to go |
-| `out-gather.ts`, `out-gather-kernel.ts` | the web that lies on the map: gathered no farther than the map is (`GROW_OUT`), then drawn together in two small steps (kernel made from `scripts/web-kernel/gather.c`); its points are short lines along their threads |
+| `out-bend.ts`, `under-bend.ts` | the web bent to the map: a smooth field over places brings its threads under the galaxies that stand on them, whole at the map's plane, nothing from an eighth of a map on. The field is INTO THE ROPE's own file; here its first level alone, found anew every two minutes of the hour and laid on the cloth in the helper |
 | `out-journey.ts` | the engine: the hands, the hour, the way home, when a picture is made |
 
-Its proof: `Temp/check-omega-out.cjs` (`--plants`: each fault). Benches: `Temp/ONE-MORE-ROLL/` (`law.cjs`, `self.cjs`, `layer.cjs`: does the web lie on the map; `six.cjs`, `film.cjs`, `rests.cjs`; `speed.cjs`; `drive.cjs`: the page in Chrome).
+Its proof: `Temp/check-omega-out.cjs` (`--plants`: each fault). Benches: `Temp/ONE-MORE-ROLL/` (`law.cjs`, `self.cjs`, `layer.cjs`: does the web lie on the map; `shape.cjs`: the shape at any hour beside another checkout's; `crisp.cjs`: how long its threads are; `moment.cjs`: what a moment costs; `six.cjs`, `film.cjs`, `rests.cjs`; `bend.cjs`: before the bend and after; `speed.cjs`; `drive.cjs`: the page in Chrome).
 
 ## Where everything stands on the web (THE MAP GATHERS GENTLY, 2026-12-24)
 

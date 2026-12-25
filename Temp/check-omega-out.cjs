@@ -3,9 +3,11 @@
  *  off: with the switch off the page's own door gives OMEGA's pictures, cell for cell, and no file of the web or of the way out is fetched; on, they are fetched only once the whole map has stood for a second;
  *  ends: the first picture of the way out is the chart's, cell for cell, and so is the last one home; and the two ways of making it meet there: the map's plane and its galaxies laid at the web's own camera are the chart;
  *  dots: no galaxy of the map goes out or leaps on the way: each at most a cell and a half from where the last picture and the roll put it, and lit;
+ *  lies: the web is bent so that its threads lie under the map's galaxies, and no cloth is torn for it;
+ *  ink: where they are a crowd the map's galaxies have the web's own ink;
  *  leaps: no leap and no mere grain, out and in;  only: nobody gets there without rolling;  hour: outside the web's part of it the roll does nothing, and whoever is out is home before it ends;
  *  gives: before the web is there the map gives by a twentieth and holds, and goes on by itself;  home: W, ESC and the wheel lead back to the map as it was left, slid or not; a minute after the helper is ended;
- *  hand: the left button slides, the right one turns, and none of either is left at the map;  still: motion off, a still a step;  kernel: what has met draws together the same by the kernel as by the written sums.
+ *  hand: the left button slides, the right one turns, and none of either is left at the map;  still: motion off, a still a step;  kernel: a lattice is gathered and drawn together the same by the kernel as by the written sums.
  *   node Temp/check-omega-out.cjs [--only a,b] [--plant name] [--plants: each fault in turn]      (about a minute; the first run in a fresh copy makes the web first: two)
  */
 'use strict';
@@ -15,6 +17,9 @@ const PLANTS = {
   beside: ['ends', 'out-view.ts', 'const from: V3 = [chart.x, chart.y, 0];', 'const from: V3 = [chart.x + 0.01, chart.y, 0];'],
   websplaces: ['dots', 'out-map.ts', 'const x = matterX[i];\n    const y = matterY[i];\n    // (Most', 'const x = matterX[i] + 0.02 * Math.sin(i + k * 40);\n    const y = matterY[i];\n    // (Most'],
   goneout: ['dots', 'out-map.ts', 'dotAt(k) * Math.max', '(k > 0.6 ? 0 : 1) * dotAt(k) * Math.max'],
+  unbent: ['lies', 'out-bend.ts', 'const much = (out === 0', 'const much = 0 * (out === 0'],
+  patch: ['ink', 'out-map.ts', 'dots.worth = (chart.per / JOINS.wide) * (chart.per / JOINS.wide);', 'dots.worth = 1;'],
+  finished: ['ink', 'out-map.ts', 'own[count] = 1 - turns *', 'own[count] = 1 - 0 * turns *'],
   dither: ['leaps'],
   straight: ['only', 'out-journey.ts', '  if (!past) {\n    out.rests += 1;', '  if (!past) {\n    out.rests += 1;\n    if (out.rests > 40 && !out.went) Object.assign(out, { to: 1.1, went: true });'],
   endless: ['hour', 'out-journey.ts', 'if (minute >= HOMEWARD || web.failed) goHome', 'if (web.failed) goHome'],
@@ -24,9 +29,9 @@ const PLANTS = {
   barred: ['hand', 'out-journey.ts', 'return { ...env, solids: bars.left };', 'return env;'],
   askew: ['hand', 'out-view.ts', 'turn: turn * by, tip: pose.tip * by', 'turn, tip: pose.tip'],
   glides: ['still', 'out-journey.ts', 'const there = still ||', 'const there ='],
-  otherwise: ['kernel', 'out-gather.ts', '/ 2, TOGETHER.most * reach', '/ 3, TOGETHER.most * reach'],
+  otherwise: ['kernel', 'web-gather.ts', '/ 2, TOGETHER.most * reach', '/ 3, TOGETHER.most * reach'],
 };
-const GROUPS = [['off', 'only', 'kernel'], ['ends', 'dots', 'hand'], ['leaps', 'still'], ['hour', 'gives', 'home']], run = (args) => new Promise((done) => { let said = ''; const p = spawn(process.execPath, ['--max-old-space-size=3500', __filename, ...args]); p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
+const GROUPS = [['off', 'only', 'kernel', 'lies'], ['ends', 'dots', 'hand', 'ink'], ['leaps', 'still'], ['hour', 'gives', 'home']], run = (args) => new Promise((done) => { let said = ''; const p = spawn(process.execPath, ['--max-old-space-size=3500', __filename, ...args]); p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
 if (process.argv.includes('--plants')) (async () => { let red = 0; const todo = Object.keys(PLANTS); await Promise.all([0, 1, 2].map(async () => { for (let n = todo.shift(); n !== undefined; n = todo.shift()) { const { code, said } = await run(['--only', PLANTS[n][0], '--plant', n]); const seen = code === 1 && /RED/.test(said) && !/Error/.test(said); if (!seen) red += 1; console.log(`  ${seen ? 'ok  ' : 'NOT SEEN'} ${n}: ${seen ? said.split('\n').filter((l) => /RED/.test(l)).map((l) => l.trim().slice(5, 170)).join('  AND  ') : said.slice(-300)}`); } })); console.log(red ? `${red} faults not seen` : 'every fault is seen'); process.exit(red ? 1 : 0); })();
 else if (opt('only') === null) (async () => { const t = Date.now(), warm = require('./ONE-MORE-ROLL/kit.cjs').page({ w: 96, h: 54 }).stand(); warm.tick(200); let red = 0; for (const { code, said } of await Promise.all(GROUPS.map((g) => run(['--only', g.join()])))) { console.log(said.trimEnd()); if (code !== 0) red += 1; } console.log(red ? 'RED' : `all of it holds (${Math.round((Date.now() - t) / 1000)} s)`); process.exit(red ? 1 : 0); })();
 else {
@@ -56,16 +61,34 @@ else {
       }
     },
     dots: async () => {
-      const p = make().stand(), V = p.lib('out-view.ts'), E = p.lib('web-eye.ts'), J = p.J, { matterX: X, matterY: Y, matterIn: gone } = p.state.cosmos.rails, n = X.length, { w, h } = p, see = (s) => { const e = E.eyeOf(s, w, h), f = w / 2 / e.lens; return (x, y) => { const d = [x - s.at[0], y - s.at[1], -s.at[2]], by = (q) => d[0] * q[0] + d[1] * q[1] + d[2] * q[2], z = by(e.ahead); return [(by(e.right) / z) * f + w / 2, (by(e.down) / z) * f + h / 2]; }; };
-      let was = null, worst = 0, out = 0, dark = 0, looked = 0, pictures = 0; void V; p.act('wheel-out');
+      const p = make().stand(), V = p.lib('out-view.ts'), E = p.lib('web-eye.ts'), J = p.J, { matterX: X, matterY: Y, matterIn: gone } = p.state.cosmos.rails, n = X.length, { w, h } = p, see = (s) => { const e = E.eyeOf(s, w, h), f = w / 2 / e.lens; return (x, y, deep) => { const d = [x - s.at[0], y - s.at[1], deep - s.at[2]], by = (q) => d[0] * q[0] + d[1] * q[1] + d[2] * q[2], z = by(e.ahead); return [(by(e.right) / z) * f + w / 2, (by(e.down) / z) * f + h / 2]; }; };
+      let was = null, worst = 0, out = 0, dark = 0, looked = 0, pictures = 0; p.act('wheel-out');
       for (let f = 0; f < 420; f += 1) {
         if (f % 24 === 0 && f < 120) p.act('wheel-out'); if (f === 200) p.act('journey-hold 0.5 0.5'); if (f > 200 && f < 260) p.act('journey-turn 0.004 0.001'); if (f === 260) { p.act('journey-let'); p.act('survey'); }
         const x0 = Float32Array.from(X), y0 = Float32Array.from(Y); p.tick(); if (p.out().pose.k <= 0) break; p.out().of = ''; p.draw(); if (p.out().sheet.age === 0 || p.out().age !== 0) { was = null; continue; } pictures += 1;
-        const { dots } = p.out().sheet, stand = J.viewNow(p.out(), w, h).stand, at = see(stand), now = new Float32Array(n * 2).fill(NaN), lit = new Float32Array(n); for (let i = 0; i < dots.count; i += 1) if (dots.who[i] >= 0) { now[dots.who[i] * 2] = dots.at[i * 4]; now[dots.who[i] * 2 + 1] = dots.at[i * 4 + 1]; lit[dots.who[i]] = dots.at[i * 4 + 2]; }
-        for (let i = 0; i < n; i += 1) { if (gone[i] === 1) continue; const [u, v] = at(X[i], Y[i]); if (u < 1 || v < 1 || u > w - 1 || v > h - 1) continue; looked += 1; if (Number.isNaN(now[i * 2])) { if (p.out().sheet.shows[i] === 1 || p.out().pose.k > 0.4) out += 1; continue; } if (!(lit[i] > 0.014)) { if (p.out().sheet.shows[i] === 1) dark += 1; } if (was !== null && !Number.isNaN(was.now[i * 2])) { const [a, b] = was.at(x0[i], y0[i]), dx = now[i * 2] - (was.now[i * 2] + u - a), dy = now[i * 2 + 1] - (was.now[i * 2 + 1] + v - b); worst = Math.max(worst, Math.hypot(dx, dy)); } }
-        was = { now, at };
+        const { dots } = p.out().sheet, stand = J.viewNow(p.out(), w, h).stand, at = see(stand), { deep } = p.out().sheet, comes = p.lib('web-ripples.ts').ease(p.out().pose.k / Math.log(V.OUT.deep)), now = new Float32Array(n * 2).fill(NaN), lit = new Float32Array(n); for (let i = 0; i < dots.count; i += 1) if (dots.who[i] >= 0) { now[dots.who[i] * 2] = dots.at[i * 4]; now[dots.who[i] * 2 + 1] = dots.at[i * 4 + 1]; lit[dots.who[i]] = dots.at[i * 4 + 2]; }
+        for (let i = 0; i < n; i += 1) { if (gone[i] === 1) continue; const [u, v] = at(X[i], Y[i], deep[i] * comes); if (u < 1 || v < 1 || u > w - 1 || v > h - 1) continue; looked += 1; if (Number.isNaN(now[i * 2])) { if (p.out().sheet.shows[i] === 1 || p.out().pose.k > 0.4) out += 1; continue; } if (!(lit[i] > 0.014)) { if (p.out().sheet.shows[i] === 1) dark += 1; } if (was !== null && !Number.isNaN(was.now[i * 2])) { const [a, b] = was.at(x0[i], y0[i], deep[i] * was.comes), dx = now[i * 2] - (was.now[i * 2] + u - a), dy = now[i * 2 + 1] - (was.now[i * 2 + 1] + v - b); worst = Math.max(worst, Math.hypot(dx, dy)); } }
+        was = { now, at, comes };
       }
       ok(pictures > 200 && out === 0 && dark === 0, `in ${pictures} pictures out, turned and in again none of the map's galaxies went out (${out}, ${dark} of ${looked} looked for)`); ok(worst <= 1.5, `and none was more than ${worst.toFixed(2)} cells from where the last picture and the roll put it`);
+    },
+    lies: async () => {
+      make(); const { was, now, steep } = require('./ONE-MORE-ROLL/bend.cjs').apart(27);
+      ok(now[0] <= 4.5 && now[0] <= was[0] - 1, `bent to the map the web lies under its galaxies: the middle one ${now[0].toFixed(1)} cells from a thread (${was[0].toFixed(1)} unbent; at 600 to a map)`); ok(steep <= 0.25, `and nowhere is its cloth drawn by more than a quarter (${(100 * steep).toFixed(0)} in 100)`);
+    },
+    ink: async () => {
+      // One matter, one ink: cells of equal light, on the map's ropes (where its galaxies stand under two cells from one another) and off the map's galaxies altogether.
+      const p = make({ w: 600, h: 323 }).stand();
+      /** How light the map's own ropes are at the shape, seen from the side: the mean of the cells with its crowd in. */
+      const light = (p) => { p.at('shape'); p.out().pose = { ...p.out().pose, turn: -1.6 }; p.out().of = ''; p.draw(); const { w, px, out } = p,  { dots, room } = out().sheet, on = new Set(), k = out().pose.k, per = out().chart.per; for (let i = 0; i < dots.count; i += 1) if (dots.who[i] >= 0 && room[dots.who[i]] * 600 * Math.exp(-k) < 2) on.add((dots.at[i * 4 + 1] | 0) * w + (dots.at[i * 4] | 0)); const l = [...on].map((c) => (px[c] & 255) + ((px[c] >>> 8) & 255) + ((px[c] >>> 16) & 255)).sort((a, b) => a - b); return l.reduce((a, b) => a + b, 0) / l.length; };
+      for (const q of [1.35, 2, 'shape']) {
+        p.at(q); p.out().of = ''; p.draw(); const { w, h, px } = p, { sheet, chart, pose: { k } } = p.out(), { dots, room } = sheet, on = new Uint8Array(w * h), lights = [new Map(), new Map()], middle = (l) => l.sort((a, b) => a - b)[l.length >> 1];
+        for (let i = 0; i < dots.count; i += 1) { const who = dots.who[i] < 0 ? -1 - dots.who[i] : dots.who[i], c = (dots.at[i * 4 + 1] | 0) * w + (dots.at[i * 4] | 0); if (room[who] * chart.per * Math.exp(-k) >= 2) on[c] = 2; else if (on[c] === 0 && dots.at[i * 4 + 2] > 0.1) on[c] = 1; }
+        for (let c = 0; c < px.length; c += 1) { if (on[c] === 2) continue; const v = [0, 8, 16].map((by) => (px[c] >>> by) & 255), l = Math.floor((v[0] + v[1] + v[2]) / 25); if (l < 4) continue; const its = lights[on[c]]; if (!its.has(l)) its.set(l, []); its.get(l).push(v); }
+        let [sum, all] = [[0, 0, 0], 0]; for (const [l, a] of lights[1]) { const b = lights[0].get(l) ?? []; if (a.length < 25 || b.length < 25) continue; for (let d = 0; d < 3; d += 1) sum[d] += a.length * Math.abs(middle(a.map((v) => v[d])) - middle(b.map((v) => v[d]))); all += a.length; }
+        const off = sum.map((v) => v / all); ok(all > 300 && Math.max(...off) <= 10, `at ${q}: as light, the map's ropes and the web's have the same ink (red, green and blue ${off.map((v) => v.toFixed(1)).join(', ')} of 255 apart, at most 10; ${all} cells)`);
+      }
+      const less = light(make({ w: 360, h: 202 }).stand()), large = light(p); ok(less / large < 1.15 && less / large > 0.85, `and in a small window, turned, they are no lighter patch: ${less.toFixed(0)} against ${large.toFixed(0)} in one of 600 cells`);
     },
     leaps: async () => {
       const w = 480, h = 270, N = w * h, p = make({ w, h }).stand(), gray = (px) => Uint8Array.from(px, (v) => 0.299 * (v & 255) + 0.587 * ((v >>> 8) & 255) + 0.114 * ((v >>> 16) & 255)), film = [];
@@ -104,7 +127,9 @@ else {
       const p = make({ still: true }); p.act('survey'); p.act('wheel-out'); for (let i = 0; i < 5000 && !p.out()?.web?.before; i += 1) { p.tick(); } p.act('journey-look'); const k0 = p.out().pose.k; p.act('wheel-out'); const k1 = p.out().pose.k; p.draw(); const px = p.px.slice(); p.draw(); const same = apart(px, p.px); p.act('survey'); const back = p.out().pose.k; ok(Math.abs(k0 - Math.log(1.25)) < 1e-3 && Math.abs(k1 - 2 * Math.log(1.25)) < 1e-3 && same === 0 && back === 0, `motion off: a notch a still (${k0.toFixed(3)}, ${k1.toFixed(3)}), nothing glides (${same}), and W is home at once (${back})`);
     },
     kernel: async () => {
-      const K = require('./WEB-DEPTH/kit.cjs'), p = make(), T = p.lib('out-gather.ts'), C = p.lib('web-cloth.ts'), l = p.lib('web-ripples.ts').LATTICES[0], g = C.gatherLattice(K.ripples(480), 0, 27, null, null, 1), a = { ...g, off: g.off.slice() }, b = { ...g, off: g.off.slice() }; T.drawnTogether(a, l); T.togetherPlain(b, l); let far = 0, moved = 0; for (let i = 0; i < a.off.length; i += 1) { if (Math.abs(a.off[i] - b.off[i]) > 2) far += 1; if (a.off[i] !== g.off[i]) moved += 1; } ok(moved > a.off.length / 10 && far < 50, `what has met draws together alike by the kernel and by the written sums (${far} of ${a.off.length} more than a hundredth of a square apart)`);
+      // (The block's lattice: the far one, in plain sums, is a matter of a minute.)
+      const p = make(), T = p.lib('web-gather.ts'); /* (the steps are off in the web: here they are put on) */ T.TOGETHER.reach.splice(0, 9, 3, 2); const l = p.lib('web-ripples.ts').LATTICES[1], C = p.lib('web-cloth.ts'), r = p.lib('web-hull.ts'), [nx, ny, nz] = l.dim, rnd = require('./THE-VIEW/load.cjs').random(3), waves = Array.from({ length: 40 }, () => ({ k: [0, 1, 2].map((q) => Math.round((rnd() - 0.5) * 12) * 2 * Math.PI / l.dim[q]), a: 40 * rnd() * rnd(), b: 6.3 * rnd() })), T0 = new Float32Array(nx * ny * nz); for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 1) { let v = 0; for (let q = 0; q < 12; q += 1) v += waves[q].a * Math.cos(waves[q].k[0] * x + waves[q].k[1] * y + waves[q].k[2] * z + waves[q].b); T0[i] = v; }
+      const a = T.gathered(T0, 1, l, C.KEEP.room), one = r.gatherAtOnce(T0, 1, l, l.reach, C.KEEP.room), b = { ...one, off: one.off.slice() }; T.togetherPlain(b, l); let far = 0, moved = 0; for (let i = 0; i < a.off.length; i += 1) { if (Math.abs(a.off[i] - b.off[i]) > 2) far += 1; if (b.off[i] !== one.off[i]) moved += 1; } ok(moved > a.off.length / 10 && far < a.off.length / 1e5, `a lattice is gathered and drawn together alike by the kernel and by the written sums (${far} of ${a.off.length} more than a hundredth of a square apart; ${moved} drawn on by the steps; the farthest ${a.far.toFixed(1)} and ${b.far.toFixed(1)} squares)`);
     },
   };
   (async () => { for (const name of names) { const t = Date.now(); console.log(`${name}:`); await CLAIMS[name](); if (process.argv.includes('--times')) console.log(`  (${((Date.now() - t) / 1000).toFixed(1)} s)`); } process.exit(red ? 1 : 0); })().catch((e) => { console.log(`  RED  ${e.stack}`); process.exit(1); });

@@ -154,7 +154,7 @@ export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: nu
     }
   }
   got.sort((p, o) => p[0] - o[0]);
-  const own = { at: first, lattice: 2, amp } as const;
+  const own = { at: first, lattice: 1, amp } as const;
   return { name: Float64Array.from(got, (g) => g[1]), light: Float32Array.from(got, (g) => lightOf(g[0])), was: Float32Array.from(got.flatMap((g) => [g[2], g[3], g[4]])), at: Float32Array.from(got.flatMap((g) => [g[5], g[6], g[7]])), go: Float32Array.from(got.flatMap((g) => g.slice(16))), weight: Float32Array.from(got, (g) => g[8]), known: Uint8Array.from(got, (g) => g[9]), lives: livesOf(() => own, Float32Array.from(got.flatMap((g) => g.slice(10, 13))), Float32Array.from(got.flatMap((g) => g.slice(13, 16)))) };
 }
 

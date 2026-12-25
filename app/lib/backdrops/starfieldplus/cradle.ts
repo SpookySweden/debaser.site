@@ -17,9 +17,14 @@ const smooth = (a: number, b: number, x: number): number => clamp((x - a) / (b -
 
 /** The light of its core as the sun comes out of it. */
 export const CORE = pixel(255, 222, 160);
-/** `half`: what lies behind the sun, before it, or all (there is no sun yet). `axis`: what its worlds go round, so its ring lies as their orbits do. */
-export function drawCradle(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, radius: number, ways: Ways, axis: readonly [number, number, number], seed: number, gathers: number, clears: number, clock: number, ground: number, half: 'back' | 'front' | 'all', near = true): void {
-  const r = near ? Math.max(CRADLE.least, radius) : radius;
+/**
+ * The least radius (cells) the cradle of the sun you are at is drawn by, its own being `radius` and its worlds going `way` cells out from it: enough to be seen, but its ring is never wider than their ways, for they are
+ * made of it. (Held at `CRADLE.least` however far off you were, it stood as a red oval over the whole galaxy when a sun lit up as you rolled out, 2026-12-25.)
+ */
+export const leastOf = (way: number): number => Math.min(CRADLE.least, way / CRADLE.ring);
+/** `least`: `leastOf`, for the sun you are at. `half`: what lies behind the sun, before it, or all (there is no sun yet). `axis`: what its worlds go round, so its ring lies as their orbits do. */
+export function drawCradle(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, radius: number, ways: Ways, axis: readonly [number, number, number], seed: number, gathers: number, clears: number, clock: number, ground: number, half: 'back' | 'front' | 'all', least = 0): void {
+  const r = Math.max(least, radius);
   if (r * CRADLE.ring < 1.5) return;
   const lit = half === 'all' ? gathers : 1;
   const inks = [mix(ground, pixel(74, 26, 28), 0.7), pixel(92, 32, 30), pixel(134, 46, 34), pixel(184, 72, 40), pixel(230, 116, 58), pixel(255, 176, 96), pixel(255, 226, 168)];

@@ -2,12 +2,14 @@ import { makeHairs, type Patch, type Steered } from './web-hairs';
 import { listsOf } from './web-points';
 import { makeMoments, makeOnce, type Made, type Moment } from './web-moment';
 import type { Asked } from './web-places';
+import { makeCycle } from './rails';
+import { makeRipples } from './web-ripples';
 import { installSame } from './web-same';
 import { makeUnder, type UnderAsked, type UnderPatch } from './under-hairs';
 
 /** THE WEB IN DEPTH, made on a thread of its own: one question, one answer. The `new Worker(new URL(...))` line is in `web-boot.ts` and registers here, so that the checks, which compile these files for Node, never meet it. */
-export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** Only what is made once a cycle is wanted. */ once?: boolean; /** The web that lies on the map (`out-gather.ts`). */ out?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** The same for the web that lies under the map (`under-hairs.ts`). */ under?: UnderAsked };
-export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'under'; id: number; patch: UnderPatch } | { type: 'failed'; id: number; message: string };
+export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** The map's galaxies, for the web to be bent to (`out-bend.ts`). */ map?: Float32Array; /** Only what is made once a cycle is wanted. */ once?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** The same for the web that lies under the map (`under-hairs.ts`). */ under?: UnderAsked; /** Of what is made once a cycle only the block's own ripples are wanted. */ block?: boolean };
+export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'under'; id: number; patch: UnderPatch } | { type: 'block'; id: number; at: Float32Array; amp: number } | { type: 'failed'; id: number; message: string };
 
 /** The helper's side. `own`: this thread is the helper's alone, so its sines may be made everybody's (`web-same.ts`). */
 export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: FromWebThread; transfer: ArrayBuffer[] } {
@@ -15,8 +17,12 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
   const momentOf = makeMoments();
   let patchOf: ReturnType<typeof makeHairs> | null = null;
   let underOf: ReturnType<typeof makeUnder> | null = null;
-  return ({ id, once, hairs, under, ...asked }) => {
+  return ({ id, once, hairs, under, block, ...asked }) => {
     try {
+      if (block === true) {
+        const { at, amp } = makeRipples(makeCycle(asked.u, asked.n, { detail: 'low', spread: asked.spread }), { alone: true });
+        return { reply: { type: 'block', id, at: at[1], amp }, transfer: [at[1].buffer as ArrayBuffer] };
+      }
       if (under !== undefined) {
         underOf ??= makeUnder();
         const patch = underOf(under);
@@ -200,12 +206,11 @@ export function startUnderHelper(heard: (patch: UnderPatch | null) => void): Und
       }
       maker.onmessage = ({ data }: MessageEvent<FromWebThread>) => {
         endMaker();
-        if (data.type !== 'made') return done(null);
-        const { at, amp } = data.made.ripples;
-        send({ ...asked, first: at[2], amp });
+        if (data.type !== 'block') return done(null);
+        send({ ...asked, first: data.at, amp: data.amp });
       };
       maker.onerror = failed;
-      maker.postMessage({ id, u: asked.u, n: asked.n, spread: asked.spread, minute: asked.minute, once: true } satisfies ToWebThread);
+      maker.postMessage({ id, u: asked.u, n: asked.n, spread: asked.spread, minute: asked.minute, block: true } satisfies ToWebThread);
     },
     busy: () => out,
     end: () => {

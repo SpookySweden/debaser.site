@@ -10,8 +10,8 @@ import { startWebHelper, type FromWebThread, type WebHelper } from './web-thread
 import { HOUR } from './web-words';
 
 /**
- * ONE MORE ROLL OUT, the web it goes out into: moments of it asked of the helper as the hour runs, one ahead of the other, and held for the picture. (As `web-journey.ts` does for `?journey=1`; this one is
- * gathered no farther than the map is, `out-gather.ts`, and has no strands.)
+ * ONE MORE ROLL OUT, the web it goes out into: moments of it asked of the helper as the hour runs, one ahead of the other, and held for the picture. (As `web-journey.ts` does for `?journey=1`; this one has no
+ * strands.)
  */
 /** Minutes of the hour from one moment to the next while one only stands at the map (`rests`) and while one is out (`step`), the most between two that are run between, and in how many steps the one goes over into the next at least. */
 export const PACE = { rests: 2, step: 0.25, far: 4, over: 180, wait: 900 };
@@ -50,7 +50,7 @@ export const readyFor = (web: Web, state: OmegaState): boolean => isOf(web.befor
 
 function hold(web: Web): void {
   const { before, after } = web;
-  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => ({ ...(web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1 | 2, falling: fallingOf(grains, m.centre.middle, (m.n * 2.39996) % 6.28318) }), late })));
+  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => ({ ...(web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1, falling: fallingOf(grains, m.centre.middle, (m.n * 2.39996) % 6.28318) }), late })));
   web.shown = [...of(before, false), ...of(after, true)];
   web.caster.hold(web.shown);
   if (before !== null && web.seats !== null && before.places?.id === web.seats.id) {
@@ -81,6 +81,10 @@ function hear(web: Web, reply: FromWebThread): void {
   hold(web);
 }
 
+/** Where the map's galaxies are now, for the web to be bent to. */
+function mapOf({ cosmos: { rails: { matterX, matterY, matterIn } } }: OmegaState): Float32Array {
+  return Float32Array.from({ length: matterX.length * 2 }, (_, k) => (matterIn[k >> 1] === 1 ? NaN : (k & 1 ? matterY : matterX)[k >> 1]));
+}
 /** The next moment asked for, if the helper is free. `rests`: nobody is out there: one now and then is enough. */
 export function askWeb(web: Web, state: OmegaState, rests: boolean): void {
   const minute = minuteOf(state);
@@ -111,7 +115,7 @@ export function askWeb(web: Web, state: OmegaState, rests: boolean): void {
   const { seats } = web;
   const say = (at: number): void => {
     web.asked = 0;
-    web.helper?.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, minute: at, out: true, places: { id: seats.id, q: seats.q, weigh: true, dice: seats.dice } });
+    web.helper?.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, minute: at, map: mapOf(state), places: { id: seats.id, q: seats.q, weigh: true, dice: seats.dice } });
   };
   const now = Math.floor(minute / PACE.step) * PACE.step;
   const last = web.after ?? web.before;

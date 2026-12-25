@@ -1,14 +1,12 @@
-import { GATHER_KERNEL } from './out-gather-kernel';
-import { GROW_OUT, clothAt, type Centre, type Cloth } from './web-cloth';
-import { FINE, type Gathered } from './web-hull';
-import { READINGS, type Reading } from './web-points';
-import { LATTICES, type Lattice, type Ripples } from './web-ripples';
+import { helperKernels, roomTo, sixteenth } from './web-helper-kernels';
+import { FINE, gatherAtOnce, type Gathered } from './web-hull';
+import { LATTICES, sizeOf, type Lattice } from './web-ripples';
 
 /**
- * ONE MORE ROLL OUT, the web that lies on the map: gathered no farther than the map is (`GROW_OUT`), the cloth folds twice in few places, and there are too few threads for the eye. So after its one step
- * it draws together in small ones, each piece up the slope of what lies near by: a thread is thicker and drawn in, and stands where it stood.
+ * THE WEB IN DEPTH, a lattice of it gathered: in one step (`web-hull.ts`). What could follow, DRAWING IT TOGETHER in small steps, each piece up the slope of what lies near by, is off: it was the cure for a web gathered
+ * no farther than the map; at `GROW` 2 the knots are knots without it, the threads fray into strands as they should, and a moment costs 2 s less (docs/lanes/one-more-roll/stills/undrawn.png). The kernel does both (`scripts/web-kernel/gather.c`); where there is none, the sums as written.
  */
-export const TOGETHER = { /** How wide "near by" is at each step (squares). */ reach: [3, 2] as readonly number[], /** How much of the way up a piece goes, and of `reach` at most. */ part: 0.8, most: 0.9, /** Only where more lies than this (1: even), wholly from `from + over` on. */ from: 1.2, over: 2 };
+export const TOGETHER = { /** How wide "near by" is at each step (squares); no steps: not drawn together. (It was 3, then 2.) */ reach: [] as readonly number[], /** How much of the way up a piece goes, and of `reach` at most. */ part: 0.8, most: 0.9, /** Only where more lies than this (1: even), wholly from `from + over` on. */ from: 1.2, over: 2 };
 
 /** Run together over `r` squares each way, along one way of the grid. */
 function along(from: Float32Array, to: Float32Array, [nx, ny, nz]: Lattice['dim'], way: 0 | 1 | 2, r: number, round: boolean): void {
@@ -102,41 +100,52 @@ export function togetherPlain(g: Gathered, l: Lattice): void {
   }
 }
 
-type Kernel = { together: (off: number, lies: number, other: number, nx: number, ny: number, nz: number, round: number, reach: number, part: number, far: number, from: number, over: number) => void; __heap_base: WebAssembly.Global };
-let had: { its: Kernel; memory: WebAssembly.Memory } | null | undefined;
-function kernel(): { its: Kernel; memory: WebAssembly.Memory } | null {
-  if (had !== undefined) return had;
-  try {
-    const code = Uint8Array.from(atob(GATHER_KERNEL), (c) => c.charCodeAt(0));
-    const memory = new WebAssembly.Memory({ initial: 16 });
-    had = { memory, its: new WebAssembly.Instance(new WebAssembly.Module(code), { env: { memory } }).exports as unknown as Kernel };
-  } catch {
-    had = null;
-  }
-  return had;
+/** How much lies in each part of a lattice that goes round, `wide` squares each way to a part (1: even), as the kernel counts it: for places that are lent. Else null. */
+export function liesLent({ off }: Gathered, l: Lattice, wide: number): Float32Array | null {
+  const got = helperKernels();
+  if (got === null || off.buffer !== got.memory.buffer) return null;
+  got.gathers.lies(off.byteOffset, got.from, l.dim[0], l.dim[1], l.dim[2], 1, wide);
+  const much = 1 / (wide * wide * wide);
+  return Float32Array.from(new Float32Array(got.memory.buffer, got.from, sizeOf(l) * much), (v) => v * much);
 }
-/** The steps, in place. */
-export function drawnTogether(g: Gathered, l: Lattice): void {
-  const got = kernel();
-  if (got === null) return togetherPlain(g, l);
-  const { its, memory } = got;
+/** Room to work in, at the start of the helper's memory: for the greatest lattice's potential and hull; for the steps, what lies where; for the reading, its points. */
+export const workRoom = (): number => sixteenth(8 * Math.max(...LATTICES.map(sizeOf)));
+/** Where a lattice's lists lie: after that room each one's places and what it gave up. */
+function layout(l: Lattice, from: number): { places: number; hot: number; end: number } {
+  let at = from + workRoom();
+  let its = { places: 0, hot: 0 };
+  for (const one of LATTICES) {
+    const hot = at + sixteenth(sizeOf(one) * 6 + 16);
+    if (one === l) its = { places: at, hot };
+    at = hot + sixteenth(sizeOf(one) * 2);
+  }
+  return { ...its, end: at };
+}
+/**
+ * `T0` times `by`: the potential in squares², a growth in it. `add`: puts what else pulls on top (the centre's mass). `keep`: the share of its way past its thread a dot still goes.
+ * `lent`: the lists are the helper's own memory, good until the same lattice is gathered again or anything that isn't lent is asked for; else they are the asker's to keep.
+ */
+export function gathered(T0: Float32Array, by: number, l: Lattice, keep: number, add: ((T: Float32Array) => void) | null = null, lent = false): Gathered {
   const [nx, ny, nz] = l.dim;
   const n = nx * ny * nz;
-  const at = Math.ceil((its.__heap_base.value as number) / 16) * 16;
-  const lies = at + Math.ceil((n * 6 + 16) / 16) * 16;
-  const short = lies + n * 8 - memory.buffer.byteLength;
-  if (short > 0) memory.grow(Math.ceil(short / 65536));
-  const off = new Int16Array(memory.buffer, at, n * 3);
-  off.set(g.off);
-  for (const reach of TOGETHER.reach) its.together(at, lies, lies + n * 4, nx, ny, nz, l.round ? 1 : 0, reach, (TOGETHER.part * reach * reach) / 2, TOGETHER.most * reach, TOGETHER.from, TOGETHER.over);
-  g.off.set(off);
+  const got = helperKernels();
+  if (got === null) {
+    let extra: Float32Array | null = null;
+    if (add !== null) add((extra = new Float32Array(n)));
+    const g = gatherAtOnce(T0, by, l, l.reach, keep, extra);
+    togetherPlain(g, l);
+    return g;
+  }
+  const { gathers, memory, from: T } = got;
+  const hull = T + n * 4;
+  const { places, hot, end } = lent ? layout(l, T) : { places: T + n * 8, hot: T + n * 8 + sixteenth(n * 6 + 16), end: T + n * 8 + sixteenth(n * 6 + 16) + n * 2 };
+  roomTo(got, end);
+  const its = new Float32Array(memory.buffer, T, n);
+  for (let i = 0; i < n; i += 1) its[i] = T0[i] * by;
+  add?.(its);
+  const round = l.round ? 1 : 0;
+  const far = gathers.gather(T, hull, places, hot, nx, ny, nz, round, l.reach, keep);
+  for (const reach of TOGETHER.reach) gathers.together(places, T, nx, ny, nz, round, reach, (TOGETHER.part * reach * reach) / 2, TOGETHER.most * reach, TOGETHER.from, TOGETHER.over);
+  const [a, b] = [new Int16Array(memory.buffer, places, n * 3), new Uint16Array(memory.buffer, hot, n)];
+  return lent ? { off: a, hot: b, far } : { off: a.slice(), hot: b.slice(), far };
 }
-
-/** The cloth as this way out has it: the map's own growth, and then drawn together. */
-export function clothOut(ripples: Ripples, minute: number, centre: Centre | null, into: Cloth | null = null): Cloth {
-  const cloth = clothAt(ripples, minute, centre, into, GROW_OUT);
-  cloth.at.forEach((g, k) => drawnTogether(g, LATTICES[k]));
-  return cloth;
-}
-/** And how it is read into points: gathered less, a direction counts as fallen in sooner, the coarser the squares. */
-export const READINGS_OUT: readonly Reading[] = READINGS.map((r, k) => ({ ...r, soft: [0.75, 0.6, 0.5][k], lines: true, most: 1, thin: r.thin * 3 }));

@@ -37,9 +37,7 @@ export type Look = {
   budget?: number;
   /** false: its galaxies don't light the gas about them (which goes through every cell of the picture three times). */
   gas?: boolean;
-  /** How many cells in a row one of its points lies in at most, where they lie along their thread (`Grains.way`): six, if nothing is said. */
-  row?: number;
-  /** The most light one point has, where not `PAINT.dot`: one that lies in several cells shares it out among them. */
+  /** The most light one point has, where not `PAINT.dot`. */
   dot?: number;
 };
 /** What the pictures of a cycle go by, read once a cycle: how much light a point is worth (`web-moment.ts`). */
@@ -49,8 +47,8 @@ export type Falling = Float32Array;
 
 /** The looks of it. `gain`: a point's light for so much matter on so much of the screen, `dot`: the most one point has, `hide`: how much of what lies behind it hides for its light. `thread`, `knot`: its ink by how far its cloth has fallen in (gold is the knots' alone), `thick`: how much warmer where much light meets. `glow`: what a knot's point gives each of the four cells beside it. `full`, `gone`: distances (map widths) at which the finer reading has taken over, and at which it begins to. */
 export const PAINT = {
-  gain: 2.6, dot: 0.9, hide: 0.3, thread: 0.24, knot: 0.42, knots: 0.75, knotted: 0.7, thick: 0.36, thickFrom: 0.5, thickOver: 4.5, glow: 0.12, all: [3, 0.9, 0.35], budget: 340_000, tones: 24, roll: 1, cap: 3.5, dawn: 0.7,
-  finer: [{ full: 1.2, gone: 2 }, { full: 0.8, gone: 1.3 }] as const,
+  gain: 2.6, dot: 0.9, hide: 0.3, thread: 0.24, knot: 0.42, knots: 0.75, knotted: 0.7, thick: 0.36, thickFrom: 0.5, thickOver: 4.5, glow: 0.12, all: [3, 0.35], budget: 340_000, tones: 24, roll: 1, cap: 3.5, dawn: 0.7,
+  finer: { full: 0.8, gone: 1.3 },
 };
 export const STEPS = 1024;
 
@@ -89,17 +87,17 @@ export function fadesOf(look: Look): void {
 }
 
 /** How much of a finer reading is shown at a distance. */
-export const finerAt = (k: number, d: number): number => 1 - ease((d - PAINT.finer[k].full) / (PAINT.finer[k].gone - PAINT.finer[k].full));
+export const finerAt = (d: number): number => 1 - ease((d - PAINT.finer.full) / (PAINT.finer.gone - PAINT.finer.full));
 
-/** One reading as it is to be shown: how fine it is (0, 1, 2), the shape's own falling off for it, and whether it is of the moment after. */
-export type Shown = { grains: Grains; level: 0 | 1 | 2; falling: Falling; late: boolean; /** How far its points are on their way (`Grains.go`): 0 to 1, and a little past it. */ runs?: number };
+/** One reading as it is to be shown: how fine it is (0, 1), the shape's own falling off for it, and whether it is of the moment after. */
+export type Shown = { grains: Grains; level: 0 | 1; falling: Falling; late: boolean; /** How far its points are on their way (`Grains.go`): 0 to 1, and a little past it. */ runs?: number };
 /** Each box goes from the moment before to the one after at a time of its own (0 to 1): places move by less than a cell in that time, and no picture costs more. */
 export function diceOf(x: number, y: number, z: number, brick: number): number {
   const n = Math.round(SIDE / brick) - 1;
   const [a, b, c] = [x, y, z].map((v) => Math.round(v / brick) & n);
   return (Math.imul(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791), 0x9e3779b1) >>> 20) / 4096;
 }
-export const partOf = (level: number, held: number, d: number): number => (level === 0 ? 1 - held * finerAt(0, d) : level === 1 ? finerAt(0, d) * (1 - held * finerAt(1, d)) : finerAt(0, d) * finerAt(1, d));
+export const partOf = (level: number, held: number, d: number): number => (level === 0 ? 1 - held * finerAt(d) : finerAt(d));
 
 /** How many of a box's points are drawn at a distance: `whole` ranks of them, each standing for `worth` of its own; and of the next rank so much (`next`). All of them nearer than `PAINT.all`; a quarter at twice that; and all thinner by `fewer` (on the logarithm to two), where more are in sight than `PAINT.budget`: so every picture costs about as much, and none is patchy. */
 const thinAt = (level: number, d: number, part: number): number => Math.max(0, 2 * Math.log2(Math.max(1e-6, d) / PAINT.all[level])) - Math.log2(part);
