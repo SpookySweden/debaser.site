@@ -308,7 +308,7 @@ export class Hand {
   /** Every pit once more, for running water that begins again (`pool.ts`). */
   poolAgain(): void { this.pool?.again(); for (let k = 0; k < this.count; k += 1) if (this.strokes[k].rock !== true) this.pool?.dug(this.strokes[k]); }
   /** The tiles' ages for the list (`call-up.ts`). */
-  ages(): void { const c = this.call; if (c === null) return; if (this.tookTile.length !== c.cut.tiles) this.tookTile = new Uint32Array(c.cut.tiles); const { tookTile: T, first } = this, A = c.ages; for (let t = 0; t < A.length; t += 1) { const v = T[t] - first; A[t] = v <= 0 ? 0 : v > MOST ? MOST : v; } }
+  ages(): void { const c = this.call; if (c === null) return; if (this.tookTile.length !== c.ages.length) this.tookTile = new Uint32Array(c.ages.length); const { tookTile: T, first } = this, A = c.ages; for (let t = 0; t < A.length; t += 1) { const v = T[t] - first; A[t] = v <= 0 ? 0 : v > MOST ? MOST : v; } }
 
   private keyOf(q: Piece): string | Node | number { return q.kind === 0 ? q.name : q.kind === 1 ? (q.node as Node) : q.tile; }
   private put(key: string | Node | number, i: number, kind: 0 | 1 | 2, rank: number, near: number): void {

@@ -45,7 +45,7 @@ export type ShadeCard = { gl: WebGL2RenderingContext; shade: WebGLTexture[]; fra
 export type Draw = (list: Drawn, way: Way, size: number, middle: boolean) => number;
 
 export class Shade {
-  readonly near = new Reach(SIZE[0]); readonly middle = new Reach(SIZE[1]); readonly far: Far; readonly roof: Roof;
+  readonly near = new Reach(SIZE[0]); readonly middle = new Reach(SIZE[1]); readonly far: Far; roof: Pick<Roof, 'lost' | 'texture' | 'change' | 'early' | 'prepare' | 'middle' | 'reach'>;
   /** The most faces drawn into the squares in a picture. */
   most = 120_000;
   readonly told = { faces: 0, passes: 0, near: false, middle: false, /** The land's own shade had its share of this picture. */ far: false };
@@ -59,10 +59,14 @@ export class Shade {
   /** (`great-switch.ts`: while the great shadow is off, the far reach as it was before it; `far` is then asked nothing.) */
   private readonly first: FarFirst | null;
   constructor(readonly things: Things, readonly parts: readonly Part[], readonly call: CallUp, get: (l: number, f: number, i: number, j: number) => Square | null, ask: (names: readonly string[]) => void, far: Far | null = null) {
-    const q = things.at, l = Math.hypot(q[0], q[2]), e: Three = [q[2] / l, 0, -q[0] / l]; this.F = [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]], q];
+    const q = things.at, l = Math.hypot(q[0], q[2]), e: Three = [q[2] / l, 0, -q[0] / l]; this.F = [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]], [q[0], q[1], q[2]]];
     this.base = Math.round(things.water?.level ?? parts[0]?.lo ?? 0); this.far = far ?? new Far(get, ask); this.far.home = frameOf(q, this.base); this.first = GREAT ? null : new FarFirst(q, this.base, get, ask); this.roof = new Roof(call, parts, this.base);
   }
   lost(): void { this.card = null; this.near.lost(); this.middle.lost(); this.far.lost(); this.first?.lost(); this.roof.lost(); }
+  /** THINGS ANYWHERE: a frame whose ways go along with the eye (`things-held.ts`, stand); null: it stays as it is where one landed, and the ball bends away under it. */
+  axes: readonly [Three, Three, Three] | null = null;
+  /** Its places on the card given back. */
+  end(gl: WebGL2RenderingContext): void { const c = this.card; if (c !== null && c.gl === gl) { for (const t of c.shade) gl.deleteTexture(t); gl.deleteFramebuffer(c.frame); gl.deleteSampler(c.compare); gl.deleteSampler(c.raw); for (const r of [this.near, this.middle]) gl.deleteBuffer(r.list); } this.card = null; this.near.lost(); this.middle.lost(); this.roof.lost(); }
   /** The sheet of what stands over each place, told while one is still far off. */
   early(): void { this.roof.early(); }
   /** Somebody dug, heaped or felled there. */
@@ -112,7 +116,7 @@ export class Shade {
 
   /** One picture's share. `E`: the eye in the frame, over the sea as near.ts has it; `ahead`: where it looks; `floor`: the ground's height under it; `list`: makes the list of all that throws into the near square (`call`). */
   prepare(gl: WebGL2RenderingContext, eye: Eye, E: Three, ahead: Three, floor: number, sun: Three, light: Three, list: (way: Way) => number, draw: Draw, cast: ((way: Way) => number) | null): void {
-    const c = this.start(gl), told = this.told; told.faces = 0; told.passes = 0; told.near = told.middle = told.far = false; const up = Math.max(1, E[2] - floor); this.sun = sun; this.eye = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), dot(eye.at, this.F[2]) - RADIUS];
+    const c = this.start(gl), told = this.told; told.faces = 0; told.passes = 0; told.near = told.middle = told.far = false; const up = Math.max(1, E[2] - floor); this.sun = sun; if (this.axes !== null) { for (let k = 0; k < 3; k += 1) for (let v = 0; v < 3; v += 1) this.F[k][v] = this.axes[k][v]; this.eye = [E[0], E[1], E[2]]; } else this.eye = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), dot(eye.at, this.F[2]) - RADIUS];
     this.strength = this.on ? strengthAt(up) : 0; if (!this.on || up > HIGHEST) return; if (sun[2] < -0.02) { this.roof.prepare(gl); return; }
     this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ if (this.first !== null) { this.first.prepare(gl, this.eye[0], this.eye[1], sun, now); told.passes = this.first.told.passes; } else { this.far.prepare(gl, eye.at, light, up, eye.tall, now); told.far = true; told.passes = this.far.told.passes; } for (const r of [this.near, this.middle]) r.tick();
     // THE NEAR SQUARE lies round one's feet, a little ahead, wider by steps the higher one is. Turning the head hardly moves it.
@@ -141,9 +145,9 @@ export class Shade {
   tell(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, land: boolean, back: ArrayLike<number>): void {
     const c = this.card, first = this.first?.tell() ?? null, far = (this.first === null ? this.far.tell() : first) !== null, ready = this.sun[2] < -0.02 || (far && this.near.now !== null && this.middle.now !== null), high = GREAT && this.strength <= 0, out = (v: Three): Three => (land ? ([0, 1, 2].map((k) => v[0] * this.F[0][k] + v[1] * this.F[1][k] + v[2] * this.F[2][k]) as Three) : v), E = this.eye, day = this.sun[2] >= -0.02 && (high || (this.near.now !== null && this.middle.now !== null));
     /* (From higher up the squares count for nothing and are no longer waited for; the land's shade stays.) */
-    gl.uniform4f(at.uShadeOn, c === null || (high ? !far && day : !ready) ? 0 : !GREAT ? this.strength : this.on ? this.far.strength : 0, day ? 1 : 0, this.disc, this.strength); places(gl, at); if (c === null) return;
+    gl.uniform4f(at.uShadeOn, c === null || (high ? !far && day : !ready) ? 0 : !GREAT ? this.strength : this.on ? this.far.strength : 0, day ? 1 : 0, this.disc, this.strength); places(gl, at); if (at.uRoofAt) gl.uniform3f(at.uRoofAt, this.roof.middle[0], this.roof.middle[1], this.roof.reach); if (c === null) return;
     [out([1, 0, 0]), out([0, 1, 0]), out([0, 0, 1])].forEach((a, k) => { const n = (['uFx', 'uFy', 'uFz'] as const)[k]; if (at[n]) gl.uniform4f(at[n] as WebGLUniformLocation, a[0], a[1], a[2], E[k] - (k === 2 ? this.base : 0)); }); if (at.uBack) gl.uniform3f(at.uBack, back[0], back[1], back[2]);
-    const V = this.rows, layers = [0, 0, 0, 0], sizes = [1, 1, 1, 1], deeps = [1, 1, 1, 1]; [this.near.was, this.near.now, this.middle.was, this.middle.now].forEach((g0, k) => { const r = k < 2 ? this.near : this.middle, g = g0 ?? r.now; if (g === null) return; const { way, layer } = g, d = [way.middle[0] - E[0], way.middle[1] - E[1], way.middle[2] - (E[2] + (E[0] * E[0] + E[1] * E[1]) / (2 * RADIUS))]; layers[k] = layer; sizes[k] = way.wide; deeps[k] = way.deep; [way.su, way.sv, way.to].forEach((a, m) => { const s = m < 2 ? 0.5 / way.wide : -0.5 / way.deep, o = out(a); for (let q = 0; q < 3; q += 1) V[k * 12 + m * 4 + q] = o[q] * s; V[k * 12 + m * 4 + 3] = 0.5 - (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * s; }); });
+    const V = this.rows, layers = [0, 0, 0, 0], sizes = [1, 1, 1, 1], deeps = [1, 1, 1, 1]; [this.near.was, this.near.now, this.middle.was, this.middle.now].forEach((g0, k) => { const r = k < 2 ? this.near : this.middle, g = g0 ?? r.now; if (g === null) return; const { way, layer } = g, d = [way.middle[0] - E[0], way.middle[1] - E[1], way.middle[2] - (E[2] + (this.axes !== null ? 0 : (E[0] * E[0] + E[1] * E[1]) / (2 * RADIUS)))]; layers[k] = layer; sizes[k] = way.wide; deeps[k] = way.deep; [way.su, way.sv, way.to].forEach((a, m) => { const s = m < 2 ? 0.5 / way.wide : -0.5 / way.deep, o = out(a); for (let q = 0; q < 3; q += 1) V[k * 12 + m * 4 + q] = o[q] * s; V[k * 12 + m * 4 + 3] = 0.5 - (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * s; }); });
     gl.uniform4fv(at.uSq, V); gl.uniform4f(at.uSqLayer, layers[0], layers[1], layers[2], layers[3]); gl.uniform4f(at.uSqWide, sizes[0], sizes[1], sizes[2], sizes[3]); gl.uniform4f(at.uSqDeep, deeps[0], deeps[1], deeps[2], deeps[3]); gl.uniform2f(at.uSqGlide, this.near.glide, this.middle.glide);
     if (this.first === null) this.far.put(gl, at, land ? null : (v) => [dot(v, this.F[0]), dot(v, this.F[1]), dot(v, this.F[2])], this.disc, 12);
     else {
