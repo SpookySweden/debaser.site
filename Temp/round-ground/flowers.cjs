@@ -1,0 +1,11 @@
+// THE FLOWERS ON THE BANK, counted: up the river, each picture once as it is and once with every flower's head black; what differs is a head one sees. node Temp/round-ground/flowers.cjs [--suns 60,32,12] [--png]      as they were before the new light (BASE of ground-shadows), and as they are
+const path = require('node:path'), S = require('../ground-shadows/stage.cjs'), { png } = require('../world-ladder/lib.cjs');
+const BLACK = [['round/near-words.ts', 'ink = BLOOM[int(vBloom)] * (0.82 + 0.3 * o);', 'ink = vec3(0.0);']];
+/** Cells with a head in them, how bright those are, and how many are plainly white or plainly yellow beside what they would be without. */
+function heads(a, black) { let n = 0, white = 0, yellow = 0; const sum = [0, 0, 0]; for (let k = 0; k < a.length; k += 3) { const d = [0, 1, 2].map((c) => a[k + c] - black[k + c]); if (Math.max(...d) < 24) continue; n += 1; for (let c = 0; c < 3; c += 1) sum[c] += a[k + c]; if (d[2] > 0.72 * d[0]) white += 1; else if (d[2] < 0.5 * d[0] && d[1] < 1.02 * d[0]) yellow += 1; } return { n, white, yellow, mean: sum.map((v) => Math.round(v / Math.max(1, n))) }; }
+async function count(suns, plants = [], keep = null) {
+  const eye = S.eyeOf('river'), told = suns.map((s) => { const H = S.sunAt(s, S.AZ, 'river'); return { look: S.lookFor(H), px: S.skyFor(eye, H) }; }), shots = await Promise.all([[], BLACK].map(async (more) => { const st = await S.stage({ plants: [...plants, ...more], base: more }), o = []; try { for (const t of told) o.push(await (async () => { const r = {}; for (const w of ['base', 'now']) r[w] = st.cells((await st.run('shown', w, t.look, eye, t.px)).px); return r; })()); } finally { await st.close(); } return o; }));
+  return suns.map((s, k) => { const r = { sun: s }; for (const w of ['base', 'now']) { r[w] = heads(shots[0][k][w], shots[1][k][w]); keep?.(s, w, shots[0][k][w]); } return r; });
+}
+module.exports = { count };
+if (require.main === module) (async () => { const i = process.argv.indexOf('--suns'), suns = (i < 0 ? '32' : process.argv[i + 1]).split(',').map(Number); for (const r of await count(suns, [], process.argv.includes('--png') ? (s, w, px) => png(path.join(S.OUT, `flowers-${s}-${w}.png`), px, 600, 323) : null)) console.log(JSON.stringify(r)); })().catch((e) => { console.error(e); process.exit(1); });
