@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
+import { PROJECT_DOCS_ON, isDocShelf } from '../../lib/docs/project-switch';
 import { pluralise } from '../../lib/forum/format';
 import { CHAT_ON } from '../../lib/project-chat/switch';
 import { VISIBILITY_WORDS, canEditShelf, canManage, canReadShelf, canRemove, projectPath, shelfInfo } from '../../lib/project-space/rules';
@@ -14,6 +15,7 @@ import ProfileLink from '../ProfileLink';
 import BoardShelf from './BoardShelf';
 import ChatShelf from './chat/ChatShelf';
 import ConceptsShelf from './ConceptsShelf';
+import DocShelf from './DocShelf';
 import GalleryShelf from './GalleryShelf';
 import LinksShelf from './LinksShelf';
 import MusicShelf from './MusicShelf';
@@ -86,6 +88,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
           {shelf === 'links' ? <LinksShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'board' ? <BoardShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'timeline' ? <TimelineShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {isDocShelf(shelf) && PROJECT_DOCS_ON ? <DocShelf projectId={project.id} shelf={shelf} viewer={viewer} canEdit={canEdit} /> : null}
           {shelf === 'chat' && CHAT_ON ? <ChatShelf project={project} role={role} viewer={viewer} repository={repository} /> : null}
           {shelf === 'music' ? <MusicShelf repository={repository} projectId={project.id} projectName={project.name} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'concepts' ? <ConceptsShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
@@ -137,7 +140,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
               <Link key={id} href={projectPath(project.slug, id)} className="block hover:bg-pointed" {...explain(`Opens the ${info.label} shelf of this project.`, info.summary)}>
                 <div className={TITLE_BAR}>
                   <span>{info.label}</span>
-                  {id === 'chat' ? null : (
+                  {id === 'chat' || isDocShelf(id) ? null : (
                     <span>
                       {count} {pluralise(count, info.unit, info.units)}
                     </span>

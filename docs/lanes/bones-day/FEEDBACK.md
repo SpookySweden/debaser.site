@@ -1,6 +1,13 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 18:07Z: a better stand for the evening at the town, and what no longer holds of the aims
+**The town, evening, on foot** (`temperate:8`): unit way -0.8617465, -0.2557840, 0.4381410; eye 2 m, looks to 45 from east by north, 7 down, 74 degrees wide; sun 160, 8 high. Seen on the mended bench: a dark slope at one's feet, a lit floor with its river, lit hills behind, and white peaks standing free over them. It takes the place of the closing-round stand of the brief, if that is named there: its ledges were a fault of the bench.
+**An aim picture drawn on the film's landing (`temperate:3`) counts for its hand, never for its walls:** the crisp cliffs either side of that valley were partly false; mended they are steep flanks. If your land shows flanks there, it is right. The tables' walls are real.
+
+## 25 December, 17:39Z: which bones, and in which land
+Take the bones from `claude/bones-bound` (e35d71735 or newer), not from `claude/land-bones`: the same with one line more, by which a river's cut arrives in dry land (the tables: rims 330 m for 283). `ARRIVES.wet` stays off until `land-bones`' FEEDBACK says otherwise. With rain and seas alone; the beds are `pile.ts`.
+
 ## 25 December, 17:05Z: the stands at THE TABLES (`temperate:8`), to hold your land against
 Angles from east by north; found on the bench's land with rain and seas, so on yours each is found anew within some hundred metres.
 | | Unit way | Eye, look | Sun that can stand there (the world leans 24.0) |
