@@ -7,10 +7,13 @@ const mapped = (o, f) => (ArrayBuffer.isView(o) ? f(o) : Array.isArray(o) ? o.ma
 const plain = (a) => { const b = new a.constructor(a.length); b.set(a); return b; }, sharedOf = (a) => { if (!self.crossOriginIsolated || a.byteLength < 1e5) return a; const b = new a.constructor(new SharedArrayBuffer(a.byteLength)); b.set(a); return b; };
 async function valley(say) {
   if (Q.has('film') && !Q.has('make')) return V.unpack(await (await fetch(`kept.bin?place=${place}`)).arrayBuffer());
-  const name = `${place} ${seed} ${window.STAMP}`; if (!Q.has('make')) try { const got = await inBox('readonly', (s) => s.get(name)); if (got) { say('The valley is known here already.'); return mapped(got, sharedOf); } } catch { /* (This browser keeps nothing for us: it is made each time.) */ }
-  const w = startHelper(), L = await new Promise((yes, no) => { w.onmessage = ({ data }) => { if (data.say) { say(`The valley is being made: ${data.say.replace(/:.*/, '')}.`); return; } if (data.bad) no(new Error(data.bad)); else yes(data.got.L); }; w.postMessage({ id: 1, kind: 'make', seed, place }); }); w.terminate();
-  if (!Q.has('film')) setTimeout(() => { inBox('readwrite', (s) => { s.clear(); return s.put(mapped(L, plain), name); }).catch(() => {}); }, 15000); return L;
+  const name = `${place} ${seed} ${window.STAMP}`; if (!Q.has('make')) try { const got = await inBox('readonly', (s) => s.get(name)); if (got) { say('This place is known here already.'); return mapped(got, sharedOf); } } catch { /* (This browser keeps nothing for us: it is made each time.) */ }
+  const w = startHelper(), L = await new Promise((yes, no) => { w.onmessage = ({ data }) => { if (data.say) { say(`This place is being made: ${data.say.replace(/:.*/, '')}.`); return; } if (data.bad) no(new Error(data.bad)); else yes(data.got.L); }; w.postMessage({ id: 1, kind: 'make', seed, place }); }); w.terminate();
+  if (!Q.has('film')) setTimeout(() => { inBox('readwrite', (s) => { const old = s.getAllKeys(); old.onsuccess = () => { for (const k of old.result) if (!String(k).endsWith(window.STAMP)) s.delete(k); }; return s.put(mapped(L, plain), name); }).catch(() => inBox('readwrite', (s) => { s.clear(); return s.put(mapped(L, plain), name); }).catch(() => {})); }, 15000); return L;
 }
+// The six places: a list at the side, and N for the next. Each is made from its number the first time, and kept.
+const KEYS = Object.keys(KN.PLACES), go = (k) => { const q = new URLSearchParams(location.search); q.set('place', k); q.delete('make'); q.delete('number'); location.search = q.toString(); };
+if (!Q.has('film')) { for (const k of KEYS) { const b = document.createElement('button'); b.textContent = KN.PLACES[k].name; if (k === place) b.setAttribute('aria-current', 'true'); b.onclick = () => { if (k !== place) go(k); }; $('worlds').append(b); } document.title = `One valley: ${KN.PLACES[place].name.toLowerCase()}`; addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey) go(KEYS[(KEYS.indexOf(place) + 1) % KEYS.length]); }); }
 (async () => {
   const say = (t) => { $('say').textContent = t; }, t0 = performance.now();
   try {

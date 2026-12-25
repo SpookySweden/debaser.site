@@ -14,7 +14,7 @@ const PLACES = {
   wet: { name: 'A YOUNG WET WORLD', number: 3, body: null, weight: 1, air: 1, warmth: 10, water: 1, age: 0.5, stone: 'beds', life: 3, light: 1, sun: 5772 },
   dry: { name: 'THE SAME VALLEY, DRY', number: 3, body: null, weight: 1, air: 1, warmth: 10, water: 0.05, age: 0.5, stone: 'beds', life: 3, light: 1, sun: 5772 }, // (One knob from today's: its water, as the site's desert s75p0 has it.)
   ice: { name: 'A WORLD OF ICE', number: 352610557 % 65536, body: 's5p2', weight: 0.71, air: 0.47, warmth: -40, water: 0.38, age: 0.24, stone: 'beds', life: 0, light: 0.24, sun: 3996 },
-  airless: { name: 'A MOON WITHOUT AIR', number: 2826371069 % 65536, body: 's51p0m1', weight: 0.67, air: 0, warmth: -10, water: 0, age: 0.48, stone: 'dust', life: 0, light: 1.31, sun: 3937, planet: { across: 27.3, light: 1 } },
+  airless: { name: 'A MOON WITHOUT AIR', number: 2826371069 % 65536, body: 's51p0m1', weight: 0.67, air: 0, warmth: 24, water: 0, age: 0.48, stone: 'dust', life: 0, light: 1.31, sun: 3937, planet: { across: 27.3, light: 1 } },
   lava: { name: 'A HOT WORLD OF LAVA', number: 190344626 % 65536, body: 's235p0', weight: 2.53, air: 0.47, warmth: 55, water: 0.11, age: 0.07, stone: 'basalt', life: 0, light: 2.11, sun: 8895 },
   mats: { name: 'WET, LONG BEFORE TREES', number: 168767687 % 65536, body: 's32p1', weight: 1.93, air: 0.47, warmth: 8, water: 0.62, age: 0.08, stone: 'basalt', life: 1, light: 0.8, sun: 5619 },
 };

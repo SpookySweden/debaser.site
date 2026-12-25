@@ -47,7 +47,7 @@ float square(sampler2DShadow m, vec4 s, vec3 r, float more, out float edge) {
   vec3 t = q * 0.5 + 0.5; return texture(m, t);
 }
 /** ...and that of things near by. r: from the eye. */
-float nearLit(vec3 r, float nl) { float e, v = 1.0, a = square(uSh1, uS1, r, (1.2 + 2.2 * (1.0 - nl)) / 1024.0, e); v = mix(v, a, e); a = square(uSh0, uS0, r, (1.2 + 2.2 * (1.0 - nl)) / 1024.0, e); return mix(v, a, e); }
+float nearLit(vec3 r, float nl) { float e, v = 1.0, a = square(uSh1, uS1, r, (1.2 + 2.2 * (1.0 - nl)) / 1024.0, e); if (LIFE < 3) e *= 1.0 - smooth1((length(r) - 34.0) / 40.0); /* (where no trees stand, the land's own shadow takes over long before the square ends) */ v = mix(v, a, e); a = square(uSh0, uS0, r, (1.2 + 2.2 * (1.0 - nl)) / 1024.0, e); return mix(v, a, e); }
 /** An ink with so much of the sun on it, so much of the sky, its grain s. The light goes in clear steps. */
 vec3 inked(vec3 ink, float on, float open, float s, float steps, vec3 back) {
   float at = (clamp(on, 0.0, 1.25) + s * 0.17) * steps, st = (floor(at) + smooth1((fract(at) - 0.3) / 0.4)) / steps, sh = floor(s * 2.4 + 0.5) / 2.4;

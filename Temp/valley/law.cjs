@@ -1,6 +1,7 @@
 // THE SAME FOR EVERYBODY, and MATTER. About a minute; --plants shows each claim red with its fault put in.
 //   SUMS   nothing that decides a place asks for a sine, a power, an exponential, a logarithm, the clock or chance
 //   SAME   the valley made by make.cjs' own words and the quick way (quick/), in two processes, is the same to the last bit; another number makes another valley
+//          --worlds asks the same of two other worlds (worlds.cjs)
 //   ORDER  the ground at a place is the same whoever asked before, in whatever order
 //   KEPT   what is dug out is all still there (to a millionth of what was moved)
 //   RUNS   the ditch fills from the river, and only once its last bank is through
@@ -8,11 +9,14 @@
 //   DARK   more and more ground gets wet, and none before the water comes
 const { execFile } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const has = (n) => process.argv.includes(n), hashOf = (...arrays) => { const h = crypto.createHash('sha1'); for (const a of arrays) h.update(Buffer.from(a.buffer, a.byteOffset, a.byteLength)); return h.digest('hex').slice(0, 12); };
-if (has('--make')) { const L = require(has('--plain') ? './make.cjs' : './quick/make.cjs').make(Number(process.argv.at(-1))); console.log(hashOf(L.R, L.G, L.S, L.Z, L.worn, L.wet, L.sun, L.snow, L.wide.Z, L.rolled), JSON.stringify(L.reaches[0].P).length); process.exit(0); }
+if (has('--make')) { const { PLACES, world } = require('./worlds.cjs'), last = process.argv.at(-1), W = world(PLACES[last]), L = require(has('--plain') ? './make.cjs' : './quick/make.cjs').make(PLACES[last] ? W.number : Number(last), () => {}, W); console.log(hashOf(L.R, L.G, L.S, L.Z, L.worn, L.wet, L.sun, L.snow, L.wide.Z, L.rolled, ...(PLACES[last] ? [L.stuff, L.wide.snow] : [])), JSON.stringify(L.reaches[0]?.P ?? L.path).length); process.exit(0); }
 let bad = 0; const claim = (n, ok, said) => { if (!ok) bad += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n.padEnd(6)} ${said}`); }, plants = has('--plants'), here = (f) => path.join(__dirname, f);
 const wrong = (text) => { const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'[^'\n]*'/g, "''"); return code.match(/\b(?:sin|cos|tan|pow|exp)f?\(|Math\.(sin|cos|tan|atan2?|asin|acos|pow|exp|log\w*|hypot|cbrt|random|sinh|cosh|tanh|expm1)\b|\*\*|Date\b/g) ?? []; };
 // (The land and the ditch are asked in a process of their own, while the valleys are made.)
-if (has('--rest')) theRest(); else {
+if (has('--rest')) theRest(); else if (has('--worlds')) { // (The knobs are in both makers too: a heavy world without roots, and one of ice.)
+  const make = (n, plain) => new Promise((done) => execFile(process.execPath, [__filename, '--make', ...(plain ? ['--plain'] : []), n], (e, out) => done(e ? `(${e.message.split('\n')[0]})` : out.trim())));
+  Promise.all(['mats', 'ice'].flatMap((n) => [make(n, true), make(n)])).then((g) => { for (const [i, n] of ['mats', 'ice'].entries()) claim('SAME', g[i * 2] === g[i * 2 + 1] && !g[i * 2].startsWith('('), `${n}, in plain words: ${g[i * 2]}, the quick way: ${g[i * 2 + 1]}`); process.exitCode = bad ? 1 : 0; });
+} else {
 const rest = new Promise((done) => execFile(process.execPath, [__filename, '--rest', ...process.argv.slice(2)], (e, out, err) => done({ out: out + err, bad: e ? (e.code >= 10 ? e.code - 10 : 9) : 0 })));
 const DECIDE = ['num.cjs', 'make.cjs', 'land.cjs', 'matter.cjs', 'quick/make.cjs', 'quick/sums.c', 'worlds.cjs', 'other.cjs', 'trees.cjs'];
 const sums = DECIDE.map((f) => [f, wrong(fs.readFileSync(here(f), 'utf8'))]); claim('SUMS', sums.every(([, w]) => w.length === 0), sums.map(([f, w]) => `${f} ${w.length ? w.join(' ') : 'clean'}`).join(', '));
