@@ -14,7 +14,9 @@ import type { SkyField } from './starsky';
 import type { Camera, StarSystem } from './universe';
 
 /** One switch; and each part's own, for looking at it alone. */
-export const NEAR_WAYS = { on: false as boolean, light: true, band: true, dust: true, way: true };
+export const NEAR_WAYS = { on: false as boolean, light: true, band: true, dust: true, way: true, /** Laid together with the way down through a galaxy (another bench's): the band comes in by just so much as that galaxy, drawn as one, goes. */ seam: false };
+/** How much of the band is there in the picture drawn last: so much less of the galaxy's old body is drawn (the same suns, twice). */
+export const bandNow = { share: 0 };
 
 /* ------------------------------------------------------------------ 1. one light ahead */
 
@@ -137,7 +139,7 @@ const WAYS = 6 * SIDE * SIDE;
  * of every size, and an eye makes out those that are as wide as this from where it is), and how much flatter than wide they lie, as all the disc's gas does; how the sum becomes light. `most`: of the light of its
  * suns too close together to tell apart, so little, and only where they are thickest: the band is points. (Smooth light was a brown smoke before one.)
  */
-const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 38 };
+const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 38, heart: 170 };
 /** So many lines of sight a picture while it is being made. */
 const A_PICTURE = 700;
 /** ...and so many rows of the stirred block. */
@@ -356,7 +358,9 @@ export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: 
       const seen = light * by;
       if (seen < 0.12) continue;
       const hot = (tableYoung[at] * (1 - du) + tableYoung[at + 1] * du) * (1 - dv) + (tableYoung[at + SIDE] * (1 - du) + tableYoung[at + SIDE + 1] * du) * dv;
-      const full = lightOfBand((light * band.open) / sky.eye), lit = most * full * full;
+      // (And where they are so many that no eye tells them apart, in the galaxy's heart, it is one light, and grows with how many: never elsewhere.)
+      const crowd = light / sky.eye - 1.1;
+      const full = lightOfBand((light * band.open) / sky.eye), lit = most * full * full + (crowd > 0 ? (LINE.heart * share * (1 - Math.exp(-crowd * 0.7))) / 255 : 0);
       r[n] += lit * (or + (yr - or) * hot);
       g[n] += lit * (og + (yg - og) * hot);
       b[n] += lit * (ob + (yb - ob) * hot);
@@ -373,10 +377,11 @@ export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: 
 const smooth = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const RUNGS = 512;
-export type Dust = { system: StarSystem | null; gear: number; /** How much there is of it, as the table was made. */ much: number; /** How far the eye has opened to it (1: not at all). */ open: number; far: number; thin: Float32Array; nx: number; ny: number; nz: number };
+const SOFTER = 5;
+export type Dust = { system: StarSystem | null; gear: number; /** How much there is of it, as the table was made. */ much: number; /** How far the eye has opened to it (1: not at all). */ open: number; far: number; thin: Float32Array; /** The same, each softer than the last by twice as much: for a disc so far off that a tile of the sheet is wider than its lanes (or they broke into dashes). */ soft: Float32Array[]; nx: number; ny: number; nz: number };
 /** How much dust a system of so many years (in the book's steps of 42 million) has left: most is ground up and gone in its first few hundred million; what its belts still grind stays, a few hundredths. */
 export const dustLeft = (steps: number): number => 1 / (1 + Math.max(0, steps) / 3) + 0.012;
-export const newDust = (): Dust => ({ system: null, gear: 0, much: 0, open: 1, far: 0, thin: new Float32Array(RUNGS + 2), nx: 0, ny: 1, nz: 0 });
+export const newDust = (): Dust => ({ system: null, gear: 0, much: 0, open: 1, far: 0, thin: new Float32Array(RUNGS + 2), soft: Array.from({ length: SOFTER }, () => new Float32Array(RUNGS + 2)), nx: 0, ny: 1, nz: 0 });
 /** How thick the dust lies at each distance from its sun (`gear`: how much wider than their rails its worlds' paths are drawn). */
 function dustOf(dust: Dust, system: StarSystem, gear: number, left: number): void {
   if (dust.system === system && Math.abs(dust.gear / gear - 1) < 1e-3 && Math.abs(dust.much / left - 1) < 0.02) return;
@@ -411,6 +416,15 @@ function dustOf(dust: Dust, system: StarSystem, gear: number, left: number): voi
     much *= left + (0.12 * left + 0.16 * Math.sqrt(left)) * 10 * Math.exp(-(((r - belt) / Math.max(0.2, wide * 0.2)) ** 2));
     dust.thin[n] = much * Math.max(0, Math.min(1, (edge * 1.12 - r) / (edge * 0.22)));
   }
+  softened(dust);
+}
+/** The softer tables: each a mean over so many rungs, twice as many as the last. */
+function softened(dust: Dust): void {
+  const last = RUNGS + 1;
+  for (let k = 0; k < SOFTER; k += 1) {
+    const from = k === 0 ? dust.thin : dust.soft[k - 1], to = dust.soft[k], wide = 1 << k;
+    for (let n = 0; n <= last; n += 1) to[n] = (from[Math.max(0, n - wide)] + 2 * from[n] + from[Math.min(last, n + wide)]) / 4;
+  }
 }
 /** How high it lies, as a share of how far out; how strongly its grains throw light on forward. */
 const HIGH = 0.036;
@@ -422,8 +436,8 @@ const DEEP = 2.6;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
 export const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
-const PLAIN = 2.8;
-const DARK = 20;
+const PLAIN = 3.2;
+const DARK = 60;
 /** For a check: what the last picture's dust was worked from. */
 export const DUST_TOLD = { open: 1, asked: 0, away: 0, far: 0, first: 0, high: 0, gear: 0, much: 0, sum: 0, fine: false };
 /**
@@ -433,12 +447,16 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   DUST_TOLD.asked += 1;
   if (much <= 0 || system.planets.length === 0) return;
   dustOf(dust, system, gear, much);
-  const { far, thin, nx, ny, nz } = dust;
+  const { far, nx, ny, nz } = dust;
   const away2 = sx * sx + sy * sy + sz * sz;
   const away = Math.sqrt(away2);
   if (away > far * 60) return;
   const sheet = away > far * FINE ? fine : coarse;
   const { tile, across, down, r: red, g: green, b: blue } = sheet;
+  // (Of its tables the one as soft as a tile is wide there.)
+  const wide = away > far ? ((away * tile) / camera.focal) * (RUNGS / far) : 0;
+  const level = Math.min(SOFTER, Math.max(0, Math.round(Math.log2(Math.max(1, wide)))));
+  const thin = level === 0 ? dust.thin : dust.soft[level - 1];
   const places = sheet === fine ? ROUNDS.out : ROUNDS.within;
   sheet.any = true;
   const first = system.planets[0].a * gear;
@@ -519,7 +537,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     }
   }
   // (In the dark between the lanes the eye opens to what little there is; not farther than an eye can.)
-  if (most > 0) dust.open *= Math.exp(Math.max(-0.03, Math.min(0.03, Math.log(Math.max(1, Math.min(DARK, dust.open * (Math.exp(PLAIN) - 1) / Math.max(1e-6, Math.exp(most) - 1))) / dust.open))));
+  if (most > 0) dust.open *= Math.exp(Math.max(-0.05, Math.min(0.05, Math.log(Math.max(1, Math.min(DARK, dust.open * (Math.exp(PLAIN) - 1) / Math.max(1e-6, Math.exp(most) - 1))) / dust.open))));
   Object.assign(DUST_TOLD, { open: dust.open, away, far, first, high, gear, much, sum: told, fine: sheet === fine });
 }
 

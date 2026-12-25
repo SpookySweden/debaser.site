@@ -25,6 +25,7 @@ import { BAYER, type DyeName, GLINT, STAR_HEAT, STAR_HEAT_OF, SUN_HEAT, heatDyes
 import type { OpenFrame } from './draw-open';
 import { darkOf, heartGear, shownAt } from './hole-far';
 import { AWAY, awayAlong, awayBy, farNow, holeOff } from './faraway';
+import { bandNow } from './near-ways';
 import { drawField, drawSmall, skyHour } from './nightsky';
 import { grandly } from './framing';
 import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap, holeTime } from './state';
@@ -458,9 +459,10 @@ export function* drawBehind(f: OpenFrame) {
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {
-      count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
+      // (NEAR WAYS: the band is this galaxy's own suns, seen from inside: as it comes this body goes, or they are there twice.)
+      count: Math.round((1 - bandNow.share) * bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,
-      haze: body * (1 - NIGHT_BODY.haze * along),
+      haze: body * (1 - NIGHT_BODY.haze * along) * (1 - bandNow.share),
       sun: state.outer.sun,
       light: (asked?.shines ?? 1) * (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
       small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),

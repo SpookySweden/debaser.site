@@ -20,7 +20,7 @@ import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 import { flashing } from './inside';
 import { dustStands } from './nebula/live';
-import { NEAR_WAYS, bandComes, bandGrains, bandInto, bandStep, skiesOf, dustInto, dustLeft, faintSheet, passingSuns, layFaint, newBand, newDust, spreadFaint, type Band, type Dust, type Faint } from './near-ways';
+import { NEAR_WAYS, bandNow, bandComes, bandGrains, bandInto, bandStep, skiesOf, dustInto, dustLeft, faintSheet, passingSuns, layFaint, newBand, newDust, spreadFaint, type Band, type Dust, type Faint } from './near-ways';
 import type { StarState } from './state';
 import { gearOfSystem, sunIn } from './whereabouts';
 
@@ -82,14 +82,16 @@ export function drawLast(f: DrawBodies): void {
     // THE NEAR WAYS: the galaxy's band all round, and the dust of the worlds' plane, on empty sky alone.
     // (NEAR WAYS: the sky of the sun one follows, made from when it is chosen, long before one is there: for the whole gulf it is that one sky.)
     let comes = 0;
+    const isIn = Math.max(Math.min(1, farNow.along * 3), NEAR_WAYS.seam && state.visit !== null && state.visit.heart === undefined && state.visit.spot === undefined ? (1 - f.hearth) * (1 - f.wave) : 0);
     if (NEAR_WAYS.on && NEAR_WAYS.band && state.features.omega && !state.rushing && state.portrait?.skyField !== undefined && state.age !== undefined && state.visit !== null && state.visit.heart === undefined && state.visit.spot === undefined) {
       let kept = NEAR.get(state);
       if (kept === undefined) NEAR.set(state, (kept = { sheet: null, coarse: null, band: newBand(), dust: newDust() }));
       const goal = state.systems[state.visit.system];
       bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, goal.x, goal.y, goal.z, still);
-      if (farNow.along > 0) comes = bandComes(kept.band, still);
+      if (isIn > 0) comes = bandComes(kept.band, still);
     }
-    if (NEAR_WAYS.on && state.features.omega && !state.rushing && farNow.along > 0 && airy > 0 && state.portrait !== null) {
+    bandNow.share = NEAR_WAYS.on ? comes * isIn : 0;
+    if (NEAR_WAYS.on && state.features.omega && !state.rushing && isIn > 0 && airy > 0 && state.portrait !== null) {
       let kept = NEAR.get(state);
       if (kept === undefined) NEAR.set(state, (kept = { sheet: null, coarse: null, band: newBand(), dust: newDust() }));
       const sheet = (kept.sheet = faintSheet(kept.sheet, w, h));
@@ -97,7 +99,7 @@ export function drawLast(f: DrawBodies): void {
       const old = state.age ?? 0;
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
         // (Behind the clouds before it: their dust hides it, as it hides any light.)
-        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * Math.min(1, farNow.along * 3) * (1 - 0.3 * old), mix(sunColour(0.3, 0.2), white, 0.6), mix(sunColour(0.8, 0.7), white, 0.35));
+        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), mix(sunColour(0.3, 0.2), white, 0.6), mix(sunColour(0.8, 0.7), white, 0.35));
         spreadFaint(coarse, sheet);
         layFaint(pixels, w, h, sheet, airy, isKept, dustStands(w, h));
         faintSheet(sheet, w, h);
@@ -122,7 +124,7 @@ export function drawLast(f: DrawBodies): void {
       }
       spreadFaint(coarse, sheet);
       layFaint(pixels, w, h, sheet, airy, isKept);
-      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * comes * Math.min(1, farNow.along * 3) * airy * (1 - 0.25 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), isKept, dustStands(w, h));
+      if (NEAR_WAYS.band && state.portrait.skyField !== undefined) for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * comes * isIn * airy * (1 - 0.12 * old), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), isKept, dustStands(w, h));
     }
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);
