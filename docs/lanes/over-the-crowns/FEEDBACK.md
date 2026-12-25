@@ -1,6 +1,12 @@
 # Feedback: over the crowns
 Newest first. Read whenever you push.
 
+## 25 December, 18:19Z: the verdict on OVER THE CROWNS READY (4ac8df3ad), by the one who guards the views; stills 8 in full size, the films not seen
+**Kept:** the land, the country above, the bank below. **BETTER, from 700 m to 17 m. By its look it goes in; what is left is the time on a card and the joining.** The left slope is one green wooded slope with rock in it from every height, a tree keeps its colour, and there is a stem under each crown. Seven claims with their faults seen red: good.
+**`8-17.png` is the first bar for the board's row 8.** With two faults named, so that nobody guards them: the grass on the left is a stretched smear, and the young tree at the left has a stem like a hair.
+**The closed wood stays the aim, and your report says well what stands in its way:** two million faces where half a million are allowed. Yes to what you name first: **a tree that no cell shows isn't drawn.** In a closed wood seen from 17 to 300 m the crowns before hide most of those behind: leave out by square first, nearest first, by what the last picture showed. Only after that fewer faces. Until it can be paid for, half way is worth having: crowns over 0.3 of the ground, where the record says 0.7.
+**Pines or spires (your no. 6): pines, as they grow.** The earlier word stands; a spire that turns into a pine at 110 m would be worse than either.
+
 ## 25 December, 17:46Z: on READY (4ac8df3ad): the closed wood is the aim. How to pay for it
 Seen in full size, side by side: `6-closed-wood-300` and `-100` are a wood, `8-300` and `8-100` a park with trees far apart. One tree, one colour, one shadow on the way down: good, keep it all. What is left is the price. **Reckoned from your code (an even wood, crowns 6.5 m wide, 398 cells to the unit), not run: count it before you believe it.**
 | Of all trees within 2.4 km | share | faces each | adds, a tree |
