@@ -16,8 +16,12 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { block, sky } = require('./BLOCK/run.cjs');
 
-const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', blink: 'blink', dust: 'look', wrong: 'hand', beside: 'hand', back: 'in', stays: 'end' };
+/** Faults only seen with the room over the cut (`--room`). */
+const ROOMED = ['mute'];
+const CAUGHT_BY = { mute: 'hand', holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', blink: 'blink', dust: 'look', wrong: 'hand', beside: 'hand', back: 'in', stays: 'end' };
 const PLANTS = {
+  // The room over a cut at rest, and nothing under it answering.
+  mute: ['block.ts', 'b.off > 0 && !(REST.room && b.cut !== null && !b.cut.leaving);', 'b.off > 0;'],
   // The cut's holes are the map's own; HOME's numbers given away; a newcomer's seed by its number; its life not its own; no heights; the cut's own meters; a galaxy that is not the map's stayed in; the universe not put back for the way home; no dust; a cut left standing at POINT B.
   holes: ['block-cut.ts', 'map.holes.map((hole) => ({ ...hole }))', '[...map.holes]'],
   home: ['block-cut.ts', 'if (isHomePatch(...highPatchOf(m.qx[i], m.qy[i]))) continue;', ''],
@@ -44,7 +48,7 @@ if (process.argv.includes('--plants')) {
   const { spawnSync } = require('node:child_process');
   let missed = 0;
   for (const [name, by] of Object.entries(CAUGHT_BY)) {
-    const run = spawnSync(process.execPath, [__filename, '--only', by, '--plant', name], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    const run = spawnSync(process.execPath, [__filename, '--only', by, '--plant', name, ...(ROOMED.includes(name) ? ['--room'] : [])], { encoding: 'utf8', maxBuffer: 1 << 26 });
     if (run.status !== 0) missed += 1;
     console.log(`${run.status === 0 ? 'caught    ' : 'NOT CAUGHT'} ${name}\n${run.stdout.split('\n').filter((line) => /^ {2}RED/.test(line)).slice(0, 2).join('\n')}${run.stderr.split('\n').filter((line) => /Error/.test(line)).slice(0, 2).join('\n')}`);
   }

@@ -767,6 +767,9 @@ function saysOf(state: OmegaState, b: Block): BlockSays {
   };
 }
 
+/** Whether nothing answers the pointer: the room is over what would. (At rest the cut lies under it and does.) */
+const mute = (b: Block): boolean => b.off > 0 && !(REST.room && b.cut !== null && !b.cut.leaving);
+
 /** WHOLE's engine, with the block over it. The page runs it once the block has been asked for (`block-door.ts`). */
 export const blockEngine: Engine<OmegaState> = {
   ...surveyEngine,
@@ -775,22 +778,22 @@ export const blockEngine: Engine<OmegaState> = {
   action,
   press: (state, x, y, values, env, move) => {
     const b = BLOCKS.get(state);
-    if (b !== undefined && charted(state) && (b.off > 0 || beside(b, state, env, x, y))) return;
+    if (b !== undefined && charted(state) && (mute(b) || beside(b, state, env, x, y))) return;
     surveyEngine.press?.(state, x, y, values, env, move);
   },
   probe: (state, x, y, values, env) => {
     const b = BLOCKS.get(state);
-    return b !== undefined && (b.off > 0 || beside(b, state, env, x, y)) ? null : (surveyEngine.probe?.(state, x, y, values, env) ?? null);
+    return b !== undefined && (mute(b) || beside(b, state, env, x, y)) ? null : (surveyEngine.probe?.(state, x, y, values, env) ?? null);
   },
   marks: (state, values, env) => {
     const b = BLOCKS.get(state);
     if (b === undefined) return surveyEngine.marks?.(state, values, env);
     const says = saysOf(state, b);
-    const key = `${JSON.stringify(says)} ${b.off > 0}`;
-    const marks = (b.off > 0 ? undefined : surveyEngine.marks?.(state, values, env)) as object | undefined;
+    const key = `${JSON.stringify(says)} ${mute(b)}`;
+    const marks = (mute(b) ? undefined : surveyEngine.marks?.(state, values, env)) as object | undefined;
     if (marks === undefined && key === b.told) return undefined;
     b.told = key;
     if (marks !== undefined) b.marks = marks;
-    return { ...b.marks, ...(b.off > 0 ? { marks: [] } : {}), block: says };
+    return { ...b.marks, ...(mute(b) ? { marks: [] } : {}), block: says };
   },
 };
