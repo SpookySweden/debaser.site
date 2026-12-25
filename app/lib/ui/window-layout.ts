@@ -529,6 +529,11 @@ export function defaultRect(spec: WindowSpec, viewport: WindowSize, top: number)
 const specs: Record<string, WindowSpec> = {};
 let saved: SavedLayouts = {};
 let order: string[] = [];
+/**
+ * The windows folded away just now (`setWindowAway`): still open, but out of sight - no part of a group's drag or resize,
+ * nothing to snap to, no box set on them from outside, and saved as shut, so that none pops up by itself after a reload.
+ */
+const away = new Set<string>();
 /** The screen each filled window was filled on (`boxToReturnTo`). */
 const filledOn = new Map<string, WindowSize>();
 /** The current screen shape's pop-up memory (`PopoutMemory`), oldest first. */
@@ -583,8 +588,8 @@ function write(next: Record<string, SavedWindow>, patch: Partial<Omit<LayoutStat
   order = [...order.filter((id) => id in next), ...Object.keys(next).filter((id) => !order.includes(id))];
 
   const openPerGroup = new Map<string, number>();
-  for (const w of Object.values(next)) {
-    if (w.open && w.group !== null) openPerGroup.set(w.group, (openPerGroup.get(w.group) ?? 0) + 1);
+  for (const [id, w] of Object.entries(next)) {
+    if (w.open && w.group !== null && !away.has(id)) openPerGroup.set(w.group, (openPerGroup.get(w.group) ?? 0) + 1);
   }
 
   const windows: Record<string, LiveWindow> = {};
@@ -592,7 +597,7 @@ function write(next: Record<string, SavedWindow>, patch: Partial<Omit<LayoutStat
     const w = next[id];
     const prev = state.windows[id];
     const z = order.indexOf(id);
-    const grouped = w.open && w.group !== null && (openPerGroup.get(w.group) ?? 0) >= 2;
+    const grouped = w.open && !away.has(id) && w.group !== null && (openPerGroup.get(w.group) ?? 0) >= 2;
     const flash = (prev?.flash ?? 0) + (flashed === id ? 1 : 0);
     const unchanged =
       prev !== undefined &&
@@ -620,7 +625,9 @@ function plain(): Record<string, SavedWindow> {
 
 /** The current bucket, as it would be saved. */
 function snapshotBucket(): SavedBucket {
-  const bucket: SavedBucket = { screen: { ...state.viewport }, windows: plain(), order: [...order] };
+  const windows = plain();
+  for (const id of away) if (windows[id] !== undefined) windows[id] = { ...windows[id], open: false };
+  const bucket: SavedBucket = { screen: { ...state.viewport }, windows, order: [...order] };
   if (Object.keys(popouts).length > 0) bucket.popouts = { ...popouts };
   return bucket;
 }
@@ -701,7 +708,7 @@ function members(id: string, windows = state.windows): string[] {
   const group = windows[id]?.group ?? null;
   if (group === null) return [id];
   // The grabbed window first: a drag treats `ids[0]` as the one in the hand.
-  return [id, ...Object.keys(windows).filter((other) => other !== id && windows[other].open && windows[other].group === group)];
+  return [id, ...Object.keys(windows).filter((other) => other !== id && windows[other].open && !away.has(other) && windows[other].group === group)];
 }
 
 /** Rejoins a window to its saved group only if it still sits flush against an open member of it. */
@@ -745,10 +752,24 @@ export function windowOpened(id: string): void {
 /** A window closed. The rest of its group stays put; it keeps its group id so it can rejoin. */
 export function windowClosed(id: string): void {
   mounted.delete(id);
+  away.delete(id);
   const known = state.windows[id];
   if (known === undefined || !known.open) return;
 
   write({ ...plain(), [id]: { ...plain()[id], open: false } });
+  scheduleSave();
+}
+
+/** A window folded away, or brought back. Back again, it rejoins its group only if it still sits flush against it. */
+export function setWindowAway(id: string, on: boolean): void {
+  if (away.has(id) === on) return;
+  if (on) away.add(id);
+  else away.delete(id);
+  if (state.windows[id] === undefined) return;
+
+  const next = plain();
+  if (!on) next[id] = { ...next[id], group: settleGroup(id, next) };
+  write(next);
   scheduleSave();
 }
 
@@ -770,7 +791,7 @@ export function detachWindow(id: string, flash = true): void {
   const oldGroup = known.group;
   next[id] = { ...next[id], group: null };
 
-  const rest = Object.keys(next).filter((other) => next[other].open && next[other].group === oldGroup);
+  const rest = Object.keys(next).filter((other) => next[other].open && !away.has(other) && next[other].group === oldGroup);
   const pieces = connectedPieces(rest.map((other) => ({ id: other, rect: next[other].rect })));
   pieces.forEach((piece, index) => {
     const group = piece.length < 2 ? null : index === 0 ? oldGroup : newGroupId();
@@ -872,7 +893,7 @@ export function moveTo(x: number, y: number, time = performance.now()): void {
 
   const moving = drag.ids.map((id) => drag!.starts[id]);
   const others = Object.keys(state.windows)
-    .filter((id) => !drag!.ids.includes(id) && state.windows[id].open)
+    .filter((id) => !drag!.ids.includes(id) && state.windows[id].open && !away.has(id))
     .map((id) => state.windows[id].rect);
   const snapped = snapOffset(moving, others, x - drag.pointerX, y - drag.pointerY);
   const floors = drag.ids.map((id) => floorFor(id, drag!.floor));
@@ -901,7 +922,7 @@ export function endMove(): void {
   const next = plain();
   const touching = new Set<string>();
   for (const other of Object.keys(next)) {
-    if (ids.includes(other) || !next[other].open) continue;
+    if (ids.includes(other) || !next[other].open || away.has(other)) continue;
     if (ids.some((id) => areFlush(next[id].rect, next[other].rect))) touching.add(other);
   }
 
@@ -950,7 +971,7 @@ export function resizeTo(x: number, y: number): void {
 
   // The windows a shared edge can move: open members of the same group (and the grabbed one).
   const pool = Object.keys(state.windows).filter(
-    (other) => other === id || (group !== null && state.windows[other].open && state.windows[other].group === group),
+    (other) => other === id || (group !== null && state.windows[other].open && !away.has(other) && state.windows[other].group === group),
   );
   let rects: Record<string, WindowRect> = {};
   for (const other of pool) rects[other] = starts[other];
@@ -1001,7 +1022,7 @@ export function windowMinSize(id: string): WindowSize | null {
  */
 export function setWindowRect(id: string, rect: WindowRect): void {
   const known = state.windows[id];
-  if (known === undefined || !state.ready) return;
+  if (known === undefined || !state.ready || away.has(id)) return;
   const min = specs[id]?.min ?? { w: 160, h: 120 };
   const w = Math.round(Math.min(state.viewport.w, Math.max(min.w, rect.w)));
   const h = Math.round(Math.min(state.viewport.h - state.top, Math.max(min.h, rect.h)));
@@ -1173,6 +1194,7 @@ export function resetLayoutStore(): void {
   order = [];
   popouts = {};
   filledOn.clear();
+  away.clear();
   mounted.clear();
   state = { ...state, ready: false, windows: {} };
   for (const listener of listeners) listener();

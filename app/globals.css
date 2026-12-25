@@ -4312,6 +4312,11 @@ section[data-tv-in-keys] > .media-tv-hints [data-tv-hint='leaves'] {
   box-shadow: 0 0 0 var(--border-width-line) var(--color-ink);
 }
 
+/* Its window folded away: the same bar broken into dots, so it reads apart from open and from shut without its colour. */
+.dock-lit[data-on='folded'] {
+  background-image: repeating-linear-gradient(90deg, var(--color-accent-ink) 0 calc(var(--border-width-line) * 4), transparent 0 calc(var(--border-width-line) * 8));
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .dock-slot:hover .dock-tile:not(:active),
   .dock-tile:focus-visible:not(:active) {

@@ -76,7 +76,7 @@ export default function HistoryWindow() {
   useBesidePanel('history', HISTORY_WINDOW, state.open);
   if (!state.open) return null;
   return (
-    <DockWindow title="HISTORY" onClose={close} id="history" defaultSize={HISTORY_WINDOW.size} minSize={HISTORY_WINDOW.min} status="YOUR LOG">
+    <DockWindow title="HISTORY" foldKey="history" onClose={close} id="history" defaultSize={HISTORY_WINDOW.size} minSize={HISTORY_WINDOW.min} status="YOUR LOG">
       <HistoryLog />
     </DockWindow>
   );

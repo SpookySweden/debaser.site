@@ -88,6 +88,7 @@ import { queueChips, queueCleared, queueFiltersOn } from '../lib/watch/queue-chi
 import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import MediaThumb from './media-card/MediaThumb';
 import { explain } from '../lib/ui/explain';
+import { useResting } from '../lib/ui/resting';
 
 /** The crowns (`mark-crown`, `mark-crown-filled` in app/lib/ui/art/slots.ts), shown at 16px. */
 const CROWN_SRC = `/${artSlot('mark-crown')?.path ?? 'assets/icons/crown.png'}`;
@@ -775,9 +776,11 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
 
   // While something is picked up: ESC puts it back (and is kept from closing the window), and a release that
   // never reached its row - the row went, pulled in by somebody else - drops nothing.
+  // (In a folded QUEUE window ESC is not for what is in it: folded-windows.ts.)
+  const resting = useResting();
   const dragging = drag !== null;
   useEffect(() => {
-    if (!dragging) return;
+    if (!dragging || resting) return;
     const putBack = () => {
       press.current = null;
       dragNow.current = null;
@@ -796,7 +799,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
       window.removeEventListener('pointerup', putBack);
       window.removeEventListener('pointercancel', putBack);
     };
-  }, [dragging]);
+  }, [dragging, resting]);
 
   /** What makes an addition row draggable for a crown: a press, a move past PICK_UP_PX, a release over the queue. */
   const grabbers: PickUp = {
@@ -2204,8 +2207,10 @@ function SeriesPicker({
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const resting = useResting();
 
   useEffect(() => {
+    if (resting) return;
     boxRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -2214,7 +2219,7 @@ function SeriesPicker({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onCancel]);
+  }, [onCancel, resting]);
 
   async function add(straight: boolean) {
     const links = read.episodes.filter((_, index) => ticked.has(index)).map(episodeLink);

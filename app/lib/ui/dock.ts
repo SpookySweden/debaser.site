@@ -105,7 +105,10 @@ export function withDockTick(choices: DockChoices | undefined, def: DockDef, on:
   return next;
 }
 
-/** What the dock draws, in order: the core buttons left on, MODULES, then the extras ticked on. */
-export function dockShown(choices: DockChoices | undefined): DockDef[] {
-  return DOCK.filter((def) => dockIsOn(def, choices));
+/**
+ * What the dock draws, in order: the core buttons left on, MODULES, then the extras ticked on. A folded window (`held`)
+ * keeps its button whatever the ticks say: it is the way back (Luke, 2026-12-25; folded-windows.ts).
+ */
+export function dockShown(choices: DockChoices | undefined, held?: ReadonlySet<string>): DockDef[] {
+  return DOCK.filter((def) => dockIsOn(def, choices) || held?.has(def.key) === true);
 }
