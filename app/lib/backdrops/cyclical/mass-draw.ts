@@ -4,7 +4,9 @@ import { WIDTH } from './cosmology';
 import { ease, STILL_FROM } from './cycle';
 import { BY_HOLE, fallen, MASS, massDate, massEdge, massFar, massSide, shellAt } from './drawing-in';
 import { massMiddle } from './drawing-out';
-import { dotsBy, dustBy } from './mass-dust';
+import { dotsBy, dustBy, type DustAsk } from './mass-dust';
+import { toneOf } from './mass-dust-hand';
+import { askDust, dustFree, dustReady } from './mass-dust-helper';
 import { tiltOfHole } from './hole-look';
 import { ONE_HOLE, soft as softly, type Hole } from './one-hole';
 import { addBehind, behindsOf, bendRound, bodiesOf, bodyAt, drawBodies, fallingAt, farOf, isBehind, layBehinds, shownNow, type Behinds, type Body, type Great, type HolesAsk, type Shown } from './one-hole-map';
@@ -106,7 +108,9 @@ const through = (now: Now, r: number): number => (now.wide > 0 ? 1 - (r - now.ed
 
 /** Where every distance falls to now, read at even steps (`fallen`, for a hundred thousand grains a picture). */
 const STEPS = 2048;
-const falls = new Float32Array(STEPS + 2);
+let falls = new Float32Array(STEPS + 2);
+/** (The next picture's, for the helper.) */
+let fallsNext = new Float32Array(STEPS + 2);
 let perStep = 1;
 function layFalls(t: number): void {
   perStep = STEPS / (MASS.end - COPIES.from);
@@ -156,34 +160,74 @@ function rowsOf(now: Now, h: number): number {
 
 /* ---------------------------------------------------------------- the dust */
 
-type Dust = { key: string; f: number; part: number; parts: number; sum: Float32Array; layer: Uint32Array };
+/** `own`: the layer was made here, and not long ago (not by the helper). */
+type Dust = { own: boolean; key: string; f: number; part: number; parts: number; sum: Float32Array; layer: Uint32Array };
 const DUSTS = new WeakMap<Cycle, Dust>();
-/** The dust of the map and its copies, counted a cell each, then dots of its blue in four tones: a share of the grains a picture while time creeps, all of them after a jump. */
-function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number, inks: Inks, whole: boolean): Uint32Array {
+/** What is asked of the kernel for the dust at `now` (its falls are in `falls`): but for which of the grains. */
+function askOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number): Omit<DustAsk, 'part' | 'parts'> {
+  return {
+    n: cycle.goo.n, rows, right: now.side === 1, w, h, x: rails.gooX, y: rails.gooY, in: rails.gooIn, by: cycle.gooBy, hole: BY_HOLE, falls,
+    num: [now.s, now.at, now.down, now.shell, now.edge, now.wide, H, W, MASS.far - 0.5, COPIES.from, MASS.end, THINS, perStep, COPIES.up, COPIES.down, 0, ...copiesIn(now, w, h, 0, 0)],
+  };
+}
+/** The dust's five tones in every column of the picture: redder near the edge. */
+function tonesOf(now: Now, w: number, inks: Inks): Uint32Array {
+  const tones = new Uint32Array(w * 5);
+  for (let x = 0; x < w; x += 1) {
+    const ink = mix(inks.dust, inks.deep, 0.8 * soft((c01(through(now, (x + 0.5 - now.at) / now.s)) - 0.15) / 0.2));
+    for (let tone = 1; tone <= 4; tone += 1) tones[x * 5 + tone] = mix(inks.ground, ink, 0.125 * tone);
+  }
+  return tones;
+}
+/** So much of the dust's way, in cells, may the helper's layer be off the picture's own moment: a picture and a half of the quickest it goes. */
+const NEAR_ENOUGH = 1.6;
+/** Where the dust goes so slowly that it is counted here in more parts than this, there is little to help with. */
+const HELPED = 3;
+/**
+ * The dust of the map and its copies, counted a cell each, then dots of its blue in four tones: a share of the grains a picture while time creeps, all of them after a jump. Where time goes quicker than that, a helper thread makes the
+ * next picture's while this one is drawn (`mass-dust-helper.ts`; `nowAt`: the law at another moment); what is not ready is made here.
+ */
+function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number, inks: Inks, whole: boolean, nowAt: (f: number) => Now): Uint32Array {
   let dust = DUSTS.get(cycle);
-  if (dust === undefined || dust.sum.length !== w * h) DUSTS.set(cycle, (dust = { key: '', f: -1, part: 0, parts: 1, sum: new Float32Array(w * h), layer: new Uint32Array(w * h) }));
+  if (dust === undefined || dust.sum.length !== w * h) DUSTS.set(cycle, (dust = { own: false, key: '', f: -1, part: 0, parts: 1, sum: new Float32Array(w * h), layer: new Uint32Array(w * h) }));
   const key = `${inks.key} ${now.s} ${now.down}`;
   const { goo } = cycle;
   // (No more parts than leave the grains within a cell of where they are.)
-  const creep = (now.f - dust.f) * 60 * 0.6 * now.s;
+  const far = 60 * 0.6 * now.s;
+  const goes = now.f - dust.f;
+  const creep = goes * far;
   const jumped = whole || dust.key !== key || !(creep >= 0) || creep > 8;
   if (jumped) Object.assign(dust, { key, part: 0, parts: 1 });
   else if (dust.part === 0) dust.parts = Math.max(1, Math.min(8, Math.floor(1 / Math.max(1e-3, creep))));
   dust.f = now.f;
+  const full = (5 * goo.n) / (H * now.s * now.s);
+  if (!jumped && dust.parts <= HELPED && creep > 0) {
+    const ready = dustReady(dust, key, now.f, NEAR_ENOUGH / far);
+    const next = now.f + goes;
+    if (next < STILL_FROM && dustFree()) {
+      const then = nowAt(next);
+      [falls, fallsNext] = [fallsNext, falls];
+      layFalls(then.t);
+      askDust(dust, key, next, askOf(cycle, rails, then, w, h, rowsOf(then, h)), full, tonesOf(then, w, inks), BAYER);
+      [falls, fallsNext] = [fallsNext, falls];
+    }
+    if (ready !== null) {
+      Object.assign(dust, { own: false, part: 0 });
+      return ready;
+    }
+  }
+  // (The first of its own after the helper's: all at once, or its last own layer would come up again, long out of date.)
+  if (!dust.own) Object.assign(dust, { own: true, part: 0, parts: 1 });
   const { sum } = dust;
   const { gooX, gooY, gooIn } = rails;
-  const { gooBy } = cycle;
-  const counted = dustBy({
-    n: goo.n, part: dust.part, parts: dust.parts, rows, right: now.side === 1, w, h, x: gooX, y: gooY, in: gooIn, by: gooBy, hole: BY_HOLE, falls,
-    num: [now.s, now.at, now.down, now.shell, now.edge, now.wide, H, W, MASS.far - 0.5, COPIES.from, MASS.end, THINS, perStep, COPIES.up, COPIES.down, 0, ...copiesIn(now, w, h, 0, 0)],
-  }, dust);
+  const counted = dustBy({ ...askOf(cycle, rails, now, w, h, rows), part: dust.part, parts: dust.parts }, dust);
   if (!counted && dust.part === 0) sum.fill(0);
   if (!counted) for (let i = dust.part; i < goo.n; i += dust.parts) {
     if (gooIn[i] === 1 && cycle.gooBy[i] === BY_HOLE) continue;
-    const far = massFar(now.side, gooX[i]);
+    const from = massFar(now.side, gooX[i]);
     for (let row = -rows; row <= rows; row += 1) {
       const Y = gooY[i] - H / 2 + row * H;
-      let X = far + slide(Y);
+      let X = from + slide(Y);
       X -= Math.floor(X - COPIES.from);
       for (; X <= MASS.end; X += 1) {
         if (X <= now.shell || !lasts(X, i, row)) continue;
@@ -200,13 +244,8 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   if (dust.part < dust.parts) return dust.layer;
   dust.part = 0;
   const { layer } = dust;
-  const full = (5 * goo.n) / (H * now.s * now.s);
-  const tones = new Uint32Array(w * 5);
-  for (let x = 0; x < w; x += 1) {
-    const ink = mix(inks.dust, inks.deep, 0.8 * soft((c01(through(now, (x + 0.5 - now.at) / now.s)) - 0.15) / 0.2));
-    for (let tone = 1; tone <= 4; tone += 1) tones[x * 5 + tone] = mix(inks.ground, ink, 0.125 * tone);
-  }
-  if (dotsBy(dust, w, h, full, tones, BAYER, (v, step) => Math.floor(Math.min(1, v / full) * 4 + step), layer)) return layer;
+  const tones = tonesOf(now, w, inks);
+  if (dotsBy(dust, w, h, full, tones, BAYER, (v, step) => toneOf(v, step, full), layer)) return layer;
   for (let i = 0, y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
     const v = sum[i];
     layer[i] = v <= 0 ? 0 : tones[x * 5 + Math.floor(Math.min(1, v / full) * 4 + BAYER[((y & 3) << 2) + (x & 3)])];
@@ -315,7 +354,7 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
   };
 
   // The dust, under everything.
-  const dust = dustOf(cycle, rails, now, w, h, rows, inks, still);
+  const dust = dustOf(cycle, rails, now, w, h, rows, inks, still, (at2) => nowOf(cycle, at2, w, view));
   if (side === 1) pixels.set(dust);
   else for (let y = 0; y < h; y += 1) for (let x = 0, i = y * w, j = i + w - 1; x < w; x += 1) pixels[j - x] = dust[i + x];
   before?.();
