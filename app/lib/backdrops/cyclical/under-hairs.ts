@@ -152,13 +152,21 @@ function wholeLevel(chain: Chain, pin: number): void {
   for (let i = 0; i < on.length; i += 1) if (!Number.isNaN(map[i * 3])) map[i * 3 + 2] = depths[i];
 }
 
+/** What the web under the map hangs on now, for whoever goes on from it (`toward-make.ts`): its runs by depth, the galaxy steered at, and where that one's own piece of cloth is (unbent). `steps`: so many of `gs` lie before now. */
+export type UnderCloth = { law: Law; gs: readonly number[]; steps: number; runs: readonly (Run | undefined)[]; pin: number; at: V3 | null };
 /** The helper's side: kept, what it has gathered. */
-export function makeUnder(): (asked: UnderAsked) => UnderPatch {
+export function makeUnder(): { patch: (asked: UnderAsked) => UnderPatch; cloth: () => UnderCloth | null } {
   let cycle: { key: string; law: Law; light: number } | null = null;
   let room: Room | null = null;
   let chain: Chain | null = null;
   const top = (minute: number): number => movesAt(minute, GROW);
-  return ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp }) => {
+  const cloth = (): UnderCloth | null => {
+    if (cycle === null || chain === null) return null;
+    const { gs, minute, until, runs, whole, pins } = chain;
+    const last = pins.filter((it) => it !== undefined).at(-1);
+    return { law: cycle.law, gs, steps: gs.length - (until > minute ? 2 : 1), runs: [undefined, whole, ...runs.slice(2)], pin: last?.dot ?? -1, at: last?.piece ?? null };
+  };
+  const patch = ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp }: UnderAsked): UnderPatch => {
     const t0 = performance.now();
     room ??= newRoom(1024);
     const key = `${u} ${n}`;
@@ -220,6 +228,7 @@ export function makeUnder(): (asked: UnderAsked) => UnderPatch {
     const { grains } = strewn(room, { ...above, dots: bentDots(above.dots, above.middle, levels), on: above.on === above.dots ? above.dots : bentDots(above.on, above.middle, levels) }, middle, ball, depth, POINTS);
     return { n, u, minute: its.minute, until: its.until, depth, middle, ball, grains, galaxies: NONE(), ms: performance.now() - t0, dots: above.count, room: room.most(), pin: mine.dot, at: now, goes: [0, 1, 2].map((c) => then[c] - now[c]) as unknown as V3, depths: told ? its.depths : null, light: cycle.light };
   };
+  return { patch, cloth };
 }
 const NONE = (): Patch['galaxies'] => ({ name: new Float64Array(0), light: new Float32Array(0), was: new Float32Array(0), at: new Float32Array(0), go: new Float32Array(0), weight: new Float32Array(0), known: new Uint8Array(0), lives: new Float32Array(0) });
 /** All of a run's dots where the bend takes them (counted from the run's middle, as they were). */

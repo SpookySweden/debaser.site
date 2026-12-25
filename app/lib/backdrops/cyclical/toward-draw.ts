@@ -1,5 +1,6 @@
 import type { Halo } from './toward-halo';
 import { clothAt } from './toward-halo';
+import type { Haze } from './toward-haze';
 import { EVEN } from './toward-pull';
 
 /**
@@ -11,13 +12,14 @@ const ease = (t: number): number => {
   const v = Math.max(0, Math.min(1, t));
   return v * v * (3 - 2 * v);
 };
-export const DRAWN = { /** What a piece of falling gas weighs in the sums (suns). */ bit: 1.6e7, opens: { at: 2.6e6, by: 2.1 }, /** Its warmth in the web's own measure. */ heat: 2e-7, /** The haze: how much in the middle, how wide its core (light-years), how it falls. */ haze: { much: 0.15, core: 5.5e4, by: 0.9 }, stars: 0.95 };
+export const DRAWN = { /** How thick a strand of falling gas is, each way (light-years), and how many cells of that are drawn at most. */ thick: 800, most: 2.5, /** What lies thicker than even is shown by the root of it: a strand here is one, where the web's are the crests of many leaves whose light goes over all of them. */ shows: 0.55, /** Its warmth in the web's own measure. */ heat: 5e-6, /** The haze: how much in the middle, how wide its core (light-years), how it falls. */ haze: { much: 0.085, core: 5.5e4, by: 0.9, web: 0.3, from: 1.2, to: 10 }, stars: 0.95 };
 /** The falling gas into `lit` (four numbers a cell: how much, that times its warmth, two that are the galaxies'). */
-export function gasInto(lit: Float32Array, { gas }: Halo, { at, right, down, ahead, focal, w, h, size, wide }: HaloEye): number {
+export function gasInto(all: Float32Array, { gas }: Halo, { at, right, down, ahead, focal, w, h, size, wide }: HaloEye): number {
   let drawn = 0;
-  // (Even matter weighs 1 in a cell: a cell here is so many cubic light-years of the layer that is lit. Nearer than `opens` a strand is wider than a cell and opens: it is dimmer then.)
+  const lit = new Float32Array(w * h);
+  // (Even matter weighs 1 in a cell: a cell here is so many cubic light-years of the layer that is lit.)
   const cell = wide / w;
-  const one = (DRAWN.bit / (EVEN * cell * cell * 0.6 * wide)) * Math.min(1, Math.exp(DRAWN.opens.by * Math.log(wide / DRAWN.opens.at)));
+  const one = (1 / (EVEN * cell * cell * 0.6 * wide));
   const seen = (x0: number, y0: number, z0: number): [number, number, number] => {
     const [x, y, z] = [x0 - at[0], y0 - at[1], z0 - at[2]];
     const d = x * ahead[0] + y * ahead[1] + z * ahead[2];
@@ -36,15 +38,36 @@ export function gasInto(lit: Float32Array, { gas }: Halo, { at, right, down, ahe
       const [i, j] = [Math.floor(a), Math.floor(b)];
       if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) continue;
       const [p, q] = [a - i, b - j];
-      const c = (j * w + i) * 4;
-      const m = [(1 - p) * (1 - q) * e, p * (1 - q) * e, (1 - p) * q * e, p * q * e];
-      for (let k = 0; k < 4; k += 1) {
-        const to = c + (k & 1) * 4 + (k >> 1) * w * 4;
-        lit[to] += m[k];
-        lit[to + 1] += m[k] * DRAWN.heat;
-      }
+      const c = j * w + i;
+      lit[c] += (1 - p) * (1 - q) * e;
+      lit[c + 1] += p * (1 - q) * e;
+      lit[c + w] += (1 - p) * q * e;
+      lit[c + w + 1] += p * q * e;
     }
     drawn += 1;
+  }
+  // (Each as thick as it is: thinner than a cell a line, nearer a soft strand.)
+  const soft = Math.min(DRAWN.most, DRAWN.thick / cell);
+  const room = new Float32Array(Math.max(w, h));
+  if (soft > 0.4) for (let pass = 0; pass < 2; pass += 1) for (const [n, m, step, row] of [[w, h, 1, w], [h, w, w, 1]]) {
+    const whole = Math.floor(soft);
+    const part = soft - whole;
+    const by = 1 / (1 + 2 * soft);
+    for (let j = 0; j < m; j += 1) {
+      const from = j * row;
+      let sum = 0;
+      for (let i = 0; i < n; i += 1) room[i] = lit[from + i * step];
+      for (let i = 0; i <= whole && i < n; i += 1) sum += room[i];
+      for (let i = 0; i < n; i += 1) {
+        lit[from + i * step] = (sum + part * ((room[i - whole - 1] ?? 0) + (room[i + whole + 1] ?? 0))) * by;
+        sum += (i + whole + 1 < n ? room[i + whole + 1] : 0) - (i - whole >= 0 ? room[i - whole] : 0);
+      }
+    }
+  }
+  for (let i = 0; i < lit.length; i += 1) if (lit[i] > 0) {
+    const v = DRAWN.shows * Math.sqrt(lit[i]) * Math.min(1, Math.sqrt(lit[i]));
+    all[i * 4] += v;
+    all[i * 4 + 1] += v * DRAWN.heat;
   }
   return drawn;
 }
@@ -58,23 +81,81 @@ const laidOver = (was: number, ink: Ink, by: number): number => {
   }
   return to >>> 0;
 };
-/** The thin hot gas about it: warm, wide, without an edge, thinning as a halo's does. `out` to `inner`: its two inks. It is there as far as the cloth is gone, and brighter the more of the picture lies in it. */
-export function hazeOver(px: Uint32Array, { w, h, focal, size, wide }: HaloEye, halo: number, outer: Ink, inner: Ink, much: number): void {
-  const { core, by, much: most } = DRAWN.haze;
+/** THE HAZE, a quarter as fine as the picture (nothing in it has an edge): the web's own hot matter (`toward-haze.ts`, map widths; `ly` a map), as thick as it lies in a cell (even matter in the lit layer is 1). */
+export function hazeSeen({ at: list, wide: cell }: Haze, { at, right, down, ahead, focal, w, h, size, wide }: HaloEye, ly: number, edge: number): { lit: Float32Array; w: number; h: number } {
+  const [w4, h4] = [Math.ceil(w / 4) + 1, Math.ceil(h / 4) + 1];
+  let lit = new Float32Array(w4 * h4);
+  const one = 1 / ((wide / w) * (wide / w) * 0.6 * wide) / 16;
+  for (let o = 0; o < list.length; o += 4) {
+    const [px, py, pz] = [list[o] * ly, list[o + 1] * ly, list[o + 2] * ly];
+    const left = clothAt(Math.sqrt(px * px + py * py + pz * pz), edge);
+    if (left <= 0) continue;
+    const [x, y, z] = [px - at[0], py - at[1], pz - at[2]];
+    const d = x * ahead[0] + y * ahead[1] + z * ahead[2];
+    // (As deep as the cloth is lit.)
+    const deep = Math.min(ease((d / size - 0.12) / 0.4), Math.max(0, Math.min(1, 2 - Math.abs(d - size) / (0.42 * wide + 0.12e6))));
+    if (deep <= 0) continue;
+    const by = focal / d / 4;
+    const [u, v] = [w / 8 + (x * right[0] + y * right[1] + z * right[2]) * by, h / 8 + (x * down[0] + y * down[1] + z * down[2]) * by];
+    const r = Math.max(1, cell * ly * by * 0.9);
+    const many = Math.min(12, Math.ceil(r));
+    if (u < -many || v < -many || u > w4 + many || v > h4 + many) continue;
+    const e = (one * list[o + 3] * ly * ly * ly * left * deep * Math.min(4, (size / d) * (size / d))) / (1.6 * r * r);
+    for (let j = Math.max(0, Math.floor(v - many)); j <= Math.min(h4 - 1, v + many); j += 1) for (let i = Math.max(0, Math.floor(u - many)); i <= Math.min(w4 - 1, u + many); i += 1) {
+      const q = ((i + 0.5 - u) * (i + 0.5 - u) + (j + 0.5 - v) * (j + 0.5 - v)) / (r * r);
+      if (q < 1) lit[j * w4 + i] += e * (1 - q) * 1.02;
+    }
+  }
+  // (Run together over its neighbours, twice.)
+  for (let pass = 0; pass < 2; pass += 1) for (const step of [1, w4]) {
+    const to = new Float32Array(lit.length);
+    for (let i = 0; i < lit.length; i += 1) {
+      const n = step === 1 ? i % w4 : Math.floor(i / w4);
+      const last = step === 1 ? w4 - 1 : h4 - 1;
+      to[i] = 0.5 * lit[i] + 0.25 * (n > 0 ? lit[i - step] : lit[i]) + 0.25 * (n < last ? lit[i + step] : lit[i]);
+    }
+    lit = to;
+  }
+  return { lit, w: w4, h: h4 };
+}
+/** Both hazes laid on: the web's, and the galaxy's own thin hot gas, warm, wide, thinning as a halo's does. `outer`, `inner`: its inks. */
+export function hazeOver(px: Uint32Array, { at, right, down, w, h, focal, size, wide }: HaloEye, halo: number, outer: Ink, inner: Ink, much: number, web: { lit: Float32Array; w: number; h: number; /** Made from farther off or nearer: so many times wider a picture, of so many cells (`from`). */ grows?: number; from?: readonly [number, number] } | null): void {
+  const { core, by, much: most, from, to } = DRAWN.haze;
   const comes = ease(Math.log2(3.6e6 / wide) / 2.2) * much * most;
-  if (comes <= 0) return;
   const c = core * (halo / 7.2e5);
+  // (Where the galaxy is on the screen.)
+  const [cx, cy] = [w / 2 - (at[0] * right[0] * focal) / size, h / 2 - (at[1] * down[1] * focal) / size];
+  const [grows, from1] = [web?.grows ?? 1, web?.from ?? [w, h]];
+  // (How bright by how thick: read off a table, for it is asked for every cell.)
+  const glow = new Float32Array(256);
+  for (let i = 0; i < 256; i += 1) glow[i] = DRAWN.haze.web * Math.pow(Math.max(0, Math.min(1, (i / 8 - 12 - from) / (to - from))), 1.7);
   for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
-    const r = (Math.sqrt((x + 0.5 - w / 2) * (x + 0.5 - w / 2) + (y + 0.5 - h / 2) * (y + 0.5 - h / 2)) / focal) * size;
-    const v = comes * Math.exp(-by * Math.log(1 + (r / c) * (r / c))) * (1 - clothAt(r * 0.9));
-    const s = Math.floor(v * 24 + BAYER[(y & 3) * 4 + (x & 3)]) / 24;
-    if (s <= 0) continue;
-    const t = 1 / (1 + (r / c) * 0.8);
-    px[i] = laidOver(px[i], [0, 1, 2].map((k) => outer[k] + (inner[k] - outer[k]) * t) as unknown as Ink, s);
+    let v = 0;
+    let t = 0.15;
+    if (comes > 0) {
+      const r = (Math.sqrt((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy)) / focal) * size;
+      v = comes * Math.exp(-by * Math.log(1 + (r / c) * (r / c)));
+      t = 1 / (1 + (r / c) * 0.8);
+    }
+    if (web !== null) {
+      const a = Math.max(0, Math.min(web.w - 1.001, (from1[0] / 2 + (x - cx) / grows) / 4));
+      const b = Math.max(0, Math.min(web.h - 1.001, (from1[1] / 2 + (y - cy) / grows) / 4));
+      const [k, j] = [a | 0, b | 0];
+      const o = j * web.w + k;
+      const [p, q] = [a - k, b - j];
+      const m = (web.lit[o] * (1 - p) + web.lit[o + 1] * p) * (1 - q) + (web.lit[o + web.w] * (1 - p) + web.lit[o + web.w + 1] * p) * q;
+      if (m > 1e-3) {
+        const g = glow[Math.max(0, Math.min(255, Math.floor((Math.log2(m) + 12) * 8)))];
+        t = (t * v + 0.3 * g) / Math.max(1e-6, v + g);
+        v = 1 - (1 - v) * (1 - g);
+      }
+    }
+    const s = Math.floor(v * 32 + BAYER[(y & 3) * 4 + (x & 3)]) / 32;
+    if (s > 0) px[i] = laidOver(px[i], [0, 1, 2].map((n) => outer[n] + (inner[n] - outer[n]) * t) as unknown as Ink, s);
   }
 }
 /** The stars of its dwarfs and torn streams. `inks`: blue, white, amber, rose. Far off a whole dwarf is one mark, as bright as it is near. */
-export function starsOver(px: Uint32Array, { stars }: Halo, { at, right, down, ahead, focal, w, h, size, wide }: HaloEye, inks: readonly Ink[]): void {
+export function starsOver(px: Uint32Array, { stars }: Pick<Halo, 'stars'>, { at, right, down, ahead, focal, w, h, size, wide }: HaloEye, inks: readonly Ink[]): void {
   const light = new Float32Array(w * h);
   const ink = new Uint8Array(w * h);
   // (A star is worth less the wider the picture: a dwarf's many then fall into one cell and add up to a mark.)

@@ -81,7 +81,7 @@ export function halfOf(wide: number, zoom: number, gone: number): number {
   return at(4 * zoom, 4 * wide) * (1 - gone) + at(zoom, wide) * gone;
 }
 /** Once a picture and patch: its leaves thrown, ADDED to `sliced` (`slicesOf`): so two patches of one picture lie in the same slices. `gone`: how far its parts have gone from the depth before to their own places. */
-export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room: WeaveRoom; at: number }, piece: Pick<Piece, 'at' | 'ball' | 'middle'>, view: View, gone: number, shares: readonly number[], /** The slices reach so far (picture widths). */ reaches = 2 * THROW.half): void {
+export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room: WeaveRoom; at: number }, piece: Pick<Piece, 'at' | 'ball' | 'middle' | 'cold'>, view: View, gone: number, shares: readonly number[], /** The slices reach so far (picture widths). */ reaches = 2 * THROW.half): void {
   const { run, take } = room;
   const { w, h, right, down, ahead, lens, size, depth } = view;
   const width = 2 * lens * size;
@@ -120,7 +120,7 @@ export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room:
     const stands = more * leaf.stands;
     const half = halfOf(P, zoom * more, went);
     const gain = (zoom * zoom * zoom * stands) / LEAF.per / (3 * half);
-    floats(room).set([...right.map((v) => v * zoom), off(right), ...down.map((v) => v * zoom), off(down), ...ahead.map((v) => v * zoom), off(ahead) - size / width, size / width, w / 2, h / 2, w, half, gain * share, piece.ball / P, slices, went, soft, ...piece.middle.map((v) => v / P), reaches], e / 4);
+    floats(room).set([...right.map((v) => v * zoom), off(right), ...down.map((v) => v * zoom), off(down), ...ahead.map((v) => v * zoom), off(ahead) - size / width, size / width, w / 2, h / 2, w, half, gain * share, piece.ball / P, slices, went, soft, ...piece.middle.map((v) => v / P), reaches, piece.cold ?? 0], e / 4);
     // (Much nearer than it was cut for it is drawn afresh, from its dots.)
     if (again && leaf.kept !== null && leaf.dots > 0) run.afresh(leaf.dots, leaf.ids, leaf.kept.nx, leaf.kept.ny, KEEPS, (leaf.step * leaf.step * leaf.stands) / (LEAF.dots * LEAF.dots), e, w, h, lit);
     else run.glided(leaf.parts, leaf.count, leaf.first, leaf.balls, boxes * boxes * boxes, reach, e, w, h, lit);
