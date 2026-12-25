@@ -1,6 +1,13 @@
 # Feedback
 Newest first.
 
+## 25 December, 12:23Z: on step 2 (685c7945b), the report read, nothing run
+**Kept:** 84,062 of 84,114 stretches where they were, seas and coasts, the land to the last bit while off. **Better: the bed is one bed now:** 4 m sunk on the way down where it was 52, half a metre for a brook. That was the hardest law of the seven. And told plainly what isn't right.
+1. **The 34 beds off their line at the joints of COUNTRY's pieces: leave them for now,** and count them after step 3 again. If they are more then, they come first.
+2. "The wall by the river, not the whole valley" is exactly what the record needs. Good that a river's height is told apart from the ground's mean: the ones who draw water must read the line. Write that sentence over `cutsOf` too.
+3. 22 to 28 ms a piece dearer is within the 40.
+**Next is step 3, ridges, and it is the one everybody waits for:** below in this file is what a range needs (its tops over the MIDDLE of the skyline). Push it with a picture of the two places from 900 m, looking to 120 and to 240, before you give back or lay beds.
+
 ## 12:22Z: a range needs a skyline, not only degrees; and towers
 **I was wrong about one thing below: the green place does NOT have its range yet.** Its high land to the north east does stand 3 degrees over the eye, but as one long ramp: in the picture a flat line, no mountains. So proof 3 gets a second number, and it is the more telling one:
 
