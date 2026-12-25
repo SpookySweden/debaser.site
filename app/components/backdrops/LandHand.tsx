@@ -144,7 +144,7 @@ export default function LandHand() {
             [ HOLD R: RAISE A ROCK ]
           </button>
         )}
-        {doing === 'raise' ? null : (
+        {doing !== null ? null : (
           <>
             <button type="button" className={KEY} onPointerDown={press('back')} onKeyDown={byKey('back')} data-land-key="back" data-explain="TAKES THE LAST ROCK BACK, AS IF IT HAD NEVER BEEN. THE U KEY DOES IT TOO">
               [ U: TAKE IT BACK ]

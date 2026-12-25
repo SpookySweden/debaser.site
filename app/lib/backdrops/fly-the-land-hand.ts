@@ -21,8 +21,8 @@ export const REACH = 6000;
 const RESTS = 0.35, STILL = 0.04;
 /** A rock's half width against how high one is. */
 const WIDE = 0.4;
-/** TIME RUNS FASTER, the longer the key is held: an hour in a second at first (`hand-keys.ts`), twice as much each second, four days a second at the most. A valley fills in some ten seconds so, and its first water is still seen to come. */
-const HOUR = 3600, FASTEST = 96;
+/** TIME RUNS FASTER, the longer the key is held: an hour in a second at first (`hand-keys.ts`), twice as much each second, eight days a second at the most. A valley fills in some ten seconds so, and its first water is still seen to come. */
+const HOUR = 3600, FASTEST = 192;
 
 /** Where the strokes are told, and under what name they are kept in this browser ('': not at all). */
 export type HandPlace = { at: Three; high: number; name: string };

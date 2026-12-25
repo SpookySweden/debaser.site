@@ -41,11 +41,11 @@ export class Ahead {
   /** Those that may be drawn with. */
   readonly done: Record<string, Program> = {};
   /** `more`, `own`: programs somebody else had translated, which have never been drawn with. */
-  constructor(readonly gl: WebGL2RenderingContext, whose: string, texts: Readonly<Record<string, readonly [string, string]>>, more: readonly string[] = [], private readonly own: (name: string) => Program | undefined = () => undefined) { this.programs = new Programs(gl, whose, Object.entries(texts)); this.left = [...more, ...Object.keys(texts)]; if (!this.programs.says) for (const name of [...this.left]) this.give(name); }
+  constructor(readonly gl: WebGL2RenderingContext, whose: string, texts: Readonly<Record<string, readonly [string, string]>>, private readonly more: readonly string[] = [], private readonly own: (name: string) => Program | undefined = () => undefined) { this.programs = new Programs(gl, whose, Object.entries(texts)); this.left = [...more, ...Object.keys(texts)]; if (!this.programs.says) for (const name of [...this.left]) this.give(name); }
   get ready(): boolean { return this.left.length === 0; }
   /** Is the card still putting one together? */
   through(): boolean { const { gl, fence } = this; if (fence === null || gl.isContextLost()) return false; if (gl.getSyncParameter(fence.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return true; gl.deleteSync(fence.sync); this.fence = null; this.give(fence.name); return false; }
-  private its(name: string): Program | undefined { return this.programs.done[name] ?? this.own(name); }
+  private its(name: string): Program | undefined { return this.more.includes(name) ? this.own(name) : this.programs.done[name]; }
   private give(name: string): void { this.done[name] = this.its(name) as Program; this.left.splice(this.left.indexOf(name), 1); }
   /** Once a picture, before anything is drawn. `where`: null as long as there is no such place yet. */
   look(where: (name: string) => Use | null): void {
