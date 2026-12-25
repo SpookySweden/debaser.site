@@ -28,6 +28,10 @@ const PLANTS = {
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [];
 if (plant === 'late') plants.push([LAW, 'const MIDDLE: Pass', 'let lastAsked = 0;\nconst MIDDLE: Pass']);
+/** (Nor the marks of suns not yet born, on neither side: a cross for each in the code before, one cell that comes and goes in this, 2026-12-25, `check-omega-one-shell.cjs`; as HEARTH's two checks have it.) */
+const UNBORN = (old) => ['starfieldplus/draw-systems.ts', ...(old ? ['for (let c = 0; c < CLUMP_X.length; c += 1) farCell(', 'if (starless) for (let c = 0; c < CLUMP_X.length; c += 1) farCell('] : ['if (glows > 0.02) farCell(', 'if (glows > 9) farCell('])];
+/** (Nor the limits on the web's grains that the code before had, 2026-12-25, `check-cyclical-uv1a.cjs`: lifted there; and here every grain pattern made for the picture that asks.) */
+const GRAINS = (old) => (old ? ['cyclical/sim.ts', ' cells: 60_000,', ' cells: 1e12,', 'most: 64, keep: 8', 'most: 1e9, keep: 8', 'gliding: c.moving === true', 'gliding: false'] : ['cyclical/stamps.ts', '  made: 2500,', '  made: 1e12,']);
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
 
 const test = {
@@ -43,7 +47,7 @@ const test = {
       for (const way of ['natural', 'gases', 'left']) { see(me, way); for (let k = 0; k < 45; k += 1) { me.step(); me.draw(); if (k % 15 === 14) keep(); } }
       return g;
     };
-    const [a, b] = [film(base, []), film(ROOT, plants)]; performance.now = own;
+    const [a, b] = [film(base, [UNBORN(true), GRAINS(true)]), film(ROOT, [...plants, UNBORN(false), GRAINS(false)])]; performance.now = own;
     assert.equal(a.length, b.length); const n = a.findIndex((x, k) => x !== b[k]); assert.equal(n, -1, `picture ${n} of ${a.length} is not the one ${base} draws`); assert.ok(new Set(a).size > 20);
     return `${a.length} pictures, cell for cell`;
   },
