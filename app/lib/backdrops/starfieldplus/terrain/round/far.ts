@@ -109,7 +109,7 @@ export class Far {
   /** Somebody dug or heaped close by: the finest net is read anew, and told in the next picture. */
   dug(): void { this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
   private fell = false;
-  lost(): void { this.card = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; this.lies = this.told_ = null; this.fresh = true; }
+  lost(): void { this.card = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; this.lies = this.told_ = this.lay_ = null; this.sinks = 1; this.fresh = true; }
 
   private start(gl: WebGL2RenderingContext): Card {
     if (this.card !== null && this.card.gl === gl) return this.card; if (this.card !== null) this.lost(); gl.getExtension('EXT_color_buffer_float');
@@ -118,7 +118,7 @@ export class Far {
     gl.activeTexture(gl.TEXTURE0); const put = program(PUTV, PUTF), walk = program(FULLV, WALKF), sky = program(FULLV, OPENF), pool = program(FULLV, POOLF), at: Card['at'] = {}; for (const [p, names] of [[put, ['uNet', 'uH', 'uBase', 'uC', 'uWhere', 'uBare']], [walk, ['uFrom', 'uMore', 'uOpen', 'uGo', 'uOn', 'uHow', 'uWood', 'uAside', 'uWoods', 'uMet', 'uTeeth']], [sky, ['uWay']]] as const) for (const n of names) at[n] = gl.getUniformLocation(p, n);
     const quad = gl.createVertexArray() as WebGLVertexArrayObject, corners = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     const heights = NETS.map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), open = NETS.map(() => tex(T2, gl.R8, N, 0, gl.LINEAR)), work = [0, 1].map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), out = tex(TA, gl.RGBA16F, N, NETS.length * 3, gl.LINEAR), h = tex(T2, gl.R32F, SIDE, 0, gl.NEAREST), wood = tex(T2, gl.R8UI, SIDE, 0, gl.NEAREST);
-    const pt = [0, 1, 2, 3].map(() => tex(T2, gl.R16F, POOL.size, 0, gl.LINEAR));
+    const pt = [0, 1, 2, 3, 4].map(() => tex(T2, gl.R16F, POOL.size, 0, gl.LINEAR));
     this.nets = NETS.map(() => ({ x: 0, y: 0, heights: null, name: '', asked: false })); return (this.card = { gl, put, walk, sky, at, h, c: wood, quad, corners, none: gl.createVertexArray() as WebGLVertexArrayObject, heights, hf: heights.map(frame), open, ff: open.map(frame), work, wf: work.map(frame), out, of: gl.createFramebuffer() as WebGLFramebuffer, pool, pt, pf: pt.map(frame), pa: [gl.getUniformLocation(pool, 'uFrom'), gl.getUniformLocation(pool, 'uHow')] });
   }
 
@@ -147,11 +147,15 @@ export class Far {
   }
 
   /** The cold air's floor: shown (in the frame that is shown), and the one just told, which waits for its nets. */
-  private lies: (Floor & { n: number }) | null = null; private told_: (Floor & { n: number }) | null = null;
+  private lies: (Floor & { n: number }) | null = null; private told_: (Floor & { n: number }) | null = null; private lay_: (Floor & { n: number }) | null = null; private sinks = 1;
   floor(): Floor | null { return this.lies; }
+  /** For `FLOOR_WORDS`: the floor and the one before it (which stands in the last told frame, `uFarWas`), on two units from `unit` on. After `put`. */
+  putFloor(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, unit: number): void {
+    const f = this.lies, w = this.lay_ ?? f; [f, w].forEach((v, k) => { gl.activeTexture(gl.TEXTURE0 + unit + k); gl.bindTexture(gl.TEXTURE_2D, v?.texture ?? null); }); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(at.uFloor, unit); gl.uniform1i(at.uFloorWas, unit + 1); gl.uniform4f(at.uFloorAt, f?.x ?? 0, f?.y ?? 0, 1 / (f?.wide ?? 1), this.sinks); gl.uniform2f(at.uFloorWasAt, w?.x ?? 0, w?.y ?? 0);
+  }
   private pools(c: Card, x: number, y: number): void {
-    const { gl } = c, n = this.lies?.n === 0 ? 1 : 0, step = (from: WebGLTexture, to: number, how: number): void => { gl.bindFramebuffer(gl.FRAMEBUFFER, c.pf[to]); gl.bindTexture(gl.TEXTURE_2D, from); gl.uniform1i(c.pa[1], how); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-    gl.useProgram(c.pool); gl.uniform1i(c.pa[0], 0); gl.activeTexture(gl.TEXTURE0); gl.viewport(0, 0, POOL.size, POOL.size); gl.bindVertexArray(c.none); step(c.heights[POOL.net], 2, 0); step(c.pt[2], 3, 1); step(c.pt[3], 2, 2); step(c.pt[2], n, 2); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); this.told_ = { texture: c.pt[n], x, y, wide: N * NETS[POOL.net].step, n };
+    const { gl } = c, n = [0, 1, 2].find((v) => v !== this.lies?.n && v !== this.lay_?.n) ?? 0, step = (from: WebGLTexture, to: number, how: number): void => { gl.bindFramebuffer(gl.FRAMEBUFFER, c.pf[to]); gl.bindTexture(gl.TEXTURE_2D, from); gl.uniform1i(c.pa[1], how); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    gl.useProgram(c.pool); gl.uniform1i(c.pa[0], 0); gl.activeTexture(gl.TEXTURE0); gl.viewport(0, 0, POOL.size, POOL.size); gl.bindVertexArray(c.none); step(c.heights[POOL.net], 3, 0); step(c.pt[3], 4, 1); step(c.pt[4], 3, 2); step(c.pt[3], n, 2); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); this.told_ = { texture: c.pt[n], x, y, wide: N * NETS[POOL.net].step, n };
   }
 
   /** One step of the job. The coarsest net first; each ends by going on in the one round it. */
@@ -191,8 +195,8 @@ export class Far {
       const some = this.fell && !anew && moved.length === 1 && moved[0] === 0 && first === 0, passes: Pass[] = []; for (let k = NETS.length - 1; k >= first; k -= 1) { if (some && k > 0) continue; for (let n = moved.includes(k) || anew ? 0 : WAYS; n < WAYS + STEPS + 2; n += 1) passes.push([k, n]); }
       this.job = { sun: some ? this.lit : sun, nets: this.nets.map(({ x: a, y: b }, k) => (some && k > 0 ? (this.now as Told[])[k] : { x: k < first ? NOWHERE : a, y: b, layer: [0, 1, 2].find((l) => l !== this.now?.[k].layer && l !== this.was?.[k].layer) ?? 0, frame: g })), passes, step: 0 }; }
     // (Three layers: the last told, the new, and the one being made, which nobody reads yet. A sun that runs is followed faster, and the first of all is made fastest.)
-    if (this.job !== null) { const all = this.job.passes.length, once = (whole && (this.now === null || this.fresh)) || this.fell; const fast = this.now === null ? 4 : !anew && dot(sun, this.lit) < 0.99997 ? 3 : 1; let left = once ? all : this.most * fast; while (left > 0 && this.job.step < all) { this.pass(c); left -= 1; } if (this.job.step >= all) { this.was = this.now; this.now = this.job.nets; this.lit = this.job.sun; if (this.told_ !== null) { this.lies = this.told_; this.told_ = null; } this.glide = this.was === null || once ? 1 : 0; this.fell = false; this.took = Math.max(1, Math.min(30, this.since)); this.since = 0; this.job = null; this.told.whole += 1; if (first === kept_) this.fresh = false; } }
-    if (this.glide < 1) this.glide = Math.min(1, this.glide + 1 / this.took);
+    if (this.job !== null) { const all = this.job.passes.length, once = (whole && (this.now === null || this.fresh)) || this.fell; const fast = this.now === null ? 4 : !anew && dot(sun, this.lit) < 0.99997 ? 3 : 1; let left = once ? all : this.most * fast; while (left > 0 && this.job.step < all) { this.pass(c); left -= 1; } if (this.job.step >= all) { this.was = this.now; this.now = this.job.nets; this.lit = this.job.sun; this.glide = this.was === null || once ? 1 : 0; if (this.told_ !== null) { this.lay_ = this.lies; this.lies = this.told_; this.told_ = null; this.sinks = this.lay_ === null || this.glide >= 1 ? 1 : 0; } else this.sinks = 1; this.fell = false; this.took = Math.max(1, Math.min(30, this.since)); this.since = 0; this.job = null; this.told.whole += 1; if (first === kept_) this.fresh = false; } }
+    if (this.glide < 1) { this.glide = Math.min(1, this.glide + 1 / this.took); if (this.sinks < 1) this.sinks = this.glide; }
   }
   private readonly out = new Float32Array(NETS.length * 8); private readonly rows = new Float32Array(12);
   /** For whoever draws; null: nothing is known yet. */
@@ -228,4 +232,8 @@ vec2 farLit1(vec3 w, int from, int k) { w += uFarSun * FAR_STEP[k] * (k == 0 ? $
 vec2 farAll(vec3 w, int from) { for (int k = 0; k < ${M}; k += 1) { vec2 a = abs(w.xy - uFarNets[from + k].xy); float x = max(a.x, a.y) / (FAR_STEP[k] * 120.0); if (x >= 1.0) continue; vec2 l = farLit1(w, from, k); if (x > 0.85) l = mix(l, k + 1 < ${M} ? farLit1(w, from, k + 1) : vec2(1), (x - 0.85) / 0.15); return l; } return vec2(1); }
 /* (What of the sky the land leaves the place is told along with it: farOpen.) */
 float farLit(vec3 w) { if (uFarHow.w <= 0.0) return 1.0; vec2 l = farAll(w, ${M}); if (uFarHow.z < 1.0 && uFarHow.x < 0.5) l = mix(farAll(vec3(dot(uFarWas[0].xyz, w) + uFarWas[0].w, dot(uFarWas[1].xyz, w) + uFarWas[1].w, dot(uFarWas[2].xyz, w) + uFarWas[2].w), 0), l, uFarHow.z); farOpen = l.y; return l.x; }
+`;
+/** How high a place (`inLand`'s answer) stands over the cold air's floor: `Far.putFloor`. The last told floor sinks into the new one along with the shade. Past the picture's rim there is none. */
+export const FLOOR_WORDS = `uniform sampler2D uFloor, uFloorWas; uniform vec4 uFloorAt; uniform vec2 uFloorWasAt;
+float overFloor(vec3 w) { vec2 u = (w.xy - uFloorAt.xy) * uFloorAt.z, e = abs(u); float a = w.z - texture(uFloor, u + 0.5).r + 200.0 * smoothstep(0.42, 0.49, max(e.x, e.y)); if (uFloorAt.w < 1.0) { vec3 o = vec3(dot(uFarWas[0].xyz, w) + uFarWas[0].w, dot(uFarWas[1].xyz, w) + uFarWas[1].w, dot(uFarWas[2].xyz, w) + uFarWas[2].w); u = (o.xy - uFloorWasAt) * uFloorAt.z; e = abs(u); a = mix(o.z - texture(uFloorWas, u + 0.5).r + 200.0 * smoothstep(0.42, 0.49, max(e.x, e.y)), a, uFloorAt.w); } return a; }
 `;

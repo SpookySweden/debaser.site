@@ -5,7 +5,7 @@ const TOWN = { world: 'temperate:8', at: [-0.8617846, -0.2550511, 0.4384932], he
 /** `az`: the way one looks, degrees from north by east. */
 const eyeAt = (at, height, up, az, pitch, w = 600, h = 323, wide = 74) => C.eyeAt(at, height, up, (90 - az) * D, pitch * D, wide, w, h, 0);
 const there = (at, east, north) => { const G = frameAt(at), p = [0, 1, 2].map((c) => at[c] + (east * G[0][c] + north * G[1][c]) / R), l = Math.hypot(...p); return p.map((v) => v / l); };
-const heat = 0.4, light = (at, az, high, look) => hour(at, { az, high, heat, thick: 0.8, yaw: (90 - look) * D });
+const heat = 0.4, light = (at, az, high, look) => hour(at, { az, high, heat, thick: 0.8, yaw: (90 - look) * D, overhead: !process.argv.includes('--old-sky') });
 /** The board's view 7: the landing's valley from 160 m, as `fall.cjs` has it; and the same way up, for 3 and 15 km. */
 const fallen = (up) => F.eyeAt(C, q, up);
 /** A stand's own eye and light; `up`, `high`: another height, another sun. */
