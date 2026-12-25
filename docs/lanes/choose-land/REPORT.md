@@ -13,7 +13,8 @@
 6. **The helpers are dear in memory:** at the most 110 finer squares (0.8 MB each) and 160 grown ones a helper, 130 MB or so each at worst; the page 40 finished squares, 30 MB. The card holds what it held. Two helpers, no third: they are 7 to 24 in 100 busy, 49 in the fast turn.
 7. **If a helper fails, the drawer goes back to its `source`,** and that must then have the finer squares itself. On the site nothing hands it any yet: nothing there reads this drawer.
 8. **The tree of pieces is never pruned.** Whoever walks round a world keeps every piece they have met (some hundred bytes each). It was so before; walks will grow long.
-9. The bench's helpers cost what the brief says they cost (6.5 ms a square). Here one took 3 to 5.
+9. **The ground lane's claim STILL is red on the joined code, and it isn't this lane's doing.** In the bare land, before the last easing, 604 cells in a million jump by over 8 steps at 160 m (200 allowed); the record's own branch without this lane has 674. It is its new rule, one kind to a cell: where an edge moves, a whole cell flips. As shown no cell goes over 8 steps, with or without. To be weighed by the record and the ground lane.
+10. The bench's helpers cost what the brief says they cost (6.5 ms a square). Here one took 3 to 5.
 
 ## The bar, as far as it is proved
 | | today | now |
