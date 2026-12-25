@@ -355,6 +355,8 @@ no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-
 Waiting steps are served first come, first served (2026-11-30; before it one claim waited about 100 minutes while later
 ones got the turn): each keeps a ticket in `<lock>.queue\` beside the lock, `--who` lists them in order, and a dead or
 stuck one (3 minutes) is passed over. The tool as it was: `archive\heavy-step.before-fifo.cjs`.
+**Stopped while it ran (2026-12-25):** a `--worker-only` or `--alone` step that a worker ends before it is done (its card at 92 °C, the machine off) is started again once at the most; then it ends with
+`NOT DONE` (code 3). Till then it was started without end: one timing seven times on a hot card. The tool as it was: `heavy-step.before-stopped.cjs`.
 **The lane's tests (2026-12-01):** `I:\DEBASER\sessions\tools\lane-tests\` (its README says how to run each). Every swap
 of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, the night shift's included, against
 the candidate; each builds its own throwaway lane, so none touches the live lock, queue, ledger or a worker. Its
