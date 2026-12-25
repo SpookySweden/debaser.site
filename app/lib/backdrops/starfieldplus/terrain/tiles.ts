@@ -13,7 +13,7 @@
  * MOST_TILES.
  */
 import { isFrozen } from './by-cause';
-import { BELTS, BIOME, BIOMES, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
+import { BELTS, BIOME, BIOME_FOOTPRINT, biomeAt, frozenAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { GROWN as BEDS } from './grown/bedded';
 import { RELIEF_LAID } from './grown/dry';
@@ -812,7 +812,7 @@ export function practiceTiles(w: World, born: number): WorldTiles {
       // (Patches of three samples: one in six water, the others the kinds of land in turn, each time round on another slope.)
       const patch = Math.floor((k % TILE) / 3) + Math.floor(k / TILE / 3) * 6 + set * 36;
       const land = patch - Math.floor(patch / 6) - 1;
-      const kinds = BIOMES - 4;
+      const kinds = PRACTISED - 4;
       const biome = patch % 6 === 0 ? (patch / 6) % 4 : 4 + (land % kinds);
       const steep = biome < 4 ? 0 : PRACTICE_STEEP[(Math.floor(land / kinds) + biome) % PRACTICE_STEEP.length];
       s.biome[k] = biome;
@@ -831,6 +831,8 @@ export function practiceTiles(w: World, born: number): WorldTiles {
 }
 /** (Heights a radian. Near the ground `RELIEF` x 5 of it: 107 is where stones begin on snow, 150 bare rock.) */
 const PRACTICE_STEEP = [0, 60, 8, 110, 25, 180];
+/** The kinds of ground worlds have today (up to SALT). Those after it are the new lands', each behind a switch that is off: dealt in as well (2026-12-25, for an afternoon) they took the turns of the true ones, which were then practised at one or two slopes for five. Whoever switches one on widens this: `check-terrain-soft-landing` asks for it by itself. */
+const PRACTISED = BIOME.SALT + 1;
 function practised(practice: NonNullable<WorldTiles['practice']>, parent: Tile, ci: number, cj: number): Tile {
   const [i, j] = [parent.i * 2 + ci, parent.j * 2 + cj];
   // (Of the very shape a true tile has, or the quick code made for these is thrown away at the first true one.)

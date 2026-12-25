@@ -2,15 +2,15 @@
  * WORLDS 2: THE SAME FIFTY WORLDS (Temp/fifty-worlds: every so-manieth of all with ground, same place, distance and light), with any switches of both lanes. Worlds without water that have a past are drawn on paper
  * (round/paper-dead.ts), as the line will have them; all else by the site's own ground code, under the weather of an hour when its own sun stands where the picture's does.
  *   node Temp/worlds-2/draw.cjs <folder> <part> <parts> <none | all | switches by commas> [only: numbers by commas, 0 to 49] [size 240] [plain | turned | a place x:y:z]
- * `turned`: each world 40 degrees on about its axis, and lit from the other side (THE TRUE TEST). `all`: everything but air by cause. A switch of PASTS is written past, wet; the frozen sea and storm cloud without dots (globe.ts PALE) pale; of CLIMATE_FIRST as it is.
+ * `turned`: each world 40 degrees on about its axis, and lit from the other side (THE TRUE TEST). `upright`: the same place with north up (and upright:x:y:z another). `all`: everything but air by cause. A switch of PASTS is written past, wet; the frozen sea and storm cloud without dots (globe.ts PALE) pale; of CLIMATE_FIRST as it is.
  * PAPER=0 in front: the dead ones by the site's ground code too.
  */
 const fs = require('node:fs'); const path = require('node:path'); const sharp = require('sharp'); const { fly } = require('../terrain-readable/lib.cjs'); const { open, ball, unit, cross } = require('../world-pasts/lib.cjs');
 const ALL = 'past,wet,seas,on,winds,storm,ice,pale'; const HIGH = 0.74; const TURN = (40 * Math.PI) / 180;
 const [out, part, parts, asked = 'none', only = '', size = '240', view = 'plain'] = process.argv.slice(2); const S = +size; const L = open(); const F = L.get('climate-first.ts').CLIMATE_FIRST;
 for (const k of (asked === 'all' ? ALL : asked).split(',')) if (k !== 'none') { if (k === 'past') L.P.PASTS.on = true; else if (k === 'wet') L.P.PASTS.wet = true; else if (k === 'pale') L.G.PALE.ice = L.G.PALE.storm = true; else if (k in F) F[k] = true; else throw new Error(`no such switch: ${k}`); }
-let g = unit([0.62, 0.34, 0.71]); if (view.includes(':')) g = unit(view.split(':').map(Number)); if (view === 'turned') g = [g[0] * Math.cos(TURN) + g[2] * Math.sin(TURN), g[1], g[2] * Math.cos(TURN) - g[0] * Math.sin(TURN)];
-const side = view === 'turned' ? 1 : -1; const t = unit([g[2], 0, -g[0]]); const right = cross(t, g); const flat = Math.sqrt(1 - HIGH * HIGH);
+/* (All but `upright` lie on their side: east is up, south to the right, and the equator an upright line a third of the way right of the middle.) */ let g = unit([0.62, 0.34, 0.71]); if (view.includes(':')) g = unit(view.replace('upright:', '').split(':').map(Number)); if (view === 'turned') g = [g[0] * Math.cos(TURN) + g[2] * Math.sin(TURN), g[1], g[2] * Math.cos(TURN) - g[0] * Math.sin(TURN)];
+const side = view === 'turned' ? 1 : -1; const t = view.startsWith('upright') ? unit([-g[0] * g[1], 1 - g[1] * g[1], -g[2] * g[1]]) : unit([g[2], 0, -g[0]]); const right = cross(t, g); const flat = Math.sqrt(1 - HIGH * HIGH);
 // (fly's own sun: to the left and a little behind; `turned`: to the right.)
 const sun = unit(g.map((v, i) => v * HIGH + (side * right[i] * 0.8 - t[i] * 0.6) * flat)); const sunLon = Math.atan2(sun[2], sun[0]);
 const bodies = L.Bo.makeBodies(L.systems); const list = bodies.flatMap((s) => s.bodies.filter((b) => b.kind !== 'gas' && b.kind !== 'anomaly' && b.moon === -1 && b.planet >= 0).map((b) => ({ b, sun: s.suns[0] })));

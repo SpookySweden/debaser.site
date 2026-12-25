@@ -78,6 +78,19 @@ Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/heart
 Hooks: `draw-behind.ts` (beside `drawBody`; `f.hearth` says how much), `draw-gas.ts` (the great clouds go as it comes), `draw-last.ts` (no afterglow of it), `cyclical/galaxies.ts` (`buildAll`).
 Proof: `Temp/check-omega-hearth.cjs` (`--plants`), in a browser `Temp/hearth/browser.cjs`, times `Temp/hearth/laptop.cjs`, the film `Temp/hearth/film.cjs`.
 
+## The galaxy's map (2026-12-25)
+
+One switch: `GALAXY_MAP.on` in `starfieldplus/posts.ts` (off: every picture as it was; `?galaxymap=1`: on for one tab). NATURAL only. Rest at a galaxy and its map comes; the first roll puts it out.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/posts.ts` | the switch, and where one stands to read it (`POST`) |
+| `cyclical/post-map.ts` | when it comes and goes (`COMES`), the view's own turn stopped for it (`HOLDS`), what is in it, its dots, what steps back beside them (`BACK`) |
+| `post-names.ts` | pure: its words, how large (`lettersOf`), and where each goes (`placeNames`) |
+| `components/backdrops/PostNames.tsx` | the words on the page; a great sun's name takes a click |
+
+Hooks: `cyclical/dive.ts` (its steps, its click, its words), `mark-live.ts` (`markStar`), `marks.ts`, `--text-map-name` in the tokens. Proof: `Temp/check-omega-galaxy-map.cjs` (`--plants`); times `Temp/galaxy-map/browser.cjs`, `steps.cjs`; where it comes `stops.cjs`; one look `map.cjs`; the real page `copy.sh` and `page.cjs`; the film `film.cjs`.
+
 ## Suns' lives (2026-12-23)
 
 ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts` (on since 2026-12-23): off, every sun is as it always was. On, a galaxy's suns live by its book.
@@ -275,6 +288,8 @@ DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KIN
 | File | What it does | Whose next work is here |
 |---|---|---|
 | `terrain/past.ts` | WORLD PASTS (`PASTS.on`, off; `PASTS.wet` beside it, for worlds with water whose crust stands still): what a world went through as one list, oldest first (`pastOf`: hits, floods of lava, a mountain, a gorge, trenches, scarps), and the ground with all of it laid on in that order (`pastAt`, asked by `planet.ts` `sampleBefore`); rays, frost and blown sand (`rayAt`, `frostAt`, `sandAt`) | proof: `Temp/check-world-pasts.cjs`; stills, films and numbers: `Temp/world-pasts/` |
+| `terrain/climate-first.ts`, `terrain/by-cause.ts` | CLIMATE FIRST (`CLIMATE_FIRST`, six parts, all off): a world's sea, warmth, ice and fire by cause and its name read off at the end; what asks for a cause and no longer for the name | proof: `Temp/check-climate-first.cjs`; the clouds' lean and belts: `windRows` in `globe.ts`, `riseRows` in `../climate.ts`; what a lake keeps: `paidLakes` in `rivers.ts` |
+| `terrain/sea-ice.ts` | what one sees of a frozen sea from orbit (`CLIMATE_FIRST.ice`): long cracks, ridges, old and dusty ice, each by its cause | |
 | `terrain/kept.ts` | the worlds no new law may change, by the body's own name: one list for every lane | |
 | `terrain/round/paper-dead.ts`, `paper-dead-card.ts` | the six inks of a world without water, which lies where, the three lights; the same as a table for the card (`paper.ts`' look stays as it is) | |
 | `land-without-water.ts`, `land-without-water-on.ts` (beside `fly-the-land.ts`) | LAND WITHOUT WATER (`LAND_WITHOUT_WATER.on`, off): the new ground on any world on which nothing flows: who watches, and the hand that lays it over today's | `land-for-all.ts` RULES |

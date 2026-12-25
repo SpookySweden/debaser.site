@@ -522,9 +522,33 @@ function detailRows(w: World, out: Float32Array, from: number, to: number): void
  * middle of a belt, so what was a patch is drawn out: to streaks and commas where the wind changes from one latitude to the next, least where it doesn't. A little thicker where the air rises (the equator,
  * between the second and third belt), thinner where it sinks. And the patches are as large as the turning makes them (Rhines 1975: many belts, small weather; few belts, great weather).
  */
-const WIND_FAR = 0.7;
-const PATCHES_A_BELT = 1.7;
-const RISING = 0.16;
+const WIND_FAR = 0.25;
+/**
+ * THE LEAN, by the world's turning (Coriolis). Air on its way to the equator falls behind the ground there, air on its way to a pole runs ahead of it: so north of the equator every streak lies from the south-west to the north-east,
+ * south of it from the north-west to the south-east, and on a world that turns the other way both the other way round. The more so the faster it turns and the farther from the equator (nothing is turned aside on it); a slow
+ * world's weather is hardly drawn out at all. `LEANS`: how far east a streak runs for each step north, at the most.
+ */
+const LEANS = 2.2;
+const LEAN_ROWS = 128;
+const LEANT = new Float64Array(LEAN_ROWS + 2);
+function leanRows(belts: number, spin: number): void {
+  const turning = Math.min(1, Math.sqrt(Math.abs(spin) / 0.12)) * (spin < 0 ? -1 : 1);
+  let sum = 0;
+  for (let n = 0; n <= LEAN_ROWS + 1; n += 1) {
+    LEANT[n] = sum;
+    const lat = ((n + 0.5) / LEAN_ROWS) * 0.5 * Math.PI;
+    // (Hardest in the middle of a belt, where its wind is; and none round the pole itself, where all ways are south.)
+    const wind = 0.55 + 0.45 * Math.abs(Math.sin(lat * 2 * belts));
+    const pole = Math.min(1, Math.max(0, (1.45 - lat) / 0.35));
+    sum -= (LEANS * turning * Math.min(1, lat / 0.22) * wind * pole * (0.5 * Math.PI)) / LEAN_ROWS / Math.max(0.3, Math.cos(lat));
+  }
+}
+/** Where belts part the air comes down and dries: a clear lane, so much under the rest. */
+const PARTED = 0.08;
+const PATCHES_A_BELT = 1.25;
+const RISING = 0.05;
+/** How much each finer patch has of the one before. */
+const SMALLER = 0.38;
 const SWINGS = 1.2;
 const SWING = 0.28;
 const WAVE_ASKED = 16;
@@ -536,6 +560,7 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
   const belts = beltsOf(Math.abs(w.spin));
   const first = PATCHES_A_BELT * belts;
   const octaves = first < 5 ? 5 : 4;
+  leanRows(belts, w.spin);
   for (let j = from; j < to; j += 1) {
     const lat = (0.5 - (j + 0.5) / DETAIL_H) * Math.PI;
     const c = Math.cos(lat);
@@ -557,16 +582,20 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
       }
       const belt = (Math.abs(lat) * 2 * belts) / Math.PI + SWING * swing;
       // (West in the first belt, east in the second: nought where one ends; and slower the nearer the pole, as the way round grows short.)
-      const lon = at + (WIND_FAR / Math.sqrt(belts)) * Math.sin(belt * Math.PI) * slow * (0.8 + 0.35 * gust);
-      const rises = RISING * (Math.cos(belt * Math.PI) * (belts > 1 ? 1 : 0.5) - 0.1);
+      const row = Math.min(LEAN_ROWS, Math.max(0, ((Math.abs(lat) + 0.1 * swing * slow) * 2 * LEAN_ROWS) / Math.PI));
+      const lean = LEANT[row | 0] + (LEANT[(row | 0) + 1] - LEANT[row | 0]) * (row - (row | 0));
+      const lon = at + lean + (WIND_FAR / Math.sqrt(belts)) * Math.sin(belt * Math.PI) * slow * (0.8 + 0.35 * gust);
+      const up = Math.cos(belt * Math.PI);
+      const parts = belts > 1 && up < -0.5 ? (-0.5 - up) * 2 : 0;
+      const rises = RISING * (up * (belts > 1 ? 1 : 0.5) - 0.1) - PARTED * parts * parts * (0.8 + 0.4 * gust);
       const x = c * Math.cos(lon);
       const z = c * Math.sin(lon);
       let v = rises;
-      let amp = 0.5;
+      let amp = 0.72;
       let f = first;
       for (let o = 0; o < octaves; o += 1) {
         v += amp * snoise(n, x * f, s * f, z * f);
-        amp *= 0.5;
+        amp *= SMALLER;
         f *= 2.1;
       }
       out[j * DETAIL_W + i] = Math.min(1, Math.max(0, 0.5 + v));
@@ -2189,7 +2218,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // OVERHEAD: from 25 degrees down the sky up there goes by how much sun still reaches the air over one's head (`overhead.ts`): how much of the day's light a sun at `mu` leaves there, and its ink. Each sun lights it for itself.
   const highOn = covered && EVENING.on && HIGH_AIR.on && v.inks === undefined;
   if (highOn) {
-    const ozone = ozoneOf(w, v.lived);
+    // (The practice ground's is made up, as all of it is: worked out, its whole climate came in one picture, 48 ms of it on the way into a galaxy.)
+    const ozone = warming ? 1 : ozoneOf(w, v.lived);
     if (HIGH === null || HIGH.depth !== depth || HIGH.ozone !== ozone) HIGH = highAirOf(depth, ozone);
   }
   const highEye = (mu: number): number => {
@@ -5452,6 +5482,14 @@ let standIn: { steps: Generator<undefined, World>; w: World | null; ts: TerrainS
 const STAND_IN = { id: 'practice', kind: 'rocky' as const, radius: 0.3, air: 0.012, spin: 0.1, axis: 0.3, starDistance: 6 };
 const STAND_IN_SUN = { heat: 0.3 };
 
+/** ...and the sun's ways through the air (`overhead.ts`), which its first picture asks for: once a page, so many heights of the sun a picture. */
+const WAYS_AT_ONCE = 4;
+function* standInSteps(): Generator<undefined, World> {
+  const w = yield* worldSteps(STAND_IN, STAND_IN_SUN);
+  let n = 0;
+  for (const _ of waysSteps()) if ((n += 1) % WAYS_AT_ONCE === 0) yield;
+  return w;
+}
 /** A picture's share of the practice, before it is drawn (`sim.ts`). `down`: the wheel is taking him down to the ground he sees. */
 export function practise(ts: TerrainState, palette: Palette, width: number, height: number, down: boolean): void {
   if (warmed >= WARMS || ts.whole === true || width * height <= EVERY_OTHER) return;
@@ -5461,7 +5499,7 @@ export function practise(ts: TerrainState, palette: Palette, width: number, heig
   waited += 1;
   const every = !shown ? WARM_EVERY.there : !down ? WARM_EVERY.here : warmed < WARM_SLOW ? 2 : WARM_EVERY.down;
   if (waited < every || midSet(ts)) return;
-  standIn ??= { steps: worldSteps(STAND_IN, STAND_IN_SUN), w: null, ts: null, view: null, cells: new Uint32Array(WARM_W * WARM_H) };
+  standIn ??= { steps: standInSteps(), w: null, ts: null, view: null, cells: new Uint32Array(WARM_W * WARM_H) };
   if (standIn.w === null) {
     const step = standIn.steps.next();
     if (step.done === true) standIn.w = step.value;
@@ -5574,6 +5612,8 @@ const CLOUD_OUT = 0.15;
 const BENDS = 1.6;
 const SHUTS = 0.55;
 const SHUT_BY = 1.3;
+/** ...and how ragged its fine shapes make a cloud's edge (0.3 without the winds): few broad shapes, no crumbs. */
+const RAGGED = 0.12;
 /** ...and a great storm: its open eye (of its width), how far its air is wound (radians, at the middle), its arms: how many, how tightly, how strong; and the wall round the eye. */
 const EYE_OPEN = 0.075;
 const WOUND = 3.4;
@@ -5581,6 +5621,8 @@ const ARMS_MANY = 2;
 const ARMS_WIND = 4.2;
 const ARMS = 0.4;
 const WALL = 0.3;
+/** (It lifts its own air, wherever it stands: the dry lane between two belts stops at its rim.) */
+const LIFTS = 0;
 
 /** The storm strength the last `cloudAt` found. */
 const STORM = new Float64Array(3);
@@ -5611,7 +5653,7 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
         const [cs, sn] = [Math.cos(wound), Math.sin(wound)];
         lat = e.north + up * cs - across * sn;
         lon += (up * sn + across * cs - across) / Math.cos(e.north);
-        more = (ARMS * Math.cos(ARMS_MANY * Math.atan2(up, across) + e.way * ARMS_WIND * Math.log(far)) + WALL * by * by) * Math.min(1, by * 3);
+        more = (ARMS * Math.cos(ARMS_MANY * Math.atan2(up, across) + e.way * ARMS_WIND * Math.log(far)) + WALL * by * by) * Math.min(1, by * 3) + LIFTS * Math.min(1, by * 2.5);
       }
     }
   }
@@ -5644,7 +5686,7 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
   const out = cover < CLOUD_OUT ? 1 - cover / CLOUD_OUT : 0;
   // The grid says how much of the sky is cloud; the detail map says where: cloud wherever the map stands above the level
   // that leaves that share clear (so the shapes are the map's own, crisp-edged swirls, never a blurred grid square).
-  let d = whole ? coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * 0.3 : coarse;
+  let d = whole ? coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * (winds ? RAGGED : 0.3) : coarse;
   // (CLIMATE FIRST: a sky wholly under cloud is shut. Left at the old level it stood open wherever the map was under some 0.36.)
   if (winds) d += more + (cover > SHUTS ? (cover - SHUTS) * SHUT_BY : 0);
   return d - (0.72 - 0.42 * cover * 0.85) - out * out * 1.4;
