@@ -213,3 +213,11 @@ Pictures drawn in the two falls: 684 as pushed, 1,266 without the calm. (Another
 - **Proof:** the skins of ten squares with the table against today's, to the bit but for single samples at a border; planted: the waves' seed one off.
 - The squares beyond METRE (`skin`) ask `calmPatch` too, without waves. I haven't timed those by themselves.
 Pages: `Temp/swift-ground/stalls.cjs`, `calm-stalls.cjs`.
+
+## 16:07Z: before the great shadow is switched on again: long black strokes in the grass
+With the great shadow on (989688ec0), thin black strokes some metres long lie on the ground when one looks down from 60 m. They are to be cured before the switch goes on again.
+- **They come from the hills' nets, not from trees or grass.** With only land and water drawn they are still there; without the hills' nets they are gone.
+- **Each ends at a small black block in the land's own picture.** The blocks lie 16 to 46 m west and 50 to 98 m south of the landing (temperate:3), in a row between the river and its side arm.
+- **The ground there is flat:** its heights are smooth to 5 cm at levels 8, 9 and 10. So look at the piece that is chosen there, its skirts and what is laid at its rim, not at the heights.
+- They grow for some seconds after one has come to rest.
+- What a block is I haven't found. Pages: `Temp/swift-ground/who-throws.cjs`, `blocks.cjs`, `fine-spikes.cjs` on `claude/think-swift-ground`.
