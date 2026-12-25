@@ -41,7 +41,7 @@ export const MET = { near: false as boolean, inside: false as boolean, /** A DAR
 /** Whether a cloud is looked through as you go in: by its kind's own switch. */
 const goesIn = (c: Cloud): boolean => (c.stood.making.kind === 'birth' ? MET.inside : c.stood.making.kind === 'dark' && MET.dark);
 /** The point of a galaxy the wheel goes to (`cyclical/road.ts`), where a cloud is met by the law: else, as it was, the sun nearest to that. */
-export const goingTo = <T>(spot: T | undefined): T | undefined => (anyMet() ? spot : undefined);
+export const goingTo = <T,>(spot: T | undefined): T | undefined => (anyMet() ? spot : undefined);
 const anyMet = (): boolean => MET.near || MET.inside || MET.dark;
 
 /** A cloud that stands somewhere: what it is made of, where, how big, and how old. */
