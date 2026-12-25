@@ -4,10 +4,10 @@ import { baseOf } from './lift';
 import { starsOver, type HaloEye } from './toward-draw';
 import { wideOf as haloWide, type Age, type Galaxy } from './toward-halo';
 import { STATIONS, type Station, type TowardAsked } from './toward-make';
-import { MAP_LY } from './sim';
+import { CYCLICAL_CLOCK, MAP_LY } from './sim';
 import { inLight, inMaps, MAP_WIDE } from './toward-pull';
 import type { Way } from './toward-way';
-import { PANE as UNDER, underGoes } from './under-pane';
+import { PANE as UNDER, underGoes, underWeb } from './under-pane';
 import { newCaster, type Caster } from './web-cast';
 import { ease } from './web-ripples';
 import { HOUR } from './web-words';
@@ -31,7 +31,7 @@ export const PANE = {
   ages: [15, 31] as readonly number[],
 };
 type There = { station: Station; age: number };
-type Pane = { key: string; way: string; minute: number; off: readonly [number, number]; asked: TowardAsked; done: boolean; out: boolean; failed: number; there: There[]; before: There[]; stars: Float32Array | null; tick: number; caster: Caster };
+type Pane = { key: string; way: string; minute: number; off: readonly [number, number]; asked: TowardAsked; done: boolean; /** Which row is coming. */ phase: 1 | 2; out: boolean; failed: number; there: There[]; before: There[]; stars: Float32Array | null; tick: number; caster: Caster };
 let pane: Pane | null = null;
 export const endToward = (): void => {
   pane = null;
@@ -41,6 +41,8 @@ export const endToward = (): void => {
 export const towardAway = (): void => void (UNDER.left = 1);
 /** Something is still to come. */
 export const towardMakes = (): boolean => pane !== null && !pane.done;
+/** For the benches: how far it has come. */
+export const towardSays = (): string => (pane === null ? 'nothing asked' : `row ${pane.phase}: ${pane.there.map(({ station }) => (station.wide / 1e6).toFixed(2)).join(' ')} (before: ${pane.before.length})${pane.done ? ', all' : ''}${pane.out ? ', one asked' : ''}${pane.failed > 0 ? ', failed' : ''}; helper ${underGoes() === null ? 'none' : underGoes()?.idle ? (underGoes()?.pin === pane.asked.pin ? 'free' : 'at another galaxy') : 'busy with the map'}`);
 /** For the benches. */
 export const towardThere = (): number => pane?.there.length ?? 0;
 
@@ -76,7 +78,14 @@ function ask(its: Pane): void {
     if (step.key !== its.key) return;
     its.done = step.done;
     if (step.stars !== null) its.stars = step.stars;
-    if (step.station !== null) its.there.push({ station: step.station, age: 0 });
+    if (step.station === null) return;
+    // (The whole row takes the quick one's place, once all of it is there.)
+    if (step.phase === 2 && its.phase === 1) {
+      its.phase = 2;
+      if (its.there.length > 0) its.before = its.there;
+      its.there = [];
+    }
+    its.there.push({ station: step.station, age: 0 });
   });
 }
 /** A picture of a place carried to where one is (`over` in kernel.c). */
@@ -87,6 +96,8 @@ function byOf(it: Station, at: readonly number[], turned: number, size: number, 
 /** On the way there, or nearly: what is wanted is asked for. */
 export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, way: Way): void {
   const { w, h } = env;
+  // (By the clock on the wall: the map's own steps stand still while one is in a galaxy's sky.)
+  const now = CYCLICAL_CLOCK.now();
   const minute = state.cosmos.rails.f * 60;
   // (Before the map's last zoom the web under it is all there; past that `towardPane` says how much.)
   UNDER.left = 1;
@@ -104,13 +115,15 @@ export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, 
     const galaxy: Galaxy = { seed: way.seed, suns, disc: way.size, up: upOf(way), age: ageAt(minute) };
     const key = `${name} ${minute.toFixed(3)} ${off.map(Math.round).join(' ')}`;
     const kept = pane !== null && pane.way === name ? (pane.there.length > 0 ? pane.there : pane.before) : [];
-    pane = { key, way: name, minute, off, asked: { key, ly: MAP_LY, palette: { ...palette }, ground, pin: way.dot, galaxy, scale: haloWide(suns) / 12, minute, until: minute, w, h, lens: lensOf(w, h), off, wides: widesFrom(way.wide) }, done: false, out: false, failed: 0, there: [], before: kept, stars: pane !== null && pane.way === name ? pane.stars : null, tick: state.cosmos.tick, caster: pane?.caster ?? newCaster() };
+    pane = { key, way: name, minute, off, asked: { key, ly: MAP_LY, palette: { ...palette }, ground, pin: way.dot, galaxy, scale: haloWide(suns) / 12, minute, until: minute, w, h, lens: lensOf(w, h), off, wides: widesFrom(way.wide) }, done: false, phase: 1, out: false, failed: 0, there: [], before: kept, stars: pane !== null && pane.way === name ? pane.stars : null, tick: now, caster: pane?.caster ?? newCaster() };
   }
   const its = pane;
-  const steps = env.still === true ? 1000 : Math.max(0, Math.min(30, state.cosmos.tick - its.tick));
-  its.tick = state.cosmos.tick;
+  const steps = env.still === true ? 1000 : Math.max(0, Math.min(30, ((now - its.tick) * 60) / 1000));
+  its.tick = now;
   for (const it of its.there) it.age = Math.min(1, it.age + steps / PANE.rises);
-  its.failed = Math.max(0, its.failed - Math.max(1, steps));
+  its.failed = Math.max(0, its.failed - Math.max(0.5, steps));
+  // (What one comes to next is made first.)
+  its.asked = { ...its.asked, wides: widesFrom(way.wide) };
   if (its.failed === 0) ask(its);
 }
 const rgb = (palette: Palette, name: Parameters<typeof dye>[1]): [number, number, number] => [0, 8, 16].map((by) => (dye(palette, name) >>> by) & 255) as [number, number, number];
@@ -145,6 +158,41 @@ function shine(web: Uint32Array, way: Way, w: number, h: number, share: number, 
     web[y * w + x] = to >>> 0;
   }
 }
+/** WHERE THERE IS NO PICTURE YET, and the galaxy's own sky has come up, so that the web under the map is no longer drawn: its last picture stays, drawn out as one goes on, soft and dimmer the farther. Never black. */
+const LAST: { at: { wide: number; x: number; y: number } | null } = { at: null };
+const STAYS = 0.8;
+function stays(pixels: Uint32Array, way: Way, w: number, h: number, much: number, ground: number): void {
+  const web = underWeb();
+  const { at } = LAST;
+  if (web === null || at === null || web.length !== w * h) return;
+  const by = way.wide / at.wide;
+  if (by > 1.05 || by < 0.02) return;
+  const [c, s] = [Math.cos(way.turned) * by, Math.sin(way.turned) * by];
+  const dims = much * Math.pow(by, 0.35);
+  const g = [ground & 255, (ground >>> 8) & 255, (ground >>> 16) & 255];
+  const floor = ground >>> 0;
+  for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
+    const [dx, dy] = [x + 0.5 - way.centre.x, y + 0.5 - way.centre.y];
+    const u = at.x + dx * c + dy * s - 0.5;
+    const v = at.y + dy * c - dx * s - 0.5;
+    const [a, b] = [Math.floor(u), Math.floor(v)];
+    if (a < 0 || b < 0 || a >= w - 1 || b >= h - 1) continue;
+    const o = b * w + a;
+    const [p, q, r, t] = [web[o] || floor, web[o + 1] || floor, web[o + w] || floor, web[o + w + 1] || floor];
+    if (p === floor && q === floor && r === floor && t === floor) continue;
+    const [fu, fv] = [u - a, v - b];
+    const was = pixels[i] || floor;
+    let to = 0xff000000;
+    for (let k = 0; k < 3; k += 1) {
+      const n = k * 8;
+      const l = (((p >>> n) & 255) * (1 - fu) + ((q >>> n) & 255) * fu) * (1 - fv) + (((r >>> n) & 255) * (1 - fu) + ((t >>> n) & 255) * fu) * fv;
+      const old = (was >>> n) & 255;
+      const its = g[k] + (l - g[k]) * dims;
+      to |= (its > old ? its : old) << n;
+    }
+    pixels[i] = to >>> 0;
+  }
+}
 export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEnv, palette: Palette, way: Way): void {
   towardSoon(state, env, palette, way);
   const { w, h } = env;
@@ -154,6 +202,8 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   const share = towardShare(way);
   // (One web, not two: what this one has taken over the other no longer lays.)
   UNDER.left = 1 - share;
+  if (state.rung === 'cosmos') LAST.at = underWeb() === null ? null : { wide: way.wide, x: way.centre.x, y: way.centre.y };
+  else if (share < 1) stays(pixels, way, w, h, (1 - share) * STAYS, state.cosmos.ground === 0 ? 0xff000000 : state.cosmos.ground);
   if (share <= 0) return;
   const lens = its.asked.lens;
   const size = inMaps(way.wide) / (2 * lens);
@@ -168,10 +218,11 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
     const i = sorted.findLastIndex((it) => it.station.wide >= way.wide * 0.999);
     const [far, near] = [sorted[Math.max(0, i)], sorted[Math.max(0, i) + 1]];
     if (far === undefined) return [];
-    // (Turned, the window's corners look past it: a still wider one stands behind.)
-    const behind = Math.abs(way.turned) > 0.02 && i > 0 ? [{ it: sorted[i - 1], much: 1 }] : [];
+    // (One hands over to the next in the middle third of the way between them; before and after that one alone is enough, and crisper.)
     const t = near === undefined || i < 0 ? 0 : Math.log(far.station.wide / way.wide) / Math.log(far.station.wide / near.station.wide);
-    return [...behind, { it: far, much: 1 }, ...(near === undefined || t <= 0 ? [] : [{ it: near, much: ease(Math.min(1, t * 1.15)) }])];
+    const next = near === undefined ? 0 : ease(Math.max(0, Math.min(1, (t - 0.35) / 0.3)));
+    if (near !== undefined && next >= 1) return [{ it: near, much: 1 }];
+    return [{ it: far, much: 1 }, ...(near === undefined || next <= 0 ? [] : [{ it: near, much: next }])];
   };
   const old = its.before.length > 0 && !(its.done && its.there.every((it) => it.age >= 1)) ? pick(its.before) : [];
   if (old.length === 0) its.before = [];

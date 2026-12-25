@@ -15,7 +15,7 @@ function galaxyOver(px, g, e, w, h) {
 }
 /** `g`: { at, suns, scale, seed, disc, up, age, old, kind }. `parts`: which are drawn. */
 function picture(g, wide, { w = 384, h = 216, minute = 27, parts = 'cgsh*' } = {}) {
-  palette ??= engine().palette; const depth = 1 + Math.log(LY / wide) / Math.log(4), wov = K.woven(g.web, [5], 2, minute, console.log), held = K.hold(wov[5], K.wideOf(5)), stand = K.standAt(depth, 0), hole = A.edgeOf(g.suns) / LY, far = (() => { const t = Math.max(0, Math.min(1, (wide - 4.5e5) / 7e5)); return t * t * (3 - 2 * t); })();
+  if (palette === null) { palette = engine().palette; K.widthTold(); } const depth = 1 + Math.log(LY / wide) / Math.log(4), wov = K.woven(g.web, [5], 2, minute, console.log), held = K.hold(wov[5], K.wideOf(5)), stand = K.standAt(depth, 0), hole = A.edgeOf(g.suns) / LY, far = (() => { const t = Math.max(0, Math.min(1, (wide - 4.5e5) / 7e5)); return t * t * (3 - 2 * t); })();
   const laid = K.laid([{ held, ball: -hole, cold: parts.includes('h') ? Z.HAZE.half : 0, rim: A.HALO.rim }], stand, w, h, depth, () => [0, 0, 1]), { w1, h1 } = laid, eye = K.L('web-eye.ts').eyeOf(stand, w, h), size = stand.size * LY, e = { at: eye.ahead.map((v) => -v * size), right: eye.right, down: eye.down, ahead: eye.ahead, focal: w / 2 / eye.lens, w, h, size, wide };
   if (!parts.includes('c')) laid.lit.fill(0); else for (let i = 0; i < laid.lit.length; i += 1) laid.lit[i] *= far; const halo = haloOf(g, minute); let n = 0; if (parts.includes('g')) n = D.gasInto(laid.lit, halo, { ...e, w: w1, h: h1, wide: (wide * w1) / w });
   D.risen(laid.lit, wide); const px = K.paint(laid, stand, w, h, Math.min(depth, 5.6), minute), tau = [mix(rgb('orchid'), rgb('light-red'), 0.45), mix(rgb('light-red'), rgb('tangerine'), 0.6)];
