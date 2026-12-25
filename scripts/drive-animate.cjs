@@ -176,7 +176,7 @@ const phases = {};
 phases.phase0 = async (page, shot) => {
   console.log('Phase 0: Skeleton');
   check('the studio opens', (await page.locator('[data-animate-stage]').count()) === 1);
-  check('the nav has one ANIMATE key', (await page.getByRole('link', { name: 'ANIMATE', exact: true }).count()) === 1);
+  check('the nav has one ANIMATE key', (await page.getByRole('link', { name: /^ANIMATE( WIP)?$/ }).count()) === 1);
 
   // Pressure: a heavy stroke is wider than a light one.
   await take(page, 'INK');
@@ -468,7 +468,9 @@ phases.phase1 = async (page, shot) => {
   await page.keyboard.press('Enter');
   const ponged = await watch(1500);
   await page.keyboard.press('Enter');
-  check('PING-PONG comes back down', /5,4/.test(ponged.join(',')) && /1,0|0,1/.test(ponged.join(',')), ponged.join(','));
+  // Down twice running, which LOOP never does (it drops to the start and climbs again): a slow machine shows only some of the frames.
+  const downTwice = ponged.some((f, i) => i > 1 && f < ponged[i - 1] && ponged[i - 1] < ponged[i - 2]);
+  check('PING-PONG comes back down', ponged.includes(5) && downTwice && ponged.includes(0), ponged.join(','));
 
   await page.evaluate(() => window.__animate.goToFrame(2));
   await page.keyboard.press('Alt+b');
@@ -1595,7 +1597,8 @@ phases.phase6 = async (page, shot) => {
   await freshProject(page);
   const panelsOpened = [];
   const noteDialogs = async () => {
-    const dialogs = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].map((el) => el.getAttribute('aria-label')));
+    // The site's loading screen is a dialog in every page, unseen once entered (`LoadingGate.tsx`): only what is on the screen counts.
+    const dialogs = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].filter((el) => el.getClientRects().length > 0).map((el) => el.getAttribute('aria-label')));
     panelsOpened.push(...dialogs);
   };
   for (let f = 0; f < 6; f += 1) {

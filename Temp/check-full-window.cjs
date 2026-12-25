@@ -69,7 +69,8 @@ for (const part of ['desk', 'frame', 'title']) {
   assert.ok(css.includes(`html[data-site-fill='on'] [data-site-window='${part}']`), `and the stylesheet lays out the ${part} from the mark`);
 }
 assert.ok(read('app/layout.tsx').includes('siteFillBootScript()'), 'the mark is written before the first paint');
-assert.ok(site.includes('foldedOnThisPage={fill}'), "only a page's own fill folds the side panel, never the reader's choice");
+// (`snug` too since 2026-12-25: ANIMATE, a drawing tool at the usual size, folds it for its own page as it did while it filled.)
+assert.ok(site.includes('foldedOnThisPage={fill || snug}'), "only a page's own fill folds the side panel, never the reader's choice");
 // Updated on purpose 2026-11-16 (Luke: a key "to the left of the fill window button that collapses the main site window"): HIDE WINDOW
 // stands just before it (Temp/check-hide-window.cjs).
 // Changed on purpose 2026-12-17 (Luke: "a lot less jarring and placed more reasonably, make them symbols too"): window keys in the

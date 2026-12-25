@@ -163,7 +163,7 @@ const check = (name, ok, detail = '') => {
   // Small and to the left, so a stroke can start right beside them and run under them.
   await drag('[data-animate-tools-size]', -2000, -2000);
   tools = await box(TOOLS);
-  check('there is a least size', tools.w >= 180 && tools.w <= 200 && tools.h >= 160 && tools.h <= 180, `${Math.round(tools.w)}x${Math.round(tools.h)}`);
+  check('there is a least size', tools.w >= 210 && tools.w <= 230 && tools.h >= 160 && tools.h <= 180, `${Math.round(tools.w)}x${Math.round(tools.h)}`);
   const spill = await page.evaluate((s) => {
     const el = document.querySelector(`${s} [data-animate-tools-body]`);
     const edge = el.getBoundingClientRect().right;
@@ -248,7 +248,7 @@ const check = (name, ok, detail = '') => {
   check('B: the brushes', (await pressed(['b', 'b', 'b'])) === 'FLAT FILL BRUSH FLAT', await word());
   check('E: the erasers', (await pressed(['e', 'e', 'e'])) === 'ERASER FILL ERASER ERASER');
   check('G, W, I, H: bucket, lasso, eyedropper, hand', (await pressed(['g', 'w', 'i', 'h'])) === 'BUCKET LASSO PICK HAND');
-  check('M: the selections', (await pressed(['m', 'm'])) === 'BOX LASSO');
+  check('M: the selection last used (W took LASSO), then the other', (await pressed(['m', 'm'])) === 'LASSO BOX', await word());
   check('back on P: the pen last used', (await pressed(['p'])) === 'INK');
   await page.keyboard.down('Alt');
   await wait(60);
@@ -336,7 +336,9 @@ const check = (name, ok, detail = '') => {
   await page.screenshot({ path: path.join(OUT, 'keys-pointed-at.png'), clip: { x: 1300, y: 40, width: 360, height: 140 } });
   await page.keyboard.press('f');
   await page.setViewportSize({ width: 390, height: 844 });
-  await wait(500);
+  // A dev server lays the whole page out again for a phone's width; the box follows once it has.
+  await page.waitForFunction((s) => document.querySelector(s).getBoundingClientRect().right <= 390, TOOLS, { timeout: 10000 }).catch(() => undefined);
+  await wait(300);
   const narrow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const small390 = await box(TOOLS);
   check('390 wide: nothing scrolls sideways, and the tools are on the sheet', narrow <= 0 && small390.x >= 0 && small390.right <= 390, `${narrow}px, ${JSON.stringify(small390)}`);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ComponentProps } from 'react';
 import { allActions, keyLabel, keyOf, pixelSizeBy, swapColours, toggleFull, toggleMenu } from '../../lib/animate/actions';
 import { closeTools, keepToolsBox } from '../../lib/animate/tools-box';
 import { DITHER_PATTERNS, MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH, type DitherPattern } from '../../lib/animate/pixel';
@@ -257,8 +257,8 @@ function PixelSteps({ columns }: { columns: number }) {
   );
 }
 
-/** Wide enough for one column of words, tall enough for a few of them. */
-const LEAST = { w: 188, h: 168 };
+/** Wide enough for one column of words and a stepper's two keys, tall enough for a few of them. */
+const LEAST = { w: 220, h: 168 };
 /** Until someone sizes it: three columns, everything in a drawing's tools in sight without scrolling. */
 const START_COLUMNS = 3;
 /** The box's own frame, the room round the words and a scroll bar. */
@@ -272,6 +272,55 @@ const between = (value: number, least: number, most: number) => Math.max(least, 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-NUDGE, 0], ArrowRight: [NUDGE, 0], ArrowUp: [0, -NUDGE], ArrowDown: [0, NUDGE] };
 
 type Place = { x: number; y: number; w: number; h: number };
+
+/** A key held and dragged, or moved with the arrows: the box's title and its corner. */
+function DragKey({ from, place, onDrag, onPlace, onLift, ...key }: ComponentProps<'button'> & {
+  /** Where the box is now. */
+  from: Place;
+  /** Where it goes, dragged this far. */
+  place: (from: Place, dx: number, dy: number) => Partial<Place>;
+  onDrag: (to: Partial<Place>) => void;
+  onPlace: (to: Partial<Place>) => void;
+  /** The pointer has let go, or been taken away. */
+  onLift: () => void;
+}) {
+  const grab = useRef<{ x: number; y: number; from: Place } | null>(null);
+  return (
+    <button
+      type="button"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        grab.current = { x: event.clientX, y: event.clientY, from };
+      }}
+      onPointerMove={(event) => {
+        const held = grab.current;
+        if (held !== null) onDrag(place(held.from, event.clientX - held.x, event.clientY - held.y));
+      }}
+      onPointerUp={(event) => {
+        const held = grab.current;
+        grab.current = null;
+        if (held === null) return;
+        const [dx, dy] = [event.clientX - held.x, event.clientY - held.y];
+        // A plain press on it changes nothing.
+        if (dx !== 0 || dy !== 0) onPlace(place(held.from, dx, dy));
+        onLift();
+      }}
+      onPointerCancel={() => {
+        grab.current = null;
+        onLift();
+      }}
+      onKeyDown={(event) => {
+        const by = ARROWS[event.key];
+        if (by === undefined) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onPlace(place(from, ...by));
+      }}
+      {...key}
+    />
+  );
+}
 
 /**
  * The tool pop-up: a block of big words that stays open while you draw and pick, until its close key, its key again or Escape. Moved by its
@@ -297,7 +346,6 @@ function ToolsPopup({ popup }: { popup: NonNullable<ReturnType<typeof useStudio.
   const [room, setRoom] = useState<{ w: number; h: number; tall: number } | null>(null);
   /** Under the pointer: where it would be put down. */
   const [moving, setMoving] = useState<Partial<Place> | null>(null);
-  const grab = useRef<{ x: number; y: number; from: Place; sizes: boolean } | null>(null);
 
   useLayoutEffect(() => {
     const sheet = layer.current;
@@ -355,36 +403,8 @@ function ToolsPopup({ popup }: { popup: NonNullable<ReturnType<typeof useStudio.
     x: between(from.x + dx, EDGE, Math.max(EDGE, (room?.w ?? Infinity) - from.w - EDGE)),
     y: between(from.y + dy, EDGE, Math.max(EDGE, (room?.h ?? Infinity) - from.h - EDGE)),
   });
-  const handle = (sizes: boolean) => ({
-    onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
-      if (event.button !== 0) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      grab.current = { x: event.clientX, y: event.clientY, from: { x, y, w, h: tall }, sizes };
-    },
-    onPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => {
-      const held = grab.current;
-      if (held === null) return;
-      const [dx, dy] = [event.clientX - held.x, event.clientY - held.y];
-      setMoving(held.sizes ? sized(held.from, dx, dy) : moved(held.from, dx, dy));
-    },
-    onPointerUp: () => {
-      grab.current = null;
-      if (moving !== null) put(moving);
-      setMoving(null);
-    },
-    onPointerCancel: () => {
-      grab.current = null;
-      setMoving(null);
-    },
-    onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-      const by = ARROWS[event.key];
-      if (by === undefined) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const from = { x, y, w, h: tall };
-      put(sizes ? sized(from, ...by) : moved(from, ...by));
-    },
-  });
+  const from = { x, y, w, h: tall };
+  const lift = () => setMoving(null);
 
   const engine = getEngine();
   const tools: TileItem[] = isPixel ? pixelToolItems(tool) : drawingToolItems(tool);
@@ -427,17 +447,20 @@ function ToolsPopup({ popup }: { popup: NonNullable<ReturnType<typeof useStudio.
         style={{ width: w, height: h ?? undefined, maxHeight: room === null ? undefined : most.h, transform: `translate(${x}px, ${y}px)`, opacity: room === null ? 0 : 1 }}
       >
         <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 text-key" style={{ zoom: uiScale }}>
-          <button
-            type="button"
+          <DragKey
+            from={from}
+            place={moved}
+            onDrag={setMoving}
+            onPlace={put}
+            onLift={lift}
             aria-label="Move the tools"
             title="DRAG TO MOVE"
             data-animate-tools-move
             className={`${TITLE_BAR} min-w-0 flex-1 cursor-move touch-none text-left ${KEY_FOCUS}`}
-            {...handle(false)}
             {...explain('Drag it to move the tools; with the keyboard on it, the arrows do.', 'They stay open where you put them, and open there next time.')}
           >
             TOOLS
-          </button>
+          </DragKey>
           <WindowKey mark="close" aria-label="Close the tools" title={toolsKeyTitle()} data-animate-tools-close onClick={closeTools} {...explain('Closes the tools.', "Their key or the pen's right button opens them again.")} />
         </div>
         {/* A tile's words go onto a second line in a narrow box, and a stepper's keys under its name. */}
@@ -455,13 +478,16 @@ function ToolsPopup({ popup }: { popup: NonNullable<ReturnType<typeof useStudio.
           </div>
         </div>
         <div className="flex shrink-0 justify-end p-0.5" style={{ zoom: uiScale }}>
-          <button
-            type="button"
+          <DragKey
+            from={from}
+            place={sized}
+            onDrag={setMoving}
+            onPlace={put}
+            onLift={lift}
             aria-label="Resize the tools"
             title="DRAG TO RESIZE"
             data-animate-tools-size
             className={`side-grip-dots h-4 w-6 cursor-nwse-resize touch-none text-ink ${KEY_FOCUS}`}
-            {...handle(true)}
             {...explain('Drag it to make the tools bigger or smaller; with the keyboard on it, the arrows do.', 'The words rearrange to fit, down to one column. The size is kept in this browser.')}
           />
         </div>
