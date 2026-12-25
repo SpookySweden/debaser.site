@@ -1,5 +1,20 @@
 # CLIMATE FIRST: report, newest first
 
+## The end of this lane
+What follows is decided and goes on in `claude/worlds-2`, which holds all of this branch's code (the last of it, f066e1b5, too). **Of what was asked here after the sheets were shown, only the ten lines below are done;** the frozen worlds, the streaks' lean, the crumbs of water and the true test are that lane's, and not begun here. All switches are off.
+
+### What dealing small planets would take (nothing changed)
+1. **Where:** one line in `universe.ts` `universeSteps`: `radius = 0.14 + ...`. 0.08 is an Earth, so today's smallest is 1.75 Earths wide.
+2. **How small:** by `airByCause`, of all 1,125 places where planets stand, a middling one 0.25 or 0.38 Earths wide has no air at any, 0.53 wide at 70 in 100, 0.7 at 26, 0.9 at none. So 0.02 to 0.06 (a quarter to three quarters of an Earth) gives dead ones, and thin air on the line between.
+3. **Near which suns:** nothing to deal. The nearer and the redder the sun, the sooner air goes; the law sorts them.
+4. **How many:** to have some 260 dead worlds of 690 as today, about four in ten of the rocky ones must be small. In truth small ones are at least as many as large; that number is a choice, to be looked at on a sheet.
+5. **The throws must not move.** Every planet draws the same numbers in the same order. Bend the one throw of size, add none, or every later system changes.
+6. **Even so orbits shift:** the next planet stands off by `radius * 1.5`, which also says where a system ends, how many planets fit, and where systems stand among each other. So the old size must go on being used for that, and the new one only for the body.
+7. **Kept worlds** (`kept.ts`: 64 and five systems) keep their size, told by body.
+8. **Who reads a planet's size** (found by a search, not proved to be all): what a body is and its bands (`bodies.ts`, `edits.ts`: over 0.36 a giant), its moons (made only over 0.32; their rails go by it) and their pull, the mass on EDIT's card, how near the camera stands (`framing.ts`), when it is drawn as a ball (`CLOSE.planet`), powers and crashes, the systems of other galaxies (`cyclical/variety.ts`, `sorts.ts`), and here pull, heat inside and air.
+9. **What to look at first:** the camera's distances and the ground's heights go by a world's own width, so hills on a small one are lower in kilometres while a light world should carry higher ones. `docs/lanes/world-pasts` says walls go by pull.
+10. **The order:** sizes behind a switch of their own; then all kept things measured, off and on; then a sheet; then `air`. One day for everybody, for it changes which worlds there are.
+
 ## Push 4, FIFTY: ice from orbit (`CLIMATE_FIRST.ice`), the places that asked for the name, and the mixed names
 **Two sheets, everything on:** `pictures/fifty-all.png` (air as dealt) and `pictures/fifty-all-and-air.png` (air by cause too). Beside them `fifty-today.png`. Eight large: `pictures/ice-large.png`. The kept ones among the fifty: 1 2 4 6 10 14 15 27 34.
 
@@ -53,7 +68,7 @@ Measured with other work running beside, so the differences count and not the nu
 ### The switches, in the order I'd turn them on
 `seas` (alone, any time) · then `on`, `winds`, `storm` and `ice` together · `air` when the word comes. All off.
 
-**Proof:** `Temp/check-climate-first.cjs`: 26 claims, 26 faults planted and seen red. Types clean; lint without errors. Old checks run on this code: the ground's own (`check-starfield-terrain`), who lives where, ice, bake2, snow, ozone, lands together, eye, ground words, seeing, edit and its caches, turns, true colour, home arrival, clouds, storms, inside a storm, no hitch, the world clock: pass. `check-terrain-shattered` and `-drowned-salt` hold in all but OTHERS, which was red before this lane with the same four worlds. Seven of their and others' planted faults pointed at lines that are written otherwise now, and are aimed anew.
+**Proof:** `Temp/check-climate-first.cjs`: 26 claims, 26 faults planted and seen red. Types clean; lint without errors. Old checks run on this code: the ground's own (`check-starfield-terrain`), who lives where, ice, bake2, snow, ozone, lands together, eye, ground words, seeing, edit and its caches, turns, true colour, home arrival, clouds, storms, inside a storm, no hitch, reefs, dunes, dried sea, deltas: pass on it; the world clock and `bake2` passed before the last steps and were not run again. `check-terrain-shattered` and `-drowned-salt` hold in all but OTHERS, which was red before this lane with the same four worlds. Eight old planted faults pointed at lines that are written otherwise now, and are aimed anew.
 
 ## Push 3, FIFTY: clouds by the winds (`CLIMATE_FIRST.winds`), and one great storm (`CLIMATE_FIRST.storm`), both off
 **The sheet:** `pictures/fifty-clouds.png` (climate, seas, winds, storm on; air as dealt). Eight of them large: `pictures/clouds-large.png`. **9 of the fifty are kept worlds and can't change: 1 2 4 6 10 14 15 27 34.** Whoever counts how many are known again should know that.
