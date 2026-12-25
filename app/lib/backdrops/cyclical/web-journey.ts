@@ -6,7 +6,7 @@ import { newCaster, type Caster } from './web-cast';
 import { atShape, eyeOf, focused, inAtLast, lensFor, lookOf, pointed, SIZES, turned, zoomed, type Stand, type V3 } from './web-eye';
 import { DEPTHS, type Patch } from './web-hairs';
 import type { Moment } from './web-moment';
-import { aged, alongWith, starsOf, depthOf, followed, following, layersOf, leastOf, newNear, pointedNear, taken, untilOf, wanted, type Near } from './web-near';
+import { aged, alongWith, starsOf, depthOf, followed, following, layersOf, leastOf, NEAR, newNear, pointedNear, taken, untilOf, wanted, type Near } from './web-near';
 import { nearest } from './web-cloth';
 import { CYCLICAL_SEED, hash } from './rails';
 import { fallingAt, fallingOf, type Look, type Shown } from './web-paint';
@@ -310,7 +310,10 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   const least = leastOf(web.hairs.near, stand);
   if (web.to !== null && web.going !== 0) {
-    const by = env.still === true || Math.abs(web.going) < 0.002 ? web.going : Math.sign(web.going) * Math.min(TURNS.most, Math.abs(web.going) * TURNS.soft);
+    // (Never at full speed against what isn't there yet: the nearer to it, the slower.)
+    const left = Math.log((web.stand as Stand).size / least) / Math.log(4) / NEAR.slows;
+    const most = web.going < 0 ? TURNS.most * Math.max(0.02, Math.min(1, left)) : TURNS.most;
+    const by = env.still === true || Math.abs(web.going) < 0.002 ? web.going : Math.sign(web.going) * Math.min(most, Math.abs(web.going) * TURNS.soft);
     web.going -= by;
     Object.assign(web, zoomed(web.stand as Stand, web.to, Math.exp(by), before.centre.middle, least));
     if (by < 0 && (web.stand as Stand).size < SIZES.room) web.stand = focused(web.stand as Stand, web.to as V3, least);

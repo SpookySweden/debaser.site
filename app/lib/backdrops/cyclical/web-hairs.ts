@@ -21,7 +21,7 @@ export type Steered = { u: number; n: number; minute: number; /** The minute it 
 export type Patch = { n: number; u: number; minute: number; until: number; depth: number; middle: V3; ball: number; grains: Grains; galaxies: Galaxies; ms: number; dots: number; room: number };
 
 /** `dots`: how many a run may have; `points`: about how many it is shown by. `box`: boxes across a ball. `thin`: how much fewer, `dim`: how much weaker they get as the cloth lies thicker.  `mesh`, `whole`: squares of a run's mesh, and dots along the block's. */
-export const HAIRS = { dots: 900_000, points: 900_000, box: 32, thin: 0.5, dim: 0.12, light: 260, /** The usual thickness of a patch's threads (`strewn`), and how far the light goes with them (0: not at all, 1: wholly). */ usual: [0, 0, 5, 40, 250, 500], adapts: 0.8, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter. */ lone: 1.5, /** How much a thread's standing out counts. */ stand: 1.05, /** So many times thicker than the patch's threads is a knot. */ heart: 3, /** Thinner than this (against even matter) is a hollow. */ bare: [0, 0, 4, 15, 34, 50], mesh: 128, whole: 128, /** So many steps a patch's dots go on, before others are dealt out about the place. */ goes: 10, /** Squares each way in which its thickness is read, for how it is seen. */ seen: 128, /** Ink by how many doublings of the thickness: from, to. */ cold: [0, 0, -0.5, 1, 2, 3], hot: [0, 0, 8, 11, 12.5, 14.5] };
+export const HAIRS = { dots: 900_000, points: 900_000, box: 32, thin: 0.4, dim: 0.05, light: 260, /** The usual thickness of a patch's threads (`strewn`), and how far the light goes with them (0: not at all, 1: wholly). */ usual: [0, 0, 5, 40, 250, 500], adapts: 0.8, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter. */ lone: 1.5, /** How much a thread's standing out counts. */ stand: 1.05, /** So many times thicker than the patch's threads is a knot. */ heart: 14, /** And from so many on a galaxy would be lost among the others. */ crowd: 3, /** Thinner than this (against even matter) is a hollow. */ bare: [0, 0, 4, 15, 34, 50], mesh: 128, whole: 128, /** So many steps a patch's dots go on, before others are dealt out about the place. */ goes: 10, /** Squares each way in which its thickness is read, for how it is seen. */ seen: 128, /** Ink by how many doublings of the thickness: from, to. */ cold: [0, 0, -0.5, 1, 2, 3], hot: [0, 0, 8, 11, 12.5, 14.5] };
 
 /** For the benches: how thick the last patch's threads lay. */
 export const THICK = { last: 0 };
@@ -136,7 +136,7 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
     if (a1 < 0 || b1 < 0 || c1 < 0 || a1 >= side || b1 >= side || c1 >= side) return 0;
     const v = near[(c1 * side + b1) * side + a1] / Math.max(1e-9, HAIRS.lone * steps[half]);
     // (In a knot they stand so close that each would be lost in the others: there they are fainter again.)
-    const over = (v * HAIRS.lone) / HAIRS.heart;
+    const over = (v * HAIRS.lone) / HAIRS.crowd;
     return v < 1 ? pow(v, 3.5) : over > 1 ? pow(over, -0.8) : 1;
   };
   room.back(mark);
