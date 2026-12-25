@@ -4,7 +4,7 @@
  * whenever the faces of a picture would pass their budget.
  */
 import { BALLS, CallUp, cutTiles, LEAVES, margin, PEBBLES, SLOTS, TUFTS, TWIGS, WOOD, type Cut, type Lot, type Rung, type Sight } from './call-up';
-import { BALL, BLADES, NEAR_PROGRAMS } from './near-words';
+import { BALL, BLADES, LEAF, NEAR_PROGRAMS } from './near-words';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look } from './round';
 
@@ -35,7 +35,7 @@ export class Near {
   shadows = true;
   /** ...and how much of that just now (it comes back a hundredth a picture; a bench may set it outright). */
   fine = 0.8;
-  private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; face: WebGLVertexArrayObject; faces: WebGLBuffer | null; shade: WebGLTexture; frame: WebGLFramebuffer } | null = null;
+  private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; leaves: WebGLVertexArrayObject; face: WebGLVertexArrayObject; faces: WebGLBuffer | null; shade: WebGLTexture; frame: WebGLFramebuffer } | null = null;
   private frame = 0;
   private shadeAt = '';
   private drawnAt = -99;
@@ -68,10 +68,10 @@ export class Near {
     }
     const buffer = (target: number, data: ArrayBuffer | ArrayBufferView): WebGLBuffer => { const b = gl.createBuffer() as WebGLBuffer; gl.bindBuffer(target, b); gl.bufferData(target, data as ArrayBuffer, gl.STATIC_DRAW); return b; }, vao = (f: () => void): WebGLVertexArrayObject => { const v = gl.createVertexArray() as WebGLVertexArrayObject; gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; };
     const list = this.call.begin(gl), each = (): void => { gl.bindBuffer(gl.ARRAY_BUFFER, list); gl.enableVertexAttribArray(1); gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0); gl.vertexAttribDivisor(1, 1); };
-    const stones = vao(() => { buffer(gl.ARRAY_BUFFER, BALL.corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BALL.index); }), blades = vao(() => { each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BLADES.index); }), plain = vao(each); let faces: WebGLBuffer | null = null; const face = vao(() => { if (this.things.water === undefined) return; faces = buffer(gl.ARRAY_BUFFER, this.things.water.body); for (const [k, n, from] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, gl.FLOAT, false, 40, from); } const { parts } = this.things.water, I = new Uint32Array(parts.reduce((n, p) => n + p[1] * 36, 0)); let i = 0; for (const [first, steps] of parts) for (let q = 0; q < steps; q += 1) for (let m = 0; m < 6; m += 1) { const a = first + q * 7 + m; for (const v of [a, a + 1, a + 7, a + 1, a + 8, a + 7]) I[i++] = v; } buffer(gl.ELEMENT_ARRAY_BUFFER, I); });
+    const stones = vao(() => { buffer(gl.ARRAY_BUFFER, BALL.corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BALL.index); }), blades = vao(() => { each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BLADES.index); }), plain = vao(each), leaves = vao(() => { each(); buffer(gl.ELEMENT_ARRAY_BUFFER, LEAF); }); let faces: WebGLBuffer | null = null; const face = vao(() => { if (this.things.water === undefined) return; faces = buffer(gl.ARRAY_BUFFER, this.things.water.body); for (const [k, n, from] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, gl.FLOAT, false, 40, from); } const { parts } = this.things.water, I = new Uint32Array(parts.reduce((n, p) => n + p[1] * 36, 0)); let i = 0; for (const [first, steps] of parts) for (let q = 0; q < steps; q += 1) for (let m = 0; m < 6; m += 1) { const a = first + q * 7 + m; for (const v of [a, a + 1, a + 7, a + 1, a + 8, a + 7]) I[i++] = v; } buffer(gl.ELEMENT_ARRAY_BUFFER, I); });
     const shade = gl.createTexture() as WebGLTexture; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shade); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADE, SHADE); for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const frame = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shade, 0);
-    this.shadeAt = ''; this.drawnAt = -99; return (this.card = { gl, P, stones, blades, plain, face, faces, shade, frame });
+    this.shadeAt = ''; this.drawnAt = -99; return (this.card = { gl, P, stones, blades, plain, leaves, face, faces, shade, frame });
   }
 
   private warmed = 0;
@@ -143,13 +143,13 @@ export class Near {
     const c = this.card as NonNullable<Near['card']>, { start, many } = this.call, told = this.told, swap = Math.sqrt((0.15 * 0.15 * 1.3 * 16) / this.rung.leaf) / eye.cell; let now = '', o: Program | null = null; this.call.send(gl);
     for (let g = 0; g < SLOTS; g += 1) {
       const n = many[g]; if (n === 0) continue;
-      const what = g < PEBBLES ? 'stone' : g < TUFTS ? 'pebble' : g < WOOD ? 'blade' : g < LEAVES ? 'wood' : 'leaf'; if (o === null || what !== now) { o = this.use(gl, light ? `${what}S` : what, eye, look, light); gl.uniform1i(o.at.uRows, 5); gl.bindVertexArray(what === 'stone' ? c.stones : what === 'blade' ? c.blades : c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, this.call.buffer); now = what; }
+      const what = g < PEBBLES ? 'stone' : g < TUFTS ? 'pebble' : g < WOOD ? 'blade' : g < LEAVES ? 'wood' : 'leaf'; if (o === null || what !== now) { o = this.use(gl, light ? `${what}S` : what, eye, look, light); gl.uniform1i(o.at.uRows, 5); gl.bindVertexArray(what === 'stone' ? c.stones : what === 'blade' ? c.blades : what === 'leaf' ? c.leaves : c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, this.call.buffer); now = what; }
       gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, start[g] * 4); let faces = 2;
       if (what === 'stone') { const m = 2 - (g - BALLS); faces = BALL.faces[m]; gl.uniform2f(o.at.uSpan, light ? 0 : RUNG.ball, 1e9); gl.drawElementsInstanced(gl.TRIANGLES, faces * 3, gl.UNSIGNED_SHORT, BALL.from[m] * 2, n); }
       else if (what === 'pebble') { gl.uniform2f(o.at.uSpan, 0, light || g > PEBBLES ? 1e9 : RUNG.ball); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
       else if (what === 'blade') { const thin = ((g - TUFTS) & 1) === 1, blades = light ? Math.min(0.4, bladesOf((g - TUFTS) >> 1, Math.min(1, this.fine))) : bladesOf((g - TUFTS) >> 1, this.fine), many_ = Math.max(3, Math.round(13 * blades)); faces = many_ * (thin ? 1 : 3); gl.uniform1f(o.at.uBlades, blades); gl.drawElementsInstanced(gl.TRIANGLES, faces * 3, gl.UNSIGNED_SHORT, (thin ? BLADES.thin : 0) * 2, n); }
       else if (what === 'wood') { gl.uniform2f(o.at.uSwap, swap, g - WOOD); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
-      else { const leaves = g - LEAVES < 2 ? 3 : 1; faces = 2 * leaves; gl.uniform2f(o.at.uSwap, swap, (g - LEAVES) & 1); gl.uniform1i(o.at.uSingle, leaves); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6 * leaves, n); }
+      else { const leaves = g - LEAVES < 2 ? 3 : 1; faces = 2 * leaves; gl.uniform2f(o.at.uSwap, swap, (g - LEAVES) & 1); gl.uniform1i(o.at.uSingle, leaves); gl.drawElementsInstanced(gl.TRIANGLES, 6 * leaves, gl.UNSIGNED_SHORT, 0, n); }
       const name = NAMES[what]; told.draws += 1; if (light) told.shade += faces * n; else { told.faces += faces * n; told.by[name] = (told.by[name] ?? 0) + faces * n; }
     }
     gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null);
