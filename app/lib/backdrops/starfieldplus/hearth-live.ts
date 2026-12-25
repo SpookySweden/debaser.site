@@ -24,12 +24,18 @@ import type { Camera } from './universe';
  * How steeply one looks down, in degrees, and how far off the nearest gas is, in radii (`ball`: a giant's middle): gone at the first, whole at the second. (OMEGA's own road out of a spiral looks down at 13 to 27
  * degrees, `Temp/hearth/angles.cjs`: 14 for whole, as first thought, would never have been whole on some.)
  */
-export const HANDS = { flat: [7, 12], near: [0.11, 1], ball: [0.3, 1.4] } as const;
+export const HANDS = { flat: [7, 12], near: [0.2, 1], ball: [0.3, 1.4] } as const;
+/** THE LIGHT STAYS (`light-stays.ts`): the same two while its suns take the disc's light over: from nearer and flatter by, so that each roll has its share of it. */
+export const STAYS_HANDS = { flat: [2, 12], near: [0.09, 1] } as const;
 /** How long the gas takes to arrive (seconds), and how long each place of it. */
 export const ARRIVES = { all: 2, each: 1.4 };
 /** A slant is reckoned with in steps of this share, a new dress for each; and the flattest. */
 const SLANT_STEP = 1.02;
 const FLATTEST = 0.14;
+/** THE LIGHT STAYS: with less than so much of the disc left, its slant goes in steps so many times as great: a tenth of what is left of it, and no picture has it made anew at every roll while its suns are drawn too. */
+const LITTLE_LEFT = 0.45;
+const UNSEEN = 0.03;
+const COARSE = 5;
 /** Today's body has gone when the disc has this much of the galaxy: to the end, both were drawn. */
 export const BODY_GONE = 0.7;
 /** How much of today's body, its grains and what shines among them, is still there. */
@@ -40,7 +46,9 @@ const coming = (by: number): number => Math.max(0, (by - CLOUDS_GONE) / (1 - CLO
  * The disc's own share meanwhile: a fifth of it quickly, as the light the clouds had goes with them, then slowly, then the rest; so that no roll of the wheel changes the light by much (evenly, one changed it by 6.1 in
  * 100). None while there are many clouds, all at 1.
  */
-const discShare = (by: number, from: number, first: number): number => (STAYS.on ? by * by : by >= 1 ? 1 : by <= from ? 0 : first * (1 - Math.exp((from - by) / 0.04)) + (1 - first) * coming(by) ** 2);
+const discShare = (by: number, from: number, first: number): number => (STAYS.on ? lent(by) : by >= 1 ? 1 : by <= from ? 0 : first * (1 - Math.exp((from - by) / 0.04)) + (1 - first) * coming(by) ** 2);
+/** THE LIGHT STAYS: the disc gives its light over to its suns evenly, so much a roll, all the way from far to among them: what it has and what they have are one whole (`staysShare`). */
+const lent = (by: number): number => (by <= 0.06 ? 0 : ((by - 0.06) / 0.94) ** 1.6);
 /** A spiral's begins as the last of its clouds go, a dwarf's when they have gone. (By the page as it is, with its nebulae: `Temp/hearth/browser-live.cjs`, 2026-12-24.) */
 const DISC_FROM = 0.1;
 /** How many of the clouds' dots are still there: slowly fewer at first. */
@@ -130,6 +138,7 @@ const over = ([a, b]: readonly [number, number], v: number): number => {
 };
 /** (By how many times as far: each roll of the wheel is as great a step.) */
 const LOG_NEAR = [Math.log(HANDS.near[0]), Math.log(HANDS.near[1])] as const;
+const LOG_STAYS = [Math.log(STAYS_HANDS.near[0]), Math.log(STAYS_HANDS.near[1])] as const;
 const LOG_BALL = [Math.log(HANDS.ball[0]), Math.log(HANDS.ball[1])] as const;
 const evenly = ([a, b]: readonly [number, number], v: number): number => Math.max(0, Math.min(1, (v - a) / (b - a)));
 /** How much of the galaxy is drawn as a galaxy, from where `camera` stands (0 to 1): by how steeply one looks down on it, and how far off its nearest gas is. */
@@ -138,7 +147,7 @@ export function outsideNow(kind: Kind, camera: { readonly x: number; readonly y:
   const far = Math.hypot(rho, high);
   if (kind === 'giant') return evenly(LOG_BALL, Math.log(Math.max(1e-6, far)));
   const near = Math.hypot(Math.max(0, rho - 1), high);
-  return evenly(LOG_NEAR, Math.log(Math.max(1e-6, near))) * over(HANDS.flat, (Math.asin(high / Math.max(1e-6, far)) * 180) / Math.PI);
+  return evenly(STAYS.on ? LOG_STAYS : LOG_NEAR, Math.log(Math.max(1e-6, near))) * over(STAYS.on ? STAYS_HANDS.flat : HANDS.flat, (Math.asin(high / Math.max(1e-6, far)) * 180) / Math.PI);
 }
 
 /** How long each place of the maps waits before its gas arrives, 0 to 1: by lumps some ten places wide, so that it comes in patches and not as a curtain. */
@@ -301,7 +310,8 @@ function readied(look: Look, camera: Camera, clock: number, unit: number, state:
     look.from = Number.NaN;
   }
   // (In steps, the same whichever way one came: so rolled out and in again every dot is what it was.)
-  const step = Math.round(-Math.log(Math.max(FLATTEST, Math.abs(camera.y) / Math.max(1e-6, Math.hypot(camera.x, camera.y, camera.z)))) / Math.log(SLANT_STEP));
+  const every = STAYS.on && lent(outsideNow(look.kind, camera, unit)) < LITTLE_LEFT ? COARSE : 1;
+  const step = Math.round(-Math.log(Math.max(FLATTEST, Math.abs(camera.y) / Math.max(1e-6, Math.hypot(camera.x, camera.y, camera.z)))) / Math.log(SLANT_STEP) / every) * every;
   const fit = (map: Float32Array): Fit => ({ name: `${step}|${age}|${gas}|${young}${glow === undefined ? '' : `|${dust}|${glow}`}|${map === look.lit}|${way}`, map, slant: SLANT_STEP ** step, inks: look.inks as Inks, left, in: way === 'natural' ? null : { way, inks: look.ways as WayInks, middle: look.olds?.middle ?? null } });
   const wears = look.worn.endsWith(`|${way}`);
   // The gas arrives: its own dress is made, then each place goes over to it. (The slant stands meanwhile, two seconds at most.)
@@ -593,6 +603,8 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
     last: () => undefined,
     draw() {
+      // (THE LIGHT STAYS: of so little of it the brightest place is six of 255: nothing one sees, at the price of all of it.)
+      if (STAYS.on && share < UNSEEN) return;
       drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, share, ask.ground);
       if (share > 0) drawSuns(pixels, w, h, camera, unit, look, share, ask.ground, ask.palette);
     },
@@ -600,11 +612,9 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
 }
 
 /**
- * THE LIGHT STAYS (`light-stays.ts`): the galaxy's light from among it, sun by sun, as much as its drawing from outside has gone: over today's body, under its jets. `hearth`: how much of it is drawn from outside.
- * `night`: how far on the night is at the star one is at.
+ * THE LIGHT STAYS (`light-stays.ts`): the galaxy's light from among it, sun by sun, `share` of it (`amongShare`): over today's body, under its jets.
  */
-export function drawAmong(state: StarState, portrait: Portrait, camera: Camera, pixels: Uint32Array, w: number, h: number, ask: HearthAsk, hearth: number, night: number): void {
-  const share = amongShare(portrait, ask, hearth, night);
+export function drawAmong(portrait: Portrait, camera: Camera, pixels: Uint32Array, w: number, h: number, ask: HearthAsk, share: number): void {
   if (share <= 0) return;
   const field = portrait.field as { readonly kind?: Kind; readonly seed: number } | undefined;
   if (field?.kind === undefined) return;
@@ -615,16 +625,16 @@ export function drawAmong(state: StarState, portrait: Portrait, camera: Camera, 
   look.suns ??= sunInks(ask.palette);
   drawStays(pixels, w, h, camera, unit, look.stays.crowds, look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25, share, ask.ground);
 }
-/** How much of it is told so in this picture, made ready for it: none in a giant, which is one ball of light from everywhere, nor in another way of seeing than NATURAL. */
+/** How much of it is told so in this picture, as much as its drawing from outside (`hearth`) has gone, less where the night is `night` far on at a star; and a step of what that needs is made: asked once a picture. None in a giant, which is one ball of light from everywhere, nor in another way of seeing than NATURAL. */
 export function amongShare(portrait: Portrait, ask: HearthAsk, hearth: number, night: number): number {
   const field = portrait.field as { readonly kind?: Kind; readonly seed: number } | undefined;
   if (!STAYS.on || !HEARTH.on || field?.kind === undefined || field.kind === 'giant' || (ask.way ?? 'natural') !== 'natural') return 0;
   return stayed(lookOf(field.kind, field.seed), ask) ? staysShare(hearth) * (1 - NIGHT_TAKES * night) : 0;
 }
 /** How much of the light is told sun by sun while so much of it is drawn from outside. */
-const staysShare = (by: number): number => 1 - by;
+const staysShare = (by: number): number => 1 - lent(by);
 /** How much of it the night takes at a star. */
-const NIGHT_TAKES = 0.5;
+const NIGHT_TAKES = 0.3;
 /** Sees to its light by place: whether there is one. (Of all its suns, those that are single dots from outside too: so the glow of `Left` is whole.) */
 function stayed(look: Look, ask: HearthAsk): boolean {
   const map = look.lit ?? look.gas ?? look.map;
@@ -639,7 +649,7 @@ function stayed(look: Look, ask: HearthAsk): boolean {
     look.staying = { dress: look.staying?.dress ?? newDress(SIDE), crowds: look.staying?.crowds ?? newCrowds(), heart: look.kind === 'spiral' ? heartTable(inks) : null, of: { name, map, slant: 1, inks, left: dust === undefined ? { gas, young } : { gas, young, dust, glow: 1 }, in: null }, rows: 0 };
   }
   const job = look.staying;
-  const to = look.stays === null || ask.still ? SIDE : Math.min(SIDE, job.rows + ROWS);
+  const to = look.stays === null || ask.still ? SIDE : Math.min(SIDE, job.rows + ROWS / 2);
   dress(map, SIDE, 1, job.of.inks, job.of.left, job.dress, job.rows, to);
   crowdsOf(map, young, job.dress, job.heart, job.crowds, job.rows, to);
   job.rows = to;
