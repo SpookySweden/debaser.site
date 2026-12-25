@@ -137,6 +137,7 @@ export class LandHelpers implements Source {
   private saidThings: string[] = [];
   /** What is wanted, the first the most; each helper gets the first few that are its own (fields of a chessboard, a square of level 9 each, so both have work near by). */
   wishThings(at: Three, base: number, names: readonly string[], few = 4): void {
+    if (this.threads.length === 0) return; // (They are gone: what lies there stays, the rest stays bare.)
     const by = this.threads.map((): string[] => []); let gift = 1; const lack: string[] = [];
     for (const n of names) { const [l, f, i, j] = placeOf(n.slice(2)), d = 4 ** Math.max(0, l - 9), k = (Math.floor(i / d) + Math.floor(j / d)) % by.length; if (by[k].length >= few) { if (by.every((b) => b.length >= few)) break; continue; } const r = rootOf(l, f, i, j); if (!this.has[k].has(r)) { const [a, b, c, e] = placeOf(r), S = gift > 0 ? this.grown.get(a, b, c, e) : null; if (S === null) { if (gift > 0 && lack.length < 24 && !lack.includes(r)) lack.push(r); continue; } gift -= 1; this.threads[k].postMessage({ give: S }); this.has[k].add(r); } by[k].push(n); }
     if (lack.length > 0) this.grown.ask(lack); by.forEach((want, k) => { const said = `${at}|${want.join()}`; if (said === this.saidThings[k]) return; this.saidThings[k] = said; this.threads[k].postMessage({ things: { at, base, want, got: this.got[k] ?? 0 } }); });
