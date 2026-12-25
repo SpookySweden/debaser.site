@@ -378,7 +378,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const wheelOver = (event: WheelEvent) => {
       // A crash mark under the pointer (CyclicalMarks) takes hover and click but never the wheel: the roll goes on to the sky.
       // (A storm's name, StormTags, the same: through the one roller, or a trackpad's every few pixels would be a notch.)
-      const overMark = onMark(event.target) || (event.target instanceof Element && event.target.closest('[data-storm-tags]') !== null);
+      const overMark = onMark(event.target) || (event.target instanceof Element && event.target.closest('[data-storm-tags], [data-post-names]') !== null);
       if ((!overMark && !onBare(event.target)) || event.deltaY === 0) return;
       const notches = engine.id === 'cyclical' ? roller(event.deltaY, event.deltaMode, event.timeStamp) : Math.sign(event.deltaY);
       if (stills) env.pointer = { x: event.clientX / cell, y: event.clientY / cell, down: false };
