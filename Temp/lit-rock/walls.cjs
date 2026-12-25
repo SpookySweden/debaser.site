@@ -2,8 +2,8 @@
 // The sunny side looks at the noon sun: away from the nearer pole. RECORD_AS keeps the told shares of a try apart, as everywhere on this bench.
 const W = require('../round-ground/world.cjs'); const LEVEL = +(process.argv[2] ?? 6), ROUND = +(process.argv[3] ?? 4000), AT = [-0.5178650759145166, -0.4261627081493106, -0.7417554242005227];
 /** Every dry sample of a level within `round` metres of a place: `each(slope, sun, shares, from, height)`. */
-function around(level, at, round, each) {
-  const C = W.code(), S = W.RECORD.S, { HALO, RAST, MANY, SIDE, EDGE, K } = S, R = 6371000, t = 4 ** level, step = (2 * R) / t / 128, e = Math.max(1, Math.round(24.3 / step)); let f = 0, top = -1; C.FACES.forEach((F, k) => { const d = C.dot(at, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
+function around(level, at, round, each, over = 24.3) {
+  const C = W.code(), S = W.RECORD.S, { HALO, RAST, MANY, SIDE, EDGE, K } = S, R = 6371000, t = 4 ** level, step = (2 * R) / t / 128, e = Math.max(1, Math.round(over / step)); let f = 0, top = -1; C.FACES.forEach((F, k) => { const d = C.dot(at, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
   const F = C.FACES[f], a = ((C.dot(at, F.slice(3, 6)) / top + 1) / 2) * t, b = ((C.dot(at, F.slice(6, 9)) / top + 1) / 2) * t, far = round / step / 128, P = [0, 0, 0];
   for (let j = Math.floor(b - far); j <= b + far; j += 1) for (let i = Math.floor(a - far); i <= a + far; i += 1) {
     const n = C.nameOf(level, f, i, j), u = W.RECORD.shares(n), h = W.wideIs(n).h, y0 = (x, y) => C.facePoint(f, -1 + ((i + x / 128) * 2) / t, -1 + ((j + y / 128) * 2) / t, P)[1];

@@ -34,10 +34,10 @@ export const hangsWithin = (l: number, g: number, cut = 0, shade = 0): number =>
  * WHO LIES ON A STEEP SLOPE, in the order they take the ground (docs/lanes/lit-rock/BRIEF.md). `g`: how steep the hillside is, read over some 50 m; `sun`: 1 where it looks at the noon sun, -1 where it turns its back to it; `dip`: 1 in a gully, -1 on a rib;
  * `dry`: 0 on living land, 1 on land where nothing grows.
  * ROCK begins where soil lets go: at 0.5 on the sun's side, where it dries, cracks and washes off, at 0.75 on the other; a little later in a gully, where it gathers, and on dry land, where no water carries it down. The steeper the surer.
- * That is the ground under one's feet. A hillside is ledges and steps: read over 50 m, a third of it is steeper than 0.5 where it falls by 0.4, and steeper than 0.75 where it falls by 0.58 (measured: Temp/lit-rock/fine.cjs). From that third on
- * it is told as rock, in one piece, and not as wood with specks in it: `sunny` and `shaded` are those two.
+ * That is the ground under one's feet. A hillside is ledges and steps: read over 50 m, a third of it is steeper than 0.5 where it falls by 0.4 (measured: Temp/lit-rock/fine.cjs), and from that third on it is told as rock, in one piece, and
+ * not as wood with specks in it. In shade roots hold what lies between, so there it takes half of it over 0.75: that is where it falls by 0.65. `sunny` and `shaded` are those two.
  */
-export const BARE = { sunny: 0.4, shaded: 0.58, gully: 0.06, dry: 0.06, most: 0.92 } as const;
+export const BARE = { sunny: 0.4, shaded: 0.65, gully: 0.06, dry: 0.06, most: 0.92 } as const;
 export const bareFrom = (sun: number, dip = 0, dry = 0): number => (BARE.sunny + BARE.shaded) / 2 - ((BARE.shaded - BARE.sunny) / 2) * sun + BARE.gully * dip + BARE.dry * dry;
 /** `edge`: how far to each side of that border a sample holds some of both. */
 export const bareAt = (g: number, sun: number, dip: number, dry: number, edge: number): number => { const at = bareFrom(sun, dip, dry); return BARE.most * smooth(at - edge, at + edge, g); };
@@ -124,16 +124,16 @@ const HANG = 0.25;
 export const WALLS_FROM = 5;
 /**
  * RUBBLE LIES UNDER A FACE, where the slope lies back: a fan at the foot of each gully, as long as the face over it is high and at the most some 150 m, narrow above and broad below, with gaps between. No face over it, no rubble. Told once, at 24 m a
- * sample (`FANS`); the finer level is dealt it. `from`, `full`: how steep the ground must be to hold it, `last`, `none`: and where stones roll on; `long`: how many samples at the most.
+ * sample (`FANS`); the finer level is dealt it. `from`, `full`: how steep the ground must be to hold it, `last`, `none`: and where stones roll on; `long`: how many samples at the most. `ofRock`: how much of it there is for each part of rock, for the far land, which sees no fan (measured: Temp/lit-rock/amounts.cjs).
  */
-export const RUBBLE = { from: 0.24, full: 0.29, last: 0.52, none: 0.6, long: 6, most: 0.85 } as const;
+export const RUBBLE = { from: 0.24, full: 0.29, last: 0.52, none: 0.6, long: 6, most: 0.85, ofRock: 0.18 } as const;
 const FANS = 6;
 /** `alive` (WIDE by WIDE): how much of the ground round a sample is living land by the parent, 0 to 1. Rock, bare soil, broadleaf wood, needle wood and rubble, one after another. */
 export function wallsOf(o: Land, alive: Float32Array | null = null): Uint8Array | null {
   if (o.l < WALLS_FROM) return null;
   const n = WIDE * WIDE, out = new Uint8Array(5 * n), { h, step } = o;
   // (6 m of ground can be a bump: it is the hillside that is too steep, so level 7 reads its slope over the same 48 m as level 6, and a face is one piece on both.)
-  const e = o.l < 7 ? 1 : 4, edge = o.l === 5 ? 0.12 : o.l === 6 ? 0.05 : 0.03, wide = o.l === 5 ? 1.13 : 1; // (Over 97 m a hillside is told flatter by that much.)
+  const e = o.l < 7 ? 1 : 4, edge = o.l === 5 ? 0.2 : o.l === 6 ? 0.05 : 0.03, wide = o.l === 5 ? 1.3 : 1; // (Over 97 m a hillside is told flatter by that much: Temp/lit-rock/fit.cjs.)
   const lean = [0, 0]; const slopeAt = (c: number): number => { lean[0] = (h[c + e] - h[c - e]) / (2 * e * step); lean[1] = (h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step); return Math.sqrt(lean[0] * lean[0] + lean[1] * lean[1]); };
   /** ...for the slope read last, `sun` as `bareFrom` has it. */
   const sunAt = (x: number, y: number, g: number): number => (lean[0] * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + lean[1] * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / Math.max(1e-6, g);
