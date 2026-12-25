@@ -3,6 +3,7 @@
  */
 import { airForCard, airOf, type AirWorld } from '../one-air';
 import { GROWN, KINDS, MATTERS, NOON_UP, SEEN, inksFor, sunOn, type GroundLight } from '../one-ink';
+import { paperInks } from './paper';
 import type { Look } from './round';
 import type { Three } from './squares';
 
@@ -21,5 +22,5 @@ export function lookOf(h: Hour): Look {
   const matters = new Float32Array(MATTERS.length * 3); MATTERS.forEach((m, n) => { for (let c = 0; c < 3; c += 1) matters[n * 3 + c] = T.matters[m][c] / 255; });
   const all = three((c) => h.noon.sky * h.noon.skyInk[c] + h.noon.sun * h.noon.sunInk[c] * flat);
   const sunInk = three((c) => (h.light.sun * h.light.sunInk[c]) / all[c]), skyInk = three((c) => (h.light.sky * h.light.skyInk[c]) / all[c]);
-  return { ink, grown, matters, sun: h.sun, sunInk, skyInk, cloud: cloudInks(sunInk, skyInk), there: h.there, round: h.round, air: airForCard(airOf(h.air)) };
+  return { paper: paperInks(h.heat), ink, grown, matters, sun: h.sun, sunInk, skyInk, cloud: cloudInks(sunInk, skyInk), there: h.there, round: h.round, air: airForCard(airOf(h.air)) };
 }

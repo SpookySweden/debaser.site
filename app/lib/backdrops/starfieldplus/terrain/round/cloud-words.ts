@@ -125,7 +125,7 @@ float cloudLit(vec3 r) { float b = 2.0 * dot(uSEye, r) + dot(r, r), l = sqrt(uSH
 const SHADED = `  if (cloudLit(vR) < 0.5) { vec3 now = (uSkyInk + uSunInk * 1.22 * max(0.0, vSun.z)) / vec3(1.066, 1.064, 1.059); c = mix((0.52 * vec3(0.173, 0.235, 0.478) + a.rgb * (0.24 + 0.2 * max(0.0, facing_))) * (0.85 + 0.15 * up), a.rgb * vec3(0.66, 0.68, 0.8), wetNow) * now; }
 `;
 /** The land's own words (words.ts, its cells) with that question in them: where a cloud stands before the sun it is in shade, one shade and not two where a hill's lies already. */
-export function underClouds(land: string): string {
-  const put = (t: string, before: string, more: string): string => { if (t.split(before).length !== 2) throw new Error(`clouds: not once in the land's words: ${before}`); return t.replace(before, () => more + before); };
-  return put(put(land, 'void main() {\n  vSquare', CLOUD_SHADE), '  float across = 1.0 - vDown', SHADED);
-}
+const put = (t: string, before: string, more: string): string => { if (t.split(before).length !== 2) throw new Error(`clouds: not once in the land's words: ${before}`); return t.replace(before, () => more + before); };
+export const underClouds = (land: string): string => put(put(land, 'void main() {\n  vSquare', CLOUD_SHADE), '  float across = 1.0 - vDown', SHADED);
+/** The map's own words (paper.ts): there a cloud's shade is the darkest of its three lights, on land and sea. */
+export const mapUnderClouds = (map: string): string => put(put(map, 'void main() {\n  float own_', CLOUD_SHADE), '  int one = light * ', '  if (light > 0 && cloudLit(vR) < 0.5) light = 0;\n');

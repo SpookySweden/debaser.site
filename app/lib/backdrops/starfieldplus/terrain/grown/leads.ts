@@ -1,0 +1,126 @@
+/**
+ * THE LAND'S RECORD: the causes. For every sample of a square, how far each kind of ground leads there, told by the land itself (how steep, how cold, a hollow or a rib, sun or shade, a river's flat); `shares.ts` deals the parent's shares out by it.
+ *
+ * Two sorts of lead. ROCK, SCREE and SNOW are told outright, as odds: how much of such a sample is steeper than soil can lie on once it is grown (`steep-table.ts`, measured), how much of it stays white. All others only say where in the parent's sample a kind
+ * would rather be; whether there is wood or grass at all was said by the coarsest level, once, and nobody below asks again.
+ */
+import { K, LAND_KINDS, REACH, WHOLE, WIDE } from './shares';
+import { CUTS, DUG, HANGS, DUG_BARE, DUG_SLOPES, ROCKS, SOILS, STEEP_BINS, STEEP_FROM, STEEP_TO } from './steep-table';
+
+/** Samples of land known past the square: the shares' own reach, and four more to see a hollow by. */
+export const HALO = REACH + 4;
+export const RAST = 128 + 2 * HALO;
+const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+export const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+/** Which row of the table a sample reads: no river of note in it, one that drains 40 square kilometres, one that drains a thousand. */
+export const WATERS: readonly number[] = [0, 4e7, 1e9];
+const within = (T: readonly (readonly (readonly number[])[])[], l: number, g: number, cut: number): number => {
+  const R = T[clamp(l, 2, 7) - 2][cut], x = clamp(((Math.log(Math.max(1e-6, g)) - Math.log(STEEP_FROM)) / (Math.log(STEEP_TO) - Math.log(STEEP_FROM))) * (STEEP_BINS - 1), 0, STEEP_BINS - 1.0001), a = Math.floor(x);
+  return R[a] + (R[a + 1] - R[a]) * (x - a);
+};
+/** How much of a sample of level `l`, slope `g` and water `cut` (0 to 2) is bare rock, and how much bare soil, once it is grown to the finest. */
+export const steepWithin = (l: number, g: number, cut = 0): number => within(ROCKS, l, g, cut);
+export const soilWithin = (l: number, g: number, cut = 0): number => within(SOILS, l, g, cut);
+/** How steep the walls of a cut stand, metres to a metre. */
+export const WALL_SLOPE = 0.62;
+/** For a part of rock beside a river, how much bare soil. */
+export const SOIL_BESIDE = 0.7;
+/** THE LEVEL THAT DIGS A RIVER: the first whose samples have it as a line (thirty of them drain into it). What a river's cut is like is told there, once, and every level under it says the same. */
+export const digsAt = (water: number, stepOf: (l: number) => number): number => { for (let l = 2; l < 7; l += 1) if (water >= 30 * stepOf(l) ** 2) return l; return 7; };
+/** How much of it is too steep to be grazed or to burn: wood hangs there under a grassland's climate as well, a little more where it is turned from the sun (`shade`, over nought). */
+export const hangsWithin = (l: number, g: number, cut = 0, shade = 0): number => within(HANGS, l, g * (1 + 0.25 * Math.max(0, shade)), cut);
+const dug = (T: readonly (readonly number[])[], l: number, g: number): number => {
+  const x = Math.log(clamp(g, DUG_SLOPES[0], DUG_SLOPES[DUG_SLOPES.length - 1])); let k = 0; while (k < DUG_SLOPES.length - 2 && x > Math.log(DUG_SLOPES[k + 1])) k += 1;
+  const a = Math.log(DUG_SLOPES[k]), t = (x - a) / (Math.log(DUG_SLOPES[k + 1]) - a), R = T[clamp(l, 2, 4) - 2]; return R[k] + (R[k + 1] - R[k]) * t;
+};
+/** A river's cut, by the level `l` that digs it and that land's slope `g` there (measured: `DUG`): how deep it lies under the land beside it once all is grown, how wide its cut is from rim to rim (metres), and how much of the ground within `BESIDE` of it is bare rock. */
+export const BESIDE = 200;
+export function cutOf(l: number, g: number): { deep: number; wide: number; bare: number } { const deep = dug(DUG, l, g); return { deep, wide: (2 * deep) / WALL_SLOPE, bare: dug(DUG_BARE, l, g) }; }
+/** How deep the deepest cut in a sample goes under its mean, metres; nought from level 6 on, where cuts are heights. */
+export const cutWithin = (l: number, g: number, cut = 0): number => (l > 5 ? 0 : within(CUTS, l, g, cut));
+/** How much of it stays white the year round: `colder` degrees under the line where snow stays. The finer land in it stands higher and lower than its mean: some, and more on a slope. */
+export const whiteWithin = (colder: number, g: number, step: number): number => 1 / (1 + Math.exp(clamp(-colder / (0.45 + 0.0065 * 0.35 * Math.min(1, g) * Math.min(step, 7000)), -30, 30)));
+
+/**
+ * GREEN OR YELLOW GOES BY WATER, NOT BY WARMTH: how much of a grassland is straw, 0 to 1. `falls`: rain against what this warmth could drink; two thirds of that is the usual border of the dry lands on a map, and grass turns to straw
+ * within some twentieth of it. Asked in one place only, by the first level to say who lives there; the ball is its sum and all others are dealt from it.
+ */
+export const strawOf = (rain: number, degrees: number): number => { const falls = (2.9 * rain) / (0.3 + 0.05 * clamp(degrees, 3, 30)), water = falls / (1 + falls); return 1 - smooth(0.35, 0.45, water); };
+
+export type Land = {
+  l: number; /** Metres to a sample. */ step: number;
+  /** RAST by RAST, the first sample being -HALO: heights, how high over the nearest water. */
+  h: Float32Array; up: Float32Array;
+  /** WIDE by WIDE, the first being -REACH: degrees there at its own height; how far off a great river, against half its flat; patches of better soil and old burns of the sizes this level is the first to hold. */
+  heat: Float32Array; flat: Float32Array; soil: Float32Array;
+  /** WIDE by WIDE: how much water cuts through, 0 to 2 (`WATERS`). */
+  cut: Uint8Array;
+  /** WIDE by WIDE: how much of a sample is bare rock beside a river that runs through it, while the river's cut is narrower than a sample and so no height shows it; 0 to 1. */
+  gorge: Float32Array;
+  /** Which way the pole lies in samples (a unit way): at the square's first corner, and by how much more a sample farther right and farther up. */
+  pole: readonly number[];
+  /** How much of the woods' raggedness this level still can't hold: the softer, the less it tells wood and grass apart. */
+  soft: number;
+};
+const odds = (p: number): number => Math.log((p + 1e-5) / (1 - p + 1e-5));
+/** A lead that can't run away: near nought itself, never over `most`. */
+const held = (v: number, most: number): number => most * Math.tanh(v / most);
+
+/** `where`: only there (`mixed`). */
+export function leadsOf(o: Land, where: Uint8Array | null = null): Float32Array {
+  const { l, step, h, up } = o, out = new Float32Array(WIDE * WIDE * LAND_KINDS), wants = new Float32Array(WIDE * WIDE);
+  for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
+    const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, k = w * LAND_KINDS; if (where !== null && where[w] === 0) continue;
+    const gx = (h[c + 1] - h[c - 1]) / (2 * step), gy = (h[c + RAST] - h[c - RAST]) / (2 * step), g = Math.sqrt(gx * gx + gy * gy);
+    const round = (h[c + 3] + h[c - 3] + h[c + 3 * RAST] + h[c - 3 * RAST]) / 4 - h[c], dip = Math.tanh(round / (step * 0.18)), shade = clamp(-(gx * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + gy * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) * 4, -1, 1), low = 1 - smooth(1, 26, up[c]), flat = o.flat[w], heat = o.heat[w];
+    const white = whiteWithin(-9 - heat + 1.5 * shade * smooth(0.03, 0.2, g), g, step), rock = Math.min(0.9, steepWithin(l, g, o.cut[w]) + o.gorge[w]) * (1 - 0.7 * white), soil = Math.min(0.9, soilWithin(l, g, o.cut[w]) + SOIL_BESIDE * o.gorge[w]) * (1 - white);
+    out[k + K.ROCK] = odds(clamp(rock - 0.25 * Math.max(0, dip) * rock, 0, 0.999)); out[k + K.SCREE] = out[k + K.ROCK] - 0.7; out[k + K.SOIL] = odds(clamp(soil, 0, 0.999));
+    out[k + K.SNOW] = odds(white); out[k + K.ICE] = 0;
+    // A wood keeps to slopes, hollows and shade, off the river's flat, and where the soil is better or no fire was; the more a level can hold, the plainer.
+    wants[w] = 0.5 * smooth(0.05, 0.4, g) + 0.12 * low * (1 - smooth(0.02, 0.1, g)) - 0.75 * (1 - smooth(0.55, 1.05, flat)) + 0.12 * dip + 0.07 * shade * smooth(0.02, 0.15, g) + o.soil[w];
+    out[k + K.BROAD] = held(0.12 * (heat - 7), 2); out[k + K.NEEDLE] = -out[k + K.BROAD];
+    out[k + K.STRAW] = held(-0.9 * dip - 0.5 * shade - 0.8 * low - 1.2 * o.soil[w], 2);
+    out[k + K.MARSH] = held(3 * (1 - smooth(0.05, 0.3, flat)) + 1.6 * low + 1.2 * dip - 12 * g, 5);
+    out[k + K.MOSS] = held(-0.35 * (heat + 2), 3);
+  }
+  // (AN EDGE IS AS WIDE AS A SAMPLE: where the reasons change from one sample to the next, the sample they change on holds some of both. Told more surely than that, an edge could only lie on the lines between the parent's samples.)
+  for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
+    const w = y * WIDE + x; if (where !== null && where[w] === 0) continue;
+    const a = x > 0 ? 1 : 0, b = x < WIDE - 1 ? 1 : 0, c = y > 0 ? WIDE : 0, d = y < WIDE - 1 ? WIDE : 0, over = Math.hypot((wants[w + b] - wants[w - a]) / (a + b), (wants[w + d] - wants[w - c]) / ((c + d) / WIDE)), lead = held((4 * wants[w]) / Math.max(1.33 * o.soft, 1.4 * over), 5);
+    out[w * LAND_KINDS + K.BROAD] += lead; out[w * LAND_KINDS + K.NEEDLE] += lead;
+  }
+  // (Rounded, so that the last places of a sum, which two neighbours reckon each in its own way, never tip a sixteenth.)
+  for (let k = 0; k < out.length; k += 1) out[k] = Math.round(out[k] * 512) / 512;
+  return out;
+}
+
+/**
+ * HOW WET THE GROUND IS, 0 to 1, by METRE's own sum (metre/field.ts and make.ts: what drains through, a river's flat near its water, less where the sun dries it, more where it rains), so that a meadow is straw and sedge in the same places from above.
+ * `water`: square metres that drain through a sample; above 6 m a sample that says nothing of a hillside, and what drains through a common one is taken, on ground a little rougher than its mean. `faces`: how steeply it climbs toward its own pole; `far`: 0 on the line, 1 a good way from it.
+ */
+export function wetnessOf(l: number, water: number, g: number, faces: number, far: number, floor: boolean, up: number, rain: number): number {
+  const soak = 0.75 * clamp(((l >= 7 ? Math.sqrt(water) : 6.5) / (10 + 260 * (l >= 7 ? g : g + 0.04))) * 1.1, 0, 1), near = floor && l >= 6 ? 0.95 * clamp(1.15 - (up + 0.75) / 1.25, 0, 1) : 0, sun = clamp(((1 + faces * 1.15 * far) / Math.sqrt(1 + g * g)) * 0.5, 0, 1);
+  return clamp(Math.max(soak, near) + 0.34 - (sun - 0.42) * 1.15 + 0.36 * (rain - 0.4), 0, 1);
+}
+
+/** A sample of which so much is bare by its own height is a WALL: from 97 m a sample down, where a slope is the land's own and no mean of a hill and a valley. */
+const WALL = 0.05;
+/** ...and one of which so much is too steep to graze carries its wood by itself. */
+const HANG = 0.25;
+export const WALLS_FROM = 5;
+/** `alive` (WIDE by WIDE): how much of the ground round a sample is living land by the parent, 0 to 1. Rock, bare soil, broadleaf and needle wood, one after another. */
+export function wallsOf(o: Land, alive: Float32Array | null = null): Uint8Array | null {
+  if (o.l < WALLS_FROM) return null;
+  const n = WIDE * WIDE, out = new Uint8Array(4 * n);
+  for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
+    const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, gx = (o.h[c + 1] - o.h[c - 1]) / (2 * o.step), gy = (o.h[c + RAST] - o.h[c - RAST]) / (2 * o.step), g = Math.sqrt(gx * gx + gy * gy), white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, o.step), rock = steepWithin(o.l, g, o.cut[w]) * (1 - 0.7 * white), soil = soilWithin(o.l, g, o.cut[w]) * (1 - white);
+    if (rock + soil >= WALL) { out[w] = Math.round(rock * WHOLE); out[n + w] = Math.round(soil * WHOLE); }
+    // (Wood hangs on what is steep and not bare, off the flat a river has worn.)
+    if (alive !== null && alive[w] > 0) {
+      const shade = clamp(-(gx * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + gy * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) * 4, -1, 1), hill = o.l < 7 ? g : Math.hypot(o.h[c + 4] - o.h[c - 4], o.h[c + 4 * RAST] - o.h[c - 4 * RAST]) / (8 * o.step), /* (6 m of it can be a bump; it is the hillside that is too steep) */ hangs = hangsWithin(o.l, hill, o.cut[w], shade) * alive[w] * (1 - white) * smooth(0.55, 1.05, o.flat[w]);
+      if (hangs >= HANG) out[(o.heat[w] < 7 ? 3 * n : 2 * n) + w] = Math.floor(hangs * (WHOLE - out[w] - out[n + w]));
+    }
+  }
+  return out;
+}

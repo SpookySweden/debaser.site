@@ -1,0 +1,142 @@
+{
+ "was": "934a3cfa145f5ae42aae4fab51585b2ae67f81e4",
+ "now": "fda1d49de29e87b0e0eb1a39c9c06911b804d659",
+ "views": {
+  "ball": {
+   "was": {
+    "crisp": 9,
+    "range": 225,
+    "shapes": 4
+   },
+   "now": {
+    "crisp": 9,
+    "range": 225,
+    "shapes": 4
+   }
+  },
+  "map": {
+   "was": {
+    "crisp": 5,
+    "range": 255,
+    "shapes": 21
+   },
+   "now": {
+    "crisp": 5,
+    "range": 255,
+    "shapes": 21
+   }
+  },
+  "coast": {
+   "was": {
+    "crisp": 15,
+    "range": 206,
+    "shapes": 8
+   },
+   "now": {
+    "crisp": 15,
+    "range": 206,
+    "shapes": 8
+   }
+  },
+  "country": {
+   "was": {
+    "crisp": 10,
+    "range": 88,
+    "shapes": 12
+   },
+   "now": {
+    "crisp": 10,
+    "range": 88,
+    "shapes": 12
+   }
+  },
+  "three": {
+   "was": {
+    "crisp": 17,
+    "range": 91,
+    "shapes": 16
+   },
+   "now": {
+    "crisp": 17,
+    "range": 91,
+    "shapes": 16
+   }
+  },
+  "mountains": {
+   "was": {
+    "crisp": 19,
+    "range": 119,
+    "shapes": 23
+   },
+   "now": {
+    "crisp": 21,
+    "range": 113,
+    "shapes": 23
+   }
+  },
+  "valley": {
+   "was": {
+    "crisp": 28,
+    "range": 124,
+    "shapes": 42
+   },
+   "now": {
+    "crisp": 31,
+    "range": 124,
+    "shapes": 42
+   }
+  },
+  "seventeen": {
+   "was": {
+    "crisp": 42,
+    "range": 132,
+    "shapes": 32
+   },
+   "now": {
+    "crisp": 46,
+    "range": 120,
+    "shapes": 26
+   }
+  },
+  "bank": {
+   "was": {
+    "crisp": 49,
+    "range": 142,
+    "shapes": 33
+   },
+   "now": {
+    "crisp": 49,
+    "range": 142,
+    "shapes": 33
+   }
+  },
+  "river": {
+   "was": {
+    "crisp": 43,
+    "range": 163,
+    "shapes": 16
+   },
+   "now": {
+    "crisp": 43,
+    "range": 163,
+    "shapes": 16
+   }
+  }
+ },
+ "changed": {
+  "ball": 0,
+  "map": 0,
+  "coast": 0,
+  "country": 0,
+  "three": 0,
+  "mountains": 18.97,
+  "valley": 41.18,
+  "seventeen": 45.99,
+  "bank": 0,
+  "river": 0
+ },
+ "sameLand": [
+  null,
+  null
+ ]
+}
