@@ -247,9 +247,14 @@ function evened(n: number, h: Float32Array, line: Float32Array, river: Uint8Arra
       const k = y * n + x;
       if (free[k] !== 1 || river[k] !== 0) continue;
       let low = h[k];
-      for (let d = 0; d < 8; d += 1) if (h[k + step[d]] < low) low = h[k + step[d]];
-      const most = typeof stands === 'number' ? stands : stands[k];
-      if (h[k] > low + most) h[k] = low + most;
+      let brink = -1e9;
+      for (let d = 0; d < 8; d += 1) {
+        const q = k + step[d];
+        if (h[q] < low) low = h[q];
+        if (ARRIVES.brinks && river[q] !== 0 && line[q] > brink) brink = line[q];
+      }
+      const most = Math.max(brink, low + (typeof stands === 'number' ? stands : stands[k]));
+      if (h[k] > most) h[k] = most;
     }
     evenOut(n, h, says, river, free, 2, line);
   }
