@@ -231,8 +231,11 @@ const LOW = 2;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
 export const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
-const PLAIN = { out: 3.2, within: 2.5 };
-const DARK = 60;
+const PLAIN = { out: 3.2, within: 3.2 };
+/** (In the dust itself an eye never opens so far: its sun is always near.) */
+const DARK = { out: 60, within: 20 };
+/** The faintest light an eye sees, in those steps: under it the sky is black. Within there is a little dust whichever way one looks, and it was a brown haze over everything in place of a band. */
+const LEAST = { out: 0, within: 0.85 };
 /** Four corners whose light is this near alike (in steps of the eye's) have nothing between them. */
 const ALIKE = 0.22;
 /** For a check: what the last picture's dust was worked from. */
@@ -262,17 +265,25 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   const high = -(sx * nx + sy * ny + sz * nz); // (the camera over the plane)
   const bright = (24 * Math.max(ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)) / 255;
   const far2 = far * far, up1 = 1 / HIGH, rungs = RUNGS / far, core = (system.radius * 1.5) ** 2, edge2 = (DEEP * HIGH + dust.lean) ** 2, own2 = (DEEP * HIGH * 1.1) ** 2;
-  const alike = ALIKE * bright;
+  const alike = ALIKE * bright, outside = smooth(0.6, 1.5, away / far), faintest = LEAST.within + (LEAST.out - LEAST.within) * outside;
   // (Of every four by two corners the first is worked out, then those in the midst of four, but where the four are alike; the others are the mean of the ones beside them, more of the two that are more alike: along a lane, not
-  // across it. All in one piece, no function called for a line or a place on it: that was a third of what it cost.)
+  // across it; but where those two ways say different things, a narrow lane goes by, and it is worked out too, or the lane was a row of beads. All in one piece, no function called for a line or a place on it: that was a third of what it cost.)
   let told = 0, most = 0;
-  for (let odd = 0; odd < 2; odd += 1) for (let ty = odd; ty < down; ty += 2) {
+  for (let pass = 0; pass < 3; pass += 1) for (let ty = pass & 1; ty < down; ty += pass === 2 ? 1 : 2) {
     const upward = (h / 2 - ty * tile) / camera.focal, vx = camera.fx + camera.ux * upward, vy = camera.fy + camera.uy * upward, vz = camera.fz + camera.uz * upward;
-    for (let tx = odd; tx < across; tx += 2) {
+    for (let tx = pass === 2 ? 1 - (ty & 1) : pass; tx < across; tx += 2) {
       const n = ty * across + tx;
-      if (odd === 1 && tx + 1 < across && ty + 1 < down) {
+      if (pass === 1 && tx + 1 < across && ty + 1 < down) {
         const p = red[n - across - 1], q = red[n - across + 1], u = red[n + across - 1], v = red[n + across + 1];
         if (Math.max(p, q, u, v) - Math.min(p, q, u, v) < alike) { red[n] = (p + q + u + v) / 4; continue; }
+      }
+      if (pass === 2) {
+        const left = red[tx > 0 ? n - 1 : n + 1], right = red[tx + 1 < across ? n + 1 : n - 1], up = red[ty > 0 ? n - across : n + across], low = red[ty + 1 < down ? n + across : n - across];
+        if (Math.abs(left + right - up - low) < alike * 2) {
+          const side = (left - right) ** 2 + 1e-6, tall = (up - low) ** 2 + 1e-6;
+          red[n] = ((left + right) * tall + (up + low) * side) / (2 * (side + tall));
+          continue;
+        }
       }
       const right = (tx * tile - w / 2) / camera.focal;
       const l = 1 / Math.sqrt(1 + upward * upward + right * right);
@@ -359,19 +370,18 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       if (light <= 0) continue;
       // (An eye tells shares of light, not amounts: ten times as much is a step more.)
       const lit = Math.log(1 + light * eye);
-      told += lit;
       if (lit > most) most = lit;
-      red[n] = lit * bright;
+      if (lit <= faintest) continue;
+      told += lit - faintest;
+      red[n] = (lit - faintest) * bright;
     }
   }
-  const one = red;
-  for (let ty = 0; ty < down; ty += 1) for (let tx = 1 - (ty & 1); tx < across; tx += 2) {
-    const n = ty * across + tx, left = tx > 0 ? n - 1 : n + 1, right = tx + 1 < across ? n + 1 : n - 1, up = ty > 0 ? n - across : n + across, low = ty + 1 < down ? n + across : n - across;
-    const side = (one[left] - one[right]) ** 2 + 1e-6, tall = (one[up] - one[low]) ** 2 + 1e-6;
-    one[n] = ((one[left] + one[right]) * tall + (one[up] + one[low]) * side) / (2 * (side + tall));
+  // (In the dark between the lanes the eye opens to what little there is; not farther than an eye can. By the light that comes, not by what is seen of it: or once all was under the faintest it stayed shut.)
+  if (most > 0) {
+    const plain = PLAIN.within + (PLAIN.out - PLAIN.within) * outside, dark = DARK.within * (DARK.out / DARK.within) ** outside;
+    const wanted = Math.max(1, Math.min(dark, (dust.open * (Math.exp(plain) - 1)) / Math.max(1e-6, Math.exp(most) - 1)));
+    dust.open *= Math.exp(Math.max(-0.05, Math.min(0.05, Math.log(wanted / dust.open))));
   }
-  // (In the dark between the lanes the eye opens to what little there is; not farther than an eye can.)
-  if (most > 0) dust.open *= Math.exp(Math.max(-0.05, Math.min(0.05, Math.log(Math.max(1, Math.min(DARK, dust.open * (Math.exp(PLAIN.within + (PLAIN.out - PLAIN.within) * smooth(0.6, 1.5, away / far)) - 1) / Math.max(1e-6, Math.exp(most) - 1))) / dust.open))));
   Object.assign(DUST_TOLD, { open: dust.open, away, far, first, high, gear, much, sum: told, fine: sheet === fine });
 }
 
