@@ -103,7 +103,7 @@ async function first() {
   claim(m.gap < 200, `FIRST: the land is there after ${(m.landed / 1000).toFixed(1)} s; until 3 s later the sky's thread stood still for ${runs.map((r) => r.gap.toFixed(0)).join(', ')} ms at the most`);
   if (!PLANTS) return;
   // (These three side by side: a busy machine can't hide any of them.)
-  const [b, w, s] = await Promise.all([go(planted('first', 'programs.look(false); this.tryClose', 'programs.look(true); this.tryClose', 'starfieldplus/terrain/round/round.ts')), go(planted('wide', 'layout(location = 0) out highp uvec4 oU; vec4 oA,', 'layout(location = 0) out highp uvec4 oU; layout(location = 1) out highp uvec4 oV; vec4 oA,', 'starfieldplus/terrain/round/words.ts')), go(planted('slice', 'const SLICE = 12;', 'const SLICE = 1e9;'))]);
+  const [b, w, s] = await Promise.all([go(planted('first', 'if (can === null || gl.getProgramParameter(p, can.COMPLETION_STATUS_KHR) === true) {', 'if (true) {', 'starfieldplus/terrain/round/programs.ts')), go(planted('wide', 'layout(location = 0) out highp uvec4 oU; vec4 oA,', 'layout(location = 0) out highp uvec4 oU; layout(location = 1) out highp uvec4 oV; vec4 oA,', 'starfieldplus/terrain/round/words.ts')), go(planted('slice', 'const SLICE = 12;', 'const SLICE = 1e9;'))]);
   claim(b.early.length > 0, `  planted, asked at once how they came out: ${b.early.length} questions too early`); claim(w.wide.length > 0, `  planted, a long program that writes two pictures: ${w.wide.join(', ')}`); claim(s.gap >= 200, `  planted, the prepared world looked for in one go: ${s.gap.toFixed(0)} ms`);
 }
 /** Another living world from orbit to the ground. */
