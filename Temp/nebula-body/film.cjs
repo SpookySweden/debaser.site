@@ -8,11 +8,16 @@ const path = require('node:path');
 const { CURES, CURES3, ROOT, home, loader, lookAt } = require('./world.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('x').map((n) => Math.floor(Number(n) / cell)), on = opt.on === '1', every = Number(opt.every ?? 9);
-const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : opt.whynot === '1' ? require('../NEBULA-LOOK/why-not.cjs') : []));
+const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.airs === '1' ? [['nebula/live.ts', '  c.airs = true;\n', '  c.airs = true;\n  console.log(`AIR asked at ${now.now.toFixed(1)}: ${c.stood.name}`);\n'], ['nebula/live.ts', '    if (tiles === null || tiles.length === 0) return;\n', '    console.log(`AIR came: ${tiles === null ? "dropped" : tiles.length} at ${held?.at.toFixed(1)}`);\n    if (tiles === null || tiles.length === 0) return;\n'], ['nebula/live.ts', '  v.asked = true;\n  // (Every sky round', '  if (round) console.log(`SKY asked at ${now.now.toFixed(1)} ${v === held?.home ? "home" : "round"} dots ${dots} inside ${shot.inside.toFixed(2)} open ${shot.open !== null} air ${nearest.air !== null} kind ${nearest.stood.making.kind} last ${nearest.stood.name} made ${nearest.stood.made} on ${nearest.stood.on.map(Number).join("")} inks ${String(now.inks).slice(-24)} airword ${nearest.air?.word.slice(-60)} like ${like !== null} why ${why}`);\n  v.asked = true;\n  // (Every sky round']] : []).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : opt.whynot === '1' ? require('../NEBULA-LOOK/why-not.cjs') : [])
+  .concat(opt.swap === undefined ? [] : [JSON.parse(decodeURIComponent(opt.swap))])
+  // (`watch=1`: what the helper is asked, and what stands of a cloud; `swap`: one line of the code another, `world.cjs`.)
+  // (`edge=1`: every cloud drawn from a picture made from over 60 degrees round, seen nearly edge on: which, how far round, how large on the screen.)
+  .concat(opt.edge === '1' ? [['nebula/live.ts', '  drawn = seen.length + (up > 0 ? 1 : 0);', '  drawn = seen.length + (up > 0 ? 1 : 0);\n  (globalThis as any).__edge = seen.filter((v) => backOf(v.members[0], (v.shown as Pair).a)).map((v) => { const c = v.members[0], q = (v.shown as Pair).a; return `${c.stood.name} ${Math.round((Math.acos((q.x * c.e.x + q.y * c.e.y + q.z * c.e.z) / (Math.hypot(q.x, q.y, q.z) * c.off)) * 180) / Math.PI)} round, ${Math.round(c.cells)} cells, ${c.off.toFixed(2)} off, up ${v.risen.toFixed(2)}`; });']] : []));
+let edges = 0;
 const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), Z = L.of('starfieldplus/framing.ts');
 let clock = 0, hand = null, given = [];
 // (`lag=laptop`: what the laptop's own helper takes, by its JOBS lists (roll.cjs why=1, 2026-12-23): 0.2 to 1.2 s a cloud by its dots, 3.7 s a rough sky round you, 6 s a good one.)
-const line = [], lagOf = (m) => (opt.lag !== 'laptop' ? Number(opt.lag ?? 0.25) : m.parts.length === 0 ? 0.1 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000);
+const line = [], slow = Number(opt.slow ?? 1), lagOf = (m) => slow * (m.stage === true ? m.frames[0].w * m.frames[0].h * 3.2e-5 : opt.lag !== 'laptop' ? Number(opt.lag ?? 0.25) : m.parts.length === 0 ? 0.1 : m.air === 'soft' ? 1.8 : m.air === true ? 3 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000);
 H.nebulaThread.start = () => {
   // (`steady=1`: the helper's clock is counted, so two versions have their pictures at the same moments on whatever machine; else a quicker one has its clouds sooner, and the two films are not alike.)
   let ticks = 0;
@@ -23,14 +28,19 @@ H.nebulaThread.start = () => {
     // (As the true one: a patient look is worked at only while nothing else waits, and a drop ends it at once.)
     if (m.type === 'drop') { for (let k = line.length - 1; k >= 0; k -= 1) if (line[k].patient) line.splice(k, 1); helper.take(m); return; }
     if (m.type === 'hush') { helper.take(m); return; }
+    if (opt.watch) console.log(`   ${(n / 60).toFixed(2)} s asked ${m.type}${m.stage ? ' stage' : ''}${m.air ? ' air ' + m.air : ''}${m.frames?.length > 1 ? ' sky' : ''} ${m.frames?.[0]?.w ?? ''}${m.patient ? ' patient' : ''} ${m.parts?.[0]?.block.name ?? m.block?.name ?? ''} ${m.parts?.length ?? ''} ${m.type === 'look' ? lagOf(m).toFixed(1) : ''} s, ${line.length} before`);
     line.push({ patient: m.patient === true, left: m.type === 'look' ? lagOf(m) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
   } };
   return it;
 };
 Y.NEBULAE.on = false;
+// (`met=near,inside`: which of the ways a cloud is met in are switched on, `live.ts` MET.)
+for (const k of (opt.met ?? '').split(',').filter(Boolean)) Y.MET[k] = true;
+const says = [];
 const drawClouds = N.drawClouds;
 N.drawClouds = (...a) => { if (!Y.NEBULAE.on) given = a[4]; return drawClouds(...a); };
 const p = home(L, { w, h, minute: Number(opt.minute ?? 24), cycle: Number(opt.cycle ?? 60), which: Number(opt.which ?? 0), changes: { cell }, ...(opt.ground ? { ground: opt.ground.split(',').map(Number) } : {}) }), g = p.sky();
+globalThis.__debaserDriveSeen ??= {};
 fs.mkdirSync(out, { recursive: true });
 // (`stills=90,210`: only those pictures, as one sheet, and what the clouds were doing in each; no film.)
 const stills = (opt.stills ?? '').split(',').filter(Boolean).map(Number), cards = [];
@@ -53,6 +63,8 @@ const frame = (keep = true) => {
   hand?.();
   p.draw();
   n += 1;
+  if (opt.edge === '1') for (const e of globalThis.__edge ?? []) { edges += 1; if (Number(/, (\d+) cells/.exec(e)[1]) >= 12 && n % 10 === 0) console.log(`EDGE ${keep ? 'film ' + kept : 'before the film'} ${e}`); }
+  if (opt.watch && n % 30 === 0) { const c = Y.standingNow().find((q) => q.name.endsWith(String(it?.c?.seed))), e = p.sky().camera; if (c) console.log(`${(n / 60).toFixed(1)} s ${keep ? 'film ' + kept : ''}: ${(Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z) / c.size).toFixed(2)} off, ${Y.stagesNow(c.name)} within ${Y.NEBULAE_SEEN.within}`); }
   if (!keep || n % 2 !== 0) return;
   if (stills.length > 0) {
     if (stills.includes(kept)) { cards.push(p.keep()); console.log(`${opt.name} ${kept}: ${JSON.stringify(Y.NEBULAE_SEEN)} ${Y.SAY?.() ?? ''}`); }
@@ -60,7 +72,8 @@ const frame = (keep = true) => {
     if (kept > Math.max(...stills)) { require('../NEBULAE/png.cjs').png(path.join(out, `stills-${opt.name}.png`), cards, Number(opt.cols ?? 3), w, h, 1, 0xff0a0a0a); process.exit(0); }
     return;
   }
-  const px = p.keep();
+  const px = p.keep(), { looks, sky, open, grains, within, most: near } = { ...Y.NEBULAE_SEEN, most: globalThis.__debaserDriveSeen?.nebulae?.most };
+  says.push([looks, sky ? 1 : 0, within, near === undefined || near === null ? null : Number(near.off.toFixed(3)), near?.dots ?? 0, open ? 1 : 0, grains ?? 0]);
   // (`jumps=1`: how many cells change much from one picture to the next, and what the clouds did in those that change far more than the ones beside them.)
   if (opt.jumps === '1') { const light = (q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255); let many = 0; if (JUMPS.was) for (let i = 0; i < px.length; i += 1) many += Number(Math.abs(light(px[i]) - light(JUMPS.was[i])) > 40); JUMPS.was = px.slice(); JUMPS.all.push({ many, seen: JSON.stringify({ ...Y.NEBULAE_SEEN, why: undefined }), say: Y.SAY?.() ?? '' }); }
   for (let i = 0; i < px.length; i += 1) { row[i * 3] = px[i] & 255; row[i * 3 + 1] = (px[i] >>> 8) & 255; row[i * 3 + 2] = (px[i] >>> 16) & 255; }
@@ -96,6 +109,8 @@ for (const star of (opt.stars ?? 'in,out').split(',')) {
   if (opt.stand === undefined) wait(3, false);
   wait(Number(opt.stand ?? 0.8));
   roll('wheel-in', () => along() >= 0.97);
+  // (`turn=8`: he looks all the way round him there, in so many seconds.)
+  if (opt.turn !== undefined) { const from = held, all = Math.round(Number(opt.turn) * 60); for (let k = 1; k <= all; k += 1) { const t = k / all; held = from + 2 * Math.PI * t * t * (3 - 2 * t); frame(); } held = from; }
   wait(Number(opt.rest ?? 1.2));
   roll('wheel-out', () => g.visit.shown >= most() * 0.9);
   wait(0.5);
@@ -103,6 +118,6 @@ for (const star of (opt.stars ?? 'in,out').split(',')) {
 }
 fs.closeSync(film);
 JUMPS.all.forEach((q, k) => { const a = JUMPS.all[k - 1]?.many ?? 0, b = JUMPS.all[k + 1]?.many ?? 0; if (q.many > 300 && q.many > 1.6 * (1 + (a + b) / 2)) console.log(`JUMP ${opt.name} picture ${k} (${(k / 30).toFixed(2)} s): ${a} ${q.many} ${b} | ${q.seen} | ${q.say} || BEFORE ${JUMPS.all[k - 1]?.seen}`); });
-fs.writeFileSync(path.join(out, `${opt.name}.film.json`), JSON.stringify({ w, h, kept }));
-console.log(`${opt.name}: ${kept} pictures of ${w} x ${h}`);
+fs.writeFileSync(path.join(out, `${opt.name}.film.json`), JSON.stringify({ w, h, kept, says }));
+console.log(`${opt.name}: ${kept} pictures of ${w} x ${h}${opt.edge === '1' ? `; clouds drawn from a picture made over 60 degrees round: ${edges}` : ''}`);
 process.exit(0);

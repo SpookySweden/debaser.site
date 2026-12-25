@@ -13,9 +13,11 @@
  */
 import { mix } from '../../engine';
 import { newSeen, see, type Eye } from '../../seeing/layers';
+import { nothing } from '../../seeing/matter';
 import { onPage } from '../on-page';
 import { seeded } from '../universe';
-import { look, newTold, OWN, paleAt } from './march';
+import { layAir, tonesOf, type Ball } from './air';
+import { AFAR, insideAt, look, nearAt as nearsAt, newTold, OWN, paleAt, type Phase } from './march';
 import type { Volume } from './volume';
 
 /** Where a tile lies, in the block's own places: the way it faces (`n`), its right and its up; how far off its middle plane is (0: endlessly, a way and not a place), and which part of that plane it covers (`plane` 1 off). */
@@ -39,7 +41,14 @@ export type Tile = Frame & {
   readonly kh: number;
   /** (Only till the tiles round you are joined: how much was seen at each knot.) */
   readonly much?: Float32Array;
+  /** One of a picture kept in DEPTHS (`paintDeep`): then `under` is its own light (three times eight bits), `over` what it hides and, in its last eight, how clear its tones are (`INK`). */
+  readonly deep?: true;
 };
+/** WHICH WAYS A CLOUD IS MET IN (`march.ts` `Phase`) a look is to know: `near`: as a landscape before you; `inside`: as haze round you. Left out: as a thing in the sky, from wherever it is looked at. */
+export type Law = { readonly near: boolean; readonly inside: boolean; /** ...and a dark cloud the same two ways, by the galaxy's light alone. */ readonly dark?: boolean; /** Which of the clouds is open (`march.ts` `BALL_ROUND`): the page looks through what is right round you itself. */ readonly open?: number; /** How wide a cell of the screen is (its tangent; left out: as a dot of the picture). */ readonly cell?: number };
+/** How a cloud so far off (its own sizes) is met in a picture whose dots are so wide. Only where suns are born, and a dark one by its own switch: the others stay as they are. */
+export const metAt = (law: Law | undefined, kind: Volume['kind'], off: number, pixel: number, nth = 0): Phase =>
+  law === undefined || !(kind === 'birth' || (kind === 'dark' && law.dark === true)) ? AFAR : kind === 'dark' ? { near: nearsAt(off), inside: insideAt(off), pixel, cell: law.cell, to: Infinity, open: law.open === nth ? insideAt(off) : 0 } : { near: law.near ? nearsAt(off) : 0, inside: law.inside ? insideAt(off) : 0, pixel, cell: law.cell, to: Infinity, open: law.open === nth && law.inside ? insideAt(off) : 0 };
 /** Knots along the side of a tile round you. */
 const ROUND_KNOTS = 13;
 /** Dots from one knot to the next. */
@@ -55,6 +64,12 @@ export type Inks = { eye: Eye; ground: number; expose: number };
  * the sky's own black, so a cloud ends in the dark and not in a ring of scattered dots.
  */
 export const INK = { tones: 16, clear: 0.8, even: 0.5, steep: 0.35, stretch: 2, full: 6, pale: 12, black: 0.07 };
+/** ...and inside, where slow slopes of light are all there is, tones run into each other by scattered dots and not in steps, and the eye is set for so much light all round. */
+export const INK_INSIDE = { even: 0.05, clear: 0.55, expose: 0.52 };
+/** ...but in a dark cloud there is next to none, and the eye opens (by so much, all the way in): what it sees then is still only the galaxy's light. */
+export const OPENS = 2.6;
+/** How much of the light is taken so far inside a cloud. */
+export const takenIn = (dark: boolean, inside: number): number => 1 + ((dark ? OPENS : INK_INSIDE.expose) - 1) * inside;
 /** Light under `LEAST` is not drawn: the sky between stays black. */
 export const LEAST = 0.035;
 
@@ -99,6 +114,8 @@ function setFor(eye: Eye): Eye & { dusty: { natural: number } } {
   }
   return mine;
 }
+/** The same for one who stands in a cloud: what its air is made by (`air.ts`). */
+export const eyeWithin = (eye: Eye): Eye => { const mine = setFor(eye); mine.dusty.natural = DUSTY.natural; return mine; };
 /** What one line of sight comes to: its colour (as light, unmeasured), how bright (0 to 1), and how much of what is behind it is hidden. */
 export type Sight = { r: number; g: number; b: number; most: number; hides: number; /** One over how far off what is seen is, on the whole; and how much is seen. */ near: number; seen: number; /** How much of its light is left where dark clouds in it are paled (`sight` round): of the dots as they are made, not before, or a faint veil would be too faint for any. */ paled: number };
 export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0, near: 0, seen: 0, paled: 1 });
@@ -106,13 +123,13 @@ export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0, nea
  * Looks along the unit way (dx, dy, dz) through all of `clouds`, the farthest first. `round`: for the sky round you: there a dark cloud is paled here, it alone (`paleAt`), and a picture of one cloud where it is laid. (Till 2026-12-25 all of a sky
  * round you was paled where it was laid, if the nearest cloud in it was a dark one: a bright one beside it lost two thirds of its light as you came nearer to the dark.)
  */
-export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight, round = false): Sight {
+export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight, round = false, hows?: readonly Phase[]): Sight {
   let [red, green, blue, pass, light, held, opened, left] = [0, 0, 0, 1, 0, 0, 0, 0];
   let [nears, much_] = [0, 0];
   const eye = setFor(inks.eye);
   for (let k = 0; k < clouds.length; k += 1) {
     const c = clouds[k];
-    look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long);
+    look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long, hows?.[k]);
     if (told.n === 0) continue;
     let [r, g, b, pr, pg, pb] = [0, 0, 0, 1, 1, 1];
     const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
@@ -130,7 +147,8 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
       pg *= seen.passG;
       pb *= seen.passB;
     }
-    const pale = round && c.v.kind === 'dark' ? paleAt(off) : 1;
+    // (One met by the law is black or haze by its own light, and is not paled.)
+    const pale = round && c.v.kind === 'dark' && !((hows?.[k]?.near ?? 0) > 0) ? paleAt(off) : 1;
     const most = hidesAt(off) * pale;
     const through = 1 - most * (1 - pg);
     red = red * (1 - most * (1 - pr)) + r;
@@ -171,8 +189,14 @@ export const PAINTED = { dots: 0, looked: 0 };
  * One tile painted, of one cloud or of several, the farthest first. A `yield` every few dots. Every second dot each way is looked at; one between them only where they differ:
  * so an edge or a thread is as fine as the dots are, and an even stretch costs a quarter (and has none of the grain of many lines each begun a little elsewhere).
  */
-export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1): Generator<void, Tile, void> {
+export function* paint(clouds: readonly Seen[], f: Frame, inks_: Inks, long = 1, law?: Law): Generator<void, Tile, void> {
   const { w, h } = f;
+  const hows = law === undefined ? undefined : clouds.map((c, nth) => metAt(law, c.v.kind, Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z), f.wide / w, nth));
+  const inner = hows === undefined ? 0 : hows.reduce((most, q) => Math.max(most, q.inside), 0);
+  // (Of several by the nearest.)
+  const dark = clouds[clouds.length - 1]?.v.kind === 'dark';
+  const inks = inner > 0 ? { ...inks_, expose: inks_.expose * takenIn(dark, inner) } : inks_;
+  const [EVEN, CLEAR] = [INK.even + (INK_INSIDE.even - INK.even) * inner, INK.clear + (INK_INSIDE.clear - INK.clear) * inner];
   const under = new Int32Array(w * h);
   const over = new Int32Array(w * h);
   // (Four numbers a dot: its light in each colour, as much of a full ink as it is; and how much is hidden.)
@@ -189,7 +213,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     const unit = 1 / Math.sqrt(1 + a * a + b * b);
     // (Spread evenly over those that are looked at: every second one.)
     const aside = (WHICH[((((j + 1) >> 1) & (SPREAD - 1)) << 6) + (((i + 1) >> 1) & (SPREAD - 1))] / 256) * ALIKE.jitter;
-    const { r, g, b: blue, most, hides } = sight(clouds, (f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit, aside, inks, long, sighted, flat);
+    const { r, g, b: blue, most, hides } = sight(clouds, (f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit, aside, inks, long, sighted, flat, hows);
     if (sighted.seen > 0.01) {
       const k = Math.round(((j + 0.5) / h) * (kh - 1)) * kw + Math.round(((i + 0.5) / w) * (kw - 1)), weigh = Math.min(1, sighted.seen);
       sums[k] += flat ? weigh * sighted.near : (weigh * sighted.near) / unit;
@@ -232,6 +256,16 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     }
     yield;
   }
+  if (flat && law !== undefined) {
+    // (A sky met as haze is kept as light: the page makes the tones, once what is right round you is before it, `laySky`.)
+    for (let at = 0, o = 0; at < w * h; at += 1, o += 4) {
+      const left = 255 * paled[at];
+      under[at] = Math.round(Math.min(1, dots[o]) * left) | (Math.round(Math.min(1, dots[o + 1]) * left) << 8) | (Math.round(Math.min(1, dots[o + 2]) * left) << 16);
+      const hides = Math.round(dots[o + 3] * 255);
+      over[at] = under[at] === 0 && hides === 0 ? 0 : 1 | (hides << 24);
+    }
+    return { ...f, under, over, near: sums, much: weighs, kw, kh, deep: true };
+  }
   const { ground } = inks;
   const TONES = INK.tones;
   const brightest = (at: number): number => Math.max(dots[at * 4], dots[at * 4 + 1], dots[at * 4 + 2]);
@@ -250,7 +284,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     const whole0 = Math.floor(tone);
     const [i, j] = [at % w, Math.floor(at / w)];
     const slope = Math.max(Math.abs(brightest(i < w - 1 ? at + 1 : at) - brightest(i > 0 ? at - 1 : at)), Math.abs(brightest(j < h - 1 ? at + w : at) - brightest(j > 0 ? at - w : at))) * TONES * 0.5;
-    const clear = INK.even + (INK.clear - INK.even) * Math.min(1, slope / INK.steep);
+    const clear = EVEN + (CLEAR - EVEN) * Math.min(1, slope / INK.steep);
     const hue = (0xff000000 | (Math.round((blue / most) * 255) << 16) | (Math.round((green / most) * 255) << 8) | Math.round((red / most) * 255)) >>> 0;
     // (Light adds: no less than the page in any of its three colours, `../on-page.ts`.)
     const second = onPage(mix(ground, hue, (Math.min(TONES, whole0 + 1) / TONES) * paled[at]), ground) & 0xffffff;
@@ -258,6 +292,168 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     over[at] = second | (hides << 24);
   }
   return { ...f, under, over, near: flat ? sums : knotted(sums, weighs, kw, kh, f.plane), much: flat ? weighs : undefined, kw, kh };
+}
+/**
+ * BEFORE YOU: ONE CLOUD KEPT IN THREE DEPTHS, looked at once. What lies before `DEPTHS[0]` of its middle plane, up to `DEPTHS[1]`, and beyond, each with its own light, what it hides of what is behind it, and its own distances: so as you go its near towers
+ * slide past its far walls, and what a tower hid is there when it has gone by. (Measured, 2026-12-25, `Temp/nebula-near/shells.cjs`: after a move of a tenth of it light is 1.4 cells out of place, one line in ten 6; kept as one 3.3 and 11.6, as two 2.2 and 9.6.)
+ * From where it was looked at the three laid one on the other are the one picture `paint` makes. The farthest first.
+ */
+export const DEPTHS = [-0.35, 0.1] as const;
+/** ...and no cut is a sharp one: gas this near to one is shared by the depths on both sides. (Cut sharply, a wall that goes through came apart in black cracks as you moved.) */
+export const SHARED = 0.2;
+export const shareOf = (far: number, layer: number): number => {
+  // (How much of what lies `far` behind the middle plane is behind each cut.)
+  const behind = (cut: number): number => { const t = Math.max(0, Math.min(1, (far - cut) / (2 * SHARED) + 0.5)); return t * t * (3 - 2 * t); };
+  return layer === 0 ? behind(DEPTHS[1]) : layer === 1 ? behind(DEPTHS[0]) * (1 - behind(DEPTHS[1])) : 1 - behind(DEPTHS[0]);
+};
+/** ...and for one who is in it, by how far off the gas is and not by where the cloud's middle is: what goes by you, what stands about you, and what lies beyond. */
+export const DEPTHS_WITHIN = 0.6;
+const part = nothing();
+const LAYERS = DEPTHS.length + 1;
+/** Numbers a dot has while it is painted: the whole's light and what it hides; then each depth's own. */
+const WHOLE = 4;
+const NUMBERS = WHOLE + LAYERS * 4;
+/** (`others`: clouds that lie into this one, seen with it: their gas among its own, each piece by how far off it is. Kept in one picture, and not one laid over the other: a star may stand in three of them.) */
+export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law, others: readonly Seen[] = []): Generator<void, Tile[], void> {
+  const { w, h } = f;
+  const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
+  const how = metAt(law, c.v.kind, off, f.wide / w);
+  // (`DEPTHS` told from here: from the cloud's middle as you come, from yourself once you are in it.)
+  const middle = Math.max(DEPTHS_WITHIN, off);
+  const inner = how.inside;
+  // (A dark one has but its two or three faintest tones: those only run into each other, or it lies in flat patches with an edge round each.)
+  const [EVEN, CLEAR] = c.v.kind === 'dark' ? [INK_INSIDE.even, 0.2] : [INK.even + (INK_INSIDE.even - INK.even) * inner, INK.clear + (INK_INSIDE.clear - INK.clear) * inner];
+  const beside = others.map((o) => ({ o, told: newTold(), by: (o.size ?? 1) / (c.size ?? 1), how: metAt(law, o.v.kind, Math.sqrt(o.x * o.x + o.y * o.y + o.z * o.z), f.wide / w) }));
+  const slabs: (typeof told.slab)[number][] = [];
+  const ats: number[] = [];
+  let many = 0;
+  /** All that lies along one way, the nearest first. */
+  const gather = (dx: number, dy: number, dz: number): void => {
+    look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, 0, told, long, how);
+    many = told.n;
+    for (let q = 0; q < told.n; q += 1) [slabs[q], ats[q]] = [told.slab[q], told.at[q]];
+    for (const { o, told: its, by, how: met } of beside) {
+      look(o.v, o.on, o.x, o.y, o.z, dx, dy, dz, 0, its, long, met);
+      for (let q = 0; q < its.n; q += 1) {
+        const at = its.at[q] * by;
+        let k = many;
+        while (k > 0 && ats[k - 1] > at) {
+          [slabs[k], ats[k]] = [slabs[k - 1], ats[k - 1]];
+          k -= 1;
+        }
+        [slabs[k], ats[k]] = [its.slab[q], at];
+        many += 1;
+      }
+    }
+  };
+  const eye = setFor(inks.eye);
+  const dots = new Float32Array(w * h * NUMBERS);
+  const [kw, kh] = [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];
+  const knots = Array.from({ length: LAYERS }, () => [new Float32Array(kw * kh), new Float32Array(kw * kh)] as const);
+  PAINTED.dots += w * h;
+  const [ceiling, open] = [lightAt(off), eyeAt(off) * inks.expose * (inner > 0 ? takenIn(c.v.kind === 'dark', inner) : 1)];
+  const full = Math.log(1 + INK.stretch * INK.full);
+  /** So much light, as a share of a full ink. */
+  const shows = (light: number): number => ceiling * Math.min(1, Math.max(0, (Math.log(1 + INK.stretch * light * open) / full - INK.black) / (1 - INK.black)));
+  const one = (i: number, j: number): void => {
+    PAINTED.looked += 1;
+    const a = f.left + ((i + 0.5) / w) * f.wide;
+    const b = f.low + ((j + 0.5) / h) * f.high;
+    const unit = 1 / Math.sqrt(1 + a * a + b * b);
+    const at = (j * w + i) * NUMBERS;
+    gather((f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit);
+    dots.fill(0, at, at + NUMBERS);
+    if (many === 0) return;
+    eye.dusty.natural = DUSTY.natural + (DUSTY.far - DUSTY.natural) * drawnOff(off);
+    const knot = Math.round(((j + 0.5) / h) * (kh - 1)) * kw + Math.round(((i + 0.5) / w) * (kw - 1));
+    // (The whole, and as it is stacked: they must come to the same.)
+    let [red, green, blue, pass] = [0, 0, 0, 1];
+    for (let q = many - 1; q >= 0; q -= 1) {
+      see(slabs[q], eye, seen);
+      red = red * seen.passR + seen.r;
+      green = green * seen.passG + seen.g;
+      blue = blue * seen.passB + seen.b;
+      pass *= seen.passG;
+    }
+    for (let layer = 0; layer < LAYERS; layer += 1) {
+      let [r, g, b2, pg, nears, much] = [0, 0, 0, 1, 0, 0];
+      for (let q = many - 1; q >= 0; q -= 1) {
+        const mine = shareOf(ats[q] - middle, layer);
+        if (mine <= 0.001) continue;
+        const slab = slabs[q];
+        Object.assign(part, slab, { glow: slab.glow * mine, dust: slab.dust * mine });
+        see(part, eye, seen);
+        r = r * seen.passR + seen.r;
+        g = g * seen.passG + seen.g;
+        b2 = b2 * seen.passB + seen.b;
+        pg *= seen.passG;
+        const there = Math.max(seen.r, seen.g, seen.b) + 0.15 * (1 - seen.passG);
+        nears = nears * seen.passG + there / Math.max(0.02, ats[q]);
+        much = much * seen.passG + there;
+      }
+      const most = Math.max(r, g, b2);
+      const by = most <= 0 ? 0 : shows(most) / most;
+      const o = at + WHOLE + layer * 4;
+      dots[o] = r * by;
+      dots[o + 1] = g * by;
+      dots[o + 2] = b2 * by;
+      dots[o + 3] = 1 - pg;
+      if (much > 0.01) {
+        const weigh = Math.min(1, much);
+        knots[layer][0][knot] += (weigh * (nears / much)) / unit;
+        knots[layer][1][knot] += weigh;
+      }
+    }
+    const most = Math.max(red, green, blue);
+    if (most > 0) {
+      const light = most * open;
+      const burnt = (0.85 * light * light) / (light * light + INK.pale * INK.pale);
+      const by = shows(most) / most;
+      dots[at] = (red + (most - red) * burnt) * by;
+      dots[at + 1] = (green + (most - green) * burnt) * by;
+      dots[at + 2] = (blue + (most - blue) * burnt) * by;
+    }
+    dots[at + 3] = 1 - pass;
+    for (let k = 0; k < 3; k += 1) {
+      let sum = 0;
+      for (let n = 0; n < LAYERS; n += 1) sum = sum * (1 - dots[at + WHOLE + n * 4 + 3]) + dots[at + WHOLE + n * 4 + k];
+      const by = sum > 1e-6 ? Math.min(3, dots[at + k] / sum) : 0;
+      for (let n = 0; n < LAYERS; n += 1) dots[at + WHOLE + n * 4 + k] *= by;
+    }
+  };
+  const between = (at: number, apart: number): boolean => {
+    const [p, q] = [at - apart, at + apart];
+    for (let k = 0; k < 3; k += 1) if (Math.abs(dots[p + k] - dots[q + k]) > ALIKE.light) return false;
+    if (Math.abs(dots[p + 3] - dots[q + 3]) > ALIKE.light * 2) return false;
+    for (let k = 0; k < NUMBERS; k += 1) dots[at + k] = (dots[p + k] + dots[q + k]) / 2;
+    return true;
+  };
+  for (let j = 0; j < h; j += 2) {
+    for (let i = 0; i < w; i += 2) { one(i, j); if ((i & 15) === 14) yield; }
+    for (let i = 1; i < w; i += 2) { if (i === w - 1 || !between((j * w + i) * NUMBERS, NUMBERS)) one(i, j); if ((i & 15) === 15) yield; }
+    yield;
+  }
+  for (let j = 1; j < h; j += 2) {
+    for (let i = 0; i < w; i += 1) { if (j === h - 1 || !between((j * w + i) * NUMBERS, w * NUMBERS)) one(i, j); if ((i & 15) === 15) yield; }
+    yield;
+  }
+  const brightest = (at: number): number => Math.max(dots[at * NUMBERS], dots[at * NUMBERS + 1], dots[at * NUMBERS + 2]);
+  const clears = Uint8Array.from({ length: w * h }, (_, at) => {
+    const [i, j] = [at % w, Math.floor(at / w)];
+    const slope = Math.max(Math.abs(brightest(i < w - 1 ? at + 1 : at) - brightest(i > 0 ? at - 1 : at)), Math.abs(brightest(j < h - 1 ? at + w : at) - brightest(j > 0 ? at - w : at))) * INK.tones * 0.5;
+    return Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / INK.steep)) * 255));
+  });
+  return knots.map(([sums, weighs], n) => {
+    const [under, over] = [new Int32Array(w * h), new Int32Array(w * h)];
+    for (let at = 0, o = WHOLE + n * 4; at < w * h; at += 1, o += NUMBERS) {
+      const light = Math.round(Math.min(1, dots[o]) * 255) | (Math.round(Math.min(1, dots[o + 1]) * 255) << 8) | (Math.round(Math.min(1, dots[o + 2]) * 255) << 16);
+      const hides = Math.round(dots[o + 3] * 255);
+      if (light === 0 && hides === 0) continue;
+      under[at] = light;
+      over[at] = clears[at] | (hides << 24);
+    }
+    return { ...f, under, over, near: knotted(sums, weighs, kw, kh, f.plane), kw, kh, deep: true as const };
+  });
 }
 /** The knots made smooth, and those with nothing at them given what their neighbours have (none has any: the cloud's middle). */
 function knotted(sums: Float32Array, weighs: Float32Array, kw: number, kh: number, plane: number): Float32Array {
@@ -327,6 +523,13 @@ export function outside(ex: number, ey: number, ez: number, dots: number): Frame
   const half = BALL / Math.sqrt(off * off - BALL * BALL);
   return { nx, ny, nz, rx, ry: 0, rz, ux, uy, uz, plane: off, left: -half, low: -half, wide: 2 * half, high: 2 * half, w: dots, h: dots };
 }
+/**
+ * What the screen takes in from a place in or before a cloud, looking the way `c` does, with so much to spare all round (1: none): the frame of a picture made AHEAD (`live.ts` `STAGES`), as many dots across as `dots`.
+ */
+export function front(c: From, wide: number, high: number, spare: number, dots: number): Frame {
+  const [a, b] = [wide * spare, high * spare];
+  return { nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: DEPTHS_WITHIN, left: -a, low: -b, wide: 2 * a, high: 2 * b, w: dots, h: Math.max(2, Math.round((dots * b) / a)) };
+}
 /** How far from its middle anything of a nebula is (its block goes from -1 to 1). */
 export const BALL = 0.98;
 
@@ -387,7 +590,7 @@ const scatter = <T extends Uint8Array | Int8Array>(into: T, seed: number, less: 
   for (let n = 0; n < into.length; n += 1) into[n] = Math.floor(v[n] * 256) - less;
   return into;
 };
-const WHICH = scatter(new Uint8Array(SPREAD * SPREAD), 11, 0);
+export const WHICH = scatter(new Uint8Array(SPREAD * SPREAD), 11, 0);
 const ASIDE_X = scatter(new Int8Array(SPREAD * SPREAD), 47, 128);
 const ASIDE_Y = scatter(new Int8Array(SPREAD * SPREAD), 83, 128);
 /** Cells between two places worked out exactly along a row (between them, evenly: less than a tenth of a dot out). Places are whole numbers, `FINE` to a dot. */
@@ -410,7 +613,15 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
-export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
+export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean; /** Of a sky round you kept as light (`laySky`): how far off the cloud's middle it was looked at from, how far inside that is, how bright light is taken; and where it is open, the camera in the cloud's own places and the ball to be filled. */ readonly sky?: { readonly off: number; readonly inside: number; readonly expose: number; /** (In a dark one.) */ readonly dark?: boolean; readonly eye?: From; readonly ball?: Ball } };
+/** An ink fainter than `floor` is none, and up to twice that it comes up (`Laid`). */
+const overFloor = (all3: number, floor: number): number => {
+  const most3 = Math.max(all3 & 255, (all3 >>> 8) & 255, all3 >>> 16);
+  if (most3 >= floor * 2) return all3;
+  if (most3 <= floor) return 0;
+  const by = most3 / floor - 1;
+  return (((all3 & 255) * by) & 255) | ((((all3 >>> 8) & 255) * by & 255) << 8) | (((all3 >>> 16) * by & 255) << 16);
+};
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
 export const VEIL = 0x01000000;
@@ -471,10 +682,14 @@ function asSeen(tiles: readonly Tile[], dx: number, dy: number, dz: number): voi
 function placedWithin(tiles: readonly Tile[], dx: number, dy: number, dz: number): void {
   const { Dx, Dy, Dz } = flight;
   const by = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
-  const [ux, uy, uz] = [dx * by, dy * by, dz * by];
+  const ux = dx * by;
+  const uy = dy * by;
+  const uz = dz * by;
   const on = Dx * ux + Dy * uy + Dz * uz;
   const aside = Dx * Dx + Dy * Dy + Dz * Dz - on * on;
-  let [x, y, z] = [ux, uy, uz];
+  let x = ux;
+  let y = uy;
+  let z = uz;
   for (let turn = 0; ; turn += 1) {
     const k = tileAt(tiles, x, y, z);
     const t = tiles[k];
@@ -556,6 +771,8 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
 /** How much of what is behind it a picture looked at from (ex, ey, ez) hides (0 to 1) at the place (sx, sy) of the screen: one cell's worth, for a sun there; by the same sum its dots are laid by. */
 export function hiddenAt(w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, sx: number, sy: number, full = false): number {
   if (tiles.length === 0) return 0;
+  // (Kept in depths: what is left by each of them.)
+  if (tiles[0].deep === true && tiles[0].plane > 0 && tiles.length > 1) return hidesAt(Math.sqrt(ex * ex + ey * ey + ez * ez)) * (1 - tiles.reduce((left, t) => left * (1 - hiddenAt(w, h, c, [t], ex, ey, ez, sx, sy, full)), 1));
   Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full });
   placed(c, tiles, sx - w / 2, h / 2 - sy);
   if (putK < 0) return 0;
@@ -579,8 +796,9 @@ let netY = new Float64Array(0);
  * ones as you go, and a picture from within and one from outside have every fold in the same place, so one can go over into the other unseen.
  * The place is worked out at the ends of short runs along a row and goes evenly between them; where the two ends are in different tiles the run is halved.
  */
-export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS): number {
+export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS, stack: Int32Array | null = null): number {
   if (most <= least || tiles.length === 0) return 0;
+  if (tiles[0].deep === true && stack === null) return tiles[0].plane === 0 ? laySky(sheet, w, h, c, tiles, ex, ey, ez, least, most, first, every, how) : layDeep(sheet, w, h, c, tiles, ex, ey, ez, least, most, first, every, how);
   Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full: how.full === true });
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
@@ -592,14 +810,7 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   const dims = light < 256 || dust < 256 || floor > 0;
   const [groundRB, groundG] = [(ground & 0xff00ff) * (256 - light), (ground & 0xff00) * (256 - light)];
   const lit = (ink: number): number => (ink === 0 ? 0 : ((((ink & 0xff00ff) * light + groundRB) >>> 8) & 0xff00ff) | ((((ink & 0xff00) * light + groundG) >>> 8) & 0xff00));
-  const dimmed = floor <= 0 ? lit : (ink: number): number => {
-    const all3 = lit(ink);
-    const most3 = Math.max(all3 & 255, (all3 >>> 8) & 255, all3 >>> 16);
-    if (most3 >= floor * 2) return all3;
-    if (most3 <= floor) return 0;
-    const by = most3 / floor - 1;
-    return (((all3 & 255) * by) & 255) | ((((all3 >>> 8) & 255) * by & 255) << 8) | (((all3 >>> 16) * by & 255) << 16);
-  };
+  const dimmed = floor <= 0 ? lit : (ink: number): number => overFloor(lit(ink), floor);
   const all = least <= 0 && most >= 256;
   const across = Math.ceil(w / RUN) + 1;
   // (One seen from outside covers a circle and no more: only that is gone over.)
@@ -638,6 +849,7 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   const run = (t: Tile, i0: number, i1: number, x0: number, y0: number, px: number, py: number, j: number): void => {
     const { under, over, w: tw, h: th } = t;
     const row = j * w;
+    const rim = tw >> 3;
     const tones = ((j >> big) & 3) << 2;
     const veils = (((j >> big) + 2) & 3) << 2;
     const noise = ((j >> big) & (SPREAD - 1)) * SPREAD;
@@ -662,17 +874,59 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
       }
       tx >>= 16;
       ty >>= 16;
+      // (One you stand in goes on past its edge as it is there, in ever fewer dots: what was not looked at has no straight edge.)
       if (tx >>> 0 >= tw) {
-        if (!flat) continue;
+        if (!flat && !(stack !== null && flight.full && (tx < 0 ? -tx : tx - tw) * 256 < rim * WHICH[pairs + ((many === 2 ? i >> 1 : i) & (SPREAD - 1))])) continue;
         tx = tx < 0 ? 0 : tw - 1;
       }
       if (ty >>> 0 >= th) {
-        if (!flat) continue;
+        if (!flat && !(stack !== null && flight.full && (ty < 0 ? -ty : ty - th) * 256 < rim * WHICH[pairs + ((many === 2 ? i >> 1 : i) & (SPREAD - 1))])) continue;
         ty = ty < 0 ? 0 : th - 1;
       }
       const o = ty * tw + tx;
       let second = over[o];
-      if (second === 0) continue;
+      if (second === 0 && (stack === null || blur <= 60)) continue;
+      if (stack !== null) {
+        // (One depth over those behind it: what it lets through of them, and its own.)
+        let own = under[o];
+        let hides = second >>> 24;
+        const last = i + many < i1 ? i + many : i1;
+        if (blur > 60) {
+          // (Its dots wider than the cells: softly from each to the next, and no squares.)
+          let sx = x - (FINE >> 1);
+          let sy = y - (FINE >> 1);
+          sx = sx < 0 ? 0 : sx > (tw - 1.01) * FINE ? ((tw - 1.01) * FINE) | 0 : sx;
+          sy = sy < 0 ? 0 : sy > (th - 1.01) * FINE ? ((th - 1.01) * FINE) | 0 : sy;
+          const q = (sy >> 16) * tw + (sx >> 16);
+          const fx = (sx >> 8) & 255;
+          const fy = (sy >> 8) & 255;
+          const w1 = ((256 - fx) * (256 - fy)) >> 8;
+          const w2 = (fx * (256 - fy)) >> 8;
+          const w3 = ((256 - fx) * fy) >> 8;
+          const w4 = 256 - w1 - w2 - w3;
+          const a = under[q];
+          const b2 = under[q + 1];
+          const c2 = under[q + tw];
+          const d2 = under[q + tw + 1];
+          own = ((((a & 0xff00ff) * w1 + (b2 & 0xff00ff) * w2 + (c2 & 0xff00ff) * w3 + (d2 & 0xff00ff) * w4) >>> 8) & 0xff00ff) | ((((a & 0xff00) * w1 + (b2 & 0xff00) * w2 + (c2 & 0xff00) * w3 + (d2 & 0xff00) * w4) >>> 8) & 0xff00);
+          hides = ((over[q] >>> 24) * w1 + (over[q + 1] >>> 24) * w2 + (over[q + tw] >>> 24) * w3 + (over[q + tw + 1] >>> 24) * w4) >> 8;
+        }
+        if (own === 0 && hides === 0) continue;
+        for (let at = row + i, k = i; k < last; k += 1, at += 1) {
+          const was = stack[at];
+          if (was === 0) {
+            stack[at] = own | (hides << 24);
+          } else {
+            const keeps = 256 - hides;
+            const red = (((was & 255) * keeps) >> 8) + (own & 255);
+            const green = ((((was >>> 8) & 255) * keeps) >> 8) + ((own >>> 8) & 255);
+            const blue = ((((was >>> 16) & 255) * keeps) >> 8) + (own >>> 16);
+            stack[at] = (red > 255 ? 255 : red) | ((green > 255 ? 255 : green) << 8) | ((blue > 255 ? 255 : blue) << 16) | ((255 - (((255 - (was >>> 24)) * keeps) >> 8)) << 24);
+          }
+          clears[at] = second & 255;
+        }
+        continue;
+      }
       let lower = under[o];
       if (dims) {
         second = dimmed(second & 0xffffff) | ((((second >>> 24) * dust) >> 8) << 24);
@@ -763,6 +1017,141 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
     }
   }
   return looked;
+}
+
+/** What a picture kept in depths is stacked on, a screen's worth: light, and (last eight bits) what is hidden behind it; and how clear its tones are. */
+let stacks = new Int32Array(0);
+let clears = new Uint8Array(0);
+/** The least light, of 255, that is drawn. */
+const DARK = Math.round(LEAST * 255);
+/** One of those laid in depths: its tiles, and where it was looked at from. */
+export type Deep = { readonly tiles: readonly Tile[]; readonly x: number; readonly y: number; readonly z: number };
+let others = new Int32Array(0);
+/** (`level` tones of a colour whose brightest part is `top`: by so much each of its parts, in 65536ths.) */
+const LIFTS = Float64Array.from({ length: (INK.tones + 1) * 256 }, (_, n) => ((n >> 8) * 255) / (INK.tones * Math.max(1, n & 255)));
+/** A picture kept in depths, laid: each depth where its own gas is seen from here, the farthest first; and only what they come to is made into the page's tones, by the same dither as any picture. */
+const layDeep = (sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first: number, every: number, how: Laid): number => layBetween(sheet, w, h, c, { tiles, x: ex, y: ey, z: ez }, null, 0, least, most, first, every, how);
+/** The same of one on its way into another, `much` of it the other already: mixed while they are light still, and made into tones once. */
+export function layBetween(sheet: Int32Array, w: number, h: number, c: From, one: Deep, two: Deep | null, much: number, least: number, most: number, first: number, every: number, how: Laid): number {
+  if (stacks.length < w * h) {
+    stacks = new Int32Array(w * h);
+    clears = new Uint8Array(w * h);
+  }
+  const [i0, i1, j0, j1] = how.full === true ? [0, w, 0, h] : boxOf(w, h, c);
+  const from = first + Math.max(0, Math.ceil((j0 - first) / every)) * every;
+  for (let j = first; j < h; j += every) stacks.fill(0, j * w, j * w + w);
+  let looked = 0;
+  for (const t of one.tiles) looked += lay(sheet, w, h, c, [t], one.x, one.y, one.z, 0, 256, first, every, how, stacks);
+  let dust = how.hides * hidesAt(Math.sqrt(one.x * one.x + one.y * one.y + one.z * one.z));
+  const mine_ = Math.round(much * 256);
+  if (two !== null && mine_ > 0) {
+    if (others.length < w * h) others = new Int32Array(w * h);
+    for (let j = first; j < h; j += every) others.fill(0, j * w, j * w + w);
+    for (const t of two.tiles) looked += lay(sheet, w, h, c, [t], two.x, two.y, two.z, 0, 256, first, every, how, others);
+    const was = 256 - mine_;
+    for (let j = from; j < j1; j += every) for (let at = j * w + i0, end = j * w + i1; at < end; at += 1) {
+      const a = stacks[at];
+      const b = others[at];
+      if (a !== b) stacks[at] = ((((a & 0xff00ff) * was + (b & 0xff00ff) * mine_) >>> 8) & 0xff00ff) | (((((a >>> 8) & 0xff00ff) * was + ((b >>> 8) & 0xff00ff) * mine_) >>> 0) & 0xff00ff00);
+    }
+    dust += (how.hides * hidesAt(Math.sqrt(two.x * two.x + two.y * two.y + two.z * two.z)) - dust) * much;
+  }
+  const { big, light } = how;
+  const floor = how.floor ?? 0;
+  const page = how.ground & 0xffffff;
+  const pageR = page & 255;
+  const pageG = (page >>> 8) & 255;
+  const pageB = page >>> 16;
+  const all = least <= 0 && most >= 256;
+  const scattered = how.scattered === true;
+  // (In big dots two cells side by side are one, and are worked out once.)
+  const pair = big === 1 ? 2 : 1;
+  for (let j = from; j < j1; j += every) {
+    const row = j * w;
+    const tones = ((j >> big) & 3) << 2;
+    const veils = (((j >> big) + 2) & 3) << 2;
+    const noise = ((j >> big) & (SPREAD - 1)) * SPREAD;
+    for (let i = i0; i < i1; i += pair) {
+      const at = row + i;
+      const mine = stacks[at];
+      if (mine === 0) continue;
+      const luck = WHICH[noise + ((i >> big) & (SPREAD - 1))];
+      if (!all && (luck < least || luck >= most)) continue;
+      const r = mine & 255;
+      const g = (mine >>> 8) & 255;
+      const b = (mine >>> 16) & 255;
+      const top = r > g ? (r > b ? r : b) : g > b ? g : b;
+      const hides = ((mine >>> 24) * dust) | 0;
+      let ink = 0;
+      if (top >= DARK) {
+        const tone = (top * INK.tones) / 255;
+        const under = tone | 0;
+        const clear = clears[at] / 255;
+        const level = BAYER[((i >> big) & 3) + tones] < ((tone - under - clear / 2) / (1 - clear)) * 255 ? under + 1 : under;
+        if (level > 0) {
+          // (Light adds: no less than the page in any of its three colours. And dimmer, if it is laid so.)
+          const by = LIFTS[(level << 8) + top];
+          const left = 1 - level / INK.tones;
+          const p = pageR * left + r * by - pageR;
+          const q = pageG * left + g * by - pageG;
+          const s = pageB * left + b * by - pageB;
+          ink = ((pageR + (p > 0 ? p * light : 0) + 0.5) | 0) | (((pageG + (q > 0 ? q * light : 0) + 0.5) | 0) << 8) | (((pageB + (s > 0 ? s * light : 0) + 0.5) | 0) << 16);
+          if (floor > 0) ink = overFloor(ink, floor);
+        }
+      }
+      const marks = scattered ? (luck < hides ? VEIL : 0) | (luck < 2 * hides ? REDS : 0) : BAYER[(((i >> big) + 1) & 3) + veils] < hides ? VEIL : 0;
+      const was = sheet[at];
+      if ((was & 0xffffff) === 0) ink |= (was & MARKS) | marks;
+      else {
+        const keeps = 256 - hides;
+        const own = ink === 0 ? page : ink;
+        const red = (((was & 255) - pageR) * keeps >> 8) + (own & 255);
+        const green = ((((was >>> 8) & 255) - pageG) * keeps >> 8) + ((own >>> 8) & 255);
+        const blue = ((((was >>> 16) & 255) - pageB) * keeps >> 8) + (own >>> 16);
+        ink = (red > 255 ? 255 : red < 0 ? 0 : red) | ((green > 255 ? 255 : green < 0 ? 0 : green) << 8) | ((blue > 255 ? 255 : blue < 0 ? 0 : blue) << 16) | (was & MARKS) | marks;
+      }
+      sheet[at] = ink;
+      if (pair === 2 && i + 1 < i1) sheet[at + 1] = ink;
+    }
+  }
+  return looked;
+}
+
+/**
+ * THE SKY ROUND YOU, met as haze (`law`): kept as light and not as inks, laid softly, and where it is open the gas right round you is looked at anew and laid before it (`air.ts`); only what the two come to is made into tones. `off`: how far off the cloud's middle it was looked at from, `inside`: how far inside.
+ */
+function laySky(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first: number, every: number, how: Laid): number {
+  if (stacks.length < w * h) {
+    stacks = new Int32Array(w * h);
+    clears = new Uint8Array(w * h);
+  }
+  for (let j = first; j < h; j += every) stacks.fill(0, j * w, j * w + w);
+  const looked = lay(sheet, w, h, c, tiles, ex, ey, ez, 0, 256, first, every, how, stacks);
+  intoTones(sheet, w, h, c, least, most, first, every, how);
+  return looked;
+}
+/**
+ * ALL OF A CLOUD LOOKED THROUGH ANEW, with no kept picture of it: softly, and right from wherever you are. What stands in for a picture made too far from here (`live.ts` `trust`): that one would be drawn out till it tore, with the sky behind the cloud in its holes.
+ */
+export function layAlone(sheet: Int32Array, w: number, h: number, c: From, first: number, every: number, how: Laid): void {
+  if (stacks.length < w * h) {
+    stacks = new Int32Array(w * h);
+    clears = new Uint8Array(w * h);
+  }
+  for (let j = first; j < h; j += every) stacks.fill(0, j * w, j * w + w);
+  intoTones(sheet, w, h, c, 0, 256, first, every, how);
+}
+/** How light becomes a share of a full ink from so far off a cloud's middle, so far inside. */
+export function tonesFor(off: number, inside: number, expose: number, dark = false): ReturnType<typeof tonesOf> {
+  const [ceiling, opened] = [lightAt(off), eyeAt(off) * expose * takenIn(dark, inside)];
+  const full = Math.log(1 + INK.stretch * INK.full);
+  return tonesOf(`${ceiling} ${opened}`, (light) => ceiling * Math.min(1, Math.max(0, (Math.log(1 + INK.stretch * light * opened) / full - INK.black) / (1 - INK.black))));
+}
+/** What is on the stack, with the gas the page looks through itself before it, made into tones on the sheet. */
+function intoTones(sheet: Int32Array, w: number, h: number, c: From, least: number, most: number, first: number, every: number, how: Laid): void {
+  const { sky } = how;
+  const [off, inside, expose] = sky === undefined ? [1, 0, 1] : [sky.off, sky.inside, sky.expose];
+  layAir(sheet, stacks, w, h, sky?.eye ?? c, sky?.ball ?? null, first, every, { tones: tonesFor(off, inside, expose, sky?.dark === true), ground: how.ground & 0xffffff, light: how.light, hides: how.hides, least, most, big: how.big, levels: INK.tones, scatter: WHICH, veil: VEIL, reds: REDS });
 }
 
 /** So much brighter than the page (its three colours together, of 765) and it is seen; on the whole, each cell having its own (or all that are as bright would come in one picture). */
