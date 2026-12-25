@@ -175,7 +175,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
-      if (message.time !== undefined) wheelTime(message.time, message.steps);
+      if (message.time !== undefined) wheelTime(message.time);
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);

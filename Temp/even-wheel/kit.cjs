@@ -62,16 +62,39 @@ function walk(me, times, act) {
   return out;
 }
 
+/**
+ * As the page has it (`CanvasBackdrop.tsx` `tick`): `fps` pictures a second, the steps it owes in each, the rolls between them at their own moments, the page's time told. `slow`: { k, by }: picture k comes so many seconds late.
+ * What is drawn: [{ t, u, end, stage }]. `t` goes on from one call to the next, as a page's clock does.
+ */
+function page(me, fps, rolls, { rest = 1.2, slow = null, from = null } = {}) {
+  const W = me.L('even-wheel.ts'), { surveyEngine: engine } = me.L('cyclical/survey.ts'), out = [], step = 1 / 60;
+  const start = from ?? me.at ?? 1, most = rolls[rolls.length - 1][0] + rest;
+  let owed = me.owed ?? 0, last = me.last ?? start - 1 / fps, done = 0, shift = 0;
+  for (let k = 0; ; k += 1) {
+    if (slow !== null && k === slow.k) shift = slow.by;
+    const time = start + k / fps + shift;
+    while (done < rolls.length && start + rolls[done][0] <= time) { W.rollMoment((start + rolls[done][0]) * 1000); me.act(rolls[done][1]); done += 1; }
+    owed += Math.min(0.25, time - last); last = time;
+    if (owed + 1e-9 >= step) {
+      const steps = Math.min(3, Math.floor(owed / step + 1e-9)); owed = Math.max(0, Math.min(step, owed - steps * step));
+      W.wheelTime(time * 1000);
+      for (let n = 0; n < steps; n += 1) { me.now += 1000 / 60; engine.step(me.state, me.v, me.env); }
+      engine.render(me.state, me.v, me.px, me.palette, me.env);
+      out.push({ t: time - start, ...read(me) });
+    }
+    if (time - start > most && done === rolls.length) { Object.assign(me, { at: time + 1 / fps, last, owed }); return out; }
+  }
+}
 const rest = (me, n = 90) => { for (let k = 0; k < n; k += 1) me.picture(); };
 /** Rolled in at a hand's pace till `until`. */
 function go(me, until, most = 3000, every = 12) {
   for (let k = 0; k < most; k += 1) { if (until()) return; if (k % every === 0) me.act('wheel-in'); me.picture(); }
   throw new Error('never came there');
 }
-/** `web`: from the whole map, in. `door`: three rolls before the web is as near as it goes. `suns`: within a galaxy. `world`: a world of the sun one is at, flown to by a click. `ground`: under the terrain's camera. */
-function place(root, stage, { ways = false, journey = false, before = () => {} } = {}) {
+/** `web`: from the whole map, in. `door`: three rolls before the web is as near as it goes. `suns`: within a galaxy. `world`: a world of the sun one is at, flown to by a click. `low`: some rolls over its ground. `ground`: under the terrain's camera. */
+function place(root, stage, { ways = false, journey = false, plants = [], before = () => {} } = {}) {
   let tick = 0; performance.now = () => (tick += 0.01);
-  const me = side(root, { before: (L) => { L('starfieldplus/near-ways.ts').NEAR_WAYS.on = ways; if (journey) L('journey-key.ts').openAll(); before(L); }, w: 256, h: 144 });
+  const me = side(root, { before: (L) => { L('starfieldplus/near-ways.ts').NEAR_WAYS.on = ways; if (journey) L('journey-key.ts').openAll(); before(L); }, plants, w: 256, h: 144 });
   for (let k = 0; k < 5; k += 1) me.picture();
   const c = me.cosmos, { w, h } = me.env;
   // (The galaxy nearest the middle, so that every ride goes to the same one.)
@@ -105,6 +128,8 @@ function place(root, stage, { ways = false, journey = false, before = () => {} }
   for (let n = 0; n < 400 && g.visit.arrive < 1; n += 1) me.picture();
   rest(me);
   if (stage === 'world') return me;
+  // (Some four rolls over where the ground's camera takes over.)
+  if (stage === 'low') { me.point(null); rest(me); const R = me.L('starfieldplus/framing.ts'); go(me, () => R.visitDistance(g, g.visit, gv, g.aim.r, g.visit.zoom) < 2.4 * 1.25 ** 4 * R.radiusOf(g, g.visit, gv), 3000, 30); rest(me); return me; }
   go(me, () => (g.visit.terrain ?? null) !== null);
   rest(me);
   if (stage === 'floor' || stage === 'walk') { go(me, () => false || g.visit.terrain.c.lhAim <= Math.log(g.visit.terrain.c.floor) + 1e-9, 3000, 6); rest(me, 120); }
@@ -125,4 +150,4 @@ function settles(list, times) {
   for (let k = list.length - 1; k >= 0; k -= 1) if (Math.abs(list[k].u - end) > 0.01 || list[k].pace === null) return list[k].t - last;
   return 0;
 }
-module.exports = { HANDS, ONE, ROOT, go, place, pulse, read, rest, ride, settles, walk };
+module.exports = { HANDS, ONE, ROOT, go, page, place, pulse, read, rest, ride, settles, walk };

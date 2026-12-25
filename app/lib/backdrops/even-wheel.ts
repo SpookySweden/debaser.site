@@ -20,6 +20,8 @@ export const LAW = {
   /** ...and so long it takes to come to a new pace; turned round, a little longer. */
   sets: 0.12,
   turns: 0.18,
+  /** ...and handed from one stage to the next with the pace it has, hardly any. */
+  keeps: 0.03,
   /** What a hand's beat is taken for till a second roll has told it; quicker than `quick` it is a flick. */
   beat: 0.5,
   quick: 0.06,
@@ -41,14 +43,17 @@ const late = (): number => (CLOCK.told === null ? 0 : CLOCK.told - CLOCK.now);
  * The page's time (ms, `requestAnimationFrame`'s) before the steps of a picture. Never told (a check; a page that draws by itself), every step is a sixtieth of a second. A picture that comes late moves the eye by less than two usual ones
  * would, and what is missing then is made up a little a picture: nothing is lost, and nothing leaps.
  */
-export function wheelTime(ms: number, steps: number): void {
+export function wheelTime(ms: number): void {
   const t = ms / 1000, before = CLOCK.told;
+  // (From here on it is the page's own time: what was before was told in another.)
+  if (before === null) HAND.at = CLOCK.ends = LAST.on = -Infinity;
   if (before === null || CLOCK.now >= CLOCK.ends) CLOCK.now = Math.min(t, Math.max(before ?? -Infinity, t - CLOCK.usual));
   const gone = before === null ? CLOCK.usual : Math.max(0, t - before);
   const by = Math.min(Math.max(0, t - CLOCK.now), 1.9 * CLOCK.usual, Math.min(gone, 1.75 * CLOCK.usual) + 0.15 * CLOCK.usual);
   CLOCK.told = t;
   CLOCK.usual += (Math.min(gone, 2 * CLOCK.usual) - CLOCK.usual) * 0.1;
-  CLOCK.step = by / Math.max(1, steps);
+  // (All of it in the picture's first step: only where the last one leaves the eye is seen, and a roll made between two of them is no sooner for it.)
+  CLOCK.step = by;
 }
 /** Once a step of OMEGA, before anything moves. */
 export function wheelStep(): void {
@@ -56,6 +61,7 @@ export function wheelStep(): void {
   HAND.heard = HAND.count;
   CLOCK.was = CLOCK.now;
   CLOCK.now += CLOCK.told === null ? 1 / 60 : CLOCK.step;
+  if (CLOCK.told !== null) CLOCK.step = 0;
 }
 
 /* ---- the hand */
@@ -102,18 +108,20 @@ function at(p: Plan, t: number): { x: number; v: number } {
   if (left >= p.rests) return { x: p.x + ((p.v + p.level) / 2) * p.sets + p.level * (s - p.sets), v: p.level };
   return { x: p.goal - p.level * p.rests * under(left / p.rests), v: p.level * whole(left / p.rests) };
 }
-/** `size`: how far one roll goes; null: no roll, only the rest of the way to be gone in `within`. `most`: the fastest it may go. */
-function planned(t: number, x: number, v: number, goal: number, size: number | null, within: number, most: number): Plan {
+/** `size`: how far one roll goes; null: no roll, only handed on, the rest of the way to be gone in `within` at the latest. `most`: the fastest it may go. */
+function planned(t: number, x: number, v: number, goal: number, size: number | null, within: number, most: number, sets = v * (goal - x) < 0 ? LAW.turns : size === null ? LAW.keeps : LAW.sets): Plan {
   const way = goal - x, to = Math.sign(way) || 1, T = beat();
-  const sets = v * way < 0 ? LAW.turns : LAW.sets, rests = Math.min(LAW.rests, (LAW.over - T) / (1 - STILL_GOING));
+  const rests = Math.min(LAW.rests, (LAW.over - T) / (1 - STILL_GOING)), late = (1 - STILL_GOING) * rests;
   const ramps = (sets + rests) / 2, togo = Math.abs(way) - (to * v * sets) / 2;
   // It would be past it before it had slowed down: straight to rest, just there.
   if (togo <= 0) return { t, x, v, sets: (2 * way) / v, level: 0, rests: 0, ends: t + (2 * way) / v, goal };
-  const wanted = size === null ? within : togo / Math.max(1e-9, size / T) + ramps;
-  // (No shorter than that the next roll finds it going, no longer than `over`.)
-  let long = Math.max(size === null ? sets + rests : T + (1 - STILL_GOING) * rests, Math.min(LAW.over, wanted));
-  long = Math.max(long, togo / most + ramps);
-  return { t, x, v, sets, level: (to * togo) / (long - ramps), rests, ends: t + long, goal };
+  // A roll: at the hand's pace; handed on: at the pace it has. The next roll must find it going, and it ends in time.
+  const wanted = togo / Math.max(1e-9, size === null ? to * v : size / T) + ramps, next = size === null ? HAND.at + T - t : T;
+  const long = Math.max(sets + rests, togo / most + ramps, next + late, Math.min(size === null ? within : LAW.over, wanted));
+  const level = (to * togo) / (long - ramps);
+  // (Handed on where the pace must be another after all: over to that softly.)
+  if (sets === LAW.keeps && Math.abs(level - v) > 0.1 * Math.abs(v)) return planned(t, x, v, goal, size, within, most, LAW.sets);
+  return { t, x, v, sets, level, rests, ends: t + long, goal };
 }
 
 /* ---- the glide */
@@ -136,25 +144,27 @@ const STILL_ITS = 1.5;
  */
 export function glide(who: object, kind: Kind, x: number, goal: number, most = Infinity): number | null {
   let it = HELD.get(who);
-  const strange = it === undefined || CLOCK.now - it.on > GAP;
+  const strange = it === undefined || Math.abs(CLOCK.now - it.on) > GAP;
   if (it === undefined || strange) {
     const on = CLOCK.now - LAST.on < GAP && LAST.kind === kind;
     HELD.set(who, (it = { kind, x, goal: x, v: on ? LAST.v : 0, size: on ? LAST.size : 0, plan: null, on: CLOCK.was }));
   }
   const from = Math.max(CLOCK.was, Math.min(CLOCK.now, it.on)), rolls = HAND.count - HAND.before;
   const moved = x - it.x, went = goal - it.goal - moved;
-  // (Carried along by another, as a galaxy on the web by the web's own glide: that is its pace.)
-  if (it.plan === null && !strange && rolls === 0 && Math.abs(moved) < most * 1.5 * (CLOCK.now - CLOCK.was)) it.v = moved / Math.max(1e-6, CLOCK.now - CLOCK.was);
+  const gone = CLOCK.now - CLOCK.was, there = Math.abs(goal - x) < 1e-6;
+  // (Carried along by another, as a galaxy on the web by the web's own glide: that is its pace, and no way of its own.)
+  if (there && Math.abs(moved) > 1e-9 && rolls === 0) it.plan = null;
+  if (it.plan === null && !strange && rolls === 0 && gone > 0 && (there || Math.abs(moved) > 1e-9) && Math.abs(moved) < most * 1.5 * gone) it.v = moved / gone;
   if (!HAND.own) it.plan = null;
   else if (Math.abs(went) <= 1e-9) {
     // (Told from elsewhere, or as it was: the same way on.)
     if (it.plan !== null) Object.assign(it.plan, { x: it.plan.x + moved, goal });
-  } else if (rolls > 0) {
+  } else if (rolls > 0 && !(there && it.plan === null)) {
     // A roll, or some: planned anew from its own moment, on the way it was on then.
     const t = Math.min(CLOCK.now, HAND.at), was = it.plan === null ? { x: it.x, v: it.v } : at(it.plan, t);
     if (!strange || it.size === 0) it.size = Math.abs(went) / rolls;
     it.plan = planned(t, was.x + moved, was.v, goal, Math.max(it.size, 1e-6), LAW.over, most);
-  } else if (it.plan !== null || CLOCK.now - HAND.at < STILL_ITS) it.plan = planned(from, x, it.v, goal, null, Math.max(0.2, Math.max(it.plan?.ends ?? 0, HAND.at + LAW.over) - from), most);
+  } else if (it.plan !== null || (!there && CLOCK.now - HAND.at < STILL_ITS)) it.plan = planned(from, x, it.v, goal, null, Math.max(0.2, Math.max(it.plan?.ends ?? 0, HAND.at + LAW.over) - from), most);
   [it.x, it.goal, it.on] = [x, goal, CLOCK.now];
   if (it.plan === null) {
     return x === goal ? x : null;
@@ -168,8 +178,8 @@ export function glide(who: object, kind: Kind, x: number, goal: number, most = I
 }
 /** `who` went from `was` to `x` in this step by another's hand, on the way to `goal`: its pace is kept, for a roll to go on from. */
 export function glideSeen(who: object, kind: Kind, was: number, x: number, goal: number): void {
-  const v = (x - was) / Math.max(1e-6, CLOCK.now - CLOCK.was);
-  HELD.set(who, { size: 0, ...HELD.get(who), kind, x, goal, v, plan: null, on: CLOCK.now });
+  // (Those go by steps, of a sixtieth of a second each.)
+  HELD.set(who, { size: 0, ...HELD.get(who), kind, x, goal, v: (x - was) * 60, plan: null, on: CLOCK.now });
 }
 /** A flight of a click's brings `who` nearer by so much a second (its number stands meanwhile): what a roll that ends the flight goes on from. */
 export function glideFlies(who: object, v: number, most: number): void {

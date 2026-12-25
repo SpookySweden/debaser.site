@@ -298,7 +298,7 @@ function lowered(terrain: TerrainView): number | null {
   const { c } = terrain, aim = c.lhAim + (terrain.over ?? 0) * notchOf(c);
   const to = glide(c, 'ground', -c.lh, -aim);
   if (to === null) glideSeen(c, 'ground', -c.lh, -c.lh - c.lhVel / 60, -aim);
-  return to === null || (to === -c.lh && c.lh === aim) ? null : -to;
+  return to === null ? null : -to;
 }
 /** ...and a roll the ground's camera can go no farther out by, kept for the orbit (and one in takes one of those back first: true, it is spent). */
 export function rolledOver(terrain: TerrainView, notches: number): boolean {

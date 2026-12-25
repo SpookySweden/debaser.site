@@ -662,7 +662,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         working = true;
         return;
       }
-      if (even) wheelTime(time, steps);
+      if (even) wheelTime(time);
       for (let n = 0; n < steps && state !== null; n += 1) {
         engine.step(state, sized(), env);
         // The way the pointer came is spent on the first step: the ones after it see it resting where it is.
