@@ -1,6 +1,6 @@
 // The measuring page's own script (measure.cjs puts it after the code): down into a gas world and out again, today's picture and the way IN TURNS, picture by picture, with a fixed piece of work (the ruler) between.
 const $ = (id) => document.getElementById(id), lines = [], put = (t) => { lines.push(t); $('out').value = lines.join('\n'); }, say = (t) => { $('say').textContent = t; }, next = () => new Promise(requestAnimationFrame);
-const quick = new URLSearchParams(location.search).has('quick');
+const asked = new URLSearchParams(location.search), quick = asked.has('quick'), only = asked.get('size');
 const L = window.__new, G = L('starfieldplus/gas/way.ts').GAS_WAY, S = L('starfieldplus/sim.ts'), K = L('knobs.ts'), E = L('engine.ts'), SEE = L('seeing/looking.ts'), HELP = L('starfieldplus/gas/helper.ts'), V = L('starfieldplus/gas/live.ts');
 const at = (a, f) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * f))].toFixed(1).padStart(5) : '    -'; }, three = (a) => `${at(a, 0.5)} /${at(a, 0.95)} /${at(a, 1)}`;
 const sum = () => { const t = performance.now(); let z = 0; for (let i = 0; i < 2e6; i += 1) z = (z * 31 + i) | 0; window.KEEP = z; return performance.now() - t; };
@@ -11,7 +11,7 @@ const WHERE = [['the ball', (z) => z > 0.2], ["over a belt's edge", (z) => z > 0
   const gl = document.createElement('canvas').getContext('webgl'), dbg = gl?.getExtension('WEBGL_debug_renderer_info'); put(`card: ${gl ? gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'none'} (this world is drawn by the processor, not by the card)`);
   const palette = Object.fromEntries(E.DYES.filter((n) => DYES[n]).map((n) => [n, E.pixelFromHex(DYES[n])])), en = S.starfieldplusEngine, short = [];
   let made = null;
-  for (const [w, h] of quick ? [[384, 216]] : [[600, 323], [480, 258], [384, 216]]) {
+  for (const [w, h] of only ? [only.split('x').map(Number)] : quick ? [[384, 216]] : [[600, 323], [480, 258], [384, 216]]) {
     const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: E.pixel(10, 8, 8) }, values = K.parseValues(L('cyclical/def.ts').CYCLICAL_DEF, { music: 0, moments: 0, detail: 'high', twinkle: 0, colours: 'true' }), px = new Uint32Array(w * h), c = $('c'), ctx = c.getContext('2d');
     c.width = w; c.height = h; const image = new ImageData(new Uint8ClampedArray(px.buffer), w, h);
     const sides = [false, true].map((on) => { G.on = on; const state = L('cyclical/dive.ts').galaxyOf(L('cyclical/galaxies.ts').HOME_SEED, env), s = { on, state, by: WHERE.map(() => []), all: [], rest: [] }; s.pic = () => { G.on = on; const t = performance.now(); en.step(state, values, env); SEE.seeThrough(values); px.fill(0); en.render(state, values, px, palette, env); SEE.seeThrough(null); return performance.now() - t; }; s.act = (what) => { G.on = on; en.action(state, what, values, env); }; return s; });

@@ -1,18 +1,39 @@
 # Into a gas world: the report
 
-Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (today left, new right, 25 s). Sheets: `bench-1` to `bench-4`; the five points of 10:42, before and after: `after-1` to `after-5`.
+Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (the way alone, 25 s, 1,200 wide). Sheets: `bench-1` to `bench-4`, all four worlds at five depths; before and after of this round: `after-6-streets.png`.
+For a real machine: open `Temp/gas-way/measure.html` by a double click, leave it in front some two minutes, copy the text.
 
-## The five points of 10:42
+## The last round (12:56)
+**Kept as it was:** the whole balls, the ring with its gap and shadow, the towers, their folds, the canyon, the decks, the dark, every world's colour. The near clouds stand cell for cell where they stood; only the light on their rims changed.
+
+| Point | What it was | Now |
+|---|---|---|
+| Over a belt's edge, and a third of the ball: rock | Two causes. The two sheets met in a step roughened by fine curls, and the sun lit that step like a cliff: the crust. And every tower, down to the weakest, was stamped as a white lump from however far: the pimples | The tops from over them are long soft lenses of cloud laid one over another along the wind (`streets.ts`), heaped of small swellings, a low sheet and a high one. In a belt a few streets lie over the deep, in a calm zone a few gaps are left, and a belt's edge is where they thin out: no step anywhere. They bend as the belt bends. No tower shows until some five decks' depths over them; then the greatest first |
+| Bright specks between two clouds | The light that comes through a cloud's thin rim was given to every rim, also where the next cloud stands right behind it; seen through the frayed edge of the one in front, that rim was a patch of white and orange specks | A rim is lit through only where there is air behind it (`near.ts`, `back`). Against the sky the bright rims are as they were. 1,856 such cells before, 135 now |
+| Not asked for | While one rolls among the clouds they were in columns five cells wide | Three cells, at the same cost a picture |
+
+The four worlds' numbers had never been written down. Two were found again exactly (the Jupiter, the cold one). The hot one and the ringed one on the sheets are other worlds of the same kinds than before, and the patch of specks was mended and is shown at another meeting of two clouds, not in the very still it was seen in. The left halves of the sheets (today) are the old ones: that picture hasn't changed. The numbers now stand in `Temp/gas-way/bench.cjs`.
+
+## The five points of 10:42 (the round before)
 | | Point | Now | Still |
 |---|---|---|---|
 | 1 | The ring ended in blocks | Its shadow on the ball is each cell's own, by its own ringlets, gap and all; the ball's shadow on it fades out over the width its sun has in its sky (`sunWide`: the sun's size over its distance, at most 0.05). The ball's night edge had the same blocks: gone too | `after-1-ring.png` |
-| 2 | Crusted ground over a belt's edge | Two calm sheets with streets along the wind, a step from one down to the other, a few white heads that stand up with a lit side and a long soft shadow. They are the very towers one meets lower down | `after-2-edge.png` |
+| 2 | Crusted ground over a belt's edge | (Done anew in the last round, above) | `after-2-edge.png` |
 | 3 | Painted swirls | Round swellings on swellings, laid round each cloud's ball, so they crowd and shrink toward its edge, with creases between | `after-3-folds.png` |
 | 4 | Green became brown | Each world keeps its colour; by what cause it was brown: below | `after-4-colours.png` |
 | 5 | Speed, 0.04 to 0.01 | A third off. **Under 18 only while this machine is quick, not while it is slow:** 1 below | `after-5-rolling.png` |
 
 ## First what isn't right
-1. **Speed at 600 x 323: one in twenty is under 18 in some runs and not in others.** This cloud machine goes at two speeds (the same fixed sum takes 2.6 ms, or 5.6), so each line below is one run, today beside the way in turns.
+0. **The bar for speed isn't held at 600 x 323 on this cloud machine; at 480 and 384 it is.** The measuring page, run here in Chromium (the whole ride of a ringed world, every picture, today and the way in turns; middle / one in twenty, ms; the bar is 14 / 18):
+
+   | Window | Today | The way |
+   |---|---|---|
+   | 600 x 323 | 12.4 / 19.2 | **16.5 / 22.4** |
+   | 480 x 258 | 8.6 / 13.8 | 11.5 / 17.5 |
+   | 384 x 216 | 7.2 / 10.7 | 9.2 / 15.1 |
+
+   At rest it holds everywhere (12.5 / 13.9 at 600). The dearest are the ball with its ring and the belts. This round made it neither dearer nor cheaper: 12.2 / 16.4 against 12.3 / 16.2 before it, on one stretch in turns. Whether it holds on the real machine only the page run there can say; it is the processor's work, not the card's.
+1. (From the round before.) **Speed at 600 x 323: one in twenty is under 18 in some runs and not in others.** This cloud machine goes at two speeds (the same fixed sum takes 2.6 ms, or 5.6), so each line below is one run, today beside the way in turns.
    Zoom 0.04 to 0.01 and back, over and over, in Chromium, ms a picture, middle / one in twenty. "By the work": each picture of the ride by its middle over the rounds, which leaves the machine's own hiccups out:
 
    | Run | Today | The way | Before these five points |
@@ -28,7 +49,7 @@ Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (t
 
    So this stretch costs some 1.4 to 1.7 times today's picture; a ringed world that drifts fast is the dearest. Over the whole way (zoom 0.43 to 0.0037, every picture) it is 14.3 / 23.0 beside today's 13.3 / 26.4 in the same run.
    The first time one goes down after a page is opened, single pictures can take 40 ms, as today's can. Not measured on the owner's machine. `node Temp/gas-way/rolling.cjs` does it again.
-2. **While one rolls fast among the clouds they are coarse** (columns five cells wide) and smear at their edges; on the way out some scraps of near cloud thin away over the tops. Some second after the hand rests all is sharp to a cell.
+2. **While one rolls fast among the clouds they are coarse** (columns three cells wide) and smear at their edges; on the way out some scraps of near cloud thin away over the tops. Some second after the hand rests all is sharp to a cell.
    While it moves the picture is also worked out at points 6 cells apart, not 4. Out through the tops at ten rolls a second a picture changes by up to 28 of 255 from the last (it was 31), today's most is 22. No single picture stands out: that is what the check holds. My first, stricter limit (1.25 times today's) is not met.
 3. **One hangs still in the deep.** The clouds stand where the grown air has them; the jets carry them only as the world turns. The great storm turns in its shape, not in time.
 4. **The great storm from inside** is a front on the horizon, twice as high as a tower, when one goes down beside it. It is seen from some 17 depths of the decks away and no farther: the ball's bend hides it. Tried on the bench, not on the page.
@@ -37,8 +58,8 @@ Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (t
 7. The storms one can follow (their rings and names) belong to the page's weather, not to the grown air: on a gas world their rings stand over clouds that know nothing of them. Under the tops they aren't drawn.
 8. The page's weather clouds and its lightning over a giant are gone while the switch is on; the new ones take their place. Its sounds still go by the old weather.
 9. Not tried: a gas world seen from the ground of a neighbour. (A moon can't be stood on in this page.) The same drawer draws it there, from 5 cells across its radius up; under that it is a disc in its own colour.
-10. **Shadows on the sheets are drawn some twice as long** as the sun would throw them, or one wouldn't see them from there.
-11. The two sheets are smooth in themselves: where neither a street nor a head lies one can still take the lower one for a plain. A third sheet would help.
+10. **Great towers' shadows are drawn some twice as long** as the sun would throw them, or one wouldn't see them from there.
+11. Between some five and three decks' depths over the tops the streets give way to single clouds cell by cell: the streets lie where the air has cloud, but a street and the clouds that take its place aren't one shape. On a hot world the streets are darker than the glow under them, so they read as smoke.
 12. The storms' dotted rings, the page's own, are the first thing one sees on a whole ball now.
 13. The facts were read by search alone; the pages themselves are shut to this machine. `FACTS.md` marks what rests on general knowledge.
 
@@ -46,7 +67,7 @@ Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (t
 | Zoom | Then | Now |
 |---|---|---|
 | 0.8 to 0.2 | three to five stripes of one hue | belts, plumes, ovals and storms, grown; its ring a band, with its shadow on the clouds |
-| 0.17 to 0.05 | stairs, two flat inks | calm sheets in streets, a step from one to the other, a few tall heads with long shadows |
+| 0.17 to 0.05 | stairs, two flat inks | streets of cloud along the wind, sheet over sheet |
 | 0.05 to 0.012 | a second ball inside the first | the tops get height: heads, towers and gaps under one |
 | 0.012 to 0.004 | (0.04 was the stop) | in among them: towers higher than one stands, a canyon, a darker deck below |
 | 0.004 to 0.0004 | | from deck to deck, warmer, darker, lightning; till no light is left |
@@ -104,9 +125,13 @@ The benches (`bench-1` to `bench-4`) show the four kinds undyed, in the colours 
 `draw-worlds.ts` and `draw-open.ts` are untouched. `claude/think-near-ways-1225` changes other lines of `framing.ts`, `step-visit.ts` and `state.ts`.
 
 ## Proof
-- `Temp/check-omega-gas-way.cjs`: seven claims, each with a planted fault seen red (`--plants`): off is off (68 pictures down a giant, no cell differs from the commit this lane began at) · one drawer · no stair (the longest
+- `Temp/check-omega-gas-way.cjs`: nine claims (new: cloud, not rock · no bright specks; both seen red on the code before this round), each with a planted fault seen red (`--plants`): off is off (68 pictures down a giant, no cell differs from the commit this lane began at) · one drawer · no stair (the longest
   straight edge is 12 cells, a chance run in the grain; the limit was to be some 6) · the belts' number follows the turning · in and out again is the same view · no leap · the same world in every browser (a fixed sum, no built-in sines).
-- `npm run verify` passes in a fresh clone of the commit before this one, which changes only this report (there `npx next typegen` first: without Next's own made types the typecheck is red, on `main` too).
-- Outside `starfieldplus/gas/` this second part changes one file, `draw-open.ts`, back to `main`'s own. Six checks that read it or a gas world's files are green (`check-starfieldplus` went red once beside others, by a time of its own for dust light, and is green alone).
+- `npm run verify` in a fresh clone (3924e50c2 and the measuring page's one-window switch): green, after `npx next typegen` there, as ever. Since then only `Temp/gas-way/measure*` and this report changed.
+- `main` as it is today is merged in; off is off against it too (`--base origin/main`).
+- The last round changed files in `starfieldplus/gas/` only (and `Temp/`, `docs/`). The page with the switch on, in the site itself, wasn't opened; the measuring page runs the page's own engine in Chromium.
+- Neighbours' checks that touch a gas world or its packer, run on this code: gas giants, gas flow, inside a storm, the purse, home's arrival, the turns, true colour, the rolls: green. Not the whole suite.
+- The helper thread, a real one in Chromium, now brings the streets too: the air came after 8.9 s, and no picture took over 50 ms meanwhile.
+- (The round before.) Outside `starfieldplus/gas/` this second part changes one file, `draw-open.ts`, back to `main`'s own. Six checks that read it or a gas world's files are green (`check-starfieldplus` went red once beside others, by a time of its own for dust light, and is green alone).
   The first part ran the 27 checks that read a file changed there: 25 green, two red on `main` as well on this machine (`check-starfieldplus-descent`, a pinned print; `check-cyclical-dive`, a time). Not run again, nor the whole suite.
 - The helper thread was run as a real one in Chromium: a world's air comes after 6 to 8 s, and no picture took over 50 ms meanwhile. It is in the built site. The page itself, with the switch on, in a browser with its windows and mouse, wasn't opened.
