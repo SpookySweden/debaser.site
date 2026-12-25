@@ -72,7 +72,7 @@ export const VEIL_FOR_CARD: string = (() => {
     under: (a, yes, no) => `(${a} < 0.0 ? ${yes} : ${no})`, keep: (a) => { lines.push(`  float k${lines.length} = ${a};`); return `k${lines.length - 1}`; },
   };
   const s = sums(words, 'from', 'to', 'way', 'uAirBend.x', { of: ['uAirClean.x', 'uAirClean.y', 'uAirClean.z'], high: 'uAirClean.w' }, { of: ['uAirLow.x', 'uAirLow.y', 'uAirLow.z'], high: 'uAirLow.w' });
-  return `uniform highp vec4 uAirClean, uAirLow; uniform highp vec2 uAirBend; // (x: half of one over the radius; y: 1 where there is air)\nvec3 oneVeil(highp float from, highp float to, highp float way) {\n  if (uAirBend.y < 0.5 || way <= 0.0) return vec3(0.0);\n${lines.join('\n').replaceAll('  float', '  highp float')}\n  return vec3(${s.join(', ')});\n}\n`;
+  return `uniform highp vec4 uAirClean, uAirLow; uniform highp vec2 uAirBend; // (x: half of one over the radius; y: 1 where there is air)\nvec3 oneVeil(highp float from, highp float to, highp float way) {\n  if (uAirBend.y < 0.5 || way <= 0.0) return vec3(0.0);\n${lines.join('\n').replace(/ {2}float/g, '  highp float')}\n  return vec3(${s.join(', ')});\n}\n`;
 })();
 export const airForCard = (air: OneAir): { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } => ({ uAirClean: [...air.clean, air.high], uAirLow: [...air.low, air.lowHigh], uAirBend: [air.bend, air.none ? 0 : 1] });
 

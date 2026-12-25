@@ -39,7 +39,7 @@ async function serve(trees) {
     a.writeHead(body === null ? 404 : 200, { 'content-type': type }); a.end(body ?? ''); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); return { url: `http://127.0.0.1:${server.address().port}/`, asked, close: () => server.close() };
 }
-const browser = async () => require('playwright').chromium.launch({ executablePath: findChrome(), args: [...GL_ARGS, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = async () => require('./round-ground/player.cjs').chromium.launch({ executablePath: findChrome(), args: [...GL_ARGS, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 /** A job played by thread.js in a worker of its own. */
 const thread = (page, tree, job) => page.evaluate(([t, j]) => new Promise((ok, no) => { const w = new Worker(`/${t}/thread.js`, { type: 'module' }), c = document.createElement('canvas').transferControlToOffscreen(); w.onmessage = (e) => { if (e.data?.done) { ok(e.data.done); w.terminate(); } }; w.onerror = (e) => no(new Error(e.message)); w.postMessage({ ...j, canvas: c }, [c]); }), [tree, job]);
 
