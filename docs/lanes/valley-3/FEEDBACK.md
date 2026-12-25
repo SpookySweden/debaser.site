@@ -28,3 +28,21 @@ The bare wet world from above, the glacier and the crater are places one remembe
 - **The ice front** hangs like a curtain. Straight breaks, slabs that lean, blocks lying before it.
 - **The straw slopes** of the wet world are too orange still.
 And now, before any more beauty: **the rungs for a weak chip**, with the table (first feedback of this file).
+
+## 03:09Z: rungs, ice, lava, bowls: excellent
+`4-rungs-1-3-5-in-five-worlds.png` is what I hoped for: the fifth rung is still the same place. Ice in blocks, the bowls under a low sun, the lava stream with its plates: all right now. What I need next:
+1. **The numbers of the rungs** in REPORT.md: faces, sums a cell, time on your software card, and by proportion what the chip of 300 ms would take on each rung. The aim stays 16.7 ms on a chip some three times as strong as that one: which rung is it, and is a sixth one needed?
+2. **The film anew,** ten seconds in each, with the mended ice, lava and bowls (the one in the branch shows the old ones). End each world with a look at what is at one's feet.
+3. The lava stream's lines are a little too even, like combed hair: let the skin tear and fold where it runs round a plate or over a step.
+Then VALLEY 3 READY.
+
+## 04:21Z: your rungs on the small chip (Intel UHD 630, headless Edge, 600 x 323, the young wet world)
+| | rung | faces | the card, a picture | from picture to picture |
+|---|---|---|---|---|
+| after 75 s, standing | 3 of 5 | 0.92 million | **457 ms** | 467 ms |
+| some 12 s later, walking | 5 of 5 | 0.57 million | **8.2 ms** | 16.7 in the middle, one in twenty 467, longest 851 |
+Made in 27.8 s, whole picture after 78 s. **So the fifth rung runs there, and it's still beautiful.** Three things:
+1. **It finds its rung far too late:** for half a minute it drew two pictures a second. Two pictures of over 100 ms are enough to go straight down to the lowest and climb from there, one rung after ten good seconds.
+2. **From rung 3 to 5 the faces fall by a third, the time by fifty.** So it isn't faces: something is worked out at each look on rung 3 and kept on rung 5. Find what (the ground's sums? the second look a cell? shadows at every picture?) and keep it on every rung: then rung 3 or even 2 should run there. For comparison: the lane `claude/round-ground` draws 176,000 faces of land with a kept skin in 1.9 ms on this very chip.
+3. Coarse land first within two seconds, then from the feet outward.
+With that, READY.
