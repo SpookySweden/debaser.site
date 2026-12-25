@@ -96,7 +96,9 @@ function shards(want, count) {
 }
 
 // (With --keep each has its own computer: what the second and third draw stands in their own copies, and only the first one's folder is kept.)
-const packed = flags.includes('--single') || keep || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
+// (The runner has to go along: a branch that took these tools without committing them has none yet, and all its steps ended in 'Cannot find module', 2026-12-25.)
+const runnerGoes = spawnSync('git', ['cat-file', '-e', 'HEAD:scripts/fleet-pack.cjs']).status === 0;
+const packed = flags.includes('--single') || keep || !runnerGoes || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
 const jobs = packed.map((list) => (list.length === 1 ? { name: commands[list[0]].slice(0, 90), command: commands[list[0]] } : { name: `${list.length} together: ${commands[list[0]].slice(0, 60)}`, command: order(list.map((i) => commands[i])) }));
 if (packed.length < commands.length) console.log(`fleet: ${commands.length} steps on ${packed.length} computers (three side by side where they can share; --single: one each)`);
 /** What was asked for, by the name of its job: several where they go together. */
