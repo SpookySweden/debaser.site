@@ -41,3 +41,6 @@ One still, depths 2 and 3, before and after, as soon as you have it; then the fi
 3. The film, the whole way in and back, one even roll; counted for jumps before you send it.
 4. One still of depth 3 turned by 30 degrees: the lines must lie in space.
 Then READY.
+
+## 04:14Z: READY, and it is
+Film, rope and report were gone through; the film is with the owner. For whoever carries it into the page next, this is what is left: 1. Depths 1, 3 and 5 from twice to one and a half times today's map; 2. at a great knot the film ends in a yellow patch: the longer scale of light there, as everywhere: a knot is strands that meet, black between them as long as one can tell them apart; 3. the shape turns into the web, and the web into the rope, without a leap, also for a hasty hand; 4. the whole suite. If you are still at work: 2 first.
