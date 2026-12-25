@@ -58,7 +58,7 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.SEA]: ['royal-blue', 'deep-green', 0.22, 'nigrosine', 0.25],
   [BIOME.SHELF]: ['royal-blue', 'emerald', 0.45, 'moon-ink', 0.22],
   [BIOME.SEA_ICE]: ['moon-ink', 'royal-blue', 0.2],
-  [BIOME.OLD_ICE]: ['moon-ink', 'royal-blue', 0.58],
+  [BIOME.OLD_ICE]: ['moon-ink', 'royal-blue', 0.42, 'mint', 0.12],
   [BIOME.DUST_ICE]: ['moon-ink', 'sepia-ink', 0.5],
   [BIOME.SAND]: ['sepia-paper', 'sepia-ink', 0.18, 'flavine', 0.06],
   [BIOME.GRASS]: ['deep-green', 'lime', 0.45, 'sepia-ink', 0.12],
