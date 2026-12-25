@@ -88,8 +88,8 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
 #define FB 9.0f
 #endif
 #ifndef MENDS
-#define MENDS 0.3f
-#define MENDW 0.45f
+#define MENDS 0.6f
+#define MENDW 0.9f
 #endif
 #define OLD_ 0.045f
 #define TALL 0.15f
