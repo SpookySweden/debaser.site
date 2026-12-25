@@ -6,7 +6,7 @@
 #include <wasm_simd128.h>
 typedef unsigned int u32;
 typedef unsigned char u8;
-typedef struct { u32 *at; u8 *much, *fold; float *box; u32 *first; float *held, *fall; u32 boxes; float brick; int level, late; } Reading;
+typedef struct { u32 *at; u8 *much, *fold; float *box; u32 *first; float *held, *fall; u32 boxes; float brick; int level, late; /** Where each point goes from here (three tens of bits, 128ths of a box, 512 is none; 0: they stand), how far on its way it is, and the farthest any goes. */ u32 *go; float runs, wide; } Reading;
 typedef struct {
   float eye[3], right[3], down[3], ahead[3], about[3], cut[4];
   float focal, lens, lensY, sideX, sideY, near, last, open, side, steps;
@@ -33,7 +33,7 @@ OUT int look(All *a) {
   int n = 0; double sum = 0;
   u32 *bins = a->bins; for (int i = 0; i < 65537; i++) bins[i] = 0;
   for (int k = 0; k < a->readings; k++) {
-    Reading *g = &a->r[k]; const float half = g->brick / 2, round = half * 1.7320508f;
+    Reading *g = &a->r[k]; const float half = g->brick / 2, round = half * 1.7320508f + g->wide;
     for (u32 b = 0; b < g->boxes; b++) {
       if (g->fall && a->open <= 0) { float *f = g->fall + b * 4; if (f[0] + maxf(0, f[1]) + maxf(0, f[2]) + maxf(0, f[3]) <= 0) continue; }
       const float *o = g->box + b * 3;
@@ -84,9 +84,10 @@ OUT int lay(All *a) {
     const float d = (X + half) * a->ahead[0] + (Y + half) * a->ahead[1] + (Z + half) * a->ahead[2]; float e = thin_at(a, g->level, d, part) + a->fewer, worthy = 1, next = 0; int whole = 7;
     if (e > 0) { if (e > 6) e = 6; const int r = (int)e; next = 1 - (e - r); whole = 6 - r; worthy = (float)(2 << r) / (1 + next); }
     const float gain = a->gain * worthy;
-    const u32 from = g->first[b * 7], own1 = g->first[b * 7 + whole], to = next > 0 ? g->first[b * 7 + whole + 1] : own1; const u32 *places = g->at; const u8 *much = g->much, *folds = g->fold;
+    const u32 from = g->first[b * 7], own1 = g->first[b * 7 + whole], to = next > 0 ? g->first[b * 7 + whole + 1] : own1; const u32 *places = g->at, *goes = g->go; const v128_t runs = wasm_f32x4_splat(g->runs * 8), none512 = wasm_f32x4_splat(512); const u8 *much = g->much, *folds = g->fold;
     for (u32 i4 = from; i4 < to; i4 += 4) {
-      const v128_t q = wasm_v128_load(places + i4), low = wasm_i32x4_splat(1023), x = wasm_f32x4_convert_i32x4(wasm_v128_and(q, low)), y = wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(q, 10), low)), z = wasm_f32x4_convert_i32x4(wasm_u32x4_shr(q, 20));
+      const v128_t q = wasm_v128_load(places + i4), low = wasm_i32x4_splat(1023); v128_t x = wasm_f32x4_convert_i32x4(wasm_v128_and(q, low)), y = wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(q, 10), low)), z = wasm_f32x4_convert_i32x4(wasm_u32x4_shr(q, 20));
+      if (goes) { const v128_t p = wasm_v128_load(goes + i4); x = wasm_f32x4_add(x, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_v128_and(p, low)), none512))); y = wasm_f32x4_add(y, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(p, 10), low)), none512))); z = wasm_f32x4_add(z, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_u32x4_shr(p, 20)), none512))); }
       #define ALONG(o, p, q1, r) wasm_f32x4_add(wasm_f32x4_add(o, wasm_f32x4_mul(x, p)), wasm_f32x4_add(wasm_f32x4_mul(y, q1), wasm_f32x4_mul(z, r)))
       const v128_t far = ALONG(ahead0, aheadx, aheady, aheadz), iz = wasm_f32x4_div(one, far), u = wasm_f32x4_add(wasm_f32x4_mul(ALONG(right0, rightx, righty, rightz), iz), MU), v = wasm_f32x4_add(wasm_f32x4_mul(ALONG(down0, downx, downy, downz), iz), MV), m = ALONG(M0, M1, M2, M3);
       v128_t in = wasm_v128_and(wasm_v128_and(wasm_v128_and(wasm_f32x4_ge(u, none), wasm_f32x4_lt(u, WU)), wasm_v128_and(wasm_f32x4_ge(v, none), wasm_f32x4_lt(v, WV))), wasm_v128_and(wasm_f32x4_ge(far, least1), wasm_f32x4_gt(m, none)));

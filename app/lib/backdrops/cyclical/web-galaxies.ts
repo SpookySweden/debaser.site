@@ -71,8 +71,8 @@ export function seatsOf(id: number, seed: number): Seats {
 }
 
 /** Where a run has carried the piece of cloth that began at a place, into `out` (from the run's own middle); false: it holds none there. */
-export function carriedBy(run: Run): (x: number, y: number, z: number, out: Float64Array) => boolean {
-  const { q, r, d, dots } = run;
+export function carriedBy(run: Run, dots = run.dots): (x: number, y: number, z: number, out: Float64Array) => boolean {
+  const { q, r, d } = run;
   const low = [1e9, 1e9, 1e9];
   const high = [-1e9, -1e9, -1e9];
   for (let i = 0; i < q.length; i += 1) {
@@ -117,15 +117,16 @@ export function carriedBy(run: Run): (x: number, y: number, z: number, out: Floa
 }
 
 /** A patch's galaxies, brightest first: which they are, their light, where the coarser web had them and where this one has them (map widths from the patch's middle), how thick it lies about each there (0 to 1); `known`: whether the coarser had them at all. */
-export type Galaxies = { name: Float64Array; light: Float32Array; was: Float32Array; at: Float32Array; weight: Float32Array; known: Uint8Array; /** When each lights and how long it burns (`web-births.ts`). */ lives: Lives };
-export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: number, y: number, z: number, out: Float64Array) => boolean, weigh: (x: number, y: number, z: number) => number, first: Float32Array, amp: number): Galaxies {
+export type Galaxies = { name: Float64Array; light: Float32Array; was: Float32Array; at: Float32Array; /** How far each goes from there while the patch runs (`Patch.until`). */ go: Float32Array; weight: Float32Array; known: Uint8Array; /** When each lights and how long it burns (`web-births.ts`). */ lives: Lives };
+export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: number, y: number, z: number, out: Float64Array) => boolean, weigh: (x: number, y: number, z: number) => number, first: Float32Array, amp: number, moved: readonly number[] = [0, 0, 0]): Galaxies {
   const now = carriedBy(run);
+  const then = carriedBy(run, run.on);
   const { q, r, d } = run;
   const wide = d * r;
   const down = GALAXY.down(depth);
   const got: number[][] = [];
   const s = new Float64Array(7);
-  const [a, b] = [new Float64Array(3), new Float64Array(3)];
+  const [a, b, e] = [new Float64Array(3), new Float64Array(3), new Float64Array(3)];
   for (let k = 0; k < down; k += 1) {
     const cell = GALAXY.cell / (1 << k);
     const per = [1, 0.5, 0.5].map((v) => Math.round(v / cell));
@@ -139,23 +140,30 @@ export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: nu
         const [px, py, pz] = [(x + s[0]) * cell, (y + s[1]) * cell, (z + s[2]) * cell];
         if (px < x0 || py < y0 || pz < z0 || px >= x0 + wide || py >= y0 + wide || pz >= z0 + wide) continue;
         if (!now(px, py, pz, b)) continue;
+        if (!then(px, py, pz, e)) e.set(b);
         const had = before(px, py, pz, a);
         if (!had) a.set(b);
-        got.push([s[3], nameOf(k, X, Y, Zz), a[0], a[1], a[2], b[0], b[1], b[2], weigh(b[0], b[1], b[2]), had && s[3] < (depth === 2 ? 3 : GALAXY.down(depth - 1)) ? 1 : 0, px, py, pz, s[4], s[5], s[6]]);
+        // (Counted from where the ball's middle has come to.)
+        for (let c = 0; c < 3; c += 1) {
+          a[c] -= moved[c];
+          b[c] -= moved[c];
+          e[c] -= moved[c];
+        }
+        got.push([s[3], nameOf(k, X, Y, Zz), a[0], a[1], a[2], b[0], b[1], b[2], weigh(b[0], b[1], b[2]), had && s[3] < (depth === 2 ? 3 : GALAXY.down(depth - 1)) ? 1 : 0, px, py, pz, s[4], s[5], s[6], e[0] - b[0], e[1] - b[1], e[2] - b[2]]);
       }
     }
   }
   got.sort((p, o) => p[0] - o[0]);
   const own = { at: first, lattice: 2, amp } as const;
-  return { name: Float64Array.from(got, (g) => g[1]), light: Float32Array.from(got, (g) => lightOf(g[0])), was: Float32Array.from(got.flatMap((g) => [g[2], g[3], g[4]])), at: Float32Array.from(got.flatMap((g) => [g[5], g[6], g[7]])), weight: Float32Array.from(got, (g) => g[8]), known: Uint8Array.from(got, (g) => g[9]), lives: livesOf(() => own, Float32Array.from(got.flatMap((g) => g.slice(10, 13))), Float32Array.from(got.flatMap((g) => g.slice(13)))) };
+  return { name: Float64Array.from(got, (g) => g[1]), light: Float32Array.from(got, (g) => lightOf(g[0])), was: Float32Array.from(got.flatMap((g) => [g[2], g[3], g[4]])), at: Float32Array.from(got.flatMap((g) => [g[5], g[6], g[7]])), go: Float32Array.from(got.flatMap((g) => g.slice(16))), weight: Float32Array.from(got, (g) => g[8]), known: Uint8Array.from(got, (g) => g[9]), lives: livesOf(() => own, Float32Array.from(got.flatMap((g) => g.slice(10, 13))), Float32Array.from(got.flatMap((g) => g.slice(13, 16)))) };
 }
 
 /** A list of them as the page draws it: each goes from where it was (`from`) to where this list has it (`to`), and its light with it. `own`: where the page's own list has it, which moves with the hour; -1: nowhere. `hers`: a finer list has it now. */
-export type Drawn = { count: number; light: Float32Array; lives: Lives; from: Float64Array; to: Float64Array; was: Float32Array; weight: Float32Array; own: Int32Array; hers: Uint8Array; /** Where each was last drawn, and how much of its light there was for what lies about it: from there it goes on when a finer list takes it over. */ now: Float64Array; /** The light it was last shown with. */ lit: Float32Array; names: Map<number, number> };
+export type Drawn = { count: number; light: Float32Array; lives: Lives; from: Float64Array; to: Float64Array; go: Float32Array; was: Float32Array; weight: Float32Array; own: Int32Array; hers: Uint8Array; /** Where each was last drawn, and how much of its light there was for what lies about it: from there it goes on when a finer list takes it over. */ now: Float64Array; /** The light it was last shown with. */ lit: Float32Array; names: Map<number, number> };
 /** `before`: the lists that may have had them (the older one of this depth, the coarser one). */
 export function drawnOf(g: Galaxies, middle: readonly [number, number, number], before: readonly Drawn[], own: Map<number, number>, ownLit: Float32Array): Drawn {
   const n = g.name.length;
-  const out: Drawn = { count: n, light: g.light, lives: g.lives, from: new Float64Array(n * 3), to: new Float64Array(n * 3), was: new Float32Array(n), weight: g.weight, own: new Int32Array(n).fill(-1), hers: new Uint8Array(n), now: new Float64Array(n * 4).fill(NaN), lit: new Float32Array(n), names: new Map() };
+  const out: Drawn = { count: n, light: g.light, lives: g.lives, from: new Float64Array(n * 3), to: new Float64Array(n * 3), go: g.go, was: new Float32Array(n), weight: g.weight, own: new Int32Array(n).fill(-1), hers: new Uint8Array(n), now: new Float64Array(n * 4).fill(NaN), lit: new Float32Array(n), names: new Map() };
   for (let i = 0; i < n; i += 1) {
     const name = g.name[i];
     out.names.set(name, i);

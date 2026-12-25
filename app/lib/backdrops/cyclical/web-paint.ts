@@ -84,7 +84,7 @@ export function fadesOf(look: Look): void {
 export const finerAt = (k: number, d: number): number => 1 - ease((d - PAINT.finer[k].full) / (PAINT.finer[k].gone - PAINT.finer[k].full));
 
 /** One reading as it is to be shown: how fine it is (0, 1, 2), the shape's own falling off for it, and whether it is of the moment after. */
-export type Shown = { grains: Grains; level: 0 | 1 | 2; falling: Falling; late: boolean };
+export type Shown = { grains: Grains; level: 0 | 1 | 2; falling: Falling; late: boolean; /** How far its points are on their way (`Grains.go`): 0 to 1, and a little past it. */ runs?: number };
 /** Each box goes from the moment before to the one after at a time of its own (0 to 1): places move by less than a cell in that time, and no picture costs more. */
 export function diceOf(x: number, y: number, z: number, brick: number): number {
   const n = Math.round(SIDE / brick) - 1;

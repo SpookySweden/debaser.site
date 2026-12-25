@@ -6,7 +6,7 @@ import { newCaster, type Caster } from './web-cast';
 import { atShape, eyeOf, focused, inAtLast, lensFor, lookOf, pointed, SIZES, turned, zoomed, type Stand, type V3 } from './web-eye';
 import { DEPTHS, type Patch } from './web-hairs';
 import type { Moment } from './web-moment';
-import { aged, starsOf, depthOf, layersOf, leastOf, NEAR, newNear, pointedNear, taken, wanted, type Near } from './web-near';
+import { aged, alongWith, starsOf, depthOf, followed, following, layersOf, leastOf, newNear, pointedNear, taken, untilOf, wanted, type Near } from './web-near';
 import { nearest } from './web-cloth';
 import { CYCLICAL_SEED, hash } from './rails';
 import { fallingAt, fallingOf, type Look, type Shown } from './web-paint';
@@ -60,7 +60,7 @@ type Web = {
   seats: Seats | null;
   falls: Float32Array;
   /** Strands and hairs (`web-near.ts`): their helper, the block's ripples it goes on from, and those there. `none`: there can't be any. `steps`: how many the helper has been at the one asked for. */
-  hairs: { helper: HairsHelper | null; none: boolean; first: { n: number; u: number; at: Float32Array; amp: number } | null; told: string; near: Near; steps: number; took: number; /** The minute the helper has the block's own coarse run of. */ ready: number; /** How deep one was when what one steers at was last picked. */ picked: number };
+  hairs: { helper: HairsHelper | null; none: boolean; first: { n: number; u: number; at: Float32Array; amp: number } | null; told: string; near: Near; steps: number; took: number; /** And for one that goes on from the last: a step alone. */ goesOn: number; /** What it is at is to follow on what is there. */ follows: boolean; /** The minute the helper has the block's own coarse run of. */ ready: number; until: number; /** How deep one was when what one steers at was last picked. */ picked: number };
   /** What was last painted, and for what. */
   picture: Uint32Array;
   of: string;
@@ -90,7 +90,7 @@ export function endWebHere(): void {
   helping.clear();
   said = null;
 }
-const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, next: null, asked: 0, took: 0, minute: NaN, pace: 0, asks: true, steps: 0, at: NaN, places: null, turned: 0, shown: [], caster: null, stand: null, going: 0, to: null, held: null, spin: null, cut: null, come: 0, seats: null, falls: new Float32Array(0), hairs: { helper: null, none: false, first: null, told: '', near: newNear(), steps: 0, took: 0, ready: NaN, picked: NaN }, picture: new Uint32Array(0), of: '', age: 0, told: '', lens: lensFor(16, 9), marks: { mode: 'smart', now: 0, rate: 1, marks: [] } });
+const newWeb = (): Web => ({ helper: null, waited: 0, failed: false, before: null, after: null, next: null, asked: 0, took: 0, minute: NaN, pace: 0, asks: true, steps: 0, at: NaN, places: null, turned: 0, shown: [], caster: null, stand: null, going: 0, to: null, held: null, spin: null, cut: null, come: 0, seats: null, falls: new Float32Array(0), hairs: { helper: null, none: false, first: null, told: '', near: newNear(), steps: 0, took: 0, goesOn: 0, follows: false, ready: NaN, until: NaN, picked: NaN }, picture: new Uint32Array(0), of: '', age: 0, told: '', lens: lensFor(16, 9), marks: { mode: 'smart', now: 0, rate: 1, marks: [] } });
 
 const minuteOf = (state: OmegaState): number => state.cosmos.rails.f * 60;
 const inHour = (minute: number): boolean => minute >= HOUR.from && minute <= HOUR.to;
@@ -190,13 +190,19 @@ function hearHairs(web: Web, patch: Patch | null): void {
     Object.assign(hairs, { helper: null, none: true });
     return;
   }
-  hairs.took = hairs.steps;
+  if (hairs.follows) hairs.goesOn = Math.max(hairs.steps, hairs.goesOn * 0.8);
+  else if (patch.depth >= DEPTHS.first) hairs.took = Math.max(hairs.steps, hairs.took * 0.8);
   if (patch.depth < DEPTHS.first) {
     hairs.ready = patch.minute;
+    hairs.until = patch.until;
     return;
   }
   // (Of a cycle that is over: let go.)
   if (web.before === null || patch.n !== web.before.n || patch.u !== web.before.u) return;
+  if (hairs.follows) {
+    hairs.near.next.push(patch);
+    return;
+  }
   taken(hairs.near, patch);
   web.caster?.strands(hairs.near.patches.map(({ shown }) => shown));
   web.of = '';
@@ -210,6 +216,10 @@ function askHairs(web: Web, state: OmegaState, still: boolean): void {
   if (hairs.near.patches.some(({ patch }) => patch.n !== before.n || patch.u !== before.u)) {
     hairs.near = newNear(web.seats);
     caster.strands([]);
+    web.of = '';
+  }
+  if (followed(hairs.near, minuteOf(state))) {
+    caster.strands(hairs.near.patches.map(({ shown }) => shown));
     web.of = '';
   }
   if (aged(hairs.near, still)) caster.strands(hairs.near.patches.map(({ shown }) => shown));
@@ -228,12 +238,25 @@ function askHairs(web: Web, state: OmegaState, still: boolean): void {
   const minute = minuteOf(state);
   const key = `${first.u} ${first.n}`;
   // (First of all, and before anybody steers at anything, what all of them go on from; and again while one stays far out and the hour runs on.)
-  const early = hairs.told !== key || (hairs.near.patches.length === 0 && !(Math.abs(hairs.ready - minute) < NEAR.old));
-  const next = early ? { depth: 1, place } : wanted(hairs.near, stand, place, minute);
+  const early = hairs.told !== key || (hairs.near.patches.length === 0 && !(minute < hairs.until && hairs.ready <= minute + 2));
+  const takes = 4 * hairs.took * web.pace;
+  const missing = early ? { depth: 1, place } : wanted(hairs.near, stand, place);
+  // (The helper goes on from one moment alone: once it has begun with the one to come, what else is wanted goes on from that, and those to come take over.)
+  if (missing !== null && followed(hairs.near, minute, true)) {
+    caster.strands(hairs.near.patches.map(({ shown }) => shown));
+    return;
+  }
+  // (While one still steers it waits, as long as it can.)
+  const goesOn = 4 * (hairs.goesOn === 0 ? hairs.took / 3 : hairs.goesOn) * web.pace;
+  const after = missing === null ? following(hairs.near, minute, web.going === 0 && web.held === null ? 2.5 * goesOn : goesOn, HOUR.to) : null;
+  const next = missing ?? (after === null ? null : { depth: after.depth, place: after.middle });
   if (next === null) return;
+  hairs.follows = after !== null;
   // (The runs of one chain are of one minute: the one they begin with, and a little on, for by the time they are there the hour has run on.)
-  const known = hairs.near.patches.find(({ patch, goes }) => !goes && patch.depth === next.depth - 1);
-  const at = known !== undefined ? known.patch.minute : !early && hairs.near.patches.length === 0 ? hairs.ready : Math.min(HOUR.to, Math.round((minute + Math.min(2, hairs.took * web.pace)) * 100) / 100);
+  const known = hairs.near.patches.find(({ patch, goes }) => !goes && patch.depth === next.depth - 1)?.patch;
+  const begun = hairs.near.next[0];
+  const at = after !== null ? (begun?.minute ?? after.until) : known !== undefined ? known.minute : !early && hairs.near.patches.length === 0 ? hairs.ready : Math.min(HOUR.to, Math.round((minute + Math.min(2, hairs.took * web.pace)) * 100) / 100);
+  const until = after !== null ? (begun?.until ?? untilOf(at, takes, HOUR.to)) : known !== undefined ? known.until : !early && hairs.near.patches.length === 0 ? hairs.until : untilOf(at, takes, HOUR.to);
   if (hairs.helper === null) {
     hairs.helper = startHairsHelper((patch) => hearHairs(web, patch));
     if (hairs.helper === null) {
@@ -243,7 +266,7 @@ function askHairs(web: Web, state: OmegaState, still: boolean): void {
     helping.add(hairs.helper);
   }
   hairs.steps = 0;
-  hairs.helper.ask({ u: first.u, n: first.n, minute: at, place: next.place, depth: next.depth, ...(hairs.told === key ? {} : { first: first.at, amp: first.amp }) });
+  hairs.helper.ask({ u: first.u, n: first.n, minute: at, until, ...(after === null ? {} : { follows: true }), place: next.place, depth: next.depth, ...(hairs.told === key ? {} : { first: first.at, amp: first.amp }) });
   hairs.told = key;
 }
 /** What one points at: the finest there is of it. */
@@ -276,11 +299,20 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const { stand, before } = web;
   if (stand === null || before === null) return;
   askHairs(web, state, env.still === true);
+  // (What one looks at goes its way, and one goes along with it: only how it gathers is seen, not that all of it drifts.)
+  const along = env.still === true ? null : alongWith(web.hairs.near, stand, minute - ran, minute);
+  if (along !== null) {
+    const on = (p: V3): V3 => [p[0] + along[0], p[1] + along[1], p[2] + along[2]];
+    web.stand = { ...stand, at: on(stand.at) };
+    web.to = web.to === null ? null : on(web.to);
+    web.held = web.held === null ? null : on(web.held);
+    if (web.spin !== null) web.spin = { ...web.spin, about: on(web.spin.about) };
+  }
   const least = leastOf(web.hairs.near, stand);
   if (web.to !== null && web.going !== 0) {
     const by = env.still === true || Math.abs(web.going) < 0.002 ? web.going : Math.sign(web.going) * Math.min(TURNS.most, Math.abs(web.going) * TURNS.soft);
     web.going -= by;
-    Object.assign(web, zoomed(stand, web.to, Math.exp(by), before.centre.middle, least));
+    Object.assign(web, zoomed(web.stand as Stand, web.to, Math.exp(by), before.centre.middle, least));
     if (by < 0 && (web.stand as Stand).size < SIZES.room) web.stand = focused(web.stand as Stand, web.to as V3, least);
     const now = web.stand as Stand;
     if ((by < 0 && inAtLast(now, least)) || (by > 0 && now.size >= SIZES.far)) web.going = 0;
@@ -306,11 +338,11 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   // (At rest one picture in so many is made afresh, for what the web itself does.)
   if (of !== web.of || web.age >= TURNS.again) {
     if (web.picture.length !== w * h) web.picture = new Uint32Array(w * h);
-    const { base, over } = layersOf(web.hairs.near, stand, w, h);
+    const minute = Number.isNaN(web.at) ? minuteOf(state) : web.at;
+    const { base, over } = layersOf(web.hairs.near, stand, w, h, minute);
     const look = lookOf(stand, web.cut, web.before.centre.middle);
     const [a, b] = [web.before.places, (web.after ?? web.before).places];
     const held = web.seats !== null && a?.id === web.seats.id && b?.id === web.seats.id ? { seats: web.seats, a: a.at, b: b.at, turned: web.after === null ? 0 : web.turned, falls: web.falls, lives: a.lives } : null;
-    const minute = Number.isNaN(web.at) ? minuteOf(state) : web.at;
     web.caster.paint(web.picture, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, web.before.scale, palette, BLACK, minute, base, over, starsOf(web.hairs.near, held, stand, w, h, look, minute, env.still === true || web.come < 1 ? Infinity : web.steps));
     web.steps = 0;
     web.of = web.hairs.near.rising ? '' : of;

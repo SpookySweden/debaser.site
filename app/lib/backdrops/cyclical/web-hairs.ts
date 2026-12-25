@@ -5,7 +5,7 @@ import { byteOf, RANKS, type Grains } from './web-points';
 import { CYCLICAL_SEED, hash } from './rails';
 import { LATTICES, type Ripples } from './web-ripples';
 import { D, H, pow, W } from './web-zoom-law';
-import { besideOf, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
+import { besideOf, FALL, further, growths, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
 
 /**
  * THE WEB'S STRANDS AND HAIRS, as the helper makes them for the page: PATCHES, one to a depth. Depth 1 is the web as `web-cloth.ts` has it; at 2 a patch is a quarter of a map wide, and each after it a quarter
@@ -16,12 +16,12 @@ export const DEPTHS = { first: 2, last: 5, /** Of its width: how far from its mi
 export const wideOf = (depth: number): number => pow(4, 1 - depth);
 type V3 = readonly [number, number, number];
 /** What one asks for: a depth, about a place (1: only what all of them go on from, the block's own coarse run, made while nobody waits for it yet). `first`: the block's ripples, once a cycle. */
-export type Steered = { u: number; n: number; minute: number; place: V3; depth: number; first?: Float32Array; amp?: number };
+export type Steered = { u: number; n: number; minute: number; /** The minute it runs on to. */ until?: number; /** It goes on where the last one of its depth ends: the same dots, a step further. */ follows?: boolean; place: V3; depth: number; first?: Float32Array; amp?: number };
 /** One patch: its points, in boxes that are shares of the ball's width, counted from its middle; `middle`, `ball`: where that is, in map widths. */
-export type Patch = { n: number; u: number; minute: number; depth: number; middle: V3; ball: number; grains: Grains; galaxies: Galaxies; ms: number; dots: number; room: number };
+export type Patch = { n: number; u: number; minute: number; until: number; depth: number; middle: V3; ball: number; grains: Grains; galaxies: Galaxies; ms: number; dots: number; room: number };
 
 /** `dots`: how many a run may have; `points`: about how many it is shown by. `box`: boxes across a ball. `thin`: how much fewer, `dim`: how much weaker they get as the cloth lies thicker.  `mesh`, `whole`: squares of a run's mesh, and dots along the block's. */
-export const HAIRS = { dots: 900_000, points: 900_000, box: 32, thin: 0.5, dim: 0.12, light: 260, /** The usual thickness of a patch's threads (`strewn`), and how far the light goes with them (0: not at all, 1: wholly). */ usual: [0, 0, 5, 40, 250, 500], adapts: 0.8, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter. */ lone: 1.5, /** How much a thread's standing out counts. */ stand: 0.8, /** So many times thicker than the patch's threads is a knot. */ heart: 3, /** Thinner than this (against even matter) is a hollow. */ bare: [0, 0, 1, 9, 26, 40], mesh: 128, whole: 128, /** Squares each way in which its thickness is read, for how it is seen. */ seen: 128, /** Ink by how many doublings of the thickness: from, to. */ cold: [0, 0, -0.5, 1, 2, 3], hot: [0, 0, 8, 11, 12.5, 14.5] };
+export const HAIRS = { dots: 900_000, points: 900_000, box: 32, thin: 0.5, dim: 0.12, light: 260, /** The usual thickness of a patch's threads (`strewn`), and how far the light goes with them (0: not at all, 1: wholly). */ usual: [0, 0, 5, 40, 250, 500], adapts: 0.8, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter. */ lone: 1.5, /** How much a thread's standing out counts. */ stand: 1.05, /** So many times thicker than the patch's threads is a knot. */ heart: 3, /** Thinner than this (against even matter) is a hollow. */ bare: [0, 0, 4, 15, 34, 50], mesh: 128, whole: 128, /** So many steps a patch's dots go on, before others are dealt out about the place. */ goes: 10, /** Squares each way in which its thickness is read, for how it is seen. */ seen: 128, /** Ink by how many doublings of the thickness: from, to. */ cold: [0, 0, -0.5, 1, 2, 3], hot: [0, 0, 8, 11, 12.5, 14.5] };
 
 /** For the benches: how thick the last patch's threads lay. */
 export const THICK = { last: 0 };
@@ -62,6 +62,7 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
   new Int32Array(room.memory.buffer, mesh, 4).set([side, side, side, 0]);
   new Float32Array(room.memory.buffer, mesh + 16, 4).set([...local.map((v) => v - (cell * side) / 2), 1 / cell]);
   const at = put(run.dots);
+  const on = run.on === run.dots ? 0 : put(run.on);
   run.beside ??= besideOf(run.q);
   const beside = put(run.beside);
   const thick = room.take(side * side * side * 4);
@@ -104,7 +105,7 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
   const boxes = HAIRS.box * HAIRS.box * HAIRS.box * RANKS;
   const next = room.take(boxes * 4);
   new Uint32Array(room.memory.buffer, next, boxes).fill(0);
-  const strew = (out: number, much: number, fold: number, write: number): number => k.strew(at, beside, run.q.length / 3, run.r, mesh, thick, p, HAIRS.box, a, b, c, 1, next, out, much, fold, write);
+  const strew = (out: number, much: number, fold: number, write: number, go = 0): number => k.strew(at, beside, run.q.length / 3, run.r, mesh, thick, p, HAIRS.box, a, b, c, 1, next, out, much, fold, write, on, go);
   const count = strew(0, 0, 0, 0);
   const counts = new Uint32Array(room.memory.buffer, next, boxes).slice();
   const begin = new Uint32Array(boxes + 1);
@@ -113,11 +114,18 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
   for (let i = 0; i < boxes; i += RANKS) if (begin[i + RANKS] > begin[i]) some.push(i / RANKS);
   const [out, much, fold] = [room.take(count * 4), room.take(count), room.take(count)];
   new Uint32Array(room.memory.buffer, next, boxes).set(begin.subarray(0, boxes));
-  strew(out, much, fold, 1);
+  const go = on === 0 ? 0 : room.take(count * 4);
+  strew(out, much, fold, 1, go);
   const grains: Grains = {
     brick: 1 / HAIRS.box, count, at: new Uint32Array(room.memory.buffer, out, count).slice(), much: new Uint8Array(room.memory.buffer, much, count).slice(), fold: new Uint8Array(room.memory.buffer, fold, count).slice(),
     box: new Float32Array(some.length * 3), first: new Uint32Array(some.length * RANKS + 1), held: new Float32Array(some.length),
   };
+  if (go !== 0) {
+    grains.go = new Uint32Array(room.memory.buffer, go, count).slice();
+    let far = 0;
+    for (const v of grains.go) for (let q = 0; q < 3; q += 1) far = Math.max(far, Math.abs(((v >>> (q * 10)) & 1023) - 512));
+    grains.far = (far * 1.7321) / 128 / HAIRS.box;
+  }
   some.forEach((i, j) => {
     for (let r = 1; r <= RANKS; r += 1) grains.first[j * RANKS + r] = begin[i * RANKS + r];
     grains.box.set([(i % HAIRS.box) / HAIRS.box - 0.5, (Math.floor(i / HAIRS.box) % HAIRS.box) / HAIRS.box - 0.5, Math.floor(i / HAIRS.box / HAIRS.box) / HAIRS.box - 0.5], j * 3);
@@ -134,14 +142,26 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
   room.back(mark);
   return { grains, weigh };
 }
+/** How far what lies well inside a ball goes in the run's last step, all together. */
+function driftIn({ dots, on }: Run, from: readonly number[], ball: number): number[] {
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (let o = 0; o < dots.length; o += 4) {
+    const [x, y, z] = [dots[o] - from[0], dots[o + 1] - from[1], dots[o + 2] - from[2]];
+    if (x * x + y * y + z * z > 0.3 * ball * ball) continue;
+    for (let c = 0; c < 3; c += 1) sum[c] += on[o + c] - dots[o + c];
+    n += 1;
+  }
+  return sum.map((v) => (n === 0 ? 0 : v / n));
+}
 /** The helper's side: what it has gathered, kept so that the next patch goes on from it. */
 export function makeHairs(): (asked: Steered) => Patch {
   let cycle: { key: string; first: Float32Array; law: Law; amp: number } | null = null;
   let room: Room | null = null;
   /** All of one moment: the block, coarse; how far off the page's own web stands from it at the place; and the runs so far. */
-  let chain: { minute: number; whole: Run; at: V3; shift: V3; runs: (Run | undefined)[]; off: Int16Array } | null = null;
+  let chain: { minute: number; whole: Run; at: V3; shift: V3; runs: (Run | undefined)[]; off: Int16Array; /** The steps all of them go, and until when. */ gs: number[]; until: number; /** How far the ball about each has gone along with what is in it. */ moved: number[][] } | null = null;
   const within = (p: V3, q: V3, far: number): boolean => (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]) < far * far;
-  return ({ u, n, minute, place, depth, first, amp }) => {
+  return ({ u, n, minute, until = minute, follows = false, place, depth, first, amp }) => {
     const t0 = performance.now();
     const key = `${u} ${n}`;
     room ??= newRoom(1024);
@@ -151,9 +171,22 @@ export function makeHairs(): (asked: Steered) => Patch {
       chain = null;
     }
     const top = movesAt(minute);
+    const ahead = until > minute ? movesAt(until) : 0;
+    if (follows && chain !== null && chain.until === minute && until > minute && chain.gs.length < HAIRS.goes + FALL.steps) {
+      const { whole, runs, gs, moved } = chain;
+      gs.push(ahead);
+      Object.assign(chain, { minute, until, whole: further(cycle.law, whole, null, gs) });
+      runs.forEach((run, k) => {
+        if (run !== undefined) moved[k] = [0, 1, 2].map((c) => (moved[k]?.[c] ?? 0) + driftIn(run, moved[k] ?? [0, 0, 0], DEPTHS.ball * wideOf(k))[c]);
+      });
+    }
     if (chain === null || chain.minute !== minute) {
+      const last: typeof chain = chain;
       const { off } = gatherLattice({ n, u, amp: cycle.amp, at: [cycle.first, cycle.first, cycle.first] } satisfies Ripples, 2, minute, null);
-      chain = { minute, whole: wholeRun(cycle.law, top, HAIRS.whole, [HAIRS.whole, HAIRS.whole / 2, HAIRS.whole / 2]), at: [9, 9, 9], shift: [0, 0, 0], runs: [], off };
+      const gs = [...growths(top), ...(ahead > top ? [ahead] : [])];
+      chain = { minute, until, gs, moved: [], whole: wholeRun(cycle.law, gs, HAIRS.whole, [HAIRS.whole, HAIRS.whole / 2, HAIRS.whole / 2], ahead), at: [9, 9, 9], shift: [0, 0, 0], runs: [], off };
+      // (While it goes on about the same place it stays laid over the page's web as it was: laid anew it would leap.)
+      if (last !== null && minute > last.minute && minute - last.minute < 9 && within(place, last.at, 0.05)) Object.assign(chain, { at: last.at, shift: last.shift });
     }
     const its = chain;
     // (The page's web and this one fall by two laws, and a rope stands up to a hundredth of a map elsewhere: so both are laid over one another at the place.)
@@ -163,21 +196,28 @@ export function makeHairs(): (asked: Steered) => Patch {
       its.runs = [];
     }
     const none: Grains = { brick: 1, count: 0, at: new Uint32Array(0), much: new Uint8Array(0), fold: new Uint8Array(0), box: new Float32Array(0), first: new Uint32Array(1), held: new Float32Array(0) };
-    if (depth < DEPTHS.first) return { n, u, minute, depth, middle: place, ball: 1, grains: none, galaxies: { name: new Float64Array(0), light: new Float32Array(0), was: new Float32Array(0), at: new Float32Array(0), weight: new Float32Array(0), known: new Uint8Array(0), lives: new Float32Array(0) }, ms: performance.now() - t0, dots: chain.whole.count, room: room.most() };
+    if (depth < DEPTHS.first) return { n, u, minute, until, depth, middle: place, ball: 1, grains: none, galaxies: { name: new Float64Array(0), light: new Float32Array(0), was: new Float32Array(0), at: new Float32Array(0), go: new Float32Array(0), weight: new Float32Array(0), known: new Uint8Array(0), lives: new Float32Array(0) }, ms: performance.now() - t0, dots: chain.whole.count, room: room.most() };
     const goal = place.map((v, c) => v - its.shift[c]) as unknown as V3;
     let above = its.whole;
     for (let k = DEPTHS.first; k <= depth; k += 1) {
       let run = its.runs[k];
       // (Kept while the place still lies well within it; one that is made again takes all finer ones with it.)
-      if (run === undefined || (k === depth ? !within(run.middle, goal, 1e-9) : !within(run.middle, goal, 0.3 * wideOf(k)))) {
-        run = nearer(cycle.law, above, goal, (DEPTHS.ball + 0.02) * wideOf(k), top, HAIRS.dots, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], k < DEPTHS.last);
+      const its1 = run === undefined ? goal : (run.middle.map((v, c) => v + (its.moved[k]?.[c] ?? 0)) as unknown as V3);
+      if (run !== undefined && run.steps < its.gs.length - 1 && (follows || within(its1, goal, 0.3 * wideOf(k)))) {
+        run = further(cycle.law, run, above, its.gs, k < DEPTHS.last);
+        its.runs[k] = run;
+      } else if (run === undefined || (k === depth ? !within(its1, goal, 1e-9) : !within(its1, goal, 0.3 * wideOf(k)))) {
+        its.moved.length = k;
+        run = nearer(cycle.law, above, goal, (DEPTHS.ball + 0.02) * wideOf(k), its.gs, HAIRS.dots, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], k < DEPTHS.last, ahead);
         its.runs.length = k;
         its.runs[k] = run;
       }
       above = run;
     }
     const ball = DEPTHS.ball * wideOf(depth);
-    const { grains, weigh } = strewn(room, above, above.middle, ball, depth);
+    const moved = its.moved[depth] ?? [0, 0, 0];
+    const about = above.middle.map((v, c) => v + moved[c]) as unknown as V3;
+    const { grains, weigh } = strewn(room, above, about, ball, depth);
     const mine = above;
     const parent = depth === DEPTHS.first ? null : (its.runs[depth - 1] as Run);
     const had = parent === null ? clothOf(its.off) : carriedBy(parent);
@@ -186,8 +226,8 @@ export function makeHairs(): (asked: Steered) => Patch {
       if (!had(x, y, z, out)) return false;
       for (let c = 0; c < 3; c += 1) out[c] -= less[c];
       return true;
-    }, weigh, cycle.first, cycle.amp);
-    return { n, u, minute, depth, middle: above.middle.map((v, c) => v + its.shift[c]) as unknown as V3, ball, grains, galaxies, ms: performance.now() - t0, dots: above.count, room: room.most() };
+    }, weigh, cycle.first, cycle.amp, moved);
+    return { n, u, minute, until, depth, middle: about.map((v, c) => v + its.shift[c]) as unknown as V3, ball, grains, galaxies, ms: performance.now() - t0, dots: above.count, room: room.most() };
   };
 }
 

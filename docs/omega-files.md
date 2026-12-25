@@ -134,6 +134,9 @@ One web, seen as a shape in black, as web behind web, and as a room one is in. I
 | `web-paint.ts` | a picture: every point into ONE cell however near it is (never a soft one), from near to far; the dyes, the shape's soft edge. Near things get more points, not bigger ones; `PAINT.budget`: about so many a picture. What is meant is written here |
 | `web-cast.ts`, `web-kernel.ts` | the same sums by a kernel (made from `scripts/web-kernel/kernel.c` by `node scripts/web-kernel/build.cjs`; change both, the check holds them together) |
 | `web-eye.ts` | the hand and the eye: in, out, round; what is held stands still |
+| `web-zoom.ts`, `web-zoom-law.ts`, `web-zoom-kernel.ts` | strands and hairs, how they are gathered: the web run anew about one place, four times finer at each of five depths; `further`: the same run one step on (kernel made from `scripts/web-kernel/zoom.c`) |
+| `web-hairs.ts`, `web-near.ts` | the same for the page: the helper's patches (points with two places each, now and a step on), and the page's side: which are there, which is wanted next, how far one may go in, one after another without a leap |
+| `web-galaxies.ts`, `web-births.ts` | the web's galaxies: always the same ones, each with its own light; when each lights and how it burns, by the cloth it began on |
 | `web-journey.ts` | the engine: what is asked of the helper (always one moment ahead, farther apart where the hour runs quicker than it works), one moment going over into the next, the keys |
 | `web-moment.ts`, `web-thread.ts`, `web.worker.ts`, `web-room.ts` | the helper: a moment of the web made, on a thread of its own; what is made once a cycle is made by a second one, which is then ended |
 | `web-same.ts` | one sine for everybody, in the helper alone. `block-fields.ts` is built with a step that lets it reach `**` too (`scripts/web-kernel/same-power.cjs`, `next.config.ts`): without it Firefox made another web |

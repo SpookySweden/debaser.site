@@ -269,7 +269,7 @@ OUT int cast(const float *at, const int *beside, int n, int r, int many, float s
  * stands for and its ink go by how thick it lies there (`tables`: 256 steps, eight to a doubling, from 2^-12 on: how many; light and ink as bytes): a thread's heart is not a lamp, and a hollow has a stray one.
  * `p`: the ball's middle (3), its width, a galaxy to a piece of cloth, how loosely a point stands about its place (0: not). First with `write` 0: `next` counts; then with 1: `next` says where each begins.
  */
-OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, const float *thick, const float *p, int side, const float *many, const u8 *light, const u8 *inks, int star, u32 *next, u32 *out, u8 *much, u8 *fold, int write) {
+OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, const float *thick, const float *p, int side, const float *many, const u8 *light, const u8 *inks, int star, u32 *next, u32 *out, u8 *much, u8 *fold, int write, const float *on, u32 *go) {
   int c[8], all = 0, sq[8]; float w[8]; const float by = 1 / p[3]; const V mid = wasm_f32x4_make(p[0], p[1], p[2], 0);
   for (int i = 0; i < n; i += 1) for (int z = 0; z < r; z += 1) for (int y = 0; y < r; y += 1) for (int x = 0; x < r; x += 1) {
     if (!corners(beside, i, r, x, y, z, c)) continue;
@@ -295,6 +295,13 @@ OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, c
       if (!write) { next[box] += 1; continue; }
       const u32 to = next[box]++;
       out[to] = ((u32)wasm_i32x4_extract_lane(e, 2) << 20) | ((u32)wasm_i32x4_extract_lane(e, 1) << 10) | (u32)wasm_i32x4_extract_lane(e, 0);
+      if (on) {
+        // (Where the same bit of cloth is a step of growth on: from here, in 128ths of a box.)
+        V h[8]; for (int j = 0; j < 8; j += 1) h[j] = SUB(GET(on + c[j] * 4), mid);
+        const V N = MIX(MIX(MIX(h[0], h[1], A), MIX(h[2], h[3], A), B), MIX(MIX(h[4], h[5], A), MIX(h[6], h[7], A), B), D);
+        const V d = wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor(ADD(wasm_f32x4_max(ALL(-511), wasm_f32x4_min(ALL(511), MUL(SUB(N, P), ALL(by * side * 128)))), ALL(512.5f))));
+        go[to] = ((u32)wasm_i32x4_extract_lane(d, 2) << 20) | ((u32)wasm_i32x4_extract_lane(d, 1) << 10) | (u32)wasm_i32x4_extract_lane(d, 0);
+      }
       much[to] = k < count ? light[b] : (u8)star; fold[to] = k < count ? inks[b] : 255;
     }
   }

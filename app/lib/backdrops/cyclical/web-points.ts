@@ -24,7 +24,7 @@ export const READINGS: readonly [Reading, Reading, Reading] = [
  * `at`: a point's place in its box, three times ten bits. `much`: how much it stands for (`MUCH`: so many steps to a doubling, a piece of the coarsest cloth that has fallen in twice is 1), 0: none.
  * `fold`: how far its cloth has fallen in (`foldsOf`), 255: all three ways. Boxes: `box` their corner (three each), `first` where each rank of their points begins (`RANKS` to a box, and one more). `held`: how much a finer reading says of the box.
  */
-export type Grains = { brick: number; count: number; at: Uint32Array; much: Uint8Array; fold: Uint8Array; box: Float32Array; first: Uint32Array; held: Float32Array };
+export type Grains = { brick: number; count: number; at: Uint32Array; much: Uint8Array; fold: Uint8Array; box: Float32Array; first: Uint32Array; held: Float32Array; /** Where each goes from there while the patch runs (three tens of bits, 128ths of a box, 512 is none), and the farthest any does (shares of the ball's width). Only strands and hairs have it. */ go?: Uint32Array; far?: number };
 export const RANKS = 7;
 /** A seat's rank: half of all have the last, a quarter the one before it, and so on. */
 export const rankOf = (dice: number): number => RANKS - 1 - Math.min(RANKS - 1, Math.clz32(dice | 1));
@@ -208,4 +208,4 @@ export function frameOf(out: Grains, j: number, i: number, from: readonly number
   out.box.set(corner, j * 3);
   out.held[j] = of === 2 ? 0 : heldOf(LATTICES[of + 1], corner[0] + brick / 2, corner[1] + brick / 2, corner[2] + brick / 2);
 }
-export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.fold, grains.box, grains.first, grains.held].map((list) => list.buffer as ArrayBuffer);
+export const listsOf = (grains: Grains): ArrayBuffer[] => [grains.at, grains.much, grains.fold, grains.box, grains.first, grains.held, ...(grains.go === undefined ? [] : [grains.go])].map((list) => list.buffer as ArrayBuffer);

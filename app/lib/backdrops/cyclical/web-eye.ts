@@ -120,7 +120,7 @@ export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number,
   const most = look.from + 2.5 * look.haze;
   const much = new Float64Array(steps);
   const spread = (5 / (w / 2)) * e.lens;
-  for (const { grains: g, level, late } of shown) {
+  for (const { grains: g, level, late, runs = 0 } of shown) {
     if (late || (level === 2 && s.size > 1.5) || (level === 0 && s.size < 1)) continue;
     const half = g.brick / 2;
     for (let b = 0; b < g.held.length; b += 1) {
@@ -128,10 +128,11 @@ export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number,
       const d = c[0] * e.ahead[0] + c[1] * e.ahead[1] + c[2] * e.ahead[2];
       if (d < least - half || d > most) continue;
       const off = Math.hypot(c[0] - way[0] * d, c[1] - way[1] * d, c[2] - way[2] * d);
-      if (off > half * 1.8 + spread * d) continue;
+      if (off > half * 1.8 + spread * d + runs * (g.far ?? 0)) continue;
       for (let i = g.first[b * RANKS]; i < g.first[(b + 1) * RANKS]; i += 1) {
         const at = g.at[i];
-        const p = [(at & 1023) / PLACES, ((at >>> 10) & 1023) / PLACES, (at >>> 20) / PLACES].map((t, q) => c[q] - half + t * g.brick);
+        const go = g.go === undefined ? 0 : g.go[i];
+        const p = [(at & 1023) / PLACES, ((at >>> 10) & 1023) / PLACES, (at >>> 20) / PLACES].map((t, q) => c[q] - half + (g.go === undefined ? t : t + (runs * (((go >>> (q * 10)) & 1023) - 512)) / 128) * g.brick);
         const z = p[0] * e.ahead[0] + p[1] * e.ahead[1] + p[2] * e.ahead[2];
         if (z < least || z >= most) continue;
         const far = Math.hypot(p[0] - way[0] * z, p[1] - way[1] * z, p[2] - way[2] * z);

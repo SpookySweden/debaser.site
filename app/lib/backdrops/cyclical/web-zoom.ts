@@ -44,7 +44,7 @@ type Dim = readonly [number, number, number];
 /** What a run leaves for a finer one at a step: its push's potential, without what is finer than its squares. */
 type Low = { at: Float32Array; from: V3; cell: number };
 /** One run. A dot is a `r`th of a parent each way; `q`: the parents, whole numbers on the lattice of parents. `middle`: what its dots' places are counted from. */
-export type Run = { d: number; r: number; q: Int32Array; count: number; middle: V3; dots: Float32Array; low: Low[]; dim: Dim; /** Null: this is the whole block, which goes round. */ above: true | null; beside: Int32Array | null; ms: number };
+export type Run = { d: number; r: number; q: Int32Array; count: number; middle: V3; dots: Float32Array; /** The same a step of growth further on (`ahead`); without one, `dots` itself. */ on: Float32Array; /** How they move there, so that the run can go on (`further`), and how many steps it has gone. */ go: Float32Array | null; steps: number; low: Low[]; dim: Dim; /** So many parents end within the ball. */ sure: number; /** Null: this is the whole block, which goes round. */ above: true | null; beside: Int32Array | null; ms: number };
 
 const tables = new Map<number, Float32Array>();
 const tableOf = (n: number): Float32Array => {
@@ -163,7 +163,7 @@ function thickOf(f: Float32Array, at: number, cells: number): number {
   return pow(2, i / 8 - 8);
 }
 /** One run through all growths. `above`: the coarser one, already run; null: the whole block. */
-export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; d: number; r: number; middle: V3; dim: Dim; /** So many parents end within: the mesh follows them. */ sure: number }, above: Run | null, top: number, onward = true): Run {
+export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; d: number; r: number; middle: V3; dim: Dim; /** So many parents end within: the mesh follows them. */ sure: number }, above: Run | null, top: number | readonly number[], onward = true, ahead = 0, begun: Run | null = null): Run {
   const t0 = performance.now();
   const room = law.kernel;
   const { run } = room;
@@ -177,16 +177,22 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
   F().fill(0, go / 4, go / 4 + count * 4);
   const list = room.take(q.length * 4);
   new Int32Array(room.memory.buffer, list, q.length).set(q);
-  const gs = growths(top);
+  // (Told all its steps, or how far to go. It may go one step past now: what stands between the two is seen to move, `web-near.ts`.)
+  const gs = typeof top === 'number' ? [...growths(top), ...(ahead > top ? [ahead] : [])] : top;
+  const past = ahead > 0 && ahead === gs[gs.length - 1];
+  let here: Float32Array | null = begun === null ? null : begun.on;
   // The ripples: every tile a dot's own spacing can hold.
-  for (let k = 0; k === 0 || TILE.cell(k) > d * 0.72; k += 1) {
+  if (begun === null) for (let k = 0; k === 0 || TILE.cell(k) > d * 0.72; k += 1) {
     const { slope, tile } = tileAt(law, k);
     const m = room.mark();
     const it = put(room, slope);
     run.ripple(it, ...tile.dim, list, parents, r, d / tile.cell, (0.5 * d) / tile.cell, go, law.amp);
     room.back(m);
   }
-  {
+  if (begun !== null) {
+    F().set(begun.on, at / 4);
+    if (begun.go !== null) F().set(begun.go, go / 4);
+  } else {
     const f = F();
     for (let i = 0, o = 0; i < parents; i += 1) for (let z = 0; z < r; z += 1) for (let y = 0; y < r; y += 1) for (let x = 0; x < r; x += 1, o += 4) {
       const s = [q[i * 3] * r + x, q[i * 3 + 1] * r + y, q[i * 3 + 2] * r + z];
@@ -202,8 +208,8 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
   const beyond = room.take(32);
   const wider = above === null ? 0 : room.take(above.dim[0] * above.dim[1] * above.dim[2] * 16);
   const hold = room.take(64 * 4);
-  const low: Low[] = [];
-  for (let s = 1; s < gs.length; s += 1) {
+  const low: Low[] = begun === null ? [] : [...begun.low];
+  for (let s = begun === null ? 1 : begun.steps + 1; s < gs.length; s += 1) {
     const [g, to] = [gs[s - 1], gs[s]];
     const mid = Math.sqrt(g * to);
     const keep = (g / to) * Math.sqrt(g / to);
@@ -271,14 +277,17 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
       run.meets(mesh, at, go, count, flow2, hold, FALL.from, FALL.full, Math.exp(-FALL.cool * over));
     }
     run.drift(at, go, count, to - mid);
+    if (past && s === gs.length - 2) here = F().slice(at / 4, at / 4 + count * 4);
   }
-  const dots = F().slice(at / 4, at / 4 + count * 4);
+  const on = F().slice(at / 4, at / 4 + count * 4);
+  const dots = here ?? on;
+  const moves = past ? F().slice(go / 4, go / 4 + count * 4) : null;
   room.back(mark);
-  return { d, r, q, count, middle, dots, low, dim, above: above === null ? null : true, beside: null, ms: performance.now() - t0 };
+  return { d, r, q, count, middle, dots, on, go: moves, steps: gs.length - 1, low, dim, sure, above: above === null ? null : true, beside: null, ms: performance.now() - t0 };
 }
 
 /** The whole block, coarse: `n` dots along it. */
-export function wholeRun(law: Law, top: number, n = 256, dim: Dim = [256, 128, 128]): Run {
+export function wholeRun(law: Law, top: number | readonly number[], n = 256, dim: Dim = [256, 128, 128], ahead = 0): Run {
   const p = n / 2;
   const q = new Int32Array(p * (p / 2) * (p / 2) * 3);
   for (let z = 0, i = 0; z < p / 2; z += 1) for (let y = 0; y < p / 2; y += 1) for (let x = 0; x < p; x += 1, i += 3) {
@@ -286,7 +295,7 @@ export function wholeRun(law: Law, top: number, n = 256, dim: Dim = [256, 128, 1
     q[i + 1] = y;
     q[i + 2] = z - p / 4;
   }
-  return fall(law, { q, d: W / n, r: 2, middle: [W / 2, H / 2, 0], dim, sure: 0 }, null, top);
+  return fall(law, { q, d: W / n, r: 2, middle: [W / 2, H / 2, 0], dim, sure: 0 }, null, top, true, ahead);
 }
 const BLOCK = [W, H, D];
 /** The dots of a run that end within `ball` of a place, and those beside them, as the parents of a finer run (whole numbers on the run's own lattice of dots; unrolled about the place). */
@@ -352,8 +361,10 @@ export function besideOf(q: Int32Array): Int32Array {
   return out;
 }
 /** One step nearer: what ends within `ball` of the place, dealt out again as finely as `budget` dots allow. */
-export function nearer(law: Law, above: Run, place: V3, ball: number, top: number, budget: number, dim: Dim, onward = true): Run {
+export function nearer(law: Law, above: Run, place: V3, ball: number, top: number | readonly number[], budget: number, dim: Dim, onward = true, ahead = 0): Run {
   const { q, sure } = endsIn(above, place, ball);
   const r = Math.max(1, Math.min(16, Math.round(Math.cbrt(budget / (q.length / 3)))));
-  return fall(law, { q, d: above.d / r, r, middle: place, dim, sure }, above, top, onward);
+  return fall(law, { q, d: above.d / r, r, middle: place, dim, sure }, above, top, onward, ahead);
 }
+/** The same run a step further, `gs`: all its steps with the new last one. Its dots go on as they were going: so where one piece ends the next begins, to the last digit. */
+export const further = (law: Law, run: Run, above: Run | null, gs: readonly number[], onward = true): Run => fall(law, { q: run.q, d: run.d, r: run.r, middle: run.middle, dim: run.dim, sure: run.sure }, above, gs, onward, gs[gs.length - 1], run);
