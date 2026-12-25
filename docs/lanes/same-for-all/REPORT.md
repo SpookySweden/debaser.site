@@ -52,6 +52,6 @@ planted fault is seen red. At 600 x 323, on commit 335273674, before the last sm
 | 60 min | 44:00 | - | 0 of 16,361 | 0 of 16,361 | 0 of 16,361 | 0 of 16,361 | 0 of 16,361 | 0 of 16,361 |
 
 **Older checks.** Green: darkmatter, no-hitch, one-story, survey, world-clock, black-ending, opening-inside, opening-motion, glow, hearth-ways, galaxy-map, mark-live, map-grows, marks-web, pair-map, light-way, gentle-map, gentle-block, no-bars-2, nopop,
-one-life, home-off, seeing, clay, streaks, click-in, red-glow, crashes, sparkle, way-out, near-ways, unlit, wisps, purse, suns-live; `cyclical-` spread, home-show, websky. (Not all on the very last commit: those touched by the last mends were run again.)
+one-life, home-off, seeing, clay, streaks, click-in, red-glow, crashes, sparkle, way-out, near-ways, unlit, wisps, purse, suns-live, rolls (it tries eight galaxies for a ground, not four: which sun one comes out at is chance), ground-words, inside-storm, stretch, cloud-stays; `cyclical-` spread, home-show, websky. (Not all on the very last commit: those touched by the last mends were run again.)
 Red here and on `main` alike: `cyclical-dive` (its 12 ms limit, on this machine), `starfieldplus-descent` (a pinned print), `slide` part 4 and `afterglow` part 5 (a kernel against what this machine's compiler makes of it), `nebula-live` (time limits).
-No answer: `ground-words` (failed once under load, its parts pass alone, one never finished)##. Types, lint and tokens are clean.
+Types, lint and tokens are clean.
