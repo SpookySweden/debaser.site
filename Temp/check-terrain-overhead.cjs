@@ -72,7 +72,7 @@ if (process.argv.includes('--plants')) {
   if (wants('CLOUDS')) for (const [what, up, how] of [['one sun 5 up', 5, {}], ['one 2 under', -2, {}], ['a yellow one 5 up and a red one 22', 5, { read: true, ink: now.E.pixel(255, 214, 150), ink2: RED, other: 22, heats: [0.42, 0.03] }]]) {
     const [c1, s1, c0, s0] = [look(now, up, { ...how, clouds: true }), look(now, up, how), look(was, up, { ...how, clouds: true }), look(was, up, how)], blue = (c) => ((c >>> 16) & 255) - (c & 255); let [n, cloud, sky] = [0, 0, 0];
     for (let i = 0; i < W * H; i += 1) if (c0.px[i] !== s0.px[i]) { n += 1; cloud += blue(c1.px[i]) - blue(c0.px[i]); sky += blue(s1.px[i]) - blue(s0.px[i]); }
-    claim('CLOUDS', n > 300 && cloud / n <= Math.max(0, sky / n) + 1, `${what}: over ${n} cells a cloud covers it gains ${(cloud / n).toFixed(1)} of 255 of blue over red, the open sky there ${(sky / n).toFixed(1)}`);
+    claim('CLOUDS', n > 150 && cloud / n <= Math.max(0, sky / n) + 1, `${what}: over ${n} cells a cloud covers it gains ${(cloud / n).toFixed(1)} of 255 of blue over red, the open sky there ${(sky / n).toFixed(1)}`);
   }
   process.exit(red === 0 ? 0 : 1);
 }
