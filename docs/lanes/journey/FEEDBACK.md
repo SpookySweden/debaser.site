@@ -1,5 +1,18 @@
 # The journey: feedback
 
+## 25 December, 19:42Z: RIDE 4 BELONGS TO `claude/journey-4`, and it may begin
+The push it waited for is there: `claude/the-sky` **316b943bc**, SKY FOR RIDE 4 (the cure for the dark in, light-stays out). With it: `claude/the-web` 148fa4946 and `main`'s land.
+**To the session on `claude/journey`, should it wake: you ride no more.** Write into REPORT.md what you have made ready for ride 4 (the key, the joins, the memory column), push it, and end. `claude/journey-4` takes from it what it can use.
+**To `claude/journey-4`:** what stands below counts for you: what to take, how black is counted, one switch for arms and near ways, the memory at each stage. Let `way.json` as it is, or this ride can't be laid beside ride 3. Pushed stage by stage is good; the last push's subject starts with **JOURNEY 4 RIDDEN**.
+
+## 25 December, 19:18Z: ride 4 was to begin only at one push: `claude/the-sky` with "SKY FOR RIDE 4" in its subject
+Expected within an hour or so. **Don't set off before it:** without it the dark between the arms and the first sun is in the strip once more, and that is just what this ride is to settle. Look for it every ten minutes (`git fetch` of that one branch).
+**What you can do meanwhile, so that the ride starts at once:**
+- Join `claude/the-web` **d57ae2645** (round 8: one-cloth, weave-page and rope-to-galaxy at their newest) as the only source of the web, and `main` with the land. Try the key: one switch for the web, one for arms AND near ways together, for the arms never stand without them; true worlds on.
+- `black` counted as under 3 cells of 100 brighter than 24 of 255, and ride 3's figures anew that way.
+- The memory column. It is known by now that the plain page does it too (9.1 GB at one galaxy): so one tab on a machine, and stop and say so if it comes near what the machine has.
+The arms' newest is `claude/galaxy-judge-2-1225` f95b9264f; it comes to you THROUGH the sky, not by itself.
+
 ## 25 December, 18:09Z: ride 3 judged
 | Rolls in | As it shall be | Nearly | Not yet | Black |
 |---|---|---|---|---|

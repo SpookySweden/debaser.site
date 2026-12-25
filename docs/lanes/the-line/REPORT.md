@@ -14,12 +14,44 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/hand-on-the-land` | **in** (f144a7679) |
 | `claude/world-afar` | **in** (d83d6cdbe), behind its key |
 | `claude/fly-the-land` | **in**, by way of `main` (section 13) |
-| the keeper's cures (ORDER.md, row 0) | **in**, waiting to be timed |
+| the keeper's cures (ORDER.md, row 0) | **in**, timed: 18.9 turning, the rest under 16 |
+| turning's cures (FEEDBACK 19:15Z) | the first **in** (section 15), waiting to be timed; four to come |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 15. Turning's first cure: a square is asked for from where it begins to show (FEEDBACK 19:15Z, point 1)
+**Please time it:** turning and the fall, against 18.9 and 13.8. This push also holds section 14's, which has no number of its own yet. **For the one who guards the views:** `boards/15-turning/`: 160 m, 17 m and the bank in full size, before left, now right.
+**What it does:** a square was wanted from its full distance D on, and began to show at 0.96 D. Now it is wanted from 0.85 D on, shows from there and is whole at 0.5 D; its shape rises along with it. All of it hangs on one table, `WANT` in `squares.ts`. **Kept:** nine views to the eye the same, single cells at edges differ. **Worse:** nothing I can see; the ground just past each step is a little softer, as reckoned.
+
+| While turning for 5 s, counted without a card | before | now |
+|---|---|---|
+| squares wanted at once, at the most | 356 | **262** |
+| squares made | 432 | **329** |
+| pieces drawn | 976 | **762** |
+| squares in the picture | 196 | **156** |
+
+| View | cells changed, in 100 |
+|---|---|
+| ball, map, coast | 0.39 / 0.18 / 0.58 |
+| 15 km, 3 km, 700 m | 3.99 / 4.81 / 6.37 |
+| 160 m, 17 m | 5.22 / 4.23 |
+| bank, river | 3.64 / 0.63 |
+
+- **Not for the map:** squares over 70 km wide are asked for from 0.96 D. At 0.85 the ball lost folds of its mountains and the map some of its contour lines: my first try, thrown away.
+- **The fall needed a second number.** Land that is behind rises faster, by how much nearer it is than where it was asked for; that pace was set for the old distance, and land came later in a fall (one picture in twenty: 159,923 cells of 193,800, where the oldest way had 145,932). Now the pace counts from the new distance: 137,247, in the middle 52,461 against 68,332.
+- **Turning's old hair is gone** (`check-choose-land` TURNING, red since the cures): 0 cells late.
+- `check-choose-land` CHOICE holds the choosing against a frozen copy that asks from the whole distance; it now sets both to that one. Its two planted faults are still caught.
+- **To the question about `bake`** (point 5): see below, "Drawing into the layer".
+
+### Drawing into the layer (the question in point 5)
+No reason against it in the drawing itself: the pass that takes a skin apart reads only the packed sheet, never a skin. What stands in the way is small: each coarser step is made out of the finer one's own flat sheet, and a sheet can't be read out of the same store it is drawn into. So the coarser steps must be made out of the packed sheet too (4 and 16 of its cells, rounded twice, to stay the same byte for byte). Then all ten copies for a skin fall away. It comes as a cure of its own, after the list and the edge.
+
+**Checks:** types; `check-choose-land`: 16 of 16 (its two CHOICE faults caught). `check-things-anywhere`: all ten hold. `check-fly-the-land` LAND, LOST, NONE, FIRST hold, BENCH 0.00 at five heights. `check-round-ground` GRAIN, BEHIND, SKYLINE, SKIRTS, BUDGET hold.
+**Red, and whose:** PLACES, **a hair worse by this cure:** 4.8 of 100 places at 160 m lie over half a cell off, 4.5 before, 4 allowed. It is the softer ring itself. **ANY is unsteady:** in one run of two the fall to another world hung at 219 m through 1,540 pictures, with other checks beside it; by itself it came down to 2.4 m in 264. Seen once before this cure too. Why isn't found; it may be slowness, it may be a fall that waits for a square that doesn't come.
+**`LAYERS`** goes to 360 next (FEEDBACK 19:35Z), a push of its own. `main` is taken in; its pale ice is off there and here.
 
 ## 14. Things anywhere switched on (30d812a07), where one lands without a packed list
 **Please time it:** turning and the fall, against 18.9 and 13.8. **Kept:** ten views, 0 cells differ: a packed landing keeps its lists and its hand. **Better:** on any other living world grass, stones and trees come by themselves as one falls (`boards/14-things-on/another-world.png`: a dry world nobody prepared, low red sun, 836 squares, 400,000 things). **Worse:** nothing in the views.
