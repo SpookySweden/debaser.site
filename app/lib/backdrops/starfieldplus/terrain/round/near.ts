@@ -15,7 +15,7 @@ export type Things = { at: Three; parts: Part[]; body: ArrayBuffer; water?: { bo
 /** The valley's third rung, the middle one, at `fine` 1 (`Temp/valley/page/page.cjs`, RUNGS); its first is near 2, its last near 0.4. */
 const RUNG = { ball: 9, stones: 260_000, full: 9, last: 150, blades: 0.62, leaf: 6 };
 export const NEAR_BUDGET = { faces: 1_600_000, shade: 500_000 };
-const SHADE = 1024, WIDE = 38, EVERY = 8;
+const SHADE = 1024, WIDE = 38, DEEP = 160, EVERY = 8;
 const NAMES = { stone: 'stones', pebble: 'pebbles', blade: 'blades', wood: 'wood', leaf: 'leaves' } as const;
 /** How many of a tuft's blades are drawn, by how near its square is. */
 const bladesOf = (band: number, fine: number): number => Math.min(1, (band === 0 ? 1 : band === 1 ? 0.62 : 0.4) * RUNG.blades * Math.min(1.6, fine));
@@ -47,7 +47,7 @@ export class Near {
   /** Which of the things will be seen (`call-up.ts`). */
   readonly call: CallUp;
   private readonly rung: Rung = { full: 0, last: 0, leaf: 0, ball: RUNG.ball };
-  private readonly sight: Sight = { ex: 0, ey: 0, ez: 0, px: 1, fine: 1, planes: new Float64Array(12), sun: { middle: this.sun.middle, su: this.sun.su, sv: this.sun.sv, wide: WIDE } };
+  private readonly sight: Sight = { ex: 0, ey: 0, ez: 0, px: 1, fine: 1, planes: new Float64Array(12), sun: { middle: this.sun.middle, su: this.sun.su, sv: this.sun.sv, to: this.sun.to, wide: WIDE, deep: DEEP } };
   constructor(readonly things: Things) {
     const q = things.at, l = Math.hypot(q[0], q[2]), e: Three = [q[2] / l, 0, -q[0] / l];
     this.parts = things.parts.map((p) => ({ ...p })); this.call = new CallUp(things.cut ?? cutTiles(things), this.parts);
@@ -155,13 +155,15 @@ export class Near {
     gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null);
   }
 
-  /** WHAT THROWS A SHADOW into the sun's square, as parts: by where the square lies and how far off they are, never by the picture. (Which stones belong in it is still open; this is the one place that says so.) */
+  /**
+   * WHAT THROWS A SHADOW into the sun's square, as parts: all there are that can be told from here, wherever they stand, for with a low sun what stands far off throws its shadow to one's feet; the tiles say which of them touch the square
+   * (`call-up.ts`). Only squares without a stone over 0.15 m stay out: their shadows would be as many things again. It is never asked where one looks.
+   */
   private throwers(E: Three, px: number): Lots {
-    const out = this.shadeLots, m = this.sun.middle, box = WIDE * 1.3; this.pick(E, true, px, Math.min(1, this.fine), out); let n = 0;
+    const out = this.shadeLots; this.pick(E, true, px, Math.min(1, this.fine), out); let n = 0;
     for (let k = 0; k < out.n; k += 1) {
-      const l = out.all[k], p = l.part, x = Math.max(p.x - m[0], 0, m[0] - p.x - p.size), y = Math.max(p.y - m[1], 0, m[1] - p.y - p.size), tree = p.what === 'wood' || p.what === 'leaf';
-      if (x * x + y * y >= box * box * (tree ? 2.2 : 1) || (p.what === 'stone' && (p.most as number) <= 0.15) || (p.what === 'tuft' && l.far >= 26)) continue;
-      if (p.what === 'tuft') { l.thin = true; l.blades = Math.min(l.blades, 0.4); } else if (p.what === 'leaf') l.mesh = 1; else if (p.what === 'stone') l.mesh = Math.min(l.mesh, 2);
+      const l = out.all[k], what = l.part.what; if (what === 'stone' && (l.part.most as number) <= 0.15) continue;
+      if (what === 'tuft') { l.thin = true; l.blades = Math.min(l.blades, 0.4); } else if (what === 'leaf') l.mesh = 1; else if (what === 'stone') l.mesh = Math.min(l.mesh, 2);
       out.all[k] = out.all[n]; out.all[n] = l; n += 1;
     }
     out.n = n; return out;
@@ -181,7 +183,7 @@ export class Near {
     const feet: Three = [E[0] + A[0] * WIDE * 0.45, E[1] + A[1] * WIDE * 0.45, Math.max(this.parts[0]?.lo ?? 0, E[2] - 40)], step = (2 * WIDE) / SHADE * 32, snap = (v: number): number => Math.floor(v / step) * step, abc = [snap(dot(feet, S.su)), snap(dot(feet, S.sv)), snap(dot(feet, S.to))], name = `${abc}|${to.map((v) => v.toFixed(3))}`;
     if (!this.shadows || E[2] - (this.parts[0]?.lo ?? 0) > 400) { S.one = 0; return true; }
     if (name !== this.shadeAt && this.frame - this.drawnAt >= EVERY) {
-      this.shadeAt = name; this.drawnAt = this.frame; S.middle = [0, 1, 2].map((k) => abc[0] * S.su[k] + abc[1] * S.sv[k] + abc[2] * S.to[k]) as Three; S.one = 1 / WIDE; const near = this.throwers(E, px); s.sun.middle = S.middle; s.sun.su = S.su; s.sun.sv = S.sv;
+      this.shadeAt = name; this.drawnAt = this.frame; S.middle = [0, 1, 2].map((k) => abc[0] * S.su[k] + abc[1] * S.sv[k] + abc[2] * S.to[k]) as Three; S.one = 1 / WIDE; const near = this.throwers(E, px); s.sun.middle = S.middle; s.sun.su = S.su; s.sun.sv = S.sv; s.sun.to = S.to;
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); gl.viewport(0, 0, SHADE, SHADE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); this.call.list(s, g, near.all, near.n, true); this.go(gl, eye, look, 1); this.told.drewShade = true;
     }
     return true;

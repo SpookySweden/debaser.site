@@ -93,9 +93,9 @@ export function cutTiles(things: Pick<Things, 'parts' | 'body'>): Cut {
 export type Lot = { part: Part; at: number; far: number; n: number; mesh: number; thin: boolean; blades: number; band: number };
 /**
  * Where one looks from, all in the frame of the place (east, north, up): the eye, cells to a radian, how much is told, and the four sides of the picture as planes through the eye, twelve numbers, looked at a little wider than the picture is
- * (`margin`). And the sun's square: its middle, its two ways, half its width.
+ * (`margin`). And the sun's square: its middle, its two ways and the way to the sun, half its width, and how far toward the sun and away from it a shadow is thrown at all.
  */
-export type Sight = { ex: number; ey: number; ez: number; px: number; fine: number; planes: Float64Array; sun: { middle: readonly number[]; su: readonly number[]; sv: readonly number[]; wide: number } };
+export type Sight = { ex: number; ey: number; ez: number; px: number; fine: number; planes: Float64Array; sun: { middle: readonly number[]; su: readonly number[]; sv: readonly number[]; to: readonly number[]; wide: number; deep: number } };
 /** How many cells beyond the picture's edge a thing may stand and still reach into it: far off, twigs and blades are kept a share of a cell wide, and the leaves that are left grow by those that went. */
 export const margin = (leaf: number): number => 1 + 1.05 * Math.sqrt(leaf);
 /** The valley's third rung (`near.ts`, RUNG) as the list needs it: how far tufts stand full and at the most, a leaf's size in cells, and how large a stone has its full shape. */
@@ -124,7 +124,7 @@ export class CallUp {
 
   /** THE LIST for one picture, or (`light`) for the sun's square, out of the first `lotsN` parts that near.ts has found. How many things it holds. */
   list(s: Sight, rung: Rung, lots: readonly Lot[], lotsN: number, light: boolean): number {
-    const { box, reach: R, rows: F, from, big, first } = this.cut, { ex, ey, ez, px, fine, planes: P } = s, { middle: m, su, sv, wide } = s.sun, tell = Math.min(1.5, fine), { full, last, ball } = rung, leaf = light ? Math.max(6, rung.leaf) : rung.leaf, leafReach = Math.sqrt((0.0225 * 1.3) / leaf) * px, swap = Math.sqrt((0.0225 * 1.3 * 16) / rung.leaf) * px;
+    const { box, reach: R, rows: F, from, big, first } = this.cut, { ex, ey, ez, px, fine, planes: P } = s, { middle: m, su, sv, to, wide, deep } = s.sun, tell = Math.min(1.5, fine), { full, last, ball } = rung, leaf = light ? Math.max(6, rung.leaf) : rung.leaf, leafReach = Math.sqrt((0.0225 * 1.3) / leaf) * px, swap = Math.sqrt((0.0225 * 1.3 * 16) / rung.leaf) * px;
     const p0 = P[0], p1 = P[1], p2 = P[2], p3 = P[3], p4 = P[4], p5 = P[5], p6 = P[6], p7 = P[7], p8 = P[8], p9 = P[9], p10 = P[10], p11 = P[11]; let looked = 0; this.runs = 0; this.count.fill(0);
     for (let q = 0; q < lotsN; q += 1) {
       const l = lots[q], w = l.part.what, thin = l.part.thin === 1; let slot = -1, balls = -1, least = 0;
@@ -139,12 +139,12 @@ export class CallUp {
         const nx = x0 > 0 ? x0 : x1 < 0 ? -x1 : 0, ny = y0 > 0 ? y0 : y1 < 0 ? -y1 : 0, nz = z0 > 0 ? z0 : z1 < 0 ? -z1 : 0, flat2 = nx * nx + ny * ny, far = Math.sqrt(flat2 + nz * nz);
         if (light) {
           const hx = (x1 - x0) / 2, hy = (y1 - y0) / 2, hz = (z1 - z0) / 2, mx = x0 + hx + ex - m[0], my = y0 + hy + ey - m[1], mz = z0 + hz + ez - m[2], more = wide + (w === 'leaf' ? (1.05 * Math.sqrt(leaf) * (far + 2 * (hx + hy + hz))) / px : 0.1);
-          if (Math.abs(mx * su[0] + my * su[1] + mz * su[2]) > more + hx * Math.abs(su[0]) + hy * Math.abs(su[1]) + hz * Math.abs(su[2]) || Math.abs(mx * sv[0] + my * sv[1] + mz * sv[2]) > more + hx * Math.abs(sv[0]) + hy * Math.abs(sv[1]) + hz * Math.abs(sv[2])) continue;
+          if (Math.abs(mx * su[0] + my * su[1] + mz * su[2]) > more + hx * Math.abs(su[0]) + hy * Math.abs(su[1]) + hz * Math.abs(su[2]) || Math.abs(mx * sv[0] + my * sv[1] + mz * sv[2]) > more + hx * Math.abs(sv[0]) + hy * Math.abs(sv[1]) + hz * Math.abs(sv[2]) || Math.abs(mx * to[0] + my * to[1] + mz * to[2]) > deep + 1 + hx * Math.abs(to[0]) + hy * Math.abs(to[1]) + hz * Math.abs(to[2])) continue;
         } else {
           if ((p0 > 0 ? x1 : x0) * p0 + (p1 > 0 ? y1 : y0) * p1 + (p2 > 0 ? z1 : z0) * p2 < 0 || (p3 > 0 ? x1 : x0) * p3 + (p4 > 0 ? y1 : y0) * p4 + (p5 > 0 ? z1 : z0) * p5 < 0 || (p6 > 0 ? x1 : x0) * p6 + (p7 > 0 ? y1 : y0) * p7 + (p8 > 0 ? z1 : z0) * p8 < 0 || (p9 > 0 ? x1 : x0) * p9 + (p10 > 0 ? y1 : y0) * p10 + (p11 > 0 ? z1 : z0) * p11 < 0) continue;
-          // (Trees have two lists, one for near by and one for far off: each thing is drawn out of one of them.)
-          if (slot >= WOOD && (thin ? wide2 < swap * swap : flat2 > swap * swap)) continue;
         }
+        // (Trees have two lists, one for near by and one for far off: each piece is drawn out of one of them.)
+        if (slot >= WOOD && (thin ? wide2 < swap * swap : flat2 > swap * swap)) continue;
         let need: number;
         if (w === 'stone') need = (far > 0.3 ? far : 0.3) / (px * tell);
         else if (w === 'tuft') { let k = (last - far) / (last * 0.33); if (k <= 0) continue; if (k > 1) k = 1; need = (far > full ? far / full : 1) / Math.sqrt(k * k * (3 - 2 * k)); }
