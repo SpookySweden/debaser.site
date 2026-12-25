@@ -1,7 +1,7 @@
 # THE LAND'S BOARD: report
 
 ## What isn't right
-1. **Round 4, the newest (the land's record as its lane calls it ready), is worth having, and by the rule it waits: six of ten views better, one worse:** from 3 km the gorge has lost its lit rock face. (Round 2, the same lane an hour earlier, had lost the wall altogether.)
+1. **Round 4, the newest (the land's record as its lane calls it ready), is worth having: six of ten views better, one worse:** from 3 km the gorge has lost its lit rock face. By the rule that would make it wait; by the coordinator's word it goes in next all the same, and that view is drawn anew by another lane (`docs/lanes/the-line/REPORT.md`).
 2. **Round 1 made one view worse, the river close by** (row 10), and rounds 2 to 4 don't mend it. (I had called the valley worse as well; the one who guards the bars says better, and why: 12:25Z in `FEEDBACK.md`. The board follows that word.)
 3. **Nothing in any round comes near the bar in views 4 to 6:** no mountain higher than the eye, no hard shade, no range beyond.
 4. **Milliseconds are by software, on four shared cores:** good for telling twice as dear from as dear, for nothing finer. The river took 351 and then 251 for all but the same picture. A card says something else.
@@ -10,7 +10,11 @@
 7. **The film shows near things coming in as they do at 15 pictures a second;** they need some fifty pictures, so they lag behind more than at 60. The ten views wait until all is there.
 8. Row 11 (the town, last hour) isn't there: the line can't draw land without a prepared landing yet.
 
-**What there is:** `boards/0-1/`, `1-2/`, `1-3/` and `1-4/`, each with the board in two pictures, the fall side by side (`fall.mp4`, twenty seconds) and `numbers.json`; `stills/<round>/` with the ten views in their own size.
+**What there is:** `boards/0-1/`, `1-2/`, `1-3/` and `1-4/`, each with the board in two pictures, the fall side by side (`fall.mp4`, twenty seconds) and `numbers.json`; `stills/<commit>/` with the ten views in their own size.
+
+## Round 5: the ground line as of f19615870 (choosing the land and the dig joined, with `main`)
+**Kept: all ten views, to the last bit,** with the land grown afresh from nothing. The push named no view, and the check holds. (So no board: it would show each picture twice. Not timed.) It is the first push the check has judged, and it did what it is for: the line's own word "the same to the cell" is true.
+The line draws boards of its own by now (`docs/lanes/the-line/boards/`, the calm meadow is the next one); I haven't judged those.
 
 ## Round 4: round 1 with the land's record READY (989818ace), joined on this machine only: `boards/1-4/`
 Held against round 1, for that is where the line stands. **The verdicts are round 3's, row by row** (the table below): from 160 m down the pictures are the same to the last cell, and at 3 km and 700 m all but the same. What is new against round 3:
@@ -25,14 +29,14 @@ Held against round 1, for that is where the line stands. The join script took th
 |---|---|---|---|
 | 1 to 3 | **better** | as in round 2 below | as in round 2 below |
 | 4 Country, 15 km | **better** | woods follow the streams: a reason one can see. Lost: the great near wood, its rest is shreds | nothing stands up, no hard shade, no range beyond |
-| 5 From 3 km | **worse** | the gorge is found at a glance by its wood; but its lit rock face is a flat dark green now, and one wall lit, one dark was its form. A close call | rock must come through on the lit side |
+| 5 From 3 km | **worse** | the gorge is found at a glance by its wood; but its lit rock face is a flat dark green now, and one wall lit, one dark was its form. | rock must come through on the lit side |
 | 6 Mountains, 700 m | **better** | three clear pieces: pale meadow, dark wooded gorge, river | nothing is higher than the eye |
 | 7 Valley, 160 m | **better** | wood and meadow have edges, and lie by reason; the wall lost most of its rock | no great shadow, no scree; the wood is a dark flat ground with too few trees on it |
 | 8 From 17 m | same | won: a wood to look into. Lost: the hill's rock; many trees are leaves without a trunk | (no bar) grass a stretched smear |
 | 9 Bank | same | grass as full as before, more trees and their shade; the hill lost its rock and is one green | no sand band, a green hill where the bar's is warm |
 | 10 River, close by | same | a tree's shadow on the water | the stones in the shade still flat |
 
-**One mend and it can go in, by the rule "one worse and the push waits":** rock on the lit side of the gorge, from 3 km down to 17 m. It would help rows 5 to 9 at once.
+**One mend and it goes in** (said at 13:24Z by the one who guards the bars, whose word is the same in every row): rock where the ground is steeper than some 0.6, on the lit side as on the dark one. It lifts rows 5 to 9 at once.
 **To keep an eye on:** an hour earlier (8bd202ba7) four times as many pieces of tree stood round the landing, and the bank's grass went thin: when a picture passes its budget of faces, `near.ts` makes everything coarser alike, the grass at one's feet too. Thinning the trees cured it here. In a real wood it will come back: the grass at one's feet needs a share that trees can't take.
 
 **For the record lane, on its red claim DOOR** ("one picture drawn twice from 1.7 m differs"): I met the same in round 1, without the record. Near things come in over some fifty pictures. Draw until nothing changes, then compare; so drawn, two pictures here are the same to the last cell.
@@ -54,7 +58,7 @@ Held against round 1, for that is where the line stands. The join script took th
 | 10 River, close by | same | a tree's shadow on the water: good | one even depth, no white, no sand; the stones in the shade still flat |
 
 ### What clashes, for the ground lane
-`python3 Temp/land-board/join-record.py <checkout>` does all of it once the merge has been begun; it was tried on a fresh checkout and stops loudly if either side has moved.
+`python3 Temp/land-board/join-record.py <checkout>` does all of it once the merge has been begun; it was tried on a fresh checkout of 536a31b24, with four states of the record. **The line has moved since (f19615870), and there the script stops, loudly:** `squares.ts` clashes now too. What goes where, below, still says what each side means.
 1. **`round/words.ts`, `landF`'s first line:** keep the line's side (the shadows' words, `vHow` of three, the square looked up); add `uK`, `uCut` and `uKinds[5]`.
 2. **`round/words.ts`, the start of `landF`'s look at the ground:** the record's four lines (which skin a cell reads, its kind, its river's cut), THEN the line's grain with its `uGrain`. The record still has the grain without it.
 3. **`round/words.ts`, `PROGRAMS`:** both, `cast` and `cut`.
@@ -116,6 +120,7 @@ The two joins that were worst, 944 to 367 m and 367 to 143 m, went from 78 and 6
 ## How the board is made
 `node Temp/land-board/board.cjs <branch or commit> --against <commit>`: takes both states out of git into a folder of its own and draws them with their own code.
 - **The ten stands** (`Temp/land-board/views.cjs`): the world, the landing, the hour and the way down of `Temp/round-ground/fall.cjs`. The coast is in sight from 160 km on the same way (a river's mouth), so no other stand was needed. The river close by is the bank's own spot, the head turned 35 degrees to the left and 26 down. Never to be changed, but for once: the bank was moved two metres on along the river on 25 December, for a tree of round 2 stood in front of the bend (asked at 12:41Z). All rounds' stills of it were drawn anew; its milliseconds and the films are from the old spot in rounds 0 to 2.
+- **The bars** are chosen in `Temp/land-board/sheet.cjs`, a list a row. Rows 5 and 6 hold panels of `aim-mountains.png` too (asked at 13:24Z).
 - **`--quick`** the views and the board only. **`--words`** the verdicts, a small file as in `Temp/land-board/words/`. A round is drawn once, land that is the same is grown once (`LAND_BOARD_KEPT` says where).
 - **A push names what it changes** with a line `Views: map, coast` in a commit's words (or `--named`). A view that changed by more than 5 cells in 10,000 without being named: the board ends with an error.
 - **`node Temp/land-board/check.cjs <round>`** is the check's own proof: one round drawn twice is the same to the last cell; planted, a patch of 30 by 12 cells, a wrong name, a blur: all seen. It failed the first time, rightly: near things take some fifty pictures to come in, and my first board had round 1 half arrived. Each view now has a stage of its own and is drawn until nothing changes.
