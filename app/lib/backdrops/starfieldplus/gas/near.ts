@@ -148,7 +148,7 @@ export function lookAlong(shown: Readonly<Ring>, c: number, t: number, ahead: nu
 }
 const TAU = Math.PI * 2;
 
-let cells = new Uint8Array(0), cx0 = 0, cy0 = 0, scale = 1, windowed = false, mapW = 1, mapH = 1;
+let cells: Uint8Array = new Uint8Array(0), cx0 = 0, cy0 = 0, scale = 1, windowed = false, mapW = 1, mapH = 1;
 function read(x: number, y: number): number {
   const xi = Math.floor((x + 0.5) * scale), yi = Math.floor((y + 0.5) * scale);
   if (windowed) {
@@ -271,6 +271,19 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
       ce += Math.cos(a) * r * 0.16; cn += Math.sin(a) * r * 0.16;
     }
   });
+  // A great storm's wall: where the grown air turns hard against the ball's turning a front stands, heap on heap, twice as high as any tower, and seen from farther than all else.
+  const { cells: map, w: mw, h: mh } = skin.air;
+  yield* grid(1.3, WALL_SEEN, 401, (x, y, e, n, i, j) => {
+    const xi = Math.floor(x) & (mw - 1), yi = Math.max(0, Math.min(mh - 1, Math.floor(y))), storm = map[(yi * mw + xi) * 4 + 2];
+    const rim = 1 - Math.abs(storm - 168) / 20;
+    if (rim <= 0) return;
+    const dust = map[(yi * mw + xi) * 4 + 1], top = 0.25 + 1.35 * rim;
+    for (let z = -0.5, k = 0; z < top; k += 1) {
+      const r = 0.85 - 0.22 * clamp01(z / top) + 0.2 * draw(i, j, 405 + k);
+      put(e + (draw(i, j, 420 + k) - 0.5) * 0.7, n + (draw(i, j, 440 + k) - 0.5) * 0.7, r, z, 0.8, 6, 150 + 70 * clamp01(z / top), dust, 1, draw(i, j, 460 + k));
+      z += r * 0.8;
+    }
+  });
   // Veils: thin high ice the wind has drawn out from the heads, over the gaps.
   yield* grid(2.1, Math.min(ends, 8), 301, (x, y, e, n, i, j) => {
     const o = read(x, y);
@@ -290,6 +303,8 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
     for (let c = a; c <= b; c += 1) { chain[links] = first[c - from]; owner[links] = p; first[c - from] = links; links += 1; }
   }
 }
+/** How far off a storm's wall is seen (in DEEP); then the ball's bend hides it. */
+const WALL_SEEN = 17;
 /** How strong a square's tower must be for one to stand there (its fourth number). */
 export const TOWER_FROM = 40;
 
@@ -338,7 +353,7 @@ function column(at: number): void {
     let far = near[row], p = -1, li = 0.62, tone = 90, dust = 128, kind = 3, z = floorAt;
     if (far < 1e8) {
       p = who[row]; kind = pKind[p];
-      const u = side[row], v = over[row], seed = (pSeed[p] * 60000) | 0, w = Math.sqrt(Math.max(0, 1 - u * u - v * v)), size = kind === 4 || kind === 1 ? 1 : 0.6;
+      const u = side[row], v = over[row], seed = (pSeed[p] * 60000) | 0, w = Math.sqrt(Math.max(0, 1 - u * u - v * v)), size = kind === 4 || kind === 1 || kind === 6 ? 1 : 0.6;
       z = camera + slope * far;
       // Its skin, rough at two sizes finer than itself: each little swelling has its own lit side.
       const a = ((((v * 70 + seed) | 0) & 255) * 256 + (((u * 70 + (seed >> 7)) | 0) & 255)) << 1, b = ((((v * 60 + (seed >> 3)) | 0) & 127) * 128 + (((u * 60 + w * 30 + seed) | 0) & 127)) << 1;
@@ -354,7 +369,7 @@ function column(at: number): void {
       far = slope < -1e-4 ? (floorAt - camera) / slope : 1e9;
       if (!(far > 0) || far * DEEP > NEAR_ENDS * 0.9 || height > DEEP * 3) { step[base + row] = NONE; continue; }
     }
-    const dep = z < 0 ? -z : 0, fog = 1 - less((far / sight) ** 1.3);
+    const dep = z < 0 ? -z : 0, fog = 1 - less(((kind === 6 ? far * 0.45 : far) / sight) ** 1.3);
     const dr = less((dep / look.reach[0]) ** 2), dg = less((dep / look.reach[1]) ** 2), db = less((dep / look.reach[2]) ** 2);
     const i = ((dust >> 4) * 64 + (tone < 0 ? 0 : tone > 252 ? 63 : tone >> 2)) * 3;
     let cr = ink[i], cg = ink[i + 1], cb = ink[i + 2];
@@ -376,7 +391,9 @@ function column(at: number): void {
     low[base + row] = (0xff000000 | (Math.max(kb, blue * k0) << 16) | (Math.max(kg, green * k0) << 8) | Math.max(kr, red * k0)) >>> 0;
     light[base + row] = (0xff000000 | (Math.max(kb, Math.min(255, blue * k1)) << 16) | (Math.max(kg, Math.min(255, green * k1)) << 8) | Math.max(kr, Math.min(255, red * k1))) >>> 0;
     part[base + row] = (q - q0) * 255;
-    step[base + row] = Math.max(0, Math.min(STEPS - 1, Math.round(Math.log((far * DEEP) / FIRST) * PER_STEP)));
+    // (A wall far off counts as nearer than it is, so that no far tops are drawn before it.)
+    step[base + row] = Math.max(0, Math.min(kind === 6 ? WALL_STEP : STEPS - 1, Math.round(Math.log((far * DEEP) / FIRST) * PER_STEP)));
   }
 }
 const PER_STEP = 1 / Math.log(STEP);
+const WALL_STEP = Math.floor(Math.log((DEEP * 3.4) / FIRST) * PER_STEP);

@@ -156,8 +156,8 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   // How much the clouds' height is to be seen: nothing while they are thinner than a fraction of a cell.
   // (Told line by line, below: a cloud `FAR_OFF` away is a few cells high.)
 const over = ease((height / DEEP - 0.12) / 0.3);
-  // (And they come in from under one: none at half that far up.)
-  const FAR_OFF = ((DEEP * 0.36 * focal) / 9) * ease((0.45 * ((DEEP * 0.36 * focal) / 9) - height) / (0.16 * ((DEEP * 0.36 * focal) / 9)));
+  // (And they come in from under one: none from a quarter of that up.)
+  const most = (DEEP * 0.36 * focal) / 9, FAR_OFF = most * ease((0.27 * most - height) / (0.11 * most));
   const relief = FAR_OFF > 0.002 ? 1 : 0;
   const inAir = depthNow(height);
   // The camera's own east, north and up, for the short sums near by.
@@ -180,7 +180,7 @@ const over = ease((height / DEEP - 0.12) / 0.3);
   let struck = false;
   if (relief > 0) {
     // (From over the highest towers nothing near stands higher than this tangent.)
-    const stands = height > DEEP * 1.25 ? (DEEP * 1.25 - height) / FAR_OFF : Infinity;
+    const stands = height > DEEP * 2 ? (DEEP * 2 - height) / (DEEP * 17) : Infinity;
     for (let j = 0; j < lines; j += 1) for (let i = 0; i < cols; i += 1) {
       // Which column of the ring this line looks along, and how high (`near.ts`).
       const g = j * cols + i, sx = x0 + i * step + 0.5, sy = y0 + j * step + 0.5;

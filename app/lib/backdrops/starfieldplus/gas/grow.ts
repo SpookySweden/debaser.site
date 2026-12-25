@@ -283,7 +283,7 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
   const still = new Ball(w, h, 0);
   still.stream(base, psi);
   // (The belts go deep, some 3,000 km on Jupiter: what lies under the thin layer runs the same way and holds them. Without it they fell to pieces in a day.)
-  let deep = psi.slice();
+  let deep: Float32Array = psi.slice();
   for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { const at = j * w + i; q[at] = laid[j] + beta * ball.sin[j] + whirl[at]; }
   // What the wind carries: white ice (high in the zones, whose air rises), brown dust.
   const rises = (y: number): number => {
@@ -305,7 +305,7 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
   let [iceAt, dirtAt] = lie(ball);
   for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { ice[j * w + i] = iceAt[j]; dirt[j * w + i] = dirtAt[j]; }
   let spare = [size(), size(), size()];
-  const zeta = { is: size() };
+  const zeta: { is: Float32Array } = { is: size() };
   const winds = (): void => {
     const z = zeta.is;
     for (let j = 0; j < h; j += 1) { const own = beta * ball.sin[j]; for (let i = 0, at = j * w; i < w; i += 1, at += 1) z[at] = q[at] - own - hold * deep[at]; }
@@ -383,7 +383,7 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
   winds();
   // Finest: the wind stands, and only draws out what it carries.
   const [fu, fv] = [finer(u, w, h), finer(v, w, h)];
-  let [a, b] = [finer(ice, w, h), finer(dirt, w, h)];
+  let [a, b]: Float32Array[] = [finer(ice, w, h), finer(dirt, w, h)];
   // (How much each place's whirl is its own, over its belt's: a storm's mark.)
   for (let j = 0; j < h; j += 1) {
     let mean = 0;
@@ -400,7 +400,7 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
   yield;
   dt = 0.022;
   // And fine threads, new ones all the time: the wind winds them up in its storms and draws them out along its jets.
-  let threads = size(), threads2 = size();
+  let threads: Float32Array = size(), threads2: Float32Array = size();
   const steps = Math.round(TIMES.last / dt);
   for (let n = steps; n > 0; n -= 1) {
     if (n > 1) {
