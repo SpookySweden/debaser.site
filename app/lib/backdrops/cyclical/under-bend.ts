@@ -11,9 +11,9 @@ type V3 = readonly [number, number, number];
 export const BEND = {
   /** Nowhere is cloth drawn or pressed by more than this through all levels together; each level's own share of it. */
   steep: 0.25,
-  share: [0, 0.1, 0.11, 0.11, 0.11, 0.11] as readonly number[],
+  share: [0, 0.09, 0.09, 0.09, 0.09, 0.09] as readonly number[],
   /** And at a level's own edges by no more than this. */
-  edges: 0.11,
+  edges: 0.09,
   /** Looked for in so many rounds: how far off a thread may lie, and how wide the ways are run together, in cells of the depth's own picture (600 to its width). */
   rounds: [[[18, 45], [13, 30], [9, 20], [6, 12], [4, 7]], [[26, 60], [22, 40], [16, 26], [11, 16], [8, 12]]] as readonly (readonly (readonly [number, number])[])[],
   /** The one steered at is brought all the way: what is left over for it goes with a hump about it, so many times as wide as that is long, and no narrower than so many cells. */
