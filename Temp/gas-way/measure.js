@@ -2,6 +2,9 @@
 const $ = (id) => document.getElementById(id), lines = [], put = (t) => { lines.push(t); $('out').value = lines.join('\n'); }, say = (t) => { $('say').textContent = t; }, next = () => new Promise(requestAnimationFrame);
 const asked = new URLSearchParams(location.search), quick = asked.has('quick'), only = asked.get('size');
 const L = window.__new, G = L('starfieldplus/gas/way.ts').GAS_WAY, S = L('starfieldplus/sim.ts'), K = L('knobs.ts'), E = L('engine.ts'), SEE = L('seeing/looking.ts'), HELP = L('starfieldplus/gas/helper.ts'), V = L('starfieldplus/gas/live.ts');
+// (The near clouds' two helper threads, from the page's own code: the text of the script before this one. real.cjs has the same for the other tools.)
+const RINGS = L('starfieldplus/gas/rings.ts'), THREAD = URL.createObjectURL(new Blob([`${$('code').textContent.replaceAll('window.', 'self.')};{const take=self.__new('starfieldplus/gas/ring-hand.ts').ringHand((m)=>self.postMessage(m,m.room===null?[]:[m.room]));self.onmessage=(e)=>take(e.data);}`], { type: 'text/javascript' }));
+RINGS.ringThread.start = () => new Worker(THREAD);
 const at = (a, f) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * f))].toFixed(1).padStart(5) : '    -'; }, three = (a) => `${at(a, 0.5)} /${at(a, 0.95)} /${at(a, 1)}`;
 const sum = () => { const t = performance.now(); let z = 0; for (let i = 0; i < 2e6; i += 1) z = (z * 31 + i) | 0; window.KEEP = z; return performance.now() - t; };
 const WHERE = [['the ball', (z) => z > 0.2], ["over a belt's edge", (z) => z > 0.03], ['down to the towers', (z) => z > 0.009], ['between them', () => true]];
