@@ -1,0 +1,25 @@
+/**
+ * THE MAP'S STORES GO NEAR THE GROUND AND COME BACK (docs/lanes/land-for-all/FEEDBACK.md; `round/round.ts`, mapsFor).      node Temp/check-map-stores.cjs [--plants]
+ *   GONE    low for five seconds: the three stores are given back, and not before; the picture at the bank stays as it was, but for a mountain or two hundreds of kilometres off
+ *   BACK    the harshest way up, a jump from the bank to 400 km: no picture on the way has a hole, and in the end it is the picture from before, cell for cell
+ */
+const { spoiled, claim } = require('./check-fly-the-land.cjs'), PLANTS = process.argv.includes('--plants'), see = (plant) => require('./fly-the-land/see.cjs').open({ w: 240, h: 135, ...(plant ? { tree: 'bad', trees: { bad: spoiled(...plant, 'starfieldplus/terrain/round/round.ts') } } : {}) }); let reds = 0; const say = (ok, w) => { if (!ok) reds += 1; claim(ok, w); };
+// (Everything by the drawer itself, with the page's own eyes, land and card: the sky, the clouds and the day are left out.)
+const CODE = `
+  const R = S.round, gl = R.card.gl, own = (e) => ({ ...e, at: [...e.at], right: [...e.right], down: [...e.down], ahead: [...e.ahead] }), N = more.w * more.h * 4;
+  const shot = (e) => { R.draw(gl, e, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); const p = new Uint8Array(N); gl.readPixels(0, 0, more.w, more.h, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+  const settle = async (e, most = 700) => { let k = 0, still = 0; for (; k < most && still < 6; k += 1) { R.prepare(gl, e, 0.05, null, 6); still = R.told.waiting === 0 && R.maps !== 'coming' && R.drawn.every((p) => p.node.risen >= 1) ? still + 1 : 0; await rest(2); } return k < most; };
+  const unlike = (a, b, by) => { let n = 0; for (let k = 0; k < N; k += 4) if (Math.max(Math.abs(a[k] - b[k]), Math.abs(a[k + 1] - b[k + 1]), Math.abs(a[k + 2] - b[k + 2])) > by) n += 1; return n; }, lit = (p) => { let n = 0; for (let k = 0; k < N; k += 4) if (p[k] + p[k + 1] + p[k + 2] > 0) n += 1; return n; };
+  await DO.at({ up: 400000 }); await DO.steps({ n: 60, hold: 0.05 }); const high = own(S.eye); await DO.at({ up: 1.7 }); await DO.steps({ n: 60, hold: 0.02 }); const low = own(S.eye), out = {};
+  R.low = -1e9; out.settled = [await settle(high)]; const before = shot(high); out.lit = lit(before); out.maps = R.shown.filter((v) => R.onMap(v, high)).length;
+  out.settled.push(await settle(low)); const bank = shot(low), stores = [R.card.sheets, R.card.ways, R.card.broad]; out.asMap = R.shown.filter((v) => R.onMap(v, low)).length;
+  R.low = 0; let k = 0; for (; k < 200 && R.maps === 'there'; k += 1) R.prepare(gl, low, 0.05, null, 6); out.after = k * 0.05; out.gone = R.maps === 'gone' && stores.every((t) => !gl.isTexture(t)); out.settled.push(await settle(low)); const without = shot(low); out.bank = unlike(bank, without, 0); out.bankMuch = unlike(bank, without, 24); out.coarse = R.shown.filter((v) => v.node.l < 2).length;
+  let worst = 0, first = null, n = 0; for (; n < 400; n += 1) { R.prepare(gl, high, 0.05, null, 6); const l = out.lit - lit(shot(high)); if (l > worst) worst = l; if (l <= 0 && first === null) first = n; if (R.maps === 'there' && R.told.waiting === 0) break; await rest(2); } out.pictures = n; out.holes = worst; out.whole = first; out.settled.push(await settle(high)); out.back = unlike(before, shot(high), 0); out.error = gl.getError(); return out;`;
+async function go(plant) { const T = await see(plant); try { await T.ask('ready', { things: true }); return await T.ask('run', { with: { w: 240, h: 135 }, code: CODE }); } catch (e) { return { wrong: String(e).slice(0, 300), settled: [false] }; } finally { await T.close(); } }
+const goneOk = (r) => r.gone === true && r.after >= 4.9 && r.after < 6 && r.bankMuch < 60 && r.coarse === 0, backOk = (r) => r.maps > 0 && r.holes <= 0 && r.back === 0;
+(async () => {
+  const r = await go(); if (r.wrong) console.log(r.wrong); say(goneOk(r) && r.settled.every(Boolean) && r.error === 0, `GONE: after ${r.after?.toFixed(1)} s at the bank the three stores are given back: ${r.gone}; ${r.asMap} pieces were drawn as a map there; of 32,400 cells ${r.bank} are other than before, ${r.bankMuch} by over 24 steps of 255${r.settled.every(Boolean) ? '' : `; settled ${r.settled}`}`);
+  say(backOk(r), `BACK: a jump to 400 km, ${r.maps} pieces of map: all there after ${r.pictures} pictures, whole from picture ${r.whole} on, at the worst ${r.holes} of ${r.lit} cells without land; in the end ${r.back} cells other than before`);
+  if (PLANTS) for (const [n, w, a, b, ok] of [['stay', 'they never go', 'MAP_WAITS = 5,', 'MAP_WAITS = 1e9,', goneOk], ['bare', 'the sheets not laid down anew', 'this.kindOf(gl, S); this.sheetOf(gl, S, s.layer, s.map); most -= 1;', 'most -= 1;', backOk], ['late', 'one a picture from high up as well', 'up > 20_000 ? 12 : up > 6000 ? 4 : 1', 'up > 0 ? 1 : 1', backOk]]) { const b_ = await go([n, a, b]); say(!ok(b_), `  planted, ${w}: ${JSON.stringify(b_).slice(0, 260)}`); }
+  console.log(reds ? `${reds} RED` : "THE MAP'S STORES: all hold"); process.exit(reds ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

@@ -110,7 +110,7 @@ export class Choice {
     const f = this.from; for (let k = 0; k < 3; k += 1) { f[k] = eye.ahead[k]; f[k + 3] = eye.right[k]; f[k + 6] = eye.at[k]; } f[9] = eye.w; f[10] = eye.h; f[11] = eye.cell;
   }
   /** What of the choice lies in this very picture. */
-  private sight(eye: Eye): void { const { shown } = this.R, C = this.chosen; shown.length = 0; edgesOf(eye, 0, this.edges); for (let k = 0; k < C.length; k += 1) if (within(C[k].node, eye, this.edges)) shown.push(C[k]); }
+  private sight(eye: Eye): void { const { shown } = this.R, C = this.chosen; shown.length = 0; edgesOf(eye, 0, this.edges); for (let k = 0; k < C.length; k += 1) if ((C[k].node.l > 1 || this.R.mapped(C[k].node)) && within(C[k].node, eye, this.edges)) shown.push(C[k]); }
   private over(eye: Eye): boolean { const { shown, faint, knobs } = this.R; let s = 0; for (let k = 0; k < shown.length; k += 1) s += MESHES[meshFor(shown[k], eye, faint)].faces; return s > knobs.faces; }
   /** What lies in the picture is seen now. */
   private seen(eye: Eye): void { const { R } = this, D = R.drawn; edgesOf(eye, 0, this.edges); for (let k = 0; k < D.length; k += 1) if (within(D[k].node, eye, this.edges)) D[k].node.shown = R.frame; }
