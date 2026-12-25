@@ -1,5 +1,13 @@
 # THROUGH THE WEATHER: report
 
+## Pushes 7 and 8: the sky kept on the ground, longer strides, whole pieces from space
+**Kept:** the look the feedback of 14:03Z let rest; the land; a clear sky to the last bit, over the line's newest (the great shadow). **Better:** on the ground, near the deck, and from space.
+
+- **On the ground (under 250 m over it, below the clouds) the sky is a picture of its own by direction,** 1,024 x 1,024 cells in 256 tiles. Six tiles are made anew a picture, the oldest in sight first. What comes into sight is made at once, all of it. **Turning fast, one sees nothing missing:** at 180 degrees a second no picture of 32 needed more than six tiles after the first three. The first picture under a new sky makes all that is in sight (39 tiles here) and costs about what the sky as it is seen costs, once, and the very first one its programs' making too (1.5 s by software: they should be made while one still falls, which is not done); so does a jump of the sun or a step of its light. Software's clock: 50 to 64 ms against 270 to 390 for the sky as it is seen.
+- What one pays for it: beside the sky as it is seen 1 of 100 cells is cloud for none or the other way, 2 to 4 have a neighbour light: each cell is taken whole, half a cell aside. The wind and one's own going count alike: after 1.5 m a tile is made anew.
+- **Longer strides beside a cloud:** turns that found one, from 3.3 / 5 / 8 / 15 km: 17 / 26 / 18 / 13 before, 9 / 18 / 12 / 12 now, and mostly truer, for the looks no longer run out.
+- **From space:** no piece and no hole under 18 samples stands alone, and the climate's reading is bent by up to some 60 km, so its map no longer shows in straight sides. Great bands and a storm that turns are **not** there: the climate's grid is 16 x 32 and knows none; inventing one would be a second weather.
+
 ## Push 6: the three things that cost most, built another way (please time it again)
 **Kept:** the clouds as they looked, the land, a clear sky to the last bit. **Better:** the walk, the shade and the maps are cheaper by their make; the shade is right in 127 of 129 cells (114 of 123 before); the line's newest is merged in, and over its paper map a cloud's shade is the map's own darkest light.
 
@@ -13,9 +21,9 @@
 | A map laid on the card (8 to 18 ms) | **in 27 strips, one a picture;** the old map is shown until the new is whole. Its tops are no longer made on the card at all |
 
 **What isn't right**
-1. **Not timed on the chip yet.** Software's clock beside the timed stand-in: some 1 to 2 ms from 1.7 km, 2.3 to 3 from 3 km, **6 from 8 and 15 km under much cloud.** If that holds, high up is still twice too dear. Next I would take fewer looks there, then a quarter of the cells for the lights alone.
-2. The free air costs the helper: 0.3 to 0.6 s a map here instead of 0.2, four maps.
-3. Beside a picture with 400 looks 2 to 4 of 100 cells differ from 3 to 8 km, up to 9 from 15 under a full deck: torn rims and thin slits along far crests.
+1. **THE 3 ms ARE NOT SHOWN. Nothing after push 1 has been timed on the chip.** Software's clock beside the timed stand-in says 2.1 to 2.7 ms from 3 km, **5 from 8 km and 7 from 15 km under much cloud** (the shade not counted). If that holds, high up is still about twice too dear. From 15 km the walk is two thirds of it, the rim's search and the looks to the sun a seventh each. What I would try next: the lights for a quarter of the cells, the rim for all.
+2. The free air costs the helper: 0.3 to 0.6 s a map here instead of 0.2, four maps; the ball's more again since its reading is bent.
+3. Beside a picture with 400 looks 2 to 6 of 100 cells differ from 3 to 8 km, up to 8 from 15 under a full deck: torn rims and thin slits along far crests.
 4. The climate steps ten times a second of the sky's clock, a new map takes half a second to lay on: when time runs fast the clouds change in small jumps. Not solved.
 5. From 8 to 20 km with the sun behind one the tops are mostly the two pale lights: flatter than the aim.
 6. Clouds come as fields with the climate: over this landing it is often all or nothing. Three sizes of gaps between groups (52, 23 and 11 km) are mine, not the climate's; they only take away, and close again when seen from high up or very flat.
