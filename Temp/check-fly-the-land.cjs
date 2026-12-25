@@ -67,6 +67,7 @@ async function beside(up) {
 }
 async function bench() {
   require('./fly-the-land/lists.cjs').asBench(); // (The bench reads the page's own files, squares and lists, by its own unpacker: the question is who draws, not how they are rounded.)
+  { const W = require('./round-ground/world.cjs'), say = console.log; console.log = () => {}; await W.many(require('./fly-the-land/lists.cjs').coarse()); W.rest(); console.log = say; } // (The coarse squares' inks and rivers come from the bench's own land: grown here once, some minutes, or there is nothing to hold the map against.)
   const HEIGHTS = [400000, 40000, 4000, 160, 1.7], got = await many(HEIGHTS.map((up) => () => new Promise((ok) => { const c = spawn(process.execPath, [__filename, '--height', up, ...(PLANTS ? ['--plants'] : [])], { cwd: ROOT }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.on('exit', () => { try { ok(JSON.parse(out.split('\n').find((l) => l.startsWith('{')))); } catch { ok({ up, off: 100, bad: 0, wrong: out.slice(-300) }); } }); })), 3);
   claim(got.every((g) => g.off < 1), `BENCH: the page's picture and the bench's at one eye, sun and moment: cells of 100 that differ by over 8 steps of 255: ${got.map((g) => `${g.up} m ${g.off.toFixed(2)}${g.wrong ? ` (${g.wrong})` : ''}`).join(', ')}`);
   if (PLANTS) claim(got.every((g) => g.bad >= 1), `  planted, the eye a hundredth of its height aside: ${got.map((g) => g.bad.toFixed(1)).join(', ')}`);

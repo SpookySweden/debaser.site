@@ -18,8 +18,23 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
-| `claude/things-anywhere` | joined and proved on `claude/the-line-waiting` (82b22349f), ten views the same. Waits for the line to open |
+| `claude/things-anywhere` | **in** (ac014b00c), asked for by nobody yet: section 11 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 11. Joined things anywhere (ac014b00c), asked for by nobody yet
+**Kept:** all ten views, 0 cells differ. **Better:** stones, grass, trees and water can be made square by square wherever one lands, by the land's helpers (`round/things-made.ts`, `things-held.ts`; `near.held`). **Worse:** nothing. The page doesn't call it: with a landing that is packed, as today's, nothing of it runs.
+- **Why it isn't on:** the thread is over 1 ms in 13 pictures of 100 of a fast fall (0.6 in the middle, one in twenty 2.2), 0.7 in 100 while walking; and **a hand can't dig yet where things are made.** So it stands ready for whoever joins the two.
+- Clashes: the bench's bundle; and one name twice in `near.ts` (`held`: what brings the things, and what makes the held-back water's program; the second is `late` now).
+
+**Checks:** types, lint, build, `npm run verify`, `check-structure` green. `check-things-anywhere`: all nine hold (PORT, SAME, BORDER, STANDS, WATER, LOST, BACK, SEEN, LATE; THREAD as told).
+
+### From FEEDBACK 16:43Z, what was red in a clean copy
+- **`check-choose-land` was my own fault** and was mended with section 8: the stand-in card never said that a program was done. That is why it saw 0 skins. Now a claim that sees 0 skins **fails**, WALKING, TURNING, FAST, FALLING and SPARE alike. Over the line as it is all hold but TURNING, by a hair (82 cells of 193,800; `STRETCH` 10).
+- **`check-calm-table`, `check-programs-come`** make the land they need where it isn't there (`check-calm-meadow --land`).
+- **`check-land-record`** says NOT JUDGED (3) where the record's land isn't there; it did judge nothing there and called it red. Here HEIGHTS over 162 squares: 0 differ.
+- **`check-fly-the-land` BENCH** was red over section 10 at all five heights: not the join, but ten of the bench's own coarse squares that weren't there, which nobody said. It grows them first now, and **holds: 0.15, 0.13, 0.00, 0.00, 0.00 of 100 cells.**
+- **`check-ground-shadows` ARRIVE** is no such case: it counts its own pictures, and 492,050 faces go into the shadows in one of them where 330,000 are allowed; "-1" means they weren't all told after 240. TREES at 250 m and FELLED came with the record's wood too. These three stay red and are the record's.
+- **The black strokes with the great shadow on** (16:07Z): I looked from 60 m, up and down the river, with the switch on over this line, at rest, in the bench: none there. So either they need some hundred pictures at rest, or they are the package's (its land lacked cuts and courses then). Not found, not cured.
 
 ## 10. Joined a world from afar (d83d6cdbe), behind its key
 **Kept:** all ten views, 0 cells differ: it draws only where there is no ground yet. **Better:** with the key the prepared world is one world in the map's hand from a point to 800 km, and so is any other living world one goes to, once its small ball is there. **Worse:** nothing in the views. What isn't right yet stands in `docs/lanes/world-afar/REPORT.md`.
