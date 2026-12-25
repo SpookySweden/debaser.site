@@ -198,12 +198,14 @@ For 2 and 3 together: types and lint are green, and "all switches off is `main`"
 **15. Joined `claude/galaxy-judge-2-1225` (`f95b9264f`) and took light-stays out.** `rides/15-the-dark-stretch-cured/`.
 - Better: the way from the arms to the sun, as above. All eight of the arms' claims hold here, and `check-omega-hearth`, `-hearth-ways`, `-glow` without the line that put light-stays aside.
 - Worse: nothing seen, but for the fainter rose cloud named above.
+- A second session made this same join by itself (`316b943bc`): its engine code is this one's, line for line, and its own ride of the young and the grown galaxy says the same (`rides/14-the-arms-in-light-stays-out/`). Both are in.
+- Light-stays' words and pictures (`docs/lanes/light-stays/`) stay as a record; no code, check or tool of it is left.
 
 **Checks over the line.** Two rounds on GitHub's computers, 320 and 330 checks, before and after the arms came in; eleven more can only be judged at home (`check-cyclical-dive`, `-true-colour`, `check-last-hand`, `check-build-trace`, `check-floating-player`, `check-fly-the-land`, `check-land-in-the-picture`, `check-owed-renders`, `check-starfieldplus-grand`, `-omega`, `check-terrain-shattered`). Types, lint, build and tokens are green. What was red, and whose:
 - **Mended here:** `check-structure` (a name `any` in the near ways' `road.ts` read as a type), `check-specimen` (the map's letters weren't on the specimen page), `check-omega-hearth` (it took light-stays to be on), and lines the near ways or true worlds rewrote, which `check-omega-true-sun`, `-glare`, `-readable-sky` and `-true-moons` look for by their text. Each planted fault is caught again.
 - **On `main` as well:** eleven checks (`check-cyclical` and others) tested nothing at all till this evening, for their compiled files lay a folder deeper than they looked; `main` has mended that, and they run and are green here. `check-world-afar` still crashes, on `main` too. `check-metre`, `check-terrain-blue-noon` and `check-terrain-soft-landing` were red in the same words as on `main`.
 - **The lanes' own:** the suns' claim 1, and `check-omega-posts` (8 above), which asks for the old map. `check-omega-arms-suns` can't run on GitHub's computers (no `playwright` there).
-- **The last round, over 15:** (running as this is pushed; the way down, gas world, near ways and arms by themselves are green.)
+- **The last round, over 15:** (running as this is pushed; the gas world, the near ways and the arms by themselves are green.)
 
 ## Waiting
 - For `claude/galaxy-judge-2-1225`: the door, and a small galaxy's view (above). For `claude/near-ways`: `seam` out.
