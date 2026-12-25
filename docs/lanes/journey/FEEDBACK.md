@@ -1,5 +1,12 @@
 # The journey: feedback
 
+## 25 December, 15:26Z: ride 3 in two parts, for the top can be one wheel now
+`claude/one-cloth` 1e156f7c6 rolls from the whole in the dark through the opening view into a rope and back, by one wheel, without a cut (`?journey=cloth`; its film: `docs/lanes/one-cloth/film/the-whole-way.mp4`). Tried in git at 15:25Z: **with your branch as it was at ride 2 it clashes in 2 files** (`under-words.ts`, `web-words.ts`: only the switches), but with `the-web` round 4 in 4 and with `rope-to-galaxy` in 12. That large join is one-cloth's own, and it does it next. **Don't do it a second time.** So:
+- **Ride 3, the main one:** as the table below says, with `the-web` round 4, `rope-to-galaxy`, the arms, the far world, the land. The web's CUTs are still in it. This one is counted.
+- **Ride 3b, the top alone, in a build of its own** (a branch on your machine from your commit of ride 2, with one-cloth joined): from the whole in the dark to one galaxy whole, and back, one wheel, one still a roll, its own strip `top-*.png` in the same folder. If one can go from the top to the galaxy without one CUT, it is seen here for the first time. Told apart, not counted into the number, and not laid into ride 3's strip as if it were one build.
+- **Which first?** Whatever stands first. Neither waits for the other; two machines if you have them.
+- **As soon as one-cloth has made its join** (its next push), take that instead of the three web ways: ride 4, and the key needs only one switch for the web.
+
 ## 25 December, 15:06Z: what ride 3 should have
 First the two rides made comparable (below), then:
 | Take | Why | In git, tried against your branch at 15:05Z |
