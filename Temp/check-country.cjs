@@ -17,7 +17,7 @@ const FAULT = {
   INKS: ['paper-country.ts', 'a = mix(uInks[${many} + int(ink)], uWoods[told.b > 0.5 ? 0 : 1], w);', 'a = mix(a, uWoods[told.b > 0.5 ? 0 : 1], told.r);'],
   SHADOW: ['paper-country.ts', 'float rise = sup / flatly * uStep,', 'float rise = sup / flatly * uStep * (uStep < 60.0 ? 2.5 : 1.0),'],
   CLUMPS: ['paper-country.ts', 'float t = sum / sqrt(max(all, 1e-6)),', 'float t = 0.5 * sum / sqrt(max(all, 1e-6)),'],
-  WOODS: ['paper-country.ts', 'vec2(41.37, 23.71), ${CALMER.toFixed(2)} * smoothstep(${LITTLE}, ${LITTLE} + 0.2, told.r)) < told.r) {', 'vec2(41.37, 23.71), 0.0) < (metres < 9.0 ? 1.0 - told.r : told.r)) {'], // (the wood close by goes by a rule of its own)
+  WOODS: ['paper-country.ts', 'vec2(41.37, 23.71), ${CALMER.toFixed(2)} * smoothstep(${LITTLE}, ${LITTLE} + 0.2, told.r)) < told.r) {', 'vec2(41.37, 23.71), 0.0) < (uAirWay < 70.0 ? 1.0 - told.r : told.r)) {'], // (the wood close by goes by a rule of its own)
   CALM: ['paper-country.ts', 'if (s > 0.5 && g2 < ${LEANS * LEANS}) l = 1.0;', ''],
   SPECKS: ['paper-country.ts', 'float((2 - abs(a)) * (2 - abs(b)));', 'float(a == 0 && b == 0 ? 16 : 0);'],
   MEADOW: ['paper-country.ts', '  if (!wet && ink != ${numbers.SNOW}.0 && ink', '  c *= mix(1.0, lightOf(lie.xy * T, dark ? 0.3 : 1.0), near); if (!wet && ink != ${numbers.SNOW}.0 && ink'],

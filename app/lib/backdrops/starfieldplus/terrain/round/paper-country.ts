@@ -10,9 +10,10 @@ import { litBy } from '../ground-inks';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). */
-export const COUNTRY = { from: 700, whole: 380, to: 1.2, levels: 8, wooded: 100, /** From how many metres a cell down the trees' own shadows fall on it; and how far out their crowns are still told, as a lot of darker cells. */ trees: 5, crowns: 10 } as const;
-/** The two woods, a step lighter than the map's, or shade and wood were one dark, and darker than a meadow, as a wood is close by. They have no sunlit side: both come in evenly from `COUNTRY.from` metres a cell down to `wooded`. */
+export const COUNTRY = { from: 700, whole: 380, to: 1.2, levels: 8, wooded: 100, /** From how many metres a cell down the trees' own shadows fall on it; and how far out their crowns are still told, as a lot of darker cells. */ trees: 5, crowns: 12 } as const;
+/** The two woods, a step lighter than the map's, or shade and wood were one dark, and darker than a meadow, as a wood is close by. Their sunlit side is an eighth lighter and no more (`WOODLIT`), so a wood stays under a meadow and its hills keep their relief: all of it comes in evenly from `COUNTRY.from` metres a cell down to `wooded`. */
 const WOODS = { needle: [40, 82, 68], broad: [62, 102, 62], /** And its meadow, quieter than the map's, which was made to be seen from space. */ grass: [94, 130, 58] } as const;
+const WOODLIT = [1.17, 1.13, 1.02];
 /** Shade: so much of its ink and so much of the ground's own. Sunlit: so much of the ground's ink and so much of the sun's, never over `most`; snow is held by `snow`. Water in shade. Under and over what level ground gets. */
 export const SHADE = { much: 0.52, ink: [44, 60, 122], own: 0.27 } as const;
 export const SUNLIT = { own: 0.96, much: 0.2, ink: [255, 214, 160], most: [240, 214, 166], snow: [236, 240, 248] } as const;
@@ -145,12 +146,12 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
   if (s > 0.5 && g2 < ${LEANS * LEANS}) l = 1.0;
   /* The trees' own shadows (shade-words.ts), as hard as the great ones. */
   bool dark = told.g < 0.5; if (!dark && uShadeOn.x > 0.0 && metres < ${COUNTRY.trees}.0) { vec3 out_ = normalize(uFz.xyz); if (sunOn(vR, out_ * 0.02, out_ * 0.35) < 1.0 - 0.5 * uShadeOn.x) dark = true; }
-  /* The crowns' lot: some cells of a wood darker, others lighter, its mean as it was; from ten metres a cell, where no crown can be told, ever stronger. */
+  /* The crowns' lot: some cells of a wood darker, others lighter, its mean as it was; from twelve metres a cell, where no crown can be told, ever stronger. */
   if (wet) wood = 0.0; if (wood > 0.0 && metres < ${COUNTRY.crowns}.0) { int j = 2 * (vSquare.z - 7); a *= 1.0 + 0.12 * (1.0 - smoothstep(${COUNTRY.trees}.0, ${COUNTRY.crowns}.0, metres)) * sign(strayAt(local, j, 14, vec2(5.3, 9.1)).x); }
   vec3 c = a;
   if (wet) { if (dark) c = mix(a, a * vec3(${WET.join(', ')}), s); }
   else if (dark || l < ${DARK}) c = mix(l < ${DARK} ? uInks[int(ink)] : a, mix(${SHADE.much.toFixed(2)}, ${FORM.much.toFixed(2)}, near) * ${v3(SHADE.ink)} + mix(${SHADE.own.toFixed(2)}, ${FORM.own.toFixed(2)}, near) * a, s);
-  else if (l > ${LIT}) { vec3 up = ${SUNLIT.own} * a + ${SUNLIT.much} * ${v3(SUNLIT.ink)}; c = mix(uInks[${2 * many} + int(ink)], min(up, ink == ${numbers.SNOW}.0 || ink == ${numbers.ICE}.0 ? ${v3(SUNLIT.snow)} : ${v3(SUNLIT.most)}), s); c = mix(c, a, wood); }
+  else if (l > ${LIT}) { vec3 up = ${SUNLIT.own} * a + ${SUNLIT.much} * ${v3(SUNLIT.ink)}; c = mix(uInks[${2 * many} + int(ink)], min(up, ink == ${numbers.SNOW}.0 || ink == ${numbers.ICE}.0 ? ${v3(SUNLIT.snow)} : ${v3(SUNLIT.most)}), s); c = mix(c, a * ${v3(WOODLIT, 1)}, wood); }
   /* FORM, on the way down, and only that: the line's own light by the fine slope against the same light by the broad one, so its mean is one and no place gets darker as a whole. */
   if (near > 0.0 && !wet) { vec4 b = textureLod(uFine, vec3(vUV.xy, layer), clamp(log2(4.0 * metres / stepIs), 0.0, 2.0)); /* (read some two cells to each side: what is narrower is no fold, it is the land's own net) */ bool grows = ink < 8.0; vec2 x = (mix(b.zw, b.xy, mine) * 255.0 - 128.0) / 127.0, fine = x * abs(x) * 4.0; float part = dark ? 0.3 : 1.0; c *= mix(1.0, clamp(lightOf(fine * T, part) / max(0.02, lightOf(lie.xy * T, part)), grows ? ${FORM.grass[0]} : ${FORM.least}, grows ? ${FORM.grass[1]} : ${FORM.most}), near); }
   if (!wet && ink != ${numbers.SNOW}.0 && ink != ${numbers.ICE}.0) { c = min(c, mix(vec3(1), ${v3(SUNLIT.most)}, s)); if (ink < 8.0) c *= min(1.0, mix(1.0, ${(FORM.green / 255).toFixed(4)} / max(0.01, dot(c, vec3(0.2126, 0.7152, 0.0722))), s)); }
