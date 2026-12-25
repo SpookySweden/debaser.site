@@ -189,24 +189,6 @@ const test = {
     assert.ok(n > 50, `5 the warm-up is in many pieces (${n})`);
     assert.ok(longest < 15, `5 and none is long (${longest.toFixed(1)} ms)`);
     console.log(`5 the warm-up: ${n} pieces once the page has run it, the longest ${longest.toFixed(1)} ms`);
-    // HEARTH's ways of seeing, practised after the small pictures: every way the keys have but NATURAL and WEIGHT (which has its own), each in short pieces.
-    const H = me.L('starfieldplus/hearth-live.ts'), all = me.L('seeing/switch.ts');
-    const ways = [...all.WAYS, ...(all.LENSES ?? [])].map((one) => one.id).filter((id) => id !== 'natural' && id !== 'weight');
-    assert.deepEqual([...H.PRACTISED].sort(), [...new Set(ways)].sort(), '5 a way of seeing is not practised beforehand');
-    least = [];
-    for (let again = 0; again < 8; again += 1) {
-      D.WARM.most = 16;
-      D.WARM.drawn = 8;
-      const run = globalThis.WARMING(me.v, me.env, me.cosmos), took = [];
-      for (;;) { const t = performance.now(); const r = run.next(); took.push(performance.now() - t); if (r.done) break; }
-      assert.equal(D.WARM.drawn, 16, '5 the ways of seeing are not gone through');
-      if (again > 0) least = took.reverse().map((ms, q) => Math.min(ms, least[q] ?? Infinity));
-      n = took.length;
-    }
-    const most = Math.max(...least.filter(Number.isFinite));
-    assert.ok(most < 15, `5 and none of the ways' practice is long (${most.toFixed(1)} ms)`);
-    assert.equal(me.L('seeing/layers.ts').SEEING.lens, null, '5 the page is left seen through nothing');
-    console.log(`5 the ways of seeing practised: ${H.PRACTISED.length} and WEIGHT, the longest piece ${most.toFixed(1)} ms`);
   },
   6() {
     // The same moments with the practice and without it: the same pictures.

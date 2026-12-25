@@ -7,6 +7,8 @@
  *   4 rolled in and out, each of the five and GASES and HEAT go over to today's view with no cut
  *   5 the same for everybody: no built-in sine, exponential or power in what colours them, and the same bytes with all of those shaken
  *   6 the keys: I goes round the five, V home to the four; the words say what one sees, and say so where there is nothing; a ring is drawn in WHAT IS SEALED alone
+ *   7 every way of seeing is practised beforehand while one rests in a galaxy, all the keys have; no picture is another for it, and what a click asks for (the list drawn last) stays
+ *     (how quick a first press is then: Temp/hearth/lens-first.cjs)
  * Run: node Temp/check-omega-hearth-ways.cjs [--only 1,3]     --plants (each planted fault must be caught)
  */
 'use strict';
@@ -28,6 +30,10 @@ const PLANTS = {
   power: [WAYS, 'const f = bright(1.05 * dust * Math.sqrt(dust)) * 1.02;', 'const f = bright(1.05 * dust ** 1.5) * 1.02;', '5'],
   rings: [LIVE, "  if (ask.way === 'sealed') drawSealed(", "  if (ask.way !== 'goo') drawSealed(", '6'],
   stuck: ['seeing/switch.ts', '% LENSES.length];', '% 4];', '6'],
+  forgot: [LIVE, "'happening', 'goo', 'sealed', 'hot'];", "'happening', 'sealed', 'hot'];", '7'],
+  unlisted: ['seeing/weigh.ts', '    [drawnBy.is, drawnLast.is] = [by, many];\n', '', '7'],
+  painted: ['starfieldplus/ways-ahead.ts', '  if (!rests || visit?.terrain ||', '  if (rests) state.camera.focal *= 1.001;\n  if (!rests || visit?.terrain ||', '7'],
+  restless: ['starfieldplus/ways-ahead.ts', 'if (!rests || visit', 'if (rests || visit', '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [], part = opt('--part', null);
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16), steps = (it) => { let s; do s = it.next(); while (!s.done); return s.value; };
@@ -129,8 +135,20 @@ const test = {
     for (const way of FIVE) { see(me, way); for (let k = 0; k < 40; k += 1) { me.step(); me.draw(); } assert.equal(read().get(S.OUTSIDE_READING), 1); if (read().get(S.NOTHING_READING) === 1) dark.push(way); const at = [[{ x: 0, y: 0, z: 0, weight: 1, great: true }], []].map((holes) => { const px = new Uint32Array(me.px.length); Li.drawLens(g, g.portrait, cam, px, me.env.w, me.env.h, { wave: 1, palette: me.palette, still: true, ground: me.ground, age: 0.3, gas: 1, young: 1, way }, 1, holes, []); return hash(px); }); assert.equal(at[0] !== at[1], way === 'sealed', `${way}: a hole ${way === 'sealed' ? 'has no ring' : 'has a ring'}`); }
     assert.deepEqual(dark, ['happening']); return `nine names, I and V, and what a round one hasn't: ${dark.join()}`;
   },
+  7() {
+    const film = (on) => {
+      const me = side(ROOT, { hearth: true, plants }), A = me.L('starfieldplus/ways-ahead.ts').WAYS_AHEAD, D = me.L('starfieldplus/draw-lists.ts'), g = []; A.on = on;
+      const S = me.L('seeing/switch.ts'), H = me.L(LIVE); if (on) assert.deepEqual([...H.PRACTISED, 'natural', 'weight'].sort(), S.allWays().map((w) => w.id).sort(), 'a way of seeing is not practised');
+      into(me, dotOf(me, 'spiral', 1)); let first = -1;
+      for (let k = 0; k < 420; k += 1) { me.step(); if (on && k > 5) assert.equal(D.drawnBy.is, me.state.galaxy, 'the list a click asks for is another'); me.draw(); if (k % 6 === 0) g.push(hash(me.px)); if (first < 0 && A.done > 0) first = k; }
+      const rested = A.pieces; if (on) { assert.ok(first >= 0, `not practised after 420 pictures (${rested} pieces)`); me.act('wheel-out'); let went = 0; for (let k = 0; k < 9; k += 1) { me.step(); went = Math.max(went, A.pieces - rested); me.draw(); } assert.equal(went, 0, 'practised again at once'); } else assert.equal(rested, 0);
+      return { g, first, rested };
+    };
+    const [a, b] = [film(false), film(true)], n = a.g.findIndex((x, k) => x !== b.g[k]); assert.equal(n, -1, `picture ${n} of ${a.g.length} is another for the practice`);
+    return `eight ways practised in ${b.rested} pieces, by picture ${b.first}; ${a.g.length} pictures the same without it`;
+  },
 };
-const JOBS = [['4', 'gases,heat,left,sealed'], ['4', 'happening,goo,hot'], ['3', 'fades'], ['1', 'natural'], ['1', 'weight'], ['1', 'gases'], ['1', 'heat'], ['3', 'moves'], ['3', 'early'], ['6'], ['5'], ['2']];
+const JOBS = [['4', 'gases,heat,left,sealed'], ['4', 'happening,goo,hot'], ['3', 'fades'], ['1', 'natural'], ['1', 'weight'], ['1', 'gases'], ['1', 'heat'], ['3', 'moves'], ['3', 'early'], ['6'], ['5'], ['2'], ['7']];
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args, '--base', BASE], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done([code, out])); });
 async function all(jobs, each) { const line = [...jobs]; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, require('node:os').cpus().length)) }, async () => { while (line.length) await each(line.shift()); })); }
 const argsOf = ([k, p]) => ['--one', k, ...(p ? ['--part', p] : [])];
