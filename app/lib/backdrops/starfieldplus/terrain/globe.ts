@@ -2735,7 +2735,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             let broad: number;
             if (two) {
               const { side } = LIT;
-              broad = bothLit(bx * flatUp, by * flatUp, bz * flatUp, qx, qy, qz, cold, day);
+              broad = bothLit(bx * flatUp, by * flatUp, bz * flatUp, cold, day);
               LIT.side = side;
             } else broad = relit - (lit - (bx * Px + by * Py + bz * Pz) * flatUp) * RELIEF_SHADE * (read && mu > LEVEL_SUN ? 1 + (mu - LEVEL_SUN) * (cold ? TELL_SNOW : TELL) : 1);
             const adds = lowBy(mu, (relit - broad) * day * 3.9);
