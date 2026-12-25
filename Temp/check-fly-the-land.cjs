@@ -4,6 +4,7 @@
  *   QUIET   without the key: the page's own thread file in a real browser asks for the files main's asks for and the one switch, no more, starts as many threads, and no hand is made
  *   BENCH   with it, over the prepared world: the page's picture and the bench's at the same eye, sun and moment differ in under 1 cell of 100 at five heights
  *   LAND    a fall by the wheel: no picture without land once it is in; the card lost: today's ground in that very picture; no card: words and today's ground
+ *   ANY     land grown in the page's own threads: the bench's squares to the last bit (GROWN); another living world from orbit to the ground, no picture without land or with a hole
  * `--plants` spoils one line for each claim, in a copy, and wants it red. Main's own pictures are kept in the machine's temporary folder by their commit.
  */
 const fs = require('node:fs'), http = require('node:http'), os = require('node:os'), path = require('node:path'), ts = require('typescript'), { execFileSync, spawn } = require('node:child_process');
@@ -70,18 +71,37 @@ async function bench() {
   claim(got.every((g) => g.off < 1), `BENCH: the page's picture and the bench's at one eye, sun and moment: cells of 100 that differ by over 8 steps of 255: ${got.map((g) => `${g.up} m ${g.off.toFixed(2)}${g.wrong ? ` (${g.wrong})` : ''}`).join(', ')}`);
   if (PLANTS) claim(got.every((g) => g.bad >= 1), `  planted, the eye a hundredth of its height aside: ${got.map((g) => g.bad.toFixed(1)).join(', ')}`);
 }
-/** A fall by the wheel at the page's own pace, land not waited for: every picture has land; then the card taken away. */
+/** A fall by the wheel, land not waited for by the check. `bare`: pictures with next to no land; `holes`: with a cell at the foot that nothing of the land covers. */
+async function wheel(T, rolls, until = 0) {
+  await T.ask('watch'); await T.ask('kinds'); let bare = 0, holes = 0, seen = 0, low = null; const t = Date.now();
+  for (let roll = 0; roll < rolls || (until > 0 && !(low?.up < 3) && Date.now() - t < until); roll += 1) for (let k = 0; k < 4; k += 1) {
+    low = await T.ask('steps', { n: 1, each: 3, act: k === 0 && roll < rolls ? 'wheel-in' : null, hold: 0.05 }); const a = await T.cells(), s = await T.cells('behind'); let same = 0, hole = 0;
+    for (let i = 0; i < a.length; i += 3) { const other = a[i] !== s[i] || a[i + 1] !== s[i + 1] || a[i + 2] !== s[i + 2]; if (!other && i / 3 >= 240 * 100) hole += 1; if (other) same += 1; } /* (what the page itself put there is seen: no land over it) */
+    seen += 1; if (same < 240 * 135 * 0.2) bare += 1; if (roll > 6 && hole > 0) holes += 1;
+  }
+  return { bare, holes, seen, low, kinds: await T.ask('kinds') };
+}
+const ON = 'fly-the-land-on.ts', see = (o) => require('./fly-the-land/see.cjs').open({ w: 240, h: 135, ...o }), planted = (tag, from, to, file = ON) => ({ tree: 'bad', trees: { bad: spoiled(tag, file, from, to) } });
+async function fallOne(o = {}) { const T = await see(o); try { await T.ask('ready'); return { ...(await wheel(T, 27)), T }; } catch (e) { await T.close(); throw e; } }
+const lose = async (T) => { await T.ask('kinds'); await T.ask('lose'); const after = await T.ask('steps', { n: 3, each: 1 }), kinds = await T.ask('kinds'), px = await T.cells(); let lit = 0; for (let i = 240 * 100 * 3; i < px.length; i += 3) if (px[i] + px[i + 1] + px[i + 2] > 0) lit += 1; return { after, kinds, lit: (100 * lit) / (240 * 35) }; };
+const fine = (f) => f.bare === 0 && f.holes === 0 && f.kinds.every((k) => k === 'shown');
 async function fall() {
-  const { open } = require('./fly-the-land/see.cjs'), T = await open({ w: 240, h: 135 });
-  try {
-    await T.ask('ready'); await T.ask('watch'); await T.ask('kinds'); let bare = 0, seen = 0, skies = 0;
-    for (let roll = 0; roll < 27; roll += 1) for (let k = 0; k < 4; k += 1) { await T.ask('steps', { n: 1, each: 3, act: k === 0 ? 'wheel-in' : null, hold: 0.05 }); const a = await T.cells(), s = await T.cells('behind'); let same = 0, dark = 0; for (let i = 0; i < a.length; i += 3) { if (s[i] + s[i + 1] + s[i + 2] === 0 && a[i] + a[i + 1] + a[i + 2] === 0 && i / 3 >= 240 * 100) dark += 1; if (a[i] !== s[i] || a[i + 1] !== s[i + 1]) same += 1; } seen += 1; if (same < 240 * 135 * 0.2) bare += 1; if (roll > 6 && dark > 0) skies += 1; }
-    const kinds = await T.ask('kinds'), low = await T.ask('say');
-    claim(bare === 0 && skies === 0 && kinds.every((k) => k === 'shown') && low.up < 3, `LAND: a fall by the wheel in ${seen} pictures, to ${low.up?.toFixed(1)} m: ${bare} without land, ${skies} with a hole at the foot, ${kinds.filter((k) => k !== 'shown').length} not by the card`);
-    await T.ask('lose'); const after = await T.ask('steps', { n: 3, each: 1 }), k2 = await T.ask('kinds'), px = await T.cells(); let lit = 0; for (let i = 240 * 100 * 3; i < px.length; i += 3) if (px[i] + px[i + 1] + px[i + 2] > 0) lit += 1;
-    claim(k2[0] === 'again' && after.words.at(-1) === "THE GRAPHICS CARD WAS LOST: TODAY'S GROUND" && after.failed.length === 0 && lit > 240 * 35 * 0.9, `LOST: the card taken away at the foot: that very picture is drawn again with today's ground (${((100 * lit) / (240 * 35)).toFixed(0)} of 100 cells at the foot), and says "${after.words.at(-1)}"`);
-  } finally { await T.close(); }
-  const N = await open({ w: 240, h: 135, land: 'card' }); try { const r = await N.ask('ready', { most: 40000 }); claim(!r.land && r.words.at(-1).startsWith('NO GRAPHICS CARD') && r.failed.length === 0, `NONE: only a card the processor imitates: "${r.words.at(-1)}", no error`); } finally { await N.close(); }
+  const f = await fallOne(); claim(fine(f) && f.low.up < 3, `LAND: a fall by the wheel in ${f.seen} pictures, to ${f.low.up?.toFixed(1)} m: ${f.bare} without land, ${f.holes} with a hole at the foot, ${f.kinds.filter((k) => k !== 'shown').length} not by the card`);
+  const l = await lose(f.T); await f.T.close(); claim(l.kinds[0] === 'again' && l.after.words.at(-1) === "THE GRAPHICS CARD WAS LOST: TODAY'S GROUND" && l.after.failed.length === 0 && l.lit > 90, `LOST: the card taken away at the foot: that very picture is drawn again with today's ground (${l.lit.toFixed(0)} of 100 cells at the foot), and says "${l.after.words.at(-1)}"`);
+  const none = async (o) => { const N = await see({ land: 'card', ...o }); try { return await N.ask('ready', { most: 30000 }); } finally { await N.close(); } }, r = await none(); claim(!r.land && r.words.at(-1).startsWith('NO GRAPHICS CARD') && r.failed.length === 0, `NONE: only a card the processor imitates: "${r.words.at(-1)}", no error`);
+  if (!PLANTS) return;
+  const b = await fallOne(planted('land', 'drawer.draw(gl, it); });', 'if (SEEN.pictures % 9 !== 8) drawer.draw(gl, it); });')); await b.T.close(); claim(!fine(b), `  planted, every ninth picture's land left out: ${b.bare} without land`);
+  const c = await see(planted('lost', "if (dead || picture === null) return owed ? 'again' : 'old';", "if (dead || picture === null) return 'old';")); await c.ask('ready'); await c.ask('watch'); await c.ask('at', { up: 100 }); await c.ask('steps', { n: 4 }); await c.ask('kinds'); await c.ask('lose'); await c.ask('steps', { n: 1 }); const bad = await c.ask('kinds'); await c.close(); claim(bad[0] !== 'again', `  planted, that picture put there as it was: "${bad[0]}"`);
+  const n = await none(planted('none', "CARE.soft = key === 'soft';", 'CARE.soft = true;')); claim(n.land, '  planted, the imitated card taken for a real one: it draws');
+}
+/** Land grown in the page's own threads: the bench's to the last bit; and another living world from orbit to the ground. */
+const grown = (...a) => new Promise((ok, no) => { const c = spawn(process.execPath, [path.join(__dirname, 'fly-the-land/grown.cjs'), ...a], { cwd: ROOT }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.on('exit', () => { try { ok(JSON.parse(out.trim().split('\n').at(-1))); } catch { no(new Error(out.slice(-300))); } }); });
+async function any() {
+  const one = async (o = {}) => { const T = await see(o); try { await T.ask('ready'); const w = await T.ask('visit', { kind: 'temperate', nth: 1 }), was = (await T.ask('say')).pictures; let r = null; for (let k = 0; k < 600; k += 1) { r = await T.ask('steps', { n: 1, hold: 0.05 }); if (r.pictures > was + 1) break; } await T.ask('day'); await T.ask('steps', { n: 10 }); const f = await wheel(T, 26, 70000); return { ...f, w, grown: await T.ask('grown'), failed: r.failed }; } finally { await T.close(); } };
+  const [g, bad] = await Promise.all([grown(), PLANTS ? grown('plant') : null]); claim(g.out.length === 7 && g.out.every((q) => q.off === 0), `GROWN: squares of the page's own grower beside the bench's, levels ${g.out.map((q) => q.name[0]).join(', ')}: ${g.out.reduce((a, q) => a + q.off, 0)} numbers differ; ${g.out.map((q) => q.ms).join(', ')} ms`);
+  if (bad) claim(bad.out.some((q) => q.off > 0), `  planted, one size of wood a kilometre wider: ${bad.out.reduce((a, q) => a + q.off, 0)} numbers differ`);
+  const f = await one(); claim(fine(f) && f.low.up < 3 && f.grown.grown > 50 && f.failed.length === 0, `ANY: another living world (${f.w.kind ?? 'temperate'}, its sun ${f.w.heat.toFixed(2)}), by the wheel to ${f.low.up?.toFixed(1)} m in ${f.seen} pictures: ${f.bare} without land, ${f.holes} with a hole at the foot; ${f.grown.grown} squares grown on the way`);
+  if (PLANTS) { const b = await one(planted('any', 'const WAITS = 9;', 'const WAITS = 0;')); claim(!fine(b), `  planted, the fall not waiting for its land: ${b.holes} pictures with a hole at the foot`); }
 }
 module.exports = { serve, browser, thread, spoiled, claim, ROOT, many };
-if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });
+if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); if (wants('ANY')) await any(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });
