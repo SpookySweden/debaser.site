@@ -1408,6 +1408,7 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
   const c = deep ? at : asFrom(at, kept, ex, ey, ez);
   const tiles = deep ? kept : steady(c, kept, ex, ey, ez);
   fly(c, ex, ey, ez, how.full === true);
+  // (Nor is one kept in depths made smooth, `steady`, each depth by itself: tried on fourteen of them, 2026-12-25, it was farther from the truth in every one it touched, 29 in 100 other and not 19.)
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
   const scattered = how.scattered === true;

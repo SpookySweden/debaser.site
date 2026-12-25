@@ -1228,27 +1228,28 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const rested = now.now - held_.turned > STAGES.waits;
   let stops: Ahead | null = null;
   // (While the wheel keeps its beat, and that is too quick for a picture of here and one of the next: only the next, or each would come as you leave.)
+  // (For where you stand, one a little worn will do as long as at rest: made anew at every stop for that little, it left no time for the fine fire, and without that a ledge in the gas stood there in wide dots as a box with a right angle: 0.79 of its size off, 2026-12-25.)
   const one = Math.max(STAGES.quick, timeOf(least) * now.less.dots ** 2);
   const beats = now.now - held_.turned < 1.2 * held_.every && held_.every < 2.2 * one + 0.3;
   const first_ = beats ? 1 : 0;
   let nth = first_;
   if (slow) for (; nth < STAGES.stops && stops === null; nth += 1) for (let till = beats ? held_.every : STAGES.quick + nth * STAGES.waits, end = till + STAGES.looksOn * (1 - nth); till <= end && stops === null; till += 0.3) {
     const p = stop(nth, till);
-    if (p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, nth === 0 && rested ? STAGES.rests : STAGES.wants)) continue;
+    if (p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, nth === 0 ? STAGES.rests : STAGES.wants)) continue;
     // (Half of the while it will be good: till the view has turned too far, or the way round has gone by what stands near.)
     const round_ = Math.abs(turns_) * Math.hypot(p.x - (g?.x ?? 0), p.y - (g?.y ?? 0), p.z - (g?.z ?? 0));
     stops = stop(nth, till + Math.min(2, (0.7 * STAGES[rested ? 'stands' : 'looks'][0]) / Math.max(0.01, Math.abs(turns_)), ((rested ? 1.3 : 0.8) * willHold(Math.hypot(p.x, p.y, p.z))) / Math.max(0.001, round_)));
   }
   // (First of all the picture for here; then the first of its fine fire, for that is what one stands and looks at; then the next stop, and then the rest of it.)
   if (slow && (stops === null || nth > 1)) {
-    const s = c.stands.to ?? c.stands.on;
   // (Nothing more to do for the way in: the stop you came from, for the way out begins there, and with none ready the first of it was fog.)
   const back = (): Ahead | null => { const p = rested && !beats && held_.stride < 1 ? stop(-1, STAGES.waits) : null; return p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, STAGES.rests) ? null : stop(-1, STAGES.waits + Math.min(2, (0.5 * STAGES.stands[0]) / Math.max(0.01, Math.abs(turns_)))); };
+    const s = c.stands.to ?? c.stands.on;
     if ((stops === null || s?.fire === null) && firesFor(c, all, thread, now)) return true;
     if (stops === null || (s?.firing === true && s.fire === null)) return false;
   }
-  if (stops !== null) first = 0;
     if (stops === null && !(s?.firing ?? false)) stops = back();
+  if (stops !== null) first = 0;
   const from = stops ?? path(first);
   if (first >= STAGES.soon || Math.hypot(from.x, from.y, from.z) > STAGES.begins) return false;
   let long = 0.1;
