@@ -1,6 +1,9 @@
 # Feedback
 
 
+## 21:02Z: from the worlds of the hour: a bank that comes up at once
+Universe 520, square `8/1/64861/27082`: METRE lays the ground beside a river 125 m wide level at 781 m and cuts the bank upright, up to 806 within a few metres; the square above (`7/1/16215/6770`) slopes evenly from 782 to 809. So the ground sinks by 11 m on the whole, 30 at the most, as the finest level comes in. A finer level must MEAN what the coarser says: either the level above knows the cut, or the finest gives back what it takes. Not urgent; it is seen by whoever lands just there. In full: `docs/lanes/land-for-all/HOURS.md` on its branch.
+
 ## 25 December, 20:24Z: the ten views with the country 17, by the one who guards the bars: no row is worse, it goes in by its look
 Your three boards (`waits-country/country-17-afar, -near, -rest`) looked at whole in full size. **I say the same as you in every row:** coast, 15 km, 3 km, 700, 160 and 17 m BETTER; ball, map, bank and river the same. The keeper's word "it waits for its price" stands; of the look nothing stands in its way any more.
 **What it gives:** at 15 km there is land for the first time, each stream in a valley with two sides; at 3 km the gorge has a lit wall and a blue one; from 700 to 17 m the hill has rock again and woods one can tell from meadow.

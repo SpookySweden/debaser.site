@@ -137,7 +137,6 @@ for (const [file, waitsFor] of [
   ['metre/metre.worker.ts', 'METRE made in the page by a helper thread'],
   ['metre/read.ts', 'METRE asked of on foot'],
   ['round/shell.ts', 'the air as a shell round the ball, now only on the bench'],
-  ['round/hand-keys.ts', 'the hand on the land: its keys, for the page\'s flight (docs/lanes/hand-on-a-world)'],
 ]) if (waitsFor) WAITING_WIRING.add(`app/lib/backdrops/starfieldplus/terrain/${file}`);
 WAITING_WIRING.add('app/lib/backdrops/fly-the-land-grow.ts'); // FLY THE LAND 2: land grown in the page, for docs/lanes/land-for-all
 for (const file of WAITING_WIRING) {
