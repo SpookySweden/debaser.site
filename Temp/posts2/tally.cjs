@@ -4,7 +4,7 @@
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { loader } = require('../no-hitch/kit.cjs'), { counter, lum } = require('./count.cjs'), { rideOf } = require('./rides.cjs'), ROOT = path.join(__dirname, '..', '..');
-const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), GROUND = 0xff050703, dye = (n) => { const x = new RegExp(`--dye-${n}:\\s*#([0-9a-fA-F]{6})`).exec(css)[1], [r, g, b] = [0, 2, 4].map((k) => parseInt(x.slice(k, k + 2), 16)); return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0; };
+const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), GROUND = 0xff050703, HAS = /export const DYES = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/engine.ts'), 'utf8'))[1], dye = (n) => { if (!HAS.includes(`'${n}'`)) throw new Error(`the page gives a background no dye ${n}`); const x = new RegExp(`--dye-${n}:\\s*#([0-9a-fA-F]{6})`).exec(css)[1], [r, g, b] = [0, 2, 4].map((k) => parseInt(x.slice(k, k + 2), 16)); return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0; };
 /** The module with a law of one's own, and a galaxy's look; `draw(cam, w, h)` gives the picture. */
 function suns(ride, law = {}, plants = []) { const L = loader(ROOT, plants), M = L('starfieldplus/arms-suns.ts'); Object.assign(M.LAW, law); const look = { seed: ride.seed, map: ride.map, gas: ride.left.gas, young: ride.left.young, ground: GROUND, dye }; let px = null; for (let k = 0; k < 20; k += 1) M.sunsReady(look);
   const draw = (cam, w = ride.w, h = ride.h, share = 1) => { if (!px || px.length !== w * h) px = new Uint32Array(w * h); px.fill(0); M.sunsIn(px, w, h, cam, 1, look, share); return px; }; for (let k = 0; k < 24; k += 1) draw(ride.cam(0)); return { L, M, look, draw }; }

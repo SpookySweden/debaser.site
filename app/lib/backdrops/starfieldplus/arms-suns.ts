@@ -38,6 +38,8 @@ export const LAW = {
   /** How much of a place's dots suns may light (more is a glow), and how much of the light over that the glow keeps. */
   crowd: 0.3, keeps: 0.5, cap: 110,
 };
+/** Colours of suns that are no dyes of a background's (`DYES` in `engine.ts`: any other name comes back white), mixed of those that are, so much of each: as near as they come to the page's own of that name. */
+const MIXED: Readonly<Record<string, readonly (readonly [string, number])[]>> = { butter: [['sepia-paper', 0.45], ['tangerine', 0.3], ['daffodil', 0.25]], amber: [['sepia-paper', 0.42], ['tangerine', 0.38], ['daffodil', 0.2]], apricot: [['tangerine', 0.82], ['daffodil', 0.18]], cream: [['vellum', 0.9], ['tangerine', 0.1]], 'lilac-white': [['moon-ink', 0.5], ['white', 0.5]] };
 /** Their inks by name, an old galaxy's beside a young one's: between the two, each goes over from the one to the other. Small old ones, young ones; then the great. */
 const INKS: readonly (readonly [readonly string[], readonly string[]])[] = [
   [['vellum', 'butter', 'butter', 'apricot', 'tangerine', 'cream', 'white', 'butter'], ['butter', 'butter', 'amber', 'apricot', 'apricot', 'tangerine', 'light-red', 'vellum']],
@@ -93,14 +95,21 @@ export function sunsReady(look: ArmsLook): boolean {
 }
 
 const rgb = (p: number): readonly [number, number, number] => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
+function inkOf(look: ArmsLook, name: string): readonly [number, number, number] {
+  const of = MIXED[name];
+  if (of === undefined) return rgb(look.dye(name));
+  const out: [number, number, number] = [0, 0, 0];
+  for (const [dye, much] of of) rgb(look.dye(dye)).forEach((v, c) => (out[c] += v * much));
+  return out;
+}
 function inked(k: Kernel, look: ArmsLook): void {
   const young = Math.min(1, look.young * 1.5);
-  const key = `${look.seed}|${young.toFixed(2)}|${look.dye('butter')}`;
+  const key = `${look.seed}|${young.toFixed(2)}|${look.dye('tangerine')}|${look.dye('daffodil')}`;
   if (now.inked === key) return;
   const out = floats(k, 2, 64 * 4);
   INKS.forEach(([fresh, old], set) => {
     for (let n = 0; n < 16; n += 1) {
-      const [a, b] = [rgb(look.dye(fresh[n % fresh.length])), rgb(look.dye(old[n % old.length]))];
+      const [a, b] = [inkOf(look, fresh[n % fresh.length]), inkOf(look, old[n % old.length])];
       for (let c = 0; c < 3; c += 1) out[(set * 16 + n) * 4 + c] = b[c] + (a[c] - b[c]) * young;
     }
   });
