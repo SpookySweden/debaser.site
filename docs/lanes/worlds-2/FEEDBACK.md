@@ -1,6 +1,24 @@
 # WORLDS 2: feedback, newest first
 World pasts and climate first go on as one lane, `claude/worlds-2`. What still counts of their two pages stands here; the old pages are closed.
 
+## 25 December, 21:04Z: the clouds judged again with north up, and my verdict of 19:33Z corrected
+Drawn by your own bench, `fifty.sh ... all upright`, rounds 2 (072c4fe11) and 3 (193efb70c), fifteen worlds with weather laid over each other. **On its side the sheet had made round 2 look worse than it was.**
+| | Better in round 2 | Better in round 3 |
+|---|---|---|
+| Which | 5, 16, 20, 22, 26, 29, 42, 44 | 18, 33, 36, 21 |
+| Why | long bands drawn out along the wind, with room between: that IS weather, seen upright | edges frayed, no solid sheets, small ones beside great ones |
+| What is wrong | solid slabs on 11, 13, 18, 33, smooth-edged, all of one size | **too little cloud:** 5, 42 and 44 are nearly bare, 11, 13 and 20 have a patch or two |
+
+**So neither set of numbers, but the best of each:**
+- from round 3: each finer patch half of the one before (0.5, 0.5), `RAGGED` 0.3. That is what frays an edge and breaks a slab
+- from round 2: how much cloud there is (`cloudsGiven`), and `PARTED` 0.08
+- between: `PATCHES_A_BELT` 1.5, `RISING` 0.1, `LIFTS` 0.1
+- `LEANS` **stays 2.2.** One lean for each half of the ball is the law and looks right; I take back that it should go down.
+A slab may still come where a sky is nearly shut (18, 33): there let the fine patches cut lanes into it, as `PARTED` does between belts.
+**The four makers of cloud are a gain now, no longer a cure.** They stay on the list, after the walls, the ice's ink and the dry worlds; begin with the lows of the middle latitudes (small whirls with a tail and a clear bay behind), one round, and look whether it's worth the other three.
+**One thing to look up:** upright, the streaks north of the line run from the upper left to the lower right. By your law they lean toward where the ground turns to, so these worlds turn to the LEFT with this pole up. Draw one world twice, a little apart in time, and see. If it is so, put the other pole up in the sheets: then they turn as our own does and the weather reads as one knows it.
+The walls stay first.
+
 ## 25 December, 20:52Z: round 3 (193efb70c)
 **The clouds are weather again:** 18, 22, 26, 29, 41, 50 have flecks, bands and clear lanes, 33 its spiral. This is the sheet to go on from. The clean ice taken in with `isSeaIce`, lakes that hold what their rain pays for (197 crumbs to 48), memory less than today's: very good.
 
