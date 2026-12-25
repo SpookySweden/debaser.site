@@ -10,13 +10,12 @@ import type { Vec } from './universe';
 
 /** The one switch. Off: every picture is as it was, dot for dot. (Nor does it do anything without HEARTH, whose galaxy it is.) */
 export const POSTS = { on: false as boolean };
-/** The map's own switch: the names, the roads and the ruler over a galaxy at rest. Neither needs the other: the way down is POSTS', the map this one's. */
+
+/** THE GALAXY'S MAP's own one switch (docs/lanes/galaxy-map/BRIEF.md): that lane's, as is `POST`. `?galaxymap=1` turns it on for one tab (`PostNames.tsx`). */
 export const GALAXY_MAP = { on: false as boolean };
 
 /** How far off its middle one stands there, in the galaxy's radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc; one that is round, or no shape at all, is seen whole from farther. And how far to either side of it is still the post's (two rolls and a half), but over a spiral never nearer than `least`: there one is on the way into its disc. */
 export const POST = { at: 1.62, least: 1.5, round: 2.3, rolls: 2.5, step: 1.25 };
-/** THE GALAXY'S MAP's own one switch (docs/lanes/galaxy-map/BRIEF.md): that lane's, as is `POST`. `?galaxymap=1` turns it on for one tab (`PostNames.tsx`). */
-export const GALAXY_MAP = { on: false as boolean };
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (t: number): number => t * t * (3 - 2 * t);
@@ -63,9 +62,12 @@ const slantTo = (away: number, y: number, side: number): number => Math.asin(Mat
  * What a visit remembers of its way down (`Visit.low`): the slant it had as it began (`own`; what a hand has turned since is added), and, when something else is followed from the same place, how far off the way that
  * place was (`slip`, at `at` and with so much of the way `share`), given back over the next three rolls: choosing never moves the camera.
  */
-export type Low = { own: number; slip: number; at: number; share: number; /** How much of the way is the lower path's now. */ now?: number; /** What was followed before, all it had, and from how near (radii) it was let go for this one: the way out takes it up again there. */ was?: { readonly visit: Partial<Visit>; readonly away: number; readonly yaw: number; readonly pitch: number } };
+export type Low = { own: number; slip: number; at: number; share: number; /** Taken up from across the galaxy: its slip does not go by the share. */ across?: boolean; /** How much of the way is the lower path's now. */ now?: number; /** What was followed before, all it had, and from how near (radii) it was let go for this one: the way out takes it up again there. */ was?: { readonly visit: Partial<Visit>; readonly away: number; readonly yaw: number; readonly pitch: number } };
 const GIVEN = Math.log(1.25 ** 3);
-const slipNow = (low: Low, away: number, share: number): number => (low.slip === 0 ? 0 : low.slip * (1 - ease(clamp01(Math.abs(Math.log(away / low.at)) / GIVEN))) * Math.min(1, share / Math.max(1e-6, low.share)));
+/** With less of the lower path than this where one takes a thing up, it was taken up from across the galaxy. */
+const ACROSS = 0.2;
+const slipLeft = (low: Low, away: number): boolean => low.across === true && low.slip !== 0 && Math.abs(Math.log(away / low.at)) < GIVEN;
+const slipNow = (low: Low, away: number, share: number): number => (low.slip === 0 ? 0 : low.slip * (1 - ease(clamp01(Math.abs(Math.log(away / low.at)) / GIVEN))) * (low.across === true ? 1 : Math.min(1, share / Math.max(1e-6, low.share))));
 
 /** Whether the view of a visit does not turn by itself: anywhere the galaxy is seen from outside its suns' own systems. */
 export const standsStill = (state: StarState, visit: Visit): boolean => (POSTS.on || GALAXY_MAP.on) && HEARTH.on && state.features.omega && state.portrait !== null && visit.planet < 0 && (state.outer.p > 0 || visit.low !== undefined);
@@ -89,7 +91,7 @@ export function wayDown(state: StarState, visit: Visit, own: number, away: numbe
   const r = state.portrait.radius;
   const y = to.y;
   const share = lowShare(away / r, farOff(to, r, visit.yaw, own, away / r));
-  if (share <= 0) {
+  if (share <= 0 && !(visit.low !== undefined && (slipLeft(visit.low, away / r) || visit.low.was !== undefined))) {
     delete visit.low;
     return own;
   }
@@ -107,7 +109,7 @@ export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: n
   const r = state.portrait.radius;
   const y = to.y;
   const share = lowShare(away / r, farOff(to, r, visit.yaw, was.pitch, away / r));
-  if (share <= 0) {
+  if (was.low === undefined && share <= 0) {
     delete visit.low;
     return;
   }
@@ -117,7 +119,9 @@ export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: n
   }
   const drawn = was.pitch + share * (slantTo(away / r, y / r, was.low.own > 0 ? 1 : -1) - was.low.own);
   visit.pitch = was.pitch;
-  visit.low = { own: was.low.own, slip: now - drawn, at: away / r, share };
+  // (Let go for one far across the galaxy, from low in the disc: that one's own way is not the lower path at all (`share` 0), but the road's slant is still what it was. Kept as it lay just then, one came out of the galaxy flat
+  // in its plane, past its rim, and saw black. So it is given back like any other, over three rolls, whatever the share: `across`.)
+  visit.low = { own: was.low.own, slip: now - drawn, at: away / r, share, ...(share < ACROSS ? { across: true } : {}) };
 }
 /** What a visit has of what it follows, to be taken up again (`wayBack`). */
 const KEPT = ['system', 'spot', 'heart', 'yaw', 'pitch', 'twist', 'off', 'trail', 'turned', 'low', 'held'] as const;
@@ -159,12 +163,13 @@ export function wayBack(state: StarState, visit: Visit, away: number): number | 
 export const HAND = { near: [0.4, 0.24], flat: [12, 9], leaves: [0.075, 0.15], heart: [0.12, 0.2] } as const;
 /** GALAXY ARMS: how much of its clouds are there, by how near the gas is: they come up over two or three rolls, over the flat disc already, or the light would fall by two fifths in the one roll in which the march comes. */
 export function cloudsNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
-  return evenly(CLOUDS_COME[0], CLOUDS_COME[1], Math.hypot(Math.max(0, Math.hypot(camera.x, camera.z) / r - 1), camera.y / r));
+  // (And wherever the march is: seen flat from outside it was a violet blur without one.)
+  return Math.max(deepNow(camera, r), evenly(CLOUDS_COME[0], CLOUDS_COME[1], Math.hypot(Math.max(0, Math.hypot(camera.x, camera.z) / r - 1), camera.y / r)));
 }
 const CLOUDS_COME = [1, 0.24] as const;
 /** ...with GALAXY ARMS the galaxy is seen whole till a thousand light-years from a sun, and goes over into today's sky by 130: some nine rolls, half of it gone at 350. (Over three it went out like a lamp.) */
 /** (...and the march comes in the flat disc's place over three rolls and more, not in one: in that one a galaxy turned into another.) */
-const HAND_ARMS = { near: [0.68, 0.2], flat: [12, 9] } as const;
+const HAND_ARMS = { near: [0.68, 0.2], flat: [9.5, 5] } as const;
 const LEAVES_ARMS = [0.0025, 0.02] as const;
 /** (...and past the heart: its glow is small from among the arms, so the march need not go for it but right beside it. Gone at 0.2, a ride that passed it lost four fifths of the light.) */
 const HEART_ARMS = [0.025, 0.06] as const;

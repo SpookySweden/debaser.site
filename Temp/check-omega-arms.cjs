@@ -7,6 +7,7 @@
  *   5 with the eye still not a flash; on the slow way, ten rolls, no more than a tenth over the dear truth's own count (every dot asked 4 x 4 times; `--truth 8`): three galaxies
  *   6 what is left for the suns: nothing hidden where there is no cloud, and behind one no more light than comes through
  *   7 the page's own way in: told `?arms=1` as the page tells it, and by no tool's hand, the suns are drawn, there from the first picture of the way down; told `?arms=0`, none
+ *   8 out again after another sun was taken up from across the galaxy, low in the disc: one rises over it as one goes, and sees it (once one came out flat in its plane, past its rim, into black)
  *   (the times: Temp/arms/browser.cjs, in a real browser)
  * Run: node Temp/check-omega-arms.cjs [--only 1,3]        node Temp/check-omega-arms.cjs --plants (each planted fault must be caught; the ones in the kernel want clang, as GitHub's Linux has it)
  */
@@ -17,6 +18,7 @@ const CLOUDS = 'starfieldplus/arms-clouds.ts', KERNEL = 'starfieldplus/arms-kern
 /** name: [file ('C': the kernel's source), what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
   on: [ARMSF, 'export const ARMS = { on: false as boolean };', 'export const ARMS = { on: true as boolean };', '1'],
+  flat: [POSTS, 'if (was.low === undefined && share <= 0) {', 'if (share <= 0) {', '8'],
   hangs: ['C', 'WORK = TILES = DRAWN = 0; for', 'static i32 often_; often_ += 1; WORK = TILES = DRAWN = 0; P[0] += (often_ & 7) * 2e-4f; for', '2'],
   lamp: [POSTS, 'const LEAVES_ARMS = [0.0025, 0.02] as const;', 'const LEAVES_ARMS = [0.0125, 0.0145] as const;', '3'],
   swims: ['C', 't = MAX(t, zero);', 't = MAX(tm, zero);', '4'],
@@ -86,6 +88,9 @@ const test = {
   6() {
     const { C, k, folds, ways, camOf, L } = kernelOf(), K = ways('young', 0), all = C.cloudsOf(K.seed & 0xffff, K.map, 1, 1), M = L('starfieldplus/arms-seam.ts'); let hid = 0, clear = 0; for (const [q, w, h] of [[150, 384, 216], [230, 384, 216], [230, 478, 259], [330, 600, 323]]) { const cam = camOf(K.slow[q], w / 384), px = new Uint32Array(w * h).fill(0xffc8c8c8); const drawn = C.drawClouds(px, w, h, cam, K.unit, all, folds, { rose: [0, 0, 0], blue: [0, 0, 0] }, 1, 0xff000000); assert.ok(drawn); const S = M.seam; assert.equal(S.veil.length, w * h);
       for (let i = 0; i < w * h; i += 1) { const seen = (px[i] & 255) / 200; assert.ok(Math.abs(seen - S.veil[i]) < 0.012, `dot ${i} of ${w} x ${h}: ${seen.toFixed(3)} of the light comes through, the suns are told ${S.veil[i].toFixed(3)}`); if (S.veil[i] < 0.5) { hid += 1; assert.ok(S.veilFar[i] > 0 && S.veilFar[i] < 3); assert.equal(M.through(S, i, S.veilFar[i] * 0.9), 1); assert.ok(Math.abs(M.through(S, i, S.veilFar[i] * 1.1) - S.veil[i]) < 1e-6); } else if (S.veil[i] === 1) { clear += 1; assert.equal(M.through(S, i, 9), 1); } } } assert.ok(hid > 5000 && clear > 5000); return `four pictures in three windows: ${hid} dots behind a cloud, ${clear} clear`;
+  },
+  8() {
+    const { run, AGES: ages } = require('./arms/out.cjs'), { list } = run({ age: ages.grown, nth: 1, which: 0.9, per: 14, rollsOut: 24, plants: planted() }), out = list.filter((q) => q.way === 'out' && q.far > 1.25 && q.far < 2.3 && q.rung === 'galaxy'); assert.ok(new Set(list.map((q) => q.sun)).size > 1, 'no other sun was taken up: this ride proves nothing'); assert.ok(out.length >= 2, 'never out'); const low = Math.min(...out.map((q) => q.high / q.far)), dim = Math.min(...out.map((q) => q.light)); assert.ok(low > 0.15 && dim > 6, `${low.toFixed(3)} of the way off is all it stands over the disc; light ${dim.toFixed(1)}`); return `at the least ${low.toFixed(2)} of the way off over the disc, light ${dim.toFixed(1)}`;
   },
   7() {
     const { side, dotOf, into } = require('./hearth/kit.cjs'), me = side(ROOT, { hearth: true, f: 0.3, plants: planted() }), A = me.L(ARMSF), P = me.L(POSTS), M = me.L('starfieldplus/arms-suns.ts'), S = me.L('starfieldplus/arms-seam.ts'), H = me.L('starfieldplus/hearth-live.ts'); assert.deepEqual([A.ARMS.on, P.POSTS.on], [false, false]);

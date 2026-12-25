@@ -1556,7 +1556,6 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     const turning = state.rung === 'galaxy' ? driftStep(state, galaxy, env) : null;
     const yawWas = turning?.yaw ?? 0;
     paceGalaxy(galaxy, state.cosmos.root.sandbox.clock, gv);
-    if (POSTS.on && state.rung === 'galaxy') roadBack(galaxy, gv);
     const post = postAsked(state, gv);
     // (THE POSTS: rolled out past where one thing was let go for another, the one before is taken up again.)
     if (POSTS.on && state.rung === 'galaxy') roadBack(galaxy, gv);
