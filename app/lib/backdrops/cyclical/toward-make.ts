@@ -22,6 +22,10 @@ export type TowardStep = { key: string; done: boolean; /** Nothing to be made: t
 
 /** `wider`: a picture covers so much more than the window, for the way to the next is as long. */
 export const STATIONS = { wider: 1.3, step: Math.SQRT2, coarse: 4, fine: 5, dots: 700_000, mesh: 128 };
+/** How the cloth is laid: of what is hot only the cold share shows as thread, and about the galaxy it is gone. */
+export const CLOTH = { cold: HAZE.half, rim: HALO.rim };
+/** For the benches: what the last way was made of. */
+export const MADE_OF: { now: Work | null } = { now: null };
 type Work = { key: string; near: Run | null; far: Run | null; ground: { coarse: Ground; fine: Ground } | null; leaves: { k: 4 | 5; leaf: Leaf }[]; many: Record<4 | 5, number>; held: Record<4 | 5, Held>; joined: boolean; halo: Halo | null; haze: Haze | null; made: Set<number>; told: boolean };
 
 export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked) => TowardStep {
@@ -32,6 +36,7 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const ly = MAP_WIDE.ly;
     if (work === null || work.key !== asked.key) work = { key: asked.key, near: null, far: null, ground: null, leaves: [], many: { 4: 0, 5: 0 }, held: { 4: holdNone(wideOf(4)), 5: holdNone(wideOf(5)) }, joined: false, halo: null, haze: null, made: new Set(), told: false };
     const its = work;
+    MADE_OF.now = its;
     const going = { done: false, station: null, stars: null };
     if (its.ground === null) {
       const had = cloth();
@@ -107,8 +112,8 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const there = left * left * (3 - 2 * left);
     if (there > 0) {
       const alone = wide * STATIONS.wider * 1.1 + (2 * Math.abs(off[0]) * wide) / w < 2 * ball * ly;
-      const pieces = alone ? [{ it: held[5], ball: -edge, gone: 1, rim: HALO.rim }] : [{ it: held[5], ball, gone: goneAt(depth, 5) }, { it: held[5], ball: edge, gone: goneAt(depth, 5), rim: HALO.rim, less: true }, { it: held[4], ball: -ball, gone: 1 }];
-      for (const { it, ball: b, ...more } of pieces as { it: Held; ball: number; gone: number; rim?: number; less?: boolean }[]) throwWoven(it, into, { at, ball: b, middle: [0, 0, 0], cold: HAZE.half, rim: more.rim, less: more.less }, view, more.gone, [0, 0, 1], deep);
+      const pieces = alone ? [{ it: held[5], ball: -edge, gone: 1, rim: CLOTH.rim }] : [{ it: held[5], ball, gone: goneAt(depth, 5) }, { it: held[5], ball: edge, gone: goneAt(depth, 5), rim: CLOTH.rim, less: true }, { it: held[4], ball: -ball, gone: 1 }];
+      for (const { it, ball: b, ...more } of pieces as { it: Held; ball: number; gone: number; rim?: number; less?: boolean }[]) throwWoven(it, into, { at, ball: b, middle: [0, 0, 0], cold: CLOTH.cold, rim: more.rim, less: more.less }, view, more.gone, [0, 0, 1], deep);
       into.put(lit, far);
     } else into.put(lit, far);
     for (let i = 0; i < far.length; i += 1) {
