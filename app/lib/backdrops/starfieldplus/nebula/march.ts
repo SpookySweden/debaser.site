@@ -133,7 +133,7 @@ export const NEARER = {
   least: 0.08,
   drifts: 2.4,
   /** ...and how unevenly light falls on a wall of dust you stand before, by its small folds, where no sun faces it: a wall in the shade was a flat sheet of one colour (`even`: a fold as thick as that is as bright as without). */
-  sheets: 4,
+  sheets: 3,
   even: 0.1,
   calm: 0.5,
   /** The dust in it, how strongly its threads show, how strongly it throws light on the way it was going (0: every way alike), how much of it against a wall's, and how much bluer than it came. */
@@ -526,7 +526,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       }
       let [thrown, blue] = [1, 1];
       // (Its colour stays: only how much light there is.)
-      if (inside > 0 && cold >= 0.5 && kind !== 'dark' && !whole) thrown = Math.max(0.35, Math.min(1.8, expOf(inside * (2 * cold - 1) * NEARER.sheets * (walled - LOOK.great * great - NEARER.even + 0.8 * finer))));
+      if (inside > 0 && cold >= 0.5 && kind !== 'dark' && !whole) thrown = Math.max(0.3, Math.min(1.1, expOf(inside * (2 * cold - 1) * NEARER.sheets * (walled - LOOK.great * great - NEARER.even + 0.8 * finer))));
       if (inside > 0 && cold < 0.5 && all > 0) {
         // (It goes over into a wall's as it goes over into a wall.)
         const thin = inside * (1 - 2 * cold);
