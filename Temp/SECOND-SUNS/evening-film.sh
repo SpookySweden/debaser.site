@@ -1,4 +1,5 @@
 # An evening of two suns, 20 s at his window's size, in four parts side by side: sh Temp/SECOND-SUNS/evening-film.sh <name> <from> <to> <ground.cjs's own words ...>
+command -v ffmpeg >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null; }
 name=$1; from=$2; to=$3; shift 3
 [ -d Temp/second-suns-out ] || node -e "require('./Temp/SECOND-SUNS/stage.cjs').build()"
 mkdir -p Temp/shots

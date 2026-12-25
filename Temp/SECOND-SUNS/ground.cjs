@@ -230,6 +230,10 @@ if (opt('why', '') !== '') {
     out.push({ sec, drawn: handed !== null, far: Math.hypot(...d), radius: planet.radius, size: at('state').sizeOf === undefined ? null : 1, visit: vt === null ? null : { system: vt.system, planet: vt.planet, arrive: vt.arrive, terrain: !!vt.terrain, zoom: vt.zoom }, how: galaxy.sb.how[K], life: galaxy.sb.how.length, away: vt?.terrain ? Math.exp(vt.terrain.c.lh) : null, speed: (() => { const b = M.U.placeOnOrbit(planet, M.SP.simTime(galaxy) + 1 / 60, { x: 0, y: 0, z: 0 }); return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / planet.radius; })() });
   }
   for (const o of out) console.log('WHY', JSON.stringify(o));
+  // (What the last picture had to draw of this system: its bodies in the lists, and how many there were in all.)
+  const ds = Object.keys(require.cache).filter((k) => k.startsWith(path.normalize(OUT))).map((k) => require.cache[k].exports?.scratch).find((x) => x?.which !== undefined), mineIs = [];
+  for (let i = 0; i < ds.which.length; i += 1) if (ds.system[i] === K && ds.rad[i] > 0) mineIs.push(`${i}: which ${ds.which[i]} kind ${ds.kind[i]} rad ${ds.rad[i].toFixed(1)} at ${ds.sx[i].toFixed(0)},${ds.sy[i].toFixed(0)}`);
+  console.log('WHY lists', ds.which.length, 'long; of this system', mineIs.length, mineIs.slice(0, 12).join(' | '), '| bands', planet.bands, 'kind', world.kind);
   process.exit(0);
 }
 
