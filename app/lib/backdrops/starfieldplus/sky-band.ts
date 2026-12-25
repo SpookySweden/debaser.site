@@ -12,7 +12,7 @@ import type { Camera } from './universe';
 /** How much of the band is there in the picture drawn last: so much less of the galaxy's old body is drawn (the same suns, twice). */
 export const bandNow = { share: 0, /** ...and how far one is over the seam: from the galaxy's own drawing (0) into its night sky (1). */ seam: 0, /** The sun that is the one light ahead, before any is one's own by nearness; and how much it is that. */ goal: -1, lit: 0 };
 /** THE SEAM: so far from the sun one goes to (in the galaxy's radii) its sky begins to come, and so near it is whole: some five rolls, over which the galaxy's own drawing goes. (Till then there were four dark rolls.) */
-const SEAM = { from: 0.17, whole: 0.05 };
+const SEAM = { from: 0.21, whole: 0.065 };
 /** ...how far over it one is, `off` radii from that sun: evenly by the roll. */
 export const seamAt = (off: number): number => smooth(0, 1, Math.log(SEAM.from / Math.max(1e-6, off)) / Math.log(SEAM.from / SEAM.whole));
 /** It comes in, and goes over into the next sun's, in so many pictures. */

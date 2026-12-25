@@ -77,8 +77,6 @@ function stepSkyBand(f: DrawBodies): number {
   Object.assign(bandNow, { goal: kept.goal, lit: kept.lit });
   return bandComes(band, still) * Math.max(kept.seam, Math.min(1, farNow.along * 10));
 }
-/** So much of the band's light is lost to an eye beside a sun. */
-const BESIDE = 0.6;
 /** What is faint beside each sun seen as a disc: lost in its glare. */
 function drownedBySuns(f: DrawBodies, sheet: Faint): void {
   for (let n = 0; n < f.drawn; n += 1) if (scratch.kind[n] === 0 && scratch.rad[n] > 1.5) drowned(sheet, scratch.sx[n], scratch.sy[n], scratch.rad[n]);
@@ -201,13 +199,12 @@ export function drawLast(f: DrawBodies): void {
     // (A planet's or a moon's dot, however small, keeps its own colour: the glow lights only the sky and the faint stars, never a world: Luke, 2026-12-11, planets changing colour with distance.)
     for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && !notInFront(n) && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
     for (let n = 0; n < BLOOM_DOTS.length; n += 2) bloomKeep(w, h, BLOOM_DOTS[n] + 0.5, BLOOM_DOTS[n + 1] + 0.5, 0.8);
-    // (An eye beside a sun sees less of the sky: the band steps back behind its system.)
-    const beside = Math.max(0, Math.min(1, (farNow.along - 0.65) / 0.35)), seen = banded * (1 - BESIDE * beside * beside * (3 - 2 * beside));
+    // (It is there all the way in, to the world: only close round a sun's disc is it lost.)
     const marks = terrainNow === null ? keptMarks(w) : emptyOnly(pixels);
-    if (seen > 0 && airy > 0) drawBandLight(f, pixels, seen, airy, marks);
+    if (banded > 0 && airy > 0) drawBandLight(f, pixels, banded, airy, marks);
     if (nearly('dust')) drawSystemDust(f, pixels, farNow.along * airy, marks);
     if (nearly('pass')) drawPassing(f, pixels, Math.max(bandNow.seam ** 2, Math.min(1, farNow.along * 5)) * airy, marks);
-    if (seen > 0 && airy > 0) drawBandSuns(f, pixels, seen * airy, marks);
+    if (banded > 0 && airy > 0) drawBandSuns(f, pixels, banded * airy, marks);
     bandNow.share = banded;
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);
