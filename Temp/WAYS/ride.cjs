@@ -6,12 +6,13 @@ if (process.env.FLEET !== '1') { console.log('only on GitHub: it changes the fil
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 /** Each: the galaxy (kind and stage), the share of the cycle, the world wanted, and the way. */
 const RIDES = {
-  'spiral-young': { kind: 'spiral', stage: ['young'], f: 0.2, worlds: ['ocean', 'temperate'], way: 'wheel' },
+  'spiral-young': { kind: 'spiral', stage: ['young', 'burning'], f: 0.3, worlds: ['ocean', 'temperate'], way: 'wheel' },
   'spiral-grown': { kind: 'spiral', stage: ['burning'], f: 0.4, worlds: ['temperate', 'ocean', 'eye'], way: 'wheel' },
   'spiral-old': { kind: 'spiral', stage: ['fading'], f: 0.485, worlds: ['desert'], way: 'wheel' },
   giant: { kind: 'giant', stage: ['burning', 'fading'], f: 0.42, worlds: ['gas'], way: 'wheel' },
   dwarf: { kind: 'dwarf', stage: ['burning', 'young'], f: 0.42, worlds: ['ice', 'airless'], way: 'wheel' },
-  nebula: { kind: 'spiral', stage: ['burning'], f: 0.38, way: 'nebula' },
+  nebula: { kind: 'spiral', stage: ['burning'], f: 0.38, cloud: 'dark', way: 'nebula' },
+  'nebula-birth': { kind: 'spiral', stage: ['burning'], f: 0.38, cloud: 'birth', way: 'nebula' },
   'dying-sun': { kind: 'spiral', stage: ['fading', 'burning'], f: 0.485, way: 'dying' },
   hole: { kind: 'spiral', stage: ['fading'], f: 0.485, way: 'hole' },
   click: { kind: 'spiral', stage: ['burning'], f: 0.4, worlds: ['ocean', 'temperate', 'desert', 'eye', 'ice'], way: 'click' },
@@ -19,6 +20,7 @@ const RIDES = {
 };
 const name = arg('--ride', 'spiral-old'), R = RIDES[name];
 if (R !== undefined && arg('--worlds', null) !== null) R.worlds = arg('--worlds').split(',');
+if (R !== undefined && arg('--at', null) !== null) R.f = Number(arg('--at'));
 const out = path.join(arg('--out', 'Temp/shots'), arg('--as', name)), PORT = 4583;
 const [CELL, W, H, MINUTES, CYCLE] = [4, 600, 323, 180, 253];
 if (R === undefined) throw new Error(`no ride ${name}`);
@@ -71,7 +73,7 @@ change(`${LIB}starfieldplus/draw-behind.ts`, "  // GRAND (`./grand.ts`): OMEGA's
       G.__suns = state.systems.slice(0, count).map((s, k) => {
         const sun = sunHere(state, k);
         const worlds = (all[k]?.bodies ?? []).filter((b) => b.moon === -1 && b.planet >= 0).sort((a, b) => a.planet - b.planet).map((b) => (b.kind === 'gas' || b.kind === 'anomaly' ? b.kind : probeBasics(b, all[k].suns[0]).kind));
-        return { k, name: s.name, ...sunAt(k), gone: gone(state.sb, k), sun: sun === null ? null : { state: sun.state, last: sun.last, shell: sun.shell, size: sun.size }, worlds };
+        return { k, name: s.name, at: [s.x + off[k * 3], s.y + off[k * 3 + 1], s.z + off[k * 3 + 2]], ...sunAt(k), gone: gone(state.sb, k), sun: sun === null ? null : { state: sun.state, last: sun.last, shell: sun.shell, size: sun.size }, worlds };
       });
     }
     const v = state.visit;
@@ -84,7 +86,7 @@ change(`${LIB}starfieldplus/draw-behind.ts`, "  // GRAND (`./grand.ts`): OMEGA's
       world: G.__wantWorld === undefined ? null : { x: state.pickX[G.__wantWorld], y: state.pickY[G.__wantWorld], r: state.pickR[G.__wantWorld] },
       heart: giant === undefined ? null : seen(giant.x, giant.y, giant.z),
       cloud: cloud === undefined ? null : { ...seen(cloud.x, cloud.y, cloud.z), size: cloud.size },
-      clouds: (G.__clouds ?? []).map((c: { name: string; x: number; y: number; z: number; size: number }) => ({ name: c.name, size: c.size, ...seen(c.x, c.y, c.z) })),
+      clouds: (G.__clouds ?? []).map((c: { name: string; x: number; y: number; z: number; size: number }) => ({ name: c.name, size: c.size, at: [c.x, c.y, c.z], ...seen(c.x, c.y, c.z) })),
       away: probeAway(state),
     };
   }
@@ -291,17 +293,21 @@ function count(px, was, soon) {
   } else if (R.way === 'nebula') {
     for (let n = 0; n < 40 && ((await look()).sky?.clouds ?? []).length === 0; n += 1) await sleep(500);
     const clouds = (await look()).sky.clouds;
-    const best = clouds.filter((c) => c.ahead > 0 && c.x > 40 && c.x < W - 40 && c.y > 25 && c.y < H - 25).sort((a, b) => b.size / b.off - a.size / a.off)[Number(arg('--cloud', 0))];
+    const best = clouds.filter((c) => c.name.startsWith(R.cloud) && c.ahead > 0 && c.x > 40 && c.x < W - 40 && c.y > 25 && c.y < H - 25).sort((a, b) => b.size / b.off - a.size / a.off)[Number(arg('--cloud', 0))];
     console.log('clouds', clouds.length, 'gone for', JSON.stringify(best));
     if (best === undefined) done(1, 'no cloud in the picture');
     WENT.cloud = best;
+    // (A star-birth cloud has suns in it: ridden to the one nearest its middle, so the way goes through it. A dark one: straight at it.)
+    const heart = R.cloud !== 'birth' ? null : suns.filter((s) => !s.gone).map((s) => ({ ...s, in: Math.hypot(...s.at.map((v, i) => v - best.at[i])) / best.size })).sort((a, b) => a.in - b.in)[0];
+    if (heart) { WENT.sun = heart; console.log('to the sun in it', JSON.stringify(heart)); await inside((k) => { self.__wantSun = k; }, heart.k); }
     await inside((c) => { self.__cloud = c; }, best.name);
     await sleep(300);
     let least = Infinity, past = 0;
-    for (let n = 0; n < 46 && past < 12; n += 1) {
-      const c = (await look()).sky.cloud;
+    for (let n = 0; n < (heart ? 60 : 46) && past < (heart ? 60 : 12); n += 1) {
+      const { cloud: c, sun: s, visit: v } = (await look()).sky;
+      if (heart && v?.system === heart.k && v.shown < 1.2) break;
       if (c !== null && c.off < least) least = c.off; else past += 1;
-      if (c !== null && c.off > c.size * 0.35) await point(c);
+      if (heart) { if (v?.system !== heart.k || v.shown > 3) await point(s); } else if (c !== null && c.off > c.size * 0.35) await point(c);
       await roll('in');
       if (n > 6) await sleep(1200);
       await still(`to a nebula: ${c === null ? '?' : (c.off / c.size).toFixed(2)} of its size off`, 'nebula-in');
@@ -347,7 +353,7 @@ function count(px, was, soon) {
     // AND OUT AGAIN, roll by roll, to the map.
     for (let n = 0; n < 170 && (await inGalaxy()); n += 1) { await roll('out'); await still('out', R.way === 'follow' ? 'follow-out' : 'out', n % 3 !== 0); }
   }
-  for (let n = 0; n < 40 && (await inGalaxy()) === false; n += 1) { const { map } = await look(); if (map.to < 0.37) break; await roll('out'); await still('out on the map', 'map-out', true); }
+  for (let n = 0; n < 40 && (await inGalaxy()) === false; n += 1) { const { map } = await look(); if (map.to < 0.39) break; await roll('out'); await still('out on the map', 'map-out', true); }
   const failed = await page.evaluate(() => window.__failed ?? null);
   await browser.close();
   if (failed !== null) errors.push(`the sky failed: ${failed}`);
