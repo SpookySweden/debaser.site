@@ -201,6 +201,14 @@ export function fallSome(sheet: Sheet, { cosmos: { cycle, rails } }: OmegaState,
   const u = (cycle.n * 2.39996) % 6.28318;
   for (let i = all ? 0 : part; i < n; i += all ? 1 : 12) fall[i] = fallingAt(nearest(rails.matterX[i] - middle[0]), nearest(rails.matterY[i] - middle[1]), nearest(deep[i] - middle[2]), u);
 }
+/** What the first notch out needs of the whole map, one thing a picture, while nobody rolls yet: how crowded each stands, and how much of the shape there is there. True: there was something to do. */
+export function readied(sheet: Sheet, state: OmegaState, middle: V3): boolean {
+  const { cycle } = state.cosmos;
+  if (sheet.of !== `${cycle.u} ${cycle.n} ${cycle.matter.n}`) crowdAt(sheet, state);
+  else if (sheet.about !== `${sheet.of} ${middle.join()}`) fallSome(sheet, state, middle);
+  else return false;
+  return true;
+}
 /** Far out the chart is not drawn: a twelfth of the galaxies a picture have their ink afresh. */
 export function inkSome(sheet: Sheet, state: OmegaState): void {
   const { cycle, rails } = state.cosmos;

@@ -2,7 +2,7 @@ import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
-import { BESIDES, chartOf, cutApart, dotsOf, drawnFor, dustOf, fallSome, inkSome, layDust, listed, newSheet, practiseDots, roomFor, takeApart, type Sheet } from './out-map';
+import { BESIDES, chartOf, cutApart, dotsOf, drawnFor, dustOf, fallSome, inkSome, layDust, listed, newSheet, practiseDots, readied, roomFor, takeApart, type Sheet } from './out-map';
 import { askWeb, clearSeats, endWeb, heldOf, inHour, minuteOf, newWeb, PACE, readyFor, turnWeb, type Web } from './out-web';
 import { newSeated, seatsAt, seatSome, type Seated } from './out-seats';
 import { clothLook, deepAt, farOf, freeAt, inkAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
@@ -302,7 +302,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     // (Each galaxy's seat, and the room for them all, before anybody rolls: the first notch has enough to do.)
     seat(state, out, viewNow(out, w, h).stand);
     roomFor(out.sheet, state.cosmos.cycle.matter.n);
-    if (practiseDots(state, out.chart, viewNow(out, w, h).stand, w, h, out.seated, out.practised)) out.practised += 1;
+    if (!readied(out.sheet, state, out.cloth.centre) && practiseDots(state, out.chart, viewNow(out, w, h).stand, w, h, out.seated, out.practised)) out.practised += 1;
     const ground = env.ground === undefined || env.ground === 0 ? 0 : env.ground;
     for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0 || pixels[i] === ground) pixels[i] = out.picture[i];
     // (The first pictures of the way out are the last one of the map.)
