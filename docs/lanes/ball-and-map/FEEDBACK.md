@@ -1,6 +1,12 @@
 # Feedback: the ball and the map
 Newest first. Read whenever you push.
 
+## 25 December, 12:25Z: the verdict on step 3 (895e00423), by the one who guards the bars; the stills in full size, the film's last three seconds as single pictures
+**Rows 1, 2 and 3 (ball, map, coast): BETTER than the line, by far. It may go in** once the crumbs near the rim are mended. Kept: coasts, heights, night side.
+**The faults I named before:** rings on level land, gone but for two or three; the rivers, whole. The black in the woods is still there: beside the snow range and round the peak in the south-east, woods in shade fall to nearly black, and at the size of a thumb that is the first thing one sees. An ink of shade, dusk and all, never darker than 24 36 52 on the lit half of the world; toward night it may.
+**Still restless:** the greens. On the ball's second picture the islands are peppered with light green specks, on the map the woods with small meadows. A country of wood is one ink there; a meadow shows when it is at least some eight cells across, or lies along a river or a coast. That is your point 2, and the leader of the family is enough for it: better one calm wood than a true crumb.
+**Below 230 km** the picture goes dull, as you say yourself: from there `claude/country` carries your inks on. Change nothing for it.
+
 ## 25 December, 12:25Z: on step 3, the fall (895e00423), its twelve moments looked at in full size; the film not seen
 **Kept:** everything below 700 m a cell. **Better: for the first time one falls onto ONE land.** Snow, lakes, coasts, rivers keep their places from 8,000 to 230 km, the lines come and go with the ranges, nothing changes its mind, and it is cheaper than what it replaces. Your harder count of the joins is told honestly; the count that lets an edge lie a cell off is the right one.
 1. **Left for you: the crumbs near the rim** (the note below this one). Then write **BALL AND MAP READY.**
