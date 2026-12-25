@@ -31,7 +31,7 @@ import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { grainsFor, LIES, lightAt, lightOf, ONE_LIGHT } from './one-light';
-import { dwarfSwarm, GIANT, giantOf, giantSwarm, swarmAt, type Swarm } from './giants';
+import { dwarfSwarm, GIANT, giantOf, giantSwarm, readyGiants, swarmAt, type Swarm } from './giants';
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
@@ -3197,7 +3197,11 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
     makeLastBlue(cycle, all);
     return list;
   };
-  if (inNode()) return made(meetingsOf(cycle));
+  if (inNode()) {
+    const list = made(meetingsOf(cycle));
+    readyGiants(cycle);
+    return list;
+  }
   const scope = globalThis as { requestIdleCallback?: (go: (d: { timeRemaining(): number }) => void) => number };
   greatBite = GREAT_BITE.asked;
   if (greatBuilding !== cycle) {
@@ -3213,6 +3217,7 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
       else {
         made(all);
         greatBuilding = null;
+        later(() => readyGiants(cycle));
       }
     };
     later(go);

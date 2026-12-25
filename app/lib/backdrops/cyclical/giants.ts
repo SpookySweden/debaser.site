@@ -66,6 +66,9 @@ function placed(cycle: Cycle & HolePlaces): Placed {
 }
 const LAID = new WeakMap<Float64Array, Map<number, Omit<Giant, 'shells' | 'second' | 'apart'>>>();
 
+/** Where they all stand, worked out before the first giant asks (it would be one long picture: `sim.ts`, once the cycle's meetings are known). */
+export const readyGiants = (cycle: Cycle & HolePlaces): void => void placed(cycle);
+
 /** How it lies, by who stands round it. */
 function laid(cycle: Cycle & HolePlaces, patch: number): Omit<Giant, 'shells' | 'second' | 'apart'> {
   let all = LAID.get(cycle.ripples);
