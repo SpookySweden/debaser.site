@@ -136,7 +136,10 @@ const test = {
     assert.deepEqual(dark, ['happening']); return `nine names, I and V, and what a round one hasn't: ${dark.join()}`;
   },
   7() {
+    // (The clouds' own clock, as in claim 1: it ticks the same for both.)
+    let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (on) => {
+      tick = 1000;
       const me = side(ROOT, { hearth: true, plants }), A = me.L('starfieldplus/ways-ahead.ts').WAYS_AHEAD, D = me.L('starfieldplus/draw-lists.ts'), g = []; A.on = on;
       const S = me.L('seeing/switch.ts'), H = me.L(LIVE); if (on) assert.deepEqual([...H.PRACTISED, 'natural', 'weight'].sort(), S.allWays().map((w) => w.id).sort(), 'a way of seeing is not practised');
       into(me, dotOf(me, 'spiral', 1)); let first = -1;
@@ -144,7 +147,7 @@ const test = {
       const rested = A.pieces; if (on) { assert.ok(first >= 0, `not practised after 420 pictures (${rested} pieces)`); me.act('wheel-out'); let went = 0; for (let k = 0; k < 9; k += 1) { me.step(); went = Math.max(went, A.pieces - rested); me.draw(); } assert.equal(went, 0, 'practised again at once'); } else assert.equal(rested, 0);
       return { g, first, rested };
     };
-    const [a, b] = [film(false), film(true)], n = a.g.findIndex((x, k) => x !== b.g[k]); assert.equal(n, -1, `picture ${n} of ${a.g.length} is another for the practice`);
+    const [a, b] = [film(false), film(true)], n = a.g.findIndex((x, k) => x !== b.g[k]); performance.now = own; assert.equal(n, -1, `picture ${n} of ${a.g.length} is another for the practice`);
     return `eight ways practised in ${b.rested} pieces, by picture ${b.first}; ${a.g.length} pictures the same without it`;
   },
 };
