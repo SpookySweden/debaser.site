@@ -19,7 +19,9 @@ export const KNOTS = 96;
 /** ...and of the small ones that are there before it. */
 export const SOFT_KNOTS = 64;
 const HAS = 5;
-export type Air = { readonly n: number; readonly cells: Uint16Array; /** What a whole number of each stands for. */ readonly by: Float32Array; readonly lamps: readonly { readonly x: number; readonly y: number; readonly z: number; readonly power: number }[]; /** Of a dark cloud: the more dust a line meets, the less of the galaxy's light is left on it (`march.ts` `SKYLIT`). */ readonly dark?: boolean };
+export type Air = { readonly n: number; readonly cells: Uint16Array; /** What a whole number of each stands for. */ readonly by: Float32Array; readonly lamps: readonly { readonly x: number; readonly y: number; readonly z: number; readonly power: number }[]; /** Of a dark cloud: the more dust a line meets, the less of the galaxy's light is left on it (`march.ts` `SKYLIT`). */ readonly dark?: boolean; /** Two airs as one (`mixedAir`). */ readonly mixed?: Mixed };
+/** So much of each of what `a` says and so much of `b`; all that ever come of the same two have one `place` in the kernel's memory. */
+export type Mixed = { readonly a: Air; readonly b: Air; readonly p: Float32Array; readonly q: Float32Array; readonly place: object };
 const WHOLE = 65535;
 /** The most dust a knot has (so much that a step or two of it is a wall). */
 const MOST = 120;
@@ -84,18 +86,31 @@ export function* airing(v: Volume, on: readonly boolean[], eye: Eye, n = KNOTS, 
 
 /* ------------------------------------------------------------------ the page's side */
 
-/** Two airs of one cloud as one, `share` of it the second's: knot by knot. (In tenths, and the last few are kept: it is a million sums, and a page that stands still makes none.) */
-const mixes: { a: Air; b: Air; share: number; air: Air }[] = [];
+/** Two airs of one cloud as one, `share` of it the second's: knot by knot. (In tenths, and the last few are kept: it is a million sums, and a page that stands still makes none.) The kernel makes those sums where it needs them (`laying.ts` `airIn`), and the page only where somebody reads its `cells`. */
+type Mix = { readonly a: Air; readonly b: Air; share: number; air: Air; cells: Uint16Array | null; /** Whose sums `cells` are. */ of: Air | null };
+const mixes: Mix[] = [];
 export function mixedAir(a: Air, b: Air, share_: number): Air {
   const share = Math.round(share_ * 10) / 10;
   if (share <= 0 || a.n !== b.n) return share < 0.5 ? a : b;
   if (share >= 1) return b;
   const had = mixes.find((m) => m.a === a && m.b === b);
   if (had?.share === share) return had.air;
-  const cells = had?.air.cells ?? new Uint16Array(a.cells.length);
   const by = a.by.map((v, c) => Math.max(v, b.by[c]));
   const [p, q] = [a.by.map((v, c) => (v / Math.max(1e-30, by[c])) * (1 - share)), b.by.map((v, c) => (v / Math.max(1e-30, by[c])) * share)];
+  const mix: Mix = had ?? { a, b, share, air: a, cells: null, of: null };
+  const air: Air = { n: a.n, get cells() { return mixedCells(mix, air); }, by, lamps: a.lamps, dark: a.dark, mixed: { a, b, p, q, place: mix } };
+  Object.assign(mix, { share, air });
+  if (had === undefined) {
+    if (mixes.length >= 2) mixes.shift();
+    mixes.push(mix);
+  }
+  return air;
+}
+function mixedCells(mix: Mix, air: Air): Uint16Array {
+  if (mix.of === air && mix.cells !== null) return mix.cells;
+  const { a, b, p, q } = air.mixed as Mixed;
   const [x, y] = [a.cells, b.cells];
+  const cells = (mix.cells ??= new Uint16Array(x.length));
   const [p0, p1, p2, p3, p4] = p;
   const [q0, q1, q2, q3, q4] = q;
   for (let o = 0; o < cells.length; o += HAS) {
@@ -110,13 +125,8 @@ export function mixedAir(a: Air, b: Air, share_: number): Air {
     cells[o + 3] = x[o + 3] * p3 + y[o + 3] * q3;
     cells[o + 4] = x[o + 4] * p4 + y[o + 4] * q4;
   }
-  const air: Air = { n: a.n, cells, by, lamps: a.lamps, dark: a.dark };
-  if (had !== undefined) Object.assign(had, { share, air });
-  else {
-    if (mixes.length >= 2) mixes.shift();
-    mixes.push({ a, b, share, air });
-  }
-  return air;
+  mix.of = air;
+  return cells;
 }
 
 /** The camera in the cloud's own places. */
@@ -332,7 +342,8 @@ export function layAir(sheet: Int32Array, stack: Int32Array, w: number, h: numbe
   // (A picture gone over in several goes looks through it once.)
   if (ball !== null && !isWalked(ball, w, h, c)) walk(ball, w, h, c);
   const airy = ball !== null;
-  if (airByKernel(sheet, stack, w, h, airy ? lines : null, across, APART, first, every, how, MANY / FULL)) return;
+  // (Of all of a cloud there is nothing on the stack.)
+  if (airByKernel(sheet, ball?.all === true ? null : stack, w, h, airy ? lines : null, across, APART, first, every, how, MANY / FULL)) return;
   const { to, from } = how.tones;
   const pageR = ground & 255;
   const pageG = (ground >>> 8) & 255;
@@ -439,13 +450,17 @@ export function layAir(sheet: Int32Array, stack: Int32Array, w: number, h: numbe
 const TINY = [96, 48] as const;
 export const TIMES = 90;
 const small = { sheet: new Int32Array(TINY[0] * TINY[1]), stack: new Int32Array(TINY[0] * TINY[1]), px: new Uint32Array(TINY[0] * TINY[1]) };
+/** ...and two small airs, that the mixing of two is warm as well. */
+const tiny = [7919, 104729].map((odd): Air => ({ n: 16, cells: Uint16Array.from({ length: 16 ** 3 * HAS }, (_, o) => (o * odd) & 0x7fff), by: new Float32Array(HAS).fill(3e-5), lamps: [{ x: 0.2, y: 0.1, z: 0, power: 1 }] }));
 export function warmed(air: Air, time: number, scatter: Uint8Array): void {
   const a = time * 0.07;
   const s = Math.sqrt(Math.max(0, 1 - (a % 1) * (a % 1)));
   const c = { x: 0.1, y: 0.05, z: 0.1, fx: a % 1, fy: 0, fz: s, rx: s, ry: 0, rz: -(a % 1), ux: 0, uy: 1, uz: 0, focal: 60 };
   for (let k = 0; k < small.stack.length; k += 1) small.stack[k] = ((k * 7919) & 0xffffff) | ((k & 127) << 24);
   small.sheet.fill(time & 1 ? 0x203040 : 0);
-  layAir(small.sheet, small.stack, TINY[0], TINY[1], c, { air, other: null, part: 0, x: 0.1, y: 0.05, z: 0.12, much: 1 }, 0, 1, { tones: tonesOf('warm', (l) => Math.min(1, l / 6)), ground: 0x050703, light: 1, hides: 1, least: 0, most: 256, big: 0, levels: 16, scatter, veil: 0x01000000, reds: 0x02000000 });
+  const how: AirLaid = { tones: tonesOf('warm', (l) => Math.min(1, l / 6)), ground: 0x050703, light: 1, hides: 1, least: 0, most: 256, big: 0, levels: 16, scatter, veil: 0x01000000, reds: 0x02000000 };
+  layAir(small.sheet, small.stack, TINY[0], TINY[1], c, { air, other: null, part: 0, x: 0.1, y: 0.05, z: 0.12, much: 1 }, 0, 1, how);
+  layAir(small.sheet, small.stack, TINY[0], TINY[1], c, { air: mixedAir(tiny[0], tiny[1], 0.1 + (time % 8) / 10), other: null, part: 0, x: 0, y: 0, z: 0, much: 1, all: true }, 0, 16, how);
   grainsIn(small.px, TINY[0], TINY[1], c, air, 1, 1, 0x050703);
 }
 /** From where on near gas counts for one so deep in it (`march.ts` `NEAR` far out, `NEARER.close` all the way in). */
