@@ -67,6 +67,9 @@ function Strip({ onLeave }: { onLeave: () => void }) {
   // (With motion off the sky runs on the page and sends no marks: its words are asked for.)
   const says = marks?.block ?? (calm ? here : null);
   const answered = useRef(false);
+  // (Once it has answered the windows stay aside, whatever it says or does not say after.)
+  const [there, setThere] = useState(false);
+  if (says !== null && !there) setThere(true);
   useEffect(() => {
     answered.current = says !== null;
   }, [says]);
@@ -89,8 +92,9 @@ function Strip({ onLeave }: { onLeave: () => void }) {
     };
   }, []);
 
-  // The windows aside, and the strip as the page's foot.
+  // The windows aside, and the strip as the page's foot: once the sky has answered. (Till then its thread is still making the universe, and there was nothing behind them but black, for seconds on a busy machine.)
   useEffect(() => {
+    if (!there) return;
     const root = document.documentElement;
     root.setAttribute('data-block', 'on');
     root.setAttribute('data-sandbox', 'on');
@@ -111,7 +115,7 @@ function Strip({ onLeave }: { onLeave: () => void }) {
       if (!siteHidden()) root.removeAttribute('data-site-hidden');
       root.style.removeProperty('--block-bar');
     };
-  }, []);
+  }, [there]);
 
   // (A press on the strip leaves the focus where it was, so the sky's own keys go on working: `onMouseDown`, below.)
   // The keys, heard before the page's own: with nothing focused, or one of the strip's.

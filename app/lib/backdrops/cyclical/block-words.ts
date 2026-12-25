@@ -28,8 +28,9 @@ export type BlockSays = {
   made: 'making' | 'yes' | 'failed';
   /** Whole degrees turned, from -359 to 359. */
   angle: number;
-  /** Whether it turns at this moment of the cycle, and if not, seconds until it does (0: not known). */
+  /** Whether it turns at this moment of the cycle. If not: the universe has `ended`, or the next one `opens`; and seconds till that one begins, or till it can be turned (0: not known). */
   can: boolean;
+  when: 'ended' | 'opens' | null;
   wait: number;
   /** What stays where it is while it turns, and whether black holes just off the cut show as rings. */
   still: 'screen' | 'universe';
@@ -47,7 +48,9 @@ export function blockLines(says: BlockSays | null): [string, string] {
   if (says.view === 'panes') return ['SET PARALLEL TO OFF FIRST', ''];
   if (says.made === 'failed') return ['THIS BROWSER COULD NOT MAKE IT', 'RELOAD THE PAGE TO TRY AGAIN'];
   if (says.view === 'away') return ['PRESS W', 'FOR THE WHOLE UNIVERSE'];
-  if (!says.can && says.view === 'map') return ['YOUR MAP', says.wait > 0 ? `TURNS AGAIN IN ${clock(says.wait)}` : 'IT CAN NOT TURN JUST NOW'];
+  // (There is nothing to see then for minutes: said before anything else.)
+  if (says.when === 'ended') return ['THE UNIVERSE HAS ENDED', says.wait > 0 ? `THE NEXT ONE BEGINS IN ${clock(says.wait)}` : 'IT DOES NOT TURN NOW'];
+  if (says.when === 'opens') return ['A NEW UNIVERSE OPENS', says.wait > 0 ? `YOU CAN TURN IT IN ${clock(says.wait)}` : 'IT DOES NOT TURN YET'];
   if (says.made === 'making') return ['MAKING THE UNIVERSE', 'A FEW SECONDS'];
   if (says.view === 'map') return ['YOUR MAP', 'NOT TURNED'];
   return [`TURNED ${Math.abs(says.angle)}°${says.angle < 0 ? ' BACK' : ''}`, ''];

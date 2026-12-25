@@ -28,7 +28,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { rigid: 'let', fused: 'let', bent: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', dotted: 'glide', folds: 'rest', dims: 'rest', stuck: 'rest', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { crawls: 'clock', eases: 'clock', ending: 'when', rigid: 'let', fused: 'let', bent: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', dotted: 'glide', folds: 'rest', dims: 'rest', stuck: 'rest', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -40,7 +40,11 @@ const PLANTS = {
   greedy: ['block-life.ts', 'pull = Math.min(pull, (SPARE * own.pull * its) / theirs);', ''],
   home: ['block.ts', 'if (to >= 1) land(b);', 'if (to >= 1) Object.assign(b, { way: null, angle: 1 });'],
   // (`clock`: steps counted, not time.)
-  clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
+  clock: ['block.ts', 'behind > 0.02 ? Math.min(BEHIND.most, behind) : 0', '0'],
+  // (`crawls`: a tenth of a second made up a picture and no more; `eases`: the speed taken up by steps; `ending`: the time till it can be turned given out for the next beginning.)
+  crawls: ['block.ts', 'const BEHIND = { most: 1, stop: 3 };', 'const BEHIND = { most: 0.1, stop: 0.5 };'],
+  eases: ['block.ts', '(1 - (1 - TURN.soft) ** (dt * 60))', 'TURN.soft'],
+  ending: ['block.ts', "(when === 'opens' ? SPREAD_TO : 1) - f", '(f < SPREAD_TO ? SPREAD_TO : 1 + SPREAD_TO) - f'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
   // LET MORE IN: a dot going out as the cut comes to it; the map given up for points; a cell changing hands; the sheet never finished.
   fades: ['block-room.ts', 'let_[k] = Math.max(ROOM.light, ROOM.let * Math.exp(-off / ROOM.thick));', 'let_[k] = 0.3 * ROOM.let * Math.exp(-off / ROOM.thick);'],
@@ -435,6 +439,11 @@ part('clock', () => {
   ok(quick > 80 && Math.abs(slow - quick) < 6, `held five seconds it turns as far on a slow machine (${slow.toFixed(1)} degrees) as on a quick one (${quick.toFixed(1)})`);
   const twice = after(30, 2);
   ok(Math.abs(twice - quick) < 3, `and at thirty pictures a second, two steps each (${twice.toFixed(1)})`);
+  // (A machine with much else to do: Luke's SERVER drew one or two a second, and after three and a half it stood at 2 to 4 degrees.)
+  for (const [pictures, steps] of [[2, 3], [1, 3], [1, 1]]) {
+    const busy = after(pictures, steps);
+    ok(Math.abs(busy - quick) < 14, `and at ${pictures} a second, ${steps} steps each: it turns by time, not by pictures (${busy.toFixed(1)})`);
+  }
 });
 
 /* ---------------------------------------------------------------- 5a. LET MORE IN: what is lit stays where it is, in its own colour */
@@ -881,6 +890,17 @@ part('when', () => {
   run.at(0.851);
   run.step(330, 0);
   ok(run.b.angle === 0 && run.b.off === 0 && run.says().can === false, `at POINT B it comes home by itself (${blockLines(run.says()).join(' / ')})`);
+  // What it says of the end and of the beginning, and that the time it gives is the time there is (an hour's cycle).
+  for (const [f, first, second, till] of [[0.9, 'THE UNIVERSE HAS ENDED', 'THE NEXT ONE BEGINS IN ', 1], [0.99, 'THE UNIVERSE HAS ENDED', 'THE NEXT ONE BEGINS IN ', 1], [0.03, 'A NEW UNIVERSE OPENS', 'YOU CAN TURN IT IN ', 0.08]]) {
+    const there = sky(e, { f });
+    there.step(2);
+    there.act(BLOCK.on);
+    there.step(110);
+    const lines = blockLines(e.B.blockEngine.marks(there.state, there.values, there.env).block);
+    const [m, s] = lines[1].slice(second.length).split(':').map(Number);
+    const left = (till - f) * 3600;
+    ok(lines[0] === first && lines[1].startsWith(second) && Math.abs(m * 60 + s - left) < 8, `${(f * 60).toFixed(0)} minutes in it says ${lines.join('. ')} (${Math.round(left)} seconds are left)`);
+  }
   run.act(BLOCK.turn);
   run.step(60, 0);
   ok(run.b.angle === 0, 'and does not turn');
@@ -1064,6 +1084,7 @@ part('page', () => {
     const [first, second] = words.blockLines({ view: 'cut', made: 'yes', can: true, wait: 0, angle, still: 'screen', rings: true });
     longest = Math.max(longest, Math.max(11, first.length) + second.length);
   }
+  for (const when of ['ended', 'opens']) longest = Math.max(longest, words.blockLines({ view: 'map', made: 'yes', can: false, when, wait: 3599, angle: 0, still: 'screen', rings: true }).join('').length);
   const room = Number(/\.omega-block-words \{[^}]*\/ ([\d.]+)\)\);/.exec(read('app/globals.css').replace(/\r\n/g, '\n'))?.[1] ?? 0);
   ok(longest * 0.6 <= room, `the words, ${longest} letters at the most, have room on one line in any window (${(longest * 0.6).toFixed(1)} of ${room} times their size)`);
   ok(/if \(!wanted \|\| left \|\| id === null\) return null;/.test(read('app/components/backdrops/OmegaBlock.tsx')), 'the strip is nothing at all without it');

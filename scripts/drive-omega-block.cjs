@@ -48,6 +48,14 @@ async function open(browser, address, options = {}) {
     localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high', pointer: 'ignore', cell: 5 }));
   });
   await context.addInitScript(shiftClock, clockBy);
+  // (What the strip says at the moment the windows step aside, and how much of the sky is lit then.)
+  await context.addInitScript(() => {
+    const note = () => {
+      if (window.asideAt !== undefined || !document.documentElement?.hasAttribute('data-sandbox')) return;
+      window.asideAt = { ms: Math.round(performance.now()), words: document.querySelector('[data-block-words]')?.textContent ?? '(none)' };
+    };
+    new MutationObserver(note).observe(document, { attributes: true, subtree: true, childList: true });
+  });
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage();
   const errors = [];
@@ -110,6 +118,8 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `block-${nam
   await page.waitForSelector('[data-block-words]', { timeout: 60000 });
   const first = await until(page, /YOUR MAP NOT TURNED/);
   say(/YOUR MAP NOT TURNED/.test(first), `the address alone opens it, made and ready: ${first}`);
+  const aside = await page.evaluate(() => window.asideAt ?? null);
+  say(aside !== null && aside.words !== '(none)' && !/ONE MOMENT/.test(aside.words), `the windows step aside only when the sky has answered (after ${aside?.ms} ms, at ${aside?.words})`);
   const bare = await litIn(page);
   await sleep(1500);
   say(fetched().holds.length > 0, `asked for, it is (${fetched().holds.length} of ${fetched().files} files)`);

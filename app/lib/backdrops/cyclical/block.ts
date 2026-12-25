@@ -316,16 +316,20 @@ function land(b: Block): void {
   b.middle = { ...b.middle, z: 0 };
 }
 
-/** How long this step is, in seconds: a sixtieth, and what the machine is behind the clock (a tenth more at most; after a stop, or a jump, nothing). */
+/**
+ * How long this step is, in seconds: a sixtieth, and what the machine is behind the clock, up to `BEHIND.most`: a busy one that draws a picture a second turns as far in it as another in sixty.
+ * After a stop, or a jump, (`BEHIND.stop`) nothing.
+ */
+const BEHIND = { most: 1, stop: 3 };
 function stepOf(b: Block): number {
   const now = CYCLICAL_CLOCK.now();
   const even = 1 / 60;
   const behind = (now - b.clock) / 1000 - even;
-  if (!(Math.abs(behind) < 0.5)) {
+  if (!(Math.abs(behind) < BEHIND.stop)) {
     b.clock = now;
     return even;
   }
-  const dt = even + (behind > 0.02 ? Math.min(0.1, behind) : 0);
+  const dt = even + (behind > 0.02 ? Math.min(BEHIND.most, behind) : 0);
   b.clock += dt * 1000;
   return dt;
 }
@@ -374,7 +378,8 @@ function grow(b: Block, dt: number, may: boolean): void {
 function steer(b: Block, env: EngineEnv, dt: number, cells: number): void {
   if (b.turn !== 0) b.way = null;
   grow(b, dt, true);
-  b.spin += (b.turn * TURN.turn - b.spin) * TURN.soft;
+  // (Its speed is taken up by time as well: by steps, a slow machine was seconds about it.)
+  b.spin += (b.turn * TURN.turn - b.spin) * (1 - (1 - TURN.soft) ** (dt * 60));
   if (b.turn === 0 && Math.abs(b.spin) < 0.05) b.spin = 0;
   if (b.way !== null) along(b, b.way, dt);
   else {
@@ -468,10 +473,11 @@ function stepCut(state: OmegaState, b: Block, values: Values, env: EngineEnv, ch
     }
   }
   if (cut.leaving) return false;
-  grow(b, stepOf(b), turnable(f));
+  const dt = stepOf(b);
+  grow(b, dt, turnable(f));
   const go = goOf(cosmos.root);
   const stays = REST.room && env.still !== true && turnable(f) && !go.gliding && !go.inward;
-  b.off = Math.min(1, Math.max(0, b.off + (stays ? 1 : -1) / TURN.leave));
+  b.off = Math.min(1, Math.max(0, b.off + ((stays ? 60 : -60) * dt) / TURN.leave));
   b.moving = Math.min(1, Math.max(0, b.moving + (stays ? TURN.moves : -TURN.moves)));
   if (b.off > 0 && !REST.room) {
     settleOn(b, cosmos);
@@ -536,7 +542,7 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const going = moved(b);
   b.moving = Math.min(1, Math.max(0, b.moving + (going || (REST.room && away) ? TURN.moves : -TURN.moves)));
   b.rested = away && !going ? b.rested + 1 : 0;
-  b.off = Math.min(1, Math.max(0, b.off + (away || b.cut !== null ? 1 : -1) / TURN.leave));
+  b.off = Math.min(1, Math.max(0, b.off + ((away || b.cut !== null ? 60 : -60) * dt) / TURN.leave));
   // (The old picture has gone under the room: the universe is put back.)
   if (b.cut !== null && b.off >= 1) giveBack(b, state, values, env);
   if (!away && b.off === 0) {
@@ -754,14 +760,16 @@ function saysOf(state: OmegaState, b: Block): BlockSays {
   const { f } = cosmos.rails;
   const can = turnable(f);
   const view = panesShown(cosmos) !== 1 ? 'panes' : !surveying(state) ? 'away' : flat(b) ? 'map' : 'cut';
-  const until = f < SPREAD_TO ? SPREAD_TO - f : 1 + SPREAD_TO - f;
+  const when = can || view !== 'map' ? null : f < SPREAD_TO ? 'opens' : 'ended';
+  const until = (when === 'opens' ? SPREAD_TO : 1) - f;
   return {
     view,
     made: b.failed ? 'failed' : placesOf(b, cosmos) === null ? 'making' : 'yes',
     angle: Math.round(b.angle),
     can,
+    when,
     // (The shared clock's; in SANDBOX the time is your own.)
-    wait: can || cosmos.root.sandbox.on ? 0 : Math.ceil(until * minutesOf({ minutes: cosmos.minutes }) * 60),
+    wait: when === null || cosmos.root.sandbox.on ? 0 : Math.ceil(until * minutesOf({ minutes: cosmos.minutes }) * 60),
     still: b.still,
     rings: b.rings,
   };
