@@ -1,0 +1,104 @@
+import type { Ground } from './web-weave';
+
+/**
+ * A ROPE HAS A WAY ALONG, A KNOT HAS A MIDDLE: where matter lies in a heap a leaf is torn, its dots lie many cells apart, and what lies between them would be laid evenly over the gap: a brown wash with stubs in it.
+ * What cools there falls together, and the web's own tide says how: at every place there is one way in which it presses least. In a rope that is along it; about a knot it is towards its middle. So matter draws together ACROSS that way and never along it:
+ * a rope's strands run on with the rope, a knot's run into its middle, and between them it is black. One law for both, with nothing looked for: no rope is found and no middle chosen.
+ * It is the same tide for all leaves of a patch, and nothing goes by the view.
+ */
+/** `nodes`: the tide is read at so many places a way over `PARTS.reach` each way, over `apart` (picture widths). `mesh`: how thick matter lies, squares a way over the same; evened out `soft` times, and along the tide over `along` places before and behind, `far` squares apart: so a ridge is one that runs that way, and all leaves' run alike. `turns`: so many times each bit goes on towards the ridge beside it, `first` squares at the most to begin with and `last` at the end, `gain`: how soon so far. `from`, `full`: how thick the web must lie (even matter is 1): only in a true heap is a leaf torn; where less lies its own threads are right, and combing them would break them. `clear`: where the least pressed way is less than so much of the whole press apart from the next one, there is no way along, and the law holds the less. */
+export const DRAWN = { on: 1, nodes: 56, apart: 0.03, mesh: 160, soft: 2, turns: 30, first: 1, last: 0.15, gain: 4, along: 4, far: 2.5, from: 50, full: 150, clear: 0.25 };
+/** The way each place is pressed least, as six numbers (its products with itself: so that two that point against each other are the same), and how much of the law holds there; eight a place, the last empty. */
+export type Tide = { n: number; at: Float32Array };
+
+const tides = new WeakMap<Ground, Tide | null>();
+/** (`reach`: of the parts, picture widths.) */
+export function tideOf(ground: Ground, reach: number): Tide | null {
+  let its = tides.get(ground);
+  if (its === undefined) tides.set(ground, (its = readTide(ground, reach)));
+  return its;
+}
+/** The eigenvector of the least eigenvalue of a symmetric 3 x 3: by turns of two axes at a time. */
+function least(m: number[]): [number, number, number, /** How far it is from the next, against all of them. */ number] {
+  const a = [[m[0], m[3], m[4]], [m[3], m[1], m[5]], [m[4], m[5], m[2]]];
+  const v = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let turn = 0; turn < 6; turn += 1) for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+    if (Math.abs(a[p][q]) < 1e-12) continue;
+    const th = (a[q][q] - a[p][p]) / (2 * a[p][q]);
+    const t = (th < 0 ? -1 : 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+    const c = 1 / Math.sqrt(t * t + 1);
+    const s = t * c;
+    for (let k = 0; k < 3; k += 1) [a[k][p], a[k][q]] = [c * a[k][p] - s * a[k][q], s * a[k][p] + c * a[k][q]];
+    for (let k = 0; k < 3; k += 1) [a[p][k], a[q][k]] = [c * a[p][k] - s * a[q][k], s * a[p][k] + c * a[q][k]];
+    for (let k = 0; k < 3; k += 1) [v[k][p], v[k][q]] = [c * v[k][p] - s * v[k][q], s * v[k][p] + c * v[k][q]];
+  }
+  const i = a[0][0] <= a[1][1] && a[0][0] <= a[2][2] ? 0 : a[1][1] <= a[2][2] ? 1 : 2;
+  const l = [a[0][0], a[1][1], a[2][2]].sort((x, y) => x - y);
+  return [v[0][i], v[1][i], v[2][i], (l[1] - l[0]) / (Math.abs(l[0]) + Math.abs(l[1]) + Math.abs(l[2]) + 1e-30)];
+}
+function readTide({ near, gs, middle, wide }: Ground, reach: number): Tide | null {
+  const steps = gs.length - 1;
+  const low = near.low[steps - 1];
+  if (near.above === null || low?.flow === undefined) return null;
+  const { nodes: n } = DRAWN;
+  const { at: hill, cell, from, flow } = low;
+  const [nx, ny, nz] = near.dim;
+  const [bx, by] = [nx / 8, ny / 8];
+  const where = new Map<number, number>();
+  flow.bricks.forEach((k, j) => where.set(k, j));
+  // (How thick, and how it moves.)
+  const flowAt = (x: number, y: number, z: number, c: number): number => {
+    if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return 0;
+    const j = where.get(((z >> 3) * by + (y >> 3)) * bx + (x >> 3));
+    return j === undefined ? 0 : flow.at[j * 2048 + (((z & 7) * 8 + (y & 7)) * 8 + (x & 7)) * 4 + c];
+  };
+  // (The hill was taken at the last step's middle: all of it is carried on to now as the matter there goes on the whole.)
+  const since = gs[steps] - Math.sqrt(gs[steps] * gs[steps - 1]);
+  const start = middle.map((v, c) => v - near.middle[c] - from[c]);
+  const on = [0, 0, 0];
+  const gap = (2 * reach) / (n - 1);
+  for (let pass = 0; pass < 2; pass += 1) {
+    const sum = [0, 0, 0, 0];
+    for (let k = 0; k < n; k += 2) for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) {
+      const p = [i, j, k].map((v) => v * gap - reach);
+      if (p[0] * p[0] + p[1] * p[1] + p[2] * p[2] > 0.3) continue;
+      const u = p.map((v, c) => Math.floor((v * wide + start[c] - on[c]) / cell));
+      for (let c = 0; c < 4; c += 1) sum[c] += flowAt(u[0], u[1], u[2], c);
+    }
+    if (sum[3] > 0) for (let c = 0; c < 3; c += 1) on[c] = (sum[c] / sum[3]) * since;
+  }
+  const raw = new Float32Array(n * n * n * 8);
+  // (Read as one smooth hill, through three squares each way: read straight between them it has a kink at every square, and the second slope is made of those.)
+  const read = (x: number, y: number, z: number): number => {
+    const p = [x, y, z];
+    const f = [0, 0, 0];
+    const w = [0, 1, 2].map((c) => {
+      const u = Math.max(1, Math.min(near.dim[c] - 2.001, (p[c] - on[c] + start[c]) / cell - 0.5));
+      f[c] = Math.round(u);
+      const t = u - f[c];
+      return [0.5 * (0.5 - t) * (0.5 - t), 0.75 - t * t, 0.5 * (0.5 + t) * (0.5 + t)];
+    });
+    let sum = 0;
+    for (let c = 0; c < 3; c += 1) for (let b = 0; b < 3; b += 1) {
+      const o = ((f[2] + c - 1) * ny + f[1] + b - 1) * nx + f[0];
+      sum += w[2][c] * w[1][b] * (w[0][0] * hill[o - 1] + w[0][1] * hill[o] + w[0][2] * hill[o + 1]);
+    }
+    return sum;
+  };
+  const s = Math.max(DRAWN.apart * wide, 1.5 * cell);
+  for (let k = 0, o = 0; k < n; k += 1) for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1, o += 8) {
+    const [x, y, z] = [i, j, k].map((v) => (v * gap - reach) * wide);
+    const u = [x, y, z].map((v, c) => (v - on[c] + start[c]) / cell - 0.5);
+    let q = 0;
+    for (let c = 0; c < 8; c += 1) q += flowAt(Math.floor(u[0]) + (c & 1), Math.floor(u[1]) + ((c >> 1) & 1), Math.floor(u[2]) + (c >> 2), 3) / 8;
+    if (q <= DRAWN.from) continue;
+    const m = read(x, y, z);
+    const [xp, xm, yp, ym, zp, zm] = [read(x + s, y, z), read(x - s, y, z), read(x, y + s, z), read(x, y - s, z), read(x, y, z + s), read(x, y, z - s)];
+    const cross = (a: number[], b: number[]): number => (read(x + s * (a[0] + b[0]), y + s * (a[1] + b[1]), z + s * (a[2] + b[2])) + read(x - s * (a[0] + b[0]), y - s * (a[1] + b[1]), z - s * (a[2] + b[2])) - read(x + s * (a[0] - b[0]), y + s * (a[1] - b[1]), z + s * (a[2] - b[2])) - read(x - s * (a[0] - b[0]), y - s * (a[1] - b[1]), z - s * (a[2] - b[2]))) / 4;
+    const [X, Y, Z] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const v = least([xp + xm - 2 * m, yp + ym - 2 * m, zp + zm - 2 * m, cross(X, Y), cross(X, Z), cross(Y, Z)]);
+    const t = Math.min(1, (q - DRAWN.from) / (DRAWN.full - DRAWN.from)) * Math.min(1, v[3] / DRAWN.clear);
+    raw.set([v[0] * v[0], v[1] * v[1], v[2] * v[2], v[0] * v[1], v[0] * v[2], v[1] * v[2], t * t * (3 - 2 * t)], o);
+  }
+  return { n, at: raw };
+}

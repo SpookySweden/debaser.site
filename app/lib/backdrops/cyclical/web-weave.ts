@@ -1,4 +1,5 @@
 import { LEAF, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-leaves';
+import { DRAWN, tideOf } from './web-strands';
 import { WEAVE_KERNEL } from './web-weave-kernel';
 import { pow, TILE } from './web-zoom-law';
 import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
@@ -9,7 +10,7 @@ import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
  * Three steps: `gather` (dear, once a sheet), `partsOf` (once a sheet: cut into parts of ten bytes, in boxes), `layWoven` (`web-throw.ts`, once a picture: only throws them).
  * The sums are lane A's (`Temp/WEAVE-A/maker.cjs`, `door.cjs`), after lane C's (`Temp/WEAVE-C/cloth.py`).
  */
-type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'cut' | 'seated' | 'afresh' | 'joined' | 'joinedstars' | 'glided' | 'sliced' | 'hazed' | 'evened' | 'starred', (...a: number[]) => number>;
+type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'cut' | 'seated' | 'heaped' | 'softer' | 'combed' | 'ridged' | 'ridgedat' | 'afresh' | 'joined' | 'joinedstars' | 'glided' | 'sliced' | 'hazed' | 'evened' | 'starred', (...a: number[]) => number>;
 /** `stays`: what lies in it from one sheet to the next: the ripples, and room for the web's flow with the bricks last put there. */
 export type WeaveRoom = Omit<Room, 'run'> & { run: WeaveKernel; stays: { tiles: Map<Float32Array, number>; flow: { at: number; squares: number; bricks: Int32Array } | null } };
 let code: WebAssembly.Module | null = null;
@@ -310,7 +311,7 @@ const comesFrom = (number: number): readonly [number, number] => {
   return [m, number + 1 - 4 * m];
 };
 /** A sheet's dots in sixteen bits, for the finer ones that set out from it, and to be drawn afresh from nearer: place, and heat by its logarithm (256 to a doubling, from -64; map widths). */
-function keptOf({ at, wide }: Sheet): Int16Array {
+function keptOf({ at, wide }: Pick<Sheet, 'at' | 'wide'>): Int16Array {
   const out = new Int16Array(at.length);
   for (let i = 0; i < at.length; i += 4) {
     for (let c = 0; c < 3; c += 1) out[i + c] = Math.max(-32767, Math.min(32767, Math.round(at[i + c] * KEEPS)));
@@ -400,7 +401,7 @@ function starsOf({ leaf: { depth, way, number, blocks: which, step }, at }: Shee
   return Float32Array.from(out);
 }
 /** A sheet cut into its parts: every piece between four dots a part to a cell. `laid`: about so many leaves lie in one rope: together they give no cell more parts than one can see. */
-export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
+export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9, ground: Ground | null = null): Woven {
   const { run, take } = room;
   const start = room.mark();
   const { boxes, reach, loose } = PARTS;
@@ -442,6 +443,29 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
   const where = take(most * 2);
   const all = boxes * boxes * boxes;
   const count = run.cut(at, go, mine, next, blocks, gap * gap, box, m, PARTS.cells, per * Math.min(1, PARTS.most / coming), reach, boxes, parts, where, most);
+  // (Where it lies in a heap it draws together into strands: `web-strands.ts`.)
+  const stars = starsOf(sheet);
+  let rests = X;
+  const tide = ground === null || DRAWN.on === 0 ? null : tideOf(ground, reach);
+  if (tide !== null) {
+    rests = X.slice();
+    const before = room.mark();
+    const [N, e] = [DRAWN.mesh, put(room, [DRAWN.turns, DRAWN.first, DRAWN.last, DRAWN.gain])];
+    const [m1, spare, its] = [take(N * N * N * 4), take(N * N * N * 4), put(room, tide.at)];
+    run.heaped(parts, count, N, m1);
+    run.softer(m1, N, DRAWN.soft, spare);
+    run.combed(m1, N, its, tide.n, DRAWN.along, DRAWN.far, spare);
+    run.ridged(parts, where, count, boxes, spare, N, its, tide.n, e);
+    // (Its galaxies go with their matter, and so do the dots a finer leaf sets out from.)
+    const along = (list: Float32Array, stride: number): void => {
+      const its1 = put(room, list);
+      run.ridgedat(its1, Math.floor(list.length / stride), stride, reach, spare, N, its, tide.n, e);
+      list.set(floats(room).subarray(its1 / 4, its1 / 4 + list.length));
+    };
+    along(stars, 8);
+    along(rests, 4);
+    room.back(before);
+  }
   const first = take((all + 1) * 4);
   const balls = take(all * 32);
   const out = take((count + 8) * 16);
@@ -450,7 +474,7 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
   new Uint8Array(room.memory.buffer, balls, all * 32).fill(0);
   run.seated(parts, where, count, all, reach, first, out, balls);
   const { buffer } = room.memory;
-  const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept: keptOf(sheet), count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars: starsOf(sheet) };
+  const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept: keptOf({ at: rests, wide }), count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars };
   room.back(start);
   return made;
 }
