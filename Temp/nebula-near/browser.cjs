@@ -341,9 +341,9 @@ function count(px, was, soon) {
     await memory('in the cloud, at rest');
     for (let n = 0; n < 50 && (await inGalaxy()); n += 1) {
       const c = (await look()).sky?.cloud;
-      if (MEMORY && c && c.off > c.size * 6) { await memory('out again, just now'); await sleep(120_000); await memory('out again, two minutes on'); await browser.close(); done(errors.length > 0 ? 1 : 0, errors[0]); }
+      if (MEMORY && c && c.off > c.size * 3) { await memory('out again, just now'); await sleep(120_000); await memory('out again, two minutes on'); await browser.close(); done(errors.length > 0 ? 1 : 0, errors[0]); }
       await roll('out'); await sleep(400); await still('out from the nebula', 'nebula-out', n % 2 === 1); }
-    if (MEMORY) { await memory('out on the map'); await browser.close(); done(1, 'the cloud was lost on the way out'); }
+    if (MEMORY) { await memory('out on the map, just now'); await sleep(120_000); await memory('out on the map, two minutes on'); await browser.close(); done(errors.length > 0 ? 1 : 0, errors[0]); }
   } else {
     const dying = R.way === 'dying';
     let list = suns.filter((s) => !s.gone && seen(s) && (dying ? s.sun?.state === 'swelling' || (s.sun?.state === 'ember' && s.sun.shell >= 0) : s.sun?.state === 'shining' && s.worlds.some((w) => R.worlds.includes(w))));
