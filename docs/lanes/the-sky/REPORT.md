@@ -46,11 +46,16 @@ For 2 and 3 together: types and lint are green, and "all switches off is `main`"
 
 **5. Joined `claude/light-stays`' newest pushes (`2d2b76e53`, `1f92dcd4c`).** Better again: with it stills 34 to 60 have more light than at its first push (still 40: 18.6 of 255, 18.0 before, 14.8 on `main`), nothing worse (`rides/4-light-stays/beside-second-push.webp`: its first push above, this one below; ridden at `2d2b76e53`). For its lane: the near suns are short streaks and not points in the stills, which are taken when a roll has nearly come to rest; whether they are points once it has wasn't looked at. Its switch still comes ON and stays off here; its check turns it on for itself now. One claim is **red, and on its own branch as well:** a young galaxy at roll 21 keeps 64 in 100 of its light (80 asked).
 
-Checks over the line, near ways and `main` of 15:12Z included: types, build, "off is `main`", the near ways' own, the gas world's planted faults and the wheel's aim at a cloud are green; the big rest is running in GitHub's queue as this is pushed.
+**6. Joined `claude/galaxy-map` (`1cd8872ee`, READY).** `rides/6b-galaxy-map/beside.webp`: the line above, with the map on below.
+- Kept: the way in, roll by roll (the ride never rests, so the map never shows in it).
+- Better: at rest a galaxy can be read. Seen in its lane's own picture of the real page, not in a page of this line.
+- Worse: nothing. Small: the pointer's own label lies across a road.
+- No clash. Its six claims hold over the join; off is `main` (255 pictures).
+
+**Checks over the line** (near ways and `main` of 15:12Z in it): 236 can be touched, 7 of them can only be judged at home; types, lint, build and the rest are green but for light-stays' own claim above. Three were red at first and are mended: `check-omega-true-sun`, `check-omega-glare` and one planted fault of `check-omega-readable-sky` each look for a line by its text that the near ways rewrote. After the pushes of 5 and 6 the whole round was not run again, only what is named there.
 
 ## Waiting
-- **`claude/galaxy-suns` (READY, holds `claude/galaxy-arms`):** waits, by the feedback, for the arms' push that fills the suns' slot on the page; at `b2d087ae0` nothing in the page sets `SUNS.in` yet.
-- `claude/true-worlds`, `claude/torn-galaxy`, `claude/galaxy-map`: not READY. `claude/galaxies-meet-map-2`, `claude/true-sizes-2`: never, by the feedback.
+- `claude/true-worlds` (READY) and the arms with the suns (`50ac559f2`, on the page itself now): their joins are being worked out. `claude/torn-galaxy`: not READY. `claude/galaxies-meet-map-2`, `claude/true-sizes-2`: never, by the feedback.
 - The mend of the torn cloud on `claude/nebula-look-1223-ec32a9`: on `main` already, whole.
 
 ## Lines decided in a clash, and why
@@ -61,7 +66,7 @@ Checks over the line, near ways and `main` of 15:12Z included: types, build, "of
 | `cyclical/road.ts` `roadIn` | near-ways, nebula-near | Both: first the landing at a cloud, then the long roll, which never acts on the way to a cloud. A turn of the view begun in the gulf ends as one goes to a cloud |
 | `nebula/live.ts` | near-ways, nebula-near | Both: in the gulf a dark cloud gives way to the band; close to it that gives way again to its own new look |
 | `hearth-live.ts` | light-stays, near-ways | With both on the same suns were there twice: light-stays' go by as much as the band comes |
-| `check-omega-true-sun`, `check-omega-glare` | near-ways | Both look for a line by its text, and near-ways rewrote it. Both find it again |
+| `check-omega-true-sun`, `-glare`, `-readable-sky` | near-ways | Each looks for a line by its text, and near-ways rewrote it. They find it again, as strict as before |
 
 ## How a join is judged
 - The ride: `Temp/the-sky/ride.cjs`, THE WAYS' own ride (`spiral-grown`), by the wheel in the built page, mock data, 600 x 323 cells: universe HOME, cycle 253 at 0.4, galaxy 10357, sun 161, world 0. Today's page can't take that world up by the wheel and ends at world 3, a gas world.
