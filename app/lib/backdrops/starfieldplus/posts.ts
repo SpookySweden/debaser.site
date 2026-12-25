@@ -10,6 +10,8 @@ import type { Vec } from './universe';
 
 /** The one switch. Off: every picture is as it was, dot for dot. (Nor does it do anything without HEARTH, whose galaxy it is.) */
 export const POSTS = { on: false as boolean };
+/** The map's own switch: the names, the roads and the ruler over a galaxy at rest. Neither needs the other: the way down is POSTS', the map this one's. */
+export const GALAXY_MAP = { on: false as boolean };
 
 /** POST 1, a galaxy from outside: how far off its middle one stands there, in its radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc. And how far to either side of it is still the post's (two rolls). */
 export const POST = { at: 1.62, round: 2.3, rolls: 2, step: 1.25 };
@@ -64,11 +66,22 @@ const GIVEN = Math.log(1.25 ** 3);
 const slipNow = (low: Low, away: number, share: number): number => (low.slip === 0 ? 0 : low.slip * (1 - ease(clamp01(Math.abs(Math.log(away / low.at)) / GIVEN))) * Math.min(1, share / Math.max(1e-6, low.share)));
 
 /** Whether the view of a visit does not turn by itself: anywhere the galaxy is seen from outside its suns' own systems. */
-export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on && HEARTH.on && state.features.omega && state.portrait !== null && visit.planet < 0 && (state.outer.p > 0 || visit.low !== undefined);
+export const standsStill = (state: StarState, visit: Visit): boolean => (POSTS.on || GALAXY_MAP.on) && HEARTH.on && state.features.omega && state.portrait !== null && visit.planet < 0 && (state.outer.p > 0 || visit.low !== undefined);
 /** The memory of a way begun where so much of it (`share`) is the lower path's already. */
 const begun = (own: number, away: number, y: number, share: number): Low => ({ own, slip: -share * (slantTo(away, y, own > 0 ? 1 : -1) - own), at: away, share });
 /** Whether this galaxy has the way: a spiral, in OMEGA, seen from outside or among its arms. */
 export const hasWay = (state: StarState): boolean => POSTS.on && HEARTH.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
+/**
+ * AT THE END OF IT THE NEAR WAYS BRING THE VIEW LEVEL, for their band to stand behind the sun. In a galaxy with this way that too goes by how far off one is and by nothing else, from a roll within where the lower path ends to so
+ * near, or the way out through the disc would not be the way in: so much of it is done `away` (radii) off.
+ */
+const LEVELLED = [PATH.out[0] / 1.25, 0.018] as const;
+export const levelledAt = (away: number): number => evenly(LEVELLED[0], LEVELLED[1], away);
+/** The slant at the start of that, for a view that stands `pitch` now and is to end at `level`; null: it is begun too far along it, and goes by its rolls as it did. */
+export function steepOf(state: StarState, pitch: number, level: number, away: number): number | null {
+  const done = levelledAt(away);
+  return !hasWay(state) || done > 0.5 ? null : (pitch - level * done) / (1 - done);
+}
 /** The slant a visit is drawn at: `own`, the road's, brought down to the way. `away`, `to`: how far off what is followed is, and where, in the galaxy's own numbers. */
 export function wayDown(state: StarState, visit: Visit, own: number, away: number, to: Vec): number {
   if (!hasWay(state) || visit.planet >= 0 || state.portrait === null) return own;
@@ -106,7 +119,7 @@ export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: n
   visit.low = { own: was.low.own, slip: now - drawn, at: away / r, share };
 }
 /** What a visit has of what it follows, to be taken up again (`wayBack`). */
-const KEPT = ['system', 'spot', 'heart', 'yaw', 'pitch', 'twist', 'off', 'trail', 'turned', 'low'] as const;
+const KEPT = ['system', 'spot', 'heart', 'yaw', 'pitch', 'twist', 'off', 'trail', 'turned', 'low', 'held'] as const;
 export const followedNow = (visit: Visit): Partial<Visit> => Object.fromEntries(KEPT.map((k) => [k, visit[k]]));
 /** Something else has just been followed on the way: what was before is kept with it, and how far off the new one is (the galaxy's own numbers). */
 export function wayFrom(state: StarState, visit: Visit, before: Partial<Visit>, wasZoom: { shown: number; zoom: number }, away: number): void {

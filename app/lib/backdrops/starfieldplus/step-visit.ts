@@ -9,7 +9,7 @@ import { gasDistance, goesIn } from './gas/live';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
-import { standsStill, wayDown } from './posts';
+import { levelledAt, standsStill, wayDown } from './posts';
 import { ROLL_PACE, springStep } from './zoomfx';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
@@ -42,7 +42,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   }
   if (visit.level !== undefined) {
     // (NEAR WAYS: only while a roll is still playing out, so at rest nothing turns.)
-    if (state.dragX !== null || visit.planet >= 0) delete visit.level;
+    if (state.dragX !== null || visit.planet >= 0 || visit.low !== undefined) { delete visit.level; delete visit.steep; }
+    else if (visit.steep !== undefined) { /* (By how far off one is: below, where that is known.) */ }
     else if (Math.abs(Math.log(visit.zoom / visit.shown)) > 0.01) visit.pitch += Math.max(-LEVELS, Math.min(LEVELS, (visit.level - visit.pitch) * 0.02));
   }
   if (state.dragX !== null) {
@@ -119,6 +120,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   }
   // Where the orbit puts the camera: out from the target, against the way it looks.
   if (road && settled(outside) <= 0) visit.turned = 0;
+  if (visit.steep !== undefined && visit.level !== undefined && state.portrait !== null) visit.pitch = visit.steep + (visit.level - visit.steep) * levelledAt(distance / (state.ruler.of >= 0 ? state.ruler.g : 1) / state.portrait.radius);
   const slant = state.portrait === null ? visit.pitch : road ? settling(visit, roadPitch(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT, visit.turned ?? 0), there) : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
   // (THE POSTS: on the way down through a galaxy's disc it goes lower, `posts.ts`. In the galaxy's own numbers: a sun's visit is in its ruler's.)
   const pitch = road && visit.arrive >= 1 ? wayDown(state, visit, slant, distance / (state.ruler.of >= 0 ? state.ruler.g : 1), followedAt(state, visit)) : slant;

@@ -9,7 +9,7 @@ import { bandNow } from '../starfieldplus/sky-band';
 import { SUN_TOLD } from '../starfieldplus/one-light';
 import { sunHere } from '../starfieldplus/sun-now';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
-import { followedNow, wayBack, wayFrom, wayKept } from '../starfieldplus/posts';
+import { followedNow, steepOf, wayBack, wayFrom, wayKept } from '../starfieldplus/posts';
 import { galaxyCameraOf, heartStep, keptAt, outOf, viewOut, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type Projected, type Vec } from '../starfieldplus/universe';
 
@@ -284,6 +284,13 @@ function keepsSun(galaxy: StarState, visit: Visit, values: Values, x: number, y:
 }
 /** NEAR WAYS: how far over the plane's edge one looks at the end of the gulf (radians). */
 const LEVEL = 0.05;
+/** ...told to the visit, and in a galaxy with the lower path the slant it is given back on the way out. */
+function levelOff(galaxy: StarState, visit: Visit): void {
+  visit.level = Math.sign(visit.pitch || -1) * LEVEL;
+  if (visit.steep !== undefined) return;
+  const steep = steepOf(galaxy, visit.pitch, visit.level, awayFrom(galaxy, sunAt(galaxy, visit.system)) / (galaxy.portrait?.radius ?? 1));
+  if (steep !== null) visit.steep = steep;
+}
 
 /** The sun nearest a place; -1: none is left. (NEAR WAYS: the nearest with light that can be gone to from here, in the view or little outside it; where there is none such, the nearest of all, or one stood still for good.) */
 function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
@@ -418,6 +425,7 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   visit.off = off;
   visit.trail = trail;
   delete visit.held;
+  delete visit.steep;
   if (from !== undefined) {
     if (from.off === undefined) for (const it of ['off', 'trail', 'twist'] as const) delete visit[it];
     else Object.assign(visit, { off: from.off, trail: from.trail ?? [], held: visit.shown });
@@ -532,7 +540,8 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
   if (visit.spot !== undefined && awayFrom(galaxy, visit.spot) < ROAD.near) land(galaxy, visit, values, visit.spot, at);
   visit.zoom = longRoll(visit, true) ?? Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, 1)));
   // (NEAR WAYS: in the gulf the view comes level with the galaxy's plane, a little with each roll: its band stands behind the sun one goes to, not out of sight over one's head.)
-  if (nearly('band') && (farNow.along > 0.05 || bandNow.seam > 0.01) && visit.spot === undefined && visit.heart === undefined) visit.level = Math.sign(visit.pitch || -1) * LEVEL;
+  if (nearly('band') && (farNow.along > 0.05 || bandNow.seam > 0.01) && visit.spot === undefined && visit.heart === undefined && visit.low === undefined) levelOff(galaxy, visit);
+  // (THE POSTS: not while the lower path has the view (`visit.low`): one rule at a time turns it, and the way back out knows the slant it had.)
   return true;
 }
 

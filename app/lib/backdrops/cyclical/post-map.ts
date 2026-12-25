@@ -10,7 +10,7 @@ import type { PostName, PostSays } from '../post-names';
 import { SEEING } from '../seeing/looking';
 import { gone } from '../starfieldplus/loose';
 import { HEARTH } from '../starfieldplus/hearth';
-import { POST, POSTS } from '../starfieldplus/posts';
+import { GALAXY_MAP, POST } from '../starfieldplus/posts';
 import { zoomMost } from '../starfieldplus/framing';
 import type { StarState } from '../starfieldplus/state';
 import { sunHere } from '../starfieldplus/sun-now';
@@ -66,7 +66,7 @@ function rollsOff(galaxy: StarState, kind: Kind): number {
 /** Whether there is a post here at all: natural light, a lit galaxy seen from outside, nothing else holding the view. */
 function onPost({ galaxy, lit }: Asked): boolean {
   const { visit } = galaxy;
-  return POSTS.on && HEARTH.on && lit && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'off') && galaxy.portrait !== null && !galaxy.rushing && visit !== null && visit.planet < 0 && visit.arrive >= 1;
+  return GALAXY_MAP.on && HEARTH.on && lit && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'off') && galaxy.portrait !== null && !galaxy.rushing && visit !== null && visit.planet < 0 && visit.arrive >= 1;
 }
 /** The whole disc is in the picture (but for its last thin edge). */
 const EDGE = 0.95;
@@ -87,7 +87,7 @@ function onScreen(c: Camera, X: number, Y: number, Z: number, w: number, h: numb
 
 /** A roll of the wheel or a key, before it is acted on: the map goes, and a glide with it. */
 export function postRoll(asked: Asked): void {
-  if (!POSTS.on || asked.galaxy.portrait === null) return;
+  if (!GALAXY_MAP.on || asked.galaxy.portrait === null) return;
   const post = postOf(asked.galaxy);
   post.stands = 0;
   if (post.glide !== null && asked.galaxy.visit !== null) asked.galaxy.visit.zoom = asked.galaxy.visit.shown;
@@ -99,7 +99,7 @@ export function postRoll(asked: Asked): void {
 
 /** Before the galaxy's step: the bed's glide goes on, or begins. */
 export function postBefore(asked: Asked, env: EngineEnv): void {
-  if (!POSTS.on) return;
+  if (!GALAXY_MAP.on) return;
   const { galaxy, kind, values } = asked;
   const post = postOf(galaxy);
   const { visit } = galaxy;
@@ -139,7 +139,7 @@ export function postBefore(asked: Asked, env: EngineEnv): void {
 
 /** After it: whether the view stands still, and how much of the map is there. */
 export function postAfter(asked: Asked, env: EngineEnv): void {
-  if (!POSTS.on) return;
+  if (!GALAXY_MAP.on) return;
   const { galaxy, kind } = asked;
   const post = postOf(galaxy);
   const c = galaxyCameraOf(galaxy);
@@ -345,7 +345,7 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
 
 /** Lays the map's dots into the picture (after everything else of the galaxy), and works at them while one waits. */
 export function drawPostMap(asked: Asked, pixels: Uint32Array, palette: Palette, ground: number, still: boolean): void {
-  if (!POSTS.on) return;
+  if (!GALAXY_MAP.on) return;
   const post = AT.get(asked.galaxy);
   if (post === undefined) return;
   if (still && post.suns > 0) post.sheet ??= newSheet(pixels.length);
@@ -381,7 +381,7 @@ export function drawPostMap(asked: Asked, pixels: Uint32Array, palette: Palette,
 /** The great sun a press is on: itself or its rings. -1: none, or no map. */
 export function postSunAt(galaxy: StarState, x: number, y: number): number {
   const post = AT.get(galaxy);
-  if (!POSTS.on || post === undefined || post.suns <= 0 || post.sheet?.done !== true) return -1;
+  if (!GALAXY_MAP.on || post === undefined || post.suns <= 0 || post.sheet?.done !== true) return -1;
   let [best, gap] = [-1, MARKED.near + 1];
   for (const name of post.sheet.says.names) if (name.star !== undefined) {
     const d = Math.hypot(name.x - x, name.y - y);
@@ -393,7 +393,7 @@ export function postSunAt(galaxy: StarState, x: number, y: number): number {
 /** What the page is told: only when it changes. Undefined: nothing new. */
 export function postSays(galaxy: StarState | null, shown: boolean, memory: { told: string }): PostSays | undefined {
   const post = galaxy === null ? undefined : AT.get(galaxy);
-  const there = POSTS.on && shown && post !== undefined && post.sheet?.done === true && post.suns > 0 && (post.stands > 0 || post.more >= 1);
+  const there = GALAXY_MAP.on && shown && post !== undefined && post.sheet?.done === true && post.suns > 0 && (post.stands > 0 || post.more >= 1);
   const says = !there || post?.sheet == null ? null : { ...post.sheet.says, all: post.more > 0 };
   const told = says === null ? '' : `${says.all ? 2 : 1}|${says.names.map((n) => `${n.id}${Math.round(n.x)},${Math.round(n.y)}`).join()}`;
   if (told === memory.told) return undefined;

@@ -38,7 +38,7 @@ import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { CHART } from './chart';
 import { drawPostMap, postAfter, postBefore, postRoll, postSays, type Asked } from './post-map';
-import { POSTS } from '../starfieldplus/posts';
+import { GALAXY_MAP, POSTS } from '../starfieldplus/posts';
 import { markStar } from './mark-live';
 import { POST_ACTION } from '../post-names';
 import { chartedCount, sunWords, systemChart } from './chart-words';
@@ -1544,11 +1544,9 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     const turning = state.rung === 'galaxy' ? driftStep(state, galaxy, env) : null;
     const yawWas = turning?.yaw ?? 0;
     paceGalaxy(galaxy, state.cosmos.root.sandbox.clock, gv);
+    if (POSTS.on && state.rung === 'galaxy') roadBack(galaxy, gv);
     const post = postAsked(state, gv);
-    if (post !== null) {
-      roadBack(galaxy, gv);
-      postBefore(post, env);
-    }
+    if (post !== null) postBefore(post, env);
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) followLine(state, galaxy, gv);
     if (env.still === true) letTurnGo(galaxy);
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' && !fatedHolding(galaxy) ? env : { ...env, pointer: null });
@@ -1615,7 +1613,7 @@ function sparkleNow(state: OmegaState, galaxy: StarState, values: Values, whole:
 /** THE POSTS: what a galaxy's map is asked with (`post-map.ts`); null: switched off, or not in a galaxy. */
 function postAsked(state: OmegaState, values: Values): Asked | null {
   const { galaxy } = state;
-  const structure = !POSTS.on || galaxy === null || state.rung !== 'galaxy' ? undefined : STRUCTURE_OF.get(galaxy);
+  const structure = !GALAXY_MAP.on || galaxy === null || state.rung !== 'galaxy' ? undefined : STRUCTURE_OF.get(galaxy);
   if (galaxy === null || structure === undefined) return null;
   return { galaxy, kind: structure.kind, chart: structure.chart, skeleton: () => chartSkeleton(state.seed, structure.kind), values, lit: values.starless !== true && !state.dark };
 }
@@ -2955,7 +2953,7 @@ export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env
 
 /** THE POSTS: and the words of a galaxy's map, when they change (`post-map.ts`). */
 function withPosts(state: OmegaState, base: unknown): unknown {
-  const posts = POSTS.on || state.postTold !== undefined ? postSays(state.galaxy, state.rung === 'galaxy' && !state.dark, (state.postTold ??= { told: '' })) : undefined;
+  const posts = GALAXY_MAP.on || state.postTold !== undefined ? postSays(state.galaxy, state.rung === 'galaxy' && !state.dark, (state.postTold ??= { told: '' })) : undefined;
   return posts === undefined ? base : { mode: state.crashes ?? 'smart', now: 0, rate: 1, marks: [], ...(base as object | undefined), posts };
 }
 
