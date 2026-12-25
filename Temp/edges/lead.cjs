@@ -10,7 +10,7 @@
  *   o.by    how far it leads (0 on a border; 0.1 is well inside); o.wood, o.snow, o.rock, o.sand: each one's own lead over what lies round it, plus or minus
  *
  *   height(x, y, z, want)   metres over the sea of a unit way, true ones (not raised for the picture), read with samples no wider than `want` metres
- *   climate(x, y, z)        { heat, rain }: degrees at the height of the SEA, and rain 0 to 1. It may be slow and smooth: all raggedness is made here
+ *   climate(x, y, z)        { heat, rain, drunk }: degrees at the height of the SEA, and rain 0 to 1; `drunk: true` if the rain has been divided by what warmth drinks already (else it is reckoned here, and twice would be wrong). It may be slow and smooth: all raggedness is made here
  *   shift(x, y, z, g)       optional: { wood, snow, rock, sand }, added to each lead: how a parent's share moves the nought (`noughtFor`)
  * The object handed back is the same one every time: read it before asking again.
  */
@@ -76,8 +76,8 @@ function makeLead({ height, climate, pole = [0, 1, 0], seed = 1, shift = null })
       // Rock shows where soil can't hold, first on ribs; in a hollow or on a ledge the green stays.
       o.rock = 0.5 * bears - 0.9 * low - 0.5 * soil + (move?.rock ?? 0);
       // A wood needs more water the warmer it is, some warmth, and ground to root in.
-      o.wood = Math.min(wet - (0.44 + 0.009 * Math.max(0, heat - 14)), (heat - 1.5) * 0.03 + 0.5 * (soil - low * 0.5), 0.02 + 0.5 * (1 - steep / most) + 0.9 * low) + (move?.wood ?? 0);
-      o.sand = 0.17 + 0.003 * Math.max(0, heat - 15) - wet + (move?.sand ?? 0);
+      o.wood = Math.min(wet - (0.44 + (c.drunk === true ? 0 : 0.009 * Math.max(0, heat - 14))), (heat - 1.5) * 0.03 + 0.5 * (soil - low * 0.5), 0.02 + 0.5 * (1 - steep / most) + 0.9 * low) + (move?.wood ?? 0);
+      o.sand = 0.17 + (c.drunk === true ? 0 : 0.003 * Math.max(0, heat - 15)) - wet + (move?.sand ?? 0);
       o.wet = wet;
     };
     tell();
