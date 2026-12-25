@@ -1,1 +1,32 @@
 ball 2 s
+841 squares {"0":6,"1":49,"2":84,"3":107,"4":123,"5":123,"6":131,"7":132,"8":86} 444718 ms
+squares of the fall 451 s
+the ground drawn beside the valley's: middle 0.003 m, one in twenty -0.14 0.24
+51.2 MB 165062 ms
+what stands at the landing 619 s
+paper.bin 444 KB
+shares.bin 608 KB
+packed in 3787 ms
+read back in 41 and 19 ms: 0 inks and 0 shares other than the bench's; rivers' ends off by 0.0078 of a sample at the most, their water by 4.4 in 100; 40 stretches more or fewer on the squares' outer margins; a square's part 0.06 ms in the middle, 2.72 at the most
+paper.bin, shares.bin 707 s
+turn 0: 77 squares made in 70924 ms, 64 eyes wait
+small.bin 0.02 MB
+ball.bin 1.96 MB
+map.bin 2.36 MB
+far.bin 4.45 MB
+middle.bin 6.24 MB
+low.bin 3.12 MB
+near.bin 10.22 MB
+things.bin 14.07 MB
+844 squares, 944759 things, 43.5 MB in all, 155888 ms {"body":{"id":"s10p0","kind":"rocky","radius":0.3251460851675078,"air":0.008,"spin":0.05579455202445388,"axis":0.12116952382028039,"starDistance":5.596133256146054},"sun":{"heat":0.9969697068707009},"seed":1998,"age":0.5}
+the squares, the map, the small sheet, the things 866 s
+ok   BENCH: the page's picture and the bench's at one eye, sun and moment: cells of 100 that differ by over 8 steps of 255: 400000 m 0.00, 40000 m 0.00, 4000 m 0.00, 160 m 0.00, 1.7 m 0.00
+HOLDS, 246 s
+page against bench 1112 s
+ok   FILE   0 of 32640 samples other than the bench's; 19280 bytes
+all as they should be 6 s
+world afar, FILE 1123 s
+holds FILE: 1.05 MB; read back in 38 and 19 ms: 0 inks and 0 shares other than the bench's; rivers' ends off by 0.0078 of a sample at the most, their water by 4.4 in 100; 40 stretches more or fewer on the squares' outer margins; a square's part 0.07 ms in the middle, 2.90 at the most
+holds DIES: temperate:3: 12 of 12 squares came in 27.9 s (12 made, 1042 ms each, 135 pieces of land grown, 188 ms each; the coarse world after 827 and 856 ms); 0 other than the bench's; no helper lost at the end; the page's part 2.2 ms at the most
+all as it must be (79 s)
+record alive, FILE and DIES 1202 s

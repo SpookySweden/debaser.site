@@ -1,0 +1,12 @@
+{
+ "ball": {"verdict": "same", "line": "Coasts, seas and kinds lie where they lay. The great range is lower and shows more ribs.", "to": "As before: ranges show little of a dark side."},
+ "map": {"verdict": "same", "line": "The same map. The snow has ribs and shades now where it was one white sheet, a little crumbly.", "to": "The snow's shades could be fewer and larger."},
+ "coast": {"verdict": "same", "line": "The same coast. New at the lower edge: pale furrows in dry land with no river drawn in them.", "to": "No rim nearer than some 230 km."},
+ "country": {"verdict": "better", "line": "A great valley with a dark wall runs through the picture, and rough hills stand at the far end.", "to": "Still one green from edge to edge, no hard shade."},
+ "three": {"verdict": "better", "line": "One river in a real trench, one wall dark with wood, the other lit; hills beyond.", "to": "The lit wall is smooth yellow grass where rock should show."},
+ "mountains": {"verdict": "better", "line": "Land stands higher than the eye for the first time, with a bed of rock running along it.", "to": "No range behind, no snow; many blue threads of brooks."},
+ "valley": {"verdict": "better", "line": "A gorge: one wall lit, one dark, the river leads the eye. Lost: the calm wooded floor.", "to": "Rock is stretched down the walls like cloth, the shade is one flat olive piece."},
+ "seventeen": {"verdict": "better", "line": "Walls to both sides, trees in the light, blue hills at the end: one knows how large it is.", "to": "The dark wall is blotches of soil, sand and rock without a reason."},
+ "bank": {"verdict": "same", "line": "Won: a wall beyond the bend. Lost: the far bank, now a dark heap of flat stones.", "to": "No sand bar on the inner bend; a square block in the water."},
+ "river": {"verdict": "worse", "line": "It lies in the gorge's own shade: dark water, few stones to be seen on its bed.", "to": "One should look through the water to the stones, and see white where it runs fast."}
+}

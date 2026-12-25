@@ -1,0 +1,12 @@
+{
+ "ball": {"verdict": "same", "line": "Coasts, seas and kinds lie where they lay.", "to": ""},
+ "map": {"verdict": "same", "line": "The same map; the snow has ribs now.", "to": ""},
+ "coast": {"verdict": "same", "line": "The same coast; pale furrows without a river in the dry land below.", "to": ""},
+ "country": {"verdict": "better", "line": "A great valley with a dark wall, rough hills at the far end.", "to": "Still one green."},
+ "three": {"verdict": "worse", "line": "The gorge under the eye is gone, for the river there has little to cut: the next one, 11 km off, has it all.", "to": ""},
+ "mountains": {"verdict": "worse", "line": "The wooded gorge is a flat meadow with a shallow river.", "to": ""},
+ "valley": {"verdict": "worse", "line": "No walls; one lone face of rock by the river.", "to": ""},
+ "seventeen": {"verdict": "worse", "line": "The river has moved out from under the stand: a wood without a view.", "to": ""},
+ "bank": {"verdict": "worse", "line": "The stand is in the reeds, not on the bank.", "to": ""},
+ "river": {"verdict": "worse", "line": "No river here any more.", "to": ""}
+}
