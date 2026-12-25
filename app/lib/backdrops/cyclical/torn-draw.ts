@@ -1,7 +1,7 @@
 import { mix } from '../engine';
 import { FLAT } from './hole-look';
 import { hash } from './rails';
-import { BESIDE, standAt, type Torn } from './torn';
+import { BESIDE, standAt, TORN, type Torn } from './torn';
 
 /**
  * A GALAXY TORN BY A HOLE, one moment of it drawn (docs/lanes/torn-galaxy/BRIEF.md): its few hundred stars (`torn.ts`) as a body and not as points. Each star
@@ -63,8 +63,30 @@ function dotsOf(torn: Torn): Dots {
   return d;
 }
 
-/** Where it is put: the hole's middle, disc and ring's lean; `turn` turns the way in within the ring's plane, `side` -1 runs it the other way round. */
-export type TornView = { w: number; h: number; cx: number; cy: number; r: number; tilt: number; turn: number; side: 1 | -1 };
+/** A place round the hole as it is seen: across and down in discs, and how far behind the hole it is (under 0). */
+export function seenAt(x: number, y: number, z: number, view: Pick<TornView, 'tilt' | 'turn'>): { x: number; y: number; deep: number } {
+  const [c, s] = [Math.cos(view.turn), Math.sin(view.turn)];
+  const [a, b] = [x * c - y * s, x * s + y * c];
+  const deep = -b * UP + z * FLAT;
+  let [u, v] = [a, b * FLAT + z * UP];
+  if (deep < 0) {
+    const r = Math.max(1e-3, Math.hypot(u, v));
+    const to = (r + Math.sqrt(r * r + 4 * TORN_LOOK.bend * -deep)) / 2;
+    [u, v] = [(u * to) / r, (v * to) / r];
+  }
+  const [ct, st] = [Math.cos(view.tilt), Math.sin(view.tilt)];
+  return { x: u * ct - v * st, y: u * st + v * ct, deep };
+}
+/** The way on the screen (across, down, away from the eye) as the ring's plane has it, before the way in is turned. */
+export function inPlane(x: number, y: number, away: number, view: Pick<TornView, 'tilt' | 'turn'>): readonly [number, number, number] {
+  const [ct, st] = [Math.cos(view.tilt), Math.sin(view.tilt)];
+  const [u, v] = [x * ct + y * st, -x * st + y * ct];
+  const b = v * FLAT - away * UP;
+  const [c, s] = [Math.cos(view.turn), Math.sin(view.turn)];
+  return [u * c + b * s, -u * s + b * c, v * UP + away * FLAT];
+}
+/** Where it is put: the hole's middle, disc and ring's lean; `turn` turns the way in within the ring's plane. */
+export type TornView = { w: number; h: number; cx: number; cy: number; r: number; tilt: number; turn: number };
 /** What it is drawn in: a star's ink by its age (0 to 1), its dust's, white, the page's floor. `light`: 0 to 1, how much of it there is (less of it is fewer dots, not dimmer ones). */
 export type TornInks = { ink: (age: number) => number; dust: number; white: number; floor: number; light: number; gain?: number };
 
@@ -79,10 +101,10 @@ const INK = new Float32Array(AGES * 3);
 
 /** One moment `t` of it put down on `px`. Returns the cells it lit. */
 export function drawTorn(px: Uint32Array, torn: Torn, t: number, view: TornView, inks: TornInks): number {
-  const { w, h, cx, cy, r, side } = view;
+  const { w, h, cx, cy, r } = view;
   if (!(r > 0) || !(inks.light > 0)) return 0;
   if (sum.length !== px.length) [sum, red, green, blue, dust, cells] = [new Float32Array(px.length), new Float32Array(px.length), new Float32Array(px.length), new Float32Array(px.length), new Float32Array(px.length), new Int32Array(px.length)];
-  const stand = standAt(torn, t, UP * side, FLAT);
+  const stand = standAt(torn, t, UP, FLAT);
   const dots = dotsOf(torn);
   const many = Math.round(Math.max(TORN_LOOK.least, Math.min(TORN_LOOK.most, TORN_LOOK.dots * (r / TORN_LOOK.at) ** 2)));
   // (As bright at every size: what one dot is worth goes by how many there are and how big the hole is.)
@@ -106,11 +128,13 @@ export function drawTorn(px: Uint32Array, torn: Torn, t: number, view: TornView,
     const q = dots.q[k];
     const s = dots.s[k];
     const p = 1 - q - s;
-    const out = Math.max(1.05, rho[i] * p + rho[j] * q + rho[m] * s);
+    const out = rho[i] * p + rho[j] * q + rho[m] * s;
+    // (Nearer in than anything lasts: a dot past the end of its clump, not matter.)
+    if (out < TORN.gone) continue;
     const at = (turn[i] * p + turn[j] * q + turn[m] * s + view.turn) * PER;
     const step = Math.floor(at) & (STEPS - 1);
     const x = out * SINE[step + STEPS / 4];
-    const y = out * SINE[step] * side;
+    const y = out * SINE[step];
     const high = z[i] * p + z[j] * q + z[m] * s;
     const deep = -y * UP + high * FLAT;
     let u = x;
@@ -168,3 +192,33 @@ export function drawTorn(px: Uint32Array, torn: Torn, t: number, view: TornView,
   return lit;
 }
 const LOG_FULL = Math.log1p(22);
+
+/** From far off: one short bright stroke, `STROKE` of its stars, along the way they are strewn. */
+export const STROKE = 8;
+const LINES = new WeakMap<Torn, Int32Array>();
+function lineOf(torn: Torn): Int32Array {
+  let line = LINES.get(torn);
+  if (line !== undefined) return line;
+  // (Of its suns, those a like share of the way along it apart, a while after the hole.)
+  const { turn } = standAt(torn, 60, UP, FLAT);
+  const suns = Array.from({ length: torn.n }, (_, i) => i).filter((i) => torn.age[i] >= 0).sort((a, b) => turn[a] - turn[b] || a - b);
+  line = Int32Array.from({ length: STROKE }, (_, k) => suns[Math.floor(((k + 0.5) / STROKE) * suns.length)]);
+  LINES.set(torn, line);
+  return line;
+}
+export function drawStroke(px: Uint32Array, torn: Torn, t: number, view: TornView, inks: TornInks): number {
+  const { w, h, cx, cy, r } = view;
+  const stand = standAt(torn, t, UP, FLAT);
+  let lit = 0;
+  for (const i of lineOf(torn)) {
+    if (stand.lost[i] === 1) continue;
+    const at = seenAt(stand.rho[i] * Math.cos(stand.turn[i]), stand.rho[i] * Math.sin(stand.turn[i]), stand.z[i], view);
+    if (at.deep < 0 && Math.hypot(at.x, at.y) < 1.02) continue;
+    const [x, y] = [Math.floor(cx + at.x * r), Math.floor(cy + at.y * r)];
+    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    const cell = y * w + x;
+    px[cell] = mix(px[cell] === 0 ? inks.floor : px[cell], mix(inks.ink(torn.age[i]), inks.white, 0.35), inks.light);
+    lit += 1;
+  }
+  return lit;
+}

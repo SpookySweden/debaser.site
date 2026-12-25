@@ -14,10 +14,10 @@ import { hash } from './rails';
  * WHAT IS KEPT (`tide.ts`'s way): at `keys` moments, for each star, three Int16: how far out it is, how far it has turned since the moment before, how high it
  * is. (Round the hole, not across: a star on the ring turns a third of a round between two moments, and a curve through x and y would cut its corners.)
  *
- * The same for everybody: seeded, and every sine, root and logarithm of it worked out by hand (`hearth-sums.ts`). Pure: no clock, no chance, no page.
+ * The same for everybody: seeded, and its sines and logarithms worked out by hand (`hearth-sums.ts`; but for the arms' own, `layout.ts`: a billionth there changes nothing that is kept). Pure: no clock, no chance, no page.
  */
 export const TORN = {
-  /** THE switch (`?torn=1` turns it on for one tab, `torn-live.ts`). Off: the map as it was, cell for cell. */
+  /** THE switch (`?torn=1` turns it on for one tab, `OmegaTorn.tsx`). Off: the map as it was, cell for cell. */
   on: false as boolean,
   /** Stars worked out for one galaxy; of a thousand of them, how many are its old heart's, and how many its dust. */
   stars: 384,
@@ -39,9 +39,9 @@ export const TORN = {
   hot: 0.11,
   /** What comes nearer than this is gone. */
   gone: 1.15,
-  /** From the first stretching (`from`) by the first stars at the ring (`there`: the galaxy's own date) to the ring (`to`). */
+  /** From the first stretching (`from`) by the first stars at the ring (`there`, as most have it: the galaxy's own date; each one's own is `Torn.there`) to the ring (`to`). */
   from: 14,
-  there: 38.5,
+  there: 31.5,
   to: 520,
   step: 0.04,
   /** Star-steps to a slice. */
@@ -73,8 +73,10 @@ export const spinOf = (kind: Kind, seed: number): 1 | -1 => {
   const arms = armsOf(kind, seed);
   return armAngle(arms, 0, 0.8 * RADIUS.spiral, 1) < armAngle(arms, 0, 0.4 * RADIUS.spiral, 1) ? -1 : 1;
 };
-/** What is asked for. `size`: the galaxy's long half in the hole's discs; `bearing`, `slant`: how its own disc stands on the ring's plane. */
-export type TornAsk = { seed: number; kind: Kind; size: number; bearing: number; slant: number; stars?: number };
+/** What is asked for. `size`: the galaxy's long half in the hole's discs; `along`, `across`: its own disc's two axes in the ring's plane and out of it (each of length 1, square to each other). */
+export type TornAsk = { seed: number; kind: Kind; size: number; along: Way; across: Way; stars?: number };
+export type Way = readonly [number, number, number];
+export const crossOf = (p: Way, q: Way): Way => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
 /** One galaxy torn. `rho`, `turn`, `z`: [key * stars + star], times their scale. `age`: 0 young to 1 old, under 0 its dust. `gone`: when a star is lost in the hole. `beside`: six stars that stood nearest each. */
 export type Torn = {
   seed: number;
@@ -88,6 +90,8 @@ export type Torn = {
   gas: Uint8Array;
   gone: Float32Array;
   beside: Uint16Array;
+  /** When its first suns (one in a hundred) are at the ring. */
+  there: number;
 };
 export const BESIDE = 6;
 
@@ -216,19 +220,18 @@ export function* tornSteps(ask: TornAsk): Generator<number, Torn, void> {
   const d = dealOf(ask, n, own);
   const beside = besideOf(d, n);
   yield 0;
-  const [cb, sb, cs, ss] = [cosOf(ask.bearing), sinOf(ask.bearing), cosOf(ask.slant), sinOf(ask.slant)];
+  const { along, across } = ask;
+  const high3 = crossOf(along, across);
   // The heart, at the farthest of its way.
   const speed = Math.sqrt((2 * near) / (far * (near + far)));
   let [hx, hy, hz, hu, hv, hw] = [far, 0, 0, 0, speed * cosOf(lean), speed * sinOf(lean)];
   const { x: X, y: Y, z: Z, vx: U, vy: V, vz: W } = d;
   for (let i = 0; i < n; i += 1) {
     for (const [p, q, o, a, b, c] of [[X, Y, Z, hx, hy, hz], [U, V, W, hu, hv, hw]] as const) {
-      const y1 = q[i] * cs - o[i] * ss;
-      const z1 = q[i] * ss + o[i] * cs;
-      const x1 = p[i];
-      p[i] = a + x1 * cb - y1 * sb;
-      q[i] = b + x1 * sb + y1 * cb;
-      o[i] = c + z1;
+      const [u, v, w] = [p[i], q[i], o[i]];
+      p[i] = a + u * along[0] + v * across[0] + w * high3[0];
+      q[i] = b + u * along[1] + v * across[1] + w * high3[1];
+      o[i] = c + u * along[2] + v * across[2] + w * high3[2];
     }
   }
   const settle = luckOf(hash(ask.seed, 0x70a2));
@@ -257,6 +260,14 @@ export function* tornSteps(ask: TornAsk): Generator<number, Torn, void> {
   let time = 0;
   let work = 0;
   let count = 0;
+  let there = 0;
+  let suns = 0;
+  for (let i = 0; i < n; i += 1) if (d.age[i] >= 0) suns += 1;
+  const arrive = (): void => {
+    let near = 0;
+    for (let i = 0; i < n; i += 1) if (d.age[i] >= 0 && X[i] * X[i] + Y[i] * Y[i] < (TORN.ring * (1 + TORN.spread)) ** 2) near += 1;
+    if (near >= suns / 100) there = time;
+  };
   const go = (dt: number): void => {
     const h2 = hx * hx + hy * hy + hz * hz + 0.02;
     const hk = (-1 / (h2 * Math.sqrt(h2))) * dt;
@@ -303,6 +314,7 @@ export function* tornSteps(ask: TornAsk): Generator<number, Torn, void> {
     count += 1;
     if (count % 25 === 0) weigh();
     if (count % 12 === 0) turned();
+    if (there === 0 && count % 6 === 0) arrive();
   };
   weigh();
   for (let k = 0; k < keys; k += 1) {
@@ -330,7 +342,7 @@ export function* tornSteps(ask: TornAsk): Generator<number, Torn, void> {
     return [Int16Array.from(list, (v) => Math.floor(v / scale + 0.5)), scale];
   };
   const [a, b, c] = [keep(rho), keep(turn), keep(high)];
-  return { seed: ask.seed, n, keys, rho: a[0], turn: b[0], z: c[0], scale: [a[1], b[1], c[1]], age: d.age, gas: d.gas, gone, beside };
+  return { seed: ask.seed, n, keys, rho: a[0], turn: b[0], z: c[0], scale: [a[1], b[1], c[1]], age: d.age, gas: d.gas, gone, beside, there: Math.min(45, Math.max(24, there === 0 ? TORN.there : there)) };
 }
 /** (All of it at once.) */
 export function makeTorn(ask: TornAsk): Torn {
@@ -427,3 +439,29 @@ function weightsAt(at: Float64Array, k0: number, k: number, k3: number, u: numbe
   }
   return out;
 }
+
+/** Where a galaxy's heart is at moment `t`, till it is by the hole for the first time: the way in is the same for every galaxy (before the start of it, the way it would have come). */
+export function heartAt(t: number): Way {
+  if (WAY.length === 0) {
+    const { near, far, lean } = TORN;
+    const speed = Math.sqrt((2 * near) / (far * (near + far)));
+    let [x, y, u, v] = [far, 0, 0, speed];
+    for (let k = 0; k <= 60 * WAY_STEPS; k += 1) {
+      if (k % 25 === 0) WAY.push([x, y * cosOf(lean), y * sinOf(lean)]);
+      const d2 = x * x + y * y + 0.02;
+      const q = -TORN.step / (d2 * Math.sqrt(d2));
+      u += x * q;
+      v += y * q;
+      x += u * TORN.step;
+      y += v * TORN.step;
+    }
+  }
+  // (One is kept for each unit of time; it is as far on the other side of the start before it.)
+  const at = Math.min(59, Math.abs(t));
+  const k = Math.min(58, Math.floor(at));
+  const [a, b, q] = [WAY[k], WAY[k + 1], at - k];
+  const side = t < 0 ? -1 : 1;
+  return [a[0] + (b[0] - a[0]) * q, side * (a[1] + (b[1] - a[1]) * q), side * (a[2] + (b[2] - a[2]) * q)];
+}
+const WAY: Way[] = [];
+const WAY_STEPS = 25;

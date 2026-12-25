@@ -13,6 +13,7 @@ import { starfieldplusEngine } from '../../lib/backdrops/starfieldplus/sim';
 import CanvasBackdrop from './CanvasBackdrop';
 import CyclicalReadout from './CyclicalReadout';
 import OmegaBlock from './OmegaBlock';
+import OmegaTorn from './OmegaTorn';
 import SkySound from './SkySound';
 import StormTags from './StormTags';
 
@@ -58,6 +59,7 @@ export default function Backdrops() {
       <Contained name="the storms' names"><StormTags /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>
+      <OmegaTorn />
       <Contained name="the sky's sound"><SkySound /></Contained>
     </>
   );
