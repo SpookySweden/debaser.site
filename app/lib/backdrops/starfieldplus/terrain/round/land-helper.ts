@@ -5,6 +5,7 @@
  * Each helper has its own stretch of land (`STRETCH`), so none makes what another has. A square down to level 8 is grown elsewhere: the page gives it on once, a copy, when something under it is wanted.
  * The line that starts the thread is in `land-boot.ts`, which Node never loads.
  */
+import { calmKinds } from './calm-kinds';
 import { finerOf } from './finer';
 import { FLOATS, SIDE, cornersOf, kidsOf, makeNode, nameOf, type Node, type Square } from './squares';
 import type { Source } from './round';
@@ -12,14 +13,15 @@ import type { Source } from './round';
 /** The finest level that is grown and not made here. */
 export const GROWN = 8;
 /** Whose a piece is goes by its square at this level (`BRIEF.md`, 4), like the fields of a chessboard. */
-const STRETCH = 8;
+const STRETCH = 10;
 const N = SIDE * SIDE;
 
 /** What lies there, side by side as the card reads it: kind, wetness and cover; then, where METRE's layers are known, soil, sand, gravel and how deep a bed goes; sun, wet, worn and how high it lies over the water. */
 export type Side = { both: Uint8Array; lay0: Float32Array | null; lay1: Float32Array | null };
 export function sideOf(S: Square): Side {
   if (S.side !== undefined) return S.side;
-  const both = new Uint8Array(N * 4); for (let k = 0, o = 0; k < N; k += 1, o += 4) { both[o] = S.kind[k]; both[o + 1] = S.wet[k]; both[o + 2] = S.cover[k]; }
+  const both = new Uint8Array(N * 4); for (let k = 0, o = 0; k < N; k += 1, o += 4) { both[o] = S.kind[k]; both[o + 1] = S.wet[k]; both[o + 2] = S.cover[k]; if (S.paper !== undefined) both[o + 3] = S.paper[k]; }
+  calmKinds(S, both); // (Never where `paper` wrote: calm-kinds.ts.)
   const L = S.layers, { cut, up } = S; if (L === undefined || cut === undefined || up === undefined) return { both, lay0: null, lay1: null };
   const A = new Float32Array(N * 4), B = new Float32Array(N * 4); for (let k = 0, o = 0; k < N; k += 1, o += 4) { A[o] = L.soil[k]; A[o + 1] = L.sand[k]; A[o + 2] = L.gravel[k]; A[o + 3] = cut[k]; B[o] = L.sun[k]; B[o + 1] = L.wet[k]; B[o + 2] = L.worn[k]; B[o + 3] = up[k]; }
   return { both, lay0: A, lay1: B };
@@ -62,9 +64,9 @@ export class LandHand {
       if (S !== null && (up === null || A !== null)) { const row = new Float32Array(FLOATS), base = cornersOf(n, S, A, row); this.say({ name, row: { row, base, low: n.low, high: n.high, off: [n.off[0], n.off[1]] } }, [row.buffer as ArrayBuffer]); }
     } else {
       const S = this.square(a, f, i, j); if (S !== null) {
-        const side = sideOf(S), h = S.h.slice(), lines = S.lines.slice(), L = S.layers, give = [side.both, h, lines, side.lay0, side.lay1].flatMap((v) => (v === null ? [] : [v.buffer as ArrayBuffer]));
+        const side = sideOf(S), h = S.h.slice(), lines = S.lines.slice(), cuts = S.cuts?.slice(), L = S.layers, give = [side.both, h, lines, cuts ?? null, side.lay0, side.lay1].flatMap((v) => (v === null ? [] : [v.buffer as ArrayBuffer]));
         // (Of the layers the page needs only how they lie; their numbers stand in `side`.)
-        const square: Square = { l: S.l, f: S.f, i: S.i, j: S.j, h, kind: NONE, wet: NONE, cover: NONE, lines, side }; if (L !== undefined) { square.layers = { ...L, top: NOTHING, soil: NOTHING, sand: NOTHING, gravel: NOTHING, sun: NOTHING, wet: NOTHING, worn: NOTHING, knots: new Float64Array(0) }; square.cut = NOTHING; square.up = NOTHING; }
+        const square: Square = { l: S.l, f: S.f, i: S.i, j: S.j, h, kind: NONE, wet: NONE, cover: NONE, lines, side }; if (cuts !== undefined) square.cuts = cuts; if (S.paper !== undefined) square.paper = NONE; if (S.courses !== undefined) { square.courses = S.courses.slice(); give.push(square.courses.buffer as ArrayBuffer); } if (L !== undefined) { square.layers = { ...L, top: NOTHING, soil: NOTHING, sand: NOTHING, gravel: NOTHING, sun: NOTHING, wet: NOTHING, worn: NOTHING, knots: new Float64Array(0) }; square.cut = NOTHING; square.up = NOTHING; }
         this.say({ name, square }, give);
       }
     }
@@ -104,7 +106,11 @@ export class LandHelpers implements Source {
     if (m.square !== undefined) { if (this.others.includes(m.name)) this.lend(m.name, m.square); this.squares.set(m.name, m.square); if (this.squares.size > SQUARES) this.squares.delete(this.squares.keys().next().value as string); }
   }
   /** (Only its heights: whoever asks beside the skins reads no more.) */
-  private lend(name: string, S: Square): void { this.lent.set(name, { ...S, side: undefined }); if (this.lent.size > LENT) this.lent.delete(this.lent.keys().next().value as string); }
+  private lend(name: string, S: Square): void {
+    // (How much wood stands there goes along: the great shadow (far.ts) lays it beside the heights. It lies in what the card reads, `sideOf`.)
+    let { cover } = S; if (S.side !== undefined && cover.length === 0) { const { both } = S.side; cover = new Uint8Array(both.length / 4); for (let k = 0; k < cover.length; k += 1) cover[k] = both[k * 4 + 2]; }
+    this.lent.set(name, { ...S, cover, side: undefined }); if (this.lent.size > LENT) this.lent.delete(this.lent.keys().next().value as string);
+  }
   /** A finished square for a skin, or null. */
   finished(name: string): Square | null { return this.squares.get(name) ?? null; }
   row(name: string): Row | null { return this.rows.get(name) ?? null; }

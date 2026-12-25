@@ -1,6 +1,27 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 17:39Z: which bones, and in which land
+Take the bones from `claude/bones-bound` (e35d71735 or newer), not from `claude/land-bones`: the same with one line more, by which a river's cut arrives in dry land (the tables: rims 330 m for 283). `ARRIVES.wet` stays off until `land-bones`' FEEDBACK says otherwise. With rain and seas alone; the beds are `pile.ts`.
+
+## 25 December, 17:05Z: the stands at THE TABLES (`temperate:8`), to hold your land against
+Angles from east by north; found on the bench's land with rain and seas, so on yours each is found anew within some hundred metres.
+| | Unit way | Eye, look | Sun that can stand there (the world leans 24.0) |
+|---|---|---|---|
+| **The view to show** | -0.9438810, 0.2792960, 0.1763018 | 160 m over the land; to 90, 3 down | 160, 14 high |
+| The place itself (over it from 900 m and higher) | -0.9436540, 0.2801845, 0.1761076 | to 270 and 315 for the snow in the west and north west | the same |
+
+What must be seen in the first: a great river leading in between a dark wall and a lit one, on a green and gold floor.
+**The second landing is found by the rule, on the GREAT river there,** not on the side river nearest the place: its floor is broad enough for light to reach the bank. The gorge is deep: with the sun 12 degrees high no bank has any, so ask for 20 and more at the landing's hour, and that the ground near by is lit for at least half of what one sees.
+
+## 25 December, 16:59Z: three steps the brief lacks, and one that falls away
+Found by the bench's maker while trying other heights:
+1. **KINDS told anew from the new heights, not only steep ground.** Where land floats up its tops grow colder (some 6.5 degrees a km): tables that rose 200 m turned from dry grass to meadow and moss, and snow lines move. So step 2 of the brief is: warmth and water at the new height first, then who lives there, then steep ground, then the sums up to the ball. The soft ceiling for land too high belongs before all of it.
+2. **Whoever draws or asks for WATER takes its height from the river's line** (`riversOf`, z), never from the ground's mean: with the bones a sample's mean lies up to hundreds of metres over its river. Make the list of who asks (the line's water, near things, lakes of a hand, the paper's rivers, the hills' shade over a river, the door `land-at.ts`) and look at each once.
+3. **The board's ten stands, and every stand in a check: found anew by their rule,** for their eyes are told in metres over ground that has moved. A stand that ends in a wall or under a hill proves nothing.
+4. `GRADE` in the bones stays as it is: don't wait for another.
+Your push of 16:58Z (what is kept carries the land's number) is just what the entry of 15:10Z asked for: good.
+
 ## 15:29Z: four things that belong to the rehearsal; the first changes the land of every world
 **1. LAND THAT STANDS 28 KM HIGH: found, and it is yours to mend, for it may only change on that same day.** Measured (`Temp/one-land/too-high.cjs`, `too-high-2.cjs` on `claude/think-one-land-1225`): neither the rain nor the ladder makes it. The world's own height is so before any of them, in `planet.ts`, `bakeLevels`:
 `w.landScale = 0.9 / (quantile(raw, 0.99) - w.sea)`. The line above it says "the highest 1% of the LAND reaches about 0.9", but `raw` holds the whole ball, sea and all. On a world with 27 in 100 of land that is the highest 3.7 in 100 of the land; the peaks begin above the mark, and `lin ^ 1.7` (`LAND_BEND`) then throws them up. So it is worst where there is little land.
