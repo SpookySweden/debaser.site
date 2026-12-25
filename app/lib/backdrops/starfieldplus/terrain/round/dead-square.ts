@@ -10,6 +10,7 @@ import { PAST, type Past } from '../past';
 import { OUT, RELIEF, sample, type World } from '../planet';
 import { pock, swell, type Bare } from './dead-pock';
 import { LAND } from './finer';
+import { stonesOf } from './dead-stones';
 import { DEAD, deadKind, type DeadKind } from './paper-dead';
 import { LIFTED, deadPaper } from './paper-dead-card';
 import { CORE, EDGE, RADIUS, SIDE, facePoint, type Square, type Three } from './squares';
@@ -76,7 +77,7 @@ export function kindAt(p: Past | undefined, x: number, y: number, z: number, h: 
 }
 
 /** Its small craters: as many as its past has; a world whose past isn't told has old ground's. */
-export const bareOf = (w: World): Bare => ({ seed: w.past?.seed ?? w.seed, small: w.past?.small ?? 0.3 });
+export const bareOf = (w: World, l = -1, f = 0, i = 0, j = 0): Bare => ({ seed: w.past?.seed ?? w.seed, small: w.past?.small ?? 0.3, ...(l === FINEST ? { stones: stonesOf(w, l, f, i, j) } : {}) });
 
 /** A square, a sample at a time. */
 export function lieOf(w: World, l: number, f: number, i: number, j: number): DeadLie {

@@ -5,7 +5,7 @@
 ## What isn't right, or not known
 1. **Memory: 0.44 to 0.49 GB (two runs) over today's page at the same place after a second fall, 0.58 after a first** (allowed 0.5): the browser hasn't cleared up by then what the first one left. Rivers, cuts and courses have no sheets on a dead world any more, and there are 300 skins in place of 400: the card's part went from 330 to 245 MB. The one limit of `land-for-all-memory.ts` holds here too. Ten falls on two worlds in turns (before those sheets went): 952 MB at the second, 1,002 at the tenth, flat from the third on. After leaving, 0.2 GB more stays than without (650 to 700 MB, 462 without; 478 before); no thread, square or sheet of ours is left by then.
 2. **No real card has seen it.** Here the card is imitated. Once, where the ground's camera takes over, one picture waits 13 s for it: the door that hands the picture on waits while the card translates. The page's own work is 16 ms at the most in any picture of a fall. How long a real card takes there must be timed.
-3. **A square costs 24 ms with one helper, 30 with two;** 34 and 40 on a world with three rays (`rayAt` asks two waves for each ray at each sample). It was 20 before worlds-2 aged its craters. Tearing the borders added nothing one can measure (the old and the new form side by side on the same loaded machine: 21 and 22 ms, 19 and 16). The six kept dead worlds go the plain way, 80 ms: they have today's brushes and no past.
+3. **A square costs 24 ms with one helper, 30 with two;** 27 and 34 on one with two rays (measured last, blocks and all), 34 and 40 with three (`rayAt` asks two waves for each ray at each sample). It was 20 before worlds-2 aged its craters. Tearing the borders added nothing one can measure (the old and the new form side by side on the same loaded machine: 21 and 22 ms, 19 and 16). The six kept dead worlds go the plain way, 80 ms: they have today's brushes and no past.
 4. **The great shade across a basin from high up is still missing** (18:43Z, 4): the map tells light by slope alone. The line has it (`GREAT`), off for its cost on the small card.
 5. **At a low sun level ground leans to the blue,** on purpose; map, land and foot agree with each other (HUE below).
 6. **Moons:** the page lets nobody visit one as a world (only planets have ground), so there is nothing to put the land on. `isDead` takes them as they are.
@@ -30,6 +30,7 @@ From a point in its system to 1.7 m: the ball stood after 8.5 s of rolling, most
 ## Pictures (600 x 323, the page's own thread)
 | | |
 |---|---|
+| `stills/stand-1.png` to `stand-4.png` | **STAND:** see below |
 | `films/dead-film-3.mp4`, `dead-film-3b.mp4` | **The falls as they are now:** as the next row, with dust that lies still and the light of a world without air after the join. Judge these |
 | `stills/dust-calm.png`, `small-craters.png` | the same now, standing, the sun 7 degrees up |
 | `films/dead-film-2.mp4`, `dead-film-2b.mp4` | **DEAD FILM 2:** the same two worlds, the same way, after your page of 20:13Z. The page's clock runs on, so the sun stands elsewhere than in the first two |
@@ -39,6 +40,25 @@ From a point in its system to 1.7 m: the ball stood after 8.5 s of rolling, most
 | `stills/foot-blocks.png` | a moment of the first film |
 | `stills/way-down.png`, `metal-8000-km.png` | the edge of night on the way; a world of metal in its own inks, with its scarps |
 | `stills/basin-*.png`, `flood-1800-km.png`, `today.png` | the first push, before the craters aged; and the same world today |
+
+## Your points of 20:52Z: STAND
+The four stills are where the page's own search lands, at 1.7 m, nothing chosen by hand. **On the third film:** it was pushed minutes before I read "no DEAD FILM 3 before that is joined"; take it as the state before this page. The walls wait for worlds-2.
+| Still | World | Chosen for | Sun |
+|---|---|---|---|
+| `stand-1.png` | 1998:s1p5 | a young hole, a wall of 418 m behind | 23 |
+| `stand-2.png` | 1998:s48p0 | the outer slope of a young hole, its far inner rim in the light | 14 |
+| `stand-3.png` | 1998:s1p5 | a young hole at the edge of a hill's great shade | 6 |
+| `stand-4.png` | 1998:s48p0 | the same under a wall of 2.5 km | 12 |
+
+1. **Blocks by cause** (`dead-stones.ts`): up to a hundred times as many round holes of 40 to 1,000 m of radius (most at the rim, none at three radii; the younger the more), at the foot of what rises over 11 to 23 degrees above one, and some ten times in a ray. The law of sizes stays. Told once for each cell of 64 m and carried by the square, so all makers agree. Not done: the great ones farthest out from a wall.
+2. **Landing:** young holes of 200 to 840 m across within 7 km of a wall's foot, one stands 1.8 radii off, on what it threw out; then a flood's shore; a scarp counts six tenths. Of 93 searches 86 came to a hole, 6 to a wall, 1 to a shore. A search takes 0.42 s in the helper (0.7 at the most), 0.15 before.
+3. **Teeth:** two of three blocks a third to six tenths as high as half their width, none higher than nine tenths; no face steeper than 2.2 to one. I read "one sample to two" as a rise of two for one along, since at one for two they were mounds. The furrows were the samples' own: each is now the mean of four places in it.
+4. **Shade:** asked of the sixteen best places, now and when one has looked round; a quarter to a half is best. Reached only in part: by that sum the middle place has some 12 in 100, one in eight over 40. The day goes on while one stands there, and a place at the edge of a great shade in the morning is soon out of it.
+5. **Cushions:** it was the craters' form, not the shade's squares: those have 0.4 m a sample out to 420 m, twelve and more over a hole of 5 m. All but one in eight were soft hollows shallower than a seventh. Now one in five is sharp, and the younger half keeps a brow.
+6. **Airbrushed:** grain a quarter of living ground's, without a direction; small stones up to one place in two. They are let in from 2.2 samples of half their width, so a block of two cells isn't there yet: at two it was a comb.
+7. **What a little sea would take, for later.** (1) `isDead` asks for a sea under some 0.2 in place of none. (2) `LIFTED` off below nought, or the sea's level lifted with the land: the drawer hides what lies under nought. (3) `dead-fast.ts`' judge takes such worlds as they are; `past.ts` knows their sea's level (`sea`). (4) A kind for water in `kindAt`, by height under that level. (5) Its ink from the line's own sea, on ball and map. (6) Close by the water's level as a flat sheet: `wet` and a height of nought in the squares, which `round.ts` draws as water already. (7) The sheets for rivers stay away: nothing flows. (8) No blocks, craters or swells under water. (9) The shore torn as all borders are. (10) A sky and distance by `thick`, and `evening` back by the same..
+
+**Seen once, not again:** in one still a great shade ended some 400 m off in stairs and a ruled edge, where the middle square of shade goes over into the far one. In the eight after it nothing of it.
 
 ## Your points of 20:13Z
 1. **The rope:** the line is for ball and map alone (levels 0 to 3); under them a scarp is rock where it is steep and dust where it isn't. Its form is asked of worlds-2 below. 2. **Straight edges:** the place that is asked is moved by waves of 56 m to 5 km, then by patches of eleven and four samples at every level; pieces of one to three samples go. 3. **The printed step:** worlds-2. 4. **Blocks:** three to seven faces, each as steep as it broke, tops tilted up to one and a half, sunk by a tenth to six tenths, every other one low, one in three with another leaning on it, small ones round the great. Sizes fall by D^-3.4 (Linne's ejecta, blocks over 4.4 m: arXiv 1812.00590), so one as large as a house to some 0.15 square km. 5. **Soft strokes:** two things, taken out one at a time: the skin's grain (an eighth of itself now), and, the greater part, small waves the finest levels lay between two samples, which a sun at 8 degrees prints: a third of what they were (`CALM`). Rock lies in no beds. 6. **The light:** the eye no longer opens; the sun is as strong at evening as at noon, level ground at 8 degrees some two fifths as light, the shade half of noon's. 7. **Memory:** above.
@@ -54,17 +74,18 @@ Horizon: `dead-place.ts`, walls within reach, so far off that they stand some te
 | SAME | 20 squares, levels 0 to 11, two helpers, another order: 0 of 1.1 million numbers differ | a throw that hangs on what was asked: seen |
 | HEIGHT | 2,070 places of ten worlds: 0.002 of a step at the most; neighbours, and the cube's faces over their edges, 0 m; 1,920 places between levels, no step | the lift forgotten; a level by its own noise: both seen |
 | RIMS | 108 rims within 0.6 of a sample from ball to map to country | one level's event moved: seen |
-| HUE | ball, map and near ground, by the look's own numbers; in the page's pictures, 2,000 to 10 km, 6.7 (the brighter half of the lit ground; all that is lit, half shades with it: 11) | green land's inks: 18.9 |
+| HUE | ball, map and near ground, by the look's own numbers; in the page's pictures, 2,000 to 10 km, 2.3 (6.7 the time before; the brighter half of the lit ground; all that is lit, half shades with it: 11) | green land's inks: 18.9 |
 | SUN | from 6 degrees up to 45 as white and as strong as at 60, on dead worlds of three airs: 216 numbers within 0.1 in 100 | the living land's golden evening: seen, 60 in 100 |
 | SMALL | each half as wide 3.1 to 4.2 times as many, 40 m down to 1.25 | all of one size: seen |
+| STONES | at the rims of 197 young holes 90 times as many as on open dust, at nearly three radii as many as there; 504 places on two squares' borders, cube's edges among them: 0 where they say otherwise | as many everywhere: seen |
 | GUARD | 14 of 14 | the rim's height: seen |
-| DOOR | `land-at.ts` answers with the shown land, its lift taken off; dust and craters lie 20 m on `sample` at the most | the lift left on: seen |
+| DOOR | `land-at.ts` answers with the shown land, its lift taken off; dust and craters lie 17 to 20 m on `sample` at the most | the lift left on: seen |
 | LET GO | left, gone on to a living world, card lost, helpers dead, pictures too slow: today's ground, no thread | `end()` that ends nothing: seen |
 
 Claims and faults both run on this state, all as they should be; `guard.cjs` whole: 279 of 279 dead worlds go the quick way; `npm run verify` passes. **Not judged here:** `check-world-afar` (wants prepared land files), `check-choose-land` (ran out of time beside other work), `check-calm-meadow`, `check-land-for-all`, `check-record-alive` (stopped by me). `check-land-light` has one red line, the night's meadow, wood and river; it is the same on `claude/land-for-all` alone. HUE's measure on pictures was changed when the shade became blue on purpose: the plain mean is printed beside it.
 
 ## Files
-Mine: `land-without-water.ts` (switch, who watches), `land-without-water-on.ts` (the hand), `terrain/round/dead-land.ts` (source, helper, look), `dead-fast.ts`, `dead-square.ts` (its judge, and what lies there), `dead-pock.ts` (swells, small craters, blocks), `dead-place.ts` (where one lands), `dead-land.worker.ts`, `dead-land-boot.ts`. **Lines in others' files:** `fly-the-land-on.ts` (`Files.dead`, `fallsTo`), `fly-the-land-boot.ts` (1), `backdrop.worker.ts` (3), `finer.ts` (4: `P.bare`), `squares.ts` (`bare`), `round.ts` (`look.dead`, `look.words`) and `paper.ts` (`uLined`), `afar.ts` (1).
+Mine: `land-without-water.ts` (switch, who watches), `land-without-water-on.ts` (the hand), `terrain/round/dead-land.ts` (source, helper, look), `dead-fast.ts`, `dead-square.ts` (its judge, and what lies there), `dead-pock.ts` (swells, small craters, blocks), `dead-stones.ts` (how many blocks where), `dead-place.ts` (where one lands), `dead-land.worker.ts`, `dead-land-boot.ts`. **Lines in others' files:** `fly-the-land-on.ts` (`Files.dead`, `fallsTo`), `fly-the-land-boot.ts` (1), `backdrop.worker.ts` (3), `finer.ts` (4: `P.bare`), `squares.ts` (`bare`), `round.ts` (`look.dead`, `look.words`) and `paper.ts` (`uLined`), `afar.ts` (1).
 
 ## FOR LAND FOR EVERYBODY
 `land-without-water-on.ts` is your hand (`land-for-all-on.ts` of 18:32Z) for a world without files, almost word for word, by your RULES, light and door. When yours takes a world it has no file for, mine can go: it needs `files.dead(world)` in place of `grow`, `deadLook` round your look, `DEEP_AND_HIGH` for the roots' bounds (a living world's bounds hide lifted land close by), `LIFTED` off in the door, and `files.fallsTo` for a landing.

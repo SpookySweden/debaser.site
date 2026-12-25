@@ -34,7 +34,7 @@ export const KNOBS: Knobs = { stepCells: 7, deepest: 11, faces: BUDGET.faces, sk
 /** (LAND WITHOUT WATER: no river, no cut, no course is ever drawn there, so their sheets are one cell each that says none; and fewer skins do, for no wood stands near.) */
 const BARE_LAYERS = 300;
 /** ...and how much of living ground's grain its dust has: at a tenth it is dust, at the whole it was brushed in soft strokes along the sun. (And its rock lies in no beds: `words.ts` tells those where there is no grain at all.) */
-const DUSTY = 0.12;
+const DUSTY = 0.25;
 const SLOTS = 4096, LAYERS = 400, NEAR = 0.04, FAR = 2e8;
 
 /** A river comes into sight where its own land is so many samples (and so, there, cells) across, and is wholly there at so many. By nearness alone. */

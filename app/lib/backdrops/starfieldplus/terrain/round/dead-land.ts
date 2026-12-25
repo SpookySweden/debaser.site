@@ -37,7 +37,7 @@ export class DeadHand {
     const w = this.world; if (w === null) return;
     if ('fall' in m) { this.say({ stand: standNear(w, m.fall.at, m.fall.sun, m.fall.wide, m.fall.later) }, []); return; }
     // (Level 0 the plain way: it is as quick there, and what `dead-fast.ts` has to ask of a world before its first square comes after the ball.)
-    const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), S = squareOf(l, f, i, j, l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), bareOf(w));
+    const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), S = squareOf(l, f, i, j, l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), bareOf(w, l, f, i, j));
     S.wet = S.cover = new Uint8Array(0); // (`NONE`, on the page's side)
     this.say({ name: m.make, ms: performance.now() - from, square: S }, [S.h, S.kind, S.wet, S.lines, S.paper].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
   }
