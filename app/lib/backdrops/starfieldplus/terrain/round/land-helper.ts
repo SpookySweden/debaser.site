@@ -13,8 +13,8 @@ import type { Source } from './round';
 
 /** The finest level that is grown and not made here. */
 export const GROWN = 8;
-/** So many bytes a helper keeps of the grown squares it was given, and of the finer ones it made; so many of finished ones wait on the page for their turn on the card (`kept.ts`). */
-const GIVEN = 30e6, FINER = 40e6, WAITING = 12e6;
+/** So many bytes a helper keeps of the grown squares it was given, and of the finer ones it made; so many of finished ones wait on the page for their turn on the card (`kept.ts`). (With 30 for the given ones land came late to whoever turned; 45 is enough: TURNING in Temp/check-choose-land.cjs.) */
+const GIVEN = 50e6, FINER = 40e6, WAITING = 12e6;
 /** So many squares that were given and not read yet stay at the most: whoever has turned away since doesn't want them any more. */
 const UNREAD = 24;
 /** Whose a piece is goes by its square at this level (`BRIEF.md`, 4), like the fields of a chessboard. */
