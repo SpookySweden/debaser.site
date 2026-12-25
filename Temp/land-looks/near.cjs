@@ -1,18 +1,18 @@
 // LAND LOOKS: the near pictures of the target. One eye, one record, one sun, two hands: what is nearer than some hundred metres by the valley's own maker and drawer
 // with trees grown branch by branch, what is farther by the target's drawer (draw2.cjs). The near one's brightness is matched to the far one's where they meet.
-//   node Temp/land-looks/near.cjs <views> [--place town] [--name n1] [--ss 2] [--meet 700] [--sun degrees,high]      into Temp/one-land/out/posts/
+//   node Temp/land-looks/near.cjs <views> [--place town] [--name n1] [--ss 2] [--meet 700] [--sun 28,10] [--set '{"bank":{"at":[-198,-116],"yaw":125}}']      into Temp/one-land/out/posts/
 // The record must stand: Temp/one-land/go.cjs makes it (Temp/paper-fits/out/<place>).
 const fs = require('node:fs'), path = require('node:path'), trees = require('../valley/trees.cjs');
 // FORTY-EIGHT TREES are grown; each stands in many places. (Put in before the drawer takes hold of `grow`.)
 const growOne = trees.grow, shapes = new Map();
 trees.grow = (t) => { if (t.shape === undefined) return growOne(t); let g = shapes.get(t.shape); if (!g) { g = growOne(t.model); shapes.set(t.shape, g); } return g; };
-const makeGround = require('../whole-world/ground.cjs'), makeLand = require('../valley/land.cjs'), drawer = require('../metre/draw.cjs'), PLAN = require('../one-land/plan.cjs'), { view, placeOf } = require('../one-land/posts2.cjs'), { draw } = require('../one-land/draw2.cjs'), W0 = require('../round-ground/world.cjs'), { png } = require('../world-ladder/lib.cjs'), { rnd, noise, clamp, smooth } = require('../valley/num.cjs');
+const makeGround = require('./ground.cjs'), makeLand = require('../valley/land.cjs'), drawer = require('../metre/draw.cjs'), PLAN = require('../one-land/plan.cjs'), { view, placeOf } = require('../one-land/posts2.cjs'), { draw } = require('../one-land/draw2.cjs'), W0 = require('../round-ground/world.cjs'), { png } = require('../world-ladder/lib.cjs'), { rnd, noise, clamp, smooth } = require('../valley/num.cjs');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }, D = Math.PI / 180, [W, H] = [600, 323], ss = Number(opt('ss', 2)), MEET = Number(opt('meet', 700)), name = opt('name', 'n1'), OUT = path.join(__dirname, '..', 'one-land', 'out', 'posts');
 fs.mkdirSync(OUT, { recursive: true }); const t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1), 's', ...a);
 const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, out = (y) => Math.round(255 * clamp(y <= 0.0031308 ? y * 12.92 : 1.055 * y ** (1 / 2.4) - 0.055));
 
 (async () => {
-  const dir = path.join(__dirname, '..', 'paper-fits', 'out', opt('place', 'town')), rec = PLAN.open(dir), C = W0.code(), q = placeOf(rec); q.sun = opt('sun') ? opt('sun').split(',').map(Number) : [q.yaw / D + 60, 15]; say('the record', JSON.stringify({ height: Math.round(q.height), yaw: Math.round(q.yaw / D), sun: q.sun.map(Math.round) }));
+  const dir = path.join(__dirname, '..', 'paper-fits', 'out', opt('place', 'town')), rec = PLAN.open(dir), C = W0.code(), q = placeOf(rec); q.sun = opt('sun', '28,10').split(',').map(Number); say('the record', JSON.stringify({ height: Math.round(q.height), yaw: Math.round(q.yaw / D), sun: q.sun.map(Math.round) }));
 
   // THE LAND at 12 m for the valley's maker: the record's heights, its rivers' own heights cut in, and what comes in over the rim.
   const n = 1024, cell = 12, x0 = (-(n - 1) / 2) * cell, Z = new Float32Array(n * n), L6 = rec.L.find((l) => l.level === 6), Q = L6.lines; for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) { const p = rec.back(x0 + i * cell, x0 + j * cell); Z[j * n + i] = rec.height(p[0], p[1], p[2], 12); }
@@ -35,7 +35,7 @@ const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 
   const h = river.half, VIEWS = { valley: { from: 250, side: h + 90, up: 150, pitch: -9 }, valley2: { from: 250, side: -h - 90, up: 90, pitch: -6 }, crowns: { from: 100, side: h + 70, up: 19, pitch: -5 }, crowns2: { from: 100, side: -h - 70, up: 15, pitch: -3 }, bank: { from: 20, side: h + 5, up: 1.75, pitch: -5 }, bank2: { from: 20, side: -h - 5, up: 1.75, pitch: -5 } };
   const TREES = [], NEAR = drawer(land, W, H, ss, TREES), more = JSON.parse(opt('set', '{}'));
   for (const v of args[0].split(',')) {
-    const S = { ...VIEWS[v], ...(more[v] ?? {}) }, [x, y, along] = beside(mid + S.from, S.side), yaw = along + (S.turn ?? 0) * D, z = Math.max(land.ground(x, y).z, river.P[clamp(mid + S.from, 0, river.P.length - 1)].ws) + S.up, a = q.sun[0] * D, e = q.sun[1] * D, sun = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)];
+    const S = { ...VIEWS[v], ...(more[v] ?? {}) }, [bx, by, along] = beside(mid + S.from, S.side), /* (`at`: metres east and north of the place; `yaw`: degrees from east by north; else beside the river, looking up it.) */ x = S.at ? S.at[0] - G.x : bx, y = S.at ? S.at[1] - G.y : by, yaw = (S.yaw !== undefined ? S.yaw * D : along) + (S.turn ?? 0) * D, z = Math.max(land.ground(x, y).z, river.P[clamp(mid + S.from, 0, river.P.length - 1)].ws) + S.up, a = q.sun[0] * D, e = q.sun[1] * D, sun = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)];
     // THE FAR HAND, from the very same eye.
     const spot = rec.back(x + G.x, y + G.y), under = rec.height(spot[0], spot[1], spot[2], 2), up = Math.max(1.5, z + G.down - under), post = S.up > 60 ? 'valley' : 'crowns', far = await draw({ ...view(C, rec, { ...q, yaw }, post, { up, pitch: S.pitch, back: 0, shift: [x + G.x, y + G.y], v: S.v }), ss: Math.max(2, ss) }, dir, 4); say(v, 'the far hand; the eye', up.toFixed(1), 'm over the record');
     TREES.length = 0; for (const t of forest(x, y, yaw)) TREES.push(t); const f = NEAR.draw({ x, y, z, yaw, pitch: S.pitch * D, wide: 74 }, sun, 0, { calm: true, far: 40000 }); say(v, TREES.length, 'trees; the near hand');
