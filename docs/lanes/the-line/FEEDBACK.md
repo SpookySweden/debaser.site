@@ -221,3 +221,16 @@ With the great shadow on (989688ec0), thin black strokes some metres long lie on
 - **The ground there is flat:** its heights are smooth to 5 cm at levels 8, 9 and 10. So look at the piece that is chosen there, its skirts and what is laid at its rim, not at the heights.
 - They grow for some seconds after one has come to rest.
 - What a block is I haven't found. Pages: `Temp/swift-ground/who-throws.cjs`, `blocks.cjs`, `fine-spikes.cjs` on `claude/think-swift-ground`.
+
+## 16:43Z: for the line's keeper: what is red at GitHub on a2079d1fc, as pushed
+Run in a clean copy on GitHub's computers. Types and lint are green (run with one small change of mine on top).
+- **`check-calm-table`** (TABLE, BOTH, TIME): `Temp/round-ground/out/calm-squares.json` isn't there in a clean copy. The check should make it, or say NOT JUDGED.
+- **`check-land-record`** (SQUARES, HEIGHTS, EVENTS, GREEN, ORDER): "0 squares", and EVENTS breaks off while loading a file. It looks like prepared land that is missing too; I haven't followed it up.
+- **`check-choose-land`** (TURNS, BUDGET, REST, HOLES, WOKEN, LENT): "0 faces", "0 skins", "all after -1 pictures": nothing is drawn. My guess, not proved: since the programs come by themselves, the check counts its pictures before they are there.
+- **Its green ones are empty as well:** WALKING, TURNING, FAST and FALLING say "0 skins" where the old way has 355 to 599. They pass on a picture without land. A check that sees 0 skins should fail.
+- **`check-ground-shadows`** TREES, 250 m up, sun at 6: in the shadow 0.12, felled 0.18; the check wants more than 0.2 between them.
+- **`check-ground-shadows`** ARRIVE: "all told after -1 pictures of 240"; perhaps the same cause as in choose-land.
+- **`check-ground-shadows`** FELLED: 6 cells changed when 930 things were felled, 6 of them otherwise than told from the start.
+- `check-calm-meadow`, `check-round-ground` and `check-dig` hadn't finished on the push as it is.
+
+**Tried and left out: one hard look at the nearest shadow** in place of nine (`swift-hard`, not pushed). It saves 1 ms while turning (18.8 to 17.8). But when the sun runs fast, a third more cells flip from picture to picture (2,276 to 3,098 at the most, and 4,752 to 6,471), and TREES from 60 m with the sun at 6 falls to 0.19 where 0.2 is wanted. A way only for a sun that stands still.
