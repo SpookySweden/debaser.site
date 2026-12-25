@@ -13,11 +13,13 @@ export type Seam = {
   veilFar: Float32Array;
   /** How much light still comes through, 0 (none) to 1 (all). None: 1. */
   veil: Float32Array;
+  /** By squares of four dots by four: how much comes through at the most, and how far off the farthest of what hides there stands (Infinity where a dot of it lies free). None: null. */
+  square: { readonly through: Float32Array; readonly farthest: Float32Array } | null;
   /** Another number whenever what stands in the planes is another picture's: while it is the same, what was worked out from them is still true. */
   made: number;
 };
 /** This picture's. Never kept from one picture to the next by who reads it: the planes are written over, and are others when the window is another size. */
-export const seam: Seam = { w: 0, h: 0, veilFar: new Float32Array(0), veil: new Float32Array(0), made: 0 };
+export const seam: Seam = { w: 0, h: 0, veilFar: new Float32Array(0), veil: new Float32Array(0), square: null, made: 0 };
 
 /** Whether they hide nothing already. */
 let clear = -1;
@@ -28,6 +30,7 @@ export function clearSeam(w: number, h: number): Seam {
     seam.veilFar = new Float32Array(w * h);
     seam.veil = new Float32Array(w * h);
   }
+  seam.square = null;
   seam.w = w;
   seam.h = h;
   seam.veilFar.fill(Infinity);

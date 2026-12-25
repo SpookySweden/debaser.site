@@ -186,13 +186,15 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   const wide = (w + 3) & ~3;
   const sheet = new Uint32Array(buffer, k.at(3), wide * h);
   const [veil, far] = [new Float32Array(buffer, k.at(4), wide * h), new Float32Array(buffer, k.at(5), wide * h)];
+  const squares = (wide >> 2) * ((h + 3) >> 2);
+  const square = { through: new Float32Array(buffer, k.at(8), squares), farthest: new Float32Array(buffer, k.at(9), squares) };
   if (wide === w) sheet.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
   else for (let y = 0; y < h; y += 1) sheet.set(pixels.subarray(y * w, y * w + w), y * wide);
   k.lay(w, h, ground >>> 0);
   if (wide === w) {
     // (The suns look at the planes where they lie.)
     pixels.set(sheet);
-    Object.assign(seam, { w, h, veil, veilFar: far });
+    Object.assign(seam, { w, h, veil, veilFar: far, square });
     return true;
   }
   if (!put.stood) clearSeam(w, h);
@@ -203,6 +205,7 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     seam.veil.set(veil.subarray(from, from + w), y * w);
     seam.veilFar.set(far.subarray(from, from + w), y * w);
   }
+  seam.square = square;
   if (!put.stood) put.made = seam.made += 1;
   return true;
 }

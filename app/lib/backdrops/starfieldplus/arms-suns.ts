@@ -187,8 +187,16 @@ export function sunsIn(pixels: Uint32Array, w: number, h: number, camera: Camera
     if (veiled) {
       floats(k, 14, w * h).set(seam.veil);
       floats(k, 15, w * h).set(seam.veilFar);
+      if (seam.square !== null) {
+        const { through, farthest } = seam.square;
+        const to = floats(k, 19, through.length * 2);
+        for (let n = 0; n < through.length; n += 1) {
+          to[n * 2] = through[n];
+          to[n * 2 + 1] = farthest[n];
+        }
+      }
     }
-    k.begin(dusty ? seenThrough.W : 0, seenThrough.H, seenThrough.by, veiled ? 1 : 0);
+    k.begin(dusty ? seenThrough.W : 0, seenThrough.H, seenThrough.by, veiled ? (seam.square === null ? 1 : 2) : 0);
     k.eye(w, h);
     for (let n = 0; n < sizes.length; n += 1) k.family(n, look.seed & 0xffff);
     if (LAW.heart > 0 && loose < 1) k.own(0, now.heart, 0.75 * LAW.heart, 1.5);
