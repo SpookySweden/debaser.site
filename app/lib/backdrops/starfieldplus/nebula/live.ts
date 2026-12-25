@@ -512,12 +512,13 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   }
   // Those you are in and among are one sky round you, the farthest first; one that has just been left stays in it till it has a picture of its own again.
   // (Going out, a cloud is let go of by the sky round you as soon as its own picture stands ready, from `TOO` of its size: what was behind you comes before you there, and only that one has it. Turned back by `BACK_IN`, it is taken in again.)
+  // (One lit by a dead sun only from `OUTER`, where the sky before that star was taken as you came: its light is round the star, and its picture from far outside, bent to where you are among the glowing gas, was another patch than you had stood in, all in one turn of the wheel.)
   for (const [name, c] of clouds) {
     const most = gone.get(name);
     if (most !== undefined) {
       if (c.off < most - BACK_IN || c.view.shown === null) gone.delete(name);
       else gone.set(name, Math.max(most, c.off));
-    } else if (c.off >= TOO && c.off > (offs.get(name) ?? c.off) + 1e-6 && c.view.shown !== null && c.view.risen >= 1 && round.members.includes(c)) gone.set(name, c.off);
+    } else if (c.off >= (litNow(c) ? OUTER : TOO) && c.off > (offs.get(name) ?? c.off) + 1e-6 && c.view.shown !== null && c.view.risen >= 1 && round.members.includes(c)) gone.set(name, c.off);
   }
   // (Clouds lie into each other: coming into one with another just behind it, both are looked at together. The second was else still a flat sheet from outside when you stood in it, and you saw where the sheet ends.)
   const fast = Math.hypot(speed.x, speed.y, speed.z);
@@ -848,7 +849,8 @@ function homeReady(now: Now, any = false, home = held?.home): Shot | null {
  * whichever is the nearer to you is up, on the way out as well.
  */
 const BEFORE_STAR = 0.18;
-const litByGuest = (v: View): boolean => v.members.some((c) => c.stood.making.kind === 'dark' && (c.stood.guests ?? '') !== '');
+const litNow = (c: Cloud): boolean => c.stood.making.kind === 'dark' && (c.stood.guests ?? '') !== '';
+const litByGuest = (v: View): boolean => v.members.some(litNow);
 /** Where the sky round your star is made from. */
 function beforeStar(v: View, goal: { x: number; y: number; z: number }, camera: Camera, least: number): { x: number; y: number; z: number } {
   if (!litByGuest(v)) return goal;
