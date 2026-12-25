@@ -519,7 +519,9 @@ export function behind(x: number, y: number, holes: readonly Lens[], size: numbe
   for (let k = 0; k < holes.length; k += 1) {
     const { x: hx, y: hy, r } = holes[k];
     if (!(r > 0)) continue;
-    const [dx, dy] = [x - hx, y - hy];
+    const dx = x - hx;
+    const dy = y - hy;
+    if (dx * dx + dy * dy > BENDS * BENDS * r * r * 1.0001) continue;
     const beta = Math.max(1e-3, Math.sqrt(dx * dx + dy * dy) / r);
     if (beta >= BENDS) continue;
     const out = (bent(beta, Infinity)[0] / beta - 1) * bends(beta);
@@ -535,7 +537,9 @@ export function behind(x: number, y: number, holes: readonly Lens[], size: numbe
   for (let k = 0; k < holes.length; k += 1) {
     const { x: hx, y: hy, r } = holes[k];
     if (!(r > 0)) continue;
-    const [dx, dy] = [x - hx, y - hy];
+    const dx = x - hx;
+    const dy = y - hy;
+    if (dx * dx + dy * dy > BENDS * BENDS * r * r * 1.0001) continue;
     const beta = Math.max(1e-3, Math.sqrt(dx * dx + dy * dy) / r);
     if (beta >= BENDS) continue;
     const [near, other] = bent(beta, Infinity);
