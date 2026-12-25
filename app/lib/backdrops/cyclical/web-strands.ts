@@ -1,6 +1,7 @@
 import { bentLeaf, type Level } from './under-bend';
 import type { V3 } from './web-leaves';
 import type { Ground } from './web-weave';
+import { bared, falls, tried, type Room, type Step } from './web-zoom';
 
 /**
  * A ROPE HAS A WAY ALONG, A KNOT HAS A MIDDLE: where matter lies in a heap a leaf is torn, its dots lie many cells apart, and what lies between them would be laid evenly over the gap: a brown wash with stubs in it.
@@ -15,16 +16,28 @@ export type Tide = { n: number; at: Float32Array };
 
 /** What a leaf was gathered on, and by what it was bent since (`web-loom.ts`). */
 export type Laid = { ground: Ground; bend?: { levels: readonly Level[]; to: V3 } };
-const tides = new WeakMap<Ground, Tide | null>();
-/** (`reach`: of the parts, picture widths.) */
-export function tideOf({ ground, bend }: Laid, reach: number): Tide | null {
-  let its = tides.get(ground);
-  if (its === undefined) {
-    its = readTide(ground, reach);
-    if (its !== null && bend !== undefined) its = bentTide(its, ground, bend, reach);
-    tides.set(ground, its);
+const tides = new WeakMap<Ground, { tide: Tide | null; bent: boolean }>();
+export const tideHad = (ground: Ground): boolean => tides.has(ground);
+/** The tide of a patch, bent as its leaves are: read when they were gathered; else its run is gone through again for it. (`reach`: of the parts, picture widths.) */
+export function tideOf(room: Room, { ground, bend }: Laid, reach: number): Tide | null {
+  const { near, gs } = ground;
+  if (near.above === null) return null;
+  if (!tides.has(ground)) {
+    const mark = room.mark();
+    tried(room, (whole) => {
+      const again = falls(room, near.of, null, whole);
+      let its = again.next().value as Step;
+      for (let s = 1; s < gs.length - 1; s += 1) its = again.next().value as Step;
+      const f = new Float32Array(room.memory.buffer);
+      bared(f, its.flow, near.dim);
+      readTide(ground, reach, f.subarray(its.hill / 4), f.subarray(its.flow / 4), its);
+    });
+    room.back(mark);
   }
-  return its;
+  const its = tides.get(ground) as { tide: Tide | null; bent: boolean };
+  if (!its.bent && its.tide !== null && bend !== undefined) its.tide = bentTide(its.tide, ground, bend, reach);
+  its.bent = true;
+  return its.tide;
 }
 /** THE TIDE BENT AS ITS LEAVES ARE: each node goes where the bend takes it and gives what it holds to the nodes about it there; its way is the one between two places close beside it, bent. */
 function bentTide({ n, at }: Tide, { middle, wide }: Ground, { levels, to }: Required<Laid>['bend'], reach: number): Tide {
@@ -81,21 +94,16 @@ function least(m: number[]): [number, number, number, /** How far it is from the
   const l = [a[0][0], a[1][1], a[2][2]].sort((x, y) => x - y);
   return [v[0][i], v[1][i], v[2][i], (l[1] - l[0]) / (Math.abs(l[0]) + Math.abs(l[1]) + Math.abs(l[2]) + 1e-30)];
 }
-function readTide({ near, gs, middle, wide }: Ground, reach: number): Tide | null {
+/** Read off the last step of the patch's run, as it lies there: the hill, and how matter moves. */
+export function readTide(ground: Ground, reach: number, hill: Float32Array, flow: Float32Array, { cell, from }: { cell: number; from: V3 }): void {
+  const { near, gs, middle, wide } = ground;
   const steps = gs.length - 1;
-  const low = near.low[steps - 1];
-  if (near.above === null || low?.flow === undefined) return null;
   const { nodes: n } = DRAWN;
-  const { at: hill, cell, from, flow } = low;
   const [nx, ny, nz] = near.dim;
-  const [bx, by] = [nx / 8, ny / 8];
-  const where = new Map<number, number>();
-  flow.bricks.forEach((k, j) => where.set(k, j));
   // (How thick, and how it moves.)
   const flowAt = (x: number, y: number, z: number, c: number): number => {
     if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return 0;
-    const j = where.get(((z >> 3) * by + (y >> 3)) * bx + (x >> 3));
-    return j === undefined ? 0 : flow.at[j * 2048 + (((z & 7) * 8 + (y & 7)) * 8 + (x & 7)) * 4 + c];
+    return flow[((z * ny + y) * nx + x) * 4 + c];
   };
   // (The hill was taken at the last step's middle: all of it is carried on to now as the matter there goes on the whole.)
   const since = gs[steps] - Math.sqrt(gs[steps] * gs[steps - 1]);
@@ -150,5 +158,5 @@ function readTide({ near, gs, middle, wide }: Ground, reach: number): Tide | nul
     raw.set([v[0] * v[0], v[1] * v[1], v[2] * v[2], v[0] * v[1], v[0] * v[2], v[1] * v[2], t * t * (3 - 2 * t), Math.max(0, Math.min(1, (q - DRAWN.full) / (DRAWN.torn - DRAWN.full)))], o);
   }
   // (Nowhere a heap, as in most hollows: then nothing is drawn together, and nothing need be reckoned.)
-  return holds ? { n, at: raw } : null;
+  tides.set(ground, { tide: holds ? { n, at: raw } : null, bent: false });
 }

@@ -114,7 +114,7 @@ function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, 
 /** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). */
 export type Layer = { shown: Shown; /** Map widths to one of its own measure. */ measure: number; eye: Eye; look: Look; much: number; there: number; /** Set: its points have a light and an ink of their own (`THREAD`), so many times the web's light. */ light?: number };
 /** A picture made of the cloth (`web-still.ts`), carried along: its numbers, how much of it is seen, and by which fifteen numbers it is found again from where one looks now (`over` in kernel.c). `whole`: it hides every point. */
-export type Rest = { /** Made of other leaves than the one before it. */ other?: boolean; lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** The same inked, by the helper that made it, and how deep each cell lies (0 to 255). */ ink?: Uint32Array; deep?: Uint8Array; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thinnest tenth is (doublings). */ least?: number };
+export type Rest = { /** Its colours, a byte each, in place of `lit` (`carry` alone). */ inked?: Uint32Array; /** Made of other leaves than the one before it. */ other?: boolean; lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** The same inked, by the helper that made it, and how deep each cell lies (0 to 255). */ ink?: Uint32Array; deep?: Uint8Array; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thinnest tenth is (doublings). */ least?: number };
 /** All of them. `depth`: how deep one looks; `half`: how deep the layer in full light is, in the picture's widths. */
 export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[] };
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
@@ -248,7 +248,7 @@ export function newCaster(/** How much of what has changed in the scale of its i
   const spare: { at: number; bytes: number }[] = [];
   let sized = { w: 0, h: 0, net: 0, pixels: 0, lit: 0, fine: 0, room: 0 };
   /** The pictures at rest that lie in the kernel: each is put there once, and its room given to another when it is gone. */
-  let resting: { of: Float32Array | null; at: number; cells: number }[] = [];
+  let resting: { of: Float32Array | Uint32Array | null; at: number; cells: number }[] = [];
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
   let shown: readonly Shown[] = [];
   let finer: readonly Shown[] = [];
@@ -439,15 +439,23 @@ export function newCaster(/** How much of what has changed in the scale of its i
   function laidOn(rests: readonly Rest[], w: number, h: number): void {
     for (const rest of rests) {
       const cells = rest.far.length;
-      let its1 = resting.find((it) => it.of === rest.lit);
+      let its1 = resting.find((it) => it.of === (rest.inked ?? rest.lit));
       if (its1 === undefined) {
-        for (const it of resting) if (!rests.some(({ lit }) => lit === it.of)) it.of = null;
+        for (const it of resting) if (!rests.some(({ lit, inked }) => (inked ?? lit) === it.of)) it.of = null;
         its1 = resting.find((it) => it.of === null && it.cells >= cells) ?? { of: null, cells, at: room(cells * 20) };
         if (!resting.includes(its1)) resting = [...resting, its1];
         const G = new Float32Array(memory.buffer);
-        G.set(rest.lit, its1.at / 4);
+        const { inked } = rest;
+        if (inked === undefined) G.set(rest.lit, its1.at / 4);
+        else for (let i = 0, o = its1.at / 4; i < cells; i += 1, o += 4) {
+          const v = inked[i];
+          G[o] = v & 255;
+          G[o + 1] = (v >>> 8) & 255;
+          G[o + 2] = (v >>> 16) & 255;
+          G[o + 3] = 1;
+        }
         G.set(rest.far, its1.at / 4 + cells * 4);
-        its1.of = rest.lit;
+        its1.of = inked ?? rest.lit;
       }
       new Float32Array(memory.buffer).set(rest.by, by / 4);
       its.over(sized.fine, w, h, its1.at, its1.at + cells * 16, rest.w, rest.h, by, rest.much);

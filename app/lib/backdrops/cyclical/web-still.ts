@@ -3,7 +3,7 @@ import { newCaster, type Caster } from './web-cast';
 import { strandBy } from './under-strand';
 import type { Look } from './web-paint';
 import { laidOut, type Cloth, type Net } from './web-net';
-import { goneAt, halfOf, holdLeaf, holdNone, join, sharesOf, slicesOf, THROW, throwRound, throwWoven, type Held } from './web-throw';
+import { goneAt, halfOf, holdLeaf, holdNone, join, letGo, sharesOf, slicesOf, THROW, throwRound, throwWoven, type Held } from './web-throw';
 import { newWeaveRoom, type WeaveRoom, type Woven } from './web-weave';
 import { newRoom, type Room } from './web-zoom';
 
@@ -42,7 +42,7 @@ export function toldOf({ right, down, ahead, lens, size, w, h, depth }: View, { 
 export type Seen = { room: Room; /** The net, in the kernel. */ net: number; cloth: Cloth; made: unknown; piece: Piece; view: View; lit: number; far: number };
 export type Weaver = { make?: (cloth: Cloth, room: Room, net: number) => unknown; lay: (seen: Seen) => void };
 export const WEAVER: { now: Weaver } = { now: { lay: (seen) => layThick(seen) } };
-export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; /** A leaf of a patch, woven (`web-loom.ts`); `stage`: so far that way of it has come (`web-loom.ts`). */ leaf?: { name: number; wide: number; woven: Woven; way: number; stage: number }; /** The pieces are to be drawn of their leaves; how deep each patch lies. */ woven?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
+export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; /** Leaves let go: a way of a patch each (`web-hold.ts`). */ goes?: readonly { name: number; way: number }[]; /** A leaf of a patch, woven (`web-loom.ts`); `stage`: so far that way of it has come (`web-loom.ts`). */ leaf?: { name: number; wide: number; woven: Woven; way: number; stage: number }; /** The pieces are to be drawn of their leaves; how deep each patch lies. */ woven?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
 /** How thick matter lies in the thinnest tenth of a picture (doublings over even matter). */
 export function thinnest(lit: Float32Array): number {
   const some = new Float32Array(Math.floor(lit.length / 28));
@@ -73,21 +73,32 @@ const NO_LOOK: Look = { about: [0, 0, 0], open: 1, near: 0, clear: 1e-3, haze: 1
 export type Strand = { dot: number; off: readonly [number, number]; /** How far behind the plane one looks at it lies (picture widths). */ behind: number };
 export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null } | null {
   const leaves = new Map<number, { held: Held; there: boolean[] }>();
-  let loose: WeaveRoom | null = null;
+  /** All leaves lie in it, and above them whatever a picture needs. */
+  let store: WeaveRoom | null = null;
   let room: Room | null = null;
   let net = 0;
   let inker: Caster | null = null;
   const cloths = new Map<number, { its: Cloth; made: unknown }>();
-  return ({ net: told, cloth, live, leaf, woven, view, pieces = [] }) => {
-    room ??= newRoom(1024);
-    if (told !== undefined) {
+  return ({ net: told, cloth, live, goes, leaf, woven, view, pieces = [] }) => {
+    // (Only where points and thick cloth are wanted: the woven web has no use for it.)
+    if (told !== undefined || cloth !== undefined) room ??= newRoom(1024);
+    if (told !== undefined && room !== null) {
       net = room.take(told.at.byteLength);
       new Float32Array(room.memory.buffer, net, told.at.length).set(told.at);
     }
-    if (cloth !== undefined) cloths.set(cloth.id, { its: cloth.its, made: WEAVER.now.make?.(cloth.its, room, net) });
-    if (live !== undefined) for (const its of [cloths, leaves]) for (const id of its.keys()) if (!live.includes(id)) its.delete(id);
+    if (cloth !== undefined && room !== null) cloths.set(cloth.id, { its: cloth.its, made: WEAVER.now.make?.(cloth.its, room, net) });
+    if (live !== undefined) for (const id of cloths.keys()) if (!live.includes(id)) cloths.delete(id);
+    if (store !== null && (goes !== undefined || (live !== undefined && [...leaves.keys()].some((id) => !live.includes(id))))) {
+      const gone = (id: number, way: number): boolean => (live !== undefined && !live.includes(id)) || (goes ?? []).some((it) => it.name === id && it.way === way);
+      const names = new Map([...leaves].map(([id, { held }]): [Held, number] => [held, id]));
+      letGo(store, [...names.keys()], (held, { way }) => gone(names.get(held) as number, way));
+      for (const [id, its] of leaves) {
+        for (let way = 0; way < 3; way += 1) if (gone(id, way)) [its.there[way], its.held.stage[way]] = [false, -1];
+        if (live !== undefined && !live.includes(id)) leaves.delete(id);
+      }
+    }
     if (leaf !== undefined && (live !== undefined || cloths.has(leaf.name))) {
-      const its = leaves.get(leaf.name) ?? { held: holdNone(leaf.wide), there: [false, false, false] };
+      const its = leaves.get(leaf.name) ?? { held: holdNone(leaf.wide, (store ??= newWeaveRoom(64))), there: [false, false, false] };
       leaves.set(leaf.name, its);
       holdLeaf(its.held, leaf.woven);
       its.held.stage[leaf.way] = leaf.stage;
@@ -95,8 +106,8 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
     }
     if (view !== undefined && woven !== undefined) {
       const t1 = performance.now();
-      loose ??= newWeaveRoom(256);
-      const into = slicesOf(loose, view.w, view.h);
+      store ??= newWeaveRoom(64);
+      const into = slicesOf(store, view.w, view.h);
       const [bright, off] = [new Float32Array(view.w * view.h * 4), new Float32Array(view.w * view.h)];
       const width = 2 * view.lens * view.size;
       const deep = 2 * Math.max(THROW.half, ...pieces.map((piece, i) => halfOf(piece.width, (piece.width / width) * (4 >> Math.max(0, Math.min(...(leaves.get(piece.id)?.held.stage.filter((s) => s >= 0) ?? [2]), 2))), goneAt(view.depth, woven[i]), view.half)));
@@ -121,7 +132,7 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
       const found = dot?.x === undefined || dot.y === undefined ? null : strandBy(bright, w, h, dot.x, dot.y);
       return { lit: NONE, far: NONE, ms: performance.now() - t1, deep, least, strand: dot === undefined || found === null ? null : { dot: dot.is, off: found, behind: behindAt(bright, off, w, h, (dot.x as number) + found[0], (dot.y as number) + found[1]) * 2 * deep }, ink, deeps: Uint8Array.from(off, (v) => Math.max(0, Math.min(255, v * 255))) };
     }
-    if (view === undefined || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
+    if (view === undefined || room === null || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
     const t0 = performance.now();
     const { memory } = room;
     const start = room.mark();

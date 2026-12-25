@@ -51,7 +51,7 @@ function ripplesOf(seed: number): Tile {
 }
 export function netOf(room: Room, seed: number): Net {
   const tile = ripplesOf(seed);
-  const law: Law = { amp: 1, tiles: [{ tile, slope: slopeOf(room, tile) }], kernel: room, seed: () => seed };
+  const law: Law = { amp: 1, first: tile, tiles: [{ tile, slope: slopeOf(room, tile) }], kernel: room, seed: () => seed };
   const was = FALL.tame;
   FALL.tame = NET.tame;
   const run = wholeRun(law, Array.from({ length: NET.steps + 1 }, (_, s) => pow(NET.first, 1 - s / NET.steps)), NET.dim[0], NET.dim);
