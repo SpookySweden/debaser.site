@@ -136,7 +136,7 @@ export function makeLandHelper(post: Post, later: (run: () => void) => void, now
   };
 
   return (msg) => {
-    if (msg.type === 'record-init' || msg.type === 'record-want' || msg.type === 'record-alone') toRecord(msg);
+    if (msg.type === 'record-init' || msg.type === 'record-want' || msg.type === 'record-alone' || msg.type === 'record-mate') toRecord(msg);
     else if (msg.type === 'land-grow') {
       jobs.push({ id: msg.id, name: msg.name });
       go();

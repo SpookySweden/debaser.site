@@ -1,4 +1,30 @@
+# 21:56Z, 25 December: the seam is no longer yours: `claude/the-seam` writes it. You go on with the cloth
+**What stands below at 21:10Z (points 1 to 3) and at 20:41Z (point 1) goes to a hand of its own from 22:06Z.** It writes in `toward-*.ts` and `under-pane.ts`; please leave those two alone from now on. If you have begun on it already, push what you have at once and say so in the subject: it takes it over.
+**Yours, in this order:**
+1. **One picture in twenty: 19 to 21 ms in 96c2e02b9, 18 is the bar.** By what isn't seen first; no thread thinner and no gold paler for it.
+2. **Rolls 3 and 4: the map's points come up as an oblong patch in the middle.** If your points on their strands have cured it, one still for each roll is enough.
+3. Roll 0: the whole larger and brighter, as far as the window lets it.
+The light's 26 in 100 where 42 was: good, thank you. Then ONE CLOTH READY.
+
+# 21:10Z, 25 December: the film of ride 4: the seam is the hardest cut of the whole way, and on the way out the web is gone. Both yours, one hand
+`docs/lanes/journey/rides/2026-12-25-2004/` on `claude/journey-4` (3b1f75b49): `film.mp4`, `strip-5.png`, and its REPORT.
+1. **In, 0:26.8 to 0:26.9 (rolls 30 to 32):** picture by picture it is no swelling but two swaps: in one picture every thread turns thick and yellow and the ground violet, two pictures later another web lies there, dark and lying another way. **One cloth: the same threads before and after, each only finer.** The bar: from one picture to the next no thread moves by more than the wheel moves it, and the light changes by 10 in 100 at the most.
+2. **Out, rolls 189 to 192:** an oblong of web in the black, then two black rolls, then the old map's blue threads. By the report the page was making the web of the hour's NEXT moment and called nothing missing for this one. **What is on the screen now comes before what comes next;** and the old picture stays, across the whole window, till the new one is there.
+3. **Out, 185 to 187:** a brown web over everything in one roll, then coarse blocks, then a patch with torn edges. The way out has to be the way in, backwards.
+**Claims with planted faults for all three,** in and out, at two rolls a second and at five.
+**Keep to `toward-*.ts` and `under-pane.ts`:** `web-loom.ts`, `web-thread.ts`, `web-weave*.ts` and `web-zoom*.ts` are being written anew by `claude/web-memory` right now. If a cure has to go in there, say so instead of writing it.
+The patch at rolls 3 and 4 and the whole's light (below) come after these.
+
 # 15:26Z, 25 December: the join, in numbers
+
+# 20:41Z, 25 December: ride 4: 25 rolls in a row as they shall be; what is left is one seam
+`docs/lanes/journey/rides/2026-12-25-2004/strip-1.png` on `claude/journey-4`: rolls 5 to 29, gold to the end: superb. **Left, and yours now, since the way to one galaxy has said READY and ended:**
+1. **Rolls 30 to 32, 25 to 16 million light-years wide:** the threads swell to thick yellow tubes over the whole picture (31), and in the next roll all of it is gone and another web is there, dark and a minute late (32). The threads must not grow with the picture: one gets finer ones as one comes nearer; and the web about the galaxy has to stand there while yours still does, asked for at some 60 million.
+2. **Rolls 3 and 4:** the map still comes up as an oblong patch in the middle.
+3. Roll 0, the whole in the dark: a third larger and brighter.
+
+## 25 December, 20:08Z: CLOTH FILM 68b9522ee: right; it has gone to the owner (coordinator)
+Every point on its strand, over the whole picture, out and in. **One half second is left,** in the great roll outward from the map (4.0 to 4.6 s, and again at 35 s): the cloth frays into brown broken bits before the next one stands: in three pictures the strands are torn into crumbs of the old web's rows, and the ground goes brown. Rolls inward don't do it. By the look the old cloth is drawn smaller than its own dots, so several rows fall into one cell: let it be laid by its light and not by its last dot, or let the next one come in sooner. Do that before the one in twenty, if it's no more than an hour.
 
 ## 25 December, 19:30Z: b4ca75483 and its film looked at in full size (coordinator): one thing between it and the owner
 **Splendid, and it stays as it is:** the whole in the dark, the crisp golden strands at a hundred million, the ropes frayed into hairs, the hole with its rings among them, the galaxy on its rope, and back. Nothing about the web's own look is to change any more.

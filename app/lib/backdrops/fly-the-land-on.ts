@@ -9,7 +9,8 @@ import { omegaDoor } from './cyclical/block-door';
 import { galaxyMade, galaxySeed, makeAhead, rememberGalaxy, specOfDot, workAhead } from './cyclical/galaxies';
 import { dive, galaxyValues, type OmegaState } from './cyclical/dive';
 import { mix, pixel, type EngineEnv, type Palette } from './engine';
-import { CARE, lastHand } from './last-hand';
+import { Book } from './fly-the-land-book';
+import { CARE, lastHand, letGo } from './last-hand';
 import type { LandHand, LandKey } from './fly-the-land';
 import { file, things as thingsOf } from './fly-the-land-file';
 import type { Values } from './knobs';
@@ -31,6 +32,7 @@ import type { Ingredients } from './starfieldplus/terrain/grown/record-helper';
 import { RecordLand } from './starfieldplus/terrain/grown/record-live';
 import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
 import { finerOf } from './starfieldplus/terrain/round/finer';
+import { Kept } from './starfieldplus/terrain/round/kept';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
 import { lookOf } from './starfieldplus/terrain/round/look';
 import { Near, type Things } from './starfieldplus/terrain/round/near';
@@ -45,13 +47,14 @@ const N = SIDE * SIDE;
 /* ---- The files. One is a number (how long its head is), the head as text, and a gzipped body: `Temp/round-ground/pack.cjs` says how squares lie in it. */
 type Head = [name: string, lines: number, knots?: number, along?: number, skew?: number, over?: number];
 type Place = { at: Three; height: number; yaw: number; sun: Three; world: { body: Parameters<typeof makeWorld>[0]; sun: { heat: number }; seed: number; age: number } };
-/** The squares of one file, each made of its bytes when it is first asked for. */
-function squaresIn(heads: readonly Head[], a: ArrayBuffer): Map<string, () => Square> {
-  const b = new Uint8Array(a), M = heads.length, C = 34, out = new Map<string, () => Square>(), zig = (v: number): number => (v & 1 ? -(v + 1) / 2 : v / 2);
+/** The squares of one file, each made of its bytes when it is first asked for; null while the file is closed. */
+function squaresIn(heads: readonly Head[], book: Book): Map<string, () => Square | null> {
+  const M = heads.length, C = 34, out = new Map<string, () => Square | null>(), zig = (v: number): number => (v & 1 ? -(v + 1) / 2 : v / 2);
   let at = M * (N * 5 + C * C);
   const lines = heads.map(([, many]) => { const from = at; at += many * 8; return from; });
   const layers = heads.map(([, , knots]) => { const from = at; if (knots !== undefined) at += N * 9 + knots * 8; return from; });
   heads.forEach(([name, many, knots, along = 0, skew = 0, over = 0], m) => out.set(name, () => {
+    const a = book.page(); if (a === null) return null; const b = new Uint8Array(a);
     const [l, f, i, j] = name.split('/').map(Number), q = ((2 / 4 ** l) * RADIUS) / CORE / 64, z = new Int32Array(N), h = new Float32Array(N), wet = new Uint8Array(N), W = 5 * M * N + m * C * C;
     for (let k = 0; k < N; k += 1) {
       const x = k % SIDE, y = (k - x) / SIDE;
@@ -77,8 +80,10 @@ function squaresIn(heads: readonly Head[], a: ArrayBuffer): Map<string, () => Sq
 }
 /** What starts a thread, once it is known (`fly-the-land-boot.ts`; a Node check has none). */
 let boot: typeof import('./fly-the-land-boot') | null = null;
-/** Squares made of the files' bytes, and finer ones made here, kept at once (0.1 to 0.8 MB each). */
-const KEPT = 420;
+/** So many bytes of squares are kept at once: those made of the files, finer ones made here, and those the helpers grow, all together. (What one stands before asks for some 75 MB of them.) */
+const KEPT = 90e6;
+/** Nobody has seen the land for so long (ms): all of it is let go (`rest`). */
+export const REST = { after: 120_000, times: 0 };
 
 /** The six coarsest squares. */
 const ROOTS = [0, 1, 2, 3, 4, 5].map((f) => nameOf(0, f, 0, 0));
@@ -100,41 +105,61 @@ function mapIn(heads: readonly MapHead[], a: ArrayBuffer): (name: string) => OnM
   };
 }
 
+/** The square of level 8 a finer one lies in; any other itself. */
+const rootOf = (name: string): string => { const l = Number.parseInt(name, 10); if (l <= 8) return name; const [, f, i, j] = name.split('/').map(Number), d = 4 ** (l - 8); return nameOf(8, f, Math.floor(i / d), Math.floor(j / d)); };
+
 /** The land as the drawer asks for it: out of the files, else grown, and under them made finer. How many it holds is bounded: the oldest go first, and are made again. */
 export class Files implements Source {
-  private packed = new Map<string, () => Square>();
-  private made = new Map<string, Square>();
+  private packed = new Map<string, () => Square | null>();
+  private readonly books: Book[] = [];
+  private readonly made = new Kept(KEPT, null, (n) => this.deep?.needs(n) === true);
   /** What isn't in the files: made as it is asked for, its record with it. A level comes in whole there. */
   private deep: RecordLand | null = null;
   /** What lies on the files' squares beside their land, for the map. */
   private readonly lies: ((name: string) => OnMap | null)[] = [];
-  get told(): { grown: number; asked: number } { return { grown: this.deep?.told.came ?? 0, asked: this.deep?.told.want ?? 0 }; }
+  /** How often a square was opened from a file, or made finer here. */
+  private opened = 0;
+  get told(): { grown: number; asked: number; opened: number } { return { grown: this.deep?.told.came ?? 0, asked: this.deep?.told.want ?? 0, opened: this.opened }; }
   get failed(): string | null { return this.deep?.failed ?? null; }
-  add(more: Map<string, () => Square>): void { for (const [n, f] of more) this.packed.set(n, f); }
+  add(heads: readonly Head[], f: { body: ArrayBuffer; unpack: () => Promise<ArrayBuffer> }): void { const book = new Book(f.body, f.unpack); this.books.push(book); for (const [n, make] of squaresIn(heads, book)) this.packed.set(n, make); }
+  /** Files nobody reads any more are closed, and helpers nobody wants anything of end. True: the land stood still, and a helper was started afresh. */
+  tidy(after?: number): boolean { if (!this.spoken && this.foot !== null) this.ask([]); this.spoken = false; for (const b of this.books) b.tidy(after); return this.deep?.tidy(after) === true; }
   map(of: (name: string) => OnMap | null): void { this.lies.push(of); }
   /** From now on the rest is grown, by two threads. `shares`: what the prepared world's own record begins with; null: told from above. */
-  grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord); }
-  end(): void { this.deep?.end(); this.deep = null; }
-  private keep(name: string, S: Square): Square { this.made.set(name, S); if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string); return S; }
-  private had(name: string): Square | null { const S = this.made.get(name); if (S === undefined) return null; this.made.delete(name); this.made.set(name, S); return S; }
+  grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord, 2, undefined, this.made); }
+  end(): void { this.deep?.end(); this.deep = null; this.made.clear(); }
   /** One of the files' own. */
   private filed(name: string): Square | null {
-    const had = this.had(name); if (had !== null) return had; const S = this.packed.get(name)?.() ?? null; if (S === null) return null;
+    const pack = this.packed.get(name); if (pack === undefined) return null; const had = this.made.get(name); if (had !== null) return had; const S = pack(); if (S === null) return null; this.opened += 1;
     for (const of of this.lies) { const on = of(name); if (on !== null) Object.assign(S, on); }
-    return this.keep(name, S);
+    return this.made.set(name, S);
   }
   get(l: number, f: number, i: number, j: number): Square | null {
-    if (l <= 8) return this.deep === null ? this.filed(nameOf(l, f, i, j)) : this.deep.get(l, f, i, j);
-    const name = nameOf(l, f, i, j), had = this.had(name); if (had !== null) return had;
-    const up = this.get(l - 1, f, i >> 2, j >> 2); return up === null ? null : this.keep(name, finerOf(up, i, j));
+    const name = nameOf(l, f, i, j); if (l <= 8) return this.deep === null || this.packed.has(name) ? this.filed(name) : this.deep.get(l, f, i, j);
+    const had = this.made.get(name); if (had !== null) return had;
+    const up = this.get(l - 1, f, i >> 2, j >> 2); if (up === null) return null; this.opened += 1; return this.made.set(name, finerOf(up, i, j));
   }
   /** What is wanted now, the first the most. */
   ask(names: readonly string[]): void {
+    this.spoken = true; if (this.foot !== null && !names.includes(this.foot)) names = [...names, this.foot];
     // (Another world's six coarsest squares before all else, seen or not: with them comes its small sheet.)
     if (!this.told_) { this.told_ = this.packed.size > 0 || this.deep?.has(ROOTS[5]) === true; if (!this.told_) names = [...ROOTS, ...names.filter((n) => !ROOTS.includes(n))]; }
-    this.deep?.ask(names);
+    // (What a file has is never grown: closed, it is there again in a moment.)
+    this.deep?.ask(names.filter((n) => !this.packed.has(rootOf(n))));
   }
   private told_ = false;
+  /**
+   * THE SQUARE THE FALL WAITS FOR: the next finer one under whoever would go lower (`null`: nobody waits). The picture asks only for what it shows, and to itself it may be fine enough, or look elsewhere: then the eye waited for a square nobody had asked for, for good.
+   */
+  private foot: string | null = null;
+  /** Whether the picture has asked for anything since the last one. */
+  private spoken = false;
+  waitsAt(p: Three | null): void { this.foot = p === null ? null : this.under(p, Math.min(8, this.finest(p) + 1)); }
+  /** The square of a level a place lies in. */
+  private under(p: Three, l: number): string {
+    let f = 0, top = -1; FACES.forEach((F, k) => { const d = dot(p, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
+    const F = FACES[f], t = 4 ** l, at = (n: number): number => Math.min(t - 1, Math.floor(((dot(p, F.slice(n, n + 3)) / top + 1) / 2) * t)); return nameOf(l, f, at(3), at(6));
+  }
   /** The finest level there is of a place. */
   finest(p: Three): number {
     let f = 0, top = -1;
@@ -233,12 +258,18 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     say('THE NEW GROUND IS COMING');
     const small = await file('small.bin'); if (small.body.byteLength !== SAMPLES * 2) throw new Error('small.bin is another sheet');
     sheet = new Uint16Array(small.body); place = (JSON.parse(small.head) as { place: Place }).place;
+    await fetchLand();
+  };
+  /** Its land and all that stands on it: once at the beginning, and again when somebody comes back to it after `rest`. */
+  let coming = false;
+  const fetchLand = async (): Promise<void> => { coming = true; try { await bring(); } finally { coming = false; } };
+  const bring = async (): Promise<void> => {
     const [first, inks, onMap] = await Promise.all([file('ball.bin'), file('paper.bin'), file('map.bin')]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string; shares: string };
     const { body, sun, seed, age } = told.place.world, all = (files = new Files()), paper = readPaper(JSON.parse(inks.head) as PaperHead, inks.body);
     all.map((name) => { const [l, f, i, j] = name.split('/').map(Number); return l < 2 ? paper(l, f, i, j) : null; }); all.map(mapIn((JSON.parse(onMap.head) as { heads: MapHead[] }).heads, onMap.body));
-    all.add(squaresIn(told.heads, first.body));
+    all.add(told.heads, first);
     void import('./fly-the-land-boot').then((its) => { boot = its; }, () => undefined); // (no threads: what is in the files, and no other world)
-    for (const name of told.more) { const f = await file(name); all.add(squaresIn((JSON.parse(f.head) as { heads: Head[] }).heads, f.body)); }
+    for (const name of told.more) { const f = await file(name); all.add((JSON.parse(f.head) as { heads: Head[] }).heads, f); }
     const s = await file(told.shares); if (!dead) all.grow({ body: { ...body, locked: false }, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body });
     // (Made ready in a thread of its own; where there is none, here.)
     const near = await new Promise<Things | null>((ok) => { if (boot === null) return ok(null); const t = boot.startThings(), end = (m: Things | null): void => { t.terminate(); ok(m); }; t.onmessage = (e: MessageEvent<Things | null>) => end(e.data); t.onerror = (e) => { e.preventDefault(); end(null); }; t.postMessage(told.things); });
@@ -246,7 +277,18 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   };
   let waiting: Near | null = null, things: Near | null = null;
   const clock = makeClock(say);
-  load().catch((e: unknown) => give(place === null ? `THE NEW GROUND DID NOT COME (${e instanceof Error ? e.message : String(e)})` : 'NOT ALL OF THE NEW GROUND CAME'));
+  const failed_ = (e: unknown): void => give(place === null ? `THE NEW GROUND DID NOT COME (${e instanceof Error ? e.message : String(e)})` : 'NOT ALL OF THE NEW GROUND CAME');
+  load().catch(failed_);
+  /**
+   * NOBODY HAS SEEN IT for two minutes of the sky's own time: all of it goes, here, in its helpers and on the card. What stays is the small ball, which stands in for it as on the first visit until the land is there again.
+   * (A page in the background has no time of its own, so there it rests as it is.)
+   */
+  let unseen = 0, stepped = 0;
+  const rest = (): void => {
+    round?.helpers?.end(); round?.lost(); if (source !== files) source?.end(); files?.end(); letGo(); REST.times += 1; unseen = 0;
+    round = null; on = null; source = files = null; waiting = things = null; ready = false; owes = false; since = come = 0; fence = null; eye = null; lookFor = null; ground = NaN; empty = null; bytes = new Uint8Array(0);
+    Object.assign(SEEN, { eye: null, round: null, files: null, land: false, come: 0 });
+  };
 
   /** The page opened over the prepared world: a galaxy in the middle of its life, a temperate world of one sun in it, and the camera where the ground's own takes over.
    * A SLICE A PICTURE: to look for it all at once took a second and a half, and the sky stood still. So it says `yield` wherever it may be put down, and the sky that was there goes on meanwhile. */
@@ -308,7 +350,8 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
 
   /** Another world's land from now on. */
   const over_ = (w: World, look: Look): Round => {
-    if (round !== null) { round.helpers?.end(); round.lost(); }
+    // (The other world's drawer goes with all it had on the card: only forgotten, it lay there till the browser cleared up.)
+    if (round !== null) { round.helpers?.end(); round.lost(); letGo(); }
     if (source !== files) source?.end();
     on = w; ready = false; since = 0; come = 0; fence = null; ground = NaN; steered = w === prepared && steered;
     source = w === prepared ? files : new Files(); if (source !== null && source !== files) source.grow({ made: w }, null);
@@ -345,7 +388,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let empty: ImageData | null = null, bytes = new Uint8Array(0);
   /** THE CARD'S OWN BALL, at its turn among the things of the page: what the card has drawn is read back into the page's cells, so what lies before it is drawn over it. False: there is no card, or its land isn't laid yet. */
   const byCard = (world: World, d: From, look: Look, r: number, pixels: Uint32Array, w: number, h: number): boolean => {
-    if (world === prepared && files === null) return false;
+    unseen = 0; if (world === prepared && files === null) { if (!coming) fetchLand().catch(failed_); return false; }
     if (world !== on || round === null) round = over_(world, look);
     const drawer = round, up = (Math.hypot(...d.at) - 1) * RADIUS, aside = (d.cx - w / 2) * d.cell, below = (d.cy - h / 2) * d.cell; drawer.look = look;
     if (drawer.helpers === null && boot !== null && source !== null) drawer.helpers = new LandHelpers(source, boot.startLand);
@@ -413,6 +456,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     step(state, values, env, palette) {
       clock.begin();
       if (dead || place === null) return state;
+      { const now = performance.now(); unseen += Math.min(100, now - stepped); stepped = now; const again = files?.tidy() === true; if ((source !== files && source?.tidy() === true) || again) say('THE LAND STOOD STILL: A HELPER STARTED AFRESH'); if (unseen > REST.after && !coming && (round !== null || files !== null)) rest(); }
       if (!opened) {
         const began = performance.now(); try { opening ??= open(state as OmegaState, values, env, palette, place);
           for (;;) { const now = opening.next(); if (now.done === true) { opened = true; opening = null; return now.value; } if (performance.now() - began > SLICE) return state; }
@@ -430,8 +474,8 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (c.lhAim !== aimed) { if (steered) aimAt(c, place); } else if (steered && c.idle === 0 && Math.hypot(c.gAim[0] - back(Q, place.at)[0], c.gAim[1] - back(Q, place.at)[1], c.gAim[2] - back(Q, place.at)[2]) > 1e-12) steered = false;
       // (How low the hand has asked to be is kept, and gone to as the land comes in.)
       if (c.lhAim !== aimed) asked = c.lhAim > aimed ? c.lhAim : asked + c.lhAim - aimed;
-      const finest = Math.min(source?.finest(turned(on === prepared ? Q : SAME, c.g[0], c.g[1], c.g[2])) ?? 0, round === null || !round.closeReady ? 7 : 8), /* (while the card still translates what the ground close by is made with, no lower than the ground before it is good for) */ least = finest >= 8 ? c.floor : Math.max(c.floor, (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS);
-      asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least));
+      const below = turned(on === prepared ? Q : SAME, c.g[0], c.g[1], c.g[2]), there = source?.finest(below) ?? 0, finest = Math.min(there, round === null || !round.closeReady ? 7 : 8), /* (while the card still translates what the ground close by is made with, no lower than the ground before it is good for) */ least = finest >= 8 ? c.floor : Math.max(c.floor, (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS);
+      asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); source?.waitsAt(there < 8 && asked < Math.log(least) ? below : null);
       // (No drift by itself down here, and a key on foot is a step, not a leap.)
       c.idle = Math.min(c.idle, 1);
       if (up < FOOT && c.held === null) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; } }
@@ -441,7 +485,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (dead || prepared === null || view.frame === undefined || view.fovHalf === undefined || (world !== prepared && (boot === null || !isGrown(world)))) return null;
       const M = view.frame, sun = unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three); if (world === prepared) sunWay = sun;
       const b = view.camera; if (b === undefined) return null;
-      if (world === prepared && files === null) return null; // (Its land is still on the way: A WORLD FROM AFAR's small ball stands there.)
+      unseen = 0; if (world === prepared && files === null) { if (!coming) fetchLand().catch(failed_); return null; } // (Its land is still on the way: A WORLD FROM AFAR's small ball stands there.)
       // (Its own land under its own sky; only the prepared one is turned, to its prepared hour.)
       const turn = world === prepared ? Q : SAME, warm = world === prepared ? heat : (world.sunHeat ?? 0.4);
       if (world !== on) lookFor = null;
