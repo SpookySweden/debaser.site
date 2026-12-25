@@ -127,9 +127,11 @@ The benches (`bench-1` to `bench-4`) show the four kinds undyed, in the colours 
 ## Proof
 - `Temp/check-omega-gas-way.cjs`: nine claims (new: cloud, not rock · no bright specks; both seen red on the code before this round), each with a planted fault seen red (`--plants`): off is off (68 pictures down a giant, no cell differs from the commit this lane began at) · one drawer · no stair (the longest
   straight edge is 12 cells, a chance run in the grain; the limit was to be some 6) · the belts' number follows the turning · in and out again is the same view · no leap · the same world in every browser (a fixed sum, no built-in sines).
-- `npm run verify` in a fresh clone of the last commit but one, which this report alone sets apart from the last: green (after `npx next typegen` there, as ever).
+- `npm run verify` in a fresh clone (3924e50c2 and the measuring page's one-window switch): green, after `npx next typegen` there, as ever. Since then only `Temp/gas-way/measure*` and this report changed.
 - `main` as it is today is merged in; off is off against it too (`--base origin/main`).
 - The last round changed files in `starfieldplus/gas/` only (and `Temp/`, `docs/`). The page with the switch on, in the site itself, wasn't opened; the measuring page runs the page's own engine in Chromium.
+- Neighbours' checks that touch a gas world or its packer, run on this code: gas giants, gas flow, inside a storm, the purse, home's arrival, the turns, true colour, the rolls: green. Not the whole suite.
+- The helper thread, a real one in Chromium, now brings the streets too: the air came after 8.9 s, and no picture took over 50 ms meanwhile.
 - (The round before.) Outside `starfieldplus/gas/` this second part changes one file, `draw-open.ts`, back to `main`'s own. Six checks that read it or a gas world's files are green (`check-starfieldplus` went red once beside others, by a time of its own for dust light, and is green alone).
   The first part ran the 27 checks that read a file changed there: 25 green, two red on `main` as well on this machine (`check-starfieldplus-descent`, a pinned print; `check-cyclical-dive`, a time). Not run again, nor the whole suite.
 - The helper thread was run as a real one in Chromium: a world's air comes after 6 to 8 s, and no picture took over 50 ms meanwhile. It is in the built site. The page itself, with the switch on, in a browser with its windows and mouse, wasn't opened.
