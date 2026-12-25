@@ -28,7 +28,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { rigid: 'let', fused: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { rigid: 'let', fused: 'let', bent: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -48,6 +48,8 @@ const PLANTS = {
   shuffles: ['block-room.ts', 'const d = deep[i];\n  // (On the cut itself', 'const d = deep[(i + Math.round(lights[DEPTHS + 400] * 90)) % deep.length];\n  // (On the cut itself'],
   // (`rigid`: the map slid, and all that is let in slid as far, whatever its depth.)
   rigid: ['block-slid.ts', 'let from = (x[i] - ax) * p + cx;', 'let from = (x[i] - ax) * p + cx + ax * (p - 1);'],
+  // (`bent`: the turning kernel is told of another eye.)
+  bent: ['block-turned.ts', 'm.lens.set(through);', 'm.lens.set(through.map((v, k) => (k === 14 ? v * 1.01 : v)));'],
   // (`fused`: the kernel is told of another place than the plain way.)
   fused: ['block-slid.ts', 'w, h, ws, hs, ax, ay, cx, cy);\n    pixels', 'w, h, ws, hs, ax + 0.4, ay, cx, cy);\n    pixels'],
   halfway: ['block-room.ts', '{ list: sheet.next, next: sheet.list, ready: true }', '{ list: sheet.next, next: sheet.list }'],
@@ -585,18 +587,27 @@ part('let', () => {
   {
     const one = turned({ w: 300, h: 223 });
     one.draw();
-    let [most, all] = [0, 0];
+    const { TURNING } = e.lib('cyclical/block-turned.ts');
+    const ways = [];
+    let [most, all, byKernel] = [0, 0, 0];
     for (const [angle, cuts] of [[3, 1], [12, 1], [49, 4], [90, 6.3], [200, 2.2], [300, 12]]) {
-      const [quick, careful] = [false, true].map((each) => {
-        PUT.all = each;
+      const [kernel, quick, careful] = [0, 1, 2].map((each) => {
+        PUT.all = each === 2;
+        TURNING.kernel = each === 0;
         Object.assign(one.b, { angle, cuts, off: 1, spin: 0, way: null });
         one.b.room.of = '';
-        return one.draw();
+        const picture = one.draw();
+        if (each < 2) ways.push(TURNING.last);
+        return picture;
       });
+      byKernel = Math.max(byKernel, off(kernel, quick));
       most = Math.max(most, off(quick, careful));
       all += lit(careful);
     }
     PUT.all = true;
+    TURNING.kernel = true;
+    // (It reckons in singles: a dot at the very edge of its cell may come to the next one.)
+    ok(byKernel <= all / 6 / 1000 && ways.join() === Array(6).fill('kernel,plain').join(), `turning, the kernel paints the cells of the plain way (${byKernel} of some ${Math.round(all / 6)} lit differ at the most; ${ways.length / 2} pictures by each)`);
     ok(most === 0 && all > 60000, `turning, the quick way of drawing it gives the very cells of the careful one (${most} differ at the most, ${all} lit in six pictures)`);
   }
   // The sheet made a part a picture is the one made at once.

@@ -264,6 +264,9 @@ part('room', () => {
   // (In boxes as the helper sorts them, and as one long list: a copy of the arrays, so that nothing kept of the one is used for the other.)
   const plain = { ...dust, order: { luck: dust.order.luck, from: null } };
   let [worst, lit] = [0, 0];
+  // (By the plain way, whose strengths are the same to the last digit. The kernel looks into the very same boxes: `check-omega-block.cjs`, let, has it beside the plain way.)
+  const { TURNING } = e.lib('cyclical/block-turned.ts');
+  TURNING.kernel = false;
   for (const [angle, y, z, thicker, moving, only] of [[0, 0.25, 0, 0, 0, false], [3, 0.25, 0, 0, 1, false], [31, 0.25, 0, 0, 1, false], [45, 0.1, 0.12, 0, 0, true], [90, 0.4, -0.2, 0, 1, false], [133, 0.25, 0.05, 0, 0, false], [215, 0.02, 0.24, 0.05, 1, false], [300, 0.31, 0, 0.2, 0, false]]) {
     const look = { a: (angle * Math.PI) / 180, x: 0.5, y, z, thicker, open: M.openWith(angle, 1 + (thicker * 11) / 0.23, z), moving, rings: true, only, pivot: -1, line: 0, at: 0.6 };
     const [a, b] = [M.newRoom(), M.newRoom()];
@@ -272,6 +275,7 @@ part('room', () => {
     worst += off(a.best, b.best);
     lit += a.best.reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
   }
+  TURNING.kernel = true;
   ok(worst === 0 && lit > 100000, `at eight angles, places and depths the boxes leave out nothing that shows (${worst} of ${lit} lit cells differ)`);
 
   // The window filled to every edge, at any shape of it, while it turns and at rest: no strip, no line, and above and below no second chart.

@@ -4,6 +4,7 @@ import { D } from './block-fields';
 import { EDGE, HALF_CUT, HOLE_STRIDE, INKS, SOFT, standOf, type BlockPlaces, type Moves } from './block-life';
 import { newSlid, placeFound, SIXTHS, stillMine, type Slid } from './block-slid';
 import { fullOf, GRAIN, type RoomDust } from './block-thread';
+import { addRun, bringPart, FALLS, roomTurned, startRuns, turnRuns, type Kind } from './block-turned';
 import { spreadAt } from './cosmology';
 import { ease } from './cycle';
 import { BY_HOLE } from './drawing-in';
@@ -81,7 +82,6 @@ type Swarm = { /** All of it side by side, for the turning room (none: the map's
 const REACHES = HALF_CUT * (1 + SOFT);
 
 /** The light falling with the distance, read from a table (a picture asks for it some hundred thousand times). */
-const FALLS = 1024;
 const FAR = 0.5;
 const [behind, before, let_] = [new Float32Array(FALLS + 1), new Float32Array(FALLS + 1), new Float32Array(FALLS + 1)];
 for (let k = 0; k <= FALLS; k += 1) {
@@ -370,7 +370,7 @@ function sweep(lens: Lens, swarm: Swarm, counts: boolean, part = 0, parts = 1, q
 }
 
 /** The same for things in boxes: a box out of sight is passed over, and one far off is looked into only as far as its light goes. */
-function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean, part: number, parts: number, quick: boolean): number {
+function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean, part: number, parts: number, quick: boolean, note = false): number {
   const { x, y, z, full, reach, luck, moves } = swarm;
   const { x: mx, y: my, z: mz } = moves ?? noMoves(x.length);
   const at = moves === null ? 0 : lens.at;
@@ -407,6 +407,10 @@ function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean,
       const v = py * c + pz * s;
       if ((Math.abs(v) - corner) / (1 + Math.max(0, w + corner) / ROOM.eye) > tall && !PUT.all) continue;
       const until = light >= 1 ? 256 : light * (256 * SPARE);
+      if (note) {
+        addRun(yc, py, zc, pz, until, first, last);
+        continue;
+      }
       if (quick) {
         n = showMany(lens, pack, first, last, yc, py, zc, pz, until, n);
         continue;
@@ -488,37 +492,74 @@ function dwarfInks(matterLut: Uint32Array): void {
 /** The map's own, for one picture: they burn on from one to the next. */
 let OWN_INKS = new Uint32Array(0);
 /** Each thing's ink as already mixed, kept while what it is mixed from is the same (`of`: the inks and the ground). */
-type Mixed = { inks: Uint32Array; of: Uint32Array };
+type Mixed = { inks: Uint32Array; of: Uint32Array; /** So many of them are mixed for certain, from the first on. */ upTo: number };
 const MIXED = new WeakMap<object, Mixed>();
-function mixedOf(key: object, count: number, from: ArrayLike<number>, floor: number): Uint32Array {
+function mixedOf(key: object, count: number, from: ArrayLike<number>, floor: number): Mixed {
   let had = MIXED.get(key);
   let same = had !== undefined && had.of.length === from.length + 1 && had.of[from.length] === floor;
   for (let k = 0; same && k < from.length; k += 1) same = (had as Mixed).of[k] === from[k];
   if (!same || had === undefined) {
-    had = { inks: new Uint32Array(count), of: Uint32Array.from({ length: from.length + 1 }, (_, k) => (k === from.length ? floor : from[k])) };
+    had = { inks: new Uint32Array(count), of: Uint32Array.from({ length: from.length + 1 }, (_, k) => (k === from.length ? floor : from[k])), upTo: 0 };
     MIXED.set(key, had);
   }
-  return had.inks;
+  return had;
 }
 /** How strong a grain is besides, by its tint. */
 const STRONG = Float64Array.from({ length: 256 }, (_, tint) => 0.45 + 0.55 * (tint / 255));
-/** The inks of an answer that waits for its moment, a part of them: when it comes none has to be mixed any more. */
-export function warmInks(places: BlockPlaces, dust: RoomDust | null, cosmos: CyclicalState, palette: Palette, env: EngineEnv, part: number, parts: number): void {
+/** An answer as the kernel takes it: the galaxies and the grains, with their inks mixed up to `share` of them (all: 1). */
+function kindsOf(places: BlockPlaces, order: Order, dust: RoomDust | null, matterLut: Uint32Array, dyes: readonly number[], floor: number, share = 1): [Kind, Kind | null] {
+  const mixed = mixedOf(places, places.count, matterLut, floor);
+  // (One or two more than its share: the kernel counts its parts for itself.)
+  const to = share >= 1 ? places.count : Math.min(places.count, Math.ceil(places.count * share) + 2);
+  for (; mixed.upTo < to; mixed.upTo += 1) if (mixed.inks[mixed.upTo] === 0) mixed.inks[mixed.upTo] = blockInk(places, mixed.upTo, matterLut, floor);
+  const galaxies: Kind = { count: places.count, pack: blockSwarm(places, order).pack as Float32Array, inks: mixed.inks, tint: null };
+  if (dust === null) return [galaxies, null];
+  const grains = mixedOf(dust, dust.tint.length, dyes, 0);
+  for (; grains.upTo < dust.tint.length; grains.upTo += 1) grains.inks[grains.upTo] = dyes[dust.tint[grains.upTo] & 7];
+  return [galaxies, { count: dust.tint.length, pack: dustSwarm(dust).pack as Float32Array, inks: grains.inks, tint: dust.tint }];
+}
+/** An answer that waits for its moment made ready, a part of so many: its inks mixed, and all of it brought to the kernel. When it comes nothing of that is left to do. */
+export function makeReady(places: BlockPlaces, order: Order, dust: RoomDust | null, cosmos: CyclicalState, palette: Palette, env: EngineEnv, part: number, parts: number): void {
   const ground = env.ground ?? 0;
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
   webColours(cosmos, palette, ground);
   dwarfInks(cosmos.matterLut);
-  const inks = mixedOf(places, places.count, cosmos.matterLut, floor);
-  for (let i = Math.floor((places.count * part) / parts); i < Math.floor((places.count * (part + 1)) / parts); i += 1) if (inks[i] === 0) inks[i] = blockInk(places, i, cosmos.matterLut, floor);
-  if (dust === null) return;
-  const dyes = GRAINS.map((name) => dye(palette, name));
-  const own = mixedOf(dust, dust.tint.length, dyes, 0);
-  for (let i = Math.floor((own.length * part) / parts); i < Math.floor((own.length * (part + 1)) / parts); i += 1) own[i] = dyes[dust.tint[i] & 7];
+  const [galaxies, grains] = kindsOf(places, order, dust, cosmos.matterLut, GRAINS.map((name) => dye(palette, name)), floor, (part + 1) / parts);
+  bringPart(places, galaxies, parts);
+  if (dust !== null && grains !== null) bringPart(dust, grains, parts);
 }
 /** A galaxy of the block's ink, its light against the ground. (`dwarfInks` first.) */
 function blockInk(places: BlockPlaces, i: number, matterLut: Uint32Array, floor: number): number {
   const plain = (places.kind[i] === 0 ? dwarfLut : matterLut)[places.ink[i]];
   return places.light[i] === 255 ? plain : mix(floor, plain, places.light[i] / 255);
+}
+
+/** The room painted by the kernel (`block-turned.ts`), all but the map's own galaxies, whose inks are other ones each picture; false: it can't, and nothing is lost. */
+function turnRoom(room: Room, lens: Lens, things: Things, own: Swarm, dwarfs: Dwarfs, palette: Palette, floor: number): boolean {
+  const { cosmos, dust } = things;
+  const [places, order] = [things.places as BlockPlaces, things.order as Order];
+  if (order.from === null || (dust !== null && dust.order.from === null)) return false;
+  const cells = lens.w * lens.h;
+  const turned = roomTurned(cells, Math.max(places.count, dust?.tint.length ?? 0), STRONG, { behind, before, lets: let_, back: backTo, fore: foreTo });
+  if (turned === null) return false;
+  const [galaxies, grains] = kindsOf(places, order, dust, cosmos.matterLut, GRAINS.map((name) => dye(palette, name)), floor);
+  const { c, s, at, open, thicker, cells: scale, x0, y0, bw, bh, ws, light, middle, ox, w, h } = lens;
+  const through = [c, s, at, open, thicker, scale, x0, y0, bw, bh, ws, light, middle, ox, ROOM.eye, step, LEAST, 256 * SPARE, w, h];
+  const kind = (of: object, swarm: Swarm, its: Kind, by: number): boolean => {
+    startRuns();
+    sweepBoxes(lens, swarm, swarm.from as Int32Array, false, 0, 1, true, true);
+    return turnRuns(of, its, through, by, floor);
+  };
+  if (dust !== null && grains !== null && open > 0 && !kind(dust, dustSwarm(dust), grains, ROOM.dust * open)) return false;
+  paintFound(sweep(lens, own, true, 0, 1, true), { ...turned, w, h }, OWN_INKS, (i) => inkOf(cosmos, i, null, 0, dwarfs), null, 1, floor);
+  if (!kind(places, blockSwarm(places, order), galaxies, 1)) {
+    // (Too much for it: the plain way starts afresh.)
+    OWN_INKS.fill(0);
+    return false;
+  }
+  room.best.set(turned.best);
+  room.ink.set(turned.ink);
+  return true;
 }
 
 /** The room painted into `room`, for a look at it. */
@@ -539,23 +580,25 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
   // (The careful way counts for the checks.)
   const quick = !look.only && !PUT.all;
 
-  // The dust of the threads first: any galaxy is stronger.
-  if (dust !== null && look.open > 0) {
-    const dyes = GRAINS.map((name) => dye(palette, name));
-    paintFound(sweep(lens, dustSwarm(dust), false, 0, 1, quick), room, mixedOf(dust, dust.tint.length, dyes, 0), (i) => dyes[dust.tint[i] & 7], dust.tint, ROOM.dust * look.open, floor);
-  }
-  // The map's own, in the very ink the map has for each.
+  const { matterLut } = cosmos;
+  dwarfInks(matterLut);
   const dwarfs = dwarfsOf(cosmos.cycle);
   const own = ownSwarm(cosmos);
   if (OWN_INKS.length < own.count) OWN_INKS = new Uint32Array(own.count);
   OWN_INKS.fill(0);
+  if (quick && places !== null && order !== null && turnRoom(room, lens, things, own, dwarfs, palette, floor)) return;
+
+  // The dust of the threads first: any galaxy is stronger.
+  if (dust !== null && look.open > 0) {
+    const dyes = GRAINS.map((name) => dye(palette, name));
+    paintFound(sweep(lens, dustSwarm(dust), false, 0, 1, quick), room, mixedOf(dust, dust.tint.length, dyes, 0).inks, (i) => dyes[dust.tint[i] & 7], dust.tint, ROOM.dust * look.open, floor);
+  }
+  // The map's own, in the very ink the map has for each.
   paintFound(sweep(lens, own, true, 0, 1, quick), room, OWN_INKS, (i) => inkOf(cosmos, i, null, 0, dwarfs), null, 1, floor);
   // The block's.
   if (places === null || order === null) return;
-  const { matterLut } = cosmos;
-  dwarfInks(matterLut);
   const inkOfBlock = (i: number): number => blockInk(places, i, matterLut, floor);
-  paintFound(sweep(lens, blockSwarm(places, order), true, 0, 1, quick), room, mixedOf(places, places.count, matterLut, floor), inkOfBlock, null, 1, floor);
+  paintFound(sweep(lens, blockSwarm(places, order), true, 0, 1, quick), room, mixedOf(places, places.count, matterLut, floor).inks, inkOfBlock, null, 1, floor);
 }
 
 /** For each cell: how far beyond the cut's face its one thing is (behind it above 0, before it under; Infinity: nothing), its luck, its ink, its strength (0 to 255), by how much let in it can first be seen, and that thing's own moment in the two seconds (0 to 255). */

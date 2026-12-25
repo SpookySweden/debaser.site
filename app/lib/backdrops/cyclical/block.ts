@@ -3,7 +3,7 @@ import type { Values } from '../knobs';
 import { fillCut, makeCut, metersOf, type CutMap } from './block-cut';
 import { D } from './block-fields';
 import { HALF_CUT } from './block-life';
-import { clearStrips, depthOf, growSheet, layHoles, layRoom, laySheet, newRoom, newSheet, onWay, openWith, paintRoom, seatAt, sheetLaid, warmInks, type Bears, type Chart, type Look, type Room, type Sheet, type Things } from './block-room';
+import { clearStrips, depthOf, growSheet, layHoles, layRoom, laySheet, newRoom, newSheet, onWay, openWith, paintRoom, seatAt, sheetLaid, makeReady, type Bears, type Chart, type Look, type Room, type Sheet, type Things } from './block-room';
 import type { Turn } from './block-slice';
 import { blockStarter, startBlockHelper, type BlockHelper, type FromBlockThread } from './block-thread';
 import { BLOCK, CUTS, type BlockSays } from './block-words';
@@ -646,9 +646,9 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const chart = chartOf(env);
   if (part < 1 && charted(state)) under(state, b, chart, pixels, palette, env);
   if (part <= 0) return;
-  // (While it turns: the inks of the next answer beforehand, a little a picture.)
+  // (While it turns: the next answer made ready beforehand, a little a picture.)
   if (b.coming !== null && b.warm < WARM) {
-    warmInks(b.coming.places, b.coming.dust, state.cosmos, palette, env, b.warm, WARM);
+    makeReady(b.coming.places, b.coming.order, b.coming.dust, state.cosmos, palette, env, b.warm, WARM);
     b.warm += 1;
   }
   const things = thingsOf(b, state.cosmos);
