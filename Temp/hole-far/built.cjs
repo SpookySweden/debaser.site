@@ -160,7 +160,17 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
     await sleep(2500);
   };
 
-  if (ride === 'black') {
+  if (ride === 'outside') {
+    // HEARTH: a galaxy from outside, met for the first time (a picture every half second while its gas arrives), rolled into and out of again. --at x,y: which one on the map.
+    const [x, y] = arg('--at', '1050,570').split(',').map(Number);
+    await shot('map'); await page.mouse.move(x, y);
+    for (let n = 0; n < 200 && (await words()) === null; n += 1) { await page.mouse.wheel(0, -100); await sleep(120); }
+    if ((await words()) === null) stop('no galaxy was gone into: this proves nothing');
+    for (let n = 1; n <= 8; n += 1) { await shot(`met-${n}`); await sleep(500); }
+    console.log('kind', await page.evaluate(() => document.body.innerText.match(/\b(SPIRAL|GIANT|DWARF)\b/)?.[1] ?? null));
+    for (let n = 1; n <= 12; n += 1) { await wheel(3, -100, 150); await sleep(1500); await shot(`in-${n * 3}`); }
+    for (let n = 1; n <= 16; n += 1) { await wheel(3, 100, 150); await sleep(1500); await shot(`out-${n * 3}`); if ((await words()) === null) break; }
+  } else if (ride === 'black') {
     // (24 December: on main a click at 750, 450 in cycle 472 went into a galaxy, and at the second stop the whole sky was black.)
     if (!(await goIn(750, 450, 200))) { await shot('not-in'); await sleep(10_000); await shot('not-in-10-s-later'); stop('no galaxy was gone into at 750, 450: this proves nothing'); }
     await sleep(8000); await shot('by-wheel');

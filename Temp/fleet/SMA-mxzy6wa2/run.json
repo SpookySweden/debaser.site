@@ -1,0 +1,31 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51301504315",
+ "sha": "2d3f035c3ec3e12b205400647e978ca9c158183a",
+ "jobs": [
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 3/4",
+   "conclusion": "success",
+   "seconds": 404
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 4/4",
+   "conclusion": "success",
+   "seconds": 232
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 2/4",
+   "conclusion": "failure",
+   "seconds": 357
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --plants",
+   "conclusion": "failure",
+   "seconds": 491
+  },
+  {
+   "name": "echo q1; node Temp/check-omega-laws.cjs --shard 1/4 --json /tmp/l.json; R=$?; node -e \"con",
+   "conclusion": "success",
+   "seconds": 243
+  }
+ ]
+}

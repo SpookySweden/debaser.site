@@ -62,7 +62,8 @@ export function drawLast(f: DrawBodies): void {
   // (A flash of lightning is over before an eye can follow it: `inside.ts`.)
   if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, flashing(state) ? state.eye.seen : lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, 1);
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
-  keepGlow(state, values, pixels, airy, farGround);
+  // (HEARTH: none from outside a galaxy, whose bright births would drag red shadows after them at every roll.)
+  keepGlow(state, values, pixels, airy * (1 - f.hearth), farGround);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k));
   // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW
