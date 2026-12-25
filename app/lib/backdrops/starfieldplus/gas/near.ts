@@ -347,8 +347,7 @@ const near = new Float32Array(2600), back = new Float32Array(2600), who = new In
 const STEP_LIGHT = Float64Array.from({ length: TONES + 3 }, (_, n) => Math.min(1, n / TONES) ** 2 * 255);
 const THIN = Float32Array.from({ length: 1282 }, (_, n) => Math.exp(-((n / 256) ** 1.3)));
 const thinned = (x: number): number => (x <= 0 ? 1 : x >= 5 ? 0 : THIN[(x * 256 + 0.5) | 0]);
-/** So many of its own widths off, at the most, a head is met truly. */
-const UNDERFOOT = 2;
+/** Head `p` met truly by each line of the column, in the share `truly` of its cells: its middle `a` ahead and `u` of its widths aside, `z` higher than the eye. */
 function underfoot(p: number, a: number, u: number, z: number, seed: number, tile: Uint8Array, heaped: Uint8Array, col: number, truly: number): void {
   const { focal } = seen, r = pWide[p], flat = 1 / (pFlat[p] * pFlat[p]), soft = pKind[p] === 5 ? 1.5 : 0.24, tu = ((u * 46 + 512) | 0) + (seed & 255), across = u * u * r * r, per = 1 / (r * pFlat[p]);
   // (Which rows can meet it, by the lines that touch its outermost skin.)
@@ -390,8 +389,9 @@ export function column(at: number): void {
     if (u > STANDS || u < -STANDS) continue;
     // (Right over one or under one's feet: there it is no disc set up before the eye, which ended in a straight upright edge where the disc went by; it is met where the line meets it.)
     // (Between the two, as one drifts by, cell by cell the one or the other.)
-    const truly = (UNDERFOOT - pFar[p] / r) * 1.6;
-    if (truly > 0) underfoot(p, far, u, z, seed, tile, heaped, col, truly);
+    // (A veil so near is but let go: seen on its flat it is no streak any more, it whitened half the picture.)
+    const kind = pKind[p], truly = kind === 2 || kind === 3 ? (2 - pFar[p] / r) * 1.6 : kind === 5 ? (1.9 - pFar[p] / r) * 1.6 : (1.5 - pFar[p] / r) * 4;
+    if (truly > 0 && kind !== 5) underfoot(p, far, u, z, seed, tile, heaped, col, truly);
     if (truly >= 1 || far <= 0.02) continue;
     const reach = r * thin * STANDS;
     let r0 = Math.ceil(UP * focal - (z + reach) * k - 0.5), r1 = Math.ceil(UP * focal - (z - reach) * k - 0.5);
