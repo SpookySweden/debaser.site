@@ -30,7 +30,7 @@ const PLANTS = {
   blink: ['block.ts', 'if (part < 1 && charted(state)) under(', 'if (part <= 0 && b.cut?.leaving !== true && charted(state)) under('],
   // (`strip`: what lies beside the chart left as it was. `boxes`: a box's far corner not thought of.)
   strip: ['block-room.ts', 'pixels.fill(0, y * w, (y + 1) * w);', ''],
-  boxes: ['block-room.ts', 'const corner = Math.hypot(sizeY, sizeZ) / 2;', 'const corner = 0;'],
+  boxes: ['block-room.ts', 'const corner = Math.hypot(sizeY, sizeZ) / 2 + 0.003;', 'const corner = 0;'],
   meters: ['block-cut.ts', 'Object.assign(cut.rails, { entropy, potentialLeft, frictionNow });', ''],
   dust: ['block-cut.ts', 'const grains = Math.min(goo.n, dust.count);', 'const grains = 0;'],
   // (`beside`: the chart's hand reaching into the strips.)
