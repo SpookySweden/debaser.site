@@ -23,6 +23,7 @@ const CLAIMS = {
   16: ['a hand rolling at the sun ahead, some cells off its middle, is not carried off to another; one pointing right at another, clear of it, goes there', ['cyclical/road.ts', '  if (keepsSun(galaxy, visit, values, x, y)) return;', '']],
   14: ['down to a world and up again by the wheel it stays day: no more than 3 rolls of 100 by night, and time does not jump where the ground\'s camera takes over', [`${SP}step-ground.ts`, "return nearly('way') ? Math.max(", 'return false ? Math.max(', "nearly('way') ? KEEP_CALM", 'false ? KEEP_CALM']],
   13: ['in the dust the sky off its plane is black, no haze all over; along the plane its band stands, and an eye that was shut opens to it', [`${SP}system-dust.ts`, 'const LEAST = { out: 0, within: 0.85 };', 'const LEAST = { out: 0, within: 0 };']],
+  17: ['rolled in at empty places among the suns one never ends at a sun without light, nor stands still', ['cyclical/road.ts', 'sun.light * (1 - sun.dust) < UNSEEN', 'false', "|| (nearly('way') && visit.spot !== undefined && visit.heart === undefined)", '']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -239,6 +240,20 @@ function one(c, planted) {
       if (clear !== null) { others += 1; if (roll(g.lastX[clear], g.lastY[clear]) !== who.sun) went += 1; }
     }
     say(asked > 1 && away === 0 && others > 2 && went > others * 0.6, `with another sun close by, carried off ${away} of ${asked} times; pointing right at another, gone to it ${went} of ${others} times`);
+  }
+  if (c === '17') {
+    const told = []; let bad = 0;
+    for (const which of ['middle', 'old']) {
+      const T = stand(which, small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now');
+      for (let ride = 0; ride < 6; ride += 1) {
+        T.atSun(who.sun); T.point({ x: 150, y: 81 }); for (let n = 0; n < 60 && g.visit.zoom < Math.min(9000, T.St.zoomMost(g, g.visit, T.gv()) * 0.8); n += 1) { T.act('wheel-out'); T.go(4, 4); }
+        g.visit.yaw += ride * 1.05; T.go(30, 30); T.point({ x: 60 + ride * 40, y: 40 + (ride % 3) * 40 });
+        for (let n = 0, last = 0, same = 0; n < 80 && g.visit.planet < 0 && same < 4 && (g.visit.spot !== undefined || g.visit.zoom >= 1.2); n += 1) { T.act('wheel-in'); T.go(40, 40); same = g.visit.zoom === last ? same + 1 : 0; last = g.visit.zoom; }
+        const v = g.visit, sun = Sn.sunHere(g, v.system), still = v.spot !== undefined, dark = sun !== null && sun.light * (1 - sun.dust) < 0.05;
+        if (still || dark) bad += 1; told.push(`${which} ${v.system}${still ? ' STANDS STILL' : dark ? ' DARK' : ''}`);
+      }
+    }
+    say(bad === 0, `${bad} of ${told.length} rides: ${told.join(', ')}`);
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;

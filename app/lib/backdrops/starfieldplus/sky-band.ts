@@ -205,7 +205,7 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
       // (So faint a light is none to an eye: or its last brown lay over half the sky, with an edge.)
       const seen = a[i] * through;
       if (seen <= DIM_HEART) continue;
-      through *= 1 - DIM_HEART / seen;
+      through *= (1 - DIM_HEART / seen) ** 1.3;
       r[n] += a[i] * through;
       g[n] += a[i + 1] * through;
       // (A little less blue: so dim, its white was teal beside its gold.)
@@ -214,7 +214,7 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
     }
   }
 }
-const DIM_HEART = 14;
+const DIM_HEART = 26;
 /** ...and its crowd: so many suns for good, thickest at the middle (they carry a heart's light; the glow between them is only what is too small to tell apart). In the galaxy's one, five numbers each. */
 const CROWD = 7000;
 /** A sun's own numbers, the same everywhere: 0 to 1. */

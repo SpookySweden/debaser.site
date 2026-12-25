@@ -51,7 +51,7 @@ const SEAM_PACE = 1 / 25;
 const HEARTS_KEPT = new Map<string, Heart>();
 let heartsOf: Palette | null = null;
 /** So much of its light from among its suns: its crowd carries the rest. (All of it as one glow was a blob that outshone the sun one goes to.) */
-const HEART_WITHIN = { young: 0.25, old: 0.3 };
+const HEART_WITHIN = { young: 0.33, old: 0.42 };
 function heartOfAge(palette: Palette, giant: boolean, age: number): Heart {
   const old = Math.round(age * 50) / 50, key = `${giant}|${old}`;
   if (heartsOf !== palette || HEARTS_KEPT.size > 60) HEARTS_KEPT.clear();
