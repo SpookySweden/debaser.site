@@ -85,7 +85,8 @@ const STAGES = {
   'falling to a world': [async (p) => { await inside(p); await p.go(who.sun, who.planet); await p.until((s) => s.on === who.planet && s.arrive >= 1); await sleep(2500); }, async (p) => { await p.roll(50, -100, 260); await sleep(1500); }],
   'standing there': [async (p) => { await inside(p); await p.go(who.sun, who.planet); await p.until((s) => s.on === who.planet && s.arrive >= 1); await sleep(1500); await p.roll(60, -100, 220); await sleep(6000); }, async () => { await sleep(14_000); }],
 };
-const launch = (args = []) => require('playwright-core').chromium.launch({ executablePath: require('../../scripts/browser.cjs').findChrome(), args: [...(process.env.FLEET === '1' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--hide-scrollbars', '--mute-audio', ...args] });
+// (In software everywhere, never with a graphics card: the gaming PC's has a dead fan, and nothing of ours draws with it. So what laying the picture on the page costs is not a visitor's; the sky's own work is.)
+const launch = (args = []) => require('playwright-core').chromium.launch({ executablePath: require('../../scripts/browser.cjs').findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio', ...args] });
 
 /* ---- the trace ---- */
 const union = (list) => { let [end, sum] = [-Infinity, 0]; for (const [a, b] of [...list].sort((x, y) => x[0] - y[0])) { if (b <= end) continue; sum += b - Math.max(a, end); end = b; } return sum; };
