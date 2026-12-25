@@ -52,6 +52,7 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
     },
   };
 }
+const FEW = 3;
 /** THE PAGE'S LIST: which leaf is woven next, whoever has a hand free, and which ways of which patches are whole. */
 export function makeList(): { patch: (name: number, depth: number) => void; next: (looked: Looked) => Asks | null; told: (told: Told) => /** How far that way has come with it (the highest rank that is all there; -1: none). */ number } {
   type Way = { given: number; got: Set<number>; many: number | null };
@@ -60,6 +61,11 @@ export function makeList(): { patch: (name: number, depth: number) => void; next
     patch: (name, depth) => void there.set(depth, { name, ways: [0, 1, 2].map(() => ({ given: 0, got: new Set(), many: null })) }),
     next: ({ depth, ahead, square }) => {
       const sees = seenAt(depth);
+      // (Under the map one rolls on from depth to depth without a rest: the first few leaves of each that is there, which make a cloth of it, before the many that make it rich.)
+      if (square === true) for (const k of [sees, sees + 1, sees + 2]) {
+        const its = there.get(k)?.ways[waysFor(ahead)[0]];
+        if (its !== undefined && its.given < Math.min(FEW, its.many ?? FEW)) return { name: (there.get(k) as { name: number }).name, way: waysFor(ahead)[0], at: its.given++ };
+      }
       for (const [i, way] of waysFor(ahead).slice(0, square === true ? 1 : 3).entries()) for (const k of i === 0 ? [sees, sees - 1, sees + 1] : [sees, sees - 1]) {
         const it = there.get(k);
         if (it === undefined || it.ways[way].given >= (it.ways[way].many ?? 3)) continue;
@@ -70,6 +76,11 @@ export function makeList(): { patch: (name: number, depth: number) => void; next
       for (const way of all === undefined ? [] : waysFor(ahead)) {
         const its = (all as { ways: Way[] }).ways[way];
         if (its.given < (its.many ?? 3)) return { name: (all as { name: number }).name, way, at: its.given++ };
+      }
+      // (And with nothing else to do, what one will come to.)
+      if (square === true) for (let k = sees + 2; k <= Math.max(...there.keys()); k += 1) {
+        const its = there.get(k)?.ways[waysFor(ahead)[0]];
+        if (its !== undefined && its.given < (its.many ?? FEW)) return { name: (there.get(k) as { name: number }).name, way: waysFor(ahead)[0], at: its.given++ };
       }
       return null;
     },
