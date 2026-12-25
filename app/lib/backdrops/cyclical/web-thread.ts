@@ -29,7 +29,6 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
   /** With nothing asked for a while the helper gives back what it only needs at work: its kernel, the slopes of the ripples. (A worker of its own alone: no check waits for a clock.) */
   let idle: ReturnType<typeof setTimeout> | undefined;
   const rests = (): void => {
-    underOf?.rests();
     restRoom();
   };
   const momentOf = makeMoments();
@@ -50,7 +49,7 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
     try {
       if (leaf !== undefined) {
         const told = loom?.next(leaf) ?? { ...leaf, woven: null, many: 0, ranks: [], ms: 0 };
-        return { reply: { type: 'leaf', id, told }, transfer: told.woven === null ? [] : leafLists(told.woven) };
+        return { reply: { type: 'leaf', id, told }, transfer: [told, ...(told.more ?? [])].flatMap(({ woven }) => (woven === null ? [] : leafLists(woven))) };
       }
       if (box === true) {
         const { coarse, amp } = beginRipples(makeCycle(asked.u, asked.n, { detail: 'low', spread: asked.spread }), false);
@@ -374,8 +373,10 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
     const dropped = weaves !== null && Number.isNaN(weaves.name);
     weaves = null;
     if (!dropped) {
-      const stage = list.told(told);
-      if (told.woven !== null) rests?.leaf(told, stage, { bytes: bytesOf(told.woven), got: told.at + 1 });
+      for (const one of [told, ...(told.more ?? [])]) {
+        const stage = list.told(one);
+        if (one.woven !== null) rests?.leaf(one, stage, { bytes: bytesOf(one.woven), got: one.at + 1 });
+      }
     }
     weave();
   };

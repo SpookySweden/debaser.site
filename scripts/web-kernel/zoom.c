@@ -175,6 +175,34 @@ OUT void pushed(const Mesh *m, const float *at, float *go, int n, const float *p
     for (int q = 0; q < 8; q += 1) { float *f = flow + c[q] * 4; PUT(f, ADD(GET(f), MUL(it, ALL(w[q] * mass)))); }
   }
 }
+/** The same without a list of all squares' pushes: each is worked out where a dot asks for it, by the very sums of `pushes` (a and b as there). For fewer dots than squares that is no slower, and 64 MB less. */
+static inline V downat(const float *p, const Mesh *m, int i, float a, float b) {
+  const int nx = m->nx, ny = m->ny, nz = m->nz, flat = nx * ny, x = i & (nx - 1), y = (i / nx) & (ny - 1), z = i / flat, row = i - x, line = z * flat + x, up = y * nx + x;
+  return wasm_f32x4_make(a * (p[row + ((x + 1) & (nx - 1))] - p[row + ((x - 1) & (nx - 1))]) + b * (p[row + ((x + 2) & (nx - 1))] - p[row + ((x - 2) & (nx - 1))]),
+    a * (p[line + ((y + 1) & (ny - 1)) * nx] - p[line + ((y - 1) & (ny - 1)) * nx]) + b * (p[line + ((y + 2) & (ny - 1)) * nx] - p[line + ((y - 2) & (ny - 1)) * nx]),
+    a * (p[up + ((z + 1) & (nz - 1)) * flat] - p[up + ((z - 1) & (nz - 1)) * flat]) + b * (p[up + ((z + 2) & (nz - 1)) * flat] - p[up + ((z - 2) & (nz - 1)) * flat]), 0);
+}
+static inline V down8(const float *p, const Mesh *m, const int *c, const float *w, float a, float b) {
+  V s = MUL(downat(p, m, c[0], a, b), ALL(w[0]));
+  for (int q = 1; q < 8; q += 1) s = ADD(s, MUL(downat(p, m, c[q], a, b), ALL(w[q])));
+  return s;
+}
+/** The dots the mesh doesn't hold, pushed by the coarser web alone (`p`: its hill, `one`: its square's width): first of the two, for its hill needn't lie there any more when the others are pushed. */
+OUT void pushedout(const Mesh *m, const float *at, float *go, int n, const float *p, const Mesh *o, float one, float keep, float by) {
+  int c[8]; float w[8]; const V K = ALL(keep), B = ALL(by); const float a = -8.0f / 12.0f / one, b = 1.0f / 12.0f / one;
+  for (int i = 0; i < n * 4; i += 4) if (!about(m, GET(at + i), c, w)) { V v = MUL(GET(go + i), K); if (about(o, GET(at + i), c, w)) v = ADD(v, MUL(down8(p, o, c, w, a, b), B)); PUT(go + i, v); }
+}
+/** And those it holds, by its own hill. */
+OUT void pushedin(const Mesh *m, const float *at, float *go, int n, const float *p, float one, float keep, float by, float mass, float *flow) {
+  int c[8]; float w[8]; const V K = ALL(keep), B = ALL(by); const float a = -8.0f / 12.0f / one, b = 1.0f / 12.0f / one;
+  __builtin_memset(flow, 0, (u32)(m->nx * m->ny * m->nz) * 16);
+  for (int i = 0; i < n * 4; i += 4) {
+    if (!about(m, GET(at + i), c, w)) continue;
+    const V v = ADD(MUL(GET(go + i), K), MUL(down8(p, m, c, w, a, b), B)), it = wasm_f32x4_replace_lane(v, 3, 1);
+    PUT(go + i, v);
+    for (int q = 0; q < 8; q += 1) { float *f = flow + c[q] * 4; PUT(f, ADD(GET(f), MUL(it, ALL(w[q] * mass)))); }
+  }
+}
 /** What meets slows to its neighbours' common speed, the more the thicker it lies; `hold`: how much of its own is left where it is thickest (a table over thickness, 64 steps to `full`). */
 OUT void meets(const Mesh *m, float *at, float *go, int n, const float *flow, const float *hold, float from, float full, float cools) {
   int c[8]; float w[8];

@@ -1,7 +1,7 @@
 import { bentLeaf, type Level } from './under-bend';
 import type { V3 } from './web-leaves';
 import type { Ground } from './web-weave';
-import { bared, falls, tried, type Room, type Step } from './web-zoom';
+import { bared, falls, type Room, type Step } from './web-zoom';
 
 /**
  * A ROPE HAS A WAY ALONG, A KNOT HAS A MIDDLE: where matter lies in a heap a leaf is torn, its dots lie many cells apart, and what lies between them would be laid evenly over the gap: a brown wash with stubs in it.
@@ -17,6 +17,8 @@ export type Tide = { n: number; at: Float32Array };
 /** What a leaf was gathered on, and by what it was bent since (`web-loom.ts`). */
 export type Laid = { ground: Ground; bend?: { levels: readonly Level[]; to: V3 } };
 const tides = new WeakMap<Ground, { tide: Tide | null; bent: boolean }>();
+/** (All leaves of a patch are woven; whoever weaves one again reads it again.) */
+export const tideGone = (ground: Ground): void => void tides.delete(ground);
 export const tideHad = (ground: Ground): boolean => tides.has(ground);
 /** The tide of a patch, bent as its leaves are: read when they were gathered; else its run is gone through again for it. (`reach`: of the parts, picture widths.) */
 export function tideOf(room: Room, { ground, bend }: Laid, reach: number): Tide | null {
@@ -24,14 +26,12 @@ export function tideOf(room: Room, { ground, bend }: Laid, reach: number): Tide 
   if (near.above === null) return null;
   if (!tides.has(ground)) {
     const mark = room.mark();
-    tried(room, (whole) => {
-      const again = falls(room, near.of, null, whole);
-      let its = again.next().value as Step;
-      for (let s = 1; s < gs.length - 1; s += 1) its = again.next().value as Step;
-      const f = new Float32Array(room.memory.buffer);
-      bared(f, its.flow, near.dim);
-      readTide(ground, reach, f.subarray(its.hill / 4), f.subarray(its.flow / 4), its);
-    });
+    const again = falls(room, near.of, null, null, null, true);
+    let its = again.next().value as Step;
+    for (let s = 1; s < gs.length - 1; s += 1) its = again.next().value as Step;
+    const f = new Float32Array(room.memory.buffer);
+    bared(f, its.flow, near.dim);
+    readTide(ground, reach, f.subarray(its.hill / 4), f.subarray(its.flow / 4), its);
     room.back(mark);
   }
   const its = tides.get(ground) as { tide: Tide | null; bent: boolean };

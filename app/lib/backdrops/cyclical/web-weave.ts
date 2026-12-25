@@ -2,7 +2,7 @@ import { LEAF, perOf, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-
 import { DRAWN, readTide, tideHad, tideOf, type Laid } from './web-strands';
 import { WEAVE_KERNEL } from './web-weave-kernel';
 import { pow, TILE } from './web-zoom-law';
-import { allKept, bared, falls, readsOf, tileAt, tried, type Law, type Reads, type Room, type Run, type Step } from './web-zoom';
+import { bared, falls, readsOf, slopeIn, tileAt, tried, type Law, type Reads, type Room, type Run, type Step } from './web-zoom';
 
 /**
  * THE WOVEN WEB: thin cloths, each a flat sheet of the even beginning (`web-leaves.ts`), folded by the same gravity as the web. The web's own run (`web-zoom.ts`) pushes a sheet all three ways: that bends, tilts and gathers it. What that run's mesh can't hold, the sheet's
@@ -45,7 +45,10 @@ export function newWeaveRoom(pages = 256): WeaveRoom {
 let its: WeaveRoom | null = null;
 /** THE ONE KERNEL OF A THREAD: for its runs, its leaves and its pictures of the way to one galaxy, one after the other. */
 export const threadRoom = (): WeaveRoom => (its ??= newWeaveRoom(256));
-export const restRoom = (): void => its?.anew();
+export const restRoom = (): void => {
+  its?.anew();
+  restSheets();
+};
 export const floats = (room: WeaveRoom): Float32Array => new Float32Array(room.memory.buffer);
 export const put = (room: WeaveRoom, list: ArrayLike<number>): number => {
   const at = room.take(list.length * 4 + 16);
@@ -89,35 +92,42 @@ function meshOf(ls: number, lt: number, least: number): [number, number, number]
   return [Math.max(least, ls / best[1], lt / best[2]), best[1], best[2]];
 }
 /** THE BLOCK'S OWN RIPPLES, CALMER, for a leaf seen from so far that a cell is as wide as they are: gas holds up against its finest ripples, so fewer threads form, and greater ones (lane C's law 5). Only for the leaf: the web that pushes it stays as it is. `by`: how far each is spread, in its squares. */
-function calmer(slope: Float32Array, dim: readonly number[], by: number): Float32Array {
+function calmer(slope: Float32Array, dim: readonly number[], by: number): void {
   const reach = Math.ceil(4 * by);
   const share = Array.from({ length: reach + 1 }, (_, i) => Math.exp((-0.5 * i * i) / (by * by)));
   const all = share[0] + 2 * share.slice(1).reduce((a, b) => a + b, 0);
-  let from = slope;
   let step = 4;
   for (const n of dim) {
-    const to = new Float32Array(from.length);
     const row = step * n;
-    for (let b = 0; b < from.length; b += row) for (let i = 0; i < row; i += 1) {
-      let sum = (share[0] / all) * from[b + i];
-      for (let j = 1; j <= reach; j += 1) sum += (share[j] / all) * (from[b + ((i + j * step) % row)] + from[b + ((i - j * step + row) % row)]);
-      to[b + i] = sum;
+    // (A row at a time, set aside: so the whole needs no second place.)
+    const from = new Float32Array(row);
+    for (let b = 0; b < slope.length; b += row) {
+      from.set(slope.subarray(b, b + row));
+      for (let i = 0; i < row; i += 1) {
+        let sum = (share[0] / all) * from[i];
+        for (let j = 1; j <= reach; j += 1) sum += (share[j] / all) * (from[(i + j * step) % row] + from[(i - j * step + row) % row]);
+        slope[b + i] = sum;
+      }
     }
-    from = to;
     step = row;
   }
-  return from;
 }
+/** Room for one sheet as it is handed on: the same for every one. */
+let handed = [new Float32Array(0), new Float32Array(0), new Float32Array(0)];
+const handedFor = (k: number, n: number): Float32Array => {
+  if (handed[k].length < n) handed[k] = new Float32Array(n);
+  return handed[k].subarray(0, n);
+};
 const { side: SIDE } = LEAF;
 /** A sheet on its way, as it lies in the kernel. */
 type Going = { leaf: Leaf; gap: number; blocks: number; n: number; E: number[]; B0: number; DS: number; DT: number; at: number; go: number; strips: { list: number; count: number; share: number }[] };
 /** One sheet gathered. */
 export function gather(room: WeaveRoom, ground: Ground, leaf: Leaf): Sheet {
   let out: Sheet | null = null;
-  gathered(room, ground, [leaf], (sheet) => void (out = sheet));
+  gathered(room, ground, [leaf], (sheet) => void (out = { ...sheet, at: sheet.at.slice(), go: sheet.go.slice() }));
   return out as unknown as Sheet;
 }
-/** SHEETS OF ONE PATCH GATHERED TOGETHER, step by step beside the web's own run, which is gone through again for them: so of all its pushes only one step's lie there at a time. `each` is told every sheet when all have come. */
+/** SHEETS OF ONE PATCH GATHERED TOGETHER, step by step beside the web's own run, which is gone through again for them: so of all its pushes only one step's lie there at a time. `each` is told every sheet when all have come: its lists are good only till the next. */
 export function gathered(room: WeaveRoom, ground: Ground, leaves: readonly Leaf[], each: (sheet: Sheet, i: number) => void): void {
   const { law, near, far, gs, middle: mid, wide: P, depth } = ground;
   const t0 = performance.now();
@@ -130,9 +140,10 @@ export function gathered(room: WeaveRoom, ground: Ground, leaves: readonly Leaf[
     const holds = (k: number, gap: number): boolean => k === 0 || TILE.cell(k) / P / gap >= 0.72;
     for (let k = 0; going.some(({ gap }) => holds(k, gap)); k += 1) {
       const mark = room.mark();
-      const { slope, tile } = tileAt(law, k);
+      const tile = tileAt(law, k);
       const calm = (WEAVE.calm[depth] * P) / tile.cell;
-      const it = put(room, k === 0 && calm > 0.3 ? calmer(slope, tile.dim, calm) : slope);
+      const it = slopeIn(room, tile);
+      if (k === 0 && calm > 0.3) calmer(F().subarray(it / 4, it / 4 + tile.dim[0] * tile.dim[1] * tile.dim[2] * 4), tile.dim, calm);
       const place = take(24);
       let more = 1;
       for (let i = 0; i < k; i += 1) more *= WEAVE.fine;
@@ -148,37 +159,41 @@ export function gathered(room: WeaveRoom, ground: Ground, leaves: readonly Leaf[
       const f = F();
       for (let o = 0; o < n * 4; o += 4) for (let c = 0; c < 3; c += 1) f[at / 4 + o + c] += gs[0] * f[go / 4 + o + c];
     }
-    // (Of the block all is kept; any other is gone through again. The coarser one beside it is read as far as the leaves reach beyond the run's own squares.)
-    const still = allKept(near) ? readsOf(room, near, false) : null;
-    const again = still === null ? falls(room, near.of, null, whole) : null;
-    const coarser: Reads | null = near === far ? null : readsOf(room, far, whole, true);
+    // (The coarser run is read as far as the leaves reach beyond this one's own squares.)
+    const again = falls(room, near.of, null, null, null, true);
+    const laid = room.mark();
+    const coarser: Reads | null = near.of === far.of ? null : readsOf(room, far, whole, true);
     const steps = gs.length - 1;
     for (let s = 0; s < steps; s += 1) {
       // (Both runs take their step before anything of this one is laid out: what they keep from step to step lies below it.)
-      const next = again?.next().value as Step | undefined;
+      const its = again.next().value as Step;
       const beyond = coarser?.step(s) ?? null;
+      // (Asked for before anything of the step is laid out, and a little more than it will be: in the parts of a step the leaves are pushed on between.)
+      if (coarser !== null && beyond !== null) for (const one of going) for (const by of [0, Math.sqrt(gs[s] * gs[s + 1]) - gs[s], 1.5 * (gs[s + 1] - gs[s])]) reached(room, ground, one, by, [0, 0, 0], its, beyond, coarser, true);
       const mark = room.mark();
-      let its = next as Step;
-      if (still !== null) {
-        const { from, cell } = still.step(s);
-        its = { from, cell, hill: still.hill(), flow: 0 };
-      }
       if (its.flow !== 0) bared(F(), its.flow, near.dim);
-      // (Laid out only where some leaf reaches beyond the run's own squares.)
-      let laid: number | null = null;
-      for (const one of going) stepped(room, ground, one, s, its, coarser === null || beyond === null ? null : { ...beyond, reads: coarser, hill: () => laid as number }, () => void (laid ??= (coarser as Reads).hill()));
+      for (const one of going) stepped(room, ground, one, s, its, coarser === null || beyond === null ? null : { ...beyond, reads: coarser });
       if (s === steps - 1 && its.flow !== 0 && !tideHad(ground)) readTide(ground, PARTS.reach, F().subarray(its.hill / 4), F().subarray(its.flow / 4), its);
       room.back(mark);
     }
-    if (whole) coarser?.keeps();
+    coarser?.keeps();
+    // (Only the leaves are left there now.)
+    room.back(laid);
     const ms = (performance.now() - t0) / leaves.length;
     going.forEach(({ leaf, at, go, n }, i) => {
       const f = F();
-      each({ leaf, middle: mid, wide: P, at: f.slice(at / 4, at / 4 + n * 4), go: f.slice(go / 4, go / 4 + n * 4), ms, dots: n }, i);
+      const own = [at, go].map((from, k) => {
+        const list = handedFor(k, n * 4);
+        list.set(f.subarray(from / 4, from / 4 + n * 4));
+        return list;
+      });
+      each({ leaf, middle: mid, wide: P, at: own[0], go: own[1], ms, dots: n }, i);
     });
   });
   room.back(start);
 }
+/** (The helper rests.) */
+export const restSheets = (): void => void (handed = [0, 1, 2].map(() => new Float32Array(0)));
 /** A sheet as it begins, and its strips. */
 function laidOut(room: WeaveRoom, { middle: mid, wide: P, depth }: Ground, leaf: Leaf): Going {
   const { run, take } = room;
@@ -250,33 +265,46 @@ function goes(room: WeaveRoom, { go, n }: Going): [number[], number] {
   for (let c = 0; c < 3; c += 1) mean[c] /= many;
   return [mean, Math.sqrt(Math.max(0, all / many - mean[0] * mean[0] - mean[1] * mean[1] - mean[2] * mean[2]))];
 }
-/** Which squares of the coarser run a leaf reads: by the places where its push is read (every fourth dot of a square), as they lie then. */
-function reached(room: WeaveRoom, { far, middle: mid, wide: P }: Ground, { at, go, blocks }: Going, by: number, on: readonly number[], from: V3, cell: number, coarser: Reads): void {
-  if (far.above === null) return coarser.needs([0, 0, 0], far.dim.map((n) => n - 1));
+/** Which squares of the coarser run a leaf reads: by the places where its push is read (every fourth dot of a square), as they lie then, where they lie outside the run's own squares (`downhill` in cloth.c). Whether there are any. */
+function reached(room: WeaveRoom, { near, far, middle: mid, wide: P }: Ground, { at, go, blocks }: Going, by: number, on: readonly number[], own: { from: V3; cell: number }, { from, cell }: { from: V3; cell: number }, coarser: Reads, /** The step is only beginning. */ begins = false): boolean {
   const f = floats(room);
   const [lo, hi] = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]];
   const per = P / cell;
   const off = from.map((v, c) => (v + far.middle[c] - mid[c]) / cell + on[c] * per);
   const { dim } = far;
+  // (Its own squares hold a place that lies so far within them.)
+  const per1 = P / own.cell;
+  const off1 = own.from.map((v, c) => (v + near.middle[c] - mid[c]) / own.cell + on[c] * per1);
+  const within = begins ? 9 : 6.5;
   const u = [0, 0, 0];
   for (let k = 0; k < blocks; k += 1) for (let j = 0; j < 9; j += 1) for (let i = 0; i < 9; i += 1) {
     const o = (k * SIDE * SIDE + (j < 8 ? j * 4 : SIDE - 1) * SIDE + (i < 8 ? i * 4 : SIDE - 1)) * 4;
-    for (let c = 0; c < 3; c += 1) u[c] = (f[at / 4 + o + c] + by * f[go / 4 + o + c]) * per - off[c];
-    // (Outside its mesh nothing is read.)
+    let held = near.above !== null;
+    for (let c = 0; c < 3; c += 1) {
+      const v = f[at / 4 + o + c] + by * f[go / 4 + o + c];
+      const w = v * per1 - off1[c];
+      if (w < within || w > near.dim[c] - within) held = false;
+      u[c] = v * per - off[c];
+    }
+    if (held) continue;
+    // (The block goes round, and all of it is there. Of any other nothing is read outside its mesh.)
+    if (far.above === null) return true;
     if (u[0] < 0 || u[1] < 0 || u[2] < 0 || u[0] > dim[0] || u[1] > dim[1] || u[2] > dim[2]) continue;
     for (let c = 0; c < 3; c += 1) {
       if (u[c] < lo[c]) lo[c] = u[c];
       if (u[c] > hi[c]) hi[c] = u[c];
     }
   }
-  if (lo[0] <= hi[0]) coarser.needs(lo.map((v) => Math.max(0, Math.floor(v) - 4)), hi.map((v, c) => Math.min(dim[c] - 1, Math.ceil(v) + 4)));
+  if (lo[0] > hi[0]) return false;
+  const more = begins ? 7 : 4;
+  coarser.needs(lo.map((v) => Math.max(0, Math.floor(v) - more)), hi.map((v, c) => Math.min(dim[c] - 1, Math.ceil(v) + more)), begins);
+  return true;
 }
 /** One of the web's steps for one leaf. */
-function stepped(room: WeaveRoom, ground: Ground, one: Going, s: number, low: Step, /** The coarser run's step; null: there is none but its own. */ beyond: { from: V3; cell: number; reads: Reads; hill: () => number } | null, /** The coarser run's squares are laid out before anything of this leaf lies in the kernel. */ lays: () => void): void {
+function stepped(room: WeaveRoom, ground: Ground, one: Going, s: number, low: Step, /** The coarser run's step; null: there is none but its own. */ beyond: { from: V3; cell: number; reads: Reads } | null): void {
   const { near, far, gs, middle: mid, wide: P } = ground;
   const { run, take } = room;
   const F = (): Float32Array => floats(room);
-  if (beyond !== null) lays();
   const start = room.mark();
   const { gap, blocks, n, B0, at, go, strips } = one;
   const [E1, E2, E3] = one.E;
@@ -313,8 +341,9 @@ function stepped(room: WeaveRoom, ground: Ground, one: Going, s: number, low: St
     const [hold, rest, hold2] = [holds1(1.8, 5.8, WEAVE.own), holds1(1.8, 5.8, WEAVE.clots), holds1(1.5, 4.5, WEAVE.own)];
     const [box, c] = boxOf(near, low, on);
     const [box2] = boxOf(far, beyond ?? low, on);
-    if (beyond !== null) reached(room, ground, one, middle - g, on, beyond.from, beyond.cell, beyond.reads);
-    run.coarse(at, go, push, blocks, middle - g, box, low.hill, box2, beyond?.hill() ?? low.hill, low.flow, 1 / (P * P), 1 / P, hold, rest, 5.8, 1.8, WEAVE.heap, Math.exp(-WEAVE.cool * over));
+    // (Laid out only where this leaf reaches beyond the run's own squares; else nothing is read there.)
+    const hill2 = beyond !== null && reached(room, ground, one, middle - g, on, low, beyond, beyond.reads) ? beyond.reads.hill() : low.hill;
+    run.coarse(at, go, push, blocks, middle - g, box, low.hill, box2, hill2, low.flow, 1 / (P * P), 1 / P, hold, rest, 5.8, 1.8, WEAVE.heap, Math.exp(-WEAVE.cool * over));
     const soft = (WEAVE.soft * c * (WEAVE.soft * c)) / 2;
     const pad = 5 * WEAVE.soft * c;
     for (const { list, count, share } of strips) {
@@ -526,7 +555,8 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9, /** Its heat is
   let rests = X;
   const tide = on === null || DRAWN.on === 0 ? null : tideOf(room, on, reach);
   if (tide !== null) {
-    rests = X.slice();
+    rests = handedFor(2, X.length);
+    rests.set(X);
     const before = room.mark();
     const [N, e] = [DRAWN.mesh, put(room, [DRAWN.turns, DRAWN.first, DRAWN.last, DRAWN.gain, ...DRAWN.athwart])];
     const [m1, spare, its] = [take(N * N * N * 4), take(N * N * N * 4), put(room, tide.at)];

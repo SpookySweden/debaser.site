@@ -5,7 +5,7 @@ import { sharesOf, THROW } from './web-throw';
  * the helper of the pictures (the leaves: each lies there and nowhere else), and the page (the pictures of the way to one galaxy). The leaves have what the others leave: what is farthest from what one looks at goes first, and of two alike what was longest not looked at;
  * and nothing is woven that would have to go at once. What has gone is woven again when one comes near it: the same leaf to the last digit.
  */
-export const HOLDS = { /** Megabytes, all together. */ most: 460, /** Of these the helper that weaves. */ weaver: 190, /** And while it makes the way to one galaxy, which has leaves of its own. */ toward: 130, /** A way of a patch that nobody has woven yet is taken to be so large. */ way: 55 };
+export const HOLDS = { /** Megabytes, all together. */ most: 460, /** Of these the helper that weaves, at work. */ weaver: 290, /** And while it makes the way to one galaxy, which has leaves of its own and wide pictures. */ toward: 170, /** A way of a patch that nobody has woven yet is taken to be so large. */ way: 55 };
 /** What the page itself holds (bytes), told by `toward-pane.ts`; and whether that way is being made. */
 export const PAGE = { bytes: 0, makes: false };
 const MB = 1048576;

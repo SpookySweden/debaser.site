@@ -1,59 +1,67 @@
 import { LEAF, leavesOf, rankOf, type Leaf, type V3 } from './web-leaves';
 import { bentLeaf, type Level } from './under-bend';
+import { tideGone } from './web-strands';
 import { gathered, partsOf, threadRoom, type Ground, type Woven } from './web-weave';
-import type { Run } from './web-zoom';
+import { bareOf, type Run } from './web-zoom';
 
 /**
  * THE LOOMS: helpers that weave the leaves (`web-weave.ts`) of the patches there are, one after the other: the web's own while nobody asks it for a patch, and others beside it, each its share (`web-thread.ts`).
  * WHICH leaves there are is the web's own word and nobody else's (`web-leaves.ts`); only which come FIRST goes by what one looks at: those of the depth one sees, square to the eye; then the one before, from which they set out; then the next; then the ways one would turn to.
  */
 export type Bend = { levels: readonly Level[]; to: V3 };
-export type Warp = { /** The patch's own number. */ name: number; ground: Ground; /** The web under the map is bent to its galaxies (`under-bend.ts`): by these, and its middle lies there afterwards. */ bend?: Bend; /** The run whose dots say which leaves end here (at the first depth unrolled about the place). */ over: Pick<Run, 'q' | 'r' | 'd' | 'dots'> };
+export type Warp = { /** The patch's own number. */ name: number; ground: Ground; /** The web under the map is bent to its galaxies (`under-bend.ts`): by these, and its middle lies there afterwards. */ bend?: Bend; /** The run whose dots say which leaves end here (at the first depth unrolled about the place). */ over: () => Pick<Run, 'q' | 'r' | 'd' | 'dots'> };
 export type Looked = { depth: number; ahead: readonly number[]; /** One rests: nobody will ask the web's own helper for a patch soon. */ rests: boolean; /** The eye never turns: only the leaves that face it are wanted. */ square?: boolean };
 /** One leaf asked for: of which patch, square to which way, and which of its list. */
 export type Asks = { name: number; way: number; at: number };
 /** `many`: so many leaves that way of the patch has. `ranks`: and so many are there up to each rank (`rankOf`). `woven`: null where there is no such leaf (any more). */
-export type Told = Asks & { woven: Woven | null; many: number; ranks: readonly number[]; ms: number };
+export type Told = Asks & { woven: Woven | null; many: number; ranks: readonly number[]; ms: number; /** Those woven with it, each of the same way. */ more?: Told[] };
 /** The finest depth one sees, by how deep one looks. */
 export const seenAt = (depth: number): number => Math.max(0, Math.min(5, Math.ceil(depth - 0.5)));
 /** The ways of the leaves, the one squarest to the eye first. */
 const waysFor = (ahead: readonly number[]): number[] => [0, 1, 2].sort((a, b) => Math.abs(ahead[b]) - Math.abs(ahead[a]));
 /** LEAVES ARE WOVEN A FEW AT A TIME: for each such few the patch's run is gone through once more beside them (`gathered`), and of its pushes only one step is ever there. First those that come first (`rankOf`), then so many as have no more dots than this together. */
-const TOGETHER = { dots: 1.2e6 };
+/** (Said already.) */
+const GONE = (): never => {
+  throw new Error('its leaves are listed already');
+};
+export const TOGETHER = { dots: 8e5 };
+/** So many of these leaves are woven together, from the first on. */
+export function together(leaves: readonly Leaf[]): number {
+  let [to, dots] = [0, 0];
+  for (; to < leaves.length; to += 1) {
+    dots += leaves[to].blocks.length * 0.5 * LEAF.side * LEAF.side;
+    if (to > 0 && dots > TOGETHER.dots) break;
+  }
+  return to;
+}
 export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => Told } {
   const there = new Map<number, Warp & { ways: (Leaf[] | undefined)[] }>();
-  /** Those that are woven and not asked for yet: always of one way of one patch. */
-  let ready: { name: number; way: number; woven: Map<number, Woven> } | null = null;
   return {
-    warp: (warp) => void there.set(warp.ground.depth, { ...warp, ways: [] }),
+    // (Its runs' dots are asked for only while it is said which leaves end here.)
+    warp: (warp) => void there.set(warp.ground.depth, { ...warp, ground: { ...warp.ground, near: bareOf(warp.ground.near), far: warp.ground.far === warp.ground.near ? bareOf(warp.ground.near) : bareOf(warp.ground.far) }, ways: [] }),
     next: (asks) => {
       const t0 = performance.now();
       const it = [...there.values()].find(({ name }) => name === asks.name);
       if (it === undefined) return { ...asks, woven: null, many: 0, ranks: [], ms: 0 };
-      const leaves = (it.ways[asks.way] ??= leavesOf(it.over, it.ground.depth, it.ground.wide, asks.way));
+      const leaves = (it.ways[asks.way] ??= leavesOf(it.over(), it.ground.depth, it.ground.wide, asks.way));
+      // (Under the map one looks straight ahead: no other way of it is ever asked for.)
+      if (it.bend !== undefined && it.ground.depth > 0) it.over = GONE;
       const many = leaves.length;
       const ranks = [0, 1, 2].map((r) => leaves.filter(({ number, stands }) => rankOf(number, stands) <= r).length);
       if (asks.at >= many) return { ...asks, woven: null, many, ranks, ms: 0 };
-      if (ready === null || ready.name !== asks.name || ready.way !== asks.way || !ready.woven.has(asks.at)) {
-        let [to, dots] = [asks.at, 0];
-        const last = asks.at < ranks[0] ? ranks[0] : many;
-        while (to < last && (to === asks.at || dots + leaves[to].blocks.length * 0.5 * LEAF.side * LEAF.side <= TOGETHER.dots)) dots += leaves[to++].blocks.length * 0.5 * LEAF.side * LEAF.side;
-        ready = null;
-        const woven = new Map<number, Woven>();
-        const room = threadRoom();
-        gathered(room, it.ground, leaves.slice(asks.at, to), (sheet, i) => {
-          if (it.bend !== undefined) {
-            bentLeaf(it.bend.levels, sheet.at, sheet.middle, it.bend.to, sheet.wide);
-            sheet.middle = it.bend.to;
-          }
-          woven.set(asks.at + i, partsOf(room, sheet, many, false, it));
-        });
-        ready = { ...asks, woven };
-      }
-      const woven = ready.woven.get(asks.at) as Woven;
-      ready.woven.delete(asks.at);
-      if (ready.woven.size === 0) ready = null;
-      return { ...asks, woven, many, ranks, ms: performance.now() - t0 };
+      const last = asks.at < ranks[0] ? ranks[0] : many;
+      const to = asks.at + together(leaves.slice(asks.at, last));
+      const all: Told[] = [];
+      const room = threadRoom();
+      gathered(room, it.ground, leaves.slice(asks.at, to), (sheet, i) => {
+        if (it.bend !== undefined) {
+          bentLeaf(it.bend.levels, sheet.at, sheet.middle, it.bend.to, sheet.wide);
+          sheet.middle = it.bend.to;
+        }
+        all.push({ ...asks, at: asks.at + i, woven: partsOf(room, sheet, many, false, it), many, ranks, ms: 0 });
+      });
+      if (to === many) tideGone(it.ground);
+      return { ...all[0], more: all.slice(1), ms: performance.now() - t0 };
     },
   };
 }
@@ -97,6 +105,7 @@ export function makeList(): { patch: (name: number, depth: number) => void; next
       const its = [...there.values()].find((it) => it.name === name)?.ways[way];
       if (its === undefined) return -1;
       its.many = many;
+      its.given = Math.max(its.given, at + 1);
       if (woven !== null) its.got.add(at);
       let first = 0;
       while (its.got.has(first)) first += 1;

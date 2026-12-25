@@ -11,7 +11,7 @@ import { pathOf, pulledIn, weighIn, type Pull, type Pulled } from './toward-pull
  */
 
 type V3 = readonly [number, number, number];
-export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'meets' | 'reread' | 'ripple' | 'cast' | 'strew' | 'between' | 'placed' | 'weft' | 'sought' | 'sown' | 'carrier_size', (...a: number[]) => number>;
+export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'pushedin' | 'pushedout' | 'meets' | 'reread' | 'ripple' | 'cast' | 'strew' | 'between' | 'placed' | 'weft' | 'sought' | 'sown' | 'carrier_size', (...a: number[]) => number>;
 
 export type Room = { memory: WebAssembly.Memory; run: ZoomKernel; /** Room for so many bytes, at a sixteenth; and back to where it was. */ take: (bytes: number) => number; mark: () => number; back: (to: number) => void; most: () => number };
 export function newRoom(pages = 2048): Room {
@@ -80,10 +80,12 @@ export function bared(f: Float32Array, at: number, dim: Dim): void {
     }
   }
 }
-/** What was read of a run's squares is less than what is asked for now: it has to be gone through again as well. */
+/** No more numbers than this are kept of a step. */
+const KEEPS = 300_000;
+/** What is kept of a run's squares is less than what is asked for in the middle of a step, where it can't be gone through again any more: all is begun anew, with that from the start. */
 const BEYOND = { beyond: true };
-/** Something that reads coarser runs, tried by what is kept of them, and only if that isn't enough with all of it. */
-export function tried<T>(room: Room, what: (whole: boolean) => T): T {
+/** Something that reads a coarser run: first by what is kept of it (`again` false), and once more if that wasn't enough. */
+export function tried<T>(room: Room, what: (again: boolean) => T): T {
   const mark = room.mark();
   try {
     return what(false);
@@ -96,15 +98,14 @@ export function tried<T>(room: Room, what: (whole: boolean) => T): T {
 /** THE COARSER RUN AS A FINER ONE OR A LEAF READS IT, step after step. */
 export type Reads = {
   /** Its next step begins: where that one's squares lie. */ step: (s: number) => { from: V3; cell: number };
-  /** These squares of it are read (the first and the last, each way), at the most. */ needs: (lo: readonly number[], hi: readonly number[]) => void;
+  /** These squares of it are read (the first and the last, each way), at the most. `begins`: said before anything of this step is laid out: if they aren't kept the run is gone through again from here on. */ needs: (lo: readonly number[], hi: readonly number[], begins?: boolean) => void;
   /** The potential of this step, on all its squares; what isn't kept is nothing there. (Lies in the kernel till the caller's own mark.) */ hill: () => number;
   /** Which squares were read, by step, are kept from now on. */ keeps: () => void;
 };
-/** All of its potential is there, at every step. */
-export const allKept = ({ low, dim }: Run): boolean => low.every(({ kept }) => kept !== null && kept.at.length === dim[0] * dim[1] * dim[2]);
-/** `whole`: it is gone through again beside; else only what is kept of it can be read. `adds`: what is read now is kept beside what was, not in its place. */
-export function readsOf(room: Room, run: Run, whole: boolean, adds = false): Reads {
-  const again = whole && !allKept(run) ? falls(room, run.of, null, true) : null;
+/** Read by what is kept of it, as long as that is enough; then, or `whole` from the start, it is gone through again beside. `adds`: what is read now is kept beside what was, not in its place. */
+export function readsOf(room: Room, run: Run, whole = false, adds = false): Reads {
+  // (The block and the box go round: all of them is read, and they are gone through quickly.)
+  let again = whole || run.above === null ? falls(room, run.of, null) : null;
   let [at, now]: [number, Step | null] = [-1, null];
   const read: { lo: number[]; hi: number[]; at: Float32Array | null }[] = [];
   const [nx, ny, nz] = run.dim;
@@ -112,7 +113,7 @@ export function readsOf(room: Room, run: Run, whole: boolean, adds = false): Rea
   const save = (): void => {
     // (Only while it lies there.)
     const its = read[at];
-    if (its === undefined || now === null) return;
+    if (its === undefined || now === null || run.above === null) return;
     const { kept } = low();
     if (adds && kept !== null) Object.assign(its, { lo: its.lo.map((v, c) => Math.min(v, kept.lo[c])), hi: its.hi.map((v, c) => Math.max(v, kept.lo[c] + kept.n[c] - 1)) });
     const n = its.hi.map((v, c) => v - its.lo[c] + 1);
@@ -132,13 +133,17 @@ export function readsOf(room: Room, run: Run, whole: boolean, adds = false): Rea
       if (again !== null) now = again.next().value as Step;
       return low();
     },
-    needs: (lo, hi) => {
+    needs: (lo, hi, begins = false) => {
       const { dim, low: all } = run;
       // (Its mesh goes round in the transforms: what lies at one edge reads the other. Then all of that way.)
       const [a, b] = [lo.slice(), hi.slice()];
       for (let c = 0; c < 3; c += 1) if (a[c] < 0 || b[c] > dim[c] - 1) [a[c], b[c]] = [0, dim[c] - 1];
       const { kept } = all[at];
-      if (again === null && (kept === null || a.some((v, c) => v < kept.lo[c] || b[c] > kept.lo[c] + kept.n[c] - 1))) throw BEYOND;
+      if (again === null && (kept === null || a.some((v, c) => v < kept.lo[c] || b[c] > kept.lo[c] + kept.n[c] - 1))) {
+        if (!begins) throw BEYOND;
+        again = falls(room, run.of, null);
+        for (let s = 0; s <= at; s += 1) now = again.next().value as Step;
+      }
       const had = read[at];
       read[at] = { lo: a.map((v, c) => Math.min(v, had?.lo[c] ?? v)), hi: b.map((v, c) => Math.max(v, had?.hi[c] ?? v)), at: null };
     },
@@ -148,18 +153,16 @@ export function readsOf(room: Room, run: Run, whole: boolean, adds = false): Rea
       const to = room.take(nx * ny * nz * 4);
       if (kept === null) throw BEYOND;
       const f = new Float32Array(room.memory.buffer);
-      if (kept.at.length === nx * ny * nz) f.set(kept.at, to / 4);
-      else {
-        f.fill(0, to / 4, to / 4 + nx * ny * nz);
-        for (let z = 0, o = 0; z < kept.n[2]; z += 1) for (let y = 0; y < kept.n[1]; y += 1, o += kept.n[0]) f.set(kept.at.subarray(o, o + kept.n[0]), to / 4 + ((z + kept.lo[2]) * ny + y + kept.lo[1]) * nx + kept.lo[0]);
-      }
+      f.fill(0, to / 4, to / 4 + nx * ny * nz);
+      for (let z = 0, o = 0; z < kept.n[2]; z += 1) for (let y = 0; y < kept.n[1]; y += 1, o += kept.n[0]) f.set(kept.at.subarray(o, o + kept.n[0]), to / 4 + ((z + kept.lo[2]) * ny + y + kept.lo[1]) * nx + kept.lo[0]);
       return to;
     },
     keeps: () => {
-      if (again === null) return;
+      if (again === null || run.above === null) return;
       save();
       read.forEach((its, s) => {
-        if (its?.at != null) run.low[s].kept = { lo: its.lo as unknown as Dim, n: its.hi.map((v, c) => v - its.lo[c] + 1) as unknown as Dim, at: its.at };
+        // (Where matter from far and wide ends in one knot nearly all of it is read: that is not kept.)
+        if (its?.at != null) run.low[s].kept = its.at.length > KEEPS ? null : { lo: its.lo as unknown as Dim, n: its.hi.map((v, c) => v - its.lo[c] + 1) as unknown as Dim, at: its.at };
       });
     },
   };
@@ -185,13 +188,14 @@ const put = (room: Room, list: ArrayLike<number>): number => {
 /** The tables of a transform of `dim`, put into the kernel. */
 const turning = (room: Room, dim: Dim): number[] => dim.map((n) => put(room, tableOf(n)));
 
-/** The slope of a tile's potential, four numbers a square, made ready to be read smoothly (`ripple`): divided by what that reading takes away. */
-export function slopeOf(room: Room, { at, dim, cell }: Tile): Float32Array {
-  const mark = room.mark();
+/** The slope of a tile's potential, four numbers a square, made ready to be read smoothly (`ripple`): divided by what that reading takes away. It is four times as large as the tile and quickly made: so it is made in the kernel wherever it is read, lies there as long as that, and is kept nowhere. Where it lies. */
+export function slopeIn(room: Room, { at, dim, cell }: Tile): number {
   const n = dim[0] * dim[1] * dim[2];
-  const [re, im, br, bi] = [0, 1, 2, 3].map(() => room.take(n * 4));
-  const ar = room.take(n * 4);
-  const ai = room.take(n * 4);
+  // (It lies in the end where at first the waves do.)
+  const out = room.take(n * 16);
+  const [re, im] = [out, out + n * 4];
+  const mark = room.mark();
+  const [ar, ai, br, bi] = [0, 1, 2, 3].map(() => room.take(n * 4));
   const F = (): Float32Array => new Float32Array(room.memory.buffer);
   F().set(at, re / 4);
   F().fill(0, im / 4, im / 4 + n);
@@ -208,40 +212,30 @@ export function slopeOf(room: Room, { at, dim, cell }: Tile): Float32Array {
   }
   room.run.waves(ai, ar, ...dim, ...t);
   room.run.waves(bi, br, ...dim, ...t);
-  const out = new Float32Array(n * 4);
   const g = F();
-  for (let i = 0; i < n; i += 1) {
-    out[i * 4] = g[ar / 4 + i];
-    out[i * 4 + 1] = g[ai / 4 + i];
-    out[i * 4 + 2] = g[br / 4 + i];
+  for (let i = 0, o = out / 4; i < n; i += 1, o += 4) {
+    g[o] = g[ar / 4 + i];
+    g[o + 1] = g[ai / 4 + i];
+    g[o + 2] = g[br / 4 + i];
+    g[o + 3] = 0;
   }
   room.back(mark);
   return out;
 }
 
-/** A tile once its slope is made of it: what it is, without its numbers. */
-export type Bare = Omit<Tile, 'at'>;
-const bare = ({ dim, cell }: Tile): Bare => ({ dim, cell });
-/** The slope of the block's own ripples is four times as large as they are, and quickly made of them: with nothing to do it is let go (`rested`). */
-/** What all runs of a cycle share. */
-export type Law = { amp: number; /** The block's own ripples. */ first: Tile; tiles: { slope: Float32Array | null; tile: Bare }[]; kernel: Room; seed: (k: number) => number; /** The galaxy one steers at, whose dark halo pulls (`toward-pull.ts`); none: the web alone. */ pull?: Pull | null };
+/** What all runs of a cycle share. `tiles`: its ripples, the block's own first. */
+export type Law = { amp: number; tiles: Tile[]; kernel: Room; seed: (k: number) => number; /** The galaxy one steers at, whose dark halo pulls (`toward-pull.ts`); none: the web alone. */ pull?: Pull | null };
 export function lawOf(first: Float32Array, amp: number, seed: (k: number) => number, room: Room): Law {
   const half = (first.length / 2) | 0;
   const at = new Float32Array(first.length);
   // (The block's lattice begins at its back face, half the block before depth 0.)
   for (let i = 0; i < at.length; i += 1) at[i] = first[(i + half) % at.length];
-  const tile: Tile = { at, dim: [256, 128, 128], cell: 1 / 256 };
-  return { amp, first: tile, tiles: [{ tile: bare(tile), slope: null }], kernel: room, seed };
+  return { amp, tiles: [{ at, dim: [256, 128, 128], cell: 1 / 256 }], kernel: room, seed };
 }
-export function tileAt(law: Law, k: number): { slope: Float32Array; tile: Bare } {
-  while (law.tiles.length <= k) {
-    const tile = tileOf(law.tiles.length, law.seed(law.tiles.length));
-    law.tiles.push({ tile: bare(tile), slope: slopeOf(law.kernel, tile) });
-  }
-  const { slope, tile } = law.tiles[k];
-  return { tile, slope: slope ?? (law.tiles[k].slope = slopeOf(law.kernel, law.first)) };
+export function tileAt(law: Law, k: number): Tile {
+  while (law.tiles.length <= k) law.tiles.push(tileOf(law.tiles.length, law.seed(law.tiles.length)));
+  return law.tiles[k];
 }
-export const rested = (law: Law): void => void (law.tiles[0].slope = null);
 
 /** A row of one mesh read out of another: for each new square four old ones and their shares (a cubic through them). */
 function sharesOf(n: number, from: number, cell: number, old: number, oldFrom: number, oldCell: number, round: boolean): { which: Int32Array; w: Float32Array } {
@@ -293,8 +287,8 @@ function thickOf(f: Float32Array, at: number, cells: number): number {
 export type Falling = { law: Law; /** (The law's own may be another's by then.) */ pull: Pull | null; pulled: Pulled | null; above: Run | null; q: Int32Array; d: number; r: number; middle: V3; dim: Dim; sure: number; wide: number; gs: readonly number[] };
 /** What there is of it when a step is done, for whoever asks. */
 type Ends = { at: number; go: number; count: number };
-/** A run, step by step, in `room`: after each its potential and how matter moves lie there till the next (whatever is taken from the kernel meanwhile has to be given back first). `begun`: it goes on where that one ended. `whole`: the coarser run is gone through again beside it (`readsOf`). */
-export function* falls(room: Room, { law, pull, pulled, above, q, d, r, middle, dim, sure, wide: round, gs }: Falling, begun: Run | null, whole: boolean, /** Shown its dots at every step's middle, where the pushes are read. */ watch: ((dots: Float32Array, step: number) => void) | null = null, /** Told before its last step, and at the end, where its dots lie. */ ends: ((it: Ends, last: boolean) => void) | null = null): Generator<Step, void> {
+/** A run, step by step, in `room`: after each its potential and how matter moves lie there till the next (whatever is taken from the kernel meanwhile has to be given back first). `begun`: it goes on where that one ended. */
+export function* falls(room: Room, { law, pull, pulled, above, q, d, r, middle, dim, sure, wide: round, gs }: Falling, begun: Run | null, /** Shown its dots at every step's middle, where the pushes are read. */ watch: ((dots: Float32Array, step: number) => void) | null = null, /** Told before its last step, and at the end, where its dots lie. */ ends: ((it: Ends, last: boolean) => void) | null = null, /** How matter moves is wanted after each step too; else that has its room only within one. */ tells = false): Generator<Step, void> {
   const { run } = room;
   const parents = q.length / 3;
   const count = parents * r * r * r;
@@ -305,11 +299,11 @@ export function* falls(room: Room, { law, pull, pulled, above, q, d, r, middle, 
   F().fill(0, go / 4, go / 4 + count * 4);
   // The ripples: every tile a dot's own spacing can hold.
   if (begun === null) for (let k = 0; k === 0 || TILE.cell(k) > d * 0.72; k += 1) {
-    const { slope, tile } = tileAt(law, k);
+    const tile = tileAt(law, k);
     const m = room.mark();
+    const it = slopeIn(room, tile);
     const list = room.take(q.length * 4);
     new Int32Array(room.memory.buffer, list, q.length).set(q);
-    const it = put(room, slope);
     run.ripple(it, ...tile.dim, list, parents, r, d / tile.cell, (0.5 * d) / tile.cell, go, law.amp);
     room.back(m);
   }
@@ -324,12 +318,12 @@ export function* falls(room: Room, { law, pull, pulled, above, q, d, r, middle, 
       f[at / 4 + o + 3] = 0;
     }
   }
-  const coarser = above === null ? null : readsOf(room, above, whole);
+  const coarser = above === null ? null : readsOf(room, above);
   // (What was gone through before it began again.)
-  if (coarser !== null && whole && begun !== null) for (let s = 0; s < begun.steps; s += 1) coarser.step(s);
+  if (coarser !== null && begun !== null) for (let s = 0; s < begun.steps; s += 1) coarser.step(s);
   const t = turning(room, dim);
   const im = room.take(cells * 4);
-  const flow2 = room.take(cells * 16);
+  const told = tells && above !== null ? room.take(cells * 16) : 0;
   const mesh = room.take(32);
   const beyond = room.take(32);
   const hold = room.take(64 * 4);
@@ -354,10 +348,15 @@ export function* falls(room: Room, { law, pull, pulled, above, q, d, r, middle, 
     new Int32Array(room.memory.buffer, mesh, 4).set([...dim, above === null ? 1 : 0]);
     F().set([...from, 1 / cell], mesh / 4 + 4);
     const mass = (d / cell) * (d / cell) * (d / cell);
+    // (What it reads of the coarser run, before anything of this step is laid out.)
+    const shares = above === null || its === undefined ? [] : [0, 1, 2].map((c) => sharesOf(dim[c], from[c] + middle[c], cell, above.dim[c], its.from[c] + above.middle[c], its.cell, above.above === null));
+    if (above !== null && its !== undefined && coarser !== null && above.above !== null) {
+      const [lo, hi] = [shares.map(({ which }) => which.reduce((u, v) => Math.min(u, v), 1e9)), shares.map(({ which }) => which.reduce((u, v) => Math.max(u, v), 0))];
+      const own = reachOf(room, at, count, its.from.map((v, c) => v + above.middle[c] - middle[c]), its.cell, above.dim);
+      coarser.needs(own === null ? lo : lo.map((v, c) => Math.min(v, Math.floor(own[0][c]) - 3)), own === null ? hi : hi.map((v, c) => Math.max(v, Math.ceil(own[1][c]) + 3)), true);
+    }
     // (From here on only for this step.)
     const step = room.mark();
-    const push = room.take(cells * 16);
-    const wider = above === null ? 0 : room.take(above.dim[0] * above.dim[1] * above.dim[2] * 16);
     const re = room.take(cells * 4);
     run.laid(mesh, at, count, mass, re);
     if (FALL.tame > 0) run.tamed(re, cells, FALL.tame * Math.max(1, thickOf(F(), re, cells)));
@@ -373,14 +372,11 @@ export function* falls(room: Room, { law, pull, pulled, above, q, d, r, middle, 
     run.waves(im, re, ...dim, ...t);
     if (above !== null && its !== undefined && coarser !== null) {
       // The coarser web's push, read smoothly onto this mesh: depth, then height, then along.
-      const shares = [0, 1, 2].map((c) => sharesOf(dim[c], from[c] + middle[c], cell, above.dim[c], its.from[c] + above.middle[c], its.cell, above.above === null));
-      const [lo, hi] = [shares.map(({ which }) => which.reduce((u, v) => Math.min(u, v), 1e9)), shares.map(({ which }) => which.reduce((u, v) => Math.max(u, v), 0))];
-      coarser.needs(lo, hi);
-      reachOf(F(), at, count, its.from.map((v, c) => v + above.middle[c] - middle[c]), its.cell, above, coarser, 3);
       let [now, shape] = [coarser.hill(), [...above.dim]];
       new Int32Array(room.memory.buffer, beyond, 4).set([...above.dim, above.above === null ? 1 : 0]);
       F().set([...its.from.map((v, c) => v + above.middle[c] - middle[c]), 1 / its.cell], beyond / 4 + 4);
-      run.pushes(now, beyond, its.cell, wider);
+      // (Dots its own mesh doesn't hold are pushed by the coarser one now, while that lies there.)
+      run.pushedout(mesh, at, go, count, now, beyond, its.cell, keep, (1 - keep) / mid);
       for (const c of [2, 1, 0]) {
         const next = [...shape];
         next[c] = dim[c];
@@ -403,8 +399,13 @@ export function* falls(room: Room, { law, pull, pulled, above, q, d, r, middle, 
     }
     room.back(m);
     if (pulled !== null && pull !== null) weighIn(new Float32Array(room.memory.buffer), [re, im], dim, from, cell, middle, pull, pulled, above?.pulled ?? null, mid, s - 1);
-    run.pushes(re, mesh, cell, push);
-    run.pushed(mesh, at, go, count, push, above === null ? 0 : beyond, wider, keep, (1 - keep) / mid, mass, flow2);
+    const flow2 = told !== 0 ? told : room.take(cells * 16);
+    // (The block and the box hold all their dots, and those are many: there every square's push is worked out once.)
+    if (above === null) {
+      const push = room.take(cells * 16);
+      run.pushes(re, mesh, cell, push);
+      run.pushed(mesh, at, go, count, push, 0, 0, keep, (1 - keep) / mid, mass, flow2);
+    } else run.pushedin(mesh, at, go, count, re, cell, keep, (1 - keep) / mid, mass, flow2);
     if (FALL.stick > 0) {
       F().set(Float32Array.from({ length: 64 }, (_, i) => Math.exp((-FALL.stick * over * i) / 63)), hold / 4);
       run.meets(mesh, at, go, count, flow2, hold, FALL.from, FALL.full, Math.exp(-FALL.cool * over));
@@ -412,20 +413,28 @@ export function* falls(room: Room, { law, pull, pulled, above, q, d, r, middle, 
     run.drift(at, go, count, to - mid);
     if (s === gs.length - 2) ends?.({ at, go, count }, false);
     room.back(step);
-    yield { from, cell, hill: im, flow: above === null ? 0 : flow2 };
+    yield { from, cell, hill: im, flow: told };
   }
   coarser?.keeps();
   ends?.({ at, go, count }, true);
 }
-/** Which of the coarser run's squares its dots lie in, with so many beside them: told to who reads it. (Those outside its mesh read nothing.) */
-export function reachOf(f: Float32Array, at: number, count: number, from: readonly number[], cell: number, { dim, above }: Run, coarser: Reads, beside: number, stride = 4): void {
-  if (above === null) return coarser.needs([0, 0, 0], dim.map((n) => n - 1));
-  const [lo, hi] = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]];
+/** Between which of the coarser run's squares its dots lie (those outside its mesh read nothing: null, all of them). */
+function reachOf(room: Room, at: number, count: number, [X, Y, Z]: readonly number[], cell: number, [nx, ny, nz]: Dim): [number[], number[]] | null {
   const by = 1 / cell;
-  const [X, Y, Z] = from;
-  const [nx, ny, nz] = dim;
-  for (let i = at / 4, end = i + count * stride; i < end; i += stride) {
-    const [x, y, z] = [(f[i] - X) * by, (f[i + 1] - Y) * by, (f[i + 2] - Z) * by];
+  // (Most often none lies outside, and the kernel says how far they reach.)
+  const mark = room.mark();
+  const ends = room.take(32);
+  room.run.reach(at, count, ends);
+  const f = new Float32Array(room.memory.buffer);
+  const e = ends / 4;
+  const [a, b] = [[(f[e] - X) * by, (f[e + 1] - Y) * by, (f[e + 2] - Z) * by], [(f[e + 4] - X) * by, (f[e + 5] - Y) * by, (f[e + 6] - Z) * by]];
+  room.back(mark);
+  if (a.every((v) => v >= 0) && b[0] <= nx && b[1] <= ny && b[2] <= nz) return [a, b];
+  const [lo, hi] = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]];
+  for (let i = at / 4, end = i + count * 4; i < end; i += 4) {
+    const x = (f[i] - X) * by;
+    const y = (f[i + 1] - Y) * by;
+    const z = (f[i + 2] - Z) * by;
     if (x < 0 || y < 0 || z < 0 || x > nx || y > ny || z > nz) continue;
     if (x < lo[0]) lo[0] = x;
     if (x > hi[0]) hi[0] = x;
@@ -434,13 +443,16 @@ export function reachOf(f: Float32Array, at: number, count: number, from: readon
     if (z < lo[2]) lo[2] = z;
     if (z > hi[2]) hi[2] = z;
   }
-  if (lo[0] > hi[0]) return;
-  coarser.needs(lo.map((v) => Math.floor(v) - beside), hi.map((v) => Math.ceil(v) + beside));
+  return lo[0] > hi[0] ? null : [lo, hi];
 }
-/** What is kept of a run's potential when it is made, before anybody has read it: the middle of it, this share each way (a finer run most often lies there); of the block, which all read, everything. */
+/** (No list.) */
+const NONE = new Float32Array(0);
+/** A run as those read it that go through it again: without its dots, which are the most of it. (What is kept of its potential is the run's own, not a copy.) */
+export const bareOf = (run: Run): Run => (run.dots.length === 0 ? run : { ...run, dots: NONE, on: NONE, go: null, beside: null });
+/** What is kept of a run's potential when it is made, before anybody has read it: the middle of it, this share each way (a finer run most often lies there). */
 const MIDDLE = 0.5;
-function keptOf(room: Room, { hill }: Step, dim: Dim, all: boolean): Kept {
-  const n = dim.map((v) => (all ? v : v * MIDDLE)) as unknown as Dim;
+function keptOf(room: Room, { hill }: Step, dim: Dim): Kept {
+  const n = dim.map((v) => v * MIDDLE) as unknown as Dim;
   const lo = dim.map((v, c) => (v - n[c]) / 2) as unknown as Dim;
   const f = new Float32Array(room.memory.buffer);
   const at = new Float32Array(n[0] * n[1] * n[2]);
@@ -457,22 +469,20 @@ export function fall(law: Law, { q, d, r, middle, dim, sure, wide = W }: { q: In
   // (Told all its steps, or how far to go. It may go one step past now: what stands between the two is seen to move, `web-near.ts`.)
   const gs = typeof top === 'number' ? [...growths(top), ...(ahead > top ? [ahead] : [])] : top.slice();
   const past = ahead > 0 && ahead === gs[gs.length - 1];
-  const of: Falling = { law, pull: law.pull ?? null, pulled, above, q, d, r, middle, dim, sure, wide, gs };
+  const of: Falling = { law, pull: law.pull ?? null, pulled, above: above === null ? null : bareOf(above), q, d, r, middle, dim, sure, wide, gs };
   const count = (q.length / 3) * r * r * r;
-  return tried(room, (whole) => {
-    const mark = room.mark();
-    let here: Float32Array | null = begun === null ? null : begun.on;
-    let [on, moves]: [Float32Array, Float32Array | null] = [new Float32Array(0), null];
-    const low: Low[] = begun === null ? [] : begun.low.map((it) => ({ ...it }));
-    const ends = ({ at, go }: Ends, last: boolean): void => {
-      const f = new Float32Array(room.memory.buffer);
-      if (!last) here = past ? f.slice(at / 4, at / 4 + count * 4) : here;
-      else [on, moves] = [f.slice(at / 4, at / 4 + count * 4), past ? f.slice(go / 4, go / 4 + count * 4) : null];
-    };
-    for (const step of falls(room, of, begun, whole, watch, ends)) low.push({ from: step.from, cell: step.cell, kept: onward ? keptOf(room, step, dim, above === null) : null });
-    room.back(mark);
-    return { d, r, q, count, middle, dots: here ?? on, on, go: moves, steps: gs.length - 1, low, of, dim, sure, above: above === null ? null : true, beside: null, pulled, ms: performance.now() - t0 };
-  });
+  const mark = room.mark();
+  let here: Float32Array | null = begun === null ? null : begun.on;
+  let [on, moves]: [Float32Array, Float32Array | null] = [new Float32Array(0), null];
+  const low: Low[] = begun === null ? [] : begun.low.map((it) => ({ ...it }));
+  const ends = ({ at, go }: Ends, last: boolean): void => {
+    const f = new Float32Array(room.memory.buffer);
+    if (!last) here = past ? f.slice(at / 4, at / 4 + count * 4) : here;
+    else [on, moves] = [f.slice(at / 4, at / 4 + count * 4), past ? f.slice(go / 4, go / 4 + count * 4) : null];
+  };
+  for (const step of falls(room, of, begun, watch, ends)) low.push({ from: step.from, cell: step.cell, kept: onward && above !== null ? keptOf(room, step, dim) : null });
+  room.back(mark);
+  return { d, r, q, count, middle, dots: here ?? on, on, go: moves, steps: gs.length - 1, low, of, dim, sure, above: above === null ? null : true, beside: null, pulled, ms: performance.now() - t0 };
 }
 
 /** The whole block, coarse: `n` dots along it. */
@@ -492,8 +502,7 @@ export function boxLawOf(at0: Float32Array, n: number, wide: number, from: V3, a
   const by = from.map((v) => ((-Math.round(v / cell) % n) + n) % n);
   const at = new Float32Array(at0.length);
   for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, i += 1) at[i] = at0[(((z + by[2]) % n) * n + ((y + by[1]) % n)) * n + ((x + by[0]) % n)];
-  const tile: Tile = { at, dim: [n, n, n], cell };
-  return { amp, first: tile, tiles: [{ tile: bare(tile), slope: null }], kernel: room, seed };
+  return { amp, tiles: [{ at, dim: [n, n, n], cell }], kernel: room, seed };
 }
 /** The whole box, coarse: `n` dots along it, a cube `wide` across that goes round. `from`: where it begins (whole parents). */
 export function boxRun(law: Law, top: number | readonly number[], n: number, wide: number, from: V3, ahead = 0): Run {
@@ -506,7 +515,11 @@ export function boxRun(law: Law, top: number | readonly number[], n: number, wid
     q[i + 1] = first[1] + y;
     q[i + 2] = first[2] + z;
   }
-  return fall(law, { q, d, r: 2, middle: from.map((v) => v + wide / 2) as unknown as V3, dim: [n, n, n], sure: 0, wide }, null, top, false, ahead);
+  // (Nobody asks where its dots end, only its leaves are woven, and those go through it: so it is told, and not run here.)
+  const middle = from.map((v) => v + wide / 2) as unknown as V3;
+  const dim: Dim = [n, n, n];
+  const gs = typeof top === 'number' ? [...growths(top), ...(ahead > top ? [ahead] : [])] : top.slice();
+  return { d, r: 2, q, count: (q.length / 3) * 8, middle, dots: NONE, on: NONE, go: null, steps: gs.length - 1, low: gs.slice(1).map(() => ({ from: middle.map((v) => -v) as unknown as V3, cell: wide / n, kept: null })), of: { law, pull: null, pulled: null, above: null, q, d, r: 2, middle, dim, sure: 0, wide, gs }, dim, sure: 0, above: null, beside: null, pulled: null, ms: 0 };
 }
 const BLOCK = [W, H, D];
 /** The dots of a run that end within `ball` of a place, and those beside them, as the parents of a finer run (whole numbers on the run's own lattice of dots; unrolled about the place). */
@@ -584,4 +597,4 @@ export function nearer(law: Law, above: Run, place: V3, ball: number, top: numbe
   return fall(law, { q, d: above.d / r, r, middle: place, dim, sure }, above, top, onward, ahead, null, pulledIn(law.pull ?? null, above.pulled ?? null, place, ball, ridden));
 }
 /** The same run a step further, `gs`: all its steps with the new last one. Its dots go on as they were going: so where one piece ends the next begins, to the last digit. */
-export const further = (law: Law, run: Run, above: Run | null, gs: readonly number[], onward = true, wide = W): Run => fall(law, { q: run.q, d: run.d, r: run.r, middle: run.middle, dim: run.dim, sure: run.sure, wide }, above, gs, onward, gs[gs.length - 1], run, run.pulled ?? null);
+export const further = (law: Law, run: Run, above: Run | null, gs: readonly number[], onward = true): Run => fall(law, { q: run.q, d: run.d, r: run.r, middle: run.middle, dim: run.dim, sure: run.sure }, above, gs, onward, gs[gs.length - 1], run, run.pulled ?? null);

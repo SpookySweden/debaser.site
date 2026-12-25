@@ -1,5 +1,5 @@
 import { dye, type Palette } from '../engine';
-import { newCaster } from './web-cast';
+import { newCaster, type Caster } from './web-cast';
 import { gasInto, hazeOver, hazeSeen, risen, type HaloEye } from './toward-draw';
 import { edgeOf, HALO, haloOf, wideOf as haloWide, type Galaxy, type Halo } from './toward-halo';
 import { HAZE, hazeOf, matterOf, type Haze } from './toward-haze';
@@ -7,9 +7,10 @@ import { EVEN, MAP_WIDE, pullOf } from './toward-pull';
 import type { UnderCloth } from './under-hairs';
 import { wideOf } from './web-hairs';
 import { leavesOf, rankOf, type Leaf } from './web-leaves';
+import { together } from './web-loom';
 import { thinnest } from './web-still';
-import { goneAt, halfOf, holdLeaf, holdNone, join, slicesOf, THROW, throwWoven, type Held } from './web-throw';
-import { gather, newWeaveRoom, partsOf, threadRoom, type Ground, type Woven } from './web-weave';
+import { goneAt, halfOf, holdLeaf, holdNone, join, letGo, slicesOf, THROW, throwWoven, type Held } from './web-throw';
+import { gathered, partsOf, threadRoom, type Ground, type Woven } from './web-weave';
 import { nearer, type Run } from './web-zoom';
 
 /**
@@ -36,10 +37,17 @@ const BALL = 0.6;
 const aloneAt = (wide: number, { off, w }: TowardAsked): boolean => wide * (wide < STATIONS.turned.from ? STATIONS.turned.wider : STATIONS.wider) * 1.1 + (2 * Math.abs(off[0]) * wide) / w < 2 * BALL * wideOf(5) * MAP_WIDE.ly;
 export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked) => TowardStep {
   let work: Work | null = null;
+  /** One for the whole row: each picture begins in it as in a new one. */
+  let caster: Caster | null = null;
+  const free = (): void => {
+    if (work !== null) letGo(threadRoom(), [work.held[4], work.held[5]], () => true);
+  };
   const step = (asked: TowardAsked): Omit<TowardStep, 'key' | 'ms'> => {
     MAP_WIDE.ly = asked.ly;
     if (work === null || work.key !== asked.key) {
-      const room = newWeaveRoom(64);
+      // (Whatever another way left lies there no more; and all of it is made and thrown in the thread's one kernel.)
+      const room = threadRoom();
+      free();
       work = { key: asked.key, near: null, ground: null, coarser: null, leaves: [], phase: 1, dealt: 0, many: { 4: 0, 5: 0 }, held: { 4: holdNone(wideOf(4), room), 5: holdNone(wideOf(5), room) }, joined: false, evens: 1, woven: [], halo: null, haze: null, made: new Set(), told: false };
     }
     const its = work;
@@ -82,13 +90,18 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const quick = its.phase === 1;
     const wanted = (k: 4 | 5): boolean => its.leaves.some((it) => it.k === k && (!quick || it.first));
     const weave = (k: 4 | 5): Omit<TowardStep, 'key' | 'ms'> => {
-      const at = its.leaves.findIndex((it) => it.k === k && (!quick || it.first));
-      const [next] = its.leaves.splice(at, 1);
+      const mine = its.leaves.filter((it) => it.k === k && (!quick || it.first));
+      const next = mine.slice(0, together(mine.map(({ leaf }) => leaf)));
+      its.leaves = its.leaves.filter((it) => !next.includes(it));
       const room = threadRoom();
       const ground = its.ground as NonNullable<Work['ground']>;
-      const woven = partsOf(room, gather(room, k === 5 ? ground.fine : (ground.coarse as Ground), next.leaf), its.many[k], true);
-      holdLeaf(its.held[k], woven);
-      if (k === 5) its.woven.push({ kept: woven.kept, step: woven.step, stands: woven.stands, wide: woven.wide });
+      const come: Woven[] = [];
+      gathered(room, k === 5 ? ground.fine : (ground.coarse as Ground), next.map(({ leaf }) => leaf), (sheet) => void come.push(partsOf(room, sheet, its.many[k], true)));
+      // (They stay in the same kernel: laid there when what they were made in has been given back.)
+      for (const woven of come) {
+        holdLeaf(its.held[k], woven);
+        if (k === 5) its.woven.push({ kept: woven.kept, step: woven.step, stands: woven.stands, wide: woven.wide });
+      }
       if (!wanted(k)) its.held[k].stage[2] = quick ? 0 : k === 5 ? 2 : 1;
       return going;
     };
@@ -195,7 +208,8 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     if (eases < 1) for (let i = 0; i < glow.lit.length; i += 1) glow.lit[i] *= eases;
     // THE INK, once and here: the page only carries it. (Painted twice: the first time says how warm all of it is, which the second goes by.)
     const px = new Uint32Array(w1 * h1).fill(ground);
-    const caster = newCaster();
+    caster ??= newCaster();
+    caster.anew?.();
     const look = { about: [0, 0, 0], open: 1, near: 0, clear: 1, haze: 1, from: 1, cap: 8, cut: null } as const;
     const rests = [{ lit, far, w: w1, h: h1, much: 1, by: [0, 0, 1, 1, 0, -w1 / 2, 0, 1, -h1 / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true, least: thinnest(lit) }];
     for (let turn = 0; turn < 2; turn += 1) caster.paint(px, w1, h1, 0, { at: [0, 0, 0], right: [1, 0, 0], down: [0, 1, 0], ahead: [0, 0, 1], lens }, look, { light: 1 }, palette, ground, minute, 0, Object.assign([], { depth: inkDepth(wide), rests }), null);
@@ -209,7 +223,11 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const t0 = performance.now();
     const got = step(asked);
     // (The whole row is there: nothing of what it was made of is asked for again.)
-    if (got.done) MADE_OF.now = work = null;
+    if (got.done) {
+      free();
+      MADE_OF.now = work = null;
+      caster = null;
+    }
     return { ...got, key: asked.key, ms: performance.now() - t0 };
   };
 }
