@@ -9,7 +9,7 @@ function bundle({ name = 'ROUND', from = null, plants = [] } = {}) {
     plants.forEach(([f, a, b], k) => { if (!file.endsWith(f)) return; if (text.split(a).length !== 2) throw new Error(`not once in ${f}: ${a}`); text = text.replace(a, () => b); used.add(k); });
     const js = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, removeComments: true } }).outputText.replace(/require\("([^"]+)"\)/g, (_, s) => `require(${add(path.posix.join(path.posix.dirname(file), `${s}.ts`))})`);
     out[id] = `function (module, exports, require) {\n${js}\n}`; return id; };
-  const main = ['squares', 'bed', 'finer', 'words', 'round', 'near-words', 'near', 'call-up', 'far', 'shade-words', 'shade'].map((n) => `${T}/round/${n}.ts`).filter((f) => there(f, from)).map(add);
+  const main = ['squares', 'bed', 'finer', 'words', 'round', 'near-words', 'near', 'call-up', 'far', 'shade-words', 'shade', 'air-lit'].map((n) => `${T}/round/${n}.ts`).filter((f) => there(f, from)).map(add);
   if (used.size !== plants.length) throw new Error('a plant found no file');
   const code = `const ${name} = (() => { const M = {}, F = [${out.join(',\n')}]; const require = (id) => { if (!M[id]) { M[id] = { exports: {} }; F[id](M[id], M[id].exports, require); } return M[id].exports; }; return Object.assign({}, ${main.map((k) => `require(${k})`).join(', ')}); })();`; new Function(code); return code;
 }

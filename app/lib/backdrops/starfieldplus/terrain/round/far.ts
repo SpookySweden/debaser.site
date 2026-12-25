@@ -10,7 +10,8 @@
  *
  * While the sun stands and nobody goes far it costs nothing. When it runs, some steps are made each picture, and the edge glides from the last told to the new.
  */
-import { CORE, EDGE, FACES, RADIUS, SIDE, dot, facePoint, nameOf, type Square, type Three } from './squares';
+import { Opening, squareAt } from './air-lit';
+import { CORE, EDGE, RADIUS, SIDE, dot, facePoint, type Square, type Three } from './squares';
 
 /** Samples along a net; metres from one to the next; the ladder's levels its heights are read from, the coarser ones first, for where the finest isn't there yet. */
 const N = 512, NETS = [{ step: 0.375, levels: [8, 9] }, { step: 1.5, levels: [6, 7, 8] }, { step: 12, levels: [5, 6] }, { step: 96, levels: [3, 4, 5] }] as const, STEPS = 7, FIRST = 0.8;
@@ -60,6 +61,8 @@ export class Far {
   private looked = 0; private eye: [number, number] = [0, 0];
   /** Where it stands now, and the landing made ready, if there is one (`Shade` says it). */
   frame: Frame | null = null; home: Frame | null = null;
+  /** How far the eye opens to the shade (`air-lit.ts`), and seconds since the last picture. */
+  readonly opening = new Opening(); dt = 1 / 60;
   constructor(readonly get: (l: number, f: number, i: number, j: number) => Square | null, readonly ask: (names: readonly string[]) => void) {}
   /** The frame for an eye there; null: its land hasn't come yet and there was none before. */
   private stand(at: Three): Frame | null {
@@ -131,7 +134,7 @@ export class Far {
   prepare(gl: WebGL2RenderingContext, at: Three, light: Three, whole = false): void {
     this.light = [light[0], light[1], light[2]]; this.from = [at[0], at[1], at[2]]; this.told.passes = 0; this.told.squares = 0; if (gl.isContextLost()) return; const c = this.start(gl), g = this.stand(at); if (g === null) return;
     if (g !== this.frame) { this.frame = g; this.job = null; this.looked = 99; for (const n of this.nets) { n.heights = null; n.name = ''; } }
-    const x = dot(at, g.F[0]), y = dot(at, g.F[1]), sun: Three = [dot(light, g.F[0]), dot(light, g.F[1]), dot(light, g.F[2])]; if (sun[2] < -0.06) return;
+    const x = dot(at, g.F[0]), y = dot(at, g.F[1]), sun: Three = [dot(light, g.F[0]), dot(light, g.F[1]), dot(light, g.F[2])]; this.opening.step(this.get, at, light, this.dt); if (sun[2] < -0.06) return;
     // (`anew`: what is shown stands in another frame, or nothing is shown: all of it is told. A finer net whose land hasn't come is left out until it has.)
     this.since += 1; const moved: number[] = [], anew = this.now === null || this.now[0].frame !== g; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, g, k, x, y)) moved.push(k); }
     let first = NETS.length; while (first > 0 && this.nets[first - 1].heights !== null) first -= 1; if (first === NETS.length) return;
@@ -150,8 +153,9 @@ export class Far {
     const A = this.now[0].frame, B = was[0].frame; for (let i = 0; i < 3; i += 1) { for (let j = 0; j < 3; j += 1) this.rows[i * 4 + j] = A === B ? Number(i === j) : dot(B.F[i], A.F[j]); this.rows[i * 4 + 3] = A === B ? 0 : dot(B.F[i], A.F[2]) * (RADIUS + A.base) - (i === 2 ? RADIUS + B.base : 0); }
     return { texture: this.card.out, nets: this.out, glide: this.glide, frame: A, was: this.rows };
   }
-  /** All that `FAR_WORDS` asks, for a program in use. `into`: from the ball's ways into the program's own (null: they are the ball's); `disc`: half the sun's width as a slope. False: nothing is known yet, and it says so. */
-  put(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, into: ((v: Three) => Three) | null, disc: number, unit: number): boolean {
+  /** All that `FAR_WORDS` asks, for a program in use. `into`: from the ball's ways into the program's own (null: they are the ball's); `disc`: half the sun's width as a slope; `strength`: how much of all this there is. False: nothing is known yet, and it says so. */
+  put(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, into: ((v: Three) => Three) | null, disc: number, unit: number, strength: number): boolean {
+    gl.uniform1f(at.uOpens, 1 + (this.opening.now - 1) * strength);
     const t = this.tell(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t?.texture ?? null); gl.activeTexture(gl.TEXTURE0); if (t === null) { gl.uniform4f(at.uFarHow, 0, 0, 1, 0); return false; }
     const { F, base } = t.frame, s = F.map((v) => dot(this.light, v)), l = Math.max(1e-3, Math.hypot(s[0], s[1])), tan = s[2] / l; F.forEach((v, k) => { const a = into === null ? v : into(v), n = (['uGx', 'uGy', 'uGz'] as const)[k]; if (at[n]) gl.uniform4f(at[n] as WebGLUniformLocation, a[0], a[1], a[2], dot(this.from, v) - (k === 2 ? RADIUS + base : 0)); });
     gl.uniform4fv(at.uFarNets, t.nets); gl.uniform4fv(at.uFarWas, t.was); gl.uniform4f(at.uFarHow, 0, 0, t.glide, disc * (1 + tan * tan)); gl.uniform3f(at.uFarSun, s[0] / l, s[1] / l, tan); return true;
@@ -159,8 +163,6 @@ export class Far {
 }
 /** Where a net lies whose land hasn't come: nobody asks there. */
 const NOWHERE = 1e9;
-/** The ladder's square of a level that a place lies in (`p`: any length). */
-function squareAt(l: number, p: Three): { f: number; i: number; j: number; name: string } { let f = 0, top = -1e99; FACES.forEach((F, k) => { const d = dot(p, F); if (d > top) { top = d; f = k; } }); const F = FACES[f], t = 4 ** l, on = (o: number): number => Math.min(t - 1, Math.max(0, Math.floor((((p[0] * F[o] + p[1] * F[o + 1] + p[2] * F[o + 2]) / top + 1) / 2) * t))), i = on(3), j = on(6); return { f, i, j, name: nameOf(l, f, i, j) }; }
 /**
  * How much of the sun stands over the land, for whoever stands at `w` (metres in the frame, its height told from the base; `inLand` gives it).
  * uFar: the edges; uFarNets: their middles and layers, the last told and the new; uFarHow: z how far the new has come in, w the sun's half width over how high it stands; uFarSun: toward the sun, one metre along the ground and what a ray rises on it. uFarWas: from the new one's frame into the last one's. uGx, uGy, uGz: from the eye into the new one's.

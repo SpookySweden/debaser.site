@@ -4,8 +4,8 @@
 import { FAR_WORDS } from './far';
 import { ROOF_WORDS } from './roof';
 
-export const SHADE_WORDS = `precision highp sampler2DArrayShadow; uniform sampler2DArrayShadow uShadeN, uShadeM; uniform highp sampler2DArray uShadeNz, uShadeMz; uniform vec4 uShadeOn, uSq[12], uSqLayer, uSqWide, uSqDeep, uFx, uFy, uFz; uniform vec2 uSqGlide; uniform vec3 uBack;
-/* uShadeOn: how much of all this there is (from high up: none), whether the sun is up, its half width as a slope. uSq: four squares (near: the last, the new; middle: the same), three rows each: from a place to its sample and depth. uBack: what the lit ground throws back. */
+export const SHADE_WORDS = `precision highp sampler2DArrayShadow; uniform sampler2DArrayShadow uShadeN, uShadeM; uniform highp sampler2DArray uShadeNz, uShadeMz; uniform vec4 uShadeOn, uSq[12], uSqLayer, uSqWide, uSqDeep, uFx, uFy, uFz; uniform vec2 uSqGlide; uniform vec3 uBack; uniform float uOpens;
+/* uShadeOn: how much of all this there is (from high up: none), whether the sun is up, its half width as a slope. uSq: four squares (near: the last, the new; middle: the same), three rows each: from a place to its sample and depth. uBack: what the lit ground throws back. uOpens: how far the eye has opened to the shade (air-lit.ts): the sky's light is taken times this. */
 ${FAR_WORDS}${ROOF_WORDS}
 vec3 inFrame(vec3 r) { return vec3(dot(uFx.xyz, r) + uFx.w, dot(uFy.xyz, r) + uFy.w, dot(uFz.xyz, r) + uFz.w); }
 vec3 inSquare(int k, vec3 r) { k *= 3; return vec3(dot(uSq[k].xyz, r) + uSq[k].w, dot(uSq[k + 1].xyz, r) + uSq[k + 1].w, min(1.0, dot(uSq[k + 2].xyz, r) + uSq[k + 2].w)); } /* (What lies farther from the sun than the square is deep still lies in what is thrown there, and in nothing else: not every card holds the depth to its end by itself.) */
@@ -27,6 +27,6 @@ float sunOn(vec3 r, vec3 near_, vec3 mid_) {
 /* What of the sky is left a place past the leaves over it and the land about it (asked after sunOn, which finds the second). */
 float skyAt(vec3 r) { return roofOver(inFrame(r)).x * farOpen; }
 /* The light of the sky for a face turned so far up (1 up, -1 down) that sees so much of it past what stands about; where it sees none, the lit ground's own. */
-vec3 domeOver(vec3 sky, float up, float open, vec3 back) { float e = open * (0.5 + 0.5 * up); return sky * e + back * (1.0 - e); }
+vec3 domeOver(vec3 sky, float up, float open, vec3 back) { float e = open * (0.5 + 0.5 * up); return sky * uOpens * e + back * (1.0 - e); }
 vec3 domeOn(vec3 sky, float up, float open) { return domeOver(sky, up, open, uBack); }
 `;

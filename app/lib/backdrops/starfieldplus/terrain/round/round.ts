@@ -187,7 +187,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
 
   /** One picture's work before it is drawn: `dt` seconds since the last. Its canvas or frame is bound again after. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, dt: number, into: WebGLFramebuffer | null = null, most = this.knobs.skins): void {
-    this.start(gl); if (this.near !== null) this.near.far = this.far; if (gl.isContextLost()) return;
+    this.start(gl); this.far.dt = dt; if (this.near !== null) this.near.far = this.far; if (gl.isContextLost()) return;
     this.frame += 1; this.told.made = this.told.corners = 0;
     // THE BUDGET IS NEVER PASSED: where there is too much land in sight, first flat nodes may do with fewer corners, then all steps grow a little wider; and both go back when they may.
     // They go back only as far as still fits, tried now and then: else a full picture would swing to and fro with the eye still.
