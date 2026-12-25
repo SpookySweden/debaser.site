@@ -218,7 +218,7 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
   }
 }
 const DIM_HEART = 10;
-/** ...and its crowd: so many suns for good, thickest at the middle (they carry a heart's light; the glow between them is only what is too small to tell apart). In the galaxy's one, five numbers each. */
+/** ...and its crowd: so many suns for good, thickest at the middle (they carry a heart's light; the glow between them is only what is too small to tell apart). In the galaxy's one, five numbers each: where, how bright, which of its inks. */
 const CROWD = 7000;
 /** ...and so many more an old galaxy's has, over a wider ball: what there is less of as even light. */
 const WIDER = 2500;
