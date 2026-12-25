@@ -17,6 +17,8 @@ export type Things = { at: Three; parts: Part[]; body: ArrayBuffer; water?: { bo
 const RUNG = { ball: 9, stones: 260_000, full: 9, last: 150, blades: 0.62, leaf: 6 };
 export const NEAR_BUDGET = { faces: 1_600_000, shade: 500_000 };
 const WIDE = 18, DEEP = 170;
+/** The land lies this much deeper in the sun's square than it does. */
+const AWAY = 0.09;
 const NAMES = { stone: 'stones', pebble: 'pebbles', blade: 'blades', wood: 'wood', leaf: 'leaves' } as const;
 /** How many of a tuft's blades are drawn, by how near its square is. */
 const bladesOf = (band: number, fine: number): number => Math.min(1, (band === 0 ? 1 : band === 1 ? 0.62 : 0.4) * RUNG.blades * Math.min(1.6, fine));
@@ -39,8 +41,9 @@ export class Near {
   /** ...and how much of that just now (it comes back a hundredth a picture; a bench may set it outright). */
   fine = 0.8;
   private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; leaves: WebGLVertexArrayObject; face: WebGLVertexArrayObject; faces: WebGLBuffer | null } | null = null;
-  /** Where the land's heights come from, for its shade (`round.ts` hands it over). */
+  /** Where the land's heights come from, for its shade; and what draws the land into a square of the sun's (`round.ts` hands both over). */
   land: Source | null = null;
+  cast: ((way: Way) => number) | null = null;
   /** All that takes the sun and the sky from a place (`shade.ts`). */
   shade: Shade | null = null;
   /** The sun, and the square of its that is being drawn: its middle and three ways, in the place's own frame. */
@@ -200,13 +203,15 @@ export class Near {
     const floor = Math.max(this.parts[0]?.lo ?? 0, this.things.water?.level !== undefined ? Math.min(E[2] - 1, this.things.water.level) : E[2] - 40); S.one = 0; if (!this.shadows || this.land === null) { if (this.shade !== null) this.shade.on = false; return true; }
     const land = this.land; this.shade ??= new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names)); this.shade.on = true; const px_ = px;
     this.shade.prepare(gl, eye, E, A, floor, to, (way) => { this.aim(way); const near = this.throwers(E, px_); s.sun.middle = way.middle; s.sun.su = way.su; s.sun.sv = way.sv; s.sun.to = way.to; s.sun.wide = way.wide; s.sun.deep = way.deep; return this.call.list(s, g, near.all, near.n, true); },
-      (list, way, size, middle) => { const was = this.told.shade; this.aim(way); this.go(gl, eye, look, way, list, size, middle ? FEW : 0); return this.told.shade - was; });
+      (list, way, size, middle) => { const was = this.told.shade; this.aim(way); this.go(gl, eye, look, way, list, size, middle ? FEW : 0); return this.told.shade - was; }, this.cast);
     S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl]; S.one = 0; this.told.drewShade = this.shade.told.near || this.shade.told.middle;
     return true;
   }
   /** What the lit ground and the leaves about a place throw back, where no sky reaches: the meadow's own ink in the light there is. */
   private readonly thrown: Three = [0, 0, 0];
   back(look: Look): Three { const g = look.grown, up = Math.max(0, this.sun.to[2]); for (let c = 0; c < 3; c += 1) this.thrown[c] = (g[c] * 0.7 + g[3 + c] * 0.3) * (look.skyInk[c] * 0.6 + look.sunInk[c] * 0.67 * up) * 1.4; return this.thrown; }
+  /** For the land's program: a square of the sun's, from a place told from the eye in the ball's ways. */
+  square(gl: WebGL2RenderingContext, at: Program['at'], way: Way): void { const d = [0, 1, 2].map((k) => way.middle[k] - this.eyeHere[k]), put = (n: string, v: Three, s: number, more: number): void => { const o = this.outOf(v); gl.uniform4f(at[n], o[0] * s, o[1] * s, o[2] * s, more - dot(v, d) * s); }; put('uSqU', way.su, 1 / way.wide, 0); put('uSqV', way.sv, 1 / way.wide, 0); put('uSqW', way.to, -1 / way.deep, AWAY / way.deep); }
   /** After the land, into the same picture and depth. */
   draw(gl: WebGL2RenderingContext, eye: Eye, look: Look): void {
     if (this.card === null || this.lots.n === 0) return; this.call.list(this.sight, this.rung, this.lots.all, this.lots.n, false);

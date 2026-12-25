@@ -27,11 +27,11 @@ const wayOf = (to: Three): Pick<Way, 'su' | 'sv' | 'to'> => { const h = Math.hyp
 /** One reach: two layers shown and one that is being made. */
 class Reach {
   now: { way: Way; layer: number } | null = null; was: { way: Way; layer: number } | null = null; glide = 1; private took = 1; private since = 0;
-  job: { way: Way; layer: number; left: Uint32Array; at: Uint32Array; begun: boolean } | null = null;
+  job: { way: Way; layer: number; left: Uint32Array; at: Uint32Array; begun: boolean; /** The land is still to be drawn into it. */ land: boolean } | null = null;
   list: WebGLBuffer | null = null;
   constructor(readonly size: number) {}
   lost(): void { this.now = this.was = null; this.job = null; this.glide = 1; this.list = null; }
-  begin(way: Way, call: Pick<CallUp, 'start' | 'many'>): void { this.job = { way, layer: [0, 1, 2].find((l) => l !== this.now?.layer && l !== this.was?.layer) ?? 0, left: call.many.slice(), at: call.start.slice(), begun: false }; }
+  begin(way: Way, call: Pick<CallUp, 'start' | 'many'>, land = false): void { this.job = { way, layer: [0, 1, 2].find((l) => l !== this.now?.layer && l !== this.was?.layer) ?? 0, left: call.many.slice(), at: call.start.slice(), begun: false, land }; }
   /** What was being made is whole. `at once`: nothing of the last is shown any more. */
   done(once: boolean): void { const j = this.job; if (j === null) return; this.was = this.now; this.now = { way: j.way, layer: j.layer }; this.glide = once || this.was === null ? 1 : 0; this.took = Math.max(2, Math.min(40, this.since)); this.since = 0; this.job = null; }
   tick(): void { this.since += 1; if (this.glide < 1) this.glide = Math.min(1, this.glide + 1 / this.took); }
@@ -59,6 +59,9 @@ export class Shade {
   }
   lost(): void { this.card = null; this.near.lost(); this.middle.lost(); this.far.lost(); this.roof.lost(); }
   /** Somebody dug, heaped or felled there. */
+  /** The land close by lies still again. */
+  landed(): void { this.stale = true; }
+  private stale = false;
   change(x: number, y: number, r: number): void { this.changed = true; this.roof.change(x, y, r); }
 
   private start(gl: WebGL2RenderingContext): ShadeCard {
@@ -88,9 +91,9 @@ export class Shade {
   private readonly slice: Drawn = { start: new Uint32Array(SLOTS), many: new Uint32Array(SLOTS), buffer: null };
 
   /** So much of what is being made, into its layer. True: it is whole. */
-  private go(c: ShadeCard, r: Reach, which: 0 | 1, draw: Draw, most: number): boolean {
+  private go(c: ShadeCard, r: Reach, which: 0 | 1, draw: Draw, most: number, cast: ((way: Way) => number) | null = null): boolean {
     const { gl } = c, j = r.job as NonNullable<Reach['job']>; gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, c.shade[which], 0, j.layer); gl.viewport(0, 0, r.size, r.size); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-    if (!j.begun) { gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); j.begun = true; } let left = most; const s = this.slice; s.buffer = r.list; s.many.fill(0); let whole = true;
+    if (!j.begun) { gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); j.begun = true; } let left = most; if (j.land && cast !== null) { j.land = false; const n = cast(j.way); this.told.faces += n; left -= n; if (left <= 0) return false; gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); } const s = this.slice; s.buffer = r.list; s.many.fill(0); let whole = true;
     // (A thing of any kind is some two to eighty faces; so many of each a time.)
     for (let g = 0; g < SLOTS && left > 0; g += 1) { if (j.left[g] === 0) continue; const each = g < 3 ? 80 >> (g * 2 - (g === 2 ? 2 : 0)) : g < 5 ? 2 : g < WOOD ? 6 : 2, n = Math.min(j.left[g], Math.max(64, Math.floor(left / each))); s.start[g] = j.at[g]; s.many[g] = n; j.at[g] += n; j.left[g] -= n; left -= n * each; }
     this.told.faces += draw(s, j.way, r.size, which === 1); for (let g = 0; g < SLOTS; g += 1) if (j.left[g] > 0) whole = false; return whole;
@@ -98,7 +101,7 @@ export class Shade {
   private keep(gl: WebGL2RenderingContext, r: Reach, ids: Uint32Array, n: number): void { gl.bindBuffer(gl.ARRAY_BUFFER, r.list); gl.bufferData(gl.ARRAY_BUFFER, ids, gl.STREAM_DRAW, 0, Math.max(1, n)); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
 
   /** One picture's share. `E`: the eye in the frame, over the sea as near.ts has it; `ahead`: where it looks; `floor`: the ground's height under it; `list`: makes the list of all that throws into the near square (`call`). */
-  prepare(gl: WebGL2RenderingContext, eye: Eye, E: Three, ahead: Three, floor: number, sun: Three, list: (way: Way) => number, draw: Draw): void {
+  prepare(gl: WebGL2RenderingContext, eye: Eye, E: Three, ahead: Three, floor: number, sun: Three, list: (way: Way) => number, draw: Draw, cast: ((way: Way) => number) | null): void {
     const c = this.start(gl), told = this.told; told.faces = 0; told.passes = 0; told.near = told.middle = false; const up = Math.max(1, E[2] - floor); this.sun = sun; this.eye = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), dot(eye.at, this.F[2]) - RADIUS];
     this.strength = this.on ? Math.min(1, Math.max(0, (1300 - up) / 700)) : 0; if (this.strength <= 0 || sun[2] < -0.02) { this.strength = this.on && up < 1300 ? this.strength : 0; if (this.on && up < 1300) this.roof.prepare(gl); return; }
     this.roof.prepare(gl); this.far.prepare(gl, this.eye[0], this.eye[1], sun, this.changed && this.far.tell() === null); told.passes = this.far.told.passes; for (const r of [this.near, this.middle]) r.tick();
@@ -108,8 +111,8 @@ export class Shade {
     // (What was dug or felled: both squares anew, all at once.)
     const once = this.changed || this.near.now === null; let left = once ? 1e9 : this.most;
     if (this.changed) this.near.job = this.middle.job = null; const nearWay = (): Way => ({ ...way, middle: snapped(feet, way, (2 * wide) / SIZE[0]), wide, deep: DEEP[0] * Math.max(1, step * 0.7) });
-    if (this.near.job === null && (once || !stands(this.near, wide, feet, wide * 0.16))) { const w = nearWay(), n = list(w); this.near.begin(w, this.call); this.keep(gl, this.near, this.call.ids, n); }
-    if (this.near.job !== null) { if (this.go(c, this.near, 0, draw, left)) this.near.done(once); told.near = true; left -= told.faces; }
+    if (this.near.job === null && (once || this.stale || !stands(this.near, wide, feet, wide * 0.16))) { const w = nearWay(), n = list(w); this.stale = false; this.near.begin(w, this.call, cast !== null && step < 5); this.keep(gl, this.near, this.call.ids, n); }
+    if (this.near.job !== null) { if (this.go(c, this.near, 0, draw, left, cast)) this.near.done(once); told.near = true; left -= told.faces; }
     const about: Three = [E[0], E[1], floor], reach = MIDDLE_REACH * Math.max(1, Math.min(2.4, up / 90)), all = this.changed || this.middle.now === null; if (this.middle.job === null && (all || (!told.near && !stands(this.middle, reach, about, reach * 0.12)))) { const w: Way = { ...way, middle: snapped(about, way, (2 * reach) / SIZE[1]), wide: reach, deep: DEEP[1] }; this.round(w); this.middle.begin(w, this.wide); this.keep(gl, this.middle, this.ids, this.wide.n); }
     if (this.middle.job !== null && (all || left > 2000)) { if (this.go(c, this.middle, 1, draw, all ? 1e9 : left)) this.middle.done(all); told.middle = true; }
     this.changed = false;

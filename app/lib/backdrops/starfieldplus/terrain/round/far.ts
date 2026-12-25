@@ -41,6 +41,8 @@ export class Far {
   /** What is being made: which sun, and the next step of it. */
   private job: { sun: Three; nets: { x: number; y: number }[]; step: number; layer: number } | null = null;
   private sun: Three = [0, 0, 0];
+  /** Which land lies under the nets is asked anew when one has gone some metres, and three times a second. */
+  private looked = 0; private eye: [number, number] = [0, 0];
   private readonly F: readonly [Three, Three, Three];
   /** `at`: the place the frame stands on; `base`: a height near the ground there, told from which all heights are small numbers. */
   constructor(readonly at: Three, readonly base: number, readonly get: (l: number, f: number, i: number, j: number) => Square | null, readonly ask: (names: readonly string[]) => void) {
@@ -104,7 +106,7 @@ export class Far {
   /** One picture's share. `x`, `y`: over what place the eye is, in the frame; `sun` there. `whole`: all of it now (the first time it is so by itself). */
   prepare(gl: WebGL2RenderingContext, x: number, y: number, sun: Three, whole = false): void {
     if (gl.isContextLost()) return; const c = this.start(gl); this.told.passes = 0; this.told.squares = 0; if (sun[2] < -0.06) { return; }
-    this.since += 1; const all = (STEPS + 2) * NETS.length; let moved = false; if (this.job === null) { for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y)) moved = true; if (this.nets.some((n) => n.heights === null)) return; }
+    this.since += 1; const all = (STEPS + 2) * NETS.length; let moved = false; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y)) moved = true; if (this.nets.some((n) => n.heights === null)) return; }
     if (this.job === null && (moved || this.now === null || dot(sun, this.sun) < 0.9999998)) { this.job = { sun: [...sun], nets: this.nets.map(({ x: a, y: b }) => ({ x: a, y: b })), step: 0, layer: [0, 1, 2].find((l) => l !== this.now?.layer && l !== this.was?.layer) ?? 0 }; }
     // (Three layers: the last told, the new, and the one being made, which nobody reads yet. A sun that runs is followed faster.)
     if (this.job !== null) { const fast = dot(sun, this.sun) < 0.99997 ? 3 : 1; let left = whole || this.now === null ? all : this.most * fast; while (left > 0 && this.job.step < all) { this.pass(c); left -= 1; } if (this.job.step >= all) { this.was = this.now; this.now = { nets: this.job.nets, layer: this.job.layer }; this.sun = this.job.sun; this.glide = this.was === null || whole ? 1 : 0; this.took = Math.max(1, Math.min(30, this.since)); this.since = 0; this.job = null; this.told.whole += 1; } }

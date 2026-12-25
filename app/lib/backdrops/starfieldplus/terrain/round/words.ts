@@ -146,15 +146,17 @@ void main() {
     if (much > 0.01) { vec2 k = grainAt(vUV.xy * ${SKIN}.0 - 1.5, cell, normalize(vSun.xy + 1e-5)); a.rgb *= clamp(1.0 + much * (0.42 * k.x + 0.85 * k.y), 0.45, 1.6); a.rgb = mix(a.rgb, a.rgb * vec3(1.16, 1.02, 0.80), clamp(much * green * k.x * 0.9, 0.0, 1.0)); } }
   float up = 1.0 / sqrt(1.0 + dot(g, g)), facing_ = (vSun.z - dot(g, vSun.xy)) * up, day = smoothstep(-0.03, 0.06, vSun.z);
   /* What stands on the land and the land itself take the sun from it (shade-words.ts); its skin's own shade is finer close by, but as old as the skin. */
-  vec3 sky = (0.55 + 0.45 * up) * uSkyInk; if (uShadeOn.x > 0.0) { vec3 out_ = normalize(uFz.xyz), w = inFrame(vR); float s = sunOn(vR, out_ * 0.02, out_ * 0.35); a.a = mix(a.a, min(s, mix(a.a, 1.0, vStale)), uShadeOn.x); vec2 over = roofOver(w); sky = mix(sky, domeOn(uSkyInk, up, over.x * exp(-0.9 * min(2.0, over.y)) ), uShadeOn.x * (1.0 - wetNow)); }
+  vec3 sky = (0.55 + 0.45 * up) * uSkyInk; if (uShadeOn.x > 0.0) { vec3 out_ = normalize(uFz.xyz), w = inFrame(vR); float own = mix(a.a, 1.0, vStale * uShadeOn.x); a.a = own > 0.004 && facing_ > 0.0 ? min(sunOn(vR, out_ * 0.02, out_ * 0.35), own) : 0.0; vec2 over = roofOver(w); sky = mix(sky, domeOn(uSkyInk, up, over.x * exp(-0.9 * min(2.0, over.y)) ), uShadeOn.x * (1.0 - wetNow)); }
   /* (Water gives the sky back, the more the flatter one looks at it.) */
   if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));
   vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);
   float across = 1.0 - vDown * vDown; oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), 1);
   ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
 }`;
+/** THE LAND INTO THE SUN'S SQUARE, as it is drawn close by (`shade.ts`): so a cut bank shades the stones at its foot. It lies `uAway` deeper than it is, for it mustn't shade itself: its skins and heights do that. */
+const castV = `${landV.slice(0, landV.indexOf('  vR = r; vec3 v = uLook * r;')).replace('uniform sampler2D uCorners;', 'uniform vec4 uSqU, uSqV, uSqW; uniform sampler2D uCorners;')}  gl_Position = vec4(dot(uSqU.xyz, r) + uSqU.w, dot(uSqV.xyz, r) + uSqV.w, dot(uSqW.xyz, r) + uSqW.w, 1); }`;
 /** THE LAST STEP: the land's own picture laid on what is there, by how much of a cell it covers (its colours hold that share already). While the eye is still no cell goes more than `uMost` toward what it is to be, so a ridge that rises by a cell comes softly. */
 const layF = `${HEAD}uniform sampler2D uNow, uWas; uniform float uMost; out vec4 oC;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0); if (uMost < 1.0) { vec4 b = texelFetch(uWas, p, 0); a = b + clamp(a - b, -uMost, uMost); } oC = a; }`;
-export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], land: [landV, landF(false)], count: [landV, landF(true)] } as const;
+export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], land: [landV, landF(false)], cast: [castV, `${HEAD}void main() { }`], count: [landV, landF(true)] } as const;
 export const CORNER_TEXELS = CORNERS * CORNERS * 2;

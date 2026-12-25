@@ -145,7 +145,7 @@ void main() { airTo(vR); vec4 aB = rowOf(int(vLeaf & 0xffffffu), 1); int h = int
   vN = normalize(vN + vec3(a - 0.5, b * 0.5, rnd(h, l, 6) - 0.3) * 0.7); float d = length(vR), o = vL.y, s = dot(vN, uSun), through = s * dot(vN, vR) > 0.0 ? 1.0 : 0.0, open = roofOver(inFrame(vR)).x;
   /* (Close by each kind has its own leaf, told from the world's own grass as the valley's leaves stand to its grass; far off they go over into the wood's ink, as the land has it from afar.) */
   const vec3 L0[4] = vec3[4](vec3(0.76, 0.68, 0.71), vec3(0.98, 0.78, 1.20), vec3(0.38, 0.45, 0.74), vec3(0.89, 0.63, 0.60)), L1[4] = vec3[4](vec3(1.11, 0.86, 0.92), vec3(1.38, 0.98, 1.66), vec3(0.64, 0.62, 0.95), vec3(1.29, 0.81, 0.81)); vec3 ink = uInk[5] * mix(L0[vKind], L1[vKind], o); ink = mix(ink, (vKind == 2 ? mix(uInk[14], uInk[13], 0.6) : uInk[13]) * (1.25 + 0.7 * o), smooth1((d - 80.0) / 420.0)) * (0.86 + 0.22 * vL.z); ink *= mix(vec3(1), vec3(1.25, 1.12, 0.55), through); /* (The sun on the side one sees, or through it, yellower.) */
-  oC = vec4(inked(ink * (1.0 + vTip * 0.06), sunOn(vR, uSun * 0.06, uSun * 1.2) * abs(s), 0.5 + 0.5 * abs(vN.z), open), 1); }`;
+  oC = vec4(inked(ink * (1.0 + vTip * 0.06), sunOn(vR, uSun * 0.06, uSun * 0.7) * abs(s), 0.5 + 0.5 * abs(vN.z), open), 1); }`;
 /** The running water's own face, over what lies under it: the bed bent a little by its waves and lost with depth, the blue last; its skin broken by how fast it runs; the sky in it, the more the flatter one looks. */
 const waterV = `${HEAD}${SEEN}
 layout(location = 0) in vec4 aW; layout(location = 1) in vec4 aX; layout(location = 2) in vec2 aE; /* x, y, z, along; across, fall, how deep, mud; and how far its true edge lies from here */

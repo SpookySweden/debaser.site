@@ -12,17 +12,17 @@ vec3 inSquare(int k, vec3 r) { k *= 3; return vec3(dot(uSq[k].xyz, r) + uSq[k].w
 /* CRISP WHERE IT TOUCHES, softer with distance from what throws it: four looks say how far off that stands, five more are spread as wide as the sun's disc is from there. */
 float nearSun(int k, vec3 p) {
   const float T = 1.0 / 2048.0; float layer = uSqLayer[k], off = 2.0 * uSqDeep[k], one = 0.5 / uSqWide[k]; vec4 z = vec4(texture(uShadeNz, vec3(p.xy + vec2(1.5, 3.5) * T, layer)).r, texture(uShadeNz, vec3(p.xy + vec2(-3.5, 1.5) * T, layer)).r, texture(uShadeNz, vec3(p.xy + vec2(-1.5, -3.5) * T, layer)).r, texture(uShadeNz, vec3(p.xy + vec2(3.5, -1.5) * T, layer)).r), in_ = step(z, vec4(p.z));
-  float n = dot(in_, vec4(1)), far = n > 0.0 ? (p.z - dot(z, in_) / n) * off : 0.0, wide = clamp(far * uShadeOn.z * one * 1.2, 0.6 * T, 14.0 * T);
+  float n = dot(in_, vec4(1)); if (n <= 0.0) return texture(uShadeN, vec4(p.xy, layer, p.z)); /* (Nothing stands over it: most of a meadow.) */ float far = (p.z - dot(z, in_) / n) * off, wide = clamp(far * uShadeOn.z * one * 1.2, 0.6 * T, 14.0 * T);
   return (texture(uShadeN, vec4(p.xy, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(0.38, 0.92) * wide, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(-0.92, 0.38) * wide, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(-0.38, -0.92) * wide, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(0.92, -0.38) * wide, layer, p.z))) * 0.2;
 }
 float midSun(int k, vec3 p) { const float T = 1.0 / 1024.0; float layer = uSqLayer[k]; return (texture(uShadeM, vec4(p.xy + vec2(0.3, 0.8) * T, layer, p.z)) + texture(uShadeM, vec4(p.xy + vec2(-0.8, 0.3) * T, layer, p.z)) + texture(uShadeM, vec4(p.xy + vec2(-0.3, -0.8) * T, layer, p.z)) + texture(uShadeM, vec4(p.xy + vec2(0.8, -0.3) * T, layer, p.z))) * 0.25; }
 float rim(vec3 p) { vec2 e = abs(p.xy - 0.5); return smoothstep(0.495, 0.43, max(e.x, e.y)); }
 /* How much of the sun's disc is seen from r: past what stands near, what stands round about, and the land. toward: r moved a little toward the sun, where a thing mustn't shade itself; toward far: for the middle, whose leaves are large. */
 float sunOn(vec3 r, vec3 near_, vec3 mid_) {
-  if (uShadeOn.x <= 0.0 || uShadeOn.y <= 0.0) return uShadeOn.x > 0.0 ? 0.0 : 1.0; float s = 1.0;
+  if (uShadeOn.x <= 0.0 || uShadeOn.y <= 0.0) return uShadeOn.x > 0.0 ? 0.0 : 1.0; float land = farLit(inFrame(r)), s = 1.0; if (land <= 0.0) return 1.0 - uShadeOn.x; /* (In a hill's shade nothing else is asked.) */
   vec3 p = inSquare(1, r + near_); float in_ = rim(p); if (in_ > 0.0) { s = nearSun(1, p); if (uSqGlide.x < 1.0) { vec3 q = inSquare(0, r + near_); float was = rim(q); s = mix(mix(s, nearSun(0, q), was), s, uSqGlide.x); } }
   if (in_ < 1.0) { vec3 m = inSquare(3, r + mid_); float e = rim(m), t = 1.0; if (e > 0.0) { t = midSun(3, m); if (uSqGlide.y < 1.0) t = mix(midSun(2, inSquare(2, r + mid_)), t, uSqGlide.y); t = mix(1.0, t, e); } s = mix(t, s, in_); }
-  if (s > 0.0) s *= farLit(inFrame(r)); return mix(1.0, s, uShadeOn.x);
+  return mix(1.0, s * land, uShadeOn.x);
 }
 /* The light of the sky for a face turned so far up (1 up, -1 down) that sees so much of it past what stands about; where it sees none, the lit ground's own. */
 vec3 domeOn(vec3 sky, float up, float open) { float e = open * (0.5 + 0.5 * up); return sky * e + uBack * (1.0 - e); }
