@@ -46,3 +46,7 @@ In motion the disc no longer turns into another one: the dark clouds come up in 
 3. **One step of a tenth of a second** is left between disc and clouds, where brown tips over to violet: the same colours on both sides of it.
 4. **The rose cloud of the fourth and fifth place** is two small torn pieces now; in the aim it is one great one that grows and closes round one. The new tearing takes too much off the lit ones: give them back their size, and leave a lit body between the tears.
 5. **Lit clouds near by** (young 0, roll 25) are round still, though torn at the rim.
+
+## 25 December, 16:04Z: one real fault, before anything else: out of a grown galaxy into black
+On the way out the whole picture fades to black within a second at some 50,000 light-years from the sun one came from, and stays black: as if one had left the galaxy, but no map comes. To see it: `node Temp/arms/film.cjs <folder> --age grown --rolls 23` on `claude/galaxy-judge-1225` (abfa3f2ad), from 16.4 s on. The same galaxy ridden by `judge.cjs` (34 rolls in, 34 out, 12 pictures each) comes out as it should, and so does the young film. So it hangs on how one rolled.
+**What is different, and my suspicion (read, not proved):** on the way in the wheel took up another sun than the one begun with (the distance to the first stands still at 2,000 to 3,000 light-years). `wayBack` in `posts.ts` then takes up the first one again and sets the zoom to what it had; if that is farther out than the galaxy's own end, the engine lets one leave. Look there first, with the switch off as well.
