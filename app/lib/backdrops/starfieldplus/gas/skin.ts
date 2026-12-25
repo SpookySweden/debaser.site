@@ -9,7 +9,7 @@ import type { GasAir } from './grow';
 
 export const WINDOW = 512;
 export const LEVELS = 10;
-type Level = { cells: Uint8Array; /** How high each square stands (`heightOf`). */ high: Uint8Array; /** The sun on each square (128: as on a level one), for which sun it was worked out, and how far that has come. */ lit: Uint8Array; sun: number; next: number; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; /** Where anything stands (`standing`), by tiles of `1 << tile` squares a side: each row's own, and all rows' with their neighbours'. */ tile: number; row: Uint8Array; stands: Uint8Array };
+type Level = { cells: Uint8Array; /** How high each square stands (`heightOf`). */ high: Uint8Array; /** The sun on each square (128: as on a level one), for which sun it was worked out, and how far that has come. */ lit: Uint8Array; sun: number; next: number; /** Which stretches of 32 squares of each row still want their light. */ dim: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; /** Where anything stands (`standing`), by tiles of `1 << tile` squares a side: each row's own, and all rows' with their neighbours'. */ tile: number; row: Uint8Array; stands: Uint8Array };
 export type Skin = { readonly air: GasAir; readonly curls: Curls; readonly levels: Level[]; /** The finest level that may be read, going over from one to the next evenly. */ fine: number };
 
 /** The whole ball with its curls, level 0 (a twentieth of a second's work: the helper does it). */
@@ -30,7 +30,7 @@ function highOf(cells: Uint8Array): Uint8Array {
   return high;
 }
 export function makeSkin(air: GasAir, curls: Curls, whole = wholeOf(air, curls)): Skin {
-  return { air, curls, levels: [{ cells: whole, high: highOf(whole), lit: new Uint8Array(0), sun: 0, next: WINDOW, x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true, tile: 0, row: new Uint8Array(0), stands: new Uint8Array(0) }], fine: 0 };
+  return { air, curls, levels: [{ cells: whole, high: highOf(whole), lit: new Uint8Array(0), sun: 0, next: WINDOW, dim: new Uint8Array(0), x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true, tile: 0, row: new Uint8Array(0), stands: new Uint8Array(0) }], fine: 0 };
 }
 
 /** Thunder towers stand on a loose lattice, one to so many of the map's squares: the same ones from above (here, from level `HEADS_FROM` up) and among them (`near.ts`). */
@@ -40,15 +40,19 @@ export const lot = (a: number, b: number, c: number): number => {
   x = Math.imul(x ^ (x >>> 13), 1274126177);
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 };
-const strengths = new WeakMap<GasAir, Map<number, number>>();
-/** How strong a tower stands at place (`i`, `j`) of the lattice (0: none, to 255): where the air is torn open and whirls with the ball (a belt), in clumps; none in calm zones. */
-function towerAt(air: GasAir, curls: Curls, i: number, j: number): number {
+/** What is known of each place of the lattice, one more than its strength (0: not asked yet); the camera's own longitude may be up to a turn and a half from the map's middle. */
+const strengths = new WeakMap<GasAir, Uint8Array>();
+const ACROSS = 3200, FIRST_I = 1600, FIRST_J = 8;
+function strengthsOf(air: GasAir): Uint8Array {
   let known = strengths.get(air);
-  if (known === undefined) strengths.set(air, (known = new Map()));
-  const key = (j + 64) * 8192 + (i + 4096);
-  const has = known.get(key);
-  if (has !== undefined) return has;
-  if (known.size > 40000) known.clear();
+  if (known === undefined) strengths.set(air, (known = new Uint8Array(ACROSS * (Math.ceil(air.h / TOWER_GRID) + FIRST_J * 2))));
+  return known;
+}
+/** How strong a tower stands at place (`i`, `j`) of the lattice (0: none, to 255): where the air is torn open and whirls with the ball (a belt), in clumps; none in calm zones. */
+function towerAt(air: GasAir, curls: Curls, known: Uint8Array, i: number, j: number): number {
+  const key = (j + FIRST_J) * ACROSS + i + FIRST_I;
+  if (key < 0 || key >= known.length) return 0;
+  if (known[key] !== 0) return known[key] - 1;
   const { w, h, cells } = air, A = curls[0], B = curls[3], b = CURL >> 3, a1 = CURL / 64, b1 = b / 8;
   const x = (i + 0.15 + 0.7 * lot(i, j, 81)) * TOWER_GRID, y = (j + 0.15 + 0.7 * lot(i, j, 82)) * TOWER_GRID;
   const yi = Math.max(0, Math.min(h - 1, Math.floor(y))), o = (yi * w + (Math.floor(x) & (w - 1))) * 4, ice = cells[o], whirl = cells[o + 2];
@@ -56,16 +60,16 @@ function towerAt(air: GasAir, curls: Curls, i: number, j: number): number {
   const pd = ((Math.floor(y * a1 * 3.1 + CURL * 0.37) & (CURL - 1)) * CURL + (Math.floor(x * a1 + CURL * 0.5) & (CURL - 1))) * 2, pe = ((Math.floor(y * b1 * 1.2 + b * 0.61) & (b - 1)) * b + (Math.floor(x * b1 + b * 0.25) & (b - 1))) * 2;
   const tower = (B[pe] - 128) * 1.5 + (A[pd + 1] - 128) * 1.3 - 118 - Math.max(0, whirl - 176) * 0.8 - Math.max(0, ice - 170) * 0.35 + wall * 105;
   // (Not at every place there is air for one, and few rise all the way.)
-  const luck = lot(i, j, 87), strong = tower <= 0 ? 0 : (tower > 100 ? 255 : tower * 2.55) * (luck < 0.4 ? 0 : 0.35 + 0.65 * luck);
-  known.set(key, strong);
+  const luck = lot(i, j, 87), strong = tower <= 0 || luck < 0.4 ? 0 : Math.floor((tower > 100 ? 254 : tower * 2.54) * (0.35 + 0.65 * luck));
+  known[key] = strong + 1;
   return strong;
 }
 /** The towers' heads across one row of a level, seen from above: each a heap of round lumps, as high at its middle as it is strong. */
 function stampHeads(air: GasAir, curls: Curls, l: number, from: number, row: number, many: number, out: Uint8Array, at: number, mask: number): void {
-  const k = 1 / (1 << l), y = (row + 0.5) * k - 0.5, x0 = (from + 0.5) * k - 0.5, x1 = x0 + many * k, fine = curls[1], n1 = (CURL >> 1) - 1;
+  const k = 1 / (1 << l), y = (row + 0.5) * k - 0.5, x0 = (from + 0.5) * k - 0.5, x1 = x0 + many * k, fine = curls[1], n1 = (CURL >> 1) - 1, known = strengthsOf(air);
   const j0 = Math.floor((y - 1.2) / TOWER_GRID - 0.85), j1 = Math.ceil((y + 1.2) / TOWER_GRID), i0 = Math.floor((x0 - 1.4) / TOWER_GRID - 0.85), i1 = Math.ceil((x1 + 1.4) / TOWER_GRID);
   for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
-    const strong = towerAt(air, curls, i, j);
+    const strong = towerAt(air, curls, known, i, j);
     if (strong <= 40) continue;
     const cx = (i + 0.15 + 0.7 * lot(i, j, 81)) * TOWER_GRID, cy = (j + 0.15 + 0.7 * lot(i, j, 82)) * TOWER_GRID, size = lot(i, j, 84), r0 = 0.16 + strong * 0.0008 + 0.24 * size * size, long = 1 + 0.5 * lot(i, j, 86);
     // (One great lump and six round it, drawn out along the wind.)
@@ -148,10 +152,10 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
  * wanted before what is near.
  */
 export function tend(skin: Skin, x: number, y: number, want: number, rows: number, sun: SunLine): number {
-  let left = rows;
+  let left = rows, lamp = Math.max(12, rows / 4);
   const top = Math.min(LEVELS, Math.ceil(want));
   for (let l = 1; l <= top; l += 1) {
-    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2) };
+    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, dim: new Uint8Array(WINDOW * (WINDOW >> 5)), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2) };
     const level = skin.levels[l];
     // (The corner goes in hops, so a slow drift asks for nothing most pictures.)
     const cx = Math.round((x * (1 << l) - WINDOW / 2) / 32) * 32, cy = Math.round((y * (1 << l) - WINDOW / 2) / 16) * 16;
@@ -186,20 +190,29 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
       }
       if (whole) standing(level);
       if (whole && came !== null) {
-        // (What came in, and what its shadows fall on.)
-        const s = 1 << l, ex = sun.x * sun.far * s, ey = sun.y * sun.far * s, near = [cx > came[0] ? came[0] + WINDOW : cx, cx > came[0] ? cx + WINDOW : came[0], cy > came[1] ? came[1] + WINDOW : cy, cy > came[1] ? cy + WINDOW : came[1]];
-        const a = Math.max(cx, near[0] - Math.max(0, ex)), b = Math.min(cx + WINDOW, near[1] + Math.max(0, -ex)), c = Math.max(cy, near[2] - Math.max(0, ey)), d = Math.min(cy + WINDOW, near[3] + Math.max(0, -ey));
-        for (let row = cy; row < cy + WINDOW; row += 1) { if (row >= c && row < d && near[3] > near[2]) lightRow(level, s, sun, row, cx, cx + WINDOW); else if (near[1] > near[0]) lightRow(level, s, sun, row, a, b); }
+        // (What came in lies as on a level place till its own light is worked out, below, some rows a picture.)
+        // (So does what a shadow from there may fall on: whose line toward the sun leaves the old window.)
+        const x0 = came[0], y0 = came[1], x1 = x0 + WINDOW, y1 = y0 + WINDOW, ex = sun.x * sun.far * (1 << l), ey = sun.y * sun.far * (1 << l);
+        for (let row = cy; row < cy + WINDOW; row += 1) {
+          const r = row & (WINDOW - 1), fresh = row < y0 || row >= y1, over = row + ey < y0 || row + ey >= y1;
+          for (let x = cx; x < cx + WINDOW; x += 32) {
+            const c = x & (WINDOW - 1), here = fresh || x < x0 || x >= x1;
+            if (here) level.lit.fill(128, r * WINDOW + c, r * WINDOW + c + 32);
+            if (here || over || x + ex < x0 || x + 31 + ex >= x1) level.dim[r * (WINDOW >> 5) + (c >> 5)] = 1;
+          }
+        }
+        level.next = 0;
         level.done = true;
       } else if (whole) {
-        level.sun = sun.key;
-        while (level.next < WINDOW && left > 0) { lightRow(level, 1 << l, sun, cy + level.next, cx, cx + WINDOW); level.next += 1; left -= 0.3; }
+        if (level.next === 0) { level.sun = sun.key; level.dim.fill(1); }
+        while (level.next < WINDOW && left > 0) { left -= 0.3 * lightDim(level, 1 << l, sun, cy + level.next, cx); level.next += 1; }
         level.done = level.next >= WINDOW;
       }
-    } else if (level.sun !== sun.key || level.next < WINDOW) {
-      // (The sun has gone a little way: the light follows, some rows a picture.)
-      if (level.sun !== sun.key) { level.sun = sun.key; level.next = 0; }
-      for (let n = 0; level.next < WINDOW && n < Math.max(12, rows / 4); n += 1) { lightRow(level, 1 << l, sun, cy + level.next, cx, cx + WINDOW); level.next += 1; }
+    }
+    if (level.done && (level.sun !== sun.key || level.next < WINDOW)) {
+      // (The sun has gone a little way, or new ground has come in: the light follows, some rows a picture.)
+      if (level.sun !== sun.key) { level.sun = sun.key; level.next = 0; level.dim.fill(1); }
+      while (level.next < WINDOW && lamp > 0) { lamp -= lightDim(level, 1 << l, sun, level.y + level.next, level.x); level.next += 1; }
     }
     if (!level.done) break;
   }
@@ -225,6 +238,23 @@ function standing(level: Level): void {
     if (z > 0) for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) { const q = ((t + b) & (many - 1)) * many + ((c + a) & (many - 1)); if (stands[q] < z) stands[q] = z; }
   }
 }
+/** The light of what still wants it in a row; says how much of a row that was. */
+function lightDim(level: Level, s: number, sun: SunLine, row: number, from: number): number {
+  const { dim } = level, base = (row & (WINDOW - 1)) * (WINDOW >> 5);
+  let many = 0;
+  for (let x = from; x < from + WINDOW; x += 32) {
+    const q = base + ((x & (WINDOW - 1)) >> 5);
+    if (dim[q] === 0) continue;
+    dim[q] = 0; many += 1;
+    lightRow(level, s, sun, row, x, x + 32);
+  }
+  return many / (WINDOW >> 5) + 0.01;
+}
+/** How high a square of a window stands (0 past its edge). */
+function highAt(high: Uint8Array, x: number, y: number, x0: number, x1: number, y0: number, y1: number): number {
+  const nx = Math.floor(x + 0.5), ny = Math.floor(y + 0.5);
+  return nx < x0 || nx >= x1 || ny < y0 || ny >= y1 ? 0 : high[(ny & (WINDOW - 1)) * WINDOW + (nx & (WINDOW - 1))];
+}
 /** The sun's line over the map near the camera: which way (for one of the decks' depths over the ground), how fast it rises over that, how far a shadow can reach; `key`: which line it is. */
 export type SunLine = { readonly x: number; readonly y: number; readonly falls: number; readonly far: number; readonly key: number };
 /**
@@ -232,19 +262,18 @@ export type SunLine = { readonly x: number; readonly y: number; readonly falls: 
  * the sun's line, soft at its end.
  */
 function lightRow(level: Level, s: number, sun: SunLine, row: number, from: number, to: number): void {
-  const { high, lit, tile } = level, wide = 1 << tile, edge = WINDOW - 1, base = (row & edge) * WINDOW, lx = sun.x * s, ly = sun.y * s, reach = sun.far, yEnd = level.y + WINDOW, xEnd = level.x + WINDOW;
+  const { high, lit, tile } = level, wide = 1 << tile, edge = WINDOW - 1, base = (row & edge) * WINDOW, lx = sun.x * s, ly = sun.y * s, reach = sun.far, yFrom = level.y, xFrom = level.x, yEnd = yFrom + WINDOW, xEnd = xFrom + WINDOW;
   for (let c = (Math.floor(from) >> tile) << tile; c < to; c += wide) {
     if (calm(level, s, c / s, (c + wide - 1) / s, row / s, row / s, sun.x * reach, sun.y * reach, 255)) { const at = base + (c & edge); lit.fill(128, at, at + wide); continue; }
     for (let x = c; x < c + wide; x += 1) {
       const q = base + (x & edge), here = high[q], head = here > 100;
       let by = head ? 0.12 : 0.34;
       if (by * s < 1.5) by = 1.5 / s;
-      const read = (d: number): number => { const nx = Math.round(x + lx * d), ny = Math.round(row + ly * d); return nx < level.x || nx >= xEnd || ny < level.y || ny >= yEnd ? 0 : high[(ny & edge) * WINDOW + (nx & edge)]; };
-      const rise = (here - read(by)) / (255 * by);
+      const rise = (here - highAt(high, x + lx * by, row + ly * by, xFrom, xEnd, yFrom, yEnd)) / (255 * by);
       let li = head ? (rise < -1.3 ? 0.62 : rise > 0.8 ? 1.24 : 1 + rise * 0.3) : rise < -0.7 ? 0.72 : rise > 0.6 ? 1.24 : 1 + rise * 0.4;
       if (here < 230) {
         let over = 0;
-        for (let k = 0; k < 6; k += 1) { const d = reach * (0.05 + k * 0.17), z = d * sun.falls * 255 + here; if (z > 250) break; const o = read(d) - z; if (o > over) over = o; }
+        for (let k = 0; k < 6; k += 1) { const d = reach * (0.05 + k * 0.17), z = d * sun.falls * 255 + here; if (z > 250) break; const o = highAt(high, x + lx * d, row + ly * d, xFrom, xEnd, yFrom, yEnd) - z; if (o > over) over = o; }
         if (over > 0) li *= 1 - 0.55 * Math.min(1, over / 28);
       }
       lit[q] = li * 128;

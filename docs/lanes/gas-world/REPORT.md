@@ -1,21 +1,35 @@
 # Into a gas world: the report
 
-Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (today left, new right, 25 s). Sheets: `bench-1` to `bench-4`.
+Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (today left, new right, 25 s). Sheets: `bench-1` to `bench-4`; the five points of 10:42, before and after: `after-1` to `after-5`.
+
+## The five points of 10:42
+| | Point | Now | Still |
+|---|---|---|---|
+| 1 | The ring ended in blocks | Its shadow on the ball is each cell's own, by its own ringlets, gap and all; the ball's shadow on it fades out over the width its sun has in its sky (`sunWide`: the sun's size over its distance, at most 0.05). The ball's night edge had the same blocks: gone too | `after-1-ring.png` |
+| 2 | Crusted ground over a belt's edge | Two calm sheets with streets along the wind, a step from one down to the other, a few white heads that stand up with a lit side and a long soft shadow. They are the very towers one meets lower down | `after-2-edge.png` |
+| 3 | Painted swirls | Round swellings on swellings, laid round each cloud's ball, so they crowd and shrink toward its edge, with creases between | `after-3-folds.png` |
+| 4 | Green became brown | Each world keeps its colour; by what cause it was brown: below | `after-4-colours.png` |
+| 5 | Speed, 0.04 to 0.01 | A third off. **Under 18 only while this machine is quick, not while it is slow:** 1 below | `after-5-rolling.png` |
 
 ## First what isn't right
-1. **Speed at 600 x 323 is on the edge.** Chromium on this cloud machine, off and on in turns (off is `main`'s picture, cell for cell), ms a picture, middle / one in twenty:
+1. **Speed at 600 x 323: one in twenty is under 18 in some runs and not in others.** This cloud machine goes at two speeds (the same fixed sum takes 2.6 ms, or 5.6), so each line below is one run, today beside the way in turns.
+   Zoom 0.04 to 0.01 and back, over and over, in Chromium, ms a picture, middle / one in twenty. "By the work": each picture of the ride by its middle over the rounds, which leaves the machine's own hiccups out:
 
-   | Window | Today | The way |
-   |---|---|---|
-   | 384 x 216 | 5.7 / 10.5 | 5.2 / 11.2 |
-   | 480 x 258 | 7.4 / 12.8 | 7.0 / 15.6 |
-   | 600 x 323 | 10.1 to 11.2 / 15.8 to 19.4 | 10.0 to 11.5 / 18.4 to 21.0 |
-   | 600 x 323, a ringed one | 7.1 / 17.4 | 13.7 / 21.2 |
+   | Run | Today | The way | Before these five points |
+   |---|---|---|---|
+   | quick spell, by the work | 9.3 / 11.3 | **12.8 / 16.4** | |
+   | the same, every picture | 9.4 / 15.5 | 13.0 / 19.1 | |
+   | slow spell, by the work | 8.6 / 13.1 | 14.5 / 22.1 | 18.7 / 34.0 |
+   | the same, every picture | 9.0 / 15.2 | 14.0 / 23.5 | 18.7 / 34.7 |
+   | slowest run, by the work | 12.4 / 16.3 | 16.6 / 22.3 | |
+   | 480 x 258, slow spell, by the work | 10.6 / 13.2 | 14.8 / 19.3 | |
+   | 384 x 216, slow spell, by the work | 7.2 / 8.7 | 10.0 / 12.5 | |
+   | a ringed one, slow spell, by the work | 10.9 / 16.2 | 18.0 / 25.4 | |
 
-   14 in the middle holds everywhere, 18 one time in twenty doesn't in the large window. It is dearest while rolling from zoom 0.04 to 0.01, where the near clouds come in (16 / 25 to 29). The first picture of something
-   new can take 30 to 60 ms, as today's can. Not measured on the owner's machine.
+   So this stretch costs some 1.4 to 1.7 times today's picture; a ringed world that drifts fast is the dearest. Over the whole way (zoom 0.43 to 0.0037, every picture) it is 14.3 / 23.0 beside today's 13.3 / 26.4 in the same run.
+   The first time one goes down after a page is opened, single pictures can take 40 ms, as today's can. Not measured on the owner's machine. `node Temp/gas-way/rolling.cjs` does it again.
 2. **While one rolls fast among the clouds they are coarse** (columns five cells wide) and smear at their edges; on the way out some scraps of near cloud thin away over the tops. Some second after the hand rests all is sharp to a cell.
-   Out through the tops at ten rolls a second a picture changes by up to 32 of 255 from the last, today's most is 22. No single picture stands out: that is what the check holds. My first, stricter limit (1.25 times today's) is not met.
+   While it moves the picture is also worked out at points 6 cells apart, not 4. Out through the tops at ten rolls a second a picture changes by up to 28 of 255 from the last (it was 31), today's most is 22. No single picture stands out: that is what the check holds. My first, stricter limit (1.25 times today's) is not met.
 3. **One hangs still in the deep.** The clouds stand where the grown air has them; the jets carry them only as the world turns. The great storm turns in its shape, not in time.
 4. **The great storm from inside** is a front on the horizon, twice as high as a tower, when one goes down beside it. It is seen from some 17 depths of the decks away and no farther: the ball's bend hides it. Tried on the bench, not on the page.
 5. **The decks are drawn three times as deep** as Jupiter's would be against its ball, or three of them couldn't be told apart.
@@ -23,13 +37,16 @@ Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (t
 7. The storms one can follow (their rings and names) belong to the page's weather, not to the grown air: on a gas world their rings stand over clouds that know nothing of them. Under the tops they aren't drawn.
 8. The page's weather clouds and its lightning over a giant are gone while the switch is on; the new ones take their place. Its sounds still go by the old weather.
 9. Not tried: a gas world seen from the ground of a neighbour. (A moon can't be stood on in this page.) The same drawer draws it there, from 5 cells across its radius up; under that it is a disc in its own colour.
-10. The facts were read by search alone; the pages themselves are shut to this machine. `FACTS.md` marks what rests on general knowledge.
+10. **Shadows on the sheets are drawn some twice as long** as the sun would throw them, or one wouldn't see them from there.
+11. The two sheets are smooth in themselves: where neither a street nor a head lies one can still take the lower one for a plain. A third sheet would help.
+12. The storms' dotted rings, the page's own, are the first thing one sees on a whole ball now.
+13. The facts were read by search alone; the pages themselves are shut to this machine. `FACTS.md` marks what rests on general knowledge.
 
 ## What one sees
 | Zoom | Then | Now |
 |---|---|---|
 | 0.8 to 0.2 | three to five stripes of one hue | belts, plumes, ovals and storms, grown; its ring a band, with its shadow on the clouds |
-| 0.17 to 0.05 | stairs, two flat inks | the same belts, their edges curled finer and finer |
+| 0.17 to 0.05 | stairs, two flat inks | calm sheets in streets, a step from one to the other, a few tall heads with long shadows |
 | 0.05 to 0.012 | a second ball inside the first | the tops get height: heads, towers and gaps under one |
 | 0.012 to 0.004 | (0.04 was the stop) | in among them: towers higher than one stands, a canyon, a darker deck below |
 | 0.004 to 0.0004 | | from deck to deck, warmer, darker, lightning; till no light is left |

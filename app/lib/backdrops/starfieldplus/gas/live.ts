@@ -106,9 +106,9 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
     if (under.length < pixels.length) under = new Uint32Array(pixels.length);
     under.set(pixels);
   }
-  const ringed = v.ring === undefined ? 0 : ringPart(v.r);
+  const ringed = v.ring === undefined || v.height < 0 ? 0 : ringPart(v.r); // (Under the tops the air hides it.)
   if (ringed > 0) drawGasRing(pixels, w, h, v, look, s.which[n], ringed);
-  drawGas(pixels, w, h, v, look, skin, here.mine ? (v.height > 0.022 ? 110 : 48) : 16);
+  drawGas(pixels, w, h, v, look, skin, here.mine ? (v.height > 0.05 ? 80 : 32) : 16);
   if (ringed > 0 && v.height > 0.4) drawGasRing(pixels, w, h, v, look, s.which[n], ringed, true);
   if (part < 1) for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 >= part) pixels[y * w + x] = under[y * w + x];
   return true;

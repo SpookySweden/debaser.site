@@ -128,24 +128,33 @@ function begin(s: NearSight, round: number, tall: number, from: number, to: numb
 export const ringRound = (focal: number): number => Math.max(64, Math.round((Math.PI * 2 * focal) / 8) * 8);
 
 /**
- * Where in the ring shown to look for what is seen along column `c` (counted on, not rolled round) and tangent `t`, the camera having moved since by `ahead` and `aside` along that way
- * and `rise` up (in radii): column and row, into `LOOK`. (What is near has moved the farther: twice asked is near enough.)
+ * Where in a ring to look for what is seen along each line of the net: its column `cols` (counted on, not rolled round) and tangent `ups`, the camera having moved since by `east`, `north`
+ * and `rise` (in radii; `e`, `n`: which way each line goes over the ground). Column and row into `outC` and `outR`, how far off it is into `outF` (0: nothing there). What is near has
+ * moved the farther: twice asked is near enough. Over tangent `clears` there is nothing at all. (One loop, and nothing handed about: ten thousand lines a picture.)
  */
-export const LOOK = { c: 0, r: 0, far: 0 };
-export function lookAlong(shown: Readonly<Ring>, c: number, t: number, ahead: number, aside: number, rise: number): void {
-  const { focal, round, tall, step, c0, c1, r0, r1 } = shown;
-  LOOK.c = c; LOOK.r = (UP - t) * focal; LOOK.far = 0;
-  for (let k = 0; k < 3; k += 1) {
-    const col = Math.max(c0, Math.min(c1, Math.floor(LOOK.c))), row = Math.max(r0, Math.min(r1 - 1, Math.floor(LOOK.r)));
-    // (Past what it holds there is nothing to say: the tops are drawn there as from afar.)
-    // (Steeper up or down than it goes: its last rows turned back, for the moment till the next is there. It is all cloud, and gone by.)
-    if (k === 2 && (LOOK.r < r0 || LOOK.r >= r1)) LOOK.r = Math.max(r0, Math.min(r1 - 1, LOOK.r < r0 ? 2 * r0 - LOOK.r : 2 * (r1 - 1) - LOOK.r));
-    if (tall === 0 || c1 < c0 || LOOK.c < c0 || LOOK.c >= c1 + 1) { LOOK.far = 0; return; }
-    const n = step[(((col % round) + round) % round) * tall + row], far = n === NONE ? NEAR_ENDS : FAR[n];
-    LOOK.far = n === NONE ? 0 : far;
-    if (k === 2) break;
-    const was = Math.max(far * 0.3, far + ahead);
-    LOOK.c = c + (aside / was / TAU) * round; LOOK.r = (UP - (t * far + rise) / was) * focal;
+export function lookAll(it: Readonly<Ring>, many: number, cols: Float32Array, ups: Float32Array, e: Float32Array, n: Float32Array, east: number, north: number, rise: number, clears: number, outC: Float32Array, outR: Float32Array, outF: Float32Array): void {
+  const { focal, round, tall, step, c0, c1, r0, r1 } = it;
+  for (let g = 0; g < many; g += 1) {
+    const c = cols[g], t = ups[g];
+    if (t > clears) { outC[g] = c; outR[g] = 0; outF[g] = 0; continue; }
+    const ahead = east * e[g] + north * n[g], aside = east * n[g] - north * e[g];
+    let lc = c, lr = (UP - t) * focal, off = 0;
+    if (tall !== 0 && c1 >= c0) for (let k = 0; k < 3; k += 1) {
+      // (Steeper up or down than it goes: its last rows turned back, for the moment till the next is there. It is all cloud, and gone by.)
+      let row = Math.floor(lr);
+      row = row < r0 ? r0 : row >= r1 ? r1 - 1 : row;
+      if (k === 2 && (lr < r0 || lr >= r1)) { lr = lr < r0 ? 2 * r0 - lr : 2 * (r1 - 1) - lr; lr = lr < r0 ? r0 : lr > r1 - 1 ? r1 - 1 : lr; }
+      // (Past what it holds there is nothing to say: the tops are drawn there as from afar.)
+      if (lc < c0 || lc >= c1 + 1) { off = 0; break; }
+      const col = Math.floor(lc), q = step[(col < 0 ? col + round : col >= round ? col - round : col) * tall + row], far = q === NONE ? NEAR_ENDS : FAR[q];
+      off = q === NONE ? 0 : far;
+      if (k === 2) break;
+      const was = far + ahead > far * 0.3 ? far + ahead : far * 0.3, nc = c + (aside / was / TAU) * round, nr = (UP - (t * far + rise) / was) * focal, still = Math.abs(nc - lc) + Math.abs(nr - lr) < 0.3;
+      lc = nc; lr = nr;
+      // (It has found its place: asked again it would say the same.)
+      if (still && nr >= r0 && nr < r1) break;
+    }
+    outC[g] = lc; outR[g] = lr; outF[g] = off;
   }
 }
 const TAU = Math.PI * 2;
@@ -337,6 +346,10 @@ function heapOf(): Uint8Array {
 /** How far round a ball a place on its disc lies, for its distance from the middle, squared (64 steps): what is on it crowds together toward its edge. */
 const BEND = Float32Array.from({ length: 66 }, (_, n) => { const d = Math.sqrt(Math.min(1, n / 64)); return d < 0.05 ? 1 : (Math.asin(d) / d) * (1 + 0.25 * d * d); });
 const near = new Float32Array(2600), who = new Int32Array(2600), side = new Float32Array(2600), over = new Float32Array(2600);
+/** How light each of the tones' steps is, 0 to 255; and how much is seen through so much air (of what one sees through at all), from a table. */
+const STEP_LIGHT = Float64Array.from({ length: TONES + 3 }, (_, n) => Math.min(1, n / TONES) ** 2 * 255);
+const THIN = Float32Array.from({ length: 1282 }, (_, n) => Math.exp(-((n / 256) ** 1.3)));
+const thinned = (x: number): number => (x <= 0 ? 1 : x >= 5 ? 0 : THIN[(x * 256 + 0.5) | 0]);
 /** One column of the ring: the nearest head at each cell, then how each is lit. */
 function column(at: number): void {
   const s = seen, { look, ink, focal, height } = s, { step, low, light, part, round } = ring, out = ring.ink, top = ring.r0, tall = ring.r1;
@@ -356,7 +369,10 @@ function column(at: number): void {
     const per = 1 / (k * r * thin), mid = (UP * focal - z * k - 0.5);
     const soft = pKind[p] === 5 ? 1.5 : 0.24;
     const tu = ((u * 46 + 512) | 0) + (seed & 255);
+    // (What stands wholly behind another needn't be asked after.)
+    const front = far - r * 1.2;
     for (let row = r0; row < r1; row += 1) {
+      if (front >= near[row]) continue;
       const v = (mid - row) * per;
       // (Its edge isn't a circle: its swellings stand out there too, and the stirred air frays it.)
       const q = ((((v * 46 + 512 + (seed >> 8)) | 0) & 255) << 8) | (tu & 255), rough = (tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034;
@@ -373,7 +389,7 @@ function column(at: number): void {
   const sight = 9 - 5.4 * clamp01(deepHere * 1.6 + 0.2) - 2.4 * clamp01(deepHere * 1.7 - 0.75);
   // The sun, by this column's own right, up and away.
   const sunRight = s.sunE * north - s.sunN * east, sunAway = s.sunE * east + s.sunN * north, { sunUp } = s;
-  const floorAt = -1.06;
+  const floorAt = -1.06, [kr, kg, kb] = s.black, wr = 1 / (look.reach[0] * look.reach[0]), wg = 1 / (look.reach[1] * look.reach[1]), wb = 1 / (look.reach[2] * look.reach[2]);
   for (let row = top; row < tall; row += 1) {
     const slope = (UP * focal - row - 0.5) / focal;
     let far = near[row], p = -1, li = 0.62, tone = 90, dust = 128, kind = 3, z = floorAt;
@@ -398,8 +414,8 @@ function column(at: number): void {
       far = slope < -1e-4 ? (floorAt - camera) / slope : 1e9;
       if (!(far > 0) || far * DEEP > NEAR_ENDS * 0.9 || height > DEEP * 3) { step[base + row] = NONE; continue; }
     }
-    const dep = z < 0 ? -z : 0, fog = 1 - less(((kind === 6 ? far * 0.45 : far) / sight) ** 1.3);
-    const dr = less((dep / look.reach[0]) ** 2), dg = less((dep / look.reach[1]) ** 2), db = less((dep / look.reach[2]) ** 2);
+    const dep = z < 0 ? -z : 0, fog = 1 - thinned((kind === 6 ? far * 0.45 : far) / sight);
+    const d2 = dep * dep, dr = less(d2 * wr), dg = less(d2 * wg), db = less(d2 * wb);
     const i = ((dust >> 4) * 64 + (tone < 0 ? 0 : tone > 252 ? 63 : tone >> 2)) * 3;
     let cr = ink[i], cg = ink[i + 1], cb = ink[i + 2];
     if (kind === 2 || kind === 3) {
@@ -409,14 +425,17 @@ function column(at: number): void {
     const ember = look.ember * dep * dep * (kind === 2 || kind === 3 ? 1 : 0.6) * (0.7 + 0.5 * (1 - tone / 255));
     let red = cr * li * day * sr * dr, green = cg * li * day * sg * dg, blue = cb * li * day * sb * db;
     // The air between: paler over the tops and among them, and with the depth as dark as the depth is.
-    const airy = 0.8 * day, mean = deepHere * 0.5 + dep * 0.5;
-    red += (hr * airy * sr * less((mean / look.reach[0]) ** 2) - red) * fog; green += (hg * airy * sg * less((mean / look.reach[1]) ** 2) - green) * fog; blue += (hb * airy * sb * less((mean / look.reach[2]) ** 2) - blue) * fog;
+    const airy = 0.8 * day, mean = deepHere * 0.5 + dep * 0.5, m2 = mean * mean;
+    red += (hr * airy * sr * less(m2 * wr) - red) * fog; green += (hg * airy * sg * less(m2 * wg) - green) * fog; blue += (hb * airy * sb * less(m2 * wb) - blue) * fog;
     red += look.glow[0] * ember; green += look.glow[1] * ember; blue += look.glow[2] * ember;
-    const most = Math.max(red, green, blue, 0.5), fit = most > 255 ? 255 / most : 1;
+    let most = red > green ? red : green;
+    if (blue > most) most = blue;
+    if (most < 0.5) most = 0.5;
+    const fit = most > 255 ? 255 / most : 1;
     red *= fit; green *= fit; blue *= fit;
     out[base + row] = (red | 0) | ((green | 0) << 8) | ((blue | 0) << 16);
     // The two tones it lies between (TONES: the light in steps, evener to the eye by its root).
-    const lum = most * fit, q = Math.sqrt(lum / 255) * TONES, q0 = Math.floor(q), k0 = ((q0 / TONES) ** 2 * 255) / lum, k1 = (Math.min(1, (q0 + 1) / TONES) ** 2 * 255) / lum, [kr, kg, kb] = s.black;
+    const lum = most * fit, q = Math.sqrt(lum / 255) * TONES, q0 = Math.floor(q), k0 = STEP_LIGHT[q0] / lum, k1 = STEP_LIGHT[q0 + 1] / lum;
     low[base + row] = (0xff000000 | (Math.max(kb, blue * k0) << 16) | (Math.max(kg, green * k0) << 8) | Math.max(kr, red * k0)) >>> 0;
     light[base + row] = (0xff000000 | (Math.max(kb, Math.min(255, blue * k1)) << 16) | (Math.max(kg, Math.min(255, green * k1)) << 8) | Math.max(kr, Math.min(255, red * k1))) >>> 0;
     part[base + row] = (q - q0) * 255;

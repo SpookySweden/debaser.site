@@ -5,7 +5,7 @@
  */
 import { pixel } from '../../engine';
 import type { GasLook } from './looks';
-import { FAR, LOOK, NONE, RING, TONES, less, PASS, lookAlong, ringRound, ringShown, ringWas, tendRing } from './near';
+import { FAR, NONE, RING, TONES, less, PASS, lookAll, ringRound, ringShown, ringWas, tendRing } from './near';
 import { LEVELS, WINDOW, type Skin, calm, ready, tend } from './skin';
 import { DEEP } from './way';
 
@@ -130,16 +130,21 @@ function decks(calm: number): void {
 }
 /** (Said here again as plain numbers: they are asked for at every cell.) */
 const SIDE: number = WINDOW, EDGE = SIDE - 1;
-/** How far a line has come over the map, toward the eye, for each step it is over the sheet. */
-const V = new Float64Array(2);
+/** How far a line has come over the map, toward the eye, for each step it is over the sheet; and how far apart it is asked what stands there (in three hops while the view moves, four at rest); and how much of a block is read from the finer of its two levels. */
+const V = Float64Array.from([0, 0, 60, 0]);
 /**
- * What a line meets on its way down to the sheet at (`x`, `y`): the first thing that stands as high as the line is there, asked at four heights; else the sheet itself. Its square's number in
+ * What a line meets on its way down to the sheet at (`x`, `y`): the first thing that stands as high as the line is there, asked at a few heights; else the sheet itself. Its square's number in
  * the level. (`s`: the level's squares in one of the map's; `up`: this cell's own part of a step.)
  */
-function topsAt(high: Uint8Array, x: number, y: number, s: number, up: number): number {
+function topsAt(high: Uint8Array, stands: Uint8Array, tile: number, x: number, y: number, s: number, up: number): number {
+  const many = SIDE >> tile, last = many - 1;
   const vx = (V[0] * s) / 255, vy = (V[1] * s) / 255;
-  for (let z = (3.25 + 0.75 * up) * 60; z > 0; z -= 60) {
-    const q = (((y + vy * z) | 0) & EDGE) * SIDE + (((x + vx * z) | 0) & EDGE);
+  const hop = V[2];
+  for (let z = 240 - (0.75 - 0.75 * up) * hop; z > 0; z -= hop) {
+    // (First by the tiles, a small map always at hand: most have nothing so high.)
+    const cy = ((y + vy * z) | 0) & EDGE, cx = ((x + vx * z) | 0) & EDGE;
+    if (stands[((cy >> tile) & last) * many + (cx >> tile)] < z) continue;
+    const q = cy * SIDE + cx;
     if (high[q] >= z) return q;
   }
   return ((y | 0) & EDGE) * SIDE + ((x | 0) & EDGE);
@@ -162,13 +167,15 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   const y0 = all ? 0 : Math.max(0, Math.floor(v.cy - reach)), y1 = all ? h - 1 : Math.min(h - 1, Math.ceil(v.cy + reach));
   if (x0 > x1 || y0 > y1) return;
   // (A small ball's haze is a cell or two high: a wide net made beads of it all round.)
-  const step = Math.max(1, Math.min(v.r < 130 ? NET / 2 : NET, Math.floor(v.r / 10)));
+  // (While one rolls in or out near by, a wider one does: nothing hangs still long enough for it to show.)
+  const moves = v.still !== true && v.goes !== undefined && Math.abs(v.goes - height) > 0.03 * (Math.abs(height) + DEEP);
+  const step = Math.max(1, Math.min(v.r < 130 ? NET / 2 : moves ? NET + 2 : NET, Math.floor(v.r / 10)));
   const cols = Math.floor((x1 - x0) / step) + 2, lines = Math.floor((y1 - y0) / step) + 2;
   if (R.length < cols * lines) {
     [R, G, B, A, X] = [0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
     [Y, L, M, T, E, Q] = [0, 0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
     [CO, UP, HS, FA, CO2, UP2, FA2] = [0, 0, 0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
-    HID = new Uint8Array(cols * lines);
+    [HID, OPEN, ROWS] = [0, 0, 0].map(() => new Uint8Array(cols * lines)); EA = new Float32Array(cols * lines); NO = new Float32Array(cols * lines); NC = new Float32Array(cols * lines); NR = new Float32Array(cols * lines);
   }
   // Under the camera.
   const perRad = air.w / TAU;
@@ -188,7 +195,10 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   decks(Math.round(ease((0.42 - height) / 0.3) * 32) / 32);
   const clear = Math.max(height + 0.04 * DEEP, DEEP * 0.1);
   const want = Math.min(LEVELS, Math.max(0, Math.log2((texel * focal) / Math.max(1e-9, clear * 1.5))));
-  DONE.rows = tend(skin, camX, camY, want, rows, LINE);
+  // (While a ring of near clouds is being made the map's rows give way to it: an old ring shows, a map a little coarse hardly does.)
+  const ringing = RING.made > 0;
+  RING.made = 0;
+  DONE.rows = tend(skin, camX, camY, want, ringing && v.still !== true ? rows / 2 : rows, LINE);
   const have = ready(skin, want);
   // (A level that has just come is gone over to in a few pictures.)
   skin.fine = v.still === true || skin.fine > have ? have : Math.min(have, skin.fine + 0.12);
@@ -222,7 +232,7 @@ const over = ease((height / DEEP - 0.12) / 0.3);
       const de = dx * eX + dz * eZ, dn = dx * nX + dy * nY + dz * nZ, ground = Math.sqrt(de * de + dn * dn) + 1e-9;
       let turn = atan2Fast(de, dn) / TAU;
       if (turn - middle > 0.5) turn -= 1; else if (turn - middle < -0.5) turn += 1;
-      CO[g] = turn * round; UP[g] = (dx * ux + dy * uy + dz * uz) / ground;
+      CO[g] = turn * round; EA[g] = de / ground; NO[g] = dn / ground; UP[g] = (dx * ux + dy * uy + dz * uz) / ground;
       if (CO[g] < from) from = CO[g];
       if (CO[g] > to) to = CO[g];
       if (UP[g] > highest) highest = UP[g];
@@ -236,20 +246,20 @@ const over = ease((height / DEEP - 0.12) / 0.3);
     for (const it of old ? [ringShown(), ringWas()] : [ringShown()]) {
       Object.assign(SINCE, { east: ((camX - it.x) / perRad) * cosLat, north: (it.y - camY) / perRad, rise: height - it.height });
       const first = it === ringShown();
-      findAll(it, cols * lines, old && first, camX, camY, perRad / cosLat, perRad, height, round, struck && first);
+      findAll(it, cols * lines, old && first, camX, camY, perRad / cosLat, perRad, height, stands === Infinity ? Infinity : stands + 0.03, struck && first);
     }
     if (old) { [CO, CO2] = [CO2, CO]; [UP, UP2] = [UP2, UP]; }
     // Where the clouds round one cover all, what is behind them isn't asked for.
     const sure = FAR_OFF * 0.35;
-    for (let j = 0; j < lines; j += 1) for (let i = 0; i < cols; i += 1) {
-      const g = j * cols + i;
-      HID[g] = 1;
-      for (let b = Math.max(0, j - 1); b <= j + 1 && b < lines; b += 1) for (let a = Math.max(0, i - 1); a <= i + 1 && a < cols; a += 1) { const f = FA[b * cols + a]; if (f <= 0 || f >= sure || SINCE.stale > 0 || (PASS.part < 1 && (FA2[b * cols + a] <= 0 || FA2[b * cols + a] >= sure))) HID[g] = 0; }
-    }
+    const stale = SINCE.stale > 0, passing = PASS.part < 1, many = cols * lines;
+    for (let g = 0; g < many; g += 1) OPEN[g] = stale || FA[g] <= 0 || FA[g] >= sure || (passing && (FA2[g] <= 0 || FA2[g] >= sure)) ? 1 : 0;
+    // (A point and all its neighbours: along the rows first, then down.)
+    for (let j = 0; j < lines; j += 1) for (let i = 0, g = j * cols; i < cols; i += 1, g += 1) ROWS[g] = OPEN[g] | (i > 0 ? OPEN[g - 1] : 0) | (i < cols - 1 ? OPEN[g + 1] : 0);
+    for (let g = 0; g < many; g += 1) HID[g] = (ROWS[g] | (g >= cols ? ROWS[g - cols] : 0) | (g < many - cols ? ROWS[g + cols] : 0)) === 0 ? 1 : 0;
   }
   // (What stands behind the near clouds isn't worked out; should a cell see past them, it is this haze.)
   let [br, bg, bb] = [0, 0, 0];
-  if (relief > 0) { skyOf(Math.min(0, height), -0.4, height, hazeHigh, sunUp, 0, 1, look, v.sun); [br, bg, bb] = [skyC[0] * 0.7, skyC[1] * 0.7, skyC[2] * 0.7]; }
+  if (relief > 0) { SKY[0] = Math.min(0, height); SKY[1] = -0.4; SKY[2] = height; SKY[3] = hazeHigh; SKY[4] = sunUp; SKY[5] = 0; SKY[6] = 1; skyOf(look, v.sun); [br, bg, bb] = [skyC[0] * 0.7, skyC[1] * 0.7, skyC[2] * 0.7]; }
   let nodes = 0;
   for (let j = 0; j < lines; j += 1) {
     for (let i = 0; i < cols; i += 1) {
@@ -282,16 +292,16 @@ const over = ease((height / DEEP - 0.12) / 0.3);
         const wide = ((farTop / focal) * 1.35) / Math.sqrt(slant);
         L[g] = Math.log2(texel / Math.max(1e-9, wide));
         let li = clamp01(px * sun[0] + py * sun[1] + pz * sun[2] + 0.1);
-        li = 1.08 * li ** 0.62;
+        li = 1.08 * dusk(li);
         // (Seen aslant, through more of the haze: the edge is softer and dimmer.)
-        const rim = (1 - slant) ** 3;
+        const rim = (1 - slant) * (1 - slant) * (1 - slant);
         li *= 1 - 0.35 * rim * clamp01(height * 6);
         // (Where the sun's line through here meets the ring: its shadow is laid at every cell, below.)
         if (v.ring !== undefined) Q[g] = ringMet(px, py, pz);
         if (v.moons !== undefined) for (const moon of v.moons) li *= moonShade(px, py, pz, moon);
         fr = li * sr; fg = li * sg; fb = li * sb;
         if (li < 0.25) for (let n = 0; n < SPARKS.length; n += 1) { const p = SPARKS[n]; if (p.light > 0) { let ex = X[g] - p.far; ex -= Math.round(ex / air.w) * air.w; const ey = Y[g] - p.farY, s = p.light * less((ex * ex + ey * ey) / 26) * (1 - li * 4) * 1.6; fr += s * 0.8; fg += s * 0.86; fb += s; } }
-        if (two !== undefined) { const l2 = clamp01(px * sun2[0] + py * sun2[1] + pz * sun2[2] + 0.1) ** 0.62 * two.lit; fr += l2 * two.sun[0]; fg += l2 * two.sun[1]; fb += l2 * two.sun[2]; }
+        if (two !== undefined) { const l2 = dusk(clamp01(px * sun2[0] + py * sun2[1] + pz * sun2[2] + 0.1)) * two.lit; fr += l2 * two.sun[0]; fg += l2 * two.sun[1]; fb += l2 * two.sun[2]; }
         T[g] = Math.max(rim * 0.5, (1 - less((farTop * farTop) / (fogFar * fogFar))) * 0.45);
         M[g] = flatly;
         hidden = flatly;
@@ -303,7 +313,8 @@ const over = ease((height / DEEP - 0.12) / 0.3);
       if (ball <= 0 || inAir > 0) {
         // (Lit where it is: at the ball's edge, where the line goes by it; from under the sky, over one's head.)
         const there = b < 0 ? ((eye[0] - b * dx) * sun[0] + (eye[1] - b * dy) * sun[1] + (eye[2] - b * dz) * sun[2]) / Math.max(0.5, Math.sqrt(Math.max(0, near2))) : sunUp;
-        const sky = skyOf(low1, b, height, hazeHigh, there, dx * sun[0] + dy * sun[1] + dz * sun[2], inAir, look, v.sun);
+        SKY[0] = low1; SKY[1] = b; SKY[2] = height; SKY[3] = hazeHigh; SKY[4] = there; SKY[5] = dx * sun[0] + dy * sun[1] + dz * sun[2]; SKY[6] = inAir;
+        const sky = skyOf(look, v.sun);
         const f = 1 - hidden;
         red += skyC[0] * f * sky; green += skyC[1] * f * sky; blue += skyC[2] * f * sky;
         hidden = hidden + (1 - hidden) * sky;
@@ -318,25 +329,24 @@ const over = ease((height / DEEP - 0.12) / 0.3);
 export const FRESH = 20;
 /** How far the camera has gone since the ring shown was seen (radii). */
 const SINCE = { east: 0, north: 0, rise: 0, stale: 0 };
-let CO = new Float32Array(0), UP = new Float32Array(0), HS = new Float32Array(0), FA = new Float32Array(0), CO2 = new Float32Array(0), UP2 = new Float32Array(0), FA2 = new Float32Array(0), HID = new Uint8Array(0);
+let CO = new Float32Array(0), UP = new Float32Array(0), HS = new Float32Array(0), FA = new Float32Array(0), CO2 = new Float32Array(0), UP2 = new Float32Array(0), FA2 = new Float32Array(0), HID = new Uint8Array(0), OPEN = new Uint8Array(0), ROWS = new Uint8Array(0), EA = new Float32Array(0), NO = new Float32Array(0), NC = new Float32Array(0), NR = new Float32Array(0);
 /**
- * For each line of the net, where in ring `it` to look (`near.ts` lookAlong), and how much lightning there is on its cloud. The lines' own columns and tangents are in `CO` and `UP`; the
+ * For each line of the net, where in ring `it` to look (`near.ts` lookAll), and how much lightning there is on its cloud. The lines' own columns and tangents are in `CO` and `UP`; the
  * answers take their place, or go beside them (`aside`: another ring is asked after).
  */
-function findAll(it: ReturnType<typeof ringShown>, many: number, aside: boolean, x: number, y: number, perEast: number, perNorth: number, height: number, round: number, struck: boolean): void {
+function findAll(it: ReturnType<typeof ringShown>, many: number, aside: boolean, x: number, y: number, perEast: number, perNorth: number, height: number, clears: number, struck: boolean): void {
   const [c, u, f] = aside ? [CO2, UP2, FA] : it === ringShown() ? [CO, UP, FA] : [CO, UP, FA2];
-  for (let g = 0; g < many; g += 1) {
-    const way = (CO[g] / round) * TAU, e = Math.sin(way), n = Math.cos(way), t = UP[g];
-    lookAlong(it, CO[g], t, SINCE.east * e + SINCE.north * n, SINCE.east * n - SINCE.north * e, SINCE.rise);
-    c[g] = LOOK.c; u[g] = LOOK.r; f[g] = LOOK.far;
-    if (!struck) continue;
-    let s = 0;
-    if (LOOK.far > 0) {
-      const mx = x + e * LOOK.far * perEast, my = y - n * LOOK.far * perNorth, z = height + t * LOOK.far;
-      for (let k = 0; k < SPARKS.length; k += 1) { const p = SPARKS[k]; if (p.light > 0) { const ex = mx - p.x, ey = my - p.y; s += p.light * less((ex * ex + ey * ey) / p.wide + ((z - p.z) / DEEP) ** 2 * 5); } }
+  lookAll(it, many, CO, UP, EA, NO, SINCE.east, SINCE.north, SINCE.rise, clears, NC, NR, f);
+  // (The lightning wants to know where each line went, before the answers take its place.)
+  if (struck) for (let g = 0; g < many; g += 1) {
+    let sum = 0;
+    if (f[g] > 0) {
+      const mx = x + EA[g] * f[g] * perEast, my = y - NO[g] * f[g] * perNorth, z = height + UP[g] * f[g];
+      for (let k = 0; k < SPARKS.length; k += 1) { const p = SPARKS[k]; if (p.light > 0) { const ex = mx - p.x, ey = my - p.y; sum += p.light * less((ex * ex + ey * ey) / p.wide + ((z - p.z) / DEEP) ** 2 * 5); } }
     }
-    HS[g] = s;
+    HS[g] = sum;
   }
+  c.set(NC.subarray(0, many)); u.set(NR.subarray(0, many));
 }
 let FR = new Float32Array(0), FG = new Float32Array(0), FB = new Float32Array(0);
 function X2(g: number, r: number, gg: number, b: number): void {
@@ -361,21 +371,27 @@ function flashes(clock: number, x: number, y: number, height: number, w: number,
     p.x = x + Math.cos(way) * off; p.y = y + Math.sin(way) * off; p.z = Math.min(height - DEEP * 0.12, DEEP * -(0.45 + 0.35 * draw(slot, k + 7))); p.wide = 0.05 + 0.1 * draw(slot, k + 8);
   }
 }
+/** A light's fall toward the night, evener to the eye: its power of 0.62, from a table (asked for at every point of the net). */
+const DUSK = Float32Array.from({ length: 1202 }, (_, n) => (n / 1024) ** 0.62);
+const dusk = (v: number): number => DUSK[v >= 1.17 ? 1200 : (v * 1024 + 0.5) | 0];
 const depthNow = (height: number): number => clamp01((AMONG - height) / AMONG);
 
 const skyC = new Float32Array(3);
+/** What it is asked with (laid here, not handed over: a number handed to a function ten thousand times a picture is ten thousand things to clear away): how low the line goes by, how steeply up it goes, the camera's height, how high the haze stands, how high the sun and how near the line to it, how much one is in the air. */
+const SKY = new Float64Array(7);
 /** The sky's own light along a line that goes by `low` over the tops; how much of it hides what is behind. */
-function skyOf(low: number, b: number, height: number, high: number, sunUp: number, toSun: number, inAir: number, look: GasLook, s: readonly [number, number, number]): number {
+function skyOf(look: GasLook, s: readonly [number, number, number]): number {
+  const low = SKY[0], b = SKY[1], height = SKY[2], high = SKY[3], sunUp = SKY[4], toSun = SKY[5], inAir = SKY[6];
   const day = clamp01((sunUp + 0.1) / 0.4);
   const dim = Math.max(0, -height / DEEP);
   // (How much air the line goes through: past the ball, as low as it comes; up from the eye, the less the steeper.)
   const thin = b < 0 ? Math.exp(-Math.max(0, low) / high) * 6 : (Math.exp(-Math.max(0, height) / high) * 0.42) / (b + 0.07);
   const cover = 1 - (1 - inAir * 0.96) * Math.exp(-thin * (1 - 0.5 * clamp01(height * 5)));
   // The sun, a dull spot through the cloud over one: wider and dimmer the deeper.
-  const spot = inAir * (0.55 * Math.max(0, toSun) ** 40 + 0.35 * Math.max(0, toSun) ** 7);
+  const spot = inAir <= 0 || toSun <= 0 ? 0 : inAir * (0.55 * toSun ** 40 + 0.35 * toSun ** 7);
   const up = clamp01(b * 1.6);
   const light = day * (1 - 0.25 * inAir) * (0.42 + (0.4 - 0.3 * inAir) * Math.min(1, thin / 3) + 0.3 * inAir * up + spot);
-  for (let c = 0; c < 3; c += 1) skyC[c] = ((look.deep[c] * 0.8 + (look.haze[c] - look.deep[c] * 0.8) * clamp01(thin * 0.24)) * (1 - inAir) + (look.haze[c] * 0.65 + look.second[c] * 0.35) * inAir) * light * s[c] * less((dim / look.reach[c]) ** 2) + look.glow[c] * look.ember * dim * dim * 0.5;
+  for (let c = 0; c < 3; c += 1) skyC[c] = ((look.deep[c] * 0.8 + (look.haze[c] - look.deep[c] * 0.8) * clamp01(thin * 0.24)) * (1 - inAir) + (look.haze[c] * 0.65 + look.second[c] * 0.35) * inAir) * light * s[c] * less((dim / look.reach[c]) * (dim / look.reach[c])) + look.glow[c] * look.ember * dim * dim * 0.5;
   return cover;
 }
 /** How far from the world's middle the sun's line through a place on its tops goes through the ring's plane: under the ring's inner edge there is none (it never does so on the lit side). */
@@ -406,8 +422,229 @@ const SCATTER = Float32Array.from({ length: 256 }, (_, n) => { const v = (n & 15
 const BAYER255 = BAYER.map((v) => v * 255);
 /** The three other turnings of the pattern: which level, and how far aside a cell looks. */
 const BAYER1 = BAYER.map((_, n) => BAYER[((n + 1) & 3) + (((n >> 2) + 2) & 3) * 4]), BAYER2 = BAYER.map((_, n) => BAYER[((n >> 2) & 3) + (((n & 3) + 1) & 3) * 4]), BAYER3 = BAYER.map((_, n) => BAYER[((n + 2) & 3) + (((n >> 2) + 1) & 3) * 4]);
+/** The light in steps, evener to the eye by its root: which step a light is on. */
 const ROOT = new Float32Array(1026);
-for (let n = 0; n < 1026; n += 1) ROOT[n] = Math.sqrt(n / 1024);
+for (let n = 0; n < 1026; n += 1) ROOT[n] = Math.sqrt(n / 1024) * TONES;
+/** How light each step is, 0 to 255. */
+const TONE = Float64Array.from({ length: TONES + 3 }, (_, n) => Math.min(1, n / TONES) ** 2 * 255);
+/** The stretch of the map a block shows: least and most square across, least and most down. */
+const SPAN = new Float64Array(4);
+/** Whether a level's window has room for it. */
+function fits(skin: Skin, l: number): boolean {
+  const level = skin.levels[l], s = 1 << l;
+  return level !== undefined && (SPAN[0] - 1) * s >= level.x && (SPAN[1] + 2) * s < level.x + SIDE && (SPAN[2] - 1) * s >= level.y && (SPAN[3] + 2) * s < level.y + SIDE;
+}
+/**
+ * What all blocks of one picture share, and (`LEVEL`) which two levels the block at hand is read from. The painter is in five pieces, one for each kind of block, and they are given little:
+ * in one piece the browser threw its quick version of it away whenever a rare kind of block turned up, and crawled till it had another.
+ */
+const PICTURE = {
+  w: 1, inv: 1, step: 1, round: 1, tall: 1, black: 0, kr: 0, kg: 0, kb: 0, hr: 0.5, hg: 0.5, hb: 0.5, ink: new Float32Array(0) as Float32Array, mapW: 1, mapH: 1, now: ringShown(), was: ringWas(), quick: true, stale: 0.5, passing: false, passed: 0.5,
+  sure: 0.5, edge: 0.5, carve: 0.5, white: 0.5, streets: 0.5, pale: 4, ring: undefined as readonly [number, number] | undefined, blur: 0.5, dark0: 0.5, dark1: 0.5, near: 0.5, finest: 0.5, height: 0.5, dye: undefined as GasView['dye'],
+};
+const NOTHING: Uint8Array = new Uint8Array(0);
+const LEVEL = { cells1: NOTHING, cells2: NOTHING, high1: NOTHING, high2: NOTHING, lit1: NOTHING, lit2: NOTHING, stands1: NOTHING, stands2: NOTHING, tile1: 0, tile2: 0, k1: 1, k2: 1, fine1: false, fine2: false, stood: false };
+/** A block with all four corners on near clouds: the ring's tones as they are. Says whether every cell was; should one look past them, the block is done another way. */
+function quickBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number): boolean {
+  const { w, inv, round, tall, now, was, passing, passed } = PICTURE, { c0: rc0, c1: rc1, r0: rr0, r1: rr1 } = now;
+  for (let y = by; y <= yEnd; y += 1) {
+    const ty = (y - by) * inv, uy = 1 - ty, line = y * w, row = (y & 3) << 2;
+    let co = CO[g] * uy + CO[g2] * ty, up = UP[g] * uy + UP[g2] * ty;
+    const cod = (CO[g1] * uy + CO[g3] * ty - co) * inv, upd = (UP[g1] * uy + UP[g3] * ty - up) * inv;
+    let oc = 0, ocd = 0, ou = 0, oud = 0;
+    if (passing) { oc = CO2[g] * uy + CO2[g2] * ty; ocd = (CO2[g1] * uy + CO2[g3] * ty - oc) * inv; ou = UP2[g] * uy + UP2[g2] * ty; oud = (UP2[g1] * uy + UP2[g3] * ty - ou) * inv; }
+    for (let x = bx; x <= xEnd; x += 1, co += cod, up += upd, oc += ocd, ou += oud) {
+      const older = passing && SCATTER[((y & 15) << 4) | (x & 15)] >= passed, it = older ? was : now;
+      const c = Math.floor(older ? oc : co), u = (older ? ou : up) | 0;
+      if (older ? c < was.c0 || c > was.c1 || u < was.r0 || u >= was.r1 : c < rc0 || c > rc1 || u < rr0 || u >= rr1) return false;
+      const hit = (c < 0 ? c + round : c >= round ? c - round : c) * tall + u;
+      if (it.step[hit] === NONE) return false;
+      pixels[line + x] = BAYER255[(x & 3) + row] < it.part[hit] ? it.light[hit] : it.low[hit];
+    }
+  }
+  return true;
+}
+/** A block with nothing in it but the sky's own haze. */
+function skyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number): void {
+  const { w, inv, black, kr, kg, kb } = PICTURE;
+  // (Its colour is one for so small a block; how light it is goes on evenly.)
+  const r = (R[g] + R[g1] + R[g2] + R[g3]) / 4, gr = (G[g] + G[g1] + G[g2] + G[g3]) / 4, b = (B[g] + B[g1] + B[g2] + B[g3]) / 4, most = Math.max(r, gr, b, 1e-6), cr = r / most, cg = gr / most, cb = b / most;
+  const s0 = Math.max(R[g], G[g], B[g]), s1 = Math.max(R[g1], G[g1], B[g1]), s2 = Math.max(R[g2], G[g2], B[g2]), s3 = Math.max(R[g3], G[g3], B[g3]);
+  for (let y = by; y <= yEnd; y += 1) {
+    const ty = (y - by) * inv, uy = 1 - ty, row = (y & 3) << 2, line = y * w, aa = A[g] * uy + A[g2] * ty, ad = (A[g1] * uy + A[g3] * ty - aa) * inv, sa = s0 * uy + s2 * ty, sd = (s1 * uy + s3 * ty - sa) * inv;
+    for (let x = bx; x <= xEnd; x += 1) {
+      const hides = aa + ad * (x - bx), bay = BAYER[(x & 3) + row];
+      if (hides < 0.97 && bay >= hides) continue;
+      const full = sa + sd * (x - bx), light = hides < 0.97 ? full / hides : full;
+      if (light < 0.5) { pixels[line + x] = black; continue; }
+      const k = TONE[(ROOT[light >= 255 ? 1024 : (light * 4.0157) | 0] + bay) | 0], pr = cr * k, pg = cg * k, pb = cb * k;
+      pixels[line + x] = 0xff000000 | ((pb > kb ? pb : kb) << 16) | ((pg > kg ? pg : kg) << 8) | (pr > kr ? pr : kr);
+    }
+  }
+}
+/** Which two levels a block is read from, each with room for all of it; else a coarser one: into `LEVEL`. */
+function levelsOf(skin: Skin, g: number, g1: number, g2: number, g3: number): void {
+  const { carve, finest } = PICTURE, m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3];
+  let least = Infinity, most = -Infinity, low = Infinity, high = -Infinity;
+  if (m0 > 0) { least = most = X[g]; low = high = Y[g]; }
+  if (m1 > 0) { const x = X[g1], y = Y[g1]; if (x < least) least = x; if (x > most) most = x; if (y < low) low = y; if (y > high) high = y; }
+  if (m2 > 0) { const x = X[g2], y = Y[g2]; if (x < least) least = x; if (x > most) most = x; if (y < low) low = y; if (y > high) high = y; }
+  if (m3 > 0) { const x = X[g3], y = Y[g3]; if (x < least) least = x; if (x > most) most = x; if (y < low) low = y; if (y > high) high = y; }
+  const f = Math.max(0, Math.min(finest, m0 > 0 ? L[g] : m1 > 0 ? L[g1] : m2 > 0 ? L[g2] : L[g3]));
+  let l1 = Math.floor(f), l2 = Math.min(LEVELS, l1 + 1);
+  V[3] = f - l1; SPAN[0] = least; SPAN[1] = most; SPAN[2] = low; SPAN[3] = high;
+  while (l1 > 0 && !fits(skin, l1)) l1 -= 1;
+  while (l2 > l1 && !fits(skin, l2)) l2 -= 1;
+  const one = skin.levels[l1], next = skin.levels[l2];
+  const k1 = 1 << l1, k2 = 1 << l2;
+  LEVEL.k1 = k1; LEVEL.k2 = k2; LEVEL.fine1 = l1 > 0; LEVEL.fine2 = l2 > 0; LEVEL.cells1 = one.cells; LEVEL.cells2 = next.cells; LEVEL.high1 = one.high; LEVEL.high2 = next.high; LEVEL.lit1 = one.lit; LEVEL.lit2 = next.lit;
+  LEVEL.stands1 = one.stands; LEVEL.stands2 = next.stands; LEVEL.tile1 = one.tile; LEVEL.tile2 = next.tile; LEVEL.stood = false;
+  if (carve > 0) {
+    // (Toward the eye over the map: far off as flat as the line is, but no flatter than a head can still be told.)
+    const ex = (LINE.x0 - (least + most) / 2) * LINE.narrow, ey = LINE.y0 - (low + high) / 2, ground = Math.sqrt(ex * ex + ey * ey) + 1e-6, lie = (carve * Math.min(3.2, ground * DEEP / Math.max(1e-6, PICTURE.height + (ground * DEEP) ** 2 / 2) * (1 + (ground * DEEP) ** 2))) / ground;
+    V[0] = (ex * lie) / LINE.narrow; V[1] = ey * lie;
+    const lv = skin.levels[l1 > 0 ? l1 : l2];
+    LEVEL.stood = l2 > 1 && (l1 > 5 || !calm(lv, l1 > 0 ? k1 : k2, least, most, low, high, V[0] * 0.95, V[1] * 0.95, 240));
+  }
+}
+/** A block of nothing but the tops, with or without near clouds before them (most of a picture): their light is one for so small a block, only their marks are each cell's own. */
+function topsBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number, beside: boolean): void {
+  const { w, inv, round, tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, stale, passing, passed, sure, edge, carve, white, streets, pale, ring, blur, dark0, dark1 } = PICTURE;
+  const { cells1, cells2, high1, high2, lit1, lit2, stands1, stands2, tile1, tile2, k1, k2, fine1, fine2, stood } = LEVEL, share = V[3];
+  const tt = (T[g] + T[g1] + T[g2] + T[g3]) / 4, own = 1 - tt, lr = (FR[g] + FR[g1] + FR[g2] + FR[g3]) / 4, lg = (FG[g] + FG[g1] + FG[g2] + FG[g3]) / 4, lb = (FB[g] + FB[g1] + FB[g2] + FB[g3]) / 4;
+  // (Its light goes on evenly from corner to corner, and the ring's shadow is each cell's own.)
+  const even = lg > 0.004 ? 1 / lg : 0, slopes = Math.abs(FG[g] - FG[g3]) + Math.abs(FG[g1] - FG[g2]) > lg * 0.03;
+  const shaded = ring !== undefined && Math.max(Q[g], Q[g1], Q[g2], Q[g3]) > dark0 && Math.min(Q[g], Q[g1], Q[g2], Q[g3]) < dark1;
+  const ar = hr * tt * lr, ag = hg * tt * lg, ab = hb * tt * lb, br = own * lr, bg = own * lg, bb = own * lb;
+  for (let y = by; y <= yEnd; y += 1) {
+    const ty = (y - by) * inv, uy = 1 - ty, row = (y & 3) << 2, line = y * w;
+    const xx0 = X[g] * uy + X[g2] * ty, yy0 = Y[g] * uy + Y[g2] * ty;
+    let co = 0, cod = 0, up = 0, upd = 0, oc = 0, ocd = 0, ou = 0, oud = 0;
+    if (beside) {
+      co = CO[g] * uy + CO[g2] * ty; cod = (CO[g1] * uy + CO[g3] * ty - co) * inv; up = UP[g] * uy + UP[g2] * ty; upd = (UP[g1] * uy + UP[g3] * ty - up) * inv;
+      if (passing) { oc = CO2[g] * uy + CO2[g2] * ty; ocd = (CO2[g1] * uy + CO2[g3] * ty - oc) * inv; ou = UP2[g] * uy + UP2[g2] * ty; oud = (UP2[g1] * uy + UP2[g3] * ty - ou) * inv; }
+    }
+    const xd = (X[g1] * uy + X[g3] * ty - xx0) * inv, yd = (Y[g1] * uy + Y[g3] * ty - yy0) * inv;
+    let day = 1, dayd = 0, met = 0, metd = 0;
+    if (slopes) { day = (FG[g] * uy + FG[g2] * ty) * even; dayd = ((FG[g1] * uy + FG[g3] * ty) * even - day) * inv; }
+    if (shaded) { met = Q[g] * uy + Q[g2] * ty; metd = (Q[g1] * uy + Q[g3] * ty - met) * inv; }
+    for (let x = bx; x <= xEnd; x += 1, day += dayd, met += metd) {
+      const p = (x & 3) + row, bay = BAYER[p], f = x - bx;
+      if (beside) {
+        const older = passing && SCATTER[((y & 15) << 4) | (x & 15)] >= passed, it = older ? was : now, c = Math.floor(older ? oc + ocd * f : co + cod * f), u = Math.floor(older ? ou + oud * f : up + upd * f);
+        if (c >= it.c0 && c <= it.c1 && u >= it.r0 && u < it.r1) {
+          const hit = (c < 0 ? c + round : c >= round ? c - round : c) * tall + u, n = it.step[hit];
+          if (n !== NONE && (stale === 0 || SCATTER[((x & 15) << 4) | (y & 15)] >= stale)) { const far = FAR[n]; if (far < sure || (far - sure) / edge < BAYER1[p]) { pixels[line + x] = BAYER255[p] < it.part[hit] ? it.light[hit] : it.low[hit]; continue; } }
+        }
+      }
+      const xx = xx0 + xd * f, yy = yy0 + yd * f, second = share > BAYER1[p], s = second ? k2 : k1, cells = second ? cells2 : cells1, inWindow = second ? fine2 : fine1;
+      const mx = xx * s + s * 0.5 + bay + 1048575.5, my = yy * s + s * 0.5 + BAYER2[p] + 1048575.5;
+      let li = 1, o = 0;
+      if (inWindow) { const q = stood && s >= 4 ? topsAt(second ? high2 : high1, second ? stands2 : stands1, second ? tile2 : tile1, mx, my, s, BAYER3[p]) : ((my | 0) & EDGE) * SIDE + ((mx | 0) & EDGE); o = q << 2; if (carve > 0) li = 1 + ((second ? lit2 : lit1)[q] * 0.0078125 - 1) * carve; }
+      else o = ((my < 1048576 ? 0 : my >= 1048576 + mapH ? mapH - 1 : (my | 0) - 1048576) * mapW + ((mx | 0) & (mapW - 1))) << 2;
+      const t = cells[o + 3], ice = t > 40 && white > 0.5 ? 138 + t * 0.44 : SHEET[cells[o]] + t * 0.35 + (cells[o + 2] - 128) * streets, n = ((cells[o + 1] >> (t > 40 ? pale : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
+      li *= day;
+      if (shaded) li *= ringLets(met, ring, blur);
+      const r = (ink[n] * br + ar) * li, gr = (ink[n + 1] * bg + ag) * li, b = (ink[n + 2] * bb + ab) * li;
+      const light = r > gr ? (r > b ? r : b) : gr > b ? gr : b;
+      if (light < 0.5) { pixels[line + x] = black; continue; }
+      const top = light > 255 ? 255 : light, k = TONE[(ROOT[(top * 4.0157) | 0] + bay) | 0] / light;
+      const cr = r * k, cg = gr * k, cb = b * k;
+      pixels[line + x] = 0xff000000 | ((cb > kb ? cb : kb) << 16) | ((cg > kg ? cg : kg) << 8) | (cr > kr ? cr : kr);
+    }
+  }
+}
+/** Any other block: the ball's edge, lightning, thin air, a dye. */
+function anyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number, any: boolean, whole: boolean, lightning: boolean): void {
+  const { w, inv, round, tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, quick, stale, passing, passed, sure, edge, carve, white, streets, pale, ring, blur, dark0, dark1, near, dye } = PICTURE;
+  const { cells1, cells2, high1, high2, lit1, lit2, stands1, stands2, tile1, tile2, k1, k2, fine1, fine2, stood } = LEVEL, share = V[3], m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3];
+  for (let y = by; y <= yEnd; y += 1) {
+    const ty = (y - by) * inv, uy = 1 - ty;
+    // Along the row everything goes in even steps.
+    let aa = A[g] * uy + A[g2] * ty, ra = R[g] * uy + R[g2] * ty, ga = G[g] * uy + G[g2] * ty, ba = B[g] * uy + B[g2] * ty;
+    const ad = (A[g1] * uy + A[g3] * ty - aa) * inv, rd = (R[g1] * uy + R[g3] * ty - ra) * inv, gd = (G[g1] * uy + G[g3] * ty - ga) * inv, bd = (B[g1] * uy + B[g3] * ty - ba) * inv;
+    let met = 9, metd = 0;
+    if (whole && ring !== undefined) { met = Q[g] * uy + Q[g2] * ty; metd = (Q[g1] * uy + Q[g3] * ty - met) * inv; }
+    let xx = 0, xd = 0, yy = 0, yd = 0, tt = 0, td = 0, fr = 0, frd = 0, fg = 0, fgd = 0, fb = 0, fbd = 0, ma = 0, md = 0;
+    if (whole) {
+      xx = X[g] * uy + X[g2] * ty; xd = (X[g1] * uy + X[g3] * ty - xx) * inv;
+      yy = Y[g] * uy + Y[g2] * ty; yd = (Y[g1] * uy + Y[g3] * ty - yy) * inv;
+      tt = T[g] * uy + T[g2] * ty; td = (T[g1] * uy + T[g3] * ty - tt) * inv;
+      fr = FR[g] * uy + FR[g2] * ty; frd = (FR[g1] * uy + FR[g3] * ty - fr) * inv;
+      fg = FG[g] * uy + FG[g2] * ty; fgd = (FG[g1] * uy + FG[g3] * ty - fg) * inv;
+      fb = FB[g] * uy + FB[g2] * ty; fbd = (FB[g1] * uy + FB[g3] * ty - fb) * inv;
+      ma = m0 * uy + m2 * ty; md = (m1 * uy + m3 * ty - ma) * inv;
+    }
+    const row = (y & 3) << 2;
+    let co = 0, cod = 0, up = 0, upd = 0, oc = 0, ocd = 0, ou = 0, oud = 0;
+    if (passing) { oc = CO2[g] * uy + CO2[g2] * ty; ocd = (CO2[g1] * uy + CO2[g3] * ty - oc) * inv; ou = UP2[g] * uy + UP2[g2] * ty; oud = (UP2[g1] * uy + UP2[g3] * ty - ou) * inv; }
+    if (near > 0) { co = CO[g] * uy + CO[g2] * ty; cod = (CO[g1] * uy + CO[g3] * ty - co) * inv; up = UP[g] * uy + UP[g2] * ty; upd = (UP[g1] * uy + UP[g3] * ty - up) * inv; }
+    for (let x = bx; x <= xEnd; x += 1, aa += ad, ra += rd, ga += gd, ba += bd, xx += xd, yy += yd, tt += td, fr += frd, fg += fgd, fb += fbd, ma += md, met += metd, co += cod, up += upd, oc += ocd, ou += oud) {
+      const p = (x & 3) + row, bay = BAYER[p];
+      let hides = aa, r = ra, gr = ga, b = ba;
+      if (any && !whole) {
+        // The ball's edge, true to a cell: on it only the points on the ball are asked, off it only those off it.
+        const tx = (x - bx) * inv, d3 = tx * ty, d1 = tx - d3, d2 = ty - d3, d0 = 1 - tx - ty + d3;
+        const asked = E[g] * d0 + E[g1] * d1 + E[g2] * d2 + E[g3] * d3 > 0, on = asked ? true : m0 > 0 && m1 > 0 && m2 > 0 && m3 > 0;
+        const a0 = m0 > 0 === on ? d0 + 1e-6 : 0, a1 = m1 > 0 === on ? d1 + 1e-6 : 0, a2 = m2 > 0 === on ? d2 + 1e-6 : 0, a3 = m3 > 0 === on ? d3 + 1e-6 : 0, k = 1 / (a0 + a1 + a2 + a3);
+        hides = (A[g] * a0 + A[g1] * a1 + A[g2] * a2 + A[g3] * a3) * k; r = (R[g] * a0 + R[g1] * a1 + R[g2] * a2 + R[g3] * a3) * k;
+        gr = (G[g] * a0 + G[g1] * a1 + G[g2] * a2 + G[g3] * a3) * k; b = (B[g] * a0 + B[g1] * a1 + B[g2] * a2 + B[g3] * a3) * k;
+        ma = on ? (M[g] * a0 + M[g1] * a1 + M[g2] * a2 + M[g3] * a3) * k : 0; md = 0;
+        if (on) {
+          xx = (X[g] * a0 + X[g1] * a1 + X[g2] * a2 + X[g3] * a3) * k; yy = (Y[g] * a0 + Y[g1] * a1 + Y[g2] * a2 + Y[g3] * a3) * k; tt = (T[g] * a0 + T[g1] * a1 + T[g2] * a2 + T[g3] * a3) * k;
+          if (ring !== undefined) met = (Q[g] * a0 + Q[g1] * a1 + Q[g2] * a2 + Q[g3] * a3) * k;
+          fr = (FR[g] * a0 + FR[g1] * a1 + FR[g2] * a2 + FR[g3] * a3) * k; fg = (FG[g] * a0 + FG[g1] * a1 + FG[g2] * a2 + FG[g3] * a3) * k; fb = (FB[g] * a0 + FB[g1] * a1 + FB[g2] * a2 + FB[g3] * a3) * k;
+        }
+      }
+      // The clouds round one stand before all that.
+      let hit = -1, far = 0, shown = now;
+      if (near > 0) {
+        let c = Math.floor(co), u = Math.floor(up);
+        if (passing && SCATTER[((y & 15) << 4) | (x & 15)] >= passed) { shown = was; c = Math.floor(oc); u = Math.floor(ou); }
+        if (c >= shown.c0 && c <= shown.c1 && u >= shown.r0 && u < shown.r1) {
+          hit = (c < 0 ? c + round : c >= round ? c - round : c) * tall + u;
+          const n = shown.step[hit];
+          if (n === NONE) hit = -1; else far = FAR[n];
+        }
+      }
+      if (hit >= 0 && (stale === 0 || SCATTER[((x & 15) << 4) | (y & 15)] >= stale) && (far < sure || (far - sure) / edge < BAYER1[p])) {
+        if (quick && !lightning) { pixels[y * w + x] = bay * 255 < shown.part[hit] ? shown.light[hit] : shown.low[hit]; continue; }
+        const own = shown.ink[hit];
+        r = own & 255; gr = (own >>> 8) & 255; b = (own >>> 16) & 255; hides = 1;
+        if (lightning) { const tx = (x - bx) * inv, f = (HS[g] * (1 - tx) + HS[g1] * tx) * uy + (HS[g2] * (1 - tx) + HS[g3] * tx) * ty; r += 190 * f; gr += 205 * f; b += 255 * f; }
+      } else if (hides < 0.97 && bay >= hides) continue;
+      else if (ma > 0) {
+        // (Between two levels, and between two squares, the pattern decides: nothing is ever smeared.)
+        const second = share > BAYER1[p], s = second ? k2 : k1, cells = second ? cells2 : cells1, inWindow = second ? fine2 : fine1;
+        const mx = xx * s + s * 0.5 + bay - 0.5 + 1048576, my = yy * s + s * 0.5 + BAYER2[p] - 0.5 + 1048576;
+        let li = ma, o = 0;
+        if (inWindow) { const q = stood && s >= 4 ? topsAt(second ? high2 : high1, second ? stands2 : stands1, second ? tile2 : tile1, mx, my, s, BAYER3[p]) : ((my | 0) & EDGE) * SIDE + ((mx | 0) & EDGE); o = q << 2; if (carve > 0) li *= 1 + ((second ? lit2 : lit1)[q] * 0.0078125 - 1) * carve; }
+        else o = ((my < 1048576 ? 0 : my >= 1048576 + mapH ? mapH - 1 : (my | 0) - 1048576) * mapW + ((mx | 0) & (mapW - 1))) << 2;
+        const t = cells[o + 3], ice = t > 40 && white > 0.5 ? 138 + t * 0.44 : SHEET[cells[o]] + t * 0.35 + (cells[o + 2] - 128) * streets, n = ((cells[o + 1] >> (t > 40 ? pale : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
+        if (met > dark0 && met < dark1 && ring !== undefined) li *= ringLets(met, ring, blur);
+        r += (ink[n] + (hr - ink[n]) * tt) * fr * li;
+        gr += (ink[n + 1] + (hg - ink[n + 1]) * tt) * fg * li;
+        b += (ink[n + 2] + (hb - ink[n + 2]) * tt) * fb * li;
+      }
+      const at = y * w + x;
+      // (Thin air: some cells of it, the rest what is behind.)
+      if (hides < 0.97) { const k = 1 / hides; r *= k; gr *= k; b *= k; }
+      let light = r > gr ? (r > b ? r : b) : gr > b ? gr : b;
+      if (light < 0.5) { pixels[at] = black; continue; }
+      if (dye !== undefined) {
+        const s = Math.min(0.999, (0.3 * r + 0.55 * gr + 0.15 * b) / 255) * (dye.length - 1) + bay * 0.999;
+        const c = dye[Math.min(dye.length - 1, s | 0)];
+        pixels[at] = pixel(c[0], c[1], c[2]);
+        continue;
+      }
+      if (light > 255) { const k = 255 / light; r *= k; gr *= k; b *= k; light = 255; }
+      // The light in steps, evener to the eye by its root; the colour as it is.
+      const k = TONE[(ROOT[(light * 4.0157) | 0] + bay) | 0] / light;
+      r *= k; gr *= k; b *= k;
+      pixels[at] = 0xff000000 | ((b > kb ? b : kb) << 16) | ((gr > kg ? gr : kg) << 8) | (r > kr ? r : kr);
+    }
+  }
+}
 function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: Skin, ink: Float32Array, x0: number, x1: number, y0: number, y1: number, cols: number, step: number, finest: number, near: number, struck: boolean): void {
   const { black, dye } = v;
   const round = ringRound(v.focal);
@@ -416,189 +653,34 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   const [hr, hg, hb] = look.haze;
   // (For nearly all of a picture among the clouds: the ring has the two tones ready.)
   const quick = dye === undefined, now = ringShown(), was = ringWas(), stale = near > 0 ? SINCE.stale : 0, passing = near > 0 && PASS.part < 1, passed = PASS.part, sure = near * 0.35, edge = near * 0.4;
-  const { c0: rc0, c1: rc1, r0: rr0, r1: rr1, tall } = now;
   const { w: mapW, h: mapH } = skin.air;
   // (How hard the clouds' own height throws light and shade: more the nearer, till the march takes over.)
   const carve = LINE.deep;
   // (A head that stands high is fresh ice: whiter than the sheet, with little dust.)
   // (And on the sheets lie streets of thicker and thinner cloud, along the wind.)
-  const white = LINE.calm, streets = 0.42 * LINE.calm, pale = LINE.calm > 0.5 ? 5 : 4;
+  V[2] = step > NET ? 80 : 60;
+  const white = LINE.calm, streets = 0.95 * LINE.calm, pale = LINE.calm > 0.5 ? 5 : 4;
   // The ring's shadow: how wide its edge is (the sun's width, over the way from the ring down to the clouds, aslant).
   const { ring } = v, blur = ((v.sunWide ?? SUN_WIDE) * 0.8) / Math.max(0.2, Math.abs(sun[1])), dark0 = ring === undefined ? 9 : ring[0] - blur, dark1 = ring === undefined ? 0 : ring[1] + blur;
-  for (let by = y0, j = 0; by <= y1; by += step, j += 1) {
-    const yEnd = Math.min(y1, by + step - 1);
-    for (let bx = x0, i = 0; bx <= x1; bx += step, i += 1) {
+  Object.assign(PICTURE, { w, inv, step, round, tall: now.tall, black, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, was, quick, stale, passing, passed, sure, edge, carve, white, streets, pale, ring, blur, dark0, dark1, near, finest, height: v.height, dye });
+  // (Downward block by block, not across: the rings of near clouds lie in memory column by column.)
+  for (let bx = x0, i = 0; bx <= x1; bx += step, i += 1) {
+    for (let by = y0, j = 0; by <= y1; by += step, j += 1) {
+      const yEnd = Math.min(y1, by + step - 1);
       const g = j * cols + i, g1 = g + 1, g2 = g + cols, g3 = g2 + 1;
       if (near <= 0 && A[g] + A[g1] + A[g2] + A[g3] < 0.03) continue;
-      const xEnd = Math.min(x1, bx + step - 1);
-      const lightning = struck && HS[g] + HS[g1] + HS[g2] + HS[g3] > 0.004;
-      if (quick && !lightning && near > 0 && stale === 0 && FA[g] > 0 && FA[g1] > 0 && FA[g2] > 0 && FA[g3] > 0 && Math.max(FA[g], FA[g1], FA[g2], FA[g3]) < sure && (!passing || (FA2[g] > 0 && FA2[g1] > 0 && FA2[g2] > 0 && FA2[g3] > 0 && Math.max(FA2[g], FA2[g1], FA2[g2], FA2[g3]) < sure))) {
-        // (All four corners on near clouds: the ring's tones as they are; should one cell look past them, the block is done the long way.)
-        let whole = true;
-        for (let y = by; y <= yEnd && whole; y += 1) {
-          const ty = (y - by) * inv, uy = 1 - ty, line = y * w, row = (y & 3) << 2;
-          let co = CO[g] * uy + CO[g2] * ty, up = UP[g] * uy + UP[g2] * ty;
-          const cod = (CO[g1] * uy + CO[g3] * ty - co) * inv, upd = (UP[g1] * uy + UP[g3] * ty - up) * inv;
-          let oc = 0, ocd = 0, ou = 0, oud = 0;
-          if (passing) { oc = CO2[g] * uy + CO2[g2] * ty; ocd = (CO2[g1] * uy + CO2[g3] * ty - oc) * inv; ou = UP2[g] * uy + UP2[g2] * ty; oud = (UP2[g1] * uy + UP2[g3] * ty - ou) * inv; }
-          for (let x = bx; x <= xEnd; x += 1, co += cod, up += upd, oc += ocd, ou += oud) {
-            const older = passing && SCATTER[((y & 15) << 4) | (x & 15)] >= passed, it = older ? was : now;
-            const c = Math.floor(older ? oc : co), u = (older ? ou : up) | 0;
-            if (older ? c < was.c0 || c > was.c1 || u < was.r0 || u >= was.r1 : c < rc0 || c > rc1 || u < rr0 || u >= rr1) { whole = false; break; }
-            const hit = (c < 0 ? c + round : c >= round ? c - round : c) * tall + u;
-            if (it.step[hit] === NONE) { whole = false; break; }
-            pixels[line + x] = BAYER255[(x & 3) + row] < it.part[hit] ? it.light[hit] : it.low[hit];
-          }
-        }
-        if (whole) continue;
-      }
-      const m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3], any = m0 + m1 + m2 + m3 > 0.004, whole = m0 > 0 && m1 > 0 && m2 > 0 && m3 > 0;
-      // Which two levels this block is read from, each with room for all of it; else a coarser one.
-      let cells1 = skin.levels[0].cells, cells2 = cells1, high1 = skin.levels[0].high, high2 = high1, lit1 = skin.levels[0].lit, lit2 = lit1, k1 = 1, k2 = 1, fine1 = false, fine2 = false, share = 0, stood = false;
-      if (any) {
-        const least = Math.min(m0 > 0 ? X[g] : Infinity, m1 > 0 ? X[g1] : Infinity, m2 > 0 ? X[g2] : Infinity, m3 > 0 ? X[g3] : Infinity), most = Math.max(m0 > 0 ? X[g] : -Infinity, m1 > 0 ? X[g1] : -Infinity, m2 > 0 ? X[g2] : -Infinity, m3 > 0 ? X[g3] : -Infinity);
-        const low = Math.min(m0 > 0 ? Y[g] : Infinity, m1 > 0 ? Y[g1] : Infinity, m2 > 0 ? Y[g2] : Infinity, m3 > 0 ? Y[g3] : Infinity), high = Math.max(m0 > 0 ? Y[g] : -Infinity, m1 > 0 ? Y[g1] : -Infinity, m2 > 0 ? Y[g2] : -Infinity, m3 > 0 ? Y[g3] : -Infinity);
-        const f = Math.max(0, Math.min(finest, m0 > 0 ? L[g] : m1 > 0 ? L[g1] : m2 > 0 ? L[g2] : L[g3]));
-        const fits = (l: number): boolean => {
-          const level = skin.levels[l], s = 1 << l;
-          return level !== undefined && (least - 1) * s >= level.x && (most + 2) * s < level.x + WINDOW && (low - 1) * s >= level.y && (high + 2) * s < level.y + WINDOW;
-        };
-        let l1 = Math.floor(f), l2 = Math.min(LEVELS, l1 + 1);
-        share = f - l1;
-        while (l1 > 0 && !fits(l1)) l1 -= 1;
-        while (l2 > l1 && !fits(l2)) l2 -= 1;
-        const one = skin.levels[l1], next = skin.levels[l2];
-        k1 = 1 << l1; k2 = 1 << l2; fine1 = l1 > 0; fine2 = l2 > 0; cells1 = one.cells; cells2 = next.cells; high1 = one.high; high2 = next.high; lit1 = one.lit; lit2 = next.lit;
-        if (carve > 0) {
-          // (Toward the eye over the map: far off as flat as the line is, but no flatter than a head can still be told.)
-          const ex = (LINE.x0 - (least + most) / 2) * LINE.narrow, ey = LINE.y0 - (low + high) / 2, ground = Math.hypot(ex, ey) + 1e-6, lie = (carve * Math.min(3.2, ground * DEEP / Math.max(1e-6, v.height + (ground * DEEP) ** 2 / 2) * (1 + (ground * DEEP) ** 2))) / ground;
-          V[0] = (ex * lie) / LINE.narrow; V[1] = ey * lie;
-          const lv = skin.levels[l1 > 0 ? l1 : l2];
-stood = l2 > 1 && !calm(lv, l1 > 0 ? k1 : k2, least, most, low, high, V[0] * 0.95, V[1] * 0.95, 240);
-        }
-      }
-      if (whole && dye === undefined && m0 === 1 && m1 === 1 && m2 === 1 && m3 === 1 && (near <= 0 || (FA[g] <= 0 && FA[g1] <= 0 && FA[g2] <= 0 && FA[g3] <= 0 && !passing))) {
-        // Nothing here but the tops (most of a ball): their light is one for so small a block, only their marks are each cell's own.
-        const tt = (T[g] + T[g1] + T[g2] + T[g3]) / 4, own = 1 - tt, lr = (FR[g] + FR[g1] + FR[g2] + FR[g3]) / 4, lg = (FG[g] + FG[g1] + FG[g2] + FG[g3]) / 4, lb = (FB[g] + FB[g1] + FB[g2] + FB[g3]) / 4;
-        // (Its light goes on evenly from corner to corner, and the ring's shadow is each cell's own.)
-        const even = lg > 0.004 ? 1 / lg : 0, slopes = Math.abs(FG[g] - FG[g3]) + Math.abs(FG[g1] - FG[g2]) > lg * 0.03;
-        const shaded = ring !== undefined && Math.max(Q[g], Q[g1], Q[g2], Q[g3]) > dark0 && Math.min(Q[g], Q[g1], Q[g2], Q[g3]) < dark1;
-        const ar = hr * tt * lr, ag = hg * tt * lg, ab = hb * tt * lb, br = own * lr, bg = own * lg, bb = own * lb;
-        for (let y = by; y <= yEnd; y += 1) {
-          const ty = (y - by) * inv, uy = 1 - ty, row = (y & 3) << 2, line = y * w;
-          let xx = X[g] * uy + X[g2] * ty, yy = Y[g] * uy + Y[g2] * ty;
-          const xd = (X[g1] * uy + X[g3] * ty - xx) * inv, yd = (Y[g1] * uy + Y[g3] * ty - yy) * inv;
-          let day = 1, dayd = 0, met = 0, metd = 0;
-          if (slopes) { day = (FG[g] * uy + FG[g2] * ty) * even; dayd = ((FG[g1] * uy + FG[g3] * ty) * even - day) * inv; }
-          if (shaded) { met = Q[g] * uy + Q[g2] * ty; metd = (Q[g1] * uy + Q[g3] * ty - met) * inv; }
-          for (let x = bx; x <= xEnd; x += 1, xx += xd, yy += yd, day += dayd, met += metd) {
-            const p = (x & 3) + row, bay = BAYER[p], second = share > BAYER1[p], s = second ? k2 : k1, cells = second ? cells2 : cells1, inWindow = second ? fine2 : fine1;
-            const mx = xx * s + s * 0.5 + bay + 1048575.5, my = yy * s + s * 0.5 + BAYER2[p] + 1048575.5;
-            let li = 1, o = 0;
-            if (inWindow) { const q = stood && s >= 4 ? topsAt(second ? high2 : high1, mx, my, s, BAYER3[p]) : ((my | 0) & EDGE) * SIDE + ((mx | 0) & EDGE); o = q << 2; if (carve > 0) li = 1 + ((second ? lit2 : lit1)[q] * 0.0078125 - 1) * carve; }
-            else o = ((my < 1048576 ? 0 : my >= 1048576 + mapH ? mapH - 1 : (my | 0) - 1048576) * mapW + ((mx | 0) & (mapW - 1))) << 2;
-            const t = cells[o + 3], ice = t > 40 && white > 0.5 ? 138 + t * 0.44 : SHEET[cells[o]] + t * 0.35 + (cells[o + 2] - 128) * streets, n = ((cells[o + 1] >> (t > 40 ? pale : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
-            li *= day;
-            if (shaded) li *= ringLets(met, ring, blur);
-            const r = (ink[n] * br + ar) * li, gr = (ink[n + 1] * bg + ag) * li, b = (ink[n + 2] * bb + ab) * li;
-            const light = r > gr ? (r > b ? r : b) : gr > b ? gr : b;
-            if (light < 0.5) { pixels[line + x] = black; continue; }
-            const top = light > 255 ? 255 : light, q = ((ROOT[(top * 4.0157) | 0] * TONES + bay) | 0) / TONES, k = (q > 1 ? 255 : q * q * 255) / light;
-            const cr = r * k, cg = gr * k, cb = b * k;
-            pixels[line + x] = 0xff000000 | ((cb > kb ? cb : kb) << 16) | ((cg > kg ? cg : kg) << 8) | (cr > kr ? cr : kr);
-          }
-        }
-        continue;
-      }
-      for (let y = by; y <= yEnd; y += 1) {
-        const ty = (y - by) * inv, uy = 1 - ty;
-        // Along the row everything goes in even steps.
-        let aa = A[g] * uy + A[g2] * ty, ra = R[g] * uy + R[g2] * ty, ga = G[g] * uy + G[g2] * ty, ba = B[g] * uy + B[g2] * ty;
-        const ad = (A[g1] * uy + A[g3] * ty - aa) * inv, rd = (R[g1] * uy + R[g3] * ty - ra) * inv, gd = (G[g1] * uy + G[g3] * ty - ga) * inv, bd = (B[g1] * uy + B[g3] * ty - ba) * inv;
-        let met = 9, metd = 0;
-        if (whole && ring !== undefined) { met = Q[g] * uy + Q[g2] * ty; metd = (Q[g1] * uy + Q[g3] * ty - met) * inv; }
-        let xx = 0, xd = 0, yy = 0, yd = 0, tt = 0, td = 0, fr = 0, frd = 0, fg = 0, fgd = 0, fb = 0, fbd = 0, ma = 0, md = 0;
-        if (whole) {
-          xx = X[g] * uy + X[g2] * ty; xd = (X[g1] * uy + X[g3] * ty - xx) * inv;
-          yy = Y[g] * uy + Y[g2] * ty; yd = (Y[g1] * uy + Y[g3] * ty - yy) * inv;
-          tt = T[g] * uy + T[g2] * ty; td = (T[g1] * uy + T[g3] * ty - tt) * inv;
-          fr = FR[g] * uy + FR[g2] * ty; frd = (FR[g1] * uy + FR[g3] * ty - fr) * inv;
-          fg = FG[g] * uy + FG[g2] * ty; fgd = (FG[g1] * uy + FG[g3] * ty - fg) * inv;
-          fb = FB[g] * uy + FB[g2] * ty; fbd = (FB[g1] * uy + FB[g3] * ty - fb) * inv;
-          ma = m0 * uy + m2 * ty; md = (m1 * uy + m3 * ty - ma) * inv;
-        }
-        const row = (y & 3) << 2;
-        let co = 0, cod = 0, up = 0, upd = 0, oc = 0, ocd = 0, ou = 0, oud = 0;
-        if (passing) { oc = CO2[g] * uy + CO2[g2] * ty; ocd = (CO2[g1] * uy + CO2[g3] * ty - oc) * inv; ou = UP2[g] * uy + UP2[g2] * ty; oud = (UP2[g1] * uy + UP2[g3] * ty - ou) * inv; }
-        if (near > 0) { co = CO[g] * uy + CO[g2] * ty; cod = (CO[g1] * uy + CO[g3] * ty - co) * inv; up = UP[g] * uy + UP[g2] * ty; upd = (UP[g1] * uy + UP[g3] * ty - up) * inv; }
-        for (let x = bx; x <= xEnd; x += 1, aa += ad, ra += rd, ga += gd, ba += bd, xx += xd, yy += yd, tt += td, fr += frd, fg += fgd, fb += fbd, ma += md, met += metd, co += cod, up += upd, oc += ocd, ou += oud) {
-          const p = (x & 3) + row, bay = BAYER[p];
-          let hides = aa, r = ra, gr = ga, b = ba;
-          if (any && !whole) {
-            // The ball's edge, true to a cell: on it only the points on the ball are asked, off it only those off it.
-            const tx = (x - bx) * inv, d3 = tx * ty, d1 = tx - d3, d2 = ty - d3, d0 = 1 - tx - ty + d3;
-            const asked = E[g] * d0 + E[g1] * d1 + E[g2] * d2 + E[g3] * d3 > 0, on = asked ? true : m0 > 0 && m1 > 0 && m2 > 0 && m3 > 0;
-            const a0 = m0 > 0 === on ? d0 + 1e-6 : 0, a1 = m1 > 0 === on ? d1 + 1e-6 : 0, a2 = m2 > 0 === on ? d2 + 1e-6 : 0, a3 = m3 > 0 === on ? d3 + 1e-6 : 0, k = 1 / (a0 + a1 + a2 + a3);
-            hides = (A[g] * a0 + A[g1] * a1 + A[g2] * a2 + A[g3] * a3) * k; r = (R[g] * a0 + R[g1] * a1 + R[g2] * a2 + R[g3] * a3) * k;
-            gr = (G[g] * a0 + G[g1] * a1 + G[g2] * a2 + G[g3] * a3) * k; b = (B[g] * a0 + B[g1] * a1 + B[g2] * a2 + B[g3] * a3) * k;
-            ma = on ? (M[g] * a0 + M[g1] * a1 + M[g2] * a2 + M[g3] * a3) * k : 0; md = 0;
-            if (on) {
-              xx = (X[g] * a0 + X[g1] * a1 + X[g2] * a2 + X[g3] * a3) * k; yy = (Y[g] * a0 + Y[g1] * a1 + Y[g2] * a2 + Y[g3] * a3) * k; tt = (T[g] * a0 + T[g1] * a1 + T[g2] * a2 + T[g3] * a3) * k;
-              if (ring !== undefined) met = (Q[g] * a0 + Q[g1] * a1 + Q[g2] * a2 + Q[g3] * a3) * k;
-              fr = (FR[g] * a0 + FR[g1] * a1 + FR[g2] * a2 + FR[g3] * a3) * k; fg = (FG[g] * a0 + FG[g1] * a1 + FG[g2] * a2 + FG[g3] * a3) * k; fb = (FB[g] * a0 + FB[g1] * a1 + FB[g2] * a2 + FB[g3] * a3) * k;
-            }
-          }
-          // The clouds round one stand before all that.
-          let hit = -1, far = 0, shown = now;
-          if (near > 0) {
-            let c = Math.floor(co), u = Math.floor(up);
-            if (passing && SCATTER[((y & 15) << 4) | (x & 15)] >= passed) { shown = was; c = Math.floor(oc); u = Math.floor(ou); }
-            if (c >= shown.c0 && c <= shown.c1 && u >= shown.r0 && u < shown.r1) {
-              hit = (c < 0 ? c + round : c >= round ? c - round : c) * tall + u;
-              const n = shown.step[hit];
-              if (n === NONE) hit = -1; else far = FAR[n];
-            }
-          }
-          if (hit >= 0 && (stale === 0 || SCATTER[((x & 15) << 4) | (y & 15)] >= stale) && (far < sure || (far - sure) / edge < BAYER1[p])) {
-            if (quick && !lightning) { pixels[y * w + x] = bay * 255 < shown.part[hit] ? shown.light[hit] : shown.low[hit]; continue; }
-            const own = shown.ink[hit];
-            r = own & 255; gr = (own >>> 8) & 255; b = (own >>> 16) & 255; hides = 1;
-            if (lightning) { const tx = (x - bx) * inv, f = (HS[g] * (1 - tx) + HS[g1] * tx) * uy + (HS[g2] * (1 - tx) + HS[g3] * tx) * ty; r += 190 * f; gr += 205 * f; b += 255 * f; }
-          } else if (hides < 0.97 && bay >= hides) continue;
-          else if (ma > 0) {
-            // (Between two levels, and between two squares, the pattern decides: nothing is ever smeared.)
-            const second = share > BAYER1[p], s = second ? k2 : k1, cells = second ? cells2 : cells1, inWindow = second ? fine2 : fine1;
-            const mx = xx * s + s * 0.5 + bay - 0.5 + 1048576, my = yy * s + s * 0.5 + BAYER2[p] - 0.5 + 1048576;
-            let li = ma, o = 0;
-            if (inWindow) { const q = stood && s >= 4 ? topsAt(second ? high2 : high1, mx, my, s, BAYER3[p]) : ((my | 0) & EDGE) * SIDE + ((mx | 0) & EDGE); o = q << 2; if (carve > 0) li *= 1 + ((second ? lit2 : lit1)[q] * 0.0078125 - 1) * carve; }
-            else o = ((my < 1048576 ? 0 : my >= 1048576 + mapH ? mapH - 1 : (my | 0) - 1048576) * mapW + ((mx | 0) & (mapW - 1))) << 2;
-            const t = cells[o + 3], ice = t > 40 && white > 0.5 ? 138 + t * 0.44 : SHEET[cells[o]] + t * 0.35 + (cells[o + 2] - 128) * streets, n = ((cells[o + 1] >> (t > 40 ? pale : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
-            if (met > dark0 && met < dark1 && ring !== undefined) li *= ringLets(met, ring, blur);
-            r += (ink[n] + (hr - ink[n]) * tt) * fr * li;
-            gr += (ink[n + 1] + (hg - ink[n + 1]) * tt) * fg * li;
-            b += (ink[n + 2] + (hb - ink[n + 2]) * tt) * fb * li;
-          }
-          const at = y * w + x;
-          // (Thin air: some cells of it, the rest what is behind.)
-          if (hides < 0.97) { const k = 1 / hides; r *= k; gr *= k; b *= k; }
-          let light = r > gr ? (r > b ? r : b) : gr > b ? gr : b;
-          if (light < 0.5) { pixels[at] = black; continue; }
-          if (dye !== undefined) {
-            const s = Math.min(0.999, (0.3 * r + 0.55 * gr + 0.15 * b) / 255) * (dye.length - 1) + bay * 0.999;
-            const c = dye[Math.min(dye.length - 1, s | 0)];
-            pixels[at] = pixel(c[0], c[1], c[2]);
-            continue;
-          }
-          if (light > 255) { const k = 255 / light; r *= k; gr *= k; b *= k; light = 255; }
-          // The light in steps, evener to the eye by its root; the colour as it is.
-          const q = ((ROOT[(light * 4.0157) | 0] * TONES + bay) | 0) / TONES, k = (q > 1 ? 255 : q * q * 255) / light;
-          r *= k; gr *= k; b *= k;
-          pixels[at] = 0xff000000 | ((b > kb ? b : kb) << 16) | ((gr > kg ? gr : kg) << 8) | (r > kr ? r : kr);
-        }
-      }
+      const xEnd = Math.min(x1, bx + step - 1), lightning = struck && HS[g] + HS[g1] + HS[g2] + HS[g3] > 0.004;
+      if (quick && !lightning && near > 0 && stale === 0 && allNear(FA, g, g1, g2, g3, sure) && (!passing || allNear(FA2, g, g1, g2, g3, sure)) && quickBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3)) continue;
+      const m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3], any = m0 + m1 + m2 + m3 > 0.004;
+      const beside = near > 0 && (FA[g] > 0 || FA[g1] > 0 || FA[g2] > 0 || FA[g3] > 0 || (passing && (FA2[g] > 0 || FA2[g1] > 0 || FA2[g2] > 0 || FA2[g3] > 0)));
+      if (!any && quick && !beside && !(E[g] > 0 || E[g1] > 0 || E[g2] > 0 || E[g3] > 0)) { skyBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3); continue; }
+      if (any) levelsOf(skin, g, g1, g2, g3);
+      if (quick && m0 === 1 && m1 === 1 && m2 === 1 && m3 === 1 && !(beside && lightning)) topsBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3, beside);
+      else anyBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3, any, m0 > 0 && m1 > 0 && m2 > 0 && m3 > 0, lightning);
     }
   }
 }
+const allNear = (far: Float32Array, g: number, g1: number, g2: number, g3: number, sure: number): boolean => far[g] > 0 && far[g1] > 0 && far[g2] > 0 && far[g3] > 0 && far[g] < sure && far[g1] < sure && far[g2] < sure && far[g3] < sure;
 
 /** How finely a ring's ringlets lie. */
 const RINGLETS = 340;
@@ -639,34 +721,37 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
   const x0 = Math.max(0, Math.floor(v.cx - out)), x1 = Math.min(w, Math.ceil(v.cx + out)), y0 = Math.max(0, Math.floor(v.cy - out)), y1 = Math.min(h, Math.ceil(v.cy + out));
   // How many ringlets a cell holds, and how much of a clump can still be told.
   const wide = Math.max(1, Math.min(60, ((RINGLETS / (ring[1] - ring[0])) * v.height) / v.focal)), clumped = 1 / Math.max(1, wide / 3);
+  const [ex, ey, ez] = eye, [ax, ay, az] = across, [lx, , lz] = sun, [inner, outer] = ring, per = RINGLETS / (outer - inner), in2 = inner * inner, out2 = outer * outer;
   for (let y = y0; y < y1; y += 1) {
+    const fx = at0[0] + down[0] * (y + 0.5), fy = at0[1] + down[1] * (y + 0.5), fz = at0[2] + down[2] * (y + 0.5), my = (y + 0.5 - v.cy) * (y + 0.5 - v.cy), row = (y & 3) << 2;
     for (let x = x0; x < x1; x += 1) {
       // (Behind the ball, or off it: known by its disc, but for its very edge.)
-      if ((x + 0.5 - v.cx) ** 2 + (y + 0.5 - v.cy) ** 2 < r2 !== front) continue;
-      const dx = at0[0] + across[0] * (x + 0.5) + down[0] * (y + 0.5), dy = at0[1] + across[1] * (x + 0.5) + down[1] * (y + 0.5), dz = at0[2] + across[2] * (x + 0.5) + down[2] * (y + 0.5);
-      const t = -eye[1] / dy;
+      if ((x + 0.5 - v.cx) * (x + 0.5 - v.cx) + my < r2 !== front) continue;
+      // (What says no most often and most cheaply is asked first: is it the ring at all, and is there a ringlet for this cell.)
+      const dy = fy + ay * (x + 0.5), t = -ey / dy;
       if (!(t > 0)) continue;
-      const px = eye[0] + dx * t, pz = eye[2] + dz * t, reach = Math.sqrt(px * px + pz * pz);
-      if (reach <= ring[0] || reach >= ring[1]) continue;
-      const b = eye[0] * dx + eye[1] * dy + eye[2] * dz;
-      const dd = dx * dx + dy * dy + dz * dz, meets = b < 0 && away * away - (b * b) / dd < 1;
+      const dx = fx + ax * (x + 0.5), dz = fz + az * (x + 0.5), px = ex + dx * t, pz = ez + dz * t, far2 = px * px + pz * pz;
+      if (far2 <= in2 || far2 >= out2) continue;
+      const reach = Math.sqrt(far2), n = ((reach - inner) * per) | 0, bay = BAYER[(x & 3) + row];
+      let thick = ringlet[n];
+      if (wide > 1) { const n0 = Math.max(0, Math.floor(n - wide / 2)), n1 = Math.min(RINGLETS, Math.ceil(n + wide / 2)); thick = (ringSum[n1] - ringSum[n0]) / (n1 - n0); }
+      if (bay >= thick * 1.46) continue;
+      const b = ex * dx + ey * dy + ez * dz, dd = dx * dx + dy * dy + dz * dz, meets = b < 0 && away * away - (b * b) / dd < 1;
       // (Before the world only what is nearer than it; behind it only what it doesn't hide.)
       if (meets !== front || (front && t > -b / dd)) continue;
-      const toward = px * sun[0] + pz * sun[2];
       // The world's own shadow on it: as soft at its edge as the sun is wide, the farther behind the softer.
+      const toward = px * lx + pz * lz;
       let lit = 1;
       if (toward < 0) {
-        const off = Math.sqrt(Math.max(0, reach * reach - toward * toward)) - 1, soft = -toward * wideSun;
+        const off = Math.sqrt(Math.max(0, far2 - toward * toward)) - 1, soft = -toward * wideSun;
         if (off <= -soft) continue;
         if (off < soft) lit = 0.5 + (0.5 * off) / soft;
         if (lit < 0.3 && lit < drawn(x, y, 4) * 0.3) continue;
       }
-      const n = (((reach - ring[0]) / (ring[1] - ring[0])) * RINGLETS) | 0;
-      const n0 = Math.max(0, Math.floor(n - wide / 2)), n1 = Math.min(RINGLETS, Math.ceil(n + wide / 2)), thick = wide <= 1 ? ringlet[n] : (ringSum[n1] - ringSum[n0]) / (n1 - n0), bay = BAYER[(x & 3) + ((y & 3) << 2)];
-      if (bay >= thick * (0.25 + 0.75 * lit) * 1.46) continue;
-      const turn = Math.atan2(px, pz) + (0.012 * v.clock) / (reach * Math.sqrt(reach));
-      const clump = 0.5 + (drawn(Math.floor((turn / TAU) * 900), n, 9) - 0.5) * clumped;
-      if (bay >= thick * (0.25 + 0.75 * lit) * (0.55 + 0.9 * clump) || drawn(x, y, 3) >= part) continue;
+      const shown = thick * (0.25 + 0.75 * lit);
+      if (bay >= shown * 1.46) continue;
+      const turn = atan2Fast(px, pz) + (0.012 * v.clock) / (reach * Math.sqrt(reach)), clump = 0.5 + (drawn(Math.floor((turn / TAU) * 900), n, 9) - 0.5) * clumped;
+      if (bay >= shown * (0.55 + 0.9 * clump) || (part < 1 && drawn(x, y, 3) >= part)) continue;
       pixels[y * w + x] = tones[(clump > 0.8 ? 4 : clump > 0.35 ? 3 : 2) - (lit > 0.8 ? 0 : lit > 0.45 ? 1 : 2)];
     }
   }
