@@ -32,6 +32,13 @@ export const CARE = {
     return card?.gl ?? null;
   },
   lost: (): boolean => card?.gl.isContextLost() ?? true,
+  /** LAND FOR EVERYBODY: all that lies on the card let go, the card's hidden canvas with it. Whoever comes to the door next has another one found. (None here, or one that was lost: that stays so.) */
+  end(): void {
+    if (!card || card.gl.isContextLost()) return;
+    card.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    card.canvas.width = card.canvas.height = 1;
+    card = undefined;
+  },
 };
 
 type Card = {
