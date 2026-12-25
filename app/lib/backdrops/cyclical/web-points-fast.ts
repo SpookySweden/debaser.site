@@ -1,6 +1,6 @@
 import type { Cloth } from './web-cloth';
 import { FINE } from './web-hull';
-import { boundsOf, FOLD, FOLD_MOST, frameOf, LOOSE, pointsPlain, RANKS, READINGS, wallAt, type Grains, type Reading } from './web-points';
+import { boundsOf, FOLD, FOLD_MOST, frameOf, LOOSE, PIECE, pointsPlain, RANKS, READINGS, wallAt, type Grains, type Reading } from './web-points';
 import { POINTS_KERNEL } from './web-points-kernel';
 import { LATTICES, sizeOf } from './web-ripples';
 
@@ -45,7 +45,7 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   const [offs, folds, ways, lits, next] = [place(n * 6 + 32), place(n), place(n * 4), lit === undefined ? 0 : place(n), place(boxes * RANKS * 4)];
   new Int16Array(memory.buffer, offs, n * 3).set(off);
   if (lit !== undefined) new Uint8Array(memory.buffer, lits, n).set(lit);
-  const coarse = l.cell / LATTICES[0].cell;
+  const coarse = l.cell / PIECE;
   const say = (at: number, much: number, fold: number, along = 0): void => {
     let o = HEAD / 4;
     const ints = new Int32Array(memory.buffer);
@@ -55,7 +55,7 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
     ints[o] = along;
   };
   say(0, 0, 0);
-  its.folds(HEAD, FOLD.knot, FOLD.wall, FOLD.from, reading.soft ?? FOLD.soft, reading.over);
+  its.folds(HEAD, FOLD.knot, FOLD.wall, FOLD.from, FOLD.soft, reading.over);
   new Uint32Array(memory.buffer, next, boxes * RANKS).fill(0);
   const count = its.points(HEAD, 0);
   // Where each box's points begin; the boxes with none are left out.
@@ -83,4 +83,4 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   });
   return out;
 }
-export const pointsAll = (cloth: Cloth, readings = READINGS as readonly Reading[]): [Grains, Grains, Grains] => readings.map((reading) => pointsOf(cloth, reading)) as [Grains, Grains, Grains];
+export const pointsAll = (cloth: Cloth, readings = READINGS as readonly Reading[]): [Grains, Grains] => readings.map((reading) => pointsOf(cloth, reading)) as [Grains, Grains];

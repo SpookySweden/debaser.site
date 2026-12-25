@@ -236,7 +236,7 @@ export function newCaster(): Caster {
     real(...eye.at, ...eye.right, ...eye.down, ...eye.ahead, ...look.about, ...(look.cut === null ? [0, 0, 0, 0] : [...look.cut.n, look.cut.d]));
     real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, STEPS / FARTHEST);
     const focal = w / 2 / eye.lens;
-    const all = strand ? [STRAND.all, STRAND.all, STRAND.all] : PAINT.all;
+    const all = strand ? [STRAND.all, STRAND.all, STRAND.all] : [...PAINT.all, PAINT.all[1]];
     real(...finerAt, INKS, turned, (light * PAINT.gain * focal * focal) / 65536, strand ? STRAND.dot : (look.dot ?? PAINT.dot), strand ? STRAND.hide : PAINT.hide, look.cap, ...all, strand ? STRAND.budget : (look.budget ?? PAINT.budget), 0, measure);
     whole(w, h, list.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
     for (let k = 0; k < READINGS_MOST; k += 1) {
@@ -273,10 +273,10 @@ export function newCaster(): Caster {
     F.set(THICK, thick / 4);
     F.set(rollOf(minute), roll / 4);
     new Uint32Array(memory.buffer).set(inks, table / 4);
-    const [near, far] = PAINT.finer;
+    const { full, gone } = PAINT.finer;
     let drawn = 0;
     // (The web itself gives way as the strands come: its points thin and dim together. Gone, it isn't even looked at.)
-    tell(base > 0 ? shown : [], w, h, turned, eye, look, scale.light * base, [near.full, near.gone, far.full, far.gone], false, false);
+    tell(base > 0 ? shown : [], w, h, turned, eye, look, scale.light * base, [full, gone, full, gone], false, false);
     its.look(HEAD);
     drawn += its.lay(HEAD);
     for (const layer of over) {

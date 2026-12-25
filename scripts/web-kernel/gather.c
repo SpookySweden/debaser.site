@@ -1,4 +1,4 @@
-/* ONE MORE ROLL OUT: `app/lib/backdrops/cyclical/out-gather.ts`'s own sums: what has met draws together in small steps, each piece up the slope of what lies near by. Built by build.cjs. No fused sums, so every browser has the same. */
+/* THE WEB IN DEPTH: `app/lib/backdrops/cyclical/web-gather.ts`'s own sums: what has met draws together in small steps, each piece up the slope of what lies near by. Built by build.cjs. No fused sums, so every browser has the same. */
 #include <wasm_simd128.h>
 typedef unsigned int u32;
 typedef signed short i16;
@@ -82,4 +82,89 @@ EXPORT void together(i16 *off, float *lies, float *other, int nx, int ny, int nz
       o[q] = kept(o[q] + most(-far, least(far, k * slope)) * 256);
     }
   }
+}
+
+/*
+ * THE ONE STEP before them: `gatherAtOnce` in `web-hull.ts`, which says what it means. The lists are floats, for a far lattice has 17 million dots; along a line the sums are doubles.
+ */
+#define MOST 1024
+static double line_f[MOST], line_g[MOST], from_[MOST + 2], under[MOST];
+static int at_[MOST + 1];
+/** Along one line of `n`: g[x] = least over q of f[q] + (x - q)^2 / 2. */
+static void line_of(int n) {
+  double *f = line_f, *g = line_g, *from = from_; int *at = at_;
+  int k = 0;
+  at[0] = 0; from[0] = -1e30; from[1] = 1e30;
+  for (int q = 1; q < n; q += 1) {
+    const double fq = f[q] + 0.5 * q * q;
+    double s;
+    for (;;) {
+      const int p = at[k];
+      s = (fq - f[p] - 0.5 * p * p) * under[q - p];
+      if (s > from[k] || k == 0) break;
+      k -= 1;
+    }
+    if (s <= from[k]) { at[k] = q; from[k + 1] = 1e30; continue; }
+    k += 1;
+    at[k] = q; from[k] = s; from[k + 1] = 1e30;
+  }
+  k = 0;
+  for (int x = 0; x < n; x += 1) {
+    while (from[k + 1] < x) k += 1;
+    const int p = at[k];
+    const double d = x - p;
+    g[x] = f[p] + 0.5 * d * d;
+  }
+}
+/** A line of `n` with `R` more on each side: round, or as its ends are. */
+static void line(float *box, int n, int R, int round) {
+  for (int i = 0; i < n; i += 1) line_f[i + R] = box[i];
+  for (int i = 0; i < R; i += 1) { line_f[i] = round ? line_f[n + i] : box[0]; line_f[n + R + i] = round ? line_f[R + i] : box[n - 1]; }
+  line_of(n + 2 * R);
+  for (int i = 0; i < n; i += 1) box[i] = (float)line_g[i + R];
+}
+#define BOX 16
+static float box[BOX * 512];
+static void least3(float *a, int nx, int ny, int nz, int R, int round) {
+  const int flat = nx * ny, all = flat * nz;
+  for (int o = 0; o < all; o += nx) line(a + o, nx, R, round);
+  for (int way = 0; way < 2; way += 1) {
+    const int n = way ? nz : ny, step = way ? flat : nx, outer = way ? ny : nz, wide = way ? nx : flat;
+    for (int z = 0; z < outer; z += 1) for (int x = 0; x < nx; x += BOX) {
+      const int o = z * wide + x;
+      for (int y = 0; y < n; y += 1) for (int b = 0; b < BOX; b += 1) box[b * n + y] = a[o + y * step + b];
+      for (int b = 0; b < BOX; b += 1) line(box + b * n, n, R, round);
+      for (int y = 0; y < n; y += 1) for (int b = 0; b < BOX; b += 1) a[o + y * step + b] = box[b * n + y];
+    }
+  }
+}
+/** `T`: the push's potential times the growth, in squares^2. Hands back the farthest any goes, in squares. */
+EXPORT float gather(float *T, float *hull, i16 *off, unsigned short *hot, int nx, int ny, int nz, int round, int R, float keep) {
+  const int flat = nx * ny, n = flat * nz;
+  for (int i = 1; i < MOST; i += 1) under[i] = 1.0 / i;
+  __builtin_memcpy(hull, T, (unsigned long)n * 4);
+  least3(hull, nx, ny, nz, R, round);
+  for (int i = 0; i < n; i += 1) hull[i] = -hull[i];
+  least3(hull, nx, ny, nz, R, round);
+  float far = 0;
+  const v128_t half = wasm_f32x4_splat(0.5f), to = wasm_f32x4_splat(256);
+  for (int z = 0, i = 0; z < nz; z += 1) {
+    const int zu = z < nz - 1 ? flat : round ? flat - n : 0, zd = z > 0 ? -flat : round ? n - flat : 0;
+    for (int y = 0; y < ny; y += 1) {
+      const int yu = y < ny - 1 ? nx : round ? nx - flat : 0, yd = y > 0 ? -nx : round ? flat - nx : 0;
+      for (int x = 0; x < nx; x += 1, i += 1) {
+        const int xu = x < nx - 1 ? 1 : round ? 1 - nx : 0, xd = x > 0 ? -1 : round ? nx - 1 : 0;
+        const float past = T[i] + hull[i], free = past < 0.02f ? 1 - past * 50 : 0, k = free + (1 - free) * keep;
+        const v128_t h = wasm_f32x4_mul(half, wasm_f32x4_sub(wasm_f32x4_make(hull[i + xd], hull[i + yd], hull[i + zd], 0), wasm_f32x4_make(hull[i + xu], hull[i + yu], hull[i + zu], 0)));
+        const v128_t g = wasm_f32x4_sub(wasm_f32x4_mul(half, wasm_f32x4_sub(wasm_f32x4_make(T[i + xu], T[i + yu], T[i + zu], 0), wasm_f32x4_make(T[i + xd], T[i + yd], T[i + zd], 0))), h);
+        const v128_t d = wasm_f32x4_add(h, wasm_f32x4_mul(g, wasm_f32x4_splat(k))), a = wasm_f32x4_abs(d), g2 = wasm_f32x4_mul(g, g);
+        far = most(far, most(wasm_f32x4_extract_lane(a, 0), most(wasm_f32x4_extract_lane(a, 1), wasm_f32x4_extract_lane(a, 2))));
+        const v128_t r = wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor(wasm_f32x4_add(wasm_f32x4_mul(d, to), half)));
+        off[i * 3] = (i16)wasm_i32x4_extract_lane(r, 0); off[i * 3 + 1] = (i16)wasm_i32x4_extract_lane(r, 1); off[i * 3 + 2] = (i16)wasm_i32x4_extract_lane(r, 2);
+        const float gone = __builtin_floorf(__builtin_sqrtf(wasm_f32x4_extract_lane(g2, 0) + wasm_f32x4_extract_lane(g2, 1) + wasm_f32x4_extract_lane(g2, 2)) * 256 + 0.5f);
+        hot[i] = (unsigned short)(int)least(65535, gone);
+      }
+    }
+  }
+  return far;
 }

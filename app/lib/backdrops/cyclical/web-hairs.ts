@@ -184,7 +184,7 @@ export function makeHairs(): (asked: Steered) => Patch {
     }
     if (chain === null || chain.minute !== minute) {
       const last: typeof chain = chain;
-      const { off } = gatherLattice({ n, u, amp: cycle.amp, at: [cycle.first, cycle.first, cycle.first] } satisfies Ripples, 2, minute, null);
+      const { off } = gatherLattice({ n, u, amp: cycle.amp, at: [cycle.first, cycle.first] } satisfies Ripples, 1, minute, null);
       const gs = [...growths(top), ...(ahead > top ? [ahead] : [])];
       chain = { minute, until, gs, moved: [], whole: wholeRun(cycle.law, gs, HAIRS.whole, [HAIRS.whole, HAIRS.whole / 2, HAIRS.whole / 2], ahead), at: [9, 9, 9], shift: [0, 0, 0], runs: [], off };
       // (While it goes on about the same place it stays laid over the page's web as it was: laid anew it would leap.)
@@ -235,7 +235,7 @@ export function makeHairs(): (asked: Steered) => Patch {
 
 /** Where the page's own web has a piece of the block's cloth. */
 function clothOf(off: Int16Array): (x: number, y: number, z: number, out: Float64Array) => boolean {
-  const l = LATTICES[2];
+  const l = LATTICES[1];
   const [nx, ny, nz] = l.dim;
   const by = l.cell / FINE;
   return (x, y, z, out) => {
@@ -255,7 +255,7 @@ function clothOf(off: Int16Array): (x: number, y: number, z: number, out: Float6
 }
 /** How far the page's web stands from the block's run about a place: by the very pieces of cloth that lie there. */
 function apartAt(whole: Run, off: Int16Array, place: V3): V3 {
-  const l = LATTICES[2];
+  const l = LATTICES[1];
   const [nx, ny] = l.dim;
   const step = Math.round(whole.d / l.cell);
   const box = [W, H, D];
@@ -287,7 +287,7 @@ export const SLIDE = { half: 9, far: 6, cost: 0.004, on: 1 };
 /** And from there, slid until thread lies on thread and knot on knot: where what lies about the place in the one is most like the other. So what one steers at is still there when it opens. */
 function overlaid(whole: Run, off: Int16Array, place: V3, from: V3): V3 {
   if (SLIDE.on === 0) return from;
-  const l = LATTICES[2];
+  const l = LATTICES[1];
   const [nx, ny, nz] = l.dim;
   const box = [W, H, D];
   const cell = 1 / 128;

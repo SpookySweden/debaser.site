@@ -120,7 +120,7 @@ export function pointed(shown: readonly Shown[], s: Stand, x: number, y: number,
   const much = new Float64Array(steps);
   const spread = (5 / (w / 2)) * e.lens;
   for (const { grains: g, level, late, runs = 0 } of shown) {
-    if (late || (level === 2 && s.size > 1.5) || (level === 0 && s.size < 1)) continue;
+    if (late || (level === 1 && s.size > 1.5)) continue;
     const half = g.brick / 2;
     for (let b = 0; b < g.held.length; b += 1) {
       const c = [0, 1, 2].map((q) => nearest(g.box[b * 3 + q] + half - look.about[q]) + look.about[q] - s.at[q]);

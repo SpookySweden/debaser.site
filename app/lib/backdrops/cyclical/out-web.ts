@@ -10,8 +10,8 @@ import { startWebHelper, type FromWebThread, type WebHelper } from './web-thread
 import { HOUR } from './web-words';
 
 /**
- * ONE MORE ROLL OUT, the web it goes out into: moments of it asked of the helper as the hour runs, one ahead of the other, and held for the picture. (As `web-journey.ts` does for `?journey=1`; this one is
- * gathered no farther than the map is, `out-gather.ts`, and has no strands.)
+ * ONE MORE ROLL OUT, the web it goes out into: moments of it asked of the helper as the hour runs, one ahead of the other, and held for the picture. (As `web-journey.ts` does for `?journey=1`; this one has a
+ * third of the points, `readingsOut`, and no strands.)
  */
 /** Minutes of the hour from one moment to the next while one only stands at the map (`rests`) and while one is out (`step`), the most between two that are run between, and in how many steps the one goes over into the next at least. */
 export const PACE = { rests: 2, step: 0.25, far: 4, over: 180, wait: 900 };
@@ -50,7 +50,7 @@ export const readyFor = (web: Web, state: OmegaState): boolean => isOf(web.befor
 
 function hold(web: Web): void {
   const { before, after } = web;
-  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => ({ ...(web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1 | 2, falling: fallingOf(grains, m.centre.middle, (m.n * 2.39996) % 6.28318) }), late })));
+  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => ({ ...(web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1, falling: fallingOf(grains, m.centre.middle, (m.n * 2.39996) % 6.28318) }), late })));
   web.shown = [...of(before, false), ...of(after, true)];
   web.caster.hold(web.shown);
   if (before !== null && web.seats !== null && before.places?.id === web.seats.id) {

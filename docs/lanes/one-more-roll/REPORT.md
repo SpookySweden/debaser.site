@@ -1,3 +1,14 @@
+# NOW BEING DONE (25 December, after the entry of 08:46Z): the finer far lattice, growth 1 for all
+**In the shared code:** lattice A 256 each way, B gone, `GROW` 1, `GROW_OUT` gone, every cloth drawn together as it is gathered (`web-gather.ts`), the reading hard. The waves come from `makeRipples` itself, the finer ones bent to the block.
+**The shape at 15:00, 27:00, 35:00, cycle 480:** `stills/fine-hours.png`, left growth 2 on the old lattices, right this one, made as light and turned about the same middle.
+| a thread runs on, cells at 600 x 323 (two sides) | 15:00 | 27:00 | 35:00 |
+|---|---|---|---|
+| growth 2, old | 50, 50 | 46, 55 | 52, 44 |
+| this | 38, 37 | 44, 46 | 43, 42 |
+
+At 27:00 and 35:00 over 40; **at 15:00 it is not** (light on ridges 43 to 46 in 100 everywhere). It is dimmer than growth 2 by 1.4 to 1.6 at the same setting: not yet made up for.
+**What a moment costs, first count** (plain node, the gathering already in the kernel, another program beside it): 5.1 to 6.3 s to gather, 2.9 to 3.5 s to read, 3 to 3.7 million points; the old three lattices took 4.1 to 4.6 and 2.1 to 2.2 beside it. About 1,050 MB for the whole process, 720 before. Too much of both: that is what I do next.
+
 # ONE MORE ROLL OUT: report
 Branch `claude/one-more-roll`, seen with `?journey=out` alone; the switch `JOURNEY.out` is off. Look first: `film/out-and-home.mp4` (25 s, out and in again, a quarter turn at the shape), `stills/six.png`, `stills/near.png` (1.03 to 1.4), `stills/one-law.png`.
 
