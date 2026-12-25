@@ -1,4 +1,4 @@
-import { cosTurn, discAt, DOTS, layDiscs, layDots, luck, ONE_HOLE, sinTurn, soft, starsOf, type Meal, type Plane } from '../cyclical/one-hole';
+import { cosTurn, discAt, DOTS, layDiscs, layDots, luck, ONE_HOLE, RING, roomIn, sinTurn, soft, starsOf, weightOf, type Meal, type Plane } from '../cyclical/one-hole';
 
 /**
  * ONE BLACK HOLE, EVERYWHERE (`cyclical/one-hole.ts`), in a galaxy: the hole in its middle, and those out between the suns. The same disc, the same ring of
@@ -29,11 +29,13 @@ export function drawOne(pixels: Uint32Array, w: number, h: number, look: { x: nu
   if (!(r > 0) || !(part > 0)) return;
   const hole = { x, y, r, plane };
   const last = Math.floor((clock + GAS.falls) / GAS.every);
-  // (As many dots as a ring of its size has room for: `one-hole-map.ts`.)
-  const stay = Math.min(1500, 24 + 1.7 * r * r) / 60;
+  // (As many dots as a ring of its size has room for, and clouds as unlike each other as galaxies are.)
+  const clouds = ((RING.life + RING.longer) * GAS.life) / GAS.every;
+  const mean = (0.7 * roomIn(r, plane)) / clouds;
   DOTS.n = 0;
   for (let k = last; k > last - 90; k -= 1) {
     const own = id * 100003 + k;
+    const stay = mean * weightOf(own);
     const turn = luck(own, 1);
     const far = GAS.from * r * (0.8 + 0.4 * luck(own, 2));
     const [a, b] = [far * cosTurn(turn), far * sinTurn(turn)];

@@ -2,6 +2,8 @@
 
 One law of a black hole (`cyclical/one-hole.ts`), used by the live map, by the ending (THE DRAWING OUT) and in a galaxy. One switch, `ONE_HOLE.on`, **off**.
 
+**Since 25 December this goes on in `claude/one-hole-2`: what was done, the films and the times are in `2/NOTES.md`.** Everything below is the state before it (`claude/one-hole`, `claude/ending-swift`); where the two differ, `2/NOTES.md` holds.
+
 | Film | What | |
 |---|---|---|
 | `bench.mp4` | one hole alone; a galaxy passing behind; a galaxy going in (3,000 stars); two becoming one | 25 s |

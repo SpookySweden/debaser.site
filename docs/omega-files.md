@@ -160,7 +160,7 @@ From the turn the whole map falls towards one side, and one straight edge of dar
 | File | What it does |
 |---|---|
 | `../cyclical/drawing-in.ts`, its second half | the law: `massSide`, `fallen`, `drawnOut` (a place's way along the fall, and the share left of its ways across), `massEdge`, `massDate`. Who meets whom goes on by the dates without it (`meetRailsOf` in `rails.ts`) |
-| `../cyclical/drawing-out.ts` | where everything is drawn: `massPlace`, and `seenRails`, the rails as every picture, pointer and click reads them then (`state.rails`; the true ones: `trueRails`). `mapSpread` for `spreadAt` wherever the MAP is meant |
+| `../cyclical/drawing-out.ts` | where everything is drawn: `massPlace`, and `seenRails`, the rails as every picture, pointer and click reads them then (`state.rails`; the true ones: `trueRails`). `mapSpread` for `spreadAt` wherever the MAP is meant. `VIEW`, `massMiddle`: how far in from the side the dark's edge stands on the picture, so that it grows and the whole way into it still fits beside it |
 | `../cyclical/mass-draw.ts` | how it looks: the dust, the copies beside and behind, the band and its last flare (`BAND_OUT`), the great darks (bent light, and what they eat), the dark with no line, the dust where a hole went in |
 | `../cyclical/sheet.ts` | whether the map goes round: every place of it is folded and measured by `foldOn` and `wayOn` |
 
@@ -172,7 +172,7 @@ What one sees of a hole is what falls into it and what stands behind it, everywh
 
 | File | What it does |
 |---|---|
-| `cyclical/one-hole.ts` | the law of one hole: the one path every star of a galaxy goes, at its own time (`starsOf`: itself, a stream, the ring, gone or thrown out as a beam); the bend (`bent`, `behind`); two becoming one (`meet`); the discs. Its numbers: `RING`, `BEND`, `BEAM`, `MEET_HOLES` |
+| `cyclical/one-hole.ts` | the law of one hole: the one path every star of a galaxy goes, at its own time (`starsOf`: itself, a stream, the ring, gone or thrown out as a beam); the bend (`bent`, `behind`); two becoming one (`meet`); the discs. Its numbers: `RING`, `BEND`, `BEAM`, `MEET_HOLES`; what makes a ring be SEEN to turn: `PIECES` (stretches of one arm that keep together; dealt once, in `starInto`), `weightOf` (few galaxies are heavy); a small ring's body and strokes: `SMALL`; how many stars a ring has: `roomIn` (`FULL`); its light a second time under the disc: `ARC` |
 | `cyclical/one-hole-fast.ts`, `one-hole-kernel.ts` | the same stars by a small kernel, a whole ring in one call (`FAST`), and that kernel as text; made by `Temp/one-hole/kernel/build.sh` |
 | `cyclical/mass-holes.ts` | THE DRAWING OUT's holes and the law at one moment (`Now`, `onesOf`, the edge of the dark): for the picture and for the helper thread alike | |
 | `cyclical/mass-rings-hand.ts`, `-helper.ts`, `-boot.ts`, `mass-rings.worker.ts` | ONE BLACK HOLE's rings on the next picture of THE DRAWING OUT, worked out by a second helper thread with a cycle of its own; what is asked, taken, and when the picture does it itself (`ringsAhead` in `mass-draw.ts`) | `check-omega-ending-rings.cjs` |
@@ -181,7 +181,7 @@ What one sees of a hole is what falls into it and what stands behind it, everywh
 | `cyclical/mass-draw.ts` `onesOf` | the same in the ending: how a hole goes into the edge of the dark |
 | `starfieldplus/one-heart.ts` | the same in a galaxy, until one is so near that `grand.ts` takes over |
 
-Proof: `Temp/check-omega-one-hole.cjs`; films, stills and cost: `Temp/one-hole/`.
+Proof: `Temp/check-omega-one-hole.cjs`, and for the pieces, the small rings, the arc, the growing dark and THE BLOCK `Temp/check-omega-one-hole-dark.cjs`; one hole at three sizes: `Temp/one-hole/turns.cjs`; films, stills and cost: `Temp/one-hole/`.
 
 ## The whole universe on the screen (WHOLE, the key W)
 

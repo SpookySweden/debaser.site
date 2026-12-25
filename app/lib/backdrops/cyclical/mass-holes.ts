@@ -1,6 +1,6 @@
 import { WIDTH } from './cosmology';
 import { STILL_FROM } from './cycle';
-import { fallen, MASS, massDate, massEdge, massFar, massSide, shellAt } from './drawing-in';
+import { fallen, massDate, massEdge, massSide, shellAt } from './drawing-in';
 import { massMiddle } from './drawing-out';
 import { soft as softly, type Hole } from './one-hole';
 import { behindsOf, bodiesOf, bodyAt, farOf, shownNow, type Behinds, type Body, type Great, type HolesAsk, type Shown } from './one-hole-map';
