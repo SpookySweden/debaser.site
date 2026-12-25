@@ -1,6 +1,6 @@
 {
- "was": "934a3cfa145f5ae42aae4fab51585b2ae67f81e4",
- "now": "142148d75bca74caed8887915528a68758b713ad",
+ "was": "fda1d49de29e87b0e0eb1a39c9c06911b804d659",
+ "now": "10c8b7ec9318ee90e8949d4099b75703bccfc5df",
  "views": {
   "ball": {
    "was": {
@@ -9,7 +9,7 @@
     "shapes": 4
    },
    "now": {
-    "crisp": 84,
+    "crisp": 85,
     "range": 205,
     "shapes": 6
    }
@@ -33,8 +33,8 @@
     "shapes": 8
    },
    "now": {
-    "crisp": 82,
-    "range": 215,
+    "crisp": 80,
+    "range": 219,
     "shapes": 11
    }
   },
@@ -64,8 +64,8 @@
   },
   "mountains": {
    "was": {
-    "crisp": 19,
-    "range": 119,
+    "crisp": 21,
+    "range": 113,
     "shapes": 23
    },
    "now": {
@@ -76,7 +76,7 @@
   },
   "valley": {
    "was": {
-    "crisp": 28,
+    "crisp": 31,
     "range": 124,
     "shapes": 42
    },
@@ -88,9 +88,9 @@
   },
   "seventeen": {
    "was": {
-    "crisp": 42,
-    "range": 132,
-    "shapes": 32
+    "crisp": 46,
+    "range": 120,
+    "shapes": 26
    },
    "now": {
     "crisp": 51,
@@ -124,14 +124,14 @@
   }
  },
  "changed": {
-  "ball": 46.29,
-  "map": 86.84,
-  "coast": 50.66,
+  "ball": 46.8,
+  "map": 87.11,
+  "coast": 54.05,
   "country": 36.46,
   "three": 37.35,
-  "mountains": 66.72,
-  "valley": 80.33,
-  "seventeen": 75.79,
+  "mountains": 54.79,
+  "valley": 70.93,
+  "seventeen": 65.16,
   "bank": 75.55,
   "river": 70.88
  },
