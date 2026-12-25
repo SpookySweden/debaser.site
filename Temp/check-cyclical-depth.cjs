@@ -15,7 +15,7 @@ process.env.NEXT_PUBLIC_OMEGA_HOME = 'on'; // HOME is switched off on the site (
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const OUT = process.env.DEPTH_OUT || path.join(__dirname, 'cyclical-depth-out');
+const OUT = require('./cyclical/out-dir.cjs').outDir(process.env.DEPTH_OUT || path.join(__dirname, 'cyclical-depth-out'));
 const C = require(path.join(OUT, 'cyclical', 'cycle.js'));
 const S = require(path.join(OUT, 'cyclical', 'sim.js'));
 // GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
