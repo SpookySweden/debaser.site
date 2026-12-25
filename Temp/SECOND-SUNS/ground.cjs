@@ -98,6 +98,37 @@ const spotOf = (n, way) => {
 /** Each sun's height and how far to the right of ahead, in degrees, at a place. */
 const seen = (s, list) => list.map((d) => ({ up: deg(Math.asin(dot(d, s.g))), right: deg(Math.atan2(dot(d, cross(s.t, s.g)), dot(d, s.t))) }));
 
+if (opt('beside', '') !== '') {
+  // `--beside 4`: the best evenings with the two side by side, over `--days 14`: as the one goes down the other stands 3 to 18 degrees up, 16 to 52 to the side of it, and follows it down before long.
+  // (On many worlds a year is a few days long: how far apart the two stand is another matter every evening, so it is the evening itself that is looked for.)
+  hour(0); const was = suns()[0]; hour(0.01);
+  const day = (Math.PI * 2 * 0.01) / Math.acos(Math.min(1, dot(was, suns()[0]))), N = 160;
+  const hours = Array.from({ length: N * num('days', 14) }, (_, n) => { hour((day * n) / N); return suns().slice(0, 2); }), up = (d, p) => deg(Math.asin(Math.max(-1, Math.min(1, dot(d, p)))));
+  const best = new Map();
+  for (let n = 0; n < 6000; n += 5) {
+    const p = [pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2]], high = Math.abs(p[1]) > 0.93 ? -1 : TE.sample(world, ...p, 0.01, false);
+    if (high < 0.01 || high > 0.35) continue;
+    for (let i = 30; i < hours.length - 40; i += 1) for (const k of [0, 1]) {
+      if (!(dot(hours[i - 1][k], p) > 0 && dot(hours[i][k], p) <= 0)) continue;
+      const other = hours[i][1 - k], h = up(other, p);
+      if (h < 3 || h > 18 || up(hours[i - 14][1 - k], p) < h || up(hours[i - 14][k], p) < 6) continue;
+      let j = i; while (j < i + 34 && dot(hours[j][1 - k], p) > 0) j += 1;
+      if (j >= i + 34 || up(hours[j + 6][k], p) > -5) continue;
+      const flat = [hours[i][k], hours[Math.round((i + j) / 2)][1 - k]].map((d) => { const l = dot(d, p); return unit(d.map((x, m) => x - p[m] * l)); }), wide = deg(Math.acos(Math.max(-1, Math.min(1, dot(...flat)))));
+      if (wide < 16 || wide > 52) continue;
+      const mid = unit(flat[0].map((x, m) => x + flat[1][m])), e = unit(cross([0, 1, 0], p)), way = Math.round(((Math.atan2(dot(mid, cross(p, e)), dot(mid, e)) / (Math.PI * 2)) * 24 + 24)) % 24, s = spotOf(n, way);
+      let [sea, land] = [0, 0];
+      for (let r = 1; r <= 8; r += 1) for (const side of [-0.45, -0.15, 0.15, 0.45]) if (TE.sample(world, ...unit(p.map((x, m) => x + (s.t[m] + cross(s.t, s.g)[m] * side) * r * 0.014)), 0.01, false) < 0) sea += 1; else land += 1;
+      const score = Math.min(sea, land) / 16 + (wide > 24 && wide < 42 ? 1 : 0) + (h > 6 && h < 14 ? 0.7 : 0) + (sea > 4 ? 0.5 : 0), at = (m) => +((day * m) / N).toFixed(2), key = Math.round(i / 20);
+      if ((best.get(key)?.score ?? -1) < score) best.set(key, { score, n, way, wide: Math.round(wide), left: Math.round(h), last: 1 - k, sea, land, first: at(i), second: at(j) });
+    }
+  }
+  const list = [...best.values()].sort((a, b) => b.score - a.score);
+  console.log(`a day is ${day.toFixed(1)} s; its evenings with both side by side: ${list.length}`);
+  for (const b of list.slice(0, num('beside', 4))) console.log(JSON.stringify(b));
+  process.exit(0);
+}
+
 if (opt('find', '') !== '') {
   // A day of it, a hundredth at a time; every place whose view has both set, one well after the other, the coast near and the sea out to where they go down.
   // (Its day by its sun's own round of its sky: its turning and its year together.)

@@ -1,11 +1,11 @@
 /* AN EVENING OF TWO SUNS TO FILM: the best places on a world for it, and nine pictures of each evening, from its afternoon to its night (visitors' ground).
-     node Temp/SECOND-SUNS/scout.cjs <dot> <sys> <world> <degrees apart> <out.png> [places, 3]      (after stage.cjs's build; SHARE: the hour of the cycle, 0 to 1; WIDE: at least so many degrees apart along the horizon) */
+     node Temp/SECOND-SUNS/scout.cjs <dot> <sys> <world> <degrees apart, 0: whenever they go down side by side> <out.png> [places, 3]      (after stage.cjs's build; SHARE: the hour of the cycle, 0 to 1; WIDE: at least so many degrees apart along the horizon) */
 'use strict';
 const { execFileSync } = require('node:child_process'), path = require('node:path'), sharp = require('sharp');
 const [dot, sys, world, apart, out, places = '3'] = process.argv.slice(2), G = path.join(__dirname, 'ground.cjs');
-const run = (...a) => execFileSync(process.execPath, [G, '--dot', dot, '--sys', sys, '--world', world, '--apart', apart, '--live', '1', '--share', process.env.SHARE ?? '0.3', '--wide', process.env.WIDE ?? '0', ...a], { encoding: 'utf8', maxBuffer: 1e8 });
+const run = (...a) => execFileSync(process.execPath, [G, '--dot', dot, '--sys', sys, '--world', world, ...(Number(apart) > 0 ? ['--apart', apart] : []), '--live', '1', '--share', process.env.SHARE ?? '0.3', '--wide', process.env.WIDE ?? '0', ...a], { encoding: 'utf8', maxBuffer: 1e8 });
 (async () => {
-  const said = run('--find', places); console.log(said);
+  const said = run(Number(apart) > 0 ? '--find' : '--beside', places); console.log(said);
   const day = Number(/a day is ([\d.]+)/.exec(said)[1]), best = said.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)), tiles = [], [W, H, GAP] = [260, 140, 4];
   for (const [n, b] of best.entries()) {
     const [a, z] = [Math.min(b.first, b.second) - 0.13 * day, Math.max(b.first, b.second) + 0.06 * day], t = Array.from({ length: 10 }, (_, k) => (a + ((z - a) * k) / 9).toFixed(3));
