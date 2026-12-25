@@ -155,7 +155,7 @@ const barShows = (frame) => frame.evaluate(() => {
     res.end(parentPage(src));
   });
   await new Promise((done) => parent.listen(PARENT_PORT, '127.0.0.1', done));
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-features=LocalNetworkAccessChecks'] });
   try {
     await until('Jellyfin answering', () => api('/System/Info/Public'), 120);
     makeFilm(media);
@@ -168,11 +168,12 @@ const barShows = (frame) => frame.evaluate(() => {
       const now = await one.said();
       return now && now.tracks.length > 0 ? now : null;
     }, 30);
-    assert.deepEqual(list.tracks.map((track) => [track.language, track.text]).sort(), [['eng', true], ['fre', true]]);
+    // French comes as `fra` from Jellyfin; the site reads either.
+    assert.deepEqual(list.tracks.map((track) => [track.language === 'fre' ? 'fra' : track.language, track.text]).sort(), [['eng', true], ['fra', true]]);
     assert.equal(list.audio, 'jpn');
     pass(`its player is found: two text tracks, audio ${list.audio}, showing ${list.current}`);
     const english = list.tracks.find((track) => track.language === 'eng').index;
-    const french = list.tracks.find((track) => track.language === 'fre').index;
+    const french = list.tracks.find((track) => track.language !== 'eng').index;
 
     await one.order({ cmd: 'subtitle', index: english });
     await until('English words on screen', async () => (await words(one.frame)).includes('THE ENGLISH WORDS'), 30);
