@@ -464,7 +464,8 @@ export function* drawBehind(f: OpenFrame) {
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
     const body = Math.min(asked?.body ?? 1, 1 - (small?.there ?? 0));
     // (THE LIGHT STAYS: nor are they drawn twice, as this body's and as the galaxy's own light.)
-    const among = ask === null ? 0 : amongShare(portrait, ask, asked?.by ?? 0, along);
+    // (...nor by GALAXY SUNS and by this: where those come this goes.)
+    const among = ask === null ? 0 : amongShare(portrait, ask, asked?.by ?? 0, along) * (1 - (small?.there ?? 0));
     const twice = 1 - BODY_LENT * among;
     const kept = twice * Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
