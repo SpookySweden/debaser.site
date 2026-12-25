@@ -62,6 +62,20 @@ OUT int look(All *a) {
   return n;
 }
 
+/** How far each corner of a box goes by the glide's field, made ready to be read anywhere in the box: neighbours share their corners, so nothing tears between them. */
+static void field_in(const All *a, const float *o, float brick, float half, v128_t out[8][3]) {
+  const int n[3] = { a->gx, a->gy, a->gz }; int i0[3][2]; float t[3][2], c[8][3]; const float by = a->glides * 1024 / brick;
+  for (int q = 0; q < 3; q++) for (int e = 0; e < 2; e++) {
+    // (Where it lies among the field's places, by the shortest way round to their middle.)
+    float u = (nearest(o[q] + half - a->from[q] - (n[q] - 1) * 0.5f / a->per, a->side) - half + e * brick) * a->per + (n[q] - 1) * 0.5f;
+    u = u < 0 ? 0 : u > n[q] - 1.001f ? n[q] - 1.001f : u; i0[q][e] = (int)u; t[q][e] = u - i0[q][e];
+  }
+  for (int k = 0; k < 8; k++) { const int x = k & 1, y = (k >> 1) & 1, z = k >> 2; const float *f = a->glide + ((i0[2][z] * n[1] + i0[1][y]) * n[0] + i0[0][x]) * 4;
+    for (int q = 0; q < 3; q++) { c[k][q] = 0; for (int e = 0; e < 8; e++) c[k][q] += f[(((e >> 2) * n[1] + ((e >> 1) & 1)) * n[0] + (e & 1)) * 4 + q] * (e & 1 ? t[0][x] : 1 - t[0][x]) * (e & 2 ? t[1][y] : 1 - t[1][y]) * (e & 4 ? t[2][z] : 1 - t[2][z]); }
+  }
+  for (int s = 1; s < 8; s *= 2) for (int k = 0; k < 8; k++) if (k & s) for (int q = 0; q < 3; q++) c[k][q] -= c[k ^ s][q];
+  for (int k = 0; k < 8; k++) { const float share = by * ((k & 1 ? 1 / 1024.0f : 1) * (k & 2 ? 1 / 1024.0f : 1) * (k & 4 ? 1 / 1024.0f : 1)); for (int q = 0; q < 3; q++) out[k][q] = wasm_f32x4_splat(c[k][q] * share); }
+}
 /** The points, each into one cell; from near to far, each by what still comes through there. */
 OUT int lay(All *a) {
   int drawn = 0; const int w = a->w + 2; const float wu = a->w, wv = a->h, *worth = a->worth, *inks = a->ink, *glows = a->glow, *fade = a->fade, *cool = a->cool, *there = a->there; float *net = a->net;
@@ -89,25 +103,15 @@ OUT int lay(All *a) {
     const float d = (X + half) * a->ahead[0] + (Y + half) * a->ahead[1] + (Z + half) * a->ahead[2]; float e = thin_at(a, g->level, d, part) + a->fewer, worthy = 1, next = 0; int whole = 7;
     if (e > 0) { if (e > 6) e = 6; const int r = (int)e; next = 1 - (e - r); whole = 6 - r; worthy = (float)(2 << r) / (1 + next); }
     const float gain = a->gain * worthy;
-    // (Where the box lies among the field's places, by the shortest way round to their middle.)
-    #define PUT(q, n) ((nearest(o[q] + half - a->from[q] - ((n) - 1) * 0.5f / a->per, a->side) - half) * a->per + ((n) - 1) * 0.5f)
-    const v128_t gdot = wasm_f32x4_splat(dot * a->per), g0x = wasm_f32x4_splat(PUT(0, a->gx)), g0y = wasm_f32x4_splat(PUT(1, a->gy)), g0z = wasm_f32x4_splat(PUT(2, a->gz)), gby = wasm_f32x4_splat(a->glides / dot);
     const u32 from = g->first[b * 7], own1 = g->first[b * 7 + whole], to = next > 0 ? g->first[b * 7 + whole + 1] : own1; const u32 *places = g->at, *goes = g->go, *ways = g->way; const v128_t runs = wasm_f32x4_splat(g->runs * 8), none512 = wasm_f32x4_splat(512); const u8 *much = g->much, *folds = g->fold;
+    // The field at the box's eight corners, and so between them for each point: x, y, z and what goes by two and by all three of them (in the points' own steps, 0 to 1024).
+    v128_t W8[8][3]; if (a->glide) field_in(a, o, g->brick, half, W8);
     for (u32 i4 = from; i4 < to; i4 += 4) {
       const v128_t q = wasm_v128_load(places + i4), low = wasm_i32x4_splat(1023); v128_t x = wasm_f32x4_convert_i32x4(wasm_v128_and(q, low)), y = wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(q, 10), low)), z = wasm_f32x4_convert_i32x4(wasm_u32x4_shr(q, 20));
       if (goes) { const v128_t p = wasm_v128_load(goes + i4); x = wasm_f32x4_add(x, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_v128_and(p, low)), none512))); y = wasm_f32x4_add(y, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(p, 10), low)), none512))); z = wasm_f32x4_add(z, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_u32x4_shr(p, 20)), none512))); }
       if (a->glide) {
-        // Each goes as the field has it about its place: between eight of its places.
-        #define PLACE(v, g0, n) wasm_f32x4_pmin(wasm_f32x4_splat((n) - 1.001f), wasm_f32x4_pmax(none, wasm_f32x4_add(g0, wasm_f32x4_mul(v, gdot))))
-        const v128_t px = PLACE(x, g0x, a->gx), py = PLACE(y, g0y, a->gy), pz = PLACE(z, g0z, a->gz), ix = wasm_i32x4_trunc_sat_f32x4(px), iy = wasm_i32x4_trunc_sat_f32x4(py), iz1 = wasm_i32x4_trunc_sat_f32x4(pz), row = wasm_i32x4_splat(a->gx);
-        const v128_t tx = wasm_f32x4_sub(px, wasm_f32x4_convert_i32x4(ix)), ty = wasm_f32x4_sub(py, wasm_f32x4_convert_i32x4(iy)), tz = wasm_f32x4_sub(pz, wasm_f32x4_convert_i32x4(iz1)); int I[4]; v128_t to4[4]; const int up = a->gx * 4, over1 = a->gx * a->gy * 4;
-        wasm_v128_store(I, wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_add(wasm_i32x4_mul(iz1, wasm_i32x4_splat(a->gy)), iy), row), ix));
-        #define BETWEEN(p, q1, t) ({ const v128_t p1 = p; wasm_f32x4_add(p1, wasm_f32x4_mul(wasm_f32x4_sub(q1, p1), t)); })
-        #define SHARE(k) { const float *c = a->glide + I[k] * 4; const v128_t u = wasm_i32x4_shuffle(tx, tx, k, k, k, k), v = wasm_i32x4_shuffle(ty, ty, k, k, k, k), s1 = wasm_i32x4_shuffle(tz, tz, k, k, k, k); \
-          to4[k] = BETWEEN(BETWEEN(BETWEEN(wasm_v128_load(c), wasm_v128_load(c + 4), u), BETWEEN(wasm_v128_load(c + up), wasm_v128_load(c + up + 4), u), v), BETWEEN(BETWEEN(wasm_v128_load(c + over1), wasm_v128_load(c + over1 + 4), u), BETWEEN(wasm_v128_load(c + over1 + up), wasm_v128_load(c + over1 + up + 4), u), v), s1); }
-        SHARE(0) SHARE(1) SHARE(2) SHARE(3)
-        const v128_t l0 = wasm_i32x4_shuffle(to4[0], to4[1], 0, 4, 1, 5), l1 = wasm_i32x4_shuffle(to4[2], to4[3], 0, 4, 1, 5), h0 = wasm_i32x4_shuffle(to4[0], to4[1], 2, 6, 2, 6), h1 = wasm_i32x4_shuffle(to4[2], to4[3], 2, 6, 2, 6);
-        x = wasm_f32x4_add(x, wasm_f32x4_mul(gby, wasm_i64x2_shuffle(l0, l1, 0, 2))); y = wasm_f32x4_add(y, wasm_f32x4_mul(gby, wasm_i64x2_shuffle(l0, l1, 1, 3))); z = wasm_f32x4_add(z, wasm_f32x4_mul(gby, wasm_i64x2_shuffle(h0, h1, 0, 2)));
+        #define WAY1(c) wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_add(wasm_f32x4_mul(W8[7][c], z), W8[3][c]), y), wasm_f32x4_add(wasm_f32x4_mul(W8[5][c], z), W8[1][c])), x), wasm_f32x4_add(wasm_f32x4_mul(wasm_f32x4_add(wasm_f32x4_mul(W8[6][c], z), W8[2][c]), y), wasm_f32x4_add(wasm_f32x4_mul(W8[4][c], z), W8[0][c])))
+        const v128_t dx = WAY1(0), dy = WAY1(1), dz = WAY1(2); x = wasm_f32x4_add(x, dx); y = wasm_f32x4_add(y, dy); z = wasm_f32x4_add(z, dz);
       }
       #define ALONG(o, p, q1, r) wasm_f32x4_add(wasm_f32x4_add(o, wasm_f32x4_mul(x, p)), wasm_f32x4_add(wasm_f32x4_mul(y, q1), wasm_f32x4_mul(z, r)))
       const v128_t far = ALONG(ahead0, aheadx, aheady, aheadz), iz = wasm_f32x4_div(one, far), u = wasm_f32x4_add(wasm_f32x4_mul(ALONG(right0, rightx, righty, rightz), iz), MU), v = wasm_f32x4_add(wasm_f32x4_mul(ALONG(down0, downx, downy, downz), iz), MV), m = ALONG(M0, M1, M2, M3);

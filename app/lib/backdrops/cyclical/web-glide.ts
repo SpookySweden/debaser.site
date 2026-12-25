@@ -8,7 +8,7 @@ import { D, H, W } from './web-zoom-law';
  * one than in the other. So before the woven web takes over THE POWDER GLIDES to where that has the same matter: a smooth field over places in the page's web, the mean way from where that has a piece of the block's cloth to where the block's
  * run has it, slid as the patch is. The same for every point, and nothing where one steers, for there the patch is laid over the page's web already.
  */
-export const GLIDE = { /** Squares along the block, and beside it, where it dies away: out there lies another web than the block shown again. */ squares: 32, beside: 3, /** Where hardly anything lies, by what lies farther about: so much of that. */ wider: 0.02, /** From what depth on they go, and over how long. */ from: 0.6, over: 0.35, /** So far has a patch come when they are there; and so far beside the block what one looks at may lie for the web to give way. */ goes: 0.65, outside: 0.05, /** The fewest pictures in which the web gives way to the woven one; how deep the layer is that is left of it, before and behind (picture widths, as `THROW` has it), and how much brighter it is then. */ gives: 90, half: 0.17, bright: 2.5 };
+export const GLIDE = { /** Squares along the block, and beside it, where it dies away: out there lies another web than the block shown again. As wide as the boxes of the page's points: at the corners of a box it is read, and between them for each point (`field_in` in kernel.c); read for every point by itself it cost half a picture. */ squares: 16, beside: 2, /** Where hardly anything lies, by what lies farther about: so much of that. */ wider: 0.02, /** From what depth on they go, and over how long. */ from: 0.6, over: 0.35, /** So far has a patch come when they are there; and so far beside the block what one looks at may lie for the web to give way. */ goes: 0.65, outside: 0.05, /** The fewest pictures in which the web gives way to the woven one; how deep the layer is that is left of it, before and behind (picture widths, as `THROW` has it), and how much brighter it is then. */ gives: 90, half: 0.17, bright: 2.5 };
 const { squares: N, beside: B } = GLIDE;
 /** Its places each way, four numbers a place (the fourth is 0), and where the first lies in the block. */
 export const GLIDES = { dim: [N + 2 * B + 1, N / 2 + 2 * B + 1, N / 2 + 2 * B + 1] as const, from: [-B / N, -B / N, -D / 2 - B / N] as const };
@@ -21,7 +21,7 @@ export function glideOf(whole: Run, off: Int16Array, slide: readonly number[]): 
   const box = [W, H, D];
   const dim = [N, N / 2, N / 2];
   const { q, r, dots, middle } = whole;
-  let sum: Float32Array = new Float32Array(dim[0] * dim[1] * dim[2] * 4);
+  const sum: Float32Array = new Float32Array(dim[0] * dim[1] * dim[2] * 4);
   const [there, way, f, t] = [0, 1, 2, 3].map(() => [0, 0, 0]);
   for (let i = 0, o = 0; i < q.length; i += 3) for (let z = 0; z < r; z += 1) for (let y = 0; y < r; y += 1) for (let x = 0; x < r; x += 1, o += 4) {
     const s = [(q[i] * r + x) * step + (step >> 1), (q[i + 1] * r + y) * step + (step >> 1), (q[i + 2] * r + z) * step + (step >> 1)];
@@ -55,7 +55,6 @@ export function glideOf(whole: Run, off: Int16Array, slide: readonly number[]): 
     }
     return now;
   };
-  sum = softer(sum);
   let far = sum;
   for (let k = 0; k < 6; k += 1) far = softer(far);
   const [mx, my, mz] = GLIDES.dim;
