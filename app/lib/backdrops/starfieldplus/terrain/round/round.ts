@@ -9,7 +9,7 @@ import { ABOVE, CORNER_TEXELS, PROGRAMS, SKIN } from './words';
 import { Choice } from './choose';
 import { sideOf, type LandHelpers } from './land-helper';
 import type { Near } from './near';
-import type { Way } from './shade';
+import { places, type Way } from './shade';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, dot, makeNode, meshFor, meshIndex, nameOf, placeIn, splitAt, type Eye, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
@@ -151,7 +151,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   }
 
   /** What takes sun and sky from the land (`shade.ts`), or that nothing does. (A program must have something of each kind to read, so its six are told apart even then.) */
-  private shadeFor(gl: WebGL2RenderingContext, at: Program['at']): void { const n = this.near, s = n?.shade ?? null; if (n === null || s === null || !n.told.near) { ['uShadeN', 'uShadeM', 'uShadeNz', 'uShadeMz', 'uFar', 'uRoof'].forEach((u, k) => { if (at[u]) gl.uniform1i(at[u] as WebGLUniformLocation, 8 + k); }); gl.uniform4f(at.uShadeOn, 0, 0, 0, 0); return; } s.tell(gl, at, true, n.back(this.look)); }
+  private shadeFor(gl: WebGL2RenderingContext, at: Program['at']): void { const n = this.near, s = n?.shade ?? null; if (n === null || s === null || !n.told.near) { places(gl, at); gl.uniform4f(at.uShadeOn, 0, 0, 0, 0); return; } s.tell(gl, at, true, n.back(this.look)); }
   /** Where the eye was in the last picture, as text: the same, and it is still. */
   private was = '';
   private ownFor(gl: WebGL2RenderingContext, w: number, h: number): NonNullable<NonNullable<Round['card']>['own']> {

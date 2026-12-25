@@ -5,7 +5,7 @@
  */
 import { BALLS, CallUp, cutTiles, LEAVES, margin, PEBBLES, SLOTS, TUFTS, TWIGS, WOOD, type Cut, type Lot, type Rung, type Sight } from './call-up';
 import { BALL, BLADES, LEAF, NEAR_PROGRAMS } from './near-words';
-import { FEW, Shade, type Drawn, type Way } from './shade';
+import { FEW, Shade, places, type Drawn, type Way } from './shade';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look, Source } from './round';
 
@@ -98,7 +98,7 @@ export class Near {
   private warmed = 0;
   /** THE LIST WARMED UP while one is still far off: a browser makes fast code of what it has run some dozens of times, and the first lists took ten times as long. A few parts a picture, as if one stood there; nothing of it is drawn. */
   private warm(): void {
-    if (this.warmed >= 80 || this.parts.length === 0) return; this.warmed += 1; const s = this.sight, g = this.rung, out = this.shadeLots, at: Three = [0, 0, this.parts[0].hi + 1.7], light = this.warmed % 8 === 0;
+    if (this.warmed >= 80 || this.parts.length === 0) return; this.warmed += 1; if (this.warmed === 80 && this.land !== null) { this.shaded(this.land).early(); return; } const s = this.sight, g = this.rung, out = this.shadeLots, at: Three = [0, 0, this.parts[0].hi + 1.7], light = this.warmed % 8 === 0;
     s.ex = s.ey = 0; s.ez = at[2]; s.px = 400; s.fine = s.pebbles = 1; s.planes.fill(0); g.full = RUNG.full; g.last = RUNG.last; g.leaf = RUNG.leaf; s.sun.middle = at; this.pick(at, true, s.px, 1, out);
     const n = Math.min(out.n, 60), step = Math.floor(out.n / Math.max(1, n)); for (let k = 0; k < n; k += 1) { const l = out.all[k], q = k * step; out.all[k] = out.all[q]; out.all[q] = l; } this.call.list(s, g, out.all, n, light); out.n = 0;
   }
@@ -136,7 +136,7 @@ export class Near {
     gl.useProgram(o.p); const f3 = (n: string, v: ArrayLike<number>): void => { if (at[n]) gl.uniform3f(at[n], v[0], v[1], v[2]); };
     f3('uTile', [-E[0], -E[1], -E[2]]); f3('uRight', this.into(eye.right)); f3('uDown', this.into(eye.down)); f3('uAhead', this.into(eye.ahead)); f3('uSun', S.to); f3('uSU', S.su); f3('uSV', S.sv); gl.uniform4f(at.uLens, lens[0], lens[1], lens[2], lens[3]); gl.uniform4f(at.uS, ...(this.fromEye()), S.one); gl.uniform2f(at.uPx, px, size / 2); gl.uniform1f(at.uDeep, way?.deep ?? 1); gl.uniform1f(at.uEven, even); gl.uniform1f(at.uLight, light); gl.uniform1f(at.uTell, even > 0 ? 1e9 : Math.min(1.5, this.fine) * (name === 'pebble' ? this.pebbles : 1)); gl.uniform1f(at.uSoft, name === 'pebble' ? this.pebbles : 1); gl.uniform1f(at.uHigh, E[2]);
     gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
-    if (light === 0) { f3('uSunInk', look.sunInk); f3('uSkyInk', look.skyInk); f3('uThere', look.there); f3('uRound', look.round); gl.uniform3fv(at.uInk, look.matters); this.shade?.tell(gl, at, false, this.back(look)); }
+    if (light === 0) { f3('uSunInk', look.sunInk); f3('uSkyInk', look.skyInk); f3('uThere', look.there); f3('uRound', look.round); gl.uniform3fv(at.uInk, look.matters); if (this.shade !== null) this.shade.tell(gl, at, false, this.back(look)); else { places(gl, at); gl.uniform4f(at.uShadeOn, 0, 0, 0, 0); } }
     gl.uniform2f(at.uFull, RUNG.full * this.fine, RUNG.last * Math.min(1.35, 0.5 + 0.5 * this.fine)); gl.uniform1f(at.uLeaf, RUNG.leaf / (this.fine * this.fine)); gl.uniform1f(at.uWind, this.wind); gl.uniform1f(at.uTime, this.time); return o;
   }
   /** Seconds, for what moves (water; blades and leaves by `wind`, 0 to 1). */
@@ -187,6 +187,7 @@ export class Near {
     }
     out.n = n; return out;
   }
+  private shaded(land: Source): Shade { return (this.shade ??= new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names))); }
   private aim(way: Way): void { const S = this.sun; S.middle = way.middle; S.su = way.su; S.sv = way.sv; S.to = way.to; S.one = 1 / way.wide; }
   /** Before the land is drawn: what is in sight, and what is due of its shade. False: too far off for any of it. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, look: Look): boolean {
@@ -201,10 +202,10 @@ export class Near {
     this.told.fine = this.fine;
     const S = this.sun, to = this.into(look.sun), hl = Math.hypot(to[0], to[1]) || 1e-6; S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl];
     const floor = Math.max(this.parts[0]?.lo ?? 0, this.things.water?.level !== undefined ? Math.min(E[2] - 1, this.things.water.level) : E[2] - 40); S.one = 0; if (!this.shadows || this.land === null) { if (this.shade !== null) this.shade.on = false; return true; }
-    const land = this.land; this.shade ??= new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names)); this.shade.on = true; const px_ = px;
-    this.shade.prepare(gl, eye, E, A, floor, to, (way) => { this.aim(way); const near = this.throwers(E, px_); s.sun.middle = way.middle; s.sun.su = way.su; s.sun.sv = way.sv; s.sun.to = way.to; s.sun.wide = way.wide; s.sun.deep = way.deep; return this.call.list(s, g, near.all, near.n, true); },
+    const shade = this.shaded(this.land); shade.on = true; const px_ = px;
+    shade.prepare(gl, eye, E, A, floor, to, (way) => { this.aim(way); const near = this.throwers(E, px_); s.sun.middle = way.middle; s.sun.su = way.su; s.sun.sv = way.sv; s.sun.to = way.to; s.sun.wide = way.wide; s.sun.deep = way.deep; return this.call.list(s, g, near.all, near.n, true); },
       (list, way, size, middle) => { const was = this.told.shade; this.aim(way); this.go(gl, eye, look, way, list, size, middle ? FEW : 0); return this.told.shade - was; }, this.cast);
-    S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl]; S.one = 0; this.told.drewShade = this.shade.told.near || this.shade.told.middle;
+    S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl]; S.one = 0; this.told.drewShade = shade.told.near || shade.told.middle;
     return true;
   }
   /** What the lit ground and the leaves about a place throw back, where no sky reaches: the meadow's own ink in the light there is. */

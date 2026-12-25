@@ -34,11 +34,12 @@ export class Roof {
     const n = (x1 - x0) * (y1 - y0), out = new Float32Array(n * 4); for (let y = y0, k = 0; y < y1; y += 1) for (let x = x0; x < x1; x += 1, k += 4) { const o = ((y - ay) * w + x - ax) * 4, s = Math.max(0, A[o]); if (s > 1e-3) { const e = A[o + 1] / s, d = Math.sqrt(Math.max(0.04, A[o + 2] / s - e * e)); out[k] = s; out[k + 1] = s * e; out[k + 2] = s * d; } out[k + 3] = Math.max(0, A[o + 3]); }
     return out;
   }
+  early(): void { this.sheet ??= this.tell(0, 0, N, N); }
   prepare(gl: WebGL2RenderingContext): void {
     if (this.card !== null && this.card.gl === gl && this.dirty === null) return; gl.activeTexture(gl.TEXTURE13); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    if (this.dirty !== null && this.sheet !== null) { const [x0, y0, x1, y1] = this.dirty, w = x1 - x0, some = w > 0 && y1 > y0 ? this.tell(x0, y0, x1, y1) : null; if (some !== null) { for (let y = y0; y < y1; y += 1) this.sheet.set(some.subarray((y - y0) * w * 4, (y - y0 + 1) * w * 4), (y * N + x0) * 4); if (this.card !== null && this.card.gl === gl) { gl.bindTexture(gl.TEXTURE_2D, this.card.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, w, y1 - y0, gl.RGBA, gl.FLOAT, some); } } }
-    this.dirty = null; this.sheet ??= this.tell(0, 0, N, N);
-    if (this.card === null || this.card.gl !== gl) { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, N, N); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, this.sheet); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); this.card = { gl, t }; }
+    const sheet = this.sheet; if (this.dirty !== null && sheet !== null) { const [x0, y0, x1, y1] = this.dirty, w = x1 - x0, some = w > 0 && y1 > y0 ? this.tell(x0, y0, x1, y1) : null; if (some !== null) { for (let y = y0; y < y1; y += 1) sheet.set(some.subarray((y - y0) * w * 4, (y - y0 + 1) * w * 4), (y * N + x0) * 4); if (this.card !== null && this.card.gl === gl) { gl.bindTexture(gl.TEXTURE_2D, this.card.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, w, y1 - y0, gl.RGBA, gl.FLOAT, some); } } }
+    this.dirty = null; this.early();
+    if (this.card === null || this.card.gl !== gl) { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, N, N); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, this.sheet as Float32Array); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); this.card = { gl, t }; }
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
   }
 }

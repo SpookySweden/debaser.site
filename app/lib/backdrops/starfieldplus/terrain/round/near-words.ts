@@ -43,7 +43,7 @@ Stone stoneOf() { Stone s; vec4 aS = row(0), aH = row(1); s.r = from(aS.xyz); s.
 float come(Stone s) { return smooth1((s.cells * uTell - 0.62 - 0.42 * fract(s.own * 7.31)) / (0.55 * uSoft)); }
 `;
 const stoneV = `${HEAD}${EYE}${STONE}
-layout(location = 0) in vec3 aV; flat out float vRound, vOwn; out vec3 vR; out vec3 vNo; out vec3 vL; flat out float vBase; flat out int vH; out float vOver; flat out float vHalf;
+layout(location = 0) in vec3 aV; flat out float vRound, vOwn; out vec3 vR; out vec3 vNo; out vec3 vL; flat out float vBase; flat out int vH; out float vOver;
 /* What became of a stone: broken out of its bed and lying sharp, or rolled round by the river. keen: how much of its breaking is left. */
 float shape(int h, vec3 v, float keen) {
   float q = pow(0.80, keen), t = (rnd(h, 1, 21) - 0.5) * 0.5; vec3 bed = normalize(vec3(t, (rnd(h, 2, 21) - 0.5) * 0.4, 1.0)); q += pow(max(0.0, dot(v, bed)) / (0.60 + 0.25 * rnd(h, 3, 21)), keen) + pow(max(0.0, -dot(v, bed)) / 0.72, keen); int sides = 4 + (h & 1);
@@ -56,7 +56,7 @@ void main() {
   int h = s.h; float nz = sqrt(max(0.0, 1.0 - dot(s.n, s.n))), flat_ = 0.5 + 0.35 * float((h >> 8) & 255) / 255.0, wide = 0.72 + 0.28 * s.own, spin = float(h & 255) / 255.0, cu = 1.0 - 2.0 * spin, su = 2.0 * sqrt(max(0.0, spin * (1.0 - spin))), R = s.size * 0.5 * g, keen = s.round > 0.5 ? 2.6 + 1.6 * fract(s.own * 5.3) : 9.0 + 16.0 * fract(s.own * 9.7);
   vec3 v = aV * shape(h, aV, keen) * 1.12, l = v * R * vec3(1.0, wide, flat_ + (s.round > 0.5 ? 0.0 : 0.12)); vec2 X = vec2(l.x * cu - l.y * su, l.x * su + l.y * cu);
   vec3 r = s.r + vec3(X + l.z * s.n, l.z * nz + R * flat_ * 0.45 - dot(X, s.n) / max(0.5, nz));
-  vHalf = R * flat_; vNo = vec3(aV.x * cu - aV.y * su, aV.x * su + aV.y * cu, aV.z / flat_); vL = l; vR = r; vRound = s.round; vH = h; vOwn = fract(s.own * 3.77 + spin); vBase = s.r.z; vOver = s.over + r.z - s.r.z; gl_Position = place(r);
+  vNo = vec3(aV.x * cu - aV.y * su, aV.x * su + aV.y * cu, aV.z / flat_); vL = l; vR = r; vRound = s.round; vH = h; vOwn = fract(s.own * 3.77 + spin); vBase = R * flat_; vOver = s.over + r.z - s.r.z; gl_Position = place(r);
 }`;
 const STONEINK = `
 float wetOf(float over, float o, float up) { return over > 1.9 ? 0.0 : smooth1((0.05 + 0.10 * o - over - 0.05 * up) / 0.05); }
@@ -67,14 +67,14 @@ vec3 stoneInk(vec3 n, float o, float round, vec3 r, float wetTo, float hollow, f
 }
 `;
 const stoneF = `${HEAD}${LIGHT}${STONEINK}
-flat in float vRound, vOwn; flat in int vH; in vec3 vR; in vec3 vNo; in vec3 vL; flat in float vBase, vHalf; in float vOver;
+flat in float vRound, vOwn; flat in int vH; in vec3 vR; in vec3 vNo; in vec3 vL; flat in float vBase; in float vOver;
 void main() { airTo(vR); vec3 f = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(f, vR) > 0.0) f = -f; vec3 n = vRound > 0.5 ? normalize(vNo * 0.75 + f * 0.25) : f; float d = length(vR), px = d / uPx.x, hollow = 0.0;
   /* A broken one shows its beds as fine lines, a crack or two, and the rough of the break; a rolled one is smooth. */
   float off = float(vH & 255); vec2 a = abs(f.z) > 0.7 ? vL.xy : vec2(vL.x + vL.y, vL.z); float up = 0.0, k = told(0.05, px);
   if (k > 0.0) up += k * (vRound > 0.5 ? 0.0012 : 0.005) * noise(a / 0.05 + off, 41); k = told(0.17, px); if (k > 0.0) up += k * (vRound > 0.5 ? 0.002 : 0.014) * noise(a / 0.17 + off, 42);
   if (vRound < 0.5) { k = told(0.035, px); if (k > 0.0) { float t = (vL.z + 0.18 * vL.x) / 0.085 + 0.5 * noise(a / 0.4 + off, 43), i = floor(t), e = t - i, some = step(0.45, rnd(int(i), vH, 44)); hollow += k * some * (1.0 - smooth1(abs(e - 0.5) / 0.12)) * 0.55; up -= k * some * 0.006 * (1.0 - smooth1(abs(e - 0.5) / 0.2)); } }
   if (px < 0.05 && up != 0.0) n = raised(n, vR, up); hollow = clamp(hollow, 0.0, 1.0); float wetTo = wetOf(vOver, vOwn, n.z), moss = wetTo > 0.0 || vRound > 0.5 ? 0.0 : 0.7 * smooth1((n.z + 0.8 * vOwn - 1.15 - 0.4 * dot(n.xy, uSun.xy)) / 0.3);
-  oC = vec4(stoneInk(n, vOwn, vRound, vR, wetTo, hollow, moss, smoothstep(-0.55, 0.35, vL.z / max(0.02, vHalf) )), 1); }`;
+  oC = vec4(stoneInk(n, vOwn, vRound, vR, wetTo, hollow, moss, smoothstep(-0.55, 0.35, vL.z / max(0.02, vBase) )), 1); }`;
 const pebbleV = `${HEAD}${EYE}${STONE}
 layout(location = 0) in vec3 aV; flat out float vRound, vOwn, vFlat; flat out int vH; out vec2 vQ; out vec3 vR; flat out float vOver;
 void main() {

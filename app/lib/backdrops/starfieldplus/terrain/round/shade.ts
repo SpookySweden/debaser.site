@@ -58,21 +58,25 @@ export class Shade {
     this.base = Math.round(things.water?.level ?? parts[0]?.lo ?? 0); this.far = new Far(q, this.base, get, ask); this.roof = new Roof(call, parts, this.base);
   }
   lost(): void { this.card = null; this.near.lost(); this.middle.lost(); this.far.lost(); this.roof.lost(); }
+  /** The sheet of what stands over each place, told while one is still far off. */
+  early(): void { this.roof.early(); }
   /** Somebody dug, heaped or felled there. */
   /** The land close by lies still again. */
   landed(): void { this.stale = true; }
   private stale = false;
-  change(x: number, y: number, r: number): void { this.changed = true; this.roof.change(x, y, r); this.far.dug(); }
+  /** Where, all of it together. */
+  private where: [number, number, number, number] | null = null;
+  change(x: number, y: number, r: number): void { const g = this.where, m = r + 7; this.where = g === null ? [x - m, y - m, x + m, y + m] : [Math.min(g[0], x - m), Math.min(g[1], y - m), Math.max(g[2], x + m), Math.max(g[3], y + m)]; this.changed = true; this.roof.change(x, y, r); this.far.dug(); }
 
   private start(gl: WebGL2RenderingContext): ShadeCard {
     if (this.card !== null && this.card.gl === gl) return this.card; if (this.card !== null) this.lost(); gl.activeTexture(gl.TEXTURE8);
-    const shade = SIZE.map((s) => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.DEPTH_COMPONENT24, s, s, 3); return t; }), sampler = (compare: boolean): WebGLSampler => { const s = gl.createSampler() as WebGLSampler, f = compare ? gl.LINEAR : gl.NEAREST; for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, compare ? gl.COMPARE_REF_TO_TEXTURE : gl.NONE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]] as const) gl.samplerParameteri(s, k, v); return s; };
+    const shade = SIZE.map((s) => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.DEPTH_COMPONENT16, s, s, 3); return t; }), sampler = (compare: boolean): WebGLSampler => { const s = gl.createSampler() as WebGLSampler, f = compare ? gl.LINEAR : gl.NEAREST; for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, compare ? gl.COMPARE_REF_TO_TEXTURE : gl.NONE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]] as const) gl.samplerParameteri(s, k, v); return s; };
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); for (const r of [this.near, this.middle]) r.list = gl.createBuffer() as WebGLBuffer; return (this.card = { gl, shade, frame: gl.createFramebuffer() as WebGLFramebuffer, compare: sampler(true), raw: sampler(false) });
   }
 
   /** THE MIDDLE'S LIST: out of the far-off list of every tree the largest leaves and the wood, and all great stones, wherever they stand in the sun's square. */
-  private round(way: Way): void {
-    const { cut } = this.call, { box, reach, from, first } = cut, { su, sv, to, middle: m, wide, deep } = way, need = 1 / Math.sqrt(FEW * 1.3), start = this.wide.start, many = this.wide.many; many.fill(0); let n = 0;
+  private round({ su, sv, to, middle: m, wide, deep }: Way): void {
+    const { cut } = this.call, { box, reach, from, first } = cut, need = 1 / Math.sqrt(FEW * 1.3), start = this.wide.start, many = this.wide.many; many.fill(0); let n = 0;
     for (const slot of [2, WOOD + 1, LEAVES + 3]) {
       start[slot] = n; const what = slot === 2 ? 'stone' : slot < LEAVES ? 'wood' : 'leaf', least = what === 'stone' ? 0.6 : what === 'wood' ? 0.05 / 0.08 : need;
       for (let k = 0; k < this.parts.length; k += 1) {
@@ -94,8 +98,8 @@ export class Shade {
   private go(c: ShadeCard, r: Reach, which: 0 | 1, draw: Draw, most: number, cast: ((way: Way) => number) | null = null): boolean {
     const { gl } = c, j = r.job as NonNullable<Reach['job']>; gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, c.shade[which], 0, j.layer); gl.viewport(0, 0, r.size, r.size); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     if (!j.begun) { gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); j.begun = true; } let left = most; if (j.land && cast !== null) { j.land = false; const n = cast(j.way); this.told.faces += n; left -= n; if (left <= 0) return false; gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); } const s = this.slice; s.buffer = r.list; s.many.fill(0); let whole = true;
-    // (A thing of any kind is some two to eighty faces; so many of each a time.)
-    for (let g = 0; g < SLOTS && left > 0; g += 1) { if (j.left[g] === 0) continue; const each = g < 3 ? 80 >> (g * 2 - (g === 2 ? 2 : 0)) : g < 5 ? 2 : g < WOOD ? 6 : 2, n = Math.min(j.left[g], Math.max(64, Math.floor(left / each))); s.start[g] = j.at[g]; s.many[g] = n; j.at[g] += n; j.left[g] -= n; left -= n * each; }
+    // (A thing is some two to 320 faces; so many of each a time.)
+    for (let g = 0; g < SLOTS && left > 0; g += 1) { if (j.left[g] === 0) continue; const each = g < 3 ? 320 >> (g * 2) : g < 5 ? 2 : g < WOOD ? 6 : 2, n = Math.min(j.left[g], Math.max(64, Math.floor(left / each))); s.start[g] = j.at[g]; s.many[g] = n; j.at[g] += n; j.left[g] -= n; left -= n * each; }
     this.told.faces += draw(s, j.way, r.size, which === 1); for (let g = 0; g < SLOTS; g += 1) if (j.left[g] > 0) whole = false; return whole;
   }
   private keep(gl: WebGL2RenderingContext, r: Reach, ids: Uint32Array, n: number): void { gl.bindBuffer(gl.ARRAY_BUFFER, r.list); gl.bufferData(gl.ARRAY_BUFFER, ids, gl.STREAM_DRAW, 0, Math.max(1, n)); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
@@ -103,34 +107,44 @@ export class Shade {
   /** One picture's share. `E`: the eye in the frame, over the sea as near.ts has it; `ahead`: where it looks; `floor`: the ground's height under it; `list`: makes the list of all that throws into the near square (`call`). */
   prepare(gl: WebGL2RenderingContext, eye: Eye, E: Three, ahead: Three, floor: number, sun: Three, list: (way: Way) => number, draw: Draw, cast: ((way: Way) => number) | null): void {
     const c = this.start(gl), told = this.told; told.faces = 0; told.passes = 0; told.near = told.middle = false; const up = Math.max(1, E[2] - floor); this.sun = sun; this.eye = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), dot(eye.at, this.F[2]) - RADIUS];
-    this.strength = this.on ? Math.min(1, Math.max(0, (1300 - up) / 700)) : 0; if (this.strength <= 0 || sun[2] < -0.02) { this.strength = this.on && up < 1300 ? this.strength : 0; if (this.on && up < 1300) this.roof.prepare(gl); return; }
-    this.roof.prepare(gl); this.far.prepare(gl, this.eye[0], this.eye[1], sun); told.passes = this.far.told.passes; for (const r of [this.near, this.middle]) r.tick();
+    this.strength = this.on ? Math.min(1, Math.max(0, (1300 - up) / 700)) : 0; if (!this.on || up > 2600) return; if (sun[2] < -0.02) { this.roof.prepare(gl); return; }
+    this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ this.far.prepare(gl, this.eye[0], this.eye[1], sun, now); told.passes = this.far.told.passes; for (const r of [this.near, this.middle]) r.tick();
     // THE NEAR SQUARE lies round one's feet, a little ahead, wider by steps the higher one is. Turning the head hardly moves it.
     const low = Math.max(sun[2], 0.03), S: Three = [sun[0], sun[1], low], l = Math.hypot(...S), way = wayOf(S.map((v) => v / l) as Three), step = 2 ** Math.max(0, Math.ceil(Math.log2(up / 7) * 2) / 2), wide = NEAR_REACH * step, flat = Math.hypot(ahead[0], ahead[1]) || 1, on = Math.min(wide * 0.45, wide), feet: Three = [E[0] + (ahead[0] / flat) * on, E[1] + (ahead[1] / flat) * on, floor];
     const stands = (r: Reach, w: number, at: Three, may: number): boolean => { const g = r.job?.way ?? r.now?.way; return g !== undefined && g.wide === w && Math.hypot(g.middle[0] - at[0], g.middle[1] - at[1]) < may && Math.abs(g.middle[2] - at[2]) < w && dot(g.to, way.to) > 0.9999998; };
-    // (What was dug or felled: both squares anew, all at once.)
-    const once = this.changed || this.near.now === null; let left = once ? 1e9 : this.most;
-    if (this.changed) this.near.job = this.middle.job = null; const nearWay = (): Way => ({ ...way, middle: snapped(feet, way, (2 * wide) / SIZE[0]), wide, deep: DEEP[0] * Math.max(1, step * 0.7) });
-    if (this.near.job === null && (once || this.stale || !stands(this.near, wide, feet, wide * 0.16))) { const w = nearWay(), n = list(w); this.stale = false; this.near.begin(w, this.call, cast !== null && step < 5); this.keep(gl, this.near, this.call.ids, n); }
+    if (this.changed) this.mend(c, floor, list, draw, cast);
+    const once = this.near.now === null && now; let left = once ? 1e9 : this.most; const nearWay = (): Way => ({ ...way, middle: snapped(feet, way, (2 * wide) / SIZE[0]), wide, deep: DEEP[0] * Math.max(1, step * 0.7) });
+    if (this.near.job === null && (this.near.now === null || this.stale || !stands(this.near, wide, feet, wide * 0.16))) { const w = nearWay(), n = list(w); this.stale = false; this.near.begin(w, this.call, cast !== null && step < 5); this.keep(gl, this.near, this.call.ids, n); }
     if (this.near.job !== null) { if (this.go(c, this.near, 0, draw, left, cast)) this.near.done(once); told.near = true; left -= told.faces; }
-    const about: Three = [E[0], E[1], floor], reach = MIDDLE_REACH * Math.max(1, Math.min(1.5, up / 90)), all = this.changed || this.middle.now === null; if (this.middle.job === null && (all || (!told.near && !stands(this.middle, reach, about, reach * 0.12)))) { const w: Way = { ...way, middle: snapped(about, way, (2 * reach) / SIZE[1]), wide: reach, deep: DEEP[1] }; this.round(w); this.middle.begin(w, this.wide); this.keep(gl, this.middle, this.ids, this.wide.n); }
+    const about: Three = [E[0], E[1], floor], reach = MIDDLE_REACH * Math.max(1, Math.min(1.5, up / 90)), all = this.middle.now === null && now; if (this.middle.job === null && (this.middle.now === null || (!told.near && !stands(this.middle, reach, about, reach * 0.12)))) { const w: Way = { ...way, middle: snapped(about, way, (2 * reach) / SIZE[1]), wide: reach, deep: DEEP[1] }; this.round(w); this.middle.begin(w, this.wide); this.keep(gl, this.middle, this.ids, this.wide.n); }
     if (this.middle.job !== null && (all || left > 2000)) { if (this.go(c, this.middle, 1, draw, all ? 1e9 : left)) this.middle.done(all); told.middle = true; }
-    this.changed = false;
+  }
+  /** WHAT WAS DUG OR FELLED is gone from both squares in this very picture: the piece of them it can have thrown into is wiped and told anew, no more. What was being made meanwhile is begun again. */
+  private mend(c: ShadeCard, floor: number, list: (way: Way) => number, draw: Draw, cast: ((way: Way) => number) | null): void {
+    const { gl } = c, [x0, y0, x1, y1] = this.where ?? [0, 0, 0, 0], low = floor - 60, tall = floor + 90; this.changed = false; this.where = null;
+    [this.near, this.middle].forEach((r, which) => {
+      r.job = null; const g = r.now; if (g === null) return; r.glide = 1; const { way } = g, M = way.middle, span = (a: Three): [number, number] => { let lo = 1e9, hi = -1e9; for (let k = 0; k < 8; k += 1) { const v = ((k & 1 ? x1 : x0) - M[0]) * a[0] + ((k & 2 ? y1 : y0) - M[1]) * a[1] + ((k & 4 ? tall : low) - M[2]) * a[2]; lo = Math.min(lo, v); hi = Math.max(hi, v); } return [Math.max(-way.wide, lo), Math.min(way.wide, hi)]; };
+      const [u0, u1] = span(way.su), [v0, v1] = span(way.sv); if (u1 <= u0 || v1 <= v0) return; const u = (u0 + u1) / 2, v = (v0 + v1) / 2, part: Way = { ...way, middle: [0, 1, 2].map((k) => M[k] + way.su[k] * u + way.sv[k] * v) as Three, wide: Math.max(u1 - u0, v1 - v0) / 2 + 1 }, at = (w: number): number => ((w / way.wide) * 0.5 + 0.5) * r.size;
+      if (which === 0) { const n = list(part); this.keep(gl, r, this.call.ids, n); r.begin(way, this.call, cast !== null && way.wide < NEAR_REACH * 5); } else { this.round(part); r.begin(way, this.wide); this.keep(gl, r, this.ids, this.wide.n); }
+      const j = r.job as Reach['job']; if (j === null) return; (j as { layer: number }).layer = g.layer; gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(at(u0)), Math.floor(at(v0)), Math.ceil(at(u1)) - Math.floor(at(u0)), Math.ceil(at(v1)) - Math.floor(at(v0))); this.go(c, r, which as 0 | 1, draw, 1e9, cast); gl.disable(gl.SCISSOR_TEST); r.job = null;
+    });
   }
 
   private readonly rows = new Float32Array(48);
   /** All that `shade-words.ts` asks, for a program that is in use. `axes`: the frame's east, north and up in the program's own ways (null: they are the frame's own). `back`: what the lit ground throws back. */
   tell(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, land: boolean, back: ArrayLike<number>): void {
-    const c = this.card, far = this.far.tell(), out = (v: Three): Three => (land ? ([0, 1, 2].map((k) => v[0] * this.F[0][k] + v[1] * this.F[1][k] + v[2] * this.F[2][k]) as Three) : v), E = this.eye, day = this.sun[2] >= -0.02 && this.near.now !== null && this.middle.now !== null;
-    gl.uniform4f(at.uShadeOn, c === null ? 0 : this.strength, day ? 1 : 0, this.disc, 0); ([[0, 'uShadeN'], [1, 'uShadeM'], [2, 'uShadeNz'], [3, 'uShadeMz'], [4, 'uFar'], [5, 'uRoof']] as const).forEach(([k, n]) => { if (at[n]) gl.uniform1i(at[n] as WebGLUniformLocation, 8 + k); }); if (c === null) return;
+    const c = this.card, far = this.far.tell(), ready = this.sun[2] < -0.02 || (far !== null && this.near.now !== null && this.middle.now !== null), out = (v: Three): Three => (land ? ([0, 1, 2].map((k) => v[0] * this.F[0][k] + v[1] * this.F[1][k] + v[2] * this.F[2][k]) as Three) : v), E = this.eye, day = this.sun[2] >= -0.02 && this.near.now !== null && this.middle.now !== null;
+    gl.uniform4f(at.uShadeOn, c === null || !ready ? 0 : this.strength, day ? 1 : 0, this.disc, 0); places(gl, at); if (c === null) return;
     [out([1, 0, 0]), out([0, 1, 0]), out([0, 0, 1])].forEach((a, k) => { const n = (['uFx', 'uFy', 'uFz'] as const)[k]; if (at[n]) gl.uniform4f(at[n] as WebGLUniformLocation, a[0], a[1], a[2], E[k] - (k === 2 ? this.base : 0)); }); if (at.uBack) gl.uniform3f(at.uBack, back[0], back[1], back[2]);
     const V = this.rows, layers = [0, 0, 0, 0], sizes = [1, 1, 1, 1], deeps = [1, 1, 1, 1]; [this.near.was, this.near.now, this.middle.was, this.middle.now].forEach((g0, k) => { const r = k < 2 ? this.near : this.middle, g = g0 ?? r.now; if (g === null) return; const { way, layer } = g, d = [way.middle[0] - E[0], way.middle[1] - E[1], way.middle[2] - (E[2] + (E[0] * E[0] + E[1] * E[1]) / (2 * RADIUS))]; layers[k] = layer; sizes[k] = way.wide; deeps[k] = way.deep; [way.su, way.sv, way.to].forEach((a, m) => { const s = m < 2 ? 0.5 / way.wide : -0.5 / way.deep, o = out(a); for (let q = 0; q < 3; q += 1) V[k * 12 + m * 4 + q] = o[q] * s; V[k * 12 + m * 4 + 3] = 0.5 - (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * s; }); });
     gl.uniform4fv(at.uSq, V); gl.uniform4f(at.uSqLayer, layers[0], layers[1], layers[2], layers[3]); gl.uniform4f(at.uSqWide, sizes[0], sizes[1], sizes[2], sizes[3]); gl.uniform4f(at.uSqDeep, deeps[0], deeps[1], deeps[2], deeps[3]); gl.uniform2f(at.uSqGlide, this.near.glide, this.middle.glide);
-    const tan = this.sun[2] / Math.max(1e-3, Math.hypot(this.sun[0], this.sun[1])); if (far !== null) { gl.uniform4fv(at.uFarNets, far.nets); gl.uniform4f(at.uFarHow, 0, 0, far.glide, this.disc * (1 + tan * tan)); } else gl.uniform4f(at.uFarHow, 0, 0, 1, 0);
+    const tan = this.sun[2] / Math.max(1e-3, Math.hypot(this.sun[0], this.sun[1])); if (far !== null) { gl.uniform4fv(at.uFarNets, far.nets); gl.uniform4f(at.uFarHow, 0, 0, far.glide, this.disc * (1 + tan * tan)); const l = Math.max(1e-3, Math.hypot(this.sun[0], this.sun[1])); gl.uniform3f(at.uFarSun, this.sun[0] / l, this.sun[1] / l, tan); } else gl.uniform4f(at.uFarHow, 0, 0, 1, 0);
     [c.shade[0], c.shade[1], c.shade[0], c.shade[1]].forEach((t, k) => { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.bindSampler(8 + k, k < 2 ? c.compare : c.raw); }); gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D_ARRAY, far?.texture ?? null); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.roof.texture); gl.activeTexture(gl.TEXTURE0);
   }
   /** Nothing of it is left bound. */
   clear(gl: WebGL2RenderingContext): void { for (let k = 0; k < 6; k += 1) { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(k < 5 ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, null); gl.bindSampler(8 + k, null); } gl.activeTexture(gl.TEXTURE0); }
 }
+/** Where a program finds the six pictures: each of its own, bound or not, or a card won't draw with it. */
+export function places(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>): void { ['uShadeN', 'uShadeM', 'uShadeNz', 'uShadeMz', 'uFar', 'uRoof'].forEach((n, k) => { if (at[n]) gl.uniform1i(at[n] as WebGLUniformLocation, 8 + k); }); }
 /** A square's middle put on whole samples, so that nothing swims as one walks. */
 function snapped(at: Three, w: Pick<Way, 'su' | 'sv' | 'to'>, step: number): Three { const n = [w.su, w.sv, w.to].map((a) => Math.floor(dot(at, a) / step) * step); return [0, 1, 2].map((k) => n[0] * w.su[k] + n[1] * w.sv[k] + n[2] * w.to[k]) as Three; }
