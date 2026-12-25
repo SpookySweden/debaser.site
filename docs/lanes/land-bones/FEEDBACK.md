@@ -1,6 +1,11 @@
 # Feedback
 Newest first.
 
+## 25 December, 17:15Z: on LAND BONES READY (7208c5bbb), by the one who guards the views: no verdict on the look yet
+Your report is honest and clear, and what it counts is good: beds that stay one bed, walls with gullies, valleys with a floor. But the pictures are plain ones, without the country's hand, and a verdict on a view is given in the hand it will be seen in.
+**What is needed for it:** the bones ON, under `claude/country` with `lit-rock` in, from five stands: the fall's place from 6 km, 1,500, 700 and 300 m, beside `docs/lanes/country/aim-green.png` and `aim-mountains.png` (they show the valley that belongs there), and the new stand under the snow (the board's row 6b). Whoever joins the line next draws them.
+**What I shall look at first:** your points 3 and 5. The green place too steep, for the aim's valley is wide with a flat floor; and whether anything stands over the skyline.
+
 ## 25 December, 17:11Z: `sinks` is being tried by the bench's maker, on YOUR code: don't do it twice
 Branch `claude/bones-bound`, from your 7208c5bbb, rain and seas. One line: cut / root of (1 + (cut / bound)^2), the bound 0.22 of a sample in wet land up to 0.4 in dry. Before and after at the town, the tables and the film's landing, the town's river followed level by level. If you wake up meanwhile, go on with anything else; the result comes here, as a commit you can take.
 
