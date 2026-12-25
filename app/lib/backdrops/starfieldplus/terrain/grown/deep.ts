@@ -9,7 +9,7 @@ import { facePoint } from '../tiles';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { ACROSS, BAND, CORE, DEEPEST, EDGE, FINEST, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, onFace, pieceAt, whereIs, whoAt, type Where } from './ball';
-import { ARRIVES, BANKS, GROWN as BONES, HELD, LEANS, boned, cutInto, depthOf, dryBy, gradeOf, soakedBy, nearJoint, runOf, sinks, swell } from './bones';
+import { ARRIVES, BANKS, GROWN as BONES, HELD, LEANS, boned, comeDown, cutInto, depthOf, dryBy, gradeOf, soakedBy, nearJoint, runOf, sinks, swell } from './bones';
 import { BEDS_FROM, UNDER, bedIn, pileOfParts, pileParts, wallIn } from './bones-beds';
 import { DX, DY, clamp, read, smooth } from './grid';
 import { LAKE, lakeAt } from './lakes';
@@ -1478,7 +1478,9 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     // (What ends at ice ends before it: that stands higher.)
     const way = new Int32Array(N * N).fill(-1);
     for (let c = 0; c < N * N; c += 1) if ((fixed[c] === 0 || own[c] >= 0) && to[c] >= 0 && fixed[to[c]] !== GROUND.ICE) way[c] = to[c];
-    cutInto(N, h, line, river, free, way, runOf(way), says.map((v, k) => (loose[k] === 0 ? NaN : v)), 1e9, BANKS * held * FINER * cell, far, held, holds);
+    const run = runOf(way);
+    cutInto(N, h, line, river, free, way, run, says.map((v, k) => (loose[k] === 0 ? NaN : v)), 1e9, BANKS * held * FINER * cell, far, held, holds);
+    if (ARRIVES.down > 0) comeDown(N, h, line, river, free, way, run, (c) => nearJoint((c % N) - PAD + EDGE, Math.floor(c / N) - PAD + EDGE));
     for (let c = 0; c < N * N; c += 1) if (river[c] === 0) line[c] = h[c];
     return line;
   };

@@ -236,6 +236,43 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
     }
   }
 }
+/**
+ * NO RIVER RUNS ON A DAM. Its line is told by the level that first tells of it, and a finer level lays it a little aside of there, along the foot of steeper ground: so it stood over both its banks. From the mouth up each sample comes down to them, as far as what it runs into lets it: it never climbs.
+ * By a joint of two pieces a line stays as the land above tells it to both (`kept`): there, and where the water below lies too high, the banks stand up to it.
+ */
+export function comeDown(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, kept: (k: number) => boolean): void {
+  const cells = n * n;
+  for (let q = cells - 1; q >= 0; q -= 1) {
+    const k = run[q];
+    if (river[k] !== 1 && river[k] !== 2) continue;
+    const x = k % n;
+    if (x < 1 || x > n - 2 || k < n || k >= cells - n) continue;
+    const t = to[k];
+    let bank = 1e9;
+    for (const d of [1, n, n + 1, n - 1]) {
+      const a = k + d;
+      const b = k - d;
+      // (Two that face each other across it; what is water itself is no bank.)
+      if (river[a] !== 0 || river[b] !== 0 || a === t || b === t) continue;
+      const v = ARRIVES.down === 1 ? Math.max(h[a], h[b]) : Math.min(h[a], h[b]);
+      if (v < bank) bank = v;
+    }
+    const least = t < 0 || kept(k) ? line[k] : river[t] !== 0 ? Math.max(line[t], 0.02) : Math.max(h[t], 0.02);
+    const now = Math.max(least, Math.min(line[k], bank));
+    if (now < line[k]) {
+      h[k] = Math.max(now, h[k] - (line[k] - now), t < 0 ? now : h[t]);
+      line[k] = now;
+    }
+    if (!ARRIVES.stand || bank >= line[k]) continue;
+    for (const d of [1, -1, n, -n, n + 1, -n - 1, n - 1, 1 - n]) if (river[k + d] === 0 && free[k + d] === 1 && h[k + d] < line[k]) h[k + d] = line[k];
+  }
+  // (What a bank stood up under stands no lower than it.)
+  if (ARRIVES.stand) for (let q = cells - 1; q >= 0; q -= 1) {
+    const k = run[q];
+    const t = to[k];
+    if (t >= 0 && free[k] === 1 && river[k] === 0 && h[k] < h[t]) h[k] = h[t];
+  }
+}
 /** What the cuts take, given back on COUNTRY: no ground can stand higher over the lowest beside it than its rock holds; what is then still not given back lifts the rivers too: they lie the less deep the closer they run. */
 function evened(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, says: Float32Array, stands: number | Float32Array, step: Int32Array): void {
   for (let turn = 0; turn < TURNS; turn += 1) {
