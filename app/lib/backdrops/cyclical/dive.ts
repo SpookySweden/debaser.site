@@ -37,6 +37,10 @@ import { joinSuns } from './suns-hookup';
 import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { CHART } from './chart';
+import { drawPostMap, postAfter, postBefore, postRoll, postSays, type Asked } from './post-map';
+import { GALAXY_MAP } from '../starfieldplus/posts';
+import { markStar } from './mark-live';
+import { POST_ACTION } from '../post-names';
 import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
@@ -221,6 +225,8 @@ export type OmegaState = {
   marksSent?: string;
   /** STORMS (`stormMarks`): whether storm names were last sent to the page, so a dropped galaxy can say they are gone. */
   stormsNamed?: { named: boolean };
+  /** THE POSTS (`post-map.ts`): what the page was last told of a galaxy's map. */
+  postTold?: { told: string };
   /** CRASH MARKS (X2): the scratch flight ahead that finds the crashes to come, and when (galaxy seconds from now) the held body's line ends in a sun. */
   foresee?: Foresight & { look?: Look };
   aimIn?: number;
@@ -1537,6 +1543,10 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     const turning = state.rung === 'galaxy' ? driftStep(state, galaxy, env) : null;
     const yawWas = turning?.yaw ?? 0;
     paceGalaxy(galaxy, state.cosmos.root.sandbox.clock, gv);
+    const post = postAsked(state, gv);
+    if (post !== null) {
+      postBefore(post, env);
+    }
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) followLine(state, galaxy, gv);
     if (env.still === true) letTurnGo(galaxy);
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' && !fatedHolding(galaxy) ? env : { ...env, pointer: null });
@@ -1555,6 +1565,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     else if (fatedFollowStep(galaxy)) glideBack(galaxy);
     if (state.held) keepHeld(state, galaxy);
     markAfter(state, galaxy, gv, env); // MARK AND GO: the camera on its way to the star marked
+    if (post !== null) postAfter(post, env);
     // Push 4: a snapshot of the sandbox once a second, the untouched galaxy too (so a rewind can take the first body back);
     // untouched, it is a few small arrays. (None while paused: they would be the same one over and over, and push the rest out.)
     if (state.rung === 'galaxy' && heldShare(state.cosmos.root.sandbox.clock) !== 0 && state.rewind !== null && state.rewind !== undefined) {
@@ -1597,6 +1608,14 @@ const sunsFate = (state: OmegaState): Fate | null => (state.seed === HOME_SEED |
 /** THE SPARKLE (`sparkle-hookup.ts`), told the galaxy's life and the universe's moment. */
 function sparkleNow(state: OmegaState, galaxy: StarState, values: Values, whole: boolean): void {
   joinSparkle(galaxy, state.seed, state.cosmos.n, sunsFate(state), shareNow(state.cosmos, values), minutesOf(values), momentOf(state.cosmos), CYCLICAL_CLOCK.now(), whole);
+}
+
+/** THE POSTS: what a galaxy's map is asked with (`post-map.ts`); null: switched off, or not in a galaxy. */
+function postAsked(state: OmegaState, values: Values): Asked | null {
+  const { galaxy } = state;
+  const structure = !GALAXY_MAP.on || galaxy === null || state.rung !== 'galaxy' ? undefined : STRUCTURE_OF.get(galaxy);
+  if (galaxy === null || structure === undefined) return null;
+  return { galaxy, kind: structure.kind, chart: structure.chart, skeleton: () => chartSkeleton(state.seed, structure.kind), values, lit: values.starless !== true && !state.dark };
 }
 
 export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
@@ -1692,6 +1711,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (state.seed === HOME_SEED && homeShowOf(state) !== 'off') drawHomeShow(state, showAsk(state, galaxy, gv, values), scaleOf(state), (k, p) => planetOnScreen(galaxy, k, p, env), pixels, palette, env.w, env.h, env.ground ?? 0);
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   groundLook(galaxy, env.still === true);
+  const post = there >= 1 ? postAsked(state, gv) : null;
+  if (post !== null) drawPostMap(post, pixels, palette, env.ground ?? 0, env.still === true);
   if (there >= 1) drawMark(state, pixels, palette, env, omegaEngine.cell(values)); // MARK AND GO: over the finished sky
   roomWatch(state, galaxy);
 }
@@ -2076,6 +2097,13 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     return;
   }
   const gv = galaxyValues(state, values);
+  // THE POSTS: a great sun's name clicked is that sun clicked; any other touch puts the map out.
+  const post = postAsked(state, gv);
+  if (post !== null && action.startsWith(POST_ACTION)) {
+    markStar(state, galaxy, Number(action.slice(POST_ACTION.length)), gv);
+    return;
+  }
+  if (post !== null) postRoll(post);
   if (env.still === true) {
     // (Motion off: the sky's clock stands between pictures, and a roll out from a world waits for a pause on it: told the real one.)
     const now = CYCLICAL_CLOCK.now();
@@ -2920,6 +2948,12 @@ export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env
   }
 }
 
+/** THE POSTS: and the words of a galaxy's map, when they change (`post-map.ts`). */
+function withPosts(state: OmegaState, base: unknown): unknown {
+  const posts = GALAXY_MAP.on || state.postTold !== undefined ? postSays(state.galaxy, state.rung === 'galaxy' && !state.dark, (state.postTold ??= { told: '' })) : undefined;
+  return posts === undefined ? base : { mode: state.crashes ?? 'smart', now: 0, rate: 1, marks: [], ...(base as object | undefined), posts };
+}
+
 export const omegaEngine: Engine<OmegaState> = {
   keeps: true,
   id: 'cyclical',
@@ -2973,7 +3007,7 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   card: cardOmega,
   // (And the storms' names, on a planet followed: `../starfieldplus/storms.ts`. A new galaxy, off its rung, or the picture going dark: said once, none.)
-  marks: (state, values, env) => stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy' && !state.dark, (state.stormsNamed ??= { named: false }), cyclicalEngine.cell(values)),
+  marks: (state, values, env) => withPosts(state, stormMarks(state.galaxy?.storms, marksOmega(state, values, env), state.crashes ?? 'smart', state.rung === 'galaxy' && !state.dark, (state.stormsNamed ??= { named: false }), cyclicalEngine.cell(values))),
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;
     state.sceneDue = false;
