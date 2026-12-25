@@ -18,7 +18,7 @@ export const NEAR_WAYS = { on: false as boolean, light: true, band: true, dust: 
 /* ------------------------------------------------------------------ 1. one light ahead */
 
 /** The veil's radius on a picture `WIDE` cells wide, for our sun at the earth's distance. */
-const VEIL = 44;
+const VEIL = 80;
 const WIDE = 600;
 /** How many cells of veil a sun of `light` Suns has at `au` earth-distances, on a picture `w` wide. */
 export const glareAt = (light: number, au: number, w: number): number => VEIL * (w / WIDE) * Math.min(3, (light / Math.max(1e-6, au * au)) ** 0.25);
@@ -74,11 +74,11 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
 const SIDE = 40;
 const WAYS = 6 * SIDE * SIDE;
 /** The line of sight: so many steps, each so much longer than the last, out to 2.4 radii; how much the dust on it hides; how the sum becomes light. */
-const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 13, gain: 1.5, bend: 1.35, most: 62, a: 240 };
+const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 13, gain: 1.5, bend: 1.8, most: 84 };
 /** So many lines of sight a picture while it is being made. */
 const A_PICTURE = 240;
-export type Band = { old: Float32Array; young: Float32Array; field: SkyField | null; x: number; y: number; z: number; at: number };
-export const newBand = (): Band => ({ old: new Float32Array(WAYS), young: new Float32Array(WAYS), field: null, x: Infinity, y: 0, z: 0, at: WAYS });
+export type Band = { old: Float32Array; young: Float32Array; field: SkyField | null; x: number; y: number; z: number; at: number; /** The light of its brightest twentieth: what an eye that has grown used to this sky calls bright (0: not made yet). */ eye: number };
+export const newBand = (): Band => ({ old: new Float32Array(WAYS), young: new Float32Array(WAYS), field: null, x: Infinity, y: 0, z: 0, at: WAYS, eye: 0 });
 function wayOf(n: number, out: Float64Array): void {
   const face = Math.floor(n / (SIDE * SIDE));
   const u = (((n % SIDE) + 0.5) / SIDE) * 2 - 1;
@@ -107,6 +107,7 @@ export function bandStep(band: Band, field: SkyField, radius: number, x: number,
     }
     band.old[band.at] = old;
     band.young[band.at] = Math.min(1, young / Math.max(1e-9, old) / 0.4);
+    if (band.at === WAYS - 1) band.eye = Float32Array.from(band.old).sort()[Math.floor(WAYS * 0.95)];
   }
 }
 /** The table's place for a way: four cells of its face and their shares, read together. */
@@ -128,7 +129,7 @@ function bandRead(band: Band, x: number, y: number, z: number, out: { light: num
 const seen = { light: 0, young: 0 };
 /** The band added to the sheet; `old` and `young`: the inks of its cool suns and its hot ones. */
 export function bandInto(sheet: Faint, band: Band, camera: Camera, w: number, h: number, share: number, old: number, young: number): void {
-  if (share <= 0 || band.field === null) return;
+  if (share <= 0 || band.field === null || band.eye <= 0) return;
   sheet.any = true;
   for (let ty = 0, n = 0; ty < sheet.down; ty += 1) {
     const up = (h / 2 - ty * 4) / camera.focal;
@@ -136,7 +137,7 @@ export function bandInto(sheet: Faint, band: Band, camera: Camera, w: number, h:
       const right = (tx * 4 - w / 2) / camera.focal;
       const l = 1 / Math.sqrt(1 + up * up + right * right);
       bandRead(band, (camera.fx + camera.rx * right + camera.ux * up) * l, (camera.fy + camera.ry * right + camera.uy * up) * l, (camera.fz + camera.rz * right + camera.uz * up) * l, seen);
-      const lit = (LINE.most * share * (1 - Math.exp(-((seen.light * LINE.gain) ** LINE.bend) * 1.6))) / 255;
+      const lit = (LINE.most * share * (1 - Math.exp(-(((seen.light / band.eye) * LINE.gain) ** LINE.bend) * 0.5))) / 255;
       const y = seen.young;
       sheet.r[n] += lit * ((old & 255) * (1 - y) + (young & 255) * y);
       sheet.g[n] += lit * (((old >>> 8) & 255) * (1 - y) + ((young >>> 8) & 255) * y);
@@ -198,6 +199,8 @@ export function dustInto(sheet: Faint, dust: Dust, system: StarSystem, gear: num
   if (Math.sqrt(away2) > far * 60) return;
   sheet.any = true;
   const first = system.planets[0].a * gear;
+  // (An eye grows used to the light where it is: far out from the sun the thin light there is as plain as the thick light near it.)
+  const eye = (Math.max(first, Math.min(far, Math.sqrt(away2))) / first) ** 1.7;
   const high = -(sx * nx + sy * ny + sz * nz); // (the camera over the plane)
   const [ir, ig, ib] = [ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255];
   /** The light one place sends this way: how thick, how near its sun, how forward. (dx.. the line of sight, t how far along it.) */
@@ -246,7 +249,7 @@ export function dustInto(sheet: Faint, dust: Dust, system: StarSystem, gear: num
       }
       if (light <= 0) continue;
       // (An eye tells shares of light, not amounts: ten times as much is a step more.)
-      const lit = (much * 24 * Math.log(1 + light * first * 26)) / 255;
+      const lit = (much * 24 * Math.log(1 + light * first * 26 * eye)) / 255;
       sheet.r[n] += lit * ir;
       sheet.g[n] += lit * ig;
       sheet.b[n] += lit * ib;

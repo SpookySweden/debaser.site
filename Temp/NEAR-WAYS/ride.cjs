@@ -176,6 +176,43 @@ function wayOut(stills, rolls = 200) {
 (async () => {
   const t0 = Date.now();
   if (way === 'cast') return;
+  if (way === 'film') {
+    // node Temp/NEAR-WAYS/ride.cjs <folder> <case> film: ten seconds over the seam from a sun's system to its world, thirty pictures a second, the wheel turned as a hand turns it (FIRST: rolls gone before; EVERY: seconds between two).
+    const secs = Number(process.env.SECS || 10), every = Math.round(Number(process.env.EVERY || 0.32) * 60), first = Number(process.env.FIRST || 34);
+    among();
+    for (let n = 0; n < first; n += 1) roll(true, -1);
+    go(60);
+    const { spawn } = require('node:child_process');
+    const out = path.join(folder, `${which}-film${process.env.NEAR ? '-new' : '-today'}.mp4`);
+    const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', '30', '-i', '-', '-vf', 'scale=1200:646:flags=neighbor', '-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const took = [];
+    for (let k = 0; k < secs * 60; k += 1) {
+      if (k % every === 0 && !down()) {
+        const on = g.visit?.planet ?? -1, w = spot(who.planet);
+        const p = on >= 0 || (g.visit.zoom <= 1.05 && w !== null) ? w : null;
+        env.pointer = p === null ? null : { x: Math.max(2, Math.min(W - 3, p.x)), y: Math.max(2, Math.min(H - 3, p.y)), down: false };
+        act('wheel-in');
+      }
+      now += 1000 / 60;
+      D.omegaEngine.step(state, values, env);
+      if (k % 2 === 0) {
+        pixels.fill(0);
+        const t1 = process.hrtime.bigint();
+        D.omegaEngine.render(state, values, pixels, K.palette, env);
+        took.push(Number(process.hrtime.bigint() - t1) / 1e6);
+        pump();
+        const buf = Buffer.alloc(W * H * 3);
+        for (let i = 0; i < pixels.length; i += 1) { const q = pixels[i] || ground; buf[i * 3] = q & 255; buf[i * 3 + 1] = (q >>> 8) & 255; buf[i * 3 + 2] = (q >>> 16) & 255; }
+        if (!ff.stdin.write(buf)) await new Promise((q) => ff.stdin.once('drain', q));
+      }
+    }
+    ff.stdin.end();
+    await new Promise((q) => ff.on('close', q));
+    took.sort((p, q) => p - q);
+    console.log(`FILM ${out}: the middle picture ${took[took.length >> 1].toFixed(1)} ms, one in twenty over ${took[Math.floor(took.length * 0.95)].toFixed(1)} ms (GitHub's computer: only new beside today)`);
+    await Promise.all(shots);
+    return;
+  }
   if (way === 'in') { among(); still('among the suns'); wayIn(true); }
   else if (way === 'out') { among(); wayIn(false); still('where the land begins'); wayOut(true); }
   else if (way === 'click') {

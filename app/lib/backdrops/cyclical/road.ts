@@ -2,6 +2,8 @@ import type { Values } from '../knobs';
 import { bodyUnder } from '../starfieldplus/hands-picks';
 import { darkOf, HOLE_FAR } from '../starfieldplus/hole-far';
 import { gone } from '../starfieldplus/loose';
+import { farNow } from '../starfieldplus/faraway';
+import { NEAR_WAYS } from '../starfieldplus/near-ways';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
 import { galaxyCameraOf, heartStep, keptAt, outOf, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type Projected, type Vec } from '../starfieldplus/universe';
@@ -292,6 +294,8 @@ const followed = (galaxy: StarState, visit: Visit): Vec => visit.spot ?? (visit.
 function stepOf(galaxy: StarState, visit: Visit, way: 1 | -1): number {
   const { portrait } = galaxy;
   if (portrait === null || visit.heart !== undefined || !(visit.shown > 0)) return ROAD.step;
+  // (NEAR WAYS: alone in the gulf, with nothing near to pass, a roll carries farther.)
+  if (NEAR_WAYS.on && NEAR_WAYS.way && farNow.along > 0.12 && visit.zoom > 2.5 && visit.spot === undefined) return 1.6;
   const to = followed(galaxy, visit);
   const at = galaxyCam(galaxy);
   const k = visit.zoom / visit.shown;
