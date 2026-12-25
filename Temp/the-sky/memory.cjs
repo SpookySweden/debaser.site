@@ -13,17 +13,16 @@ const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.ar
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 const text = fs.readFileSync(path.join(__dirname, 'ways-ride.cjs'), 'utf8');
 /** Every switch has a mark, so that one build has every combination of them in it. */
-const MARKS = Object.fromEntries(['near', 'arms', 'stays', 'gas', 'worlds', 'torn', 'map', 'cloud'].map((k) => [k, `${k}markoff0`]));
+const MARKS = Object.fromEntries(['near', 'arms', 'gas', 'worlds', 'torn', 'map', 'cloud'].map((k) => [k, `${k}markoff0`]));
 const S = 'app/lib/backdrops/starfieldplus/', C = 'app/lib/backdrops/cyclical/';
-const SWITCHES = { near: [[`${S}near-ways.ts`, '  on: ']], arms: [[`${S}arms.ts`, 'ARMS = { on: '], [`${S}posts.ts`, 'POSTS = { on: ']], stays: [[`${S}light-stays.ts`, '  on: ']], gas: [[`${S}gas/way.ts`, 'GAS_WAY = { on: ']], worlds: [[`${S}true-worlds.ts`, '  on: ']], torn: [[`${C}torn.ts`, '  on: ']], map: [[`${S}posts.ts`, 'GALAXY_MAP = { on: ']], cloud: [[`${S}nebula/live.ts`, 'near: '], [`${S}nebula/live.ts`, 'inside: '], [`${S}nebula/live.ts`, 'dark: '], [`${C}road.ts`, 'CLOUD_ROAD = { on: ']] };
+const SWITCHES = { near: [[`${S}near-ways.ts`, '  on: ']], arms: [[`${S}arms.ts`, 'ARMS = { on: '], [`${S}posts.ts`, 'POSTS = { on: ']], gas: [[`${S}gas/way.ts`, 'GAS_WAY = { on: ']], worlds: [[`${S}true-worlds.ts`, '  on: ']], torn: [[`${C}torn.ts`, '  on: ']], map: [[`${S}posts.ts`, 'GALAXY_MAP = { on: ']], cloud: [[`${S}nebula/live.ts`, 'near: '], [`${S}nebula/live.ts`, 'inside: '], [`${S}nebula/live.ts`, 'dark: '], [`${C}road.ts`, 'CLOUD_ROAD = { on: ']] };
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 
 /** What each hand has of the picture, for `stretch.cjs`. */
 const ANY = '// eslint-disable-next-line @typescript-eslint/no-explicit-any\n    ';
 const PROBES = [
-  [`${S}draw-last.ts`, '  const banded = stepSkyBand(f);\n', `  const banded = stepSkyBand(f);\n  ${ANY}(globalThis as any).__seam = { band: banded, blooming, seam: bandNow.seam, hearth: f.hearth, stays: staysSeen.share, r: state.portrait?.radius, y: f.gcam.y, down: f.gcam.fy, along: farNow.along };\n`],
-  [`${S}draw-last.ts`, "import { staysCells } from './light-stays';\n", "import { staysCells, staysSeen } from './light-stays';\n"],
+  [`${S}draw-last.ts`, '  const banded = stepSkyBand(f);\n', `  const banded = stepSkyBand(f);\n  ${ANY}(globalThis as any).__seam = { band: banded, blooming, seam: bandNow.seam, hearth: f.hearth, r: state.portrait?.radius, y: f.gcam.y, down: f.gcam.fy, along: farNow.along };\n`],
 ];
 function build(copy) {
   if (!fs.statSync(path.join(copy, '.git')).isFile()) throw new Error('give it a throwaway git worktree, not the repo itself');

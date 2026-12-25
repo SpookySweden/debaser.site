@@ -77,7 +77,7 @@ function* dealt(seed: number, map: Float32Array): Generator<void, Dealt, void> {
         const lean = way + (part(hash(g, 1, 7, 1)) - 0.5) * (off === 0 ? 0.5 : 2.4);
         const o = many * EACH;
         const [flat, thin] = [part(hash(g, 3, 1, 1)), part(hash(g, 4, 1, 1))];
-        list.set([x, y, z, Math.cos(lean), Math.sin(lean), a, a * (off === 0 ? 0.13 + 0.13 * flat : 0.42 + 0.4 * flat), a * (off === 0 ? 0.15 + 0.17 * thin : 0.45 + 0.45 * thin)], o);
+        list.set([x, y, z, Math.cos(lean), Math.sin(lean), a, a * (off === 0 ? 0.13 + 0.13 * flat : 0.42 + 0.4 * flat), a * (off === 0 ? 0.24 + 0.24 * thin : 0.45 + 0.45 * thin)], o);
         if (off === 1) list[o + 11] = (h >>> 5) % 5 < 2 ? 1 : 2;
         for (let q = 0; q < 3; q += 1) list[o + 8 + q] = part(hash(g, 5, 5, q + 1));
         // (Which of its kind it is, 0 to 1: with less gas or fewer young suns the last of them go first, one by one.)
@@ -86,8 +86,8 @@ function* dealt(seed: number, map: Float32Array): Generator<void, Dealt, void> {
         got += 1;
         const [sx, sz] = [Math.cos(way), Math.sin(way)];
         const aside = (part(hash(g, 2, 7, 1)) - 0.5) * 0.5 * a;
-        x += sx * a * 1.25 - sz * aside;
-        z += sz * a * 1.25 + sx * aside;
+        x += sx * a * 1.05 - sz * aside;
+        z += sz * a * 1.05 + sx * aside;
         y += (part(hash(g, 3, 7, 1)) - 0.5) * 0.004;
         // (On along the arm, never back.)
         const next = along(x, z, way);
