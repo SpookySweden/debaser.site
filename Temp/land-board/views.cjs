@@ -27,5 +27,5 @@ const VIEWS = [
   { key: 'bank', name: 'THE BANK, UP THE RIVER', up: 1.7, at: [-0.5178648985166218, -0.42616296600046355, -0.74175539990893], height: 677.7467336612285 },
   { key: 'river', name: 'THE RIVER, CLOSE BY', up: 1.7, turn: 35, pitch: -26 },
 ];
-if (process.env.BOARD_LANDING) for (const v of VIEWS) { delete v.at; delete v.height; }
+if (process.env.BOARD_LANDING) { /* (Row 10 looks AT the river: to the left on the old bank, to whichever side it lies on a new one.) */ const q = LANDING.at, l = Math.hypot(q[0], q[2]), e = [q[2] / l, 0, -q[0] / l], n = [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]], d = q.map((c, k) => LANDING.river[k] - c), way = Math.atan2(d[0] * n[0] + d[1] * n[1] + d[2] * n[2], d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) - LANDING.yaw, left = Math.sin(way) > 0; for (const v of VIEWS) { delete v.at; delete v.height; if (v.key === 'river' && !left) v.turn = -v.turn; } }
 module.exports = { WORLD, HOUR, W, H, LANDING, VIEWS, SECONDS, FPS, eyeOf, heightAt };
