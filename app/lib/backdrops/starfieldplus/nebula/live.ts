@@ -250,6 +250,9 @@ function faces(c: Cloud, shot: Shot): boolean {
 }
 /** Whether it was seen from quite another side (over 60 degrees round): laid from here it is edge on, or its back, and nothing of it is to be seen. */
 const backOf = (c: Cloud, shot: Shot): boolean => shot.x * c.e.x + shot.y * c.e.y + shot.z * c.e.z < 0.5 * Math.hypot(shot.x, shot.y, shot.z) * c.off;
+/** ...or so far aside (`ASIDE`, a cosine: 37 degrees) that it is squeezed: laid from here it is a strip. */
+const ASIDE = 0.8;
+const asideOf = (c: Cloud, shot: Shot): boolean => shot.x * c.e.x + shot.y * c.e.y + shot.z * c.e.z < ASIDE * Math.hypot(shot.x, shot.y, shot.z) * c.off;
 const bent = (c: Cloud, shot: Shot): boolean => Math.abs(1 / Math.max(LEAD, c.off) - 1 / Math.max(LEAD, Math.hypot(shot.x, shot.y, shot.z))) > BENT;
 /** Whether it shows the face it would be made with now (`lookAt`): what is kept ready is right by that, and not by where you stand, or beside a cloud it was made again and again. */
 function asMade(c: Cloud, shot: Shot): boolean {
@@ -686,19 +689,25 @@ const SMALL = 40;
 const MINE = 4;
 const LEAST = 2.5;
 const NEAR = 2;
-/** One of the two kept ready takes the shown one's place where that is of another face, seen from too near or too far, or too coarse. */
+/**
+ * One of the two kept ready takes the shown one's place where that is of another face, seen from too near or too far, or too coarse. The one for where you are; but where what is shown is of quite another side and that one is not made yet, the other: seen from nearer by it is
+ * a little out of shape, and an old one from another side is a torn strip. (Till 2026-12-25 nothing was taken then: you set off before the one for afar was there, and for three seconds of the way in the cloud was a strip, the one for close by lying ready.)
+ */
 function takeReady(clouds: readonly Cloud[], round: View, now: Now): void {
   for (const c of clouds) {
     const v = c.view;
     const n = whichNow(c);
-    const shot = v.ready[n];
-    if (shot === null || v.shown?.a === shot || shot.word !== wordOf(v, now) || !faces(c, shot)) continue;
+    if (v.shown !== null && v.shown.a === v.ready[n]) continue;
+    const right = (s: Shot | null): boolean => s !== null && s.word === wordOf(v, now) && faces(c, s);
+    const aside = v.shown === null || asideOf(c, v.shown.a);
+    const shot = right(v.ready[n]) ? v.ready[n] : aside && right(v.ready[1 - n]) ? v.ready[1 - n] : null;
+    if (shot === null || v.shown?.a === shot) continue;
     // (In the cloud, and its own picture not seen: the one for the way out takes its place at once.)
     if (v.risen <= 0 && round.members.includes(c)) Object.assign(v, { shown: { a: shot, b: null, part: 0, turned: 0 }, old: null, waits: null, swapped: 1 });
     if (v.shown === null && !v.asked) newer(v, shot);
     if (v.shown === null || v.shown.a === shot) continue;
     const { a } = v.shown;
-    if (v.swapped >= 1 && !round.members.includes(c) && (rolling(now) ? !faces(c, a) || bent(c, a) || a.dots < dotsFor(v, false, now, false) * 0.7 : a.dots >= shot.dots * 0.5 && !faces(c, a))) newer(v, shot);
+    if (v.swapped >= 1 && !round.members.includes(c) && (aside || (rolling(now) ? !faces(c, a) || bent(c, a) || a.dots < dotsFor(v, false, now, false) * 0.7 : a.dots >= shot.dots * 0.5 && !faces(c, a)))) newer(v, shot);
   }
 }
 /** Asks for what is wanted most: a cloud with no picture before all, then one out of place, then the next tick, then a finer one; the larger first. */

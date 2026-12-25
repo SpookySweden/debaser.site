@@ -109,3 +109,7 @@ STANDING, all of it, walking: 24.5 ms a picture in the middle, one in twenty ove
    all of it was there after 14850 ms, 600 pictures; error 0
 IN ONE LINE: 40 km 3.92 ms, 4 km 5.43 ms, 1.7 m 7.16 ms, and stones 12.8 ms, and tufts 21.6 ms, and trees 30.0 ms, and shadows: all of it 30.6 ms, all of it, walking 24.5 ms
 ```
+
+## 05:43Z: THE BAR FOR THE GROUND, set by the owner
+Of the valley's second round, by the river (`docs/lanes/valley-2/stills/3-river.png` on `claude/valley-2`): this fidelity is just what is needed for what is planned on the ground. **So that picture is the measure for every bank one lands on,** not only for the valley: the river's bed seen through clear water with single stones and the light on its skin; the undercut bank with its layers and roots; blades with thickness at one's feet; gravel by its sizes; the scree and the beds of rock behind. Your `bank.png` beside it is still clay and flat blue. Lay the two side by side, same size, and close the gap thing by thing: 1. water (bed, depth, skin, its darker deep side), 2. the bank's matter, 3. gravel and sand, 4. grass at the feet, 5. rock.
+On a strong card all of it; a weak chip goes down the rungs, and the same place stays the same place. Then the walk along the river, and the fall ending there.
