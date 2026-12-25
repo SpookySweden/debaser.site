@@ -16,7 +16,7 @@ float nearSun(int k, vec3 p) {
   return (texture(uShadeN, vec4(p.xy, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(0.38, 0.92) * wide, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(-0.92, 0.38) * wide, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(-0.38, -0.92) * wide, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(0.92, -0.38) * wide, layer, p.z))) * 0.2;
 }
 float midSun(int k, vec3 p) { const float T = 1.0 / 2048.0; float layer = uSqLayer[k]; return (texture(uShadeM, vec4(p.xy + vec2(0.3, 0.8) * T, layer, p.z)) + texture(uShadeM, vec4(p.xy + vec2(-0.8, 0.3) * T, layer, p.z)) + texture(uShadeM, vec4(p.xy + vec2(-0.3, -0.8) * T, layer, p.z)) + texture(uShadeM, vec4(p.xy + vec2(0.8, -0.3) * T, layer, p.z))) * 0.25; }
-float rim(vec3 p) { vec2 e = abs(p.xy - 0.5); return smoothstep(0.495, 0.43, max(e.x, e.y)); }
+float rim(vec3 p) { vec2 e = abs(p.xy - 0.5); return 1.0 - smoothstep(0.43, 0.495, max(e.x, e.y)); }
 /* How much of the sun's disc is seen from r: past what stands near, what stands round about, and the land. toward: r moved a little toward the sun, where a thing mustn't shade itself; toward far: for the middle, whose leaves are large. */
 float sunOn(vec3 r, vec3 near_, vec3 mid_) {
   if (uShadeOn.x <= 0.0) return 1.0; float land = farLit(inFrame(r)), s = 1.0; if (uShadeOn.y <= 0.0) return 0.0; if (land <= 0.0) return 1.0 - uShadeOn.x; /* (In a hill's shade nothing else is asked.) */
