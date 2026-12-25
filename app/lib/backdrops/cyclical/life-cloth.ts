@@ -1,5 +1,6 @@
 import { fft3 } from './block-fields';
 import { growthAt } from './cycle';
+import { layBlock } from './life-block';
 import { room, ROUND, turnedTo, type RoundRipples } from './life-ripples';
 import { GENTLE } from './rails';
 import { CENTRE, GROW, KEEP, strengthAt } from './web-cloth';
@@ -23,7 +24,20 @@ const CHARTS = [{ pole: 1, wide: CHART.wide }, { pole: -1, wide: CHART.wide }, {
 export const lifeMoves = (minute: number): number => GROW * GENTLE.share * growthAt(minute / 60);
 
 /** A chart as the gathering and the reading know a box. */
-const BOX: Lattice = { name: 'A', dim: [CHART.n, CHART.n, CHART.n], cell: 2 / CHART.n, from: [-1, -1, -1], round: true, reach: 110, edge: 0 };
+const boxOf = (n: number): Lattice => ({ name: 'A', dim: [n, n, n], cell: 2 / n, from: [-1, -1, -1], round: true, reach: Math.round((110 * n) / 256), edge: 0 });
+let BOX = boxOf(CHART.n);
+/** All that `run` does is done on charts half as fine: enough for what hangs on the long waves alone (which knot is the centre). */
+export function coarsely<T>(run: () => T): T {
+  const { n } = CHART;
+  CHART.n = n / 2;
+  BOX = boxOf(CHART.n);
+  try {
+    return run();
+  } finally {
+    CHART.n = n;
+    BOX = boxOf(n);
+  }
+}
 export function onChart<T>(run: () => T): T {
   const all = LATTICES as unknown as Lattice[];
   const [box] = all;
@@ -44,8 +58,10 @@ export function readChart(r: RoundRipples, pole: number, wide: number): Float32A
   new Float32Array(kernel.memory.buffer, rot, 16).set(r.rot);
   const list = new Float32Array(kernel.memory.buffer, out, n);
   list.fill(0);
-  for (const f of [r.wide, r.fine]) kernel.chart(out, f.at, CHART.n, wide, pole, rot, f.per, 1e9);
-  return list.slice();
+  for (const f of [r.wide, r.fine, ...(r.bent === null ? [] : [r.bent])]) kernel.chart(out, f.at, CHART.n, wide, pole, rot, f.per, 1e9, f.m);
+  const all = list.slice();
+  if (r.block !== null) layBlock(all, r.block, CHART.n, wide, pole);
+  return all;
 }
 /** What is gathered on a chart: the potential as a slope can have it, over the scale squared (chart widths²), and what is to be put back. Both for a growth of 1. */
 export type ChartPush = { T: Float32Array; mend: Float32Array };
@@ -123,7 +139,7 @@ export function pushOf(phi: Float32Array, amp: number, wide: number): ChartPush 
 export const pushesOf = (r: RoundRipples, finest = true): ChartPush[] => CHARTS.slice(0, finest ? 3 : 2).map(({ pole, wide }) => pushOf(readChart(r, pole, wide), r.amp, wide));
 
 /** The cloth of a minute, read: single points of the skin. `at`: four numbers each, the last towards the centre. `much`: how much matter it stands for (a piece of `PIECE` wide: 1). `fold`: how far its cloth has fallen in, 0 to 255. `rank`: how soon it is among few (`RANKS`). */
-export type RoundPoints = { minute: number; count: number; at: Float32Array; much: Float32Array; fold: Uint8Array; rank: Uint8Array; far: number };
+export type RoundPoints = { minute: number; count: number; at: Float32Array; much: Float32Array; fold: Uint8Array; rank: Uint8Array; /** How wide its piece of cloth is, in pieces of `PIECE`. */ size: Float32Array; far: number };
 export type ReadingLike = Partial<Reading>;
 export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute: number, { read = {}, moves = lifeMoves(minute), mass = strengthAt(minute), band = CHART.band, mended = true }: { read?: ReadingLike; moves?: number; mass?: number; band?: number; /** The claims' planted fault: what is no slope is left out. */ mended?: boolean } = {}): RoundPoints {
   const { n, mend: m } = CHART;
@@ -170,7 +186,7 @@ export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute
     parts.push({ pole: CHARTS[k].pole, wide: CHARTS[k].wide, grains: onChart(() => pointsOf(cloth, { ...READINGS[0], ...read })) });
   }
   const count = parts.reduce((s, p) => s + p.grains.count, 0);
-  const out: RoundPoints = { minute, count, at: new Float32Array(count * 4), much: new Float32Array(count), fold: new Uint8Array(count), rank: new Uint8Array(count), far };
+  const out: RoundPoints = { minute, count, at: new Float32Array(count * 4), much: new Float32Array(count), fold: new Uint8Array(count), rank: new Uint8Array(count), size: new Float32Array(count), far };
   let j = 0;
   for (const { grains: g, pole, wide } of parts) for (let b = 0; b < g.held.length; b += 1) for (let k = 0; k < RANKS; k += 1) for (let i = g.first[b * RANKS + k]; i < g.first[b * RANKS + k + 1]; i += 1, j += 1) {
     const v = g.at[i];
@@ -183,7 +199,9 @@ export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute
     out.at[j * 4 + 3] = (pole * (1 - q)) / (1 + q);
     // (Its piece of cloth is as large as the chart is there.)
     const size = ROUND.radius * wide * s;
-    out.much[j] = 2 ** (MUCH.from + g.much[i] / MUCH.steps) * size * size * size;
+    // (And finer cloth folds in more places: as much matter must be as much light however finely it is read. Counted, `Temp/LIFE-SHAPE/seam.cjs`.)
+    out.much[j] = 2 ** (MUCH.from + g.much[i] / MUCH.steps) * size ** 3.6;
+    out.size[j] = size;
     out.fold[j] = g.fold[i];
     out.rank[j] = k;
   }

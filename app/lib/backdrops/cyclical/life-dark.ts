@@ -1,4 +1,5 @@
 import { widthAt } from './cosmology';
+import { CYCLICAL_SEED, hash } from './rails';
 import { ease } from './web-ripples';
 
 /**
@@ -11,7 +12,7 @@ import { ease } from './web-ripples';
  */
 export const DARK = {
   from: 36, /** Minutes a place halfway round takes to fall all the way. */ falls: 26.1, /** Radians a minute. */ fast: 0.6, /** Its share at the beginning. */ share: 0.02, /** So long it takes to come in at all (minutes). */ comes: 5,
-  /** Drawn out: over how much of the way before the edge (radians), and how far for so much. */ reach: 0.1, pull: 1.4,
+  /** Drawn out: over how much of the way before the edge (radians), and how far for so much. */ reach: 0.1, pull: 1.2,
   /** The light: over so much before the edge it is pressed together and gold, then red, then gone. */ band: 0.3,
 };
 const within = (x: number): number => (x - Math.sin(x) * Math.cos(x)) / Math.PI;
@@ -62,6 +63,19 @@ export function edgeAt(minute: number): number {
   const k = Math.min(MANY - 1, Math.floor(u));
   return EDGE[k] + (EDGE[k + 1] - EDGE[k]) * (u - k);
 }
+/** WHICH SIDE of the map the centre lies on: 1, its left; -1, its right. The map's own line, number for number (`massSide` in drawing-in.ts on `claude/drawing-out`); when that is in this branch, take it from there. */
+export const sideOf = ({ u, n }: { u: number; n: number }): 1 | -1 => ((hash(CYCLICAL_SEED, 61, u, n) >>> 16) % 2 === 0 ? -1 : 1);
+/** How far round from the centre the map's middle lies (docs/lanes/life-of-the-shape/ONE-DARK.md). */
+export const MAP_AT = (96 * Math.PI) / 180;
+/** When a place that began `x` round from the centre goes in (minutes of the hour; Infinity: never). */
+export function dateOf(x: number): number {
+  for (let i = 1; i <= MANY; i += 1) {
+    if (placeAt(x, i * DT) > EDGE[i]) continue;
+    const [a, b] = [placeAt(x, (i - 1) * DT) - EDGE[i - 1], placeAt(x, i * DT) - EDGE[i]];
+    return DARK.from + (i - 1 + (a > b ? a / (a - b) : 1)) * DT;
+  }
+  return Infinity;
+}
 /** What there is to know of a place at a minute, as a table over the way round (`FALL.n` steps from 0 to pi, one more): where it has fallen to, how far that is before the edge (0 and under: gone), and how hard it is pressed together there. */
 export const FALL = { n: 2048 };
 export type Fallen = { minute: number; edge: number; /** How wide the band of light before the edge is now. */ band: number; to: Float32Array; pressed: Float32Array };
@@ -69,17 +83,19 @@ let kept: Fallen | null = null;
 export function fallenAt(minute: number): Fallen {
   if (kept !== null && kept.minute === minute) return kept;
   const { n } = FALL;
-  const edge = edgeAt(minute);
+  const law = edgeAt(minute);
   const t = Math.max(0, minute - DARK.from);
   const to = new Float32Array(n + 1);
   const pressed = new Float32Array(n + 1);
   // (A small dark has a small band; and the last place is no band from side to side.)
-  const small = Math.min(1, edge / 0.7, 0.3 + (Math.PI - edge) / 0.8);
+  const small = Math.min(1, law / 0.7, 0.3 + (Math.PI - law) / 0.8);
   const reach = Math.max(1e-6, DARK.reach * small);
+  // (What the law has at the edge is drawn out as far as anything ever is: that is where the dark's body ends. So nothing goes in sooner or later than its date.)
+  const edge = Math.max(0, law - DARK.pull * reach);
   for (let i = 0; i <= n; i += 1) {
     const x = (Math.PI * i) / n;
     const p = t === 0 ? x : placeAt(x, t);
-    to[i] = edge === 0 ? p : p - DARK.pull * reach * Math.exp(-Math.max(0, p - edge) / reach);
+    to[i] = law === 0 ? p : p - DARK.pull * reach * Math.exp(-Math.max(0, p - law) / reach);
   }
   // (How much closer things lie there than they did: across the way it has gone, and along it.)
   for (let i = 0; i <= n; i += 1) {

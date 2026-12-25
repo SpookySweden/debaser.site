@@ -16,32 +16,41 @@ OUT void deal(float *re, float *im, const float *gain, float per, const float *b
   }
 }
 static v128_t A[M], B[M]; static float C[M / 2], S[M / 2]; static u8 REV[M];
-OUT void turns(const float *c, const float *s) { for (int i = 0; i < M / 2; i++) { C[i] = c[i]; S[i] = s[i]; } for (int i = 0; i < M; i++) { int r = 0; for (int b = 0; b < 6; b++) if (i & (1 << b)) r |= 32 >> b; REV[i] = r; } }
-static void line(void) {
-  for (int i = 0; i < M; i++) { const int j = REV[i]; if (i < j) { v128_t t = A[i]; A[i] = A[j]; A[j] = t; t = B[i]; B[i] = B[j]; B[j] = t; } }
-  for (int size = 2; size <= M; size <<= 1) { const int h = size >> 1, step = M / size; for (int k = 0; k < h; k++) { const v128_t c = wasm_f32x4_splat(C[k * step]), s = wasm_f32x4_splat(S[k * step]); for (int u = k; u < M; u += size) { const int v = u + h; const v128_t x = wasm_f32x4_sub(wasm_f32x4_mul(A[v], c), wasm_f32x4_mul(B[v], s)), y = wasm_f32x4_add(wasm_f32x4_mul(A[v], s), wasm_f32x4_mul(B[v], c)); A[v] = wasm_f32x4_sub(A[u], x); B[v] = wasm_f32x4_sub(B[u], y); A[u] = wasm_f32x4_add(A[u], x); B[u] = wasm_f32x4_add(B[u], y); } } }
+static int LONG = M;
+/** `n`: how many squares each way the next waves have (32 or 64). */
+OUT void size(int n) { LONG = n; int bits = 0; while ((1 << bits) < n) bits++; for (int i = 0; i < n; i++) { int r = 0; for (int b = 0; b < bits; b++) if (i & (1 << b)) r |= (n >> 1) >> b; REV[i] = r; } }
+OUT void turns(const float *c, const float *s) { for (int i = 0; i < M / 2; i++) { C[i] = c[i]; S[i] = s[i]; } size(M); }
+static void line(void) { const int n = LONG;
+  for (int i = 0; i < n; i++) { const int j = REV[i]; if (i < j) { v128_t t = A[i]; A[i] = A[j]; A[j] = t; t = B[i]; B[i] = B[j]; B[j] = t; } }
+  for (int size = 2; size <= n; size <<= 1) { const int h = size >> 1, step = M / size; for (int k = 0; k < h; k++) { const v128_t c = wasm_f32x4_splat(C[k * step]), s = wasm_f32x4_splat(S[k * step]); for (int u = k; u < n; u += size) { const int v = u + h; const v128_t x = wasm_f32x4_sub(wasm_f32x4_mul(A[v], c), wasm_f32x4_mul(B[v], s)), y = wasm_f32x4_add(wasm_f32x4_mul(A[v], s), wasm_f32x4_mul(B[v], c)); A[v] = wasm_f32x4_sub(A[u], x); B[v] = wasm_f32x4_sub(B[u], y); A[u] = wasm_f32x4_add(A[u], x); B[u] = wasm_f32x4_add(B[u], y); } } }
 }
 /** All four ways. */
-OUT void wave(float *re, float *im) {
-  for (int o = 0; o < M4; o += 4 * M) { for (int i = 0; i < M; i++) { A[i] = wasm_f32x4_make(re[o + i], re[o + M + i], re[o + 2 * M + i], re[o + 3 * M + i]); B[i] = wasm_f32x4_make(im[o + i], im[o + M + i], im[o + 2 * M + i], im[o + 3 * M + i]); } line();
-    for (int i = 0; i < M; i++) { re[o + i] = wasm_f32x4_extract_lane(A[i], 0); re[o + M + i] = wasm_f32x4_extract_lane(A[i], 1); re[o + 2 * M + i] = wasm_f32x4_extract_lane(A[i], 2); re[o + 3 * M + i] = wasm_f32x4_extract_lane(A[i], 3); im[o + i] = wasm_f32x4_extract_lane(B[i], 0); im[o + M + i] = wasm_f32x4_extract_lane(B[i], 1); im[o + 2 * M + i] = wasm_f32x4_extract_lane(B[i], 2); im[o + 3 * M + i] = wasm_f32x4_extract_lane(B[i], 3); } }
-  for (int step = M; step < M4; step *= M) for (int up = 0; up < M4; up += step * M) for (int o = up; o < up + step; o += 4) { for (int i = 0; i < M; i++) { A[i] = wasm_v128_load(re + o + i * step); B[i] = wasm_v128_load(im + o + i * step); } line(); for (int i = 0; i < M; i++) { wasm_v128_store(re + o + i * step, A[i]); wasm_v128_store(im + o + i * step, B[i]); } }
+OUT void wave(float *re, float *im) { const int N = LONG, N4 = N * N * N * N;
+  for (int o = 0; o < N4; o += 4 * N) { for (int i = 0; i < N; i++) { A[i] = wasm_f32x4_make(re[o + i], re[o + N + i], re[o + 2 * N + i], re[o + 3 * N + i]); B[i] = wasm_f32x4_make(im[o + i], im[o + N + i], im[o + 2 * N + i], im[o + 3 * N + i]); } line();
+    for (int i = 0; i < N; i++) { re[o + i] = wasm_f32x4_extract_lane(A[i], 0); re[o + N + i] = wasm_f32x4_extract_lane(A[i], 1); re[o + 2 * N + i] = wasm_f32x4_extract_lane(A[i], 2); re[o + 3 * N + i] = wasm_f32x4_extract_lane(A[i], 3); im[o + i] = wasm_f32x4_extract_lane(B[i], 0); im[o + N + i] = wasm_f32x4_extract_lane(B[i], 1); im[o + 2 * N + i] = wasm_f32x4_extract_lane(B[i], 2); im[o + 3 * N + i] = wasm_f32x4_extract_lane(B[i], 3); } }
+  for (int step = N; step < N4; step *= N) for (int up = 0; up < N4; up += step * N) for (int o = up; o < up + step; o += 4) { for (int i = 0; i < N; i++) { A[i] = wasm_v128_load(re + o + i * step); B[i] = wasm_v128_load(im + o + i * step); } line(); for (int i = 0; i < N; i++) { wasm_v128_store(re + o + i * step, A[i]); wasm_v128_store(im + o + i * step, B[i]); } }
 }
 /** A field read at a place, smoothly (three squares each way). */
-static inline float read(const float *f, float x, float y, float z, float d) {
+static inline float read(const float *f, float x, float y, float z, float d, const int m) {
   const float p[4] = {x, y, z, d}; int o[4][3]; float w[4][3];
-  for (int q = 0; q < 4; q++) { const float n = __builtin_floorf(p[q] + 0.5f), t = p[q] - n; const int i = (int)n; for (int k = 0; k < 3; k++) o[q][k] = (i + k - 1) & (M - 1); w[q][0] = 0.5f * (0.5f - t) * (0.5f - t); w[q][1] = 0.75f - t * t; w[q][2] = 0.5f * (0.5f + t) * (0.5f + t); }
+  for (int q = 0; q < 4; q++) { const float n = __builtin_floorf(p[q] + 0.5f), t = p[q] - n; const int i = (int)n; for (int k = 0; k < 3; k++) o[q][k] = (i + k - 1) & (m - 1); w[q][0] = 0.5f * (0.5f - t) * (0.5f - t); w[q][1] = 0.75f - t * t; w[q][2] = 0.5f * (0.5f + t) * (0.5f + t); }
   float s = 0;
-  for (int e = 0; e < 3; e++) for (int c = 0; c < 3; c++) { const float *g = f + (o[3][e] * M + o[2][c]) * M * M; const float *g0 = g + o[1][0] * M, *g1 = g + o[1][1] * M, *g2 = g + o[1][2] * M; const v128_t wy = wasm_f32x4_make(w[1][0], w[1][1], w[1][2], 0); v128_t v = wasm_f32x4_splat(0);
+  for (int e = 0; e < 3; e++) for (int c = 0; c < 3; c++) { const float *g = f + (o[3][e] * m + o[2][c]) * m * m; const float *g0 = g + o[1][0] * m, *g1 = g + o[1][1] * m, *g2 = g + o[1][2] * m; const v128_t wy = wasm_f32x4_make(w[1][0], w[1][1], w[1][2], 0); v128_t v = wasm_f32x4_splat(0);
     for (int k = 0; k < 3; k++) { const int i = o[0][k]; v = wasm_f32x4_add(v, wasm_f32x4_mul(wasm_f32x4_splat(w[0][k]), wasm_f32x4_make(g0[i], g1[i], g2[i], 0))); }
     v = wasm_f32x4_mul(v, wy); s += w[3][e] * w[2][c] * (wasm_f32x4_extract_lane(v, 0) + wasm_f32x4_extract_lane(v, 1) + wasm_f32x4_extract_lane(v, 2)); }
   return s;
 }
 /** `out` += the field on a chart of `n` squares each way, `wide` from its middle to a side; `pole` 1: about the centre, -1: about the point farthest from it. `rot`: how the skin is turned (sixteen); `per`: lattice squares to a radius. Nothing beyond `last` of the middle is read (its square). */
-OUT void chart(float *out, const float *f, int n, float wide, float pole, const float *rot, float per, float last) {
+OUT void chart(float *out, const float *f, int n, float wide, float pole, const float *rot, float per, float last, int m) {
   const float cell = 2 * wide / n; int i = 0;
   for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) { const float c = (z - n / 2) * cell, b = (y - n / 2) * cell; for (int x = 0; x < n; x++, i++) { const float a = (x - n / 2) * cell, q = a * a + b * b + c * c; if (q > last) continue; const float s = 2 / (1 + q), p[4] = {a * s, b * s, c * s, pole * (1 - q) / (1 + q)}; float r[4];
-    for (int k = 0; k < 4; k++) r[k] = (rot[k * 4] * p[0] + rot[k * 4 + 1] * p[1] + rot[k * 4 + 2] * p[2] + rot[k * 4 + 3] * p[3]) * per; out[i] += read(f, r[0], r[1], r[2], r[3]); } }
+    for (int k = 0; k < 4; k++) r[k] = (rot[k * 4] * p[0] + rot[k * 4 + 1] * p[1] + rot[k * 4 + 2] * p[2] + rot[k * 4 + 3] * p[3]) * per; out[i] += m == M ? read(f, r[0], r[1], r[2], r[3], M) : read(f, r[0], r[1], r[2], r[3], 32); } }
+}
+/** Read at a list of places of the skin (four numbers each), and that the other way round: what lies at the places laid into the field. */
+OUT void readAt(float *out, const float *f, const float *at, int many, float per, int m) { for (int i = 0; i < many; i++) out[i] += read(f, at[i * 4] * per, at[i * 4 + 1] * per, at[i * 4 + 2] * per, at[i * 4 + 3] * per, m); }
+OUT void layAt(const float *v, float *f, const float *at, int many, float per, int m) {
+  for (int i = 0; i < many; i++) { int o[4][3]; float w[4][3]; for (int q = 0; q < 4; q++) { const float p = at[i * 4 + q] * per, n = __builtin_floorf(p + 0.5f), t = p - n; for (int k = 0; k < 3; k++) o[q][k] = ((int)n + k - 1) & (m - 1); w[q][0] = 0.5f * (0.5f - t) * (0.5f - t); w[q][1] = 0.75f - t * t; w[q][2] = 0.5f * (0.5f + t) * (0.5f + t); }
+    for (int e = 0; e < 3; e++) for (int c = 0; c < 3; c++) for (int b = 0; b < 3; b++) { float *g = f + ((o[3][e] * m + o[2][c]) * m + o[1][b]) * m; const float k = v[i] * w[3][e] * w[2][c] * w[1][b]; for (int a = 0; a < 3; a++) g[o[0][a]] += k * w[0][a]; } }
 }
 /** A smooth list of ways (`n` squares each way, three numbers a square) read at squares x, y, z. */
 static inline void soft(const float *c, int n, float x, float y, float z, float *o) {

@@ -9,13 +9,16 @@ import { strengthOf } from './web-ripples';
  * Ripples even in four directions, read on that skin, are even on it. Two lattices, 64 squares each way: `wide` holds the whole, `fine` is a small tile with what is smaller. How strong each wave is follows from the web's own
  * law (`strengthOf`): it is worked out so that what is READ ON THE SKIN has it.
  */
-export const ROUND = { /** Map widths. */ radius: 0.5, /** The two lattices' sides, in radii (over 2: nothing on the skin meets itself). */ wide: 2.4, fine: 0.66, /** Up to this share of what `wide` can hold it is asked; `fine` holds the rest. */ upTo: 0.62 };
+export const ROUND = { /** Map widths. */ radius: 0.79, /** The two lattices' sides, in radii (over 2: nothing on the skin meets itself). */ wide: 2.4, fine: 0.66, /** Up to this share of what `wide` can hold it is asked; `fine` holds the rest. */ upTo: 0.62 };
 export const M = 64;
 type Sums = {
   deal: (re: number, im: number, gain: number, per: number, bell: number, flat: number, seed: number) => void;
   turns: (c: number, s: number) => void;
   wave: (re: number, im: number) => void;
-  chart: (out: number, f: number, n: number, wide: number, pole: number, rot: number, per: number, last: number) => void;
+  size: (n: number) => void;
+  readAt: (out: number, f: number, at: number, many: number, per: number, m: number) => void;
+  layAt: (v: number, f: number, at: number, many: number, per: number, m: number) => void;
+  chart: (out: number, f: number, n: number, wide: number, pole: number, rot: number, per: number, last: number, m: number) => void;
   bake: (off: number, other: number, mend: number, mend2: number, nm: number, n: number, wide: number, pole: number, fine: number, band: number, to: number, lit: number) => number;
   nest: (a: number, la: number, wideA: number, g: number, lg: number, wideG: number, n: number, fine: number, at: number, band: number) => void;
   __heap_base: WebAssembly.Global;
@@ -60,8 +63,11 @@ function lawInFour(cell: number, most: number): (k: number) => number {
 }
 
 /** One lattice's field: made in the kernel's memory, and kept there. `at`: where. `per`: its squares to a radius. */
-export type Field = { at: number; per: number };
-export type RoundRipples = { u: number; n: number; amp: number; kernel: RoundKernel; wide: Field; fine: Field; /** How the skin is turned: the centre lies at the pole. Sixteen numbers. */ rot: Float32Array; /** Where the kernel's memory is free from. */ free: number; /** The place its extra mass gathers from (four numbers, turned already). */ mass: readonly number[] };
+export type Field = { at: number; per: number; m: number };
+export type RoundRipples = { u: number; n: number; amp: number; kernel: RoundKernel; wide: Field; fine: Field; /** How the skin is turned: the centre lies at the pole. Sixteen numbers. */ rot: Float32Array; /** Where the kernel's memory is free from. */ free: number; /** How strong a wave of the four-way field is. */ law: (k: number) => number; /** The map's own block laid in (`life-block.ts`), and the free waves bent to it. */ block: Laid | null; bent: Field | null; /** The place its extra mass gathers from (four numbers, turned already). */ mass: readonly number[] };
+
+/** The block's potential on its own squares, its level brought to the free waves'. */
+export type Laid = { a: Float32Array; dim: readonly [number, number, number]; level: number };
 
 /** `cell`: how wide a chart's squares are, map widths. */
 export function makeRound({ u, n, amp }: { u: number; n: number; amp: number }, cell: number): RoundRipples {
@@ -118,7 +124,7 @@ export function makeRound({ u, n, amp }: { u: number; n: number; amp: number }, 
   });
   const rot = new Float32Array(16);
   for (let k = 0; k < 4; k += 1) rot[k * 5] = 1;
-  return { u, n, amp, kernel, wide: { at: wide, per: M / ROUND.wide }, fine: { at: fine, per: M / ROUND.fine }, rot, free: im, mass: [0, 0, 0, 1] };
+  return { u, n, amp, kernel, wide: { at: wide, per: M / ROUND.wide, m: M }, fine: { at: fine, per: M / ROUND.fine, m: M }, rot, free: im, law, block: null, bent: null, mass: [0, 0, 0, 1] };
 }
 /** The skin turned so that `to` (four numbers, of length 1) lies at the pole: three ways at right angles to it. */
 export function turnedTo(to: readonly number[]): Float32Array {
