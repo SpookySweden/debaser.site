@@ -31,7 +31,7 @@ import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
 import { GROWN_FIRE } from './grown/fire';
 import { firePast } from './grown/fire-thread';
-import { hash32, makeNoise, snoise } from './noise';
+import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, SOFT_AT, TONES, huedPaletteOf, mixBelts, softNear } from './palette';
 import { hueOf, shareAt } from './hue';
@@ -539,6 +539,13 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
             : n === 0
               ? nightPal[b]
               : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
+  }
+  if (PALE.ice && w.eight && !read && v.inks === undefined) {
+    for (const p of [pal, palNear]) stepIce(p);
+    for (let n = 0; n < SOFT_AT.length; n += 1) {
+      soft.far[n] = pal[SOFT_AT[n]];
+      soft.near[n] = palNear[SOFT_AT[n]];
+    }
   }
   const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
   if (seen === undefined) {
@@ -1190,6 +1197,42 @@ export function strataBetween(u: number, v: number, steep: number, part: number)
 const CRISP_STEEP = 0.2;
 /** A steep face's rock, by the world's kind (rust-red cliffs on a desert or a metal world). */
 const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'salt' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' || kind === 'shattered' ? BIOME.BASALT : BIOME.ROCK);
+
+/**
+ * PALE WORLDS, clean from orbit; both off until the owner has said yes. `ice`: THE FROZEN SEA in flat tones (it was dithered as water is; but water's tones lie close together and ice's far apart, so its dots shouted). `storm`: a storm's cloud dark or light by how strong
+ * the storm is there, a cell one or the other; it was two inks dotted into one another.
+ */
+export const PALE = { ice: false as boolean, storm: false as boolean };
+/** From here on a storm's cloud is dark, with PALE.storm. (Most storms never get so strong: their cloud is then as light as any.) */
+const STORM_DARK = 0.42;
+/**
+ * The frozen sea's tones: dark, shade, ONE STEP BETWEEN, light (its lit tone lay so near the light one that only the ring between them showed). Their borders are torn: the light is asked for a little beside the place,
+ * by patches fixed to the ground, never by the screen's cells; the finer ones come in as the ground comes near. Null: as it was.
+ */
+let ICE_TEAR: Noise | null = null;
+/** How far beside the place (radians, times the patch's own size), how much of that the next finer patch has, and the coarsest (waves round a radian). */
+const ICE_TORN = 0.3;
+const ICE_FALL = 1.6;
+const ICE_FROM = 5;
+const iceTorn = (n: Noise, x: number, y: number, z: number, fp: number): number => {
+  let sum = 0;
+  let amp = ICE_TORN / ICE_FROM;
+  for (let f = ICE_FROM; f * fp < 0.32; f *= 2.1) {
+    const k = f * fp * 6.25;
+    sum += amp * (k < 1 ? 1 : 2 - k) * snoise(n, x * f, y * f, z * f);
+    amp /= ICE_FALL;
+  }
+  return sum;
+};
+/** Its tone from the sea's: shade up to 1.7, the step between up to 2.3, from there on light. */
+const iceTone = (tv: number): number => (tv < 1 ? tv : tv < 1.7 ? 1 + (tv - 1) / 0.7 : tv < 2.3 ? 2 + (tv - 1.7) / 0.6 : 3 + tv - 2.3);
+/** ...and its inks for that. */
+const stepIce = (pal: Uint32Array): void => {
+  for (const k of [BIOME.SEA_ICE * TONES, (BIOME.SEA_ICE + BIOMES) * TONES]) {
+    pal[k + 3] = pal[k + 2];
+    pal[k + 2] = mix(pal[k + 1], pal[k + 2], 0.5);
+  }
+};
 
 /** A plain block's tones, hazed (scratch). */
 const TONE_INK = new Uint32Array(TONES);
@@ -2433,6 +2476,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (SECOND SUNS: the clouds' shadows from the brighter of the two, where that one is up.)
   const main = two ? mainSun() : null;
   const mainK = two ? mainShare() : 0;
+  ICE_TEAR = PALE.ice && eight && !read && v.inks === undefined ? w.hillNoise : null;
   const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK, honest, moonSide, moonX, moonY, moonZ };
   loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
@@ -2645,6 +2689,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (SEA_OF[biome] === 1) {
         // A SEA: flat, its tone by the sun's height; how near the sun's reflection falls (for its glint).
         tv = 0.7 + mu * (mu > 0 ? 2.4 : 5);
+        if (ICE_TEAR !== null && biome === BIOME.SEA_ICE) tv = iceTone(tv + 2.4 * iceTorn(ICE_TEAR, qx, qy, qz, fp));
         // (TERRAIN READABLE: one tone by day, darker only as its sun goes down: a line across open water read as a coast.)
         if (read && (mu > 0.12 || darkens)) tv += (2.2 - tv) * (mu > 0.12 ? 1 : skyS); // (Under air it keeps its day tone: what is left of its light then is the sky's, mirrored in it.)
         if (starIn > 0 && mu < DAY_FROM) {
@@ -4252,7 +4297,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (cover * 4.5 > bayer) {
         // A cloud: lit tops by day, the dusk's warmth along the line into night, faint by night; a storm darker.
         const fury = sStorm[s00] * w00 + sStorm[s10] * w10 + sStorm[s01] * w01 + sStorm[s11] * w11;
-        if (fury > 0.05 && bayer < fury * 1.2) c = mu > 0.05 ? stormCol : cloudNight;
+        if (fury > 0.05 && (PALE.storm ? fury > STORM_DARK : bayer < fury * 1.2)) c = mu > 0.05 ? stormCol : cloudNight;
         else if (mu > CLOUD_LIT) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
         else if (mu > 0) c = bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
         else c = bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
@@ -4404,7 +4449,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           const cover = cvL + (cvR - cvL) * fu;
           if (cover * 4.5 > bayer) {
             const fury = stormy ? (st00 * (1 - fu) + st10 * fu) * gv + (st01 * (1 - fu) + st11 * fu) * fv : 0;
-            if (fury > 0.05 && bayer < fury * 1.2) c = mu > 0.05 ? stormCol : cloudNight;
+            if (fury > 0.05 && (PALE.storm ? fury > STORM_DARK : bayer < fury * 1.2)) c = mu > 0.05 ? stormCol : cloudNight;
             else if (mu > CLOUD_LIT) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
             else if (mu > 0) c = bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
             else c = bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
@@ -4540,7 +4585,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   /** A cloud's colour at a cell: lit tops by day, the dusk's warmth along the line into night, faint by night; a storm darker (as the ground's own blocks had them). */
   const cloudInk = (mu: number, fury: number, bayer: number): number => {
-    if (fury > 0.05 && bayer < fury * 1.2) return mu > 0.05 ? stormCol : cloudNight;
+    if (fury > 0.05 && (PALE.storm ? fury > STORM_DARK : bayer < fury * 1.2)) return mu > 0.05 ? stormCol : cloudNight;
     if (mu > CLOUD_LIT) return cloudLit;
     if (mu > 0) return bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
     return bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
@@ -5168,8 +5213,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const s = fu > pick ? (fv > 1 - pick ? s11 : s10) : fv > 1 - pick ? s01 : s00;
             const biome = read ? KINDS[((y - ys) << 3) | (x - xs)] : sBiome[s];
             const sea = SEA_OF[biome];
+            const dot = calm || (ICE_TEAR !== null && biome === BIOME.SEA_ICE) ? 0 : bayer - 0.5;
             let tv: number;
-            if (one && sea === k00) tv = tl + (tr - tl) * fu + (calm ? 0 : bayer - 0.5);
+            if (one && sea === k00) tv = tl + (tr - tl) * fu + dot;
             else {
               const gu = 1 - fu;
               const w00 = k00 === sea ? gu * gv : 0;
@@ -5177,7 +5223,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               const w01 = k01 === sea ? gu * fv : 0;
               const w11 = k11 === sea ? fu * fv : 0;
               const tw = w00 + w10 + w01 + w11;
-              tv = (tw > 1e-6 ? (t00 * w00 + t10 * w10 + t01 * w01 + t11 * w11) / tw : sTv[s]) + (calm ? 0 : bayer - 0.5);
+              tv = (tw > 1e-6 ? (t00 * w00 + t10 * w10 + t01 * w01 + t11 * w11) / tw : sTv[s]) + dot;
             }
             if (clumped && MARKS[biome] < 1 && CLUMPS[((y - ys) << 3) | (x - xs)] > MARKS[biome]) tv = Math.max(least, tv - 1);
             const most = 4 - sea;
@@ -5214,7 +5260,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const part = (p00 + p10 + p01 + p11) * 0.25;
         const sky = hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
         // (Round eight: flat tones but on the sea and the greens.)
-        const dithered = !read && (!eight || SEA_OF[b00] === 1 || VEG_OF[b00] === 1);
+        const dithered = !read && (!eight || (SEA_OF[b00] === 1 && (ICE_TEAR === null || b00 !== BIOME.SEA_ICE)) || VEG_OF[b00] === 1);
         const over = read && MARKS[b00] < 1 && clumpsOf(s00, GW, SN) ? MARKS[b00] : 9;
         const least = over < 1 && m00 > LEVEL_SUN && m10 > LEVEL_SUN && m01 > LEVEL_SUN && m11 > LEVEL_SUN ? 1 : 0;
         const tLow = Math.min(t00, t10, t01, t11) + (dithered ? BAYER_LOW : 0.5) - 1e-6 - (over < 1 ? 1 : 0);
@@ -5251,7 +5297,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
                 if (wild) {
                   const fu = (x - xs) * perSN;
                   const fury = (f00 + (f10 - f00) * fu) * (1 - fv) + (f01 + (f11 - f01) * fu) * fv;
-                  if (fury > 0.05 && bayer < fury * 1.2) c = dark;
+                  if (fury > 0.05 && (PALE.storm ? fury > STORM_DARK : bayer < fury * 1.2)) c = dark;
                 }
                 pixels[i + x] = c;
               } else {
