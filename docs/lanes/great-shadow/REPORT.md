@@ -89,6 +89,8 @@ See `stills/town.png`: the bar, the newest line, this lane whole; and `stills/la
 ## The line joined
 The dig, the choosing of the land and `main` came in with the line, and after them the calm meadow, the land's record, the ball and the map (715a4ea52). Where all of a picture is map, there is neither shade nor mist, by the map's own choice. The shade reads the dug land, and a hole dug where nothing is made ready changes it in the same picture.
 
+**Proved over the joined whole (715a4ea52):** all nine claims of `check-great-shadow.cjs`; its 20 planted faults were seen on the tree just before that last join; every claim of `check-ground-shadows.cjs`; DOOR, LOST, FLOWERS, SQUARE and GRAIN of the ground; PIT, HEAP, SUN, BACK, LOW and LOST of the dig; `npm run verify`. **Red, and the line's own:** STILL, the bare land at 4 km while a square comes in: 957 cells of a million here, 940 in the line alone. Not run: the other claims of the ground, the dig, the call-up, and the ten-view board.
+
 ## The cost
 **Nothing is timed.** `Temp/ground-shadows/measure.html` is made anew: a double click, about four minutes, one file. Each push beside the line it was built on, in turns, with the ruler, in four scenes: the bank; 160 m in the last hour; 160 m in a first hour, with mist; 3 km. Told: point 5 may take 1.5 ms with mist and 0.4 without; if it is more, the first thing to give up is a look for each sheet's light.
 
