@@ -47,7 +47,7 @@ const PLANTS = {
   forgets: ['SPREAD', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
   unlikes: ['TIMELY', LIVE, 'lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone', 'lentAt(p.a.tick)'],
   fromthestar: ['CLICKS', LIVE, 'before.members = litByGuest(home) ? home.members : [];', 'before.members = [];'],
-  atthestar: ['CLICKS', LIVE, 'const BEFORE_STAR = 0.25;', 'const BEFORE_STAR = 0.02;'],
+  atthestar: ['CLICKS', LIVE, 'const BEFORE_STAR = 0.18;', 'const BEFORE_STAR = 0.02;'],
   bentstays: ['BENT', KEPT, 'this.under = t.under; this.over = t.over;', 'this.under = t.under.slice(); this.over = t.over.slice();'],
   inonego: ['SPREAD', LIVE, 'const part = Math.min(want, gone + dt / SWAP);', 'const part = want - gone > 0.6 ? want : gone;'],
   keptforgood: ['RESTS', LIVE, 'function homeReady(now: Now, any = false)', 'function homeReady(now: Now, any = true)'],
@@ -112,7 +112,8 @@ if (process.argv.includes('--plants')) {
     const page = (making, star = null) => {
       const LL = loader(ROOT), Y = LL.of('starfieldplus/nebula/live.ts'), HP = LL.of('starfieldplus/nebula/helper.ts'), E = LL.of('engine.ts'), LY = LL.of('seeing/layers.ts'), line = []; Y.NEBULAE.on = true;
       HP.nebulaThread.start = () => { const answers = [], helper = HP.makeHelper((m) => answers.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); }) }; return it; };
-      const [WW, HH] = [160, 90], palette = Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), sky = {}, p = { Y, LL, f: 0.4, now: 100, power: () => 0, px: null, camera: { x: 0, y: 0, z: -600, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 88 } };
+      const own = star === null ? null : require('./NEBULAE/png.cjs').dyes(); // (By the site's own dyes there: what glows is red by those.)
+      const [WW, HH] = [160, 90], palette = Object.fromEntries(E.DYES.map((n, k) => [n, own !== null ? E.pixel(...own(n).map((q) => Math.round(q * 255))) : E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), sky = {}, p = { Y, LL, f: 0.4, now: 100, power: () => 0, px: null, camera: { x: 0, y: 0, z: -600, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 88 } };
       Y.standNebulae(sky, () => { const has = p.power(p.f) > 0; return { f: p.f, clouds: p.gone ? [] : [{ name: 'a', made: '8', making, x: 0, y: 0, z: 0, size: 150, ageAt: () => 0.03, changes: has, on: making.lamps.map(() => star === null), guests: has ? '+7' : '', guestsAt: (f) => (p.power(f) > 0 ? [star === null ? GUEST(p.power(f)) : { ...star, heat: 1, power: p.power(f) }] : []) }] }; });
       p.draw = (dt = 1 / 60) => { p.now += dt; p.px = new Uint32Array(WW * HH); Y.drawNebulae(sky, p.px, WW, HH, p.camera, { eye: LY.eyeOf('natural', palette), inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false, now: p.now, to: p.to ?? { x: 0, y: 0, z: 0 } }); let s = 0; for (const c of p.px) s += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); p.sides = [0, 0]; for (let i = 0; i < p.px.length; i += 1) p.sides[i % WW < WW * 0.42 ? 0 : i % WW > WW * 0.58 ? 1 : 0] += i % WW >= WW * 0.42 && i % WW <= WW * 0.58 ? 0 : (p.px[i] & 255) + ((p.px[i] >>> 8) & 255) + ((p.px[i] >>> 16) & 255); return s / (3 * WW * HH); };
       p.settle = (n = 420) => { let l = 0; for (let k = 0; k < n; k += 1) { l = p.draw(); while (!p.silent && line.length > 0) line.shift()(); } return l; }; return p;

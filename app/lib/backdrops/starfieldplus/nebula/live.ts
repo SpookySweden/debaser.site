@@ -847,7 +847,7 @@ function homeReady(now: Now, any = false, home = held?.home): Shot | null {
  * in one turn of the wheel (NEBULA LOOK, 2026-12-25). So for such a cloud another is made so far before the star, on your side of it (sizes of the smallest cloud), and before the one from the star itself:
  * whichever is the nearer to you is up, on the way out as well.
  */
-const BEFORE_STAR = 0.25;
+const BEFORE_STAR = 0.18;
 const litByGuest = (v: View): boolean => v.members.some((c) => c.stood.making.kind === 'dark' && (c.stood.guests ?? '') !== '');
 /** Where the sky round your star is made from. */
 function beforeStar(v: View, goal: { x: number; y: number; z: number }, camera: Camera, least: number): { x: number; y: number; z: number } {
@@ -881,7 +881,7 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
     const least = round.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
     const far = (s: Shot): number => Math.hypot(s.x - now.camera.x, s.y - now.camera.y, s.z - now.camera.z) / least;
     const from = far(ready);
-    if (from < AT_HOME && (!has || (round.shown !== null && round.shown.a !== ready && far(round.shown.a) > from + (before.members.length === 0 ? 0.15 : 0.06)))) newer(round, ready);
+    if (from < AT_HOME && (!has || (round.shown !== null && round.shown.a !== ready && far(round.shown.a) > from + (before.members.length === 0 ? 0.15 : 0.02)))) newer(round, ready);
   }
 }
 /** The looks wanted most, asked for. */
