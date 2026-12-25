@@ -102,16 +102,18 @@ export const skyInTwo = (c: number, k: number): number => inTwo(c, k * SKY_TINT)
  * turned into light, added there, and turned back. The sky of two suns is in no colour darker than either's alone; one far brighter than the other all but drowns it, as by day the moon.
  */
 const LIGHT_POWER = 2.2;
-export const bothStrong = (e1: number, e2: number): number => (e2 <= 0 ? e1 : e1 <= 0 ? e2 : Math.min(1, (e1 ** LIGHT_POWER + e2 ** LIGHT_POWER) ** (1 / LIGHT_POWER)));
+const added = (e1: number, e2: number): number => (e1 ** LIGHT_POWER + e2 ** LIGHT_POWER) ** (1 / LIGHT_POWER);
+// (Full day is the most two make; where one alone is over that already, it is as it was.)
+export const bothStrong = (e1: number, e2: number): number => (e2 <= 0 ? e1 : e1 <= 0 ? e2 : Math.min(Math.max(1, e1, e2), added(e1, e2)));
 /** The colour to draw at that strength (`bothStrong`): the one's `c1` as strong as `e1` and the other's `c2` as strong as `e2`, together. */
 export function bothInk(c1: number, e1: number, c2: number, e2: number): number {
   // (By night neither gives any, and it is the night's own colour, the first's.)
-  const [a, b] = [Math.max(0, e1) + 1e-3, Math.max(0, e2)];
+  const [a, b] = [Math.max(0, e1) + 0.02, Math.max(0, e2)];
   if (b <= 0) return c1;
-  const by = bothStrong(a, b);
+  const by = added(a, b);
   const of = (n: number): number => {
     const [u, v] = [((c1 >>> n) & 255) * a, ((c2 >>> n) & 255) * b];
-    return Math.min(255, Math.round((u ** LIGHT_POWER + v ** LIGHT_POWER) ** (1 / LIGHT_POWER) / by));
+    return Math.min(255, Math.round(added(u, v) / by));
   };
   return pixel(of(0), of(8), of(16));
 }

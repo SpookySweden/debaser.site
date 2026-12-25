@@ -13,11 +13,12 @@ const [G, T] = ['globe.ts', 'two.ts'];
 const PLANTS = [
   { n: 1, red: 'LIVE', what: 'the second sun only on the new ground, as it was', at: [[G, 'const second = v.second !== undefined && twoLit', 'const second = read && v.second !== undefined && twoLit']] },
   { n: 2, red: 'ONE', what: 'a sun with no light is taken for one', at: [[G, 'const second = v.second !== undefined && twoLit(v.second)', 'const second = v.second !== undefined']] },
-  { n: 3, red: 'ADDED', what: "the stronger one's light alone", at: [[T, 'Math.min(1, (e1 ** LIGHT_POWER + e2 ** LIGHT_POWER) ** (1 / LIGHT_POWER))', 'Math.max(e1, e2)']] },
+  { n: 3, red: 'ADDED', what: "the stronger one's light alone", at: [[T, 'Math.min(Math.max(1, e1, e2), added(e1, e2))', 'Math.max(e1, e2)']] },
   { n: 4, red: 'ADDED', what: 'added as numbers, not as light', at: [[T, 'const LIGHT_POWER = 2.2;', 'const LIGHT_POWER = 1;']] },
-  { n: 5, red: 'ADDED', what: "the two's colours painted over one another", at: [[T, '(1 / LIGHT_POWER) / by));', '(1 / LIGHT_POWER) / (a + b)));']] },
+  { n: 5, red: 'ADDED', what: "the two's colours painted over one another", at: [[T, 'added(u, v) / by', 'added(u, v) / (a + b)']] },
+  { n: 10, red: 'ADDED', what: 'full day cuts off what one sun alone had', at: [[T, 'Math.min(Math.max(1, e1, e2), added(e1, e2))', 'Math.min(1, added(e1, e2))']] },
   { n: 6, red: 'PATH', what: "the second's path in the first one's colour", at: [[G, '    [paths2[0], paths2[1], paths2[2]] = ', '    void ']] },
-  { n: 7, red: 'PATH', what: "the second's path by the first one's height", at: [[G, 'through(second.ink, (1 + 0.8 * low) / (Math.max(0, mu2 - dip) + 0.025)', 'through(second.ink, (1 + 0.8 * low) / (Math.max(0, mu1 - dip) + 0.025)']] },
+  { n: 7, red: 'PATH', what: "the second's path by the first one's height", at: [[G, '(Math.max(0, mu2 - dip) + 0.025)', '(Math.max(0, mu1 - dip) + 0.025)'], [G, 'Math.max(0, (mu2 - dip) / 0.42)', 'Math.max(0, (mu1 - dip) / 0.42)']] },
   { n: 8, red: 'SHADOW', what: 'a shadow only darkens', at: [[G, 'return shade > SHADOW_FROM && sMu[s] > 0 ?', 'return shade > 99 ?']] },
   { n: 9, red: 'SHADOW', what: "the shadow takes the dimmer one's light", at: [[T, 'const [a, b] = lit1 >= lit2 ? [(1 - side) * left, side]', 'const [a, b] = lit1 < lit2 ? [(1 - side) * left, side]']] },
 ];
@@ -73,6 +74,9 @@ if (process.argv.includes('--plants')) {
     claim('ONE', off === 0, `a second sun with no light changes ${off} cells of three pictures (0)`);
   }
   if (wants('ADDED')) {
+    const { bothStrong: s, bothInk } = L.Two, near = (a, b) => Math.abs(a - b) < 0.02;
+    const ink = bothInk(L.E.pixel(200, 100, 50), 1.4, L.E.pixel(200, 100, 50), 1.1);
+    claim('ADDED', near(s(0.5, 0.5), 0.685) && near(s(0.8, 0.2), 0.817) && s(1.3, 0.001) >= 1.3 && s(1.3, 0.001) < 1.301 && s(0.9, 0.9) === 1 && [0, 8, 16].every((k, i) => Math.abs(((ink >>> k) & 255) - [200, 100, 50][i]) <= 1), `two half lights are ${s(0.5, 0.5).toFixed(3)} to the eye (0.685), 0.8 and 0.2 ${s(0.8, 0.2).toFixed(3)} (0.817), 1.3 and a hair ${s(1.3, 0.001).toFixed(3)}; two of one colour ${[0, 8, 16].map((k) => (ink >>> k) & 255).join('/')} (200/100/50)`);
     const [A, B] = [{ at: [30, -26], of: WHITE }, { at: [44, 30], of: RED, lit: 0.5 }];
     const [first, his, both, faint] = [shot(A, null), shot({ at: [-60, -26], of: WHITE }, B), shot(A, B), shot(A, { ...B, lit: 0.004 })];
     for (const [name, r] of [['overhead', high], ['low', left]]) {
@@ -93,14 +97,14 @@ if (process.argv.includes('--plants')) {
     const [more, less, none, even] = [share(1, 0.6, 0.4), share(0.6, 1, 0.4), share(1, 0.6, 0), share(1, 1, 0.4)];
     claim('SHADOW', more > 0.6 && less < 0.2 && none === 0 && Math.abs(even - 0.4) < 1e-6, `the second's share of the light, 0.4 in the open: ${more.toFixed(2)} in the brighter first's shadow, ${less.toFixed(2)} in its own; ${none} where it has none, ${even.toFixed(2)} by two as bright`);
     // In the picture, from higher up: the cells a cloud's shadow is on against the same ground under a clear sky.
-    const from = { away: 1.12, user: 0 }, A = { at: [50, -26], of: WHITE }, B = { at: [40, 30], of: RED, lit: 0.6 };
+    const from = { away: 1.05, user: 0, kind: 'ocean' }, A = { at: [30, 60], of: WHITE }, B = { at: [30, -60], of: RED, lit: 0.6 };
     const hue = (second) => {
       const [clear, cloudy] = [shot(A, second, from), shot(A, second, { ...from, clouds: true })], sum = [0, 0, 0, 0];
       let n = 0;
       for (let i = 0; i < W * H; i += 1) {
         const [p, q] = [clear[i], cloudy[i]].map((c) => [0, 8, 16].map((k) => (c >>> k) & 255));
         const k = lum(q) / Math.max(1, lum(p));
-        if (lum(p) < 60 || k > 0.8 || k < 0.5) continue;
+        if (lum(p) < 20 || k > 0.85 || k < 0.45) continue;
         n += 1; sum[0] += p[0]; sum[1] += p[2]; sum[2] += q[0]; sum[3] += q[2];
       }
       return { n, by: (sum[2] / sum[3]) / (sum[0] / sum[1]) };
