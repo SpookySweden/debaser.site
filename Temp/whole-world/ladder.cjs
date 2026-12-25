@@ -17,7 +17,7 @@ function mapAt(q0) {
 /** The ball's own land as far as the eye reaches from 400 km up: 640 samples of 8 km, and what lies there. */
 function base(kind, nth, q0) {
   const W = rainLand(kind, nth), M = mapAt(q0), n = 640, cell = 8000, x0 = (-n / 2) * cell, Z = new Float32Array(n * n), K = new Uint8Array(n * n);
-  for (let k = 0; k < n * n; k += 1) { const q = M.on(x0 + (k % n) * cell, x0 + ((k / n) | 0) * cell); Z[k] = W.at(q, 0.0017)[0] * UP; K[k] = Z[k] <= 0 ? 255 : W.kind(q, 0.0017); }
+  for (let k = 0; k < n * n; k += 1) { const q = M.on(x0 + (k % n) * cell, x0 + ((k / n) | 0) * cell); Z[k] = W.h(q, 0.0017) * UP; K[k] = Z[k] <= 0 ? 255 : W.kind(q, 0.0017); }
   return { name: 'COUNTRY', W, M, n, cell, x0, y0: x0, Z, K, rivers: null, rain: (x, y) => DEW + W.sky(M.on(x, y))[0] };
 }
 /** COUNTRY's rivers as lines: from the cells of its kept pieces, each its way down. `least` in square metres of full rain. */
