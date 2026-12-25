@@ -39,7 +39,7 @@ class Flight:
             for st, part in ((2**s0, 1-f), (2**(s0+1), f)):
                 if part > 0: e[14] = c['gap']**2*part; lib.lay(nt, ns, st, c['A'], c['B'], c['hA'], c['hB'], c['w'], c['cov'], c['inner'], e, p.w, p.h, m, mh)
         p.m, p.mm = m.astype('f8'), mh.astype('f8'); told = {}
-        if LOOK and stats is None: stats = {q: L.between(LOOK[q], d) for q in ('top', 'cold', 'hot')}
+        if LOOK and stats is None: stats = {q: L.between(LOOK[q], d) for q in ('top', 'cold', 'hot')}; stats['top'] = 2.**stats['top']; stats['cold'] = max(stats['cold'], stats['hot']-5)
         px = L.paint(p, d, stars=False, stats=stats, tell=told if tell is None else tell).astype('f4'); full = ease((d-3.2)/.8)
         if stars and full > 0:
             for (P3, P4, P5), (_, c4, c5), luck, left in o.stars:
@@ -57,7 +57,16 @@ def where(t):
     x = (t-.6)/.4; return 5-.7*ease(x*3)+.7*0, -360*(.6*x+.4*ease(x)), 14+6*ease(x)
 if __name__ == '__main__':
     import time; f = Flight(sys.argv[1]); what, out = sys.argv[2:4]; os.makedirs(out, exist_ok=True)
-    if what == 'stills':
+    if what == 'look':          # the heat's scale, read once a depth from four sides (what is empty left out), and kept: on a moving picture its own would pump
+        got = {q: [0] for q in ('top', 'cold', 'hot')}
+        for d in (1, 2, 3, 4, 5):
+            v = []
+            for a in (0, 45, 90, 135): _, p = f.see(d, *f.side(a), stats=dict(top=1., cold=-9., hot=0.), stars=False); h = np.log2(p.heat()+1e-12)[1::3, 1::3]; v.append(h[p.cells(p.m) > .02])
+            v = np.concatenate(v)
+            if len(v) < 500: v = np.zeros(500)
+            for q, at in (('top', .9995), ('cold', .25), ('hot', .997)): got[q].append(round(float(np.quantile(v, at)), 2))
+        old = LOOK or {}; old.update(got); json.dump(old, open('flight-look.json', 'w')); print(old)
+    elif what == 'stills':
         for v in sys.argv[4:]:
             d, a, r = (float(x) for x in (v+':20').split(':')[:3]); t = time.time(); tell = {}; px, p = f.see(d, *f.side(a, r), tell=tell); L.save(f'{out}/{v.replace(":", "-")}.png', px, 4); m = p.cells(p.m); print(v, f'{time.time()-t:.1f} s', ['%.2g' % np.quantile(m, q) for q in (.01, .1, .25, .5, .75, .9, .99, .9991)], {k: '%.2g' % x for k, x in tell.items()}, flush=True)
     else:
