@@ -1,7 +1,7 @@
-/* THE POSTS, looked at: one galaxy come to rest at, and its map. node Temp/posts/map.cjs <out.png> [--kind spiral --nth 6] [--size 384x216] [--brown]      Words are measured as the page's own (40 px, bold), a cell 5 px. */
+/* THE POSTS, looked at: one galaxy come to rest at, and its map. node Temp/posts/map.cjs <out.png> [--kind spiral --nth 6] [--size 384x216] [--brown]      Words are measured as the page's own (20 px, bold), a cell 5 px. */
 'use strict';
 const { open, ROOT } = require('./kit.cjs'), sharp = require('sharp'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; };
-const INK = { sun: '#f6c35e', heart: '#fdf6e3', arm: '#7ea6ff', dark: '#ff5c7a', ruler: '#fdf6e3' }, BY = 5, PX = 40;
+const INK = { sun: '#f6c35e', heart: '#fdf6e3', arm: '#7ea6ff', dark: '#ff5c7a', ruler: '#fdf6e3' }, BY = 5, PX = 20;
 /** How large a word is on the page, in cells of `cell` pixels: the page's face is as wide as 0.6 of its height. */
 const sizeOf = (name, cell = BY, px = PX) => ({ w: (name.text.length * px * 0.6) / cell, h: (px * 1.1) / cell });
 /** A picture and its words, `by` dots a cell, as an image buffer. */

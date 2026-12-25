@@ -2,7 +2,7 @@
  * THE POSTS (docs/lanes/the-posts/BRIEF.md), round 1: a galaxy's map at rest, and the way down through its disc.
  *   1 off, every picture is the one the code before it drew: into a galaxy, down among its arms, out, a dwarf (against the commit it was begun on; `--base <commit>`; a shallow copy without it says so)
  *   2 the map comes only at rest and only at the post, 0.8 s after the view stands; a roll puts it out in 0.15 s; the pointer alone leaves it; motion off it is there or not
- *   3 every name stands beside its own thing (the sun it names, where the engine draws that sun), no two overlap, none is on the heart: five galaxies, three windows
+ *   3 every name stands beside its own thing (the sun it names, where the engine draws that sun), no two overlap, none is on the heart, on a road or on a border: five galaxies, three windows
  *   4 in and out by the same rolls: the same places, dot for dot the same disc; and the light changes by no more than 5 in 100 a roll
  *   5 IT CLOSES: at the lowest point no square of the picture has more than a tenth of bare black; and along every line of sight the gas grows with the distance as the sum of a disc that thins out evenly has it: no step, no gap
  *   6 what one points at stays within two cells of its place all the way down and out
@@ -22,6 +22,7 @@ const PLANTS = {
   onway: [MAP, 'Math.abs(rollsOff(galaxy, kind)) <= POST.rolls + 0.05 && allIn(galaxy, kind, c);\n  post.stands', 'true;\n  post.stands', '2'],
   mirrored: [MAP, "names.push({ id: `sun-${k}`, text: s.name, kind: 'sun', star: k, x: p.x,", "names.push({ id: `sun-${k}`, text: s.name, kind: 'sun', star: k, x: w - p.x,", '3'],
   heaped: ['post-names.ts', '    if (out.some((o) =>', '    if (false && out.some((o) =>', '3'],
+  crossed: ['post-names.ts', 'const { heart, lines = [] } = says;', 'const { heart } = says; const lines: number[] = [];', '3'],
   another: [POSTS, '  const low = (visit.low ??= {', '  if (visit.zoom > visit.shown * 1.0005) return own;\n  const low = (visit.low ??= {', '4'],
   sheets: [HAZE, 'LOOK.until], 34);', '[0.05, 0.15, 0.35, 0.8, 9].findLast((v) => v <= LOOK.until) ?? 0.01], 34);', '5'],
   black: [HAZE, 'old: [0.27, 0.12] as Two', 'old: [0.27, 0] as Two', '5'],
@@ -75,7 +76,7 @@ const test = {
       if (kind !== 'dwarf') { const [x, y] = cellOf(c, { x: 0, y: 0, z: 0 }, w, h), heart = says.names.find((n) => n.kind === 'heart'); assert.ok(heart && Math.hypot(heart.x - x, heart.y - y) < 1, 'the heart is named elsewhere'); }
       // (An arm's name stands on its arm: the angle it is at is the arm's.)
       const { placeNames } = me.L('post-names.ts'), cell = 1920 / w, placed = placeNames(says, (n) => sizeOf(n, cell), w, h, 12);
-      for (const p of placed) { const n = p.name, near = [n, ...(n.places ?? [])].some((q) => Math.hypot(Math.max(p.x - q.x, 0, q.x - p.x - p.w), Math.max(p.y - q.y, 0, q.y - p.y - p.h)) <= n.room + 9); assert.ok(near, `${n.text} is written far from its thing`); for (const o of placed) assert.ok(o === p || p.x + p.w <= o.x || o.x + o.w <= p.x || p.y + p.h <= o.y || o.y + o.h <= p.y, `${kind} ${nth}: ${n.text} and ${o.name.text} overlap`); if (says.heart !== null) assert.ok(Math.hypot(Math.max(p.x - says.heart.x, 0, says.heart.x - p.x - p.w), Math.max(p.y - says.heart.y, 0, says.heart.y - p.y - p.h)) >= says.heart.r * 0.89, `${n.text} is on the heart`); }
+      for (const p of placed) { const n = p.name, near = [n, ...(n.places ?? [])].some((q) => Math.hypot(Math.max(p.x - q.x, 0, q.x - p.x - p.w), Math.max(p.y - q.y, 0, q.y - p.y - p.h)) <= n.room + 9); assert.ok(near, `${n.text} is written far from its thing`); for (let q = 0; q < says.lines.length; q += 2) assert.ok(says.lines[q] <= p.x || says.lines[q] >= p.x + p.w || says.lines[q + 1] <= p.y || says.lines[q + 1] >= p.y + p.h, `${kind} ${nth}: ${n.text} lies on a road or a border`); for (const o of placed) assert.ok(o === p || p.x + p.w <= o.x || o.x + o.w <= p.x || p.y + p.h <= o.y || o.y + o.h <= p.y, `${kind} ${nth}: ${n.text} and ${o.name.text} overlap`); if (says.heart !== null) assert.ok(Math.hypot(Math.max(p.x - says.heart.x, 0, says.heart.x - p.x - p.w), Math.max(p.y - says.heart.y, 0, says.heart.y - p.y - p.h)) >= says.heart.r * 0.89, `${n.text} is on the heart`); }
       assert.ok(suns > 0 || kind === 'dwarf', `${kind} ${nth}: no great sun`); said.push(`${kind} ${suns} suns, ${placed.length} of ${says.names.length} words`);
     }
     return said.join('; ');

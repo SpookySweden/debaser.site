@@ -8,22 +8,26 @@ export type PostName = {
   /** Where its thing is, and how far from it a word begins (cells). */ x: number; y: number; room: number;
   /** Other places that would do as well. */ places?: { x: number; y: number }[];
 };
-/** `all`: the lesser words too. */
-export type PostSays = { names: PostName[]; heart: { x: number; y: number; r: number } | null; all?: boolean };
+/** `lines`: the places of the map's roads and borders (x, y, x, y ...), for no word to lie on. `all`: the lesser words too. */
+export type PostSays = { names: PostName[]; heart: { x: number; y: number; r: number } | null; lines?: number[]; all?: boolean };
 export type Placed = { readonly name: PostName; /** Its top left corner and its size. */ readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
-/** Which is asked first: the ruler has one place, the heart is what all the rest lies round, the suns are what one came for. */
+/** Which is asked first: the ruler has one place, the heart is what all the rest lies round, the suns are what one came for (the nearest first, as they are sent). */
 const FIRST = ['ruler', 'heart', 'sun', 'dark', 'arm'] as const;
+/** The room round a word that no other comes into (cells). */
+const ROOM = { x: 5, y: 2 };
 /** Beside it to the right, to the left, over it, under it, and at its corners. */
-const SIDES: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, -1], [0, 1], [0.75, -0.8], [-0.75, -0.8], [0.75, 0.8], [-0.75, 0.8]];
+const SIDES: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, -1], [0, 1], [0.9, -0.9], [-0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]];
 /** All that have room, in cells. `size`: a word's own (cells), `w`, `h`: the picture's, `foot`: how much of its foot is not to be written on. */
 export function placeNames(says: PostSays, size: (name: PostName) => { w: number; h: number }, w: number, h: number, foot = 0): Placed[] {
   const out: Placed[] = [];
-  const { heart } = says;
+  const { heart, lines = [] } = says;
   const things = says.names.filter((n) => n.kind === 'sun');
   const free = (x: number, y: number, a: number, b: number, own: PostName): boolean => {
     if (x < 1 || y < 1 || x + a > w - 1 || y + b > h - 1 - foot) return false;
-    if (out.some((o) => x < o.x + o.w + 2 && x + a + 2 > o.x && y < o.y + o.h + 1 && y + b + 1 > o.y)) return false;
+    if (out.some((o) => x < o.x + o.w + ROOM.x && x + a + ROOM.x > o.x && y < o.y + o.h + ROOM.y && y + b + ROOM.y > o.y)) return false;
+    // (Nor on a road or a border.)
+    for (let n = 0; n < lines.length; n += 2) if (lines[n] > x - 1 && lines[n] < x + a + 1 && lines[n + 1] > y && lines[n + 1] < y + b) return false;
     // (Not on the heart, nor on a great sun and its rings.)
     const off = (cx: number, cy: number, r: number): boolean => Math.hypot(Math.max(x - cx, 0, cx - x - a), Math.max(y - cy, 0, cy - y - b)) >= r;
     if (heart !== null && !off(heart.x, heart.y, own.kind === 'heart' ? heart.r : heart.r * 0.9)) return false;

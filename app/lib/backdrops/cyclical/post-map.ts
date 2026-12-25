@@ -216,8 +216,10 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
     to.much.push(much);
   };
   const names: PostName[] = [];
-  // The great suns: each two rings of dots, itself a little brighter.
-  for (const k of greatSuns(asked)) {
+  const lines: number[] = [];
+  // The great suns, the nearest first: each two rings of dots, itself a little brighter.
+  const near = (k: number): number => Math.hypot(galaxy.systems[k].x - c.x, galaxy.systems[k].y - c.y, galaxy.systems[k].z - c.z);
+  for (const k of greatSuns(asked).sort((a, b) => near(a) - near(b))) {
     const s = galaxy.systems[k];
     const p = see(s.x, s.y, s.z);
     if (p === null) continue;
@@ -274,8 +276,11 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
         const here = at(x, y) > 0.5;
         if (here) sheet.dark[y * w + x] = 1;
         if (here !== at(x + 1, y) > 0.5 || here !== at(x, y + 1) > 0.5) {
-          if ((x + 2 * y) % 3 === 0) put(sheet.rest, x, y, red, 0.9);
-        } else if (here && (x + y) % 4 === 0) put(sheet.rest, x, y, red, 0.2);
+          if ((x + 2 * y) % 3 === 0) {
+            put(sheet.rest, x, y, red, 0.9);
+            lines.push(x, y);
+          }
+        } else if (here && (x + y) % 8 === 0) put(sheet.rest, x, y, red, 0.2);
       }
     }
     yield;
@@ -298,7 +303,11 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
         const p = sk.roughAt(x, 0, z) > 0.5 && out > inner ? null : see(x, 0, z);
         if (p !== null && was !== null) {
           const long = Math.hypot(p.x - was.x, p.y - was.y);
-          for (; gap < long; gap += 2.4) put(sheet.rest, was.x + ((p.x - was.x) * gap) / long, was.y + ((p.y - was.y) * gap) / long, gold, trunk.arm === sk.lead ? 1 : 0.8);
+          for (; gap < long; gap += 2.4) {
+            const [X, Y] = [was.x + ((p.x - was.x) * gap) / long, was.y + ((p.y - was.y) * gap) / long];
+            put(sheet.rest, X, Y, gold, trunk.arm === sk.lead ? 1 : 0.8);
+            lines.push(Math.round(X), Math.round(Y));
+          }
           gap -= long;
         } else gap = 0;
         was = p;
@@ -329,7 +338,7 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
   const [x0, y0] = [Math.round(w * 0.71), Math.round(h * 0.9)];
   for (let x = 0; x < long; x += 1) for (let y = 0; y < 2; y += 1) put(sheet.rest, x0 + x, y0 + y, cream, 1);
   names.push({ id: 'ruler', text: lyText(ly), kind: 'ruler', x: x0, y: y0, room: 3 });
-  sheet.says = { names, heart };
+  sheet.says = { names, heart, lines };
 }
 
 /** Lays the map's dots into the picture (after everything else of the galaxy), and works at them while one waits. */
