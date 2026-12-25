@@ -60,7 +60,26 @@ Clashes, all additions side by side but these: `terrain/round/shade.ts` (the fra
 `way.json` as at ride 3. One page, nothing beside it but the making of strips from stills already taken. Every still waited for its page as in ride 3, the second of the hour passing at its true pace after each roll. New in the tools: the memory at every still; `strip.cjs --before` lays a ride beside one that went by other parts, by place.
 **To make it again:** `node Temp/JOURNEY/ride.cjs --build`, `node Temp/JOURNEY/ride.cjs --part all --to <folder>` (44 minutes), `node Temp/JOURNEY/strip.cjs <folder> docs/lanes/journey/rides/<date-time> --before <the last ride>`.
 
-*(The film is being made.)*
+### The film of the way in: `rides/2026-12-25-2004/film.mp4` (1 minute 44, 1,920 x 1,080, 60 MB)
+Two rolls a second, three seconds' rest at the whole (0:00), the whole map (0:10), a rope (0:18), the galaxy whole (0:36), its arms (0:40), the sun (1:00), the world (1:21) and four at the bank (1:39). The page's own picture and nothing else, 480 x 270 cells of four screen dots; the corner's words aren't in it.
+**To make it again:** `node Temp/JOURNEY/ride.cjs --build`, then `node Temp/JOURNEY/film.cjs <folder>`: 15 minutes in all here. `python3 -I Temp/JOURNEY/leaps.py <folder>/film.mkv` lists where it leaps.
+**What was cut out:** each picture has its own thirtieth of a second, however long the machine takes over it; and where the page's helpers still owed something, the moment stood till they had answered, 6 s a roll at the most (more at a rest). 51 such waits, 272 s, each with its second in `film.json`: 34 s on the map and into the rope (0:04 to 0:16), 13 s before the galaxy whole (0:33), 32 s at the ball (1:20 to 1:21), some 180 s in every roll from there to the bank. In most of those last the 6 s ran out before all squares of land had come; no hole is seen for it. What came in during a wait stands there at once.
+**Looked at** as sheets of pictures (one to three a second, all the way) and every leap picture against picture; not as a running film, which I can't see.
+
+| Second | What leaps | Whose |
+|---|---|---|
+| all along | **the movement goes in beats:** each roll starts at its fastest and dies away before the next, so at two rolls a second the way pulses twice a second, most in the web (0:07 to 0:28) and among the arms (0:43 to 0:47) | the wheel's law, everybody's |
+| 0:09.5, 0:15.9 | thick threads turn to thin ones, a finer web laid over (both at a wait) | `one-cloth` |
+| 0:24.8 | the same web sharper at once | `one-cloth` |
+| **0:26.8 to 0:26.9** | **the hardest cut in the film:** the web swells to thick yellow in one picture, then in one other web, dark, lying another way, with two seen through each other between | the way to one galaxy (`toward-*.ts`) |
+| 0:28.6 | the same threads at half their light, in one picture | the same |
+| 0:35.9 | the faint red veil round the galaxy goes out in one picture | the web about a galaxy |
+| 0:49 to 0:55 | the dark: six seconds of thin suns | the arms |
+| **1:08.4** | the CUT: from the sun's dust to an all but empty black sky; the band of the new place comes a good second later | `fly-the-land` |
+| **1:24.9** | **the ball turns another face to one within two pictures,** and the sky behind it with it | `fly-the-land` |
+| 1:39 on | at rest on the bank the sky's clouds go in steps, every fourth picture, and nothing else moves: neither water nor grass. (Whether the film's own clock has a part in it wasn't tried.) | `fly-the-land` |
+
+The web in the film stands at another second of the hour than in the stills, so its threads lie otherwise about the galaxy.
 
 ## Ready for ride 4, 25 December, 19:55Z: this lane rides no more, `claude/journey-4` goes on from here
 Ride 4 was begun here at 19:13Z, before the word of 19:18Z was read, and stopped at 19:44Z. **It is a trial and counts for nothing:** the sky's cure for the dark isn't in it. Its strips are kept, for they show the join (`rides/2026-12-25-1913-trial/`).
