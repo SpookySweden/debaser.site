@@ -1,199 +1,199 @@
 roll	stretch	distance	lit	changes	counted	mark	waited	missing	moves	stand	memory
-0	the whole web	2.85 maps wide	9.5	74.1			0.8		0		5360
-1	past the map	2.28 maps wide	30.6	70.8			1.9		0		5323
-2	past the map	1.82 maps wide	34.9	73.3			2.5		0		5330
-3	past the map	1.46 maps wide	38.3	74.6			1.6		0		5347
-4	past the map	1.17 maps wide	44.3	82.9			2.1		0		5362
-5	the map	the whole map	57.5	83.7			4.0		0		5366
-6	the map	the whole map	58.5	84.4			2.1		0		5338
-7	the map	the whole map	37.2	76.4			28.2		0		7294
-8	the map	the whole map	34.7	79.6			27.0		0		8445
-9	the map	the whole map	35.2	77.9			3.6		0		8115
-10	the map	the whole map	32.3	77.5			2.6		0		8165
-11	the map	1.7 billion ly wide	26.7	73.6			3.7		0		8206
-12	the map	1.4 billion ly wide	25.9	72.3			3.3		0		8241
-13	into a rope	1.1 billion ly wide	24.5	69.7			3.1		0		8282
-14	into a rope	890 million ly wide	24.5	71.2			2.1		0		8338
-15	into a rope	710 million ly wide	28.2	73.1			2.3		0		8196
-16	into a rope	570 million ly wide	33.8	74.6			2.1		0		8218
-17	into a rope	460 million ly wide	40.8	76.5			2.1		0		8211
-18	into a rope	370 million ly wide	43.0	78.3			2.3		0		8233
-19	into a rope	290 million ly wide	47.7	79.0			2.1		0		8112
-20	into a rope	230 million ly wide	47.3	80.0			3.1		0		8166
-21	into a rope	190 million ly wide	48.1	81.8			1.9		0		8139
-22	into a rope	150 million ly wide	55.3	85.6			2.1		0		8155
-23	to a galaxy	120 million ly wide	59.5	86.6			2.1		0		8256
-24	to a galaxy	96 million ly wide	61.3	85.9			3.1		0		8572
-25	to a galaxy	77 million ly wide	72.8	85.5			2.3		0		8790
-26	to a galaxy	61 million ly wide	65.3	83.8			2.3		0		8869
-27	to a galaxy	49 million ly wide	66.4	83.9			2.1		0		9003
-28	to a galaxy	39 million ly wide	71.7	84.4			2.3		0		9054
-29	to a galaxy	31 million ly wide	79.6	87.6			2.1		0		9216
-30	to a galaxy	25 million ly wide	85.7	92.9			2.2		0		9405
-31	to a galaxy	20 million ly wide	95.7	98.7			2.3		0		9375
-32	to a galaxy	16 million ly wide	9.4	69.4	LATE		60.2	the way to one galaxy	0		9556
-33	to a galaxy	13 million ly wide	15.4	69.5	LATE		60.1	the way to one galaxy	0		9618
-34	to a galaxy	10 million ly wide	8.8	57.3	LATE		60.1	the way to one galaxy	0		9674
-35	to a galaxy	8.2 million ly wide	7.8	55.6			32.5		0		9851
-36	to a galaxy	6.6 million ly wide	5.5	34.6			1.4		0		9842
-37	to a galaxy	5.3 million ly wide	3.4	27.5			1.4		0		9908
-38	to a galaxy	4.2 million ly wide	2.2	31.8	black		1.3		0		9942
-39	among the arms	638.09 x the system off	1.8	0.0	black		7.1		0		9935
-40	among the arms	638.09 x the system off	1.8	19.3	black		1.9		0		9960
-41	among the arms	510.47 x the system off	1.6	23.6	black		4.5		0		10038
-42	among the arms	408.38 x the system off	1.9	24.7	black		2.5		0		10058
-43	among the arms	326.70 x the system off	2.0	32.7	black		3.4		0		9979
-44	among the arms	261.36 x the system off	2.6	36.3	black		2.8		0		9973
-45	among the arms	209.09 x the system off	3.7	36.1			3.4		0		10000
-46	among the arms	167.27 x the system off	5.6	38.5			3.0		0		10005
-47	among the arms	133.82 x the system off	8.9	43.9			3.2		0		10011
-48	among the arms	107.05 x the system off	14.7	63.2			3.0		0		10009
-49	among the arms	85.64 x the system off	25.0	53.6			3.0		0		10016
-50	among the arms	65483.91 x the system off	38.8	59.0			11.6		0		10024
-51	among the arms	55492.62 x the system off	46.6	60.1			5.0		0		10039
-52	among the arms	47360.82 x the system off	47.0	57.9			4.7		0		10041
-53	among the arms	40682.99 x the system off	52.7	55.7			3.2		0		10055
-54	among the arms	35127.24 x the system off	54.6	67.2			6.0		0		10074
-55	among the arms	30419.29 x the system off	51.8	77.9			4.7		0		10083
-56	among the arms	26329.83 x the system off	53.9	77.4			3.6		0		10100
-57	among the arms	22664.23 x the system off	54.6	71.5			3.0		0		10077
-58	among the arms	19254.35 x the system off	37.0	66.9			4.2		0		10091
-59	among the arms	15951.45 x the system off	14.5	57.1			3.5		0		10062
-60	among the arms	12761.16 x the system off	5.3	35.6			5.7		0.1		10042
-61	among the arms	10208.93 x the system off	3.4	29.8	LATE		60.1	helpers: look	0		9984
-62	among the arms	8167.14 x the system off	1.6	34.1	black LATE		60.0	helpers: look	0.1		9999
-63	among the arms	6533.71 x the system off	1.5	24.3	black		2.7		0.1		10005
-64	among the arms	5226.97 x the system off	2.1	26.7	black		6.6		0		10022
-65	among the arms	4181.58 x the system off	1.5	21.0	black		4.0		0		10039
-66	among the arms	3345.26 x the system off	1.1	13.8	black		3.5		0		10042
-67	among the arms	2676.21 x the system off	1.4	9.4	black		3.6		0.1		10043
-68	among the arms	2140.97 x the system off	1.6	8.4	black		3.6		0		10054
-69	among the arms	1712.77 x the system off	1.7	10.0	black		3.6		0		10036
-70	among the arms	1370.22 x the system off	1.7	12.0	black		3.4		0		10034
-71	among the arms	1096.18 x the system off	1.6	16.3	black		3.0		0		10045
-72	among the arms	876.94 x the system off	2.8	21.9	black		3.8		0		10047
-73	among the arms	701.55 x the system off	4.2	24.3			3.4		0		10028
-74	among the arms	561.24 x the system off	5.9	26.7			3.6		0		10029
-75	among the arms	446.22 x the system off	7.6	27.3			4.0		0		10035
-76	among the arms	334.89 x the system off	9.7	30.1			3.4		0		10027
-77	among the arms	222.79 x the system off	12.8	30.0			3.2		0.1		10038
-78	among the arms	139.25 x the system off	15.9	23.3			3.0		0.1		10044
-79	among the arms	87.03 x the system off	16.4	27.1			1.5		0.1		10045
-80	among the arms	54.39 x the system off	16.6	30.0			3.4		0.1		10053
-81	its suns	34.00 x the system off	16.1	36.8			1.1		0.2		10053
-82	its suns	21.25 x the system off	14.0	24.7			1.5		0.3		10072
-83	its suns	13.28 x the system off	13.3	26.1			0.8		21.5		10079
-84	its suns	8.30 x the system off	14.1	35.6			0.9		23		10084
-85	its suns	5.19 x the system off	16.5	40.9			1.7		28.2		10070
-86	one sun	3.52 x the system off	15.3	37.9			3.2		30.3		10081
-87	one sun	2.66 x the system off	14.5	70.3			1.0		29.8		10066
-88	its worlds	its world not yet a cell	17.3	14.2	CUT		9.4		8.7		10563
-89	its worlds	its world not yet a cell	20.5	32.4			1.0		3		10477
-90	its worlds	its world not yet a cell	23.5	27.2			0.8		0.8		10483
-91	its worlds	its world not yet a cell	19.4	21.3			1.1		0.4		10493
-92	its worlds	its world not yet a cell	17.2	10.3			1.1		0.4		10497
-93	its worlds	its world not yet a cell	18.5	10.4			0.8		0.4		10519
-94	its worlds	its world not yet a cell	19.2	15.5			0.9		0.4		10523
-95	its worlds	its world not yet a cell	18.8	9.6			1.0		0.4		10504
-96	its worlds	its world not yet a cell	20.4	12.3			0.8		0.4		10498
-97	its worlds	its world not yet a cell	22.6	9.0			1.0		0.4		10438
-98	its worlds	588.8 radii off	24.3	4.7			1.1		0.5		10444
-99	its worlds	368.0 radii off	25.0	2.0			0.8		0.5		10450
-100	its worlds	230.0 radii off	25.0	1.5	same		0.8		0.4		10455
-101	its worlds	143.7 radii off	25.0	1.2	same		0.9		0.4		10459
-102	its worlds	89.8 radii off	25.1	1.8	same		1.0		0.4		10397
-103	its worlds	58.9 radii off	24.8	0.7	same		0.8		0.4		10401
-104	its worlds	43.7 radii off	24.9	0.7	same		0.8		0.4		10398
-105	its worlds	34.6 radii off	24.9	1.8	same		0.8		0.4		10321
-106	its worlds	27.7 radii off	24.7	1.0	same		1.1		0.4		10325
-107	its worlds	22.2 radii off	24.8	1.0	same		1.1		0.4		10324
-108	its worlds	17.7 radii off	24.9	2.1			1.1		0.4		10336
-109	the ball	14.2 radii off	24.9	1.4	same		1.1		0.4		10344
-110	the ball	11.4 radii off	25.2	2.1			1.0		0.4		10349
-111	the ball	9.1 radii off	25.7	3.9			1.0		0.3		10354
-112	the ball	7.3 radii off	26.3	4.0			22.5		0.2		10298
-113	the ball	5.8 radii off	27.6	5.8			21.0		0.2		10187
-114	the ball	4.6 radii off	29.6	10.0			1.3		0.2		10198
-115	the ball	3.7 radii off	32.8	15.6			1.7		0.2		10212
-116	the ball	2.8 radii off	39.7	80.3			1.8		0.2		10221
-117	the ball	8905 km up	45.2	75.6			27.1		0.2		10255
-118	the ball	4911 km up	71.8	84.8			22.6		0.1		10275
-119	the ball	2709 km up	93.2	81.4			23.9		0		10279
-120	the ball	1494 km up	82.3	71.2			23.0		0.1		10308
-121	the ball	824 km up	65.8	70.5			21.3		0.1		10236
-122	the ball	454 km up	84.6	84.0			27.2		0		10307
-123	the clouds	251 km up	100.0	86.0			21.9		0		10323
-124	the clouds	138 km up	100.0	64.9			24.3		0		10363
-125	the clouds	76 km up	100.0	63.8			26.4		7.1		10445
-126	the clouds	42 km up	100.0	64.3			28.2		3.8		10453
-127	the clouds	23 km up	100.0	65.8			25.6		10		10468
-128	the clouds	13 km up	100.0	72.1			27.1		0		10511
-129	the country	7.0 km up	100.0	75.0			28.7		12		10617
-130	the country	3.9 km up	100.0	71.2			27.5		6.6		10633
-131	the country	2.1 km up	100.0	79.2			29.2		0		10771
-132	the country	1.2 km up	100.0	85.6			28.7		13		10758
-133	the country	0.7 km up	100.0	75.6			31.3		0		10719
-134	the country	0.4 km up	100.0	73.0			25.4		5.7		10775
-135	the country	0.2 km up	99.1	77.8			31.6		0		10863
-136	the country	0.1 km up	99.5	81.8			27.2		0		10812
-137	the bank	60.3 m up	99.9	83.5			24.0		0		10848
-138	the bank	33.3 m up	99.9	86.5			26.4		0		10885
-139	the bank	18.3 m up	100.0	91.0			41.8		0		10913
-140	the bank	10.1 m up	100.0	87.1			32.2		0		10931
-141	the bank	5.6 m up	99.8	86.7	LATE		60.1	helpers: want + want	0		11307
-142	the bank	3.1 m up	99.7	85.7	LATE		60.3	helpers: want + want	0		11050
-143	the bank	1.7 m up	99.8	0.9	same		24.1		0		11065
-144	the bank	1.7 m up	99.8	1.2	same		7.7		0		11042
-145	the bank	1.7 m up	99.8	1.3	same		7.9		0		11047
-146	the bank	1.7 m up	99.8	1.6	same		8.2		0		11049
-147	the bank	1.7 m up	99.8	91.5			8.1		0		10870
-148	out: the bank	10.1 m up	100.0	92.2	LATE		60.0	helpers: want + want	0		11205
-149	out: the bank	60.4 m up	99.9	90.7			38.1		0		11223
-150	out: the country	0.4 km up	100.0	83.8			23.6		0		11228
-151	out: the country	2.1 km up	100.0	88.2			21.0		0		10882
-152	out: the clouds	13 km up	100.0	81.9			16.6		12.4		10906
-153	out: the clouds	76 km up	100.0	99.2			21.3		6.8		10887
-154	out: the ball	455 km up	84.4	92.7			21.5		0		10890
-155	out: the ball	2713 km up	93.0	93.7			22.1		0		10960
-156	out: the ball	2.2 radii off	32.7	73.8			27.0		22.4		10967
-157	out: the ball	2.8 radii off	22.4	61.0	CUT		24.6		31		11064
-158	out: the ball	4.7 radii off	28.0	68.0			2.6		46.7		11074
-159	out: the ball	9.2 radii off	29.2	73.7			1.0		54.4		11086
-160	out: its worlds	17.9 radii off	32.4	77.8			1.9		59.7		11112
-161	out: its worlds	34.9 radii off	33.0	79.2			1.6		60.5		11186
-162	out: its worlds	91.4 radii off	35.3	78.4			1.0		62.1		11207
-163	out: its worlds	374.2 radii off	31.2	71.9			0.8		56.9		11213
-164	out: its worlds	its world not yet a cell	21.6	62.2			2.1		47.1		11221
-165	out: its worlds	its world not yet a cell	17.0	66.3			0.8		45.2		11211
-166	out: its worlds	its world not yet a cell	18.4	66.5			1.0		47.1		11215
-167	out: its worlds	its world not yet a cell	20.0	61.3			0.8		45.8		11223
-168	out: one sun	1.78 x the system off	16.2	50.1			0.8		37.5		11230
-169	out: one sun	3.80 x the system off	14.2	72.0			0.8		37.7		11235
-170	out: its suns	14.78 x the system off	21.9	36.2			0.8		35.8		11066
-171	out: among the arms	60.53 x the system off	21.0	37.0			0.8		35.6		11071
-172	out: among the arms	247.82 x the system off	22.5	40.2			0.8		37		11074
-173	out: among the arms	591.03 x the system off	30.9	46.9			0.8		40.8		11042
-174	out: among the arms	995.84 x the system off	42.4	51.3			1.7		46.4		11076
-175	out: among the arms	1308.86 x the system off	50.7	59.6			3.6		0		11110
-176	out: among the arms	1714.19 x the system off	58.1	70.0			6.1		0		11164
-177	out: among the arms	2406.70 x the system off	39.6	64.7			7.8		0		11196
-178	out: among the arms	3707.08 x the system off	37.2	79.7			4.0		0		11217
-179	out: among the arms	6219.97 x the system off	12.9	24.7			3.0		0		11232
-180	out: among the arms	11114.14 x the system off	3.1	5.0			2.9		0		11234
-181	out: among the arms	20665.97 x the system off	0.9	0.5	black		2.3		0		11225
-182	out: among the arms	39318.28 x the system off	0.7	1.6	black		0.8		0		11232
-183	out: among the arms	75735.30 x the system off	0.5	0.9	black		2.3		0		11240
-184	out: among the arms	146836.76 x the system off	0.0	99.9	black		0.8		0		11248
-185	out: to a galaxy	11 million ly wide	97.3	88.8	LATE		60.2	the way to one galaxy	0		11793
-186	out: to a galaxy	22 million ly wide	83.3	90.8			2.1		0		12471
-187	out: to a galaxy	43 million ly wide	53.8	80.8			3.7		0.2		12444
-188	out: to a galaxy	84 million ly wide	32.9	67.1			8.5		0		11531
-189	out: into a rope	160 million ly wide	9.5	20.9			1.9		0		11572
-190	out: into a rope	320 million ly wide	0.5	1.5	black		1.1		0		11676
-191	out: into a rope	630 million ly wide	0.8	6.6	black		1.0		0		11942
-192	out: into a rope	1.2 billion ly wide	5.5	98.5			1.1		0		11976
-193	out: the map	the whole map	36.3	74.9			0.8		0.1		12103
-194	out: the map	the whole map	36.4	75.0			2.1		0		12165
-195	out: the map	the whole map	50.0	81.3			2.6		0		12460
-196	out: past the map	1.95 maps wide	33.3	79.5			2.7		0		12560
-197	out: the whole web	2.85 maps wide	9.6				1.4		0		12474
+0	the whole web	2.85 maps wide	9.5	74.1		nearly	0.8		0		5360
+1	past the map	2.28 maps wide	30.6	70.8		as it shall be	1.9		0		5323
+2	past the map	1.82 maps wide	34.9	73.3		as it shall be	2.5		0		5330
+3	past the map	1.46 maps wide	38.3	74.6		nearly	1.6		0		5347
+4	past the map	1.17 maps wide	44.3	82.9		nearly	2.1		0		5362
+5	the map	the whole map	57.5	83.7		as it shall be	4.0		0		5366
+6	the map	the whole map	58.5	84.4		as it shall be	2.1		0		5338
+7	the map	the whole map	37.2	76.4		as it shall be	28.2		0		7294
+8	the map	the whole map	34.7	79.6		as it shall be	27.0		0		8445
+9	the map	the whole map	35.2	77.9		as it shall be	3.6		0		8115
+10	the map	the whole map	32.3	77.5		as it shall be	2.6		0		8165
+11	the map	1.7 billion ly wide	26.7	73.6		as it shall be	3.7		0		8206
+12	the map	1.4 billion ly wide	25.9	72.3		as it shall be	3.3		0		8241
+13	into a rope	1.1 billion ly wide	24.5	69.7		as it shall be	3.1		0		8282
+14	into a rope	890 million ly wide	24.5	71.2		as it shall be	2.1		0		8338
+15	into a rope	710 million ly wide	28.2	73.1		as it shall be	2.3		0		8196
+16	into a rope	570 million ly wide	33.8	74.6		as it shall be	2.1		0		8218
+17	into a rope	460 million ly wide	40.8	76.5		as it shall be	2.1		0		8211
+18	into a rope	370 million ly wide	43.0	78.3		as it shall be	2.3		0		8233
+19	into a rope	290 million ly wide	47.7	79.0		as it shall be	2.1		0		8112
+20	into a rope	230 million ly wide	47.3	80.0		as it shall be	3.1		0		8166
+21	into a rope	190 million ly wide	48.1	81.8		as it shall be	1.9		0		8139
+22	into a rope	150 million ly wide	55.3	85.6		as it shall be	2.1		0		8155
+23	to a galaxy	120 million ly wide	59.5	86.6		as it shall be	2.1		0		8256
+24	to a galaxy	96 million ly wide	61.3	85.9		as it shall be	3.1		0		8572
+25	to a galaxy	77 million ly wide	72.8	85.5		as it shall be	2.3		0		8790
+26	to a galaxy	61 million ly wide	65.3	83.8		as it shall be	2.3		0		8869
+27	to a galaxy	49 million ly wide	66.4	83.9		as it shall be	2.1		0		9003
+28	to a galaxy	39 million ly wide	71.7	84.4		as it shall be	2.3		0		9054
+29	to a galaxy	31 million ly wide	79.6	87.6		as it shall be	2.1		0		9216
+30	to a galaxy	25 million ly wide	85.7	92.9		nearly	2.2		0		9405
+31	to a galaxy	20 million ly wide	95.7	98.7		not yet	2.3		0		9375
+32	to a galaxy	16 million ly wide	9.4	69.4	LATE	not yet	60.2	the way to one galaxy	0		9556
+33	to a galaxy	13 million ly wide	15.4	69.5	LATE	nearly	60.1	the way to one galaxy	0		9618
+34	to a galaxy	10 million ly wide	8.8	57.3	LATE	nearly	60.1	the way to one galaxy	0		9674
+35	to a galaxy	8.2 million ly wide	7.8	55.6		nearly	32.5		0		9851
+36	to a galaxy	6.6 million ly wide	5.5	34.6		nearly	1.4		0		9842
+37	to a galaxy	5.3 million ly wide	3.4	27.5		nearly	1.4		0		9908
+38	to a galaxy	4.2 million ly wide	2.2	31.8	black	nearly	1.3		0		9942
+39	among the arms	638.09 x the system off	1.8	0.0	black	nearly	7.1		0		9935
+40	among the arms	638.09 x the system off	1.8	19.3	black	nearly	1.9		0		9960
+41	among the arms	510.47 x the system off	1.6	23.6	black	nearly	4.5		0		10038
+42	among the arms	408.38 x the system off	1.9	24.7	black	nearly	2.5		0		10058
+43	among the arms	326.70 x the system off	2.0	32.7	black	nearly	3.4		0		9979
+44	among the arms	261.36 x the system off	2.6	36.3	black	nearly	2.8		0		9973
+45	among the arms	209.09 x the system off	3.7	36.1		nearly	3.4		0		10000
+46	among the arms	167.27 x the system off	5.6	38.5		as it shall be	3.0		0		10005
+47	among the arms	133.82 x the system off	8.9	43.9		as it shall be	3.2		0		10011
+48	among the arms	107.05 x the system off	14.7	63.2		as it shall be	3.0		0		10009
+49	among the arms	85.64 x the system off	25.0	53.6		as it shall be	3.0		0		10016
+50	among the arms	65483.91 x the system off	38.8	59.0		nearly	11.6		0		10024
+51	among the arms	55492.62 x the system off	46.6	60.1		nearly	5.0		0		10039
+52	among the arms	47360.82 x the system off	47.0	57.9		nearly	4.7		0		10041
+53	among the arms	40682.99 x the system off	52.7	55.7		nearly	3.2		0		10055
+54	among the arms	35127.24 x the system off	54.6	67.2		nearly	6.0		0		10074
+55	among the arms	30419.29 x the system off	51.8	77.9		nearly	4.7		0		10083
+56	among the arms	26329.83 x the system off	53.9	77.4		nearly	3.6		0		10100
+57	among the arms	22664.23 x the system off	54.6	71.5		nearly	3.0		0		10077
+58	among the arms	19254.35 x the system off	37.0	66.9		nearly	4.2		0		10091
+59	among the arms	15951.45 x the system off	14.5	57.1		nearly	3.5		0		10062
+60	among the arms	12761.16 x the system off	5.3	35.6		nearly	5.7		0.1		10042
+61	among the arms	10208.93 x the system off	3.4	29.8	LATE	not yet	60.1	helpers: look	0		9984
+62	among the arms	8167.14 x the system off	1.6	34.1	black LATE	black	60.0	helpers: look	0.1		9999
+63	among the arms	6533.71 x the system off	1.5	24.3	black	black	2.7		0.1		10005
+64	among the arms	5226.97 x the system off	2.1	26.7	black	black	6.6		0		10022
+65	among the arms	4181.58 x the system off	1.5	21.0	black	black	4.0		0		10039
+66	among the arms	3345.26 x the system off	1.1	13.8	black	black	3.5		0		10042
+67	among the arms	2676.21 x the system off	1.4	9.4	black	black	3.6		0.1		10043
+68	among the arms	2140.97 x the system off	1.6	8.4	black	black	3.6		0		10054
+69	among the arms	1712.77 x the system off	1.7	10.0	black	black	3.6		0		10036
+70	among the arms	1370.22 x the system off	1.7	12.0	black	black	3.4		0		10034
+71	among the arms	1096.18 x the system off	1.6	16.3	black	black	3.0		0		10045
+72	among the arms	876.94 x the system off	2.8	21.9	black	black	3.8		0		10047
+73	among the arms	701.55 x the system off	4.2	24.3		nearly	3.4		0		10028
+74	among the arms	561.24 x the system off	5.9	26.7		nearly	3.6		0		10029
+75	among the arms	446.22 x the system off	7.6	27.3		nearly	4.0		0		10035
+76	among the arms	334.89 x the system off	9.7	30.1		nearly	3.4		0		10027
+77	among the arms	222.79 x the system off	12.8	30.0		as it shall be	3.2		0.1		10038
+78	among the arms	139.25 x the system off	15.9	23.3		as it shall be	3.0		0.1		10044
+79	among the arms	87.03 x the system off	16.4	27.1		as it shall be	1.5		0.1		10045
+80	among the arms	54.39 x the system off	16.6	30.0		as it shall be	3.4		0.1		10053
+81	its suns	34.00 x the system off	16.1	36.8		as it shall be	1.1		0.2		10053
+82	its suns	21.25 x the system off	14.0	24.7		as it shall be	1.5		0.3		10072
+83	its suns	13.28 x the system off	13.3	26.1		as it shall be	0.8		21.5		10079
+84	its suns	8.30 x the system off	14.1	35.6		as it shall be	0.9		23		10084
+85	its suns	5.19 x the system off	16.5	40.9		as it shall be	1.7		28.2		10070
+86	one sun	3.52 x the system off	15.3	37.9		as it shall be	3.2		30.3		10081
+87	one sun	2.66 x the system off	14.5	70.3		as it shall be	1.0		29.8		10066
+88	its worlds	its world not yet a cell	17.3	14.2	CUT	nearly	9.4		8.7		10563
+89	its worlds	its world not yet a cell	20.5	32.4		nearly	1.0		3		10477
+90	its worlds	its world not yet a cell	23.5	27.2		nearly	0.8		0.8		10483
+91	its worlds	its world not yet a cell	19.4	21.3		nearly	1.1		0.4		10493
+92	its worlds	its world not yet a cell	17.2	10.3		nearly	1.1		0.4		10497
+93	its worlds	its world not yet a cell	18.5	10.4		nearly	0.8		0.4		10519
+94	its worlds	its world not yet a cell	19.2	15.5		nearly	0.9		0.4		10523
+95	its worlds	its world not yet a cell	18.8	9.6		nearly	1.0		0.4		10504
+96	its worlds	its world not yet a cell	20.4	12.3		nearly	0.8		0.4		10498
+97	its worlds	its world not yet a cell	22.6	9.0		nearly	1.0		0.4		10438
+98	its worlds	588.8 radii off	24.3	4.7		nearly	1.1		0.5		10444
+99	its worlds	368.0 radii off	25.0	2.0		nearly	0.8		0.5		10450
+100	its worlds	230.0 radii off	25.0	1.5	same	nearly	0.8		0.4		10455
+101	its worlds	143.7 radii off	25.0	1.2	same	nearly	0.9		0.4		10459
+102	its worlds	89.8 radii off	25.1	1.8	same	nearly	1.0		0.4		10397
+103	its worlds	58.9 radii off	24.8	0.7	same	nearly	0.8		0.4		10401
+104	its worlds	43.7 radii off	24.9	0.7	same	nearly	0.8		0.4		10398
+105	its worlds	34.6 radii off	24.9	1.8	same	nearly	0.8		0.4		10321
+106	its worlds	27.7 radii off	24.7	1.0	same	nearly	1.1		0.4		10325
+107	its worlds	22.2 radii off	24.8	1.0	same	nearly	1.1		0.4		10324
+108	its worlds	17.7 radii off	24.9	2.1		nearly	1.1		0.4		10336
+109	the ball	14.2 radii off	24.9	1.4	same	nearly	1.1		0.4		10344
+110	the ball	11.4 radii off	25.2	2.1		nearly	1.0		0.4		10349
+111	the ball	9.1 radii off	25.7	3.9		nearly	1.0		0.3		10354
+112	the ball	7.3 radii off	26.3	4.0		nearly	22.5		0.2		10298
+113	the ball	5.8 radii off	27.6	5.8		nearly	21.0		0.2		10187
+114	the ball	4.6 radii off	29.6	10.0		nearly	1.3		0.2		10198
+115	the ball	3.7 radii off	32.8	15.6		nearly	1.7		0.2		10212
+116	the ball	2.8 radii off	39.7	80.3		nearly	1.8		0.2		10221
+117	the ball	8905 km up	45.2	75.6		as it shall be	27.1		0.2		10255
+118	the ball	4911 km up	71.8	84.8		as it shall be	22.6		0.1		10275
+119	the ball	2709 km up	93.2	81.4		as it shall be	23.9		0		10279
+120	the ball	1494 km up	82.3	71.2		as it shall be	23.0		0.1		10308
+121	the ball	824 km up	65.8	70.5		as it shall be	21.3		0.1		10236
+122	the ball	454 km up	84.6	84.0		nearly	27.2		0		10307
+123	the clouds	251 km up	100.0	86.0		nearly	21.9		0		10323
+124	the clouds	138 km up	100.0	64.9		nearly	24.3		0		10363
+125	the clouds	76 km up	100.0	63.8		nearly	26.4		7.1		10445
+126	the clouds	42 km up	100.0	64.3		nearly	28.2		3.8		10453
+127	the clouds	23 km up	100.0	65.8		nearly	25.6		10		10468
+128	the clouds	13 km up	100.0	72.1		nearly	27.1		0		10511
+129	the country	7.0 km up	100.0	75.0		not yet	28.7		12		10617
+130	the country	3.9 km up	100.0	71.2		not yet	27.5		6.6		10633
+131	the country	2.1 km up	100.0	79.2		not yet	29.2		0		10771
+132	the country	1.2 km up	100.0	85.6		nearly	28.7		13		10758
+133	the country	0.7 km up	100.0	75.6		nearly	31.3		0		10719
+134	the country	0.4 km up	100.0	73.0		nearly	25.4		5.7		10775
+135	the country	0.2 km up	99.1	77.8		nearly	31.6		0		10863
+136	the country	0.1 km up	99.5	81.8		nearly	27.2		0		10812
+137	the bank	60.3 m up	99.9	83.5		nearly	24.0		0		10848
+138	the bank	33.3 m up	99.9	86.5		nearly	26.4		0		10885
+139	the bank	18.3 m up	100.0	91.0		nearly	41.8		0		10913
+140	the bank	10.1 m up	100.0	87.1		nearly	32.2		0		10931
+141	the bank	5.6 m up	99.8	86.7	LATE	as it shall be	60.1	helpers: want + want	0		11307
+142	the bank	3.1 m up	99.7	85.7	LATE	as it shall be	60.3	helpers: want + want	0		11050
+143	the bank	1.7 m up	99.8	0.9	same	as it shall be	24.1		0		11065
+144	the bank	1.7 m up	99.8	1.2	same	as it shall be	7.7		0		11042
+145	the bank	1.7 m up	99.8	1.3	same	as it shall be	7.9		0		11047
+146	the bank	1.7 m up	99.8	1.6	same	as it shall be	8.2		0		11049
+147	the bank	1.7 m up	99.8	91.5		as it shall be	8.1		0		10870
+148	out: the bank	10.1 m up	100.0	92.2	LATE	nearly	60.0	helpers: want + want	0		11205
+149	out: the bank	60.4 m up	99.9	90.7		nearly	38.1		0		11223
+150	out: the country	0.4 km up	100.0	83.8		nearly	23.6		0		11228
+151	out: the country	2.1 km up	100.0	88.2		nearly	21.0		0		10882
+152	out: the clouds	13 km up	100.0	81.9		nearly	16.6		12.4		10906
+153	out: the clouds	76 km up	100.0	99.2		nearly	21.3		6.8		10887
+154	out: the ball	455 km up	84.4	92.7		as it shall be	21.5		0		10890
+155	out: the ball	2713 km up	93.0	93.7		as it shall be	22.1		0		10960
+156	out: the ball	2.2 radii off	32.7	73.8		nearly	27.0		22.4		10967
+157	out: the ball	2.8 radii off	22.4	61.0	CUT	nearly	24.6		31		11064
+158	out: the ball	4.7 radii off	28.0	68.0		nearly	2.6		46.7		11074
+159	out: the ball	9.2 radii off	29.2	73.7		nearly	1.0		54.4		11086
+160	out: its worlds	17.9 radii off	32.4	77.8		nearly	1.9		59.7		11112
+161	out: its worlds	34.9 radii off	33.0	79.2		nearly	1.6		60.5		11186
+162	out: its worlds	91.4 radii off	35.3	78.4		nearly	1.0		62.1		11207
+163	out: its worlds	374.2 radii off	31.2	71.9		nearly	0.8		56.9		11213
+164	out: its worlds	its world not yet a cell	21.6	62.2		nearly	2.1		47.1		11221
+165	out: its worlds	its world not yet a cell	17.0	66.3		nearly	0.8		45.2		11211
+166	out: its worlds	its world not yet a cell	18.4	66.5		nearly	1.0		47.1		11215
+167	out: its worlds	its world not yet a cell	20.0	61.3		as it shall be	0.8		45.8		11223
+168	out: one sun	1.78 x the system off	16.2	50.1		as it shall be	0.8		37.5		11230
+169	out: one sun	3.80 x the system off	14.2	72.0		as it shall be	0.8		37.7		11235
+170	out: its suns	14.78 x the system off	21.9	36.2		nearly	0.8		35.8		11066
+171	out: among the arms	60.53 x the system off	21.0	37.0		nearly	0.8		35.6		11071
+172	out: among the arms	247.82 x the system off	22.5	40.2		nearly	0.8		37		11074
+173	out: among the arms	591.03 x the system off	30.9	46.9		nearly	0.8		40.8		11042
+174	out: among the arms	995.84 x the system off	42.4	51.3		nearly	1.7		46.4		11076
+175	out: among the arms	1308.86 x the system off	50.7	59.6		nearly	3.6		0		11110
+176	out: among the arms	1714.19 x the system off	58.1	70.0		nearly	6.1		0		11164
+177	out: among the arms	2406.70 x the system off	39.6	64.7		nearly	7.8		0		11196
+178	out: among the arms	3707.08 x the system off	37.2	79.7		nearly	4.0		0		11217
+179	out: among the arms	6219.97 x the system off	12.9	24.7		not yet	3.0		0		11232
+180	out: among the arms	11114.14 x the system off	3.1	5.0		not yet	2.9		0		11234
+181	out: among the arms	20665.97 x the system off	0.9	0.5	black	black	2.3		0		11225
+182	out: among the arms	39318.28 x the system off	0.7	1.6	black	black	0.8		0		11232
+183	out: among the arms	75735.30 x the system off	0.5	0.9	black	black	2.3		0		11240
+184	out: among the arms	146836.76 x the system off	0.0	99.9	black	black	0.8		0		11248
+185	out: to a galaxy	11 million ly wide	97.3	88.8	LATE	not yet	60.2	the way to one galaxy	0		11793
+186	out: to a galaxy	22 million ly wide	83.3	90.8		not yet	2.1		0		12471
+187	out: to a galaxy	43 million ly wide	53.8	80.8		not yet	3.7		0.2		12444
+188	out: to a galaxy	84 million ly wide	32.9	67.1		as it shall be	8.5		0		11531
+189	out: into a rope	160 million ly wide	9.5	20.9		not yet	1.9		0		11572
+190	out: into a rope	320 million ly wide	0.5	1.5	black	black	1.1		0		11676
+191	out: into a rope	630 million ly wide	0.8	6.6	black	black	1.0		0		11942
+192	out: into a rope	1.2 billion ly wide	5.5	98.5		not yet	1.1		0		11976
+193	out: the map	the whole map	36.3	74.9		nearly	0.8		0.1		12103
+194	out: the map	the whole map	36.4	75.0		as it shall be	2.1		0		12165
+195	out: the map	the whole map	50.0	81.3		as it shall be	2.6		0		12460
+196	out: past the map	1.95 maps wide	33.3	79.5		as it shall be	2.7		0		12560
+197	out: the whole web	2.85 maps wide	9.6			as it shall be	1.4		0		12474

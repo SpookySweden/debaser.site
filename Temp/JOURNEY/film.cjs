@@ -1,0 +1,134 @@
+// THE JOURNEY's film: the way in, as a hand rolls it, at real pace (docs/lanes/journey/FEEDBACK.md, 20:42Z).
+//   node Temp/JOURNEY/ride.cjs --build && node Temp/JOURNEY/film.cjs <folder> [--most 999]        makes <folder>/film.mp4 (1,920 x 1,080), film.mkv (every cell as it was), film.json (where each roll, rest and wait is)
+// EACH PICTURE HAS ITS OWN MOMENT: the page's clocks go on by a thirtieth of a second a picture, however long this machine takes over it, so the film runs at the pace of a page that keeps up. Two rolls a second, three seconds' rest at the places in `RESTS`.
+// WAITS ARE CUT OUT, AND NOTHING ELSE: where the page's helpers still owe something for this place, the moment stands (the page goes on drawing it with no time gone) till they have answered, `CAP` seconds at the most. Each such wait is told in film.json with the film's second.
+const { spawn } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path');
+const { COPY, NEXT, env, WAY } = require('./ride.cjs');
+const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
+const out = path.resolve(process.argv[2]), most = Number(arg('--most', 999)), way = JSON.parse(fs.readFileSync(WAY, 'utf8'));
+const [CELL, W, H, FPS, PORT, A_ROLL] = [4, 480, 270, 30, 4597, 15], CAP = { plain: 6, galaxy: 40, rest: 60 }, sleep = (ms) => new Promise((go) => setTimeout(go, ms));
+/** Where one rests, in this order: the first roll at which it is true. */
+const RESTS = [
+  ['the opening view, the whole map', (s) => !s.outside && !s.inside && s.z >= 1],
+  ['a rope', (s) => !s.inside && s.z >= 8],
+  ['the galaxy whole', (s) => s.inside && s.shown <= 115],
+  ['among its arms', (s) => s.inside && s.shown > 5000 && s.shown <= 42000],
+  ['at its sun', (s) => s.inside && s.planet < 0 && s.shown <= 14],
+  ['at the world', (s) => s.inside && s.planet >= 0 && s.radii <= 4],
+];
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const started = Date.now(), log = (...w) => console.log(`${((Date.now() - started) / 1000).toFixed(0)}s`, ...w), errors = [], told = { rolls: [], rests: [], waits: [] };
+  const site = spawn(process.execPath, [NEXT, 'start', '-p', String(PORT)], { cwd: COPY, env, stdio: 'ignore' });
+  for (let n = 0; n < 60 && !(await fetch(`http://localhost:${PORT}/forum`).then((r) => r.ok, () => false)); n += 1) await sleep(500);
+  const browser = await require('playwright-core').chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio'] });
+  let n = 0, tape = null;
+  try {
+    const context = await browser.newContext({ viewport: { width: W * CELL, height: H * CELL } });
+    await context.addInitScript(({ at, minutes }) => {
+      window.__at = at; Date.now = () => window.__at;
+      localStorage.setItem('debaser.site.theme.v3', 'signal');
+      localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+      localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes, detail: 'high', cell: 4, colours: 'true' }));
+      let gated = false, moment = 0, waiting = [], sky = null, drawn = null, pointer = null;
+      const real = window.requestAnimationFrame.bind(window), Real = window.Worker;
+      window.requestAnimationFrame = (cb) => (gated ? waiting.push(cb) : real(cb));
+      window.Worker = class extends Real {
+        constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed = String(e.data.message); if (this === sky && (e.data?.type === 'drawn' || e.data?.type === 'failed')) { drawn?.(); drawn = null; } }); }
+        postMessage(m, ...rest) {
+          if (m?.type === 'init' && m.engine === 'cyclical') { sky = this; super.postMessage({ type: '__clock', at: Date.now() }); }
+          if (this === sky && m?.type === 'step') { pointer = m.pointer; if (gated && m.film === undefined) m = { ...m, film: { at: window.__at, dt: 1 / 30 } }; }
+          super.postMessage(m, ...rest);
+        }
+      };
+      const answered = () => Promise.race([new Promise((go) => { drawn = go; }), new Promise((go) => setTimeout(go, 60_000))]);
+      window.__gate = () => { gated = true; moment = performance.now(); };
+      /** One picture on: a thirtieth of a second for all the page's clocks. */
+      window.__frame = async () => { const its = waiting; waiting = []; moment += 1000 / 30 + 0.001; window.__at += 1000 / 30; const done = answered(); its.forEach((cb) => cb(moment)); await done; };
+      /** The same moment drawn once more, so that what the helpers have sent is taken in. */
+      window.__same = async () => { const done = answered(); sky.postMessage({ type: 'step', steps: 0, pointer, meters: false, film: { at: window.__at, dt: 0 } }); await done; };
+    }, { at: Date.UTC(2026, 11, 5) + (way.cycle * way.minutes + (way.minute * way.minutes) / 60) * 60_000, minutes: way.minutes });
+    await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
+    page.on('crash', () => errors.push('THE PAGE CRASHED'));
+    await page.goto(`http://localhost:${PORT}/forum?journey=1&land=soft`, { waitUntil: 'load', timeout: 120_000 });
+    await page.waitForSelector('.backdrop-canvas', { timeout: 40_000 });
+    let thread = null;
+    for (let k = 0; k < 200 && thread === null; k += 1) { for (const w of page.workers()) if (await w.evaluate(() => self.__isSky === true && self.__map !== undefined).catch(() => false)) thread = w; if (thread === null) await sleep(300); }
+    if (thread === null) throw new Error("the sky's thread was not found");
+    const hide = () => page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+    await hide();
+    const inside = (fn, given) => thread.evaluate(fn, given);
+    const look = async () => {
+      const now = await inside(() => ({ map: self.__map ?? null, sky: self.__sky ?? null, out: self.__out ?? null, sent: self.__landSent === true, opened: self.__opened === true, under: self.__underSays?.() ?? null, toward: self.__towardSays?.() ?? null, land: self.__land ?? null, helpers: (self.__helpers ?? []).filter((it) => !it.ended).map((it) => ({ kind: it.kind, got: it.got, owed: it.owed, quiet: performance.now() - it.last })) }));
+      now.inside = await page.evaluate(() => document.querySelector('[data-cyclical-galaxy]') !== null);
+      now.outside = now.out !== null && (now.out.k > 0 || now.out.to > 0);
+      return now;
+    };
+    /** What is still being made for this place, in the ride's own words (`makes` in ride.cjs). */
+    const needs = ({ map, out: o, under, toward, land, helpers, inside: galaxy, outside }) => {
+      const left = [], owes = helpers.filter((it) => it.kind !== 'hush' && ((it.got > 0 && it.owed > 0 && it.quiet < 20_000) || it.quiet < 250));
+      if (outside) { if (o.waits || owes.length > 0) left.push('the web outside'); }
+      else if (galaxy) { if (owes.length > 0) left.push(`helpers: ${[...new Set(owes.map((it) => it.kind))].join(' + ')}`); if (land !== null && land.waiting > 0) left.push('squares of land'); }
+      else {
+        if (under !== null && !under.failed && (under.first || under.asked || under.came > 0)) left.push('the web under the map');
+        if (toward !== null && toward.fresh && 2e9 / map.z < 2e7) { const wide = 2000 / map.z, [, row, list] = /row (\d): ([\d. ]*)/.exec(toward.says) ?? [, '2', ''], has = (a, b) => list.trim().split(' ').filter(Boolean).map(Number).some((v) => v >= a && v <= b); if (!toward.done && !(row === '2' && (wide >= 16 ? has(15, 17) : has(wide * 0.98, wide * 1.45)))) left.push('the way to one galaxy'); }
+      }
+      return left.join(', ');
+    };
+    await inside((i) => { self.__want = i; }, way.went.galaxy);
+    await inside(([k, p]) => { self.__wantSun = k; self.__wantWorld = p; }, [way.went.sun, way.went.world]);
+    // Out to the whole in the dark first, unfilmed.
+    await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
+    await sleep(45_000);
+    for (let k = 0; k < 40; k += 1) { const { out: o } = await look(); if (o !== null && o.k >= o.far * 0.995) break; await page.mouse.wheel(0, 100); for (let t = 0; t < 60; t += 1) { await sleep(300); const l = await look(); if (l.out !== null && Math.abs(l.out.to - l.out.k) < 0.003 && !l.out.waits) break; } }
+    const { map: at } = await look();
+    if (at.u !== way.went.u || at.n !== way.went.n) throw new Error(`another universe: ${at.u} ${at.n}`);
+    log('at the whole');
+    tape = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb0', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-c:v', 'ffv1', '-level', '3', path.join(out, 'film.mkv')], { stdio: ['pipe', 'inherit', 'inherit'] });
+    await page.evaluate(() => window.__gate());
+    await sleep(500);
+    const frames = async (many) => { for (let k = 0; k < many; k += 1) { await page.evaluate(() => window.__frame()); const px = Buffer.from(await inside(() => self.__grab()), 'base64'); if (!tape.stdin.write(px)) await new Promise((go) => tape.stdin.once('drain', go)); n += 1; } };
+    const hold = async (cap, more = () => false) => {
+      const from = Date.now(); let quiet = 0, left = '';
+      while (Date.now() - from < cap * 1000) { const l = await look(); left = needs(l) || (more(l) ? "the land's files" : ''); if (left === '') { if ((quiet += 1) >= 2) break; } else quiet = 0; await page.evaluate(() => window.__same()); }
+      const s = (Date.now() - from) / 1000;
+      if (s > 0.8) told.waits.push({ at: Number((n / FPS).toFixed(1)), s: Number(s.toFixed(1)), still: left });
+    };
+    const says = async () => { const l = await look(), v = l.sky?.visit; return { ...l, z: l.map.z, shown: v?.shown ?? Infinity, planet: v?.planet ?? -1, radii: v && v.planet >= 0 && l.sky.size > 0 ? l.sky.focal / l.sky.size : Infinity }; };
+    const point = async (p) => { if (p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.ahead === undefined || p.ahead > 0) && p.x > 3 && p.x < W - 3 && p.y > 3 && p.y < H - 3) await page.mouse.move(p.x * CELL + 2, p.y * CELL + 2); };
+    const rest = async (name, seconds) => { told.rests.push({ at: Number((n / FPS).toFixed(1)), name }); log('rest:', name, `${(n / FPS).toFixed(1)} s`); await frames(12); await hold(CAP.rest); await frames(Math.round(seconds * FPS)); fs.writeFileSync(path.join(out, 'film.json'), JSON.stringify({ frames: n, errors, ...told }, null, 1)); };
+    await rest('the whole, in the dark', 3);
+    let next = 0, same = 0, was = null, opened = false;
+    for (let roll = 1; roll <= most && same < 2; roll += 1) {
+      const l = await says(), v = l.sky?.visit;
+      if (l.outside) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
+      else if (!l.inside) await point(l.map);
+      else if (!opened) { if (!v || v.system !== way.went.sun || v.shown > 3) await point(l.sky?.sun); else if (v.planet !== way.went.world) await point(l.sky?.world); else await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); }
+      await hide();
+      told.rolls.push({ roll, at: Number((n / FPS).toFixed(1)) });
+      await page.mouse.wheel(0, -100);
+      await sleep(40);
+      const cap = !l.inside && !l.outside && l.z > 75 ? CAP.galaxy : CAP.plain;
+      await frames(4); await hold(cap); await frames(A_ROLL - 4);
+      const now = await says();
+      if (now.sent && !opened) { await hold(90, (it) => !it.opened); opened = true; told.rests.push({ at: Number((n / FPS).toFixed(1)), name: 'CUT: the land has opened' }); }
+      if (next < RESTS.length && RESTS[next][1](now)) { await rest(RESTS[next][0], 3); next += 1; }
+      if (roll % 10 === 0) log(`roll ${roll}`, `${(n / FPS).toFixed(1)} s of film`, `z ${now.z.toFixed(1)}`, `shown ${now.shown.toFixed(1)}`, `radii ${now.radii.toFixed(1)}`, `away ${now.sky?.away}`);
+      const a = now.sky?.away; same = now.sky?.away != null && was !== null && a > was * 0.9999999 ? same + 1 : 0; was = a ?? null;
+    }
+    await rest('the bank', 4);
+  } catch (e) { errors.push(e.stack.slice(0, 600)); }
+  const failed = await Promise.race([browser.contexts()[0]?.pages()[0]?.evaluate(() => window.__failed ?? null).catch(() => null), sleep(4000)]);
+  if (failed) errors.push(`the sky's thread failed: ${failed}`);
+  if (tape !== null) { tape.stdin.end(); await new Promise((go) => tape.on('close', go)); }
+  await Promise.race([browser.close(), sleep(5000)]);
+  site.kill();
+  fs.writeFileSync(path.join(out, 'film.json'), JSON.stringify({ frames: n, errors, ...told }, null, 1));
+  log(`${n} pictures, ${(n / FPS).toFixed(1)} s; ${errors.length} errors`, errors[0] ?? '');
+  // (The page's cells, four of the screen's to each, as the page lays them.)
+  if (n > 0) await new Promise((go) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(out, 'film.mkv'), '-vf', 'scale=1920:1080:flags=neighbor', '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-maxrate', '6M', '-bufsize', '12M', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path.join(out, 'film.mp4')], { stdio: 'inherit' }).on('close', go));
+  process.exit(errors.length > 0 ? 1 : 0);
+})();
