@@ -380,8 +380,8 @@ function shareIn(c: Cloud): number {
 }
 /** Whether the sky round you still shows a lit cloud you have come out of. (With only unlit ones left round you it had all the dots again: it rose once more, that cloud still in it, and lay as a red fog over half the picture to four sizes off; NEBULA LOOK, 2026-12-25.) */
 const showsLeft = (round: View): boolean => held !== null && [round.shown, round.old].some((p) => p !== null && p.a.names.some((n) => { const c = held?.clouds.get(n); return c !== undefined && litNow(c) && held?.left.has(n) === true; }));
-/** ...and of all those round you together: not before each has its own picture to share it with. */
-const shareOf = (round: View): number => (showsLeft(round) ? 0 : round.members.every((c) => c.view.shown !== null && c.view.risen >= 1) ? round.members.reduce((least, c) => Math.min(least, shareIn(c)), 1) : 1);
+/** ...and of all those round you together: not before each of them on the screen has its own picture to share it with. (One at your back had none, and held it all up till you were out.) */
+const shareOf = (round: View): number => (showsLeft(round) ? 0 : round.members.every((c) => !c.ahead || (c.view.shown !== null && c.view.risen >= 1)) ? round.members.reduce((least, c) => Math.min(least, shareIn(c)), 1) : 1);
 /** One picture's worth of time for what a view shows. */
 function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1, most = 1): void {
   v.gave = 0;
