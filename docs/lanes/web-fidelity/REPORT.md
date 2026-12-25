@@ -30,4 +30,4 @@ Resting costs the same as moving, but one picture in twelve is made. Off the pag
 ## Proved
 - On the last code: lint, tokens and the build pass; `leaps.cjs` on the film: no leap, no grain. The page in Chrome on mock data goes down to depth 5 with no error (before the last one-line change, which only slows the first change-over).
 - Before growth 1: `proof.cjs`: turned and turned back, 0 numbers differ; the planted fault (points dealt by matter, no cloth) is red, 5 of 12. `gathers.cjs`: where one piece ends the next begins, 0.00 cells off. `browser.cjs`: Chrome's helper gives the same patches as node, number for number (depth 2; the points and the gathering, not the pictures at rest).
-- `check-omega-seeing.cjs` was started and did not finish in the time I gave it: not proved.
+- `check-omega-seeing.cjs` passes on the last code: 92 claims, 53 planted faults.
