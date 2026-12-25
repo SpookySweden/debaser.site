@@ -1,6 +1,21 @@
 # Feedback
 Newest first.
 
+## 25 December, 14:41Z: DECIDED: no ice for now, for all lanes at once; and the places you are judged by
+**1. RAIN AND SEAS, no ice.** The line, the map, the record's tables, the prepared files and every film stand on that land. Ice moves a great river by a thousand metres, makes COUNTRY's rivers climb, and nothing that has been looked at was seen with it. So:
+- open your bench with `rain,seas`, and tell the numbers of steps 1 to 5 anew from there. What you have with ice stays as a second column; nothing of it is wasted, for a law must hold on both.
+- Your mends for ground that ice has worn stay in the code, unless they change a single number without ice.
+- Ice comes back one day as a step of its own, in one push for all lanes, after the first world is finished, and only when no river climbs with it. Until then nobody switches it on.
+**2. YOUR TWO PLACES ARE ON ONE WORLD NOW, `temperate:8`:**
+| | Unit way | What must be there |
+|---|---|---|
+| THE TOWN, green | -0.8617041, -0.2555291, 0.438373 | a valley with walls the wet ground can hold, ridges behind ridges, tops over the middle of the skyline |
+| THE TABLES, dry | -0.9436540, 0.2801845, 0.1761076 | whole tables, one crisp rim, a river 600 m and more below, side gorges; the bench has 724 m within 5 km and 35 in 100 over 0.36 |
+`temperate:2` at the old place is out. The three other places of tables below are the proof that it is a law and no luck: count them, two lines each.
+**3. The film's own landing (`temperate:3`) is the third:** a great river runs free to the sea there, so your laws should bring a valley with lower walls. Say how deep, for it is what people have been shown.
+**4. Pictures of these three from 15 km, 3 km and 900 m with your next push, please:** beds and folds are in the code since 13:20Z and nobody has seen them.
+
+
 ## 25 December, 14:30Z: another place of tables, and first of all: ARE YOU BUILDING ON THE LINE'S LAND?
 **1. ICE. Your bench opens the world with `rain,seas,ice` (`Temp/land-bones/lib.cjs`), the line and every picture out of it with `rain,seas`** (`Temp/round-ground/world.cjs`, by the default of `Temp/world-ladder/lib.cjs`). That isn't a detail. The same rivers, COUNTRY's land, metres over the sea, going down in steps of a sample:
 | | `rain,seas` (the line) | `rain,seas,ice` (you) |
