@@ -27,7 +27,7 @@ import { NIGHT, farNow } from '../faraway';
 import { bandNow } from '../sky-band';
 import { NEAR_WAYS } from '../near-ways';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, Piece, putSheet, readyDepths, shownAt, Stand, TILE_REACH, turnInto, turnSlowly, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, Piece, putEvenly, putSheet, readyDepths, shownAt, Stand, TILE_REACH, turnInto, turnSlowly, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { expOf, insideAt, lentBy, nearAt, OWN, paleAt, strengthOf } from './march';
 import { grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
@@ -555,12 +555,17 @@ const paleBy = (c: Cloud | undefined): number => {
 /** (How far a cloud is met as a landscape, by its kind's own switch in `MET`: so far neither of the two after this takes anything from it.) */
 const metNear = (c: Cloud): number => ((c.stood.making.kind === 'dark' ? MET.dark : c.stood.making.kind === 'birth' && MET.near) ? nearAt(c.off) : 0);
 /**
+ * How much of what lies behind a far cloud is drawn with all the galaxy's dust in it already: by its band, in the gulf before a sun, and before that by its arms, whose lanes are these clouds and all the others. (GALAXY ARMS. Without
+ * them each stood before the glow with a grey light of its own, a stone beside the black lanes.) The one comes as the other goes, so nothing is told twice on the way over.
+ */
+const farPart = (dark = true): number => Math.max(Math.min(1, bandNow.seam + (dark ? bandNow.arms : 0)), Math.min(1, farNow.along * 2.5));
+/**
  * NEAR WAYS: in the gulf before a sun a far dark cloud gives way to the galaxy's band, which is dimmed by all the galaxy's dust, this cloud's too: seen from there it is one of the band's black threads,
  * not a patch of its own before it. (One you stand by or in stays.)
  */
-const outOfTheWay = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined || c.stood.making.kind !== 'dark' ? 1 : 1 - Math.max(bandNow.seam, Math.min(1, farNow.along * 2.5)) * Math.max(0, Math.min(1, c.off - 1.5)) * (1 - metNear(c)));
+const outOfTheWay = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined || c.stood.making.kind !== 'dark' ? 1 : 1 - farPart() * Math.max(0, Math.min(1, c.off - 1.5)) * (1 - metNear(c)));
 /** ...and in that gulf none of them has a light of its own: it is seen by what it hides, or it was lighter than the dark round it. (One you stand in or right by keeps it.) */
-const blackThere = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined ? 1 : 1 - Math.max(bandNow.seam, Math.min(1, farNow.along * 2.5)) * Math.max(0, Math.min(1, (c.off - 0.3) / 0.7)) * (1 - metNear(c)));
+const blackThere = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined ? 1 : 1 - farPart(c.stood.making.kind === 'dark') * Math.max(0, Math.min(1, (c.off - 0.3) / 0.7)) * (1 - metNear(c)));
 /** ...and what stands in for a cloud's kept picture (looked through anew, or made ahead) gives way as that does: how much of its light is left. */
 const litThere = (c: Cloud): number => (c.stood.making.kind === 'dark' ? outOfTheWay(c) * blackThere(c) : 1);
 /** (So faint is the light of a birth cloud's own dark body, of 255: a brown patch before the galaxy's band.) */
@@ -893,7 +898,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const size = (Math.ceil(w / 4) + 1) * (Math.ceil(h / 4) + 1);
   shares.told = drawn > 0 && !held.bare && NEAR_WAYS.on && NEAR_WAYS.band;
   if (shares.told && shares.gone.length !== size) shares.gone = new Uint8Array(size);
-  if (drawn > 0 && !held.bare) putSheet(pixels, sheet, shares.told ? shares.gone : null, w);
+  if (drawn > 0 && !held.bare) {
+    if (bandNow.arms > 0) putEvenly(pixels, sheet, w, bandNow.arms, now.ground, shares.told ? shares.gone : null);
+    else putSheet(pixels, sheet, shares.told ? shares.gone : null, w);
+  }
   // (On the way to a cloud that is looked through: the kernel is made in pictures that have nothing of it to lay yet.)
   if (anyMet() && [...clouds.values()].some((c) => goesIn(c) && (c.softly || c.soft !== null))) readyDepths(w, h);
   const about = round.shown?.a.open ?? null;

@@ -1767,6 +1767,60 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
 }
 
 /**
+ * The sheet over the picture EVENLY, for a cloud seen from among a galaxy's arms (GALAXY ARMS), whose own lanes and glow are smooth: in dots of its own with black holes between them it was of another stuff than they. What each cell and
+ * the eight round it hide and shine is that place's: so much of what is behind comes through, the red of it best, and the cloud's light is on it. `much`: how far it goes to that from the dots (`putSheet`), as the arms come and go.
+ */
+export function putEvenly(picture: Uint32Array, sheet: Int32Array, w: number, much: number, ground: number, gone: Uint8Array | null = null): void {
+  const h = (sheet.length / w) | 0, across = Math.ceil(w / 4) + 1, page = ground & 0xffffff, [gr, gg, gb] = [page & 255, (page >>> 8) & 255, page >>> 16];
+  const part = Math.round(much * 256), rest = 256 - part;
+  if (gone !== null) gone.fill(0);
+  if (COLS.a.length !== w + 3) Object.assign(COLS, { a: new Int32Array(w + 3), b: new Int32Array(w + 3) });
+  const { a, b } = COLS;
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w, up = y === 0 ? row : row - w, down = y === h - 1 ? row : row + w;
+    // (Each column's three cells first, two sums in a number: red and blue; green, how many hide, how many redden. Then the three columns go along the row. Taken anew at every cell it was ten times as long.)
+    let any = 0;
+    for (let x = 0; x < w; x += 1) {
+      const p = sheet[up + x], q = sheet[row + x], r = sheet[down + x];
+      if ((p | q | r) === 0) { a[x + 1] = 0; b[x + 1] = 0; continue; }
+      any = 1;
+      a[x + 1] = (p & 0xff00ff) + (q & 0xff00ff) + (r & 0xff00ff);
+      b[x + 1] = ((p >>> 8) & 0x100ff) + ((q >>> 8) & 0x100ff) + ((r >>> 8) & 0x100ff) + (((p & MARKS) === REDS ? 1 : 0) + ((q & MARKS) === REDS ? 1 : 0) + ((r & MARKS) === REDS ? 1 : 0)) * 0x1000000;
+    }
+    if (any === 0) continue;
+    [a[0], b[0], a[w + 1], b[w + 1]] = [a[1], b[1], a[w], b[w]];
+    let sa = a[0] + a[1], sb = b[0] + b[1];
+    for (let x = 0; x < w; x += 1) {
+      sa += a[x + 2];
+      sb += b[x + 2];
+      if ((sa | sb) !== 0) {
+        const at = row + x, seen = picture[at], was = (seen === 0 ? page : seen) & 0xffffff, reds = sb >>> 24, open = 2304 - ((sb >>> 16) & 255) * 256;
+        let r = ((was & 255) * (open - reds * 23) + (sa & 0xffff) * 256) * NINTH;
+        let g = (((was >>> 8) & 255) * (open - reds * 74) + (sb & 0xffff) * 256) * NINTH;
+        let c = ((was >>> 16) * (open - reds * 110) + (sa >>> 16) * 256) * NINTH;
+        const mine = sheet[at];
+        if (gone !== null && (mine & VEIL) !== 0) gone[(y >> 2) * across + (x >> 2)] += 1;
+        if (part < 256) {
+          ONE[0] = seen;
+          ONE_SHEET[0] = mine;
+          putSheet(ONE, ONE_SHEET);
+          const dot = ONE[0] === 0 ? page : ONE[0];
+          r = ((dot & 255) * rest + Math.min(255, r) * part) / 256;
+          g = (((dot >>> 8) & 255) * rest + Math.min(255, g) * part) / 256;
+          c = (((dot >>> 16) & 255) * rest + Math.min(255, c) * part) / 256;
+        }
+        // (Never darker than the page is where nothing stands.)
+        const [ri, gi, bi] = [(r + 0.5) | 0, (g + 0.5) | 0, (c + 0.5) | 0];
+        const ink = (ri < gr ? gr : ri > 255 ? 255 : ri) | ((gi < gg ? gg : gi > 255 ? 255 : gi) << 8) | ((bi < gb ? gb : bi > 255 ? 255 : bi) << 16);
+        picture[at] = ink === page ? 0 : ink | 0xff000000;
+      }
+      sa -= a[x];
+      sb -= b[x];
+    }
+  }
+}
+const COLS = { a: new Int32Array(0), b: new Int32Array(0) }, NINTH = 1 / 2304, ONE = new Uint32Array(1), ONE_SHEET = new Int32Array(1);
+/**
  * The sheet over the picture: dust hides what is behind it, in dots; light shows on the empty sky and over what is fainter than it. `gone`: told, for a picture `w` wide, how many cells of each four by four
  * hide (one over at the end of each row), for the even light laid behind the clouds after them (`system-dust.ts` layFaint).
  */
