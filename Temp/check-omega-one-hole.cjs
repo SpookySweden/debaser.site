@@ -16,7 +16,7 @@
  *   HEAT: the nearer the inner edge the hotter, from deep red to nearly white; dull where little falls in; the far part in the galaxy's own colour;
  *   SHORT WAY: the stars settled in a ring are worked out by a shorter way: the same dots, to the last bit, on the map and in the ending;
  *   KERNELS: the stars and THE DRAWING OUT's dust by the small kernels, and by the plain way: the same pictures, cell for cell;
- *   DIFFER: rings differ by what fell in lately for the hole's weight: one that has just taken much is wide and nearly white, a hungry one thin and dull red;
+ *   DIFFER: rings differ by what fell in lately for the hole's weight: one that has just taken much is nearly white, a hungry one dull red, but as full (15:29Z and 16:02Z, 25 December: darker, not a wire);
  *   TAKES OVER: near by a galaxy gives way to its own stars over half a second, some at each picture, never all at once.
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole.cjs
  */
@@ -559,7 +559,7 @@ claim('DIFFER: no two rings alike that feed differently', () => {
   const [fed, hungry, late] = [ring(4, 0.05, 0.004), ring(200, 0.05, 0.004), ring(4, 0.11, 0.06)];
   [kept.at[0], kept.who[0], kept.beam[0], cycle.holes[0].mass0, cycle.holes[0].born, cycle.takes[0]] = was;
   const say = (v) => `${v.n} dots, as bright as ${v.light.toFixed(0)}, ${v.out.toFixed(2)} discs out in the middle`;
-  assert.ok(fed.light > hungry.light * 1.3 && fed.out > hungry.out * 1.1 && fed.n > hungry.n * 1.2 && hungry.n > 20 && late.out < fed.out * 0.9 && late.n < fed.n, `fed ${say(fed)}; heavy ${say(hungry)}; long ago ${say(late)}`);
+  assert.ok(fed.light > hungry.light * 1.3 && fed.out > hungry.out * 1.02 && hungry.n > fed.n * 0.8 && hungry.n > 20 && late.out < fed.out * 0.9 && late.n < fed.n, `fed ${say(fed)}; heavy ${say(hungry)}; long ago ${say(late)}`);
   return `fed ${say(fed)}; as much into a heavy one ${say(hungry)}; long ago ${say(late)}`;
 });
 

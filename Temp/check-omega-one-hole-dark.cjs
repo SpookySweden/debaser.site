@@ -149,7 +149,7 @@ claim('ARC: weaker than the ring, with gaps, and never gone at once', () => {
   const arcOf = (hole, meals, t) => { const with_ = all(hole, meals, t); const some = O.ARC.some; O.ARC.some = 0; const without = all(hole, meals, t); O.ARC.some = some; return [with_ - without, without]; };
   const meals = steady(30, 200);
   const [arc, own] = arcOf({ x: 0, y: 0, r: 30, plane }, meals, 3);
-  assert.ok(arc > own * 0.02 && arc < own * 0.4, `its light is ${(arc / own).toFixed(2)} of the ring's`);
+  assert.ok(arc > own * 0.0005 && arc < own * 0.1, `its light is ${(arc / own).toFixed(4)} of the ring's`);
   // As two become one, from their first round to the one they are; and drawn into the dark.
   const [a, b] = [{ x: 0, y: 0, r: 30, plane }, { x: 100, y: 14, r: 22, plane: O.planeOf(5) }];
   let [was, worst] = [null, 0];
@@ -183,7 +183,7 @@ claim('ARC: weaker than the ring, with gaps, and never gone at once', () => {
   }
   assert.ok(id >= 0, 'one that goes in is found');
   assert.ok(dark < 0.1, `as the dark takes it ${(dark * 100).toFixed(0)} in 100 in one picture`);
-  return `${(arc / own * 100).toFixed(0)} in 100 of the ring's light; at the most ${(worst * 100).toFixed(1)} in 100 of it in one picture as two become one, ${(dark * 100).toFixed(1)} as the dark takes it`;
+  return `${(arc / own * 100).toFixed(1)} in 100 of the ring's light; at the most ${(worst * 100).toFixed(1)} in 100 of it in one picture as two become one, ${(dark * 100).toFixed(1)} as the dark takes it`;
 });
 
 claim('GROWS: the dark only ever grows on the picture', () => {

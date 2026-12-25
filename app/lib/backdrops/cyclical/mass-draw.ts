@@ -440,6 +440,16 @@ function byStep(): Uint32Array {
   keys.sort();
   return Uint32Array.from(keys, (key) => key % 2097152);
 }
+/**
+ * Once it reddens a galaxy comes loose, and a few stray from their place across the fall, most of them hardly at all: so many cells at the most (in the whole view, nearer by). They are back by the time only a pale dot is left, which is its own place.
+ * Without it the band has a ruled edge wherever a hole has long ago emptied its own part of the map beside it.
+ */
+const STRAYS = { whole: 13, near: 22 };
+function straysOf(i: number, s: number, big: boolean): number {
+  const v = 2 * luck(i, 43) - 1;
+  const v2 = v * v;
+  return v * v2 * v2 * (big ? STRAYS.near : STRAYS.whole) * soft((s - BAND_OUT.red + 0.08) / 0.16) * (1 - soft((s - BAND_OUT.was + 0.14) / 0.12));
+}
 /** The band: each galaxy as far through it as it is, those farthest from the edge first. */
 function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, nx0: number, nw: number): void {
   const per = cycle.matter.n / (H * now.s * now.s);
@@ -447,7 +457,8 @@ function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState
   const { long: L, red: R, light: D, form: F, was: P } = BAND_OUT;
   const big = zoom > 1.7;
   for (const n of order) {
-    const [x, y, s, i] = [bandX[n], bandY[n], bandS[n], bandI[n]];
+    const [x, s, i] = [bandX[n], bandS[n], bandI[n]];
+    const y = bandY[n] + straysOf(i, s, big);
     const [a, b] = [Math.floor(x), Math.floor(y)];
     if (s >= P && soft((s - P) / 0.07) >= 0.5) {
       // What it was is gone: one pale dot, all alike, at its own place.

@@ -384,7 +384,7 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
  * How many of a galaxy's stars go in to be seen (`least`, `most`; where more than `crowd` have gone into one hole not long ago, fewer each, down to `crowded`: together they are as much to see).
  * How many a full ring has room for: `roomIn`; and how many galaxies make it half full (`few`).
  */
-const STARS = { least: 6, crowded: 1.6, crowd: 160, most: 1000, few: 36 };
+const STARS = { least: 6, crowded: 1.6, crowd: 160, most: 1000, few: 16 };
 /**
  * How a hole feeds, by one law: what fell in lately (`lately`, of a cycle; each meal comes on and dies away little by little, `on`), against its own weight, `full` galaxies for each
  * of it as hot as it gets. A great hole needs far more to glow as a small one does. (Heat goes by the power of three quarters of that.)
@@ -437,7 +437,8 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
   // (Room by the cells it covers on the picture: the flatter it is seen, the fewer; and a thin ring has less than a wide one.)
   const feast = feastOf(cycle, meals, body, f, flat !== null);
   const share = shareAt(hole.r);
-  const stay = ((0.65 + 0.35 * feast) * roomIn(hole.r, hole.plane)) / (taken + STARS.few);
+  // (As many whether it is hungry or fed: a hungry one is darker, not thinner.)
+  const stay = roomIn(hole.r, hole.plane) / (taken + STARS.few);
   const each = STARS.crowded + (STARS.least - STARS.crowded) * Math.min(1, STARS.crowd / Math.max(1, taken));
   for (let n = 0; n < body.holes.length; n += 1) {
     const k = body.holes[n];

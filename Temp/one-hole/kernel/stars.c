@@ -178,7 +178,7 @@ PUT("stars") int stars(int n, int off) {
         const F other = (beta - deep) / 2;
         if (e == 0 && own >= 1 && other < -clear) {
           const F v = (F)from[4] * 97, lot = v - __builtin_floor(v);
-          under = lot < some ? faint * soft((-other - clear) * 12) : 0;
+          under = !body && lot < some ? faint * soft((-other - clear) * 12) : 0;
           ux = (x * other) / beta; uy = (y * other) / beta;
         }
         const F far = (beta + deep) / 2 / beta;
@@ -189,15 +189,17 @@ PUT("stars") int stars(int n, int off) {
       const int here = !(wide > 0 && (X < 0 || Y < 0 || X >= wide || Y >= high));
       if (!here && !(under > 0)) continue;
       const F toward = -(-s * (c0 * faz + s0 * fbz) + c * (c0 * fbz - s0 * faz));
+      const F side = 0.5 - 0.5 * toward;
       light *= least2(1, many - q);
       const F glows = hot > 0 ? hot * glow * (1.08 - 0.2 * toward) : 0;
       light *= 1 + on * on * on * ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
       if (!(light > 0.03)) continue;
 #define LAID(px, py, pl) { ox[out] = px; oy[out] = py; oz[out] = (float)z; ol[out] = pl; oh[out] = glows; op[out] = hot; om[out] = m; oq[out] = q; ok[out] = l1 < 0.22 ? 0 : l3 < 0.55 ? 1 : 2; out += 1; }
       if (here) LAID(X, Y, light)
+      const F lit = light;
       if (under > 0) {
         const F UX = x0 + ux * r, UY = y0 + uy * r;
-        if (!(wide > 0 && (UX < 0 || UY < 0 || UX >= wide || UY >= high))) LAID(UX, UY, light * under)
+        if (!(wide > 0 && (UX < 0 || UY < 0 || UX >= wide || UY >= high))) LAID(UX, UY, lit * under * side * side)
       }
       }
     }
