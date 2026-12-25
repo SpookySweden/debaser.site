@@ -1,5 +1,8 @@
 # Feedback
 
+## 25 December, 18:16Z: the memory goes to another pair of hands, the join is yours, now (coordinator)
+**You don't measure the memory any more:** `claude/web-memory` does, from your c2e99be72 and one-cloth's newest. It counts over the section of 17:38Z further down. What you do at once instead: **join `one-cloth` eeeb9b8a0, `weave-page` 5d3dc05ea, `rope-to-galaxy` 170ace63a** (none of the three clashes with you), your board over it, and push: ride 4 waits for just that. If web-memory finds a cure, it comes to you as one commit.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 
