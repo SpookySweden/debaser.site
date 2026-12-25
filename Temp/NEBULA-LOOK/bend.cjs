@@ -8,6 +8,8 @@ const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map(
 fs.mkdirSync(out, { recursive: true });
 const L = loader(path.join(__dirname, '..', '..')), T = L.of('starfieldplus/nebula/kept.ts'), HP = L.of('starfieldplus/nebula/helper.ts'), E = L.of('engine.ts'), LY = L.of('seeing/layers.ts');
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel(120 + ((n * 97) % 136), 60 + ((n * 57) % 196), 60 + ((n * 151) % 196))])), inks = { eye: LY.eyeOf('natural', palette), ground: E.pixel(3, 7, 5), expose: 1 };
+// (`aside=a,b within=a,b`: how far it may be bent, `kept.ts` BENDS; `bends=no`: as far as it is asked to, as it was.)
+if (T.BENDS !== undefined) { if (opt.aside) T.BENDS.aside = opt.aside.split(',').map(Number); if (opt.within) T.BENDS.within = opt.within.split(',').map(Number); if (opt.bends === 'no') Object.assign(T.BENDS, { aside: [1e9, 2e9], within: [1e9, 2e9] }); }
 let said = null, id = 0; const helper = HP.makeHelper((m) => { if (m.type === 'looked' || m.tiles !== undefined) said = m; }, () => 0);
 /** The tiles of a look from `at` (the cloud's own sizes, from its middle). */
 const look = (block, at, frames) => { said = null; helper.take({ type: 'look', id: (id += 1), parts: [{ block, age: 0.4, on: [true], x: at[0], y: at[1], z: at[2], size: 1 }], frames, inks, long: 1 }); for (let k = 0; k < 1e6 && said === null; k += 1) helper.goOn(); if (said === null) throw new Error('no answer'); return said.tiles; };
