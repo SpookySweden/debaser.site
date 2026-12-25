@@ -15,6 +15,7 @@ import { RULES, type HourWorld } from './land-for-all';
 import type { OmegaState } from './cyclical/dive';
 import type { TerrainCamera } from './starfieldplus/terrain/camera';
 import { SHOWN } from './starfieldplus/terrain/land-at';
+import { layClouds } from './land-for-all-clouds';
 import { liesAt } from './land-for-all-door';
 import type { World } from './starfieldplus/terrain/planet';
 import type { GlobeView } from './starfieldplus/terrain/globe';
@@ -255,6 +256,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       const to = share >= 1 ? pixels : (beside !== null && beside.cells.length === pixels.length ? beside.cells : new Uint32Array(pixels.length)); if (to !== pixels) to.set(pixels);
       const laid = can && view.camera === undefined && (!ready || r > AFAR.from) && cardBall(d, look, r, ready ? to : null, w, h); if (dead) return false;
       if (!laid) drawAfar(to, w, h, sheet, look, d);
+      if (view.camera === undefined) layClouds(world, view, d, r, to, w, h); // (today's own, in both, so none of them goes with the old ball)
       stands.set(world, { stood: view, point: null }); SEEN.pictures += 1;
       if (view.camera !== undefined) this.takes(world, view, w, h);
       if (to === pixels) return true;
