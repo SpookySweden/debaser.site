@@ -8,6 +8,7 @@ import type { RingAsked, RingMade } from './ring-hand';
 import type { RowsAsked, RowsMade } from './rows-hand';
 import type { Skin } from './skin';
 import { streets } from './streets';
+import { HEARD } from '../zoomfx';
 import { DEEP } from './way';
 
 /** Where a thread is started from (`ring-boot.ts` fills it in; a check or a film puts its own there). */
@@ -94,7 +95,7 @@ export function tendRing(s: NearSight, v: InView): void {
   }
   const { now } = v;
   going(s, v, now);
-  for (const job of arrived.splice(0)) LAG[job.depth] += (now - job.asked - LAG[job.depth]) * 0.2;
+  for (const job of arrived.splice(0)) if (job.depth < LAG.length) LAG[job.depth] += (now - job.asked - LAG[job.depth]) * 0.2;
   [RING.lag] = LAG;
   if (shown !== null && (shown.ring.of !== s.skin || shown.light.focal !== s.focal)) { shown = null; forget(); last = null; }
   // (Left long ago, or by a leap: it says nothing of this place.)
@@ -102,14 +103,15 @@ export function tendRing(s: NearSight, v: InView): void {
   // Of those that are here the one seen from nearest to this very place and moment; what was asked for before it goes.
   let best = shown, least = Infinity;
   for (const job of shown === null ? here : [shown, ...here]) { const off = goneBy(s, s.height, s.x, s.y, job.ring.height, job.ring.x, job.ring.y) + Math.abs(job.at - now) * 0.2; if (off <= least) [best, least] = [job, off]; }
-  if (best !== null && best !== shown) { const { asked } = best; here = here.filter((job) => job !== best && (job.asked > asked || give(job))); show(best); }
+  if (best !== null && best !== shown) { const before = best.ids[0]; here = here.filter((job) => job !== best && (job.ids[0] > before || give(job))); show(best); }
   RING.late = shown === null ? 0 : now - shown.at; RING.fine = shown?.fine ?? 1;
   const two = helpers();
   if (two === null) return onPage(s, v, now);
   own = null;
   // (The hand has turned the wheel, and what is on its way is for another place: a quick one after it.)
   const off = last === null ? 0 : goneBy(s, last.ring.height, last.ring.x, last.ring.y, v.later?.(Math.max(0, last.at - now)) ?? s.height, last.ring.x, last.ring.y);
-  if (jobs.length < (off > 4 ? 3 : 2)) ask(two, s, v, now, off > 4);
+  // (While much goes by, one for every picture to come, as far ahead as the wheel is known.)
+  for (let n = 0; n < 2 && jobs.length < 4; n += 1) if (!ask(two, s, v, now, off > 4)) break;
 }
 const give = (job: Job): boolean => { for (const room of job.rooms) if (spare.length < 8) spare.push(room); return false; };
 /** Lets go of all that is asked for and not yet shown. */
@@ -124,6 +126,8 @@ function fitting(bytes: number): ArrayBuffer | null {
 type Helper = { worker: Worker; world: number };
 let team: Helper[] = [], fetching = false, failed = 0, idle: ReturnType<typeof setTimeout> | null = null;
 const IDLE_MS = 60_000;
+/** How far ahead rings are asked for at most (steps: a little farther than the wheel is known, `HEARD`), and how much of a picture's time a ring may take of each thread. */
+const KNOWN = HEARD + 3, KEEPS_UP = 0.8;
 /** How long a ring takes to come (steps), as the first asked for and as the second in line; and how long a cell of it does (nanoseconds, of one helper). */
 const LAG = [3, 4], COSTS = { cell: 160 };
 const worlds = new WeakMap<Skin, number>();
@@ -183,14 +187,20 @@ function tell(helper: Helper, skin: Skin): void {
   helper.world = worldOf(skin);
   helper.worker.postMessage({ world: helper.world, air: skin.air, curls: skin.curls, whole: skin.levels[0].cells, streets: streets() });
 }
-function ask(two: Helper[], s: NearSight, v: InView, now: number, hurry: boolean): void {
-  const depth = Math.min(1, jobs.length), picture = WENT.steps, lag = Math.max(1, Math.round(LAG[depth] / picture)) * picture;
+function ask(two: Helper[], s: NearSight, v: InView, now: number, hurry: boolean): boolean {
+  const depth = jobs.length, picture = WENT.steps, soon = Math.max(1, Math.round(LAG[Math.min(1, depth)] / picture)) * picture;
+  // (In turn: the picture after the one asked for last, unless that is too soon to be made.)
+  let lag = hurry || last === null || last.at === -Infinity ? soon : Math.max(soon, Math.min(last.at - now + picture, KNOWN));
+  // (It hangs still yet, but the wheel has been turned: the first moment of those known that is another place than the last ring's.)
+  if (!hurry) while (lag + picture <= KNOWN && !wanted(planned(s, v, now, lag, 1), last, s)) lag += picture;
   // While much goes by, a ring a picture, and as fine as that allows; else as fine as the picture is.
   let job = planned(s, v, now, lag, 1);
   const by = v.later === undefined ? 0 : goneBy(s, job.ring.height, job.ring.x, job.ring.y, v.later(lag + picture), job.ring.x + WENT.dx * picture, job.ring.y + WENT.dy * picture);
-  const costs = (job.ring.cols * (job.ring.r1 - job.ring.r0) * COSTS.cell) / 2e6, may = hurry ? 1 : by > 3 ? (picture * 1000) / 60 : 90;
+  const costs = (job.ring.cols * (job.ring.r1 - job.ring.r0) * COSTS.cell) / 2e6, may = hurry ? 1 : by > 3 ? (picture * 1000 * KEEPS_UP) / 60 : 90;
+  // (Two at once, or more than two on their way, only while each picture needs its own.)
+  if (by <= 3 && !hurry && jobs.length >= 2) return false;
   if (costs > may) job = planned(s, v, now, lag, Math.max(0.5, Math.floor(Math.sqrt(may / costs) * 8) / 8));
-  if (!wanted(job, last, s)) return;
+  if (!wanted(job, last, s)) return false;
   const { ring } = job, { skin, ...sight } = sightOf(job), rows = ring.r1 - ring.r0;
   job.depth = depth;
   for (const [n, helper] of two.entries()) {
@@ -201,6 +211,7 @@ function ask(two: Helper[], s: NearSight, v: InView, now: number, hurry: boolean
   }
   jobs.push(job); last = job;
   rest();
+  return true;
 }
 function came(n: number, made: RingMade): void {
   const job = jobs.find((one) => one.ids[n] === made.id);

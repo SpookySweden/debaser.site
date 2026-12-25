@@ -39,7 +39,7 @@ const SETS_OFF = 0.006;
 const GLIDES = 0.029;
 export const softly = (step: number, last: number): number => (step > 0 ? Math.min(step, Math.max(0, last) + SETS_OFF, GLIDES) : Math.max(step, Math.min(0, last) - SETS_OFF, -GLIDES));
 /** How many steps (sixtieths of a second) after the wheel the view sets off there: as long as it takes to work out what is near for the new place. Without it the first pictures of every roll were torn. */
-export const HEARD = 5;
+export const HEARD = 6;
 /** Where the zoom drawn will be in `steps` more, near those clouds, the wheel left as it is (`last`: its last step, the logarithm; `heard`: what the wheel said in the last `HEARD` steps, the next to be followed first). */
 export function zoomIn(zoom: number, shown: number, last: number, steps: number, heard: readonly number[] = []): number {
   let at = Math.log(shown), pace = last;
