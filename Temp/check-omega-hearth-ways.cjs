@@ -140,7 +140,7 @@ const test = {
       const me = side(ROOT, { hearth: true, plants }), A = me.L('starfieldplus/ways-ahead.ts').WAYS_AHEAD, D = me.L('starfieldplus/draw-lists.ts'), g = []; A.on = on;
       const S = me.L('seeing/switch.ts'), H = me.L(LIVE); if (on) assert.deepEqual([...H.PRACTISED, 'natural', 'weight'].sort(), S.allWays().map((w) => w.id).sort(), 'a way of seeing is not practised');
       into(me, dotOf(me, 'spiral', 1)); let first = -1;
-      for (let k = 0; k < 420; k += 1) { me.step(); if (on && k > 5) assert.equal(D.drawnBy.is, me.state.galaxy, 'the list a click asks for is another'); me.draw(); if (k % 6 === 0) g.push(hash(me.px)); if (first < 0 && A.done > 0) first = k; }
+      for (let k = 0; k < 420; k += 1) { me.step(); if (on && k > 0) assert.ok(D.drawnBy.is === me.state.galaxy, 'the list a click asks for is another'); me.draw(); if (k % 6 === 0) g.push(hash(me.px)); if (first < 0 && A.done > 0) first = k; }
       const rested = A.pieces; if (on) { assert.ok(first >= 0, `not practised after 420 pictures (${rested} pieces)`); me.act('wheel-out'); let went = 0; for (let k = 0; k < 9; k += 1) { me.step(); went = Math.max(went, A.pieces - rested); me.draw(); } assert.equal(went, 0, 'practised again at once'); } else assert.equal(rested, 0);
       return { g, first, rested };
     };

@@ -38,10 +38,11 @@ if (opt('one') === undefined) {
   if (g.outer.p < 0.75 || me.state.rung !== 'galaxy') throw new Error(`not whole: ${g.outer.p}`);
   let ahead = null; try { ahead = me.L('starfieldplus/ways-ahead.ts').WAYS_AHEAD; } catch { /* a tree without it */ } if (ahead) console.log(`PRACTISED IN THE GALAXY: ${ahead.done} time(s), ${ahead.pieces} pieces`);
   const { Session } = require('node:inspector/promises'), s = new Session(); s.connect(); if (WHY) { await s.post('Profiler.enable'); await s.post('Profiler.setSamplingInterval', { interval: 100 }); await s.post('Profiler.start'); }
+  const clouds = () => me.L('starfieldplus/nebula/live.ts').NEBULAE_SEEN.drawn, had = clouds();
   const first = [], again = new Map(); let was = 'natural';
   for (let round = 0; round < 2; round += 1) for (const way of ROUND) {
     see(way); let most = null; for (let k = 0; k < 70; k += 1) { const p = { ...(await pic()), k }; if (most === null || p.ms > most.ms) most = p; }
-    if (round === 0) first.push({ key: `${kind} ${was} to ${way}`, ...most }); else again.set(`${kind} ${was} to ${way}`, most.ms); was = way;
+    if (round === 0) first.push({ key: `${kind} ${was} to ${way}`, ...most }); else again.set(`${kind} ${was} to ${way}`, most.ms); if (way === 'natural') console.log(`CLOUDS ${kind}, 70 pictures after ${was}: ${clouds()} (${had} before)`); was = way;
   }
   for (const f of first) console.log(`FIRST ${f.key} | ${f.ms.toFixed(1)} | ${again.get(f.key).toFixed(1)}`);
   if (WHY) {
