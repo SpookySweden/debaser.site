@@ -1,6 +1,6 @@
 /*
  * WHERE IT IS DEAR: what each picture of the same way costs the page, today beside new, the middle of several rides picture by picture, by the true stopwatch (`NEBULAE/stopwatch.cjs`). No browser; the helper's work stands outside the watch. Two rides: `roll` (rolled in without a stop, and out again) and `stand` (a turn of the wheel, three seconds of looking, and so on).
- *   node Temp/nebula-near/where.cjs [size=600x323] [rides=8] [names=today,new[,was]] [was=<folder of an older tree>] [ways=roll,stand] [by=6 (how many pictures to a line of the curve)] [curve=1] [parts=1 (new's, thing by thing: the rides are then a little slower)] [save=<file>]
+ *   node Temp/nebula-near/where.cjs [size=600x323] [rides=8] [names=today,new[,was]] [was=<folder of an older tree>] [ways=roll,stand] [by=6 (how many pictures to a line of the curve)] [curve=1] [parts=1 (new's, thing by thing: the rides are then a little slower)] [save=<file>] [clock=told (the clock that hardly moves, as the benches had till 2026-12-25: to see what it made up)]
  */
 const { spawnSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
 const N = 'starfieldplus/nebula/';
@@ -10,7 +10,7 @@ if (opt.one !== undefined) {
   const { ride } = require('./ride.cjs'), took = [], stand = opt.way === 'stand';
   let last = null, was = 99, parts = null, wrapped = false;
   const wrap = (L) => { wrapped = true; for (const [file, name] of THINGS) { let M; try { M = L.of(N + file); } catch { continue; } const own = M[name]; if (typeof own !== 'function') continue; M[name] = (...a) => { const from = process.hrtime.bigint(), out = own(...a); const it = (parts[name] ??= [0, 0]); it[0] += Number(process.hrtime.bigint() - from) / 1e6; it[1] += 1; return out; }; } };
-  ride({ watch_: true, told: '0', thin: 4, ...(stand ? { rest: 3, rests: 3 } : { every: 20 }), stop: 0.2, out: stand ? 0 : 30, size: opt.size, ...(opt.one === 'was' ? { tree: opt.was } : {}), ...(opt.one === 'today' ? {} : { met: 'near,inside', dark: '1' }), clock: (ms, its) => { last = [ms, its, parts]; parts = {}; } }, () => {}, (p) => {
+  ride({ watch_: opt.clock !== 'told', told: '0', thin: 4, ...(stand ? { rest: 3, rests: 3 } : { every: 20 }), stop: 0.2, out: stand ? 0 : 30, size: opt.size, ...(opt.one === 'was' ? { tree: opt.was } : {}), ...(opt.one === 'today' ? {} : { met: 'near,inside', dark: '1' }), clock: (ms, its) => { last = [ms, its, parts]; parts = {}; } }, () => {}, (p) => {
     if (opt.parts === '1' && !wrapped) { parts = {}; wrap(p.L); }
     if (p.it === undefined || last === null) return;
     const off = p.cell(p.it).off / p.it.size, v = p.sky().visit;
@@ -28,7 +28,7 @@ console.log(`${os.cpus()[0].model.trim()}, ${os.cpus().length} threads, node ${p
 for (const size of (opt.size ?? '600x323').split(',')) for (const way of (opt.ways ?? 'roll,stand').split(',')) {
   const all = Object.fromEntries(names.map((n) => [n, []]));
   for (let n = 0; n < rides; n += 1) for (const one of n % 2 === 0 ? names : [...names].reverse()) {
-    const to = path.join(os.tmpdir(), `where-${process.pid}.json`), r = spawnSync(process.execPath, [__filename, `to=${to}`, `one=${one}`, `size=${size}`, `way=${way}`, ...['was', 'parts'].filter((k) => opt[k] !== undefined).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    const to = path.join(os.tmpdir(), `where-${process.pid}.json`), r = spawnSync(process.execPath, [__filename, `to=${to}`, `one=${one}`, `size=${size}`, `way=${way}`, ...['was', 'parts', 'clock'].filter((k) => opt[k] !== undefined).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', maxBuffer: 1 << 28 });
     if (r.status !== 0) throw new Error(r.stderr.slice(0, 2000));
     all[one].push(JSON.parse(fs.readFileSync(to, 'utf8')));
   }
