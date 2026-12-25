@@ -70,7 +70,8 @@ const frame = (keep = true) => {
 for (let k = 0; k < 90; k += 1) frame(false);
 // The very clouds and suns `body.cjs` measures.
 const beside = (c, from, to) => { let best = [Infinity, -1]; g.systems.forEach((s, k) => { const off = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / c.r; if (off > from && off < to && Math.abs(off - (from + to) / 2) < best[0]) best = [Math.abs(off - (from + to) / 2), k]; }); return best[1]; };
-const it = given.filter((c) => c.kind === 'lit' && c.unbent !== true).map((c) => ({ c, out: beside(c, 1.4, 3), in: beside(c, -1, 0.55), heart: Math.hypot(c.x, c.z) / c.r })).filter((q) => q.out >= 0 && q.in >= 0 && q.heart > 2.5).sort((a, b) => b.c.r * (b.c.strength ?? 1) - a.c.r * (a.c.strength ?? 1))[Number(opt.nth ?? 0)];
+// (From outside the galaxy HEARTH's disc stands for the clouds, so `given` is empty there since 2026-12-25; `pick=new` has no need of it.)
+const it = opt.pick === 'new' ? {} : given.filter((c) => c.kind === 'lit' && c.unbent !== true).map((c) => ({ c, out: beside(c, 1.4, 3), in: beside(c, -1, 0.55), heart: Math.hypot(c.x, c.z) / c.r })).filter((q) => q.out >= 0 && q.in >= 0 && q.heart > 2.5).sort((a, b) => b.c.r * (b.c.strength ?? 1) - a.c.r * (a.c.strength ?? 1))[Number(opt.nth ?? 0)];
 // (`pick=new`: one of the NEW clouds, worked out from the galaxy alone, so it is the same star whichever clouds are drawn: the greatest with a sun well inside it, away from the heart.)
 if (opt.pick === 'new') {
   const all = require('../NEBULAE/fly.cjs').clouds(p)(Number(opt.minute ?? 24) / 60).filter((n) => n.kind === (opt.kind ?? 'birth')).map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size, seed: n.seed }));
