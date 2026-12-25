@@ -27,3 +27,6 @@ So: `GROW` is 2 in the shared code, one number for all, unless a later word here
 
 (The page's own coarse web, whole block, three cycles, 250 places by dice each: `Temp/WHOLE/ribbons.cjs`, `claude/think-whole-1224-c49399`. Weighed within a fiftieth of a map: ropes of depths 2 and 3, not finer.) By reckoning alone, 1.5 would give as much matter in great ropes as the flat originals have, nearly the same at depths 3 and 4 (`flat-to-space.cjs`); it counts matter, not breadth. **So: 2, one number at every depth.**
 **Yours:** the bend is now what holds map and web together, inward AND outward: `claude/one-more-roll` takes the same field for the way out. Give it a door of its own (a place and a depth in, a shift out), and say how much cloth is drawn at growth 2; more than a quarter: smooth it wider and say what distance is left.
+
+## 10:42Z: looked at bent.png of 04448479e
+It holds: in three places of four one now arrives in the rope where one came out in the empty before. The fourth is an ordinary place, and that is right. Merge the newest of claude/one-more-roll (finer far lattice), then the film again.

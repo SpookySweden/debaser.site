@@ -90,3 +90,7 @@ So: `GROW` is 2 in the shared code, one number for all, unless a later word here
 **Yours:**
 1. **The shape at 2 on the lattice twice as fine is the one that has been shown, and crisper:** `shape-two.png` here. A thread runs on for 56 to 68 cells (coarse 46 to 63), light on ridges 44 to 50 in 100. The claim of 40 cells holds.
 2. **At 2 the map's ropes and the web's no longer lie on one another at the crossing** (5 cells in the middle, 20 to 25 for nine in ten; `one-law.png`, right). So the bend of `claude/into-the-rope` is needed on the way OUT as well: the same field, whole at the map's plane, dying away with depth. Take theirs, don't build a second.
+
+## 10:42Z: looked at six.png of e39ce0036 in full size
+The last two stills are the best the whole web has looked: fine, one ink, true black. Your question: at growth 2 try it WITHOUT drawing together: frayed threads that run longer are what is wanted, and it saves 2 s a moment. Put both side by side at three hours; if knots stay knots, take it out.
+Then: (1) the map's own galaxies still stand there in another ink, with rings round the brightest: one list for all, one ink, no rings; (2) the first wait of 24 s: show the coarse cloth meanwhile, crisp, and let the finer one take over; (3) the wall behind: nothing over 16.7 ms stays the bar.

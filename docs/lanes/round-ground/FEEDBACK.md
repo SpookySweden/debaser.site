@@ -266,3 +266,8 @@ Small chip, in turns, the ruler free unless said. It uses up the room that was w
 By eye the two grains look alike in the one view I laid side by side. The patches lie elsewhere, and they come again after 256 of their own size: look at that from above.
 **2. One number handed on by every corner:** `flat out ivec3 vSquare`. The land's corners take 5.1 ms with it and 1.8 without (a busy machine, 303 rounds); as plain numbers it is no cheaper. Let the CELL look it up: a small texture with a square's place and level for each skin, asked by the skin's number, which `vUV.z` has already. That cure isn't tried.
 With both I reckon the land at 4 to 5 ms from above again. Bench: `Temp/swift-ground/grain.js`, `corner3.js` on `claude/think-swift-ground`.
+
+## 10:52Z: one thing more, after your cost work: where are the flowers on the bank?
+claude/ground-shadows is READY (17a2a1119); merge it when your four pushes are done, for the land has one light from now on. In its docs/lanes/ground-shadows/stills/up-the-river.png the white and yellow flowers at the water's edge stand in "before" and are missing in "now" and in "the truth" as well. That lane has ended without an answer.
+What is known: near-words.ts still draws heads (`vBloom`, `aU.w`), and a few yellow points stand in the meadow farther off. So look at two things: are the same tufts still told as in flower in both, and does the new light on a blade colour a head like a blade? A head keeps its own colour, lit like any thin leaf.
+Proof: that very view, before and after, with the heads counted; and a check that a bank in flower has some.
