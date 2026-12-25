@@ -139,7 +139,7 @@ const WAYS = 6 * SIDE * SIDE;
  * of every size, and an eye makes out those that are as wide as this from where it is), and how much flatter than wide they lie, as all the disc's gas does; how the sum becomes light. `most`: of the light of its
  * suns too close together to tell apart, so little, and only where they are thickest: the band is points. (Smooth light was a brown smoke before one.)
  */
-const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 38, heart: 170 };
+const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 38, heart: 190 };
 /** So many lines of sight a picture while it is being made. */
 const A_PICTURE = 700;
 /** ...and so many rows of the stirred block. */
@@ -331,8 +331,8 @@ export function skiesOf(band: Band): (readonly [Sky, number])[] {
   const over = band.wait === null ? 0 : smooth(0, 1, band.over);
   return [...(band.now === null ? [] : [[band.now, 1 - over] as const]), ...(over > 0 && band.wait !== null ? [[band.wait, over] as const] : [])];
 }
-/** The band added to the sheet; `old` and `young`: the inks of its cool suns and its hot ones. */
-export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: number, h: number, share: number, old: number, young: number): void {
+/** The band added to the sheet; `old` and `young`: the inks of its cool suns and its hot ones; `heart`: of its crowded middle. */
+export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: number, h: number, share: number, old: number, young: number, heart: number): void {
   if (share <= 0 || sky.eye <= 0) return;
   sheet.any = true;
   let sum = 0, sum2 = 0;
@@ -360,7 +360,13 @@ export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: 
       const hot = (tableYoung[at] * (1 - du) + tableYoung[at + 1] * du) * (1 - dv) + (tableYoung[at + SIDE] * (1 - du) + tableYoung[at + SIDE + 1] * du) * dv;
       // (And where they are so many that no eye tells them apart, in the galaxy's heart, it is one light, and grows with how many: never elsewhere.)
       const crowd = light / sky.eye - 1.1;
-      const full = lightOfBand((light * band.open) / sky.eye), lit = most * full * full + (crowd > 0 ? (LINE.heart * share * (1 - Math.exp(-crowd * 0.7))) / 255 : 0);
+      const full = lightOfBand((light * band.open) / sky.eye), lit = most * full * full;
+      if (crowd > 0) {
+        const one = (LINE.heart * share * (1 - Math.exp(-crowd * 0.55))) / 255;
+        r[n] += one * (heart & 255);
+        g[n] += one * ((heart >>> 8) & 255);
+        b[n] += one * ((heart >>> 16) & 255);
+      }
       r[n] += lit * (or + (yr - or) * hot);
       g[n] += lit * (og + (yg - og) * hot);
       b[n] += lit * (ob + (yb - ob) * hot);
