@@ -501,7 +501,7 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
     if (u >= 1) return null;
     const x = ex + middle * r;
     // (Where it went in, it stays: it goes no farther along the edge.)
-    const y = since >= 0 ? bodyAt(cycle, body, WIDTH.turn + massDate(X), true).y * s + down : place.y;
+    const y = since >= 0 ? bodyAt(cycle, body, WIDTH.turn + massDate(X), true, null, true).y * s + down : place.y;
     const near = soft((2.6 - middle) / 1.6);
     darks.push({ x, y, r, k: body.lead, near, u, meal: 0 });
     const drawn = soft((DRAWS - middle) / (DRAWS - 1.4));
@@ -534,7 +534,7 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
     const X = farOf(cycle, body, f);
     const when = massDate(X);
     if (t < when || t - when > 3 * minute) continue;
-    const { y: across, mass, grown } = bodyAt(cycle, body, WIDTH.turn + when, true);
+    const { y: across, mass, grown } = bodyAt(cycle, body, WIDTH.turn + when, true, null, true);
     const y = across * s + down;
     const r = ask.disc(mass, grown);
     // (Since the last of it went in.)

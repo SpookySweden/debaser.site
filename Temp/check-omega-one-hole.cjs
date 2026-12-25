@@ -14,6 +14,8 @@
  *   CIRCLE: whatever stands behind a hole, a thread, a galaxy with a shape or a crowd, no light goes evenly round it on more than three quarters of its way,
  *           and bent dust is no thicker than it was;
  *   HEAT: the nearer the inner edge the hotter, from deep red to nearly white; dull where little falls in; the far part in the galaxy's own colour;
+ *   SHORT WAY: the stars settled in a ring are worked out by a shorter way: the same dots, to the last bit, on the map and in the ending;
+ *   DIFFER: rings differ by what fell in lately for the hole's weight: one that has just taken much is wide and nearly white, a hungry one thin and dull red;
  *   TAKES OVER: near by a galaxy gives way to its own stars over half a second, some at each picture, never all at once.
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole.cjs
  */
@@ -35,8 +37,11 @@ const PLANTS = {
   'a small ring on its disc': ['one-hole.ts', '1 + 2.4 / Math.max(1, r)', '1', /TURNS/],
   'a full ring for all': ['one-hole-map.ts', '/ (taken + STARS.few)', '/ Math.max(1, taken)', /FED/],
   'one side only': ['one-hole.ts', 'if (bright < 0.05) continue;', 'continue;', /BEHIND/],
-  'light made out of nothing': ['one-hole.ts', 'let there = part >= 1 ||', 'let there = part > 0 ||', /CIRCLE/],
-  'as hot everywhere': ['one-hole.ts', 'hot = c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - RING.inner))', 'hot = c01(0.9)', /HEAT/],
+  'light made out of nothing': ['one-hole.ts', 'if (part < 1 && luck(x, y, 71) >= part) return NOTHING;', '', /CIRCLE/],
+  'as hot everywhere': ['one-hole.ts', 'const hot = c01((outer - near) / (outer - RING.inner))', 'const hot = c01(0.9)', /HEAT/],
+  'the short way goes wrong': ['one-hole.ts', 'const rho0 = RING.ring + from[at + 5];\n    const p0', 'const rho0 = RING.ring + from[at + 5] * 0.999;\n    const p0', /SHORT WAY/],
+  'all rings alike': ['one-hole-map.ts', 'return v * Math.sqrt(v);', 'return 0.7;', /DIFFER/],
+  'an even arc': ['one-hole.ts', 'if (steps > 6 && luck(k, steps, Math.floor(hole.r * 4) + 83) < end * 0.7) continue;', '', /BEHIND/],
   'all its stars at once': ['one-hole-map.ts', 'Math.min(1, (since * seconds) / TAKES)', '1', /TAKES OVER/],
   'they stand still': ['one-hole.ts', 'let far = start * x8 * x8;', 'let far = start;', /MEETS/],
 };
@@ -394,6 +399,18 @@ claim('BEHIND: two short arcs, then one dot again', () => {
   for (const [x, y] of right) assert.ok(Math.hypot(x, y) > 20, 'none on the disc');
   const wide = (list) => Math.max(...list.map(([x, y]) => Math.abs(Math.atan2(y, Math.abs(x)))));
   assert.ok(wide(near) < 0.8 && wide(other) < 0.8, 'short ones');
+  // Never an even line: it has gaps, and is fainter towards its ends.
+  let [holes, arcs, faint] = [0, 0, 0];
+  for (let x = 2; x <= 9; x += 0.5) {
+    const one = seen(x).filter(([px]) => px > 0);
+    const way = one.map(([px, py]) => Math.atan2(py, px)).sort((p, q) => p - q);
+    if (way.length < 6) continue;
+    const steps = way.slice(1).map((v, k) => v - way[k]);
+    arcs += 1;
+    holes += Number(Math.max(...steps) > 1.8 * Math.min(...steps));
+    faint += Number(Math.min(...one.map(([, , v]) => v)) < 0.75);
+  }
+  assert.ok(arcs >= 4 && holes >= arcs * 0.33 && faint === arcs, `an even line: ${holes} of ${arcs} with gaps, ${faint} fainter at the ends`);
   const beside = seen(100).filter(([, , a]) => a > 0.1);
   assert.equal(beside.length, 1, `beside it: ${beside.length} cells`);
   const far = seen(400);
@@ -454,6 +471,62 @@ claim('HEAT: hotter towards the inner edge, and where much falls in', () => {
   assert.ok(dull[1] < middle[1] - 25, `dull where little falls: ${dull} against ${middle}`);
   assert.ok(outer[2] > outer[0], `far out its own blue: ${outer}`);
   return `inner edge ${inner}, middle ${middle}, where little falls ${dull}, far out ${outer}`;
+});
+
+claim('SHORT WAY: the same dots', () => {
+  let n = 0;
+  for (const [mass, m] of [[false, 33], [true, 46], [true, 49]]) {
+    const one = site(true, mass);
+    const [o, map] = ['one-hole', 'one-hole-map'].map((f) => one.lib(`cyclical/${f}.ts`));
+    const it = sky(one, m, { whole: mass });
+    const all = (short) => {
+      o.SHORT.on = short;
+      const out = [];
+      for (const s of map.LAST.shown) {
+        o.DOTS.n = 0;
+        for (const ring of s.rings) map.ringOf(it.state.cosmos.cycle, map.LAST.ask, ring);
+        for (const list of ['x', 'y', 'z', 'light', 'ink']) out.push(...o.DOTS[list].subarray(0, o.DOTS.n));
+      }
+      return out;
+    };
+    const [a, b] = [all(true), all(false)];
+    assert.equal(a.length, b.length, `${m}: as many dots`);
+    assert.ok(a.every((v, k) => Object.is(v, b[k])), `${m}: every one alike`);
+    n += a.length;
+  }
+  return `${n} numbers alike`;
+});
+
+claim('DIFFER: no two rings alike that feed differently', () => {
+  const cycle = R.makeCycle(0, N, { detail: 'high' });
+  const kept = M.mealsOf(cycle);
+  let f = 0.55;
+  const was = [kept.at[0], kept.who[0], kept.beam[0], cycle.holes[0].mass0, cycle.holes[0].born, cycle.takes[0]];
+  // (The same 300 galaxies: lately into a light hole, lately into a heavy one, long ago into the light one.)
+  const ring = (mass, from, to) => {
+    // (Another moment each time: the holes of one are worked out once.)
+    f += 0.001;
+    kept.at[0] = Float32Array.from({ length: 300 }, (_, q) => f - from + ((from - to) * (q + 0.5)) / 300);
+    kept.who[0] = Int32Array.from({ length: 300 }, (_, q) => q);
+    kept.beam[0] = new Float32Array(300);
+    for (let q = 0; q < 300; q += 1) [cycle.swallow[q], kept.from[q * 2], kept.from[q * 2 + 1]] = [kept.at[0][q], 0.05 * O.cosTurn(q * 0.37), 0.05 * O.sinTurn(q * 0.37)];
+    [cycle.holes[0].mass0, cycle.holes[0].born, cycle.takes[0]] = [mass, 0, []];
+    O.DOTS.n = 0;
+    const flatOn = { ax: 1, ay: 0, az: 0, bx: 0, by: 1, bz: 0 };
+    M.ringOf(cycle, { w: 2000, h: 2000, f, minutes: 10, ground: 0, s: W, flat: null, cell: (x, y) => ({ x: x * W, y: y * W }), disc: () => 12, grown: null, ink: () => 0xff804040, size: () => 0.6, one: () => false, ws: 0, hs: 0 }, { hole: { x: 1000, y: 1000, r: 12, plane: flatOn }, body: { id: 0, holes: [0], sx: [0], sy: [0], lead: 0, plane: flatOn, from: 0, to: Infinity } });
+    let [out, light, n] = [0, 0, 0];
+    for (let k = 0; k < O.DOTS.n; k += 1) {
+      const far = Math.hypot(O.DOTS.x[k] - 1000, O.DOTS.y[k] - 1000) / 12 / O.roomAt(12);
+      if (far > 4) continue;
+      [out, light, n] = [out + far, light + luma(O.DOTS.ink[k]), n + 1];
+    }
+    return { out: out / n, light: light / n, n };
+  };
+  const [fed, hungry, late] = [ring(4, 0.05, 0.004), ring(200, 0.05, 0.004), ring(4, 0.11, 0.06)];
+  [kept.at[0], kept.who[0], kept.beam[0], cycle.holes[0].mass0, cycle.holes[0].born, cycle.takes[0]] = was;
+  const say = (v) => `${v.n} dots, as bright as ${v.light.toFixed(0)}, ${v.out.toFixed(2)} discs out in the middle`;
+  assert.ok(fed.light > hungry.light * 1.3 && fed.out > hungry.out * 1.1 && fed.n > hungry.n * 1.2 && hungry.n > 20 && late.out < fed.out * 0.9 && late.n < fed.n, `fed ${say(fed)}; heavy ${say(hungry)}; long ago ${say(late)}`);
+  return `fed ${say(fed)}; as much into a heavy one ${say(hungry)}; long ago ${say(late)}`;
 });
 
 claim('TAKES OVER: near by, star by star', () => {

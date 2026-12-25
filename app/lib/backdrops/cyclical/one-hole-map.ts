@@ -48,27 +48,38 @@ const massOf = (cycle: Cycle, k: number, f: number, flat: boolean): number => (f
 const nearBy = (d: number, span: number): number => d - span * Math.round(d / span);
 
 /** Every hole at one moment, worked out once for all who ask: its place (never folded), its weight, how much of its heart is grown. */
-const NOW = { cycle: null as Cycle | null, f: -1, flat: false, side: 1, x: new Float64Array(0), y: new Float64Array(0), mass: new Float64Array(0), share: new Float64Array(0) };
-function holesAt(cycle: Cycle & HolePlaces, f: number, flat: boolean): typeof NOW {
+const momentOf = () => ({ cycle: null as Cycle | null, f: -1, flat: false, side: 1, x: new Float64Array(0), y: new Float64Array(0), mass: new Float64Array(0), share: new Float64Array(0) });
+type Moment = ReturnType<typeof momentOf>;
+const NOW = momentOf();
+/** Another moment than the picture's, asked of a few holes only: just those are worked out, and the picture's are kept. */
+const ASIDE = momentOf();
+function holesAside(cycle: Cycle & HolePlaces, f: number, flat: boolean, only: readonly number[]): Moment {
   if (NOW.cycle === cycle && NOW.f === f && NOW.flat === flat) return NOW;
+  fillIn(ASIDE, cycle, f, flat, only);
+  return ASIDE;
+}
+function fillIn(at: Moment, cycle: Cycle & HolePlaces, f: number, flat: boolean, only: readonly number[] | null): void {
   const n = cycle.holes.length;
-  if (NOW.x.length !== n) Object.assign(NOW, { x: new Float64Array(n), y: new Float64Array(n), mass: new Float64Array(n), share: new Float64Array(n) });
-  Object.assign(NOW, { cycle, f, flat, side: massSide(cycle) });
+  if (at.x.length !== n) Object.assign(at, { x: new Float64Array(n), y: new Float64Array(n), mass: new Float64Array(n), share: new Float64Array(n) });
+  Object.assign(at, { cycle, f, flat, side: massSide(cycle) });
   const g = growthAt(f);
-  for (let k = 0; k < n; k += 1) {
-    NOW.x[k] = cycle.hx[k * 2] + g * cycle.hx[k * 2 + 1];
-    NOW.y[k] = cycle.hy[k * 2] + g * cycle.hy[k * 2 + 1];
-    NOW.mass[k] = massOf(cycle, k, f, flat);
-    NOW.share[k] = heartShareAt(f, cycle.holes[k].born, cycle.holes[k].id, cycle.n);
+  for (let q = 0; q < (only?.length ?? n); q += 1) {
+    const k = only === null ? q : only[q];
+    at.x[k] = cycle.hx[k * 2] + g * cycle.hx[k * 2 + 1];
+    at.y[k] = cycle.hy[k * 2] + g * cycle.hy[k * 2 + 1];
+    at.mass[k] = massOf(cycle, k, f, flat);
+    at.share[k] = heartShareAt(f, cycle.holes[k].born, cycle.holes[k].id, cycle.n);
   }
+}
+function holesAt(cycle: Cycle & HolePlaces, f: number, flat: boolean): Moment {
+  if (!(NOW.cycle === cycle && NOW.f === f && NOW.flat === flat)) fillIn(NOW, cycle, f, flat, null);
   return NOW;
 }
 
 const AT = { x: 0, y: 0 };
 /** Where hole `k` of a body is at `f`: on the map, never folded; or (`flat`) drawn out: along the fall, and across it from the middle. */
-function placeOf(cycle: Cycle & HolePlaces, body: Body, n: number, f: number, flat: boolean): void {
+function placeOf(cycle: Cycle & HolePlaces, body: Body, n: number, f: number, flat: boolean, now: Moment = holesAt(cycle, f, flat)): void {
   const k = body.holes[n];
-  const now = holesAt(cycle, f, flat);
   const [x, y] = [now.x[k], now.y[k]];
   if (!flat) {
     AT.x = x + body.sx[n];
@@ -80,16 +91,16 @@ function placeOf(cycle: Cycle & HolePlaces, body: Body, n: number, f: number, fl
   AT.x = r;
   AT.y = ((y + body.sy[n]) * r) / X;
 }
-/** A body at `f`: its middle (as `placeOf`), its weight, and how grown its holes are. */
+/** A body at `f`: its middle (as `placeOf`), its weight, and how grown its holes are. `aside`: at another moment than the picture's. */
 export type BodyAt = { x: number; y: number; mass: number; grown: number };
-export function bodyAt(cycle: Cycle & HolePlaces, body: Body, f: number, flat: boolean, grownOf: ((k: number) => number) | null = null): BodyAt {
+export function bodyAt(cycle: Cycle & HolePlaces, body: Body, f: number, flat: boolean, grownOf: ((k: number) => number) | null = null, aside = false): BodyAt {
   let [x, y, mass, grown] = [0, 0, 0, 0];
-  const now = holesAt(cycle, f, flat);
+  const now = aside ? holesAside(cycle, f, flat, body.holes) : holesAt(cycle, f, flat);
   for (let n = 0; n < body.holes.length; n += 1) {
     const k = body.holes[n];
     // (One not yet born weighs next to nothing, but it is somewhere.)
     const m = Math.max(1e-6, now.mass[k]);
-    placeOf(cycle, body, n, f, flat);
+    placeOf(cycle, body, n, f, flat, now);
     x += AT.x * m;
     y += AT.y * m;
     mass += m;
@@ -368,10 +379,24 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
   return out;
 }
 
-/** How many of a galaxy's stars go in to be seen (`least`, `most`; where more than `crowd` have gone into one hole not long ago, fewer each, down to `crowded`: together they are as much to see); how many dots a full ring has room for, counting those already gone (`ring`, and `more` by its half width in cells squared; `all` at most), and how many galaxies make it half full (`few`). */
-const STARS = { least: 6, crowded: 1.6, crowd: 160, most: 1000, ring: 88, more: 6.2, all: 3600, few: 36 };
-/** So many galaxies in the time a dot goes round at the longest make a ring as hot as it gets. */
-const FEASTS = 150;
+/** How many of a galaxy's stars go in to be seen (`least`, `most`; where more than `crowd` have gone into one hole not long ago, fewer each, down to `crowded`: together they are as much to see); how many dots a full ring has room for, counting those already gone (`ring`, and `more` by its half width in cells squared, for one seen as flat as `flat`; `all` at most), and how many galaxies make it half full (`few`). */
+const STARS = { flat: 0.34, least: 6, crowded: 1.6, crowd: 160, most: 1000, ring: 88, more: 6.2, all: 3600, few: 36 };
+/**
+ * How a hole feeds, by one law: what fell in lately (`lately`, of a cycle; each meal comes on and dies away little by little, `on`), against its own weight, `full` galaxies for each
+ * of it as hot as it gets. A great hole needs far more to glow as a small one does. (Heat goes by the power of three quarters of that.)
+ */
+const FEEDS = { on: 0.002, lately: 0.045, full: 8 };
+function feastOf(cycle: Cycle & HolePlaces, meals: Meals, body: Body, f: number, flat: boolean): number {
+  const now = holesAt(cycle, f, flat);
+  let [sum, mass] = [0, 0];
+  for (const k of body.holes) {
+    mass += now.mass[k];
+    const at = meals.at[k];
+    for (let q = upTo(at, f - FEEDS.lately); q < at.length && at[q] <= f; q += 1) sum += soft((f - at[q]) / FEEDS.on) * (1 - soft((f - at[q]) / FEEDS.lately));
+  }
+  const v = Math.sqrt(Math.min(1, sum / Math.max(1e-6, mass * FEEDS.full)));
+  return v * Math.sqrt(v);
+}
 /** The galaxy being laid: one of these for all of them, thousands a picture. */
 const MEAL = { id: 1, at: 0.5, fall: 0.5, dx: 0.5, dy: 0.5, size: 0.5, flat: 0.45, inks: (): readonly [number, number, number] => inksNow(MEAL.id - 1), stars: 0.5, stay: 0.5, beam: 0.5, comes: 0.5 };
 /** The dots of one ring into `DOTS`: every galaxy it has taken not long ago, and those falling. */
@@ -401,8 +426,10 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
   // (Counted over the longest a dot goes round: or, once it takes no more, each of the last ones would be given more and more dots.)
   let taken = 0;
   for (const k of body.holes) taken += upTo(meals.at[k], f) - upTo(meals.at[k], f - (RING.life + RING.longer));
-  const stay = Math.min(STARS.all, STARS.ring + STARS.more * hole.r * hole.r) / (taken + STARS.few);
-  const feast = Math.sqrt(Math.min(1, taken / FEASTS));
+  // (Room by the cells it covers on the picture: the flatter it is seen, the fewer; and a thin ring has less than a wide one.)
+  const feast = feastOf(cycle, meals, body, f, flat !== null);
+  const covers = (Math.abs(ax * by - ay * bx) / STARS.flat) * (0.4 + 0.6 * feast);
+  const stay = Math.min(STARS.all, STARS.ring + STARS.more * hole.r * hole.r * covers) / (taken + STARS.few);
   const each = STARS.crowded + (STARS.least - STARS.crowded) * Math.min(1, STARS.crowd / Math.max(1, taken));
   for (let n = 0; n < body.holes.length; n += 1) {
     const k = body.holes[n];

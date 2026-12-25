@@ -118,7 +118,7 @@ export function putDot(x: number, y: number, z: number, ink: number, light: numb
 
 /** A pull on every dot of a hole, in cells: another hole near by, or the edge of the great dark. Gives back how much light is left. */
 export type Pull = (at: { x: number; y: number }) => number;
-/** One hole on the picture: middle and half width in cells, its ring's plane; `pull`, if something pulls at its ring; `shown`: how much of its ring shows (0 to 1); `hx`, `hy`: how far off its middle (cells) the hole stands that the galaxy was falling to, if that has become one with it; `feast`: how much falls into it these minutes (0 to 1): what makes its ring hot; `off`: its ring is off the picture, only its beams may reach it. */
+/** One hole on the picture: middle and half width in cells, its ring's plane; `pull`, if something pulls at its ring; `shown`: how much of its ring shows (0 to 1); `hx`, `hy`: how far off its middle (cells) the hole stands that the galaxy was falling to, if that has become one with it; `feast`: how much falls into it these minutes for its weight (0 to 1): what makes its ring hot, and wide; `off`: its ring is off the picture, only its beams may reach it. */
 export type Hole = { x: number; y: number; r: number; plane: Plane; pull?: Pull | null; shown?: number; hx?: number; hy?: number; feast?: number; off?: boolean };
 /**
  * A galaxy going in: which; when it is taken, and how long it falls before (seconds); where it stood as its fall began (cells from the hole's middle); how
@@ -197,6 +197,9 @@ function sameOf(id: number): Float64Array {
 }
 
 const SPOT = { x: 0, y: 0 };
+/** How hot the inner edge gets (over 1: nearly white well before it), and how far the ring reaches out from there, by how much falls in: a hungry one is dull red and thin, one that has just taken much nearly white and wide. */
+const glowOf = (feast: number): number => 0.22 + 0.86 * feast;
+const widthOf = (feast: number): number => 0.65 + 0.5 * feast;
 /** THE HEAT: what a thing glows like the hotter it is, from deep red to nearly white, in even steps. */
 const HEATS: readonly (readonly [number, number, number, number])[] = [[0, 118, 24, 26], [0.25, 196, 52, 28], [0.5, 244, 128, 36], [0.75, 255, 200, 84], [1, 255, 246, 218]];
 const HEAT = Uint32Array.from({ length: 65 }, (_, n) => {
@@ -206,8 +209,8 @@ const HEAT = Uint32Array.from({ length: 65 }, (_, n) => {
   const [a, b] = [HEATS[k], HEATS[k + 1]];
   return mix(pixel(a[1], a[2], a[3]), pixel(b[1], b[2], b[3]), (v - a[0]) / (b[0] - a[0]));
 });
-/** A thing's own colour, giving way to the glow of its heat (0 to 1). */
-export const heated = (ink: number, heat: number): number => mix(ink, HEAT[Math.round(64 * c01(heat))], soft(heat * 3.2));
+/** A thing's own colour, giving way to the glow of its heat (0 to 1) as it is `pressed`: near a hole that is hungry it gives way too, but to a dull red. */
+export const heated = (ink: number, heat: number, pressed = heat): number => mix(ink, HEAT[Math.round(64 * c01(heat))], soft(pressed * 3.2));
 /**
  * The stars of one galaxy at `now` (seconds), laid into `DOTS`: `cycle`, the seconds a cycle has (a dot's life is a share of it). `each`: draw only every
  * star whose luck is under this (a small hole shows fewer).
@@ -217,7 +220,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
   const u = (now - meal.at) / meal.fall + 1;
   if (u < 0 || !(r > 0)) return;
   if (u - 1 - RING.lag > ((RING.life + RING.longer) * cycle + (BEAM.every * 1.2 + BEAM.far / BEAM.speed)) / meal.fall) return;
-  if (u - 1.3 * RING.lag >= 1 && settled(hole, meal, now, cycle, u)) return;
+  if (SHORT.on && u - 1.3 * RING.lag >= 1 && settled(hole, meal, now, cycle, u)) return;
   const sheet = meal.own === true ? plane : sheetOf(plane);
   const D = Math.max(0.3, Math.sqrt(meal.dx * meal.dx + meal.dy * meal.dy) / r);
   const [c0, s0] = [meal.dx / r / D, (meal.dy / r / D) * (meal.own === true ? 1 : sheet.by)];
@@ -227,6 +230,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
   const stay = meal.stay ?? meal.stars;
   const [room, away] = [roomAt(r), Math.max(RING.away, faintest(r))];
   const feast = hole.feast ?? 0.7;
+  const broad = widthOf(feast);
   // (Once those that don't stay are gone, only the others are asked.)
   const brief = 1.1 * RING.turn;
   const all = (u - 1 - 1.2 * RING.lag) * meal.fall > brief ? Math.min(meal.stars, Math.ceil(stay + 0.1)) : meal.stars;
@@ -265,7 +269,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
     let on = 1;
     if (own < 1) {
       const v = Math.max(0, own);
-      rho = D + (rho0 - D) * inward(v);
+      rho = D + (RING.inner + (rho0 - RING.inner) * broad - D) * inward(v);
       const k = Math.min(STEPS - 1, Math.floor(v * STEPS));
       turns = ANGLE[k] + (ANGLE[k + 1] - ANGLE[k]) * (v * STEPS - k);
       on = soft(v * 1.25);
@@ -290,6 +294,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       turns = came + ((turning(1) / (2 * pace)) * (1 / rho - 1 / rho0));
       // How near the inner edge, from the farthest a ring goes: there things are pressed and rubbed most.
       hot = c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - RING.inner)) * soft(age / (0.4 * RING.turn));
+      rho = RING.inner + (rho - RING.inner) * broad;
       light = soft((life - age) / (0.1 * life));
       if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
     }
@@ -314,17 +319,19 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
     const toward = -(-s * (c0 * f.az + s0 * f.bz) + c * (c0 * f.bz - s0 * f.az));
     light *= Math.min(1, meal.stars - q);
     // (Coming toward us, a touch hotter to see as well as brighter.)
-    const glows = hot > 0 ? hot * (0.5 + 0.5 * feast) * (1.08 - 0.2 * toward) : 0;
+    const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * toward) : 0;
     light *= 1 + on * on * on * ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
     SPOT.x = hole.x + x * r;
     SPOT.y = hole.y + y * r;
     if (hole.pull != null) light *= hole.pull(SPOT);
     const inks = typeof meal.inks === 'function' ? meal.inks() : meal.inks;
     const ink = l1 < 0.22 ? inks[0] : l3 < 0.55 ? inks[1] : inks[2];
-    putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows) : ink, Math.min(1, light), meal.id);
+    putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, light), meal.id);
   }
 }
 
+/** (Off: every star by the long way, for the check.) */
+export const SHORT = { on: true };
 /**
  * As `starsOf`, the same dots to the last bit, for a galaxy all of whose stars are in the ring already: nearly all of what is drawn, so nothing is worked out
  * here that no longer counts, and its own colour (`inks`) is asked for only where the heat has left something of it.
@@ -342,6 +349,7 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
   const room = roomAt(r);
   const away = Math.max(RING.away, faintest(r));
   const feast = hole.feast ?? 0.7;
+  const broad = widthOf(feast);
   const { ax, ay, az, bx, by, bz } = plane;
   const { id, fall, dx, dy, flat, stars, beam } = meal;
   const from = sameOf(id);
@@ -378,9 +386,10 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
     const p0 = Math.sqrt(rho0);
     const pace = (p0 - p1) / life;
     const p = p0 - pace * age;
-    const rho = p * p;
-    const turns = came + (turning(1) / (2 * pace)) * (1 / rho - 1 / rho0);
-    const hot = c01((outer - rho) / (outer - RING.inner)) * soft(age / (0.4 * RING.turn));
+    const near = p * p;
+    const turns = came + (turning(1) / (2 * pace)) * (1 / near - 1 / rho0);
+    const hot = c01((outer - near) / (outer - RING.inner)) * soft(age / (0.4 * RING.turn));
+    const rho = RING.inner + (near - RING.inner) * broad;
     let light = soft((life - age) / (0.1 * life));
     if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
     const c = cosTurn(turns);
@@ -401,18 +410,18 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
     y *= room;
     const toward = -(-s * (c0 * az + s0 * bz) + c * (c0 * bz - s0 * az));
     light *= Math.min(1, stars - q);
-    const glows = hot > 0 ? hot * (0.5 + 0.5 * feast) * (1.08 - 0.2 * toward) : 0;
+    const glows = hot > 0 ? hot * glowOf(feast) * (1.08 - 0.2 * toward) : 0;
     light *= 1 + ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
     SPOT.x = hole.x + x * r;
     SPOT.y = hole.y + y * r;
     if (hole.pull != null) light *= hole.pull(SPOT);
     if (!(light > 0.03)) continue;
     let ink = 0;
-    if (glows * 3.2 < 1) {
+    if (hot * 3.2 < 1) {
       const inks = typeof meal.inks === 'function' ? meal.inks() : meal.inks;
       ink = from[at] < 0.22 ? inks[0] : l3 < 0.55 ? inks[1] : inks[2];
     }
-    putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows) : ink, Math.min(1, light), id);
+    putDot(SPOT.x, SPOT.y, z, glows > 0 ? heated(ink, glows, hot) : ink, Math.min(1, light), id);
   }
   return true;
 }
@@ -530,13 +539,13 @@ export function behind(x: number, y: number, holes: readonly Lens[], size: numbe
     const beta = Math.max(1e-3, Math.sqrt(dx * dx + dy * dy) / r);
     if (beta >= BENDS) continue;
     const [near, other] = bent(beta, Infinity);
-    // How much light it brings, against the dot itself.
+    // How much light it brings, against the dot itself. (Laid by the root of it: a screen's half is a fifth of the light.)
     const e = BEND.ring / other;
     const bright = 1 / Math.max(0.02, Math.abs(1 - e * e * e * e));
     if (bright < 0.05) continue;
     // (Moved by the other holes as the first one is.)
     const own = (near / beta - 1) * bends(beta);
-    arc(hx + (dx / beta) * other + sx - dx * own, hy + (dy / beta) * other + sy - dy * own, holes[k], beta, size, Math.min(1, bright), put);
+    arc(hx + (dx / beta) * other + sx - dx * own, hy + (dy / beta) * other + sy - dy * own, holes[k], beta, size, Math.min(1, Math.sqrt(bright)), put);
   }
 }
 /** How far out, in discs, a hole bends what is behind it, and how much of it is left so far out. */
@@ -557,7 +566,10 @@ function arc(x: number, y: number, hole: Lens, beta: number, size: number, share
   for (let k = 0; k < steps; k += 1) {
     const turn = (((k + 0.5) / steps - 0.5) * long) / (6.283185307179586 * far);
     const [c, s] = [cosTurn(turn), sinTurn(turn)];
-    put(hole.x + dx * c - dy * s, hole.y + dy * c + dx * s, share);
+    // (Brightest in its middle, and it thins out to its ends, cell by cell: never an even line.)
+    const end = Math.abs((k + 0.5) / steps - 0.5) * 2;
+    if (steps > 6 && luck(k, steps, Math.floor(hole.r * 4) + 83) < end * 0.7) continue;
+    put(hole.x + dx * c - dy * s, hole.y + dy * c + dx * s, share * (1 - 0.65 * end * end));
   }
 }
 
@@ -622,7 +634,7 @@ function wayAt(x: number, y: number, ring: number, thins: boolean): number {
   if (sx * sx + sy * sy > reach * reach * 1.21) return NOTHING;
   // So many cells of the picture show this one: as many times fewer are lit.
   let part = Math.min(1, 1.25 * Math.max(0.02, Math.abs(1 - q * q)));
-  if (thins) part *= soft((Math.sqrt(t2) / reach) * 1.5 - 0.62 + 0.75 * wisp((x + 0.5) / 6, (y + 0.5) / 6));
+  if (thins) part *= soft((Math.sqrt(t2) / reach) * 1.25 - 0.62 + 0.85 * wisp((x + 0.5) / 6, (y + 0.5) / 6));
   if (part < 1 && luck(x, y, 71) >= part) return NOTHING;
   if (Math.abs(k) < 1 / 3) {
     // Right behind: only some of the ways round, each thing its own.
