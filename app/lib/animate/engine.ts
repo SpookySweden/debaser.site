@@ -189,14 +189,30 @@ export class AnimateEngine {
     this.setProject(after);
   }
 
-  /** A setting on the project that undo shouldn't step through (a slider's every value), still saved. */
+  /** Each project a tweak was made on, with that tweak and what it became. */
+  private tweaked = new WeakMap<Project, { change: (project: Project) => Project; after: Project }>();
+
+  /**
+   * A setting on the project that undo shouldn't step through (a slider's every value), still saved. The steps already held take it too, so
+   * undo and redo leave it alone: `change` is also run on older and undone projects, and must do nothing where what it sets isn't there.
+   */
   tweak(change: (project: Project) => Project): void {
-    const after = change(this.project);
-    if (after !== this.project) this.setProject(after);
+    const before = this.project;
+    const after = change(before);
+    if (after === before) return;
+    this.tweaked.set(before, { change, after });
+    this.history.carry(change);
+    this.setProject(after);
   }
 
   /** A change the caller has already painted: its patches and new project make one undo step. */
-  pushStep(label: string, before: Project, after: Project, patches: PlanePatch[]): void {
+  pushStep(label: string, from: Project, to: Project, patches: PlanePatch[]): void {
+    // A picture can take a moment to load: a setting changed between the pen lifting and this landing is kept too.
+    let [before, after] = [from, to];
+    for (let late = this.tweaked.get(from); late !== undefined; late = this.tweaked.get(late.after)) {
+      before = late.change(before);
+      after = late.change(after);
+    }
     this.history.push({ label, before, after, patches, frame: this.frame, layerId: useStudio.getState().layerId });
     this.setProject(after);
   }
@@ -1115,7 +1131,6 @@ export class AnimateEngine {
   }
 
   private async applyStep(step: HistoryStep, direction: 'undo' | 'redo', generation: number): Promise<void> {
-    const target = direction === 'undo' ? step.before : step.after;
     for (const patch of step.patches) {
       const canvas = await this.planes.open(patch.key);
       // A slow load can outlast the project it was for.
@@ -1123,6 +1138,8 @@ export class AnimateEngine {
       restoreRect(canvas, patch.rect, direction === 'undo' ? patch.before : patch.after);
       this.planes.markDirty(patch.key);
     }
+    // Read only now: a setting changed while a picture loaded is in the step by this point.
+    const target = direction === 'undo' ? step.before : step.after;
     useStudio.setState({ frame: step.frame, layerId: findNode(target, step.layerId) !== null ? step.layerId : (firstLayer(target)?.id ?? '') });
     // A pixel project's own settings (SYMMETRY's lines, TILED, the tile grid) and the PIXEL MODE switch itself are not undo steps: undoing a
     // stroke keeps them as they are.
@@ -1161,7 +1178,7 @@ export class AnimateEngine {
     const { project } = this;
     const next = Math.max(0, Math.round(frame));
     if (next === this.frame) return;
-    if (next >= project.frames) this.tweak((p) => ({ ...p, frames: next + 1 }));
+    if (next >= project.frames) this.tweak((p) => (p.frames > next ? p : { ...p, frames: next + 1 }));
     useStudio.setState({ frame: next });
     this.invalidate();
   }
