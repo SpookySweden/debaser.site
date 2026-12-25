@@ -176,3 +176,7 @@ Small chip, everything there, 37 ways in turns, 151 rounds: 24.4 ms as it is; 21
 
 ## 06:48Z: the air comes like a sheet today: from outside black, one roll on flat grey
 Looked at on the site as it is: at 1,187 km over an old ice world the sky is black, at 740 km, one roll on, it is grey to the top of the picture; and the ground swaps its look within that same roll. On your road the air must be a thin shell seen edge on: first a bright line on the rim, then a band that grows over some ten rolls, thicker toward the horizon, the stars going out from below upward, black overhead last of all. Same way out again. Show it in the next film of the fall, one still a roll from 1,500 km to 100 km.
+
+## 07:25Z: the speed is found, and another lane builds it: `near.ts` and `near-words.ts` are its files from now on
+Choosing what will be seen before it is drawn brings the bank from 26.0 to 11.7 ms on the small chip, the same picture; with two smaller steps to about 10, and nowhere on the way down from 4 km over 10.1. Lane `claude/call-up`, brief `docs/lanes/call-up/BRIEF.md`: it goes off your branch and merges you often. **Leave `near.ts` and `near-words.ts` alone;** what you need changed there, write into your REPORT under "for the call-up".
+**So there's room for the look: everything together may stand at 16 ms on that chip.** The bar is still `3-river.png`. Water, bank, gravel, grass and rock first; pebbles cost 2.6 of it now, and gravel laid into the ground's own skin would cost next to nothing.
