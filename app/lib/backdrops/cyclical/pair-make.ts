@@ -1,4 +1,5 @@
 import { foldGrainAt, KIND, remnantOf, type Remnant } from './fold';
+import type { Swarm } from './giants';
 import { armAngle, armsOf, RADIUS, type Kind } from './layout';
 import { hash } from './rails';
 import { lookOf, makeStamp, STAMPS, type Stamp } from './stamps';
@@ -64,7 +65,7 @@ export function discLeft(p: { ratio: number; gas: number; spin: number; gap: num
 }
 
 /** A galaxy's grains: places in its disc (u, v), ranked so that the first few are an even sample of all; the stamp's thickness step (1 to 3) and age shift there; a luck each. */
-export type Seeds = { n: number; u: Float32Array; v: Float32Array; tone: Uint8Array; shift: Int8Array; luck: Uint8Array; /** the cells the stamp lights, for an oval of long half 1 */ lit: number };
+export type Seeds = { n: number; u: Float32Array; v: Float32Array; tone: Uint8Array; shift: Int8Array; luck: Uint8Array; /** the cells the stamp lights, for an oval of long half 1 */ lit: number; /** Each one's warmth (0 to 1), where the galaxy keeps its own suns (`suns`); of its oval, how much they cover. */ old?: Float32Array; fills?: number };
 
 /** Deal `n` grains out of a stamp: thick where it is thick, evenly spread (a low-discrepancy sequence, not a dice). */
 export function seedsOf(stamp: Stamp, n: number): Seeds {
@@ -108,10 +109,33 @@ function* dealing(stamp: Stamp, n: number): Generator<number, Seeds, void> {
   return out;
 }
 
+/** THE SAME GALAXY (GALAXIES MEET 2): the first `n` suns of its own, as the map draws it alone (`giants.ts`), each at its own place with its own tone: the tide takes these, not others dealt in their stead. */
+function* sunsOf(swarm: Swarm, seed: number, n: number): Generator<number, Seeds, void> {
+  const out: Seeds = { n, u: new Float32Array(n), v: new Float32Array(n), tone: new Uint8Array(n), shift: new Int8Array(n), luck: new Uint8Array(n), lit: 0, old: new Float32Array(n), fills: swarm.fills };
+  const at = new Float64Array(4);
+  let i = 0;
+  for (let k = 0; i < n && k < n * 40; k += 1) {
+    if (k % MAKE.deal === MAKE.deal - 1) yield i;
+    swarm.place(k, at);
+    if (at[2] < 0) continue;
+    out.u[i] = at[0];
+    out.v[i] = at[1];
+    out.tone[i] = toneOut(at[2]);
+    (out.old as Float32Array)[i] = at[3];
+    out.luck[i] = hash(seed, 0x92, i) & 255;
+    i += 1;
+  }
+  out.n = i;
+  return out;
+}
+
 /** One galaxy of a pair, ready: its disc in the pass's frame, the turn of its own angle, and which of its sides is the far one. */
 export type Side = { body: Body; seeds: Seeds; disc: TideDisc; radius: number; phase: number; side: 1 | -1; grains: { n: number; x: Float32Array; y: Float32Array; z: Float32Array } };
 /** One galaxy that is left: its stamp, how much longer its oval is than the host's was, and the older ink it is read in. */
-export type Left = { stamp: Stamp; grown: number };
+export type Left = { stamp: Stamp; grown: number; /** GALAXIES MEET 2: the suns themselves, host's and visitor's, where they came to rest. */ suns?: readonly [Rest, Rest] };
+/** A side's suns at rest: each one's place in its own frame (`REST` to its disc's radius; its tone (0: a tail's, which has no such place) and its warmth. */
+export type Rest = { n: number; at: Int16Array; tone: Uint8Array; old: Uint8Array; fills: number; side: Pick<Side, 'side' | 'phase'> };
+export const REST = 4096;
 /** What the pair keeps of itself at a key moment: each grain's place (own frame, in its disc's radius) and light. */
 export type Slot = { key: number; done: [number, number]; at: [Float32Array, Float32Array] };
 export type Pair = {
@@ -209,7 +233,8 @@ export function planPair(ask: PairAsk): Plan {
 }
 
 /** Make a pair: a generator, so no slice is long. It yields the pieces of work done so far. (`plan`: the pair's, if it is known already.) */
-export function* makePair(ask: PairAsk, plan: Plan = planPair(ask)): Generator<number, Pair, void> {
+// (`suns`, GALAXIES MEET 2: each is the galaxy the map draws alone, sun by sun: the host's and the visitor's own swarm; null: a spiral, whose grains its stamp deals.)
+export function* makePair(ask: PairAsk, plan: Plan = planPair(ask), suns: readonly [Swarm | null, Swarm | null] | null = null): Generator<number, Pair, void> {
   const { swapped, bodies, seed, radii, ratio, lay, axes, sense, gap, swing } = plan;
   yield 0;
   const stamps: Stamp[] = [];
@@ -218,8 +243,9 @@ export function* makePair(ask: PairAsk, plan: Plan = planPair(ask)): Generator<n
     yield 0;
   }
   const dealt: Seeds[] = [];
-  for (const stamp of stamps) {
-    dealt.push(yield* dealing(stamp, MAKE.grains));
+  for (const [d, stamp] of stamps.entries()) {
+    const swarm = suns?.[d] ?? null;
+    dealt.push(yield* (swarm === null ? dealing(stamp, MAKE.grains) : sunsOf(swarm, stamp.seed, MAKE.grains)));
     yield 0;
   }
   const sides = bodies.map((body, d): Side => {
@@ -263,9 +289,10 @@ export function* makePair(ask: PairAsk, plan: Plan = planPair(ask)): Generator<n
   const rem = yield* through(remnantOf(tide, { discs, fate, swing, seed, kept, grains: [sides[0].grains, sides[1].grains], fEnd: MAKE.home }, MAKE.slice.grains));
   const pair: Pair = { ask, swapped, sides, axes, swing, tide, fate, rem, left: { stamp: stamps[0], grown: 1 }, kept, heavy: plan.heavy, slots: [], bytes: 0 };
   pair.left = yield* through(leftOf(pair));
+  if (suns !== null) pair.left.suns = [yield* through(restOf(pair, 0)), yield* through(restOf(pair, 1))];
   const each = (s: Side): number => s.seeds.n * (4 * 2 + 3 + 12);
   const slot = 3 * 16 * (sides[0].seeds.n + sides[1].seeds.n);
-  pair.bytes = tide.bytes + rem.bytes + each(sides[0]) + each(sides[1]) + slot + pair.left.stamp.dens.byteLength * 2;
+  pair.bytes = tide.bytes + rem.bytes + each(sides[0]) + each(sides[1]) + slot + leftBytes(pair.left);
   return pair;
 }
 
@@ -281,7 +308,7 @@ export function grainInto(pair: Pair, f: number, d: 0 | 1, i: number, out: Float
 }
 
 /** The nine numbers that carry a side's own frame to the screen, for an oval of this flatness and tilt now. */
-export function toScreen(s: Side, flat: number, tilt: number): number[] {
+export function toScreen(s: Pick<Side, 'side' | 'phase'>, flat: number, tilt: number): number[] {
   const [x, y, z] = axesOf(flat, tilt, s.side);
   const c = Math.cos(s.phase);
   const n = Math.sin(s.phase);
@@ -294,7 +321,7 @@ export const isTail = (pair: Pair, d: 0 | 1, i: number): boolean => (pair.rem.gk
 
 /** How many of a side's grains an oval `cells` long shows: as many as cells its stamp lights, and a few for those that fall on one another. */
 export const shownOf = (s: Side, cells: number): number => Math.min(s.seeds.n, Math.max(1, Math.round(DEAL * s.seeds.lit * cells * cells)));
-const DEAL = 1.3;
+export const DEAL = 1.3;
 
 /**
  * THE GALAXY THAT IS LEFT, as a stamp: the fold's own last moment (every grain but the tails') counted into a small map, its oval taken from how
@@ -383,9 +410,45 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
   return { grown, stamp: { look: 'elliptical', seed: hash(host.seed, pair.sides[1].body.seed), n: side, half, flat, tilt, arms: 0, bar: false, sense: 0, dens, shift, loose: true } };
 }
 
+/** What a galaxy that is left takes to keep. */
+export const leftBytes = ({ stamp, suns }: Left): number => stamp.dens.byteLength * 2 + (suns ?? []).reduce((sum, r) => sum + r.n * 8, 0);
+
+/**
+ * Side `d`'s suns as the fold leaves them. A giant that ate something is that giant still, its tones by how far out they lie as every giant's on the map; of two discs
+ * comes a galaxy that was not there before: bright as thick as it lies (`leftOf`'s map), its wide pale heart with it.
+ */
+function* restOf(pair: Pair, d: 0 | 1): Generator<number, Rest, void> {
+  const s = pair.sides[d];
+  const { n } = s.seeds;
+  const { stamp, grown } = pair.left;
+  const scale = s.radius / UNIT / grown;
+  const m = toScreen(s, s.body.flat, s.body.tilt);
+  const newly = pair.sides[0].body.kind === 'spiral';
+  const lies = (p: Float64Array): number => {
+    const x = Math.round(stamp.half * (1 + (m[0] * p[0] + m[1] * p[1] + m[2] * p[2]) * scale));
+    const y = Math.round(stamp.half * (1 + (m[3] * p[0] + m[4] * p[1] + m[5] * p[2]) * scale));
+    const thick = x < 0 || y < 0 || x >= stamp.n || y >= stamp.n ? 0 : stamp.dens[y * stamp.n + x];
+    return thick >= 180 ? 3 : thick >= 90 ? 2 : 1;
+  };
+  const rest: Rest = { n, at: new Int16Array(n * 3), tone: new Uint8Array(n), old: new Uint8Array(n), fills: fillsOf(s), side: { side: s.side, phase: s.phase } };
+  const p = new Float64Array(4);
+  for (let i = 0; i < n; i += 1) {
+    if (i % MAKE.slice.grains === MAKE.slice.grains - 1) yield i;
+    grainInto(pair, 1, d, i, p, 0);
+    for (let q = 0; q < 3; q += 1) rest.at[i * 3 + q] = Math.max(-32767, Math.min(32767, Math.round(p[q] * REST)));
+    rest.tone[i] = isTail(pair, d, i) ? 0 : newly ? lies(p) : toneOut(Math.hypot(p[0], p[1], p[2]) * scale);
+    rest.old[i] = Math.floor(255.99 * (s.seeds.old?.[i] ?? luck(s.body.seed, 0x96, i)));
+  }
+  return rest;
+}
+/** How much of the round about it a side's suns cover: its swarm's, or its oval's. */
+export const fillsOf = (s: Pick<Side, 'seeds' | 'body'>): number => s.seeds.fills ?? s.body.flat;
+/** A sun's tone by how far out it is, as the map's own swarms have it (`swarmAt`). */
+export const toneOut = (out: number): number => (out < 0.05 ? 3 : out < 0.12 ? 2 : 1);
+
 /** Make a pair to its end (a film, a check). */
-export function runPair(ask: PairAsk): Pair {
-  const work = makePair(ask);
+export function runPair(ask: PairAsk, suns: readonly [Swarm | null, Swarm | null] | null = null): Pair {
+  const work = makePair(ask, planPair(ask), suns);
   for (;;) {
     const r = work.next();
     if (r.done === true) return r.value;

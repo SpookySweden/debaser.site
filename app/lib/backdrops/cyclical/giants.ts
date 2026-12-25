@@ -255,9 +255,11 @@ let round = 0;
  * A swarm put down round (`cx`, `cy`), its half `cells` long: one sun after another, each a cell, till they have `want` of light (as `lightOf` has it) or fill `most` of its cells. `ink(tone, older)`: its colours,
  * the brightest in its heart (3) to its plain one (1), of its older suns and of the rest, and `shines` the light of each (the rest's three, then the older's). `older`: how many are the older ones' so far: from afar all have the one
  * colour of the whole, and coming nearer one after another shows its own. `part`: only that share of them, the first ones. Returns how many it lit.
+ * With no `pixels` nothing is put down: `SWARMED.n` is how many suns were asked for (GALAXIES MEET shows as many of them).
  */
-export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, cells: number, swarm: Swarm, want: number, most: number, ink: (tone: number, older: boolean) => number, shines: readonly number[], older: number, part = 1): number {
-  if (taken.length < pixels.length) taken = new Uint32Array(pixels.length);
+export const SWARMED = { n: 0 };
+export function swarmAt(pixels: Uint32Array | null, w: number, h: number, cx: number, cy: number, cells: number, swarm: Swarm, want: number, most: number, ink: (tone: number, older: boolean) => number, shines: readonly number[], older: number, part = 1): number {
+  if (taken.length < w * h) taken = new Uint32Array(w * h);
   round = (round + 1) >>> 0;
   if (round === 0) {
     taken.fill(0);
@@ -267,7 +269,8 @@ export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   let lit = 0;
   const enough = want * part;
   const full = most * Math.PI * cells * cells * swarm.fills * part;
-  for (let n = 0; has < enough && lit < full && n < 4 * full + 40; n += 1) {
+  let n = 0;
+  for (; has < enough && lit < full && n < 4 * full + 40; n += 1) {
     swarm.place(n, spot);
     if (spot[2] < 0) continue;
     const x = Math.floor(cx + spot[0] * cells);
@@ -279,11 +282,12 @@ export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, c
       // (Two in one cell are one: the light is what is seen.)
       if (taken[at] === round) continue;
       taken[at] = round;
-      pixels[at] = ink(tone, old);
+      if (pixels !== null) pixels[at] = ink(tone, old);
     }
     has += shines[tone - 1 + (old ? 3 : 0)];
     lit += 1;
   }
+  SWARMED.n = n;
   return lit;
 }
 const spot = new Float64Array(4);

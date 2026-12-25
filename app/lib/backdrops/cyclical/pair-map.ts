@@ -9,16 +9,19 @@ import { GREAT, type Meeting } from './great';
 import { baseOf, heightOf, LIFT, lightOf, liftsOf, zoomOf, type Lifted, type LiftView } from './lift';
 import { BOLD_UNDER, edged, MAP_MARKS } from './map-marks';
 import { wordCells, wordWidth } from './map-words';
-import { aheadOf, apartAt, burstAt, drawLeft, drawPair, freePair, LOOK } from './pair-draw';
-import { ease, hostOf, MAKE, makePair, planPair, UNIT, type Body, type Left, type Pair, type PairAsk, type Plan } from './pair-make';
+import { DWARFS, dwarfsOf } from './dwarfs';
+import { dwarfSwarm, GIANT, giantOf, giantSwarm, type Swarm } from './giants';
+import { lightAt, litWith, ONE_LIGHT } from './one-light';
+import { aheadOf, apartAt, burstAt, drawHome, drawLeft, drawPair, freePair, LOOK, type Own } from './pair-draw';
+import { DEAL, ease, hostOf, MAKE, makePair, planPair, UNIT, type Body, type Left, type Pair, type PairAsk, type Plan } from './pair-make';
 import { KIND_IDS, patchIndexOf, placesOf } from './places';
 import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type HolePlaces } from './rails';
 import { gliding, speedNow } from './sandbox';
 import {
-  coreAt, crowdAdd, goingNow, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
-  SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitOf, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
+  allMeetings, coreAt, crowdAdd, goingNow, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
+  SMUDGE, smudgeAt, smudgeRadius, spreadOf, STAMP_NOW, stampFor, SWARM_NOW, topInk, traitOf, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
 } from './sim';
-import type { Stamp } from './stamps';
+import { STAMPS, type Stamp } from './stamps';
 
 /**
  * GALAXIES MEET ON THE MAP (docs/lanes/galaxies-meet-map; HOOK.md of docs/lanes/galaxies-meet is the plan it was built to): the hour's
@@ -36,6 +39,11 @@ import type { Stamp } from './stamps';
 export const MEET = {
   /** The one switch. */
   on: true,
+  /**
+   * THE SAME GALAXY (docs/lanes/galaxies-meet-map-2, 2026-12-25). The map draws a giant and a dwarf sun by sun, each a shape of its own, and gives every galaxy the light it has at its
+   * distance (`giants.ts`, `one-light.ts`). On: a galaxy in a meeting is that very galaxy, its own suns drawn out by the tide, and what is left is they. Off: grains dealt from a round stamp in its stead.
+   */
+  own: true,
   /** Only meetings whose two stand this near each other as they begin, in the host's half lengths (at zoom `at`, on a screen `screen` cells big: the same for everybody). */
   within: 20,
   at: 24,
@@ -429,7 +437,8 @@ export function pairJobs(state: CyclicalState, view: LiftView, skip: number, sti
     const reach = size * 6;
     if (at.x < -reach || at.y < -reach || at.x > view.w + reach || at.y > view.h + reach) continue;
     // (One going by in front fades out; its grains go with it.)
-    const near = Math.min(1, (zoom - SMUDGE.blend) / (SMUDGE.shapeFrom - SMUDGE.blend));
+    // (Drawn as itself it does so as every galaxy does: sun by sun, `shapedOf`.)
+    const near = sameNow() ? 1 : shapedOf(zoom);
     seen.push({ meet, part: near, left: meet.now.f >= MAKE.home, size });
   }
   // The one ridden first, then the largest; one that has its grains keeps them against one hardly larger.
@@ -474,7 +483,7 @@ function work(state: CyclicalState, wanted: readonly Meet[], still: boolean): vo
   for (const meet of wanted) {
     const over = meet.now.f >= MAKE.home;
     if (over ? meet.left !== null : meet.pair !== null) continue;
-    meet.work ??= makePair(meet.ask, meet.plan);
+    meet.work ??= makePair(meet.ask, meet.plan, sameNow() ? [ownSuns(state, meet, meet.host), ownSuns(state, meet, meet.visitor)] : null);
     for (;;) {
       const r = meet.work.next();
       if (r.done === true) {
@@ -487,6 +496,29 @@ function work(state: CyclicalState, wanted: readonly Meet[], still: boolean): vo
     }
     if (CYCLICAL_CLOCK.perf() >= until) return;
   }
+}
+
+/** How much of a galaxy is its shape at this zoom (a ride's lens counted: seen big, it is no flat ball), the rest a smudge still (as `crowdDraw` has it). */
+const shapedOf = (zoom: number): number => Math.max(0, Math.min(1, (zoom - SMUDGE.blend) / (SMUDGE.shapeFrom - SMUDGE.blend)));
+/** Whether the two are drawn as the map draws them alone now. */
+const sameNow = (): boolean => MEET.own && GIANT.on && ONE_LIGHT.on && STAMPS.on;
+/** A galaxy's own suns as its meeting begins (null: a spiral's are its stamp's). The same for everybody: by the meeting's moment, not by when one came. */
+function ownSuns(state: CyclicalState, meet: Meet, dot: number): Swarm | null {
+  const cycle = state.cycle as Cycle & HolePlaces;
+  const kind = traitsOf(cycle)[dot] & 3;
+  if (kind === 1) return null;
+  const seed = galaxySeed(state.u, state.n, cycle.matter, dot);
+  return kind === 0 ? dwarfSwarm(seed) : giantSwarm(giantOf(cycle, patchIndexOf(cycle.matter.qx[dot], cycle.matter.qy[dot]), meet.m.start, allMeetings(cycle)), seed);
+}
+/** What the galaxy `stampFor` was just asked for has alone. */
+function ownOf(stamp: Stamp): Own {
+  const { gain, cells } = STAMP_NOW;
+  return { want: SWARM_NOW.want, shines: SWARM_NOW.shines.slice(), older: SWARM_NOW.older, ...(stamp.thick === undefined ? {} : { gain, shown: Math.ceil(DEAL * litWith(stamp.thick, stamp.half, gain) * cells * cells) }) };
+}
+/** Each one's suns at rest in what is left: the light it brought, all in the host's inks. */
+function homeOf(state: CyclicalState, c: Crowd, host: Own, cells: number): [Own, Own] {
+  const kind = KIND_IDS[c.trait[1] & 3];
+  return [host, { want: lightAt(kind, c.colour[0], c.zoom[1]) * cells * cells, shines: host.shines, older: host.older }];
 }
 
 /** The two's long halves in this view. */
@@ -534,6 +566,7 @@ const readsFor = (cells: number): number => Math.min(800, Math.round(60 + 8 * ce
 /** The host (0) and the visitor (1) of a meeting as members of a crowd, each as it is placed, lit and sized now; `shown`: only those there are to see as galaxies. */
 function fill(c: Crowd, state: CyclicalState, view: LiftView, meet: Meet, heat: Float32Array | null, floor: number, shown: boolean): void {
   const traits = traitsOf(state.cycle);
+  const dwarfs = sameNow() && DWARFS.on ? dwarfsOf(state.cycle) : null;
   c.n = 0;
   c.stood = -1;
   c.left = state.standIn?.left;
@@ -546,13 +579,32 @@ function fill(c: Crowd, state: CyclicalState, view: LiftView, meet: Meet, heat: 
     const light = seen === 0 ? 0 : lightOf(zoom, view.seen);
     const at = seatOf(state, meet, who, view);
     if (shown && dot === state.standIn?.dot) c.stood = c.n;
-    crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]) * lensOf(state), litOf(inkOf(state, dot, heat), light, floor), traits[dot], zoom, dot, light);
+    crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]) * lensOf(state), litOf(inkOf(state, dot, heat, 0, dwarfs), light, floor), traits[dot], zoom, dot, light);
   }
 }
 
 /** The one galaxy that is left: its halo, the stamp the meeting left, its core. */
 function drawOne(state: CyclicalState, pixels: Uint32Array, w: number, h: number, meet: Meet, heat: Float32Array | null, floor: number): void {
   const c = two;
+  const { suns } = meet.left as Left;
+  if (suns !== undefined) {
+    const inks: Uint32Array[] = [];
+    const cells: number[] = [];
+    const lies: Stamp[] = [];
+    let host: Own | null = null;
+    for (const g of [0, 1]) {
+      lies.push(stampFor(c, g, { state, heat, floor }, true, true) as Stamp);
+      host ??= ownOf(lies[0]);
+      inks.push(STAMP_NOW.tones.slice());
+      cells.push(STAMP_NOW.cells);
+    }
+    const part = shapedOf(c.zoom[0] * lensOf(state));
+    if (part < 1) smudgeAt(pixels, w, h, c.x[0], c.y[0], c.r[0], c.colour[0], part, c.trait[0]);
+    shapeAt(pixels, w, h, c.x[0], c.y[0], c.r[0], c.colour[0], c.trait[0], c.zoom[0], longOf(c.zoom[0]), part, false);
+    drawHome(pixels, w, h, meet.left as Left, { x: c.x[0], y: c.y[0] }, cells, lies, inks[0], homeOf(state, c, host as Own, cells[1]), part);
+    coreAt(pixels, w, h, c.x[0], c.y[0], c.colour[0], c.trait[0], c.zoom[0], cells[0], part);
+    return;
+  }
   stampFor(c, 0, { state, heat, floor }, true);
   shapeAt(pixels, w, h, c.x[0], c.y[0], c.r[0], c.colour[0], c.trait[0], c.zoom[0], longOf(c.zoom[0]), 1, false);
   drawLeft(pixels, w, h, meet.left as Left, { x: c.x[0], y: c.y[0] }, STAMP_NOW.cells, STAMP_NOW.tones);
@@ -568,19 +620,24 @@ function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const inks: Uint32Array[] = [];
   const cells: number[] = [];
   const young: number[] = [];
+  const same = pair.left.suns !== undefined;
+  const own: Own[] = [];
   for (const g of [0, 1]) {
     at.push({ x: c.x[g], y: c.y[g] });
-    stamps.push(stampFor(c, g, { state, heat, floor }, true) as Stamp);
+    stamps.push(stampFor(c, g, { state, heat, floor }, true, same) as Stamp);
+    if (same) own.push(ownOf(stamps[g]));
     inks.push(STAMP_NOW.tones.slice());
     cells.push(STAMP_NOW.cells);
     young.push(STAMP_NOW.young);
   }
   const hearts = meet.now.f >= meet.plan.swing.moments.meet ? [0] : [0, 1];
-  for (const g of hearts) shapeAt(pixels, w, h, c.x[g], c.y[g], c.r[g], c.colour[g], c.trait[g], c.zoom[g], longOf(c.zoom[g]), 1, false);
+  const part = [0, 1].map((g) => (same ? shapedOf(c.zoom[g] * lensOf(state)) : 1)) as [number, number];
+  for (const g of hearts) if (part[g] < 1) smudgeAt(pixels, w, h, c.x[g], c.y[g], c.r[g], c.colour[g], part[g], c.trait[g]);
+  for (const g of hearts) shapeAt(pixels, w, h, c.x[g], c.y[g], c.r[g], c.colour[g], c.trait[g], c.zoom[g], longOf(c.zoom[g]), part[g], false);
   const both: [number, number] = [cells[0], cells[1]];
-  drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true, near: near ?? Math.min(1, Math.max(0, (lensOf(state) - 1) / 0.5)) * ease((both[0] - 10) / 14) });
+  drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true, ...(same ? { own: [own[0], own[1]] as const, home: homeOf(state, c, own[0], cells[1]), part } : {}), near: near ?? Math.min(1, Math.max(0, (lensOf(state) - 1) / 0.5)) * ease((both[0] - 10) / 14) });
   if (near === undefined) aheadOf(pair, meet.now.f, both, readsFor(both[0]));
-  for (const g of hearts) coreAt(pixels, w, h, c.x[g], c.y[g], c.colour[g], c.trait[g], c.zoom[g], cells[g], 1);
+  for (const g of hearts) coreAt(pixels, w, h, c.x[g], c.y[g], c.colour[g], c.trait[g], c.zoom[g], cells[g], part[g]);
 }
 
 /** The meetings of `jobs`, after the crowd: each in its grains, and, while those are coming in, its ovals where they are not yet. */

@@ -76,5 +76,11 @@ const MOST = 60;
 const OPEN = 0.7;
 /** What share of the cells that lie so thick (0 to 255) is lit with so much of `gain`. */
 export const thickAt = (lies: number, gain: number): number => (gain <= 1 ? (lies / 255) * gain : Math.max(lies / 255, Math.min(OPEN, (lies / 255) * gain)));
+/** How many cells a stamp lights with so much of `gain`, over its half squared. */
+export function litWith(thick: Uint16Array, half: number, gain: number): number {
+  let lit = 0;
+  for (let k = 0; k < thick.length; k += 1) lit += thick[k] * thickAt((k % THICK) * 16 + 8, gain);
+  return lit / (half * half);
+}
 /** The most of its oval a stamp's grains fill: with more they close up. */
 export const LIES = 0.2;
