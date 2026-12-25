@@ -1,0 +1,194 @@
+/**
+ * THE NEAR WAYS, ridden by the real engine: among the suns of a galaxy > one sun > its system > a world and its moons > the world > its first thin air. One still for each roll.
+ *   node Temp/NEAR-WAYS/ride.cjs <out folder> <case: young | middle | old> <way: in | out | click | follow> [plain]
+ * in: by the wheel, the pointer kept on what one goes to. out: the same way back. click: flights, a click on the sun, then on the world (stills through the flight).
+ * follow: with the world, from its card, rolled in and out again. Pictures 600 x 323 on true black, and a JSON of what each still is of. On GitHub's computers, never on SERVER.
+ */
+const fs = require('node:fs'), path = require('node:path');
+const { load } = require('../SPARKLE/kit.cjs');
+const [folder, which, way] = process.argv.slice(2);
+const [W, H] = [Number(process.env.PW || 600), Number(process.env.PH || 323)];
+const CASES = {
+  // (Stage of the galaxy, what sun, what world.)
+  young: { minute: 21, stage: ['young', 'burning'], sun: (s) => s.heat * 3, world: (p) => (p.radius > 0.5 ? 2 : 0) + (p.ring ? 2 : 0) + Math.min(3, p.moons.length) },
+  middle: { minute: 28, stage: ['burning'], sun: (s) => 2 - Math.abs(s.heat - 0.42) * 8, world: (p, kind) => (kind === 'temperate' ? 5 : 0) + (p.moons.length > 0 ? 2 : 0) },
+  old: { minute: 42, stage: ['fading', 'spent'], sun: (s) => 2 - s.heat * 4, world: (p, kind) => (['ice', 'barren', 'rock', 'desert'].includes(kind) ? 3 : 0) + (p.moons.length > 0 ? 1 : 0) },
+};
+const CYCLE = Number(process.env.CYCLE || 420), MINUTES = 60;
+const K = load(undefined, 'now');
+const { S, C, D, E, R, P } = K;
+const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), U = K.at('starfieldplus/universe'), T = K.at('starfieldplus/terrain/index'), M = K.at('cyclical/edit-model');
+const ground = E.pixel(0, 0, 0);
+// NEBULAE's helper in this same thread, answering between two pictures.
+const pump = (() => {
+  const HL = K.at('starfieldplus/nebula/helper'), line = [], out = []; let it = null, hand = null;
+  HL.nebulaThread.start = () => { hand = HL.makeHelper((m) => out.push(m), () => Number(process.hrtime.bigint()) / 1e6); return (it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => line.push(structuredClone(m)), terminate: () => { line.length = 0; it = null; } }); };
+  return () => { while (line.length > 0) hand.take(line.shift()); while (hand !== null && hand.more()) hand.goOn(); while (out.length > 0 && it !== null) it.onmessage?.({ data: out.shift() }); };
+})();
+globalThis.__debaserDriveSeen = {};
+let now = 0;
+S.CYCLICAL_CLOCK.now = () => now;
+
+const { OMEGA_DEFAULT } = K.at('cyclical/looks');
+const values = { ...OMEGA_DEFAULT, minutes: MINUTES, detail: 'high', cell: 4 };
+const c = CASES[which];
+now = C.CYCLE_EPOCH + (CYCLE + c.minute / 60) * MINUTES * 60_000;
+let seed = 7;
+const env = { w: W, h: H, pointer: null, solids: [], random: () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296), ground, still: false };
+const pixels = new Uint32Array(W * H);
+
+function enter(dot) {
+  const state = D.omegaEngine.init(env, values);
+  D.omegaEngine.step(state, values, env);
+  D.dive(state, dot, values, env);
+  for (let k = 0; k < 2000 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, values, env);
+  if (state.rung !== 'galaxy') throw new Error('never in');
+  return state;
+}
+/** The galaxy, the sun and the world of this case: looked for by the rules above, the same every time. */
+function cast() {
+  const cycle = R.makeCycle(0, CYCLE, { detail: 'high' }), places = P.placesOf(cycle), F = K.at('cyclical/fate'), fit = [];
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    if (places.home[i] !== 0 || places.kind[i] !== 1) continue;
+    const life = F.stageOf(F.fateOf(F.fateAt(cycle, i, F.newFate())), c.minute / 60);
+    if (c.stage.includes(life.stage)) fit.push(i);
+  }
+  let best = null;
+  for (let n = 0; n < 6 && n < fit.length; n += 1) {
+    const dot = fit[(n * 7919) % fit.length], state = enter(dot), g = state.galaxy;
+    g.systems.slice(0, 320).forEach((s, k) => {
+      if (s.planets.length < 3 || g.sb.how[k] !== 0) return;
+      const clear = Math.min(1e9, ...g.holesBorn.map((o) => Math.hypot(o.x - s.x, o.y - s.y, o.z - s.z) / Math.max(1, o.r)));
+      if (clear < 60) return;
+      const sun = K.at('starfieldplus/sun-now').sunHere(g, k);
+      if (sun !== null && sun.state !== 'shining') return;
+      s.planets.forEach((p, m) => {
+        const kind = T.terrainWorld(g.terrain, g.systems, k, m)?.kind ?? 'gas';
+        const score = c.sun(s) + c.world(p, kind) + Math.min(4, s.planets.length) * 0.3 - (s.companions ? 1 : 0);
+        if (best === null || score > best.score) best = { score, dot, sun: k, planet: m, kind, name: s.name, heat: s.heat, radius: p.radius, ring: p.ring === true, moons: p.moons.length, planets: s.planets.length, a: p.a };
+      });
+    });
+  }
+  return best;
+}
+const castFile = path.join(__dirname, 'cast', `${which}.json`);
+const who = fs.existsSync(castFile) ? JSON.parse(fs.readFileSync(castFile, 'utf8')) : cast();
+fs.mkdirSync(path.join(folder, 'cast'), { recursive: true });
+fs.writeFileSync(path.join(folder, 'cast', `${which}.json`), JSON.stringify(who));
+console.log('CAST', which, JSON.stringify(who));
+
+const state = enter(who.dot), g = state.galaxy, gv = () => D.galaxyValues(state, values);
+const seenLast = { g: null };
+/** `n` steps of a sixtieth, a picture at every second one (what follows a picture is made only when one is drawn). */
+function go(n, each = 4) {
+  for (let k = 0; k < n; k += 1) {
+    now += 1000 / 60;
+    D.omegaEngine.step(state, values, env);
+    if (k % each === each - 1 || k === n - 1) { pixels.fill(0); D.omegaEngine.render(state, values, pixels, K.palette, env); pump(); }
+  }
+}
+const at = { sx: 0, sy: 0, depth: 0 };
+/** Where the sun, or the world, is on the screen, by what the last picture listed. */
+function spot(planet) {
+  const L = K.at('starfieldplus/draw-lists'), s = L.scratch, n = L.drawnLast.is;
+  for (let k = 0; k < n; k += 1) if (s.system[k] === who.sun && ((planet < 0 && s.kind[k] === 0) || (planet >= 0 && s.kind[k] === 1 && (s.which[k] - 1) % 16 === planet))) return { x: s.sx[k], y: s.sy[k], r: s.rad[k], depth: s.depth[k] };
+  const q = g.systems[who.sun];
+  if (planet >= 0) return null;
+  U.project(St.galaxyCameraOf(g), q.x, q.y, q.z, W, H, at);
+  return { x: at.sx, y: at.sy, r: 0, depth: at.depth };
+}
+const words = [];
+let count = 0;
+const AU_KM = 149_597_870;
+function told(name) {
+  const v = g.visit, away = St.terrainAway(g), p = v !== null && v.planet >= 0 ? g.systems[v.system].planets[v.planet] : null;
+  const sun = spot(-1), world = spot(who.planet);
+  let lit = 0, light = 0, bright = 0; const inks = new Set();
+  for (let i = 0; i < pixels.length; i += 1) { const q = pixels[i], l = Math.max(q & 255, (q >>> 8) & 255, (q >>> 16) & 255); if (l > 14) lit += 1; if (l > 90) bright += 1; light += l; inks.add(q); }
+  // How far: in the ruler the camera is in; a world in its own radii and in kilometres, a sun in the distance of the earth from ours, or in light-years by the galaxy.
+  let far = null;
+  if (p !== null) {
+    const radii = away ?? (v.deck ?? (world === null ? null : (world.depth / (p.radius * (world.r > 0 ? (world.r * world.depth) / g.camera.focal / p.radius : 1)))));
+    far = radii === null || radii === undefined ? null : { radii: +radii.toFixed(3), km: Math.round((radii - 1) * p.radius * M.UNITS.earthsPerRadius * 6371) };
+  }
+  return { n: count, name, zoom: v?.zoom ?? null, shown: v?.shown ?? null, on: v === null ? null : v.planet < 0 ? 'sun' : 'world', arrive: v?.arrive ?? null, gear: g.gear?.[who.sun] ?? null, ruler: g.ruler.g, sun, world, far, terrain: away !== null, lit: +((100 * lit) / pixels.length).toFixed(1), bright: +((100 * bright) / pixels.length).toFixed(2), light: +(light / pixels.length).toFixed(1), inks: inks.size };
+}
+const shots = [];
+function still(name) {
+  const t = told(name);
+  const buf = Buffer.alloc(W * H * 3);
+  for (let i = 0; i < pixels.length; i += 1) { const q = pixels[i] || ground; buf[i * 3] = q & 255; buf[i * 3 + 1] = (q >>> 8) & 255; buf[i * 3 + 2] = (q >>> 16) & 255; }
+  const file = `${which}-${way}-${String(count).padStart(3, '0')}.png`;
+  shots.push(require('sharp')(buf, { raw: { width: W, height: H, channels: 3 } }).png({ compressionLevel: 9 }).toFile(path.join(folder, file)));
+  words.push({ ...t, file });
+  console.log(`${file} ${name} | on ${t.on} zoom ${t.zoom?.toExponential(3)} gear ${t.gear?.toFixed(2)} | sun ${t.sun ? `${t.sun.r.toFixed(2)} cells wide half` : '-'} | world ${t.world ? `${t.world.r.toFixed(2)}` : '-'} | ${t.far ? `${t.far.radii} radii, ${t.far.km} km` : ''} | lit ${t.lit}% bright ${t.bright}% inks ${t.inks}`);
+  count += 1;
+  return t;
+}
+const REST = Number(process.env.REST || 48);
+const act = (name) => D.omegaEngine.action(state, name, values, env);
+/** One roll, the pointer on what one goes to; if it sets off a flight, stills through it. */
+function roll(inward, planet) {
+  const p = spot(planet) ?? { x: W / 2, y: H / 2 };
+  const [x, y] = [Math.max(2, Math.min(W - 3, p.x)), Math.max(2, Math.min(H - 3, p.y))];
+  env.pointer = { x, y, down: false };
+  act(inward ? 'wheel-in' : 'wheel-out');
+  let q = 0;
+  while (g.visit !== null && g.visit.arrive < 1 && q < 40) { go(12); q += 1; if (q % 2 === 0) still(`flight, ${(q * 0.2).toFixed(1)} s after the roll`); }
+  go(REST);
+}
+/** Seen from among the suns: the camera beside this sun's crowd, as somebody has it who has rolled in from the galaxy seen whole. */
+function among() {
+  St.goTo(g, who.sun, gv());
+  go(700, 100);
+  const s = g.systems[who.sun], stars = Wh.starsOf(g) / Wh.sunIn(g);
+  const zoom = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, gv()) / stars / St.ZOOM_SYSTEM) ** Number(process.env.FROM || 0.42) * stars;
+  for (let k = 0; k < 240; k += 1) { Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z), pitch: -0.5 }); go(1); }
+}
+const down = () => { const away = St.terrainAway(g), p = g.systems[who.sun].planets[who.planet]; return away !== null && (away - 1) * p.radius * M.UNITS.earthsPerRadius * 6371 < 400; };
+/** From the sun's side on to the world: rolls until the world is wide enough to point at, then at it. */
+function wayIn(stills) {
+  let last = null, same = 0;
+  for (let n = 0; n < 160 && !down(); n += 1) {
+    const w = spot(who.planet), on = g.visit?.planet ?? -1;
+    // (The hand goes over to the world once the whole system is before one: its picture about as wide as the view.)
+    const to = on >= 0 || (w !== null && g.visit !== null && g.visit.zoom <= 1.05 && w.x > 4 && w.x < W - 4 && w.y > 4 && w.y < H - 4) ? who.planet : -1;
+    roll(true, to);
+    const z = g.visit?.zoom ?? 0;
+    if (z === last) { same += 1; if (same > 3) break; } else same = 0;
+    last = z;
+    if (stills) still(`roll ${n + 1} in`);
+  }
+}
+function wayOut(stills, rolls = 200) {
+  const far = St.zoomMost(g, g.visit, gv());
+  void far;
+  for (let n = 0; n < rolls; n += 1) {
+    roll(false, g.visit?.planet >= 0 ? who.planet : -1);
+    if (stills) still(`roll ${n + 1} out`);
+    if (state.rung !== 'galaxy' || g.visit === null || g.outer.p > 0.42) break;
+  }
+}
+(async () => {
+  const t0 = Date.now();
+  if (way === 'in') { among(); still('among the suns'); wayIn(true); }
+  else if (way === 'out') { among(); wayIn(false); still('where the land begins'); wayOut(true); }
+  else if (way === 'click') {
+    among(); still('among the suns');
+    // A click on the sun: from another sun's side, as the hand does it.
+    const other = g.systems.map((s, k) => [Math.hypot(s.x - g.systems[who.sun].x, s.y - g.systems[who.sun].y, s.z - g.systems[who.sun].z), k]).filter(([, k]) => k !== who.sun && g.systems[k].planets.length > 0).sort((a, b) => a[0] - b[0])[12][1];
+    St.goTo(g, other, gv()); go(700, 20); still('at another sun, before the click');
+    const fly = (planet, name) => { St.goTo(g, who.sun, gv(), planet); for (let q = 0; q < 60 && g.visit.arrive < 1; q += 1) { go(15); still(`${name}, ${((q + 1) / 4).toFixed(2)} s, ${(g.visit.arrive * 100).toFixed(0)}% there`); } go(120); still(`${name}: arrived`); };
+    fly(-1, 'the click on the sun');
+    fly(who.planet, 'the click on the world');
+  } else if (way === 'follow') {
+    St.goTo(g, who.sun, gv(), who.planet); go(900, 20); still('following the world');
+    for (let n = 0; n < 60 && !down(); n += 1) { roll(true, who.planet); if (n % 2 === 1) still(`with the world, roll ${n + 1} in`); }
+    still('where the land begins');
+    wayOut(true, 90);
+  }
+  await Promise.all(shots);
+  fs.writeFileSync(path.join(folder, `${which}-${way}.json`), JSON.stringify({ who, words }, null, 1));
+  console.log(`${words.length} stills in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+})().catch((e) => { console.error(e); process.exitCode = 1; });
+void seenLast;
