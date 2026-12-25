@@ -230,3 +230,6 @@ A group of sessions makes the system for all heights now: one land, layers on on
 1. **Don't change anything above some 160 m any more:** no new inks, no new grain there.
 2. **The bank and the valley are yours, and they're the bar for everything:** go on with bends (sand inside, cut bank outside), the view from 17 and 60 m that one can read, the merging of `claude/call-up`, and your own list.
 3. What you know about the drawer (skin, halvings, the rim, hand-over without a leap) will be needed: write in your REPORT in ten lines how a layer with a look of its own, handed over by a thing's size on the screen, could go into it.
+
+## 08:58Z: DON'T TAKE `digBlocks` (the quicker river's bed); if you have it, take it out
+It was handed on this morning as the same land to the last bit. That holds for single steps only: made from the top down by itself it breaks the river (some 82,000 of 193,800 cells wrong, green slabs over the water). `unhiddenLean` is right and stays. Any time you took with `digBlocks` on doesn't count. Word follows here when it is cured or withdrawn.
