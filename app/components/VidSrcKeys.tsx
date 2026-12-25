@@ -9,6 +9,7 @@ import type { WatchLink } from '../lib/watch/types';
 import { embedWithPlace } from '../lib/web/embed-time';
 import type { KinoTitle } from '../lib/web/kino';
 import { vidsrcMovieEmbed, vidsrcTvEmbed } from '../lib/web/vidsrc-embeds';
+import { EMBED_SOURCES } from '../lib/web/embed-sources';
 import { askVidsrc } from '../lib/web/vidsrc-client';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
 import { WATCH_PLAYER_BOX, WATCH_PLAYING_LINE } from './KinoSources';
@@ -18,19 +19,22 @@ import { WATCH_PLAYER_BOX, WATCH_PLAYING_LINE } from './KinoSources';
  * when VidSrc has the title. For TV shows, plays the picked season and episode.
  */
 
-export function useVidsrcAvailable(title: KinoTitle | null): boolean {
-  const [available, setAvailable] = useState(false);
+export type VidsrcState = 'loading' | 'available' | 'unavailable';
+
+export function useVidsrcAvailable(title: KinoTitle | null): VidsrcState {
+  const [state, setState] = useState<VidsrcState>('loading');
   const type = title?.type;
   const tmdbId = title?.tmdbId;
   useEffect(() => {
     if (type === undefined || tmdbId === undefined) return;
+    setState('loading');
     let current = true;
     void askVidsrc({ type, tmdbId }).then((result) => {
-      if (current) setAvailable(result?.available === true);
+      if (current) setState(result?.available === true ? 'available' : 'unavailable');
     });
     return () => { current = false; };
   }, [type, tmdbId]);
-  return available;
+  return state;
 }
 
 function vidsrcPlayId(tmdbId: number, season?: number, episode?: number): string {
@@ -90,15 +94,81 @@ export function VidSrcKey({
   };
 
   return (
+    <EmbedSourceButton
+      playId={playId}
+      label="VIDSRC"
+      embed={embed}
+      title={title}
+      episodeLabel={episodeLabel}
+      season={season}
+      episode={episode}
+      only={only}
+    />
+  );
+}
+
+function embedPlayId(sourceId: string, tmdbId: number, season?: number, episode?: number): string {
+  if (season !== undefined && episode !== undefined) return `${sourceId}:${tmdbId}:${season}:${episode}`;
+  return `${sourceId}:${tmdbId}`;
+}
+
+function embedRoomSource(label: string, embedUrl: string): RoomSource {
+  const name = label.slice(0, LINK_TITLE_MAX).trim() || 'STREAM';
+  const link: WatchLink = { url: embedUrl, kind: 'embed', title: name };
+  return { link };
+}
+
+function EmbedSourceButton({
+  playId,
+  label,
+  embed,
+  title,
+  episodeLabel,
+  season,
+  episode,
+  only,
+}: {
+  playId: string;
+  label: string;
+  embed: string;
+  title: string;
+  episodeLabel: string;
+  season?: number;
+  episode?: number;
+  only: boolean;
+}) {
+  const playing = usePlayingHere(playId);
+
+  const start = () => {
+    playFloating({
+      id: playId,
+      title,
+      shape: 'video',
+      details: season !== undefined ? { season, episode } : undefined,
+      room: embedRoomSource(title, embed),
+      player: {
+        kind: 'frame',
+        src: embedWithPlace(embed, null, placeOf(playId), window.location.origin),
+        frameTitle: `${label} player: ${title}${episodeLabel}`,
+        referrerPolicy: 'no-referrer',
+        sandbox: 'allow-scripts allow-same-origin',
+        allow: 'autoplay; fullscreen',
+        allowFullScreen: true,
+        timeFrom: null,
+      },
+    });
+  };
+
+  return (
     <>
-      <div className={`flex flex-wrap items-center gap-2 ${playing ? WATCH_PLAYING_LINE : ''}`} data-vidsrc>
+      <div className={`flex flex-wrap items-center gap-2 ${playing ? WATCH_PLAYING_LINE : ''}`} data-embed-source>
         {playing ? (
           <button
             type="button"
             onClick={() => closeFloatingIfMine(playId)}
             aria-label={`Close the player for "${title}"`}
             className={`${PLATE_LARGE} min-h-tap`}
-            {...explain('Stops this and closes its player.', 'Press VIDSRC again to watch from the start.')}
+            {...explain('Stops this and closes its player.', `Press ${label} again to watch from the start.`)}
           >
             [ ■ CLOSE ]
           </button>
@@ -106,15 +176,15 @@ export function VidSrcKey({
           <button
             type="button"
             onClick={start}
-            aria-label={`Play "${title}"${episodeLabel} on VidSrc`}
+            aria-label={`Play "${title}"${episodeLabel} on ${label}`}
             className={`${only ? PLATE_MAIN : PLATE_LARGE} min-h-tap`}
             {...explain(
-              `Streams this from VidSrc, in its own player here.${episodeLabel ? ` Episode: ${episodeLabel.trim()}.` : ''}`,
-              'A streaming source found for this title.',
+              `Streams this from ${label}, in its own player here.${episodeLabel ? ` Episode: ${episodeLabel.trim()}.` : ''}`,
+              'A streaming source for this title.',
               NOTE.leaves,
             )}
           >
-            {`[ ▶ VIDSRC${episodeLabel} ]`}
+            {`[ ▶ ${label}${episodeLabel} ]`}
           </button>
         )}
         {playing ? <PipKey id={playId} title={title} /> : null}
@@ -126,6 +196,51 @@ export function VidSrcKey({
           className={`${WATCH_PLAYER_BOX} aspect-video w-full border border-ink-plate bg-paper`}
         />
       ) : null}
+    </>
+  );
+}
+
+const FALLBACKS = EMBED_SOURCES.filter((s) => s.id !== 'vidsrc');
+export const FALLBACK_COUNT = FALLBACKS.length;
+
+/** Fallback embed sources: shown alongside VidSrc (as alternatives for specific episodes) or alone when VidSrc is unavailable. */
+export function FallbackEmbedKeys({
+  kinoTitle,
+  title,
+  season,
+  episode,
+  open,
+}: {
+  kinoTitle: KinoTitle;
+  title: string;
+  season?: number;
+  episode?: number;
+  open: boolean;
+}) {
+  if (!open) return null;
+  const episodeLabel = season !== undefined && episode !== undefined ? ` S${season}E${episode}` : '';
+
+  return (
+    <>
+      {FALLBACKS.map((source) => {
+        const embed = kinoTitle.type === 'movie'
+          ? source.movieUrl(kinoTitle.tmdbId)
+          : source.tvUrl(kinoTitle.tmdbId, season, episode);
+        const playId = embedPlayId(source.id, kinoTitle.tmdbId, season, episode);
+        return (
+          <EmbedSourceButton
+            key={source.id}
+            playId={playId}
+            label={source.label}
+            embed={embed}
+            title={title}
+            episodeLabel={episodeLabel}
+            season={season}
+            episode={episode}
+            only={false}
+          />
+        );
+      })}
     </>
   );
 }

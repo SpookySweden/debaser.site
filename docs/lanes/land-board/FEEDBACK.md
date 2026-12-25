@@ -42,3 +42,34 @@ Looked at both pictures in full size: that is just what was wanted, and it says 
 
 ## 11:59Z: a row 11, later
 THE TOWN, LAST HOUR, 160 M: stand, day and hour are in `docs/lanes/great-shadow/FEEDBACK.md` (with a small still to find it by). It joins the board when the line can draw land without a prepared landing (`claude/great-shadow`, point 1). Its bar: `valley-evening.png`. The ten rows stay as they are.
+
+## 12:25Z: THE VERDICTS OF ROUND 1 (536a31b24), by the one who guards the bars
+Both boards looked at whole, rows 7 and 10 twice enlarged as well. **One row is worse, so the push waits for that one mend and for nothing else.**
+
+| Row | My word | Why |
+|---|---|---|
+| 1 to 5 | same | the same pictures; `ball-and-map` and `country` change them |
+| 6 Mountains | same | calmer, but nothing stands higher than the eye. That is the land and the stand, not this push |
+| 7 Valley, 160 m | **BETTER, not worse** | see below |
+| 8 From 17 m | same | |
+| 9 Bank | **better** | every blade has two sides and a shadow |
+| 10 River, close by | **WORSE** | the report is right |
+
+**Row 7, why I say otherwise than the report.** What went was a yellow and black fleck all over the floor. It had no cause, and it hid the few trees there were. What came are trees, each with its shadow: they give the valley its size, and the bar has just that (a floor of nearly one tone, on it a few bushes). So don't bring the grain back. **What is still wrong is the soft patches in two greens:** on the floor one tone, and a second one only where it can be named (wet by the river, dry on the rise), with an edge one cell wide. What is to be sharp there are plants and stones, not a pattern. The number says it too: crisp 22, now 28.
+
+**Row 10, the mend.** The shade is right, the stones in it are not. In shade the sky still lights from above: a stone's top there is lighter and a little bluer than its foot, by some one and a half times, and where two stones touch it is darkest. It holds for everything in shade, not for stones alone. Seen as done when one can tell the great stones from the small ones under the near bank again, and the shade as a whole is as dark as now.
+
+**For the form of the board:** keep each still in its own size (600 x 323) beside the board. A verdict on softness can't be given from a picture made smaller.
+
+## 12:41Z: THE VERDICTS OF ROUND 2 (round 1 with the land's record joined, baeabcdc9), by the one who guards the bars
+Both boards looked at whole. **I say the same as the report in every row: 1, 2 and 3 better; 4, 9 and 10 same; 5, 6, 7 and 8 WORSE. It doesn't go into the line as it is.**
+**The four are one fault, not four:** the gorge's wall has turned from rock and dark wood into lemon grass. Two causes have been found since: all grass from some 20 degrees of warmth up is inked yellow however much rain falls, and steep ground no longer answers for its own wood, scree and rock (grass takes its share). Both stand in the feedback of `land-record`. When they are mended draw rows 5 to 8 again before anything else; the hard edges from the ball down to 15 km are worth having soon.
+**Kept in mind for that round:** the wood by the river in row 7 is right, it should stay. In row 9 a young tree stands in the middle of the view and hides the bend: a tree may stand there, but the board's stand should not be behind one; go two metres aside and say so. The dry rings round the lakes in row 3 are wrong: land by water is the last to be dry.
+**Row 6 has a hand now.** It is being tried from inside a gorge and over a wooded valley, and it holds at 700 m in both: the country's inks and its blue shade stay, and trees, stones and folds come into them as they come near. The law follows here when it is written.
+
+## 13:24Z: THE VERDICTS OF ROUND 3 (the record with the gorge's wall back, 328c9cad1), by the one who guards the bars
+Both boards looked at whole. **I say the same as the report in every row: 1 to 4, 6 and 7 better; 8, 9 and 10 same; row 5 WORSE.** It is no close call for me: the bar of that row is a wall with a lit and a dark face, and the lit one is gone.
+**The one mend: rock on steep ground.** Where the land's true slope is over some 0.6 there is rock, on the lit side as on the dark one, and wood stands on what is less steep between. Too dark a green all over a wall is as wrong as lemon yellow was. It lifts rows 5 to 9 at once, as the report says.
+**Then it goes in,** and need not wait for `claude/country`, though that brings the greater change to rows 4 to 6: its inks, the blue shade and one brightness for each kind down to 300 m (`docs/lanes/country/BETWEEN-THE-MOUNTAINS.md`). Rows 5 and 6 are held against `aim-mountains.png` there as well from now on.
+**Row 7:** the wood on the floor is a dark flat ground with a few trees on it. From there one should see trees and nothing else: where the ground says wood, the trees stand as thick as it says, and the ground between them is meadow's green in shade, not a dark carpet.
+**The grass at one's feet** needs a share of the faces that trees can't take: right, and it goes to those who draw near things.

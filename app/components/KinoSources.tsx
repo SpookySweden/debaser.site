@@ -14,7 +14,7 @@ import { askKinoSources, type KinoWatch } from '../lib/web/kino-sources-client';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
 import { startingEmbed } from '../lib/web/row-addresses';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
-import { VidSrcKey, useVidsrcAvailable } from './VidSrcKeys';
+import { VidSrcKey, FallbackEmbedKeys, FALLBACK_COUNT, useVidsrcAvailable } from './VidSrcKeys';
 
 /**
  * A title's `[ WATCH ]` list (SPEC-kino-sources.md, Luke 2026-11-06): one key that opens every way to watch it. Friends' servers
@@ -173,9 +173,12 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, sta
     if (copies.some((copy) => floatingState().entry?.id === freeCopyPlayId(copy))) setOpen(true);
   }
   const services = offeredServices(sources?.watch);
-  const vidsrcAvailable = useVidsrcAvailable(vidsrc?.kinoTitle ?? null);
-  const vidsrcCount = vidsrcAvailable ? 1 : 0;
-  const total = serverCount + copies.length + services.length + vidsrcCount;
+  const vidsrcState = useVidsrcAvailable(vidsrc?.kinoTitle ?? null);
+  const vidsrcCount = vidsrcState === 'available' ? 1 : 0;
+  const known = serverCount + copies.length + services.length + vidsrcCount;
+  // The fallback embeds are never known to have the title, so they don't raise the number; they are it only when there is
+  // nothing else. While VidSrc is still being asked, nothing of it counts, so the number never shows more than there is.
+  const total = known === 0 && vidsrcState === 'unavailable' && vidsrc ? FALLBACK_COUNT : known;
   if (total === 0) return beside ? <div className="mt-2 flex flex-wrap items-center gap-2">{beside}</div> : null;
   return (
     <div className="mt-2 flex flex-col items-start gap-2" data-watch>
@@ -187,8 +190,11 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, sta
       </div>
       {notice ? <div className="-order-3">{notice}</div> : null}
       {open ? servers : null}
-      {vidsrcAvailable && vidsrc ? (
+      {vidsrcState === 'available' && vidsrc ? (
         <VidSrcKey kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
+      ) : null}
+      {vidsrcState !== 'loading' && vidsrc ? (
+        <FallbackEmbedKeys kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} />
       ) : null}
       {copies.map((copy) => (
         <FreeCopyKeys key={`${copy.platform}:${copy.id}`} copy={copy} title={title} audio={audio} open={open} only={total === 1} />
