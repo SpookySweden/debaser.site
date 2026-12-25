@@ -206,6 +206,14 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   if (!put.stood) put.made = seam.made += 1;
   return true;
 }
+/** So little of what lies behind them comes through a square of dots that nothing need be laid there. (The clouds themselves are asked no further behind that: `hidden` in the kernel's source.) */
+export const HIDES = 0.02;
+/** The clouds of this picture worked out before anything is laid under them: how much comes through each square of four dots by four, at the most; null: there are none. (`drawClouds` finds them done.) */
+export function cloudsBefore(w: number, h: number, camera: Camera, unit: number, clouds: Dealt, folds: Uint8Array, share: number): Float32Array | null {
+  const k = cloudKernel();
+  if (k === null || share <= 0 || !cloudsOnly(k, w, h, camera, unit, clouds, folds, share)) return null;
+  return new Float32Array(k.memory.buffer, k.at(8), ((w + 3) >> 2) * ((h + 3) >> 2));
+}
 /** The planes alone, in the kernel's own memory (the checks look at them there). */
 export function cloudsOnly(k: Kernel, w: number, h: number, camera: Camera, unit: number, clouds: Dealt, folds: Uint8Array, share: number): boolean {
   if (put.w !== w || put.h !== h) {
