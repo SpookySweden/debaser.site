@@ -1,5 +1,13 @@
 # Feedback
 
+## 25 December, 20:04Z: the map's width has no switch, and it must follow the web's (the coordinator)
+Found today: in your line `UNIVERSE_LY` in `cyclical/sim.ts` is 2e9 for everybody (`MAP_LY`, from `rope-to-galaxy`), on `main` it is 93e9. The corner's distances are worked out from it. So with every switch off the page would no longer say what `main` says.
+**Decided: the width goes with the web.** Web off: 93e9, and every word is `main`'s. Web on, by the switch or by the address (`?journey=cloth`): 2e9. The new width has its sense only where one can roll on to the whole.
+- **You write it, as one small commit of its own;** nobody else touches it. One place says which width counts, asked where the number is used (the view, the way home, the ruler, the nearest galaxy, the surroundings, the light's way), in the page as in the sky's thread. A constant read once when the file loads won't do, for the address comes later.
+- **Claim, in the line's own check:** web off, the corner's words at six places are `main`'s, letter for letter: the whole map, a rope, one galaxy, among its arms, one sun, a world; the hover's words at three of them too. **Planted fault: 2e9 left in with the web off; it must turn red.** Web on: the whole map says 2 billion, and no galaxy stands elsewhere by it.
+- The checks that were changed for 2 billion (`check-omega-one-story`, `-where`, `-light-way`) ask both widths now.
+It is a condition for the web to land switched off.
+
 ## 25 December, 18:16Z: the memory goes to another pair of hands, the join is yours, now (coordinator)
 **You don't measure the memory any more:** `claude/web-memory` does, from your c2e99be72 and one-cloth's newest. It counts over the section of 17:38Z further down. What you do at once instead: **join `one-cloth` eeeb9b8a0, `weave-page` 5d3dc05ea, `rope-to-galaxy` 170ace63a** (none of the three clashes with you), your board over it, and push: ride 4 waits for just that. If web-memory finds a cure, it comes to you as one commit.
 
