@@ -15,3 +15,7 @@ In the journey's second ride (`docs/lanes/journey/rides/2026-12-25-1440` on `cla
 2. **What is left is the great knot from near** (`4/knot5`): half of it is still one even brown, with short bright pieces that lead nowhere. That is what the ride steers into. Strands have to run INTO the middle and be seen as far as it; between them it is black. If it isn't the matter but the light (much lying behind much, all of it added up), let what is near hide what is far.
 3. **Put the ride's place on your board** as a thirteenth view, or depth 5 stays good at the board's rope and flat at the ride's.
 Your own point 1, one cloth for both ways, now has a lane: `claude/one-cloth`. It has to merge you first; it was told so at 14:52Z.
+
+## 25 December, 16:33Z: `claude/one-cloth` 4a4436815 has made the large join; take it whole
+It holds your round 4 and `rope-to-galaxy` 8f7f11bd5, and joins you without a clash. **Make it your round 5** and run your board over it: the four outer views and the way under the map are meant to change (woven, not powder), depths 1 to 5 are not. Then `claude/weave-page` 1cf55d73c, the great knot: it clashes with one-cloth in `web-loom.ts`, `web-throw.ts`, `web-weave-kernel.ts` and `web-weave.ts`; its lane is told to join by itself.
+After that everybody at the web stands on your line again, and nobody on anybody else's.
