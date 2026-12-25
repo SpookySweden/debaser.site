@@ -1,6 +1,6 @@
 # THE HAND'S KEYS: report
 
-**To try it:** `/forum?land=1`, put the site's window away, roll the wheel down to some hundred metres and stop. One line of large words comes: **HOLD R: RAISE A ROCK · U: TAKE IT BACK · HOLD F: FASTER TIME**, and a ring on the ground under the mouse. Hold R over a river two or three times beside each other, then hold F.
+**To try it:** `/forum?land=1`, put the site's window away, roll the wheel down to some hundred metres and stop. One line of large words comes: **HOLD R: RAISE A ROCK · U: TAKE IT BACK · HOLD F: FASTER TIME** (and TAKE EVERYTHING BACK, once two things stand), and a ring on the ground under the mouse. Hold R over a river two or three times beside each other, then hold F.
 
 **Kept:** the page without the key, cell for cell and file for file; the flight, the bank, the walk. **Better:** the hand's keys are called. Whoever knows nothing finds them, and a rock across a river makes a lake that one watches grow and finds again from seven kilometres up.
 
@@ -35,6 +35,23 @@ LINE's check looked for the words at a fixed moment and was red on the first com
 **Not known here, only a real card can say:** how long a bite is. On the card this container imitates the first use of the rocks' `land` alone holds a picture for some 5 s, five others 0.3 to 0.6, `dug` 1.3; and that of `close`, which is `main`'s and older than all this, some 15 s in orbit (FIRST doesn't count it: its clock ends inside it). An imitated card puts a program together on the processor, so none of it says anything about the small chip, where the first uses were measured at 16 to 80 ms (`dug` 859 once in three, and `close` may then have been in its way).
 **Where to look if a flight is red:** the one constant is `LAYS` in `round.ts` (pictures between two bites); which program it was, by the lengths in `FEEDBACK.md` (the ring's is the short one with `uInk`).
 
+## THE WISHES (after FIRST ROCK)
+| Wish | What one sees now |
+|---|---|
+| **Holding U** | goes on taking back after 0.45 s, quicker and quicker, and the line counts: 59 TAKEN BACK · NOTHING IS LEFT. Sixty pits (ten seconds of L) are asked back in 3.3 s and gone from the land after 5.4. A short press takes one, as before. For this all that wait to go sink together (32 at once at the most), where each used to wait for the one before it, 1.2 s and more apiece |
+| **All of it at once** | TAKE EVERYTHING BACK stands in the line as soon as two things stand. Pressed, it asks: TAKE BACK ALL 3 THAT STAND HERE, FROM EARLIER DAYS TOO? YES, ALL OF IT / NO, KEEP IT. NO lies under the mouse; ESC and flying on mean no as well. YES empties the land and this browser's store. No letter for it: nobody should press it by mistake |
+| **Where the lake is** | once, for nine seconds, when F is let go and a lake of 2 m or more stands out of sight: THE LAKE IS BEHIND YOUR ROCK · ROLL OUT TO SEE IT, or BEHIND YOU. Where it lies open before one nothing is said |
+| **The line of numbers** | hidden, unless the address has `&ms=1` beside the key (`?land=1&ms=1`). **It is still written, hidden,** so a measuring page that reads `textContent` goes on as it did; one that reads `innerText`, or a film that wants it seen, needs `&ms=1` |
+
+| Claim (`check-hand-keys`) | Found | Its fault, planted |
+|---|---|---|
+| HOLD | the numbers above; nothing left in the list | U that takes one and no more: 58 left |
+| ALL, the real page | not offered with one rock, offered with three; NO 3, ESC 3, YES 0 kept in the store | a YES nobody hears: 3 |
+| NUMBERS, the real page | seen: no; with `&ms=1`: yes | (the two are each other's) |
+| WHERE | said once, gone again, not a second time; from the wall's dry side "behind", looking away "back", from the lake's side nothing | said every time |
+| BACK (`check-hand-lake`): what is taken back never was, to the last bit, one or all | holds with the group | 32 tiles others |
+
+**What three rocks cost the card** is being taken apart on a copy of its own; it comes with the next push.
 ## What isn't right
 1. **Not timed by me on a real card; the coordinator flew it on the small chip** (`FEEDBACK.md` on `main`, 20:29Z): the picture stands 40 to 180 ms as one first comes to rest and 35 to 141 while a rock rises. So points 2 and 3 are the imitated card's alone. **Open there: three rocks cost the card 6 to 11 ms a picture,** as much as all other ground together; asked for is 1.5.
 2. **The words may come a little late** for whoever flies straight down from a page just opened: they wait until R works (FIRST ROCK, above).
@@ -47,8 +64,6 @@ LINE's check looked for the words at a fixed moment and was red on the first com
 9. The stream over the wall runs in corners where it leaves the rock, as in the lake's own lane.
 10. Under a phone's width there is no line (desktop first), and with motion switched off there is no such land at all.
 
-## Asked for next (`FEEDBACK.md` on `main`), not begun
-The rocks' cost · the words say where the lake is · the line of numbers at the top only when asked for · holding U goes on taking back · TAKE EVERYTHING BACK. And join `main` first: two faults of mine were mended there in review and are not in this branch: with the hand out ESC was taken from somebody typing in a field, and flying far out while the card was at the rocks' programs could show sky where the planet is.
 
 ## How it behaves
 | | |
