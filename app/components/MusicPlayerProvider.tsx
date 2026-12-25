@@ -1026,7 +1026,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       }
 
       // In a room the room moves on (WatchRoom listens to this element's `ended` itself).
-      if (roomRef.current !== null) {
+      if (roomRef.current !== null && !isProjectSong(queue[index]?.src)) {
         // Your own room's screen is drawn even folded away, where nobody sees its UP NEXT: the end is noted, so the bar
         // can show the cards instead (BarUpNext.tsx).
         if (roomRef.current.roomId === ownRef.current?.roomId && queue[index] !== undefined) noteBarRanOut(queue[index].src);
@@ -1274,7 +1274,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   const next = useCallback(() => {
     setError(null);
     // The host's NEXT is the room's skip: the room puts on what it plays next.
-    if (hostingRoom()) {
+    if (hostingRoom() && !isProjectSong(queue[index]?.src)) {
       roomRef.current?.onNext();
       return;
     }
@@ -1285,12 +1285,12 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     // From the empty bar, NEXT lands on where the shelf stands rather than the one after it.
     if (took === 'none') setIndex(chosen ? (current) => nextIndex(current, queue.length) : index);
     else if (took === 'other') setPlaying(false);
-  }, [chosen, hostingRoom, index, playUpNext, queue.length]);
+  }, [chosen, hostingRoom, index, playUpNext, queue]);
 
   const previous = useCallback(() => {
     setError(null);
     // The host's back arrow is the room's (ROOMSYNC): what played before starts again.
-    if (hostingRoom()) {
+    if (hostingRoom() && !isProjectSong(queue[index]?.src)) {
       roomRef.current?.onPrevious();
       return;
     }
@@ -1298,7 +1298,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     stopFollowing('');
     setAllowedSrc(null);
     setIndex(chosen ? (current) => previousIndex(current, queue.length) : index);
-  }, [chosen, hostingRoom, index, queue.length]);
+  }, [chosen, hostingRoom, index, queue]);
 
   const playAt = useCallback(
     (target: number) => {
@@ -1382,7 +1382,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   // An off-queue play while hosting a room: it goes into the room's queue as playing (the room then cues it).
   const play = useCallback(
     (wanted: AudioTrack, origin?: PlayOrigin, start?: PlayStart) => {
-      if (start?.follow !== true && !isProjectSong(wanted.src) && hostingRoom()) {
+      if (start?.follow !== true && hostingRoom() && !isProjectSong(wanted.src)) {
         roomRef.current?.onPlay([wanted]);
         return;
       }
@@ -1395,7 +1395,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     (tracks: AudioTrack[], origin?: PlayOrigin) => {
       const [first, ...rest] = tracks;
       if (first === undefined) return;
-      if (!isProjectSong(first.src) && hostingRoom()) {
+      if (hostingRoom() && !isProjectSong(first.src)) {
         roomRef.current?.onPlay(tracks);
         return;
       }

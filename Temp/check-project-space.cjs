@@ -1,6 +1,6 @@
 /*
  * Members' projects (SPEC-new-projects.md), the rules and the mock store:
- *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/order.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts app/lib/audio/project-song.ts app/lib/audio/format.ts app/lib/audio/mock-music-repository.ts app/lib/watch/links.ts app/lib/watch/songs.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/order.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts app/lib/audio/project-song.ts app/lib/audio/format.ts app/lib/audio/mock-music-repository.ts app/lib/watch/links.ts app/lib/watch/songs.ts app/lib/audio/forum-tracks.ts app/lib/forum/mock-repository.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-project-space.cjs
  *
  *   1. every role against every action: see it, see a shelf, write on a shelf, change its settings, remove it;
@@ -379,6 +379,20 @@ const person = (id, role, shelves = null) => ({ projectId: 'p', personId: id, pe
   const playlist = await music.savePlaylist({ ownerId: 'u', name: 'mine', items: [entry('a'), entry(private_), entry('b', songLink({ src: private_, title: 't' }))] });
   assert.deepEqual(playlist.items.map((one) => one.trackId), ['a'], 'a saved list leaves a project\'s song out');
   await assert.rejects(music.togglePlaylistTrack({ ownerId: 'u', playlistId: playlist.id, trackId: 'project:item-1' }), /STAYS IN ITS PROJECT/);
+
+  // A post is public: nothing is filed under one, and neither forum store takes one.
+  const { trackTargets } = require('./project-space-out/audio/forum-tracks.js');
+  const { getMockForumRepository } = require('./project-space-out/forum/mock-repository.js');
+  const shelfTrack = (src) => ({ id: src, title: src, credit: 'x', kind: '', src, length: '--:--', tags: [], folderPath: null, shelf: 'bucket' });
+  assert.deepEqual(trackTargets([shelfTrack(theme), shelfTrack(private_)]).map((one) => one.anchor.id), [`track:${theme}`], 'FILE UNDER leaves it out');
+  const forum = getMockForumRepository();
+  const post = { title: 'T', body: 'B', author: { id: 'u', displayName: 'U' }, anchor: { kind: 'general', id: 'general', label: 'BOARD' } };
+  const carried = { src: private_, title: 't', credit: 'x', tags: [] };
+  await assert.rejects(forum.createThread({ ...post, track: carried }), /STAYS IN ITS PROJECT/);
+  await assert.rejects(forum.createThread({ ...post, anchor: { kind: 'track', id: `track:${private_}`, label: 't' } }), /STAYS IN ITS PROJECT/);
+  await assert.rejects(forum.createThread({ ...post, anchor: { kind: 'track', id: 'track:data:audio/wav;base64,AA', label: 't' } }), /STAYS IN ITS PROJECT/);
+  const kind = await forum.createThread(post);
+  await assert.rejects(forum.addComment({ threadId: kind.id, body: 'b', author: post.author, track: carried }), /STAYS IN ITS PROJECT/);
 
   kept.clear();
   const album = await owner.create({ ...input, visibility: 'public', shelves: ['music'] });

@@ -19,3 +19,8 @@ export const PROJECT_SONG_STAYS = 'A PROJECT\'S SONG STAYS IN ITS PROJECT';
 export function withoutProjectSongs<T extends { trackId: string; link?: { url: string } }>(items: T[]): T[] {
   return items.filter((item) => !isProjectSong(item.trackId) && !isProjectSong(item.link?.url));
 }
+
+/** A post or reply must not carry a project's song, in its player or in what it is filed under (`track:<address>`). */
+export function refuseProjectSongInPost(input: { track?: { src: string } | null; anchor?: { id: string } | null }): void {
+  if (isProjectSong(input.track?.src) || isProjectSong(input.anchor?.id.replace(/^track:/, ''))) throw new Error(`${PROJECT_SONG_STAYS}.`);
+}
