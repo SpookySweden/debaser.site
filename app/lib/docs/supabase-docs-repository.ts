@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '../supabase/client';
+import { PROJECT_DOCS_ON, isDocShelf, type DocShelfId } from './project-switch';
 import { isDocAccess, isDocSlug, PICTURE_BUCKET, PICTURE_MAX_BYTES, PICTURE_TYPES, sortByUpdated } from './rules';
 import { LORE_STARTERS_ONLY } from './types';
 import type {
@@ -102,6 +103,38 @@ function toSummary(row: SummaryRow): DocSummary {
   };
 }
 
+/** What `project_docs` and `project_doc` answer: the name is already the one this reader may be told. */
+type ProjectDocRow = {
+  id: string;
+  project: string;
+  shelf: string;
+  title: string;
+  summary: string;
+  yjs_state: string;
+  body_text: string;
+  created_at: string;
+  updated_at: string;
+  person: string | null;
+  name: string;
+};
+
+function fromProject(row: ProjectDocRow): DocSummary {
+  return {
+    id: row.id,
+    slug: null,
+    title: row.title,
+    summary: row.summary,
+    access: 'project',
+    folderId: null,
+    ownerId: row.person,
+    ownerLabel: row.name,
+    createdAt: row.created_at,
+    createdByLabel: row.name,
+    updatedAt: row.updated_at,
+    updatedByLabel: row.name,
+  };
+}
+
 function toFolder(row: FolderRow): DocFolder {
   return {
     id: row.id,
@@ -173,11 +206,13 @@ class SupabaseDocsRepository implements DocsRepository {
   async listFolders(): Promise<DocFolder[]> {
     const { data, error } = await this.client().from('doc_folders').select(FOLDER_COLUMNS).order('name').limit(500);
     if (error !== null) throw plain(error, 'FOLDERS DID NOT LOAD.');
-    return ((data ?? []) as FolderRow[]).map(toFolder);
+    // A project's folders are not part of anybody's DOCS: its documents are reached from the project.
+    return ((data ?? []) as FolderRow[]).filter((row) => row.kind !== 'project').map(toFolder);
   }
 
   async listDocs(scope: DocScope = {}): Promise<DocSummary[]> {
-    let query = this.client().from('docs').select(SUMMARY_COLUMNS);
+    // Nor are its documents: they are listed on the project's shelves alone, never in DOCS, LORE or SEARCH.
+    let query = this.client().from('docs').select(SUMMARY_COLUMNS).neq('access', 'project');
     if (scope.folderId !== undefined) query = scope.folderId === null ? query.is('folder_id', null) : query.eq('folder_id', scope.folderId);
     if (scope.ownerId !== undefined) query = query.eq('owner_id', scope.ownerId);
     const { data, error } = await query.order('updated_at', { ascending: false }).limit(500);
@@ -209,7 +244,56 @@ class SupabaseDocsRepository implements DocsRepository {
   async getDoc(id: string): Promise<DocRecord | null> {
     const { data, error } = await this.client().from('docs').select(RECORD_COLUMNS).eq('id', id).limit(1);
     if (error !== null) throw plain(error, 'THE DOCUMENT DID NOT LOAD.');
-    return this.withRole(((data ?? []) as RecordRow[])[0]);
+    const found = await this.withRole(((data ?? []) as RecordRow[])[0]);
+    if (!PROJECT_DOCS_ON) return found;
+    return found === null ? this.forVisitor(id) : this.placed(found);
+  }
+
+  /** A project's document: which shelf it is on, and whether this reader may delete it. */
+  private async placed(doc: DocRecord): Promise<DocRecord> {
+    if (doc.access !== 'project' || doc.folderId === null) return doc;
+    const [folder, may] = await Promise.all([
+      this.client().from('doc_folders').select('project, shelf').eq('id', doc.folderId).limit(1),
+      this.client().rpc('can_remove_project_doc', { target: doc.id }),
+    ]);
+    const row = ((folder.data ?? []) as { project: string; shelf: string }[])[0];
+    if (row === undefined || !isDocShelf(row.shelf)) return doc;
+    return { ...doc, project: { projectId: row.project, shelf: row.shelf, mayRemove: may.error === null && may.data === true } };
+  }
+
+  /**
+   * A signed-out visitor reads a project's document through its own function: the tables show them nothing of it.
+   * Anything else they can't open stays unopened (the function answers only for a project's document).
+   */
+  private async forVisitor(id: string): Promise<DocRecord | null> {
+    const session = await this.client().auth.getSession();
+    if (session.data.session !== null) return null;
+    const { data, error } = await this.client().rpc('project_doc', { target: id });
+    if (error !== null) return null;
+    const row = ((data ?? []) as ProjectDocRow[])[0];
+    if (row === undefined || !isDocShelf(row.shelf)) return null;
+    return {
+      ...fromProject(row),
+      state: row.yjs_state,
+      bodyText: row.body_text,
+      boardThreadId: null,
+      role: 'read',
+      project: { projectId: row.project, shelf: row.shelf, mayRemove: false },
+    };
+  }
+
+  async projectDocFolder(projectId: string, shelf: DocShelfId): Promise<string> {
+    if (!PROJECT_DOCS_ON) throw new Error('PROJECT DOCUMENTS ARE NOT ON.');
+    const { data, error } = await this.client().rpc('project_doc_folder', { project: projectId, shelf });
+    if (error !== null || typeof data !== 'string') throw plain(error ?? { message: '' }, 'YOU CAN\'T ADD TO THIS SHELF.');
+    return data;
+  }
+
+  async listProjectDocs(projectId: string, shelf: DocShelfId): Promise<DocSummary[]> {
+    if (!PROJECT_DOCS_ON) return [];
+    const { data, error } = await this.client().rpc('project_docs', { project: projectId, shelf });
+    if (error !== null) throw plain(error, 'THE SHELF DID NOT LOAD.');
+    return ((data ?? []) as ProjectDocRow[]).map(fromProject);
   }
 
   async getDocBySlug(slug: string): Promise<DocRecord | null> {

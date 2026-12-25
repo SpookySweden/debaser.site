@@ -124,17 +124,33 @@ async function waitSaved(page) {
 }
 
 // Updated on purpose for SPEC-animate-ui.md: the strip, the tools and the timeline's keys moved into the pop-up, the menu and the timeline's menu.
-/** Open the tools with their key and press a swatch. */
+/** Open the tools with their key, press a swatch, and close them again: they stay open until told (2026-12-25). */
 async function pickColour(page, name) {
   await openTools(page);
   await page.locator('[data-animate-popup]').getByRole('button', { name, exact: true }).click();
+  await closeTools(page);
 }
 
-/** The tool pop-up: X in a drawing project; in a pixel project X swaps the colours, so the [ TOOLS ] key. */
+/** The tool pop-up, on F in every project (X, its key until 2026-12-25, swaps the two colours). */
 async function openTools(page) {
-  if (await page.evaluate(() => window.__animate.isPixel)) await page.locator('[data-animate-tools-key]').click();
-  else await page.keyboard.press('x');
+  if ((await page.locator('[data-animate-popup]').count()) === 0) await page.keyboard.press('f');
   await page.locator('[data-animate-popup]').waitFor();
+}
+
+async function closeTools(page) {
+  if ((await page.locator('[data-animate-popup]').count()) === 1) await page.keyboard.press('f');
+  await page.locator('[data-animate-popup]').waitFor({ state: 'detached' });
+}
+
+/** A drawing tool by its key, which goes round the tools it shares it with (Clip Studio Paint's keys, 2026-12-25). */
+async function take(page, word) {
+  const key = { INK: 'p', PENCIL: 'p', FLAT: 'b', ERASER: 'e' }[word];
+  const inHand = () => page.locator('[data-animate-status] > span').first().textContent();
+  for (let i = 0; i < 3 && (await inHand()) !== word; i += 1) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(40);
+  }
+  check(`${word} is in hand`, (await inHand()) === word, await inHand());
 }
 
 /** Press a row of the menu, opened with its key. */
@@ -160,10 +176,10 @@ const phases = {};
 phases.phase0 = async (page, shot) => {
   console.log('Phase 0: Skeleton');
   check('the studio opens', (await page.locator('[data-animate-stage]').count()) === 1);
-  check('the nav has one ANIMATE key', (await page.getByRole('link', { name: 'ANIMATE', exact: true }).count()) === 1);
+  check('the nav has one ANIMATE key', (await page.getByRole('link', { name: /^ANIMATE( WIP)?$/ }).count()) === 1);
 
   // Pressure: a heavy stroke is wider than a light one.
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   await penStroke(page, Array.from({ length: 30 }, (_, i) => [200 + i * 12, 200, 0.15]));
   await penStroke(page, Array.from({ length: 30 }, (_, i) => [200 + i * 12, 300, 1]));
   const widthAt = async (y) => {
@@ -211,7 +227,7 @@ phases.phase0 = async (page, shot) => {
   check('a cancelled stroke leaves nothing', (await frameOps(page)) === 2 && (await pixel(page, 500, 500)) === '#ffffff');
 
   // The eraser.
-  await page.keyboard.press('e');
+  await take(page, 'ERASER');
   await penStroke(page, Array.from({ length: 20 }, (_, i) => [300 + i * 10, 300, 0.9]));
   await page.waitForTimeout(50);
   check('the eraser cuts the line', (await pixel(page, 380, 300)) === '#ffffff');
@@ -219,7 +235,7 @@ phases.phase0 = async (page, shot) => {
   await page.waitForTimeout(100);
   check('undo restores what was erased', (await pixel(page, 380, 300)) === '#000000');
 
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   await shot('phase0-desktop');
 
   // Autosave: reload the tab and the work is back.
@@ -319,7 +335,7 @@ phases.phase1 = async (page, shot) => {
   await page.evaluate(() => {
     window.showSaveFilePicker = undefined;
   });
-  await page.keyboard.press('i');
+  await take(page, 'INK');
 
   // Drawing on empty frames makes drawings; the frame keys walk them.
   await penStroke(page, mark(200, 200));
@@ -438,10 +454,12 @@ phases.phase1 = async (page, shot) => {
     window.__animate.tweak((p) => ({ ...p, frames: 6, fps: 12 }));
   });
   await page.keyboard.press('Enter');
-  const looped = await watch(1200);
+  // Long enough for a slow machine, which shows only some of the frames, to show the last one.
+  const looped = await watch(3000);
   await page.keyboard.press('Enter');
   const loopedText = looped.join(',');
-  check('LOOP runs and comes back round', /5,0/.test(loopedText) && looped.length >= 6, loopedText);
+  const back = looped.map((f, i) => i > 0 && f < looped[i - 1]);
+  check('LOOP runs and comes back round', looped.includes(5) && looped.includes(0) && back.filter(Boolean).length >= 2 && !back.some((b, i) => b && back[i - 1]) && looped.length >= 6, loopedText);
   await page.waitForTimeout(100);
   check('Enter stops it', !(await state(page, () => window.__animate.project && document.querySelector('[aria-pressed="true"][title="ENTER"]') !== null)));
 
@@ -452,10 +470,12 @@ phases.phase1 = async (page, shot) => {
   await page.keyboard.press('Enter');
   const ponged = await watch(1500);
   await page.keyboard.press('Enter');
-  check('PING-PONG comes back down', /5,4/.test(ponged.join(',')) && /1,0|0,1/.test(ponged.join(',')), ponged.join(','));
+  // Down twice running, which LOOP never does (it drops to the start and climbs again): a slow machine shows only some of the frames.
+  const downTwice = ponged.some((f, i) => i > 1 && f < ponged[i - 1] && ponged[i - 1] < ponged[i - 2]);
+  check('PING-PONG comes back down', ponged.includes(5) && downTwice && ponged.includes(0), ponged.join(','));
 
   await page.evaluate(() => window.__animate.goToFrame(2));
-  await page.keyboard.press('b');
+  await page.keyboard.press('Alt+b');
   await page.evaluate(() => window.__animate.goToFrame(4));
   await page.keyboard.press('n');
   await framesTile(page, 'LOOP');
@@ -532,7 +552,7 @@ phases.phase2 = async (page, shot) => {
   console.log('Phase 2: Organise');
   await layersOut(page);
   await freshProject(page);
-  await page.keyboard.press('f');
+  await take(page, 'FLAT');
   const rowIds = () => page.evaluate(() => window.__animate.project.nodes.map((n) => n.name));
 
   // Colour on the bottom layer, a new layer above: the top one covers it.
@@ -664,7 +684,7 @@ phases.phase2 = async (page, shot) => {
   // The pressure curve changes the line. Same light pen, a soft curve makes it thicker.
   await freshProject(page);
   await pickColour(page, 'BLACK');
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   await penStroke(page, Array.from({ length: 30 }, (_, i) => [200 + i * 12, 200, 0.3]));
   await page.keyboard.press('Control+,');
   await page.getByRole('button', { name: '[ SOFT ]' }).click();
@@ -706,7 +726,7 @@ phases.phase2 = async (page, shot) => {
   await page.waitForTimeout(120);
   check('backspace deletes what is selected', (await pixel(page, 380, 500)) === '#ffffff');
   await page.keyboard.press('Control+d');
-  await page.keyboard.press('i');
+  await take(page, 'INK');
 
   // Rebuilt from data: throw a plane's picture away and it comes back the same.
   const rebuilt = await page.evaluate(async () => {
@@ -786,7 +806,7 @@ phases.phase3 = async (page, shot) => {
   }, [plane, x, y]);
 
   // Ink a box with a small gap in its top edge.
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   check('ink draws on the Line plane', (await state(page, () => window.__animate && document.querySelector('[data-animate-plane="line"]').getAttribute('aria-pressed'))) === 'true');
   await penStroke(page, along(420, 200, 800, 200), { gapMs: 1 });
   await penStroke(page, along(800, 200, 800, 600), { gapMs: 1 });
@@ -817,7 +837,7 @@ phases.phase3 = async (page, shot) => {
   await shot('phase3-closure');
 
   // Flat colour starts inside and runs out over the line: it stops.
-  await page.keyboard.press('f');
+  await take(page, 'FLAT');
   await pickColour(page, 'ROSE');
   check('flat colour goes to the Colour plane', (await state(page, () => document.querySelector('[data-animate-plane="colour"]').getAttribute('aria-pressed'))) === 'true');
   await penStroke(page, along(600, 400, 1000, 400), { gapMs: 1 });
@@ -872,7 +892,7 @@ phases.phase3 = async (page, shot) => {
   check('and smarts come straight back', (await page.locator('[data-animate-badge]').count()) === 0);
 
   // Lines changed after colouring: a wall through the box. Smart colour moves; raw stays.
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   await pickColour(page, 'BLACK');
   await penStroke(page, along(650, 200, 650, 600), { gapMs: 1 });
   await page.waitForTimeout(1400);
@@ -937,7 +957,7 @@ phases.phase3 = async (page, shot) => {
   await page.waitForTimeout(300);
   check('and undo unsnaps it', (await pixel(page, 900, 250)) === '#28c745', await pixel(page, 900, 250));
   await page.keyboard.press('Control+d');
-  await page.keyboard.press('f');
+  await take(page, 'FLAT');
 
   // Reloading keeps it all, smarts included: nothing depends on memory.
   await waitSaved(page);
@@ -947,7 +967,7 @@ phases.phase3 = async (page, shot) => {
   const opsCount = (await opsOf('colour')).length;
   check('a reload brings the smart drawing back', opsCount >= 3 && (await pixel(page, 620, 400)) === '#fff000', opsCount + ' ' + (await pixel(page, 620, 400)));
   // Painting immediately after a reload, before anything has been read, is still held inside.
-  await page.keyboard.press('f');
+  await take(page, 'FLAT');
   await pickColour(page, 'CANDY');
   await penStroke(page, along(1000, 450, 700, 450), { gapMs: 1 });
   await page.waitForTimeout(1200);
@@ -982,7 +1002,7 @@ phases.phase4 = async (page, shot) => {
   await page.waitForTimeout(80);
 
   // Ink as a fill reference: a Figure on another layer reads its lines.
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   await pickTag('ink');
   await page.waitForTimeout(80);
   await penStroke(page, along(400, 200, 800, 200), { gapMs: 1 });
@@ -992,7 +1012,7 @@ phases.phase4 = async (page, shot) => {
   await page.keyboard.press('Shift+N');
   await page.waitForTimeout(80);
   await pickTag('figure');
-  await page.keyboard.press('f');
+  await take(page, 'FLAT');
   await pickColour(page, 'ROSE');
   await page.waitForTimeout(900);
   await penStroke(page, along(600, 400, 1000, 400), { gapMs: 1 });
@@ -1019,7 +1039,7 @@ phases.phase4 = async (page, shot) => {
   await page.keyboard.press('Shift+N');
   await page.waitForTimeout(80);
   await pickTag('rough');
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   await pickColour(page, 'BLACK');
   await penStroke(page, along(1100, 300, 1500, 300), { gapMs: 1 });
   await page.waitForTimeout(100);
@@ -1134,7 +1154,7 @@ phases.phase5 = async (page, shot) => {
     for (const b of ['ink', 'flat']) engine.setBrushValue(b, { stabiliser: 0 });
   });
   await pickColour(page, 'BLACK');
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   await penStroke(page, mark(300, 300), { gapMs: 1 });
   await page.keyboard.press('.');
   await page.waitForTimeout(60);
@@ -1193,7 +1213,7 @@ phases.phase5 = async (page, shot) => {
     await penStroke(page, along(x1, y1, x0, y1), { gapMs: 1 });
     await penStroke(page, along(x0, y1, x0, y0), { gapMs: 1 });
   };
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   await box(300, 300, 700, 700);
   await page.waitForTimeout(800);
   await page.keyboard.press('g');
@@ -1204,7 +1224,7 @@ phases.phase5 = async (page, shot) => {
   check('a coloured drawing to carry from', (await pixel(page, 500, 500)) === '#e6004c');
   await page.keyboard.press('.');
   await page.waitForTimeout(100);
-  await page.keyboard.press('i');
+  await take(page, 'INK');
   await pickColour(page, 'BLACK');
   await box(320, 320, 720, 720);
   await page.waitForTimeout(800);
@@ -1411,9 +1431,16 @@ phases.phase6 = async (page, shot) => {
       const engine = window.__animate;
       return { stage: document.querySelector('[data-animate-stage]').getBoundingClientRect().height / innerHeight, sheet: (engine.project.height * engine.view.zoom) / innerHeight };
     });
-    check(`${w}x${h}: the sheet's area is at least 70% of the window's height`, sheet.stage >= 0.7, `stage ${Math.round(sheet.stage * 100)}%, sheet ${Math.round(sheet.sheet * 100)}%`);
+    // (Half, and the 70% in full screen, since 2026-12-25: Luke asked for "a smaller version of the animate window by default".)
+    check(`${w}x${h}: the sheet's area is at least half of the window's height`, sheet.stage >= 0.5, `stage ${Math.round(sheet.stage * 100)}%, sheet ${Math.round(sheet.sheet * 100)}%`);
     const keys = await keysOnScreen(page);
     check(`${w}x${h}: no more than 8 keys in the studio`, keys.studio.length <= 8, `${keys.studio.length}: ${keys.studio.join(' | ')}; the site's own: ${keys.site}`);
+    await page.keyboard.press('`');
+    await page.waitForTimeout(300);
+    const inFull = await page.evaluate(() => document.querySelector('[data-animate-stage]').getBoundingClientRect().height / innerHeight);
+    check(`${w}x${h}: and at least 70% of it in full screen`, inFull >= 0.7, `${Math.round(inFull * 100)}%`);
+    await page.keyboard.press('`');
+    await page.waitForTimeout(300);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.waitForTimeout(300);
@@ -1476,25 +1503,26 @@ phases.phase6 = async (page, shot) => {
   const strokeOpacity = await page.evaluate(() => document.querySelector('[data-animate-popup]') !== null);
   check('still open after stepping', strokeOpacity);
 
-  // One press to pick, and it closes itself.
+  // One press to pick, and it stays open until it is closed (Luke, 2026-12-25: "tool selector stays open unless closed"; it closed itself before).
   await page.locator('[data-animate-popup]').getByRole('button', { name: 'FLAT', exact: true }).click();
   await page.waitForTimeout(80);
-  check('one press picks a tool, and it closes itself', (await page.locator('[data-animate-popup]').count()) === 0 && (await page.locator('[data-animate-status]').textContent()).includes('FLAT'), await page.locator('[data-animate-status]').textContent());
-  // Pressing elsewhere just closes it, and draws nothing.
-  const opsNow = await frameOps(page);
-  await page.keyboard.press('x');
+  check('one press picks a tool, and it stays open', (await page.locator('[data-animate-popup]').count()) === 1 && (await page.locator('[data-animate-status]').textContent()).includes('FLAT'), await page.locator('[data-animate-status]').textContent());
+  await page.locator('[data-animate-tools-close]').click();
+  check('its own key closes it', (await page.locator('[data-animate-popup]').count()) === 0);
+  await page.keyboard.press('f');
   await page.waitForTimeout(80);
-  check('X opens them too', (await page.locator('[data-animate-popup]').count()) === 1);
+  check('F opens them too', (await page.locator('[data-animate-popup]').count()) === 1);
   check('the keyboard lands on the tool in hand', await page.evaluate(() => document.activeElement?.textContent === 'FLAT'));
   await page.keyboard.press('ArrowRight');
   check('arrows walk the block', await page.evaluate(() => document.activeElement?.textContent === 'ERASER'), await page.evaluate(() => document.activeElement?.textContent));
   await page.mouse.click(stageBox.x + 6, stageBox.y + stageBox.height - 6);
   await page.waitForTimeout(80);
-  check('pressing elsewhere closes them, and draws nothing', (await page.locator('[data-animate-popup]').count()) === 0 && (await frameOps(page)) === opsNow);
-  await page.keyboard.press('x');
-  await page.keyboard.press('i');
+  check('a press elsewhere leaves them open', (await page.locator('[data-animate-popup]').count()) === 1);
+  await take(page, 'INK');
+  check('and so does a tool key', (await page.locator('[data-animate-popup]').count()) === 1);
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(80);
-  check('a tool key closes them too', (await page.locator('[data-animate-popup]').count()) === 0);
+  check('ESC closes them', (await page.locator('[data-animate-popup]').count()) === 0);
   await page.evaluate(() => window.__animate.setBrushValue('ink', { stabiliser: 0, opacity: 1 }));
   await page.reload();
   await page.waitForFunction(() => window.__animate?.stage != null, null, { timeout: 60000 });
@@ -1533,9 +1561,9 @@ phases.phase6 = async (page, shot) => {
   await page.keyboard.press('Shift+F');
   await page.waitForTimeout(80);
   check("the timeline's menu opens", (await page.locator('[data-animate-frames-menu]').count()) === 1);
-  await page.keyboard.press('x');
+  await page.keyboard.press('f');
   await page.waitForTimeout(80);
-  check('X from a menu shuts it, so the tools are in front', (await page.locator('[data-animate-frames-menu]').count()) === 0 && (await page.locator('[data-animate-popup]').count()) === 1);
+  check('F from a menu shuts it, so the tools are in front', (await page.locator('[data-animate-frames-menu]').count()) === 0 && (await page.locator('[data-animate-popup]').count()) === 1);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Shift+F');
   await page.waitForTimeout(80);
@@ -1571,15 +1599,17 @@ phases.phase6 = async (page, shot) => {
   await freshProject(page);
   const panelsOpened = [];
   const noteDialogs = async () => {
-    const dialogs = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].map((el) => el.getAttribute('aria-label')));
+    // The site's loading screen is a dialog in every page, unseen once entered (`LoadingGate.tsx`): only what is on the screen counts.
+    const dialogs = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].filter((el) => el.getClientRects().length > 0).map((el) => el.getAttribute('aria-label')));
     panelsOpened.push(...dialogs);
   };
   for (let f = 0; f < 6; f += 1) {
-    await page.keyboard.press(f === 0 ? 'i' : '.');
+    if (f === 0) await take(page, 'INK');
+    else await page.keyboard.press('.');
     await penStroke(page, Array.from({ length: 24 }, (_, i) => [400 + f * 150 + Math.cos(i / 3.6) * 80, 200 + f * 90 + Math.sin(i / 3.6) * 80, 0.8]));
     await noteDialogs();
   }
-  await page.keyboard.press('x');
+  await openTools(page);
   await page.locator('[data-animate-popup]').getByRole('button', { name: 'FLAT', exact: true }).click();
   await noteDialogs();
   await page.keyboard.press('Shift+N');
@@ -1588,6 +1618,7 @@ phases.phase6 = async (page, shot) => {
   const ball = await page.evaluate(() => ({ drawings: Object.keys(window.__animate.project.drawings).length, layers: window.__animate.project.nodes.length, onion: window.__animate.project.onion.on }));
   check('the ball: six drawings, a tool change, a new layer, the onion, and no panel to close', ball.drawings >= 6 && ball.layers === 2 && ball.onion && panelsOpened.length === 0, `${JSON.stringify(ball)}, panels: ${panelsOpened.join(',') || 'none'}`);
   await page.keyboard.press('o');
+  await closeTools(page);
 
   // Test 4: full screen.
   await page.keyboard.press('l');
@@ -1613,7 +1644,7 @@ phases.phase6 = async (page, shot) => {
   await shot('phase6-full');
   await penStroke(page, Array.from({ length: 20 }, (_, i) => [300 + i * 8, 700, 0.8]));
   await page.waitForTimeout(60);
-  await page.keyboard.press('x');
+  await page.keyboard.press('f');
   await page.waitForTimeout(100);
   check('the tools still open there', (await page.locator('[data-animate-popup]').getByRole('button', { name: 'LEAVE FULL', exact: true }).count()) === 1);
   await page.keyboard.press('Escape');
@@ -1715,7 +1746,7 @@ phases.phase6 = async (page, shot) => {
     }, selector);
   const barBad = await reachAll('[data-animate-menu-key], [data-animate-tools-key], [data-animate-layers-key], [data-animate-frames-key]');
   check('400% zoom: the small keys can all be reached', barBad.length === 0, barBad.join(' | '));
-  await page.keyboard.press('x');
+  await page.keyboard.press('f');
   await page.waitForTimeout(150);
   await shot('phase6-zoom400-tools');
   const popupBad = await reachAll('[data-animate-popup] button');
@@ -1952,6 +1983,7 @@ phases.pixel2 = async (page, shot) => {
   // PALETTES.
   await openTools(page);
   await page.locator('[data-animate-popup] [data-animate-tile="COLOURS"]').click();
+  await closeTools(page);
   await page.locator('[data-animate-palettes]').waitFor();
   await page.locator('[data-animate-starter="pico-8"]').click();
   const strip = await state(page, () => window.__animate.project.palette.map((s) => s.colour));
@@ -2030,6 +2062,7 @@ phases.pixel2 = async (page, shot) => {
   await page.waitForTimeout(500);
   await openTools(page);
   await page.locator('[data-animate-popup] [data-animate-tile="COLOURS"]').click();
+  await closeTools(page);
   check('MY PALETTES are still there after a reload', (await page.locator('[data-animate-my-palette="MINE"]').count()) === 1);
   await page.evaluate(() => window.__animate.newPixelProject('NEXT', 16, 16));
   await page.waitForFunction(() => window.__animate.project.width === 16, null, { timeout: 10000 });
@@ -2423,6 +2456,7 @@ phases.palettes5 = async (page, shot) => {
   await page.waitForFunction(() => window.__animate.isPixel && window.__animate.project.name === 'PALETTES', null, { timeout: 10000 });
   await openTools(page);
   await page.locator('[data-animate-popup] [data-animate-tile="COLOURS"]').click();
+  await closeTools(page);
   await page.locator('[data-animate-palettes]').waitFor();
   check('signed in, MY PALETTES says they follow you', (await page.locator('[data-animate-palettes-server]').count()) === 1);
   await page.locator('[data-animate-starter="pico-8"]').click();
@@ -3381,7 +3415,7 @@ phases.start = async (page, shot) => {
     await page.getByRole('button', { name: '[ DRAWING ]' }).click();
     check('DRAWING leaves the white sheet, ready', (await box.count()) === 0 && !(await page.evaluate(() => window.__animate.isPixel)));
     await reopen();
-    await page.keyboard.press('i');
+    await take(page, 'INK');
     await penStroke(page, line(200, 200, 500, 300));
     await page.waitForTimeout(200);
     check('a press on the sheet closes it, and that press already draws', (await box.count()) === 0 && (await frameOps(page)) === 1);

@@ -1,5 +1,8 @@
 # Feedback
 
+## 17:48Z: `claude/the-line-waiting` is worth keeping fresh: it spares everybody nine clashes
+`claude/country` 98fa0eee1 (the 16th, with a switch of its own) goes into it without a clash; it lacks some 60 of the line's commits (seven files clash: `call-up.ts`, `near.ts`, `round.ts`, `shade.ts`, `squares.ts`, `fly-the-land-on.ts`, `stage.cjs`). When the line rests for its times, bring both in there. Nothing of it goes into the line before the country's own price is known.
+
 ## 16:54Z: the owner has said "switch on"; what that asks of the line
 `docs/lanes/the-line/ORDER.md` begins with it. For you, before anything else that waits:
 1. **`claude/things-anywhere` (b9c0c6ee5) into the line, alone,** without the country and the bones it stands with on `claude/the-line-waiting`: `docs/lanes/land-for-all` needs it, for on any other world but the prepared one the ground close by is bare without it. Timed like every join.
@@ -249,3 +252,9 @@ On the land as it is on main (from f19615870) the check drew: WALKING 51 skins, 
 
 # 16:55Z: THE LINE IS STILL CLOSED. things-anywhere (3903a8742) came too early
 Nobody has opened it: all six views under 16 ms on the small chip first (a2079d1fc has no table yet), then one join a push, each timed before the next. Put things-anywhere behind its switch, off, as it stands, or take the join back by a commit; whichever leaves the picture and the time of a2079d1fc. Its turn is P5 in ORDER.md.
+
+## 17:34Z: the last three checks on a2079d1fc, as far as they came
+All three ran out of time at GitHub.
+- **`check-round-ground`:** red are PLACES (from 160 m 4.5 in 100 places lie over half a cell off) and STILL (from 4 km single cells of the bare land change by up to 123 steps while one stands). GROUND, GRAIN, SQUARE and FLOWERS hold; SKYLINE, SKIRTS, BEHIND and BUDGET hold in the two of four parts I read.
+- **`check-dig`:** red are FIVE, AWAY, LOW, HELP and SUN: 94 to 96 of 100 changed cells are right in the first picture after the stroke. PIT, FALL, HEAP and HELPED hold.
+- **`check-calm-meadow`:** no result in 55 minutes.

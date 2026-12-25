@@ -3,6 +3,7 @@
  * database's rules (change A) say the same things, so one check can ask both the same questions.
  */
 import { docSlug, isDocSlug } from '../docs/rules';
+import { PROJECT_DOCS_ON } from '../docs/project-switch';
 import { CHAT_ON } from '../project-chat/switch';
 import { NAME_COLOURS } from '../profile/name-colours';
 import { isLane } from './order';
@@ -41,7 +42,7 @@ export const SHELVES: ShelfInfo[] = [
 ];
 
 /** The shelves that are built. The NEW PROJECT form lists only these, so nothing is promised early. */
-export const WORKING_SHELVES: ShelfId[] = ['concepts', 'music', 'notes', 'links', 'board', 'timeline', 'gallery', 'people', ...(CHAT_ON ? (['chat'] as const) : [])];
+export const WORKING_SHELVES: ShelfId[] = ['concepts', 'music', 'notes', 'links', 'board', 'timeline', 'gallery', 'people', ...(CHAT_ON ? (['chat'] as const) : []), ...(PROJECT_DOCS_ON ? (['lore', 'docs'] as const) : [])];
 
 /** The shelves whose rows are pictures. */
 export const PICTURE_SHELVES: ShelfId[] = ['concepts', 'gallery'];
