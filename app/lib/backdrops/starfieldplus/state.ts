@@ -448,6 +448,8 @@ export type TerrainView = {
   late: number;
   /** OMEGA: how much time slows over this planet (`slowing`). */
   slowing: number;
+  /** NEAR WAYS: how long its day is with time at its own pace (seconds). */
+  day: number;
 };
 
 export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };

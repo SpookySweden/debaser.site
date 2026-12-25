@@ -9,6 +9,7 @@
  *
  * While the sun stands and nobody goes far it costs nothing. When it runs, some steps are made each picture, and the edge glides from the last told to the new.
  */
+import { Programs } from './programs';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, facePoint, nameOf, type Square, type Three } from './squares';
 
 /** Samples along a net; metres from one to the next; the ladder's levels its heights are read from, the coarser ones first, for where the finest isn't there yet. */
@@ -55,15 +56,19 @@ export class FarFirst {
     const l = Math.hypot(at[0], at[2]), e: Three = [at[2] / l, 0, -at[0] / l]; this.F = [e, [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]], at];
   }
   /** Somebody dug or heaped close by: the finest net is read anew, and told in the next picture. */
+  /** Rock has come or gone: every net holds it, not the finest alone. */
+  rocked(): void { for (const n of this.nets) n.name = ''; this.fell = false; this.looked = 99; }
   dug(): void { this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
   private fell = false;
-  lost(): void { this.card = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
+  lost(): void { this.card = null; this.made = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
 
+  /** Its three programs, made in the background (`programs.ts`). False: not done yet, and there is no such shade until they are. */
+  private made: Programs | null = null;
+  private awake(gl: WebGL2RenderingContext): boolean { if (this.made === null || this.made.gl !== gl) this.made = new Programs(gl, 'far', [['put', [PUTV, PUTF]], ['walk', [FULLV, WALKF]], ['sky', [FULLV, OPENF]]]); return this.made.look(); }
   private start(gl: WebGL2RenderingContext): Card {
     if (this.card !== null && this.card.gl === gl) return this.card; if (this.card !== null) this.lost(); gl.getExtension('EXT_color_buffer_float');
-    const program = (v: string, f: string): WebGLProgram => { const p = gl.createProgram() as WebGLProgram; for (const [k, t] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const s = gl.createShader(k) as WebGLShader; gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) throw new Error(`far: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`); return p; };
     const T2 = gl.TEXTURE_2D, TA = gl.TEXTURE_2D_ARRAY, tex = (target: number, format: number, size: number, layers: number, filter: number): WebGLTexture => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(target, t); if (layers > 0) gl.texStorage3D(target, 1, format, size, size, layers); else gl.texStorage2D(target, 1, format, size, size); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(target, k, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(target, k, gl.CLAMP_TO_EDGE); return t; }, frame = (t: WebGLTexture): WebGLFramebuffer => { const f = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, t, 0); return f; };
-    gl.activeTexture(gl.TEXTURE0); const put = program(PUTV, PUTF), walk = program(FULLV, WALKF), sky = program(FULLV, OPENF), at: Card['at'] = {}; for (const [p, names] of [[put, ['uNet', 'uH', 'uBase']], [walk, ['uFrom', 'uMore', 'uOpen', 'uGo', 'uOn', 'uHow']], [sky, ['uWay']]] as const) for (const n of names) at[n] = gl.getUniformLocation(p, n);
+    gl.activeTexture(gl.TEXTURE0); const made = this.made as Programs, put = made.done.put.p, walk = made.done.walk.p, sky = made.done.sky.p, at: Card['at'] = {}; for (const [p, names] of [[put, ['uNet', 'uH', 'uBase']], [walk, ['uFrom', 'uMore', 'uOpen', 'uGo', 'uOn', 'uHow']], [sky, ['uWay']]] as const) for (const n of names) at[n] = gl.getUniformLocation(p, n);
     const quad = gl.createVertexArray() as WebGLVertexArrayObject, corners = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     const heights = NETS.map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), open = NETS.map(() => tex(T2, gl.R8, N, 0, gl.LINEAR)), work = [0, 1].map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), out = tex(TA, gl.RGBA16F, N, NETS.length * 3, gl.LINEAR), h = tex(T2, gl.R32F, SIDE, 0, gl.NEAREST);
     this.nets = NETS.map(() => ({ x: 0, y: 0, heights: null, name: '', asked: false })); return (this.card = { gl, put, walk, sky, at, h, quad, corners, none: gl.createVertexArray() as WebGLVertexArrayObject, heights, hf: heights.map(frame), open, ff: open.map(frame), work, wf: work.map(frame), out, of: gl.createFramebuffer() as WebGLFramebuffer });
@@ -116,7 +121,7 @@ export class FarFirst {
 
   /** One picture's share. `x`, `y`: over what place the eye is, in the frame; `sun` there. `whole`: if nothing is told yet, all of it now. */
   prepare(gl: WebGL2RenderingContext, x: number, y: number, sun: Three, whole = false): void {
-    if (gl.isContextLost()) return; const c = this.start(gl); this.told.passes = 0; this.told.squares = 0; if (sun[2] < -0.06) { return; }
+    if (gl.isContextLost()) return; if (!this.awake(gl)) return; const c = this.start(gl); this.told.passes = 0; this.told.squares = 0; if (sun[2] < -0.06) { return; }
     this.since += 1; const moved: number[] = []; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y)) moved.push(k); if (this.nets.some((n) => n.heights === null)) return; }
     if (this.job === null && (moved.length > 0 || this.now === null || dot(sun, this.sun) < 0.9999998)) {
       // (Dug by hand: only the finest net has changed, and it is told at once.)

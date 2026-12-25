@@ -11,6 +11,6 @@ function bundle({ name = 'ROUND', from = null, plants = [] } = {}) {
     out[id] = `function (module, exports, require) {\n${js}\n}`; return id; };
   const main = ['squares', 'bed', 'finer', 'words', 'round', 'near-words', 'near', 'call-up', 'far', 'shade-words', 'shade', 'air-lit', 'great-switch'].map((n) => `${T}/round/${n}.ts`).filter((f) => there(f, from)).map(add);
   if (used.size !== plants.length) throw new Error('a plant found no file');
-  const code = `const ${name} = (() => { const M = {}, F = [${out.join(',\n')}]; const require = (id) => { if (!M[id]) { M[id] = { exports: {} }; F[id](M[id], M[id].exports, require); } return M[id].exports; }; return Object.assign({}, ${main.map((k) => `require(${k})`).join(', ')}); })();`; new Function(code); return code;
+  const code = `${require('../round-ground/no-wait.cjs')}const ${name} = (() => { const M = {}, F = [${out.join(',\n')}]; const require = (id) => { if (!M[id]) { M[id] = { exports: {} }; F[id](M[id], M[id].exports, require); } return M[id].exports; }; return Object.assign({}, ${main.map((k) => `require(${k})`).join(', ')}); })();`; new Function(code); return code;
 }
 module.exports = { bundle, BASE, ROOT, T };
