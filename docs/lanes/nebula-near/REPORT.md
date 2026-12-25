@@ -76,7 +76,7 @@ The page's part, rolling in, inside and out. Rented computer, nothing beside it,
 **With the helper at work beside the page, about seven:** `node Temp/NEBULAE/laptop.cjs -- ../nebula-near/speed.cjs which=1 cycle=60 say=1`
 
 ## Checks
-All green, run on the last code before the final join with `main` (which touched nothing of the clouds):
+All green, run on the last code before the final join with `main` (which touched nothing of the clouds; after it: types, the kernel's check, and switched off 31 stills equal to the newest `main`):
 - `check-omega-nebula-near`: 29 lines hold. New: **no picture held on to once its gas has gone by** (34% other than the truth over the stops, 40 allowed, and each still nearer to its own stop), and **at least half of the truth's fine edges at rest**. The limit of 40 is mine, set after seeing the numbers.
 - `check-omega-nebula-laying` (new): the kernel against the plain code, 7 lines, 9 planted faults.
 - `check-omega-cloud-road`, `check-omega-nebulae`, `check-omega-rolls`, and `check-omega-nebula-live`. That last one missed three claims about time while four other jobs ran, and passed alone.
