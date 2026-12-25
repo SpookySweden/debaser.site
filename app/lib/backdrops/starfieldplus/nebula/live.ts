@@ -25,10 +25,10 @@ import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { NIGHT } from '../faraway';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { insideAt, nearAt } from './march';
-import { grainsIn, KNOTS, throughAir, type Air, type Ball } from './air';
+import { grainsIn, KNOTS, throughAir, TIMES, warmed, type Air, type Ball } from './air';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. (ON: Luke, 2026-12-24: "the nebula may go live, the pictures sent yesterday were great". Off again: `false` here, and the line for `0.3/burning/gulf/still` back in `Temp/omega-laws/known.cjs`.) */
 export const NEBULAE = { on: true as boolean };
@@ -613,6 +613,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (big) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
   if (drawn > 0 && !held.bare) putSheet(pixels, sheet);
   const about = round.shown?.a.open ?? null;
+  if (MET.inside && about === null && warms < TIMES) for (const c of clouds.values()) if (c.air !== null) {
+    warmed(c.air.air, (warms += 1), WHICH);
+    break;
+  }
   const its = about === null ? undefined : clouds.get(about.name);
   if (about !== null && its !== undefined && up > 0 && !held.bare) NEBULAE_SEEN.grains = grainsIn(pixels, w, h, its.e, about.air, insideAt(its.off) * up * thereYet(its), 1, now.ground & 0xffffff);
   held.dusty = dustyNow(views, round, camera, w, h);
@@ -1103,8 +1107,10 @@ function askAir(c: Cloud, thread: Helper, now: Now): void {
     if (tiles === null || tiles.length === 0) return;
     const [t] = tiles;
     const cells = new Uint16Array(t.under.buffer);
-    c.air = { air: { n: cells.length === KNOTS ** 3 * 5 ? KNOTS : KNOTS / 2, cells, by: t.near, lamps: c.stood.making.lamps }, tick, word };
+    c.air = { air: { n: cells.length === KNOTS ** 3 * 5 ? KNOTS : KNOTS / 2, cells, by: t.near, lamps: [...c.stood.making.lamps].filter((_, k) => c.stood.on[k]).sort((p, q) => q.power - p.power).slice(0, 5) }, tick, word };
   });
 }
+/** How often those sums were done before they are needed (`air.ts` `warmed`). */
+let warms = 0;
 /** Till when the helper rests. */
 let restTill = 0;

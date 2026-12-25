@@ -619,10 +619,14 @@ function asSeen(tiles: readonly Tile[], dx: number, dy: number, dz: number): voi
 function placedWithin(tiles: readonly Tile[], dx: number, dy: number, dz: number): void {
   const { Dx, Dy, Dz } = flight;
   const by = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
-  const [ux, uy, uz] = [dx * by, dy * by, dz * by];
+  const ux = dx * by;
+  const uy = dy * by;
+  const uz = dz * by;
   const on = Dx * ux + Dy * uy + Dz * uz;
   const aside = Dx * Dx + Dy * Dy + Dz * Dz - on * on;
-  let [x, y, z] = [ux, uy, uz];
+  let x = ux;
+  let y = uy;
+  let z = uz;
   for (let turn = 0; ; turn += 1) {
     const k = tileAt(tiles, x, y, z);
     const t = tiles[k];
