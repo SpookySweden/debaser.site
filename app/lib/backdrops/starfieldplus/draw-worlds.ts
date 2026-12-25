@@ -7,7 +7,9 @@ import { nearly } from './near-ways';
 import { ownPart } from './own-ink';
 import { farCell } from './stages';
 import { farCells } from './draw-lists';
-import { BEACONS, DISC_FULL } from './beacons';
+import { BEACONS, DISC_FULL, lightOfSun } from './beacons';
+import { kelvinOf } from '../cyclical/variety';
+import { UNITS } from '../cyclical/edit-model';
 import type { Companion } from '../cyclical/variety';
 import { nightShare } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type StarSystem, placeOnOrbit, project } from './universe';
@@ -23,8 +25,11 @@ import { drawnAt } from './step-visit';
 import { LOG_ROLL, NEAR_LEAST, NO_MOON, face, facingFrame, moonsIn, moonsOut, projectNear, stretched, sunIn } from './whereabouts';
 import { blastOn, scorched, skinOut, swallowsTo } from './draw-ends';
 import { deepOf } from './bloom';
-import { sunHere } from './sun-now';
+import { heatSeen, sunHere } from './sun-now';
 import { overPage } from './on-page';
+import { lightOff, raysLeft, worldRays, worldShare } from './true-bodies';
+import { raysOf } from './one-light';
+import { trailInk } from './trails';
 
 /** One open system's worlds. */
 export function drawWorlds({
@@ -76,6 +81,7 @@ export function drawWorlds({
   pair: readonly Companion[] | null;
 }) {
   const s = scratch;
+  const share = worldShare(state);
   const planets = Math.min(most, system.planets.length);
   // SUNS LIVE AND DIE: its sun as it is now: how far out its skin is, how far that has been; and what light a blast near by throws on its worlds.
   const itsSun = sunHere(state, k);
@@ -83,6 +89,8 @@ export function drawWorlds({
   const skin = itsSun === null || itsSun.size <= 1.5 ? 0 : skinOut(system, itsSun, sunIn(state));
   const glowing = deepOf(sunCol);
   const flashed = itsSun === null ? 0 : blastOn(state, k);
+  // (TRUE WORLDS: its sun's light, in Suns, as `one-light.ts` has it: what a small world is seen by.)
+  const shines = share === 1 || k !== visiting ? 0 : lightOfSun((system.radius / state.span) * (itsSun?.size ?? 1), kelvinOf(heatSeen(state, k, system.heat))) * (itsSun?.light ?? 1);
   for (let p = 0; p < planets; p += 1) {
     const planet = system.planets[p];
     // FATED CRASHES (CYCLICAL OMEGA's F4): a world fallen into its sun is not drawn (nor picked: picks are what is drawn).
@@ -109,7 +117,7 @@ export function drawWorlds({
       const trueMoons = moonsOf(planet.radius, moonsIn(state));
       const outer = planet.moons[planet.moons.length - 1];
       // (The same sum `zoomMoons` frames by, the outermost moon's FAR end: so the gear is exactly full where the wheel stops.)
-      const reachMoons = where.depth > NEAR_PLANE ? (((outer.a * (1 + outer.e) + (state.features.omega ? moonsOut(planet, size) : 0)) * trueMoons) * focal) / where.depth : Infinity;
+      const reachMoons = where.depth > NEAR_PLANE ? (((outer.a * (1 + outer.e) + (state.features.omega ? moonsOut(planet, size) : 0)) * trueMoons * share) * focal) / where.depth : Infinity;
       state.moonGear[k * 16 + p] = reachMoons === Infinity ? trueMoons : gearOf(Math.log(gearFrameMoons / reachMoons) / LOG_ROLL, trueMoons, planet.radius > GIANT_RADIUS ? GIANT_MOONS_ROLLS : MOONS_ROLLS);
     }
     if (terra) [where.sx, where.sy, where.depth] = [w / 2, h / 2, Math.hypot(px - camera.x, py - camera.y, pz - camera.z)];
@@ -117,10 +125,10 @@ export function drawWorlds({
     if (terra && drawn >= MOST_DRAWN) continue;
     where.sx += bentX;
     where.sy += bentY;
-    let rad = terra ? h / 2 : (planet.radius * size * focal) / where.depth;
+    let rad = terra ? h / 2 : (planet.radius * size * share * focal) / where.depth;
     // SKYLINE: close up, the true size of a ball seen this near (bigger than its depth says), blended in from LIMB_FROM
     // radii away, so farther out it is drawn as it always was.
-    const away = followed ? Math.hypot(px - camera.x, py - camera.y, pz - camera.z) / (planet.radius * size) : Infinity;
+    const away = followed ? Math.hypot(px - camera.x, py - camera.y, pz - camera.z) / (planet.radius * size * share) : Infinity;
     if (away < LIMB_FROM && !terra) rad += (focal / Math.sqrt(Math.max(1e-4, away * away - 1)) - rad) * Math.min(1, LIMB_FROM - away);
     if (followed) followedAway = away;
     if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
@@ -153,7 +161,15 @@ export function drawWorlds({
     // never under BEACON_FLOOR, so it never vanishes when small; it hands over to its disc as it grows (`beacons.ts`).
     if (BEACONS.on && state.features.omega && rad < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], rad, k * 16 + p + 1);
     // (NEAR WAYS: in the system one is in, a world too small for a disc is a point of its own colour with a little cross: one finds it, and knows it again.)
-    if (k === visiting && near && rad < 1.6 && !terra && state.features.omega && nearly('dust')) {
+    // (TRUE WORLDS: in place of that cross the sunlight it throws at the eye: longer the nearer one is, shorter the farther its sun is, none from its night side.)
+    if (share !== 1 && k === visiting && near && !terra) {
+      const [ex, ey, ez] = [camera.x - px, camera.y - py, camera.z - pz], off = Math.hypot(ex, ey, ez) || 1, left = raysLeft(rad) * Math.min(1, fade) * airy;
+      const light = lightOff(rad / focal, length * UNITS.auPerUnit, shines, (tx * ex + ty * ey + tz * ez) / (length * off));
+      const long = worldRays(light, shines, w) * left, ray = mix(trailInk(col), white, 0.4);
+      const gx = Math.floor(where.sx), gy = Math.floor(where.sy);
+      if (long > 0.3) raysOf(long, (dx, dy, part) => { if (part > 0.04) farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(black, ray, part * left)); });
+    }
+    if (share === 1 && k === visiting && near && rad < 1.6 && !terra && state.features.omega && nearly('dust')) {
       const gx = Math.floor(where.sx), gy = Math.floor(where.sy), small = (1.6 - rad) / 1.6;
       const side = mix(black, col, Math.min(1, 0.35 + small)), edge = mix(black, col, 0.55 * small), arm = mix(black, col, 0.4 * small);
       for (const [dx, dy, ink] of [[-1, 0, side], [1, 0, side], [0, -1, side], [0, 1, side], [-1, -1, edge], [1, -1, edge], [-1, 1, edge], [1, 1, edge], [-2, 0, arm], [2, 0, arm], [0, -2, arm], [0, 2, arm]] as const) farCell(farCells, pixels, w, h, gx + dx, gy + dy, ink);

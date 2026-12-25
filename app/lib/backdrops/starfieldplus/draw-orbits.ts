@@ -12,6 +12,10 @@ import {
 import { type StarState, simTime } from './state';
 import { NEAR_LEAST, NO_MOON, orbitDot, stretched, sunIn } from './whereabouts';
 import { laidOn, overPage } from './on-page';
+import { worldShare } from './true-bodies';
+import { truly } from './true-worlds';
+import { pastTrail, pickedAt, railTrail, trailInk, trailLeft, wasOn } from './trails';
+import { sunRadiusOf } from './powers';
 
 /** The nearest and farthest of them, and how much of the near arc's difference the ring's tilt earns (none face-on, all from a quarter). */
 const ringSpan = { near: 0, far: 0, tilt: 0 };
@@ -160,6 +164,23 @@ export function drawOrbit({
   const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * gearHere * focal) / depth : 400;
   // Under the far stages it fades in from 3 cells across and dims past the old reach (`orbitFade`), never popping out.
   const shownFor = (staged ? orbitFade(orbitOnScreen, near, fade) : 1) * airy;
+  if (truly('trails') && readable) {
+    // TRAILS (`trails.ts`): where this world has been, in the place of its whole round.
+    if (orbitsShown <= 0 || (orbitOnScreen <= 3 && planet.loose === undefined)) return;
+    const now = simTime(state);
+    placeOnOrbit(planet, now, at);
+    const body = stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
+    const off = Math.hypot(body.x - camera.x, body.y - camera.y, body.z - camera.z);
+    const visiting = state.visit !== null && state.visit.system === k;
+    const left = trailLeft((planet.radius * size * worldShare(state) * focal) / Math.max(NEAR_LEAST, off));
+    const on = {
+      pixels, w, h, camera, black, ink: trailInk(planetInk(k, p)), light: shownFor * Math.min(1, fade) * left * (0.4 + 1.5 * orbitsShown), picked: visiting && (state.visit?.planet === p || pickedAt(p)),
+      bentX, bentY, farthest: farSys * gearG,
+    };
+    if (planet.loose === undefined) return railTrail(on, planet, planet.m0 + planet.n * now, bx, by, bz, gearHere, sunRadiusOf(state.sb, system, k) * size, orbitOnScreen);
+    const was = wasOn(state, k, p);
+    return pastTrail(on, state, was.key ?? planet, planet.loose, (Math.PI * 2) / Math.abs(was.rail?.n ?? planet.n), (place) => stretched(state, system, planet, bx, by, bz, place, NO_MOON, orbitDot), was.rail);
+  }
   if (orbitsShown > 0 && orbitOnScreen > 3 && shownFor > 0.02) {
     const dots = Math.max(10, Math.min(140, Math.round((orbitOnScreen * 6.3) / 4)));
     const orbitCol = overPage(black, sunCol, (0.12 + orbitsShown * 0.32) * shownFor);
@@ -171,7 +192,7 @@ export function drawOrbit({
       onRing.e = planet.e;
       onRing.ink = planetInk(k, p);
       onRing.light = shownFor * Math.min(1, fade);
-      onRing.disc = (planet.radius * size * focal) / Math.max(NEAR_LEAST, off);
+      onRing.disc = (planet.radius * size * worldShare(state) * focal) / Math.max(NEAR_LEAST, off);
       for (let d = 0; d < dots; d += 1) {
         pointOnEllipse(planet, (d / dots) * Math.PI * 2, at);
         stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);

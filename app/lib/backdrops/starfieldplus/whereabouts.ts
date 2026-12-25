@@ -5,6 +5,7 @@ import { type Camera, type Moon, NEAR_PLANE, type Planet, type Projected, type S
 import { type Hang, RATIOS, type Ratios, seen, sunRamp } from './stretch';
 import { type Anchor, SPHERE_SPAN, moonsOf, seenNear } from './spheres';
 import { isBanded } from './edits';
+import { worldShare } from './true-bodies';
 import { gone } from './loose';
 import { type Free, HOLE, PLANET, WHOLE, sunRadiusOf } from './powers';
 import { at } from './draw-lists';
@@ -24,7 +25,7 @@ export const readableIn = (state: StarState): boolean => BEACONS.on && sunIn(sta
 /** G3: the ramp's flat part ends this share of the first moon's distance (a moon inside it would never move out). */
 const MOON_FLAT = 0.97;
 /** G3: how many times as far out a world's moons are drawn (its own: a giant's 6; 1 as shipped, MOONS off). */
-export const moonScaleOf = (state: StarState, planet: Planet): number => (moonsIn(state) === 1 ? 1 : moonsOf(planet.radius, moonsIn(state)));
+export const moonScaleOf = (state: StarState, planet: Planet): number => (moonsIn(state) === 1 ? 1 : moonsOf(planet.radius, moonsIn(state))) * worldShare(state);
 /** G2 and G3 are OMEGA's: plain STARFIELDPLUS (frozen) reads 1 whatever the rulers say, as `starsOf` does for STARS. */
 export const sunIn = (state: StarState): number => (state.features.omega === true ? RATIOS.SUN : 1);
 export const moonsIn = (state: StarState): number => (state.features.omega === true ? RATIOS.MOONS : 1);
@@ -112,6 +113,7 @@ function widenFree(state: StarState, j: number, b: Free, at: Vec): void {
       [a.at.x, a.at.y, a.at.z] = [FREE_WORLD.x, FREE_WORLD.y, FREE_WORLD.z];
       [a.drawn.x, a.drawn.y, a.drawn.z] = [sx + FREE_WORLD.x * out, sy + FREE_WORLD.y * out, sz + FREE_WORLD.z * out];
       a.radius = a.reach = radius;
+      a.share = worldShare(state);
       near += 1;
     }
   }
@@ -180,6 +182,7 @@ export function stretched(state: StarState, system: StarSystem, planet: Planet |
   STRETCH_RATIOS.SUNGEAR = gear;
   STRETCH_RATIOS.MOONS = moonsK;
   STRETCH_RATIOS.FRAME = frame && sun !== 1;
+  STRETCH_RATIOS.WORLD = worldShare(state);
   return seen(STRETCH_SUN, orbit, moon, STRETCH_HANG, out, STRETCH_RATIOS);
 }
 
@@ -438,7 +441,7 @@ export function followedRadii(state: StarState, size: number, camera: Camera = s
   const off = state.sb.off;
   const k = visit.system * 3;
   const p = stretched(state, system, planet, system.x + off[k], system.y + off[k + 1], system.z + off[k + 2], at, NO_MOON, followedAt);
-  return Math.hypot(p.x - camera.x, p.y - camera.y, p.z - camera.z) / (planet.radius * size);
+  return Math.hypot(p.x - camera.x, p.y - camera.y, p.z - camera.z) / (planet.radius * size * worldShare(state));
 }
 
 export const poseOf = (camera: Camera): Pose => ({ x: camera.x, y: camera.y, z: camera.z, yaw: camera.yaw, pitch: camera.pitch });

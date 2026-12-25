@@ -1,0 +1,47 @@
+/**
+ * TRUE WORLDS, `size` (from the lane TRUE SIZES, 2026-12-24): a world as big against its sun as it truly is. The engine's numbers have a world's radius in units of 12.5 Earths and a sun's in units of one Sun
+ * (109.2 Earths: `cyclical/edit-model.ts` UNITS), and drew both alike: every world nine times too big for its sun.
+ *
+ * Here everything about a world is drawn `worldShare` as big, about its own middle: its disc, its rings, its moons and how far out they go, and how near the camera stands to it and may come. So what is seen AT a world is
+ * the picture it always was; what changes is the way there and how small it is from everywhere else. The numbers bodies move by are untouched: only the drawing asks here, as with the true sun's and moons' distances (`stretch.ts`).
+ */
+import { NEAR_AS_MADE, setNearPlane } from './universe';
+import { RATIOS } from './stretch';
+import type { StarState } from './state';
+import { truly } from './true-worlds';
+
+/** 12.5 Earths over 109.2. */
+export const WORLD_TRUE = 12.5 / 109.2;
+
+/** How big a world and all about it is drawn, against how it was: 1 with the switch off, in STARFIELDPLUS, and with the orbits not at their true width. */
+export const worldShare = (state: StarState): number => (truly('size') && state.features.omega === true && RATIOS.SUN !== 1 ? WORLD_TRUE : 1);
+
+/** Following a world the camera comes that much nearer to all of it, and so does the nearest thing it can see (`NEAR_PLANE`). Asked before each step and each picture. */
+export function setNear(state: StarState): void {
+  const share = state.visit !== null && state.visit.planet >= 0 ? worldShare(state) : 1;
+  setNearPlane(NEAR_AS_MADE * share);
+}
+
+/** How much of the light that falls on it a world throws back (the mean of ours). */
+const THROWN = 0.3;
+/**
+ * The sunlight a world too small to see throws at the eye, in Suns at the earth's distance: weaker the farther it is from its sun, stronger the nearer one is to it, and none from its night side.
+ * `seen` its radius over how far off it is, `au` how far from its sun, `sun` that sun's light, `toward` the cosine between the way to its sun and the way to the eye, from it (1: its whole day is seen).
+ */
+export function lightOff(seen: number, au: number, sun: number, toward: number): number {
+  const turned = Math.acos(Math.max(-1, Math.min(1, toward)));
+  const day = (Math.sin(turned) + (Math.PI - turned) * Math.cos(turned)) / Math.PI;
+  return (THROWN * day * seen * seen * sun) / Math.max(1e-6, au * au);
+}
+/**
+ * How far its rays go (cells of a picture 600 wide): by the logarithm of its light, as the suns' do (`one-light.ts`), so by as much with every roll. The eye is open to the light there is: under a faint
+ * `sun` (Suns) it sees a fainter world, though not as well as under a bright one (`opens`).
+ */
+const RAYS = { ten: 1.5, from: 13.2, most: 11, opens: 0.7 };
+export const worldRays = (light: number, sun: number, w: number): number =>
+  light <= 0 || sun <= 0 ? 0 : Math.max(0, Math.min(RAYS.most, RAYS.ten * (Math.log10(light) - RAYS.opens * Math.log10(sun) + RAYS.from))) * (w / 600);
+/** How much of its rays a world drawn `disc` cells across its radius still has: its own disc takes over from them. */
+export const raysLeft = (disc: number): number => {
+  const t = Math.max(0, Math.min(1, (disc - 2) / 6));
+  return 1 - t * t * (3 - 2 * t);
+};

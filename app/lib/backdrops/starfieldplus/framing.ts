@@ -8,6 +8,7 @@ import { RISE_FROM, farEnd, outwards } from './portrait';
 import { sunRadiusOf } from './powers';
 import type { Planet } from './universe';
 import { NEAR_WAYS, nearly } from './near-ways';
+import { worldShare } from './true-bodies';
 import { type StarState, type Visit, num } from './state';
 import { BACK_SECONDS, ease, galaxyCamera, moonScaleOf, moonsOut, readableIn, sizeOf, starsOf, sunIn } from './whereabouts';
 
@@ -55,7 +56,7 @@ export function visitDistance(state: StarState, visit: Visit, values: Values, ro
       // the camera that many times nearer. So the world is as wide on the screen as it always was on arrival, and nothing is drawn bigger than it is.
       const knob = 0.5 + 0.5 * num(values, 'size');
       const rails = values.moons === true && planet.moons.length > 0 ? (outermost(planet) + moonsOut(planet, knob)) * 1.15 : 0;
-      return (((Math.max(planet.radius * knob * 3.5, rails) + 0.3) / knob) * state.camera.focal * zoom) / Math.max(8, room);
+      return (((Math.max(planet.radius * knob * 3.5, rails) + 0.3) / knob) * worldShare(state) * state.camera.focal * zoom) / Math.max(8, room);
     }
     const moons = values.moons === true && planet.moons.length > 0 ? (outermost(planet) + (state.features.omega ? moonsOut(planet, size) : 0)) * moonScaleOf(state, planet) * 1.15 : 0;
     extent = Math.max(planet.radius * size * 3.5, moons) + 0.3;
@@ -186,7 +187,7 @@ const ZOOM_NEAREST = 0.2;
 export const LIMB_FROM = 4;
 
 /** A planet's radius as drawn (its SIZE knob counted). */
-export const radiusOf = (state: StarState, visit: Visit, values: Values): number => state.systems[visit.system].planets[visit.planet].radius * sizeOf(state, values);
+export const radiusOf = (state: StarState, visit: Visit, values: Values): number => state.systems[visit.system].planets[visit.planet].radius * sizeOf(state, values) * worldShare(state);
 
 /** How near the wheel may take this visit: 0.2 for a sun, and for a planet as near as SKYLINE (nearer than 0.2). */
 export function zoomLeast(state: StarState, visit: Visit, values: Values): number {

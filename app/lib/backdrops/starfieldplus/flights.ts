@@ -6,6 +6,7 @@ import { ringside } from './giants';
 import { type StarSystem, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { RATIOS } from './stretch';
 import { gone } from './loose';
+import { worldShare } from './true-bodies';
 import { grandly, visitDistance, zoomLeast } from './framing';
 import { keepAtlas } from './new-stars';
 import { type StarState, type Visit, num, rushMode, simTime, sunOn, sunTop } from './state';
@@ -141,7 +142,8 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
   const usual = visitDistance(state, visit, values, room, 1) * ((Math.max(state.w, state.h) * 0.55) / state.camera.focal);
   // (RT3: at true sizes a world close in to its sun is come to as near as the knob's size always made it, and its sun is as far off as it is drawn.)
   const [nearer, sunOut] = readableIn(state) ? [0.5 + 0.5 * num(values, 'size'), out * RATIOS.SUN] : [1, out];
-  const distance = Math.min(usual, Math.max(out * 0.6, planet.radius * size * nearer * 3.2) / nearer);
+  const share = worldShare(state);
+  const distance = share * Math.min(usual / share, Math.max(out * 0.6, planet.radius * size * nearer * 3.2) / nearer);
   visit.first = visit.zoom = visit.shown = distance / usual;
   visit.swing = 0;
   visit.lean = visit.pitch = dayPitch(out);

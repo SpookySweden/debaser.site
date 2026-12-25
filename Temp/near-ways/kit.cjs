@@ -2,12 +2,14 @@
 const fs = require('node:fs'), path = require('node:path');
 const { load } = require('../SPARKLE/kit.cjs');
 const MINUTE = { young: 21, middle: 28, old: 42 }, CYCLE = 420, MINUTES = 60;
-function stand(which, { near = true, plant = null, w = 384, h = 216, detail = 'high', root, fixed = false } = {}) {
+function stand(which, { near = true, worlds = false, plant = null, w = 384, h = 216, detail = 'high', root, fixed = false } = {}) {
   // (Some of the engine's work goes by how long a picture took, so no two runs are the same: `fixed`, every clock and every chance goes by how often it is asked.)
   if (fixed) { let t = 1e6, r = 1; performance.now = () => (t += 0.001); process.hrtime.bigint = () => BigInt(Math.round((t += 0.001) * 1e6)); Date.now = () => Math.round(t); Math.random = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296); }
   const K = load(root, 'now', plant), { S, C, D, E } = K;
   // (A tree of before the near ways has no switch.)
   let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; } catch (e) { if (near) throw e; }
+  // (And TRUE WORLDS over them: `worlds`.)
+  let W = null; try { W = K.at('starfieldplus/true-worlds').TRUE_WORLDS; W.on = worlds; } catch (e) { if (worlds) throw e; }
   const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), Fr = K.at('starfieldplus/framing'), L = K.at('starfieldplus/draw-lists');
   const who = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'NEAR-WAYS', 'cast', `${which}.json`), 'utf8'));
   globalThis.__debaserDriveSeen = {};
@@ -31,7 +33,7 @@ function stand(which, { near = true, plant = null, w = 384, h = 216, detail = 'h
   if (state.rung !== 'galaxy') throw new Error('never in the galaxy');
   const g = state.galaxy, gv = () => D.galaxyValues(state, values);
   const T = {
-    K, N, St, Wh, Fr, D, g, gv, who, env, pixels, state, values, w, h,
+    K, N, W, St, Wh, Fr, D, g, gv, who, env, pixels, state, values, w, h,
     draw() { pixels.fill(0); D.omegaEngine.render(state, values, pixels, K.palette, env); pump(); answer(); },
     /** `n` steps of a sixtieth, a picture at every `each`th; `see` after each step. */
     go(n, each = 2, see = null) { for (let k = 0; k < n; k += 1) { now += 1000 / 60; D.omegaEngine.step(state, values, env); if (k % each === each - 1 || k === n - 1) T.draw(); if (see !== null) see(k); } },
