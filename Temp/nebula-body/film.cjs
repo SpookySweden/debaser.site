@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { CURES, CURES3, ROOT, home, loader, lookAt } = require('./world.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
+// (`late=3`: every picture so many times as late.)
+// (`rests=2`: the wheel turned one click at a time and so many seconds waited after each, as SHIPPER's rides do; `sheet=6`: no film, but every so many-th picture from four sizes off to one inside, on one sheet, and what is up in each.)
 const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('x').map((n) => Math.floor(Number(n) / cell)), on = opt.on === '1', every = Number(opt.every ?? 9);
 const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.airs === '1' ? [['nebula/live.ts', '  c.airs = true;\n', '  c.airs = true;\n  console.log(`AIR asked at ${now.now.toFixed(1)}: ${c.stood.name}`);\n'], ['nebula/live.ts', '    if (tiles === null || tiles.length === 0) return;\n', '    console.log(`AIR came: ${tiles === null ? "dropped" : tiles.length} at ${held?.at.toFixed(1)}`);\n    if (tiles === null || tiles.length === 0) return;\n'], ['nebula/live.ts', '  v.asked = true;\n  // (Every sky round', '  if (round) console.log(`SKY asked at ${now.now.toFixed(1)} ${v === held?.home ? "home" : "round"} dots ${dots} inside ${shot.inside.toFixed(2)} open ${shot.open !== null} air ${nearest.air !== null} kind ${nearest.stood.making.kind} last ${nearest.stood.name} made ${nearest.stood.made} on ${nearest.stood.on.map(Number).join("")} inks ${String(now.inks).slice(-24)} airword ${nearest.air?.word.slice(-60)} like ${like !== null} why ${why}`);\n  v.asked = true;\n  // (Every sky round']] : []).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : opt.whynot === '1' ? require('../NEBULA-LOOK/why-not.cjs') : [])
   .concat(opt.swap === undefined ? [] : [JSON.parse(decodeURIComponent(opt.swap))])
@@ -29,7 +31,7 @@ H.nebulaThread.start = () => {
     if (m.type === 'drop') { for (let k = line.length - 1; k >= 0; k -= 1) if (line[k].patient) line.splice(k, 1); helper.take(m); return; }
     if (m.type === 'hush') { helper.take(m); return; }
     if (opt.watch) console.log(`   ${(n / 60).toFixed(2)} s asked ${m.type}${m.stage ? ' stage' : ''}${m.air ? ' air ' + m.air : ''}${m.frames?.length > 1 ? ' sky' : ''} ${m.frames?.[0]?.w ?? ''}${m.patient ? ' patient' : ''} ${m.parts?.[0]?.block.name ?? m.block?.name ?? ''} ${m.parts?.length ?? ''} ${m.type === 'look' ? lagOf(m).toFixed(1) : ''} s, ${line.length} before`);
-    line.push({ patient: m.patient === true, left: m.type === 'look' ? lagOf(m) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
+    line.push({ patient: m.patient === true, left: m.type === 'look' ? lagOf(m) * Number(opt.late ?? 1) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
   } };
   return it;
 };
@@ -39,7 +41,7 @@ for (const k of (opt.met ?? '').split(',').filter(Boolean)) Y.MET[k] = true;
 const says = [];
 const drawClouds = N.drawClouds;
 N.drawClouds = (...a) => { if (!Y.NEBULAE.on) given = a[4]; return drawClouds(...a); };
-const p = home(L, { w, h, minute: Number(opt.minute ?? 24), cycle: Number(opt.cycle ?? 60), which: Number(opt.which ?? 0), changes: { cell }, ...(opt.ground ? { ground: opt.ground.split(',').map(Number) } : {}) }), g = p.sky();
+const p = home(L, { w, h, minute: Number(opt.minute ?? 24), cycle: Number(opt.cycle ?? 60), which: Number(opt.which ?? 0), n: Number(opt.n ?? 24), dot: Number(opt.dot ?? -1), changes: { cell }, ...(opt.ground ? { ground: opt.ground.split(',').map(Number) } : {}) }), g = p.sky();
 globalThis.__debaserDriveSeen ??= {};
 fs.mkdirSync(out, { recursive: true });
 // (`stills=90,210`: only those pictures, as one sheet, and what the clouds were doing in each; no film.)
@@ -66,6 +68,7 @@ const frame = (keep = true) => {
   if (opt.edge === '1') for (const e of globalThis.__edge ?? []) { edges += 1; if (Number(/, (\d+) cells/.exec(e)[1]) >= 12 && n % 10 === 0) console.log(`EDGE ${keep ? 'film ' + kept : 'before the film'} ${e}`); }
   if (opt.watch && n % 30 === 0) { const c = Y.standingNow().find((q) => q.name.endsWith(String(it?.c?.seed))), e = p.sky().camera; if (c) console.log(`${(n / 60).toFixed(1)} s ${keep ? 'film ' + kept : ''}: ${(Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z) / c.size).toFixed(2)} off, ${Y.stagesNow(c.name)} within ${Y.NEBULAE_SEEN.within}`); }
   if (!keep || n % 2 !== 0) return;
+  if (opt.sheet !== undefined) { const q = /off([0-9.]+)/.exec(Y.SAY?.() ?? ''), off = q === null ? 99 : Number(q[1]); kept += 1; if (off < Number(opt.begins ?? 4) && kept % Number(opt.sheet) === 0 && cards.length < 30) { cards.push(p.keep()); console.log(`SHEET ${opt.name} ${cards.length}: ${Y.SAY?.() ?? ''}`); } if (cards.length > 0 && (cards.length >= 30 || off < 0.5)) { require('../NEBULAE/png.cjs').png(path.join(out, `sheet-${opt.name}.png`), cards, 5, w, h, 1, 0xff0a0a0a); process.exit(0); } return; }
   if (stills.length > 0) {
     if (stills.includes(kept)) { cards.push(p.keep()); console.log(`${opt.name} ${kept}: ${JSON.stringify(Y.NEBULAE_SEEN)} ${Y.SAY?.() ?? ''}`); }
     kept += 1;
@@ -95,7 +98,8 @@ if (opt.pick === 'new') {
 Y.NEBULAE.on = on;
 const most = () => Z.zoomMost(g, g.visit, p.gv()) ** Number(opt.far ?? 0.9);
 const wait = (s, keep) => { for (let k = 0; k < s * 60; k += 1) frame(keep); };
-const roll = (way, enough) => { for (let k = 0; k < 1500; k += 1) { if (k % every === 0) p.act(way); frame(); if (enough()) return; } };
+const beat = opt.rests === undefined ? every : Math.round(Number(opt.rests) * 60);
+const roll = (way, enough) => { for (let k = 0; k < (opt.rests === undefined ? 1500 : 20000); k += 1) { if (k % beat === 0) p.act(way); frame(); if (enough()) return; } };
 const along = () => L.of('starfieldplus/faraway.ts').farNow.along;
 for (const star of (opt.stars ?? 'in,out').split(',')) {
   p.P.goTo(g, it[star], p.gv());
