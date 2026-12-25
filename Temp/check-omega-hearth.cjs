@@ -33,6 +33,8 @@ const PLANTS = {
   round: ['starfieldplus/hearth.worker.ts', "from './hearth-hand';", "from './hearth-hand';\nimport './hearth-helper';", '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [];
+/** (Nor the marks of suns not yet born, on neither side: a cross for each in the code before, one cell that comes and goes in this, 2026-12-25, `check-omega-one-shell.cjs`.) */
+const UNBORN = (old) => ['starfieldplus/draw-systems.ts', ...(old ? ['for (let c = 0; c < CLUMP_X.length; c += 1) farCell(', 'if (starless) for (let c = 0; c < CLUMP_X.length; c += 1) farCell('] : ['if (glows > 0.02) farCell(', 'if (glows > 9) farCell('])];
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
 const steps = (it) => { let s; do s = it.next(); while (!s.done); return s.value; };
 
@@ -46,6 +48,8 @@ const test = {
     const film = (root, p) => {
       tick = 1000;
       const me = side(root, { hearth: false, plants: p }), g = [], keep = () => { me.draw(); g.push(hash(me.px)); };
+      // (Not the far sparks of dead suns: they were made smaller after it, 2026-12-25, `check-omega-one-shell.cjs`; on neither side.)
+      me.L('starfieldplus/draw-ends.ts').GLIDE.on = false;
       for (let k = 0; k < 6; k += 1) { me.step(); keep(); }
       into(me, dotOf(me, opt('--kind', 'spiral'), 1)); keep();
       for (let k = 0; k < 12; k += 1) { me.act('wheel-in'); for (let j = 0; j < 6; j += 1) me.step(); if (k % 2) keep(); }
@@ -55,7 +59,7 @@ const test = {
       for (let k = 0; k < 60; k += 1) { S.step(st, v, me.env); if (k % 12 === 0) { S.render(st, v, px, me.palette, me.env); g.push(hash(px)); } }
       return g;
     };
-    const [a, b] = [film(base, []), film(ROOT, plants)]; performance.now = own;
+    const [a, b] = [film(base, [UNBORN(true)]), film(ROOT, [...plants, UNBORN(false)])]; performance.now = own;
     assert.equal(a.length, b.length);
     const n = a.findIndex((x, k) => x !== b[k]);
     assert.equal(n, -1, `picture ${n} of ${a.length} is not the one ${base} draws`);

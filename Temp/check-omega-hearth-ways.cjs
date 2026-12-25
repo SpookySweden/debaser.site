@@ -36,6 +36,8 @@ const PLANTS = {
   restless: ['starfieldplus/ways-ahead.ts', 'if (!rests || visit', 'if (rests || visit', '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [], part = opt('--part', null);
+/** (Nor the marks of suns not yet born, on neither side: a cross for each in the code before, one cell that comes and goes in this, 2026-12-25, `check-omega-one-shell.cjs`.) */
+const UNBORN = (old) => ['starfieldplus/draw-systems.ts', ...(old ? ['for (let c = 0; c < CLUMP_X.length; c += 1) farCell(', 'if (starless) for (let c = 0; c < CLUMP_X.length; c += 1) farCell('] : ['if (glows > 0.02) farCell(', 'if (glows > 9) farCell('])];
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16), steps = (it) => { let s; do s = it.next(); while (!s.done); return s.value; };
 const wholeOf = (me) => { const g = me.state.galaxy, H = me.L(LIVE), W = me.L('starfieldplus/whereabouts.ts'); return g === null || g.outer.p <= 0 ? 0 : H.outsideNow(g.portrait.field.kind, W.galaxyCameraOf(g), me.L('cyclical/hearth-map.ts').unitOf(g.portrait.field.kind, g.portrait.radius)); };
 /** One spiral's maps, and a way's dress and heart of any maps. */
@@ -51,7 +53,9 @@ const test = {
     // (The clouds fade in by the machine's own clock: here it ticks the same for both.)
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, way, hearth, p) => {
-      tick = 1000; const me = side(root, { hearth, plants: p }), g = [], keep = () => { const px = me.draw(); g.push([hearth ? wholeOf(me) : 0, hash(px)]); };
+      tick = 1000; const me = side(root, { hearth, plants: p, before: (L) => { try { L('cyclical/glow.ts').GLOW.on = false; } catch { /* code from before it */ } } }), g = [], keep = () => { const px = me.draw(); g.push([hearth ? wholeOf(me) : 0, hash(px)]); };
+      // (Not the far sparks of dead suns: they were made smaller after it, 2026-12-25, `check-omega-one-shell.cjs`; on neither side.)
+      me.L('starfieldplus/draw-ends.ts').GLIDE.on = false;
       // (Asked for as the page does: the settings' own reader lets no `layer` by.)
       see(me, way); for (let k = 0; k < 4; k += 1) { me.step(); keep(); }
       into(me, dotOf(me, 'spiral', 1)); keep();
@@ -61,10 +65,10 @@ const test = {
     };
     const way = part ?? 'natural', said = []; let seen = 0;
     for (const hearth of [false, true]) {
-      const [a, b] = [film(BASE, way, hearth, []), film(ROOT, way, hearth, plants)]; assert.equal(a.length, b.length);
+      const [a, b] = [film(BASE, way, hearth, [UNBORN(true)]), film(ROOT, way, hearth, [...plants, UNBORN(false)])]; assert.equal(a.length, b.length);
       a.forEach(([whole, x], k) => { if (hearth && whole > 0 && way !== 'natural' && (way !== 'weight' || (k >= 4 && k <= 6))) return; // (WEIGHT is as it was from outside too, but for the 0.7 seconds as one comes in from the map: pictures 4 to 6.)
         seen += 1; assert.equal(b[k][1], x, `${way}, HEARTH ${hearth ? 'on' : 'off'}: picture ${k} of ${a.length} is not the one before this lane`); });
-      if (!hearth && way === 'natural') { const five = film(ROOT, 'hot', false, plants); assert.deepEqual(five, a, 'HEARTH off, one of the five asked for is not plain NATURAL'); seen += five.length; }
+      if (!hearth && way === 'natural') { const five = film(ROOT, 'hot', false, [...plants, UNBORN(false)]); assert.deepEqual(five, a, 'HEARTH off, one of the five asked for is not plain NATURAL'); seen += five.length; }
     }
     performance.now = own; assert.ok(seen > 16); return `${way} ${seen} pictures, cell for cell${said.join('')}`;
   },
