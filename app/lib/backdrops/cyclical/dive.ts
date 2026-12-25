@@ -758,11 +758,14 @@ function worldStep(state: OmegaState, values: Values): void {
   const before = line.real;
   const moved = moveLine(line, clock, now, minutesOf(values), running);
   STEPPED.moved = moved;
+  STEPPED.again = moved === 'none' ? STEPPED.again + 1 : 0;
   STEPPED.elapsed = before < 0 ? 0 : Math.max(0, (now - before) / 1000);
 }
 /** The galaxies of saved scenes: the reader's own copies, at their own time until [ NOW ] or until they are left. */
 const PUT_BACK = new WeakSet<StarState>();
-const STEPPED: { moved: Moved; elapsed: number } = { moved: 'none', elapsed: 0 };
+const STEPPED: { moved: Moved; elapsed: number; /** How many steps since the real clock last moved. */ again: number } = { moved: 'none', elapsed: 0, again: 0 };
+/** The page takes at most three steps a picture (`CanvasBackdrop.tsx`): more than that at one moment, and somebody steps the sky by hand. */
+const MORE_STEPS = 2;
 const hoursOf = (galaxy: StarState): Hours => ({ orbit: simTime(galaxy), day: worldClock(galaxy), air: airClock(galaxy) });
 /** A galaxy's worlds moved in time by so much, what keeps its own pace (the twinkle, your flight) left as it is. */
 function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {
@@ -774,11 +777,27 @@ function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {
 /** From this many times out from its sun (a visit's zoom) no world is to be seen, so a galaxy is set right at once. */
 const WORLDS_TO = 3 * 8;
 const outOfSight = (state: OmegaState, galaxy: StarState): boolean => state.rung !== 'galaxy' || (galaxy.visit !== null && galaxy.visit.planet < 0 && Math.min(galaxy.visit.zoom, galaxy.visit.shown) > WORLDS_TO);
+/**
+ * SAME FOR ALL: what keeps its own pace (the twinkle, the wisps, a sun's face) is on the shared moment too, on the shared clock, so two people see one
+ * twinkle: here put at `at`. The worlds, the days and the air stay where they are. (Far ahead of it, come from a moment of your own: left, for nothing that has begun may lie in the future.)
+ */
+function keepOwn(galaxy: StarState, at: number): void {
+  const on = at - galaxy.clock;
+  if (on < -0.5) return;
+  galaxy.clock += on;
+  galaxy.heldClock += on;
+  const other = galaxy.clock - (galaxy.t + galaxy.heldT);
+  galaxy.heldT += other;
+  galaxy.heldAir += other;
+}
 /** After `paceGalaxy`, before its step: the galaxy kept on this reader's world time. */
 function followLine(state: OmegaState, galaxy: StarState, values: Values): void {
   const line = state.line;
-  if (line === undefined || STEPPED.moved === 'none') return;
+  // (A picture of two or three steps, a slow machine's: each ends at the picture's own moment.)
+  if (line === undefined || STEPPED.again > MORE_STEPS) return;
   const way = values.backwards === true ? -1 : 1;
+  if (line.clock?.own === false && line.clock.glide === null && way > 0 && values.time === 1) keepOwn(galaxy, (line.real - line.start) / 1000 - 1 / 60);
+  if (STEPPED.moved === 'none') return;
   const free = STEPPED.moved === 'set' || outOfSight(state, galaxy);
   // (The air is never slowed by the ground, so it keeps to the line down there too: `airClock`.)
   galaxy.heldAir -= follow(line.air - airClock(galaxy), way * (galaxy.airRate ?? galaxy.simRate ?? (values.time as number)), STEPPED.elapsed, free);

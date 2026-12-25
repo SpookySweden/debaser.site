@@ -103,12 +103,13 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     moonGear: new Float32Array(MOST_SYSTEMS * 16).fill(Number.NaN),
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(span),
-    clock: 0,
+    // (SAME FOR ALL: what keeps its own pace, the twinkle and the like, begins at the world's time too, not at nought: whoever came earlier has the same.)
+    clock: now,
     ease: 0.5,
-    // (What keeps its own pace, the twinkle and the like, still begins at nought.)
-    heldT: 0 - now,
-    heldClock: 0 - now,
-    heldAir: 0 - now,
+    heldT: 0,
+    heldClock: 0,
+    heldAir: 0,
+    began: now,
     weather: makeWeather(),
     storms: makeStorms(),
     wheelOut: -1,
