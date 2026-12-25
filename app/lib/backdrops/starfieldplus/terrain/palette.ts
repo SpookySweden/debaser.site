@@ -15,6 +15,7 @@ import { BELTS, BIOME, BIOMES, isSea, meansOf } from './biome';
 import { GROWN, brineLives } from './grown/dry';
 import { rockOf } from './grown/frost';
 import type { HueWorld, World } from './planet';
+import { deadInks, inLight } from './round/paper-dead';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
 
 /** Q2's answer, Luke's (see the header). */
@@ -82,6 +83,10 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   // shadows read in them; the maria darker to keep them apart.)
   [BIOME.REGOLITH]: ['nigrosine', 'moon-ink', 0.55, 'sepia-paper', 0.15],
   [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.04, 'sepia-ink', 0.12],
+  // (WORLD PASTS: `deadTones` puts its own inks here.)
+  [BIOME.UPLAND]: ['nigrosine', 'moon-ink', 0.68, 'sepia-paper', 0.15],
+  [BIOME.RAY]: ['nigrosine', 'moon-ink', 0.9, 'sepia-paper', 0.1],
+  [BIOME.FROST]: ['moon-ink', 'white', 0.5],
   [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
   [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
   [BIOME.CRUST]: ['sepia-paper', 'moon-ink', 0.55],
@@ -192,6 +197,9 @@ const SOFT: ReadonlyMap<number, { far?: readonly number[]; near: readonly number
   [BIOME.SNOW, { far: [0.83, 0.89, 0.91], near: [0.73, 0.79, 0.8] }],
   [BIOME.ICE, { near: [0.7, 0.77, 0.78] }],
   [BIOME.SEA_ICE, { near: [0.7, 0.77, 0.78] }],
+  // (WORLD PASTS: frost that never melts, and the pale dust of a young hit.)
+  [BIOME.FROST, { far: [0.73, 0.79, 0.8], near: [0.73, 0.79, 0.8] }],
+  [BIOME.RAY, { far: [0.7, 0.77, 0.78], near: [0.7, 0.77, 0.78] }],
 ]);
 /** SALT WORLDS (salt.ts): their pans fill a view from every height, so they are held to snow's near limit from orbit too, and turned less to blue (salt, not ice). */
 const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];
@@ -375,5 +383,21 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);
   reefTones(out);
+  if ('past' in w && w.past !== undefined && w.past.dead && !w.past.iron) deadTones(out);
   return out;
 }
+
+/** WORLD PASTS: the six inks of a world without water (round/paper-dead.ts), all of its own colour, in the place of its dust, its floods and the rest; in both halves of a table. Its five tones are the paper's lights: two of shade, evening, plain, sun. */
+const DEAD_AT = [BIOME.REGOLITH, BIOME.UPLAND, BIOME.MARE, BIOME.RAY, BIOME.FROST, BIOME.ROCK] as const;
+function deadTones(out: Uint32Array): void {
+  const own = out[(BIOMES + BIOME.REGOLITH) * TONES + 2];
+  const inks = deadInks(own & 255, (own >>> 8) & 255, (own >>> 16) & 255);
+  for (let k = 0; k < 6; k += 1) {
+    const ink: [number, number, number] = [inks[k * 3], inks[k * 3 + 1], inks[k * 3 + 2]];
+    const [shaded, lit] = [inLight(ink, 0), inLight(ink, 2)];
+    // (Level ground by day is drawn in the fourth tone: that is the plain ink; the third is evening's.)
+    const tones = [shaded.map((v) => v * 0.55), shaded, ink.map((v) => v * 0.8), ink, lit];
+    for (let half = 0; half < 2; half += 1) for (let n = 0; n < TONES; n += 1) out[(half * BIOMES + DEAD_AT[k]) * TONES + n] = pixel(Math.round(tones[n][0]), Math.round(tones[n][1]), Math.round(tones[n][2]));
+  }
+}
+

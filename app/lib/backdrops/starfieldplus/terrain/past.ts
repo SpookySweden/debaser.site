@@ -1,0 +1,846 @@
+/**
+ * WORLD PASTS (docs/lanes/world-pasts/BRIEF.md): what a world has gone through, as one list, oldest first, and what each thing left in its ground. Nothing here asks what a world is called: only how large and old it is, how
+ * warm its sun, how thick its air, how it leans and who pulls at it. The seed says only what no cause can: where a thing fell, and when.
+ *
+ * The list is made once (`pastOf`). A height is then the ground's own with every happening that reaches there laid on it IN ORDER (`pastAt`): so a flood fills the craters before it and is pocked by those after it, a
+ * scarp runs through both, and nobody has to say which covers which. Only `+ - * /`, `floor` and `sqrt` decide land here.
+ *
+ * Lengths are radians of the ball, heights planet.ts's (1: `RELIEF` radii), times thousands of millions of years since the world was made.
+ */
+import { GRAD, hash32, snoise, stream, type Noise } from './noise';
+
+/** The switch. Off: every world as it was, to the last bit. `wet`, of its own and only beside `on`: worlds with water too, where their crust never moved. */
+export const PASTS = { on: false as boolean, wet: false as boolean };
+/**
+ * Whether a world's crust stands still, so that its ground is old and keeps its past: water is what lets plates slide (m: Regenauer-Lieb, Yuen & Branlund 2001), and it has to be water, not ice. A crust that moves is made new
+ * every few hundred million years: of an Earth's great basins none is left.
+ */
+export const standsStill = (water: number, light: number): boolean => water < 0.2 || light < 0.33;
+
+export type Cause = 'hit' | 'heat' | 'lid' | 'cooling' | 'pull' | 'cold';
+export type What = 'basin' | 'flood' | 'mountain' | 'swell' | 'crack' | 'scarp' | 'frost';
+/** One thing that happened. `share`: how many of all the hits this ground ever took had fallen before it (0 to 1): what tells small craters before it from those after. */
+export type Happening = {
+  what: What;
+  cause: Cause;
+  at: number;
+  share: number;
+  /** Its middle; for what runs along a line, the line's own pole too. */
+  x: number;
+  y: number;
+  z: number;
+  px: number;
+  py: number;
+  pz: number;
+  /** How far out it reaches in itself (a basin's rim, a mountain's foot, half a line's length), and how far anything of it does. */
+  size: number;
+  reach: number;
+  /** How deep or high; the ground's height before it; a number of its own. */
+  deep: number;
+  ground: number;
+  own: number;
+};
+export type Rays = { x: number; y: number; z: number; size: number; long: number; at: number; own: number };
+export type Past = {
+  /** Its age in thousands of millions of years, and when its crust stood. */
+  age: number;
+  crust: number;
+  thick: number;
+  /** Frost lies where the sun never warms it: at the poles from this cosine of the latitude down, or (`far`) on the side always turned away. */
+  frost: number;
+  far: boolean;
+  /** No water on it: its ground is what happened to it and nothing else (round/paper-dead.ts). `iron`: made of metal. */
+  dead: boolean;
+  iron: boolean;
+  /** Its wind, where it has any air: how many belts from equator to pole (0: no wind). */
+  belts: number;
+  /** How far its sea stands from where it stood before the first hit (heights): it has no more water than it was given, so it runs together in what is deepest now. */
+  sea: number;
+  list: Happening[];
+  /** The young hits whose rays still show, oldest first. */
+  rays: Rays[];
+  /** How many of the places for small craters are taken. */
+  small: number;
+  seed: number;
+  /** Which of the list reach into each square of the ball: `from[c]` to `from[c + 1]` of `of`. */
+  from: Int32Array;
+  of: Uint16Array;
+  lobes: Noise;
+};
+/** What is known of a world before its past. `tide`: how hard it is kneaded (0: not). */
+export type Causes = { seed: number; radius: number; light: number; thick: number; age: number; axis: number; locked: boolean; tide: number; /** Its share of sea, whether it is of metal, and how fast it turns (unset: none, rock, slowly). */ water?: number; iron?: boolean; spin?: number };
+
+/* ------------------------------------------------------------------ the numbers, and where they are from */
+// Looked up on 2026-12-25: Neukum's first two numbers, Neumann's basins, how melting falls with a world's weight (Dorn et al. 2018), Mercury's 7 km (Byrne et al. 2014) and its 27 in 100 of smooth plains. The others are from
+// memory with the names they go by, and nobody has held them against the papers yet: marked (m).
+
+/** An Earth's radius in the universe's lengths (its worlds are 1.75 to 4.5 Earths wide). */
+const EARTH = 0.08;
+/** hue.ts's age of 1 is a sun like ours at its end: ten thousand million years. */
+const YEARS = 10;
+/**
+ * HITS IN TIME: Neukum's curve for the Moon (Neukum, Ivanov & Hartmann 2001): craters over 1 km on a square km that is T old: 5.44e-14 (e^(6.93 T) - 1) + 8.38e-4 T. Told from the beginning (4.5) on it is 1.90 at first,
+ * halving every hundred million years, and an even rain ever after.
+ */
+const STORM = 1.9;
+const STORM_FALLS = 6.93;
+const RAIN = 8.38e-4;
+/** The Moon's crust stood some 0.15 after the beginning (m: Nemchin et al. 2009: its oldest crystals, 4.42 to 4.36). */
+const MOON_CRUST = 0.15;
+/** ...and has 43 basins over 300 km across (Neumann et al. 2015, from its pull; as counted in arXiv 2303.17736): on a ball of 1,737 km a rim 0.0864 from the middle. */
+const MOON_BASINS = 43;
+const MOON_FROM = 300 / 2 / 1737;
+/** HOW SIZES FALL: over 64 km across, as many as are over D: D^-2.2 (m: Hartmann 1984, 2005): twice as wide, 4.6 times fewer. */
+export const FALLS = 2.2;
+/** The smallest hit the list holds; smaller ones are dealt by the lattice. */
+export const LISTED = 0.05;
+/** No basin wider than this: the Moon's South Pole-Aitken (2,500 km) is 0.72 of its radius, Mars' Borealis over 1. */
+const WIDEST = 0.95;
+/** Rays: Tycho's (85 km) are seen to 1,500 km and more: 35 of its radii. Copernicus' (0.8 old) just still are (m: Hawke et al. 2004). */
+const RAY_REACH = 34;
+const RAY_LASTS = 0.9;
+/** The smallest hit whose rays one can see on a ball. */
+const RAYED = 0.013;
+/** Ice lasts thousands of millions of years under some 120 degrees over nothing (m: Vasavada, Paige & Wood 1999; under a little dust): ground that the sun stands over at light 1 has 394. */
+const FROST = 3.141592653589793 * (120 / 394) * (120 / 394) * (120 / 394) * (120 / 394);
+/** A ball shrinks as it cools: Mercury by 5 to 7 km of its 2,440 (Byrne et al. 2014; older reckonings 1 to 2), and has some thousand scarps for it, of which a ball shows the greatest dozen. */
+const SCARPS = 12;
+
+const pow2 = (x: number, times: number): number => { let v = x; for (let n = 0; n < times; n += 1) v *= v; return v; };
+/** e^-x for x of 0 to 60, by multiplying alone (the same on every machine). */
+const fade = (x: number): number => pow2(1 - x / 4096 + (x * x) / 33554432, 12);
+/** The natural logarithm by `+ - * /` alone. */
+const log = (v: number): number => { let k = 0; let m = v; while (m > 1.5) { m /= 2; k += 1; } while (m < 0.75) { m *= 2; k -= 1; } const t = (m - 1) / (m + 1); const q = t * t; return k * 0.6931471805599453 + 2 * t * (1 + q * (1 / 3 + q * (1 / 5 + q * (1 / 7 + q / 9)))); };
+/** v^p, the same way. */
+const power = (v: number, p: number): number => { const e = p * log(v); return e > 0 ? 1 / fade(e) : fade(-e); };
+/** Hits on a ground from `crust` to `at`, as Neukum counts them. */
+const hitsTo = (crust: number, at: number): number => (at <= crust ? 0 : STORM * (fade(STORM_FALLS * crust) - fade(STORM_FALLS * at)) + RAIN * (at - crust));
+
+const step = (a: number, b: number, x: number): number => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
+const stepSlope = (a: number, b: number, x: number): number => { const t = (x - a) / (b - a); return t <= 0 || t >= 1 ? 0 : (6 * t * (1 - t)) / (b - a); };
+
+/* ------------------------------------------------------------------ the list */
+
+/** The squares each face of the cube round the ball is cut in, for finding what reaches a place. */
+const NET = 12;
+const cellOf = (x: number, y: number, z: number): number => {
+  const ax = x < 0 ? -x : x;
+  const ay = y < 0 ? -y : y;
+  const az = z < 0 ? -z : z;
+  let face = 0;
+  let a = 0;
+  let b = 0;
+  if (ax >= ay && ax >= az) { face = x > 0 ? 0 : 1; a = y / ax; b = z / ax; } else if (ay >= az) { face = y > 0 ? 2 : 3; a = x / ay; b = z / ay; } else { face = z > 0 ? 4 : 5; a = x / az; b = y / az; }
+  const i = Math.min(NET - 1, Math.floor((a + 1) * 0.5 * NET));
+  const j = Math.min(NET - 1, Math.floor((b + 1) * 0.5 * NET));
+  return (face * NET + j) * NET + i;
+};
+/** Each square's middle and how far its corners are from it. */
+const NET_AT = new Float64Array(6 * NET * NET * 4);
+for (let c = 0; c < 6 * NET * NET; c += 1) {
+  const face = Math.floor(c / (NET * NET));
+  const put = (a: number, b: number): [number, number, number] => { const s = face & 1 ? -1 : 1; const l = Math.sqrt(1 + a * a + b * b); return face < 2 ? [s / l, a / l, b / l] : face < 4 ? [a / l, s / l, b / l] : [a / l, b / l, s / l]; };
+  const i = c % NET;
+  const j = Math.floor(c / NET) % NET;
+  const at = (u: number, v: number) => put(((i + u) / NET) * 2 - 1, ((j + v) / NET) * 2 - 1);
+  const m = at(0.5, 0.5);
+  let r = 0;
+  for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const p = at(u, v); r = Math.max(r, Math.sqrt((p[0] - m[0]) ** 2 + (p[1] - m[1]) ** 2 + (p[2] - m[2]) ** 2)); }
+  NET_AT.set([...m, r], c * 4);
+}
+
+function netOver(list: readonly Happening[], past: Past): void {
+  const from = new Int32Array(6 * NET * NET + 1);
+  const of: number[] = [];
+  for (let c = 0; c < 6 * NET * NET; c += 1) {
+    from[c] = of.length;
+    for (let n = 0; n < list.length; n += 1) {
+      const h = list[n];
+      const dx = NET_AT[c * 4] - h.x;
+      const dy = NET_AT[c * 4 + 1] - h.y;
+      const dz = NET_AT[c * 4 + 2] - h.z;
+      const far = h.reach + NET_AT[c * 4 + 3];
+      if (dx * dx + dy * dy + dz * dz < far * far) of.push(n);
+    }
+  }
+  from[6 * NET * NET] = of.length;
+  past.from = from;
+  past.of = Uint16Array.from(of);
+}
+
+/** Everywhere (the ball is 2 across). */
+const ALL = 3;
+/** So deep is a hit whose rim is this far out, on this world: Pike's law for the Moon (m: 1977: depth 1.044 D^0.301 km), kept in this land's own tall scale, and lower where a heavier world pulls more. */
+export const deepOf = (size: number, earths: number): number => Math.min(0.95, 0.4 * power(size / 0.05, 0.301)) * power(1.75 / Math.max(1, earths), 0.35);
+/** Its rim over the ground round it: 0.236 D^0.399 of the same law, to its depth. */
+export const RIM = 0.34;
+
+/** (biome.ts's own law of the wind's belts, which asks this file and so can't be asked from it: `Temp/check-world-pasts.cjs` holds the two together.) */
+export const beltsOf = (spin: number): number => Math.max(1, Math.min(6, Math.floor(3 * Math.sqrt(Math.max(0.01, spin) / 0.08) + 0.5)));
+export const ageOf = (c: Causes): number => c.age * YEARS;
+/** The larger a world, the longer till its crust stands: the Moon's 0.15, an Earth's first grains 0.1 to 0.15 (m: Wilde et al. 2001); four and a half Earths wide 0.28. */
+const crustOf = (earths: number): number => 0.1 + 0.04 * earths;
+/** The share of ground that lava floods when all of it is out: the Moon 17 in 100, Mercury 27, Venus 80 (m); so up to an Earth and a half the larger the more. Past that and a half less and less melts, for the weight on it (Dorn, Noack & Rozel 2018: most at two to three Earths' weight, nothing past seven). */
+const floodAll = (earths: number): number => (earths < 1.5 ? Math.max(0.05, 0.17 + 0.31 * (earths - 0.27)) : 0.55 * power(1.5 / earths, 1.5));
+
+/** Reads the ground before it had a past, seen with so wide a sample. */
+type Ground = (x: number, y: number, z: number, footprint: number) => number;
+
+/** A world's past, from its causes. `ground`: its own land, before anything fell on it. */
+export function pastOf(c: Causes, ground: Ground): Past {
+  const seed = hash32(c.seed, 0x9a57);
+  const random = stream(seed);
+  const age = ageOf(c);
+  const earths = c.radius / EARTH;
+  const crust = Math.min(crustOf(earths), age * 0.6);
+  const all = hitsTo(crust, age);
+  const past: Past = { age, crust, thick: c.thick, frost: 0, far: false, dead: !(c.water !== undefined && c.water > 0), iron: c.iron === true, belts: c.thick > 0.004 ? beltsOf(c.spin ?? 0.08) : 0, sea: 0, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint16Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
+  { const l = stream(hash32(seed, 5)); const p = new Uint8Array(256); for (let n = 0; n < 256; n += 1) p[n] = n; for (let n = 255; n > 0; n -= 1) { const k = Math.floor(l() * (n + 1)); const t = p[n]; p[n] = p[k]; p[k] = t; } for (let n = 0; n < 512; n += 1) { past.lobes.perm[n] = p[n & 255]; past.lobes.grad[n] = p[n & 255] % 12; } }
+  const spot = (): [number, number, number] => {
+    for (;;) {
+      const [x, y, z] = [random() * 2 - 1, random() * 2 - 1, random() * 2 - 1];
+      const l = Math.sqrt(x * x + y * y + z * z);
+      if (l > 0.1 && l <= 1) return [x / l, y / l, z / l];
+    }
+  };
+  /** When the hit fell before which this share of all had fallen. */
+  const whenOf = (share: number): number => {
+    let [lo, hi] = [crust, age];
+    for (let n = 0; n < 30; n += 1) { const m = (lo + hi) / 2; if (hitsTo(crust, m) < share * all) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
+  const shareAt = (at: number): number => hitsTo(crust, at) / all;
+
+  // HITS. As many to a square km as the Moon's ground of the same years, of the same sizes in km: so in shares of a ball it goes by its radius to the 2 - 2.2, hardly at all.
+  const moon = hitsTo(MOON_CRUST, 4.5);
+  const over = (from: number): number => MOON_BASINS * power(MOON_FROM / from, FALLS) * (all / moon) * power((earths * 6371) / 1737, 2 - FALLS);
+  const many = over(LISTED);
+  const hits: Happening[] = [];
+  // (Drawn one after another as a rain is: the gap to the next is even chance's own, so their number is what chance makes of the law.)
+  for (let sum = -log(1 - random()); sum < many && hits.length < 170; sum -= log(1 - random())) {
+    const u = 1 - random();
+    const size = LISTED / power(u, 1 / FALLS);
+    const share = random();
+    const [x, y, z] = spot();
+    const own = random();
+    if (size > WIDEST) continue;
+    // (Air wears the small ones down first: a hit of 0.05 is half gone in 4 under a tenth of a full air, a great basin hardly.)
+    const at = whenOf(share);
+    const worn = 1 / (1 + c.thick * 2.5 * (age - at) * (LISTED / size) * (LISTED / size));
+    hits.push({ what: 'basin', cause: 'hit', at, share, x, y, z, px: 0, py: 0, pz: 0, size, reach: size * 2.1, deep: deepOf(size, earths) * worn, ground: 0, own });
+  }
+  // (Old ground is full at some 40 in 100 of the places: past that a new hit only wipes out an old one: Gault 1970.)
+  past.small = 0.42 * Math.min(1, (all / moon) * 1.25) / (1 + c.thick * 1.5 * age);
+
+  // RAYS: of the hits of the last age, too small for the list or in it, the ones still bright. Dust and small hits dull them, air at once.
+  // (...and while the storm of the beginning lasts nothing stays bright for long: so none from before 0.6 after the crust.)
+  const shines = Math.min(Math.max(0, age - crust - 0.6), RAY_LASTS);
+  const lasts = shines / (1 + 60 * c.thick);
+  const young = over(RAYED) * ((RAIN * shines) / all);
+  for (let sum = -log(1 - random()); sum < young; sum -= log(1 - random())) {
+    const size = RAYED / power(1 - random(), 1 / FALLS);
+    const at = age - random() * shines;
+    const [x, y, z] = spot();
+    const own = random();
+    // (The wider ones are in the list already.)
+    if (size >= LISTED) continue;
+    // (The greater hit's last longer.)
+    const long = Math.min(1.7, RAY_REACH * size) * (1 - (0.55 * (age - at)) / lasts);
+    if (past.dead && age - at < lasts && long > 0.25) past.rays.push({ x, y, z, size, long, at, own });
+    const worn = 1 / (1 + c.thick * 2.5 * (age - at) * (LISTED / size) * (LISTED / size));
+    if (worn > 0.1) hits.push({ what: 'basin', cause: 'hit', at, share: shareAt(at), x, y, z, px: 0, py: 0, pz: 0, size, reach: size * 2.1, deep: deepOf(size, earths) * worn, ground: 0, own });
+  }
+  for (const h of hits) if (past.dead && h.at > age - lasts && h.size >= LISTED) past.rays.push({ x: h.x, y: h.y, z: h.z, size: h.size, long: Math.min(1.7, RAY_REACH * h.size) * (1 - (0.55 * (age - h.at)) / lasts), at: h.at, own: h.own });
+  // (Six at the most, the longest; then the youngest last, for it lies over the others.)
+  past.rays.sort((a, b) => b.long - a.long || a.own - b.own);
+  past.rays.length = Math.min(6, past.rays.length);
+  past.rays.sort((a, b) => a.at - b.at || a.own - b.own);
+
+  // (What is older lies under what is younger: the list is laid down in the order it happened.)
+  hits.sort((a, b) => a.at - b.at || a.own - b.own);
+
+  // HEAT INSIDE. It comes up from some 0.4 after the crust on, the later the larger the world, and floods what lies low then, most where the crust is thin: on the side whose land is the lower.
+  const out = age - crust;
+  const kneaded = Math.min(1, c.tide);
+  // WHERE IT COMES OUT. Under a hot face the crust is thin and lava comes up everywhere; under a cold one it is thick, the heat gathers below one place and comes out there for good (m: as on Mars), once the
+  // crust has had time to thicken. Past 2.8 Earths wide nothing so tall could stand.
+  const cold = c.light < 0.6 && earths < 2.8 && out > 1.5;
+  const flooded = Math.min(0.85, floodAll(earths) * (out / (out + 0.7)) * (cold ? 0.45 : 1) + 0.25 * kneaded) * (past.dead ? 1 : 0); // (Where there is water its lava lies under the sea, and the sea says where the shore is.)
+  const when = crust + Math.min(out * 0.8, 0.35 + 0.14 * earths);
+  const flood: Happening = { what: 'flood', cause: 'heat', at: when, share: shareAt(when), x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, size: flooded, reach: ALL, deep: 0, ground: 0, own: 0 };
+
+  /** What came after the storm, in no order yet. */
+  const later: Happening[] = [];
+  const add = (what: What, cause: Cause, at: number, m: readonly number[], pole: readonly number[], size: number, reach: number, deep: number, own: number) => later.push({ what, cause, at, share: shareAt(at), x: m[0], y: m[1], z: m[2], px: pole[0], py: pole[1], pz: pole[2], size, reach, deep, ground: 0, own });
+  /** A line through `m`, turned `u`, `v`: its pole. */
+  const poleOf = (m: readonly number[], u: number, v: number): number[] => { const [a, b] = across({ x: m[0], y: m[1], z: m[2] }); const l = Math.sqrt(u * u + v * v) || 1; return [0, 1, 2].map((k) => (a[k] * u + b[k] * v) / l); };
+  const off = (m: readonly number[], pole: readonly number[], by: number): number[] => { const t = [pole[1] * m[2] - pole[2] * m[1], pole[2] * m[0] - pole[0] * m[2], pole[0] * m[1] - pole[1] * m[0]]; const p = m.map((v, k) => v + by * t[k]); const l = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]); return p.map((v) => v / l); };
+  if (cold) {
+    const m = spot();
+    const at = crust + out * (0.25 + 0.2 * random());
+    // (A small ball has gone cold by then, and nothing comes: some 3 thousand million years of heat for each Earth it is wide (m: the Moon's great floods ended after one, Mars' fires are hardly out).)
+    const warm = at < 3 * earths;
+    // (How tall a cone may stand goes by the pull on it: the lighter world builds the cone, the heavier one only swells up and tears.)
+    const cone = earths < 2.25;
+    const wide = 0.6 + 0.2 * random();
+    if (warm) add('swell', 'lid', at, m, m, wide, wide, cone ? 0.3 : 0.55, 0);
+    if (warm && cone) { const wide2 = Math.max(1.75, earths); /* (No wider on a small ball, a moon: it has the less lava to build with.) */ const size = 0.2 * power(2.25 / wide2, 1.5) * (0.85 + 0.3 * random()); add('mountain', 'lid', at + 0.3 * (age - at), m, m, size, size * 1.15, 1.15 * power(1.75 / wide2, 0.6), random()); } else if (warm) {
+      const pole = poleOf(m, random() - 0.5, random() - 0.5);
+      // (It tears from the top of the swelling outward, a fifth to a quarter of the way round.)
+      add('crack', 'lid', at + 0.1 * (age - at), off(m, pole, 0.45), pole, 0.62 + 0.18 * random(), 0.9, 0.5, 0.042);
+    }
+  }
+  // KNEADED: trenches side by side, in one or two ways across one side (Europa, Enceladus).
+  if (kneaded > 0.15 && past.dead) {
+    // (One face always to its sun: the trenches lie round that.)
+    const m = c.locked ? [0.8, 0.36, 0.48] : spot();
+    const ways = kneaded > 0.5 ? 2 : 1;
+    const [u, v] = [random() - 0.5, random() - 0.5];
+    for (let way = 0; way < ways; way += 1) {
+      // (The second way crosses the first at some 60 degrees.)
+      const pole = way === 0 ? poleOf(m, u, v) : poleOf(m, 0.5 * u - 0.866 * v, 0.866 * u + 0.5 * v);
+      const lines = 3 + Math.floor((way === 0 ? 6 : 4) * kneaded);
+      for (let n = 0; n < lines; n += 1) {
+        // Side by side: each so far aside of the middle one, all their poles in one plane.
+        const aside = ((n + 0.5) / lines - 0.5) * 1.1 + 0.07 * (random() - 0.5);
+        const l = Math.sqrt(1 + aside * aside);
+        const own = pole.map((p, k) => (p + aside * m[k]) / l);
+        const middle = off(m.map((p, k) => (p - aside * pole[k]) / l), own, (random() - 0.5) * 0.5);
+        const half = 0.35 + 0.4 * random();
+        add('crack', 'pull', age * (0.55 + 0.4 * random()), middle, own, half, half * 1.05 + 0.06, 0.4 * (0.6 + 0.4 * kneaded), 0.013 + 0.008 * random());
+      }
+    }
+  }
+  // COOLING: the whole ball shrinks, and its skin is pushed over itself. A larger one is still hot.
+  const scarps = Math.floor(SCARPS * Math.min(1.4, Math.sqrt(out / 4.5)) * Math.min(1.8, power(1.75 / earths, 1.3)) + random());
+  for (let n = 0; n < scarps; n += 1) {
+    const m = spot();
+    // (Its lengths fall as faults' do, few long ones.)
+    const half = Math.min(0.45, 0.13 / Math.sqrt(1 - 0.92 * random()));
+    add('scarp', 'cooling', crust + out * (0.15 + 0.8 * random()), m, poleOf(m, random() - 0.5, random() - 0.5), half, half * 1.05 + 0.12, 0.3 * Math.sqrt(half / 0.3) * power(1.75 / earths, 0.35), 0.009);
+  }
+  later.sort((a, b) => a.at - b.at);
+  // COLD: what stands low over the edge of its ball all year, or never.
+  const lean = Math.abs(c.axis) < 1 ? Math.abs(c.axis) * (1 - (c.axis * c.axis) / 6) : 1;
+  if (past.dead) {
+  past.far = c.locked && c.thick < 0.05;
+  past.frost = past.far ? 1 : Math.max(0, Math.min(0.9, FROST / c.light - lean));
+  }
+
+  const lay = (h: Happening) => {
+    // (The ground a hit fell on: the mean of what was there then, round it.)
+    if (h.what === 'basin' || h.what === 'mountain') {
+      if (h.size < 0.1) h.ground = pastAt(past, h.x, h.y, h.z, 0.04, ground(h.x, h.y, h.z, 0.04), false);
+      else {
+        const [a, b] = across(h);
+        let sum = 0;
+        for (let n = 0; n < 6; n += 1) {
+          const [u, v] = ROUND[n];
+          const l = Math.sqrt(1 + h.size * h.size);
+          const [x, y, z] = [0, 1, 2].map((k) => ([h.x, h.y, h.z][k] + h.size * (a[k] * u + b[k] * v)) / l);
+          sum += pastAt(past, x, y, z, 0.05, ground(x, y, z, 0.05), false);
+        }
+        h.ground = sum / 6;
+      }
+    }
+    past.list.push(h);
+  };
+  let next = 0;
+  let then = 0;
+  /** Everything up to a time, whichever came first. */
+  const layTo = (to: number) => {
+    for (;;) {
+      const a = next < hits.length ? hits[next].at : 1e9;
+      const b = then < later.length ? later[then].at : 1e9;
+      if (Math.min(a, b) >= to) return;
+      if (a <= b) { lay(hits[next]); next += 1; } else { lay(later[then]); then += 1; }
+    }
+  };
+  layTo(when);
+  if (flooded > 0.02) {
+    const N = 640;
+    const at = new Float64Array(N * 4);
+    for (let n = 0; n < N; n += 1) {
+      const y = 1 - (2 * (n + 0.5)) / N;
+      // (Evenly round the ball without a sine: a turn of the golden angle at a time.)
+      const q = Math.sqrt(1 - y * y);
+      const [u, v] = golden(n);
+      const [x, z] = [q * u, q * v];
+      const h = ground(x, y, z, 0.05);
+      flood.px -= h * x;
+      flood.py -= h * y;
+      flood.pz -= h * z;
+      at.set([x, y, z, pastAt(past, x, y, z, 0.05, h, false)], n * 4);
+    }
+    const l = Math.sqrt(flood.px * flood.px + flood.py * flood.py + flood.pz * flood.pz) || 1;
+    // (How much higher it stands on the thin side: more than a mountain's half over the whole ball.)
+    const tilt = 0.32;
+    flood.px *= tilt / l;
+    flood.py *= tilt / l;
+    flood.pz *= tilt / l;
+    const low = new Float64Array(N);
+    for (let n = 0; n < N; n += 1) low[n] = at[n * 4 + 3] - (at[n * 4] * flood.px + at[n * 4 + 1] * flood.py + at[n * 4 + 2] * flood.pz);
+    low.sort();
+    flood.deep = low[Math.floor(flooded * N)];
+    lay(flood);
+  }
+  layTo(1e9);
+  netOver(past.list, past);
+  if (!past.dead) {
+    const N = 900;
+    const low = new Float64Array(N);
+    for (let n = 0; n < N; n += 1) { const y = 1 - (2 * (n + 0.5)) / N; const q = Math.sqrt(1 - y * y); const [u, v] = golden(n); low[n] = pastAt(past, q * u, y, q * v, 0.03, ground(q * u, y, q * v, 0.03), false); }
+    low.sort();
+    past.sea = low[Math.floor((c.water ?? 0) * N)];
+  }
+  return past;
+}
+
+const ROUND: readonly (readonly [number, number])[] = [[1, 0], [0.5, 0.8660254037844386], [-0.5, 0.8660254037844386], [-1, 0], [-0.5, -0.8660254037844386], [0.5, -0.8660254037844386]];
+const across = (h: Pick<Happening, 'x' | 'y' | 'z'>): [number[], number[]] => {
+  const t = h.y > 0.8 || h.y < -0.8 ? [1, 0, 0] : [0, 1, 0];
+  const a = [t[1] * h.z - t[2] * h.y, t[2] * h.x - t[0] * h.z, t[0] * h.y - t[1] * h.x];
+  const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+  for (let n = 0; n < 3; n += 1) a[n] /= l;
+  return [a, [h.y * a[2] - h.z * a[1], h.z * a[0] - h.x * a[2], h.x * a[1] - h.y * a[0]]];
+};
+/** The nth turn by the golden angle, by multiplying. */
+const TURNS: [number, number][] = [[1, 0]];
+const golden = (n: number): [number, number] => {
+  while (TURNS.length <= n) { const [a, b] = TURNS[TURNS.length - 1]; TURNS.push([a * -0.7373688780783197 - b * 0.6754902942615238, b * -0.7373688780783197 + a * 0.6754902942615238]); }
+  return TURNS[n];
+};
+
+/* ------------------------------------------------------------------ the ground */
+
+/** What the last `pastAt` found, read straight after it: how the ground's own slope is to be multiplied and what is added to it; then 1 where lava lies on top; then the place itself. */
+export const PAST = new Float64Array(8);
+const MOST = 96;
+const IN = new Int32Array(MOST);
+const FAR = new Float64Array(MOST);
+/** Small craters' height and slope, by how many of the things that reach here came before each. */
+const SMALL = new Float64Array((MOST + 1) * 4);
+
+const SMALL_FROM = 6.6;
+const SMALL_STEP = 1.9;
+const SMALL_LAYERS = 14;
+
+/** The ground at a place, with all that happened to it. `h`: its own height. */
+export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: number, slope: boolean): number {
+  // What reaches here, oldest first.
+  let many = 0;
+  if (p.list.length > 0) {
+    // (While the list is being laid there is no net yet: all of it is asked.)
+    const netted = p.from.length > 0;
+    const c = netted ? cellOf(x, y, z) : 0;
+    const to = netted ? p.from[c + 1] : p.list.length;
+    for (let n = netted ? p.from[c] : 0; n < to && many < MOST; n += 1) {
+      const at = netted ? p.of[n] : n;
+      const e = p.list[at];
+      if (e.what === 'flood') { IN[many] = at; many += 1; continue; }
+      const dx = x - e.x;
+      const dy = y - e.y;
+      const dz = z - e.z;
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d >= e.reach * e.reach) continue;
+      IN[many] = at;
+      FAR[many] = Math.sqrt(d);
+      many += 1;
+    }
+  }
+  smalls(p, many, x, y, z, fp, slope);
+  let m = 1;
+  let gx = 0;
+  let gy = 0;
+  let gz = 0;
+  let lava = 0;
+  h += SMALL[0];
+  if (slope) { gx = SMALL[1]; gy = SMALL[2]; gz = SMALL[3]; }
+  let wob = -9;
+  let wx = 0;
+  let wy = 0;
+  let wz = 0;
+  for (let i = 0; i < many; i += 1) {
+    const e = p.list[IN[i]];
+    if (e.what === 'flood') {
+      const level = e.deep + e.px * x + e.py * y + e.pz * z;
+      if (h < level) {
+        // (Lava lies flat; what it drowned still shows through by a breath.)
+        lava = 1;
+        h = level + (h - level) * DROWNED;
+        m *= DROWNED;
+        gx = gx * DROWNED + e.px * (1 - DROWNED);
+        gy = gy * DROWNED + e.py * (1 - DROWNED);
+        gz = gz * DROWNED + e.pz * (1 - DROWNED);
+      }
+    } else if (e.what === 'basin') {
+      if (wob === -9) { wander(p, x, y, z, fp, slope); wob = W[0]; wx = W[1]; wy = W[2]; wz = W[3]; }
+      const q = FAR[i] / e.size + wob;
+      basin(e, q, fp);
+      const keep = 1 - B[2];
+      const old = h;
+      h = h * keep + e.ground * B[2] + B[0];
+      if (q < 0.93) lava = 0;
+      if (slope) {
+        const dq = B[1] - (old - e.ground) * B[3];
+        const k = FAR[i] > 1e-9 ? dq / (e.size * FAR[i]) : 0;
+        m *= keep;
+        gx = gx * keep + k * (x - e.x) + dq * wx;
+        gy = gy * keep + k * (y - e.y) + dq * wy;
+        gz = gz * keep + k * (z - e.z) + dq * wz;
+      }
+    }
+    else {
+      if (wob === -9) { wander(p, x, y, z, fp, slope); wob = W[0]; wx = W[1]; wy = W[2]; wz = W[3]; }
+      if (e.what === 'mountain' || e.what === 'swell') {
+        // (Only its foot wanders: its flanks are the evenest slope there is.)
+        const f = FAR[i] / e.size;
+        const by = e.what === 'mountain' ? 1.4 * step(0.5, 0.9, f) : 0;
+        const q = f + wob * by;
+        dome(e, q, fp);
+        const keep = 1 - B[2];
+        const old = h;
+        h = h * keep + e.ground * B[2] + B[0];
+        if (e.what === 'mountain' && q < 1.02) lava = 1;
+        if (slope) {
+          const dq = B[1] - (old - e.ground) * B[3];
+          const k = FAR[i] > 1e-9 ? (dq * (1 + (by > 0 ? 1.4 * wob * stepSlope(0.5, 0.9, f) : 0))) / (e.size * FAR[i]) : 0;
+          const w = dq * by;
+          m *= keep;
+          gx = gx * keep + k * (x - e.x) + w * wx;
+          gy = gy * keep + k * (y - e.y) + w * wy;
+          gz = gz * keep + k * (z - e.z) + w * wz;
+        }
+      } else if (x * e.x + y * e.y + z * e.z > 0) {
+        // A line over the ground: how far aside of it, and how far along.
+        const tx = e.py * e.z - e.pz * e.y;
+        const ty = e.pz * e.x - e.px * e.z;
+        const tz = e.px * e.y - e.py * e.x;
+        const u = (x * tx + y * ty + z * tz) / e.size;
+        if (u > -1 && u < 1) {
+          const bend = e.what === 'scarp' ? 0.7 : e.own > 0.02 ? 0.5 : 0.35;
+          const s = x * e.px + y * e.py + z * e.pz + bend * wob;
+          line(e, s, 1 - u * u, fp);
+          if (B[0] !== 0 || B[1] !== 0) {
+            h += B[0];
+            if (lava === 1 && e.what === 'crack' && B[0] < -0.02) lava = 0;
+            if (slope) {
+              const du = B[2] * -2 * u / e.size;
+              gx += B[1] * (e.px + bend * wx) + du * tx;
+              gy += B[1] * (e.py + bend * wy) + du * ty;
+              gz += B[1] * (e.pz + bend * wz) + du * tz;
+            }
+          }
+        }
+      }
+    }
+    const at = (i + 1) * 4;
+    h += SMALL[at];
+    if (slope) { gx += SMALL[at + 1]; gy += SMALL[at + 2]; gz += SMALL[at + 3]; }
+  }
+  if (slope) {
+    const out = gx * x + gy * y + gz * z;
+    PAST[1] = gx - out * x;
+    PAST[2] = gy - out * y;
+    PAST[3] = gz - out * z;
+  }
+  PAST[0] = m;
+  h -= p.sea;
+  PAST[4] = lava;
+  PAST[5] = x;
+  PAST[6] = y;
+  PAST[7] = z;
+  return h;
+}
+/** No rim is a compass' circle and no wall a ruler's line: how far each is off its way here (a share of its width), and how that changes (x, y, z). From lobes half a sea wide down to gullies, as fine as is looked. */
+const W = new Float64Array(4);
+function wander(p: Past, x: number, y: number, z: number, fp: number, slope: boolean): void {
+  W[0] = 0.05 * snoise(p.lobes, x * 7, y * 7, z * 7, slope);
+  for (let n = 0; n < 3; n += 1) W[n + 1] = 0.35 * GRAD[n];
+  let f = 23;
+  let calm = 0.4;
+  for (let o = 0; o < 7; o += 1, f *= 2.7, calm *= 0.62) {
+    const k = f * fp;
+    if (k >= 2) return;
+    const a = ((k <= 1 ? 1 : 2 - k) * calm) / f;
+    W[0] += a * snoise(p.lobes, x * f + 5, y * f, z * f - o, slope);
+    if (slope) for (let n = 0; n < 3; n += 1) W[n + 1] += a * f * GRAD[n];
+  }
+}
+/** A wall of loose rock stands at some 30 degrees and no steeper (lunar crater walls: 25 to 35): so wide is one this high (heights), or as wide as one can see from here. (0.0012: planet.ts `RELIEF`.) */
+const wallOf = (high: number, fp: number): number => { const w = (high * 0.0012) / 0.6; return w > fp ? w : fp; };
+const DROWNED = 0.05;
+const GONE = 0.86;
+
+/** A hit's own shape at `q` of its radius: [0] height over the ground it fell on, [1] its slope by q; [2] how much of what was there it has done away with, [3] that one's slope. */
+const B = new Float64Array(4);
+function basin(e: Happening, q: number, fp: number): void {
+  const { deep, size } = e;
+  const rim = deep * RIM;
+  // How much is gone: all inside, and under what was thrown out beyond the rim less and less.
+  // (A seventh of the old land shows through its floor: none is a table.)
+  B[2] = GONE * (1 - step(0.9, 1.7, q));
+  B[3] = -GONE * stepSlope(0.9, 1.7, q);
+  if (q >= 1) {
+    // What it threw out, thinner with the third power of the way (m: McGetchin et al. 1973); at the end of its reach nothing.
+    const t = (q - 1) / 1;
+    const end = t >= 1 ? 0 : (1 - t) * (1 - t);
+    const thin = 1 / (q * q * q);
+    B[0] = rim * thin * end;
+    B[1] = t >= 1 ? 0 : rim * (-3 * thin * end / q - 2 * (1 - t) * thin);
+  } else {
+    // A flat floor, a wall in steps: one for a crater, two or three as they are wider (slumped terraces).
+    const foot = size < 0.03 ? 0.45 : size < 0.12 ? 0.68 : 0.76;
+    const t = q <= foot ? 0 : (q - foot) / (1 - foot);
+    const steps = size < 0.03 ? 1 : size < 0.12 ? 2 : 3;
+    // (Half its climb even, half in the steps.)
+    const k = Math.min(steps - 1, Math.floor(t * steps));
+    const u = t * steps - k;
+    // The step itself is a wall, its foot so far in from the step's edge.
+    const wide = Math.min(0.9, (wallOf(((deep + rim) * 0.65) / steps, fp) * steps) / (size * (1 - foot)));
+    const by = 0.35 * t + (0.65 * (k + step(1 - wide, 1, u))) / steps;
+    const dby = 0.35 + 0.65 * stepSlope(1 - wide, 1, u);
+    B[0] = -deep + (deep + rim) * by;
+    B[1] = q <= foot ? 0 : ((deep + rim) * dby) / (1 - foot);
+    // A peak in the middle; from some 0.09 on a ring instead at half its width (m: Baker et al. 2011), and in the greatest a third between.
+    if (size < 0.09) {
+      const c = 0.16;
+      if (size >= 0.02 && q < c) { const v = 1 - (q * q) / (c * c); B[0] += deep * 0.45 * v * v; B[1] -= (deep * 0.45 * 4 * v * q) / (c * c); }
+    } else {
+      ring(0.5, 0.055, deep * 0.42, q);
+      if (size > 0.32) ring(0.71, 0.04, deep * 0.3, q);
+    }
+  }
+  if (size > 0.32) ring(1.42, 0.09, rim * 0.75, q);
+}
+function ring(at: number, wide: number, high: number, q: number): void {
+  const t = (q - at) / wide;
+  if (t <= -1 || t >= 1) return;
+  const v = 1 - t * t;
+  B[0] += high * v * v;
+  B[1] -= (high * 4 * v * t) / wide;
+}
+
+/** A mountain of lava, or a swelling, at `q` of its foot; into B as `basin` does. */
+function dome(e: Happening, q: number, fp: number): void {
+  B[0] = 0; B[1] = 0; B[2] = 0; B[3] = 0;
+  if (e.what === 'swell') {
+    if (q >= 1) return;
+    const v = 1 - q * q;
+    B[0] = e.deep * v * v;
+    B[1] = -4 * e.deep * v * q;
+    return;
+  }
+  if (q >= 1.1) return;
+  // It has buried what lay there; a long even slope, steeper at the last, a cliff at its foot (Olympus Mons: 8 km of 22), a pit on top.
+  B[2] = 1 - step(1, 1.1, q);
+  B[3] = -stepSlope(1, 1.1, q);
+  const wide = Math.min(0.1, wallOf(e.deep * 0.24, fp) / e.size);
+  const cliff = 0.24 * (1 - step(1.02 - wide, 1.02, q));
+  const dcliff = -0.24 * stepSlope(1.02 - wide, 1.02, q);
+  const t = q < 1 ? 1 - q : 0;
+  B[0] = e.deep * (cliff + 0.76 * t * (0.75 + 0.25 * t));
+  B[1] = e.deep * (dcliff - (q < 1 ? 0.76 * (0.75 + 0.5 * t) : 0));
+  if (q < 0.15) { B[0] -= e.deep * 0.2 * (1 - step(0.09, 0.15, q)); B[1] += e.deep * 0.2 * stepSlope(0.09, 0.15, q); }
+}
+/** What runs along a line, `s` aside of it (radians) and `on` of its full strength there: B[0] height, B[1] its slope by s, B[2] by `on`. */
+function line(e: Happening, s: number, on: number, fp: number): void {
+  B[0] = 0; B[1] = 0; B[2] = 0;
+  if (e.what === 'crack') {
+    const half = e.own * (0.35 + 0.65 * on);
+    const a = s < 0 ? -s : s;
+    if (a >= half * 1.5) return;
+    // A flat floor, steep walls, a low shoulder.
+    const from = half - Math.min(half * 0.6, wallOf(e.deep * on, fp));
+    const v = step(from, half, a);
+    B[2] = -e.deep * (1 - v);
+    B[0] = B[2] * on;
+    B[1] = e.deep * on * stepSlope(from, half, a) * (s < 0 ? -1 : 1);
+    return;
+  }
+  // A scarp: up a wall, and evenly down behind it.
+  const w = wallOf(e.deep * on, fp);
+  const back = 0.11;
+  if (s <= 0 || s >= back) return;
+  const up = step(0, w, s);
+  const down = 1 - step(0.0045, back, s);
+  B[2] = e.deep * up * down;
+  B[0] = B[2] * on;
+  B[1] = e.deep * on * (stepSlope(0, w, s) * down - up * stepSlope(0.0045, back, s));
+}
+
+/** The small craters round a place, into SMALL, each by how many of the `many` things that reach here are older than it. As many of a size as the law has them: each layer 1.9 times finer has 1.9^2 times more. */
+function smalls(p: Past, many: number, x: number, y: number, z: number, fp: number, slope: boolean): void {
+  for (let n = 0; n < (many + 1) * 4; n += 1) SMALL[n] = 0;
+  let s = SMALL_FROM;
+  for (let layer = 0; layer < SMALL_LAYERS; layer += 1, s *= SMALL_STEP) {
+    const k = 3 * s * fp * 3.2;
+    if (k >= 2) return;
+    const shown = k <= 1 ? 1 : 2 - k;
+    // (Air wears out the finest first.)
+    const worn = p.thick > 0 ? 1 / (1 + p.thick * 0.02 * s * s * p.age) : 1;
+    if (worn < 0.02) return;
+    const ix = Math.floor(x * s);
+    const iy = Math.floor(y * s);
+    const iz = Math.floor(z * s);
+    const ox = x * s - ix < 0.5 ? -1 : 0;
+    const oy = y * s - iy < 0.5 ? -1 : 0;
+    const oz = z * s - iz < 0.5 ? -1 : 0;
+    for (let c = 0; c < 8; c += 1) {
+      const cx = ix + ox + (c & 1);
+      const cy = iy + oy + ((c >> 1) & 1);
+      const cz = iz + oz + (c >> 2);
+      const h1 = hash32(cx ^ p.seed, cy, cz);
+      if ((h1 & 0xffff) / 65536 > p.small) continue;
+      const h2 = hash32(h1, 17, layer);
+      let mx = cx + 0.25 + (h2 & 0xffff) / 131072;
+      let my = cy + 0.25 + (h2 >>> 16) / 131072;
+      let mz = cz + 0.25 + (h1 >>> 16) / 131072;
+      // (Its middle on the ball: only a cell the ball runs through has one.)
+      const l = Math.sqrt(mx * mx + my * my + mz * mz) / s;
+      if (l < 1 - 0.29 / s || l > 1 + 0.29 / s) continue;
+      mx /= l * s; my /= l * s; mz /= l * s;
+      const h3 = hash32(h2, 3, layer);
+      const u = (h3 & 0xffff) / 65536;
+      // Within a layer too they fall by the law: from 0.33 of a cell down to a 1.9th of it.
+      const r = 0.33 / s / (1 + 0.9 * u);
+      const ex = x - mx;
+      const ey = y - my;
+      const ez = z - mz;
+      const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
+      const q = d / r;
+      if (q >= 1.5) continue;
+      const share = (h3 >>> 16) / 65536;
+      let b = 0;
+      while (b < many && p.list[IN[b]].share < share) b += 1;
+      const deep = (0.4 * Math.sqrt(r / 0.05) * (0.45 + 0.55 * share)) * shown * worn;
+      const rim = deep * 0.35;
+      let hq = 0;
+      let dq = 0;
+      if (q < 1) { hq = (rim + deep) * q * q - deep; dq = 2 * (rim + deep) * q; } else { const t = (q - 1) / 0.5; hq = rim * (1 - t * t * (3 - 2 * t)); dq = (rim * (-6 * t + 6 * t * t)) / 0.5; }
+      const at = b * 4;
+      SMALL[at] += hq;
+      if (slope && d > 1e-12) { const g = dq / r / d; SMALL[at + 1] += g * ex; SMALL[at + 2] += g * ey; SMALL[at + 3] += g * ez; }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ the kinds of ground */
+
+/** Whether frost lies here for good; `tear` frays its edge (-1 to 1). */
+export const frostAt = (p: Past, x: number, y: number, z: number, tear: number): boolean => (p.far ? x < -0.05 + 0.06 * tear : p.frost > 0.02 && 1 - y * y < p.frost * p.frost * (1 + 0.35 * tear));
+
+/** Which way the wind blows at this height on the ball (1 east, -1 west), as biome.ts's belts have it. */
+const windOf = (p: Past, y: number): number => { const a = Math.abs(y); /* (A belt is an even share of the way to the pole; the arc of a sine by a short sum.) */ const arc = a > 0.7071 ? 1.5707963267948966 - arcOf(Math.sqrt(1 - a * a)) : arcOf(a); return Math.floor((arc / 1.5707963267948966) * p.belts) % 2 === 0 ? -1 : 1; };
+const arcOf = (v: number): number => { const q = v * v; return v * (1 + q * (1 / 6 + q * (3 / 40 + q * (15 / 336 + q * (105 / 3456 + q * 0.0224))))); };
+/**
+ * WHAT THIN AIR DOES: where two belts of wind meet the sand they carry falls, pale, in a broken band round the ball; and in the lee of a hit's rim it lies in a tail, down the wind (m: as on Mars). 1 where sand lies.
+ */
+export function sandAt(p: Past, x: number, y: number, z: number, h: number, tear: number): number {
+  if (p.belts === 0) return 0;
+  const wind = windOf(p, y);
+  const flat = Math.sqrt(Math.max(1e-9, 1 - y * y));
+  // (East here, along the ground.)
+  const [ex, ez] = [-z / flat, x / flat];
+  for (const e of p.list) {
+    // (A tail wants a sharp rim: only the younger and smaller have one, and not everywhere is there sand to carry.)
+    if (e.what !== 'basin' || e.size > 0.09 || e.deep < 0.12 || e.own > 0.35) continue;
+    const dx = x - e.x;
+    const dy = y - e.y;
+    const dz = z - e.z;
+    const along = (dx * ex + dz * ez) * wind;
+    const long = e.size * (3.2 + 1.6 * e.own);
+    if (along < e.size * 0.9 || along > long + e.size) continue;
+    const on = 1 - (along - e.size) / long;
+    if (Math.abs(dy) < e.size * (0.12 + 0.5 * on) * (1 + 0.25 * tear)) return 1;
+  }
+  // (Fields of dunes, not a painted ring: they lie where the ground is low and the winds of both sides reach.)
+  const field = snoise(p.lobes, x * 4, y * 9, z * 4) + 0.3 * snoise(p.lobes, x * 13, y * 13, z * 13);
+  const wide = 0.03 + 0.035 * field;
+  if (field < 0.1 || h > 0.1) return 0;
+  return windOf(p, y + wide) !== wind || windOf(p, y - wide) !== wind ? 1 : 0;
+}
+
+/** Whether a young hit's rays lie here: 0 none, 1 pale dust along a line from it, 2 the bright blanket round it. */
+export function rayAt(p: Past, x: number, y: number, z: number): number {
+  for (let n = p.rays.length - 1; n >= 0; n -= 1) {
+    const e = p.rays[n];
+    const c = x * e.x + y * e.y + z * e.z;
+    if (c <= 0 && e.long < 1.4) continue;
+    const dx = x - e.x;
+    const dy = y - e.y;
+    const dz = z - e.z;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d > e.long || d < 1e-9) continue;
+    const tear = snoise(p.lobes, x * 19 + 3, y * 19, z * 19) + 0.6 * snoise(p.lobes, x * 47, y * 47 + 9, z * 47);
+    // (The floor of a wide one is its own melt, no dust; and its bright blanket is no wider than some 0.05.)
+    if (e.size > 0.06 && d < e.size * 0.78) return 0;
+    if (d < e.size + Math.min(0.05, 0.02 + 0.5 * e.size) * (1 + 0.7 * tear)) return 2;
+    // Which way it lies from the hit, along the ground there.
+    let tx = x - c * e.x;
+    let ty = y - c * e.y;
+    let tz = z - c * e.z;
+    const tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+    tx /= tl; ty /= tl; tz /= tl;
+    const [a, b] = across(e);
+    const u = tx * a[0] + ty * a[1] + tz * a[2];
+    const v = tx * b[0] + ty * b[1] + tz * b[2];
+    const random = stream(hash32(p.seed, Math.floor(e.own * 1e9)));
+    const lines = 9 + Math.floor(random() * 7);
+    for (let k = 0; k < lines; k += 1) {
+      const [gu, gv] = golden(k);
+      const [ju, jv] = [gu + (random() - 0.5) * 0.7, gv + (random() - 0.5) * 0.7];
+      const jl = Math.sqrt(ju * ju + jv * jv);
+      const far = e.long * (0.3 + 0.7 * random());
+      const wide = (0.012 + 0.24 * e.size) * (0.6 + 0.8 * random());
+      const along = (u * ju + v * jv) / jl;
+      if (along <= 0 || d > far) continue;
+      const aside = Math.abs(u * jv - v * ju) / jl;
+      // (Widest a third of the way out, then to a point; torn, and broken off here and there.)
+      const f = d / far;
+      const half = wide * (f < 0.3 ? 0.5 + f / 0.6 : (1 - f) / 0.7) * (1 + 0.55 * tear);
+      if (aside * tl < half && tear > -1.1 + 0.9 * f) return 1;
+    }
+  }
+  return 0;
+}
+
+/* ------------------------------------------------------------------ who pulls at it */
+
+/** So near a sun of one mass is the sun's own pull great enough to hold a world's face, or to knead it where a neighbour keeps its way from being round. */
+const NEAR_SUN = 3.6;
+/** Earth's Moon has 0.0123 of its mass; one as heavy five of its world's own widths off kneads it wholly. */
+const MOON_MASS = 0.0123;
+type Pulled = { a: number; radius: number; moons: readonly { a: number; radius: number }[] };
+/** How hard a system's nth planet is kneaded (0 to 1): by a great moon close by; by its sun, where a neighbour in step with it (two turns to one, or three to two: as Io with Europa) keeps its way from being round. */
+export function tideOf(planets: readonly Pulled[], n: number, mass: number): number {
+  const b = planets[n];
+  let sum = 0;
+  for (const m of b.moons) {
+    const r = m.radius / b.radius;
+    const d = (5 * b.radius) / m.a;
+    sum += ((r * r * r) / MOON_MASS) * d * d * d;
+  }
+  for (const o of planets) {
+    if (o === b) continue;
+    const q = o.a > b.a ? o.a / b.a : b.a / o.a;
+    const turns = q * Math.sqrt(q);
+    if (Math.abs(turns - 2) > 0.09 && Math.abs(turns - 1.5) > 0.07) continue;
+    const near = NEAR_SUN / b.a;
+    const big = o.radius / 0.36;
+    sum += mass * near * near * near * Math.min(1, big * big);
+  }
+  return Math.min(1, sum);
+}
+/** ...and a moon by its planet (Io, Europa): only one another moon is in step with, or its way has long gone round; six of the planet's radii off, as Io is, wholly. */
+export function moonTideOf(planet: Pulled, n: number): number {
+  const b = planet.moons[n];
+  const near = (6 * planet.radius) / b.a;
+  for (const o of planet.moons) {
+    if (o === b) continue;
+    const q = o.a > b.a ? o.a / b.a : b.a / o.a;
+    const turns = q * Math.sqrt(q);
+    if (Math.abs(turns - 2) < 0.09 || Math.abs(turns - 1.5) < 0.07) return Math.min(1, near * near * near);
+  }
+  return 0;
+}
