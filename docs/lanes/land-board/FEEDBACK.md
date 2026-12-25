@@ -1,0 +1,35 @@
+# Feedback for THE LAND'S BOARD
+
+## The bar for each of the ten views (LAND LOOKS, 25 December 2026)
+For the board's first column, and for everybody who touches a view. **A bar says what must still be there afterwards.** The pictures are in `bars/`; "no. 4" is a panel of a sheet. Three views have no bar yet: the column says so, and nothing is put there to fill it.
+
+| View | The bar | Why it works | It is lost when |
+|---|---|---|---|
+| **1 Ball** | `paper-8` no. 1; for the relief `paper-9` no. 1 | Five or six inks, each one kind of land. A pale rim runs round every coast. Ranges have a lit and a dark side one can see from space. The sea is quiet, in three depths | woods turn into spots, a coast has no pale rim, a range shows no dark side |
+| **2 Map** | `paper-5` | One thin line for each step of height, only in the hills, so plains stay empty. Every rib of the range can be followed | lines wander over flat land, or an edge is wider than one cell |
+| **3 Coast** | `paper-8` no. 2 | Deep, shelf, rim, land: four clear steps, so the shape of the coast is read first. Rivers arrive at it | the sea is one blue, or a river stops short of the shore |
+| **4 Country, 15 km** | none yet. Until then not worse than `paper-8` no. 4 | It has reasons: dry behind the range, wood before it, a river that goes to a sea one can see, snow at the far end | the picture is one green from edge to edge; there is no far range |
+| **5 From 3 km** | none yet. Until then not worse than `paper-8` no. 5 | The land is cut, not painted: walls have a lit and a dark face, the river lies in something | rivers are threads of one width laid on a slope |
+| **6 Mountains, 700 m** | none yet | To come: something must stand higher than the eye | the skyline is a flat line all the way across |
+| **7 Valley, 160 m** | `valley-evening` | Four large shapes: near slope, floor, wall, lit tops. The edge of one great shadow runs over grass, rock and scree alike, and that gives the wall its size. The floor is nearly one tone, so a few bushes are enough | the floor is mottled in two greens, the shadow is gone, or everything is equally rich |
+| **8 From 17 m** | none of its own. The near slope and the floor of `valley-evening` | Rich at one's feet, calm behind | grass is a stretched smear; leaves hang in the air without a trunk |
+| **9 Bank, up the river** | `river` | Each thing lies where water would lay it: cut bank on the outer bend, gravel by size, sand on top of the bar. The warm hill stands behind cool water | gravel of one size everywhere, no sand band, a grey-green hill |
+| **10 River, close by** | `river`, its lower half | One looks through the water to the stones; dark where it is deep; white only where it runs fast | the water is a flat blue sheet, or white is strewn evenly |
+
+### How a view is judged
+1. **Side by side, whole, in full size,** the bar left, last round in the middle, now to the right. First question: does it still have what the third column says? Only then: is it better?
+2. **Squinting:** it must fall into some five to seven clear shapes. Under four it is empty, over eight it is clutter.
+3. **The numbers only warn.** First guesses, read off twenty pictures: crisp edges at least 15 in 100, dark to light at least 100 of 255. The film's country had five shapes and was dead all the same, for they were five greens. No number makes a view good.
+4. **One verdict a row: better, same, worse.** One "worse" and the push waits, whatever the other nine did. If a view gets worse for a good reason (the land itself was mended), say the reason in the row, and it is looked at by eye.
+5. **Each report begins:** Kept: ... Better: ...
+
+### Three things that have been lost before, so look for them each time
+- **A kind of land turned into a colour too early,** then mixed with its neighbour. It shows as soft edges on woods, coasts and snow.
+- **The same meadow in two brightnesses.** Between some 700 m and 160 m it was once three times darker below. Compare one meadow in views 6 and 7.
+- **Patches without a cause.** Noise may fray an edge; it may not make a patch. Point at one and ask what it is.
+
+### A bar may be replaced
+Only by a picture that is better in every point of its third column, looked at beside the old one. The old one stays in `bars/`.
+
+## 11:50Z: two bars more, for the row that had none
+`bars/country-lake.png` and `bars/long-shadows.png`: the country at 15 km and at 3 km are held against these two. Why they work stands in `docs/land-goal.md`: tall land, few flat pieces, shade as an ink with a hard edge, half the picture calm.

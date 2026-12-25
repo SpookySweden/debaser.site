@@ -23,6 +23,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
+const { fill } = require('./fleet-index.cjs');
 
 const args = process.argv.slice(2);
 const dash = args.indexOf('--');
@@ -104,12 +105,12 @@ if (!token) refuse('gh is not signed in here (gh auth token gave nothing)');
 
 // The commit that goes: HEAD, tracked changes, and the files --also names. Your own index and branch are not touched.
 const index = join(git(['rev-parse', '--absolute-git-dir']), `fleet-index-${process.pid}`);
-const env = { ...process.env, GIT_INDEX_FILE: index };
 const branch = `fleet/${group}-${Date.now().toString(36)}`;
 let sha;
 try {
-  git(['read-tree', 'HEAD'], { env });
-  git(['add', '-u'], { env });
+  // (From your own index's copy, so that only touched files are read: scripts/fleet-index.cjs. FLEET_INDEX=slow reads the whole worktree, as before 2026-12-25.)
+  const { env, why } = fill(git, index, { slow: process.env.FLEET_INDEX === 'slow' });
+  if (why) console.log(`fleet: the whole worktree is read (${why})`);
   for (const file of also) {
     const rel = relative(ROOT, resolve(ROOT, file)).replace(/\\/g, '/');
     if (rel.startsWith('..') || /(^|\/)\.env/.test(rel)) refuse(`${file} may not go to a public place`);
