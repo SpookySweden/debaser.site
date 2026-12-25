@@ -104,4 +104,12 @@ same(livep.map((p) => p.whole), [false, false, true], 'live: the LIVE mark keeps
 same(w.cardWordsParts(item({ creator: 'A', publishedAt: 'x' }), NOW).some((p) => p.whole), false, 'no age, no kind word: nothing is protected');
 same(w.cardWordsParts(item({ platform: 'books', kind: 'text' }), NOW).map((p) => p.text), w.cardWordsLine(item({ platform: 'books', kind: 'text' }), NOW), 'the parts say what the line says');
 
+// YouTube's ages come to us as "12 months ago", dated that many 30-day months (365-day years) back: the card says them back in the
+// same units, exactly on the border and after it, and a thing from anywhere else keeps the calendar's months.
+const DAY = 86_400_000;
+const ago = (days, over = {}) => line({ publishedAt: new Date(NOW - days * DAY).toISOString(), ...over }).at(-1);
+same([7, 14, 30, 60, 360, 365, 730].map((days) => ago(days)), ['7 d', '14 d', '1 mo', '2 mo', '12 mo', '1 yr', '2 yr'], 'YouTube: 1 and 2 weeks, 1, 2 and 12 months, 1 and 2 years, each as YouTube said it');
+same([ago(359), ago(364), ago(59)], ['11 mo', '12 mo', '1 mo'], 'and a day short of the border is still the one before');
+same([60, 360, 365].map((days) => ago(days, { platform: 'internet_archive' })), ['1 mo', '11 mo', '11 mo'], 'another source keeps the calendar\'s months');
+
 done();

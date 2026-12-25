@@ -289,8 +289,9 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
     said.push(`at ${zoom}: ${places.size} small worlds, ${dark} dark side on, each lit in its own ink (least ${least.toFixed(2)})`);
   }
   // THE MOON HALO, a world followed and rolled out from: its neighbour's moons (8), its own (60).
+  // (And 20 between: from two alone it was 4, 5 or 6 cells by nothing but the moment, as the moons go round, and 5 are asked for.)
   let moonCells = 0;
-  for (const zoom of [8, 60]) {
+  for (const zoom of [8, 20, 60]) {
     const bare = without('moonHaloWeight', 0, () => sky(true, true, zoom, 3));
     const full = sky(true, true, zoom, 3);
     const s = DL.scratch;

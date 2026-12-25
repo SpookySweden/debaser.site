@@ -528,6 +528,28 @@ S.AUTO.on = false;
   // DETAIL, so some are at another moment of it, and the holes at POINT B hold a few more or fewer. Open, pbh and dark (nothing lit yet) are
   // untouched. Looked at the web at minutes 18, 26, 34 and 44, before beside after (Temp/red-glow/web.cjs): the same look, the same meters.
   // (Friction once more, the same day: HOME's several dots live one life.)
+  // THE MAP GATHERS GENTLY (2026-12-24, `rails.ts` GENTLE): these are the pins of the map as it was till GENTLE.from, drawn with it off whichever this hour is of; GENTLY's are
+  // the same six moments on the map that gathers gently, first pinned that day (looked at as stills: docs/lanes/gentle-map/stills).
+  const drawnBy = (on) => {
+    const was = { ...R.GENTLE };
+    Object.assign(R.GENTLE, { on, from: 0 });
+    const [met, alone, bare] = [{}, {}, {}];
+    for (const [id, f] of Object.entries(PHASE_MOMENTS)) {
+      met[id] = picture(f);
+      PM.MEET.on = false;
+      alone[id] = picture(f);
+      DW.DWARFS.on = false;
+      bare[id] = picture(f);
+      DW.DWARFS.on = true;
+      PM.MEET.on = true;
+    }
+    Object.assign(R.GENTLE, was);
+    return [met, alone, bare];
+  };
+  {
+    const [met, alone, bare] = drawnBy(false);
+    for (const id of Object.keys(PHASE_MOMENTS)) [shots[id], unmet[id], plain[id]] = [met[id], alone[id], bare[id]];
+  }
   const UNDWARFED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '28353fba', horizon: '127d005a', pointb: '5da6a899' };
   const plainNow = Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(plain[id].pixels)]));
   if (JSON.stringify(plainNow) !== JSON.stringify(UNDWARFED)) console.log('dwarfs off, now:', JSON.stringify(plainNow), 'with them:', JSON.stringify(Object.fromEntries(Object.keys(UNDWARFED).map((id) => [id, fnv(shots[id].pixels)]))));
@@ -546,6 +568,11 @@ S.AUTO.on = false;
   const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
   if (JSON.stringify(drawnNow) !== JSON.stringify(PINNED)) console.log('pinned now:', JSON.stringify(drawnNow));
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
+  const GENTLY = { open: 'a9968816', pbh: 'e807ddd3', dark: 'a29d377f', friction: 'c0387e22', horizon: '1d3140ba', pointb: '4f656dc5' };
+  const [gently] = drawnBy(true);
+  const gentlyNow = Object.fromEntries(Object.keys(GENTLY).map((id) => [id, fnv(gently[id].pixels)]));
+  if (JSON.stringify(gentlyNow) !== JSON.stringify(GENTLY)) console.log('gathering gently, now:', JSON.stringify(gentlyNow));
+  for (const id of Object.keys(GENTLY)) assert.equal(gentlyNow[id], GENTLY[id], `${id}: gathering gently, the picture is the one pinned`);
 
   // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE
   // on SERVER) is measured by the drive; this holds a looser line so a busy machine doesn't turn it red.

@@ -1,5 +1,5 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
-import { blockEngine } from './cyclical/block';
+import { omegaDoor } from './cyclical/block-door';
 import { fluidEngine } from './fluid/sim';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -62,13 +62,10 @@ if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !==
 // FIRE AND TIME's helper, the same way, and only with its switch on.
 if (GROWN_FIRE.on && typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/grown/fire-boot').catch(() => {}); // (No scars then.)
 
-// The block's helper thread, registered the same way (`./cyclical/block-boot.ts`): started only when its switch is on.
-if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./cyclical/block-boot').catch(() => {});
-
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: blockEngine as Engine<unknown>,
+  cyclical: omegaDoor as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;

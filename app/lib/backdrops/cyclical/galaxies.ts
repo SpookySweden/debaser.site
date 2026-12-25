@@ -60,6 +60,8 @@ export function patchSeed(u: number, n: number, c: number, r: number): number {
 
 /** The galaxy dot `i` of the web holds (`matter`: the cycle's matter, `u` and `n` its universe and cycle). */
 export function galaxySeed(u: number, n: number, matter: Species, i: number): number {
+  const own = matter.seeds?.[i] ?? 0;
+  if (own > 0) return own;
   const [c, r] = patchOf(matter.qx[i], matter.qy[i]);
   return patchSeed(u, n, c, r);
 }
@@ -90,8 +92,9 @@ export function specOfDot(cycle: Cycle & HolePlaces, matter: Species, i: number,
   const places = placesOf(cycle);
   const at = patchIndexOf(matter.qx[i], matter.qy[i]);
   const seat = places.seat[at];
-  const tilt = tiltOf(at);
-  const size = matter === cycle.matter ? sizeStepOf(traitsOf(cycle)[i]) : 0;
+  const trait = matter === cycle.matter ? traitsOf(cycle)[i] : 0;
+  const tilt = (matter.seeds?.[i] ?? 0) > 0 ? (((trait >> 3) & 31) * Math.PI) / 32 : tiltOf(at);
+  const size = sizeStepOf(trait);
   if (seat >= 0) return { kind: 'giant', heart: seatHeart(seatMass(cycle, seat)), tilt, size };
   const kind = KIND_IDS[places.kind[at]];
   return { kind, heart: heartOf(kind, seed), tilt, size };
@@ -175,12 +178,14 @@ export function makeAhead(seed: number): boolean {
   return true;
 }
 
+/** How long (ms) a picture's least may take. */
+const LEAST_MS = 8;
 /**
- * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over; `least` of them whatever the clock says). Returns whether
+ * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over; `least` of them if that is under `LEAST_MS`). Returns whether
  * there was nothing left to make (so a frame that made the last of it does nothing more).
  */
 export function workAhead(ms: number, now: () => number, least = 1): boolean {
-  const until = now() + ms;
+  const from = now();
   let worked = false;
   let pieces = 0;
   do {
@@ -190,7 +195,7 @@ export function workAhead(ms: number, now: () => number, least = 1): boolean {
     } else if ((!HOME.on && model !== null) || homeAhead(HOME_HEART)) return !worked;
     worked = true;
     pieces += 1;
-  } while (pieces < least || now() < until);
+  } while (now() - from < (pieces < least ? Math.max(ms, LEAST_MS) : ms));
   return false;
 }
 

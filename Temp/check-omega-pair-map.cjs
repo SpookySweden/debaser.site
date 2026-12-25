@@ -130,7 +130,7 @@ function claims(which) {
       look: (dot, z, x = W / 2, y = H / 2) => { const cam = S.camForDot(me.c, dot, z, x, y, env); me.c.root.cam = { ...cam }; me.c.root.camTo = { ...cam }; me.c.root.lag = 0; },
       act: (a) => O.omegaEngine.action(state, a, v, env),
       still: (on) => { env.still = on; },
-      meets: () => { const was = now; now = start + 0.85 * HOUR; me.step(); const { list } = M.pairsAt(me.c); now = was; me.step(); return list; },
+      meets: () => { const was = now; now = start + 0.85 * HOUR; me.step(); const list = M.pairsAt(me.c)?.list ?? []; now = was; me.step(); return list; }, // (None at all, at LOW, in some hours of the map that gathers gently.)
     };
     return me;
   }
@@ -192,7 +192,11 @@ function claims(which) {
       const me = sky(412);
       const list = me.meets();
       let n = 0;
-      for (const meet of [list[8], list[2], list[0]]) for (const f of [0.12, 0.3, 0.58, 0.9, 1.5]) for (const who of ['host', 'visitor']) {
+      // (None beside a black hole, which bends their light: they are seen beside where they stand, and the pointer finds them where they stand. On the map that gathers gently the first
+      // two to meet do so beside the great one.)
+      const clear = (meet) => { me.at(when(meet, 0.12)); const { holeX, holeY, matterX, matterY } = me.c.rails; const near = (d, span) => d - span * Math.round(d / span); return Array.from(holeX).every((x, k) => Math.hypot(near(x - matterX[meet.host], 1), near(holeY[k] - matterY[meet.host], 0.5)) > 0.03); };
+      const picked = [list[8], list[2], list[0]].map((meet, k) => (clear(meet) ? meet : list.filter(clear)[k]));
+      for (const meet of picked) for (const f of [0.12, 0.3, 0.58, 0.9, 1.5]) for (const who of ['host', 'visitor']) {
         me.at(when(meet, f));
         const dot = meet[who];
         const merged = f > 0.8;
@@ -287,14 +291,21 @@ function claims(which) {
       console.log('5 the same moment, the same picture: five moments forwards, backwards and in another order in another sky');
     },
     6() {
-      const me = sky(387);
-      const list = me.meets();
-      me.at(0.49);
-      me.look(list[7].host, 17);
+      let me = sky(387);
+      let list = me.meets();
+      // (A place and a moment with three of them on the screen: the eighth at 0.49 of hour 387, or the first there is.)
+      const three = (meet, f, z) => { if (!(meet.m.start < f && f < meet.m.end)) return false; me.at(f); me.look(meet.host, z); return list.filter((m) => f > when(m, 0.1) && f < when(m, 0.75) && me.c.rails.matterIn[m.host] !== 1 && S.dotZoom(me.c, m.host) > 9 && S.dotZoom(me.c, m.host) < 60 && [m.host, m.visitor].every((dot) => { const p = S.dotAt(me.c, dot, me.env); return p.x > 0 && p.x < W && p.y > 0 && p.y < H; })).length >= 3; };
+      const spotsOf = () => [[list[7], 0.49, 17], ...[17, 12, 9].flatMap((z) => [0.31, 0.33, 0.35, 0.37, 0.39, 0.42, 0.45].flatMap((f) => list.map((meet) => [meet, f, z])))];
+      let spot = spotsOf().find((one) => three(...one));
+      for (const hour of [412, 425, 430, 440, 450, 460]) if (spot === undefined) { me = sky(hour); list = me.meets(); spot = spotsOf().find((one) => one[0] !== undefined && three(...one)); }
+      assert.ok(spot !== undefined, '6 a moment with three on the screen');
+      const [centre, moment, zoom] = spot;
+      me.at(moment);
+      me.look(centre.host, zoom);
       me.go(6);
       let most = 0;
       for (let k = 0; k < 900; k += 1) {
-        me.look(list[7].host, 17);
+        me.look(centre.host, zoom);
         me.go(1);
         most = Math.max(most, list.filter((m) => m.pair || m.work).length);
         if (list.filter((m) => m.come === 1).length === 3) break;
@@ -371,7 +382,9 @@ function claims(which) {
         assert.ok(mark !== undefined, '8 a great collision on the map has its mark');
         const p = { x: mark.x + mark.r * 0.7, y: mark.y + mark.r * 0.5 };
         const words = O.omegaEngine.probe(me.state, p.x, p.y, me.v, me.env);
-        assert.ok(/MEETING A SPIRAL SINCE MINUTE 21 · A GREAT COLLISION/.test(words ?? ''), `8 its mark says what it is (${words})`);
+        // (The kind of the other and the minute, whichever two these are.)
+        const said = `MEETING A ${['DWARF', 'SPIRAL', 'GIANT'][S.traitsOf(me.c.cycle)[meet.visitor] & 3]} SINCE MINUTE ${Math.floor(meet.m.start * 60)} · A GREAT COLLISION`;
+        assert.ok((words ?? '').includes(said), `8 its mark says what it is (${words})`);
         press(p);
         assert.ok(M.riding(me.c) === meet, '8 a click on the mark rides it');
         me.go(310);

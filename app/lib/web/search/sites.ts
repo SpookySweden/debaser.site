@@ -1,6 +1,9 @@
 /**
  * WEB, the key on MEDIA's search box (Luke, 2026-12-16: "Yes, add WEB"): ordinary web pages for some words. SERVER ONLY.
  *
+ * First, when the site is told where it is (`SEARXNG_URL`): SearXNG on SERVER itself (scripts/host/searxng/), which asks
+ * DuckDuckGo and Bing (SPEC-search-everything.md, Luke 2026-12-23). Down, slow or empty, the two below answer as before.
+ *
  * Two outside searches, both among BROWSER's own engines (app/lib/seeing/search.ts), both with a JSON answer, no key of ours and no
  * account: Marginalia first, Wiby when Marginalia does not answer or finds nothing. They cover the smaller, older web, not everything.
  * DuckDuckGo, BROWSER's first choice, has no such answer: reading its results page would be scraping, which needs Luke's own word.
@@ -78,6 +81,21 @@ export function cleanSites(rows: readonly Raw[]): SiteResult[] {
 
 export type SitesFound = { source: string; sites: SiteResult[] } | { problem: SiteProblem };
 
+/** SearXNG is only ever on this machine: any other address is ignored, so this never reaches into the house or out of it. */
+const LOCAL_ADDRESS = /^http:\/\/127\.0\.0\.1:\d{2,5}$/;
+export const SEARXNG_TIMEOUT_MS = 4_000;
+
+/** SearXNG's rows, or null when it isn't there or isn't answering. Words go by POST, so they are in no address. */
+async function localRows(base: string, words: string, deps: { fetch: FetchLike; signal?: AbortSignal; timeoutMs?: number }): Promise<Raw[] | null> {
+  const timeout = AbortSignal.timeout(deps.timeoutMs ?? SEARXNG_TIMEOUT_MS);
+  const response = await deps.fetch(`${base}/search`, { method: 'POST', redirect: 'manual', credentials: 'omit', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ q: words, format: 'json' }).toString(), signal: deps.signal ? AbortSignal.any([timeout, deps.signal]) : timeout });
+  if (!response.ok) return null;
+  const body = await response.arrayBuffer();
+  if (body.byteLength > ANSWER_BYTES) return null;
+  const { results } = record(JSON.parse(new TextDecoder().decode(body)));
+  return Array.isArray(results) ? results.map(record).map(({ url, title, content }) => ({ url, title, says: content })) : null;
+}
+
 function problemOf(failure: unknown): SiteProblem {
   if (failure instanceof SafeFetchError) {
     if (failure.status === 429 || failure.status === 503) return 'busy';
@@ -90,7 +108,11 @@ function problemOf(failure: unknown): SiteProblem {
  * The pages for some words (already `searchText`): the first source that finds any. When none does, the first source's own outcome is
  * the answer, so "nothing found" is only ever said when the first one was really asked and found nothing.
  */
-export async function findSites(words: string, deps: { fetch: FetchLike; signal?: AbortSignal; timeoutMs?: number }): Promise<SitesFound> {
+export async function findSites(words: string, deps: { fetch: FetchLike; signal?: AbortSignal; timeoutMs?: number; searxng?: string }): Promise<SitesFound> {
+  if (deps.searxng !== undefined && LOCAL_ADDRESS.test(deps.searxng)) {
+    const sites = cleanSites((await localRows(deps.searxng, words, deps).catch(() => null)) ?? []);
+    if (sites.length > 0) return { source: 'SEARXNG', sites };
+  }
   let first: SitesFound | null = null;
   for (const source of SITE_SOURCES) {
     if (deps.signal?.aborted === true) break;

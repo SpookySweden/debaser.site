@@ -219,7 +219,7 @@ export default function AnimatePaletteLibrary() {
             markUsed(strip);
             setStripName('');
           }}
-          {...explain('Keeps the strip as it is now in MY PALETTES.', 'Kept in this browser; a new pixel project opens with it.')}
+          {...explain('Keeps the strip as it is now in MY PALETTES.', 'Kept in this browser, and on the server when you are signed in; a new pixel project opens with it.')}
         >
           [ KEEP THE STRIP ]
         </button>
@@ -323,7 +323,7 @@ export default function AnimatePaletteLibrary() {
                   keepPalette(foundName, found.swatches);
                   engine.notify(`KEPT ${foundName.toUpperCase() || 'IT'} IN MY PALETTES`);
                 }}
-                {...explain('Keeps these colours in MY PALETTES under that name.', 'Kept in this browser.')}
+                {...explain('Keeps these colours in MY PALETTES under that name.', 'Kept in this browser, and on the server when you are signed in.')}
               >
                 [ KEEP ]
               </button>

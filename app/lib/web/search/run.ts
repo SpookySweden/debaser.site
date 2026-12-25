@@ -2,6 +2,7 @@ import { compareItems } from '../paging';
 import { compareByDate, takeTurns } from '../web-sort';
 import { matchesAuthor, MAX_QUERY_WORDS } from '../search';
 import { SafeFetchError } from '../safe-fetch';
+import type { SourceFacts } from '../source-facts';
 import type { WebItem, WebPlatform } from '../types';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursor } from './cursor';
 import type { SearchKind } from './types';
@@ -24,7 +25,7 @@ import { SearchProblemError, type ProviderPage, type SearchDeps, type SearchProb
 /** What became of one provider in this search: null when it answered (even with nothing). */
 export type ProviderStatus = { platform: WebPlatform; problem: SearchProblem | null };
 
-export type EverywhereResult = { items: WebItem[]; statuses: ProviderStatus[]; nextCursor: string | null };
+export type EverywhereResult = { items: WebItem[]; statuses: ProviderStatus[]; nextCursor: string | null; /** For the items kept, what their sources also said (providers/facts.ts). */ facts?: Record<string, SourceFacts>; icons?: Record<string, string> };
 
 /** Grace on top of a provider's own fetch timeout, for parsing; past it the route stops waiting. */
 const GRACE_MS = 1_500;
@@ -102,6 +103,8 @@ export async function searchEverywhere(
   const next: SearchCursor = {};
   const seen = new Set<string>();
   const lists: WebItem[][] = [];
+  const facts: Record<string, SourceFacts> = {};
+  const icons: Record<string, string> = {};
   settled.forEach((outcome, index) => {
     const { platform, alsoAnswersFor = [] } = asked[index];
     if (outcome.status === 'rejected') {
@@ -118,6 +121,8 @@ export async function searchEverywhere(
       if ((item.platform === platform || alsoAnswersFor.includes(item.platform)) && !seen.has(item.id)) {
         seen.add(item.id);
         own.push(item);
+        if (outcome.value.facts?.[item.id] !== undefined) facts[item.id] = outcome.value.facts[item.id];
+        if (outcome.value.icons?.[item.id] !== undefined) icons[item.id] = outcome.value.icons[item.id];
       }
     }
     lists.push(own);
@@ -134,5 +139,5 @@ export async function searchEverywhere(
   if (order === undefined) items = lists.flat().sort(compareItems);
   else if (order === 'newest' || order === 'oldest') items = lists.flat().sort(compareByDate(order === 'newest' ? 'desc' : 'asc'));
   else items = takeTurns(lists);
-  return { items, statuses, nextCursor: encodeSearchCursor(next) };
+  return { items, statuses, nextCursor: encodeSearchCursor(next), ...(Object.keys(facts).length > 0 ? { facts } : {}), ...(Object.keys(icons).length > 0 ? { icons } : {}) };
 }

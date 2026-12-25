@@ -22,6 +22,7 @@ import { newStars } from './new-stars';
 import { type StarState, num } from './state';
 import { stepStars } from './step';
 import { IN_FRAME } from './whereabouts';
+import { practise } from './terrain';
 import { SEEING } from '../seeing/layers';
 import { weighGalaxy } from '../seeing/weigh';
 import { landFiles } from './terrain/grown/switch';
@@ -54,7 +55,7 @@ export {
 export { HEART_NEAREST, heartStep, ZOOM_SYSTEM, PULL_FAR, BRACKET, MOONS_FRAME, zoomMoons, zoomMost, outOf, SKYLINE, zoomLeast } from './framing';
 export { flightSeconds, goTo, goToHeart, leaveVisit } from './flights';
 export { actOn } from './keys';
-export { keptAt } from './step-visit';
+export { keptAt, stillSettling } from './step-visit';
 export { THROW, setOnOrbit } from './hands';
 export { deadSuns, heartVeils, unlitOff, unlitSeen, NOVAS_IN_GAS } from './draw-gas';
 export { FAR_PICK, heartAt, farStarsDrawn, pairDrawn, moonsDrawn, MOST_DOTS } from './draw-lists';
@@ -102,6 +103,9 @@ export function* renderSteps(state: StarState, values: Values, pixels: Uint32Arr
 
 /** One picture, stage by stage: each reads what those before it made, and hands on what it makes (docs/omega-files.md). */
 function* drawStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): Steps<void> {
+  // (SOFT LANDING: the ground's drawing practised out of sight, on the way to a world: `terrain/globe.ts`.)
+  const { visit } = state;
+  if (visit !== null && state.features.terrain) practise(state.terrain, palette, state.w, state.h, visit.arrive >= 1 && (!!visit.terrain || visit.zoom < visit.shown * 0.995));
   const open = openFrame(state, values, pixels, palette, env);
   yield;
   const behind = { ...open, ...(yield* drawBehind(open)) };

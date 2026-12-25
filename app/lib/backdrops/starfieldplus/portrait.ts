@@ -23,6 +23,8 @@ export type PortraitGrains = {
   readonly rank: Uint8Array;
   /** Which of `GRAIN_INK` it is. */
   readonly light: Uint8Array;
+  /** How tall the galaxy is for its width, where that was worked out as it was made (`thickOf`). */
+  readonly thick?: number;
 };
 
 /** What a galaxy seen from outside needs: its radius, its grains, and the oval the cosmos draws for it. */
@@ -118,8 +120,8 @@ export const emberOf = (ember: boolean, wave: number): number => 1 - wave * (emb
 
 const thick = new WeakMap<PortraitGrains, number>();
 /** How tall a galaxy is for its width, by where its grains are (0 to 0.95). */
-export function thickOf({ grains }: Portrait): number {
-  let known = thick.get(grains);
+export function thickOf({ grains }: Pick<Portrait, 'grains'>): number {
+  let known = grains.thick ?? thick.get(grains);
   if (known === undefined) {
     let [wide, tall] = [0, 0];
     for (let n = 0; n < grains.n; n += 1) {

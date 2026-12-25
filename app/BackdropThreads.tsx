@@ -3,7 +3,6 @@
 import { registerBackdropThreads } from './lib/backdrops/threads';
 // TERRAIN BAKE2: the page's own engine (where there is no worker) bakes its ground on two helper threads too.
 import './lib/backdrops/starfieldplus/terrain/bake-boot';
-import './lib/backdrops/cyclical/block-boot';
 import { GROWN_FIRE } from './lib/backdrops/starfieldplus/terrain/grown/fire';
 
 // FIRE AND TIME: its helper too, only with its switch on.

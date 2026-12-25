@@ -34,6 +34,11 @@ const MUTANTS = {
   plus: [SECTIONS, "more || asking ? '+' : ''", "''"],
   greyed: ['components/search/SearchTabs.js', '(0, sections_1.isEmpty)(count)', 'false'],
   held: [SECTIONS, "held > 0 ?", "held < 0 ?"],
+  tabstop: ['components/search/SearchRow.js', 'pick.tabbable ? 0 : -1', '0'],
+  queue: ['lib/search/row-actions.js', 'return picture === null ? null :', 'return null; picture === null ? null :'],
+  pictures: ['lib/search/pictures-setting.js', '() => false', '() => true'],
+  turns: ['lib/search/sort.js', '[...turns, ...unknown]', '[...unknown, ...turns]'],
+  newest: ['lib/search/sort.js', 'b.ranks?.at ?? -Infinity', 'a.ranks?.at ?? -Infinity'],
 };
 
 if (process.argv.includes('--prove')) {
@@ -138,6 +143,13 @@ assert.equal(detailsLine(fileDetails({ source: 'sheet', createdAt: '2026-09-21T0
 const bare = renderToStaticMarkup(el(SearchRow, { row: { key: 'k', href: '/x', text: '<script>alert(1)</script>', details: '' }, onLeave: () => undefined }));
 assert.ok(bare.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && !bare.includes('<script>'), "somebody's words stay words");
 assert.doesNotMatch(bare, /data-row-details|data-row-maker|—|unknown/i, 'a missing detail leaves no gap, dash or word');
+const logoRow = (src) => renderToStaticMarkup(el(SearchRow, { row: { key: 'k', href: '/x', text: 'T', source: 'YOUTUBE', logo: { host: 'www.youtube.com', letters: 'YT', src } }, onLeave: () => undefined }));
+assert.match(logoRow(undefined), /data-row-logo="www\.youtube\.com"[^>]*>YT</, 'letters until the logo is here');
+assert.match(logoRow('/api/web/icon/abc'), /<img src="\/api\/web\/icon\/abc"/, 'then the logo, our own copy');
+assert.match(logoRow(undefined), /class="sr-only">· (<!-- -->)?YOUTUBE/, 'and the source is still read out');
+const pictured = (on) => renderToStaticMarkup(el(SearchRow, { row: { key: 'k', href: '/x', text: 'T', about: { picture: '/assets/x.png' } }, onLeave: () => undefined, pictures: on }));
+assert.doesNotMatch(pictured(false), /<img/, 'PICTURES off: no picture');
+assert.match(pictured(true), /<img src="\/assets\/x\.png"/, 'PICTURES on: the row starts with it');
 
 /* The tabs' rules ---------------------------------------------------------------------------------------- */
 const { countOf, countWords, isEmpty, moreWords } = require(path.join(OUT, SECTIONS));
@@ -150,6 +162,30 @@ assert.equal(moreWords(3, false), '[ MORE (3) ]');
 assert.equal(moreWords(14, true), '[ MORE (14+) ]');
 assert.equal(moreWords(0, true), '[ MORE ]', 'the source has another page, of a size nobody knows');
 
+/* Q and + QUEUE ------------------------------------------------------------------------------------------ */
+const { queueLink } = require(path.join(OUT, 'lib/search/row-actions.js'));
+// Shaped as the YouTube source gives them (youtube.ts `youtubeItem`).
+const yt = 'https://youtu.be/dQw4w9WgXcQ';
+assert.equal(queueLink(item({ platform: 'youtube', url: yt, canonicalUrl: yt, embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ' }))?.url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'a video can be queued');
+assert.equal(queueLink(item({ platform: 'books', kind: 'text' })), null, 'a book cannot');
+assert.equal(queueLink(item({ platform: 'kino', media: film })), null, 'nor a film page');
+assert.ok(queueLink(item({ platform: 'openverse', kind: 'image', url: 'https://openverse.org/image/0aff3595-8168-440b-83ff-7a80b65dea42', thumbnailUrl: 'https://api.openverse.org/v1/images/0aff3595-8168-440b-83ff-7a80b65dea42/thumb/' })) !== null, 'a picture goes in as a picture');
+
+/* SORT and the filters ----------------------------------------------------------------------------------- */
+const { arrange } = require(path.join(OUT, 'lib/search/sort.js'));
+const rows = [
+  { k: 'a', ranks: { at: 1, count: { n: 5, of: 'views' }, source: 'youtube', is: ['video'] } },
+  { k: 'b', ranks: { count: { n: 900, of: 'downloads' }, source: 'ia', is: ['book'] } },
+  { k: 'c', ranks: { at: 3, count: { n: 50, of: 'views' }, source: 'youtube', is: ['video'] } },
+  { k: 'd' },
+];
+const order = (sort, only) => arrange(rows, sort, only).map((row) => row.k).join('');
+assert.equal(order('best', null), 'abcd');
+assert.equal(order('newest', null), 'cabd', 'newest first, undated after in their order');
+assert.equal(order('viewed', null), 'cbad', 'each source by its count, taking turns; no count last');
+assert.equal(order('best', 'video'), 'ac');
+assert.equal(order('best', 'site'), '');
+
 /* The window --------------------------------------------------------------------------------------------- */
 const find = (words) => renderToStaticMarkup(el(SearchBody, { initial: words, onLeave: () => undefined }));
 const sitesPart = (markup) => (markup.split('data-search-group="SITES"')[1] ?? '').split('</section>')[0];
@@ -159,6 +195,7 @@ now.threads = [{ id: 't1', title: '<script>window.stolen=1</script> zebra', body
 now.sites = found;
 let drawn = find('zebra');
 assert.ok(drawn.includes('&lt;script&gt;window.stolen=1&lt;/script&gt; zebra') && !drawn.includes('<script>window'), 'a post titled <script> stays text');
+assert.match(drawn, /data-search-pictures="off"/, 'PICTURES off until somebody switches it on');
 assert.match(drawn, /data-search-group="FILES &amp; TRACKS"[\s\S]*Zebra theme[\s\S]*ADDED 2026-01-02 · 5:12/, 'a file says when it was added and how long it is');
 assert.ok(drawn.indexOf('data-search-group="MEDIA"') < drawn.indexOf('data-search-group="SITES"'), 'SITES comes after MEDIA');
 assert.match(drawn, /data-search-group="MEDIA"[\s\S]*data-search-group="FILMS &amp; SHOWS"[\s\S]*ASKING FOR FILMS AND SHOWS[\s\S]*data-search-group="SITES"/, 'FILMS & SHOWS between them, asked on its own');
@@ -175,7 +212,12 @@ assert.equal(said(drawn, 'all'), '[ ALL 12+ ]', 'a + while more may still come')
 assert.match(tabKey(drawn, 'people'), / disabled=""/, 'an empty tab is greyed');
 assert.doesNotMatch(tabKey(drawn, 'sites'), / disabled=""/);
 assert.match(tabKey(drawn, 'all'), /aria-pressed="true"/, 'ALL first');
+// One tab stop among the rows: the arrows walk the rest.
+assert.equal((drawn.match(/data-search-row="[^"]*" tabindex="0"/gi) ?? []).length, 1, 'one row is the tab stop');
+assert.ok((drawn.match(/tabindex="-1"/gi) ?? []).length > 3, 'the others are walked to');
+assert.doesNotMatch(drawn, /data-search-preview/, 'no PREVIEW until the window is wide');
 assert.match(sitesPart(drawn), /VIA <!-- -->MARGINALIA|VIA MARGINALIA/, 'and which search found them');
+assert.match(sitesPart(drawn), /data-row-logo="site0\.org"[^>]*>SI</, "a site's letters until its logo is here");
 assert.match(sitesPart(drawn), /target="_blank"[^>]*href="https:\/\/site0\.org\/a"|href="https:\/\/site0\.org\/a"[^>]*target="_blank"/, 'BROWSER not on the bar: a new tab');
 assert.match(sitesPart(drawn), /↗/, 'marked as leaving');
 

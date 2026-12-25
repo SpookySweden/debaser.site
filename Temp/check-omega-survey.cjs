@@ -262,8 +262,10 @@ for (const calm of [false, true]) part('galaxy', () => {
   const home = S.homeDotOf(cosmos.cycle);
   const P = e.lib('cyclical/places.ts');
   const { kind } = P.placesOf(cosmos.cycle);
+  // (And one that isn't taken while the chart is looked at: the first there is has fifteen seconds left on the map that gathers gently.)
+  const stays = (i) => cosmos.cycle.swallow[i] > cosmos.rails.f + 2 / 60;
   const still = (i) => kind[P.patchIndexOf(cosmos.cycle.matter.qx[i], cosmos.cycle.matter.qy[i])] === 0 && ['burning', 'fading'].includes(O.dotPlace(cosmos, i, values).stage);
-  O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== home && cosmos.rails.matterIn[i] !== 1 && (!calm || still(i))), values, env);
+  O.dive(state, Array.from({ length: cosmos.cycle.matter.n }, (_, i) => i).find((i) => i !== home && cosmos.rails.matterIn[i] !== 1 && stays(i) && (!calm || still(i))), values, env);
   for (let k = 0; k < 60 && state.rung !== 'galaxy'; k += 1) run.step();
   for (let k = 0; k < 14; k += 1) {
     run.act('zoom-in');
@@ -308,7 +310,7 @@ for (const calm of [false, true]) part('galaxy', () => {
   const others = life.dead.map((how, k) => k).filter((k) => galaxy.sb.how[k] !== life.dead[k]);
   const book = livedBy(galaxy)?.book, now = stepOf(), meanwhile = (step) => step > life.step && step <= now;
   const wrong = book === undefined ? (galaxy.age === life.age ? others : []) : others.filter((k) => !meanwhile(book.dies[k]) && !meanwhile(book.late[k]));
-  const missed = book === undefined ? [] : life.dead.map((_, k) => k).filter((k) => meanwhile(book.dies[k]) && !others.includes(k));
+  const missed = book === undefined ? [] : life.dead.map((_, k) => k).filter((k) => life.dead[k] === 0 && meanwhile(book.dies[k]) && !others.includes(k)); // (One a crash had put out before cannot go out again.)
   ok(wrong.length === 0 && missed.length === 0, `the same suns out, and those that ended meanwhile: step ${life.step} to ${now}, ${others.length} more (${others.map((k) => `sun ${k} at ${book?.dies[k]}`).join(', ')}); not by their book: ${wrong.join(', ') || 'none'}; ended and not out: ${missed.join(', ') || 'none'}`);
   if (calm) ok(last !== null && before.filter((p) => p !== 0).length > 1000 && same(last, before) / before.length < 0.02, `the last of the way back is the picture left (${same(last, before)} of ${before.length} cells differ, ${((100 * same(last, before)) / before.length).toFixed(1)}%)`);
 });
@@ -544,8 +546,8 @@ part('calm', () => {
 });
 const read = (file) => fs.readFileSync(path.join(REPO, file), 'utf8');
 // (By way of the block's engine, `check-omega-block.cjs`: with its switch off, WHOLE's own.)
-ok(/cyclical: blockEngine/.test(read('app/lib/backdrops/backdrop.worker.ts')) && /\.\.\.surveyEngine,/.test(read('app/lib/backdrops/cyclical/block.ts')), 'the thread runs it');
-ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{blockEngine\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
+ok(/cyclical: omegaDoor/.test(read('app/lib/backdrops/backdrop.worker.ts')) && ['block', 'block-door'].every((name) => /\.\.\.surveyEngine,/.test(read(`app/lib/backdrops/cyclical/${name}.ts`))), 'the thread runs it');
+ok(!/omegaEngine/.test(read('app/components/backdrops/Backdrops.tsx')) && /engine=\{omegaDoor\}/.test(read('app/components/backdrops/Backdrops.tsx')), 'and so does the page');
 ok(/w: 'survey', W: 'survey'/.test(read('app/components/backdrops/CanvasBackdrop.tsx')), 'W is its key');
 ok(e.lib('cyclical/def.ts').CYCLICAL_DEF.actions.some((a) => a.id === V.SURVEY_ACTION && a.label === 'WHOLE'), 'and it is in the settings window, by the name Luke gave it');
 
