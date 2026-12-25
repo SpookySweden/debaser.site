@@ -1,6 +1,6 @@
 # THE WEAVE ON THE PAGE: report
 **Look at, in `Temp/WEAVE-PAGE/stills/`** (they stay on `claude/weave-page`), before beside after:
-`crumbs-before-after-4.png` and `inside-heaps-4.png`, `-5.png` (two great ropes and a knot) · `depth-5-original-C-before-after.png`, `ordinary-5.png` · `depth-1-original-C-before-after.png` · `painted-before-after.png`, `going-over-before-after.png` · `film-2.mp4` (46 s, out of the engine by the wheel: the whole to depth 5 and back).
+**`line-board-4-crumbs-now.png`** (the line's places d5, knot4, knot5: left its round 4, middle the crumbs, right now) · **`film-2.mp4`** (46 s, out of the engine by the wheel) · **`in-chrome-2.png`** (the page itself) · `torn-before-after.png` · `depth-5-original-C-before-after.png`, `depth-1-original-C-before-after.png` · `painted-before-after.png`, `going-over-before-after.png`. (`crumbs-before-after-4.png`, `inside-heaps-4.png`, `-5.png` show steps on the way, not the last state.)
 The switch is off; `?journey=1` shows it. Growth is 2.
 
 ## The second round, by the feedback of 12:19Z and 13:14Z
@@ -9,16 +9,25 @@ The switch is off; `?journey=1` shows it. Growth is 2.
 | 1. Inside the greatest ropes and knots | strands instead of a wash, and at the ropes one core with golden threads running into it | **Time, not points:** in one of the web's 14 steps a dot in a heap flew half a picture, across the whole heap, and came down anywhere (`leaf.cjs`: two neighbours lay 12 cells apart, now 2). Such a step now goes in up to four parts. Four times the dots, or a finer mesh, hardly helped. The crumbs: each leaf came to rest about a middle of its own |
 | 2. Depth 5 | black ground, golden strands, galaxies on threads | the brown was the hot gas alone |
 | 3. Depth 1 | golden ropes, quiet hollows | lane C's calmer ripples, and a lit layer half as deep |
+| Seen in Chrome | every galaxy stands on a woven thread | the coarse patch's galaxies stood on the coarse web's threads |
 | 4. Speed at 600 x 323 | 9.3 ms in the middle, **17.0** one in twenty | the bar is 18 |
 
+### And by the feedback of 15:07Z
+| Point | Now | What was found |
+|---|---|---|
+| 1. A rope has a way along, a knot a middle | the long strands at d5 are back | how round matter lies is read from how its thickness curves each way; only where it is round do all leaves rest in one middle (`roundish`, cloth.c). 2a8293736 is replaced by this |
+| 2. The great knot from near | dark between its strands, no even brown; **but the strands are flecks** | **much lies behind much and is added up,** and within ONE leaf already: it has gone through itself so often that it fills the place evenly, with 4 and 16 times the dots as well. Letting the near hide the far, by slices, was tried and was worse (white lumps before holes). In a heap light now goes by how far a place stands out from what lies about it (`veiled`, weave.c) |
+| 3. The hand-over at depth 2 | the knot one steers at stays | the two webs are one but fall by two laws, 0.027 of a map apart at the knots (`one-web.cjs`). The slide that lays them over one another went by likeness all about and slid the greatest knot away: 26 times the even there, 3 after; now 36 |
+| Found on the way | no torn pictures while rolling | a dimmed cell didn't keep its depth: in the haze since the first round |
+
 ## What isn't right
-1. **At depth 5 the bodies of the greatest heaps are still grainy** between their strands, and the greatest knot has a few bright lumps at depth 4.
-2. **The thickest cells of a great knot hold 1.47 of the web's matter** (against a web that takes three steps for each of the page's; the whole 1.01, the hollow 0.94). Before this round it was 0.67 in the ropes and 1.24 in the hollow. The web's own coarse run takes the same long steps in a heap; that isn't touched.
-3. **Rolling in quickly the hand waits for the coarse patches,** 3 to 4 s each on this machine: rolled to depth 5 in 26 s without a rest, 14 of those are more than a quarter of a depth behind. The state before this round does the same on the same ride (14.4 and 13.8 s). The "0 to 0.7 s" of the first report was one ride with rests; of the same ride with rests this state had 10.8 s, for the hand picked another rope half way.
-4. A leaf through the greatest heaps takes up to three times as long to weave at depth 5 (3.5 s before, 10 now). Elsewhere it costs the same.
-5. **In a hollow at depth 5 only 0.36 of the web's matter is there** (at depth 4 0.73 to 0.90), as in the first round (0.42 to 0.91, other ways).
-6. Depth 2 has more threads and less of one golden rope than the original.
-7. While rolling quickly some pictures show broken threads for a moment (`film-2-in-stills.png`, third row, the fourth).
+1. **In the greatest knot at depth 5 one can't follow the strands to the middle:** they are flecks in a row. The leaf itself has no longer threads there; a law of light can't give it any. Next to try: gather such a leaf by neighbours in the fabric, or fewer and wider folds in a heap.
+2. **At the hand-over only the place one steers at is laid on its own;** knots farther off still jump, for one slide can't bring two laws together (0.02 of a map is left at the middle one of twelve knots). To be one web the page's points must be drawn from the woven web's own run.
+3. **The thickest cells of a great knot held 1.47 of the web's matter** (against a web that takes three steps for each of the page's; the whole 1.01, the hollow 0.94; weighed before the 15:07Z step, not since). Before this round it was 0.67 in the ropes and 1.24 in the hollow. The web's own coarse run takes the same long steps in a heap; that isn't touched.
+4. **Rolling in quickly the hand waits for the coarse patches,** 3 to 4 s each on this machine: rolled to depth 5 in 26 s without a rest, 14 of those are more than a quarter of a depth behind. The state before this round does the same on the same ride (14.4 and 13.8 s). The "0 to 0.7 s" of the first report was one ride with rests; of the same ride with rests this state had 10.8 s, for the hand picked another rope half way.
+5. A leaf through the greatest heaps takes up to three times as long to weave at depth 5 (3.5 s before, 10 now). Elsewhere it costs the same.
+6. **In a hollow at depth 5 only 0.36 of the web's matter is there** (at depth 4 0.73 to 0.90), as in the first round (0.42 to 0.91, other ways).
+7. Depth 2 has more threads and less of one golden rope than the original.
 8. The leaves stand still while the minute runs on, until the next patch comes; then the picture goes over into it.
 9. All times are from this machine (4 cores, a shared one) in node, the best of three paintings of each picture: the bench runs the helpers in the page's own thread, and their clearing up would else be counted as the page's. In Chrome I looked at pictures and errors, not at times.
 
@@ -59,4 +68,8 @@ That check and the film found three more faults, all mended: a crash when depth 
 First round: `web-cloth.ts` (`GROW` 2, by the word of 09:23Z), `web-zoom.ts`, `web-hairs.ts`, `web-still.ts`, `web-thread.ts`, `web-near.ts`, `web-cast.ts`, `kernel.c`, `cloth.c` (one name), `build.cjs`. Second: `kernel.c` (quicker, the same picture to 0.001 of 255), `web-near.ts` (its galaxies gone through a tenth at a time; when the web gives way to the woven one), `web-cast.ts` (the woven web's inks at depths 1 and 5), `web-still.ts` (one word).
 
 ## Proved at the end
-(Being run.)
+- `npm run verify:clean` on the last code commit (c5c8be3): passes.
+- `Temp/check-omega-web-depth.cjs`: all 81 claims hold. `Temp/check-omega-seeing.cjs`: 92 claims and 53 planted faults, all as they should be (run before the 15:07Z step, not since). `same.cjs`: Chrome's worker, an engine with other sines and node alike, byte for byte.
+- `?journey=1` in Chrome on mock data, down to 5 million light-years across and turned: no error (`in-chrome-2.png`). (Taken before the last mend, of the depth of dimmed cells.) It showed one fault my benches could not: galaxies on dotted lines beside every thread; mended, looked at again.
+- The switch is off in the last commit; `off` in the first check says it still gives main's picture and fetches no file.
+- Not done: times in Chrome; nothing was run on the live site; the database was not touched. The page's times were not measured again after the galaxies' change and the 15:07Z step; those add work to the helpers (a picture of theirs 82 ms in the middle at 480 x 258), not to the page. The line's whole board was not run: d1 to d5, knot4 and knot5 were drawn by its own sums on this branch, dice3 and the four outer views were not.

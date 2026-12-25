@@ -1,5 +1,9 @@
+import type { Palette } from '../engine';
+import { newCaster, type Caster } from './web-cast';
+import { strandBy } from './under-strand';
+import type { Look } from './web-paint';
 import { laidOut, type Cloth, type Net } from './web-net';
-import { goneAt, halfOf, holdLeaf, holdNone, join, sharesOf, slicesOf, THROW, throwWoven, type Held } from './web-throw';
+import { goneAt, halfOf, holdLeaf, holdNone, join, sharesOf, slicesOf, THROW, throwRound, throwWoven, type Held } from './web-throw';
 import { newWeaveRoom, type WeaveRoom, type Woven } from './web-weave';
 import { newRoom, type Room } from './web-zoom';
 
@@ -8,14 +12,14 @@ import { newRoom, type Room } from './web-zoom';
  * a rope is woven. It takes a second or two; the page then goes over into it (`web-near.ts`), and at the first move back to its points.
  * What comes back is no picture yet but four numbers a cell, the same as the points lay down when one moves: matter (even matter is 1), heat times matter, and the galaxies' light and that times their dice. The page inks both alike.
  */
-export type View = { /** In map widths: the eye's three ways. */ right: readonly number[]; down: readonly number[]; ahead: readonly number[]; lens: number; /** How far off what one looks at is. */ size: number; w: number; h: number; /** How deep one looks (`depthOf`). */ depth: number; /** How finely (1: as at rest). */ fine: number };
+export type View = { /** In map widths: the eye's three ways. */ right: readonly number[]; down: readonly number[]; ahead: readonly number[]; lens: number; /** How far off what one looks at is. */ size: number; w: number; h: number; /** How deep one looks (`depthOf`). */ depth: number; /** How finely (1: as at rest). */ fine: number; /** The map's own eye (`under-pane.ts`): it looks straight ahead and never turns. */ square?: boolean; /** No deeper than so is anything lit, before and behind (picture widths). */ half?: number; /** So much of the leaves' own galaxies: the map has its own. */ shine?: number; /** Past the whole map: the map's own patch ends at the block's faces (so far along and across from its middle), and beyond them stands the whole box. */ box?: readonly [number, number]; /** The shape's own end: a ball about this place (map widths). */ ends?: { at: readonly number[]; far: number }; /** One of the map's galaxies: how far off the nearest strand lies is wanted (`under-strand.ts`). */ dot?: { is: number; at: readonly [number, number]; /** In that picture (cells): said by the page as it asks. */ x?: number; y?: number }; /** It is to be inked as well, for that minute of the hour and in those dyes. */ ink?: { palette: Palette; ground: number; minute: number } };
 /** A cloth in a view: which, how wide a picture its depth is made for, where the eye stands from its middle, how far on its way it is, and the ball it is drawn in, or beyond (`ball` less than nothing). */
-export type Piece = { id: number; width: number; at: readonly number[]; runs: number; middle: readonly number[]; ball: number; /** Of what has so much heat half still shows as thread (`toward-haze.ts`); none: all of everything. */ cold?: number; /** What share of the ball's square its rim goes over (none: 0.36). */ rim?: number; /** What lies in it is taken out again. */ less?: boolean };
+export type Piece = { id: number; width: number; at: readonly number[]; runs: number; middle: readonly number[]; ball: number; /** Drawn in a box and not a ball: so far along and across, whatever its depth (map widths). */ box?: readonly [number, number]; /** The shape's own end: about which place, and how far from it (map widths). */ ends?: { at: readonly number[]; far: number }; /** Of what has so much heat half still shows as thread (`toward-haze.ts`); none: all of everything. */ cold?: number; /** What share of the ball's square its rim goes over (none: 0.36). */ rim?: number; /** What lies in it is taken out again. */ less?: boolean };
 /** `half`: how deep the layer in full light is, before and behind, in widths of the picture. `gap`: a bright galaxy to a cube of even matter so wide (map widths). `shine`: how bright they are, by depth. `finest`: into how many places a width of even matter is cut. */
 export const LAYER = { half: 0.1, gap: 1 / 2800, shine: [0, 0, 0, 0, 1.1, 2, 2], finest: 220, less: 0.36, top: 16, most: 28, /** So many places are cut at the most at rest: where rope fills the picture, each piece is hidden among a hundred others and may be coarser. */ places: 7e6 };
 /** Between two depths. */
 export const byDepth = (list: readonly number[], depth: number): number => {
-  const d = Math.max(1, Math.min(list.length - 1, depth));
+  const d = Math.max(0, Math.min(list.length - 1, depth));
   const k = Math.min(list.length - 2, Math.floor(d));
   return list[k] + (list[k + 1] - list[k]) * (d - k);
 };
@@ -46,11 +50,31 @@ export function thinnest(lit: Float32Array): number {
   some.sort();
   return Math.log2((some[Math.floor(some.length * 0.1)] ?? 0) + 0.02);
 }
-export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; least?: number } | null {
+/** (Such a picture is made some ten times a second.) */
+const INKS_EASE = 5;
+/** How deep what lies about a cell lies, in shares of all the slices, from their middle: by matter. */
+function behindAt(lit: Float32Array, far: Float32Array, w: number, h: number, x: number, y: number): number {
+  let [sum, all] = [0, 1e-9];
+  for (let j = -2; j <= 2; j += 1) for (let i = -2; i <= 2; i += 1) {
+    const [a, b] = [Math.floor(x) + i, Math.floor(y) + j];
+    if (a < 0 || b < 0 || a >= w || b >= h) continue;
+    const m = lit[(b * w + a) * 4] ** 2;
+    sum += m * (far[b * w + a] - 0.5);
+    all += m;
+  }
+  return sum / all;
+}
+/** (What it was inked from stays here.) */
+const NONE = new Float32Array(0);
+/** (There are no points in it.) */
+const NO_LOOK: Look = { about: [0, 0, 0], open: 1, near: 0, clear: 1e-3, haze: 1, from: 1, cap: 8, cut: null };
+export type Strand = { dot: number; off: readonly [number, number]; /** How far behind the plane one looks at it lies (picture widths). */ behind: number };
+export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null } | null {
   const leaves = new Map<number, { held: Held; there: boolean[] }>();
   let loose: WeaveRoom | null = null;
   let room: Room | null = null;
   let net = 0;
+  let inker: Caster | null = null;
   const cloths = new Map<number, { its: Cloth; made: unknown }>();
   return ({ net: told, cloth, live, leaf, woven, view, pieces = [] }) => {
     room ??= newRoom(1024);
@@ -73,16 +97,27 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
       const into = slicesOf(loose, view.w, view.h);
       const [bright, off] = [new Float32Array(view.w * view.h * 4), new Float32Array(view.w * view.h)];
       const width = 2 * view.lens * view.size;
-      const deep = 2 * Math.max(THROW.half, ...pieces.map((piece, i) => halfOf(piece.width, (piece.width / width) * (4 >> Math.max(0, Math.min(...(leaves.get(piece.id)?.held.stage.filter((s) => s >= 0) ?? [2]), 2))), goneAt(view.depth, woven[i]))));
+      const deep = 2 * Math.max(THROW.half, ...pieces.map((piece, i) => halfOf(piece.width, (piece.width / width) * (4 >> Math.max(0, Math.min(...(leaves.get(piece.id)?.held.stage.filter((s) => s >= 0) ?? [2]), 2))), goneAt(view.depth, woven[i]), view.half)));
       pieces.forEach((piece, i) => {
         const its = leaves.get(piece.id);
         const before = leaves.get(pieces[i + 1]?.id ?? -1);
         if (its !== undefined && before !== undefined && its.held.leaves.some((it) => !it.joined)) join(its.held, before.held);
-        if (its !== undefined) throwWoven(its.held, into, piece, view, goneAt(view.depth, woven[i]), sharesOf(view.ahead, its.there), deep);
+        if (its !== undefined && woven[i] === 0) throwRound(its.held, into, piece, view, sharesOf(view.ahead, its.there), deep);
+        else if (its !== undefined) throwWoven(its.held, into, piece, view, goneAt(view.depth, woven[i]), sharesOf(view.ahead, its.there), deep);
       });
       into.put(bright, off);
       for (let i = 0; i < off.length; i += 1) off[i] = bright[i * 4] > 0 ? off[i] / bright[i * 4] : 0.5;
-      return { lit: bright, far: off, ms: performance.now() - t1, deep, least: thinnest(bright) };
+      const least = thinnest(bright);
+      if (view.ink === undefined) return { lit: bright, far: off, ms: performance.now() - t1, deep, least };
+      // (Inked here, so that the page has nothing to do but carry it along.)
+      inker ??= newCaster(INKS_EASE);
+      const { w, h, ink: { palette, ground, minute } } = view;
+      const ink = new Uint32Array(w * h);
+      const rest = { lit: bright, far: off, w, h, much: 1, by: [0, 0, 1, 1, 0, -w / 2, 0, 1, -h / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true, least };
+      inker.paint(ink, w, h, 0, { at: [0, 0, 0], right: [1, 0, 0], down: [0, 1, 0], ahead: [0, 0, 1], lens: view.lens }, NO_LOOK, { light: 1 }, palette, ground, minute, 0, Object.assign([], { depth: view.depth, rests: [rest] }), null);
+      const { dot } = view;
+      const found = dot?.x === undefined || dot.y === undefined ? null : strandBy(bright, w, h, dot.x, dot.y);
+      return { lit: NONE, far: NONE, ms: performance.now() - t1, deep, least, strand: dot === undefined || found === null ? null : { dot: dot.is, off: found, behind: behindAt(bright, off, w, h, (dot.x as number) + found[0], (dot.y as number) + found[1]) * 2 * deep }, ink, deeps: Uint8Array.from(off, (v) => Math.max(0, Math.min(255, v * 255))) };
     }
     if (view === undefined || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
     const t0 = performance.now();

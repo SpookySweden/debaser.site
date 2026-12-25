@@ -5,6 +5,6 @@ import { webWay } from '../journey-key';
  * of it is fetched and nothing is another cell. An address ending in `?journey=toward` turns it on for that tab. Its web is INTO THE ROPE's, so that is on with it.
  */
 export const TOWARD = { on: false };
-export const towardAsked = (search: string): boolean => TOWARD.on || webWay(search) === 'under' || new URLSearchParams(search).get('journey') === 'toward';
+export const towardAsked = (search: string): boolean => TOWARD.on || webWay(search) === 'cloth' || new URLSearchParams(search).get('journey') === 'toward';
 /** What the page tells the sky's thread. */
 export const TOWARD_SAYS = { on: 'toward-on', off: 'toward-off' } as const;

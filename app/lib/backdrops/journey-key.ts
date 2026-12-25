@@ -10,8 +10,7 @@ import { POSTS } from './starfieldplus/posts';
  * sky is made, and its thread is told with its first message and sets them for itself before its first picture (`openAll`).
  *
  * A NEW STRETCH IS ONE LINE in `SWITCHES`. Two stretches are more than a switch:
- * THE WEB has three ways of being seen, and they aren't one yet. `&web=` says which one the key opens: `in` (from the shape inward; also with
- * nothing said), `out` (the map, and on out past it), `under` (the map, its web under it as one rolls in, and on from the rope to one galaxy). (`webWay`: `web-words.ts`, `under-words.ts`, `toward-words.ts` ask it.)
+ * THE WEB is one cloth and one wheel (`clothAsked` in `web-words.ts`), from the shape in the dark through the map into a rope and on to one galaxy (`toward-words.ts`). `&web=in` still opens the older way of its own, from the shape inward.
  * THE LAND is one prepared world, and its files put the page over it as soon as they are there: with this key not before one is on the way to a
  * world, or it would throw one out of the web (`journey-land.ts`). `&land=soft` as ever: a card the processor imitates.
  */
@@ -34,12 +33,11 @@ export function openAll(): void {
   for (const open of Object.values(SWITCHES)) open();
 }
 
-export type WebWay = 'in' | 'out' | 'under';
+export type WebWay = 'cloth' | 'in';
 /** Which way of the web the key opens; null without it. */
 export function webWay(search: string): WebWay | null {
   if (journeyKey(search) === null) return null;
-  const way = said(search, 'web');
-  return way === 'out' || way === 'under' ? way : 'in';
+  return said(search, 'web') === 'in' ? 'in' : 'cloth';
 }
 
 /** The land's own key, where the address says nothing of the land. */

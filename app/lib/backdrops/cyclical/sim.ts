@@ -92,7 +92,7 @@ export const SMUDGE = { sizes: [0.65, 1.35] as readonly number[], swarm: { densi
  * what `bendSky` could reach); when it lands, one line wires it: `RIM.bend = bendRim` (it returns the cells it moved).
  * `budget`: the most cells those bends may move in a frame, in screens (biggest hole first).
  */
-export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither?: readonly number[], unit?: number) => number) | null; budget: number } = { bend: bendRim, budget: 1.5 };
+export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither?: readonly number[], unit?: number, onward?: boolean) => number) | null; budget: number } = { bend: bendRim, budget: 1.5 };
 
 /**
  * POINTER's pokes (SPEC-starfield-2's push 5, folded into SPEC-3's push 1): FRICTION, stirring, makes the matter under it burn
@@ -2339,13 +2339,17 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
+  let woven = false;
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
   if (DARK.look !== 'goo') {
     const dust = (into: Uint32Array): void => drawUnseen(into, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
     // INTO THE ROPE (`under-pane.ts`): the web itself under the map, where one has rolled in; with it off, null, and nothing is another cell.
-    const under = main && state.panes.length === 0 ? underNow(state, env, palette, view, seen) : null;
+    const under = main && state.panes.length === 0 ? underNow(state, env, palette, view) : null;
     if (under === null) dust(pixels);
-    else under.lay(pixels, dust);
+    else {
+      under.lay(pixels, dust);
+      woven = true;
+    }
   }
   // The far galaxies bent round the web (`darkweb.ts`), in the cells nothing has lit; DETAIL LOW leaves them out.
   if (state.detail !== 'low') drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, behindLight(cycle) * webShows(rails.f));
@@ -2381,8 +2385,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     const reach = great ? r + lensReach(Infinity, lensUnit) : ring;
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) {
       for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) {
-        if (!great) bendSky(pixels, w, h, cx, cy, ring, lensUnit);
-        else if (RIM.bend !== null && rimLeft > 0) rimLeft -= RIM.bend(pixels, w, h, cx, cy, r, undefined, lensUnit);
+        if (!great) bendSky(pixels, w, h, cx, cy, ring, lensUnit, woven);
+        else if (RIM.bend !== null && rimLeft > 0) rimLeft -= RIM.bend(pixels, w, h, cx, cy, r, undefined, lensUnit, woven);
       }
     }
   }

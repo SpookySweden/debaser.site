@@ -210,7 +210,7 @@ export function inkSome(sheet: Sheet, state: OmegaState): void {
 }
 
 /** The rest of the chart laid into the picture, lying in the map's plane, as much of it as is there still. (The map goes round: past the window's edge it is itself again, less and less of it.) `ground`: what the chart's own hollows are; `hollow`: the web's. */
-export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number, hollow: number, joins = inkAt(k)): void {
+export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number, hollow: number, joins = inkAt(k), /** Over the woven cloth: where the chart is hollow nothing is laid. */ over = false): void {
   // (What goes over into the web's ink is `dustOf`'s.)
   const much = dustAt(k) * (1 - joins);
   if (much <= 0 || sheet.w !== w || sheet.h !== h) return;
@@ -267,6 +267,7 @@ export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: 
         const past = pasts[x] > down1 ? pasts[x] : down1;
         if (past >= soft) continue;
         const its = bare[row + cols[x]] || floor;
+        if (over && its === floor) continue;
         if (past === 0 && its === floor && on[i] === empty) on[i] = both;
         else put(i, its, past === 0 ? full : (full * (1 - past / soft)) | 0);
       }
@@ -285,7 +286,7 @@ export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: 
       const past = Math.max(-a, a - w + 1, -b, b - h + 1, 0);
       if (past >= soft) continue;
       const [p, q] = [again(a, w, wide), again(b, h, high)];
-      if (p >= 0 && q >= 0) put(i, bare[q * w + p] || floor, (full * (1 - past / soft)) | 0);
+      if (p >= 0 && q >= 0 && !(over && (bare[q * w + p] || floor) === floor)) put(i, bare[q * w + p] || floor, (full * (1 - past / soft)) | 0);
     }
   }
 }
