@@ -271,7 +271,7 @@ Proof: `Temp/check-world-afar.cjs` (`--plants`); stills, film, times: `Temp/worl
 ## The way in: one switch, and a door that never stands (2026-12-25)
 
 `WAY_IN.on` in `starfieldplus/way-in.ts` (off) turns the arms (`ARMS`), the way down (`POSTS`) and the near ways (`NEAR_WAYS`) on together, as `?arms=1` does for one tab: the arms without the near ways end in the dark.
-A galaxy rolled in on before it is made: `cyclical/dive.ts` `dueStep`, `creepOn` (the web goes on toward it), `owedStep` (the rolls made meanwhile), `foldsOn` (what the arms' clouds are cut from, made in the web). A tool that begins INSIDE a galaxy has to make that itself first (`posts-haze.ts` `foldsAhead`), or its first pictures have no clouds. Proof: `Temp/check-omega-door.cjs` (`--plants`); on the page `Temp/the-sky/door-stands.cjs`.
+A galaxy rolled in on before it is made: `cyclical/dive.ts` `dueStep`, `creepOn` (the web goes on toward it), `owedStep` (the rolls made meanwhile), `folds-helper.ts`, `folds-boot.ts`, `folds.worker.ts` (what the arms' clouds are cut from, made in the web by a thread asked once; with none, `foldsOn`). A tool that begins INSIDE a galaxy has to make that itself first (`posts-haze.ts` `foldsAhead`), or its first pictures have no clouds. Proof: `Temp/check-omega-door.cjs` (`--plants`); on the page `Temp/the-sky/door-stands.cjs`.
 
 ## The near ways (2026-12-25)
 

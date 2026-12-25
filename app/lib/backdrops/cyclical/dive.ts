@@ -43,7 +43,7 @@ import { drawPostMap, postAfter, postBefore, postRoll, postSays, type Asked } fr
 import { ARMS_OFF, ARMS_ON } from '../starfieldplus/arms';
 import { wayIn } from '../starfieldplus/way-in';
 import { GALAXY_MAP, POSTS } from '../starfieldplus/posts';
-import { foldsAhead } from '../starfieldplus/posts-haze';
+import { foldsAhead, foldsMade } from '../starfieldplus/posts-haze';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
 import { chartedCount, sunWords, systemChart } from './chart-words';
@@ -296,6 +296,8 @@ type Ahead = {
  * than the next ones. While the pointer is off the web only the warm-up goes on.
  */
 function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
+  // (GALAXY ARMS: what their clouds are cut from, asked of its helper in the first picture of the web.)
+  if (POSTS.on && env.still !== true && foldsMade() === null) foldsAhead();
   let a = state.ahead;
   if (a === null || a === undefined) {
     const x = new Float32Array(AHEAD_DOTS);

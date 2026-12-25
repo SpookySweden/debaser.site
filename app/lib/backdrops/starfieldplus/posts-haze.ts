@@ -6,6 +6,7 @@
 import type { Camera } from './universe';
 import { ARMS } from './arms';
 import { BOX, MAPS, SIDE, STEP_OF, type Heart, type Inks, type Left } from './hearth';
+import { askFolds } from './folds-helper';
 import { FOLDS_SIDE, foldsBySlices } from './nebula/folds';
 import { HAZE } from './posts-haze-kernel';
 
@@ -70,7 +71,7 @@ function turned(pattern: Float32Array): Float32Array {
   for (let q = 0; q < 16; q += 1) for (let level = 0; level < 512; level += 1) out[level * 16 + q] = pattern[q * 512 + level];
   return out;
 }
-/** The folds (NEBULAE's own block of stirred gas, half a second's work once for the page), made while one is still in the web (`foldsAhead`), a piece at a time: made with the first galaxy, they kept its door shut. */
+/** The folds (NEBULAE's own block of stirred gas, half a second's work once for the page), made while one is still in the web, on a thread of their own (`folds-helper.ts`), else here a piece at a time (`foldsAhead`): made with the first galaxy, they kept its door shut. */
 let folds: Uint8Array | null = null;
 /** The folds, if they are made. */
 export const foldsMade = (): Uint8Array | null => folds;
@@ -81,9 +82,9 @@ export function* readyFolds(): Generator<void, void, void> {
 /** A galaxy's maps on their way into the kernel, a piece a picture. */
 let coming: { readonly map: Float32Array; readonly key: string; readonly work: Generator<void, void, void> } | null = null;
 let folding: Generator<void, void, void> | null = null;
-/** A piece of the folds made; whether there is nothing left to make of them. */
+/** The folds asked for; or, with no helper, a piece of them made here. Whether there is nothing (more) for the page to do. */
 export function foldsAhead(): boolean {
-  if (folds !== null || hazeKernel() === null) return true;
+  if (folds !== null || hazeKernel() === null || askFolds((made) => void (folds ??= made))) return true;
   folding ??= readyFolds();
   return folding.next().done === true;
 }

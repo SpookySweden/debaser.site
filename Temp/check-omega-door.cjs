@@ -4,6 +4,7 @@
  *   2 with the way in on (`POSTS`, `ARMS`): never longer than 0.2 s without the galaxy growing in the picture, from the first roll to inside it, on a machine so slow that it takes some two seconds to be made
  *   3 no roll of the hand is lost: as far in, after the same rolls, as by a galaxy that was there; and one roll out ends the waiting and what was owed
  *   4 a galaxy's making has not one piece more for the arms: the block their clouds are cut from is made in the web, before the warm-up, a little a picture
+ *     ...by a helper thread, asked for in the first picture of the web and ended as it has answered, whatever the page's own pictures cost; with none, or one that fails, by the page itself
  *   5 the arms never go on without the near ways: told `?arms=1` as the page tells it, both are on, told `?arms=0`, neither; and as it is shipped all of it is off
  * Its times on the built page: Temp/the-sky/door-stands.cjs.
  * Run: node Temp/check-omega-door.cjs [--only 2]        node Temp/check-omega-door.cjs --plants (each planted fault must be caught)
@@ -19,6 +20,9 @@ const PLANTS = {
   twice: [DIVE, '(due.rolls ?? 0) - crept', '2 * (due.rolls ?? 0)', '3'],
   goeson: [DIVE, '  if (!INWARD.has(action)) state.owed = null;\n', '', '3'],
   folds: [LIVE, '  leavesNow();\n  yield;', '  leavesNow();\n  if (POSTS.on) yield* foldsHere();\n  yield;', '4'],
+  unasked: [DIVE, '  if (POSTS.on && env.still !== true && foldsMade() === null) foldsAhead();\n', '', '4'],
+  lives: ['starfieldplus/folds-helper.ts', '    worker.terminate();\n', '', '4'],
+  gives: ['starfieldplus/folds-helper.ts', "    if (!use) state = 'no use';\n", '', '4'],
   alone: ['starfieldplus/way-in.ts', 'POSTS.on = NEAR_WAYS.on = on;', 'POSTS.on = on;', '5'],
   shipped: ['starfieldplus/way-in.ts', 'WAY_IN = { on: false as boolean }', 'WAY_IN = { on: true as boolean }', '5'],
   late: [DIVE, ' && !foldsOn(from + room)) warmUp(', ') warmUp(', '4'],
@@ -99,7 +103,15 @@ const test = {
     const H = me.L('starfieldplus/posts-haze.ts'), D = me.L(DIVE); let n = 0;
     while (H.foldsMade() === null && n < 4000) { me.picture(); n += 1; }
     assert.ok(H.foldsMade() !== null && D.WARM.drawn === 0, `4 the block is made in the web, before the warm-up (${n} pictures, ${D.WARM.drawn} small ones drawn)`);
-    console.log(`ok 4  ${pieces[0]} pieces, ${pieces[1]} with the arms; the block there after ${n} pictures of the web at rest`);
+    // With a helper, on a page whose every picture is so dear that it has nothing to spare: asked in the first picture, the same block, and the thread ended. And one that fails: the page makes it.
+    const table = me.L('starfieldplus/nebula/folds.ts').foldsTable(), helped = (fails) => {
+      const it = side(ROOT, { plants: planted() }), F = it.L('starfieldplus/folds-helper.ts'), Z = it.L('starfieldplus/posts-haze.ts'), said = { started: 0, ended: 0, at: -1 }; it.L('starfieldplus/posts.ts').POSTS.on = true; let t2 = 0; it.S.CYCLICAL_CLOCK.perf = performance.now = () => (t2 += 40);
+      let thread = null; F.foldsThread.start = () => { said.started += 1; return (thread = { onmessage: null, onerror: null, postMessage: () => { said.asked = true; }, terminate: () => { said.ended += 1; } }); };
+      it.picture(); assert.ok(said.started === 1 && said.asked === true, '4 the block is not asked of its helper in the first picture of the web'); for (let k = 0; k < 5; k += 1) it.picture(); assert.ok(Z.foldsMade() === null && said.started === 1, '4 (asked once, not there yet)');
+      if (fails) { thread.onerror({}); it.S.CYCLICAL_CLOCK.perf = performance.now = () => (t2 += 0.05); let k = 0; for (; k < 4000 && Z.foldsMade() === null; k += 1) it.picture(); assert.ok(Z.foldsMade() !== null && said.started === 1, '4 with a helper that fails the page makes the block itself'); } else thread.onmessage({ data: table.slice() });
+      assert.equal(said.ended, 1, '4 the thread is ended as it has answered'); assert.deepEqual(Buffer.from(Z.foldsMade()), Buffer.from(table), '4 the same block'); };
+    helped(false); helped(true);
+    console.log(`ok 4  ${pieces[0]} pieces, ${pieces[1]} with the arms; the block asked of its helper in the web's first picture, the thread ended; with none there after ${n} pictures of the web at rest`);
   },
   5() {
     const me = side(ROOT, { plants: planted() }), A = me.L('starfieldplus/arms.ts'), on = () => [A.ARMS.on, me.L('starfieldplus/posts.ts').POSTS.on, me.L('starfieldplus/near-ways.ts').NEAR_WAYS.on];
