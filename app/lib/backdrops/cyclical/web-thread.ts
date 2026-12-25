@@ -24,9 +24,11 @@ const leafLists = ({ first, balls, parts, stars, blocks, kept }: NonNullable<Tol
 const carried = ({ grains, places, falling, falls }: Moment): ArrayBuffer[] => [...grains.flatMap(listsOf), ...[...(falling ?? []), ...(places === null ? [] : [places.at]), ...(falls === undefined ? [] : [falls])].map((list) => list.buffer as ArrayBuffer)];
 /** After one of these a helper has much to give back (`web.worker.ts`): its kernel, and lists as large as what it made. A leaf laid beside the others for the pictures leaves only itself. */
 export const heavy = ({ under, hairs, leaf, toward }: ToWebThread): boolean => under !== undefined || hairs !== undefined || leaf !== undefined || toward !== undefined;
-/** All that can be is let go (`web-room.ts`). */
-export function rested(asked: ToWebThread): void {
-  if (heavy(asked)) restRoom();
+/** What a piece of work left behind goes (`web-room.ts`); its kernel stays for the next. */
+export const rested = (): void => cleared();
+/** Nothing more to do: the kernel goes too. */
+export function laidDown(): void {
+  restRoom();
   cleared();
 }
 /** The helper's side. `own`: this thread is the helper's alone, so its sines may be made everybody's (`web-same.ts`). */

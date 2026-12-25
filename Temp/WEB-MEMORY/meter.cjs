@@ -3,6 +3,7 @@
    At each place: the tab from outside (its process's own memory), the browser's other processes, every thread's script heap and rows of bytes, and every kernel's memory (counted at its making: it shows in no heap).
    Every run begins at the same moment of the same cycle (500, minute 5 of its hour: `--hour`, `--cycle` its length in minutes), and there the clock runs on: the web is there from minute 4.8 to 36 of an hour, so for five minutes of ten.
    --still: the clock stands as in the journey's ride: one second of the hour at each roll. --script: the wheel of another run, at the same moments (for `main`'s page). --gb: the run is ended when the browser holds more, before the machine is in need.
+   --each <file.json>: beside that, every second the tab's own map of its memory, from outside: every kernel that stands there (its thread may have dropped it long ago: a heap doesn't tell), lists, small things. Read it with `each.cjs`.
    One browser at a time. A thread's name is what it was asked for. */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), net = require('node:net'), { spawn } = require('node:child_process');
@@ -24,6 +25,14 @@ function processes(root) {
   const all = fs.readdirSync('/proc').filter((n) => /^\d+$/.test(n)).flatMap((n) => { try { const s = fs.readFileSync(`/proc/${n}/stat`, 'utf8'); return [{ id: +n, of: +s.slice(s.lastIndexOf(')') + 2).split(' ')[1] }]; } catch { return []; } }), in_ = new Set([root]); for (let k = 0; k < 6; k += 1) for (const p of all) if (in_.has(p.of)) in_.add(p.id);
   const out = {}; for (const id of in_) try { const line = fs.readFileSync(`/proc/${id}/cmdline`, 'utf8'), r = fs.readFileSync(`/proc/${id}/smaps_rollup`, 'utf8'), kb = (k) => Number(new RegExp(`^${k}:\\s+(\\d+)`, 'm').exec(r)?.[1] ?? 0) / 1024; const kind = /--type=([\w-]+)/.exec(line)?.[1] ?? 'browser'; if (/zygote|crashpad/.test(kind)) continue; out[kind] = (out[kind] ?? 0) + kb('Private_Dirty') + kb('Private_Clean'); } catch { /* gone */ } return out;
 }
+/** The tab's own map (MB): kernels one by one (a kernel's memory begins at a round 4 GB and is one piece), pieces of a megabyte and more, the rest, the program itself. */
+function mapped(root) {
+  const id = tabOf(root); if (!id) return null; let at = null; const out = { kernels: [], pieces: 0, small: 0, program: 0 };
+  for (const line of fs.readFileSync(`/proc/${id}/smaps`, 'utf8').split('\n')) { const m = /^([0-9a-f]+)-([0-9a-f]+) \S+ \S+ \S+ \S+\s*(.*)$/.exec(line); if (m) { at = { from: parseInt(m[1], 16), size: (parseInt(m[2], 16) - parseInt(m[1], 16)) / MB, name: m[3], own: 0 }; continue; }
+    if (/^Private_(Dirty|Clean):/.test(line)) at.own += Number(/(\d+)/.exec(line)[1]) / 1024; else if (line.startsWith('VmFlags') && at.own) { if (at.name.startsWith('/')) out.program += at.own; else if (at.from % 2 ** 32 === 0 && at.size >= 16) out.kernels.push([Math.round(at.size), Math.round(at.own)]); else if (at.size >= 1) out.pieces += at.own; else out.small += at.own; } }
+  for (const k of ['pieces', 'small', 'program']) out[k] = Math.round(out[k]); return out;
+}
+let known = 0; function tabOf(root) { try { if (known && fs.readFileSync(`/proc/${known}/cmdline`, 'utf8').includes('--type=renderer')) return known; } catch { /* gone */ } known = 0; let most = 0; for (const n of fs.readdirSync('/proc')) if (/^\d+$/.test(n)) try { const line = fs.readFileSync(`/proc/${n}/cmdline`, 'utf8'); if (!line.includes('--type=renderer')) continue; const r = Number(/VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${n}/status`, 'utf8'))?.[1] ?? 0); if (r > most) { most = r; known = Number(n); } } catch { /* gone */ } return known; }
 (async () => {
   const port = await free(), debug = await free(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meter-')), kids = []; let ended = false, peak = 0; const end = (code, why) => { if (ended) return; ended = true; if (why) console.log(why); for (const k of kids) try { k.kill('SIGKILL'); } catch { /* gone */ } /* (And what the browser began itself: known by its folder.) */ try { require('node:child_process').execFileSync('pkill', ['-9', '-f', `user-data-dir=${dir}`]); } catch { /* none left */ } setTimeout(() => { fs.rmSync(dir, { recursive: true, force: true }); process.exit(code); }, 500); };
   const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
@@ -55,6 +64,8 @@ function processes(root) {
     for (const v of list.sort((a, b) => (b.rows ?? 0) + (b.kernels ?? []).reduce((x, y) => x + y, 0) - (a.rows ?? 0) - (a.kernels ?? []).reduce((x, y) => x + y, 0)).slice(0, 7)) console.log(`     ${JSON.stringify(v.asked ?? {}).slice(0, 110).padEnd(112)} heap ${(v.heap ?? 0).toFixed(0)} rows ${(v.rows ?? 0).toFixed(0)} (${(v.rowsBefore ?? 0).toFixed(0)}) kernels ${(v.kernels ?? []).map((x) => x.toFixed(0)).join('+')}`);
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); const { data } = await page('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(SHOTS, `${String(rows.length).padStart(2, '0')}-${name.replace(/\W+/g, '-')}.png`), Buffer.from(data, 'base64')); }
   };
+  const EACH = opt('each', null), told = []; let looking = false;
+  const each = EACH ? setInterval(() => { if (looking) return; looking = true; const row = { t: sec(), map: mapped(chrome.pid), threads: [] }; told.push(row); Promise.all([[tab, { url: 'the page' }], ...threads].map(([s, t]) => Promise.race([nap(700), cdp.send('Runtime.evaluate', { expression: READ, returnByValue: true }, s).then(async (r) => { const h = await cdp.send('Runtime.getHeapUsage', {}, s); row.threads.push({ id: s.slice(0, 5), name: t.url, asked: r.result.value?.asked ?? {}, heap: Math.round(h.totalSize / MB), rows: Math.round((h.backingStorageSize ?? 0) / MB), kernels: (r.result.value?.kernels ?? []).map((v) => Math.round(v / MB)) }); }).catch(() => {})]))).then(() => { looking = false; fs.writeFileSync(EACH, JSON.stringify(told)); }); }, 1000) : null;
   const given = opt('script', null);
   if (given) for (const [t, what] of JSON.parse(fs.readFileSync(given, 'utf8')).script) { while (sec() < t) await nap(30); if (typeof what === 'number') await wheel(what); else await read(what); }
   else {
@@ -64,5 +75,5 @@ function processes(root) {
       if (goal === 'whole' ? s.away && k >= 4 && same >= 5 : goal === 'galaxy' ? s.galaxy : way < 0 ? !s.away && !s.galaxy && s.ly <= goal : !s.away && !s.galaxy && s.ly >= goal * 0.8) break; await wheel(way); await nap(550); } };
     for (let r = 1; r <= ROUNDS; r += 1) { for (const [name, goal] of PLACES) { if (r > 1 && goal === 'whole') continue; await to(goal, goal === 'whole' ? 1 : -1); await nap(REST * 1000); await read(`${r} in: ${name}`); } for (const [name, goal] of [...PLACES].reverse().slice(1)) { await to(goal, 1); await nap(REST * 1000); await read(`${r} out: ${name}`); } }
   }
-  clearInterval(guard); if (errors.length) console.log('ERRORS', [...new Set(errors)].slice(0, 5)); save(); end(0);
+  clearInterval(each); clearInterval(guard); if (errors.length) console.log('ERRORS', [...new Set(errors)].slice(0, 5)); save(); end(0);
 })().catch((e) => { console.error(e); process.exit(1); });
