@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path'), { drawStars, edgeOf,
 const PLANT = ['starfieldplus/hearth-live.ts', '      drawGrainsIn(pixels,', '      if (globalThis.__inside) globalThis.__inside(pixels, w, h, camera, unit, look, share * deep, ask.ground); else drawGrainsIn(pixels,'];
 /** The rags are the gas's own, seen from among it: from above, the disc's own clouds are what one sees. (`low`: how high over the disc they go, in radii.) */
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const settings = (age, set) => ({ many: age === 'old' ? 36 : 40, old: 1, blue: age === 'old' ? 1.3 : 3, knots: age === 'old' ? 0 : 0.5, layers: age === 'old' ? null : { most: [0.5, 0.8, 0.75, 0.6], edge: [0.25, 0.75] }, heart: 7000, rags: 0.6, ragsBy: [0, 0.5, 1, 1], low: [0.03, 0.09], level: [2.6, 1.9, 1.1, 0.7, 0.5, 0.35], bright: 1, least: 0.2, few: 3, edge: [1.1, 2.4], glow: [1.6, 3.4], most: age === 'old' ? 0.8 : 1, look: age === 'old' ? { cold: [0.3, 0.1], blue: [1, 0.8], dust: [0.7, 1.9], old: [0.27, 0.16], heart: 0.4 } : { cold: [0.55, 0.18], blue: [1.3, 1.6], dust: [0.5, 1.3], old: [0.27, 0.05], births: [0, 0.04], heart: 0.35 }, ...set });
+const settings = (age, set) => ({ many: age === 'old' ? 36 : 40, old: 1, blue: age === 'old' ? 1.3 : 3, knots: age === 'old' ? 0 : 0.5, layers: age === 'old' ? null : { most: [0.3, 0.65, 0.65, 0.5], edge: [0.25, 0.75] }, heart: 7000, rags: 0.6, ragsBy: [0, 0.5, 1, 1], low: [0.03, 0.09], level: [2.6, 1.9, 1.1, 0.7, 0.5, 0.35], bright: 1, least: 0.2, few: 3, edge: [1.1, 2.4], glow: [1.6, 3.4], most: age === 'old' ? 0.8 : 1, look: age === 'old' ? { cold: [0.3, 0.1], blue: [1, 0.8], dust: [0.7, 1.9], old: [0.27, 0.16], heart: 0.4 } : { cold: [0.55, 0.18], blue: [1.3, 1.6], dust: [0.5, 1.3], old: [0.27, 0.05], births: [0, 0.04], heart: 0.35 }, ...set });
 /** Held on to until one is some hundred light-years from a sun; and down into the disc over more rolls. */
 const CURES = [['starfieldplus/posts.ts', 'leaves: [0.075, 0.15]', 'leaves: [0.004, 0.012]'], ['starfieldplus/posts.ts', 'from: [1.5, 1.08]', 'from: [1.5, 0.8]']];
 function putOn(me, g, age, O) {
@@ -15,7 +15,8 @@ function putOn(me, g, age, O) {
   globalThis.__inside = (px, w, h, camera, unit, look, share, ground) => {
     const map = look.lit ?? look.map, seen = Z.seenThrough;
     if (!map || !seen.sky) return;
-    edgeOf(px, w, h, seen, ground, O.glow, O.most * share, camera, unit, FOLDS, O.rags * share * (1 - smooth(O.low[0], O.low[1], Math.abs(camera.y) / unit)), O);
+    const low = 1 - smooth(O.low[0], O.low[1], Math.abs(camera.y) / unit);
+    edgeOf(px, w, h, seen, ground, O.glow, O.most * share, camera, unit, FOLDS, O.rags * share * low, { ...O, down: low });
     if (age === 'old') Z.drawGrainsIn(px, w, h, camera, unit, g.portrait.grains, SCALE, share * 0.8, 1);
     drawStars(px, w, h, camera, unit, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff, young: age === 'old' ? 0.08 : 1 }, seen, INKS, { ...O, bright: O.bright * share });
   };
