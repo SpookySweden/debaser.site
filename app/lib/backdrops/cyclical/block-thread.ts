@@ -1,8 +1,8 @@
 import { H, makeCycle, W, type Cycle, type HolePlaces } from './rails';
-import { inOrder, orderOf, type Order } from './block-bins';
+import { inOrder, orderOf, packed, type Order } from './block-bins';
 import { dustAt, makeDust, type BlockDust, type DustPlaces } from './block-dust';
 import { D, makeFields } from './block-fields';
-import { arraysOf, HOLE_STRIDE, makeLife, placesAt, type BlockLife, type BlockPlaces, type Moves } from './block-life';
+import { arraysOf, EDGE, HALF_CUT, HOLE_STRIDE, makeLife, placesAt, type BlockLife, type BlockPlaces, type Moves } from './block-life';
 import { sliceAt, type Slice, type Turn } from './block-slice';
 
 /**
@@ -14,7 +14,10 @@ import { sliceAt, type Slice, type Turn } from './block-slice';
  */
 export type ToBlockThread = { id: number; u: number; n: number; spread: number; f: number; share: number; /** Until when: how far each thing goes till then is told as well. */ to?: number; turn?: Turn };
 /** The dust of the threads, for the room round a cut: where each grain is, in order (`block-bins.ts`), and its tint, 0 to 255. */
-export type RoomDust = { x: Float32Array; y: Float32Array; z: Float32Array; tint: Uint8Array; order: Order; moves?: Moves };
+export type RoomDust = { x: Float32Array; y: Float32Array; z: Float32Array; tint: Uint8Array; order: Order; moves?: Moves; pack?: Float32Array };
+/** How far from a cut a galaxy of so much reach is still at full light; and a grain of dust, and how far it shows. */
+export const fullOf = (reach: number): number => reach * (1 - EDGE);
+export const GRAIN = { full: HALF_CUT * 0.7, reach: HALF_CUT };
 export type FromBlockThread =
   | { type: 'places'; id: number; u: number; n: number; f: number; to: number; share: number; places: BlockPlaces; /** The galaxies' order, which `places` is in. */ order: Order; dust: RoomDust; spacing: number; madeMs: number; placedMs: number }
   | { type: 'slice'; id: number; u: number; n: number; f: number; share: number; slice: Slice; madeMs: number; placedMs: number }
@@ -73,7 +76,7 @@ function movesOf(now: Moves, then: Moves, who: Int32Array, whoThen: Int32Array, 
 
 /** The galaxies put in order, each with its luck by its box in the block, and how far it goes. */
 function ordered(places: BlockPlaces, then: BlockPlaces): { places: BlockPlaces; order: Order } {
-  const { count, holes, moves: _, holeMoves: __, ...lists } = places;
+  const { count, holes, moves: _, holeMoves: __, pack: ___, ...lists } = places;
   const { which, order } = orderOf(count, places.y, places.z, (i) => Math.imul(places.cell[i], 0x9e3779b1) >>> 24);
   const out = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, inOrder(list, which)])) as typeof lists;
   const go = movesOf(places, then, places.who, then.who, count, then.count);
@@ -81,7 +84,9 @@ function ordered(places: BlockPlaces, then: BlockPlaces): { places: BlockPlaces;
   const holeMoves = new Float32Array(holes.length);
   if (then.holes.length === holes.length) for (let k = 0; k < holes.length; k += HOLE_STRIDE) [W, H, D].forEach((span, j) => (holeMoves[k + j] = nearer(then.holes[k + j] - holes[k + j], span)));
   // (`holes` is copied: what the next answer begins with stays here.)
-  return { places: { count, holes: holes.slice(), holeMoves, moves: { x: inOrder(go.x, which), y: inOrder(go.y, which), z: inOrder(go.z, which) }, ...out }, order };
+  const moves: Moves = { x: inOrder(go.x, which), y: inOrder(go.y, which), z: inOrder(go.z, which) };
+  const pack = packed(count, out.x, out.y, out.z, moves, (i) => fullOf(out.reach[i]), (i) => out.reach[i], order.luck);
+  return { places: { count, holes: holes.slice(), holeMoves, moves, pack, ...out }, order };
 }
 
 /** At most so many grains of the threads are handed over for the room. */
@@ -97,7 +102,10 @@ function roomDust(all: DustPlaces, then: DustPlaces, share: number): RoomDust {
   const { which, order } = orderOf(some.length, y, z, (i) => Math.imul(all.id[some[i]], 0x9e3779b1) >>> 24);
   const tint = Uint8Array.from(which, (i) => Math.imul(all.id[some[i]] ^ 0x2f8a5c31, 0x85ebca6b) >>> 24);
   const go = movesOf({ x, y, z }, then, at32(some, all.id), then.id, some.length, then.count);
-  return { x: inOrder(x, which), y: inOrder(y, which), z: inOrder(z, which), tint, order, moves: { x: inOrder(go.x, which), y: inOrder(go.y, which), z: inOrder(go.z, which) } };
+  const [xs, ys, zs] = [x, y, z].map((list) => inOrder(list, which));
+  const moves: Moves = { x: inOrder(go.x, which), y: inOrder(go.y, which), z: inOrder(go.z, which) };
+  const pack = packed(some.length, xs, ys, zs, moves, () => GRAIN.full, () => GRAIN.reach, order.luck);
+  return { x: xs, y: ys, z: zs, tint, order, moves, pack };
 }
 
 const at32 = (which: number[], from: Int32Array): Int32Array => Int32Array.from(which, (i) => from[i]);

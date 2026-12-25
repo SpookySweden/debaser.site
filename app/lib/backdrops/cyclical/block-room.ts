@@ -1,8 +1,8 @@
 import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
-import { BINS, type Order } from './block-bins';
+import { BINS, PACK, packed, type Order } from './block-bins';
 import { D } from './block-fields';
 import { EDGE, HALF_CUT, HOLE_STRIDE, INKS, SOFT, standOf, type BlockPlaces, type Moves } from './block-life';
-import type { RoomDust } from './block-thread';
+import { fullOf, GRAIN, type RoomDust } from './block-thread';
 import { spreadAt } from './cosmology';
 import { ease } from './cycle';
 import { BY_HOLE } from './drawing-in';
@@ -33,8 +33,8 @@ import { discOf, drawHole, grownOf, inkOf, viewAt, webColours, type CyclicalStat
 
 /** `eye`: how far before the cut one stands (widths). `behind`: how fast light falls off behind it. `before`: how far before it anything shows. `light`: the room's at rest, and more while it turns. `dust`: a thread's grain, against a galaxy. `let`, `thick`: with more let in, how much light what lies just off the middle cut has, and how fast that falls. */
 export const ROOM = { eye: 0.85, behind: 0.085, far: 0.3, before: 0.11, light: 0.24, moving: 0.16, dust: 0.85, let: 0.6, thick: 0.1, opens: 14 };
-/** The sheet. `parts`: made in so many pictures. `depth`: how far off the cut it goes, either way: half the block, so that nothing is there twice. `mist`: by how much let in a grain of dust must come before a galaxy to keep a cell from it. */
-export const SHEET = { parts: 24, depth: D / 2, mist: 0.05 };
+/** The sheet. `parts`: made in so many pictures. `sorts`: and, of the first cut, put in order in so many more. `depth`: how far off the cut it goes, either way: half the block, so that nothing is there twice. `mist`: by how much let in a grain of dust must come before a galaxy to keep a cell from it. */
+export const SHEET = { parts: 24, sorts: 12, depth: D / 2, mist: 0.05 };
 
 /** What the room is painted for. `a`: radians. `open`, `moving`: 0 to 1. `only`: what lies off the cut alone (the cut itself is drawn as a map). */
 export type Look = { a: number; x: number; y: number; z: number; thicker: number; open: number; moving: number; rings: boolean; only: boolean; pivot: number; /** How strong the line is it turns about, 0 to 1. */ line: number; /** How far each thing has come on its way: 0 as heard, 1 where the next answer has it. */ at: number };
@@ -67,14 +67,14 @@ export function standsOf(cycle: Cycle): Stand {
   STANDS.set(cycle, made);
   return made;
 }
-/** A picture of the room, in the window's cells: each cell's strongest, and its ink. */
+/** A picture of the room, in the window's cells: how strong each cell's strongest is, and its colour, mixed with the ground by that (nothing there: 0). */
 export type Room = { best: Float32Array; ink: Uint32Array; w: number; h: number };
 export const newRoom = (): Room => ({ best: new Float32Array(0), ink: new Uint32Array(0), w: 0, h: 0 });
 
 /** The lens of one picture. */
 type Lens = { at: number; c: number; s: number; y: number; z: number; open: number; thicker: number; light: number; cells: number; ox: number; ws: number; middle: number; x0: number; y0: number; bw: number; bh: number; w: number; h: number; only: boolean; /** Making the sheet: all that lies off the cut to `SHEET.depth`, whatever its light. */ sheet: boolean; /** The chart leaves strips of the window free. */ strips: boolean; /** Which copies of the block round this one can be seen: how far each is, down and deep. */ copies: [number, number][] };
 /** One kind of thing in the block: where each is, how far from a cut it is still at full light and shows at all, and its luck (0 to 255): which are left out as the light falls. */
-type Swarm = { /** How far each goes (none: they are where they are now). */ moves: Moves | null; count: number; x: Float32Array; y: Float32Array; z: Float32Array; full: Float32Array; reach: Float32Array; luck: Uint8Array; /** The boxes they are in (`block-bins.ts`); none: in no order. */ from: Int32Array | null };
+type Swarm = { /** All of it side by side, for the turning room (none: the map's own, whose places are another each picture). */ pack: Float32Array | null; /** How far each goes (none: they are where they are now). */ moves: Moves | null; count: number; x: Float32Array; y: Float32Array; z: Float32Array; full: Float32Array; reach: Float32Array; luck: Uint8Array; /** The boxes they are in (`block-bins.ts`); none: in no order. */ from: Int32Array | null };
 
 /** The farthest any galaxy reaches (`block-life.ts` `reachAt`). */
 const REACHES = HALF_CUT * (1 + SOFT);
@@ -185,42 +185,57 @@ function noMoves(n: number): Moves {
 }
 
 /**
- * `show` for all the things from `first` to `last` of a kind, as a picture of the turning room needs them: the very same cells and strengths, without a call
- * for each. `py`, `pz`: what is added to where each is (its box's middle, in this copy), `oy`, `oz`: taken off; `until`: the last luck that shows.
+ * `show` for all the things from `first` to `last` of a kind, as a picture of the turning room needs them: the very same cells and strengths, without a call for
+ * each. `py`, `pz`: what is added to where each is (its box's middle, in this copy), `oy`, `oz`: taken off; `until`: the last luck that shows.
  */
-function showMany(lens: Lens, { x, y, z, full, reach, luck, moves }: Swarm, first: number, last: number, oy: number, py: number, oz: number, pz: number, until: number, n: number): number {
+function showMany(lens: Lens, pack: Float32Array, first: number, last: number, oy: number, py: number, oz: number, pz: number, until: number, n: number): number {
   const { c, s, open, thicker, cells, x0, y0, bw, bh, ws, w: wide0, h, light, middle, ox } = lens;
-  const { x: mx, y: my, z: mz } = moves ?? noMoves(x.length);
-  const at = moves === null ? 0 : lens.at;
-  const [halfW, halfH] = [bw / 2, bh / 2];
-  for (let i = first; i < last; i += 1) {
-    const q = luck[i];
+  const { at } = lens;
+  const halfW = bw / 2;
+  const halfH = bh / 2;
+  // (What does not change from one to the next is fetched once; and there is room for each in every width of the window.)
+  const most4 = n + (last - first) * (2 + Math.ceil((2 * wide0) / ws));
+  if (most4 > hitWho.length) roomFor(Math.max(65536, most4 * 2));
+  const [who, cell, force] = [hitWho, hitCell, hitForce];
+  const [fromBehind, fromBefore, lets] = [behind, before, let_];
+  const [toBack, toFore] = [backTo, foreTo];
+  const eye = ROOM.eye;
+  const lucks = 256 * SPARE;
+  const more = thicker > 0;
+  const opened = open > 0;
+  for (let i = first, k = first * PACK; i < last; i += 1, k += PACK) {
+    const q = pack[k + 8];
     if (q >= until) break;
-    const qy = py + (y[i] + at * my[i] - oy);
-    const qz = pz + (z[i] + at * mz[i] - oz);
+    const qy = py + (pack[k + 1] + at * pack[k + 4] - oy);
+    const qz = pz + (pack[k + 2] + at * pack[k + 5] - oz);
     const w = qz * c - qy * s;
     const off = w < 0 ? -w : w;
-    const own = full[i];
-    const far = own + (w > 0 ? backTo : foreTo)[q];
-    const goes = reach[i];
+    const own = pack[k + 6];
+    const goes = pack[k + 7];
+    const far = own + (w > 0 ? toBack[q] : toFore[q]);
     if (!(off < (far > goes ? far : goes) + thicker)) continue;
     const face = own + thicker;
     const end = goes + thicker;
     let most = off <= face ? 1 : off >= end ? 0 : (end - off) / (end - face);
-    if (off > own && (thicker > 0 || open > 0)) {
-      const rests = let_[Math.min(FALLS, ((off - own) * step) | 0)];
-      if (thicker > 0) most *= rests;
-      if (open > 0 && off > face) {
-        const lit = Math.min(rests, light * (w > 0 ? behind : before)[Math.min(FALLS, ((off - face) * step) | 0)]);
-        if (lit > most) most = lit;
+    const past = off - own;
+    if (past > 0) {
+      if (more || opened) {
+        const rests = lets[past * step < FALLS ? (past * step) | 0 : FALLS];
+        if (more) most *= rests;
+        if (opened && off > face) {
+          const on = (off - face) * step;
+          let lit = light * (w > 0 ? fromBehind : fromBefore)[on < FALLS ? on | 0 : FALLS];
+          if (rests < lit) lit = rests;
+          if (lit > most) most = lit;
+        }
       }
     }
-    if (most <= LEAST || (most < 1 && q >= most * (256 * SPARE))) continue;
+    if (most <= LEAST || (most < 1 && q >= most * lucks)) continue;
     let fy = middle + (qy * c + qz * s) * cells;
-    let fx = (x[i] + at * mx[i]) * cells - ox;
+    let fx = (pack[k] + at * pack[k + 3]) * cells - ox;
     let wide = ws;
-    if (off > own) {
-      const p = 1 / (1 + (w > 0 ? off - own : own - off) / ROOM.eye);
+    if (past > 0) {
+      const p = 1 / (1 + (w > 0 ? past : -past) / eye);
       fy = (fy - halfH) * p + halfH;
       fx = (fx - halfW) * p + halfW;
       wide = ws * p;
@@ -231,14 +246,31 @@ function showMany(lens: Lens, { x, y, z, full, reach, luck, moves }: Swarm, firs
     fx += x0;
     fx -= Math.floor(fx / wide) * wide;
     for (; fx < wide0; fx += wide) {
-      if (n === hitWho.length) roomFor(Math.max(65536, n * 2));
-      hitWho[n] = i;
-      hitCell[n] = row + (fx | 0);
-      hitForce[n] = most;
+      who[n] = i;
+      cell[n] = row + (fx | 0);
+      force[n] = most;
       n += 1;
     }
   }
   return n;
+}
+
+/** What was found painted into the room: of two on a cell the stronger, of two alike the first. `mixed`: each thing's ink, asked of `inkOne` where it is not yet known (0). `strong`: how strong each is besides, all of it times `by`. */
+function paintFound(n: number, { best, ink: inks }: Room, mixed: Uint32Array, inkOne: (i: number) => number, strong: Float64Array | null, by: number, floor: number): void {
+  const r = floor & 255;
+  const g = (floor >>> 8) & 255;
+  const b = (floor >>> 16) & 255;
+  const [who, cells, forces] = [hitWho, hitCell, hitForce];
+  for (let h = 0; h < n; h += 1) {
+    const i = who[h];
+    const cell = cells[h];
+    const force = strong === null ? forces[h] : Math.fround(forces[h] * by * strong[i]);
+    if (force <= best[cell]) continue;
+    best[cell] = force;
+    let v = mixed[i];
+    if (v === 0) mixed[i] = v = inkOne(i);
+    inks[cell] = force >= 1 ? v : (0xff000000 | ((b + (((v >>> 16) & 255) - b) * force + 0.5) << 16) | ((g + (((v >>> 8) & 255) - g) * force + 0.5) << 8) | (r + ((v & 255) - r) * force + 0.5)) >>> 0;
+  }
 }
 
 /** The copies of the block that a picture can see any of: the block is a square end on, turned by the cut's own angle. */
@@ -259,23 +291,76 @@ function copiesOf({ c, s, open, thicker, sheet, y0, bh, h, cells }: Omit<Lens, '
   return out;
 }
 
-/** Every copy round the block of every thing of a kind that shows in the picture; says how many there are. */
-function sweep(lens: Lens, swarm: Swarm, counts: boolean, part = 0, parts = 1): number {
-  if (swarm.from !== null) return sweepBoxes(lens, swarm, swarm.from, counts, part, parts);
+/** The map's own that may be seen in a picture, packed; and which each is. */
+let NEAR = { pack: new Float32Array(0), who: new Int32Array(0), v: new Float64Array(0), w: new Float64Array(0), y: new Float32Array(0), z: new Float32Array(0) };
+/** Every copy round the block of every thing of a kind that shows in the picture, into the list of what was found; says how many that are. (`quick`: as the turning room needs them. The careful way, one at a time, makes the sheet, and counts for the checks.) */
+function sweep(lens: Lens, swarm: Swarm, counts: boolean, part = 0, parts = 1, quick = false): number {
+  if (swarm.from !== null) return sweepBoxes(lens, swarm, swarm.from, counts, part, parts, quick);
   const { count, x, y, z, full, reach, luck, moves } = swarm;
   const { c, s, thicker, copies } = lens;
   const { x: mx, y: my, z: mz } = moves ?? noMoves(count);
   const at = moves === null ? 0 : lens.at;
   let n = 0;
-  for (let i = Math.floor((count * part) / parts); i < Math.floor((count * (part + 1)) / parts); i += 1) {
-    const dy = near(y[i] + at * my[i] - lens.y, H);
-    const dz = near(z[i] + at * mz[i] - lens.z, D);
-    const q = luck[i];
-    const back = lens.sheet ? SHEET.depth : Math.max(reach[i], full[i] + backTo[q]) + thicker;
-    const fore = lens.sheet ? -SHEET.depth : -Math.max(reach[i], full[i] + foreTo[q]) - thicker;
-    for (let k = 0; k < copies.length; k += 1) {
-      const py = dy + copies[k][0];
-      const pz = dz + copies[k][1];
+  if (quick && moves === null) {
+    // (First which of them may be seen at all in each copy: most are in none but one or two. Those are looked at as all the others are.)
+    if (NEAR.pack.length < count * PACK * 4) NEAR = { pack: new Float32Array(count * PACK * 4), who: new Int32Array(count * 4), v: new Float64Array(count), w: new Float64Array(count), y: new Float32Array(count), z: new Float32Array(count) };
+    const { pack, who, v: vs, w: ws, y: wrapY, z: wrapZ } = NEAR;
+    // (Between what heights and depths they all lie: a copy that is wholly out of sight is passed over.)
+    const least = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < count; i += 1) {
+      wrapY[i] = -H * Math.round((y[i] - lens.y) / H);
+      wrapZ[i] = -D * Math.round((z[i] - lens.z) / D);
+      const dy = y[i] + wrapY[i] - lens.y;
+      const dz = z[i] + wrapZ[i] - lens.z;
+      const [v, w] = [dy * c + dz * s, dz * c - dy * s];
+      vs[i] = v;
+      ws[i] = w;
+      if (v < least[0]) least[0] = v;
+      if (v > least[1]) least[1] = v;
+      if (w < least[2]) least[2] = w;
+      if (w > least[3]) least[3] = w;
+    }
+    const goes = REACHES + thicker + 1e-6;
+    const [back, fore] = lens.open > 0 ? [goes + ROOM.far, goes + ROOM.before] : [goes, goes];
+    const tall = Math.max(lens.y0 + lens.bh / 2, lens.h - lens.y0 - lens.bh / 2) / lens.cells + 2 / lens.cells;
+    let many = 0;
+    for (const [oy, oz] of copies) {
+      const [v0, w0] = [oy * c + oz * s, oz * c - oy * s];
+      if (w0 + least[3] < -fore || w0 + least[2] > back) continue;
+      const edge = tall * (1 + Math.max(0, w0 + least[3]) / ROOM.eye);
+      if (v0 + least[1] < -edge || v0 + least[0] > edge) continue;
+      for (let i = 0; i < count; i += 1) {
+        const w = w0 + ws[i];
+        // (Written so that one with no place, taken by its hole, is passed over too.)
+        if (!(w < back && w > -fore)) continue;
+        const v = v0 + vs[i];
+        if ((v < 0 ? -v : v) / (1 + (w > 0 ? w : 0) / ROOM.eye) > tall || (many + 1) * PACK > pack.length) continue;
+        const k = many * PACK;
+        pack[k] = x[i];
+        pack[k + 1] = y[i];
+        pack[k + 2] = z[i];
+        pack[k + 3] = 0;
+        // (Whole halves: nothing is lost by adding them here.)
+        pack[k + 4] = wrapY[i] + oy;
+        pack[k + 5] = wrapZ[i] + oz;
+        pack[k + 6] = full[i];
+        pack[k + 7] = reach[i];
+        pack[k + 8] = luck[i];
+        who[many] = i;
+        many += 1;
+      }
+    }
+    n = showMany({ ...lens, at: 1 }, pack, 0, many, lens.y, 0, lens.z, 0, 256, 0);
+    for (let k = 0; k < n; k += 1) hitWho[k] = who[hitWho[k]];
+    return n;
+  }
+  for (let k = 0; k < copies.length; k += 1) {
+    for (let i = Math.floor((count * part) / parts); i < Math.floor((count * (part + 1)) / parts); i += 1) {
+      const q = luck[i];
+      const back = lens.sheet ? SHEET.depth : Math.max(reach[i], full[i] + backTo[q]) + thicker;
+      const fore = lens.sheet ? -SHEET.depth : -Math.max(reach[i], full[i] + foreTo[q]) - thicker;
+      const py = near(y[i] + at * my[i] - lens.y, H) + copies[k][0];
+      const pz = near(z[i] + at * mz[i] - lens.z, D) + copies[k][1];
       const w = pz * c - py * s;
       if (w < back && w > fore) n = show(lens, i, x[i] + at * mx[i], py * c + pz * s, w, full[i], reach[i], q, counts, n);
     }
@@ -284,13 +369,12 @@ function sweep(lens: Lens, swarm: Swarm, counts: boolean, part = 0, parts = 1): 
 }
 
 /** The same for things in boxes: a box out of sight is passed over, and one far off is looked into only as far as its light goes. */
-function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean, part: number, parts: number): number {
+function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean, part: number, parts: number, quick: boolean): number {
   const { x, y, z, full, reach, luck, moves } = swarm;
   const { x: mx, y: my, z: mz } = moves ?? noMoves(x.length);
   const at = moves === null ? 0 : lens.at;
-  // (The careful way, one at a time, makes the sheet, and counts for the checks.)
-  const quick = !lens.sheet && !lens.only && !PUT.all;
   const { c, s, open, thicker, cells, copies } = lens;
+  const pack = swarm.pack as Float32Array;
   const [sizeY, sizeZ] = [H / BINS.y, D / BINS.z];
   // (From a box's middle to its corner; the farthest any thing's face is.)
   // (And a little more: some have gone out of their box since it was sorted.)
@@ -323,7 +407,7 @@ function sweepBoxes(lens: Lens, swarm: Swarm, from: Int32Array, counts: boolean,
       if ((Math.abs(v) - corner) / (1 + Math.max(0, w + corner) / ROOM.eye) > tall && !PUT.all) continue;
       const until = light >= 1 ? 256 : light * (256 * SPARE);
       if (quick) {
-        n = showMany(lens, swarm, first, last, yc, py, zc, pz, until, n);
+        n = showMany(lens, pack, first, last, yc, py, zc, pz, until, n);
         continue;
       }
       for (let i = first; i < last; i += 1) {
@@ -374,11 +458,11 @@ function lensOf(cosmos: CyclicalState, look: Look, chart: Chart, { w, h }: Engin
 const dustSwarm = (dust: RoomDust): Swarm =>
   swarmOf(dust, () => {
     const count = dust.tint.length;
-    return { moves: dust.moves ?? null, count, x: dust.x, y: dust.y, z: dust.z, full: new Float32Array(count).fill(HALF_CUT * 0.7), reach: new Float32Array(count).fill(HALF_CUT), luck: dust.order.luck, from: dust.order.from };
+    return { moves: dust.moves ?? null, count, x: dust.x, y: dust.y, z: dust.z, full: new Float32Array(count).fill(GRAIN.full), reach: new Float32Array(count).fill(GRAIN.reach), luck: dust.order.luck, pack: dust.pack ?? packed(count, dust.x, dust.y, dust.z, dust.moves ?? null, () => GRAIN.full, () => GRAIN.reach, dust.order.luck), from: dust.order.from };
   });
 function ownSwarm({ rails, cycle }: CyclicalState): Swarm {
   const { depth, reach, full } = standsOf(cycle);
-  const own = swarmOf(cycle, () => ({ moves: null, count: depth.length, x: rails.matterX, y: rails.matterY, z: new Float32Array(depth.length), full, reach, luck: Uint8Array.from(depth, (_, i) => Math.imul(i, 0x9e3779b1) >>> 24), from: null }));
+  const own = swarmOf(cycle, () => ({ pack: null, moves: null, count: depth.length, x: rails.matterX, y: rails.matterY, z: new Float32Array(depth.length), full, reach, luck: Uint8Array.from(depth, (_, i) => Math.imul(i, 0x9e3779b1) >>> 24), from: null }));
   // (One falling into its hole goes to its hole's depth.)
   for (let i = 0; i < own.count; i += 1) {
     const left = cycle.swallow[i] - rails.t;
@@ -387,10 +471,32 @@ function ownSwarm({ rails, cycle }: CyclicalState): Swarm {
   return { ...own, x: rails.matterX, y: rails.matterY };
 }
 const blockSwarm = (places: BlockPlaces, order: Order): Swarm =>
-  swarmOf(places, () => ({ moves: places.moves ?? null, count: places.count, x: places.x, y: places.y, z: places.z, full: places.reach.map((far) => far * (1 - EDGE)), reach: places.reach, luck: order.luck, from: order.from }));
+  swarmOf(places, () => ({ moves: places.moves ?? null, count: places.count, x: places.x, y: places.y, z: places.z, full: places.reach.map(fullOf), reach: places.reach, luck: order.luck, pack: places.pack ?? packed(places.count, places.x, places.y, places.z, places.moves ?? null, (i) => fullOf(places.reach[i]), (i) => places.reach[i], order.luck), from: order.from }));
 /** The dwarfs' inks, for the block's galaxies. */
 function dwarfInks(matterLut: Uint32Array): void {
   for (let t = 0; t < dwarfLut.length; t += 1) dwarfLut[t] = dwarfInk(matterLut[t], plainDwarf, 0, (t >> 3) / (INKS.left - 1), (t & 7) / (INKS.burn - 1), 0, 0, true);
+}
+
+/** The map's own, for one picture: they burn on from one to the next. */
+let OWN_INKS = new Uint32Array(0);
+/** Each thing's ink as already mixed, kept while what it is mixed from is the same (`of`: the inks and the ground). */
+type Mixed = { inks: Uint32Array; of: Uint32Array };
+const MIXED = new WeakMap<object, Mixed>();
+function mixedOf(key: object, count: number, from: ArrayLike<number>, floor: number): Uint32Array {
+  let had = MIXED.get(key);
+  let same = had !== undefined && had.of.length === from.length + 1 && had.of[from.length] === floor;
+  for (let k = 0; same && k < from.length; k += 1) same = (had as Mixed).of[k] === from[k];
+  if (!same || had === undefined) {
+    had = { inks: new Uint32Array(count), of: Uint32Array.from({ length: from.length + 1 }, (_, k) => (k === from.length ? floor : from[k])) };
+    MIXED.set(key, had);
+  }
+  return had.inks;
+}
+const STRONG = new WeakMap<RoomDust, Float64Array>();
+function grainPaint(dust: RoomDust, dyes: readonly number[]): { inks: Uint32Array; strong: Float64Array } {
+  let strong = STRONG.get(dust);
+  if (strong === undefined) STRONG.set(dust, (strong = Float64Array.from(dust.tint, (tint) => 0.45 + 0.55 * (tint / 255))));
+  return { inks: mixedOf(dust, dust.tint.length, dyes, 0), strong };
 }
 
 /** The room painted into `room`, for a look at it. */
@@ -398,63 +504,63 @@ export function paintRoom(room: Room, things: Things, look: Look, chart: Chart, 
   const { cosmos, places, order, dust } = things;
   const { w, h } = env;
   if (room.best.length !== w * h) Object.assign(room, { best: new Float32Array(w * h), ink: new Uint32Array(w * h), w, h });
-  else room.best.fill(0);
+  else {
+    room.best.fill(0);
+    room.ink.fill(0);
+  }
   PUT.is = PUT.light = PUT.room = 0;
   const lens = lensOf(cosmos, look, chart, env);
   reaches(lens.light);
   const ground = env.ground ?? 0;
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
   webColours(cosmos, palette, ground);
-  const { best, ink: inks } = room;
+  // (The careful way counts for the checks.)
+  const quick = !look.only && !PUT.all;
 
   // The dust of the threads first: any galaxy is stronger.
   if (dust !== null && look.open > 0) {
     const dyes = GRAINS.map((name) => dye(palette, name));
-    const n = sweep(lens, dustSwarm(dust), false);
-    for (let h = 0; h < n; h += 1) {
-      const own = dust.tint[hitWho[h]];
-      const force = hitForce[h] * ROOM.dust * look.open * (0.45 + 0.55 * (own / 255));
-      const cell = hitCell[h];
-      if (force <= best[cell]) continue;
-      best[cell] = force;
-      inks[cell] = dyes[own & 7];
-    }
+    const { inks, strong } = grainPaint(dust, dyes);
+    paintFound(sweep(lens, dustSwarm(dust), false, 0, 1, quick), room, inks, (i) => dyes[dust.tint[i] & 7], strong, ROOM.dust * look.open, floor);
   }
   // The map's own, in the very ink the map has for each.
   const dwarfs = dwarfsOf(cosmos.cycle);
-  let n = sweep(lens, ownSwarm(cosmos), true);
-  for (let h = 0; h < n; h += 1) {
-    const cell = hitCell[h];
-    if (hitForce[h] <= best[cell]) continue;
-    best[cell] = hitForce[h];
-    inks[cell] = inkOf(cosmos, hitWho[h], null, 0, dwarfs);
-  }
+  const own = ownSwarm(cosmos);
+  if (OWN_INKS.length < own.count) OWN_INKS = new Uint32Array(own.count);
+  OWN_INKS.fill(0);
+  paintFound(sweep(lens, own, true, 0, 1, quick), room, OWN_INKS, (i) => inkOf(cosmos, i, null, 0, dwarfs), null, 1, floor);
   // The block's.
   if (places === null || order === null) return;
   const { matterLut } = cosmos;
   dwarfInks(matterLut);
-  n = sweep(lens, blockSwarm(places, order), true);
-  for (let h = 0; h < n; h += 1) {
-    const cell = hitCell[h];
-    if (hitForce[h] <= best[cell]) continue;
-    const i = hitWho[h];
+  const inkOfBlock = (i: number): number => {
     const plain = (places.kind[i] === 0 ? dwarfLut : matterLut)[places.ink[i]];
-    best[cell] = hitForce[h];
-    inks[cell] = places.light[i] === 255 ? plain : mix(floor, plain, places.light[i] / 255);
-  }
+    return places.light[i] === 255 ? plain : mix(floor, plain, places.light[i] / 255);
+  };
+  paintFound(sweep(lens, blockSwarm(places, order), true, 0, 1, quick), room, mixedOf(places, places.count, matterLut, floor), inkOfBlock, null, 1, floor);
 }
 
 /** For each cell: how far beyond the cut's face its one thing is (behind it above 0, before it under; Infinity: nothing), its luck, its ink, its strength (0 to 255), by how much let in it can first be seen, and that thing's own moment in the two seconds (0 to 255). */
 type Layer = { deep: Float32Array; first: Float32Array; ink: Uint32Array; luck: Uint8Array; much: Uint8Array; when: Uint8Array };
 const newLayer = (n: number): Layer => ({ deep: new Float32Array(n).fill(Infinity), first: new Float32Array(n).fill(Infinity), ink: new Uint32Array(n), luck: new Uint8Array(n), much: new Uint8Array(n), when: new Uint8Array(n) });
 /**
- * All that lies off the first cut, as a list: where each is across and down (cells, unmoved), how its distance draws it together (`p`), how far all that goes
- * till `to` (`mx`, `my`, `mp`), and the rest as in a layer; `rank`: which of two on a cell has it. The map can be slid, and near and far then go by different
- * ways: what stood behind another comes out. So it is all kept, and laid anew for each place (`layList`): that is quick, for nothing about any of them has to
- * be worked out again.
+ * All that lies off the first cut, as a list: where each is across and down (cells, unmoved), how its distance draws it together, how far all that goes till
+ * `to`, its `rank` (which of two on a cell has it: the one that can be seen by less let in), and the rest as in a layer. The map can be slid, and near and far
+ * then go by different ways: what stood behind another comes out. So it is all kept, and laid anew for each place: that is quick, for nothing about any of them
+ * has to be worked out again, and they stand in the order of their ranks (`from`: where each of the `RANKS` begins), so that what this depth can not show
+ * is not even looked at. Each is `WORDS` numbers side by side in `of` (`bits`: the same memory, as whole numbers).
  */
-type List = { count: number; f: number; to: number; x: Float32Array; y: Float32Array; p: Float32Array; mx: Float32Array; my: Float32Array; mp: Float32Array; rank: Float32Array; deep: Float32Array; ink: Uint32Array; luck: Uint8Array; much: Uint8Array; when: Uint8Array };
-const newList = (n: number): List => ({ count: 0, f: 0, to: 0, x: new Float32Array(n), y: new Float32Array(n), p: new Float32Array(n), mx: new Float32Array(n), my: new Float32Array(n), mp: new Float32Array(n), rank: new Float32Array(n), deep: new Float32Array(n), ink: new Uint32Array(n), luck: new Uint8Array(n), much: new Uint8Array(n), when: new Uint8Array(n) });
+type List = { count: number; f: number; to: number; of: Float32Array; bits: Uint32Array; from: Int32Array };
+const newList = (n: number): List => {
+  const of = new Float32Array(n * WORDS);
+  return { count: 0, f: 0, to: 0, of, bits: new Uint32Array(of.buffer), from: new Int32Array(RANKS + 1) };
+};
+/** X, Y, how it is drawn together, how far these three go, its rank, how deep; its ink, and its luck, strength and moment (a byte each). */
+const WORDS = 10;
+/** The ranks in bins: those seen from the start, by how near the cut they are, and then the rest by how much must be let in. */
+const RANKS = 5120;
+const NEAREST = SHEET.depth * 1e-4 * 1.01;
+const rankBin = (rank: number): number => (rank < NEAREST ? ((rank / NEAREST) * 1024) | 0 : Math.min(RANKS - 1, 1024 + (((rank - NEAREST) * 10240) | 0)));
 /** The cells going over from one sheet to the next: which, in the order of their moments (`from`: where each of the 256 moments begins), how many moments are done, and from when to when. */
 type Over = { on: boolean; cells: Int32Array; from: Int32Array; done: number; start: number; end: number };
 
@@ -467,10 +573,10 @@ export const onWay = (now: number, f: number, to: number): number => (to > f ? M
  * while that is the same (`laidOf`), and what they were mixed by (`dyes`). Of the first cut: `list` as last made, `next` in the making, `seat` where the cut
  * lay when it was laid, `wants`: the goal is still to be laid.
  */
-export type Sheet = { w: number; h: number; is: Layer; goal: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string; dyes: Dyes; over: Over; list: List; next: List; seat: Seat | null; wants: boolean; /** By how much let in the last of those laid can be seen. */ upTo: number };
+export type Sheet = { w: number; h: number; is: Layer; goal: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string; dyes: Dyes; over: Over; list: List; /** As found, and in order. */ found: List; next: List; seat: Seat | null; /** It was just laid, or set going over: enough for one picture. */ busy: boolean; /** Of colours that change little by little half the cells are done a picture: which half is next, and what the last was done for. */ half: number; halfOf: string; wants: boolean; /** ... and it is laid, but not yet set going. */ laidGoal: boolean; /** By how much let in the last of those laid can be seen. */ upTo: number };
 export const newSheet = (): Sheet => ({
-  w: 0, h: 0, is: newLayer(0), goal: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '', dyes: { lights: new Float32Array(2 * DEPTHS + 1), open: 0, floor: 0, strips: false },
-  over: { on: false, cells: new Int32Array(0), from: new Int32Array(257), done: 0, start: 0, end: 0 }, list: newList(0), next: newList(0), seat: null, wants: false, upTo: 0,
+  w: 0, h: 0, is: newLayer(0), goal: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '', dyes: { lights: new Float32Array(2 * DEPTHS + 1), thicker: 0, open: 0, floor: 0, strips: false },
+  over: { on: false, cells: new Int32Array(0), from: new Int32Array(257), done: 0, start: 0, end: 0 }, list: newList(0), found: newList(0), next: newList(0), seat: null, laidGoal: false, busy: false, half: 0, halfOf: '', wants: false, upTo: 0,
 });
 
 /** From `now` on the sheet goes over to its goal, cell by cell, in `span`. */
@@ -544,7 +650,8 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
   if (whole || !sheet.ready) sheet.over.on = sheet.wants = false;
   if (whole) sheet.part = 0;
   // (Made, and waiting for the last one to have gone over.)
-  if (sheet.part === SHEET.parts) return !sheet.over.on && !sheet.wants && takeNext(sheet, things, now, false, first);
+  const parts = first ? SHEET.parts + SHEET.sorts : SHEET.parts;
+  if (sheet.part === parts) return !sheet.over.on && !sheet.wants && takeNext(sheet, things, now, false, first);
   reaches(ROOM.light);
   const ground = env.ground ?? 0;
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
@@ -564,7 +671,8 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
   const dwarfs = first ? null : dwarfsOf(cosmos.cycle);
   if (sheet.part === 0 && first) emptyList(sheet, block.count + (grains?.count ?? 0), things);
   do {
-    if (lens === null) {
+    if (lens === null && sheet.part >= SHEET.parts) sortList(sheet, sheet.part - SHEET.parts);
+    else if (lens === null) {
       growList(sheet, block, 0, chart.cells, inkOfBlock, () => 255, whenOfBlock);
       // (A grain keeps a cell from a galaxy that comes much later.)
       if (dust !== null && grains !== null) growList(sheet, grains, SHEET.mist, chart.cells, (i) => dyes[dust.tint[i] & 7], (i) => muchOfDust(dust.tint[i]), whenOfDust);
@@ -579,8 +687,8 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
       if (dust !== null && grains !== null) settle(sweep(lens, grains, false, sheet.part, SHEET.parts), sheet.mist, dust.order.luck, (i) => dyes[dust.tint[i] & 7], (i) => muchOfDust(dust.tint[i]), whenOfDust);
     }
     sheet.part += 1;
-  } while (whole && sheet.part < SHEET.parts);
-  if (sheet.part < SHEET.parts) return false;
+  } while (whole && sheet.part < parts);
+  if (sheet.part < parts) return false;
   if (!first) {
     // The two laid together: a cell is one thing's for good, whatever is let in.
     const { stars, mist } = sheet;
@@ -599,7 +707,7 @@ export function growSheet(sheet: Sheet, things: Things, look: Look, chart: Chart
 /** The sheet just made is what is shown, at once, or what it goes over to. */
 function takeNext(sheet: Sheet, things: Things, now: number, atOnce: boolean, first: boolean): boolean {
   sheet.part = 0;
-  if (first) Object.assign(sheet, { list: sheet.next, next: sheet.list, ready: true }, atOnce ? { seat: null } : { wants: true });
+  if (first) Object.assign(sheet, { list: sheet.next, next: sheet.list, ready: true }, atOnce ? { seat: null } : { wants: true, laidGoal: false });
   else if (atOnce) Object.assign(sheet, { is: sheet.stars, stars: sheet.is, ready: true, laidOf: '' });
   else {
     Object.assign(sheet, { goal: sheet.stars, stars: sheet.goal });
@@ -609,66 +717,129 @@ function takeNext(sheet: Sheet, things: Things, now: number, atOnce: boolean, fi
 }
 
 function emptyList(sheet: Sheet, most: number, { f, to }: Things): void {
-  if (sheet.next.x.length < most) sheet.next = newList(Math.ceil(most * 1.1));
-  Object.assign(sheet.next, { count: 0, f, to });
+  if (sheet.found.of.length < most * WORDS) Object.assign(sheet, { found: newList(Math.ceil(most * 1.1)) });
+  if (sheet.next.of.length < sheet.found.of.length) sheet.next = newList(sheet.found.of.length / WORDS);
+  Object.assign(sheet.found, { count: 0, f, to });
+  sheet.found.from.fill(0);
 }
 /** A part of the next list. */
-function growList(sheet: Sheet, { count, x, y, z, full, reach, luck, moves }: Swarm, behindStars: number, cells: number, inkOfOne: (i: number) => number, muchOfOne: (i: number) => number, whenOfOne: (i: number) => number): void {
-  const { next } = sheet;
+function growList({ found, part }: Sheet, { count, x, y, z, full, reach, luck, moves }: Swarm, behindStars: number, cells: number, inkOfOne: (i: number) => number, muchOfOne: (i: number) => number, whenOfOne: (i: number) => number): void {
   const { x: mx, y: my, z: mz } = moves ?? noMoves(count);
-  for (let i = Math.floor((count * sheet.part) / SHEET.parts); i < Math.floor((count * (sheet.part + 1)) / SHEET.parts); i += 1) {
+  const { of, bits, from } = found;
+  for (let i = Math.floor((count * part) / SHEET.parts); i < Math.floor((count * (part + 1)) / SHEET.parts); i += 1) {
     const w = near(z[i], D);
     const off = w < 0 ? -w : w;
     // (What is on the cut the map has.)
-    if (off < reach[i] || off > SHEET.depth || next.count >= next.x.length) continue;
+    if (off < reach[i] || off > SHEET.depth || (found.count + 1) * WORDS > of.length) continue;
     const d = w > 0 ? off - full[i] : full[i] - off;
     const q = luck[i];
     if (!everSeen(d, q)) continue;
-    const at = next.count;
-    next.count += 1;
-    next.x[at] = x[i] * cells;
-    next.y[at] = y[i] * cells;
-    next.p[at] = 1 / (1 + d / ROOM.eye);
-    next.mx[at] = mx[i] * cells;
-    next.my[at] = my[i] * cells;
-    next.mp[at] = 1 / (1 + (d + mz[i]) / ROOM.eye) - next.p[at];
-    next.rank[at] = Math.max(0, d > 0 ? d - backTo[q] : -d - foreTo[q]) + behindStars + Math.abs(d) * 1e-4;
-    next.deep[at] = d;
-    next.ink[at] = inkOfOne(i);
-    next.luck[at] = q;
-    next.much[at] = muchOfOne(i);
-    next.when[at] = whenOfOne(i);
+    const at = found.count * WORDS;
+    found.count += 1;
+    const p = 1 / (1 + d / ROOM.eye);
+    const rank = Math.fround(Math.max(0, d > 0 ? d - backTo[q] : -d - foreTo[q]) + behindStars + Math.abs(d) * 1e-4);
+    of[at] = x[i] * cells;
+    of[at + 1] = y[i] * cells;
+    of[at + 2] = p;
+    of[at + 3] = mx[i] * cells;
+    of[at + 4] = my[i] * cells;
+    of[at + 5] = 1 / (1 + (d + mz[i]) / ROOM.eye) - p;
+    of[at + 6] = rank;
+    of[at + 7] = d;
+    bits[at + 8] = inkOfOne(i);
+    bits[at + 9] = q | (muchOfOne(i) << 8) | (whenOfOne(i) << 16);
+    from[rankBin(rank) + 1] += 1;
+  }
+}
+/** What was found put in the order of the ranks, a part of it. */
+function sortList({ found, next }: Sheet, part: number): void {
+  if (part === 0) {
+    Object.assign(next, { count: found.count, f: found.f, to: found.to });
+    for (let k = 0; k < RANKS; k += 1) found.from[k + 1] += found.from[k];
+    next.from.set(found.from);
+  }
+  // (`found.from` runs on as they are put; `next.from` stays.)
+  const { bits, of, from } = found;
+  const { bits: out } = next;
+  for (let i = Math.floor((found.count * part) / SHEET.sorts); i < Math.floor((found.count * (part + 1)) / SHEET.sorts); i += 1) {
+    const at = i * WORDS;
+    const bin = rankBin(of[at + 6]);
+    const to = from[bin] * WORDS;
+    from[bin] += 1;
+    for (let k = 0; k < WORDS; k += 1) out[to + k] = bits[at + k];
   }
 }
 
-/** The list laid on the cells of `layer`, for where the first cut lies now, each thing `on` so far on its way. It goes round: whatever leaves at a side comes in at the other, as near or as far as it is. `upTo`: only what can be seen by so much let in: while the map is being slid, no more is wanted. */
-function layList({ list, w, h }: Sheet, { deep, first, ink, luck, much, when }: Layer, seat: Seat, { x0, y0, bw, bh }: Chart, upTo: number, on: number): void {
+/** The list laid on the cells of `layer`, for where the first cut lies now, each thing `on` so far on its way. It goes round: whatever leaves at a side comes in at the other, as near or as far as it is. */
+function layList({ list, w, h }: Sheet, { deep, first, ink, luck, much, when }: Layer, seat: Seat, { x0, y0, bw, bh }: Chart, on: number): void {
   first.fill(Infinity);
   deep.fill(Infinity);
   const [cx, cy] = [bw / 2 + x0, bh / 2 + y0];
   const [ax, ay] = [seat.ox + bw / 2, seat.oy + bh / 2];
-  const { x, y, p: ps, mx, my, mp } = list;
-  for (let i = 0; i < list.count; i += 1) {
-    const rank = list.rank[i];
-    if (rank > upTo) continue;
-    const p = ps[i] + on * mp[i];
+  const { of, bits } = list;
+  for (let i = 0; i < list.count * WORDS; i += WORDS) {
+    const rank = of[i + 6];
+    const p = of[i + 2] + on * of[i + 5];
     const wide = seat.ws * p;
     const tall = seat.hs * p;
-    let fy = (y[i] + on * my[i] - ay) * p + cy;
+    let fy = (of[i + 1] + on * of[i + 4] - ay) * p + cy;
     fy -= Math.floor(fy / tall) * tall;
-    let from = (x[i] + on * mx[i] - ax) * p + cx;
+    let from = (of[i] + on * of[i + 3] - ax) * p + cx;
     from -= Math.floor(from / wide) * wide;
     for (; fy < h; fy += tall) {
       const row = (fy | 0) * w;
       for (let fx = from; fx < w; fx += wide) {
         const at = row + (fx | 0);
         if (rank >= first[at]) continue;
+        const rest = bits[i + 9];
         first[at] = rank;
-        deep[at] = list.deep[i];
-        ink[at] = list.ink[i];
-        luck[at] = list.luck[i];
-        much[at] = list.much[i];
-        when[at] = list.when[i];
+        deep[at] = of[i + 7];
+        ink[at] = bits[i + 8];
+        luck[at] = rest & 255;
+        much[at] = (rest >>> 8) & 255;
+        when[at] = (rest >>> 16) & 255;
+      }
+    }
+  }
+}
+/** The same straight onto the picture, where the map has nothing, and only what can be seen by `upTo` let in: while the map is slid it is another picture each time, and nothing of it is kept.
+ * They stand in the order in which they come up, so of two on a cell the first has it. Two things are not asked while it slides, for the sake of its speed, and are right again when the hand
+ * rests (some four cells in a thousand): which comes first of two that come up as good as together; and whether a galaxy not yet seen keeps a grain of dust from its cell. */
+function slideList({ list, w, h, dyes: { lights, open, floor } }: Sheet, pixels: Uint32Array, seat: Seat, { x0, y0, bw, bh }: Chart, upTo: number, on: number): void {
+  const [cx, cy] = [bw / 2 + x0, bh / 2 + y0];
+  const [ax, ay] = [seat.ox + bw / 2, seat.oy + bh / 2];
+  const { ws, hs } = seat;
+  const { of, bits } = list;
+  const [r, g, b] = [floor & 255, (floor >>> 8) & 255, (floor >>> 16) & 255];
+  const lucks = 256 * SPARE;
+  const end = list.from[rankBin(upTo) + 1] * WORDS;
+  for (let i = 0; i < end; i += WORDS) {
+    if (of[i + 6] > upTo) continue;
+    const rest = bits[i + 9];
+    const light = lights[(of[i + 7] * byDepth + DEPTHS + 0.5) | 0];
+    // (Not seen yet at this depth.)
+    if (light <= LEAST || (light < 1 && (rest & 255) >= light * lucks)) continue;
+    const p = of[i + 2] + on * of[i + 5];
+    const wide = ws * p;
+    const tall = hs * p;
+    let fy = (of[i + 1] + on * of[i + 4] - ay) * p + cy;
+    fy -= Math.floor(fy / tall) * tall;
+    let from = (of[i] + on * of[i + 3] - ax) * p + cx;
+    from -= Math.floor(from / wide) * wide;
+    let colour = 0;
+    for (; fy < h; fy += tall) {
+      const row = (fy | 0) * w;
+      for (let fx = from; fx < w; fx += wide) {
+        const at = row + (fx | 0);
+        // (The map's own, or something that comes before it.)
+        if (pixels[at] !== 0) continue;
+        if (colour === 0) {
+          const much = (rest >>> 8) & 255;
+          const v = bits[i + 8];
+          const part = much === 255 ? light : light * open * (much / 255);
+          colour = (0xff000000 | ((b + (((v >>> 16) & 255) - b) * part + 0.5) << 16) | ((g + (((v >>> 8) & 255) - g) * part + 0.5) << 8) | (r + ((v & 255) - r) * part + 0.5)) >>> 0;
+        }
+        pixels[at] = colour;
       }
     }
   }
@@ -686,7 +857,7 @@ function lightAt(d: number, thicker: number, open: number): number {
   return Math.max(on * rests, Math.min(rests, lit));
 }
 /** What a sheet's colours are mixed by: `lightAt` for every depth it has, how far the room is open, the ground, and whether there are strips beside the chart. */
-type Dyes = { lights: Float32Array; open: number; floor: number; strips: boolean };
+type Dyes = { lights: Float32Array; thicker: number; open: number; floor: number; strips: boolean };
 const DEPTHS = 2048;
 
 /** Past the chart's edges the block goes on, in place of the chart going round: that is taken away first. */
@@ -702,11 +873,15 @@ export function clearStrips({ x0, y0, bw, bh }: Chart, pixels: Uint32Array, { w,
   }
 }
 
-/** The sheet's colours with so much let in. */
-function dyeSheet({ is, laid, dyes }: Sheet, thicker: number, open: number, ground: number, strips: boolean): void {
-  Object.assign(dyes, { open, floor: ground === 0 ? pixel(0, 0, 0) : ground, strips });
+/** What the sheet's colours are mixed by with so much let in. */
+function setDyes({ dyes }: Sheet, thicker: number, open: number, ground: number, strips: boolean): void {
+  Object.assign(dyes, { thicker, open, floor: ground === 0 ? pixel(0, 0, 0) : ground, strips });
   for (let k = -DEPTHS; k <= DEPTHS; k += 1) dyes.lights[k + DEPTHS] = lightAt((k / DEPTHS) * SHEET.depth, thicker, open);
-  for (let i = 0; i < laid.length; i += 1) laid[i] = is.deep[i] === Infinity ? 0 : dyeCell(is, i, dyes);
+}
+/** The sheet's colours: all, or every second one from `from` on. */
+function dyeSheet({ is, laid, dyes }: Sheet, from = 0, by = 1): void {
+  const { deep } = is;
+  for (let i = from; i < laid.length; i += by) laid[i] = deep[i] === Infinity ? 0 : dyeCell(is, i, dyes);
 }
 const byDepth = DEPTHS / SHEET.depth;
 function dyeCell({ deep, ink, luck, much }: Layer, i: number, { lights, open, floor, strips }: Dyes): number {
@@ -812,32 +987,45 @@ const lightOf = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255
 /** The sheet laid under the map, with so much let in: only where there is nothing. `strips`: past the chart's edges what lies on the cut itself is the sheet's as well. `seat`: where the cut lies now. */
 export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number, pixels: Uint32Array, env: EngineEnv, chart: Chart, strips: boolean, now: number): void {
   if (!sheet.ready || sheet.w !== env.w || sheet.h !== env.h) return;
+  const ground = env.ground ?? 0;
+  const of = `${thicker} ${open} ${ground} ${strips}`;
+  sheet.busy = false;
   // (Of the first cut, slid since or made anew: laid for where it is now. Less than a hundredth of a cell is the sums' own rounding.)
-  // (One of those that come later can still keep a grain of dust from its cell: `SHEET.mist`, twice for the grains' own.)
-  const upTo = thicker + 2 * SHEET.mist;
   if (!strips) {
     const moved = sheet.seat !== null && (Math.abs(sheet.seat.ox - seat.ox) > 0.01 || Math.abs(sheet.seat.oy - seat.oy) > 0.01);
     const { list, is } = sheet;
     const on = onWay(now, list.f, list.to);
-    if (moved || sheet.seat === null || sheet.upTo !== Infinity) {
+    if (moved) {
       // (Slid: each is laid where it is at this moment. Once the hand rests, all of them, and the goal in the next picture.)
-      const most = moved ? upTo : Infinity;
-      layList(sheet, is, seat, chart, most, on);
-      Object.assign(sheet, { seat, laidOf: '', upTo: most, wants: !moved });
+      Object.assign(sheet, { seat, laidOf: '', upTo: 0, wants: false });
+      sheet.over.on = false;
+      // (Nothing is let in.)
+      if (thicker <= 0 && open <= 0) return;
+      if (sheet.halfOf !== of) setDyes(sheet, thicker, open, ground, strips);
+      sheet.halfOf = of;
+      // (A grain of dust is seen by `SHEET.mist` less than its rank says, and whatever comes before it can keep it from its cell; the edge of what is let in is soft.)
+      return slideList(sheet, pixels, seat, chart, thicker + SHEET.mist + EDGE * HALF_CUT, on);
+    }
+    if (sheet.seat === null || sheet.upTo !== Infinity) {
+      layList(sheet, is, seat, chart, on);
+      Object.assign(sheet, { seat, laidOf: '', upTo: Infinity, wants: true, laidGoal: false, busy: true });
       sheet.over.on = false;
     } else if (sheet.wants && !sheet.over.on) {
-      layList(sheet, sheet.goal, seat, chart, Infinity, Math.max(1, on));
-      goOver(sheet, now, list.to - list.f);
-      sheet.wants = false;
+      // (In one picture the goal is laid, in the next it is set going.)
+      if (sheet.laidGoal) goOver(sheet, now, list.to - list.f);
+      else layList(sheet, sheet.goal, seat, chart, Math.max(1, on));
+      Object.assign(sheet, { wants: !sheet.laidGoal, laidGoal: !sheet.laidGoal, busy: true });
     }
   }
   goOn(sheet, now);
-  const { laid } = sheet;
-  const ground = env.ground ?? 0;
-  const of = `${thicker} ${open} ${ground} ${strips}`;
+  const { laid, dyes } = sheet;
   if (of !== sheet.laidOf) {
-    sheet.laidOf = of;
-    dyeSheet(sheet, thicker, open, ground, strips);
+    // (Depth that comes little by little: half the cells in one picture, the others in the next.)
+    const little = thicker > 0 && sheet.laidOf !== '' && Math.abs(thicker - dyes.thicker) < 0.06 * HALF_CUT && dyes.strips === strips && dyes.floor === (ground === 0 ? pixel(0, 0, 0) : ground);
+    if (!little || sheet.halfOf !== of) setDyes(sheet, thicker, open, ground, strips);
+    if (little) dyeSheet(sheet, sheet.half, 2);
+    else dyeSheet(sheet);
+    Object.assign(sheet, { laidOf: !little || sheet.halfOf === of ? of : 'half', half: 1 - sheet.half, halfOf: of });
   }
   for (let i = 0; i < laid.length; i += 1) if (pixels[i] === 0) pixels[i] = laid[i];
 }
@@ -849,29 +1037,22 @@ export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number
 export function layRoom(room: Room, look: Look, chart: Chart, pixels: Uint32Array, palette: Palette, env: EngineEnv, part: number, under = false): void {
   const { w, h } = env;
   const { x0, y0, bw, bh } = chart;
-  const { best, ink: inks } = room;
+  const { ink: inks } = room;
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const line = dye(palette, 'moon-ink');
-  const [r, g, b] = [floor & 255, (floor >>> 8) & 255, (floor >>> 16) & 255];
+  // (All of the room: it is laid as it is, and only the line it turns about is drawn on it.)
+  const all = part >= 1 && !under;
+  if (all) pixels.set(inks);
   for (let y = 0, i = 0; y < h; y += 1) {
-    // (All of the room, and no line on it: nothing to ask of each cell.)
-    if (part >= 1 && !under && y - y0 !== look.pivot) {
-      for (const end = i + w; i < end; i += 1) {
-        const force = best[i];
-        if (force === 0) pixels[i] = 0;
-        else {
-          const v = inks[i];
-          pixels[i] = force >= 1 ? v : (0xff000000 | ((b + (((v >>> 16) & 255) - b) * force + 0.5) << 16) | ((g + (((v >>> 8) & 255) - g) * force + 0.5) << 8) | (r + ((v & 255) - r) * force + 0.5)) >>> 0;
-        }
-      }
+    if (all && y - y0 !== look.pivot) {
+      i += w;
       continue;
     }
     const beside = y < y0 || y >= y0 + bh;
     const pivot = y - y0 === look.pivot;
     for (let x = 0; x < w; x += 1, i += 1) {
       if (under && pixels[i] !== 0 && !beside && x >= x0 && x < x0 + bw) continue;
-      const force = best[i];
-      let colour = force === 0 ? 0 : force >= 1 ? inks[i] : mix(floor, inks[i], force);
+      let colour = inks[i];
       if (pivot && x % 6 < 2) colour = mix(colour === 0 ? floor : colour, line, 0.5 * look.line);
       if (part >= 1) pixels[i] = colour;
       else if (colour !== pixels[i]) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], colour === 0 ? floor : colour, part);

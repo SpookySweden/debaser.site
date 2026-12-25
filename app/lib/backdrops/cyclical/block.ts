@@ -624,8 +624,8 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
     laySheet(b.sheet, seat, halfOf(b.cuts) - HALF_CUT, openWith((turn.a * 180) / Math.PI, b.cuts, turn.z), pixels, env, chart, !first, f);
     return;
   }
-  // (How much the picture bears: read when the sheet is new, and wholly laid.)
-  if (b.unread && sheetLaid(b.sheet, first)) {
+  // (How much the picture bears: read when the sheet is new, and wholly laid; not in a picture that has had enough to do.)
+  if (b.unread && !b.sheet.busy && sheetLaid(b.sheet, first)) {
     b.bears = depthOf(b.sheet, pixels, env, most);
     b.unread = false;
   }

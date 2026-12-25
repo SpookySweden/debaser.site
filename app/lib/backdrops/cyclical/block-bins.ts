@@ -33,6 +33,29 @@ export function orderOf(count: number, y: Float32Array, z: Float32Array, luckAt:
   return { which, order: { from, luck } };
 }
 
+/**
+ * All the turning room asks of a thing, side by side (`PACK` numbers each): where it is, how far it goes till the next answer, how far from a cut it is still at
+ * full light and shows at all, and its luck. A box is looked into in one go so, and not in nine lists at once.
+ */
+export const PACK = 9;
+export function packed(count: number, x: ArrayLike<number>, y: ArrayLike<number>, z: ArrayLike<number>, moves: { x: ArrayLike<number>; y: ArrayLike<number>; z: ArrayLike<number> } | null, full: (i: number) => number, reach: (i: number) => number, luck: Uint8Array): Float32Array {
+  const out = new Float32Array(count * PACK);
+  for (let i = 0, at = 0; i < count; i += 1, at += PACK) {
+    out[at] = x[i];
+    out[at + 1] = y[i];
+    out[at + 2] = z[i];
+    if (moves !== null) {
+      out[at + 3] = moves.x[i];
+      out[at + 4] = moves.y[i];
+      out[at + 5] = moves.z[i];
+    }
+    out[at + 6] = full(i);
+    out[at + 7] = reach(i);
+    out[at + 8] = luck[i];
+  }
+  return out;
+}
+
 /** A list put in that order. */
 export function inOrder<T extends Float32Array | Uint8Array | Int32Array>(list: T, which: Int32Array): T {
   const out = new (list.constructor as new (length: number) => T)(which.length);
