@@ -121,18 +121,26 @@ void main() {
   oC = vec4(float(ink) / 255.0, packedBroad(g), clamp(0.5 + (sea ? 1.0 : -1.0) * (min(coast, 4.0) - 0.5) * 0.125, 0.0, 1.0));
 }`;
 
+/** What the line's own drawing calls each of the map's inks (its kinds' numbers, look.ink): the last stretch above the handover each kind goes evenly to it. The line paints no deep sea and hardly any shallows. */
+const LINE_OF: Record<Name, number> = { NEEDLE: 5, BROAD: 4, GRASS: 0, MARSH: 3, MOSS: 2, STRAW: 1, CRUST: 6, SAND: 9, SOIL: 7, ROCK: 8, SNOW: 10, ICE: 11, FRESH: 13, SHALLOWS: 15, SEA: 15, DEEP: 15 };
+/** By how much each of the twenty is multiplied to be the line's ink. */
+export const toLine = (paper: readonly number[], ink: ArrayLike<number>): number[] => PAPER.flatMap((n, k) => [0, 1, 2].map((c) => { if (n === '') return 1; const own = paper[(PAPER.length + k) * 3 + c], to = ink[LINE_OF[n] * 3 + c]; return (n === 'SHALLOWS' ? to + (ink[14 * 3 + c] - to) * 0.08 : to) / Math.max(0.01, own); }));
+/** Metres a cell from which on, and at which wholly, a map's inks are the line's. */
+const TURNS = [1700, 800] as const;
 /** One over what comes through a world's air straight down, from its `airForCard` numbers. */
 export const through = (air: { uAirClean: readonly number[]; uAirLow: readonly number[]; uAirBend: readonly number[] }): [number, number, number] => [0, 1, 2].map((c) => (air.uAirBend[1] < 0.5 ? 1 : Math.exp(air.uAirClean[c] * air.uAirClean[3] + air.uAirLow[c] * air.uAirLow[3]))) as [number, number, number];
+/** So many times sooner than the line's a finer square's own sheet leads. */
+const SOONER = 2.5;
 /** THE LOOK. `head`: the card's language, `patches`: words.ts' own patches fixed to the ground, `skin`: texels along a skin. */
 export const paperF = (head: string, patches: string, skin: number): string => `${head}${SLOPE}
-in vec3 vUV; in vec3 vWas; in vec3 vR; in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; in vec2 vLie; uniform sampler2DArray uSheet, uWays; uniform highp sampler2DArray uBroad; uniform vec3 uInks[${PAPER.length * 6}]; uniform vec3 uPale; uniform float uTall, uCell; uniform vec3 uThrough; /* one over what comes through the air straight down */ uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare;
+in vec3 vUV; in vec3 vWas; in vec3 vR; in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; in vec2 vLie; uniform sampler2DArray uSheet, uWays; uniform highp sampler2DArray uBroad; uniform vec3 uInks[${PAPER.length * 6}]; uniform vec3 uPale; uniform vec3 uTurn[${PAPER.length}]; uniform float uTall, uCell; uniform vec3 uThrough; /* one over what comes through the air straight down */ uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare;
 ${patches}
 /* An ink so many times darker as the eye counts it. */
 vec3 darker(vec3 c, float k) { float y = dot(pow(c, vec3(2.2)), vec3(0.2126, 0.7152, 0.0722)); return c * pow(max(0.02, ((y + 0.05) / k - 0.05) / max(y, 1e-3)), 1.0 / 2.2); }
 /* How far the place that is asked is moved: patches from a cell's size up to a sample's, each moving it by less than its own size, so a border bends and never breaks. px: samples to a cell; own: how far its own sheet has come (the parent's samples are four times as wide). */
 vec2 torn(vec2 local, float px, float own) {
   float want = log2(max(px, 1e-3) * 1.8), first = ceil(want), come = first - want, wide = mix(4.0, 1.0, own); vec2 sum = vec2(0);
-  for (int o = 0; o < 3; o += 1) { int j = clamp(int(first) + o, -9, 7), n = 2 * vSquare.z - j; float size = exp2(float(j)), k = (o == 0 ? come : 1.0) * (1.0 - smoothstep(1.2, 2.6, size / wide)); if (k > 0.0) sum += k * size * (vec2(patches(local, j, n, vec2(0)), patches(local, j, n, vec2(9.0, 5.0))) - 0.5); }
+  for (int o = 0; o < 3; o += 1) { int j = clamp(int(first) + o, -9, 7), n = 2 * vSquare.z - j; float size = exp2(float(j)), k = (o == 0 ? come : 1.0) * (1.0 - smoothstep(1.2, 2.6, size / wide)); if (k > 0.0) sum += k * size * (patches(local, j, n, vec2(0)) - 0.5); }
   return sum * 1.0; }
 /* Four samples round a place: their inks and their weights; the slope and the coast evenly between them. */
 void ask(vec3 at, vec2 move, float much, out vec4 inks, out vec4 w, inout vec3 lie, float wide) {
@@ -149,13 +157,14 @@ float leader(vec4 a, vec4 b, vec4 wa, vec4 wb, bool sea) {
   return one; }
 ${countryWords(NUMBER, PAPER.length, skin, REACH, ROOT, `${RIVERS.from}.0`)}
 void main() {
+  float own_ = min(1.0, vHow.x * ${SOONER.toFixed(1)}); /* (its own sheet leads sooner than in the line's drawing: inks are never mixed, so nothing shows of it but a truer coast) */
   uvec4 place = texelFetch(uPlaces, ivec2(int(vUV.z + 0.5), 0), 0); vSquare = ivec3(place.xyz);
   /* How many samples a cell covers, by how far off and how flat it is seen: no card's own differences here, for they jump from face to face, and two faces that meet in a cell would name two inks. */
-  float metres = length(vR) * uCell, flat_ = 1.0 / clamp(abs(vDown), 0.12, 1.0), stepIs = ${(2 * RADIUS / CORE).toFixed(1)} * exp2(-2.0 * float(vSquare.z)), px = metres / stepIs * sqrt(0.5 + 0.5 * flat_ * flat_); vec2 move = torn(vUV.xy * ${skin}.0 - 1.5, px, vHow.x);
-  vec4 a = vec4(0), b = vec4(0), wa = vec4(0), wb = vec4(0); vec3 lie = vec3(0); if (vHow.x > 0.0) ask(vUV, move, vHow.x, a, wa, lie, 1.0); if (vHow.x < 1.0) { ask(vWas, move * 0.25, 1.0 - vHow.x, b, wb, lie, 4.0); if (vHow.x <= 0.0) { a = b; wa = wb; wb = vec4(0); } }
+  float metres = length(vR) * uCell, flat_ = 1.0 / clamp(abs(vDown), 0.12, 1.0), stepIs = ${(2 * RADIUS / CORE).toFixed(1)} * exp2(-2.0 * float(vSquare.z)), px = metres / stepIs * sqrt(0.5 + 0.5 * flat_ * flat_); vec2 move = torn(vUV.xy * ${skin}.0 - 1.5, px, own_);
+  vec4 a = vec4(0), b = vec4(0), wa = vec4(0), wb = vec4(0); vec3 lie = vec3(0); if (own_ > 0.0) ask(vUV, move, own_, a, wa, lie, 1.0); if (own_ < 1.0) { ask(vWas, move * 0.25, 1.0 - own_, b, wb, lie, 4.0); if (own_ <= 0.0) { a = b; wa = wb; wb = vec4(0); } }
   bool sea = lie.z > 0.0; float ink = leader(a, b, wa, wb, sea);
-  if (sea && lie.z < min(2.7 * px, 2.8 * mix(4.0, 1.0, vHow.x))) ink = ${NUMBER.SHALLOWS}.0;
-  if (metres < ${COUNTRY.from}.0) { oC = vec4(countryLook(ink, sea, lie, metres, px, stepIs, move), 1); return; } /* (THE COUNTRY: paper-country.ts) */
+  if (sea && lie.z < min(2.7 * px, 2.8 * mix(4.0, 1.0, own_))) ink = ${NUMBER.SHALLOWS}.0;
+  if (metres < ${COUNTRY.from}.0) { oC = vec4(countryLook(ink, sea, lie, metres, px, stepIs, move, own_), 1); return; } /* (THE COUNTRY: paper-country.ts) */
   /* THREE LIGHTS, told as if the sun stood no higher than 40 degrees; the land counted steeper than it is drawn. */
   int light = 1; if (vSun.z > 0.01 && !sea) { float T = uTall * mix(${STEEP[0][1].toFixed(1)}, ${STEEP[1][1].toFixed(1)}, clamp(log2(metres / ${STEEP[0][0]}.0) / ${Math.log2(STEEP[1][0] / STEEP[0][0]).toFixed(4)}, 0.0, 1.0)), m = min(vSun.z, 0.64), level = sqrt(1.0 - m * m); vec2 g = lie.xy * T; float l = (m - dot(g, normalize(vSun.xy + 1e-5)) * level) / sqrt(1.0 + dot(g, g)) / m; light = l > ${LIGHTS.lit} ? 2 : l < ${LIGHTS.dark} ? 0 : 1; }
   int one = light * ${PAPER.length} + int(ink); vec3 a_ = uInks[one];
@@ -168,13 +177,14 @@ void main() {
   if (map > 0.0 && sea && ink == ${NUMBER.SHALLOWS}.0 && lie.z >= 2.0 * px && lie.z < 3.0 * px) a_ = mix(a_, uPale, map);
   /* RIVERS: the way to the nearest, its own and the parent's; as wide as its land says, in cells of the picture. */
   if (!sea) { vec4 q = textureLod(uWays, vUV, 0.0), r = vec4(0); vec2 v = (q.xy - 0.5) * ${2 * REACH}.0; float far = q.a * ${REACH}.0, root = q.b; bool own = q.a < 0.97;
-    if (vHow.x < 1.0) { r = textureLod(uWays, vWas, 0.0); if (r.a < 0.97) { vec2 u = (r.xy - 0.5) * ${2 * REACH * 4}.0; float t = own ? vHow.x : 0.0; v = mix(u, v, t); far = mix(r.a * ${REACH * 4}.0, far, t); root = mix(r.b, root, t); own = true; } }
+    if (own_ < 1.0) { r = textureLod(uWays, vWas, 0.0); if (r.a < 0.97) { vec2 u = (r.xy - 0.5) * ${2 * REACH * 4}.0; float t = own ? own_ : 0.0; v = mix(u, v, t); far = mix(r.a * ${REACH * 4}.0, far, t); root = mix(r.b, root, t); own = true; } }
     root = exp2(${ROOT[0]}.0 + ${ROOT[1]}.0 * root) / metres; float all = length(v);
-    if (own && root >= ${RIVERS.from}.0 && far - all < 0.8 * mix(4.0, 1.0, vHow.x)) { float a = dot(v, ahead), b = dot(v, vec2(-ahead.y, ahead.x)), off = seen * all * all / max(1e-5, sqrt(b * b * seen * seen + a * a)) * stepIs / metres; if (off < 0.5 * min(${RIVERS.most}.0, ${RIVERS.wide} + ${RIVERS.more} * log2(root / ${RIVERS.from}.0))) a_ = mix(a_, uInks[${PAPER.length} + (ink == ${NUMBER.SNOW}.0 || ink == ${NUMBER.ICE}.0 ? ${NUMBER.ICE} : ${NUMBER.FRESH})], smoothstep(0.13, 0.4, abs(vDown))); } }
+    if (own && root >= ${RIVERS.from}.0 && far - all < 0.8 * mix(4.0, 1.0, own_)) { float a = dot(v, ahead), b = dot(v, vec2(-ahead.y, ahead.x)), off = seen * all * all / max(1e-5, sqrt(b * b * seen * seen + a * a)) * stepIs / metres; if (off < 0.5 * min(${RIVERS.most}.0, ${RIVERS.wide} + ${RIVERS.more} * log2(root / ${RIVERS.from}.0))) { ink = ink == ${NUMBER.SNOW}.0 || ink == ${NUMBER.ICE}.0 ? ${NUMBER.ICE}.0 : ${NUMBER.FRESH}.0; a_ = mix(a_, uInks[${PAPER.length} + int(ink)], smoothstep(0.13, 0.4, abs(vDown))); } } }
+  const float turn = 0.0; /* (THE COUNTRY goes on in the map's own inks: nothing goes over to the line's any more.) */
   /* The round shading toward night and the thin air, as the line has them; an ink is itself wherever the sun stands as high as at noon (34 degrees) or higher. */
-  vec3 c = a_ * (uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(0.6822, max(0.0, vSun.z) * 1.22) * smoothstep(-0.03, 0.06, vSun.z) * uSunInk);
+  vec3 c = a_ * (uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(mix(0.6822, 1.25, turn), max(0.0, vSun.z) * 1.22) * smoothstep(-0.03, 0.06, vSun.z) * uSunInk);
   /* (A map is looked at through no air: what lies straight under one is taken off everywhere, so the rim keeps its own; it comes back evenly before the line's own drawing takes over.) */
-  vec3 air = max(vec3(0), 1.0 - (1.0 - vVeil) * mix(vec3(1), uThrough, smoothstep(${Math.log2(PAPER_FROM).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))));
-  float across = 1.0 - vDown * vDown; air *= mix(1.0, smoothstep(0.75, 1.0, across), smoothstep(${Math.log2(PAPER_FROM).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))); oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), air), 1);
+  vec3 air = max(vec3(0), 1.0 - (1.0 - vVeil) * mix(vec3(1), uThrough, smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))));
+  float across = 1.0 - vDown * vDown; air *= mix(1.0, smoothstep(0.75, 1.0, across), smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))); oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), air), 1);
   /*LAST*/
 }`;
