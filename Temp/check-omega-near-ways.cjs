@@ -245,8 +245,11 @@ function one(c, planted) {
   if (c === '17') {
     const told = []; let bad = 0;
     for (const which of ['middle', 'old']) {
-      const T = stand(which, small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now');
+      let T = null;
       for (let ride = 0; ride < 6; ride += 1) {
+        // (Once out of its galaxy an engine stays out: a new one then.)
+        if (T === null || T.state.rung !== 'galaxy') T = stand(which, small);
+        const { g, who } = T, Sn = T.K.at('starfieldplus/sun-now');
         T.atSun(who.sun); T.point({ x: 150, y: 81 }); for (let n = 0; n < 60 && g.visit.zoom < Math.min(9000, T.St.zoomMost(g, g.visit, T.gv()) * 0.45); n += 1) { T.act('wheel-out'); T.go(4, 4); }
         g.visit.yaw += ride * 1.05; T.go(30, 30); T.point({ x: 60 + ride * 40, y: 40 + (ride % 3) * 40 });
         for (let n = 0, last = 0, same = 0; n < 80 && g.visit.planet < 0 && same < 4 && (g.visit.spot !== undefined || g.visit.zoom >= 1.2); n += 1) { T.act('wheel-in'); T.go(40, 40); if (T.state.rung !== 'galaxy') break; same = g.visit.zoom === last ? same + 1 : 0; last = g.visit.zoom; }
