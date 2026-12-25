@@ -1380,11 +1380,20 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
   }
 }
 
-/** The sheet over the picture: dust hides what is behind it, in dots; light shows on the empty sky and over what is fainter than it. */
-export function putSheet(picture: Uint32Array, sheet: Int32Array): void {
+/**
+ * The sheet over the picture: dust hides what is behind it, in dots; light shows on the empty sky and over what is fainter than it. `gone`: told, for a picture `w` wide, how many cells of each four by four
+ * hide (one over at the end of each row), for the even light laid behind the clouds after them (`system-dust.ts` layFaint).
+ */
+export function putSheet(picture: Uint32Array, sheet: Int32Array, gone: Uint8Array | null = null, w = 0): void {
+  const across = Math.ceil(w / 4) + 1;
+  if (gone !== null) gone.fill(0);
   for (let at = 0; at < sheet.length; at += 1) {
     const mine = sheet[at];
     if (mine === 0) continue;
+    if (gone !== null && (mine & VEIL) !== 0) {
+      const y = (at / w) | 0;
+      gone[(y >> 2) * across + ((at - y * w) >> 2)] += 1;
+    }
     const ink = mine & 0xffffff;
     const was = picture[at] & 0xffffff;
     if (was === 0) {

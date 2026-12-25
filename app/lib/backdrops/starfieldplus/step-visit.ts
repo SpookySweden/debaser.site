@@ -21,7 +21,7 @@ import {
 import { rideOrbit } from './storms';
 import { inGulf } from './long-roll';
 import { nearly } from './near-ways';
-import { flyToWorld, standOnWay, turnOnWay, wayTurns } from './world-way';
+import { byDay, flyToWorld, standOnWay, stayByDay, turnOnWay, wayTurns, waysHold } from './world-way';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, orbitAt, projectNear,
   rulerAt, stretched, turnToward, visitAt, visitTarget,
@@ -52,8 +52,11 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     // (OMEGA: held and not moved, nothing turns. Come to from over a sun the view may look steeper than a hand may tip it, and a mere press threw it 7 degrees.)
     if (dy !== 0 || !state.features.omega) visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
     letEyeGo(visit);
-  } else if (wayTurns(visit)) turnOnWay(state, visit, env.still === true);
-  else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
+  } else if (wayTurns(visit)) turnOnWay(state, visit, values, env.still === true);
+  else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) {
+    if (visit.planet >= 0 && byDay(state, visit)) stayByDay(state, visit);
+    else keepDay(state, visit, values);
+  }
   else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
     // (THE POSTS: out over a galaxy or on the way through its disc it stands: a map is read there, and the way out is the way in.)
@@ -269,7 +272,7 @@ function easeZoom(visit: Visit, still: boolean, out: number): void {
   const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;
   // (NEAR WAYS: a roll that carries farther sets off no faster than a short one: by its first pictures alone a sun close by was flung out of the view.)
   const long = nearly('long') && visit.heart === undefined && visit.spot === undefined && (visit.planet >= 0 ? visit.way !== undefined && visit.shown > 5 * (visit.first ?? 1) : inGulf(visit.shown));
-  const top = long ? CALM : MOST_ZOOM;
+  const top = (long ? CALM : MOST_ZOOM) * (visit.way === undefined ? 1 : waysHold(visit));
   const most = top + (ROLL_PACE - top) * out;
   visit.shown = Math.exp(now + Math.max(-most, Math.min(most, next - now)));
 }

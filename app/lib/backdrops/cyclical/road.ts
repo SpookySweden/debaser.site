@@ -21,7 +21,7 @@ import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type
  *
  * - A roll in picks, in order: a sun drawn within `ROAD.sun` cells of the pointer; near a spot already (`ROAD.near` units), the
  *   sun nearest the pointer, or nearest the spot; else the spot where the pointer's line meets the galaxy's disc. It is held
- *   while the pointer rests (`ROAD.hold`, `ROAD.moved`).
+ *   while the pointer rests (`ROAD.hold`, `ROAD.moved`; the near ways: however long it rests, `stillMeant`).
  * - Picking never moves the camera: what is picked takes the cell it is seen at (`Visit.off`, `Visit.twist`) and the distance it is at. No
  *   flight, so nothing plays by itself, and a roll made while one does stops it where it is.
  * - Going to a star with the galaxy's heart nearer than it, a roll goes as far as one at the heart does (`stepOf`): else the
@@ -610,6 +610,12 @@ function landInCloud(galaxy: StarState, visit: Visit, values: Values, spot: Vec,
   }
   return best < 0 ? land(galaxy, visit, values, spot, at) : follow(galaxy, visit, best, undefined, values);
 }
+/**
+ * NEAR WAYS: whether a pointer that has not moved since the last choice still means what it meant then, however long ago: a hand that stopped for a second to look had it all chosen anew, and as the sun followed need not stand under the
+ * pointer (`land` reaches 40 cells) it was carried off to the galaxy's middle. Not where that is gone, or has no light left: something else is meant then.
+ */
+const stillMeant = (galaxy: StarState, visit: Visit): boolean => nearly('way') && (visit.spot !== undefined || visit.heart !== undefined || !(gone(galaxy.sb, visit.system) || unseen(galaxy, visit.system)));
+
 /** Near the spot, what is followed becomes a sun: the one nearest the pointer, or nearest the spot. */
 function land(galaxy: StarState, visit: Visit, values: Values, spot: Vec, at: { x: number; y: number } | null): boolean {
   let near = at === null ? -1 : sunUnder(galaxy, values, at.x, at.y, ROAD.reach);
@@ -634,7 +640,7 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
   visit = onRoad(galaxy) ?? (hasRoad(galaxy) && goingToCloud(visit) && visit.planet < 0 ? visit : null);
   if (visit === null) return false;
   const held = visit.pick;
-  if (at !== null && held !== undefined && Math.hypot(at.x - held.x, at.y - held.y) <= ROAD.moved && (now - held.at <= ROAD.hold || goingToCloud(visit) || visit.low !== undefined)) held.at = now; // (THE POSTS: on the way down a hand that rests goes on to what it pointed at, however slowly it rolls.)
+  if (at !== null && held !== undefined && Math.hypot(at.x - held.x, at.y - held.y) <= ROAD.moved && (now - held.at <= ROAD.hold || goingToCloud(visit) || visit.low !== undefined || stillMeant(galaxy, visit))) held.at = now; // (THE POSTS: on the way down a hand that rests goes on to what it pointed at, however slowly it rolls.)
   else if (at !== null) {
     choose(galaxy, visit, values, at.x, at.y);
     visit.pick = { x: at.x, y: at.y, at: now };

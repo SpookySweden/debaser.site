@@ -512,6 +512,9 @@ const litThere = (c: Cloud): number => (c.stood.making.kind === 'dark' ? outOfTh
 const FAINTEST = 36;
 /** The sheet of the picture drawn last: dust stands at a cell where it has `VEIL` (nothing: no cloud was laid). */
 export const dustStands = (w: number, h: number): Int32Array | null => (held === null || held.bare || held.sheet.length !== w * h ? null : held.sheet);
+/** ...and how many cells of each four by four hide on it (`kept.ts` putSheet): the share even light loses there. Nothing: no cloud was in view, or the near ways are off. */
+export const dustShares = (w: number, h: number): Uint8Array | null => (shares.told && dustStands(w, h) !== null ? shares.gone : null);
+const shares = { told: false, gone: new Uint8Array(0) };
 /** How much of a cloud is there yet (`Stood.shown`). */
 const thereYet = (c: Cloud | undefined): number => Math.max(0, Math.min(1, c?.stood.shown ?? 1));
 /** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
@@ -818,7 +821,11 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   drawn = seen.length + (up > 0 ? 1 : 0);
   held.bare = how.gone === true;
   if (big) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
-  if (drawn > 0 && !held.bare) putSheet(pixels, sheet);
+  // (How much the dust hides is told for the band and the heart, which only the near ways have.)
+  const size = (Math.ceil(w / 4) + 1) * (Math.ceil(h / 4) + 1);
+  shares.told = drawn > 0 && !held.bare && NEAR_WAYS.on && NEAR_WAYS.band;
+  if (shares.told && shares.gone.length !== size) shares.gone = new Uint8Array(size);
+  if (drawn > 0 && !held.bare) putSheet(pixels, sheet, shares.told ? shares.gone : null, w);
   const about = round.shown?.a.open ?? null;
   if (MET.inside && about === null && warms < TIMES) for (const c of clouds.values()) if (c.air !== null) {
     warmed(c.air.air, (warms += 1), WHICH);

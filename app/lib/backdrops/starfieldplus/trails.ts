@@ -26,6 +26,12 @@ const HEAD = 0.9;
 const TAIL = 0.34;
 /** The one picked: a step brighter all along. */
 const PICKED = { head: 1, tail: 0.6 };
+/** A moon's: only once its world is a disc (none at the first of so many cells across that one's radius, all at the second), so long a piece of its round, and at the moon so bright: under the faintest of a world's own. (Whole, and as bright as a world's, they were a tangle of yellow loops over the picture.) */
+export const MOONS_WAY = { from: 2, whole: 9, reach: 0.3, light: 0.32 };
+/** How much of its moons' ways a world drawn `disc` cells in radius shows. */
+export const moonsWay = (disc: number): number => soft(MOONS_WAY.from, MOONS_WAY.whole, disc);
+/** The light of a moon's way `behind` it, as `trailLight`. */
+const moonLight = (behind: number): number => MOONS_WAY.light * Math.max(0, 1 - behind / MOONS_WAY.reach);
 /** Cells between two dots, at the world and a whole round behind it. */
 const GAP = { head: 2.1, tail: 3.6 };
 /** A world this many cells across its radius still has all of its trail; at the second none. */
@@ -144,7 +150,7 @@ function layAll(on: TrailOn, n: number, round: number): void {
     const step = Z[next] > NEAR_PLANE ? Math.sqrt((X[next] - X[d]) ** 2 + (Y[next] - Y[d]) ** 2) / many : Infinity;
     const gap = GAP.head + (GAP.tail - GAP.head) * B[d];
     const shown = clamp01((step * levelOf(NO[d]) - gap) / (0.3 * gap));
-    if (shown > 0) lay(on, d, on.light * shown * trailLight(B[d], on.picked));
+    if (shown > 0) lay(on, d, on.light * shown * (on.world === undefined ? trailLight(B[d], on.picked) : moonLight(B[d])));
   }
 }
 

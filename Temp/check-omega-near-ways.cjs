@@ -24,7 +24,14 @@ const CLAIMS = {
   14: ['down to a world and up again by the wheel it stays day: no more than 3 rolls of 100 by night, and time does not jump where the ground\'s camera takes over', [`${SP}step-ground.ts`, "return nearly('way') ? Math.max(", 'return false ? Math.max(', "nearly('way') ? KEEP_CALM", 'false ? KEEP_CALM']],
   13: ['in the dust the sky off its plane is black, no haze all over; along the plane its band stands, and an eye that was shut opens to it', [`${SP}system-dust.ts`, 'const LEAST = { out: 0, within: 0.85 };', 'const LEAST = { out: 0, within: 0 };']],
   17: ['rolled in at empty places among the suns one never ends at a sun without light, nor stands still', ['cyclical/road.ts', 'sun.light * (1 - sun.dust) < UNSEEN', 'false', "|| (nearly('way') && visit.spot !== undefined && visit.heart === undefined)", '']],
-  18: ['the galaxy\'s heart is no mist: with one\'s back to it, inside its halo, nothing of it is in the sky', [`${SP}sky-band.ts`, 'const seen = (a[i] - ar) * through;', 'const seen = a[i] * through;', 'r[n] += (a[i] - ar) * through;', 'r[n] += a[i] * through;']],
+  19: ['a hand that stops for a second and a half between two rolls, the pointer 20 cells beside the sun it goes to, comes to that sun: never carried off, on the way in, nor out and in again, nor back from a world', ['cyclical/road.ts', ' || stillMeant(galaxy, visit)', '']],
+  20: ['on the way to a world and back, once its disc is over 2 cells in radius, it is never night: by a slow hand, a quick one and one that stops to look, both with true worlds and without', [`${SP}world-way.ts`, "if (!nearly('way')) return 1;", 'if (true) return 1;', "nearly('way') && visit.arrive >= 1", 'false', 'cells: 1.6, whole: 7, from: 16', 'cells: 3, whole: 7, from: 1.2']],
+  18: ['the galaxy\'s heart is no mist: with one\'s back to it, inside its halo, nothing of it is in the sky', [`${SP}sky-band.ts`, 'const seen = (a[i] - ar) * through;', 'const seen = a[i] * through;']],
+  21: ['the band\'s points are dealt as suns are: twice as bright, some two and a half times fewer, few bright and many faint; and off the plane they stand on black', [`${SP}band-make.ts`, 'Math.min(1, LAW.least * Math.max(1e-9, dealt(k, 4)) ** (-1 / LAW.steep))', '0.38 + 0.62 * dealt(k, 4) ** 3']],
+  22: ['no upright columns: what is dark at one height of the band is not dark at the others too, and the dark goes on along the plane further than across it', [`${SP}band-make.ts`, 'foldsAt(folds, 0.36 * x + 0.48 * y - 0.8 * z, 0.6 * y - 0.8 * x, 0.48 * x + 0.64 * y + 0.6 * z)', 'foldsAt(folds, x, y, z)']],
+  23: ['the heart from beside a world is no glow over a third of the sky, and nowhere greener than it is red', [`${SP}sky-band.ts`, 'seen * of ** (sooner - 1)', 'seen', 'red * Math.min(a[i + 1] / a[i], 0.57 + 0.29 * of)', '(a[i + 1] - a[all + 1]) * through']],
+  24: ['before the galaxy\'s heart a cloud has no black crumbs about it: where its gas is thin the even light behind it is dimmed, never holed, and where it is thickest it is black', [`${SP}system-dust.ts`, 'const at = start + y * w + x, was = cells[at];', "const at = start + y * w + x, was = cells[at]; if (hidden !== null && (require('./nebula/live').dustStands(w, h)[at] & 0x01000000) !== 0) continue;", 'if (a + b1 + c + d < 4) {', 'if (false) {']],
+  25: ['the disc of dust seen flat from the side is grains at every roll through it, in and out, no smooth pale plate, and its light steps by less than half from one to the next', [`${SP}system-dust.ts`, 'const GRAINED = { from: 4, low: 0.6, whole: 1 };', 'const GRAINED = { from: 1.1, low: 0, whole: 1 };']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -56,10 +63,10 @@ function one(c, planted) {
     // The same ride by the newest `main` in this branch, and by this one switched off.
     const hash = (px) => { let h = 2166136261; for (let i = 0; i < px.length; i += 1) h = Math.imul(h ^ px[i], 16777619); return h >>> 0; };
     const ride = (opts) => { const T = stand('middle', opts), { who, g } = T, list = []; const see = () => list.push(hash(T.pixels)); T.atSun(who.sun); see(); for (let n = 0; n < 4; n += 1) { T.act('wheel-out'); T.go(12, 6); see(); } for (let n = 0; n < 5; n += 1) { T.point(null); T.act('wheel-in'); T.go(12, 6); see(); } T.St.goTo(g, who.sun, T.gv(), who.planet); for (let n = 0; n < 12; n += 1) { T.go(20, 10); see(); } for (let n = 0; n < 6; n += 1) { T.act('wheel-out'); T.go(30, 10); see(); } return list; };
-    const before = beforeTree(); if (before === null) return console.log('not compared: main has the near ways already');
+    const before = beforeTree();
     const a = ride({ w: 300, h: 162, near: false, fixed: true, root: before }), b = ride({ ...small, near: false, fixed: true });
     const other = a.filter((v, i) => v !== b[i]).length;
-    say(other === 0, `${other} of ${a.length} pictures other than before the near ways (${new Set(a).size} different ones among them)`);
+    say(other === 0, `${other} of ${a.length} pictures other than on main, it switched off too (${new Set(a).size} different ones among them)`);
   }
   if (c === '2') {
     const T = stand('middle', small), { g, who } = T; T.N.dust = false;
@@ -184,6 +191,27 @@ function one(c, planted) {
     let under = 0, dim = 0; for (const q of sheet) if ((q & Ke.VEIL) !== 0) { under += 1; const l = most(q); if (l > 0 && l < 36) dim += 1; }
     say(under > 200 && dim / under < Number(process.env.DIM || 0.1), `${dim} of ${under} cells under a cloud's dust have a faint light of their own`);
   }
+  if (c === '24') {
+    const T = stand('middle', { ...small, w: 600, h: 323 }), { g, who, St, w, h } = T, V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'), s = g.systems[who.sun], yaw = Math.atan2(-s.x, -s.z);
+    St.goTo(g, who.sun, T.gv()); for (let q = 0; q < 700 && g.visit.arrive < 1; q += 60) T.go(60, 60); T.point(null);
+    for (let k = 0; k < 150; k += 1) { Object.assign(g.visit, { zoom: 20, shown: 20, yaw, pitch: -0.05 }); T.go(1, 1); }
+    // (What the light behind the clouds adds, by itself: the sun one is at stands before them, and so does its dust.)
+    const D = T.K.at('starfieldplus/system-dust'), lay = D.layFaint, added = new Float32Array(w * h); D.layFaint = (px, ...rest) => { if ((rest[5] ?? null) === null) return lay(px, ...rest); const was = px.slice(); lay(px, ...rest); for (let i = 0; i < px.length; i += 1) added[i] = most(px[i]) - most(was[i]); };
+    T.draw(); D.layFaint = lay;
+    const sheet = V.dustStands(w, h); if (sheet === null) return fail('no cloud was laid');
+    const hides = (at) => (sheet[at] & Ke.VEIL) !== 0; let thin = 0, crumbs = 0, thick = 0, light = 0;
+    for (let y = 4; y < h - 4; y += 1) for (let x = 4; x < w - 4; x += 1) {
+      const at = y * w + x; if (!hides(at) || (sheet[at] & 0xffffff) !== 0) continue;
+      let n = 0; for (let j = -3; j <= 3; j += 1) for (let i = -3; i <= 3; i += 1) if (hides(at + j * w + i)) n += 1;
+      if (n >= 47) { thick += 1; light += added[at]; }
+      if (n > 12) continue;
+      // (Thin gas, and every open cell beside it is lit: so is it, then.)
+      let least = 255; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (!hides(at + j * w + i)) least = Math.min(least, most(T.pixels[at + j * w + i]));
+      if (least < 30) continue;
+      thin += 1; if (most(T.pixels[at]) < least / 3) crumbs += 1;
+    }
+    say(thin > 60 && crumbs / thin < 0.05 && thick > 20 && light / thick < 3 && added.some((v) => v > 30), `${crumbs} black of ${thin} cells of thin gas before the light; where it is thickest ${(light / Math.max(1, thick)).toFixed(1)} of 255 comes through, ${(added.reduce((p, q) => p + q, 0) / added.length).toFixed(1)} over the whole picture (${thick} cells)`);
+  }
   if (c === '10') {
     const T = stand('middle', small), B = T.K.at('starfieldplus/sky-band'), H = T.K.at('starfieldplus/band-helper'), { g, who } = T; H.bandThread.start = null;
     const field = g.portrait.skyField(g.age), a = g.systems[who.sun], b = g.systems.find((s) => Math.hypot(s.x - a.x, s.y - a.y, s.z - a.z) > field.radius * 0.1), band = B.newBand(), U = T.K.at('starfieldplus/universe'), camera = U.newCamera(), px = new Uint32Array(300 * 162);
@@ -261,11 +289,102 @@ function one(c, planted) {
     }
     say(bad === 0 && told.filter((w) => !w.endsWith('away')).length > 8, `${bad} of ${told.length} rides: ${told.join(', ')}`);
   }
+  if (c === '19') {
+    const told = []; let off = 0, rides = 0, slow = 0;
+    for (const which of ['young', 'middle', 'old']) {
+      const T = stand(which, small), { g, who } = T;
+      for (const [dx, dy] of [[20, 0], [-14, 14], [0, -20]]) {
+        T.point(null); T.atSun(who.sun); Object.assign(g.visit, { zoom: 700, shown: 700, pitch: -0.3 }); T.go(20, 10);
+        // (Chosen as `land` chooses, so far beside it; then only looked at, and rolled at.)
+        const s = T.spot(who.sun, -1), at = { x: s.x + dx, y: s.y + dy }; T.point(at); g.visit.pick = { ...at, at: g.clock * 1000 }; rides += 1;
+        const here = () => g.visit !== null && g.visit.system === who.sun && g.visit.spot === undefined && g.visit.heart === undefined; let kept = true;
+        const roll = (way, n) => { for (let k = 0; k < n && kept; k += 1) { T.act(way); T.go(90, 45); kept = here(); if (way === 'wheel-in' && (g.visit.planet >= 0 || g.visit.zoom < 1)) break; } };
+        roll('wheel-in', 40); const came = g.visit.zoom < 1 || g.visit.planet >= 0; roll('wheel-out', 14); const far = g.visit.zoom; roll('wheel-in', 20);
+        if (!kept) off += 1; else if (!came || far < 5) slow += 1; told.push(`${which} ${kept ? `out to ${far.toFixed(0)}, in to ${g.visit.zoom.toFixed(1)}` : `CARRIED OFF to ${g.visit.system}${g.visit.spot !== undefined ? ', a place without a sun' : ''}`}`);
+      }
+      // (To its world, and out again past its sun, the pointer left where the world was taken up.)
+      T.point(null); T.atSun(who.sun); takeUp(T, 40); if (g.visit.planet !== who.planet) { told.push(`${which}: its world not taken up`); slow += 1; continue; }
+      for (let k = 0; k < 6; k += 1) { T.act('wheel-in'); T.go(40, 20); } for (let k = 0; k < 40 && g.visit.planet >= 0; k += 1) { T.act('wheel-out'); T.go(40, 20); }
+      for (const way of ['wheel-out', 'wheel-in']) for (let k = 0; k < 12; k += 1) { T.act(way); T.go(90, 45); }
+      rides += 1; const back = g.visit.system === who.sun && g.visit.spot === undefined; if (!back) off += 1; told.push(`${which} from its world ${back ? `in to ${g.visit.zoom.toFixed(1)}` : `CARRIED OFF to ${g.visit.system}`}`);
+    }
+    say(off === 0 && slow === 0, `carried off ${off} of ${rides} times: ${told.join('; ')}`);
+  }
+  if (c === '20') {
+    // One world of each case that goes round quickly (29 to 70 degrees a second), and the middle case's without true worlds.
+    const { daysOn } = require('./near-ways/day-way.cjs'), told = []; let good = true;
+    for (const [which, worlds, only, hands] of [['middle', true, [[130, 0]], [0.7, 0.25, 1.5]], ['old', true, [[120, 0]], [0.7]], ['young', true, [[25, 3]], [0.7]], ['middle', false, [[130, 0]], [0.7, 0.25]]]) {
+      const a = daysOn(which, { worlds, only, hands, many: 1, plant, say: () => {} });
+      good = good && a.rides === hands.length && a.lost === 0 && a.night === 0 && a.over70 < a.steps * 0.03; told.push(`${which}${worlds ? '' : ', near ways alone'}: ${a.night} of ${a.steps} steps by night, ${a.over70} over 70 degrees, the worst ${a.worst.toFixed(0)}, the view turned ${a.turn.toFixed(1)} in a step`);
+    }
+    say(good, told.join('; '));
+  }
   if (c === '18') {
     const T = stand('old', small), B = T.K.at('starfieldplus/sky-band'), M = T.K.at('starfieldplus/band-make'), Du = T.K.at('starfieldplus/system-dust'), He = T.K.at('starfieldplus/hearth'), U = T.K.at('starfieldplus/universe'), E = T.K.palette;
     const heart = He.heartTable(He.inksAt((name) => E[name], 1), 'disc'), many = 6 * M.SIDE * M.SIDE, sky = { veil: new Float32Array(many).fill(1) }, camera = U.newCamera(); camera.focal = 330; camera.x = 0.19; camera.y = -0.06; const light = {};
     for (const [name, yaw] of [['to it', -Math.PI / 2], ['away', Math.PI / 2]]) { camera.yaw = yaw; camera.pitch = 0; U.aimCamera(camera); const sheet = Du.faintSheet(null, 600, 324, 8); B.heartInto(sheet, sky, heart, camera, 1, 600, 324, 0.42); light[name] = Math.max(...sheet.r); }
     say(light['to it'] > 40 && light.away < 1, `its light at the most (of 255): ${light['to it'].toFixed(0)} toward it, ${light.away.toFixed(0)} with one's back to it`);
+  }
+  // One sun's sky by itself, as its helper makes it.
+  const skyOf = (K, name) => { const M = K.at('starfieldplus/band-make'), o = require('./near-ways/band-of.json')[name], work = M.skySteps(K.at('cyclical/field').fieldFor(o.kind, o.seed, o.radius, o.stage), o.radius, o.x, o.y, o.z, o.age); let step = work.next(); while (step.done !== true) step = work.next(); return { M, o, sky: step.value }; };
+  if (c === '21') {
+    const K = require('./SPARKLE/kit.cjs').load(undefined, 'now', plant), told = []; let good = true;
+    for (const name of ['young', 'middle', 'old']) {
+      const { sky } = skyOf(K, name), B = K.at('starfieldplus/sky-band'), Du = K.at('starfieldplus/system-dust'), U = K.at('starfieldplus/universe'), over = [0, 0, 0, 0]; let all = 0;
+      for (const one of sky.grains) for (let i = 3; i < one.length; i += 6) { all += 1; [0.2, 0.4, 0.8].forEach((b, n) => { if (one[i] > b) over[n] += 1; }); }
+      const fewer = [over[0] / over[1], over[1] / over[2]], bright = over[2] / all;
+      // (What is drawn of it, 60 degrees over the plane.)
+      const camera = U.newCamera(), px = new Uint32Array(600 * 323), band = { ...B.newBand(), now: sky, shown: 1 }, sheet = Du.faintSheet(null, 600, 323, 8); camera.focal = 330; camera.pitch = Math.PI / 3; U.aimCamera(camera);
+      B.bandInto(sheet, band, sky, camera, 600, 323, 1, 0xffffffff, 0xffffffff); Du.layFaint(px, 600, 323, sheet, 1, null); B.bandGrains(px, 600, 323, band, sky, camera, 1, 0xffffffff, 0xffffffff, null, null, 0);
+      let black = 0; for (const q of px) if ((q & 0xffffff) === 0) black += 1; black /= px.length;
+      good = good && fewer.every((f) => f > 2.1 && f < 2.9) && bright < 0.15 && black > 0.9; told.push(`${name}: twice as bright ${fewer.map((f) => f.toFixed(2)).join(' and ')} times fewer, ${(100 * bright).toFixed(0)} of 100 bright, off the plane ${(100 * black).toFixed(0)} of 100 cells black`);
+    }
+    say(good, told.join('; '));
+  }
+  if (c === '22') {
+    // The grains by half a degree along the plane and two across it, each row against its own mean about there: how alike are two rows 4, 8 and 12 degrees apart?
+    const K = require('./SPARKLE/kit.cjs').load(undefined, 'now', plant), { reader, lanes } = require('./near-ways/band-sky.cjs'), told = []; let good = true;
+    for (const name of ['young', 'middle']) {
+      const { sky, M, o } = skyOf(K, name), N = 720, R = 8, home = Math.atan2(-o.x, -o.z), rows = Array.from({ length: R }, () => new Float64Array(N));
+      for (const one of sky.grains) for (let i = 0; i < one.length; i += 6) { const b = (Math.asin(one[i + 1]) * 180) / Math.PI; if (Math.abs(b) < 8 && one[i + 5] < 1.5) rows[Math.floor((b + 8) / 2)][Math.floor((((Math.atan2(one[i], one[i + 2]) - home) / (2 * Math.PI) + 2) % 1) * N)] += 1; }
+      const dark = rows.map((r) => r.map((v, l) => { let q = 0; for (let k = -20; k <= 20; k += 1) q += r[(l + k + N) % N]; q /= 41; return q > 3 ? (v - q) / q : 0; }));
+      const alike = [2, 4, 6].map((k) => { let ab = 0, aa = 0; for (let j = 0; j + k < R; j += 1) for (let l = 0; l < N; l += 1) { ab += dark[j][l] * dark[j + k][l]; aa += (dark[j][l] ** 2 + dark[j + k][l] ** 2) / 2; } return ab / aa; }), L = lanes(reader(sky, M.SIDE, o));
+      good = good && alike.reduce((p, q) => p + q, 0) / 3 < 0.06 && L.along > L.across * 1.4; told.push(`${name}: 4, 8 and 12 degrees apart alike by ${alike.map((v) => v.toFixed(3)).join(' ')}; a dark place goes on ${L.along.toFixed(1)} degrees along the plane, ${L.across.toFixed(1)} across`);
+    }
+    say(good, told.join('; '));
+  }
+  if (c === '23') {
+    // Beside each case's world with the heart before one: what the heart adds to the sheet of even light, and to the picture as suns.
+    const told = []; let good = true;
+    for (const name of ['old', 'middle']) {
+      const T = stand(name, { ...small, w: 600, h: 323 }), { g, who } = T, B = T.K.at('starfieldplus/sky-band'), s = g.systems[who.sun], into = B.heartInto, suns = B.heartSuns; let wide = 0, green = 0, dots = 0, greenDots = 0, top = 0;
+      T.atSun(who.sun); T.St.goTo(g, who.sun, T.gv(), who.planet); for (let q = 0; q < 900 && g.visit.arrive < 1; q += 20) T.go(20, 10); const near = g.visit.zoom;
+      for (let k = 0; k < 40; k += 1) { Object.assign(g.visit, { zoom: near * 2.2, shown: near * 2.2, yaw: Math.atan2(-s.x, -s.z), pitch: -0.08 }); T.go(5, 5); }
+      Object.defineProperty(B, 'heartInto', { value: (sheet, ...a) => { const was = [sheet.r.slice(), sheet.g.slice()]; into(sheet, ...a); wide = green = top = 0; for (let n = 0; n < sheet.r.length; n += 1) { const r = sheet.r[n] - was[0][n], gr = sheet.g[n] - was[1][n]; top = Math.max(top, r); if (r > 11) wide += 1 / sheet.r.length; if (gr > r * 0.88 && gr > 3) green += 1; } } });
+      Object.defineProperty(B, 'heartSuns', { value: (px, ...a) => { const was = px.slice(); suns(px, ...a); dots = greenDots = 0; for (let n = 0; n < px.length; n += 1) if (px[n] !== was[n]) { dots += 1; if (((px[n] >>> 8) & 255) > (px[n] & 255) && ((was[n] >>> 8) & 255) <= (was[n] & 255)) greenDots += 1; } } });
+      T.go(2, 1); good = good && wide < 0.2 && wide > 0.01 && green === 0 && dots > 500 && greenDots === 0 && top > 40;
+      told.push(`${name}: its even light over ${(100 * wide).toFixed(0)} of 100 of the picture, ${top.toFixed(0)} of 255 at the most, ${green} places greener than gold; ${dots} suns, ${greenDots} green`);
+    }
+    say(good, told.join('; '));
+  }
+  if (c === '25') {
+    // From low over the plane (an eighth, and a quarter of the way off up), nearer by a roll at a time and out again: the picture with the dust and without it, and what lies between. Where nine by nine cells have light of it on the
+    // whole: by how much of that light a cell and the one beside it differ. (Even light in its few steps: a fifth and less; grains: as much as there is and more.)
+    const told = []; let grain = Infinity, step = 1, least = Infinity;
+    for (const [which, up] of [['middle', 0.25], ['middle', 0.12], ['young', 0.2]]) {
+      const T = stand(which, { ...small, w: 450, h: 243 }), { g, who } = T, Du = T.K.at('starfieldplus/system-dust').DUST_TOLD; T.N.band = T.N.pass = false; T.atSun(who.sun);
+      const n = planeOf(g.systems[who.sun].planets[1]), l = Math.hypot(n[2], n[0]) || 1, a = [n[2] / l, 0, -n[0] / l], d = a.map((v, i) => -v * Math.sqrt(1 - up * up) - n[i] * up), row = [];
+      const at = (out) => { for (let k = 0; k < 12; k += 1) { const by = out / (Du.away / Du.far); Object.assign(g.visit, { yaw: Math.atan2(d[0], d[2]), pitch: Math.asin(d[1]) }); g.visit.zoom = g.visit.shown = g.visit.zoom * Math.max(0.8, Math.min(1.25, by ** 0.7)); T.go(3, 3); } T.go(30, 3); };
+      for (const out of [2.2, 1.7, 1.3, 1.05, 0.85, 0.68, 0.85, 1.05, 1.3, 1.7, 2.2]) {
+        at(out); T.draw(); T.draw(); const lit = Float32Array.from(T.pixels, most); T.N.dust = false; T.draw(); const dust = lit.map((v, i) => Math.max(0, v - most(T.pixels[i]))); T.N.dust = true; T.draw();
+        let cells = 0, light = 0, differ = 0;
+        for (let y = 5; y < T.h - 5; y += 1) for (let x = 5; x < T.w - 5; x += 1) { let mean = 0; for (let v = -4; v <= 4; v += 1) for (let u = -4; u <= 4; u += 1) mean += dust[(y + v) * T.w + x + u]; mean /= 81; if (mean < 20) continue; const i = y * T.w + x; cells += 1; light += dust[i]; differ += Math.abs(dust[i] - dust[i + 1]); }
+        row.push({ out, cells, light: light / Math.max(1, cells), grain: differ / Math.max(1, light) });
+      }
+      for (const [k, one] of row.entries()) { grain = Math.min(grain, one.grain); least = Math.min(least, one.cells); if (k > 0) step = Math.max(step, Math.abs(Math.log(one.light / row[k - 1].light)) > Math.log(step) ? Math.max(one.light / row[k - 1].light, row[k - 1].light / one.light) : step); }
+      told.push(`${which} ${up}: ${row.map((v) => `${v.out} ${v.grain.toFixed(2)}/${v.light.toFixed(0)}/${v.cells}`).join(', ')}`);
+    }
+    say(least > 300 && grain > 0.5 && step < 1.5, `the least grain ${grain.toFixed(2)}, the largest step of its light ${step.toFixed(2)} times (so far off, how much two neighbours differ / its light / cells): ${told.join('; ')}`);
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;
@@ -280,13 +399,12 @@ function one(c, planted) {
   }
 }
 function planeOf(p) { const [x, y, z] = [p.py * p.qz - p.pz * p.qy, p.pz * p.qx - p.px * p.qz, p.px * p.qy - p.py * p.qx], l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; }
-/** The site's backdrops without the near ways (the newest `main` in this branch), in a folder of its own; null once `main` has them. */
+/** The site's backdrops as the newest `main` in this branch has them, in a folder of its own. (It has the near ways too by now, switched off: that they stay without effect there is what is asked.) */
 function beforeTree() {
   const { execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), root = path.join(__dirname, '..');
   const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1e9 }).trim();
   const first = git('merge-base', 'HEAD', 'origin/main');
-  if (git('ls-tree', '--name-only', first, 'app/lib/backdrops/starfieldplus/near-ways.ts') !== '') return null;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'near-before-')); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
-  const tar = path.join(dir, 'a.tar'); execFileSync('git', ['archive', '-o', tar, first, 'app/lib', 'app/theme/tokens.css'], { cwd: root }); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar);
+  const tar = path.join(dir, 'a.tar'); execFileSync('git', ['archive', '-o', tar, first, 'app'], { cwd: root }); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar);
   return dir;
 }
