@@ -229,7 +229,7 @@ if (process.argv.includes('--plants')) {
   if (wants('DAY')) {
     const ROUND = 0.001;
     const said = []; let bad = 0;
-    for (const [name, first, more] of [['open sea', [0.5, 30], {}], ['a coast, the sun lower', [0.42, 10], { kind: 'temperate', place: null }], ['open sea, two suns', [0.7, -20], { second: [0.6, 40] }], ['a coast under clouds', [0.6, 60], { kind: 'temperate', place: null, clouds: true }], ['from higher up', [0.75, 20], { kind: 'temperate', place: null, away: 1.05 }]]) {
+    for (const [name, first, more] of [['open sea', [0.5, 30], {}], ['a coast, the sun lower', [0.43, 10], { kind: 'temperate', place: null }], ['open sea, two suns', [0.7, -20], { second: [0.6, 40] }], ['a coast under clouds', [0.6, 60], { kind: 'temperate', place: null, clouds: true }], ['from higher up', [0.75, 20], { kind: 'temperate', place: null, away: 1.05 }]]) {
       const [[a], [b]] = [sea(L, first, more), sea(glowless(), first, more)];
       let [off, sky] = [0, 0];
       a.px.forEach((c, i) => { if (c === b.px[i]) return; if (a.kind[i] === 255) sky += 1; else off += 1; });

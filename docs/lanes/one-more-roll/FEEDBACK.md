@@ -70,3 +70,35 @@ Picture: `docs/lanes/one-more-roll/shape-fine.png` (two cycles). Bench: `Temp/WH
 4. **The cost, in plain node there:** gathering all three lattices 5.9 s, drawing together 1.6 to 2.2, reading 3 s, 2 to 2.5 million points in place of 0.7. That is too slow for a cycle of 10 minutes. What should pay for it: B gone; only the pieces that end in the shape are read (a ball, about a quarter of the box); the gathering's rows in the kernel. Say early what a moment takes then and how much memory; if it stays over 5 s in the helper, let moments lie farther apart before anything gets coarser.
 5. The claims as in the entry before: over 40 cells is met here (42 to 48; every coarse way stays at 34 or under), so that claim must turn GREEN. "Fallen in twice": over 2 for this lattice.
 6. Not tried: other hours, the shape turning, the whole check. First push: the shape at 15:00, 27:00 and 35:00 beside growth 2's.
+
+## 09:23Z: GROWTH IS 2, NOT 1, for the whole web: this goes over every earlier word on it
+Found by weave-page, and it's a fault of the briefs: every picture and film of the woven web that the owner has seen and wants (clearly getting there, keep going) was made at growth 2; the page held 1. **At growth 1 the great ropes he asks for do not exist** (`Temp/WEAVE-PAGE/stills/same-place-growth-1-depth-4.png` on `claude/weave-page`: the same place, one web beside the other). Growth 1 had been taken because the map's galaxies then lie 3 cells from the nearest thread instead of 5. That is the smaller good: the bend of `claude/into-the-rope` brings them together at either.
+So: `GROW` is 2 in the shared code, one number for all, unless a later word here says otherwise.
+**For you:** the lattice twice as fine stays: it's crisper at either growth. Make your next push the shape at growth 2 on the fine lattice, at the three hours, beside growth 1's; costs as asked.
+
+## 10:01Z: growth 2 stands, and why it isn't a second law
+"One growth for map and web" was my mistake. **In a flat web a thread needs matter to fall in ONE way, in space a rope needs TWO.** So one number can't mean the same in both; 2 is what the flat law is worth in space.
+| growth in space, at 27:00 | matter in thick places | of thick places: ropes, walls, knots | ropes over twice as broad as thin |
+|---|---|---|---|
+| 1.05 | 6 in 100 | 15, 5, 80 | 3 in 100 |
+| 1.5 | 17 | 27, 14, 59 | 11 |
+| **2** | **28** | **39, 18, 43** | **18** |
+| 2.2 | 32 | 43, 22, 35 | 23 |
+| 2.5 | 37 | 48, 24, 27 | 20 |
+
+(The page's own coarse web, whole block, three cycles, 250 places by dice each: `Temp/WHOLE/ribbons.cjs`, `claude/think-whole-1224-c49399`. Weighed within a fiftieth of a map: ropes of depths 2 and 3, not finer.) By reckoning alone, 1.5 would give as much matter in great ropes as the flat originals have, nearly the same at depths 3 and 4 (`flat-to-space.cjs`); it counts matter, not breadth. **So: 2, one number at every depth.**
+**Yours:**
+1. **The shape at 2 on the lattice twice as fine is the one that has been shown, and crisper:** `shape-two.png` here. A thread runs on for 56 to 68 cells (coarse 46 to 63), light on ridges 44 to 50 in 100. The claim of 40 cells holds.
+2. **At 2 the map's ropes and the web's no longer lie on one another at the crossing** (5 cells in the middle, 20 to 25 for nine in ten; `one-law.png`, right). So the bend of `claude/into-the-rope` is needed on the way OUT as well: the same field, whole at the map's plane, dying away with depth. Take theirs, don't build a second.
+
+## 10:42Z: looked at six.png of e39ce0036 in full size
+The last two stills are the best the whole web has looked: fine, one ink, true black. Your question: at growth 2 try it WITHOUT drawing together: frayed threads that run longer are what is wanted, and it saves 2 s a moment. Put both side by side at three hours; if knots stay knots, take it out.
+Then: (1) the map's own galaxies still stand there in another ink, with rings round the brightest: one list for all, one ink, no rings; (2) the first wait of 24 s: show the coarse cloth meanwhile, crisp, and let the finer one take over; (3) the wall behind: nothing over 16.7 ms stays the bar.
+
+## 11:17Z: not drawn together: right, leave it out
+Looked at `undrawn.png`, `undrawn-near.png` and the new `six.png` in full size. **Drawing together was a cure for growth 1; at 2 it only smooths over what is truly there.** Without it one sees strands in the ropes, the great knots stand, and it is cheaper. Less gold is right too: gold belongs to the few great knots. That it isn't longer (46 against 50) is no loss to the eye.
+1. **The shape's centre moved in cycle 480 because the cloth is read otherwise.** It must not hang on how finely one reads: whoever comes back tomorrow would find another middle. Choose it from the long waves alone (what a lattice of 128 holds), once a cycle. *Claim:* the same centre from 128 and from 256, in ten cycles. *Fault:* chosen from the finest cloth.
+2. **The weakest of the six are now 1.4 and 2:** loose powder, and at 1.4 orange specks strewn over it. There are too few points for so much room. That is where a woven cloth of depth 1 belongs (`claude/weave-page`); till it is there: more points between 1.3 and 2.2 out of the same budget, and no warm ink for a point that stands alone.
+
+## 13:31Z: how wide the map is (for whoever goes on here)
+**THE MAP'S WIDTH IS DECIDED: 2 billion light-years at its widest, a piece of what there is.** It stands in one place, `UNIVERSE_LY` in `app/lib/backdrops/cyclical/sim.ts` (93e9 today, to be 2e9); read it from there and write it nowhere else. `claude/rope-to-galaxy` makes the change; no galaxy moves by it. **For the way out:** the map is a piece, so what lies round it is truly there. The shape stays a model with no number said.
