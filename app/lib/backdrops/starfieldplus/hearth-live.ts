@@ -29,6 +29,8 @@ const SLANT_STEP = 1.02;
 const FLATTEST = 0.14;
 /** Today's body has gone when the disc has this much of the galaxy: to the end, both were drawn. */
 export const BODY_GONE = 0.7;
+/** How much of today's body, its grains and what shines among them, is still there. */
+export const bodyLeft = (by: number): number => Math.max(0, 1 - coming(by) / BODY_GONE);
 /** How far the disc has come, and today's body gone: from the clouds' leaving on. */
 const coming = (by: number): number => Math.max(0, (by - CLOUDS_GONE) / (1 - CLOUDS_GONE));
 /**
@@ -474,7 +476,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   const share = dwarf ? discShare(by, CLOUDS_GONE, 0.22) : discShare(by, DISC_FROM, 0.17);
   return {
     by,
-    body: Math.max(0, 1 - coming(by) / BODY_GONE),
+    body: bodyLeft(by),
     clouds: cloudsLeft(by),
     shines: dwarf ? 1 : lifted(by),
     tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
