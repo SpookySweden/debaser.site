@@ -419,9 +419,11 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
         } catch (e) { opened = true; give(`THE PREPARED WORLD COULD NOT BE REACHED (${e instanceof Error ? e.message : String(e)})`); return state; } }
       const t = (state as OmegaState).galaxy?.visit?.terrain ?? null; if (t === null || prepared === null) { over = null; return state; }
       if (over !== t) { over = t; steered = false; if (!landed) { landed = true; const galaxy = (state as OmegaState).galaxy as StarState; overLanding(t, sunWay ?? [1, 0, 0], place, planetTurn(t.face, galaxy, t.system, t.planet)); /* (The flight here is over: a turn it had left would be taken up again on the way out, past the ball.) */ if (galaxy.visit !== null) { galaxy.visit.behind = false; delete galaxy.visit.looked; } } }
-      if (!ready && on !== null && sheetOf(on) !== null) t.c.lhAim = Math.max(t.c.lhAim, Math.log(STANDS_IN / RADIUS));
+      if (fell !== t) { fell = t; aimed = asked = t.c.lhAim; }
+      // (Rolled before the land is there: no lower than the small ball is good for, but how low the hand has asked to be is kept, and gone to as soon as it is.)
+      if (!ready && on !== null && sheetOf(on) !== null) { if (t.c.lhAim !== aimed) asked = t.c.lhAim > aimed ? t.c.lhAim : asked + t.c.lhAim - aimed; asked = Math.max(Math.log(STAND / RADIUS), asked); t.c.lhAim = aimed = Math.max(asked, Math.log(STANDS_IN / RADIUS)); }
       if (!ready || on === null) return state;
-      const c = t.c, up = Math.exp(c.lh) * RADIUS; SEEN.camera = c; if (fell !== t) { fell = t; aimed = asked = c.lhAim; } c.floor = STAND / RADIUS; if (on === prepared) t.sun = null; // (another world's day goes by, and the page keeps one to its day side on the way down as ever)
+      const c = t.c, up = Math.exp(c.lh) * RADIUS; SEEN.camera = c; c.floor = STAND / RADIUS; if (on === prepared) t.sun = null; // (another world's day goes by, and the page keeps one to its day side on the way down as ever)
      
       if (c.held !== null || t.turning) steered = false;
       // A ROLL OF THE WHEEL FALLS THERE, until a hand has slid the land or a key has walked.
