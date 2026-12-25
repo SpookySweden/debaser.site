@@ -62,7 +62,8 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
   fs.mkdirSync(out, { recursive: true });
   // Out by the wheel to among the suns, then in: every still a real roll of a real mouse.
   await page.mouse.move(1200, 646);
-  for (let n = 0; n < 42; n += 1) { await page.mouse.wheel(0, 100); await sleep(n < 3 ? 600 : 130); }
+  // (By where it is, not by a count: a roll out carries as far as the way it is on lets it.)
+  for (let n = 0; n < 60 && ((await see()).zoom ?? 0) < 9000; n += 1) { await page.mouse.wheel(0, 100); await sleep(n < 3 ? 600 : 260); }
   await sleep(1500);
   const list = [];
   let last = null, same = 0, count = 0;
