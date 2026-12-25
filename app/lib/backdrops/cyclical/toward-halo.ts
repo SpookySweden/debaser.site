@@ -19,7 +19,7 @@ export const HALO = {
   /** A lighter one is a dwarf: a thread or two, and none smaller torn about it. */
   least: 3e11,
   /** How many threads reach in, by age, of how many strands each, each of so many pieces; what share of the way they are whole; and how near the disc the cold ends. */
-  threads: { young: 16, grown: 13, old: 0 }, strands: 30, pieces: 150, whole: { young: 1, grown: 0.45, old: 0 }, ends: { young: 0, grown: 0.04, old: 1 },
+  threads: { young: 12, grown: 7, old: 0 }, strands: 36, pieces: 150, /** A thread comes in split into so many, which part on the way. */ parts: 4, whole: { young: 1, grown: 0.45, old: 0 }, ends: { young: 0, grown: 0.04, old: 1 },
   dwarfs: { young: 11, grown: 17, old: 22 },
 };
 export const wideOf = (suns: number): number => HALO.wide * Math.cbrt(suns / HALO.suns);
@@ -108,14 +108,18 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
     taken.forEach(({ ways, much }) => {
       // (A thread is some strands side by side, each from a dot of the web's own, each falling its own way.)
       const side = unit(cross(ways[0], [bell(), bell(), bell()]));
-      const across = 0.04 + 0.13 * random();
+      const across = 0.1 + 0.2 * random();
       const share = Math.sqrt(much / most);
       const luck = random() * 6.283;
+      // (Each part goes a way of its own; and of its strands only some come as far as the disc, the rest thin out before.)
+      const parts = Array.from({ length: HALO.parts }, () => ({ side: unit(side.map((v) => v + 0.45 * bell())), across: across * Math.max(0.2, 1 + 0.55 * bell()), sways: unit([bell(), bell(), bell()]), waves: [random() * 6.283, random() * 6.283, 2.5 + 2.5 * random(), 6 + 4 * random()], from: ways[Math.floor(random() * ways.length)] }));
       for (let k = 0; k < HALO.strands; k += 1) {
-        const from = ways[Math.floor(random() * ways.length)];
+        const limb = parts[k % HALO.parts];
+        const from = limb.from.map((v, c) => v * 0.7 + 0.3 * ways[(k * 7919) % ways.length][c]);
+        const thins = random() < 0.4 ? 0 : wide * (0.12 + 0.5 * random());
         const r0 = Math.sqrt(dot(from, from));
-        const aim = across * (1 + 0.16 * bell());
-        const go = from.map((v, c) => (-0.72 * v) / r0 + aim * side[c]).map((v) => v * speed);
+        const aim = limb.across * (1 + 0.12 * bell());
+        const go = from.map((v, c) => (-0.72 * v) / r0 + aim * limb.side[c]).map((v) => v * speed);
         const road: number[][] = [];
         const [p, v] = [[...from], [...go]];
         let cold = 1;
@@ -129,7 +133,7 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
           const f = pull(r);
           for (let c = 0; c < 3; c += 1) v[c] += dt * f * p[c];
           // (Near the disc it is slowed to the disc's own turning, sinks into its plane, and is used up there.)
-          const near = ease((3.4 * disc - r) / (2.4 * disc));
+          const near = ease((5.5 * disc - r) / (4.5 * disc));
           if (near > 0) {
             const turn = unit(cross(up, p));
             const e = 1 - Math.exp((-dt * near) / 260);
@@ -159,8 +163,10 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
           const q = [0, 1, 2, 3].map((c) => road[low][c] + (road[high][c] - road[low][c]) * part);
           // (It sways a little: no thread of the web is a drawn curve.)
           const r = Math.sqrt(dot(q, q));
-          const sway = 0.03 * r * (Math.sin(waves[0] + (waves[2] * t) / time) + 0.6 * Math.sin(waves[1] + (waves[3] * t) / time));
-          return [q[0] + turns[0] * sway, q[1] + turns[1] * sway, q[2] + turns[2] * sway, q[3], r];
+          const sway = 0.016 * r * (Math.sin(waves[0] + (waves[2] * t) / time) + 0.6 * Math.sin(waves[1] + (waves[3] * t) / time));
+          // (And with the others of its part, wider.)
+          const wide1 = 0.075 * r * (Math.sin(limb.waves[0] + (limb.waves[2] * t) / time) + 0.45 * Math.sin(limb.waves[1] + (limb.waves[3] * t) / time));
+          return [q[0] + turns[0] * sway + limb.sways[0] * wide1, q[1] + turns[1] * sway + limb.sways[1] * wide1, q[2] + turns[2] * sway + limb.sways[2] * wide1, q[3], r];
         };
         const ends = at(time)[4];
         let last = at(0);
@@ -172,7 +178,7 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
           // (Where it comes nearest without coming in it meets the rest and is lost in the hot: it thins away, it isn't cut.)
           const own = share * bright * (1 - clothAt(r, edge));
           all += own;
-          const left = own * torn * now[3] * (ends < 1.2 * disc ? 1 : ease((1 - t) / 0.45)) * (age === 'young' ? 1 : ease((r / wide - HALO.ends[age]) / 0.25));
+          const left = own * torn * (thins === 0 ? 1 : ease((r - thins) / (0.5 * thins))) * now[3] * (ends < 1.2 * disc ? 1 : ease((1 - t) / 0.45)) * (age === 'young' ? 1 : ease((r / wide - HALO.ends[age]) / 0.25));
           if (left > 0.002) out.push(last[0], last[1], last[2], now[0], now[1], now[2], left);
           last = now;
         }
@@ -205,7 +211,7 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
   // ONE OF THEM TORN, or none, seldom two, by the galaxy's own number: stars before and behind it on nearly its own way, the farther along the thinner (as the Sagittarius stream lies round our own).
   const luck1 = random();
   const torn = suns < HALO.least ? 0 : luck1 < 0.3 ? 0 : luck1 < 0.88 ? 1 : 2;
-  Array.from({ length: torn }, (_, k) => [2.7 + 2.6 * random() + 1.6 * k, 0.48 + 0.24 * random(), 3400 - 700 * k, 80 + 130 * random()]).forEach(([far, sp, n, reach], k) => {
+  Array.from({ length: torn }, (_, k) => [2.7 + 2.6 * random() + 1.6 * k, 0.48 + 0.24 * random(), 3400 - 700 * k, 70 + 95 * random()]).forEach(([far, sp, n, reach], k) => {
     const pole = unit([0.55 * bell(), 0.55 * bell(), (random() < 0.5 ? -1 : 1) * (1 + 0.4 * random())]);
     const a = unit(cross(pole, [0.3, 1, 0.2]));
     const b = cross(pole, a);
@@ -221,8 +227,13 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
       road.push([...p]);
     }
     const from = 460;
+    // (It was torn off by jerks, at every pass by the galaxy: thick and thin, longer on the one side, with a gap where something went through it.)
+    const [one, two, gap, long] = [random() * 6.283, random() * 6.283, (random() < 0.5 ? -1 : 1) * (0.3 + 0.3 * random()), 0.35 + 0.65 * random()];
+    const thick = (s: number): number => (Math.abs(s - gap) < 0.055 ? 0.04 : 0.5 + 0.28 * Math.sin(9 * s + one) + 0.22 * Math.sin(23 * s + two));
     for (let i = 0; i < n; i += 1) {
-      const s = (random() < 0.5 ? -1 : 1) * pow(random(), 1.35);
+      const before = random() < 0.5;
+      const s = (before ? -long : 1) * pow(random(), 1.35);
+      if (random() > thick(s)) continue;
       const at = road[Math.max(0, Math.min(899, Math.round(from + s * reach)))];
       const e = 0.04 * disc + 0.29 * disc * pow(Math.abs(s), 0.8);
       const luck = random();
