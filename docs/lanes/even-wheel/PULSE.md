@@ -1,6 +1,6 @@
 # EVEN WHEEL: the pulse, measured
 
-Pictures: `pages/today.png` (every stage on `main`), `pages/journey.png` (`claude/journey-4` with its switches on). Tools: `Temp/even-wheel/pace.cjs`, `kit.cjs`, `curves.cjs`.
+Pictures: `pages/today.png` (every stage on `main`), `pages/journey.png` (`claude/journey-4` with its switches on, brown; blue came later). Tools: `Temp/even-wheel/pace.cjs`, `kit.cjs`, `curves.cjs`.
 Pace: how fast the eye comes nearer, in steps of 1.25 a second (one of the web's rolls). Pulse: greatest over least pace from the second roll to the last. 60 pictures a second.
 
 ## What isn't measured

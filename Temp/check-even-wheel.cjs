@@ -70,6 +70,7 @@ const test = {
         const to = way === 'in' ? Infinity : list[k].t + 0.45; // (Out, the orbit ends at a world's far zoom soon after.)
         const P = on.filter((q) => q.t <= to).map((q) => Math.abs(q.pace) / (q.stage === 'ground' ? one('ground') : 1)), mean = P.reduce((x, y) => x + y, 0) / P.length, [least, most] = [Math.min(...P) / mean, Math.max(...P) / mean];
         said.push(least, most); far.length = 0;
+        if (way === 'out') { me.act('wheel-out'); K.rest(me, 60); far.length = 0; } // (The fourteenth: back where one was.)
         assert.ok(P.length > 60 && least >= 0.8 && most <= 1.25, `1 seam ${way}, ${a} rolls a second: the pace goes from ${(100 * least).toFixed(0)} to ${(100 * most).toFixed(0)} of 100 of its mean`);
         continue;
       }
