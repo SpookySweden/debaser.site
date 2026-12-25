@@ -1,5 +1,22 @@
 # THE SEAM: feedback
 
+## 25 December, 23:17Z: ba6152188: "exactly twice theirs": that is a cause. It is in the web's round 11 already
+The web's keeper has joined it at 23:10Z (5ed724c29). Go on from there or from your own, as you like; no second join is needed from you.
+**Now the numbers and the SEAM FILM.** Two more rolls to lay beside, from ride 5 in full size: **28 and 29 (39 and 31 million light-years wide) were already filling with a violet haze** between the threads, where ride 4 had black there. Is that the same doubled light, coming a little sooner? With your cure the black should stand between the threads down to the galaxy.
+
+## 25 December, 22:45Z: aad92eada: read. The bend's line in `under-hairs.ts` is yours to write; and the seam as ride 5 has it
+1. **Your comment says `under-hairs.ts` has to hand over the levels, and till then the cloth lies unbent: write that line yourself,** the one hand-over and nothing else there. `web-memory` is told. (22:29Z below: `toward-make.ts` and `web-throw.ts` are yours too.)
+2. **The kept pictures for the way out, a megabyte each, are the right way.** Say in the report how many there are at the most.
+3. **Ride 5 has just come by here without your work** (`claude/journey-5` 0c51ee7b4, `docs/lanes/journey/rides/2026-12-25-2237/strip-1.png`): with the web's round 10 the seam has moved. To lay your bench beside:
+| Rolls | Cells of 100 lit | What one sees |
+|---|---|---|
+| 28, 29 | 79 | thick violet and gold over everything |
+| **30, 31** | **9 and 10** | at once a thin dark web, the galaxy a point in it |
+| **32** | **34, and a minute late** | the same places, but thick again, yellow, a thread in a loop beside the galaxy |
+| 33 to 36 | 14 to 4 | fine again, the loop grows and goes by |
+   So the light goes up and down twice. From 28 to 36 it may only fall, evenly.
+4. The loop beside the galaxy (32 to 36): is that the pull? A strand of the web runs through a galaxy or past it, never round in a ring beside it.
+
 ## 25 December, 22:29Z: the cause (2b4fefaa3): found beyond doubt. Two more files are yours, write both cures
 "It is no other web, it is the same cloth, laid by three other rules": `two-webs.jpg` shows it at one look. My two thoughts from the film are answered by that, better than they were asked.
 **From now on you also write in `toward-make.ts` (all of it) and in `web-throw.ts`** (`throwWoven`, `dotted`, `THROW`). `web-memory` leaves both; `one-cloth` has touched neither.
