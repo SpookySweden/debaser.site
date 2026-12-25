@@ -64,6 +64,7 @@ const PATCH = [150, 64, 27, 11.5, 4.9, 2.1, 0.9, 0.38, 0.16, 0.07, 0.03]; // (Wo
 /** What a level can't see yet: how much its slopes and heights will still be moved by the finer ones (measured below, in the land itself). */
 const SPREAD = LEVELS.map(() => ({ slope: 0, by: 0, height: 0, digs: 0 })); let HEM = 0.05; // (`digs`: by how much a river will still sink into the land, for each metre the land falls across a sample.)
 
+const fallsAt = (s, x, y) => { const i = clamp(Math.round(x / s.c + (N - 1) / 2), 1, N - 2), j = clamp(Math.round(y / s.c + (N - 1) / 2), 1, N - 2), k = j * N + i; return Math.hypot(s.h[k + 1] - s.h[k - 1], s.h[k + N] - s.h[k - N]) / 2; };
 function causes(n, S, wind) {
   const { c, h, heat, rain, up, ground } = S, G = L.DEEP.GROUND, sp = SPREAD[n], P = [0, 0, 0], share = new Float32Array(N * N * KN), dist = new Float32Array(N * N).fill(1e9), half = new Float32Array(N * N), flood = new Float32Array(N * N).fill(9), river = new Float32Array(N * N), bar = new Float32Array(N * N), wall = new Float32Array(N * N);
   // Rivers laid on the net: how much of a sample is water, how much gravel and sand lies inside a bend, and how far a place is out on the flood plain.
@@ -74,7 +75,7 @@ function causes(n, S, wind) {
       const lay = (A, area, ox, oy) => { const u = i + ox / c, v = j + oy / c, a = Math.floor(u), b = Math.floor(v), s = u - a, r = v - b; for (const [ii, jj, q] of [[a, b, (1 - s) * (1 - r)], [a + 1, b, s * (1 - r)], [a, b + 1, (1 - s) * r], [a + 1, b + 1, s * r]]) if (ii >= 0 && jj >= 0 && ii < N && jj < N) A[jj * N + ii] += (area * q) / (c * c); };
       const step = len / parts, nx = -dy / len, ny = dx / len; const bands = Math.max(1, Math.ceil((2 * wide) / c)); for (let b = 0; b < bands; b += 1) { const off = ((b + 0.5) / bands - 0.5) * 2 * wide; lay(river, (step * 2 * wide) / bands, nx * off, ny * off); }
       const inner = turn >= 0 ? 1 : -1, much = Math.abs(turn) * 1.6 * wide; if (much > 0) for (let b = 0; b < bands; b += 1) { const off = inner * (wide + ((b + 0.5) / bands) * much); lay(bar, (step * much) / bands, nx * off, ny * off); }
-      if (Q[m + 9] > 0) for (const side of [1, -1]) for (const far of [0.25, 0.75]) { const w2 = Q[m + 9] / HOLDS, off = side * (wide + Math.min(fl, 3 * w2) * 0.4 + far * w2); lay(wall, (step * w2) / 2, nx * off, ny * off); }
+      const hidden = n < 3 ? SPREAD[n].digs * fallsAt(S, Q[m], Q[m + 1]) : 0; if (hidden > 0) for (const side of [1, -1]) for (const far of [0.25, 0.75]) { const w2 = Math.min(900, hidden) / HOLDS, off = side * (wide + Math.min(fl, 3 * w2) * 0.4 + far * w2); lay(wall, (step * w2) / 2, nx * off, ny * off); }
       if (fl > c * 0.5 && p % 2 === 0) { const r = Math.min(64, Math.ceil((fl * 1.6) / c)); for (let b = -r; b <= r; b += 1) for (let a = -r; a <= r; a += 1) { const ii = Math.round(i) + a, jj = Math.round(j) + b; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; const d = Math.hypot((ii - i) * c, (jj - j) * c) / fl, k = jj * N + ii; if (d < flood[k]) flood[k] = d; } }
       { const ii = Math.round(i), jj = Math.round(j); if (ii >= 0 && jj >= 0 && ii < N && jj < N) { dist[jj * N + ii] = 0; half[jj * N + ii] = Math.max(half[jj * N + ii], wide); } } } }
   const patchSpread = Math.sqrt(PATCH.reduce((s, km, o) => s + (0.55 * 0.8 ** o * (1 - smooth(3, 7, (km * 1000) / c)) * 0.45) ** 2, 0)), belt = q0[1] >= 0 ? 1 : -1;
