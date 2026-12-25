@@ -777,8 +777,8 @@ function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {
 }
 /** From this many times out from its sun (a visit's zoom) no world is to be seen, so a galaxy is set right at once. */
 const WORLDS_TO = 3 * 8;
-/** So near the shared moment (seconds, about a slow machine's longest picture) a world is put at it, not brought. */
-const AT_ONCE = 0.1;
+/** So near the shared moment a world is put at it, not brought: two pictures' worth of time (seconds), so that in no picture it goes more than three times its pace (`CATCH.fast`). */
+const atOnce = (): number => 2 * Math.max(1 / 60, STEPPED.elapsed) + 1e-6;
 const outOfSight = (state: OmegaState, galaxy: StarState): boolean => state.rung !== 'galaxy' || (galaxy.visit !== null && galaxy.visit.planet < 0 && Math.min(galaxy.visit.zoom, galaxy.visit.shown) > WORLDS_TO);
 /**
  * SAME FOR ALL: what keeps its own pace (the twinkle, the wisps, a sun's face) is on the shared moment too, on the shared clock, so two people see one
@@ -802,7 +802,7 @@ function followLine(state: OmegaState, galaxy: StarState, values: Values): void 
   const shared = SAME_FOR_ALL.on && line.clock?.own === false && line.clock.glide === null && way > 0;
   if (shared && values.time === 1) keepOwn(galaxy, (line.real - line.start) / 1000 - 1 / 60);
   // (Its worlds as near as this come to the moment itself, so that all have them in one place whatever their machine's pace.)
-  const plain = shared && Math.abs(line.air - airClock(galaxy)) <= AT_ONCE && (galaxy.ease < 1 || Math.max(Math.abs(line.orbit - simTime(galaxy)), Math.abs(line.day - worldClock(galaxy))) <= AT_ONCE);
+  const plain = shared && Math.abs(line.air - airClock(galaxy)) <= atOnce() && (galaxy.ease < 1 || Math.max(Math.abs(line.orbit - simTime(galaxy)), Math.abs(line.day - worldClock(galaxy))) <= atOnce());
   if (STEPPED.moved === 'none' && !plain) return;
   const free = STEPPED.moved === 'set' || outOfSight(state, galaxy);
   // (The air is never slowed by the ground, so it keeps to the line down there too: `airClock`.)
