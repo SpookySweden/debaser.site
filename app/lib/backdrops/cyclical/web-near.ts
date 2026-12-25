@@ -283,7 +283,8 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   // (Asked for where the view will be when it is there: half of what it goes in that time and half again on.)
   const goes = still ? stand : aheadOf(stand, rest.goings, rest.took * 1.4);
   // (Rolling out, a little wider still: it must cover the window till the next one is there.)
-  const wider = rest.goings[5] > 1e-4 && !still ? Math.min(1.35, Math.exp(rest.goings[5] * (rest.took + 6))) : 1;
+  // (By the map's own eye as wide as may be from the first notch on: how fast it goes isn't known yet.)
+  const wider = rest.goings[5] > 1e-4 && !still ? (told !== null && deepOf(stand) > 0.6 ? 1.35 : Math.min(1.35, Math.exp(rest.goings[5] * (rest.took + 6)))) : 1;
   const to = wider === 1 ? goes : { ...goes, size: goes.size * wider, at: moreOf(goes, goes.size * wider) };
   const depth = told?.steps === undefined ? deepOf(to) : openedTo(near, deepOf(to) + (told.early ?? 0), told.atOnce === true ? Infinity : told.steps);
   const patch = shows === null ? null : (near.patches.filter((it) => !it.goes && comes(depth, it.patch.depth) > 0.5 && holds(it.patch, to) >= 0.4).at(-1)?.patch ?? shows);
