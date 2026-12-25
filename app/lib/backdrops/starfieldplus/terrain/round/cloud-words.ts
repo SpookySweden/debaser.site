@@ -32,12 +32,14 @@ float cLumps(vec3 o, float eps, float px, bool fine, float less, float crown) {
   float v = 0.5 + ALL * dot(n.xy, w.xy), more = ALL * dot(n.zw, w.zw); v += min(more, max(0.0, 1.5 * (v - less) + 0.18));
   if (fine && abs(v - less) < 0.16) { vec4 s = S / 16.0; w = 0.2 * A * smoothstep(4.0, 8.0, s / px); if (w.x > 0.0) { more = ALL * dot(textureLod(uCLump, p * 16.0, 0.0) - 0.5, w) * crown; v += min(more, max(0.0, v - less + 0.06)); } }
   return min(${MOST}, v) - less; }
+/* What the map says at a place: how much, floor, thickness. The gaps between a field's groups are torn into it apart (the fourth number), and close again where they would be a few cells wide. */
+vec3 cMap(vec3 at, float px) { vec4 m = textureLod(uCMap, at, 0.0); m.x = max(0.0, m.x + m.w * (1.0 - smoothstep(1200.0, 3500.0, px))); return m.xyz; }
 /* HOW DEEP IN A CLOUD a place is: over 0 inside. A level floor, lumps, fewer of them the higher. m: what the map says there (how much, floor, thickness); h: cHigh. */
 float cIn(vec3 o, vec2 h, vec3 m, float px, bool fine) {
   float alt = h.x / uCHow.z, u = (alt - m.y) / m.z; if (u <= 0.0 || u >= 1.0 || m.x <= ${(1 - MOST).toFixed(3)}) return u <= 0.0 ? -0.6 : -0.3;
   float grown = 0.25 + 0.75 * min(1.0, m.x * 1.25), high = max(0.0, u / grown - 0.25);
   return cLumps(o, alt * (uCHow.z - 1.0) / h.y, px, fine, 1.0 - m.x + ${THINS} * high * sqrt(high) + 0.5 * smoothstep(0.07, 0.0, u), 0.45 + 1.1 * min(1.0, u / grown)); }
-float cBody(vec3 o, float px, bool fine) { vec2 h = cHigh(o); return cIn(o, h, textureLod(uCMap, cWhere(o, h.y), 0.0).xyz, px, fine); }
+float cBody(vec3 o, float px, bool fine) { vec2 h = cHigh(o); return cIn(o, h, cMap(cWhere(o, h.y), px), px, fine); }
 `;
 
 const HEAD = `#version 300 es
@@ -60,10 +62,10 @@ void main() {
   /* Most of the way there is no cloud: a map of how high and how low any of it reaches, halved five times, says how far a look goes on at once: over a wide square if it passes it by, else its quarters are asked, and in the smallest the cloud itself. */
   int level = ${COARSER}; for (int k = 0; k < uLooks * 4 && looks < uLooks; k += 1) {
     if (t >= end) break; vec3 o = d * t; vec2 h = cHigh(o); vec3 w = cWhere(o, h.y); int l = int(w.z + 0.5), side = ${MAP} >> level; vec2 q = w.xy * float(side), roof = texelFetch(uCRoof, ivec3(clamp(ivec2(q), 0, side - 1), l), level).xy * uCHow.z; float slope = (uCHow.y * eyeUp + t) / h.y;
-    vec2 go = vec2(dot(uCE[l], d), dot(uCN[l], d)) * uCHalf[l] * 0.5 * float(side), on_ = (step(0.0, go) - fract(q)) / (go + (step(0.0, go) - 0.5) * 1e-9); float out_ = max(1.0, min(on_.x, on_.y) + 0.01 / max(1e-9, max(abs(go.x), abs(go.y)))), then = h.x + slope * out_;
-    if (roof.x <= 0.0 || min(h.x, then) > roof.x || max(h.x, then) < roof.y) { was = t; vWas = -0.2; t += out_; level = min(level + 1, ${COARSER}); continue; }
-    if (level > 0 && 1.0 / (uCHalf[l] * 0.5 * float(side)) > uFine * t) { level -= 1; if (h.x > roof.x && slope < 0.0) t += max(0.0, (h.x - roof.x) / -slope); else if (h.x < roof.y && slope > 0.0) t += max(0.0, (roof.y - h.x) / slope); continue; }
-    m = textureLod(uCMap, w, 0.0).xyz; float v = inOn(o, m, uCHow.w * t); looks += 1; if (v > 0.0) { on = t; vOn = v; break; } was = t; vWas = v; t += max(min(max(uFine * t, uFine * 2500.0), whole) * mix(1.0, 10.0, pow(float(looks) / float(uLooks), 3.0)) * clamp(-v * 10.0, 0.4, 1.5), min(-v - 0.08, 0.2) * ${HEAP * 0.35}.0); level = 1;
+    vec2 go = vec2(dot(uCE[l], d), dot(uCN[l], d)) * uCHalf[l] * 0.5 * float(side), on_ = (abs(step(0.0, go) - fract(q)) + 0.01) / max(abs(go), vec2(1e-12)); /* (To a square's side and a hundredth past it, each way by itself: a look along a side would else go on by nothing.) */ float out_ = max(1.0, min(on_.x, on_.y)), then = h.x + slope * out_;
+    if (roof.x <= 0.0 || min(h.x, then) > roof.x || max(h.x, then) < roof.y) { t += out_; was = t; vWas = -0.2; level = min(level + 1, ${COARSER}); continue; }
+    if (level > 0 && 1.0 / (uCHalf[l] * 0.5 * float(side)) > uFine * t) { level -= 1; if (h.x > roof.x && slope < 0.0) t += max(0.0, (h.x - roof.x) / -slope); else if (h.x < roof.y && slope > 0.0) t += max(0.0, (roof.y - h.x) / slope); was = t; vWas = -0.2; continue; }
+    m = cMap(w, uCHow.w * t); float v = inOn(o, m, uCHow.w * t); looks += 1; if (v > 0.0) { on = t; vOn = v; break; } was = t; vWas = v; t += max(min(max(uFine * t, uFine * 2500.0), whole) * mix(1.0, 10.0, pow(float(looks) / float(uLooks), 3.0)) * clamp(-v * 10.0, 0.4, 1.5), min(-v - 0.08, 0.2) * ${HEAP * 0.35}.0); level = 1;
   }
   /* (Where the looks end while it brushes along a cloud, there is cloud: a hole there would be a crumb of land in the middle of it.) */
   if (on < 0.0 && looks == uLooks && vWas > -0.16 && t < 40000.0) { on = t; vOn = 1e-3; }
@@ -72,8 +74,8 @@ void main() {
   vec3 o = d * on, up = normalize(uCEye + o), sun = uCTurn * uSun; float px = uCHow.w * on, q = min(300.0 * uCHow.z, max(px * 2.0, 75.0 - 50.0 * (1.0 - smoothstep(200.0, 900.0, on)))); /* (Never so far that it comes out over and under the whole cloud.) */
   /* By the side's own turn to the sun, and by how much cloud stands between: six looks, each a longer step. */
   const vec2 T = vec2(1.0, -1.0); vec3 g = -(T.xyy * inOn(o + T.xyy * q, m, px) + T.yyx * inOn(o + T.yyx * q, m, px) + T.yxy * inOn(o + T.yxy * q, m, px) + T.xxx * inOn(o + T.xxx * q, m, px)); g = normalize(g + up * 1e-5);
-  float dark = 0.0, top = uCShell.y * uCHow.z; for (int k = 1; k <= 6; k += 1) { vec3 o2 = o + sun * (${(HEAP * 0.025).toFixed(1)} * float(k * k) * uCHow.z); vec2 h = cHigh(o2); if (h.x > top) break; if (k > 4) m = textureLod(uCMap, cWhere(o2, h.y), 0.0).xyz; dark += clamp(cIn(o2, h, m, max(px, 60.0), false) * 5.0, 0.0, 1.0) / 6.0; }
-  float f = 0.62 * max(0.0, dot(g, sun)) + 0.38 * (0.5 + 0.5 * dot(g, up)) - 0.75 * dark * mix(0.45, 1.0, smoothstep(150.0, 900.0, on)), day = dot(up, sun), level_ = 0.38 + 0.62 * max(0.05, day); int li = int(step(0.13 * level_, f) + step(0.48 * level_, f) + step(0.9 * level_, f)); /* (Where one light ends and the next begins, told against what lies level under this sun, so that they share a cloud as they do in the aim under any.) */
+  float much = m.x, dark = 0.0, top = uCShell.y * uCHow.z; for (int k = 1; k <= 6; k += 1) { vec3 o2 = o + sun * (${(HEAP * 0.025).toFixed(1)} * float(k * k) * uCHow.z); vec2 h = cHigh(o2); if (h.x > top) break; if (k > 4) m = cMap(cWhere(o2, h.y), px); dark += clamp(cIn(o2, h, m, max(px, 60.0), false) * 5.0, 0.0, 1.0) / 6.0; }
+  float f = 0.62 * max(0.0, dot(g, sun)) + 0.38 * (0.5 + 0.5 * dot(g, up)) - 0.75 * dark * mix(0.45, 1.0, smoothstep(150.0, 900.0, on)) - 1.6 * smoothstep(500.0, 2500.0, px) * max(0.0, 0.61 - much) + 0.34 * (1.0 - dark) * smoothstep(0.5, 0.9, -dot(g, up)), /* (From where no lump is told any more the thin rim of a field is a light darker than its middle. And a floor lets the sun through where little cloud stands over it.) */ day = dot(up, sun), level_ = 0.38 + 0.62 * max(0.05, day); int li = int(step(0.13 * level_, f) + step(0.48 * level_, f) + step(0.9 * level_, f)); /* (Where one light ends and the next begins, told against what lies level under this sun, so that they share a cloud as they do in the aim under any.) */
   vec3 c = uCloud[li] * (0.05 + 0.95 * smoothstep(-0.12, 0.1, day));
   /* The air between, as it lies over the land (words.ts). */
   float down = dot(d, up), from = max(0.0, uCHow.x * 0.001), way = on * 0.001; if (from > 90.0) { vec2 a = shell(90000.0); way = max(0.0, way - max(0.0, a.x * 0.001)); from = 90.0; } vec3 veil = oneVeil(from, cHigh(o).x / uCHow.z * 0.001, way); float across_ = 1.0 - down * down;
@@ -82,8 +84,8 @@ void main() {
 }`;
 /** HOW HIGH AND HOW LOW ANY CLOUD REACHES, worked out once for a map: each place's column gone through with its lumps, in twelve steps. Then the picture halved: of four the highest and the lowest. Metres; no cloud: 0 and a height nothing has. */
 export const topsF = `${HEAD}uniform highp sampler2DArray uCMap; uniform highp sampler3D uCLump; uniform int uLayer; uniform vec3 uC, uE_, uN; uniform float uHalf; out vec4 oC;
-void main() { ivec2 at = ivec2(gl_FragCoord.xy); vec2 q = (gl_FragCoord.xy / ${MAP}.0 * 2.0 - 1.0) * uHalf / ${R}; float z = 1.0 - dot(q, q); oC = vec4(0.0, 60000.0, 0, 0); vec4 m = texelFetch(uCMap, ivec3(at, uLayer), 0);
-  for (int k = 0; k < 4; k += 1) m.x = max(m.x, texelFetch(uCMap, ivec3(clamp(at + ivec2((k & 1) * 2 - 1, (k >> 1) * 2 - 1), 0, ${MAP - 1}), uLayer), 0).x); if (z <= 0.0 || m.x <= ${(1 - MOST).toFixed(3)}) return;
+void main() { ivec2 at = ivec2(gl_FragCoord.xy); vec2 q = (gl_FragCoord.xy / ${MAP}.0 * 2.0 - 1.0) * uHalf / ${R}; float z = 1.0 - dot(q, q); oC = vec4(0.0, 60000.0, 0, 0); vec4 m = texelFetch(uCMap, ivec3(at, uLayer), 0); float gaps = uLayer < 2 ? 1.0 : 0.0; m.x += gaps * m.w; /* (Far maps are read where the gaps are closed.) */
+  for (int k = 0; k < 4; k += 1) { vec4 n = texelFetch(uCMap, ivec3(clamp(at + ivec2((k & 1) * 2 - 1, (k >> 1) * 2 - 1), 0, ${MAP - 1}), uLayer), 0); m.x = max(m.x, n.x + max(gaps, n.w > 0.0 ? 1.0 : 0.0) * n.w); } if (z <= 0.0 || m.x <= ${(1 - MOST).toFixed(3)}) return;
   vec3 p = uC * sqrt(z) + uE_ * q.x + uN * q.y; float grown = 0.25 + 0.75 * min(1.0, m.x * 1.25), over = ${MOST} - (1.0 - m.x), reach = min(1.0, (0.25 + pow(over / ${THINS}, 0.6667)) * grown);
   for (int k = 0; k < 14; k += 1) { float u = (float(k) + 0.5) / 14.0 * reach, alt = m.y + u * m.z; vec4 n = textureLod(uCLump, p * ((${R} + alt) / ${L}), 0.0) - 0.5; float a = n.x, b = a + 0.64 * n.y, v = min(${MOST}, 0.5 + 1.8 / 2.77 * max(max(0.0, a), b) + 0.13), high = max(0.0, u / grown - 0.25);
     if (v - (1.0 - m.x) - ${THINS} * high * sqrt(high) > 0.0) { oC.x = m.y + min(1.0, u + reach / 14.0) * m.z + 8.0; oC.y = min(oC.y, m.y + max(0.0, u - reach / 14.0) * m.z - 8.0); } } }`;

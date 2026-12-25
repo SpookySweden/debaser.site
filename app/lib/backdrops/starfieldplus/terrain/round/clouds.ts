@@ -15,7 +15,7 @@ export type Sky = { grid: Weather & { heat: ArrayLike<number>; wet: ArrayLike<nu
 export type Broad = readonly Float32Array[];
 /** A map asked of the helper: which, round which way (in the clouds' own air). */
 export type Job = { layer: number; middle: Three; sky: Sky; seed: number; broad: Broad };
-/** m (how much cloud: over a half the climate says cloud), floor and thickness (metres), four numbers a place; the highest top and lowest floor of all. */
+/** m (how much cloud: over a half the climate says cloud), floor and thickness (metres), and how much of it the gaps between groups take away, four numbers a place; the highest top and lowest floor of all. */
 export type CloudMap = { layer: number; middle: Three; e: Three; n: Three; map: Float32Array; top: number; floor: number; any: boolean };
 
 /** How thick a cloud may grow, and how much more a storm lets it (metres). Of this a place takes a quarter to all, by how much cloud there is. */
@@ -56,16 +56,16 @@ function gridAt(g: Weather, a: ArrayLike<number>, x: number, y: number, z: numbe
 const GROUPS = [[52_000, 0.13], [23_000, 0.1], [11_000, 0.06]] as const, noises = new Map<number, Noise>();
 /** What the climate says at a place of the clouds' own air. Out: m, floor, thick. */
 export function skyAt(told: typeof cloudAt, job: Pick<Job, 'sky' | 'seed' | 'broad'>, x: number, y: number, z: number, sample: number, out: Float32Array | number[], o = 0): void {
-  const { sky, broad } = job, p = turned([x, y, z], -windOf(sky.drift)), c = told(sky.grid, sky.detail, p[0], p[1], p[2], sky.sunLon, sky.drift); let m = muchOf(c);
-  if (m > 0) { let N = noises.get(job.seed); if (N === undefined) { N = makeNoise(job.seed ^ 0x5bd1); noises.set(job.seed, N); } let more = 0; for (const [w, a] of GROUPS) { const there = Math.min(1, Math.max(0, (w / sample - 3) / 3)); if (there > 0) { const k = RADIUS / w; more += there * a * snoise(N, x * k, y * k, z * k); } } if (more > 0) more *= Math.min(1, Math.max(0, 1 + c / 0.07)); m = Math.max(0, m + more * Math.min(1, m * 3)); } /* (They tear holes in what the climate tells, and make no cloud where it tells none.) */
-  out[o] = m; out[o + 1] = Math.min(HIGHEST, broadAt(broad, p[0], p[1], p[2])) + floorOver(gridAt(sky.grid, sky.grid.heat, p[0], p[1], p[2], sky.sunLon), gridAt(sky.grid, sky.grid.wet, p[0], p[1], p[2], sky.sunLon));
+  const { sky, broad } = job, p = turned([x, y, z], -windOf(sky.drift)), c = told(sky.grid, sky.detail, p[0], p[1], p[2], sky.sunLon, sky.drift); const m = muchOf(c); let gaps = 0;
+  if (m > 0) { let N = noises.get(job.seed); if (N === undefined) { N = makeNoise(job.seed ^ 0x5bd1); noises.set(job.seed, N); } let more = 0; for (const [w, a] of GROUPS) { const there = Math.min(1, Math.max(0, (w / sample - 3) / 3)); if (there > 0) { const k = RADIUS / w; more += there * a * snoise(N, x * k, y * k, z * k); } } if (more > 0) more *= Math.min(1, Math.max(0, 1 + c / 0.07)); gaps = Math.max(-m, more * Math.min(1, m * 3)); } /* (They tear holes in what the climate tells, and make no cloud where it tells none.) */
+  out[o] = m; out[o + 3] = gaps; out[o + 1] = Math.min(HIGHEST, broadAt(broad, p[0], p[1], p[2])) + floorOver(gridAt(sky.grid, sky.grid.heat, p[0], p[1], p[2], sky.sunLon), gridAt(sky.grid, sky.grid.wet, p[0], p[1], p[2], sky.sunLon));
   out[o + 2] = THICK + STORMY * Math.max(0, gridAt(sky.grid, sky.grid.storm, p[0], p[1], p[2], sky.sunLon) - 0.15);
 }
 /** THE HELPER'S WORK: one map. `told`: globe.ts `cloudAt` itself, handed in, so the page needn't carry that file for the clouds' sake. */
 export function makeMap(told: typeof cloudAt, job: Job): CloudMap {
   const { layer, middle: c } = job, [e, n] = across(c), half = HALVES[layer], map = new Float32Array(MAP * MAP * 4), step = (2 * half) / MAP; let top = 0, floor = 1e9;
   for (let j = 0, o = 0; j < MAP; j += 1) for (let i = 0; i < MAP; i += 1, o += 4) { const a = ((i + 0.5) * step - half) / RADIUS, b = ((j + 0.5) * step - half) / RADIUS, q = 1 - a * a - b * b; if (q <= 0.0004) { map[o + 1] = 2000; map[o + 2] = THICK; continue; } const w = Math.sqrt(q); skyAt(told, job, c[0] * w + e[0] * a + n[0] * b, c[1] * w + e[1] * a + n[1] * b, c[2] * w + e[2] * a + n[2] * b, step, map, o); }
-  for (let o = 0; o < map.length; o += 4) if (map[o] > NONE) { top = Math.max(top, map[o + 1] + map[o + 2] * reachOf(map[o]) + 20); floor = Math.min(floor, map[o + 1] - 10); }
+  for (let o = 0; o < map.length; o += 4) if (Math.max(map[o], map[o] + map[o + 3]) > NONE) { top = Math.max(top, map[o + 1] + map[o + 2] * reachOf(Math.max(map[o], map[o] + map[o + 3])) + 20); floor = Math.min(floor, map[o + 1] - 10); }
   return { layer, middle: c, e, n, map, top, floor, any: top > 0 };
 }
 /** The lumps' picture: four sizes of them, each half of the one before, one in each number of a place; smooth, and without a seam where it comes round. The same for every world. */
@@ -79,6 +79,8 @@ export function lumps(): Uint8Array {
   return out;
 }
 
+/** The dark light is bluer from high up: 124 138 178 against 148 156 172 near by, as counted in the aim from 110 km. */
+const AFAR = [124 / 148, 138 / 156, 178 / 172] as const;
 type Program = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
 /** Colour and light as the cloud wants them (`look.ts`). */
 type Lit = { cloud: number[]; sun: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
@@ -91,7 +93,7 @@ export class Clouds {
   private sky: Sky | null = null;
   private step = 0;
   private card: { gl: WebGL2RenderingContext; look: Program; tops: Program; coarser: Program; frame: WebGLFramebuffer; map: WebGLTexture; roof: WebGLTexture; lump: WebGLTexture; none: WebGLVertexArrayObject } | null = null;
-  private numbers = { e: new Float32Array(12), n: new Float32Array(12), from: new Float32Array(8), half: new Float32Array(4), eye: new Float32Array(3), lump: new Float32Array(3), turn: new Float32Array(9), how: new Float32Array(4), shell: new Float32Array(2) };
+  private numbers = { e: new Float32Array(12), n: new Float32Array(12), from: new Float32Array(8), half: new Float32Array(4), eye: new Float32Array(3), lump: new Float32Array(3), turn: new Float32Array(9), how: new Float32Array(4), shell: new Float32Array(2), cloud: new Float32Array(12) };
   /** How many looks a cell near the deck and from high up; the most cloud there may be told (0: none is drawn). */
   knobs = { near: 40, far: 16, fine: 0.02 };
   /** `helper` makes a map somewhere else and hands it back when it is whole. */
@@ -139,11 +141,29 @@ export class Clouds {
     ([[gl.TEXTURE_2D_ARRAY, c.map, 'uCMap', 4], [gl.TEXTURE_3D, c.lump, 'uCLump', 6], [gl.TEXTURE_2D_ARRAY, c.roof, 'uCRoof', 7]] as const).forEach(([t, x, u, k]) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t, x); gl.uniform1i(at[u], k); }); gl.activeTexture(gl.TEXTURE0);
     gl.uniform3fv(at.uCE, N.e); gl.uniform3fv(at.uCN, N.n); gl.uniform2fv(at.uCFrom, N.from); gl.uniform4fv(at.uCHalf, N.half); gl.uniform3fv(at.uCEye, N.eye); gl.uniform3fv(at.uCLumpAt, N.lump); gl.uniformMatrix3fv(at.uCTurn, false, N.turn); gl.uniform4fv(at.uCHow, N.how); gl.uniform2fv(at.uCShell, N.shell);
   }
+  /** HOW DEEP IN A CLOUD a place is, as the card has it (cIn, its great lumps and the next two sizes): metres from the world's middle, true height. Told out of the maps that lie there, for who can't ask the card. */
+  depth(X: number, Y: number, Z: number): number {
+    if (this.sky === null) return -1; const by = windOf(this.sky.drift), [x, y, z] = turned([X, Y, Z], by), r = Math.sqrt(x * x + y * y + z * z); for (const m of this.maps) {
+      if (m === null) continue; const half = HALVES[m.layer], u = (((x * m.e[0] + y * m.e[1] + z * m.e[2]) * RADIUS) / r / half + 1) * (MAP / 2) - 0.5, v = (((x * m.n[0] + y * m.n[1] + z * m.n[2]) * RADIUS) / r / half + 1) * (MAP / 2) - 0.5; if (Math.min(u, v) < 8 || Math.max(u, v) > MAP - 9) continue;
+      const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, at = (k: number): number => { const o = (j * MAP + i) * 4 + k; return (m.map[o] * (1 - a) + m.map[o + 4] * a) * (1 - b) + (m.map[o + MAP * 4] * (1 - a) + m.map[o + MAP * 4 + 4] * a) * b; }, much = at(0) + at(3), h = (r - RADIUS - at(1)) / at(2); if (h <= 0 || h >= 1 || much <= NONE) return -0.3;
+      const grown = 0.25 + 0.75 * Math.min(1, much * 1.25), high = Math.max(0, h / grown - 0.25), foot = Math.max(0, 1 - h / 0.07), less = 1 - much + THINS * high ** 1.5 + 0.5 * foot * foot * (3 - 2 * foot), step = (HEAP * ROUND_IN) / LUMP, P = [x, y, z].map((w) => w / step - 0.5), I = P.map(Math.floor), T = P.map((w, k) => w - I[k]), n = [0, 0, 0, 0]; for (let q = 0; q < 8; q += 1) { const w = (q & 1 ? T[0] : 1 - T[0]) * (q & 2 ? T[1] : 1 - T[1]) * (q & 4 ? T[2] : 1 - T[2]), o = ((((I[2] + (q >> 2)) & (LUMP - 1)) * LUMP + ((I[1] + ((q >> 1) & 1)) & (LUMP - 1))) * LUMP + ((I[0] + (q & 1)) & (LUMP - 1))) * 4; for (let k = 0; k < 4; k += 1) n[k] += w * (this.picture[o + k] / 255 - 0.5); }
+      const all = 1.8 / 2.77, d = 0.5 + all * (n[0] + 0.64 * n[1]) - less; return Math.min(MOST - less, d + Math.min(all * (0.41 * n[2] + 0.262 * n[3]), Math.max(0, 1.5 * d + 0.18))); }
+    return -1;
+  }
+  private readonly dim: { sunInk: Three } = { sunInk: [0, 0, 0] };
+  /** The light for what stands close by: a cloud before the sun takes as much of it as of nine places round the eye's foot lie in its shade. No cloud there: the very same light. */
+  over<L extends { sun: Three; sunInk: Three }>(eye: Eye, look: L): L {
+    const up = eye.up ?? 0; if (!this.any || up > 400) return look; const l = Math.sqrt(dot(eye.at, eye.at)), low = dot(eye.at, look.sun) / l; if (low < 0.03) return look; let lit = 0;
+    for (let k = 0; k < 9; k += 1) { const a = ((k % 3) - 1) * 30, b = (Math.floor(k / 3) - 1) * 30, [x, y, z] = [0, 1, 2].map((c) => (eye.at[c] / l) * (l - up) + eye.right[c] * a + eye.ahead[c] * b), here = Math.sqrt(x * x + y * y + z * z) - RADIUS; let dark = false; for (const m of [this.at(x, y, z)]) for (const part of [0.12, 0.3]) { if (m === null || dark) break; const far = (m[0] + m[1] * part - here) / low; if (far > 0 && this.depth(x + look.sun[0] * far, y + look.sun[1] * far, z + look.sun[2] * far) > 0) dark = true; } if (!dark) lit += 1 / 9; }
+    if (lit > 0.999) return look; for (let c = 0; c < 3; c += 1) this.dim.sunInk[c] = look.sunInk[c] * lit; return Object.assign(Object.create(look) as L, this.dim);
+  }
+  /** Floor and thickness over a place, by its nearest sample. */
+  private at(X: number, Y: number, Z: number): [number, number] | null { const m = this.maps[0]; if (m === null || this.sky === null) return null; const [x, y, z] = turned([X, Y, Z], windOf(this.sky.drift)), i = (w: Three): number => Math.min(MAP - 1, Math.max(0, Math.round(((x * w[0] + y * w[1] + z * w[2]) / HALVES[0] + 1) * (MAP / 2) - 0.5))), o = (i(m.n) * MAP + i(m.e)) * 4; return [m.map[o + 1], m.map[o + 2]]; }
   /** The clouds into what is bound, with their depth, before the land: what they hide is then never worked out. */
   draw(gl: WebGL2RenderingContext, eye: Eye, look: Lit, lens: readonly [number, number]): void {
-    if (!this.any) return; const c = this.start(gl), { p, at } = c.look, up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, t = Math.min(1, Math.max(0, (up - 6000) / 8000)), { right: R, down: D, ahead: H } = eye;
+    if (!this.any) return; const c = this.start(gl), { p, at } = c.look, up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, t = Math.min(1, Math.max(0, (up - 6000) / 8000)), { right: R, down: D, ahead: H } = eye, N = this.numbers;
     gl.useProgram(p); gl.bindVertexArray(c.none); this.hand(gl, at, eye); gl.uniform1f(at.uFine, this.knobs.fine); gl.uniform1i(at.uLooks, Math.round(this.knobs.near + (this.knobs.far - this.knobs.near) * t));
-    gl.uniform4f(at.uSee, (eye.w * eye.cell) / 2, (eye.h * eye.cell) / 2, lens[0], lens[1]); gl.uniformMatrix3fv(at.uWay, false, [R[0], R[1], R[2], D[0], D[1], D[2], H[0], H[1], H[2]]); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uCloud, look.cloud); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
+    gl.uniform4f(at.uSee, (eye.w * eye.cell) / 2, (eye.h * eye.cell) / 2, lens[0], lens[1]); gl.uniformMatrix3fv(at.uWay, false, [R[0], R[1], R[2], D[0], D[1], D[2], H[0], H[1], H[2]]); gl.uniform3fv(at.uSun, look.sun); for (let k = 0; k < 12; k += 1) N.cloud[k] = look.cloud[k] * (k < 3 ? 1 + (AFAR[k] - 1) * Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 1e4) / Math.log(11))) : 1); gl.uniform3fv(at.uCloud, N.cloud); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
     gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); this.clear(gl);
   }
   clear(gl: WebGL2RenderingContext): void { for (const [t, k] of [[gl.TEXTURE_2D_ARRAY, 4], [gl.TEXTURE_3D, 6], [gl.TEXTURE_2D_ARRAY, 7]] as const) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t, null); } gl.activeTexture(gl.TEXTURE0); }
