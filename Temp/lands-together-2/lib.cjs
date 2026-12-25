@@ -11,7 +11,7 @@ function open(on = 'all', opts = {}) {
   L.has = has; return L;
 }
 /** LAND FOR EVERYBODY: `real:60-501`, the body of a real universe that Temp/land-for-all/choose.cjs chose (out/chosen/60-501.json), as the page itself makes it: from its own numbers, and with its old seas, for the page's switch for those is off. */
-function real(L, which) { const c = JSON.parse(require('node:fs').readFileSync(path.join(__dirname, '..', 'land-for-all', 'out', 'chosen', `${which}.json`))), { body, sun, seed, age } = c.made, was = L.SEAS.GROWN.seas; L.SEAS.GROWN.seas = false; try { return { w: L.T.makeWorld(body, sun, seed, age), body, system: c.system, planet: c.planet, sun }; } finally { L.SEAS.GROWN.seas = was; } }
+function real(L, which) { const c = JSON.parse(require('node:fs').readFileSync(path.join(__dirname, '..', 'land-for-all', 'out', 'chosen', `${which.split('-').slice(0, 2).join('-')}.json`))), { body, sun, seed, age } = c.made, was = L.SEAS.GROWN.seas; L.SEAS.GROWN.seas = false; try { return { w: L.T.makeWorld(body, sun, seed, age), body, system: c.system, planet: c.planet, sun }; } finally { L.SEAS.GROWN.seas = was; } }
 /** A world with its land begun; `fans`: how many of its deltas are made at once (the strongest first), all by default. */
 function world(L, name, { fans = 99 } = {}) {
   const [kind, nth] = name.split(':'); const got = kind === 'real' ? real(L, nth) : nth === undefined ? L.bench.worldOf(L, null, 0, kind) : L.bench.worldOf(L, kind, +nth); const W = got.w;
