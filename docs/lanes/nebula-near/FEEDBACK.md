@@ -68,3 +68,10 @@ Your law goes by `kind === 'birth'` in several places, so a dark cloud stays as 
 - **Another lane goes first with a dead sun's light on the clouds near it:** a cloud gets `guests`, lamps that only shine and eat no gas, kept as `v.guests` and never in `v.lamps`. When you merge it they must reach `thrownAt` in `march.ts`, the lamps and the `Part` in `askAir`, and `airWord`; never the eaters, the tearing or the wind. "Every sun out: black" counts guests among the suns.
 
 **The order:** 1 (from 1.0 to 0.6), then 2, then 3, then speed at home.
+
+## 09:23Z: `going-in-today-and-new.png`: the torn picture is gone, but what comes instead is fog
+Above: torn, folded, wrong, yet a cloud with body. Below: from the second still on a blurred blot, then hardly anything. **Never blurred** holds for clouds as well, and seen from within they've had the best marks of all: skins, walls, threads, dark between. So:
+1. The rough soft sky may stand for a third of a second at the most, never while one rolls on. What is needed must be made AHEAD: a hand that rolls toward a cloud says so two or three rolls before.
+2. Between 1.0 and 0.6: the near gas drawn from the lit block for where one IS (your own `air.ts`), at full crispness, coarser only in the far part; the sky behind it from the last place, never drawn out more than twice.
+3. The last two stills: one stands in a star-birth cloud and sees a faint violet haze and one sun. There should be walls of gas lit by their suns on every side. If that is what the block gives at this place, the block is too coarse or its light too weak: hold it against the cloud's own truth beside it.
+Show the same row again, with the truth (dear, no matter how slow) as a third line. No push of a look before it stands beside that.
