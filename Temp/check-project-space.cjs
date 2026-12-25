@@ -1,6 +1,6 @@
 /*
  * Members' projects (SPEC-new-projects.md), the rules and the mock store:
- *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/order.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/order.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts app/lib/audio/project-song.ts app/lib/audio/format.ts app/lib/audio/mock-music-repository.ts app/lib/watch/links.ts app/lib/watch/songs.ts app/lib/audio/forum-tracks.ts app/lib/forum/mock-repository.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-project-space.cjs
  *
  *   1. every role against every action: see it, see a shelf, write on a shelf, change its settings, remove it;
@@ -13,7 +13,10 @@
  *   6. people: added by the owner and managers, an editor on the ticked shelves only, nobody raising themself, anybody
  *      leaving, and nobody adding a person who blocked them;
  *   7. the board: the order by drag and by key, whom a card is for, who may move one, and two people moving
- *      different cards both landing.
+ *      different cards both landing;
+ *   8. the timeline: a real day or own words, real days kept in order among events in words, by filing and by key;
+ *   9. music: who may file a song, and a project's song kept out of the published queue, the listen log, playlists
+ *      and rooms' queues.
  *
  * The database's own rules (change A) are asked live when that lands.
  */
@@ -304,7 +307,115 @@ const person = (id, role, shelves = null) => ({ projectId: 'p', personId: id, pe
   for (const one of order.placeCard(theirs, letter.id, 'todo', 0)) await beeAgain.moveItem(one.id, one);
   assert.deepEqual((await owner.listItems(wall.id, 'board')).map((one) => [one.title, one.lane]).sort(), [['INK', 'done'], ['LETTERS', 'todo']]);
 
-  console.log('ok check-project-space: every role against every action, addresses, what may be written, the mock store, pictures, people and the board');
+  // 8. The timeline.
+  const event = (id, position, date = null) => ({ id, position, date });
+  const line = (events) => order.inTime(events).map((one) => one.id).join('');
+  const filed2 = (events, id) => line(order.applyMoves(events, order.fileByDate(events, id)));
+  // a=2020, w=words, b=2030, then one more filed at the end.
+  const days = [event('a', 1, '2020-01-01'), event('w', 2), event('b', 3, '2030-01-01')];
+  assert.equal(filed2([...days, event('n', 4, '2025-06-01')], 'n'), 'awnb', 'just before the first later day');
+  assert.equal(filed2([...days, event('n', 4, '2010-06-01')], 'n'), 'nawb');
+  assert.equal(filed2([...days, event('n', 4, '2040-06-01')], 'n'), 'awbn');
+  assert.deepEqual(order.fileByDate([...days, event('n', 4)], 'n'), [], 'own words stay where they are put');
+  assert.deepEqual(order.fileByDate([...days, event('n', 4, '2030-01-01')], 'n'), [], 'the same day after it is in order already');
+  assert.equal(filed2([event('p', 1), event('b', 2, '2030-01-01'), event('n', 3, '2020-01-01')], 'n'), 'pnb', 'words before it stay before it');
+  assert.equal(line([event('z', 2, '2022-01-01'), event('y', 2, '2021-01-01')]), 'yz', 'two filed in one place at once go by their days');
+  // The keys: an event in words goes anywhere, two real days never swap the wrong way round.
+  assert.equal(order.stepEvent(days, 'w', 'up'), 0);
+  assert.equal(order.stepEvent(days, 'w', 'down'), 2);
+  assert.equal(order.stepEvent(days, 'b', 'up'), 1, 'past an event in words');
+  const touching = [event('a', 1, '2020-01-01'), event('b', 2, '2030-01-01'), event('c', 3, '2030-01-01')];
+  assert.equal(order.stepEvent(touching, 'b', 'up'), null, 'not above an earlier day');
+  assert.equal(order.stepEvent(touching, 'a', 'down'), null, 'nor below a later one');
+  assert.equal(order.stepEvent(touching, 'c', 'up'), 1, 'the same day either way');
+
+  assert.equal(rules.isDay('2026-02-28'), true);
+  for (const bad of ['2026-02-30', '2026-13-01', '0000-01-01', '26-01-01', 'winter', '']) assert.equal(rules.isDay(bad), false, bad);
+  const time = (more) => rules.cleanItem('timeline', { title: 'T', body: '', url: '', ...more });
+  assert.match(time({}).why, /SAY WHEN/);
+  assert.match(time({ date: '2026-02-30' }).why, /NOT A DATE/);
+  assert.match(time({ dateWords: 'x'.repeat(61) }).why, /60 LETTERS/);
+  assert.deepEqual(time({ date: '2026-12-25', dateWords: 'also' }).value, { title: 'T', body: '', url: '', date: '2026-12-25', dateWords: '' }, 'a real day wins');
+  assert.deepEqual(time({ date: '', dateWords: '  YEAR  12, WINTER ' }).value, { title: 'T', body: '', url: '', date: null, dateWords: 'YEAR 12, WINTER' });
+
+  kept.clear();
+  const saga = await owner.create({ ...input, visibility: 'public', shelves: ['timeline'] });
+  const when = (title, more) => owner.addItem(saga.id, 'timeline', { title, body: '', url: '', ...more });
+  const fall = await when('FALL', { date: '2030-01-01' });
+  const winter = await when('WINTER', { dateWords: 'YEAR 12' });
+  assert.deepEqual([winter.date, winter.dateWords, winter.lane], [null, 'YEAR 12', null]);
+  await assert.rejects(when('x', {}), /SAY WHEN/);
+  await assert.rejects(owner.moveItem(fall.id, { lane: 'done', position: 1 }), 'an event has no column');
+  await assert.rejects(stranger.moveItem(fall.id, { position: 9 }));
+  await owner.moveItem(winter.id, { position: fall.position - 1 });
+  assert.deepEqual(order.inTime(await visitor.listItems(saga.id, 'timeline')).map((one) => one.title), ['WINTER', 'FALL']);
+  const changedDay = await owner.updateItem(fall.id, { title: 'FALL', body: '', url: '', date: null, dateWords: 'LATER' });
+  assert.deepEqual([changedDay.date, changedDay.dateWords], [null, 'LATER'], 'a real day can become words');
+
+  // 9. Music.
+  const { isProjectSong, PROJECT_SONG_STAYS } = require('./project-space-out/audio/project-song.js');
+  const { queueRefusal } = require('./project-space-out/watch/links.js');
+  const { songLink } = require('./project-space-out/watch/songs.js');
+  const { getMockMusicRepository } = require('./project-space-out/audio/mock-music-repository.js');
+  const private_ = 'https://api.debaser.site/storage/v1/object/public/project-files/abc/music/x.mp3';
+  const theme = '/assets/audio/theme.mp3';
+  for (const yes of [private_, 'data:audio/wav;base64,AA', 'project:item-1']) assert.equal(isProjectSong(yes), true, yes);
+  for (const no of [theme, 'https://api.debaser.site/storage/v1/object/public/mp3/a.mp3', '', null, undefined]) assert.equal(isProjectSong(no), false, String(no));
+  assert.equal(queueRefusal(songLink({ src: private_, title: 't' })), PROJECT_SONG_STAYS, 'no room\'s queue takes it');
+  assert.equal(queueRefusal(songLink({ src: theme, title: 't' })), null, 'other songs still queue');
+
+  kept.clear();
+  const music = getMockMusicRepository();
+  const row1 = (trackId) => ({ userId: 'u', trackId, trackIndex: 0, trackTotal: 1, positionSeconds: 1, isPublic: true });
+  const everything = () => JSON.stringify([...kept]);
+  await music.logListen('u', private_);
+  await music.publishQueue(row1(private_));
+  assert.equal(await music.readOwnQueue('u'), null, 'nothing is published');
+  assert.equal(everything().includes('project-files'), false, 'no listen row and no queue row');
+  await music.logListen('u', theme);
+  await music.publishQueue(row1(theme));
+  assert.notEqual(await music.readOwnQueue('u'), null, 'another song publishes as before');
+  const entry = (trackId, link) => ({ trackId, addedAt: '2026-01-01T00:00:00.000Z', ...(link ? { link } : {}) });
+  const playlist = await music.savePlaylist({ ownerId: 'u', name: 'mine', items: [entry('a'), entry(private_), entry('b', songLink({ src: private_, title: 't' }))] });
+  assert.deepEqual(playlist.items.map((one) => one.trackId), ['a'], 'a saved list leaves a project\'s song out');
+  await assert.rejects(music.togglePlaylistTrack({ ownerId: 'u', playlistId: playlist.id, trackId: 'project:item-1' }), /STAYS IN ITS PROJECT/);
+
+  // A post is public: nothing is filed under one, and neither forum store takes one.
+  const { trackTargets } = require('./project-space-out/audio/forum-tracks.js');
+  const { getMockForumRepository } = require('./project-space-out/forum/mock-repository.js');
+  const shelfTrack = (src) => ({ id: src, title: src, credit: 'x', kind: '', src, length: '--:--', tags: [], folderPath: null, shelf: 'bucket' });
+  assert.deepEqual(trackTargets([shelfTrack(theme), shelfTrack(private_)]).map((one) => one.anchor.id), [`track:${theme}`], 'FILE UNDER leaves it out');
+  const forum = getMockForumRepository();
+  const post = { title: 'T', body: 'B', author: { id: 'u', displayName: 'U' }, anchor: { kind: 'general', id: 'general', label: 'BOARD' } };
+  const carried = { src: private_, title: 't', credit: 'x', tags: [] };
+  await assert.rejects(forum.createThread({ ...post, track: carried }), /STAYS IN ITS PROJECT/);
+  await assert.rejects(forum.createThread({ ...post, anchor: { kind: 'track', id: `track:${private_}`, label: 't' } }), /STAYS IN ITS PROJECT/);
+  await assert.rejects(forum.createThread({ ...post, anchor: { kind: 'track', id: 'track:data:audio/wav;base64,AA', label: 't' } }), /STAYS IN ITS PROJECT/);
+  const kind = await forum.createThread(post);
+  await assert.rejects(forum.addComment({ threadId: kind.id, body: 'b', author: post.author, track: carried }), /STAYS IN ITS PROJECT/);
+
+  kept.clear();
+  const album = await owner.create({ ...input, visibility: 'public', shelves: ['music'] });
+  const wav = new Blob([new Uint8Array([82, 73, 70, 70])], { type: 'audio/wav' });
+  await assert.rejects(stranger.fileSound(album.id, wav), 'somebody not on it files nothing');
+  await assert.rejects(owner.fileSound(album.id, new Blob(['x'], { type: 'video/mp4' })), /MP3, M4A/);
+  assert.match(files.soundRefusal({ type: 'audio/mpeg', size: files.SOUND_MAX_BYTES + 1 }), /20 MB/);
+  const songFile = await owner.fileSound(album.id, wav);
+  assert.ok(songFile.startsWith(`${album.id}/music/`) && songFile.endsWith('.wav'));
+  const sound = { file: songFile, seconds: 4, bytes: 4 };
+  const add9 = (more) => owner.addItem(album.id, 'music', { title: 'T', body: 'SCORE', url: '', sound, ...more });
+  await assert.rejects(add9({ sound: undefined }), /CHOOSE A SOUND/);
+  await assert.rejects(add9({ body: 'REMIX' }), /SCORE OR A ROUGH MIX/);
+  await assert.rejects(add9({ title: ' ' }), /TITLE/);
+  await assert.rejects(owner.addItem(album.id, 'gallery', { title: '', body: '', url: '', sound }), 'only MUSIC takes a sound');
+  const song = await add9({});
+  assert.deepEqual([song.file, song.thumb, song.seconds, song.body], [songFile, null, 4, 'SCORE']);
+  assert.equal(isProjectSong(owner.pictureUrl(song.file)), true, 'the address it plays from is known for a project\'s');
+  assert.equal((await owner.updateItem(song.id, { title: 'T2', body: 'ROUGH MIX', url: '' })).file, songFile, 'new words keep the sound');
+  await owner.removeItem(song.id);
+  assert.deepEqual(filed(), [], 'removing the song removes its file');
+
+  console.log('ok check-project-space: every role against every action, addresses, what may be written, the mock store, pictures, people, the board, the timeline and music');
 })().catch((error) => {
   console.error(error);
   process.exit(1);
