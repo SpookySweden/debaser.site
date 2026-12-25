@@ -127,7 +127,7 @@ void main() { uvec4 u = texelFetch(uU, ivec2(gl_FragCoord.xy), 0); oA = u8(u.x);
 const halfF = `${HEAD}uniform highp usampler2D uU; uniform int uM; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oK;
 vec4 u8(uint u) { return vec4(uvec4(u, u >> 8, u >> 16, u >> 24) & 255u) / 255.0; }
 void four(ivec2 p, out vec4 a, out vec4 b, out vec4 k) { uvec4 t[4] = uvec4[4](texelFetch(uU, p, 0), texelFetch(uU, p + ivec2(1, 0), 0), texelFetch(uU, p + ivec2(0, 1), 0), texelFetch(uU, p + ivec2(1, 1), 0)); a = b = k = vec4(0); for (int i = 0; i < 4; i += 1) { a += u8(t[i].x); b += u8(t[i].y); k += u8(t[i].w); } a *= 0.25; b *= 0.25; k *= 0.25; }
-vec4 stored(vec4 v) { return floor(v * 255.0 + 0.5) / 255.0; }
+vec4 stored(vec4 v) { return roundEven(v * 255.0) / 255.0; }
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); if (uM == 1) { four(p * 2, oA, oB, oK); return; } oA = oB = oK = vec4(0); for (int i = 0; i < 4; i += 1) { vec4 a, b, k; four(p * 4 + ivec2(i & 1, i >> 1) * 2, a, b, k); oA += stored(a); oB += stored(b); oK += stored(k); } oA *= 0.25; oB *= 0.25; oK *= 0.25; }`;
 
 /** THE LAND. Everything told from the eye: a node's middle worked out in doubles, its corners from there. */
