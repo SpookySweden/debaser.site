@@ -10,6 +10,8 @@
  *   PEBBLES  told from twice the size on: what the list leaves out for it the card would have folded away, to the last cell; and the picture goes no farther from the one with all than was looked at (docs/lanes/call-up/stills/pebbles.png): 4,900 cells, one in forty, a bound of this lane's own
  *   ARRIVE  while one is far off all is made ready, a little each picture, and nothing is shown for it
  *   DIG    somebody digs, heaps, fells: the very next picture is the old way's with all rows sent anew; only the changed tiles' rows are sent; and the card lost and given back shows the same, what was dug still dug
+ * SINCE SHADOWS FOR THE GROUND (docs/lanes/ground-shadows/REPORT.md) the ground is lit by another law than near.ts as it was: BESIDE, SHADOWS and DIG, which hold whole pictures against the old ones, are red for that and wait for a new measure.
+ * What is felled is held by Temp/check-ground-shadows.cjs, FELLED. TILES, HOLDS, TURN, FALL, LOW and DRAWN stand as before.
  *   node Temp/check-call-up.cjs [--only TURN,LOW] [--plants]      four side by side; the first run makes the things (a minute and a half)
  */
 const fs = require('node:fs'), { spawn } = require('node:child_process'), { stage, ready, bundle, THINGS } = require('./call-up/stage.cjs');
