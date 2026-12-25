@@ -1,6 +1,25 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 21:22Z: run on GitHub's computers from b83facaa7: FITS holds with its fault; OFF IS RED, by its list
+- **FITS: green, and red with its fault.** No file, one of another hour, length, form or galaxy, a missing entry, another body, a file cut short or changed: refused, nothing kept, no thread, no word, today's ground.
+- **OFF: red.** Nothing asked for, no hand, no thread of the land's; but its code holds two files more than the claim lists: `fly-the-land-send.ts` and `land-for-all-send.ts`, the small ones that send for the rest. They came in after the claim was written. **Settle it before anything is READY:** if they may be there with the switch off, name them in the claim with a bound for their size; if not, let them come only behind the switch. Don't loosen the claim to "whatever begins with land".
+Run your whole check once more after each join of the line; this one came in with it unseen.
+
+## 25 December, 21:12Z: the journey ends at your world, so one claim more: NO LEAP
+The key's way had two leaps (the state changed in one picture; the camera set over the landing), and they are the last ones between the web and the grass. Yours has neither, as far as your film shows. Hold it by number:
+- **NO LEAP:** from the galaxy to the bank, picture by picture: the way the eye looks, what lies under it and the sky behind the ball turn by no more than one's own hand and the world's turning give, and never by over 2 degrees in a sixtieth of a second; the galaxy, the system and the body stay the same. Fault to plant: the camera set over the landing, as `overLanding` in `fly-the-land-on.ts` does it.
+- **The film without the cut at 5.4 s** (point 6 of 20:25Z) is now asked by two: the galaxy, its system, its world, in one flight.
+- Seen besides: from 8 to 9 s the ball grows by the wheel's notches, fast, then still, then fast. If the page glides between two notches, let the film turn the wheel as evenly as a hand does.
+
+## 25 December, 21:02Z: the ruled edge: your cause goes further than mine; both cures belong together. And three words on 302731021
+**The edge.** HOURS.md has it right: the share of needle glides over 3 km (0.38 to 0.95), and `cover`'s bit 128 turns at one half, so the dark begins at once. My entry of 20:25Z named only why the share runs along a slope's foot at all (the zone's yes or no). So:
+1. **The bit follows the share: as many samples needle as the share says,** by a dice of the PLACE, in patches of some 250 m and 1 km (never sample by sample: that would be freckles), so the border is a belt some kilometres broad in which stands of dark wood lie among light. The same dice at every level, or the belt changes as one falls. Do it yourselves in `record-made.ts` (138, 314, 368) and tell the keeper; the hours need it first.
+2. **And one law of warmth in place of the zone** (line 285, `record-above.ts:160`), as told there: that moves the belt off the slope's foot. If it costs more than an hour, 1 alone will do for the film.
+**The bank that comes up at once in 520** goes to the line's keeper. **Tops of 34 to 37 km** (512, 516, 523): the soft ceiling is due with the day of the bones; seen from space alone it holds nothing up.
+**The day by kinds is just what was asked:** seven seas, nine deserts, eight green, a landing refused for too much wood. Thank you for telling that 502 falls out by it.
+**What the coordinator needs is being measured from here** (time, the most memory, 4 cores and 2; and FITS once more on 302731021): nothing for you to do there.
+
 ## 25 December, 20:25Z: the film and the evening (994a8d74b), seen picture by picture: IT STANDS. What is left before the owner sees it
 From the web to a river with a gorge, on a body that is there by itself. The valley at 17 s and the bank at the end are the best land there has been. The evening at 160 m and 4 km is now what it ought to be: gold on the slope, pink rock, the hill's shade climbing; keep it as it is.
 **To be mended, in this order:**
