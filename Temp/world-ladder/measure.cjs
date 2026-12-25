@@ -30,9 +30,9 @@ function means(L, land, p) {
 }
 /** A piece's rivers: steps that climb; and of the parents' rivers through its own ground, those it doesn't have within a sample and a half at their knots, with their water. */
 function rivers(L, land, p) {
-  let climbs = 0, steps = 0; for (let k = 0; k < 25600; k += 1) { const d = p.rec[k]; if (d > 7) continue; steps += 1; if (p.h[k + L.grid.DX[d] + L.grid.DY[d] * 160] > p.h[k]) climbs += 1; } let told = 0, lost = 0; const lostWater = [], where = [];
+  let climbs = 0, steps = 0; for (let k = 0; k < 25600; k += 1) { const d = p.rec[k]; if (d > 7) continue; steps += 1; if (p.h[k + L.grid.DX[d] + L.grid.DY[d] * 160] > p.h[k]) climbs += 1; } /* (A river, thirty samples of land and more, that stops on dry ground inside the piece.) */ let ends = 0; for (let y = 1; y < 159; y += 1) for (let x = 1; x < 159; x += 1) { const k = y * 160 + x; if (p.rec[k] === 8 && p.ground[k] !== 1 && p.ground[k] !== 2 && p.water[k] >= 30 * own(L, land, p, k)) ends += 1; } let told = 0, lost = 0; const lostWater = [], where = [];
   for (const o of L.pieces.parentsOf(p.name)) { const r = L.DEEP.riversOf(land, o, 4); for (let k = 0; k < r.length; k += 8) { if (r[k] < 16 || r[k + 1] < 16 || r[k] > 143 || r[k + 1] > 143) continue; const [u, v] = X.within(L, p.name, X.placeOf(L, o, r[k], r[k + 1])); if (u < 18 || v < 18 || u > 141 || v > 141) continue; told += 1; /* (Hard by a joint of the parents' own two of them tell of it, each its own water.) */ const need = Math.min(r[k], r[k + 1]) < 18 || Math.max(r[k], r[k + 1]) > 141 ? 0.5 : 0.99; const i = Math.round(u), j = Math.round(v); let ok = p.ground[j * 160 + i] === 1; for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) if (p.water[(j + b) * 160 + i + a] >= r[k + 6] * need) ok = true; if (!ok) { lost += 1; lostWater.push(r[k + 6]); where.push([i, j, p.ground[j * 160 + i], Math.round(r[k + 6] / own(L, land, p, j * 160 + i)), Math.round(p.water[j * 160 + i] / own(L, land, p, j * 160 + i)), +(r[k + 2] - p.h[j * 160 + i]).toFixed(1)]); } } }
-  return { steps, climbs, told, lost, most: Math.max(0, ...lostWater), where };
+  return { ends, steps, climbs, told, lost, most: Math.max(0, ...lostWater), where };
 }
 module.exports = { joints, edgeSpots, means, rivers, own };
 if (require.main === module) {

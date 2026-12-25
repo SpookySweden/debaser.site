@@ -285,13 +285,15 @@ const FLOOR_RISE = 0.006;
 const SIDES = 0.5;
 /** The banks of a river handed down stand over it by this much of a sample. */
 const BANK = 0.002;
+/** A river that breaks off is led on to water no farther than this (samples). */
+const BRIDGES = 16;
 /** Two rivers join within so many stretches or they don't join here. */
 const JOINS = 12;
 
 type Stretch = { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; water: number; id: number; next: number; floor: number; sea: boolean };
 
 /** What the last piece was told and what became of it (for the checks and the bench). */
-export const TOLD = { stretches: 0, strays: 0, strayWater: 0, great: 0 };
+export const TOLD = { stretches: 0, strays: 0, strayWater: 0, /** Rivers that end on dry land. */ ends: 0 };
 
 /** A piece grown (its parents first, if they are not kept): put in `land.deep` by its last step and not before. */
 export function* deepSteps(land: Land, name: number): Generator<undefined, Deep> {
@@ -546,6 +548,68 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       chain.push(m);
     }
     for (let k = chain.length - 1; k >= 0; k -= 1) lay(chain[k]);
+  }
+  // (Where two COUNTRY pieces each tell of a river in their own way it may break off at their joint, and a little before a coast that lies otherwise in the finer land: it goes on to the nearest water that isn't its own.)
+  TOLD.ends = 0;
+  let mended = false;
+  const ends: number[] = [];
+  for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) if (own[y * N + x] >= 0 && to[y * N + x] < 0) ends.push(y * N + x);
+  ends.sort((a, b) => area[b] - area[a] || a - b);
+  for (const c of ends) {
+    const x = c % N;
+    const y = (c - x) / N;
+    let goal = -1;
+    let least = BRIDGES * BRIDGES + 1;
+    for (let b = Math.max(1, y - BRIDGES); b <= Math.min(N - 2, y + BRIDGES); b += 1) for (let a = Math.max(1, x - BRIDGES); a <= Math.min(N - 2, x + BRIDGES); a += 1) {
+      const q = b * N + a;
+      const d = (a - x) * (a - x) + (b - y) * (b - y);
+      if (d >= least || q === c || (own[q] < 0 && fixed[q] !== GROUND.SEA)) continue;
+      // (Not one that runs into it, or it went round and round.)
+      let n = own[q] < 0 ? -1 : q;
+      while (n >= 0 && n !== c) n = own[n] < 0 ? -1 : to[n];
+      if (n === c) continue;
+      least = d;
+      goal = q;
+    }
+    if (goal < 0) {
+      TOLD.ends += 1;
+      continue;
+    }
+    mended = true;
+    const gx = goal % N;
+    const gy = (goal - gx) / N;
+    const steps = Math.max(Math.abs(gx - x), Math.abs(gy - y));
+    let last = c;
+    for (let q = 1; q <= steps; q += 1) {
+      const n = Math.round(y + ((gy - y) * q) / steps) * N + Math.round(x + ((gx - x) * q) / steps);
+      to[last] = n;
+      if (n === goal || own[n] >= 0 || fixed[n] === GROUND.SEA) break;
+      own[n] = own[c];
+      area[n] = area[c];
+      bed[n] = fixed[n] === GROUND.LAKE ? h[n] : bed[c];
+      if (fixed[n] !== GROUND.LAKE) fixed[n] = GROUND.BED;
+      last = n;
+      to[n] = -1;
+    }
+  }
+  // (What was joined on may lie higher than the end that came to it: then the river stands higher to there.)
+  if (mended) {
+    const done = W.seen.fill(0);
+    const way: number[] = [];
+    for (let c = 0; c < N * N; c += 1) {
+      if (own[c] < 0 || done[c] === 1) continue;
+      way.length = 0;
+      let n = c;
+      while (n >= 0 && own[n] >= 0 && done[n] === 0) {
+        done[n] = 1;
+        way.push(n);
+        n = to[n];
+      }
+      for (let k = way.length - 1; k >= 0; k -= 1) {
+        const next = to[way[k]];
+        if (next >= 0 && own[next] >= 0 && bed[next] > bed[way[k]]) bed[way[k]] = bed[next];
+      }
+    }
   }
   yield;
 

@@ -49,14 +49,14 @@ type Deep = {
 - **`h`.** The bench's one number: `METRES = 6100` metres to one height of the world's own land; `h / METRES` is what the rest of the code calls a height. **Sea** is where `ground` says so: there `h` is 0 or less, the sea's floor. In a **lake** it is the water's own level, flat. In a **river** it is the river's surface: how deep it is below that belongs to whoever draws the bank (see 5).
 - **`water`.** Land above times rain (0.08 in a desert to 1.08). At a river handed down it is the parent's figure, to the last bit but for rounding, so it is one amount on every level.
 - **`rec`.** The eight ways: `DX = 1, 1, 0, -1, -1, -1, 0, 1`, `DY = 0, 1, 1, 1, 0, -1, -1, -1` (`grid.ts`). Next sample: `x + DX[d], y + DY[d]`. Following it never climbs in `h` and always ends: in the sea or at the piece's rim.
-- **`ground`:** 0 SLOPE, 1 SEA, 2 LAKE, 3 BED (a river the level above handed down), 4 FLOOR (the flat a river has worn beside itself, laid by this level or one above), 5 BROOK (this level's own rivers). Rock, soil, wood and grass aren't in it: they follow from slope, `up`, `heat` and `wet`, by the laws that stand in `life.ts`.
+- **`ground`:** 0 SLOPE, 1 SEA, 2 LAKE, 3 BED (a river the level above handed down), 4 FLOOR (the flat a river has worn beside itself, laid by this level or one above), 5 BROOK (this level's own rivers, from 16 samples of land). A brook that isn't handed down yet (under 4 of the parent's samples) is each piece's own: at a joint it may break off. Rock, soil, wood and grass aren't in it: they follow from slope, `up`, `heat` and `wet`, by the laws that stand in `life.ts`.
 
 ## 5. Rivers as lines
-`riversOf(piece, least)` works them out of `rec`, `water` and `h`; they aren't kept twice. One flat `Float64Array`, eight numbers to a stretch: **x0, y0, z0, x1, y1, z1, water, floor**.
+`riversOf(land, name, least)` (`least`: from so many samples of land, 4 if nothing is said) works them out of `rec`, `water` and `h`; they aren't kept twice. One flat `Float64Array`, eight numbers to a stretch: **x0, y0, z0, x1, y1, z1, water, floor**.
 - x and y are samples of the kept piece, with fractions: the line is softened and bends a little by the place, so it doesn't step from sample to sample. **It is the very line the next finer level lays its bed along.** z in metres, never climbing from 0 to 1.
 - `water` as above. Width and depth are the drawer's: the bench's valley took a channel of about `0.0021 * sqrt(water)` metres wide on low ground; take that until somebody has a better one, but take the same on all sides.
 - `floor`: half the width, in metres, of the flat beside the river: `0.0165 * sqrt(water) * (1 + 0.4 * noise at the place)`.
-- **The law of floors:** a floor is laid by the ONE level where half of it is first a sample wide or more and less than a sample of the level above. Finer levels take it over as it lies. **Under 6 m, half width, nobody has laid it: that is yours.**
+- **The law of floors:** a floor is laid by the ONE level where half of it is first a sample wide or more and less than a sample of the level above. Finer levels take it over as it lies. (DISTRICT lays the wider ones too, at the most 9 km to either side.) A place belongs to the river it is nearest to for that one's size, and between two rivers that don't join a sill of the old ground is left. **Under 6 m, half width, nobody has laid it: that is yours.**
 
 ## 6. What is read of it
 - **A child** (four times finer, sixteen to a piece) reads, through `whoAt`, the heights of every piece that has a say in its 176 x 176; and of the same pieces, each its own 128, the rivers with four samples of land or more. Nothing else of the level above, and nothing of any level above that but the lakes and the sky.
@@ -64,6 +64,9 @@ type Deep = {
 - **What the child may do to it:** its heights mean what the parent's say (four by four); it adds only what is narrower than two of the parent's samples; a river handed down keeps its way and its water, and only falls. So what you read from a piece will still be true one level down, to within its own sample.
 
 ## 7. For the lanes that go below 6 m
-Take a FIELD piece as your parent and treat it as above: heights through `whoAt`, rivers by `riversOf(piece, 4 * 6.08 * 6.08)`, hold your own four by four to its heights, leave its rivers where they are. What it doesn't have: bridges between the 6 m samples, banks, stones, a river's bed under its surface.
+Take a FIELD piece as your parent and treat it as above: heights through `whoAt`, rivers by `riversOf(land, name, 4)`, hold your own four by four to its heights, leave its rivers where they are. What it doesn't have: bridges between the 6 m samples, banks, stones, a river's bed under its surface.
 
-**Files to try with:** `pieces/` beside this page: three pieces one inside the other, DISTRICT, PARISH and FIELD, and how to read them in `pieces/README.md` (they come within hours of this page).
+**Files to try with:** `pieces/` beside this page: three pieces one inside the other, DISTRICT, PARISH and FIELD, and how to read them in `pieces/README.md`.
+
+## Changed since version 1
+Nothing in the form: names, arrays, bytes, lines are as they were. What a piece holds changed: the coast bends below COUNTRY's samples; sills between floors; a river that broke off at a joint of two COUNTRY pieces, or short of the sea, goes on. The three files are made by the law as it is now.
