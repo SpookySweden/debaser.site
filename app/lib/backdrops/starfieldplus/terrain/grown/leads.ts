@@ -42,6 +42,12 @@ export const cutWithin = (l: number, g: number, cut = 0): number => (l > 5 ? 0 :
 /** How much of it stays white the year round: `colder` degrees under the line where snow stays. The finer land in it stands higher and lower than its mean: some, and more on a slope. */
 export const whiteWithin = (colder: number, g: number, step: number): number => 1 / (1 + Math.exp(clamp(-colder / (0.45 + 0.0065 * 0.35 * Math.min(1, g) * Math.min(step, 7000)), -30, 30)));
 
+/**
+ * GREEN OR YELLOW GOES BY WATER, NOT BY WARMTH: how much of a grassland is straw, 0 to 1. `falls`: rain against what this warmth could drink; two thirds of that is the usual border of the dry lands on a map, and grass turns to straw
+ * within some twentieth of it. Asked in one place only, by the first level to say who lives there; the ball is its sum and all others are dealt from it.
+ */
+export const strawOf = (rain: number, degrees: number): number => { const falls = (2.9 * rain) / (0.3 + 0.05 * clamp(degrees, 3, 30)), water = falls / (1 + falls); return 1 - smooth(0.35, 0.45, water); };
+
 export type Land = {
   l: number; /** Metres to a sample. */ step: number;
   /** RAST by RAST, the first sample being -HALO: heights, how high over the nearest water. */
