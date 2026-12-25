@@ -6,6 +6,7 @@ UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: t
 | When, which push | standing | walking | turning | falling | from 160 m | from 4 km | other programs made the chip slower by |
 |---|---|---|---|---|---|---|---|
 | 25 Dec 11:48Z, 536a31b24 (call-up, new shadows, both cures) | 11.4 (14.6 / 24.0) | 10.6 (13.6 / 16.6) | **15.9 (17.6 / 33.0)** | 11.1 (17.1 / 28.2) | 10.6 (16.1 / 22.0) | 3.2 (5.0 / 8.0) | 1.2 to 1.7 times |
+| 25 Dec 13:29Z, f19615870 (choosing the land, the dig) | 14.8 (16.7 / 21.5) | 14.5 (14.5 / 20.2) | **18.3 (18.6 / 22.4)** | 13.9 (16.0 / 20.3) | 12.6 (12.3 / 15.8) | 4.9 (8.0 / 9.4) | 1.0 to 1.6 times |
 
 **The page's own thread, and what comes late** (measured on a machine with other work on it; ms)
 
@@ -14,10 +15,27 @@ UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: t
 | 25 Dec 11:48Z, 536a31b24 | thread, middle / one in twenty over | 8 / 29 | 9 / 28 | **20 / 48** | 10 / 36 | 6 / 14 | 3 / 7 |
 | | pictures over 34 ms after the last one | 39 of 692 | 19 of 785 | **88 of 541** | 97 of 1,278 | 15 of 731 | 4 of 829 |
 | | pieces of land still missing, one in twenty | 0 | 4 | **244** | 25 | 0 | 0 |
+| 25 Dec 13:29Z, f19615870 | thread, middle / one in twenty over | 4 / 11 | 5 / 14 | **7 / 11** | 5 / 10 | 4 / 7 | 2 / 4 |
+| | pictures over 34 ms after the last one | 4 of 705 | 19 of 779 | **16 of 672** | 22 of 1,505 | 0 of 839 | 2 of 838 |
+| | pieces of land still missing, one in twenty | 16 | 0 | 27 | 13 | 0 | 0 |
 
 ## The six
 All at the river landing of `temperate:3`, sun 32 degrees high. The eye 1.7 m up looks 5 degrees down, up the river.
 **Standing:** still, 14 s. **Walking:** 1.4 m a second, 14 s. **Turning:** once round in 14 s. **Falling:** twice from 4 km to the ground, 13 s each. **From 160 m** and **from 4 km:** swaying by 5 degrees. Standing comes first and the land was still arriving when it began, so its thread is dearer than it need be.
+
+## What the second row says (f19615870)
+1. **Choosing the land did what it was for.** Turning, the page's thread takes 7 ms where it took 20, and 16 pictures of 672 come late where it was 88 of 541. A small part of that is the measuring: since this row the grown land is unpacked beforehand. The same push with its helpers off: 16 ms, 50 of 576 late.
+2. **The chip pays 2 to 4 ms more, and turning is over 16. The cause is the dig, though nobody has dug.** Each corner of the land hands on five more bundles of numbers (`vTurn`, `vGo`, `vAge`, `vOver`, `vNet`). In turns with the same push without them, by itself:
+
+| | as pushed | not handed on | cells that differ |
+|---|---|---|---|
+| standing | 14.9 | **12.0** | 1 of 193,800 |
+| from 160 m | 12.7 | **9.7** | 336 |
+| from 4 km | 5.0 | **4.1** | 0 |
+
+Leaving out the rest of the dig's words saves nothing more, and what the near things got for the dig costs nothing. From 4 km some 0.9 ms remain that I can't explain yet.
+3. **On a busy machine the helpers fall behind.** In a second run five minutes later one picture in twenty of the turn lacked 411 pieces and only half the land was drawn, so its 14.7 ms for turning don't count.
+Standing is from that second run: in the first its land wasn't there yet.
 
 ## What the first row says
 1. **The graphics chip is inside the bar in five of six.** Turning is on the edge of it.
@@ -45,6 +63,28 @@ From where nothing near is drawn. ms by itself, uncertain by 0.1 to 0.2. The map
 
 **The map may add 3 ms at most, and land and map together may take 6.** The stand-in adds 2.0 to 2.4, so it fits, with room for four to eight readings more. The rest up to 16 isn't free: the air, clouds and their shade, and the sky behind have to go in there, and none of them is timed here. Somebody with a film running has only about half of the chip.
 **What to save on, if need be:** the kinds are the dearest part. Weighed for the own skin alone they cost some 1 ms less from 4 km (1.4 against 2.3, another page).
+
+## What clouds may cost, from 4 to 15 km (25 Dec 12:11Z and 12:15Z; it replaces what stood here for some minutes)
+**At most 3 ms, their shade on the land with them.** With the land and its map (6) that makes 9 of the 16.
+
+One deck, its floor at 1,500 m and its tops at 3,500, over half of the sky, drawn over the line's own land in several ways, in turns. ms added to the picture, by itself, uncertain by 0.05. Stand-ins for the time; I looked at each picture only for its kind of fault.
+
+| Way | from 4 km | 8 km | 15 km | What one sees |
+|---|---|---|---|---|
+| **the weather-way brief's: looks at even steps, the hit halved five times, six looks to the sun, four flat lights** | | | | **lumps with sides, crisp: these look like clouds** |
+| 12 looks, every cell | 0.8 | 1.4 | 2.6 | thin rims break into slats |
+| 24 looks, every cell | 1.0 | 2.0 | 3.7 | slats only far off |
+| 40 looks, every cell | 1.3 | 2.7 | 4.9 | hardly any |
+| the same, coarse first and again where neighbours disagree: 12 / 24 / 40 | 0.6 / 0.6 / 0.8 | 1.6 / 2.1 / 2.7 | 3.0 / 4.2 / 5.6 | the same picture |
+| looks begun by dice, 8 to 32 | 0.8 to 1.0 | 1.4 to 2.4 | 2.1 to 4.1 | crumbs all over: never |
+| flat sheets, three / six | 0.1 / 0.2 | 0.2 / 0.4 | 0.3 / 0.6 | slats, plainly |
+| as faces, 120,000 of them | 0.6 | 0.6 | 0.5 | clean but like folded paper, teeth far off |
+| their shade on the land, two readings | 0.2 to 0.3 | 0.2 to 0.3 | 0.2 | (only the time was tried) |
+
+1. **The brief's way is the right one. Its limit of 1.5 ms can't hold above some 6 km;** 24 looks up to 5 km and 12 from 8 km up come to 1.0, 1.4 and 2.6.
+2. **Coarse first saves only from 4 km (0.2 to 0.5 ms), and costs up to 0.7 more from 15.** With four lights nearly every small lump disagrees with its neighbour, so nearly every cell is done twice. Start with every cell. Untried: asking again only where cloud meets no cloud.
+3. **What should save most from high up, untried:** most of the time goes to cells that find no cloud and take all their looks for it. A coarse map of the highest cloud round about would let them stop at once.
+4. **Not tried:** the moment one goes through the deck, clouds seen from below, storms of 9 km.
 
 ## How a row is made
 `Temp/swift-ground/` on `claude/think-swift-ground`: `line-land.cjs`, run on GitHub's computers over the line's newest push (8 minutes), makes one file with its code, all land and all things; `line.cjs` puts the table's script into it; `run.cjs line 260` times it at home. Two traps, both walked into today: a package made for one direction leaves out what stands behind one, and then everything looks too cheap; and a middle jumps by whole lumps of 7 ms while something else draws.
