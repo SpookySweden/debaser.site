@@ -66,3 +66,6 @@ It was the bench's fault, not the function's. It comes to you by round-ground's 
 **Why 13.5 and not about 10:** the LAND has grown dearer since, 10.6 ms alone where it was 4.2. Your near things went from 17.9 to 2.9. The cure is with the ground lane.
 **Not judged:** one run on the chip, not three; whether it scatters is to be looked at when the machine is free. The proof is yours, built from the bench's; I ran it and read it, I wrote no second one. Other chips: no.
 **Small things, none of them in the way:** the ruler's label says 2.1 ms when free; it is 1.16 (that slip came from me). `use()` and `told.by = {}` still make some small arrays for each call. Pebbles: 3,307 cells clearly unlike all of them told, looking ahead, is what you say too; by eye I can't tell it.
+
+## 11:25Z: timed a second time, the same to 0.1 ms
+Old and new in turns, 149 to 155 rounds each, the chip nearly free (1.03 times slower than by itself), milliseconds by itself: standing 27.9 -> 13.3, walking 26.3 -> 13.9, standing again 28.1 -> 13.3; the land alone 10.6. The first run said 28.5 -> 13.5 and 26.2 -> 13.9. A run in between with larger numbers (49 -> 21) shared the chip with other programs and doesn't count.
