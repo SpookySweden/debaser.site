@@ -2,6 +2,7 @@ import type { EngineEnv } from '../engine';
 import { DWARFS, dwarfsOf } from './dwarfs';
 import { standOf } from './block-life';
 import type { OmegaState } from './dive';
+import { seenAt, sitsAt, type Seated } from './out-seats';
 import { againAt, dotAt, dustAt, inkAt, OUT, type Chart } from './out-view';
 import { H, W } from './rails';
 import { holesWhole, inkOf } from './sim';
@@ -327,8 +328,11 @@ export function dustOf(sheet: Sheet, chart: Chart, stand: Stand, k: number, w: n
   dust.count = count;
   return dust;
 }
+/** Where its galaxies have seats, between these (times the map's width) the map beside itself goes, and each in the map comes to the light its own crowd leaves it, less near the faces: until then all have one law, or the faces would show as a frame. */
+const ALONE = [1.8, 2.35] as const;
+const aloneAt = (k: number): number => ease((k - Math.log(ALONE[0])) / Math.log(ALONE[1] / ALONE[0]));
 /** The map's galaxies as that camera sees them: where (cells), how much of their light, how far off; five each as the web's own are. The map shown again beside itself thins away. */
-export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Stand, k: number, w: number, h: number, open = 1, joins = inkAt(k)): Dots {
+export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Stand, k: number, w: number, h: number, open = 1, joins = inkAt(k), /** On the woven cloth each sits on its own strand (`out-seats.ts`). */ seated: Seated | null = null): Dots {
   const { cycle, rails } = state.cosmos;
   const n = cycle.matter.n;
   const { dots, ink, shows } = sheet;
@@ -339,7 +343,7 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   const [X, Y, Z] = stand.at;
   // (Turned, their plane is seen from the side and they crowd together: each has as much less light, so the plane is no brighter for it.)
   const light = dotAt(k) * Math.max(0.3, Math.abs(ahead[2]));
-  const far = ease((k - 0.05) / 0.4);
+  const far = seated?.there === true ? aloneAt(k) : ease((k - 0.05) / 0.4);
   const { crowd, fall } = sheet;
   // (What there is of the shape's own end by now, as the web has it.)
   const come = fall.length === n ? open * open : 1;
@@ -353,10 +357,23 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   const comes = ease(k / Math.log(OUT.deep));
   const [r0, r1, d0, d1, a0, a1] = [right[0], right[1], down[0], down[1], ahead[0], ahead[1]];
   const [r2, d2, a2] = [right[2], down[2], ahead[2]];
-  const put = (x: number, y: number, much: number, i: number, its: number): void => {
-    const dx = x - X;
-    const dy = y - Y;
-    const dz = deep[i] * comes - Z;
+  const seats = seated !== null && seated.there && seated.n === n ? seated.at : null;
+  dots.lifts = seats !== null;
+  const sits = sitsAt(k);
+  const seen = seenAt(k);
+  const put = (x: number, y: number, light1: number, i: number, its: number, /** Which of the nine it is, itself or beside itself. */ q = 4): void => {
+    let much = light1;
+    let [dx, dy, dz] = [x - X, y - Y, deep[i] * comes - Z];
+    if (seats !== null) {
+      const o = (i * 9 + q) * 4;
+      dx += seats[o] * sits;
+      dy += seats[o + 1] * sits;
+      dz += seats[o + 2] * sits;
+      much *= seen(seats[o + 3], i);
+      // (None of the map's own goes out.)
+      if (its >= 0) much = Math.max(much, Math.min(light1, CROWD.least));
+      else if (much <= 0.004) return;
+    }
     const d = dx * a0 + dy * a1 + dz * a2;
     if (d <= 0.05) return;
     const u = ((dx * r0 + dy * r1 + dz * r2) / d) * focal + w / 2;
@@ -373,8 +390,10 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
     count += 1;
   };
   // (The part of the map's plane that is in the window: of the map shown again only what lies in that is gone through.)
-  const again = k < Math.log(OUT.again);
-  const beside = againAt(k);
+  // (With seats those beside it stand on strands of their own, wherever in the picture: no farther off, no fewer; they go as all do, and at last wholly.)
+  const again = k < Math.log(seats === null ? OUT.again : ALONE[1]);
+  const goes = 1 - aloneAt(k);
+  const beside = seats === null ? againAt(k) : (): number => goes;
   let [x0, x1, y0, y1] = [0, 0, 0, 0];
   if (again) {
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => {
@@ -401,7 +420,7 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
         const px = x + a * W;
         if (px < x0 || px > x1 || (a === 0 && b === 0)) continue;
         const part = beside(Math.max(-px, px - W, -py, py - H));
-        if (part > 0) put(px, py, much * part, i, -1 - i);
+        if (part > 0) put(px, py, much * part, i, -1 - i, (b + 1) * 3 + a + 1);
       }
     }
     put(x, y, much, i, i);

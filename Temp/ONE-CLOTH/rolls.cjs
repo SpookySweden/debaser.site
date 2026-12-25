@@ -1,0 +1,12 @@
+/* THE ROLLS 0 TO 6, out from the whole map and in again, picture by picture, as the film goes there (`way.cjs`): the map at rest, then notch after notch. Each picture into a folder, and beside it how many steps on and how wide.
+   node --max-old-space-size=6000 Temp/ONE-CLOTH/rolls.cjs <folder> [--w 480 --h 270] [--minute 27] [--cycle 60] [--notches 6] [--without dots|dust] [--each 3 (steps to a picture)] */
+'use strict';
+const { page, opt } = require('./page.cjs'), fs = require('node:fs'), out = process.argv[2], w = Number(opt('w', 480)), h = Number(opt('h', 270)), each = Number(opt('each', 3)), notches = Number(opt('notches', 6)), without = opt('without', '');
+fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+(async () => { const t0 = performance.now(), p = await page({ w, h, minute: Number(opt('minute', 27)), n: Number(opt('n', 480)), cycle: Number(opt('cycle', 60)) }), J = p.lib('out-journey.ts'), M = p.lib('out-map.ts'), D = p.lib('under-door.ts'), S = p.lib('survey.ts');
+  if (without === 'dust') M.layDust = () => {}; if (without === 'dots') { const was = M.dotsOf; M.dotsOf = (...a) => { const d = was(...a); d.count = 0; return d; }; }
+  p.tick(60, 30); p.point(Number(opt('dot', 9765))); let k = 0; while (k < 3600 && !(D.wideDoor()?.wideThere() && !p.pane().underMakes())) { p.tick(1, k % 6 === 0 ? 1 : 0); k += 1; } p.tick(60, 3); await new Promise((go) => setTimeout(go, 5)); console.log(`waited ${k} steps, ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+  let f = 0, step = 0; const rows = [], go = (n, what) => { for (let i = 0; i < n; i += 1) { p.tick(1, 0); step += 1; if (step % each === 0) { p.draw(); rows.push({ f, what, wide: p.wide() }); p.png(`${out}/${String(f++).padStart(4, '0')}.png`); } } };
+  for (let n = 0; n < 8 && !S.charted(p.state); n += 1) { p.act('wheel-out'); p.tick(40, 3); } p.tick(40, 3); go(12, 'map');
+  for (let i = 0; i < notches; i += 1) { p.act('wheel-out'); go(36, `out ${i + 1}`); } go(60, 'there'); for (let i = 0; i < 12 && (i === 0 || (J.outOf(p.state)?.pose.k ?? 0) > 0); i += 1) { p.act('wheel-in'); go(36, `in ${i + 1}`); } go(30, 'map');
+  fs.writeFileSync(`${out}/rows.json`, JSON.stringify(rows)); console.log(`${f} pictures, ${((performance.now() - t0) / 1000).toFixed(0)} s; ` + rows.filter((r, i) => i % 6 === 0).map((r) => `${r.f} ${r.what} ${r.wide.toFixed(2)}`).join('; ')); process.exit(0); })();
