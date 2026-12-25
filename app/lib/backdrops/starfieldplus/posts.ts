@@ -6,5 +6,5 @@
 /** The one switch. Off: every picture is as it was, dot for dot. `?galaxymap=1` turns it on for one tab (`PostNames.tsx`). (Nor does it do anything without HEARTH, whose galaxy it is.) */
 export const GALAXY_MAP = { on: false as boolean };
 
-/** How far off its middle one stands there, in the galaxy's radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc; one that is round, or no shape at all, is seen whole from farther. And how far to either side of it is still the post's (two rolls). */
-export const POST = { at: 1.62, round: 2.3, rolls: 2, step: 1.25 };
+/** How far off its middle one stands there, in the galaxy's radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc; one that is round, or no shape at all, is seen whole from farther. And how far to either side of it is still the post's (two rolls and a half). */
+export const POST = { at: 1.62, round: 2.3, rolls: 2.5, step: 1.25 };

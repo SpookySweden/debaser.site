@@ -490,14 +490,14 @@ html[data-omega-show] .cyclical-label {
   text-decoration: underline;
 }
 
-/* THE POSTS (PostNames.tsx): the words of a galaxy's map, each beside its own thing, as large as a storm's name (STORMS), in the site's inks with a black edge, so they read over any dot. The great suns and
+/* THE GALAXY'S MAP (PostNames.tsx): its words, each beside its own thing, in the site's inks with a black edge, so they read over any dot. The great suns and
    the heart come first, the rest after them; all go in a sixth of a second. */
 .post-name {
   position: absolute;
   left: var(--post-x, 0);
   top: var(--post-y, 0);
   white-space: pre;
-  font-size: var(--text-display);
+  font-size: var(--text-map-name);
   line-height: 1.1;
   font-weight: 700;
   color: var(--dye-vellum);

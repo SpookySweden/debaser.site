@@ -268,6 +268,8 @@
   --text-show-line: min(calc(48px * var(--scale-type)), 2.5vw);
   --text-show-corner: min(calc(40px * var(--scale-type)), 2.1vw);
   --text-show-card: min(calc(28px * var(--scale-type)), 1.45vw);
+  /* The words of a galaxy's map (globals.css, `post-name`): as much larger as the window is wider, so they read from a chair on any of them. */
+  --text-map-name: max(calc(20px * var(--scale-type)), 1.5vw);
   /* The steps below carry their own line spacing (Tailwind's `text-sm` and friends): mostly the phone's
      size for a key, and the page headings. */
   --text-sm: calc(0.875rem * var(--scale-type));

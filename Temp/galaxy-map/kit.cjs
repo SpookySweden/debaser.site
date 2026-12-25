@@ -6,7 +6,7 @@
 const { side, dotOf, into, png, ROOT } = require('../hearth/kit.cjs');
 /** The nearest one stands (radii) with the whole of it in the picture. */
 const NEAREST = { spiral: 1.62, giant: 2, dwarf: 2.3 };
-function open({ on = true, kind = 'spiral', nth = 3, w = 384, h = 216, plants = [], over = {}, root = ROOT, post = NEAREST[kind], hour, f, stages, still = false, hearth = true, before } = {}) {
+function open({ on = true, kind = 'spiral', nth = 3, w = 384, h = 216, plants = [], over = {}, root = ROOT, post = NEAREST[kind], far = 0, hour, f, stages, still = false, hearth = true, before } = {}) {
   const me = side(root, { hearth, plants, w, h, over, ...(before === undefined ? {} : { before }), ...(hour === undefined ? {} : { hour }), ...(f === undefined ? {} : { f }) }); let P = null; try { P = me.L('starfieldplus/posts.ts'); } catch (e) { if (on) throw e; } if (P !== null) P.GALAXY_MAP.on = on; me.P = P; if (still) me.env.still = true;
   for (let k = 0; k < 3; k += 1) me.step();
   const g = into(me, dotOf(me, kind, nth, stages)), W = me.L('starfieldplus/whereabouts.ts'); Object.assign(me, { g, W, w, h, R: g.portrait.radius });
@@ -14,6 +14,8 @@ function open({ on = true, kind = 'spiral', nth = 3, w = 384, h = 216, plants = 
   me.point = (x, y) => (me.env.pointer = { x, y, down: false });
   me.roll = (way, pictures = 14, each = null) => { me.act(way > 0 ? 'wheel-in' : 'wheel-out'); for (let j = 0; j < pictures; j += 1) { me.step(); if (each !== null) each(j); } };
   me.point(w / 2, h / 2); for (let k = 0; k < 40 && me.far() / 1.25 > post; k += 1) me.roll(1, 30);
+  // (As near as the whole of it is in the picture, which hangs on how it leans.)
+  if (P !== null && far !== null) { const M = me.L('cyclical/post-map.ts'); for (let k = 0; k < 3; k += 1) { for (let j = 0; j < 20; j += 1) me.step(); if (M.restsNow(g)) break; me.roll(-1, 30); } }
   return me;
 }
 module.exports = { open, png, ROOT, NEAREST, side, dotOf, into };

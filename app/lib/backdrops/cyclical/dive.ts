@@ -1610,12 +1610,13 @@ function sparkleNow(state: OmegaState, galaxy: StarState, values: Values, whole:
   joinSparkle(galaxy, state.seed, state.cosmos.n, sunsFate(state), shareNow(state.cosmos, values), minutesOf(values), momentOf(state.cosmos), CYCLICAL_CLOCK.now(), whole);
 }
 
-/** THE POSTS: what a galaxy's map is asked with (`post-map.ts`); null: switched off, or not in a galaxy. */
+/** THE GALAXY'S MAP: what it is asked with (`post-map.ts`); null: switched off, or not in a galaxy. (One not lit yet, burnt out or swallowed has none.) */
+const DEAD: ReadonlySet<string> = new Set(['unlit', 'spent', 'swallowed']);
 function postAsked(state: OmegaState, values: Values): Asked | null {
   const { galaxy } = state;
   const structure = !GALAXY_MAP.on || galaxy === null || state.rung !== 'galaxy' ? undefined : STRUCTURE_OF.get(galaxy);
   if (galaxy === null || structure === undefined) return null;
-  return { galaxy, kind: structure.kind, chart: structure.chart, skeleton: () => chartSkeleton(state.seed, structure.kind), values, lit: values.starless !== true && !state.dark };
+  return { galaxy, kind: structure.kind, chart: structure.chart, skeleton: () => chartSkeleton(state.seed, structure.kind), values, lit: values.starless !== true && !state.dark && !DEAD.has(state.phase?.place.stage ?? 'burning'), cell: cyclicalEngine.cell(values) };
 }
 
 export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
@@ -2097,7 +2098,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     return;
   }
   const gv = galaxyValues(state, values);
-  // THE POSTS: a great sun's name clicked is that sun clicked; any other touch puts the map out.
+  // THE GALAXY'S MAP: a great sun's name clicked is that sun clicked; any other touch puts the map out.
   const post = postAsked(state, gv);
   if (post !== null && action.startsWith(POST_ACTION)) {
     markStar(state, galaxy, Number(action.slice(POST_ACTION.length)), gv);
@@ -2948,7 +2949,7 @@ export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env
   }
 }
 
-/** THE POSTS: and the words of a galaxy's map, when they change (`post-map.ts`). */
+/** THE GALAXY'S MAP: and the words of a galaxy's map, when they change (`post-map.ts`). */
 function withPosts(state: OmegaState, base: unknown): unknown {
   const posts = GALAXY_MAP.on || state.postTold !== undefined ? postSays(state.galaxy, state.rung === 'galaxy' && !state.dark, (state.postTold ??= { told: '' })) : undefined;
   return posts === undefined ? base : { mode: state.crashes ?? 'smart', now: 0, rate: 1, marks: [], ...(base as object | undefined), posts };
