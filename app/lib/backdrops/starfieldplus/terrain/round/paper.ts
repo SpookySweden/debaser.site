@@ -164,7 +164,7 @@ void main() {
   vec4 a = vec4(0), b = vec4(0), wa = vec4(0), wb = vec4(0); vec3 lie = vec3(0); if (own_ > 0.0) ask(vUV, move, own_, a, wa, lie, 1.0); if (own_ < 1.0) { ask(vWas, move * 0.25, 1.0 - own_, b, wb, lie, 4.0); if (own_ <= 0.0) { a = b; wa = wb; wb = vec4(0); } }
   bool sea = lie.z > 0.0; float ink = leader(a, b, wa, wb, sea);
   if (sea && lie.z < min(2.7 * px, 2.8 * mix(4.0, 1.0, own_))) ink = ${NUMBER.SHALLOWS}.0;
-  if (metres < ${COUNTRY.from}.0) oC = vec4(countryLook(ink, sea, lie, metres, px, stepIs, move, own_), 1); else { /* (THE COUNTRY: paper-country.ts) */
+  if (metres < ${COUNTRY.from}.0) oC = vec4(countryLook(ink, sea, lie, metres, px, stepIs, move, vHow.x), 1); else { /* (THE COUNTRY: paper-country.ts) */
   /* THREE LIGHTS, told as if the sun stood no higher than 40 degrees; the land counted steeper than it is drawn. */
   int light = 1; if (vSun.z > 0.01 && !sea) { float T = uTall * mix(${STEEP[0][1].toFixed(1)}, ${STEEP[1][1].toFixed(1)}, clamp(log2(metres / ${STEEP[0][0]}.0) / ${Math.log2(STEEP[1][0] / STEEP[0][0]).toFixed(4)}, 0.0, 1.0)), m = min(vSun.z, 0.64), level = sqrt(1.0 - m * m); vec2 g = lie.xy * T; float l = (m - dot(g, normalize(vSun.xy + 1e-5)) * level) / sqrt(1.0 + dot(g, g)) / m; light = l > ${LIGHTS.lit} ? 2 : l < ${LIGHTS.dark} ? 0 : 1; }
   int one = light * ${PAPER.length} + int(ink); vec3 a_ = uInks[one];
