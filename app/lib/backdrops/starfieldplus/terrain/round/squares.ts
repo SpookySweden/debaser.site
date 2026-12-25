@@ -135,6 +135,8 @@ export function unhidden(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void 
 
 /** A node's step in samples of its square, and its first corner there. */
 export const placeIn = (n: Node): { step: number; x: number; y: number } => { const k = 2 ** (n.g - 2 * n.l); return { step: 8 / k, x: ((n.i % k) * CORE) / k, y: ((n.j % k) * CORE) / k }; };
+/** A skirt hangs down, and reaches this much of a step under its neighbour: seen from straight above it would cover nothing if it only hung. */
+const UNDER = 0.2;
 export const FLOATS = CORNERS * CORNERS * 8;
 /**
  * A node's corners, eight numbers each: where it lies on the ball from the node's middle there (metres; worked out in doubles), its height; its height on the parent's mesh, how far it hangs down (skirt), and two to spare.
@@ -156,7 +158,7 @@ export function cornersOf(n: Node, S: Square, parent: Square | null, out: Float3
   };
   for (let r = 0, q = 0; r < CORNERS; r += 1) for (let c = 0; c < CORNERS; c += 1, q += 8) {
     const u = Math.min(STEPS, Math.max(0, c - 1)), v = Math.min(STEPS, Math.max(0, r - 1)), rim = u !== c - 1 || v !== r - 1;
-    facePoint(n.f, a0 + (u / STEPS) * k, b0 + (v / STEPS) * k, P);
+    facePoint(n.f, a0 + ((u + (c - 1 - u) * UNDER) / STEPS) * k, b0 + ((v + (r - 1 - v) * UNDER) / STEPS) * k, P);
     const h = at(S, x0 + u * step, y0 + v * step);
     if (h < low) low = h; if (h > high) high = h;
     out[q] = (P[0] - n.mid[0]) * RADIUS; out[q + 1] = (P[1] - n.mid[1]) * RADIUS; out[q + 2] = (P[2] - n.mid[2]) * RADIUS; out[q + 3] = h - base;
@@ -166,15 +168,15 @@ export function cornersOf(n: Node, S: Square, parent: Square | null, out: Float3
   const room = (n.wide / STEPS) * 0.25; let pl = 1e9, ph = -1e9; for (let q = 4; q < out.length; q += 8) { if (out[q] < pl) pl = out[q]; if (out[q] > ph) ph = out[q]; }
   n.low = Math.min(low, pl + base) - room; n.high = Math.max(high, ph + base) + room;
   for (let e = 0; e < 2; e += 1) {
-    const w = 2 << e; let most = 0;
+    const w = 2 << e; let most = 0; const all: number[] = [];
     for (let y = 0; y <= STEPS; y += 1) for (let x = 0; x <= STEPS; x += 1) { if (x % w === 0 && y % w === 0) continue; const i = Math.min(STEPS - w, x - (x % w)), j = Math.min(STEPS - w, y - (y % w)), u = (x - i) / w, v = (y - j) / w;
-      for (let c = 3; c < 5; c += 1) { const get = (a: number, b: number): number => out[((b + 1) * CORNERS + a + 1) * 8 + c], z = u + v <= 1 ? get(i, j) * (1 - u - v) + get(i + w, j) * u + get(i, j + w) * v : get(i + w, j + w) * (u + v - 1) + get(i + w, j) * (1 - v) + get(i, j + w) * (1 - u); most = Math.max(most, Math.abs(z - get(x, y))); } }
-    n.off[e] = most + ((n.wide / STEPS) * w) ** 2 / (4 * RADIUS);
+      for (let c = 3; c < 5; c += 1) { const get = (a: number, b: number): number => out[((b + 1) * CORNERS + a + 1) * 8 + c], z = u + v <= 1 ? get(i, j) * (1 - u - v) + get(i + w, j) * u + get(i, j + w) * v : get(i + w, j + w) * (u + v - 1) + get(i + w, j) * (1 - v) + get(i, j + w) * (1 - u); most = Math.max(most, Math.abs(z - get(x, y))); all.push(Math.abs(z - get(x, y))); } }
+    all.sort((a, b) => a - b); n.off[e] = Math.max(most * MOST, all[Math.floor(all.length * 0.9)] * MANY) + ((n.wide / STEPS) * w) ** 2 / (4 * RADIUS);
   }
   return base;
 }
-/** The faces of a node's mesh; the cross line runs from (1, 0) to (0, 1). One after another: all corners, every second, every fourth, and its four quarters by themselves; `MESHES` says where each begins and how many faces it has. */
-export const MESHES = [1, 2, 4, 0, 0, 0, 0].map((w, k, all) => { const faces = (v: number): number => (v === 0 ? 2 * ((STEPS / 2 + 1) ** 2 - 1) : 2 * ((STEPS / v + 2) ** 2 - 4)); return { faces: faces(w), from: all.slice(0, k).reduce((n, v) => n + faces(v) * 3, 0) }; });
+/** The faces of a node's mesh; the cross line runs from (1, 0) to (0, 1). One after another: all corners, every second, every fourth, and its four quarters by themselves (each a step wider than it is, so that no gap shows beside a kid that lies lower); `MESHES` says where each begins and how many faces it has. */
+export const MESHES = [1, 2, 4, 0, 0, 0, 0].map((w, k, all) => { const faces = (v: number): number => (v === 0 ? 2 * ((STEPS / 2 + 2) ** 2 - 1) : 2 * ((STEPS / v + 2) ** 2 - 4)); return { faces: faces(w), from: all.slice(0, k).reduce((n, v) => n + faces(v) * 3, 0) }; });
 export function meshIndex(): Uint16Array {
   const out: number[] = [];
   for (const w of [1, 2, 4]) {
@@ -184,9 +186,11 @@ export function meshIndex(): Uint16Array {
       const a = on[r] * CORNERS + on[c], b = on[r] * CORNERS + on[c + 1], d = on[r + 1] * CORNERS + on[c]; out.push(a, b, d, b, on[r + 1] * CORNERS + on[c + 1], d);
     }
   }
-  for (let k = 0; k < 4; k += 1) for (let r = k & 2 ? 9 : 0; r < (k & 2 ? CORNERS - 1 : 9); r += 1) for (let c = k & 1 ? 9 : 0; c < (k & 1 ? CORNERS - 1 : 9); c += 1) { if ((r === 0 || r === CORNERS - 2) && (c === 0 || c === CORNERS - 2)) continue; const a = r * CORNERS + c; out.push(a, a + 1, a + CORNERS, a + 1, a + CORNERS + 1, a + CORNERS); }
+  for (let k = 0; k < 4; k += 1) for (let r = k & 2 ? 8 : 0; r < (k & 2 ? CORNERS - 1 : 10); r += 1) for (let c = k & 1 ? 8 : 0; c < (k & 1 ? CORNERS - 1 : 10); c += 1) { if ((r === 0 || r === CORNERS - 2) && (c === 0 || c === CORNERS - 2)) continue; const a = r * CORNERS + c; out.push(a, a + 1, a + CORNERS, a + 1, a + CORNERS + 1, a + CORNERS); }
   return Uint16Array.from(out);
 }
-/** Which of the three a node is drawn with, so far off: the coarsest that has no corner wrong by over `FAINT` cells (the most, seen square on; in the middle it is a tenth of that). */
-export const FAINT = 0.8;
-export const meshFor = ({ node: n, far, part }: Pick, eye: Eye): number => { if (part >= 0) return 3 + part; const room = (FAINT * far * eye.cell) / eye.tall; return n.off[1] < room ? 2 : n.off[0] < room ? 1 : 0; };
+/** Which of the three a node is drawn with, so far off: the coarsest that has no corner wrong by over `faint` cells (the most, seen square on; in the middle it is a tenth of that). `FAINT`: with faces to spare, and with none. */
+export const FAINT = [0.35, 0.8] as const;
+/** ...told by its worst corner and by nine in ten of them, the worst counting less: one stray corner shouldn't cost a whole node its lightness. */
+const MOST = 0.6, MANY = 2;
+export const meshFor = ({ node: n, far, part }: Pick, eye: Eye, faint: number): number => { if (part >= 0) return 3 + part; const room = (faint * far * eye.cell) / eye.tall; return n.off[1] < room ? 2 : n.off[0] < room ? 1 : 0; };

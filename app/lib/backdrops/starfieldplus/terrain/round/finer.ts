@@ -15,6 +15,8 @@ function draw(x: number, y: number, s: number): number {
   let h = Math.imul((x | 0) ^ 0x9e3779b9, 0x85ebca6b); h = Math.imul(h ^ (h >>> 13) ^ (y | 0), 0xc2b2ae35); h = Math.imul(h ^ (h >>> 16) ^ Math.imul(s, 0x27d4eb2f), 0x165667b1);
   return ((h ^ (h >>> 15)) >>> 0) / 2147483648 - 1;
 }
+/** ...softly from one parent's sample to the next. */
+function soft(X: number, Y: number, s: number): number { const i = Math.floor(X / 4), j = Math.floor(Y / 4), u = X / 4 - i, v = Y / 4 - j, a = draw(i, j, s), b = draw(i + 1, j, s), c = draw(i, j + 1, s), d = draw(i + 1, j + 1, s); return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v; }
 const W = [0, 0.25, 0.5, 0.75].map((t) => [((-t + 2) * t - 1) * t * 0.5, ((3 * t - 5) * t * t + 2) * 0.5, ((-3 * t + 4) * t + 1) * t * 0.5, ((t - 1) * t * t) * 0.5]);
 
 export function finerOf(P: Square, i: number, j: number): Square {
@@ -28,7 +30,7 @@ export function finerOf(P: Square, i: number, j: number): Square {
       const x = c - EDGE, p = Math.floor(x / 4), u = x - p * 4, k = r * SIDE + c, near = (y0 + EDGE + q) * SIDE + x0 + EDGE + p;
       let z = w[0] * row[o + c] + w[1] * row[o + SIDE + c] + w[2] * row[o + 2 * SIDE + c] + w[3] * row[o + 3 * SIDE + c];
       // What lies there: the parent's nearest, its edges bent a little, the same for whoever asks.
-      const X = (gx + x0) * 4 + x, Y = (gy + y0) * 4 + y, bx = u / 4 + 0.32 * draw(X, Y, l * 7 + 1), by = v / 4 + 0.32 * draw(X, Y, l * 7 + 2), at = near + (u !== 0 && bx > 0.5 ? 1 : 0) + (v !== 0 && by > 0.5 ? SIDE : 0), own = P.kind[at];
+      const X = (gx + x0) * 4 + x, Y = (gy + y0) * 4 + y, bx = u / 4 + 0.6 * soft(X, Y, l * 7 + 1), by = v / 4 + 0.6 * soft(X, Y, l * 7 + 2), at = near + (u !== 0 && bx > 0.5 ? 1 : 0) + (v !== 0 && by > 0.5 ? SIDE : 0), own = P.kind[at];
       kind[k] = own; wet[k] = P.wet[at];
       if ((u !== 0 || v !== 0) && !isWater(own) && !isWater(P.kind[near]) && !isWater(P.kind[near + 1]) && !isWater(P.kind[near + SIDE]) && !isWater(P.kind[near + SIDE + 1])) z += draw(X, Y, l * 7) * step * ROUGH[own] * (u === 2 || v === 2 ? 0.5 : 0.36);
       h[k] = z;

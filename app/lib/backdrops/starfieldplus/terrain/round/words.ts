@@ -20,22 +20,22 @@ vec2 slopeOf(vec2 p) { vec2 x = (p * 255.0 - 128.0) / 127.0; return x * abs(x) *
 
 const FULL = `${HEAD}void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }`;
 
-/** RIVERS: each stretch a bar with round ends; how much of a texel is water. */
+/** RIVERS: how far a texel lies from the nearest river's edge (0.5 at the edge, more within; a texel a fourth), half how wide that river is (in half texels) and how plainly it is drawn. The edge itself is found at every look, so it is sharp from any height. */
 const riverV = `${HEAD}
-layout(location = 0) in vec4 aLine; layout(location = 1) in vec2 aWide; // (x0, y0, x1, y1 in samples; half as wide as it is, and how strong)
+layout(location = 0) in vec4 aLine; layout(location = 1) in vec2 aWide; // (x0, y0, x1, y1 in samples; half as wide as it is, and how plain)
 out vec2 vP; flat out vec4 vLine; flat out vec2 vWide;
-void main() { vec2 a = aLine.xy, b = aLine.zw, d = b - a; float l = length(d); d = l > 1e-5 ? d / l : vec2(1, 0); float r = aWide.x + 1.0; vec2 s = vec2(-d.y, d.x), p = (gl_VertexID & 1) == 0 ? a - d * r : b + d * r; p += s * r * ((gl_VertexID & 2) == 0 ? -1.0 : 1.0);
+void main() { vec2 a = aLine.xy, b = aLine.zw, d = b - a; float l = length(d); d = l > 1e-5 ? d / l : vec2(1, 0); float r = aWide.x + 2.5; vec2 s = vec2(-d.y, d.x), p = (gl_VertexID & 1) == 0 ? a - d * r : b + d * r; p += s * r * ((gl_VertexID & 2) == 0 ? -1.0 : 1.0);
   vP = p; vLine = aLine; vWide = aWide; gl_Position = vec4((p + 1.5) / ${SKIN}.0 * 2.0 - 1.0, 0, 1); }`;
 const riverF = `${HEAD}
 in vec2 vP; flat in vec4 vLine; flat in vec2 vWide; out vec4 oC;
-void main() { vec2 d = vLine.zw - vLine.xy, q = vP - vLine.xy; float t = clamp(dot(q, d) / max(1e-6, dot(d, d)), 0.0, 1.0), far = length(q - d * t); oC = vec4(vWide.y * clamp(vWide.x + 0.5 - far, 0.0, 1.0)); }`;
+void main() { vec2 d = vLine.zw - vLine.xy, q = vP - vLine.xy; float t = clamp(dot(q, d) / max(1e-6, dot(d, d)), 0.0, 1.0), in_ = vWide.x - length(q - d * t); if (in_ < -2.0) discard; oC = vec4(0.5 + in_ * 0.25, min(1.0, vWide.x * 0.5), vWide.y, 1); }`;
 
-/** THE SKIN, drawn once: the ink, how much sun the hills leave it, its slope and its parent's, and what its parent shows there. */
+/** THE SKIN, drawn once: the ink, how much sun the hills leave it, its slope and its parent's. */
 const skinF = `${HEAD}${SLOPES}
-uniform sampler2DArray uH; uniform sampler2D uKind, uRiver; uniform sampler2DArray uA, uB; // (heights; what lies there and how wet; how much river; the parent's skins)
+uniform sampler2DArray uH; uniform sampler2D uKind, uRiver; uniform sampler2DArray uB; // (heights; what lies there and how wet; how much river; the parent's slopes)
 uniform int uMany; uniform float uLayer[${ABOVE + 1}]; uniform vec3 uPlace[${ABOVE + 1}]; // (the square and those above it: their layer; where sample (0, 0) of this one lies there, and how long one step of it is there)
 uniform float uStep; uniform vec3 uAt; uniform vec4 uParent; uniform vec4 uSun; uniform vec3 uInk[${INKS}]; uniform vec3 uGrown[5]; uniform vec2 uLattice[4]; uniform float uFrom[4], uEvery[4]; uniform vec4 uRight, uUp, uOut;
-layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oC;
+layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB;
 float high(int n, vec2 s) { return texture(uH, vec3((s + ${EDGE}.5) / ${SIDE}.0, uLayer[n])).r; }
 float own(ivec2 s) { return texelFetch(uH, ivec3(s + ${EDGE}, int(uLayer[0])), 0).r; }
 uint hash(ivec2 p, int s) { uint h = (uint(p.x) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(p.y)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(s) * 0x27d4eb2fu)) * 0x165667b1u; return h ^ (h >> 15); }
@@ -52,7 +52,7 @@ vec3 meadow(float wet, ivec2 s) {
   return mix(mean, one, clamp(uFrom[0], 0.0, 1.0) * 0.55);
 }
 void main() {
-  ivec2 s = ivec2(gl_FragCoord.xy) - 1; vec4 k = texelFetch(uKind, s + ${EDGE}, 0); int kind = int(k.r * 255.0 + 0.5); float wet = k.g, river = texelFetch(uRiver, ivec2(gl_FragCoord.xy), 0).r, z = own(s);
+  ivec2 s = ivec2(gl_FragCoord.xy) - 1; vec4 k = texelFetch(uKind, s + ${EDGE}, 0); int kind = int(k.r * 255.0 + 0.5); float wet = k.g, river = smoothstep(0.45, 0.55, texelFetch(uRiver, ivec2(gl_FragCoord.xy), 0).r), z = own(s);
   /* Its slope in metres to a metre, east-like and north-like: along the face's right (made level) and what stands square to that. */
   vec2 ab = uAt.xy + vec2(s) * uAt.z; float m = 1.0 + dot(ab, ab), w = sqrt(m);
   float da = (own(s + ivec2(1, 0)) - own(s - ivec2(1, 0))) * 0.5 / uStep, db = (own(s + ivec2(0, 1)) - own(s - ivec2(0, 1))) * 0.5 / uStep;
@@ -63,7 +63,6 @@ void main() {
   vec3 ink = kind == 0 ? meadow(wet, s) : uInk[kind];
   if (kind == 15) ink = mix(uInk[14], uInk[15], smoothstep(-8.0, -160.0, z)); if (kind == 15 || kind == 16) ink = mix(ink, uInk[16], smoothstep(-900.0, -3200.0, z));
   if (kind == 8) ink *= 0.94 + 0.12 * even(s + ivec2(uLattice[3]), 5);
-  if (!water && river > 0.0) { ink = mix(ink, uInk[13], river); g *= 1.0 - river; }
   /* The sun behind a hill: along the way to it, in the square itself and, farther on, in those above it. */
   vec3 up = normalize(uOut.xyz + ab.x * uRight.xyz + ab.y * uUp.xyz), ea = normalize(uRight.xyz - up * dot(uRight.xyz, up)), eb = cross(up, ea); if (dot(eb, uUp.xyz) < 0.0) eb = -eb;
   float sup = dot(uSun.xyz, up), shade = 1.0; vec2 to = vec2(dot(uSun.xyz, ea), dot(uSun.xyz, eb));
@@ -78,29 +77,30 @@ void main() {
       q *= 1.34;
     }
   }
-  vec4 above = vec4(ink, 1); vec2 theirs = g;
-  if (uParent.w >= 0.0) { vec3 at = vec3((uParent.xy + vec2(s) * 0.25 + 1.5) / ${SKIN}.0, uParent.w); above = textureLod(uA, at, 0.0); theirs = slopeOf(textureLod(uB, at, 0.0).xy); }
-  oA = vec4(ink, clamp(shade, 0.0, 1.0)); oB = vec4(packed(g), packed(theirs)); oC = above;
+  vec2 theirs = g;
+  if (uParent.w >= 0.0) { vec3 at = vec3((uParent.xy + vec2(s) * 0.25 + 1.5) / ${SKIN}.0, uParent.w); theirs = slopeOf(textureLod(uB, at, 0.0).xy); }
+  oA = vec4(ink, clamp(shade, 0.0, 1.0)); oB = vec4(packed(g), packed(theirs));
 }`;
-const halfF = `${HEAD}uniform sampler2D uP0, uP1, uP2; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oC;
+const halfF = `${HEAD}uniform sampler2D uP0, uP1; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB;
 vec4 four(sampler2D t) { ivec2 p = ivec2(gl_FragCoord.xy) * 2; return (texelFetch(t, p, 0) + texelFetch(t, p + ivec2(1, 0), 0) + texelFetch(t, p + ivec2(0, 1), 0) + texelFetch(t, p + ivec2(1, 1), 0)) * 0.25; }
-void main() { oA = four(uP0); oB = four(uP1); oC = four(uP2); }`;
+void main() { oA = four(uP0); oB = four(uP1); }`;
 
 /** THE LAND. Everything told from the eye: a node's middle worked out in doubles, its corners from there. */
 const landV = `${HEAD}${VEIL_FOR_CARD}
-layout(location = 0) in vec4 iMid; layout(location = 1) in vec4 iUp; layout(location = 2) in vec4 iSkin; layout(location = 3) in vec4 iHow; layout(location = 4) in float aBase;
-/* iMid: from the eye to its middle (metres), its slot. iUp: the middle's own up; from how far on it is its parent's shape. iSkin: layer, first corner's sample, a step in samples. iHow: how far risen, how much of its own skin at the most, face, 1 / 0 whether its skin goes over with distance. */
+layout(location = 0) in vec4 iMid; layout(location = 1) in vec4 iUp; layout(location = 2) in vec4 iSkin; layout(location = 3) in vec4 iHow; layout(location = 4) in vec4 iFrom; /* (iFrom: its height over the sea; its parent's layer, and where its square begins there) */
+#define aBase iFrom.x
+/* iMid: from the eye to its middle (metres), its slot. iUp: the middle's own up; from how far on it is its parent's shape. iSkin: layer, first corner's sample, a step in samples. iHow: how far risen, how much of its own skin at the most, face, 1: its square's farther nodes, 0: its nearer ones, -1: the whole ball's, which have no parent. */
 uniform sampler2D uCorners; uniform mat3 uLook; uniform vec4 uLens; uniform vec4 uEye; uniform vec3 uSun; uniform vec3 uRights[6]; uniform vec3 uFaceUps[6];
 /* uLens: 2 / (cells across times a cell), the same down, the logarithm's two numbers. uEye: the eye's height (km), how many times too tall, metres one skirt hangs down for each of its width. */
-out vec3 vUV; out vec2 vHow; out vec3 vSun; out vec3 vVeil; out float vDown;
+out vec3 vUV; out vec3 vWas; out vec2 vHow; out vec3 vSun; out vec3 vVeil; out float vDown;
 void main() {
   int slot = int(iMid.w); vec4 a = texelFetch(uCorners, ivec2(gl_VertexID * 2, slot), 0), b = texelFetch(uCorners, ivec2(gl_VertexID * 2 + 1, slot), 0);
-  vec3 up = normalize(iUp.xyz + a.xyz / 6371000.0); float far = length(iMid.xyz + a.xyz + up * b.x * uEye.y);
+  vec3 up = normalize(iUp.xyz + a.xyz / 6371000.0); a.xyz *= 1.0 + aBase * uEye.y / 6371000.0; /* (so high up the ball is that much wider) */ float far = length(iMid.xyz + a.xyz + up * b.x * uEye.y);
   float rise = min(iHow.x, 1.0 - smoothstep(0.72, 0.96, far / iUp.w)), h = mix(b.x, a.w, rise);
   vec3 r = iMid.xyz + a.xyz + up * (h * uEye.y); float d = length(r); r -= up * b.y * uEye.z * iUp.w; /* (the skirt) */
   vec3 v = uLook * r; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, (log2(max(v.z, 1e-6)) * uLens.z + uLens.w) * v.z, v.z);
-  vUV = vec3((iSkin.yz + b.zw * iSkin.w + 1.5) / ${SKIN}.0, iSkin.x);
-  vHow = vec2(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.55, 0.96, far / iUp.w)) : 1.0, 0);
+  vUV = vec3((iSkin.yz + b.zw * iSkin.w + 1.5) / ${SKIN}.0, iSkin.x); vWas = vec3((iFrom.zw + (iSkin.yz + b.zw * iSkin.w) * 0.25 + 1.5) / ${SKIN}.0, iFrom.y);
+  vHow = vec2(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.55, 0.96, far / iUp.w)) : iHow.w < -0.5 ? 1.0 : 1.0 - smoothstep(0.55, 0.96, far / iUp.w * 0.5), 0); /* (Its nearer nodes go by the square's own reach, twice theirs.) */
   int f = int(iHow.z); vec3 R = uRights[f], ea = normalize(R - up * dot(R, up)), eb = cross(up, ea); if (dot(eb, uFaceUps[f]) < 0.0) eb = -eb;
   vSun = vec3(dot(uSun, ea), dot(uSun, eb), dot(uSun, up));
   float down = dot(r, up) / max(d, 1e-3); vDown = down;
@@ -108,13 +108,19 @@ void main() {
   vVeil = oneVeil(uEye.x, max(0.0, (aBase + h) * 0.001), d * 0.001);
 }`;
 const landF = (counts: boolean) => `${HEAD}${SLOPES}
-in vec3 vUV; in vec2 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uC; uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC;
+in vec3 vUV; in vec3 vWas; in vec2 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW; uniform vec3 uWater; uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC;
+/* How much of this look is river: its edge found here, never thinner than a cell. px: samples to a cell. */
+float riverAt(vec3 at, float px) { vec4 r = texture(uW, at); float in_ = (r.x - 0.5) * 4.0, half_ = r.y * 2.0; return r.z * clamp((in_ + max(0.0, 0.55 * px - half_)) / px + 0.5, 0.0, 1.0) * step(0.01, r.x); }
 void main() {
-  vec4 a = mix(texture(uC, vUV), texture(uA, vUV), vHow.x), b = texture(uB, vUV); vec2 g = mix(slopeOf(b.zw), slopeOf(b.xy), vHow.x) * uTall;
+  float px = max(1e-4, length(fwidth(vUV.xy)) * ${SKIN}.0 * 0.7071), wetNow = mix(riverAt(vWas, px * 0.25), riverAt(vUV, px), vHow.x);
+  vec4 a = mix(texture(uA, vWas), texture(uA, vUV), vHow.x), b = texture(uB, vUV); vec2 g = mix(slopeOf(b.zw), slopeOf(b.xy), vHow.x) * uTall * (1.0 - wetNow); a = mix(a, vec4(uWater, max(a.a, 0.75)), wetNow);
   float up = 1.0 / sqrt(1.0 + dot(g, g)), facing = (vSun.z - dot(g, vSun.xy)) * up, day = smoothstep(-0.03, 0.06, vSun.z);
   vec3 c = a.rgb * ((0.55 + 0.45 * up) * uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing) * 1.22) * a.a * day * uSunInk);
   float across = 1.0 - vDown * vDown; oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), 1);
   ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
 }`;
-export const PROGRAMS = { river: [riverV, riverF], skin: [FULL, skinF], half: [FULL, halfF], land: [landV, landF(false)], count: [landV, landF(true)] } as const;
+/** THE LAST STEP: the land's own picture laid on what is there, by how much of a cell it covers (its colours hold that share already). While the eye is still no cell goes more than `uMost` toward what it is to be, so a ridge that rises by a cell comes softly. */
+const layF = `${HEAD}uniform sampler2D uNow, uWas; uniform float uMost; out vec4 oC;
+void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0); if (uMost < 1.0) { vec4 b = texelFetch(uWas, p, 0); a = b + clamp(a - b, -uMost, uMost); } oC = a; }`;
+export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF], half: [FULL, halfF], land: [landV, landF(false)], count: [landV, landF(true)] } as const;
 export const CORNER_TEXELS = CORNERS * CORNERS * 2;

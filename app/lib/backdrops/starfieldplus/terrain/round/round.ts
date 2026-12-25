@@ -6,22 +6,24 @@
  * faces and three readings a look. All it holds on the card can be made again from the squares (`lost`).
  */
 import { ABOVE, CORNER_TEXELS, PROGRAMS, SKIN } from './words';
-import { CORE, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, pick, placeIn, splitAt, unhidden, type Eye, type Node, type Pick, type Square, type Three } from './squares';
+import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, pick, placeIn, splitAt, unhidden, type Eye, type Node, type Pick, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
 export type Source = { get(l: number, f: number, i: number, j: number): Square | null; ask(names: readonly string[]): void };
 /** Everything about colour and light, as numbers: `inksFor`, `lightOn`, `airForCard` and the sky give them (`look.ts`). */
 export type Look = { ink: Float32Array; grown: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
-export type Knobs = { stepCells: number; deepest: number; faces: number; skins: number; ease: number };
+export type Knobs = { stepCells: number; deepest: number; faces: number; skins: number; ease: number; most: number; looks: number };
 /** The most a picture may hold: this lane's budget (BRIEF, 1). */
 export const BUDGET = { faces: 180_000, skinLooks: 33_000 };
-/** A step of the mesh is this many cells wide at the most (half that at the least), and wider only where `faces` would be passed; skins made new in a picture; seconds a square takes to rise. */
-export const KNOBS: Knobs = { stepCells: 8, deepest: 11, faces: BUDGET.faces, skins: 2, ease: 0.6 };
+/** A step of the mesh is this many cells wide at the most (half that at the least), and wider only where `faces` would be passed; skins made new in a picture; seconds a square takes to rise; steps of 255 a cell may go in a picture while the eye is still; looks a cell at an edge. */
+export const KNOBS: Knobs = { stepCells: 7, deepest: 11, faces: BUDGET.faces, skins: 2, ease: 0.6, most: 8, looks: 4 };
 const SLOTS = 2048, LAYERS = 320, NEAR = 0.04, FAR = 2e8, CORNERS_A_PICTURE = 32;
 
+/** A river comes into sight where its own land is so many samples (and so, there, cells) across, and is wholly there at so many. By nearness alone. */
+const PLAIN = [8, 18] as const;
 type Skin = { layer: number; seen: number; sun: Three; name: string };
 type Program = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
-export type Told = { faces: number; nodes: number; made: number; corners: number; waiting: number; finest: number; step: number; levels: number[] };
+export type Told = { faces: number; nodes: number; made: number; corners: number; waiting: number; finest: number; step: number; faint: number; levels: number[] };
 
 export class Round {
   readonly roots: Node[] = [0, 1, 2, 3, 4, 5].map((f) => makeNode(0, f, 0, 0, null));
@@ -29,7 +31,7 @@ export class Round {
   readonly missing: Pick[] = [];
   readonly shown: Pick[] = [];
   private held = new Set<Node>();
-  readonly told: Told = { faces: 0, nodes: 0, made: 0, corners: 0, waiting: 0, finest: 0, step: 0, levels: [] };
+  readonly told: Told = { faces: 0, nodes: 0, made: 0, corners: 0, waiting: 0, finest: 0, step: 0, faint: 0, levels: [] };
   knobs: Knobs = { ...KNOBS };
   private skins = new Map<string, Skin>();
   private free: number[] = [];
@@ -40,9 +42,11 @@ export class Round {
   private frame = 0;
   /** How many cells wide a step may be in this picture. */
   private step = KNOBS.stepCells;
-  private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; corners: WebGLTexture; h: WebGLTexture; skin: WebGLTexture[]; layers: number; kind: WebGLTexture; river: WebGLTexture; half: WebGLTexture[][]; frames: WebGLFramebuffer[]; riverFrame: WebGLFramebuffer; copy: WebGLFramebuffer; mesh: WebGLVertexArrayObject; each: WebGLBuffer; bars: WebGLVertexArrayObject; bar: WebGLBuffer; none: WebGLVertexArrayObject } | null = null;
+  /** How wrong, in cells, a node may be drawn with fewer corners. */
+  private faint: number = FAINT[0];
+  private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; corners: WebGLTexture; h: WebGLTexture; skin: WebGLTexture[]; layers: number; kind: WebGLTexture; river: WebGLTexture; rivers: WebGLTexture; half: WebGLTexture[][]; frames: WebGLFramebuffer[]; riverFrame: WebGLFramebuffer; copy: WebGLFramebuffer; mesh: WebGLVertexArrayObject; each: WebGLBuffer; bars: WebGLVertexArrayObject; bar: WebGLBuffer; none: WebGLVertexArrayObject; /** Its own picture of the land, the one shown before, and their depth; made for a size. */ own: { w: number; h: number; t: WebGLTexture[]; f: WebGLFramebuffer[]; /** Where it is drawn, some looks a cell. */ m: WebGLFramebuffer; b: WebGLRenderbuffer[] } | null } | null = null;
   private row = new Float32Array(FLOATS);
-  private rows = new Float32Array(SLOTS * 17);
+  private rows = new Float32Array(SLOTS * 20);
   constructor(readonly source: Source, public look: Look) {}
 
   /** The card was lost, or is another: all of it is made again as it is asked for. */
@@ -74,12 +78,12 @@ export class Round {
       return t;
     };
     const T2 = gl.TEXTURE_2D, T3 = gl.TEXTURE_2D_ARRAY, N = gl.NEAREST, L = gl.LINEAR, frame = (...t: WebGLTexture[]): WebGLFramebuffer => { const f = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, f); t.forEach((x, k) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, T2, x, 0)); gl.drawBuffers(t.map((_, k) => gl.COLOR_ATTACHMENT0 + k)); return f; };
-    const corners = tex(T2, 1, gl.RGBA32F, CORNER_TEXELS, SLOTS, 0, N, N), h = tex(T3, 1, gl.R32F, SIDE, SIDE, layers, smooth ? L : N, smooth ? L : N), skin = [0, 1, 2].map(() => tex(T3, 3, gl.RGBA8, SKIN, SKIN, layers, gl.LINEAR_MIPMAP_LINEAR, L));
-    const half = [SKIN, SKIN / 2, SKIN / 4].map((s) => [0, 1, 2].map(() => tex(T2, 1, gl.RGBA8, s, s, 0, N, N))), river = tex(T2, 1, gl.R8, SKIN, SKIN, 0, N, N), kind = tex(T2, 1, gl.RG8, SIDE, SIDE, 0, N, N);
+    const corners = tex(T2, 1, gl.RGBA32F, CORNER_TEXELS, SLOTS, 0, N, N), h = tex(T3, 1, gl.R32F, SIDE, SIDE, layers, smooth ? L : N, smooth ? L : N), skin = [0, 1].map(() => tex(T3, 3, gl.RGBA8, SKIN, SKIN, layers, gl.LINEAR_MIPMAP_LINEAR, L));
+    const half = [SKIN, SKIN / 2, SKIN / 4].map((s) => [0, 1].map(() => tex(T2, 1, gl.RGBA8, s, s, 0, N, N))), river = tex(T2, 1, gl.RGBA8, SKIN, SKIN, 0, N, N), rivers = tex(T3, 1, gl.RGBA8, SKIN, SKIN, layers, L, L), kind = tex(T2, 1, gl.RG8, SIDE, SIDE, 0, N, N);
     const mesh = gl.createVertexArray() as WebGLVertexArrayObject, each = gl.createBuffer() as WebGLBuffer, index = gl.createBuffer(); gl.bindVertexArray(mesh); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, meshIndex(), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, each); gl.bufferData(gl.ARRAY_BUFFER, this.rows.byteLength, gl.DYNAMIC_DRAW);
-    for (let k = 0; k < 5; k += 1) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, k < 4 ? 4 : 1, gl.FLOAT, false, 68, k * 16); gl.vertexAttribDivisor(k, 1); }
+    for (let k = 0; k < 5; k += 1) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, k * 16); gl.vertexAttribDivisor(k, 1); }
     const bars = gl.createVertexArray() as WebGLVertexArrayObject, bar = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(bars); gl.bindBuffer(gl.ARRAY_BUFFER, bar); for (let k = 0; k < 2; k += 1) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, k === 0 ? 4 : 2, gl.FLOAT, false, 24, k * 16); gl.vertexAttribDivisor(k, 1); }
-    this.card = { gl, P, corners, h, skin, layers, kind, river, half, frames: half.map((t) => frame(...t)), riverFrame: frame(river), copy: gl.createFramebuffer() as WebGLFramebuffer, mesh, each, bars, bar, none: gl.createVertexArray() as WebGLVertexArrayObject };
+    this.card = { gl, P, corners, h, skin, layers, kind, river, rivers, half, frames: half.map((t) => frame(...t)), riverFrame: frame(river), copy: gl.createFramebuffer() as WebGLFramebuffer, mesh, each, bars, bar, none: gl.createVertexArray() as WebGLVertexArrayObject, own: null };
     this.free = Array.from({ length: layers }, (_, k) => layers - 1 - k); this.slots = Array.from({ length: SLOTS }, () => null);
     return this.card;
   }
@@ -109,14 +113,15 @@ export class Round {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIDE, SIDE, gl.RG, gl.UNSIGNED_BYTE, both); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     // Its rivers: which are drawn, and how wide, by how many samples across their own land is, and so by nearness alone.
-    const bars: number[] = []; for (let k = 0; k < S.lines.length; k += 6) { const L = S.lines, across = Math.sqrt(L[k + 5]) / step; if (across < 6) continue; const wide = Math.max((0.0021 * Math.sqrt(L[k + 5])) / step, Math.min(1.7, 0.3 + (across - 6) / 22)); bars.push(L[k], L[k + 1], L[k + 2], L[k + 3], Math.max(0.5, wide / 2), Math.min(1, Math.max(0.35, wide))); }
+const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { const water = Math.sqrt(L[k + 5]), across = water / step; if (across < PLAIN[0]) continue; bars.push(L[k], L[k + 1], L[k + 2], L[k + 3], (0.00105 * water) / step, Math.min(1, (across - PLAIN[0]) / (PLAIN[1] - PLAIN[0]))); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, c.riverFrame); gl.viewport(0, 0, SKIN, SKIN); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     if (bars.length > 0) { gl.useProgram(c.P.river.p); gl.bindVertexArray(c.bars); gl.bindBuffer(gl.ARRAY_BUFFER, c.bar); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(bars), gl.STREAM_DRAW); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bars.length / 6); gl.disable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); }
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, 0, 0, SKIN, SKIN);
     // The skin itself.
     const { p, at } = c.P.skin, side = 2 / 4 ** S.l, F = FACES[S.f], layers = new Float32Array(ABOVE + 1), place = new Float32Array((ABOVE + 1) * 3); let many = 0;
     gl.useProgram(p); gl.bindVertexArray(c.none);
     for (let e = 0; e <= ABOVE && e <= S.l; e += 1) { const k = 4 ** e, i = Math.floor(S.i / k), j = Math.floor(S.j / k), s = e === 0 ? layer : this.skins.get(nameOf(S.l - e, S.f, i, j))?.layer; if (s === undefined) break; layers[e] = s; place[e * 3] = ((S.i - i * k) * CORE) / k; place[e * 3 + 1] = ((S.j - j * k) * CORE) / k; place[e * 3 + 2] = 1 / k; many += 1; }
-    [[gl.TEXTURE_2D_ARRAY, c.h, 'uH'], [gl.TEXTURE_2D, c.kind, 'uKind'], [gl.TEXTURE_2D, c.river, 'uRiver'], [gl.TEXTURE_2D_ARRAY, c.skin[0], 'uA'], [gl.TEXTURE_2D_ARRAY, c.skin[1], 'uB']].forEach(([t, x, u], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t as number, x as WebGLTexture); gl.uniform1i(at[u as string], k); });
+    [[gl.TEXTURE_2D_ARRAY, c.h, 'uH'], [gl.TEXTURE_2D, c.kind, 'uKind'], [gl.TEXTURE_2D, c.river, 'uRiver'], [gl.TEXTURE_2D_ARRAY, c.skin[1], 'uB']].forEach(([t, x, u], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t as number, x as WebGLTexture); gl.uniform1i(at[u as string], k); });
     gl.uniform1i(at.uMany, many); gl.uniform1fv(at.uLayer, layers); gl.uniform3fv(at.uPlace, place); gl.uniform1f(at.uStep, step); gl.uniform3f(at.uAt, -1 + S.i * side, -1 + S.j * side, side / CORE);
     gl.uniform4f(at.uParent, many > 1 ? place[3] : 0, many > 1 ? place[4] : 0, 0, many > 1 ? layers[1] : -1);
     gl.uniform4f(at.uSun, look.sun[0], look.sun[1], look.sun[2], tallAt(splitAt(side * RADIUS, 0.0025, this.knobs.stepCells) * 0.5));
@@ -126,17 +131,18 @@ export class Round {
     for (let o = 0; o < 4; o += 1) { const wide = 4 * 4 ** (S.l - 7 - o); every[o] = 1 / Math.max(1e-6, wide); from[o] = Math.min(1, Math.max(0, (wide - 1.5) / 2)); const u = (S.i * CORE) / wide, v = (S.j * CORE) / wide; lattice[o * 2] = u % 65536; lattice[o * 2 + 1] = v % 65536; }
     gl.uniform1fv(at.uEvery, every); gl.uniform1fv(at.uFrom, from); gl.uniform2fv(at.uLattice, lattice); gl.uniform4f(at.uOut, F[0], F[1], F[2], 0); gl.uniform4f(at.uRight, F[3], F[4], F[5], 0); gl.uniform4f(at.uUp, F[6], F[7], F[8], 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[0]); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.useProgram(c.P.half.p); for (let k = 0; k < 3; k += 1) gl.uniform1i(c.P.half.at[`uP${k}`], k);
-    for (let m = 1; m < 3; m += 1) { for (let k = 0; k < 3; k += 1) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, c.half[m - 1][k]); } gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[m]); gl.viewport(0, 0, SKIN >> m, SKIN >> m); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    gl.useProgram(c.P.half.p); for (let k = 0; k < 2; k += 1) gl.uniform1i(c.P.half.at[`uP${k}`], k);
+    for (let m = 1; m < 3; m += 1) { for (let k = 0; k < 2; k += 1) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, c.half[m - 1][k]); } gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[m]); gl.viewport(0, 0, SKIN >> m, SKIN >> m); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.activeTexture(gl.TEXTURE0);
-    for (let m = 0; m < 3; m += 1) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[m]); for (let k = 0; k < 3; k += 1) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, m, 0, 0, layer, 0, 0, SKIN >> m, SKIN >> m); } }
+    for (let m = 0; m < 3; m += 1) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[m]); for (let k = 0; k < 2; k += 1) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, m, 0, 0, layer, 0, 0, SKIN >> m, SKIN >> m); } }
     this.skins.set(name, { layer, seen: this.frame, sun: [...look.sun], name });
     this.told.made += 1;
   }
 
   /** What is missing is made, as much of it as a picture may; the rest is asked for. `most`: skins, when not the knob's (a still waits for all). */
   private fetch(gl: WebGL2RenderingContext, most: number): void {
-    const c = this.card as NonNullable<Round['card']>, ask: string[] = []; let skins = most, corners = most > this.knobs.skins ? SLOTS : CORNERS_A_PICTURE;
+    const c = this.card as NonNullable<Round['card']>, ask: string[] = []; const more = this.fresh ? 3 : 1; let skins = most * more, corners = most > this.knobs.skins ? SLOTS : CORNERS_A_PICTURE * more; // (Nothing is shown yet: a card given back may fill faster.)
+   
     const get = (l: number, f: number, i: number, j: number): Square | null => { const s = this.source.get(l, f, i, j); if (s === null) ask.push(nameOf(l, f, i, j)); return s; };
     for (const { node: n } of this.missing) {
       const S = get(n.l, n.f, n.si, n.sj), up = n.parent; if (S === null) continue;
@@ -154,16 +160,16 @@ export class Round {
     this.told.waiting = this.missing.filter((m) => m.far < 1e9).length;
   }
 
-  private facesOf(eye: Eye): number { let s = 0; for (const p of this.shown) s += MESHES[meshFor(p, eye)].faces; return s; }
+  private facesOf(eye: Eye): number { let s = 0; for (const p of this.shown) s += MESHES[meshFor(p, eye, this.faint)].faces; return s; }
   private ready = (n: Node): boolean => n.slot >= 0 && this.skins.has(n.square);
 
   /** One picture's work before it is drawn: `dt` seconds since the last. Its canvas or frame is bound again after. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, dt: number, into: WebGLFramebuffer | null = null, most = this.knobs.skins): void {
     this.start(gl); if (gl.isContextLost()) return;
     this.frame += 1; this.told.made = this.told.corners = 0;
-    // THE BUDGET IS NEVER PASSED: where there is too much land in sight its steps grow a little wider, all of them alike, and go back when they may.
-    this.step = Math.max(this.knobs.stepCells, this.step * 0.985);
-    for (let t = 0; t < 40; t += 1) { pick(this.roots, eye, this.step, this.knobs.deepest, this.ready, this.drawn, this.missing, this.held); unhidden(this.drawn, eye, this.shown); if (this.facesOf(eye) <= this.knobs.faces) break; this.step *= 1.03; }
+    // THE BUDGET IS NEVER PASSED: where there is too much land in sight, first flat nodes may do with fewer corners, then all steps grow a little wider; and both go back when they may.
+    if (this.step > this.knobs.stepCells) this.step = Math.max(this.knobs.stepCells, this.step * 0.985); else this.faint = Math.max(FAINT[0], this.faint - 0.004);
+    for (let t = 0; t < 40; t += 1) { pick(this.roots, eye, this.step, this.knobs.deepest, this.ready, this.drawn, this.missing, this.held); unhidden(this.drawn, eye, this.shown); while (this.facesOf(eye) > this.knobs.faces && this.faint < FAINT[1]) this.faint = Math.min(FAINT[1], this.faint + 0.01); if (this.facesOf(eye) <= this.knobs.faces) break; this.step *= 1.03; }
     for (const p of this.drawn) this.touch(p.node);
     this.fetch(gl, most);
     for (const { node: n, part } of this.drawn) if (part < 0 && !this.held.has(n)) n.risen = Math.min(1, n.risen + dt / this.knobs.ease);
@@ -171,29 +177,56 @@ export class Round {
     gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
   }
 
-  /** The land, into what is bound, with its depth. `count`: each look adds one step of red instead. */
-  draw(gl: WebGL2RenderingContext, eye: Eye, count = false): void {
+  /** Where the eye was in the last picture, as text: the same, and it is still. */
+  private was = '';
+  private ownFor(gl: WebGL2RenderingContext, w: number, h: number): NonNullable<NonNullable<Round['card']>['own']> {
+    const c = this.card as NonNullable<Round['card']>; if (c.own !== null && c.own.w === w && c.own.h === h) return c.own;
+    if (c.own !== null) { c.own.t.forEach((t) => gl.deleteTexture(t)); [...c.own.f, c.own.m].forEach((f) => gl.deleteFramebuffer(f)); c.own.b.forEach((b) => gl.deleteRenderbuffer(b)); }
+    gl.activeTexture(gl.TEXTURE0); const looks = Math.min(this.knobs.looks, gl.getParameter(gl.MAX_SAMPLES) as number), m = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, m);
+    const b = ([[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]] as const).map(([kind, where]) => { const r = gl.createRenderbuffer() as WebGLRenderbuffer; gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, looks, kind, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, where, gl.RENDERBUFFER, r); return r; });
+    const t = [0, 1, 2].map(() => { const x = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, x); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return x; });
+    const f = t.map((x) => { const q = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, q); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0); return q; });
+    this.was = ''; return (c.own = { w, h, t, f, m, b });
+  }
+  /** The land over what is in `into`. It is drawn by itself first; a cell it doesn't cover is left as it is. */
+  draw(gl: WebGL2RenderingContext, eye: Eye, into: WebGLFramebuffer | null = null): void {
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
-    const { look, rows, told } = this; let q = 0, faces = 0; told.levels = []; told.finest = 0; told.step = this.step;
+    const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.tall}`, still = this.was === now; this.was = now;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); gl.viewport(0, 0, eye.w, eye.h); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.land(gl, eye);
+    const copy = (from: WebGLFramebuffer, to: WebGLFramebuffer): void => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to); gl.blitFramebuffer(0, 0, eye.w, eye.h, 0, 0, eye.w, eye.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); };
+    copy(own.m, own.f[0]);
+    // What is shown is kept (own.f[1]), for the next picture to go on from while the eye is still.
+    const { p, at } = c.P.lay, bind = (now2: WebGLTexture, was: WebGLTexture, most: number): void => { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, was); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, now2); gl.uniform1f(at.uMost, most); };
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(p); gl.bindVertexArray(c.none); gl.uniform1i(at.uNow, 0); gl.uniform1i(at.uWas, 1);
+    if (still && !this.fresh) { bind(own.t[0], own.t[1], (this.knobs.most + 0.25) / 255); gl.bindFramebuffer(gl.FRAMEBUFFER, own.f[2]); gl.drawArrays(gl.TRIANGLES, 0, 3); own.t = [own.t[0], own.t[2], own.t[1]]; own.f = [own.f[0], own.f[2], own.f[1]]; } else copy(own.f[0], own.f[1]);
+    bind(own.t[1], own.t[2], 1); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+  }
+
+  /** The faces themselves, into what is bound, with its depth. `count`: each look adds one step of red instead. */
+  land(gl: WebGL2RenderingContext, eye: Eye, count = false): void {
+    const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
+    const { look, rows, told } = this; let q = 0, faces = 0; told.levels = []; told.finest = 0; told.step = this.step; told.faint = this.faint;
     const lots = MESHES.map(() => 0);
     for (let m = 0; m < MESHES.length; m += 1) for (const pick of this.shown) {
-      const n = pick.node; if (meshFor(pick, eye) !== m) continue;
-      const s = this.skins.get(n.square); if (s === undefined || n.slot < 0 || q >= SLOTS) continue;
-      const base = this.base[n.slot], r = RADIUS + base * eye.tall, { step, x, y } = placeIn(n), o = q * 17, fades = n.g === 2 * n.l + 1 && n.l > 0;
+      const n = pick.node; if (meshFor(pick, eye, this.faint) !== m) continue;
+      const s = this.skins.get(n.square), a = n.l === 0 ? s : this.skins.get(nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2)); if (s === undefined || a === undefined || n.slot < 0 || q >= SLOTS) continue;
+      const base = this.base[n.slot], r = RADIUS + base * eye.tall, { step, x, y } = placeIn(n), o = q * 20, fades = n.l === 0 ? -1 : n.g === 2 * n.l + 1 ? 1 : 0;
       rows[o] = n.mid[0] * r - eye.at[0]; rows[o + 1] = n.mid[1] * r - eye.at[1]; rows[o + 2] = n.mid[2] * r - eye.at[2]; rows[o + 3] = n.slot;
       rows[o + 4] = n.mid[0]; rows[o + 5] = n.mid[1]; rows[o + 6] = n.mid[2]; rows[o + 7] = n.g === 0 ? 1e12 : splitAt(n.wide * 2, eye.cell, this.step);
-      rows[o + 8] = s.layer; rows[o + 9] = x; rows[o + 10] = y; rows[o + 11] = step; rows[o + 12] = n.risen; rows[o + 13] = n.risen; rows[o + 14] = n.f; rows[o + 15] = fades ? 1 : 0; rows[o + 16] = base;
+      rows[o + 8] = s.layer; rows[o + 9] = x; rows[o + 10] = y; rows[o + 11] = step; rows[o + 12] = n.risen; rows[o + 13] = n.risen; rows[o + 14] = n.f; rows[o + 15] = fades; rows[o + 16] = base; rows[o + 17] = a.layer; rows[o + 18] = (n.si & 3) * (CORE / 4); rows[o + 19] = (n.sj & 3) * (CORE / 4);
       q += 1; lots[m] += 1; faces += MESHES[m].faces; told.levels[n.l] = (told.levels[n.l] ?? 0) + 1; told.finest = Math.max(told.finest, n.g);
     }
     told.nodes = q; told.faces = faces; if (q === 0) return;
     const { p, at } = count ? c.P.count : c.P.land, A = 2 / Math.log2(FAR / NEAR), E = eye.at, high = Math.sqrt(dot(E, E)) - RADIUS;
-    gl.useProgram(p); gl.bindVertexArray(c.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, c.each); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, 0, q * 17);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); (['uA', 'uB', 'uC'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); });
+    gl.useProgram(p); gl.bindVertexArray(c.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, c.each); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, 0, q * 20);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); (['uA', 'uB'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); }); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.uniform1i(at.uW, 3); gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]);
     const { right: R, down: D, ahead: H } = eye; gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], H[0], R[1], D[1], H[1], R[2], D[2], H[2]]); gl.uniform4f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(NEAR));
     gl.uniform4f(at.uEye, Math.max(0, high / 1000), eye.tall, SKIRT, 0); gl.uniform1f(at.uTall, eye.tall); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uRights, FACES.flatMap((v) => v.slice(3, 6))); gl.uniform3fv(at.uFaceUps, FACES.flatMap((v) => v.slice(6, 9)));
     gl.uniform3fv(at.uSunInk, look.sunInk); gl.uniform3fv(at.uSkyInk, look.skyInk); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
     gl.disable(gl.CULL_FACE); gl.depthMask(true); if (count) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-    for (let m = 0, from = 0; m < MESHES.length; from += lots[m], m += 1) if (lots[m] > 0) { for (let k = 0; k < 5; k += 1) gl.vertexAttribPointer(k, k < 4 ? 4 : 1, gl.FLOAT, false, 68, from * 68 + k * 16); gl.drawElementsInstanced(gl.TRIANGLES, MESHES[m].faces * 3, gl.UNSIGNED_SHORT, MESHES[m].from * 2, lots[m]); }
+    for (let m = 0, from = 0; m < MESHES.length; from += lots[m], m += 1) if (lots[m] > 0) { for (let k = 0; k < 5; k += 1) gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, from * 80 + k * 16); gl.drawElementsInstanced(gl.TRIANGLES, MESHES[m].faces * 3, gl.UNSIGNED_SHORT, MESHES[m].from * 2, lots[m]); }
     gl.disable(gl.BLEND); gl.bindVertexArray(null);
   }
 }

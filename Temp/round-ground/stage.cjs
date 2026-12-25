@@ -16,7 +16,7 @@ async function all(names) { source.ask(names); return bring(); }
 async function picture(eye, { px = null, whole = false, dt = 0, count = false, most } = {}) {
   let turns = 0; if (whole) for (; turns < 200; turns += 1) { round.prepare(gl, eye, 9, null, 400); const n = await bring(); if (n === 0 && round.missing.length === 0 && round.drawn.every((d) => d.node.risen >= 1)) break; }
   if (whole) for (let k = 0; k < 90; k += 1) { round.prepare(gl, eye, 9, null, 400); if (await bring()) k = 0; }
-  round.prepare(gl, eye, dt, null, most); if (!whole) await bring(); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (px && !count) sky(px, eye.w, eye.h); else if (!count && skyP && window.keepSky) sky(null, eye.w, eye.h); round.draw(gl, eye, count);
+  round.prepare(gl, eye, dt, null, most); if (!whole) await bring(); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (px && !count) sky(px, eye.w, eye.h); else if (!count && skyP && window.keepSky) sky(null, eye.w, eye.h); if (count) round.land(gl, eye, true); else round.draw(gl, eye);
   return { ...round.told, turns, missing: round.missing.length, error: gl.getError() };
 }
 const pixels = () => { const b = new Uint8Array(canvas.width * canvas.height * 4); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };

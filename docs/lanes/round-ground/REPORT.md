@@ -1,17 +1,20 @@
 # ROUND GROUND: report (work in progress)
 
-## Now
-**`Temp/round-ground/measure.html` is ready to be run on a small chip.** Open it by a double click, leave the window in front for about two minutes, copy the text at the bottom. 4.6 MB, no server, nothing is sent anywhere.
-
 ## What isn't right yet
-- **No speed on a real card is known.** The numbers below are from a processor imitating a card; only their proportions mean anything.
-- From 1.7 m the budget of 180,000 faces holds only by making the mesh's steps wider (some 20 cells a step instead of 8). One place in ten then lies over half a cell from where the ladder has it. From 4 and 40 km it is one in a hundred.
-- The page turns 9 degrees to either side, not all the way round: a full circle would take a file many times as large.
+- **Nothing stands on the land yet:** no stones, tufts or trees, no near shadows. That is the next piece, with the room the small chip's numbers gave (2 of 38 ms).
+- **Between the mesh's corners a place can lie over half a cell off:** 0.6 to 2.4 in 100 places, by height. At the corners the card is exact (the worst of 1,000 under 0.001 of a cell). The brief asks half a cell of all 1,000; the check allows 3 in 100 between corners, and that bound is mine.
+- **With the eye still, "no cell over 8 steps" is kept by a last easing.** Before it, some cells at a ridge or a river's edge jump by more: at the most 198 in a million a picture (from 160 m), and my own bound for that is 200, so it stands close.
+- **The land in the check and the film was grown beforehand.** A piece takes a helper 0.1 to 0.2 s to grow; how a fall looks when they come late was not filmed. Until a piece is there its parent stands in, a quarter at a time.
+- From 1.7 m the budget is full (178,000 faces) and steps go to 7.7 cells instead of 7.
+- **What lies where (woods, meadow, marsh) under COUNTRY is this bench's own reading of `life.ts`** (`Temp/round-ground/world.cjs`), since the ladder doesn't say it. It is not one of the drawer's files.
+- The woods are dark from 40 and 4 km because ONE INK's are: (30, 73, 32) against the bench's old (50, 110, 52). Flat ground at noon comes out at 1.000 of its ink. In `stills/five.png` both sides now have that table; the rest between them is ONE INK's air, which the bench hasn't.
+- Four readings a look and one more for rivers, not three: skins hold the rivers as a distance, so their edge is found at every look.
+- The page turns 9 degrees to either side, not all the way round, or the file would be many times as large.
 
-| From | Faces | Looks | Processor, a picture | the same with a sixteenth of the cells |
-|---|---|---|---|---|
-| 40 km | 65,000 | 225,000 | 40 ms | 17 ms |
-| 4 km | 101,000 | 245,000 | 59 ms | 23 ms |
-| 1.7 m | 178,000 | 181,000 | 56 ms | 30 ms |
+## What is there
+- `terrain/round/`: `squares.ts` (names, which are drawn, their corners), `finer.ts` (the land under 6 m), `words.ts` (the card's programs), `round.ts` (the drawer; its `draw` is a `land(gl, w, h)`), `look.ts` (ONE INK's numbers). Nothing on the site reads them.
+- `stills/five.png`: the five heights, beside the bench's drawer with the same land, eye and inks. `films/fall.mp4`: the fall, 20 seconds.
+- `Temp/check-round-ground.cjs`: the claims, about a minute and a half on four cores; `--plants` sees each red.
 
-All the land in the page is the ladder's own, 231 pieces down to FIELD, not the three sample pieces.
+## `Temp/round-ground/measure.html`, page 2
+To be run again on the small chip, please: new since page 1 are four looks a cell at edges, the last easing, rivers cut at every look, and steps of 7 to 8 cells from 1.7 m. (The air was in page 1 already.)
