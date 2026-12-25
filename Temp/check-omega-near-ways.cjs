@@ -61,10 +61,10 @@ function one(c, planted) {
     // The same ride by the newest `main` in this branch, and by this one switched off.
     const hash = (px) => { let h = 2166136261; for (let i = 0; i < px.length; i += 1) h = Math.imul(h ^ px[i], 16777619); return h >>> 0; };
     const ride = (opts) => { const T = stand('middle', opts), { who, g } = T, list = []; const see = () => list.push(hash(T.pixels)); T.atSun(who.sun); see(); for (let n = 0; n < 4; n += 1) { T.act('wheel-out'); T.go(12, 6); see(); } for (let n = 0; n < 5; n += 1) { T.point(null); T.act('wheel-in'); T.go(12, 6); see(); } T.St.goTo(g, who.sun, T.gv(), who.planet); for (let n = 0; n < 12; n += 1) { T.go(20, 10); see(); } for (let n = 0; n < 6; n += 1) { T.act('wheel-out'); T.go(30, 10); see(); } return list; };
-    const before = beforeTree(); if (before === null) return console.log('not compared: main has the near ways already');
+    const before = beforeTree();
     const a = ride({ w: 300, h: 162, near: false, fixed: true, root: before }), b = ride({ ...small, near: false, fixed: true });
     const other = a.filter((v, i) => v !== b[i]).length;
-    say(other === 0, `${other} of ${a.length} pictures other than before the near ways (${new Set(a).size} different ones among them)`);
+    say(other === 0, `${other} of ${a.length} pictures other than on main, it switched off too (${new Set(a).size} different ones among them)`);
   }
   if (c === '2') {
     const T = stand('middle', small), { g, who } = T; T.N.dust = false;
@@ -357,13 +357,12 @@ function one(c, planted) {
   }
 }
 function planeOf(p) { const [x, y, z] = [p.py * p.qz - p.pz * p.qy, p.pz * p.qx - p.px * p.qz, p.px * p.qy - p.py * p.qx], l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; }
-/** The site's backdrops without the near ways (the newest `main` in this branch), in a folder of its own; null once `main` has them. */
+/** The site's backdrops as the newest `main` in this branch has them, in a folder of its own. (It has the near ways too by now, switched off: that they stay without effect there is what is asked.) */
 function beforeTree() {
   const { execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), root = path.join(__dirname, '..');
   const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1e9 }).trim();
   const first = git('merge-base', 'HEAD', 'origin/main');
-  if (git('ls-tree', '--name-only', first, 'app/lib/backdrops/starfieldplus/near-ways.ts') !== '') return null;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'near-before-')); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
-  const tar = path.join(dir, 'a.tar'); execFileSync('git', ['archive', '-o', tar, first, 'app/lib', 'app/theme/tokens.css'], { cwd: root }); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar);
+  const tar = path.join(dir, 'a.tar'); execFileSync('git', ['archive', '-o', tar, first, 'app'], { cwd: root }); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar);
   return dir;
 }
