@@ -96,7 +96,7 @@ if (process.argv.includes('--plants')) {
   if (wants('EVEN')) {
     const KP = L.of('starfieldplus/nebula/kept.ts'), ink = (n) => (0xff << 24) | (n << 16) | (n << 8) | n, said = []; let good = true;
     for (const [w, h] of [[110, 110], [333, 333], [47, 47], [152, 152]]) { const tile = (n) => ({ w, h, under: new Int32Array(w * h).fill(ink(n)), over: new Int32Array(w * h).fill(ink(n)) }), a = tile(240), b = tile(48); let [at, far, lines] = [0, 0, 0];
-      for (const to of [0.03, 0.05, 0.11, 0.2, 0.21, 0.5, 0.62, 0.97, 1]) { KP.turnSlowly(a, b, 8, at, to, 0); at = to; const want = 240 - 192 * to; let sum = 0; const slant = new Map(); a.over.forEach((c, o) => { const v = c & 255; sum += v; far = Math.max(far, Math.abs(v - want)); const q = ((o % w) * 7 + Math.floor(o / w) * 3) >> 3; const s = slant.get(q) ?? [0, 0]; s[0] += v; s[1] += 1; slant.set(q, s); }); for (const [, [s, n]] of slant) if (n > 60) lines = Math.max(lines, Math.abs(s / n - sum / (w * h))); }
+      for (const to of [0.03, 0.05, 0.11, 0.2, 0.21, 0.5, 0.62, 0.97, 1]) { KP.turnSlowly(a, b, 8, at, to, 0); at = to; const want = 240 - 192 * to; let sum = 0; const slant = new Map(); a.over.forEach((c, o) => { const v = c & 255; sum += v; far = Math.max(far, Math.abs(v - want)); const q = ((o % w) * 7 + Math.floor(o / w) * 3) >> 3; for (const line of [q, `r${Math.floor(o / w)}`, `c${o % w}`]) { const s = slant.get(line) ?? [0, 0]; s[0] += v; s[1] += 1; slant.set(line, s); } }); for (const [, [s, n]] of slant) if (n > 40) lines = Math.max(lines, Math.abs(s / n - sum / (w * h))); }
       const done = a.under.every((c, o) => c === b.under[o]) && a.over.every((c, o) => c === b.over[o]); good &&= done && far < 192 / 8 + 3 && lines < 10; said.push(`${w} by ${h}: a dot ${far.toFixed(0)} from where it should be at most, a line ${lines.toFixed(1)}${done ? '' : ', NOT THERE AT THE END'}`); }
     claim('EVEN', good, `from 240 to 48 in eight rounds, unevenly told: ${said.join('; ')} (27 and 10 at most, and all of it there at the end)`);
   }
@@ -131,7 +131,8 @@ if (process.argv.includes('--plants')) {
       claim('RESTS', good, `then in, with no new look: ${said.join('; ')} (a sky round you, and no more than a quarter too bright)`);
     }
     if (wants('ENDS')) {
-      const p = page(DARK); p.power = (f) => Math.max(0, 1 - (f - 0.4) / (4 * TICK)); p.camera.x = 30; p.camera.z = 0; let top = 0, stands = true; const st = p.settle(700); p.power = (f) => (f < 0.4 + 6 * TICK ? 0.6 * 10 ** (-(f - 0.4) / (3 * TICK)) : 0); p.settle(700); for (let k = 1; k <= 200; k += 1) { p.f = 0.4 + (k / 40) * TICK; p.settle(1); } const before = p.settle(40); p.gone = true; void st; void stands;
+      // (Seen from outside while the lamp is bright, then from within till it is next to out: its picture from outside has the light of then.)
+      const p = page(DARK); p.power = (f) => 0.6 * 10 ** (-Math.max(0, (f - 0.4) / TICK - 10) / 1.5); p.camera.z = -330; let top = 0; p.settle(500); p.camera.x = 30; p.camera.z = 0; p.settle(500); for (let k = 1; k <= 17 * 40; k += 1) { p.f = 0.4 + (k / 40) * TICK; p.settle(1); } const before = p.settle(40); p.gone = true;
       for (let k = 0; k < 240; k += 1) top = Math.max(top, p.settle(1)); const after = p.settle(60); claim('ENDS', top < 1.1 * before && after < 0.05 * before, `standing in a dark cloud that comes to its end, a dead sun's lamp by it long out: ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at the most as it goes (a tenth more), ${after.toFixed(2)} after`);
     }
     if (wants('WAITS')) {

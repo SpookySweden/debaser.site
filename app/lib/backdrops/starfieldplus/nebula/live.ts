@@ -318,6 +318,14 @@ const newer = (v: View, shot: Shot): void => {
 
 /** How far a tick is from one picture's to another's, 0 to 1. */
 const partOf = (a: Shot, b: Shot, tick: number): number => Math.max(0, Math.min(1, (tick - a.tick) / (b.tick - a.tick)));
+/** The lamps lent to a view's clouds at a tick, as the eye has them (next to as they are while faint, by their logarithm when bright). */
+const lentIn = (v: View, tick: number): number => Math.log(1 + v.members.reduce((sum, c) => sum + (c.stood.guestsAt?.(tick / TICKS) ?? []).reduce((s, g) => s + g.power, 0), 0));
+/** ...and how far a picture has gone to its own later light: by the lamp and not by the clock, for a dying one falls fast at first and then ever more slowly. */
+function partLent(v: View, a: Shot, b: Shot, tick: number): number {
+  const [from, to] = [lentIn(v, a.tick), lentIn(v, b.tick)];
+  const part = partOf(a, b, tick);
+  return part <= 0 || part >= 1 || Math.abs(to - from) < 1e-3 ? part : Math.max(0, Math.min(1, (lentIn(v, tick) - from) / (to - from)));
+}
 /** One picture's worth of time for what a view shows. */
 function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
   v.gave = 0;
@@ -325,11 +333,11 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
   const [risen, swapped] = [v.risen, v.swapped];
   const fresh = v.risen === 0 || (v.old !== null && v.swapped === 0);
   // (Its lamp has gone on since it was looked at: on the way in it is the one made ready that is up, some ticks old. One that only now comes up has that light at once.)
-  if (v.shown.b === null && v.shown.a.later !== undefined && now.pace >= 0 && now.tick > v.shown.a.tick) Object.assign(v.shown, { b: v.shown.a.later, part: Math.max(v.shown.a.gone ?? 0, fresh ? partOf(v.shown.a, v.shown.a.later, now.tick) : 0), turned: 0 });
+  if (v.shown.b === null && v.shown.a.later !== undefined && now.pace >= 0 && now.tick > v.shown.a.tick) Object.assign(v.shown, { b: v.shown.a.later, part: Math.max(v.shown.a.gone ?? 0, fresh ? partLent(v, v.shown.a, v.shown.a.later, now.tick) : 0), turned: 0 });
   const { a, b } = v.shown;
   if (b !== null) {
     const pair = v.shown;
-    const want = partOf(a, b, now.tick);
+    const want = b === a.later ? partLent(v, a, b, now.tick) : partOf(a, b, now.tick);
     if (now.still) {
       if (want >= 1) newer(v, b);
     } else {
@@ -929,11 +937,10 @@ const wordOf = (v: View, now: Now): string => `${now.inks}|${v.members.map(({ st
 const fineOf = (v: View, all: boolean): number => v.members.reduce((sum, c) => sum + sideNow(c, all), 0);
 
 /**
- * A DEAD SUN'S LIGHT FALLS TO A HUNDREDTH IN SOME 26 TICKS, and a look takes its time: a picture made ready was four times too bright when you came. So a look at clouds in which nothing else changes tells of a later hour too, one of these many ticks on: the farthest whose light,
- * half way there, is half way between the two as the eye has it (by its logarithm), within `EVEN` of now's. With less than `BEFORE` ticks of that left the next is asked for.
+ * A DEAD SUN'S LIGHT FALLS TO A HUNDREDTH IN SOME 26 TICKS, and a look takes its time: a picture made ready was four times too bright when you came. So a look at clouds in which nothing else changes tells of a later hour too, one of these many ticks on: the farthest till which the lamp only
+ * falls or only rises (it goes from the one light to the other as the lamp does, `partLent`). With less than `BEFORE` ticks of that left the next is asked for.
  */
 const SPANS = [8, 4, 2] as const;
-const EVEN = 0.1;
 const BEFORE = 3;
 /** So much stronger, at the most, may the lamp be by then (its hard light reaches farther then, and that a look has to see); and as good as none. */
 const STRONGER = 2;
@@ -945,7 +952,7 @@ function laterFor(members: readonly Cloud[], tick: number): { ticks: number; tim
   const at = (c: Cloud, on: number): number => (c.stood.guestsAt?.((tick + on) / TICKS) ?? []).reduce((sum, g) => sum + g.power, 0);
   const goes = (c: Cloud, ticks: number): boolean => {
     const [a, half, b] = [at(c, 0), at(c, ticks / 2), at(c, ticks)];
-    return Math.max(a, half, b) < NO_LAMP || (a >= NO_LAMP && b <= STRONGER * a && Math.abs(half - Math.sqrt(a * b)) <= EVEN * a);
+    return Math.max(a, half, b) < NO_LAMP || (a >= NO_LAMP && b <= STRONGER * a && (half - a) * (b - half) >= 0);
   };
   const ticks = SPANS.find((n) => lit.every((c) => goes(c, n)));
   return ticks === undefined ? null : { ticks, times: members.map((c) => (lit.includes(c) ? Math.min(STRONGER, at(c, ticks) / Math.max(1e-6, at(c, 0))) : undefined)) };
