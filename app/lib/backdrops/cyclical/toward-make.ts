@@ -23,7 +23,7 @@ export type Station = { wide: number; w: number; h: number; /** Where the eye st
 export type TowardStep = { key: string; done: boolean; /** Nothing to be made: the web under the map isn't there. */ failed?: boolean; station: Station | null; /** With the first of them: the halo's stars. */ stars: Float32Array | null; ms: number };
 
 /** `wider`: a picture covers so much more than the window, for the way to the next is as long. */
-export const STATIONS = { wider: 1.3, step: Math.SQRT2, coarse: 4, fine: 5, dots: 700_000, mesh: 128, stars: 0.2 };
+export const STATIONS = { wider: 1.3, /** And near the galaxy, where its own sky turns the view level, so much more: for the corners. */ turned: { from: 1.1e6, wider: 1.95 }, step: Math.SQRT2, coarse: 4, fine: 5, dots: 700_000, mesh: 128, stars: 0.2 };
 /** How the cloth is laid: of what is hot only the cold share shows as thread, and about the galaxy it is gone. */
 export const CLOTH = { cold: HAZE.half, rim: HALO.rim };
 /** For the benches: what the last way was made of. */
@@ -112,7 +112,8 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
   function stationAt({ held, halo, haze, evens }: Work, { w, h, lens, galaxy, off, palette, ground, minute }: TowardAsked, wide: number): Station {
     const ly = MAP_WIDE.ly;
     const size = wide / ly / (2 * lens);
-    const [w1, h1] = [w, h].map((v) => 2 * Math.round((v * STATIONS.wider) / 2));
+    const wider = wide < STATIONS.turned.from ? STATIONS.turned.wider : STATIONS.wider;
+    const [w1, h1] = [w, h].map((v) => 2 * Math.round((v * wider) / 2));
     const depth = Math.min(6, 1 + Math.log(ly / wide) / Math.log(4));
     const eye = { right: [1, 0, 0], down: [0, 1, 0], ahead: [0, 0, 1] };
     const view = { ...eye, lens: (lens * w1) / w, size, w: w1, h: h1, depth, fine: 1 };
@@ -129,7 +130,7 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const deep = 2 * Math.max(THROW.half, halfOf(wideOf(5), wideOf(5) / (2 * view.lens * size), goneAt(depth, 5)), halfOf(wideOf(4), (2 * wideOf(4)) / (2 * view.lens * size), 1));
     const there = left * left * (3 - 2 * left);
     if (there > 0) {
-      const alone = wide * STATIONS.wider * 1.1 + (2 * Math.abs(off[0]) * wide) / w < 2 * ball * ly;
+      const alone = wide * wider * 1.1 + (2 * Math.abs(off[0]) * wide) / w < 2 * ball * ly;
       const pieces = alone ? [{ it: held[5], ball: -edge, gone: 1, rim: CLOTH.rim }] : [{ it: held[5], ball, gone: goneAt(depth, 5) }, { it: held[5], ball: edge, gone: goneAt(depth, 5), rim: CLOTH.rim, less: true }, { it: held[4], ball: -ball, gone: 1 }];
       for (const { it, ball: b, ...more } of pieces as { it: Held; ball: number; gone: number; rim?: number; less?: boolean }[]) throwWoven(it, into, { at, ball: b, middle: [0, 0, 0], cold: CLOTH.cold, rim: more.rim, less: more.less }, view, more.gone, [0, 0, 1], deep);
       into.put(lit, far);

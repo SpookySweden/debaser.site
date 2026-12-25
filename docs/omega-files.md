@@ -201,6 +201,23 @@ Rolled into the map, its threads turn into ropes, strands and hairs. The map sta
 How deep a galaxy's thread lies goes to the map's own depth (`keepLifts`), once a cycle, while the view is so far out that it doesn't show. The map draws its places apart as the hour runs (`spreadAt`): the web goes by the true width, so the map's zoom 48 is depth 4.5 at 27:00.
 Its proof: `Temp/check-omega-under.cjs` (`--plants`: each fault). Benches: `Temp/INTO-THE-ROPE/` (`still.cjs` the bend at rest, `rolls.cjs` every roll, `speed.cjs`, `helper.cjs`, `film.cjs`).
 
+## From the rope to one galaxy (behind a switch: `TOWARD.on` in `toward-words.ts`, or an address ending in `?journey=toward`; 2026-12-25)
+
+Rolled in past the map's last zoom the wheel goes on, a true roll at a time, along the web's threads into one galaxy's halo, till it stands whole, HEARTH's own. It turns the web under the map on with it.
+
+| File | What it does |
+|---|---|
+| `toward-words.ts`, `toward-door.ts`, `toward-far.ts` | the switch; the way in, which `sim.ts`, `dive.ts`, `survey.ts`, `pair-map.ts` and `light-way.ts` ask; nothing is fetched before it is wanted |
+| `toward-way.ts` | the wheel: how near it goes, the galaxy held at its place, sizes, and `wayNow`: which galaxy, how wide the picture is (one function), how it lies |
+| `toward-pull.ts` | law 1: the galaxy's halo pulls in the web's own run (`web-zoom.ts`), riding the way its matter went, so strands run to any galaxy |
+| `toward-haze.ts` | law 2: how much of what has lost so much speed is thread, and how much is haze; both, and the falling gas, are dealt out of the same leaves |
+| `toward-halo.ts` | law 3: from some 1 million light-years in the cold falls on as strands, by distance alone; dwarfs, and the stream of a torn one, by the galaxy's own number |
+| `toward-draw.ts` | those drawn: gas into the web's own sums, the ink's rise, haze, stars |
+| `toward-make.ts` | the helper's side (the web under the map's own helper): fifteen pictures, half a doubling apart, each inked once |
+| `toward-pane.ts` | the page's side: the pictures about where one is, carried by depth; the web under the map goes out as they come |
+
+Its proof: `Temp/check-omega-toward.cjs` (`--plants`: each fault). Benches: `Temp/ROPE-TO-GALAXY/` (`way.cjs` every roll, `six.cjs` and `kinds.cjs` the cloth without the page, `speed.cjs`, `film.cjs`, `as-main.cjs` off against main, `wheel*.cjs` the wheel).
+
 ## One more roll out: past the whole map (behind a switch: `JOURNEY.out` in `web-words.ts`, or an address ending in `?journey=out`; 2026-12-25)
 
 At the whole map (W, or rolled out as far as it goes) one more roll takes the view on, by ONE camera, into the web the map lies in, till that hangs in black as a shape; rolled in, or by W or ESC, one is home and the map stands as it was left. The chart (`survey.ts`) stands beneath it all the while, untouched. Off, not a file of it is fetched. All in `cyclical/`:

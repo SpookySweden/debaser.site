@@ -168,10 +168,11 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
     const i = sorted.findLastIndex((it) => it.station.wide >= way.wide * 0.999);
     const [far, near] = [sorted[Math.max(0, i)], sorted[Math.max(0, i) + 1]];
     if (far === undefined) return [];
-    // (Turned, the window's corners look past it: a still wider one stands behind.)
-    const behind = Math.abs(way.turned) > 0.02 && i > 0 ? [{ it: sorted[i - 1], much: 1 }] : [];
+    // (One hands over to the next in the middle third of the way between them; before and after that one alone is enough, and crisper.)
     const t = near === undefined || i < 0 ? 0 : Math.log(far.station.wide / way.wide) / Math.log(far.station.wide / near.station.wide);
-    return [...behind, { it: far, much: 1 }, ...(near === undefined || t <= 0 ? [] : [{ it: near, much: ease(Math.min(1, t * 1.15)) }])];
+    const next = near === undefined ? 0 : ease(Math.max(0, Math.min(1, (t - 0.35) / 0.3)));
+    if (near !== undefined && next >= 1) return [{ it: near, much: 1 }];
+    return [{ it: far, much: 1 }, ...(near === undefined || next <= 0 ? [] : [{ it: near, much: next }])];
   };
   const old = its.before.length > 0 && !(its.done && its.there.every((it) => it.age >= 1)) ? pick(its.before) : [];
   if (old.length === 0) its.before = [];
