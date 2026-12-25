@@ -3,7 +3,7 @@
 **Kept:** with the switch off (`LAND_WITHOUT_WATER.on`, `terrain/round/dead-land.ts`, off in every push) no thread more starts and every world has today's ground; a world's own hue. **Better:** through the page's own thread a dead world is a printed ball with its ringed basins, its dark flood and its rays, from space down to 400 km, under a black sky.
 
 ## Step 1: WHAT A SQUARE COSTS, now and before
-On the page's own helpers in a browser, four cores, quiet; three runs of each and the middle one told:
+On the page's own helpers in a browser, four cores, quiet; one run of each in its last form (earlier forms lay within a tenth of it):
 | | one helper before | now | two before | now |
 |---|---|---|---|---|
 | a square | 68 ms | **20 ms** | 71 ms | 26 ms |
