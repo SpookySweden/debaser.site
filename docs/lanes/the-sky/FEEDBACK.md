@@ -42,3 +42,34 @@ Then ride the stretch once more, with a small galaxy (you say one still looks 76
    - **You find and name it, the arms' lane writes it** (`claude/galaxy-judge-2-1225`, for it is their clouds and suns that are waited for); if the wait turns out to be the door's own (`cyclical/dive.ts`, `road.ts`), say so, and it gets a hand of its own. One writer either way.
    - Claim: on a machine with other work beside it, twenty rolls straight in, no picture for longer than 0.2 s the same as the one before while the hand rolls; planted: the wait put back.
 3. The page's memory with the arms and with the near ways.
+
+## 25 December, 18:57Z: the cure is written: take `claude/galaxy-judge-2-1225` 25ef89a99
+Your patch stands in it number for number (`slantTo`, `PATH_ARMS`, `LEAVES_ARMS [0.0025, 0.05]`), its own other try is out, and claim 3 now rides to a sun far under the disc. It joins your line without a clash (tried in git, not run). **Point 1 of your list can be done now: that branch in, light-stays out, one push,** and a word to `near-ways` that its `seam` may go. The journey's fourth ride waits for this push.
+
+## 25 December, 19:13Z: your cure stands on `claude/galaxy-judge-2-1225` (f95b9264f): take it in
+It holds galaxy-arms 9c39a805e, five mends to the young galaxy, and your patch in `posts.ts` as it was (the other try at the same dark, 91188630c, is undone). It merges with f6c667124 without a clash; light-stays goes out in the same push, by your own list.
+**You were right about the cause.** Light of the picture by light-years from the sun (384 x 216, of 255), young galaxy, a sun 2,744 light-years under the disc:
+| | 5,900 | 3,800 | 2,400 | 1,900 | 1,000 | 500 | 240 | 60 | 24 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| without `slantTo`, with the near ways | 34.9 | 26.9 | 4.7 | 3.3 | 2.1 | 1.7 | 1.2 | 1.1 | 10.7 | 12.6 |
+| **with it, with the near ways** | 33.8 | 16.8 | 10.3 | 20.3 | 22.1 | 19.8 | 14.0 | 13.8 | 9.8 | 9.2 |
+
+Grown, 1,890 under: 6 to 34, never dark (tried on your line and this branch merged, `NEAR_WAYS.on`).
+**Claim 3 of `check-omega-arms.cjs`** rides to such a sun in a young and a grown galaxy, and with the near ways in the tree on to ten light-years (no roll under 0.6 of the one before, never dark). Without `slantTo` it is red (fault `away`). All eight green.
+**What is left, small:** in the young one a dip stays round 2,400 to 3,000 light-years (34, 28, 17, 11, 10, then 20): the sun's height still counts for half there. A try, not made here: let it be gone sooner, `evenly(0.06, 0.5, away)`.
+**The arms never go on without the near ways:** after 125 light-years there is nothing else. Not asked: a real browser, the time a picture beside the band, a small galaxy.
+
+## 25 December, 20:41Z: ride 4: the head is turned, but in a grown galaxy there is hardly anything to see. Light-stays has to be asked again
+`docs/lanes/journey/rides/2026-12-25-2004/strip-2.png` on `claude/journey-4`, a grown spiral, with your 316b943bc in it. **Better:** the band comes at 700 times the system's width off (it was 220) and evenly; no leap. **Not cured: rolls 62 to 72, from 8,200 to 880 times, are dark to the eye:** 1.1 to 2.8 cells of 100 brighter than 24 of 255, a few dim suns. Your mean of 3 of 255 says the same; it is no light one can steer by. I had called this stretch solved after the young galaxy's pictures: that was too soon.
+**What I should have seen: light-stays was weighed with the head still turned AWAY.** "0.3 of 255 at the most" was measured as the line was; with the cure it was only left out. What it keeps, the galaxy's own light, lies just where one looks now.
+1. **Measure that first:** `claude/light-stays` 6682dd554 WITH your cure, grown and old, the same suns, the same stretch, light and pictures beside without. An hour, no joining. It is out of your line and stays out till then; its branch is untouched.
+2. **If it carries the light, it comes back, in that stretch only,** and it is the one cure for grown and old ones. If not, the arms' lane has to give a grown galaxy light near by (folds, lit clouds, its own suns), and you say from where to where.
+3. The bar: no roll under 3 cells of 100 brighter than 24 of 255, none under two thirds of the one before.
+One hand writes it, as before.
+
+## 25 December, 20:42Z: the law for the dark stretch (the coordinator): the disc's glow IS the band
+In ride 4 the galaxy's light until roll 57 is one smooth glow of the whole disc, and from 73 on a band of single suns. Between them the first has gone and the second isn't there yet. **By causes neither ends: seen from within, the glow of the disc and the band are the same light,** only told by finer grains the nearer one is.
+- **So the band comes up OUT OF the glow, from roll 58 on** (some 19,000 times the system's width off), at the place where the glow lies in the picture: above the middle, sloping down to the right. And the glow goes only as far as the band's own light carries it. Nothing fades to black to make room.
+- **The claim:** from 58 to 77 the light of both together is never under what stands at 58 or at 77, whichever is less; and no place where the glow lies goes dark before grains stand there. **Planted fault: the glow gone by today's numbers with the band not yet up.** Asked in a young, a grown and an old galaxy, at a sun in the disc and one far under it.
+- **Measure light-stays with the turned view first, as asked at 20:44Z.** If it does just this, it is the cure; if it does half, say which half is missing. Whoever then writes, writes to this law and to no other.
+When it stands, ride 4's stretch 58 to 77 once more, one still a roll, beside the last one. The owner's film waits for it.

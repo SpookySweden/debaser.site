@@ -43,6 +43,22 @@ UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: t
 All at the river landing of `temperate:3`, sun 32 degrees high. The eye 1.7 m up looks 5 degrees down, up the river.
 **Standing:** still, 14 s. **Walking:** 1.4 m a second, 14 s. **Turning:** once round in 14 s. **Falling:** twice from 4 km to the ground, 13 s each. **From 160 m** and **from 4 km:** swaying by 5 degrees. Standing comes first and the land was still arriving when it began, so its thread is dearer than it need be.
 
+## Where turning's time goes (e44bbe57c, 19:16Z)
+Each part of the picture on a clock of its own, ms by itself:
+
+| | all | ground made | shadows made | small things | the land | water | the rest |
+|---|---|---|---|---|---|---|---|
+| turning, first lap | 18.6 | 2.2 | 0.6 | 6.8 | 7.8 | 0.4 | 0.8 |
+| turning, second to fourth lap | 18.6 to 19.2 | 1.5 to 2.4 | 0.5 to 0.8 | 7.0 to 7.2 | 7.7 to 8.0 | 0.4 | 0.8 |
+| standing still, mean of 24 directions | 15.6 | 0 | 0 | 6.8 | 7.5 | 0.4 | 0.8 |
+| standing, up the river | 12.9 | 0 | 0 | 4.6 | 7.2 | 0.4 | 0.8 |
+
+- **Of the 5.9 ms over standing, 3.0 are making and 2.7 are dearer directions.**
+- **The ground is made again on every lap:** turning needs up to 377 pieces at once and there is room for 400, so what lies behind one is given away.
+- **The dearest directions:** the wood at 105 to 120 degrees (small things 9.4 ms, 232,000 faces of leaves), and the land itself at 270 to 285 (10 ms).
+- More room for pieces would cost memory, of which there is too little already (`docs/lanes/fly-the-land/FEEDBACK.md`). Lighter pieces would serve both.
+Page: `Temp/swift-ground/turning.cjs` on `claude/think-swift-ground`.
+
 ## What the seventh row says (e44bbe57c)
 **Five of six are under 16, with the calm meadow on; only turning isn't.** A fall takes 13.8 ms where it took 29.5, and 8 of its 1,555 pictures come late where 159 of 796 did. The great shadow is off.
 

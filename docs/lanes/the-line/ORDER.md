@@ -1,5 +1,5 @@
 # WHO JOINS NEXT, AND WHAT HE MUST HAVE READY
-One page, kept by the one who plans the line (25 December, 18:04Z). It goes over every order named elsewhere.
+One page, kept by the one who plans the line (25 December, 19:47Z). It goes over every order named elsewhere.
 **Since 15:36Z the new land is on `main`, behind its key (`?land=1`), as it stood right after the dig joined.** So: `main` is the ground everybody stands on. `claude/round-ground` is where pieces are joined, looked at and timed. **What is under 16 ms in all six views goes on to `main` by itself, small, at once,** never as one great heap. Without the key nothing may change; with it no view may get worse.
 
 # NOW: the owner has said "switch on the new land"
@@ -12,7 +12,7 @@ One page, kept by the one who plans the line (25 December, 18:04Z). It goes over
 His yes holds for the look as it stands on the board, by day. Night, dawn, strange suns, the country, the crowns, the clouds: he sees each first.
 
 # THE LINE IS OPEN (since 18:04Z), one at a time
-e44bbe57c: 12.1 standing, 12.7 walking, **18.9 turning**, 13.8 falling, 12.7 from 160 m, 4.5 from 4 km. After each joining turning and the fall are timed; what makes turning dearer waits outside. **1** what makes turning cheaper · **2** `things-anywhere` switched on · **3** the country 16 (`claude/the-line-waiting`) · **4** `lit-rock` · **5** `over-the-crowns`, the closed wood off · **6** `weather-way`, once it is under its 3 ms · the great shadow when all six are under 16 with it. `lit-rock` and the crowns stand on the country and can't come before it: take `claude/the-line-waiting` into your branch now. This goes over the table "who joins the line" below. The whole of it: `docs/lanes/the-line/FEEDBACK.md`.
+e44bbe57c: 12.1 standing, 12.7 walking, **18.9 turning**, 13.8 falling, 12.7 from 160 m, 4.5 from 4 km. After each joining turning and the fall are timed; what makes turning dearer waits outside. **1** what makes turning cheaper: squares asked for nearer, only when they show (FEEDBACK, newest entry) · **2** `things-anywhere` switched on · **3** the country 16 (`claude/the-line-waiting`) · **4** `over-the-crowns`, the closed wood off (moved up: the view into the wood is one of the two dearest) · **5** `lit-rock` · **6** `weather-way`, once it is under its 3 ms · the great shadow when all six are under 16 with it. `lit-rock` and the crowns stand on the country and can't come before it: take `claude/the-line-waiting` into your branch now. This goes over the table "who joins the line" below. The whole of it: `docs/lanes/the-line/FEEDBACK.md`.
 
 # THEN: the parcels from the line to `main`
 | | What is in it | Why now | Ready? |
@@ -33,7 +33,7 @@ e44bbe57c: 12.1 standing, 12.7 walking, **18.9 turning**, 13.8 falling, 12.7 fro
 | **6** | **over-the-crowns** | trees up to the far wall: how large it all is | allowed 2.5 ms, not timed; it takes far leaves off `near.ts` in return | 3 |
 | **7** | **weather-way**, first from 2 km up; from the ground later | the fall through clouds, shades on the land | allowed 3; 4 to 13 at first, now by its own reckoning 1 to 6. At 4 km there is room, on the ground there isn't | 3 |
 | **8** | **life-on-the-land** | herds, birds, traces | unknown | 6 |
-| beside it all | **bones-day** | real gorges and ridges: another land altogether | the same land drawn, some more faces | its rehearsal; then a day of its own, whenever the line is calm |
+| beside it all | **bones-day** | real gorges and ridges: another land altogether | the same land drawn, some more faces | rehearsed (fac716814): the land is right. The day is when the maker of THE WORLD OF THE HOUR takes the new switches: after that stands on the page, after JOINTS is green, and after four hours' worlds were seen with and without |
 
 ## Two that mustn't be paid twice
 1. **ONE SHADE.** `country` throws the hills' shade by the true land into its squares; `great-shadow` lays five nets for the same shade. Together a cell asks both. Before 5 the two agree on one: from some 12 m a cell up the country's, below it the nets, and never both in one cell.
