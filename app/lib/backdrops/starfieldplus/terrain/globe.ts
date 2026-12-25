@@ -528,7 +528,7 @@ const WIND_FAR = 0.25;
  * south of it from the north-west to the south-east, and on a world that turns the other way both the other way round. The more so the faster it turns and the farther from the equator (nothing is turned aside on it); a slow
  * world's weather is hardly drawn out at all. `LEANS`: how far east a streak runs for each step north, at the most.
  */
-const LEANS = 1.2;
+const LEANS = 2.2;
 const LEAN_ROWS = 128;
 const LEANT = new Float64Array(LEAN_ROWS + 2);
 function leanRows(belts: number, spin: number): void {
@@ -538,15 +538,15 @@ function leanRows(belts: number, spin: number): void {
     LEANT[n] = sum;
     const lat = ((n + 0.5) / LEAN_ROWS) * 0.5 * Math.PI;
     // (Hardest in the middle of a belt, where its wind is; and none round the pole itself, where all ways are south.)
-    const wind = (0.55 + 0.45 * Math.abs(Math.sin(lat * 2 * belts))) * (belts > 1 ? Math.min(1, Math.max(0, ((lat * 2 * belts) / Math.PI - 0.35) * 4)) : 1);
+    const wind = (0.55 + 0.45 * Math.abs(Math.sin(lat * 2 * belts))) * (belts > 1 ? Math.min(1, Math.max(0, ((lat * 2 * belts) / Math.PI - 0.1) * 4)) : 1);
     const pole = Math.min(1, Math.max(0, (1.45 - lat) / 0.35));
     sum -= (LEANS * turning * Math.min(1, lat / 0.22) * wind * pole * (0.5 * Math.PI)) / LEAN_ROWS / Math.max(0.3, Math.cos(lat));
   }
 }
 /** Where belts part the air comes down and dries: a clear lane, so much under the rest. */
-const PARTED = 0.3;
-const PATCHES_A_BELT = 1.7;
-const RISING = 0.16;
+const PARTED = 0.08;
+const PATCHES_A_BELT = 1.5;
+const RISING = 0.1;
 /** How much each finer patch has of the one before. */
 const SMALLER = 0.5;
 const SWINGS = 1.2;
@@ -564,8 +564,8 @@ const waveAt = (n: Noise, c: number, s: number, at: number): [number, number] =>
  *    clear dry air. No two alike in size, slant or length.
  * 4. The one great storm: `cloudOver`.
  */
-const HEAPED = [0.42, 0.72] as const;
-const HEAPS = [0.52, 0.85] as const;
+const HEAPED = [0.16, 0.46] as const;
+const HEAPS = [0.8, 0.45] as const;
 const FLECKS = 0.55;
 const CARRIED = 2;
 const LOW_WINDS = 4.4;
@@ -641,7 +641,7 @@ const cosine = (a: number): number => {
 function windRows(w: World, n: Noise, out: Float32Array, from: number, to: number): void {
   const belts = beltsOf(Math.abs(w.spin));
   const first = PATCHES_A_BELT * belts;
-  const octaves = first < 5 ? 5 : 4;
+  const octaves = first < 4 ? 5 : 4;
   leanRows(belts, w.spin);
   const lows = lowsOf(w);
   for (let j = from; j < to; j += 1) {
@@ -679,8 +679,8 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
         // Heaps: their clusters, then round ones of three sizes, each the top of its noise.
         const [x, z] = [c * cosine(at), c * cosine(at - 0.5 * Math.PI)];
         let heap = 0.5 * snoise(n, x * 3.1 + 4.4, s * 4.2, z * 3.1) + 0.2 * swing;
-        const [a, b] = [snoise(n, x * 8, s * 8 + 3.3, z * 8), snoise(n, x * 21 - 6.1, s * 21, z * 21)];
-        heap += HEAPS[0] * a + HEAPS[1] * (b > 0 ? b * b : 0) - 0.1;
+        const [a, b] = [snoise(n, x * 6.2, s * 6.2 + 3.3, z * 6.2), snoise(n, x * 13 - 6.1, s * 13, z * 13)];
+        heap += HEAPS[0] * a + HEAPS[1] * (b > 0 ? b * b : 0) - 0.02;
         v += line * heap;
       }
       if (line < 1) {
@@ -692,18 +692,17 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
         const [ca, sa] = asked === lat ? [c, s] : [Math.cos(asked), Math.sin(asked)];
         const [x, z] = [ca * cosine(lon), ca * cosine(lon - 0.5 * Math.PI)];
         let drawn = more;
+        let finest = 0;
         let amp = 0.5;
         let f = first;
         for (let o = 0; o < octaves; o += 1) {
-          drawn += amp * snoise(n, x * f, sa * f, z * f);
+          finest = snoise(n, x * f, sa * f, z * f);
+          drawn += amp * finest;
           amp *= SMALLER;
           f *= 2.1;
         }
-        // (Flecks: small, thin, side by side in rows along the wind.)
-        if (parts > 0) {
-          const fleck = snoise(n, x * 34, s * 60, z * 34);
-          if (fleck > 0.25) drawn += FLECKS * parts * (fleck - 0.25);
-        }
+        // (Flecks: the tops of the finest noise, small and thin, side by side along the wind.)
+        if (parts > 0 && finest > 0.25) drawn += FLECKS * parts * (finest - 0.25);
         v += (1 - line) * drawn;
       }
       // (Over one: the cloud a low brings with it; `cloudOver` lets it stand where the belts have none.)
@@ -5773,6 +5772,9 @@ const SHUTS = 0.55;
 const SHUT_BY = 1.3;
 /** ...and how ragged its fine shapes make a cloud's edge (as without the winds). Its crumbs and torn ends are what makes a cloud one: made smooth it was a slab. */
 const RAGGED = 0.3;
+/** ...and where a sky is nearly shut its sheet is cut by lanes, thin and drawn out along the wind (where another part of the map goes through its middle): none is one smooth slab. A sky that is shut stays shut. */
+const LANES = 0.45;
+const LANE_WIDE = 0.06;
 /** ...and a great storm: its open eye (of its width), how far its air is wound (radians, at the middle), its arms: how many, how tightly, how strong; and the wall round the eye. */
 const EYE_OPEN = 0.075;
 const WOUND = 3.4;
@@ -5781,7 +5783,7 @@ const ARMS_WIND = 5.6;
 const ARMS = 0.78;
 const WALL = 0.3;
 /** (It lifts its own air, wherever it stands: the dry lane between two belts stops at its rim.) */
-const LIFTS = 0.16;
+const LIFTS = 0.1;
 
 /** The storm strength the last `cloudAt` found. */
 const STORM = new Float64Array(3);
@@ -5851,7 +5853,11 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
   // that leaves that share clear (so the shapes are the map's own, crisp-edged swirls, never a blurred grid square).
   let d = whole ? coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * (winds ? RAGGED : 0.3) : coarse;
   // (CLIMATE FIRST: a sky wholly under cloud is shut. Left at the old level it stood open wherever the map was under some 0.36.)
-  if (winds) d += more + (cover > SHUTS ? (cover - SHUTS) * SHUT_BY : 0);
+  if (winds) {
+    d += more + (cover > SHUTS ? (cover - SHUTS) * SHUT_BY : 0);
+    const lane = Math.abs(bend - 0.5) / LANE_WIDE;
+    if (lane < 1 && cover > 0.35 && cover < 0.95 && more === 0) d -= LANES * (1 - lane) * Math.min(1, (cover - 0.35) * 5, (0.95 - cover) * 10);
+  }
   return d - (0.72 - 0.42 * cover * 0.85) - out * out * 1.4;
 }
 

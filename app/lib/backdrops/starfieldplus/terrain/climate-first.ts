@@ -241,7 +241,7 @@ export function airByCause(c: Pick<Causes, 'radius' | 'light' | 'sunHeat' | 'giv
 /* ------------------------------------------------------------------ its clouds */
 
 /** How much cloud there is for the weather to make, beside a middling world's (1): water in the air doubles with every ten degrees or so (Clausius, Clapeyron), as far as there is a sea to give it. */
-export const cloudsGiven = (f: Pick<First, 'global' | 'water'>): number => clamp((0.2 + 0.9 * Math.sqrt(f.water)) * Math.exp((clamp(f.global, -200, 32) - 14) / 26), 0.05, 1.5);
+export const cloudsGiven = (f: Pick<First, 'global' | 'water'>): number => clamp((0.24 + 1.2 * Math.sqrt(f.water)) * Math.exp((clamp(f.global, -200, 32) - 14) / 35), 0.05, 1.7);
 /** How far its sky is shut for good: a warm sea nearly all round, under air enough to hold up the cloud. */
 export const skyShut = (f: Pick<First, 'global' | 'water'>, thick: number): number => ramp(24, 40, f.global) * ramp(0.6, 0.85, f.water) * ramp(0.2, 0.45, thick);
 const ramp = (a: number, b: number, x: number): number => {
