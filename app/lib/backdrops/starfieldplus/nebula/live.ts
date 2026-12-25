@@ -103,7 +103,7 @@ const BACK_IN = 0.08;
 /** OUT OF A CLOUD LIT BY A DEAD SUN IT GOES BY WHERE YOU ARE, and not by the clock: each turn of the wheel hands over its share of the dots, from the star's own sky to the one before it (all of it so many sizes from the star), and from that to the cloud's own picture from outside (of its sizes from its middle). By the clock each was another sky within one turn, and the glow another patch (the coordinator, 2026-12-25). */
 const STAR_LEFT = 0.2;
 const EDGE = { from: 0.82, to: 1.16 };
-/** ...and at rest between the star's two skies it goes on to the second in so many seconds. */
+/** ...and at rest between the two it goes on to the second in so many seconds. */
 const CREEPS = 13;
 /** The most dots across a tile. */
 const MOST = { outside: 480, within: 150 };
@@ -362,13 +362,11 @@ function bringOn(clouds: ReadonlyMap<string, Cloud>, now: Now, dt: number): void
   if (v === home || v === before) v.shown = { a: to, b: null, part: 0, turned: 0 };
   else v.ready = v.ready.map((r) => (r === s ? to : r));
 }
-/** Going out from a dead sun's own sky to the one before it: how much of the second there is by where you are (null: no such going over). */
+/** Going out from a dead sun, from the sky you stood in (its own, or after a long rest one from where you rested) to the one before it: how much of the second there is by how far you are from where the first was seen (null: no such going over). */
 function starLeft(v: View, now: Now): number | null {
-  if (held === null || v !== held.round || held.goal === null || v.old === null || v.shown === null || held.nears || held.before.shown?.a !== v.shown.a) return null;
-  const { goal } = held;
+  if (held === null || v !== held.round || v.old === null || v.shown === null || held.nears || held.before.shown?.a !== v.shown.a) return null;
   const { size } = held.before.members[0]?.stood ?? { size: 0 };
-  const from = (p: { x: number; y: number; z: number }): number => Math.hypot(p.x - goal.x, p.y - goal.y, p.z - goal.z);
-  return size <= 0 || from(v.old.a) > 0.05 * size ? null : Math.min(1, from(now.camera) / (STAR_LEFT * size));
+  return size <= 0 ? null : Math.min(1, Math.hypot(now.camera.x - v.old.a.x, now.camera.y - v.old.a.y, now.camera.z - v.old.a.z) / (STAR_LEFT * size));
 }
 /** How much of the dots the sky round you may have: all, but on the way out of a cloud lit by a dead sun, whose own picture stands under it, by where you are. (Coming in it is as it was: up by the clock.) */
 function shareOf(round: View, offs: ReadonlyMap<string, number>): number {
@@ -822,9 +820,9 @@ function takeReady(clouds: readonly Cloud[], round: View, now: Now): void {
     if (v.shown === null && !v.asked) newer(v, shot);
     if (v.shown === null || v.shown.a === shot) continue;
     const { a } = v.shown;
-    // (With a dead sun by it the one that was up as you came in still has the light of then, while the two kept ready are made again as it fades: going out it was half as bright again as the sky you had stood in.)
-    if (v.swapped >= 1 && litNow(c) && ageOf(a, now) > ageOf(shot, now) + 1) {
-      newer(v, shot);
+    // (With a dead sun by it the one that was up as you came in still has the light of then, while the two kept ready are made again as it fades: going out it was half as bright again as the sky you had stood in. Changed while the sky round you hides it, and at once.)
+    if (litNow(c) && round.members.includes(c) && round.risen >= 1 && holds(round, c.stood.name) && ageOf(a, now) > ageOf(shot, now) + 1) {
+      Object.assign(v, { shown: { a: shot, b: null, part: 0, turned: 0 }, old: null, waits: null, swapped: 1 });
       continue;
     }
     if (v.swapped >= 1 && !round.members.includes(c) && (aside || (rolling(now) ? !faces(c, a) || bent(c, a) || a.dots < dotsFor(v, false, now, false) * 0.7 : a.dots >= shot.dots * 0.5 && !faces(c, a)))) newer(v, shot);
@@ -910,7 +908,7 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   const off_ = (s: Shot): number => Math.hypot(s.x - now.camera.x, s.y - now.camera.y, s.z - now.camera.z);
   const [there, here] = [homeReady(now, true), homeReady(now, true, before)];
   // (Going out it is begun with at once: how much of it you see goes by where you are, `starLeft`.)
-  const leavesStar = here !== null && there !== null && (round.shown?.a === there || round.shown?.a === here) && !held.nears && rolling(now) && held.goal !== null && Math.hypot(held.goal.x - now.camera.x, held.goal.y - now.camera.y, held.goal.z - now.camera.z) > 0.01 * before.members[0].stood.size;
+  const leavesStar = here !== null && round.shown !== null && !held.nears && rolling(now) && off_(round.shown.a) > 0.01 * before.members[0].stood.size;
   const ready = there === null || leavesStar || (here !== null && off_(here) < off_(there)) ? here : there;
   // (At rest by your star, the one you stand in is that one, for when you come again.)
   if (has && round.shown !== null && !home.asked && (before.members.length === 0 || (held.goal !== null && Math.hypot(round.shown.a.x - held.goal.x, round.shown.a.y - held.goal.y, round.shown.a.z - held.goal.z) < 0.05 * home.members[0].stood.size)) && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && homeReady(now) === null) home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
