@@ -1,6 +1,6 @@
 # Feedback for claude/one-more-roll, newest at the foot. Read it whenever you push.
 
-## 07:00Z: the word on growth, and the one thing left to mend
+## 06:41Z: the word on growth, and the one thing left to mend
 **GROWTH IS 1, EVERYWHERE.** `GROW_OUT` was right; `GROW` in `web-cloth.ts` becomes 1 too, and then there is one number and one name. More growth further in would be a second law: growth is how far matter has come by this minute, and it can't have come two distances at once. Two cells on the map are more than a hundred at depth 4: the galaxy one flies to would not be there.
 - **Looser ropes with fewer strands are no reason for more growth.** The pictures the web is measured by gather once by this law, and their ropes are full. Strands come from gathering FINER, not farther. `claude/web-fidelity` does that; when it lands, its gathering takes the place of your two small steps, and the rope must then stand where yours does: middle within 3 cells at 600 x 323.
 - **"Nine in ten within 8" was a wrong measure.** Your last row settles it: the map's own loose galaxies stand 13 to 18 cells from the map's own dust. 3 in the middle and 13 to 15 for nine in ten is as good as the map itself. Done.
