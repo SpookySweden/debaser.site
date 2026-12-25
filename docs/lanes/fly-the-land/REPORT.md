@@ -2,6 +2,35 @@
 
 **To fly it:** open the site's board with `?land=1` in the address (`/forum?land=1`), put the site's window away, and roll the wheel. The page opens over the prepared world; 27 rolls take one to a river's bank, the arrow keys walk, and rolling back takes one out until the world is a small ball. Without the key nothing is different.
 
+## Since the landing (25 December, 20:00Z): two faults the first proof missed
+`main` has the flight as it stood at 00d44ced8. **It lacks the first two cures below; both faults are on `main` now.** They show on worlds whose land is made as one flies, seldom on the prepared one.
+
+| Commit | What one saw | Why | The cure |
+|---|---|---|---|
+| **0c2716260** (one line in the line's `round/squares.ts`) | **Coming down there was no ground below, only a flat pale colour:** in four of about 195 drops on random places, and now and then all the way down | The box a piece of land is found by was told by its four corners. On a ball the middle of an edge bulges past them, for a whole face by 22 of 100. So along the edges of the ball's six faces a strip of up to 800 km was neither drawn, nor missing, nor asked for | Points along the edges too. After it: 295 drops, no lasting hole |
+| **4f2c9bbc1** (`fly-the-land-on.ts`) | **The fall stood still for good,** at 224 km or 875 m | It waits for finer land under the eye, but the drawer asks only for what is in the picture | The fall asks for that square itself |
+| **3e833df32** (one line in the record's `grown/record-live.ts`) | not seen by itself, found in a dump: the height under one read as nought after a long journey | The store threw out the ball's two coarsest levels, which nobody asks for twice | They stay (15 MB at the most) |
+
+**For the keeper, not mended:** since things grow by themselves (b5458551a) a landing on another world wants 38 to 44 squares of level 8 at once. A level is handed out whole, so the fall hovers at 55 m until the last is made, though the one under the eye has long come: 14 to 42 s for the whole way down here, once over 70 on a busy machine. Handing out those round the eye first would cure it (`RecordLand.ask`, `held`).
+
+**Joined:** the line up to 445adec1a, `main` up to 8fae29506. What stood in `for-the-line.patch` is in the line, so the file is gone.
+
+**Proof over that join,** `node Temp/check-fly-the-land.cjs --plants`, every plant found; `npm run verify` passes. All in this container, the fleet wasn't used.
+| Claim | Found |
+|---|---|
+| BOX (new) | pieces of 8 sizes lie wholly in their boxes; planted, by four corners: 552 km out |
+| FOOT (new) | the fall gets down though the drawer never asks for the land under the eye; planted: it stands at 56 km |
+| FIRST | 0 questions too early; 118, 136, 183 ms. **Not in it:** the first use of `close`, for which one picture waited 14 to 16 s on this imitated card (point 2 below) |
+| SAME, QUIET | 0 of 1,008 pictures differ from `main` without the key |
+| BENCH | 0.00 cells of 100 at all five heights |
+| LAND, LOST, NONE, ANY | hold; ANY in 22 s |
+
+FIRST was red once in between (over a second, no land within 25 s) and FOOT once (55 m after 70 s). The standstill was 105 to 189 ms in five goes by itself right after, and three more with its plants; I take the red for a busy machine but didn't prove it. FOOT's was the hovering above; it now has 170 s and says how long it took. "Without land" counts, on other worlds, only pictures that differ from what lies behind in under 2 of 100 cells: open sea has one ink in both.
+
+**Open, read at 19:16Z and not begun:** the land takes some 2,200 MB over the page without it on the small chip, the aim is 500 (FEEDBACK.md on `main`).
+
+The strips are new, taken over this join; I looked at both sheets, and at the bank in full size. The film is still that of 4c3fe3d0b.
+
 ## The second flight (25 December, evening): the paper map on the real page
 
 **Kept:** the bank, the river, the walk; every picture without the key (0 of 1,008 differ). **Better:** one world in one style from a ball to the bank and back out: the printed map lies on the real page. The page opens on it. Nothing stands still while the card gets ready.
@@ -44,21 +73,14 @@ What held the thread besides the programs, found by a profile, and what became o
 | QUIET | the one switch file, no thread, no file | 35 files |
 | BENCH: page against bench at 400 km, 40 km, 4 km, 160 m, 1.7 m | 0.00 cells of 100 at all five | 4.8 to 55.9 |
 | LAND, LOST, NONE | 108 pictures, none bare, no hole; card lost: that very picture is drawn again; no card: words | 12 bare · put there as it was · it draws |
-| ANY: another living world | 312 pictures to 2.7 m, none bare, no hole | 61 with a hole |
+| ANY: another living world | 312 pictures to 2.7 m, none bare, no hole (by luck of the place: see above) | 61 with a hole |
 
 FIRST was run once more over the join with e75454e3e, the others just before it. `npm run verify` passes over that join, in this container; the fleet wasn't used. GROWN is gone from the check: it held the old grower, which nobody uses; the record's helpers have `check-record-alive.cjs`. The standstills are of an imitated card on a rented processor with four cores: near the 200, so a busier machine may well go over.
 
 **The film:** `films/flight-2.mp4`, the whole flight, down, some steps on foot, and out again. **The strips:** `stills/2-down.png`, `2-up.png`, `2-first.png`, made by `Temp/fly-the-land/strip.cjs`: the real page in Chromium, a real mouse's wheel, a still each roll. I looked at every one of them in the sheets and at some in full size: none bare, none frozen, none in the old style. It is paced, for the machine is slow: a picture is let go when the last has been taken.
 
-### For the keeper of the line: what of mine isn't in it yet
-The cures of 14:08Z and 14:45Z are the keeper's own since a2079d1fc; I took them whole. Beside them stand these, as a patch: `for-the-line.patch` (`git apply`, on 11ba0d8db). `globe.ts` isn't in it:
-| File | What | Why |
-|---|---|---|
-| `round/round.ts` | `tryClose`, `closeAt`, `closeReady`; `bakes` asks it | the first use of `close` ahead of time |
-| `round/round.ts` | `eye.cell` in what counts as still (`draw`, `now`) | double rims |
-| `round/programs.ts` | `says` | a bench whose card can't say when a program is done must not wait for a sign |
-| `round/roof.ts`, `shade.ts`, `near.ts` (`warm`) | the roof told in strips | 190 ms in one picture |
-| `terrain/globe.ts` | `dressSteps`, cut out of `newWorld`, word for word | a world made ready in steps |
+### For the keeper of the line
+All that stood here is in the line by now.
 
 `claude/world-afar` (d83d6cdbe) and `claude/record-alive` (READY, by way of the line) are joined here. Its patch `for-fly-the-land.patch`, 1 MB in place of the 52, is the next piece, not begun. `fly-the-land-grow.ts` is used by nobody any more: the record's helpers make all land that isn't in a file. I left the file; it can go.
 
