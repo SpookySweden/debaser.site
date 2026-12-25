@@ -1,0 +1,11 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51507763535",
+ "sha": "60ff0d35fbe2f8e9e6aab14e462f363f201304a9",
+ "jobs": [
+  {
+   "name": "npm run -s checks -- --names check-omega-one-story.cjs && node Temp/cyclical/mutate-one-st",
+   "conclusion": "failure",
+   "seconds": 177
+  }
+ ]
+}

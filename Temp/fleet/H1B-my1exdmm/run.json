@@ -1,0 +1,86 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51564776850",
+ "sha": "e420cabb28b7b1229125cb4ee08a280ef4e998b3",
+ "jobs": [
+  {
+   "name": "echo HITCH; node Temp/check-omega-no-hitch.cjs",
+   "conclusion": "success",
+   "seconds": 78
+  },
+  {
+   "name": "echo SAME; node Temp/SPLIT-OMEGA/same-sky.cjs 49b670c41757bb4551b109538d1a7c403e10d7e8 . -",
+   "conclusion": "failure",
+   "seconds": 623
+  },
+  {
+   "name": "echo CELLS; node Temp/hot-disc-2/same.cjs --plants",
+   "conclusion": "success",
+   "seconds": 83
+  },
+  {
+   "name": "echo NOW; node Temp/hot-disc/built.cjs Temp/shots",
+   "conclusion": "success",
+   "seconds": 234
+  },
+  {
+   "name": "echo LAWS; node Temp/check-omega-laws.cjs --shard 1/4",
+   "conclusion": "success",
+   "seconds": 249
+  },
+  {
+   "name": "checks 2 of 6",
+   "conclusion": "success",
+   "seconds": 716
+  },
+  {
+   "name": "echo DIVE; CYCLICAL_SPEED=off CHECK_SPEED=off npm run -s checks -- --names check-cyclical-",
+   "conclusion": "success",
+   "seconds": 201
+  },
+  {
+   "name": "echo LAWS3; node Temp/check-omega-laws.cjs --shard 3/4",
+   "conclusion": "success",
+   "seconds": 417
+  },
+  {
+   "name": "echo LAWS2; node Temp/check-omega-laws.cjs --shard 2/4",
+   "conclusion": "success",
+   "seconds": 449
+  },
+  {
+   "name": "checks 6 of 6",
+   "conclusion": "success",
+   "seconds": 385
+  },
+  {
+   "name": "checks 4 of 6",
+   "conclusion": "success",
+   "seconds": 617
+  },
+  {
+   "name": "echo CHECK; node Temp/hot-disc/check.cjs --plants",
+   "conclusion": "success",
+   "seconds": 85
+  },
+  {
+   "name": "echo LAWS4; node Temp/check-omega-laws.cjs --shard 4/4",
+   "conclusion": "success",
+   "seconds": 248
+  },
+  {
+   "name": "checks 5 of 6",
+   "conclusion": "success",
+   "seconds": 517
+  },
+  {
+   "name": "checks 1 of 6",
+   "conclusion": "success",
+   "seconds": 314
+  },
+  {
+   "name": "checks 3 of 6",
+   "conclusion": "success",
+   "seconds": 410
+  }
+ ]
+}

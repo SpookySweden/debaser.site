@@ -1,0 +1,11 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51545986215",
+ "sha": "428e06d5954bf14af3b1ea1e4970e48875c2dc39",
+ "jobs": [
+  {
+   "name": "echo END; mkdir -p Temp/shots; HOT_PNG=Temp/shots RARE=0 node Temp/hot-disc/check.cjs --pl",
+   "conclusion": "success",
+   "seconds": 95
+  }
+ ]
+}

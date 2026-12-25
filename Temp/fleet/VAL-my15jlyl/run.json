@@ -1,0 +1,11 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51522524045",
+ "sha": "13bce1625553782344e0568c152e7bc58d78ecb5",
+ "jobs": [
+  {
+   "name": "echo VALLEYS; R=$PWD; git worktree add -q --detach /tmp/w origin/claude/lands-together &&",
+   "conclusion": "success",
+   "seconds": 143
+  }
+ ]
+}
