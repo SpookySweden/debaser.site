@@ -756,7 +756,9 @@ function homeReady(now: Now): Shot | null {
   const least = held.home.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
   return Math.hypot(a.x - x, a.y - y, a.z - z) < 0.05 * least && a.word === wordOf(held.home, now) && Math.abs(a.tick - now.tick) <= OLD ? a : null;
 }
-/** THE SKY ROUND YOUR STAR IS ANOTHER ONE KEPT READY: made while you stand off, it is up the moment you come into the cloud, however slow the machine, and is no work in the roll. */
+/** How near your star you are when the sky made for it is taken (sizes of the smallest cloud round it): from farther off it is another sky than yours, and bent to where you are it ran like wax (till 2026-12-25 it was up as soon as you were past the cloud's skin). */
+const AT_HOME = 0.6;
+/** THE SKY ROUND YOUR STAR IS ANOTHER ONE KEPT READY: made while you stand off, it is up as soon as you are near enough to your star, however slow the machine, and is no work in the roll. */
 function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   if (held === null) return;
   const { home } = held;
@@ -765,7 +767,13 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   const ready = homeReady(now);
   // (At rest by your star, the one you stand in is that one, for when you come again.)
   if (has && round.shown !== null && !home.asked && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && ready === null) home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
-  else if (!has && ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && c.off < OUTER)) newer(round, ready);
+  else if (ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && c.off < OUTER)) {
+    // (Nor another place's kept up when you are nearer to this one.)
+    const least = round.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
+    const far = (s: Shot): number => Math.hypot(s.x - now.camera.x, s.y - now.camera.y, s.z - now.camera.z) / least;
+    const from = far(ready);
+    if (from < AT_HOME && (!has || (round.shown !== null && round.shown.a !== ready && far(round.shown.a) > from + 0.15))) newer(round, ready);
+  }
 }
 /** The looks wanted most, asked for. */
 function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: Now): void {

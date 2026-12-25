@@ -461,7 +461,7 @@ const flight = { Dx: 0, Dy: 0, Dz: 0, focal: 0, full: false };
  * till 25; SHIPPER). So past `from` it goes along less and less, and never past `to`: whole, and a little old, till a new one has come, however late that is. `aside`: of a cloud from outside, how far round it (radians); its place and its size on the
  * screen are right all the same. `within`: of the sky round you, how far off, as a share of how far off its gas is on the whole.
  */
-export const BENDS = { aside: [0.26, 0.42], within: [0.25, 0.45] };
+export const BENDS = { aside: [0.26, 0.42], within: [0.35, 0.6] };
 const eased = (much: number, [from, to]: readonly number[]): number => (much <= from ? much : to - (to - from) * Math.exp(-(much - from) / (to - from)));
 /** How far off the gas of a picture round you is, on the whole. */
 const depths = new WeakMap<readonly Tile[], number>();
