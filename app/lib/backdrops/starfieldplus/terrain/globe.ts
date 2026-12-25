@@ -544,11 +544,11 @@ function leanRows(belts: number, spin: number): void {
   }
 }
 /** Where belts part the air comes down and dries: a clear lane, so much under the rest. */
-const PARTED = 0.08;
-const PATCHES_A_BELT = 1.25;
-const RISING = 0.05;
+const PARTED = 0.3;
+const PATCHES_A_BELT = 1.7;
+const RISING = 0.16;
 /** How much each finer patch has of the one before. */
-const SMALLER = 0.38;
+const SMALLER = 0.5;
 const SWINGS = 1.2;
 const SWING = 0.28;
 const WAVE_ASKED = 16;
@@ -591,7 +591,7 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
       const x = c * Math.cos(lon);
       const z = c * Math.sin(lon);
       let v = rises;
-      let amp = 0.72;
+      let amp = 0.5;
       let f = first;
       for (let o = 0; o < octaves; o += 1) {
         v += amp * snoise(n, x * f, s * f, z * f);
@@ -5657,8 +5657,8 @@ const CLOUD_OUT = 0.15;
 const BENDS = 1.6;
 const SHUTS = 0.55;
 const SHUT_BY = 1.3;
-/** ...and how ragged its fine shapes make a cloud's edge (0.3 without the winds): few broad shapes, no crumbs. */
-const RAGGED = 0.12;
+/** ...and how ragged its fine shapes make a cloud's edge (as without the winds). Its crumbs and torn ends are what makes a cloud one: made smooth it was a slab. */
+const RAGGED = 0.3;
 /** ...and a great storm: its open eye (of its width), how far its air is wound (radians, at the middle), its arms: how many, how tightly, how strong; and the wall round the eye. */
 const EYE_OPEN = 0.075;
 const WOUND = 3.4;
@@ -5667,7 +5667,7 @@ const ARMS_WIND = 4.2;
 const ARMS = 0.4;
 const WALL = 0.3;
 /** (It lifts its own air, wherever it stands: the dry lane between two belts stops at its rim.) */
-const LIFTS = 0;
+const LIFTS = 0.16;
 
 /** The storm strength the last `cloudAt` found. */
 const STORM = new Float64Array(3);
