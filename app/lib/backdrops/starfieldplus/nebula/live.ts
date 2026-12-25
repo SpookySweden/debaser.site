@@ -255,6 +255,11 @@ function faces(c: Cloud, shot: Shot): boolean {
 }
 /** Whether it was seen from quite another side (over 60 degrees round): laid from here it is edge on, or its back, and nothing of it is to be seen. */
 const backOf = (c: Cloud, shot: Shot): boolean => shot.x * c.e.x + shot.y * c.e.y + shot.z * c.e.z < 0.5 * Math.hypot(shot.x, shot.y, shot.z) * c.off;
+/**
+ * A picture made from the other side, and you are before the cloud and not in it: seen nearly edge on it is a thin torn sliver. It goes at once, and one from here is asked for, however you fly. (Found 2026-12-25: with a slow helper the way in began with the picture from the flight to the star, 78 degrees round, and in a roll nothing
+ * new was asked: so it stood there till the sky round you came.)
+ */
+const edgeOn = (c: Cloud): boolean => MET.near && c.off > LEAD && c.view.shown !== null && backOf(c, c.view.shown.a);
 const bent = (c: Cloud, shot: Shot): boolean => Math.abs(1 / Math.max(LEAD, c.off) - 1 / Math.max(LEAD, Math.hypot(shot.x, shot.y, shot.z))) > BENT;
 /** Whether it shows the face it would be made with now (`lookAt`): what is kept ready is right by that, and not by where you stand, or beside a cloud it was made again and again. */
 function asMade(c: Cloud, shot: Shot): boolean {
@@ -470,8 +475,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const v = c.view;
     if (c.ahead) v.seenAt = how.now;
     // (Its own pictures go once the sky round you has it whole.)
-    const mine = v.here && c.cells > SPECK && !(round.members.includes(c) && c.off < LEAVE && holds(round, name));
-    goOn(v, now, dt, mine, round.members.includes(c) ? 30 : 1);
+    const mine = v.here && c.cells > SPECK && !edgeOn(c) && !(round.members.includes(c) && c.off < LEAVE && holds(round, name));
+    goOn(v, now, dt, mine, round.members.includes(c) ? 30 : edgeOn(c) ? GOES : 1);
+    // (The right one comes up by itself, and not out of what is left of the wrong one.)
+    if (v.old !== null && MET.near && backOf(c, v.old.a)) Object.assign(v, { old: null, swapped: 1, risen: 0 });
     if (!v.here && v.risen <= 0) {
       clouds.delete(name);
       offs.delete(name);
@@ -779,6 +786,15 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
     if (FIRST_SKY && !all && held?.home.asked === false && homeReady(now) === null && round.here && round.shown === null && !round.asked && thread.looks() < ASKED && held?.nears === true && round.members.some(holdsGoal)) lookAt(round, true, thread, now, 0);
     // (And a first small picture, one at a time, for a cloud that has none at all, or one of its other side, from before you came to this star: next to no work, and without it one that had not had its turn as you set off was not there on your way in, and stood there on your way out.)
     // (Only once the two of the cloud your star is in are there. On the flight to a star, from which you see each of the others from every side in turn, those would wait behind them, and there are but a few seconds to make them in.)
+    if (MET.near && thread.looks() <= ASKED) {
+      let bare: Cloud | null = null;
+      for (const c of clouds) if (c.view.here && c.ahead && c.off > LEAD && c.cells > SPECK && !c.view.asked && c.view.waits === null && (c.view.shown === null || edgeOn(c)) && (bare === null || c.cells * (holdsGoal(c) ? MINE : 1) > bare.cells * (holdsGoal(bare) ? MINE : 1))) bare = c;
+      // (One of the two kept ready, whichever you will be at when it comes: of as many dots as the way in needs, and not as the cloud is now, small and far.)
+      if (bare !== null && (bare.cells >= SMALL || holdsGoal(bare))) {
+        const at = ahead(bare, bare.view.took);
+        lookAt(bare.view, false, thread, now, NEAR + (nearAt(Math.hypot(at.x, at.y, at.z)) > 0 ? 0 : 1));
+      }
+    }
     const own = clouds.filter(holdsGoal);
     if (thread.looks() === 0 && own.length > 0 && own.every((c) => isReady(c, 0, now) && isReady(c, 1, now))) {
       let bare: Cloud | null = null;
@@ -994,7 +1010,8 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   });
   v.asked = true;
   // (Every sky round you asked for at rest, the first rough one as you arrive too: that one alone held the helper for the first half of a roll.)
-  const patient = round && !rolling(now);
+  // (And so is the finest of a cloud before you: twice the work of any other, and one of it is up already.)
+  const patient = !rolling(now) && (round || (kept < 0 && dots > MOST.outside));
   const mine = held;
   const from = now.now;
   // (Long steps only for the rough one: in a fine one they missed thin veils of dust at one dot and caught them at the next, and smooth smoke broke into dark crumbs.)

@@ -8,13 +8,18 @@ const path = require('node:path');
 const { CURES, CURES3, ROOT, home, loader, lookAt } = require('./world.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('x').map((n) => Math.floor(Number(n) / cell)), on = opt.on === '1', every = Number(opt.every ?? 9);
-const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : []));
+const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : [])
+  // (`edge=1`: every cloud drawn from a picture made from over 60 degrees round, seen nearly edge on: which, how far round, how large on the screen.)
+  .concat(opt.edge === '1' ? [['nebula/live.ts', '  drawn = seen.length + (up > 0 ? 1 : 0);', '  drawn = seen.length + (up > 0 ? 1 : 0);\n  (globalThis as any).__edge = seen.filter((v) => backOf(v.members[0], (v.shown as Pair).a)).map((v) => { const c = v.members[0], q = (v.shown as Pair).a; return `${c.stood.name} ${Math.round((Math.acos((q.x * c.e.x + q.y * c.e.y + q.z * c.e.z) / (Math.hypot(q.x, q.y, q.z) * c.off)) * 180) / Math.PI)} round, ${Math.round(c.cells)} cells, ${c.off.toFixed(2)} off, up ${v.risen.toFixed(2)}`; });']] : []));
+let edges = 0;
 const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), Z = L.of('starfieldplus/framing.ts');
 let clock = 0, hand = null, given = [];
 // (`lag=laptop`: what the laptop's own helper takes, by its JOBS lists (roll.cjs why=1, 2026-12-23): 0.2 to 1.2 s a cloud by its dots, 3.7 s a rough sky round you, 6 s a good one.)
-const line = [], lagOf = (m) => (opt.lag !== 'laptop' ? Number(opt.lag ?? 0.25) : m.parts.length === 0 ? 0.1 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000);
+const line = [], slow = Number(opt.slow ?? 1), lagOf = (m) => slow * (opt.lag !== 'laptop' ? Number(opt.lag ?? 0.25) : m.parts.length === 0 ? 0.1 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000);
 H.nebulaThread.start = () => {
-  const answers = [], helper = H.makeHelper((m) => answers.push(m), () => Number(process.hrtime.bigint()) / 1e6);
+  // (`steady=1`: the helper's clock is counted, so two versions have their pictures at the same moments on whatever machine; else a quicker one has its clouds sooner, and the two films are not alike.)
+  let ticks = 0;
+  const answers = [], helper = H.makeHelper((m) => answers.push(m), opt.steady === '1' ? () => (ticks += 0.02) : () => Number(process.hrtime.bigint()) / 1e6);
   const tell = () => { while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); };
   hand = () => { for (let k = 0; k < (opt.lag === 'laptop' ? 40 : 2) && helper.more(); k += 1) helper.goOn(); tell(); };
   const it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => {
@@ -26,9 +31,13 @@ H.nebulaThread.start = () => {
   return it;
 };
 Y.NEBULAE.on = false;
+// (`met=near,inside`: which of the ways a cloud is met in are switched on, `live.ts` MET.)
+for (const k of (opt.met ?? '').split(',').filter(Boolean)) Y.MET[k] = true;
+const says = [];
 const drawClouds = N.drawClouds;
 N.drawClouds = (...a) => { if (!Y.NEBULAE.on) given = a[4]; return drawClouds(...a); };
 const p = home(L, { w, h, minute: Number(opt.minute ?? 24), cycle: Number(opt.cycle ?? 60), which: Number(opt.which ?? 0), changes: { cell }, ...(opt.ground ? { ground: opt.ground.split(',').map(Number) } : {}) }), g = p.sky();
+globalThis.__debaserDriveSeen ??= {};
 fs.mkdirSync(out, { recursive: true });
 // (`stills=90,210`: only those pictures, as one sheet, and what the clouds were doing in each; no film.)
 const stills = (opt.stills ?? '').split(',').filter(Boolean).map(Number), cards = [];
@@ -50,6 +59,7 @@ const frame = (keep = true) => {
   hand?.();
   p.draw();
   n += 1;
+  if (opt.edge === '1') for (const e of globalThis.__edge ?? []) { edges += 1; if (Number(/, (\d+) cells/.exec(e)[1]) >= 12 && n % 10 === 0) console.log(`EDGE ${keep ? 'film ' + kept : 'before the film'} ${e}`); }
   if (!keep || n % 2 !== 0) return;
   if (stills.length > 0) {
     if (stills.includes(kept)) { cards.push(p.keep()); console.log(`${opt.name} ${kept}: ${JSON.stringify(Y.NEBULAE_SEEN)} ${Y.SAY?.() ?? ''}`); }
@@ -57,7 +67,8 @@ const frame = (keep = true) => {
     if (kept > Math.max(...stills)) { require('../NEBULAE/png.cjs').png(path.join(out, `stills-${opt.name}.png`), cards, Number(opt.cols ?? 3), w, h, 1, 0xff0a0a0a); process.exit(0); }
     return;
   }
-  const px = p.keep();
+  const px = p.keep(), { looks, sky, within, most: near } = { ...Y.NEBULAE_SEEN, most: globalThis.__debaserDriveSeen?.nebulae?.most };
+  says.push([looks, sky ? 1 : 0, within, near === undefined || near === null ? null : Number(near.off.toFixed(3)), near?.dots ?? 0]);
   for (let i = 0; i < px.length; i += 1) { row[i * 3] = px[i] & 255; row[i * 3 + 1] = (px[i] >>> 8) & 255; row[i * 3 + 2] = (px[i] >>> 16) & 255; }
   fs.writeSync(film, row);
   kept += 1;
@@ -96,6 +107,6 @@ for (const star of (opt.stars ?? 'in,out').split(',')) {
   held = null;
 }
 fs.closeSync(film);
-fs.writeFileSync(path.join(out, `${opt.name}.film.json`), JSON.stringify({ w, h, kept }));
-console.log(`${opt.name}: ${kept} pictures of ${w} x ${h}`);
+fs.writeFileSync(path.join(out, `${opt.name}.film.json`), JSON.stringify({ w, h, kept, says }));
+console.log(`${opt.name}: ${kept} pictures of ${w} x ${h}${opt.edge === '1' ? `; clouds drawn from a picture made over 60 degrees round: ${edges}` : ''}`);
 process.exit(0);
