@@ -98,14 +98,30 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
     const V th = wasm_f32x4_neg(ADD(ADD(MUL(Ox, dx), MUL(Oy, dy)), MUL(Oz, dz))), h0 = SUB(th, F(0.035)), h1 = ADD(th, F(0.035)); V seen0 = one, seen1 = one;
     V tau = zero, T = one, sO = zero, sM = zero, sY = zero, sF = zero, sG = zero, sD = zero; V Y0 = ADD(Oy, MUL(dy, t)), e0 = expOf(MUL(ABS(Y0), F(-1 / OLD_)));
     V go = wasm_f32x4_lt(t, t1);
-    for (i32 s = 0; s < 26 && wasm_v128_any_true(go); s += 1) {
+#ifndef MOST_
+#define MOST_ 26
+#endif
+#ifdef PLANES
+    // STOPS THAT STAND STILL IN SPACE (P[49], P[50]: which way they face, one of eight; P[51]: how close they lie at the eye): the line's own way across them.
+    const V across = ADD(MUL(dx, F(P[49])), MUL(dz, F(P[50]))), away_ = wasm_f32x4_lt(across, zero), Du = MAX(ABS(across), F(1e-3)), at0 = F(ox * P[49] + oz * P[50]), U0 = SEL(wasm_f32x4_neg(at0), at0, away_), first_ = F(P[51]);
+#endif
+    for (i32 s = 0; s < MOST_ && wasm_v128_any_true(go); s += 1) {
       WORK += 1;
       // As long as a share of the way so far, and never past the next of a few heights that are the galaxy's own (thin near its middle, wide where there is little): so what is asked for stands still in the galaxy as the
       // eye goes by. By how far one has come alone, the places asked slid through the gas, and every picture was another one. (P[47]: but low in the gas oneself, where the heights would be seen as streaks, they count for less and less.)
       const V fall = SEL(Y0, wasm_f32x4_neg(Y0), wasm_f32x4_lt(dy, zero)); V to = F(-TALL - 1);
 #define LEVEL(v) to = SEL(F(v), to, wasm_f32x4_gt(fall, F((v) + 1e-5)))
       LEVEL(-4.0f * P[40]); LEVEL(-1.8f * P[40]); LEVEL(-P[39]); LEVEL(P[39]); LEVEL(1.8f * P[40]); LEVEL(4.0f * P[40]);
-      V next = MIN(MIN(ADD(t, ADD(F(0.006), MUL(t, F(P[37])))), ADD(t, MUL(MAX(MAX(F(1e-5), SUB(fall, to)), MUL(F(P[47]), ADD(F(0.012), ABS(Y0)))), slow))), t1);
+#ifdef PLANES
+      // Every plane near by; farther off only every second, fourth, eighth: and one that is to be left out glides over to the next beforehand, so none ever goes at once.
+      const V want = MAX(DIV(ADD(F(0.006), MUL(t, F(P[37]))), first_), one), ex = wasm_i32x4_shr(want, 23), size_ = wasm_i32x4_shl(ex, 23), glide = clamp01(MUL(SUB(DIV(want, size_), F(1.35)), F(1 / 0.6))), gap = MUL(size_, first_), k0 = wasm_f32x4_floor(ADD(DIV(ADD(U0, MUL(Du, t)), gap), F(1.002))), odd = wasm_v128_and(wasm_i32x4_trunc_sat_f32x4(k0), wasm_i32x4_const_splat(1)), stop = DIV(SUB(MUL(ADD(k0, wasm_v128_and(glide, wasm_i32x4_eq(odd, wasm_i32x4_const_splat(1)))), gap), U0), Du);
+      const V by_ = MAX(stop, ADD(t, F(1e-4)));
+#elif defined(TRUTH)
+      const V by_ = ADD(t, MUL(F(TRUTH), ADD(F(0.006), MUL(t, F(P[37])))));
+#else
+      const V by_ = ADD(t, ADD(F(0.006), MUL(t, F(P[37]))));
+#endif
+      V next = MIN(MIN(by_, ADD(t, MUL(MAX(MAX(F(1e-5), SUB(fall, to)), MUL(F(P[47]), ADD(F(0.012), ABS(Y0)))), slow))), t1);
       const V mid = MUL(ADD(t, next), half), Xm = ADD(Ox, MUL(dx, mid)), Zm = ADD(Oz, MUL(dz, mid)), Ym = ADD(Oy, MUL(dy, mid)), Y1 = ADD(Oy, MUL(dy, next)), long_ = SUB(next, t);
       const V e1 = expOf(MUL(ABS(Y1), F(-1 / OLD_)));
       // How much of each layer is in it: the old suns', and those of a third and a quarter of their height.
@@ -122,7 +138,13 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       V lump = one, lit = one;
       const V some = wasm_v128_and(wasm_f32x4_gt(ADD(mG, mY), F(0.02)), wasm_f32x4_gt(ADD(cG, cY), F(0.002)));
       if (wasm_v128_any_true(wasm_v128_and(some, go))) {
-        const V a = foldsOf(MUL(Xm, F(3.7)), MUL(Ym, F(6)), MUL(Zm, F(3.7))), size = MAX(long_, MUL(mid, MUL(pix, F(2)))), r1 = MUL(size, F(P[46])), r2 = MUL(size, F(P[46] * 3.5f)), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
+        const V a = foldsOf(MUL(Xm, F(3.7)), MUL(Ym, F(6)), MUL(Zm, F(3.7))), 
+#ifdef TRUTH
+          size = MAX(ADD(F(0.006), MUL(t, F(P[37]))), MUL(mid, MUL(pix, F(2))))
+#else
+          size = MAX(long_, MUL(mid, MUL(pix, F(2))))
+#endif
+          , r1 = MUL(size, F(P[46])), r2 = MUL(size, F(P[46] * 3.5f)), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
         const V b = !wasm_v128_any_true(wasm_f32x4_gt(k2, F(0.12))) ? F(0.6086) : foldsOf(ADD(MUL(Xm, F(13)), MUL(a, F(0.3))), MUL(Ym, F(17)), SUB(MUL(Zm, F(13)), MUL(a, F(0.3))));
         // (Each has a mean of one, so that seen from far it changes nothing.)
         const V n1_ = MUL(clamp01(MUL(SUB(a, F(0.28)), F(1.7))), F(1.93)), n2_ = MUL(MUL(b, b), F(2.7)), c1_ = MUL(MUL(clamp01(MUL(SUB(a, F(0.35)), F(1.75))), clamp01(MUL(SUB(a, F(0.35)), F(1.75)))), F(2.9)), c2_ = MUL(MUL(b, MUL(b, b)), F(3.7));
