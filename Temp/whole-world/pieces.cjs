@@ -3,8 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), T = require('./ladder.cjs'); const OUT = path.join(__dirname, '..', 'paper-fits', 'out'); fs.mkdirSync(OUT, { recursive: true });
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }, q0 = opt('spot').split('/').map(Number), [rx, ry] = opt('river').split(',').map(Number);
 const B = T.base('temperate', 11, q0); B.rivers = T.countryRivers(B, 1200000, Number(opt('from', 4)) * 3.86e7); const N = 176, CORE = 128, PAD = 24, BAND = 10, out = [];
-let P = T.finer(B, { name: '768 m', n: 768, cell: 768, cx: 0, cy: 0, seed: 501, least: Number(opt('from', 4)) * 768 * 768 });
-const STEPS = [[96, 502, Number(opt('from', 4)) * 96 * 96], [12, 503, 1e5]]; const med = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+const from = Number(opt('from', 4)), cells = opt('cells', '768,96,12').split(',').map(Number); let P = B; const med = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
 // (First the 768 m step itself in pieces out of the ball, then each finer one out of a wide window of the one before.)
 const test = (parent, cell, seed, least, cx, cy, wide) => {
   const side = CORE * cell, i0 = Math.floor(cx / side), j0 = Math.floor(cy / side), got = new Map(), took = [];
@@ -17,5 +16,5 @@ const test = (parent, cell, seed, least, cx, cy, wide) => {
   off.sort((a, b) => a - b); slope.sort((a, b) => a - b); const r = (v) => Math.round(v * 1000) / 1000;
   const o = { sample_m: cell, a_piece_ms: { middle: med(took), slowest: Math.max(...took) }, joint: { off_m: { middle: r(off[off.length >> 1]), one_in_20: r(off[Math.floor(off.length * 0.95)]) }, slope: { middle: r(slope[slope.length >> 1]), one_in_20: r(slope[Math.floor(slope.length * 0.95)]) } }, waters_across: cross, not_found_beyond: broken, great_ones: bigCross, great_not_found: bigBroken }; console.log(JSON.stringify(o)); out.push(o); void wide;
 };
-test(B, 768, 501, 2.4e7, rx, ry); for (const [cell, seed, least] of STEPS) { test(P, cell, seed, least, rx, ry); if (cell === 96) P = T.finer(P, { name: '96 m', n: 768, cell, cx: rx, cy: ry, seed, least }); }
-fs.writeFileSync(path.join(OUT, `pieces-${opt('from', 4)}.json`), JSON.stringify(out, null, 1));
+cells.forEach((cell, q) => { const seed = 501 + q, least = from * cell * cell; test(P, cell, seed, least, rx, ry); if (q < cells.length - 1) P = T.finer(P, { name: `${cell} m`, n: 768, cell, cx: q === 0 ? 0 : rx, cy: q === 0 ? 0 : ry, seed, least }); });
+fs.writeFileSync(path.join(OUT, `pieces-${from}-${cells.length}.json`), JSON.stringify(out, null, 1));
