@@ -59,3 +59,4 @@ The brief's own open point, 957 cells late in a turn, is nought.
 - `squares.ts`: `Node` (seven remembered things), `Skin` (moved here), `Square.side`, `Pick.out`, `pick`; `edgesOf` and `within` are new.
 - `Temp/check-round-ground.cjs`: three planted faults name lines that have moved (BUDGET, LOST, BEHIND); BEHIND's also takes out "whole at once where nobody saw it", which had come to hide it.
 - Not mine and joined by hand, where two lanes had changed the same lines: in `words.ts` and `round.ts` the ground lane's look by a skin's number, the shadow lane's light, and the record's third skin picture with its one kind to a cell. Looked at from three heights.
+- One commit of this branch carried the measuring page (29 MB) and trial pictures by mistake; the next took them out. They stay in the branch's history: whoever joins it to `main` may squash it.
