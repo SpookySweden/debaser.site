@@ -67,6 +67,7 @@ assert.equal(registry.backdropDef('tile'), null, 'TILE has no settings, so no sw
 // is what every background's THEME reads. Nothing about THEME is stored per background, on this browser or in the account's row.
 const pref = load('lib/backdrops/theme-pref.js');
 assert.equal(pref.applyThemeToBackdrops(), false, 'the preference is off as it comes (Sweden\'s preferences, 2026-12-25)');
+pref.setApplyThemeToBackdrops(true);
 store.setBackdropValues('fluid', { ...store.backdropValues('fluid'), theme: false });
 assert.equal(store.backdropValues('fluid').theme, true, 'a write of THEME off to one background moves nothing: it reads the preference');
 const kept = stored.get('debaser.site.backdrop.fluid.v1');

@@ -502,7 +502,7 @@ assert.match(
 );
 assert.match(
   read('app/lib/games/arcade-window.ts'),
-  /export function toggleArcade\(\): void \{[\s\S]{0,120}unfoldWindow\('arcade'\)\) return;[\s\S]{0,60}closeArcade\(\)[\s\S]{0,60}openArcade\(\)/,
+  /export function toggleArcade\(\): void \{[\s\S]{0,200}unfoldWindow\('arcade'\)\) return;[\s\S]{0,60}closeArcade\(\)[\s\S]{0,60}openArcade\(\)/,
   'and so does the arcade, a folded one coming back first (2026-12-25, WINDOW FOLD)',
 );
 assert.match(

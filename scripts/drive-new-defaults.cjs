@@ -227,14 +227,14 @@ async function twoBrowsers(browser) {
   // An account saved before the reset: its choices under the old names and an old backgrounds row with POP-like numbers.
   const before = JSON.parse(rows[ROW_KEY]);
   before[ME.id].settings.keys = { theme: 'sherbet-pink', constitution: 'bevel', backdrop: 'tile' };
-  const oldSea = { [ME.id]: { backdrop: 'tile', scenes: { starfieldplus: { drift: 76, systems: 320 } } } };
+  const oldSea = { [ME.id]: { backdrop: 'tile', scenes: { starfieldplus: { drift: 71, systems: 300 } } } };
   const third = await newContext(browser, { signedIn: true, rows: { [ROW_KEY]: JSON.stringify(before), [AQUARIUM_KEY]: JSON.stringify(oldSea) } });
   await third.page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await ready(third.page);
   await sleep(2000);
   check(same(await look(third.page), LOOK), 'an account saved before the reset shows the starting look once', JSON.stringify(await look(third.page)));
   const after = JSON.parse((await storage(third.page, [AQUARIUM_KEY]))[AQUARIUM_KEY] ?? '{}')[ME.id] ?? {};
-  check(after.scenes?.starfieldplus?.drift === 76 && after.scenes?.starfieldplus?.systems === 320, 'and its STARFIELDPLUS numbers are kept', JSON.stringify(after.scenes?.starfieldplus ?? null));
+  check(after.scenes?.starfieldplus?.drift === 71 && after.scenes?.starfieldplus?.systems === 300, 'and its STARFIELDPLUS numbers are kept', JSON.stringify(after.scenes?.starfieldplus ?? null));
   await third.context.close();
 }
 
