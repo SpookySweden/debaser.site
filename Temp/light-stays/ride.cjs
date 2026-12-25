@@ -15,8 +15,9 @@ function ride({ age = 'old', nth, tree, w = 600, h = 323, rolls = 20, plants = [
   // THE CLOUDS AS THE PAGE HAS THEM (NEBULAE): their helper thread run here, by hand, a piece after every picture, by the ride's own clock: the same clouds at the same roll every time.
   if (clouds) { const HP = me.L('starfieldplus/nebula/helper.ts'); HP.nebulaThread.start = () => { const said = [], helper = HP.makeHelper((m) => said.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(m); while (helper.more()) helper.goOn(); while (said.length) it.onmessage?.({ data: said.shift() }); }) }; return it; }; }
   const line = [], step0 = me.step, draw0 = me.draw, real = performance.now.bind(performance);
-  me.step = () => { step0(); while (line.length) line.shift()(); };
-  me.draw = () => { performance.now = () => me.now % 1e9; try { return draw0(); } finally { performance.now = real; } };
+  const ours = (go) => { performance.now = () => me.now % 1e9; try { return go(); } finally { performance.now = real; } };
+  me.step = () => ours(() => { step0(); while (line.length) line.shift()(); });
+  me.draw = () => ours(draw0);
   const g = into(me, dotOf(me, kind, nth ?? n0, stages)), W = me.L('starfieldplus/whereabouts.ts'), N = me.L('starfieldplus/sun-now.ts'), LIVE = me.L('starfieldplus/hearth-live.ts'), R = g.portrait.radius;
   const cam = () => W.galaxyCameraOf(g), far = () => { const c = cam(); return Math.hypot(c.x, c.y, c.z) / R; };
   const roll = (way) => { me.act(way); for (let j = 0; j < 26; j += 1) { me.step(); if (j % 4 === 3) me.draw(); } };

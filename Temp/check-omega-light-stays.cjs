@@ -48,8 +48,9 @@ const test = {
     return `the least a roll leaves of the light, in 100: ${said.join(', ')}`;
   },
   3() {
-    let [least, single] = [100, 100];
-    const { rows } = ride({ age: 'young', rolls: 24, marks: false, plants, each: (r, me) => { if (!(Number(r.says.split(' ')[1]) >= 22)) return; const { w, h } = me.env, px = me.px; least = Math.min(least, 100 - lightOf(px).lit); let [suns, own] = [0, 0]; for (let y = 1; y < h - 1; y += 1) for (let x = 1; x < w - 1; x += 1) { const i = y * w + x, l = lum(px[i]); if (l < 40) continue; suns += 1; if ([1, -1, w, -w].filter((d) => lum(px[i + d]) < l / 2).length >= 3) own += 1; } single = Math.min(single, (100 * own) / Math.max(1, suns)); } });
+    let least = 100; const { rows } = ride({ age: 'young', rolls: 24, marks: false, plants, each: (r, me) => { if (Number(r.says.split(' ')[1]) >= 22) least = Math.min(least, 100 - lightOf(me.px).lit); } });
+    // (The suns alone: the clouds are areas, and meant to be.)
+    const a = alone(), { w, h } = a, px = a.draw(a.from(0.5, 0.06, -0.3, 2.4, -0.1)); let [suns, own] = [0, 0]; for (let y = 1; y < h - 1; y += 1) for (let x = 1; x < w - 1; x += 1) { const i = y * w + x, l = lum(px[i]); if (l < 40) continue; suns += 1; if ([1, -1, w, -w].filter((d) => lum(px[i + d]) < l / 2).length >= 3) own += 1; } const single = (100 * own) / Math.max(1, suns);
     assert.ok(rows.length > 20 && least >= 40, `only ${least.toFixed(0)} in 100 is black`); assert.ok(single > 50, `only ${single.toFixed(0)} in 100 of what is bright stands by itself`);
     return `${least.toFixed(0)} in 100 black or more; ${single.toFixed(0)} in 100 of what is bright stands by itself`;
   },
