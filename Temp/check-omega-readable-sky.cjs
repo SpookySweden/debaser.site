@@ -33,7 +33,7 @@ const PLANTS = {
   'on-with-the-sun-off': ['BEACONS.on && sunIn(state) !== 1;', 'BEACONS.on && state.features.omega === true;', /^0\./],
   'sum-with-size-1': ["      const knob = 0.5 + 0.5 * num(values, 'size');", '      const knob = 1;', /^8\. THE ARRIVAL/],
   'close-in-from-afar': ['planet.radius * size * nearer * 3.2) / nearer);', 'planet.radius * size * 3.2));', /^8\. THE ARRIVAL/],
-  'moons-past-the-wheel': ['Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0)', 'ZOOM_SYSTEM', /^8\. ITS MOONS/],
+  'moons-past-the-wheel': ['Math.max(ZOOM_SYSTEM, zoomMoons(state, visit, values) ?? 0,', 'Math.max(ZOOM_SYSTEM, 0,', /^8\. ITS MOONS/],
   'moons-where-size-puts-them': ['* moonScaleOf(state, planet) * state.camera.focal) / (MOONS_FRAME', '* state.camera.focal) / (MOONS_FRAME', /^8\. ITS MOONS/],
   'wheel-stops-short': ['const stop = visit.planet >= 0 ? planetMost(state, visit, values) : ZOOM_SYSTEM;', 'const stop = ZOOM_SYSTEM;', /^8\. ITS MOONS/],
 };

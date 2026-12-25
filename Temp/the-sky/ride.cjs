@@ -15,6 +15,8 @@ const SFP = 'app/lib/backdrops/starfieldplus/', CYC = 'app/lib/backdrops/cyclica
 const SWITCHES = {
   near: [[`${SFP}near-ways.ts`, 'on: false as boolean', 'on: true as boolean']],
   gas: [[`${SFP}gas/way.ts`, 'GAS_WAY = { on: false }', 'GAS_WAY = { on: true }']],
+  worlds: [[`${SFP}true-worlds.ts`, 'on: false as boolean', 'on: true as boolean']],
+  map: [[`${SFP}posts.ts`, 'GALAXY_MAP = { on: false as boolean }', 'GALAXY_MAP = { on: true as boolean }']],
   stays: [[`${SFP}light-stays.ts`, 'on: false as boolean', 'on: true as boolean']],
   cloud: [
     [`${SFP}nebula/live.ts`, 'near: false as boolean, inside: false as boolean', 'near: true as boolean, inside: true as boolean'],

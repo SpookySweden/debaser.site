@@ -119,7 +119,7 @@ export type Marks = {
   marks: MarkOut[];
   /** STORMS YOU CAN FOLLOW (R1205-20): the followed planet's storms, by name (`StormTags.tsx`); none: not said. */
   storms?: StormTag[];
-  /** THE POSTS: the words of a galaxy's map (`post-names.ts`); kept from message to message till another says otherwise. */
+  /** THE GALAXY'S MAP: the words of a galaxy's map (`post-names.ts`); kept from message to message till another says otherwise. */
   posts?: PostSays;
   /** What the block has to say, while its switch is on (`cyclical/block.ts`). */
   block?: BlockSays;
