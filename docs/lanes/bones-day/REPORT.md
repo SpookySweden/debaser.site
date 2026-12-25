@@ -25,6 +25,16 @@ Branch `claude/bones-day`: the newest `claude/round-ground` (445adec1a), `claude
 Asked was: better in three of four, worse in none. **No universe does it.**
 **Why, measured** (`measure/7-small-rivers.txt`, 72 small rivers on three worlds, within 2 km): with the bones the land is *unequal*. The middle place is a touch calmer (74 m of rise and fall for 80), the best tenth has 561 m for 319, and steep ground is 4.6 in 100 for 0.6. So good places are rarer and far better, and have to be looked for. The hour's chooser counts far tops only, never the land close by.
 
+**Tried: one word more in the rule, the same on both sides** (`7-near.cjs`: how much the land rises and falls within 3 km of the bank counts up to 1.5 marks; `stills/hours-near/`):
+| Universe | 3 km | 700 m | 160 m | The bank | |
+|---|---|---|---|---|---|
+| **502** | **better** | **better** | **better** | same | **WON.** A lit valley between two edges where a black-green sheet was |
+| 3010 | better | **much better** | **much better** | **worse** | a sunlit gorge country, the best of this rehearsal from the air; the bank stands behind a heap of ground |
+| 503 | **worse** | better | better | **worse** | without the bones the rule finds a rock range now; with them the same place as before |
+| 501 | **worse** | better | same | same | the same place as before |
+
+**One of four, where none was.** Both bad banks are on great rivers (131 and 64 m wide). What cures them stands in `4-landings.cjs` and isn't in the hour's chooser: METRE's own bank looked at, no gutter, light on what lies before one's feet. **So before the day:** those three and the land close by into `Temp/land-for-all/choose.cjs`; then `7-hours.sh` again (an hour and a quarter on one machine).
+
 ## The day in one command
 `bash Temp/bones-day/day.sh <the line before>` · before it `0-join.sh` · after it `7-hours.sh` for the measure that decides. Each step's own words: `measure/`.
 
