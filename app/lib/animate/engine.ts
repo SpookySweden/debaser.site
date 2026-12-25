@@ -11,6 +11,7 @@ import { BRUSH_SHAPES, MAX_BRUSH_SIZE, MIN_BRUSH_SIZE, Stabiliser, applyCurve, t
 import { PIXEL_AXIS, PIXEL_CHECKER, PIXEL_GRID, PIXEL_TILE_GRID, SAFE_AREA } from './colours';
 import { composite } from './composite';
 import { copyRect, History, restoreRect, type HistoryStep, type PlanePatch } from './history';
+import { forgetFullPen, fullPenDown } from './full-screen';
 import { fillStroke, paintPixelOp, paintStroke, strokeBounds, type PaintMask } from './paint';
 import { dabCells, fitZoom, GRID_FROM_ZOOM, mirrorCell, snapZoom, stepZoom, type PixelMark } from './pixel';
 import { copySize, planeMarks, shrinkHard } from './pixel-export';
@@ -269,6 +270,7 @@ export class AnimateEngine {
     this.resizeObserver = null;
     this.stage = null;
     this.penInHand = false;
+    forgetFullPen();
     this.refitOwed = false;
     cancelAnimationFrame(this.rafId);
     this.needsPaint = false;
@@ -329,6 +331,12 @@ export class AnimateEngine {
   setPenInHand(on: boolean): void {
     this.penInHand = on;
     if (!on) this.settleView();
+    fullPenDown(on);
+  }
+
+  /** A mark or a tool's drag is under the pen now. */
+  get marking(): boolean {
+    return this.penInHand || this.live !== null;
   }
 
   /** The window changed size during a mark: the sheet takes its new room now that the mark has landed. */

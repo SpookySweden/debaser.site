@@ -6,10 +6,14 @@ import { togglePagePanel } from '../ui/side-panel-page';
 import { serverKeeper } from './server-keeper';
 import { MAX_BRUSH_SIZE } from './brushes';
 import { getEngine } from './engine';
+import { toggleFull } from './full-screen';
 import { MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH } from './pixel';
 import { switchRule } from './pixel-export';
 import { keys } from './pointer';
 import { UI_SCALES, updateSettings, useStudio, type Panel, type ToolId } from './store';
+import { closeTools, openTools } from './tools-box';
+
+export { toggleFull };
 
 export type Action = {
   id: string;
@@ -19,36 +23,55 @@ export type Action = {
   run: () => void;
   /** For a key held down: told when it's let go. */
   release?: () => void;
+  /** The tools this key takes up, for what names a tool's key (`toolKeyWords`). */
+  tools?: readonly ToolId[];
 };
 
 function tool(id: string, label: string, key: string, which: ToolId): Action {
-  return { id: `tool.${id}`, label, group: 'TOOLS', key, run: () => getEngine().setTool(which) };
+  return { id: `tool.${id}`, label, group: 'TOOLS', key, run: () => getEngine().setTool(which), tools: [which] };
 }
 
-/** The layers, if they were out on the way in to full screen. */
-let layersBeforeFull = false;
+/**
+ * The tools that share a key, as in Clip Studio Paint (Luke, 2026-12-25: "hotkeys like csp hotkeys for brush and pencil etc"): the key takes
+ * up the one of them last used, and pressed again goes to the next. Each tool keeps a row of its own, for a key of its own.
+ */
+const TOOL_KEYS: readonly { id: string; label: string; key: string; tools: readonly ToolId[] }[] = [
+  { id: 'pen', label: 'THE PENS (INK, PENCIL)', key: 'p', tools: ['ink', 'pencil'] },
+  { id: 'brush', label: 'THE BRUSHES (FLAT, FILL BRUSH)', key: 'b', tools: ['flat', 'fillbrush'] },
+  { id: 'erasers', label: 'THE ERASERS (ERASER, FILL ERASER)', key: 'e', tools: ['eraser', 'filleraser'] },
+  { id: 'select', label: 'THE SELECTIONS (BOX, LASSO)', key: 'm', tools: ['rect', 'lasso'] },
+];
 
-/** Full screen is the sheet and the timeline and nothing else, so the layers fold away on the way in, and come back on the way out. */
-export function toggleFull(): void {
-  const { full, showLayers } = useStudio.getState().settings;
-  if (full) {
-    updateSettings({ full: false, showLayers: showLayers || layersBeforeFull });
-    layersBeforeFull = false;
-  } else {
-    layersBeforeFull = showLayers;
-    updateSettings({ full: true, showLayers: false });
-  }
+/** The tool last used from each shared key, however it was picked. */
+const lastUsed = new Map<string, ToolId>();
+useStudio.subscribe((state, previous) => {
+  if (state.tool === previous.tool) return;
+  for (const { id, tools } of TOOL_KEYS) if (tools.includes(state.tool)) lastUsed.set(id, state.tool);
+});
+
+const sharedKeys = (): Action[] =>
+  TOOL_KEYS.map(({ id, label, key, tools }) => ({
+    id: `tool.keys.${id}`,
+    label,
+    group: 'TOOLS',
+    key,
+    tools,
+    run: () => {
+      const at = tools.indexOf(useStudio.getState().tool);
+      getEngine().setTool(at === -1 ? (lastUsed.get(id) ?? tools[0]) : tools[(at + 1) % tools.length]);
+    },
+  }));
+
+/** Swap the colour in hand and the second colour. */
+export function swapColours(): void {
+  const { colour, colour2 } = useStudio.getState();
+  useStudio.setState({ colour: colour2, colour2: colour });
 }
 
-/** The tools, at the pen, or in the middle of the sheet if the pen isn't over it. */
+/** The tools, opened or closed (`tools-box.ts`). */
 export function toggleTools(): void {
-  const engine = getEngine();
-  const stage = engine.stageSize();
-  const { popup, panel } = useStudio.getState();
-  // Opening it shuts any panel: the two can't both be in front.
-  if (popup !== null) useStudio.setState({ popup: null });
-  else useStudio.setState({ popup: engine.hoverScreen ?? { x: stage.w / 2, y: stage.h / 3 }, panel: panel === 'none' ? panel : 'none' });
-  updateSettings({ hintSeen: true });
+  if (useStudio.getState().popup !== null) closeTools();
+  else openTools(getEngine().hoverScreen);
 }
 
 export function toggleMenu(): void {
@@ -146,23 +169,35 @@ export function runDrawingKey(key: string): void {
     ?.run();
 }
 
+/** A key someone gave to something themselves is theirs: whatever has it from the start gives it up, but stays in the menu. */
+function givenUp(actions: Action[]): Action[] {
+  const { shortcuts } = useStudio.getState().settings;
+  const theirs = new Set(actions.map((action) => shortcuts[action.id]).filter((key) => key !== undefined && key !== ''));
+  return actions.map((action) => (shortcuts[action.id] === undefined && theirs.has(action.key) ? { ...action, key: '' } : action));
+}
+
 export function allActions(): Action[] {
   const all = drawingActions();
-  if (useStudio.getState().project.pixel === undefined) return all;
+  if (useStudio.getState().project.pixel === undefined) return givenUp(all);
   // The few others on a key Aseprite's tools use (L layer list, U key mark, B range start) stay in the menu, without the key.
   const taken = new Set(PIXEL_ACTIONS.map((action) => action.key));
-  return [...PIXEL_ACTIONS, ...all.filter((action) => !givesWayInPixel(action)).map((action) => (taken.has(action.key) ? { ...action, key: '' } : action))];
+  return [...PIXEL_ACTIONS, ...givenUp(all.filter((action) => !givesWayInPixel(action))).map((action) => (taken.has(action.key) ? { ...action, key: '' } : action))];
 }
 
 function drawingActions(): Action[] {
   return [
-    tool('pencil', 'PENCIL', 'p', 'pencil'),
-    tool('ink', 'INK', 'i', 'ink'),
-    tool('flat', 'FLAT COLOUR', 'f', 'flat'),
-    tool('eraser', 'ERASER', 'e', 'eraser'),
+    ...sharedKeys(),
+    // On Clip Studio Paint's keys through the shared ones above; a key of their own is there for whoever gives them one.
+    tool('ink', 'INK', '', 'ink'),
+    tool('pencil', 'PENCIL', '', 'pencil'),
+    tool('flat', 'FLAT COLOUR', '', 'flat'),
+    tool('eraser', 'ERASER', '', 'eraser'),
     tool('hand', 'HAND', 'h', 'hand'),
-    tool('pick', 'COLOUR PICKER', 'k', 'pick'),
-    { id: 'tools.popup', label: 'THE TOOLS, BY THE PEN', group: 'TOOLS', key: 'x', run: toggleTools },
+    tool('eyedropper', 'EYEDROPPER', 'i', 'pick'),
+    tool('pick', 'COLOUR PICKER (2ND KEY)', 'k', 'pick'),
+    // (Its id gives it up to PIXEL MODE's own X.)
+    { id: 'tool.swap', label: 'SWAP THE TWO COLOURS', group: 'TOOLS', key: 'x', run: swapColours },
+    { id: 'tools.popup', label: 'THE TOOLS, OPEN / CLOSED', group: 'TOOLS', key: 'f', run: toggleTools },
     { id: 'palette.panel', label: 'PALETTE AND OTHER COLOURS', group: 'TOOLS', key: '', run: () => togglePanel('palette') },
     { id: 'pixel.mode', label: 'PIXEL MODE ON / OFF', group: 'TOOLS', key: '', run: pixelModeSwitch },
     { id: 'edit.undo', label: 'UNDO', group: 'EDIT', key: 'ctrl+z', run: () => getEngine().undo() },
@@ -174,10 +209,11 @@ function drawingActions(): Action[] {
       group: 'EDIT',
       key: 'escape',
       run: () => {
+        // The mark under the pen first (the tools may well be open beside it), then whatever is in front.
         const state = useStudio.getState();
-        if (state.popup !== null) useStudio.setState({ popup: null });
+        if (getEngine().marking) getEngine().cancelStroke();
         else if (state.panel !== 'none') useStudio.setState({ panel: 'none' });
-        else getEngine().cancelStroke();
+        else if (state.popup !== null) closeTools();
       },
     },
     { id: 'brush.bigger', label: 'BRUSH BIGGER', group: 'TOOLS', key: ']', run: () => brushSizeBy(1.2) },
@@ -185,9 +221,12 @@ function drawingActions(): Action[] {
     { id: 'view.in', label: 'ZOOM IN', group: 'VIEW', key: '=', run: () => getEngine().zoomAt(1.25) },
     { id: 'view.out', label: 'ZOOM OUT', group: 'VIEW', key: '-', run: () => getEngine().zoomAt(1 / 1.25) },
     { id: 'view.fit', label: 'FIT THE SHEET', group: 'VIEW', key: '0', run: () => getEngine().fitView() },
+    { id: 'view.in2', label: 'ZOOM IN (2ND KEY)', group: 'VIEW', key: 'ctrl+=', run: () => getEngine().zoomAt(1.25) },
+    { id: 'view.out2', label: 'ZOOM OUT (2ND KEY)', group: 'VIEW', key: 'ctrl+-', run: () => getEngine().zoomAt(1 / 1.25) },
+    { id: 'view.fit2', label: 'FIT THE SHEET (2ND KEY)', group: 'VIEW', key: 'ctrl+0', run: () => getEngine().fitView() },
     { id: 'view.left', label: 'TURN LEFT', group: 'VIEW', key: 'shift+r', run: () => getEngine().rotateBy(-15) },
     { id: 'view.right', label: 'TURN RIGHT', group: 'VIEW', key: 'r', run: () => getEngine().rotateBy(15) },
-    { id: 'view.flip', label: 'MIRROR THE VIEW', group: 'VIEW', key: 'm', run: () => getEngine().flipView() },
+    { id: 'view.flip', label: 'MIRROR THE VIEW', group: 'VIEW', key: 'shift+m', run: () => getEngine().flipView() },
     { id: 'view.full', label: 'FULL SCREEN', group: 'VIEW', key: '`', run: toggleFull },
     { id: 'view.sidepanel', label: "THE SITE'S SIDE PANEL", group: 'VIEW', key: '\\', run: togglePagePanel },
     { id: 'ui.bigger', label: 'INTERFACE BIGGER', group: 'VIEW', key: "ctrl+'", run: () => stepUiScale(1) },
@@ -221,6 +260,21 @@ export function keyName(event: KeyboardEvent): string {
   return parts.join('+');
 }
 
+/** What answers to a key press. The numpad's and Shift's + are the = key's, unless someone has given + something of its own. */
+export function actionFor(name: string): Action | undefined {
+  const actions = allActions();
+  const on = (key: string) => actions.find((action) => keyOf(action) === key);
+  return on(name) ?? (name === '+' || name.endsWith('++') ? on(`${name.slice(0, -1)}=`) : undefined);
+}
+
+/** The keys that take up a tool now, as they read on screen: `B OR Y`, or nothing. */
+export function toolKeyWords(which: ToolId): string {
+  return allActions()
+    .filter((action) => action.tools?.includes(which) === true && keyOf(action) !== '')
+    .map((action) => keyLabel(keyOf(action)))
+    .join(' OR ');
+}
+
 /** How a key reads on screen. */
 export function keyLabel(key: string): string {
   return key.toUpperCase().replace(/\+/g, ' + ');
@@ -241,34 +295,52 @@ export function setKeyCapture(on: boolean): void {
   capturingKey = on;
 }
 
+/** Held down, these go on. */
+const REPEATS = new Set(['=', '+', '-', 'ctrl+=', 'ctrl++', 'ctrl+-', '[', ']', ',', '.', 'arrowleft', 'arrowright']);
+
+/** The tool a held key lends the pen, for the status line to say. */
+function hold(held: 'pick' | 'hand' | null): void {
+  if (useStudio.getState().held !== held) useStudio.setState({ held });
+}
+
 /** The studio's keyboard, for as long as the page is open. */
 export function attachKeys(): () => void {
   const onDown = (event: KeyboardEvent) => {
     if (isTyping(event.target) || capturingKey) return;
     const name = keyName(event);
+    if (event.key === 'Alt') {
+      // Alt by itself would open the browser's own menu as it is let go.
+      event.preventDefault();
+      hold(event.ctrlKey ? null : 'pick');
+      return;
+    }
     if (name === 'space') {
       keys.space = true;
+      hold('hand');
       // On a focused key or tick box, space still presses it.
       const pressable = event.target instanceof HTMLButtonElement || (event.target instanceof HTMLInputElement && event.target.type === 'checkbox');
       if (!pressable) event.preventDefault();
       return;
     }
-    if (event.repeat && !['=', '-', '[', ']', ',', '.', 'arrowleft', 'arrowright'].includes(name)) {
-      if (allActions().some((action) => keyOf(action) === name)) event.preventDefault();
+    if (event.repeat && !REPEATS.has(name)) {
+      if (actionFor(name) !== undefined) event.preventDefault();
       return;
     }
-    const action = allActions().find((candidate) => keyOf(candidate) === name);
+    const action = actionFor(name);
     if (action === undefined) return;
     // Enter and arrows belong to a focused key or slider.
     if ((name === 'enter' || name.startsWith('arrow')) && document.activeElement !== document.body && !(document.activeElement instanceof HTMLCanvasElement)) return;
     event.preventDefault();
     action.run();
-    // A key does what the pop-up was open to do, so it goes. Sizing the brush is the exception: that's watched in the pop-up.
-    if (action.id !== 'tools.popup' && !action.id.startsWith('brush.') && useStudio.getState().popup !== null) useStudio.setState({ popup: null });
+    // The tools stay open; the keyboard comes back out of them, so the next Enter or arrow is the timeline's, not the last tile's.
+    const focused = document.activeElement;
+    if (action.id !== 'tools.popup' && focused instanceof HTMLElement && focused.closest('[data-animate-popup]') !== null) focused.blur();
   };
   const onUp = (event: KeyboardEvent) => {
     if (event.key === ' ') keys.space = false;
+    if (event.key === ' ' || event.key === 'Alt') hold(null);
     if (isTyping(event.target) || capturingKey) return;
+    if (event.key === 'Alt') event.preventDefault();
     // By the bare key: a modifier may have been let go first.
     const bare = (key: string) => key.split('+').pop();
     const name = bare(keyName(event));
@@ -277,6 +349,7 @@ export function attachKeys(): () => void {
   // A key let go in another window never reports it.
   const onBlur = () => {
     keys.space = false;
+    hold(null);
     for (const action of allActions()) action.release?.();
   };
   window.addEventListener('keydown', onDown);

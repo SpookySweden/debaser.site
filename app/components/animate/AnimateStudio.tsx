@@ -41,6 +41,10 @@ export default function AnimateStudio() {
   const pixelBars = useStudio((state) => state.project.pixel !== undefined && state.settings.pixelBars && !state.settings.full);
   const leftHanded = useStudio((state) => state.settings.leftHanded);
   const toolsKey = useActionKey('tools.popup');
+  const isPixel = useStudio((state) => state.project.pixel !== undefined);
+  const shortcuts = useStudio((state) => state.settings.shortcuts);
+  // A drawing's keys are Clip Studio Paint's, said once where a new person looks; not to someone who has moved them.
+  const penKeys = !isPixel && Object.keys(shortcuts).length === 0;
   const { user, status, usingMockAuth } = useAuth();
   const userId = user?.id ?? null;
 
@@ -103,6 +107,8 @@ export default function AnimateStudio() {
       onContextMenu={(event) => {
         if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
       }}
+      // Over the whole page, nothing behind it can be seen: the moving background rests (`backdrops/runtime.ts`).
+      data-page-fill={full ? '' : undefined}
       className={full ? 'fixed inset-0 z-overlay flex flex-col bg-paper text-ink select-none' : 'relative flex h-full min-h-[24rem] flex-col text-ink select-none'}
     >
       <div className="relative flex min-h-0 flex-1">
@@ -137,7 +143,7 @@ export default function AnimateStudio() {
           <WhenItApplies />
           {!hintSeen && !full && !choosing && (
             <p role="note" data-animate-hint className="pointer-events-none absolute bottom-12 left-1/2 z-20 max-w-full -translate-x-1/2 frame bg-paper px-3 py-2 text-center text-heading text-ink" style={{ zoom: uiScale }}>
-              DRAW HERE. RIGHT BUTTON{toolsKey === '' ? '' : ` OR ${toolsKey}`} FOR TOOLS.
+              DRAW HERE. RIGHT BUTTON{toolsKey === '' ? '' : ` OR ${toolsKey}`} FOR TOOLS.{penKeys ? ' P PEN, B BRUSH, E ERASER.' : ''}
             </p>
           )}
           <AnimateStart />

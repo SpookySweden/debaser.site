@@ -35,6 +35,39 @@ On a real browser at 1280x900 and 1920x1080, with made-up pen events:
 6. All text at his sizes is readable: at least as strong as the DISCOVER page. Interface scale in SETTINGS still works. Nothing is cut
    off at 400% zoom.
 
+## The usual window, the tools staying open, and Clip Studio Paint's keys (Luke, 2026-12-25)
+"hotkeys like csp hotkeys for brush and pencil etc in animate, tool selector stays open unless closed and can be resized, other small
+improvements like this that fit the nature of the site, like a smaller version of the animate window by default that doesnt fullscreen,
+with a subtle and sensible fullscreen button that is like the usual one just a bit more engaged [...] like the rest of the sites top right
+buttons with the three buttons". It changes some of what is above: the pop-up no longer closes itself, and test 1's 70% is full screen's.
+
+- **The window** is the site's usual size (`SiteWindow snug`): no padding, the side panel folded for this page. Its three keys are every
+  page's: hide, fill, and ANIMATE's own FULL SCREEN (`AnimateFullKey.tsx`) on the accent plate, which is the backtick key's. `[ LEAVE FULL ]`
+  and backtick come back. Asked for mid-stroke, it waits for the pen to lift (`full-screen.ts`). F11 is the browser's own fullscreen.
+- **The tools** stay open while drawing and picking, until their close key, their key or ESC (which drops a stroke under the pen first). Moved
+  by the title, sized by the corner, both with the arrows too; one column at the least. Size, place and open or not are kept with the settings.
+  The right button brings them to the pen; their key opens them where they last stood.
+- **The keys, in a drawing project.** A shared key takes up the tool last used from it, and pressed again the next one.
+
+| Key | Does | It did |
+|---|---|---|
+| `P` | INK, PENCIL | PENCIL |
+| `B` | FLAT, FILL BRUSH | RANGE STARTS HERE, now `ALT + B` |
+| `E` | ERASER, FILL ERASER | ERASER |
+| `M` | BOX, LASSO | MIRROR THE VIEW, now `SHIFT + M` |
+| `I` | the eyedropper (`K` still does it; so does ALT, held) | INK, now on `P` |
+| `X` | swaps the two colours | THE TOOLS, now `F` |
+| `F` | THE TOOLS, open and closed | FLAT, now on `B` |
+| `CTRL` and `+` `-` `0` | zoom in, zoom out, fit | nothing of ANIMATE's |
+| `CTRL + ALT` and a drag | brush size | nothing |
+
+  As they were, and Clip Studio Paint's already: `G` bucket, `H` and SPACE hand, `R` turn, `[` `]` size, `CTRL + Z`, `CTRL + Y`. `W` stays LASSO:
+  there is no auto select in a drawing project. `Y`, `SHIFT + Y` and `SHIFT + W` stay as keys of their own.
+  PIXEL MODE keeps Aseprite's keys exactly; it gains `F`, and the moved keys where it had none.
+- **A key someone gave to something themselves stays theirs** (`givenUp`, `actions.ts`): what has it from the start is left without one, and stays
+  in the menu and SETTINGS. INK, PENCIL, FLAT and ERASER keep rows of their own there, for a key of their own.
+- Checks: `Temp/check-animate-keys.cjs`, `scripts/drive-animate-ui.cjs`.
+
 ## Rules
 Site look and tokens (`docs/design.md`, `docs/theming.md`), keys written like `[ MENU ]`, no drawn icons or AI art: text keys and slots.
 Folding the side panel is local to this page, in the same way as the beat box overhaul (`SPEC-beatbox-ui.md`), so check how that session did it and share the code rather than build it twice.

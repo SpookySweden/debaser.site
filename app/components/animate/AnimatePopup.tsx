@@ -1,26 +1,26 @@
 'use client';
 
-import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { pixelSizeBy, toggleFull, toggleMenu } from '../../lib/animate/actions';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { allActions, keyLabel, keyOf, pixelSizeBy, swapColours, toggleFull, toggleMenu } from '../../lib/animate/actions';
+import { closeTools, keepToolsBox } from '../../lib/animate/tools-box';
 import { DITHER_PATTERNS, MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH, type DitherPattern } from '../../lib/animate/pixel';
 import { centreAxes, cycleSymmetry, moveAxis, toggleTiled } from '../../lib/animate/pixel-tools';
 import { inkOn } from '../../lib/animate/colours';
 import { getEngine } from '../../lib/animate/engine';
-import { copyPixels, cutPixels, deletePixels, flipSideways, flipUpDown, pastePixels, selectAll, selectNone, swapColours, turnLeft, turnRight } from '../../lib/animate/pixel-select';
+import { copyPixels, cutPixels, deletePixels, flipSideways, flipUpDown, pastePixels, selectAll, selectNone, turnLeft, turnRight } from '../../lib/animate/pixel-select';
 import { newRow } from '../../lib/animate/layers';
 import { toggleSmarts } from '../../lib/animate/smart';
 import { updateSettings, useStudio, type PixelToolSettings } from '../../lib/animate/store';
 import { setOnion } from '../../lib/animate/timeline';
 import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '../../lib/animate/brushes';
 import { drawingToolItems, pixelToolItems } from './animate-tool-lists';
-import { Stepper, TileGrid, useTileColumns, type TileItem } from './AnimateTiles';
+import { Stepper, TILE_GAP, TILE_WIDTH, TileGrid, type TileItem } from './AnimateTiles';
+import { KEY_FOCUS, TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
-
-const close = () => useStudio.setState({ popup: null });
+import { WindowKey } from '../WindowKey';
 
 function press(item: TileItem): void {
   updateSettings({ hintSeen: true });
-  close();
   item.run();
 }
 
@@ -28,7 +28,7 @@ function Colours() {
   const colour = useStudio((state) => state.colour);
   const palette = useStudio((state) => state.project.palette);
   return (
-    <div role="group" aria-label="Colours" className="grid grid-cols-8 gap-1">
+    <div role="group" aria-label="Colours" className="flex max-w-80 flex-wrap gap-1">
       {palette.map((swatch, at) => (
         <button
           key={`${swatch.colour} ${at}`}
@@ -36,13 +36,10 @@ function Colours() {
           aria-label={swatch.name}
           aria-pressed={colour === swatch.colour}
           title={swatch.name}
-          {...explain(`Takes up the colour ${swatch.name.toLowerCase()} and closes the pop-up.`, 'For changing colour without leaving the sheet.')}
+          {...explain(`Takes up the colour ${swatch.name.toLowerCase()}.`, 'For changing colour without leaving the sheet.')}
           className="flex h-9 w-9 cursor-pointer items-center justify-center border-line border-ink text-key"
           style={{ backgroundColor: swatch.colour, color: inkOn(swatch.colour) }}
-          onClick={() => {
-            useStudio.setState({ colour: swatch.colour });
-            close();
-          }}
+          onClick={() => useStudio.setState({ colour: swatch.colour })}
         >
           {colour === swatch.colour ? 'x' : ''}
         </button>
@@ -110,7 +107,7 @@ const halfWord = (doubled: number) => (doubled % 2 === 0 ? String(doubled / 2) :
  * PIXEL MODE's settings for the tool in hand: the brush's size and shape, PIXEL PERFECT, FILLED or OUTLINE, the bucket's reach and
  * tolerance, and the tile grid. Pressing one changes it and leaves the pop-up open, so the change can be seen.
  */
-function PixelSteps() {
+function PixelSteps({ columns }: { columns: number }) {
   const tool = useStudio((state) => state.tool);
   const t = useStudio((state) => state.settings.pixelTools);
   const tileGrid = useStudio((state) => state.project.pixel?.tileGrid ?? 0);
@@ -123,7 +120,6 @@ function PixelSteps() {
   const axisY2 = useStudio((state) => state.project.pixel?.axisY2 ?? state.project.height);
   const width = useStudio((state) => state.project.width);
   const height = useStudio((state) => state.project.height);
-  const columns = useTileColumns(4);
   const set = (change: Partial<PixelToolSettings>) => {
     updateSettings({ pixelTools: { ...t, ...change } });
     getEngine().paintUi();
@@ -261,10 +257,29 @@ function PixelSteps() {
   );
 }
 
-/** The tool pop-up: at the pen, a block of big words, one press to pick, and it closes itself. Pressing anywhere else just closes it. */
-export default function AnimatePopup() {
-  const popup = useStudio((state) => state.popup);
+/** Wide enough for one column of words, tall enough for a few of them. */
+const LEAST = { w: 188, h: 168 };
+/** Until someone sizes it: three columns, everything in a drawing's tools in sight without scrolling. */
+const START_COLUMNS = 3;
+/** The box's own frame, the room round the words and a scroll bar. */
+const AROUND = 34;
+/** Between the box and the edge of the sheet. */
+const EDGE = 4;
+/** One arrow press on the title or the corner. */
+const NUDGE = 16;
+
+const between = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-NUDGE, 0], ArrowRight: [NUDGE, 0], ArrowUp: [0, -NUDGE], ArrowDown: [0, NUDGE] };
+
+type Place = { x: number; y: number; w: number; h: number };
+
+/**
+ * The tool pop-up: a block of big words that stays open while you draw and pick, until its close key, its key again or Escape. Moved by its
+ * title and sized by its corner, both with the arrows too. Only the box itself takes presses: round it the sheet is drawn on as ever.
+ */
+function ToolsPopup({ popup }: { popup: NonNullable<ReturnType<typeof useStudio.getState>['popup']> }) {
   const uiScale = useStudio((state) => state.settings.uiScale);
+  const kept = useStudio((state) => state.settings.tools);
   const leftHanded = useStudio((state) => state.settings.leftHanded);
   const full = useStudio((state) => state.settings.full);
   const tool = useStudio((state) => state.tool);
@@ -274,33 +289,103 @@ export default function AnimatePopup() {
   const canRedo = useStudio((state) => state.canRedo);
   const showLayers = useStudio((state) => state.settings.showLayers);
   const isPixel = useStudio((state) => state.project.pixel !== undefined);
-  const columns = useTileColumns(4);
+  // The tiles name their keys, which a remap changes.
+  useStudio((state) => state.settings.shortcuts);
+  const layer = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  /** The room over the sheet and how tall the box is drawn, once measured. */
+  const [room, setRoom] = useState<{ w: number; h: number; tall: number } | null>(null);
+  /** Under the pointer: where it would be put down. */
+  const [moving, setMoving] = useState<Partial<Place> | null>(null);
+  const grab = useRef<{ x: number; y: number; from: Place; sizes: boolean } | null>(null);
 
-  // Kept fully on the sheet, however near an edge the pen was; and scrolled inside itself if the sheet is smaller than it is.
   useLayoutEffect(() => {
+    const sheet = layer.current;
     const el = box.current;
-    if (el === null || popup === null) return;
-    const place = () => {
-      const parent = el.parentElement?.getBoundingClientRect();
-      if (parent === undefined) return;
-      const rect = el.getBoundingClientRect();
-      const wantX = leftHanded ? popup.x - rect.width - 12 : popup.x + 12;
-      const x = Math.max(4, Math.min(parent.width - rect.width - 4, wantX));
-      const y = Math.max(4, Math.min(parent.height - rect.height - 4, popup.y - 12));
-      el.style.transform = `translate(${x}px, ${y}px)`;
-      el.style.visibility = 'visible';
-    };
-    place();
-    // The keyboard starts on the tool in hand. A pen just presses what it wants.
-    (el.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ?? el.querySelector('button'))?.focus({ preventScroll: true });
-    // A press that adds rows (SYMMETRY's mirror lines, a pattern's MIX) makes it taller: it moves up so its foot stays in view.
-    const watch = new ResizeObserver(place);
+    if (sheet === null || el === null) return undefined;
+    // In whole page pixels: a press that adds rows (SYMMETRY's mirror lines, a pattern's MIX) makes it taller, and it moves up so its foot stays in view.
+    const watch = new ResizeObserver(() => setRoom({ w: sheet.clientWidth, h: sheet.clientHeight, tall: el.offsetHeight }));
+    watch.observe(sheet);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [popup, leftHanded, uiScale, columns]);
+  }, []);
 
-  if (popup === null) return null;
+  // Kept fully on the sheet, however near an edge the pen was and however small the window has got; what was chosen is not forgotten for it.
+  const most = { w: room === null ? Infinity : Math.max(1, room.w - EDGE * 2), h: room === null ? Infinity : Math.max(1, room.h - EDGE * 2) };
+  const least = { w: Math.min(most.w, LEAST.w * uiScale), h: Math.min(most.h, LEAST.h * uiScale) };
+  const w = between(moving?.w ?? kept.w ?? (START_COLUMNS * TILE_WIDTH + (START_COLUMNS - 1) * TILE_GAP + AROUND) * uiScale, least.w, most.w);
+  const wantH = moving?.h ?? kept.h;
+  const h = wantH === null ? null : between(wantH, least.h, most.h);
+  const tall = h ?? room?.tall ?? 0;
+  const wantX = moving?.x ?? (popup.pen === true ? (leftHanded ? popup.x - w - 12 : popup.x + 12) : popup.x);
+  const wantY = moving?.y ?? (popup.pen === true ? popup.y - 12 : popup.y);
+  const x = room === null ? 0 : between(wantX, EDGE, Math.max(EDGE, room.w - w - EDGE));
+  const y = room === null ? 0 : between(wantY, EDGE, Math.max(EDGE, room.h - tall - EDGE));
+  const columns = between(Math.floor((w / uiScale - AROUND + TILE_GAP) / (TILE_WIDTH + TILE_GAP)), 1, 8);
+
+  // Opened at the pen: that is where it stands from now on, and where its key opens it next.
+  const settling = popup.pen === true && room !== null && room.tall > 0;
+  useEffect(() => {
+    if (!settling) return;
+    useStudio.setState({ popup: { x, y } });
+    keepToolsBox({ x, y });
+  }, [settling, x, y]);
+
+  // From a key, the keyboard starts on the tool in hand. A pen just presses what it wants.
+  const fromKey = popup.focus === true;
+  useEffect(() => {
+    if (!fromKey) return;
+    const el = box.current;
+    (el?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ?? el?.querySelector('button'))?.focus({ preventScroll: true });
+  }, [fromKey]);
+
+  const put = (place: Partial<Place>) => {
+    const at = { x: place.x ?? x, y: place.y ?? y };
+    useStudio.setState({ popup: at });
+    keepToolsBox({ ...at, ...(place.w === undefined ? {} : { w: place.w }), ...(place.h === undefined ? {} : { h: place.h }) });
+  };
+  /** Bigger only as far as the sheet's edge, so sizing never slides it along. */
+  const sized = (from: Place, dx: number, dy: number): Place => ({
+    ...from,
+    w: between(from.w + dx, least.w, Math.max(least.w, (room?.w ?? Infinity) - from.x - EDGE)),
+    h: between(from.h + dy, least.h, Math.max(least.h, (room?.h ?? Infinity) - from.y - EDGE)),
+  });
+  // Only its place: untouched, its height stays what its words give it.
+  const moved = (from: Place, dx: number, dy: number): Partial<Place> => ({
+    x: between(from.x + dx, EDGE, Math.max(EDGE, (room?.w ?? Infinity) - from.w - EDGE)),
+    y: between(from.y + dy, EDGE, Math.max(EDGE, (room?.h ?? Infinity) - from.h - EDGE)),
+  });
+  const handle = (sizes: boolean) => ({
+    onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      grab.current = { x: event.clientX, y: event.clientY, from: { x, y, w, h: tall }, sizes };
+    },
+    onPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => {
+      const held = grab.current;
+      if (held === null) return;
+      const [dx, dy] = [event.clientX - held.x, event.clientY - held.y];
+      setMoving(held.sizes ? sized(held.from, dx, dy) : moved(held.from, dx, dy));
+    },
+    onPointerUp: () => {
+      grab.current = null;
+      if (moving !== null) put(moving);
+      setMoving(null);
+    },
+    onPointerCancel: () => {
+      grab.current = null;
+      setMoving(null);
+    },
+    onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+      const by = ARROWS[event.key];
+      if (by === undefined) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const from = { x, y, w, h: tall };
+      put(sizes ? sized(from, ...by) : moved(from, ...by));
+    },
+  });
+
   const engine = getEngine();
   const tools: TileItem[] = isPixel ? pixelToolItems(tool) : drawingToolItems(tool);
   const actions: TileItem[] = [
@@ -308,7 +393,12 @@ export default function AnimatePopup() {
     { label: 'REDO', disabled: !canRedo, run: () => engine.redo(), words: { what: 'Puts back the change you last took back.', why: 'Greyed out until something has been undone.' } },
     { label: 'NEW LAYER', run: () => newRow('layer'), words: { what: 'Adds a new empty layer and picks it.', why: 'For drawing something apart from what is already there.' } },
     { label: 'ONION', on: onionOn, run: () => setOnion(!onionOn), words: { what: onionOn ? 'Turns onion skin off.' : 'Turns onion skin on: the drawings either side show faintly.', why: 'For lining a drawing up with its neighbours.' } },
-    ...(isPixel ? [] : [{ label: 'SMART', on: smartOn, run: toggleSmarts, words: { what: smartOn ? 'Turns the smarts off, so strokes land exactly as drawn.' : 'Turns the smarts back on for the layers whose tags have them.', why: 'Smarts are what keep colour inside and under the lines.' } }]),
+    ...(isPixel
+      ? []
+      : [
+          { label: 'SMART', on: smartOn, run: toggleSmarts, words: { what: smartOn ? 'Turns the smarts off, so strokes land exactly as drawn.' : 'Turns the smarts back on for the layers whose tags have them.', why: 'Smarts are what keep colour inside and under the lines.' } },
+          { label: 'SWAP', name: 'Swap the two colours', run: swapColours, words: { what: 'Swaps the colour in hand with the second colour.', why: 'For flicking between two colours while you draw. Both show in the line at the top.' } },
+        ]),
     { label: 'LAYERS', on: showLayers, run: () => updateSettings({ showLayers: !showLayers }), words: { what: showLayers ? 'Hides the layer list.' : 'Shows the layer list.', why: 'For more room to draw, or for working with layers.' } },
     // In full screen this is the way back for a pen with no keyboard to hand.
     { label: full ? 'LEAVE FULL' : 'FULL SCREEN', run: toggleFull, words: { what: full ? 'Leaves full screen and brings the keys back.' : 'Goes full screen: just the sheet and the timeline.', why: 'This pop-up still opens there, so a pen can get back.' } },
@@ -327,21 +417,67 @@ export default function AnimatePopup() {
   };
 
   return (
-    <div className="absolute inset-0 z-30 overflow-hidden" data-animate-popup-layer>
-      <button type="button" aria-label="Close the tools" tabIndex={-1} className="absolute inset-0 h-full w-full cursor-default" onPointerDown={close} />
-      <div ref={box} role="dialog" aria-label="Tools" data-animate-popup onKeyDown={walk} className="absolute left-0 top-0 overflow-auto frame bg-paper text-ink" style={{ visibility: 'hidden', maxWidth: 'calc(100% - 8px)', maxHeight: 'calc(100% - 8px)' }}>
-        <div className="flex flex-col gap-2 p-2" style={{ zoom: uiScale }}>
-          <TileGrid items={tools} columns={columns} onPress={press} />
-          <div className="border-t-line border-ink pt-2">
-            <TileGrid items={actions} columns={columns} onPress={press} />
+    <div ref={layer} className="pointer-events-none absolute inset-0 z-30 overflow-hidden" data-animate-popup-layer>
+      <div
+        ref={box}
+        role="toolbar"
+        aria-label="Tools"
+        data-animate-popup
+        className="pointer-events-auto absolute left-0 top-0 flex flex-col frame bg-paper text-ink"
+        style={{ width: w, height: h ?? undefined, maxHeight: room === null ? undefined : most.h, transform: `translate(${x}px, ${y}px)`, opacity: room === null ? 0 : 1 }}
+      >
+        <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 text-key" style={{ zoom: uiScale }}>
+          <button
+            type="button"
+            aria-label="Move the tools"
+            title="DRAG TO MOVE"
+            data-animate-tools-move
+            className={`${TITLE_BAR} min-w-0 flex-1 cursor-move touch-none text-left ${KEY_FOCUS}`}
+            {...handle(false)}
+            {...explain('Drag it to move the tools; with the keyboard on it, the arrows do.', 'They stay open where you put them, and open there next time.')}
+          >
+            TOOLS
+          </button>
+          <WindowKey mark="close" aria-label="Close the tools" title={toolsKeyTitle()} data-animate-tools-close onClick={closeTools} {...explain('Closes the tools.', "Their key or the pen's right button opens them again.")} />
+        </div>
+        {/* A tile's words go onto a second line in a narrow box, and a stepper's keys under its name. */}
+        <div onKeyDown={walk} data-animate-tools-body className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden [&_[data-animate-stepper]]:flex-wrap [&_[data-animate-tile]]:whitespace-normal">
+          <div className="flex flex-col gap-2 p-2" style={{ zoom: uiScale }}>
+            <TileGrid items={tools} columns={columns} onPress={press} />
+            <div className="border-t-line border-ink pt-2">
+              <TileGrid items={actions} columns={columns} onPress={press} />
+            </div>
+            <div className="flex flex-wrap items-start justify-between gap-3 border-t-line border-ink pt-2">
+              <Colours />
+              <BrushSteps />
+            </div>
+            {isPixel && <PixelSteps columns={columns} />}
           </div>
-          <div className="flex flex-wrap items-start justify-between gap-3 border-t-line border-ink pt-2">
-            <Colours />
-            <BrushSteps />
-          </div>
-          {isPixel && <PixelSteps />}
+        </div>
+        <div className="flex shrink-0 justify-end p-0.5" style={{ zoom: uiScale }}>
+          <button
+            type="button"
+            aria-label="Resize the tools"
+            title="DRAG TO RESIZE"
+            data-animate-tools-size
+            className={`side-grip-dots h-4 w-6 cursor-nwse-resize touch-none text-ink ${KEY_FOCUS}`}
+            {...handle(true)}
+            {...explain('Drag it to make the tools bigger or smaller; with the keyboard on it, the arrows do.', 'The words rearrange to fit, down to one column. The size is kept in this browser.')}
+          />
         </div>
       </div>
     </div>
   );
+}
+
+/** The close key's tip, with the key that does the same. */
+function toolsKeyTitle(): string {
+  const action = allActions().find((candidate) => candidate.id === 'tools.popup');
+  const key = action === undefined ? '' : keyOf(action);
+  return key === '' ? 'CLOSE (ESC)' : `CLOSE (${keyLabel(key)} OR ESC)`;
+}
+
+export default function AnimatePopup() {
+  const popup = useStudio((state) => state.popup);
+  return popup === null ? null : <ToolsPopup popup={popup} />;
 }

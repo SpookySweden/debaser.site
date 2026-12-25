@@ -94,10 +94,10 @@ new Function('localStorage', 'document', fill.siteFillBootScript())({ getItem: (
 assert.equal(ran.size, 0, 'and leaves it alone otherwise');
 new Function('localStorage', 'document', fill.siteFillBootScript())({ getItem: () => { throw new Error('blocked'); } }, { documentElement: { setAttribute: () => undefined } });
 assert.doesNotMatch(site, /setChosenFill/, 'the window itself never changes the choice');
-for (const file of ['app/beatbox/page.tsx', 'app/animate/page.tsx']) {
-  assert.match(read(file), /<SiteWindow[^>]*\bfill\b/, `${file} fills by itself`);
-  assert.doesNotMatch(read(file), /site-fill/, `${file} leaves the choice alone`);
-}
+// (ANIMATE is the usual size since 2026-12-25, Luke: "a smaller version of the animate window by default"; it has the FILL key like any page.)
+assert.match(read('app/beatbox/page.tsx'), /<SiteWindow[^>]*\bfill\b/, 'the beat box fills by itself');
+assert.doesNotMatch(read('app/animate/page.tsx'), /<SiteWindow[^>]*\bfill\b/, 'ANIMATE does not');
+for (const file of ['app/beatbox/page.tsx', 'app/animate/page.tsx']) assert.doesNotMatch(read(file), /site-fill/, `${file} leaves the choice alone`);
 assert.match(read('app/components/FullWindowKey.tsx'), /setChosenFill\(!chosenFill\(\)\)/, 'only the key does');
 assert.doesNotMatch(read('app/lib/ui/side-panel-page.ts'), /site-fill/, 'and the side panel fold is a third thing');
 
