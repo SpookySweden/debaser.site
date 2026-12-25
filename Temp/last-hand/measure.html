@@ -64,6 +64,22 @@ function cardName() {
 let run = null;
 onmessage = ({ data: m }) => {
   if (m.name) { postMessage({ name: cardName() }); return; }
+  if (m.same) {
+    // Not timed: is what (b) lays down the very picture (a) does? A moving picture's cells, then every colour with every see-throughness.
+    const own = new OffscreenCanvas(256, 256), k = card(own), [a, b] = [0, 1].map(() => new OffscreenCanvas(256, 256).getContext('2d'));
+    if (!k) { postMessage({ solid: null, clear: null }); return; }
+    const test = (alpha) => {
+      const image = new ImageData(256, 256), d = image.data;
+      for (let i = 0; i < 65536; i++) d.set(alpha ? [i & 255, 255 - (i & 255), (i * 7) & 255, i >> 8] : i % 3 ? [i & 255, i >> 8, (i * 7) & 255, 255] : [0, 0, 0, 0], i * 4);
+      a.putImageData(image, 0, 0);
+      k.draw(new Uint8Array(d.buffer));
+      b.imageSmoothingEnabled = false; b.globalCompositeOperation = 'copy'; b.drawImage(own, 0, 0);
+      const [x, y] = [a, b].map((c) => new Uint32Array(c.getImageData(0, 0, 256, 256).data.buffer));
+      return x.reduce((s, v, i) => s + (v !== y[i] ? 1 : 0), 0);
+    };
+    postMessage({ solid: test(false), clear: test(true) });
+    return;
+  }
   if (m.canvas) {
     const { canvas, way, w, h } = m;
     canvas.width = w; canvas.height = h;
@@ -111,7 +127,7 @@ const ms = (x) => (x === undefined ? 'n/a' : x.toFixed(2));
 const thread = () => new Worker(URL.createObjectURL(new Blob([$('thread').textContent], { type: 'text/javascript' })));
 const ask = (worker, message, list = []) => new Promise((yes, no) => { worker.onmessage = (e) => yes(e.data); worker.onerror = (e) => no(new Error(e.message)); worker.postMessage(message, list); });
 const rows = [];
-let soft = false, name = '', hidden = false;
+let soft = false, name = '', hidden = false, same = {};
 document.addEventListener('visibilitychange', () => { hidden ||= document.hidden; });
 
 async function one(w, h, way, n) {
@@ -152,6 +168,9 @@ function show() {
   $('say').innerHTML = soft || !known
     ? '<span class="warn">NO REAL GRAPHICS CARD HERE. These numbers decide nothing.</span>'
     : `<b>${over ? 'STOP: (b) is more than 0.5 ms dearer.' : 'GO ON: (b) is within 0.5 ms.'}</b><br>${lines.join('<br>')}`;
+  const words = same.solid === null ? 'The two ways could not be compared.' : `The same picture both ways? ${same.solid === 0 ? 'YES, cell for cell.' : `NO: ${same.solid} of 65536 cells differ.`} (Half see-through colours, which the backgrounds tried so far never use: ${same.clear} of 65536 differ.)`;
+  $('say').insertAdjacentHTML('beforeend', `<br>${words}`);
+  lines.push(words);
   const text = [`LAST HAND measure. Card: ${name}${soft ? ' (SOFTWARE)' : ''}`, navigator.userAgent, `Hidden during the run: ${hidden ? 'YES, run it again' : 'no'}`, ...lines];
   for (const [w, h] of SIZES) {
     html += `<h1>${w} x ${h}</h1><table><tr><th>milliseconds a picture</th><th>THE THREAD WAITS<br>middle</th><th><br>1 in 20</th><th><br>average</th><th>TO THE VERY END*<br>middle</th><th><br>1 in 20</th></tr>`;
@@ -172,6 +191,7 @@ function show() {
   try {
     const asker = thread();
     name = (await ask(asker, { name: true })).name;
+    same = await ask(asker, { same: true });
     asker.terminate();
     soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
     $('card').textContent = `Graphics card: ${name}`;
