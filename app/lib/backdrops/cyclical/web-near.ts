@@ -307,6 +307,9 @@ function asBy(s: Stand, { lens }: Stand, w: number, h: number): Stand {
   const size = (s.size * (s.lens ?? lensFor(w, h))) / (lens ?? lensFor(w, h));
   return { ...s, size, lens, at: moreOf(s, size) };
 }
+/** A picture whose patch has slid by more than so many cells since the last one, depth counted, shows another place: it comes in as slowly as one of other leaves. */
+const SLID = 2;
+const slidBy = (under: Made, patch: Patch): number => Math.hypot(...under.slid.map((v, c) => v - (patch.slid?.[c] ?? 0)));
 /** How far apart two views are, in shares of the picture's width. */
 function apart(a: Stand, b: Stand, w: number, h: number): number {
   const [e, f] = [eyeOf(a), eyeOf(b)];
@@ -386,7 +389,7 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
       const under = rest.made.at(-1);
       // (Against what one sees by now: over one that is still on its way the next would else overtake it, and the light would leap.)
       const seen = rest.made.filter(({ much }) => much >= 1).at(-1) ?? rest.made[0];
-      const others = under !== undefined && (under.patch !== patch || under.turn !== turn || Math.abs(Math.log(under.stand.size / to.size)) > 0.12);
+      const others = under !== undefined && (under.patch !== patch || under.turn !== turn || Math.abs(Math.log(under.stand.size / to.size)) > 0.12 || slidBy(under, patch) > (SLID * 2 * lens * to.size) / w1);
       const it: Made = { ...made, patch, stand: to, runs, depth, by: patch.by ?? [0, 0, 0], slid: patch.slid ?? [0, 0, 0], lens, much: 1e-6, fine, turn, whole, takes: under === undefined || seen === undefined ? undefined : told?.square !== false ? Math.max(NEAR.inked[others ? 1 : 0], Math.min(WAITS.under, afterOf(under, 0))) : takesFor(under, Math.abs(Math.log(seen.stand.size / to.size)), under.patch !== patch || under.turn !== turn), other: others, slow: under === undefined || under.woven !== made.woven || (still && made.woven && (under.turn !== turn || under.patch !== patch)) || (!made.woven && (apart(asBy(under.stand, to, w, h), to, w, h) < 0.02 && under.patch === patch)) };
       // (One of another light comes by even shares of that.)
       it.light = lightOf(it.ink);

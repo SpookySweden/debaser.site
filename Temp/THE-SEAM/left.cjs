@@ -30,6 +30,8 @@ module.exports = {
   cuts: [['toward-pane.ts', 'const most = steps * quick;', 'const most = quick < 0 ? 0 : 1;'], ['toward-pane.ts', 'its.next.much += its.moved / PANE.turns;', 'its.next.much = 1;']],
   /** A picture that has cost much is laid in a hurry, whatever lies under it. */
   hurry: [['under-pane.ts', 'env.still !== true && even &&', 'env.still !== true && (even || true) &&'], ['under-pane.ts', '  dear: 9,', '  dear: 0,']],
+  /** A web is drawn out as far as you like, as bright as ever. */
+  blocks: [['under-pane.ts', 'blocks: [2.4, 4]', 'blocks: [1e8, 1e9]'], ['toward-pane.ts', 'veils: { from: 7.6e6, by: 1.7 }', 'veils: { from: 7.6e6, by: 0 }']],
   /** Nothing is kept for the way out. */
   bare: [['under-pane.ts', 'keeps: { every: 1.8, most: 10 }', 'keeps: { every: 1.8, most: 0 }']],
   /** A patch slides as quickly as it likes. */

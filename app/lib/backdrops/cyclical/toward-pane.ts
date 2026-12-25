@@ -36,6 +36,8 @@ export const PANE = {
   turns: 39,
   /** From the first width to the last a picture is made (light-years). */
   from: 2.27e7, to: 1.4e5,
+  /** How the web under the map gets darker near the galaxy (`veilAt`): from this width on (light-years), by that power of it. */
+  veils: { from: 7.6e6, by: 1.7 },
   /** So many steps for a picture that has just come to be all there. */
   rises: 60,
   /** Of the hour that long after it was made, or with the galaxy elsewhere on the screen by so much of its width, they are made again. */
@@ -78,6 +80,13 @@ const atWidest = (way: Way, f: number): Way => {
   const by = WIDTH.widest / widthAt(f);
   return { ...way, wide: way.wide * by, size: way.size * by, whole: way.whole * by };
 };
+/**
+ * NEAR A GALAXY BLACK IS RIGHT: its strands are wider than the window there, or fall into it as thin streams. The galaxy's own web gets darker so by itself, and the map's, where it still has to stand for that one, by the same measure (what the two give in the row's own pictures: 0.4 of the light at 4.2 million light-years, a tenth at 2.1),
+ * by nearness alone, in as out.
+ */
+const veilAt = (wide: number): number => Math.min(1, (wide / PANE.veils.from) ** PANE.veils.by);
+/** NO PICTURE IS SHOWN MUCH LARGER THAN IT WAS MADE FOR (`UNDER.blocks`): from the first number on it goes out by its light, evenly, and at the second it is gone. Drawn out farther a web is nothing but blocks. */
+const drawnOut = (by: number): number => 1 - between(by, UNDER.blocks);
 const between = (v: number, [from, to]: readonly number[]): number => ease(Math.max(0, Math.min(1, Math.log(v / from) / Math.log(to / from))));
 /** Which way its disc is turned, from how it stands on the screen: its long half `tilt` from level, `flat` its short half over its long. */
 const upOf = ({ tilt: now, turned, flat }: Way): readonly number[] => {
@@ -267,9 +276,11 @@ function stays(pixels: Uint32Array, way: Way, w: number, h: number, much: number
   const { at } = LAST;
   if (web === null || at === null || web.length !== w * h) return;
   const by = way.wide / at.wide;
-  if (by > 1.05 || by < 0.02) return;
+  // (That one was drawn out already, by as much as `UNDER.out` says.)
+  const fades = drawnOut(UNDER.out / by) * veilAt(way.wide) / Math.max(1e-6, veilAt(at.wide));
+  if (by > 1.05 || fades < 0.004) return;
   const [c, s] = [Math.cos(way.turned) * by, Math.sin(way.turned) * by];
-  const dims = much * Math.pow(by, 0.35);
+  const dims = much * Math.min(1, fades);
   const g = [ground & 255, (ground >>> 8) & 255, (ground >>> 16) & 255];
   const floor = ground >>> 0;
   for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
@@ -307,7 +318,7 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   WIDE.share = share;
   // (One web, not two: what this one has taken over the other no longer lays.)
   // (Where its pictures are about to end the other is laid one picture sooner: never neither.)
-  UNDER.left = covered(its, way.wide * 1.12) ? 1 - share : 1;
+  UNDER.left = (covered(its, way.wide * 1.12) ? 1 - share : 1) * veilAt(way.wide);
   if (share <= 0) turns(its, pixels, state.cosmos.ground === 0 ? 0xff000000 : state.cosmos.ground);
   // (Where the row's own pictures end, or where this web gives way: there the other has to stand ready.)
   const end = [...its.there, ...its.before].reduce((v, { station }) => Math.max(v, reaches(station, w)), 0);
@@ -343,6 +354,7 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   if (state.rung === 'cosmos') its.slid = underSlid();
   const { caster } = its;
   const eye = { at: [0, 0, 0], right: [c, -s1, 0], down: [s1, c, 0], ahead: [0, 0, 1], lens } as const;
+  const shown = share * drawnOut(now.station.wide / way.wide);
   const rests = seen.map(({ it: { station: s }, much }) => ({ lit: NO_LIGHT, inked: s.ink, far: s.far, w: s.w, h: s.h, much, by: byOf(s, [...at, -size].map((v, c) => v - its.slid[c] * slides + s.slid[c]), way.turned, focal, w, h), whole: true, woven: true }));
   const carried = caster.carry?.(rests, w, h);
   if (carried === undefined) return;
@@ -362,8 +374,8 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
     let g = carried[o + 1];
     let l = carried[o + 2];
     if (r <= g0 + 0.5 && g <= g1 + 0.5 && l <= g2 + 0.5) continue;
-    if (share < 1) {
-      const its2 = INKS.dimmed((0xff000000 | ((l & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0, share);
+    if (shown < 1) {
+      const its2 = INKS.dimmed((0xff000000 | ((l & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0, shown);
       [r, g, l] = [its2 & 255, (its2 >>> 8) & 255, (its2 >>> 16) & 255];
     }
     const under = pixels[i];
