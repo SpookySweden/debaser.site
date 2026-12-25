@@ -16,7 +16,7 @@ async function inPage({ dyes, size, k, p, code }) {
   const sides = [false, true].map((on) => { W.on = on; const state = O.galaxyOf(G.HOME_SEED, env), s = { on, state }; pic(s); S.goTo(state, k, values, p); for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) pic(s); return s; });
   const t0 = performance.now(), one = V.gasKnown(sides[1].state.systems, k, p); let came = null, late = 0;
   while (performance.now() - t0 < 40000 && came === null) { for (let n = 0; n < 10; n += 1) { const ms = pic(sides[1]); if (ms > 50) late += 1; } await new Promise((r) => setTimeout(r, 30)); if (T.skinOf(one) !== null) came = performance.now() - t0; }
-  for (let n = 0; n < 120; n += 1) for (const s of sides) pic(s);
+  for (let n = 0; n < 190; n += 1) for (const s of sides) pic(s);
   const out = [];
   for (let leg = 0; leg < 7; leg += 1) {
     const took = [[], []], roll = [[], []];

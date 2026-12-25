@@ -74,23 +74,24 @@ export function tendRing(s: NearSight, from: number, to: number, share: number, 
   const r0 = Math.max(0, Math.floor((UP - highest) * s.focal)), r1 = Math.min(tall, Math.ceil((UP - lowest) * s.focal) + 1);
   const lacks = !holds(shown, s, from, to, r0, r1);
   // (Seen from another window, or of another world: it says nothing here.)
-  if (shown.of !== s.skin || shown.focal !== s.focal) { shown.of = null; shown.c1 = shown.c0 - 1; }
+  // (Nor does one seen from down among them, once the camera is well over the tops: scraps of it hung there.)
+  if (shown.of !== s.skin || shown.focal !== s.focal || (s.height > DEEP * 0.4 && s.height > shown.height * 1.7 + DEEP * 0.9)) { shown.of = null; shown.c1 = shown.c0 - 1; if (PASS.part < 1) { PASS.part = 1; ring.of = null; ring.c1 = ring.c0 - 1; ring.done = -1; } }
   // How far the camera has gone since, against how far off the nearest clouds are.
   const gone = shown.of === null ? 1 : Math.abs(s.height - shown.height) / Math.max(DEEP * 0.5, s.height);
   const swift = !whole && (lacks || gone > 0.16);
   // (One that is being made for a view already left is begun again.)
   if (whole) PASS.part = 1;
   else if (PASS.part < 1) {
-    PASS.part = Math.min(1, PASS.part + 1 / PASSES);
+    PASS.part = Math.min(1, PASS.part + (gone > 0.16 ? 1.6 : 1) / PASSES);
     if (PASS.part < 1 && ring.of === s.skin && ring.focal === s.focal) return;
     PASS.part = 1;
   }
-  if (whole || ring.done < 0 || !holds(ring, s, from, to, r0, r1)) { ring.wide = swift ? 3 : 1; begin(s, round, tall, from, to, r0, r1); }
+  if (whole || ring.done < 0 || !holds(ring, s, from, to, r0, r1)) { ring.wide = swift ? 5 : 1; begin(s, round, tall, from, to, r0, r1); }
   let left = whole ? Infinity : Math.ceil(((ring.c1 - ring.c0 + 1) / share) * (shown.of === null ? 2.5 : 1));
   RING.made = 0;
   // (The heads first, a sixth of them a picture; then the columns.)
   if (setting !== null) {
-    let n = whole ? Infinity : swift ? 12 : 3;
+    let n = whole ? Infinity : swift ? 20 : 3;
     while (n > 0 && setting.next().done !== true) n -= 1;
     if (n > 0) setting = null;
     if (!whole) return;
@@ -117,8 +118,9 @@ function begin(s: NearSight, round: number, tall: number, from: number, to: numb
   if (c1 - c0 >= round) { c0 = from; c1 = from + round - 1; }
   // (Seen from where the camera will be by the time it is done, not from where it was: some way on to where the wheel takes it.)
   const height = s.height + (s.goes - s.height) * 0.55;
-  Object.assign(ring, { of: s.skin, focal: s.focal, height, x: s.x, y: s.y, c0, c1, r0: Math.max(0, r0 - ROOM), // (From over the clouds more of what is under one: come nearer, one looks at it less steeply.)
-    r1: Math.min(tall, r1 + ROOM + Math.round(Math.max(0, Math.min(1, s.height / DEEP)) * 0.4 * s.focal)), done: 0 });
+  // (On the way down what is near slides up into view from far under one, on the way out it comes down from overhead: more rows on that side.)
+  const down = s.goes < s.height - DEEP * 0.02 && s.height < DEEP * 3, out = s.goes > s.height + DEEP * 0.02;
+  Object.assign(ring, { of: s.skin, focal: s.focal, height, x: s.x, y: s.y, c0, c1, r0: Math.max(0, r0 - ROOM - Math.round(out ? 0.5 * s.focal : 0)), r1: Math.min(tall, r1 + ROOM + Math.round((down ? 0.75 : 0.05) * s.focal)), done: 0 });
   seen = { ...s, height };
   setting = gather(seen, c0, c1);
 }
@@ -136,9 +138,9 @@ export function lookAlong(shown: Readonly<Ring>, c: number, t: number, ahead: nu
   for (let k = 0; k < 3; k += 1) {
     const col = Math.max(c0, Math.min(c1, Math.floor(LOOK.c))), row = Math.max(r0, Math.min(r1 - 1, Math.floor(LOOK.r)));
     // (Past what it holds there is nothing to say: the tops are drawn there as from afar.)
-    // (Steeper down than any ring goes: its last row.)
-    if (r1 === tall && LOOK.r >= tall) LOOK.r = tall - 1;
-    if (tall === 0 || c1 < c0 || LOOK.c < c0 || LOOK.c >= c1 + 1 || LOOK.r < r0 || LOOK.r >= r1) { LOOK.far = 0; return; }
+    // (Steeper up or down than it goes: its last rows turned back, for the moment till the next is there. It is all cloud, and gone by.)
+    if (k === 2 && (LOOK.r < r0 || LOOK.r >= r1)) LOOK.r = Math.max(r0, Math.min(r1 - 1, LOOK.r < r0 ? 2 * r0 - LOOK.r : 2 * (r1 - 1) - LOOK.r));
+    if (tall === 0 || c1 < c0 || LOOK.c < c0 || LOOK.c >= c1 + 1) { LOOK.far = 0; return; }
     const n = step[(((col % round) + round) % round) * tall + row], far = n === NONE ? NEAR_ENDS : FAR[n];
     LOOK.far = n === NONE ? 0 : far;
     if (k === 2) break;

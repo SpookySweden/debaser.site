@@ -197,6 +197,8 @@ const over = ease((height / DEEP - 0.12) / 0.3);
     tendRing({ skin, look, ink, focal, height, goes: v.goes ?? height, x: camX, y: camY, perEast: perRad / cosLat, perNorth: perRad, sunUp, sunE, sunN, sun: v.sun, day: 1.04 * clamp01(sunUp + 0.1) ** 0.62, black: [v.black & 255, (v.black >>> 8) & 255, (v.black >>> 16) & 255], finest }, Math.floor(from) - 1, Math.ceil(to) + 1, FRESH, Math.max(lowest + 0.05, Math.min(highest, stands)), lowest, v.still === true);
     struck = SPARKS.some((p) => p.light > 0);
     const old = PASS.part < 1;
+    // (Risen over the tops from where the ring was seen, it says less and less of what is under one: it goes, cell by cell, and the tops as from afar come in its place.)
+    SINCE.stale = v.still === true || (v.goes ?? height) < height - DEEP * 0.02 ? 0 : clamp01((height - Math.max(ringShown().height, DEEP * 0.1)) / (DEEP * 1.1) - 0.25) * clamp01(height / (DEEP * 0.3));
     for (const it of old ? [ringShown(), ringWas()] : [ringShown()]) {
       Object.assign(SINCE, { east: ((camX - it.x) / perRad) * cosLat, north: (it.y - camY) / perRad, rise: height - it.height });
       const first = it === ringShown();
@@ -208,14 +210,17 @@ const over = ease((height / DEEP - 0.12) / 0.3);
     for (let j = 0; j < lines; j += 1) for (let i = 0; i < cols; i += 1) {
       const g = j * cols + i;
       HID[g] = 1;
-      for (let b = Math.max(0, j - 1); b <= j + 1 && b < lines; b += 1) for (let a = Math.max(0, i - 1); a <= i + 1 && a < cols; a += 1) { const f = FA[b * cols + a]; if (f <= 0 || f >= sure || (PASS.part < 1 && (FA2[b * cols + a] <= 0 || FA2[b * cols + a] >= sure))) HID[g] = 0; }
+      for (let b = Math.max(0, j - 1); b <= j + 1 && b < lines; b += 1) for (let a = Math.max(0, i - 1); a <= i + 1 && a < cols; a += 1) { const f = FA[b * cols + a]; if (f <= 0 || f >= sure || SINCE.stale > 0 || (PASS.part < 1 && (FA2[b * cols + a] <= 0 || FA2[b * cols + a] >= sure))) HID[g] = 0; }
     }
   }
+  // (What stands behind the near clouds isn't worked out; should a cell see past them, it is this haze.)
+  let [br, bg, bb] = [0, 0, 0];
+  if (relief > 0) { skyOf(Math.min(0, height), -0.4, height, hazeHigh, sunUp, 0, 1, look, v.sun); [br, bg, bb] = [skyC[0] * 0.7, skyC[1] * 0.7, skyC[2] * 0.7]; }
   let nodes = 0;
   for (let j = 0; j < lines; j += 1) {
     for (let i = 0; i < cols; i += 1) {
       const g = j * cols + i;
-      if (relief > 0 && HID[g] === 1) { M[g] = 0; A[g] = 1; continue; }
+      if (relief > 0 && HID[g] === 1) { M[g] = 0; A[g] = 1; R[g] = br; G[g] = bg; B[g] = bb; continue; }
       const sx = x0 + i * step + 0.5, sy = y0 + j * step + 0.5;
       let dx = at0[0] + across[0] * sx + down[0] * sy, dy = at0[1] + across[1] * sx + down[1] * sy, dz = at0[2] + across[2] * sx + down[2] * sy;
       const dl = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -229,7 +234,7 @@ const over = ease((height / DEEP - 0.12) / 0.3);
       // How far off the tops are along this line, and so how much of it is theirs alone.
       const farTop = ball > 0 ? -b - Math.sqrt(ball) : -1;
       // (Where the ring has nothing to say, a gap, or a place it doesn't hold yet, the tops go on as from afar.)
-      const flatly = farTop > 0 ? (relief > 0 && FA[g] <= 0 ? 1 - inAir : over) : 0;
+      const flatly = farTop > 0 ? (relief > 0 && (FA[g] <= 0 || SINCE.stale > 0) ? 1 - inAir : over) : 0;
       M[g] = 0; L[g] = 0; T[g] = 0;
       if (flatly > 0) {
         // Far off: the tops alone, at every cell its own (below): here its light, and where on the map it lies.
@@ -277,7 +282,7 @@ const over = ease((height / DEEP - 0.12) / 0.3);
 /** In how many pictures a whole ring is worked out. */
 export const FRESH = 20;
 /** How far the camera has gone since the ring shown was seen (radii). */
-const SINCE = { east: 0, north: 0, rise: 0 };
+const SINCE = { east: 0, north: 0, rise: 0, stale: 0 };
 let CO = new Float32Array(0), UP = new Float32Array(0), HS = new Float32Array(0), FA = new Float32Array(0), CO2 = new Float32Array(0), UP2 = new Float32Array(0), FA2 = new Float32Array(0), HID = new Uint8Array(0);
 /**
  * For each line of the net, where in ring `it` to look (`near.ts` lookAlong), and how much lightning there is on its cloud. The lines' own columns and tangents are in `CO` and `UP`; the
@@ -364,7 +369,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   const inv = 1 / step;
   const [hr, hg, hb] = look.haze;
   // (For nearly all of a picture among the clouds: the ring has the two tones ready.)
-  const quick = dye === undefined, now = ringShown(), was = ringWas(), passing = near > 0 && PASS.part < 1, passed = PASS.part, sure = near * 0.35, edge = near * 0.4;
+  const quick = dye === undefined, now = ringShown(), was = ringWas(), stale = near > 0 ? SINCE.stale : 0, passing = near > 0 && PASS.part < 1, passed = PASS.part, sure = near * 0.35, edge = near * 0.4;
   const { c0: rc0, c1: rc1, r0: rr0, r1: rr1, tall } = now;
   const { w: mapW, h: mapH } = skin.air;
   // (How hard the clouds' own height throws light and shade: more the nearer, till the march takes over.)
@@ -376,7 +381,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
       if (near <= 0 && A[g] + A[g1] + A[g2] + A[g3] < 0.03) continue;
       const xEnd = Math.min(x1, bx + step - 1);
       const lightning = struck && HS[g] + HS[g1] + HS[g2] + HS[g3] > 0.004;
-      if (quick && !lightning && near > 0 && FA[g] > 0 && FA[g1] > 0 && FA[g2] > 0 && FA[g3] > 0 && Math.max(FA[g], FA[g1], FA[g2], FA[g3]) < sure && (!passing || (FA2[g] > 0 && FA2[g1] > 0 && FA2[g2] > 0 && FA2[g3] > 0 && Math.max(FA2[g], FA2[g1], FA2[g2], FA2[g3]) < sure))) {
+      if (quick && !lightning && near > 0 && stale === 0 && FA[g] > 0 && FA[g1] > 0 && FA[g2] > 0 && FA[g3] > 0 && Math.max(FA[g], FA[g1], FA[g2], FA[g3]) < sure && (!passing || (FA2[g] > 0 && FA2[g1] > 0 && FA2[g2] > 0 && FA2[g3] > 0 && Math.max(FA2[g], FA2[g1], FA2[g2], FA2[g3]) < sure))) {
         // (All four corners on near clouds: the ring's tones as they are; should one cell look past them, the block is done the long way.)
         let whole = true;
         for (let y = by; y <= yEnd && whole; y += 1) {
@@ -491,7 +496,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
               if (n === NONE) hit = -1; else far = FAR[n];
             }
           }
-          if (hit >= 0 && (far < sure || (far - sure) / edge < BAYER1[p])) {
+          if (hit >= 0 && (stale === 0 || SCATTER[((x & 15) << 4) | (y & 15)] >= stale) && (far < sure || (far - sure) / edge < BAYER1[p])) {
             if (quick && !lightning) { pixels[y * w + x] = bay * 255 < shown.part[hit] ? shown.light[hit] : shown.low[hit]; continue; }
             const own = shown.ink[hit];
             r = own & 255; gr = (own >>> 8) & 255; b = (own >>> 16) & 255; hides = 1;

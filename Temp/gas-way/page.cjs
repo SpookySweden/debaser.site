@@ -16,7 +16,7 @@ if (require.main === module) (async () => {
   WAY.GAS_WAY.on = !process.argv.includes('--off');
   const w = open(600, 323), state = world.follow(w, +k, +p);
   if (WAY.GAS_WAY.on) { const one = ready(state, +k, +p); console.log(one.look.kind, one.look.warm.toFixed(0), 'K, turn', one.turn.toFixed(2)); }
-  for (let n = 0; n < 110; n += 1) { world.run(w, state, 1); draw(w, state); }
+  for (let n = 0; n < 190; n += 1) { world.run(w, state, 1); draw(w, state); }
   const files = [], shot = async () => { for (let n = 0; n < 40; n += 1) { world.run(w, state, 1); draw(w, state); } const f = `${out}.${files.length}.png`; await K.png(draw(w, state), 600, 323, f); files.push(f); console.log(files.length - 1, `zoom ${state.visit.shown.toFixed(4)} height ${(state.visit.under ?? NaN).toFixed(5)}`, line(state) ?? ''); };
   await shot();
   for (let r = 1; r < 60; r += 1) { const was = state.visit.zoom; act(w, state, 'zoom-in'); for (let n = 0; n < 12; n += 1) { world.run(w, state, 1); draw(w, state); } const end = state.visit.zoom > was * 0.999; if (end || r % +every === 0) await shot(); if (end) break; }

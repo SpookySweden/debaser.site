@@ -70,13 +70,13 @@ export function gasInk(systems: readonly StarSystem[], k: number, p: number): nu
  * The first pictures of anything are slow, till the browser has learned the code: so before a world's air is shown it is gone down into on a sheet nobody sees, a small one a picture.
  * Says whether it still is.
  */
-const PRACTICE = { left: 90, sheet: new Uint32Array(0) };
+const PRACTICE = { left: 120, sheet: new Uint32Array(0) };
 function practise(skin: Skin, look: GasLook): boolean {
   if (PRACTICE.left <= 0) return false;
   PRACTICE.left -= 1;
   const [w, h] = [150, 81];
   if (PRACTICE.sheet.length === 0) PRACTICE.sheet = new Uint32Array(w * h);
-  const height = [2, 0.4, 0.05, 0.012, 0.004, -0.002][5 - Math.floor(PRACTICE.left / 15)] * (1 + (PRACTICE.left % 15) * 0.012), focal = w * 0.55, r = focal / Math.sqrt(Math.max(4e-5, (1 + height) ** 2 - 1));
+  const height = [2, 0.4, 0.05, 0.004, 0.0025, 0.0008, -0.0015, -0.004][7 - Math.floor(PRACTICE.left / 15)] * (1 + (PRACTICE.left % 15) * 0.012), focal = w * 0.55, r = focal / Math.sqrt(Math.max(4e-5, (1 + height) ** 2 - 1));
   drawGas(PRACTICE.sheet, w, h, { cx: w / 2, cy: height > 1 ? h / 2 : h / 3 + r, r, height, focal, lx: -0.5, ly: -0.4, lz: -0.75, frame: [1, 0, 0, 0, -1, 0, 0, 0, -1], sun: [1, 1, 1], black: 0xff000000, clock: PRACTICE.left * 0.3, goes: height * 0.8 }, look, skin, 48);
   if (PRACTICE.left <= 0) PRACTICE.sheet = new Uint32Array(0);
   return PRACTICE.left > 0;
@@ -110,7 +110,7 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   }
   const ringed = v.ring === undefined ? 0 : ringPart(v.r);
   if (ringed > 0) drawGasRing(pixels, w, h, v, one.look, s.which[n], ringed);
-  drawGas(pixels, w, h, v, one.look, skin, here.mine ? 48 : 16);
+  drawGas(pixels, w, h, v, one.look, skin, here.mine ? (v.height > 0.022 ? 110 : 48) : 16);
   if (ringed > 0 && v.height > 0.4) drawGasRing(pixels, w, h, v, one.look, s.which[n], ringed, true);
   if (part < 1) for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 >= part) pixels[y * w + x] = under[y * w + x];
   return true;

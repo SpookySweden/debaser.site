@@ -15,7 +15,7 @@ if (side === undefined) {
   WAY.GAS_WAY.on = side === 'new';
   const w = P.open(W, H), state = world.follow(w, +k, +p), px = new Uint32Array(W * H);
   if (side === 'new') P.ready(state, +k, +p);
-  for (let n = 0; n < 140; n += 1) { world.run(w, state, 1); P.draw(w, state, px); }
+  for (let n = 0; n < 190; n += 1) { world.run(w, state, 1); P.draw(w, state, px); }
   state.visit.zoom = 0.8; for (let n = 0; n < 60; n += 1) { world.run(w, state, 1); P.draw(w, state, px); }
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', '30', '-i', '-', '-vf', 'pad=600:324', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '10', '-pix_fmt', 'yuv420p', out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const g = kit.ground, frames = SECONDS * 30;
