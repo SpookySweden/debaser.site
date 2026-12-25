@@ -199,10 +199,13 @@ const barShows = (frame) => frame.evaluate(() => {
 
     const two = await viewer(browser, ids, 'two');
     await two.order({ cmd: 'state' });
-    const theirs = await until('the second viewer asked', async () => {
+    await until('the second viewer asked', async () => {
       const now = await two.said();
       return now && now.tracks.length > 0 ? now : null;
     }, 30);
+    // The second viewer takes French; then the first switches off, on again in English, and theirs must not move.
+    await two.order({ cmd: 'subtitle', index: french });
+    await until('the second viewer on French', async () => (await words(two.frame)).includes('LES MOTS FRANCAIS'), 30);
     await one.order({ cmd: 'subtitle', index: -1 });
     await until('the first viewer off', async () => (await words(one.frame)) === '', 30);
     await one.order({ cmd: 'subtitle', index: english });
@@ -210,8 +213,9 @@ const barShows = (frame) => frame.evaluate(() => {
     await sleep(3000);
     await two.order({ cmd: 'state' });
     await sleep(1000);
-    assert.equal((await two.said()).current, theirs.current, "the second viewer's pick is where it was");
-    assert.ok(!(await words(two.frame)).includes('THE ENGLISH WORDS'), 'and no English words on their screen');
+    assert.equal((await two.said()).current, french, "the second viewer's pick is where it was");
+    const theirWords = await words(two.frame);
+    assert.ok(theirWords.includes('LES MOTS FRANCAIS') && !theirWords.includes('THE ENGLISH WORDS'), `and their screen still says it in French (${theirWords})`);
     pass("two viewers on one account: one viewer's pick never reaches the other");
 
     assert.deepEqual([...one.errors, ...two.errors].filter((message) => /debaser/i.test(message)), [], 'no error from our script');
