@@ -1,19 +1,17 @@
 # THE GREAT SHADOW IN THE LINE: report
 
-**Kept:** the bank up the river, the landing's valley by day and in the last hour, every claim of `check-ground-shadows.cjs`. **Better:** the town has the land's shade, one edge runs over its wall instead of a smear, and one sees into the shade: gullies, scree and beds on the dark half, the bank at a low sun; the lit half is warm against a blue shade; and a morning has its mist.
+**Kept:** beside the newest line no view is worse: the bank with the sun at 32, the valley by day, 3 km and 15 km are the same. **Better:** the bank with the sun at 12, the valley in the last hour, and above all the town: it has the land's shade, one edge runs over its wall instead of a smear, and one sees into the shade: gullies, scree and beds on the dark half, the bank at a low sun; the lit half is warm against a blue shade; and a morning has its mist.
 
 ## What isn't right
-1. **The eye opens to 1.88 and not to 1.6.** With 1.6 the wall stood at 6.6 times and the meadow at 0.23 of its noon, for the wall opposite and the woods hide a part of the sky, which level open shade doesn't know. With 1.88 both of the brief's figures hold. The price: the near slope is lighter than the bar's (0.084 against 0.057). It is one number, `SHADED` in `air-lit.ts`.
-2. **Nothing is timed.** Drawn here by a processor imitating a card. All pushes stand in ONE measuring page, not in a page a push: that file is some 35 MB each time.
+1. **The eye opens to 1.92 and not to 1.6.** With 1.6 the wall stood at 6.6 times and the meadow at 0.23 of its noon, for the wall opposite and the woods hide a part of the sky, which level open shade doesn't know. With 1.92 both of the brief's figures hold. The price: the near slope is lighter than the bar's (0.089 against 0.057). It is one number, `SHADED` in `air-lit.ts`.
+2. **Nothing is timed.** Drawn here by a processor imitating a card. All pushes stand in ONE measuring page, not in a page a push: that file is some 43 MB.
 3. **The town has no trees, grass or stones:** those are made ready at one landing only.
 4. **The sky is still a night's near the horizon.** The site's newest sky is in the bench now (`hour(..., overhead: true)`, by its own `overhead.ts`), and the top of the picture turned bluer. But that mending is for the sky straight overhead; this view shows the lowest 15 degrees, which the site's own law leaves grey when the sun is behind one at 8 degrees. That is the sky's own to mend, not this lane's; without a day's sky the gold stays a tan. All older pictures and the other lanes' keep the sky they had.
 5. **Woods' own teeth are partly made up.** The ridge behind the town's stand lies 2.6 km off, in the net of a sample to 96 m, which knows how high its wood is and not its trees. The up and down of the skyline is chance, fixed to the way of the sun: it slides along the edge a little faster than it should when the sun runs.
 6. **The half-shade is narrower than the sun makes it** beyond 400 m: at 2.6 km 8 m wide instead of 24. A choice for the eye, for the goal asks for an edge.
 7. **Beside a wood's rim, nearer than a sample and a half of the net there** (18 m within 1.4 km, 144 m beyond), a wood's shade is missing. `check-ground-shadows.cjs` HILLS counts such places by themselves now (6 to 57 of some 1,500); without that it stood at 6 in 100 at a sun of 8 degrees. That is the one claim of the older lane I changed.
-
 8. **From 3 and 15 km the eye sees almost no difference.** The brief says those views have no shade; they had the skins' own, and at these two places little lies in shade from up there (3 and 6 in 100). What is won is the agreement on the way down, not a richer picture: the rows for 3 and 15 km stay far from their bars.
-9. **Far off, a fourth of the shaded places are missed from 3 and 15 km:** ridges narrower than the 768 m net's samples.
-
+9. **Far off, a fourth of the shaded places are missed from 3 km, three in ten from 15:** ridges narrower than the 768 m net's samples.
 10. **Mist asks only the hour, the land's wetness and the height.** Nobody tells the drawer yet what the night was like, so every morning over wet land counts as after a clear, still one. `Look.still` (0 to 1) is there for whoever knows the weather.
 11. **The mist is laid on by a quarter of the cells,** so at the horizon its edges have steps of two cells.
 12. **A proof of the ground lane was changed:** LOST in `check-round-ground.cjs` lets the shade come to rest before it takes its first picture, as DOOR does. It had looked from 4,000 m and the next moment from 1.7. It was red over point 4 as I pushed that; I saw it some minutes later.
@@ -33,12 +31,12 @@
 See `stills/point-1.png`: the bar, the line before, now.
 
 ## Point 2: a look into the shade
-`air-lit.ts` (new): sixteen places within 500 m of the eye are walked toward the sun over the squares already in memory, two a picture; by the share in shade the sky's light is taken 1.1 to 1.88 times, gliding over a second. Sunlight stays. After sunset it goes back to 1. Water gets the same sky light as the land.
+`air-lit.ts` (new): sixteen places within 500 m of the eye are walked toward the sun over the squares already in memory, two a picture; by the share in shade the sky's light is taken 1.1 to 1.92 times, gliding over a second. Sunlight stays. After sunset it goes back to 1. Water gets the same sky light as the land (far water only since the last push: until then it stood nearly black in the shade).
 
 | Claim | Found | Its fault, planted |
 |---|---|---|
-| SEES: the town, last hour, light as an eye counts it | rock in the sun 5.5 times as light as rock in the shade (asked: 4 to 6; the bar, taken the same way: 5.1); the meadow in shade 0.31 of its own noon (asked: 0.3) | the eye never opens |
-| OPENS: 4.8 km across the valley, a picture each 16 m | from 1.10 to 1.88, at the most 0.013 a picture; in a high sun 1.10; of 693 places 15 told otherwise than by the card | opened at once: 0.09 a picture |
+| SEES: the town, last hour, light as an eye counts it | rock in the sun 5.6 times as light as rock in the shade (asked: 4 to 6; the bar, taken the same way: 5.1); the meadow in shade 0.31 of its own noon (asked: 0.3) | the eye never opens |
+| OPENS: 4.8 km across the valley, a picture each 16 m | from 1.10 to 1.92, at the most 0.014 a picture; in a high sun 1.10; of 693 places 15 told otherwise than by the card | opened at once: 0.09 a picture |
 
 See `stills/point-2.png`.
 
@@ -55,7 +53,7 @@ See `stills/point-2.png`.
 See `stills/point-3.png`.
 
 ## The gold (feedback of 12:46Z, 1)
-The line's own sun ink at 8 degrees is gold already (0.94, 0.80, 0.61). What greyed the wall was point 2: the sky's blue, opened 1.88 times, lay on the sunlit half too. Now the eye's opening goes to the light that rules at a place: the sky's in the shade; where the sun falls the sky gets 1.1, and the sun's own light 0.4 of what the sky was spared (`GOLD`, `opened`). Red against blue on the wall: 1.22 in the sun, 0.86 in the shade; without it 1.11. In SEES, with a planted fault. The rock itself is mauve, so it goes tan, not the yellow of the bar's grass.
+The line's own sun ink at 8 degrees is gold already (0.94, 0.80, 0.61). What greyed the wall was point 2: the sky's blue, opened nearly twice, lay on the sunlit half too. Now the eye's opening goes to the light that rules at a place: the sky's in the shade; where the sun falls the sky gets 1.1, and the sun's own light 0.3 of what the sky was spared (`GOLD`, `opened`). Red against blue on the wall: 1.20 in the sun, 0.83 in the shade; without it 1.11. In SEES, with a planted fault. The rock itself is mauve, so it goes tan, not the yellow of the bar's grass.
 Of the other two: the edge came with point 3; the bank isn't lighter than it was.
 
 ## Point 4: the same shade higher up
@@ -84,10 +82,10 @@ See `stills/point-4.png`.
 | MIST: the morning's stand, looking to its mountains, cells 0.7 to 6 km off, less the lid's haze | in the hollow it takes 0.45 of the light, on the hill none; its light 0.65 over sunlit land, 0.56 over shaded; in the evening there is none | a sheet a hundred metres up: 0.07 on the hill; as light in the shade: 0.68; no hour asked: there in the evening |
 | STAYS: 20 km sideways, the cold air's floor at places within 9 km | it moves by 0.12 m a picture at the most, for the last floor sinks into the new one | the new one at once: 3.5 m |
 
-See `stills/point-5.png`.
+See `stills/town.png`: the bar, the newest line, this lane whole; and `stills/landing.png`: the views that may not get worse.
 
 ## The line joined
-The dig, the choosing of the land and `main` came in with the line at f19615870. The shade reads the dug land, and a hole dug where nothing is made ready changes it in the same picture.
+The dig, the choosing of the land and `main` came in with the line, and the calm meadow after them (0f0eb9703). The shade reads the dug land, and a hole dug where nothing is made ready changes it in the same picture.
 
 ## The cost
 **Nothing is timed.** `Temp/ground-shadows/measure.html` is made anew: a double click, about four minutes, one file. Each push beside the line it was built on, in turns, with the ruler, in four scenes: the bank; 160 m in the last hour; 160 m in a first hour, with mist; 3 km. Told: point 5 may take 1.5 ms with mist and 0.4 without; if it is more, the first thing to give up is a look for each sheet's light.
