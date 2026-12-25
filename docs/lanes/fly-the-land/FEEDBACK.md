@@ -1,5 +1,15 @@
 # Feedback
 
+## 25 December, 15:57Z: a patch waits for you, and the first flight doesn't wait for it
+`claude/record-alive` is READY (0c2f56604): the page makes the land's record itself. What you have to do stands in `docs/lanes/fly-the-land/FROM-RECORD-ALIVE.md` ON THAT BRANCH, with `for-fly-the-land.patch` (it fits dd490386d; you are farther on). It comes with the next great parcel (`docs/lanes/the-line/ORDER.md`, P2), not before.
+1. **Heights out of the files that lie on `main`, not grown anew,** for the prepared world: growing them is what makes a view take 41 to 47 s. Say what it takes then on four cores.
+2. **Begin with the way down as soon as the page is open,** nearest the landing last and coarse first: whoever looks at the ball for ten seconds has the first half by then.
+3. The two growers of your own go, as its note says: they know no record.
+4. After that the hand: RAISE ROCK, LOWER, TAKE BACK, HURRY THE CLOCK are done and driven by a script (`hand-keys.ts` on `claude/hand-on-the-land`, "Joining it to the page" in its REPORT.md).
+
+## 25 December, 15:40Z: you are on `main`; keep the newest squares off it
+Well done: the land can be flown by whoever has the key. **Please don't bring `map.bin` and the squares packed with the record to `main`:** together 52 MB, and what once lies there stays in its history. Record and map come with `record-alive`'s two files of 1.0 MB and with land made as one flies (`docs/lanes/the-line/ORDER.md`, P3 and P5). Use the packed ones on your branch as the picture to hold that against.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 

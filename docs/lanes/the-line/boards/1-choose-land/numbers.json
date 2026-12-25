@@ -1,0 +1,142 @@
+{
+ "was": "203d7b90eeef2ecafafda788ea398bd8240d2947",
+ "now": "4b8e2d1224ab9a7c9f9c4f2176befd666460bb06",
+ "views": {
+  "ball": {
+   "was": {
+    "crisp": 9,
+    "range": 225,
+    "shapes": 4
+   },
+   "now": {
+    "crisp": 9,
+    "range": 225,
+    "shapes": 4
+   }
+  },
+  "map": {
+   "was": {
+    "crisp": 5,
+    "range": 255,
+    "shapes": 21
+   },
+   "now": {
+    "crisp": 5,
+    "range": 255,
+    "shapes": 21
+   }
+  },
+  "coast": {
+   "was": {
+    "crisp": 15,
+    "range": 206,
+    "shapes": 8
+   },
+   "now": {
+    "crisp": 15,
+    "range": 206,
+    "shapes": 8
+   }
+  },
+  "country": {
+   "was": {
+    "crisp": 10,
+    "range": 88,
+    "shapes": 12
+   },
+   "now": {
+    "crisp": 10,
+    "range": 88,
+    "shapes": 12
+   }
+  },
+  "three": {
+   "was": {
+    "crisp": 17,
+    "range": 91,
+    "shapes": 16
+   },
+   "now": {
+    "crisp": 17,
+    "range": 91,
+    "shapes": 16
+   }
+  },
+  "mountains": {
+   "was": {
+    "crisp": 19,
+    "range": 119,
+    "shapes": 23
+   },
+   "now": {
+    "crisp": 19,
+    "range": 119,
+    "shapes": 23
+   }
+  },
+  "valley": {
+   "was": {
+    "crisp": 28,
+    "range": 124,
+    "shapes": 42
+   },
+   "now": {
+    "crisp": 28,
+    "range": 124,
+    "shapes": 42
+   }
+  },
+  "seventeen": {
+   "was": {
+    "crisp": 42,
+    "range": 132,
+    "shapes": 32
+   },
+   "now": {
+    "crisp": 42,
+    "range": 132,
+    "shapes": 32
+   }
+  },
+  "bank": {
+   "was": {
+    "crisp": 49,
+    "range": 142,
+    "shapes": 33
+   },
+   "now": {
+    "crisp": 49,
+    "range": 142,
+    "shapes": 33
+   }
+  },
+  "river": {
+   "was": {
+    "crisp": 43,
+    "range": 163,
+    "shapes": 16
+   },
+   "now": {
+    "crisp": 43,
+    "range": 163,
+    "shapes": 16
+   }
+  }
+ },
+ "changed": {
+  "ball": 0,
+  "map": 0,
+  "coast": 0,
+  "country": 0,
+  "three": 0,
+  "mountains": 0,
+  "valley": 0,
+  "seventeen": 0,
+  "bank": 0,
+  "river": 0
+ },
+ "sameLand": [
+  null,
+  null
+ ]
+}

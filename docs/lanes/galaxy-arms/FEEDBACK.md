@@ -26,3 +26,23 @@ Ridden with both switches on and nothing planted, from the whole to 4,000 light-
 5. **A lit cloud is a ball:** from 5,000 light-years on, a round blue thing with a thin outline of its own egg (young 0, rolls 24 and 25). Never show the rim it is made in: let the folds decide where it ends, well inside it, and give each its own lean and length.
 6. **The far edge of the disc is a ruler's line** in places 3 to 5. Let the lanes and lit clouds there stand up and down over it.
 7. **Grown and old:** no place 3 at all. Grown: broad salmon mist along the horizon, that is the glow of old suns; it should be suns. Old: two small black pads and nothing else. An old one has less gas, so few dark clouds, but those long, before a wall of suns.
+
+## 25 December, 15:31Z: second part, all the way down to the sun (the aim's own ride: young 0, sun 140)
+- **This one is good:** from the coast to 800 light-years nearly your aim, in motion too. The rose cloud grows and closes round one; near clouds go by, far ones stand.
+- **Against the dear truth** (`count.cjs --truth 4`, the first third of the slow way): your clouds 1,229 flashes and 4,384 leaps, the truth 1,256 and 4,054. So what is counted is what truly goes by. **Flicker is no longer a task.** On the way, the most of it is between rolls 17 and 22 (some 600 a roll at 384 x 216): fast near clouds, no fault.
+- **Fault 2 above is on this ride as well:** rolls 14 to 15, disc to clouds, in one roll. It is the first thing to mend: it is the only moment where one sees that a drawer changes.
+- **New: a black gable.** From some 800 light-years on a near dark cloud shows the straight edge of the egg it is made in, a black roof across the lower half (rolls 31 to 34). As with the lit balls: the folds must end it, not its egg. Then nothing covers half the picture with even black either.
+- **New: the end goes out like a lamp.** Between 550 and 450 light-years the rose cloud loses most of its light in a third of a second (roll 32), and after it comes the old sky with its round glows (grown 1, roll 35). Let it take four or five rolls, and what is left should be the band and the suns all round, not black.
+- **The road:** where the sun one goes to stands high over the disc (grown 1, old 0) the last ten rolls look into an empty, evenly grey sky. That is no fault of the clouds, but there one needs the galaxy in the picture: it is what tells one where one is.
+- **The order I would take:** 2 (disc to clouds), 3 (the heart), the end, 5 and the gable (one mend: no egg's edge), 4 (coal), 1 (the page), 6, 7. After the first four this ride can be shown.
+
+## 25 December, 15:54Z: third part, on b2d087ae0 with the suns' 08cce3c2e joined
+**Most of the list is done,** in three quarters of an hour: the dark clouds are torn and run into each other, the black gable is gone, the end keeps its light down to 670 light-years, and the grown galaxy has become a place of its own (grown 0, rolls 15 to 19 and 26 to 30: a black shore before a red light. Keep that).
+In motion the disc no longer turns into another one: the dark clouds come up in it while it is still whole.
+**Tried for you, take it:** `HEART_HIGH = [0.3, 0.1]` in `posts-haze.ts` (your `heart: [1, ...]` as it is). At the coast the heart is then half as broad, not burnt out, and the brown over the arms beside it is gone. On `claude/galaxy-judge-1225`.
+**Left, worst first:**
+1. **The page:** `SUNS.in` and `armsAsked` are still asked by nobody, and `sunsReady(look)` wants asking while one is still outside (the suns' report says where).
+2. **Young 0, sun 174, a quick hand (12 pictures a roll):** at rolls 15 and 16 the galaxy is a violet, blurred plate without a cloud on it; they come a roll later. With the aim's sun they are there in time. Not looked into; perhaps what is asked for too late, perhaps the road.
+3. **One step of a tenth of a second** is left between disc and clouds, where brown tips over to violet: the same colours on both sides of it.
+4. **The rose cloud of the fourth and fifth place** is two small torn pieces now; in the aim it is one great one that grows and closes round one. The new tearing takes too much off the lit ones: give them back their size, and leave a lit body between the tears.
+5. **Lit clouds near by** (young 0, roll 25) are round still, though torn at the rim.

@@ -1,0 +1,9 @@
+// The bench for FIRE AND TIME: real worlds with life, their countries, their fires. Used by the checks beside it and Temp/check-fire-and-time.cjs.
+const { load, worldOf } = require('../terrain-readable/lib.cjs');
+function open(plants = []) { const L = load({ plants }); L.LIFE.GROWN.on = true; L.FIN.READ.on = true; const F = L.get('grown/fire.ts'), FL = L.get('grown/fire-land.ts'), FP = L.get('grown/fire-past.ts'); return { L, F, FL, FP }; }
+function worldFor(B, nth, kind = 'temperate') { const { w } = worldOf(B.L, kind, nth); const net = B.L.T.makeRivers(w); B.L.T.bakeRiversSome(net, Infinity); return { w, net, land: B.FL.grownLand(w, net, 400), skies: B.FL.grownSkies(w) }; }
+/** Countries with plenty to burn (`least` of their cells), looked for all over a world at a point in each block of the net; at most `many`. */
+function greens(B, W, many, least = 0.55) { const pts = B.L.T.fibonacci(700), out = []; for (let k = 0; k < 700 && out.length < many; k += 1) { const m = (k * 263) % 700, q = [pts[m * 3], pts[m * 3 + 1], pts[m * 3 + 2]]; if (Math.abs(q[1]) > 0.75 || B.L.T.sample(W.w, ...q, 0.02, false) < 0.01) continue; B.L.T.climateAt(W.w, ...q, 0.1); if (B.L.T.CLIMATE[1] < 0.2 || B.L.T.CLIMATE[0] < 2 || B.L.T.CLIMATE[0] > 40) continue; B.L.TL.faceOf(...q); const [f, a, b] = B.L.TL.FA; const c = B.F.countryOf(f, Math.min(63, Math.floor((a + 1) * 32)), Math.min(63, Math.floor((b + 1) * 32))); if (out.includes(c) || share(B, W, c) < least) continue; out.push(c); } return out; }
+/** The share of a country that can burn (read in full). */
+function share(B, W, c) { const p = W.land.page(c); let n = 0; for (let b = 0; b < 64; b += 1) if (!p.have[b]) p.read(b); for (let k = 0; k < 16384; k += 1) if (p.take[k] > 0) n += 1; return n / 16384; }
+module.exports = { open, worldFor, greens, share };

@@ -8,11 +8,11 @@
 @import "./features/beatbox/theme/beatbox.css";
 @import "./features/beatbox/theme/tailwind.css";
 
-/* The fallback theme is light (TIGERBREAD CRUMB since 2026-12-01, R1201-34: `FALLBACK_THEME` in app/lib/ui/themes.ts; its
+/* The fallback theme is dark (OBSERVATORY since 2026-12-25, Luke's own preferences: `FALLBACK_THEME` in app/lib/ui/themes.ts; its
    colours are the generated block in app/theme/tokens.css), so the browser's own parts - a select's popup, the caret - are
-   drawn light before the boot script runs; the script writes the chosen theme's scheme over this. */
+   drawn dark before the boot script runs; the script writes the chosen theme's scheme over this. */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 html {
@@ -4371,6 +4371,11 @@ section[data-tv-in-keys] > .media-tv-hints [data-tv-hint='leaves'] {
 .dock-lit[data-on='true'] {
   background-color: var(--color-accent-ink);
   box-shadow: 0 0 0 var(--border-width-line) var(--color-ink);
+}
+
+/* Its window folded away: the same bar broken into dots, so it reads apart from open and from shut without its colour. */
+.dock-lit[data-on='folded'] {
+  background-image: repeating-linear-gradient(90deg, var(--color-accent-ink) 0 calc(var(--border-width-line) * 4), transparent 0 calc(var(--border-width-line) * 8));
 }
 
 @media (prefers-reduced-motion: no-preference) {
