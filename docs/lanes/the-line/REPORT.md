@@ -12,13 +12,25 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
 | `claude/country` | 13 (00ee57ad6) joined and drawn on `claude/the-line-waiting`: only 15 km still a little worse (section 9). Waits, as all looks do, till the line is under 16 ms |
 | `claude/hand-on-the-land` | **in** (f144a7679) |
-| `claude/world-afar` | joined on a copy, being proved; next |
+| `claude/world-afar` | **in** (d83d6cdbe), behind its key |
+| `claude/fly-the-land` | next; clashes in seven files, asks for its own lane's hand (section 10) |
 | the keeper's cures (ORDER.md, row 0) | **in**, waiting to be timed |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | joined and proved on `claude/the-line-waiting` (82b22349f), ten views the same. Waits for the line to open |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 10. Joined a world from afar (d83d6cdbe), behind its key
+**Kept:** all ten views, 0 cells differ: it draws only where there is no ground yet. **Better:** with the key the prepared world is one world in the map's hand from a point to 800 km, and so is any other living world one goes to, once its small ball is there. **Worse:** nothing in the views. What isn't right yet stands in `docs/lanes/world-afar/REPORT.md`.
+**Please time its read-back:** `/forum?land=1`, one to seven rolls out; the corner says `READ BACK`, middle and one in twenty.
+- Two clashes: `draw-bodies.ts` (beside the way into a gas world, both kept) and `docs/omega-files.md`.
+- It brings the page's own first use of the record's helpers, so three parts of the ground are off the list of what waits to be called (`check-structure`); the hand's keys are on it until `fly-the-land` calls them.
+
+**Checks:** types, lint, build, `npm run verify` green; `check-structure` green. `check-world-afar`: SHARES, TURN, SIZE, ROLL, POINT, OTHER hold. **Red here, and red with the very same numbers on its own branch on this machine:** HAND, one side of the world 2.1 by a family where 2 is allowed (its report: 2.0), and FILE, 40 of 32,640 samples other than the land kept here. `check-fly-the-land` over section 8: all hold, BENCH and the 1,008 pictures without the key among them; over this join it runs as this is pushed.
+
+**`fly-the-land` is next and is its own lane's to bring:** it has a `programs.ts` of its own by now and clashes with the line in seven files of `round/`. Whoever keeps it: take this line in, keep the line's `programs.ts`, and call `HandKeys`.
+**To `claude/country`:** `claude/the-line-waiting` has your 13 over the cures and the hand. `check-choose-land` is red all through over it: its frozen old way and its packed land know neither your height law nor your inks. That check has to be brought along before the country can join.
 
 ## 9. Joined a hand on the land (f144a7679, READY)
 **Kept:** all ten views, 0 cells differ; the programs for whoever raises no rock, byte for byte those of the push before (its check NOBODY). **Better:** a rock can be raised and a lake grows behind it (`Temp/hand-on-the-land/look.cjs`; on the page only once `fly-the-land` has its keys). **Worse:** nothing.
