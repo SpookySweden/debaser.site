@@ -5,7 +5,7 @@ import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/b
 import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
 import { CYCLE_EPOCH } from '../../lib/backdrops/cyclical/cycle';
-import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
+import { LAND_HOUR, landAsked, isNumbers, numbersAsked } from '../../lib/backdrops/fly-the-land';
 import { handLine, handRoad, tellHandLine } from '../../lib/backdrops/land-hand';
 import { autoDots } from '../../lib/backdrops/cyclical/auto-near';
 import type { Values } from '../../lib/backdrops/knobs';
@@ -224,6 +224,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
+    const numbers = land !== null && numbersAsked(window.location.search);
     let line: HTMLElement | null = null;
     // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
     const opened = Date.now();
@@ -232,7 +233,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const hourly = land === null ? null : setInterval(tellHour, 1000);
     const landLine = (words: string) => {
       line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
-      if (line !== null) line.textContent = words;
+      if (line === null) return;
+      line.textContent = words;
+      line.hidden = !numbers && isNumbers(words);
     };
     const tell = (message: ToBackdropThread, transfer: Transferable[] = []) => thread?.postMessage(message, transfer);
     const stopHand = land === null ? null : handRoad((ask) => tell({ type: 'hand', ask }));

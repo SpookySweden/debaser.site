@@ -25,6 +25,8 @@ export const MOST = 32;
 export const LIMIT = { ms: 2, skins: 2 };
 /** Seconds a stroke that is taken back takes to go. */
 const SINKS = 1.2;
+/** A circle that all of these lie in. */
+function around(S: Iterable<Stroke>): Three { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of S) { b[0] = Math.min(b[0], s.x - s.r); b[1] = Math.min(b[1], s.y - s.r); b[2] = Math.max(b[2], s.x + s.r); b[3] = Math.max(b[3], s.y + s.r); } const x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; let r = 0; for (const s of S) r = Math.max(r, Math.hypot(s.x - x, s.y - y) + s.r); return [x, y, r]; }
 /** A rock that rises or sinks throws its shadow anew each time it has gone by so much of its height: to tell the sun's squares again costs more than all else, and in one picture after another it halved their number. */
 const THROWS = 0.12;
 /** Its parts, one a picture. */
@@ -141,7 +143,7 @@ export class Hand {
   /** Who works out the water in a thread of its own (`water-helper.ts`); null: the page does. */
   water: WaterThread | null = null;
   /** The strokes that truly stand, in their order. */
-  get standing(): readonly Stroke[] { return this.ghost === null ? this.strokes : this.strokes.slice(0, -1); }
+  get standing(): readonly Stroke[] { return this.ghost === null ? this.strokes : this.strokes.slice(0, this.count); }
   /** The coarsest level a stroke is told in: lower once there is rock. */
   floor = COARSEST;
   /** Who helps (`helperOf`, in a thread of its own); null: the page keeps all by itself. What it has made comes back through `got`. */
@@ -194,12 +196,12 @@ export class Hand {
     return null;
   }
   /**
-   * TAKEN BACK: a stroke goes, and it never was. Nothing that is kept can be told to forget one, so: once all is kept, it is put last in the list, as a GHOST, and what it touches is made anew without it, out of the land as nobody touched it and all other
-   * strokes, so many pieces a picture. Those lack it now, so the card adds it to them as it adds any fresh stroke, and one sees nothing of it. When all are made it sinks on the card, in `SINKS` seconds, and is struck from the list.
+   * TAKEN BACK: a stroke goes, and it never was. Nothing that is kept can be told to forget one, so: once all is kept, it is put last in the list, as a GHOST (all that wait to go together, as many as the card can be told at once), and what they touch is made anew without them, out of the land as nobody touched it and all other
+   * strokes, so many pieces a picture. Those lack them now, so the card adds them as it adds any fresh stroke, and one sees nothing of it. When all are made they sink on the card, in `SINKS` seconds, and are struck from the list.
    */
   private readonly going: Stroke[] = [];
   private readonly later: Stroke[] = [];
-  private ghost: { s: Stroke; pieces: (string | Node | number)[]; left: number } | null = null;
+  private ghost: { S: Set<Stroke>; pieces: (string | Node | number)[]; left: number } | null = null;
   /** How much of the ghost still stands. */
   private ghostUp = 1;
   private ghostThrew = 1;
@@ -210,23 +212,25 @@ export class Hand {
   get rests(): boolean { return this.ghost === null && this.going.length === 0; }
   /** The last stroke that still stands. */
   newest(): Stroke | null { const L = [...this.strokes.slice(0, this.count), ...this.later]; for (let k = L.length - 1; k >= 0; k -= 1) if (!this.going.includes(L[k])) return L[k]; return null; }
-  takeBack(s: Stroke): boolean { if (!this.strokes.includes(s) || this.going.includes(s) || this.ghost?.s === s) return false; this.going.push(s); this.fresh = true; return true; }
-  /** How many strokes truly count: the ghost, always the last, doesn't. */
-  private get count(): number { return this.strokes.length - (this.ghost === null ? 0 : 1); }
+  takeBack(s: Stroke): boolean { const l = this.later.indexOf(s); if (l >= 0) { this.later.splice(l, 1); return true; } /* (it had never come) */ if (!this.strokes.includes(s) || this.going.includes(s) || this.ghost?.S.has(s) === true) return false; this.going.push(s); this.fresh = true; return true; }
+  /** How many strokes still stand and aren't asked to go. */
+  get stays(): number { return this.count + this.later.length - this.going.length; }
+  /** How many strokes truly count: the ghosts, always the last, don't. */
+  private get count(): number { return this.strokes.length - (this.ghost?.S.size ?? 0); }
   private netted(s: Stroke, n: number): void { for (let b = Math.floor((s.y - s.r) / NET); b <= Math.floor((s.y + s.r) / NET); b += 1) for (let a = Math.floor((s.x - s.r) / NET); a <= Math.floor((s.x + s.r) / NET); a += 1) { const k = a * 1048576 + b, had = this.net.get(k); if (had === undefined) this.net.set(k, [n]); else had.push(n); } }
   private haunt(d: Drawer, raw: Get, sun: Three, dt: number): void {
     const { strokes } = this;
     if (this.ghost === null) {
-      if (this.going.length === 0 || this.queue.length > 0 || this.scan < strokes.length || this.first < strokes.length) return; const s = this.going.shift() as Stroke, k = strokes.indexOf(s), n = strokes.length - 1; if (k < 0) return;
-      strokes.splice(k, 1); strokes.push(s); this.dug.clear(); this.net.clear(); strokes.forEach((o, i) => { if (i < n) this.netted(o, i); }); this.arrived.clear(); this.asked.clear(); this.sent = 0; this.anew = true; const lit = this.shaded(s, sun), pieces: (string | Node | number)[] = [], had = new Set<string>();
+      if (this.going.length === 0 || this.queue.length > 0 || this.scan < strokes.length || this.first < strokes.length) return; const S = new Set(this.going.splice(0, MOST)), n = strokes.length - S.size, all = strokes.length, stay = strokes.filter((o) => !S.has(o));
+      strokes.splice(0, all, ...stay, ...S); this.dug.clear(); this.net.clear(); strokes.forEach((o, i) => { if (i < n) this.netted(o, i); }); this.arrived.clear(); this.asked.clear(); this.sent = 0; this.anew = true; const lits = [...S].map((s) => [s, this.shaded(s, sun), floorOf(s)] as const), pieces: (string | Node | number)[] = [], had = new Set<string>();
       // (Coarse ones are made first, for a finer skin reads the slopes and heights of those above it: so they lie at the list's end.)
-      const walk = (m: Node): void => { if (m.l >= floorOf(s)) { if (m.slot >= 0 && this.touches(m.l, m.f, m.si, m.sj, s, 8)) { pieces.push(m); this.tookNode.set(m, n + 1); } if (!had.has(m.square) && d.has(m.square) && this.touches(m.l, m.f, m.si, m.sj, lit, 8)) { had.add(m.square); pieces.push(m.square); this.tookSkin.set(m.square, n + 1); } } if (m.kids !== null) for (const c of m.kids) walk(c); }; for (const m of d.roots) walk(m);
-      const level = (p: string | Node | number): number => (typeof p === 'number' ? 99 : typeof p === 'string' ? Number(p.split('/')[0]) : p.l + 0.5); pieces.sort((a, b) => level(b) - level(a)); this.call?.touched(s.x, s.y, s.r, (t) => { this.tookTile[t] = n + 1; pieces.unshift(t); });
-      this.ghost = { s, pieces, left: 1 }; this.ghostUp = this.ghostThrew = 1; this.scan = this.first = this.before = n; if (!strokes.some((o, i) => i < n && o.rock === true)) this.floor = COARSEST; return;
+      const walk = (m: Node): void => { if (m.slot >= 0 && lits.some(([s, , l]) => m.l >= l && this.touches(m.l, m.f, m.si, m.sj, s, 8))) { pieces.push(m); this.tookNode.set(m, all); } if (!had.has(m.square) && d.has(m.square) && lits.some(([, lit, l]) => m.l >= l && this.touches(m.l, m.f, m.si, m.sj, lit, 8))) { had.add(m.square); pieces.push(m.square); this.tookSkin.set(m.square, all); } if (m.kids !== null) for (const c of m.kids) walk(c); }; for (const m of d.roots) walk(m);
+      const level = (p: string | Node | number): number => (typeof p === 'number' ? 99 : typeof p === 'string' ? Number(p.split('/')[0]) : p.l + 0.5); pieces.sort((a, b) => level(b) - level(a)); const tiles = new Set<number>(); for (const s of S) this.call?.touched(s.x, s.y, s.r, (t) => { if (tiles.has(t)) return; tiles.add(t); this.tookTile[t] = all; pieces.unshift(t); });
+      this.ghost = { S, pieces, left: 1 }; this.ghostUp = this.ghostThrew = 1; this.scan = this.first = this.before = n; if (!strokes.some((o, i) => i < n && o.rock === true)) this.floor = COARSEST; return;
     }
     const g = this.ghost, n = this.count; if (g.pieces.length > 0) { const t0 = this.now(); for (let did = 0; g.pieces.length > 0 && (did === 0 || this.now() - t0 < this.limit.ms * 2); did += 1) { if (!this.unmake(g.pieces[g.pieces.length - 1], d, raw)) break; g.pieces.pop(); } this.fresh = true; return; }
-    g.left -= dt / SINKS; const u = Math.max(0, g.left); this.ghostUp = u * u * (3 - 2 * u); if (this.ghostThrew - this.ghostUp >= THROWS || g.left <= 0) { this.ghostThrew = this.ghostUp; this.throws(g.s.x, g.s.y, g.s.r); } this.fresh = true; this.lakes?.ebbs(g.s, this.ghostUp); if (g.left > 0) return;
-    strokes.pop(); if (g.s.rock === true) this.moved.push([g.s.x, g.s.y, g.s.r, 'rock']); this.ghost = null; this.ghostUp = 1; this.sunk = n; for (const [k, v] of this.tookSkin) if (v > n) this.tookSkin.set(k, n); for (let t = 0; t < this.tookTile.length; t += 1) if (this.tookTile[t] > n) this.tookTile[t] = n; const clamp = (m: Node): void => { if ((this.tookNode.get(m) ?? 0) > n) this.tookNode.set(m, n); m.kids?.forEach(clamp); }; d.roots.forEach(clamp); this.lakes?.went(); for (const s of this.later.splice(0)) this.dig(s);
+    g.left -= dt / SINKS; const u = Math.max(0, g.left); this.ghostUp = u * u * (3 - 2 * u); if (this.ghostThrew - this.ghostUp >= THROWS || g.left <= 0) { this.ghostThrew = this.ghostUp; this.throws(...around(g.S)); } this.fresh = true; for (const s of g.S) this.lakes?.ebbs(s, this.ghostUp); if (g.left > 0) return;
+    strokes.length = n; for (const s of g.S) if (s.rock === true) this.moved.push([s.x, s.y, s.r, 'rock']); this.ghost = null; this.ghostUp = 1; this.sunk = n; for (const [k, v] of this.tookSkin) if (v > n) this.tookSkin.set(k, n); for (let t = 0; t < this.tookTile.length; t += 1) if (this.tookTile[t] > n) this.tookTile[t] = n; const clamp = (m: Node): void => { if ((this.tookNode.get(m) ?? 0) > n) this.tookNode.set(m, n); m.kids?.forEach(clamp); }; d.roots.forEach(clamp); this.lakes?.went(); for (const s of this.later.splice(0)) this.dig(s);
   }
   /** One piece made as if the ghost had never been; false: its land isn't here yet. */
   private unmake(key: string | Node | number, d: Drawer, raw: Get): boolean {
@@ -298,7 +302,7 @@ export class Hand {
 
   /** The strokes the card must know, from an eye (metres in the frame) or, for things, from the frame's own nought. */
   private told4(eye: Three | null): Float32Array {
-    const { rows, strokes, first } = this, n = this.many; for (let k = 0; k < n; k += 1) { const s = strokes[first + k], w = eye === null ? 1 : this.wider; rows[k * 4] = s.x * w - (eye === null ? 0 : eye[0]); rows[k * 4 + 1] = s.y * w - (eye === null ? 0 : eye[1]); rows[k * 4 + 2] = s.r; rows[k * 4 + 3] = s.rock === true ? 0 : s === this.ghost?.s ? s.deep * this.ghostUp : s.deep; }
+    const { rows, strokes, first } = this, n = this.many; for (let k = 0; k < n; k += 1) { const s = strokes[first + k], w = eye === null ? 1 : this.wider; rows[k * 4] = s.x * w - (eye === null ? 0 : eye[0]); rows[k * 4 + 1] = s.y * w - (eye === null ? 0 : eye[1]); rows[k * 4 + 2] = s.r; rows[k * 4 + 3] = s.rock === true ? 0 : this.ghost?.S.has(s) === true ? s.deep * this.ghostUp : s.deep; }
     return rows;
   }
   get many(): number { return Math.min(MOST, this.strokes.length - this.first); }
@@ -308,9 +312,9 @@ export class Hand {
   }
   /** The second program is told the rocks beside them, at the same numbers: where (from the eye), half how wide, how high; and their own numbers. */
   tellRocks(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, eye: Three): void {
-    const { strokes, first } = this, n = this.many, R = new Float32Array(MOST * 4), I = new Int32Array(MOST), ex = dot(eye, this.F[0]), ey = dot(eye, this.F[1]); for (let k = 0; k < n; k += 1) { const s = strokes[first + k]; if (s.rock !== true) continue; R[k * 4] = s.x * this.wider - ex; R[k * 4 + 1] = s.y * this.wider - ey; R[k * 4 + 2] = s.r; R[k * 4 + 3] = -s.deep * (s === this.ghost?.s ? this.ghostUp : 1); I[k] = seedOf(s.x, s.y); }
+    const { strokes, first } = this, n = this.many, R = new Float32Array(MOST * 4), I = new Int32Array(MOST), ex = dot(eye, this.F[0]), ey = dot(eye, this.F[1]); for (let k = 0; k < n; k += 1) { const s = strokes[first + k]; if (s.rock !== true) continue; R[k * 4] = s.x * this.wider - ex; R[k * 4 + 1] = s.y * this.wider - ey; R[k * 4 + 2] = s.r; R[k * 4 + 3] = -s.deep * (this.ghost?.S.has(s) === true ? this.ghostUp : 1); I[k] = seedOf(s.x, s.y); }
     const v = this.live; if (at.uLive) gl.uniform4f(at.uLive, v === null ? 0 : v.x * this.wider - ex, v === null ? 0 : v.y * this.wider - ey, v === null ? 1 : v.r, v === null ? 0 : this.up); if (at.uLiveSeed) gl.uniform1i(at.uLiveSeed, v === null ? 0 : seedOf(v.x, v.y));
-    gl.uniform4fv(at.uRock, R); gl.uniform1iv(at.uSeed, I); if (at.uStands) { const S = strokes.filter((s) => s.rock === true && s !== this.ghost?.s).slice(-STANDING), A = new Float32Array(STANDING * 4), N = new Int32Array(STANDING); S.forEach((s, k) => { A.set([s.x * this.wider - ex, s.y * this.wider - ey, s.r, -s.deep], k * 4); N[k] = seedOf(s.x, s.y); }); gl.uniform4fv(at.uStands, A); gl.uniform1iv(at.uStandsN, N); gl.uniform1i(at.uStanding, S.length); }
+    gl.uniform4fv(at.uRock, R); gl.uniform1iv(at.uSeed, I); if (at.uStands) { const S = strokes.filter((s) => s.rock === true && this.ghost?.S.has(s) !== true).slice(-STANDING), A = new Float32Array(STANDING * 4), N = new Int32Array(STANDING); S.forEach((s, k) => { A.set([s.x * this.wider - ex, s.y * this.wider - ey, s.r, -s.deep], k * 4); N[k] = seedOf(s.x, s.y); }); gl.uniform4fv(at.uStands, A); gl.uniform1iv(at.uStandsN, N); gl.uniform1i(at.uStanding, S.length); }
   }
   /** The same hand with these strokes alone: for whoever asks how the land would be with them. */
   with(strokes: readonly Stroke[]): Hand { const H = new Hand(this.at, this.high); for (const s of strokes) H.dig(s); return H; }
