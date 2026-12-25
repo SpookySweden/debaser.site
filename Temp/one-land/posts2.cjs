@@ -4,10 +4,10 @@ const POSTS = {
   ball: { up: 1.75 * R, pitch: -89.9, off: 22, v: { way: 'print', steeper: 1.5, broad: 3.5, riverLeast: 34, shelf: 420, tidy: 16, clouds: { base: 9000, thick: 14000, cover: 0.34, heap: 700000, system: 3600000, wide: 1.4 } } },
   map: { up: 1000000, pitch: -50, back: 1, v: { way: 'map', steeper: 1.25, broad: 2.6, riverLeast: 26, lines: 700, shelf: 320, tidy: 16, shadows: true } },
   air: { up: 110000, pitch: -13, back: 1, v: { way: 'map', steeper: 1.1, broad: 2.6, riverLeast: 26, lines: 700, lineRoom: 6, shelf: 260, tidy: 14, shadows: true, rim: 34000, veil: 0.07, clouds: { base: 8000, thick: 9000, cover: 0.25, rough: 0.6, heap: 46000, system: 520000, wide: 1.3 } } },
-  country: { up: 9000, pitch: -17, back: 1, peak: true, v: { way: 'land', sheet: 24, riverLeast: 30, tidy: 14, beds: 60, facet: 8, law: { finest: 40, reach: 260000, dust: 0.004, step: 0.24, clear: 0.07 } } },
-  weather: { up: 3300, pitch: -17, back: 1, between: true, v: { way: 'land', crowns: 3, riverLeast: 30, tidy: 10, beds: 40, law: { finest: 16, reach: 160000, dust: 0.01, step: 0.2, clear: 0.12 }, clouds: { over: 2000, thick: 2600, cover: 0.44, heap: 4200, system: 60000, wide: 0.5, rough: 0.6 } } },
-  mountains: { up: 900, pitch: -7, back: 1, v: { way: 'land', crowns: 5, riverLeast: 30, beds: 26, law: { finest: 10, reach: 120000, dust: 0.045, step: 0.18, clear: 0.35 } } },
-  valley: { up: 230, pitch: -9, back: 1, v: { way: 'land', crowns: 7, riverLeast: 30, beds: 14, law: { finest: 5, reach: 90000, dust: 0.09, step: 0.16 } } },
+  country: { up: 9000, pitch: -17, back: 1, peak: true, v: { way: 'land', sheet: 24, riverLeast: 30, tidy: 14, beds: 60, facet: 8, law: { finest: 40, reach: 260000, dust: 0.012, step: 0.24 } } },
+  weather: { up: 3300, pitch: -17, back: 1, between: true, v: { way: 'land', crowns: 3, riverLeast: 30, tidy: 10, beds: 40, law: { finest: 16, reach: 160000, dust: 0.02, step: 0.2 }, clouds: { over: 2000, thick: 2600, cover: 0.44, heap: 4200, system: 60000, wide: 0.5, rough: 0.6 } } },
+  mountains: { up: 900, pitch: -7, back: 1, v: { way: 'land', crowns: 5, riverLeast: 30, beds: 26, law: { finest: 10, reach: 120000, dust: 0.045, step: 0.18 } } },
+  valley: { up: 230, pitch: -9, back: 1, v: { way: 'land', crowns: 7, riverLeast: 30, beds: 14, law: { finest: 5, reach: 90000, dust: 0.07, step: 0.16, lid: 0.12, lidAt: 260 } } },
   crowns: { up: 26, pitch: -4, back: 0, v: { way: 'land', crowns: 7, riverLeast: 40, beds: 9, law: { finest: 3, reach: 60000, dust: 0.09, step: 0.14 } } },
 };
 /** `q`: { at, height, yaw } (yaw from east by north). `off`: degrees the eye goes round the ball toward the day. */
