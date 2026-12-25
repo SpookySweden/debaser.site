@@ -84,7 +84,7 @@ const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 
 /** The steps of light it is drawn in (of 255): few, so it is dots between two inks, as every glow here is. */
 const STEP = 11;
 /** The sheet laid on every cell that is still empty, and through what is thin and dark (never on a world: `kept`). */
-export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: (x: number, y: number) => boolean, hidden: ((at: number) => boolean) | null = null): void {
+export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: (x: number, y: number) => boolean): void {
   if (!sheet.any || share <= 0) return;
   const across = sheet.across, r = sheet.r, g = sheet.g, b = sheet.b;
   const wide = Math.ceil(w / 4);
@@ -110,7 +110,7 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
           const level = left + slope * ((x & 3) + 0.5);
           const whole = level | 0;
           const on = level - whole > BAYER[line4 + (x & 3)] ? whole + 1 : whole;
-          if (on === 0 || (hidden !== null && hidden(row + x))) continue;
+          if (on === 0) continue;
           if (was === 0) {
             if (on !== last) {
               last = on;
@@ -334,7 +334,7 @@ export function skiesOf(band: Band): (readonly [Sky, number])[] {
   return [...(band.now === null ? [] : [[band.now, 1 - over] as const]), ...(over > 0 && band.wait !== null ? [[band.wait, over] as const] : [])];
 }
 /** The band added to the sheet; `old` and `young`: the inks of its cool suns and its hot ones; `heart`: of its crowded middle. */
-export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: number, h: number, share: number, old: number, young: number, heart: number): void {
+export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: number, h: number, share: number, old: number, young: number, heart: number, hidden: ((at: number) => boolean) | null): void {
   if (share <= 0 || sky.eye <= 0) return;
   sheet.any = true;
   let sum = 0, sum2 = 0;
@@ -358,7 +358,8 @@ export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: 
       sum += light;
       sum2 += light * light;
       const seen = light * by;
-      if (seen < 0.12) continue;
+      // (Behind a cloud's dust: asked at the corner of each tile, for what is under the band's points is soft.)
+      if (seen < 0.12 || (hidden !== null && hidden(Math.min(h - 1, ty * tile) * w + Math.min(w - 1, tx * tile)))) continue;
       const hot = (tableYoung[at] * (1 - du) + tableYoung[at + 1] * du) * (1 - dv) + (tableYoung[at + SIDE] * (1 - du) + tableYoung[at + SIDE + 1] * du) * dv;
       // (And where they are so many that no eye tells them apart, in the galaxy's heart, it is one light, and grows with how many: never elsewhere.)
       const crowd = light / sky.eye - 1.1;
@@ -450,8 +451,9 @@ function softened(dust: Dust): void {
 /** How high it lies, as a share of how far out; how strongly its grains throw light on forward. */
 const HIGH = 0.036;
 const ON = 0.62;
-/** So many places on a stretch of a line of sight: from outside; and from inside, where it runs long through the lanes' sharp edges (by few, they came out as a row of scallops) but only every eighth cell is asked. */
-const ROUNDS = { out: 9, within: 26 };
+/** So many places on a stretch of a line of sight: from outside; and near and inside, where it runs long through lane after lane and each place stands for a good way: there the softer tables are read (by the sharp one the lanes' edges came out as rows of scallops and beads). */
+const ROUNDS = { out: 8, within: 12 };
+const INSIDE_SOFT = 4;
 /** So many heights over its plane the sheet is done. */
 const DEEP = 2.6;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
@@ -476,7 +478,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   const { tile, across, down, r: red, g: green, b: blue } = sheet;
   // (Of its tables the one as soft as a tile is wide there.)
   const wide = away > far ? ((away * tile) / camera.focal) * (RUNGS / far) : 0;
-  const level = Math.min(SOFTER, Math.max(0, Math.round(Math.log2(Math.max(1, wide)))));
+  const level = away > far * FINE ? Math.min(SOFTER, Math.max(0, Math.round(Math.log2(Math.max(1, wide))))) : INSIDE_SOFT;
   const thin = level === 0 ? dust.thin : dust.soft[level - 1];
   const places = sheet === fine ? ROUNDS.out : ROUNDS.within;
   sheet.any = true;
@@ -547,12 +549,16 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
         if (qa > 0) {
           // (It goes through steeply: where, by the middle plane; and there by the plane the dust has at that place, closely.)
           const mid = Math.max(begin, Math.min(end, (one + two) / 2));
-          const m = Math.min(RUNGS, (Math.hypot(dx * mid - sx, dy * mid - sy, dz * mid - sz) * rungs) | 0) * 3;
-          const [lx, ly, lz] = [plane[m], plane[m + 1], plane[m + 2]];
+          const m = Math.min(RUNGS, (Math.sqrt(mid * mid - 2 * mid * near + away2) * rungs) | 0) * 3;
+          const lx = plane[m], ly = plane[m + 1], lz = plane[m + 2];
           const tilt2 = dx * lx + dy * ly + dz * lz, high2 = -(sx * lx + sy * ly + sz * lz);
           const a2 = tilt2 * tilt2 - own2, b3 = high2 * tilt2 + own2 * near, c2 = high2 * high2 - own2 * away2;
           const under = b3 * b3 - a2 * c2;
-          if (a2 > 0 && under > 0) [one, two] = [(-b3 - Math.sqrt(under)) / a2, (-b3 + Math.sqrt(under)) / a2];
+          if (a2 > 0 && under > 0) {
+            const half = Math.sqrt(under);
+            one = (-b3 - half) / a2;
+            two = (-b3 + half) / a2;
+          }
         }
         if (qa > 0) light = along(dx, dy, dz, near, b, Math.max(begin, one), Math.min(end, two));
         // (One of the two is on the line's other half, behind the sun's side of it: then there is one stretch only.)

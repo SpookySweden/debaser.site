@@ -103,11 +103,7 @@ export function drawLast(f: DrawBodies): void {
       const warm = mix(gold, sunColour(0.2, 0.2), 0.3);
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
         // (Behind the clouds before it: their dust hides it, as it hides any light.)
-        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), warm, mix(sunColour(0.95, 0.7), white, 0.25), gold);
-        spreadFaint(coarse, sheet);
-        layFaint(pixels, w, h, sheet, airy, isKept, dustStands(w, h));
-        faintSheet(sheet, w, h);
-        faintSheet(coarse, w, h, 8);
+        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), warm, mix(sunColour(0.95, 0.7), white, 0.25), gold, dustStands(w, h));
       }
       const k = f.visiting;
       if (NEAR_WAYS.dust && k >= 0 && k === f.rulerSun && state.visit?.heart === undefined) {
