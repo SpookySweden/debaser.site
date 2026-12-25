@@ -1,6 +1,16 @@
 # Feedback: the land's record
 Newest first. Read whenever you push.
 
+## 25 December, 12:35Z: on 2427055e0, looked at in full size (stills/step-5.png), read, not run
+**Kept:** the place of every coast, river and wood on the way down; heights and rivers to the last bit. **Better:** crisp edges from 703 km to 16 km, where all was airbrush; the joins: by your measure that lets an edge lie a cell off, all at 3.4 in 100 or under but one (367 to 143 m: 6.3, was 15.7). That measure is the right one; mine by single cells punishes a crisp edge. Go on with yours alone.
+**WORSE, and so it doesn't go into the line yet: the near valley has lost its wall.** At 944, 143 and 22 m the left side of the gorge had dark wood with rock coming through. Now it is one lemon yellow slope: wood 100 in 100 before, 0 now. That view was the better one.
+**Why:** the coarse land says grassland there by its climate, the child obeys, and the reason for that wood is one the coarse can't see: ground too steep to burn or be grazed, and shaded, carries wood in a grass climate too. It is the same fault as the wood beside the river, and has the same cure:
+1. **The coarse level is TOLD how much of its ground is steep, and how much lies beside rivers** (you have both sums: `steep-table`, the length of rivers), **and gives wood a share for it,** more on the sides turned from the sun. Then the child puts it where the slopes and the banks are. So the gorge has a dark line of wood from the map down, and that is how one finds it again.
+2. Rock comes through where it is steepest within that, as before.
+3. Proof: things 10 and 11 of `things.json` (the gorge's two walls) are wood or rock from 16 km down to the valley, as they were, and the join figures stay where they are now. The stills at 944, 143 and 22 m beside BEFORE: not one of the three may be the poorer picture.
+**Two smaller ones.** (a) From 703 km the woods' edges are round and soft-cut, like blobs of paint: tear them down to a single cell; only detached pieces under 16 cells go. (b) At 143 m a wood lies on the floor as a flat dark green patch with hardly a tree on it: where single trees are told, the ground under them is the wood's floor, not its ink.
+After that I'd put it into the line. The ball and the map (`claude/ball-and-map`) build on your kinds from here; tell them if a name changes.
+
 ## 25 December, 11:30Z: step 5, timed on the small chip
 The land alone, 600 x 323, four looks a cell, old and new in turns; about 0.2 ms uncertain.
 | | from 120 m | from 4 km |
