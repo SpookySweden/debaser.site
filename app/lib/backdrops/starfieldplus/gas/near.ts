@@ -368,28 +368,29 @@ function heapOf(): Uint8Array {
 }
 /** How far a head's skin stands out over its round at each place of the square: its own swellings, and the stirred air. One number a place, kept for the air it was made of. */
 let relief = new Float32Array(0), reliefOf: Uint8Array | null = null;
+/**
+ * The same `FINER` times as fine, evenly between the places, column after column (a head's cells are asked downward), in steps of 1/`DEEPLY`: for a head so wide (`LARGE` cells and over) that a
+ * place of the square is more than a cell. Read place by place its edge was blocks, upright and level runs of some 14 cells.
+ */
+const LARGE = 46, FINER = 4, SIDE = HEAP * FINER, DEEPLY = 40000;
+let smooth = new Int16Array(0);
 function reliefFor(tile: Uint8Array): Float32Array {
   if (reliefOf === tile) return relief;
   const heaped = heapOf();
   relief = Float32Array.from({ length: HEAP * HEAP }, (_, q) => (tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034);
+  smooth = new Int16Array(SIDE * SIDE);
+  for (let x = 0; x < SIDE; x += 1) {
+    // (In the middle of each finer place.)
+    const fx = (x + 0.5) / FINER, a = Math.floor(fx) & 255, b = (a + 1) & 255, u = fx - Math.floor(fx);
+    for (let y = 0; y < SIDE; y += 1) {
+      const fy = (y + 0.5) / FINER, c = (Math.floor(fy) & 255) << 8, d = (c + 256) & 0xff00, v = fy - Math.floor(fy), up = relief[c | a] + (relief[c | b] - relief[c | a]) * u, down = relief[d | a] + (relief[d | b] - relief[d | a]) * u;
+      smooth[x * SIDE + y] = Math.round((up + (down - up) * v) * DEEPLY);
+    }
+  }
   reliefOf = tile;
   return relief;
 }
-/**
- * The same between the places, evenly, for a head so wide (`LARGE` cells and over) that one place of the square is more than a cell: read place by place its edge was blocks, upright and level
- * runs of some 14 cells. `close` (0 to 1): how much of the finer swellings its light shows (`column`) stands out at its edge too.
- */
-const LARGE = 46;
-function evenly(skin: Float32Array, x: number, y: number, close: number): number {
-  const a = between(skin, x, y);
-  return close <= 0 ? a : a + (between(skin, x * 4.7 - y * 1.3, y * 4.7 + x * 1.3) - a) * close * 0.16;
-}
-function between(skin: Float32Array, x: number, y: number): number {
-  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, r0 = (y0 & 255) << 8, r1 = ((y0 + 1) & 255) << 8, a = x0 & 255, b = (x0 + 1) & 255;
-  const up = skin[r0 | a] + (skin[r0 | b] - skin[r0 | a]) * fx, down = skin[r1 | a] + (skin[r1 | b] - skin[r1 | a]) * fx;
-  return up + (down - up) * (y - y0);
-}
-const closeAt = (cells: number): number => clamp01((cells - 45) / 90);
+const smoothly = (x: number, y: number): number => smooth[(((x * FINER) | 0) & (SIDE - 1)) * SIDE + (((y * FINER) | 0) & (SIDE - 1))] / DEEPLY;
 /**
  * From how deep in its ball outward (`e`) a head's skin is the one it has there all the way out along the same line from its middle: so what stands out hangs together with the head. Read cell by
  * cell, a swelling beyond a crease stood over the crown by itself: loose white specks. (Deeper than this it hides enough by its ball alone to be drawn.)
@@ -441,10 +442,10 @@ function underfoot(p: number, a: number, u: number, z: number, seed: number, ski
     const m1 = (a * z - Math.sqrt(root)) / A0, m2 = (a * z + Math.sqrt(root)) / A0;
     if (A0 > 0) { if (a < 0) return; lowest = m1; highest = m2; } else if (C0 > 0) { if (z < 0) highest = Math.min(m1, m2); else lowest = Math.max(m1, m2); }
   }
-  const cells = (focal * r) / Math.max(0.1, pFar[p]), whole = 1.2 / softOf(cells), glow = glowOf(cells), torn = tornAt(pFar[p]), large = cells > LARGE, close = closeAt(cells), xu = u * 46 + 512 + (seed & 255), yv = 512 + (seed >> 8);
+  const cells = (focal * r) / Math.max(0.1, pFar[p]), whole = 1.2 / softOf(cells), glow = glowOf(cells), torn = tornAt(pFar[p]), large = cells > LARGE, xu = u * 46 + 512 + (seed & 255), yv = 512 + (seed >> 8);
   const top = Math.max(rowA, Math.ceil((UP - highest) * focal - 0.5)), end = Math.min(rowB, Math.ceil((UP - lowest) * focal - 0.5)), nearest = a - Math.sqrt(wide);
   for (let row = top; row < end; row += 1) {
-    if (nearest >= near[row] && (shut[row] === 1 || (nearest >= back[row] && much2[row] >= 1))) continue;
+    if (nearest >= near[row] && (shut[row] === 1 || (nearest >= back[row] && (much[row] >= 1 || much2[row] >= 1)))) continue;
     const fray = FRAY[((row * 7 + col * 3) & 7) * 8 + ((col * 5 + row) & 7)];
     if (fray >= truly) continue;
     const slope = (UP * focal - row - 0.5) / focal, A = 1 + slope * slope * flat, half = (a + slope * z * flat) / A, deepest = half * half - (a * a + across + z * z * flat - r * r * (1 + MOST_ROUGH)) / A;
@@ -452,7 +453,7 @@ function underfoot(p: number, a: number, u: number, z: number, seed: number, ski
     if (deepest <= 0) continue;
     const at = half - Math.sqrt(deepest) * 0.8;
     let v = (slope * at - z) * per;
-    const rough = (large ? evenly(skin, xu, v * 46 + yv, close) : skin[((((v * 46 + yv) | 0) & 255) << 8) | (tu & 255)]) * torn, meets = deepest + (r * r * (rough - MOST_ROUGH)) / A;
+    const rough = (large ? smoothly(xu, v * 46 + yv) : skin[((((v * 46 + yv) | 0) & 255) << 8) | (tu & 255)]) * torn, meets = deepest + (r * r * (rough - MOST_ROUGH)) / A;
     if (meets <= 0) continue;
     const deep = half - Math.sqrt(meets);
     if (deep <= 0.02) continue;
@@ -487,7 +488,7 @@ export function column(at: number): void {
     if (r0 < top) r0 = top;
     if (r1 > tall) r1 = tall;
     const per = 1 / (k * r * thin), mid = (UP * focal - z * k - 0.5);
-    const wide = k * r, whole = 1.2 / softOf(wide), glow = glowOf(wide), torn = tornAt(far), large = wide > LARGE, close = closeAt(wide), xs = 512 + (seed & 255), ys = 512 + (seed >> 8);
+    const wide = k * r, whole = 1.2 / softOf(wide), glow = glowOf(wide), torn = tornAt(far), large = wide > LARGE, xs = 512 + (seed & 255), ys = 512 + (seed >> 8);
     const tu = ((u * 46 + 512) | 0) + (seed & 255);
     // (What stands wholly behind another needn't be asked after.)
     const front = far - r * 1.2;
@@ -506,13 +507,13 @@ export function column(at: number): void {
     }
     for (let row = r0; row < r1; row += 1) {
       const hidden = front >= near[row];
-      if (hidden && (shut[row] === 1 || (front >= back[row] && much2[row] >= 1))) continue;
+      if (hidden && (shut[row] === 1 || (front >= back[row] && (much[row] >= 1 || much2[row] >= 1)))) continue;
       const v = (mid - row) * per, e = 1 - u * u - v * v;
       // (Behind what hides it, it only keeps the light from coming through there: its ball will do.)
       if (hidden && much[row] >= 1) { if (e > 0) { const deep = far - Math.sqrt(e) * r * 0.9; if (deep < back[row]) { back[row] = deep; much2[row] = e * whole; } } continue; }
       // (Its edge isn't a circle: its swellings stand out there too, and the stirred air frays it. But it hangs together: no hole goes through its ball, and none of it stands far off that; scraps hung over the towers.)
       const out = e < RIM ? Math.sqrt((1 - RIM) / (1 - e)) * 46 : 46, x = u * out + xs, y = v * out + ys;
-      const skin = (e < 0 ? e * 3 : e) + (large ? evenly(skins, x, y, close) : skins[((y | 0) & 255) << 8 | ((x | 0) & 255)]) * torn, d = skin < e * 0.4 ? e * 0.4 : skin;
+      const skin = (e < 0 ? e * 3 : e) + (large ? smoothly(x, y) : skins[((y | 0) & 255) << 8 | ((x | 0) & 255)]) * torn, d = skin < e * 0.4 ? e * 0.4 : skin;
       if (d <= 0) continue;
       // (Mostly it is the first thing met there.)
       if (truly <= 0 && much[row] === 0) { const m = d * whole; inAll[row] = m >= 1 ? 1 : m; near[row] = far - Math.sqrt(d) * r * 0.9; who[row] = p; side[row] = u; over[row] = v; much[row] = m; edge[row] = e; shut[row] = m >= 1 && e >= glow ? 1 : 0; continue; }
