@@ -1,0 +1,26 @@
+diff --git a/Temp/near-ways/kit.cjs b/Temp/near-ways/kit.cjs
+index 97f6afef..37cd2264 100644
+--- a/Temp/near-ways/kit.cjs
++++ b/Temp/near-ways/kit.cjs
+@@ -16,6 +16,8 @@ function stand(which, { told = true, near = true, worlds = process.env.WORLDS ==
+   let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; } catch (e) { if (near) throw e; }
+   // (And TRUE WORLDS over them: `worlds`.)
+   let W = null; try { W = K.at('starfieldplus/true-worlds').TRUE_WORLDS; W.on = worlds; } catch (e) { if (worlds) throw e; }
++  // (ARMS=1: with the galaxy's arms.)
++  if (process.env.ARMS === '1') K.at('starfieldplus/arms').ARMS.on = true;
+   const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), Fr = K.at('starfieldplus/framing'), L = K.at('starfieldplus/draw-lists');
+   const who = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'NEAR-WAYS', 'cast', `${which}.json`), 'utf8'));
+   globalThis.__debaserDriveSeen = {};
+diff --git a/app/lib/backdrops/starfieldplus/draw-last.ts b/app/lib/backdrops/starfieldplus/draw-last.ts
+index 406c4031..66a148cd 100644
+--- a/app/lib/backdrops/starfieldplus/draw-last.ts
++++ b/app/lib/backdrops/starfieldplus/draw-last.ts
+@@ -73,7 +73,7 @@ function stepSkyBand(f: DrawBodies): number {
+   const kept = nearOf(state), { band } = kept, goal = state.systems[visit.system], { gcam } = f;
+   bandStep(band, portrait.skyField(state.age) as Field, goal.x, goal.y, goal.z, still, state.age);
+   // (It comes by just so much as the galaxy's own drawing goes: that is seen from where one stands, this from the sun one goes to, and by then the two are the same.)
+-  const want = !nearly('seam') ? 0 : seamAt(Math.hypot(goal.x - gcam.x, goal.y - gcam.y, goal.z - gcam.z) / portrait.radius) * (1 - f.hearth) * (1 - f.wave);
++  const giant = kindOf(f) === 'giant', want = ARMS.on && !giant ? (1 - f.hearth) * (1 - f.wave) : seamAt(Math.hypot(goal.x - gcam.x, goal.y - gcam.y, goal.z - gcam.z) / portrait.radius) * (1 - f.hearth) * (1 - f.wave);
+   kept.seam = still ? want : kept.seam + Math.max(-SEAM_PACE, Math.min(SEAM_PACE, want - kept.seam));
+   bandNow.seam = kept.seam;
+   // (Gone to another sun meanwhile, the one's rays draw in before the other's grow.)
