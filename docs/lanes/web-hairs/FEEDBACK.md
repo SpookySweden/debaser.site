@@ -24,3 +24,12 @@ Then a new film.
 2. **The ropes have lost their light and their crispness.** Beside the first film's rope (`stills/rope.png`) these are dull and dusty. The lives of the galaxies must not dim the gas that much: by day (17:00 to 30:00) a rope looks at least as it does in `rope.png`: gold where strands lie thick, black right beside it.
 3. From 2 to 8 s the picture hardly moves: that's the film waiting. A film is one even roll from far to near and back again.
 Your check must see what I saw: any single picture in which more cells change than twice in the pictures beside it, and any stretch in which the picture is mere grain.
+
+## 03:10Z: far better, and one thing decides now: CRISP
+Your report is honest and the work in it is large: always the same galaxies, knots that light up, a web that gathers. From about 14 s on the film is what we want: strands, hairs, black between.
+**From 7 to 14 s it is still grain, and the new `rope.png` is softer than the first one was** (c99221ac1: gold lines, black right beside them). A strand must be a LINE as soon as one can tell it from its neighbour. More dots are too dear; so give each dot the room it truly has:
+1. **A dot stands for the gas out to its next neighbours, and in a strand these lie along it.** So its light is laid out along the strand as far as the next dot, and hardly at all across. That is not a line drawn over it: it's the same matter, spread over the room it fills. Work the direction and the length out once, in the helper, from the 8 to 12 nearest dots when a patch is made (their spread has one long axis in a strand, two in a sheet, none in a knot or a hollow); hand over one direction and two lengths a dot. On the page a dot is then 1 to 6 cells in a row, the same light in all.
+2. Then try with HALF the dots: if the lines are crisp, that pays for the rest. The table says a picture costs three times today's map; it must come down to one and a half.
+3. The hollows' dust: a dot with no neighbours near is very thin gas: let it go under the first step of ink rather than glitter singly.
+4. Depth 2 first; it is the grainiest and the one everybody passes.
+One still, depths 2 and 3, before and after, as soon as you have it; then the film.
