@@ -27,3 +27,34 @@
 
 **Ten falls, two worlds in turns** (to 900 m, not to the bank): over the land 981, 956, 964, 1,015, 981; let go each time 100 to 101, against 94 to 99 with the switch off; a minute after the last 101 against 99. **Nothing grows from fall to fall.** The most was 1,011 over the page: red by 11 against the limit.
 
+## (d) A day: 24 of 24 dealt universes are MADE, not only chosen
+501 to 524, on GitHub's free computers, one universe a computer: all done in 1,483 s, **each checked where it was made** (dry, by its river, not mostly in the dark; every square on the one above it; first files under 3 MB; the whole way straight down in it). Choosing took 1,384 s before that. 7 seas, 9 deserts, 8 green, no kind twice running, no land twice. What one costs: HOURS.md.
+Run https://github.com/SpookySweden/debaser.site/actions/runs/51854858559: its files and stills lie there **for one day** (to 26 December, some 22:30Z). They were made at `5e5ab79d2`; whoever wants them later makes them anew the same way (`node Temp/land-for-all/hour.cjs --day 501 24 --stills` prints the line).
+
+| universe | kind | till ball and map (MB) | all (MB) | squares |
+|---|---|---|---|---|
+| 501 | sea | 0.81 | 10.54 | 354 |
+| 502 | desert | 2.92 | 11.71 | 340 |
+| 503 | sea | 0.82 | 10.66 | 344 |
+| 504 | desert | 2.95 | 11.49 | 310 |
+| 505 | green | 2.53 | 11.60 | 243 |
+| 506 | sea | 0.75 | 11.14 | 353 |
+| 507 | green | 2.40 | 11.67 | 287 |
+| 508 | desert | 2.91 | 10.78 | 324 |
+| 509 | green | 2.01 | 11.61 | 240 |
+| 510 | desert | 2.95 | 11.58 | 307 |
+| 511 | green | 2.25 | 9.37 | 280 |
+| 512 | desert | 2.91 | 11.12 | 452 |
+| 513 | sea | 0.64 | 11.10 | 268 |
+| 514 | green | 1.85 | 11.79 | 235 |
+| 515 | desert | 2.97 | 11.54 | 272 |
+| 516 | sea | 0.69 | 11.44 | 248 |
+| 517 | green | 2.81 | 11.44 | 289 |
+| 518 | sea | 0.47 | 11.12 | 400 |
+| 519 | green | 1.99 | 11.83 | 196 |
+| 520 | desert | 2.96 | 11.27 | 220 |
+| 521 | green | 2.09 | 11.70 | 250 |
+| 522 | desert | 2.93 | 8.95 | 243 |
+| 523 | sea | 0.57 | 10.52 | 323 |
+| 524 | desert | 2.92 | 9.39 | 248 |
+
