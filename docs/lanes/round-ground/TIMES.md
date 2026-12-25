@@ -46,26 +46,27 @@ From where nothing near is drawn. ms by itself, uncertain by 0.1 to 0.2. The map
 **The map may add 3 ms at most, and land and map together may take 6.** The stand-in adds 2.0 to 2.4, so it fits, with room for four to eight readings more. The rest up to 16 isn't free: the air, clouds and their shade, and the sky behind have to go in there, and none of them is timed here. Somebody with a film running has only about half of the chip.
 **What to save on, if need be:** the kinds are the dearest part. Weighed for the own skin alone they cost some 1 ms less from 4 km (1.4 against 2.3, another page).
 
-## What clouds may cost, from 4 to 15 km (25 Dec 12:11Z)
-**At most 2 ms, their shade on the land with them; 3 while one falls through the deck itself.** With the land and its map (6) that makes 8 to 9 of the 16.
+## What clouds may cost, from 4 to 15 km (25 Dec 12:11Z and 12:15Z; it replaces what stood here for some minutes)
+**At most 3 ms, their shade on the land with them.** With the land and its map (6) that makes 9 of the 16.
 
 One deck, its floor at 1,500 m and its tops at 3,500, over half of the sky, drawn over the line's own land in several ways, in turns. ms added to the picture, by itself, uncertain by 0.05. Stand-ins for the time; I looked at each picture only for its kind of fault.
 
 | Way | from 4 km | 8 km | 15 km | What one sees |
 |---|---|---|---|---|
-| one flat sheet, crisp, lit in two | 0.0 | 0.1 | 0.1 | paper on the land, no height |
-| three sheets | 0.1 | 0.2 | 0.3 | begins to look like slats |
-| six sheets | 0.2 | 0.4 | 0.6 | slats, plainly |
-| walked through, 8 looks a cell | 0.8 | 1.4 | 2.1 | crumbs all over |
-| 16 looks | 0.8 | 1.7 | 2.9 | crumbs at every edge |
-| 32 looks | 1.0 | 2.4 | 4.1 | fewer crumbs, still there far off |
-| 8 to 32 looks at a quarter of the cells | 0.2 | 0.5 to 0.9 | 0.7 to 1.5 | blocks two cells wide, and crumbs |
-| **as faces, 120,000 of them** | **0.6** | **0.6** | **0.5** | **clean edges, tops and sides; its far rows tear into teeth, which a mesh by distance would cure** |
-| their shade on the land, two readings | 0.3 | 0.2 | 0.2 | (only the time was tried) |
+| **the weather-way brief's: looks at even steps, the hit halved five times, six looks to the sun, four flat lights** | | | | **lumps with sides, crisp: these look like clouds** |
+| 12 looks, every cell | 0.8 | 1.4 | 2.6 | thin rims break into slats |
+| 24 looks, every cell | 1.0 | 2.0 | 3.7 | slats only far off |
+| 40 looks, every cell | 1.3 | 2.7 | 4.9 | hardly any |
+| the same, coarse first and again where neighbours disagree: 12 / 24 / 40 | 0.6 / 0.6 / 0.8 | 1.6 / 2.1 / 2.7 | 3.0 / 4.2 / 5.6 | the same picture |
+| looks begun by dice, 8 to 32 | 0.8 to 1.0 | 1.4 to 2.4 | 2.1 to 4.1 | crumbs all over: never |
+| flat sheets, three / six | 0.1 / 0.2 | 0.2 / 0.4 | 0.3 / 0.6 | slats, plainly |
+| as faces, 120,000 of them | 0.6 | 0.6 | 0.5 | clean but like folded paper, teeth far off |
+| their shade on the land, two readings | 0.2 to 0.3 | 0.2 to 0.3 | 0.2 | (only the time was tried) |
 
-1. **Build them as faces,** a skin over the cloud like the land's own. It is the cheapest way that has sides, it costs the same from every height, and its edges are crisp by themselves. Clouds walked through need far more than 32 looks to lose their crumbs, and then they no longer fit.
-2. **One sum for cloud and shade:** the numbers that say where the cloud stands are read by the land for its shade.
-3. **Not tried:** the moment one goes through the deck; a cloud's soft light; the sky from below, where the near things are back and the line already takes 10.6 ms from 160 m. There I would keep clouds to 2 ms as well.
+1. **The brief's way is the right one. Its limit of 1.5 ms can't hold above some 6 km;** 24 looks up to 5 km and 12 from 8 km up come to 1.0, 1.4 and 2.6.
+2. **Coarse first saves only from 4 km (0.2 to 0.5 ms), and costs up to 0.7 more from 15.** With four lights nearly every small lump disagrees with its neighbour, so nearly every cell is done twice. Start with every cell. Untried: asking again only where cloud meets no cloud.
+3. **What should save most from high up, untried:** most of the time goes to cells that find no cloud and take all their looks for it. A coarse map of the highest cloud round about would let them stop at once.
+4. **Not tried:** the moment one goes through the deck, clouds seen from below, storms of 9 km.
 
 ## How a row is made
 `Temp/swift-ground/` on `claude/think-swift-ground`: `line-land.cjs`, run on GitHub's computers over the line's newest push (8 minutes), makes one file with its code, all land and all things; `line.cjs` puts the table's script into it; `run.cjs line 260` times it at home. Two traps, both walked into today: a package made for one direction leaves out what stands behind one, and then everything looks too cheap; and a middle jumps by whole lumps of 7 ms while something else draws.

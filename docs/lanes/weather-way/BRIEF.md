@@ -23,9 +23,12 @@ The paper's country (`docs/lanes/country`) ends and the line's own drawing begin
 
 ## How it stays cheap
 - The page's own thread does nothing: a helper keeps two square maps round the eye (cover, floor and top; some 600 km and 60 km wide), made anew when the eye has gone a tenth of one or the weather a step, the old one shown until the new is whole.
-- The card looks once for every four cells (half as wide, half as high), and again for each single cell only where two neighbours disagree: so the edge is crisp and the middle cheap. The ground's distance ends a look.
+- **Looked through, step by step, at every cell:** looks at even steps, the hit halved five times, six looks to the sun, one of four flat lights. Timed on the small chip over the line's own land and looked at: these look like clouds. **24 looks a cell up to 5 km, 12 from 8 km up,** gliding between: 1.0, 1.4 and 2.6 ms from 4, 8 and 15 km (`docs/lanes/round-ground/TIMES.md`, "What clouds may cost").
+- **A second try, only if the first can't be held in its time:** clouds as faces, a skin like the land's (0.5 to 0.6 ms from every height, but so far like folded paper, with teeth far off). They come in only if they stand beside the same aim.
+- **Tried and out:** flat sheets (slats) · where a look begins thrown by dice (crumbs all over) · coarse first, then again where neighbours disagree (nearly every cell is done twice).
+- **What should save most, untried, so try it early:** most of the time goes to cells that find no cloud and take all their looks for it. The helper's maps know the highest cloud and the lowest floor for each coarse square: a look starts at the first square that has any, jumps over empty ones, and ends at the ground.
 - The shade is read from the maps, one look a cell.
-- **Limit: 1.5 ms for the clouds and 0.5 for their shade on the small chip at 600 x 323,** the whole picture under 16. A guess until it is timed for you: `Temp/round-ground/measure.html` gets a row at each push. Too dear: fewer steps first, then smaller maps, never a soft edge.
+- **Limit on the small chip at 600 x 323: 3 ms, their shade on the land with them** (the shade alone takes 0.2 to 0.3), so 9 of 16 with land and paper. Not timed yet: going through, the inside of a cloud, clouds from below, storms of 9 km. `Temp/round-ground/measure.html` gets a row at each push. Too dear: fewer looks far off first, never a soft edge, never dice.
 
 ## In this order, a push for each
 1. **One still from 3.3 km beside `aim.png`,** over the fall's own landing, bodies and lights. Within two hours; FEEDBACK. (Bench: `Temp/round-ground/stage.cjs`; the climate stepped as the page does it.) 2. The shades on the land. 3. The fall from 40 km to 500 m, 12 seconds, straight down, once through a gap and once through a cloud. 4. Upward: from 110 km, then from space, the same clouds flat, three lights. 5. From below: the grey floors overhead, the shades wandering over the valley. 6. Its cost.
