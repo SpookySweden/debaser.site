@@ -11,13 +11,13 @@ const text = (x, y, size, t, fill = '#fff', more = '') => `<text x="${x}" y="${y
 const small = async (file, w, h, cut) => { let s = sharp(file); if (cut) s = s.extract({ left: cut[0], top: cut[1], width: cut[2], height: cut[3] }); return s.resize(w, h, { fit: 'cover', kernel: 'lanczos3' }).png().toBuffer(); };
 /** rows: views' keys; was, now: { dir, name }; words: { key: { verdict, line } }; numbers: { key: { was, now } }. */
 async function board(out, { was, now, rows, title, words = {}, numbers = {} }) {
-  const w = 422, h = 227, gap = 8, head = 92, top = 36, under = 48, W = 3 * w + 4 * gap, each = top + h + under, X = (k) => gap + k * (w + gap), parts = []; let t = text(gap, 34, 27, title) + ['THE BAR', `LAST ROUND  ${was.name}`, `NOW  ${now.name}`].map((c, k) => text(X(k), 76, 24, c, '#ffd97a')).join('');
+  const w = 422, h = 227, gap = 8, head = 92, top = 36, under = 68, W = 3 * w + 4 * gap, each = top + h + under, X = (k) => gap + k * (w + gap), parts = []; let t = text(gap, 34, 27, title) + ['THE BAR', `LAST ROUND  ${was.name}`, `NOW  ${now.name}`].map((c, k) => text(X(k), 76, 24, c, '#ffd97a')).join('');
   for (const [n, key] of rows.entries()) {
     const y = head + n * each, v = V.VIEWS.findIndex((o) => o.key === key), b = BAR[key], q = words[key], N = numbers[key];
     t += text(gap, y + 27, 24, `${v + 1}  ${V.VIEWS[v].name}`); if (q) t += text(X(1), y + 27, 24, q.verdict.toUpperCase(), INK[q.verdict]);
     if (b) { parts.push({ input: await small(path.join(BARS, b.file), w, h, b.cut), left: X(0), top: y + top }); if (b.least) t += text(X(0), y + top + h + 19, 16, 'No bar of its own yet. Not worse than this.', '#9a9aa4'); } else t += text(X(0) + w / 2, y + top + h / 2, 24, 'NO BAR YET', '#5a5a64', 'text-anchor="middle"');
     for (const [k, r] of [[1, was], [2, now]]) { const f = path.join(r.dir, `${key}.png`); if (fs.existsSync(f)) parts.push({ input: await small(f, w, h), left: X(k), top: y + top }); else t += text(X(k) + w / 2, y + top + h / 2, 24, 'NOT DRAWN', '#5a5a64', 'text-anchor="middle"'); const m = N?.[k === 1 ? 'was' : 'now']; if (m) t += text(X(k), y + top + h + 19, 16, `crisp ${m.crisp}   dark to light ${m.range}${m.shapes ? `   shapes ${m.shapes}` : ""}   ${m.ms ? `${m.ms} ms` : ''}`, '#9a9aa4'); }
-    if (q?.line) t += text(X(1), y + top + h + 39, 16, q.line, INK[q.verdict]);
+    if (q?.line) t += text(X(1), y + top + h + 39, 16, q.line, INK[q.verdict]); if (q?.to) t += text(X(1), y + top + h + 59, 15, `To the bar: ${q.to}`, '#e6e6ea');
   }
   const Hh = head + rows.length * each + gap; parts.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" font-family="Arial, Liberation Sans, DejaVu Sans">${t}</svg>`), left: 0, top: 0 });
   await sharp({ create: { width: W, height: Hh, channels: 3, background: '#0b0b0e' } }).composite(parts).png({ palette: true, quality: 92, effort: 8 }).toFile(out); return [W, Hh, fs.statSync(out).size];

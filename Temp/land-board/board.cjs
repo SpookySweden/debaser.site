@@ -25,7 +25,7 @@ async function crew(jobs, most = 4) { const left = [...jobs]; await Promise.all(
 const done = (r, f) => fs.existsSync(path.join(r.dir, f)), mark = (r, f) => fs.writeFileSync(path.join(r.dir, f), 'done');
 async function draw(rounds, { quick = false, say = console.log } = {}) {
   const t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`; for (const r of rounds) if (!done(r, 'land.done')) { await part(r, 'land'); mark(r, 'land.done'); say(at(), r.name, 'land there', r.key); }
-  const jobs = []; for (const r of rounds) if (!done(r, 'views.done')) { const g = [[0, 1, 2, 3], [4, 5, 6], [7, 8, 9]]; let left = g.length; for (const k of g) jobs.push(async () => { await part(r, `views:${k}`); left -= 1; if (left === 0) mark(r, 'views.done'); }); } await crew(jobs); say(at(), 'the ten views drawn'); if (quick) return;
+  const jobs = []; for (const r of rounds) if (!done(r, 'views.done')) { const g = [[9, 0, 1], [8, 2, 3], [7, 4], [6, 5]]; let left = g.length; for (const k of g) jobs.push(async () => { await part(r, `views:${k}`); left -= 1; if (left === 0) mark(r, 'views.done'); }); } await crew(jobs); say(at(), 'the ten views drawn'); if (quick) return;
   const more = []; for (const r of rounds) if (!done(r, 'pass.done')) { let left = 2; for (const k of ['far', 'ink']) more.push(async () => { try { await part(r, `pass:${k}`); left -= 1; if (left === 0) mark(r, 'pass.done'); } catch (e) { say('NOT MEASURED, how much of the land is the same:', String(e).slice(0, 300)); } }); } await crew(more); say(at(), 'eighteen heights, ink and place');
   for (const r of rounds) if (!done(r, 'time.json')) await part(r, 'time'); say(at(), 'timed, nothing beside');
 }

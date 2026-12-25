@@ -1,4 +1,4 @@
-// The fall, twenty seconds, last round left, now right. Eight pieces, four at once; each begins twenty pictures early, so that nothing is missed at a joint.
+// The fall, twenty seconds, last round left, now right. Eight pieces, four at once; each begins sixty pictures early (near things need some fifty to come in), so that nothing is missed at a joint.
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process'), V = require('./views.cjs');
 async function fall(was, now, out) {
   const B = require('./board.cjs'), N = V.FPS * V.SECONDS, P = 6, t = Date.now(), jobs = []; for (const r of [was, now]) if (!B.done(r, 'fall.done')) { let left = P; for (let k = 0; k < P; k += 1) jobs.push(async () => { await B.part(r, `fall:${Math.round((k * N) / P)},${Math.round(((k + 1) * N) / P)}`); left -= 1; if (left === 0) B.mark(r, 'fall.done'); }); } await B.crew(jobs);

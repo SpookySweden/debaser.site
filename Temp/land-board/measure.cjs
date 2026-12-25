@@ -2,19 +2,21 @@
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), sharp = require('sharp');
 const lum = (p, k) => 0.2126 * p[k] + 0.7152 * p[k + 1] + 0.0722 * p[k + 2];
 /** crisp: of all steps in brightness of at least 24 of 255, met along rows and columns, how many are made within one cell (four fifths of it), in 100. A smeared border takes three cells or more.
- *  range: brightness of the 98th less the 2nd of 100 cells. shapes: squinted at (a tenth of the size), pieces of nearly one colour that hold at least 2 in 100 of the picture, the sky among them. */
+ *  range: brightness of the 98th less the 2nd of 100 cells. shapes: squinted at (30 by 16), pieces of nearly one colour, counted by their weight, the sky among them. */
 function numbers(px, w, h) {
   const L = new Float32Array(w * h); for (let k = 0; k < w * h; k += 1) L[k] = lum(px, k * 3); let all = 0, sharpOnes = 0;
   const along = (from, by, n) => { let sum = 0, most = 0, way = 0; const end = () => { if (Math.abs(sum) >= 24) { all += 1; if (most >= 0.8 * Math.abs(sum)) sharpOnes += 1; } sum = 0; most = 0; }; for (let k = 1; k < n; k += 1) { const d = L[from + k * by] - L[from + (k - 1) * by], s = Math.abs(d) < 2 ? 0 : Math.sign(d); if (s !== way) { end(); way = s; } if (s) { sum += d; most = Math.max(most, Math.abs(d)); } } end(); };
   for (let y = 0; y < h; y += 1) along(y * w, 1, w); for (let x = 0; x < w; x += 1) along(x, w, h);
   const sorted = Float32Array.from(L).sort(), at = (q) => sorted[Math.floor(q * (sorted.length - 1))];
-  const q = 10, a = Math.floor(w / q), b = Math.floor(h / q), S = new Float32Array(a * b * 3); for (let y = 0; y < b * q; y += 1) for (let x = 0; x < a * q; x += 1) for (let c = 0; c < 3; c += 1) S[(Math.floor(y / q) * a + Math.floor(x / q)) * 3 + c] += px[(y * w + x) * 3 + c] / (q * q);
-  // Pieces grow together while their mean colours are less than 22 apart; one smaller than 2 in 100 goes to its likest neighbour sooner.
-  const n = a * b, up = Int32Array.from({ length: n }, (_, k) => k), root = (k) => { while (up[k] !== k) { up[k] = up[up[k]]; k = up[k]; } return k; }, size = new Float32Array(n).fill(1), apart = (i, j) => Math.hypot(S[i * 3] - S[j * 3], S[i * 3 + 1] - S[j * 3 + 1], S[i * 3 + 2] - S[j * 3 + 2]), pairs = []; for (let k = 0; k < n; k += 1) { if (k % a < a - 1) pairs.push([k, k + 1]); if (k + a < n) pairs.push([k, k + a]); }
-  // (Always the likest pair of all, small pieces sooner than great ones: so a picture a hair different falls into the same pieces.)
-  for (;;) { let least = 22, who = null; for (const e of pairs) { const p = root(e[0]), r = root(e[1]); if (p === r) continue; const m = apart(p, r) * Math.min(1, (0.25 + Math.min(size[p], size[r]) / (n * 0.02))); if (m < least) { least = m; who = [p, r]; } } if (who === null) break; const [p, r] = who, m = size[p] + size[r]; for (let c = 0; c < 3; c += 1) S[p * 3 + c] = (S[p * 3 + c] * size[p] + S[r * 3 + c] * size[r]) / m; size[p] = m; up[r] = p; }
-  let shapes = 0; for (let k = 0; k < n; k += 1) if (root(k) === k && size[k] >= n * 0.02) shapes += 1;
-  return { crisp: Math.round((100 * sharpOnes) / Math.max(1, all)), range: Math.round(at(0.98) - at(0.02)) };
+  const q = 20, a = Math.floor(w / q), b = Math.floor(h / q), S = new Float32Array(a * b * 3); for (let y = 0; y < b * q; y += 1) for (let x = 0; x < a * q; x += 1) for (let c = 0; c < 3; c += 1) S[(Math.floor(y / q) * a + Math.floor(x / q)) * 3 + c] += px[(y * w + x) * 3 + c] / (q * q);
+  // Pieces grow together, always the pair whose joining changes the picture least (Ward's sum), until 4 to 12 in 100 of the picture's variety is lost (seven stops, their mean). They are counted by weight (2 to the power of their entropy): a crumb adds next to nothing, so there is no edge to fall over. Counting only pieces over a certain size jumped by three on pictures nobody can tell apart.
+  const n = a * b, up = Int32Array.from({ length: n }, (_, k) => k), root = (k) => { while (up[k] !== k) { up[k] = up[up[k]]; k = up[k]; } return k; }, size = new Float32Array(n).fill(1), apart = (i, j) => Math.hypot(S[i * 3] - S[j * 3], S[i * 3 + 1] - S[j * 3 + 1], S[i * 3 + 2] - S[j * 3 + 2]); let pairs = []; for (let k = 0; k < n; k += 1) { if (k % a < a - 1) pairs.push([k, k + 1]); if (k + a < n) pairs.push([k, k + a]); }
+  const mean = [0, 1, 2].map((c) => { let m = 0; for (let k = 0; k < n; k += 1) m += S[k * 3 + c] / n; return m; }); let all2 = 0; for (let k = 0; k < n; k += 1) for (let c = 0; c < 3; c += 1) all2 += (S[k * 3 + c] - mean[c]) ** 2;
+  let lost = 0, sum = 0, times = 0; for (const share of [0.04, 0.05, 0.06, 0.07, 0.08, 0.1, 0.12]) {
+    for (;;) { let least = Infinity, who = null; pairs = pairs.filter((e) => root(e[0]) !== root(e[1])); for (const e of pairs) { const p = root(e[0]), r = root(e[1]), m = (apart(p, r) ** 2 * size[p] * size[r]) / (size[p] + size[r]); if (m < least) { least = m; who = [p, r]; } } if (who === null || lost + least > all2 * share) break; lost += least; const [p, r] = who, m = size[p] + size[r]; for (let c = 0; c < 3; c += 1) S[p * 3 + c] = (S[p * 3 + c] * size[p] + S[r * 3 + c] * size[r]) / m; size[p] = m; up[r] = p; }
+    let e = 0; for (let k = 0; k < n; k += 1) if (root(k) === k) e -= (size[k] / n) * Math.log(size[k] / n); sum += Math.exp(e); times += 1; }
+  const shapes = Math.round(sum / times);
+  return { crisp: Math.round((100 * sharpOnes) / Math.max(1, all)), range: Math.round(at(0.98) - at(0.02)), shapes };
 }
 async function ofFile(file, cut) { let s = sharp(file).removeAlpha(); if (cut) s = s.extract({ left: cut[0], top: cut[1], width: cut[2], height: cut[3] }); const m = cut ? { width: cut[2], height: cut[3] } : await sharp(file).metadata(); if (m.width !== 600) s = sharp(await s.png().toBuffer()).resize(600, 323, { kernel: 'nearest', fit: 'cover' }); const { data, info } = await s.raw().toBuffer({ resolveWithObject: true }); return numbers(data, info.width, info.height); }
 

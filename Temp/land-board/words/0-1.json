@@ -1,0 +1,12 @@
+{
+ "ball": { "verdict": "same", "line": "The same picture.", "to": "Every edge is airbrushed. No pale rim, one blue sea, woods are spots, no ink for kinds of land." },
+ "map": { "verdict": "same", "line": "The same picture.", "to": "No line for height, no rim. Woods are blurred blobs; the dry land ends in teeth, not in an edge." },
+ "coast": { "verdict": "same", "line": "The same picture.", "to": "Rivers do arrive at the sea. But the sea is one blue: no deep, no shelf, no pale rim." },
+ "country": { "verdict": "same", "line": "The same picture.", "to": "Two greens and blue threads. No dry side, no far range of snow; the rivers have hardly a valley." },
+ "three": { "verdict": "same", "line": "The same picture.", "to": "One wall has a lit and a dark face: good. All else is one green with threads laid on it." },
+ "mountains": { "verdict": "same", "line": "Calmer, the salt and pepper is gone; but the near ground is softer too.", "to": "No mountain: the skyline is flat and nothing stands higher than the eye." },
+ "valley": { "verdict": "worse", "line": "Trees throw shadows now. But without its grain the floor is a smear of soft patches.", "to": "No great shadow, so the wall has no size. The floor is mottled in two greens; the bar's is one calm tone." },
+ "seventeen": { "verdict": "same", "line": "A little more shade under the bushes; else the same.", "to": "Grass is a stretched smear, and leaves hang in the air at the left with hardly a trunk." },
+ "bank": { "verdict": "better", "line": "Grass is fuller and dark at its foot, reeds and trees stand in their own shade.", "to": "No sand band, gravel the same on both banks, a grey-green hill where the bar's is warm." },
+ "river": { "verdict": "same", "line": "The stones by the bank lie in shade now; the water is as it was.", "to": "One sees the stones: good. But one even depth: no dark pool, hardly any white, no tongue of sand." }
+}
