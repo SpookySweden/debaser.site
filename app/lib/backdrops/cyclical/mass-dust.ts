@@ -12,7 +12,6 @@ type Room = { k: Kernel; x: Float32Array; y: Float32Array; falls: Float32Array; 
 export type Counted = { sum: Float32Array };
 let room: Room | null | undefined;
 let mine: Counted | null = null;
-let byWas: Uint8Array | null = null;
 let fullWas = -1;
 function roomNow(): Room | null {
   if (room !== undefined) return room;
@@ -47,7 +46,7 @@ export function dustBy(ask: DustAsk, dust: Counted): boolean {
   k.x.set(ask.x.subarray(0, ask.n));
   k.y.set(ask.y.subarray(0, ask.n));
   k.in.set(ask.in.subarray(0, ask.n));
-  if (byWas !== ask.by) k.by.set((byWas = ask.by).subarray(0, ask.n));
+  k.by.set(ask.by.subarray(0, ask.n));
   k.falls.set(ask.falls);
   k.num.set(ask.num);
   k.k.dust(ask.n, ask.part, ask.parts, ask.rows, ask.right ? 1 : 0, ask.w, ask.h, ask.hole);

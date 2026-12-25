@@ -4,7 +4,7 @@
  *   node Temp/ending/split.cjs --lines [--moment 46] [--side out|one]    a profile: each part with all it calls, and by itself; the dearest lines, with their text
  */
 'use strict';
-const path = require('node:path'), { Session } = require('node:inspector/promises'), { engine, random } = require(path.join(process.cwd(), 'Temp/THE-VIEW/load.cjs')), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
+const path = require('node:path'), { Session } = require('node:inspector/promises'), { engine, random } = require('../THE-VIEW/load.cjs'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const [w, h] = opt('size', '600x323').split('x').map(Number), N = Number(opt('pictures', 60)), cpu = require('node:os').cpus()[0].model.trim(), sources = new Map(), ts = require('typescript');
 const side = (kind, m) => {
   const e = engine((file, text) => { sources.set(path.basename(file), text); return `${text}\n;/* */\n//# sourceURL=${path.basename(file)}`; }), law = e.lib('cyclical/drawing-in.ts'); law.DRAWN.from = 0; law.MASS.on = kind !== 'live'; e.lib('cyclical/one-hole.ts').ONE_HOLE.on = kind === 'one';
