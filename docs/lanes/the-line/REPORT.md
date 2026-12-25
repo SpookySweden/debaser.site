@@ -12,13 +12,54 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
 | `claude/country` | 13 (00ee57ad6) joined and drawn on `claude/the-line-waiting`: only 15 km still a little worse (section 9). Waits, as all looks do, till the line is under 16 ms |
 | `claude/hand-on-the-land` | **in** (f144a7679) |
-| `claude/world-afar` | joined on a copy, being proved; next |
+| `claude/world-afar` | **in** (d83d6cdbe), behind its key |
+| `claude/fly-the-land` | **in**, by way of `main` (section 13) |
 | the keeper's cures (ORDER.md, row 0) | **in**, waiting to be timed |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
-| `claude/things-anywhere` | joined and proved on `claude/the-line-waiting` (82b22349f), ten views the same. Waits for the line to open |
+| `claude/things-anywhere` | in (ac014b00c), **switched off**: section 12 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 13. `main` taken in, with the flight that landed there (4c3fe3d0b, and `fly-the-land` as it stood, 00d44ced8)
+No new join: this is what `main` holds already, so that the line and the page don't drift apart. **Every program's words, land and near things, are letter for letter those of section 12**, so whoever times that push has timed this one. **Kept:** ten views, 0 cells differ. **Better:** the first visit without a standstill (the flight's own work: the sheet of leaves told in strips, the ground's program used once beforehand). **Worse:** nothing.
+- Four clashes: the flight's own list reader (taken as it is), `draw-bodies.ts` (the same line twice), `round.ts` (two neighbours), `check-structure`'s list (as `main` has it). One word of things anywhere follows the sheet told in strips.
+- **52 MB of packed land lie in `public/land`** here, as on `main`.
+
+**Checks:** types, lint, build, tokens, `npm run verify`, `check-structure` green. `check-fly-the-land`: SAME (1,008 pictures without the key, 0 differ), QUIET, BENCH (0.00 of 100 at all five heights), LAND, LOST, NONE, FIRST, ANY hold. FIRST stood still for 192, 140 and 221 ms with three other jobs on this machine (200 asked, by the middle one). ANY once stood waiting at 224 km with those jobs beside it, and by itself went to 2.8 m without a hole: **on a machine that is busy with other work another world's land may come too late for the fall**, and with it the ground at one's feet; worth knowing for `land-for-all`. `check-world-afar`: as in section 10; POINT sways from run to run, on the flight's own branch too (4.5, 7.2, 11 of 255; 6 allowed).
+
+### On copies, ready for when the line opens
+- **`claude/country` 15 (77461ceba)**, which has a switch of its own now, over all of this: joins, types and programs green, its ten views being drawn; on `claude/the-line-waiting`.
+
+## 12. Things anywhere put behind its switch, off (FEEDBACK 16:55Z)
+**It was my mistake:** the line is closed until all six views are under 16 ms, and nobody had opened it. `round/things-switch.ts`, `ANYWHERE`, false. **Off, every program's words, land and near things, are letter for letter those of the push before it** (compared: the only change it had made was 45 letters in how the sheet of leaves is asked), and `round.anywhere` does nothing. Its own check switches it on for itself. A switch and not a taking back, for a join taken back would be skipped by git when its turn comes.
+**So this push can be timed as a2079d1fc:** since that one the land's programs differ in one place, how far a whole face's skirt hangs (`min(iUp.w, 1e8)`, world-afar's mend, asked for at 15:12Z); the near things' in none. A hand on the land and a world from afar have programs of their own that nobody makes until they are asked for. **From here on nothing joins until the table is there.** What is ready stands on copies.
+
+## 11. Joined things anywhere (ac014b00c), asked for by nobody yet
+**Kept:** all ten views, 0 cells differ. **Better:** stones, grass, trees and water can be made square by square wherever one lands, by the land's helpers (`round/things-made.ts`, `things-held.ts`; `near.held`). **Worse:** nothing. The page doesn't call it: with a landing that is packed, as today's, nothing of it runs.
+- **Why it isn't on:** the thread is over 1 ms in 13 pictures of 100 of a fast fall (0.6 in the middle, one in twenty 2.2), 0.7 in 100 while walking; and **a hand can't dig yet where things are made.** So it stands ready for whoever joins the two.
+- Clashes: the bench's bundle; and one name twice in `near.ts` (`held`: what brings the things, and what makes the held-back water's program; the second is `late` now).
+
+**Checks:** types, lint, build, `npm run verify`, `check-structure` green. `check-things-anywhere`: all nine hold (PORT, SAME, BORDER, STANDS, WATER, LOST, BACK, SEEN, LATE; THREAD as told).
+
+### From FEEDBACK 16:43Z, what was red in a clean copy
+- **`check-choose-land` was my own fault** and was mended with section 8: the stand-in card never said that a program was done. That is why it saw 0 skins. Now a claim that sees 0 skins **fails**, WALKING, TURNING, FAST, FALLING and SPARE alike. Over the line as it is all hold but TURNING, by a hair (82 cells of 193,800; `STRETCH` 10).
+- **`check-calm-table`, `check-programs-come`** make the land they need where it isn't there (`check-calm-meadow --land`).
+- **`check-land-record`** says NOT JUDGED (3) where the record's land isn't there; it did judge nothing there and called it red. Here HEIGHTS over 162 squares: 0 differ.
+- **`check-fly-the-land` BENCH** was red over section 10 at all five heights: not the join, but ten of the bench's own coarse squares that weren't there, which nobody said. It grows them first now, and **holds: 0.15, 0.13, 0.00, 0.00, 0.00 of 100 cells.**
+- **`check-ground-shadows` ARRIVE** is no such case: it counts its own pictures, and 492,050 faces go into the shadows in one of them where 330,000 are allowed; "-1" means they weren't all told after 240. TREES at 250 m and FELLED came with the record's wood too. These three stay red and are the record's.
+- **The black strokes with the great shadow on** (16:07Z): I looked from 60 m, up and down the river, with the switch on over this line, at rest, in the bench: none there. So either they need some hundred pictures at rest, or they are the package's (its land lacked cuts and courses then). Not found, not cured.
+
+## 10. Joined a world from afar (d83d6cdbe), behind its key
+**Kept:** all ten views, 0 cells differ: it draws only where there is no ground yet. **Better:** with the key the prepared world is one world in the map's hand from a point to 800 km, and so is any other living world one goes to, once its small ball is there. **Worse:** nothing in the views. What isn't right yet stands in `docs/lanes/world-afar/REPORT.md`.
+**Please time its read-back:** `/forum?land=1`, one to seven rolls out; the corner says `READ BACK`, middle and one in twenty.
+- Two clashes: `draw-bodies.ts` (beside the way into a gas world, both kept) and `docs/omega-files.md`.
+- It brings the page's own first use of the record's helpers, so three parts of the ground are off the list of what waits to be called (`check-structure`); the hand's keys are on it until `fly-the-land` calls them.
+
+**Checks:** types, lint, build, `npm run verify` green; `check-structure` green. `check-world-afar`: SHARES, TURN, SIZE, ROLL, POINT, OTHER hold. **Red here, and red with the very same numbers on its own branch on this machine:** HAND, one side of the world 2.1 by a family where 2 is allowed (its report: 2.0), and FILE, 40 of 32,640 samples other than the land kept here. `check-fly-the-land` over section 8: all hold, BENCH and the 1,008 pictures without the key among them; over this join it runs as this is pushed.
+
+**`fly-the-land` is next and is its own lane's to bring:** it has a `programs.ts` of its own by now and clashes with the line in seven files of `round/`. Whoever keeps it: take this line in, keep the line's `programs.ts`, and call `HandKeys`.
+**To `claude/country`:** `claude/the-line-waiting` has your 13 over the cures and the hand. `check-choose-land` is red all through over it: its frozen old way and its packed land know neither your height law nor your inks. That check has to be brought along before the country can join.
 
 ## 9. Joined a hand on the land (f144a7679, READY)
 **Kept:** all ten views, 0 cells differ; the programs for whoever raises no rock, byte for byte those of the push before (its check NOBODY). **Better:** a rock can be raised and a lake grows behind it (`Temp/hand-on-the-land/look.cjs`; on the page only once `fly-the-land` has its keys). **Worse:** nothing.

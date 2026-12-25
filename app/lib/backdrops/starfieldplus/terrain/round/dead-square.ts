@@ -4,6 +4,7 @@
  *
  * This file is the plain way: every sample asked for by itself. What the page uses must come to the same (`dead-fast.ts`).
  */
+import { BIOME, type Biome } from '../biome';
 import { snoise } from '../noise';
 import { PAST, type Past } from '../past';
 import { OUT, RELIEF, sample, type World } from '../planet';
@@ -38,6 +39,9 @@ export function atLarge(w: World, l: number, f: number, i: number, j: number): F
   for (let y = 0, k = 0; y < SIDE; y += 1) { const v = (y - EDGE + from) / G, r = Math.floor(v), q = v - r; for (let x = 0; x < SIDE; x += 1, k += 1) { const u = (x - EDGE + from) / G, c = Math.floor(u), p = u - c, o = r * M + c; out[k] = (at[o] * (1 - p) + at[o + 1] * p) * (1 - q) + (at[o + M] * (1 - p) + at[o + M + 1] * p) * q; } }
   return out;
 }
+
+/** ...and as today's ground calls it, for whoever asks what lies there (`land-at.ts`). */
+export const biomeOf = (kind: number): Biome => (kind === LAND.GRAVEL ? BIOME.UPLAND : kind === LAND.SCREE ? BIOME.MARE : kind === LAND.SAND ? BIOME.RAY : kind === LAND.ICE ? BIOME.FROST : kind === LAND.ROCK ? BIOME.ROCK : BIOME.REGOLITH);
 
 /** What lies at a place whose height, slope (heights a radian) and lava are known. A world without a past (a kept one) has its low plains for floods. */
 export function kindAt(p: Past | undefined, x: number, y: number, z: number, h: number, slope: number, lava: boolean, tear: number): DeadKind {

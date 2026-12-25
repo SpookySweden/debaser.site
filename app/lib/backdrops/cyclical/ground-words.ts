@@ -2,7 +2,7 @@ import { UNITS } from './edit-model';
 import { GROUND, kmSaid, type Ground } from './readout';
 import { BIOME, FA, RAYCAST_FROM, RAYCAST_FULL, RELIEF, biomeAt, cameraBasis, faceOf, frozenAt, hash32, isEyed, isSea, makeRiverOut, riverAt, sample, slopeOfOut, type CameraBasis, type RiverNet, type TerrainCamera, type World } from '../starfieldplus/terrain';
 import { BRUSH_ROCK } from '../starfieldplus/terrain/finish';
-import { WATER, heightOf, landAt } from '../starfieldplus/terrain/land-at';
+import { WATER, heightOf, landAt, shownAt } from '../starfieldplus/terrain/land-at';
 import { landUnder } from '../starfieldplus/terrain/tiles';
 import { waterAt } from '../starfieldplus/terrain/grown/water';
 import { DISP, meander } from '../starfieldplus/terrain/rivers';
@@ -46,7 +46,7 @@ type Point = readonly [x: number, y: number, z: number];
 /** The ground at a place as the tiles have it. Its slope is left where `sample` leaves it. */
 const ground = heightOf;
 /** Whether a world's land is grown there: then all that is asked of it comes by the one door (`land-at.ts`). */
-const isGrownAt = (w: World, x: number, y: number, z: number): boolean => landUnder.read !== null && landUnder.read(w, x, y, z, FP);
+const isGrownAt = (w: World, x: number, y: number, z: number): boolean => shownAt(w, x, y, z, FP) || (landUnder.read !== null && landUnder.read(w, x, y, z, FP));
 
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA]);
 /** Whether water on the ground last read (HERE), of this kind, is ice. */

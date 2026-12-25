@@ -14,11 +14,6 @@ import { LIGHTS } from './paper';
 import type { Look, Source } from './round';
 import { nameOf, type Square } from './squares';
 
-/** THE SWITCH. Off: no world without water is taken; its ground is today's. */
-export const LAND_WITHOUT_WATER = { on: false as boolean };
-/** A world on which nothing flows, whatever it is called: no sea, and less than a tenth of a full air. */
-export const isDead = (w: Pick<World, 'kind' | 'hasSea' | 'thick'>): boolean => !w.hasSea && w.thick < 0.1 && w.kind !== 'gas' && w.kind !== 'anomaly';
-
 /** Between which heights (metres, lifted) any such land lies: what is thought of a piece whose own bounds aren't known yet. */
 export const DEEP_AND_HIGH: [number, number] = [METRES, 5 * METRES];
 
@@ -114,6 +109,8 @@ export class DeadLand implements Source {
 }
 
 /* ---- Its look. */
+/** A world's own colour: red, green, blue of 255. */
+export type Own = readonly [number, number, number];
 /** Which of the land's kinds have each of the six inks: the one the squares say (`dead-square.ts` AS), and the one the map's own number stands for, or on the way down each would be turned toward green land's ink (paper.ts `toLine`). */
 const PLACES: readonly (readonly [number, readonly number[]])[] = [
   [DEAD.DUST, [LAND.SOIL]], [DEAD.HIGH, [LAND.GRAVEL, LAND.CRUST]], [DEAD.FLOOD, [LAND.SCREE, LAND.STRAW]],
@@ -126,13 +123,19 @@ const SHADE = [0.3, 0.34, 0.62] as const;
 /** The sun at noon as the inks have it (34 degrees: one-ink.ts NOON_UP): its sine, and what the card makes of that. */
 const NOON = 0.5592, NOON_SUN = 0.6822;
 /** A look with a dead world's own inks in it: the map's table, and the same six for the ground close by. `own`: the world's own colour (red, green, blue of 255). `high`: the sine of how high the sun stands where one looks. */
-export function deadLook(look: Look, own: readonly [number, number, number], high: number): Look {
-  const top = Math.max(...own, 1), low = Math.min(...own), by = low < PALEST * top ? (PALEST * top - low) / (top - low) : 0, [r, g, b] = own.map((v) => v + (top - v) * by);
-  const six = deadInks(r, g, b), ink = look.ink.slice();
-  for (const [kind, at] of PLACES) for (const k of at) for (let c = 0; c < 3; c += 1) ink[k * 3 + c] = Math.max(six[kind * 3 + c], LIGHTS.floor[c] * 1.08) / 255; // (A flood no darker in any channel than the map lets it be, or the two would part where they meet.)
-  // THE LIGHT: noon on level ground is 1 in each channel, so what the shade has more of blue the sun has less of. Shade is lit by nothing but the ground that lies in the sun, so it sinks as the sun does, and after it is down is a fifth;
-  // and THE EYE OPENS: level ground in a low sun is half as light as at noon, not a fifth, and whatever faces the sun stands out against it.
-  const rise = Math.min(1, Math.max(0, high) / NOON), flat = Math.min(NOON_SUN, 1.22 * Math.max(0, high)) / NOON_SUN, night = Math.min(1, Math.max(0, (high + 0.12) / 0.16)), fill = (0.2 + 0.8 * rise) * (0.2 + 0.8 * night), open = Math.min(2, (0.5 + 0.5 * rise) / (0.64 * flat + 0.36 * fill));
-  const skyInk = look.skyInk.slice() as Look['skyInk'], sunInk = look.sunInk.slice() as Look['sunInk']; for (let c = 0; c < 3; c += 1) { sunInk[c] *= ((1 - SHADE[c]) / (1 - Math.min(0.9, skyInk[c]))) * open; skyInk[c] = SHADE[c] * fill * (night < 1 ? 1 : open); }
-  return { ...look, ink, skyInk, sunInk, paper: deadTable(r, g, b) };
+const made = new WeakMap<Look, { high: number; look: Look }>(), tables = new Map<Own, { ink: Float32Array; paper: number[] }>();
+export function deadLook(look: Look, own: Own, high: number): Look {
+  let T = tables.get(own);
+  if (T === undefined) {
+    const top = Math.max(...own, 1), low = Math.min(...own), by = low < PALEST * top ? (PALEST * top - low) / (top - low) : 0, [r, g, b] = own.map((v) => v + (top - v) * by), six = deadInks(r, g, b), ink = look.ink.slice();
+    for (const [kind, at] of PLACES) for (const k of at) for (let c = 0; c < 3; c += 1) ink[k * 3 + c] = Math.max(six[kind * 3 + c], LIGHTS.floor[c] * 1.08) / 255; // (A flood no darker in any channel than the map lets it be, or the two would part where they meet.)
+    T = { ink, paper: deadTable(r, g, b) }; if (tables.size > 12) tables.clear(); tables.set(own, T);
+  }
+  // (The same look for as long as the light's own is the same: whoever draws keeps a table by it. The ways in it are each picture's.)
+  const had = made.get(look); if (had !== undefined && Math.abs(had.high - high) < 0.002 && had.look.paper === T.paper) { had.look.sun = look.sun; had.look.night = look.night; return had.look; }
+  // THE LIGHT: noon on level ground is 1 in each channel, so what the shade has more of blue the sun has less of. Shade is lit by nothing but the ground that lies in the sun, so it sinks as the sun does (the night has its own light:
+  // light-now.ts); and THE EYE OPENS: level ground in a low sun is half as light as at noon, not a fifth, and whatever faces the sun stands out against it.
+  const rise = Math.min(1, Math.max(0, high) / NOON), flat = Math.min(NOON_SUN, 1.22 * Math.max(0, high)) / NOON_SUN, fill = 0.2 + 0.8 * rise, open = Math.min(2, (0.5 + 0.5 * rise) / (0.64 * flat + 0.36 * fill));
+  const skyInk = look.skyInk.slice() as Look['skyInk'], sunInk = look.sunInk.slice() as Look['sunInk']; for (let c = 0; c < 3; c += 1) { sunInk[c] *= ((1 - SHADE[c]) / (1 - Math.min(0.9, skyInk[c]))) * open; skyInk[c] = SHADE[c] * fill * open; }
+  const out: Look = { ...look, ink: T.ink, skyInk, sunInk, paper: T.paper }; made.set(look, { high, look: out }); return out;
 }

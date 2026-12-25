@@ -30,6 +30,8 @@ export type LandHand = {
   small: (world: World | null | undefined, view: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>) => boolean;
   /** ...and a point's colour: the mean of that ball's lit half, as it stands now. Null: another world's. */
   ink: (world: World | null | undefined) => number | null;
+  /** LAND FOR EVERYBODY: today's ball has just been drawn into the cells; what of the new one has come over it already is laid on it. */
+  over?: (world: World, pixels: Uint32Array, w: number, h: number) => void;
   /** The picture with its land onto the canvas. 'old': put it there as ever; 'again': the card failed under a picture that has no ground, so it is drawn once more with today's. */
   show: (context: OffscreenCanvasRenderingContext2D, image: ImageData) => 'shown' | 'old' | 'again';
 };

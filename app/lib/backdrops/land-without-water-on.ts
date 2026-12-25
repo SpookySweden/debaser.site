@@ -1,0 +1,248 @@
+/**
+ * LAND WITHOUT WATER, the hand (`./land-without-water.ts` sends for it once one goes to a world on which nothing flows): the new ground laid over today's on ANY dead world, made on the page and fetched from nowhere.
+ *
+ * THIS IS `./land-for-all-on.ts` (LAND FOR EVERYBODY) FOR A WORLD WITHOUT FILES, almost word for word: its rules (`RULES`), its light, its ball, its patches, its way of letting go. What is left out is what a file brings: the place one is
+ * steered to, the check whether the file is that body's, the way down in pieces. What is other: whose land it is changes with whoever is followed, one at a time; its inks are the world's own (`deadLook`).
+ * It stands in a file of its own so that it can be thrown away as a whole on the day that hand takes a world it has no file for.
+ */
+import { CARE, lastHand } from './last-hand';
+import type { LandHand } from './fly-the-land';
+import { COMES, FOOT, Files, SEEN, STAND, WAITS, before, bootUp, lightsIn, makePatches, unit, type Turn } from './fly-the-land-on';
+import { LightNow, litOver, type Lights } from './starfieldplus/terrain/round/light-now';
+import { RULES } from './land-for-all';
+import { isDead } from './land-without-water';
+import type { OmegaState } from './cyclical/dive';
+import type { TerrainCamera } from './starfieldplus/terrain/camera';
+import { BIOME, BIOMES } from './starfieldplus/terrain/biome';
+import { SHOWN } from './starfieldplus/terrain/land-at';
+import { squareAt, liesAt } from './land-for-all-door';
+import { TONES, huedPaletteOf } from './starfieldplus/terrain/palette';
+import type { World } from './starfieldplus/terrain/planet';
+import type { GlobeView } from './starfieldplus/terrain/globe';
+import { AFAR, cellsOf, drawAfar, type From } from './starfieldplus/terrain/round/afar';
+import { DEEP_AND_HIGH, deadLook, type Own } from './starfieldplus/terrain/round/dead-land';
+import { biomeOf } from './starfieldplus/terrain/round/dead-square';
+import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
+import { LIFTED } from './starfieldplus/terrain/round/paper-dead-card';
+import { Round, tallAt, type Look } from './starfieldplus/terrain/round/round';
+import { CORE, RADIUS, SIDE, dot, type Eye, type Three } from './starfieldplus/terrain/round/squares';
+import type { TerrainView } from './starfieldplus/state';
+import { pixel, type Palette } from './engine';
+
+export type DeadLandHand = LandHand & {
+  /** Everything but the small sheets let go: threads, squares, all that lies on the card. */
+  drop: () => void;
+  /** Whether there is anything but those. */
+  readonly holds: boolean;
+  /** Nothing more on this machine in this session: no card, or too slow twice. */
+  readonly over_: boolean;
+};
+/** (Before a view has said what colour a world is.) */
+const GREY: Own = [128, 128, 128];
+const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+/** Under the terrain camera the small ball stands in for land that has been let go and is on its way again, down to here (metres). */
+const STANDS_IN = 1.6e6;
+/** How often the pictures were too slow in this session, over all worlds. */
+let slowVisits = 0;
+
+/** A dead world's own colour: its highland's middle tone, as today's ground has it without its past. */
+const owns = new WeakMap<World, Own>();
+function ownOf(w: World, view: Pick<GlobeView, 'colour' | 'sun' | 'palette'>): Own {
+  const had = owns.get(w); if (had !== undefined) return had;
+  const all = huedPaletteOf({ ...w, past: undefined }, view.palette, { world: view.colour, sun: view.sun }), c = all[((all.length > BIOMES * TONES ? BIOMES : 0) + BIOME.REGOLITH) * TONES + 2], own: Own = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  owns.set(w, own); return own;
+}
+
+export function makeDeadHand(): DeadLandHand {
+  const patches = makePatches();
+  let boot: Awaited<ReturnType<typeof bootUp>> = null;
+  void bootUp().then((its) => { boot = its; if (its === null) stop('its threads did not come'); });
+  /** What stays of each world: its small sheet, and whether the new land has been wholly over it. */
+  const sheets = new WeakMap<World, Uint16Array>(), beenOver = new WeakSet<World>();
+  /** Whose land it is, and what of it can be let go and come again. */
+  let mine: World | null = null, files: Files | null = null, round: Round | null = null;
+  /** `ready`: the card has drawn all of the ball once. `share`: how much of the new land is over today's; `came`: it has been wholly there. */
+  let ready = false, rises = false, share = 0, over = 0, tired = false, dead = false;
+  let gone = 0, last = 0, drawn = false, up = Infinity, fence: { gl: WebGL2RenderingContext; sync: WebGLSync; whole: boolean } | null = null;
+  let eye: Eye | null = null, owes = false, ground = NaN;
+  const hours = new LightNow(), points = new LightNow(), aside = new LightNow();
+
+  /* ---- Taking and letting go. */
+  const drop = (): void => {
+    if (over_ !== null) giveBack(over_.c); round?.helpers?.end(); files?.end(); if (round !== null) { round.lost(); CARE.end(); }
+    files = null; round = null; ready = false; fence = null; over = 0; eye = null; owes = false; hours.anew(); aside.anew(); ground = NaN; SHOWN.land = null; beside = null;
+    Object.assign(SEEN, { eye: null, look: null, round: null, files: null, camera: null, land: false, come: 0, afar: null });
+  };
+  /** Nothing more of it, from this very picture on. */
+  const stop = (because: string): void => { SEEN.failed = because; dead = true; share = 0; drop(); };
+  /** Another world's land from now on: the one before goes at once, all of it. */
+  const take = (world: World): void => { if (files !== null) drop(); mine = world; share = 0; rises = false; paces = []; files = new Files(); files.dead(world); };
+
+  /* ---- The light and the eye. */
+  const lookNow = (g: Three, L: Lights, way: Three, palette: Palette, world: World): Look => deadLook(hours.now(g, way, palette, L.heat ?? world.sunHeat ?? 0.4, world.thick, L), owns.get(world) ?? GREY, dot(g, L.sun));
+  const drawer = (look: Look): Round => {
+    if (round === null) { round = new Round(files as Files, look); ready = false; over = 0; ground = NaN; if (boot !== null) round.helpers = new LandHelpers(files as Files, boot.startLand);
+      // (Its land lies lifted: by a living world's bounds pieces close by would be taken for out of sight, and never asked for.)
+      for (const n of round.roots) [n.low, n.high] = DEEP_AND_HIGH; }
+    round.look = look; SEEN.round = round; SEEN.files = files; return round;
+  };
+  /** The card is never asked for a second picture before it has drawn the first, until the land is ready: nobody waits for it. */
+  const rested = (): boolean => { if (fence === null) return true; const { gl, sync, whole } = fence; if (gl.isContextLost()) return true; if (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false; gl.deleteSync(sync); fence = null; if (whole) ready = true; return true; };
+  const drew = (its: Round): void => { if (its.drawn.length > 0) over += 1; const { card } = CARE, sync = card?.fenceSync(card.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null; if (card !== null && sync !== null) { card.flush(); fence = { gl: card, sync, whole: over > 0 && (its.told.waiting === 0 || over > 60) }; } };
+  /** A picture by the card over `behind`; null: none (it isn't through with its own programs yet, or it is gone and all of this with it). */
+  const byCard = (behind: ImageData, it: Eye, its: Round): { picture: OffscreenCanvas; gl: WebGL2RenderingContext } | null => {
+    let gl: WebGL2RenderingContext | null = null, failed = false;
+    const picture = lastHand(behind, (on) => { gl = on; try { its.prepare(on, it, gone); files?.asked(); its.draw(on, it); } catch { failed = true; } }, null);
+    if (picture === null && !CARE.waits) stop('no card'); else if (failed) stop('the card would not draw'); else if (picture !== null && CARE.lost()) stop('the card was lost');
+    return dead || picture === null || gl === null ? null : { picture, gl };
+  };
+
+  /* ---- The ball, before the terrain camera. */
+  const stands = new WeakMap<World, { stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>; point: number | null }>(), POINT = 3;
+  let empty: ImageData | null = null, bytes = new Uint8Array(0);
+  /** The card's ball laid into the cells of `to`. False: not yet. */
+  const cardBall = (d: From, look: Look, r: number, to: Uint32Array | null, w: number, h: number): boolean => {
+    const its = drawer(look), high = (Math.hypot(...d.at) - 1) * RADIUS, aside = (d.cx - w / 2) * d.cell, below = (d.cy - h / 2) * d.cell, lean = (v: Three, by: number): Three => [v[0] - by * d.ahead[0], v[1] - by * d.ahead[1], v[2] - by * d.ahead[2]];
+    const it: Eye = { at: d.at.map((v) => v * RADIUS) as Three, right: lean(d.right, -aside), down: lean(d.down, -below), ahead: d.ahead, cell: d.cell, w, h, tall: tallAt(high), up: high };
+    if (empty === null || empty.width !== w || empty.height !== h) empty = new ImageData(w, h);
+    const x0 = Math.max(0, Math.floor(d.cx - r * 1.03 - 3)), y0 = Math.max(0, Math.floor(d.cy - r * 1.03 - 3)), x1 = Math.min(w, Math.ceil(d.cx + r * 1.03 + 3)), y1 = Math.min(h, Math.ceil(d.cy + r * 1.03 + 3)), wide = x1 - x0, tall = y1 - y0; if (wide <= 0 || tall <= 0) return ready;
+    if (!ready && !rested()) return false;
+    const got = byCard(empty, it, its); if (got === null) return false;
+    if (!ready || to === null) { if (!ready) drew(its); return false; }
+    const { gl } = got; if (bytes.length < wide * tall * 4) bytes = new Uint8Array(wide * tall * 4); gl.readPixels(x0, h - y1, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    if (CARE.lost()) { stop('the card was lost'); return false; }
+    for (let y = 0; y < tall; y += 1) for (let x = 0, o = (tall - 1 - y) * wide * 4, k = (y0 + y) * w + x0; x < wide; x += 1, o += 4, k += 1) {
+      const a = bytes[o + 3]; if (a === 0) continue;
+      const was = to[k], left = (255 - a) / 255; to[k] = pixel(Math.min(255, Math.round(bytes[o] + (was & 255) * left)), Math.min(255, Math.round(bytes[o + 1] + ((was >>> 8) & 255) * left)), Math.min(255, Math.round(bytes[o + 2] + ((was >>> 16) & 255) * left)));
+    }
+    return true;
+  };
+  /** A ball drawn beside the page's own cells, waiting to be laid over today's by the patch. */
+  let beside: { cells: Uint32Array; x0: number; y0: number; x1: number; y1: number; on: boolean } | null = null;
+
+  /* ---- The camera over it. */
+  let over_: TerrainView | null = null, floor = 0, aimed = NaN, asked = NaN;
+  /** The camera's own floor given back, and one who stood lower lifted to it. */
+  const giveBack = (c: TerrainCamera): void => { if (floor > 0 && c.floor !== floor) { c.floor = floor; c.lhAim = Math.max(c.lhAim, Math.log(floor)); } };
+  const overLand = (t: TerrainView): void => {
+    const c = t.c; SEEN.camera = c; c.floor = STAND / RADIUS; if (Number.isNaN(aimed)) aimed = asked = c.lhAim;
+    // THE FALL WAITS FOR ITS LAND, and how low the hand has asked to be is kept.
+    if (c.lhAim !== aimed) asked = c.lhAim > aimed ? c.lhAim : asked + c.lhAim - aimed;
+    const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, least = Math.max(c.floor, land);
+    asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); files?.waitsFor(asked < aimed ? under : null);
+    c.idle = Math.min(c.idle, 1);
+    if (up < FOOT && c.held === null) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; } }
+  };
+
+  /* ---- The pace: pictures too slow, for three seconds. */
+  let paces: [at: number, ms: number][] = [], shownAt = 0;
+  const pace = (): void => {
+    const now = performance.now(), ms = now - shownAt; shownAt = now; if (share < 1 || ms > 1000) { paces = []; return; }
+    paces.push([now, ms]); while (paces.length > 0 && now - paces[0][0] > RULES.slowFor) paces.shift();
+    if (paces.length < 4 || now - paces[0][0] < RULES.slowFor * 0.9) return;
+    const s = paces.map(([, v]) => v).sort((a, b) => a - b); if (s[s.length >> 1] <= RULES.slow) return;
+    paces = []; tired = true; slowVisits += 1; SEEN.failed = 'too slow'; if (slowVisits >= RULES.visits) SEEN.failed = 'too slow for this session';
+  };
+
+  /** Whether the new land has been over a world and isn't giving way there: then its small sheet stands for it. */
+  const isOver = (w: World): boolean => sheets.has(w) && beenOver.has(w) && (w !== mine || share >= 1 || files === null);
+  let lastThere = 0;
+  const hand: DeadLandHand = {
+    drop,
+    get holds() { return files !== null; },
+    get over_() { return dead || slowVisits >= RULES.visits; },
+    small(world, view) {
+      if (dead || !world || !isOver(world)) return false;
+      if (view.r < AFAR.point) stands.set(world, { stood: view, point: null });
+      return view.r >= AFAR.point;
+    },
+    ink(world) {
+      const its = world ? stands.get(world) : undefined; const sheet = world ? (sheets.get(world) ?? null) : null; if (dead || sheet === null || !world || !isOver(world) || its === undefined) return null;
+      if (its.point !== null) return its.point; const { stood } = its;
+      const { lx, ly, lz } = stood, l = Math.hypot(lx, ly, lz) || 1, side = 2 * POINT + 4, cells = new Uint32Array(side * side), sum = [0, 0, 0]; let many = 0;
+      for (let k = 0; k < 9; k += 1) {
+        const cx = POINT + 1.5 + (k % 3) / 3, cy = POINT + 1.5 + Math.floor(k / 3) / 3, d = before({ ...stood, cx, cy, r: POINT, away: Math.max(60, stood.away), camera: undefined }, SAME); cells.fill(0);
+        drawAfar(cells, side, side, sheet, deadLook(points.now(litOver(unit(d.at), d.sun, 60), d.ahead, stood.palette, world.sunHeat ?? 0.4, world.thick, { sun: d.sun, heat: null, two: null, nights: [] }), owns.get(world) ?? GREY, 1), d);
+        for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) { const c = cells[y * side + x], u = (x + 0.5 - cx) / POINT, v = (y + 0.5 - cy) / POINT, deep = 1 - u * u - v * v; if (c === 0 || deep <= 0 || u * lx + v * ly - Math.sqrt(deep) * lz < 0.13 * l) continue; sum[0] += c & 255; sum[1] += (c >>> 8) & 255; sum[2] += (c >>> 16) & 255; many += 1; }
+      }
+      return many === 0 ? null : (its.point = pixel(Math.round(sum[0] / many), Math.round(sum[1] / many), Math.round(sum[2] / many)));
+    },
+    step(given) {
+      const now = performance.now(), dt = SEEN.dt ?? Math.min(0.1, Math.max(0, (now - last) / 1000)); if (SEEN.dt === null) last = now; gone = dt;
+      const state = given as OmegaState, galaxy = state.cosmos !== undefined && state.rung !== 'cosmos' ? state.galaxy : null, visit = galaxy?.visit ?? null, its = visit === null ? null : (galaxy?.terrain.worlds.get(`${visit.system}:${visit.planet}:-1`) ?? null);
+      if (dead) return given;
+      // WHICH WORLD: the one that is followed, if nothing flows there. (On the way to another one, dead or living, the last one's is held until that one is there, or its two minutes are over.)
+      if (its !== null && its !== mine && isDead(its) && boot !== null && slowVisits < RULES.visits) { tired = false; take(its); } else if (its !== null && its === mine && files === null && !tired && boot !== null) { files = new Files(); files.dead(its); }
+      const followed = its !== null && its === mine, t = followed && visit !== null ? (visit.terrain ?? null) : null; up = t === null ? Infinity : Math.exp(t.c.lh) * RADIUS;
+      if (followed) lastThere = now; else if (its !== null && files !== null) { share = 0; drop(); } else if (files !== null && now - lastThere > RULES.left) drop();
+      if (mine !== null && files !== null && !sheets.has(mine)) { if (round === null) files.ask([]); const small = files.get(0, 5, 0, 0)?.small; if (small !== undefined) sheets.set(mine, small); }
+      if (!followed && tired && slowVisits < RULES.visits) tired = false; // (a new visit)
+      if (files?.failed || round?.helpers?.failed === true) { tired = true; slowVisits = RULES.visits; SEEN.failed = 'a helper ended'; }
+      // How much of it is over today's.
+      const falls = t === null ? 0 : (t.c.lhAim - t.c.lh) * (1 - Math.exp(-(COMES * 2) / 0.35)), high = t === null || (up >= RULES.from && up * Math.exp(Math.min(0, falls)) >= RULES.from);
+      const came = mine !== null && beenOver.has(mine), lies = ready || (came && (t === null || up > STANDS_IN)), can = !tired && lies;
+      if (drawn && mine !== null) { if (can && high) rises = true; if (!can) rises = false; if (rises) share = Math.min(1, share + gone / COMES); else if (!can) share = Math.max(0, share - gone / COMES); if (share >= 1) beenOver.add(mine); }
+      drawn = false; SEEN.come = share; if (tired && share <= 0 && files !== null) drop();
+      if (t !== null && t !== over_) { over_ = t; floor = t.c.floor; aimed = NaN; }
+      if (t === null) { over_ = null; eye = null; }
+      const shown = t !== null && share >= 1 && ready;
+      if (t !== null) { if (shown) overLand(t); else { giveBack(t.c); aimed = NaN; } }
+      if (shown && SHOWN.land === null && files !== null) {
+        // (Told in the ground's own heights: the card's land lies lifted. And in today's kinds for it.)
+        const own = files; SHOWN.land = (w, x, y, z, wide, to) => { if (w !== mine || !liesAt(own, x, y, z, wide, to)) return false; const at = squareAt(own, [x, y, z], wide); to.h -= LIFTED; to.grown = false; if (at !== null) to.kind = biomeOf(at.S.kind[Math.round(at.v) * SIDE + Math.round(at.u)]); return true; };
+      } else if (!shown) SHOWN.land = null;
+      return given;
+    },
+    afar(world, view, pixels, w, h) {
+      if (beside !== null) beside.on = false;
+      const sheet = sheets.get(world) ?? null; if (dead || (world !== mine && !(sheet !== null && beenOver.has(world)))) return false;
+      // (Not the one that is followed, or drawn out of sight for its colour: its small sheet once the new land has been over it, else as ever.)
+      if (world !== mine || !Number.isFinite(view.away) || w <= 64) { if (sheet === null || !isOver(world)) return false; const d = before(view, SAME), L = lightsIn(view, d.sun, SAME); d.sun = L.sun; drawAfar(pixels, w, h, sheet, deadLook(aside.now(litOver(unit(d.at), d.sun, Math.hypot(...d.at)), d.ahead, view.palette, world.sunHeat ?? 0.4, world.thick, L), ownOf(world, view), 1), d); return true; }
+      ownOf(world, view); const came = beenOver.has(world); drawn = true; if (view.camera !== undefined && (ready || !came)) return false; // (the terrain camera's own way: `takes`)
+      if (sheet === null || (files === null && !came)) return false;
+      const d = before(view, SAME), r = cellsOf(d), L = lightsIn(view, d.sun, SAME); d.sun = L.sun; const look = lookNow(litOver(unit(d.at), d.sun, Math.hypot(...d.at)), L, d.ahead, view.palette, world); Object.assign(SEEN, { afar: { d, r, look }, look });
+      if (view.camera === undefined) pace();
+      // (The card is busy with its programs meanwhile, out of sight.)
+      const can = files !== null && !tired; if (share <= 0) { if (can && !ready && view.camera === undefined) cardBall(d, look, r, null, w, h); return false; }
+      const to = share >= 1 ? pixels : (beside !== null && beside.cells.length === pixels.length ? beside.cells : new Uint32Array(pixels.length)); if (to !== pixels) to.set(pixels);
+      const laid = can && view.camera === undefined && (!ready || r > AFAR.from) && cardBall(d, look, r, ready ? to : null, w, h); if (dead) return false;
+      if (!laid) drawAfar(to, w, h, sheet, look, d);
+      stands.set(world, { stood: view, point: null }); SEEN.pictures += 1;
+      if (view.camera !== undefined) this.takes(world, view, w, h);
+      if (to === pixels) return true;
+      beside = { cells: to, x0: Math.max(0, Math.floor(d.cx - r * 1.1 - 4)), y0: Math.max(0, Math.floor(d.cy - r * 1.1 - 4)), x1: Math.min(w, Math.ceil(d.cx + r * 1.1 + 4)), y1: Math.min(h, Math.ceil(d.cy + r * 1.1 + 4)), on: true };
+      return false;
+    },
+    over(world, pixels, w, h) {
+      if (beside === null || !beside.on || world !== mine) return; beside.on = false; patches.ready(w, h); const { cells, x0, y0, x1, y1 } = beside, turnOf = patches.turn(), to = share * 256;
+      for (let y = y0; y < y1; y += 1) for (let x = x0, k = y * w + x0; x < x1; x += 1, k += 1) if (turnOf[k] < to) pixels[k] = cells[k];
+    },
+    takes(world, view, w, h) {
+      if (dead || world !== mine || files === null || view.frame === undefined || view.fovHalf === undefined || view.camera === undefined || tired && share <= 0) return null;
+      ownOf(world, view); drawn = true; if (share <= 0 && ready && up < RULES.from) return null; // (lower than that nothing comes, so nothing is drawn for it)
+      const M = view.frame, b = view.camera, sun = unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three), L = lightsIn(view, sun, SAME);
+      const away = Math.hypot(b.px, b.py, b.pz), g: Three = [b.px / away, b.py / away, b.pz / away], high = Math.max(STAND * 0.5, (away - 1) * RADIUS), tall = tallAt(high);
+      const want = files.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, high / 60)) / Math.log(4)))));
+      ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-gone / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
+      const r = RADIUS + ground * tall + high, ahead: Three = [b.fx, b.fy, b.fz];
+      eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: [b.rx, b.ry, b.rz], down: [b.dx, b.dy, b.dz], ahead, cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up: high };
+      const look = lookNow(litOver(g, L.sun, away), L, ahead, view.palette, world); drawer(look); Object.assign(SEEN, { eye, look });
+      owes = ready && share >= 1; if (!owes) { patches.ready(w, h); return null; }
+      // (The page's ball a little smaller than the land's, or it stands out past it by a cell.)
+      const top = Math.max(r, RADIUS + high) / RADIUS, rim = Math.asin(1 / top) - 1.5 * eye.cell;
+      return 1 / Math.sin(rim) - away;
+    },
+    show(context, image) {
+      const it = eye, owed = owes, its = round; eye = null; owes = false; if (dead || it === null || its === null) return owed ? 'again' : 'old';
+      if (!owed && !ready && !rested()) return 'old';
+      const got = byCard(image, it, its); if (got === null) return owed ? 'again' : 'old';
+      if (!ready) { drew(its); return 'old'; }
+      pace();
+      if (!owed) { if (share <= 0) return 'old'; context.putImageData(image, 0, 0); patches.lay(context, got.picture, share); SEEN.pictures += 1; return 'shown'; }
+      context.globalCompositeOperation = 'copy'; context.imageSmoothingEnabled = false; context.drawImage(got.picture, 0, 0); context.globalCompositeOperation = 'source-over';
+      if (CARE.lost()) { stop('the card was lost'); return 'again'; }
+      SEEN.land = true; SEEN.pictures += 1; return 'shown';
+    },
+  };
+  return hand;
+}

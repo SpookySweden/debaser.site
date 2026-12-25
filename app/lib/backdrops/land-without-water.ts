@@ -1,0 +1,41 @@
+/**
+ * LAND WITHOUT WATER (docs/lanes/land-without-water/BRIEF.md): the one switch, and all of it that is there while it is off: a word, and one question when OMEGA is put on. On, whoever goes to a world on which nothing flows finds
+ * the new ground there, from space to his feet, made on the page (`./land-without-water-on.ts`, `starfieldplus/terrain/round/dead-land.ts`); nothing is fetched but the code.
+ *
+ * WHEN it begins and when it gives way is LAND FOR EVERYBODY's (`./land-for-all.ts` RULES): not before such a world is followed or its disc is over 40 cells wide; today's ground until the ball stands, never changed under anybody's
+ * feet; two minutes after one has left, all of it gone but a small sheet; who can't, has today's.
+ */
+import type { World } from './starfieldplus/terrain/planet';
+import { LAND } from './fly-the-land';
+import type { DeadLandHand } from './land-without-water-on';
+import type { OmegaState } from './cyclical/dive';
+
+export const LAND_WITHOUT_WATER = { on: false as boolean };
+/** A world on which nothing flows, whatever it is called: no sea, and less than a tenth of a full air. */
+export const isDead = (w: Pick<World, 'kind' | 'hasSea' | 'thick'>): boolean => !w.hasSea && w.thick < 0.1 && w.kind !== 'gas' && w.kind !== 'anomaly';
+
+/** A machine that isn't asked at all: a phone, or one with less than 4 GB (as `land-for-all-watch.ts` has it). */
+function mayNot(): boolean {
+  const n = navigator as Navigator & { deviceMemory?: number; userAgentData?: { mobile: boolean } };
+  return n.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod|Mobile/i.test(n.userAgent) || (n.deviceMemory !== undefined && n.deviceMemory < 4) || typeof OffscreenCanvas === 'undefined';
+}
+let hand: DeadLandHand | null = null, sent = false, none = false;
+/** Once a step, with the switch on: whether one is at a dead world, and then its hand. It takes the page's one place for a hand only while nobody else has it, and gives it back when it holds nothing. */
+export function watchDead(given: unknown): void {
+  if (none) return;
+  const state = given as OmegaState, galaxy = state.cosmos !== undefined && state.rung !== 'cosmos' ? state.galaxy : null, visit = galaxy?.visit ?? null;
+  const w = visit === null ? null : (galaxy?.terrain.worlds.get(`${visit.system}:${visit.planet}:-1`) ?? null), there = w !== null && isDead(w);
+  if (hand !== null) {
+    if (hand.over_) { none = true; if (LAND.hand === hand) LAND.hand = null; hand = null; return; }
+    if (there && LAND.hand === null) LAND.hand = hand;
+    // (At a living world the place is free for whoever has land for that.)
+    else if (!there && LAND.hand === hand && (w !== null || !hand.holds)) { hand.drop(); LAND.hand = null; }
+    return;
+  }
+  if (!there || sent) return;
+  if (mayNot()) { none = true; return; }
+  sent = true;
+  import('./land-without-water-on').then((its) => { hand = its.makeDeadHand(); }, () => { none = true; }); // (it didn't come: today's ground)
+}
+/** Another background is worn: nothing of it is kept. */
+export function endDead(): void { hand?.drop(); if (LAND.hand === hand) LAND.hand = null; }

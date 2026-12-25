@@ -32,6 +32,15 @@ export const CARE = {
     return card?.gl ?? null;
   },
   lost: (): boolean => card?.gl.isContextLost() ?? true,
+  /** LAND FOR EVERYBODY: whether there is a card at all, looked for here if nobody has yet. */
+  here: (): boolean => found() !== null,
+  /** LAND FOR EVERYBODY: all that lies on the card let go, the card's hidden canvas with it. Whoever comes to the door next has another one found. (None here, or one that was lost: that stays so.) */
+  end(): void {
+    if (!card || card.gl.isContextLost()) return;
+    card.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    card.canvas.width = card.canvas.height = 1;
+    card = undefined;
+  },
 };
 
 type Card = {
@@ -99,6 +108,15 @@ function find(): Card | null {
   return { gl, canvas, program, at: null, late: gl.getExtension('KHR_parallel_shader_compile'), texture: null, w: 0, h: 0 };
 }
 
+/** The card, looked for once. */
+function found(): Card | null {
+  if (card === undefined) {
+    card = find();
+    if (card !== null) plain(card.gl);
+  }
+  return card;
+}
+
 /** The card's switches as the two passes here need them, whatever `land` left behind. */
 function plain(gl: WebGL2RenderingContext): void {
   for (const off of [gl.BLEND, gl.CULL_FACE, gl.DEPTH_TEST, gl.DITHER, gl.POLYGON_OFFSET_FILL, gl.RASTERIZER_DISCARD, gl.SAMPLE_ALPHA_TO_COVERAGE, gl.SAMPLE_COVERAGE, gl.SCISSOR_TEST, gl.STENCIL_TEST]) gl.disable(off);
@@ -130,11 +148,8 @@ function pass(c: Card, at: NonNullable<Card['at']>, image: ImageData, veil: bool
  * until this turn of the thread ends; or null where there is no card, or none just now.
  */
 export function lastHand(behind: ImageData, land: Land | null, front: ImageData | null): OffscreenCanvas | null {
-  if (card === undefined) {
-    card = find();
-    if (card !== null) plain(card.gl);
-  }
-  if (card === null) return null;
+  found();
+  if (!card) return null;
   const { gl, program } = card;
   if (gl.isContextLost()) {
     card = null;

@@ -38,6 +38,8 @@ type Card = { gl: WebGL2RenderingContext; put: WebGLProgram; walk: WebGLProgram;
 /** What a drawer's program is told: `at` two nets' worth of middles, `glide` 0 the last told, 1 the new. */
 export type FarTold = { texture: WebGLTexture; nets: Float32Array; glide: number };
 
+/** Four tenths of a degree, as a cosine. */
+const RUNS = Math.cos((0.4 * Math.PI) / 180);
 export class FarFirst {
   /** Steps a picture may take (one is a net's 262,000 samples read three times); more of them while the sun runs. */
   most = 2;
@@ -47,7 +49,7 @@ export class FarFirst {
   private now: Told[] | null = null; private was: Told[] | null = null; private glide = 1; private took = 1; private since = 0;
   /** What is being made: which sun, and the next step of it. */
   private job: { sun: Three; nets: Told[]; passes: Pass[]; step: number } | null = null;
-  private sun: Three = [0, 0, 0];
+  private sun: Three = [0, 0, 0]; private readonly ran: Three = [0, 0, 0];
   /** Which land lies under the nets is asked anew when one has gone some metres, and three times a second. */
   private looked = 0; private eye: [number, number] = [0, 0];
   private readonly F: readonly [Three, Three, Three];
@@ -122,8 +124,9 @@ export class FarFirst {
   /** One picture's share. `x`, `y`: over what place the eye is, in the frame; `sun` there. `whole`: if nothing is told yet, all of it now. */
   prepare(gl: WebGL2RenderingContext, x: number, y: number, sun: Three, whole = false): void {
     if (gl.isContextLost()) return; if (!this.awake(gl)) return; const c = this.start(gl); this.told.passes = 0; this.told.squares = 0; if (sun[2] < -0.06) { return; }
+    const runs = dot(this.ran, sun) < 0.9999999999; for (let k = 0; k < 3; k += 1) this.ran[k] = sun[k]; /* (While the sun runs the nets are told anew every `RUNS` of it, and glide meanwhile; as soon as it stands, to the last bit.) */
     this.since += 1; const moved: number[] = []; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y)) moved.push(k); if (this.nets.some((n) => n.heights === null)) return; }
-    if (this.job === null && (moved.length > 0 || this.now === null || dot(sun, this.sun) < 0.9999998)) {
+    if (this.job === null && (moved.length > 0 || this.now === null || dot(sun, this.sun) < (runs ? RUNS : 0.9999998))) {
       // (Dug by hand: only the finest net has changed, and it is told at once.)
       const some = this.fell && this.now !== null && moved.length === 1 && moved[0] === 0, passes: Pass[] = []; for (let k = NETS.length - 1; k >= 0; k -= 1) { if (some && k > 0) continue; for (let n = moved.includes(k) || this.now === null ? 0 : WAYS; n < WAYS + STEPS + 2; n += 1) passes.push([k, n]); }
       this.job = { sun: some ? this.sun : [...sun], nets: this.nets.map(({ x: a, y: b }, k) => (some && k > 0 ? (this.now as Told[])[k] : { x: a, y: b, layer: [0, 1, 2].find((l) => l !== this.now?.[k].layer && l !== this.was?.[k].layer) ?? 0 })), passes, step: 0 }; }
