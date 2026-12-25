@@ -1,0 +1,10 @@
+# Feedback for the gas world, newest at the foot. Read it whenever you push.
+
+## 08:14Z: all four sheets looked at in full size
+**The balls are splendid:** the Jupiter, the ringed one with its shadow, the hot one with glowing gaps: worlds by their causes, each its own. A third of the ball and the belt's edge carry on from it as they should. Go on that way into the page. But the last two depths decide this lane, and they aren't there yet:
+1. **"Between them" is a flat band under a flat band.** It must close round one: towers near by at both sides, higher than one stands, in light and in their own shadow; a canyon of clear air between them, with a deeper, darker deck far below; one thunder tower through all three; the sun a dull spot; far ones paler by the air between. Depth on every side, as in the site's own star-birth clouds from within, which got the best mark of all ways.
+2. **"Over the towers" is blocks:** the cloud is told in squares of five cells and more. Cells one can count belong to the ball's distance; here a tower needs edges of one cell, billows of three or four sizes, a lit side and a shadow on the deck. Two or three towers near by, not a row on the horizon.
+3. The horizon is a level line with crumbs on it: from there it is some hundreds of kilometres of weather, thinning out in haze.
+4. The ringed one's ring itself is missing from the whole ball; only its shadow is there. (On purpose? Then say so.)
+5. Belts: a few more eddies and white ovals along the edges on the whole ball, by the same air; and check that a slow turner has few.
+6. The page's own worlds have their colours by today's book (green, rose, violet). Say which gas world of the page becomes which of yours, and why, in a table: nobody should lose a world he knows without a cause that can be named.
