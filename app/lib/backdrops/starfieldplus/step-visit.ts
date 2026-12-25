@@ -205,7 +205,8 @@ export const stillSettling = (visit: Visit): boolean => SETTLES.get(visit)?.late
 
 /** Where what is followed is, in the galaxy's own numbers. */
 const followedAt = (state: StarState, visit: Visit): Vec => {
-  if (visit.spot !== undefined) return visit.spot;
+  const there = visit.heart ?? visit.spot;
+  if (there !== undefined) return there;
   const [s, off, k] = [state.systems[visit.system], state.sb.off, visit.system * 3];
   return { x: s.x + off[k], y: s.y + off[k + 1], z: s.z + off[k + 2] };
 };

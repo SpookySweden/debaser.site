@@ -12,8 +12,8 @@ export type PostName = {
 export type PostSays = { names: PostName[]; heart: { x: number; y: number; r: number } | null; all?: boolean };
 export type Placed = { readonly name: PostName; /** Its top left corner and its size. */ readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
-/** Which is asked first: the ruler has one place, the suns are what one came for. */
-const FIRST = ['ruler', 'sun', 'heart', 'dark', 'arm'] as const;
+/** Which is asked first: the ruler has one place, the heart is what all the rest lies round, the suns are what one came for. */
+const FIRST = ['ruler', 'heart', 'sun', 'dark', 'arm'] as const;
 /** Beside it to the right, to the left, over it, under it, and at its corners. */
 const SIDES: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, -1], [0, 1], [0.75, -0.8], [-0.75, -0.8], [0.75, 0.8], [-0.75, 0.8]];
 /** All that have room, in cells. `size`: a word's own (cells), `w`, `h`: the picture's, `foot`: how much of its foot is not to be written on. */

@@ -64,7 +64,7 @@ export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on
 export const hasWay = (state: StarState): boolean => POSTS.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
 /** The slant a visit is drawn at: `own`, the road's, brought down to the way. `away`, `to`: how far off what is followed is, and where, in the galaxy's own numbers. */
 export function wayDown(state: StarState, visit: Visit, own: number, away: number, to: Vec): number {
-  if (!hasWay(state) || visit.planet >= 0 || visit.heart !== undefined || state.portrait === null) return own;
+  if (!hasWay(state) || visit.planet >= 0 || state.portrait === null) return own;
   const r = state.portrait.radius;
   const y = to.y;
   const share = lowShare(away / r, farOff(to, r, visit.yaw, own, away / r));
@@ -85,7 +85,7 @@ export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: n
   const r = state.portrait.radius;
   const y = to.y;
   const share = lowShare(away / r, farOff(to, r, visit.yaw, was.pitch, away / r));
-  if (share <= 0 || was.low === undefined || visit.heart !== undefined) {
+  if (share <= 0 || was.low === undefined) {
     delete visit.low;
     return;
   }
@@ -94,7 +94,7 @@ export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: n
   visit.low = { own: was.low.own, slip: now - drawn, at: away / r, share };
 }
 /** What a visit has of what it follows, to be taken up again (`wayBack`). */
-const KEPT = ['system', 'spot', 'yaw', 'pitch', 'twist', 'off', 'trail', 'turned', 'low'] as const;
+const KEPT = ['system', 'spot', 'heart', 'yaw', 'pitch', 'twist', 'off', 'trail', 'turned', 'low'] as const;
 export const followedNow = (visit: Visit): Partial<Visit> => Object.fromEntries(KEPT.map((k) => [k, visit[k]]));
 /** Something else has just been followed on the way: what was before is kept with it, and how far off the new one is (the galaxy's own numbers). */
 export function wayFrom(state: StarState, visit: Visit, before: Partial<Visit>, wasZoom: { shown: number; zoom: number }, away: number): void {
@@ -130,12 +130,12 @@ export function wayBack(state: StarState, visit: Visit, away: number): number | 
  * WHOSE HAND DRAWS IT (NATURAL, a lit spiral): `whole`: how much of the galaxy is drawn as one, by the flat disc and the march together (the rest is today's body and clouds, near a sun); `deep`: how much of that is the
  * march's: by how near the gas is, or by how flat one looks along the disc, where a flat sheet is no galaxy any more.
  */
-export const HAND = { near: [0.4, 0.24], flat: [12, 9], leaves: [0.075, 0.15] } as const;
+export const HAND = { near: [0.4, 0.24], flat: [12, 9], leaves: [0.075, 0.15], heart: [0.16, 0.28] } as const;
 export function deepNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
   const [rho, high] = [Math.hypot(camera.x, camera.z) / r, Math.abs(camera.y) / r];
   const near = Math.hypot(Math.max(0, rho - 1), high);
   const steep = (Math.asin(high / Math.max(1e-6, Math.hypot(rho, high))) * 180) / Math.PI;
   return Math.max(evenly(HAND.near[0], HAND.near[1], near), ease(clamp01((steep - HAND.flat[0]) / (HAND.flat[1] - HAND.flat[0]))));
 }
-/** ...`away`: how far off what is followed is, in radii (none followed: undefined), `wave`: how far the view has risen out of the galaxy. */
-export const wholeNow = (away: number | undefined, wave: number): number => (away === undefined ? ease(clamp01(wave / 0.3)) : evenly(HAND.leaves[0], HAND.leaves[1], away));
+/** ...`away`: how far off what is followed is, in radii (none followed: undefined), `wave`: how far the view has risen out of the galaxy; `middle`: how far off the galaxy's middle one is: near it its crowd of suns is round one, and its light alone would be a glare. */
+export const wholeNow = (away: number | undefined, wave: number, middle: number): number => (away === undefined ? ease(clamp01(wave / 0.3)) : evenly(HAND.leaves[0], HAND.leaves[1], away)) * evenly(HAND.heart[0], HAND.heart[1], middle);

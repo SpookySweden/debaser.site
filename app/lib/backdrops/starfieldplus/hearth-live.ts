@@ -512,7 +512,7 @@ function throughNow(state: StarState, camera: Camera, unit: number, ask: HearthA
   if (look === undefined || map === null) return NO_WAY;
   const to = visit === null || visit.arrive < 1 ? undefined : visit.heart ?? visit.spot ?? state.systems[visit.system];
   const away = visit !== null && visit.planet >= 0 ? 0 : to === undefined ? undefined : Math.hypot(to.x - camera.x, to.y - camera.y, to.z - camera.z) / unit;
-  const [whole, deep] = [wholeNow(away, ask.wave), deepNow(camera, unit)];
+  const [whole, deep] = [wholeNow(away, ask.wave, Math.hypot(camera.x, camera.y, camera.z) / unit), deepNow(camera, unit)];
   const [gas, young] = [ask.gas, ask.young].map((v) => Math.round(v * 50) / 50);
   if (!hazeReady(look.seed, map, { gas, young }, whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
   let since = SINCE.get(look.seed);

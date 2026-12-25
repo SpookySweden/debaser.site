@@ -2,8 +2,8 @@
 'use strict';
 const { open, ROOT } = require('./kit.cjs'), sharp = require('sharp'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; };
 const INK = { sun: '#f6c35e', heart: '#fdf6e3', arm: '#7ea6ff', dark: '#ff5c7a', ruler: '#fdf6e3' }, BY = 5, PX = 40;
-/** How large a word is on the page, in cells of `cell` pixels: Arial's bold capitals are some 0.69 of their height wide. */
-const sizeOf = (name, cell = BY, px = PX) => ({ w: (name.text.length * px * 0.7) / cell, h: (px * 1.1) / cell });
+/** How large a word is on the page, in cells of `cell` pixels: the page's face is as wide as 0.6 of its height. */
+const sizeOf = (name, cell = BY, px = PX) => ({ w: (name.text.length * px * 0.6) / cell, h: (px * 1.1) / cell });
 /** A picture and its words, `by` dots a cell, as an image buffer. */
 async function sheet(me, px, says, w, h, { by = 3, much = { suns: 1, rest: 1 } } = {}) {
   const raw = Buffer.alloc(w * by * h * by * 3); for (let y = 0; y < h * by; y += 1) for (let x = 0; x < w * by; x += 1) { const p = px[Math.floor(y / by) * w + Math.floor(x / by)] || me.ground, i = (y * w * by + x) * 3; raw[i] = p & 255; raw[i + 1] = (p >>> 8) & 255; raw[i + 2] = (p >>> 16) & 255; }

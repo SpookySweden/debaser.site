@@ -72,6 +72,8 @@ export function hazeReady(whose: number, map: Float32Array, left: Left, hold: bo
 
 /** How far round a place its young suns light the cold gas (places of the map). */
 const LAMP = 6;
+/** How far out the heart's own light is all there is (places of the map). */
+const COURT = 20;
 /** The maps put in, some rows a call; pauses between. Eight small numbers a place: the five, and how much light falls on the gas there. */
 export function* hazeMaps(whose: number, map: Float32Array, left: Left, folds: Uint8Array): Generator<void, void, void> {
   const k = hazeKernel();
@@ -115,8 +117,10 @@ export function* hazeMaps(whose: number, map: Float32Array, left: Left, folds: U
       const [q, o] = [(y * n + x) * MAPS, x * 8];
       out[o] = small(map[q]);
       out[o + 1] = small(map[q + 1]);
-      out[o + 2] = small(map[q + 2] * left.young);
-      out[o + 3] = small(map[q + 3] * left.young);
+      // (The few blue suns of the heart's own court are drawn one by one: as light spread over their places they were a grey ball before the gold, come near.)
+      const court = Math.min(1, ((x + 0.5 - n / 2) ** 2 + (y + 0.5 - n / 2) ** 2) / COURT ** 2);
+      out[o + 2] = small(map[q + 2] * left.young * court);
+      out[o + 3] = small(map[q + 3] * left.young * court);
       out[o + 4] = small(map[q + 4] * left.gas);
       out[o + 5] = small(0.22 + 0.78 * Math.min(1.6, lamp[y * n + x] * 0.8));
     }

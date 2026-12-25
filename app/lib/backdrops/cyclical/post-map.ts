@@ -66,7 +66,7 @@ function rollsOff(galaxy: StarState, kind: Kind): number {
 /** Whether there is a post here at all: natural light, a lit galaxy seen from outside, nothing else holding the view. */
 function onPost({ galaxy, lit }: Asked): boolean {
   const { visit } = galaxy;
-  return POSTS.on && HEARTH.on && lit && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'off') && galaxy.portrait !== null && !galaxy.rushing && visit !== null && visit.planet < 0 && visit.arrive >= 1 && visit.heart === undefined;
+  return POSTS.on && HEARTH.on && lit && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'off') && galaxy.portrait !== null && !galaxy.rushing && visit !== null && visit.planet < 0 && visit.arrive >= 1;
 }
 /** The whole disc is in the picture (but for its last thin edge). */
 const EDGE = 0.95;
@@ -116,7 +116,7 @@ export function postBefore(asked: Asked, env: EngineEnv): void {
     // (And nobody who has come down toward the gas already: that is the way, not the post.)
     if (Math.abs(now) > POST.rolls || (visit.low?.now ?? 0) > BED.down || Math.abs(now) < 0.02 || (Math.abs(now) >= Math.abs(post.before) && now * post.before > 0) || Math.abs(post.before) < 0.05) return;
     const c = galaxyCameraOf(galaxy);
-    const s = visit.spot ?? galaxy.systems[visit.system];
+    const s = visit.heart ?? visit.spot ?? galaxy.systems[visit.system];
     const [x, y, z] = [c.x - s.x, c.y - s.y, c.z - s.z];
     const away = Math.hypot(x, y, z);
     const r = middleOf(kind) * unitOf(kind, galaxy.portrait?.radius ?? 1);
@@ -241,6 +241,8 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
   const wide = Math.floor(w / 2) + 2;
   const [reach, inner] = [1.02 * unitOf(kind, r), kind === 'dwarf' ? 0 : 0.2 * r];
   let [sx, sz, many] = [0, 0, 0];
+  // (Places in it for its name: any that has room will do.)
+  const inIt: { x: number; y: number }[] = [];
   if (sk.uncharted !== null) {
     for (let j = 0; j < rough.length / wide; j += 1) {
       if (j % 4 === 3) yield;
@@ -254,7 +256,10 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
         if (out > reach || out < inner) continue;
         const u = sk.roughAt(x, 0, z);
         rough[j * wide + i] = u;
-        if (u > 0.6) [sx, sz, many] = [sx + x, sz + z, many + 1];
+        if (u > 0.6) {
+          [sx, sz, many] = [sx + x, sz + z, many + 1];
+          if (many % 97 === 1) inIt.push({ x: i * 2, y: j * 2 });
+        }
       }
     }
     const at = (x: number, y: number): number => {
@@ -276,7 +281,7 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
     yield;
     if (many > 0) {
       const p = see(sx / many, 0, sz / many);
-      if (p !== null) names.push({ id: 'uncharted', text: sk.cause === null ? 'UNCHARTED' : `UNCHARTED · ${CAUSE_WORD[sk.cause]}`, kind: 'dark', x: p.x, y: p.y, room: 0 });
+      if (p !== null) names.push({ id: 'uncharted', text: sk.cause === null ? 'UNCHARTED' : `UNCHARTED · ${CAUSE_WORD[sk.cause]}`, kind: 'dark', x: p.x, y: p.y, room: 0, places: [{ x: p.x, y: p.y }, ...inIt] });
     }
   }
   // The roads: from seat to seat along the arm, in its dark lane; none through what nobody has charted. And the arms' names.

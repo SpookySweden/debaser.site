@@ -32,7 +32,7 @@ const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plan
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
 const light = (px, ground) => { let s = 0; for (const q of px) { const p = q || ground; s += 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255); } return (s / px.length / 255) * 100; };
 const rest = (me, many) => { for (let k = 0; k < many; k += 1) { me.step(); if (k % 3 === 0) me.draw(); } };
-const followed = (me) => { const v = me.g.visit; return v.spot ?? me.g.systems[v.system]; };
+const followed = (me) => { const v = me.g.visit; return v.heart ?? v.spot ?? me.g.systems[v.system]; };
 const cellOf = (c, p, w, h) => { const [x, y, z] = [p.x - c.x, p.y - c.y, p.z - c.z], d = x * c.fx + y * c.fy + z * c.fz; return [w / 2 + ((x * c.rx + y * c.ry + z * c.rz) * c.focal) / d, h / 2 - ((x * c.ux + y * c.uy + z * c.uz) * c.focal) / d, d]; };
 
 const test = {
@@ -61,6 +61,8 @@ const test = {
     // A rest within two rolls of it, coming: the bed takes one there; leaving it, not.
     for (let n = 0; n < 30 && me.far() < 1.9; n += 1) me.roll(-1, 16); me.roll(-1, 30); for (let n = 0; n < 2; n += 1) me.roll(1, 16); rest(me, 200); const far = me.far(); assert.ok(Math.abs(far - me.P.POST.at) < 0.03, `the bed leaves one ${far.toFixed(2)} off`); assert.equal(now().suns, 1);
     me.roll(1, 30); rest(me, 120); assert.ok(me.far() < me.P.POST.at / 1.1, 'one roll away from the post is taken back');
+    // Pointing at its very middle all the way in, as nearly everybody does: the road follows the heart itself then.
+    const mid = open({ nth: 3, plants, post: 4 }), N = mid.L(MAP); for (let k = 0; k < 40; k += 1) mid.step(); for (let k = 0; k < 12 && mid.far() > 1.9; k += 1) { const [x, y] = cellOf(mid.cam(), { x: 0, y: 0, z: 0 }, 384, 216); mid.point(x, y); mid.roll(1, 70); } rest(mid, 220); assert.ok(mid.g.visit.heart !== undefined, 'the middle pointed at, the heart is not followed'); assert.equal(N.mapNow(mid.g).suns, 1, 'pointing at the middle, no map comes');
     // Motion off.
     const still = open({ nth: 3, plants, still: true }), S = still.L(MAP); for (let k = 0; k < 4; k += 1) { still.step(); still.draw(); } const a = S.mapNow(still.g); assert.ok(a.suns === 1 && a.rest === 1 && a.says !== null, 'motion off, it is not there'); for (let n = 0; n < 5; n += 1) { still.act('wheel-in'); still.step(); still.draw(); } assert.equal(S.mapNow(still.g).suns, 0, 'motion off, it stays on the way');
     return `${began.toFixed(2)} s after the view stands; gone in ${(gone / 60).toFixed(2)} s; the bed to ${far.toFixed(2)} radii`;
@@ -79,10 +81,10 @@ const test = {
     return said.join('; ');
   },
   4() {
-    const me = open({ nth: Number(opt('--nth', 3)), plants }), { w, h } = me, H = me.L(LIVE); me.point(0.45 * w, 0.62 * h); rest(me, 60); me.roll(1, 40); const at = [], lights = [];
+    const me = open({ nth: Number(opt('--nth', 3)), plants }), { w, h } = me, H = me.L(LIVE); { const [mx, my] = opt('--heart') ? cellOf(me.cam(), { x: 0, y: 0, z: 0 }, w, h) : [0.45 * w, 0.62 * h]; me.point(mx, my); } rest(me, 60); me.roll(1, 40); const at = [], lights = [];
     // (The same disc, by itself, from where one stood: nine times over, so every row of it, and its dress, is of this place; its maps put in by hand.)
-    const work = me.L('cyclical/hearth-gas.ts').gasSteps(me.g.portrait.field.seed); let made; do made = work.next(); while (!made.done); const gasMap = made.value, settle = () => { const Z = me.L(HAZE), it = Z.hazeMaps(me.g.portrait.field.seed, gasMap, { gas: 0.9, young: 0.7 }, me.L('starfieldplus/nebula/folds.ts').foldsTable()); while (!it.next().done); }, alone = ({ of, ...cam }) => { let px; const v = me.g.visit, was = { system: v.system, spot: v.spot }; Object.assign(v, of); for (let k = 0; k < 9; k += 1) { px = new Uint32Array(w * h); const it = H.hearthNow(me.g, me.g.portrait, cam, px, w, h, { wave: 1, palette: me.palette, still: false, ground: me.ground, age: 0.3, gas: 0.9, young: 0.7 }); it.draw(); it.last(); } Object.assign(v, was); if (was.spot === undefined) delete v.spot; return px; };
-    const keep = () => { const c = { ...me.cam(), of: { system: me.g.visit.system, spot: me.g.visit.spot } }; at.push(c); }; keep(); for (let n = 0; n < 8; n += 1) { me.roll(1, 34, (j) => j % 4 === 0 && me.draw()); keep(); } settle(); const down = at.map(alone); const back = []; for (let n = 8; n >= 0; n -= 1) { if (n < 8) me.roll(-1, 34, (j) => j % 4 === 0 && me.draw()); back[n] = { ...me.cam() }; }
+    const work = me.L('cyclical/hearth-gas.ts').gasSteps(me.g.portrait.field.seed); let made; do made = work.next(); while (!made.done); const gasMap = made.value, settle = () => { const Z = me.L(HAZE), it = Z.hazeMaps(me.g.portrait.field.seed, gasMap, { gas: 0.9, young: 0.7 }, me.L('starfieldplus/nebula/folds.ts').foldsTable()); while (!it.next().done); }, alone = ({ of, ...cam }) => { let px; const v = me.g.visit, was = { system: v.system, spot: v.spot, heart: v.heart }; Object.assign(v, of); for (let k = 0; k < 9; k += 1) { px = new Uint32Array(w * h); const it = H.hearthNow(me.g, me.g.portrait, cam, px, w, h, { wave: 1, palette: me.palette, still: false, ground: me.ground, age: 0.3, gas: 0.9, young: 0.7 }); it.draw(); it.last(); } Object.assign(v, was); for (const k of ['spot', 'heart']) if (was[k] === undefined) delete v[k]; return px; };
+    const keep = () => { const c = { ...me.cam(), of: { system: me.g.visit.system, spot: me.g.visit.spot, heart: me.g.visit.heart } }; at.push(c); }; keep(); for (let n = 0; n < 8; n += 1) { me.roll(1, 34, (j) => j % 4 === 0 && me.draw()); keep(); } settle(); const down = at.map(alone); const back = []; for (let n = 8; n >= 0; n -= 1) { if (n < 8) me.roll(-1, 34, (j) => j % 4 === 0 && me.draw()); back[n] = { ...me.cam() }; }
     let off = 0; at.forEach((c, n) => { off = Math.max(off, Math.hypot(c.x - back[n].x, c.y - back[n].y, c.z - back[n].z) / Math.hypot(c.x, c.y, c.z)); }); if (argv.includes('--rolls')) console.log(at.map((c, n) => (Math.hypot(c.x - back[n].x, c.y - back[n].y, c.z - back[n].z) / Math.hypot(c.x, c.y, c.z)).toFixed(4)).join(' ')); assert.ok(off < 0.004, `the way out is not the way in: ${(off * 100).toFixed(1)} in 100 off it`);
     settle(); const up = at.map(alone); up.forEach((px, n) => assert.equal(hash(px), hash(down[n]), `from the same place, ${n} rolls down, another picture`));
     down.forEach((px) => lights.push(light(px, me.ground))); const steps = lights.slice(1).map((v, n) => v - lights[n]), worst = Math.max(...steps.map(Math.abs)); if (argv.includes('--rolls')) console.log(lights.map((v) => v.toFixed(1)).join(' ')); assert.ok(worst <= 5, `one roll changes the light by ${worst.toFixed(1)} in 100 (${lights.map((v) => v.toFixed(1)).join(' ')})`);
@@ -114,7 +116,7 @@ const test = {
     assert.ok(named > 100 && asked > 100, `only ${asked} to point at, ${named} named`); return `${asked} suns to point at in ten pictures, each in its place as before; ${named} say their names as before`;
   },
 };
-const JOBS = [['1'], ['2'], ['3', '--part', '0'], ['3', '--part', '1'], ['4'], ['4', '--nth', '0'], ['5'], ['6'], ['7']];
+const JOBS = [['1'], ['2'], ['3', '--part', '0'], ['3', '--part', '1'], ['4'], ['4', '--nth', '0'], ['4', '--nth', '3', '--heart', '1'], ['5'], ['6'], ['7']];
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done([code, out])); });
 async function all(jobs, each) { const line = [...jobs]; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, require('node:os').cpus().length)) }, async () => { while (line.length) await each(line.shift()); })); }
 (async () => {
