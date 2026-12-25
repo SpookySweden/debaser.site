@@ -21,6 +21,14 @@ export const FAR = new Float32Array(STEPS + 1);
 for (let n = 0; n <= STEPS; n += 1) FAR[n] = FIRST * STEP ** n;
 export const NEAR_ENDS = FAR[STEPS];
 export const NONE = 255;
+/**
+ * JOIN: how far off (radii) near clouds are told from `height` over the tops: as far as one of their heads is a few cells high, and none at all from some three and a half decks' depths up.
+ * On the way there they go over into the tops as seen from afar: first each head SINKS into its deck (`sunkAt`: lower, flatter, and of the deck's own tone and light), and a little behind
+ * that the two colours of a cell go over into one another evenly (`draw.ts`, MIX). So nothing ever hangs half gone where it stood.
+ */
+export const toldTo = (height: number, focal: number): number => { const c = clamp01((3.7 - height / DEEP) / 2.1); return DEEP * 0.04 * focal * c * (2 - c); };
+/** How far a head `far` off is sunk into its deck (0 to 1), near clouds being told as far as `told`. */
+const sunkAt = (far: number, told: number): number => { const c = clamp01((far / Math.max(1e-9, told) - 0.28) / 0.42); return c * c * (3 - 2 * c); };
 /** How many steps of light an ink has (each cell takes the one under or over its own, by the pattern). */
 export const TONES = 13;
 
@@ -159,7 +167,7 @@ export function lookAll(it: Readonly<Ring>, many: number, cols: Float32Array, up
 }
 const TAU = Math.PI * 2;
 
-let cells: Uint8Array = new Uint8Array(0), cx0 = 0, cy0 = 0, scale = 1, windowed = false, mapW = 1, mapH = 1;
+let cells: Uint8Array = new Uint8Array(0), overs: Uint8Array = cells, cx0 = 0, cy0 = 0, scale = 1, windowed = false, mapW = 1, mapH = 1;
 function read(x: number, y: number): number {
   const xi = Math.floor((x + 0.5) * scale), yi = Math.floor((y + 0.5) * scale);
   if (windowed) {
@@ -175,9 +183,9 @@ function level(skin: Skin, l: number, x: number, y: number, room: number): numbe
     const lv = skin.levels[n];
     if (lv === undefined) continue;
     const s = 1 << n;
-    if ((x - room) * s >= lv.x && (x + room) * s < lv.x + WINDOW && (y - room) * s >= lv.y && (y + room) * s < lv.y + WINDOW) { cells = lv.cells; cx0 = lv.x; cy0 = lv.y; scale = s; windowed = true; return n; }
+    if ((x - room) * s >= lv.x && (x + room) * s < lv.x + WINDOW && (y - room) * s >= lv.y && (y + room) * s < lv.y + WINDOW) { cells = lv.cells; overs = lv.tops; cx0 = lv.x; cy0 = lv.y; scale = s; windowed = true; return n; }
   }
-  cells = skin.levels[0].cells; scale = 1; windowed = false; mapW = skin.air.w; mapH = skin.air.h;
+  cells = skin.levels[0].cells; overs = skin.levels[0].tops; scale = 1; windowed = false; mapW = skin.air.w; mapH = skin.air.h;
   return 0;
 }
 
@@ -188,8 +196,10 @@ export const bodyOf = (ice: number, low: number): number => (ice - 96 + (140 - l
 /** The heads round one now: how far, which way (in columns), how wide, how high, how flat, and what they are made of. */
 const MOST = 9000;
 const pFar = new Float32Array(MOST), pWay = new Float32Array(MOST), pWide = new Float32Array(MOST), pHigh = new Float32Array(MOST), pFlat = new Float32Array(MOST), pHalf = new Float32Array(MOST), pSeed = new Float32Array(MOST);
-const pIce = new Float32Array(MOST), pDust = new Float32Array(MOST), pLit = new Float32Array(MOST), pKind = new Uint8Array(MOST);
+const pIce = new Float32Array(MOST), pDust = new Float32Array(MOST), pLit = new Float32Array(MOST), pKind = new Uint8Array(MOST), pSunk = new Float32Array(MOST);
 let heads = 0;
+/** How far near clouds are told in the ring that is made (`toldTo`, in DEEP). */
+let told = 1;
 /** For each column of a stretch of the ring, the heads that lie across it (chained). */
 let first = new Int32Array(0), chain = new Int32Array(0), owner = new Int32Array(0), links = 0;
 
@@ -200,6 +210,7 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
   const mid = (from + to) / 2, half = (to - from) / 2 + 2, round = ringRound(s.focal), perTurn = round / (Math.PI * 2);
   const flat = Math.max(0.12, Math.hypot(s.sunE, s.sunN)), lx = (s.sunE / flat) * DEEP * s.perEast, ly = -(s.sunN / flat) * DEEP * s.perNorth, falls = Math.max(0.16, s.sunUp) / flat;
   const camera = s.height / DEEP;
+  told = toldTo(s.height, s.focal) / DEEP;
   /** One head at (`e` east, `n` north), as wide as `r`, its middle `z` high. */
   const put = (e: number, n: number, r: number, z: number, thin: number, kind: number, ice: number, dust: number, lit: number, seed: number): void => {
     const far = Math.sqrt(e * e + n * n);
@@ -213,6 +224,14 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
     if (Math.abs(way) - wide > half) return;
     const p = heads;
     heads += 1;
+    // JOIN: far off a head goes down into its deck, and takes the tone the deck has there from afar. (A storm's wall is told from any distance: only the camera's height sinks it.)
+    const sunk = sunkAt(kind === 6 ? Math.min(far, WALL_NEAR) : far, told);
+    if (sunk > 0) {
+      z -= Math.max(0, z + r * thin - 0.02) * sunk; thin *= 1 - 0.55 * sunk;
+      const o = read(s.x + e / kx, s.y - n / ky);
+      ice += ((overs.length > 0 ? overs[o >> 2] : Math.min(255, cells[o] + cells[o + 3] * 0.35)) - ice) * sunk;
+    }
+    pSunk[p] = sunk;
     pFar[p] = far; pWay[p] = way + mid; pWide[p] = r; pHigh[p] = z; pFlat[p] = thin; pHalf[p] = wide; pSeed[p] = seed; pIce[p] = ice; pDust[p] = dust; pLit[p] = lit; pKind[p] = kind;
   };
   /** What stands between a place and the sun: 0 nothing, 1 a tower. */
@@ -389,6 +408,7 @@ function column(at: number): void {
       if (deep >= near[row]) { if (deep < back[row]) back[row] = deep; } else { back[row] = near[row]; near[row] = deep; who[row] = p; side[row] = u; over[row] = v; }
     }
   }
+  let flat = 0; // (JOIN: how far the nearest head is sunk.)
   const [sr, sg, sb] = s.sun, day = s.day, deepHere = Math.max(0, -camera), [hr, hg, hb] = look.haze;
   // How far one sees: over the tops as far as the ball goes; among the clouds some dozen of their heights; at the bottom a few. (In DEEP.)
   const sight = 9 - 5.4 * clamp01(deepHere * 1.6 + 0.2) - 2.4 * clamp01(deepHere * 1.7 - 0.75);
@@ -399,9 +419,9 @@ function column(at: number): void {
     const slope = (UP * focal - row - 0.5) / focal;
     let far = near[row], p = -1, li = 0.62, tone = 90, dust = 128, kind = 3, z = floorAt;
     if (far < 1e8) {
-      p = who[row]; kind = pKind[p];
+      p = who[row]; kind = pKind[p]; flat = pSunk[p];
       const u = side[row], v = over[row], seed = (pSeed[p] * 60000) | 0, w = Math.sqrt(Math.max(0, 1 - u * u - v * v)), size = kind === 4 || kind === 1 || kind === 6 ? 1 : 0.6;
-      z = camera + slope * far;
+      z = (camera + slope * far) * (1 - flat);
       // Its folds are its own swellings, laid round the ball: smaller and closer toward its edge; and where one is near enough, theirs on them.
       const bend = BEND[((1 - w * w) * 64) | 0] * 36, x = u * bend + (seed & 255), y = v * bend + (seed >> 8);
       const a = (((y & 255) << 8) | (x & 255)) * 3, b = ((((y * 4.7 + x * 1.3) & 255) << 8) | ((x * 4.7 - y * 1.3) & 255)) * 3, close = clamp01(((focal * pWide[p]) / far - 45) / 90);
@@ -414,18 +434,20 @@ function column(at: number): void {
       const rim = 1 - w, thin = rim * rim * rim * clamp01((back[row] - far - 1) * 0.6);
       li += pLit[p] * thin * (0.22 + 0.75 * clamp01(sunAway * 0.9 + 0.35 * v + 0.3 * u * sunRight));
       li *= 0.66 + 0.46 * fold;
-      tone = pIce[p] + v * 16 + fold * 22 - 14; dust = pDust[p];
+      li += (1 - li) * flat;
+      tone = pIce[p] + (v * 16 + fold * 22 - 14) * (1 - flat); dust = pDust[p];
     } else {
       // Nothing there: under the last deck only the dark; over it, clear air.
       far = slope < -1e-4 ? (floorAt - camera) / slope : 1e9;
       if (!(far > 0) || far * DEEP > NEAR_ENDS * 0.9 || height > DEEP * 3) { step[base + row] = NONE; continue; }
+      flat = sunkAt(far, told); z *= 1 - flat; li += (1 - li) * flat; tone += 40 * flat;
     }
     const dep = z < 0 ? -z : 0, fog = 1 - thinned((kind === 6 ? far * 0.45 : far) / sight);
     const d2 = dep * dep, dr = less(d2 * wr), dg = less(d2 * wg), db = less(d2 * wb);
     const i = ((dust >> 4) * 64 + (tone < 0 ? 0 : tone > 252 ? 63 : tone >> 2)) * 3;
     let cr = ink[i], cg = ink[i + 1], cb = ink[i + 2];
     if (kind === 2 || kind === 3) {
-      const c = kind === 3 ? look.third : look.second, own = kind === 3 ? 0.85 : 0.4 + 0.6 * clamp01(deepHere * 3), f = 0.7 + tone / 420;
+      const c = kind === 3 ? look.third : look.second, own = (kind === 3 ? 0.85 : 0.4 + 0.6 * clamp01(deepHere * 3)) * (1 - flat), f = 0.7 + tone / 420;
       cr = (cr + (c[0] - cr) * own) * f; cg = (cg + (c[1] - cg) * own) * f; cb = (cb + (c[2] - cb) * own) * f;
     }
     const ember = look.ember * dep * dep * (kind === 2 || kind === 3 ? 1 : 0.6) * (0.7 + 0.5 * (1 - tone / 255));
@@ -450,4 +472,5 @@ function column(at: number): void {
   }
 }
 const PER_STEP = 1 / Math.log(STEP);
-const WALL_STEP = Math.floor(Math.log((DEEP * 3.4) / FIRST) * PER_STEP);
+/** (In DEEP.) */
+const WALL_NEAR = 3.4, WALL_STEP = Math.floor(Math.log((DEEP * WALL_NEAR) / FIRST) * PER_STEP);
