@@ -2325,23 +2325,30 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     !officialOn && ((hasTransport && song === null) || songOnChannel) ? (
       <SpeakerKey muted={silent} volume={volume} onMuted={turnMuted} onVolume={turnVolume} followsYourDevices={user !== null} heldBy={heldMuted === null ? undefined : (heldMuted.by ?? 'THIS DEVICE')} />
     ) : null;
+  // SUBS, for every kind of player. Another site's own player (VidSrc, PeerTube, the Archive's) and a server's switch their
+  // subtitles inside themselves, so the bar says where (not while an Archive video is still being read: it may play in ours).
+  const subsKey = (
+    <SubsKey
+      key={entryId ?? 'none'}
+      source={officialOn ? null : subtitleSource}
+      play={entryId}
+      seriesId={entry?.series?.id ?? null}
+      textAudio={archiveList?.language ?? detectLanguage(subtitleTitle)}
+      burnedIn={burnedInSubtitles(subtitleTitle)}
+      inPlayer={link !== null && link.kind === 'embed' && !archiveRead.waiting}
+    />
+  );
   // Everything the picture has besides its sound: on the two-bar foot these are the dots menu's.
   const pictureOther = officialOn ? (
     <>
+      {subsKey}
       {floatKey}
       {fullKey}
     </>
   ) : hasTransport && song === null ? (
     <>
       <QualityKey source={qualitySource} />
-      <SubsKey
-        key={entryId ?? 'none'}
-        source={subtitleSource}
-        play={entryId}
-        seriesId={entry?.series?.id ?? null}
-        textAudio={archiveList?.language ?? detectLanguage(subtitleTitle)}
-        burnedIn={burnedInSubtitles(subtitleTitle)}
-      />
+      {subsKey}
       {pipKey}
       {fullKey}
     </>

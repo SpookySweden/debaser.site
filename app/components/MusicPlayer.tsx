@@ -6,6 +6,7 @@ import type { AudioTrack } from '../lib/audio/tracks';
 import { lookClass } from '../lib/cytube/looks';
 import { useOpenRoomLook } from '../lib/cytube/room-look';
 import { followState, subscribeToFollow, type FollowState } from '../lib/audio/follow';
+import { isProjectSong } from '../lib/audio/project-song';
 import {
   musicAddressSpentByClose,
   musicScreenForHref,
@@ -672,9 +673,10 @@ function PlayerSongKeys({ plate, side, anchor }: { plate: string; side: 'left' |
         </button>
       ) : null}
 
-      <SongMenuKey open={open} onToggle={() => setOpen((current) => !current)} title={track.title} plate={plate} />
+      {/* A project's song has no menu: attaching it to a post or listing it would publish a private project's file. */}
+      {isProjectSong(track.src) ? null : <SongMenuKey open={open} onToggle={() => setOpen((current) => !current)} title={track.title} plate={plate} />}
 
-      {open ? <SongMenuPanel track={track} placement="above" anchor={anchor ?? keys} side={side} onClose={() => setOpen(false)} /> : null}
+      {open && !isProjectSong(track.src) ? <SongMenuPanel track={track} placement="above" anchor={anchor ?? keys} side={side} onClose={() => setOpen(false)} /> : null}
     </span>
   );
 }

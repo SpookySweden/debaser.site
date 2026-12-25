@@ -8,6 +8,7 @@ import { playlistId, validatePlaylistName, type LikedTrack, type Playlist, type 
 import type { WatchLink } from '../watch/types';
 import { readPlaylistItems } from '../playlists/import-draft';
 import type { CreateFolderInput, LibraryRead, MusicFolder, MusicRepository, OwnQueue, PublishQueueInput, UploadTrackInput } from './repository';
+import { PROJECT_SONG_STAYS, isProjectSong, withoutProjectSongs } from './project-song';
 import { normaliseAudioTags } from './tags';
 import type { AudioTrack, DescribedAudio, StoredAudio } from './tracks';
 import { tracksFromStorage } from './tracks';
@@ -564,6 +565,8 @@ class SupabaseMusicRepository implements MusicRepository {
   }
 
   async logListen(userId: string, src: string): Promise<void> {
+    // The public play counts are fed from this log, which keeps the song's address.
+    if (isProjectSong(src)) return;
     try {
       // A refusal is expected now and then (the 20-second repeat guard); nothing to tell the listener.
       await this.client().from(LISTENS_TABLE).insert({ user_id: userId, track_src: src });
@@ -703,7 +706,7 @@ class SupabaseMusicRepository implements MusicRepository {
           id,
           owner_id: input.ownerId,
           name: input.name.trim(),
-          items: input.items ?? current?.items ?? [],
+          items: withoutProjectSongs(input.items ?? current?.items ?? []),
         },
         { onConflict: 'id' },
       )
@@ -716,6 +719,8 @@ class SupabaseMusicRepository implements MusicRepository {
   }
 
   async togglePlaylistTrack(input: { ownerId: string; playlistId: string; trackId: string; link?: WatchLink }): Promise<Playlist> {
+    // A playlist can be made public, so a project's song never goes into one.
+    if (isProjectSong(input.trackId) || isProjectSong(input.link?.url)) throw new Error(`${PROJECT_SONG_STAYS}.`);
     const lists = (await this.listPlaylists(input.ownerId)).items;
     const list = lists.find((entry) => entry.id === input.playlistId);
 
@@ -856,6 +861,8 @@ class SupabaseMusicRepository implements MusicRepository {
    * account would be a list that lies about how many people are broadcasting.
    */
   async publishQueue(input: PublishQueueInput): Promise<void> {
+    // A published queue is readable by everyone: nothing is written while a project's song is on.
+    if (isProjectSong(input.trackId)) return;
     const client = getSupabaseBrowserClient();
     if (client === null) throw new Error('THE QUEUE COULD NOT BE SAVED - THERE IS NO PROJECT BEHIND THIS SITE.');
 

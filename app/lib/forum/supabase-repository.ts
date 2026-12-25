@@ -1,4 +1,5 @@
 import { getSupabaseBrowserClient } from '../supabase/client';
+import { refuseProjectSongInPost } from '../audio/project-song';
 import { ANONYMOUS_AUTHOR } from '../auth/author';
 import { AUTO_FILED_BODY, autoThreadTitle } from './anchors';
 import { deriveTags, mergeTags } from './tags';
@@ -375,6 +376,7 @@ class SupabaseForumRepository implements ForumRepository {
   }
 
   async createThread(input: CreateThreadInput): Promise<ForumThread> {
+    refuseProjectSongInPost(input);
     const { data, error } = await this.client()
       .from(THREADS_TABLE)
       .insert(threadPayload(input))
@@ -387,6 +389,7 @@ class SupabaseForumRepository implements ForumRepository {
   }
 
   async addComment(input: CreateCommentInput): Promise<AddCommentResult> {
+    refuseProjectSongInPost(input);
     const client = this.client();
     const { threadId, createdThread } = await this.resolveThreadId(input);
 

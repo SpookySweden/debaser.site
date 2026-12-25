@@ -1,3 +1,4 @@
+import { isProjectSong } from '../audio/project-song';
 import type { AudioTrack } from '../audio/tracks';
 import { currentEntry, hostPosition, queueRights, roomIsLive } from '../watch/rules';
 import { isSongLink, songLink, trackForSong } from '../watch/songs';
@@ -84,7 +85,7 @@ async function carryOutOnce(from: CarryFrom, to: CarryTo, env: CarryEnv): Promis
     personalOn: personalNow !== null,
     others: false,
     // What it goes to can play it, and a swap needs the other way round too: the personal bar plays sound only (video: step 5).
-    playable: from === 'personal' ? personalNow !== null && (roomNow === null || standing !== 'runs' || isSongLink(roomNow.link)) : roomNow !== null && isSongLink(roomNow.link),
+    playable: from === 'personal' ? personalNow !== null && !isProjectSong(personalNow.link.url) && (roomNow === null || standing !== 'runs' || isSongLink(roomNow.link)) : roomNow !== null && isSongLink(roomNow.link),
     otherBarUp: true,
   });
   const say = (words: string, undo: (() => void) | null, bar: 'room' | 'personal' = 'room') => noteCarry({ says: words, bar, undo }, undo === null ? SAYS_MS : UNDO_MS);

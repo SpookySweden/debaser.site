@@ -7,3 +7,6 @@ The patches have edges and a place now, that is good. But one sees THEM first, a
 3. Too many: three quarters of the open floor one ink (your brief says so); today it looks like half.
 4. Kept: bank and river without a changed cell. Very good, hold on to it.
 Squint at it: one floor, one river, one wall. Everything else comes after.
+
+## 12:56Z: `from-160-now.png`: calm, yes
+One floor, one river, one wall; the dry side is told and not shouted. That is what was wanted. Finish the proof, say READY, and the keeper of the line takes it. Nothing more to the look.
