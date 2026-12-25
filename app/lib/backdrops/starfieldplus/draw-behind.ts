@@ -254,7 +254,7 @@ function farDrawn(list: readonly Far[], by: number): Far[] {
 }
 
 /** The age at which its suns are as old as they get (`cyclical/phase-layer.ts`'s own number). */
-const RED_AGE = 0.85;
+export const RED_AGE = 0.85;
 
 /** How often the far stars' sky has changed (`drawField`), and whose it is. */
 const skyAsked = { of: null as Sky | null, times: 0 };

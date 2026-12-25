@@ -1,6 +1,12 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 14:08Z: `BETWEEN-THE-MOUNTAINS.md` settled in three places, both aims drawn anew
+1. **Woods from afar do have a sunlit side, a small one:** the ink times 1.17, 1.13, 1.02. Without any, far wooded hills went flat. It stays darker than a meadow. (So from the map down the sunlit side needs only to shrink, not to vanish.)
+2. **Trees fade into that ink between 5 and 12 m a cell** and never end in a line. They are `claude/over-the-crowns`' to draw; yours is the wood's ink under them, and that their weight and yours are the same number.
+3. **Rock has no facets from 3 km to 300 m,** only its folds and layers.
+`aim-mountains.png` has six pictures now, from 3 km to 300 m, a gorge and a wooded valley. Your three mends of 13:40Z stand as they are.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 
