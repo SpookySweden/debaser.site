@@ -51,7 +51,7 @@ if (!isMainThread && workerData.load !== undefined) {
   // (`mute`: the new clouds, and their helper is asked nothing while the view rolls: what it costs the rest of the picture.)
   const names = (opt.which ?? 'today,new,mute').split(','), got = Object.fromEntries(names.map((q) => [q, []]));
   for (let r = 0; r < Number(opt.rounds ?? 3); r += 1) for (const which of r % 2 ? [...names].reverse() : names) {
-    const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts', 'path', 'stars', 'why', 'stand', 'rest', 'galaxy', 'cloud', 'by', 'star', 'bar', 'split', 'longest'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
+    const p = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, `one=${which}`, `size=${w}x${h}`, ...['every', 'cell', 'parts', 'path', 'stars', 'why', 'stand', 'rest', 'galaxy', 'cloud', 'by', 'star', 'bar', 'split', 'longest', 'around'].filter((k) => opt[k]).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', timeout: 150000 });
     if (opt.path === 'stars' && r === 0) console.log(`(${which}: ${String(p.stderr).split('\n').filter((l) => l.startsWith('star ')).join(', ')})`);
     for (const l of String(p.stderr).split('\n')) if (/^(BARE|FLIES|LESS|SPLIT|LONG)/.test(l)) console.log(`${which}: ${l}`);
     if (opt.why) for (const l of String(p.stderr).split('\n')) if (/^(WHY|PART|LOOKED)/.test(l)) console.log(l.slice(0, 330));
@@ -170,6 +170,9 @@ if (!isMainThread && workerData.load !== undefined) {
     Object.assign(YARD, { sums: [], walks: [], all: [], ours: [], from: now(), dirt: garbage, told: [...told] });
   };
   const LONGEST = [], TIDY = [];
+  // (What of the clouds' own drawing: each of `kept.ts`' hands, how often and how long.)
+  const HANDS = {}, KP = L.of('starfieldplus/nebula/kept.ts');
+  if (opt.longest) for (const name of ['lay', 'crossOver', 'putSheet', 'turnInto', 'hiddenAt']) { const was = KP[name]; KP[name] = (...a) => { const t = performance.now(), r = was(...a), q = (HANDS[name] ??= [0, 0]); q[0] += 1; q[1] += performance.now() - t; return r; }; }
   let partNow = '';
   new (require('node:perf_hooks').PerformanceObserver)((l) => { for (const e of l.getEntries()) TIDY.push([e.startTime, e.duration, e.detail?.kind]); }).observe({ entryTypes: ['gc'] });
   let last = thread.now(), held = null;
@@ -178,6 +181,7 @@ if (!isMainThread && workerData.load !== undefined) {
     last = t;
     if (held !== null) g.visit.yaw = held;
     ours = 0;
+    for (const k of Object.keys(HANDS)) delete HANDS[k];
     const began = performance.now(), looksWere = Y.NEBULAE_SEEN.looks ?? 0;
     if (SPLIT.on) { SPLIT.now = new Map(); SPLIT.n = (SPLIT.n ?? 0) + 1; push('the step'); }
     p.step(ms);
@@ -190,7 +194,7 @@ if (!isMainThread && workerData.load !== undefined) {
     if (sets !== null) { sets.all.push(took); sets.ours.push(ours); }
     if (opt.marks) second(took, ours);
     // (`longest=8`: the longest pictures, one by one: what of each was the step, the clouds, tidying memory, and what the clouds did in it.)
-    if (opt.longest && sets !== null) LONGEST.push({ n: sets.all.length, part: partNow, began, took, stepped, ours, looks: (Y.NEBULAE_SEEN.looks ?? 0) - looksWere, seen: { ...Y.NEBULAE_SEEN }, split: SPLIT.on ? [...SPLIT.now].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') : '' });
+    if (opt.longest && sets !== null) LONGEST.push({ hands: Object.entries(HANDS).map(([k, [n, ms]]) => `${k} ${n}x ${ms.toFixed(1)}`).join(', '), n: sets.all.length, part: partNow, began, took, stepped, ours, looks: (Y.NEBULAE_SEEN.looks ?? 0) - looksWere, seen: { ...Y.NEBULAE_SEEN }, split: SPLIT.on ? [...SPLIT.now].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') : '' });
     deepest = Math.min(deepest, globalThis.__deep ?? 9);
     least = Math.min(least, Y.NEBULAE_SEEN.less ?? 1);
     if (Y.NEBULAE_SEEN.why) whys.add(Y.NEBULAE_SEEN.why);
@@ -231,7 +235,7 @@ if (!isMainThread && workerData.load !== undefined) {
   if (on) require('node:fs').writeSync(2, `LESS the least asked of the helper: ${least} (1 is all of it)${whys.size > 0 ? '; it said: ' + [...whys].join(' / ') : ''}\n`);
   require('node:fs').writeSync(2, `BARE ${bare.toFixed(1)} s well within your star's cloud (0.85) with no picture from within\n`);
   if (opt.marks) require('node:fs').appendFileSync(opt.marks, `SAID ${JSON.stringify(said)}\n`);
-  if (opt.longest) { await new Promise((d) => setTimeout(d, 200)); for (const q of [...LONGEST].sort((a, b) => b.took - a.took).slice(0, Number(opt.longest))) console.error(`LONG ${opt.one} ${q.part} picture ${q.n}: ${q.took.toFixed(1)} ms, step ${q.stepped.toFixed(1)}, clouds ${q.ours.toFixed(1)}, tidying ${TIDY.filter(([s, d]) => s < q.began + q.took && s + d > q.began).reduce((a, [, d]) => a + d, 0).toFixed(1)}; looks come ${q.looks}, drawn ${q.seen.drawn}, within ${q.seen.within}, sky ${q.seen.sky}, cells ${q.seen.cells} ${q.split}`); }
+  if (opt.longest) { await new Promise((d) => setTimeout(d, 200)); for (const q of [...[...LONGEST].sort((a, b) => b.took - a.took).slice(0, Number(opt.longest)), ...LONGEST.filter((q) => opt.around && q.part === 'rolling in' && Math.abs(q.n - Number(opt.around)) <= 5)]) console.error(`LONG ${opt.one} ${q.part} picture ${q.n}: ${q.took.toFixed(1)} ms, step ${q.stepped.toFixed(1)}, clouds ${q.ours.toFixed(1)}, tidying ${TIDY.filter(([s, d]) => s < q.began + q.took && s + d > q.began).reduce((a, [, d]) => a + d, 0).toFixed(1)}; looks come ${q.looks}, drawn ${q.seen.drawn}, within ${q.seen.within}, sky ${q.seen.sky}, cells ${q.seen.cells} | ${q.hands} ${q.split}`); }
   console.log(JSON.stringify(said));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
