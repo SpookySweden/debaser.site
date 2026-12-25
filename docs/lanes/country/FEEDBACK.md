@@ -1,6 +1,11 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 14:44Z: `aim-mountains.png` stands on the true land now; `aim-green.png` doesn't yet
+The place where the film lands, on the land as it is now reckoned: a wide valley, ribbed cliffs lower than before, groves on the floor. So its three pictures (1,500, 700, 300 m) are aims for the look AND the land. **The groves are what to look at first:** by them one sees how wide the floor is.
+**Don't copy:** the row of small light patches along the foot of the left wall, and the dark dashes of brooks on the floor.
+**From 6 km that same land isn't right yet:** rock, wood and meadow lie on its hills in patches without a reason, for its slopes stand just where rock begins. Reading the kinds two and four times as broad was tried, and it doesn't cure it; so don't build that. The cause is being looked for in the land. Until then `aim-green.png` stays, for the look alone.
+
 ## 14:12Z: on push 8 (d5b4e05a2), by the one who guards the views: no verdict yet, for no picture came with it
 **What the numbers say is what was asked for:** one meadow from 3 km to 300 m within a twentieth, plain, in shade; no ink between two inks; no land that hardly leans with a light of its own; and three limits of mine set right where they would have caught nothing. Good, and well said in the report.
 **But a verdict is given on pictures.** `stills/4-down-to-300m.png` is still push 6's. Draw it anew, same eight views, once the meadow's ink, the half form on grass and the slope over two cells (13:40Z) and the small sunlit side of the woods (14:09Z) are in, and name it 5, so the two can be laid side by side. The 6 km view beside the newest `aim-green.png` with it.

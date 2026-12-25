@@ -336,6 +336,19 @@ const BROKE = /^(?:Type|Reference|Range|Syntax|Eval|URI)Error\b|^Error: Cannot f
 const claimsIn = (said) => said.split('\n').filter((line) => /^\s*(?:ok|pass|fail|red|holds?|held|caught|not ok|✓|\d+[.)])(?:\b|\s|$)/i.test(line)).length;
 const SKIPPED = /^skip(?:ped)?\b|^[\w-]+: skipped\b|so there is nothing to check/i;
 
+/**
+ * Why a check is red, in its own words (SHIPPER, 2026-12-25): the line that begins with the error's name, not the `throw new AssertionError(obj);` that Node prints above it, which says the same of every fault. Where that
+ * line only announces ("Expected values to be strictly equal:"), what comes after it as well.
+ */
+function whyRed(said) {
+  const at = said.findIndex((line) => /^\s*(?:Uncaught )?\w*Error(?: \[[\w-]+\])?: ?/.test(line) && !/Command failed/.test(line));
+  if (at === -1) return said.find((line) => /AssertionError|^\w*Error: |error TS\d/.test(line));
+  const more = /:\s*$/.test(said[at]) ? said.slice(at + 1).map((line) => line.trim()).filter(Boolean).slice(0, 4) : [];
+  const stack = more.findIndex((line) => line.startsWith('at '));
+  if (stack !== -1) more.length = stack;
+  return [said[at].trim(), ...more].join(' ').slice(0, 300);
+}
+
 async function runIt({ dir, name, steps }, onChild) {
   let begun = false;
   try {
@@ -355,7 +368,7 @@ async function runIt({ dir, name, steps }, onChild) {
     }
     // A check that throws says why on stderr; without it a failure printed an empty line.
     const said = `${error.stderr ?? ''}\n${error.stdout ?? error.message}`.split('\n');
-    const reason = said.find((line) => /AssertionError|^\w*Error: |error TS\d/.test(line));
+    const reason = whyRed(said);
     const detail = (reason ? [reason] : said.filter(Boolean).slice(0, 4)).join(' / ').trim();
     const broke = String(error.stderr ?? '').split('\n').find((line) => /AssertionError|^\w*Error: /.test(line));
     if (begun && !BROKE.test(broke ?? '')) return { name, line: `FAIL ${name.padEnd(34)} ${detail}`, ok: false };

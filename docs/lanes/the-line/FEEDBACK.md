@@ -89,3 +89,24 @@ Pages: `Temp/swift-ground/compile.cjs`, `close.cjs`, `again.cjs` on `claude/thin
 - **The cure is one number:** `const STRETCH = 10;` in `land-helper.ts` (squares of some 25 m). Then both are busy 98 of 100 and nothing comes late till five times slower. Each makes a few squares of levels 9 and 10 that the other has too; that is in these numbers.
 - At eight times slower only more hands help. I'd not add a third: it takes 130 MB more, and on a machine that busy the rest of the page suffers first.
 - Reckoned with a clock of its own, not yet seen on a card. My next row after you have it will tell.
+
+## 14:45Z: the background translation is only HALF the cure: `close` is translated TWICE
+Measured on the small chip after 14:08Z was written (program of 0f0eb9703, three times over):
+
+| | linked, in the background | its FIRST USE, everything stands still |
+|---|---|---|
+| `close` as it is, writing three pictures at once | 33 to 46 s, longest gap 58 to 158 ms | **32 to 44 s** |
+| the same, writing ONE picture of whole numbers | 33 to 46 s, longest gap 133 to 173 ms | **0.0 and 2.1 s** |
+| a small second program that takes that one apart | 0.03 s | 0.03 s |
+
+What I take to happen: when it is linked, the browser translates it for one picture only. When it is then drawn into several, it does all of it again, at once, and the page, the sky and every other window of that browser wait. That is why the first flight over the real page drew nothing for more than ten seconds near 500 m.
+
+**The cure, beside the background linking:**
+1. `close` and `skin` get one output: `layout(location = 0) out highp uvec4 oU;` into a picture `RGBA32UI`. What were `oA`, `oB`, `oD`, `oK` become ordinary numbers, each packed into 32 bits at the end (four times eight, `clamp(v, 0.0, 1.0) * 255.0 + 0.5`). With the record there are four of them, so it is just full.
+2. A tiny program reads that picture (`texelFetch`) and writes the four as today. All behind it stays as it is.
+3. The packing is what the card does itself with a picture of eight bits. Hold the skins against the old ones to the bit; a rounding may go the other way.
+4. **When it may be called done:** the first USE has a number too, not only the linking. The plant of 14:08Z stays; beside it: no program with more than one output longer than some 100 lines.
+
+**The second visit** keeps both translations of `close` as it is (0.05 s and nothing). My new form was translated anew at the second visit, 34 s, in the background; I don't know why, and it hurts nobody, but look at it once.
+**Whoever writes such a program next** (the clouds, the country): one output, or it is translated twice.
+Page: `Temp/swift-ground/twice.cjs` on `claude/think-swift-ground`; it holds the words for the packing and the taking apart.
