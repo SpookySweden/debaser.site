@@ -22,19 +22,19 @@ import { WATCH_PLAYER_BOX, WATCH_PLAYING_LINE } from './KinoSources';
 export type VidsrcState = 'loading' | 'available' | 'unavailable';
 
 export function useVidsrcAvailable(title: KinoTitle | null): VidsrcState {
-  const [state, setState] = useState<VidsrcState>('loading');
+  // The answer keeps the title it is about, so another title reads as still being asked until its own answer comes.
+  const [answer, setAnswer] = useState<{ type: string; tmdbId: number; state: VidsrcState } | null>(null);
   const type = title?.type;
   const tmdbId = title?.tmdbId;
   useEffect(() => {
     if (type === undefined || tmdbId === undefined) return;
-    setState('loading');
     let current = true;
     void askVidsrc({ type, tmdbId }).then((result) => {
-      if (current) setState(result?.available === true ? 'available' : 'unavailable');
+      if (current) setAnswer({ type, tmdbId, state: result?.available === true ? 'available' : 'unavailable' });
     });
     return () => { current = false; };
   }, [type, tmdbId]);
-  return state;
+  return answer !== null && answer.type === type && answer.tmdbId === tmdbId ? answer.state : 'loading';
 }
 
 function vidsrcPlayId(tmdbId: number, season?: number, episode?: number): string {
