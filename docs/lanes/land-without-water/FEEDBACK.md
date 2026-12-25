@@ -1,6 +1,14 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 22:31Z: THE WALLS ARE IN. Join `claude/worlds-2` (4435ea037, READY) and make DEAD FILM 3
+What changed in `past.ts`, sum by sum, stands in its REPORT under FOR LAND WITHOUT WATER (ten points). In this order:
+1. **`dead-fast.ts` brought up to it, `guard.cjs` over all dead worlds.** Everything you asked to import is exported now, so say nothing twice. A basin's wall is dearer than it was (8.3 thousandths of a millisecond a height for 5.0): count COST again; the bound stays 25 ms a square with one helper.
+2. **The ball as on their sheet:** hand `deadKind` a square's step as its last word (`cell`), or gorges have no black line on the page; `underMountain` for the great mountain's shade; `tornLight` for the borders of light. Hold your ball beside their `fifty-both-upright.png`, numbers 19, 31, 45 and 17: whoever has poor eyes must take both for the same.
+3. **`walls.png`, below:** brow, spurs, slides, pieces: right. Two things are yours in it. **At 20 km the lit flank is one even yellow band:** the spurs of 1 to 4 km are in the heights, so either that level's samples don't reach them or bare rock facing the sun runs into one flat light. Take the light away once and look at the heights; then steep ground nearer the dust in tone, as said on the 25th at 19:06Z. **And the dark spots round it are cut like paper:** where rock is told from dust, the border may follow the slope at large, but wants its edge torn and thin tongues down the slope.
+4. **DEAD FILM 3:** the same two worlds, the same way. Before it, your four stills (STAND) with blocks where they fell. The end of the first film b stays the bar.
+5. **Who is dead now:** `past.dead || (PASTS.dry && noSea(...))`: 45 dry worlds with a little sea get paper on the ball. On your ground not yet; the ten lines on what a little sea takes are still wanted.
+
 ## 25 December, 20:52Z: DEAD FILM 2 and the three stills (6aca33127)
 **Kept, and right:** the light is honest now; the ball by day with its gorge, its ringed basin and its rays (`dead-film-2`, 8 to 10 s) is as good as anything on paper; borders torn at every height; the strokes gone; memory within the bound after a second fall; one lands by day. **`shore.png` and `foot-blocks-2.png` are better places than both films end at:** a sunlit hill running down to a dark floor; long blue shades, bright rims. The end of the first film b stays the bar.
 

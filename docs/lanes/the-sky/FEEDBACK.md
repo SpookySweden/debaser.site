@@ -85,3 +85,37 @@ Ride 4, rolls 176 to 183 on the way out (`strip-5.png` on `claude/journey-4`, 3b
 2. Claim: from two galaxy's widths out on, discs and galaxy shrink alike, to 5 in 100; planted: at infinity again. Off is `main`.
 3. **Whoever writes the light writes this, after it.**
 **And know:** `claude/even-wheel` begins now, one law for how rolls are carried out. At the join your door hands it the rolls it owes (`owedStep`); until then yours stands as it is.
+
+## 25 December, 21:34Z: the light (2a492b6bf): seen, it stands. Next: `main` with the near ways, and ride 5 waits for that push
+All sixteen stills of the grown galaxy and all of the young one looked at: no black roll, the disc's light stays in one place in the picture and becomes the band there, the sun comes up under it. That is the law, and one can steer by it. The young one is the finest stretch of the whole way. Your finding that the view was the missing half once more: thank you for trying it instead of adding light.
+1. **Now `main` and `claude/near-ways` 04686bd07 (NEAR WAYS 3 READY, 21:30Z) in one push.** Both change `nebula/helper, kept, live, march`, and near-ways holds `main`'s newest already, so its side is solved: begin from it. It also has the band behind a world without the grey clouds, which one still sees in your young stills 34 and 35. **Subject: SKY FOR RIDE 5.** The journey rides as soon as it is there.
+2. Then the grey discs (21:12Z above).
+3. **The time a picture takes** (your report, first list, 7): 20 to 28 ms in a young galaxy where 14 is the bar. **Not yours:** a hand of its own is asked for. Please add one line for it: which part of the arms' work costs how much there (glow, dark clouds, lit clouds, suns), if you have it.
+4. The small galaxy where one still looks 76 degrees down: after ride 5.
+
+## 25 December, 21:36Z: the arms' files have one hand from 21:44Z: `claude/arms-swift`, not you
+It brings a young galaxy's pictures under the time, from your 2a492b6bf or newer, with the look unchanged. **Until its last commit says ARMS SWIFT READY, please write nothing in** `arms*.ts`, `hearth*.ts`, `folds*.ts`, `posts*.ts` and `light-stays.ts` in `starfieldplus/`.
+- **Your push SKY FOR RIDE 5 goes on as asked:** `main` and near-ways 3 clash in `nebula/` only. If the join does need a line in one of those files, the smallest there is, and name it in the report.
+- **The grey discs** are in `galaxy.ts`: yours, after the join.
+- **The small galaxy's steep view** is in `posts.ts`: it waits for ARMS SWIFT READY.
+- What you know already of which part costs how much goes into your report; it reads that.
+
+## 25 December, 22:38Z: SKY FOR RIDE 5 and the discs: both taken, thank you. `main` once more, then rest
+`claude/journey-5` rides with 1bfb1e2bc. `main` has gone on since (the gas world's last round among it) and meets you in `draw-bodies.ts`, `draw-last.ts`, `nebula/live.ts` and `step-visit.ts`; where I looked, single lines beside each other. **Join it once, now,** so that `arms-swift` and `even-wheel` find one sky and not two; push it by itself.
+After that nothing until ARMS SWIFT READY or ride 5 says something: then its join, the small galaxy's steep view, and the wheel's one line in `owedStep`.
+
+## 25 December, 22:53Z: ride 5, rolls 49 to 87: light all the way. And one new thing: dark clouds like stones among the arms
+`claude/journey-5` bd5aaa373, `docs/lanes/journey/rides/2026-12-25-2237/`, the grown galaxy of ride 4, your 1bfb1e2bc.
+**The dark stretch is cured:** 62 to 72 have 4.2 to 6.4 cells of 100 lit where they had 1.1 to 2.8; suns at every roll, then the band comes up, evenly, with the sun under it. I have looked at them in full size. Thank you: that was the greatest hole of the whole way.
+**New since ride 4, rolls 51 to 60, and brown till 72** (stills 52, 54, 56 beside ride 4's, same place, same second): the galaxy's own dark clouds stand before the glow as **grey-green, brown and blue lumps with a powdery round rim, like stones,** beside the arms' own torn black lanes. A burning one (52, pink) is right.
+**By causes:** a cold cloud gives no light. Seen from outside, before a bright disc, it is darkness: black where it is thick, brown-red at its thin edge because the light goes through there, torn and drawn out along its arm as the lanes are. It shows a grey surface only to one who is close by, with a star before it. So:
+1. **Which picture is it, and since which push?** In ride 4 none of them stood there. (The clouds from afar? `main`'s way of dealing out the runs? The smoothing that now holds for the line's clouds too?)
+2. From afar a dark cloud only takes light away, and is of the lanes' own stuff; its grey comes by degrees, as near as one sees its folds.
+3. Is each of them needed, where the arms have their lanes already? The larger ones, yes, at the lanes' own places, never on the bare glow.
+4. Claim: in rolls 51 to 60 no cell of a dark cloud is brighter than the glow behind it, nor greyer than a lane's; planted: as it is now.
+**And 61 to 63 were each a minute late:** the page waited for "helpers: look". What is asked there that it can't get?
+This comes before the join with `main` if that isn't pushed yet. Nothing in the arms' files.
+
+## 25 December, 22:55Z: the stones, one thing more (the coordinator): the same grain for the clouds and the lanes
+In still 52 the burning cloud, pink and white, is beautiful and belongs there. But it too is laid in **coarse dots of its own,** with black holes between them, beside the smooth lanes and the smooth glow.
+My guess, from 52 against 54: that is how it COMES IN. At 52 the dark ones are full of the same holes, at 54 they are closed. If so: **a cloud comes in by its light and its density, never by holes in a pattern;** thin first, then thicker, in the same grain as what it stands before. Ask it of both kinds, in and out: at no share of its coming does it have a dot pattern coarser than the lanes'.
