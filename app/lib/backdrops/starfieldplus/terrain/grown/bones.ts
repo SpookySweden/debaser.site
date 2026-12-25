@@ -254,7 +254,7 @@ export function comeDown(n: number, h: Float32Array, line: Float32Array, river: 
       const b = k - d;
       // (Two that face each other across it; what is water itself is no bank.)
       if (river[a] !== 0 || river[b] !== 0 || a === t || b === t) continue;
-      const v = Math.max(h[a], h[b]);
+      const v = ARRIVES.lower ? Math.min(h[a], h[b]) : Math.max(h[a], h[b]);
       if (v < bank) bank = v;
     }
     const least = t < 0 || (river[k] === 2 && kept(k)) ? line[k] : river[t] !== 0 ? Math.max(line[t], 0.02) : Math.max(h[t], 0.02);
