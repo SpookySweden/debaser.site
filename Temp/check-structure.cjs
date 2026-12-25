@@ -131,6 +131,7 @@ for (const file of AWAITING_LUKE) {
 // CYCLICAL UV1a 2026-12-18: cyclical/stamps.ts is wired (sim.ts's crowd draws a galaxy through its stamp), so it is off.
 // LIVING SKY 2026-12-13: cyclical/gasdraw.ts (a gas-rich galaxy's dot bluer from afar) waits for CYCLICAL, whose web it colours.
 const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
+WAITING_WIRING.add('app/lib/backdrops/fly-the-land-grow.ts'); // FLY THE LAND: its own grower, kept as the way back where the record's helpers can't be started; only Temp/fly-the-land/grown.cjs reads it
 WAITING_WIRING.add('app/lib/backdrops/starfieldplus/lanes.ts'); // GALAXY MEANING M5a part 1: part 2's call in sim.ts takes it off
 // THE LAND'S LINE 2026-12-25 (landed switched off): parts of the new ground whose call comes with its next steps; each comes off when it is called (docs/lanes/the-line/REPORT.md).
 for (const [file, waitsFor] of [
