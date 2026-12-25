@@ -60,7 +60,11 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
         }
         all.push({ ...asks, at: asks.at + i, woven: partsOf(room, sheet, many, false, it), many, ranks, ms: 0 });
       });
-      if (to === many) tideGone(it.ground);
+      // (All of them are there. What was kept for them goes; should one have to be woven again, its runs are gone through once more.)
+      if (to === many) {
+        tideGone(it.ground);
+        for (const low of it.ground.far.low) low.kept = null;
+      }
       return { ...all[0], more: all.slice(1), ms: performance.now() - t0 };
     },
   };

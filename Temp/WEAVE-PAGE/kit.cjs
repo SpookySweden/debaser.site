@@ -21,7 +21,7 @@ function chain(minute = 27) {
 function sheets(places, depth, way, minute = 27, say = null) {
   return kept('sheets', [...ZOOM, 'web-leaves.ts'], [places.slice(0, depth), depth, way, minute, SEWN, depth === 1 ? 2 : 0, crypto.createHash('sha1').update(WEAVE_TS).digest('hex')], () => {
     const Z = L('web-zoom.ts'), W = L('web-weave.ts'), V = L('web-leaves.ts'); Z.FLOWS.on = true; const c = chainNow(minute), t0 = performance.now(), runs = c.runs(places, depth), t1 = performance.now(), wide = 4 ** (1 - depth), middle = places[depth - 1];
-    const ground = groundOf(c, runs, middle, wide, depth), list = V.leavesOf(depth === 1 ? L('web-hairs.ts').unrolled(runs[1], middle, 0.7) : runs[depth], depth, wide, way), room = (rooms.gather ??= W.newWeaveRoom(512)), out = []; for (const leaf of list) out.push(W.gather(room, ground, leaf));
+    const ground = groundOf(c, runs, middle, wide, depth), list = V.leavesOf(depth === 1 ? L('web-hairs.ts').unrolled(runs[1], middle, 0.7) : runs[depth], depth, wide, way), room = (rooms.gather ??= W.newWeaveRoom(512)), out = []; for (let i = 0; i < list.length; i += 5) W.gathered(room, ground, list.slice(i, i + 5), (sheet) => out.push({ ...sheet, at: sheet.at.slice(), go: sheet.go.slice(), lent: false }));
     const ms = out.reduce((a, o) => a + o.ms, 0), dots = out.reduce((a, o) => a + o.dots, 0); say?.(`depth ${depth}, way ${way}: ${list.length} leaves, ${(dots / 1e6).toFixed(1)} million dots, gathered in ${(ms / 1000).toFixed(1)} s; the runs ${((t1 - t0) / 1000).toFixed(1)} s`); return { sheets: out, wide, says: { leaves: list.length, dots, ms } };
   });
 }

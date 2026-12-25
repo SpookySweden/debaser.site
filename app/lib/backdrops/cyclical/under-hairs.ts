@@ -256,7 +256,7 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     const middle: V3 = [now[0] + mine.by[0], now[1] + mine.by[1], now[2]];
     const from = unbent(levels, middle);
     // (Its dots about there are laid out only for as long as it takes to say which leaves end here.)
-    const over = depth < FINER ? () => unrolled(whole, from, DEPTHS.ball + 0.06) : () => fromThere(near, from);
+    const over = depth < FINER ? () => unrolled({ ...whole, on: whole.dots }, from, DEPTHS.ball + 0.06) : () => fromThere(near, from);
     // (The leaves are of the minute it begins with: without the step it runs on.)
     warp?.({ over, bend: { levels: levels.slice(), to: middle }, ground: { law, near: above, far: depth <= FINER ? its.whole : (its.runs[depth - 1] as Run), gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle: from, wide: wideOf(depth), depth } });
     return { n, u, minute: its.minute, until: its.until, depth, middle, asked: mine.slid, ball, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: above.count, room: room.most(), pin: mine.dot, at: now, goes: [0, 1, 2].map((c) => then[c] - now[c]) as unknown as V3, depths: told ? its.depths : null, light: cycle.light };

@@ -38,8 +38,8 @@ export const PANE = {
   rises: 60,
   /** Of the hour that long after it was made, or with the galaxy elsewhere on the screen by so much of its width, they are made again. */
   lasts: 1.5, off: 0.12,
-  /** So long they are kept while one is elsewhere (ms). */
-  stays: 30_000,
+  /** So long they are kept while one is elsewhere (ms): not all there yet, when its helper holds much more for them; and once they are. */
+  stays: [5_000, 30_000] as readonly number[],
   /** How heavy a galaxy's halo is (suns), and its scale radius against an ordinary spiral's: by kind (Behroozi 2019, from its suns' weight). */
   halo: { dwarf: 1e11, spiral: 1.3e12, giant: 6e12 } as Record<Way['kind'], number>,
   /** When its threads come whole, and from when on none do (minutes of the hour). */
@@ -49,6 +49,7 @@ type There = { station: Station; age: number; /** Of the row made of all leaves.
 type Pane = { key: string; way: string; minute: number; off: readonly [number, number]; asked: TowardAsked; done: boolean; /** Which row is coming. */ phase: 1 | 2; out: boolean; failed: number; there: There[]; before: There[]; stars: Float32Array | null; tick: number; caster: Caster; /** How far this web has taken over (0 to 1), and the step's share of that. */ gone: number; steps: number; /** Steps since the last picture, and how wide one saw then. */ moved: number; wide: number; /** The picture that stands, and the one that comes over it or that it gives way to: how far. */ stands: There | null; next: { it: There; much: number } | null };
 let pane: Pane | null = null;
 export const endToward = (): void => {
+  if (pane !== null) underGoes()?.helper.away();
   pane = null;
   Object.assign(PAGE, { bytes: 0, makes: false });
   UNDER.left = 1;
@@ -57,7 +58,7 @@ export const endToward = (): void => {
 export const towardAway = (): void => {
   UNDER.left = 1;
   // (Nobody has been on this way for a while: its pictures go. They are made again as they were.)
-  if (pane !== null && CYCLICAL_CLOCK.now() - pane.tick > PANE.stays) endToward();
+  if (pane !== null && CYCLICAL_CLOCK.now() - pane.tick > PANE.stays[pane.done ? 1 : 0]) endToward();
 };
 /** Something is still to come. */
 export const towardMakes = (): boolean => pane !== null && !pane.done;

@@ -107,6 +107,18 @@ function bricked(f: Float32Array, hill: number, [nx, ny, nz]: Dim, on: Uint8Arra
     }
   }
 }
+/** SO MUCH IS KEPT of all runs together (bytes): of those last read; the others are gone through again should they be asked for. */
+export const KEEPING = { most: 64e6 };
+let lately: Low[][] = [];
+const bytesOf = (low: readonly Low[]): number => low.reduce((sum, { kept }) => sum + (kept?.at.byteLength ?? 0), 0);
+function used(low: Low[]): void {
+  lately = [low, ...lately.filter((it) => it !== low && it.some(({ kept }) => kept !== null))];
+  let sum = 0;
+  for (const [i, it] of lately.entries()) {
+    sum += bytesOf(it);
+    if (i > 0 && sum > KEEPING.most) for (const one of it) one.kept = null;
+  }
+}
 const manyOn = (on: Uint8Array): number => on.reduce((sum, v) => sum + v, 0);
 /** THE COARSER RUN AS A FINER ONE OR A LEAF READS IT, step after step. */
 export type Reads = {
@@ -168,11 +180,14 @@ export function readsOf(room: Room, run: Run, whole = false, adds = false): Read
       return to;
     },
     keeps: () => {
-      if (again === null || round) return;
-      save();
-      read.forEach((its, s) => {
-        if (its.at !== null) low[s].kept = { on: its.on, at: its.at };
-      });
+      if (round) return;
+      if (again !== null) {
+        save();
+        read.forEach((its, s) => {
+          if (its.at !== null) low[s].kept = { on: its.on, at: its.at };
+        });
+      }
+      used(low);
     },
   };
 }
@@ -485,7 +500,9 @@ export function fall(law: Law, { q, d, r, middle, dim, sure, wide = W }: { q: In
   const mark = room.mark();
   let here: Float32Array | null = begun === null ? null : begun.on;
   let [on, moves]: [Float32Array, Float32Array | null] = [new Float32Array(0), null];
+  // (What was kept goes on with it.)
   const low: Low[] = begun === null ? [] : begun.low.map((it) => ({ ...it }));
+  for (const it of begun?.low ?? []) it.kept = null;
   const ends = ({ at, go }: Ends, last: boolean): void => {
     const f = new Float32Array(room.memory.buffer);
     if (!last) here = past ? f.slice(at / 4, at / 4 + count * 4) : here;
